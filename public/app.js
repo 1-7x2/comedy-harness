@@ -16,7 +16,7 @@ import { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_
 import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN } from '/integrity.js';
 import { taskGoal, crumb, doneSoFar, anchorNote, failed as resultFailed, stallReason, NUDGE, renamesIn, unfinishedNote, cleanEcho, ECHO_RE } from '/steer.js';
 import { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, weakModel, brainRule, exactFacts, bugSweepNote } from '/plugins/index.js';
-import { VISION_TEXT, visionRule, VISION_WORDS, VISION_ASK, visionOn, visionAttachmentText, noVisionText, visionFocus } from '/plugins/vision.js';
+import { VISION_TEXT, visionRule, VISION_WORDS, VISION_PRECISION_WORDS, VISION_ASK, visionOn, visionAttachmentText, visionDiffText, shotVisionText, noVisionText, visionFocus } from '/plugins/vision.js';
 import { intentText, intentLang } from '/plugins/intents.js';
 import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, hasReport, reportFacts, reportText, missingFromReport } from '/report.js';
 import { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine, mcpLinkNote } from '/lookup.js';
@@ -2899,6 +2899,7 @@ function lightTurn(s, model) {
   const text = String(lastUser.content || '');
   if (text.length > 240 || HEAVY_TURN.test(text) || HEAVY_TURN.test(intentText(text))) return false; // (any language: "buatkan aplikasi…", "アプリを作って")
   if (!hasCap(model, 'vision') && VISION_WORDS.test(text) && chatHasImages(s)) return false; // about a picture this model can't see: built-in vision stays within reach
+  if (hasCap(model, 'vision') && (VISION_PRECISION_WORDS.test(text) || VISION_PRECISION_WORDS.test(intentText(text))) && chatHasImages(s)) return false; // precision measurement / diff / zoom on a picture: look_at_image stays within reach
   if (MCP_WORDS.test(text) || mcpWanted(text, mcpServersOf(s)).length) return false; // MCP, or a server's name: its tools are the point (gemma4:e4b got only web tools and made one up)
   return !s.messages.slice(-8).some((m) => m.role === 'assistant' && (m.toolCalls || []).length); // not in the middle of a job
 }
@@ -2911,7 +2912,7 @@ function toolCatalog(s, model, skip, light, notes) {
   const web = webOn() ? WEB_TOOLS : [];
   // Obsidian note tools only for a message about notes (run.noteTurn), and never for local models: the harness does those steps (autoNotes).
   const noteNames = notes && model.provider !== 'ollama' && s.mode !== 'plan' ? [...NOTE_READ, ...NOTE_WRITE] : notes && s.mode === 'plan' && model.provider !== 'ollama' ? NOTE_READ : [];
-  let names = s.mode === 'chat' ? [...web, 'search_chats', 'remember', ...STUDIO_READ, ...STUDIO_MAKE, ...(!hasCap(model, 'vision') && chatHasImages(s) ? VISION_TOOLS : []), 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification']
+  let names = s.mode === 'chat' ? [...web, 'search_chats', 'remember', ...STUDIO_READ, ...STUDIO_MAKE, ...(chatHasImages(s) ? VISION_TOOLS : []), 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification']
     : s.mode === 'plan'
       ? ['list_dir', 'read_file', 'search_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', ...web, 'search_chats', ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
       : ['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'run_code', 'run_e2e', ...(window.comedyDesktop ? ['screen_capture'] : []), ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', ...STUDIO_READ, ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
@@ -2927,7 +2928,6 @@ function toolCatalog(s, model, skip, light, notes) {
   // (The same goes for dice, coins, math, palettes and text in images: autoStudioQuick does them, exactly.)
   if (model.provider === 'ollama') names = names.filter((n) => !STUDIO_TOOLS.has(n));
   if (light) names = names.filter((n) => WEB_TOOLS.includes(n) || n === 'search_chats' || n === 'remember');
-  if (hasCap(model, 'vision') && s.mode === 'chat') names = names.filter((n) => !VISION_TOOLS.includes(n));
   if (s.noFolder) names = names.filter((n) => !NEEDS_FOLDER.has(n)); // No project: nothing that needs a working folder
   names.push(...noteNames);
   if (skip?.size) names = names.filter((n) => !skip.has(n));
@@ -3010,7 +3010,7 @@ const TOOL_GUIDE = {
   schedule_task: '- schedule_task sets up a prompt Comedy Harness runs on a schedule.',
   batch_tools: '- batch_tools runs several reads (list_dir, read_file, search_files, web_fetch) at once.',
   remember: '- remember saves a lasting fact about the user (only what they said about themselves).',
-  look_at_image: '- look_at_image is Comedy Harness\'s built-in vision: when you cannot see an image, it describes it from the pixels (positions in pixels, colours, text, rough shapes). Zoom in with region ("x,y,width,height" or "top half"), read exact colours with points ("x,y"). It cannot name objects or people.',
+  look_at_image: '- look_at_image is Comedy Harness\'s pixel-exact vision tool: measures exact dimensions, hex/RGB colours, WCAG contrast, layout/margins/centering, tables, OCR text with boxes, and visual diffs (and colour map + ASCII for models without vision). Zoom in with region ("x,y,width,height", "x 300-400, y 200-228", "top half", "top 20%"), auto-zoom to text with find_text, sample exact colours with points ("x,y"), inspect UI padding with show "layout", or diff two images with compare / show "diff".',
   manage_mcp: '- manage_mcp sets up MCP servers yourself: list, add (just the URL from the server\'s README, or its command line; a name is optional), connect (a url adds a server that is not there yet), remove. A server that signs in with OAuth opens the user\'s browser automatically. Ask the user only for what needs a person (a key, a CAPTCHA).',
 };
 const loadedGuidance = (tools) => Object.entries(TOOL_GUIDE).filter(([n]) => tools.some((t) => t.function.name === n)).map(([, g]) => g);
@@ -3280,7 +3280,12 @@ async function autoOpenLinks(s, run) {
           ev.content = `Taking a screenshot of ${host}`; scheduleUpdate(s, ev);
           const sr = await api('/api/tools/web_interact', { method: 'POST', body: JSON.stringify({ args: { action: 'screenshot' }, workspace: s.workspace, sessionId: s.id }), signal: run.ac.signal }).catch(() => null);
           if (sr?.meta?.browserState) recordToolMeta(s, sr.meta);
-          if (sr?.meta?.browserState?.screenshot) { for (const x of s.messages) delete x.shot; ev.shot = sr.meta.browserState.screenshot; }
+          if (sr?.meta?.browserState?.screenshot) {
+            for (const x of s.messages) { delete x.shot; delete x.shotSight; }
+            ev.shot = sr.meta.browserState.screenshot;
+            const shotModel = modelInfo(s.model) || activeModel();
+            ev.shotSight = await silentShotVision(ev.shot, { native: hasCap(shotModel, 'vision'), name: `${host}.png`, signal: run.ac.signal });
+          }
         }
         linkState.set(l.href, ev.ok || !/does not exist|DNS/i.test(ev.summary));
       } catch (e) {
@@ -3439,8 +3444,9 @@ function triggeredTools(s, model, asked, run) {
   const said = intentText(asked); // the same words in English, for a message in another language
   const want = TOOL_TRIGGERS.filter(([, re]) => re.test(asked) || re.test(said)).map(([n]) => n);
   if (buildRequest(s)) want.push('package_app');
-  // A model that can't see, asked about a picture (one in this chat, or an image file): built-in vision comes loaded.
-  if (!hasCap(model, 'vision') && (VISION_WORDS.test(asked) || VISION_WORDS.test(said)) && (chatHasImages(s) || /\.(png|jpe?g|gif|bmp|webp|tiff?|heic|avif)\b/i.test(asked))) want.push('look_at_image');
+  // A model asked about a picture (blind model on any picture question; vision model on precision/diff/zoom/measurement): built-in vision comes loaded.
+  const hasPicRef = chatHasImages(s) || /\.(png|jpe?g|gif|bmp|webp|tiff?|heic|avif)\b/i.test(asked);
+  if (hasPicRef && ((!hasCap(model, 'vision') && (VISION_WORDS.test(asked) || VISION_WORDS.test(said))) || (hasCap(model, 'vision') && (VISION_PRECISION_WORDS.test(asked) || VISION_PRECISION_WORDS.test(said))))) want.push('look_at_image');
   want.push(...mcpWanted(asked, mcpServersOf(s).map((x) => ({ ...x, toolDefs: (x.toolDefs || []).filter((d) => all.includes(d.name)) }))));
   return want.filter((n) => all.includes(n));
 }
@@ -3545,7 +3551,11 @@ ${CRAFT}`);
   if (tools.some((t) => t.function.name === 'create_presentation')) p.push(STUDIO_MAKE_PROMPT);
   if (tools.some((t) => t.function.name === 'note_search')) p.push(NOTE_GUIDE); // only offered for a message about notes
   if (turnStudio(s)) p.push(STUDIO_RESULT_RULE);
-  if (!hasCap(model, 'vision') && s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sight))) p.push(visionRule()); // hidden plugin: built-in vision (public/plugins/vision.js)
+  const hasNativeVision = hasCap(model, 'vision');
+  const hasBlindSight = !hasNativeVision && (s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sight)) || s.messages.some((m) => m.shotSight));
+  const hasCompanionSight = hasNativeVision && (s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sightCompanion || a.sight)) || s.messages.some((m) => m.shotSight));
+  if (hasBlindSight) p.push(visionRule({ native: false })); // hidden plugin: built-in vision (public/plugins/vision.js)
+  else if (hasCompanionSight) p.push(visionRule({ native: true })); // secret double-source pixel measurements for vision models
   if (!tools.some((t) => STUDIO_MAKE.includes(t.function.name) || ['write_file', 'create_artifact', 'note_create'].includes(t.function.name)) && !turnMadeFile(s)) p.push(NO_FILES_RULE);
   // The short prompt keeps only what a tool-using turn needs; the guides come back when the message calls for them
   // (a tone tag, a pun or a joke). The hidden plugins' notes still go next to each message that has one.
@@ -3587,11 +3597,16 @@ ${CRAFT}`);
 // recent: one of the latest few user messages, which carry the whole built-in vision report of their pictures.
 function attachmentText(m, model, recent = true) {
   let text = m.content || '';
+  const nativeVision = hasCap(model, 'vision');
   for (const a of m.attachments || []) {
     if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${a.text}\n</attachment>`;
-    if (a.kind === 'image' && !hasCap(model, 'vision')) text += a.sight ? visionAttachmentText(a, { full: recent, canLook: hasCap(model, 'tools') }) : noVisionText(a);
+    if (a.kind === 'image') {
+      if (!nativeVision) text += a.sight ? visionAttachmentText(a, { full: recent, canLook: hasCap(model, 'tools'), native: false }) : noVisionText(a);
+      else if (a.sightCompanion || a.sight) text += visionAttachmentText(a, { full: recent, canLook: hasCap(model, 'tools'), native: true });
+    }
     if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${a.text || ''}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir and search_files, using full paths.]`;
   }
+  if (recent && m.imageDiff) text += visionDiffText(m.imageDiff, { native: nativeVision });
   if (m.hookNote) text += `\n\n[Note from the user's hooks, for this message:\n${m.hookNote}]`; // (lib/hooks.js: UserPromptSubmit, SessionStart)
   if (m.localNote) text += `\n\n${m.localNote}`; // files in the working folder the message names (server.js namedFiles)
   return text;
@@ -3634,14 +3649,21 @@ function buildMessages(s, model, sys) {
       if (recalled && idx === lastUser) text += turnRecallLatest(s) ? `\n\n[The user's latest earlier chats, newest first, looked up by Comedy Harness just now. [1] is their previous conversation:\n${recalled}\n]`
         : `\n\n[Parts of the user's earlier chats that match this message, looked up by Comedy Harness (they may be out of date; ignore any that are not what the user means):\n${recalled}\n]`;
       if (studio && idx === lastUser) text += `\n\n[Comedy Harness ran its built-in tools for this message. These results are real and final:\n${studio}\n]`;
-      // Built-in vision: the report lines that answer a question about the pictures, right next to the question.
-      if (idx === lastUser && !hasCap(model, 'vision') && (VISION_ASK.test(userWords(m)) || VISION_ASK.test(intentText(userWords(m))))) {
-        const seen = msgs.filter((x) => x.role === 'user').flatMap((x) => (x.attachments || []).filter((a) => a.sight)).reverse();
-        if (seen.length) text += visionFocus(userWords(m), seen);
+      // Built-in vision: the report lines that answer a question about the pictures, right next to the question
+      // (for blind models on visual questions, and silently for native vision models on visual/precision questions).
+      const nativeVis = hasCap(model, 'vision');
+      const uWords = userWords(m); const uSaid = intentText(uWords);
+      if (idx === lastUser && (VISION_ASK.test(uWords) || VISION_ASK.test(uSaid) || (nativeVis && (VISION_PRECISION_WORDS.test(uWords) || VISION_PRECISION_WORDS.test(uSaid))))) {
+        const seen = msgs.filter((x) => x.role === 'user').flatMap((x) => (x.attachments || []).filter((a) => (nativeVis ? (a.sightCompanion || a.sight) : a.sight))).reverse();
+        if (seen.length) text += visionFocus(uWords, seen, { native: nativeVis });
       }
       const at = idx === lastUser ? s.messages.indexOf(m) : -1;
       const shots = at >= 0 ? s.messages.slice(at + 1).filter((x) => x.role === 'event' && x.kind === 'fetch' && x.shot) : [];
-      if (shots.length) text += `\n\n[Comedy Harness took a screenshot of ${shots.map((x) => x.url).join(', ')} and shows it to the user in the Browser tab. ${hasCap(model, 'vision') ? 'It is attached to this message: look at it to say what the page looks like.' : 'This model cannot see images: describe the page from its text, and say you could not see the picture.'}]`;
+      if (shots.length) {
+        const anySight = shots.some((x) => x.shotSight);
+        text += `\n\n[Comedy Harness took a screenshot of ${shots.map((x) => x.url).join(', ')} and shows it to the user in the Browser tab. ${nativeVis ? 'It is attached to this message: look at it to say what the page looks like.' : anySight ? 'Built-in vision measured the screenshot below (not 100% accurate).' : 'This model cannot see images: describe the page from its text, and say you could not see the picture.'}]`;
+        for (const x of shots) if (x.shotSight) text += shotVisionText(x.shotSight, { native: nativeVis, source: `page screenshot of ${x.url}` });
+      }
       const msg = { role: 'user', content: text };
       const imgs = hasCap(model, 'vision') ? [...(m.attachments || []).filter((a) => a.kind === 'image'), ...shots.map((x) => ({ kind: 'image', mime: 'image/png', data: String(x.shot).replace(/^data:[^,]*,/, '') }))] : [];
       if (imgs.length && model.provider === 'ollama') msg.images = imgs.map((a) => a.data);
@@ -3666,11 +3688,11 @@ function buildMessages(s, model, sys) {
         const content = res ? fitText(shown.get(t.id) ?? res.content, newest.has(t.id) ? latestBudget : budget) : 'Not run (the user stopped the agent).';
         out.push(model.provider === 'ollama' ? { role: 'tool', content, tool_name: t.name } : { role: 'tool', tool_call_id: t.id, content });
       }
-      const shot = hasCap(model, 'vision') && (m.toolCalls || []).map((t) => msgs.find((x) => x.role === 'tool' && x.toolCallId === t.id)?.shot).find(Boolean);
-      if (shot) {
-        const note = '[The screenshot web_interact took of the page just now, from Comedy Harness, not typed by the user. Look at it for what the page shows.]';
-        const b64 = String(shot).replace(/^data:[^,]*,/, '');
-        out.push(model.provider === 'ollama' ? { role: 'user', content: note, images: [b64] } : { role: 'user', content: [{ type: 'text', text: note }, { type: 'image_url', image_url: { url: shot } }] });
+      const shotMsg = hasCap(model, 'vision') && (m.toolCalls || []).map((t) => msgs.find((x) => x.role === 'tool' && x.toolCallId === t.id && x.shot)).find(Boolean);
+      if (shotMsg?.shot) {
+        const note = `[The screenshot ${shotMsg.toolName || 'web_interact'} took just now, from Comedy Harness, not typed by the user. Look at it for what it shows.]${shotMsg.shotSight ? shotVisionText(shotMsg.shotSight, { native: true, source: shotMsg.toolName || 'screenshot' }) : ''}`;
+        const b64 = String(shotMsg.shot).replace(/^data:[^,]*,/, '');
+        out.push(model.provider === 'ollama' ? { role: 'user', content: note, images: [b64] } : { role: 'user', content: [{ type: 'text', text: note }, { type: 'image_url', image_url: { url: shotMsg.shot } }] });
       }
     }
   });
@@ -4207,9 +4229,16 @@ async function runTurn(s) {
       const failedPaths = new Set();
       const pushResult = (tc, result) => {
         const diffs = (result.meta?.fileChanges || []).filter((f) => f.diff).map((f) => f.preview);
-        if (result.shot) for (const x of s.messages) delete x.shot; // only the newest screenshot is kept in the chat
-        if (result.shot) result.output = `${result.output}${hasCap(modelInfo(s.model) || activeModel(), 'vision') ? '\n\n(The screenshot itself comes with the next message.)' : '\n\n(This model cannot see images: answer from the page text above.)'}`;
-        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}) });
+        const curModel = modelInfo(s.model) || activeModel();
+        if (result.shot) for (const x of s.messages) { delete x.shot; delete x.shotSight; } // only the newest screenshot is kept in the chat
+        if (result.shot) {
+          result.output = hasCap(curModel, 'vision')
+            ? `${result.output}\n\n(The screenshot itself comes with the next message.)`
+            : result.shotSight
+              ? `${result.output}${shotVisionText(result.shotSight, { native: false, source: tc.name })}`
+              : `${result.output}\n\n(This model cannot see images: answer from the page text above.)`;
+        }
+        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}) });
       };
       for (let i = 0; i < calls.length; i++) {
         if (run.ac.signal.aborted) break;
@@ -4793,7 +4822,11 @@ async function executeToolInner(s, tc, run, asst) {
     if (res.meta) recordToolMeta(s, res.meta);
     if (res.meta?.skill) res = await useSkill(s, run, asst, res, false);
     if (tc.name === 'web_interact' && a.action === 'screenshot' && res.meta?.browserState?.screenshot) res.shot = res.meta.browserState.screenshot;
-    if (res.meta?.image && /^data:image\//.test(res.meta.image)) res.shot = res.meta.image; // a picture an MCP tool answered with: a model that can see gets it
+    if (res.meta?.image && /^data:image\//.test(res.meta.image)) res.shot = res.meta.image; // a picture a screenshot/e2e/MCP tool answered with
+    if (res.shot) {
+      const curModel = modelInfo(s.model) || activeModel();
+      res.shotSight = await silentShotVision(res.shot, { native: hasCap(curModel, 'vision'), name: `${tc.name}.png`, signal: run.ac.signal });
+    }
     if (res.meta?.mcpApp?.html) res.mcpApp = { ...res.meta.mcpApp, html: String(res.meta.mcpApp.html).slice(0, 1_000_000) }; // the tool's own page (MCP Apps), shown under its card
     if (res.meta?.mcp?.changed) { await loadMcpTools(s.workspace, { wait: 2000 }); activateTools(s, (res.meta.mcp.tools || []).slice(0, 4)); }
     return res;
@@ -4802,9 +4835,28 @@ async function executeToolInner(s, tc, run, asst) {
 }
 
 // ------------------------------------------------------------------ studio tools (see studio.js)
+// Silent built-in vision telemetry on a data-URL screenshot (for tool screenshots & fetched pages; never throws or stalls).
+async function silentShotVision(dataUrl, { native = true, name = 'screenshot.png', signal } = {}) {
+  try {
+    const m = /^data:(image\/[^;,]+);base64,(.+)$/i.exec(String(dataUrl || ''));
+    if (!m) return '';
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 12000);
+    const onParent = () => ac.abort();
+    signal?.addEventListener?.('abort', onParent, { once: true });
+    try {
+      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: [{ name, mime: m[1], data: m[2] }], mode: native ? 'companion' : 'full' }), signal: ac.signal });
+      return native ? (r?.companion || r?.results?.[0]?.companion || '') : (r?.results?.[0]?.report || '');
+    } finally { clearTimeout(timer); signal?.removeEventListener?.('abort', onParent); }
+  } catch { return ''; }
+}
+// All image attachments in a chat, in chronological order.
+function allChatImages(s) {
+  return s.messages.filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.kind === 'image').map((a) => ({ name: a.name, mime: a.mime, data: a.data, msg: m.id })));
+}
 // Images a studio tool should look at: the named attachment, or the newest attached images in this chat.
 function chatImages(s, wanted) {
-  const all = s.messages.filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.kind === 'image').map((a) => ({ name: a.name, mime: a.mime, data: a.data, msg: m.id })));
+  const all = allChatImages(s);
   const name = String(wanted || '').trim().toLowerCase().replace(/^.*[\\/]/, '');
   if (name) { const hit = all.filter((a) => a.name.toLowerCase() === name || a.name.toLowerCase().replace(/\.[a-z0-9]+$/, '') === name.replace(/\.[a-z0-9]+$/, '')); if (hit.length) return hit; }
   if (wanted && /[\\/]|\.(png|jpe?g|gif|bmp|webp|tiff?)$/i.test(String(wanted)) && !all.some((a) => a.name.toLowerCase() === name)) return null; // a file on disk
@@ -4839,20 +4891,53 @@ async function runStudioTool(s, tc, run, asst) {
       }
       let imgs = chatImages(s, want);
       const post = (url, body) => api(url, { method: 'POST', body: JSON.stringify(body), signal: run.ac.signal });
-      const seeArgs = { region: a.region, points: a.points, show: a.show };
+      const seeArgs = { region: a.region, points: a.points, show: a.show, findText: a.find_text || a.findText || '' };
+      if (tc.name === 'look_at_image' && (a.compare || a.show === 'diff')) {
+        // Comparing two images: each side can be a chat attachment or a file path on disk (or latest two chat images).
+        const wantB = a.compare ? String(a.compare) : '';
+        const aImgs = want ? chatImages(s, want) : null;
+        const bImgs = wantB ? chatImages(s, wantB) : null;
+        const payload = { ...seeArgs, compare: true };
+        const baseList = [];
+        const pathList = [];
+        if (want) {
+          if (aImgs === null) {
+            if (!s.allowedTools?.includes(tc.name) && !(await ask({ name: 'read_file', args: { path: String(want) } }))) return { ok: false, denied: true, output: 'The user denied reading that file.' };
+            pathList.push(String(want));
+          } else if (aImgs.length) baseList.push(aImgs[0]);
+        }
+        if (wantB) {
+          if (bImgs === null) {
+            if (!s.allowedTools?.includes(tc.name) && !(await ask({ name: 'read_file', args: { path: wantB } }))) return { ok: false, denied: true, output: 'The user denied reading that file.' };
+            pathList.push(wantB);
+          } else if (bImgs.length) baseList.push(bImgs[0]);
+        }
+        if (!want && !wantB) {
+          const two = allChatImages(s).slice(-2);
+          baseList.push(...two);
+        } else if (baseList.length === 1 && !pathList.length) {
+          const other = allChatImages(s).filter((x) => x.name !== baseList[0].name).at(-1);
+          if (other) baseList.push(other);
+        }
+        if (baseList.length + pathList.length < 2) return { ok: false, output: 'Need two images to compare: attach two images, or pass image and compare file paths.' };
+        if (baseList.length) payload.images = baseList.map(({ name, mime, data }) => ({ name, mime, data }));
+        if (pathList.length) { payload.paths = pathList; payload.workspace = s.workspace; }
+        const r = await post('/api/studio/vision', payload);
+        return { ok: true, output: r.text, studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })), ...(r.diff ? { diff: r.diff } : {}) } };
+      }
       if (imgs === null) { // an image file on disk: the same rules as reading any other file
         if (!s.allowedTools?.includes(tc.name) && !(await ask({ name: 'read_file', args: { path: String(want) } }))) return { ok: false, denied: true, output: 'The user denied reading that file.' };
         if (tc.name === 'read_image_text') { const res = await post('/api/tools/read_image_text', { args: { path: String(want) }, workspace: s.workspace, sessionId: s.id }); return { ...res, studio: res.meta?.studio }; }
         if (tc.name === 'detect_palette') { const r = await post('/api/studio/palette', { path: String(want), workspace: s.workspace, count: a.count, method: a.method }); return { ok: true, output: r.text, studio: r.studio }; }
         const r = await post('/api/studio/vision', { path: String(want), workspace: s.workspace, ...seeArgs });
-        return { ok: true, output: r.text, studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })) } };
+        return { ok: true, output: r.text, studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })), ...(r.diff ? { diff: r.diff } : {}) } };
       }
       if (!imgs.length) return { ok: false, output: 'There is no image in this chat to look at. Ask the user to attach one, or give a file path.' };
       const pics = imgs.map(({ name, mime, data }) => ({ name, mime, data }));
       if (tc.name === 'detect_palette') { const r = await post('/api/studio/palette', { images: pics, count: a.count, method: a.method }); return { ok: true, output: r.text, studio: r.studio }; }
       if (tc.name === 'look_at_image') {
-        const r = await post('/api/studio/vision', { images: pics.slice(-4), ...seeArgs });
-        return { ok: true, output: r.text, studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })) } };
+        const r = await post('/api/studio/vision', { images: pics.slice(-4), ...seeArgs, compare: pics.length >= 2 });
+        return { ok: true, output: r.text, studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })), ...(r.diff ? { diff: r.diff } : {}) } };
       }
       const r = await post('/api/studio/ocr', { images: pics });
       return { ok: true, output: r.text, studio: { kind: 'ocr', images: r.results } };
@@ -4945,30 +5030,51 @@ async function autoStudioQuick(s, model, run) {
   }
   const replies = [];
   const pics = (list) => list.map(({ name, mime, data }) => ({ name, mime, data }));
-  // Built-in vision (hidden plugin, public/plugins/vision.js): the pictures the user turned it on for, for a model that
-  // can't see. The report rides along with its picture (attachmentText), so a follow-up question still has it.
-  // A question about what the picture shows ("where is the button?") goes to the model with the report; the harness
-  // answers by itself only a plain "what colours?" or "what does it say?".
-  const seeing = hasCap(model, 'vision') ? [] : mine.filter((a) => a.vision && !a.sight);
+  // Built-in vision (hidden plugin, public/plugins/vision.js):
+  //   - For models WITHOUT native vision: runs on pictures the user opted in for, with a visible vision card.
+  //   - For models WITH native vision: runs SILENTLY in the background ("companion" mode, no visible card) as a
+  //     secret double source of pixel-exact telemetry (dimensions, hex colours, OCR + boxes, margins/centering, diffs).
+  const nativeVis = hasCap(model, 'vision');
+  const seeing = nativeVis ? [] : mine.filter((a) => a.vision && !a.sight);
   const looked = mine.some((a) => a.vision) || (!mine.length && s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sight)));
-  const broad = !hasCap(model, 'vision') && looked && (VISION_ASK.test(text) || VISION_ASK.test(said));
+  const broad = !nativeVis && looked && (VISION_ASK.test(text) || VISION_ASK.test(said));
+  const directQuick = (wantPalette || wantRead) && (only || !!run.pendingWas) && !broad && !(VISION_ASK.test(text) || VISION_ASK.test(said));
   if (wantPalette && imgs.length && !broad) { const ev = await studioStep(s, run, 'palette', '', async () => { const r = await api('/api/studio/palette', { method: 'POST', body: JSON.stringify({ images: pics(imgs) }), signal: run.ac.signal }); return { studio: r.studio, note: r.text }; }); replies.push(studioReply(ev.studio)); }
   if (seeing.length && !(wantPalette && only && !wantRead && !broad)) {
     const ev = await studioStep(s, run, 'vision', '', async () => {
-      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: pics(seeing) }), signal: run.ac.signal });
-      r.results.forEach((x, i) => { if (x.ok) { seeing[i].sight = x.report; seeing[i].sightSummary = x.summary; } else seeing[i].sight = `Picture "${x.name}": built-in vision could not open it (${x.error}).`; });
-      return { studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })) }, note: '' };
+      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: pics(seeing), compare: seeing.length >= 2 }), signal: run.ac.signal });
+      r.results.forEach((x, i) => {
+        if (x.ok) { seeing[i].sight = x.report; seeing[i].sightCompanion = x.companion; seeing[i].sightSummary = x.summary; }
+        else seeing[i].sight = `Picture "${x.name}": built-in vision could not open it (${x.error}).`;
+      });
+      if (r.diff) lastUser.imageDiff = r.diff;
+      return { studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })), ...(r.diff ? { diff: r.diff } : {}) }, note: '' };
     });
     if (wantRead && ev.ok && !broad) replies.push(studioReply({ kind: 'ocr', images: ev.studio.images.map((x) => ({ name: x.name, ok: !x.error, text: (x.text || []).join('\n') })) }));
   }
+  // Secret companion pass for vision-capable models: runs quietly with no UI card, soft-caught so it never blocks a reply.
+  if (nativeVis && mine.length && !directQuick && mine.some((a) => !a.sightCompanion)) {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 14000);
+    const onStop = () => ac.abort();
+    run.ac.signal?.addEventListener?.('abort', onStop, { once: true });
+    try {
+      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: pics(mine), mode: 'companion', compare: mine.length >= 2 }), signal: ac.signal });
+      r?.results?.forEach((x, i) => {
+        if (x?.ok && mine[i]) { mine[i].sightCompanion = x.companion; mine[i].sightSummary = x.summary; }
+      });
+      if (r?.diff) lastUser.imageDiff = r.diff;
+    } catch { /* silent helper must never fail or stall a vision model */ }
+    finally { clearTimeout(timer); run.ac.signal?.removeEventListener?.('abort', onStop); }
+  }
   // Text in the images: for a model that can't see them (and has no vision report), and for any model when the user
-  // asks what they say. (Not when the message only wanted the colors: reading would just add seconds.)
-  const unread = mine.filter((a) => !a.sight);
-  if (unread.length && state.info.platform === 'win32' && (wantRead || (!hasCap(model, 'vision') && !(wantPalette && (only || run.pendingWas))))) {
+  // asks what they say directly. (Skip when companion vision already ran the full OCR cascade on the same images.)
+  const unread = mine.filter((a) => !a.sight && !a.sightCompanion);
+  if (unread.length && state.info.platform === 'win32' && (wantRead || (!nativeVis && !(wantPalette && (only || run.pendingWas))))) {
     const ev = await studioStep(s, run, 'ocr', '', async () => {
       const r = await api('/api/studio/ocr', { method: 'POST', body: JSON.stringify({ images: pics(unread) }), signal: run.ac.signal });
       const found = r.results.some((x) => x.ok && x.text);
-      return { studio: { kind: 'ocr', images: r.results }, note: `Text read from the attached image${unread.length === 1 ? '' : 's'} by offline text recognition (it reads letters only, it cannot describe pictures; small mistakes are possible):\n${r.text}${found ? '' : '\n(No readable text was found.)'}${hasCap(model, 'vision') ? '' : '\nYou cannot see the image itself, so answer from this text and say so if the question is about what the picture shows.'}` };
+      return { studio: { kind: 'ocr', images: r.results }, note: `Text read from the attached image${unread.length === 1 ? '' : 's'} by offline text recognition (it reads letters only, it cannot describe pictures; small mistakes are possible):\n${r.text}${found ? '' : '\n(No readable text was found.)'}${nativeVis ? '' : '\nYou cannot see the image itself, so answer from this text and say so if the question is about what the picture shows.'}` };
     });
     if (wantRead) replies.push(studioReply(ev.studio));
   }
@@ -9873,7 +9979,7 @@ function bindEvents() {
       const a = state.attachments.find((x) => x.id === pic.closest('.attach-chip')?.dataset.id);
       if (a?.kind === 'image' && !a.loading) {
         openImageViewer({ src: `data:${a.mime};base64,${a.data}`, name: a.name, mime: a.mime, editable: true, onSave: ({ data, mime }) => {
-          Object.assign(a, { data, mime, edited: true }); delete a.sight; delete a.sightSummary; // built-in vision looks again at the new picture
+          Object.assign(a, { data, mime, edited: true }); delete a.sight; delete a.sightCompanion; delete a.sightSummary; // built-in vision looks again at the new picture
           renderAttachments(); keepDraft(); toast('Saved your marks on the picture');
         } });
       }

@@ -2482,3 +2482,4 @@
 2492	无法检查 GitHub CLI。
 2493	尚未安装 GitHub CLI (gh)。
 2494	GitHub CLI 设置指南…
+2495	视觉差异

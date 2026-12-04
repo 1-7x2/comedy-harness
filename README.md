@@ -97,17 +97,23 @@ With a vault connected, every AI that works on a project knows it, a bit like Ja
 
 ### Hidden plugin: built-in vision
 
-For every AI that can't see pictures (local and cloud models, every mode, helper agents and the terminal CLI). Attach a picture to a chat whose model has no "vision" badge and the attachment says *This model does not support images. Use Comedy Harness's built-in vision instead? It won't be 100% accurate.* Say yes and Comedy Harness looks at every picture of that chat for the model; the report rides along with the picture, so follow-up questions still have it. Any model with tools can also look by itself with `look_at_image` (attached pictures or image files), zoom into a region ("x,y,width,height" or "top half") and read the exact colour at points.
+Works for every AI in Comedy Harness (local and cloud models, every mode, helper agents and the terminal CLI), in two ways:
 
-The report is measured from the pixels, with positions in the picture's own pixels, and is made of EveryInk's tools ported to JavaScript (`lib/vision/`, Node built-ins plus Windows' image decoder and OCR):
+- **Models without native vision:** attach a picture and the chip says *This model does not support images. Use Comedy Harness's built-in vision instead? It won't be 100% accurate.* Say yes and Comedy Harness measures every picture of that chat from its pixels; the full report (with colour map and ASCII art) rides along with the picture. Browser, preview, e2e and screen screenshots are also measured so blind models can inspect them.
+- **Models with native vision (silent double source):** runs quietly in the background with no warning or visible card, giving the model both the raw image and compact pixel-exact measurements (exact dimensions, exact hex/RGB palette, layout dividers, text padding/centering, WCAG contrast ratios, EXIF/PNG metadata, multi-pass OCR with pixel boxes, reconstructed tables, and exact pixel + text diffs when comparing images). Tool and browser screenshots get silent companion measurements too.
 
-- picture details, light and sharpness (Picture details, Histogram), EXIF camera and date (EXIF viewer);
-- the background (the background remover's scan and "rethink"), the main subject and where it is (the classic subject detector);
-- areas and shapes of one colour with their boxes and the text inside them ("pinkish red rectangle, bottom right, text inside: Save changes");
-- the text with where each line is and its colours (Image to text, above);
-- the colours (palette, above), a letter-coded colour map (Image to pixel art), an ASCII picture with pixel rulers (Picture to ASCII art), outlines (edge detection), and the colour at any point (colour picker).
+Any model with tools (vision or non-vision, app or CLI) can also call `look_at_image` on attached images or image files to zoom into a `region` (`"x,y,width,height"`, `"x 300-400, y 200-228"`, `"0%,0%,50%,50%"`, `"top half"`, `"top 20%"`), auto-zoom to text with `find_text`, read exact colours at `points`, inspect UI padding (`show: "layout"`), or pixel-diff two images (`compare` / `show: "diff"`).
 
-It cannot recognise what an object, person or animal is, and every report says so, so a model says what it can't tell instead of guessing. A question about the pictures also gets the report lines that answer it right next to it (small models lose facts that sit far back). Code: `lib/vision/`, `public/plugins/vision.js`.
+The measurements are built from EveryInk's tools ported to JavaScript (`lib/vision/`, Node built-ins plus Windows' image decoder and persistent warm OCR helper):
+
+- picture details, DPI/PNG metadata, light, exposure clipping, sharpness & depth of field, EXIF (camera, date, focal length, aperture, shutter, ISO, GPS presence);
+- the background (EveryInk's background scan and "rethink"), the main subject box, and 3×3 spatial zones for photos;
+- structural layout dividers (header/sidebar/footer splits) and areas/shapes (including pills and bordered frames) with exact inner text padding and centering offsets;
+- multi-pass OCR (Standard, Pixel Boost, Colour-Channel Dark Mode, Adaptive Local Contrast, Scribble, Inverted, Binarized) with multilingual CJK/Cyrillic/code-aware scoring, line boxes, fg/bg hex colours, WCAG contrast ratings, and reconstructed multi-column tables;
+- multi-image pixel + text visual diff (similarity %, changed bounding boxes with before→after colours, added/removed/changed text);
+- refined colour palette, letter-coded colour map, ASCII picture with pixel rulers, Sobel outlines, and exact colours at points.
+
+Built-in vision cannot recognise what an object, person or animal is, and blind-model reports say so plainly. Questions about pictures also get focused measurement lines placed right next to the question. Code: `lib/vision/`, `public/plugins/vision.js`.
 
 ### Hidden plugins: wordplay and jokes
 

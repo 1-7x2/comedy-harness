@@ -2482,3 +2482,4 @@
 2492	GitHub CLI konnte nicht geprüft werden.
 2493	GitHub CLI (gh) ist noch nicht installiert.
 2494	GitHub-CLI-Einrichtungsanleitung…
+2495	Visuelle Unterschiede

@@ -4928,17 +4928,22 @@ async function handleApi(req, res, url) {
       return send(res, 200, { results, text: ocrText(results) });
     } catch (e) { return send(res, 400, { error: e.message }); }
   }
-  // Built-in vision for models that can't see: what the pictures show, measured from the pixels (lib/vision/see.js).
+  // Built-in vision: full pixel report for models that can't see, or compact companion telemetry for native vision models (lib/vision/see.js).
   if (p === '/api/studio/vision' && m === 'POST') {
-    const { images, path: file, workspace, region, points, show } = await readBody(req);
+    const { images, path: file, paths, compare, workspace, region, points, show, mode, ocr, findText, find_text } = await readBody(req);
     try {
       let list = pics(images);
-      if (!list.length && file) {
-        if (!workspace && !isFullPath(String(file))) throw new Error(`${NO_FOLDER}: use a full path`);
-        list = [{ name: path.basename(String(file)), path: resolveIn(workspace, String(file)) }];
-      }
+      const addPath = (f) => {
+        if (!f) return;
+        if (!workspace && !isFullPath(String(f))) throw new Error(`${NO_FOLDER}: use a full path`);
+        list.push({ name: path.basename(String(f)), path: resolveIn(workspace, String(f)) });
+      };
+      if (!list.length && file) addPath(file);
+      if (Array.isArray(paths)) for (const fp of paths) addPath(fp);
+      if (typeof compare === 'string' && compare.trim()) addPath(compare);
       if (!list.length) throw new Error('No image to look at.');
-      return send(res, 200, await seeImages(list, { region, points, show }));
+      const wantCompare = compare === true || (typeof compare === 'string' && compare.trim().length > 0) || show === 'diff';
+      return send(res, 200, await seeImages(list, { region, points, show, mode, ocr: ocr !== false, compare: wantCompare, findText: findText || find_text || '' }));
     } catch (e) { return send(res, 400, { error: e.message }); }
   }
   // Colour palettes (EveryInk's palette from a picture, refined): attached images or a file.
@@ -5377,6 +5382,7 @@ export {
   answerElicitation,
   takeChannelNotes,
   chatInsights,
+  seeImages,
   setFlagRules,
   managedPolicy,
   approvals,
