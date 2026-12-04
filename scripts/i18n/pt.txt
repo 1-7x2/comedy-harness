@@ -2482,3 +2482,14 @@
 2493	GitHub CLI (gh) ainda não está instalado.
 2494	Guia de configuração do GitHub CLI…
 2495	Diferenças visuais
+2496	Atualizar todos os servidores MCP e plugins
+2497	Não há servidores MCP nem plugins para atualizar.
+2498	Baixar atualizações?
+2499	Atualizar {0} significa baixá-los de novo da internet.
+2500	Pular esses
+2501	Atualizando servidores MCP e plugins…
+2502	Atualizado: {0}
+2503	Não atualizado: {0}
+2504	precisa de download
+2505	a origem não existe mais
+2506	instalado sem origem

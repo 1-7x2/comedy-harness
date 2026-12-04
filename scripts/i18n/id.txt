@@ -2480,3 +2480,14 @@
 2493	GitHub CLI (gh) belum terpasang.
 2494	Panduan penyiapan GitHub CLI…
 2495	Perbedaan visual
+2496	Perbarui semua server MCP dan plugin
+2497	Tidak ada server MCP atau plugin untuk diperbarui.
+2498	Unduh pembaruan?
+2499	Memperbarui {0} berarti mengunduhnya lagi dari internet.
+2500	Lewati itu
+2501	Memperbarui server MCP dan plugin…
+2502	Diperbarui: {0}
+2503	Tidak diperbarui: {0}
+2504	perlu diunduh
+2505	sumbernya sudah tidak ada
+2506	dipasang tanpa sumber
