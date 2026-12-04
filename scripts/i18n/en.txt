@@ -2495,3 +2495,4 @@
 2492	Could not check GitHub CLI.
 2493	GitHub CLI (gh) is not installed yet.
 2494	GitHub CLI setup guide…
+2495	Visual differences

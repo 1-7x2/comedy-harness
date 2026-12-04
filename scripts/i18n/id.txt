@@ -2479,3 +2479,4 @@
 2492	Tidak dapat memeriksa GitHub CLI.
 2493	GitHub CLI (gh) belum terpasang.
 2494	Panduan penyiapan GitHub CLI…
+2495	Perbedaan visual
