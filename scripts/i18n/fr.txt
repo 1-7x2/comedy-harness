@@ -1850,3 +1850,67 @@
 1860	Votre document **{0}** est prêt ({1}). Enregistré dans `{2}` ; utilisez **Ouvrir** ci-dessus pour le voir. Dites-moi quoi changer et je le refais.
 1861	Votre feuille de calcul **{0}** est prête ({1}). Enregistré dans `{2}` ; utilisez **Ouvrir** ci-dessus pour le voir. Dites-moi quoi changer et je le refais.
 1862	Votre fichier **{0}** est prêt ({1}). Enregistré dans `{2}` ; utilisez **Ouvrir** ci-dessus pour le voir. Dites-moi quoi changer et je le refais.
+1863	Suivant
+1864	Actualiser (Ctrl+R)
+1865	Arrêter le chargement
+1866	À propos de ce site
+1867	Recherche ou adresse web
+1868	Adresse
+1869	Choisis un élément de la page pour le mettre dans ton message
+1870	Plus
+1871	L’IA utilise cet onglet
+1872	Arrêter la réponse de l’IA
+1873	L’IA a utilisé cet onglet
+1874	Fermer l’onglet (Ctrl+W)
+1875	Nouvel onglet (Ctrl+T)
+1876	Nouvel onglet
+1877	Cet onglet ne fonctionne plus
+1878	La page s’est fermée de façon inattendue.
+1879	Actualiser
+1880	Saisis une adresse ou une recherche ci-dessus, ou demande à l’IA d’ouvrir une page.
+1881	Copier l’adresse
+1882	Lire le texte de la page
+1883	Son texte principal, sans menus, en-tête ni pied de page
+1884	Ajouter une capture à ton message
+1885	Outils de développement
+1886	Effacer les connexions et les données des sites…
+1887	Fermer tous les onglets
+1888	Adresse copiée
+1889	Capture ajoutée à ton message
+1890	Effacer les connexions et les données des sites ?
+1891	Tu es déconnecté de tous les sites de l’onglet Navigateur, et leurs données enregistrées et le cache sont supprimés. Les onglets ouverts restent ouverts.
+1892	Effacer
+1893	Connexions et données des sites effacées
+1894	La connexion est sécurisée
+1895	Ce que tu envoies à ce site est chiffré en chemin.
+1896	Une page sur cet ordinateur
+1897	Servie par un programme sur ce PC.
+1898	Non sécurisé
+1899	Ne saisis ici ni mot de passe ni numéro de carte : ils peuvent être lus en chemin.
+1900	Page
+1901	L’IA peut utiliser cette page librement
+1902	Les pages sur cet ordinateur ne demandent jamais (sauf avec Toujours demander).
+1903	L’IA peut cliquer et écrire ici
+1904	Autorisé sur {0} dans cette discussion
+1905	L’IA demande avant de cliquer ou d’écrire ici
+1906	Lire la page ne demande jamais.
+1907	Redemander
+1908	Retirer « Autoriser sur ce site » pour cette discussion
+1909	L’IA redemande sur {0}
+1910	Faire glisser pour redimensionner
+1911	cliquer et écrire sur {0}
+1912	exécuter son propre JavaScript sur {0}
+1913	Autoriser sur {0} dans cette discussion
+1914	cliquer et écrire sur ce site
+1915	exécuter son propre JavaScript sur ce site
+1916	sortie des commandes
+1917	Rust Token Killer : les commandes qu’il connaît (git, tests, builds, listes) s’exécutent avec une sortie compressée avant que l’IA la lise, elle utilise donc moins de tokens.
+1918	Non installé : les commandes s’exécutent sans changement. Pour l’utiliser, installe RTK (winget install rtk-ai.rtk) et redémarre Comedy Harness.
+1919	RTK activé : la sortie des commandes est compressée pour l’IA.
+1920	RTK désactivé : les commandes s’exécutent sans changement.
+1921	Lien de serveur MCP : {0}
+1922	En attente de ta connexion à {0} dans ton navigateur
+1923	La page de connexion s’est ouverte dans ton navigateur. Une fois que tu as terminé, le serveur se connecte tout seul.
+1924	La rouvrir
+1925	Copier l’adresse du lien
+1926	Ouvrir le lien dans un nouvel onglet

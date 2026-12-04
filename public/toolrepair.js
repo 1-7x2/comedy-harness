@@ -43,6 +43,28 @@ export const ARG_ALIASES = {
   endLine: 'end_line', line_end: 'end_line', to_line: 'end_line',
 };
 
+// Playwright-MCP-style browser tool names models often invent -> web_interact with the right action and arguments.
+// Each entry maps the invented call's arguments onto web_interact's (ref/target/text/key/...). Applied only when
+// web_interact is on offer and the invented name is not a real tool here.
+export const BROWSER_TOOL_ACTIONS = {
+  browser_navigate: (a) => ({ action: 'navigate', url: a.url }),
+  browser_navigate_back: () => ({ action: 'back' }),
+  browser_click: (a) => ({ action: 'click', ref: a.ref, target: a.element ?? a.target, button: a.button, double: a.doubleClick ?? a.double }),
+  browser_hover: (a) => ({ action: 'hover', ref: a.ref, target: a.element ?? a.target }),
+  browser_type: (a) => ({ action: 'type', ref: a.ref, target: a.element ?? a.target, text: a.text ?? a.value, submit: a.submit }),
+  browser_press_key: (a) => ({ action: 'press', key: a.key }),
+  browser_select_option: (a) => ({ action: 'select', ref: a.ref, target: a.element ?? a.target, value: Array.isArray(a.values) ? a.values[0] : a.value, label: a.label }),
+  browser_snapshot: () => ({ action: 'snapshot' }),
+  browser_take_screenshot: (a) => ({ action: 'screenshot', full: a.fullPage ?? a.full }),
+  browser_wait_for: (a) => ({ action: 'wait', text: a.text, selector: a.selector, ms: a.time ?? a.ms, timeout_ms: a.timeout ?? a.timeout_ms }),
+  browser_tabs: (a) => ({ action: a.action === 'new' ? 'open' : a.action === 'select' ? 'focus' : a.action === 'close' ? 'close' : 'tabs', url: a.url, tab: a.tab ?? (a.index != null ? `t${Number(a.index) + 1}` : undefined) }),
+  browser_evaluate: (a) => ({ action: 'evaluate', js: a.function ?? a.js ?? a.expression }),
+  browser_console_messages: () => ({ action: 'console' }),
+  browser_network_requests: () => ({ action: 'network' }),
+  browser_handle_dialog: (a) => ({ action: 'dialog', accept: a.accept, text: a.promptText ?? a.text }),
+  browser_close: () => ({ action: 'close' }),
+};
+
 const snake = (s) => String(s).replace(/^(functions|tools?)[.:]/i, '').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().replace(/[\s.-]+/g, '_').replace(/_tool$/, '');
 
 // tc: { id, name, args }. defs: the tools on offer, each { name, parameters } (a JSON schema). later: tools this
@@ -63,6 +85,9 @@ export function repairToolCall(tc, defs, later = []) {
   }
   if (!known(name) && known(`rea_${snake(name)}`)) name = `rea_${snake(name)}`; // REA's own names (open_binary) are rea_open_binary here
   if (!known(name)) name = mcpName(name, [...byName.keys(), ...lazy.keys()]) || name; // an MCP tool by its own name, or written mcp__server__tool
+  // A Playwright-MCP browser name (browser_click, browser_type, …) becomes web_interact with the matching action.
+  let browserFix = null;
+  if (!known(name) && known('web_interact') && BROWSER_TOOL_ACTIONS[snake(name)]) { browserFix = BROWSER_TOOL_ACTIONS[snake(name)]; name = 'web_interact'; }
   const activate = !byName.has(name) && lazy.has(name) ? name : undefined;
   const def = byName.get(name) || lazy.get(name);
   // Errors are one line with the exact call to make: small models act on a signature, not on an essay.
@@ -80,6 +105,7 @@ export function repairToolCall(tc, defs, later = []) {
   // A model that wraps everything in one object ({"arguments": {...}} or {"input": {...}}) gets it unwrapped.
   const wrapped = Object.keys(args).length === 1 && ['arguments', 'args', 'input', 'parameters', 'params'].includes(Object.keys(args)[0]) && !props[Object.keys(args)[0]];
   if (wrapped) { const inner = args[Object.keys(args)[0]]; delete args[Object.keys(args)[0]]; Object.assign(args, typeof inner === 'string' ? (parseLooseJson(inner) || {}) : inner || {}); }
+  if (browserFix) { const mapped = browserFix(args); for (const k of Object.keys(args)) delete args[k]; Object.assign(args, mapped); }
   for (const k of Object.keys(args)) {
     if (props[k]) continue;
     const to = ARG_ALIASES[k] || ARG_ALIASES[snake(k)] || (props[snake(k)] ? snake(k) : null);
@@ -220,6 +246,10 @@ export function repairJsonText(src) {
 export const SHOT_WORDS = /(?<![\p{L}\p{N}])(screen ?shots?|screen ?caps?|screen ?grabs?|snapshots? of|capture (it|this|that|the (page|site|website|screen))|take a (picture|photo|pic) of|what (does )?(it|this|that|the (page|site|website)) looks? like|how (it|the (page|site|website)) looks?|tangkapan layar|ss-?in|ss (web|page|halaman|situs)|captura de pantalla|bildschirmfoto|capture d['’]écran|スクリーンショット|截图)(?![\p{L}\p{N}])/iu;
 // A message that says MCP (Model Context Protocol).
 const MCP_SAID = /(?<![\p{L}\p{N}])(?:MCP|model context protocol)(?![\p{L}\p{N}])/iu;
+// A link that looks like an MCP server's address: its path ends in /mcp or /sse, or its host starts with mcp.
+// Pasting one is asking to connect it, even when the message never says "MCP" (small models don't).
+export const MCP_URL_RE = /https?:\/\/(?:mcp\.[^\s<>"']+|[^\s<>"']+?\/(?:mcp|sse)\/?(?=[\s<>"')\]},;!?]|$))/i;
+const MCP_ASKED = new RegExp(`${MCP_SAID.source}|${MCP_URL_RE.source}`, 'iu');
 // Messages about REA (Reverse Engineer Anything): its name, or what it is for.
 export const REA_WORDS = /\b(rea|reverse[- ]?engineer\w*|decompil\w*|disassembl\w*|ghidra|frida|\.asar|\.apk|\.ipa|\.dll|\.exe file|binary (file|analysis))\b/i;
 // Tools the user's own words clearly call for, loaded before the model starts (app and CLI), since small models seldom
@@ -234,7 +264,7 @@ export const TOOL_TRIGGERS = [
   ['create_artifact', /\b(artifact|mermaid|flowchart|diagram|html (page|prototype|report|mockup))\b/i],
   ['schedule_task', /\b(every (day|morning|evening|hour|week|\d+ ?min(ute)?s?)|on a schedule|recurring|daily at)\b/i],
   ['remember', /\bremember (that|this|me|my)\b/i],
-  ['manage_mcp', MCP_SAID], // add, connect or list MCP servers
+  ['manage_mcp', MCP_ASKED], // add, connect or list MCP servers: the words, or an MCP-looking link
   ['web_interact', SHOT_WORDS], // take a screenshot of a page
   // REA (Reverse Engineer Anything): its documentation search and the usual first steps for an app or a file.
   ...['rea_search_guidance', 'rea_inspect_desktop_application', 'rea_open_binary', 'rea_analyze_javascript_application'].map((n) => [n, REA_WORDS]),

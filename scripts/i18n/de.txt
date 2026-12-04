@@ -1850,3 +1850,67 @@
 1860	Dein Dokument **{0}** ist fertig ({1}). Gespeichert in `{2}`; nutze oben **Öffnen**, um es anzusehen. Sag mir, was ich ändern soll, dann baue ich es neu.
 1861	Deine Tabelle **{0}** ist fertig ({1}). Gespeichert in `{2}`; nutze oben **Öffnen**, um es anzusehen. Sag mir, was ich ändern soll, dann baue ich es neu.
 1862	Deine Datei **{0}** ist fertig ({1}). Gespeichert in `{2}`; nutze oben **Öffnen**, um es anzusehen. Sag mir, was ich ändern soll, dann baue ich es neu.
+1863	Vorwärts
+1864	Neu laden (Strg+R)
+1865	Laden stoppen
+1866	Über diese Website
+1867	Suchen oder Webadresse eingeben
+1868	Adresse
+1869	Wähle ein Element der Seite, um es in deine Nachricht zu setzen
+1870	Mehr
+1871	Die KI benutzt diesen Tab
+1872	Die Antwort der KI stoppen
+1873	Die KI hat diesen Tab benutzt
+1874	Tab schließen (Strg+W)
+1875	Neuer Tab (Strg+T)
+1876	Neuer Tab
+1877	Dieser Tab funktioniert nicht mehr
+1878	Die Seite wurde unerwartet geschlossen.
+1879	Neu laden
+1880	Gib oben eine Adresse oder Suche ein, oder bitte die KI, eine Seite zu öffnen.
+1881	Adresse kopieren
+1882	Text der Seite lesen
+1883	Ihr Haupttext, ohne Menüs, Kopf- und Fußzeile
+1884	Screenshot zu deiner Nachricht hinzufügen
+1885	Entwicklertools
+1886	Anmeldungen und Websitedaten löschen…
+1887	Alle Tabs schließen
+1888	Adresse kopiert
+1889	Screenshot zu deiner Nachricht hinzugefügt
+1890	Anmeldungen und Websitedaten löschen?
+1891	Du wirst auf allen Websites im Browser-Tab abgemeldet, und ihre gespeicherten Daten und der Cache werden entfernt. Offene Tabs bleiben offen.
+1892	Löschen
+1893	Anmeldungen und Websitedaten gelöscht
+1894	Verbindung ist sicher
+1895	Was du an diese Website sendest, wird unterwegs verschlüsselt.
+1896	Eine Seite auf diesem Computer
+1897	Von einem Programm auf diesem PC bereitgestellt.
+1898	Nicht sicher
+1899	Gib hier keine Passwörter oder Kartennummern ein: Sie können unterwegs mitgelesen werden.
+1900	Seite
+1901	Die KI darf diese Seite frei benutzen
+1902	Seiten auf diesem Computer fragen nie (außer bei „Jedes Mal fragen“).
+1903	Die KI darf hier klicken und tippen
+1904	Auf {0} in diesem Chat erlaubt
+1905	Die KI fragt, bevor sie hier klickt oder tippt
+1906	Das Lesen der Seite fragt nie.
+1907	Wieder fragen
+1908	„Auf dieser Website erlauben“ für diesen Chat zurücknehmen
+1909	Die KI fragt auf {0} wieder
+1910	Ziehen, um die Größe zu ändern
+1911	auf {0} klicken und tippen
+1912	ihr eigenes JavaScript auf {0} ausführen
+1913	Auf {0} in diesem Chat erlauben
+1914	auf dieser Website klicken und tippen
+1915	ihr eigenes JavaScript auf dieser Website ausführen
+1916	Befehlsausgabe
+1917	Rust Token Killer: Befehle, die es kennt (git, Tests, Builds, Auflistungen), laufen mit komprimierter Ausgabe, bevor die KI sie liest, so braucht sie weniger Tokens.
+1918	Nicht installiert, daher laufen Befehle unverändert. Um es zu nutzen, installiere RTK (winget install rtk-ai.rtk) und starte Comedy Harness neu.
+1919	RTK an: Befehlsausgaben werden für die KI komprimiert.
+1920	RTK aus: Befehle laufen unverändert.
+1921	MCP-Server-Link: {0}
+1922	Warte darauf, dass du dich in deinem Browser bei {0} anmeldest
+1923	Die Anmeldeseite wurde in deinem Browser geöffnet. Wenn du dort fertig bist, verbindet sich der Server von selbst.
+1924	Erneut öffnen
+1925	Linkadresse kopieren
+1926	Link in neuem Tab öffnen

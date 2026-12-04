@@ -1,11 +1,12 @@
 // Comedy Harness desktop app: runs the local server inside Electron and shows it in a window (or several).
 // electron/desktop.js adds the tray, Quick Entry, comedy:// links, start at login, notifications, the badge,
 // update checks, the screen capture and the comedy-art:// scheme.
-import { app, BrowserWindow, WebContentsView, shell, Menu, dialog, nativeTheme, ipcMain, crashReporter, session } from 'electron';
+import { app, BrowserWindow, shell, Menu, dialog, nativeTheme, ipcMain, crashReporter } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { registerSchemes, setupDesktop } from './desktop.js';
+import { setupBrowser } from './browser.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -13,224 +14,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 try { crashReporter.start({ uploadToServer: false, compress: true }); process.env.COMEDY_CRASH_DUMPS = app.getPath('crashDumps'); } catch { /* not available */ }
 registerSchemes();
 
-// The browser the AI uses (web_interact, web_fetch's rendering): a WebContentsView in its own in-memory session.
-// It lives in a hidden window, and moves into the app's Browser pane when you open the live view there, so you see
-// (and can use) the same page the AI is on. Its console messages and network requests are kept for the AI.
-let auxHost = null;
-let auxView = null;
-let liveIn = null; // the app window showing it live
-let mainBase = ''; // the app's own address, which this browser never opens
-const auxBrowserHistory = [];
-let auxBrowserHistIdx = -1;
-const consoleLog = []; const netLog = [];
-const keep = (list, item, max = 300) => { list.push(item); if (list.length > max) list.splice(0, list.length - max); };
-
-async function ensureAuxBrowserWindow() {
-  if (auxView && !auxView.webContents.isDestroyed()) return { webContents: auxView.webContents, loadURL: (u, o) => auxView.webContents.loadURL(u, o) };
-  // Its own session, kept in memory only ("aux-browser", no "persist:"): the pages the AI opens get none of the
-  // app's storage, and their cookies go when Comedy Harness closes.
-  auxHost = new BrowserWindow({ width: 1280, height: 820, show: false, webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, partition: 'aux-browser-host' } });
-  auxView = new WebContentsView({ webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, partition: 'aux-browser', webviewTag: false, backgroundThrottling: false } });
-  auxHost.contentView.addChildView(auxView);
-  auxView.setBounds({ x: 0, y: 0, width: 1280, height: 820 });
-  const wc = auxView.webContents;
-  // Only web pages, and never Comedy Harness's own address (server.js blockedAddress): checked for every page it
-  // goes to, links and redirects included.
-  const refused = (url) => !/^https?:\/\//i.test(url) || !!global.electronBrowserBlocked?.(url) || (mainBase && url.startsWith(mainBase));
-  for (const ev of ['will-navigate', 'will-redirect']) wc.on(ev, (e, url) => { if (refused(url)) e.preventDefault(); });
-  wc.setWindowOpenHandler(({ url }) => { if (!refused(url)) wc.loadURL(url).catch(() => {}); return { action: 'deny' }; });
-  const ses = session.fromPartition('aux-browser');
-  ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false)); // no camera, microphone, notifications… for pages the AI opens
-  wc.on('console-message', (e) => keep(consoleLog, { at: Date.now(), level: e.level ?? 'info', text: String(e.message ?? '').slice(0, 2000), source: `${e.sourceId || ''}:${e.lineNumber || ''}` }));
-  wc.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) { consoleLog.length = 0; netLog.length = 0; } });
-  const started = new Map(); // request id -> when it started, for how long it took
-  ses.webRequest.onBeforeRequest((d, cb) => { started.set(d.id, d.timestamp); if (started.size > 2000) started.delete(started.keys().next().value); cb({}); });
-  ses.webRequest.onCompleted((d) => { const t0 = started.get(d.id); started.delete(d.id); keep(netLog, { at: Date.now(), method: d.method, url: d.url.slice(0, 500), status: d.statusCode, type: d.resourceType, ms: t0 ? Math.max(0, Math.round(d.timestamp - t0)) : null, cached: d.fromCache }); });
-  ses.webRequest.onErrorOccurred((d) => keep(netLog, { at: Date.now(), method: d.method, url: d.url.slice(0, 500), status: 0, type: d.resourceType, error: d.error }));
-  auxHost.on('closed', () => { auxHost = null; auxView = null; liveIn = null; });
-  return { webContents: wc, loadURL: (u, o) => wc.loadURL(u, o) };
-}
-// Show the browser live in an app window's Browser pane (bounds: where the pane is), or put it back.
-function showLive(win, bounds) {
-  if (!auxView || !win || win.isDestroyed()) return false;
-  if (bounds && bounds.width > 20 && bounds.height > 20) {
-    if (liveIn !== win) { win.contentView.addChildView(auxView); liveIn = win; }
-    auxView.setBounds({ x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.round(bounds.width), height: Math.round(bounds.height) });
-    return true;
-  }
-  if (liveIn && auxHost && !auxHost.isDestroyed()) { auxHost.contentView.addChildView(auxView); auxView.setBounds({ x: 0, y: 0, width: 1280, height: 820 }); }
-  liveIn = null;
-  return false;
-}
-// What the page logged and loaded, for the AI (web_interact console / network).
-global.electronBrowserLogs = (kind) => {
-  const fmt = (t) => new Date(t).toISOString().slice(11, 19);
-  if (kind === 'console') return consoleLog.slice(-150).map((m) => `${fmt(m.at)} ${['verbose', 'info', 'warning', 'error'][m.level] || m.level}: ${m.text}${m.source && m.source !== ':' ? `  (${m.source})` : ''}`);
-  return netLog.slice(-150).map((r) => `${fmt(r.at)} ${r.method} ${r.status || 'failed'} ${r.type} ${r.url}${r.error ? ` (${r.error})` : `${r.ms != null ? ` ${r.ms} ms` : ''}${r.cached ? ' cached' : ''}`}`);
-};
-// Pick an element on the page with the mouse (the live view): its CSS selector and text, for the message box.
-global.electronBrowserPick = async () => {
-  if (!auxView) throw new Error('No page is open.');
-  return auxView.webContents.executeJavaScript(`new Promise((resolve) => {
-    const box = document.createElement('div');
-    box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #e84a5f;background:rgba(232,74,95,.12);border-radius:3px;transition:all .05s';
-    document.documentElement.appendChild(box);
-    const sel = (el) => { if (el.id) return '#' + CSS.escape(el.id); const parts = []; for (let e = el; e && e.nodeType === 1 && parts.length < 5; e = e.parentElement) { let p = e.tagName.toLowerCase(); if (e.id) { parts.unshift('#' + CSS.escape(e.id)); break; } const cls = [...e.classList].slice(0, 2).map((c) => '.' + CSS.escape(c)).join(''); const sib = e.parentElement ? [...e.parentElement.children].filter((x) => x.tagName === e.tagName) : []; p += cls + (sib.length > 1 ? ':nth-of-type(' + (sib.indexOf(e) + 1) + ')' : ''); parts.unshift(p); } return parts.join(' > '); };
-    const move = (e) => { const r = e.target.getBoundingClientRect(); Object.assign(box.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); };
-    const done = (v) => { removeEventListener('mousemove', move, true); removeEventListener('click', click, true); removeEventListener('keydown', key, true); box.remove(); resolve(v); };
-    const click = (e) => { e.preventDefault(); e.stopPropagation(); const el = e.target; done({ selector: sel(el), tag: el.tagName.toLowerCase(), text: (el.innerText || el.value || el.getAttribute('aria-label') || '').trim().slice(0, 200), url: location.href }); };
-    const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); done(null); } };
-    addEventListener('mousemove', move, true); addEventListener('click', click, true); addEventListener('keydown', key, true);
-  })`, true);
-};
-
-const DOM_SNAPSHOT_JS = `(() => {
-  const title = document.title || '';
-  const url = location.href;
-  const bodyText = (document.body?.innerText || '').trim();
-  const captcha = /cf-turnstile|g-recaptcha|h-captcha|verify you are human|are you a robot/i.test(document.documentElement?.innerHTML || '');
-  const links = [...document.querySelectorAll('a[href]')].slice(0, 80).map((a, i) => ({
-    index: i + 1,
-    text: (a.innerText || a.getAttribute('aria-label') || a.title || a.href || '').replace(/\\s+/g, ' ').trim().slice(0, 120),
-    href: a.href,
-  }));
-  const buttons = [...document.querySelectorAll('button, input[type="submit"], input[type="button"], [role="button"]')].slice(0, 50).map((b, i) => ({
-    index: i + 1,
-    text: (b.innerText || b.value || b.getAttribute('aria-label') || b.id || 'button').replace(/\\s+/g, ' ').trim().slice(0, 80),
-    type: b.tagName.toLowerCase(),
-  }));
-  const inputs = [...document.querySelectorAll('input:not([type="hidden"]), textarea, select')].slice(0, 40).map((el, i) => ({
-    index: i + 1,
-    tag: el.tagName.toLowerCase(),
-    type: el.getAttribute('type') || el.tagName.toLowerCase(),
-    name: el.getAttribute('name') || '',
-    id: el.id || '',
-    placeholder: el.getAttribute('placeholder') || '',
-    value: (el.value || '').slice(0, 120),
-  }));
-  return { url, title, text: bodyText.slice(0, 35000), links, buttons, inputs, captchaBlocked: captcha };
-})()`;
-
-// The page's main text for Extract: its longest <article> or <main> when that has real text, otherwise the page
-// without its menus, header, footer and sidebars (their text is taken out of the page's own text, so lines stay).
-const MAIN_TEXT_JS = `(() => {
-  const pick = [...document.querySelectorAll('article, main, [role="main"]')].sort((a, b) => (b.innerText || '').length - (a.innerText || '').length)[0];
-  if (pick && (pick.innerText || '').trim().length > 200) return pick.innerText.trim().slice(0, 200000);
-  let t = document.body?.innerText || '';
-  for (const e of document.querySelectorAll('nav, header, footer, aside, [role="navigation"], [role="banner"], [role="contentinfo"]')) { const x = (e.innerText || '').trim(); if (x) t = t.replace(x, ''); }
-  return t.replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 200000);
-})()`;
-
-
-global.electronBrowserInteract = async function electronBrowserInteract(action, params = {}) {
-  const bw = await ensureAuxBrowserWindow();
-  const settle = (ms = 450) => new Promise((r) => setTimeout(r, ms));
-  const waitLoad = (p) => Promise.race([
-    p,
-    new Promise((r) => setTimeout(r, 15000)),
-  ]);
-
-  if (action === 'navigate') {
-    const u = String(params.url || '').trim();
-    if (!/^https?:\/\//i.test(u)) throw new Error('Only http:// or https:// URLs are allowed.');
-    const blocked = global.electronBrowserBlocked?.(u);
-    if (blocked || (mainBase && u.startsWith(mainBase))) throw new Error(blocked || 'That is Comedy Harness itself.');
-    await waitLoad(bw.loadURL(u).catch((e) => { throw new Error(`Navigation failed: ${e.message}`); }));
-    await settle(600);
-    if (auxBrowserHistory[auxBrowserHistIdx] !== u) {
-      auxBrowserHistory.splice(auxBrowserHistIdx + 1);
-      auxBrowserHistory.push(u);
-      auxBrowserHistIdx = auxBrowserHistory.length - 1;
-    }
-  } else if (action === 'back') {
-    if (bw.webContents.navigationHistory?.canGoBack()) {
-      bw.webContents.navigationHistory.goBack();
-      await settle(700);
-    } else if (auxBrowserHistIdx > 0) {
-      auxBrowserHistIdx--;
-      await waitLoad(bw.loadURL(auxBrowserHistory[auxBrowserHistIdx]).catch(() => {}));
-      await settle(500);
-    } else {
-      throw new Error('No previous page in browser history.');
-    }
-  } else if (action === 'click') {
-    const target = String(params.target ?? params.selector ?? '').trim();
-    if (!target) throw new Error('target is required for click');
-    const res = await bw.webContents.executeJavaScript(`(() => {
-      const t = ${JSON.stringify(target)};
-      const numMatch = t.match(/^\\[?(\\d+)\\]?$/);
-      if (numMatch) {
-        const idx = Number(numMatch[1]) - 1;
-        const a = document.querySelectorAll('a[href]')[idx];
-        if (a) { a.click(); return { ok: true, kind: 'link', text: (a.innerText || a.href).trim() }; }
-        const b = document.querySelectorAll('button, input[type="submit"], input[type="button"], [role="button"]')[idx];
-        if (b) { b.click(); return { ok: true, kind: 'button', text: (b.innerText || b.value || 'button').trim() }; }
-      }
-      try {
-        const direct = document.querySelector(t);
-        if (direct) { direct.click(); return { ok: true, kind: direct.tagName.toLowerCase(), text: (direct.innerText || direct.value || t).trim() }; }
-      } catch {}
-      const lower = t.toLowerCase();
-      for (const el of document.querySelectorAll('a[href], button, input[type="submit"], [role="button"]')) {
-        const txt = (el.innerText || el.value || el.getAttribute('aria-label') || '').trim();
-        if (txt.toLowerCase().includes(lower)) { el.click(); return { ok: true, kind: el.tagName.toLowerCase(), text: txt }; }
-      }
-      return { ok: false };
-    })()`, true);
-    if (!res?.ok) throw new Error(`Could not find clickable element matching "${target}"`);
-    await settle(900);
-  } else if (action === 'fill') {
-    const target = String(params.target ?? params.selector ?? '').trim();
-    const val = String(params.value ?? '');
-    const submit = !!params.submit;
-    const res = await bw.webContents.executeJavaScript(`(() => {
-      const t = ${JSON.stringify(target)};
-      const val = ${JSON.stringify(val)};
-      const submit = ${JSON.stringify(submit)};
-      const els = [...document.querySelectorAll('input:not([type="hidden"]), textarea, select')];
-      let el = null;
-      const numMatch = t.match(/^\\[?(\\d+)\\]?$/);
-      if (numMatch) el = els[Number(numMatch[1]) - 1] || null;
-      if (!el) { try { el = document.querySelector(t); } catch {} }
-      if (!el) {
-        const low = t.toLowerCase();
-        el = els.find((x) => [x.name, x.id, x.placeholder, x.getAttribute('aria-label')].some((v) => String(v || '').toLowerCase().includes(low))) || null;
-      }
-      if (!el) return { ok: false };
-      el.focus();
-      el.value = val;
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-      if (submit && el.form) {
-        if (typeof el.form.requestSubmit === 'function') el.form.requestSubmit();
-        else el.form.submit();
-      }
-      return { ok: true, name: el.name || el.id || el.tagName };
-    })()`, true);
-    if (!res?.ok) throw new Error(`Could not find input matching "${target}"`);
-    await settle(submit ? 900 : 250);
-  }
-
-  let snap = await bw.webContents.executeJavaScript(DOM_SNAPSHOT_JS, true).catch(() => ({
-    url: bw.webContents.getURL(), title: bw.webContents.getTitle(), text: '', links: [], buttons: [], inputs: [], captchaBlocked: false,
-  }));
-  if (params.selector && action === 'extract') {
-    const selText = await bw.webContents.executeJavaScript(`(() => {
-      const el = document.querySelector(${JSON.stringify(String(params.selector))});
-      return el ? el.innerText : '';
-    })()`, true).catch(() => '');
-    if (selText) snap.selectedText = selText;
-  }
-  if (action === 'extract') snap.mainText = await bw.webContents.executeJavaScript(MAIN_TEXT_JS, true).catch(() => '');
-  let screenshot = null;
-  if (action === 'screenshot' || action === 'navigate' || action === 'click') {
-    try {
-      const img = await bw.webContents.capturePage();
-      screenshot = img.resize({ width: 960 }).toDataURL();
-    } catch { /* ignore capture errors */ }
-  }
-  return { ...snap, screenshot, engine: 'electron' };
-};
+// A link the server wants opened in the user's own browser (an MCP server's OAuth sign-in page).
+global.electronOpenExternal = (u) => shell.openExternal(u);
 
 app.setAppUserModelId('Comedy Harness'); // Windows shows the app's notifications under this name
 if (!app.requestSingleInstanceLock()) {
@@ -248,6 +33,9 @@ if (!app.requestSingleInstanceLock()) {
 
   let win = null; // the main window
   const appWindows = new Set(); // every window that shows the app (main, more chats, Quick Entry)
+  // The browser the AI and the user share: tabs per chat in a persistent partition, driven over CDP. It installs
+  // global.electronBrowser (and the old electronBrowserInteract/Logs/Pick shims) and pushes ch:browser-state here.
+  const browser = setupBrowser({ appWindows });
   const quitting = { value: false };
   let desk = null;
   let pendingLink = '';
@@ -274,7 +62,7 @@ if (!app.requestSingleInstanceLock()) {
       return;
     }
     const base = `http://127.0.0.1:${port}`;
-    mainBase = base;
+    browser.setAppBase(base); // the browser never opens Comedy Harness's own address
 
     Menu.setApplicationMenu(null);
     // The page's own top bar doubles as the title bar, and the page also draws the three window buttons
@@ -346,10 +134,9 @@ if (!app.requestSingleInstanceLock()) {
       });
       w.on('closed', () => {
         appWindows.delete(w);
-        if (liveIn === w) showLive(w, null);
+        browser.releaseWindow(w); // put any live browser view back into the hidden host
         if (w === win) {
-          if (auxHost && !auxHost.isDestroyed()) { try { auxHost.destroy(); } catch { /* gone */ } }
-          auxHost = null; auxView = null; win = null;
+          win = null;
           if (!desk?.keepInTray?.()) app.quit(); // a hidden Quick Entry window must not keep the app running
         }
       });
@@ -404,13 +191,13 @@ if (!app.requestSingleInstanceLock()) {
     // Settings → Desktop saved: apply them now (tray, shortcut, start at login, links).
     ipcMain.handle('ch:desktop-apply', (e) => (fromApp(e) ? desk.apply() || '' : ''));
     ipcMain.handle('ch:check-updates', async (e) => (fromApp(e) ? desk.checkUpdates({ quiet: false }) : null));
-    // The live browser in the Browser pane, and picking an element on its page.
-    ipcMain.handle('ch:browser-view', async (e, { bounds } = {}) => {
+    // The live browser in the Browser pane: that chat's active tab over bounds, or hidden again.
+    ipcMain.handle('ch:browser-view', async (e, { bounds, chatId } = {}) => {
       if (!fromApp(e)) return false;
-      if (bounds) await ensureAuxBrowserWindow();
-      return showLive(senderWin(e), bounds || null);
+      return browser.placeView(senderWin(e), String(chatId || 'default'), bounds || null);
     });
-    ipcMain.handle('ch:browser-pick', async (e) => (fromApp(e) ? global.electronBrowserPick().catch(() => null) : null));
+    // Picking an element on the page shown in this window (the live view).
+    ipcMain.handle('ch:browser-pick', async (e, { chatId } = {}) => (fromApp(e) ? global.electronBrowserPick(String(chatId || '') || browser.chatInWindow(senderWin(e)) || 'default').catch(() => null) : null));
 
     // Artifacts: a page in a window of its own ("Open as app"; slides full screen with Present), or printed to a PDF
     // file you choose. Only the app's own artifact addresses.

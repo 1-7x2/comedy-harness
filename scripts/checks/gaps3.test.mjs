@@ -95,6 +95,58 @@ test('hooks: new events, prompt / mcp kinds, updated input and output, watched p
   assert.deepEqual([stop.decision, stop.reason], ['block', 'tests are red']);
 });
 
+test('hooks: Claude Code output and matcher names are understood', async () => {
+  const home = path.join(tmp, 'claude-home'); fs.mkdirSync(path.join(home, '.comedy'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.comedy', 'hooks.json'), JSON.stringify({ hooks: {
+    PreToolUse: [
+      { matcher: 'Bash', prompt: 'rtk says: rewrite it' },
+      { matcher: 'Write', prompt: 'deny that write' },
+      { matcher: 'mcp__github__list_issues', prompt: 'list issues' },
+    ],
+    PostToolUse: [{ matcher: 'Bash|Edit', prompt: 'approve the alternative' }],
+    UserPromptSubmit: [{ prompt: 'stop now' }],
+  } }));
+  const llm = async (_m, msgs) => {
+    const asked = msgs[1].content;
+    if (/stop now/.test(asked)) return '{"continue":false,"stopReason":"the user said stop"}';
+    if (/deny that write/.test(asked)) return '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"not this file"}}';
+    if (/list issues/.test(asked)) return '{"hookSpecificOutput":{"additionalContext":"a note","updatedMCPToolOutput":"new output"},"systemMessage":"heads up"}';
+    if (/approve the alternative/.test(asked)) return '{"decision":"approve"}';
+    return '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecisionReason":"RTK auto-rewrite","updatedInput":{"command":"rtk git status"}}}';
+  };
+  const pre = await runHooks('PreToolUse', { tool_name: 'run_command', tool_input: { command: 'git status' } }, '', { home, llm });
+  assert.equal(pre.ran, 1);
+  assert.deepEqual(pre.updatedInput, { command: 'rtk git status' }, 'the exact rtk hook claude output');
+  assert.equal(pre.reason, 'RTK auto-rewrite');
+  const denied = await runHooks('PreToolUse', { tool_name: 'write_file', tool_input: { path: 'a.js' } }, '', { home, llm });
+  assert.deepEqual([denied.decision, denied.reason], ['block', 'not this file'], 'permissionDecision deny is a block');
+  const mcp = await runHooks('PreToolUse', { tool_name: 'mcp_github_list_issues', tool_input: {} }, '', { home, llm });
+  assert.equal(mcp.ran, 1, 'mcp__github__list_issues matches mcp_github_list_issues');
+  assert.deepEqual(mcp.context, ['a note', 'heads up']);
+  assert.equal(mcp.updatedOutput, 'new output');
+  const other = await runHooks('PreToolUse', { tool_name: 'mcp_github_create_issue', tool_input: {} }, '', { home, llm });
+  assert.equal(other.ran, 0);
+  const alt = await runHooks('PostToolUse', { tool_name: 'apply_patch' }, '', { home, llm });
+  assert.equal(alt.ran, 1, 'Bash|Edit means run_command or any of the edit tools');
+  assert.equal(alt.decision, 'allow', 'decision approve is allow');
+  assert.equal((await runHooks('PostToolUse', { tool_name: 'read_file' }, '', { home, llm })).ran, 0);
+  const stop = await runHooks('UserPromptSubmit', { prompt: 'x' }, '', { home, llm });
+  assert.deepEqual([stop.decision, stop.reason], ['block', 'the user said stop']);
+});
+
+test('hooks: Claude Code\'s grouped hooks.json (matcher + hooks list) is read', async () => {
+  const home = path.join(tmp, 'claude-nested'); fs.mkdirSync(path.join(home, '.comedy'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.comedy', 'hooks.json'), JSON.stringify({ hooks: {
+    PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'echo one' }, { type: 'prompt', prompt: 'second' }] }],
+    Stop: [{ hooks: [{ type: 'prompt', prompt: 'stop check' }] }],
+  } }));
+  const list = listHooks('', { home });
+  assert.deepEqual(list.map((h) => [h.event, h.matcher, h.kind]), [['PreToolUse', 'Bash', 'command'], ['PreToolUse', 'Bash', 'prompt'], ['Stop', '', 'prompt']]);
+  const llm = async () => '{"continue":false}';
+  const stop = await runHooks('Stop', {}, '', { home, llm });
+  assert.deepEqual([stop.decision, stop.reason], ['block', 'a hook stopped it'], 'continue: false without a stopReason still stops');
+});
+
 test('rules files: managed ones first, Claude Code\'s ~/.claude files, excludes (managed ones stay)', () => {
   const home = path.join(tmp, 'rhome'); const managed = path.join(tmp, 'managed');
   fs.mkdirSync(path.join(home, '.claude', 'rules'), { recursive: true }); fs.mkdirSync(path.join(managed, 'rules'), { recursive: true });

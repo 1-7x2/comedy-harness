@@ -12,6 +12,7 @@ import { setupBridge, removeBridge, bridgeInfo } from './lib/userbrowser.js';
 import { sandboxStatus, installSandbox, uninstallSandbox } from './lib/sandbox.js';
 import { runSpecs, reportText as e2eReport, listSpecs } from './lib/e2e.js';
 import { systemNode } from './lib/lsp.js';
+import { rtkStatus } from './lib/rtk.js';
 import { fileURLToPath as toPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -45,7 +46,7 @@ import {
 } from './lib/cli-ui.js';
 
 const rawArgs = process.argv.slice(2);
-const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox']);
+const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk']);
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
@@ -201,7 +202,7 @@ const CLI_TOOL_DEFS = [
   { name: 'apply_patch', description: 'Change several files with one patch (*** Begin Patch / *** Update File: path with @@ hunks / *** Add File / *** Delete File / *** End Patch, or a unified diff). Checked in full before anything is written.', parameters: { type: 'object', properties: { patch: { type: 'string' } }, required: ['patch'] } },
   { name: 'find_tool', description: 'Find and load a tool you do not have yet: describe what you want to do, or give exact names separated by commas. The tools found stay loaded for this session.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
   { name: 'find_guide', description: 'Load a step-by-step guide when your task needs one: its name or words for the task ("good ui", "installer", "big project", "git").', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
-  { name: 'manage_mcp', description: 'MCP (Model Context Protocol) servers: list them (with their tools and state), add one (name + command: the command line from the server\'s README, like "npx -y @modelcontextprotocol/server-memory" or "node C:\\path\\server.js"; or url for a Streamable HTTP server; env for its variables), connect (start or restart one, or allow a project .mcp.json server), or remove one. The user approves before a server starts, and a download asks first. Its tools then work as mcp_<server>_<tool>.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'add', 'connect', 'remove'] }, name: { type: 'string', description: 'Short server name, like memory or github' }, command: { type: 'string', description: 'add: the command line that starts it' }, args: { type: 'array', items: { type: 'string' }, description: 'add: arguments, if not in command' }, url: { type: 'string', description: 'add: a Streamable HTTP address instead of a command' }, env: { type: 'object', description: 'add: variables, like {"API_KEY": "..."}; only values the user gave you' } }, required: ['action'] } },
+  { name: 'manage_mcp', description: 'MCP (Model Context Protocol) servers: list them (with their tools and state), add one (url alone is enough: the server\'s address, like "https://mcp.context7.com/mcp"; or command: the command line from the server\'s README, like "npx -y @modelcontextprotocol/server-memory". name is optional: derived from the url or package when missing. env/headers for its variables), connect (start or restart one; with a url for a server not added yet, it adds it; also allows a project .mcp.json server), or remove one. A server that signs in with OAuth opens the user\'s browser automatically and waits for the sign-in. The user approves before a server starts, and a download asks first. Its tools then work as mcp_<server>_<tool>.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'add', 'connect', 'remove'] }, name: { type: 'string', description: 'Short server name, like memory or github (optional: derived from the url or command)' }, command: { type: 'string', description: 'add: the command line that starts it' }, args: { type: 'array', items: { type: 'string' }, description: 'add: arguments, if not in command' }, url: { type: 'string', description: 'add or connect: the server\'s address (Streamable HTTP or SSE); alone it is enough' }, env: { type: 'object', description: 'add: variables, like {"API_KEY": "..."}; only values the user gave you' }, headers: { type: 'object', description: 'add: HTTP headers for a url server, like {"Authorization": "Bearer ..."}; only values the user gave you' } }, required: ['action'] } },
   // Built-in vision and EveryInk's picture tools (lib/vision/): image files in the terminal.
   { name: 'look_at_image', description: 'Built-in vision for when you cannot see an image file: describes it from its pixels (size, kind, background, main subject and where it is, areas and shapes, the text in it with positions, colors, a color map and an ASCII picture with pixel rulers). Not 100% accurate; it cannot name objects or people. Zoom with region, exact colors with points.', parameters: { type: 'object', properties: { path: { type: 'string', description: 'The image file' }, region: { type: 'string', description: 'Zoom in: "x,y,width,height" in pixels, or "top half", "bottom-right"…' }, points: { type: 'string', description: 'Exact colors at points: "x,y; x,y"' }, show: { type: 'string', enum: ['summary', 'ascii', 'outlines', 'colors', 'text', 'all'] } }, required: ['path'] } },
   { name: 'read_image_text', description: 'Read the text in an image file (offline OCR with clean-up passes for small, pixel, handwritten and dark-mode text)', parameters: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] } },
@@ -215,7 +216,7 @@ const CLI_TOOL_DEFS = [
   { name: 'run_command', description: 'Run a shell command in the working folder (PowerShell on Windows unless shell says otherwise)', parameters: { type: 'object', properties: { command: { type: 'string' }, timeout_seconds: { type: 'integer', description: 'Default 120, max 600' }, shell: { type: 'string', enum: ['powershell', 'bash', 'cmd', 'wsl'], description: 'Leave out for the default. bash = Git Bash, wsl = Linux (when installed)' } }, required: ['command'] } },
   { name: 'web_search', description: 'Search web via DuckDuckGo/Wikipedia', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
   { name: 'web_fetch', description: 'Fetch URL as Markdown and links', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
-  { name: 'web_interact', description: 'Interactive browser: navigate, click, fill, links, back, extract', parameters: { type: 'object', properties: { action: { type: 'string' }, url: { type: 'string' }, target: { type: 'string' }, value: { type: 'string' }, submit: { type: 'boolean' } }, required: ['action'] } },
+  { name: 'web_interact', description: 'Built-in browser: snapshot reads the page with element refs ([ref=e1]); click/type/select/check/press act by ref and return a fresh snapshot. navigate/open/tabs/focus/close, back/forward/reload, wait, screenshot, extract, evaluate, console, network, dialog. Legacy target ("[3]", CSS selector, visible text) still works. Never bypass CAPTCHAs or type passwords the user did not give.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'focus', 'close', 'navigate', 'back', 'forward', 'reload', 'snapshot', 'find', 'click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'wait', 'screenshot', 'extract', 'links', 'console', 'network', 'evaluate', 'dialog'] }, url: { type: 'string' }, tab: { type: 'string' }, ref: { type: 'string' }, target: { type: 'string' }, text: { type: 'string' }, value: { type: 'string' }, submit: { type: 'boolean' }, key: { type: 'string' }, direction: { type: 'string' }, amount: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, query: { type: 'string' }, selector: { type: 'string' }, ms: { type: 'number' }, timeout_ms: { type: 'number' }, full: { type: 'boolean' }, js: { type: 'string' }, accept: { type: 'boolean' }, checked: { type: 'boolean' }, label: { type: 'string' } }, required: ['action'] } },
   { name: 'package_app', description: 'Make an app you built ready to ship: writes update.bat in the app folder (one double-click updates everything: closes the app, git pull in a git repository, updates dependencies, rebuilds the app and the installer; "update.bat nopause" skips the pause at the end) and installer scripts that update.bat packs into installer\\<name>-Setup-<version>.exe with Windows\' own IExpress. Call it when you finish building an app, then run "update.bat nopause".', parameters: { type: 'object', properties: {
     name: { type: 'string', description: 'The app\'s name as the user sees it' },
     folder: { type: 'string', description: 'The app\'s folder, relative to the working folder (default: the working folder)' },
@@ -261,13 +262,21 @@ const CLI_CORE = new Set(['list_dir', 'read_file', 'search_files', 'write_file',
 const CLI_HINTS = { look_at_image: 'see an image file: built-in vision', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
   manage_task: 'background processes', notebook_edit: 'Jupyter notebook cells', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide', remember: 'save a memory', search_chats: 'earlier chats',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', note_create: 'Obsidian note', note_append: 'add to a note', note_read: 'read a note', note_search: 'search the vault', note_folders: 'vault folders', note_link: 'link notes' };
-const cliActive = new Set();
+const cliActive = new Set(); // in the order they were loaded: a new one goes at the end of the tool list
+const cliUsedAt = new Map(); // name -> when it was last used
+let cliTick = 0;
 // Loaded extras stay loaded, but only the 8 used most recently (the app's MAX_ACTIVE): a long session in the terminal
-// does not regrow the request with every tool it ever touched.
+// does not regrow the request with every tool it ever touched. One used again keeps its place, so the start of the
+// request (the tool list) stays the same and the model's prompt cache still fits it.
 function cliActivate(n) {
   if (!n) return;
-  cliActive.delete(n); cliActive.add(n);
-  while (cliActive.size > 8) cliActive.delete(cliActive.values().next().value);
+  cliActive.add(n); cliUsedAt.set(n, ++cliTick);
+  while (cliActive.size > 8) {
+    let old = '';
+    for (const x of cliActive) if (x !== n && (!old || (cliUsedAt.get(x) || 0) < (cliUsedAt.get(old) || 0))) old = x;
+    if (!old) break;
+    cliActive.delete(old); cliUsedAt.delete(old);
+  }
 }
 // REA's tools are one entry, not 255 names: find_tool finds the right ones.
 const cliCatalog = (later) => {
@@ -1203,7 +1212,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
 
   for (let step = 0; step < maxTurns; step++) {
     if (signal?.aborted) { console.log(`${C.warn}Stopped.${C.reset}`); return; }
-    const activeTools = allowed.filter((t) => !lazy || CLI_CORE.has(t.name) || cliActive.has(t.name));
+    // the everyday tools in their order, then the loaded extras in the order they were loaded (see cliActivate)
+    const activeTools = !lazy ? allowed : [...allowed.filter((t) => CLI_CORE.has(t.name) && !cliActive.has(t.name)), ...[...cliActive].map((n) => allowed.find((t) => t.name === n)).filter(Boolean)];
     const later = allowed.filter((t) => !activeTools.includes(t));
     let view = cliView(messages, model, log, mode === 'plan');
     if (await cliCompact(model, messages, view, activeTools, turnUsage)) view = cliView(messages, model, log, mode === 'plan'); // past 80% of the window: fold the oldest part
@@ -1505,7 +1515,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       let printed = false;
       let atLineStart = true;
       const rail = isColorEnabled() ? `  ${C.rule}\u2502${C.reset} ${C.dim}` : '';
-      const onChunk = tc.name === 'run_command' ? (t) => {
+      const onChunk = tc.name === 'run_command' || tc.name === 'manage_mcp' ? (t) => { // manage_mcp prints the OAuth sign-in link while it waits
         if (!printed) { printed = true; }
         if (!isColorEnabled()) { process.stdout.write(t); return; }
         const s = String(t);
@@ -1780,6 +1790,18 @@ async function main() {
     if (!st.node) console.log('  Language servers need Node.js on this PC.');
     process.exit(0);
   }
+  if (cmd === 'rtk') {
+    const sub = String(opts.rest[0] || '').toLowerCase();
+    if (sub === 'on' || sub === 'off') {
+      (srv.settings.customizations ||= {}).rtk = { enabled: sub === 'on' };
+      await srv.saveSettings();
+    } else if (sub && sub !== 'status') { console.log('Usage: comedy rtk [on|off]'); process.exit(2); }
+    const st = rtkStatus();
+    const on = srv.settings.customizations?.rtk?.enabled !== false;
+    console.log(`RTK (Rust Token Killer): ${on ? 'on' : 'off'}${st.found ? ` · ${st.version || 'installed'}` : ' · not installed, so commands run unchanged'}`);
+    if (on && st.found) console.log('  Commands that RTK knows run with their output compressed before the AI reads it.');
+    process.exit(0);
+  }
   if (cmd === 'test') {
     const root = path.resolve(opts.dir || process.cwd()); // the folder you are in (or --dir)
     const pick = opts.rest.find((a) => !a.startsWith('--'));
@@ -1857,7 +1879,7 @@ async function main() {
         ok = await askOn(rl)(`${C.bad}[DOWNLOAD DETECTED] Starting "${name}" may download it the first time. Connect? (y/N): ${C.reset}`);
         rl.close();
       }
-      if (ok) { try { console.log((await srv.tools.manage_mcp({ action: 'connect', name }, workspace)).text); } catch (e) { console.error(e.message); } }
+      if (ok) { try { console.log((await srv.tools.manage_mcp({ action: 'connect', name }, workspace, { onChunk: (t) => process.stdout.write(t) })).text); } catch (e) { console.error(e.message); } }
     } else console.log(await srv.tools.manage_mcp({ action: 'list' }, workspace));
     srv.stopMcp(); srv.stopRea();
     process.exit(0);

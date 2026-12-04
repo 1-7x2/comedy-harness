@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { findBrowser, screenshotUrl } from '../../lib/shot.js';
-import { SHOT_WORDS, TOOL_TRIGGERS } from '../../public/toolrepair.js';
+import { SHOT_WORDS, TOOL_TRIGGERS, repairToolCall } from '../../public/toolrepair.js';
 
 test('asking to see a page: screenshot words in a few languages, not look-alikes', () => {
   for (const t of ['Open https://example.com, take a screenshot of it', 'what does the site look like?', 'ss halaman ini dong', 'tangkapan layar situs ini', 'haz una captura de pantalla', 'take a picture of the page'])
@@ -40,4 +40,30 @@ test('a screenshot in a request counts as an image, not as its base64 text', asy
 
 test('only web pages are photographed', async () => {
   await assert.rejects(screenshotUrl('file:///C:/Windows/win.ini'), /Only http/);
+});
+
+test('Playwright-MCP browser names repair to web_interact with the right action', () => {
+  const defs = [{ name: 'web_interact', parameters: { type: 'object', properties: { action: { type: 'string' }, url: { type: 'string' }, ref: { type: 'string' }, target: { type: 'string' }, text: { type: 'string' }, submit: { type: 'boolean' }, key: { type: 'string' }, full: { type: 'boolean' }, value: { type: 'string' }, values: { type: 'array', items: { type: 'string' } }, js: { type: 'string' }, accept: { type: 'boolean' } }, required: ['action'] } }];
+  const fix = (name, args) => repairToolCall({ id: 'x', name, args }, defs);
+  assert.equal(fix('browser_navigate', { url: 'https://example.com' }).args.action, 'navigate');
+  assert.equal(fix('browser_navigate', { url: 'https://example.com' }).name, 'web_interact');
+  const click = fix('browser_click', { element: 'Sign in', ref: 'e3' });
+  assert.equal(click.args.action, 'click');
+  assert.equal(click.args.target, 'Sign in');
+  assert.equal(click.args.ref, 'e3');
+  const type = fix('browser_type', { element: '#q', text: 'cats', submit: true });
+  assert.equal(type.args.action, 'type');
+  assert.equal(type.args.text, 'cats');
+  assert.equal(type.args.submit, true);
+  assert.equal(fix('browser_press_key', { key: 'Enter' }).args.action, 'press');
+  assert.equal(fix('browser_take_screenshot', { fullPage: true }).args.full, true);
+  assert.equal(fix('browser_snapshot', {}).args.action, 'snapshot');
+  assert.equal(fix('browser_select_option', { ref: 'e8', values: ['id'] }).args.value, 'id');
+  assert.equal(fix('browser_evaluate', { function: '() => 1' }).args.js, '() => 1');
+  assert.equal(fix('browser_handle_dialog', { accept: true }).args.action, 'dialog');
+  assert.equal(fix('browser_navigate_back', {}).args.action, 'back');
+  assert.equal(fix('browser_tabs', { action: 'new', url: 'https://x.test' }).args.action, 'open');
+  // A real tool name is never hijacked, and an unknown browser name with no web_interact stays an error.
+  assert.equal(repairToolCall({ id: 'x', name: 'web_interact', args: { action: 'snapshot' } }, defs).name, 'web_interact');
+  assert.ok(repairToolCall({ id: 'x', name: 'browser_click', args: {} }, [{ name: 'read_file', parameters: { properties: {} } }]).error);
 });

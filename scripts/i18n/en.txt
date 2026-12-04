@@ -1863,3 +1863,67 @@
 1860	Your document **{0}** is ready ({1:t}). It is saved in `{2}`; use **Open** above to look at it. Tell me what to change and I will rebuild it.
 1861	Your spreadsheet **{0}** is ready ({1:t}). It is saved in `{2}`; use **Open** above to look at it. Tell me what to change and I will rebuild it.
 1862	Your file **{0}** is ready ({1:t}). It is saved in `{2}`; use **Open** above to look at it. Tell me what to change and I will rebuild it.
+1863	Forward
+1864	Reload (Ctrl+R)
+1865	Stop loading
+1866	About this site
+1867	Search or type a web address
+1868	Address
+1869	Pick an element on the page to put it in your message
+1870	More
+1871	The AI is using this tab
+1872	Stop the AI’s reply
+1873	The AI used this tab
+1874	Close tab (Ctrl+W)
+1875	New tab (Ctrl+T)
+1876	New tab
+1877	This tab stopped working
+1878	The page closed unexpectedly.
+1879	Reload
+1880	Type an address or a search above, or ask the AI to open a page.
+1881	Copy address
+1882	Read the page’s text
+1883	Its main text, without menus, header and footer
+1884	Add a screenshot to your message
+1885	Developer tools
+1886	Clear sign-ins and site data…
+1887	Close all tabs
+1888	Address copied
+1889	Screenshot added to your message
+1890	Clear sign-ins and site data?
+1891	You are signed out of every site in the Browser tab, and its saved data and cache are removed. Open tabs stay open.
+1892	Clear
+1893	Sign-ins and site data cleared
+1894	Connection is secure
+1895	What you send to this site is encrypted on the way.
+1896	A page on this computer
+1897	Served by a program on this PC.
+1898	Not secure
+1899	Don’t type passwords or card numbers here: they can be read on the way.
+1900	Page
+1901	The AI can use this page freely
+1902	Pages on this computer never ask (except with Ask every time).
+1903	The AI may click and type here
+1904	Allowed on {0} in this chat
+1905	The AI asks before clicking or typing here
+1906	Reading the page never asks.
+1907	Ask again
+1908	Take back “Allow on this site” for this chat
+1909	The AI asks again on {0}
+1910	Drag to resize
+1911	click and type on {0}
+1912	run its own JavaScript on {0}
+1913	Allow on {0} in this chat
+1914	click and type on this site
+1915	run its own JavaScript on this site
+1916	command output
+1917	Rust Token Killer: commands it knows (git, tests, builds, listings) run with their output compressed before the AI reads it, so it uses fewer tokens.
+1918	Not installed, so commands run unchanged. To use it, install RTK (winget install rtk-ai.rtk) and restart Comedy Harness.
+1919	RTK on: command output is compressed for the AI.
+1920	RTK off: commands run unchanged.
+1921	MCP server link: {0}
+1922	Waiting for you to sign in to {0} in your browser
+1923	The sign-in page opened in your browser. When you are done there, the server connects by itself.
+1924	Open it again
+1925	Copy link address
+1926	Open link in new tab

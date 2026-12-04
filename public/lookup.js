@@ -128,3 +128,10 @@ export function mcpNote(servers = [], { canManage = true } = {}) {
   return `[MCP means Model Context Protocol: the open standard (introduced by Anthropic in 2024, now an open-source project under the Linux Foundation) that lets AI apps connect to outside tools and data through "MCP servers". Comedy Harness runs REA (Reverse Engineer Anything) as a built-in MCP server (its tools are rea_*), and connects other MCP servers: ones started with a command (stdio, like "npx -y <package>" or "node server.js") and ones reached by a URL (Streamable HTTP). Their tools are mcp_<server>_<tool>, found with find_tool or called by name. ${on ? `Connected or ready now: ${on}.` : 'No other server is set up yet.'} ${canManage ? 'You can set one up yourself with manage_mcp (action list, add with a name and the command line or URL from the server\'s README, connect, remove); the user approves before it starts, and anything that downloads asks first. Only stop and ask the user for what needs a person: an API key or sign-in, a CAPTCHA, or a choice.' : 'In this mode you cannot add servers: the user can add one in Customizations → MCP, or ask in Agent mode.'} The older HTTP+SSE transport is not supported.]`;
 }
 export const MCP_NOTE = mcpNote();
+// What a link that is an MCP server's address gets instead of a fetched page: the model is told to connect it, not
+// to read it (an MCP endpoint answers a browser's GET with an error, which is not a broken page). Shared by the app
+// (autoOpenLinks), the CLI and web_fetch. probe: { kind, name } from probeMcpUrl.
+export function mcpLinkNote(url, { kind = 'http', name = '' } = {}) {
+  const n = name || 'mcp';
+  return `This address is an MCP server (Model Context Protocol)${kind === 'auth' ? ', and it asks for a sign-in' : ''}, not a web page. Connect it with manage_mcp: {"action":"add","name":"${n}","url":"${url}"}. Its tools then become mcp_${n}_<tool>.`;
+}

@@ -1849,3 +1849,67 @@
 1860	Tu documento **{0}** está listo ({1}). Está guardado en `{2}`; usa **Abrir** arriba para verlo. Dime qué cambiar y lo vuelvo a crear.
 1861	Tu hoja de cálculo **{0}** está lista ({1}). Está guardado en `{2}`; usa **Abrir** arriba para verlo. Dime qué cambiar y lo vuelvo a crear.
 1862	Tu archivo **{0}** está listo ({1}). Está guardado en `{2}`; usa **Abrir** arriba para verlo. Dime qué cambiar y lo vuelvo a crear.
+1863	Adelante
+1864	Recargar (Ctrl+R)
+1865	Detener la carga
+1866	Acerca de este sitio
+1867	Busca o escribe una dirección web
+1868	Dirección
+1869	Elige un elemento de la página para ponerlo en tu mensaje
+1870	Más
+1871	La IA está usando esta pestaña
+1872	Detener la respuesta de la IA
+1873	La IA usó esta pestaña
+1874	Cerrar pestaña (Ctrl+W)
+1875	Nueva pestaña (Ctrl+T)
+1876	Nueva pestaña
+1877	Esta pestaña dejó de funcionar
+1878	La página se cerró de forma inesperada.
+1879	Recargar
+1880	Escribe una dirección o una búsqueda arriba, o pide a la IA que abra una página.
+1881	Copiar dirección
+1882	Leer el texto de la página
+1883	Su texto principal, sin menús, encabezado ni pie
+1884	Añadir una captura a tu mensaje
+1885	Herramientas para desarrolladores
+1886	Borrar inicios de sesión y datos de sitios…
+1887	Cerrar todas las pestañas
+1888	Dirección copiada
+1889	Captura añadida a tu mensaje
+1890	¿Borrar inicios de sesión y datos de sitios?
+1891	Se cerrará tu sesión en todos los sitios de la pestaña Navegador, y se eliminarán sus datos guardados y la caché. Las pestañas abiertas siguen abiertas.
+1892	Borrar
+1893	Inicios de sesión y datos de sitios borrados
+1894	La conexión es segura
+1895	Lo que envías a este sitio va cifrado.
+1896	Una página de este equipo
+1897	La sirve un programa de este PC.
+1898	No es seguro
+1899	No escribas contraseñas ni números de tarjeta aquí: se pueden leer por el camino.
+1900	Página
+1901	La IA puede usar esta página libremente
+1902	Las páginas de este equipo nunca preguntan (salvo con Preguntar siempre).
+1903	La IA puede hacer clic y escribir aquí
+1904	Permitido en {0} en este chat
+1905	La IA pregunta antes de hacer clic o escribir aquí
+1906	Leer la página nunca pregunta.
+1907	Volver a preguntar
+1908	Retirar «Permitir en este sitio» para este chat
+1909	La IA vuelve a preguntar en {0}
+1910	Arrastra para cambiar el tamaño
+1911	hacer clic y escribir en {0}
+1912	ejecutar su propio JavaScript en {0}
+1913	Permitir en {0} en este chat
+1914	hacer clic y escribir en este sitio
+1915	ejecutar su propio JavaScript en este sitio
+1916	salida de comandos
+1917	Rust Token Killer: los comandos que conoce (git, pruebas, compilaciones, listados) se ejecutan con su salida comprimida antes de que la IA la lea, así usa menos tokens.
+1918	No está instalado, así que los comandos se ejecutan sin cambios. Para usarlo, instala RTK (winget install rtk-ai.rtk) y reinicia Comedy Harness.
+1919	RTK activado: la salida de los comandos se comprime para la IA.
+1920	RTK desactivado: los comandos se ejecutan sin cambios.
+1921	Enlace de servidor MCP: {0}
+1922	Esperando a que inicies sesión en {0} en tu navegador
+1923	La página de inicio de sesión se abrió en tu navegador. Cuando termines allí, el servidor se conecta solo.
+1924	Abrirla de nuevo
+1925	Copiar dirección del enlace
+1926	Abrir enlace en una pestaña nueva

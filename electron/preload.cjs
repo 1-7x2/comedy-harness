@@ -9,8 +9,12 @@
 //   notify({ title, body, chat })  a notification with an Open button; setBadge(n) the taskbar badge
 //   applyDesktop()                 apply Settings → Desktop now (tray, shortcut, start at login, links)
 //   checkUpdates()                 the update feed's answer
-//   browserView(bounds | null)     the AI's browser shown live in the Browser pane at bounds, or hidden again
-//   pickElement()                  pick an element on that page: { selector, tag, text, url } or null
+//   browserView(bounds | null, chatId)   that chat's active browser tab shown live in the Browser pane at bounds,
+//                                  or hidden again (chatId defaults to 'default')
+//   onBrowserState(fn)             fn(state) on any change of a chat's tabs: { chatId, active, tabs: TabInfo[] }
+//   onBrowserKey(fn)               fn({ key, chatId }) for Ctrl+L / Ctrl+T / Ctrl+W pressed inside a browser tab
+//                                  ('focus-address' | 'new-tab' | 'close-tab'), for the page to handle
+//   pickElement(chatId?)           pick an element on that chat's page: { selector, tag, text, url } or null
 //   onQuick(fn) / onLink(fn)       text from Quick Entry; comedy:// links ({ kind, chat, prompt, folder })
 //   quickSubmit(text) / quickClose()   (the Quick Entry box)
 //   openApp(url, title, full)      an artifact in a window of its own (full: full screen, for slides)
@@ -30,8 +34,10 @@ contextBridge.exposeInMainWorld('comedyDesktop', {
   setBadge: (count) => ipcRenderer.invoke('ch:badge', Number(count) || 0),
   applyDesktop: () => ipcRenderer.invoke('ch:desktop-apply'),
   checkUpdates: () => ipcRenderer.invoke('ch:check-updates'),
-  browserView: (b) => ipcRenderer.invoke('ch:browser-view', { bounds: b ? { x: Number(b.x) || 0, y: Number(b.y) || 0, width: Number(b.width) || 0, height: Number(b.height) || 0 } : null }),
-  pickElement: () => ipcRenderer.invoke('ch:browser-pick'),
+  browserView: (b, chatId) => ipcRenderer.invoke('ch:browser-view', { bounds: b ? { x: Number(b.x) || 0, y: Number(b.y) || 0, width: Number(b.width) || 0, height: Number(b.height) || 0 } : null, chatId: String(chatId || 'default') }),
+  onBrowserState: (fn) => on('ch:browser-state', fn),
+  onBrowserKey: (fn) => on('ch:browser-key', fn),
+  pickElement: (chatId) => ipcRenderer.invoke('ch:browser-pick', { chatId: String(chatId || '') }),
   onQuick: (fn) => on('ch:quick', fn),
   onQuickOpen: (fn) => on('ch:quick-open', fn),
   onLink: (fn) => on('ch:link', fn),
