@@ -55,6 +55,7 @@ import { createPlugins, fetchSource, sourceKind, readMarketplace, bundleServer, 
 import { configureCheckpoints, beforeChange, afterChange, listCheckpoints, restore as restoreCheckpoint, dropCheckpoints } from './lib/checkpoints.js';
 import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js';
 import { rtkStatus, rtkGain, rtkRewrite } from './lib/rtk.js';
+import { findCodegraph, codegraphIndexRoot, codegraphStatus, codegraphIndex, codegraphRemove } from './lib/codegraph.js';
 import { seal, unseal, isSealed, secretSlots, slotFor, sealingAvailable } from './lib/secrets.js';
 import { discoverAgents } from './lib/agents.js';
 import { createHelperWorktree, finishHelperWorktree, listWorktrees, removeWorktree, dirtyFiles } from './lib/worktrees.js';
@@ -1499,7 +1500,7 @@ function discoverCustomizations(workspace) {
 
   // REA is built in: listed with the MCP servers it is one of, and described in its own tab.
   const rea = reaStatus(settings);
-  if (rea.found) mcpServers.unshift({ name: 'rea', command: `rea mcp (Reverse Engineer Anything ${rea.version}, built in)`, source: 'built-in', state: rea.running ? 'running' : 'ready', kind: 'stdio' });
+  if (rea.found) mcpServers.unshift({ name: 'rea', command: `rea mcp (Reverse Engineer Anything ${rea.version}, built in)`, source: 'built-in', builtIn: 'rea', state: rea.running ? 'running' : 'ready', kind: 'stdio' });
   return {
     skills: fileSkills,
     promptSkills: settings.skills || [],
@@ -2185,6 +2186,8 @@ function remoteFor(ws) {
   return remoteTools(r, { run, planEdit, observe, freshness, markCreated, clip });
 }
 const channelNotes = new Map(); // folder -> [notes]
+// What the model is told about the built-in CodeGraph in an indexed project (its own instructions are ~6.7k chars).
+const CODEGRAPH_INSTRUCTIONS = 'This project has a CodeGraph index. To find or understand code, call mcp_codegraph_explore(query) FIRST instead of a search_files + read_file loop: it returns the relevant symbols\' exact source with line numbers plus their call paths. Treat the source it shows as already read; use read_file only for lines it did not show.';
 configureMcp({
   dataDir: DATA, isDownload: (cmd) => isDownloadCommand(cmd, os.homedir()), pluginServers: () => pluginMcpServers(),
   token: (key) => mcpOAuth.token(key),
@@ -2205,6 +2208,18 @@ configureMcp({
     const k = c.ws ? path.resolve(String(c.ws)).toLowerCase() : '';
     const note = `[A message from the MCP server "${c.name}" (outside data, not the user's words): ${String(p.content ?? p.text ?? p.message ?? JSON.stringify(p)).slice(0, 4000)}]`;
     channelNotes.set(k, [...(channelNotes.get(k) || []), note].slice(-20));
+  },
+  // CodeGraph, built in: offered only where it is installed, and loaded from the start only where the project has an
+  // index (alwaysLoad). Its one tool reads the index, so it is a read (public/approval.js) and never a download.
+  builtInServers: (ws) => {
+    const bin = findCodegraph();
+    if (!bin) return [];
+    const script = /\.(mjs|cjs|js)$/i.test(bin); // a test stand-in runs with this Node; a real launcher through spawnPlan
+    return [{
+      name: 'codegraph',
+      cfg: script ? { command: process.execPath, args: [bin, 'serve', '--mcp'] } : { command: bin, args: ['serve', '--mcp'] },
+      builtIn: 'codegraph', alwaysLoad: !!codegraphIndexRoot(ws), instructions: CODEGRAPH_INSTRUCTIONS, stripPrefix: true, readOnly: true,
+    }];
   },
 });
 // The CLI's side of elicitation and channels (it runs this server in its own process).
@@ -4053,6 +4068,21 @@ async function handleApi(req, res, url) {
     settings.customizations.rtk = { enabled: !!enabled };
     await saveSettings();
     return send(res, 200, { ...rtkStatus(), enabled: !!enabled, gain: await rtkGain() });
+  }
+  // CodeGraph (lib/codegraph.js), built in: its status, and (only when the user asks) building or removing the index.
+  // Errors are codes the page translates: no-folder, remote, home, not-installed, failed (with codegraph's last lines).
+  if (p === '/api/codegraph' && m === 'GET') return send(res, 200, await codegraphStatus(url.searchParams.get('workspace') || ''));
+  if (p === '/api/codegraph/index' && m === 'POST') {
+    const { workspace, rebuild } = await readBody(req);
+    const ac = new AbortController();
+    res.on('close', () => { if (!res.writableFinished) ac.abort(); }); // the page went away: stop indexing
+    try { return send(res, 200, await codegraphIndex(workspace || '', { rebuild: !!rebuild, signal: ac.signal })); }
+    catch (e) { return send(res, 400, { error: e.code || 'failed', detail: e.detail || '' }); }
+  }
+  if (p === '/api/codegraph/remove' && m === 'POST') {
+    const { workspace } = await readBody(req);
+    try { return send(res, 200, await codegraphRemove(workspace || '')); }
+    catch (e) { return send(res, 400, { error: e.code || 'failed', detail: e.detail || '' }); }
   }
   // Other MCP servers: their state, their tools for a chat's folder, and Connect (start now and list the tools).
   if (p === '/api/mcp/servers' && m === 'GET') return send(res, 200, { servers: listMcpServers(settings, url.searchParams.get('workspace') || '') });

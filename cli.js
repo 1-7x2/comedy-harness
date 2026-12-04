@@ -13,6 +13,7 @@ import { sandboxStatus, installSandbox, uninstallSandbox } from './lib/sandbox.j
 import { runSpecs, reportText as e2eReport, listSpecs } from './lib/e2e.js';
 import { systemNode } from './lib/lsp.js';
 import { rtkStatus } from './lib/rtk.js';
+import { codegraphStatus, codegraphIndex } from './lib/codegraph.js';
 import { fileURLToPath as toPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -46,7 +47,7 @@ import {
 } from './lib/cli-ui.js';
 
 const rawArgs = process.argv.slice(2);
-const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk']);
+const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph']);
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
@@ -302,10 +303,14 @@ async function loadCliMcp(workspace, wait = 15000) {
       CLI_MCP.set(d.name, { server: d.server, tool: d.tool, readOnly: d.readOnly, prefix: `mcp_${r.servers.find((x) => x.name === d.server)?.slug || ''}` });
     }
     cliMcpServers = r.servers;
+    // A server set up with alwaysLoad (CodeGraph in an indexed project) has its tools loaded from the start.
+    for (const x of r.servers) if (x.alwaysLoad) for (const d of x.toolDefs || []) cliActivate(d.name);
     return r.servers;
   } catch { return []; }
 }
 const cliMcpSummary = () => cliMcpServers.filter((x) => (x.toolDefs || []).length).map((x) => ({ name: x.name, tools: x.toolDefs.length, prefix: `mcp_${x.slug}_*` }));
+// A built-in server's own short note (CodeGraph in an indexed project: explore first), when its tools are loaded.
+const cliBuiltInNotes = (mode) => (mode === 'chat' ? '' : cliMcpServers.filter((x) => x.builtIn && x.alwaysLoad && x.instructions && (x.toolDefs || []).length).map((x) => `\n${x.instructions}`).join(''));
 // REA (Reverse Engineer Anything), built in: the installed REA's tools join the catalog as rea_<name> (loadCliRea).
 const CLI_REA_RISKY = new Set();
 async function loadCliRea() {
@@ -829,6 +834,7 @@ function cliNeedsConfirm(perm, toolName, args, workspace) {
     return perm === 'all' ? false : 'STARTS A PROGRAM';
   }
   if (perm === 'all') return false;
+  if (toolName === 'mcp_codegraph_explore') return perm === 'ask' ? 'READ' : false; // the built-in CodeGraph only reads its index (public/approval.js)
   if (CLI_MCP.has(toolName)) return `MCP TOOL from "${CLI_MCP.get(toolName).server}"`; // Comedy Harness cannot tell what it does
   if (CLI_READ_ONLY.has(toolName)) return perm === 'ask' ? 'READ' : false;
   // REA: looking at files and apps is like reading; running or attaching to programs, devices, writing files asks.
@@ -1802,6 +1808,23 @@ async function main() {
     if (on && st.found) console.log('  Commands that RTK knows run with their output compressed before the AI reads it.');
     process.exit(0);
   }
+  if (cmd === 'codegraph') {
+    const sub = String(opts.rest[0] || '').toLowerCase();
+    if (sub && !['index', 'rebuild', 'status'].includes(sub)) { console.log('Usage: comedy codegraph [index|rebuild]'); process.exit(2); }
+    const show = (st) => {
+      console.log(`CodeGraph: ${st.found ? `installed${st.version ? ` (${st.version})` : ''}` : 'not installed'}`);
+      if (!st.project) { console.log('  No project folder here.'); return; }
+      const p = st.project;
+      console.log(`  ${p.root}: ${p.indexed ? `indexed · ${p.files} files, ${p.nodes} nodes${p.languages.length ? ` · ${p.languages.join(', ')}` : ''}` : 'not indexed (comedy codegraph index)'}`);
+      if (p.indexed && p.pending) console.log(`  ${p.pending} changed file${p.pending === 1 ? '' : 's'} since the last index.`);
+      if (p.indexed && p.reindexRecommended) console.log('  An older CodeGraph made this index: rebuild it with comedy codegraph rebuild.');
+    };
+    try {
+      if (sub === 'index' || sub === 'rebuild') { console.log(`${sub === 'rebuild' ? 'Rebuilding' : 'Indexing'} ${workspace} with CodeGraph…`); show(await codegraphIndex(workspace, { rebuild: sub === 'rebuild' })); }
+      else show(await codegraphStatus(workspace));
+    } catch (e) { console.error(e.code === 'home' ? 'CodeGraph will not index the home folder or a drive root.' : e.message); process.exit(1); }
+    process.exit(0);
+  }
   if (cmd === 'test') {
     const root = path.resolve(opts.dir || process.cwd()); // the folder you are in (or --dir)
     const pick = opts.rest.find((a) => !a.startsWith('--'));
@@ -2028,7 +2051,7 @@ ${srv.settings.permissions?.askBeforeDownload !== false
     ? 'Installing or downloading (npm install, pip install, winget, curl -o, git clone, ollama pull): when the task needs it, run the command. Comedy Harness stops and asks the user to approve it before anything downloads, so do not ask in chat first, and never try to get around it. If the user says no, stop and tell them what is missing.'
     : 'IMPORTANT: Always ask the user before downloading any file, package, or binary.'} Never attempt to bypass CAPTCHAs.
 ${work}${find}${lookup}${brain}${asksAbout(text) ? `${abilityNote({ mode, tools: true, internet: cliWebOn(), folder: true, cli: true })}\n` : ''}
-${mcpLine({ canManage: !['chat', 'plan'].includes(mode), servers: cliMcpSummary() })}
+${mcpLine({ canManage: !['chat', 'plan'].includes(mode), servers: cliMcpSummary() })}${cliBuiltInNotes(mode)}
 ${LANGUAGE_RULE}${aiLanguageLine(srv.settings.language) ? `\n${aiLanguageLine(srv.settings.language)}` : ''}
 ${ship ? `\n${ship}\n` : ''}
 ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` : ''}`;

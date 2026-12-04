@@ -3148,6 +3148,8 @@ ${CRAFT}`);
   // (a tone tag, a pun or a joke). The hidden plugins' notes still go next to each message that has one.
   const heard = lastUser && !s.subagent ? hiddenRead(s, lastUser) : null;
   p.push(mcpLine({ canManage: tools.some((t) => t.function.name === 'manage_mcp') || later.some((t) => t.function.name === 'manage_mcp'), servers: mcpSummary(s) })); // every AI knows what MCP is
+  // A built-in server's own short note (CodeGraph in an indexed project: explore first), when its tools are offered.
+  for (const x of mcpServersOf(s)) if (x.builtIn && x.instructions && (x.toolDefs || []).some((d) => tools.some((t) => t.function.name === d.name))) p.push(x.instructions);
   if (!lean || toneNote(userWords(lastUser))) p.push(TONE_GUIDE);
   if (!lean) p.push(LANGUAGE_RULE, UNDERSTAND_RULE, HONESTY_RULE, FOCUS_RULE, NAMES_RULE, FACTS_RULE);
   if (!s.subagent && aiLanguageLine(uiLang())) p.push(aiLanguageLine(uiLang())); // Settings → Language: replies follow the user, this one when unclear
@@ -7124,12 +7126,32 @@ async function moveChatOutOfProjects(chatId) {
   toast(`Moved “${s.title || 'Untitled'}” to Conversations`);
 }
 
+// CodeGraph's routes answer a problem as { error: code, detail } (lib/codegraph.js); this is what each code tells the user.
+function cgErrorText(code, detail) {
+  return {
+    'no-folder': T('Open a chat with a project folder to index its code.'),
+    home: T('CodeGraph indexes a project, not your whole home folder or a drive. Open a project folder.'),
+    remote: T('This chat’s folder is on another computer, so CodeGraph can’t index it from here.'),
+    'not-installed': T('CodeGraph is not installed.'),
+  }[code] || T('CodeGraph could not do it: {0}', detail || code || '');
+}
+async function cgCall(path, body) {
+  try {
+    const r = await fetch(path, { method: 'POST', headers: { 'x-comedy': '1', 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    return r.ok && !j.error ? j : { error: j.error || 'failed', detail: j.detail || `${r.status} ${r.statusText}` };
+  } catch (e) { return { error: 'failed', detail: e.message }; }
+}
+
 async function openCustomizationsModal(tab = 'skills') {
   const ws = state.current?.workspace || state.settings.defaultWorkspace;
   const cust = await api(`/api/customizations?workspace=${encodeURIComponent(ws)}`).catch(() => state.customizations || { skills: [], rules: [], mcpServers: [], rea: {} });
   state.customizations = cust;
-  const [plugs, modList, rtk] = await Promise.all([api('/api/plugins').catch(() => ({ plugins: [], marketplaces: [] })), api('/api/mods').catch(() => ({ mods: [] })), tab === 'plugins' ? api('/api/rtk').catch(() => null) : null]);
-  const tabs = [['plugins', T('Plugins ({0})', (plugs?.plugins?.length || 0) + (rtk?.found ? 1 : 0))], ['skills', `Skills (${cust.skills?.length || 0})`], ['rules', `Rules (${cust.rules?.length || 0})`], ['agents', T('Helper agents ({0})', cust.agents?.length || 0)], ['rea', 'REA'], ['mcp', 'MCP & Local Models']];
+  // RTK (a built-in plugin) counts on every tab: its status is read once and remembered; the Plugins tab reads it
+  // fresh, with its savings.
+  const [plugs, modList, rtk] = await Promise.all([api('/api/plugins').catch(() => ({ plugins: [], marketplaces: [] })), api('/api/mods').catch(() => ({ mods: [] })), tab === 'plugins' || state.rtkFound === undefined ? api('/api/rtk').catch(() => null) : null]);
+  if (rtk) state.rtkFound = !!rtk.found;
+  const tabs = [['plugins', T('Plugins ({0})', (plugs?.plugins?.length || 0) + (state.rtkFound ? 1 : 0))], ['skills', `Skills (${cust.skills?.length || 0})`], ['rules', `Rules (${cust.rules?.length || 0})`], ['agents', T('Helper agents ({0})', cust.agents?.length || 0)], ['rea', 'REA'], ['mcp', 'MCP & Local Models']];
   let body = '';
   if (tab === 'agents') {
     // Your own helper agents (lib/agents.js): what each may use, which model, how many steps, its own Git copy.
@@ -7230,9 +7252,9 @@ async function openCustomizationsModal(tab = 'skills') {
       </div>`;
   } else if (tab === 'mcp') {
     // Each server with what it is doing (lib/mcpservers.js statusOf) and what can be done with it here.
-    const badge = (m) => ({ 'built-in': 'built in', workspace: 'project .mcp.json', antigravity: 'Antigravity' }[m.source] || (m.addedBy === 'ai' ? 'added by an AI' : 'added here'));
+    const badge = (m) => ({ 'built-in': 'built in', workspace: 'project .mcp.json', antigravity: 'Antigravity', 'claude-code': 'Claude Code', 'claude-desktop': 'Claude Desktop', plugin: 'plugin' }[m.source] ||(m.addedBy === 'ai' ? 'added by an AI' : 'added here'));
     const n = (m) => (m.tools || []).length;
-    const stateText = (m) => (m.source === 'built-in' ? `Built in: ${state.reaTools?.length || 'its'} tools as rea_*. See the REA tab.` : {
+    const stateText = (m) => (m.source === 'built-in' && m.builtIn !== 'codegraph' ? `Built in:${state.reaTools?.length || 'its'} tools as rea_*. See the REA tab.` : {
       running: `Connected · ${n(m)} tools`, ready: `Ready · ${n(m)} tools (starts when an AI uses it)`, starting: 'Starting…',
       'not-started': 'Not started yet. Connect starts it and reads its tools.', 'not-connected': 'Not connected yet. Its first start may download it, so it waits for Connect.',
       failed: `Failed: ${m.error || 'could not start'}`, off: 'Turned off', 'needs-auth': 'This server asks you to sign in. Sign in opens its sign-in page in your browser.',
@@ -7250,13 +7272,43 @@ async function openCustomizationsModal(tab = 'skills') {
       } else if (m.trusted) b.push(`<button class="aux-mini danger" data-mcp-untrust="${esc(m.name)}">Stop allowing</button>`);
       return `<div class="aux-actions">${b.join('')}</div>`;
     };
+    // CodeGraph, the built-in code map (lib/codegraph.js): its own card with the project's index and what can be done
+    // with it; the generic list below leaves its server entry out.
+    const cg = await api(`/api/codegraph?workspace=${encodeURIComponent(ws || '')}`).catch(() => null);
+    const cgCard = cg ? (() => {
+      const p = cg.project;
+      const pend = typeof p?.pending === 'number' ? p.pending : (p?.pending?.added || 0) + (p?.pending?.modified || 0) + (p?.pending?.removed || 0);
+      let info;
+      let btns = '';
+      if (!cg.found) info = T('Not installed, so the AI searches code the usual way. To use it, install CodeGraph (npm install -g @colbymchenry/codegraph), then open this tab again.');
+      else if (!p) info = cgErrorText(/^ssh:\/\//i.test(String(ws || '')) ? 'remote' : 'no-folder');
+      else if (p.blocked) info = cgErrorText(p.blocked);
+      else if (p.rebuilding) info = T('Indexing this project…');
+      else if (p?.indexed) {
+        info = (p.lastIndexed ? T('Indexed: {0} files and {1} symbols, updated {2}.', p.files ?? 0, p.nodes ?? 0, agoText(new Date(p.lastIndexed).getTime())) : T('Indexed: {0} files and {1} symbols.', p.files ?? 0, p.nodes ?? 0))
+          + (pend ? ` ${T('{0} files changed since then.', pend)}` : '')
+          + (p.reindexRecommended ? ` ${T('It was made by an older CodeGraph, so rebuild it for the best results.')}` : '');
+        btns = `<button class="aux-mini" data-cg-index="">${esc(T('Update index'))}</button><button class="aux-mini" data-cg-index="rebuild">${esc(T('Rebuild index'))}</button><button class="aux-mini danger" data-cg-remove>${esc(T('Remove index'))}</button>`;
+      } else {
+        info = T('This project is not indexed yet. Indexing reads its code once and keeps the map in a .codegraph folder inside it.');
+        btns = `<button class="aux-mini" data-cg-index="">${esc(T('Index this project'))}</button>`;
+      }
+      return `<div class="cust-card" id="cg-card" data-root="${esc(p?.root || '')}">
+        <div class="cust-card-head"><span class="notranslate">CodeGraph${cg.version ? ` <span class="muted">${esc(cg.version)}</span>` : ''}</span><span class="cust-badge">${esc(T('built in'))}</span></div>
+        <p>${esc(T('A map of this project’s code: its functions, classes and what calls what. With it the AI finds the code it needs in one step (mcp_codegraph_explore) instead of searching file by file. It only reads, so it never asks.'))}</p>
+        ${p?.root ? `<p class="mono notranslate muted" style="font-size:11px;overflow-wrap:anywhere">${esc(p.root)}${p.languages?.length ? esc(`  ·  ${p.languages.join(', ')}`) : ''}</p>` : ''}
+        <p data-cg-state>${esc(info)}</p>
+        ${btns ? `<div class="aux-actions">${btns}</div>` : ''}
+      </div>`;
+    })() : '';
+    const listed = (cust.mcpServers || []).filter((m) => !(cg && m.builtIn === 'codegraph'));
     body = `<div class="aux-actions" style="margin-bottom:10px">
       <button class="btn small primary" id="cu-new-mcp">+ Add MCP Server</button>
       <button class="btn small" id="cu-open-models">Manage Local Ollama &amp; Cloud Keys</button>
     </div>
     <p class="sub" style="margin:0 0 10px">MCP (Model Context Protocol) servers give every AI more tools. Add one with the command line from its README (like <code>npx -y @modelcontextprotocol/server-memory</code>) or its URL; any AI can also add one itself with your OK. Their tools are named mcp_&lt;server&gt;_&lt;tool&gt; and ask before they run, except in Turbo.</p>
     <label class="check" style="margin:0 0 10px"><input type="checkbox" id="cu-mcp-sampling" ${state.settings.mcpSampling !== false ? 'checked' : ''}> <span>Let MCP servers ask the AI for an answer (sampling), with the model you used last.</span></label>
-    <div class="cust-grid">${(cust.mcpServers || []).map((m) => `<div class="cust-card">
+    <div class="cust-grid">${cgCard}${listed.map((m) => `<div class="cust-card">
       <div class="cust-card-head"><span class="notranslate">${esc(m.name)}</span><span class="cust-badge">${esc(badge(m))}</span></div>
       <p class="mono">${esc(m.command || m.url || '(configured)')}${(m.envKeys || []).length ? esc(`  ·  ${m.envKeys.map((k) => `${k}=…`).join(' ')}`) : ''}${(m.headerKeys || []).length ? esc(`  ·  headers: ${m.headerKeys.join(', ')}`) : ''}</p>
       <p>${esc(stateText(m))}${m.signedIn ? ` · ${esc(T('signed in'))}` : ''}</p>
@@ -7379,6 +7431,30 @@ async function openCustomizationsModal(tab = 'skills') {
     }
     if (tab === 'mcp') {
       $('#cu-open-models', el).onclick = () => { closeModal(); openModels(); };
+      // CodeGraph: index, update or rebuild this project's map, or remove it. Indexing a large project takes a while,
+      // so the card says so and the tab reopens when it is done (if it is still open).
+      const cgBox = el.querySelector('#cg-card');
+      const cgDo = async (path, body, busy, done) => { // done: the toast text when it worked
+        cgBox.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+        cgBox.querySelector('[data-cg-state]').textContent = busy;
+        const r = await cgCall(path, body);
+        toast(r.error ? cgErrorText(r.error, r.detail) : done(r), !!r.error);
+        await loadMcpTools(ws, { wait: 1000 });
+        if (document.querySelector('#modal [data-ctab="mcp"].on')) openCustomizationsModal('mcp');
+      };
+      cgBox?.querySelectorAll('[data-cg-index]').forEach((b) => b.onclick = () => cgDo('/api/codegraph/index', { workspace: ws, rebuild: b.dataset.cgIndex === 'rebuild' },
+        T('Indexing this project… A large one can take a few minutes.'), () => T('CodeGraph indexed this project.')));
+      const cgRemove = cgBox?.querySelector('[data-cg-remove]');
+      // The confirm replaces this window, so the tab comes back afterwards either way.
+      if (cgRemove) cgRemove.onclick = async () => {
+        if (await confirmDialog(T('Remove the CodeGraph index?'), T('The .codegraph folder in {0} is deleted. Your code is not touched, and you can index it again later.', wsName(cgBox.dataset.root || ws)), T('Remove'))) {
+          toast(T('Removing the index…'));
+          const r = await cgCall('/api/codegraph/remove', { workspace: ws });
+          toast(r.error ? cgErrorText(r.error, r.detail) : T('The CodeGraph index was removed.'), !!r.error);
+          await loadMcpTools(ws, { wait: 1000 });
+        }
+        openCustomizationsModal('mcp');
+      };
       const post = (body) => api('/api/customizations', { method: 'POST', body: JSON.stringify({ ...body, workspace: ws }) });
       // Start a server now and read its tools. A command that downloads on its first start (npx, uvx…) asks first.
       const connect = async (name, command = '') => {

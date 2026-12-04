@@ -1927,3 +1927,27 @@
 1924	Open it again
 1925	Copy link address
 1926	Open link in new tab
+1927	Open a chat with a project folder to index its code.
+1928	CodeGraph indexes a project, not your whole home folder or a drive. Open a project folder.
+1929	This chat’s folder is on another computer, so CodeGraph can’t index it from here.
+1930	CodeGraph is not installed.
+1931	CodeGraph could not do it: {0}
+1932	Not installed, so the AI searches code the usual way. To use it, install CodeGraph (npm install -g @colbymchenry/codegraph), then open this tab again.
+1933	Indexing this project…
+1934	Indexed: {0} files and {1} symbols, updated {2}.
+1935	Indexed: {0} files and {1} symbols.
+1936	{0} files changed since then.
+1937	It was made by an older CodeGraph, so rebuild it for the best results.
+1938	Update index
+1939	Rebuild index
+1940	Remove index
+1941	This project is not indexed yet. Indexing reads its code once and keeps the map in a .codegraph folder inside it.
+1942	Index this project
+1943	A map of this project’s code: its functions, classes and what calls what. With it the AI finds the code it needs in one step (mcp_codegraph_explore) instead of searching file by file. It only reads, so it never asks.
+1944	Indexing this project… A large one can take a few minutes.
+1945	CodeGraph indexed {0} files.
+1946	CodeGraph indexed this project.
+1947	Remove the CodeGraph index?
+1948	The .codegraph folder in {0} is deleted. Your code is not touched, and you can index it again later.
+1949	Removing the index…
+1950	The CodeGraph index was removed.

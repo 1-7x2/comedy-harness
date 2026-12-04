@@ -67,6 +67,8 @@ export function needsApproval(call, ctx) {
   // Permission rules: "ask" asks even in Turbo, "allow" runs without asking (downloads still ask, above).
   if (ctx.rule?.decision === 'ask') return !has(ctx, name);
   if (ctx.rule?.decision === 'allow') return false;
+  // CodeGraph's explore only reads the project's index: a read like READ_TOOLS, so it asks only in the ask preset.
+  if (name === 'mcp_codegraph_explore') return preset === 'ask' && !has(ctx, name);
   // Other MCP servers' tools: Comedy Harness cannot tell what they do, so each asks (Turbo never asks); manage_mcp
   // starts programs, so adding, connecting and removing ask like a command.
   if (name.startsWith('mcp_') && ctx.isMcp?.(name)) return preset !== 'all' && !has(ctx, name);
