@@ -1938,3 +1938,4 @@
 1948	Le dossier .codegraph de {0} est supprimé. Ton code n’est pas touché, et tu pourras le réindexer plus tard.
 1949	Suppression de l’index…
 1950	L’index CodeGraph a été supprimé.
+1951	Vos messages
