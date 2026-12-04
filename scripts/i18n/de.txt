@@ -1939,3 +1939,503 @@
 1949	Index wird entfernt…
 1950	Der CodeGraph-Index wurde entfernt.
 1951	Deine Nachrichten
+1952	{0} in {1} zusammenführen
+1953	Diesen Kommentar löschen
+1954	Prüfkommentare
+1955	Konflikt
+1956	1 Prüfkommentar
+1957	{0} Prüfkommentare
+1958	An die KI senden
+1959	Merge-Konflikt in 1 Datei
+1960	Merge-Konflikte in {0} Dateien
+1961	KI lösen lassen
+1962	Merge abbrechen
+1963	Branch wechseln
+1964	Stash
+1965	GitHub
+1966	Committen & pushen
+1967	Prüfkommentar hinzufügen
+1968	Was soll die KI in dieser Zeile ändern?
+1969	Kommentar hinzufügen
+1970	Bitte bearbeite diese Prüfkommentare zu meinen nicht committeten Änderungen:
+1971	entfernte Zeile
+1972	gestagt
+1973	Bearbeite die Prüfkommentare in der angehängten Datei.
+1974	Löse die Merge-Konflikte in diesen Dateien. Behalte die Absicht beider Seiten bei, entferne alle Konfliktmarkierungen, stelle sicher, dass der Code noch funktioniert, und stage dann die gelösten Dateien:
+1975	Merge abbrechen?
+1976	Dein Branch kehrt in den Zustand vor Beginn des Merges zurück. Bereits gelöste Konflikte gehen verloren.
+1977	Merge abgebrochen.
+1978	aktuell
+1979	Standard
+1980	nur auf origin
+1981	Branch-Namen kopieren
+1982	Wechseln
+1983	Branches
+1984	Du bist auf {0}.
+1985	Der Standard-Branch ist {0}.
+1986	Neuer Branch…
+1987	Branches filtern
+1988	Lokale Branches ({0})
+1989	Noch keine lokalen Branches.
+1990	Nur auf origin ({0})
+1991	Kopieren fehlgeschlagen.
+1992	Neuer Branch
+1993	Branch-Name
+1994	Starten von
+1995	Wo du gerade bist ({0})
+1996	Erstellen
+1997	Erstellt und zu {0} gewechselt
+1998	{0} in {1} zusammenführen?
+1999	Der neueste Stand von {0} auf origin wird in {1} zusammengeführt. Zeilen, die beide Seiten geändert haben, bleiben als Konflikte zum Lösen bestehen.
+2000	{0} wird zusammengeführt…
+2001	{0} in {1} zusammengeführt.
+2002	Merge-Konflikte in {0} Dateien: Löse sie oder brich den Merge ab.
+2003	Zu {0} wechseln?
+2004	Du hast nicht committete Änderungen. Git nimmt sie mit oder stoppt, wenn sie mit {0} kollidieren. Stashe sie zur Sicherheit zuerst.
+2005	Zu {0} gewechselt
+2006	Den Branch {0} löschen?
+2007	Der lokale Branch wird gelöscht. Seine Commits bleiben nur dort erhalten, wo ein anderer Branch sie hat.
+2008	{0} zwangsweise löschen?
+2009	{0} enthält Commits, die nirgends zusammengeführt wurden. Zwangsweises Löschen verwirft sie. Das lässt sich nicht rückgängig machen.
+2010	Zwangsweise löschen
+2011	{0} gelöscht
+2012	Stashes
+2013	Lege deine nicht committeten Änderungen beiseite und hole sie später wieder zurück.
+2014	Nachricht (optional)
+2015	Woran du gerade gearbeitet hast
+2016	Neue (nicht verfolgte) Dateien einbeziehen
+2017	Änderungen stashen
+2018	Nichts zu stashen: Das Arbeitsverzeichnis ist sauber.
+2019	Gespeicherte Stashes ({0})
+2020	Diese Änderungen zurückholen und den Stash entfernen
+2021	Anwenden
+2022	Noch keine Stashes.
+2023	Änderungen gestasht.
+2024	Stash wiederhergestellt.
+2025	{0} verwerfen?
+2026	Die gestashten Änderungen werden gelöscht. Das lässt sich nicht rückgängig machen.
+2027	Stash verworfen.
+2028	Wird geladen…
+2029	Issues
+2030	Aktionen
+2031	Repos
+2032	Angemeldet als {0} über gh CLI
+2033	Angemeldet über gh CLI
+2034	Angemeldet als {0} über Token
+2035	Angemeldet über Token
+2036	Nicht bei GitHub angemeldet.
+2037	GitHub-Token
+2038	Oder führe „gh auth login“ in einem Terminal aus. Ein Token bleibt versiegelt auf diesem PC.
+2039	Oder installiere die GitHub-CLI und führe „gh auth login“ aus. Ein Token bleibt versiegelt auf diesem PC.
+2040	Entwurf
+2041	Zusammengeführt
+2042	Geschlossen
+2043	Prüfung angefragt
+2044	Meine
+2045	Pull Requests durchsuchen
+2046	Keine passenden Pull Requests.
+2047	Keine geschlossenen Pull Requests.
+2048	Keine Pull Requests warten auf deine Prüfung.
+2049	Du hast hier keine offenen Pull Requests.
+2050	Von Branch
+2051	In Branch
+2052	der Standard-Branch
+2053	Was sich ändert und warum (Markdown)
+2054	Entwurfs-Pull-Request
+2055	Prüfer können ihn ansehen, aber niemand kann ihn zusammenführen, bis er als bereit markiert ist.
+2056	{0} zuerst pushen
+2057	Pull Request erstellen
+2058	Gib dem Pull Request zuerst einen Titel.
+2059	{0} wird zu GitHub gepusht und der Pull Request wird dort erstellt, wo andere ihn sehen können.
+2060	Entwurfs-Pull-Request #{0} geöffnet
+2061	Pull Request nicht gefunden.
+2062	Squash
+2063	Rebase
+2064	Änderungen angefragt
+2065	Prüfung erforderlich
+2066	Geprüft {0}
+2067	Dieser Chat beobachtet #{0}. Wenn du diesen beobachtest, wird er ersetzt.
+2068	1 Antwort
+2069	{0} Antworten
+2070	Erledigt
+2071	hinzugefügt
+2072	entfernt
+2073	geändert
+2074	umbenannt
+2075	kopiert
+2076	verändert
+2077	Prüfdiskussionen
+2078	Veraltet
+2079	Unerledigt
+2080	Antworten
+2081	Wieder öffnen
+2082	Erledigen
+2083	Alle Commits werden zu einem Commit auf {0}.
+2084	Jeder Commit bleibt erhalten, verbunden durch einen Merge-Commit.
+2085	Jeder Commit wird ohne Merge-Commit auf {0} neu eingespielt.
+2086	Pull Request #{0} zusammenführen
+2087	Dieser Branch hat Konflikte mit {0}. Löse sie vor dem Zusammenführen.
+2088	Den Branch {0} nach dem Zusammenführen löschen
+2089	Pull Request zusammenführen
+2090	Freigeben
+2091	Änderungen anfragen
+2092	Prüfung von #{0}
+2093	Zusammenfassung deiner Prüfung (Markdown)
+2094	Prüfung absenden
+2095	Kommentar veröffentlichen
+2096	von {0}
+2097	Prüfungen
+2098	Keine Prüfungen gemeldet.
+2099	PR beobachten
+2100	Diesen Pull Request jede Minute prüfen und diesem Chat melden, wenn Prüfungen fehlschlagen, Bewertungen eingehen oder er zusammengeführt wird.
+2101	CI automatisch beheben
+2102	Wenn eine Prüfung fehlschlägt, erhält die KI in diesem Chat das Fehlerprotokoll und behebt das Problem.
+2103	Automatisch archivieren
+2104	Diesen Chat archivieren, sobald der Pull Request zusammengeführt oder geschlossen wird.
+2105	Zusammenführen…
+2106	Automatisch zusammenführen
+2107	GitHub führt ihn von selbst zusammen, sobald die erforderlichen Prüfungen und Freigaben bestanden sind.
+2108	Als bereit markieren
+2109	In Entwurf umwandeln
+2110	Prüfen…
+2111	Prüfdiskussionen ({0})
+2112	{0} unerledigt
+2113	Noch keine Prüfdiskussionen.
+2114	Beobachte #{0}.
+2115	Beobachtung von #{0} beendet.
+2116	Automatisches Zusammenführen für #{0} einschalten?
+2117	Automatisches Zusammenführen für #{0} ausschalten?
+2118	GitHub führt ihn ({0}) von selbst zusammen, sobald die erforderlichen Prüfungen und Freigaben bestanden sind.
+2119	Er bleibt offen, bis ihn jemand zusammenführt.
+2120	Automatisches Zusammenführen ist an.
+2121	Automatisches Zusammenführen ist aus.
+2122	#{0} in {1} zusammenführen?
+2123	GitHub führt ihn jetzt zusammen ({0}) und löscht den Branch {1}. Das lässt sich hier nicht rückgängig machen.
+2124	GitHub führt ihn jetzt zusammen ({0}). Das lässt sich hier nicht rückgängig machen.
+2125	#{0} zusammengeführt.
+2126	GitHub hat ihn nicht zusammengeführt.
+2127	Schreibe zuerst deine Prüfung.
+2128	Du gibst #{0} auf GitHub unter deinem Konto frei, wo andere es sehen können.
+2129	Du fragst Änderungen für #{0} auf GitHub unter deinem Konto an, wo andere es sehen können.
+2130	Deine Prüfung zu #{0} erscheint auf GitHub unter deinem Konto, wo andere sie sehen können.
+2131	Diese Prüfung absenden?
+2132	Prüfung abgesendet.
+2133	Schreibe zuerst einen Kommentar.
+2134	#{0} als bereit zur Prüfung markieren?
+2135	#{0} in einen Entwurf umwandeln?
+2136	Prüfer sehen, dass er bereit ist, und er kann zusammengeführt werden.
+2137	Er kann erst zusammengeführt werden, wenn er wieder als bereit markiert wird.
+2138	Als bereit zur Prüfung markiert.
+2139	In einen Entwurf umgewandelt.
+2140	Kommentar zu Zeile {0} (Markdown)
+2141	Auf GitHub kommentieren…
+2142	Diesen Prüfkommentar veröffentlichen?
+2143	Er erscheint auf GitHub in {0}, Zeile {1}, unter deinem Konto, wo andere ihn sehen können.
+2144	Prüfkommentar veröffentlicht.
+2145	Diese Zeile auf GitHub kommentieren
+2146	Deine Antwort (Markdown)
+2147	Auf GitHub antworten…
+2148	Diese Diskussion kann von hier aus nicht beantwortet werden.
+2149	Diese Antwort veröffentlichen?
+2150	Antwort veröffentlicht.
+2151	Diese Diskussion wieder öffnen?
+2152	Diese Diskussion als erledigt markieren?
+2153	Die Änderung erscheint auf GitHub unter deinem Konto.
+2154	Diskussion wieder geöffnet.
+2155	Diskussion erledigt.
+2156	Issues durchsuchen
+2157	Neues Issue…
+2158	Keine passenden Issues.
+2159	Keine geschlossenen Issues.
+2160	Keine offenen Issues.
+2161	Issue nicht gefunden.
+2162	Geöffnet von {0}, {1}
+2163	Zugewiesen an {0}
+2164	Issue schließen
+2165	Issue wieder öffnen
+2166	An Issue arbeiten
+2167	Keine Beschreibung.
+2168	Noch keine Kommentare.
+2169	Issue #{0} schließen?
+2170	Issue #{0} wieder öffnen?
+2171	Issue geschlossen.
+2172	Issue wieder geöffnet.
+2173	Arbeite an Issue #{0}: Lies das angehängte Issue, finde den betroffenen Code, nimm die Änderung vor und erkläre, was du getan hast.
+2174	Neues Issue
+2175	Was passiert, was passieren sollte und wie man es nachstellt (Markdown)
+2176	Etiketten
+2177	Trenne Etiketten durch Kommas. Sie müssen im Repository bereits vorhanden sein.
+2178	Issue erstellen
+2179	Gib dem Issue zuerst einen Titel.
+2180	Dieses Issue erstellen?
+2181	Es wird auf GitHub in {0} erstellt, wo andere es sehen können.
+2182	Es wird auf GitHub erstellt, wo andere es sehen können.
+2183	Issue #{0} geöffnet
+2184	In der Warteschlange
+2185	Bestanden
+2186	Fehlgeschlagen
+2187	Abgebrochen
+2188	Übersprungen
+2189	Zeitüberschreitung
+2190	Eingreifen erforderlich
+2191	Neutral
+2192	Veraltet
+2193	Fertig
+2194	Fehlgeschlagene Aufträge erneut ausführen
+2195	Protokoll ausblenden
+2196	Protokoll anzeigen
+2197	KI beheben lassen
+2198	Fehlgeschlagener Schritt:
+2199	Laufender Schritt:
+2200	Keine Aufträge in diesem Lauf.
+2201	Die fehlgeschlagenen Aufträge von {0} erneut ausführen?
+2202	GitHub startet die fehlgeschlagenen Aufträge dieses Laufs erneut.
+2203	Erneut ausführen
+2204	Die fehlgeschlagenen Aufträge laufen wieder.
+2205	Das Protokoll ist leer.
+2206	Dieser CI-Auftrag ist fehlgeschlagen. Lies das angehängte Protokoll, finde die Ursache im Code, behebe sie und sag mir, was nicht gestimmt hat.
+2207	Noch keine Workflow-Läufe auf diesem Branch.
+2208	Noch keine Workflow-Läufe.
+2209	GitHub-Repositories durchsuchen
+2210	Privat
+2211	Klonen…
+2212	Keine passenden Repositories.
+2213	Keine Repositories für dein Konto gefunden.
+2214	{0} klonen
+2215	Zielordner
+2216	Branch (leer: der Standard-Branch)
+2217	Als Projekt hinzufügen
+2218	Klonen
+2219	Klone {0}…
+2220	Nach {0} geklont
+2221	Nach {0} geklont und als Projekt hinzugefügt.
+2222	Lokal
+2223	SSH
+2224	WSL
+2225	Wie in den Einstellungen
+2226	Alle Websites
+2227	Nur erlaubte Websites
+2228	Ordner wählen
+2229	Umgebungen
+2230	Wo die KI arbeitet: ein Ordner auf diesem PC, ein isolierter Git-Worktree, ein anderer Rechner über SSH oder eine WSL-Distribution. Jede behält ihre eigenen Variablen und ihr eigenes Einrichtungsskript.
+2231	Neue Umgebung
+2232	Aktuellen Ordner speichern
+2233	Gespeichert ({0})
+2234	Noch keine Umgebungen. Füge eine hinzu oder speichere den aktuellen Ordner.
+2235	Auf diesem PC gefunden
+2236	Suche nach SSH-Hosts und WSL-Distributionen…
+2237	1 Variable
+2238	{0} Variablen
+2239	Einrichtungsskript
+2240	von {0}
+2241	Internet: {0}
+2242	Berechtigung: {0}
+2243	Hier verwenden
+2244	Einrichtung ausführen
+2245	Standard aufheben
+2246	Als Standard festlegen
+2247	Verwende {0}
+2248	Wird getestet…
+2249	Das Einrichtungsskript von {0} ausführen?
+2250	Seine Befehle laufen jetzt in {0}. Führe nur Skripte aus, denen du vertraust.
+2251	dieser Umgebung
+2252	Ausführen
+2253	Einrichtungsskript wird ausgeführt…
+2254	Beendigungscode {0}
+2255	Einrichtung abgeschlossen.
+2256	Einrichtung beendet mit Beendigungscode {0}.
+2257	{0} ist jetzt die Standardumgebung.
+2258	Keine Standardumgebung.
+2259	Die Umgebung, ihre Variablen und ihr Einrichtungsskript werden aus Comedy Harness entfernt. Dateien auf der Festplatte bleiben unberührt.
+2260	Hinzugefügt
+2261	WSL ist auf diesem PC nicht installiert.
+2262	Es sind keine WSL-Distributionen installiert.
+2263	WSL ist nicht verfügbar.
+2264	SSH-Hosts in ~/.ssh/config
+2265	SSH-Umgebung hinzufügen
+2266	Keine Host-Aliase in ~/.ssh/config gefunden.
+2267	WSL-Distributionen
+2268	WSL {0}
+2269	WSL-Umgebung hinzufügen
+2270	Erneut suchen
+2271	Ein Ordner auf diesem PC. Die KI arbeitet direkt darin.
+2272	Ein Git-Repository auf diesem PC. Jeder Chat bekommt seinen eigenen Branch und seine eigene Arbeitskopie, sodass parallele Arbeit nie kollidiert.
+2273	Ein Ordner auf einem anderen Rechner, erreichbar über SSH.
+2274	Ein Ordner in einer WSL-Linux-Distribution auf diesem PC.
+2275	Pfad
+2276	Basis-Branch
+2277	Neue Chat-Branches starten von hier.
+2278	Branch-Präfix
+2279	Chat-Branches heißen zum Beispiel comedy/fix-login.
+2280	Host
+2281	Benutzer
+2282	aus ~/.ssh/config
+2283	Port
+2284	Identitätsdatei
+2285	Entfernter Ordner
+2286	Distribution
+2287	Auf diesem PC wurden keine WSL-Distributionen gefunden.
+2288	Suche nach WSL-Distributionen…
+2289	Ordner in WSL
+2290	Umgebung bearbeiten
+2291	Typ
+2292	Mein Projekt
+2293	Einrichtungsskript
+2294	Befehle, die diese Umgebung vorbereiten, zum Beispiel Pakete installieren. PowerShell unter Windows; bash über SSH und in WSL.
+2295	Umgebungsvariablen
+2296	Ein KEY=VALUE pro Zeile. Zeilen, die mit # beginnen, werden übersprungen. Befehle in der Sandbox erhalten sie nie.
+2297	Internetzugang
+2298	Standardberechtigung
+2299	Verbindung testen
+2300	Zeile {0} der Variablen hat nicht das Format KEY=VALUE.
+2301	Zeilen {0} der Variablen haben nicht das Format KEY=VALUE.
+2302	Wähle zuerst den Ordner.
+2303	Gib zuerst den SSH-Host ein.
+2304	Wähle zuerst die WSL-Distribution.
+2305	Umgebung
+2306	SSH-Konfiguration
+2307	RTK-Plugin
+2308	Betriebssystem-Sandbox
+2309	Arbeitsbereich & Erweiterungen
+2310	{0} bereit · {1} erfordern Aufmerksamkeit
+2311	{0} bereit · nichts erfordert Aufmerksamkeit
+2312	geprüft um {0}
+2313	Comedy Harness Einrichtungsprüfung
+2314	Geprüft: {0}
+2315	Ordner: {0}
+2316	Lösung: {0}
+2317	Deine Einrichtung wird geprüft…
+2318	Einrichtungsprüfung
+2319	Node.js, Git, GitHub, Modelle, entfernte Rechner und Erweiterungen: was bereit ist und was behoben werden muss.
+2320	Bericht kopieren
+2321	Prüfungen erneut ausführen
+2322	Bericht kopiert.
+2323	{0} hat noch keinen Arbeitsordner. Bearbeite sie und lege einen fest.
+2324	Diese Umgebung
+2325	Umgebung: {0}
+2326	{0} zusätzliche Ordner
+2327	Umgebungen: Ordner, Worktrees und entfernte Rechner
+2328	Prüfungen fehlgeschlagen
+2329	Prüfungen bestanden
+2330	Prüfungen laufen
+2331	Keine Prüfungen
+2332	Pull Request #{0}
+2333	Beobachtet: Auto-Behebung ist an
+2334	Beobachtet
+2335	Auto-Behebung für PR #{0} ausgelöst
+2336	PR #{0}: Alle Prüfungen bestanden
+2337	PR #{0} zusammengeführt
+2338	PR #{0} geschlossen
+2339	PR #{0}: Prüfungen fehlgeschlagen
+2340	PR #{0} hat Merge-Konflikte
+2341	PR #{0} hat neue Prüfkommentare
+2342	Fokusmodus an
+2343	Fokusmodus aus
+2344	Nicht gefunden
+2345	Leere Datei
+2346	Abzweigen
+2347	Neuer Chat mit der Unterhaltung bis hierhin
+2348	Abgezweigte Unterhaltung
+2349	In diesem Chat gibt es noch nichts zum Zurückspulen.
+2350	(nur Anhänge)
+2351	Code und Unterhaltung
+2352	Dateien kehren in den Zustand vor dieser Nachricht zurück, und der Chat springt zu ihr zurück. Deine Nachricht wartet im Eingabefeld.
+2353	Nur Code
+2354	Dateien kehren in den Zustand vor dieser Nachricht zurück. Die Nachrichten bleiben erhalten.
+2355	Nur Unterhaltung
+2356	Der Chat springt zu dieser Nachricht zurück. Dateien bleiben so, wie sie jetzt sind.
+2357	Zurückspulen
+2358	Gehe zu einer deiner Nachrichten zurück. Alles danach bleibt als Zweig erhalten, zu dem du zurückwechseln kannst. Änderungen durch Befehle sind nicht abgedeckt.
+2359	Keine Dateiänderungen in diesem Schritt
+2360	Früher rückgängig gemacht
+2361	Rückgängig wieder aufheben
+2362	Die KI hat ab dieser Nachricht keine Dateien geändert.
+2363	Die Unterhaltung zurückspulen?
+2364	Der Chat springt zu „{0}“ zurück. Alles danach bleibt als Zweig erhalten, zu dem du zurückwechseln kannst. Dateien werden nicht geändert.
+2365	Zu deiner Nachricht zurückgespult
+2366	GitHub-Pull-Requests: /pr, /pr 12, /pr issues|actions|repos
+2367	Den PR dieses Branches beobachten und fehlgeschlagene Prüfungen selbst beheben: /autofix-pr [Nummer]
+2368	Einen Prompt wiederholen: /loop 5m Prompt, /loop list, /loop stop [id|all]
+2369	Diesen Chat in einen neuen abzweigen
+2370	Git-Branches: /branch öffnet sie, /branch Name wechselt
+2371	Die geänderten Dateien anzeigen (Tab „Dateien“)
+2372	Diesen Chat auch in einem anderen Ordner arbeiten lassen: /add-dir [Pfad]
+2373	Einrichtungsprüfung: Werkzeuge, Git, GitHub und Umgebungen
+2374	Fokusmodus an oder aus (Alt+Shift+F)
+2375	Die Änderungen auf Bugs prüfen
+2376	Die Änderungen auf Sicherheitsprobleme prüfen
+2377	Kürzlich geänderten Code auf Klarheit prüfen
+2378	Das Projekt durchgängig prüfen
+2379	Die Projektanweisungsdatei erstellen oder aktualisieren
+2380	Eine Frage gründlich recherchieren: /deep-research Thema
+2381	Die letzte Antwort kopieren
+2382	Modell, Modus, Ordner, Branch, PR-Beobachtung und Schleifen
+2383	Diesen Chat umbenennen: /rename Neuer Name
+2384	Fähigkeiten und Anpassungen neu laden
+2385	Noch nichts zum Abzweigen.
+2386	Wähle zuerst einen Ordner mit einem GitHub-Repository.
+2387	Beobachte PR #{0}: Auto-Behebung ist an
+2388	Keine Schleifen in diesem Chat. Starte eine: /loop 5m Prompt
+2389	Schleifen in diesem Chat
+2390	Stoppe eine mit /loop stop id oder alle mit /loop stop all.
+2391	{0} Schleifen gestoppt
+2392	Keine Schleife zum Stoppen.
+2393	Verwende es so: /loop 5m Build prüfen
+2394	Schleife {0} gestartet: alle {1}
+2395	Wähle zuerst einen Ordner mit einem Git-Repository.
+2396	Setze den Ordnerpfad hinter den Befehl: /add-dir Pfad
+2397	Dieser Chat arbeitet bereits in {0}
+2398	Noch keine Assistentenantwort zum Kopieren.
+2399	Letzte Antwort kopiert
+2400	Modus
+2401	Berechtigung
+2402	Ordner
+2403	keine
+2404	Umgebung
+2405	Zusätzliche Ordner
+2406	Branch
+2407	PR-Beobachtung
+2408	Auto-Behebung
+2409	Auto-Archivierung
+2410	aus
+2411	Schleifen
+2412	Status
+2413	noch keine
+2414	Fähigkeiten und Anpassungen neu geladen
+2415	Verwende es so: {0} Neuer Name
+2416	Umgebungen…
+2417	Einrichtungsprüfung…
+2418	Gespeicherte Einrichtungen: lokaler Ordner, Worktree, SSH oder WSL
+2419	GitHub…
+2420	Chat abzweigen
+2421	Zurückspulen…
+2422	Fokusmodus an oder aus
+2423	Ordner, Worktrees und entfernte Rechner zum Arbeiten
+2424	Pull Request für diesen Branch
+2425	Fokusmodus (Alt+Shift+F)
+2426	Entwicklungsserver für diesen Ordner
+2427	Entwicklungsserver
+2428	Entwicklungsserver stoppen
+2429	Entwicklungsserver starten
+2430	Kein Entwicklungsserver in diesem Ordner gefunden
+2431	Protokolle des Entwicklungsservers
+2432	Protokolle
+2433	Ansichtsfenster
+2434	Desktop (1280×800)
+2435	Tablet (768×1024)
+2436	Mobil (375×812)
+2437	Ansichtsfenster zurücksetzen
+2438	Kein Entwicklungsserver gefunden
+2439	Füge einen zu .comedy/launch.json hinzu oder bitte die KI, ihn einzurichten
+2440	Liste aktualisieren
+2441	{0} läuft bereits
+2442	{0} läuft
+2443	Entwicklungsserver: {0}
+2444	{0} gestoppt
+2445	Alle
+2446	Fehler
+2447	Warnungen
+2448	Protokolle durchsuchen
+2449	Gestoppt
+2450	Keine passenden Zeilen.
+2451	Noch keine Ausgabe.

@@ -1938,3 +1938,503 @@
 1949	Quitando el índice…
 1950	Se quitó el índice de CodeGraph.
 1951	Tus mensajes
+1952	Fusionar {0} en {1}
+1953	Eliminar este comentario
+1954	Comentarios de revisión
+1955	conflicto
+1956	1 comentario de revisión
+1957	{0} comentarios de revisión
+1958	Enviar a la IA
+1959	Conflicto de fusión en 1 archivo
+1960	Conflictos de fusión en {0} archivos
+1961	Pedir a la IA que los resuelva
+1962	Abortar fusión
+1963	Cambiar de rama
+1964	Stash
+1965	GitHub
+1966	Commit y push
+1967	Añadir un comentario de revisión
+1968	¿Qué debería cambiar la IA en esta línea?
+1969	Añadir comentario
+1970	Por favor, atiende estos comentarios de revisión sobre mis cambios sin commit:
+1971	línea eliminada
+1972	preparado
+1973	Atiende los comentarios de revisión del archivo adjunto.
+1974	Resuelve los conflictos de fusión en estos archivos. Conserva la intención de ambos lados, elimina todas las marcas de conflicto, asegúrate de que el código siga funcionando y luego prepara los archivos resueltos:
+1975	¿Abortar la fusión?
+1976	Tu rama volverá a como estaba antes de iniciar la fusión. Los conflictos que ya resolviste se perderán.
+1977	Fusión abortada.
+1978	actual
+1979	predeterminada
+1980	solo en origin
+1981	Copiar nombre de la rama
+1982	Cambiar
+1983	Ramas
+1984	Estás en {0}.
+1985	La rama predeterminada es {0}.
+1986	Nueva rama…
+1987	Filtrar ramas
+1988	Ramas locales ({0})
+1989	Aún no hay ramas locales.
+1990	Solo en origin ({0})
+1991	No se pudo copiar.
+1992	Nueva rama
+1993	Nombre de la rama
+1994	Empezar desde
+1995	Donde estás ahora ({0})
+1996	Crear
+1997	Creada y cambiada a {0}
+1998	¿Fusionar {0} en {1}?
+1999	Lo último de {0} en origin se fusiona en {1}. Las líneas que cambiaron ambos lados quedan como conflictos para que los resuelvas.
+2000	Fusionando {0}…
+2001	{0} fusionada en {1}.
+2002	Conflictos de fusión en {0} archivos: resuélvelos o aborta la fusión.
+2003	¿Cambiar a {0}?
+2004	Tienes cambios sin commit. Git se los lleva consigo o se detiene si chocan con {0}. Guárdalos en stash primero para ir sobre seguro.
+2005	Cambiado a {0}
+2006	¿Eliminar la rama {0}?
+2007	Se elimina la rama local. Sus commits solo permanecen donde otra rama los tenga.
+2008	¿Forzar eliminación de {0}?
+2009	{0} tiene commits que no están fusionados en ningún sitio. Forzar la eliminación los descarta. Esto no se puede deshacer.
+2010	Forzar eliminación
+2011	{0} eliminada
+2012	Stashes
+2013	Aparta tus cambios sin commit y recupéralos más tarde.
+2014	Mensaje (opcional)
+2015	En qué estabas trabajando
+2016	Incluir archivos nuevos (sin seguimiento)
+2017	Guardar cambios en stash
+2018	Nada que guardar en stash: el árbol de trabajo está limpio.
+2019	Stashes guardados ({0})
+2020	Traer estos cambios de vuelta y quitar el stash
+2021	Recuperar
+2022	Aún no hay stashes.
+2023	Cambios guardados en stash.
+2024	Stash restaurado.
+2025	¿Descartar {0}?
+2026	Los cambios del stash se eliminan. Esto no se puede deshacer.
+2027	Stash descartado.
+2028	Cargando…
+2029	Incidencias
+2030	Acciones
+2031	Repos
+2032	Sesión iniciada como {0} mediante gh CLI
+2033	Sesión iniciada mediante gh CLI
+2034	Sesión iniciada como {0} mediante token
+2035	Sesión iniciada mediante token
+2036	No has iniciado sesión en GitHub.
+2037	Token de GitHub
+2038	O ejecuta «gh auth login» en un terminal. Un token permanece sellado en este PC.
+2039	O instala la CLI de GitHub y ejecuta «gh auth login». Un token permanece sellado en este PC.
+2040	Borrador
+2041	Fusionado
+2042	Cerrado
+2043	Revisión solicitada
+2044	Míos
+2045	Buscar pull requests
+2046	Ningún pull request coincide.
+2047	No hay pull requests cerrados.
+2048	No hay pull requests esperando tu revisión.
+2049	No tienes pull requests abiertos aquí.
+2050	Desde la rama
+2051	Hacia la rama
+2052	la rama predeterminada
+2053	Qué cambia y por qué (Markdown)
+2054	Pull request borrador
+2055	Los revisores pueden verlo, pero nadie puede fusionarlo hasta que se marque como listo.
+2056	Hacer push de {0} primero
+2057	Crear pull request
+2058	Ponle un título al pull request primero.
+2059	Se hace push de {0} a GitHub y el pull request se crea allí, donde otros pueden verlo.
+2060	Pull request borrador #{0} abierto
+2061	No se encontró el pull request.
+2062	Squash
+2063	Rebase
+2064	Cambios solicitados
+2065	Revisión requerida
+2066	Comprobado {0}
+2067	Este chat sigue #{0}. Seguir este lo reemplaza.
+2068	1 respuesta
+2069	{0} respuestas
+2070	Resuelto
+2071	añadido
+2072	eliminado
+2073	modificado
+2074	renombrado
+2075	copiado
+2076	cambiado
+2077	Hilos de revisión
+2078	Desactualizado
+2079	Sin resolver
+2080	Responder
+2081	Reabrir
+2082	Resolver
+2083	Todos los commits pasan a ser un único commit en {0}.
+2084	Se conserva cada commit, unido por un commit de fusión.
+2085	Cada commit se reaplica sobre {0}, sin commit de fusión.
+2086	Fusionar pull request #{0}
+2087	Esta rama tiene conflictos con {0}. Resuélvelos antes de fusionar.
+2088	Eliminar la rama {0} después de fusionar
+2089	Fusionar pull request
+2090	Aprobar
+2091	Solicitar cambios
+2092	Revisar #{0}
+2093	Resumen de tu revisión (Markdown)
+2094	Enviar revisión
+2095	Publicar comentario
+2096	por {0}
+2097	Comprobaciones
+2098	No se informaron comprobaciones.
+2099	Seguir PR
+2100	Comprueba este pull request cada minuto y avisa a este chat cuando fallen comprobaciones, lleguen revisiones o se fusione.
+2101	Autocorregir CI
+2102	Cuando falla una comprobación, la IA de este chat recibe el registro del fallo y lo arregla.
+2103	Autoarchivar
+2104	Archiva este chat en cuanto el pull request se fusione o se cierre.
+2105	Fusionar…
+2106	Fusión automática
+2107	GitHub lo fusiona solo en cuanto pasen las comprobaciones y revisiones requeridas.
+2108	Marcar como listo
+2109	Convertir en borrador
+2110	Revisar…
+2111	Hilos de revisión ({0})
+2112	{0} sin resolver
+2113	Aún no hay hilos de revisión.
+2114	Siguiendo #{0}.
+2115	Se dejó de seguir #{0}.
+2116	¿Activar la fusión automática para #{0}?
+2117	¿Desactivar la fusión automática para #{0}?
+2118	GitHub lo fusiona ({0}) solo en cuanto pasen las comprobaciones y revisiones requeridas.
+2119	Permanece abierto hasta que alguien lo fusione.
+2120	La fusión automática está activada.
+2121	La fusión automática está desactivada.
+2122	¿Fusionar #{0} en {1}?
+2123	GitHub lo fusiona ahora ({0}) y elimina la rama {1}. Esto no se puede deshacer aquí.
+2124	GitHub lo fusiona ahora ({0}). Esto no se puede deshacer aquí.
+2125	#{0} fusionado.
+2126	GitHub no lo fusionó.
+2127	Escribe tu revisión primero.
+2128	Apruebas #{0} en GitHub con tu cuenta, donde otros pueden verlo.
+2129	Solicitas cambios en #{0} en GitHub con tu cuenta, donde otros pueden verlo.
+2130	Tu revisión de #{0} aparece en GitHub con tu cuenta, donde otros pueden verla.
+2131	¿Enviar esta revisión?
+2132	Revisión enviada.
+2133	Escribe un comentario primero.
+2134	¿Marcar #{0} como listo para revisión?
+2135	¿Convertir #{0} en borrador?
+2136	Los revisores ven que está listo y se puede fusionar.
+2137	No se puede fusionar hasta que vuelva a marcarse como listo.
+2138	Marcado como listo para revisión.
+2139	Convertido en borrador.
+2140	Comentario en la línea {0} (Markdown)
+2141	Comentar en GitHub…
+2142	¿Publicar este comentario de revisión?
+2143	Aparece en GitHub en {0}, línea {1}, con tu cuenta, donde otros pueden verlo.
+2144	Comentario de revisión publicado.
+2145	Comentar esta línea en GitHub
+2146	Tu respuesta (Markdown)
+2147	Responder en GitHub…
+2148	No se puede responder a este hilo desde aquí.
+2149	¿Publicar esta respuesta?
+2150	Respuesta publicada.
+2151	¿Reabrir este hilo?
+2152	¿Resolver este hilo?
+2153	El cambio aparece en GitHub con tu cuenta.
+2154	Hilo reabierto.
+2155	Hilo resuelto.
+2156	Buscar incidencias
+2157	Nueva incidencia…
+2158	Ninguna incidencia coincide.
+2159	No hay incidencias cerradas.
+2160	No hay incidencias abiertas.
+2161	No se encontró la incidencia.
+2162	Abierta por {0}, {1}
+2163	Asignada a {0}
+2164	Cerrar incidencia
+2165	Reabrir incidencia
+2166	Trabajar en la incidencia
+2167	Sin descripción.
+2168	Aún no hay comentarios.
+2169	¿Cerrar la incidencia #{0}?
+2170	¿Reabrir la incidencia #{0}?
+2171	Incidencia cerrada.
+2172	Incidencia reabierta.
+2173	Trabaja en la incidencia #{0}: lee la incidencia adjunta, encuentra el código al que se refiere, haz el cambio y explica lo que hiciste.
+2174	Nueva incidencia
+2175	Qué ocurre, qué debería ocurrir y cómo reproducirlo (Markdown)
+2176	Etiquetas
+2177	Separa las etiquetas con comas. Deben existir ya en el repositorio.
+2178	Crear incidencia
+2179	Ponle un título a la incidencia primero.
+2180	¿Crear esta incidencia?
+2181	Se crea en GitHub en {0}, donde otros pueden verla.
+2182	Se crea en GitHub, donde otros pueden verla.
+2183	Incidencia #{0} abierta
+2184	En cola
+2185	Superado
+2186	Fallido
+2187	Cancelado
+2188	Omitido
+2189	Tiempo agotado
+2190	Acción requerida
+2191	Neutral
+2192	Obsoleto
+2193	Listo
+2194	Volver a ejecutar trabajos fallidos
+2195	Ocultar registro
+2196	Ver registro
+2197	Pedir a la IA que lo arregle
+2198	Paso fallido:
+2199	Paso en curso:
+2200	No hay trabajos en esta ejecución.
+2201	¿Volver a ejecutar los trabajos fallidos de {0}?
+2202	GitHub vuelve a iniciar los trabajos fallidos de esta ejecución.
+2203	Volver a ejecutar
+2204	Los trabajos fallidos se están ejecutando de nuevo.
+2205	El registro está vacío.
+2206	Este trabajo de CI falló. Lee el registro adjunto, encuentra la causa en el código, arréglala y dime qué estaba mal.
+2207	Aún no hay ejecuciones de flujos en esta rama.
+2208	Aún no hay ejecuciones de flujos.
+2209	Buscar repositorios de GitHub
+2210	Privado
+2211	Clonar…
+2212	Ningún repositorio coincide.
+2213	No se encontraron repositorios en tu cuenta.
+2214	Clonar {0}
+2215	Carpeta de destino
+2216	Rama (vacío: la rama predeterminada)
+2217	Añadirlo como proyecto
+2218	Clonar
+2219	Clonando {0}…
+2220	Clonado en {0}
+2221	Clonado en {0} y añadido como proyecto.
+2222	Local
+2223	SSH
+2224	WSL
+2225	Igual que en Configuración
+2226	Todos los sitios
+2227	Solo sitios permitidos
+2228	Elegir una carpeta
+2229	Entornos
+2230	Dónde trabaja la IA: una carpeta en este PC, un Git worktree aislado, otra máquina por SSH o una distribución de WSL. Cada uno guarda sus propias variables y su script de configuración.
+2231	Nuevo entorno
+2232	Guardar carpeta actual
+2233	Guardados ({0})
+2234	Aún no hay entornos. Añade uno o guarda la carpeta actual.
+2235	Detectados en este PC
+2236	Buscando hosts SSH y distribuciones de WSL…
+2237	1 variable
+2238	{0} variables
+2239	script de configuración
+2240	desde {0}
+2241	Internet: {0}
+2242	Permiso: {0}
+2243	Usar aquí
+2244	Ejecutar configuración
+2245	Quitar predeterminado
+2246	Establecer como predeterminado
+2247	Usando {0}
+2248	Probando…
+2249	¿Ejecutar el script de configuración de {0}?
+2250	Sus comandos se ejecutan ahora en {0}. Ejecuta solo scripts en los que confíes.
+2251	este entorno
+2252	Ejecutar
+2253	Ejecutando el script de configuración…
+2254	Código de salida {0}
+2255	Configuración terminada.
+2256	La configuración terminó con el código de salida {0}.
+2257	{0} es ahora el entorno predeterminado.
+2258	Sin entorno predeterminado.
+2259	El entorno, sus variables y su script de configuración se quitan de Comedy Harness. Los archivos en el disco no se tocan.
+2260	Añadido
+2261	WSL no está instalado en este PC.
+2262	No hay distribuciones de WSL instaladas.
+2263	WSL no está disponible.
+2264	Hosts SSH en ~/.ssh/config
+2265	Añadir entorno SSH
+2266	No se encontraron alias de host en ~/.ssh/config.
+2267	Distribuciones de WSL
+2268	WSL {0}
+2269	Añadir entorno WSL
+2270	Buscar de nuevo
+2271	Una carpeta en este PC. La IA trabaja directamente en ella.
+2272	Un repositorio Git en este PC. Cada chat tiene su propia rama y copia de trabajo, para que el trabajo en paralelo nunca choque.
+2273	Una carpeta en otra máquina, accesible por SSH.
+2274	Una carpeta dentro de una distribución Linux de WSL en este PC.
+2275	Ruta
+2276	Rama base
+2277	Las nuevas ramas de chat parten de aquí.
+2278	Prefijo de rama
+2279	Las ramas de chat se nombran como comedy/fix-login.
+2280	Host
+2281	Usuario
+2282	de ~/.ssh/config
+2283	Puerto
+2284	Archivo de identidad
+2285	Carpeta remota
+2286	Distribución
+2287	No se encontraron distribuciones de WSL en este PC.
+2288	Buscando distribuciones de WSL…
+2289	Carpeta dentro de WSL
+2290	Editar entorno
+2291	Tipo
+2292	Mi proyecto
+2293	Script de configuración
+2294	Comandos que dejan listo este entorno, como instalar paquetes. PowerShell en Windows; bash por SSH y en WSL.
+2295	Variables de entorno
+2296	Un KEY=VALUE por línea. Las líneas que empiezan por # se omiten. Los comandos en la sandbox nunca las reciben.
+2297	Acceso a Internet
+2298	Permiso predeterminado
+2299	Probar conexión
+2300	La línea {0} de las variables no tiene el formato KEY=VALUE.
+2301	Las líneas {0} de las variables no tienen el formato KEY=VALUE.
+2302	Elige la carpeta primero.
+2303	Rellena el host SSH primero.
+2304	Elige la distribución de WSL primero.
+2305	Entorno
+2306	Configuración de SSH
+2307	Plugin de RTK
+2308	Sandbox del sistema
+2309	Espacio de trabajo y extensiones
+2310	{0} listos · {1} requieren atención
+2311	{0} listos · nada requiere atención
+2312	comprobado a las {0}
+2313	Comprobación de configuración de Comedy Harness
+2314	Comprobado: {0}
+2315	Carpeta: {0}
+2316	Solución: {0}
+2317	Comprobando tu configuración…
+2318	Comprobación de configuración
+2319	Node.js, Git, GitHub, modelos, máquinas remotas y complementos: qué está listo y qué conviene arreglar.
+2320	Copiar informe
+2321	Volver a comprobar
+2322	Informe copiado.
+2323	{0} aún no tiene una carpeta de trabajo. Edítalo y elige una.
+2324	Este entorno
+2325	Entorno: {0}
+2326	{0} carpetas adicionales
+2327	Entornos: carpetas, worktrees y máquinas remotas
+2328	Comprobaciones fallidas
+2329	Comprobaciones superadas
+2330	Comprobaciones en curso
+2331	Sin comprobaciones
+2332	Pull request #{0}
+2333	En seguimiento: autocorrección activada
+2334	En seguimiento
+2335	Autocorrección iniciada para el PR #{0}
+2336	PR #{0}: todas las comprobaciones pasaron
+2337	PR #{0} fusionado
+2338	PR #{0} cerrado
+2339	PR #{0}: comprobaciones fallidas
+2340	PR #{0} tiene conflictos de fusión
+2341	PR #{0} tiene nuevos comentarios de revisión
+2342	Modo concentración activado
+2343	Modo concentración desactivado
+2344	No encontrado
+2345	Archivo vacío
+2346	Bifurcar
+2347	Nuevo chat con la conversación hasta aquí
+2348	Conversación bifurcada
+2349	Aún no hay nada que rebobinar en este chat.
+2350	(solo adjuntos)
+2351	Código y conversación
+2352	Los archivos vuelven a como estaban antes de este mensaje y el chat regresa a él. Tu mensaje queda en el cuadro.
+2353	Solo código
+2354	Los archivos vuelven a como estaban antes de este mensaje. Los mensajes se quedan.
+2355	Solo conversación
+2356	El chat regresa a este mensaje. Los archivos se quedan como están ahora.
+2357	Rebobinar
+2358	Vuelve a uno de tus mensajes. Lo que viene después se conserva como una rama a la que puedes volver. Los cambios hechos por comandos no están cubiertos.
+2359	Sin cambios de archivos en este turno
+2360	Deshacer anteriores
+2361	Deshacer este deshacer
+2362	La IA no cambió ningún archivo a partir de este mensaje.
+2363	¿Rebobinar la conversación?
+2364	El chat regresa a «{0}». Lo que viene después se conserva como una rama a la que puedes volver. Los archivos no se cambian.
+2365	Rebobinado hasta tu mensaje
+2366	Pull requests de GitHub: /pr, /pr 12, /pr issues|actions|repos
+2367	Seguir el PR de esta rama y arreglar comprobaciones fallidas automáticamente: /autofix-pr [número]
+2368	Repetir un prompt: /loop 5m prompt, /loop list, /loop stop [id|all]
+2369	Bifurcar este chat en uno nuevo
+2370	Ramas de Git: /branch las abre, /branch nombre cambia de rama
+2371	Mostrar los archivos modificados (pestaña Archivos)
+2372	Dejar que este chat trabaje también en otra carpeta: /add-dir [ruta]
+2373	Comprobación de configuración: herramientas, Git, GitHub y entornos
+2374	Activar o desactivar el modo concentración (Alt+Shift+F)
+2375	Revisar los cambios en busca de bugs
+2376	Auditar los cambios en busca de problemas de seguridad
+2377	Revisar la claridad del código modificado recientemente
+2378	Verificar el proyecto de extremo a extremo
+2379	Crear o actualizar el archivo de instrucciones del proyecto
+2380	Investigar un tema a fondo: /deep-research tema
+2381	Copiar la última respuesta
+2382	Modelo, modo, carpeta, rama, seguimiento de PR y bucles
+2383	Cambiar nombre de este chat: /rename Nuevo nombre
+2384	Recargar habilidades y personalizaciones
+2385	Aún no hay nada que bifurcar.
+2386	Elige primero una carpeta con un repositorio de GitHub.
+2387	Siguiendo el PR #{0}: autocorrección activada
+2388	No hay bucles en este chat. Inicia uno: /loop 5m prompt
+2389	Bucles en este chat
+2390	Detén uno con /loop stop id o todos con /loop stop all.
+2391	Se detuvieron {0} bucles
+2392	No hay ningún bucle que detener.
+2393	Úsalo así: /loop 5m comprobar la compilación
+2394	Bucle {0} iniciado: cada {1}
+2395	Elige primero una carpeta con un repositorio Git.
+2396	Pon la ruta de la carpeta después del comando: /add-dir ruta
+2397	Este chat ya trabaja en {0}
+2398	Aún no hay ninguna respuesta del asistente para copiar.
+2399	Última respuesta copiada
+2400	Modo
+2401	permiso
+2402	Carpeta
+2403	ninguno
+2404	entorno
+2405	Carpetas adicionales
+2406	Rama
+2407	Seguimiento de PR
+2408	autocorrección
+2409	autoarchivado
+2410	desactivado
+2411	Bucles
+2412	Estado
+2413	ninguno aún
+2414	Habilidades y personalizaciones recargadas
+2415	Úsalo así: {0} Nuevo nombre
+2416	Entornos…
+2417	Comprobación de configuración…
+2418	Configuraciones guardadas: carpeta local, worktree, SSH o WSL
+2419	GitHub…
+2420	Bifurcar chat
+2421	Rebobinar…
+2422	Activar o desactivar el modo concentración
+2423	Carpetas, worktrees y máquinas remotas para trabajar
+2424	Pull request de esta rama
+2425	Modo concentración (Alt+Shift+F)
+2426	Servidores de desarrollo para esta carpeta
+2427	Servidor de desarrollo
+2428	Detener el servidor de desarrollo
+2429	Iniciar el servidor de desarrollo
+2430	No se encontró ningún servidor de desarrollo en esta carpeta
+2431	Registros del servidor de desarrollo
+2432	Registros
+2433	Área de visualización
+2434	Escritorio (1280×800)
+2435	Tableta (768×1024)
+2436	Móvil (375×812)
+2437	Restablecer área de visualización
+2438	No se encontró ningún servidor de desarrollo
+2439	Añade uno a .comedy/launch.json o pide a la IA que lo configure
+2440	Actualizar la lista
+2441	{0} ya está en ejecución
+2442	{0} está en ejecución
+2443	Servidor de desarrollo: {0}
+2444	{0} detenido
+2445	Todos
+2446	Errores
+2447	Advertencias
+2448	Buscar en los registros
+2449	Detenido
+2450	No hay líneas coincidentes.
+2451	Aún no hay salida.

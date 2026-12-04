@@ -1952,3 +1952,503 @@
 1949	Removing the index…
 1950	The CodeGraph index was removed.
 1951	Your messages
+1952	Merge {0} into {1}
+1953	Delete this comment
+1954	Review comments
+1955	conflict
+1956	1 review comment
+1957	{0} review comments
+1958	Send to AI
+1959	Merge conflict in 1 file
+1960	Merge conflicts in {0} files
+1961	Ask AI to resolve
+1962	Abort merge
+1963	Switch branch
+1964	Stash
+1965	GitHub
+1966	Commit & Push
+1967	Add a review comment
+1968	What should the AI change on this line?
+1969	Add comment
+1970	Please address these review comments on my uncommitted changes:
+1971	removed line
+1972	staged
+1973	Address the review comments in the attached file.
+1974	Resolve the merge conflicts in these files. Keep what both sides meant, remove every conflict marker, make sure the code still works, then stage the resolved files:
+1975	Abort the merge?
+1976	Your branch goes back to how it was before the merge started. Conflicts you already resolved are lost.
+1977	Merge aborted.
+1978	current
+1979	default
+1980	origin only
+1981	Copy branch name
+1982	Switch
+1983	Branches
+1984	You are on {0}.
+1985	The default branch is {0}.
+1986	New branch…
+1987	Filter branches
+1988	Local branches ({0})
+1989	No local branches yet.
+1990	Only on origin ({0})
+1991	Could not copy.
+1992	New branch
+1993	Branch name
+1994	Start from
+1995	Where you are now ({0})
+1996	Create
+1997	Created and switched to {0}
+1998	Merge {0} into {1}?
+1999	The latest {0} from origin is merged into {1}. Lines both sides changed are left as conflicts for you to resolve.
+2000	Merging {0}…
+2001	Merged {0} into {1}.
+2002	Merge conflicts in {0} files: resolve them, or abort the merge.
+2003	Switch to {0}?
+2004	You have uncommitted changes. Git takes them along, or stops if they clash with {0}. Stash them first to be safe.
+2005	Switched to {0}
+2006	Delete the branch {0}?
+2007	The local branch is deleted. Its commits stay only where another branch has them.
+2008	Force-delete {0}?
+2009	{0} has commits that are not merged anywhere. Force-deleting throws them away. This cannot be undone.
+2010	Force-delete
+2011	Deleted {0}
+2012	Stashes
+2013	Put your uncommitted changes aside, and bring them back later.
+2014	Message (optional)
+2015	What you were working on
+2016	Include new (untracked) files
+2017	Stash changes
+2018	Nothing to stash: the working tree is clean.
+2019	Saved stashes ({0})
+2020	Bring these changes back and remove the stash
+2021	Pop
+2022	No stashes yet.
+2023	Changes stashed.
+2024	Stash restored.
+2025	Drop {0}?
+2026	The stashed changes are deleted. This cannot be undone.
+2027	Stash dropped.
+2028	Loading…
+2029	Issues
+2030	Actions
+2031	Repos
+2032	Signed in as {0} via gh CLI
+2033	Signed in via gh CLI
+2034	Signed in as {0} via token
+2035	Signed in via token
+2036	Not signed in to GitHub.
+2037	GitHub token
+2038	Or run “gh auth login” in a terminal. A token stays sealed on this PC.
+2039	Or install the GitHub CLI and run “gh auth login”. A token stays sealed on this PC.
+2040	Draft
+2041	Merged
+2042	Closed
+2043	Review requested
+2044	Mine
+2045	Search pull requests
+2046	No pull requests match.
+2047	No closed pull requests.
+2048	No pull requests are waiting for your review.
+2049	You have no open pull requests here.
+2050	From branch
+2051	Into branch
+2052	the default branch
+2053	What changes and why (Markdown)
+2054	Draft pull request
+2055	Reviewers can look at it, but nobody can merge it until it is marked ready.
+2056	Push {0} first
+2057	Create pull request
+2058	Give the pull request a title first.
+2059	{0} is pushed to GitHub, and the pull request is created there, where others can see it.
+2060	Opened draft pull request #{0}
+2061	Pull request not found.
+2062	Squash
+2063	Rebase
+2064	Changes requested
+2065	Review required
+2066	Checked {0}
+2067	This chat watches #{0}. Watching this one replaces it.
+2068	1 reply
+2069	{0} replies
+2070	Resolved
+2071	added
+2072	removed
+2073	modified
+2074	renamed
+2075	copied
+2076	changed
+2077	Review threads
+2078	Outdated
+2079	Unresolved
+2080	Reply
+2081	Unresolve
+2082	Resolve
+2083	All commits become one commit on {0}.
+2084	Every commit is kept, joined by a merge commit.
+2085	Each commit is replayed onto {0}, without a merge commit.
+2086	Merge pull request #{0}
+2087	This branch has conflicts with {0}. Resolve them before merging.
+2088	Delete the branch {0} after merging
+2089	Merge pull request
+2090	Approve
+2091	Request changes
+2092	Review #{0}
+2093	Summary of your review (Markdown)
+2094	Submit review
+2095	Post comment
+2096	by {0}
+2097	Checks
+2098	No checks reported.
+2099	Watch PR
+2100	Check this pull request every minute and tell this chat when checks fail, reviews arrive or it is merged.
+2101	Auto-fix CI
+2102	When a check fails, the AI in this chat gets the failing log and fixes it.
+2103	Auto-archive
+2104	Archive this chat once the pull request is merged or closed.
+2105	Merge…
+2106	Auto-merge
+2107	GitHub merges it by itself once the required checks and reviews pass.
+2108	Mark ready
+2109	Convert to draft
+2110	Review…
+2111	Review threads ({0})
+2112	{0} unresolved
+2113	No review threads yet.
+2114	Watching #{0}.
+2115	Stopped watching #{0}.
+2116	Turn on auto-merge for #{0}?
+2117	Turn off auto-merge for #{0}?
+2118	GitHub merges it ({0}) by itself as soon as the required checks and reviews pass.
+2119	It stays open until someone merges it.
+2120	Auto-merge is on.
+2121	Auto-merge is off.
+2122	Merge #{0} into {1}?
+2123	GitHub merges it now ({0}) and deletes the branch {1}. This cannot be undone here.
+2124	GitHub merges it now ({0}). This cannot be undone here.
+2125	Merged #{0}.
+2126	GitHub did not merge it.
+2127	Write your review first.
+2128	You approve #{0} on GitHub under your account, where others can see it.
+2129	You ask for changes to #{0} on GitHub under your account, where others can see it.
+2130	Your review of #{0} appears on GitHub under your account, where others can see it.
+2131	Submit this review?
+2132	Review submitted.
+2133	Write a comment first.
+2134	Mark #{0} ready for review?
+2135	Convert #{0} to a draft?
+2136	Reviewers see that it is ready, and it can be merged.
+2137	It cannot be merged until it is marked ready again.
+2138	Marked ready for review.
+2139	Converted to a draft.
+2140	Comment on line {0} (Markdown)
+2141	Comment on GitHub…
+2142	Post this review comment?
+2143	It appears on GitHub on {0}, line {1}, under your account, where others can see it.
+2144	Review comment posted.
+2145	Comment on this line on GitHub
+2146	Your reply (Markdown)
+2147	Reply on GitHub…
+2148	This thread cannot be answered from here.
+2149	Post this reply?
+2150	Reply posted.
+2151	Unresolve this thread?
+2152	Resolve this thread?
+2153	The change shows on GitHub under your account.
+2154	Thread unresolved.
+2155	Thread resolved.
+2156	Search issues
+2157	New issue…
+2158	No issues match.
+2159	No closed issues.
+2160	No open issues.
+2161	Issue not found.
+2162	Opened by {0} {1}
+2163	Assigned to {0}
+2164	Close issue
+2165	Reopen issue
+2166	Work on issue
+2167	No description.
+2168	No comments yet.
+2169	Close issue #{0}?
+2170	Reopen issue #{0}?
+2171	Issue closed.
+2172	Issue reopened.
+2173	Work on issue #{0}: read the attached issue, find the code it is about, make the change, and explain what you did.
+2174	New issue
+2175	What happens, what should happen, and how to see it (Markdown)
+2176	Labels
+2177	Separate labels with commas. They must already exist in the repository.
+2178	Create issue
+2179	Give the issue a title first.
+2180	Create this issue?
+2181	It is created on GitHub in {0}, where others can see it.
+2182	It is created on GitHub, where others can see it.
+2183	Opened issue #{0}
+2184	Queued
+2185	Passed
+2186	Failed
+2187	Cancelled
+2188	Skipped
+2189	Timed out
+2190	Action required
+2191	Neutral
+2192	Stale
+2193	Done
+2194	Rerun failed jobs
+2195	Hide log
+2196	View log
+2197	Ask AI to fix
+2198	Failed step:
+2199	Running step:
+2200	No jobs in this run.
+2201	Rerun the failed jobs of {0}?
+2202	GitHub starts the failed jobs of this run again.
+2203	Rerun
+2204	The failed jobs are running again.
+2205	The log is empty.
+2206	This CI job failed. Read the attached log, find the cause in the code, fix it, and tell me what was wrong.
+2207	No workflow runs on this branch yet.
+2208	No workflow runs yet.
+2209	Search GitHub repositories
+2210	Private
+2211	Clone…
+2212	No repositories match.
+2213	No repositories found for your account.
+2214	Clone {0}
+2215	Destination folder
+2216	Branch (empty: the default branch)
+2217	Add it as a project
+2218	Clone
+2219	Cloning {0}…
+2220	Cloned to {0}
+2221	Cloned to {0} and added it as a project.
+2222	Local
+2223	SSH
+2224	WSL
+2225	Same as Settings
+2226	All sites
+2227	Allowed sites only
+2228	Choose a folder
+2229	Environments
+2230	Where the AI works: a folder on this PC, an isolated Git worktree, another machine over SSH, or a WSL distribution. Each keeps its own variables and setup script.
+2231	New environment
+2232	Save current folder
+2233	Saved ({0})
+2234	No environments yet. Add one, or save the current folder.
+2235	Discovered on this PC
+2236	Looking for SSH hosts and WSL distributions…
+2237	1 variable
+2238	{0} variables
+2239	setup script
+2240	from {0}
+2241	Internet: {0}
+2242	Permission: {0}
+2243	Use here
+2244	Run setup
+2245	Unset default
+2246	Set default
+2247	Using {0}
+2248	Testing…
+2249	Run the setup script of {0}?
+2250	Its commands run now in {0}. Only run scripts you trust.
+2251	this environment
+2252	Run
+2253	Running the setup script…
+2254	Exit code {0}
+2255	Setup finished.
+2256	Setup ended with exit code {0}.
+2257	{0} is now the default environment.
+2258	No default environment.
+2259	The environment, its variables and its setup script are removed from Comedy Harness. Files on disk are not touched.
+2260	Added
+2261	WSL is not installed on this PC.
+2262	No WSL distributions are installed.
+2263	WSL is not available.
+2264	SSH hosts in ~/.ssh/config
+2265	Add SSH environment
+2266	No host aliases found in ~/.ssh/config.
+2267	WSL distributions
+2268	WSL {0}
+2269	Add WSL environment
+2270	Scan again
+2271	A folder on this PC. The AI works in it directly.
+2272	A Git repository on this PC. Each chat gets its own branch and working copy, so work in parallel never collides.
+2273	A folder on another machine, reached over SSH.
+2274	A folder inside a WSL Linux distribution on this PC.
+2275	Path
+2276	Base branch
+2277	New chat branches start from here.
+2278	Branch prefix
+2279	Chat branches are named like comedy/fix-login.
+2280	Host
+2281	User
+2282	from ~/.ssh/config
+2283	Port
+2284	Identity file
+2285	Remote folder
+2286	Distribution
+2287	No WSL distributions were found on this PC.
+2288	Looking for WSL distributions…
+2289	Folder inside WSL
+2290	Edit environment
+2291	Type
+2292	My project
+2293	Setup script
+2294	Commands that get this environment ready, like installing packages. PowerShell on Windows; bash over SSH and in WSL.
+2295	Environment variables
+2296	One KEY=VALUE per line. Lines starting with # are skipped. Sandboxed commands never get them.
+2297	Internet access
+2298	Default permission
+2299	Test connection
+2300	Line {0} of the variables is not KEY=VALUE.
+2301	Lines {0} of the variables are not KEY=VALUE.
+2302	Choose the folder first.
+2303	Fill in the SSH host first.
+2304	Choose the WSL distribution first.
+2305	Environment
+2306	SSH config
+2307	RTK plugin
+2308	OS Sandbox
+2309	Workspace & extensions
+2310	{0} ready · {1} need attention
+2311	{0} ready · nothing needs attention
+2312	checked at {0}
+2313	Comedy Harness setup check
+2314	Checked: {0}
+2315	Folder: {0}
+2316	Fix: {0}
+2317	Checking your setup…
+2318	Setup check
+2319	Node.js, Git, GitHub, models, remote machines and add-ons: what is ready, and what to fix.
+2320	Copy report
+2321	Re-run checks
+2322	Report copied.
+2323	{0} has no folder to work in yet. Edit it and set one.
+2324	This environment
+2325	Environment: {0}
+2326	{0} extra folders
+2327	Environments: folders, worktrees and remote machines
+2328	Checks failing
+2329	Checks passing
+2330	Checks running
+2331	No checks
+2332	Pull request #{0}
+2333	Watched: auto-fix is on
+2334	Watched
+2335	Auto-fix triggered for PR #{0}
+2336	PR #{0}: all checks passed
+2337	PR #{0} merged
+2338	PR #{0} closed
+2339	PR #{0}: checks failed
+2340	PR #{0} has merge conflicts
+2341	PR #{0} has new review comments
+2342	Focus mode on
+2343	Focus mode off
+2344	Not found
+2345	Empty file
+2346	Fork
+2347	New chat with the conversation up to here
+2348	Forked conversation
+2349	Nothing to rewind in this chat yet.
+2350	(attachments only)
+2351	Code and conversation
+2352	Files go back to how they were before this message, and the chat returns to it. Your message waits in the box.
+2353	Code only
+2354	Files go back to how they were before this message. The messages stay.
+2355	Conversation only
+2356	The chat returns to this message. Files stay as they are now.
+2357	Rewind
+2358	Go back to one of your messages. What comes after it is kept as a branch you can switch back to. Changes made by commands are not covered.
+2359	No file changes in this turn
+2360	Earlier undos
+2361	Undo this undo
+2362	The AI changed no files from this message on.
+2363	Rewind the conversation?
+2364	The chat returns to “{0}”. What comes after it is kept as a branch you can switch back to. Files are not changed.
+2365	Rewound to your message
+2366	GitHub pull requests: /pr, /pr 12, /pr issues|actions|repos
+2367	Watch this branch’s PR and fix failing checks by itself: /autofix-pr [number]
+2368	Repeat a prompt: /loop 5m prompt, /loop list, /loop stop [id|all]
+2369	Fork this chat into a new one
+2370	Git branches: /branch opens them, /branch name switches
+2371	Show the changed files (Files tab)
+2372	Let this chat work in another folder too: /add-dir [path]
+2373	Setup check: tools, Git, GitHub and environments
+2374	Focus mode on or off (Alt+Shift+F)
+2375	Review the changes for bugs
+2376	Audit the changes for security problems
+2377	Review recently changed code for clarity
+2378	Verify the project end to end
+2379	Create or update the project instructions file
+2380	Research a question in depth: /deep-research topic
+2381	Copy the last reply
+2382	Model, mode, folder, branch, PR watch and loops
+2383	Rename this chat: /rename New name
+2384	Reload skills and customizations
+2385	Nothing to fork yet.
+2386	Pick a folder with a GitHub repository first.
+2387	Watching PR #{0}: auto-fix is on
+2388	No loops in this chat. Start one: /loop 5m prompt
+2389	Loops in this chat
+2390	Stop one with /loop stop id, or all with /loop stop all.
+2391	Stopped {0} loops
+2392	No loop to stop.
+2393	Use it like this: /loop 5m check the build
+2394	Loop {0} started: every {1}
+2395	Pick a folder with a Git repository first.
+2396	Put the folder’s path after the command: /add-dir path
+2397	This chat already works in {0}
+2398	No assistant reply to copy yet.
+2399	Copied last reply
+2400	Mode
+2401	permission
+2402	Folder
+2403	none
+2404	environment
+2405	Extra folders
+2406	Branch
+2407	PR watch
+2408	auto-fix
+2409	auto-archive
+2410	off
+2411	Loops
+2412	Status
+2413	none yet
+2414	Reloaded skills and customizations
+2415	Use it like this: {0} New name
+2416	Environments…
+2417	Setup check…
+2418	Saved setups: local folder, worktree, SSH or WSL
+2419	GitHub…
+2420	Fork chat
+2421	Rewind…
+2422	Focus mode on or off
+2423	Folders, worktrees and remote machines to work in
+2424	Pull request for this branch
+2425	Focus mode (Alt+Shift+F)
+2426	Dev servers for this folder
+2427	Dev server
+2428	Stop the dev server
+2429	Start the dev server
+2430	No dev server found in this folder
+2431	Dev server logs
+2432	Logs
+2433	Viewport
+2434	Desktop (1280×800)
+2435	Tablet (768×1024)
+2436	Mobile (375×812)
+2437	Reset viewport
+2438	No dev server found
+2439	Add one to .comedy/launch.json, or ask the AI to set it up
+2440	Refresh the list
+2441	{0} is already running
+2442	{0} is running
+2443	Dev server: {0}
+2444	Stopped {0}
+2445	All
+2446	Errors
+2447	Warnings
+2448	Search the logs
+2449	Stopped
+2450	No matching lines.
+2451	No output yet.

@@ -92,6 +92,17 @@
     <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 6.5l4 4-4 4"/><path d="M19 10.5H9.5a4.5 4.5 0 0 0 0 9H13"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l1 12.2h9L17.5 7M10.3 10.5v5.5M13.7 10.5v5.5"/></symbol>
     <symbol id="i-weight" viewBox="0 0 24 24"><path d="M5 7h14" stroke-width="1.4"/><path d="M5 12h14" stroke-width="2.6"/><path d="M5 17.5h14" stroke-width="4"/></symbol>
+    <!-- Stage 2: Git, GitHub, environments, dev servers and the Browser tab's viewport sizes (all centred on 12,12) -->
+    <symbol id="i-git-branch" viewBox="0 0 24 24"><circle cx="6" cy="5.5" r="2.2"/><circle cx="6" cy="18.5" r="2.2"/><circle cx="18" cy="6.5" r="2.2"/><path d="M6 7.7v8.6M18 8.7c0 4.6-5.2 4.6-10.3 8"/></symbol>
+    <symbol id="i-git-pr" viewBox="0 0 24 24"><circle cx="6" cy="5.5" r="2.2"/><circle cx="6" cy="18.5" r="2.2"/><circle cx="18" cy="18.5" r="2.2"/><path d="M6 7.7v8.6M18 16.3V10a3.5 3.5 0 0 0-3.5-3.5H11M13.5 4 11 6.5 13.5 9"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M7.5 7.5h.01M7.5 16.5h.01M11 7.5h2M11 16.5h2"/></symbol>
+    <symbol id="i-focus" viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><circle cx="12" cy="12" r="2.6"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></symbol>
+    <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 17.5h2"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.5h2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6.75 5.5v13L17.25 12z"/></symbol>
+    <symbol id="i-square" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></symbol>
   </svg>
 
   <div id="app">
@@ -108,6 +119,7 @@
         <button id="open-automations"><svg class="ic"><use href="#i-clock"/></svg> Automations <span class="count" id="auto-count"></span></button>
         <button id="open-customizations"><svg class="ic"><use href="#i-box"/></svg> Customizations</button>
         <button id="open-memory"><svg class="ic"><use href="#i-bookmark"/></svg> Memory</button>
+        <button id="open-environments" title="Folders, worktrees and remote machines to work in"><svg class="ic"><use href="#i-server"/></svg> Environments</button>
       </nav>
 
       <div class="search-wrap"><input id="search" type="search" placeholder="Search chats  ·  Ctrl K" autocomplete="off"></div>
@@ -157,6 +169,8 @@
         <button class="icon-btn" id="nav-search" title="Search conversations (Ctrl+K)"><svg class="ic"><use href="#i-search"/></svg></button>
         <h1 id="chat-title" title="Click to rename">New Conversation</h1>
         <div class="spacer"></div>
+        <button class="pr-pill hidden" id="pr-pill" type="button" title="Pull request for this branch"></button>
+        <button class="icon-btn" id="focus-btn" type="button" title="Focus mode (Alt+Shift+F)" aria-pressed="false"><svg class="ic"><use href="#i-focus"/></svg></button>
         <div class="token-meter" id="token-meter" title="Context used"><div class="bar"><span id="token-fill"></span></div><small id="token-label">0</small><small id="compact-left"></small></div>
         <button class="icon-btn" id="toggle-panel" title="Tasks, Artifacts, Subagents, Terminals, Files &amp; Browser"><svg class="ic"><use href="#i-check"/></svg><span class="aux-dot hidden" id="aux-dot"></span></button>
       </header>
@@ -180,6 +194,7 @@
             <button class="ctx-btn" id="workspace-chip" data-pop title="Active Project / Folder"><svg class="ic"><use href="#i-folder"/></svg> <span id="workspace-label">Comedy Harness</span> <svg class="ic sm"><use href="#i-chev"/></svg></button>
             <button class="ctx-btn" id="checkout-btn" data-pop title="Workspace checkout mode"><svg class="ic"><use href="#i-laptop"/></svg> <span id="checkout-label">Local Checkout</span> <svg class="ic sm"><use href="#i-chev"/></svg></button>
             <button class="ctx-btn" id="mode-btn" data-pop title="Assistant mode"><svg class="ic"><use href="#i-compass"/></svg> <span id="mode-label">Agent</span> <svg class="ic sm"><use href="#i-chev"/></svg></button>
+            <button class="ctx-btn" id="env-btn" type="button" title="Environments: folders, worktrees and remote machines"><svg class="ic"><use href="#i-server"/></svg> <span class="env-label">Environments</span><span class="env-more notranslate" hidden></span></button>
           </div>
           <div id="attachments" class="attach-row"></div>
           <div class="input-wrap">

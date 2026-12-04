@@ -33,17 +33,18 @@ npm run package
 
 | Area | Features |
 |---|---|
-| Projects & Workspace | **Projects** tree with nested conversations, quick add/filter, **No project** at the bottom of the folder menu (really none: no folder, no path, a crossed-out folder icon; the chat sits under Conversations, the agent has no project files and no commands, and reads or writes only files you name by their full path, asking first), per-project rules & permissions, Back/Forward conversation history navigation, **Checkout Mode** (`Local Checkout`, `Git Worktree`, `Git Branch`), and one-click **Open IDE** (`Antigravity`, `VS Code`, `Explorer`) |
+| Projects & Workspace | **Projects** tree with nested conversations, quick add/filter, **No project** at the bottom of the folder menu (really none: no folder, no path, a crossed-out folder icon; the chat sits under Conversations, the agent has no project files and no commands, and reads or writes only files you name by their full path, asking first), per-project rules & permissions, Back/Forward conversation history navigation, **Checkout Mode** (`Local Checkout`, `Git Worktree`, `Git Branch`), one-click **Open IDE** (`Antigravity`, `VS Code`, `Explorer`), **Fork chat** (`/fork`, the **Fork** button on your messages, right-click a message → **Fork chat from here**, or the title menu: a copy up to that point, the original stays as it was), **Focus mode** (`/focus`, the top-bar button or `Alt+Shift+F`), **Environments** (`Local`, `Git Worktree`, `SSH`, `WSL`; hosts from `~/.ssh/config` and installed WSL distributions found for you; each with its own variables and setup script; opened from the sidebar's **Environments** button, the composer's Environments chip, the folder, checkout and title menus, or `/env`; see [Environments](#environments-local-git-worktree-ssh-and-wsl)), and **extra folders** for a chat (**+ → Add folder**, `/add-dir`, or the AI's `manage_environment` `add_dir`) |
+| Git & GitHub | Files pane Git box: **branch switcher** (switch, create, delete, merge the default branch in), **stashes**, a **merge-conflict bar** (Ask AI to resolve, Abort merge), **review notes on diff lines** sent to the AI as one review. **GitHub window, 4 tabs**: Pull requests (checks, reviews, review threads, merge, auto-merge, draft/ready), Issues, Actions (job logs, rerun failed jobs), Repos (search, clone). Signs in with a Settings token, `GITHUB_TOKEN`, or a signed-in `gh` CLI with no setup. A live **PR pill** in the top bar (the branch's pull request with a status dot and a watch / auto-fix mark; click it for that PR in the GitHub window). **PR Watch** with **Auto-fix CI** (a fix prompt with the failing log goes into the chat by itself) and **Auto-archive** switches (see [Git and GitHub](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)) |
 | Permissions near chat | **Shield 🛡️ popover right on the chat composer bar** (no need to dig into Settings): switch presets (`Turbo`, `Workspace`, `Auto-Read`, `Ask`, `Sandbox`), toggle **Download Guard (always asks before downloading)**, external files policy, internet/browser domain allowlists, and per-project overrides |
 | Customizations & REA | Unified **Customizations** modal with **Markdown Skills** (`SKILL.md` across `skills/`, `.agents/skills`, `~/.gemini/config/skills`; Antigravity's own built-in skills are not loaded because they need Antigravity's tools), **Slash Prompt Skills**, **Workspace & Custom Rules**, **MCP Servers** (started and connected: added here, by an AI with your OK, or from a project's `.mcp.json` once you allow it; see below), **REA** (Reverse Engineer Anything) built in: all of its tools, for every AI, and **CodeGraph** built in: a map of the project's code the AI searches in one step, indexed when you ask (see below) |
-| Auxiliary Pane (6 Tabs) | **Tasks** (the agent's plan with a progress ring and step timeline, plus every guide the AI can use and which ones it is using; the AI loads them by itself), **Artifacts** (Markdown / HTML sandbox preview / Mermaid), **Agents** (live helper subagent activity), **Terms** (interactive background process sessions with stdin/kill), **Files** (`+add/-del` tracked changes + live `git status`), and **Browser** (a real browser with tabs that you and the AI share, live in the pane in the desktop app: address bar, back/forward/reload, per-site AI permission, reader view; see [the Browser tab](#the-browser-tab-shared-with-the-ai)) |
-| Agent Tools & Browser | `list_dir`, `read_file`, `search_files`, `write_file`, `edit_file`, `multi_edit`, `apply_patch`, `batch_tools`, `run_command` (a server or app that keeps running moves to the background once it is up, with its address, so the agent can open it and check it), `manage_task`, `package_app` (`update.bat` and a setup installer for an app it built, see below), `create_artifact`, `find_tool` and `find_guide` (load more tools and guides when needed; `use_skill` is the older name), `create_skill`, REA's `rea_*` tools, CodeGraph's `mcp_codegraph_explore`, other MCP servers' `mcp_<server>_*` tools and `manage_mcp` (add and connect MCP servers), `schedule_task`, `web_search`, `web_fetch`, and **`web_interact`** (tabs, a page snapshot with element refs, click/type/select/check/press by ref, wait, screenshots, page text, console and network logs, dialogs: in the Browser tab you see, and screenshots go to models that can see images) |
+| Auxiliary Pane (6 Tabs) | **Tasks** (the agent's plan with a progress ring and step timeline, plus every guide the AI can use and which ones it is using; the AI loads them by itself), **Artifacts** (Markdown / HTML sandbox preview / Mermaid), **Agents** (live helper subagent activity), **Terms** (interactive background process sessions with stdin/kill), **Files** (`+add/-del` tracked changes + live `git status`), and **Browser** (a real browser with tabs that you and the AI share, live in the pane in the desktop app: address bar, back/forward/reload, per-site AI permission, reader view, a dev-server and viewport strip under the address bar; see [the Browser tab](#the-browser-tab-shared-with-the-ai)) |
+| Agent Tools & Browser | `list_dir`, `read_file`, `search_files`, `write_file`, `edit_file`, `multi_edit`, `apply_patch`, `batch_tools`, `run_command` (a server or app that keeps running moves to the background once it is up, with its address, so the agent can open it and check it), `manage_task`, `package_app` (`update.bat` and a setup installer for an app it built, see below), `create_artifact`, `find_tool` and `find_guide` (load more tools and guides when needed; `use_skill` is the older name), `create_skill`, REA's `rea_*` tools, CodeGraph's `mcp_codegraph_explore`, other MCP servers' `mcp_<server>_*` tools and `manage_mcp` (add and connect MCP servers), `schedule_task`, `web_search`, `web_fetch`, **`web_interact`** (tabs, a page snapshot with element refs, click/type/select/check/press by ref, wait, screenshots, page text, console and network logs, dialogs: in the Browser tab you see, and screenshots go to models that can see images), GitHub's `github_prs`, `github_issues`, `github_checks`, `github_watch_pr`, `github_repos`, `manage_environment`, the dev-server and viewport tools `preview_list`, `preview_start`, `preview_stop`, `preview_logs`, `preview_snapshot`, `preview_click`, `preview_fill`, `preview_eval`, `preview_screenshot`, `preview_console_logs`, `preview_network`, `preview_inspect`, `preview_resize`, session loops `cron_create` / `cron_list` / `cron_delete`, and `read_clipboard`, `write_clipboard`, `list_windows`, `open_application`, `present_files`, `push_notification`, `mcp_resources`, `list_agents`, `enter_plan_mode` / `exit_plan_mode` (see [Dev-server preview](#dev-server-preview-desktop-helpers-session-loops-and-new-guides)) |
 | Modes | **Agent**, **Goal mode** (`/goal` autonomous verification loop), **Boost mode** (`/boost` deep architectural rigor), **Plan mode** (read-only + `submit_plan`), and **Chat mode** (conversation + web tools only) |
 | Mentions | Enhanced **`@` Mentions** for `@file`, `@folder/`, `@skill:<name>`, `@rule:<name>`, and `@chat:<name>` |
-| Terminal CLI | Built into the app (`>_` button or `/cli`) and the launcher (`Comedy Harness.cmd cli`): interactive REPL + non-interactive `run`, `projects`, `skills`, `fetch`, `rea <file or app folder>` (a first look with REA), `mcp` (MCP servers; `mcp connect <name>`), `codegraph [index|rebuild]` (the folder's code index), and `serve` — sharing the same Download Guard confirmation rules |
+| Terminal CLI | Built into the app (`>_` button or `/cli`) and the launcher (`Comedy Harness.cmd cli`): interactive REPL + non-interactive `run`, `projects`, `skills`, `fetch`, `rea <file or app folder>` (a first look with REA), `mcp` (MCP servers; `mcp connect <name>`), `codegraph [index|rebuild]` (the folder's code index), `doctor` (setup check), `env [list|discover|test <name>]` (Environments), `pr [list|status|<number>]` (pull requests), and `serve` — sharing the same Download Guard confirmation rules |
 | Internet tone | Understands tone tags like `/s` (sarcasm), `/j` (joking), `/hj`, `/srs`, `/lh`, `/gen`, `/nm` and common slang (ngl, fr, lowkey, no cap, 💀). Tags show as hints in your messages; shell switches like `del /s /q` are left alone |
 | From Ollama & Cloud | Local models, context-length slider (`num_ctx`), thinking effort, vision attachments, PDF / Word / PowerPoint / Excel / text extraction, drag-and-drop & paste, local model management, plus 36 cloud providers |
-| Teamwork & Automations | Teamwork is always on in Agent, Goal and Boost mode: helper subagents (`delegate_task`; helpers handed out together work at the same time), **your own helper agents** (Markdown files with their own tools, model and instructions), a helper can work in **its own Git copy** on a branch, and a reviewer helper reads and runs the changed files before the agent finishes. Nothing to switch on. **Automations** (`Automations` + `schedule_task`): every few minutes, daily, once at a date and time, or a cron schedule, run by Comedy Harness's server so they keep going while the page is closed (see below). Long-term memory, and a Confidence badge |
+| Teamwork & Automations | Teamwork is always on in Agent, Goal and Boost mode: helper subagents (`delegate_task`; helpers handed out together work at the same time), **your own helper agents** (Markdown files with their own tools, model and instructions), a helper can work in **its own Git copy** on a branch, and a reviewer helper reads and runs the changed files before the agent finishes. Nothing to switch on. **Automations** (`Automations` + `schedule_task`): every few minutes, daily, once at a date and time, or a cron schedule, run by Comedy Harness's server so they keep going while the page is closed (see below). **Session loops** (`/loop` or `cron_create`): the same prompt again in this chat every few minutes while the app is open. Long-term memory, and a Confidence badge |
 | Obsidian notes | Connect your vault once (**Settings → Obsidian**, or per project). Then ask in plain words or with `/note`: create, add to, read, search, list folders and link notes, in real Obsidian Markdown. Works with small local models too (see below) |
 | No sign-in | **⇅ Import / Export**: single/all chats to `.json` (API keys never exported), merge on import, single chat Markdown export |
 
@@ -61,6 +62,15 @@ Cloudflare and Azure base URLs contain a `{PLACEHOLDER}` (account ID, gateway ID
 
 ### Slash commands
 `/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help`
+
+Also in the app:
+
+- **Environments and setup**: `/env` (Environments), `/doctor` (Setup check), `/add-dir [path]` (another folder this chat may work in; with no path, pick one).
+- **Git and GitHub**: `/pr` (the GitHub window; `/pr 12` opens pull request #12, `/pr issues|actions|repos` another tab), `/autofix-pr [number]` (watch this branch's pull request, or #number, with Auto-fix CI on), `/branch` (the Files tab's Git box; `/branch <name>` switches), `/diff` (the Files tab).
+- **The chat**: `/fork` (this chat into a new one), `/focus` (Focus mode on or off), `/loop 5m prompt`, `/loop list`, `/loop stop [id|all]` (session loops), `/copy` (the last reply to the clipboard), `/status` (model, mode and permission, folder and environment, branch, PR watch, loops), `/rename …` (like `/title`), `/clear` (a new conversation, like `/new`), `/reload-skills` (read skills and customizations again).
+- **Guides**: `/code-review [what]` `/security-review [what]` `/simplify [what]` `/verify [what]` `/init` `/deep-research <topic>` load that guide and start the job. Naming a guide in your message (or `@skill:code-review`) still loads it by itself.
+
+In the terminal CLI's chat (REPL) also: `/doctor` `/env [discover]` `/pr [status|<number>]` `/branch [name]` `/diff` `/copy` (the last reply to the clipboard) `/clear`, and one command per new guide: `/code-review [what]` `/security-review [what]` `/simplify [what]` `/verify [what]` `/init` `/autofix-pr [number]` `/deep-research <topic>`.
 
 ### Obsidian notes
 
@@ -244,9 +254,109 @@ Approach after OpenCode's browser plugin (MIT) and Claude's browser: one browser
 - **Asks once per site, like Claude's browser.** Reading a page (snapshot, text, screenshot, scrolling) never asks. Clicking and typing ask once per site in each chat ("Allow on github.com in this chat"), and the page running the AI's own JavaScript asks separately. Pages on this PC don't ask (except with **Ask every time**); Turbo never asks; a page whose site can't be told always asks. The site icon in the address bar shows the connection and what the AI may do there, with **Ask again**. The server checks the same rule before it runs anything (`public/approval.js`).
 - **How the AI uses it** (`web_interact`): `snapshot` reads the page as an accessibility tree with refs (`[ref=e3]`); `click`, `type`, `select`, `check`, `press`, `hover` act on a ref (a CSS selector, visible text or the old `[3]` number still work) with real mouse and keyboard input, and the result brings a fresh snapshot. Also `tabs`/`open`/`focus`/`close`, `navigate`, `back`/`forward`/`reload`, `find`, `wait`, `scroll`, `screenshot`, `extract`, `evaluate`, `console`, `network` and `dialog` (alert/confirm/prompt). A stale ref fails instead of clicking the wrong thing. Playwright-style names that models know (`browser_click`, `browser_navigate`…) are mapped to it.
 - **⋯ menu:** open the page in your own browser, copy the address, read the page's text (its main text in a reader view, to copy or add to the chat), add a screenshot to your message, developer tools, clear sign-ins, close all tabs. The crosshair picks an element on the page and puts it in your message.
+- **Dev Server & Viewport strip**, a slim bar under the address bar:
+  - **Dev server** (folders on this PC; not SSH or WSL folders): pick one of the folder's servers from `.comedy/launch.json` (or the scripts found in `package.json`, see [Dev-server preview](#dev-server-preview-desktop-helpers-session-loops-and-new-guides)), start it (its page opens in the chat's tab) or stop it. A running server shows a dot with its name and port.
+  - **Logs** (with the number of errors) opens the server's output in a window that follows it live: **All**, **Errors** or **Warnings**, a search box, and Copy.
+  - **Viewport** (desktop app only): **Desktop** 1280×800, **Tablet** 768×1024, **Mobile** 375×812 and **Reset**, the same sizes as `preview_resize`.
 - **Every page the AI reads shows there too**: links in your message (opened before the AI answers) and `web_fetch` pages load in the chat's tab. The browser version (no desktop app) keeps the one-page view: text, links and a screenshot from the Edge (or Chrome) already on this PC, headless with a throwaway profile (`lib/shot.js`), so nothing is downloaded.
 - **"Take a screenshot", "what does the site look like"** (also in Indonesian, Spanish, German, French, Japanese and Chinese): the harness takes the screenshot itself, since small models seldom call the tool, and a model that can see images gets the picture with your message. A model that can't is told so, and answers from the page text instead of pretending. `web_interact` with `action: "screenshot"` does the same when an AI asks for one; only the newest screenshot is kept in a chat.
 - Pages behind a CAPTCHA or robot check are not photographed or worked around: the AI tells you the page needs a person.
+
+### Environments: Local, Git Worktree, SSH and WSL
+
+Named places the AI works in, each with its own variables and setup script (`lib/environments.js`, `lib/wsl.js`). They are kept in `settings.json`.
+
+- **Four kinds.** **Local** (a folder on this PC), **Git Worktree** (a Git repository, with a base branch and a branch prefix, `comedy/` by default), **SSH** (host, user, port, key file and remote folder, the same as an SSH folder: `ssh://user@host/path`) and **WSL** (a distribution and a Linux folder: `wsl://<distro>/path`). In a WSL folder, `list_dir`, `read_file`, `write_file`, `edit_file`, `multi_edit`, `search_files` and `run_command` run inside the distribution through `wsl.exe`; other tools need a folder on Windows.
+- **Found for you.** `discover` lists the host aliases in `~/.ssh/config` (and the files it `Include`s; only read, never changed), the installed WSL distributions (`wsl --list --verbose`), and the folder's Git branch, default branch and remote.
+- **Variables.** `KEY=value` pairs for an environment go along when the chat's folder is that environment's folder: to `run_command` on this PC, in WSL and over SSH (there as `export` lines in front of each command), to preview servers, and to its setup script. Names must be letters, digits and `_`. Sandboxed commands never get them.
+- **Setup scripts.** Each environment can have one; it runs in the environment (PowerShell on Windows, the shell over SSH and in WSL) and stops after 5 minutes. Without one, `.comedy/setup.ps1`, `.comedy/setup.cmd` or `.comedy/setup.sh` in the folder is used.
+- **Test** checks that it is ready: the folder exists (for a worktree, a repository with at least one commit), or `uname` and `pwd` answer over SSH or in WSL.
+- Each environment also keeps an internet setting and a default permission (both "Same as Settings" unless changed). They are saved with it; the default permission becomes the chat's permission when you pick the environment with **Use here** (below), and otherwise the chat's own permission and Settings decide what the AI may do.
+- **Safe by default.** Listing, discovering and testing don't ask (except in Ask every time); creating, changing or deleting an environment, running its setup script, or adding a folder asks first, except in Turbo. In the Sandbox preset commands don't run in SSH or WSL folders, since they can't be kept inside the folder there.
+- **Extra folders.** `manage_environment` with `add_dir` adds a folder to the chat, like **+ → Add folder**: the AI may read it without asking each time (writing there still asks).
+- **In the app:** the sidebar's **Environments** button, the **Environments** chip on the composer (it shows the chat's environment, and `+n` for extra folders), **Environments…** in the folder menu, the checkout menu and the title menu (right-click the chat title or the folder chip), or `/env`. **Use here** applies one to the chat: its folder becomes the chat's working folder, a Git Worktree environment sets the Git Worktree checkout mode (the others Local Checkout), and a default permission other than "Same as Settings" becomes the chat's permission.
+- **Also:** ask the AI ("add a WSL environment for Ubuntu in ~/app"), which uses `manage_environment` (`list`, `get`, `discover`, `create`, `update`, `delete`, `test`, `run_setup`, `set_default`, `add_dir`). Terminal CLI: `comedy env` lists them, `comedy env discover`, `comedy env test <name or id>`, and `/env` (`/env discover`) in the REPL.
+
+### Git and GitHub: branches, pull requests, issues, Actions and PR Watch
+
+The Files pane's Git box and the GitHub window (`public/gitpane.js`, `lib/git.js`, `lib/github.js`, `lib/prwatch.js`). Anything that changes GitHub, pushes, or throws work away asks first.
+
+- **Signing in with no setup.** The token comes from Settings (sealed on this PC), else `GITHUB_TOKEN` / `GH_TOKEN`, else a signed-in GitHub CLI (`gh auth token`, kept in memory for 5 minutes; the page never sees it). The window says how you are signed in ("Signed in as … via gh CLI"). With none, run `gh auth login` in a terminal; public repositories can still be read.
+- **Branches.** The branch switcher switches (a branch that is only on `origin` is checked out to follow it), creates, deletes (force-deleting unmerged work asks again) and merges the latest default branch from `origin` into the current one.
+- **Stashes**: save (untracked files too), pop and drop.
+- **Merge conflicts**: a bar lists the files in conflict, with **Ask AI to resolve** (keep what both sides meant, remove the markers, stage the files) and **Abort merge**.
+- **Review notes on the diff.** Leave a note on any line of a file's diff ("What should the AI change on this line?"); **Send to AI** sends them all as one review of your uncommitted changes.
+- **The GitHub window, four tabs:**
+  - **Pull requests**: list, search and filter (mine, review requested), create, check out; details with checks, comments, reviews and review threads (resolve them); merge (squash, merge or rebase), auto-merge, draft ↔ ready, approve, request changes or comment, comments on single lines.
+  - **Issues**: list, read, create, comment, close and reopen.
+  - **Actions**: workflow runs with their jobs and failed steps, the job log (or **Ask AI to fix** with the log attached), **Rerun failed jobs**.
+  - **Repos**: your repositories, searchable, and **Clone** (optionally added as a project).
+- **The PR pill.** When the chat's branch has a pull request, the top bar shows a live pill: `#number`, a status dot (checks passing, failing or running, merged, closed) and, when the pull request is watched, an eye (or a bolt with Auto-fix CI on). Hover for its title and status; click it to open that pull request in the GitHub window. It follows branch switches, and is not shown for SSH or WSL folders or in narrow windows.
+- **PR Watch.** In a pull request's details, **Watch PR** checks it every minute while Comedy Harness runs (one watched pull request per chat); `/autofix-pr [number]` starts one with Auto-fix CI on. When checks fail, new review comments arrive, the branch gets merge conflicts, all checks pass, or the pull request is merged or closed, the watch records it and the desktop app shows a notification. While a watch is active the app picks up these events every 15 seconds. A merged or closed pull request ends the watch, and so does deleting the chat.
+  - **Auto-fix CI**: when checks fail, review comments arrive or conflicts appear, the app sends a fix prompt into the watched chat by itself (queued if a reply is still running): the failing checks with the end of the failing job's log, the unresolved review comments with file and line, or the conflict to resolve, and the AI fixes, tests, commits and pushes. Without Auto-fix the event is only a notice. The AI can also read the watch with `github_watch_pr` (`status`) and follow the `autofix-pr` guide.
+  - **Auto-archive**: when the pull request is merged or closed, the chat is unpinned and marked archived (it stays in the sidebar for now; there is no archive view yet).
+- **The AI's tools**, for every model:
+  - `github_prs`: `status`, `list`, `for_branch`, `get`, `create`, `update`, `merge`, `auto_merge`, `comment`, `review`, `inline_comment`, `resolve_thread`, `checkout`.
+  - `github_issues`: `list`, `get`, `create`, `update`, `comment`.
+  - `github_checks`: `pr_checks`, `workflows`, `runs`, `jobs`, `job_logs`, `rerun_failed`, `trigger`.
+  - `github_watch_pr`: `watch`, `unwatch`, `status`, `check_now`, with `auto_fix` and `auto_archive`.
+  - `github_repos`: `list`, `search`, `clone`.
+
+  The repository is the folder's `origin` (or `repository: "owner/repo"`). Reading never asks (except in Ask every time). Anything that changes GitHub, a clone, or a watch with `auto_fix` asks first, except in Turbo. The `git-github` guide explains them.
+- **Terminal CLI:** `comedy pr` (open pull requests; `comedy pr closed` or `all`), `comedy pr status`, `comedy pr <number>`; in the REPL `/pr`, `/branch` (list, or `/branch <name>` to switch) and `/autofix-pr [number]`.
+
+### Dev-server preview, desktop helpers, session loops and new guides
+
+**Dev servers** (`lib/previewmcp.js`), from the project's `.comedy/launch.json` (or `.claude/launch.json`):
+
+```json
+{ "version": "0.0.1", "configurations": [
+  { "name": "web", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173 },
+  { "name": "api", "runtimeExecutable": "node", "runtimeArgs": ["server.js"], "autoPort": true, "cwd": "api", "env": { "DEBUG": "1" } }
+] }
+```
+
+- Without the file, the `dev`, `start`, `serve` and `preview` scripts in `package.json` are offered (Vite on 5173, Next and Nuxt on 3000, Astro on 4321), or a small static server for an `index.html`.
+- `preview_start` starts one by name (or a `command` the AI gives, kept in `.comedy/launch.json` with `save: true`). It waits up to 25 seconds for the port, reuses a server that is already running, and opens it in the chat's Browser tab. `autoPort` picks a free port and passes it as `PORT`; the environment's variables go along.
+- `preview_logs` reads the server's output (the last 800 lines are kept; `level: "error"` or `search` to filter). `preview_list` shows running servers and configurations; `preview_stop` stops one.
+- **In the Browser tab:** `preview_snapshot`, `preview_click`, `preview_fill`, `preview_eval`, `preview_screenshot`, `preview_console_logs`, `preview_network`, `preview_inspect` (an element's box and computed styles), and `preview_resize` (desktop app only): `mobile` 375×812, `tablet` 768×1024, `desktop` 1280×800, a custom size, or `reset`.
+- Reading tools never ask. Clicking, filling and running JavaScript on the preview ask only in Ask every time.
+- Servers stop when their chat is deleted or Comedy Harness closes. The `preview-dev` guide has the workflow.
+- **By hand:** the strip under the Browser tab's address bar starts and stops these servers, shows their logs and sets the viewport (see [the Browser tab](#the-browser-tab-shared-with-the-ai)).
+
+**Desktop helpers** (`lib/desktoptools.js`, `lib/builtintools.js`):
+
+- `read_clipboard` and `write_clipboard` (ask first).
+- `list_windows`: the visible windows, with process, title, size and position.
+- `open_application`: a file, folder, app or address, opened with its default program (asks first).
+- `present_files`: a card under its tool call for each file the AI hands over (its name and size, or *Not found*), with **Show in folder**.
+- `push_notification`: a desktop notification when a long job finishes.
+- `mcp_resources`: list or read the resources of every connected MCP server at once.
+- `list_agents`: the helpers and background agents running for the chat.
+- `enter_plan_mode` / `exit_plan_mode`: the AI switches the chat to Plan mode to look around, then shows its plan for your OK.
+- The clipboard, window, app and notification tools work in Chat mode too. The terminal CLI has all of these tools except session loops, `list_agents` and the Plan mode switches.
+
+**Session loops** (`/loop`, and the AI's `cron_create`, `cron_list`, `cron_delete`). `/loop 5m check the build`, or asking the AI to "check the build every 5 minutes", makes a loop in this chat:
+
+- `/loop 5m prompt` sends the prompt now and again every 5 minutes; `/loop list` lists the chat's loops; `/loop stop <id>` stops one, `/loop stop` or `/loop stop all` all of them.
+- The prompt is sent again every 15 seconds to 24 hours (5 minutes by default), up to 20 runs (200 at most).
+- It keeps going while another chat is on screen, skips a turn while a reply is still running, and ends when the app reloads or the chat is gone.
+- For runs with the window closed, use Automations. App only.
+
+**Setup check** (`/doctor` or **Setup check…** in the folder menu and the title menu in the app; `comedy doctor`, or `/doctor` in the CLI REPL): Node.js, Git, GitHub sign-in (token or `gh`), Ollama, the hosts in `~/.ssh/config`, WSL distributions, CodeGraph, RTK and the OS sandbox, each with the fix when something is missing.
+
+**Eight new guides** (`skills/`, loaded with `find_guide` or by naming them, like the others):
+
+- `code-review`: real bugs in the diff, a branch or a pull request, each with file, line, severity and a fix; edits nothing.
+- `security-review`: only exploitable findings in the branch or a pull request, with the fix.
+- `simplify`: small, safe cleanups of changed code, then the tests again.
+- `verify`: proves a change works end to end and reports the evidence.
+- `init-project`: writes or updates `COMEDY.md` (or the `CLAUDE.md` / `AGENTS.md` already there) with how to build, test and find things.
+- `preview-dev`: the `preview_*` tools and checks at mobile, tablet and desktop sizes.
+- `autofix-pr`: gets a pull request green: failing checks from their logs, conflicts and review comments, fixed and checked locally.
+- `deep-research`: a question across several sources, cross-checked, with citations.
+
+`git-github` now covers the built-in GitHub tools and `manage_environment`. In the CLI REPL each new guide has a command (see Slash commands).
 
 ### Small models: robust calls, staying on task, finishing honestly
 
@@ -280,7 +390,7 @@ How the agent loop spends the model's context window and runs its tools, for eve
 - **"18.2k until auto-compact".** Next to the context meter, how many tokens are left before the next request is compacted (the same sum the compaction check makes, so it reaches 0 exactly when it happens). The tooltip has the exact numbers. The CLI prints it after each turn.
 - **`/context`** shows what fills the window, part by part: the base instructions, rules files, your custom instructions, memories, the summary of folded turns, the tools sent now and the ones loaded later, messages, tool results, pictures, the room kept for the reply, what is free and how far it is to auto-compact.
 - **`/btw <question>`** asks a side question about the chat (the model sees its latest messages) and shows the answer in a window. Nothing is added to the chat, so the work in progress is not thrown off. App and CLI.
-- Checks: `npm test` (or `node --test scripts/checks`): schemas, compaction, usage, diffs, reports, lookups, Big Brain, Ollama windows, built-in vision, permission rules, rules files, checkpoints, hooks, wire formats, the Sandbox and other hard limits, notebooks, MCP resources and prompts, the API header and the page's security policy.
+- Checks: `npm test` (or `node --test scripts/checks`): schemas, compaction, usage, diffs, reports, lookups, Big Brain, Ollama windows, built-in vision, permission rules, rules files, checkpoints, hooks, wire formats, the Sandbox and other hard limits, notebooks, MCP resources and prompts, the API header and the page's security policy, and Environments, GitHub and the preview tools.
 
 ### Permissions: hard limits, the Sandbox and your own rules
 
@@ -312,10 +422,20 @@ What every AI is told to follow, found the way people keep them, most general fi
 Before `write_file`, `edit_file`, `multi_edit`, `apply_patch`, `notebook_edit` or `package_app` change a file, a copy is kept, by chat and by message (`lib/checkpoints.js`, in `checkpoints/` next to the chats; deleted with the chat). Changes made by commands are not covered.
 
 - **Files tab**: **Revert** on a file puts it back as it was before this chat changed it (a file the chat made is deleted); **Undo all file changes** does every file.
-- **`/rewind`** lists each message that changed files, newest first; **Undo from here** puts back everything changed since. Right-click one of your messages → **Undo file changes from here…** does the same.
+- **`/rewind`** (or `Alt+Shift+Z`, or **Rewind…** in the title menu) lists your messages, newest first, with the files the AI changed in each turn. Pick one and how to go back:
+  - **Code and conversation**: the files go back to how they were before that message, and the chat returns to it; your message waits in the box again.
+  - **Code only**: the files go back; the messages stay.
+  - **Conversation only**: the chat returns to that message; the files stay as they are.
+
+  What came after the message is kept as a branch you can switch back to (‹ ›, as after Edit and Retry). The code modes are off for a message after which no files changed. Earlier undos are listed with **Undo this undo**. Right-click one of your messages → **Undo file changes from here…** is the same as Code only.
 - **Editing or retrying** an earlier message asks whether to put the files back too, so the new answer starts from where the old one did.
 - A file changed afterwards by you or a command is named before it is overwritten. The state before an undo is kept as well ("Before an earlier undo"), so an undo can be undone. The Files tab follows: an undo takes the files off its list, and undoing that undo puts them back on it.
 - CLI: `/rewind`, or `comedy rewind [chat]`.
+
+### Fork a chat, and Focus mode
+
+- **Fork chat**: `/fork` (the whole chat), the **Fork** button on your messages, right-click a message → **Fork chat from here**, or **Fork chat** in the title menu (right-click the chat title or the folder chip). A new chat named after the old one with "(fork)" opens, with the messages up to that point (from a message: to the end of its turn) and the chat's setup: folder, environment, checkout mode, model, mode, thinking, permission and extra folders. The original stays as it was.
+- **Focus mode**: `/focus`, the button in the top bar, or `Alt+Shift+F`. Just the conversation and the message box: the sidebar, the side pane, the back, forward, search and panel buttons, the context meter and the PR pill step aside; the chat title and the Focus button stay. The app remembers it after a restart.
 
 ### Hooks
 
@@ -387,6 +507,7 @@ You write small, focused tests with the project's own test runner. Run them befo
 - The **same rules, memories, custom instructions, permission rules, hooks, Sandbox and checkpoints** as the app, and the app's tools: `manage_task`, `notebook_edit`, `create_artifact`, `create_skill`, `todo_write`, `ask_user`, `remember`, `search_chats`, `delegate_task` (helpers run one at a time), dice, coin, the calculator, Office files and Obsidian notes.
 - `comedy "why do the tests fail?"` asks and stays in the chat; `-p "<prompt>"` (or `run`) answers and exits; `echo "…" | comedy run -` reads the prompt from a pipe; `--output-format json` (one result object) or `stream-json` (one event per line) for scripts; `--max-turns`, `--effort`, `--yes` (like Turbo; downloads still ask), `--perm sandbox`, `--no-save`. Unknown options are an error instead of being ignored.
 - Your saved slash prompts work in the REPL (`/review the parser`), and `/effort`, `/rewind`, `/sessions`, `/context`, `/btw <question>`.
+- New in the REPL: `/doctor`, `/env`, `/pr`, `/branch`, `/copy`, and the guide commands `/code-review`, `/security-review`, `/simplify`, `/verify`, `/init`, `/autofix-pr`, `/deep-research`. From the shell: `comedy doctor`, `comedy env [list|discover|test <name>]`, `comedy pr [list|status|<number>]`. The GitHub, Environment, preview and desktop tools work in `run` and the REPL too.
 - Your own helper agents and `isolation: "worktree"` work in the CLI's `delegate_task` too. `--title "<name>"` names a new chat.
 - Anthropic and the Responses API now work in the CLI (tool results from one reply used to go back as separate messages, which Anthropic refuses).
 
@@ -425,7 +546,7 @@ Ollama picks a default window from the GPU's memory (4k under 24 GiB) and the Ol
   - To look inside one anyway, give its path.
 
 ### Shortcuts
-Ctrl+N new chat · Ctrl+K search · Enter send · Shift+Enter new line · Esc stop / cancel · Enter while the AI answers queues the message (several queue in order) · ↑ in an empty box takes the last queued one back · right-click the chat title or the folder chip: open in VS Code / Antigravity / Explorer, copy the path
+Ctrl+N new chat · Ctrl+K search · Enter send · Shift+Enter new line · Esc stop / cancel · Enter while the AI answers queues the message (several queue in order) · ↑ in an empty box takes the last queued one back · Alt+Shift+F Focus mode · Alt+Shift+Z rewind · right-click the chat title or the folder chip: open in VS Code / Antigravity / Explorer, copy the path
 
 ### New in this round
 

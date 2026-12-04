@@ -12,8 +12,8 @@
 // ctx: { preset, externalFiles ('ask'|'allow'), internetAccess, allowlistDomains, allowlistCommands, askBeforeDownload,
 //        rule (permrules.js matchRule result or null), grants (the chat's "always allow" keys), hook ('allow'|'ask'|''),
 //        mode, download (is it a download), inside(path), inAdded(path), isMcp(name), reaRisky(name), reaOutside(args) }
-export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'lsp', 'monitor']);
-export const NO_ASK_TOOLS = new Set(['todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'find_tool', 'find_guide', 'use_skill', 'memory_list', 'memory_read', 'task_board', 'send_message', 'schedule_wakeup']);
+export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'lsp', 'monitor', 'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot', 'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'mcp_resources']);
+export const NO_ASK_TOOLS = new Set(['todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'find_tool', 'find_guide', 'use_skill', 'memory_list', 'memory_read', 'task_board', 'send_message', 'schedule_wakeup', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', 'cron_create', 'cron_list', 'cron_delete', 'present_files', 'push_notification']);
 export const PRESETS = ['ask', 'reads', 'workspace', 'sandbox', 'all', 'dontask', 'auto'];
 const PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'multi_edit', 'notebook_edit'];
 const READ_PATH_TOOLS = ['list_dir', 'read_file', 'search_files'];
@@ -71,12 +71,49 @@ export function needsApproval(call, ctx) {
   if (name === 'mcp_codegraph_explore') return preset === 'ask' && !has(ctx, name);
   // Other MCP servers' tools: Comedy Harness cannot tell what they do, so each asks (Turbo never asks); manage_mcp
   // starts programs, so adding, connecting and removing ask like a command.
-  if (name.startsWith('mcp_') && ctx.isMcp?.(name)) return preset !== 'all' && !has(ctx, name);
+  if (name.startsWith('mcp_') && name !== 'mcp_resources' && ctx.isMcp?.(name)) return preset !== 'all' && !has(ctx, name);
   // The screen can show anything (mail, passwords on screen): every capture asks, in every preset but Turbo.
   if (name === 'screen_capture') return preset !== 'all' || !has(ctx, name);
   // The user's own browser (signed in to their mail, bank, work): the same, every call asks but in Turbo.
   if (name === 'user_browser') return preset !== 'all' || !has(ctx, name);
+  if (['read_clipboard', 'write_clipboard', 'open_application'].includes(name)) return preset !== 'all' && !has(ctx, name);
   if (name === 'manage_mcp') return String(args.action || 'list') !== 'list' && preset !== 'all' && !has(ctx, name);
+  // Built-in GitHub & Environment tools: read actions follow READ_TOOLS; writes ask unless granted or Turbo.
+  if (name === 'github_prs') {
+    const a = String(args.action || 'list').toLowerCase();
+    if (['status', 'list', 'get', 'for_branch'].includes(a)) return preset === 'ask' && !has(ctx, name);
+    return preset !== 'all' && !has(ctx, name);
+  }
+  if (name === 'github_issues') {
+    const a = String(args.action || 'list').toLowerCase();
+    if (['list', 'get'].includes(a)) return preset === 'ask' && !has(ctx, name);
+    return preset !== 'all' && !has(ctx, name);
+  }
+  if (name === 'github_checks') {
+    const a = String(args.action || 'pr_checks').toLowerCase();
+    if (['pr_checks', 'workflows', 'runs', 'jobs', 'job_logs'].includes(a)) return preset === 'ask' && !has(ctx, name);
+    return preset !== 'all' && !has(ctx, name);
+  }
+  if (name === 'github_watch_pr') {
+    const a = String(args.action || 'status').toLowerCase();
+    if (['status', 'check_now', 'unwatch'].includes(a) || (a === 'watch' && !args.auto_fix)) return preset === 'ask' && !has(ctx, name);
+    return preset !== 'all' && !has(ctx, name);
+  }
+  if (name === 'github_repos') {
+    const a = String(args.action || 'list').toLowerCase();
+    if (['list', 'search'].includes(a)) return preset === 'ask' && !has(ctx, name);
+    return preset !== 'all' && !has(ctx, name);
+  }
+  if (name === 'manage_environment') {
+    const a = String(args.action || 'list').toLowerCase();
+    if (['list', 'get', 'discover', 'test'].includes(a)) return preset === 'ask' && !has(ctx, name);
+    return preset !== 'all' && !has(ctx, name);
+  }
+  // Preview interaction on a local dev server runs freely outside Ask every time (matches web_interact on localhost).
+  if (['preview_click', 'preview_fill', 'preview_eval'].includes(name)) {
+    if (preset === 'all') return false;
+    return preset === 'ask' && !has(ctx, name);
+  }
   // REA: looking at files and apps is like reading; running or attaching to programs, devices and writing files asks.
   if (name.startsWith('rea_')) {
     if (preset === 'all') return false;
@@ -118,7 +155,7 @@ export function approvalDecision(call, ctx) {
   if (!needsApproval(call, ctx)) return 'run';
   if (ctx.preset === 'dontask') return 'deny';
   // The screen and the user's own browser are the user's to show: the safety check does not decide those.
-  if (ctx.preset === 'auto' && !ctx.download && ctx.rule?.decision !== 'ask' && ctx.hook !== 'ask' && !['screen_capture', 'user_browser'].includes(call.name)) return 'check';
+  if (ctx.preset === 'auto' && !ctx.download && ctx.rule?.decision !== 'ask' && ctx.hook !== 'ask' && !['screen_capture', 'user_browser', 'read_clipboard', 'write_clipboard', 'open_application'].includes(call.name)) return 'check';
   return 'ask';
 }
 export const DONTASK_DENIED = 'Not run: this chat uses the "Don\'t ask" permission preset, so anything that would need the user\'s OK is refused instead of asked. Do it another way that needs no approval, or tell the user what needs their OK.';

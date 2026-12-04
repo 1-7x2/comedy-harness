@@ -14,6 +14,10 @@ import { runSpecs, reportText as e2eReport, listSpecs } from './lib/e2e.js';
 import { systemNode } from './lib/lsp.js';
 import { rtkStatus } from './lib/rtk.js';
 import { codegraphStatus, codegraphIndex } from './lib/codegraph.js';
+import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS } from './public/extra-tools.js';
+import { runDoctor, writeClipboard } from './lib/desktoptools.js';
+import { discoverEnvironments, testEnvironment } from './lib/environments.js';
+import * as gitx from './lib/git.js';
 import { fileURLToPath as toPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -47,7 +51,7 @@ import {
 } from './lib/cli-ui.js';
 
 const rawArgs = process.argv.slice(2);
-const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph']);
+const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr']);
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
@@ -251,17 +255,22 @@ const CLI_TOOL_DEFS = [
   // Dice, coin, the exact calculator and Office files (lib/studio.js), and Obsidian notes (lib/obsidian.js).
   ...Object.entries(studioToolDefs({})).filter(([n]) => !['look_at_image', 'read_image_text', 'detect_palette'].includes(n)).map(([name, d]) => ({ name, description: d.description, parameters: d.parameters })),
   ...Object.entries(NOTE_TOOL_DEFS).map(([name, d]) => ({ name, description: d.description, parameters: d.parameters })),
+  // Built-in GitHub, Environment, Preview Dev-Server, Desktop Utility & MCP Resource tools (public/extra-tools.js).
+  ...EXTRA_TOOL_DEFS.filter((t) => !['cron_create', 'cron_list', 'cron_delete', 'list_agents', 'enter_plan_mode', 'exit_plan_mode'].includes(t.name)),
 ];
 
-const CLI_READ_ONLY = new Set(['lsp', 'list_dir', 'read_file', 'search_files', 'batch_tools', 'web_search', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'read_image_text', 'detect_palette', 'search_chats', 'todo_write', 'ask_user', ...STUDIO_READ, ...NOTE_READ]);
+const CLI_READ_ONLY = new Set(['lsp', 'list_dir', 'read_file', 'search_files', 'batch_tools', 'web_search', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'read_image_text', 'detect_palette', 'search_chats', 'todo_write', 'ask_user', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS]);
 // What only touches Comedy Harness itself (the task list, a question, a memory): never asked about.
-const CLI_HARNESS = new Set(['todo_write', 'ask_user', 'remember', 'search_chats', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup']);
+const CLI_HARNESS = new Set(['todo_write', 'ask_user', 'remember', 'search_chats', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification']);
 const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'batch_tools', 'web_search', 'web_fetch', 'find_guide']); // may start together (they only read)
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
 const CLI_CORE = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'run_e2e', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'todo_write', 'ask_user', 'delegate_task']);
 const CLI_HINTS = { look_at_image: 'see an image file: built-in vision', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
   manage_task: 'background processes', notebook_edit: 'Jupyter notebook cells', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide', remember: 'save a memory', search_chats: 'earlier chats',
+  github_prs: 'GitHub pull requests (list, view, create, merge, auto-merge, review, inline comments)', github_issues: 'GitHub issues (list, view, create, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch a PR with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
+  manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts', preview_start: 'start dev server from launch.json', preview_stop: 'stop dev server', preview_list: 'list dev servers & configs', preview_logs: 'dev server logs', preview_inspect: 'inspect DOM element & CSS styles', preview_resize: 'emulate mobile/tablet/desktop viewport', preview_snapshot: 'accessibility snapshot', preview_screenshot: 'browser screenshot', preview_console_logs: 'browser console', preview_network: 'browser network', preview_click: 'click in preview', preview_fill: 'fill preview form', preview_eval: 'run JS in preview',
+  read_clipboard: 'read clipboard', write_clipboard: 'copy to clipboard', list_windows: 'list open windows', open_application: 'open file/app/URL', present_files: 'show clickable files to user', push_notification: 'desktop notification', mcp_resources: 'list/read MCP server resources',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', note_create: 'Obsidian note', note_append: 'add to a note', note_read: 'read a note', note_search: 'search the vault', note_folders: 'vault folders', note_link: 'link notes' };
 const cliActive = new Set(); // in the order they were loaded: a new one goes at the end of the tool list
 const cliUsedAt = new Map(); // name -> when it was last used
@@ -1825,6 +1834,56 @@ async function main() {
     } catch (e) { console.error(e.code === 'home' ? 'CodeGraph will not index the home folder or a drive root.' : e.message); process.exit(1); }
     process.exit(0);
   }
+  if (cmd === 'doctor') {
+    const cg = await codegraphStatus(workspace).catch(() => null);
+    const doc = await runDoctor({
+      workspace, ollamaUrl: srv.settings.ollamaUrl,
+      codegraphStatus: cg ? { installed: cg.found, version: cg.version, indexed: cg.project?.indexed, files: cg.project?.files } : null,
+      rtkStatus: { ...rtkStatus(), enabled: srv.settings.customizations?.rtk?.enabled !== false },
+      sandboxStatus: sandboxStatus(srv.DATA),
+      environmentsCount: (srv.settings.environments || []).filter((e) => !e.archived).length,
+    });
+    console.log(`${C.bold}${C.accent}Comedy Harness Doctor${C.reset} (${doc.summary})`);
+    for (const c of doc.checks) {
+      const tag = c.status === 'ok' ? `${C.ok}✓${C.reset}` : c.status === 'warn' ? `${C.warn}!${C.reset}` : `${C.dim}·${C.reset}`;
+      console.log(`  ${tag} ${C.bold}${c.name}:${C.reset} ${c.detail}`);
+      if (c.fix) console.log(`      ${C.dim}Fix: ${c.fix}${C.reset}`);
+    }
+    process.exit(0);
+  }
+  if (cmd === 'env') {
+    const sub = String(opts.rest[0] || 'list').toLowerCase();
+    if (sub === 'discover') {
+      const d = await discoverEnvironments(workspace);
+      console.log(`SSH config hosts (${d.sshHosts.length}): ${d.sshHosts.map((h) => h.alias).join(', ') || '(none)'}`);
+      console.log(`WSL distros (${d.wsl.distros.length}): ${d.wsl.distros.map((x) => `${x.name} (${x.state})`).join(', ') || d.wsl.error || '(none)'}`);
+      if (d.git) console.log(`Git repo: ${d.git.root} (branch: ${d.git.branch}, default: ${d.git.defaultBranch})`);
+      process.exit(0);
+    }
+    if (sub === 'test' && opts.rest[1]) {
+      const e = (srv.settings.environments || []).find((x) => x.id === opts.rest[1] || x.name.toLowerCase() === opts.rest[1].toLowerCase());
+      if (!e) { console.error(`Environment "${opts.rest[1]}" not found.`); process.exit(1); }
+      const r = await testEnvironment(e);
+      console.log(`${r.ok ? `${C.ok}OK${C.reset}` : `${C.bad}FAILED${C.reset}`}: ${r.message}`);
+      process.exit(r.ok ? 0 : 1);
+    }
+    const list = (srv.settings.environments || []).filter((e) => !e.archived);
+    if (!list.length) console.log('No saved environments yet. Run `comedy env discover` or add them in the app.');
+    for (const e of list) console.log(`  ${e.id}  [${e.type}]  ${e.name}${srv.settings.defaultEnvironmentId === e.id ? ' (default)' : ''}  ->  ${e.workspace}`);
+    process.exit(0);
+  }
+  if (cmd === 'pr') {
+    const sub = opts.rest[0] || 'list';
+    try {
+      const out = /^\d+$/.test(sub)
+        ? await srv.tools.github_prs({ action: 'get', number: Number(sub) }, workspace)
+        : sub === 'status'
+          ? await srv.tools.github_prs({ action: 'status' }, workspace)
+          : await srv.tools.github_prs({ action: 'list', state: ['open', 'closed', 'all'].includes(sub) ? sub : 'open' }, workspace);
+      console.log(typeof out === 'string' ? out : out?.text || JSON.stringify(out, null, 2));
+    } catch (e) { console.error(e.message); process.exit(1); }
+    process.exit(0);
+  }
   if (cmd === 'test') {
     const root = path.resolve(opts.dir || process.cwd()); // the folder you are in (or --dir)
     const pick = opts.rest.find((a) => !a.startsWith('--'));
@@ -2443,6 +2502,60 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
       const fc = rec.session.fileChanges || [];
       if (fc.length) { console.log(`${C.bold}${C.accent}Changed in this chat:${C.reset}`); for (const f of fc) console.log(`  ${f.status === 'added' ? '+' : '~'} ${f.relPath || f.path}${f.added != null ? ` ${C.ok}+${f.added}${C.reset} ${C.bad}-${f.removed || 0}${C.reset}` : ''}`); }
       promptNext(); continue;
+    }
+    if (line === '/doctor') {
+      const doc = await runDoctor({ workspace, ollamaUrl: srv.settings.ollamaUrl, rtkStatus: { ...rtkStatus(), enabled: srv.settings.customizations?.rtk?.enabled !== false }, sandboxStatus: sandboxStatus(srv.DATA), environmentsCount: (srv.settings.environments || []).filter((e) => !e.archived).length });
+      console.log(`${C.bold}${C.accent}Doctor${C.reset} (${doc.summary})`);
+      for (const c of doc.checks) console.log(`  ${c.status === 'ok' ? `${C.ok}✓${C.reset}` : c.status === 'warn' ? `${C.warn}!${C.reset}` : `${C.dim}·${C.reset}`} ${c.name}: ${c.detail}`);
+      promptNext(); continue;
+    }
+    if (line === '/env' || line.startsWith('/env ')) {
+      const arg = line.slice(4).trim();
+      const out = await srv.tools.manage_environment({ action: arg === 'discover' ? 'discover' : 'list' }, workspace).catch((e) => `Error: ${e.message}`);
+      console.log(typeof out === 'string' ? out : out?.text || '');
+      promptNext(); continue;
+    }
+    if (line === '/pr' || line.startsWith('/pr ')) {
+      const arg = line.slice(3).trim();
+      const out = (/^\d+$/.test(arg)
+        ? await srv.tools.github_prs({ action: 'get', number: Number(arg) }, workspace)
+        : await srv.tools.github_prs({ action: arg === 'status' ? 'status' : 'list' }, workspace)).catch((e) => `Error: ${e.message}`);
+      console.log(typeof out === 'string' ? out : out?.text || '');
+      promptNext(); continue;
+    }
+    if (line === '/branch' || line.startsWith('/branch ')) {
+      const arg = line.slice(7).trim();
+      try {
+        if (!arg) {
+          const b = await gitx.branches(workspace);
+          console.log(`Current branch: ${b.current} (default: ${b.defaultBranch})\nLocal: ${b.local.map((x) => x.current ? `* ${x.name}` : x.name).join(', ')}`);
+        } else {
+          await gitx.switchBranch(workspace, arg);
+          console.log(`Switched to branch ${arg}.`);
+        }
+      } catch (e) { console.error(e.message); }
+      promptNext(); continue;
+    }
+    if (line === '/copy') {
+      const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.content);
+      if (!last) console.log('No assistant reply to copy yet.');
+      else { try { await writeClipboard(String(last.content)); console.log('Copied last reply to clipboard.'); } catch (e) { console.error(e.message); } }
+      promptNext(); continue;
+    }
+    const PLAYBOOK_SLASH = {
+      '/code-review': (a) => `Load the code-review guide with find_guide and perform a thorough correctness review of ${a || 'the current git diff'}.`,
+      '/security-review': (a) => `Load the security-review guide with find_guide and perform a focused security review of ${a || 'the pending changes on this branch'}.`,
+      '/simplify': (a) => `Load the simplify guide with find_guide and simplify ${a || 'the recently changed code'}, then re-run tests.`,
+      '/verify': (a) => `Load the verify guide with find_guide and verify end-to-end that ${a || 'the recent changes'} actually work.`,
+      '/init': () => 'Load the init-project guide with find_guide and create or update COMEDY.md with concrete documentation for this repository.',
+      '/autofix-pr': (a) => `Load the autofix-pr guide with find_guide and check, diagnose, and fix any failing CI checks or review comments on ${a ? `PR #${a.replace(/^#/, '')}` : 'the current branch pull request'}.`,
+      '/deep-research': (a) => `Load the deep-research guide with find_guide and conduct thorough multi-source research on: ${a || '(ask the user what topic to research)'}`,
+    };
+    const pbKey = Object.keys(PLAYBOOK_SLASH).find((k) => line === k || line.startsWith(`${k} `));
+    if (pbKey && model) {
+      const restArg = line.slice(pbKey.length).trim();
+      try { await doTurn(PLAYBOOK_SLASH[pbKey](restArg), askConfirm); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
+      console.log(''); promptNext(); continue;
     }
     if (line === '/exit' || line === '/quit') break;
     if (line === '/clear') {

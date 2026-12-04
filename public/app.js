@@ -30,7 +30,9 @@ import { classifyCall } from '/classify.js';
 import { quickAsk, quickMath } from '/quickask.js';
 import { createMods, chatView, callView } from '/mods.js';
 import { Term, ansiToHtml } from '/term.js';
-import { renderGit } from '/gitpane.js';
+import { renderGit, openGitHubModal } from '/gitpane.js';
+import { openEnvironmentsModal, openDoctorModal } from '/envpane.js';
+import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
 import { estimateTokens, resultBudget, fitText, planCompaction, stepCrumbs, SUMMARY_PROMPT, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort } from '/context.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
 // turn:end. Plugins can listen through window.comedyHooks.
@@ -290,6 +292,12 @@ document.addEventListener('click', (e) => {
   openImageViewer({ src: pic.src, name: pic.alt && pic.alt !== 'Browser preview' ? pic.alt : (state.browserState?.title || 'Screenshot'), mime, editable: false });
 });
 document.addEventListener('click', (e) => {
+  const pf = e.target.closest?.('[data-pf-reveal]');
+  if (!pf) return;
+  e.preventDefault(); e.stopPropagation();
+  revealPath(pf.dataset.pfReveal);
+});
+document.addEventListener('click', (e) => {
   const el = e.target.closest?.('[data-reveal]');
   if (!el) return;
   e.preventDefault(); e.stopPropagation();
@@ -374,13 +382,14 @@ async function init() {
   if (state.projects[0]) state.expandedProjects.add(state.projects[0].id);
   applyTheme();
   if (localStorage.getItem('ch-side') === '1') $('#app').classList.add('side-collapsed');
+  try { if (localStorage.getItem('ch.focusMode') === '1') setFocusMode(true, false); } catch { /* storage blocked */ }
   setInterval(watchAutomations, 30000); // the server runs automations; the page only follows them
   setTimeout(watchAutomations, 4000);
   bindEvents();
   // The Browser tab (public/browserpane.js): this chat's tabs, the live page and its controls.
   initBrowserPane({
-    api, esc, ic, T, toast, popMenu, confirmDialog,
-    chat: () => (state.current ? (state.current.subagent ? chatOf(state.current.id) || state.current : state.current) : null),
+    api, esc, ic, T, toast, popMenu, confirmDialog, openModal, closeModal,
+    chat:() => (state.current ? (state.current.subagent ? chatOf(state.current.id) || state.current : state.current) : null),
     shown: () => state.auxTab === 'browser' && !!state.current && !$('#side-panel')?.classList.contains('hidden'),
     openPane: () => { state.auxTab = 'browser'; $('#side-panel')?.classList.remove('hidden'); renderAuxPane(); },
     stop: (id) => { stopRun(id); if (state.current) stopRun(state.current.id); },
@@ -409,6 +418,7 @@ async function init() {
   mods.start(); // your mods and the plugins' (public/mods.js)
   state.customizations = cust;
   state.tasks = tasksRes?.tasks || [];
+  loadPrWatches(); // PRs this app is watching (GitHub checks, reviews, merges): polled while any is active
   loadDrafts();
   newChat(); // the app opens on the home page; earlier chats are in the sidebar
   // A window opened for one chat (desktop: Open in new window) shows that chat.
@@ -511,7 +521,7 @@ addEventListener('blur', hideTip);
 // icon's drawing doesn't fill its box, so "Retry" or "Back" sat a pixel off to one side. For every centred button,
 // tab and pill the ink is measured (canvas text metrics, icon drawing bounds) and the padding is shifted so the ink
 // itself is in the middle. The box keeps its size. Runs for new and changed elements.
-const OPTICAL = '.btn, .new-btn, .ctx-btn, .seg button, .tabs button, .cust-tabs button, .aux-tabs button, .aux-mini, .chip, .badge, .count, .cust-badge, .skill-tag, .pp-rec, .conf, .proj-closed-pill, .msg .meta button, .ev-open, .brand-name .tag, .task-num, .task-ring span, .die, .coin-face, .starter, .code-wrap .code-head .icon-btn, .tip, .quick-opts button, .note-tags span, .note-links span, .made-ic i, .ctx-stops span, #keys-modal .key-cap kbd';
+const OPTICAL = '.btn, .new-btn, .ctx-btn, .seg button, .tabs button, .cust-tabs button, .aux-tabs button, .aux-mini, .chip, .badge, .count, .cust-badge, .skill-tag, .pp-rec, .conf, .proj-closed-pill, .msg .meta button, .ev-open, .brand-name .tag, .task-num, .task-ring span, .die, .coin-face, .starter, .code-wrap .code-head .icon-btn, .tip, .quick-opts button, .note-tags span, .note-links span, .made-ic i, .ctx-stops span, #keys-modal .key-cap kbd, .pr-pill, .gh-badge, .gh-label, .env-default-badge, .doctor-badge, .g-conflict-badge, .g-note-count, .br-dev-btn, .pf-reveal';
 const inkCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
 const iconInk = new Map(); // href -> share of the viewBox width the drawing covers (stroke included)
 function iconSideGap(svg) {
@@ -1027,18 +1037,329 @@ function branchNav(s, m) {
   const owner = j < 0 ? 'root' : s.messages[j].id;
   return `<span class="branch-nav" title="${esc(T('Earlier versions kept by Edit and Retry'))}"><button data-branch="${esc(owner)}" data-to="${b.cur - 1}" ${b.cur === 0 ? 'disabled' : ''}>‹</button><span class="notranslate">${b.cur + 1}/${b.tails.length}</span><button data-branch="${esc(owner)}" data-to="${b.cur + 1}" ${b.cur === b.tails.length - 1 ? 'disabled' : ''}>›</button></span>`;
 }
-// "Fork chat from here": a new chat with this chat's messages up to the end of that turn; the original stays.
-function forkChat(s, msgId) {
-  const i = s.messages.findIndex((m) => m.id === msgId);
-  if (i < 0) return;
-  let end = s.messages.findIndex((m, k) => k > i && m.role === 'user');
-  if (end < 0) end = s.messages.length;
-  const copy = JSON.parse(JSON.stringify(s.messages.slice(0, end))).map((m) => { delete m.branch; return m; });
-  newChat({ workspace: s.workspace, noFolder: s.noFolder, model: { ...s.model }, mode: s.mode, think: s.think, permission: s.permission, title: `${shownTitle(s.title)} (${T('fork')})`, forkedFrom: s.id, summary: s.summary || '', todos: JSON.parse(JSON.stringify(s.todos || [])) });
+// Fork: a new chat with this chat's messages (all of them, up to a message index, or to the end of the turn a
+// message id belongs to) and its setup (folder, environment, checkout, model, mode, extra folders); the original stays.
+function forkChat(s, upTo = null) {
+  if (!s) return;
+  let end = s.messages.length;
+  if (typeof upTo === 'number' && upTo >= 0) end = Math.min(s.messages.length, upTo + 1);
+  else if (typeof upTo === 'string') {
+    const i = s.messages.findIndex((m) => m.id === upTo);
+    if (i < 0) return;
+    end = s.messages.findIndex((m, k) => k > i && m.role === 'user');
+    if (end < 0) end = s.messages.length;
+  }
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+  const copy = clone(s.messages.slice(0, end)).map((m) => { delete m.branch; delete m.streaming; delete m.checking; return m; });
+  const setup = {
+    workspace: s.workspace, noFolder: !!s.noFolder, noProject: !!s.noProject,
+    environmentId: s.environmentId, environmentName: s.environmentName, environmentWs: s.environmentWs,
+    checkoutMode: s.checkoutMode, model: s.model ? { ...s.model } : s.model, mode: s.mode, think: s.think, permission: s.permission,
+    addedFolders: clone(s.addedFolders || []), summary: s.summary || '', todos: clone(s.todos || []),
+  };
+  for (const k of Object.keys(setup)) if (setup[k] === undefined) delete setup[k];
+  newChat({ ...setup, title: `${shownTitle(s.title)} (${T('fork')})`, forkedFrom: s.id });
   const f = state.current;
   f.messages = copy;
   touch(f); renderMessages(); renderSidebar();
-  toast(T('Forked: the original chat is unchanged.'));
+  toast(T('Forked conversation'));
+}
+
+// ---- Git, GitHub and environments (public/gitpane.js, public/envpane.js): what those panes need from the app.
+function gitCtx(s) {
+  return {
+    ws: s?.noFolder ? '' : (s?.workspace || ''), chatId: () => s?.id || state.current?.id || '',
+    api, esc, T, toast, confirmDialog, formDialog, openModal, closeModal, putSettings, md,
+    rerender: () => { if (!s || state.current?.id === s.id) { renderAuxPane(); schedulePrPill(); } },
+    attachText: (name, text) => attachTextToComposer(name, text),
+    setInput: (text) => setComposerText(text),
+    onWatchChange: (w) => syncWatchState(s?.id || state.current?.id, w),
+    onProjectAdded: (proj) => refreshProjectsAndRender(proj),
+  };
+}
+function envCtx(s) {
+  return {
+    ws: s?.noFolder ? '' : (s?.workspace || ''),
+    api, esc, T, toast, confirmDialog, formDialog, openModal, closeModal, putSettings,
+    pickFolder: async (start) => {
+      const p = await pickFolderNative(start || '', 'folder');
+      if (p === undefined) { toast(T('The folder picker is not available here. Type the path instead.'), true); return null; }
+      return p || null;
+    },
+    ...(s ? { applyEnvironment: (env) => applyEnvironmentToChat(s, env) } : {}),
+  };
+}
+function attachTextToComposer(name, text) {
+  text = String(text || '');
+  state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n…[truncated]` : text });
+  renderAttachments(); keepDraft(); $('#input').focus(); toast(T('Attached “{0}”', name));
+}
+function setComposerText(text) {
+  const input = $('#input');
+  input.value = String(text || '');
+  autosize(); updateComposer(); keepDraft(); input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+}
+async function refreshProjectsAndRender(proj) {
+  try { const st = await api('/api/settings'); state.settings = st; state.projects = st.projects || []; } catch { /* keep what we have */ }
+  if (proj?.id) state.expandedProjects.add(proj.id);
+  renderSidebar(); renderHeader();
+}
+// The environment picked in Environments → Use here: its folder, checkout and permission become this chat's.
+async function applyEnvironmentToChat(s, env) {
+  if (!s || !env) return;
+  if (isRunning(s.id)) throw new Error(T('Wait for the current run to finish.'));
+  const ws = String(env.workspace || env.path || '').trim();
+  if (!ws) throw new Error(T('{0} has no folder to work in yet. Edit it and set one.', env.name || T('This environment')));
+  s.environmentId = env.id; s.environmentName = env.name; s.environmentWs = ws;
+  s.workspace = ws; s.noFolder = false;
+  const proj = projectForWs(ws);
+  if (proj) { s.noProject = false; state.activeProjectId = proj.id; state.expandedProjects.add(proj.id); }
+  s.checkoutMode = env.type === 'worktree' ? 'worktree' : 'local';
+  const preset = env.permissionPreset || env.defaultPermission;
+  if (preset && preset !== 'inherit' && PERMS[preset]) s.permission = preset;
+  touch(s, false, true);
+  if (state.current?.id === s.id) state.gitStatus = await api(`/api/git-status?workspace=${encodeURIComponent(ws)}`).catch(() => null);
+  renderHeader(); renderSidebar(); renderAuxPane();
+  schedulePrPill(true);
+}
+// The environment this chat works in, when its folder is still that environment's.
+function chatEnvironment(s) {
+  if (!s?.environmentId || s.noFolder) return null;
+  const env = (state.settings.environments || []).find((e) => e.id === s.environmentId);
+  const ws = env?.workspace || s.environmentWs;
+  if (ws && normWs(ws) !== normWs(s.workspace)) return null;
+  return env || (s.environmentName ? { id: s.environmentId, name: s.environmentName } : null);
+}
+function renderEnvChip() {
+  const btn = $('#env-btn'); if (!btn) return;
+  const s = state.current;
+  const env = chatEnvironment(s);
+  const extra = (s?.addedFolders || []).length;
+  btn.querySelector('.env-label').textContent = env ? env.name : T('Environments');
+  btn.querySelector('.env-label').classList.toggle('notranslate', !!env);
+  const more = btn.querySelector('.env-more');
+  more.textContent = extra ? `+${extra}` : '';
+  more.hidden = !extra;
+  btn.classList.toggle('on', !!env);
+  btn.title = env ? T('Environment: {0}', env.name) + (extra ? ` · ${T('{0} extra folders', extra)}` : '') : T('Environments: folders, worktrees and remote machines');
+  btn.setAttribute('data-keep', 'title data-tip'); // already in the app's language, and may hold a name
+}
+function openEnvironments(s = state.current) {
+  Promise.resolve().then(() => openEnvironmentsModal(envCtx(s))).catch((e) => toast(e.message, true));
+}
+function openDoctor(s = state.current) {
+  Promise.resolve().then(() => openDoctorModal(envCtx(s))).catch((e) => toast(e.message, true));
+}
+
+// ---- The PR pill (topbar): the pull request for this chat's branch, its checks and whether it is watched.
+const prCache = new Map(); // normWs(ws) -> { at, branch, pr, repo }
+const PR_TTL = 30000;
+let prPillTimer = 0;
+function schedulePrPill(force = false) {
+  clearTimeout(prPillTimer);
+  prPillTimer = setTimeout(() => refreshPrPill(state.current, force), force ? 0 : 400);
+}
+function prChecks(pr) {
+  const FAIL = new Set(['failure', 'error', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'stale']);
+  const PASS = new Set(['success', 'completed', 'neutral', 'skipped']);
+  let failed = 0, pending = 0, passed = 0;
+  for (const c of pr?.checks || []) {
+    const st = String(c.state || c.conclusion || c.status || '').toLowerCase();
+    if (FAIL.has(st)) failed++; else if (PASS.has(st)) passed++; else pending++;
+  }
+  return { failed, pending, passed, overall: failed ? 'fail' : pending ? 'pending' : passed ? 'pass' : 'none' };
+}
+// Called by the Files tab after it reads git status: a new branch means the cached PR is someone else's.
+function notePrBranch(ws, branch) {
+  const c = prCache.get(normWs(ws));
+  if (c && branch && c.branch && c.branch !== branch) { prCache.delete(normWs(ws)); schedulePrPill(); }
+}
+async function refreshPrPill(s, force = false) {
+  const pill = $('#pr-pill'); if (!pill) return;
+  const hide = () => { pill.classList.add('hidden'); pill.innerHTML = ''; pill.dataset.number = ''; };
+  const ws = s && !s.noFolder ? s.workspace : '';
+  if (!ws || /^(ssh|wsl):/i.test(ws)) { hide(); return; }
+  const key = normWs(ws);
+  let c = prCache.get(key);
+  if (force || !c || Date.now() - c.at > PR_TTL) {
+    try {
+      const r = await api(`/api/git/prs/branch?workspace=${encodeURIComponent(ws)}`);
+      c = { at: Date.now(), branch: r?.branch || r?.pr?.head || '', pr: r?.error ? null : r?.pr || null, repo: r?.repo || null };
+    } catch { c = { at: Date.now(), branch: '', pr: null, repo: null }; }
+    prCache.set(key, c);
+  }
+  if (state.current?.id !== s.id) return; // switched chats while it loaded
+  const watch = (state.prWatches || new Map()).get(s.id) || null;
+  const pr = c.pr || (watch?.active && normWs(watch.workspace) === key ? { number: watch.number, title: watch.title, state: watch.state, checks: [] } : null);
+  if (!pr?.number) { hide(); return; }
+  const merged = pr.state === 'merged' || pr.merged;
+  const sum = c.pr ? prChecks(c.pr) : { overall: watch?.checks?.overall || 'none' };
+  const tone = merged ? 'merged' : pr.state === 'closed' ? 'closed' : sum.overall === 'fail' ? 'bad' : sum.overall === 'pass' ? 'ok' : 'wait';
+  const statusText = merged ? T('Merged') : pr.state === 'closed' ? T('Closed') : sum.overall === 'fail' ? T('Checks failing') : sum.overall === 'pass' ? T('Checks passing') : sum.overall === 'pending' ? T('Checks running') : T('No checks');
+  const watched = !!(watch?.active && watch.number === pr.number);
+  pill.dataset.number = pr.number;
+  pill.className = `pr-pill tone-${tone}${watched ? ' watched' : ''}`;
+  pill.innerHTML = `${ic('git-pr')}<span class="pr-num notranslate">#${esc(pr.number)}</span><span class="pr-dot"></span>${watched ? `<span class="pr-watch">${ic(watch.autoFix ? 'zap' : 'eye')}</span>` : ''}`;
+  pill.title = `${T('Pull request #{0}', pr.number)}${pr.title ? ` · ${pr.title}` : ''}\n${statusText}${watched ? `\n${watch.autoFix ? T('Watched: auto-fix is on') : T('Watched')}` : ''}`;
+  pill.setAttribute('data-keep', 'title data-tip');
+}
+
+// ---- PR watches (lib/prwatch.js): the server polls GitHub; the page follows the events while any watch is active.
+async function loadPrWatches() {
+  try {
+    const r = await api('/api/github/watch');
+    state.prWatches = new Map((r?.watches || []).filter((w) => w?.chatId && w.active !== false).map((w) => [w.chatId, w]));
+  } catch { state.prWatches ||= new Map(); }
+  syncPrPoller();
+}
+function syncWatchState(chatId, w) {
+  if (!chatId) return;
+  state.prWatches ||= new Map();
+  if (w && w.active !== false) state.prWatches.set(chatId, w);
+  else state.prWatches.delete(chatId);
+  syncPrPoller();
+  if (state.current?.id === chatId) schedulePrPill(true);
+}
+let prPoller = 0, prPolling = false;
+function syncPrPoller() {
+  const any = (state.prWatches?.size || 0) > 0;
+  if (any && !prPoller) prPoller = setInterval(pollPrWatches, 15000);
+  else if (!any && prPoller) { clearInterval(prPoller); prPoller = 0; }
+}
+async function pollPrWatches() {
+  if (prPolling || !state.prWatches?.size) return;
+  prPolling = true;
+  try {
+    for (const [chatId, old] of [...state.prWatches]) {
+      let r;
+      try { r = await api(`/api/github/watch?chat=${encodeURIComponent(chatId)}`); } catch { continue; }
+      const w = r?.watch || null;
+      if (!w || w.active === false) {
+        // The server drops a watch once its PR is merged or closed: find out which, then tidy up.
+        state.prWatches.delete(chatId);
+        await prFinished(chatId, old);
+        continue;
+      }
+      state.prWatches.set(chatId, w);
+      const events = (w.events || []).filter((e) => e?.id);
+      if (events.length) {
+        const upToId = events[events.length - 1].id; // the server keeps them in order and drops up to this one
+        await api('/api/github/watch/ack', { method: 'POST', body: JSON.stringify({ chatId, upToId }) }).catch(() => {});
+        for (const ev of events) await handlePrEvent(chatId, w, ev);
+      }
+      if (state.current?.id === chatId) schedulePrPill(true);
+    }
+  } finally { prPolling = false; syncPrPoller(); }
+}
+async function prFinished(chatId, old) {
+  if (!old?.number) return;
+  let st = '';
+  if (old.workspace) {
+    try { const r = await api(`/api/git/prs/get?workspace=${encodeURIComponent(old.workspace)}&number=${encodeURIComponent(old.number)}`); st = r?.pr?.merged ? 'merged' : r?.pr?.state || ''; } catch { /* unknown */ }
+  }
+  if (state.current?.id === chatId) schedulePrPill(true);
+  // Still open (unwatched from another window) or unknown: nothing to report.
+  if (st !== 'merged' && st !== 'closed') return;
+  await handlePrEvent(chatId, old, { type: st, number: old.number, autoArchive: old.autoArchive });
+}
+const prReported = new Set(); // "chat:number" already reported as merged or closed
+// One event from a watched PR: failing checks, new review comments or conflicts start a fix turn when auto-fix is
+// on (queued behind a running reply); merged and closed say so and, with auto-archive, tidy the chat away.
+async function handlePrEvent(chatId, w, ev) {
+  const n = ev.number || w?.number;
+  if (['checks_failed', 'review_comments', 'conflicts'].includes(ev.type)) {
+    const autoFix = ev.autoFix ?? w?.autoFix;
+    if (!autoFix) { toast(ev.message || prEventText(ev.type, n), ev.type !== 'review_comments'); return; }
+    const s = await ensureLoaded(chatId);
+    if (!s) return;
+    sendPromptTo(s, prFixPrompt(ev, n));
+    toast(T('Auto-fix triggered for PR #{0}', n));
+    return;
+  }
+  if (ev.type === 'checks_passed') { toast(T('PR #{0}: all checks passed', n)); return; }
+  if (ev.type === 'merged' || ev.type === 'closed') {
+    if (prReported.has(`${chatId}:${n}`)) return;
+    prReported.add(`${chatId}:${n}`);
+    toast(ev.type === 'merged' ? T('PR #{0} merged', n) : T('PR #{0} closed', n));
+    if (ev.autoArchive ?? w?.autoArchive) await archiveChat(chatId);
+  }
+}
+function prEventText(type, n) {
+  return type === 'checks_failed' ? T('PR #{0}: checks failed', n) : type === 'conflicts' ? T('PR #{0} has merge conflicts', n) : T('PR #{0} has new review comments', n);
+}
+function prFixPrompt(ev, n) {
+  const lines = [];
+  if (ev.type === 'checks_failed') {
+    lines.push(`The CI checks on pull request #${n} failed${ev.failedNames?.length ? `: ${ev.failedNames.join(', ')}` : ''}.`);
+    lines.push('Use github_checks to read the failing jobs, find the cause, fix it in this branch, run the relevant tests, then commit and push the fix.');
+    if (ev.failedLog) lines.push('', 'Failed log (tail):', '```', String(ev.failedLog).slice(-6000), '```');
+  } else if (ev.type === 'conflicts') {
+    lines.push(`Pull request #${n} has merge conflicts with its base branch.`);
+    lines.push('Bring in the base branch, resolve the conflicts carefully (keep both sides\' intent), run the tests, then commit and push.');
+  } else {
+    lines.push(`Pull request #${n} has new unresolved review comments.`);
+    lines.push('Address each one in the code (or explain why not), run the tests, then commit and push. Reply on the PR when done.');
+    for (const c of (ev.unresolvedComments || []).slice(0, 20)) lines.push(`- ${c.path ? `${c.path}${c.line ? `:${c.line}` : ''} ` : ''}${c.author ? `(${c.author}) ` : ''}${String(c.body || '').replace(/\s+/g, ' ').slice(0, 600)}`);
+  }
+  if (ev.message && !lines.includes(ev.message)) lines.push('', ev.message);
+  return lines.join('\n');
+}
+// There is no archive list yet: an archived chat is unpinned and marked archived (kept in its file) so a later
+// Archive view can find it; it stays in the sidebar until then.
+async function archiveChat(chatId) {
+  const s = await ensureLoaded(chatId);
+  if (!s) return;
+  s.pinned = false; s.archived = true; s.archivedAt = Date.now();
+  touch(s, true, true);
+  renderSidebar();
+}
+// A chat that may not be open yet, loaded and tidied the way openSession does it (without switching to it).
+async function ensureLoaded(id) {
+  let s = state.loaded.get(id);
+  if (s) return s;
+  try { s = await api(`/api/sessions/${encodeURIComponent(id)}`); } catch { return null; }
+  if (!s || typeof s !== 'object') return null;
+  if (!Array.isArray(s.messages)) s.messages = [];
+  for (const m of s.messages) {
+    delete m.streaming; delete m.checking; delete m.review;
+    if (m.attachments != null && !Array.isArray(m.attachments)) m.attachments = typeof m.attachments === 'object' && m.attachments.kind ? [m.attachments] : [];
+    if (m.toolCalls != null && !Array.isArray(m.toolCalls)) m.toolCalls = [];
+  }
+  for (const k of ['todos', 'artifacts', 'fileChanges', 'subagentLogs', 'allowedTools']) if (!Array.isArray(s[k])) s[k] = [];
+  s.mode ||= 'agent'; s.checkoutMode ||= 'local';
+  state.loaded.set(id, s);
+  return s;
+}
+// Sends a prompt into a chat without the composer (PR auto-fix, /loop): queued when that chat is busy.
+function sendPromptTo(s, text) {
+  if (!s || !String(text || '').trim()) return;
+  if (isRunning(s.id)) {
+    state.autoQueued ||= new Map();
+    const q = state.autoQueued.get(s.id) || [];
+    q.push(text); state.autoQueued.set(s.id, q);
+    return;
+  }
+  if (!s.model?.name) { const m = activeModel(); if (!m) { toast('No model available yet. Add an API key in Settings → Models & keys, or start Ollama.', true); return; } s.model = { provider: m.provider, name: m.name }; }
+  s.messages.push({ id: uid(), role: 'user', content: text, attachments: [], ts: Date.now() });
+  touch(s, true);
+  if (state.current?.id === s.id) { follow.on = true; renderMessages(); updateComposer(); }
+  runTurn(s);
+}
+
+// ---- Focus mode (Alt+Shift+F, /focus): just the conversation; the sidebar and extra chrome step aside.
+function setFocusMode(on, save = true) {
+  document.body.classList.toggle('focus-mode', on);
+  const b = $('#focus-btn');
+  if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  if (save) { try { localStorage.setItem('ch.focusMode', on ? '1' : '0'); } catch { /* storage blocked */ } }
+  hideTip();
+  syncBrowserView?.();
+}
+function toggleFocusMode() {
+  const on = !document.body.classList.contains('focus-mode');
+  setFocusMode(on);
+  toast(on ? T('Focus mode on') : T('Focus mode off'));
 }
 function makeSession(over = {}) {
   const opts = over && !(over instanceof Event) ? over : {};
@@ -1362,11 +1683,13 @@ function effectivePerm(s) {
     : (pp.toolApproval && PERMS[pp.toolApproval]) ? pp.toolApproval
       : (PERMS[state.settings.permissionPreset] ? state.settings.permissionPreset : 'reads');
   if (preset === 'all' && extraPermsFor(s?.workspace)?.policy?.disableTurbo) preset = 'workspace'; // the managed policy turns Turbo off
+  const env = chatEnvironment(s);
+  const envNet = env?.internetPolicy === 'all' ? 'on' : env?.internetPolicy === 'allowlist' || env?.internetPolicy === 'off' ? env.internetPolicy : '';
   return {
     preset,
     askBeforeDownload: pp.askBeforeDownload ?? gp.askBeforeDownload ?? true,
     externalFiles: pp.externalFiles || gp.externalFiles || 'ask',
-    internetAccess: normInternet(pp.internetAccess || gp.internetAccess),
+    internetAccess: normInternet(envNet || pp.internetAccess || gp.internetAccess),
     allowlistCommands: pp.allowlistCommands || gp.allowlistCommands || [],
     denylistCommands: [...(gp.denylistCommands || []), ...(pp.denylistCommands || [])],
     allowlistDomains: pp.allowlistDomains || gp.allowlistDomains || [],
@@ -1421,8 +1744,11 @@ function renderHeader() {
   if ($('#nav-back')) $('#nav-back').disabled = state.navIndex <= 0;
   if ($('#nav-fwd')) $('#nav-fwd').disabled = state.navIndex >= state.navHistory.length - 1;
   $('#auto-count').textContent = (state.settings.automations || []).filter((a) => a.enabled).length || '';
+  const envBtn = $('#env-btn');
+  if (envBtn) { envBtn.style.display = mode === 'chat' ? 'none' : ''; renderEnvChip(); }
   renderModelButton();
   renderAuxPane();
+  schedulePrPill();
 }
 function renderTokenMeter() {
   const s = state.current; const m = activeModel();
@@ -1745,12 +2071,9 @@ async function renderAuxPaneInner() {
       ${git?.isRepo ? '<div id="git-box"></div>' : (!fc.length ? `<div class="aux-empty">${ic('file', 'big')}<b>No changed files yet</b><span>Files the agent edits in this conversation are listed here.</span></div>` : '')}`;
     // Git (public/gitpane.js): stage, unstage or throw away whole files or parts, commit, pull, push, pull requests.
     const gitBox = $('#git-box', body);
-    if (gitBox && s?.workspace) renderGit(gitBox, {
-      ws: s.workspace, api, esc, T, toast, confirmDialog, formDialog, openModal, closeModal, putSettings, md,
-      rerender: () => renderAuxPane(),
-      attachText: (name, text) => { state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', text }); renderAttachments(); keepDraft(); },
-      setInput: (text) => { const input = $('#input'); input.value = text; autosize(); updateComposer(); input.focus(); },
-    }).catch((e) => { gitBox.innerHTML = `<div class="err">${esc(e.message)}</div>`; });
+    if (gitBox && s?.workspace) renderGit(gitBox, gitCtx(s))
+      .then((st) => { if (st?.isRepo) notePrBranch(s.workspace, st.branch); })
+      .catch((e) => { gitBox.innerHTML = `<div class="err">${esc(e.message)}</div>`; });
     $('#files-git-refresh', body).onclick = async () => {
       state.gitStatus = s?.noFolder ? null : await api(`/api/git-status?workspace=${encodeURIComponent(s?.workspace || '')}`).catch(() => null);
       state.helperBranches = state.gitStatus?.isRepo ? await api(`/api/worktrees?workspace=${encodeURIComponent(s?.workspace || '')}`).catch(() => null) : null;
@@ -2011,7 +2334,7 @@ function messageInner(s, m) {
     return `${imgs || files ? `<div class="attach-thumbs">${imgs}${files}</div>` : ''}
       ${m.content ? `<div class="bubble">${userTextHtml(m.content)}</div>` : ''}
       <div class="meta"><span>${new Date(m.ts).toLocaleTimeString(timeLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
-        <button data-act="copy">Copy</button>${state.running.has(s.id) ? '' : '<button data-act="edit">Edit</button>'}${branchNav(s, m)}</div>`;
+        <button data-act="copy">Copy</button>${state.running.has(s.id) ? '' : '<button data-act="edit">Edit</button><button data-act="fork" title="New chat with the conversation up to here">Fork</button>'}${branchNav(s, m)}</div>`;
   }
   // assistant
   let h = '';
@@ -2033,7 +2356,7 @@ function messageInner(s, m) {
     const tokens = m.usage ? ` · ${((m.usage.prompt || 0) + (m.usage.completion || 0)).toLocaleString()} tokens${m.usage.tps ? ` · ${m.usage.tps} tok/s` : ''}` : '';
     const at = m.ts;
     const age = at ? `<span class="msg-age" data-ts="${at}" title="${esc(new Date(at).toLocaleString(timeLocale()))}">${agoText(at)}</span>` : '';
-    h += `<div class="meta"><span><span class="notranslate">${esc(!m.model?.provider || m.model.provider === 'studio' ? T(m.model?.name || '') : m.model?.name || '')}</span>${tokens}</span>${confBadge(m)}<button data-act="copy">Copy</button>${m.content && !state.running.has(s.id) ? '<button data-act="saveas">Save as…</button>' : ''}${isLast && !state.running.has(s.id) ? '<button data-act="regen">Retry</button>' : ''}${branchNav(s, m)}${age}</div>`;
+    h += `<div class="meta"><span><span class="notranslate">${esc(!m.model?.provider || m.model.provider === 'studio' ? T(m.model?.name || '') : m.model?.name || '')}</span>${tokens}</span>${confBadge(m)}<button data-act="copy">Copy</button>${m.content && !state.running.has(s.id) ? '<button data-act="saveas">Save as…</button>' : ''}${isLast && !state.running.has(s.id) ? '<button data-act="regen">Retry</button>' : ''}${state.running.has(s.id) ? '' : '<button data-act="fork" title="New chat with the conversation up to here">Fork</button>'}${branchNav(s, m)}${age}</div>`;
   }
   return h;
 }
@@ -2159,7 +2482,16 @@ function toolCard(s, tc) {
   const appView = res?.mcpApp ? `<div class="mcp-app"><iframe sandbox="allow-scripts allow-forms" data-mcp-app="${esc(tc.id)}" title="${esc(`${res.mcpApp.server}: ${res.mcpApp.tool}`)}" data-keep="title"></iframe></div>` : '';
   return `<details class="tool"${live ? ' open' : ''}><summary>${iconHtml} <span class="t-name">${esc(tc.name)}</span><span class="t-arg">${esc(argPreview(tc))}</span>${status}</summary>
     ${shownDetail}${live}
-    ${res ? `<pre>${esc(res.content)}</pre>` : ''}</details>${appView}`;
+    ${res ? `<pre>${esc(res.content)}</pre>` : ''}</details>${appView}${presentedFilesHtml(res?.presentedFiles)}`;
+}
+// present_files: the files the AI handed over, as cards under its tool block (open the folder they are in).
+function presentedFilesHtml(files) {
+  if (!Array.isArray(files) || !files.length) return '';
+  return `<div class="pf-list">${files.map((f) => {
+    const p = String(f?.path || ''); const name = f?.name || baseName(p) || p;
+    const gone = f?.exists === false;
+    return `<div class="pf-card${gone ? ' gone' : ''}">${ic('file', 'pf-ic')}<div class="pf-text"><span class="pf-name notranslate" title="${esc(p)}" data-keep="title data-tip">${esc(name)}</span><span class="pf-meta">${gone ? esc(T('Not found')) : esc(fmtBytes(Number(f?.size) || 0) || T('Empty file'))}</span></div>${gone ? '' : `<button class="pf-reveal" type="button" data-pf-reveal="${esc(p)}">${ic('folder')}<span>${esc(T('Show in folder'))}</span></button>`}</div>`;
+  }).join('')}</div>`;
 }
 // MCP Apps: a tool's own page (its ui:// resource), shown under its card. It runs on the preview server's origin in
 // a sandboxed frame, with only the sites it declared (server.js mcpAppCsp), and talks to the app over postMessage
@@ -2503,7 +2835,9 @@ const TOOL_DEFS = {
 };
 // Studio tools (dice, coin, calculator, palettes, text in images, Office files). The layout guides come from the server.
 let studioGuides = {};
-Object.assign(TOOL_DEFS, studioToolDefs(studioGuides), NOTE_TOOL_DEFS);
+Object.assign(TOOL_DEFS, studioToolDefs(studioGuides), NOTE_TOOL_DEFS, Object.fromEntries(EXTRA_TOOL_DEFS.map((t) => [t.name, { description: t.description, parameters: t.parameters }])));
+const EXTRA_TOOL_NAMES = EXTRA_TOOL_DEFS.map((t) => t.name);
+const EXTRA_PLAN_NAMES = [...EXTRA_PLAN_TOOLS];
 async function loadStudioGuides() {
   try { studioGuides = await api('/api/studio/guides'); Object.assign(TOOL_DEFS, studioToolDefs(studioGuides)); } catch { /* the tools still work without the long descriptions */ }
 }
@@ -2576,10 +2910,10 @@ function toolCatalog(s, model, skip, light, notes) {
   const web = webOn() ? WEB_TOOLS : [];
   // Obsidian note tools only for a message about notes (run.noteTurn), and never for local models: the harness does those steps (autoNotes).
   const noteNames = notes && model.provider !== 'ollama' && s.mode !== 'plan' ? [...NOTE_READ, ...NOTE_WRITE] : notes && s.mode === 'plan' && model.provider !== 'ollama' ? NOTE_READ : [];
-  let names = s.mode === 'chat' ? [...web, 'search_chats', 'remember', ...STUDIO_READ, ...STUDIO_MAKE, ...(!hasCap(model, 'vision') && chatHasImages(s) ? VISION_TOOLS : [])]
+  let names = s.mode === 'chat' ? [...web, 'search_chats', 'remember', ...STUDIO_READ, ...STUDIO_MAKE, ...(!hasCap(model, 'vision') && chatHasImages(s) ? VISION_TOOLS : []), 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification']
     : s.mode === 'plan'
-      ? ['list_dir', 'read_file', 'search_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', ...web, 'search_chats', ...STUDIO_READ, ...VISION_TOOLS, 'ask_user', 'submit_plan']
-      : ['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'run_code', 'run_e2e', ...(window.comedyDesktop ? ['screen_capture'] : []), ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', ...STUDIO_READ, ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup'];
+      ? ['list_dir', 'read_file', 'search_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', ...web, 'search_chats', ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
+      : ['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'run_code', 'run_e2e', ...(window.comedyDesktop ? ['screen_capture'] : []), ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', ...STUDIO_READ, ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
 
   if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent) names.push('delegate_task'); // teamwork is always on
   if (s.team) names.push('send_message', 'task_board'); // a helper on a team, or the lead while the team exists
@@ -2656,6 +2990,11 @@ const TOOL_HINTS = {
   schedule_task: 'recurring automation', web_interact: 'click and fill web pages', search_chats: 'earlier chats', remember: 'save a memory',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', detect_palette: 'colors in an image', read_image_text: 'text in an image', look_at_image: 'see an image: built-in vision',
   create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', manage_mcp: 'add or connect MCP servers', user_browser: "the user's own signed-in browser (tabs, read, click, type)", run_e2e: 'end-to-end tests of a web app (plain-language specs)', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', screen_capture: 'see the screen (asks first)',
+  github_prs: 'GitHub PRs (list, get, create, merge, auto-merge, review, inline comments, resolve)', github_issues: 'GitHub issues (list, get, create, update, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch PR checks/reviews with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
+  manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts, add_dir',
+  preview_list: 'list dev servers & launch.json configs', preview_start: 'start local dev server & open Browser tab', preview_stop: 'stop preview server', preview_logs: 'dev server stdout/stderr logs', preview_inspect: 'inspect DOM element & computed styles', preview_resize: 'emulate mobile/tablet/desktop viewport', preview_snapshot: 'accessibility tree of preview', preview_screenshot: 'screenshot of preview', preview_console_logs: 'browser console logs', preview_network: 'browser network requests', preview_click: 'click in preview', preview_fill: 'fill input in preview', preview_eval: 'run JS in preview',
+  read_clipboard: 'read system clipboard', write_clipboard: 'copy to clipboard', list_windows: 'list open desktop windows', open_application: 'open file/app/URL', present_files: 'show clickable files in chat', push_notification: 'desktop notification', mcp_resources: 'list/read MCP server resources',
+  cron_create: 'recurring session loop (/loop)', cron_list: 'list active session loops', cron_delete: 'stop a session loop', list_agents: 'list running helpers & background agents', enter_plan_mode: 'switch to read-only Plan mode', exit_plan_mode: 'submit plan & leave Plan mode',
 };
 // One line of guidance for each extra tool that is loaded (OpenCode adds guidance only for the tools offered).
 const TOOL_GUIDE = {
@@ -3869,7 +4208,7 @@ async function runTurn(s) {
         const diffs = (result.meta?.fileChanges || []).filter((f) => f.diff).map((f) => f.preview);
         if (result.shot) for (const x of s.messages) delete x.shot; // only the newest screenshot is kept in the chat
         if (result.shot) result.output = `${result.output}${hasCap(modelInfo(s.model) || activeModel(), 'vision') ? '\n\n(The screenshot itself comes with the next message.)' : '\n\n(This model cannot see images: answer from the page text above.)'}`;
-        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}) });
+        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}) });
       };
       for (let i = 0; i < calls.length; i++) {
         if (run.ac.signal.aborted) break;
@@ -3924,9 +4263,15 @@ async function runTurn(s) {
   autoMemory(s, model);
   autoProjectLog(s, model, run); // the job goes into the project's log in Obsidian (not waited for)
   // Messages typed and sent while this reply was being written go out now, one at a time in the order they were
-  // typed (or wait in the box if you left the chat).
+  // typed (or wait in the box if you left the chat). Prompts the app queued itself (PR auto-fix, /loop) go first,
+  // in any chat, since nobody is there to press Enter for them.
+  const auto = state.autoQueued?.get(s.id);
   const queued = state.queued?.get(s.id);
-  if (queued?.length) {
+  if (auto?.length && !run.ac.signal.aborted) {
+    const next = auto.shift();
+    if (!auto.length) state.autoQueued.delete(s.id);
+    setTimeout(() => sendPromptTo(s, next), 0);
+  } else if (queued?.length) {
     if (state.current?.id === s.id) {
       const next = queued.shift();
       if (!queued.length) state.queued.delete(s.id);
@@ -4181,7 +4526,66 @@ function recordToolMeta(s, meta) {
     const idx = (state.tasks || []).findIndex((t) => t.id === meta.task.id);
     if (idx >= 0) state.tasks[idx] = meta.task; else state.tasks.unshift(meta.task);
   }
+  if (meta.addDir) {
+    s.addedFolders = [...new Set([...(s.addedFolders || []), meta.addDir])];
+    touch(s);
+    if (state.current?.id === s.id) renderHeader?.();
+  }
+  if (meta.prWatch !== undefined) syncWatchState(s.id, meta.prWatch || null); // also starts or stops the poller
+  if (meta.environmentsChanged) {
+    api('/api/settings').then((cfg) => { state.settings = cfg; renderHeader?.(); }).catch(() => {});
+  }
+  if (meta.previewServer && state.current?.id === s.id) {
+    state.previewServers ||= [];
+    const pi = state.previewServers.findIndex((x) => x.serverId === meta.previewServer.serverId);
+    if (pi >= 0) state.previewServers[pi] = meta.previewServer; else state.previewServers.unshift(meta.previewServer);
+  }
+  // push_notification: the server already shows it on the desktop; here it is a toast (with the chat's name when
+  // it came from another chat).
+  if (meta.notification && !s.subagent) {
+    const n = meta.notification;
+    const text = [n.title, n.body].filter(Boolean).join(': ');
+    if (text) toast(state.current?.id === s.id ? text : `${shownTitle(s.title)} · ${text}`);
+  }
   if (state.current?.id === s.id) renderAuxPane();
+}
+// Session-scoped recurring loops (cron_create / /loop): stay alive while this chat exists.
+const chatLoops = new Map(); // loopId -> { id, chatId, interval, ms, prompt, runs, maxRuns, timer, createdAt }
+function startSessionLoop(chatId, intervalStr, prompt, maxRuns = 20) {
+  const ms = parseLoopInterval(intervalStr);
+  if (!ms) throw new Error(`Invalid interval "${intervalStr}". Use formats like 30s, 5m, 15m, or 1h.`);
+  const id = `loop-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const max = Math.min(Math.max(Number(maxRuns) || 20, 1), 200);
+  const entry = { id, chatId, interval: String(intervalStr || '5m'), ms, prompt: String(prompt), runs: 0, maxRuns: max, createdAt: Date.now(), timer: null };
+  entry.timer = setInterval(async () => {
+    const known = state.loaded.get(chatId) || state.sessions?.find?.((x) => x.id === chatId);
+    if (!known) { stopSessionLoop(id); return; }
+    if (entry.runs >= entry.maxRuns) { stopSessionLoop(id); return; }
+    if (isRunning(chatId)) return; // skip this tick: a turn is already running
+    const s = await ensureLoaded(chatId);
+    if (!s) { stopSessionLoop(id); return; }
+    entry.runs++;
+    sendPromptTo(s, `[Loop ${id} · run ${entry.runs}/${entry.maxRuns}] ${entry.prompt}`);
+  }, ms);
+  chatLoops.set(id, entry);
+  return entry;
+}
+function stopSessionLoop(id, chatId = '') {
+  if (id === 'all') {
+    let n = 0;
+    for (const [k, v] of [...chatLoops.entries()]) {
+      if (!chatId || v.chatId === chatId) { clearInterval(v.timer); chatLoops.delete(k); n++; }
+    }
+    return n;
+  }
+  const e = chatLoops.get(id);
+  if (!e) return 0;
+  clearInterval(e.timer);
+  chatLoops.delete(id);
+  return 1;
+}
+function listSessionLoops(chatId = '') {
+  return [...chatLoops.values()].filter((v) => !chatId || v.chatId === chatId).map(({ timer: _t, ...rest }) => rest);
 }
 async function executeToolInner(s, tc, run, asst) {
   const a = tc.args || {};
@@ -4199,6 +4603,36 @@ async function executeToolInner(s, tc, run, asst) {
   }
   if (tc.name === 'submit_plan') {
     return { ok: true, output: 'Plan shown to the user. Wait for their approval or feedback.', stop: true };
+  }
+  if (tc.name === 'enter_plan_mode') {
+    s.mode = 'plan'; touch(s);
+    if (state.current?.id === s.id) renderHeader?.();
+    return { ok: true, output: `Switched this chat into read-only Plan mode${a.reason ? ` (${a.reason})` : ''}. Explore the codebase and call exit_plan_mode (or submit_plan) when your plan is ready.` };
+  }
+  if (tc.name === 'exit_plan_mode') {
+    return { ok: true, output: 'Plan shown to the user for approval. Wait for their go-ahead before making edits.', stop: true };
+  }
+  if (tc.name === 'cron_create') {
+    if (!a.prompt) return { ok: false, output: 'Error: prompt is required.' };
+    try {
+      const e = startSessionLoop(s.id, a.interval || '5m', a.prompt, a.max_runs || 20);
+      return { ok: true, output: `Started recurring session loop ${e.id}: every ${e.interval} (up to ${e.maxRuns} runs) while this chat stays open. Stop with cron_delete({"id":"${e.id}"}).` };
+    } catch (err) { return { ok: false, output: `Error: ${err.message}` }; }
+  }
+  if (tc.name === 'cron_list') {
+    const list = listSessionLoops(s.id);
+    return { ok: true, output: list.length ? list.map((l) => `- ${l.id}: every ${l.interval} (${l.runs}/${l.maxRuns} runs) — "${l.prompt.slice(0, 120)}"`).join('\n') : 'No active recurring loops in this chat.' };
+  }
+  if (tc.name === 'cron_delete') {
+    const n = stopSessionLoop(String(a.id || ''), s.id);
+    return { ok: true, output: n ? `Stopped ${n} loop(s).` : `No active loop matching "${a.id}".` };
+  }
+  if (tc.name === 'list_agents') {
+    const helpers = (s.subagents || []).map((h) => `- helper "${h.name || h.id}" [${h.status || 'running'}]${h.branch ? ` (branch ${h.branch})` : ''}: ${String(h.task || '').slice(0, 100)}`);
+    let bg = [];
+    try { bg = ((await api('/api/bg'))?.agents || []).map((b) => `- background ${b.id} [${b.status}]: ${String(b.prompt || '').slice(0, 100)}`); } catch { /* ignore */ }
+    const all = [...helpers, ...bg];
+    return { ok: true, output: all.length ? all.join('\n') : 'No helper or background agents running right now.' };
   }
   if (tc.name === 'find_tool') return findTool(s, String(a.query ?? a.name ?? ''), run);
   if (tc.name === 'search_chats') {
@@ -4291,7 +4725,7 @@ async function executeToolInner(s, tc, run, asst) {
   }
   if (STUDIO_TOOLS.has(tc.name) && !(s.mode === 'plan' && !READ_TOOLS.has(tc.name))) return runStudioTool(s, tc, run, asst);
   if (NOTE_TOOLS.has(tc.name) && !(s.mode === 'plan' && NOTE_WRITE.includes(tc.name))) return runNoteTool(s, tc, run, asst);
-  if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name))
+  if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && !['read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification'].includes(tc.name))
     || (WEB_TOOLS.includes(tc.name) && !webOn())) return { ok: false, output: `Error: tool ${tc.name} is not available${WEB_TOOLS.includes(tc.name) && !webOn() ? ' (web search is turned off)' : ` in ${s.mode} mode`}.` };
   // A web server started only to look at a plain page (npx http-server, python -m http.server…) is not needed: the
   // folder is served already. The command is not run (so nothing downloads and no one is asked); the model gets the
@@ -5234,21 +5668,82 @@ async function rewindChat(s, fromId = null, { offer = false, turn = null } = {})
   if (r.restored?.length) toast(T('Files put back: {0}', r.restored.length));
   return true;
 }
-// /rewind: each message that changed files, newest first, with "Undo from here".
+// /rewind (Alt+Shift+Z): pick one of your messages, newest first (with the files the AI changed answering it), and
+// how far back to go: code and conversation (files put back, the chat returns to that message and it waits in the
+// box again), code only (files put back, messages stay) or conversation only (files stay). The messages set aside
+// are kept as a branch (‹ › on the next message), like Edit. Earlier undos can be undone at the bottom.
 async function openRewind(s) {
-  const list = (await checkpointsOf(s)).slice().reverse();
-  if (!list.length) { toast('No file changes to undo here (changes made by commands are not covered).'); return; }
-  const label = (c) => {
-    if (c.kind === 'rewind') return `<span>${esc(T('Before an earlier undo'))}</span>`;
-    const m = s.messages.find((x) => x.id === c.turn);
-    return m ? `<span class="notranslate">“${esc(String(userWords(m) || m.content || '').replace(/\s+/g, ' ').slice(0, 70))}”</span>` : `<span>${esc(T('A message'))}</span>`;
-  };
-  openModal(`<h2>Rewind file changes</h2><p class="sub">Each message that changed files, newest first. Undoing from one puts every file changed since back as it was before it. Changes made by commands are not covered.</p>
-    <div class="rewind-list">${list.map((c, i) => `<div class="aux-card"><div class="aux-card-head">${label(c)}<span class="muted">${esc(agoText(c.at))}</span></div><div class="muted mono notranslate" style="font-size:11.5px">${esc(c.files.map((f) => baseName(f.path)).slice(0, 8).join(', '))}${c.files.length > 8 ? ` +${c.files.length - 8}` : ''}</div><div class="aux-actions"><button class="aux-mini" data-rw="${i}">Undo from here</button></div></div>`).join('')}</div>
-    <div class="modal-actions"><button class="btn" data-x="close">Close</button></div>`, (el) => {
-    el.querySelector('[data-x=close]').onclick = closeModal;
-    el.querySelectorAll('[data-rw]').forEach((b) => b.onclick = async () => { const c = list[+b.dataset.rw]; closeModal(); await rewindChat(s, null, { turn: c.turn }); });
+  if (!s) return;
+  if (isRunning(s.id)) { toast(T('Wait for the current run to finish.')); return; }
+  const cps = await checkpointsOf(s);
+  const order = new Map(s.messages.map((m, i) => [m.id, i]));
+  const turnCps = cps.filter((c) => c.kind !== 'rewind');
+  const undos = cps.filter((c) => c.kind === 'rewind').slice().reverse();
+  const rows = s.messages.map((m, i) => ({ m, i })).filter((x) => x.m.role === 'user').reverse().slice(0, 60).map(({ m, i }) => {
+    const own = turnCps.filter((c) => c.turn === m.id).flatMap((c) => c.files || []);
+    const names = [...new Set(own.map((f) => baseName(f.path)))];
+    const hasCode = turnCps.some((c) => (order.get(c.turn) ?? -1) >= i);
+    return { m, i, names, hasCode };
   });
+  if (!rows.length && !undos.length) { toast(T('Nothing to rewind in this chat yet.')); return; }
+  const words = (m) => String(userWords(m) || m.content || '').replace(/\s+/g, ' ').trim().slice(0, 90) || T('(attachments only)');
+  const MODES = [
+    { k: 'both', icon: 'undo', label: T('Code and conversation'), desc: T('Files go back to how they were before this message, and the chat returns to it. Your message waits in the box.') },
+    { k: 'code', icon: 'file', label: T('Code only'), desc: T('Files go back to how they were before this message. The messages stay.') },
+    { k: 'chat', icon: 'note', label: T('Conversation only'), desc: T('The chat returns to this message. Files stay as they are now.') },
+  ];
+  openModal(`<h2>${esc(T('Rewind'))}</h2><p class="sub">${esc(T('Go back to one of your messages. What comes after it is kept as a branch you can switch back to. Changes made by commands are not covered.'))}</p>
+    ${rows.length ? `<div class="rewind-list rw-list">${rows.map((r, n) => `<button type="button" class="rw-row${n === 0 ? ' on' : ''}" data-rw-row="${n}"><span class="rw-top"><span class="rw-words notranslate">“${esc(words(r.m))}”</span><span class="rw-age">${esc(agoText(r.m.ts || s.updated))}</span></span><span class="rw-files">${r.names.length ? `${ic('file', 'inl')}<span class="mono notranslate">${esc(r.names.slice(0, 6).join(', '))}${r.names.length > 6 ? ` +${r.names.length - 6}` : ''}</span>` : `<span>${esc(T('No file changes in this turn'))}</span>`}</span></button>`).join('')}</div>
+    <div class="seg rw-modes" role="radiogroup">${MODES.map((x) => `<button type="button" class="rw-mode" data-rw-mode="${x.k}">${ic(x.icon)}<span>${esc(x.label)}</span></button>`).join('')}</div>
+    <p class="rw-desc"></p>` : ''}
+    ${undos.length ? `<div class="rw-undos"><div class="rw-undos-head">${esc(T('Earlier undos'))}</div>${undos.map((c, n) => `<div class="rw-undo"><span class="rw-files">${ic('redo', 'inl')}<span class="mono notranslate">${esc((c.files || []).map((f) => baseName(f.path)).slice(0, 6).join(', '))}</span></span><span class="rw-age">${esc(agoText(c.at))}</span><button type="button" class="aux-mini" data-rw-undo="${n}">${esc(T('Undo this undo'))}</button></div>`).join('')}</div>` : ''}
+    <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Cancel'))}</button>${rows.length ? `<button class="btn primary" data-x="go">${esc(T('Rewind'))}</button>` : ''}</div>`, (el) => {
+    let pick = 0, mode = '';
+    const paint = () => {
+      const r = rows[pick];
+      el.querySelectorAll('[data-rw-row]').forEach((b) => b.classList.toggle('on', +b.dataset.rwRow === pick));
+      if (!r) return;
+      if (!mode || (!r.hasCode && mode !== 'chat')) mode = r.hasCode ? 'both' : 'chat';
+      el.querySelectorAll('[data-rw-mode]').forEach((b) => {
+        const code = b.dataset.rwMode !== 'chat';
+        b.disabled = code && !r.hasCode;
+        b.classList.toggle('on', b.dataset.rwMode === mode);
+        b.title = code && !r.hasCode ? T('The AI changed no files from this message on.') : '';
+      });
+      el.querySelector('.rw-desc').textContent = MODES.find((x) => x.k === mode)?.desc || '';
+    };
+    el.querySelector('[data-x=close]').onclick = closeModal;
+    el.querySelectorAll('[data-rw-row]').forEach((b) => b.onclick = () => { pick = +b.dataset.rwRow; paint(); });
+    el.querySelectorAll('[data-rw-mode]').forEach((b) => b.onclick = () => { if (b.disabled) return; mode = b.dataset.rwMode; paint(); });
+    el.querySelectorAll('[data-rw-undo]').forEach((b) => b.onclick = async () => { const c = undos[+b.dataset.rwUndo]; closeModal(); await rewindChat(s, null, { turn: c.turn }); });
+    el.querySelector('[data-x=go]')?.addEventListener('click', async () => {
+      const r = rows[pick]; if (!r) return;
+      closeModal();
+      if (isRunning(s.id)) { toast(T('Wait for the current run to finish.')); return; }
+      if (mode === 'code') { await rewindChat(s, r.m.id); return; }
+      if (mode === 'both') { if (!(await rewindChat(s, r.m.id))) return; }
+      else if (!(await confirmDialog(T('Rewind the conversation?'), T('The chat returns to “{0}”. What comes after it is kept as a branch you can switch back to. Files are not changed.', words(r.m)), T('Rewind')))) return;
+      rewindConversation(s, r.m);
+    });
+    paint();
+  });
+}
+// The conversation part of a rewind: the chat goes back to just before this message (the rest kept as a branch) and
+// the message waits in the box again, with its attachments.
+function rewindConversation(s, m) {
+  const i = s.messages.indexOf(m);
+  if (i < 0) return;
+  keepBranch(s, i);
+  s.messages.splice(i);
+  touch(s, true);
+  if (state.current?.id === s.id) {
+    state.editing = null;
+    state.attachments = (m.attachments || []).map((a) => ({ ...a, id: uid() }));
+    renderAttachments();
+    setComposerText(m.content || '');
+    renderMessages(); renderAuxPane(); renderTokenMeter();
+  }
+  toast(T('Rewound to your message'));
 }
 
 // ------------------------------------------------------------------ /context and /btw
@@ -5459,7 +5954,15 @@ const SLASH = [
   ['/calc', 'Exact calculator: /calc 15% of 240'], ['/palette', 'Color palette of the attached images'], ['/ocr', 'Read the text in the attached images'],
   ['/ppt', 'Build a PowerPoint: /ppt topic'], ['/doc', 'Build a Word document: /doc topic'], ['/sheet', 'Build an Excel spreadsheet: /sheet what it tracks'],
   ['/note', 'Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word'], ['/vault', 'Choose your Obsidian vault (Settings → Obsidian)'],
-  ['/joke', 'Tell a joke (no tokens spent)'], ['/help', 'Show commands'],
+  ['/joke', 'Tell a joke (no tokens spent)'],
+  ['/env', 'Environments: folders, worktrees and remote machines'], ['/pr', 'GitHub pull requests: /pr, /pr 12, /pr issues|actions|repos'], ['/autofix-pr', 'Watch this branch’s PR and fix failing checks by itself: /autofix-pr [number]'],
+  ['/loop', 'Repeat a prompt: /loop 5m prompt, /loop list, /loop stop [id|all]'], ['/fork', 'Fork this chat into a new one'], ['/branch', 'Git branches: /branch opens them, /branch name switches'],
+  ['/diff', 'Show the changed files (Files tab)'], ['/add-dir', 'Let this chat work in another folder too: /add-dir [path]'], ['/doctor', 'Setup check: tools, Git, GitHub and environments'],
+  ['/focus', 'Focus mode on or off (Alt+Shift+F)'], ['/code-review', 'Review the changes for bugs'], ['/security-review', 'Audit the changes for security problems'],
+  ['/simplify', 'Review recently changed code for clarity'], ['/verify', 'Verify the project end to end'], ['/init', 'Create or update the project instructions file'],
+  ['/deep-research', 'Research a question in depth: /deep-research topic'], ['/copy', 'Copy the last reply'], ['/status', 'Model, mode, folder, branch, PR watch and loops'],
+  ['/rename', 'Rename this chat: /rename New name'], ['/clear', 'Start a new conversation'], ['/reload-skills', 'Reload skills and customizations'],
+  ['/help', 'Show commands'],
 ];
 // Slash shortcuts for the AI's built-in tools. Returns the plain request to send, '' when something is missing, or null when it is not one of these.
 function studioSlash(text) {
@@ -5486,8 +5989,124 @@ async function runSlash(text) {
   const arg = rest.join(' ').trim();
   const s = state.current;
   switch (cmd) {
-    case '/new': newChat(); return true;
+    case '/new': case '/clear': newChat(); return true;
     case '/cli': openCli(); return true;
+    case '/env': case '/environments': openEnvironments(s); return true;
+    case '/doctor': openDoctor(s); return true;
+    case '/focus': toggleFocusMode(); return true;
+    case '/fork':
+      if (!s.messages.length) { toast(T('Nothing to fork yet.')); return true; }
+      forkChat(s); return true;
+    case '/pr': {
+      if (s.noFolder || !s.workspace) { toast(T('Pick a folder with a GitHub repository first.')); return true; }
+      const a = arg.toLowerCase();
+      const n = Number(a.replace(/^#/, ''));
+      if (Number.isInteger(n) && n > 0) openGitHubModal(gitCtx(s), 'prs', n);
+      else openGitHubModal(gitCtx(s), ['issues', 'actions', 'repos'].includes(a) ? a : a === 'runs' ? 'actions' : 'prs');
+      return true;
+    }
+    case '/autofix-pr': {
+      const n = Number(arg.replace(/^#/, '')) || 0;
+      const fallback = `Use find_guide("autofix-pr"), then use github_checks to look at the CI checks of ${n ? `pull request #${n}` : 'the pull request for this branch'} and fix what fails.`;
+      if (s.noFolder || !s.workspace) return fallback;
+      try {
+        const was = state.prWatches?.get(s.id);
+        const r = await api('/api/github/watch', { method: 'POST', body: JSON.stringify({ chatId: s.id, workspace: s.workspace, ...(n ? { number: n } : {}), autoFix: true, autoArchive: !!was?.autoArchive }) });
+        syncWatchState(s.id, r.watch || null);
+        toast(T('Watching PR #{0}: auto-fix is on', r.watch?.number || n));
+        return true;
+      } catch (e) { toast(e.message, true); return fallback; }
+    }
+    case '/loop': {
+      const [first, ...more] = arg.split(/\s+/);
+      const sub = (first || '').toLowerCase();
+      if (!sub || sub === 'list') {
+        const loops = listSessionLoops(s.id);
+        if (!loops.length) { toast(T('No loops in this chat. Start one: /loop 5m prompt')); return true; }
+        s.messages.push({ id: uid(), role: 'assistant', content: `**${T('Loops in this chat')}**\n\n${loops.map((l) => `- \`${l.id}\` · ${l.interval} · ${l.runs}/${l.maxRuns} — ${l.prompt.replace(/\s+/g, ' ').slice(0, 120)}`).join('\n')}\n\n${T('Stop one with /loop stop id, or all with /loop stop all.')}`, toolCalls: [], model: { name: 'loop' }, ts: Date.now(), direct: true });
+        touch(s); renderMessages(); return true;
+      }
+      if (sub === 'stop') {
+        const n = stopSessionLoop(more[0] || 'all', s.id);
+        toast(n ? T('Stopped {0} loops', n) : T('No loop to stop.'));
+        return true;
+      }
+      let prompt = more.join(' ').trim();
+      if (!parseLoopInterval(first) || !prompt) { toast(T('Use it like this: /loop 5m check the build'), true); return true; }
+      if (prompt.startsWith('/') && !prompt.startsWith('/loop')) { const x = await runSlash(prompt); if (typeof x === 'string' && x) prompt = x; else if (x === true) return true; }
+      try {
+        const e = startSessionLoop(s.id, first, prompt);
+        toast(T('Loop {0} started: every {1}', e.id, e.interval));
+      } catch (err) { toast(err.message, true); return true; }
+      return prompt; // the first run is now
+    }
+    case '/branch': {
+      if (!arg) { state.auxTab = 'files'; $('#side-panel').classList.remove('hidden'); renderAuxPane(); return true; }
+      if (s.noFolder || !s.workspace) { toast(T('Pick a folder with a Git repository first.')); return true; }
+      if (isRunning(s.id)) { toast(T('Wait for the current run to finish.')); return true; }
+      try {
+        await api('/api/git/switch-branch', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, branch: arg }) });
+        prCache.delete(normWs(s.workspace));
+        state.gitStatus = await api(`/api/git-status?workspace=${encodeURIComponent(s.workspace)}`).catch(() => state.gitStatus);
+        toast(T('Switched to {0}', arg));
+        renderHeader(); schedulePrPill(true);
+      } catch (e) { toast(e.message, true); }
+      return true;
+    }
+    case '/diff': state.auxTab = 'files'; $('#side-panel').classList.remove('hidden'); renderAuxPane(); return true;
+    case '/add-dir': {
+      let p = arg.replace(/^["']|["']$/g, '');
+      if (!p) {
+        const picked = await pickFolderNative(s.workspace || '', 'folder');
+        if (picked === undefined) { toast(T('Put the folder’s path after the command: /add-dir path')); return true; }
+        if (!picked) return true;
+        p = picked;
+      }
+      if (normWs(p) === normWs(s.workspace) || (s.addedFolders || []).some((x) => normWs(x) === normWs(p))) { toast(T('This chat already works in {0}', p)); return true; }
+      s.addedFolders = [...(s.addedFolders || []), p];
+      touch(s, false, true); renderHeader();
+      toast(T('Added {0}', baseName(p) || p));
+      return true;
+    }
+    case '/code-review': return `Use find_guide("code-review") and review the changes${arg ? ` (${arg})` : ''}.`;
+    case '/security-review': return `Use find_guide("security-review") and audit the changes${arg ? ` (${arg})` : ''}.`;
+    case '/simplify': return `Use find_guide("simplify") and review the recently changed code for clarity and unnecessary complexity${arg ? ` (${arg})` : ''}.`;
+    case '/verify': return `Use find_guide("verify") and verify the project end-to-end${arg ? ` (${arg})` : ''}.`;
+    case '/init': return 'Use find_guide("init-project") to inspect this repository and create or update its project instructions file (COMEDY.md / AGENTS.md).';
+    case '/deep-research': return `Use find_guide("deep-research") and investigate: ${arg || 'the current question'}.`;
+    case '/copy': {
+      const last = [...s.messages].reverse().find((m) => m.role === 'assistant' && String(m.content || '').trim());
+      if (!last) { toast(T('No assistant reply to copy yet.')); return true; }
+      try { await navigator.clipboard.writeText(last.content); toast(T('Copied last reply')); } catch (e) { toast(e.message, true); }
+      return true;
+    }
+    case '/status': {
+      const m = modelInfo(s.model) || activeModel();
+      const env = chatEnvironment(s);
+      const watch = state.prWatches?.get(s.id);
+      const loops = listSessionLoops(s.id);
+      const branch = state.gitStatus?.isRepo ? state.gitStatus.branch : '';
+      const lines = [
+        `- **${T('Model')}:** ${m ? `\`${m.name}\`` : T('none yet')}${s.think ? ` · ${T('thinking')} ${s.think}` : ''}`,
+        `- **${T('Mode')}:** ${T(MODES[s.mode]?.label || s.mode)} · ${T('permission')} ${T(PERMS[permOf(s)]?.label || permOf(s))}`,
+        `- **${T('Folder')}:** ${s.noFolder || !s.workspace ? T('none') : `\`${s.workspace}\``}${env ? ` · ${T('environment')} ${env.name}` : ''}${s.checkoutMode && s.checkoutMode !== 'local' ? ` · ${T(CHECKOUT_MODES[s.checkoutMode] || s.checkoutMode)}` : ''}`,
+        ...(s.addedFolders?.length ? [`- **${T('Extra folders')}:** ${s.addedFolders.map((x) => `\`${x}\``).join(', ')}`] : []),
+        ...(branch ? [`- **${T('Branch')}:** \`${branch}\``] : []),
+        `- **${T('PR watch')}:** ${watch ? `#${watch.number}${watch.autoFix ? ` · ${T('auto-fix')}` : ''}${watch.autoArchive ? ` · ${T('auto-archive')}` : ''}${{ pass: ` · ${T('Checks passing')}`, fail: ` · ${T('Checks failing')}`, pending: ` · ${T('Checks running')}` }[watch.checks?.overall] || ''}` : T('off')}`,
+        `- **${T('Loops')}:** ${loops.length ? loops.map((l) => `\`${l.id}\` ${l.interval}`).join(', ') : T('none')}`,
+      ];
+      s.messages.push({ id: uid(), role: 'assistant', content: `**${T('Status')}**\n\n${lines.join('\n')}`, toolCalls: [], model: { name: 'status' }, ts: Date.now(), direct: true });
+      touch(s); renderMessages(); return true;
+    }
+    case '/reload-skills': {
+      try {
+        const [cfg] = await Promise.all([api('/api/settings'), loadSkillsFor(s, true), Promise.resolve(loadStudioGuides()).catch(() => {})]);
+        state.settings = cfg; state.projects = cfg.projects || state.projects;
+        toast(T('Reloaded skills and customizations'));
+      } catch (e) { toast(e.message, true); }
+      renderAuxPane();
+      return true;
+    }
     case '/compact': await compact(s); return true;
     case '/cost': {
       const u = s.usage;
@@ -5559,7 +6178,11 @@ async function runSlash(text) {
       touch(s); renderMessages(); return true;
     }
     case '/think': if (['off', 'on', 'low', 'medium', 'high'].includes(arg)) { s.think = arg; renderModelButton(); toast(`Thinking: ${arg}`); } else toast('Use /think off|on|low|medium|high'); return true;
-    case '/title': if (arg) { s.title = arg.slice(0, 120); touch(s, true, true); renderHeader(); } return true;
+    case '/title': case '/rename':
+      if (arg) { s.title = arg.slice(0, 120); touch(s, true, true); renderHeader(); }
+      else if (s.messages.length) renameSession(s.id);
+      else toast(T('Use it like this: {0} New name', cmd));
+      return true;
     case '/export': if (s.messages.length) await exportSessions([s.id], false); else toast('Nothing to export yet.'); return true;
     case '/md': exportMarkdown(s); return true;
     case '/folder': chooseFolder(s); return true;
@@ -6406,6 +7029,7 @@ const KEY_ACTIONS = {
   nextChat: { label: 'Next conversation', key: 'alt+arrowright', run: () => $('#nav-fwd')?.click() },
   rewind: { label: 'Undo file changes (rewind)', key: 'alt+shift+z', run: () => state.current && openRewind(state.current) },
   fast: { label: 'Fast mode on or off', key: 'ctrl+shift+f', run: () => state.current && toggleFast(state.current) },
+  focusMode: { label: 'Focus mode on or off', key: 'alt+shift+f', run: () => toggleFocusMode() },
   findInPage: { label: 'Find in page', key: 'ctrl+f', run: () => window.comedyFind?.() },
 };
 const keyName = (e) => [e.ctrlKey && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift', e.metaKey && 'meta', e.key === ' ' ? 'space' : String(e.key || '').toLowerCase()].filter(Boolean).join('+');
@@ -6830,7 +7454,7 @@ function popMenu(anchor, items, onPick) {
   const el = document.createElement('div');
   el.className = 'menu pop'; el.id = 'pop'; el.dataset.for = anchor.id;
   el.innerHTML = items.map((it, i) => (it.sep ? '<div class="m-sep"></div>'
-    : `<div class="m-item" data-i="${i}">${it.icon ? `<span class="mi-ico">${it.icon}</span>` : ''}<div class="mi-text">${it.badge ? `<span class="mi-title"><b>${esc(it.label)}</b><span class="pp-rec">${esc(it.badge)}</span></span>` : `<b>${esc(it.label)}</b>`}${it.desc ? `<small>${esc(it.desc)}</small>` : ''}</div>${it.sel ? '<span class="mi-check">✓</span>' : ''}</div>`)).join('');
+    : `<div class="m-item" data-i="${i}">${it.icon ? `<span class="mi-ico">${it.icon}</span>` : ''}<div class="mi-text">${it.badge ? `<span class="mi-title"><b>${esc(it.label)}</b><span class="pp-rec">${esc(it.badge)}</span></span>` : `<b${it.nt ? ' class="notranslate"' : ''}>${esc(it.label)}</b>`}${it.desc ? `<small${it.nt ? ' class="notranslate"' : ''}>${esc(it.desc)}</small>` : ''}</div>${it.sel ? '<span class="mi-check">✓</span>' : ''}</div>`)).join(''); // nt: a name or a command, never translated
   document.body.append(el);
   placePop(el, anchor, 'down', 'left');
   el.onclick = (e) => { const it = e.target.closest('[data-i]'); if (it) { closePop(); onPick(items[+it.dataset.i]); } };
@@ -6978,8 +7602,13 @@ function openWorkspaceMenu(anchor) {
     { browse: true, label: 'Choose folder…', icon: ic('plus') },
     { ssh: true, label: 'SSH folder…', icon: ic('globe') },
     { addProj: true, label: 'Add / Manage Projects…', icon: ic('box') },
+    { sep: true },
+    { env: true, label: 'Environments…', icon: ic('server') },
+    { doctor: true, label: 'Setup check…', icon: ic('pulse') },
   ];
   popMenu(anchor, items, async (it) => {
+    if (it.env) { openEnvironments(s); return; }
+    if (it.doctor) { openDoctor(s); return; }
     if (it.addProj) { openProjectModal(); return; }
     if (it.ssh) { openSshFolder(s); return; }
     if (it.browse) { chooseFolder(s); return; }
@@ -7034,8 +7663,11 @@ function openCheckoutMenu(anchor) {
     { key: 'local', label: 'Local Checkout', desc: 'Work directly in the selected project folder', sel: (s.checkoutMode || 'local') === 'local' },
     { key: 'worktree', label: 'Git Worktree (Isolated)', desc: 'Creates a dedicated git worktree + branch in temp for parallel isolation', sel: s.checkoutMode === 'worktree' },
     { key: 'branch', label: 'New Git Branch', desc: 'Creates and switches to a new git branch inside this workspace', sel: s.checkoutMode === 'branch' },
+    { sep: true },
+    { env: true, label: 'Environments…', desc: 'Saved setups: local folder, worktree, SSH or WSL' },
   ];
   popMenu(anchor, items, async (it) => {
+    if (it.env) { openEnvironments(s); return; }
     if (it.key === 'local') { s.checkoutMode = 'local'; touch(s, false, true); renderHeader(); return; }
     const branchName = await promptDialog(`Branch name for ${it.label}`, `comedy-${Date.now().toString(36).slice(-4)}`);
     if (!branchName) return;
@@ -7075,8 +7707,10 @@ function topbarItems() {
     { label: 'Copy working folder path', run: () => { if (!ws) { toast('No project: this chat has no working folder.'); return; } navigator.clipboard.writeText(ws); toast('Copied path'); } },
     { label: 'Open Customizations…', run: () => openCustomizationsModal() },
     { label: 'Add Project…', run: () => openProjectModal() },
-    ...(s?.messages.length ? [{ sep: true }, { label: 'Export chat as Markdown', run: () => exportMarkdown(s) }] : []),
-    ...(s?.fileChanges?.length ? [{ label: 'Rewind file changes…', run: () => openRewind(s) }] : []),
+    { label: 'Environments…', run: () => openEnvironments(s) },
+    ...(ws && !/^(ssh|wsl):/i.test(ws) ? [{ label: 'GitHub…', run: () => openGitHubModal(gitCtx(s), 'prs') }] : []),
+    { label: 'Setup check…', run: () => openDoctor(s) },
+    ...(s?.messages.length ? [{ sep: true }, { label: 'Export chat as Markdown', run: () => exportMarkdown(s) }, { label: 'Fork chat', run: () => forkChat(s) }, { label: 'Rewind…', run: () => openRewind(s) }] : []),
   ];
 }
 
@@ -8839,6 +9473,14 @@ function bindEvents() {
   $('#nav-search').onclick = () => { $('#search').focus(); $('#search').select(); };
   $('#workspace-chip').onclick = (e) => openWorkspaceMenu(e.currentTarget);
   $('#checkout-btn').onclick = (e) => openCheckoutMenu(e.currentTarget);
+  // Stage 2: environments, the PR pill and Focus mode.
+  if ($('#env-btn')) $('#env-btn').onclick = () => openEnvironments(state.current);
+  if ($('#open-environments')) $('#open-environments').onclick = () => { closeSidebarMobile(); openEnvironments(state.current); };
+  if ($('#focus-btn')) $('#focus-btn').onclick = () => toggleFocusMode();
+  if ($('#pr-pill')) $('#pr-pill').onclick = () => {
+    const s = state.current; const n = Number($('#pr-pill').dataset.number) || null;
+    if (s && n) openGitHubModal(gitCtx(s), 'prs', n);
+  };
   $('#mode-btn').onclick = (e) => openModeMenu(e.currentTarget);
   $('#perm-btn').onclick = (e) => openPermMenu(e.currentTarget);
   document.addEventListener('click', (e) => { if (e.target.closest?.('#s-keys')) openKeys(); });
@@ -9234,6 +9876,7 @@ function bindEvents() {
     const id = e.target.closest('.msg').id.slice(2);
     const m = s.messages.find((x) => x.id === id);
     if (act === 'copy') { navigator.clipboard.writeText(m.content || ''); toast('Copied'); }
+    if (act === 'fork' && m) { forkChat(s, m.id); return; }
     if (act === 'saveas') {
       openModal(`<h2>${esc(T('Save this reply as'))}</h2><div class="aux-actions" style="margin-top:10px"><button class="btn" data-k="docx">${esc(T('Word document'))}</button><button class="btn" data-k="pdf">PDF</button><button class="btn" data-k="md">Markdown</button></div><div class="modal-actions"><button class="btn" data-x="close">Cancel</button></div>`, (el) => {
         el.querySelector('[data-x=close]').onclick = closeModal;
