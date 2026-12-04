@@ -1489,7 +1489,12 @@ function touch(s, immediate = false, keepTime = false) {
   if (!s.messages.length) { renderSidebar(); return; } // don't persist empty chats
   const summary = { id: s.id, title: s.title, created: s.created, updated: s.updated, pinned: !!s.pinned, model: s.model, mode: s.mode, workspace: s.workspace, noProject: !!s.noProject, noFolder: !!s.noFolder, workspaceExists: true, messageCount: s.messages.filter((m) => m.role !== 'tool').length };
   const i = state.sessions.findIndex((x) => x.id === s.id);
-  if (i >= 0) state.sessions[i] = { ...state.sessions[i], ...summary, workspaceExists: state.sessions[i].workspaceExists }; else state.sessions.unshift(summary);
+  // "(missing)" belongs to the folder it was found for: a chat moved to another folder (or to No project) drops it, and
+  // the save below says whether the new folder exists.
+  const was = state.sessions[i];
+  const sameFolder = was && (was.workspace || '') === (s.workspace || '') && !!was.noFolder === !!s.noFolder;
+  if (i >= 0) state.sessions[i] = { ...was, ...summary, workspaceExists: sameFolder ? was.workspaceExists : true }; else state.sessions.unshift(summary);
+  if (was && !sameFolder && state.current?.id === s.id) renderHeader();
   renderSidebar();
   if (immediate) return saveNow(s);
   clearTimeout(saveTimers.get(s.id));
@@ -1504,6 +1509,12 @@ function saveNow(s) {
   const body = JSON.stringify({ ...s, messages: s.messages.map(({ streaming, checking, ...m }) => m) });
   const p = (saveChain.get(s.id) || Promise.resolve())
     .then(() => api(`/api/sessions/${encodeURIComponent(s.id)}`, { method: 'PUT', body, keepalive: body.length < 60000 }))
+    .then((r) => { // the saved folder deleted or back: "(missing)" follows it
+      const sum = state.sessions.find((x) => x.id === s.id);
+      if (!sum || typeof r?.workspaceExists !== 'boolean' || (r.workspace || '') !== (sum.workspace || '') || sum.workspaceExists === r.workspaceExists) return;
+      sum.workspaceExists = r.workspaceExists;
+      if (state.current?.id === s.id) renderHeader();
+    })
     .catch((e) => toast(`Save failed: ${e.message}`, true));
   saveChain.set(s.id, p);
   return p;
@@ -7335,6 +7346,33 @@ async function openCli() {
     toast('Terminal CLI opened in a new window');
   } catch (e) { toast(`Couldn’t open the CLI: ${e.message}`, true); }
 }
+// The update button beside the name: every installed plugin fetched again from its source, then REA and every allowed
+// MCP server restarted with their tools listed again (updateAll in server.js; `comedy update` in the CLI). What would
+// download (a plugin from Git/GitHub/npm/a link, a server whose start fetches its package) is asked first.
+const UPDATE_WHY = new Set(['needs a download', 'its source is gone', 'installed without a source']); // the server's reasons, shown in the app's language
+async function updateEverything() {
+  const btn = $('#update-all');
+  if (btn.classList.contains('busy')) return;
+  const s = state.current;
+  const ws = s && !s.noFolder ? s.workspace || '' : '';
+  let plan;
+  try { plan = await api(`/api/update-all?workspace=${encodeURIComponent(ws)}`); } catch (e) { toast(e.message, true); return; }
+  if (!plan.plugins.length && !plan.mcp.length && !plan.rea) { toast(T('No MCP servers or plugins to update.')); return; }
+  const downloads = plan.downloads.length ? await confirmDialog(T('Download updates?'), T('Updating {0} downloads them again from the internet.', plan.downloads.join(', ')), T('Download'), T('Skip those')) : false;
+  btn.classList.add('busy');
+  toast(T('Updating MCP servers and plugins…'));
+  try {
+    const r = await api('/api/update-all', { method: 'POST', body: JSON.stringify({ workspace: ws, downloads }) });
+    const all = [...(r.rea ? [{ name: 'REA', ...r.rea }] : []), ...r.mcp, ...r.plugins];
+    const done = all.filter((x) => x.ok).map((x) => x.name);
+    const bad = all.filter((x) => !x.ok).map((x) => `${x.name} (${UPDATE_WHY.has(x.error) ? T(x.error) : String(x.error || '').slice(0, 80)})`);
+    if (done.length) toast(T('Updated: {0}', done.join(', ')));
+    if (bad.length) toast(T('Not updated: {0}', bad.join(', ')), true);
+    mcpByWs.clear(); // the next turn lists the tools again
+    if (r.rea) loadReaTools();
+  } catch (e) { toast(e.message, true); }
+  finally { btn.classList.remove('busy'); }
+}
 async function saveSettingsFrom(el, tab, quiet = false) {
   const v = (id) => $(`#${id}`, el);
   const patch = {};
@@ -9593,6 +9631,7 @@ function bindEvents() {
   $('#open-customizations').onclick = () => openCustomizationsModal();
   $('#open-transfer').onclick = () => openTransfer();
   $('#open-cli').onclick = openCli;
+  $('#update-all').onclick = updateEverything;
   $('#jump-first').onclick = () => jumpTo('first');
   $('#jump-latest').onclick = () => jumpTo('latest');
   wireFollow();

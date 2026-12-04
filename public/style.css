@@ -1065,17 +1065,19 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 
 /* Icon-only buttons: --b box size, --i icon size, --bo / --io = 1 for an odd number of screen pixels. */
 :is(#topbar .icon-btn, .foot-row .icon-btn, .head-actions .icon-btn, .proj-actions .icon-btn, .session-item .s-actions .icon-btn,
-    .attach-chip .icon-btn, .proj-chat .pc-del, .aux-section-btn, #close-panel, .round-btn, .send-btn, .jump-btn, #close-sidebar, .lp-head .icon-btn, .br-ib, .br-tab-x, .br-site) {
+    .attach-chip .icon-btn, .proj-chat .pc-del, .aux-section-btn, #close-panel, .round-btn, .send-btn, .jump-btn, #close-sidebar, #update-all, .lp-head .icon-btn, .br-ib, .br-tab-x, .br-site) {
   --bs: calc(round(var(--b, 22px) - var(--bo, 0) * var(--dp, 1px), var(--dp2, 2px)) + var(--bo, 0) * var(--dp, 1px));
   width: var(--bs); height: var(--bs); padding: 0; justify-content: center; align-items: center; flex: none; }
 :is(#topbar .icon-btn, .foot-row .icon-btn, .head-actions .icon-btn, .proj-actions .icon-btn, .session-item .s-actions .icon-btn,
-    .attach-chip .icon-btn, .proj-chat .pc-del, .aux-section-btn, #close-panel, .round-btn, .send-btn, .jump-btn, #close-sidebar, .lp-head .icon-btn, .br-ib, .br-tab-x, .br-site) > .ic {
+    .attach-chip .icon-btn, .proj-chat .pc-del, .aux-section-btn, #close-panel, .round-btn, .send-btn, .jump-btn, #close-sidebar, #update-all, .lp-head .icon-btn, .br-ib, .br-tab-x, .br-site) > .ic {
   --is: calc(round(var(--i, 16px) - var(--io, 0) * var(--dp, 1px), var(--dp2, 2px)) + var(--io, 0) * var(--dp, 1px));
   width: var(--is); height: var(--is); display: block; vertical-align: 0; }
 #topbar .icon-btn, #close-sidebar { --b: 28.8px; }                                  /* 36 px, icon 20: top bar is 60 px */
 #topbar #toggle-panel { --b: 32px; }                                              /* 40 px */
 .foot-row .icon-btn, #close-panel { --b: 28px; --bo: 1; --i: 15.2px; --io: 1; }   /* 35 px, icon 19 */
 .head-actions .icon-btn, .proj-actions .icon-btn { --b: 22px; --bo: 1; --i: 15.2px; --io: 1; } /* 27 px, icon 19 */
+#update-all { --b: 22px; --bo: 1; --i: 15.2px; --io: 1; }                    /* 27 px, icon 19: beside the 17px name */
+#update-all.busy > .ic { animation: spin 1s linear infinite; }
 .session-item .s-actions .icon-btn { --b: 22px; --i: 14px; }                       /* 28 px, icon 18 (13.5px titles: even rows) */
 .proj-chat .pc-del { --b: 20px; --bo: 1; --i: 13.6px; --io: 1; }                  /* 25 px, icon 17 */
 .attach-chip .icon-btn { --b: 22px; --bo: 1; --i: 13.6px; --io: 1; }              /* 27 px, icon 17 */

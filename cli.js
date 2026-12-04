@@ -52,7 +52,7 @@ import {
 } from './lib/cli-ui.js';
 
 const rawArgs = process.argv.slice(2);
-const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr']);
+const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'update']);
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
@@ -1605,6 +1605,21 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
 }
 // `comedy rea <file>` and /rea <file>: REA (Reverse Engineer Anything) says what the file or app folder is; an archive
 // or app package also gets its inventory summary. Without an installed REA, the small built-in header check runs.
+// comedy update and /update: the same as the update button beside the name in the app (updateAll in server.js): every
+// plugin fetched again from its source, then REA and every allowed MCP server restarted and listed again. What would
+// download is named and asked first (--yes answers for you; with no one to answer, it is left out).
+async function cliUpdateAll(workspace, ask) {
+  const plan = srv.updatePlan(workspace);
+  if (!plan.plugins.length && !plan.mcp.length && !plan.rea) { console.log('No MCP servers or plugins to update.'); return null; }
+  const downloads = plan.downloads.length ? await ask(`${C.warn}Updating ${plan.downloads.join(', ')} downloads them again from the internet. Download? (y/N): ${C.reset}`) : false;
+  console.log(`${C.dim}Updating ${[plan.rea && 'REA', ...plan.mcp.map((x) => x.name), ...plan.plugins.map((x) => x.name)].filter(Boolean).join(', ')}…${C.reset}`);
+  const r = await srv.updateAll(workspace, { downloads });
+  const line = (kind, x, extra = '') => console.log(`  ${x.ok ? `${C.ok}✓` : `${C.bad}✗`}${C.reset} ${kind} ${C.accentSoft}${x.name}${C.reset}${x.ok ? `${C.dim}${extra}${C.reset}` : ` ${C.dim}(${x.error || 'failed'})${C.reset}`}`);
+  if (r.rea) line('MCP', { name: 'REA', ...r.rea }, `${r.rea.version ? ` ${r.rea.version}` : ''} · ${r.rea.tools} tools`);
+  for (const x of r.mcp) line('MCP', x, `${x.version ? ` ${x.version}` : ''} · ${x.tools} tool${x.tools === 1 ? '' : 's'}`);
+  for (const x of r.plugins) line('plugin', x, x.from && x.version && x.from !== x.version ? ` ${x.from} → ${x.version}` : x.version ? ` ${x.version}` : '');
+  return r;
+}
 // comedy plugin …: the same plugins as Customizations → Plugins (lib/plugins.js). Getting one from Git, GitHub, npm or
 // a link downloads it, so it asks first (--yes answers for you).
 async function cliPlugin(opts, workspace) {
@@ -1952,6 +1967,12 @@ async function main() {
   }
   if (cmd === 'support-bundle') { const r = await srv.supportBundle(); console.log(`Saved ${r.file} (${Math.round(r.size / 1024)} KB): ${r.parts.join(', ')}. Nothing was sent anywhere.`); process.exit(0); }
   if (cmd === 'plugin' || cmd === 'plugins') { await cliPlugin(opts, workspace); srv.stopMcp(); srv.stopRea(); process.exit(process.exitCode || 0); }
+  if (cmd === 'update') {
+    const ask = async (q) => { if (opts.yes) return true; if (!process.stdin.isTTY) { console.log(`${q}${C.dim}(no input to read: no)${C.reset}`); return false; } const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); const ok = await askOn(rl)(q); rl.close(); return ok; };
+    const r = await cliUpdateAll(workspace, ask).catch((e) => { console.error(e.message); process.exitCode = 1; return null; });
+    if (r && [r.rea, ...r.mcp, ...r.plugins].some((x) => x && !x.ok && !x.skipped)) process.exitCode = 1;
+    srv.stopMcp(); srv.stopRea(); process.exit(process.exitCode || 0);
+  }
   if (cmd === 'skills') {
     const cust = srv.discoverCustomizations(workspace);
     console.log(`${C.bold}${C.accent}Markdown Skills (SKILL.md):${C.reset}`);
@@ -2362,6 +2383,8 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
       skillsCount: cust.skills.filter((s) => s.enabled !== false).length,
       reaReady: srv.reaStatus(srv.settings).found,
       mcpCount: cliMcpSummary().length,
+      mcpWaiting: cliMcpServers.filter((x) => x.state === 'needs-ok').length,
+      pluginsCount: srv.pluginReg.enabled().length,
       resumedTitle,
     }));
   };
@@ -2369,7 +2392,7 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
   showBanner(resumed ? (resumed.title || 'Chat') : '');
 
   // Tab: / commands, and @paths in the working folder.
-  const SLASH = ['/help', '/exit', '/clear', '/cost', '/context', '/btw ', '/recap', '/insights', '/mode ', '/perm ', '/effort ', '/resume ', '/sessions', '/rewind', '/diff', '/statusline ', '/vim', '/fast', '/style '];
+  const SLASH = ['/help', '/exit', '/clear', '/cost', '/context', '/btw ', '/recap', '/insights', '/mode ', '/perm ', '/effort ', '/resume ', '/sessions', '/rewind', '/diff', '/statusline ', '/vim', '/fast', '/style ', '/update'];
   const completer = (lineNow) => {
     if (/^\/\S*$/.test(lineNow)) { const hits = SLASH.filter((c) => c.startsWith(lineNow)); return [hits.length ? hits : SLASH, lineNow]; }
     const at = /@([^\s@]*)$/.exec(lineNow);
@@ -2600,6 +2623,13 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
       promptNext(); continue;
     }
     if (line === '/help') { showHelp(); promptNext(); continue; }
+    if (line === '/update') {
+      try {
+        const r = await cliUpdateAll(workspace, (q) => (opts.yes ? Promise.resolve(true) : askConfirm(q)));
+        if (r) { await loadCliRea(); await loadCliMcp(workspace, 2000); }
+      } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
+      promptNext(); continue;
+    }
     if (line.startsWith('/mode ')) { const v = line.slice(6).trim().toLowerCase(); if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(v)) { mode = v; console.log(`Mode -> ${C.accent}${mode}${C.reset}`); } else console.log('Use /mode agent|plan|goal|boost|chat'); promptNext(); continue; }
     if (line.startsWith('/perm ')) { perm = normalizePerm(line.slice(6).trim()); console.log(`Perm -> ${C.accentSoft}${perm === 'all' ? 'turbo' : perm}${C.reset}`); promptNext(); continue; }
     if (line === '/effort' || line.startsWith('/effort ')) {

@@ -2300,6 +2300,57 @@ async function mcpToolList(ws, opts = {}) {
   return mcpTools(settings, ws || '', opts);
 }
 
+// "Update all" (the button beside the name in the sidebar, and `comedy update`): every installed plugin fetched again
+// from where it came from, then REA's tool list and every allowed MCP server (CodeGraph, yours, the project's, the
+// plugins') restarted and listed again. Getting a plugin from Git, GitHub, npm or a link downloads it, and so does a
+// server whose first start fetches its package: updatePlan names them so the app and the CLI ask first, and without
+// downloads: true they are left as they are.
+function updatePlan(ws) {
+  const plugins = pluginReg.list().map((p) => {
+    const k = p.source ? sourceKind(p.source) : null;
+    const can = !!k && (k.kind === 'dir' ? fs.existsSync(k.dir) : k.kind === 'zip' ? fs.existsSync(k.file) : true);
+    return { name: p.name, version: p.version || '', source: p.source || '', canUpdate: can, download: can && !!k.download };
+  });
+  const mcp = listMcpServers(settings, ws || '').filter((x) => x.trusted && !x.disabled).map((x) => ({ name: x.name, source: x.source, download: !!x.downloads && x.state === 'not-connected' }));
+  return { plugins, mcp, rea: reaStatus(settings).found, downloads: [...plugins.filter((p) => p.download).map((p) => p.name), ...mcp.filter((x) => x.download).map((x) => x.name)] };
+}
+let updating = null; // one update at a time: a second click waits for the first
+async function updateAll(ws, { downloads = false } = {}) {
+  if (updating) return updating;
+  updating = (async () => {
+    const plan = updatePlan(ws);
+    const plugins = [];
+    for (const p of plan.plugins) {
+      if (!p.canUpdate) { plugins.push({ name: p.name, ok: false, skipped: true, error: p.source ? 'its source is gone' : 'installed without a source' }); continue; }
+      if (p.download && !downloads) { plugins.push({ name: p.name, ok: false, skipped: true, error: 'needs a download' }); continue; }
+      let got = null;
+      try {
+        got = await fetchSource(p.source);
+        const pv = pluginReg.preview(got.dir);
+        if (pv.name !== p.name) throw new Error(`its source now holds "${pv.name}"`);
+        const was = pluginReg.list().find((x) => x.name === p.name);
+        await pluginReg.install(got.dir, { source: p.source, market: was?.market || '' });
+        if (was?.enabled === false) pluginReg.setEnabled(p.name, false);
+        plugins.push({ name: p.name, ok: true, from: p.version, version: pv.version || '' });
+      } catch (e) { plugins.push({ name: p.name, ok: false, error: e.message }); }
+      finally { await got?.cleanup?.(); }
+    }
+    pluginsChanged();
+    stopMcp(); // every server starts again with its new files and settings
+    let rea = null;
+    if (plan.rea) { stopRea(); const r = await reaToolList(true).catch((e) => ({ found: false, error: e.message, tools: [] })); rea = { ok: r.found && !r.error, version: r.version || '', tools: r.tools.length, error: r.error || '' }; }
+    // Restarted one by one by name (all at once), so a server whose start would download is not started without the OK.
+    const mcp = await Promise.all(plan.mcp.map(async (s) => {
+      if (s.download && !downloads) return { name: s.name, ok: false, skipped: true, error: 'needs a download' };
+      const x = (await mcpTools(settings, ws || '', { refresh: true, wait: 45000, only: s.name }).catch(() => ({ servers: [] }))).servers[0];
+      if (!x) return { name: s.name, ok: false, error: 'not found' };
+      return { name: x.name, ok: !!x.toolDefs?.length, tools: x.toolDefs?.length || 0, version: x.version || '', error: x.toolDefs?.length ? '' : redactKeys(x.error || x.state || '') };
+    }));
+    return { plugins, mcp, rea };
+  })();
+  try { return await updating; } finally { updating = null; }
+}
+
 // A failed tool call in one clear line: a path that does not exist gets the closest files in the working folder
 // (gemma4:e4b looked for lib/calc.js when calc.js was at the top).
 function toolError(toolName, args, e, ws) {
@@ -4261,7 +4312,7 @@ async function handleApi(req, res, url) {
     const id = decodeURIComponent(sm[1]);
     if (!ID_RE.test(id)) return send(res, 400, { error: 'bad id' });
     if (m === 'GET') { const s = await readSession(id); return s ? send(res, 200, s) : send(res, 404, { error: 'not found' }); }
-    if (m === 'PUT') { const s = await readBody(req); s.id = id; await writeSession(s); return send(res, 200, { ok: true }); }
+    if (m === 'PUT') { const s = await readBody(req); s.id = id; await writeSession(s); return send(res, 200, { ok: true, workspace: s.workspace || '', workspaceExists: s.workspace ? fs.existsSync(s.workspace) : true }); }
     if (m === 'DELETE') { await fsp.rm(sessionFile(id), { force: true }); sessionCache.delete(id); await dropCheckpoints(id); dropGuard(id); stopReaFor(id); prWatcher.unwatch(id); previewMgr.stopChat(id); global.electronBrowser?.dropChat?.(id); browserSessions.delete(id); return send(res, 200, { ok: true }); }
   }
 
@@ -4516,6 +4567,9 @@ async function handleApi(req, res, url) {
     return send(res, 200, { id: approvals.issue({ sessionId, tool, args, decision: d, by: ['user', 'grant', 'hook', 'auto', 'cli'].includes(by) ? by : 'user' }) });
   }
   if (p === '/api/approvals' && m === 'GET') return send(res, 200, { approvals: approvals.recent({ sessionId: url.searchParams.get('sessionId') || '', limit: Math.min(500, Number(url.searchParams.get('limit')) || 50) }) });
+  // ---- Update all (updateAll): what it would do (and download), then doing it.
+  if (p === '/api/update-all' && m === 'GET') return send(res, 200, updatePlan(url.searchParams.get('workspace') || ''));
+  if (p === '/api/update-all' && m === 'POST') { const { workspace, downloads } = await readBody(req); return send(res, 200, await updateAll(String(workspace || ''), { downloads: !!downloads })); }
   // ---- Plugins (lib/plugins.js). Getting a plugin from Git, GitHub, npm or a link downloads it: the app asks first.
   if (p === '/api/plugins' && m === 'GET') {
     return send(res, 200, { plugins: pluginReg.list().map(({ parts, ...x }) => ({ ...x, configKeys: Object.keys(pluginConfig(x.name)), parts: parts && { commands: parts.commands.map((c) => c.name), skills: parts.skills, agents: parts.agents, hooks: !!parts.hooksFile, mcpServers: parts.mcpServers.map(([n]) => n), mods: parts.mods.map((x2) => x2.name), evals: parts.evals.length } })), marketplaces: pluginReg.marketplaces() });
@@ -5326,6 +5380,8 @@ export {
   supportBundle,
   pluginReg,
   pluginsChanged,
+  updatePlan,
+  updateAll,
   pluginCommands,
   ROOT,
   APP_VERSION,
