@@ -1613,7 +1613,17 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .gh-modal { display: flex; flex-direction: column; gap: 9.6px; min-width: 0; }
 .gh-head h2 { line-height: normal; }
 .gh-tabs { align-self: flex-start; }
-.gh-auth { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-auth { min-width: 0; white-space: normal; }
+.gh-setup { padding: 12px 14px; gap: 8px; background: var(--panel); }
+.gh-setup-inline { margin: 4px 0; }
+.gh-steps { display: flex; flex-direction: column; gap: 9px; margin: 2px 0; }
+.gh-step { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.gh-step:first-child { padding-top: 2px; border-top: 0; }
+.gh-step-head { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 12.5px; color: var(--text); }
+.gh-step-num { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--raise); border: var(--dp, 1px) solid var(--line-2); font-size: 11px; font-weight: 600; color: var(--text); flex: none; }
+.gh-cmd-row { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 8px; background: var(--code-bg); border: var(--dp, 1px) solid var(--line); }
+.gh-cmd-row code { flex: 1; min-width: 0; font-size: 12px; color: var(--text); overflow-wrap: anywhere; user-select: all; }
+.gh-opt-note { padding-top: 4px; border-top: 1px dashed var(--line); }
 .gh-nav .aux-mini { display: inline-flex; align-items: center; }
 .gh-nav .aux-mini .ic { width: var(--odd-15); height: var(--odd-15); }
 .gh-panel { background: var(--panel); }

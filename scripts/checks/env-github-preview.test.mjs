@@ -12,8 +12,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { assertSafeWslDistro, isWsl, parseWsl, toWslUrl, wslPath, wslInside, decodeWslOutput } from '../../lib/wsl.js';
 import { ENV_TYPES, normalizeEnvironment, parseSshConfig, environmentProcessEnv, findEnvironmentForWorkspace, testEnvironment, runSetupScript } from '../../lib/environments.js';
-import { branches, createBranch, switchBranch, deleteBranch, stashPush, stashList, stashPop, headSha, conflicts, mergeBase, abortMerge } from '../../lib/git.js';
-import { createGitHub } from '../../lib/github.js';
+import { branches, createBranch, switchBranch, deleteBranch, stashPush, stashList, stashPop, headSha, conflicts, mergeBase, abortMerge, isGitHubHttpsUrl, ghGitAuth } from '../../lib/git.js';
+import { createGitHub, ghCredentialHelper, ghGitArgs, ghGitEnv, ghSetupGuide, formatGhSetupGuide } from '../../lib/github.js';
+import { commandAdvice } from '../../lib/shellfix.js';
 import { summarizeChecks, createPrWatcher } from '../../lib/prwatch.js';
 import { loadLaunchConfig, saveLaunchConfig, detectLaunchConfigs, createPreviewManager } from '../../lib/previewmcp.js';
 
@@ -1032,4 +1033,120 @@ test('preview: a managed server starts, serves, logs, is reused and stops cleanl
     manager.stopAll();
     if (port) { try { await waitFor(() => portClosed(port), 5000); } catch { /* gone */ } }
   }
+});
+
+// ---- GitHub CLI default mode, git credential helper & setup tutorial
+test('github: setup tutorial covers Windows winget/full-path commands, macOS/Linux, and optional note', () => {
+  const winMissing = ghSetupGuide({ platform: 'win32', installed: false, authenticated: false });
+  assert.equal(winMissing.steps[0].command, 'winget install --id GitHub.cli');
+  assert.equal(winMissing.steps[1].command, '& "C:\\Program Files\\GitHub CLI\\gh.exe" auth login');
+  assert.equal(winMissing.steps[2].command, '& "C:\\Program Files\\GitHub CLI\\gh.exe" auth setup-git');
+  assert.equal(winMissing.steps[3].command, '& "C:\\Program Files\\GitHub CLI\\gh.exe" auth status');
+  assert.match(formatGhSetupGuide(winMissing), /winget install --id GitHub\.cli/);
+  assert.match(formatGhSetupGuide(winMissing), /optional/i);
+
+  const winInstalledNoAuth = ghSetupGuide({ platform: 'win32', installed: true, authenticated: false, onPath: false, version: '2.106.0' });
+  assert.equal(winInstalledNoAuth.steps.some((s) => s.id === 'install'), false);
+  assert.equal(winInstalledNoAuth.steps[0].command, '& "C:\\Program Files\\GitHub CLI\\gh.exe" auth login');
+
+  const macMissing = ghSetupGuide({ platform: 'darwin', installed: false, authenticated: false });
+  assert.equal(macMissing.steps[0].command, 'brew install gh');
+  assert.equal(macMissing.steps[1].command, 'gh auth login');
+
+  const linuxMissing = ghSetupGuide({ platform: 'linux', installed: false, authenticated: false });
+  assert.equal(linuxMissing.steps[0].command, 'sudo apt install gh');
+});
+
+test('github: ghCredentialHelper, ghGitArgs and ghGitEnv format spaces safely and preserve existing GIT_CONFIG_COUNT', () => {
+  const winBin = 'C:\\Program Files\\GitHub CLI\\gh.exe';
+  assert.equal(ghCredentialHelper(winBin), '!"C:/Program Files/GitHub CLI/gh.exe" auth git-credential');
+  assert.equal(ghCredentialHelper('gh'), '!gh auth git-credential');
+  assert.deepEqual(ghGitArgs(winBin), [
+    '-c', 'credential.https://github.com.helper=',
+    '-c', 'credential.https://github.com.helper=!"C:/Program Files/GitHub CLI/gh.exe" auth git-credential',
+  ]);
+  const env = ghGitEnv({ Path: 'C:\\Windows', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'a.b', GIT_CONFIG_VALUE_0: '1' }, winBin);
+  assert.equal(env.GIT_CONFIG_COUNT, '3');
+  assert.equal(env.GIT_CONFIG_KEY_1, 'credential.https://github.com.helper');
+  assert.equal(env.GIT_CONFIG_VALUE_1, '');
+  assert.equal(env.GIT_CONFIG_KEY_2, 'credential.https://github.com.helper');
+  assert.equal(env.GIT_CONFIG_VALUE_2, '!"C:/Program Files/GitHub CLI/gh.exe" auth git-credential');
+  if (WIN) assert.match(env.Path, /GitHub CLI/);
+});
+
+test('github: useCli requires gh by default, gives tutorial when missing, and falls back to PAT when turned off', async () => {
+  let useCli = true;
+  let ghState = { installed: false, authenticated: false, token: '', version: '', bin: '', onPath: false };
+  const calls = mockGitHub([
+    { method: 'GET', path: '/repos/o/r/pulls', reply: () => [] },
+    { method: 'GET', path: '/user', reply: () => ({ login: 'alice' }) },
+  ]);
+  const gh = createGitHub(async () => 'pat_123', {
+    useCli: () => useCli,
+    probe: async () => ghState,
+    platform: 'win32',
+  });
+
+  // 1) Default (useCli=true) and gh missing -> authStatus stays quiet, API call rejects with tutorial
+  const st0 = await gh.authStatus();
+  assert.equal(st0.useCli, true);
+  assert.equal(st0.cliRequired, true);
+  assert.equal(st0.authenticated, false);
+  await assert.rejects(
+    () => gh.list(rp),
+    (err) => err.code === 'GH_CLI_SETUP_REQUIRED' && /winget install --id GitHub\.cli/.test(err.message) && err.ghSetup?.steps?.[1]?.command === '& "C:\\Program Files\\GitHub CLI\\gh.exe" auth login',
+  );
+
+  // 2) Signed in via gh -> uses gh token (not PAT)
+  ghState = { installed: true, authenticated: true, token: 'gh_tok_999', version: '2.106.0', bin: 'C:\\Program Files\\GitHub CLI\\gh.exe', onPath: true };
+  const st1 = await gh.authStatus();
+  assert.equal(st1.authenticated, true);
+  assert.equal(st1.source, 'gh');
+  assert.equal(st1.login, 'alice');
+  assert.equal(st1.cliRequired, false);
+  await gh.list(rp);
+  assert.equal(calls.at(-1).headers.authorization, 'Bearer gh_tok_999');
+
+  // 3) Turned off (optional) with gh missing -> falls back to Settings PAT cleanly
+  useCli = false;
+  ghState = { installed: false, authenticated: false, token: '', version: '', bin: '', onPath: false };
+  const st2 = await gh.authStatus();
+  assert.equal(st2.useCli, false);
+  assert.equal(st2.cliRequired, false);
+  assert.equal(st2.authenticated, true);
+  assert.equal(st2.source, 'pat');
+  await gh.list(rp);
+  assert.equal(calls.at(-1).headers.authorization, 'Bearer pat_123');
+});
+
+test('git: ghGitAuth enforces gh by default on GitHub HTTPS remotes, skips non-GitHub/SSH, and respects optional opt-out', async () => {
+  assert.equal(isGitHubHttpsUrl('https://github.com/o/r.git'), true);
+  assert.equal(isGitHubHttpsUrl('git@github.com:o/r.git'), false);
+  assert.equal(isGitHubHttpsUrl('https://gitlab.com/o/r.git'), false);
+
+  const missingProbe = async () => ({ installed: false, authenticated: false, token: '', bin: '' });
+  const readyProbe = async () => ({ installed: true, authenticated: true, token: 'tok', bin: 'C:\\Program Files\\GitHub CLI\\gh.exe' });
+
+  await assert.rejects(
+    () => ghGitAuth('', { useGhCli: true, url: 'https://github.com/o/r.git', probe: missingProbe, platform: 'win32' }),
+    (err) => err.code === 'GH_CLI_SETUP_REQUIRED' && /winget install --id GitHub\.cli/.test(err.message),
+  );
+  const ok = await ghGitAuth('', { useGhCli: true, url: 'https://github.com/o/r.git', probe: readyProbe, platform: 'win32' });
+  assert.equal(ok.prefixArgs.length, 4);
+  assert.match(ok.prefixArgs[3], /auth git-credential$/);
+
+  assert.deepEqual((await ghGitAuth('', { useGhCli: false, url: 'https://github.com/o/r.git', probe: missingProbe })).prefixArgs, []);
+  assert.deepEqual((await ghGitAuth('', { useGhCli: true, url: 'git@github.com:o/r.git', probe: missingProbe })).prefixArgs, []);
+  assert.deepEqual((await ghGitAuth('', { useGhCli: true, url: 'https://gitlab.com/o/r.git', probe: missingProbe })).prefixArgs, []);
+});
+
+test('shellfix: commandAdvice gives GitHub CLI tutorial when gh is missing or GitHub auth fails', () => {
+  const miss = commandAdvice("gh : The term 'gh' is not recognized as the name of a cmdlet", tmp);
+  assert.match(miss, /GitHub CLI/i);
+  assert.match(miss, /auth login/);
+  assert.match(miss, /optional/i);
+
+  const unauth = commandAdvice("fatal: could not read Username for 'https://github.com': terminal prompts disabled", tmp);
+  assert.match(unauth, /auth login/);
+  assert.match(unauth, /auth setup-git/);
 });

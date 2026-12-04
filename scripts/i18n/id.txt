@@ -2436,3 +2436,46 @@
 2449	Dihentikan
 2450	Tidak ada baris yang cocok.
 2451	Belum ada output.
+2452	Instal GitHub CLI di PowerShell
+2453	Instal GitHub CLI dengan Homebrew
+2454	Instal GitHub CLI
+2455	Setujui prompt installer Windows jika muncul, atau unduh dari cli.github.com.
+2456	Atau unduh installer dari cli.github.com.
+2457	Gunakan manajer paket Anda (apt, dnf, pacman) atau lihat cli.github.com.
+2458	Masuk ke akun GitHub Anda
+2459	Memakai path lengkap langsung berfungsi tanpa restart PowerShell. Pilih GitHub.com → HTTPS → Yes → Login with a web browser.
+2460	Pilih GitHub.com → HTTPS → Yes (autentikasi Git) → Login with a web browser.
+2461	Hubungkan Git untuk git push dan git pull
+2462	Membuat git push dan git pull otomatis memakai login GitHub CLI Anda. Lewati jika tadi memilih Yes saat login.
+2463	Verifikasi login
+2464	Setelah akun GitHub Anda muncul, klik Cek ulang di bawah.
+2465	GitHub CLI (gh) siap digunakan
+2466	Masuk ke GitHub CLI (gh)
+2467	Siapkan GitHub CLI (gh)
+2468	GitHub CLI ({0}) sudah terpasang dan masuk.
+2469	GitHub CLI ({0}) sudah terpasang di PC ini, tetapi Anda belum masuk.
+2470	Comedy Harness memakai GitHub CLI secara default agar alat GitHub dan git push/pull berjalan tanpa kata sandi atau token tambahan.
+2471	Salin perintah
+2472	Cek ulang
+2473	Gunakan tanpa GitHub CLI
+2474	GitHub CLI bersifat opsional. Matikan di sini atau di Pengaturan → Model & kunci untuk memakai Personal Access Token atau kredensial Git sendiri.
+2475	Disalin.
+2476	Penyiapan GitHub CLI
+2477	GitHub CLI sudah terpasang, tetapi belum masuk.
+2478	GitHub CLI masih belum terdeteksi.
+2479	GitHub CLI sekarang opsional. Anda bisa memakai token atau kredensial Git sendiri.
+2480	Gunakan GitHub CLI
+2481	GitHub CLI (gh) belum disiapkan.
+2482	Panduan penyiapan…
+2483	GitHub CLI dimatikan. Token tersimpan aman di PC ini, atau aktifkan kembali GitHub CLI.
+2484	Gunakan GitHub CLI (gh) secara default
+2485	Disarankan — cukup masuk sekali untuk pull request, issue, Actions, dan git push/pull. Matikan untuk memakai Personal Access Token atau kredensial Git sendiri.
+2486	Memeriksa GitHub CLI…
+2487	Token GitHub: tersimpan ({0})
+2488	GitHub Personal Access Token (opsional)
+2489	Digunakan saat GitHub CLI mati (atau kosongkan untuk repo publik dan kredensial Git sendiri).
+2490	Hapus token GitHub
+2491	Token GitHub dihapus
+2492	Tidak dapat memeriksa GitHub CLI.
+2493	GitHub CLI (gh) belum terpasang.
+2494	Panduan penyiapan GitHub CLI…

@@ -2439,3 +2439,46 @@
 2449	已停止
 2450	没有匹配的行。
 2451	暂无输出。
+2452	在 PowerShell 中安装 GitHub CLI
+2453	使用 Homebrew 安装 GitHub CLI
+2454	安装 GitHub CLI
+2455	批准 Windows 安装提示，或从 cli.github.com 下载。
+2456	或从 cli.github.com 下载安装程序。
+2457	使用您的包管理器（apt、dnf、pacman）或查看 cli.github.com。
+2458	登录您的 GitHub 账号
+2459	使用完整路径无需重启 PowerShell 即可立即生效。依次选择 GitHub.com → HTTPS → Yes → Login with a web browser。
+2460	依次选择 GitHub.com → HTTPS → Yes（为 Git 认证）→ Login with a web browser。
+2461	连接 Git 以用于 git push 和 git pull
+2462	让 git push 和 git pull 自动使用您的 GitHub CLI 登录。如果登录时已选择 Yes 可跳过。
+2463	验证登录
+2464	显示您的 GitHub 账号后，点击下方的“重新检查”。
+2465	GitHub CLI (gh) 已就绪
+2466	登录 GitHub CLI (gh)
+2467	设置 GitHub CLI (gh)
+2468	GitHub CLI ({0}) 已安装并登录。
+2469	此电脑已安装 GitHub CLI ({0})，但尚未登录。
+2470	Comedy Harness 默认使用 GitHub CLI，让您无需额外密码或令牌即可使用 GitHub 工具及 git push/pull。
+2471	复制命令
+2472	重新检查
+2473	不使用 GitHub CLI
+2474	GitHub CLI 是可选的。可在此处或“设置 → 模型与密钥”中关闭，以改用个人访问令牌或 Git 自身凭据。
+2475	已复制。
+2476	GitHub CLI 设置
+2477	GitHub CLI 已安装，但尚未登录。
+2478	仍未检测到 GitHub CLI。
+2479	现在 GitHub CLI 为可选项。您可以使用令牌或 Git 自身凭据。
+2480	使用 GitHub CLI
+2481	尚未设置 GitHub CLI (gh)。
+2482	设置指南…
+2483	已关闭 GitHub CLI。令牌会加密保存在此电脑上，您也可以重新开启 GitHub CLI。
+2484	默认使用 GitHub CLI (gh)
+2485	推荐 — 登录一次即可用于拉取请求、议题、Actions 以及 git push/pull。关闭后可改用个人访问令牌或 Git 自身凭据。
+2486	正在检查 GitHub CLI…
+2487	GitHub 令牌：已保存 ({0})
+2488	GitHub 个人访问令牌（可选）
+2489	关闭 GitHub CLI 时使用（如仅访问公开仓库或使用 Git 自身凭据可留空）。
+2490	移除 GitHub 令牌
+2491	已移除 GitHub 令牌
+2492	无法检查 GitHub CLI。
+2493	尚未安装 GitHub CLI (gh)。
+2494	GitHub CLI 设置指南…

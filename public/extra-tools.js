@@ -7,7 +7,7 @@ export const EXTRA_TOOL_DEFS = [
   // ---- GitHub tools
   {
     name: 'github_prs',
-    description: 'Work with GitHub pull requests for this repository (uses Settings token, GITHUB_TOKEN, or signed-in gh CLI). Actions: status, list, for_branch, get, create, update, merge, auto_merge, comment, review, inline_comment, resolve_thread, checkout.',
+    description: 'Work with GitHub pull requests for this repository (uses GitHub CLI `gh` by default, with a guided setup tutorial if not signed in; optional in Settings to fall back to a Settings token or GITHUB_TOKEN). Actions: status, list, for_branch, get, create, update, merge, auto_merge, comment, review, inline_comment, resolve_thread, checkout.',
     parameters: {
       type: 'object',
       properties: {

@@ -30,7 +30,7 @@ import { classifyCall } from '/classify.js';
 import { quickAsk, quickMath } from '/quickask.js';
 import { createMods, chatView, callView } from '/mods.js';
 import { Term, ansiToHtml } from '/term.js';
-import { renderGit, openGitHubModal } from '/gitpane.js';
+import { renderGit, openGitHubModal, openGhSetupModal } from '/gitpane.js';
 import { openEnvironmentsModal, openDoctorModal } from '/envpane.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
 import { estimateTokens, resultBudget, fitText, planCompaction, stepCrumbs, SUMMARY_PROMPT, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort } from '/context.js';
@@ -1087,6 +1087,7 @@ function envCtx(s) {
       return p || null;
     },
     ...(s ? { applyEnvironment: (env) => applyEnvironmentToChat(s, env) } : {}),
+    openGhSetup: (guide, onDone) => openGhSetupModal(gitCtx(s), guide, { onDone }),
   };
 }
 function attachTextToComposer(name, text) {
@@ -6734,7 +6735,7 @@ function formDialog(title, fields, okText = 'Save') {
 // Settings each tab's "Reset to defaults" puts back. Saved API keys are kept; "Remove" clears one.
 const RESETTABLE = {
   general: ['defaultWorkspace', 'instructions', 'autoTitle', 'showConfidence', 'jokes', 'webSearch', 'notify'],
-  models: ['providerUrls', 'extraModels', 'ollamaUrl', 'contextLength'],
+  models: ['providerUrls', 'extraModels', 'ollamaUrl', 'contextLength', 'githubUseCli'],
 };
 let settingsProvider = null; // provider shown in the Models & keys form
 function providerFormHtml(st) {
@@ -6765,6 +6766,15 @@ function providerFormHtml(st) {
     <div class="field" style="margin-top:18px"><label>Web search keys <span class="muted">(optional)</span></label>
       <div class="field-row"><input type="password" id="s-tavily" placeholder="${st.searchKeyHints?.tavily ? `Tavily: saved (${esc(st.searchKeyHints.tavily)})` : 'Tavily API key'}" autocomplete="off"><input type="password" id="s-brave" placeholder="${st.searchKeyHints?.brave ? `Brave Search: saved (${esc(st.searchKeyHints.brave)})` : 'Brave Search API key'}" autocomplete="off"></div>
       <div class="help">Web search works without a key (DuckDuckGo, then Wikipedia). A key gives better results, and helps where DuckDuckGo is blocked. Free tiers at tavily.com and brave.com/search/api.${st.searchKeyHints?.tavily || st.searchKeyHints?.brave ? ' <a href="#" id="s-search-clear">Remove search keys</a>' : ''}</div></div>
+    <div class="field" style="margin-top:18px"><label>GitHub</label>
+      <label class="check" style="margin:2px 0 6px"><input type="checkbox" id="s-gh-cli" ${st.githubUseCli !== false ? 'checked' : ''}> <span>${esc(T('Use GitHub CLI (gh) by default'))} <span class="muted">${esc(T('(optional)'))}</span></span></label>
+      <div class="help">${esc(T('Recommended — signs in once for pull requests, issues, Actions, and git push/pull. Turn off to use a Personal Access Token or Git’s own credentials instead.'))}</div>
+      <div class="aux-actions" id="s-gh-actions" style="margin:6px 0 4px;align-items:center"><span class="muted" style="font-size:12px;flex:1" id="s-gh-status">${esc(T('Checking GitHub CLI…'))}</span><button type="button" class="btn small" id="s-gh-guide">${esc(T('Setup guide…'))}</button><button type="button" class="btn small" id="s-gh-recheck">${esc(T('Re-check'))}</button></div>
+      <div id="s-gh-pat-wrap" style="margin-top:8px${st.githubUseCli !== false ? ';display:none' : ''}">
+        <input type="password" id="s-gh-token" placeholder="${st.searchKeyHints?.github ? esc(T('GitHub token: saved ({0})', st.searchKeyHints.github)) : esc(T('GitHub Personal Access Token (optional)'))}" autocomplete="off">
+        <div class="help">${esc(T('Used when GitHub CLI is off (or leave empty for public repos and Git’s own credentials).'))}${st.searchKeyHints?.github ? ` <a href="#" id="s-gh-clear">${esc(T('Remove GitHub token'))}</a>` : ''}</div>
+      </div>
+    </div>
     <div class="field" style="margin-top:18px"><label>Ollama URL</label><input type="url" id="s-ollama" value="${esc(st.ollamaUrl)}"></div>
     ${ctxFieldHtml(st)}`;
 }
@@ -7196,6 +7206,7 @@ function openSettings(tab = 'general') {
       };
       const clearSearch = $('#s-search-clear', el);
       if (clearSearch) clearSearch.onclick = async (e) => { e.preventDefault(); await putSettings({ searchKeys: { tavily: '', brave: '' } }); openSettings('models'); toast('Search keys removed'); };
+      mountGitHubSettings(el);
       el.querySelectorAll('[data-prov] [data-pv]').forEach((b) => b.onclick = async () => {
         const id = b.closest('[data-prov]').dataset.prov;
         if (b.dataset.pv === 'edit') { settingsProvider = id; openSettings('models'); return; }
@@ -7228,8 +7239,10 @@ async function saveSettingsFrom(el, tab, quiet = false) {
     if (ollamaUrl !== state.settings.ollamaUrl) patch.ollamaUrl = ollamaUrl;
     const ctx = v('s-ctx'); // a stop index; only a moved slider changes the saved number
     if (ctx && ctx.value !== ctx.dataset.start) { const contextLength = CTX_STOPS[Number(ctx.value)]; if (contextLength && contextLength !== state.settings.contextLength) patch.contextLength = contextLength; }
-    const sk = Object.fromEntries([['tavily', v('s-tavily').value.trim()], ['brave', v('s-brave').value.trim()]].filter(([, k]) => k));
+    const sk = Object.fromEntries([['tavily', v('s-tavily').value.trim()], ['brave', v('s-brave').value.trim()], ['github', v('s-gh-token')?.value.trim() || '']].filter(([, k]) => k));
     if (Object.keys(sk).length) patch.searchKeys = sk;
+    const ghCliEl = v('s-gh-cli');
+    if (ghCliEl && ghCliEl.checked !== (state.settings.githubUseCli !== false)) patch.githubUseCli = ghCliEl.checked;
     if (providerPatch(el)) await saveProvider(el);
   }
   if (tab === 'permissions') {
@@ -7248,6 +7261,43 @@ async function saveSettingsFrom(el, tab, quiet = false) {
   if (tab === 'models') await loadModels();
   renderAll();
   if (!quiet) toast('Settings saved');
+}
+
+// Settings → Models & keys: GitHub CLI status, setup tutorial launcher, and optional fallback PAT toggle.
+function mountGitHubSettings(el) {
+  const statusEl = $('#s-gh-status', el);
+  const cliBox = $('#s-gh-cli', el);
+  const patWrap = $('#s-gh-pat-wrap', el);
+  const guideBtn = $('#s-gh-guide', el);
+  const recheckBtn = $('#s-gh-recheck', el);
+  const clearGh = $('#s-gh-clear', el);
+  if (!statusEl) return;
+  let lastAuth = null;
+  const syncPatVis = () => { if (patWrap && cliBox) patWrap.style.display = cliBox.checked ? 'none' : ''; };
+  if (cliBox) cliBox.onchange = syncPatVis;
+  if (clearGh) clearGh.onclick = async (e) => { e.preventDefault(); await putSettings({ searchKeys: { github: '' } }); openSettings('models'); toast(T('GitHub token removed')); };
+  const refresh = async (force = false) => {
+    statusEl.textContent = T('Checking GitHub CLI…');
+    const r = await api(`/api/github/status${force ? '?refresh=1' : ''}`).catch((e) => ({ error: e.message }));
+    if (!statusEl.isConnected) return;
+    if (r?.error || !r?.auth) { statusEl.textContent = r?.error || T('Could not check GitHub CLI.'); return; }
+    const a = r.auth; lastAuth = a;
+    if (a.ghAuthenticated) {
+      statusEl.textContent = a.login
+        ? T('Signed in as {0} via gh CLI', `@${a.login}`) + (a.ghVersion ? ` (gh ${a.ghVersion})` : '')
+        : T('Signed in via gh CLI') + (a.ghVersion ? ` (gh ${a.ghVersion})` : '');
+    } else if (a.ghInstalled) {
+      statusEl.textContent = T('GitHub CLI is installed, not signed in yet.') + (a.ghVersion ? ` (gh ${a.ghVersion})` : '');
+    } else {
+      statusEl.textContent = T('GitHub CLI (gh) is not installed yet.');
+    }
+  };
+  if (recheckBtn) recheckBtn.onclick = () => refresh(true);
+  if (guideBtn) guideBtn.onclick = async () => {
+    await saveSettingsFrom(el, 'models', true);
+    openGhSetupModal(gitCtx(state.current), lastAuth?.setupGuide || null, { onDone: () => openSettings('models') });
+  };
+  refresh(false);
 }
 
 // Settings → Permissions: the operating system sandbox (lib/sandbox.js): its state, setting up the Windows user (the

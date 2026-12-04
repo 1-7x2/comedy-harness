@@ -226,7 +226,18 @@ export async function renderGit(box, ctx) {
       <div class="aux-actions"><button class="aux-mini" id="g-ai" ${staged.length ? '' : 'disabled'}>${esc(T('Write with AI'))}</button><button class="aux-mini primary" id="g-commit" ${staged.length ? '' : 'disabled'}>${esc(T('Commit ({0})', staged.length))}</button><button class="aux-mini" id="g-commit-push" ${staged.length ? '' : 'disabled'}>${esc(T('Commit & Push'))}</button></div></div>
     <details class="g-log"><summary class="group-label" style="cursor:pointer">${esc(T('Recent commits'))}</summary><div id="g-log-list" class="muted" style="font-size:12px">…</div></details>`;
   const refresh = () => ctx.rerender();
-  const act = async (fn, ok) => { try { const r = await fn(); if (r?.error) throw new Error(r.error); if (ok) ctx.toast(ok); } catch (e) { ctx.toast(e.message, true); } refresh(); };
+  const act = async (fn, ok) => {
+    try {
+      const r = await fn();
+      if (r?.code === 'GH_CLI_SETUP_REQUIRED') {
+        openGhSetupModal(ctx, r.ghSetup || null, { onDone: () => refresh() });
+        return;
+      }
+      if (r?.error) throw new Error(r.error);
+      if (ok) ctx.toast(ok);
+    } catch (e) { ctx.toast(e.message, true); }
+    refresh();
+  };
   const pushConfirmed = async () => ctx.confirmDialog(T('Push {0}?', st.branch), T('Your commits on {0} go to the remote repository, where others can see them.', st.branch), T('Push'));
   box.querySelector('#g-sbs').onchange = (e) => { u.sbs = e.target.checked; refresh(); };
   box.querySelector('#g-msg').oninput = (e) => { u.msg = e.target.value; };
@@ -530,10 +541,165 @@ function ghRender(ctx, s, force = false) {
 }
 const wireBack = (ctx, s, body, before) => { const b = body.querySelector('[data-back]'); if (b) b.onclick = () => { before?.(); s.view = null; s.panel = null; s.panelText = ''; ghRender(ctx, s); }; };
 
-// Who you are on GitHub, at the bottom of the window (and a token box when nobody is signed in).
+// ---- GitHub CLI setup tutorial (shown by default when `gh` is not installed or signed in; optional to turn off)
+function ghStepCopy(T, step, platform) {
+  const win = platform === 'win32';
+  const mac = platform === 'darwin';
+  if (step.id === 'install') {
+    return {
+      title: win ? T('Install GitHub CLI in PowerShell') : mac ? T('Install GitHub CLI with Homebrew') : T('Install GitHub CLI'),
+      note: win ? T('Accept any Windows installer prompt, or download from cli.github.com.') : mac ? T('Or download the installer from cli.github.com.') : T('Use your package manager (apt, dnf, pacman) or see cli.github.com.'),
+    };
+  }
+  if (step.id === 'login') {
+    return {
+      title: T('Sign in to your GitHub account'),
+      note: win
+        ? T('Using the full path works right away without restarting PowerShell. Choose GitHub.com → HTTPS → Yes → Login with a web browser.')
+        : T('Choose GitHub.com → HTTPS → Yes (authenticate Git) → Login with a web browser.'),
+    };
+  }
+  if (step.id === 'setup-git') {
+    return {
+      title: T('Connect Git for git push and git pull'),
+      note: T('Makes git push and git pull use your GitHub CLI login automatically. Skip if you chose Yes during sign-in.'),
+    };
+  }
+  if (step.id === 'verify') {
+    return {
+      title: T('Verify sign-in'),
+      note: T('Once it shows your GitHub account, click Re-check below.'),
+    };
+  }
+  return { title: step.title || '', note: step.note || '' };
+}
+
+function ghSetupCardHtml(ctx, guide, { compact = false } = {}) {
+  const { esc, T } = ctx;
+  const g = guide || { platform: 'win32', installed: false, authenticated: false, steps: [] };
+  const ready = !!g.authenticated;
+  const heading = ready ? T('GitHub CLI (gh) is ready') : g.installed ? T('Sign in to GitHub CLI (gh)') : T('Set up GitHub CLI (gh)');
+  const sub = ready
+    ? T('GitHub CLI ({0}) is installed and signed in.', g.version ? `gh ${g.version}` : 'gh')
+    : g.installed
+      ? T('GitHub CLI ({0}) is installed on this PC, but you are not signed in yet.', g.version ? `gh ${g.version}` : 'gh')
+      : T('Comedy Harness uses GitHub CLI by default so GitHub tools and git push/pull work without extra passwords or tokens.');
+  const steps = (g.steps || []).map((st, i) => {
+    const copy = ghStepCopy(T, st, g.platform);
+    return `<div class="gh-step">
+      <div class="gh-step-head"><span class="gh-step-num">${i + 1}</span><span>${esc(copy.title)}</span></div>
+      <div class="gh-cmd-row"><code class="mono notranslate">${esc(st.command)}</code><button type="button" class="aux-mini" data-ghcopy="${i}" title="${esc(T('Copy command'))}">${ic('copy')}${esc(T('Copy'))}</button></div>
+      ${copy.note ? `<div class="muted" style="font-size:11.5px;margin-top:3px">${esc(copy.note)}</div>` : ''}
+    </div>`;
+  }).join('');
+  return `<div class="aux-card gh-setup${compact ? ' gh-setup-inline' : ''}">
+    <div class="aux-card-head" style="justify-content:flex-start;gap:7px">${toneIcon(ready ? 'ok' : 'wait', ic(ready ? 'circle-check' : 'terminal', 15))}<span>${esc(heading)}</span></div>
+    <div class="muted" style="font-size:12.5px">${esc(sub)}</div>
+    ${ready ? '' : `<div class="gh-steps">${steps}</div>`}
+    <div class="aux-actions" style="margin-top:4px;align-items:center">
+      <button type="button" class="btn small primary" data-ghs="recheck" style="display:inline-flex;align-items:center;gap:5px">${ic('refresh')}${esc(T('Re-check'))}</button>
+      ${ready ? '' : `<button type="button" class="btn small" data-ghs="disable">${esc(T('Use without GitHub CLI'))}</button>`}
+    </div>
+    ${ready ? '' : `<div class="muted gh-opt-note" style="font-size:11.5px">${esc(T('GitHub CLI is optional. Turn it off here or in Settings → Models & keys to use a Personal Access Token or Git’s own credentials instead.'))}</div>`}
+  </div>`;
+}
+
+function wireGhSetupCard(el, ctx, guide, { onRecheck, onDisable }) {
+  const { T } = ctx;
+  const steps = guide?.steps || [];
+  el.querySelectorAll('[data-ghcopy]').forEach((b) => {
+    b.onclick = async () => {
+      const cmd = steps[Number(b.dataset.ghcopy)]?.command || '';
+      if (!cmd) return;
+      ctx.toast((await copyText(cmd)) ? T('Copied.') : T('Could not copy.'), false);
+    };
+  });
+  const rc = el.querySelector('[data-ghs=recheck]');
+  if (rc) rc.onclick = () => onRecheck?.(rc);
+  const dis = el.querySelector('[data-ghs=disable]');
+  if (dis) dis.onclick = () => onDisable?.(dis);
+}
+
+export async function openGhSetupModal(ctx, initialGuide = null, { onDone } = {}) {
+  const { esc, T } = ctx;
+  let guide = initialGuide;
+  let auth = null;
+  const load = async (refresh = false) => {
+    const r = await ctx.api(`/api/github/status${refresh ? '?refresh=1' : ''}`).catch((e) => ({ error: e.message }));
+    if (r?.auth) { auth = r.auth; guide = r.auth.setupGuide || guide; }
+    return r;
+  };
+  const render = () => {
+    ctx.openModal(`<div class="gh-modal">
+      <div class="gh-head" style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 style="margin:0">${esc(T('GitHub CLI setup'))}</h2></div>
+      <div id="gh-setup-slot">${guide ? ghSetupCardHtml(ctx, guide) : loadingHtml(ctx)}</div>
+      <div class="modal-actions"><button type="button" class="btn" data-ghs="close">${esc(T('Close'))}</button></div>
+    </div>`, (el) => {
+      el.classList.add('wide');
+      el.querySelector('[data-ghs=close]').onclick = () => { ctx.closeModal(); onDone?.(auth); };
+      if (!guide) return;
+      wireGhSetupCard(el, ctx, guide, {
+        onRecheck: async (btn) => {
+          btn.disabled = true;
+          const r = await load(true);
+          if (r?.auth?.ghAuthenticated) {
+            ctx.toast(r.auth.login ? T('Signed in as {0} via gh CLI', `@${r.auth.login}`) : T('Signed in via gh CLI'));
+            ctx.closeModal();
+            onDone?.(r.auth);
+            return;
+          }
+          ctx.toast(r?.auth?.ghInstalled ? T('GitHub CLI is installed, not signed in yet.') : T('GitHub CLI is still not detected yet.'), true);
+          render();
+        },
+        onDisable: async () => {
+          try { await ctx.putSettings({ githubUseCli: false }); } catch (e) { ctx.toast(e.message, true); return; }
+          ctx.toast(T('GitHub CLI is now optional. You can use a token or Git’s own credentials.'));
+          ctx.closeModal();
+          onDone?.({ ...(auth || {}), useCli: false, cliRequired: false });
+        },
+      });
+    });
+  };
+  render();
+  if (!guide) {
+    await load(false);
+    if (document.querySelector('#gh-setup-slot')) render();
+  }
+}
+
+function renderGhError(ctx, s, container, r) {
+  if (r?.code === 'GH_CLI_SETUP_REQUIRED' && r?.ghSetup) {
+    container.innerHTML = ghSetupCardHtml(ctx, r.ghSetup, { compact: true });
+    wireGhSetupCard(container, ctx, r.ghSetup, {
+      onRecheck: async (btn) => {
+        btn.disabled = true;
+        s.cache.clear();
+        await ghAuth(ctx, s, true);
+        if (s.auth?.auth?.ghAuthenticated) {
+          ctx.toast(s.auth.auth.login ? ctx.T('Signed in as {0} via gh CLI', `@${s.auth.auth.login}`) : ctx.T('Signed in via gh CLI'));
+          ghRender(ctx, s, true);
+        } else {
+          ctx.toast(s.auth?.auth?.ghInstalled ? ctx.T('GitHub CLI is installed, not signed in yet.') : ctx.T('GitHub CLI is still not detected yet.'), true);
+          btn.disabled = false;
+        }
+      },
+      onDisable: async () => {
+        try { await ctx.putSettings({ githubUseCli: false }); } catch (e) { ctx.toast(e.message, true); return; }
+        ctx.toast(ctx.T('GitHub CLI is now optional. You can use a token or Git’s own credentials.'));
+        s.cache.clear();
+        await ghAuth(ctx, s, true);
+        ghRender(ctx, s, true);
+      },
+    });
+    return;
+  }
+  container.innerHTML = errHtml(ctx.esc, r?.error || '');
+}
+
+// Who you are on GitHub, at the bottom of the window (and a setup guide or token box when nobody is signed in).
 async function ghAuth(ctx, s, force = false) {
   const { esc, T } = ctx;
-  if (!s.auth || force) s.auth = await gget(ctx, 'github-status');
+  if (!s.auth || force) s.auth = await gget(ctx, 'github-status', force ? { refresh: '1' } : {});
   const box = document.querySelector('#gh-auth'); if (!box) return;
   const r = s.auth || {}; const a = r.auth || {};
   if (r.branch) s.branch = r.branch;
@@ -542,14 +708,34 @@ async function ghAuth(ctx, s, force = false) {
   if (r.error) { box.innerHTML = `<span class="notranslate">${esc(r.error)}</span>`; return; }
   if (a.authenticated) {
     const text = a.source === 'gh' ? (who ? fill(esc, T('Signed in as {0} via gh CLI', MARK(0)), who) : esc(T('Signed in via gh CLI'))) : (who ? fill(esc, T('Signed in as {0} via token', MARK(0)), who) : esc(T('Signed in via token')));
-    box.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px">${toneIcon('ok')}<span>${text}</span></span>`;
+    box.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap">${toneIcon('ok')}<span>${text}</span>${!a.useCli ? `<button type="button" class="aux-mini" data-ghx="use-cli">${esc(T('Use GitHub CLI'))}</button>` : ''}</span>`;
+    const uc = box.querySelector('[data-ghx=use-cli]');
+    if (uc) uc.onclick = async () => {
+      try { await ctx.putSettings({ githubUseCli: true }); } catch (e) { ctx.toast(e.message, true); return; }
+      s.cache.clear(); ghAuth(ctx, s, true); ghRender(ctx, s, true);
+    };
     return;
   }
-  box.innerHTML = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span>${esc(T('Not signed in to GitHub.'))}</span><div class="field" style="margin:0;flex:1 1 180px"><input type="password" id="gh-token" class="notranslate" placeholder="github_pat_…" aria-label="${esc(T('GitHub token'))}" autocomplete="off"></div><button type="button" class="btn small" data-ghx="token">${esc(T('Save token'))}</button></div>
-    <div style="font-size:11.5px;margin-top:3px">${esc(a.ghInstalled ? T('Or run “gh auth login” in a terminal. A token stays sealed on this PC.') : T('Or install the GitHub CLI and run “gh auth login”. A token stays sealed on this PC.'))}</div>`;
+  if (a.cliRequired) {
+    box.innerHTML = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span>${esc(a.ghInstalled ? T('GitHub CLI is installed, not signed in yet.') : T('GitHub CLI (gh) is not set up yet.'))}</span><button type="button" class="aux-mini primary" data-ghx="guide">${esc(T('Setup guide…'))}</button><button type="button" class="aux-mini" data-ghx="recheck">${esc(T('Re-check'))}</button><button type="button" class="aux-mini" data-ghx="no-cli">${esc(T('Use without GitHub CLI'))}</button></div>`;
+    box.querySelector('[data-ghx=guide]').onclick = () => openGhSetupModal(ctx, a.setupGuide || null, { onDone: () => { s.cache.clear(); s.auth = null; ghMount(ctx, s); } });
+    box.querySelector('[data-ghx=recheck]').onclick = async () => { s.cache.clear(); await ghAuth(ctx, s, true); ghRender(ctx, s, true); };
+    box.querySelector('[data-ghx=no-cli]').onclick = async () => {
+      try { await ctx.putSettings({ githubUseCli: false }); } catch (e) { ctx.toast(e.message, true); return; }
+      ctx.toast(T('GitHub CLI is now optional. You can use a token or Git’s own credentials.'));
+      s.cache.clear(); await ghAuth(ctx, s, true); ghRender(ctx, s, true);
+    };
+    return;
+  }
+  box.innerHTML = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span>${esc(T('Not signed in to GitHub.'))}</span><div class="field" style="margin:0;flex:1 1 180px"><input type="password" id="gh-token" class="notranslate" placeholder="github_pat_…" aria-label="${esc(T('GitHub token'))}" autocomplete="off"></div><button type="button" class="btn small" data-ghx="token">${esc(T('Save token'))}</button><button type="button" class="aux-mini" data-ghx="use-cli">${esc(T('Use GitHub CLI'))}</button></div>
+    <div style="font-size:11.5px;margin-top:3px">${esc(T('GitHub CLI is turned off. A token stays sealed on this PC, or turn GitHub CLI back on.'))}</div>`;
   box.querySelector('[data-ghx=token]').onclick = async () => {
     const v = box.querySelector('#gh-token').value.trim(); if (!v) return;
     try { await ctx.putSettings({ searchKeys: { github: v } }); ctx.toast(T('Saved')); } catch (e) { ctx.toast(e.message, true); return; }
+    s.cache.clear(); ghAuth(ctx, s, true); ghRender(ctx, s, true);
+  };
+  box.querySelector('[data-ghx=use-cli]').onclick = async () => {
+    try { await ctx.putSettings({ githubUseCli: true }); } catch (e) { ctx.toast(e.message, true); return; }
     s.cache.clear(); ghAuth(ctx, s, true); ghRender(ctx, s, true);
   };
 }
@@ -575,7 +761,7 @@ async function ghPrList(ctx, s, body, force = false) {
     const r = await cached(s, `prs:${JSON.stringify(params)}`, () => gget(ctx, 'prs', params), f);
     if (!live(s, my, list)) return;
     setRepo(r.repo);
-    if (r.error) { list.innerHTML = errHtml(esc, r.error); return; }
+    if (r.error) { renderGhError(ctx, s, list, r); return; }
     const empty = s.prQ ? T('No pull requests match.') : { open: T('No open pull requests.'), closed: T('No closed pull requests.'), review: T('No pull requests are waiting for your review.'), mine: T('You have no open pull requests here.') }[s.prMode];
     list.innerHTML = (r.prs || []).map((p) => prRow(ctx, p)).join('') || `<div class="aux-empty">${esc(empty)}</div>`;
     list.querySelectorAll('[data-pr]').forEach((rowEl) => clickable(rowEl, () => { s.view = { kind: 'pr', number: Number(rowEl.dataset.pr) }; s.panel = null; s.panelText = ''; ghRender(ctx, s); }));
@@ -624,10 +810,12 @@ async function ghNewPr(ctx, s, body) {
     if (!ok) return ghMount(ctx, s);
     if (pushFirst) {
       const pr = await gpost(ctx, 'push', {});
+      if (pr.code === 'GH_CLI_SETUP_REQUIRED') return openGhSetupModal(ctx, pr.ghSetup || null, { onDone: () => { s.cache.clear(); s.auth = null; ghMount(ctx, s); } });
       if (pr.error) { ctx.toast(pr.error, true); return ghMount(ctx, s); }
       ctx.rerender?.();
     }
     const c = await gpost(ctx, 'prs/create', { title: d.title.trim(), body: d.body, base: d.base.trim(), head, draft: d.draft });
+    if (c.code === 'GH_CLI_SETUP_REQUIRED') return openGhSetupModal(ctx, c.ghSetup || null, { onDone: () => { s.cache.clear(); s.auth = null; ghMount(ctx, s); } });
     if (c.error) { ctx.toast(c.error, true); return ghMount(ctx, s); }
     ctx.toast(c.draft ? T('Opened draft pull request #{0}', c.number) : T('Opened pull request #{0}', c.number));
     s.newPr = null; drop(s, 'prs', 'pr:'); s.view = { kind: 'pr', number: c.number }; s.keepScroll = null;
@@ -659,7 +847,12 @@ async function ghPr(ctx, s, body, force = false) {
   ]);
   if (!live(s, my, body)) return;
   setRepo(r.repo);
-  if (r.error || !r.pr) { body.innerHTML = backHtml(esc, T('Pull requests')) + errHtml(esc, r.error || T('Pull request not found.')); wireBack(ctx, s, body); return; }
+  if (r.error || !r.pr) {
+    body.innerHTML = `${backHtml(esc, T('Pull requests'))}<div class="gh-err-slot"></div>`;
+    renderGhError(ctx, s, body.querySelector('.gh-err-slot'), r.error ? r : { error: T('Pull request not found.') });
+    wireBack(ctx, s, body);
+    return;
+  }
   const p = r.pr; const open = p.state === 'open';
   const anyWatch = w?.watch && w.watch.active !== false ? w.watch : null;
   const watch = anyWatch && Number(anyWatch.number) === p.number && (!r.repo || !anyWatch.repo || (anyWatch.repo.owner === r.repo.owner && anyWatch.repo.repo === r.repo.repo)) ? anyWatch : null;
@@ -923,7 +1116,7 @@ async function ghIssueList(ctx, s, body, force = false) {
     const r = await cached(s, `issues:${JSON.stringify(params)}`, () => gget(ctx, 'issues', params), f);
     if (!live(s, my, list)) return;
     setRepo(r.repo);
-    if (r.error) { list.innerHTML = errHtml(esc, r.error); return; }
+    if (r.error) { renderGhError(ctx, s, list, r); return; }
     const empty = s.issueQ ? T('No issues match.') : s.issueState === 'closed' ? T('No closed issues.') : T('No open issues.');
     list.innerHTML = (r.issues || []).map((i) => issueRow(ctx, i)).join('') || `<div class="aux-empty">${esc(empty)}</div>`;
     list.querySelectorAll('[data-issue]').forEach((rowEl) => clickable(rowEl, () => { s.view = { kind: 'issue', number: Number(rowEl.dataset.issue) }; s.panel = null; s.panelText = ''; ghRender(ctx, s); }));
@@ -942,7 +1135,12 @@ async function ghIssue(ctx, s, body, force = false) {
   const r = await cached(s, `issue:${n}`, () => gget(ctx, 'issues/get', { number: n }), force);
   if (!live(s, my, body)) return;
   setRepo(r.repo);
-  if (r.error || !r.issue) { body.innerHTML = backHtml(esc, T('Issues')) + errHtml(esc, r.error || T('Issue not found.')); wireBack(ctx, s, body); return; }
+  if (r.error || !r.issue) {
+    body.innerHTML = `${backHtml(esc, T('Issues'))}<div class="gh-err-slot"></div>`;
+    renderGhError(ctx, s, body.querySelector('.gh-err-slot'), r.error ? r : { error: T('Issue not found.') });
+    wireBack(ctx, s, body);
+    return;
+  }
   const i = r.issue; const isOpen = i.state === 'open';
   const comments = i.comments || [];
   body.innerHTML = `${backHtml(esc, T('Issues'))}<div class="gh-issue">
@@ -1114,7 +1312,7 @@ async function ghRuns(ctx, s, body, force = false) {
     const r = await cached(s, `runs:${branch}`, () => gget(ctx, 'actions/runs', { branch, limit: 20 }), f);
     if (!live(s, mine, list)) return;
     setRepo(r.repo);
-    if (r.error) { list.innerHTML = errHtml(esc, r.error); return; }
+    if (r.error) { renderGhError(ctx, s, list, r); return; }
     const runs = r.runs || [];
     list.innerHTML = runs.map(runCard).join('') || `<div class="aux-empty">${esc(branch ? T('No workflow runs on this branch yet.') : T('No workflow runs yet.'))}</div>`;
     const cards = () => [...list.querySelectorAll('.gh-run')].map((c) => [c, runs.find((x) => Number(x.id) === Number(c.dataset.run))]).filter(([, x]) => x);
@@ -1148,7 +1346,7 @@ async function ghRepos(ctx, s, body, force = false) {
     list.innerHTML = loadingHtml(ctx);
     const r = await cached(s, `repos:${s.repoQ}`, () => gget(ctx, 'repos', { q: s.repoQ, limit: 30 }), f);
     if (!live(s, my, list)) return;
-    if (r.error) { list.innerHTML = errHtml(esc, r.error); return; }
+    if (r.error) { renderGhError(ctx, s, list, r); return; }
     const repos = r.repos || [];
     list.innerHTML = repos.map((x, idx) => `<div class="aux-card gh-repo" data-i="${idx}" style="flex-direction:row;align-items:flex-start;gap:9px;padding:9px 11px"><span class="muted" style="display:inline-flex;margin-top:2px">${ic('box', 14)}</span>
       <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="notranslate" style="overflow-wrap:anywhere">${esc(x.fullName)}</span>${x.private ? `<span class="cust-badge" style="gap:3px">${ic('lock')}${esc(T('Private'))}</span>` : ''}</div>
@@ -1168,6 +1366,7 @@ async function ghRepos(ctx, s, body, force = false) {
         if (!v) return ghMount(ctx, s);
         ctx.toast(T('Cloning {0}…', repo.fullName));
         const res = await gpost(ctx, 'clone', { url: repo.cloneUrl, dest: v.dest.trim(), branch: v.branch.trim() });
+        if (res.code === 'GH_CLI_SETUP_REQUIRED') return openGhSetupModal(ctx, res.ghSetup || null, { onDone: () => { s.cache.clear(); s.auth = null; ghMount(ctx, s); } });
         if (res.error) { ctx.toast(res.error, true); return ghMount(ctx, s); }
         let msg = T('Cloned to {0}', res.path);
         if (v.project === 'yes') {

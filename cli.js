@@ -16,6 +16,7 @@ import { rtkStatus } from './lib/rtk.js';
 import { codegraphStatus, codegraphIndex } from './lib/codegraph.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS } from './public/extra-tools.js';
 import { runDoctor, writeClipboard } from './lib/desktoptools.js';
+import { probeGhCli, ghSetupRequiredError } from './lib/github.js';
 import { discoverEnvironments, testEnvironment } from './lib/environments.js';
 import * as gitx from './lib/git.js';
 import { fileURLToPath as toPath } from 'node:url';
@@ -807,7 +808,15 @@ async function prContext(workspace, ref) {
     slug = /github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?$/.exec(r)?.[1] || '';
   }
   if (!slug) throw new Error('this folder has no GitHub remote (origin); give the pull request URL instead.');
-  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
+  const useCli = srv.settings.githubUseCli !== false;
+  let token = '';
+  if (useCli) {
+    const gh = await probeGhCli();
+    if (!gh.installed || !gh.token) throw ghSetupRequiredError(gh);
+    token = gh.token;
+  } else {
+    token = srv.settings.searchKeys?.github || process.env.GITHUB_TOKEN || process.env.GH_TOKEN || (await probeGhCli()).token || '';
+  }
   const head = { 'user-agent': 'comedy-harness', accept: 'application/vnd.github+json', ...(token ? { authorization: `Bearer ${token}` } : {}) };
   const pr = await fetch(`https://api.github.com/repos/${slug}/pulls/${num}`, { headers: head });
   if (!pr.ok) throw new Error(`GitHub answered HTTP ${pr.status} for ${slug}#${num}${pr.status === 404 && !token ? ' (a private repository needs GITHUB_TOKEN)' : ''}.`);
@@ -1835,9 +1844,12 @@ async function main() {
     process.exit(0);
   }
   if (cmd === 'doctor') {
-    const cg = await codegraphStatus(workspace).catch(() => null);
+    const [ghAuth, cg] = await Promise.all([
+      srv.github.authStatus(true).catch(() => null),
+      codegraphStatus(workspace).catch(() => null),
+    ]);
     const doc = await runDoctor({
-      workspace, ollamaUrl: srv.settings.ollamaUrl,
+      workspace, ollamaUrl: srv.settings.ollamaUrl, githubAuth: ghAuth, githubUseCli: srv.settings.githubUseCli !== false,
       codegraphStatus: cg ? { installed: cg.found, version: cg.version, indexed: cg.project?.indexed, files: cg.project?.files } : null,
       rtkStatus: { ...rtkStatus(), enabled: srv.settings.customizations?.rtk?.enabled !== false },
       sandboxStatus: sandboxStatus(srv.DATA),
@@ -2504,9 +2516,13 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
       promptNext(); continue;
     }
     if (line === '/doctor') {
-      const doc = await runDoctor({ workspace, ollamaUrl: srv.settings.ollamaUrl, rtkStatus: { ...rtkStatus(), enabled: srv.settings.customizations?.rtk?.enabled !== false }, sandboxStatus: sandboxStatus(srv.DATA), environmentsCount: (srv.settings.environments || []).filter((e) => !e.archived).length });
+      const ghAuth = await srv.github.authStatus(true).catch(() => null);
+      const doc = await runDoctor({ workspace, ollamaUrl: srv.settings.ollamaUrl, githubAuth: ghAuth, githubUseCli: srv.settings.githubUseCli !== false, rtkStatus: { ...rtkStatus(), enabled: srv.settings.customizations?.rtk?.enabled !== false }, sandboxStatus: sandboxStatus(srv.DATA), environmentsCount: (srv.settings.environments || []).filter((e) => !e.archived).length });
       console.log(`${C.bold}${C.accent}Doctor${C.reset} (${doc.summary})`);
-      for (const c of doc.checks) console.log(`  ${c.status === 'ok' ? `${C.ok}✓${C.reset}` : c.status === 'warn' ? `${C.warn}!${C.reset}` : `${C.dim}·${C.reset}`} ${c.name}: ${c.detail}`);
+      for (const c of doc.checks) {
+        console.log(`  ${c.status === 'ok' ? `${C.ok}✓${C.reset}` : c.status === 'warn' ? `${C.warn}!${C.reset}` : `${C.dim}·${C.reset}`} ${c.name}: ${c.detail}`);
+        if (c.fix) console.log(`      ${C.dim}Fix: ${c.fix}${C.reset}`);
+      }
       promptNext(); continue;
     }
     if (line === '/env' || line.startsWith('/env ')) {

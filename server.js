@@ -42,7 +42,7 @@ import { createCodeRunner, listWorkflows } from './lib/coderun.js';
 import { createTerms } from './lib/terms.js';
 import { chartPage, tablePage, slidesPage, documentPage, withRuntime } from './lib/artifactkit.js';
 import * as gitx from './lib/git.js';
-import { createGitHub } from './lib/github.js';
+import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
 import { createUserBrowser, setupBridge, removeBridge, bridgeInfo, writeBridgePort } from './lib/userbrowser.js';
 import { revealLocal, revealExisting } from './lib/reveal.js';
 import { runSpecs, reportText as e2eReport, listSpecs, findBrowser as e2eBrowser } from './lib/e2e.js';
@@ -187,6 +187,7 @@ const DEFAULT_SETTINGS = {
   projects: [],                  // first-class Projects, in sidebar order: { id, name, path, startupCommand, checkoutMode, rules, permissions, vault, created, updated }
   environments: [],              // saved Environments: local, worktree, ssh, wsl (lib/environments.js)
   defaultEnvironmentId: '',      // optional default environment id
+  githubUseCli: true,            // use GitHub CLI (`gh`) by default for GitHub tools & `git push`/`pull` (optional: turn off to use PAT or plain Git)
   githubAutoFix: false,          // default auto-fix CI state for watched PRs
   githubAutoArchive: false,      // default auto-archive state when a watched PR merges/closes
   obsidianVault: '',             // the Obsidian vault folder notes go to (a project can have its own: project.vault)
@@ -514,8 +515,28 @@ async function newProjectFolder(name) {
   await fsp.mkdir(dir, { recursive: true });
   return { path: dir, name: path.basename(dir), base };
 }
-// ---- GitHub pull requests (lib/github.js): Settings PAT, GITHUB_TOKEN / GH_TOKEN, or authenticated `gh` CLI.
-const github = createGitHub(async () => settings.searchKeys?.github || process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '');
+// ---- GitHub pull requests (lib/github.js): GitHub CLI (`gh`) by default (optional in Settings -> PAT / env fallback).
+const github = createGitHub(
+  async () => settings.searchKeys?.github || '',
+  { useCli: () => settings.githubUseCli !== false },
+);
+
+// Detect whether a shell command invokes GitHub remote git operations or `gh` CLI subcommands that require sign-in.
+async function commandNeedsGhCli(command, cwd) {
+  const s = String(command || '');
+  const gitRemote = /(?:^|[;&|\n]\s*)git(?:\.exe)?\s+(?:-[^\s]+\s+(?:[^\s]+\s+)?)*(push|pull|fetch|ls-remote|clone)\b/i.exec(s);
+  if (gitRemote) {
+    const sub = gitRemote[1].toLowerCase();
+    if (sub === 'clone') return /https?:\/\/(?:[^/@\s]+@)?github\.com\//i.test(s);
+    if (cwd) return gitx.isGitHubHttpsUrl(await gitx.remoteUrl(cwd));
+  }
+  const ghCmd = /(?:^|[;&|\n]\s*)(?:&\s*["'][^"']*gh\.exe["']|gh(?:\.exe)?)\s+(\S+)/i.exec(s);
+  if (ghCmd) {
+    const sub = ghCmd[1].toLowerCase();
+    if (!['auth', '--version', '-v', '--help', '-h', 'help'].includes(sub)) return true;
+  }
+  return false;
+}
 const prWatcher = createPrWatcher(github, {
   onEvent: (chatId, ev) => {
     if (settings.notify && typeof global.electronNotify === 'function') {
@@ -2920,7 +2941,16 @@ const tools = {
     const serverCmd = SERVER_CMD.test(String(command));
     const wrapped = await osSandboxed(cmd, args, cwd, ws, sandboxed);
     const activeEnv = findEnvironmentForWorkspace(settings.environments, ws);
-    const procEnv = sandboxed ? sandboxEnv() : environmentProcessEnv(activeEnv, { sandbox: false, baseEnv: commandEnv(process.env, settings.commandSecrets) });
+    let procEnv = sandboxed ? sandboxEnv() : environmentProcessEnv(activeEnv, { sandbox: false, baseEnv: commandEnv(process.env, settings.commandSecrets) });
+    if (!sandboxed && settings.githubUseCli !== false && /(?:^|[;&|\n]\s*)(?:git|gh)\b|gh\.exe/i.test(String(command))) {
+      const gh = await probeGhCli();
+      if (gh.installed && gh.token) {
+        procEnv = ghGitEnv(procEnv, gh.bin);
+      } else if (await commandNeedsGhCli(command, cwd)) {
+        const isGit = /(?:^|[;&|\n]\s*)git(?:\.exe)?\b/i.test(String(command));
+        throw ghSetupRequiredError(gh, { action: isGit ? 'git' : '' });
+      }
+    }
     return new Promise((resolve) => {
       const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd, windowsHide: true, env: procEnv, detached: !isWin }), wrapped);
       let out = ''; let settled = false;
@@ -3603,9 +3633,11 @@ async function handleApi(req, res, url) {
           if (!['tavily', 'brave', 'github'].includes(id)) continue; // (github: the token for pull requests, lib/github.js)
           if (typeof key === 'string' && key.trim()) settings.searchKeys[id] = key.trim(); else delete settings.searchKeys[id];
           unreadableKeys.delete(`searchKeys/${id}`);
+          if (id === 'github') clearGhCache();
         }
         continue;
       }
+      if (k === 'githubUseCli') { settings.githubUseCli = v !== false; clearGhCache(); continue; }
       if (k === 'permissions' && v && typeof v === 'object') {
         settings.permissions = { ...settings.permissions, ...v };
         if (v.toolApproval) settings.permissionPreset = v.toolApproval;
@@ -3887,15 +3919,16 @@ async function handleApi(req, res, url) {
       if (op === 'discard' && m === 'POST') { await gitx.discardFile(cwd, b.file, { untracked: !!b.untracked }); return send(res, 200, { ok: true }); }
       if (op === 'commit' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.commit(cwd, b.message) });
       if (op === 'log') return send(res, 200, { commits: await gitx.log(cwd, b.n) });
-      if (op === 'pull' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.pull(cwd) });
-      if (op === 'push' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.push(cwd) });
-      if (op === 'checkout-pr' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.checkoutPr(cwd, b.number) });
+      const ghOpts = { useGhCli: settings.githubUseCli !== false };
+      if (op === 'pull' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.pull(cwd, ghOpts) });
+      if (op === 'push' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.push(cwd, ghOpts) });
+      if (op === 'checkout-pr' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.checkoutPr(cwd, b.number, ghOpts) });
       // Branch, merge-base, conflict & stash operations
       if (op === 'branches') return send(res, 200, await gitx.branches(cwd));
       if (op === 'switch-branch' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.switchBranch(cwd, b.branch) });
       if (op === 'create-branch' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.createBranch(cwd, b.branch, b.base || '') });
       if (op === 'delete-branch' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.deleteBranch(cwd, b.branch, { force: !!b.force }) });
-      if (op === 'merge-base' && m === 'POST') return send(res, 200, await gitx.mergeBase(cwd, b.base || ''));
+      if (op === 'merge-base' && m === 'POST') return send(res, 200, await gitx.mergeBase(cwd, b.base || '', ghOpts));
       if (op === 'abort-merge' && m === 'POST') return send(res, 200, { ok: await gitx.abortMerge(cwd) });
       if (op === 'conflicts') return send(res, 200, { conflicts: await gitx.conflicts(cwd) });
       if (op === 'stashes') return send(res, 200, { stashes: await gitx.stashList(cwd) });
@@ -3904,7 +3937,7 @@ async function handleApi(req, res, url) {
       if (op === 'stash-drop' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.stashDrop(cwd, b.index || 0) });
       if (op === 'clone' && m === 'POST') {
         const dest = b.dest ? path.resolve(b.dest.startsWith('~') ? path.join(os.homedir(), b.dest.slice(1)) : b.dest) : path.join(os.homedir(), 'Documents', path.basename(String(b.url || 'repo').replace(/\.git$/i, '')));
-        return send(res, 200, { ok: true, ...(await gitx.cloneRepo(b.url, dest, { branch: b.branch || '' })) });
+        return send(res, 200, { ok: true, ...(await gitx.cloneRepo(b.url, dest, { branch: b.branch || '', ...ghOpts })) });
       }
       if (op === 'repos') return send(res, 200, { repos: await github.listRepos({ q: b.q || '', limit: b.limit || 30 }), auth: await github.authStatus() });
       // A commit message for what is staged, written by the model you used last.
@@ -3917,9 +3950,10 @@ async function handleApi(req, res, url) {
       // Pull requests, issues & Actions (the origin remote's GitHub repository).
       const repo = await gitx.githubRepo(cwd);
       if (op === 'github-status') {
-        const auth = await github.authStatus();
+        const refresh = b.refresh === '1' || b.refresh === 'true';
+        const auth = await github.authStatus(refresh);
         const st = await gitx.status(cwd);
-        const currentPr = repo && st.branch ? await github.forBranch(repo, st.branch, await gitx.headSha(cwd)).catch(() => null) : null;
+        const currentPr = repo && st.branch && !auth.cliRequired ? await github.forBranch(repo, st.branch, await gitx.headSha(cwd)).catch(() => null) : null;
         return send(res, 200, { auth, repo, branch: st.branch || '', currentPr });
       }
       if ((op.startsWith('prs') || op.startsWith('issues') || op.startsWith('actions')) && !repo) throw new Error('This project has no GitHub origin remote.');
@@ -3954,7 +3988,14 @@ async function handleApi(req, res, url) {
       if (op === 'actions/rerun' && m === 'POST') return send(res, 200, await github.rerunFailedJobs(repo, b.runId));
       if (op === 'actions/trigger' && m === 'POST') return send(res, 200, await github.triggerWorkflow(repo, b.workflowId, b.ref, b.inputs || {}));
       return send(res, 404, { error: 'unknown git action' });
-    } catch (e) { return send(res, 200, { error: e.message }); }
+    } catch (e) { return send(res, 200, { error: e.message, ...(e.code ? { code: e.code } : {}), ...(e.ghSetup ? { ghSetup: e.ghSetup } : {}) }); }
+  }
+
+  // ---- GitHub auth & CLI status (no workspace required — used by Settings & Setup guide)
+  if (p === '/api/github/status' && m === 'GET') {
+    const refresh = url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';
+    try { return send(res, 200, { auth: await github.authStatus(refresh) }); }
+    catch (e) { return send(res, 200, { error: e.message }); }
   }
 
   // ---- GitHub PR Watcher API (Auto-Fix CI & Auto-Archive)
@@ -4098,7 +4139,7 @@ async function handleApi(req, res, url) {
     const ws = url.searchParams.get('workspace') || '';
     try {
       const [ghAuth, cg, rtk] = await Promise.all([
-        Promise.resolve().then(() => github.authStatus()).catch(() => null),
+        Promise.resolve().then(() => github.authStatus(true)).catch(() => null),
         Promise.resolve().then(() => codegraphStatus(ws)).catch(() => null),
         Promise.resolve().then(() => rtkStatus(settings.customizations?.rtk?.enabled !== false)).catch(() => null),
       ]);
@@ -4108,7 +4149,7 @@ async function handleApi(req, res, url) {
       const hooksCount = listHooks(ws, { trusted: settings.customizations?.hooksTrusted || [] }).length;
       const skillsCount = (discoverCustomizations(ws)?.skills || []).length;
       const doc = await runDoctor({
-        workspace: ws, ollamaUrl: settings.ollamaUrl, githubAuth: ghAuth,
+        workspace: ws, ollamaUrl: settings.ollamaUrl, githubAuth: ghAuth, githubUseCli: settings.githubUseCli !== false,
         codegraphStatus: cg, rtkStatus: rtk, reaStatus: { installed: rea.found, version: rea.version, toolCount: rea.tools },
         sandboxStatus: sb, mcpCount, hooksCount, skillsCount, environmentsCount: (settings.environments || []).filter((e) => !e.archived).length,
       });
@@ -5291,6 +5332,7 @@ export {
   readSession,
   writeSession,
   tools,
+  github,
   discoverCustomizations,
   inspectArtifactQuick,
   browserInteract,

@@ -2438,3 +2438,46 @@
 2449	Detenido
 2450	No hay líneas coincidentes.
 2451	Aún no hay salida.
+2452	Instalar GitHub CLI en PowerShell
+2453	Instalar GitHub CLI con Homebrew
+2454	Instalar GitHub CLI
+2455	Acepta los avisos del instalador de Windows o descárgalo desde cli.github.com.
+2456	O descarga el instalador desde cli.github.com.
+2457	Usa tu gestor de paquetes (apt, dnf, pacman) o consulta cli.github.com.
+2458	Inicia sesión en tu cuenta de GitHub
+2459	Usar la ruta completa funciona al instante sin reiniciar PowerShell. Elige GitHub.com → HTTPS → Yes → Login with a web browser.
+2460	Elige GitHub.com → HTTPS → Yes (autenticar Git) → Login with a web browser.
+2461	Conectar Git para git push y git pull
+2462	Hace que git push y git pull usen tu sesión de GitHub CLI automáticamente. Omítelo si elegiste Yes al iniciar sesión.
+2463	Verificar inicio de sesión
+2464	Cuando muestre tu cuenta de GitHub, haz clic abajo en Volver a comprobar.
+2465	GitHub CLI (gh) está listo
+2466	Iniciar sesión en GitHub CLI (gh)
+2467	Configurar GitHub CLI (gh)
+2468	GitHub CLI ({0}) está instalado y con sesión iniciada.
+2469	GitHub CLI ({0}) está instalado en este PC, pero aún no has iniciado sesión.
+2470	Comedy Harness usa GitHub CLI por defecto para que las herramientas de GitHub y git push/pull funcionen sin contraseñas ni tokens extra.
+2471	Copiar comando
+2472	Volver a comprobar
+2473	Usar sin GitHub CLI
+2474	GitHub CLI es opcional. Desactívalo aquí o en Configuración → Modelos y claves para usar un token personal o las credenciales propias de Git.
+2475	Copiado.
+2476	Configuración de GitHub CLI
+2477	GitHub CLI está instalado, pero aún no has iniciado sesión.
+2478	Todavía no se detecta GitHub CLI.
+2479	GitHub CLI ahora es opcional. Puedes usar un token o las credenciales propias de Git.
+2480	Usar GitHub CLI
+2481	GitHub CLI (gh) aún no está configurado.
+2482	Guía de configuración…
+2483	GitHub CLI está desactivado. El token queda protegido en este PC, o puedes volver a activar GitHub CLI.
+2484	Usar GitHub CLI (gh) por defecto
+2485	Recomendado: inicia sesión una sola vez para pull requests, issues, Actions y git push/pull. Desactívalo para usar un token personal o las credenciales propias de Git.
+2486	Comprobando GitHub CLI…
+2487	Token de GitHub: guardado ({0})
+2488	Token de acceso personal de GitHub (opcional)
+2489	Se usa cuando GitHub CLI está desactivado (o déjalo vacío para repos públicos y credenciales de Git).
+2490	Eliminar token de GitHub
+2491	Token de GitHub eliminado
+2492	No se pudo comprobar GitHub CLI.
+2493	GitHub CLI (gh) aún no está instalado.
+2494	Guía de configuración de GitHub CLI…

@@ -2452,3 +2452,46 @@
 2449	Stopped
 2450	No matching lines.
 2451	No output yet.
+2452	Install GitHub CLI in PowerShell
+2453	Install GitHub CLI with Homebrew
+2454	Install GitHub CLI
+2455	Accept any Windows installer prompt, or download from cli.github.com.
+2456	Or download the installer from cli.github.com.
+2457	Use your package manager (apt, dnf, pacman) or see cli.github.com.
+2458	Sign in to your GitHub account
+2459	Using the full path works right away without restarting PowerShell. Choose GitHub.com → HTTPS → Yes → Login with a web browser.
+2460	Choose GitHub.com → HTTPS → Yes (authenticate Git) → Login with a web browser.
+2461	Connect Git for git push and git pull
+2462	Makes git push and git pull use your GitHub CLI login automatically. Skip if you chose Yes during sign-in.
+2463	Verify sign-in
+2464	Once it shows your GitHub account, click Re-check below.
+2465	GitHub CLI (gh) is ready
+2466	Sign in to GitHub CLI (gh)
+2467	Set up GitHub CLI (gh)
+2468	GitHub CLI ({0}) is installed and signed in.
+2469	GitHub CLI ({0}) is installed on this PC, but you are not signed in yet.
+2470	Comedy Harness uses GitHub CLI by default so GitHub tools and git push/pull work without extra passwords or tokens.
+2471	Copy command
+2472	Re-check
+2473	Use without GitHub CLI
+2474	GitHub CLI is optional. Turn it off here or in Settings → Models & keys to use a Personal Access Token or Git’s own credentials instead.
+2475	Copied.
+2476	GitHub CLI setup
+2477	GitHub CLI is installed, not signed in yet.
+2478	GitHub CLI is still not detected yet.
+2479	GitHub CLI is now optional. You can use a token or Git’s own credentials.
+2480	Use GitHub CLI
+2481	GitHub CLI (gh) is not set up yet.
+2482	Setup guide…
+2483	GitHub CLI is turned off. A token stays sealed on this PC, or turn GitHub CLI back on.
+2484	Use GitHub CLI (gh) by default
+2485	Recommended — signs in once for pull requests, issues, Actions, and git push/pull. Turn off to use a Personal Access Token or Git’s own credentials instead.
+2486	Checking GitHub CLI…
+2487	GitHub token: saved ({0})
+2488	GitHub Personal Access Token (optional)
+2489	Used when GitHub CLI is off (or leave empty for public repos and Git’s own credentials).
+2490	Remove GitHub token
+2491	GitHub token removed
+2492	Could not check GitHub CLI.
+2493	GitHub CLI (gh) is not installed yet.
+2494	GitHub CLI setup guide…

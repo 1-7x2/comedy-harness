@@ -357,7 +357,8 @@ export async function openDoctorModal(ctx) {
       <span class="doctor-icon" style="display:inline-flex;margin-top:2px;${color}">${ic(icon, 16)}</span>
       <div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><b class="${translatable ? '' : 'notranslate'}" style="font-size:13px">${esc(name)}</b><span class="cust-badge doctor-badge"${c.status === 'warn' ? ' style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 45%, var(--line-2))"' : ''}>${esc(label)}</span></div>
       ${c.detail ? `<div class="notranslate" style="font-size:12.5px;color:var(--muted);overflow-wrap:anywhere">${esc(c.detail)}</div>` : ''}
-      ${c.fix ? `<div class="doctor-fix" style="font-size:12.5px;margin-top:3px;display:flex;gap:5px;align-items:flex-start">${ic('arrow-right', 13)}<span>${fixHtml(c.fix)}</span></div>` : ''}</div></div>`;
+      ${c.fix ? `<div class="doctor-fix" style="font-size:12.5px;margin-top:3px;display:flex;gap:5px;align-items:flex-start">${ic('arrow-right', 13)}<span>${fixHtml(c.fix)}</span></div>` : ''}
+      ${c.id === 'github' && c.status !== 'ok' && ctx.openGhSetup ? `<div style="margin-top:6px"><button type="button" class="aux-mini primary" data-dr="ghsetup">${esc(T('GitHub CLI setup guide…'))}</button></div>` : ''}</div></div>`;
   };
   const summary = () => {
     if (!report || report.error) return '';
@@ -389,6 +390,11 @@ export async function openDoctorModal(ctx) {
       el.classList.add('wide');
       el.querySelector('[data-dr=close]').onclick = () => ctx.closeModal();
       el.querySelector('[data-dr=rerun]').onclick = () => run();
+      const ghs = el.querySelector('[data-dr=ghsetup]');
+      if (ghs && ctx.openGhSetup) ghs.onclick = () => {
+        const ghCheck = (report?.checks || []).find((x) => x.id === 'github');
+        ctx.openGhSetup(ghCheck?.ghSetup || null, () => openDoctorModal(ctx));
+      };
       el.querySelector('[data-dr=copy]').onclick = async () => {
         const text = textReport();
         let ok = false;

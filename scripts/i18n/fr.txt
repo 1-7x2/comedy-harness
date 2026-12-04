@@ -2439,3 +2439,46 @@
 2449	Arrêté
 2450	Aucune ligne correspondante.
 2451	Aucune sortie pour le moment.
+2452	Installer GitHub CLI dans PowerShell
+2453	Installer GitHub CLI avec Homebrew
+2454	Installer GitHub CLI
+2455	Acceptez les invites de l’installateur Windows ou téléchargez-le sur cli.github.com.
+2456	Ou téléchargez l’installateur sur cli.github.com.
+2457	Utilisez votre gestionnaire de paquets (apt, dnf, pacman) ou consultez cli.github.com.
+2458	Connectez-vous à votre compte GitHub
+2459	Le chemin complet fonctionne tout de suite sans redémarrer PowerShell. Choisissez GitHub.com → HTTPS → Yes → Login with a web browser.
+2460	Choisissez GitHub.com → HTTPS → Yes (authentifier Git) → Login with a web browser.
+2461	Connecter Git pour git push et git pull
+2462	Permet à git push et git pull d’utiliser automatiquement votre connexion GitHub CLI. Ignorez cette étape si vous avez choisi Yes à la connexion.
+2463	Vérifier la connexion
+2464	Une fois votre compte GitHub affiché, cliquez sur Revérifier ci-dessous.
+2465	GitHub CLI (gh) est prêt
+2466	Se connecter à GitHub CLI (gh)
+2467	Configurer GitHub CLI (gh)
+2468	GitHub CLI ({0}) est installé et connecté.
+2469	GitHub CLI ({0}) est installé sur cet ordinateur, mais vous n’êtes pas encore connecté.
+2470	Comedy Harness utilise GitHub CLI par défaut afin que les outils GitHub et git push/pull fonctionnent sans mot de passe ni jeton supplémentaire.
+2471	Copier la commande
+2472	Revérifier
+2473	Utiliser sans GitHub CLI
+2474	GitHub CLI est facultatif. Désactivez-le ici ou dans Paramètres → Modèles et clés pour utiliser un jeton d’accès personnel ou les identifiants de Git.
+2475	Copié.
+2476	Configuration de GitHub CLI
+2477	GitHub CLI est installé, mais pas encore connecté.
+2478	GitHub CLI n’est toujours pas détecté.
+2479	GitHub CLI est maintenant facultatif. Vous pouvez utiliser un jeton ou les identifiants de Git.
+2480	Utiliser GitHub CLI
+2481	GitHub CLI (gh) n’est pas encore configuré.
+2482	Guide de configuration…
+2483	GitHub CLI est désactivé. Un jeton reste protégé sur cet ordinateur, ou réactivez GitHub CLI.
+2484	Utiliser GitHub CLI (gh) par défaut
+2485	Recommandé — une seule connexion pour les pull requests, issues, Actions et git push/pull. Désactivez pour utiliser un jeton d’accès personnel ou les identifiants de Git.
+2486	Vérification de GitHub CLI…
+2487	Jeton GitHub : enregistré ({0})
+2488	Jeton d’accès personnel GitHub (facultatif)
+2489	Utilisé lorsque GitHub CLI est désactivé (ou laissez vide pour les dépôts publics et les identifiants Git).
+2490	Supprimer le jeton GitHub
+2491	Jeton GitHub supprimé
+2492	Impossible de vérifier GitHub CLI.
+2493	GitHub CLI (gh) n’est pas encore installé.
+2494	Guide de configuration de GitHub CLI…

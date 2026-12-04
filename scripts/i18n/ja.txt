@@ -2438,3 +2438,46 @@
 2449	停止済み
 2450	一致する行はありません。
 2451	出力はまだありません。
+2452	PowerShell で GitHub CLI をインストール
+2453	Homebrew で GitHub CLI をインストール
+2454	GitHub CLI をインストール
+2455	Windows インストーラーのダイアログを承認するか、cli.github.com からダウンロードしてください。
+2456	または cli.github.com からインストーラーをダウンロードしてください。
+2457	パッケージマネージャー（apt、dnf、pacman）を使うか cli.github.com を参照してください。
+2458	GitHub アカウントにサインイン
+2459	フルパス指定なら PowerShell を再起動せずにすぐ実行できます。GitHub.com → HTTPS → Yes → Login with a web browser を選んでください。
+2460	GitHub.com → HTTPS → Yes（Git の認証）→ Login with a web browser を選んでください。
+2461	git push / git pull 用に Git を連携
+2462	git push と git pull で GitHub CLI のログインを自動使用します。サインイン時に Yes を選んだ場合は省略できます。
+2463	サインインを確認
+2464	GitHub アカウントが表示されたら、下の「再確認」をクリックしてください。
+2465	GitHub CLI (gh) の準備ができました
+2466	GitHub CLI (gh) にサインイン
+2467	GitHub CLI (gh) をセットアップ
+2468	GitHub CLI ({0}) はインストール済みでサインインしています。
+2469	GitHub CLI ({0}) はこの PC にインストールされていますが、まだサインインしていません。
+2470	Comedy Harness は既定で GitHub CLI を使用するため、追加のパスワードやトークンなしで GitHub ツールと git push/pull が使えます。
+2471	コマンドをコピー
+2472	再確認
+2473	GitHub CLI なしで使用
+2474	GitHub CLI は任意です。ここまたは「設定 → モデルとキー」でオフにすると、個人アクセストークンや Git 自身の認証情報を使えます。
+2475	コピーしました。
+2476	GitHub CLI のセットアップ
+2477	GitHub CLI はインストール済みですが、まだサインインしていません。
+2478	GitHub CLI がまだ検出されていません。
+2479	GitHub CLI は任意になりました。トークンまたは Git 自身の認証情報を使えます。
+2480	GitHub CLI を使う
+2481	GitHub CLI (gh) はまだセットアップされていません。
+2482	セットアップガイド…
+2483	GitHub CLI はオフです。トークンはこの PC 内に保護されて保存されます。GitHub CLI を再びオンにすることもできます。
+2484	既定で GitHub CLI (gh) を使用する
+2485	推奨 — 1 回のサインインでプルリクエスト、イシュー、Actions、git push/pull に使えます。個人アクセストークンや Git 自身の認証情報を使う場合はオフにしてください。
+2486	GitHub CLI を確認中…
+2487	GitHub トークン: 保存済み ({0})
+2488	GitHub 個人アクセストークン（任意）
+2489	GitHub CLI がオフのときに使われます（公開リポジトリや Git 自身の認証情報のみなら空欄のままで構いません）。
+2490	GitHub トークンを削除
+2491	GitHub トークンを削除しました
+2492	GitHub CLI を確認できませんでした。
+2493	GitHub CLI (gh) はまだインストールされていません。
+2494	GitHub CLI セットアップガイド…
