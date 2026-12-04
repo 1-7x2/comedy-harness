@@ -28,6 +28,20 @@ export const TOOL_ALIASES = {
   replace_lines: 'edit_file', edit_lines: 'edit_file',
   task: 'delegate_task', agent: 'delegate_task', subagent: 'delegate_task',
   multiedit: 'multi_edit', patch: 'apply_patch', applypatch: 'apply_patch', package: 'package_app', ship: 'package_app',
+  ask_user_question: 'ask_user', askuserquestion: 'ask_user',
+  enter_worktree: 'enter_worktree', enterworktree: 'enter_worktree', exit_worktree: 'exit_worktree', exitworktree: 'exit_worktree',
+  enter_plan_mode: 'enter_plan_mode', enterplanmode: 'enter_plan_mode', exit_plan_mode: 'exit_plan_mode', exitplanmode: 'exit_plan_mode',
+  cron_create: 'cron_create', croncreate: 'cron_create', cron_list: 'cron_list', cronlist: 'cron_list', cron_delete: 'cron_delete', crondelete: 'cron_delete',
+  list_agents: 'list_agents', listagents: 'list_agents', list_peers: 'list_agents', listpeers: 'list_agents',
+  schedule_wakeup: 'schedule_wakeup', schedulewakeup: 'schedule_wakeup',
+  list_mcp_resources: 'mcp_resources', read_mcp_resource: 'mcp_resources', list_mcp_resources_tool: 'mcp_resources', read_mcp_resource_tool: 'mcp_resources',
+  send_user_file: 'present_files', senduserfile: 'present_files',
+  push_notification: 'push_notification', pushnotification: 'push_notification',
+  kill_shell: 'manage_task', kill_bash: 'manage_task', task_stop: 'manage_task', task_output: 'manage_task',
+  github_pr: 'github_prs', pull_request: 'github_prs', pull_requests: 'github_prs',
+  github_issue: 'github_issues', github_ci: 'github_checks', github_actions: 'github_checks',
+  watch_pr: 'github_watch_pr', watch_pull_request: 'github_watch_pr',
+  environment: 'manage_environment', environments: 'manage_environment',
 };
 // Other harnesses' argument names -> ours. Used only when the tool has the target and not the alias itself.
 export const ARG_ALIASES = {
@@ -266,6 +280,18 @@ export const TOOL_TRIGGERS = [
   ['remember', /\bremember (that|this|me|my)\b/i],
   ['manage_mcp', MCP_ASKED], // add, connect or list MCP servers: the words, or an MCP-looking link
   ['web_interact', SHOT_WORDS], // take a screenshot of a page
+  ['github_prs', /\b(pull request|pr\s*#?\d+|open a pr|create a pr|merge (the )?pr|auto[- ]?merge|review comment|github pr)\b/i],
+  ['github_checks', /\b(ci checks?|github actions?|workflow runs?|failing checks?|check runs?|job logs?|auto[- ]?fix)\b/i],
+  ['github_issues', /\b(github issues?|issue\s*#?\d+|file an issue|create an issue|open issues?)\b/i],
+  ['github_watch_pr', /\b(watch (this |the )?pr|autofix[- ]?pr|auto[- ]?fix ci|auto[- ]?archive)\b/i],
+  ['github_repos', /\b(clone (a |the )?(github )?repo|list (my )?(github )?repos)\b/i],
+  ['manage_environment', /\b(environment(s| vars?| variables?)?|setup script|wsl distro|ssh (host|config|environment)|add[- ]?dir)\b/i],
+  ['preview_start', /\b(launch\.json|dev server|preview server|preview_start|start (the )?preview|responsive (view|layout))\b/i],
+  ['preview_inspect', /\b(inspect element|computed styles?|bounding box|preview_inspect|preview_resize)\b/i],
+  ['read_clipboard', /\b(clipboard|what I copied|paste from clipboard)\b/i],
+  ['write_clipboard', /\b(copy (this |that |it )?to (my )?clipboard|put on clipboard)\b/i],
+  ['list_windows', /\b(open windows|running windows|list windows)\b/i],
+  ['cron_create', /\b(\/loop|every \d+\s*(s|sec|m|min|h|hr)|keep checking every|recurring loop)\b/i],
   // REA (Reverse Engineer Anything): its documentation search and the usual first steps for an app or a file.
   ...['rea_search_guidance', 'rea_inspect_desktop_application', 'rea_open_binary', 'rea_analyze_javascript_application'].map((n) => [n, REA_WORDS]),
 ];

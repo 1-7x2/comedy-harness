@@ -1938,3 +1938,546 @@
 1949	Removendo o índice…
 1950	O índice do CodeGraph foi removido.
 1951	Suas mensagens
+1952	Mesclar {0} em {1}
+1953	Excluir este comentário
+1954	Comentários de revisão
+1955	conflito
+1956	1 comentário de revisão
+1957	{0} comentários de revisão
+1958	Enviar à IA
+1959	Conflito de mesclagem em 1 arquivo
+1960	Conflitos de mesclagem em {0} arquivos
+1961	Pedir à IA para resolver
+1962	Cancelar mesclagem
+1963	Trocar de branch
+1964	Stash
+1965	GitHub
+1966	Commit e push
+1967	Adicionar comentário de revisão
+1968	O que a IA deve mudar nesta linha?
+1969	Adicionar comentário
+1970	Resolva estes comentários de revisão nas minhas alterações sem commit:
+1971	linha removida
+1972	preparado
+1973	Resolva os comentários de revisão no arquivo anexado.
+1974	Resolva os conflitos de mesclagem nestes arquivos. Mantenha o que os dois lados queriam, remova todos os marcadores de conflito, garanta que o código continue funcionando e prepare os arquivos resolvidos:
+1975	Cancelar a mesclagem?
+1976	Seu branch volta a como estava antes da mesclagem começar. Os conflitos que você já resolveu são perdidos.
+1977	Mesclagem cancelada.
+1978	atual
+1979	padrão
+1980	só no origin
+1981	Copiar nome do branch
+1982	Trocar
+1983	Branches
+1984	Você está em {0}.
+1985	O branch padrão é {0}.
+1986	Novo branch…
+1987	Filtrar branches
+1988	Branches locais ({0})
+1989	Nenhum branch local ainda.
+1990	Só no origin ({0})
+1991	Não foi possível copiar.
+1992	Novo branch
+1993	Nome do branch
+1994	Partir de
+1995	Onde você está agora ({0})
+1996	Criar
+1997	Criado e trocado para {0}
+1998	Mesclar {0} em {1}?
+1999	A versão mais recente de {0} do origin é mesclada em {1}. As linhas alteradas pelos dois lados ficam como conflitos para você resolver.
+2000	Mesclando {0}…
+2001	{0} mesclado em {1}.
+2002	Conflitos de mesclagem em {0} arquivos: resolva-os ou cancele a mesclagem.
+2003	Trocar para {0}?
+2004	Você tem alterações sem commit. O Git as leva junto ou para se houver conflito com {0}. Faça stash delas antes para garantir.
+2005	Trocado para {0}
+2006	Excluir o branch {0}?
+2007	O branch local é excluído. Os commits dele só ficam onde outro branch os tiver.
+2008	Forçar exclusão de {0}?
+2009	{0} tem commits que não foram mesclados em nenhum lugar. Forçar a exclusão descarta esses commits. Não dá para desfazer.
+2010	Forçar exclusão
+2011	{0} excluído
+2012	Stashes
+2013	Guarde suas alterações sem commit de lado e traga-as de volta depois.
+2014	Mensagem (opcional)
+2015	No que você estava trabalhando
+2016	Incluir arquivos novos (não rastreados)
+2017	Guardar no stash
+2018	Nada para guardar no stash: a árvore de trabalho está limpa.
+2019	Stashes salvos ({0})
+2020	Trazer estas alterações de volta e remover o stash
+2021	Retirar
+2022	Nenhum stash ainda.
+2023	Alterações guardadas no stash.
+2024	Stash restaurado.
+2025	Descartar {0}?
+2026	As alterações guardadas no stash são excluídas. Não dá para desfazer.
+2027	Stash descartado.
+2028	Carregando…
+2029	Problemas
+2030	Ações
+2031	Repositórios
+2032	Conectado como {0} via gh CLI
+2033	Conectado via gh CLI
+2034	Conectado como {0} via token
+2035	Conectado via token
+2036	Não conectado ao GitHub.
+2037	Token do GitHub
+2038	Ou rode “gh auth login” em um terminal. O token fica selado neste PC.
+2039	Ou instale o GitHub CLI e rode “gh auth login”. O token fica selado neste PC.
+2040	Rascunho
+2041	Mesclado
+2042	Fechado
+2043	Revisão pedida
+2044	Meus
+2045	Buscar pull requests
+2046	Nenhum pull request corresponde.
+2047	Nenhum pull request fechado.
+2048	Nenhum pull request está esperando sua revisão.
+2049	Você não tem pull requests abertos aqui.
+2050	Do branch
+2051	Para o branch
+2052	o branch padrão
+2053	O que muda e por quê (Markdown)
+2054	Rascunho de pull request
+2055	Os revisores podem olhar, mas ninguém consegue mesclar até ser marcado como pronto.
+2056	Fazer push de {0} antes
+2057	Criar pull request
+2058	Dê um título ao pull request primeiro.
+2059	{0} é enviado por push para o GitHub, e o pull request é criado lá, onde outros podem vê-lo.
+2060	Rascunho de pull request #{0} aberto
+2061	Pull request não encontrado.
+2062	Squash
+2063	Rebase
+2064	Alterações solicitadas
+2065	Revisão obrigatória
+2066	Verificado {0}
+2067	Este chat acompanha #{0}. Acompanhar este aqui substitui o anterior.
+2068	1 resposta
+2069	{0} respostas
+2070	Resolvido
+2071	adicionado
+2072	removido
+2073	modificado
+2074	renomeado
+2075	copiado
+2076	alterado
+2077	Tópicos de revisão
+2078	Desatualizado
+2079	Não resolvido
+2080	Responder
+2081	Reabrir tópico
+2082	Resolver
+2083	Todos os commits viram um único commit em {0}.
+2084	Todos os commits são mantidos, unidos por um commit de mesclagem.
+2085	Cada commit é reaplicado em {0}, sem commit de mesclagem.
+2086	Mesclar pull request #{0}
+2087	Este branch tem conflitos com {0}. Resolva-os antes de mesclar.
+2088	Excluir o branch {0} após mesclar
+2089	Mesclar pull request
+2090	Aprovar
+2091	Solicitar alterações
+2092	Revisar #{0}
+2093	Resumo da sua revisão (Markdown)
+2094	Enviar revisão
+2095	Publicar comentário
+2096	por {0}
+2097	Verificações
+2098	Nenhuma verificação informada.
+2099	Acompanhar PR
+2100	Verifica este pull request a cada minuto e avisa neste chat quando verificações falham, chegam revisões ou ele é mesclado.
+2101	Correção automática de CI
+2102	Quando uma verificação falha, a IA neste chat recebe o registro do erro e o corrige.
+2103	Arquivamento automático
+2104	Arquivar este chat assim que o pull request for mesclado ou fechado.
+2105	Mesclar…
+2106	Mesclagem automática
+2107	O GitHub faz a mesclagem sozinho assim que as verificações e revisões obrigatórias passarem.
+2108	Marcar como pronto
+2109	Converter em rascunho
+2110	Revisar…
+2111	Tópicos de revisão ({0})
+2112	{0} sem resolver
+2113	Nenhum tópico de revisão ainda.
+2114	Acompanhando #{0}.
+2115	Acompanhamento de #{0} parado.
+2116	Ativar mesclagem automática para #{0}?
+2117	Desativar mesclagem automática para #{0}?
+2118	O GitHub faz a mesclagem ({0}) sozinho assim que as verificações e revisões obrigatórias passarem.
+2119	Ele continua aberto até alguém mesclá-lo.
+2120	Mesclagem automática ativada.
+2121	Mesclagem automática desativada.
+2122	Mesclar #{0} em {1}?
+2123	O GitHub faz a mesclagem agora ({0}) e exclui o branch {1}. Não dá para desfazer daqui.
+2124	O GitHub faz a mesclagem agora ({0}). Não dá para desfazer daqui.
+2125	#{0} mesclado.
+2126	O GitHub não fez a mesclagem.
+2127	Escreva sua revisão primeiro.
+2128	Você aprova #{0} no GitHub com sua conta, onde outros podem ver.
+2129	Você solicita alterações em #{0} no GitHub com sua conta, onde outros podem ver.
+2130	Sua revisão de #{0} aparece no GitHub com sua conta, onde outros podem ver.
+2131	Enviar esta revisão?
+2132	Revisão enviada.
+2133	Escreva um comentário primeiro.
+2134	Marcar #{0} como pronto para revisão?
+2135	Converter #{0} em rascunho?
+2136	Os revisores veem que ele está pronto, e ele pode ser mesclado.
+2137	Ele não pode ser mesclado até ser marcado como pronto de novo.
+2138	Marcado como pronto para revisão.
+2139	Convertido em rascunho.
+2140	Comentário na linha {0} (Markdown)
+2141	Comentar no GitHub…
+2142	Publicar este comentário de revisão?
+2143	Ele aparece no GitHub em {0}, linha {1}, com sua conta, onde outros podem ver.
+2144	Comentário de revisão publicado.
+2145	Comentar nesta linha no GitHub
+2146	Sua resposta (Markdown)
+2147	Responder no GitHub…
+2148	Não é possível responder a este tópico daqui.
+2149	Publicar esta resposta?
+2150	Resposta publicada.
+2151	Reabrir este tópico?
+2152	Resolver este tópico?
+2153	A mudança aparece no GitHub com sua conta.
+2154	Tópico reaberto.
+2155	Tópico resolvido.
+2156	Buscar problemas
+2157	Novo problema…
+2158	Nenhum problema corresponde.
+2159	Nenhum problema fechado.
+2160	Nenhum problema aberto.
+2161	Problema não encontrado.
+2162	Aberto por {0} {1}
+2163	Atribuído a {0}
+2164	Fechar problema
+2165	Reabrir problema
+2166	Trabalhar no problema
+2167	Sem descrição.
+2168	Nenhum comentário ainda.
+2169	Fechar o problema #{0}?
+2170	Reabrir o problema #{0}?
+2171	Problema fechado.
+2172	Problema reaberto.
+2173	Trabalhe no problema #{0}: leia o problema anexado, encontre o código relacionado, faça a alteração e explique o que você fez.
+2174	Novo problema
+2175	O que acontece, o que deveria acontecer e como reproduzir (Markdown)
+2176	Rótulos
+2177	Separe os rótulos com vírgulas. Eles já precisam existir no repositório.
+2178	Criar problema
+2179	Dê um título ao problema primeiro.
+2180	Criar este problema?
+2181	Ele é criado no GitHub em {0}, onde outros podem vê-lo.
+2182	Ele é criado no GitHub, onde outros podem vê-lo.
+2183	Problema #{0} aberto
+2184	Na fila
+2185	Passou
+2186	Falhou
+2187	Cancelado
+2188	Ignorado
+2189	Tempo esgotado
+2190	Ação necessária
+2191	Neutro
+2192	Obsoleto
+2193	Concluído
+2194	Reexecutar tarefas com falha
+2195	Ocultar registro
+2196	Ver registro
+2197	Pedir à IA para corrigir
+2198	Etapa com falha:
+2199	Etapa em execução:
+2200	Nenhuma tarefa nesta execução.
+2201	Reexecutar as tarefas com falha de {0}?
+2202	O GitHub inicia de novo as tarefas com falha desta execução.
+2203	Reexecutar
+2204	As tarefas com falha estão rodando de novo.
+2205	O registro está vazio.
+2206	Esta tarefa de CI falhou. Leia o registro anexado, encontre a causa no código, corrija e me diga o que estava errado.
+2207	Nenhuma execução de fluxo de trabalho neste branch ainda.
+2208	Nenhuma execução de fluxo de trabalho ainda.
+2209	Buscar repositórios do GitHub
+2210	Privado
+2211	Clonar…
+2212	Nenhum repositório corresponde.
+2213	Nenhum repositório encontrado para sua conta.
+2214	Clonar {0}
+2215	Pasta de destino
+2216	Branch (vazio: o branch padrão)
+2217	Adicionar como projeto
+2218	Clonar
+2219	Clonando {0}…
+2220	Clonado em {0}
+2221	Clonado em {0} e adicionado como projeto.
+2222	Local
+2223	SSH
+2224	WSL
+2225	Igual às Configurações
+2226	Todos os sites
+2227	Só sites permitidos
+2228	Escolher uma pasta
+2229	Ambientes
+2230	Onde a IA trabalha: uma pasta neste PC, um worktree isolado do Git, outra máquina via SSH ou uma distribuição WSL. Cada um guarda suas próprias variáveis e seu script de configuração.
+2231	Novo ambiente
+2232	Salvar pasta atual
+2233	Salvos ({0})
+2234	Nenhum ambiente ainda. Adicione um ou salve a pasta atual.
+2235	Descobertos neste PC
+2236	Procurando hosts SSH e distribuições WSL…
+2237	1 variável
+2238	{0} variáveis
+2239	script de configuração
+2240	de {0}
+2241	Internet: {0}
+2242	Permissão: {0}
+2243	Usar aqui
+2244	Rodar configuração
+2245	Remover padrão
+2246	Definir como padrão
+2247	Usando {0}
+2248	Testando…
+2249	Executar o script de configuração de {0}?
+2250	Os comandos dele rodam agora em: {0}. Só execute scripts em que você confia.
+2251	este ambiente
+2252	Executar
+2253	Executando o script de configuração…
+2254	Código de saída {0}
+2255	Configuração concluída.
+2256	A configuração terminou com código de saída {0}.
+2257	{0} agora é o ambiente padrão.
+2258	Nenhum ambiente padrão.
+2259	O ambiente, suas variáveis e seu script de configuração são removidos do Comedy Harness. Os arquivos no disco não são alterados.
+2260	Adicionado
+2261	O WSL não está instalado neste PC.
+2262	Nenhuma distribuição WSL está instalada.
+2263	O WSL não está disponível.
+2264	Hosts SSH em ~/.ssh/config
+2265	Adicionar ambiente SSH
+2266	Nenhum alias de host encontrado em ~/.ssh/config.
+2267	Distribuições WSL
+2268	WSL {0}
+2269	Adicionar ambiente WSL
+2270	Procurar de novo
+2271	Uma pasta neste PC. A IA trabalha diretamente nela.
+2272	Um repositório Git neste PC. Cada chat ganha seu próprio branch e cópia de trabalho, então tarefas em paralelo nunca colidem.
+2273	Uma pasta em outra máquina, acessada via SSH.
+2274	Uma pasta dentro de uma distribuição Linux WSL neste PC.
+2275	Caminho
+2276	Branch base
+2277	Os novos branches de chat partem daqui.
+2278	Prefixo do branch
+2279	Os branches de chat recebem nomes como comedy/fix-login.
+2280	Host
+2281	Usuário
+2282	de ~/.ssh/config
+2283	Porta
+2284	Arquivo de identidade
+2285	Pasta remota
+2286	Distribuição
+2287	Nenhuma distribuição WSL foi encontrada neste PC.
+2288	Procurando distribuições WSL…
+2289	Pasta dentro do WSL
+2290	Editar ambiente
+2291	Tipo
+2292	Meu projeto
+2293	Script de configuração
+2294	Comandos que preparam este ambiente, como instalar pacotes. PowerShell no Windows; bash via SSH e no WSL.
+2295	Variáveis de ambiente
+2296	Um KEY=VALUE por linha. Linhas começando com # são ignoradas. Comandos em Sandbox nunca as recebem.
+2297	Acesso à internet
+2298	Permissão padrão
+2299	Testar conexão
+2300	A linha {0} das variáveis não está no formato KEY=VALUE.
+2301	As linhas {0} das variáveis não estão no formato KEY=VALUE.
+2302	Escolha a pasta primeiro.
+2303	Preencha o host SSH primeiro.
+2304	Escolha a distribuição WSL primeiro.
+2305	Ambiente
+2306	Configuração SSH
+2307	Plugin RTK
+2308	Sandbox do sistema
+2309	Espaço de trabalho e extensões
+2310	{0} prontos · {1} precisam de atenção
+2311	{0} prontos · nada precisa de atenção
+2312	verificado às {0}
+2313	Verificação de configuração do Comedy Harness
+2314	Verificado: {0}
+2315	Pasta: {0}
+2316	Correção: {0}
+2317	Verificando sua configuração…
+2318	Verificação de configuração
+2319	Node.js, Git, GitHub, modelos, máquinas remotas e complementos: o que está pronto e o que corrigir.
+2320	Copiar relatório
+2321	Verificar de novo
+2322	Relatório copiado.
+2323	{0} ainda não tem uma pasta de trabalho. Edite e defina uma.
+2324	Este ambiente
+2325	Ambiente: {0}
+2326	{0} pastas extras
+2327	Ambientes: pastas, worktrees e máquinas remotas
+2328	Verificações falhando
+2329	Verificações passando
+2330	Verificações em andamento
+2331	Sem verificações
+2332	Pull request #{0}
+2333	Acompanhado: correção automática ligada
+2334	Acompanhado
+2335	Correção automática acionada para o PR #{0}
+2336	PR #{0}: todas as verificações passaram
+2337	PR #{0} mesclado
+2338	PR #{0} fechado
+2339	PR #{0}: verificações falharam
+2340	PR #{0} tem conflitos de mesclagem
+2341	PR #{0} tem novos comentários de revisão
+2342	Modo foco ligado
+2343	Modo foco desligado
+2344	Não encontrado
+2345	Arquivo vazio
+2346	Ramificar
+2347	Novo chat com a conversa até aqui
+2348	Conversa ramificada
+2349	Nada para voltar neste chat ainda.
+2350	(só anexos)
+2351	Código e conversa
+2352	Os arquivos voltam a como estavam antes desta mensagem, e o chat volta para ela. Sua mensagem fica esperando na caixa.
+2353	Só código
+2354	Os arquivos voltam a como estavam antes desta mensagem. As mensagens continuam.
+2355	Só conversa
+2356	O chat volta para esta mensagem. Os arquivos continuam como estão agora.
+2357	Voltar
+2358	Volte para uma das suas mensagens. O que veio depois fica guardado como uma ramificação para a qual você pode voltar. Mudanças feitas por comandos não estão incluídas.
+2359	Nenhuma alteração de arquivo nesta rodada
+2360	Ações desfeitas anteriores
+2361	Desfazer este desfazer
+2362	A IA não alterou nenhum arquivo a partir desta mensagem.
+2363	Voltar a conversa?
+2364	O chat volta para “{0}”. O que veio depois fica guardado como uma ramificação para a qual você pode voltar. Os arquivos não são alterados.
+2365	Voltou para a sua mensagem
+2366	Pull requests do GitHub: /pr, /pr 12, /pr issues|actions|repos
+2367	Acompanhar o PR deste branch e corrigir verificações que falham: /autofix-pr [número]
+2368	Repetir um prompt: /loop 5m prompt, /loop list, /loop stop [id|all]
+2369	Ramificar este chat em um novo
+2370	Branches do Git: /branch abre, /branch nome alterna
+2371	Mostrar os arquivos alterados (aba Arquivos)
+2372	Permitir que este chat trabalhe em outra pasta também: /add-dir [caminho]
+2373	Verificação de configuração: ferramentas, Git, GitHub e ambientes
+2374	Ligar ou desligar o modo foco (Alt+Shift+F)
+2375	Revisar as alterações em busca de bugs
+2376	Auditar as alterações em busca de problemas de segurança
+2377	Revisar o código alterado recentemente para melhorar a clareza
+2378	Verificar o projeto de ponta a ponta
+2379	Criar ou atualizar o arquivo de instruções do projeto
+2380	Pesquisar um assunto a fundo: /deep-research tema
+2381	Copiar a última resposta
+2382	Modelo, modo, pasta, branch, acompanhamento de PR e loops
+2383	Renomear este chat: /rename Novo nome
+2384	Recarregar habilidades e personalizações
+2385	Nada para ramificar ainda.
+2386	Escolha uma pasta com um repositório do GitHub primeiro.
+2387	Acompanhando PR #{0}: correção automática ligada
+2388	Nenhum loop neste chat. Inicie um: /loop 5m prompt
+2389	Loops neste chat
+2390	Pare um com /loop stop id, ou todos com /loop stop all.
+2391	{0} loops parados
+2392	Nenhum loop para parar.
+2393	Use assim: /loop 5m verificar o build
+2394	Loop {0} iniciado: a cada {1}
+2395	Escolha uma pasta com um repositório Git primeiro.
+2396	Coloque o caminho da pasta depois do comando: /add-dir caminho
+2397	Este chat já trabalha em {0}
+2398	Nenhuma resposta do assistente para copiar ainda.
+2399	Última resposta copiada
+2400	Modo
+2401	permissão
+2402	Pasta
+2403	nenhum
+2404	ambiente
+2405	Pastas extras
+2406	Branch
+2407	Acompanhamento de PR
+2408	correção automática
+2409	arquivamento automático
+2410	desligado
+2411	Loops
+2412	Status
+2413	nenhum ainda
+2414	Habilidades e personalizações recarregadas
+2415	Use assim: {0} Novo nome
+2416	Ambientes…
+2417	Verificação de configuração…
+2418	Configurações salvas: pasta local, worktree, SSH ou WSL
+2419	GitHub…
+2420	Ramificar chat
+2421	Voltar…
+2422	Ligar ou desligar o modo foco
+2423	Pastas, worktrees e máquinas remotas para trabalhar
+2424	Pull request deste branch
+2425	Modo foco (Alt+Shift+F)
+2426	Servidores de desenvolvimento desta pasta
+2427	Servidor de desenvolvimento
+2428	Parar o servidor de desenvolvimento
+2429	Iniciar o servidor de desenvolvimento
+2430	Nenhum servidor de desenvolvimento encontrado nesta pasta
+2431	Registros do servidor de desenvolvimento
+2432	Registros
+2433	Área de visualização
+2434	Desktop (1280×800)
+2435	Tablet (768×1024)
+2436	Celular (375×812)
+2437	Redefinir área de visualização
+2438	Nenhum servidor de desenvolvimento encontrado
+2439	Adicione um em .comedy/launch.json ou peça à IA para configurar
+2440	Atualizar a lista
+2441	{0} já está rodando
+2442	{0} está rodando
+2443	Servidor de desenvolvimento: {0}
+2444	{0} parado
+2445	Todos
+2446	Erros
+2447	Avisos
+2448	Pesquisar nos registros
+2449	Parado
+2450	Nenhuma linha correspondente.
+2451	Nenhuma saída ainda.
+2452	Instalar o GitHub CLI no PowerShell
+2453	Instalar o GitHub CLI com Homebrew
+2454	Instalar o GitHub CLI
+2455	Aceite os avisos do instalador do Windows ou baixe em cli.github.com.
+2456	Ou baixe o instalador em cli.github.com.
+2457	Use seu gerenciador de pacotes (apt, dnf, pacman) ou veja cli.github.com.
+2458	Entre na sua conta do GitHub
+2459	Usar o caminho completo funciona na hora sem reiniciar o PowerShell. Escolha GitHub.com → HTTPS → Yes → Login with a web browser.
+2460	Escolha GitHub.com → HTTPS → Yes (autenticar Git) → Login with a web browser.
+2461	Conectar o Git para git push e git pull
+2462	Faz o git push e o git pull usarem seu login do GitHub CLI automaticamente. Pule se você escolheu Yes ao entrar.
+2463	Verificar login
+2464	Quando mostrar sua conta do GitHub, clique em Verificar novamente abaixo.
+2465	GitHub CLI (gh) está pronto
+2466	Entrar no GitHub CLI (gh)
+2467	Configurar o GitHub CLI (gh)
+2468	GitHub CLI ({0}) está instalado e conectado.
+2469	GitHub CLI ({0}) está instalado neste PC, mas você ainda não entrou.
+2470	O Comedy Harness usa o GitHub CLI por padrão para que as ferramentas do GitHub e git push/pull funcionem sem senhas ou tokens extras.
+2471	Copiar comando
+2472	Verificar novamente
+2473	Usar sem GitHub CLI
+2474	O GitHub CLI é opcional. Desative-o aqui ou em Configurações → Modelos e chaves para usar um token pessoal ou as credenciais do próprio Git.
+2475	Copiado.
+2476	Configuração do GitHub CLI
+2477	GitHub CLI está instalado, mas ainda não entrou.
+2478	O GitHub CLI ainda não foi detectado.
+2479	O GitHub CLI agora é opcional. Você pode usar um token ou as credenciais do próprio Git.
+2480	Usar GitHub CLI
+2481	GitHub CLI (gh) ainda não está configurado.
+2482	Guia de configuração…
+2483	O GitHub CLI está desativado. O token fica protegido neste PC, ou ative o GitHub CLI novamente.
+2484	Usar GitHub CLI (gh) por padrão
+2485	Recomendado — entre uma vez para pull requests, issues, Actions e git push/pull. Desative para usar um token pessoal ou as credenciais do próprio Git.
+2486	Verificando o GitHub CLI…
+2487	Token do GitHub: salvo ({0})
+2488	Token de acesso pessoal do GitHub (opcional)
+2489	Usado quando o GitHub CLI está desativado (ou deixe vazio para repositórios públicos e credenciais do Git).
+2490	Remover token do GitHub
+2491	Token do GitHub removido
+2492	Não foi possível verificar o GitHub CLI.
+2493	GitHub CLI (gh) ainda não está instalado.
+2494	Guia de configuração do GitHub CLI…

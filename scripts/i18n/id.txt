@@ -1936,3 +1936,546 @@
 1949	Menghapus indeks…
 1950	Indeks CodeGraph sudah dihapus.
 1951	Pesan kamu
+1952	Gabungkan {0} ke {1}
+1953	Hapus komentar ini
+1954	Komentar tinjauan
+1955	konflik
+1956	1 komentar tinjauan
+1957	{0} komentar tinjauan
+1958	Kirim ke AI
+1959	Konflik penggabungan di 1 file
+1960	Konflik penggabungan di {0} file
+1961	Minta AI menyelesaikan
+1962	Batalkan penggabungan
+1963	Ganti cabang
+1964	Stash
+1965	GitHub
+1966	Commit & Push
+1967	Tambah komentar tinjauan
+1968	Apa yang harus diubah AI di baris ini?
+1969	Tambah komentar
+1970	Tolong tangani komentar tinjauan ini pada perubahanku yang belum di-commit:
+1971	baris dihapus
+1972	di-stage
+1973	Tangani komentar tinjauan di file terlampir.
+1974	Selesaikan konflik penggabungan di file-file ini. Pertahankan maksud kedua sisi, hapus semua penanda konflik, pastikan kode tetap berjalan, lalu stage file yang sudah selesai:
+1975	Batalkan penggabungan?
+1976	Cabangmu akan kembali seperti sebelum penggabungan dimulai. Konflik yang sudah kamu selesaikan akan hilang.
+1977	Penggabungan dibatalkan.
+1978	saat ini
+1979	bawaan
+1980	hanya di origin
+1981	Salin nama cabang
+1982	Ganti
+1983	Cabang
+1984	Kamu berada di {0}.
+1985	Cabang bawaannya adalah {0}.
+1986	Cabang baru…
+1987	Saring cabang
+1988	Cabang lokal ({0})
+1989	Belum ada cabang lokal.
+1990	Hanya di origin ({0})
+1991	Tidak bisa menyalin.
+1992	Cabang baru
+1993	Nama cabang
+1994	Mulai dari
+1995	Posisimu sekarang ({0})
+1996	Buat
+1997	Berhasil dibuat dan beralih ke {0}
+1998	Gabungkan {0} ke {1}?
+1999	{0} terbaru dari origin akan digabungkan ke {1}. Baris yang diubah kedua sisi akan dibiarkan sebagai konflik untuk kamu selesaikan.
+2000	Menggabungkan {0}…
+2001	{0} digabungkan ke {1}.
+2002	Konflik penggabungan di {0} file: selesaikan, atau batalkan penggabungan.
+2003	Beralih ke {0}?
+2004	Kamu punya perubahan yang belum di-commit. Git akan membawanya ikut serta, atau berhenti jika bentrok dengan {0}. Simpan ke stash dulu supaya aman.
+2005	Beralih ke {0}
+2006	Hapus cabang {0}?
+2007	Cabang lokal akan dihapus. Commit-nya hanya tetap ada jika cabang lain memilikinya.
+2008	Hapus paksa {0}?
+2009	{0} memiliki commit yang belum digabungkan ke mana pun. Menghapus paksa akan membuangnya. Ini tidak bisa dibatalkan.
+2010	Hapus paksa
+2011	{0} dihapus
+2012	Daftar stash
+2013	Simpan sementara perubahanmu yang belum di-commit, lalu kembalikan lagi nanti.
+2014	Pesan (opsional)
+2015	Apa yang sedang kamu kerjakan
+2016	Sertakan file baru (belum dilacak)
+2017	Simpan ke stash
+2018	Tidak ada yang perlu disimpan ke stash: pohon kerja bersih.
+2019	Stash tersimpan ({0})
+2020	Kembalikan perubahan ini dan hapus stash-nya
+2021	Keluarkan
+2022	Belum ada stash.
+2023	Perubahan disimpan ke stash.
+2024	Stash dipulihkan.
+2025	Buang {0}?
+2026	Perubahan di dalam stash akan dihapus. Ini tidak bisa dibatalkan.
+2027	Stash dibuang.
+2028	Memuat…
+2029	Isu
+2030	Aksi
+2031	Repositori
+2032	Masuk sebagai {0} lewat gh CLI
+2033	Masuk lewat gh CLI
+2034	Masuk sebagai {0} lewat token
+2035	Masuk lewat token
+2036	Belum masuk ke GitHub.
+2037	Token GitHub
+2038	Atau jalankan “gh auth login” di terminal. Token disimpan tersegel di PC ini.
+2039	Atau pasang GitHub CLI dan jalankan “gh auth login”. Token disimpan tersegel di PC ini.
+2040	Draf
+2041	Digabung
+2042	Ditutup
+2043	Diminta tinjauan
+2044	Milikku
+2045	Cari pull request
+2046	Tidak ada pull request yang cocok.
+2047	Tidak ada pull request yang ditutup.
+2048	Tidak ada pull request yang menunggu tinjauanmu.
+2049	Kamu tidak punya pull request terbuka di sini.
+2050	Dari cabang
+2051	Ke cabang
+2052	cabang bawaan
+2053	Apa yang berubah dan alasannya (Markdown)
+2054	Draf pull request
+2055	Peninjau bisa melihatnya, tetapi tidak ada yang bisa menggabungkannya sampai ditandai siap.
+2056	Push {0} dulu
+2057	Buat pull request
+2058	Beri judul pull request dulu.
+2059	{0} di-push ke GitHub, lalu pull request dibuat di sana, tempat orang lain bisa melihatnya.
+2060	Draf pull request #{0} dibuka
+2061	Pull request tidak ditemukan.
+2062	Squash
+2063	Rebase
+2064	Diminta perubahan
+2065	Perlu tinjauan
+2066	Diperiksa {0}
+2067	Chat ini memantau #{0}. Memantau yang ini akan menggantikannya.
+2068	1 balasan
+2069	{0} balasan
+2070	Selesai
+2071	ditambahkan
+2072	dihapus
+2073	diubah
+2074	diganti namanya
+2075	disalin
+2076	berubah
+2077	Utas tinjauan
+2078	Usang
+2079	Belum selesai
+2080	Balas
+2081	Tandai belum selesai
+2082	Tandai selesai
+2083	Semua commit menjadi satu commit di {0}.
+2084	Setiap commit dipertahankan, disatukan dengan commit penggabungan.
+2085	Setiap commit diterapkan ulang ke {0}, tanpa commit penggabungan.
+2086	Gabungkan pull request #{0}
+2087	Cabang ini bentrok dengan {0}. Selesaikan konfliknya sebelum menggabungkan.
+2088	Hapus cabang {0} setelah digabungkan
+2089	Gabungkan pull request
+2090	Setujui
+2091	Minta perubahan
+2092	Tinjau #{0}
+2093	Ringkasan tinjauanmu (Markdown)
+2094	Kirim tinjauan
+2095	Kirim komentar
+2096	oleh {0}
+2097	Pemeriksaan
+2098	Belum ada pemeriksaan yang dilaporkan.
+2099	Pantau PR
+2100	Periksa pull request ini setiap menit dan beri tahu chat ini saat pemeriksaan gagal, tinjauan masuk, atau sudah digabung.
+2101	Perbaikan otomatis CI
+2102	Saat pemeriksaan gagal, AI di chat ini menerima log kegagalannya lalu memperbaikinya.
+2103	Arsip otomatis
+2104	Arsipkan chat ini setelah pull request digabung atau ditutup.
+2105	Gabungkan…
+2106	Gabung otomatis
+2107	GitHub menggabungkannya sendiri begitu pemeriksaan dan tinjauan wajib lolos.
+2108	Tandai siap
+2109	Ubah jadi draf
+2110	Tinjau…
+2111	Utas tinjauan ({0})
+2112	{0} belum selesai
+2113	Belum ada utas tinjauan.
+2114	Memantau #{0}.
+2115	Berhenti memantau #{0}.
+2116	Aktifkan gabung otomatis untuk #{0}?
+2117	Matikan gabung otomatis untuk #{0}?
+2118	GitHub menggabungkannya ({0}) sendiri segera setelah pemeriksaan dan tinjauan wajib lolos.
+2119	Tetap terbuka sampai seseorang menggabungkannya.
+2120	Gabung otomatis aktif.
+2121	Gabung otomatis mati.
+2122	Gabungkan #{0} ke {1}?
+2123	GitHub langsung menggabungkannya ({0}) dan menghapus cabang {1}. Ini tidak bisa dibatalkan dari sini.
+2124	GitHub langsung menggabungkannya ({0}). Ini tidak bisa dibatalkan dari sini.
+2125	#{0} sudah digabung.
+2126	GitHub tidak menggabungkannya.
+2127	Tulis tinjauanmu dulu.
+2128	Kamu menyetujui #{0} di GitHub atas akunmu, tempat orang lain bisa melihatnya.
+2129	Kamu meminta perubahan pada #{0} di GitHub atas akunmu, tempat orang lain bisa melihatnya.
+2130	Tinjauanmu untuk #{0} muncul di GitHub atas akunmu, tempat orang lain bisa melihatnya.
+2131	Kirim tinjauan ini?
+2132	Tinjauan terkirim.
+2133	Tulis komentar dulu.
+2134	Tandai #{0} siap ditinjau?
+2135	Ubah #{0} menjadi draf?
+2136	Peninjau akan melihat bahwa ini sudah siap, dan bisa digabungkan.
+2137	Tidak bisa digabungkan sampai ditandai siap lagi.
+2138	Ditandai siap ditinjau.
+2139	Diubah menjadi draf.
+2140	Komentar di baris {0} (Markdown)
+2141	Komentar di GitHub…
+2142	Kirim komentar tinjauan ini?
+2143	Muncul di GitHub pada {0}, baris {1}, atas akunmu, tempat orang lain bisa melihatnya.
+2144	Komentar tinjauan terkirim.
+2145	Komentar di baris ini di GitHub
+2146	Balasanmu (Markdown)
+2147	Balas di GitHub…
+2148	Utas ini tidak bisa dibalas dari sini.
+2149	Kirim balasan ini?
+2150	Balasan terkirim.
+2151	Tandai utas ini belum selesai?
+2152	Tandai utas ini selesai?
+2153	Perubahannya tampil di GitHub atas akunmu.
+2154	Utas ditandai belum selesai.
+2155	Utas ditandai selesai.
+2156	Cari isu
+2157	Isu baru…
+2158	Tidak ada isu yang cocok.
+2159	Tidak ada isu yang ditutup.
+2160	Tidak ada isu terbuka.
+2161	Isu tidak ditemukan.
+2162	Dibuka oleh {0} {1}
+2163	Ditugaskan ke {0}
+2164	Tutup isu
+2165	Buka lagi isu
+2166	Kerjakan isu
+2167	Tanpa deskripsi.
+2168	Belum ada komentar.
+2169	Tutup isu #{0}?
+2170	Buka lagi isu #{0}?
+2171	Isu ditutup.
+2172	Isu dibuka lagi.
+2173	Kerjakan isu #{0}: baca isu terlampir, temukan kode yang dimaksud, buat perubahannya, lalu jelaskan apa yang kamu lakukan.
+2174	Isu baru
+2175	Apa yang terjadi, apa yang seharusnya terjadi, dan cara melihatnya (Markdown)
+2176	Label
+2177	Pisahkan label dengan koma. Label harus sudah ada di repositori.
+2178	Buat isu
+2179	Beri judul isu dulu.
+2180	Buat isu ini?
+2181	Isu dibuat di GitHub dalam {0}, tempat orang lain bisa melihatnya.
+2182	Isu dibuat di GitHub, tempat orang lain bisa melihatnya.
+2183	Isu #{0} dibuka
+2184	Dalam antrean
+2185	Lolos
+2186	Gagal
+2187	Dibatalkan
+2188	Dilewati
+2189	Waktu habis
+2190	Perlu tindakan
+2191	Netral
+2192	Usang
+2193	Selesai
+2194	Jalankan ulang tugas gagal
+2195	Sembunyikan log
+2196	Lihat log
+2197	Minta AI perbaiki
+2198	Langkah yang gagal:
+2199	Langkah berjalan:
+2200	Tidak ada tugas di proses ini.
+2201	Jalankan ulang tugas yang gagal dari {0}?
+2202	GitHub menjalankan lagi tugas-tugas yang gagal di proses ini.
+2203	Jalankan ulang
+2204	Tugas yang gagal sedang dijalankan lagi.
+2205	Log kosong.
+2206	Tugas CI ini gagal. Baca log terlampir, temukan penyebabnya di kode, perbaiki, lalu beri tahu aku apa yang salah.
+2207	Belum ada proses alur kerja di cabang ini.
+2208	Belum ada proses alur kerja.
+2209	Cari repositori GitHub
+2210	Privat
+2211	Kloning…
+2212	Tidak ada repositori yang cocok.
+2213	Tidak ditemukan repositori untuk akunmu.
+2214	Kloning {0}
+2215	Folder tujuan
+2216	Cabang (kosong: cabang bawaan)
+2217	Tambahkan sebagai proyek
+2218	Kloning
+2219	Mengkloning {0}…
+2220	Dikloning ke {0}
+2221	Dikloning ke {0} dan ditambahkan sebagai proyek.
+2222	Lokal
+2223	SSH
+2224	WSL
+2225	Sama seperti Pengaturan
+2226	Semua situs
+2227	Hanya situs yang diizinkan
+2228	Pilih folder
+2229	Lingkungan
+2230	Tempat AI bekerja: folder di PC ini, worktree Git terisolasi, komputer lain lewat SSH, atau distribusi WSL. Masing-masing menyimpan variabel dan skrip penyiapannya sendiri.
+2231	Lingkungan baru
+2232	Simpan folder saat ini
+2233	Tersimpan ({0})
+2234	Belum ada lingkungan. Tambahkan satu, atau simpan folder saat ini.
+2235	Ditemukan di PC ini
+2236	Mencari host SSH dan distribusi WSL…
+2237	1 variabel
+2238	{0} variabel
+2239	skrip penyiapan
+2240	dari {0}
+2241	Internet: {0}
+2242	Izin: {0}
+2243	Pakai di sini
+2244	Jalankan penyiapan
+2245	Hapus bawaan
+2246	Jadikan bawaan
+2247	Memakai {0}
+2248	Menguji…
+2249	Jalankan skrip penyiapan untuk {0}?
+2250	Perintahnya berjalan sekarang di {0}. Hanya jalankan skrip yang kamu percaya.
+2251	lingkungan ini
+2252	Jalankan
+2253	Menjalankan skrip penyiapan…
+2254	Kode keluar {0}
+2255	Penyiapan selesai.
+2256	Penyiapan berakhir dengan kode keluar {0}.
+2257	{0} kini menjadi lingkungan bawaan.
+2258	Tidak ada lingkungan bawaan.
+2259	Lingkungan, variabel, dan skrip penyiapannya dihapus dari Comedy Harness. File di disk tidak disentuh.
+2260	Ditambahkan
+2261	WSL belum terpasang di PC ini.
+2262	Tidak ada distribusi WSL yang terpasang.
+2263	WSL tidak tersedia.
+2264	Host SSH di ~/.ssh/config
+2265	Tambah lingkungan SSH
+2266	Tidak ada alias host di ~/.ssh/config.
+2267	Distribusi WSL
+2268	WSL {0}
+2269	Tambah lingkungan WSL
+2270	Pindai lagi
+2271	Folder di PC ini. AI bekerja langsung di dalamnya.
+2272	Repositori Git di PC ini. Setiap chat mendapat cabang dan salinan kerjanya sendiri, jadi kerja paralel tidak pernah bentrok.
+2273	Folder di komputer lain, dijangkau lewat SSH.
+2274	Folder di dalam distribusi Linux WSL di PC ini.
+2275	Jalur
+2276	Cabang dasar
+2277	Cabang chat baru dimulai dari sini.
+2278	Awalan cabang
+2279	Cabang chat dinamai seperti comedy/fix-login.
+2280	Host
+2281	Pengguna
+2282	dari ~/.ssh/config
+2283	Port
+2284	File identitas
+2285	Folder jarak jauh
+2286	Distribusi
+2287	Tidak ada distribusi WSL yang ditemukan di PC ini.
+2288	Mencari distribusi WSL…
+2289	Folder di dalam WSL
+2290	Edit lingkungan
+2291	Jenis
+2292	Proyekku
+2293	Skrip penyiapan
+2294	Perintah untuk menyiapkan lingkungan ini, seperti memasang paket. PowerShell di Windows; bash lewat SSH dan di WSL.
+2295	Variabel lingkungan
+2296	Satu KEY=VALUE per baris. Baris yang diawali # dilewati. Perintah di dalam Sandbox tidak pernah menerimanya.
+2297	Akses internet
+2298	Izin bawaan
+2299	Uji koneksi
+2300	Baris {0} pada variabel bukan KEY=VALUE.
+2301	Baris {0} pada variabel bukan KEY=VALUE.
+2302	Pilih foldernya dulu.
+2303	Isi host SSH dulu.
+2304	Pilih distribusi WSL dulu.
+2305	Lingkungan
+2306	Konfigurasi SSH
+2307	Plugin RTK
+2308	Sandbox OS
+2309	Ruang kerja & ekstensi
+2310	{0} siap · {1} perlu perhatian
+2311	{0} siap · semua beres
+2312	diperiksa pukul {0}
+2313	Pemeriksaan penyiapan Comedy Harness
+2314	Diperiksa: {0}
+2315	Folder: {0}
+2316	Perbaikan: {0}
+2317	Memeriksa penyiapanmu…
+2318	Pemeriksaan penyiapan
+2319	Node.js, Git, GitHub, model, komputer jarak jauh, dan pengaya: mana yang siap dan mana yang perlu diperbaiki.
+2320	Salin laporan
+2321	Periksa ulang
+2322	Laporan disalin.
+2323	{0} belum punya folder kerja. Edit dan atur satu folder.
+2324	Lingkungan ini
+2325	Lingkungan: {0}
+2326	{0} folder tambahan
+2327	Lingkungan: folder, worktree, dan komputer jarak jauh
+2328	Pemeriksaan gagal
+2329	Pemeriksaan lolos
+2330	Pemeriksaan berjalan
+2331	Tanpa pemeriksaan
+2332	Pull request #{0}
+2333	Dipantau: perbaikan otomatis aktif
+2334	Dipantau
+2335	Perbaikan otomatis dipicu untuk PR #{0}
+2336	PR #{0}: semua pemeriksaan lolos
+2337	PR #{0} digabung
+2338	PR #{0} ditutup
+2339	PR #{0}: pemeriksaan gagal
+2340	PR #{0} memiliki konflik penggabungan
+2341	PR #{0} mendapat komentar tinjauan baru
+2342	Mode fokus aktif
+2343	Mode fokus mati
+2344	Tidak ditemukan
+2345	File kosong
+2346	Cabangkan
+2347	Chat baru dengan percakapan sampai di sini
+2348	Percakapan dicabangkan
+2349	Belum ada yang bisa diputar balik di chat ini.
+2350	(hanya lampiran)
+2351	Kode dan percakapan
+2352	File kembali seperti sebelum pesan ini, dan chat kembali ke titik ini. Pesanmu menunggu di kotak ketik.
+2353	Hanya kode
+2354	File kembali seperti sebelum pesan ini. Pesan-pesan tetap ada.
+2355	Hanya percakapan
+2356	Chat kembali ke pesan ini. File tetap seperti sekarang.
+2357	Putar balik
+2358	Kembali ke salah satu pesanmu. Bagian sesudahnya disimpan sebagai cabang yang bisa kamu pilih lagi. Perubahan yang dibuat oleh perintah tidak tercakup.
+2359	Tidak ada perubahan file di giliran ini
+2360	Pembatalan sebelumnya
+2361	Urungkan pembatalan ini
+2362	AI tidak mengubah file apa pun sejak pesan ini.
+2363	Putar balik percakapan?
+2364	Chat kembali ke “{0}”. Bagian sesudahnya disimpan sebagai cabang yang bisa kamu pilih lagi. File tidak diubah.
+2365	Diputar balik ke pesanmu
+2366	Pull request GitHub: /pr, /pr 12, /pr issues|actions|repos
+2367	Pantau PR cabang ini dan perbaiki otomatis pemeriksaan yang gagal: /autofix-pr [nomor]
+2368	Ulangi prompt: /loop 5m prompt, /loop list, /loop stop [id|all]
+2369	Cabangkan chat ini menjadi chat baru
+2370	Cabang Git: /branch membukanya, /branch nama beralih
+2371	Tampilkan file yang berubah (tab File)
+2372	Izinkan chat ini bekerja di folder lain juga: /add-dir [jalur]
+2373	Pemeriksaan penyiapan: alat, Git, GitHub, dan lingkungan
+2374	Aktifkan atau matikan mode fokus (Alt+Shift+F)
+2375	Tinjau perubahan untuk mencari bug
+2376	Audit perubahan untuk mencari masalah keamanan
+2377	Tinjau kode yang baru diubah agar lebih jelas
+2378	Verifikasi proyek secara menyeluruh
+2379	Buat atau perbarui file instruksi proyek
+2380	Teliti pertanyaan secara mendalam: /deep-research topik
+2381	Salin balasan terakhir
+2382	Model, mode, folder, cabang, pemantauan PR, dan loop
+2383	Ganti nama chat ini: /rename Nama baru
+2384	Muat ulang keahlian dan kustomisasi
+2385	Belum ada yang bisa dicabangkan.
+2386	Pilih folder dengan repositori GitHub dulu.
+2387	Memantau PR #{0}: perbaikan otomatis aktif
+2388	Belum ada loop di chat ini. Mulai satu: /loop 5m prompt
+2389	Loop di chat ini
+2390	Hentikan satu dengan /loop stop id, atau semua dengan /loop stop all.
+2391	Menghentikan {0} loop
+2392	Tidak ada loop untuk dihentikan.
+2393	Gunakan seperti ini: /loop 5m periksa build
+2394	Loop {0} dimulai: setiap {1}
+2395	Pilih folder dengan repositori Git dulu.
+2396	Tulis jalur folder setelah perintah: /add-dir jalur
+2397	Chat ini sudah bekerja di {0}
+2398	Belum ada balasan asisten untuk disalin.
+2399	Balasan terakhir disalin
+2400	Mode
+2401	izin
+2402	Folder
+2403	tidak ada
+2404	lingkungan
+2405	Folder tambahan
+2406	Cabang
+2407	Pemantauan PR
+2408	perbaikan otomatis
+2409	arsip otomatis
+2410	mati
+2411	Loop
+2412	Status
+2413	belum ada
+2414	Keahlian dan kustomisasi dimuat ulang
+2415	Gunakan seperti ini: {0} Nama baru
+2416	Lingkungan…
+2417	Pemeriksaan penyiapan…
+2418	Setelan tersimpan: folder lokal, worktree, SSH, atau WSL
+2419	GitHub…
+2420	Cabangkan chat
+2421	Putar balik…
+2422	Aktifkan atau matikan mode fokus
+2423	Folder, worktree, dan komputer jarak jauh tempat bekerja
+2424	Pull request untuk cabang ini
+2425	Mode fokus (Alt+Shift+F)
+2426	Server pengembangan untuk folder ini
+2427	Server pengembangan
+2428	Hentikan server pengembangan
+2429	Jalankan server pengembangan
+2430	Tidak ada server pengembangan di folder ini
+2431	Log server pengembangan
+2432	Log
+2433	Area pandang
+2434	Desktop (1280×800)
+2435	Tablet (768×1024)
+2436	Ponsel (375×812)
+2437	Atur ulang area pandang
+2438	Server pengembangan tidak ditemukan
+2439	Tambahkan satu di .comedy/launch.json, atau minta AI menyiapkannya
+2440	Muat ulang daftar
+2441	{0} sudah berjalan
+2442	{0} sedang berjalan
+2443	Server pengembangan: {0}
+2444	{0} dihentikan
+2445	Semua
+2446	Galat
+2447	Peringatan
+2448	Cari di log
+2449	Dihentikan
+2450	Tidak ada baris yang cocok.
+2451	Belum ada output.
+2452	Instal GitHub CLI di PowerShell
+2453	Instal GitHub CLI dengan Homebrew
+2454	Instal GitHub CLI
+2455	Setujui prompt installer Windows jika muncul, atau unduh dari cli.github.com.
+2456	Atau unduh installer dari cli.github.com.
+2457	Gunakan manajer paket Anda (apt, dnf, pacman) atau lihat cli.github.com.
+2458	Masuk ke akun GitHub Anda
+2459	Memakai path lengkap langsung berfungsi tanpa restart PowerShell. Pilih GitHub.com → HTTPS → Yes → Login with a web browser.
+2460	Pilih GitHub.com → HTTPS → Yes (autentikasi Git) → Login with a web browser.
+2461	Hubungkan Git untuk git push dan git pull
+2462	Membuat git push dan git pull otomatis memakai login GitHub CLI Anda. Lewati jika tadi memilih Yes saat login.
+2463	Verifikasi login
+2464	Setelah akun GitHub Anda muncul, klik Cek ulang di bawah.
+2465	GitHub CLI (gh) siap digunakan
+2466	Masuk ke GitHub CLI (gh)
+2467	Siapkan GitHub CLI (gh)
+2468	GitHub CLI ({0}) sudah terpasang dan masuk.
+2469	GitHub CLI ({0}) sudah terpasang di PC ini, tetapi Anda belum masuk.
+2470	Comedy Harness memakai GitHub CLI secara default agar alat GitHub dan git push/pull berjalan tanpa kata sandi atau token tambahan.
+2471	Salin perintah
+2472	Cek ulang
+2473	Gunakan tanpa GitHub CLI
+2474	GitHub CLI bersifat opsional. Matikan di sini atau di Pengaturan → Model & kunci untuk memakai Personal Access Token atau kredensial Git sendiri.
+2475	Disalin.
+2476	Penyiapan GitHub CLI
+2477	GitHub CLI sudah terpasang, tetapi belum masuk.
+2478	GitHub CLI masih belum terdeteksi.
+2479	GitHub CLI sekarang opsional. Anda bisa memakai token atau kredensial Git sendiri.
+2480	Gunakan GitHub CLI
+2481	GitHub CLI (gh) belum disiapkan.
+2482	Panduan penyiapan…
+2483	GitHub CLI dimatikan. Token tersimpan aman di PC ini, atau aktifkan kembali GitHub CLI.
+2484	Gunakan GitHub CLI (gh) secara default
+2485	Disarankan — cukup masuk sekali untuk pull request, issue, Actions, dan git push/pull. Matikan untuk memakai Personal Access Token atau kredensial Git sendiri.
+2486	Memeriksa GitHub CLI…
+2487	Token GitHub: tersimpan ({0})
+2488	GitHub Personal Access Token (opsional)
+2489	Digunakan saat GitHub CLI mati (atau kosongkan untuk repo publik dan kredensial Git sendiri).
+2490	Hapus token GitHub
+2491	Token GitHub dihapus
+2492	Tidak dapat memeriksa GitHub CLI.
+2493	GitHub CLI (gh) belum terpasang.
+2494	Panduan penyiapan GitHub CLI…

@@ -13,8 +13,11 @@
 // The desktop page is drawn above the whole window, so whenever a menu, dialog or the pane's resize handle goes over
 // it, it is "frozen": a picture of it takes its place until that is gone. Tooltips in the pane's head open upwards.
 //
-// ctx: { api, esc, ic, T, toast, popMenu, confirmDialog, chat(), shown(), openPane(), stop(chatId), putInMessage(text),
-//        attachText(name, text), attachImage(name, dataUrl), grants(chat), dropGrants(chat, keys) }
+// Under the address bar, a slim strip: this folder's dev server (start, stop, its logs; lib/previewmcp.js) on the left,
+// and in the desktop app the page's viewport size (desktop, tablet, mobile) on the right.
+//
+// ctx: { api, esc, ic, T, toast, popMenu, confirmDialog, openModal, closeModal, chat(), shown(), openPane(), stop(chatId),
+//        putInMessage(text), attachText(name, text), attachImage(name, dataUrl), grants(chat), dropGrants(chat, keys) }
 
 let C = null;
 const desk = () => window.comedyDesktop;
@@ -160,6 +163,7 @@ export async function renderBrowser(body) {
           <button class="br-ib" id="br-more" data-pop title="More">${ic('more')}</button>
           <div class="br-load"></div>
         </div>
+        <div class="br-dev hidden"></div>
         <div class="br-drive hidden"><span class="br-drive-dot"></span><span class="br-drive-t">The AI is using this tab</span><button class="aux-mini" data-act="stop-ai" title="Stop the AI’s reply">Stop</button></div>
       </div>
       <div class="br-surface" id="br-surface" tabindex="-1">
@@ -169,7 +173,8 @@ export async function renderBrowser(body) {
       </div>
     </div>`;
     wire(body.querySelector('.br'));
-  }
+    loadDev(true); // the tab just opened: the dev servers as they are now
+  } else loadDev();
   body.classList.add('br-mode');
   $('#side-panel')?.classList.add('br-wide');
   applyWidth();
@@ -233,6 +238,7 @@ function paint() {
       <button class="aux-mini" data-act="read-copy">Copy</button><button class="aux-mini" data-act="read-add" title="Attach it to your message, so you can ask about it">Add to chat</button><button class="aux-mini" data-act="read-close" title="Back to the page view">Close</button></div>
       <div class="br-read-text notranslate">${esc(read.text)}</div>`;
   }
+  paintDev();
   if (!desk()?.browserView) paintFrame(tab);
   syncBrowserView();
 }
@@ -283,6 +289,20 @@ function wire(root) {
     else if (act === 'read-copy') { const r = reading.get(C.chat()?.id); try { await navigator.clipboard.writeText(r.text); C.toast(C.T('Copied {0} words', Number(r.words).toLocaleString('en-US'))); } catch { C.toast(C.T('Couldn’t copy here'), true); } }
     else if (act === 'read-add') { const r = reading.get(C.chat()?.id); if (r) C.attachText(`${String(r.title || 'page').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'page'}.txt`, `${r.url}\n\n${r.text}`); }
     else if (act === 'read-close') { reading.delete(C.chat()?.id); paint(); }
+    if (act) return;
+    // the dev server and viewport strip
+    const pk = e.target.closest('#br-dev-pick');
+    if (pk) { devMenu(pk); return; }
+    const dv = e.target.closest('[data-dev]');
+    if (dv && !dv.disabled) {
+      const k = dv.dataset.dev;
+      if (k === 'start') devStart(dev.pick.get(normP(dev.ws)) || devConfigs()[0]?.name || '');
+      else if (k === 'stop') { const cur = devCurrent(); if (cur) devStop(cur); }
+      else if (k === 'logs') { const last = devLast(); if (last) openLogs(last); }
+      return;
+    }
+    const vp = e.target.closest('[data-vp]');
+    if (vp && !vp.disabled) resizeViewport(vp.dataset.vp);
   });
   // middle click closes a tab; the wheel scrolls the tab strip sideways
   root.querySelector('.br-tabs').addEventListener('auxclick', (e) => { const t = e.target.closest('[data-tab]'); if (t && e.button === 1) { e.preventDefault(); closeTab(t.dataset.tab); } });
@@ -396,6 +416,176 @@ async function readPage(tab) {
     .split('\n').filter((l, i) => !(i < 3 && (/^Tab t\d+ · /.test(l) || /^\(page content: /.test(l)))).join('\n').trim();
   reading.set(chatId, { title: r.title || tab.title, url: r.url || tab.url, text, words: r.extracted?.words ?? (text.match(/\S+/g) || []).length });
   paint();
+}
+
+// ------------------------------------------------------------------ dev server and viewport (the strip under the bar)
+// GET /api/preview-servers?workspace= lists the folder's launch configurations (.comedy/launch.json, or detected from
+// package.json) and every managed server; the strip follows the one for this folder. Read again when the tab opens
+// or the folder changes, otherwise at most every 15 s.
+const dev = { ws: '', at: 0, data: null, loading: null, busy: '', pick: new Map(), vp: new Map() };
+const normP = (p) => String(p || '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+const remoteWs = (ws) => /^[a-z][a-z0-9+.-]*:\/\//i.test(ws); // ssh://, wsl:// (the dev server runs on this PC only)
+const devWs = () => { const ch = C.chat(); return ch?.noFolder ? '' : ch?.workspace || ''; };
+const devConfigs = () => [...(dev.data?.configurations || []), ...(dev.data?.detected || [])];
+const devServers = () => (dev.data?.servers || []).filter((x) => normP(x.workspace) === normP(dev.ws));
+function devCurrent() {
+  const list = devServers(); const id = C.chat()?.id;
+  return list.find((x) => x.status === 'running' && x.chatId === id) || list.find((x) => x.status === 'running')
+    || list.find((x) => x.status === 'starting') || null;
+}
+// The server whose logs the Logs button opens: the one running, or the last one that ran (to see why it stopped).
+const devLast = () => devCurrent() || devServers().slice().sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))[0] || null;
+function loadDev(force = false) {
+  const ws = devWs();
+  if (!ws || remoteWs(ws)) { dev.ws = ws; dev.data = null; paintDev(); return Promise.resolve(); }
+  if (!force && dev.ws === ws && dev.data && Date.now() - dev.at < 15000) { paintDev(); return Promise.resolve(); }
+  if (dev.loading && dev.ws === ws) return dev.loading;
+  if (dev.ws !== ws) dev.data = null;
+  dev.ws = ws;
+  dev.loading = C.api(`/api/preview-servers?workspace=${encodeURIComponent(ws)}`)
+    .then((r) => { if (dev.ws === ws) dev.data = r || {}; })
+    .catch(() => { if (dev.ws === ws) dev.data = { servers: [], configurations: [], detected: [] }; })
+    .finally(() => { if (dev.ws === ws) dev.at = Date.now(); dev.loading = null; paintDev(); });
+  return dev.loading;
+}
+const VIEWPORTS = [['desktop', 'monitor', 'Desktop (1280×800)'], ['tablet', 'tablet', 'Tablet (768×1024)'], ['mobile', 'phone', 'Mobile (375×812)'], ['reset', 'undo', 'Reset viewport']];
+function paintDev() {
+  const box = $('#aux-body .br .br-dev'); if (!box) return;
+  const { esc, ic } = C;
+  const ws = devWs();
+  const local = !!ws && !remoteWs(ws);
+  const vpOk = !!desk()?.browserView && engine === true;
+  if (!local && !vpOk) { box.classList.add('hidden'); box.innerHTML = ''; box.dataset.html = ''; return; }
+  box.classList.remove('hidden');
+  let left = '';
+  if (local) {
+    const cur = devCurrent(); const cfgs = devConfigs(); const last = devLast();
+    const running = cur?.status === 'running';
+    const starting = dev.busy === 'start' || cur?.status === 'starting';
+    const pickName = dev.pick.get(normP(ws)) || cfgs[0]?.name || '';
+    const name = running ? `${cur.name}${cur.port ? `:${cur.port}` : ''}` : pickName;
+    left = `<button class="br-dev-btn br-dev-pick${running ? ' on' : ''}" id="br-dev-pick" type="button" data-pop title="Dev servers for this folder">${running ? '<span class="br-dev-dot"></span>' : ic('server')}${name ? `<span class="br-dev-name notranslate">${esc(name)}</span>` : '<span class="br-dev-name">Dev server</span>'}${ic('chev', 'sm')}</button>`
+      + (running ? `<button class="br-ib" type="button" data-dev="stop" title="Stop the dev server">${ic('square')}</button>`
+        : `<button class="br-ib" type="button" data-dev="start" title="${cfgs.length ? 'Start the dev server' : 'No dev server found in this folder'}"${!cfgs.length || starting ? ' disabled' : ''}>${starting ? '<span class="br-spin"></span>' : ic('play')}</button>`)
+      + (last ? `<button class="br-dev-btn" type="button" data-dev="logs" title="Dev server logs">${ic('note')}<span>Logs</span>${last.errorCount ? `<span class="br-dev-err notranslate">${esc(last.errorCount)}</span>` : ''}</button>` : '');
+  }
+  const vp = dev.vp.get(C.chat()?.id) || '';
+  const right = vpOk ? `<div class="br-vp" role="group" aria-label="Viewport">${VIEWPORTS.map(([k, icon, title]) => `<button class="br-ib${vp === k ? ' on' : ''}" type="button" data-vp="${k}" title="${title}"${k === 'reset' && !vp ? ' disabled' : ''}>${ic(icon)}</button>`).join('')}</div>` : '';
+  const html = `<div class="br-dev-srv">${left}</div><span class="br-grow"></span>${right}`;
+  if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+}
+async function devMenu(anchor) {
+  const { ic } = C;
+  if (!dev.data) await loadDev();
+  const cfgs = devConfigs(); const live = devServers().filter((x) => x.status === 'running' || x.status === 'starting');
+  const pickName = dev.pick.get(normP(dev.ws)) || cfgs[0]?.name || '';
+  const cmdOf = (c) => [c.runtimeExecutable, ...(Array.isArray(c.runtimeArgs) ? c.runtimeArgs : [])].filter(Boolean).join(' ');
+  const items = [
+    ...live.map((x) => ({ key: 'open', server: x, nt: true, label: `${x.name}${x.port ? `:${x.port}` : ''}`, desc: x.url || '', icon: ic('globe'), sel: true })),
+    live.length && { key: 'stop', label: 'Stop the dev server', icon: ic('square') },
+    live.length && cfgs.length && { sep: true },
+    ...cfgs.filter((c) => !live.some((x) => x.name === c.name)).map((c) => ({ key: 'start', name: c.name, nt: true, label: c.name, desc: `${cmdOf(c)}${c.port ? ` · :${c.port}` : ''}`, icon: ic('play'), sel: !live.length && c.name === pickName })),
+    !cfgs.length && !live.length && { key: 'none', label: 'No dev server found', desc: 'Add one to .comedy/launch.json, or ask the AI to set it up', icon: ic('server') },
+    { sep: true },
+    devLast() && { key: 'logs', label: 'Dev server logs', icon: ic('note') },
+    { key: 'refresh', label: 'Refresh the list', icon: ic('refresh') },
+  ].filter(Boolean);
+  C.popMenu(anchor, items, (it) => {
+    if (it.key === 'open') openDevUrl(it.server.url);
+    else if (it.key === 'stop') { const cur = devCurrent(); if (cur) devStop(cur); }
+    else if (it.key === 'start') devStart(it.name);
+    else if (it.key === 'logs') { const last = devLast(); if (last) openLogs(last); }
+    else if (it.key === 'refresh') loadDev(true);
+  });
+}
+async function devStart(name) {
+  const ws = devWs(); const chat = C.chat();
+  if (!ws || !chat || dev.busy) return;
+  if (name) dev.pick.set(normP(ws), name);
+  dev.busy = 'start'; paintDev();
+  try {
+    const r = await C.api('/api/preview-servers/start', { method: 'POST', body: JSON.stringify({ workspace: ws, chatId: chat.id, name: name || '' }) });
+    const srv = r?.server;
+    dev.busy = ''; await loadDev(true);
+    if (srv?.url) await openDevUrl(srv.url);
+    if (srv) C.toast(C.T(r.reused ? '{0} is already running' : '{0} is running', `${srv.name}${srv.port ? `:${srv.port}` : ''}`));
+  } catch (e) {
+    C.toast(C.T('Dev server: {0}', firstLine(e.message)), true);
+    dev.busy = ''; await loadDev(true);
+  } finally { dev.busy = ''; paintDev(); }
+}
+async function devStop(srv) {
+  try {
+    await C.api('/api/preview-servers/stop', { method: 'POST', body: JSON.stringify({ serverId: srv.serverId }) });
+    C.toast(C.T('Stopped {0}', `${srv.name}${srv.port ? `:${srv.port}` : ''}`));
+  } catch (e) { C.toast(C.T('Dev server: {0}', e.message), true); }
+  await loadDev(true);
+}
+// The server's page: in the tab on screen when that is empty or already a page on this computer, else a new tab.
+async function openDevUrl(url) {
+  if (!url) return;
+  if (!C.shown()) C.openPane();
+  const tab = activeTab(chats.get(C.chat()?.id));
+  reading.delete(C.chat()?.id);
+  if (tab && (blank(tab.url) || LOCAL.test(hostOf(tab.url)))) await cmd('navigate', { url, tab: tab.id });
+  else await cmd('open', { url, focus: true });
+}
+async function resizeViewport(preset) {
+  const chatId = C.chat()?.id; if (!chatId) return;
+  try {
+    const r = await C.api('/api/preview-servers/resize', { method: 'POST', body: JSON.stringify({ chatId, preset }) });
+    if (r?.ok === false) { C.toast(C.T('Browser: {0}', r.error || 'it did not work'), true); return; }
+    if (preset === 'reset') dev.vp.delete(chatId); else dev.vp.set(chatId, preset);
+  } catch (e) { C.toast(C.T('Browser: {0}', e.message), true); }
+  paintDev();
+}
+// The dev server's output: all of it, errors only or warnings only, with a search; it follows the server while open.
+function openLogs(server) {
+  if (!server || !C.openModal) return;
+  const { esc } = C;
+  let level = 'all'; let q = ''; let timer = 0; let lastText = '';
+  const name = `${server.name}${server.port ? `:${server.port}` : ''}`;
+  C.openModal(`<div class="br-logs"><h2>Dev server logs</h2>
+    <p class="sub"><span class="notranslate">${esc(name)}</span> · <span class="br-logs-status"></span></p>
+    <div class="br-logs-bar"><div class="seg"><button type="button" data-lv="all" class="on">All</button><button type="button" data-lv="error">Errors</button><button type="button" data-lv="warn">Warnings</button></div>
+      <input class="br-logs-search" type="search" placeholder="Search the logs" spellcheck="false" autocomplete="off"></div>
+    <pre class="task-log br-logs-out notranslate"></pre>
+    <div class="modal-actions"><button class="btn" type="button" data-x="copy">Copy</button><button class="btn" type="button" data-x="close">Close</button></div></div>`, (el) => {
+    el.classList.add('wide');
+    const out = el.querySelector('.br-logs-out'); const status = el.querySelector('.br-logs-status');
+    const open = () => !!el.querySelector('.br-logs') && !$('#modal-backdrop')?.classList.contains('hidden');
+    const load = async () => {
+      if (!open()) { clearInterval(timer); return; }
+      let r;
+      try { r = await C.api(`/api/preview-servers/logs?serverId=${encodeURIComponent(server.serverId)}&level=${level === 'error' ? 'error' : 'all'}&search=${encodeURIComponent(q)}&lines=500`); }
+      catch (e) { if (open()) { out.textContent = e.message; status.textContent = C.T('Stopped'); } clearInterval(timer); return; }
+      if (!open()) return;
+      let lines = Array.isArray(r?.lines) ? r.lines : [];
+      if (level === 'warn') lines = lines.filter((l) => /\bwarn(ing)?s?\b/i.test(l.text || ''));
+      status.textContent = r?.status === 'running' ? C.T('Running') : r?.status === 'starting' ? C.T('Starting…') : C.T('Stopped');
+      const text = lines.map((l) => l.text).join('\n');
+      if (text === lastText && out.childElementCount) return;
+      lastText = text;
+      const atEnd = out.scrollTop + out.clientHeight >= out.scrollHeight - 8;
+      out.innerHTML = lines.length
+        ? lines.map((l) => `<span class="br-log-line${l.level === 'error' ? ' err' : /\bwarn(ing)?s?\b/i.test(l.text || '') ? ' warn' : ''}">${esc(l.text || '')}</span>`).join('\n')
+        : `<span class="br-log-empty">${esc(C.T(q || level !== 'all' ? 'No matching lines.' : 'No output yet.'))}</span>`;
+      if (atEnd) out.scrollTop = out.scrollHeight;
+    };
+    el.querySelectorAll('[data-lv]').forEach((b) => b.onclick = () => {
+      level = b.dataset.lv; lastText = null;
+      el.querySelectorAll('[data-lv]').forEach((x) => x.classList.toggle('on', x === b));
+      load();
+    });
+    let typing = 0;
+    el.querySelector('.br-logs-search').addEventListener('input', (e) => { clearTimeout(typing); typing = setTimeout(() => { q = e.target.value.trim(); lastText = null; load(); }, 250); });
+    el.querySelector('[data-x=close]').onclick = () => { clearInterval(timer); C.closeModal(); };
+    el.querySelector('[data-x=copy]').onclick = async () => {
+      try { await navigator.clipboard.writeText(out.textContent || ''); C.toast(C.T('Copied')); } catch { C.toast(C.T('Couldn’t copy here'), true); }
+    };
+    load().then(() => { out.scrollTop = out.scrollHeight; });
+    timer = setInterval(load, 2000);
+  });
 }
 
 // ------------------------------------------------------------------ the live page (desktop app)

@@ -541,6 +541,22 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
           tab.wc.openDevTools({ mode: 'detach' });
           return opResult(tab, 'Opened DevTools for this tab.');
         }
+        case 'resize': {
+          const w = Number(args.width) || 0;
+          const h = Number(args.height) || 0;
+          if (!w || !h || args.reset) {
+            await tab.cdp.send('Emulation.clearDeviceMetricsOverride').catch(() => {});
+            tab.viewport = null;
+            return opResult(tab, 'Reset viewport to window size.');
+          }
+          const cw = Math.min(Math.max(Math.round(w), 240), 3840);
+          const ch = Math.min(Math.max(Math.round(h), 240), 2160);
+          await tab.cdp.send('Emulation.setDeviceMetricsOverride', {
+            width: cw, height: ch, deviceScaleFactor: args.mobile ? 2 : 1, mobile: !!args.mobile,
+          });
+          tab.viewport = { width: cw, height: ch, mobile: !!args.mobile };
+          return opResult(tab, `Viewport set to ${cw}×${ch}${args.mobile ? ' (mobile)' : ''}.`);
+        }
         default:
           throw new Error(`Unknown browser action "${name}".`);
       }

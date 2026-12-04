@@ -42,11 +42,17 @@ import { createCodeRunner, listWorkflows } from './lib/coderun.js';
 import { createTerms } from './lib/terms.js';
 import { chartPage, tablePage, slidesPage, documentPage, withRuntime } from './lib/artifactkit.js';
 import * as gitx from './lib/git.js';
-import { createGitHub } from './lib/github.js';
+import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
 import { createUserBrowser, setupBridge, removeBridge, bridgeInfo, writeBridgePort } from './lib/userbrowser.js';
 import { revealLocal, revealExisting } from './lib/reveal.js';
 import { runSpecs, reportText as e2eReport, listSpecs, findBrowser as e2eBrowser } from './lib/e2e.js';
 import { isRemote, parseRemote, remoteInside, remoteTools, REMOTE_TOOLS, sshRun, createAskpass, toRemoteUrl } from './lib/remote.js';
+import { isWsl, parseWsl, toWslUrl, wslRun, wslTools, wslInside, WSL_TOOLS } from './lib/wsl.js';
+import { normalizeEnvironment, discoverEnvironments, testEnvironment, environmentProcessEnv, runSetupScript, findEnvironmentForWorkspace } from './lib/environments.js';
+import { createPrWatcher } from './lib/prwatch.js';
+import { createPreviewManager, saveLaunchConfig, VIEWPORT_PRESETS } from './lib/previewmcp.js';
+import { runDoctor } from './lib/desktoptools.js';
+import { builtinTools } from './lib/builtintools.js';
 import { commandEnv, wrapCommand, sandboxStatus, installSandbox, uninstallSandbox, isProtected, PROTECTED_DEFAULT } from './lib/sandbox.js';
 import { matchRule, parseRules } from './public/permrules.js';
 import { discoverRules, rulesPromptText, MANAGED_DIR, scopedRulesFor } from './lib/rules.js';
@@ -179,6 +185,11 @@ const DEFAULT_SETTINGS = {
   showConfidence: true,          // confidence estimate under local-model answers
   notify: true,                  // desktop app: a Windows notification when a reply finishes or needs an OK in the background
   projects: [],                  // first-class Projects, in sidebar order: { id, name, path, startupCommand, checkoutMode, rules, permissions, vault, created, updated }
+  environments: [],              // saved Environments: local, worktree, ssh, wsl (lib/environments.js)
+  defaultEnvironmentId: '',      // optional default environment id
+  githubUseCli: true,            // use GitHub CLI (`gh`) by default for GitHub tools & `git push`/`pull` (optional: turn off to use PAT or plain Git)
+  githubAutoFix: false,          // default auto-fix CI state for watched PRs
+  githubAutoArchive: false,      // default auto-archive state when a watched PR merges/closes
   obsidianVault: '',             // the Obsidian vault folder notes go to (a project can have its own: project.vault)
   customizations: {
     disabledSkills: [],
@@ -190,7 +201,7 @@ const DEFAULT_SETTINGS = {
 };
 
 function normalizePathKey(p) {
-  if (isRemote(p)) return String(p).trim().replace(/\/+$/, '').toLowerCase();
+  if (isRemote(p) || isWsl(p)) return String(p).trim().replace(/\/+$/, '').toLowerCase();
   return path.resolve(String(p || '')).replace(/[\\/]+$/, '').toLowerCase();
 }
 
@@ -362,7 +373,7 @@ function publicSettings() {
 }
 // Settings that are safe to carry to another device (never API keys, never local paths or endpoints).
 function portableSettings() {
-  const { apiKeys, searchKeys, providerUrls, defaultWorkspace, projects, obsidianVault, customizations, ...rest } = settings;
+  const { apiKeys, searchKeys, providerUrls, defaultWorkspace, projects, environments, defaultEnvironmentId, obsidianVault, customizations, ...rest } = settings;
   const { mcpTrusted, ...cust } = maskMcp(customizations); // which project servers are allowed is about this PC's folders
   return { ...rest, customizations: { ...cust, mcpServers: cust.mcpServers.map(({ envKeys, headerKeys, ...x }) => x) } };
 }
@@ -504,8 +515,36 @@ async function newProjectFolder(name) {
   await fsp.mkdir(dir, { recursive: true });
   return { path: dir, name: path.basename(dir), base };
 }
-// ---- GitHub pull requests (lib/github.js): the token from Settings (sealed), or GITHUB_TOKEN / GH_TOKEN.
-const github = createGitHub(async () => settings.searchKeys?.github || process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '');
+// ---- GitHub pull requests (lib/github.js): GitHub CLI (`gh`) by default (optional in Settings -> PAT / env fallback).
+const github = createGitHub(
+  async () => settings.searchKeys?.github || '',
+  { useCli: () => settings.githubUseCli !== false },
+);
+
+// Detect whether a shell command invokes GitHub remote git operations or `gh` CLI subcommands that require sign-in.
+async function commandNeedsGhCli(command, cwd) {
+  const s = String(command || '');
+  const gitRemote = /(?:^|[;&|\n]\s*)git(?:\.exe)?\s+(?:-[^\s]+\s+(?:[^\s]+\s+)?)*(push|pull|fetch|ls-remote|clone)\b/i.exec(s);
+  if (gitRemote) {
+    const sub = gitRemote[1].toLowerCase();
+    if (sub === 'clone') return /https?:\/\/(?:[^/@\s]+@)?github\.com\//i.test(s);
+    if (cwd) return gitx.isGitHubHttpsUrl(await gitx.remoteUrl(cwd));
+  }
+  const ghCmd = /(?:^|[;&|\n]\s*)(?:&\s*["'][^"']*gh\.exe["']|gh(?:\.exe)?)\s+(\S+)/i.exec(s);
+  if (ghCmd) {
+    const sub = ghCmd[1].toLowerCase();
+    if (!['auth', '--version', '-v', '--help', '-h', 'help'].includes(sub)) return true;
+  }
+  return false;
+}
+const prWatcher = createPrWatcher(github, {
+  onEvent: (chatId, ev) => {
+    if (settings.notify && typeof global.electronNotify === 'function') {
+      try { global.electronNotify('Comedy Harness · GitHub PR', ev.message, chatId); } catch { /* ignore */ }
+    }
+  },
+});
+const previewMgr = createPreviewManager();
 // ---- terminals for the Terms pane (lib/terms.js): only the user types in them.
 const terminals = createTerms(DATA);
 // ---- code mode (lib/coderun.js): one locked-down Node per chat, and the tools its code may call.
@@ -517,7 +556,7 @@ async function codeTool(name, args, ws, ctx) {
   const lim = toolLimits(name, args || {}, ws, { preset: ctx?.preset, addedFolders: ctx?.addedFolders });
   if (lim?.refuse) throw new Error(lim.refuse);
   if (lim?.ask || serverApproval(name, args || {}, ws, { preset: ctx?.preset || 'reads', mode: 'agent' }) !== 'run') throw new Error(`${name} needs the user's OK in this chat, which code cannot ask for: call ${name} directly instead.`);
-  const rt = isRemote(ws) && REMOTE_TOOLS.has(name) ? remoteFor(ws) : null;
+  const rt = isRemote(ws) && REMOTE_TOOLS.has(name) ? remoteFor(ws, ctx?.preset === 'sandbox') : isWsl(ws) && WSL_TOOLS.has(name) ? wslFor(ws, ctx?.preset === 'sandbox') : null;
   const r = rt ? await rt[name](args || {}, ctx) : await tools[name](args || {}, ws, ctx);
   return finishToolOutput(name, args || {}, typeof r === 'string' ? r : r?.text ?? JSON.stringify(r), ws, ctx?.sessionId || 'cli');
 }
@@ -609,6 +648,7 @@ function noFolderProblem(toolName, args = {}) {
 }
 function resolveIn(ws, p) {
   if (isRemote(ws)) throw new Error(`This is an SSH project (${ws}): on it only ${[...REMOTE_TOOLS].join(', ')} work; this needs a folder on this computer.`);
+  if (isWsl(ws)) throw new Error(`This is a WSL environment (${ws}): on it only ${[...WSL_TOOLS].join(', ')} work; this needs a folder on Windows.`);
   const base = ws && fs.existsSync(ws) ? ws : os.homedir();
   if (!p) return base;
   if (p.startsWith('~')) p = path.join(os.homedir(), p.slice(1));
@@ -783,7 +823,7 @@ function managedPolicy() {
   return { file: j ? policyFile() : '', rules: list(p.rules).filter((l) => parseRules([l]).length), allowManagedRulesOnly: !!p.allowManagedRulesOnly, disableTurbo: !!p.disableTurbo, denylistCommands: list(p.denylistCommands), defaultPreset: PERMISSION_PRESETS.has(p.defaultPreset) ? p.defaultPreset : '' };
 }
 function localRules(ws) {
-  if (!ws || isRemote(ws)) return []; // an SSH project's .comedy/settings.local.json is on the other computer
+  if (!ws || isRemote(ws) || isWsl(ws)) return []; // an SSH/WSL project's .comedy/settings.local.json is on the other side
   const j = readJsonCached(path.join(resolveIn(ws, '.'), '.comedy', 'settings.local.json'));
   const list = Array.isArray(j?.permissions?.rules) ? j.permissions.rules.map(String) : [];
   return list.filter((l) => parseRules([l]).length);
@@ -795,7 +835,7 @@ function rulesFor(ws) {
   if (pol.allowManagedRulesOnly) return [...pol.rules, ...flagRules.filter((r) => !/^\s*allow\b/i.test(r))];
   return [...pol.rules, ...(settings.permissions?.rules || []), ...(projectOf(ws)?.permissions?.rules || []), ...localRules(ws), ...flagRules];
 }
-const ruleFor = (toolName, args, ws) => matchRule(rulesFor(ws), toolName, args || {}, ws && !isRemote(ws) ? resolveIn(ws, '.') : '');
+const ruleFor = (toolName, args, ws) => matchRule(rulesFor(ws), toolName, args || {}, ws && !isRemote(ws) && !isWsl(ws) ? resolveIn(ws, '.') : '');
 function policyFor(ws, preset) {
   const gp = settings.permissions || {};
   const pp = projectOf(ws)?.permissions || {};
@@ -879,7 +919,7 @@ async function osSandboxed(cmd, args, cwd, ws, sandboxed) {
 }
 // The OS sandbox's own check: a command in it must not read a file in the user's home folder.
 async function sandboxSelfTest(ws) {
-  if (!ws || isRemote(ws) || !fs.existsSync(ws)) return { ok: false, output: 'Pick a project folder on this computer first.' };
+  if (!ws || isRemote(ws) || isWsl(ws) || !fs.existsSync(ws)) return { ok: false, output: 'Pick a project folder on this computer first.' };
   const probe = path.join(os.homedir(), `.comedy-sandbox-probe-${crypto.randomBytes(4).toString('hex')}.txt`);
   fs.writeFileSync(probe, 'private');
   try {
@@ -909,7 +949,7 @@ function commandPolicy(command, ws, ctx = {}) {
   const pol = policyFor(ws, ctx.preset);
   const denied = deniedBy(command, pol.denylistCommands);
   if (denied) return `Blocked: this command matches "${denied}" on the command denylist (Settings → Permissions), so it never runs, even when approved.`;
-  if (pol.preset === 'sandbox') return isRemote(ws) ? 'Sandbox: a command on an SSH project cannot be kept inside its folder, so commands do not run there in the Sandbox preset. The user can pick the Workspace preset for this chat.' : sandboxCommandProblem(command, ws);
+  if (pol.preset === 'sandbox') return (isRemote(ws) || isWsl(ws)) ? 'Sandbox: a command on a remote SSH/WSL environment cannot be kept inside its folder, so commands do not run there in the Sandbox preset. The user can pick the Workspace preset for this chat.' : sandboxCommandProblem(command, ws);
   return '';
 }
 // The path limits for file tools: in Sandbox, nothing outside the working folder is written, and nothing outside it
@@ -922,6 +962,11 @@ function pathPolicy(toolName, args, ws, ctx = {}) {
   if (remote) {
     const p = args?.path || '.';
     return (FILE_WRITE_TOOLS.has(toolName) || FILE_READ_TOOLS.has(toolName)) && !remoteInside(remote, p) ? `Sandbox: ${p} is outside the SSH project's folder (${remote.root}). This chat uses the Sandbox permission preset, so files there are only read and changed inside it.` : '';
+  }
+  const wsl = parseWsl(ws);
+  if (wsl) {
+    const p = args?.path || '.';
+    return (FILE_WRITE_TOOLS.has(toolName) || FILE_READ_TOOLS.has(toolName)) && !wslInside(wsl, p) ? `Sandbox: ${p} is outside the WSL environment's folder (${wsl.root}). This chat uses the Sandbox permission preset, so files there are only read and changed inside it.` : '';
   }
   const root = resolveIn(ws, '.');
   const added = (Array.isArray(ctx.addedFolders) ? ctx.addedFolders : []).map(String);
@@ -1026,7 +1071,7 @@ function approvalCtx(toolName, args, ws, { preset, addedFolders, grants, hook, m
     allowlistCommands: pp.allowlistCommands || gp.allowlistCommands || [], askBeforeDownload: pp.askBeforeDownload ?? gp.askBeforeDownload ?? true,
     rule: ruleFor(toolName, args, ws), grants: Array.isArray(grants) ? grants.map(String) : [], hook: ['allow', 'ask'].includes(hook) ? hook : '', mode: mode || 'agent',
     download: (isCommand && isDownloadCommand(args?.command, remote ? os.homedir() : args?.cwd ? resolveIn(ws, args.cwd) : ws)) || (toolName === 'manage_mcp' && mcpWouldDownload(args, ws)),
-    inside, inAdded, isMcp: (n) => n.startsWith('mcp_'), reaRisky: (n) => REA_RISKY.test(n.replace(/^rea_/, '')), reaOutside: (a) => reaOut(a),
+    inside, inAdded, isMcp: (n) => n.startsWith('mcp_') && n !== 'mcp_resources', reaRisky: (n) => REA_RISKY.test(n.replace(/^rea_/, '')), reaOutside: (a) => reaOut(a),
     siteOf: (a) => browserSiteOf(sessionId, a),
   };
 }
@@ -2178,12 +2223,21 @@ const sshAskpass = createAskpass({
   }),
 });
 // A tool as the CLI runs it: on an SSH project, the remote one.
-const toolFor = (name) => (REMOTE_TOOLS.has(name) ? (a, w, c) => (isRemote(w) ? remoteFor(w)[name](a, c) : tools[name](a, w, c)) : tools[name]);
-function remoteFor(ws) {
+const toolFor = (name) => (REMOTE_TOOLS.has(name) ? (a, w, c) => (isRemote(w) ? remoteFor(w, c?.preset === 'sandbox')[name](a, c) : isWsl(w) ? wslFor(w, c?.preset === 'sandbox')[name](a, c) : tools[name](a, w, c)) : tools[name]);
+function remoteFor(ws, sandboxed = false) {
   const r = parseRemote(ws);
   if (!r) return null;
-  const run = async (script, opts = {}) => { const env = await sshAskpass.env().catch(() => null); return sshRun(r, script, { ...opts, askpass: env ? { env } : null }); };
+  const activeEnv = sandboxed ? null : findEnvironmentForWorkspace(settings.environments, ws);
+  const envVars = activeEnv?.envVars || {};
+  const run = async (script, opts = {}) => { const env = await sshAskpass.env().catch(() => null); return sshRun(r, script, { ...opts, envVars, askpass: env ? { env } : null }); };
   return remoteTools(r, { run, planEdit, observe, freshness, markCreated, clip });
+}
+function wslFor(ws, sandboxed = false) {
+  const r = parseWsl(ws);
+  if (!r) return null;
+  const activeEnv = sandboxed ? null : findEnvironmentForWorkspace(settings.environments, ws);
+  const run = (script, opts = {}) => wslRun(r, script, { ...opts, envVars: activeEnv?.envVars || {} });
+  return wslTools(r, { run, planEdit, observe, freshness, markCreated, clip });
 }
 const channelNotes = new Map(); // folder -> [notes]
 // What the model is told about the built-in CodeGraph in an indexed project (its own instructions are ~6.7k chars).
@@ -2886,8 +2940,19 @@ const tools = {
       : ['bash', ['-lc', toRun]];
     const serverCmd = SERVER_CMD.test(String(command));
     const wrapped = await osSandboxed(cmd, args, cwd, ws, sandboxed);
+    const activeEnv = findEnvironmentForWorkspace(settings.environments, ws);
+    let procEnv = sandboxed ? sandboxEnv() : environmentProcessEnv(activeEnv, { sandbox: false, baseEnv: commandEnv(process.env, settings.commandSecrets) });
+    if (!sandboxed && settings.githubUseCli !== false && /(?:^|[;&|\n]\s*)(?:git|gh)\b|gh\.exe/i.test(String(command))) {
+      const gh = await probeGhCli();
+      if (gh.installed && gh.token) {
+        procEnv = ghGitEnv(procEnv, gh.bin);
+      } else if (await commandNeedsGhCli(command, cwd)) {
+        const isGit = /(?:^|[;&|\n]\s*)git(?:\.exe)?\b/i.test(String(command));
+        throw ghSetupRequiredError(gh, { action: isGit ? 'git' : '' });
+      }
+    }
     return new Promise((resolve) => {
-      const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd, windowsHide: true, env: sandboxed ? sandboxEnv() : commandEnv(process.env, settings.commandSecrets), detached: !isWin }), wrapped);
+      const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd, windowsHide: true, env: procEnv, detached: !isWin }), wrapped);
       let out = ''; let settled = false;
       const timers = [];
       const finish = (v) => { if (settled) return; settled = true; timers.forEach(clearTimeout); resolve(v); };
@@ -3131,6 +3196,19 @@ function projectOf(ws) {
 function vaultFor(ws) { const proj = projectOf(ws); return (proj?.vault) || settings.obsidianVault || ''; }
 const allVaults = () => [settings.obsidianVault, ...(settings.projects || []).map((p) => p.vault)].filter(Boolean);
 Object.assign(tools, obsidianTools({ vaultFor }));
+// Built-in GitHub, Environment, Preview Dev-Server, Desktop Utility & MCP Resource tools (lib/builtintools.js).
+Object.assign(tools, builtinTools({
+  resolveIn,
+  github,
+  prWatcher,
+  previewMgr,
+  browserInteract,
+  getSettings: () => settings,
+  saveSettings,
+  mcpServers: listMcpServers,
+  mcpCall,
+  notifyDesktop: (title, body) => { if (typeof global.electronNotify === 'function') try { global.electronNotify(title, body); } catch { /* ignore */ } },
+}));
 // The emergency vault search asks REA about the installed Obsidian (static unpacking only, nothing runs).
 useRea((name, args) => (findRea(settings) ? reaCall(name, args, '', settings, 180000) : Promise.reject(new Error('REA is not installed'))));
 
@@ -3555,9 +3633,11 @@ async function handleApi(req, res, url) {
           if (!['tavily', 'brave', 'github'].includes(id)) continue; // (github: the token for pull requests, lib/github.js)
           if (typeof key === 'string' && key.trim()) settings.searchKeys[id] = key.trim(); else delete settings.searchKeys[id];
           unreadableKeys.delete(`searchKeys/${id}`);
+          if (id === 'github') clearGhCache();
         }
         continue;
       }
+      if (k === 'githubUseCli') { settings.githubUseCli = v !== false; clearGhCache(); continue; }
       if (k === 'permissions' && v && typeof v === 'object') {
         settings.permissions = { ...settings.permissions, ...v };
         if (v.toolApproval) settings.permissionPreset = v.toolApproval;
@@ -3598,8 +3678,9 @@ async function handleApi(req, res, url) {
     const body = await readBody(req);
     const sshUrl = body.ssh ? toRemoteUrl(body.path) : isRemote(body.path) ? toRemoteUrl(body.path) : '';
     if ((body.ssh || isRemote(body.path)) && !sshUrl) return send(res, 400, { error: 'Write the SSH folder as user@host:/path/to/project (or ssh://user@host/path).' });
-    const dir = sshUrl || (body.path ? path.resolve(body.path.startsWith('~') ? path.join(os.homedir(), body.path.slice(1)) : body.path) : '');
-    if (!dir || (!sshUrl && !fs.existsSync(dir))) return send(res, 400, { error: 'Project folder does not exist on disk.' });
+    const wslUrl = body.wsl && body.distro ? toWslUrl(body.distro, body.path || '~') : isWsl(body.path) ? String(body.path).trim() : '';
+    const dir = sshUrl || wslUrl || (body.path ? path.resolve(body.path.startsWith('~') ? path.join(os.homedir(), body.path.slice(1)) : body.path) : '');
+    if (!dir || (!sshUrl && !wslUrl && !fs.existsSync(dir))) return send(res, 400, { error: 'Project folder does not exist on disk.' });
     const existing = (settings.projects || []).find((x) => normalizePathKey(x.path) === normalizePathKey(dir));
     if (existing) {
       if (body.name) existing.name = body.name.trim();
@@ -3838,9 +3919,27 @@ async function handleApi(req, res, url) {
       if (op === 'discard' && m === 'POST') { await gitx.discardFile(cwd, b.file, { untracked: !!b.untracked }); return send(res, 200, { ok: true }); }
       if (op === 'commit' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.commit(cwd, b.message) });
       if (op === 'log') return send(res, 200, { commits: await gitx.log(cwd, b.n) });
-      if (op === 'pull' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.pull(cwd) });
-      if (op === 'push' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.push(cwd) });
-      if (op === 'checkout-pr' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.checkoutPr(cwd, b.number) });
+      const ghOpts = { useGhCli: settings.githubUseCli !== false };
+      if (op === 'pull' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.pull(cwd, ghOpts) });
+      if (op === 'push' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.push(cwd, ghOpts) });
+      if (op === 'checkout-pr' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.checkoutPr(cwd, b.number, ghOpts) });
+      // Branch, merge-base, conflict & stash operations
+      if (op === 'branches') return send(res, 200, await gitx.branches(cwd));
+      if (op === 'switch-branch' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.switchBranch(cwd, b.branch) });
+      if (op === 'create-branch' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.createBranch(cwd, b.branch, b.base || '') });
+      if (op === 'delete-branch' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.deleteBranch(cwd, b.branch, { force: !!b.force }) });
+      if (op === 'merge-base' && m === 'POST') return send(res, 200, await gitx.mergeBase(cwd, b.base || '', ghOpts));
+      if (op === 'abort-merge' && m === 'POST') return send(res, 200, { ok: await gitx.abortMerge(cwd) });
+      if (op === 'conflicts') return send(res, 200, { conflicts: await gitx.conflicts(cwd) });
+      if (op === 'stashes') return send(res, 200, { stashes: await gitx.stashList(cwd) });
+      if (op === 'stash-push' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.stashPush(cwd, { message: b.message || '', includeUntracked: b.includeUntracked !== false }) });
+      if (op === 'stash-pop' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.stashPop(cwd, b.index || 0) });
+      if (op === 'stash-drop' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.stashDrop(cwd, b.index || 0) });
+      if (op === 'clone' && m === 'POST') {
+        const dest = b.dest ? path.resolve(b.dest.startsWith('~') ? path.join(os.homedir(), b.dest.slice(1)) : b.dest) : path.join(os.homedir(), 'Documents', path.basename(String(b.url || 'repo').replace(/\.git$/i, '')));
+        return send(res, 200, { ok: true, ...(await gitx.cloneRepo(b.url, dest, { branch: b.branch || '', ...ghOpts })) });
+      }
+      if (op === 'repos') return send(res, 200, { repos: await github.listRepos({ q: b.q || '', limit: b.limit || 30 }), auth: await github.authStatus() });
       // A commit message for what is staged, written by the model you used last.
       if (op === 'message' && m === 'POST') {
         const diff = (await gitx.stagedDiff(cwd)).slice(0, 24000);
@@ -3848,10 +3947,22 @@ async function handleApi(req, res, url) {
         const text = await serverLlm(b.model || '', [{ role: 'system', content: 'You write git commit messages. Reply with only the message: a subject line of at most 72 characters in the imperative mood, then (only if it helps) a blank line and a few short lines on what changed and why. No quotes, no code fences.' }, { role: 'user', content: diff }], { maxTokens: 400, timeout: 120000 });
         return send(res, 200, { message: String(text).replace(/^```\w*\n?|\n?```$/g, '').trim() });
       }
-      // Pull requests (the origin remote's GitHub repository).
+      // Pull requests, issues & Actions (the origin remote's GitHub repository).
       const repo = await gitx.githubRepo(cwd);
-      if (op.startsWith('prs') && !repo) throw new Error('This project has no GitHub origin remote.');
-      if (op === 'prs') return send(res, 200, { repo, prs: await github.list(repo, b.state), token: !!(settings.searchKeys?.github || process.env.GITHUB_TOKEN || process.env.GH_TOKEN) });
+      if (op === 'github-status') {
+        const refresh = b.refresh === '1' || b.refresh === 'true';
+        const auth = await github.authStatus(refresh);
+        const st = await gitx.status(cwd);
+        const currentPr = repo && st.branch && !auth.cliRequired ? await github.forBranch(repo, st.branch, await gitx.headSha(cwd)).catch(() => null) : null;
+        return send(res, 200, { auth, repo, branch: st.branch || '', currentPr });
+      }
+      if ((op.startsWith('prs') || op.startsWith('issues') || op.startsWith('actions')) && !repo) throw new Error('This project has no GitHub origin remote.');
+      if (op === 'prs') return send(res, 200, { repo, prs: await github.list(repo, b.state, { filter: b.filter || '', q: b.q || '' }), token: await github.hasToken() });
+      if (op === 'prs/branch') {
+        const st = await gitx.status(cwd);
+        const pr = st.branch ? await github.forBranch(repo, st.branch, await gitx.headSha(cwd)) : null;
+        return send(res, 200, { repo, branch: st.branch || '', pr });
+      }
       if (op === 'prs/get') return send(res, 200, { repo, pr: await github.get(repo, b.number) });
       if (op === 'prs/comment' && m === 'POST') return send(res, 200, await github.comment(repo, b.number, String(b.body || '').slice(0, 60000)));
       if (op === 'prs/create' && m === 'POST') {
@@ -3859,8 +3970,191 @@ async function handleApi(req, res, url) {
         const base = b.base || await github.defaultBranch(repo);
         return send(res, 200, await github.create(repo, { title: b.title, body: b.body, head: b.head || st.branch, base, draft: !!b.draft }));
       }
+      if (op === 'prs/update' && m === 'POST') return send(res, 200, await github.update(repo, b.number, { title: b.title, body: b.body, state: b.state, base: b.base, draft: typeof b.draft === 'boolean' ? b.draft : undefined }));
+      if (op === 'prs/merge' && m === 'POST') return send(res, 200, await github.merge(repo, b.number, { method: b.method || 'squash', commitTitle: b.commitTitle, commitMessage: b.commitMessage, deleteBranch: !!b.deleteBranch }));
+      if (op === 'prs/auto-merge' && m === 'POST') return send(res, 200, await github.setAutoMerge(repo, b.number, { enabled: b.enabled !== false, method: b.method || 'SQUASH' }));
+      if (op === 'prs/review' && m === 'POST') return send(res, 200, await github.review(repo, b.number, { event: b.event || 'COMMENT', body: b.body || '', comments: Array.isArray(b.comments) ? b.comments : [] }));
+      if (op === 'prs/inline-comment' && m === 'POST') return send(res, 200, await github.inlineComment(repo, b.number, { path: b.path, line: b.line, side: b.side, body: b.body, inReplyTo: b.inReplyTo }));
+      if (op === 'prs/resolve-thread' && m === 'POST') return send(res, 200, await github.resolveThread(b.threadId, b.resolved !== false));
+      if (op === 'issues') return send(res, 200, { repo, issues: await github.listIssues(repo, { state: b.state || 'open', labels: b.labels || '', q: b.q || '', limit: b.limit || 30 }), token: await github.hasToken() });
+      if (op === 'issues/get') return send(res, 200, { repo, issue: await github.getIssue(repo, b.number) });
+      if (op === 'issues/create' && m === 'POST') return send(res, 200, await github.createIssue(repo, { title: b.title, body: b.body, labels: b.labels || [], assignees: b.assignees || [] }));
+      if (op === 'issues/update' && m === 'POST') return send(res, 200, await github.updateIssue(repo, b.number, { title: b.title, body: b.body, state: b.state, labels: b.labels }));
+      if (op === 'issues/comment' && m === 'POST') return send(res, 200, await github.commentIssue(repo, b.number, String(b.body || '').slice(0, 60000)));
+      if (op === 'actions/workflows') return send(res, 200, { repo, workflows: await github.listWorkflows(repo) });
+      if (op === 'actions/runs') return send(res, 200, { repo, runs: await github.listWorkflowRuns(repo, { branch: b.branch || '', status: b.status || '', limit: b.limit || 15 }) });
+      if (op === 'actions/jobs') return send(res, 200, { repo, jobs: await github.getWorkflowJobs(repo, b.runId) });
+      if (op === 'actions/job-logs') return send(res, 200, { repo, logs: await github.getJobLogs(repo, b.jobId) });
+      if (op === 'actions/rerun' && m === 'POST') return send(res, 200, await github.rerunFailedJobs(repo, b.runId));
+      if (op === 'actions/trigger' && m === 'POST') return send(res, 200, await github.triggerWorkflow(repo, b.workflowId, b.ref, b.inputs || {}));
       return send(res, 404, { error: 'unknown git action' });
-    } catch (e) { return send(res, 200, { error: e.message }); }
+    } catch (e) { return send(res, 200, { error: e.message, ...(e.code ? { code: e.code } : {}), ...(e.ghSetup ? { ghSetup: e.ghSetup } : {}) }); }
+  }
+
+  // ---- GitHub auth & CLI status (no workspace required — used by Settings & Setup guide)
+  if (p === '/api/github/status' && m === 'GET') {
+    const refresh = url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';
+    try { return send(res, 200, { auth: await github.authStatus(refresh) }); }
+    catch (e) { return send(res, 200, { error: e.message }); }
+  }
+
+  // ---- GitHub PR Watcher API (Auto-Fix CI & Auto-Archive)
+  if (p === '/api/github/watch' && m === 'GET') {
+    const chatId = url.searchParams.get('chat') || '';
+    return send(res, 200, chatId ? { watch: prWatcher.get(chatId) } : { watches: prWatcher.list() });
+  }
+  if (p === '/api/github/watch' && m === 'POST') {
+    const b = await readBody(req);
+    try {
+      const cwd = b.workspace ? resolveIn(b.workspace, '.') : '';
+      const repo = b.repo || (cwd ? await gitx.githubRepo(cwd) : null);
+      if (!repo) return send(res, 400, { error: 'No GitHub repository detected for this folder.' });
+      let num = Number(b.number) || 0;
+      if (!num && cwd) {
+        const st = await gitx.status(cwd);
+        const found = await github.forBranch(repo, st.branch, await gitx.headSha(cwd));
+        num = found?.number || 0;
+      }
+      if (!num) return send(res, 400, { error: 'No pull request number found for this branch.' });
+      const w = await prWatcher.watch({ chatId: b.chatId || 'default', workspace: b.workspace || '', repo, number: num, autoFix: !!b.autoFix, autoArchive: !!b.autoArchive });
+      return send(res, 200, { ok: true, watch: w });
+    } catch (e) { return send(res, 400, { error: e.message }); }
+  }
+  if (p === '/api/github/watch/check' && m === 'POST') {
+    const { chatId } = await readBody(req);
+    return send(res, 200, { watch: await prWatcher.checkNow(chatId || 'default') });
+  }
+  if (p === '/api/github/watch/ack' && m === 'POST') {
+    const { chatId, upToId } = await readBody(req);
+    return send(res, 200, prWatcher.ackEvents(chatId || 'default', upToId || ''));
+  }
+  const wm = p.match(/^\/api\/github\/watch\/([^/]+)$/);
+  if (wm && m === 'DELETE') {
+    return send(res, 200, prWatcher.unwatch(decodeURIComponent(wm[1])));
+  }
+
+  // ---- Environments API (Local, Worktree, SSH, WSL)
+  if (p === '/api/environments' && m === 'GET') {
+    return send(res, 200, { environments: settings.environments || [], defaultEnvironmentId: settings.defaultEnvironmentId || '' });
+  }
+  if (p === '/api/environments/discover' && m === 'GET') {
+    const ws = url.searchParams.get('workspace') || '';
+    try { return send(res, 200, await discoverEnvironments(ws)); } catch (e) { return send(res, 400, { error: e.message }); }
+  }
+  if (p === '/api/environments/default' && m === 'POST') {
+    const { id } = await readBody(req);
+    settings.defaultEnvironmentId = id ? String(id) : '';
+    await saveSettings();
+    return send(res, 200, { ok: true, defaultEnvironmentId: settings.defaultEnvironmentId });
+  }
+  if (p === '/api/environments/run-setup' && m === 'POST') {
+    const { id, workspace } = await readBody(req);
+    const env = id ? (settings.environments || []).find((e) => e.id === id) : findEnvironmentForWorkspace(settings.environments, workspace || '');
+    try { return send(res, 200, await runSetupScript(env || { type: 'local', workspace: workspace || '' }, workspace || '')); }
+    catch (e) { return send(res, 400, { error: e.message }); }
+  }
+  if (p === '/api/environments' && m === 'POST') {
+    const body = await readBody(req);
+    const env = normalizeEnvironment(body);
+    settings.environments = [...(settings.environments || []), env];
+    await saveSettings();
+    return send(res, 200, { ok: true, environment: env, environments: settings.environments });
+  }
+  const em = p.match(/^\/api\/environments\/([^/]+)(\/test)?$/);
+  if (em) {
+    const eid = decodeURIComponent(em[1]);
+    const list = settings.environments || [];
+    const idx = list.findIndex((e) => e.id === eid);
+    if (em[2] === '/test' && m === 'POST') {
+      const body = await readBody(req).catch(() => ({}));
+      const target = idx >= 0 ? list[idx] : body;
+      if (!target) return send(res, 404, { error: 'Environment not found.' });
+      return send(res, 200, await testEnvironment(target));
+    }
+    if (idx < 0) return send(res, 404, { error: 'Environment not found.' });
+    if (m === 'PUT') {
+      const patch = await readBody(req);
+      settings.environments[idx] = normalizeEnvironment(patch, list[idx]);
+      await saveSettings();
+      return send(res, 200, { ok: true, environment: settings.environments[idx], environments: settings.environments });
+    }
+    if (m === 'DELETE') {
+      settings.environments.splice(idx, 1);
+      if (settings.defaultEnvironmentId === eid) settings.defaultEnvironmentId = '';
+      await saveSettings();
+      return send(res, 200, { ok: true, environments: settings.environments });
+    }
+  }
+
+  // ---- Preview Dev-Server Manager API
+  if (p === '/api/preview-servers' && m === 'GET') {
+    const ws = url.searchParams.get('workspace') || '';
+    return send(res, 200, { ...previewMgr.list(ws), presets: VIEWPORT_PRESETS });
+  }
+  if (p === '/api/preview-servers/start' && m === 'POST') {
+    const b = await readBody(req);
+    try {
+      const activeEnv = findEnvironmentForWorkspace(settings.environments, b.workspace || '');
+      const envVars = environmentProcessEnv(activeEnv, { sandbox: false, baseEnv: {} });
+      const r = await previewMgr.start({ workspace: b.workspace, chatId: b.chatId || 'default', name: b.name || '', config: b.config || null, envVars });
+      return send(res, 200, { ok: true, ...r });
+    } catch (e) { return send(res, 400, { error: e.message }); }
+  }
+  if (p === '/api/preview-servers/stop' && m === 'POST') {
+    const { serverId } = await readBody(req);
+    const r = previewMgr.stop(String(serverId || ''));
+    return send(res, r.ok ? 200 : 404, r);
+  }
+  if (p === '/api/preview-servers/logs' && m === 'GET') {
+    try {
+      return send(res, 200, previewMgr.getLogs(url.searchParams.get('serverId') || '', {
+        level: url.searchParams.get('level') || 'all',
+        search: url.searchParams.get('search') || '',
+        lines: Number(url.searchParams.get('lines')) || 150,
+      }));
+    } catch (e) { return send(res, 404, { error: e.message }); }
+  }
+  if (p === '/api/preview-servers/save-config' && m === 'POST') {
+    const { workspace, configurations } = await readBody(req);
+    try { return send(res, 200, { ok: true, ...(await saveLaunchConfig(workspace, configurations || [])) }); }
+    catch (e) { return send(res, 400, { error: e.message }); }
+  }
+  if (p === '/api/preview-servers/resize' && m === 'POST') {
+    const b = await readBody(req);
+    const preset = String(b.preset || '').toLowerCase();
+    const spec = VIEWPORT_PRESETS[preset];
+    const width = spec ? spec.width : Number(b.width) || 0;
+    const height = spec ? spec.height : Number(b.height) || 0;
+    const mobile = preset === 'mobile' || !!b.mobile;
+    const reset = preset === 'reset' || !!b.reset;
+    if (!global.electronBrowser?.available?.()) return send(res, 200, { ok: false, error: 'Viewport resize requires the desktop app Browser tab.' });
+    try {
+      const r = await global.electronBrowser.op(b.chatId || 'default', 'resize', { width, height, mobile, reset }, { by: 'user' });
+      return send(res, 200, { ok: true, text: r.text, viewport: reset ? null : { width, height, mobile, preset } });
+    } catch (e) { return send(res, 400, { error: e.message }); }
+  }
+
+  // ---- Setup & Environment Diagnostics (/doctor)
+  if (p === '/api/doctor' && m === 'GET') {
+    const ws = url.searchParams.get('workspace') || '';
+    try {
+      const [ghAuth, cg, rtk] = await Promise.all([
+        Promise.resolve().then(() => github.authStatus(true)).catch(() => null),
+        Promise.resolve().then(() => codegraphStatus(ws)).catch(() => null),
+        Promise.resolve().then(() => rtkStatus(settings.customizations?.rtk?.enabled !== false)).catch(() => null),
+      ]);
+      const sb = sandboxStatus(DATA);
+      const rea = reaStatus(settings);
+      const mcpCount = listMcpServers(settings, ws).length;
+      const hooksCount = listHooks(ws, { trusted: settings.customizations?.hooksTrusted || [] }).length;
+      const skillsCount = (discoverCustomizations(ws)?.skills || []).length;
+      const doc = await runDoctor({
+        workspace: ws, ollamaUrl: settings.ollamaUrl, githubAuth: ghAuth, githubUseCli: settings.githubUseCli !== false,
+        codegraphStatus: cg, rtkStatus: rtk, reaStatus: { installed: rea.found, version: rea.version, toolCount: rea.tools },
+        sandboxStatus: sb, mcpCount, hooksCount, skillsCount, environmentsCount: (settings.environments || []).filter((e) => !e.archived).length,
+      });
+      return send(res, 200, doc);
+    } catch (e) { return send(res, 500, { error: e.message }); }
   }
   if (p === '/api/git-status' && m === 'GET') {
     const ws = resolveIn(url.searchParams.get('workspace') || settings.defaultWorkspace, '.');
@@ -3968,7 +4262,7 @@ async function handleApi(req, res, url) {
     if (!ID_RE.test(id)) return send(res, 400, { error: 'bad id' });
     if (m === 'GET') { const s = await readSession(id); return s ? send(res, 200, s) : send(res, 404, { error: 'not found' }); }
     if (m === 'PUT') { const s = await readBody(req); s.id = id; await writeSession(s); return send(res, 200, { ok: true }); }
-    if (m === 'DELETE') { await fsp.rm(sessionFile(id), { force: true }); sessionCache.delete(id); await dropCheckpoints(id); dropGuard(id); stopReaFor(id); global.electronBrowser?.dropChat?.(id); browserSessions.delete(id); return send(res, 200, { ok: true }); }
+    if (m === 'DELETE') { await fsp.rm(sessionFile(id), { force: true }); sessionCache.delete(id); await dropCheckpoints(id); dropGuard(id); stopReaFor(id); prWatcher.unwatch(id); previewMgr.stopChat(id); global.electronBrowser?.dropChat?.(id); browserSessions.delete(id); return send(res, 200, { ok: true }); }
   }
 
   // ---- File checkpoints (lib/checkpoints.js): what the AI's file tools changed in a chat, turn by turn, and putting
@@ -4669,7 +4963,7 @@ async function handleApi(req, res, url) {
     // Every REA tool is rea_<name> (lib/rea.js runs it in the REA server); every other MCP server's tool is
     // mcp_<server>_<tool> (lib/mcpservers.js).
     // On an SSH project (lib/remote.js) the file and command tools run over ssh.
-    const fn = (REMOTE_TOOLS.has(toolName) && ((a, w, c) => (isRemote(w) ? remoteFor(w)[toolName](a, c) : tools[toolName](a, w, c)))) || tools[toolName] || (toolName.startsWith('rea_') ? (a, ws, c) => reaCall(toolName.slice(4), a, ws, settings, undefined, chatOfRea(c?.sessionId))
+    const fn = (REMOTE_TOOLS.has(toolName) && ((a, w, c) => (isRemote(w) ? remoteFor(w, c?.preset === 'sandbox')[toolName](a, c) : isWsl(w) ? wslFor(w, c?.preset === 'sandbox')[toolName](a, c) : tools[toolName](a, w, c)))) || tools[toolName] || (toolName.startsWith('rea_') ? (a, ws, c) => reaCall(toolName.slice(4), a, ws, settings, undefined, chatOfRea(c?.sessionId))
       : toolName.startsWith('mcp_') ? (a, ws, c) => mcpCall(settings, ws, toolName, a, { signal: c?.signal }) : null);
     if (!fn) return send(res, 404, { ok: false, output: `Unknown tool ${toolName}` });
     const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders } = await readBody(req);
@@ -5038,6 +5332,7 @@ export {
   readSession,
   writeSession,
   tools,
+  github,
   discoverCustomizations,
   inspectArtifactQuick,
   browserInteract,
@@ -5190,7 +5485,7 @@ function checkAutomationsNow() {
 function automationsView() {
   return (settings.automations || []).map((a) => ({ ...a, nextRun: a.enabled ? nextAutomationRun(a) : null, running: autoRuns.has(a.id), cronError: a.every === 'cron' ? cronProblem(a.cron) : '' }));
 }
-process.on('exit', () => { stopRea(); stopMcp(); stopBackgroundTasks(); stopLsp(); codeRunner.stopAll(); terminals.stopAll(); });
+process.on('exit', () => { stopRea(); stopMcp(); stopBackgroundTasks(); stopLsp(); codeRunner.stopAll(); terminals.stopAll(); prWatcher.stopAll(); previewMgr.stopAll(); });
 // The browser version (node server.js): Ctrl+C or closing its window ends the process without the 'exit' handlers
 // unless the signal is caught. (Not in the CLI, which handles its own keys, nor in the desktop app.)
 if (!EMBEDDED && process.env.COMEDY_NO_LISTEN !== '1') for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sig, () => process.exit(0));
