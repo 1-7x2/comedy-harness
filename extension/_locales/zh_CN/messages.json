@@ -1,0 +1,28 @@
+{
+  "desc": {
+    "message": "在应用中允许后，Comedy Harness 可以读取并操作此浏览器的标签页。"
+  },
+  "connected": {
+    "message": "已连接到 Comedy Harness。"
+  },
+  "notConnected": {
+    "message": "未连接。在 Comedy Harness 中打开 设置 → 你的浏览器…，点击“设置”，然后重启此浏览器。"
+  },
+  "paused": {
+    "message": "已暂停：Comedy Harness 无法使用此浏览器。"
+  },
+  "pause": {
+    "message": "暂停"
+  },
+  "resume": {
+    "message": "继续"
+  },
+  "last": {
+    "message": "上次请求：$WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  }
+}

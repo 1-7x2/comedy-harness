@@ -1,0 +1,7 @@
+/* Quick Entry (electron/desktop.js): a small box that starts a chat from anywhere. Dark, like the app. */
+:root { --bg: #1f1f1f; --panel: #262626; --line: #3a3a3a; --text: #ececec; --muted: #9a9a9a; --accent: #e84a5f; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; overflow: hidden; }
+form { box-sizing: border-box; height: 100%; padding: 12px 14px 8px; display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: 12px; -webkit-app-region: drag; }
+textarea { -webkit-app-region: no-drag; flex: 1; resize: none; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); padding: 10px 12px; font: inherit; outline: none; }
+textarea:focus { border-color: var(--accent); }
+.q-hint { color: var(--muted); font-size: 11.5px; padding-left: 2px; }

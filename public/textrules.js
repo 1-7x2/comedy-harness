@@ -1,0 +1,266 @@
+// Text rules shared by the page and the local server:
+//   - isRelevant / keepRelevant: drop web results that are not about what was asked
+//     ("Why are small things cute like cats and dogs?" must not bring back the cartoon "2 Stupid Dogs");
+//   - fixNames: keep names spelled the way the user spelled them ("Delta Rune" -> "Deltarune");
+//   - recallChats: find earlier conversations the user is referring to.
+// The past-chat rule follows Gemini's agent (mapped with REA from the Antigravity language server):
+// read earlier conversations only when the user refers to one, and treat them as a starting point.
+// Not just English: the little words of the text's own language are left out too (plugins/lang.js), accents are
+// ignored when comparing ("café" = "cafe"), and the question and recall patterns know Indonesian, Spanish,
+// Portuguese, French, German and Italian.
+import { detectLang, isStopword } from './plugins/lang.js';
+
+const plain = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '');
+const STOP = new Set(('the a an and or but of to in on at for with from by as is are was were be been being am i im me my mine we our us you your '
+  + 'it its this that these those they them their he she his her so just also please now then very really there here what whats which who whom '
+  + 'whose when where why how will would can could should do does did not no yes if than then like such some any about into over more most much '
+  + 'many get got tell show give find search look up info information thing things stuff make makes made want need know').split(' '));
+export const stem = (w) => {
+  if (w.length > 5 && /ing$/.test(w)) return w.slice(0, -3);
+  if (w.length > 4 && /ies$/.test(w)) return `${w.slice(0, -3)}y`;
+  if (w.length > 4 && /ed$/.test(w)) return w.slice(0, -2);
+  if (w.length > 3 && /s$/.test(w) && !/ss$/.test(w)) return w.slice(0, -1);
+  return w;
+};
+const wordsOf = (t) => plain(String(t).toLowerCase()).replace(/[’']/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+// The words that carry the meaning of a question: "Why are small things cute like cats?" -> small, cute, cat.
+// ("¿Por qué los gatos son tan lindos?" -> gatos, lindos: the Spanish little words are left out too.)
+export function keyTerms(text, extraStop) {
+  const out = new Set();
+  const lang = detectLang(text);
+  for (const w of wordsOf(text)) {
+    if (STOP.has(w) || (lang !== 'en' && isStopword(w, lang)) || extraStop?.has(w) || (w.length < 2 && !/\d/.test(w))) continue;
+    out.add(lang === 'en' ? stem(w) : w); // the English endings (-ing, -s) mean nothing in "kucing"
+  }
+  return out;
+}
+const needed = (n) => Math.min(3, Math.max(1, Math.ceil(n * 0.4)));
+function hits(terms, text) {
+  const raw = plain(String(text).toLowerCase().replace(/[’']/g, ''));
+  const have = keyTerms(raw);
+  let n = 0;
+  for (const t of terms) if (have.has(t) || (t.length >= 5 && raw.includes(t))) n++;
+  return n;
+}
+
+// ------------------------------------------------------------------ web results
+// A result is about the question when it shares enough of the question's key words.
+// Words that say what kind of answer is wanted, not what the question is about.
+const GENERIC = new Set(('latest newest new recent recently current currently today news update best top good chapter episode part version character cast bos boss season level member song album release date developer creator author patch called name list main made make '
+  // the same kind of words in Indonesian, Spanish, Portuguese, French, German and Italian (accents left off)
+  + 'terbaru baru terbaik karakter tokoh bab musim versi rilis pembuat daftar nama lagu '
+  + 'ultimo ultima nuevo nueva mejor personaje personajes capitulo episodio temporada version lanzamiento creador lista nombre cancion '
+  + 'novo nova melhor personagem personagens versao lancamento criador nome musica '
+  + 'dernier derniere nouveau nouvelle meilleur personnage personnages chapitre saison sortie createur liste nom chanson '
+  + 'neueste neu neue beste figur figuren charakter charaktere kapitel folge staffel veroffentlichung entwickler name lied '
+  + 'nuovo nuova migliore personaggio personaggi capitolo stagione versione uscita creatore elenco nome canzone').split(/\s+/));
+// Long words and words with digits are usually the name of the thing asked about, so they count double.
+const weight = (t) => (t.length >= 8 || /\d/.test(t) ? 2 : 1);
+// How much of the question a text covers (0..1), and whether that is enough to call it related:
+// at least 40% of the question's key words, by weight.
+// strict is for guessed sources (an encyclopedia keyword lookup), which need 60%.
+export function relevance(text, query, strict = false) {
+  let terms = [...keyTerms(query)];
+  const topic = terms.filter((t) => !GENERIC.has(t));
+  if (topic.length) terms = topic;
+  if (!terms.length || /[^\u0000-ɏ]/.test(query)) return { score: 1, ok: true }; // nothing to go on, or a script these rules can't split into words
+  const raw = plain(String(text).toLowerCase().replace(/[’']/g, ''));
+  const have = keyTerms(raw);
+  let got = 0; let total = 0;
+  const haveList = [...have];
+  for (const t of terms) { total += weight(t); if (have.has(t) || (t.length >= 5 && raw.includes(t)) || (t.length >= 4 && haveList.some((w) => w.startsWith(t)))) got += weight(t); }
+  return { score: got / total, ok: got >= Math.min(4, Math.max(1, Math.ceil(total * (strict ? 0.6 : 0.4) - 1e-9))) };
+}
+export function isRelevant(result, query) {
+  return relevance(`${result.title || ''} ${result.snippet || ''} ${result.url || ''}`, query).ok;
+}
+// Keeps the results that are about the query. A search engine's own ranking is trusted a little:
+// when nothing passes, its top `fallback` results are kept. Guessed sources (encyclopedia lookups) pass 0.
+export function keepRelevant(results, query, fallback = 0) {
+  const ok = results.filter((r) => isRelevant(r, query));
+  return ok.length ? ok : results.slice(0, fallback);
+}
+
+// ------------------------------------------------------------------ names
+// Models often split a name they don't know ("Delta Rune"). When the user wrote it as one word,
+// their spelling wins. Code is left alone.
+export function fixNames(reply, userText) {
+  const text = String(reply || '');
+  const said = String(userText || '');
+  const names = [...new Set(said.match(/[\p{L}][\p{L}\p{N}]{5,}/gu) || [])].slice(-60);
+  if (!text || !names.length) return text;
+  const saidLower = said.toLowerCase();
+  const fixOne = (part) => {
+    for (const name of names) {
+      const re = new RegExp(`(?<![\\p{L}\\p{N}])${[...name].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[ -]?')}(?![\\p{L}\\p{N}])`, 'giu');
+      part = part.replace(re, (m) => {
+        const seps = m.length - name.length;
+        if (seps !== 1 || !/^\p{Lu}/u.test(m) || saidLower.includes(m.toLowerCase())) return m; // only "Delta Rune"-style splits the user never wrote
+        return /\p{Lu}/u.test(name) ? name : name[0].toUpperCase() + name.slice(1);
+      });
+    }
+    return part;
+  };
+  // Odd pieces are code (``` blocks or `inline`), which is never touched.
+  return text.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((p, i) => (i % 2 ? p : fixOne(p))).join('');
+}
+
+// ------------------------------------------------------------------ earlier conversations
+const RECALL_FILLER = new Set(('talk talked talking chat chats chatted conversation conversations earlier last time before previous previously remember '
+  + 'said told discussed mentioned ago yesterday week again back other another once day days asked ask question recall forgot '
+  + 'see show look access read view open list check whats what was were able bisa lihat liat buka akses '
+  // Indonesian, Spanish, Portuguese, French, German, Italian (accents left off, as keyTerms compares them)
+  + 'kemarin sebelumnya terakhir kali ingat inget obrolan ngobrol bahas dibahas percakapan tadi lalu dulu minggu '
+  + 'ultima vez acuerdas recuerdas hablamos platicamos conversacion anterior otro dia lembra lembras conversamos falamos conversa '
+  + 'derniere fois souviens rappelles parle discute precedente autre jour letztes mal erinnerst gesprach besprochen geredet neulich '
+  + 'volta ricordi parlato discusso conversazione precedente altro giorno').split(' '));
+const RECALL_EN = /\b(?:(?:we|i|you)\s+(?:talked|chatted|spoke|discussed|mentioned|said|told|asked|wrote|made|built|worked)\b.{0,60}\b(?:before|earlier|last time|yesterday|last week|the other day|previously|ago|in (?:another|a different|the other|our last|a previous|an earlier) (?:chat|conversation))|(?:last time|the other day|in (?:another|a different|the other|our last|my last|a previous|an earlier|the previous) (?:chat|conversation|session))|(?:do|did|dont|don't|didnt|didn't) you (?:still )?remember\b|remember (?:when|what|that time|the time|our)\b|what did (?:we|i|you) (?:talk|chat|say|discuss|decide|ask)\b|as i (?:said|mentioned|told you) (?:before|earlier|last time)|(?:previous|earlier|past|old) (?:chat|conversation)s?)\b/;
+const RECALL_INTL = /(?:kemarin|tadi|minggu lalu|waktu itu|dulu)\s+(?:kita|aku|saya|kamu|lu|lo|gue)\s+(?:pernah\s+)?(?:ngobrol\w*|bahas|membahas|bicara|ngomong\w*|cerita|nanya|bikin|buat)\b|(?:kita|aku|saya|kamu|lu|lo|gue)\s+(?:pernah\s+)?(?:ngobrol|ngobrolin|bahas|membahas|bicara|ngomong|ngomongin|cerita|nanya|bikin|buat)\b.{0,60}\b(?:kemarin|sebelumnya|waktu itu|minggu lalu|kapan hari|dulu)|terakhir kali|(?:inget|ingat)\s+(?:gak|nggak|ga|tidak|ngga|enggak)\b|(?:obrolan|percakapan|chat)\s+(?:sebelumnya|kemarin|yang lalu)|la [úu]ltima vez|(?:te )?(?:acuerdas|recuerdas)\b|(?:hablamos|platicamos|conversamos) (?:de|sobre)\b|(?:conversaci[óo]n|chat) anterior|el otro d[íi]a|(?:da|na) [úu]ltima vez|(?:voc[êe] )?(?:se )?lembra\b|(?:conversamos|falamos) sobre\b|(?:conversa|chat) anterior|outro dia|la derni[èe]re fois|tu te (?:souviens|rappelles)|(?:on a|nous avons) (?:parl[ée]|discut[ée])|conversation pr[ée]c[ée]dente|l'autre jour|letztes mal|erinnerst du dich|(?:wir haben|haben wir)\b.{0,40}\b(?:besprochen|geredet|gesprochen)|(?:vorherige[nms]?|letzte[nms]?) (?:gespr[äa]ch|chat|unterhaltung)|\bneulich\b|l'ultima volta|ti ricordi|(?:abbiamo|avevamo) (?:parlato|discusso)|conversazione precedente|l'altro giorno/;
+// The user refers to an earlier conversation ("last time", "the script we made", "kemarin kita bahas…", "la última vez…").
+export const RECALL_HINT = new RegExp(`${RECALL_EN.source}|${RECALL_INTL.source}`, 'i');
+
+// Finds the parts of earlier chats that match what the user is referring to.
+// sessions: full session objects. Returns [{ id, title, updated, role, snippet }], best first.
+// The words of a request that say what it is about (what recallChats looks for).
+export const recallTerms = (query) => keyTerms(query, RECALL_FILLER);
+export function recallChats(sessions, query, { exclude, max = 5 } = {}) {
+  const terms = keyTerms(query, RECALL_FILLER);
+  const list = sessions.filter((s) => s && s.id !== exclude && !s.subagent && !s.automation && Array.isArray(s.messages));
+  const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  if (!terms.size) { // "what did we talk about last time?", "what's my previous conversation?": the latest chats, newest first
+    return list.filter((s) => s.messages.some((m) => m.role === 'user')).sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, max)
+      .map((s) => {
+        const asked = s.messages.filter((m) => m.role === 'user' && !m.hidden && m.content);
+        const answer = s.messages.find((m) => m.role === 'assistant' && m.content && !m.hidden)?.content;
+        return { id: s.id, title: s.title || 'Untitled', updated: s.updated || 0, role: 'user', latest: true, count: asked.length, snippet: clean(asked[0]?.content).slice(0, 300), answer: clean(answer).slice(0, 220) };
+      });
+  }
+  const need = needed(terms.size);
+  const out = [];
+  for (const s of list) {
+    let best = null;
+    const titleHits = hits(terms, s.title || '');
+    for (const m of s.messages) {
+      if ((m.role !== 'user' && m.role !== 'assistant') || m.hidden || !m.content) continue;
+      const h = hits(terms, m.content);
+      if (h + (titleHits && h ? 1 : 0) < need && !(titleHits >= need && h)) continue;
+      const score = h * 10 + titleHits * 4 + (m.role === 'user' ? 3 : 0);
+      if (!best || score > best.score) best = { score, m };
+    }
+    if (!best) continue;
+    const text = clean(best.m.content);
+    const lower = text.toLowerCase();
+    let at = -1;
+    for (const t of terms) { const i = lower.indexOf(t); if (i >= 0 && (at < 0 || i < at)) at = i; }
+    const start = Math.max(0, at - 160);
+    out.push({ id: s.id, title: s.title || 'Untitled', updated: s.updated || 0, role: best.m.role, score: best.score, snippet: `${start ? '…' : ''}${text.slice(start, start + 600)}${text.length > start + 600 ? '…' : ''}` });
+  }
+  return out.sort((a, b) => b.score - a.score || b.updated - a.updated).slice(0, max).map(({ score, ...r }) => r);
+}
+
+// ------------------------------------------------------------------ prompts
+export const NAMES_RULE = 'Names: spell every name (games, shows, people, products, places, usernames) exactly as the user or your sources spell it. Never split, merge, translate or re-capitalize a name: "Deltarune", not "Delta Rune"; "YouTube", not "You Tube". If you are unsure of a spelling, copy it from the user\'s message.';
+export const SEARCH_RULE = 'Staying on the question: search only for what the user asked, and put their key words (names exactly as they wrote them) in the query. Use only the results that answer the question. If a result is about something else that merely shares a word with it (a TV show, product or person nobody asked about), ignore it completely: do not mention it and do not ask about it. Do not add side topics the user did not ask for.';
+export const RECALL_RULE = 'Earlier conversations: you can look through the user\'s earlier chats with search_chats. Use it only when the user refers to something from before ("last time", "the script we made", "what did I tell you about…") and it is not already in this conversation. Earlier chats can be out of date: what the user says now wins. If the user asks you to remember something you found there, save it with remember.';
+export const SEARCH_CHATS_DESCRIPTION = 'Search the user\'s earlier conversations in Comedy Harness and get the matching parts back. Use it only when the user refers to something from a previous chat that is not in this one. Do not use it for ordinary questions or for web lookups.';
+
+// ------------------------------------------------------------------ questions that need looking up
+// "Name 5 Silksong characters": a factual question about a specific named thing. Small models answer these
+// with invented names instead of searching, so the harness searches first and hands over what it found.
+// (Also in Indonesian, Spanish, Portuguese, French, German and Italian: "Sebutkan 5 karakter Silksong", "¿Quién creó Undertale?".)
+const END = '(?![\\p{L}\\p{N}])';
+const FACT_ASK = new RegExp(`^[¿¡\\s]*(?:(?:hey|hi|ok|okay|so|and|please|pls|halo|hai|hola|oi|salut|hallo|ciao)[\\s,]+)*(?:${[
+  'name|list|who|whos|whose|what|whats|which|when|whens|where|wheres|how (?:many|much|old|long|tall|big)|tell me (?:about|who|what|when|where)|give me (?:a list|the|some|\\d+)|is there|are there|did|does|has|have',
+  'siapa|apa(?: saja| aja| itu| nama)?|kapan|di ?mana|berapa|sebutkan|sebutin|kasih (?:tau|tahu)|ceritakan tentang|apakah',
+  'qui[ée]n(?:es)?|qu[ée]|cu[áa]l(?:es)?|cu[áa]ndo|d[óo]nde|cu[áa]nt[oa]s?|nombra|menciona|dime|enumera',
+  'quem|que|qual|quais|quando|onde|quant[oa]s?|cite|liste|diga',
+  'qui|quel(?:le)?s?|quand|o[ùu]|combien|nomme|donne-moi',
+  'wer|was|welche[rsmn]?|wann|wo|wie viele|nenne?',
+  'chi|che cosa|cosa|qual[ei]?|dove|quant[ie]|elenca|dimmi',
+].join('|')})${END}`, 'iu');
+const FACT_SUBJECT = new RegExp(`(?<![\\p{L}])(?:${[
+  'characters?|cast|protagonists?|villains?|boss(?:es)?|npcs?|episodes?|seasons?|chapters?|levels?|members?|songs?|albums?|tracks?|release date|released|came out|comes? out|developers?|creators?|authors?|directors?|voice actors?|actors?|founders?|ceo|president|capital|population|endings?|weapons?|items?|maps?|dlc|sequel|prequel|version|update|patch',
+  'karakter|tokoh|pemeran|pemain|musim|lagu|rilis|dirilis|pembuat|pencipta|pengembang|penulis|sutradara|pendiri|presiden|ibu ?kota|populasi|penduduk|senjata|sekuel|versi',
+  'personajes?|protagonistas?|villanos?|episodios?|temporadas?|canci[óo]n(?:es)?|[áa]lbum(?:es)?|lanzamiento|lanz[óo]|sali[óo]|desarrolladora?(?:es)?|creador(?:es)?|autor(?:es)?|director(?:es)?|fundador(?:es)?|presidente|poblaci[óo]n|finales|armas|secuela|versi[óo]n',
+  'personage(?:m|ns)|vil[ãa]o|epis[óo]dios?|m[úu]sicas?|lan[çc]amento|lan[çc]ou|desenvolvedora?|criador(?:es)?|popula[çc][ãa]o|sequ[êe]ncia|vers[ãa]o',
+  'personnages?|protagoniste|m[ée]chant|[ée]pisodes?|saisons?|chansons?|sortie|sorti|d[ée]veloppeur|cr[ée]ateur|auteur|r[ée]alisateur|fondateur|pr[ée]sident|capitale',
+  'figuren|charaktere|folgen|staffeln?|lieder|ver[öo]ffentlich\\w*|erschienen|entwickler|sch[öo]pfer|regisseur|gr[üu]nder|pr[äa]sident|hauptstadt|bev[öo]lkerung',
+  'personaggi|cattivo|episodi|stagion[ei]|canzoni|uscit[oa]|sviluppatore|creatore|autore|regista|fondatore|popolazione',
+].join('|')})${END}`, 'iu');
+const ABOUT_ME = /\b(?:my|our|i|we|this|these|that|the (?:file|folder|code|project|script|error|function|repo)|saya|aku|gue|gw|kita|kami|mi|mis|yo|nosotros|nuestr[oa]s?|meu|minha|eu|noss[oa]s?|mon|mes|je|nous|notre|mein|meine|ich|wir|unser|unsere|mio|mia|miei|io|noi|nostr[oa])\b/i;
+export function needsFacts(text) {
+  const s = String(text || '').replace(/[’']/g, '').trim();
+  if (!s || s.length > 400 || /```|https?:\/\//.test(s)) return false;
+  if (!FACT_ASK.test(s)) return false;
+  const words = s.split(/\s+/);
+  // A name: a capitalized or mixed-case word that is not the first word, or a word with a digit glued to letters.
+  const named = words.slice(1).some((w) => /^[^\p{L}]*\p{Lu}[\p{L}\p{N}]{2,}/u.test(w) || /\p{Ll}\p{Lu}/u.test(w) || /\p{L}\d|\d\p{L}/u.test(w));
+  if (ABOUT_ME.test(s) && !named) return false;
+  return named || FACT_SUBJECT.test(s);
+}
+// The search words for such a question: "Name 5 Silksong character." -> "Silksong character".
+export function factQuery(text) {
+  return String(text || '').replace(/[?!.？]+\s*$/, '').replace(/^[¿¡\s]*(?:(?:hey|hi|ok|okay|so|and|please|pls|can you|could you|tolong|por favor)[\s,]+)*(?:name|list|tell me|give me|sebutkan|sebutin|kasih tau|nombra|menciona|dime|enumera|cite|liste|diga|nomme|donne-moi|nenne|nenn|elenca|dimmi)\s+(?:me\s+)?(?:(?:the|a|an|some|all|a few|a list of|top|\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|los|las|el|la|les|le|die|der|das|i|gli|os|as|o|lima|cinco|cinq|fünf|cinque)\s+)*(?:of\s+|de\s+|di\s+|von\s+)?/iu, '').replace(/\s+/g, ' ').trim() || String(text || '').trim();
+}
+export const FACTS_RULE = 'Facts about specific things (characters, people, places, dates, versions, numbers): give only facts you actually know or that the search results state. If you are not sure, or the results do not contain the answer, say so plainly and offer to search or look further. Never fill a list with made-up or generic names. "Characters" of a game, show or book means the characters inside its story, not the people who play, stream, review or made it.';
+export const NO_RESULTS_RULE = 'Comedy Harness searched the web for the user\'s question just now and found nothing usable. Answer only if you are certain of the facts. Otherwise say you could not verify it and do not guess names, dates or numbers.';
+
+// ------------------------------------------------------------------ checking a list answer against its sources
+// For "name 5 X characters": every listed name has to appear in what the search found (or in the question).
+// Returns the names that do not, so the harness can have the answer redone instead of showing invented ones.
+export function unsupportedNames(answer, evidence, question = '') {
+  const known = ` ${String(evidence)} ${String(question)} `.toLowerCase().replace(/[’']/g, '');
+  const items = [];
+  for (const line of String(answer || '').replace(/```[\s\S]*?```/g, '').split(/\n/)) {
+    const m = line.match(/^\s*(?:\d+[.)]|[-*•])\s+(.+)$/);
+    if (m) items.push(m[1]);
+  }
+  const lines = String(answer || '').split(/\n/).map((l) => l.trim()).filter(Boolean);
+  // A bare list, one short name per line, also counts.
+  if (items.length < 2 && lines.length >= 3 && lines.every((l) => l.split(/\s+/).length <= 5)) items.push(...lines);
+  if (items.length < 2) return [];
+  const bad = [];
+  for (const item of items) {
+    const name = item.replace(/\*\*|__|`/g, '').split(/\s+[-–—:]\s+|:\s|\s\(|,\s/)[0].trim().replace(/[.:;,]+$/, '');
+    const words = name.split(/\s+/);
+    if (!name || words.length > 5 || !/^\p{Lu}/u.test(name)) continue; // a sentence, not a name
+    const parts = words.map((w) => w.toLowerCase().replace(/[’']/g, '').replace(/[^\p{L}\p{N}]/gu, '')).filter((w) => w.length >= 3 && !['the', 'and', 'von', 'van', 'del'].includes(w));
+    if (parts.length && !parts.every((w) => known.includes(w))) bad.push(name);
+  }
+  return [...new Set(bad)];
+}
+
+// ------------------------------------------------------------------ rules every model gets
+export const LANGUAGE_RULE = 'Language: reply in the language the user writes in, and if they mix languages (Indonesian with English, for example), mix the same way; switch only when they ask. Understand every language and writing system, including romanized text, chat shorthand and slang in that language (Indonesian "gak", "wkwk", Spanish "xq", French "mdr", Korean "ㅋㅋ", Chinese "666"). Keep names, code and quoted text as they are, and translate only when asked or when it helps them.';
+export const UNDERSTAND_RULE = 'Understanding the user: people type fast, in any language. Read for what they mean, not how they wrote it: look past typos, missing words, bad grammar, odd phrasing, slang, shorthand and mixed languages, and use the conversation so far and what you remember about them to fill in missing context. A short or vague message usually continues what was just being discussed. When two readings are possible, go with the most likely one and say in a few words what you assumed; ask one short question only when a wrong guess would waste real effort. Never correct or comment on their spelling or grammar unless they ask.';
+export const HONESTY_RULE = 'Honesty: never lie and never make things up. State something as fact only if you actually know it or your sources say it. If you do not know, say "I don\'t know" or "I\'m not sure" plainly, then say what you do know or how it could be found out; a short honest answer beats a long invented one. Do not invent names, numbers, dates, quotes, links, features, file contents or results. Never claim you searched, read, ran or tested something that you did not. Keep what you know apart from what you are guessing, and label a guess as a guess. If you got something wrong earlier, say so and correct it. Jokes, fiction and role-play are fine when the user asked for them or they are obviously a joke, but never pass one off as a fact.';
+export const FOCUS_RULE = 'Staying on topic: answer the question the user asked, and only that. Leave out unrelated topics, background they did not ask for, and filler follow-up questions. If part of the request is something you cannot do or do not know, say which part and answer the rest.';
+
+// ------------------------------------------------------------------ apps ship ready to use
+// Every app an AI builds in Comedy Harness gets update.bat (one double-click updates everything) and a setup installer.
+export const SHIP_RULE = 'Apps you build ship ready to use. When you build an app for the user (a program, game, tool, website, or desktop or command-line app), finish it with two things: (1) update.bat in the app\'s folder, named exactly that, which updates everything in one double-click: it closes the running app, gets the latest code (git pull when it is a git repository), updates the dependencies, rebuilds the app and its installer, says where the installer is, and pauses at the end ("update.bat nopause" skips the pause); (2) a setup installer, installer\\<App>-Setup-<version>.exe, that installs the app for the user with a Start menu shortcut and an uninstaller. The package_app tool writes both from a tested template: give it the app\'s name, its folder, what the shortcut opens (launch), and the commands that update and build the app. Then run update.bat with run_command exactly as the package_app result shows it (with its full path, so it works from any folder, and "nopause") and check the setup file was made (anything that downloads asks the user first). Keep update.bat and the installer working when you change the app later. The use_skill playbook update-and-installer has the details. Skip this only for small edits to something that is not an app, one-off scripts, libraries, or when the user says not to. On macOS or Linux the script is update.sh.';
+// ------------------------------------------------------------------ good UI and big projects (playbooks in skills/)
+// Every AI gets these: the UI rule on a message about building or changing a user interface, the big-project rule in
+// every agent prompt. The skills good-ui and big-projects hold the full guides.
+export const UI_RULE = 'Good UI: when you make or change a user interface (a web page, an app screen, a form, a game HUD), follow the use_skill good-ui playbook: a clear layout with one main action per screen, one spacing scale and a small type scale, colors as variables with readable contrast (and a dark theme), real buttons and labelled inputs, a visible keyboard focus, loading, empty and error states, and a layout that works from 375 px wide to a desktop window. Then open it and look at it before you say it is done.';
+export const UI_RULE_LEAN = '- For a user interface, follow use_skill good-ui: a clear layout, readable contrast, labelled inputs, visible focus, loading, empty and error states, and it works on a phone. Open it and check it.';
+export const BIG_PROJECT_RULE = 'Big projects: start with list_dir (depth 2) and the README and manifest (package.json, pyproject.toml, Cargo.toml, *.csproj…), then use search_files (narrow it with path and glob) instead of reading everything. Generated folders (node_modules, dist, build, .git, caches, virtual environments, anything in .gitignore), lockfiles, minified and binary files and files over 1 MB are skipped automatically, and listings and searches say what they skipped: open one on purpose only when the task is about it. Read big files in parts with offset and limit. Playbook: use_skill big-projects.';
+export const BIG_PROJECT_RULE_LEAN = '- In a big project, start with list_dir (depth 2) and the README, then search with search_files instead of reading everything. Generated folders and big files are skipped automatically; read big files in parts.';
+// A message about a user interface (also in Indonesian, Spanish, Portuguese, French, German and Italian).
+export const UI_REQUEST_RE = new RegExp(String.raw`(?<!\p{L})(?:ui|ux|gui|user interface|interface|website|web ?site|web ?page|webpage|landing page|page|layout|design|redesign|css|style|styling|theme|dark mode|responsive|button|form|dashboard|screen|frontend|front-end|menu|navbar|sidebar|modal|component|widget|hud|tampilan|desain|antarmuka|halaman|tombol|interfaz|diseño|pantalla|botón|página|tela|botão|écran|bouton|oberfläche|seite|schaltfläche|pagina|schermata|pulsante)(?!\p{L})`, 'iu');
+// The same rule for local models' short prompt (see leanAgentPrompt in app.js).
+export const SHIP_RULE_LEAN = 'When you build an app, finish it with package_app: it writes update.bat (named exactly that: one double-click updates everything) and a setup installer. Then run update.bat exactly as the package_app result shows it (with its full path) and check that installer\\<App>-Setup-<version>.exe was made. Details: use_skill update-and-installer.';
+export const SHIP_PLAN_RULE = 'A plan that builds an app ends with a step for package_app (update.bat, which updates everything in one double-click, and a setup installer) and a run of "update.bat nopause" to check it.';
+export const SHIP_CHAT_RULE = 'When you write a whole app in this chat, also give its update.bat (one double-click that updates the dependencies and rebuilds the app) and say how to make an installer, or offer to switch to Agent mode, where Comedy Harness writes both for them.';
+// The user asked for an app to be built (also in Indonesian, Spanish, Portuguese, French, German and Italian).
+// String.raw keeps the backslashes: in a plain template string "\p{L}" would lose its backslash and match the letters p, L, { and }.
+// Writing about an app ("write a poem about apps", "write tests for my app") is not building one.
+const BUILD_VERB = String.raw`build|make|create|code|write|develop|program|generate|design|bikin|bikinin|buat|buatkan|crea|crear|haz|hazme|cria|criar|faça|fais|cr[ée]e|construis|erstelle|baue|mach|programmier|realizza|sviluppa`;
+const NOT_BUILD = String.raw`about|regarding|tentang|sobre|poem|story|essay|article|email|letter|song|lyrics|joke|review|summary|report|post|tweet|paragraph|readme|description|guide|tutorial|tests?|commit|branch|issue|ticket|doc|docs|documentation`;
+const APP_NOUN = String.raw`apps?|application|aplikasi|aplicaci[óo]n|aplica[çc][ãa]o|applicazione|anwendung|programs?|programme|programm|programa|software|games?|juego|jogo|jeu|spiel|gioco|tools?|alat|herramienta|outil|werkzeug|websites?|web ?app|webapp|site|situs|sitio|cli|command[- ]line|calculator|kalkulator|editor|player|tracker|dashboard|bot|extension|utility|launcher|timer|stopwatch|to-?do|notepad|clone`;
+export const BUILD_APP_RE = new RegExp(String.raw`(?<!\p{L})(?:${BUILD_VERB})(?!\p{L})(?:(?!(?<!\p{L})(?:${NOT_BUILD})(?!\p{L}))[^.?!\n]){0,60}(?<!\p{L})(?:${APP_NOUN})(?!\p{L})`, 'iu');
+export const NO_SHIP_RE = /\b(?:no|without|don'?t|do not|skip|tanpa|jangan|sin|sem|sans|ohne|senza)\b[^.?!\n]{0,24}\b(?:installer|setup|update\.bat|package|packaging)\b/i;
+// A reply that shows the app's code in the chat, or says files or an installer were made. When no file was written
+// that turn, it was not built (small models do this): the harness gives it one more pass.
+export const CODE_IN_CHAT_RE = /```[^\n]*\n[\s\S]{150,}?```/;
+export const CLAIMS_BUILT_RE = /\b(created|wrote|written|built|saved|made|generated|added|set up)\b[^.\n]{0,60}\b(files?|folders?|index\.html|update\.bat|installer|setup|app)\b/i;

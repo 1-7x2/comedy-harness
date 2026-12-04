@@ -1,0 +1,28 @@
+{
+  "desc": {
+    "message": "Mengizinkan Comedy Harness membaca dan bertindak di tab browser ini saat Anda mengizinkannya di aplikasi."
+  },
+  "connected": {
+    "message": "Terhubung ke Comedy Harness."
+  },
+  "notConnected": {
+    "message": "Tidak terhubung. Di Comedy Harness, buka Pengaturan → Browser Anda…, klik Siapkan, lalu mulai ulang browser ini."
+  },
+  "paused": {
+    "message": "Dijeda: Comedy Harness tidak bisa memakai browser ini."
+  },
+  "pause": {
+    "message": "Jeda"
+  },
+  "resume": {
+    "message": "Lanjutkan"
+  },
+  "last": {
+    "message": "Permintaan terakhir: $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  }
+}

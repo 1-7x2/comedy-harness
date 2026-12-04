@@ -1,0 +1,28 @@
+{
+  "desc": {
+    "message": "Permet à Comedy Harness de lire et d’agir dans les onglets de ce navigateur quand vous l’autorisez dans l’app."
+  },
+  "connected": {
+    "message": "Connecté à Comedy Harness."
+  },
+  "notConnected": {
+    "message": "Non connecté. Dans Comedy Harness, ouvrez Paramètres → Votre navigateur…, cliquez sur Configurer, puis redémarrez ce navigateur."
+  },
+  "paused": {
+    "message": "En pause : Comedy Harness ne peut pas utiliser ce navigateur."
+  },
+  "pause": {
+    "message": "Pause"
+  },
+  "resume": {
+    "message": "Reprendre"
+  },
+  "last": {
+    "message": "Dernière demande : $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  }
+}

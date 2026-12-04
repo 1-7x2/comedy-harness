@@ -1,0 +1,29 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "comedy-harness",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "server.js"
+      ],
+      "port": 7777
+    },
+    {
+      "name": "comedy-harness-studio-test",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/VICTUS/AppData/Local/Temp/claude/6a687486771e8740/8725f80b-4175-42ef-a4cc-ae36a6848deb/scratchpad/test-server.mjs"
+      ],
+      "port": 7790
+    },
+    {
+      "name": "comedy-pixel-audit",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/pixel-audit/test-server.mjs"
+      ],
+      "port": 7790
+    }
+  ]
+}

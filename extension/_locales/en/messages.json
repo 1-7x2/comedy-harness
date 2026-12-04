@@ -1,0 +1,28 @@
+{
+  "desc": {
+    "message": "Lets Comedy Harness read and act in this browser's tabs when you allow it in the app."
+  },
+  "connected": {
+    "message": "Connected to Comedy Harness."
+  },
+  "notConnected": {
+    "message": "Not connected. In Comedy Harness, open Settings → Your browser… and click Set up, then restart this browser."
+  },
+  "paused": {
+    "message": "Paused: Comedy Harness cannot use this browser."
+  },
+  "pause": {
+    "message": "Pause"
+  },
+  "resume": {
+    "message": "Resume"
+  },
+  "last": {
+    "message": "Last request: $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  }
+}

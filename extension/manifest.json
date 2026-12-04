@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "Comedy Harness Bridge",
+  "version": "1.0.0",
+  "description": "__MSG_desc__",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0nXeHlkjNk1EGvmlexQHRjlZu04q4QWDFUHjTmIDlw7r5k1+JUBXDe1Qx6b+xKJ7MVRvrFPIj0kzefa4D1ciBbFBUaEqOCQq+rBewySQxd5PHs6iixWrbIuZ0cWShlrp0SVlNtwchOPrhkPeoxOplqItj+degloSNiLTsDAsZ4kc80Gu43mcnhMcz036lqckr8yCozDg8Q4Ex88mGEdTHV8k90E/1X6Ol5Zzyd6Qjd7TgYM03YLNTslRmeod402UV4lnQq7XgamNzadwrRSoDW7mYj0JGd8b/ki6O06zJX1D31LJMPeFiPwyDqHv1Ir51u4arKwMEIx7OUH3XejxAQIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "tabs",
+    "scripting",
+    "debugger",
+    "alarms",
+    "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Comedy Harness Bridge",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "128": "icon128.png"
+    }
+  },
+  "icons": {
+    "128": "icon128.png"
+  },
+  "default_locale": "en"
+}

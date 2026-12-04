@@ -1,0 +1,1849 @@
+# Bahasa Indonesia. N<tab>terjemahan; N = nomor baris di en.txt.
+1	Tidak ada koneksi internet. Model lokal tetap bisa dipakai.
+2	Tutup
+3	Percakapan Baru (Ctrl+N)
+4	Cari obrolan · Ctrl K
+5	Filter proyek
+6	Tambah folder Proyek
+7	Kelompokkan percakapan menurut tanggal atau folder
+8	Percakapan baru di luar proyek
+9	Percakapan
+10	Model Ollama Lokal
+11	Keahlian Slash
+12	Impor / Ekspor Obrolan
+13	Buka CLI terminal (memakai obrolan yang sama)
+14	Tampilkan/sembunyikan bilah samping
+15	Percakapan sebelumnya
+16	Percakapan berikutnya
+17	Cari percakapan (Ctrl+K)
+18	Klik untuk mengganti nama
+19	Konteks terpakai
+20	Tugas, Artefak, Subagen, Terminal, File & Browser
+21	Lompat ke pesan pertama (Ctrl+Home)
+22	Lompat ke pesan pertama
+23	Lompat ke pesan terbaru (Ctrl+End)
+24	Lompat ke pesan terbaru
+25	Proyek / Folder Aktif
+26	Mode checkout ruang kerja
+27	Mode asisten
+28	Tanya apa saja, tempel tautan, @ untuk menyebut, / untuk aksi
+29	Tambah file, foto, atau folder
+30	Model dan upaya
+31	Kebijakan Izin & Keamanan (selalu bertanya sebelum mengunduh)
+32	Kirim (Enter)
+33	Tugas
+34	Artefak
+35	Subagen
+36	Agen
+37	Terminal & Tugas Latar Belakang
+38	Terminal
+39	File yang Diubah
+40	File
+41	Browser Interaktif
+43	Tutup panel
+44	Perkecil
+45	Perbesar
+46	LURING
+47	Percakapan Baru
+48	Otomatisasi
+49	Kustomisasi
+50	Memori
+51	Percakapan Disematkan
+52	Proyek
+53	Pengaturan
+54	Checkout Lokal
+55	Agen
+56	Tambah file atau foto
+57	Tambah folder
+58	Pilih model
+59	Baca Otomatis
+60	Lepas file untuk melampirkan
+61	Seperti harness sungguhan, minus sertifikat keselamatan.
+62	Tanpa login. Tanpa akun cloud. Tanpa tahu apa yang dikerjakannya (padahal tahu, kebanyakan).
+63	Percakapanmu bepergian lewat file, seperti tahun 1999.
+64	Kini dengan 40% lebih banyak lelucon per token.
+65	Disetujui oleh nol inspektur keselamatan.
+66	Jalan secara lokal. Tertawa secara global.
+67	Memanaskan lelucon…
+68	Bertanya pada bebek karet…
+69	Berkonsultasi dengan dewan badut…
+70	Berlatih di depan cermin…
+71	Menyetel tawa rekaman…
+72	Menyulap token…
+73	Meniup balon binatang…
+74	Membunyikan klakson dengan penuh pertimbangan…
+75	Aku mencoba menulis lelucon tentang rekursi, tapi pertama aku harus menulis lelucon tentang rekursi.
+76	Ada 10 jenis orang: yang bisa membaca biner dan yang bingung kenapa lelucon ini punya 10 jenis.
+77	Kodeku tidak pernah ada bug. Hanya muncul fitur kejutan.
+78	Aku minta harness ke AI. Dia memberiku sabuk pengaman dari lelucon.
+79	Kenapa pengembang itu bangkrut? Cache-nya habis terpakai.
+80	Sebuah query SQL masuk ke bar, melihat dua tabel lalu bertanya: “Boleh aku join?”
+81	Aku mau cerita lelucon UDP, tapi mungkin tidak sampai ke kamu.
+82	Melacak galat: jadi detektif di film kriminal yang pembunuhnya ternyata kamu sendiri.
+83	Buka folder ini di File Explorer
+84	Tampilkan file ini di File Explorer
+85	Pratinjau browser
+86	Tangkapan layar
+87	Tag nada: {0}
+88	Gagal memuat daftar model ({0}). Menampilkan daftar bawaan.
+89	· {0} model
+90	{0} penyedia cloud
+91	Mati
+92	Otomatis
+93	Rendah
+94	Sedang
+95	Tinggi
+96	Tidak ada model
+97	Filter model…
+98	Model cloud
+99	Tambahkan kunci API di Pengaturan → ({0} penyedia)
+100	Ollama · di komputer ini
+101	Belum ada model lokal. Unduh satu →
+102	Ollama tidak bisa dihubungi di {0}
+103	Model ini tidak punya kontrol berpikir
+104	Pencarian web
+105	Biarkan AI mencari di internet jika membantu
+106	Obrolan baru
+107	Mulai dengan model yang terakhir dipakai
+108	Kunci API dan penyedia…
+109	Kelola model lokal…
+110	Gagal membuka obrolan: {0}
+111	Pesan antreanmu ada di kotak: tekan Enter untuk mengirimnya.
+112	Gagal menyimpan: {0}
+113	Hapus obrolan ini?
+114	Tanpa judul
+115	“{0}” akan dihapus dari komputer ini. Ekspor dulu jika ingin menyimpan salinannya.
+116	Hapus
+117	Ganti nama obrolan
+118	baru saja
+119	Beranda
+120	Tidak ada proyek yang cocok.
+121	Belum ada proyek. Klik + untuk menambah folder.
+122	Hapus obrolan
+123	Belum ada percakapan. Seret satu ke sini.
+124	Klik untuk menciutkan
+125	Tertutup — klik untuk membuka
+126	{0} percakapan tersembunyi
+127	{0} ({1}. Seret untuk mengurutkan.)
+128	Percakapan baru di {0}
+129	Pengaturan proyek
+130	Hapus dari Proyek
+131	Dikelompokkan menurut folder. Klik untuk mengelompokkan menurut tanggal
+132	Dikelompokkan menurut tanggal. Klik untuk mengelompokkan menurut folder
+133	Hasil
+134	Tidak ditemukan apa pun. Bahkan lelucon tok-tok pun tidak.
+135	Tidak ada folder kerja
+136	Tanpa proyek
+137	Hari ini
+138	Kemarin
+139	7 hari terakhir
+140	Lebih lama
+141	Semua percakapan ada di dalam proyek. Seret satu ke sini untuk mengeluarkannya.
+142	Belum ada percakapan.
+143	Sedang bekerja…
+144	Lepas sematan
+145	Sematkan
+146	Ganti nama
+147	Ekspor obrolan ini
+148	Disarankan
+149	Membaca, menulis, menjelajah, dan menjalankan perintah sesuai kebijakanmu
+150	Mode Goal
+151	Loop tujuan otomatis multi-langkah dengan verifikasi sampai selesai
+152	Mode Boost
+153	Perencanaan mendalam, ketelitian, kritik diri & eksekusi upaya tinggi
+154	Mode Rencana
+155	Investigasi hanya-baca, lalu rencana yang kamu setujui
+156	Mode Obrolan
+157	Hanya mengobrol (plus pencarian web jika aktif). Tanpa edit file atau perintah
+159	Turbo · Jalan otomatis
+160	Menjalankan perintah & edit secara otomatis. Tetap minta konfirmasi sebelum mengunduh.
+161	Ruang kerja
+162	Tulis di ruang kerja
+163	Membaca & mengedit di dalam folder kerja dengan bebas. Perintah & unduhan bertanya dulu.
+164	Baca Otomatis (Disarankan)
+165	Membaca, mencari & menjelajah berjalan bebas. Menulis & perintah bertanya dulu.
+166	Tanya
+167	Selalu tanya
+168	Setiap aksi alat menunggu persetujuanmu.
+170	Sandbox · Hanya Ruang Kerja
+173	Obrolan baru
+174	Tanpa proyek: obrolan ini tidak punya folder kerja, jadi agen tidak punya file proyek untuk dibaca, diubah, atau dijalankan. Pilih folder untuk mengerjakannya.
+175	Folder ini tidak ada di perangkat ini: {0}. Klik untuk memilih yang lain.
+176	Folder kerja: {0}
+177	Selalu Tanya
+178	Izin: {0} · Penjaga Unduhan: {1}
+179	Jendela di PC ini: {0}
+180	Tidak ada ruang tersisa
+181	Obrolan ini: {0}
+182	Konteks: {0} / {1} token{2}{3}{4}
+183	Rencana
+184	{0}/{1} selesai
+185	Semua langkah selesai
+186	Sedang mengerjakan
+187	Berhenti di
+188	Sedang berjalan
+189	Berikutnya
+190	{0} langkah selesai
+191	Belum ada rencana
+192	Saat sebuah pekerjaan butuh beberapa langkah, agen mencantumkannya di sini dan mencentangnya satu per satu.
+193	Muat ulang keahlian
+194	Keahlian
+195	Tidak ada keahlian
+196	Memuat keahlian…
+197	Keahlian adalah playbook SKILL.md di
+198	Dimatikan di Kustomisasi
+199	AI memuat keahlian ini di obrolan ini
+200	AI memuat keahlian ini sendiri saat tugas membutuhkannya
+201	Tanpa deskripsi
+202	Dipakai
+203	Belum ada artefak
+204	Rencana, laporan, prototipe HTML, diagram, serta file PowerPoint, Word, dan Excel yang dibuat AI muncul di sini.
+205	Buka
+206	Tampilkan di folder
+207	Salin
+208	Simpan file
+209	Artefak disalin
+210	Agen Pembantu
+211	Belum ada agen pembantu
+212	Untuk pekerjaan besar, agen membagi bagian ke agen pembantu, dan peninjau memeriksa file yang diubah sebelum selesai. Mereka muncul di sini.
+213	Kirim stdin
+214	Hentikan paksa
+215	Ekor log
+216	Tidak ada tugas latar belakang
+217	Perintah yang dibiarkan berjalan oleh agen muncul di sini.
+218	Muat ulang
+219	+ Jalankan perintah
+220	Bersihkan yang selesai
+221	Jalankan perintah latar belakang
+222	Konfirmasi unduhan
+223	Perintah ini tampaknya mengunduh sesuatu:\n{0}
+224	Jalankan & Unduh
+225	Kirim stdin ke {0}
+226	Diedit di obrolan ini ({0})
+227	Pratinjau perbedaan
+228	Pohon kerja bersih.
+229	Pohon kerja Git ({0})
+230	Belum ada file yang berubah
+231	File yang diedit agen di percakapan ini tercantum di sini.
+232	Muat ulang Status Git
+233	Lampirkan ke pesanmu agar bisa kamu tanyakan
+234	Kembali ke tampilan halaman
+235	Teks utama
+236	Tambahkan ke obrolan
+237	Tidak ada halaman terbuka
+238	Masukkan URL di atas, atau biarkan agen menjelajah dengan
+239	Tautan yang Bisa Diklik ({0})
+240	Seluruh teks utama halaman, tanpa menu, kepala, dan kaki halaman
+241	Buka
+242	Kembali
+243	Ekstrak
+244	Browser: {0}
+246	Menyalin {0} kata
+247	Tidak bisa menyalin di sini
+248	Melampirkan “{0}”
+249	Apa yang kita rusak hari ini?
+250	Siap kapan pun kamu siap
+251	Ceritakan lawakannya
+252	Apa rencananya, bos?
+253	Ayo bikin sesuatu
+254	Senang bertemu lagi{0}. Apa selanjutnya?
+255	Jawaban berasal dari {0}
+256	Berjalan di komputer ini
+257	tanpa model
+258	Ollama berjalan tapi belum punya model. Buka
+259	Model lokal
+260	untuk mengunduh satu,
+261	Jalankan Ollama,
+262	Belum ada model. {0} atau tambahkan kunci API (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter, dan {1} lainnya) di
+263	Pengaturan → Model & kunci
+264	Jelajahi proyek ini
+265	Periksa tautan / situs
+266	Rekayasa balik (REA)
+267	Beralih ke /goal
+268	Bekerja
+269	Mencari
+270	di web untuk “{0}”
+271	Membuka
+272	Memadatkan
+273	melipat pesan lama menjadi ringkasan untuk mengosongkan konteks
+274	Buka di browser kamu
+275	Edit
+276	Berpikir…
+277	Proses berpikir
+278	Dihentikan. Diusir dari panggung.
+279	· {0} tok/dtk
+280	· {0} token{1}
+281	Coba lagi
+282	Tugas diperbarui ({0}/{1} selesai)
+283	Jawabanmu: {0}
+284	Ketik jawaban…
+285	Jawab
+286	Gagal menyimpan memori
+287	Diingat: {0}
+288	Gagal menjadwalkan tugas
+289	Otomatisasi dijadwalkan: {0}
+290	bekerja…
+291	agen pembantu
+292	memeriksa file yang diubah sebelum agen selesai
+293	Memulai…
+294	Setujui & bangun
+295	Sarankan perubahan
+296	Disetujui
+297	berjalan…
+298	perlu persetujuan
+299	tidak diperlukan
+300	tidak dijalankan
+301	(baris {0}-{1})
+302	menulis file
+303	mengedit file
+304	menerapkan beberapa edit
+305	menerapkan patch
+306	menjalankan perintah
+307	mengelola tugas latar belakang
+308	mengambil halaman web
+309	berinteraksi dengan halaman web
+310	membuat keahlian
+311	membaca file
+312	melihat isi folder
+313	mencari file
+314	menyimpan file PowerPoint
+315	menyimpan file Word
+316	menyimpan file Excel
+317	membaca file gambar
+318	melihat file gambar
+319	menjalankan {0} milik REA
+320	memakai {0} dari server MCP "{1}"
+321	menambah dan menjalankan
+322	{0} server MCP "{1}"
+323	melihat ke luar folder kerja dengan {0} milik REA
+324	{0} di luar folder kerja
+325	Selalu izinkan REA di luar folder di obrolan ini
+326	di luar folder
+327	Selalu izinkan {0}{1} di obrolan ini
+328	Perlu Konfirmasi Unduh / Instal
+329	Agen ingin {0}
+330	Penjaga Unduhan aktif: unduhan eksternal atau instalasi paket selalu butuh izin eksplisit darimu.
+331	Izinkan sekali
+332	Tolak
+333	… (perbedaan dipotong
+334	Mencari di web “{0}”
+335	Tidak ada hasil.{0}
+336	Pencarian gagal: {0}
+337	Percakapanmu sebelumnya adalah **{0}** ({1}): kamu bertanya “{2}”.{3}\n\nSemuanya ada di bilah samping di bawah Percakapan kalau kamu ingin membukanya.
+338	Melihat obrolan-obrolan sebelumnya
+339	Ya: Comedy Harness membuatku bisa melihat obrolan-obrolanmu sebelumnya.
+340	Tidak tahu “{0}”, jadi mencari di web “{1}”
+341	Tidak tahu “{0}”, jadi mencarinya di web
+342	Tidak ada yang menyebut “{0}”.{1}
+343	Membuka {0}
+344	Tidak membuka {0}
+345	Akses internet dimatikan (Izin → Internet & browser, atau Pencarian web di menu model).
+346	{0} tidak ada di daftar izin (Izin → Daftar izin).
+347	Mengambil tangkapan layar {0}
+348	Galat: {0}
+349	· tangkapan layar di tab Browser
+350	Membaca {0}{1}{2}
+351	Gagal membuka {0}
+352	{0} tidak mendukung alat. Beralih ke Mode Obrolan dengan pencarian web mati, atau pilih model dengan lencana “alat”.
+353	Ollama tidak berjalan. Jalankan aplikasi Ollama lalu coba lagi.
+354	{0} bilang kredit atau kuota akunnya habis{1}. {2}
+355	{0} — periksa kunci API {1} di Pengaturan → Model & kunci.
+356	{0} membatasi jumlah permintaan. Tunggu sebentar, lalu tekan Coba lagi. ({1})
+357	{0} tidak mengenal model “{1}”. Pilih model lain. ({2})
+358	Gagal membuat presentasi
+359	Gagal membuat dokumen
+360	Gagal membuat spreadsheet
+361	Gagal membaca gambar
+362	Gagal memindai warna
+363	Penglihatan bawaan gagal melihat gambar
+364	Itu tidak berhasil
+365	Dadu mana yang harus kulempar? Pilih satu, atau ketik sendiri seperti `2d6+3`.
+366	Belum ada gambar di sini. Lampirkan gambar yang ingin kubaca (seret ke sini, tempel, atau pakai tombol +), lalu kirim.
+367	Belum ada gambar di sini. Lampirkan gambar yang ingin diambil warnanya (seret ke sini, tempel, atau pakai tombol +), lalu kirim.
+368	Gambar "{0}": penglihatan bawaan gagal membukanya ({1}).
+369	(Tidak ada teks yang bisa dibaca.)
+370	{0} tidak mengembalikan isi yang bisa dipakai. Coba lagi, atau pilih model yang lebih besar untuk file panjang
+371	Diperbarui.
+372	, dan REA memeriksa tempat Obsidian ini menyimpan daftar itu
+373	(daftar vault-nya kosong{0})
+374	sebuah vault
+375	lagi
+376	Folder vault-mu `{0}` tidak bisa dipakai ({1}). Pilih {2} di atas, lalu akan kulanjutkan.
+377	(ditemukan dengan bantuan REA)
+378	Aplikasi Obsidian-mu punya {0} vault{1}. Catatan harus disimpan ke yang mana? Pilih di atas, atau sebutkan namanya, lalu permintaanmu akan kulanjutkan.
+379	Catatan harus disimpan ke vault Obsidian yang mana? Pilih di atas, lalu permintaanmu akan kulanjutkan.
+380	sekitar 340 MB
+381	Aku bisa melakukannya untukmu: **Instal Obsidian** di atas mengunduh installer-nya dari obsidian.md ({0}) dan memasangnya dengan winget. Atau kamu bisa
+382	Kamu bisa
+383	Aku tidak menemukan Obsidian atau vault Obsidian apa pun di PC ini. Catatan dibuat untuk Obsidian, jadi instal dulu. {0} mengunduhnya sendiri dari [obsidian.md](https://obsidian.md/download). Setelah itu akan kubuatkan catatannya.
+384	Obsidian sudah terpasang, tapi belum punya vault{0}. Buat satu dulu: buka Obsidian dan pilih **Create new vault** (**Buka Obsidian** di atas). Beri tahu aku kalau sudah, nanti kubuatkan catatannya.
+385	winget tidak selesai
+386	Obsidian sudah terpasang sekarang.
+387	Oke, tidak ada yang diinstal. Kalau kamu sudah punya Obsidian (gratis, dari [obsidian.md](https://obsidian.md/download)), tanya aku lagi dan akan kucarikan vault-mu.
+388	Instalasi gagal. Kamu bisa mengunduh Obsidian sendiri dari [obsidian.md](https://obsidian.md/download): beri tahu aku kalau sudah terpasang dan akan kulanjutkan.
+389	Vault **{0}** sudah terhubung. {1}
+390	Oke, tidak ada yang ditulis ke vault-mu.
+391	Vault Obsidian-mu terhubung: {0}
+392	Dua catatan mana yang harus kuhubungkan? Sebutkan seperti: **Perawatan Tomat** dan **Rencana Kebun**.
+393	**{0}** yang mana maksudmu?
+394	Apa yang harus kucari di **{0}**? Satu kata, frasa, atau tag seperti `#kebun`.
+395	Cari catatanku untuk
+396	Catatan mana maksudmu?
+397	Aku tidak menemukan catatan bernama **{0}** di **{1}**. Mau kubuatkan? Atau sebutkan nama persisnya.
+398	Buat saja
+399	catatan harian hari ini
+400	tambahkan ke **{0}**
+401	tulis catatan ini
+402	Mode Tanya aktif, jadi aku cek dulu: boleh aku {0} di vault-mu **{1}**?
+403	Ya, simpan
+404	Tidak
+405	{0} tidak menulis apa pun untuk ditambahkan. Coba lagi, atau taruh teks persisnya dalam tanda kutip
+406	{0} tidak menulis catatannya. Coba lagi, atau pilih model yang lebih besar
+407	Ya, instal Obsidian
+408	Membuka Obsidian: pilih “Create new vault”, lalu beri tahu aku kalau sudah.
+409	Pemilih folder tidak tersedia di sini. Atur vault di Pengaturan → Obsidian.
+410	Pakai vault di {0}
+411	Vault Obsidian: {0}
+412	teksnya
+413	Disalin: {0}
+414	Diantrekan: akan dikirim begitu balasan ini selesai.
+415	Tunggu, masih membaca file-filemu…
+416	Belum ada model. Tambahkan kunci API di Pengaturan → Model & kunci, atau jalankan Ollama.
+417	{0} tidak bisa melihat gambar. Nyalakan penglihatan bawaan di lampiran, atau pilih model dengan lencana “visi”.
+418	{0} tidak bisa melihat gambar, jadi penglihatan bawaan Comedy Harness akan mendeskripsikannya (tidak 100% akurat).
+419	Berhenti (Esc)
+420	Mengedit pesan: mengirim akan mengganti pesan ini dan semua setelahnya · Esc untuk batal
+421	Diantrekan: “{0}” dikirim setelah balasan ini selesai · Esc menghentikan balasan
+422	Sedang bekerja… tekan Esc untuk mengusirnya dari panggung · Enter mengantrekan pesan berikutnya
+423	Enter untuk mengirim · Shift+Enter untuk baris baru
+424	Enter untuk mengirim · lepas file di mana saja · / untuk aksi · @ untuk file, keahlian, aturan, obrolan
+425	Mulai percakapan baru
+426	Ringkas pesan lama untuk mengosongkan konteks
+427	Token yang dipakai di obrolan ini (dan biayanya, jika penyedia melaporkannya)
+428	Beralih ke Mode Rencana
+429	Beralih ke mode Agen
+430	Mode Goal multi-langkah otomatis (prompt opsional)
+431	Mode Boost penalaran mendalam yang teliti (prompt opsional)
+432	Wawancara arsitektur/desain interaktif untuk memutuskan pilihan
+433	Buka panel Browser Interaktif atau buka URL
+434	Simpan pelajaran yang bisa dipakai ulang atau SKILL.md dari sesi ini
+435	Jadwalkan otomatisasi berulang
+436	Buka Kustomisasi (Keahlian, Aturan, REA, MCP)
+437	Tambah atau kelola ruang kerja Proyek
+438	Reverse Engineer Anything: periksa aplikasi, file, atau halaman (tanpa teks: tab REA)
+439	Buka Proyek saat ini di IDE / Explorer
+440	Beralih ke Mode Obrolan (tanpa alat file/perintah)
+441	Berpikir: /think off|on|low|medium|high
+442	Ganti nama obrolan ini: /title Nama baru
+443	Unduh obrolan ini (JSON, bisa diimpor ulang)
+444	Unduh obrolan ini sebagai Markdown
+445	Ganti folder kerja
+446	Kelola model Ollama lokal
+447	Buka CLI terminal di jendela baru (obrolan yang sama)
+448	Lempar koin: /flip, /flip 5
+449	Kalkulator persis: /calc 15% dari 240
+450	Palet warna dari gambar yang dilampirkan
+451	Baca teks di gambar yang dilampirkan
+452	Buat PowerPoint: /ppt topik
+453	Buat dokumen Word: /doc topik
+454	Buat spreadsheet Excel: /sheet apa yang dicatat
+455	Catatan Obsidian: /note topik, /note add "teks" to Catatan, /note link A and B, /note search kata
+456	Pilih vault Obsidian-mu (Pengaturan → Obsidian)
+457	Ceritakan lelucon (tanpa memakai token)
+458	Tampilkan perintah
+459	Buat catatan Obsidian
+460	Di vault Obsidian-ku: {0}
+461	Buat catatan Obsidian tentang {0}
+462	Lempar {0}
+463	Lempar dadu
+464	Lempar {0} koin
+465	Lempar koin
+466	Tambahkan apa yang dihitung, seperti /calc 15% dari 240
+467	Hitung {0}
+468	Deteksi setiap palet warna di gambar{0}
+469	Baca teks di gambar ini (gambar ke teks){0}
+470	Buat presentasi tentang {0}
+471	Buat presentasi
+472	Buat dokumen Word tentang {0}
+473	Buat dokumen Word
+474	Buat spreadsheet Excel untuk {0}
+475	Buat spreadsheet Excel
+476	Model lokal: tidak perlu bayar.
+477	penyedia ini
+478	Biaya: {0} tidak melaporkannya, dan Comedy Harness tidak punya daftar harga untuk menebak. Dasbornya sendiri punya angka sebenarnya.
+479	**Obrolan ini:** {0}
+480	, dengan {0} di antaranya dari cache penyedia
+481	- Dikirim ke model: {0} token{1}
+482	- Ditulis oleh model: {0} token
+483	- Agen pembantu dihitung untuk obrolan ini. Judul dan ringkasan tidak dihitung.
+484	**Obrolan ini:** belum ada panggilan model (atau dilakukan sebelum pemakaian dihitung).
+485	Mode Goal aktif
+486	Mode Boost aktif
+487	Berpikir: {0}
+488	Gunakan /think off|on|low|medium|high
+489	Belum ada yang bisa diekspor.
+490	si pemanas panggung
+491	Prompt tersimpan
+492	Folder
+493	File di {0}
+494	Keahlian (@skill:)
+495	Aturan (@rule:)
+496	Obrolan Lalu (@chat:)
+497	Gagal melampirkan obrolan: {0}
+498	Gagal melampirkan {0}: {1}
+499	Belum banyak yang bisa dipadatkan.
+500	Tunggu sampai proses yang sedang berjalan selesai.
+501	Memadatkan… memeras percakapan ke dalam mobil badut mini.
+502	Memadatkan {0} pesan menjadi ringkasan{1}
+503	Pemadatan gagal: {0}
+504	Dipadatkan otomatis: {0} pesan lama dilipat menjadi ringkasan untuk mengosongkan konteks (sekitar {2}k → {3}k dari {4}k token){5}
+505	{0} tidak mendukung alat, jadi hanya akan mengobrol. Pilih model dengan lencana “alat” untuk mode {1}.
+506	gambar lebih dari 15 MB
+507	dokumen lebih dari 60 MB
+508	tampaknya file biner
+509	jenis file tidak didukung
+510	Pemilih folder tidak tersedia di sini. Ketik @ lalu pilih folder.
+511	Gagal menambahkan {0}: {1}
+512	Model ini tidak mendukung gambar
+513	(membaca…)
+514	· {0}k karakter
+515	· {0} file
+516	Hapus
+517	Ekspor gagal
+518	Mengekspor {0} obrolan → {2}
+520	Batal
+521	Simpan
+522	tanpa kunci
+523	Tersimpan ({0}). Ketik untuk mengganti.
+524	Tempel kuncinya di sini
+525	Server apa pun yang memakai API OpenAI Chat Completions:
+526	Dapatkan di
+527	Ganti {0} dengan nilaimu sendiri.
+528	Memakai Anthropic Messages API.
+529	Memakai OpenAI Responses API.
+530	Memakai Chat Completions API yang kompatibel dengan OpenAI.
+531	mis. nama deployment atau model yang kamu pakai
+532	Hanya jika ada model yang tidak ada di daftar
+533	Perbarui {0}
+534	Tambah {0}
+535	Belum ada. Pilih satu di atas lalu tempel kuncinya.
+536	Tavily: tersimpan ({0})
+537	Kunci API Tavily
+538	Brave Search: tersimpan ({0})
+539	Kunci API Brave Search
+540	Hapus kunci pencarian
+541	Penyedia
+542	Kunci API {0}{1}
+543	URL dasar
+544	ID model tambahan
+545	(opsional, pisahkan dengan koma)
+546	Penyedia kamu
+547	Kunci pencarian web
+548	Pencarian web bekerja tanpa kunci (DuckDuckGo, lalu Wikipedia). Kunci memberi hasil lebih baik, dan membantu di tempat DuckDuckGo diblokir. Paket gratis di tavily.com dan brave.com/search/api.
+549	URL Ollama
+550	Panjang konteks
+551	Seberapa banyak isi percakapan yang bisa diingat dan dipakai model lokal saat menjawab.
+552	Tempat jendela tiap obrolan dimulai (pengaturan Ollama
+553	Pengaturan Ollama sendiri
+554	muat di GPU
+555	terlalu besar untuk muat di GPU dengan jendela panjang: sebagian berjalan di CPU
+556	berjalan di CPU
+557	(maks. model {0})
+558	{0}, {1} GiB
+559	tidak ada GPU
+560	seperti yang dideteksi Ollama
+561	dari nvidia-smi
+562	Bawaan Ollama di sini: {0}k (terlalu kecil untuk kerja agen, jadi angka lebih besar di pengaturan Ollama diikuti, yang lebih kecil tidak).
+563	PC ini: {0}{1}, RAM {2} GB.{3}
+564	Tempel kunci API {0} dulu.
+565	{0} tersimpan · {1} model
+566	Buat catatan tentang cara merawat tanaman tomat
+567	Buat catatan bernama Tinjauan Mingguan di folder Jurnal, dengan tag tinjauan
+568	Tambahkan "beli patok 2 meter" ke catatan Rencana Kebun-ku
+569	Tambahkan bagian tentang pemangkasan ke catatan Perawatan Tomat-ku
+570	Hubungkan Perawatan Tomat dan Rencana Kebun
+571	Cari catatanku tentang kemangi
+572	Ringkas catatan Rencana Kebun-ku
+573	Simpan jawaban itu sebagai catatan Obsidian
+574	Memeriksa…
+575	Belum terhubung. Sebuah proyek juga bisa punya vault sendiri (Pengaturan Proyek).
+576	Folder yang kamu buka di Obsidian
+577	Biarkan AI menulis catatan langsung ke vault Obsidian-mu: Markdown asli dengan tag, tanggal dibuat, [[tautan]], dan callout. AI tidak pernah menulis di luar vault dan tidak pernah mengganti catatan tanpa bertanya.
+578	Folder vault
+579	Telusuri…
+580	Cara memakainya
+581	Hubungkan
+582	vault-mu di atas: folder yang kamu buka di Obsidian. Di dalamnya ada folder tersembunyi
+583	.
+584	di obrolan mana pun, dengan kata-katamu sendiri atau dengan
+585	. Kamu bisa menyebut folder, tag, atau catatan yang ingin dihubungkan.
+586	hasilnya: setiap catatan mendapat kartu dengan
+587	Buka di Obsidian
+588	Coba tanyakan
+589	Bekerja dengan semua model, termasuk model lokal kecil: aplikasi menyimpan file-nya sendiri dan model hanya menulis teksnya. Jika sudah ada catatan dengan nama itu, kamu akan ditanya mau menambahkan, menyimpan keduanya, atau menggantinya.
+590	Folder itu tidak bisa dipakai.
+591	Vault “{0}”, terhubung ke aplikasi Obsidian-mu.
+592	(ada folder .obsidian di dalamnya, tapi Obsidian tidak membukanya sebagai vault)
+593	Obsidian tidak terpasang di PC ini.
+594	Halaman unduhan
+595	Vault di Obsidian-mu:
+596	Cari bahasa
+597	Bahasa
+598	Pilih bahasa Anda
+599	Tidak ada bahasa yang cocok.
+600	Umum
+601	Model & kunci
+602	Izin
+604	Tentang
+605	mis. badak
+606	Kosong: obrolan baru dimulai di Tanpa proyek
+607	mis. Jawab singkat. Aku pakai Windows dan VS Code. Plesetan wajib.
+608	Bahasa
+609	Menu, tombol, dan pesan. Setiap AI membalas dalam bahasa yang kamu pakai saat menulis, dan memakai bahasa ini saat tidak bisa menebak.
+610	Namamu (untuk sapaan)
+611	Folder kerja bawaan untuk obrolan baru
+612	Biarkan kosong (atau folder home-mu) agar obrolan baru dimulai di Tanpa proyek. Tombol + milik sebuah proyek memulai obrolan di proyek itu.
+613	Instruksi khusus
+614	Ditambahkan ke setiap obrolan.
+615	, aturan Proyek aktif dan Kustomisasi dimuat otomatis.
+616	Biarkan AI mencari & menjelajah web jika membantu (DuckDuckGo, Wikipedia, Browser Interaktif).
+617	Beri nama obrolan otomatis dengan model
+618	Tampilkan perkiraan keyakinan di bawah jawaban model lokal
+619	Rasa komedi (slogan dan lelucon saat memuat). Matikan kalau harimu sedang serius.
+620	Setiap baca file, pencarian, edit, dan perintah menunggu persetujuanmu.
+621	Membaca, mencari, dan menjelajah berjalan bebas. Menulis dan perintah bertanya dulu.
+622	Membaca & mengedit di dalam folder kerja berjalan bebas. Perintah & file eksternal bertanya dulu.
+623	Menjalankan perintah & edit secara otomatis. Tetap bertanya sebelum mengunduh jika Penjaga Unduhan aktif.
+624	Tanya di luar ruang kerja
+625	Izinkan membaca di luar
+626	Aktif (Semua URL)
+627	Hanya domain yang diizinkan
+628	Bawaan global. Tips: kamu bisa mengubah preset aktif dan Penjaga Unduhan kapan saja dari
+629	tombol Izin tepat di samping kotak obrolan
+630	Penjaga Unduhan
+631	: Selalu minta konfirmasi eksplisit sebelum mengunduh apa pun atau memasang paket.
+632	Kebijakan file eksternal
+633	Kebijakan Internet / Browser
+634	— harness ruang kerja AI lokal & cloud dengan Proyek, Kustomisasi, Izin di Dekat Obrolan, Browser Interaktif, Reverse Engineer Anything (REA) & CLI.
+635	Tanpa akun. Obrolan & pengaturanmu disimpan sebagai file JSON biasa di komputer ini:
+636	CLI terminal sudah tersedia: klik
+637	di bagian bawah bilah samping, ketik
+638	, atau jalankan
+639	. CLI memakai obrolan dan pengaturan yang sama.
+640	Buka CLI terminal
+641	Kembalikan tab ini seperti saat pertama kali dibuka
+642	Setel ulang ke bawaan
+643	Klik lagi untuk menyetel ulang
+644	{0} disetel ulang ke bawaan
+645	Memeriksa model…
+646	Kunci pencarian dihapus
+647	Hapus {0}?
+648	Kunci API, URL dasar, dan model tambahannya dihapus dari komputer ini. Obrolan yang memakai modelnya tetap ada.
+649	CLI terminal dibuka di jendela baru
+650	Gagal membuka CLI: {0}
+651	Pengaturan disimpan
+652	Ekspor
+653	Impor
+654	Belum ada obrolan.
+655	Simpan obrolanmu ke file. Salin ke perangkat lain (USB, email, penyimpanan cloud…) lalu impor di sana. Tanpa perlu login.
+656	Semua obrolan ({0})
+657	Pilih obrolan…
+658	Sertakan pengaturan (instruksi, izin, keahlian, memori). Kunci API dan URL penyedia tidak pernah diekspor.
+659	Obrolan saat ini sebagai Markdown
+660	Lepas
+661	file ekspor di sini, atau klik untuk memilih
+662	Terapkan juga pengaturan dari file (jika ada)
+663	Impor / Ekspor
+664	Pilih setidaknya satu obrolan
+665	Mengimpor…
+666	sudah terbaru
+668	Kosongkan memori
+669	Keluarkan
+670	Pakai
+671	Ollama berjalan di {0}.
+672	Tidak bisa menghubungi Ollama di {0}. Jalankan aplikasi Ollama, lalu buka lagi.
+673	Belum ada model lokal yang terpasang.
+674	mis. qwen3:8b, gemma3:4b, deepseek-r1:8b
+675	Ambil model dari pustaka Ollama
+676	Unduh
+677	Kamu akan diminta konfirmasi sebelum apa pun diunduh. Model biasanya berukuran beberapa GB.
+678	Sekarang memakai {0}
+679	Hapus {0}?
+680	File model akan dihapus dari komputer ini. Kamu bisa mengunduhnya lagi nanti.
+681	Unduh “{0}”?
+682	Ini mengunduh model dari pustaka Ollama (ollama.com) ke komputer ini. Ukurannya bisa beberapa gigabyte dan butuh waktu.
+683	Ya, unduh
+684	Mulai mengunduh {0}…
+685	{0} siap
+686	Unduhan dibatalkan.
+687	Gagal: {0}
+688	(tidak ada subfolder)
+689	Folder kerja
+690	Agen membaca, menulis, dan menjalankan perintah di sini.
+691	Folder baru…
+692	Pakai folder ini
+693	Nama folder baru
+694	Proyek: {0}
+695	Global / Obrolan
+696	Simpan ke {0}
+697	Simpan pengaturan ini untuk proyek ini
+698	Izin & Keamanan
+699	Selalu tanya sebelum mengunduh
+700	Instalasi, curl -o, iwr, winget, ollama pull · bahkan di Turbo
+701	File eksternal
+702	Jalur di luar folder kerja
+703	Tanya dulu
+704	Izinkan
+705	Internet & browser
+706	Pencarian web, tautan, dan penjelajahan
+707	Aktif
+708	Daftar
+709	Daftar izin…
+710	Setel ulang izin obrolan ({0})
+711	Setel ulang izin alat tingkat obrolan
+712	Mengedit aturan untuk Proyek
+713	Daftar Izin & Daftar Tolak
+714	{0} (Penjaga Unduhan tetap melindungi dari instalasi/unduhan tanpa konfirmasi).
+715	Awalan perintah yang otomatis diizinkan (satu per baris)
+716	Potongan perintah yang ditolak (selalu diblokir)
+717	Daftar izin diperbarui
+718	Pilih folder…
+719	Tambah / Kelola Proyek…
+720	Bekerja langsung di folder proyek yang dipilih
+721	Git Worktree (Terisolasi)
+722	Membuat git worktree + branch khusus di folder sementara untuk isolasi paralel
+723	Git Branch Baru
+724	Membuat dan beralih ke git branch baru di ruang kerja ini
+725	Nama branch untuk {0}
+726	Beralih ke {0}{1}
+727	Tanpa proyek: obrolan ini tidak punya folder untuk dibuka. Pilih satu di menu folder dulu.
+728	Dibuka di {0}: {1}
+729	Gagal membuka IDE: {0}
+730	Buka di Antigravity IDE
+731	Buka di VS Code
+732	Buka folder di Explorer
+733	Salin jalur folder kerja
+734	Tanpa proyek: obrolan ini tidak punya folder kerja.
+735	Jalur disalin
+736	Buka Kustomisasi…
+737	Tambah Proyek…
+738	Ekspor obrolan sebagai Markdown
+739	Bawaannya nama folder
+740	Tambah Proyek
+741	Sematkan folder di bawah
+742	dengan obrolan bersarang, aturan, dan izin per proyek.
+743	Jalur folder
+744	Nama proyek (opsional)
+745	Masukkan atau telusuri folder dulu.
+746	Proyek “{0}” ditambahkan
+747	Memakai yang di Pengaturan: {0}
+748	Memakai yang di Pengaturan → Obsidian
+749	mis. Jangan pernah sentuh konfigurasi produksi. Selalu jalankan tes sebelum selesai.
+750	Pengaturan Proyek · {0}
+751	Nama
+752	Mode checkout bawaan
+753	Aturan proyek (disisipkan otomatis di obrolan proyek ini)
+754	Perintah startup / tes
+755	Vault Obsidian untuk proyek ini (opsional)
+756	Catatan yang diminta di obrolan proyek ini disimpan di sini, bukan di vault dari Pengaturan.
+757	Hapus Proyek
+758	Tersimpan: {0}
+759	Hapus “{0}” dari Proyek?
+760	Tidak ada yang dihapus. Percakapannya kembali ke Percakapan.
+761	Gagal menghapus proyek: {0}
+762	“{0}” dihapus dari Proyek
+763	Gagal menyimpan urutan baru: {0}
+764	Tunggu obrolan ini selesai sebelum memindahkannya.
+765	Gagal memindahkan obrolan: {0}
+766	“{0}” dipindahkan ke {1}
+767	“{0}” dipindahkan ke Percakapan
+768	Keahlian ({0})
+769	Aturan ({0})
+770	MCP & Model Lokal
+771	Periksa
+772	Tidak ada file SKILL.md.
+773	+ Buat SKILL.md
+774	Kelola keahlian prompt /slash ({0})
+775	Tulis aturan ruang kerja yang dibaca otomatis di setiap proses…
+776	+ Aturan Global Baru
+777	File aturan ruang kerja (
+778	di {0})
+779	Simpan COMEDY.md
+780	Terpasang · {0}
+781	Belum terpasang
+782	Bawaan. Setiap AI menemukan {0} alat REA sendiri saat tugas membutuhkannya (namanya rea_…), dan panduan reverse-engineer-anything menjelaskan cara memakainya. Sebut REA, atau minta rekayasa balik sebuah aplikasi, file, atau halaman.
+783	Instal REA untuk memberi setiap AI alat rekayasa baliknya: jalankan
+784	di terminal, lalu muat ulang alatnya di sini.
+786	Muat ulang alat REA
+787	bawaan
+789	ditambahkan oleh AI
+790	ditambahkan di sini
+791	Bawaan: {0} alat sebagai rea_*. Lihat tab REA.
+792	Terhubung · {0} alat
+793	Siap · {0} alat (dimulai saat AI memakainya)
+794	Memulai…
+795	Belum dimulai. Hubungkan untuk memulai dan membaca alatnya.
+796	Belum terhubung. Saat pertama dijalankan mungkin perlu mengunduh, jadi menunggu Hubungkan.
+797	gagal dimulai
+798	Dimatikan
+799	Memakai transport HTTP+SSE lama yang tidak didukung.
+800	.mcp.json proyek ini
+801	pengaturan Antigravity
+802	Tercantum di {0}. Izinkan agar Comedy Harness bisa menjalankannya.
+803	Izinkan dan hubungkan
+804	Muat ulang alat
+805	Nyalakan
+806	Matikan
+807	Berhenti mengizinkan
+808	· header: {0}
+809	Belum ada server MCP. Klik + Tambah Server MCP untuk menambahkan.
+810	+ Tambah Server MCP
+811	Kelola Ollama Lokal & Kunci Cloud
+812	Server MCP (Model Context Protocol) memberi setiap AI lebih banyak alat. Tambahkan satu dengan baris perintah dari README-nya (seperti
+813	Slug SKILL.md baru (mis. code-review)
+814	Deskripsi singkat
+815	Instruksi keahlian (Markdown)
+816	Keahlian: {0}
+817	COMEDY.md disimpan
+818	Nama aturan
+819	Aturan Koding-ku
+820	Isi aturan
+821	Memulai REA dan membaca alatnya…
+822	REA {0}: {1} alat siap.
+823	REA tidak terpasang di komputer ini.
+824	Unduh dulu?
+825	Menjalankan “{0}” berarti menjalankan {1}, yang mungkin mengunduhnya saat pertama kali. Hubungkan sekarang?
+826	Memulai {0}…
+827	{0}: {1} alat siap
+828	{0} gagal dimulai: {1}{2}
+829	Baris perintah yang menjalankannya, atau URL-nya (seperti npx -y @modelcontextprotocol/server-memory)
+830	. Kosong berarti tetap {0}
+831	Nama server MCP (pendek, seperti memory atau github)
+832	Izinkan server ini?
+833	Pengaturan proyek ini ingin Comedy Harness menjalankan “{0}” dengan: {1}. Izinkan hanya jika kamu memercayai proyek ini.
+834	Edit keahlian
+835	Keahlian baru
+836	Fungsinya
+837	Apa yang harus dilakukan agen?
+838	Keahlian adalah prompt tersimpan yang kamu jalankan dengan perintah slash.
+839	Perintah
+840	Huruf, angka, dan tanda hubung. Kamu akan mengetik
+841	Deskripsi
+842	Prompt
+843	Apa pun yang kamu ketik setelah perintah ditambahkan ke akhir prompt ini.
+844	Simpan keahlian
+845	Gunakan 1 sampai 24 huruf, angka, atau tanda hubung untuk perintahnya.
+846	/{0} adalah perintah bawaan. Pilih nama lain.
+847	Kamu sudah punya keahlian /{0}.
+848	Prompt-nya kosong.
+849	Belum ada prompt tersimpan.
+850	Semua yang bisa kamu jalankan dari obrolan dengan mengetik
+851	. Prompt tersimpanmu ikut bersama pengaturan saat kamu mengekspor.
+852	Keahlian bawaan
+853	Prompt tersimpan
+854	Playbook
+855	Playbook SKILL.md yang dimuat agen saat pekerjaan membutuhkannya (catatan Obsidian, menjalankan dan memeriksa aplikasi, Git dan GitHub, otomatisasi terjadwal…). Lampirkan satu ke pesan dengan
+856	Kelola
+857	Prompt tersimpan baru
+858	Setiap 15 menit
+859	Setiap 30 menit
+860	Setiap jam
+861	Setiap 6 jam
+862	Setiap hari pada jam tertentu
+863	Setiap hari pukul {0}
+864	Setiap {0} menit
+865	Otomatisasi “{0}” dilewati: tidak ada model.
+866	Otomatisasi: {0}
+867	Otomatisasi “{0}” sedang berjalan
+868	Otomatisasi “{0}” selesai
+869	Edit otomatisasi
+870	Otomatisasi baru
+871	Cek repo pagi
+872	Apa yang harus dilakukan agen setiap kali?
+873	Menjalankan prompt sesuai jadwal di obrolan baru, selama Comedy Harness terbuka.
+874	Jadwal
+875	Waktu (hanya harian)
+876	Tidak ada yang mengawasi saat berjalan. Apa pun yang butuh persetujuan menunggu di obrolan itu sampai kamu menjawab.
+877	Simpan otomatisasi
+878	Beri nama dan prompt.
+879	Aktif
+880	Jalankan sekarang
+881	Belum ada otomatisasi.
+882	Prompt terjadwal. Setiap proses membuka obrolannya sendiri di bilah samping. Hanya berjalan selama Comedy Harness terbuka.
+883	Menunggu
+884	jawabanmu
+885	persetujuanmu
+886	Menganalisis
+887	foldernya
+888	melihat di {0}
+889	mencari “{0}”
+890	menjalankan {0} pemeriksaan sekaligus
+891	Memuat
+892	alat untuk {0}
+893	Mengingat
+894	Melihat
+895	obrolan sebelumnya untuk “{0}”
+896	Menjadwalkan
+897	Menjelajah
+898	Mengemas
+899	menulis update.bat dan installer
+900	menerapkan patch multi-file
+901	Membuat
+903	Menjalankan
+904	Merencanakan
+905	Mendelegasikan
+906	agen pembantu sedang mengerjakannya
+907	Melempar
+908	Melempar
+909	sebuah koin
+910	Menghitung
+911	Memindai
+912	Membaca
+913	teks di gambar
+914	lebih dekat di {0}
+915	gambarnya
+916	Membuat
+917	Menulis
+918	{0} ke memori
+919	Berpikir
+920	{0}{1}… · Esc untuk berhenti
+921	Potong
+922	Tempel
+923	Tempel diblokir. Gunakan Ctrl+V.
+924	Pilih semua
+925	Ganti nama…
+926	Pindahkan ke Percakapan
+927	Hapus…
+928	Percakapan baru
+929	Naikkan
+930	Turunkan
+931	Pengaturan proyek…
+932	Hapus dari Proyek…
+933	Salin seluruh pesan
+934	Disalin
+935	Pulihkan
+936	Pemilih folder tidak tersedia di sini. Ketik jalurnya saja.
+937	Mengekspor {0} memori → {2}
+938	file ini tidak berisi memori
+939	tidak ada memori
+940	file ini bukan JSON yang valid
+941	Edit memori
+942	Memori baru
+943	Aku pakai Windows 11 dan suka jawaban singkat.
+944	Satu fakta, preferensi, atau aturan per memori paling baik.
+945	Apa yang harus diingat?
+946	Jenis
+947	Tulis sesuatu untuk diingat.
+948	agen
+949	· dijeda
+950	Pakai memori ini
+951	{0} · disimpan oleh {1}{2}
+952	Belum ada yang diingat. Tambahkan sesuatu, nyalakan memori otomatis, atau bilang saja ke agen “ingat bahwa…”.
+953	Lupakan semuanya
+954	Simpan memorimu ke file
+955	Tambahkan memori dari file memori. Tidak ada yang kamu punya akan dihapus.
+956	Hal-hal yang diingat Comedy Harness tentangmu di semua obrolan. Ditambahkan ke setiap percakapan dan ikut bersama pengaturan saat kamu mengekspor.
+957	Memori otomatis
+958	Menyimpan hal-hal permanen yang kamu ceritakan tentang dirimu: fakta, preferensi, dan aturan tetap (“selalu…”, “mulai sekarang…”). Pertanyaan, pencarian, dan tugas sekali jalan tidak pernah disimpan dan tidak memakai panggilan model tambahan.
+959	Tambah memori
+960	, {0} dilewati
+961	Memori diimpor: {0} baru, {1} diperbarui{2}
+962	Tidak ada memori baru di file itu.
+963	Gagal mengimpor: {0}
+964	Lupakan semuanya?
+965	Semua {0} memori akan dihapus. Ini tidak bisa dibatalkan.
+966	Kepastian token model {0}%
+967	{0}% kata memiliki kepastian rendah
+968	Memakai bahasa ragu-ragu ({0}x)
+969	AI mengatakan kekurangan informasi
+970	{0}% hal yang disebut muncul di sumber web
+971	Sedikit klaim yang cocok dengan sumber web
+972	Sumber web terlampir
+973	Pencarian web diperlukan tapi tidak memberi hasil
+974	Angka atau tanggal spesifik tanpa sumber
+975	{0}\n\nIni memperkirakan seberapa yakin model, bukan apakah jawabannya benar. AI bisa salah.
+976	Keyakinan {0}% · {1}
+977	Filter proyek (kosongkan untuk menampilkan semua)
+978	Pencarian web aktif
+979	Pencarian web mati
+980	Tanda di gambar disimpan
+981	Disalin!
+982	Comedy Harness gagal dimulai:\n{0}\n\nApakah servernya berjalan? Jalankan dengan “Comedy Harness.cmd”.
+983	Dokumen Word
+984	Presentasinya tentang apa? Beri tahu topiknya, dan apa saja yang ingin dimasukkan (audiens, jumlah slide, poin utama).
+985	Dokumennya tentang apa? Beri tahu topiknya dan jenisnya (laporan, surat, memo, esai…), atau tempel teks yang ingin dijadikan dokumen.
+986	Spreadsheet-nya untuk mencatat apa? Beri tahu kegunaannya (anggaran, jadwal, inventaris…), atau tempel datanya.
+987	**{0} gambar, {1} angka** dari {2} lemparan.
+988	, membuang {0}
+989	Angka tertinggi.
+990	Angka terendah.
+991	Kamu mendapat **{0}** dari {1}{2}.{3}
+992	Warna utamanya {0}. Secara keseluruhan terlihat {1}. Klik warna di atas untuk menyalin kodenya, atau salin seluruh palet sebagai CSS, JSON, atau palet GIMP.
+993	Aku tidak menemukan teks yang bisa dibaca di gambar itu.
+994	Lemparan dadu
+995	Lemparan koin
+996	Kalkulator
+997	Palet warna
+998	Teks di gambar
+999	Penglihatan bawaan
+1000	Presentasi
+1002	Catatan baru
+1003	Tambah ke catatan
+1004	Hubungkan catatan
+1005	Baca catatan
+1006	Cari catatan
+1007	Folder vault
+1008	perlu persetujuanmu
+1009	tidak berhasil
+1010	nama yang kamu berikan
+1011	dinamai oleh AI
+1012	dinamai dari permintaanmu
+1013	Folder proyek baru: {0}
+1014	Tidak ada folder yang dipilih, jadi proyek ditaruh di folder Projects milik Comedy Harness: {0}
+1015	Buka di Explorer
+1016	+{0} lagi
+1017	· rentang {0} sampai {1}
+1018	Melempar {0}
+1019	acak sungguhan
+1020	Melempar {0} koin
+1021	Gambar
+1022	Cara menghitungnya
+1023	Klik untuk menyalin
+1024	Dihitung persis
+1025	Salin {0}
+1026	Variabel CSS
+1027	Palet GIMP (.gpl)
+1028	Salin palet sebagai CSS, JSON, atau palet GIMP
+1029	Setiap gambar
+1030	{0} gambar · klik warna untuk menyalin
+1031	gambarnya
+1032	tidak ada teks
+1033	(tidak bisa dibaca)
+1034	(tanpa teks)
+1035	Teks di {0} dibaca
+1036	{0}: tidak bisa dibuka ({1})
+1037	· diperbesar pada x {0}–{1}, y {2}–{3}
+1038	Teks yang terbaca ({0} baris)
+1039	Yang diterima model sebagai gambar
+1040	Tidak ada yang bisa dilihat.
+1041	Penglihatan bawaan melihat {0}
+1042	tidak 100% akurat
+1043	File
+1044	Slide
+1045	Lembar
+1046	Bagian
+1047	dadunya
+1048	warna di gambarmu
+1049	teks di gambarmu
+1050	gambarmu
+1051	presentasinya
+1052	dokumen Word-nya
+1053	spreadsheet-nya
+1054	Dibuat
+1055	Ditambahkan ke
+1056	Diganti
+1057	Dihubungkan
+1058	Dibaca
+1059	Disimpan
+1060	Sudah ada di {0} · belum ada yang ditulis
+1061	Ditemukan {0} catatan
+1062	Tidak ada catatan
+1063	Tingkat atas
+1064	{0} catatan · {2} folder
+1065	satu-satunya vault di Obsidian-mu ·
+1066	Folder ini tidak ada di daftar vault Obsidian, jadi catatannya tidak akan muncul di Obsidian sampai kamu membukanya di sana:
+1067	Open folder as vault
+1068	di layar awal Obsidian.
+1069	Vault terhubung: {0}
+1070	{0}ubah di Pengaturan → Obsidian
+1071	Hubungkan vault Obsidian-mu
+1072	Pilih vault Obsidian-mu
+1073	{0} di Obsidian-mu
+1074	sekali saja
+1075	Ini vault-vault yang ada di aplikasi Obsidian-mu: pilih
+1076	Pilih
+1077	Catatan disimpan sebagai file Markdown langsung di folder vault-mu, folder yang kamu buka di Obsidian. {0} tempat catatan disimpan dan akan kuingat (Pengaturan → Obsidian).
+1078	Pakai {0}
+1079	Pilih folder lain…
+1080	Pilih folder vault…
+1081	Obsidian belum terpasang
+1082	tidak ada vault di PC ini
+1083	Instal Obsidian
+1084	mengunduh installer-nya dari obsidian.md ({0}) dan memasangnya dengan winget.
+1085	Aku mencari vault Obsidian di PC ini dan tidak menemukannya, dan Obsidian sendiri belum terpasang. Catatan disimpan sebagai file Markdown di vault Obsidian, jadi instal Obsidian dulu.
+1086	Instal Obsidian ({0})
+1087	obsidian.md/download di browser-mu
+1088	Tetap pakai sebuah folder…
+1089	Buat vault dulu
+1090	Obsidian belum punya
+1091	(REA memeriksa tempat Obsidian ini menyimpan daftar itu)
+1092	Obsidian sudah terpasang, tapi daftar vault-nya kosong{0}. Buka Obsidian dan pilih
+1094	, lalu beri tahu aku kalau sudah. Vault itu lalu terhubung ke Obsidian, jadi catatanmu muncul di sana.
+1095	Buka Obsidian
+1096	Catatan disimpan sebagai file Markdown langsung di folder vault-mu, folder yang kamu buka di Obsidian. Pilih sekali saja dan akan kuingat (Pengaturan → Obsidian).
+1097	Obsidian sudah terpasang sebelumnya
+1098	Obsidian terpasang
+1099	dari obsidian.md, dengan winget
+1100	: masing-masing kini mencantumkan yang lain di bawah “Related”
+1101	**{0}** dan **{1}** dihubungkan{2}.
+1102	**{0}** dan **{1}** sudah terhubung, jadi tidak ada yang berubah.
+1103	di bawah “{0}”
+1104	Menambahkan {0} kata ke **{1}**{2}. Pakai **Buka di Obsidian** di atas untuk melihatnya.
+1105	, di `{0}`
+1106	, dengan tag {0}
+1107	, terhubung ke {0}
+1108	**{0}** disimpan di vault-mu **{1}**{2}{3}{4}. Pakai **Buka di Obsidian** di atas untuk melihatnya, atau beri tahu aku apa yang perlu ditambahkan.
+1109	Satu catatan cocok
+1110	{0} catatan cocok
+1111	(menampilkan {0})
+1112	{0}{1}:\n\n{2}\n\nKlik salah satu di atas untuk membukanya di Obsidian.
+1113	Tidak ada catatan di **{0}** yang cocok dengan “{1}”.
+1114	tingkat atas
+1115	**{0}** berisi {1} catatan:\n\n{3}
+1116	catatannya
+1117	Menambahkan
+1118	ke catatan
+1119	Menghubungkan
+1120	catatan-catatannya
+1121	vault-mu
+1122	di seluruh vault-mu
+1123	vault Obsidian di PC ini
+1124	Bertanya ke REA
+1125	tempat Obsidian menyimpan vault-nya (membaca aplikasi yang terpasang, tidak menjalankan apa pun)
+1126	Menginstal
+1127	Obsidian dengan winget (bisa beberapa menit)
+1128	Gagal menyimpan catatan
+1129	Gagal menambah ke catatan
+1130	Gagal menghubungkan catatan
+1131	Gagal mencari di vault
+1132	Gagal membaca catatan
+1133	Gagal membaca vault
+1134	Gagal mencari vault
+1135	Gagal menginstal Obsidian
+1136	Catatannya tentang apa? Beri tahu topiknya, dan apa saja yang perlu dimasukkan (folder, tag, atau catatan yang ingin dihubungkan).
+1137	Sudah ada catatan bernama **{0}**. Mau kutambahkan ke situ, simpan sebagai catatan baru di sebelahnya, atau ganti?
+1138	Tambahkan ke situ
+1139	Simpan sebagai catatan baru
+1140	Ganti
+1141	Merah muda
+1142	Merah
+1143	Hijau
+1144	Biru
+1145	Hitam
+1146	Putih
+1147	Tipis
+1148	Tebal
+1149	Sangat tebal
+1150	Garis
+1151	Panah
+1152	Persegi panjang
+1153	Elips
+1154	Langkah
+1155	Sensor
+1156	Gambar
+1157	Gambar: {0}
+1158	Coret-coret gambar
+1159	Gambar yang sudah dikirim hanya bisa dilihat. Untuk mengubahnya, tekan Edit di pesanmu.
+1160	Tutup (Esc)
+1161	Alat coretan
+1162	Pena
+1163	Bentuk
+1164	Teks
+1165	Warna
+1166	Ketebalan garis
+1167	Urungkan (Ctrl+Z)
+1168	Ulangi (Ctrl+Y)
+1169	Hapus semua coretan
+1170	Berhenti mencoret (coretanmu tidak disimpan)
+1171	Kustom…
+1172	Warna kustom
+1173	Kode warna
+1174	Lanjut mengedit
+1175	Buang coretanmu?
+1176	Buang
+1177	Tutup tanpa menyimpan coretanmu?
+1178	{0} sampai padat otomatis
+1179	belum ada yang terpakai
+1180	({0} dari cache)
+1181	{0} masuk{1} · {2} keluar · {3} panggilan model{5}
+1182	Pembagian dengan nol
+1183	Bukan angka: {0}
+1184	Itu tidak terdefinisi (bukan angka)
+1185	Hasilnya terlalu besar
+1186	Pembagian dengan nol tidak terdefinisi
+1187	Itu tidak punya jawaban riil (akar genap dari bilangan negatif)
+1188	Faktorial tidak terdefinisi untuk bilangan bulat negatif
+1189	Faktorial itu terlalu besar untuk ditulis
+1190	Persamaan itu di luar kemampuanku untuk diselesaikan dengan persis
+1191	Tidak bisa memakai variabel yang dicari di dalam {0}
+1192	{0} butuh bilangan bulat
+1193	tan tidak terdefinisi pada sudut itu
+1194	ln butuh bilangan positif
+1195	log butuh bilangan positif
+1196	Kombinasi
+1197	Permutasi
+1198	Aku tidak bisa membaca "{0}"
+1199	Seharusnya "{0}"
+1200	pembagi
+1201	pangkat
+1202	faktorial
+1203	persentase
+1204	Ekspresinya belum lengkap
+1205	{0} butuh nilai
+1206	Aku hanya bisa mencari satu variabel sekaligus
+1207	Aku tidak tahu arti "{0}" di sini
+1208	"{0}" tidak terduga
+1209	baru,
+1210	diperbarui,
+1211	sudah terbaru.
+1212	tidak valid
+1213	lokal
+1214	Dapatkan di {0}.
+1215	(opsional)
+1216	), tidak pernah melebihi batas model itu sendiri. Bertambah sendiri saat obrolan makin panjang, sampai batas yang muat di PC ini untuk tiap model; setel lebih tinggi untuk melewatinya. Lebih besar berarti lebih banyak yang diingat, tapi memakai lebih banyak memori dan lebih lambat.
+1217	{0}, muat di GPU
+1218	{0}, terlalu besar untuk muat di GPU dengan jendela panjang: sebagian berjalan di CPU
+1219	{0}, berjalan di CPU
+1220	Edit di dalam ruang kerja berjalan bebas; jalur eksternal, unduhan & perintah butuh konfirmasi.
+1221	dan
+1222	bawaan
+1223	Tinjau proyek untuk mencari bug dan risiko
+1224	Jelaskan cara kerja proyek ini
+1225	Sarankan rencana bersih-bersih
+1226	Temukan dan perbaiki bug
+1227	Tulis dan jalankan tes
+1228	Rapikan kode tanpa mengubah fungsinya
+1229	Tulis pesan commit untuk perubahanku
+1230	Tulis atau perbarui README
+1231	Riset sebuah topik di web, dengan sumber
+1232	Ringkas teks atau lampiran
+1233	Terjemahkan teks, dengan nada yang sama
+1234	Jelaskan seperti aku berumur lima tahun
+1235	Curah gagasan, dari yang aman sampai yang liar
+1236	Roasting kodeku (dengan sayang)
+1237	dimuat
+1238	Impor file ekspor Comedy Harness. Obrolan yang sudah kamu punya tetap disimpan; jika ada dua versi, yang lebih baru menang.
+1239	Edit tetap di dalam proyek; jalur eksternal, unduhan & perintah bertanya dulu.
+1240	Upaya
+1241	) atau URL-nya; AI mana pun juga bisa menambahkannya sendiri dengan izinmu. Alatnya bernama mcp_<server>_<tool> dan bertanya sebelum berjalan, kecuali di Turbo.
+1242	rea mcp (Reverse Engineer Anything {0}, bawaan)
+1243	**Gambar.**
+1244	**Angka.**
+1245	Angka
+1246	{0} **{1}** milikmu sudah siap ({2}). Tersimpan di `{3}`; pakai **Buka** di atas untuk melihatnya. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.
+1247	presentasi
+1248	spreadsheet
+1249	{0} (tidak ada)
+1250	peninjau
+1251	gagal
+1252	selesai
+1253	Domain yang diizinkan (dipakai saat mode Internet = Daftar)
+1254	Tambahkan kunci untuk penyedia sebanyak yang kamu mau; modelnya muncul di pemilih model. Kunci disimpan di folder data komputer ini, hanya dikirim ke penyedia itu, dan tidak pernah diekspor.
+1255	Gerbang anti-bot / CAPTCHA terdeteksi. Jangan mencoba menembusnya; minta pengguna login atau menyelesaikan pemeriksaannya sendiri.
+1256	Kebijakan perintah & domain global
+1257	Header yang dibutuhkan, opsional (Authorization: Bearer …; pisahkan dengan
+1258	Variabel yang dibutuhkan, opsional (KEY=value; pisahkan dengan
+1259	Hampir memenuhi konteks model ini; jawaban mungkin melewatkan sebagian isinya
+1260	Lempar dadu: /roll d20, /roll 2d6+3 (tanpa jenis = ditanya dadu mana)
+1261	Beri ★ pada obrolan untuk menyematkannya di sini
+1262	{0} kata
+1263	Ditambahkan ke **{0}**{1}. Pakai **Buka di Obsidian** di atas untuk melihatnya.
+1264	alat
+1265	berpikir
+1266	visi
+1267	audio
+1268	sisip
+1269	embedding
+1270	keahlian
+1271	{0} tersedia
+1272	atau
+1273	proyek
+1274	milikmu
+1275	Memadatkan {0} pesan menjadi ringkasan (model tidak bisa menulisnya, jadi ini daftar sederhana dari yang terjadi)
+1276	Perintah
+1277	Sebutan:
+1278	Pintasan:
+1279	Ctrl+N obrolan baru · Ctrl+K cari · Esc berhenti
+1280	(!) Butuh persetujuanmu
+1281	Catatan
+1282	Ringkasan
+1283	Info
+1284	Tugas
+1285	Kiat
+1286	Penting
+1287	Berhasil
+1288	Pertanyaan
+1289	Peringatan
+1290	Gagal
+1291	Bahaya
+1292	Galat
+1293	Contoh
+1294	Kutipan
+1295	Menggambar diagram…
+1296	Diagram ini tidak bisa digambar.
+1297	File dan perintah tetap di dalam proyek, dan perintah berjalan tanpa kuncimu. Perintah & unduhan meminta izin.
+1298	Diantrekan ({0} menunggu): dikirim satu per satu setelah balasan ini selesai.
+1299	Diantrekan: “{0}” dan {1} lagi dikirim setelah balasan ini selesai · ↑ mengedit yang terakhir · Esc menghentikan balasan
+1300	Diantrekan: “{0}” dikirim setelah balasan ini selesai · ↑ untuk mengeditnya · Esc menghentikan balasan
+1301	Batalkan semua perubahan file
+1302	Kembalikan
+1303	Tidak ada salinan {0} yang disimpan, jadi tidak bisa dikembalikan (perubahan dari perintah tidak tercakup).
+1304	{0} dibuat di chat ini: mengembalikan akan menghapusnya.
+1305	{0} kembali seperti sebelum chat ini mengubahnya.
+1306	Setelah itu diubah lagi (olehmu atau sebuah perintah), dan itu juga akan ditimpa.
+1307	Kembalikan {0}?
+1308	Tidak bisa dikembalikan: {0}
+1309	{0} dikembalikan
+1310	Tidak ada perubahan file untuk dibatalkan di sini (perubahan dari perintah tidak tercakup).
+1311	Kembalikan file seperti sebelum pembatalan itu? File: {0}.
+1312	AI mengubah file setelah pesan ini. Kembalikan seperti sebelumnya, agar jawaban baru mulai dari sana? File: {0}.
+1313	Batalkan perubahan file oleh AI sejak pesan ini? File yang dikembalikan seperti sebelumnya: {0}.
+1314	Batalkan semua perubahan file yang dibuat AI di chat ini? File yang dikembalikan seperti semula: {0}.
+1315	Diubah setelahnya olehmu atau sebuah perintah (ikut ditimpa): {0}.
+1316	Perubahan yang dibuat perintah tidak dibatalkan.
+1317	Batalkan juga perubahan filenya?
+1318	Batalkan perubahan file?
+1319	Batalkan
+1320	Batalkan perubahan
+1321	Biarkan
+1322	File dikembalikan: {0}
+1323	Sebelum pembatalan sebelumnya
+1324	Sebuah pesan
+1325	Putar balik perubahan file
+1326	Setiap pesan yang mengubah file, terbaru di atas. Membatalkan dari satu pesan mengembalikan setiap file yang berubah sejak itu seperti sebelumnya. Perubahan dari perintah tidak tercakup.
+1327	Batalkan dari sini
+1328	Batalkan perubahan file AI sampai ke sebuah pesan
+1329	Putar balik perubahan file…
+1330	Batalkan perubahan file dari sini…
+1331	Aturan izin (satu per baris: deny, ask, atau allow, sebuah alat, dan objeknya)
+1332	Bukan aturan: {0} (tulis deny, ask, atau allow, lalu sebuah alat, misalnya deny read_file(**/.env)).
+1333	Isi “{0}” dulu.
+1334	Disimpan untuk
+1335	Proyek ini (.agents/skills)
+1336	Semua proyekku (~/.agents/skills)
+1337	Aturan baru
+1338	Ubah {0}
+1339	Tambah server MCP
+1340	Variabel (KEY=value) atau header (Authorization: Bearer …) yang dibutuhkan, opsional; pisahkan dengan “; ”. Kosong tetap memakai {0}
+1341	Variabel (KEY=value) atau header (Authorization: Bearer …) yang dibutuhkan, opsional; pisahkan dengan “; ”
+1342	Menunggu persetujuanmu: {0}
+1343	Butuh persetujuanmu di “{0}”
+1344	Selesai di “{0}”
+1345	Beri tahu aku saat balasan selesai atau butuh persetujuanku ketika Comedy Harness ada di latar belakang
+1346	Pilih folder kerja
+1347	Pilih folder vault Obsidian-mu
+1348	Tambahkan folder ke chat ini
+1349	Sebuah hook menghentikan pesan ini: {0}
+1350	milikmu, semua proyek
+1351	folder di atasnya
+1352	proyek ini
+1353	catatan pribadimu
+1354	Simpan {0}
+1355	File aturan yang diikuti AI di sini
+1356	Hanya untuk: {0}
+1357	Hook
+1358	Perintahmu sendiri yang berjalan pada titik-titik kerja AI, dari ~/.comedy/hooks.json (milikmu) dan .comedy/hooks.json milik proyek (hanya setelah kamu izinkan). README menjelaskan formatnya.
+1359	Tidak ada hook di sini.
+1360	menunggu persetujuanmu
+1361	Izinkan hook di {0}
+1362	Berhenti mengizinkan {0}
+1363	Izinkan hook ini?
+1364	Proyek ini ingin Comedy Harness menjalankan perintah-perintah ini saat AI bekerja: {0}. Izinkan hanya jika kamu memercayai proyek ini. Jika file berubah, kamu akan ditanya lagi.
+1365	Tercantum di .mcp.json proyek ini. Izinkan agar Comedy Harness bisa menjalankannya.
+1366	Tercantum di pengaturan Claude Desktop. Izinkan agar Comedy Harness bisa menjalankannya.
+1367	Tercantum di pengaturan Claude Code. Izinkan agar Comedy Harness bisa menjalankannya.
+1368	Tercantum di pengaturan Antigravity. Izinkan agar Comedy Harness bisa menjalankannya.
+1369	Belum ada model yang tersedia.
+1370	Instruksi dasar
+1371	Aturan dan instruksi proyek
+1372	Instruksi khususmu
+1373	Ingatan ({0})
+1374	Ringkasan pesan yang dipadatkan
+1375	Alat siap ({0})
+1376	Alat yang dimuat saat dibutuhkan ({0})
+1377	Pesanmu ({0})
+1378	Balasan AI ({0})
+1379	Hasil alat ({0})
+1380	Gambar ({0})
+1381	Ruang untuk balasan
+1382	**Konteks untuk permintaan berikutnya** dengan {0}: sekitar {1} dari {2} token ({3}).
+1383	Bagian
+1384	Token
+1385	Porsi
+1386	Kosong
+1387	{0} lagi sebelum pemadatan otomatis. Ini perkiraan (sekitar 3 karakter per token); penyedia menghitung dengan tepat. Hasil alat yang lama dipendekkan menjadi catatan satu baris, dan pemadatan melipat pesan tertua ke dalam ringkasan.
+1388	Pertanyaan sampingan
+1389	Tidak ditambahkan ke chat.
+1390	Tidak bisa menjawab: {0}
+1391	Tanyakan seperti ini: /btw fungsi ini mengembalikan apa?
+1392	Apa yang mengisi jendela konteks, per bagian
+1393	Pertanyaan sampingan tentang chat ini (tidak ditambahkan)
+1394	Salinan baru dimulai dari commit terakhir: {0} perubahan yang belum di-commit di folder tidak ikut.
+1395	Branch pembantu ({0})
+1396	Branch pembantu ini dan perubahannya akan dihapus. Gabungkan dulu jika kamu menginginkannya (git merge {0}).
+1397	Sekali, pada tanggal dan jam tertentu
+1398	Khusus (cron)
+1399	Cron: {0}
+1400	Sekali: {0}
+1401	Otomatisasi “{0}” gagal: {1}
+1402	Menjalankan prompt sesuai jadwal di chat baru. Server Comedy Harness yang menjalankannya, jadi tetap berjalan walau halaman ditutup atau dimuat ulang.
+1403	Tanggal dan jam
+1404	Cron (menit jam tanggal bulan hari)
+1405	Tidak ada yang mengawasi saat berjalan: semua yang butuh persetujuan dijawab tidak, jadi pilih izin yang dibutuhkan. Unduhan tidak pernah dijalankan.
+1406	Bukan jadwal cron. Gunakan 5 bagian: menit jam tanggal bulan hari, misalnya 0 9 * * MON-FRI.
+1407	Berikutnya: {0}
+1408	Pilih tanggal dan jam.
+1409	sedang berjalan
+1410	terakhir selesai {0}
+1411	terakhir gagal: {0}
+1412	berikutnya {0}
+1413	dijeda
+1414	Buka chat
+1415	Prompt terjadwal. Setiap jalannya membuka chat sendiri di bilah samping. Server Comedy Harness yang menjalankannya: tetap berjalan walau halaman ditutup atau dimuat ulang, selama Comedy Harness masih berjalan.
+1416	Agen pembantu ({0})
+1417	Pembantu yang bisa diberi pekerjaan oleh AI dengan delegate_task. Masing-masing adalah file Markdown dengan alat, model, dan instruksinya sendiri: di .comedy/agents, .agents/agents, atau .claude/agents untuk proyek ini, atau di ~/.comedy/agents dan ~/.claude/agents untuk semua proyek. README berisi contohnya.
+1418	semua alat
+1419	model chat ini
+1420	{0} langkah
+1421	salinan Git sendiri
+1422	Belum ada agen pembantu di sini.
+1423	Auto · Pemeriksaan keamanan
+1424	Aturan Workspace, tetapi pemeriksaan keamanan melihat semua yang akan meminta izin: langkah aman berjalan, yang berbahaya ditolak, yang tidak jelas bertanya kepadamu. Unduhan selalu bertanya.
+1425	Jangan tanya
+1426	Jangan tanya · Tidak pernah menunggu
+1427	Aturan Workspace, tetapi semua yang akan meminta izin langsung ditolak. Untuk proses yang tidak diawasi.
+1428	Juga diterapkan, dari kebijakan terkelola organisasimu ({0}):
+1429	Juga diterapkan, dari pengaturan lokal proyek ini ({0}):
+1430	Turbo dimatikan oleh kebijakan terkelola.
+1431	Mode cepat: model cepat dari Pengaturan, atau berpikir dimatikan (sekali lagi: kembali)
+1432	Gaya jawaban
+1433	Bawaan
+1434	Ringkas
+1435	Menjelaskan
+1436	Belajar
+1437	Model cadangan
+1438	Model cepat (untuk /fast)
+1439	Cara setiap AI menulis jawabannya: Ringkas membuatnya pendek; Menjelaskan menerangkan pilihannya sambil bekerja; Belajar menyisakan bagian kecil untuk kamu tulis, ditandai TODO(user). /fast beralih ke model cepat (atau mematikan berpikir jika tidak ada) dan kembali. Model cadangan (dipisahkan koma) mengambil alih, berurutan, jika model chat gagal sebelum menjawab.
+1440	Pintasan keyboard…
+1441	Pintasan keyboard
+1442	Klik kotak lalu tekan tombolnya. Kosong mematikan pintasan.
+1443	Cari chat
+1444	Fokus ke kotak pesan
+1445	Tampilkan atau sembunyikan bilah samping
+1446	Tampilkan atau sembunyikan panel samping
+1447	Buka Pengaturan
+1448	Batalkan perubahan file (rewind)
+1449	Mode cepat hidup atau mati
+1450	Cari di halaman
+1451	Dipakai dua kali: {0}
+1452	Mode cepat hidup: {0}
+1453	Mode cepat mati: {0}
+1454	Mode cepat hidup: berpikir dimatikan.
+1455	Mode cepat mati.
+1456	{0} sedang sibuk atau dibatasi: mencoba lagi dalam {1} dtk.
+1457	{0} gagal: lanjut dengan {1}.
+1458	Versi sebelumnya yang disimpan oleh Edit dan Coba lagi
+1459	cabang
+1460	Dicabangkan: chat aslinya tidak berubah.
+1461	Cabangkan chat dari sini
+1462	Untuk
+1463	Semua chat
+1464	Hanya {0}
+1465	hanya {0}
+1466	Rapikan sendiri sekali sehari
+1467	Sebuah model menggabungkan ingatan yang isinya sama dan membuang yang sudah usang. Rapikan menampilkan dulu apa yang akan diubah.
+1468	Rapikan…
+1469	Merapikan…
+1470	Tidak ada yang perlu dirapikan: tidak ada ingatan ganda atau usang.
+1471	Gabungkan
+1472	Rapikan ingatan?
+1473	Terapkan
+1474	Ringkasan singkat chat ini: apa yang sudah dan belum dikerjakan
+1475	Laporan tentang chat-mu: aktivitas, alat, model, proyek
+1476	Chat-mu dalam {0} hari terakhir
+1477	{0} chat, {1} pesan darimu, {2} balasan, sekitar {3} token, {4} file diubah.
+1478	Biaya yang dilaporkan penyedia: ${0}
+1479	Tentang apa saja
+1480	Alat
+1481	Panggilan
+1482	Alat yang paling sering gagal
+1483	Gagal
+1484	Model
+1485	Balasan
+1486	Proyek
+1487	Chat
+1488	Di mana
+1489	Hari tersibuk
+1490	Pembantu latar belakang {0} selesai
+1491	Serahkan tugas ke agen latar belakang: ia bekerja sendiri (lihat tab Agen)
+1492	Katakan apa yang harus dikerjakan: /bg jalankan tes dan perbaiki yang gagal
+1493	Agen latar belakang dimulai: {0}
+1494	Agen latar belakang
+1495	berjalan
+1496	dihentikan
+1497	berhenti saat Comedy Harness ditutup
+1498	Log
+1499	Hentikan
+1500	Jalankan lagi
+1501	Belum ada apa-apa.
+1502	Riwayat
+1503	{0} proses terakhir
+1504	Bangunkan PC untuk otomatisasi
+1505	Tugas terjadwal Windows milikmu membangunkan PC (dan menjalankan Comedy Harness) untuk otomatisasi berikutnya, bahkan saat Comedy Harness ditutup. Tugas ini mengikuti otomatisasi dan dihapus saat ini dimatikan.
+1506	PC akan bangun untuk otomatisasi berikutnya: {0}
+1507	Membangunkan PC dimatikan.
+1508	Server ini meminta kamu masuk. Masuk membuka halaman masuknya di browser kamu.
+1509	Masuk
+1510	Keluar
+1511	sudah masuk
+1512	Izinkan server MCP meminta jawaban dari AI (sampling), dengan model yang terakhir kamu pakai.
+1513	Tidak bisa mulai masuk: {0}
+1514	Masuk ke {0} di browser kamu. Server tersambung setelah selesai.
+1515	{0} tidak berjalan: {1}
+1516	Izinkan alat ini?
+1517	Halaman dari server MCP “{0}” ingin menjalankan alatnya {1} dengan: {2}
+1518	Buka tautan ini?
+1519	Halaman dari server MCP “{0}” ingin membuka {1} di browser kamu.
+1520	Halaman menaruh pesan di kotak: kirim jika kamu setuju.
+1521	{0} bertanya kepadamu
+1522	Membukanya menampilkan halaman di browser kamu. Lanjutkan hanya jika kamu memercayai server ini.
+1523	Buka halaman
+1524	Kirim
+1525	Tolak
+1526	Ya
+1527	Prompt dari server MCP {0}
+1528	Tidak ada prompt MCP bernama {0} di sini.
+1529	Prompt MCP tidak termuat: {0}
+1530	isinya kosong
+1531	Berhasil masuk.
+1532	Tidak bisa masuk.
+1533	Kamu bisa menutup tab ini dan kembali ke Comedy Harness: server sekarang tersambung dengan akunmu.
+1534	Periksa setiap skill: yang salah atau perlu diketahui
+1535	Masalah
+1536	Pemeriksaan skill
+1537	{0} skill, {1} temuan ({2} masalah).
+1538	Semua skill terlihat baik.
+1539	Periksa skill
+1540	Sesuaikan
+1541	Sesuaikan {0}
+1542	Deskripsi (AI memilih skill berdasarkan ini)
+1543	AI boleh memakainya sendiri
+1544	Tidak, hanya saat saya menyebutnya
+1545	Model saat kamu menyebutnya (penyedia:model, kosong: milik chat)
+1546	Berpikir saat kamu menyebutnya
+1547	Milik chat
+1548	Penyesuaianmu
+1549	Pertahankan
+1550	Hapus (kembali ke file)
+1551	berjalan di pembantu
+1552	untuk {0}
+1553	mengizinkan {0}
+1554	tanpa {0}
+1555	berpikir {0}
+1556	hook
+1557	hanya saat disebut
+1558	disesuaikan
+1559	Tidak punya deskripsi, jadi AI tidak tahu kapan cocok. Tambahkan "description:" ke front matter-nya.
+1560	Deskripsinya ("{0}") sangat pendek: jelaskan apa yang dilakukan panduan dan kapan memakainya.
+1561	Deskripsinya {0} karakter: buat di bawah 1024 (detail ada di isi).
+1562	Panduan tidak punya teks setelah front matter-nya.
+1563	Panduan ini {0} karakter; hanya {1} pertama yang dibaca. Pindahkan detail ke file di sebelahnya dan rujuk ke sana.
+1564	Namanya berbeda dari foldernya ({0}). Ditemukan dengan "{1}".
+1565	Nama paling baik memakai huruf kecil, angka, dan tanda hubung (seperti code-review).
+1566	Front matter yang tidak dipakai Comedy Harness: {0}.
+1567	"{0}" di daftar alatnya bukan alat Comedy Harness (nama seperti run_command, read_file, edit_file; Bash, Read, dan Edit juga dipahami).
+1568	{0}: entri alat yang dipersempit dengan (…) diabaikan; Comedy Harness hanya memberi atau mencabut alat secara utuh.
+1569	allowed-tools diabaikan di sini: panduan proyek tidak boleh menjalankan alat tanpa bertanya. Salin ke panduanmu sendiri (~/.agents/skills) untuk memakainya.
+1570	Modelnya "{0}" tidak dikenal Comedy Harness (tulis sebagai penyedia:model, seperti ollama:qwen2.5-coder:7b).
+1571	effort "{0}" bukan salah satu dari off, on, low, medium, high.
+1572	Menyebut agen pembantu tetapi tanpa "context: fork", jadi agen tidak dipakai.
+1573	Agen pembantunya "{0}" tidak ada (Kustomisasi → Agen pembantu); pembantu umum yang menjalankannya.
+1574	Menjalankan baris !`perintah` saat dimuat: hanya jika perintah boleh berjalan tanpa bertanya di chat itu; jika tidak, ditampilkan sebagai tidak dijalankan.
+1575	hooks.json-nya berlaku selama panduan dipakai.
+1576	hooks.json-nya berlaku selama panduan dipakai, setelah kamu mengizinkannya (seperti hook proyek).
+1577	hooks.json-nya tidak bisa dibaca: {0}.
+1578	Dimatikan (Kustomisasi → Skill).
+1579	Panduan "{0}" milik Comedy Harness yang dipakai; salinan di {1} tidak dibaca.
+1580	Dua panduan bernama "{0}": {1} tertutup oleh {2}. Ganti nama salah satunya.
+1581	Perintah dari plugin {0}
+1582	Perintah dari mod {0}
+1583	Belum ada mod yang menampilkan apa pun di sini.
+1584	Mod
+1585	Plugin ({0})
+1586	perintah: {0}
+1587	skill: {0}
+1588	agen pembantu: {0}
+1589	server MCP: {0}
+1590	mod: {0}
+1591	Pasang plugin
+1592	Tambah marketplace
+1593	Plugin menggabungkan skill, perintah slash, agen pembantu, hook, server MCP, dan mod. Pasang dari folder, .zip, repositori Git, GitHub (owner/repo), npm (npm:nama), atau marketplace; bundel MCP (.mcpb atau .dxt) dipasang sebagai server MCP.
+1594	bundel MCP
+1595	plugin
+1596	Perbarui
+1597	Belum ada plugin.
+1598	Marketplace
+1599	Jelajahi
+1600	Belum ada marketplace.
+1601	Mod adalah skrip kecil yang bereaksi pada apa yang dilakukan aplikasi: taruh di ~/.comedy/mods (nama.js). Masing-masing berjalan sendiri, tanpa jaringan dan tanpa akses ke file kamu; bisa menampilkan baris status, panel, toast, atau catatan untuk AI.
+1602	Belum ada mod.
+1603	Folder, file .zip / .mcpb, URL Git, GitHub owner/repo, atau npm:paket
+1604	Lanjut
+1605	Tambah
+1606	Lokasi marketplace.json-nya: folder, URL Git, atau GitHub owner/repo
+1607	File dan pengaturannya dihapus. Kamu bisa memasangnya lagi nanti.
+1608	Unduh plugin ini?
+1609	Mengambil {0} berarti mengunduhnya. Tidak ada yang dipasang sebelum kamu melihat isinya.
+1610	Mengambil {0}…
+1611	Tidak bisa mengambil plugin: {0}
+1612	Pasang {0}
+1613	sekarang {0}
+1614	Server MCP:
+1615	Perintah:
+1616	Skill:
+1617	Agen pembantu:
+1618	Hook (perintah yang dijalankan):
+1619	Server MCP:
+1620	Mod:
+1621	Hook dan server MCP-nya menjalankan perintah di PC ini selama aktif. Pasang hanya yang kamu percaya.
+1622	Pasang
+1623	{0} terpasang
+1624	Unduh marketplace ini?
+1625	Mengambil {0} mengunduh daftar pluginnya (belum ada plugin yang dipasang).
+1626	Tidak bisa menambah marketplace: {0}
+1627	{0} ditambahkan: {1} plugin
+1628	terpasang
+1629	Tidak ada plugin tercantum.
+1630	Simpan paket dukungan
+1631	Zip berisi versi, pengaturan tanpa bagian pribadi, dan log kesalahan, untuk dibagikan jika kamu butuh bantuan. Tidak ada yang dikirim.
+1632	Paket dukungan disimpan: {0}
+1633	Kecerdasan kode…
+1634	Kecerdasan kode
+1635	Dengan server bahasa, AI bisa melihat kesalahan file, menemukan di mana nama didefinisikan dan dipakai, dan melihat pratinjau penggantian nama (alat lsp).
+1636	{0} ({1})
+1637	terpasang di sini
+1638	npm global
+1639	tidak terpasang
+1640	Server bahasa membutuhkan Node.js di PC ini (nodejs.org).
+1641	Unduh server bahasa?
+1642	Ini mengunduh TypeScript dan pyright dari npm (sekitar 60 MB) ke folder data Comedy Harness.
+1643	Memasang server bahasa…
+1644	Server bahasa terpasang.
+1645	Pemasangan gagal: {0}
+1646	Jalankan workflow tersimpan: /workflow nama (tanpa nama: daftar)
+1647	Workflow
+1648	Belum ada workflow. Simpan satu sebagai .comedy/workflows/nama.js di proyek (JavaScript yang memanggil alat, seperti run_code).
+1649	Buka Comedy Harness
+1650	Entri cepat
+1651	Mulai saat masuk
+1652	Keluar
+1653	Pintasan {0} tidak bisa dipakai (mungkin dipakai aplikasi lain).
+1654	Tutup
+1655	{0} chat menunggumu
+1656	Comedy Harness {0} tersedia
+1657	Kamu punya {0}. Klik untuk membuka halaman unduhan.
+1658	Tetap tutup
+1659	Tetap bekerja
+1660	Agen masih bekerja.
+1661	Menutup sekarang menghentikannya di tengah jalan. Tetap tutup?
+1662	Tanyakan apa saja…
+1663	Enter memulai chat baru · Shift+Enter untuk baris baru · Esc menutup
+1664	Chat itu tidak ada di sini.
+1665	Tautan menaruh pesan di kotak: kirim jika kamu mau.
+1666	Sebelumnya (Shift+Enter)
+1667	Berikutnya (Enter)
+1668	Tidak ada hasil
+1669	Buka di jendela baru
+1670	Desktop…
+1671	Desktop
+1672	Tampilkan Comedy Harness di baki (area notifikasi)
+1673	Menutup jendela membuatnya tetap berjalan di baki
+1674	Mulai saat masuk (di baki, tanpa jendela)
+1675	Buka tautan comedy:// (dari notifikasi dan aplikasi lain) di Comedy Harness
+1676	Pintasan Entri cepat (berfungsi di semua aplikasi; kosong mematikannya)
+1677	Feed pembaruan (alamat https file JSON dengan version dan url; kosong: tanpa pengecekan)
+1678	Periksa pembaruan
+1679	Feed pembaruan harus alamat https.
+1680	Atur feed pembaruan dulu.
+1681	Tidak bisa memeriksa: {0}
+1682	Comedy Harness {0} tersedia (kamu punya {1}).
+1683	Comedy Harness sudah terbaru ({0}).
+1684	Lihat dan pakai halamannya sendiri, seperti AI
+1685	Langsung
+1686	Langsung: aktif
+1687	Klik elemen di halaman untuk memasukkannya ke pesanmu
+1688	Pilih elemen
+1689	Klik elemen di halaman (Esc membatalkan).
+1690	Memasang node-pty (sekitar 10 MB) agar terminal bisa menjalankan program layar penuh dan warna.
+1691	Pasang dukungan terminal
+1692	selesai
+1693	terminal
+1694	shell sederhana
+1695	Unduh dukungan terminal?
+1696	Ini mengunduh node-pty dari npm (sekitar 10 MB, dengan biner siap pakai) ke folder data Comedy Harness, untuk terminal sungguhan.
+1697	Memasang dukungan terminal…
+1698	Dukungan terminal terpasang: terminal baru adalah terminal sungguhan.
+1699	Shell berakhir.
+1700	Buka terminal di folder kerja (tab Terms)
+1701	Stage
+1702	Batalkan stage
+1703	Buang
+1704	File biner: tidak ada perubahan baris untuk ditampilkan.
+1705	Batalkan bagian
+1706	Stage bagian
+1707	Buang bagian
+1708	Tampilkan perubahan
+1709	Pull
+1710	Push
+1711	Pull request
+1712	Berdampingan
+1713	Di-stage ({0})
+1714	Belum ada yang di-stage.
+1715	Perubahan ({0})
+1716	Pesan commit
+1717	Tulis dengan AI
+1718	Commit ({0})
+1719	Commit terbaru
+1720	Buang perubahan pada {0}?
+1721	File baru akan dihapus. Ini tidak bisa dibatalkan.
+1722	File kembali ke keadaan commit terakhirnya. Ini tidak bisa dibatalkan.
+1723	Buang bagian ini?
+1724	Baris ini kembali seperti saat di-commit. Ini tidak bisa dibatalkan.
+1725	Menulis pesan commit…
+1726	Sudah di-commit.
+1727	Sudah di-pull.
+1728	Push {0}?
+1729	Commit-mu di {0} dikirim ke repositori jarak jauh, tempat orang lain bisa melihatnya.
+1730	Sudah di-push.
+1731	Belum ada commit.
+1732	draf
+1733	Tidak ada pull request terbuka.
+1734	Token GitHub (untuk repositori privat, komentar, dan pull request baru; disimpan tersegel di PC ini)
+1735	Simpan token
+1736	Pull request baru…
+1737	Pull request baru
+1738	Judul
+1739	Ke cabang mana (kosong: cabang bawaan)
+1740	Buka pull request dari {0}?
+1741	Dibuat di GitHub, tempat orang lain bisa melihatnya. Push {0} dulu jika belum ada di sana.
+1742	Buka
+1743	Pull request #{0} dibuka
+1744	Tidak ada perubahan baris untuk ditampilkan.
+1745	di baris {0}
+1746	File ({0})
+1747	Komentar ({0})
+1748	Buka di GitHub
+1749	Komentar…
+1750	Checkout
+1751	Minta AI meninjau
+1752	Checkout #{0}?
+1753	Cabangnya diambil dan di-checkout di sini sebagai pr-{0}. Commit atau stash perubahanmu dulu.
+1754	{0} sudah di-checkout
+1755	Komentar di #{0}
+1756	Komentarmu (Markdown)
+1757	Kirim komentar ini?
+1758	Muncul di GitHub atas namamu, tempat orang lain bisa melihatnya.
+1759	Kirim
+1760	Komentar terkirim.
+1761	Tinjau pull request ini: apa yang diubah, apakah benar, dan apa yang perlu diperbaiki sebelum digabung.
+1762	Tentang artefak “{0}”:
+1763	Komentar
+1764	Halaman tidak bisa dibuat.
+1765	Izinkan “{0}” bertanya ke AI?
+1766	Cetak dari tab baru (Ctrl+P) lalu pilih “Simpan sebagai PDF”.
+1767	Simpan sebagai PDF
+1768	Simpan balasan ini sebagai
+1769	Tampilkan gambar dari {0}
+1770	Halaman ingin mengirim ini ke AI: {0}
+1771	tidak ditampilkan
+1772	sekarang
+1773	v{0} dari {1}
+1774	Presentasikan
+1775	Buka sebagai aplikasi
+1776	Simpan sebagai…
+1777	Browser Anda…
+1778	Browser Anda
+1779	Dengan ekstensi Comedy Harness Bridge, AI bisa memakai Chrome, Edge, Brave, atau Vivaldi Anda sendiri, tempat Anda sudah masuk: membaca tab, mengklik, mengetik, mengambil tangkapan layar. Anda ditanya sebelum setiap tindakan, dan ia tidak pernah mengetik kata sandi. Anda bisa menjedanya kapan saja dari tombol ekstensi.
+1780	Terhubung: {0}
+1781	Sudah disiapkan, tetapi belum ada browser yang terhubung.
+1782	Belum disiapkan.
+1783	Buka halaman ekstensi browser (chrome://extensions, edge://extensions) dan aktifkan Mode pengembang.
+1784	Klik “Muat yang belum dikemas” dan pilih folder ini:
+1785	Mulai ulang browser.
+1786	Jembatan ini memerlukan Node.js di PC ini (nodejs.org) untuk menjalankan pembantu kecilnya.
+1787	Siapkan lagi
+1788	Siapkan
+1789	Tampilkan folder
+1790	Siapkan jembatan browser?
+1791	Ini menyalin ekstensi dan pembantu kecil ke folder data Comedy Harness dan mendaftarkan pembantu itu ke browser di PC ini yang bisa memakainya (Chrome, Edge, Brave, Chromium, Vivaldi), di pengaturan pengguna Anda sendiri; tanpa admin.
+1792	Sudah disiapkan. Sekarang muat ekstensi di browser Anda.
+1793	Hapus jembatan browser?
+1794	AI tidak bisa lagi memakai browser Anda. Hapus juga ekstensinya di browser.
+1795	Tes end-to-end: /e2e menjalankannya, /e2e apa yang diuji menulis satu
+1796	Folder SSH…
+1797	Folder SSH
+1798	Bekerja di folder pada komputer lain lewat SSH, dengan ssh milik PC ini dan kunci Anda. AI bisa membaca, mencari, dan mengubah file di sana serta menjalankan perintah di sana. Saat ssh memerlukan kata sandi atau frasa sandi, itu ditanyakan di sini dan tidak disimpan.
+1799	Di mana (pengguna@host:/jalur/ke/proyek)
+1800	Periksa
+1801	Menghubungkan…
+1802	Ia menjawab: {0}
+1803	Ia tidak menjawab.
+1804	{0} ditambahkan
+1805	Sandbox sistem operasi
+1806	pada preset Sandbox, perintah juga berjalan di sandbox milik sistem operasi (Windows: pengguna terpisah dengan sedikit hak; Linux: bubblewrap; macOS: sandbox-exec), sehingga tidak bisa menjangkau file Anda sendiri atau kunci dan file .env proyek.
+1807	Rahasia dalam perintah (di luar Sandbox)
+1808	Diteruskan apa adanya
+1809	Disamarkan (nama tetap, nilai disembunyikan)
+1810	Dihapus
+1811	Variabel lingkungan yang tampak seperti kunci, token, atau kata sandi. Di preset Sandbox selalu dihapus.
+1812	Pengguna sandbox siap. Ia tidak memblokir jaringan.
+1813	Pengguna sandbox Windows belum disiapkan.
+1814	{0} terpasang.
+1815	{0} tidak terpasang di komputer ini.
+1816	Siapkan (administrator)
+1817	Uji
+1818	Siapkan pengguna sandbox Windows?
+1819	Windows meminta hak administrator sekali (prompt UAC) untuk membuat pengguna lokal, ComedySandbox, dengan sedikit hak dan kata sandi acak yang hanya bisa dibaca aplikasi ini. Perintah di preset Sandbox lalu berjalan sebagai pengguna itu.
+1820	Hapus pengguna sandbox?
+1821	Windows meminta hak administrator untuk menghapus pengguna ComedySandbox dan file-filenya. Sandbox sistem operasi dimatikan.
+1822	Sandbox berfungsi: perintah di dalamnya tidak bisa membaca folder home Anda.
+1823	Pemeriksaan sandbox gagal: {0}
+1824	Menunggu Windows (jawab prompt administratornya)…
+1825	Selesai.
+1826	Dibatalkan.
+1827	Tidak berhasil: {0}
+1828	Mengubah cara perintah berjalan
+1829	Saat aktif, di preset Sandbox:
+1830	Perintah berjalan sebagai pengguna ComedySandbox, jadi masing-masing sedikit lebih lama untuk mulai.
+1831	Perintah pertama di sebuah proyek memberi pengguna itu akses ke folder proyek. Akses itu tetap ada sampai Anda menghapus pengguna sandbox.
+1832	Di PowerShell proyek tampil sebagai drive ComedyWork:\.
+1833	Ini tidak memblokir jaringan: pengaturan Internet tetap menentukan apa yang bisa dijangkau alat web AI.
+1834	Perintah tidak bisa melihat folder home Anda (hanya toolchain seperti nvm atau cargo), jadi cache dan pengaturan di sana (npm, git) tidak dipakai.
+1835	Saat Internet disetel Mati, perintah juga tidak punya jaringan.
+1836	Disiapkan dan diaktifkan untuk preset Sandbox.
+1837	Tekan tombolnya…
+1838	Klik sebuah pintasan lalu tekan tombol barunya. Backspace mematikannya, Esc membatalkan.
+1839	Kembalikan ke bawaan
+1840	Token artisan buatan tangan, bahan lokal.
+1841	Datamu tetap di rumah. Lagi dihukum, nggak boleh keluar.
+1842	Jaga tangan dan kaki tetap di dalam harness setiap saat.
+1843	Jangan mengoperasikan alat berat saat memakai harness ini.
+1844	Peringatan: mungkin mengandung jejak sarkasme.
+1845	Gratis penghangat tangan (itu GPU-mu).
+1846	Jalan di mesinku. Mesinmu sekarang jadi cloud-nya.
+1847	Bebek karetnya naik jabatan.
+1848	Tanpa airbag. Penuh lelucon.
+1849	Ada tombol urungkan. Hidup nggak punya.
+1850	Catatan untuk {0} dibuat di Obsidian.
+1851	Penyiapannya sudah usang. Siapkan lagi untuk memperbaikinya.
+1852	dokumennya
+1853	1 slide
+1854	{0} slide
+1855	1 lembar
+1856	{0} lembar
+1857	1 baris
+1858	{0} baris
+1859	Presentasi **{0}** milikmu sudah siap ({1}). Tersimpan di `{2}`; pakai **Buka** di atas untuk melihatnya. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.
+1860	Dokumen **{0}** milikmu sudah siap ({1}). Tersimpan di `{2}`; pakai **Buka** di atas untuk melihatnya. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.
+1861	Spreadsheet **{0}** milikmu sudah siap ({1}). Tersimpan di `{2}`; pakai **Buka** di atas untuk melihatnya. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.
+1862	File **{0}** milikmu sudah siap ({1}). Tersimpan di `{2}`; pakai **Buka** di atas untuk melihatnya. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.

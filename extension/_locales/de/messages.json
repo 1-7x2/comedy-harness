@@ -1,0 +1,28 @@
+{
+  "desc": {
+    "message": "Lässt Comedy Harness die Tabs dieses Browsers lesen und darin handeln, wenn du es in der App erlaubst."
+  },
+  "connected": {
+    "message": "Mit Comedy Harness verbunden."
+  },
+  "notConnected": {
+    "message": "Nicht verbunden. Öffne in Comedy Harness Einstellungen → Dein Browser…, klicke auf Einrichten und starte diesen Browser neu."
+  },
+  "paused": {
+    "message": "Pausiert: Comedy Harness kann diesen Browser nicht verwenden."
+  },
+  "pause": {
+    "message": "Pausieren"
+  },
+  "resume": {
+    "message": "Fortsetzen"
+  },
+  "last": {
+    "message": "Letzte Anfrage: $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  }
+}

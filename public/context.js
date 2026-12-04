@@ -1,0 +1,209 @@
+// The context window as a budget: shared by the app (app.js) and the terminal CLI (cli.js).
+//
+// - Estimates: what a request will cost before it is sent (providers only say afterwards).
+// - Observation fitting: one tool result never takes more than its share of the model's window. The middle of a
+//   long output is cut for what is sent; the chat on screen keeps all of it.
+// - Rolling compaction: when a request would pass ~80% of the window, the oldest part of the conversation is folded
+//   into a summary and the request is built again. Whole earlier turns go first (written up by the model, merged with
+//   the summary from before); only then the oldest steps of the task in progress (as exact one-line breadcrumbs, no
+//   model call). The user's latest message and the newest steps are never folded, and a tool call is never separated
+//   from its result.
+// - Usage: tokens in, out and cached, and cost when the provider reports one, per reply, per turn and per chat, with
+//   hooks for anything that wants to follow along.
+import { crumb } from './steer.js';
+
+export const CHARS_PER_TOKEN = 3; // code and JSON run denser than prose; the same rate ollamaCtx sizes Ollama's window with
+// An image costs a model a few hundred to about 1,500 tokens, not its base64 length (a 100 KB screenshot read as text
+// was 33k "tokens" and made the next request look past the compaction line).
+export const IMAGE_TOKENS = 800;
+const isImageData = (v) => typeof v === 'string' && (v.startsWith('data:image/') || (v.length > 2000 && /^[A-Za-z0-9+/]+={0,2}$/.test(v.slice(0, 2000))));
+export const estimateTokens = (x) => {
+  if (typeof x === 'string') return Math.ceil(x.length / CHARS_PER_TOKEN);
+  let images = 0;
+  const json = JSON.stringify(x ?? '', (k, v) => {
+    if (k === 'images' && Array.isArray(v) && v.length && v.every(isImageData)) { images += v.length; return undefined; } // Ollama
+    if (typeof v === 'string' && v.startsWith('data:image/')) { images += 1; return ''; } // image_url, input_image
+    return v;
+  }) || '';
+  return Math.ceil(json.length / CHARS_PER_TOKEN) + images * IMAGE_TOKENS;
+};
+export const COMPACT_AT = 0.8; // compact when a request would use more than this share of the window
+export const COMPACT_TO = 0.55; // and fold until it is about this full
+
+// ---------------------------------------------------------------- the countdown ("18.2k until auto-compact")
+// What the next request will cost, the same sum the compaction check makes: the messages, the tools on the wire
+// and room for the reply. `wireTools` is what is really sent (compacted schemas), not the full definitions.
+export const replyRoom = (model) => (model?.provider === 'ollama' ? 4096 : Math.min(model?.maxOut || 8192, 16384));
+export const requestNeed = (model, messages, wireTools) => estimateTokens(messages) + (wireTools?.length ? estimateTokens(wireTools) : 0) + replyRoom(model);
+// Tokens left before the next request would be compacted (0: the next one will be).
+export const untilCompact = (need, limit) => Math.max(0, Math.floor((limit || 0) * COMPACT_AT) - Math.max(0, need || 0));
+export const tokensShort = (n) => (n >= 9950 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.max(0, Math.round(n))));
+export const countdownText = (left) => `${tokensShort(left)} until auto-compact`;
+
+// ---------------------------------------------------------------- observation fitting
+// How many characters one tool result may take. The results of the newest step (what the model just asked for and is
+// about to read) get up to 40% of the window: cutting the middle out of an import table or a test report makes the
+// model answer from half the facts (gemma4:e4b left out ntdll.dll when a 14,000-character REA result was cut to
+// 10,000). Older results still shown in full get a fifth, at most 16,000 characters for a local model (40,000 for a
+// cloud one). Truly long output is saved to a file by the server (finishToolOutput) before it gets here.
+export function resultBudget(model, limit, { latest = false } = {}) {
+  const chars = (limit || 8192) * CHARS_PER_TOKEN;
+  const cap = model?.provider === 'ollama' ? 16000 : 40000;
+  if (latest) return Math.max(6000, Math.min(cap * 2, Math.floor(chars * 0.4)));
+  return Math.max(4000, Math.min(cap, Math.floor(chars * 0.2)));
+}
+// A long result as its start and end, with the cut marked. A saved-output note ("The full output … is saved in …",
+// from the server's spill) is kept, since it says where the rest is.
+const SPILL_NOTE = /…\[[\d,.]+ characters not shown\. The full output[^\]]*\]…/;
+export function fitText(text, max) {
+  const t = String(text ?? '');
+  if (!max || t.length <= max) return t;
+  const spill = SPILL_NOTE.exec(t)?.[0] || '';
+  const body = spill ? t.replace(spill, '') : t;
+  const room = Math.max(1000, max - spill.length - 200);
+  const head = body.slice(0, Math.floor(room * 0.7));
+  const tail = body.slice(body.length - Math.floor(room * 0.3));
+  const cut = body.length - head.length - tail.length;
+  return `${head}\n\n…[${cut.toLocaleString('en-US')} characters cut from the middle so this fits the model's context window. ${spill ? spill.replace(/^…\[|\]…$/g, '') : 'Run it again with a narrower request (a path, a pattern, offset and limit) if you need that part.'}]…\n\n${tail}`;
+}
+
+// ---------------------------------------------------------------- rolling compaction
+// items: the conversation as the model would get it, oldest first, one entry per message:
+//   { role: 'user' | 'assistant' | 'tool', calls?: [tool call ids] (assistant), callId? (tool), tokens, harness? }
+//   harness: a note from Comedy Harness sent as a user message (the CLI's SYSTEM nudges); it belongs to the step before it.
+// over: how many tokens to free. Returns { fold: [indices], phase: 'turns' | 'steps' | null, freed }.
+export function planCompaction(items, over, { keepSteps = 4 } = {}) {
+  const fold = new Set();
+  let freed = 0;
+  const lastUser = items.map((m, i) => (m.role === 'user' && !m.harness ? i : -1)).filter((i) => i >= 0).at(-1) ?? -1;
+  if (lastUser < 0 || over <= 0) return { fold: [], phase: null, freed: 0 };
+  // 1. Whole earlier turns, oldest first (a turn runs from one user message to the next, so calls stay with results).
+  const starts = items.map((m, i) => (m.role === 'user' && !m.harness && i < lastUser ? i : -1)).filter((i) => i >= 0);
+  if (starts[0] > 0) starts.unshift(0); // anything before the first user message goes with the first turn
+  let phase = null;
+  for (let k = 0; k < starts.length && freed < over; k++) {
+    const end = k + 1 < starts.length ? starts[k + 1] : lastUser;
+    for (let i = starts[k]; i < end; i++) { fold.add(i); freed += items[i].tokens || 0; }
+    phase = 'turns';
+  }
+  // 2. Still too big: the oldest steps of the task in progress (a step: an assistant message, its tool results, and
+  // any harness note after them). The newest keepSteps steps stay.
+  if (freed < over) {
+    const steps = [];
+    for (let i = lastUser + 1; i < items.length; i++) {
+      const m = items[i];
+      if (m.role === 'assistant') steps.push([i]);
+      else if (steps.length) steps.at(-1).push(i);
+    }
+    const foldable = steps.slice(0, Math.max(0, steps.length - keepSteps));
+    for (const st of foldable) {
+      if (freed >= over) break;
+      const ids = new Set(items[st[0]].calls || []);
+      // A result whose call is in this step goes with it; one that is not (should not happen) stays, and so does its step.
+      if (st.slice(1).some((i) => items[i].role === 'tool' && items[i].callId && !ids.has(items[i].callId))) break;
+      for (const i of st) { fold.add(i); freed += items[i].tokens || 0; }
+      phase = phase || 'steps';
+      if (phase === 'turns') phase = 'turns+steps';
+    }
+  }
+  return { fold: [...fold].sort((a, b) => a - b), phase, freed };
+}
+
+// The oldest steps of the task in progress, as exact breadcrumbs: [{ name, args, content, ok }] -> lines.
+export function stepCrumbs(calls) {
+  return calls.map((c, i) => `${i + 1}. ${crumb(c.name, c.args || {}, c.content || '', c.ok).replace(/^\[|\]$/g, '').replace(/,? ?shown earlier\.?/g, '').replace(/ (List|Read|Load) it again[^.]*\./, '').trim()}`);
+}
+
+export const SUMMARY_PROMPT = 'Summarize this conversation so the work can go on in a fresh context window. Write short bullet points under these headings, and leave out a heading with nothing under it: Goals and preferences (what the user asked for and how they want it); Decisions; Files and commands (paths touched and what changed, commands run and how they ended); Current state (what works, what is still broken, open errors); Next steps. Keep names, paths, numbers and error messages exactly as written. Only what is in the conversation: nothing made up. At most 250 words.';
+
+// The text a summarizer reads: [{ role, text, tools: [{ name, args, content, ok }] }]. When it is more than maxChars,
+// every message gets its share (its start and end, the middle cut), so no message (and no fact in a long paste)
+// drops out entirely just for being early or long.
+export function transcriptText(turns, maxChars = 60000) {
+  const out = [];
+  for (const t of turns) {
+    if (t.role === 'user') out.push(`USER: ${String(t.text || '')}`);
+    else if (t.role === 'assistant') {
+      const calls = (t.tools || []).map((c) => `\n  ${crumb(c.name, c.args || {}, c.content || '', c.ok)}`).join('');
+      out.push(`ASSISTANT: ${String(t.text || '')}${calls}`);
+    }
+  }
+  const total = out.reduce((a, p) => a + p.length + 2, 0);
+  if (total <= maxChars) return out.join('\n\n');
+  const ratio = maxChars / total;
+  return out.map((p) => fitText(p, Math.max(1200, Math.floor(p.length * ratio)))).join('\n\n');
+}
+// How much transcript a summary call may read: about 60% of the window (the rest is the prompt and the summary),
+// at most 120,000 characters.
+export const summaryBudget = (limit) => Math.min(120000, Math.floor((limit || 8192) * CHARS_PER_TOKEN * 0.6));
+// When no model summary can be had (the call failed, or it came back empty): the same turns, briefly, without a model.
+export function digestText(turns) {
+  const lines = [];
+  for (const t of turns) {
+    if (t.role === 'user') lines.push(`- The user asked: ${String(t.text || '').replace(/\s+/g, ' ').trim().slice(0, 220)}`);
+    else if (t.role === 'assistant') {
+      for (const c of t.tools || []) lines.push(`  - ${crumb(c.name, c.args || {}, c.content || '', c.ok).replace(/^\[|\]$/g, '')}`);
+      const said = String(t.text || '').replace(/\s+/g, ' ').trim();
+      if (said) lines.push(`- Answered: ${said.slice(0, 260)}${said.length > 260 ? '…' : ''}`);
+    }
+  }
+  return lines.slice(-60).join('\n');
+}
+// A summary from the model, cleaned (thinking tags, a heading it added) and checked: a summary longer than what it
+// summarizes, or none at all, is not used.
+export function cleanSummary(text, sourceChars) {
+  const t = String(text || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^#+\s*summary\s*\n/i, '').trim();
+  if (t.length < 20 || (sourceChars && t.length > Math.max(4000, sourceChars))) return '';
+  return t;
+}
+// The summary kept for the chat: the newest part last, and never longer than maxChars (older parts give way first).
+export function mergeSummary(previous, added, maxChars = 6000) {
+  const parts = [previous, added].map((x) => String(x || '').trim()).filter(Boolean);
+  const all = parts.join('\n\n');
+  return all.length > maxChars ? `…${all.slice(all.length - maxChars)}` : all;
+}
+
+// ---------------------------------------------------------------- usage
+// One reply's usage from a provider's own report, in one shape: { prompt, completion, cached, cost?, ms?, tps? }.
+// cost only when the provider says what it charged (OpenRouter does); Comedy Harness has no price list to guess with.
+export function usageFrom(wire, u) {
+  if (!u || typeof u !== 'object') return null;
+  const n = (x) => (Number.isFinite(Number(x)) ? Number(x) : 0);
+  if (wire === 'ollama') {
+    const out = { prompt: n(u.prompt_eval_count), completion: n(u.eval_count), cached: 0 };
+    if (u.total_duration) out.ms = Math.round(n(u.total_duration) / 1e6);
+    if (u.eval_duration && u.eval_count) out.tps = Math.round((n(u.eval_count) / (n(u.eval_duration) / 1e9)) * 10) / 10;
+    return out;
+  }
+  if (wire === 'anthropic') {
+    const cached = n(u.cache_read_input_tokens);
+    return { prompt: n(u.input_tokens) + cached + n(u.cache_creation_input_tokens), completion: n(u.output_tokens), cached };
+  }
+  if (wire === 'responses') return { prompt: n(u.input_tokens), completion: n(u.output_tokens), cached: n(u.input_tokens_details?.cached_tokens) };
+  const out = { prompt: n(u.prompt_tokens), completion: n(u.completion_tokens), cached: n(u.prompt_tokens_details?.cached_tokens ?? u.prompt_cache_hit_tokens) };
+  if (typeof u.cost === 'number') out.cost = u.cost;
+  return out;
+}
+// Running totals: { prompt, completion, cached, calls, cost? }.
+export function addUsage(total, u) {
+  const t = { prompt: 0, completion: 0, cached: 0, calls: 0, ...(total || {}) };
+  if (!u) return t;
+  t.prompt += u.prompt || 0; t.completion += u.completion || 0; t.cached += u.cached || 0; t.calls += 1;
+  if (typeof u.cost === 'number') t.cost = (t.cost || 0) + u.cost;
+  return t;
+}
+const k = (x) => (x >= 10000 ? `${(x / 1000).toFixed(0)}k` : x >= 1000 ? `${(x / 1000).toFixed(1)}k` : String(x || 0));
+export function usageLine(t) {
+  if (!t || !t.calls) return 'nothing used yet';
+  return `${k(t.prompt)} in${t.cached ? ` (${k(t.cached)} cached)` : ''} · ${k(t.completion)} out · ${t.calls} model call${t.calls === 1 ? '' : 's'}${typeof t.cost === 'number' ? ` · $${t.cost < 0.01 ? t.cost.toFixed(4) : t.cost.toFixed(2)}` : ''}`;
+}
+
+// Hooks: on(event, fn) returns a function that removes it; emit(event, data) calls every listener, and one that throws
+// never stops the agent. Events: turn:start, usage, tool:start, tool:end, compact, turn:end.
+export function createHooks() {
+  const map = new Map();
+  return {
+    on(event, fn) { const set = map.get(event) || new Set(); set.add(fn); map.set(event, set); return () => set.delete(fn); },
+    emit(event, data) { for (const fn of map.get(event) || []) { try { fn(data); } catch { /* a listener's problem */ } } },
+  };
+}

@@ -1,0 +1,1865 @@
+# Comedy Harness: the English text the page shows, one string per line ("\n" = a line break). {0}, {1}… stand for
+# what the code puts in. Each language file (xx.txt) has the same numbers: N<tab>translation. After changing this file,
+# run node scripts/i18n/build.mjs; new strings: node scripts/i18n/extract.mjs. Never renumber: add new strings at the end.
+1	No internet connection. Local models still work.
+2	Close
+3	New Conversation (Ctrl+N)
+4	Search chats · Ctrl K
+5	Filter projects
+6	Add Project folder
+7	Group conversations by date or folder
+8	New conversation outside projects
+9	Conversations
+10	Local Ollama Models
+11	Slash Skills
+12	Import / Export Chats
+13	Open the terminal CLI (shares these chats)
+14	Toggle sidebar
+15	Previous conversation
+16	Next conversation
+17	Search conversations (Ctrl+K)
+18	Click to rename
+19	Context used
+20	Tasks, Artifacts, Subagents, Terminals, Files & Browser
+21	Jump to the first message (Ctrl+Home)
+22	Jump to the first message
+23	Jump to the latest message (Ctrl+End)
+24	Jump to the latest message
+25	Active Project / Folder
+26	Workspace checkout mode
+27	Assistant mode
+28	Ask anything, paste a link, @ to mention, / for actions
+29	Add files, photos or a folder
+30	Model and effort
+31	Permission & Safety Policy (always asks before downloading)
+32	Send (Enter)
+33	Tasks
+34	Artifacts
+35	Subagents
+36	Agents
+37	Terminals & Background Tasks
+38	Terms
+39	Files Changed
+40	Files
+41	Interactive Browser
+42	Browser
+43	Close pane
+44	Minimize
+45	Maximize
+46	OFFLINE
+47	New Conversation
+48	Automations
+49	Customizations
+50	Memory
+51	Pinned Conversations
+52	Projects
+53	Settings
+54	Local Checkout
+55	Agent
+56	Add files or photos
+57	Add folder
+58	Pick a model
+59	Auto-Read
+60	Drop files to attach
+61	Like a real harness, minus the safety certification.
+62	No sign-in. No cloud account. No idea what it’s doing (it does, mostly).
+63	Your conversations travel by file, like it’s 1999.
+64	Now with 40% more punchlines per token.
+65	Approved by zero safety inspectors.
+66	Runs locally. Laughs globally.
+67	Warming up the punchline…
+68	Asking the rubber duck…
+69	Consulting the clown council…
+70	Rehearsing in the mirror…
+71	Tuning the laugh track…
+72	Juggling tokens…
+73	Inflating balloon animals…
+74	Honking thoughtfully…
+75	I tried to write a joke about recursion, but first I had to write a joke about recursion.
+76	There are 10 kinds of people: those who read binary and those who wonder why this joke has 10 kinds.
+77	My code never has bugs. It just develops surprise features.
+78	I asked the AI for a harness. It gave me a seatbelt made of jokes.
+79	Why did the developer go broke? He used up all his cache.
+80	A SQL query walks into a bar, sees two tables and asks: “May I join you?”
+81	I would tell you a UDP joke, but you might not get it.
+82	Debugging: being the detective in a crime movie where you are also the murderer.
+83	Open this folder in File Explorer
+84	Show this file in File Explorer
+85	Browser preview
+86	Screenshot
+87	Tone tag: {0}
+88	Couldn’t list models ({0}). Showing the built-in list.
+89	· {0} model{1}
+90	{0} cloud providers
+91	Off
+92	Auto
+93	Low
+94	Medium
+95	High
+96	No model
+97	Filter models…
+98	Cloud models
+99	Add an API key in Settings → ({0} providers)
+100	Ollama · on this computer
+101	No local models yet. Get one →
+102	Ollama isn’t reachable at {0}
+103	This model has no thinking control
+104	Web search
+105	Let the AI look things up online when it helps
+106	New chats
+107	Start with the model you used last
+108	API keys and providers…
+109	Manage local models…
+110	Couldn’t open chat: {0}
+111	Your queued message is in the box: press Enter to send it.
+112	Save failed: {0}
+113	Delete this chat?
+114	Untitled
+115	“{0}” will be deleted from this computer. Export it first if you want a copy.
+116	Delete
+117	Rename chat
+118	just now
+119	Home
+120	No matching projects.
+121	No projects yet. Click + to add a folder.
+122	Delete chat
+123	No conversations yet. Drag one here.
+124	Click to collapse
+125	Closed — click to expand
+126	{0} hidden conversation{1}
+127	{0} ({1}. Drag to reorder.)
+128	New conversation in {0}
+129	Project settings
+130	Remove from Projects
+131	Grouped by folder. Click to group by date
+132	Grouped by date. Click to group by folder
+133	Results
+134	Nothing found. Not even a knock-knock joke.
+135	No working folder
+136	No project
+137	Today
+138	Yesterday
+139	Previous 7 days
+140	Older
+141	Every conversation is in a project. Drag one here to take it out.
+142	No conversations yet.
+143	Working…
+144	Unpin
+145	Pin
+146	Rename
+147	Export this chat
+148	Recommended
+149	Reads, writes, browses and runs commands with your policy
+150	Goal mode
+151	Autonomous multi-step goal loop with verification until complete
+152	Boost mode
+153	Deep planning, rigor, self-critique & high-effort execution
+154	Plan mode
+155	Read-only investigation, then a plan you approve
+156	Chat mode
+157	Just talk (plus web lookup if enabled). No file edits or commands
+158	Turbo
+159	Turbo · Auto-run
+160	Runs commands & edits automatically. Still confirms downloads first.
+161	Workspace
+162	Workspace write
+163	Reads & edits inside the working folder freely. Commands & downloads ask first.
+164	Auto-Read (Recommended)
+165	Reading, searching & browsing run freely. Writes & commands ask first.
+166	Ask
+167	Ask every time
+168	Every tool action waits for your approval.
+169	Sandbox
+170	Sandbox · Workspace Only
+171	Git Worktree
+172	Git Branch
+173	New chat
+174	No project: this chat has no working folder, so the agent has no project files to read, change or run. Pick a folder to work on one.
+175	This folder doesn’t exist on this device: {0}. Click to choose another.
+176	Working folder: {0}
+177	Always Ask
+178	Permission: {0:t} · Download Guard: {1:t}
+179	Window on this PC: {0}
+180	No room left
+181	This chat: {0}
+182	Context: {0} / {1} tokens{2}{3}{4}
+183	Plan
+184	{0}/{1} done
+185	All steps done
+186	Working on
+187	Stopped at
+188	In progress
+189	Up next
+190	{0} step{1} completed
+191	No plan yet
+192	When a job takes several steps, the agent lists them here and checks them off as it goes.
+193	Reload skills
+194	Skills
+195	No skills found
+196	Loading skills…
+197	Skills are SKILL.md playbooks in
+198	Turned off in Customizations
+199	The AI loaded this skill in this chat
+200	The AI loads this skill by itself when a task needs it
+201	No description
+202	In use
+203	No artifacts yet
+204	Plans, reports, HTML prototypes, diagrams and the PowerPoint, Word and Excel files the AI builds show up here.
+205	Open
+206	Show in folder
+207	Copy
+208	Save file
+209	Copied artifact
+210	Helper Agent
+211	No helper agents yet
+212	For a big job the agent hands parts to helper agents, and a reviewer checks changed files before it finishes. They show up here.
+213	Send stdin
+214	Kill
+215	Tail
+216	No background tasks
+217	Commands the agent leaves running show up here.
+218	Refresh
+219	+ Run command
+220	Clear finished
+221	Run background command
+222	Download confirmation
+223	This command looks like a download:\n{0}
+224	Run & Download
+225	Send stdin to {0}
+226	Edited in this chat ({0})
+227	Diff preview
+228	Clean working tree.
+229	Git working tree ({0})
+230	No changed files yet
+231	Files the agent edits in this conversation are listed here.
+232	Refresh Git Status
+233	Attach it to your message, so you can ask about it
+234	Back to the page view
+235	Main text
+236	Add to chat
+237	No page open
+238	Enter a URL above, or let the agent browse with
+239	Clickable Links ({0})
+240	The page's main text in full, without its menus, header and footer
+241	Go
+242	Back
+243	Extract
+244	Browser: {0}
+245	Enter
+246	Copied {0} words
+247	Couldn’t copy here
+248	Attached “{0}”
+249	What are we breaking today?
+250	Ready when you are
+251	Tell me the bit
+252	What’s the plan, boss?
+253	Let’s make something
+254	Good to see you{0}. What’s next?
+255	Answers come from {0}
+256	Runs on this computer
+257	no model
+258	Ollama is running but has no models. Open
+259	Local models
+260	to get one,
+261	Start Ollama,
+262	No models available yet. {0} or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {1} more) in
+263	Settings → Models & keys
+264	Tour this project
+265	Inspect link / site
+266	Reverse engineer (REA)
+267	Switch to /goal
+268	Working
+269	Searching
+270	the web for “{0}”
+271	Opening
+272	Compacting
+273	folding older messages into a summary to free context
+274	Open in your browser
+275	Edit
+276	Thinking…
+277	Thought process
+278	Stopped. Heckled off stage.
+279	· {0} tok/s
+280	· {0} tokens{1}
+281	Retry
+282	Updated tasks ({0}/{1} done)
+283	You answered: {0}
+284	Type an answer…
+285	Answer
+286	Could not save a memory
+287	Remembered: {0}
+288	Could not schedule task
+289	Scheduled automation: {0}
+290	working…
+291	helper agent
+292	checking the changed files before the agent finishes
+293	Getting started…
+294	Approve & build it
+295	Suggest changes
+296	Approved
+297	running…
+298	needs approval
+299	not needed
+300	not run
+301	(lines {0}-{1})
+302	write a file
+303	edit a file
+304	apply multiple edits
+305	apply a patch
+306	run a command
+307	manage a background task
+308	fetch a web page
+309	interact with a web page
+310	create a skill
+311	read a file
+312	list a folder
+313	search files
+314	save a PowerPoint file
+315	save a Word file
+316	save an Excel file
+317	read an image file
+318	look at an image file
+319	run REA's {0}
+320	use {0} from the MCP server "{1}"
+321	add and start
+322	{0} the MCP server "{1}"
+323	look outside the working folder with REA's {0}
+324	{0} outside the working folder
+325	Always allow REA outside the folder in this chat
+326	outside the folder
+327	Always allow {0}{1} in this chat
+328	Download / Install Confirmation Required
+329	The agent wants to {0:t}
+330	Download Guard is enabled: external downloads or package installs always require your explicit OK.
+331	Allow once
+332	Deny
+333	… (diff cut off
+334	Searched the web for “{0}”
+335	No results.{0}
+336	Search failed: {0}
+337	Your previous conversation was **{0}** ({1}): you asked “{2}”.{3}\n\nThey're in the sidebar under Conversations if you want to open one.
+338	Looked through earlier chats
+339	Yes: Comedy Harness lets me look through your earlier chats.
+340	Didn’t know “{0}”, so searched the web for “{1}”
+341	Didn’t know “{0}”, so searched the web for it
+342	Nothing that mentions “{0}”.{1}
+343	Opening {0}
+344	Didn’t open {0}
+345	Internet access is turned off (Permissions → Internet & browser, or Web search in the model menu).
+346	{0} isn’t on the allowlist (Permissions → Allowlists).
+347	Taking a screenshot of {0}
+348	Error: {0}
+349	· screenshot in the Browser tab
+350	Read {0}{1:t}{2}
+351	Couldn’t open {0}
+352	{0} doesn’t support tools. Switch to Chat mode with web search off, or pick a model with the “tools” badge.
+353	Ollama isn’t running. Start the Ollama app and try again.
+354	{0} says the account is out of credit or quota{1}. {2}
+355	{0} — check your {1} API key in Settings → Models & keys.
+356	{0} is rate-limiting requests. Wait a moment, then press Retry. ({1})
+357	{0} doesn’t know the model “{1}”. Pick another model. ({2})
+358	Could not build the presentation
+359	Could not build the document
+360	Could not build the spreadsheet
+361	Could not read the image
+362	Could not scan the colors
+363	Built-in vision could not look at the image
+364	That did not work
+365	Which die should I roll? Pick one, or type your own like `2d6+3`.
+366	There is no image here yet. Attach the one you want me to read (drag it in, paste it, or use the + button), then send it.
+367	There is no image here yet. Attach the one you want the colors from (drag it in, paste it, or use the + button), then send it.
+368	Picture "{0}": built-in vision could not open it ({1}).
+369	(No readable text was found.)
+370	{0} did not return usable content. Try again, or pick a larger model for long files
+371	Updated.
+372	, and REA checked where this Obsidian keeps that list
+373	(its vault list is empty{0:t})
+374	a vault
+375	it again
+376	Your vault folder `{0}` can't be used ({1}). Pick {2:t} above, then I'll carry on.
+377	(found with REA's help)
+378	Your Obsidian app has {0} vaults{1:t}. Which one should notes go to? Pick it above, or tell me its name, and I'll carry on with your request.
+379	Which Obsidian vault should notes go to? Pick it above, and I'll carry on with your request.
+380	about 340 MB
+381	I can do it for you: **Install Obsidian** above downloads its installer from obsidian.md ({0}) and installs it with winget. Or you can
+382	You can
+383	I couldn't find Obsidian or any Obsidian vault on this PC. Notes are made for Obsidian, so please install it first. {0:t} download it yourself from [obsidian.md](https://obsidian.md/download). After that I'll make the note.
+384	Obsidian is installed, but it has no vault yet{0:t}. Please create one first: open Obsidian and choose **Create new vault** (**Open Obsidian** above). Tell me when it's done and I'll make the note.
+385	winget did not finish
+386	Obsidian is installed now.
+387	Okay, nothing was installed. When you have Obsidian (free, from [obsidian.md](https://obsidian.md/download)), ask me again and I'll find your vault.
+388	Installing didn't work. You can download Obsidian yourself from [obsidian.md](https://obsidian.md/download): tell me when it's installed and I'll carry on.
+389	Connected your vault **{0}**. {1:t}
+390	Okay, nothing was written to your vault.
+391	Connected your Obsidian vault: {0}
+392	Which two notes should I link? Name them like: **Tomato Care** and **Garden Plan**.
+393	Which **{0}** do you mean?
+394	What should I look for in **{0}**? A word, a phrase, or a tag like `#garden`.
+395	Search my notes for
+396	Which note do you mean?
+397	I couldn't find a note called **{0}** in **{1}**. Should I create it? Or tell me its exact name.
+398	Create it
+399	today's daily note
+400	add to **{0}**
+401	write this note
+402	Ask mode is on, so I check first: should I {0:t} in your vault **{1}**?
+403	Yes, save it
+404	No
+405	{0} did not write anything to add. Try again, or put the exact text in quotes
+406	{0} did not write the note. Try again, or pick a larger model
+407	Yes, install Obsidian
+408	Opening Obsidian: choose “Create new vault”, then tell me when it’s done.
+409	The folder picker is not available here. Set the vault in Settings → Obsidian.
+410	Use the vault at {0}
+411	Obsidian vault: {0}
+412	the text
+413	Copied {0}
+414	Queued: it sends as soon as this reply is done.
+415	Hold on, still reading your files…
+416	No model available yet. Add an API key in Settings → Models & keys, or start Ollama.
+417	{0} can’t see images. Turn on built-in vision on the attachment, or pick a model with the “vision” badge.
+418	{0} can’t see images, so Comedy Harness’s built-in vision will describe them (not 100% accurate).
+419	Stop (Esc)
+420	Editing a message: sending replaces it and everything after it · Esc to cancel
+421	Queued: “{0}” sends when this reply is done · Esc stops the reply
+422	Working… press Esc to heckle it off stage · Enter queues your next message
+423	Enter to send · Shift+Enter for a new line
+424	Enter to send · drop files anywhere · / for actions · @ for files, skills, rules, chats
+425	Start a new conversation
+426	Summarize older messages to free up context
+427	Tokens used in this chat (and the cost, when the provider reports it)
+428	Switch to Plan mode
+429	Switch to Agent mode
+430	Autonomous multi-step Goal mode (optional prompt)
+431	High-rigor deep reasoning Boost mode (optional prompt)
+432	Interactive architecture/design interview to resolve decisions
+433	Open Interactive Browser pane or navigate URL
+434	Save reusable lessons or SKILL.md from this session
+435	Schedule a recurring automation
+436	Open Customizations (Skills, Rules, REA, MCP)
+437	Add or manage Project workspaces
+438	Reverse Engineer Anything: inspect an app, file or page (no text: the REA tab)
+439	Open current Project in IDE / Explorer
+440	Switch to Chat mode (no file/cmd tools)
+441	Thinking: /think off|on|low|medium|high
+442	Rename this chat: /title New name
+443	Download this chat (JSON, re-importable)
+444	Download this chat as Markdown
+445	Change the working folder
+446	Manage local Ollama models
+447	Open the terminal CLI in a new window (same chats)
+448	Flip a coin: /flip, /flip 5
+449	Exact calculator: /calc 15% of 240
+450	Color palette of the attached images
+451	Read the text in the attached images
+452	Build a PowerPoint: /ppt topic
+453	Build a Word document: /doc topic
+454	Build an Excel spreadsheet: /sheet what it tracks
+455	Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word
+456	Choose your Obsidian vault (Settings → Obsidian)
+457	Tell a joke (no tokens spent)
+458	Show commands
+459	Create an Obsidian note
+460	In my Obsidian vault: {0}
+461	Create an Obsidian note about {0}
+462	Roll {0}
+463	Roll a dice
+464	Flip {0} coins
+465	Flip a coin
+466	Add what to calculate, like /calc 15% of 240
+467	Calculate {0}
+468	Detect every color palette in the image{0}
+469	Read the text in this image (image to text){0}
+470	Create a presentation about {0}
+471	Create a presentation
+472	Create a Word document about {0}
+473	Create a Word document
+474	Create an Excel spreadsheet for {0}
+475	Create an Excel spreadsheet
+476	A local model: nothing to pay.
+477	this provider
+478	Cost: {0} does not report it, and Comedy Harness has no price list to guess with. Its own dashboard has the real figure.
+479	**This chat:** {0}
+480	, of which {0} came from the provider's cache
+481	- Sent to the model: {0} tokens{1}
+482	- Written by the model: {0} tokens
+483	- Helpers count toward this chat. Titles and summaries are not counted.
+484	**This chat:** no model calls yet (or they were made before usage was counted).
+485	Goal mode enabled
+486	Boost mode enabled
+487	Thinking: {0}
+488	Use /think off|on|low|medium|high
+489	Nothing to export yet.
+490	the warm-up act
+491	Saved prompt
+492	Folders
+493	Files in {0}
+494	Skills (@skill:)
+495	Rules (@rule:)
+496	Past Chats (@chat:)
+497	Couldn’t attach chat: {0}
+498	Couldn’t attach {0}: {1}
+499	Not much to compact yet.
+500	Wait for the current run to finish.
+501	Compacting… squeezing the conversation into a tiny clown car.
+502	Compacted {0} messages into a summary{1}
+503	Compaction failed: {0}
+504	Compacted automatically: {0} older message{1} folded into a summary to free context (about {2}k → {3}k of {4}k tokens){5}
+505	{0} has no tool support, so it will just chat. Pick a model with the “tools” badge for {1:t} mode.
+506	image over 15 MB
+507	document over 60 MB
+508	looks like a binary file
+509	unsupported file type
+510	The folder picker is not available here. Type @ and pick a folder instead.
+511	Couldn’t add {0}: {1}
+512	This model does not support images
+513	(reading…)
+514	· {0}k chars
+515	· {0} file{1}
+516	Remove
+517	Export failed
+518	Exported {0} chat{1} → {2}
+519	OK
+520	Cancel
+521	Save
+522	no key
+523	Saved ({0}). Type to replace.
+524	Paste the key here
+525	Any server that speaks the OpenAI Chat Completions API:
+526	Get one at
+527	Replace {0} with your own value.
+528	Uses the Anthropic Messages API.
+529	Uses the OpenAI Responses API.
+530	Uses the OpenAI-compatible Chat Completions API.
+531	e.g. the deployment or model names you use
+532	Only if a model is missing from the list
+533	Update {0}
+534	Add {0}
+535	None yet. Pick one above and paste its key.
+536	Tavily: saved ({0})
+537	Tavily API key
+538	Brave Search: saved ({0})
+539	Brave Search API key
+540	Remove search keys
+541	Provider
+542	{0} API key{1}
+543	Base URL
+544	Extra model IDs
+545	(optional, comma-separated)
+546	Your providers
+547	Web search keys
+548	Web search works without a key (DuckDuckGo, then Wikipedia). A key gives better results, and helps where DuckDuckGo is blocked. Free tiers at tavily.com and brave.com/search/api.
+549	Ollama URL
+550	Context length
+551	How much of a conversation local models can remember and use when they answer.
+552	Where each chat’s window starts (Ollama’s
+553	Ollama’s own setting
+554	fits on the GPU
+555	too big to fit on the GPU with a long window: part runs on the CPU
+556	runs on the CPU
+557	(model max {0})
+558	{0}, {1} GiB
+559	no GPU found
+560	as Ollama detected it
+561	from nvidia-smi
+562	Ollama’s own default here: {0}k (too small for agent work, so a bigger number in Ollama’s settings is followed, a smaller one is not).
+563	This PC: {0}{1}, {2} GB RAM.{3}
+564	Paste a {0} API key first.
+565	{0} saved · {1} model{2}
+566	Make a note about how to care for tomato plants
+567	Create a note called Weekly Review in the Journal folder, tagged review
+568	Add "buy 6 ft stakes" to my Garden Plan note
+569	Add a section about pruning to my Tomato Care note
+570	Link Tomato Care and Garden Plan
+571	Search my notes for basil
+572	Summarize my Garden Plan note
+573	Save that answer as an Obsidian note
+574	Checking…
+575	Not connected yet. A project can also have its own vault (Project Settings).
+576	The folder you opened in Obsidian
+577	Let the AI write notes straight into your Obsidian vault: real Markdown with tags, a created date, [[links]] and callouts. It never writes outside the vault and never replaces a note without asking.
+578	Vault folder
+579	Browse…
+580	How to use it
+581	Connect
+582	your vault above: the folder you opened in Obsidian. It has a hidden
+583	folder inside.
+584	in any chat, in your own words or with
+585	. You can name a folder, tags, or notes to link.
+586	the result: each note gets a card with
+587	Open in Obsidian
+588	Try asking
+589	Works with every model, small local ones too: the app saves the file itself and the model only writes the text. If a note with that name already exists, you're asked whether to add to it, keep both, or replace it.
+590	That folder can’t be used.
+591	Vault “{0}”, linked to your Obsidian app.
+592	(it has a .obsidian folder, but Obsidian doesn’t have it open as a vault)
+593	Obsidian isn’t installed on this PC.
+594	Download page
+595	Vaults in your Obsidian:
+596	Search languages
+597	Languages
+598	Choose your language
+599	No language matches that.
+600	General
+601	Models & keys
+602	Permissions
+603	Obsidian
+604	About
+605	e.g. badak
+606	None: new chats start in No project
+607	e.g. Answer briefly. I use Windows and VS Code. Puns are mandatory.
+608	Language
+609	Menus, buttons and messages. Every AI replies in the language you write to it in, and in this one when it can't tell.
+610	Your name (for greeting)
+611	Default working folder for new chats
+612	Leave it empty (or your home folder) and new chats start in No project. A project's own + starts a chat in that project.
+613	Custom instructions
+614	Added to every chat.
+615	, active Project rules and Customizations are loaded automatically.
+616	Let the AI search & browse the web when it helps (DuckDuckGo, Wikipedia, Interactive Browser).
+617	Auto-name chats with the model
+618	Show a confidence estimate under answers from local models
+619	Comedy flavor (taglines and loading jokes). Turn off if you’re having a serious day.
+620	Every file read, search, edit and command waits for your OK.
+621	Reading, searching and browsing run freely. Writes and commands ask first.
+622	Reading & editing inside the working folder run freely. Commands & external files ask.
+623	Runs commands & edits automatically. Still asks before downloading when Download Guard is on.
+624	Ask outside workspace
+625	Allow reading outside
+626	On (All URLs)
+627	Allowlisted domains only
+628	Global defaults. Tip: you can adjust the live preset and Download Guard anytime from the
+629	Permissions pill right next to the chat box
+630	Download Guard
+631	: Always ask for explicit confirmation before downloading anything or installing packages.
+632	External files policy
+633	Internet / Browser policy
+634	— local & cloud AI workspace harness with Projects, Customizations, Near-Chat Permissions, Interactive Browser, Reverse Engineer Anything (REA) & CLI runner.
+635	No accounts. Your chats & settings live in plain JSON files on this computer:
+636	The terminal CLI is built in: click
+637	at the bottom of the sidebar, type
+638	, or run
+639	. It shares these chats and settings.
+640	Open terminal CLI
+641	Put this tab back to how it was on first launch
+642	Reset to defaults
+643	Click again to reset
+644	{0:t} reset to defaults
+645	Checking models…
+646	Search keys removed
+647	Remove {0}?
+648	Its saved API key, base URL and extra models are deleted from this computer. Chats that used its models stay.
+649	Terminal CLI opened in a new window
+650	Couldn’t open the CLI: {0}
+651	Settings saved
+652	Export
+653	Import
+654	No chats yet.
+655	Save your chats to a file. Copy it to another device (USB, email, cloud drive…) and import it there. No sign-in needed.
+656	All chats ({0})
+657	Choose chats…
+658	Include settings (instructions, permissions, skills, memory). API keys and provider URLs are never exported.
+659	Current chat as Markdown
+660	Drop
+661	export files here, or click to choose
+662	Also apply settings from the file (if it has them)
+663	Import / Export
+664	Pick at least one chat
+665	Importing…
+666	already up to date
+667	{0}k ctx
+668	Free memory
+669	Unload
+670	Use
+671	Ollama is running at {0}.
+672	Can’t reach Ollama at {0}. Start the Ollama app, then reopen this.
+673	No local models installed.
+674	e.g. qwen3:8b, gemma3:4b, deepseek-r1:8b
+675	Get a model from the Ollama library
+676	Download
+677	You’ll be asked to confirm before anything downloads. Models are usually several GB.
+678	Now using {0}
+679	Delete {0}?
+680	The model files will be removed from this computer. You can download it again later.
+681	Download “{0}”?
+682	This downloads the model from the Ollama library (ollama.com) onto this computer. It can be several gigabytes and take a while.
+683	Yes, download it
+684	Starting download of {0}…
+685	{0} is ready
+686	Download cancelled.
+687	Failed: {0}
+688	(no subfolders)
+689	Working folder
+690	The agent reads, writes and runs commands here.
+691	New folder…
+692	Use this folder
+693	New folder name
+694	Project: {0}
+695	Global / Chat
+696	Save to {0}
+697	Keep these settings for this project
+698	Permissions & Safety
+699	Always ask before downloading
+700	Installs, curl -o, iwr, winget, ollama pull · even in Turbo
+701	External files
+702	Paths outside working folder
+703	Ask first
+704	Allow
+705	Internet & browser
+706	Web search, links and browsing
+707	On
+708	List
+709	Allowlists…
+710	Reset chat grants ({0})
+711	Reset chat-level tool grants
+712	Editing rules for Project
+713	Allowlists & Denylists
+714	{0} (Download Guard still protects against unconfirmed installs/downloads).
+715	Auto-allowed command prefixes (one per line)
+716	Denied command substrings (always blocked)
+717	Allowlists updated
+718	Choose folder…
+719	Add / Manage Projects…
+720	Work directly in the selected project folder
+721	Git Worktree (Isolated)
+722	Creates a dedicated git worktree + branch in temp for parallel isolation
+723	New Git Branch
+724	Creates and switches to a new git branch inside this workspace
+725	Branch name for {0}
+726	Switched to {0}{1}
+727	No project: this chat has no folder to open. Pick one in the folder menu first.
+728	Opened in {0}: {1}
+729	Open IDE failed: {0}
+730	Open in Antigravity IDE
+731	Open in VS Code
+732	Open folder in Explorer
+733	Copy working folder path
+734	No project: this chat has no working folder.
+735	Copied path
+736	Open Customizations…
+737	Add Project…
+738	Export chat as Markdown
+739	Defaults to folder name
+740	Add Project
+741	Pin a folder under
+742	with nested chats, rules, and per-project permissions.
+743	Folder path
+744	Project name (optional)
+745	Enter or browse to a folder first.
+746	Project “{0}” added
+747	Uses the one in Settings: {0}
+748	Uses the one in Settings → Obsidian
+749	e.g. Never touch prod configs. Always run tests before finishing.
+750	Project Settings · {0}
+751	Name
+752	Default checkout mode
+753	Project rules (injected automatically in chats for this project)
+754	Startup / Test command
+755	Obsidian vault for this project (optional)
+756	Notes asked for in this project's chats go here instead of the vault in Settings.
+757	Remove Project
+758	Saved {0}
+759	Remove “{0}” from Projects?
+760	Nothing is deleted. Its conversations move back to Conversations.
+761	Couldn’t remove the project: {0}
+762	Removed “{0}” from Projects
+763	Couldn’t save the new order: {0}
+764	Wait for this chat to finish before moving it.
+765	Couldn’t move the chat: {0}
+766	Moved “{0}” to {1}
+767	Moved “{0}” to Conversations
+768	Skills ({0})
+769	Rules ({0})
+770	MCP & Local Models
+771	Inspect
+772	No SKILL.md files found.
+773	+ Create SKILL.md
+774	Manage /slash prompt skills ({0})
+775	Write workspace rules read automatically on every run…
+776	+ New Global Rule
+777	Workspace rule file (
+778	in {0})
+779	Save COMEDY.md
+780	Installed · {0}
+781	Not installed
+782	Built in. Every AI finds REA's {0} tools by itself when a task needs them (they are named rea_…), and the reverse-engineer-anything guide shows how to use them. Mention REA, or ask to reverse engineer an app, file or page.
+783	Install REA to give every AI its reverse-engineering tools: run
+784	in a terminal, then reload its tools here.
+785	Reverse Engineer Anything (REA)
+786	Reload REA’s tools
+787	built in
+788	project .mcp.json
+789	added by an AI
+790	added here
+791	Built in: {0} tools as rea_*. See the REA tab.
+792	Connected · {0} tools
+793	Ready · {0} tools (starts when an AI uses it)
+794	Starting…
+795	Not started yet. Connect starts it and reads its tools.
+796	Not connected yet. Its first start may download it, so it waits for Connect.
+797	could not start
+798	Turned off
+799	Uses the older HTTP+SSE transport, which is not supported.
+800	this project's .mcp.json
+801	Antigravity's settings
+802	Listed in {0}. Allow it to let Comedy Harness start it.
+803	Allow and connect
+804	Reload tools
+805	Turn on
+806	Turn off
+807	Stop allowing
+808	· headers: {0}
+809	No MCP servers yet. Click + Add MCP Server to add one.
+810	+ Add MCP Server
+811	Manage Local Ollama & Cloud Keys
+812	MCP (Model Context Protocol) servers give every AI more tools. Add one with the command line from its README (like
+813	New SKILL.md slug (e.g. code-review)
+814	Short description
+815	Skill instructions (Markdown)
+816	Skill: {0}
+817	Saved COMEDY.md
+818	Rule name
+819	My Coding Rule
+820	Rule text
+821	Starting REA and reading its tools…
+822	REA {0}: {1} tools ready.
+823	REA is not installed on this computer.
+824	Download first?
+825	Starting “{0}” runs {1}, which may download it the first time. Connect now?
+826	Starting {0}…
+827	{0}: {1} tools ready
+828	{0} did not start: {1}{2}
+829	Command line that starts it, or its URL (like npx -y @modelcontextprotocol/server-memory)
+830	. Empty keeps {0}
+831	MCP server name (short, like memory or github)
+832	Allow this server?
+833	This project's settings want Comedy Harness to start “{0}” with: {1}. Only allow it if you trust this project.
+834	Edit skill
+835	New skill
+836	What it does
+837	What should the agent do?
+838	A skill is a saved prompt you run with a slash command.
+839	Command
+840	Letters, numbers and dashes. You’ll type
+841	Description
+842	Prompt
+843	Anything you type after the command is added to the end of this prompt.
+844	Save skill
+845	Use 1 to 24 letters, numbers or dashes for the command.
+846	/{0} is a built-in command. Pick another name.
+847	You already have a /{0} skill.
+848	The prompt is empty.
+849	No saved prompts yet.
+850	Everything you can run from a chat by typing
+851	. Your saved prompts travel with your settings when you export.
+852	Built-in skills
+853	Saved prompts
+854	Playbooks
+855	SKILL.md playbooks the agent loads when a job needs one (Obsidian notes, running and checking apps, Git and GitHub, scheduled automations…). Attach one to a message with
+856	Manage
+857	New saved prompt
+858	Every 15 minutes
+859	Every 30 minutes
+860	Every hour
+861	Every 6 hours
+862	Every day at a set time
+863	Daily at {0}
+864	Every {0} min
+865	Automation “{0}” skipped: no model available.
+866	Automation: {0}
+867	Automation “{0}” is running
+868	Automation “{0}” finished
+869	Edit automation
+870	New automation
+871	Morning repo check
+872	What should the agent do each time?
+873	Runs a prompt on a schedule in a fresh chat, while Comedy Harness is open.
+874	Schedule
+875	Time (daily only)
+876	Nobody is watching when it runs. Anything that needs approval waits in that chat until you answer.
+877	Save automation
+878	Give it a name and a prompt.
+879	Enabled
+880	Run now
+881	No automations yet.
+882	Scheduled prompts. Each run opens its own chat in the sidebar. They only run while Comedy Harness is open.
+883	Waiting
+884	for your answer
+885	for your approval
+886	Analyzing
+887	the folder
+888	looking in {0}
+889	searching for “{0}”
+890	running {0} checks in parallel
+891	Loading
+892	tools for {0}
+893	Remembering
+894	Looking
+895	through earlier chats for “{0}”
+896	Scheduling
+897	Browsing
+898	Packaging
+899	writing update.bat and the installer
+900	applying multi-file patch
+901	Creating
+902	Terminal
+903	Running
+904	Planning
+905	Delegating
+906	a helper agent is on it
+907	Rolling
+908	Flipping
+909	a coin
+910	Calculating
+911	Scanning
+912	Reading
+913	text in the image
+914	closer at {0}
+915	at the image
+916	Building
+917	Writing
+918	{0} into memory
+919	Thinking
+920	{0:t}{1:t}… · Esc to stop
+921	Cut
+922	Paste
+923	Paste was blocked. Use Ctrl+V instead.
+924	Select all
+925	Rename…
+926	Move to Conversations
+927	Delete…
+928	New conversation
+929	Move up
+930	Move down
+931	Project settings…
+932	Remove from Projects…
+933	Copy whole message
+934	Copied
+935	Restore
+936	The folder picker is not available here. Type the path instead.
+937	Exported {0} memor{1} → {2}
+938	this file has no memories in it
+939	no memories
+940	the file is not valid JSON
+941	Edit memory
+942	New memory
+943	I use Windows 11 and prefer short answers.
+944	One fact, preference or rule per memory works best.
+945	What should be remembered?
+946	Kind
+947	Write something to remember.
+948	the agent
+949	· paused
+950	Use this memory
+951	{0} · saved by {1:t}{2}
+952	Nothing remembered yet. Add something, turn on auto-memory, or just tell the agent “remember that…”.
+953	Forget everything
+954	Save your memories to a file
+955	Add memories from a memory file. Nothing you have is removed.
+956	Things Comedy Harness remembers about you across chats. They are added to every conversation and travel with your settings when you export.
+957	Auto-memory
+958	Saves lasting things you tell it about yourself: facts, preferences and standing rules (“always…”, “from now on…”). Questions, searches and one-off tasks are never saved and don’t cost an extra model call.
+959	Add memory
+960	, {0} skipped
+961	Imported memories: {0} new, {1} updated{2}
+962	No new memories in that file.
+963	Could not import: {0}
+964	Forget everything?
+965	All {0} memories will be deleted. This can’t be undone.
+966	Model token certainty {0}%
+967	{0}% of words were low-certainty
+968	Uses hedging language ({0}x)
+969	The AI says it lacks information
+970	{0}% of named things appear in web sources
+971	Few claims match the web sources
+972	Web sources attached
+973	Web search was needed but returned nothing
+974	Specific numbers or dates without a source
+975	{0}\n\nThis estimates how sure the model is, not whether it is right. The AI may make mistakes.
+976	Confidence {0}% · {1:t}
+977	Filter projects (leave empty to show all)
+978	Web search on
+979	Web search off
+980	Saved your marks on the picture
+981	Copied!
+982	Comedy Harness failed to start:\n{0}\n\nIs the server running? Start it with “Comedy Harness.cmd”.
+983	Word document
+984	What should the presentation be about? Tell me the topic, and anything you want in it (audience, number of slides, key points).
+985	What should the document be about? Tell me the topic and what kind it is (report, letter, memo, essay…), or paste the text you want turned into a document.
+986	What should the spreadsheet track? Tell me what it is for (a budget, a schedule, an inventory…), or paste the data.
+987	**{0} heads, {1} tails** from {2} flips.
+988	, dropped {0}
+989	The highest it goes.
+990	The lowest it goes.
+991	You rolled **{0}** on {1}{2}.{3:t}
+992	The main colors are {0}. Overall it reads as {1}. Click a color above to copy its code, or copy the whole palette as CSS, JSON or a GIMP palette.
+993	I could not find any readable text in that image.
+994	Dice roll
+995	Coin flip
+996	Calculator
+997	Color palette
+998	Text in image
+999	Built-in vision
+1000	Presentation
+1001	Spreadsheet
+1002	New note
+1003	Add to note
+1004	Link notes
+1005	Read note
+1006	Search notes
+1007	Vault folders
+1008	needs your OK
+1009	did not work
+1010	the name you gave
+1011	named by the AI
+1012	named from your request
+1013	New project folder: {0}
+1014	No folder was picked, so the project goes in Comedy Harness’s Projects folder: {0}
+1015	Open in Explorer
+1016	+{0} more
+1017	· range {0} to {1}
+1018	Rolled {0}
+1019	true random
+1020	Flipped {0} coins
+1021	Heads
+1022	How it was worked out
+1023	Click to copy
+1024	Calculated exactly
+1025	Copy {0}
+1026	CSS variables
+1027	GIMP palette (.gpl)
+1028	Copy the palette as CSS, JSON or a GIMP palette
+1029	Each image
+1030	{0} image{1} · click a color to copy
+1031	the image
+1032	no text found
+1033	(could not be read)
+1034	(no text)
+1035	Read the text in {0:t}
+1036	{0}: could not be opened ({1})
+1037	· zoomed on x {0}–{1}, y {2}–{3}
+1038	Text it read ({0} line{1})
+1039	What the model gets as a picture
+1040	Nothing could be looked at.
+1041	Built-in vision looked at {0:t}
+1042	not 100% accurate
+1043	File
+1044	Slides
+1045	Sheets
+1046	Sections
+1047	the dice
+1048	colors in your images
+1049	the text in your images
+1050	at your images
+1051	the presentation
+1052	the Word document
+1053	the spreadsheet
+1054	Created
+1055	Added to
+1056	Replaced
+1057	Linked
+1058	Read
+1059	Saved
+1060	Already in {0} · nothing written yet
+1061	Found {0} note{1}
+1062	No notes found
+1063	Top level
+1064	{0} note{1} · {2} folder{3}
+1065	the only vault in your Obsidian ·
+1066	This folder isn't in Obsidian's vault list, so the notes won't show in Obsidian until you open it there:
+1067	Open folder as vault
+1068	on Obsidian's start screen.
+1069	Vault connected: {0}
+1070	{0:t}change it in Settings → Obsidian
+1071	Connect your Obsidian vault
+1072	Pick your Obsidian vault
+1073	{0} in your Obsidian
+1074	one time
+1075	These are the vaults your Obsidian app has: pick
+1076	Pick
+1077	Notes are saved as Markdown files straight into your vault folder, the folder you opened in Obsidian. {0:t} the one notes go to and I'll remember it (Settings → Obsidian).
+1078	Use {0}
+1079	Choose another folder…
+1080	Choose vault folder…
+1081	Obsidian isn't installed
+1082	no vault found on this PC
+1083	Install Obsidian
+1084	downloads its installer from obsidian.md ({0}) and installs it with winget.
+1085	I looked for Obsidian vaults on this PC and found none, and Obsidian itself isn't installed. Notes are saved as Markdown files in an Obsidian vault, so install Obsidian first.
+1086	Install Obsidian ({0})
+1087	obsidian.md/download in your browser
+1088	Use a folder anyway…
+1089	Create a vault first
+1090	Obsidian has none yet
+1091	(REA checked where this Obsidian keeps that list)
+1092	Obsidian is installed, but its vault list is empty{0:t}. Open Obsidian and choose
+1093	Create new vault
+1094	, then tell me it's done. The vault is then linked to Obsidian, so your notes show up there.
+1095	Open Obsidian
+1096	Notes are saved as Markdown files straight into your vault folder, the folder you opened in Obsidian. Pick it once and I'll remember it (Settings → Obsidian).
+1097	Obsidian was already installed
+1098	Obsidian installed
+1099	from obsidian.md, with winget
+1100	: each now lists the other under “Related”
+1101	Linked **{0}** and **{1}**{2}.
+1102	**{0}** and **{1}** were already linked, so nothing changed.
+1103	under “{0}”
+1104	Added {0} words to **{1}**{2:t}. Use **Open in Obsidian** above to see it.
+1105	, in `{0}`
+1106	, tagged {0}
+1107	, linked to {0}
+1108	Saved **{0}** in your vault **{1}**{2}{3}{4}. Use **Open in Obsidian** above to see it, or tell me what to add.
+1109	One note matches
+1110	{0} notes match
+1111	(showing {0})
+1112	{0:t}{1}:\n\n{2}\n\nClick one above to open it in Obsidian.
+1113	No notes in **{0}** match “{1}”.
+1114	top level
+1115	**{0}** has {1} note{2}:\n\n{3}
+1116	the note
+1117	Adding
+1118	to the note
+1119	Linking
+1120	the notes
+1121	your vault
+1122	through your vault
+1123	for Obsidian vaults on this PC
+1124	Asking REA
+1125	where Obsidian keeps its vaults (it reads the installed app, nothing runs)
+1126	Installing
+1127	Obsidian with winget (this can take a few minutes)
+1128	Could not save the note
+1129	Could not add to the note
+1130	Could not link the notes
+1131	Could not search the vault
+1132	Could not read the note
+1133	Could not read the vault
+1134	Could not look for vaults
+1135	Could not install Obsidian
+1136	What should the note be about? Tell me the topic, and anything it should include (a folder, tags, or a note to link it to).
+1137	There is already a note called **{0}**. Should I add this to it, save it as a new note next to it, or replace it?
+1138	Add to it
+1139	Save as a new note
+1140	Replace it
+1141	Pink
+1142	Red
+1143	Green
+1144	Blue
+1145	Black
+1146	White
+1147	Thin
+1148	Thick
+1149	Extra thick
+1150	Line
+1151	Arrow
+1152	Rectangle
+1153	Ellipse
+1154	Step
+1155	Redact
+1156	Picture
+1157	Picture: {0}
+1158	Mark up the picture
+1159	Sent pictures can only be looked at. To change one, press Edit on your message.
+1160	Close (Esc)
+1161	Mark-up tools
+1162	Pen
+1163	Shapes
+1164	Text
+1165	Colour
+1166	Line weight
+1167	Undo (Ctrl+Z)
+1168	Redo (Ctrl+Y)
+1169	Remove all marks
+1170	Stop marking up (your marks are not kept)
+1171	Custom…
+1172	Custom colour
+1173	Colour code
+1174	Keep editing
+1175	Throw away your marks?
+1176	Throw away
+1177	Close without saving your marks?
+1178	{0} until auto-compact
+1179	nothing used yet
+1180	({0} cached)
+1181	{0} in{1} · {2} out · {3} model call{4}{5}
+1182	Division by zero
+1183	Not a number: {0}
+1184	That is not defined (not a number)
+1185	The result is too large
+1186	Division by zero is undefined
+1187	That has no real answer (an even root of a negative number)
+1188	Factorial is not defined for negative whole numbers
+1189	That factorial is too large to write out
+1190	That equation is beyond what I can solve exactly
+1191	Can't use the unknown inside {0}
+1192	{0} needs whole numbers
+1193	tan is undefined at that angle
+1194	ln needs a positive number
+1195	log needs a positive number
+1196	Combinations
+1197	Permutations
+1198	I can't read "{0}"
+1199	Expected "{0}"
+1200	a divisor
+1201	an exponent
+1202	a factorial
+1203	a percentage
+1204	The expression is incomplete
+1205	{0} needs a value
+1206	I can only solve for one unknown at a time
+1207	I don't know what "{0}" means here
+1208	Unexpected "{0}"
+1209	new,
+1210	updated,
+1211	already up to date.
+1212	invalid
+1213	local
+1214	Get one at {0}.
+1215	(optional)
+1216	), never past what the model itself supports. It grows by itself as a chat gets longer, up to what fits on this PC for each model; set it higher to go past that. Bigger remembers more but uses more memory and is slower.
+1217	{0}, fits on the GPU
+1218	{0}, too big to fit on the GPU with a long window: part runs on the CPU
+1219	{0}, runs on the CPU
+1220	Edits inside workspace run freely; external paths, downloads & commands require confirmation.
+1221	and
+1222	built-in
+1223	Review the project for bugs and risks
+1224	Explain how this project works
+1225	Suggest a cleanup plan
+1226	Find and fix a bug
+1227	Write and run tests
+1228	Clean up code without changing what it does
+1229	Write a commit message for my changes
+1230	Write or update the README
+1231	Research a topic on the web, with sources
+1232	Summarize text or an attachment
+1233	Translate text, keeping the tone
+1234	Explain it like I’m five
+1235	Brainstorm ideas, from safe to wild
+1236	Roast my code (with love)
+1237	loaded
+1238	Import a Comedy Harness export file. Chats you already have are kept; if both versions exist, the newer one wins.
+1239	Edits stay inside the project; external paths, downloads & commands ask.
+1240	Effort
+1241	) or its URL; any AI can also add one itself with your OK. Their tools are named mcp_<server>_<tool> and ask before they run, except in Turbo.
+1242	rea mcp (Reverse Engineer Anything {0}, built in)
+1243	**Heads.**
+1244	**Tails.**
+1245	Tails
+1246	Your {0:t} **{1}** is ready ({2}). It is saved in `{3}`; use **Open** above to look at it. Tell me what to change and I will rebuild it.
+1247	presentation
+1248	spreadsheet
+1249	{0} (missing)
+1250	reviewer
+1251	failed
+1252	done
+1253	Allowlisted domains (used when Internet mode = Allowlist)
+1254	Add keys for as many providers as you like; their models show up in the model picker. Keys stay in this computer’s data folder, are only sent to that provider, and are never exported.
+1255	Anti-bot / CAPTCHA gate detected. Do not attempt to bypass; ask the user to sign in or pass the check manually.
+1256	Global command & domain policies
+1257	Headers it needs, optional (Authorization: Bearer …; separate with
+1258	Variables it needs, optional (KEY=value; separate with
+1259	Nearly fills this model’s context; answers may miss parts of it
+1260	Roll dice: /roll d20, /roll 2d6+3 (no type = asks which die)
+1261	Star ★ a chat to pin it here
+1262	{0} words
+1263	Added to **{0}**{1:t}. Use **Open in Obsidian** above to see it.
+1264	tools
+1265	thinking
+1266	vision
+1267	audio
+1268	insert
+1269	embedding
+1270	skill
+1271	{0} available
+1272	or
+1273	project
+1274	yours
+1275	Compacted {0} messages into a summary (the model could not write one, so this is a plain list of what happened)
+1276	Commands
+1277	Mentions:
+1278	Shortcuts:
+1279	Ctrl+N new chat · Ctrl+K search · Esc stop
+1280	(!) Needs your OK
+1281	Note
+1282	Summary
+1283	Info
+1284	To-do
+1285	Tip
+1286	Important
+1287	Success
+1288	Question
+1289	Warning
+1290	Failure
+1291	Danger
+1292	Bug
+1293	Example
+1294	Quote
+1295	Rendering diagram…
+1296	Could not draw this diagram.
+1297	Files and commands stay inside the project, and commands run without your keys. Commands & downloads ask.
+1298	Queued ({0} waiting): they send one by one when this reply is done.
+1299	Queued: “{0}” and {1} more send when this reply is done · ↑ edits the last · Esc stops the reply
+1300	Queued: “{0}” sends when this reply is done · ↑ edits it · Esc stops the reply
+1301	Undo all file changes
+1302	Revert
+1303	No copy of {0} was kept, so it cannot be put back (changes made by commands are not covered).
+1304	{0} was made in this chat: reverting deletes it.
+1305	{0} goes back to how it was before this chat changed it.
+1306	It was changed again afterwards (by you or a command), and that is overwritten too.
+1307	Revert {0}?
+1308	Could not put back: {0}
+1309	Reverted {0}
+1310	No file changes to undo here (changes made by commands are not covered).
+1311	Put the files back as they were before that undo? Files: {0}.
+1312	The AI changed files after this message. Put them back as they were before it, so the new answer starts from there? Files: {0}.
+1313	Undo the AI’s file changes since this message? Files put back as they were before it: {0}.
+1314	Undo every file change the AI made in this chat? Files put back as they were: {0}.
+1315	Changed afterwards by you or a command (overwritten too): {0}.
+1316	Changes made by commands are not undone.
+1317	Undo the file changes too?
+1318	Undo file changes?
+1319	Undo them
+1320	Undo changes
+1321	Keep them
+1322	Files put back: {0}
+1323	Before an earlier undo
+1324	A message
+1325	Rewind file changes
+1326	Each message that changed files, newest first. Undoing from one puts every file changed since back as it was before it. Changes made by commands are not covered.
+1327	Undo from here
+1328	Undo the AI’s file changes back to a message
+1329	Rewind file changes…
+1330	Undo file changes from here…
+1331	Permission rules (one per line: deny, ask or allow, a tool, and what it is used on)
+1332	Not a rule: {0} (write deny, ask or allow, then a tool, like deny read_file(**/.env)).
+1333	Fill in “{0}” first.
+1334	Saved for
+1335	This project (.agents/skills)
+1336	All my projects (~/.agents/skills)
+1337	New rule
+1338	Edit {0}
+1339	Add MCP server
+1340	Variables (KEY=value) or headers (Authorization: Bearer …) it needs, optional; separate with “; ”. Empty keeps {0}
+1341	Variables (KEY=value) or headers (Authorization: Bearer …) it needs, optional; separate with “; ”
+1342	Waiting for your OK: {0}
+1343	Needs your OK in “{0}”
+1344	Done in “{0}”
+1345	Notify me when a reply finishes or needs my OK while Comedy Harness is in the background
+1346	Choose a working folder
+1347	Choose your Obsidian vault folder
+1348	Add a folder to this chat
+1349	A hook stopped this message: {0}
+1350	yours, every project
+1351	a folder above
+1352	this project
+1353	your private notes
+1354	Save {0}
+1355	Rules files the AI follows here
+1356	Only for: {0}
+1357	Hooks
+1358	Your own commands that run at points of the AI’s work, from ~/.comedy/hooks.json (yours) and a project’s .comedy/hooks.json (only once you allow it). The README explains the format.
+1359	No hooks here.
+1360	waiting for your OK
+1361	Allow the hooks in {0}
+1362	Stop allowing {0}
+1363	Allow these hooks?
+1364	This project wants Comedy Harness to run these commands while the AI works: {0}. Only allow them if you trust this project. If the file changes, you are asked again.
+1365	Listed in this project’s .mcp.json. Allow it to let Comedy Harness start it.
+1366	Listed in Claude Desktop’s settings. Allow it to let Comedy Harness start it.
+1367	Listed in Claude Code’s settings. Allow it to let Comedy Harness start it.
+1368	Listed in Antigravity’s settings. Allow it to let Comedy Harness start it.
+1369	No model available yet.
+1370	Base instructions
+1371	Project rules and instructions
+1372	Your custom instructions
+1373	Memories ({0})
+1374	Summary of compacted messages
+1375	Tools ready ({0})
+1376	Tools to load when needed ({0})
+1377	Your messages ({0})
+1378	AI replies ({0})
+1379	Tool results ({0})
+1380	Pictures ({0})
+1381	Room kept for the reply
+1382	**Context for the next request** with {0}: about {1} of {2} tokens ({3}).
+1383	Part
+1384	Tokens
+1385	Share
+1386	Free
+1387	{0} until auto-compact. Estimates (about 3 characters per token); the provider counts exactly. Older tool results are shortened to one-line notes, and compaction folds the oldest messages into the summary.
+1388	Side question
+1389	Not added to the chat.
+1390	Could not answer: {0}
+1391	Ask it like this: /btw what does this function return?
+1392	What fills the context window, part by part
+1393	A side question about this chat (not added to it)
+1394	The new copy starts from the last commit: {0} uncommitted changes in the folder are not in it.
+1395	Helper branches ({0})
+1396	This helper branch and its changes are deleted. Merge it first if you want them (git merge {0}).
+1397	Once, at a set date and time
+1398	Custom (cron)
+1399	Cron: {0}
+1400	Once: {0}
+1401	Automation “{0}” failed: {1}
+1402	Runs a prompt on a schedule in a fresh chat. Comedy Harness's server runs it, so it keeps going while the page is closed or reloaded.
+1403	Date and time
+1404	Cron (minute hour day month weekday)
+1405	Nobody is watching when it runs: anything that would need approval is answered no, so pick the permission it needs. Downloads never run.
+1406	Not a cron schedule. Use 5 parts: minute hour day month weekday, like 0 9 * * MON-FRI.
+1407	Next run: {0}
+1408	Pick a date and time.
+1409	running now
+1410	last run done {0}
+1411	last run failed: {0}
+1412	next {0}
+1413	paused
+1414	Open chat
+1415	Scheduled prompts. Each run opens its own chat in the sidebar. Comedy Harness's server runs them: they keep going while the page is closed or reloaded, as long as Comedy Harness itself runs.
+1416	Helper agents ({0})
+1417	Helpers the AI can hand work to with delegate_task. Each is a Markdown file with its own tools, model and instructions: in .comedy/agents, .agents/agents or .claude/agents for this project, or in ~/.comedy/agents and ~/.claude/agents for every project. The README has an example.
+1418	all tools
+1419	the chat’s model
+1420	{0} steps
+1421	own Git copy
+1422	No helper agents here yet.
+1423	Auto · Safety check
+1424	Workspace rules, but a safety check looks at anything that would ask: safe steps run, dangerous ones are refused, unclear ones ask you. Downloads ask.
+1425	Don't ask
+1426	Don't ask · Never waits
+1427	Workspace rules, but anything that would ask is refused instead. For runs with nobody watching.
+1428	Also applied, from your organization's managed policy ({0}):
+1429	Also applied, from this project's local settings ({0}):
+1430	Turbo is turned off by the managed policy.
+1431	Fast mode: the fast model from Settings, or thinking off (again: back)
+1432	Output style
+1433	Default
+1434	Concise
+1435	Explanatory
+1436	Learning
+1437	Fallback models
+1438	Fast model (for /fast)
+1439	How every AI writes its answers: Concise keeps them short; Explanatory explains its choices as it works; Learning leaves small parts for you to write, marked TODO(user). /fast switches to the fast model (or turns thinking off when there is none) and back. Fallback models (comma-separated) take over, in order, when the chat's model fails before it answers.
+1440	Keyboard shortcuts…
+1441	Keyboard shortcuts
+1442	Click a box and press the keys. Empty turns a shortcut off.
+1443	Search chats
+1444	Focus the message box
+1445	Show or hide the sidebar
+1446	Show or hide the side pane
+1447	Open Settings
+1448	Undo file changes (rewind)
+1449	Fast mode on or off
+1450	Find in page
+1451	Used twice: {0}
+1452	Fast mode on: {0}
+1453	Fast mode off: {0}
+1454	Fast mode on: thinking off.
+1455	Fast mode off.
+1456	{0} is busy or rate-limited: trying again in {1} s.
+1457	{0} failed: going on with {1}.
+1458	Earlier versions kept by Edit and Retry
+1459	fork
+1460	Forked: the original chat is unchanged.
+1461	Fork chat from here
+1462	For
+1463	Every chat
+1464	Only {0}
+1465	only {0}
+1466	Tidy by themselves once a day
+1467	A model merges memories that say the same thing and drops ones that are out of date. Tidy up shows what it would change first.
+1468	Tidy up…
+1469	Tidying…
+1470	Nothing to tidy: no repeats or outdated memories found.
+1471	Merge
+1472	Tidy memories?
+1473	Apply
+1474	A short recap of this chat: what was done and what is left
+1475	A report on your chats: activity, tools, models, projects
+1476	Your chats in the last {0} days
+1477	{0} chats, {1} messages from you, {2} replies, about {3} tokens, {4} files changed.
+1478	Cost reported by providers: ${0}
+1479	What they were about
+1480	Tool
+1481	Calls
+1482	Tool that failed most
+1483	Failures
+1484	Model
+1485	Replies
+1486	Project
+1487	Chats
+1488	Where
+1489	Busiest days
+1490	Background helper {0} finished
+1491	Hand a task to a background agent: it works on its own (see the Agents tab)
+1492	Say what it should do: /bg run the tests and fix what fails
+1493	Background agent started: {0}
+1494	Background agents
+1495	running
+1496	stopped
+1497	stops when Comedy Harness closes
+1498	Log
+1499	Stop
+1500	Run again
+1501	Nothing yet.
+1502	History
+1503	The last {0} runs
+1504	Wake the PC for automations
+1505	A Windows scheduled task of yours wakes the PC (and starts Comedy Harness) for the next automation, even when Comedy Harness is closed. It follows the automations and is removed when this is off.
+1506	The PC wakes for the next automation: {0}
+1507	Waking the PC is off.
+1508	This server asks you to sign in. Sign in opens its sign-in page in your browser.
+1509	Sign in
+1510	Sign out
+1511	signed in
+1512	Let MCP servers ask the AI for an answer (sampling), with the model you used last.
+1513	Could not start signing in: {0}
+1514	Sign in to {0} in your browser. It connects when you are done.
+1515	{0} did not start: {1}
+1516	Allow this tool?
+1517	The page from the MCP server “{0}” wants to run its tool {1} with: {2}
+1518	Open this link?
+1519	The page from the MCP server “{0}” wants to open {1} in your browser.
+1520	The page put a message in the box: send it if you agree.
+1521	{0} asks you
+1522	Opening it shows the page in your browser. Only go on if you trust this server.
+1523	Open the page
+1524	Send
+1525	Decline
+1526	Yes
+1527	A prompt from the MCP server {0}
+1528	There is no MCP prompt called {0} here.
+1529	The MCP prompt did not load: {0}
+1530	it was empty
+1531	Signed in.
+1532	Could not sign in.
+1533	You can close this tab and go back to Comedy Harness: the server connects with your sign-in now.
+1534	Check every skill: what is wrong or worth knowing
+1535	Problem
+1536	Skill check-up
+1537	{0} skills, {1} findings ({2} problems).
+1538	Every skill looks fine.
+1539	Check skills
+1540	Adjust
+1541	Adjust {0}
+1542	Description (the AI picks skills by it)
+1543	The AI may use it by itself
+1544	No, only when I name it
+1545	Model when you name it (provider:model, empty: the chat’s)
+1546	Thinking when you name it
+1547	The chat’s
+1548	Your adjustments
+1549	Keep
+1550	Remove them (back to the file)
+1551	runs in a helper
+1552	for {0}
+1553	allows {0}
+1554	without {0}
+1555	thinking {0}
+1556	hooks
+1557	only when named
+1558	adjusted
+1559	It has no description, so the AI cannot tell when it fits. Add "description:" to its front matter.
+1560	Its description ("{0}") is very short: say what the guide does and when to use it.
+1561	Its description is {0} characters: keep it under 1024 (the body is for the details).
+1562	The guide has no text after its front matter.
+1563	The guide is {0} characters; only the first {1} are read. Move details into files next to it and point to them.
+1564	Its name differs from its folder ({0}). It is found by "{1}".
+1565	Names work best in lowercase letters, digits and dashes (like code-review).
+1566	Front matter Comedy Harness does not use: {0}.
+1567	"{0}" in its tool lists is not a Comedy Harness tool (names like run_command, read_file, edit_file; Bash, Read and Edit are understood too).
+1568	{0}: tool entries narrowed with (…) are left out; Comedy Harness grants or takes away whole tools only.
+1569	allowed-tools is ignored here: a project's guide cannot let tools run without asking. Copy it to your own guides (~/.agents/skills) to use it.
+1570	Its model "{0}" is not one Comedy Harness knows (write it as provider:model, like ollama:qwen2.5-coder:7b).
+1571	effort "{0}" is not one of off, on, low, medium, high.
+1572	It names a helper agent but has no "context: fork", so the agent is not used.
+1573	Its helper agent "{0}" does not exist (Customizations → Helper agents); the general helper runs it.
+1574	It runs !`command` lines when loaded: only when commands may run without asking in that chat; otherwise they are shown as not run.
+1575	Its hooks.json applies while the guide is in use.
+1576	Its hooks.json applies while the guide is in use, once you allow it (like the project’s hooks).
+1577	Its hooks.json cannot be read: {0}.
+1578	It is turned off (Customizations → Skills).
+1579	Comedy Harness’s own guide "{0}" is used; the copy at {1} is not read.
+1580	Two guides are called "{0}": {1} is hidden by {2}. Rename one.
+1581	A command from the plugin {0}
+1582	A command from the mod {0}
+1583	No mod has shown anything here yet.
+1584	Mods
+1585	Plugins ({0})
+1586	commands: {0}
+1587	skills: {0}
+1588	helper agents: {0}
+1589	MCP servers: {0}
+1590	mods: {0}
+1591	Install plugin
+1592	Add marketplace
+1593	A plugin bundles skills, slash commands, helper agents, hooks, MCP servers and mods. Install one from a folder, a .zip, a Git repository, GitHub (owner/repo), npm (npm:name) or a marketplace; an MCP bundle (.mcpb or .dxt) installs as an MCP server.
+1594	MCP bundle
+1595	plugin
+1596	Update
+1597	No plugins yet.
+1598	Marketplaces
+1599	Browse
+1600	No marketplaces yet.
+1601	Mods are small scripts that react to what the app does: put one in ~/.comedy/mods (name.js). Each runs on its own, with no network and no access to your files; it can show a status line, a pane, a toast or a note for the AI.
+1602	No mods yet.
+1603	A folder, .zip / .mcpb file, Git URL, GitHub owner/repo, or npm:package
+1604	Next
+1605	Add
+1606	Where its marketplace.json is: a folder, Git URL or GitHub owner/repo
+1607	Its files and settings are deleted. You can install it again later.
+1608	Download this plugin?
+1609	Getting {0} downloads it. Nothing is installed until you have seen what it holds.
+1610	Getting {0}…
+1611	Could not get the plugin: {0}
+1612	Install {0}
+1613	now {0}
+1614	MCP server:
+1615	Commands:
+1616	Skills:
+1617	Helper agents:
+1618	Hooks (commands they run):
+1619	MCP servers:
+1620	Mods:
+1621	Its hooks and MCP servers run commands on this PC whenever it is on. Install only what you trust.
+1622	Install
+1623	Installed {0}
+1624	Download this marketplace?
+1625	Getting {0} downloads its list of plugins (no plugin is installed yet).
+1626	Could not add the marketplace: {0}
+1627	Added {0}: {1} plugins
+1628	installed
+1629	No plugins listed.
+1630	Save a support bundle
+1631	A zip with versions, settings without personal parts and the error logs, to share if you want help. Nothing is sent.
+1632	Support bundle saved: {0}
+1633	Code intelligence…
+1634	Code intelligence
+1635	With language servers the AI can see a file’s errors, find where a name is defined and used, and preview a rename (the lsp tool).
+1636	{0} ({1})
+1637	installed here
+1638	global npm
+1639	not installed
+1640	Language servers need Node.js on this PC (nodejs.org).
+1641	Download the language servers?
+1642	This downloads TypeScript and pyright from npm (about 60 MB) into Comedy Harness’s data folder.
+1643	Installing the language servers…
+1644	Language servers installed.
+1645	Installing failed: {0}
+1646	Run a saved workflow: /workflow name (no name: list them)
+1647	Workflows
+1648	No workflows yet. Save one as .comedy/workflows/name.js in the project (JavaScript that calls tools, like run_code).
+1649	Open Comedy Harness
+1650	Quick entry
+1651	Start at login
+1652	Quit
+1653	The shortcut {0} could not be used (another app may have it).
+1654	Dismiss
+1655	{0} chats wait for you
+1656	Comedy Harness {0} is available
+1657	You have {0}. Click to open the download page.
+1658	Close anyway
+1659	Keep working
+1660	The agent is still working.
+1661	Closing now stops it mid-act. Close anyway?
+1662	Ask anything…
+1663	Enter starts a new chat · Shift+Enter for a new line · Esc closes
+1664	That chat is not here.
+1665	The link put a message in the box: send it if you want.
+1666	Previous (Shift+Enter)
+1667	Next (Enter)
+1668	No results
+1669	Open in new window
+1670	Desktop…
+1671	Desktop
+1672	Show Comedy Harness in the tray (notification area)
+1673	Closing the window keeps it running in the tray
+1674	Start at login (in the tray, without a window)
+1675	Open comedy:// links (from notifications and other apps) in Comedy Harness
+1676	Quick Entry shortcut (works in every app; empty turns it off)
+1677	Update feed (an https address of a JSON file with version and url; empty: no checks)
+1678	Check for updates
+1679	The update feed must be an https address.
+1680	Set an update feed first.
+1681	Could not check: {0}
+1682	Comedy Harness {0} is available (you have {1}).
+1683	Comedy Harness is up to date ({0}).
+1684	See and use the page itself, as the AI does
+1685	Live
+1686	Live: on
+1687	Click an element on the page to put it in your message
+1688	Pick element
+1689	Click an element on the page (Esc cancels).
+1690	Installs node-pty (about 10 MB) so terminals run full-screen programs and colors.
+1691	Install terminal support
+1692	ended
+1693	terminal
+1694	simple shell
+1695	Download terminal support?
+1696	This downloads node-pty from npm (about 10 MB, with ready-made binaries) into Comedy Harness’s data folder, for real terminals.
+1697	Installing terminal support…
+1698	Terminal support installed: new terminals are real ones.
+1699	The shell ended.
+1700	Open a terminal in the working folder (Terms tab)
+1701	Stage
+1702	Unstage
+1703	Discard
+1704	A binary file: no line changes to show.
+1705	Unstage part
+1706	Stage part
+1707	Discard part
+1708	Show the changes
+1709	Pull
+1710	Push
+1711	Pull requests
+1712	Side by side
+1713	Staged ({0})
+1714	Nothing staged.
+1715	Changes ({0})
+1716	Commit message
+1717	Write with AI
+1718	Commit ({0})
+1719	Recent commits
+1720	Discard the changes to {0}?
+1721	The new file is deleted. This cannot be undone.
+1722	The file goes back to its last committed state. This cannot be undone.
+1723	Discard this part?
+1724	These lines go back to how they were committed. This cannot be undone.
+1725	Writing a commit message…
+1726	Committed.
+1727	Pulled.
+1728	Push {0}?
+1729	Your commits on {0} go to the remote repository, where others can see them.
+1730	Pushed.
+1731	No commits yet.
+1732	draft
+1733	No open pull requests.
+1734	GitHub token (for private repositories, comments and new pull requests; kept sealed on this PC)
+1735	Save token
+1736	New pull request…
+1737	New pull request
+1738	Title
+1739	Into which branch (empty: the default branch)
+1740	Open a pull request from {0}?
+1741	It is created on GitHub, where others can see it. Push {0} first if it is not there yet.
+1742	Open it
+1743	Opened pull request #{0}
+1744	No line changes to show.
+1745	on line {0}
+1746	Files ({0})
+1747	Comments ({0})
+1748	Open on GitHub
+1749	Comment…
+1750	Check out
+1751	Ask the AI to review
+1752	Check out #{0}?
+1753	Its branch is fetched and checked out here as pr-{0}. Commit or stash your own changes first.
+1754	Checked out {0}
+1755	Comment on #{0}
+1756	Your comment (Markdown)
+1757	Post this comment?
+1758	It appears on GitHub under your account, where others can see it.
+1759	Post
+1760	Comment posted.
+1761	Review this pull request: what it changes, whether it is right, and what should be fixed before it is merged.
+1762	About the artifact “{0}”:
+1763	Comment
+1764	Could not make the page.
+1765	Let “{0}” ask the AI?
+1766	Print it from the new tab (Ctrl+P) and choose “Save as PDF”.
+1767	Save as PDF
+1768	Save this reply as
+1769	Show picture from {0}
+1770	The page wants to send this to the AI: {0}
+1771	not shown
+1772	now
+1773	v{0} of {1}
+1774	Present
+1775	Open as app
+1776	Save as…
+1777	Your browser…
+1778	Your browser
+1779	With the Comedy Harness Bridge extension the AI can use your own Chrome, Edge, Brave or Vivaldi, where you are signed in: read a tab, click, type, take a screenshot. You are asked before every action, and it never types passwords. You can pause it any time from the extension’s button.
+1780	Connected: {0}
+1781	Set up, but no browser is connected yet.
+1782	Not set up.
+1783	Open the browser’s extensions page (chrome://extensions, edge://extensions) and turn on Developer mode.
+1784	Click “Load unpacked” and choose this folder:
+1785	Restart the browser.
+1786	The bridge needs Node.js on this PC (nodejs.org) to run its small helper.
+1787	Set up again
+1788	Set up
+1789	Show folder
+1790	Set up the browser bridge?
+1791	This copies the extension and a small helper into Comedy Harness’s data folder and registers the helper with the browsers on this PC that can use it (Chrome, Edge, Brave, Chromium, Vivaldi), in your own user settings; no admin.
+1792	Set up. Now load the extension in your browser.
+1793	Remove the browser bridge?
+1794	The AI can no longer use your browser. Remove the extension in the browser too.
+1795	End-to-end tests: /e2e runs them, /e2e what to test writes one
+1796	SSH folder…
+1797	SSH folder
+1798	Work on a folder on another computer over SSH, with this PC’s own ssh and your keys. The AI can read, search and change files there and run commands there. When ssh needs a password or passphrase, it is asked here and not kept.
+1799	Where (user@host:/path/to/project)
+1800	Check
+1801	Connecting…
+1802	It answers: {0}
+1803	It did not answer.
+1804	Added {0}
+1805	Operating system sandbox
+1806	in the Sandbox preset, commands also run in the operating system’s own sandbox (Windows: a separate user with few rights; Linux: bubblewrap; macOS: sandbox-exec), so they cannot reach your own files or the project’s keys and .env files.
+1807	Secrets in commands (outside the Sandbox preset)
+1808	Passed on as they are
+1809	Masked (the name stays, the value is hidden)
+1810	Removed
+1811	Environment variables that look like keys, tokens or passwords. In the Sandbox preset they are always removed.
+1812	The sandbox user is ready. It does not block the network.
+1813	The Windows sandbox user is not set up yet.
+1814	{0} is installed.
+1815	{0} is not installed on this computer.
+1816	Set up (administrator)
+1817	Test
+1818	Set up the Windows sandbox user?
+1819	Windows asks once for administrator rights (its UAC prompt) to create a local user, ComedySandbox, with few rights and a random password that only this app can read. Commands in the Sandbox preset then run as that user.
+1820	Remove the sandbox user?
+1821	Windows asks for administrator rights to delete the ComedySandbox user and its files. The OS sandbox is turned off.
+1822	The sandbox works: a command in it could not read your home folder.
+1823	The sandbox check failed: {0}
+1824	Waiting for Windows (answer its administrator prompt)…
+1825	Done.
+1826	Cancelled.
+1827	It did not work: {0}
+1828	Changes how commands run
+1829	When it is on, in the Sandbox preset:
+1830	Commands run as the ComedySandbox user, so each one takes a little longer to start.
+1831	The first command in a project gives that user access to the project folder. It keeps it until you remove the sandbox user.
+1832	In PowerShell the project shows as the drive ComedyWork:\.
+1833	It does not block the network: the Internet setting still decides what the AI’s web tools reach.
+1834	Commands cannot see your home folder (only toolchains such as nvm or cargo), so caches and settings kept there (npm, git) are not used.
+1835	With Internet set to Off, commands have no network either.
+1836	Set up and switched on for the Sandbox preset.
+1837	Press the keys…
+1838	Click a shortcut and press the new keys. Backspace turns it off, Esc cancels.
+1839	Reset to default
+1840	Hand-crafted artisanal tokens, locally sourced.
+1841	Your data stays home. It’s grounded.
+1842	Keep arms and legs inside the harness at all times.
+1843	Do not operate heavy machinery while using this harness.
+1844	Warning: may contain traces of sarcasm.
+1845	Free hand warmer included (it’s your GPU).
+1846	Works on my machine. Your machine is the cloud now.
+1847	The rubber duck got promoted.
+1848	No airbags. Plenty of punchlines.
+1849	Has an undo button. Life doesn’t.
+1850	Started notes for {0} in Obsidian.
+1851	The setup is out of date. Set up again to repair it.
+1852	the document
+1853	1 slide
+1854	{0} slides
+1855	1 sheet
+1856	{0} sheets
+1857	1 row
+1858	{0} rows
+1859	Your presentation **{0}** is ready ({1:t}). It is saved in `{2}`; use **Open** above to look at it. Tell me what to change and I will rebuild it.
+1860	Your document **{0}** is ready ({1:t}). It is saved in `{2}`; use **Open** above to look at it. Tell me what to change and I will rebuild it.
+1861	Your spreadsheet **{0}** is ready ({1:t}). It is saved in `{2}`; use **Open** above to look at it. Tell me what to change and I will rebuild it.
+1862	Your file **{0}** is ready ({1:t}). It is saved in `{2}`; use **Open** above to look at it. Tell me what to change and I will rebuild it.

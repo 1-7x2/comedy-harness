@@ -1,0 +1,28 @@
+{
+  "desc": {
+    "message": "앱에서 허용하면 Comedy Harness가 이 브라우저의 탭을 읽고 조작할 수 있게 합니다."
+  },
+  "connected": {
+    "message": "Comedy Harness에 연결됨."
+  },
+  "notConnected": {
+    "message": "연결되지 않음. Comedy Harness에서 설정 → 내 브라우저…를 열고 설정을 누른 뒤 이 브라우저를 다시 시작하세요."
+  },
+  "paused": {
+    "message": "일시 중지됨: Comedy Harness가 이 브라우저를 사용할 수 없습니다."
+  },
+  "pause": {
+    "message": "일시 중지"
+  },
+  "resume": {
+    "message": "다시 시작"
+  },
+  "last": {
+    "message": "마지막 요청: $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  }
+}

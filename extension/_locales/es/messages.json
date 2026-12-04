@@ -1,0 +1,28 @@
+{
+  "desc": {
+    "message": "Permite que Comedy Harness lea y actúe en las pestañas de este navegador cuando lo permitas en la app."
+  },
+  "connected": {
+    "message": "Conectado a Comedy Harness."
+  },
+  "notConnected": {
+    "message": "No conectado. En Comedy Harness, abre Ajustes → Tu navegador…, pulsa Configurar y reinicia este navegador."
+  },
+  "paused": {
+    "message": "En pausa: Comedy Harness no puede usar este navegador."
+  },
+  "pause": {
+    "message": "Pausar"
+  },
+  "resume": {
+    "message": "Reanudar"
+  },
+  "last": {
+    "message": "Última petición: $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  }
+}

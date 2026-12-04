@@ -1,0 +1,206 @@
+// Office files (2026-12-04): every slide layout builds in every theme, the files are well-formed, and the words the
+// builders write themselves ("Key insights", "Page 1 of 3", "Total") follow the file's language. Also how the app picks
+// that language for a request and tells the model, and the translated "is ready" reply.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildPptx, normalizeDeck, LAYOUTS, THEMES, LAYOUT_GUIDE } from '../../lib/office/pptx.js';
+import { buildDocx } from '../../lib/office/docx.js';
+import { buildXlsx } from '../../lib/office/xlsx.js';
+import { docLang, labels, specText } from '../../lib/office/lang.js';
+import { unzipTo } from '../../lib/plugins.js';
+import { docLanguage, askedLanguage, specPrompt, studioReply, STUDIO_WORKING, OFFICE_NAME } from '../../public/studio.js';
+import { addPack, localize } from '../../public/i18n.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-office-'));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+let unzips = 0;
+const unpack = (buf) => { const dir = path.join(tmp, String(unzips++)); fs.mkdirSync(dir); unzipTo(buf, dir); return dir; };
+const read = (dir, name) => fs.readFileSync(path.join(dir, name), 'utf8');
+// Every opened tag is closed, in order (enough to catch a broken template).
+function balanced(xml) {
+  const stack = [];
+  for (const m of xml.matchAll(/<(\/?)([\w:]+)[^>]*?(\/?)>/g)) {
+    if (m[3]) continue;
+    if (m[1]) { if (stack.pop() !== m[2]) return false; } else stack.push(m[2]);
+  }
+  return stack.length === 0;
+}
+
+const SLIDES = [
+  { layout: 'title', title: 'The World of Cheese', subtitle: 'From milk to wheel' },
+  { layout: 'title', variant: 'center', title: 'Centre title' },
+  { layout: 'title', variant: 'split', title: 'Split title', subtitle: 'A short tour', bullets: ['One', 'Two'] },
+  { layout: 'section', title: 'How it is made', subtitle: 'Five steps' },
+  { layout: 'agenda', items: [{ title: 'Origins', desc: 'Where it began' }, 'How it is made', 'Tasting'] },
+  { layout: 'bullets', title: 'Why people love it', bullets: ['Rich in protein', 'Thousands of styles', 'Keeps for months'] },
+  { layout: 'bullets', variant: 'cards', title: 'Families', bullets: ['Fresh: eaten young', 'Hard: aged for months', 'Blue: veined with mould'] },
+  { layout: 'bullets', variant: 'numbered', title: 'Storing it', bullets: ['Wrap it in paper', 'Keep it cold'] },
+  { layout: 'two_column', title: 'Cow or goat', left_title: 'Cow', left_bullets: ['Mild'], right_title: 'Goat', right_bullets: ['Tangy'] },
+  { layout: 'comparison', title: 'Brie or cheddar', columns: [{ title: 'Brie', points: ['Soft'] }, { title: 'Cheddar', points: ['Firm'], highlight: true }] },
+  { layout: 'comparison', title: 'Every day?', pros: ['Protein'], cons: ['Salt'] },
+  { layout: 'stats', title: 'Numbers', stats: [{ value: '1,800+', label: 'Kinds', trend: '+3%' }, { value: '22 kg', label: 'Per person' }] },
+  { layout: 'big_number', title: 'Mozzarella', value: '45%', label: 'of US cheese', desc: 'Mostly pizza' },
+  { layout: 'chart', title: 'Per person', chart: { type: 'column', categories: ['DK', 'IS', 'FI'], series: [{ name: 'kg', values: [28, 27, 27] }] }, insights: ['Nordics lead'] },
+  { layout: 'chart', title: 'Share', chart: { type: 'donut', categories: ['Hard', 'Soft'], series: [{ values: ['60%', '40%'] }] } },
+  { layout: 'chart', title: 'Trend', chart: { type: 'line', categories: ['2023', '2024'], series: [{ name: 'EU', values: [10, 11] }, { name: 'US', values: [6, 7] }] } },
+  { layout: 'chart', title: 'Channels', chart: { type: 'bar', categories: ['Shops', 'Online'], series: [{ values: ['62%', '12%'] }] } },
+  { layout: 'chart', title: 'Stacked', chart: { type: 'stacked', categories: ['2023', '2024'], series: [{ name: 'A', values: [3, 4] }, { name: 'B', values: [2, -1] }] } },
+  { layout: 'dashboard', title: 'Shop', stats: [{ value: '$48K', label: 'Sales', trend: '+12%' }, { value: '1,240', label: 'Customers' }], chart: { type: 'area', categories: ['Jan', 'Feb'], series: [{ values: [32, 48] }] }, insights: ['Growing'] },
+  { layout: 'table', title: 'By country', columns: ['Country', 'Cheese', 'Kg'], rows: [['France', 'Brie', '27'], ['Italy', 'Parmesan', '23']] },
+  { layout: 'steps', title: 'Steps', steps: [{ title: 'Warm', desc: 'To 32°C' }, { title: 'Set' }, { title: 'Cut' }] },
+  { layout: 'steps', variant: 'vertical', title: 'Ricotta', steps: ['Heat: almost boiling', 'Acid: add lemon'] },
+  { layout: 'timeline', title: 'History', timeline: [{ year: '5500 BC', title: 'First cheese' }, { year: '1851', title: 'First factory' }] },
+  { layout: 'timeline', variant: 'alternating', title: 'Ageing', timeline: ['Day 1: Pressed', 'Month 3: Mild', 'Year 1: Sharp'] },
+  { layout: 'roadmap', title: 'Plan', phases: [{ name: 'Plan', period: 'Q1', items: ['Find a shop'] }, { name: 'Open', items: ['Launch'] }] },
+  { layout: 'features_grid', title: 'Great cheese', features: [{ title: 'Milk', desc: 'From healthy animals' }, { title: 'Time' }] },
+  { layout: 'swot', title: 'SWOT', swot: { strengths: ['Staff'], weaknesses: ['Prices'], opportunities: ['Online'], threats: ['Costs'] } },
+  { layout: 'matrix', title: 'Uses', x_axis: 'Flavour', y_axis: 'Meltiness', quadrants: ['Mild melters: gouda', 'Bold melters: gruyère', 'Mild slicers: edam', 'Bold slicers: cheddar'] },
+  { layout: 'funnel', title: 'Visitors', stages: [{ label: 'Walk in', value: '1,000' }, { label: 'Taste', value: '600' }, { label: 'Buy', value: '300' }] },
+  { layout: 'progress', title: 'Survey', bars: [{ label: 'Variety', value: 92 }, { label: 'Prices', value: 61 }] },
+  { layout: 'pricing', title: 'Plans', pricing: [{ name: 'Taster', price: '$19', features: ['Two cheeses'] }, { name: 'Lover', price: '$39', highlight: true, features: ['Four cheeses'] }] },
+  { layout: 'team', title: 'Team', team: [{ name: 'Ana Silva', role: 'Maker' }, { name: 'Ben Ortiz', role: 'Buyer' }] },
+  { layout: 'quote', quote: { quote: 'A meal without cheese is a day without sun.', author: 'Someone' } },
+  { layout: 'spotlight', title: 'Parmesan', media_title: 'Aged 12 months', bullets: ['Five provinces', '40 kg wheels'] },
+  { layout: 'statement', statement: 'Good cheese is milk, salt and time.', variant: 'accent' },
+  { layout: 'checklist', title: 'Party', checklist: [{ text: 'Pick cheeses', done: true }, { text: 'Buy bread', owner: 'Sam' }] },
+  { layout: 'qa', title: 'Questions', qa: [{ q: 'Rind?', a: 'Often yes' }, { q: 'Mould?', a: 'Cut it off' }] },
+  { layout: 'image', title: 'A picture that is not there is drawn as a statement', image: 'missing.png' },
+  { layout: 'closing', title: 'Thanks', bullets: ['Taste first'], cta: 'Questions?' },
+];
+const NEW = [
+  { layout: 'cycle', title: 'The cycle', center: 'One year', stages: ['Milk', 'Curd', 'Press', 'Age'] },
+  { layout: 'pyramid', title: 'What matters', levels: ['Craft', 'Ageing', 'Milk'] },
+  { layout: 'venn', title: 'Pairings', sets: ['Salty', 'Sweet', 'Crunchy'], overlap: 'The perfect bite' },
+  { layout: 'gantt', title: 'Opening', periods: ['Jan', 'Feb', 'Mar'], tasks: [{ name: 'Find a shop', start: 'Jan', end: 'Feb' }, { name: 'Open', start: 3, end: 3, owner: 'Ana' }] },
+  { layout: 'before_after', title: 'Storing', before: { points: ['Cling film'] }, after: { points: ['Cheese paper'] } },
+  { layout: 'hierarchy', title: 'Families', root: { title: 'Cheese' }, children: [{ title: 'Fresh', items: ['Ricotta'] }, { title: 'Hard', items: ['Cheddar'] }] },
+];
+
+test('every layout the guide lists has a renderer, and the guide names every layout', () => {
+  assert.equal(LAYOUTS.length, 34);
+  for (const l of LAYOUTS) assert.match(LAYOUT_GUIDE, new RegExp(`^- ${l}:`, 'm'), `${l} is in the guide`);
+  const asked = new Set([...SLIDES, ...NEW].map((s) => s.layout));
+  for (const l of LAYOUTS) assert.ok(asked.has(l), `${l} is covered by this check`);
+});
+
+test('every layout builds in every theme: well-formed slides, no NaN or undefined, the layout kept', () => {
+  for (const theme of Object.keys(THEMES)) {
+    for (const slides of [SLIDES, [SLIDES[0], ...NEW]]) {
+      const out = buildPptx({ title: 'Cheese', theme, slides });
+      assert.equal(out.theme, THEMES[theme].name);
+      assert.deepEqual(out.slides.map((s) => s.layout), slides.map((s) => s.layout), `${theme}: no slide fell back to another layout`);
+      const dir = unpack(out.buffer);
+      for (let i = 1; i <= slides.length; i++) {
+        const xml = read(dir, `ppt/slides/slide${i}.xml`);
+        assert.ok(balanced(xml), `${theme} slide ${i} (${slides[i - 1].layout}) is well-formed`);
+        assert.doesNotMatch(xml, /NaN|undefined|Infinity/, `${theme} slide ${i} (${slides[i - 1].layout})`);
+      }
+    }
+  }
+});
+
+test('slides that lack what their layout needs become plain slides, and a deck stops at 40 slides', () => {
+  const deck = normalizeDeck({ title: 'T', slides: [{ layout: 'title', title: 'T' }, { layout: 'venn', title: 'Only one', sets: ['A'], bullets: ['x', 'y'] }, { layout: 'gantt', title: 'No periods', tasks: [{ name: 'a', start: 1 }] }] });
+  assert.deepEqual(deck.slides.map((s) => s.layout), ['title', 'bullets', 'statement']);
+  const many = buildPptx({ title: 'Long', slides: Array.from({ length: 60 }, (_, i) => ({ layout: 'bullets', title: `S${i}`, bullets: ['a', 'b'] })) });
+  assert.equal(many.slides.length, 40);
+});
+
+test('the builder writes its own words in the deck language, and tags the text with it', () => {
+  const id = buildPptx({ title: 'Keju', language: 'id', slides: [{ layout: 'title', title: 'Keju' }, { layout: 'swot', swot: { strengths: ['Staf ahli'], weaknesses: ['Harga'], opportunities: ['Online'], threats: ['Biaya'] } }, { layout: 'chart', chart: { type: 'donut', categories: ['A', 'B'], series: [{ values: [3, 4] }] }, insights: ['Naik'] }, { layout: 'closing' }] });
+  assert.equal(id.language, 'id');
+  const d = unpack(id.buffer);
+  const swot = read(d, 'ppt/slides/slide2.xml');
+  for (const w of ['Kekuatan', 'Kelemahan', 'Peluang', 'Ancaman', 'lang="id-ID"']) assert.ok(swot.includes(w), w);
+  assert.doesNotMatch(swot, /Strengths|lang="en-US"/);
+  assert.ok(read(d, 'ppt/slides/slide3.xml').includes(labels('id').keyInsights));
+  assert.ok(read(d, 'ppt/slides/slide4.xml').includes('Terima kasih'));
+  assert.equal(id.slides[1].title, labels('id').titles.swot, 'a missing title gets a fallback in the deck language');
+  // Japanese: the East Asian font and tag; long text without spaces still wraps and shrinks to fit
+  const ja = buildPptx({ title: 'チーズの世界', slides: [{ layout: 'title', title: 'チーズの世界' }, { layout: 'bullets', title: 'チーズが愛される理由', bullets: ['タンパク質とカルシウムが豊富で、毎日の食事にとても役立ちます', '何千もの種類があり、フレッシュなものから熟成したものまで楽しめます'] }] });
+  assert.equal(ja.language, 'ja');
+  const jx = read(unpack(ja.buffer), 'ppt/slides/slide2.xml');
+  assert.ok(jx.includes('lang="ja-JP"') && jx.includes('<a:ea typeface="Yu Gothic UI"/>'));
+});
+
+test('the document language: what the text is written in, the requested one when the text cannot tell', () => {
+  assert.equal(docLang('', 'Keju adalah makanan yang dibuat dari susu dan sangat disukai di banyak negara.'), 'id');
+  assert.equal(docLang('id', 'Cheese is a food made from milk and it is loved in many countries.'), 'en', 'English text keeps English labels');
+  assert.equal(docLang('id', 'Anggaran Toko Keju'), 'id', 'too little to tell: the requested language');
+  assert.equal(docLang('', '奶酪是由牛奶制成的食品'), 'zh');
+  assert.equal(docLang('', 'Сыр делают из молока'), 'ru');
+  assert.equal(docLang('es', ''), 'es');
+  assert.match(specText({ title: 'Keju', theme: 'harvest', slides: [{ layout: 'swot', title: 'Analisis' }] }), /Keju[\s\S]*Analisis/);
+});
+
+test('Word: cover, contents, letter words, dates and page numbers in the document language', () => {
+  const content = '# Pendahuluan\n\nKeju adalah makanan yang dibuat dari susu dan disukai di banyak negara.\n\n## Jenis\n\n- Keju segar\n- Keju keras\n\n# Penutup\n\nTerima kasih sudah membaca laporan ini.';
+  const out = buildDocx({ title: 'Laporan Keju', type: 'report', cover: true, toc: true, summary: ['Produksi naik 2%.'], content, date: '' });
+  assert.equal(out.language, 'id');
+  const d = unpack(out.buffer);
+  const doc = read(d, 'word/document.xml'); const foot = read(d, 'word/footer1.xml'); const styles = read(d, 'word/styles.xml');
+  for (const part of [doc, foot, styles, read(d, 'word/numbering.xml')]) assert.ok(balanced(part));
+  assert.ok(doc.includes('LAPORAN') && doc.includes('RINGKASAN') && doc.includes('Daftar isi'), 'cover tag, summary and contents in Indonesian');
+  assert.ok(foot.includes('Halaman ') && foot.includes(' dari ') && foot.includes('PAGE') && foot.includes('NUMPAGES'));
+  assert.ok(styles.includes('w:val="id-ID"'));
+  const memo = buildDocx({ title: 'Rapat', type: 'memo', to: 'Tim', from: 'Ana', content: 'Rapat besok jam sembilan di ruang kecil dan semua harus datang.' });
+  const mx = read(unpack(memo.buffer), 'word/document.xml');
+  assert.ok(mx.includes('Kepada:') && mx.includes('Dari:') && mx.includes('Perihal:'));
+  const ja = buildDocx({ title: '報告書', content: 'チーズは牛乳から作られる食品です。世界中で愛されています。' });
+  assert.equal(ja.language, 'ja');
+  assert.ok(ja.words > 20, 'Japanese counts characters, not spaces');
+  assert.ok(read(unpack(ja.buffer), 'word/styles.xml').includes('w:eastAsia="Yu Gothic UI"'));
+  const en = buildDocx({ title: 'Report', content: 'Cheese is a food that is made from milk.' });
+  assert.ok(read(unpack(en.buffer), 'word/footer1.xml').includes('Page '));
+});
+
+test('Excel: totals, default names and status colours in the workbook language; unit prices are not added up', () => {
+  const id = buildXlsx({ title: 'Anggaran', language: 'id', sheets: [{ name: 'Anggaran', columns: [{ name: 'Barang' }, { name: 'Harga' }, { name: 'Jumlah' }, { name: 'Subtotal', formula: '= [Harga] * [Jumlah]', type: 'currency' }, { name: 'Status' }], rows: [['Cheddar', 85000, 3, '', 'Lunas'], ['Brie', 120000, 2, '', 'Terlambat']] }, { columns: ['A', 'B'], rows: [['x', 'y']] }] });
+  assert.equal(id.language, 'id');
+  assert.deepEqual(id.sheets.map((s) => s.name), ['Anggaran', 'Lembar2']);
+  assert.deepEqual(id.sheets[0].columns, ['Barang (text)', 'Harga (currency)', 'Jumlah (integer)', 'Subtotal (currency, formula)', 'Status (status)']);
+  const d = unpack(id.buffer); const sheet = read(d, 'xl/worksheets/sheet1.xml');
+  assert.ok(balanced(sheet) && balanced(read(d, 'xl/styles.xml')));
+  assert.ok(sheet.includes('<t>Total</t>'));
+  assert.ok(!sheet.includes('SUM(B2:B3)'), 'the unit price column has no total');
+  assert.ok(sheet.includes('SUM(D2:D3)'), 'the subtotal column has one');
+  const styleOf = (ref) => Number(new RegExp(`<c r="${ref}"[^>]*s="(\\d+)"`).exec(sheet)[1]);
+  assert.notEqual(styleOf('E2'), styleOf('E3'), 'paid and late get different colours');
+  const de = buildXlsx({ sheets: [{ name: 'Kosten', columns: ['Artikel', 'Preis', 'Status'], rows: [['Käse aus der Schweiz', 3, 'erledigt'], ['Brot für den Tisch', 4, 'offen']] }] });
+  assert.equal(de.language, 'de');
+  assert.ok(read(unpack(de.buffer), 'xl/worksheets/sheet1.xml').includes('<t>Gesamt</t>'));
+  assert.deepEqual(de.sheets[0].columns, ['Artikel (text)', 'Preis (currency)', 'Status (status)']);
+});
+
+test('the language a file is written in: one the user names, else the one they wrote in', () => {
+  assert.equal(docLanguage('buat presentasi tentang keju'), 'id');
+  assert.equal(docLanguage('buat presentasi keju dalam bahasa Inggris'), 'en');
+  assert.equal(docLanguage('buat presentasi tentang bahasa Inggris'), 'id', 'a deck about English is not a request for English');
+  assert.equal(docLanguage('make a deck about cheese in Indonesian'), 'id');
+  assert.equal(docLanguage('make it in Indonesian, not in English'), 'id', 'the first named language');
+  assert.equal(docLanguage('make a ppt about cheese'), 'en');
+  assert.equal(docLanguage('haz una presentación sobre el queso'), 'es');
+  assert.equal(docLanguage('eine Präsentation über Käse auf Englisch'), 'en');
+  assert.equal(docLanguage('チーズのプレゼンを作って'), 'ja');
+  assert.equal(docLanguage('d20 cheese', 'zh-CN'), 'zh', 'nothing to tell from: the reply language');
+  assert.equal(askedLanguage('a report on cheese'), null);
+  for (const kind of ['pptx', 'docx', 'xlsx']) assert.match(specPrompt(kind, {}, null, 'id'), /Language: write every piece of text .* in Indonesian/);
+});
+
+test('while it works the app says "the document", and the ready reply is translated, detail and all', () => {
+  assert.deepEqual(STUDIO_WORKING.docx, ['Writing', 'the document']);
+  assert.equal(OFFICE_NAME.docx, 'document');
+  const pack = (c) => JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'i18n', `${c}.json`), 'utf8')).strings;
+  addPack('id', pack('id'));
+  const ready = (type, detail) => studioReply({ kind: 'file', type, title: 'Keju', detail, path: 'C:\\Docs\\Keju.x' });
+  assert.equal(localize(ready('pptx', '12 slides · Harvest'), 'id'), 'Presentasi **Keju** milikmu sudah siap (12 slide · Harvest). Tersimpan di `C:\\Docs`; pakai **Buka** di atas untuk melihatnya. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.');
+  assert.match(localize(ready('xlsx', '1 sheet · 3 rows'), 'id'), /^Spreadsheet \*\*Keju\*\* milikmu sudah siap \(1 lembar · 3 baris\)/);
+  assert.match(localize(ready('docx', '640 words · Modern'), 'id'), /^Dokumen \*\*Keju\*\* milikmu sudah siap \(640 kata · Modern\)/);
+  assert.equal(localize('Excel · 1 sheet · 3 rows', 'id'), 'Excel · 1 lembar · 3 baris', 'the file card line, piece by piece');
+  assert.match(localize(`Updated.\n\n${ready('docx', '640 words · Modern')}`, 'id'), /^Diperbarui\.\n\nDokumen/);
+});

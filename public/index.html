@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comedy Harness</title>
+  <link rel="icon" href="/icon.png" type="image/png">
+  <link rel="stylesheet" href="/vendor/katex.min.css">
+  <link rel="stylesheet" href="/style.css">
+  <!-- A language other than English: the page stays hidden until it is translated (public/i18n.js), at most 2.5 s. -->
+  <script>(function () { try { var l = localStorage.getItem('ch-lang'); if (l && l !== 'en') { var d = document.documentElement; d.classList.add('i18n-wait'); setTimeout(function () { d.classList.remove('i18n-wait'); }, 2500); } } catch (e) { /* storage off */ } })();</script>
+  <!-- One and two screen pixels in CSS px (125%: 0.8px, 1.6px), set before the first paint; app.js keeps them current. -->
+  <script>(function () { var d = window.devicePixelRatio || 1, s = document.documentElement.style; s.setProperty('--dp', 1 / d + 'px'); s.setProperty('--dp2', 2 / d + 'px'); s.setProperty('--g2', Math.max(1, Math.floor(2 * d + 0.001)) / d + 'px'); })();</script>
+</head>
+<body>
+  <!-- Icon sprite -->
+  <!-- Icon sprite. Every drawing is centred in its viewBox (ink bounds measured): a drawing that isn't
+       symmetric gets a shifted viewBox origin (e.g. layers "0 -1.5"), so icons centre in buttons and beside text. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></symbol>
+    <symbol id="i-dice" viewBox="3 3 18 18"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="8.6" cy="8.6" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.4" cy="15.4" r="1.4" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-coin" viewBox="2 2 20 20"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></symbol>
+    <symbol id="i-calc" viewBox="2 2 20 20"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7.5h7"/><circle cx="8.5" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="8.5" cy="16" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="16" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="16" r="1.1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-palette" viewBox="2 2 20 20"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.3A3.7 3.7 0 0 0 21 10.7C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="11.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="10" cy="7.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="7.5" r="1.1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-text" viewBox="4 4 16 16"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></symbol>
+    <symbol id="i-eye" viewBox="2 2 20 20"><path d="M2.8 12S6.2 5.6 12 5.6 21.2 12 21.2 12 17.8 18.4 12 18.4 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-slides" viewBox="2 2 20 20"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8M8 12.5v-2M12 12.5v-5M16 12.5v-3"/></symbol>
+    <symbol id="i-table" viewBox="2 2 20 20"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></symbol>
+    <symbol id="i-note" viewBox="2 2 20 20"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 20V4M7 4 3 8M7 4l4 4M17 4v16M17 20l-4-4M17 20l4-4"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+    <symbol id="i-folder" viewBox="0 0.5 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></symbol>
+    <!-- No project: the same folder, crossed out. The slash (round caps included) stays inside the folder's own bounds and is centred on it, so the icon centres exactly like i-folder. -->
+    <symbol id="i-folder-off" viewBox="0 0.5 24 24"><mask id="m-folder-off" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="25"><rect x="0" y="0" width="24" height="25" fill="#fff" stroke="none"/><path d="M4.5 5 19.5 20" fill="none" stroke="#000" stroke-width="4.6" stroke-linecap="round"/></mask><path mask="url(#m-folder-off)" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M4.5 5 19.5 20"/></symbol>
+    <symbol id="i-folder-closed" viewBox="0 -0.5 24 24"><path d="M3 17V6a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v2"/><rect x="6" y="10" width="15" height="9" rx="2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-layers" viewBox="0 -1.5 24 24"><path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4V3z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-tick" viewBox="0 0 24 24"><path d="M5 12.5l4.6 4.6L19 7.6"/></symbol>
+    <symbol id="i-star" viewBox="0 -0.5 24 24"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></symbol>
+    <symbol id="i-star-fill" viewBox="0 -0.5 24 24"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="currentColor"/></symbol>
+    <symbol id="i-pencil" viewBox="-0.25 0.25 24 24"><path d="M15.5 4.5l4 4L8 20H4v-4L15.5 4.5z"/><path d="M13 7l4 4"/></symbol>
+    <symbol id="i-download" viewBox="0 -0.5 24 24"><path d="M12 3.5v11.5M7 10.5l5 5 5-5M5 19.5h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 -0.25 24 24"><path d="M12 15.5v-11M7 9l5-5 5 5M5 19.5h14"/></symbol>
+    <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
+    <symbol id="i-circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></symbol>
+    <symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8.5 12.2l2.4 2.4 4.6-4.9"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+    <symbol id="i-search" viewBox="0.5 0.5 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="i-terminal" viewBox="0 1 24 24"><path d="M4 17l6-5-6-5M12 19h8"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+    <symbol id="i-sparkles" viewBox="2 0 24 24"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></symbol>
+    <symbol id="i-alert" viewBox="0 -0.25 24 24"><path d="M12 4 2.8 19.5h18.4L12 4z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.8M12 17.2v.1"/></symbol>
+    <symbol id="i-to-top" viewBox="0 0.25 24 24"><path d="M5 4.5h14M12 20V9M7 13.5l5-5 5 5"/></symbol>
+    <symbol id="i-to-bottom" viewBox="0 -0.25 24 24"><path d="M5 19.5h14M12 4v11M7 10.5l5 5 5-5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20v-4h-4"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 2.5V7M15 2.5V7M9 17v4.5M15 17v4.5M2.5 9H7M2.5 15H7M17 9h4.5M17 15h4.5"/></symbol>
+    <!-- gear: 8 flat-topped teeth (outer radius 9.6, root 7.2) around a 3-unit hub, drawn for Settings → Context length -->
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M19.02 10.38L21.48 10.5A9.6 9.6 0 0 1 21.48 13.5L19.02 13.62A7.2 7.2 0 0 1 18.11 15.82L19.77 17.64A9.6 9.6 0 0 1 17.64 19.77L15.82 18.11A7.2 7.2 0 0 1 13.62 19.02L13.5 21.48A9.6 9.6 0 0 1 10.5 21.48L10.38 19.02A7.2 7.2 0 0 1 8.18 18.11L6.36 19.77A9.6 9.6 0 0 1 4.23 17.64L5.89 15.82A7.2 7.2 0 0 1 4.98 13.62L2.52 13.5A9.6 9.6 0 0 1 2.52 10.5L4.98 10.38A7.2 7.2 0 0 1 5.89 8.18L4.23 6.36A9.6 9.6 0 0 1 6.36 4.23L8.18 5.89A7.2 7.2 0 0 1 10.38 4.98L10.5 2.52A9.6 9.6 0 0 1 13.5 2.52L13.62 4.98A7.2 7.2 0 0 1 15.82 5.89L17.64 4.23A9.6 9.6 0 0 1 19.77 6.36L18.11 8.18A7.2 7.2 0 0 1 19.02 10.38Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <!-- image viewer and annotation editor (annotate.js) -->
+    <symbol id="i-draw" viewBox="0 0 24 24"><path d="M4 18.5c2.2-3.3 4-5.2 5.4-5.2 2.1 0 .6 4.2 2.9 4.2 1.7 0 2.9-3.4 4.6-3.4 1 0 1.8.8 2.6 1.9"/><path d="M14.5 4.5l3 3-6.3 6.3-3.6.6.6-3.6z"/></symbol>
+    <symbol id="i-shape-line" viewBox="0 0 24 24"><path d="M5 19L19 5"/></symbol>
+    <symbol id="i-shape-arrow" viewBox="0 0 24 24"><path d="M5 19L19 5M11 5h8v8"/></symbol>
+    <symbol id="i-shape-rect" viewBox="0 0 24 24"><rect x="4.5" y="6" width="15" height="12" rx="1.5"/></symbol>
+    <symbol id="i-shape-ellipse" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="6.5"/></symbol>
+    <symbol id="i-shape-step" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M10.6 9.4l1.9-1.4v8.2"/></symbol>
+    <symbol id="i-redact" viewBox="0 0 24 24"><rect x="4" y="8.5" width="16" height="7" rx="1.5" fill="currentColor"/><path d="M4 5h9M4 19h12"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 6.5L5 10.5l4 4"/><path d="M5 10.5h9.5a4.5 4.5 0 0 1 0 9H11"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 6.5l4 4-4 4"/><path d="M19 10.5H9.5a4.5 4.5 0 0 0 0 9H13"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l1 12.2h9L17.5 7M10.3 10.5v5.5M13.7 10.5v5.5"/></symbol>
+    <symbol id="i-weight" viewBox="0 0 24 24"><path d="M5 7h14" stroke-width="1.4"/><path d="M5 12h14" stroke-width="2.6"/><path d="M5 17.5h14" stroke-width="4"/></symbol>
+  </svg>
+
+  <div id="app">
+    <aside id="sidebar">
+      <div class="brand">
+        <img src="/icon.png" alt="" class="brand-icon">
+        <div class="brand-name">comedy <span class="tag">HARNESS</span> <span class="tag offline" id="offline-badge" title="No internet connection. Local models still work." hidden>OFFLINE</span></div>
+        <button class="icon-btn only-mobile" id="close-sidebar" title="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+
+      <button class="new-btn" id="new-chat" title="New Conversation (Ctrl+N)"><svg class="ic"><use href="#i-plus"/></svg> New Conversation</button>
+
+      <nav class="side-nav">
+        <button id="open-automations"><svg class="ic"><use href="#i-clock"/></svg> Automations <span class="count" id="auto-count"></span></button>
+        <button id="open-customizations"><svg class="ic"><use href="#i-box"/></svg> Customizations</button>
+        <button id="open-memory"><svg class="ic"><use href="#i-bookmark"/></svg> Memory</button>
+      </nav>
+
+      <div class="search-wrap"><input id="search" type="search" placeholder="Search chats  ·  Ctrl K" autocomplete="off"></div>
+
+      <div class="side-scroll">
+        <div class="side-head" data-sec>
+          <span>Pinned Conversations</span>
+        </div>
+        <div id="pinned-list" data-t="Star ★ a chat to pin it here"></div>
+
+        <div class="side-head" data-sec>
+          <span>Projects</span>
+          <div class="head-actions">
+            <button class="icon-btn" id="proj-filter-btn" title="Filter projects"><svg class="ic"><use href="#i-filter"/></svg></button>
+            <button class="icon-btn" id="add-project-btn" title="Add Project folder"><svg class="ic"><use href="#i-plus"/></svg></button>
+          </div>
+        </div>
+        <div id="project-tree"></div>
+
+        <div class="side-head" data-sec>
+          <span>Conversations</span>
+          <div class="head-actions">
+            <button class="icon-btn" id="group-btn" title="Group conversations by date or folder"><svg class="ic"><use href="#i-layers"/></svg></button>
+            <button class="icon-btn" id="conv-new-btn" title="New conversation outside projects"><svg class="ic"><use href="#i-plus"/></svg></button>
+          </div>
+        </div>
+        <nav id="session-list" aria-label="Conversations"></nav>
+      </div>
+
+      <div class="sidebar-foot">
+        <div class="foot-row">
+          <button id="open-settings" style="flex:1" title="Settings"><svg class="ic"><use href="#i-sliders"/></svg> <span class="foot-label">Settings</span></button>
+          <button class="icon-btn" id="open-models" title="Local Ollama Models"><svg class="ic"><use href="#i-cpu"/></svg></button>
+          <button class="icon-btn" id="open-skills" title="Slash Skills"><svg class="ic"><use href="#i-zap"/></svg></button>
+          <button class="icon-btn" id="open-transfer" title="Import / Export Chats"><svg class="ic"><use href="#i-swap"/></svg></button>
+          <button class="icon-btn" id="open-cli" title="Open the terminal CLI (shares these chats)"><svg class="ic"><use href="#i-terminal"/></svg></button>
+        </div>
+        <div class="status" id="brand-sub"></div>
+      </div>
+    </aside>
+
+    <main id="main">
+      <header id="topbar">
+        <button class="icon-btn" id="open-sidebar" title="Toggle sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
+        <button class="icon-btn" id="nav-back" title="Previous conversation"><svg class="ic"><use href="#i-arrow-left"/></svg></button>
+        <button class="icon-btn" id="nav-fwd" title="Next conversation"><svg class="ic"><use href="#i-arrow-right"/></svg></button>
+        <button class="icon-btn" id="nav-search" title="Search conversations (Ctrl+K)"><svg class="ic"><use href="#i-search"/></svg></button>
+        <h1 id="chat-title" title="Click to rename">New Conversation</h1>
+        <div class="spacer"></div>
+        <div class="token-meter" id="token-meter" title="Context used"><div class="bar"><span id="token-fill"></span></div><small id="token-label">0</small><small id="compact-left"></small></div>
+        <button class="icon-btn" id="toggle-panel" title="Tasks, Artifacts, Subagents, Terminals, Files &amp; Browser"><svg class="ic"><use href="#i-check"/></svg><span class="aux-dot hidden" id="aux-dot"></span></button>
+      </header>
+
+      <div id="workarea">
+      <div id="chat-col">
+      <div id="content">
+        <section id="messages" aria-live="polite"></section>
+        <div class="jump-btns">
+          <button class="jump-btn" id="jump-first" title="Jump to the first message (Ctrl+Home)" aria-label="Jump to the first message"><svg class="ic"><use href="#i-to-top"/></svg></button>
+          <button class="jump-btn" id="jump-latest" title="Jump to the latest message (Ctrl+End)" aria-label="Jump to the latest message"><svg class="ic"><use href="#i-to-bottom"/></svg></button>
+        </div>
+      </div>
+
+      <footer id="composer-wrap">
+        <div id="slash-menu" class="menu slash hidden"></div>
+        <div class="composer">
+          <div class="composer-top">
+            <button class="ctx-btn" id="workspace-chip" data-pop title="Active Project / Folder"><svg class="ic"><use href="#i-folder"/></svg> <span id="workspace-label">Comedy Harness</span> <svg class="ic sm"><use href="#i-chev"/></svg></button>
+            <button class="ctx-btn" id="checkout-btn" data-pop title="Workspace checkout mode"><svg class="ic"><use href="#i-laptop"/></svg> <span id="checkout-label">Local Checkout</span> <svg class="ic sm"><use href="#i-chev"/></svg></button>
+            <button class="ctx-btn" id="mode-btn" data-pop title="Assistant mode"><svg class="ic"><use href="#i-compass"/></svg> <span id="mode-label">Agent</span> <svg class="ic sm"><use href="#i-chev"/></svg></button>
+          </div>
+          <div id="attachments" class="attach-row"></div>
+          <div class="input-wrap">
+            <div id="input-mirror" aria-hidden="true"></div>
+            <textarea id="input" rows="1" placeholder="Ask anything, paste a link, @ to mention, / for actions"></textarea>
+          </div>
+          <div class="composer-bar">
+            <div class="attach-picker">
+              <button class="round-btn" id="attach-btn" title="Add files, photos or a folder" aria-haspopup="menu" aria-expanded="false" aria-controls="attach-menu"><svg class="ic"><use href="#i-plus"/></svg></button>
+              <div class="menu up hidden" id="attach-menu" role="menu">
+                <button class="m-item" role="menuitem" data-attach="files"><svg class="ic mi-ico"><use href="#i-clip"/></svg><span>Add files or photos</span></button>
+                <button class="m-item" role="menuitem" data-attach="folder"><svg class="ic mi-ico"><use href="#i-folder"/></svg><span>Add folder</span></button>
+              </div>
+            </div>
+            <input type="file" id="file-input" multiple hidden>
+            <div class="model-picker">
+              <button class="ctx-btn" id="model-btn" title="Model and effort"><span id="model-label">Pick a model</span> <span id="effort-label" class="muted"></span> <svg class="ic sm"><use href="#i-chev"/></svg></button>
+              <div class="menu up hidden" id="model-menu"></div>
+            </div>
+            <div class="spacer"></div>
+            <button class="ctx-btn perm-near-chat" id="perm-btn" data-pop title="Permission & Safety Policy (always asks before downloading)"><svg class="ic"><use href="#i-shield"/></svg> <span id="perm-label">Auto-Read</span> <svg class="ic sm"><use href="#i-chev"/></svg></button>
+            <button class="send-btn" id="send-btn" title="Send (Enter)"><svg class="ic"><use href="#i-up"/></svg></button>
+          </div>
+        </div>
+        <div class="composer-hint" id="hint-text"></div>
+        <div class="composer-hint mono hidden" id="mod-status"></div>
+        <div id="starters"></div>
+      </footer>
+      </div><!-- /chat-col -->
+        <!-- Side panel: a full-height column beside the chat, so opening it narrows both the messages and the composer. -->
+        <aside id="side-panel" class="hidden">
+          <div class="panel-head">
+            <div class="aux-tabs" id="aux-tabs">
+              <button data-aux="todo" class="on" title="Tasks"><svg class="ic"><use href="#i-check"/></svg><span data-t="Tasks">Tasks</span></button>
+              <button data-aux="artifacts" title="Artifacts"><svg class="ic"><use href="#i-sparkles"/></svg><span data-t="Artifacts">Artifacts</span></button>
+              <button data-aux="subagents" title="Subagents"><svg class="ic"><use href="#i-cpu"/></svg><span data-t="Agents">Agents</span></button>
+              <button data-aux="tasks" title="Terminals & Background Tasks"><svg class="ic"><use href="#i-terminal"/></svg><span data-t="Terms">Terms</span></button>
+              <button data-aux="files" title="Files Changed"><svg class="ic"><use href="#i-file"/></svg><span data-t="Files">Files</span></button>
+              <button data-aux="browser" title="Interactive Browser"><svg class="ic"><use href="#i-globe"/></svg><span data-t="Browser">Browser</span></button>
+              <button data-aux="mods" title="Mods" class="hidden" id="aux-mods-tab"><svg class="ic"><use href="#i-layers"/></svg><span data-t="Mods">Mods</span></button>
+            </div>
+            <button class="icon-btn" id="close-panel" title="Close pane"><svg class="ic"><use href="#i-x"/></svg></button>
+          </div>
+          <div id="aux-body"></div>
+        </aside>
+      </div><!-- /workarea -->
+      <div id="drop-overlay" class="hidden"><div>Drop files to attach</div></div>
+    </main>
+  </div>
+
+  <div id="modal-backdrop" class="hidden"><div id="modal" role="dialog" aria-modal="true"></div></div>
+  <div id="toasts"></div>
+  <!-- Window buttons (desktop app only, see app.js). Each symbol is 12×12 screen pixels at 125% with one-pixel
+       lines on the pixel grid; the minimize line is two half-strength rows so it can sit exactly in the middle. -->
+  <div id="win-ctl" hidden>
+    <button data-win="min" data-tip="Minimize" aria-label="Minimize"><svg viewBox="0 0 12 12"><path d="M0 6h12" stroke-width="2" opacity=".62"/></svg></button>
+    <button data-win="max" data-tip="Maximize" aria-label="Maximize"><svg class="g-max" viewBox="0 0 12 12"><rect x=".5" y=".5" width="11" height="11" rx="1"/></svg><svg class="g-restore" viewBox="0 0 12 12"><rect x=".5" y="2.5" width="9" height="9" rx="1"/><path d="M2.5 .5h8a1 1 0 0 1 1 1v8"/></svg></button>
+    <button data-win="close" data-tip="Close" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M.5.5l11 11M11.5.5l-11 11"/></svg></button>
+  </div>
+
+  <script src="/vendor/richmd.js"></script>
+  <script src="/markdown.js"></script>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

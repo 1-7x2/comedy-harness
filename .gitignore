@@ -1,0 +1,14 @@
+# Your chats, settings (API keys) and logs: never in the repository
+data/
+# Build output and downloaded packages
+dist/
+node_modules/
+# Code index (rebuilt by `codegraph index`)
+.codegraph/
+# Local tool settings
+.claude/settings.local.json
+# OS clutter
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log

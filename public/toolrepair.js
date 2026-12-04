@@ -1,0 +1,455 @@
+// Tool call repair, shared by the app (app.js) and the terminal CLI (cli.js).
+//
+// What OpenCode does (mapped with Reverse Engineer Anything from OpenCode Desktop's opencode-cli.exe): a tool call
+// that names no tool, or whose arguments do not fit the tool, is not dropped and does not end the turn. It goes back
+// to the model as a clear, retryable error ("Tool 'x' not found. Available tools: ...", "Invalid parameters for tool
+// 'x': ..."), and the model fixes its own call. Comedy Harness does that too, and first repairs the common slips:
+// models trained on other harnesses call tools by those names (bash, read, write, edit, grep, ls) and with their
+// argument names (filePath, oldString, cmd), and small models send numbers or booleans as text.
+
+// Other harnesses' tool names -> Comedy Harness's tools.
+export const TOOL_ALIASES = {
+  bash: 'run_command', shell: 'run_command', sh: 'run_command', zsh: 'run_command', powershell: 'run_command', pwsh: 'run_command',
+  cmd: 'run_command', terminal: 'run_command', exec: 'run_command', execute: 'run_command', execute_command: 'run_command',
+  run: 'run_command', run_shell_command: 'run_command', run_terminal_cmd: 'run_command', run_in_terminal: 'run_command', command: 'run_command',
+  read: 'read_file', cat: 'read_file', view: 'read_file', open: 'read_file', open_file: 'read_file', view_file: 'read_file', get_file: 'read_file', readfile: 'read_file', file_read: 'read_file',
+  write: 'write_file', create_file: 'write_file', save_file: 'write_file', new_file: 'write_file', writefile: 'write_file', file_write: 'write_file', write_to_file: 'write_file',
+  edit: 'edit_file', str_replace: 'edit_file', str_replace_editor: 'edit_file', str_replace_based_edit_tool: 'edit_file', replace: 'edit_file',
+  replace_in_file: 'edit_file', search_replace: 'edit_file', update_file: 'edit_file', modify_file: 'edit_file', file_edit: 'edit_file', editfile: 'edit_file',
+  ls: 'list_dir', list: 'list_dir', dir: 'list_dir', list_files: 'list_dir', list_directory: 'list_dir', listdir: 'list_dir', glob: 'search_files',
+  grep: 'search_files', rg: 'search_files', search: 'search_files', find: 'search_files', find_files: 'search_files', search_code: 'search_files',
+  codebase_search: 'search_files', grep_search: 'search_files', file_search: 'search_files',
+  todo: 'todo_write', todowrite: 'todo_write', todo_list: 'todo_write', todos: 'todo_write', update_todos: 'todo_write', write_todos: 'todo_write', update_plan: 'todo_write',
+  question: 'ask_user', ask: 'ask_user', ask_question: 'ask_user', ask_followup_question: 'ask_user',
+  webfetch: 'web_fetch', fetch: 'web_fetch', fetch_url: 'web_fetch', browse: 'web_fetch', open_url: 'web_fetch',
+  websearch: 'web_search', google: 'web_search', search_web: 'web_search', internet_search: 'web_search',
+  skill: 'find_guide', use_skill: 'find_guide', load_skill: 'find_guide', guide: 'find_guide', get_guide: 'find_guide', load_guide: 'find_guide', search_guides: 'find_guide', find_skill: 'find_guide', read_skill: 'find_guide',
+  tool_search: 'find_tool', search_tools: 'find_tool', load_tool: 'find_tool', get_tool: 'find_tool', find_tools: 'find_tool', list_tools: 'find_tool',
+  replace_lines: 'edit_file', edit_lines: 'edit_file',
+  task: 'delegate_task', agent: 'delegate_task', subagent: 'delegate_task',
+  multiedit: 'multi_edit', patch: 'apply_patch', applypatch: 'apply_patch', package: 'package_app', ship: 'package_app',
+};
+// Other harnesses' argument names -> ours. Used only when the tool has the target and not the alias itself.
+export const ARG_ALIASES = {
+  file_path: 'path', filePath: 'path', filepath: 'path', file: 'path', filename: 'path', file_name: 'path', target_file: 'path',
+  absolute_path: 'path', relative_path: 'path', dir: 'path', directory: 'path', dir_path: 'path', folder: 'path',
+  oldString: 'old_string', old_str: 'old_string', old: 'old_string', old_text: 'old_string', search: 'old_string', find: 'old_string',
+  newString: 'new_string', new_str: 'new_string', new: 'new_string', new_text: 'new_string', replace: 'new_string', replacement: 'new_string',
+  replaceAll: 'replace_all', contents: 'content', text: 'content', data: 'content', body: 'content', code: 'content', file_text: 'content',
+  cmd: 'command', script: 'command', commandLine: 'command', command_line: 'command', shell_command: 'command',
+  query: 'pattern', regex: 'pattern', search_term: 'pattern', url_to_fetch: 'url', link: 'url', question_text: 'question',
+  name: 'query', skill: 'query', topic: 'query', tool: 'query', keywords: 'query',
+  startLine: 'start_line', line_start: 'start_line', from_line: 'start_line',
+  endLine: 'end_line', line_end: 'end_line', to_line: 'end_line',
+};
+
+const snake = (s) => String(s).replace(/^(functions|tools?)[.:]/i, '').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().replace(/[\s.-]+/g, '_').replace(/_tool$/, '');
+
+// tc: { id, name, args }. defs: the tools on offer, each { name, parameters } (a JSON schema). later: tools this
+// mode allows that are not loaded yet (found with find_tool). A call to one of those is not an error: it comes back
+// with `activate` set, the harness loads that tool for the chat, and the call runs.
+// Returns the call with a repaired name and arguments, plus `error` when it still cannot run: the error text goes back
+// to the model as that call's result.
+export function repairToolCall(tc, defs, later = []) {
+  const byName = new Map(defs.map((d) => [d.name, d]));
+  const lazy = new Map(later.filter((d) => !byName.has(d.name)).map((d) => [d.name, d]));
+  const known = (x) => byName.has(x) || lazy.has(x);
+  const available = () => [...byName.keys()].join(', ');
+  let name = String(tc?.name || '').trim();
+  if (!known(name)) {
+    const n = snake(name);
+    const pick = [n, TOOL_ALIASES[n], TOOL_ALIASES[n.replace(/_/g, '')]].find((x) => x && known(x));
+    if (pick) name = pick;
+  }
+  if (!known(name) && known(`rea_${snake(name)}`)) name = `rea_${snake(name)}`; // REA's own names (open_binary) are rea_open_binary here
+  if (!known(name)) name = mcpName(name, [...byName.keys(), ...lazy.keys()]) || name; // an MCP tool by its own name, or written mcp__server__tool
+  const activate = !byName.has(name) && lazy.has(name) ? name : undefined;
+  const def = byName.get(name) || lazy.get(name);
+  // Errors are one line with the exact call to make: small models act on a signature, not on an essay.
+  if (!def) return { ...tc, error: `Tool '${tc?.name || ''}' not found. Use one of: ${available()}${lazy.size ? `, ${[...lazy.keys()].join(', ')}` : ''}.` };
+  if (activate) tc = { ...tc, activate };
+  let raw = tc.args;
+  if (typeof raw === 'string') raw = { _raw: raw };
+  if (raw && typeof raw === 'object' && typeof raw._raw === 'string' && Object.keys(raw).length === 1) {
+    const fixed = parseLooseJson(raw._raw);
+    if (fixed && typeof fixed === 'object' && !Array.isArray(fixed)) raw = fixed;
+    else return { ...tc, name, error: `Invalid call: the arguments were not valid JSON. Expected: ${signature(def)}` };
+  }
+  const args = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : {};
+  const props = def.parameters?.properties || {};
+  // A model that wraps everything in one object ({"arguments": {...}} or {"input": {...}}) gets it unwrapped.
+  const wrapped = Object.keys(args).length === 1 && ['arguments', 'args', 'input', 'parameters', 'params'].includes(Object.keys(args)[0]) && !props[Object.keys(args)[0]];
+  if (wrapped) { const inner = args[Object.keys(args)[0]]; delete args[Object.keys(args)[0]]; Object.assign(args, typeof inner === 'string' ? (parseLooseJson(inner) || {}) : inner || {}); }
+  for (const k of Object.keys(args)) {
+    if (props[k]) continue;
+    const to = ARG_ALIASES[k] || ARG_ALIASES[snake(k)] || (props[snake(k)] ? snake(k) : null);
+    if (to && props[to] && args[to] === undefined) { args[to] = args[k]; delete args[k]; }
+  }
+  for (const [k, spec] of Object.entries(props)) {
+    const v = args[k];
+    if (v === undefined || v === null) continue;
+    args[k] = coerce(v, spec, k);
+  }
+  const missing = (def.parameters?.required || []).filter((k) => args[k] === undefined || args[k] === null || (args[k] === '' && k !== 'new_string' && k !== 'content'));
+  if (missing.length) return { ...tc, name, args, error: `Invalid call: ${name} needs ${missing.map((k) => `"${k}"`).join(' and ')}. Expected: ${signature(def)}` };
+  return { ...tc, name, args };
+}
+
+// The call as one line: edit_file(path, new_string, old_string?, replace_all?: boolean, start_line?: integer).
+export function signature(def) {
+  const props = def?.parameters?.properties || {};
+  const req = new Set(def?.parameters?.required || []);
+  const parts = Object.entries(props).sort(([a], [b]) => (req.has(b) ? 1 : 0) - (req.has(a) ? 1 : 0))
+    .map(([k, v]) => `${k}${req.has(k) ? '' : '?'}${v.type && v.type !== 'string' ? `: ${v.type}${v.type === 'array' && v.items?.type ? ` of ${v.items.type}` : ''}` : ''}${v.enum ? ` (${v.enum.join('|')})` : ''}`);
+  return `${def?.name || 'tool'}(${parts.join(', ')})`;
+}
+
+// One value made to fit its schema type: the slips small models make with types.
+function coerce(v, spec, key) {
+  const t = spec?.type;
+  if (t === 'string') {
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+    if (Array.isArray(v)) return v.every((x) => typeof x !== 'object' || x === null) ? v.join(key === 'command' ? ' ' : '\n') : JSON.stringify(v, null, 2); // content sent as a list of lines
+    if (v && typeof v === 'object') return JSON.stringify(v, null, 2); // package.json content sent as an object
+    if (typeof v === 'string' && ['path', 'url', 'folder', 'file'].includes(key)) return v.trim().replace(/^[`'"]+|[`'"]+$/g, ''); // `calc.js`, 'calc.js'
+    return v;
+  }
+  if (t === 'boolean') {
+    if (typeof v === 'string') return /^(true|yes|y|1|on)$/i.test(v.trim());
+    if (typeof v === 'number') return v !== 0;
+    return v;
+  }
+  if (t === 'integer' || t === 'number') {
+    if (typeof v === 'string') { const m = /-?\d+(\.\d+)?/.exec(v); if (m) return t === 'integer' ? Math.round(Number(m[0])) : Number(m[0]); }
+    if (Array.isArray(v) && typeof v[0] === 'number') return v[0];
+    return v;
+  }
+  if (t === 'array') {
+    if (Array.isArray(v)) return v.map((x) => (spec.items ? coerce(x, spec.items) : x));
+    if (typeof v === 'string') {
+      const p = parseLooseJson(v);
+      if (Array.isArray(p)) return p;
+      if (p && typeof p === 'object' && spec.items?.type === 'object') return [p];
+      if (spec.items?.type === 'object') return [v];
+      return v.split(/\s*[,\n]\s*/).map((x) => x.trim()).filter(Boolean); // "a.js, b.js" -> ["a.js", "b.js"]
+    }
+    if (v && typeof v === 'object') return [v]; // one edit sent without its list
+    return [v];
+  }
+  if (t === 'object' && typeof v === 'string') { const p = parseLooseJson(v); return p && typeof p === 'object' ? p : v; }
+  return v;
+}
+
+// ---------------------------------------------------------------- JSON repair
+// Broken JSON from a small model, repaired before it is parsed: code fences and text around the object, trailing
+// commas, comments, single quotes, unquoted keys, Python True/False/None, raw line breaks and tabs inside strings,
+// Windows paths with single backslashes (C:\Users), quotes inside strings that were not escaped, and closing quotes
+// and brackets left off at the end. Returns the parsed value, or null.
+export function parseLooseJson(text) {
+  if (text && typeof text === 'object') return text;
+  let s = String(text ?? '').trim();
+  if (!s) return null;
+  try { return JSON.parse(s); } catch { /* repair below */ }
+  s = s.replace(/^```[a-z]*\s*/i, '').replace(/\s*```\s*$/, '').replace(/<\/?tool_call>/g, '').trim();
+  const first = s.search(/[{[]/);
+  if (first > 0) s = s.slice(first);
+  const fixed = repairJsonText(s);
+  try { return JSON.parse(fixed); } catch { /* try cutting trailing junk */ }
+  let tries = 0;
+  for (let end = fixed.length - 1; end > 1 && tries < 40; end--) {
+    if (fixed[end] !== '}' && fixed[end] !== ']') continue;
+    tries++;
+    try { return JSON.parse(fixed.slice(0, end + 1)); } catch { /* keep looking */ }
+  }
+  return null;
+}
+export function repairJsonText(src) {
+  let out = '';
+  const stack = [];
+  let inStr = false; let q = '"';
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (inStr) {
+      if (c === '\\') {
+        const n = src[i + 1];
+        if (n === undefined) { out += '\\\\'; continue; }
+        if ('"\\/bfnrtu'.includes(n) && !(n === 'u' && !/^[0-9a-fA-F]{4}$/.test(src.slice(i + 2, i + 6)))) { out += c + n; i++; continue; }
+        if (n === "'" ) { out += "'"; i++; continue; }
+        out += '\\\\'; continue; // C:\Users -> C:\\Users
+      }
+      if (c === q) {
+        // A quote followed by something that cannot come after a string was meant as text: escape it.
+        let k = i + 1; while (k < src.length && /\s/.test(src[k])) k++;
+        const nx = src[k];
+        if (nx === undefined || nx === ',' || nx === '}' || nx === ']' || nx === ':') { out += '"'; inStr = false; continue; }
+        out += '\\"'; continue;
+      }
+      if (c === '"' && q === "'") { out += '\\"'; continue; }
+      if (c === '\n') { out += '\\n'; continue; }
+      if (c === '\r') { out += '\\r'; continue; }
+      if (c === '\t') { out += '\\t'; continue; }
+      out += c; continue;
+    }
+    if (c === '"' || c === "'") { inStr = true; q = c; out += '"'; continue; }
+    if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
+    if (c === '/' && src[i + 1] === '*') { const e = src.indexOf('*/', i + 2); i = e < 0 ? src.length : e + 1; continue; }
+    if (c === '{' || c === '[') { stack.push(c === '{' ? '}' : ']'); out += c; continue; }
+    if (c === '}' || c === ']') {
+      out = out.replace(/,\s*$/, ''); // trailing comma
+      while (stack.length && stack.at(-1) !== c) out += stack.pop(); // a bracket closed too early: close the inner ones
+      if (stack.length) stack.pop();
+      out += c; continue;
+    }
+    if (/[A-Za-z_$]/.test(c)) { // a bare word: a key without quotes, or True/False/None
+      let k = i; while (k < src.length && /[\w$-]/.test(src[k])) k++;
+      const word = src.slice(i, k);
+      let j = k; while (j < src.length && /\s/.test(src[j])) j++;
+      if (src[j] === ':' && stack.at(-1) === '}') out += JSON.stringify(word);
+      else out += { True: 'true', False: 'false', None: 'null', undefined: 'null', NaN: 'null' }[word] ?? word;
+      i = k - 1; continue;
+    }
+    out += c;
+  }
+  if (inStr) out += '"';
+  out = out.replace(/,\s*$/, '');
+  while (stack.length) out += stack.pop();
+  return out;
+}
+
+// A message that asks to see a page: a screenshot, or what a page or site looks like (a few languages).
+export const SHOT_WORDS = /(?<![\p{L}\p{N}])(screen ?shots?|screen ?caps?|screen ?grabs?|snapshots? of|capture (it|this|that|the (page|site|website|screen))|take a (picture|photo|pic) of|what (does )?(it|this|that|the (page|site|website)) looks? like|how (it|the (page|site|website)) looks?|tangkapan layar|ss-?in|ss (web|page|halaman|situs)|captura de pantalla|bildschirmfoto|capture d['’]écran|スクリーンショット|截图)(?![\p{L}\p{N}])/iu;
+// A message that says MCP (Model Context Protocol).
+const MCP_SAID = /(?<![\p{L}\p{N}])(?:MCP|model context protocol)(?![\p{L}\p{N}])/iu;
+// Messages about REA (Reverse Engineer Anything): its name, or what it is for.
+export const REA_WORDS = /\b(rea|reverse[- ]?engineer\w*|decompil\w*|disassembl\w*|ghidra|frida|\.asar|\.apk|\.ipa|\.dll|\.exe file|binary (file|analysis))\b/i;
+// Tools the user's own words clearly call for, loaded before the model starts (app and CLI), since small models seldom
+// go looking: gemma4:e4b ran "start this as a background task" with run_command and sat on it for 120 s instead of
+// finding manage_task. Everything else stays one find_tool away.
+export const TOOL_TRIGGERS = [
+  ['manage_task', /\b(background (task|process|job)s?|in the background|long[- ]running|keep (it|them) running|watch mode|daemon)\b/i],
+  ['apply_patch', /\b(patch|unified diff|\.diff|\.patch)\b/i],
+  ['multi_edit', /\b(rename|replace)\b[^.!?\n]{0,40}\b(everywhere|every (place|occurrence)|all (places|occurrences|uses))\b/i],
+  ['package_app', /\b(installer|setup\.exe|update\.bat|package (it|the app)|ship it)\b/i],
+  ['web_interact', /\b(click|fill( in| out)?|log ?in|sign ?in|submit|scroll)\b[^.!?\n]{0,40}\b(page|site|form|button|website|link)\b/i],
+  ['create_artifact', /\b(artifact|mermaid|flowchart|diagram|html (page|prototype|report|mockup))\b/i],
+  ['schedule_task', /\b(every (day|morning|evening|hour|week|\d+ ?min(ute)?s?)|on a schedule|recurring|daily at)\b/i],
+  ['remember', /\bremember (that|this|me|my)\b/i],
+  ['manage_mcp', MCP_SAID], // add, connect or list MCP servers
+  ['web_interact', SHOT_WORDS], // take a screenshot of a page
+  // REA (Reverse Engineer Anything): its documentation search and the usual first steps for an app or a file.
+  ...['rea_search_guidance', 'rea_inspect_desktop_application', 'rea_open_binary', 'rea_analyze_javascript_application'].map((n) => [n, REA_WORDS]),
+];
+
+// ---------------------------------------------------------------- REA tools
+// REA's tools as Comedy Harness offers them: rea_<name>, with descriptions and parameter notes shortened so a few
+// loaded tools fit a small model's context (REA still checks the complete input itself).
+const cut = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); if (t.length <= n) return t; const i = t.lastIndexOf('. ', n); return `${t.slice(0, i > n * 0.5 ? i + 1 : n).trim()}${i > n * 0.5 ? '' : '…'}`; };
+function slimSchema(sc, depth = 0) {
+  if (!sc || typeof sc !== 'object' || Array.isArray(sc)) return sc;
+  const out = {};
+  for (const [k, v] of Object.entries(sc)) {
+    if (k === '$schema' || (k === 'description' && depth === 0)) continue;
+    if (k === 'description') out[k] = cut(v, 160);
+    else if (k === 'properties' && v && typeof v === 'object') out[k] = Object.fromEntries(Object.entries(v).map(([p, s]) => [p, slimSchema(s, depth + 1)]));
+    else if (v && typeof v === 'object') out[k] = Array.isArray(v) ? v.map((x) => slimSchema(x, depth + 1)) : slimSchema(v, depth + 1);
+    else out[k] = v;
+  }
+  return out;
+}
+export function reaDefs(list) {
+  return (list || []).map((t) => ({
+    name: `rea_${t.name}`,
+    description: `REA: ${cut(t.description, 520)}`,
+    parameters: slimSchema(t.inputSchema && typeof t.inputSchema === 'object' ? { type: 'object', properties: {}, ...t.inputSchema } : { type: 'object', properties: {} }),
+    risky: !!t.risky,
+  }));
+}
+
+// ---------------------------------------------------------------- other MCP servers
+// A tool of an MCP server the user (or an AI) added: mcp_<server>_<tool>. Its name as the server's README writes it
+// (list_items, listItems), or the way other clients write it (mcp__pantry__list_items), finds it when only one
+// server has a tool by that name.
+export function mcpName(name, names) {
+  const n = snake(name).replace(/_+/g, '_');
+  if (names.includes(n)) return n;
+  const bare = n.replace(/^mcp_/, '');
+  const hits = names.filter((x) => x.startsWith('mcp_') && (x === `mcp_${bare}` || x.endsWith(`_${bare}`)));
+  return hits.length === 1 ? hits[0] : '';
+}
+// servers: what /api/mcp/tools answers. Each tool as the model sees it, its description saying which server it is from.
+export function mcpDefs(servers) {
+  return (servers || []).flatMap((sv) => (sv.toolDefs || []).map((t) => ({
+    name: t.name,
+    description: `${sv.name} (MCP server): ${cut(t.description || t.tool, 520)}`,
+    parameters: slimSchema(t.inputSchema && typeof t.inputSchema === 'object' ? { type: 'object', properties: {}, ...t.inputSchema } : { type: 'object', properties: {} }),
+    server: sv.name, tool: t.tool, readOnly: !!t.readOnly,
+  })));
+}
+// The tools to load before the model starts: every tool of a server the message names (or, when it names none but
+// says "MCP", of the only server there is), up to max each, the ones whose names share words with the message first.
+const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export function mcpWanted(text, servers, max = 4) {
+  const t = String(text || '');
+  if (!t || t.length > 4000) return [];
+  const live = (servers || []).filter((sv) => (sv.toolDefs || []).length);
+  const words = new Set(t.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2));
+  const says = (sv) => new RegExp(`(?<![\\p{L}\\p{N}])${escRe(sv.name).replace(/[-_\s]+/g, '[-_\\s]?')}(?![\\p{L}\\p{N}])`, 'iu').test(t);
+  let named = live.filter(says);
+  if (!named.length && live.length === 1 && MCP_SAID.test(t)) named = live;
+  const out = [];
+  for (const sv of named) {
+    const score = (d) => d.name.split('_').filter((p) => words.has(p)).length * 2 + String(d.description || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => words.has(w)).length * 0.1;
+    out.push(...[...sv.toolDefs].sort((a, b) => score(b) - score(a)).slice(0, max).map((d) => d.name));
+  }
+  return out.slice(0, max * 2);
+}
+
+// Gemma's own way of writing calls, a "tool_code" block: print(read_file(path="a.js")), list_dir(), read_file("a.js").
+// Taken only when every line of the reply is such a call to a known tool (or the block's markers), so an example in
+// a sentence never runs. A positional value only for a look-up's one text parameter, as for the bare calls below.
+// (gemma4:e4b's reviewer once answered with just such a block, and it was passed on as the problems it found.)
+const PY_MARK = /^(?:```\s*(?:tool_code|python|py)?|\$?\{?tool_code\}?|<\/?tool_code>)$/i;
+const PY_ARG = /^(?:(\w+)\s*=\s*)?("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|-?\d+(?:\.\d+)?|True|False|true|false|None|null)\s*(?:,|$)/;
+function pyValue(v) {
+  if (v[0] === '"') { try { return JSON.parse(v); } catch { return v.slice(1, -1); } }
+  if (v[0] === "'") return v.slice(1, -1).replace(/\\(['\\])/g, '$1');
+  if (/^(True|true)$/.test(v)) return true;
+  if (/^(False|false)$/.test(v)) return false;
+  if (/^(None|null)$/.test(v)) return null;
+  return Number(v);
+}
+function pythonCalls(text, defs, later, newId) {
+  const all = [...defs, ...later];
+  const calls = [];
+  for (const raw of text.split('\n').map((l) => l.trim()).filter(Boolean)) {
+    if (PY_MARK.test(raw)) continue;
+    const line = raw.replace(/;$/, '').replace(/^print\s*\((.*)\)$/, '$1').trim();
+    const m = /^([A-Za-z_]\w*)\s*\((.*)\)$/.exec(line);
+    if (!m) return null;
+    const probe = repairToolCall({ id: newId(), name: m[1], args: {} }, defs, later);
+    const def = all.find((d) => d.name === probe.name);
+    if (!def) return null;
+    const args = {}; const pos = [];
+    let rest = m[2].trim();
+    while (rest) {
+      const a = PY_ARG.exec(rest);
+      if (!a) return null;
+      if (a[1]) args[a[1]] = pyValue(a[2]); else pos.push(pyValue(a[2]));
+      rest = rest.slice(a[0].length).trim();
+    }
+    if (pos.length) {
+      const req = def.parameters?.required || [];
+      const key = req.length === 1 && def.parameters?.properties?.[req[0]]?.type === 'string' && ['query', 'path', 'url', 'pattern'].includes(req[0]) ? req[0] : null;
+      if (!key || pos.length > 1 || typeof pos[0] !== 'string' || key in args) return null;
+      args[key] = pos[0];
+    }
+    const call = repairToolCall({ id: newId(), name: def.name, args }, defs, later);
+    if (/^Tool '/.test(call.error || '')) return null;
+    calls.push(call);
+  }
+  return calls.length ? calls : null;
+}
+
+// Small local models often write a tool call as text instead of using the tool API: a JSON object
+// ({"name": "...", "arguments": {...}}, fenced or bare, maybe inside <tool_call> tags), or, for a tool with one text
+// parameter, just the tool's name and the value ("find_guide honest-testing", "read_file(calc.js)"). Both become
+// real calls. Returns { calls, text } (text: the reply with the calls taken out), or null when there are none.
+export function rescueTextCalls(content, defs, later = [], newId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`) {
+  const text = String(content || '');
+  const found = [];
+  let i = 0;
+  while ((i = text.indexOf('{', i)) >= 0) {
+    let depth = 0; let inStr = false; let end = -1;
+    for (let k = i; k < text.length; k++) {
+      const c = text[k];
+      if (inStr) { if (c === '\\') k++; else if (c === '"') inStr = false; continue; }
+      if (c === '"') inStr = true; else if (c === '{') depth++; else if (c === '}' && --depth === 0) { end = k; break; }
+    }
+    const cut = end < 0; // the model stopped before closing it: repair what is there (once, and only for a call)
+    if (cut) {
+      if (!/["']?(name|tool|function)["']?\s*:/.test(text.slice(i, i + 400))) break;
+      end = text.length - 1;
+    }
+    try {
+      const j = parseLooseJson(text.slice(i, end + 1));
+      if (!j || typeof j !== 'object') throw new Error('not json');
+      // The one-line signature the harness itself shows ("Call it with: list_dir({path?: string})"), written out:
+      // `list_dir{path: "src"}` or read_file({"path": "a.js"}). The name right before the braces is the tool, and
+      // the object is its arguments (even when one of them is called "name", as in package_app).
+      const lead = /([A-Za-z_][\w.]*)[ \t]*\(?[ \t]*$/.exec(text.slice(Math.max(0, i - 60), i));
+      const signed = lead ? repairToolCall({ id: newId(), name: lead[1], args: j }, defs, later) : null;
+      if (signed && !/^Tool '/.test(signed.error || '')) {
+        const close = /^[ \t]*\)/.exec(text.slice(end + 1))?.[0].length || 0;
+        found.push({ start: i - lead[0].length, end: end + 1 + close, call: signed }); i = end + 1; continue;
+      }
+      const name = j.name || j.function?.name || j.tool;
+      let args = j.arguments ?? j.parameters ?? j.function?.arguments ?? j.args ?? j.input ?? {};
+      if (typeof args === 'string') args = parseLooseJson(args) ?? { _raw: args };
+      const call = name ? repairToolCall({ id: newId(), name, args }, defs, later) : null;
+      if (call && !/^Tool '/.test(call.error || '')) { found.push({ start: i, end: end + 1, call }); i = end + 1; continue; }
+    } catch { /* not a tool call */ }
+    if (cut) break;
+    i++;
+  }
+  if (!found.length) {
+    const py = pythonCalls(text, defs, later, newId);
+    if (py) return { calls: py, text: '' };
+    // A command written out for run_command in backticks ("run_command `node main.js`", often inside a code block):
+    // the command is explicit, so it runs (the usual approval rules still apply). A sentence never does.
+    const cmd = /(?:^|\n)\s*(?:```\w*\s*\n\s*)?(?:run_command|bash|shell)\s*[:(]?\s*`([^`\n]{2,300})`/.exec(text);
+    if (cmd && [...defs, ...later].some((d) => d.name === 'run_command')) {
+      const call = repairToolCall({ id: newId(), name: 'run_command', args: { command: cmd[1].trim() } }, defs, later);
+      if (!call.error) return { calls: [call], text: text.slice(0, cmd.index).trim() };
+    }
+    // The whole reply is one bare call: name, then the value of its only required text parameter.
+    const m = /^\s*[`[]*\s*([A-Za-z_][\w.]*)\s*(?:\(\s*["'`]?([^"'`()\n\]]{1,300}?)["'`]?\s*\)|[:\s]\s*["'`]?([^"'`\n\],]{1,300}?)["'`]?)\s*[`\]]*\s*$/.exec(text); // also "[read_file utils.js]"
+    if (m) {
+      const all = [...defs, ...later];
+      const probe = repairToolCall({ id: newId(), name: m[1], args: {} }, defs, later);
+      const def = all.find((d) => d.name === probe.name);
+      const req = def?.parameters?.required || [];
+      const props = def?.parameters?.properties || {};
+      // Only look-ups: a bare "run_command start the server" must never run a sentence as a command.
+      const key = req.length === 1 && props[req[0]]?.type === 'string' && ['query', 'path', 'url', 'pattern'].includes(req[0]) ? req[0] : null;
+      const value = (m[2] ?? m[3] ?? '').trim();
+      if (def && key && value && (key === 'query' || key === 'pattern' || !/\s/.test(value))) {
+        const call = repairToolCall({ id: newId(), name: def.name, args: { [key]: value } }, defs, later);
+        if (!call.error) return { calls: [call], text: '' };
+      }
+    }
+    return null;
+  }
+  let out = text;
+  for (const f of [...found].reverse()) out = out.slice(0, f.start) + out.slice(f.end);
+  return { calls: found.map((f) => f.call), text: out.replace(/```(?:json)?\s*```/g, '').replace(/`[ \t]*`/g, '').replace(/<\/?tool_call>/g, '').trim() };
+}
+
+// OpenCode's "doom loop" guard: the same call failing twice in a row will fail a third time. key() names a call;
+// the harness keeps the last failure and answers an identical retry with this instead of running it again.
+export const callKey = (tc) => `${tc.name}:${JSON.stringify(tc.args || {})}`;
+export const repeatNote = (failure) => `SYSTEM: You called the identical command with identical arguments that previously failed. You must change your strategy or inspect the files first. It was not run again. The earlier error: ${String(failure).replace(/\s+/g, ' ').slice(0, 300)}`;
+// The same attempt in other words: the same old_string in the same file, the same command, the same path.
+// Two failures of one of these and the third is stopped, even when other arguments changed.
+export function failKey(tc) {
+  const a = tc.args || {};
+  if (['edit_file', 'multi_edit'].includes(tc.name) && a.path) return `${tc.name}:${a.path}:${a.old_string ?? JSON.stringify(a.edits || '').slice(0, 400)}`;
+  if (['run_command'].includes(tc.name)) return `run:${String(a.command || '').replace(/\s+/g, ' ').trim()}`;
+  if (['read_file', 'list_dir'].includes(tc.name)) return `${tc.name}:${String(a.path || '.').replace(/\\/g, '/').replace(/^\.\//, '')}`;
+  return null;
+}
+export const sameAttemptNote = (tc, times, failure) => `SYSTEM: This is the same attempt that already failed ${times} times (${tc.name}${tc.args?.path ? ` on ${tc.args.path}` : ''}). It was not run again. ${tc.name === 'edit_file' ? 'Read the file with read_file and copy old_string exactly from it, or use start_line and end_line.' : tc.name === 'run_command' ? 'Read the error, fix its cause in the files first, or try a different command.' : 'Check the path with list_dir first.'} The last error: ${String(failure).replace(/\s+/g, ' ').slice(0, 240)}`;
+export const failStreakNote = (n) => `SYSTEM: The last ${n} tool calls failed. Stop guessing: inspect first (read_file the file involved, or list_dir the folder), then make one careful change.`;
+
+// DeepSeek Harness's repeat-tool reminder (dsh-repeat-tool-reminder): the same successful call made again in a row
+// gets a gentle reminder the second time; a read-only call repeated a third time is not run again (its result is
+// already above). holder keeps the last successful call; readOnly: the call changes nothing.
+// Returns null (first time), { note } (run it, with the note in front) or { skip, note } (do not run it).
+export function repeatSeen(holder, key, readOnly) {
+  const last = holder.lastOk;
+  if (!last || last.key !== key) { holder.lastOk = { key, count: 1 }; return null; }
+  last.count++;
+  if (readOnly && last.count >= 3) {
+    return { skip: true, note: `Repeated tool call: this exact call ran ${last.count - 1} times in a row already, with the same arguments (${key.slice(0, 160)}). It was not run again. Its result is above: use it, change the arguments, try a different step, or finish if you have what you need.` };
+  }
+  return { note: '(You made exactly this call again with the same arguments, and the last one worked. Use the result you already have; if the task is not done, take a different step or change the arguments.)' };
+}

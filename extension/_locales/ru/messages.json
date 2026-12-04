@@ -1,0 +1,28 @@
+{
+  "desc": {
+    "message": "Позволяет Comedy Harness читать вкладки этого браузера и действовать в них, когда вы разрешаете это в приложении."
+  },
+  "connected": {
+    "message": "Подключено к Comedy Harness."
+  },
+  "notConnected": {
+    "message": "Не подключено. В Comedy Harness откройте Настройки → Ваш браузер…, нажмите «Настроить» и перезапустите этот браузер."
+  },
+  "paused": {
+    "message": "Пауза: Comedy Harness не может использовать этот браузер."
+  },
+  "pause": {
+    "message": "Пауза"
+  },
+  "resume": {
+    "message": "Продолжить"
+  },
+  "last": {
+    "message": "Последний запрос: $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  }
+}

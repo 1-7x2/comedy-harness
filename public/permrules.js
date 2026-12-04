@@ -1,0 +1,94 @@
+// Permission rules: one line each, "deny|ask|allow Tool(pattern)", for the app, the server and the CLI alike.
+//   deny read_file(**/.env)          never read a .env file, anywhere
+//   deny edit_file(src/legacy/**)    never change that folder
+//   ask run_command(git push*)       always ask before a push, even in Turbo
+//   allow run_command(npm test)      run the tests without asking
+//   deny web_fetch(domain:example.com)
+//   ask mcp_github_*                 every tool of the "github" MCP server asks
+// The tool name may use * (rea_*, mcp_github_*). Without (pattern) the rule covers every call of that tool. What the
+// pattern is checked against depends on the tool: the command for run_command and manage_task, the path for file
+// tools (relative to the working folder, or a full path), the address for web tools, the query for web_search.
+// When several rules match, deny wins over ask, and ask over allow. Downloads still ask (the Download Guard), and an
+// allow rule never lifts the Sandbox or the denylist.
+
+const FILE_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'look_at_image', 'read_image_text', 'detect_palette', 'package_app']);
+const RULE_RE = /^\s*(deny|ask|allow)\s+([A-Za-z0-9_*]+)\s*(?:\((.*)\))?\s*$/i;
+
+// "deny read_file(**/.env)" -> { decision: 'deny', tool: 'read_file', pattern: '**/.env', rule: 'read_file(**/.env)' }
+export function parseRule(line) {
+  const m = RULE_RE.exec(String(line || ''));
+  if (!m) return null;
+  const pattern = m[3] == null ? '' : m[3].trim();
+  return { decision: m[1].toLowerCase(), tool: m[2], pattern, rule: pattern ? `${m[2]}(${pattern})` : m[2] };
+}
+export function parseRules(list) {
+  return (Array.isArray(list) ? list : String(list || '').split(/\r?\n/)).map((x) => (typeof x === 'string' ? parseRule(x) : x?.tool ? x : parseRule(`${x?.decision || ''} ${x?.rule || ''}`))).filter(Boolean);
+}
+// The lines that are not rules, for the settings form to point out.
+export const badRuleLines = (text) => String(text || '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && !parseRule(l));
+
+const escRe = (s) => s.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+// A glob for paths: ** any folders, * anything but a slash, ? one character. A pattern without a slash matches the
+// name in any folder ("*.pem", ".env").
+function globRe(glob) {
+  let g = String(glob).replace(/\\/g, '/').replace(/^\.\//, '');
+  const anyFolder = !g.includes('/');
+  let out = '';
+  for (let i = 0; i < g.length; i++) {
+    const c = g[i];
+    if (c === '*' && g[i + 1] === '*') {
+      i++;
+      if (g[i + 1] === '/') { out += '(?:.*/)?'; i++; } else out += '.*';
+    }
+    else if (c === '*') out += '[^/]*';
+    else if (c === '?') out += '[^/]';
+    else out += escRe(c);
+  }
+  return new RegExp(`${anyFolder ? '(^|/)' : '^'}${out}$`, 'i');
+}
+const toolRe = (name) => new RegExp(`^${escRe(name).replace(/\*/g, '.*')}$`, 'i');
+const norm = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
+
+// What a call's pattern is checked against: [values]. (More than one: apply_patch touches several files.)
+function subjects(toolName, args = {}, ws = '') {
+  if (toolName === 'run_command' || toolName === 'manage_task') return [String(args.command || '')];
+  if (toolName === 'web_fetch' || toolName === 'web_interact') return [String(args.url || '')];
+  if (toolName === 'web_search') return [String(args.query || '')];
+  const rel = (p) => {
+    const full = norm(p);
+    const root = norm(ws).toLowerCase();
+    return root && full.toLowerCase().startsWith(`${root}/`) ? full.slice(root.length + 1) : full;
+  };
+  if (FILE_TOOLS.has(toolName)) return [rel(args.path || args.folder || args.image || '.')];
+  if (toolName === 'apply_patch') return [...String(args.patch || '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\+\+\+ (?:b\/)?(.+)$/gm)].map((m) => rel((m[1] || m[2]).trim()));
+  return [''];
+}
+function patternHits(toolName, pattern, value) {
+  if (!pattern) return true;
+  if (toolName === 'run_command' || toolName === 'manage_task') {
+    const cmd = value.trim().toLowerCase();
+    const p = pattern.replace(/:\*$/, '*').toLowerCase();
+    return new RegExp(`^${escRe(p).replace(/\*/g, '.*')}$`, 's').test(cmd) || (!p.includes('*') && cmd === p);
+  }
+  if (toolName === 'web_fetch' || toolName === 'web_interact') {
+    let host = '';
+    try { host = new URL(/^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`).hostname.toLowerCase(); } catch { /* not an address */ }
+    const d = /^domain:(.+)$/i.exec(pattern);
+    if (d) { const want = d[1].trim().toLowerCase().replace(/^\*\./, ''); return !!host && (host === want || host.endsWith(`.${want}`)); }
+    return new RegExp(`^${escRe(pattern).replace(/\*/g, '.*')}$`, 'i').test(value);
+  }
+  if (toolName === 'web_search') return new RegExp(escRe(pattern).replace(/\*/g, '.*'), 'i').test(value);
+  return globRe(pattern).test(norm(value));
+}
+const RANK = { deny: 3, ask: 2, allow: 1 };
+// The strongest rule that matches this call, or null.
+export function matchRule(rules, toolName, args, ws) {
+  let best = null;
+  for (const r of parseRules(rules)) {
+    if (!toolRe(r.tool).test(toolName)) continue;
+    const vals = subjects(toolName, args, ws);
+    if (!vals.some((v) => patternHits(toolName, r.pattern, v))) continue;
+    if (!best || RANK[r.decision] > RANK[best.decision]) best = r;
+  }
+  return best;
+}

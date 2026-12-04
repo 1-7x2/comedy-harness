@@ -1,0 +1,272 @@
+// Studio tools, browser side: what the model is told about each tool, spotting when a message calls for one
+// (small local models rarely call tools themselves), and drawing the result cards. Colour palettes, text in images and
+// the built-in vision are worked out on the server (lib/vision/, ported from EveryInk).
+// The tools have no buttons anywhere in the app on purpose: they belong to the AI.
+import { CALC_TOOL_DESCRIPTION } from './calc.js'; // (relative: the CLI imports this file too)
+import { noteCard } from './notes.js';
+import { detectLang, isStopword, LANG_NAMES } from './plugins/lang.js';
+import { intentLang } from './plugins/intents.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ic = (n, cls = '') => `<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`;
+
+// ------------------------------------------------------------------ tool definitions
+export const STUDIO_READ = ['roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text'];
+export const STUDIO_MAKE = ['create_presentation', 'create_document', 'create_spreadsheet'];
+export const STUDIO_TOOLS = new Set([...STUDIO_READ, ...STUDIO_MAKE]);
+// Built-in vision: offered to every model, local ones too (it is how a model that can't see looks at a picture file or
+// zooms in), loaded on demand like the other extras.
+export const VISION_TOOLS = ['look_at_image'];
+const LANG_PARAM = 'The language all the text is written in, as a code: en, id, es, pt, fr, de, ru, ja, ko, zh… Write it in the language the user wrote in, unless they asked for another.';
+export function studioToolDefs(guides = {}) {
+  return {
+    roll_dice: { description: 'Roll real dice (true randomness from the operating system). Always use this instead of inventing a roll. If the user did not say which die, ask them first (D4, D6, D8, D10, D12, D20 or D100) and roll only after they answer. Notation: d20, 2d6, 3d6+2, 4d6kh3 (keep highest 3), 2d20kl1 (keep lowest 1), d100.', parameters: { type: 'object', properties: { dice: { type: 'string', description: 'Dice notation, e.g. "2d6+3"' } }, required: ['dice'] } },
+    flip_coin: { description: 'Flip a real coin (true randomness). Always use this instead of inventing heads or tails.', parameters: { type: 'object', properties: { count: { type: 'integer', description: 'How many coins, default 1' } } } },
+    calculate: { description: CALC_TOOL_DESCRIPTION, parameters: { type: 'object', properties: { expression: { type: 'string', description: 'One expression or short math question, in English' } }, required: ['expression'] } },
+    detect_palette: { description: 'Find the color palette of images: the main colors as hex codes with their share, plus mood tags. Works on images attached to the chat (leave "image" out to scan them all) or on an image file path.', parameters: { type: 'object', properties: { image: { type: 'string', description: 'Attachment name or file path. Leave out to scan every attached image.' }, count: { type: 'integer', description: 'How many colors, 2 to 32 (default 8)' }, method: { type: 'string', enum: ['auto', 'dominant', 'exact'], description: 'dominant = main colors grouped, exact = the most used exact colors, auto (default) picks' } } } },
+    read_image_text: { description: 'Read the text written in an image (offline text recognition with a cascade of clean-up passes for small, pixel, handwritten and dark-mode text). Use it to copy text out of a screenshot, photo or scan exactly. Works on attached images (leave "image" out for all of them) or on an image file path.', parameters: { type: 'object', properties: { image: { type: 'string', description: 'Attachment name or file path. Leave out to read every attached image.' } } } },
+    look_at_image: { description: 'Built-in vision for when you cannot see an image: Comedy Harness measures it from its pixels and describes it in text (size, what kind of picture, background, main subject and where it is, areas and shapes, the text in it with positions, colors, a color map and an ASCII picture with pixel rulers). Not 100% accurate, and it cannot recognise what objects, people or animals are. Zoom in with region; read exact colors with points. Works on attached images (leave "image" out for the newest) or an image file path.', parameters: { type: 'object', properties: { image: { type: 'string', description: 'Attachment name or file path. Leave out for the newest attached image.' }, region: { type: 'string', description: 'Zoom in: "x,y,width,height" in pixels, or words like "top half", "bottom-right", "centre"' }, points: { type: 'string', description: 'Exact colors at points: "x,y; x,y" in pixels' }, show: { type: 'string', enum: ['summary', 'ascii', 'outlines', 'colors', 'text', 'all'], description: 'summary (default); ascii, outlines or colors for a bigger map; text for every line of text; all for everything' } } } },
+    create_presentation: { description: `Build a real PowerPoint file (.pptx, 16:9) and save it for the user. Write real, specific content; start with a "title" slide and end with "closing". Use charts, stats, tables and dashboards whenever there are numbers.\n${guides.layouts || ''}`, parameters: { type: 'object', properties: { deck: { type: 'object', description: 'The deck', properties: { title: { type: 'string' }, subtitle: { type: 'string' }, author: { type: 'string' }, theme: { type: 'string' }, language: { type: 'string', description: LANG_PARAM }, slides: { type: 'array', items: { type: 'object' }, description: 'Slides, each { layout, title, ...fields for that layout, notes }' } }, required: ['title', 'slides'] }, path: { type: 'string', description: 'Optional: where to save. Left out = Documents\\Comedy Harness.' } }, required: ['deck'] } },
+    create_document: { description: `Build a real Word file (.docx) and save it for the user. Write the full text, not an outline.\n${guides.doc || ''}`, parameters: { type: 'object', properties: { document: { type: 'object', properties: { title: { type: 'string' }, subtitle: { type: 'string' }, author: { type: 'string' }, type: { type: 'string' }, style: { type: 'string' }, cover: { type: 'boolean' }, toc: { type: 'boolean' }, to: { type: 'string' }, from: { type: 'string' }, subject: { type: 'string' }, language: { type: 'string', description: LANG_PARAM }, summary: { type: 'array', items: { type: 'string' } }, content: { type: 'string', description: 'The whole document as Markdown' } }, required: ['title', 'content'] }, path: { type: 'string', description: 'Optional: where to save. Left out = Documents\\Comedy Harness.' } }, required: ['document'] } },
+    create_spreadsheet: { description: `Build a real Excel file (.xlsx) with formatting, formulas and totals, and save it for the user.\n${guides.sheet || ''}`, parameters: { type: 'object', properties: { workbook: { type: 'object', properties: { title: { type: 'string' }, currency: { type: 'string', description: 'Currency symbol, default $' }, language: { type: 'string', description: LANG_PARAM }, sheets: { type: 'array', items: { type: 'object' } } }, required: ['title', 'sheets'] }, path: { type: 'string', description: 'Optional: where to save. Left out = Documents\\Comedy Harness.' } }, required: ['workbook'] } },
+  };
+}
+export const STUDIO_PROMPT = 'Built-in tools you should use instead of guessing: roll_dice and flip_coin for anything random (never invent a roll or a flip); calculate for any math (never work numbers out in your head; it reads English, so translate first if the user wrote in another language); read_image_text to read text in an image; detect_palette for the colors of an image; look_at_image to see an image when you cannot.';
+export const STUDIO_MAKE_PROMPT = 'When the user asks for a PowerPoint, Word or Excel file, build it with create_presentation, create_document or create_spreadsheet, then say where it was saved. Write the file in the language the user wrote in (or the one they ask for) and set its language. Never say a file was created unless a tool result says so. If a request leaves out what you need (no topic for a file, no image attached for a palette or for reading text, no die type for a roll), ask the user for it in one short question instead of guessing or calling the tool.';
+
+// ------------------------------------------------------------------ asking for what is missing, and answers given without the model
+export const DICE_TYPES = ['D4', 'D6', 'D8', 'D10', 'D12', 'D20', 'D100'];
+export const CANCEL = /^\s*(never ?mind|nvm|cancel|stop|forget (it|that)|no thanks?|nothing|skip( it)?)\b/i;
+// The die a short answer names ("D20", "a d8", "20", "2d6+1", "twenty sided"), or ''.
+export function diceAnswer(text, count = 1) {
+  const t = String(text || '').toLowerCase().trim();
+  if (t.length > 60) return '';
+  const m = t.match(/\b(\d{0,3})\s*d\s*(\d{1,5}|%)(?:\s*(kh|kl)\s*(\d+))?(?:\s*([+-])\s*(\d+))?(?![a-z])/);
+  if (m) return `${m[1] || count}d${m[2] === '%' ? 100 : m[2]}${m[3] ? `${m[3]}${m[4]}` : ''}${m[5] ? `${m[5]}${m[6]}` : ''}`;
+  const n = t.match(/^(?:a |an |the )?(\d{1,5}|four|six|eight|ten|twelve|twenty|hundred)(?:[\s-]*sided)?(?: one| die| dice)?[.!]?$/);
+  return n ? `${count}d${SIDE_WORDS[n[1]] || Number(n[1])}` : '';
+}
+const FILLER = /\b(can|could|would|will|you|u|please|pls|plz|i|we|me|us|my|our|need|want|like|to|a|an|the|some|new|make|create|build|generate|prepare|design|write|draft|produce|put together|give|do|get|for|about|on|of|in|into|as|with|and|it|one|file|files|doc|docs|document|documents|word|ms|microsoft|docx|presentations?|slides?|slide ?decks?|deck|power ?point|pptx|ppt|pitch|slideshow|spreadsheets?|excel|xlsx|workbook|sheet|quick|simple|nice|good|formal|professional|short|long|now|thanks?|thx|hey|hi|hello|ok|okay|report|letter|memo|essay|proposal|article|tracker)\b/gi;
+// What an Office request is actually about, with the request words taken out. '' means the user never said.
+export const officeTopic = (text) => String(text || '').replace(FILLER, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export const OFFICE_NAME = { pptx: 'presentation', docx: 'document', xlsx: 'spreadsheet' };
+
+// ------------------------------------------------------------------ the language an Office file is written in
+// One the user names ("in English", "dalam bahasa Inggris", "auf Deutsch", "日本語で") wins; the earliest named one when
+// there are several ("in Indonesian, not in English"). Names after "bahasa" need a word before them ("dalam bahasa
+// Inggris"), so a deck about the English language ("presentasi tentang bahasa Inggris") is not taken for one.
+const LANG_ASK = [
+  ['en', /\b(?:in|into|to)\s+english\b|(?:dalam|pakai|pake|menggunakan|ke|versi)\s+bahasa\s+inggris|berbahasa\s+inggris|(?:en|al)\s+inglés|en\s+anglais|auf\s+englisch|(?:em|para\s+o)\s+inglês|на\s+английском|по-английски|英語で|영어로|用英文|用英语|英文版/iu],
+  ['id', /\b(?:in|into|to)\s+(?:indonesian|bahasa(?:\s+indonesia)?)\b|(?:dalam|pakai|pake|menggunakan|ke|versi)\s+bahasa\s+indonesia|berbahasa\s+indonesia|(?:en|al)\s+indonesio|en\s+indonésien|auf\s+indonesisch|(?:em|para\s+o)\s+indonésio|на\s+индонезийском|インドネシア語で|인도네시아어로|用印尼语/iu],
+  ['es', /\b(?:in|into|to)\s+spanish\b|(?:en|al)\s+(?:español|castellano)|(?:dalam|pakai|pake|ke)\s+bahasa\s+spanyol|en\s+espagnol|auf\s+spanisch|(?:em|para\s+o)\s+espanhol|на\s+испанском|по-испански|スペイン語で|스페인어로|用西班牙语/iu],
+  ['pt', /\b(?:in|into|to)\s+portuguese\b|(?:em|para\s+o)\s+português|(?:en|al)\s+portugués|(?:dalam|pakai|pake|ke)\s+bahasa\s+portugis|en\s+portugais|auf\s+portugiesisch|на\s+португальском|ポルトガル語で|포르투갈어로|用葡萄牙语/iu],
+  ['fr', /\b(?:in|into|to)\s+french\b|en\s+français|(?:dalam|pakai|pake|ke)\s+bahasa\s+prancis|(?:en|al)\s+francés|auf\s+französisch|(?:em|para\s+o)\s+francês|на\s+французском|по-французски|フランス語で|프랑스어로|用法语/iu],
+  ['de', /\b(?:in|into|to)\s+german\b|auf\s+deutsch|(?:dalam|pakai|pake|ke)\s+bahasa\s+jerman|(?:en|al)\s+alemán|en\s+allemand|(?:em|para\s+o)\s+alemão|на\s+немецком|по-немецки|ドイツ語で|독일어로|用德语/iu],
+  ['ru', /\b(?:in|into|to)\s+russian\b|на\s+русском|по-русски|(?:dalam|pakai|pake|ke)\s+bahasa\s+rusia|(?:en|al)\s+ruso|en\s+russe|auf\s+russisch|(?:em|para\s+o)\s+russo|ロシア語で|러시아어로|用俄语/iu],
+  ['ja', /\b(?:in|into|to)\s+japanese\b|日本語で|(?:dalam|pakai|pake|ke)\s+bahasa\s+jepang|(?:en|al)\s+japonés|en\s+japonais|auf\s+japanisch|(?:em|para\s+o)\s+japonês|на\s+японском|일본어로|用日语|用日文/iu],
+  ['ko', /\b(?:in|into|to)\s+korean\b|한국어로|(?:dalam|pakai|pake|ke)\s+bahasa\s+korea|(?:en|al)\s+coreano|en\s+coréen|auf\s+koreanisch|(?:em|para\s+o)\s+coreano|на\s+корейском|韓国語で|用韩语|用韩文/iu],
+  ['zh', /\b(?:in|into|to)\s+(?:chinese|mandarin)\b|用中文|用汉语|中文版|(?:dalam|pakai|pake|ke)\s+bahasa\s+(?:mandarin|cina|china|tionghoa)|(?:en|al)\s+chino|en\s+chinois|auf\s+chinesisch|(?:em|para\s+o)\s+chinês|на\s+китайском|中国語で|중국어로/iu],
+  ['it', /\b(?:in|into|to)\s+italian\b|in\s+italiano|(?:dalam|pakai|pake|ke)\s+bahasa\s+italia/iu],
+  ['nl', /\b(?:in|into|to)\s+dutch\b|in\s+het\s+nederlands|(?:dalam|pakai|pake|ke)\s+bahasa\s+belanda/iu],
+];
+export function askedLanguage(text) {
+  let best = null; let at = Infinity;
+  for (const [code, re] of LANG_ASK) { const m = re.exec(String(text || '')); if (m && m.index < at) { best = code; at = m.index; } }
+  return best;
+}
+// The language to write a file in: one the user names, else the one the request is written in, else fallback (the
+// language the app replies in for this turn).
+export function docLanguage(text, fallback = 'en') {
+  const asked = askedLanguage(text);
+  if (asked) return asked;
+  const t = String(text || '');
+  const found = intentLang(t) || detectLang(t); // intentLang knows short requests ("buat presentasi tentang keju")
+  if (found && found !== 'en') return found;
+  if ((t.toLowerCase().match(/[a-z']+/g) || []).some((w) => isStopword(w, 'en'))) return 'en';
+  const fb = String(fallback || 'en');
+  return fb === 'zh-CN' ? 'zh' : fb;
+}
+export const langName = (code) => LANG_NAMES[code] || LANG_NAMES[String(code).slice(0, 2)] || 'English';
+// The line that tells a model which language to write a file in.
+export function languageRule(code, kind) {
+  const keep = { pptx: 'the JSON keys and the layout, variant and theme values', docx: 'the JSON keys and the type and style values', xlsx: 'the JSON keys and the column type and total values' }[kind] || 'the JSON keys';
+  return `Language: write every piece of text (titles, subtitles, points, notes, labels${kind === 'xlsx' ? ', sheet names, column names, text cells' : ''}) in ${langName(code)}, even though these instructions are in English. Keep ${keep} exactly as shown, in English.`;
+}
+export const OFFICE_ASK = {
+  pptx: 'What should the presentation be about? Tell me the topic, and anything you want in it (audience, number of slides, key points).',
+  docx: 'What should the document be about? Tell me the topic and what kind it is (report, letter, memo, essay…), or paste the text you want turned into a document.',
+  xlsx: 'What should the spreadsheet track? Tell me what it is for (a budget, a schedule, an inventory…), or paste the data.',
+};
+const folderOf = (p) => String(p || '').replace(/[\\/][^\\/]*$/, '');
+// A short, exact reply for a finished tool result, so no model has to (mis)report it.
+export function studioReply(st) {
+  if (!st) return '';
+  if (st.kind === 'coin') return st.flips.length === 1 ? `**${st.outcome}.**` : `**${st.heads} heads, ${st.tails} tails** from ${st.flips.length} flips.`;
+  if (st.kind === 'dice') {
+    const kept = st.rolls.filter((_, i) => !st.dropped.includes(i));
+    const how = st.rolls.length === 1 && !st.modifier ? '' : ` (${kept.join(' + ')}${st.modifier ? ` ${st.modifier > 0 ? '+' : '−'} ${Math.abs(st.modifier)}` : ''}${st.dropped.length ? `, dropped ${st.dropped.map((i) => st.rolls[i]).join(', ')}` : ''})`;
+    const note = st.rolls.length === 1 && !st.modifier ? (st.total === st.sides ? ' The highest it goes.' : st.total === 1 ? ' The lowest it goes.' : '') : '';
+    return `You rolled **${st.total}** on ${st.expression}${how}.${note}`;
+  }
+  if (st.kind === 'calc') return `${st.input} = **${st.result}**`;
+  if (st.kind === 'palette') return `The main colors are ${st.colors.slice(0, 5).map((c) => `**${c.hex.toUpperCase()}** (${c.name.toLowerCase()}, ${Math.max(1, Math.round(c.share * 100))}%)`).join(', ')}. Overall it reads as ${st.tags.join(', ').toLowerCase()}. Click a color above to copy its code, or copy the whole palette as CSS, JSON or a GIMP palette.`;
+  if (st.kind === 'ocr') {
+    const ok = st.images.filter((x) => x.ok && x.text);
+    if (!ok.length) return 'I could not find any readable text in that image.';
+    return ok.map((x) => `${st.images.length > 1 ? `**${x.name}**\n\n` : ''}${x.text.split('\n').map((l) => `> ${l}`).join('\n')}`).join('\n\n');
+  }
+  // One sentence per kind of file, so every language can say it grammatically; the detail ("12 slides · Harvest") is translated piece by piece.
+  if (st.kind === 'file') return OFFICE_NAME[st.type] ? `Your ${OFFICE_NAME[st.type]} **${st.title || st.name}** is ready (${st.detail}). It is saved in \`${folderOf(st.path)}\`; use **Open** above to look at it. Tell me what to change and I will rebuild it.` : `Your file **${st.title || st.name}** is ready (${st.detail}). It is saved in \`${folderOf(st.path)}\`; use **Open** above to look at it. Tell me what to change and I will rebuild it.`;
+  if (st.kind === 'error') return `${st.title}: ${st.message}`;
+  return '';
+}
+const TOOL_LOOK = { roll_dice: ['dice', 'Dice roll'], flip_coin: ['coin', 'Coin flip'], calculate: ['calc', 'Calculator'], detect_palette: ['palette', 'Color palette'], read_image_text: ['text', 'Text in image'], look_at_image: ['eye', 'Built-in vision'], create_presentation: ['slides', 'Presentation'], create_document: ['file', 'Word document'], create_spreadsheet: ['table', 'Spreadsheet'],
+  note_create: ['note', 'New note'], note_append: ['note', 'Add to note'], note_link: ['note', 'Link notes'], note_read: ['note', 'Read note'], note_search: ['search', 'Search notes'], note_folders: ['folder', 'Vault folders'] };
+// A studio tool the model called, while it runs or when it failed: the same card as the results, not a raw tool row.
+export function studioToolCard(name, state, message) {
+  const [icon, label] = TOOL_LOOK[name] || ['sliders', name];
+  const sub = { run: 'working…', wait: 'needs your OK', bad: 'did not work', stop: 'not run' }[state] || '';
+  return `<div class="studio${state === 'bad' ? ' failed' : ''}"><div class="studio-head">${ic(icon)}<span>${esc(label)}</span><span class="studio-sub">${sub}</span></div>${message ? `<div class="studio-body muted">${esc(String(message).replace(/^Error:\s*/, ''))}</div>` : ''}</div>`;
+}
+export const STUDIO_RESULT_RULE = 'Comedy Harness already ran its built-in tools for the latest message; the results are attached to it. They are real and final: report a dice roll or coin flip exactly as given, give a calculated number exactly as given (you may explain the steps), and for a file that was built say that it is ready, what it contains in a few sentences, and where it was saved. Do not redo the work, do not print JSON, and do not change any result. If a result says something failed, say so plainly.';
+export const NO_FILES_RULE = 'You cannot create or save files in this chat. Never claim that you made, saved or attached a file. If the user wants a file, give the content in your reply.';
+
+// ------------------------------------------------------------------ spotting what a message asks for
+const ABOUT_CODE = /```|\b(code|function|script|program|class|python|javascript|java|c\+\+|c#|lua|rust|algorithm|simulator?|simulate|probabilit|chance|odds|expected value|how (do|does|to|can|would)|why|explain|what (is|are) (a|an|the)\b)/i;
+export function coinIntent(text) {
+  const t = String(text || '');
+  if (t.length > 160 || ABOUT_CODE.test(t)) return 0;
+  // (the verb after the coin too: "コインを投げて", "सिक्का उछालो" read as "coin を throw", "coin throw")
+  if (!/\b(flip|toss|throw)\b[^.?!]{0,20}\bcoins?\b|\bcoins?\b[^.?!]{0,12}\b(flip|toss|throw)\b|\bcoin ?(flip|toss)\b|\bheads or tails\b/i.test(t)) return 0;
+  const n = t.match(/\b(\d{1,3})\s+(?:coins?|times)\b/i)?.[1] || { two: 2, three: 3, four: 4, five: 5, ten: 10, twice: 2 }[(t.match(/\b(two|three|four|five|ten)\s+(?:coins?|times)\b|\b(twice)\b/i) || []).slice(1).find(Boolean)?.toLowerCase()];
+  return Math.min(Number(n) || 1, 100);
+}
+const NUM_WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const SIDE_WORDS = { four: 4, six: 6, eight: 8, ten: 10, twelve: 12, twenty: 20, hundred: 100 };
+// Dice notation for a message that asks for a roll, or '' when it doesn't.
+export function diceIntent(text) {
+  const t = String(text || '').toLowerCase();
+  if (t.length > 200 || ABOUT_CODE.test(t)) return '';
+  const notation = t.match(/\b(\d{0,3})d(\d{1,5}|%)(?:\s*(kh|kl)\s*(\d+))?(?:\s*([+-])\s*(\d+))?(?![a-z])/);
+  const asked = /\b(roll|throw|toss|cast)\b/.test(t);
+  if (notation && (asked || t.replace(notation[0], '').trim().length < 24)) {
+    let expr = `${notation[1] || 1}d${notation[2] === '%' ? 100 : notation[2]}`;
+    if (notation[3]) expr += `${notation[3]}${notation[4]}`;
+    else if (/\bdisadvantage\b/.test(t)) expr = `2d${notation[2]}kl1`;
+    else if (/\badvantage\b/.test(t)) expr = `2d${notation[2]}kh1`;
+    if (notation[5]) expr += `${notation[5]}${notation[6]}`;
+    return expr;
+  }
+  if (!asked || !/\b(dice|die)\b/.test(t)) return '';
+  const count = t.match(/\b(\d{1,3}|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:[a-z-]+\s+){0,2}(?:dice|die)\b/);
+  const sides = t.match(/\b(\d{1,5}|four|six|eight|ten|twelve|twenty|hundred)[\s-]*sided\b/);
+  const c = count ? (NUM_WORDS[count[1]] || Number(count[1]) || 1) : 1;
+  if (!sides) return `ask:${c}`; // no die type given: the user is asked which one
+  const sd = SIDE_WORDS[sides[1]] || Number(sides[1]);
+  return `${c}d${sd}`;
+}
+export const paletteIntent = (text) => /\b(colou?r palettes?|palettes?|dominant colou?rs?|main colou?rs?|(what|which) colou?rs?|colou?r scheme|hex (codes?|colou?rs?|values?)|(detect|extract|find|get|pull|identify|scan)\b[^.?!]{0,30}\bcolou?rs?)\b/i.test(String(text || ''));
+export const readTextIntent = (text) => /\b(ocr|transcribe|read (this|the|it|that|what)|what does (it|this|that|the [a-z ]{1,20}) say|what('s| is) written|text (in|on|from|of) (this|the|that|my)|extract (the )?text|copy (the )?text|image to text|type (this|it) out)\b/i.test(String(text || ''));
+const MAKE = /\b(make|create|build|generate|prepare|design|write|draft|produce|put together|need|want|give me|can you do|turn (this|it|that|these)|convert (this|it|that|these)|export)\b/i;
+const HOWTO = /\b(how (do|to|can|would|does)|what is|what's|formula for|vlookup|xlookup|pivot table|macro|vba|shortcut|keyboard|tips? for|difference between)\b/i;
+// 'pptx' | 'docx' | 'xlsx' | '' : does the message ask for an Office file to be made?
+export function officeIntent(text) {
+  const t = String(text || '');
+  if (!t || t.length > 6000 || !MAKE.test(t) || HOWTO.test(t.slice(0, 200))) return '';
+  if (/\b(presentations?|slide ?decks?|slides|power ?point|pptx|pitch deck|slideshow|deck)\b/i.test(t)) return 'pptx';
+  if (/\b(spreadsheets?|excel|xlsx|workbook|(budget|expense|sales|inventory|grade|attendance|time) ?sheet|tracker)\b/i.test(t) && !/\b(google sheets?|csv)\b/i.test(t)) return 'xlsx';
+  if (/\b(make|create|write|draft|build|generate|prepare|produce|need|want)\b[^.?!]{0,24}\b(documents?|docs?)\b|\bword (doc(ument)?s?|files?)\b|\bdocx\b|\b(as|in|into|to) (a |an )?(ms |microsoft )?word\b|\b(report|letter|memo|essay|proposal|resume|cv|article|handbook|manual)\b[^.?!]{0,40}\b(document|file|doc)\b|\b(document|doc)\b[^.?!]{0,30}\b(report|letter|memo|essay|proposal)\b/i.test(t)) return 'docx';
+  return '';
+}
+// Follow-ups to a file the harness just built ("add a slide about pricing", "make it shorter").
+export const reviseIntent = (text) => { const t = String(text || ''); return t.length < 600 && /\b(add|remove|delete|change|replace|edit|update|fix|redo|rewrite|shorten|shorter|longer|expand|more|fewer|less|another|rename|reorder|move|swap|make (it|them|this|that|the)|use (a |the )?(different|another|dark|light)|theme|slide \d+|sheet|column|row|section|paragraph|chart|table)\b/i.test(t) && !HOWTO.test(t.slice(0, 80)); };
+
+// ------------------------------------------------------------------ JSON the model writes for an Office file
+export function specPrompt(kind, guides, previous, lang = 'en') {
+  const base = previous
+    ? `Here is the current version as JSON. Apply the user's requested change and return the COMPLETE updated JSON (keep everything they did not ask to change):\n${JSON.stringify(previous).slice(0, 14000)}`
+    : 'Write real, specific, accurate content. For numbers, dates and names use only ones you are confident about or that are in the material given; otherwise keep it general rather than inventing exact figures.';
+  if (kind === 'pptx') return `You design presentations. Reply with ONE JSON object and nothing else:\n{"title": "...", "subtitle": "...", "theme": "", "slides": [ {"layout": "...", "title": "...", ...fields for that layout..., "notes": "1-2 sentences of speaker notes"} ]}\n${guides.layouts || ''}\nRules: first slide "title", last slide "closing". Unless the user asks for a number of slides, use 8 to 12. Pick a different, fitting layout for each slide; use chart, dashboard, stats, table or progress when there are numbers; never use "bullets" more than twice. Keep text short: titles under 9 words, points under 16 words.\n${base}\n${languageRule(lang, kind)}`;
+  if (kind === 'xlsx') return `You build spreadsheets. Reply with ONE JSON object and nothing else:\n{"title": "...", "currency": "$", "sheets": [ {"name": "...", "columns": [ {"name": "...", "type": "...", "formula": "", "total": ""} ], "rows": [[...], ...] } ]}\n${guides.sheet || ''}\nRules: 6 to 20 realistic rows per sheet unless the user gave the data (then use exactly their data). Use formula columns for anything that can be computed from other columns. Leave a formula column's cells as "" in rows.\n${base}\n${languageRule(lang, kind)}`;
+  return `You write documents. Reply with ONE JSON object and nothing else:\n{"title": "...", "subtitle": "...", "type": "report", "author": "", "summary": ["one or two sentences"], "content": "the whole document as Markdown"}\n${guides.doc || ''}\nRules: write the complete text in full sentences and paragraphs, with ## headings for sections. Use a table or a list where it really helps. Do not repeat the title inside content.\n${base}\n${languageRule(lang, kind)}`;
+}
+// The first complete JSON object in a model reply (it may be wrapped in thinking, prose or a code fence).
+export function extractJson(text) {
+  const s = String(text || '').replace(/<think>[\s\S]*?<\/think>/g, '');
+  for (let start = s.indexOf('{'); start >= 0; start = s.indexOf('{', start + 1)) {
+    let depth = 0; let inStr = false; let escNext = false;
+    for (let i = start; i < s.length; i++) {
+      const c = s[i];
+      if (inStr) { if (escNext) escNext = false; else if (c === '\\') escNext = true; else if (c === '"') inStr = false; continue; }
+      if (c === '"') inStr = true; else if (c === '{') depth++; else if (c === '}' && --depth === 0) {
+        try { const v = JSON.parse(s.slice(start, i + 1)); if (v && typeof v === 'object') return v; } catch { /* try the next opening brace */ }
+        break;
+      }
+    }
+  }
+  return null;
+}
+
+// ------------------------------------------------------------------ result cards
+const FILE_LOOK = { pptx: ['slides', 'PowerPoint'], docx: ['file', 'Word'], xlsx: ['table', 'Excel'] };
+export function studioCard(st) {
+  if (!st || !st.kind) return '';
+  if (String(st.kind).startsWith('note') || st.kind === 'vault-needed') return noteCard(st);
+  if (st.kind === 'project-folder') { // a build with no folder picked: the project's own folder (app.js autoProjectFolder)
+    const by = { you: 'the name you gave', model: 'named by the AI', request: 'named from your request' }[st.by] || '';
+    return `<div class="studio project-folder"><div class="studio-head">${ic('folder')}<span>New project folder: ${esc(st.name)}</span><span class="studio-sub">${esc(by)}</span></div>
+      <div class="studio-body"><p>No folder was picked, so the project goes in Comedy Harness’s Projects folder: ${esc(st.path)}</p>
+      <div class="vault-acts"><button class="btn small" data-reveal="${esc(st.path)}">Open in Explorer</button></div></div></div>`;
+  }
+  if (st.kind === 'dice') {
+    const faces = st.rolls.slice(0, 60).map((v, i) => `<span class="die${st.dropped.includes(i) ? ' drop' : v === st.sides ? ' top' : v === 1 ? ' low' : ''}"><span>${v}</span></span>`).join('');
+    return `<div class="studio dice"><div class="studio-head">${ic('dice')}<span>Rolled ${esc(st.expression)}</span><span class="studio-sub">true random</span></div>
+      <div class="studio-body"><div class="dice-row">${faces}${st.rolls.length > 60 ? `<span class="studio-sub">+${st.rolls.length - 60} more</span>` : ''}${st.modifier ? `<span class="die mod"><span>${st.modifier > 0 ? '+' : '−'}${Math.abs(st.modifier)}</span></span>` : ''}</div>
+      <div class="studio-total"><b>${st.total}</b><span>total${st.rolls.length > 1 || st.modifier ? ` · range ${st.min} to ${st.max}` : ''}</span></div></div></div>`;
+  }
+  if (st.kind === 'coin') {
+    const one = st.flips.length === 1;
+    return `<div class="studio coin"><div class="studio-head">${ic('coin')}<span>${one ? 'Coin flip' : `Flipped ${st.flips.length} coins`}</span><span class="studio-sub">true random</span></div>
+      <div class="studio-body"><div class="dice-row">${st.flips.map((f) => `<span class="coin-face${f === 'Heads' ? ' heads' : ''}"><span>${f[0]}</span></span>`).join('')}</div>
+      <div class="studio-total"><b>${one ? st.outcome : `${st.heads} heads`}</b>${one ? '' : `<span>${st.tails} tails</span>`}</div></div></div>`;
+  }
+  if (st.kind === 'calc') {
+    const steps = (st.steps || []).filter((x) => x && x !== `${st.input} = ${st.result}`);
+    return `<div class="studio calc"><div class="studio-head">${ic('calc')}<span>Calculated exactly</span><span class="studio-sub">${esc(st.type || 'math')}</span></div>
+      <div class="studio-body"><div class="calc-expr">${esc(st.input)}</div><div class="calc-res" data-copy="${esc(st.result)}" title="Click to copy">${esc(st.result)}</div>
+      ${steps.length ? `<details class="studio-more"><summary>How it was worked out</summary><ol>${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details>` : ''}</div></div>`;
+  }
+  if (st.kind === 'palette') {
+    return `<div class="studio palette"><div class="studio-head">${ic('palette')}<span>Color palette</span><span class="studio-sub">${st.count} image${st.count === 1 ? '' : 's'} · click a color to copy</span></div>
+      <div class="studio-body"><div class="pal-bar">${st.colors.map((c) => `<i style="background:${esc(c.hex)};flex:${Math.max(0.04, c.share).toFixed(3)}"></i>`).join('')}</div>
+      <div class="swatches">${st.colors.map((c) => `<button class="swatch" data-copy="${esc(c.hex)}" title="Copy ${esc(c.hex)}"><i style="background:${esc(c.hex)}"></i><b>${esc(c.hex.toUpperCase())}</b><span>${esc(c.name)} · ${Math.max(1, Math.round(c.share * 100))}%</span></button>`).join('')}</div>
+      ${st.tags?.length ? `<div class="pal-tags">${st.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+      ${st.formats ? `<details class="studio-more"><summary>Copy the palette as CSS, JSON or a GIMP palette</summary>${[['CSS variables', st.formats.css], ['JSON', st.formats.json], ['GIMP palette (.gpl)', st.formats.gpl]].map(([n, t]) => `<div class="pal-fmt"><span>${esc(n)}</span><pre data-copy="${esc(t)}" title="Click to copy">${esc(t)}</pre></div>`).join('')}</details>` : ''}
+      ${st.images?.length > 1 ? `<details class="studio-more"><summary>Each image</summary>${st.images.map((p) => `<div class="pal-img"><span class="notranslate">${esc(p.name)}</span><div class="pal-mini">${(p.colors || []).map((h) => `<i style="background:${esc(h)}" data-copy="${esc(h)}" title="${esc(h)}"></i>`).join('')}${p.error ? esc(p.error) : ''}</div></div>`).join('')}</details>` : ''}</div></div>`;
+  }
+  if (st.kind === 'ocr') {
+    const ok = st.images.filter((x) => x.ok && x.text);
+    return `<div class="studio ocr"><div class="studio-head">${ic('text')}<span>Read the text in ${st.images.length === 1 ? 'the image' : `${st.images.length} images`}</span><span class="studio-sub">${ok.length ? `${ok.reduce((a, x) => a + x.text.split(/\s+/).length, 0)} words` : 'no text found'}</span></div>
+      ${ok.length ? `<div class="studio-body">${st.images.map((x) => `<details class="studio-more"${st.images.length === 1 ? ' open' : ''}><summary>${esc(x.name)}${x.ok ? '' : ' (could not be read)'}</summary><pre data-copy="${esc(x.text)}" title="Click to copy">${esc(x.text || x.error || '(no text)')}</pre></details>`).join('')}</div>` : ''}</div>`;
+  }
+  if (st.kind === 'vision') {
+    const ok = st.images.filter((x) => !x.error);
+    return `<div class="studio vision"><div class="studio-head">${ic('eye')}<span>Built-in vision looked at ${st.images.length === 1 ? 'the image' : `${st.images.length} images`}</span><span class="studio-sub">not 100% accurate</span></div>
+      <div class="studio-body">${st.images.map((x) => x.error ? `<div class="muted">${esc(x.name)}: could not be opened (${esc(x.error)})</div>` : `<div class="vis-img"><b class="notranslate">${esc(x.name)}</b><span>${esc(x.summary || '')}${x.zone ? ` · zoomed on x ${x.zone.x}–${x.zone.x + x.zone.w}, y ${x.zone.y}–${x.zone.y + x.zone.h}` : ''}</span>
+        ${x.colors?.length ? `<div class="pal-bar">${x.colors.map((c) => `<i style="background:${esc(c.hex)};flex:${Math.max(0.04, c.share).toFixed(3)}" title="${esc(c.hex.toUpperCase())} ${esc(c.name)}" data-copy="${esc(c.hex)}"></i>`).join('')}</div>` : ''}
+        ${x.points?.length ? `<div class="vis-points">${x.points.map((p) => `<span data-copy="${esc(p.hex)}" title="Click to copy"><i style="background:${esc(p.hex)}"></i>(${p.x}, ${p.y}) ${esc(p.hex.toUpperCase())}</span>`).join('')}</div>` : ''}
+        ${x.text?.length ? `<details class="studio-more"><summary>Text it read (${x.text.length} line${x.text.length === 1 ? '' : 's'})</summary><pre data-copy="${esc(x.text.join('\n'))}" title="Click to copy">${esc(x.text.join('\n'))}</pre></details>` : ''}
+        ${x.ascii ? `<details class="studio-more"><summary>What the model gets as a picture</summary><pre class="vis-ascii">${esc(x.ascii)}</pre></details>` : ''}</div>`).join('')}
+      ${ok.length ? '' : '<div class="muted">Nothing could be looked at.</div>'}</div></div>`;
+  }
+  if (st.kind === 'file') {
+    const [icon, app] = FILE_LOOK[st.type] || ['file', 'File'];
+    return `<div class="studio made"><div class="made-row"><span class="made-ic">${ic(icon)}<i>${esc(String(st.type || '').toUpperCase())}</i></span>
+      <div class="made-text"><b class="notranslate">${esc(st.title || st.name)}</b><span>${esc(app)} · ${esc(st.detail || '')}</span><span class="made-path" title="${esc(st.path)}">${esc(st.path)}</span></div>
+      <div class="made-acts"><button class="btn small primary" data-made-open="${esc(st.path)}">Open</button><button class="btn small" data-made-show="${esc(st.path)}">Show in folder</button></div></div>
+      ${st.lines?.length ? `<details class="studio-more"><summary>${st.type === 'pptx' ? 'Slides' : st.type === 'xlsx' ? 'Sheets' : 'Sections'}</summary><ol class="notranslate">${st.lines.map((l) => `<li>${esc(String(l).replace(/^\d+\.\s*/, ''))}</li>`).join('')}</ol></details>` : ''}</div>`;
+  }
+  if (st.kind === 'error') return `<div class="studio failed"><div class="studio-head">${ic('alert')}<span>${esc(st.title || 'That did not work')}</span></div><div class="studio-body muted">${esc(st.message || '')}</div></div>`;
+  return '';
+}
+export const STUDIO_WORKING = { dice: ['Rolling', 'the dice'], coin: ['Flipping', 'a coin'], calc: ['Calculating', ''], palette: ['Scanning', 'colors in your images'], ocr: ['Reading', 'the text in your images'], vision: ['Looking', 'at your images'], pptx: ['Building', 'the presentation'], docx: ['Writing', 'the document'], xlsx: ['Building', 'the spreadsheet'] };

@@ -1,0 +1,538 @@
+// Smart Calculator: exact math for the AI, so it never has to guess a number.
+// English only (the model translates other languages before calling it). No dependencies; shared by the page and the CLI.
+// Exact fractions (BigInt) for + - * / and whole powers; floating point only where a function needs it.
+
+// ------------------------------------------------------------------ numbers: exact fractions or floats
+const gcdB = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; };
+const Q = (n, d = 1n) => { if (d === 0n) throw new Error('Division by zero'); if (d < 0n) { n = -n; d = -d; } const g = gcdB(n, d) || 1n; return { n: n / g, d: d / g }; };
+const isQ = (v) => typeof v === 'object';
+const toF = (v) => (isQ(v) ? (() => { const s = v.n < 0n ? -1 : 1; const n = v.n < 0n ? -v.n : v.n; const w = n / v.d; const r = n % v.d; return s * (Number(w) + Number(r) / Number(v.d)); })() : v);
+const tooBig = (v) => isQ(v) && (v.n.toString().length > 3000 || v.d.toString().length > 3000);
+const shrink = (v) => (tooBig(v) ? toF(v) : v);
+function parseNumber(s) {
+  const m = String(s).match(/^(\d*)(?:\.(\d+))?(?:e([+-]?\d+))?$/i);
+  if (!m) throw new Error(`Not a number: ${s}`);
+  const frac = m[2] || ''; const exp = Number(m[3] || 0) - frac.length;
+  if (Math.abs(exp) > 400) return Number(s);
+  const n = BigInt((m[1] || '0') + frac);
+  return exp >= 0 ? Q(n * 10n ** BigInt(exp)) : Q(n, 10n ** BigInt(-exp));
+}
+const fromF = (x) => { if (!Number.isFinite(x)) throw new Error(Number.isNaN(x) ? 'That is not defined (not a number)' : 'The result is too large'); return x; };
+const add = (a, b) => (isQ(a) && isQ(b) ? shrink(Q(a.n * b.d + b.n * a.d, a.d * b.d)) : fromF(toF(a) + toF(b)));
+const mul = (a, b) => (isQ(a) && isQ(b) ? shrink(Q(a.n * b.n, a.d * b.d)) : fromF(toF(a) * toF(b)));
+const neg = (a) => (isQ(a) ? Q(-a.n, a.d) : -a);
+const sub = (a, b) => add(a, neg(b));
+const isZero = (a) => (isQ(a) ? a.n === 0n : a === 0);
+const div = (a, b) => { if (isZero(b)) throw new Error('Division by zero is undefined'); return isQ(a) && isQ(b) ? shrink(Q(a.n * b.d, a.d * b.n)) : fromF(toF(a) / toF(b)); };
+const cmp = (a, b) => { const d = sub(a, b); return isQ(d) ? (d.n > 0n ? 1 : d.n < 0n ? -1 : 0) : Math.sign(d); };
+const isInt = (a) => (isQ(a) ? a.d === 1n : Number.isInteger(a));
+const ONE = Q(1n); const ZERO = Q(0n); const HUNDRED = Q(100n);
+// Whole k-th root of a BigInt when it has one.
+function rootB(n, k) {
+  if (n < 0n) return k % 2n === 1n ? (() => { const r = rootB(-n, k); return r == null ? null : -r; })() : null;
+  if (n < 2n) return n;
+  let x = BigInt(Math.round(Number(n) ** (1 / Number(k)))) || 1n;
+  if (n.toString().length > 300) { let lo = 0n; let hi = n; while (lo < hi) { const mid = (lo + hi + 1n) / 2n; if (mid ** k <= n) lo = mid; else hi = mid - 1n; } x = lo; }
+  for (const c of [x - 1n, x, x + 1n]) if (c >= 0n && c ** k === n) return c;
+  return null;
+}
+function pow(a, b) {
+  if (isQ(a) && isQ(b)) {
+    if (b.d === 1n) {
+      const e = b.n < 0n ? -b.n : b.n;
+      if (a.n === 0n && b.n < 0n) throw new Error('Division by zero is undefined');
+      const digits = Number(e) * Math.max(a.n.toString().length, a.d.toString().length);
+      if (e <= 100000n && digits <= 6000) { const r = Q(a.n ** e, a.d ** e); return b.n < 0n ? div(ONE, r) : r; }
+    } else if (b.d <= 12n && (b.n < 0n ? -b.n : b.n) <= 50n) {
+      const rn = rootB(a.n, b.d); const rd = rootB(a.d, b.d);
+      if (rn != null && rd != null) return pow(Q(rn, rd), Q(b.n));
+    }
+  }
+  const x = toF(a); const y = toF(b);
+  if (x < 0 && !Number.isInteger(y)) {
+    if (isQ(b) && b.d % 2n === 1n) return fromF(-((-x) ** y) * (b.n % 2n === 0n ? -1 : 1));
+    throw new Error('That has no real answer (an even root of a negative number)');
+  }
+  return fromF(x ** y);
+}
+function factorial(v) {
+  if (!isInt(v) || cmp(v, ZERO) < 0) { const x = toF(v); if (x < 0 && Number.isInteger(x)) throw new Error('Factorial is not defined for negative whole numbers'); return fromF(gamma(x + 1)); }
+  const n = isQ(v) ? v.n : BigInt(v);
+  if (n > 3000n) throw new Error('That factorial is too large to write out');
+  let r = 1n; for (let i = 2n; i <= n; i++) r *= i;
+  return Q(r);
+}
+function gamma(x) { // Lanczos
+  if (x < 0.5) return Math.PI / (Math.sin(Math.PI * x) * gamma(1 - x));
+  x -= 1; const g = 7; const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  let a = c[0]; const t = x + g + 0.5;
+  for (let i = 1; i < g + 2; i++) a += c[i] / (x + i);
+  return Math.sqrt(2 * Math.PI) * t ** (x + 0.5) * Math.exp(-t) * a;
+}
+const group = (digits) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+function fmtFloat(x) {
+  if (Object.is(x, -0)) x = 0;
+  const a = Math.abs(x);
+  if (a !== 0 && (a >= 1e15 || a < 1e-6)) return x.toExponential(10).replace(/\.?0+e/, 'e').replace('e+', 'e');
+  const s = String(Number(x.toPrecision(12)));
+  const [w, f] = s.split('.');
+  return (w.startsWith('-') ? '-' : '') + group(w.replace('-', '')) + (f ? `.${f}` : '');
+}
+// An exact fraction as text: whole number, finite decimal, or "a/b (about 0.333)".
+export function fmt(v) {
+  if (!isQ(v)) return fmtFloat(v);
+  const s = v.n < 0n ? '-' : ''; const n = v.n < 0n ? -v.n : v.n;
+  if (v.d === 1n) { const t = n.toString(); return t.length > 60 ? `${s}${t[0]}.${t.slice(1, 13)}e${t.length - 1} (${t.length} digits)` : s + group(t); }
+  let d = v.d; let twos = 0; let fives = 0;
+  while (d % 2n === 0n) { d /= 2n; twos++; }
+  while (d % 5n === 0n) { d /= 5n; fives++; }
+  const places = Math.max(twos, fives);
+  if (d === 1n && places <= 15) { const t = (n * 10n ** BigInt(places) / v.d).toString().padStart(places + 1, '0'); return `${s}${group(t.slice(0, -places))}.${t.slice(-places)}`; }
+  if (n.toString().length > 18 || v.d.toString().length > 18) return fmtFloat(toF(v));
+  return `${s}${group(n.toString())}/${group(v.d.toString())} (about ${fmtFloat(toF(v))})`;
+}
+
+// ------------------------------------------------------------------ polynomials (so "2x + 3 = 11" can be solved)
+const P = (c) => { const p = [c]; return p; };
+const trim = (p) => { while (p.length > 1 && isZero(p.at(-1))) p.pop(); return p; };
+const padd = (a, b) => trim(Array.from({ length: Math.max(a.length, b.length) }, (_, i) => add(a[i] ?? ZERO, b[i] ?? ZERO)));
+const pneg = (a) => a.map(neg);
+function pmul(a, b) {
+  if (a.length + b.length - 2 > 6) throw new Error('That equation is beyond what I can solve exactly');
+  const out = Array.from({ length: a.length + b.length - 1 }, () => ZERO);
+  a.forEach((x, i) => b.forEach((y, j) => { out[i + j] = add(out[i + j], mul(x, y)); }));
+  return trim(out);
+}
+const konst = (p, what = 'that') => { if (p.length > 1) throw new Error(`Can't use the unknown inside ${what}`); return p[0]; };
+
+// ------------------------------------------------------------------ functions and constants
+const rad = (ctx, x) => (ctx.degrees ? (toF(x) * Math.PI) / 180 : toF(x));
+const deg = (ctx, x) => (ctx.degrees ? (x * 180) / Math.PI : x);
+const clean = (x) => { const r = Math.round(x * 1e12) / 1e12; return Math.abs(x - r) < 1e-13 ? r : x; };
+const intArg = (v, name) => { if (!isInt(v)) throw new Error(`${name} needs whole numbers`); return isQ(v) ? v.n : BigInt(v); };
+const FUNCS = {
+  sqrt: (c, x) => pow(x, Q(1n, 2n)), cbrt: (c, x) => pow(x, Q(1n, 3n)), root: (c, x, n = Q(2n)) => pow(x, div(ONE, n)),
+  abs: (c, x) => (cmp(x, ZERO) < 0 ? neg(x) : x),
+  sin: (c, x) => clean(Math.sin(rad(c, x))), cos: (c, x) => clean(Math.cos(rad(c, x))),
+  tan: (c, x) => { const r = rad(c, x); if (Math.abs(Math.cos(r)) < 1e-15) throw new Error('tan is undefined at that angle'); return clean(Math.tan(r)); },
+  asin: (c, x) => clean(deg(c, Math.asin(toF(x)))), acos: (c, x) => clean(deg(c, Math.acos(toF(x)))), atan: (c, x) => clean(deg(c, Math.atan(toF(x)))),
+  sinh: (c, x) => Math.sinh(toF(x)), cosh: (c, x) => Math.cosh(toF(x)), tanh: (c, x) => Math.tanh(toF(x)),
+  ln: (c, x) => { if (cmp(x, ZERO) <= 0) throw new Error('ln needs a positive number'); return clean(Math.log(toF(x))); },
+  log: (c, x, b) => { if (cmp(x, ZERO) <= 0) throw new Error('log needs a positive number'); return clean(b ? Math.log(toF(x)) / Math.log(toF(b)) : Math.log10(toF(x))); },
+  log10: (c, x) => FUNCS.log(c, x), log2: (c, x) => FUNCS.log(c, x, Q(2n)),
+  exp: (c, x) => Math.exp(toF(x)),
+  floor: (c, x) => (isQ(x) ? Q(x.n / x.d - (x.n < 0n && x.n % x.d !== 0n ? 1n : 0n)) : Math.floor(x)),
+  ceil: (c, x) => neg(FUNCS.floor(c, neg(x))),
+  round: (c, x, places) => { const p = places ? Number(toF(places)) : 0; const k = pow(Q(10n), Q(BigInt(p))); const y = add(mul(x, k), Q(1n, 2n)); return div(FUNCS.floor(c, y), k); },
+  min: (c, ...xs) => xs.reduce((a, b) => (cmp(a, b) <= 0 ? a : b)), max: (c, ...xs) => xs.reduce((a, b) => (cmp(a, b) >= 0 ? a : b)),
+  gcd: (c, ...xs) => Q(xs.map((x) => intArg(x, 'gcd')).reduce(gcdB)),
+  lcm: (c, ...xs) => Q(xs.map((x) => intArg(x, 'lcm')).reduce((a, b) => (a === 0n || b === 0n ? 0n : (a < 0n ? -a : a) * (b < 0n ? -b : b) / gcdB(a, b)))),
+  mod: (c, a, b) => modulo(a, b),
+  ncr: (c, n, k) => { const N = intArg(n, 'Combinations'); const K = intArg(k, 'Combinations'); if (K < 0n || K > N) return ZERO; let r = 1n; for (let i = 1n; i <= K; i++) r = (r * (N - K + i)) / i; return Q(r); },
+  npr: (c, n, k) => { const N = intArg(n, 'Permutations'); const K = intArg(k, 'Permutations'); if (K < 0n || K > N) return ZERO; let r = 1n; for (let i = 0n; i < K; i++) r *= N - i; return Q(r); },
+  factorial: (c, x) => factorial(x),
+  mean: (c, ...xs) => div(xs.reduce(add), Q(BigInt(xs.length))), avg: (c, ...xs) => FUNCS.mean(c, ...xs), average: (c, ...xs) => FUNCS.mean(c, ...xs), sum: (c, ...xs) => xs.reduce(add),
+  median: (c, ...xs) => { const s = [...xs].sort(cmp); const m = s.length >> 1; return s.length % 2 ? s[m] : div(add(s[m - 1], s[m]), Q(2n)); },
+};
+function modulo(a, b) { if (isZero(b)) throw new Error('Division by zero is undefined'); const q = FUNCS.floor(null, div(a, b)); return sub(a, mul(b, q)); }
+const CONSTS = { pi: Math.PI, tau: 2 * Math.PI, e: Math.E, phi: (1 + Math.sqrt(5)) / 2 };
+
+// ------------------------------------------------------------------ parser
+function tokenize(src) {
+  const out = []; const re = /\s*(?:(\d+\.?\d*(?:e[+-]?\d+)?|\.\d+(?:e[+-]?\d+)?)|([a-z_]+\d*)|(\*\*|<=|>=|!=|==|[-+*/^%!(),=<>]))/gy;
+  let m; let last = 0;
+  while ((m = re.exec(src))) { last = re.lastIndex; out.push(m[1] ? { t: 'num', v: m[1] } : m[2] ? { t: 'id', v: m[2] } : { t: 'op', v: m[3] === '**' ? '^' : m[3] === '==' ? '=' : m[3] }); }
+  if (src.slice(last).trim()) throw new Error(`I can't read "${src.slice(last).trim().slice(0, 20)}"`);
+  return out;
+}
+function parse(src, ctx) {
+  const toks = tokenize(src); let i = 0;
+  const peek = () => toks[i]; const isOp = (v) => peek()?.t === 'op' && peek().v === v;
+  const eat = (v) => { if (!isOp(v)) throw new Error(`Expected "${v}"`); i++; };
+  const startsValue = () => { const t = peek(); return t && (t.t === 'num' || t.t === 'id' || (t.t === 'op' && t.v === '(')); };
+  function expr() {
+    let a = term();
+    while (isOp('+') || isOp('-')) {
+      const minus = toks[i++].v === '-'; const b = term();
+      // "200 + 15%" means 15% of 200 on top, the way people and pocket calculators mean it
+      if (b.pct && !a.pct) { a = pmul(a, padd(P(ONE), minus ? pneg(b) : b)); continue; }
+      const pct = a.pct && b.pct; a = padd(a, minus ? pneg(b) : b); if (pct) a.pct = true;
+    }
+    return a;
+  }
+  function term() {
+    let a = unary();
+    for (;;) {
+      if (isOp('*')) { i++; a = pmul(a, unary()); } else if (isOp('/')) { i++; const b = unary(); a = a.map((c) => div(c, konst(b, 'a divisor'))); }
+      else if (peek()?.t === 'id' && peek().v === 'mod') { i++; a = P(modulo(konst(a, 'mod'), konst(unary(), 'mod'))); }
+      else if (peek()?.t === 'id' && peek().v === 'of') { i++; a = pmul(a, unary()); }
+      else if (startsValue() && !(peek().t === 'num' && toks[i - 1]?.t === 'num')) a = pmul(a, power()); // 2(3+4), 2pi, 3x
+      else return a;
+    }
+  }
+  function unary() { if (isOp('-')) { i++; return pneg(unary()); } if (isOp('+')) { i++; return unary(); } return power(); }
+  function power() {
+    const base = postfix();
+    if (!isOp('^')) return base;
+    i++; const e = konst(unary(), 'an exponent');
+    if (base.length === 1) return P(pow(base[0], e));
+    if (!isInt(e) || cmp(e, ZERO) < 0 || cmp(e, Q(6n)) > 0) throw new Error('That equation is beyond what I can solve exactly');
+    let r = P(ONE); for (let k = 0; k < Number(toF(e)); k++) r = pmul(r, base);
+    return r;
+  }
+  function postfix() {
+    let v = primary();
+    for (;;) {
+      if (isOp('!') && !(toks[i + 1]?.t === 'op' && toks[i + 1].v === '=')) { i++; v = P(factorial(konst(v, 'a factorial'))); }
+      else if (isOp('%') && !startsValue2()) { i++; v = P(div(konst(v, 'a percentage'), HUNDRED)); v.pct = true; }
+      else if (isOp('%')) { i++; v = P(modulo(konst(v, 'mod'), konst(unary(), 'mod'))); }
+      else return v;
+    }
+  }
+  // After "%": a value right behind it means "mod" (10 % 3); otherwise it is a percent sign (10% of 50).
+  function startsValue2() { const t = toks[i + 1]; return t && (t.t === 'num' || (t.t === 'op' && t.v === '(')); }
+  function primary() {
+    const t = toks[i++];
+    if (!t) throw new Error('The expression is incomplete');
+    if (t.t === 'num') return P(parseNumber(t.v));
+    if (t.t === 'op' && t.v === '(') { const v = expr(); eat(')'); return v; }
+    if (t.t === 'id') {
+      if (FUNCS[t.v]) {
+        let args;
+        if (isOp('(')) { i++; args = []; if (!isOp(')')) { args.push(expr()); while (isOp(',')) { i++; args.push(expr()); } } eat(')'); }
+        else args = [unary()]; // "sqrt 16", "sin 30"
+        if (!args.length) throw new Error(`${t.v} needs a value`);
+        if (/^a?(sin|cos|tan)$/.test(t.v)) ctx.trig = true;
+        return P(FUNCS[t.v](ctx, ...args.map((a) => konst(a, t.v))));
+      }
+      if (t.v in CONSTS && !(t.v === 'e' && ctx.variable === 'e')) return P(CONSTS[t.v]);
+      if (/^[a-z]$/.test(t.v) && ctx.allowVar) { if (ctx.variable && ctx.variable !== t.v) throw new Error('I can only solve for one unknown at a time'); ctx.variable = t.v; return [ZERO, ONE]; }
+      throw new Error(`I don't know what "${t.v}" means here`);
+    }
+    throw new Error(`Unexpected "${t.v}"`);
+  }
+  const left = expr();
+  let rel = null; let right = null;
+  if (peek()?.t === 'op' && ['=', '<', '>', '<=', '>=', '!='].includes(peek().v)) { rel = toks[i++].v; right = expr(); }
+  if (i < toks.length) throw new Error(`Unexpected "${toks[i].v}"`);
+  return { left, rel, right };
+}
+
+// ------------------------------------------------------------------ English -> expression
+const SMALL = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const SCALES = { hundred: 100, thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12 };
+const NUM_WORD = new RegExp(`\\b(?:${[...Object.keys(SMALL), ...Object.keys(TENS)].join('|')})\\b(?:[\\s-]+(?:and\\s+)?(?:${[...Object.keys(SMALL), ...Object.keys(TENS), ...Object.keys(SCALES)].join('|')})\\b)*`, 'gi');
+function wordsToNumbers(text) {
+  let s = text.replace(NUM_WORD, (run) => {
+    let total = 0; let cur = 0;
+    for (const w of run.toLowerCase().split(/[\s-]+/)) {
+      if (w === 'and') continue;
+      if (w in SMALL) cur += SMALL[w]; else if (w in TENS) cur += TENS[w];
+      else if (w === 'hundred') cur = (cur || 1) * 100; else { total += (cur || 1) * SCALES[w]; cur = 0; }
+    }
+    return String(total + cur);
+  });
+  // "3 million", "2.5 billion", "5k"
+  s = s.replace(/(\d+(?:\.\d+)?)\s*(thousand|million|billion|trillion|hundred)\b/gi, (m, n, w) => String(Number(n) * SCALES[w.toLowerCase()]));
+  s = s.replace(/(\d+(?:\.\d+)?)k\b/gi, (m, n) => String(Number(n) * 1000));
+  return s.replace(/\ba dozen\b|\bdozen\b/gi, '12').replace(/\b(a|one) half\b/gi, '0.5').replace(/\b(a|one) quarter\b/gi, '0.25').replace(/\b(a|one) third\b/gi, '(1/3)');
+}
+const N = String.raw`(-?\d+(?:\.\d+)?)`; // a number, after normalizing
+function normalize(raw) {
+  let s = ` ${String(raw)} `.toLowerCase().replace(/[’‘]/g, "'").replace(/[“”]/g, '"');
+  s = s.replace(/[×⋅·∙✕]/g, '*').replace(/[÷∕]/g, '/').replace(/[−–—]/g, '-').replace(/²/g, '^2').replace(/³/g, '^3').replace(/π/g, ' pi ').replace(/√\s*\(/g, 'sqrt(').replace(/√\s*(\d+(?:\.\d+)?)/g, 'sqrt($1)').replace(/°/g, ' degrees ').replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/≠/g, '!=');
+  s = s.replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/(?:[$€£¥₹]|\brp\.?\s*|\busd\s*)(?=\d)/g, '');
+  s = wordsToNumbers(s);
+  s = s.replace(/(\d)\s*x\s*(?=\d)/g, '$1 * ').replace(/(\d)\s*:\s*(?=\d)/g, '$1 / ');
+  return s.replace(/\s+/g, ' ').trim();
+}
+const LEAD = /^(?:(?:hey|hi|ok|okay|so|please|pls|um|uh|well|and|also|then|now|quick question|quick)[,:]?\s+)*(?:can you |could you |would you |will you |i need to |i want to |help me |let's |lets )?(?:please )?(?:(?:tell me |show me |give me )?(?:what(?:'s| is| are| does| would| will)|whats|how much (?:is|are|does|would)|how many (?:is|are)?)|calculate|calc|compute|evaluate|work out|figure out|find|solve|simplify|determine|tell me|give me|do)\b[: ]*(?:the (?:value|result|answer) (?:of|to|for) )?(?:for me )?/;
+const TAIL = /(?:\s*(?:\?|=|equals?|equal to|is equal to|come to|comes to|make|makes)\s*\??)+$|\s*(?:please|pls|thanks|thank you|ty)\s*[.!?]*$|\.+$|(?<![\d)])!+$/;
+function strip(s) {
+  let t = s; let prev;
+  do { prev = t; t = t.replace(LEAD, '').replace(TAIL, '').trim(); } while (t !== prev);
+  return t.replace(/^(?:the )?(?:answer|result|value) (?:of|to|for) /, '').trim();
+}
+// Operator words -> symbols. Order matters: longer phrases first.
+function wordsToSymbols(text) {
+  let s = ` ${text} `;
+  const R = (re, to) => { s = s.replace(re, to); };
+  R(/\bthe\b/g, ' ');
+  R(new RegExp(String.raw`\bsubtract ${N} from ${N}`, 'g'), '($2 - $1)');
+  R(new RegExp(String.raw`\b(?:add|sum) ${N} (?:and|to|with|plus) ${N}`, 'g'), '($1 + $2)');
+  R(new RegExp(String.raw`\bmultiply ${N} (?:by|and|with|times) ${N}`, 'g'), '($1 * $2)');
+  R(new RegExp(String.raw`\bdivide ${N} (?:by|into|with) ${N}`, 'g'), '($1 / $2)');
+  R(/\b(?:sum|total) of ((?:-?\d+(?:\.\d+)?(?:\s*(?:,|and|\+|plus)\s*)+)+-?\d+(?:\.\d+)?)/g, (m, l) => `sum(${l.replace(/\s*(?:,\s*and|,|and|\+|plus)\s*/g, ', ')})`);
+  R(/\b(average|mean|median|avg) (?:of |for )?((?:-?\d+(?:\.\d+)?(?:\s*(?:,|and)\s*)+)+-?\d+(?:\.\d+)?)/g, (m, f, l) => `${f}(${l.replace(/\s*(?:,\s*and|,|and)\s*/g, ', ')})`);
+  R(/\b(gcd|gcf|hcf|greatest common (?:divisor|factor)|highest common factor|lcm|least common multiple|lowest common multiple) (?:of |for |between )?((?:-?\d+(?:\s*(?:,|and)\s*)+)+-?\d+)/g, (m, f, l) => `${/^l/.test(f) ? 'lcm' : 'gcd'}(${l.replace(/\s*(?:,\s*and|,|and)\s*/g, ', ')})`);
+  R(new RegExp(String.raw`\b(smallest|minimum|min|lowest) (?:of |from |among |between )?((?:${N}(?:\s*(?:,|and)\s*)+)+${N})`, 'g'), (m, f, l) => `min(${l.replace(/\s*(?:,\s*and|,|and)\s*/g, ', ')})`);
+  R(new RegExp(String.raw`\b(largest|biggest|maximum|max|highest|greatest) (?:of |from |among |between )?((?:${N}(?:\s*(?:,|and)\s*)+)+${N})`, 'g'), (m, f, l) => `max(${l.replace(/\s*(?:,\s*and|,|and)\s*/g, ', ')})`);
+  R(new RegExp(String.raw`\bdifference (?:between|of) ${N} and ${N}`, 'g'), '($1 - $2)');
+  R(new RegExp(String.raw`\bproduct of ${N} and ${N}`, 'g'), '($1 * $2)');
+  R(new RegExp(String.raw`\bquotient of ${N} and ${N}`, 'g'), '($1 / $2)');
+  R(new RegExp(String.raw`\bremainder (?:when |of |if )?${N} (?:is )?divided by ${N}`, 'g'), '($1 mod $2)');
+  R(new RegExp(String.raw`\b${N} (?:choose|c) ${N}\b`, 'g'), 'ncr($1, $2)');
+  R(new RegExp(String.raw`\b${N} (?:permute|p) ${N}\b`, 'g'), 'npr($1, $2)');
+  R(/\bcube root of\b|\bcube root\b/g, ' cbrt ');
+  R(/\bsquare root of\b|\bsquare root\b|\bsqrt of\b|\broot of\b/g, ' sqrt ');
+  R(new RegExp(String.raw`\b${N}(?:st|nd|rd|th) root of ${N}`, 'g'), 'root($2, $1)');
+  R(/\bfactorial of (\d+)/g, '$1!'); R(/(\d+) factorial\b/g, '$1!');
+  R(/\b(?:natural log(?:arithm)?|ln) of\b/g, ' ln '); R(new RegExp(String.raw`\blog(?:arithm)? base ${N} of ${N}`, 'g'), 'log($2, $1)'); R(/\blog(?:arithm)? of\b/g, ' log ');
+  R(/\b(sin|cos|tan|sine|cosine|tangent) of\b/g, (m, f) => ` ${f.slice(0, 3)} `); R(/\bsine\b/g, 'sin'); R(/\bcosine\b/g, 'cos'); R(/\btangent\b/g, 'tan');
+  R(/\babsolute value of\b/g, ' abs ');
+  R(/\b(?:to|raised to) (?:the )?power (?:of )?/g, ' ^ '); R(/\braised to\b/g, ' ^ '); R(/\bto (\d+)(?:st|nd|rd|th) power\b/g, ' ^ $1 '); R(/\bto (?:the )?power\b/g, ' ^ ');
+  R(/\bsquared\b/g, ' ^2 '); R(/\bcubed\b/g, ' ^3 ');
+  R(/\bhalf of\b/g, ' 0.5 * '); R(/\b(?:double|twice)\b/g, ' 2 * '); R(/\b(?:triple|thrice)\b/g, ' 3 * ');
+  R(/\b(?:percent|per cent|pct)\b/g, '%');
+  R(/\b(?:multiplied by|times)\b/g, ' * '); R(/\b(?:divided by|over)\b/g, ' / ');
+  R(/\b(?:plus|added to)\b/g, ' + '); R(/\b(?:minus|take away|less than)\b/g, ' - ');
+  R(/\b(?:modulo|modulus)\b/g, ' mod ');
+  R(new RegExp(String.raw`${N} and ${N}`, 'g'), '$1 + $2');
+  R(/\bis (?:greater|more|bigger|larger) than or equal to\b/g, ' >= '); R(/\bis (?:less|smaller|fewer) than or equal to\b/g, ' <= ');
+  R(/\b(?:is )?(?:greater|more|bigger|larger) than\b/g, ' > '); R(/\b(?:is )?(?:smaller|fewer) than\b/g, ' < ');
+  R(/\b(?:is )?(?:equal to|equals|the same as)\b/g, ' = ');
+  R(/\b(?:in |using )?degrees?\b/g, ' '); R(/\b(?:in |using )?radians?\b/g, ' ');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+// ------------------------------------------------------------------ unit conversion
+const U = (dim, f, ...names) => names.map((n) => [n, { dim, f, name: names[0] }]);
+const UNITS = new Map();
+for (const group of [
+  U('length', 0.001, 'millimeters', 'mm', 'millimeter', 'millimetre', 'millimetres'), U('length', 0.01, 'centimeters', 'cm', 'centimeter', 'centimetre', 'centimetres'), U('length', 1, 'meters', 'm', 'meter', 'metre', 'metres'), U('length', 1000, 'kilometers', 'km', 'kilometer', 'kilometre', 'kilometres', 'kms'),
+  U('length', 0.0254, 'inches', 'in', 'inch'), U('length', 0.3048, 'feet', 'ft', 'foot'), U('length', 0.9144, 'yards', 'yd', 'yard', 'yds'), U('length', 1609.344, 'miles', 'mi', 'mile'), U('length', 1852, 'nautical miles', 'nmi', 'nautical mile'),
+  U('mass', 0.001, 'milligrams', 'mg', 'milligram'), U('mass', 1, 'grams', 'g', 'gram'), U('mass', 1000, 'kilograms', 'kg', 'kilogram', 'kgs', 'kilo', 'kilos'), U('mass', 1e6, 'tonnes', 'tonne', 'metric tons', 'metric ton'), U('mass', 28.349523125, 'ounces', 'oz', 'ounce'), U('mass', 453.59237, 'pounds', 'lb', 'lbs', 'pound'), U('mass', 6350.29318, 'stone', 'st', 'stones'), U('mass', 907184.74, 'tons', 'ton', 'short tons'),
+  U('volume', 0.001, 'milliliters', 'ml', 'milliliter', 'millilitre', 'millilitres'), U('volume', 1, 'liters', 'l', 'liter', 'litre', 'litres'), U('volume', 3.785411784, 'gallons', 'gal', 'gallon'), U('volume', 0.946352946, 'quarts', 'qt', 'quart'), U('volume', 0.473176473, 'pints', 'pt', 'pint'), U('volume', 0.2365882365, 'cups', 'cup'), U('volume', 0.0295735295625, 'fluid ounces', 'fl oz', 'fluid ounce', 'floz'), U('volume', 0.01478676478125, 'tablespoons', 'tbsp', 'tablespoon'), U('volume', 0.00492892159375, 'teaspoons', 'tsp', 'teaspoon'), U('volume', 1000, 'cubic meters', 'm3', 'cubic meter'),
+  U('time', 0.001, 'milliseconds', 'ms', 'millisecond'), U('time', 1, 'seconds', 's', 'sec', 'secs', 'second'), U('time', 60, 'minutes', 'min', 'mins', 'minute'), U('time', 3600, 'hours', 'h', 'hr', 'hrs', 'hour'), U('time', 86400, 'days', 'd', 'day'), U('time', 604800, 'weeks', 'wk', 'week', 'wks'), U('time', 2629746, 'months', 'month'), U('time', 31556952, 'years', 'yr', 'year', 'yrs'), U('time', 315569520, 'decades', 'decade'), U('time', 3155695200, 'centuries', 'century'),
+  U('data', 1 / 8, 'bits', 'bit'), U('data', 1, 'bytes', 'byte', 'b'), U('data', 1024, 'kilobytes', 'kb', 'kilobyte'), U('data', 1024 ** 2, 'megabytes', 'mb', 'megabyte'), U('data', 1024 ** 3, 'gigabytes', 'gb', 'gigabyte'), U('data', 1024 ** 4, 'terabytes', 'tb', 'terabyte'),
+  U('speed', 1, 'meters per second', 'm/s', 'mps'), U('speed', 1 / 3.6, 'kilometers per hour', 'km/h', 'kph', 'kmh', 'kmph'), U('speed', 0.44704, 'miles per hour', 'mph'), U('speed', 0.514444444, 'knots', 'knot', 'kn'), U('speed', 0.3048, 'feet per second', 'ft/s', 'fps'),
+  U('area', 1, 'square meters', 'sq m', 'm2', 'sqm', 'square meter', 'square metres'), U('area', 0.09290304, 'square feet', 'sq ft', 'ft2', 'sqft', 'square foot'), U('area', 1e6, 'square kilometers', 'sq km', 'km2', 'square kilometer'), U('area', 2589988.110336, 'square miles', 'sq mi', 'square mile'), U('area', 4046.8564224, 'acres', 'acre'), U('area', 10000, 'hectares', 'ha', 'hectare'), U('area', 0.00064516, 'square inches', 'sq in', 'in2', 'square inch'),
+  U('energy', 1, 'joules', 'j', 'joule'), U('energy', 4184, 'kilocalories', 'kcal', 'calories', 'cal', 'kilocalorie', 'calorie'), U('energy', 3.6e6, 'kilowatt hours', 'kwh', 'kilowatt hour'),
+  U('temp', 1, 'Celsius', 'c', 'celsius', 'centigrade', 'degrees c', 'deg c'), U('temp', 1, 'Fahrenheit', 'f', 'fahrenheit', 'degrees f', 'deg f'), U('temp', 1, 'Kelvin', 'k', 'kelvin'),
+]) for (const [name, unit] of group) UNITS.set(name, unit);
+const UNIT_RE = [...UNITS.keys()].sort((a, b) => b.length - a.length).map((k) => k.replace(/[/.]/g, '\\$&')).join('|');
+function convert(text) {
+  const s = text.replace(/\bdegrees?\b|°/g, ' ').replace(/\s+/g, ' ');
+  let m = s.match(new RegExp(String.raw`^(?:convert |change |turn )?${N} ?(${UNIT_RE}) (?:to|in|into|as|=|equals?) (?:how many )?(${UNIT_RE})$`));
+  if (!m) { const h = s.match(new RegExp(String.raw`^how many (${UNIT_RE}) (?:are |is )?(?:there )?(?:in|per|make|makes|equal|equals) (?:a |an |one )?${N}? ?(${UNIT_RE})$`)); if (h) m = [h[0], h[2] ?? '1', h[3], h[1]]; }
+  if (!m) return null;
+  const from = UNITS.get(m[2]); const to = UNITS.get(m[3]); const x = Number(m[1]);
+  if (!from || !to || from.dim !== to.dim) return from && to ? { error: `${from.name} and ${to.name} measure different things, so one can't be converted to the other.` } : null;
+  let y; let how;
+  if (from.dim === 'temp') {
+    const c = from.name === 'Celsius' ? x : from.name === 'Fahrenheit' ? ((x - 32) * 5) / 9 : x - 273.15;
+    y = to.name === 'Celsius' ? c : to.name === 'Fahrenheit' ? (c * 9) / 5 + 32 : c + 273.15;
+    how = { 'Celsius>Fahrenheit': '°F = °C × 9/5 + 32', 'Fahrenheit>Celsius': '°C = (°F − 32) × 5/9', 'Celsius>Kelvin': 'K = °C + 273.15', 'Kelvin>Celsius': '°C = K − 273.15', 'Fahrenheit>Kelvin': 'K = (°F − 32) × 5/9 + 273.15', 'Kelvin>Fahrenheit': '°F = (K − 273.15) × 9/5 + 32' }[`${from.name}>${to.name}`] || 'Same unit';
+  } else { y = (x * from.f) / to.f; how = `1 ${from.name.replace(/s$/, '')} = ${fmtFloat(from.f / to.f)} ${to.name}`; }
+  y = Number(y.toPrecision(12));
+  return { kind: 'conversion', input: `${fmtFloat(x)} ${from.name} to ${to.name}`, result: `${fmtFloat(y)} ${to.name}`, steps: [how, `${fmtFloat(x)} ${from.name} = ${fmtFloat(y)} ${to.name}`] };
+}
+
+// ------------------------------------------------------------------ special questions
+function isPrime(n) { if (n < 2n) return false; if (n < 4n) return true; if (n % 2n === 0n || n % 3n === 0n) return false; for (let i = 5n; i * i <= n; i += 6n) if (n % i === 0n || n % (i + 2n) === 0n) return false; return true; }
+function special(s) {
+  let m;
+  const num = (x) => parseNumber(String(x).replace(/^-/, ''));
+  const val = (x) => (String(x).startsWith('-') ? neg(num(x)) : num(x));
+  if ((m = s.match(new RegExp(String.raw`^(?:what )?(?:percent|percentage|%) (?:of ${N} is ${N}|is ${N} of ${N})$`))) || (m = s.match(new RegExp(String.raw`^${N} is (?:what|how many|how much) (?:percent|percentage|%) of ${N}$`)))) {
+    const [part, whole] = m[1] !== undefined && s.includes(' of ') && /^(?:what )?(?:percent|percentage|%) of/.test(s) ? [val(m[2]), val(m[1])] : m[3] !== undefined ? [val(m[3]), val(m[4])] : [val(m[1]), val(m[2])];
+    const r = mul(div(part, whole), HUNDRED);
+    return { kind: 'percent', input: `${fmt(part)} as a percentage of ${fmt(whole)}`, result: `${fmt(r)}%`, steps: [`${fmt(part)} ÷ ${fmt(whole)} = ${fmt(div(part, whole))}`, `× 100 = ${fmt(r)}%`] };
+  }
+  if ((m = s.match(new RegExp(String.raw`^(?:what is |what's )?(?:percent|percentage|%)(?:age)? (change|increase|decrease|difference|growth|drop) (?:from|between|of) ${N} (?:to|and) ${N}$`)))) {
+    const a = val(m[2]); const b = val(m[3]); const r = mul(div(sub(b, a), a), HUNDRED);
+    const up = cmp(r, ZERO) >= 0;
+    return { kind: 'percent', input: `percent change from ${fmt(a)} to ${fmt(b)}`, result: `${fmt(r)}%${isZero(r) ? '' : up ? ' (an increase)' : ' (a decrease)'}`, steps: [`Change: ${fmt(b)} − ${fmt(a)} = ${fmt(sub(b, a))}`, `${fmt(sub(b, a))} ÷ ${fmt(a)} × 100 = ${fmt(r)}%`] };
+  }
+  if ((m = s.match(new RegExp(String.raw`^(increase|raise|decrease|reduce|lower) ${N} by ${N} ?%$`))) || (m = s.match(new RegExp(String.raw`^${N} (increased|decreased|reduced|raised|lowered) by ${N} ?%$`)))) {
+    const verb = /^[a-z]/.test(m[1]) ? m[1] : m[2]; const a = val(/^[a-z]/.test(m[1]) ? m[2] : m[1]); const p = val(m[3]);
+    const down = /decreas|reduc|lower/.test(verb); const delta = div(mul(a, p), HUNDRED); const r = down ? sub(a, delta) : add(a, delta);
+    return { kind: 'percent', input: `${fmt(a)} ${down ? 'decreased' : 'increased'} by ${fmt(p)}%`, result: fmt(r), steps: [`${fmt(p)}% of ${fmt(a)} = ${fmt(delta)}`, `${fmt(a)} ${down ? '−' : '+'} ${fmt(delta)} = ${fmt(r)}`] };
+  }
+  if ((m = s.match(new RegExp(String.raw`^${N} ?% (?:off|discount on|discount off|discount from|off of) ${N}$`))) || (m = s.match(new RegExp(String.raw`^${N} (?:with|at|after) (?:a )?${N} ?% (?:discount|off)$`)))) {
+    const first = /% (?:off|discount)/.test(s) && /^-?\d+(?:\.\d+)? ?%/.test(s); const p = val(first ? m[1] : m[2]); const a = val(first ? m[2] : m[1]);
+    const off = div(mul(a, p), HUNDRED); const r = sub(a, off);
+    return { kind: 'percent', input: `${fmt(p)}% off ${fmt(a)}`, result: fmt(r), steps: [`Discount: ${fmt(p)}% of ${fmt(a)} = ${fmt(off)}`, `${fmt(a)} − ${fmt(off)} = ${fmt(r)}`] };
+  }
+  if ((m = s.match(new RegExp(String.raw`^(?:a )?${N} ?% tip (?:on|for|of) (?:a )?${N}(?: bill| check| meal)?(?: split (?:between|among|by|with) ${N}(?: people| ways)?)?$`)))) {
+    const p = val(m[1]); const a = val(m[2]); const tip = div(mul(a, p), HUNDRED); const total = add(a, tip);
+    const steps = [`Tip: ${fmt(p)}% of ${fmt(a)} = ${fmt(tip)}`, `Total: ${fmt(a)} + ${fmt(tip)} = ${fmt(total)}`];
+    if (m[3]) { const each = div(total, val(m[3])); steps.push(`Each of ${m[3]} pays ${fmt(FUNCS.round(null, each, Q(2n)))}`); return { kind: 'percent', input: `${fmt(p)}% tip on ${fmt(a)}, split ${m[3]} ways`, result: `${fmt(FUNCS.round(null, each, Q(2n)))} each (tip ${fmt(tip)}, total ${fmt(total)})`, steps }; }
+    return { kind: 'percent', input: `${fmt(p)}% tip on ${fmt(a)}`, result: `tip ${fmt(tip)}, total ${fmt(total)}`, steps };
+  }
+  if ((m = s.match(/^(?:is )?(\d{1,15})(?: is)?(?: a| an)? prime(?: number)?$/)) || (m = s.match(/^is (\d{1,15}) (?:a )?prime(?: number)?$/))) {
+    const n = BigInt(m[1]); const yes = isPrime(n);
+    let why = 'It has no divisors other than 1 and itself.';
+    if (!yes && n >= 2n) { let f = 2n; while (n % f !== 0n) f++; why = `${group(String(n))} = ${f} × ${group(String(n / f))}`; } else if (!yes) why = 'Primes are whole numbers greater than 1.';
+    return { kind: 'number theory', input: `is ${group(String(n))} prime`, result: yes ? `Yes, ${group(String(n))} is prime` : `No, ${group(String(n))} is not prime`, steps: [why] };
+  }
+  if ((m = s.match(/^(?:prime )?(?:factors|factorization|factorisation|prime factorization|prime factorisation|factorize|factorise|factor) (?:of )?(\d{1,15})$/))) {
+    let n = BigInt(m[1]); const orig = n; const f = [];
+    if (n < 2n) return null;
+    for (let d = 2n; d * d <= n; d += d === 2n ? 1n : 2n) while (n % d === 0n) { f.push(d); n /= d; }
+    if (n > 1n) f.push(n);
+    const counts = new Map(); f.forEach((x) => counts.set(x, (counts.get(x) || 0) + 1));
+    return { kind: 'number theory', input: `prime factors of ${group(String(orig))}`, result: [...counts].map(([b, e]) => (e > 1 ? `${b}^${e}` : `${b}`)).join(' × '), steps: [`${group(String(orig))} = ${f.join(' × ')}`] };
+  }
+  return null;
+}
+
+// ------------------------------------------------------------------ equations
+function solveEquation(left, right, v) {
+  const p = padd(left, pneg(right));
+  const show = (x) => `${v} = ${fmt(x)}`;
+  if (p.length === 1) return { result: isZero(p[0]) ? `True for every value of ${v}` : 'No solution', steps: [isZero(p[0]) ? 'Both sides are always equal.' : 'The two sides can never be equal.'] };
+  if (p.length === 2) { const x = div(neg(p[0]), p[1]); return { result: show(x), steps: [`Move everything to one side: ${polyText(p, v)} = 0`, `${v} = ${fmt(neg(p[0]))} ÷ ${fmt(p[1])} = ${fmt(x)}`] }; }
+  if (p.length === 3) {
+    const [c, b, a] = p; const disc = sub(mul(b, b), mul(Q(4n), mul(a, c)));
+    const steps = [`Standard form: ${polyText(p, v)} = 0`, `Discriminant: b² − 4ac = ${fmt(disc)}`];
+    if (cmp(disc, ZERO) < 0) { const re = toF(div(neg(b), mul(Q(2n), a))); const im = Math.sqrt(-toF(disc)) / Math.abs(2 * toF(a)); return { result: `No real solutions (complex: ${v} = ${fmtFloat(re)} ± ${fmtFloat(im)}i)`, steps: [...steps, 'The discriminant is negative, so there are no real roots.'] }; }
+    const root = pow(disc, Q(1n, 2n)); const two = mul(Q(2n), a);
+    const x1 = div(add(neg(b), root), two); const x2 = div(sub(neg(b), root), two);
+    if (cmp(x1, x2) === 0) return { result: show(x1), steps: [...steps, `One repeated root: ${v} = −b ÷ 2a = ${fmt(x1)}`] };
+    const [lo, hi] = cmp(x1, x2) < 0 ? [x1, x2] : [x2, x1];
+    return { result: `${show(lo)} or ${show(hi)}`, steps: [...steps, `${v} = (−b ± √${fmt(disc)}) ÷ 2a`, `${show(lo)} or ${show(hi)}`] };
+  }
+  throw new Error('That equation is beyond what I can solve exactly (I can do linear and quadratic ones)');
+}
+function polyText(p, v) {
+  const parts = [];
+  for (let i = p.length - 1; i >= 0; i--) {
+    const c = p[i]; if (isZero(c)) continue;
+    const mag = cmp(c, ZERO) < 0 ? neg(c) : c; const one = cmp(mag, ONE) === 0 && i > 0;
+    parts.push(`${cmp(c, ZERO) < 0 ? (parts.length ? '− ' : '−') : parts.length ? '+ ' : ''}${one ? '' : fmt(mag)}${i > 0 ? v : ''}${i > 1 ? `^${i}` : ''}`);
+  }
+  return parts.join(' ') || '0';
+}
+
+// ------------------------------------------------------------------ public API
+const pretty = (e) => e.replace(/\*/g, '×').replace(/\//g, '÷').replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')').trim();
+// Solve one question or expression. Returns { ok, kind, input, result, steps } or { ok: false, error }.
+export function calculate(question) {
+  const raw = String(question || '').trim();
+  if (!raw || raw.length > 400) return { ok: false, error: 'Give one expression or one short math question.' };
+  try {
+    const whole = normalize(raw).replace(/(?:[?.]|(?<![\d)])!)+$/, '').trim();
+    const norm = strip(whole);
+    const conv = convert(whole) || convert(norm);
+    if (conv) return conv.error ? { ok: false, error: conv.error } : { ok: true, ...conv };
+    const sp = special(norm);
+    if (sp) return { ok: true, ...sp };
+    let expr = wordsToSymbols(norm).replace(/^(?:for|of|is|x where|where)\s+/, '').replace(/^solve\s+/, '').replace(/\s+for [a-z]$/, '');
+    if (!/\d|pi\b|\be\b/.test(expr)) return { ok: false, error: 'I could not find any math in that.' };
+    const ctx = { degrees: /\bdeg(ree)?s?\b|°/.test(raw.toLowerCase()) || !/\brad(ian)?s?\b|pi|π/.test(raw.toLowerCase()), allowVar: /=/.test(expr) || /\bsolve\b/.test(raw.toLowerCase()) };
+    // In an equation a lone "e" is the unknown, not Euler's number.
+    if (ctx.allowVar && /(^|[^a-z])e([^a-z]|$)/.test(expr) && !/(^|[^a-z])[a-df-z]([^a-z]|$)/.test(expr.replace(/\b(?:sqrt|cbrt|root|abs|sin|cos|tan|asin|acos|atan|ln|log|exp|mod|pi|min|max)\b/g, ''))) ctx.variable = 'e';
+    let parsed;
+    try { parsed = parse(expr, ctx); } catch (err) {
+      // A bare expression inside a sentence the rules above could not read ("wat is 17 * 23").
+      const cores = (norm.match(/[-(]?\d[\d\s.+\-*/^%!()]*[\d)!%]/g) || []).filter((c) => /[-+*/^%!]/.test(c.slice(1))).sort((a, b) => b.length - a.length);
+      const rest = cores[0] ? norm.replace(cores[0], ' ') : '';
+      if (!cores[0] || /\d/.test(rest) || MATH_WORDS.test(rest)) throw err;
+      expr = cores[0].trim(); ctx.variable = undefined; ctx.allowVar = false;
+      parsed = parse(expr, ctx);
+    }
+    const { left, rel, right } = parsed;
+    const trigNote = ctx.trig ? [ctx.degrees ? 'Angles are in degrees.' : 'Angles are in radians.'] : [];
+    if (ctx.variable) {
+      if (rel !== '=') return { ok: false, error: rel ? 'I can solve equations, not inequalities with an unknown.' : `That still has the unknown "${ctx.variable}" in it. Give an equation to solve, like 2${ctx.variable} + 3 = 11.` };
+      const r = solveEquation(left, right, ctx.variable);
+      return { ok: true, kind: 'equation', input: pretty(expr), ...r };
+    }
+    const a = left[0];
+    if (rel) {
+      const b = right[0]; const c = cmp(a, b);
+      const yes = { '=': c === 0, '<': c < 0, '>': c > 0, '<=': c <= 0, '>=': c >= 0, '!=': c !== 0 }[rel];
+      return { ok: true, kind: 'comparison', input: pretty(expr), result: yes ? 'True' : 'False', steps: [`Left side = ${fmt(a)}`, `Right side = ${fmt(b)}`, `${fmt(a)} ${rel} ${fmt(b)} is ${yes ? 'true' : 'false'}`] };
+    }
+    const result = left.pct ? `${fmt(mul(a, HUNDRED))}%` : fmt(a);
+    return { ok: true, kind: 'arithmetic', input: pretty(expr), result, exact: isQ(a), steps: [...trigNote, `${pretty(expr)} = ${result}`] };
+  } catch (e) {
+    return { ok: false, error: e instanceof RangeError ? 'That number is too large to work out.' : e.message };
+  }
+}
+
+// ---- should the harness work a message out by itself, before the model answers?
+const PURE = /^[\s\d.,+\-*/^%!()=<>×÷−–√π²³x:]+$/i;
+const MATH_WORDS = /\b(calculate|calc|compute|evaluate|solve|simplify|convert|plus|minus|times|multiplied by|divided by|squared|cubed|square root|cube root|sqrt|factorial|percent|percentage|per cent|to the power|raised to|modulo|mod|remainder|average of|mean of|median of|sum of|product of|difference between|gcd|lcm|prime|how many .{1,24} (in|per) |tip on|% off|% of|choose)\b|[\d)]\s*[-+*/^×÷]\s*[\d(]|\d\s*%/i;
+const NOT_MATH = /```|https?:\/\/|\b\d{4}-\d{2}-\d{2}\b|\bv?\d+\.\d+\.\d+\b|\b\d{1,2}:\d{2}\b|\b\d+\s*(?:-|–|to)\s*\d+\s+(?:questions?|days?|sentences?|words?|items?|ideas?|people|minutes?|hours?|pages?|paragraphs?|examples?|things?|years?|weeks?|months?|points?|slides?|lines?|steps?|players?)\b|\b(?:give|list|write|name|make|create|generate|suggest|tell|show|recommend|draft|build|design|summari[sz]e|explain|translate|plan|roll|flip)\b[^.?!]{0,40}/i;
+export function mathIntent(text) {
+  const t = String(text || '').trim();
+  if (!t || t.length > 300 || !/\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|hundred|thousand|million|half|pi)\b/i.test(t)) return 'none';
+  if (PURE.test(t) && /[\d)]\s*[-+*/^×÷−–x:%!]|√|²|³/.test(t) && !/^\s*[\d\s().+-]{7,}$/.test(t)) return 'math'; // (not a phone number)
+  if (NOT_MATH.test(t)) return 'none';
+  return MATH_WORDS.test(t) ? 'math' : 'none';
+}
+// Every math question in a message (it may hold more than one sentence), worked out.
+export function solveAll(text) {
+  const out = [];
+  for (const part of String(text || '').split(/(?<=[?!])\s+|\n+|(?<=[a-z\d)])\.\s+(?=[A-Z])|;\s+|\b(?:and also|also|and then|then)\b[,:]?\s+/i)) {
+    if (out.length >= 4) break;
+    const p = (part || '').trim();
+    if (mathIntent(p) !== 'math') continue;
+    const r = calculate(p);
+    if (r.ok) out.push({ question: p, ...r });
+  }
+  return out;
+}
+// ---- the calculator working in the background, for every AI (Big Brain, public/plugins/bigbrain.js)
+// The user asked (2026-11-27) that any AI use the calculator by itself, unseen, on a math question, so it answers
+// faster and right: the results go into the hidden note next to the message (no tool call, no thinking pass needed),
+// and the sums a reply writes are checked afterwards.
+const NUM = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`;
+const OP = String.raw`(?:\*\*|[-+*/^×÷·⋅x]|\\times|\\cdot|\\div)`;
+const EXPR = String.raw`[(\s]*${NUM}(?:[\s)]*${OP}[\s(]*${NUM})+[)\s]*`;
+const toCalc = (e) => e.replace(/\\times|\\cdot|[·⋅x×]/g, '*').replace(/\\div|÷/g, '/').replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/\s+/g, ' ').trim();
+const balanced = (e) => { let d = 0; for (const c of e) { d += c === '(' ? 1 : c === ')' ? -1 : 0; if (d < 0) return false; } return d === 0; };
+const unwrap = (e) => { let s = e.trim(); while (!balanced(s) && /^[(]/.test(s)) s = s.slice(1).trim(); while (!balanced(s) && /[)]$/.test(s)) s = s.slice(0, -1).trim(); return balanced(s) ? s : s.replace(/[()]/g, ''); };
+// Arithmetic written inside a sentence ("is 1425 x 5 more than 7000?", "15% of 240 and why?"), worked out.
+// A dash or slash with no spaces is a date, a range or a fraction of a name ("2026-11-27", "5-10 minutes", "11/27"),
+// so those count only with spaces around them; "1920x1080" is a screen size.
+export function findExpressions(text) {
+  const t = String(text || '');
+  if (!t.trim() || t.length > 2000 || /```/.test(t)) return [];
+  const out = []; const seen = new Set();
+  const add = (input, r) => { if (r.ok && !seen.has(r.input) && out.length < 6) { seen.add(r.input); out.push({ question: input, ...r }); } };
+  for (const m of t.matchAll(new RegExp(`(?<![\\w.,^/:-])${EXPR}(?![\\w.%^]|,\\d|\\.\\d)`, 'g'))) {
+    const raw = unwrap(m[0]);
+    const ops = raw.replace(/\d[\d,.]*/g, ' ').match(/\*\*|\\times|\\cdot|\\div|[-+*/^×÷·⋅x]/g) || [];
+    if (!ops.length) continue;
+    if (ops.every((o) => o === '-' || o === '/') && !/\s[-/]\s/.test(raw)) continue; // 2026-11-27, 5-10, 11/27
+    if (/^\d{3,5}\s*x\s*\d{3,5}$/.test(raw)) continue; // 1920x1080
+    add(raw, calculate(toCalc(raw)));
+  }
+  for (const m of t.matchAll(new RegExp(`(?<![\\w.])(${NUM})\\s?%\\s+(?:of|off)\\s+[$€£]?(${NUM})(?![\\w.])`, 'gi'))) add(m[0], calculate(m[0]));
+  return out;
+}
+// The number a result stands for: "7,125" → 7125, "10/3 (about 3.33333333333)" → 3.333…; NaN when it isn't one.
+export function resultValue(result) {
+  const s = String(result || '').trim();
+  let m = /^(-?[\d,]+(?:\.\d+)?)(%?)$/.exec(s);
+  if (m) return Number(m[1].replace(/,/g, '')) / (m[2] ? 100 : 1);
+  m = /^(-?[\d,]+)\/([\d,]+)\b/.exec(s);
+  if (m) return Number(m[1].replace(/,/g, '')) / Number(m[2].replace(/,/g, ''));
+  return NaN;
+}
+// The sums a reply wrote out ("1425 × 5 = 7125", "$1425 \times 5 = 7125$"), checked: the ones that are wrong, with the
+// right result. Code is skipped (3 / 2 = 1 is right in some languages), and a rounded result is fine ("10 / 3 = 3.33").
+export function wrongArithmetic(reply) {
+  const t = String(reply || '').replace(/```[\s\S]*?(?:```|$)/g, ' ').replace(/`[^`\n]*`/g, ' ');
+  const bad = [];
+  for (const m of t.matchAll(new RegExp(`(?<![\\w.,^_{}\\\\/:-])(${EXPR})=\\s*(-?${NUM})(?![\\w^/]|[.,]\\d|\\s*(?:${OP})\\s*\\d)`, 'g'))) {
+    const left = unwrap(m[1]);
+    if (/^\d{3,5}\s*x\s*\d{3,5}$/.test(left)) continue;
+    const ops = left.replace(/\d[\d,.]*/g, ' ').match(/\*\*|\\times|\\cdot|\\div|[-+*/^×÷·⋅x]/g) || [];
+    if (!ops.length || (ops.every((o) => o === '-' || o === '/') && !/\s[-/]\s/.test(left))) continue;
+    const r = calculate(toCalc(left));
+    const want = resultValue(r.ok ? r.result : '');
+    const said = Number(m[2].replace(/,/g, ''));
+    if (!Number.isFinite(want) || !Number.isFinite(said)) continue;
+    const places = (m[2].split('.')[1] || '').length;
+    const slack = (places ? 10 ** -places : Number.isInteger(want) ? 0 : 1) + Math.abs(want) * 1e-9; // rounded or cut off at the last digit shown
+    if (Math.abs(said - want) > slack && bad.length < 4) bad.push({ input: r.input, result: r.result, said: m[2] });
+  }
+  return bad;
+}
+export const formatCalc = (r) => (r.ok ? `${r.input} = ${r.result}${r.steps?.length > 1 ? `\nHow it was worked out:\n${r.steps.map((s) => `- ${s}`).join('\n')}` : ''}` : `Could not calculate: ${r.error}`);
+export const CALC_TOOL_DESCRIPTION = 'Smart Calculator: exact math. Use it for ANY arithmetic, percentages, powers, roots, factorials, unit conversions, averages, primes or solving a linear / quadratic equation, instead of working numbers out in your head. Give ONE expression or short question in ENGLISH with digits (translate other languages first), e.g. "17 * 23", "15% of 240", "sqrt(2)^3", "2x + 3 = 11", "convert 5 miles to km", "percent change from 80 to 100".';

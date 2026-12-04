@@ -1,0 +1,28 @@
+{
+  "desc": {
+    "message": "アプリで許可したときに、Comedy Harness がこのブラウザーのタブを読み取り操作できるようにします。"
+  },
+  "connected": {
+    "message": "Comedy Harness に接続しました。"
+  },
+  "notConnected": {
+    "message": "未接続です。Comedy Harness で 設定 → あなたのブラウザー… を開いて「セットアップ」をクリックし、このブラウザーを再起動してください。"
+  },
+  "paused": {
+    "message": "一時停止中：Comedy Harness はこのブラウザーを使えません。"
+  },
+  "pause": {
+    "message": "一時停止"
+  },
+  "resume": {
+    "message": "再開"
+  },
+  "last": {
+    "message": "最後のリクエスト：$WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  }
+}
