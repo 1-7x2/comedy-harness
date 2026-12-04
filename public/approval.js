@@ -22,6 +22,21 @@ const READ_PATH_TOOLS = ['list_dir', 'read_file', 'search_files'];
 // saves screenshots in .comedy/tests/results.)
 const EDIT_IN_FOLDER = ['write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'create_artifact', 'package_app', 'memory_write', 'enter_worktree', 'exit_worktree', 'run_code', 'run_e2e'];
 const WEB = ['web_fetch', 'web_interact'];
+// The Browser tab (web_interact): reading pages, opening them and moving between them runs like web_fetch. Acting on
+// a page (clicking, typing, keys, choices, answering its dialogs, uploading) asks once per site in each chat, and
+// running the AI's own JavaScript on a page asks once per site too. Pages on this computer (the user's dev server)
+// never ask. Turbo never asks. ctx.siteOf(args) is the host the call acts on (its tab's page).
+export const WEB_ACTS = new Set(['click', 'double_click', 'dblclick', 'right_click', 'type', 'fill', 'press', 'key', 'select', 'check', 'uncheck', 'dialog', 'drag', 'upload', 'evaluate', 'eval', 'js']);
+const WEB_JS = new Set(['evaluate', 'eval', 'js']);
+const LOCAL_HOST = /^(localhost|127(?:\.\d{1,3}){3}|\[?::1\]?|0\.0\.0\.0)$|\.localhost$/i;
+export const webAction = (args) => String(args?.action || '').toLowerCase();
+export const isWebAct = (name, args) => name === 'web_interact' && WEB_ACTS.has(webAction(args));
+export function webSite(args, ctx) {
+  try { return String(ctx.siteOf?.(args) || '').toLowerCase().replace(/^www\./, ''); } catch { return ''; }
+}
+// The grant "Allow on this site in this chat" saves: web_interact@github.com, or web_interact:js@github.com.
+export const webGrant = (args, host) => `web_interact${WEB_JS.has(webAction(args)) ? ':js' : ''}@${host || '?'}`;
+export const isLocalSite = (host) => !!host && LOCAL_HOST.test(host);
 const base = (p) => (p === 'dontask' || p === 'auto' ? 'workspace' : PRESETS.includes(p) ? p : 'reads');
 const has = (ctx, k) => (ctx.grants || []).includes(k);
 const outside = (ctx, p) => !!p && !ctx.inside(p);
@@ -33,6 +48,7 @@ export function approvalKey(call, ctx) {
   const { name, args = {} } = call;
   const preset = base(ctx.preset);
   if (name.startsWith('rea_')) return preset === 'ask' || ctx.reaRisky?.(name) ? name : 'rea:external';
+  if (isWebAct(name, args)) return webGrant(args, webSite(args, ctx));
   if ((ctx.externalFiles || 'ask') !== 'ask') return name;
   if (PATH_TOOLS.includes(name) && args.path && outside(ctx, args.path) && !(READ_PATH_TOOLS.includes(name) && ctx.inAdded?.(args.path))) return `${name}:external`;
   if (name === 'package_app' && args.folder && outside(ctx, args.folder)) return 'package_app:external';
@@ -72,6 +88,13 @@ export function needsApproval(call, ctx) {
       const host = new URL(args.url).hostname.toLowerCase();
       if (!(ctx.allowlistDomains || []).some((d) => host === String(d).toLowerCase() || host.endsWith(`.${String(d).toLowerCase()}`))) return true;
     } catch { return true; }
+  }
+  if (isWebAct(name, args)) {
+    if (preset === 'all') return false;
+    const host = webSite(args, ctx);
+    if (!host) return true; // a page we can't name: every action asks, and no "allow on this site" is offered
+    if (isLocalSite(host) && preset !== 'ask') return false;
+    return !has(ctx, webGrant(args, host));
   }
   if (name === 'run_command' && !ctx.download && preset !== 'ask') {
     const cmd = String(args.command || '').trim().toLowerCase();

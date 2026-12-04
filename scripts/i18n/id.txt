@@ -1847,3 +1847,67 @@
 1860	Dokumen **{0}** milikmu sudah siap ({1}). Tersimpan di `{2}`; pakai **Buka** di atas untuk melihatnya. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.
 1861	Spreadsheet **{0}** milikmu sudah siap ({1}). Tersimpan di `{2}`; pakai **Buka** di atas untuk melihatnya. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.
 1862	File **{0}** milikmu sudah siap ({1}). Tersimpan di `{2}`; pakai **Buka** di atas untuk melihatnya. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.
+1863	Maju
+1864	Muat ulang (Ctrl+R)
+1865	Hentikan memuat
+1866	Tentang situs ini
+1867	Cari atau ketik alamat web
+1868	Alamat
+1869	Pilih elemen di halaman untuk dimasukkan ke pesanmu
+1870	Lainnya
+1871	AI sedang memakai tab ini
+1872	Hentikan balasan AI
+1873	AI memakai tab ini
+1874	Tutup tab (Ctrl+W)
+1875	Tab baru (Ctrl+T)
+1876	Tab baru
+1877	Tab ini berhenti berfungsi
+1878	Halaman tertutup secara tak terduga.
+1879	Muat ulang
+1880	Ketik alamat atau pencarian di atas, atau minta AI membuka halaman.
+1881	Salin alamat
+1882	Baca teks halaman
+1883	Teks utamanya, tanpa menu, header, dan footer
+1884	Tambahkan tangkapan layar ke pesanmu
+1885	Alat pengembang
+1886	Hapus login dan data situs…
+1887	Tutup semua tab
+1888	Alamat disalin
+1889	Tangkapan layar ditambahkan ke pesanmu
+1890	Hapus login dan data situs?
+1891	Kamu akan keluar dari semua situs di tab Browser, dan data tersimpan serta cache-nya dihapus. Tab yang terbuka tetap terbuka.
+1892	Hapus
+1893	Login dan data situs dihapus
+1894	Koneksi aman
+1895	Yang kamu kirim ke situs ini dienkripsi selama perjalanan.
+1896	Halaman di komputer ini
+1897	Disajikan oleh program di PC ini.
+1898	Tidak aman
+1899	Jangan ketik kata sandi atau nomor kartu di sini: bisa dibaca selama perjalanan.
+1900	Halaman
+1901	AI bebas memakai halaman ini
+1902	Halaman di komputer ini tidak pernah bertanya (kecuali dengan Selalu tanya).
+1903	AI boleh mengklik dan mengetik di sini
+1904	Diizinkan di {0} pada obrolan ini
+1905	AI bertanya dulu sebelum mengklik atau mengetik di sini
+1906	Membaca halaman tidak pernah bertanya.
+1907	Tanya lagi
+1908	Cabut “Izinkan di situs ini” untuk obrolan ini
+1909	AI akan bertanya lagi di {0}
+1910	Seret untuk mengubah ukuran
+1911	mengklik dan mengetik di {0}
+1912	menjalankan JavaScript-nya sendiri di {0}
+1913	Izinkan di {0} pada obrolan ini
+1914	mengklik dan mengetik di situs ini
+1915	menjalankan JavaScript-nya sendiri di situs ini
+1916	output perintah
+1917	Rust Token Killer: perintah yang dikenalnya (git, tes, build, daftar) berjalan dengan output yang dipadatkan sebelum dibaca AI, jadi lebih hemat token.
+1918	Belum terpasang, jadi perintah berjalan tanpa perubahan. Untuk memakainya, pasang RTK (winget install rtk-ai.rtk) lalu mulai ulang Comedy Harness.
+1919	RTK aktif: output perintah dipadatkan untuk AI.
+1920	RTK nonaktif: perintah berjalan tanpa perubahan.
+1921	Tautan server MCP: {0}
+1922	Menunggu kamu masuk ke {0} di browser
+1923	Halaman masuk terbuka di browser kamu. Setelah selesai di sana, server tersambung sendiri.
+1924	Buka lagi
+1925	Salin alamat tautan
+1926	Buka tautan di tab baru

@@ -12,19 +12,20 @@ import { userRules, plainFacts, logEntry, replyGist, loggable } from '/projectno
 import { NOTE_TOOLS, NOTE_READ, NOTE_WRITE, NOTE_TOOL_DEFS, NOTE_GUIDE, noteIntent, noteTopic, messagePath, notePrompt, appendPrompt, noteReply, NOTE_WORKING, NOTE_ERRORS, NOTE_ASK, EXISTS_CHOICES, existsChoice, asksForNote, vaultLabels } from '/notes.js';
 import { solveAll } from '/calc.js';
 import { fixNames, RECALL_HINT, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, needsFacts, factQuery, FACTS_RULE, NO_RESULTS_RULE, unsupportedNames, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } from '/textrules.js';
-import { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, parseLooseJson, signature, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS } from '/toolrepair.js';
+import { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, parseLooseJson, signature, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
 import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN } from '/integrity.js';
 import { taskGoal, crumb, doneSoFar, anchorNote, failed as resultFailed, stallReason, NUDGE, renamesIn, unfinishedNote, cleanEcho, ECHO_RE } from '/steer.js';
 import { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, weakModel, brainRule, exactFacts, bugSweepNote } from '/plugins/index.js';
 import { VISION_TEXT, visionRule, VISION_WORDS, VISION_ASK, visionOn, visionAttachmentText, noVisionText, visionFocus } from '/plugins/vision.js';
 import { intentText, intentLang } from '/plugins/intents.js';
 import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, hasReport, reportFacts, reportText, missingFromReport } from '/report.js';
-import { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine } from '/lookup.js';
+import { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine, mcpLinkNote } from '/lookup.js';
 import { compactTools, schemaProfile } from '/schema.js';
 import { nextRun as nextRunAt, cronProblem } from '/schedule.js';
 import { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, anthropicCache, isCacheError, stripCache } from '/wire.js';
 import { matchRule, badRuleLines } from '/permrules.js';
-import { needsApproval as sharedNeeds, approvalKey, approvalDecision, DONTASK_DENIED } from '/approval.js';
+import { needsApproval as sharedNeeds, approvalKey, approvalDecision, DONTASK_DENIED, isWebAct } from '/approval.js';
+import { initBrowserPane, renderBrowser, syncBrowserView, loadBrowserState, browserEngineOn, browserSite, leaveBrowserPane, toAddress } from '/browserpane.js';
 import { classifyCall } from '/classify.js';
 import { quickAsk, quickMath } from '/quickask.js';
 import { createMods, chatView, callView } from '/mods.js';
@@ -376,6 +377,26 @@ async function init() {
   setInterval(watchAutomations, 30000); // the server runs automations; the page only follows them
   setTimeout(watchAutomations, 4000);
   bindEvents();
+  // The Browser tab (public/browserpane.js): this chat's tabs, the live page and its controls.
+  initBrowserPane({
+    api, esc, ic, T, toast, popMenu, confirmDialog,
+    chat: () => (state.current ? (state.current.subagent ? chatOf(state.current.id) || state.current : state.current) : null),
+    shown: () => state.auxTab === 'browser' && !!state.current && !$('#side-panel')?.classList.contains('hidden'),
+    openPane: () => { state.auxTab = 'browser'; $('#side-panel')?.classList.remove('hidden'); renderAuxPane(); },
+    stop: (id) => { stopRun(id); if (state.current) stopRun(state.current.id); },
+    putInMessage: (text) => { const input = $('#input'); input.value = `${input.value ? `${input.value}\n` : ''}${text}`; autosize(); updateComposer(); input.focus(); },
+    attachText: (name, text) => {
+      state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n…[truncated]` : text });
+      renderAttachments(); keepDraft(); $('#input').focus(); toast(T('Attached “{0}”', name));
+    },
+    attachImage: (name, dataUrl) => {
+      const m = /^data:([^;,]+);base64,(.*)$/.exec(String(dataUrl || '')); if (!m) return;
+      state.attachments.push({ id: uid(), name, mime: m[1], kind: 'image', data: m[2] });
+      renderAttachments(); keepDraft(); $('#input').focus();
+    },
+    grants: (s) => s?.allowedTools || [],
+    dropGrants: (s, keys) => { if (!s) return; s.allowedTools = (s.allowedTools || []).filter((k) => !keys.includes(k)); touch(s); },
+  });
   const [, , cust, tasksRes] = await Promise.all([
     refreshSessions(),
     loadModels(),
@@ -460,12 +481,13 @@ function showTip(t) {
   el.textContent = t.dataset.tip;
   el.style.left = '0px'; el.style.top = '0px';
   el.classList.add('show');
-  // Below the control, centred on it; above when there's no room. Snapped to whole screen pixels.
+  // Below the control, centred on it; above when there's no room, or inside [data-tip-up] (the Browser tab's head:
+  // below it is the live page, which is drawn over everything). Snapped to whole screen pixels.
   const dpr = window.devicePixelRatio || 1, snap = (v) => Math.round(v * dpr) / dpr;
   const r = t.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
   const x = Math.max(6, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 6));
   let y = r.bottom + 6;
-  if (y + h > innerHeight - 6) y = Math.max(6, r.top - h - 6);
+  if (y + h > innerHeight - 6 || (t.closest('[data-tip-up]') && r.top - h - 6 >= 6)) y = Math.max(6, r.top - h - 6);
   el.style.left = `${snap(x)}px`; el.style.top = `${snap(y)}px`;
   clearInterval(tip.watch);
   tip.watch = setInterval(() => { if (!t.isConnected || t.hasAttribute('title')) hideTip(); }, 250);
@@ -1527,7 +1549,7 @@ async function refreshBrowser(s = state.current) {
 // Background tasks belong to the chat that started them (the server keeps one list for every chat).
 const chatTasks = (s) => (state.tasks || []).filter((t) => s && t.sessionId === s.id);
 async function renderAuxPane() {
-  try { return await renderAuxPaneInner(); } finally { setTimeout(syncLiveBrowser, 0); } // the live browser follows the pane
+  try { return await renderAuxPaneInner(); } finally { setTimeout(syncBrowserView, 0); } // the live page follows the pane (browserpane.js)
 }
 async function renderAuxPaneInner() {
   const body = $('#aux-body'); if (!body) return;
@@ -1542,6 +1564,7 @@ async function renderAuxPaneInner() {
   const hasDot = !!(s?.todos?.some((t) => t.status !== 'completed') || s?.artifacts?.length || s?.fileChanges?.length || s?.subagentLogs?.some((x) => x.status === 'running') || chatTasks(s).some((t) => t.status === 'running'));
   $('#aux-dot')?.classList.toggle('hidden', !hasDot);
   $$('#aux-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.aux === state.auxTab));
+  if (state.auxTab !== 'browser') leaveBrowserPane(); // (the Browser tab's wide panel and its live page go)
   const icon = { completed: 'circle-check', in_progress: 'circle-dot', pending: 'circle' };
 
   if (state.auxTab === 'todo') {
@@ -1762,18 +1785,21 @@ async function renderAuxPaneInner() {
     return;
   }
   if (state.auxTab === 'browser') {
+    // A real browser with tabs when there is an engine (browserpane.js); otherwise the one-page view below.
+    if (!browserEngineOn() && s) await loadBrowserState(s.id);
+    if (state.auxTab !== 'browser' || state.current !== s) return; // (moved on while asking)
+    if (browserEngineOn()) { await renderBrowser(body); return; }
+    leaveBrowserPane();
     const st = state.browserState || {};
     body.innerHTML = `<div class="browser-bar">
-        <input id="aux-url" type="url" value="${esc(st.url || '')}" placeholder="https://example.com">
+        <input id="aux-url" type="text" value="${esc(st.url || '')}" placeholder="Search or type a web address" spellcheck="false">
         <button class="aux-mini" id="br-go">Go</button>
       </div>
       <div class="aux-actions" style="margin-top:0">
         <button class="aux-mini" id="br-back" ${st.url ? '' : 'disabled'}>Back</button>
         <button class="aux-mini" id="br-extract" ${st.url ? '' : 'disabled'} title="The page's main text in full, without its menus, header and footer">Extract</button>
         <button class="aux-mini" id="br-shot" ${st.url ? '' : 'disabled'}>Screenshot</button>
-        ${window.comedyDesktop?.browserView ? `<button class="aux-mini${state.browserLive ? ' on' : ''}" id="br-live-toggle" ${st.url ? '' : 'disabled'} title="${esc(T('See and use the page itself, as the AI does'))}">${esc(T(state.browserLive ? 'Live: on' : 'Live'))}</button><button class="aux-mini" id="br-pick" ${st.url && state.browserLive ? '' : 'disabled'} title="${esc(T('Click an element on the page to put it in your message'))}">${esc(T('Pick element'))}</button>` : ''}
       </div>
-      ${state.browserLive && st.url ? '<div id="br-live"></div>' : ''}
       ${st.captchaBlocked ? '<div class="err">Anti-bot / CAPTCHA gate detected. Do not attempt to bypass; ask the user to sign in or pass the check manually.</div>' : ''}
       ${st.title ? `<div class="notranslate" style="font-weight:600;font-size:12.5px">${esc(st.title)}</div>` : ''}
       ${st.screenshot ? `<img class="browser-shot" src="${esc(/^data:/.test(st.screenshot) ? st.screenshot : `data:image/png;base64,${st.screenshot}`)}" alt="Browser preview">` : ''}
@@ -1789,22 +1815,11 @@ async function renderAuxPaneInner() {
         renderAuxPane();
       } catch (e) { toast(`Browser: ${e.message}`, true); }
     };
-    $('#br-go', body).onclick = () => { const u = $('#aux-url', body).value.trim(); if (u) runBrowser({ action: 'navigate', url: /^https?:\/\//i.test(u) ? u : `https://${u}` }); };
+    $('#br-go', body).onclick = () => { const u = toAddress($('#aux-url', body).value); if (u) runBrowser({ action: 'navigate', url: u }); };
     $('#aux-url', body).onkeydown = (e) => { if (e.key === 'Enter') $('#br-go', body).click(); };
     $('#br-back', body).onclick = () => runBrowser({ action: 'back' });
     $('#br-extract', body).onclick = () => runBrowser({ action: 'extract' });
     $('#br-shot', body).onclick = () => runBrowser({ action: 'screenshot' });
-    const lt = $('#br-live-toggle', body);
-    if (lt) lt.onclick = () => { state.browserLive = !state.browserLive; renderAuxPane(); };
-    const pk = $('#br-pick', body);
-    if (pk) pk.onclick = async () => {
-      toast(T('Click an element on the page (Esc cancels).'));
-      const r = await window.comedyDesktop.pickElement().catch(() => null);
-      if (!r) return;
-      const input = $('#input');
-      input.value = `${input.value ? `${input.value}\n` : ''}[Element on ${r.url}: <${r.tag}> ${r.selector}${r.text ? ` "${r.text}"` : ''}]\n`;
-      autosize(); updateComposer(); input.focus();
-    };
     const ex = st.extracted;
     if (ex) {
       $('#br-ex-copy', body).onclick = async () => { try { await navigator.clipboard.writeText(ex.text); toast(`Copied ${Number(ex.words).toLocaleString('en-US')} words`); } catch { toast('Couldn’t copy here', true); } };
@@ -1969,7 +1984,10 @@ function isDownloadToolCall(tc) {
   if (!tc) return false;
   const a = tc.args || {};
   if (tc.name === 'run_command' || (tc.name === 'manage_task' && a.action === 'start')) return DOWNLOAD_RE.test(String(a.command || ''));
-  if (tc.name === 'manage_mcp' && a.action === 'add') return DOWNLOAD_RE.test([a.command, ...(Array.isArray(a.args) ? a.args : [])].filter(Boolean).join(' '));
+  if (tc.name === 'manage_mcp' && a.action === 'add') {
+    const line = [a.command, ...(Array.isArray(a.args) ? a.args : [])].filter(Boolean).join(' ');
+    return !/\bmcp-remote(?:@|\s|$)/i.test(line) && DOWNLOAD_RE.test(line); // mcp-remote is kept as a direct URL server: nothing runs
+  }
   return false;
 }
 
@@ -2024,6 +2042,9 @@ function toolCard(s, tc) {
   if (pending) status = '<span class="t-status wait">needs approval</span>';
   if (res) status = res.notNeeded ? '<span class="t-status ok">not needed</span>' : res.skipped ? '<span class="t-status bad">skipped</span>' : res.ok === false ? '<span class="t-status bad">failed</span>' : '<span class="t-status ok">done</span>';
   if (!res && !run) status = '<span class="t-status bad">not run</span>';
+  // manage_mcp waiting for an OAuth sign-in in the user's browser (server.js mcpOAuthConnect streams the link).
+  const signIn = !res && run && tc.name === 'manage_mcp' ? /^Sign in to "([^"]+)" in your browser[^:]*: (https?:\/\/\S+)/m.exec(tc.live || '') : null;
+  if (signIn) status = `<span class="t-status wait">${esc(T('Waiting for you to sign in to {0} in your browser', signIn[1]))}</span>`;
   const icon = {
     list_dir: 'folder', read_file: 'file', write_file: 'file', edit_file: 'pencil', multi_edit: 'pencil', apply_patch: 'code',
     lsp: 'code', run_code: 'code', screen_capture: 'eye', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
@@ -2054,18 +2075,23 @@ function toolCard(s, tc) {
     // An OK given because of the External files policy covers that reaching outside the folder (see grantKey).
     const grant = grantKey(s, tc);
     const outside = grant.endsWith(':external');
-    const wants = grant === 'rea:external' ? `look outside the working folder with REA's ${tc.name.slice(4)}` : outside ? `${what} outside the working folder` : what;
-    const always = grant === 'rea:external' ? 'Always allow REA outside the folder in this chat' : `Always allow ${tc.name}${outside ? ' outside the folder' : ''} in this chat`;
+    // The Browser tab acts on a site: asked once per site in this chat (public/approval.js WEB_ACTS).
+    const site = /^web_interact(:js)?@/.test(grant) ? grant.replace(/^[^@]*@/, '') : '';
+    const siteName = site && site !== '?' ? site : 'this site';
+    const wants = site ? (grant.startsWith('web_interact:js@') ? `run its own JavaScript on ${siteName}` : `click and type on ${siteName}`)
+      : grant === 'rea:external' ? `look outside the working folder with REA's ${tc.name.slice(4)}` : outside ? `${what} outside the working folder` : what;
+    const always = site ? `Allow on ${siteName} in this chat` : grant === 'rea:external' ? 'Always allow REA outside the folder in this chat' : `Always allow ${tc.name}${outside ? ' outside the folder' : ''} in this chat`;
     return `<div class="approval" data-tc="${esc(tc.id)}"><div class="a-title">${dlWarn ? `${ic('alert', 'inl')} Download / Install Confirmation Required` : `${iconHtml} The agent wants to ${wants}`}</div>
       ${dlWarn ? '<div class="muted" style="font-size:12px;margin-bottom:6px">Download Guard is enabled: external downloads or package installs always require your explicit OK.</div>' : ''}
       ${detail}
       <div class="a-actions"><button class="btn primary small" data-approve="once">Allow once</button>
-      ${dlWarn ? '' : `<button class="btn small" data-approve="always">${esc(always)}</button>`}
+      ${dlWarn || site === '?' ? '' : `<button class="btn small" data-approve="always">${esc(always)}</button>`}
       <button class="btn small danger" data-approve="deny">Deny</button></div></div>`;
   }
   // A command still running shows what it has printed so far; a finished change shows the real diff of the file
   // (lib/diff.js) instead of what the model asked for.
-  const live = !res && tc.live ? `<pre class="live-out">${ansiToHtml(tc.live.replace(/\r/g, '').split('\n').slice(-18).join('\n'))}</pre>` : ''; // the newest lines (the box would show the oldest)
+  const live = signIn ? `<p class="muted" style="font-size:12.5px;margin:6px 0">${esc(T('The sign-in page opened in your browser. When you are done there, the server connects by itself.'))} <a href="${esc(signIn[2])}" target="_blank" rel="noopener">${esc(T('Open it again'))}</a></p>`
+    : !res && tc.live ? `<pre class="live-out">${ansiToHtml(tc.live.replace(/\r/g, '').split('\n').slice(-18).join('\n'))}</pre>` : ''; // the newest lines (the box would show the oldest)
   const shownDetail = res?.diff ? `<pre class="diff">${diffHtml(res.diff)}</pre>` : ['run_command', 'edit_file', 'write_file'].includes(tc.name) ? detail : '';
   const appView = res?.mcpApp ? `<div class="mcp-app"><iframe sandbox="allow-scripts allow-forms" data-mcp-app="${esc(tc.id)}" title="${esc(`${res.mcpApp.server}: ${res.mcpApp.tool}`)}" data-keep="title"></iframe></div>` : '';
   return `<details class="tool"${live ? ' open' : ''}><summary>${iconHtml} <span class="t-name">${esc(tc.name)}</span><span class="t-arg">${esc(argPreview(tc))}</span>${status}</summary>
@@ -2365,7 +2391,7 @@ const TOOL_DEFS = {
   multi_edit: { description: 'Several surgical edits to one file in one call, applied in order; if any does not fit, nothing changes.', parameters: { type: 'object', properties: { path: { type: 'string' }, edits: { type: 'array', items: { type: 'object', properties: { old_string: { type: 'string' }, new_string: { type: 'string' }, replace_all: { type: 'boolean' } }, required: ['old_string', 'new_string'] } } }, required: ['path', 'edits'] } },
   apply_patch: { description: 'Change several files at once with a patch: *** Begin Patch, then *** Update File: path with @@ hunks (space = context, - = remove, + = add), *** Add File: path with + lines, *** Delete File: path, then *** End Patch (a unified diff works too). Everything is checked before anything is written; a hunk that does not fit changes nothing.', parameters: { type: 'object', properties: { patch: { type: 'string' } }, required: ['patch'] } },
   batch_tools: { description: 'Run multiple read-only inspection calls (list_dir, read_file, search_files, web_fetch, find_guide) in parallel (up to 10).', parameters: { type: 'object', properties: { calls: { type: 'array', items: { type: 'object', properties: { tool: { type: 'string' }, args: { type: 'object' } }, required: ['tool', 'args'] } } }, required: ['calls'] } },
-  manage_mcp: { description: 'MCP (Model Context Protocol) servers: list them (with their tools and state), add one (name + command: the command line from the server\'s README, like "npx -y @modelcontextprotocol/server-memory" or "node C:\\path\\server.js"; or url for a Streamable HTTP server; env for its variables), connect (start or restart one, or allow a project .mcp.json server), or remove one. The user approves before a server starts, and a download asks first. Its tools then work as mcp_<server>_<tool>.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'add', 'connect', 'remove'] }, name: { type: 'string', description: 'Short server name, like memory or github' }, command: { type: 'string', description: 'add: the command line that starts it' }, args: { type: 'array', items: { type: 'string' }, description: 'add: arguments, if not in command' }, url: { type: 'string', description: 'add: a Streamable HTTP address instead of a command' }, env: { type: 'object', description: 'add: variables, like {"API_KEY": "..."}; only values the user gave you' } }, required: ['action'] } },
+  manage_mcp: { description: 'MCP (Model Context Protocol) servers: list them (with their tools and state), add one (url alone is enough: the server\'s address, like "https://mcp.context7.com/mcp"; or command: the command line from the server\'s README, like "npx -y @modelcontextprotocol/server-memory". name is optional: derived from the url or package when missing. env/headers for its variables), connect (start or restart one; with a url for a server not added yet, it adds it; also allows a project .mcp.json server), or remove one. A server that signs in with OAuth opens the user\'s browser automatically and waits for the sign-in. The user approves before a server starts, and a download asks first. Its tools then work as mcp_<server>_<tool>.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'add', 'connect', 'remove'] }, name: { type: 'string', description: 'Short server name, like memory or github (optional: derived from the url or command)' }, command: { type: 'string', description: 'add: the command line that starts it' }, args: { type: 'array', items: { type: 'string' }, description: 'add: arguments, if not in command' }, url: { type: 'string', description: 'add or connect: the server\'s address (Streamable HTTP or SSE); alone it is enough' }, env: { type: 'object', description: 'add: variables, like {"API_KEY": "..."}; only values the user gave you' }, headers: { type: 'object', description: 'add: HTTP headers for a url server, like {"Authorization": "Bearer ..."}; only values the user gave you' } }, required: ['action'] } },
   find_tool: { description: 'Find and load a tool you do not have yet: describe what you want to do ("apply a patch to several files", "run a server in the background", "make an installer") or give exact names separated by commas. The matching tools are added for the rest of this chat, and the result shows how to call them.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
   run_e2e: { description: "Run the project's end-to-end tests: plain-language specs in .comedy/tests/<name>.test.md, each step a line like - open /login, - type \"ada@example.com\" into \"Email\", - click \"Sign in\", - see \"Welcome\", - not see \"Error\", - url contains /home, - press Enter, - select \"Red\" in \"Colour\", - check \"I agree\", - wait for \"Done\", - screenshot, - js <expression that must be true>. Header lines: base: http://localhost:PORT, allow: hosts the page may reach (only this PC by default), viewport: 390x844; ## Name starts another test. They run in a headless Chrome or Edge with a throwaway profile; a failed step gives the reason and a screenshot. Start the dev server first (manage_task).", parameters: { type: 'object', properties: { spec: { type: 'string', description: 'One spec (its name, or its file); default: all' }, base: { type: 'string', description: 'Where relative addresses go, when the spec has no base:' }, headed: { type: 'boolean', description: 'Show the browser window' } } } },
   user_browser: { description: "Use the user's own browser (Chrome, Edge, Brave or Vivaldi with the Comedy Harness Bridge extension), where they are signed in. The user is asked before every call. action: tabs (list open tabs), open (url in a new tab), navigate (tab to url), back, read (a tab's text and its numbered elements), click (index from read, or selector, or target_text), type (text into index/selector/target_text; submit: true sends the form), scroll (amount in pixels), screenshot (for a model that can see images), eval (JavaScript in the page; returns its value), close. tab: the tab id (default: the active tab). It never types into password fields: the user signs in.", parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'navigate', 'back', 'read', 'click', 'type', 'scroll', 'screenshot', 'eval', 'close'] }, tab: { type: 'number', description: 'Tab id from tabs or open (default: the active tab)' }, url: { type: 'string' }, index: { type: 'number', description: 'Element number from read' }, selector: { type: 'string', description: 'CSS selector' }, target_text: { type: 'string', description: 'Visible text of the element' }, text: { type: 'string', description: 'What to type' }, submit: { type: 'boolean' }, amount: { type: 'number' }, code: { type: 'string', description: 'JavaScript for eval' }, max: { type: 'number', description: 'Most characters of text for read (default 12000)' } }, required: ['action'] } },
@@ -2392,7 +2418,7 @@ const TOOL_DEFS = {
   use_skill: { description: 'Older name of find_guide: load a guide by name.', parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } },
   create_skill: { description: 'Save a reusable guide (SKILL.md): in the project (.agents/skills, the default) or for every project of this user (scope user, ~/.agents/skills).', parameters: { type: 'object', properties: { name: { type: 'string' }, description: { type: 'string' }, content: { type: 'string' }, scope: { type: 'string', enum: ['workspace', 'user'] } }, required: ['name', 'content'] } },
   web_fetch: { description: 'Fetch a web page and return readable markdown/text plus top indexed links.', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
-  web_interact: { description: 'Stateful interactive web browser: navigate, click indexed links/selectors, fill forms, go back, extract text, or take a screenshot (shown to the user in the Browser tab; a model that can see images gets it too). Every page opened shows in the Browser tab.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['navigate', 'click', 'fill', 'extract', 'links', 'back', 'screenshot', 'console', 'network'] }, url: { type: 'string' }, target: { type: 'string' }, selector: { type: 'string' }, value: { type: 'string' }, submit: { type: 'boolean' } }, required: ['action'] } },
+  web_interact: { description: 'Built-in web browser the user also sees and can use (Browser tab). Workflow: snapshot reads the page as an accessibility tree with element refs ([ref=e1]); act with click/type/select/check/press using a ref; the result includes a fresh snapshot, so use its new refs next time. tabs/open/focus/close manage tabs (tab targets one, default the active tab); navigate opens a URL. A legacy target ("[3]" index, CSS selector, or visible text) still works. wait waits for text/selector/ms; screenshot returns a JPEG (a model that sees images gets it); extract reads the main text; evaluate runs JS; console/network show logs; dialog answers alert/confirm/prompt. Never bypass CAPTCHAs or anti-bot checks, and never type passwords the user did not give.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'focus', 'close', 'navigate', 'back', 'forward', 'reload', 'snapshot', 'find', 'click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'wait', 'screenshot', 'extract', 'links', 'console', 'network', 'evaluate', 'dialog'] }, url: { type: 'string' }, tab: { type: 'string' }, ref: { type: 'string' }, target: { type: 'string' }, text: { type: 'string' }, value: { type: 'string' }, submit: { type: 'boolean' }, key: { type: 'string' }, direction: { type: 'string', enum: ['down', 'up', 'left', 'right'] }, amount: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, query: { type: 'string' }, selector: { type: 'string' }, ms: { type: 'number' }, timeout_ms: { type: 'number' }, full: { type: 'boolean' }, js: { type: 'string' }, accept: { type: 'boolean' }, checked: { type: 'boolean' }, label: { type: 'string' }, button: { type: 'string', enum: ['left', 'right', 'middle'] }, double: { type: 'boolean' }, maxChars: { type: 'number' } }, required: ['action'] } },
   todo_write: { description: 'Create or update the task list shown to the user. Send the full list each time.', parameters: { type: 'object', properties: { todos: { type: 'array', items: { type: 'object', properties: { content: { type: 'string' }, status: { type: 'string', enum: ['pending', 'in_progress', 'completed'] } }, required: ['content', 'status'] } } }, required: ['todos'] } },
   ask_user: { description: 'Ask the user a question when you truly need their decision. Optionally offer short answer options.', parameters: { type: 'object', properties: { question: { type: 'string' }, options: { type: 'array', items: { type: 'string' } } }, required: ['question'] } },
   web_search: { description: 'Search the web (DuckDuckGo, then Wikipedia). Returns titles, links and snippets. Follow up with web_fetch or web_interact when you need full page interaction.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
@@ -2518,10 +2544,17 @@ function loadedHere(s, model, n) {
   if (CORE_TOOLS.has(n) || NOTE_TOOLS.has(n) || (s.activeTools || []).includes(n) || mcpByWs.get(wsKey(s.workspace))?.always?.has(n)) return true;
   return model.provider !== 'ollama' && STUDIO_TOOLS.has(n); // cloud models keep the studio tools they were tuned with
 }
+// The order stays put from one request to the next: the everyday tools in catalog order, then the loaded extras in
+// the order they were loaded (a new one goes at the end). The tool list is the start of every prompt, so a tool
+// slotted into its middle made the model (and a provider's prompt cache) read everything after it again.
 function toolsFor(s, model, skip, light, notes) {
   const all = toolCatalog(s, model, skip, light, notes);
+  const def = (name) => ({ type: 'function', function: { name, ...TOOL_DEFS[name] } });
   const lazy = s.mode !== 'chat' && !light && all.includes('find_tool');
-  return all.filter((n) => !lazy || loadedHere(s, model, n)).map((name) => ({ type: 'function', function: { name, ...TOOL_DEFS[name] } }));
+  if (!lazy) return all.map(def);
+  const extra = (s.activeTools || []).filter((n) => all.includes(n));
+  const late = new Set(extra);
+  return [...all.filter((n) => !late.has(n) && loadedHere(s, model, n)), ...extra].map(def);
 }
 // The catalog's tools that are not loaded yet.
 function laterTools(s, model, skip, light, notes) {
@@ -2531,20 +2564,26 @@ function laterTools(s, model, skip, light, notes) {
 }
 // The tools a chat's turn has called so far (runToolCall): never dropped from the loaded extras in that turn.
 const turnUsed = new WeakMap();
+// When each loaded extra was last used (chat -> Map name -> tick): the one used longest ago goes first when there
+// are too many. A tool that is used again keeps its place in the list (see toolsFor).
+const toolUse = new WeakMap();
+let toolTick = 0;
 function activateTools(s, names) {
   const act = (s.activeTools ||= []);
+  const use = toolUse.get(s) || toolUse.set(s, new Map(act.map((n, i) => [n, i - act.length]))).get(s);
   for (const n of names) {
-    const i = act.indexOf(n);
-    if (i >= 0) act.splice(i, 1);
-    act.push(n);
+    if (!act.includes(n)) act.push(n);
+    use.set(n, ++toolTick);
   }
-  // The oldest go first, but never one this turn used or just loaded: losing a tool in the middle of a task broke
-  // the model's next call to it.
+  // The least recently used go first, but never one this turn used or just loaded: losing a tool in the middle of a
+  // task broke the model's next call to it.
   const keep = new Set([...(turnUsed.get(s) || []), ...names]);
   while (act.length > MAX_ACTIVE) {
-    const i = act.findIndex((n) => !keep.has(n));
-    if (i < 0) break;
-    act.splice(i, 1);
+    let drop = -1;
+    for (let i = 0; i < act.length; i++) if (!keep.has(act[i]) && (drop < 0 || (use.get(act[i]) ?? -1e9) < (use.get(act[drop]) ?? -1e9))) drop = i;
+    if (drop < 0) break;
+    use.delete(act[drop]);
+    act.splice(drop, 1);
   }
 }
 // A few words per tool for the catalog line in the prompt.
@@ -2563,13 +2602,13 @@ const TOOL_GUIDE = {
   apply_patch: '- apply_patch changes several files, or far-apart parts of one file, in one call; each hunk needs context lines copied exactly from the file.',
   multi_edit: '- multi_edit makes several old_string edits to one file in one call (all or nothing).',
   package_app: '- package_app writes update.bat and the installer scripts for an app you built; then run update.bat with run_command, as its result shows.',
-  web_interact: '- web_interact opens a page and clicks links and buttons or fills in forms on it.',
+  web_interact: '- web_interact drives a real browser tab: snapshot to read the page and get element refs, then click/type/select/check/press by ref (each result returns a fresh snapshot). navigate opens URLs, tabs/open/focus/close manage tabs, wait/screenshot/extract/evaluate/console/network/dialog do the rest. Never bypass CAPTCHAs or type passwords the user did not give.',
   create_artifact: '- create_artifact shows an HTML page, a Mermaid diagram, a Markdown report, a chart (Chart.js JSON), a table (CSV or JSON rows) or slides (Markdown with --- between slides) in the Artifacts pane.',
   schedule_task: '- schedule_task sets up a prompt Comedy Harness runs on a schedule.',
   batch_tools: '- batch_tools runs several reads (list_dir, read_file, search_files, web_fetch) at once.',
   remember: '- remember saves a lasting fact about the user (only what they said about themselves).',
   look_at_image: '- look_at_image is Comedy Harness\'s built-in vision: when you cannot see an image, it describes it from the pixels (positions in pixels, colours, text, rough shapes). Zoom in with region ("x,y,width,height" or "top half"), read exact colours with points ("x,y"). It cannot name objects or people.',
-  manage_mcp: '- manage_mcp sets up MCP servers yourself: list, add (a name and the command line or URL from the server\'s README), connect, remove. Ask the user only for what needs a person (a key, a sign-in, a CAPTCHA).',
+  manage_mcp: '- manage_mcp sets up MCP servers yourself: list, add (just the URL from the server\'s README, or its command line; a name is optional), connect (a url adds a server that is not there yet), remove. A server that signs in with OAuth opens the user\'s browser automatically. Ask the user only for what needs a person (a key, a CAPTCHA).',
 };
 const loadedGuidance = (tools) => Object.entries(TOOL_GUIDE).filter(([n]) => tools.some((t) => t.function.name === n)).map(([, g]) => g);
 // REA's 255 tools are one entry here, not 255 names: find_tool finds the right ones.
@@ -2811,6 +2850,22 @@ async function autoOpenLinks(s, run) {
     if (state.current?.id === s.id) appendMessageEl(s, ev);
     if (ev.pending) {
       try {
+        // An MCP server's address is not a web page: probe it and tell the model to connect it (a fetch would only
+        // show an error page, here and in the Browser tab). A link that is not MCP after all is fetched as usual.
+        const pr = MCP_URL_RE.test(l.href)
+          ? await api('/api/mcp/probe', { method: 'POST', body: JSON.stringify({ url: l.href }), signal: run.ac.signal }).catch((e) => { if (e.name === 'AbortError') throw e; return null; })
+          : null;
+        if (pr && pr.kind && pr.kind !== 'none') {
+          ev.ok = true;
+          ev.summary = mcpLinkNote(l.href, pr);
+          ev.content = `MCP server link: ${host}`;
+          linkState.set(l.href, true);
+          delete ev.pending;
+          paintLinks();
+          opened = true;
+          scheduleUpdate(s, ev);
+          continue;
+        }
         const r = await api('/api/tools/web_fetch', { method: 'POST', body: JSON.stringify({ args: { url: l.href }, workspace: s.workspace, sessionId: s.id }), signal: run.ac.signal });
         ev.ok = r.ok !== false;
         ev.summary = String(r.output || '');
@@ -3883,6 +3938,7 @@ function approvalContext(s, tc) {
     preset: eff.preset, externalFiles: eff.externalFiles, internetAccess: eff.internetAccess, allowlistDomains: eff.allowlistDomains, allowlistCommands: eff.allowlistCommands,
     askBeforeDownload: eff.askBeforeDownload, rule: permRule(s, tc), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode,
     download: isDownloadToolCall(tc), inside: (p) => insideWorkspace(s, p), inAdded: (p) => inAddedFolder(s, p), isMcp: (n) => MCP_INFO.has(n), reaRisky: (n) => REA_RISKY_SET.has(n), reaOutside: (a) => reaOutside(s, a),
+    siteOf: (a) => browserSite((s.subagent ? chatOf(s.id) || s : s).id, a),
   };
 }
 // The permission rule for this call (public/permrules.js): Settings' rules and the project's.
@@ -4049,12 +4105,12 @@ function recordToolMeta(s, meta) {
     artVer.delete(meta.artifact.slug);
     if (state.current?.id === s.id) { state.auxTab = 'artifacts'; $('#side-panel').classList.remove('hidden'); }
   }
-  // A page the AI opened shows in the Browser tab, which opens by itself (like Artifacts); its screenshot follows
-  // when it is ready (the desktop app's hidden window, or Edge headless in the browser version).
+  // A page the AI opened shows in the Browser tab, which opens by itself (like Artifacts). With a browser engine the
+  // tab is live (browserpane.js follows its tabs); otherwise its screenshot follows when it is ready (Edge headless).
   if (meta.browserState) {
-    state.browserState = meta.browserState;
     if (state.current?.id === s.id) { state.auxTab = 'browser'; $('#side-panel').classList.remove('hidden'); }
-    if (meta.browserState.loading) waitForShot(s);
+    if (browserEngineOn()) loadBrowserState(s.id);
+    else { state.browserState = meta.browserState; if (meta.browserState.loading) waitForShot(s); }
   }
   if (meta.task) {
     const idx = (state.tasks || []).findIndex((t) => t.id === meta.task.id);
@@ -4205,6 +4261,8 @@ async function executeToolInner(s, tc, run, asst) {
     approval = await approveCall(s, tc, a, decision);
     return true;
   };
+  // Acting on a page asks once per site: which site is the tab's page now (browserpane.js asks the engine).
+  if (isWebAct(tc.name, a) && browserEngineOn()) await loadBrowserState((s.subagent ? chatOf(s.id) || s : s).id);
   if (needsApproval(s, tc)) {
     let decision = approvalDecision({ name: tc.name, args: a }, approvalContext(s, tc));
     if (decision === 'deny') return { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` };
@@ -4219,7 +4277,7 @@ async function executeToolInner(s, tc, run, asst) {
   }
   scheduleUpdate(s, asst);
   // A command's output shows in its card while it runs (the last few thousand characters).
-  const live = tc.name === 'run_command' ? (t) => { tc.live = `${tc.live || ''}${t}`.slice(-3000); scheduleUpdate(s, asst); } : null;
+  const live = ['run_command', 'manage_mcp'].includes(tc.name) ? (t) => { tc.live = `${tc.live || ''}${t}`.slice(-3000); scheduleUpdate(s, asst); } : null; // (manage_mcp: its sign-in link)
   try {
     const turn = turnFor(s);
     // The chat's preset and added folders go along: the server holds the Sandbox and the other hard limits whatever
@@ -4887,19 +4945,7 @@ function setupDesktopPage() {
     const n = [...state.running.values()].filter((r) => r.pending?.size).length;
     if (n !== lastBadge) { lastBadge = n; desk.setBadge(n); }
   }, 1500);
-  // The live browser follows the Browser pane: placed over #br-live while it shows, put away otherwise.
-  addEventListener('resize', () => syncLiveBrowser());
-  new MutationObserver(() => syncLiveBrowser()).observe($('#modal-backdrop'), { attributes: true, attributeFilter: ['class'] });
-}
-// Where the live browser goes now (or nowhere).
-let liveShown = false;
-function syncLiveBrowser() {
-  const desk = window.comedyDesktop;
-  if (!desk?.browserView) return;
-  const box = $('#br-live');
-  const visible = state.browserLive && state.auxTab === 'browser' && box && box.isConnected && !$('#side-panel')?.classList.contains('hidden') && $('#modal-backdrop')?.classList.contains('hidden');
-  if (visible) { const r = box.getBoundingClientRect(); liveShown = true; desk.browserView({ x: r.left, y: r.top, width: r.width, height: r.height }); }
-  else if (liveShown) { liveShown = false; desk.browserView(null); }
+  // (The live page in the Browser tab follows the pane by itself: browserpane.js.)
 }
 // ---- find in page (Ctrl+F): the desktop app's own search, or the browser's
 function openFind() {
@@ -5398,11 +5444,14 @@ async function runSlash(text) {
       return `Use find_guide("grill-me") to interview me thoroughly before building${arg ? ` about: ${arg}` : ''}. Ask one focused question at a time with ask_user until decisions are clear.`;
     case '/browser':
       state.auxTab = 'browser'; $('#side-panel').classList.remove('hidden');
-      if (arg && /^https?:\/\//i.test(arg)) {
+      if (arg) { // an address or words to search for, in a new tab (or the one-page view without an engine)
+        const url = toAddress(arg);
         try {
-          const r = await api('/api/browser', { method: 'POST', body: JSON.stringify({ action: 'navigate', url: arg, sessionId: s.id }) });
-          state.browserState = r.state;
-        } catch (e) { toast(`Browser: ${e.message}`, true); }
+          await loadBrowserState(s.id);
+          if (browserEngineOn()) await api('/api/browser/cmd', { method: 'POST', body: JSON.stringify({ chat: s.id, op: 'open', args: { url, focus: true } }) });
+          else state.browserState = (await api('/api/browser', { method: 'POST', body: JSON.stringify({ action: 'navigate', url, sessionId: s.id }) })).state;
+          await loadBrowserState(s.id);
+        } catch (e) { toast(T('Browser: {0}', e.message), true); }
       }
       renderAuxPane(); return true;
     case '/learn':
@@ -7079,8 +7128,8 @@ async function openCustomizationsModal(tab = 'skills') {
   const ws = state.current?.workspace || state.settings.defaultWorkspace;
   const cust = await api(`/api/customizations?workspace=${encodeURIComponent(ws)}`).catch(() => state.customizations || { skills: [], rules: [], mcpServers: [], rea: {} });
   state.customizations = cust;
-  const [plugs, modList] = await Promise.all([api('/api/plugins').catch(() => ({ plugins: [], marketplaces: [] })), api('/api/mods').catch(() => ({ mods: [] }))]);
-  const tabs = [['plugins', T('Plugins ({0})', plugs?.plugins?.length || 0)], ['skills', `Skills (${cust.skills?.length || 0})`], ['rules', `Rules (${cust.rules?.length || 0})`], ['agents', T('Helper agents ({0})', cust.agents?.length || 0)], ['rea', 'REA'], ['mcp', 'MCP & Local Models']];
+  const [plugs, modList, rtk] = await Promise.all([api('/api/plugins').catch(() => ({ plugins: [], marketplaces: [] })), api('/api/mods').catch(() => ({ mods: [] })), tab === 'plugins' ? api('/api/rtk').catch(() => null) : null]);
+  const tabs = [['plugins', T('Plugins ({0})', (plugs?.plugins?.length || 0) + (rtk?.found ? 1 : 0))], ['skills', `Skills (${cust.skills?.length || 0})`], ['rules', `Rules (${cust.rules?.length || 0})`], ['agents', T('Helper agents ({0})', cust.agents?.length || 0)], ['rea', 'REA'], ['mcp', 'MCP & Local Models']];
   let body = '';
   if (tab === 'agents') {
     // Your own helper agents (lib/agents.js): what each may use, which model, how many steps, its own Git copy.
@@ -7100,7 +7149,13 @@ async function openCustomizationsModal(tab = 'skills') {
       <button class="btn small" id="cu-market-add">+ ${esc(T('Add marketplace'))}</button>
     </div>
     <p class="sub" style="margin:0 0 10px">${esc(T('A plugin bundles skills, slash commands, helper agents, hooks, MCP servers and mods. Install one from a folder, a .zip, a Git repository, GitHub (owner/repo), npm (npm:name) or a marketplace; an MCP bundle (.mcpb or .dxt) installs as an MCP server.'))}</p>
-    <div class="cust-grid">${(plugs.plugins || []).map((x) => `<div class="cust-card">
+    <div class="cust-grid">${rtk ? `<div class="cust-card">
+      <div class="cust-card-head"><span class="notranslate">RTK${rtk.version ? ` <span class="muted">${esc(rtk.version.replace(/^rtk\s*/i, ''))}</span>` : ''}</span>${rtk.found ? `<input type="checkbox" class="switch" id="cu-rtk" ${rtk.enabled ? 'checked' : ''}>` : ''}</div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(T('built in'))}</span><span class="cust-badge">${esc(T('command output'))}</span></div>
+      <p>${esc(T('Rust Token Killer: commands it knows (git, tests, builds, listings) run with their output compressed before the AI reads it, so it uses fewer tokens.'))}</p>
+      ${rtk.found ? (rtk.gain ? `<pre class="rea-box notranslate" style="max-height:132px;font-size:11px">${esc(rtk.gain.split('\n').slice(0, 9).join('\n'))}</pre>` : '')
+        : `<p class="muted">${esc(T('Not installed, so commands run unchanged. To use it, install RTK (winget install rtk-ai.rtk) and restart Comedy Harness.'))}</p>`}
+    </div>` : ''}${(plugs.plugins || []).map((x) => `<div class="cust-card">
       <div class="cust-card-head"><span class="notranslate">${esc(x.name)}${x.version ? ` <span class="muted">${esc(x.version)}</span>` : ''}</span><input type="checkbox" class="switch" data-plugin-toggle="${esc(x.name)}" ${x.enabled !== false ? 'checked' : ''}></div>
       <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(x.kind === 'mcpb' ? T('MCP bundle') : T('plugin'))}</span></div>
       ${x.description ? `<p class="notranslate">${esc(x.description)}</p>` : ''}
@@ -7227,6 +7282,11 @@ async function openCustomizationsModal(tab = 'skills') {
         if (v) await addMarketplace(v.source.trim()); openCustomizationsModal('plugins');
       };
       el.querySelectorAll('[data-plugin-toggle]').forEach((sw) => sw.onchange = async () => { await api('/api/plugins/toggle', { method: 'POST', body: JSON.stringify({ name: sw.dataset.pluginToggle, enabled: sw.checked }) }); await pluginsChanged(ws); });
+      const rtkSw = $('#cu-rtk', el);
+      if (rtkSw) rtkSw.onchange = async () => {
+        try { await api('/api/rtk', { method: 'POST', body: JSON.stringify({ enabled: rtkSw.checked }) }); toast(T(rtkSw.checked ? 'RTK on: command output is compressed for the AI.' : 'RTK off: commands run unchanged.')); }
+        catch (e) { rtkSw.checked = !rtkSw.checked; toast(e.message, true); }
+      };
       el.querySelectorAll('[data-plugin-remove]').forEach((b) => b.onclick = async () => {
         if (!(await confirmDialog(T('Remove {0}?', b.dataset.pluginRemove), T('Its files and settings are deleted. You can install it again later.'), T('Remove')))) { openCustomizationsModal('plugins'); return; }
         await api('/api/plugins/remove', { method: 'POST', body: JSON.stringify({ name: b.dataset.pluginRemove }) }); await pluginsChanged(ws); openCustomizationsModal('plugins');

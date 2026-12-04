@@ -1849,3 +1849,67 @@
 1860	Seu documento **{0}** está pronto ({1}). Está salvo em `{2}`; use **Abrir** acima para ver. Diga o que mudar e eu refaço.
 1861	Sua planilha **{0}** está pronta ({1}). Está salvo em `{2}`; use **Abrir** acima para ver. Diga o que mudar e eu refaço.
 1862	Seu arquivo **{0}** está pronto ({1}). Está salvo em `{2}`; use **Abrir** acima para ver. Diga o que mudar e eu refaço.
+1863	Avançar
+1864	Recarregar (Ctrl+R)
+1865	Parar de carregar
+1866	Sobre este site
+1867	Pesquise ou digite um endereço web
+1868	Endereço
+1869	Escolha um elemento da página para colocá-lo na sua mensagem
+1870	Mais
+1871	A IA está usando esta aba
+1872	Parar a resposta da IA
+1873	A IA usou esta aba
+1874	Fechar aba (Ctrl+W)
+1875	Nova aba (Ctrl+T)
+1876	Nova aba
+1877	Esta aba parou de funcionar
+1878	A página fechou inesperadamente.
+1879	Recarregar
+1880	Digite um endereço ou uma pesquisa acima, ou peça à IA para abrir uma página.
+1881	Copiar endereço
+1882	Ler o texto da página
+1883	O texto principal, sem menus, cabeçalho e rodapé
+1884	Adicionar uma captura de tela à sua mensagem
+1885	Ferramentas de desenvolvedor
+1886	Limpar logins e dados de sites…
+1887	Fechar todas as abas
+1888	Endereço copiado
+1889	Captura de tela adicionada à sua mensagem
+1890	Limpar logins e dados de sites?
+1891	Você sai de todos os sites da aba Navegador, e os dados salvos e o cache são removidos. As abas abertas continuam abertas.
+1892	Limpar
+1893	Logins e dados de sites limpos
+1894	A conexão é segura
+1895	O que você envia a este site é criptografado no caminho.
+1896	Uma página neste computador
+1897	Servida por um programa neste PC.
+1898	Não seguro
+1899	Não digite senhas nem números de cartão aqui: eles podem ser lidos no caminho.
+1900	Página
+1901	A IA pode usar esta página livremente
+1902	Páginas neste computador nunca perguntam (exceto com Perguntar sempre).
+1903	A IA pode clicar e digitar aqui
+1904	Permitido em {0} nesta conversa
+1905	A IA pergunta antes de clicar ou digitar aqui
+1906	Ler a página nunca pergunta.
+1907	Perguntar de novo
+1908	Retirar “Permitir neste site” desta conversa
+1909	A IA volta a perguntar em {0}
+1910	Arraste para redimensionar
+1911	clicar e digitar em {0}
+1912	executar o próprio JavaScript em {0}
+1913	Permitir em {0} nesta conversa
+1914	clicar e digitar neste site
+1915	executar o próprio JavaScript neste site
+1916	saída de comandos
+1917	Rust Token Killer: os comandos que ele conhece (git, testes, builds, listagens) rodam com a saída compactada antes de a IA lê-la, assim ela usa menos tokens.
+1918	Não instalado, então os comandos rodam sem mudança. Para usar, instale o RTK (winget install rtk-ai.rtk) e reinicie o Comedy Harness.
+1919	RTK ligado: a saída dos comandos é compactada para a IA.
+1920	RTK desligado: os comandos rodam sem mudança.
+1921	Link de servidor MCP: {0}
+1922	Esperando você entrar em {0} no seu navegador
+1923	A página de login abriu no seu navegador. Quando terminar lá, o servidor se conecta sozinho.
+1924	Abrir de novo
+1925	Copiar endereço do link
+1926	Abrir link em nova aba

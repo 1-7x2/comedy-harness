@@ -1,0 +1,565 @@
+// The Browser tab: a small real browser beside the chat. Each chat has its own tabs (a new chat starts with none),
+// sign-ins persist, and the AI drives the same tabs with web_interact while the pane shows it: the tab gets a dot, a
+// frame goes round the page and a bar says "The AI is using this tab" with a Stop button.
+//
+// Where the page comes from (scratchpad contract: GET /api/browser/state, POST /api/browser/cmd, GET /api/browser/frame,
+// POST /api/browser/input):
+//   desktop app   electron/browser.js puts the real page (a WebContentsView) over the pane's surface: the live page
+//                 you click, scroll and type in yourself.
+//   browser app   with an engine on the server, pictures of the page (about one a second, faster while it loads or
+//                 the AI drives), and your clicks, wheel and keys are sent to it.
+//   neither       app.js keeps the old one-page view (a picture and the page's text).
+//
+// The desktop page is drawn above the whole window, so whenever a menu, dialog or the pane's resize handle goes over
+// it, it is "frozen": a picture of it takes its place until that is gone. Tooltips in the pane's head open upwards.
+//
+// ctx: { api, esc, ic, T, toast, popMenu, confirmDialog, chat(), shown(), openPane(), stop(chatId), putInMessage(text),
+//        attachText(name, text), attachImage(name, dataUrl), grants(chat), dropGrants(chat, keys) }
+
+let C = null;
+const desk = () => window.comedyDesktop;
+const chats = new Map(); // chat id -> { chatId, active, tabs: TabInfo[] }
+const unseen = new Map(); // chat id -> Set of tab ids the AI used that the user hasn't looked at yet
+const reading = new Map(); // chat id -> { title, url, text, words } (the page's text, shown over the page)
+let engine = null; // true: tabs and a live page; false: no engine (app.js draws the old view); null: not asked yet
+let placed = ''; // what the desktop page shows over now ('' = put away)
+let frame = { url: '', ready: false, loading: null, tab: '' }; // the picture used while frozen (desktop app)
+let dragging = false;
+let pollTimer = 0;
+let frameTimer = 0;
+
+const $ = (s, r = document) => r.querySelector(s);
+const blank = (u) => !u || u === 'about:blank' || /^about:blank[?#]/.test(u);
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const LOCAL = /^(localhost|127(?:\.\d{1,3}){3}|\[::1\]|::1|0\.0\.0\.0)$|\.localhost$/i;
+
+// What the address field means: an address, or words to search for (the rules a browser's address bar uses).
+//   "github.com/x" → https://github.com/x   "localhost:5173" or "127.0.0.1:8080/a" → http://…   "3000" → http://localhost:3000
+//   "about:blank", "https://…", "file:///…" stay as they are; anything with a space, or no dot, is a Google search.
+export function toAddress(text) {
+  const s = String(text || '').trim();
+  if (!s) return '';
+  const search = () => `https://www.google.com/search?q=${encodeURIComponent(s)}`;
+  if (/\s/.test(s)) return search();
+  if (/^\d{2,5}$/.test(s)) return `http://localhost:${s}`;
+  if (/^(localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[[0-9a-f:]+\])(:\d{1,5})?([/?#]|$)/i.test(s)) return `http://${s}`;
+  if (/^(\d{1,3}\.){3}\d{1,3}(:\d{1,5})?([/?#]|$)/.test(s)) return `http://${s}`;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s) || /^(about|data|view-source):/i.test(s)) return s;
+  if (/^[^\s/?#:]+\.[a-z][a-z0-9-]{1,62}(:\d{1,5})?([/?#].*)?$/i.test(s)) return `https://${s}`;
+  return search();
+}
+
+// How the connection to a page is: shown by the icon at the start of the address field.
+export function siteKind(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol === 'https:') return 'secure';
+    if (u.protocol === 'http:') return LOCAL.test(u.hostname) ? 'local' : 'insecure';
+    if (u.protocol === 'file:') return 'file';
+  } catch { /* not an address */ }
+  return 'other';
+}
+
+// The site a web_interact call acts on (for "allow on this site", public/approval.js): its tab's page.
+export function browserSite(chatId, args = {}) {
+  const st = chats.get(chatId);
+  const tab = st?.tabs?.find((t) => t.id === (args.tab || st.active));
+  return tab && !blank(tab.url) ? hostOf(tab.url) : '';
+}
+export const browserEngineOn = () => engine === true;
+export const browserStateOf = (chatId) => chats.get(chatId) || null;
+
+// ------------------------------------------------------------------ state
+export function initBrowserPane(ctx) {
+  C = ctx;
+  const d = desk();
+  d?.onBrowserState?.((st) => applyState(st));
+  d?.onBrowserKey?.((k) => { if (k?.chatId && k.chatId !== C.chat()?.id) return; runKey(k?.key); });
+  addEventListener('resize', () => syncBrowserView());
+  // menus and viewers are added to <body>; dialogs and the side panel change their class
+  new MutationObserver(() => syncBrowserView()).observe(document.body, { childList: true });
+  for (const el of [$('#modal-backdrop'), $('#side-panel')]) if (el) new MutationObserver(() => syncBrowserView()).observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncBrowserView(); });
+  makeResizer();
+}
+
+// Asks the server for a chat's tabs; also tells whether there is an engine at all.
+let noEngineAt = 0;
+export async function loadBrowserState(chatId) {
+  if (!chatId) return null;
+  if (engine === false && Date.now() - noEngineAt < 30000) return null; // (asked a moment ago: there is none)
+  try {
+    const st = await C.api(`/api/browser/state?chat=${encodeURIComponent(chatId)}`);
+    if (!st || st.available === false || !Array.isArray(st.tabs)) { engine = false; noEngineAt = Date.now(); return null; }
+    engine = true;
+    applyState({ ...st, chatId: st.chatId || chatId });
+    return st;
+  } catch { if (engine !== true) { engine = false; noEngineAt = Date.now(); } return null; }
+}
+
+function applyState(st) {
+  if (!st?.chatId || !Array.isArray(st.tabs)) return;
+  engine = true;
+  const prev = chats.get(st.chatId);
+  chats.set(st.chatId, st);
+  // The AI started using a tab: it gets a dot until the user looks at it, and the pane opens by itself (like
+  // Artifacts do) when that chat is the one on screen.
+  const was = new Set((prev?.tabs || []).filter((t) => t.driving).map((t) => t.id));
+  const started = st.tabs.filter((t) => t.driving && !was.has(t.id));
+  if (started.length) {
+    const set = unseen.get(st.chatId) || new Set();
+    for (const t of started) set.add(t.id);
+    unseen.set(st.chatId, set);
+    if (C.chat()?.id === st.chatId && !C.shown()) C.openPane();
+  }
+  const set = unseen.get(st.chatId);
+  if (set) for (const id of set) if (!st.tabs.some((t) => t.id === id)) set.delete(id);
+  if (frame.tab && !st.tabs.some((t) => t.id === frame.tab)) dropFrame();
+  if (C.chat()?.id === st.chatId) paint();
+}
+
+async function cmd(op, args = {}, quiet = false) {
+  const chatId = C.chat()?.id; if (!chatId) return null;
+  try {
+    const r = await C.api('/api/browser/cmd', { method: 'POST', body: JSON.stringify({ chat: chatId, op, args }) });
+    if (!desk()?.onBrowserState || ['open', 'close', 'focus', 'navigate', 'back', 'forward', 'reload', 'stop', 'clearData'].includes(op)) loadBrowserState(chatId);
+    if (r && r.ok === false && !quiet) C.toast(C.T('Browser: {0}', firstLine(r.text || r.error || 'it did not work')), true);
+    return r;
+  } catch (e) { if (!quiet) C.toast(C.T('Browser: {0}', e.message), true); return null; }
+}
+const firstLine = (s) => String(s || '').split('\n').find((l) => l.trim() && !/^Tab t\d+ · /.test(l)) || String(s || '');
+const activeTab = (st) => st?.tabs?.find((t) => t.id === st.active) || null;
+const showsPage = (t) => !!t && !blank(t.url) && !t.crashed;
+const tabTitle = (t) => (t.title && t.title !== t.url ? t.title : blank(t.url) ? C.T('New tab') : hostOf(t.url) || t.url || C.T('New tab'));
+const favicon = (t) => (/^data:image\//.test(t.favicon || '') ? t.favicon : ''); // the page may only show data: pictures
+
+// ------------------------------------------------------------------ drawing
+// The pane's frame is drawn once per chat; paint() updates it as the tabs change (so typing in the address field,
+// or a menu, isn't disturbed by a title or a loading bar changing).
+export async function renderBrowser(body) {
+  const chat = C.chat(); if (!chat) return;
+  if (!chats.has(chat.id)) await loadBrowserState(chat.id);
+  if (C.chat()?.id !== chat.id) return;
+  const { esc, ic } = C;
+  if (body.querySelector('.br')?.dataset.chat !== chat.id) {
+    body.innerHTML = `<div class="br" data-chat="${esc(chat.id)}">
+      <div class="br-head" data-tip-up>
+        <div class="br-tabs" role="tablist"></div>
+        <div class="br-bar">
+          <button class="br-ib" data-op="back" title="Back">${ic('arrow-left')}</button>
+          <button class="br-ib" data-op="forward" title="Forward">${ic('arrow-right')}</button>
+          <button class="br-ib" data-op="reload" title="Reload (Ctrl+R)">${ic('refresh')}</button>
+          <div class="br-addr">
+            <button class="br-site" id="br-site" type="button" data-pop title="About this site">${ic('globe')}</button>
+            <div class="br-url-wrap">
+              <input class="br-url notranslate" type="text" spellcheck="false" autocomplete="off" placeholder="Search or type a web address" aria-label="Address">
+              <div class="br-url-view notranslate" aria-hidden="true"></div>
+            </div>
+          </div>
+          ${desk()?.pickElement ? `<button class="br-ib" data-act="pick" title="Pick an element on the page to put it in your message">${ic('crosshair')}</button>` : ''}
+          <button class="br-ib" id="br-more" data-pop title="More">${ic('more')}</button>
+          <div class="br-load"></div>
+        </div>
+        <div class="br-drive hidden"><span class="br-drive-dot"></span><span class="br-drive-t">The AI is using this tab</span><button class="aux-mini" data-act="stop-ai" title="Stop the AI’s reply">Stop</button></div>
+      </div>
+      <div class="br-surface" id="br-surface" tabindex="-1">
+        <img class="br-frame" alt="">
+        <div class="br-start"></div>
+        <div class="br-read hidden"></div>
+      </div>
+    </div>`;
+    wire(body.querySelector('.br'));
+  }
+  body.classList.add('br-mode');
+  $('#side-panel')?.classList.add('br-wide');
+  applyWidth();
+  paint();
+}
+
+function paint() {
+  const root = $('#aux-body .br'); const chat = C.chat();
+  if (!root || !chat || root.dataset.chat !== chat.id) { syncBrowserView(); return; }
+  const { esc, ic } = C;
+  const st = chats.get(chat.id) || { tabs: [], active: '' };
+  const tab = activeTab(st);
+  const seen = unseen.get(chat.id);
+  if (tab && C.shown()) seen?.delete(tab.id); // the user is looking at it now
+  // tabs
+  root.querySelector('.br-tabs').innerHTML = `${st.tabs.map((t) => {
+    const fav = favicon(t);
+    const dot = t.driving ? '<span class="br-dot drive" title="The AI is using this tab"></span>' : seen?.has(t.id) ? '<span class="br-dot" title="The AI used this tab"></span>' : '';
+    return `<div class="br-tab${t.id === st.active ? ' on' : ''}" data-tab="${esc(t.id)}" role="tab" aria-selected="${t.id === st.active}" data-tip="${esc(tabTitle(t))}${blank(t.url) ? '' : `\n${esc(t.url)}`}" data-keep="title data-tip">
+      ${t.loading ? '<span class="br-spin"></span>' : fav ? `<img class="br-fav" src="${esc(fav)}" alt="">` : ic('globe', 'br-fav')}
+      <span class="br-tab-t notranslate">${esc(tabTitle(t))}</span>${dot}
+      <button class="br-tab-x" data-close="${esc(t.id)}" title="Close tab (Ctrl+W)">${ic('x')}</button></div>`;
+  }).join('')}<button class="br-ib br-new" data-act="new" title="New tab (Ctrl+T)">${ic('plus')}</button>`;
+  // toolbar
+  const has = !!tab;
+  root.querySelector('[data-op="back"]').disabled = !tab?.canGoBack;
+  root.querySelector('[data-op="forward"]').disabled = !tab?.canGoForward;
+  const rl = root.querySelector('[data-op="reload"], [data-op="stop"]');
+  rl.dataset.op = tab?.loading ? 'stop' : 'reload';
+  rl.disabled = !showsPage(tab) && !tab?.crashed;
+  rl.innerHTML = ic(tab?.loading ? 'x' : 'refresh');
+  rl.title = tab?.loading ? 'Stop loading' : 'Reload (Ctrl+R)';
+  delete rl.dataset.tip;
+  const pick = root.querySelector('[data-act="pick"]'); if (pick) pick.disabled = !showsPage(tab) || !desk();
+  root.querySelector('.br-load').classList.toggle('on', !!tab?.loading);
+  const input = root.querySelector('.br-url');
+  const url = tab && !blank(tab.url) ? tab.url : '';
+  if (document.activeElement !== input) input.value = url;
+  root.querySelector('.br-url-view').innerHTML = url ? `<span class="br-u">${urlHtml(url)}</span>` : '';
+  const kind = url ? siteKind(url) : '';
+  const site = root.querySelector('.br-site');
+  site.innerHTML = ic(kind === 'secure' ? 'lock' : kind === 'insecure' ? 'alert' : kind === 'local' ? 'laptop' : 'globe');
+  site.classList.toggle('bad', kind === 'insecure');
+  site.disabled = !url;
+  // the AI at work
+  const driving = !!tab?.driving;
+  root.classList.toggle('driving', driving);
+  root.querySelector('.br-drive').classList.toggle('hidden', !driving);
+  // what the surface shows when it isn't the page
+  const read = reading.get(chat.id);
+  const start = root.querySelector('.br-start');
+  start.classList.toggle('hidden', showsPage(tab) || !!read);
+  start.innerHTML = tab?.crashed
+    ? `${ic('alert', 'big')}<b>This tab stopped working</b><span>The page closed unexpectedly.</span><button class="btn small" data-op="reload">Reload</button>`
+    : `${ic('globe', 'big')}<b>${has ? 'New tab' : 'No page open'}</b><span>Type an address or a search above, or ask the AI to open a page.</span>`;
+  const rd = root.querySelector('.br-read');
+  rd.classList.toggle('hidden', !read);
+  if (read && rd.dataset.url !== read.url + read.words) {
+    rd.dataset.url = read.url + read.words;
+    rd.innerHTML = `<div class="br-read-head"><b>Main text</b><span class="muted">${esc(C.T('{0} words', Number(read.words).toLocaleString('en-US')))}</span><span class="br-grow"></span>
+      <button class="aux-mini" data-act="read-copy">Copy</button><button class="aux-mini" data-act="read-add" title="Attach it to your message, so you can ask about it">Add to chat</button><button class="aux-mini" data-act="read-close" title="Back to the page view">Close</button></div>
+      <div class="br-read-text notranslate">${esc(read.text)}</div>`;
+  }
+  if (!desk()?.browserView) paintFrame(tab);
+  syncBrowserView();
+}
+
+// The address at rest: the site stands out, the rest is quieter (https:// and www. are left out, as browsers do).
+function urlHtml(url) {
+  const { esc } = C;
+  try {
+    const u = new URL(url);
+    if (!/^https?:$/.test(u.protocol)) return `<span class="br-u-host">${esc(url)}</span>`;
+    const scheme = u.protocol === 'http:' ? 'http://' : '';
+    const host = u.host.replace(/^www\./, '');
+    const rest = url.slice(url.indexOf(u.host) + u.host.length);
+    return `${scheme ? `<span class="br-u-dim">${scheme}</span>` : ''}<span class="br-u-host">${esc(host)}</span><span class="br-u-dim">${esc(rest === '/' ? '' : rest)}</span>`;
+  } catch { return esc(url); }
+}
+
+// ------------------------------------------------------------------ controls
+function wire(root) {
+  const input = root.querySelector('.br-url');
+  input.addEventListener('focus', () => { input.select(); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const url = toAddress(input.value);
+      if (!url) return;
+      input.blur();
+      go(url);
+    } else if (e.key === 'Escape') {
+      e.preventDefault(); e.stopPropagation();
+      const tab = activeTab(chats.get(C.chat()?.id));
+      input.value = tab && !blank(tab.url) ? tab.url : '';
+      input.blur();
+    }
+  });
+  input.addEventListener('blur', () => paint());
+  root.addEventListener('click', async (e) => {
+    const x = e.target.closest('[data-close]');
+    if (x) { e.stopPropagation(); closeTab(x.dataset.close); return; }
+    const t = e.target.closest('[data-tab]');
+    if (t) { const st = chats.get(C.chat()?.id); if (st?.active !== t.dataset.tab) await cmd('focus', { tab: t.dataset.tab }); return; }
+    const op = e.target.closest('[data-op]');
+    if (op && !op.disabled) { await cmd(op.dataset.op, { tab: chats.get(C.chat()?.id)?.active }); return; }
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'new') newTab();
+    else if (act === 'pick') pick();
+    else if (act === 'stop-ai') C.stop(C.chat()?.id);
+    else if (act === 'read-copy') { const r = reading.get(C.chat()?.id); try { await navigator.clipboard.writeText(r.text); C.toast(C.T('Copied {0} words', Number(r.words).toLocaleString('en-US'))); } catch { C.toast(C.T('Couldn’t copy here'), true); } }
+    else if (act === 'read-add') { const r = reading.get(C.chat()?.id); if (r) C.attachText(`${String(r.title || 'page').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'page'}.txt`, `${r.url}\n\n${r.text}`); }
+    else if (act === 'read-close') { reading.delete(C.chat()?.id); paint(); }
+  });
+  // middle click closes a tab; the wheel scrolls the tab strip sideways
+  root.querySelector('.br-tabs').addEventListener('auxclick', (e) => { const t = e.target.closest('[data-tab]'); if (t && e.button === 1) { e.preventDefault(); closeTab(t.dataset.tab); } });
+  root.querySelector('.br-tabs').addEventListener('wheel', (e) => { const s = e.currentTarget; if (s.scrollWidth > s.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { s.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  root.querySelector('#br-more').addEventListener('click', (e) => moreMenu(e.currentTarget));
+  root.querySelector('#br-site').addEventListener('click', (e) => siteMenu(e.currentTarget));
+  // keys while the pane has the focus (inside the page itself, electron/browser.js sends them: runKey)
+  root.addEventListener('keydown', (e) => {
+    const k = [e.ctrlKey && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift', String(e.key).toLowerCase()].filter(Boolean).join('+');
+    const map = { 'ctrl+l': 'focus-address', 'ctrl+t': 'new-tab', 'ctrl+w': 'close-tab', 'ctrl+r': 'reload', f5: 'reload' };
+    const typing = e.target.closest('input, textarea');
+    if (!typing) Object.assign(map, { 'alt+arrowleft': 'back', 'alt+arrowright': 'forward' });
+    if (map[k]) { e.preventDefault(); e.stopPropagation(); runKey(map[k]); }
+  });
+  const surf = root.querySelector('#br-surface');
+  new ResizeObserver(() => syncBrowserView()).observe(surf);
+  if (!desk()?.browserView) wireFrameInput(surf);
+}
+
+function runKey(key) {
+  const st = chats.get(C.chat()?.id);
+  if (key === 'focus-address') { const i = $('#aux-body .br .br-url'); i?.focus(); i?.select(); }
+  else if (key === 'new-tab') newTab();
+  else if (key === 'close-tab') { if (st?.active) closeTab(st.active); }
+  else if (['reload', 'back', 'forward'].includes(key) && st?.active) cmd(key, { tab: st.active }, true);
+}
+
+async function go(url) {
+  const st = chats.get(C.chat()?.id);
+  const tab = activeTab(st);
+  reading.delete(C.chat()?.id);
+  if (tab) await cmd('navigate', { url, tab: tab.id });
+  else await cmd('open', { url, focus: true });
+}
+async function newTab() {
+  await cmd('open', { focus: true });
+  setTimeout(() => runKey('focus-address'), 60);
+}
+async function closeTab(id) {
+  frame.tab === id && dropFrame();
+  await cmd('close', { tab: id });
+}
+
+async function pick() {
+  const chatId = C.chat()?.id;
+  C.toast(C.T('Click an element on the page (Esc cancels).'));
+  const r = await Promise.resolve(desk()?.pickElement?.(chatId)).catch(() => null);
+  if (!r) return;
+  C.putInMessage(`[Element on ${r.url}: <${r.tag}> ${r.selector}${r.text ? ` "${r.text}"` : ''}]\n`);
+}
+
+function moreMenu(anchor) {
+  const { ic } = C;
+  const st = chats.get(C.chat()?.id); const tab = activeTab(st);
+  const page = showsPage(tab);
+  const items = [
+    page && { key: 'external', label: 'Open in your browser', icon: ic('external') },
+    page && { key: 'copy', label: 'Copy address', icon: ic('copy') },
+    page && { key: 'read', label: 'Read the page’s text', desc: 'Its main text, without menus, header and footer', icon: ic('text') },
+    page && { key: 'shot', label: 'Add a screenshot to your message', icon: ic('camera') },
+    page && desk() && { key: 'devtools', label: 'Developer tools', icon: ic('code') },
+    page && { sep: true },
+    { key: 'clear', label: 'Clear sign-ins and site data…', icon: ic('trash') },
+    st?.tabs?.length && { key: 'closeAll', label: 'Close all tabs', icon: ic('x') },
+  ].filter(Boolean);
+  C.popMenu(anchor, items, async (it) => {
+    if (it.key === 'external') window.open(tab.url, '_blank', 'noopener');
+    else if (it.key === 'copy') { try { await navigator.clipboard.writeText(tab.url); C.toast(C.T('Address copied')); } catch { C.toast(C.T('Couldn’t copy here'), true); } }
+    else if (it.key === 'read') readPage(tab);
+    else if (it.key === 'shot') {
+      const r = await cmd('screenshot', { tab: tab.id });
+      if (r?.screenshot) { C.attachImage(`${String(tab.title || hostOf(tab.url) || 'page').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'page'}.jpg`, r.screenshot); C.toast(C.T('Screenshot added to your message')); }
+    } else if (it.key === 'devtools') cmd('devtools', { tab: tab.id });
+    else if (it.key === 'clear') {
+      if (await C.confirmDialog(C.T('Clear sign-ins and site data?'), C.T('You are signed out of every site in the Browser tab, and its saved data and cache are removed. Open tabs stay open.'), C.T('Clear'))) {
+        const r = await cmd('clearData'); if (r?.ok !== false) C.toast(C.T('Sign-ins and site data cleared'));
+      }
+    } else if (it.key === 'closeAll') { for (const t of [...(st?.tabs || [])]) await cmd('close', { tab: t.id }, true); }
+  });
+}
+
+// The icon at the start of the address field: how the page is reached, and what the AI may do on it in this chat.
+function siteMenu(anchor) {
+  const { ic } = C;
+  const chat = C.chat();
+  const tab = activeTab(chats.get(chat?.id)); if (!tab || blank(tab.url)) return;
+  const host = hostOf(tab.url); const kind = siteKind(tab.url);
+  const keys = [`web_interact@${host}`, `web_interact:js@${host}`];
+  const allowed = (C.grants(chat) || []).some((g) => keys.includes(g));
+  const conn = {
+    secure: { label: 'Connection is secure', desc: 'What you send to this site is encrypted on the way.', icon: ic('lock') },
+    local: { label: 'A page on this computer', desc: 'Served by a program on this PC.', icon: ic('laptop') },
+    insecure: { label: 'Not secure', desc: 'Don’t type passwords or card numbers here: they can be read on the way.', icon: ic('alert') },
+  }[kind] || { label: 'Page', desc: tab.url, icon: ic('globe') };
+  const items = [
+    { ...conn, key: 'info' },
+    { sep: true },
+    LOCAL.test(host) ? { key: 'info', label: 'The AI can use this page freely', desc: 'Pages on this computer never ask (except with Ask every time).', icon: ic('shield') }
+      : allowed ? { key: 'info', label: 'The AI may click and type here', desc: C.T('Allowed on {0} in this chat', host), icon: ic('shield') }
+        : { key: 'info', label: 'The AI asks before clicking or typing here', desc: 'Reading the page never asks.', icon: ic('shield') },
+    allowed && { key: 'revoke', label: 'Ask again', desc: 'Take back “Allow on this site” for this chat', icon: ic('undo') },
+  ].filter(Boolean);
+  C.popMenu(anchor, items, (it) => { if (it.key === 'revoke') { C.dropGrants(chat, keys); C.toast(C.T('The AI asks again on {0}', host)); } });
+}
+
+async function readPage(tab) {
+  const chatId = C.chat()?.id;
+  const r = await cmd('extract', { tab: tab.id });
+  if (!r || r.ok === false) return;
+  const text = String(r.extracted?.text ?? r.text ?? '')
+    .split('\n').filter((l, i) => !(i < 3 && (/^Tab t\d+ · /.test(l) || /^\(page content: /.test(l)))).join('\n').trim();
+  reading.set(chatId, { title: r.title || tab.title, url: r.url || tab.url, text, words: r.extracted?.words ?? (text.match(/\S+/g) || []).length });
+  paint();
+}
+
+// ------------------------------------------------------------------ the live page (desktop app)
+// Places this chat's tab over the surface, freezes it while something covers it, or puts it away.
+const COVERS = '#pop, .menu, #img-viewer, #find-bar, .ctx-menu';
+function covered(r) {
+  if (dragging) return true;
+  const back = $('#modal-backdrop'); if (back && !back.classList.contains('hidden')) return true;
+  for (const el of document.querySelectorAll(COVERS)) {
+    if (el.closest('#aux-body')) continue;
+    const b = el.getBoundingClientRect();
+    if (b.width && b.height && b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom) return true;
+  }
+  return false;
+}
+export function syncBrowserView() {
+  const d = desk(); if (!C) return;
+  const chat = C.chat(); const st = chat && chats.get(chat.id); const tab = activeTab(st);
+  const surf = $('#br-surface');
+  const want = d?.browserView && engine && C.shown() && surf?.isConnected && showsPage(tab) && !reading.get(chat.id);
+  document.documentElement.style.setProperty('--br-left', `${$('#side-panel')?.getBoundingClientRect().left || innerWidth}px`);
+  if (!want) { place(null); if (!surf?.isConnected || !showsPage(tab)) hideFrame(); return; }
+  const r = surf.getBoundingClientRect();
+  if (r.width < 24 || r.height < 24) { place(null); return; }
+  if (covered(r)) {
+    if (frame.ready && frame.tab === tab.id) { showFrame(); place(null); } // the picture is in, then the page goes
+    else loadFrame(chat.id, tab.id);
+    return;
+  }
+  // whole CSS pixels inside the surface's border (the native view can't sit between pixels, and it covers whatever
+  // is under it: the AI's pink frame is the border, so the page stays inside it)
+  const cs = getComputedStyle(surf); const bw = (k) => parseFloat(cs[k]) || 0;
+  const x = Math.ceil(r.left + bw('borderLeftWidth')), y = Math.ceil(r.top + bw('borderTopWidth'));
+  place({ x, y, width: Math.floor(r.right - bw('borderRightWidth')) - x, height: Math.floor(r.bottom - bw('borderBottomWidth')) - y }, chat.id, tab.id);
+  if (frame.ready) setTimeout(() => { if (placed) { hideFrame(); frame.ready = false; } }, 160);
+}
+function place(b, chatId = '', tabId = '') {
+  const key = b ? `${chatId}|${tabId}|${b.x},${b.y},${b.width},${b.height}` : '';
+  if (key === placed) return;
+  placed = key;
+  document.body.classList.toggle('br-live', !!b);
+  try { desk()?.browserView?.(b, chatId); } catch { /* the window is closing */ }
+}
+function loadFrame(chatId, tabId) {
+  if (frame.loading) return;
+  frame.loading = (async () => {
+    try {
+      const res = await fetch(`/api/browser/frame?chat=${encodeURIComponent(chatId)}&tab=${encodeURIComponent(tabId)}`, { headers: { 'x-comedy': '1' } });
+      if (!res.ok) throw new Error(String(res.status));
+      const url = URL.createObjectURL(await res.blob());
+      const img = $('#br-surface .br-frame');
+      if (frame.url) URL.revokeObjectURL(frame.url);
+      frame.url = url; frame.tab = tabId;
+      if (img) { img.src = url; await img.decode().catch(() => {}); }
+      frame.ready = true;
+    } catch { frame.ready = true; frame.tab = tabId; } // no picture: the page still has to go
+    frame.loading = null;
+    syncBrowserView();
+  })();
+}
+const showFrame = () => $('#br-surface .br-frame')?.classList.add('on');
+const hideFrame = () => $('#br-surface .br-frame')?.classList.remove('on');
+function dropFrame() { if (frame.url) URL.revokeObjectURL(frame.url); frame = { url: '', ready: false, loading: null, tab: '' }; hideFrame(); }
+
+// ------------------------------------------------------------------ pictures of the page (browser version)
+// One loop per chat on screen: a new picture about every 1.2 s (0.4 s while the page loads or the AI drives), and the
+// tabs asked for every 1.5 s (there is no push without the desktop app). It stops by itself when the pane goes.
+let loop = ''; // chat id the loop runs for
+let busy = false; // a picture is on its way
+let again = false; // ask for the next one as soon as it is in (after a click or a key)
+function paintFrame(tab) {
+  const img = $('#br-surface .br-frame'); if (!img) return;
+  const chatId = C.chat()?.id;
+  const on = C.shown() && showsPage(tab) && !reading.get(chatId);
+  img.classList.toggle('on', !!on); img.classList.toggle('live', !!on);
+  if (!on || loop === chatId) return;
+  loop = chatId;
+  clearTimeout(frameTimer); clearTimeout(pollTimer);
+  const poll = () => { if (!alive()) return; loadBrowserState(chatId); pollTimer = setTimeout(poll, 1500); };
+  pollTimer = setTimeout(poll, 1500);
+  nextFrame(0);
+}
+const alive = () => !!loop && C.shown() && C.chat()?.id === loop && !!$('#br-surface .br-frame')?.isConnected;
+function nextFrame(ms) { clearTimeout(frameTimer); frameTimer = setTimeout(frameTick, ms); }
+async function frameTick() {
+  if (!alive()) { loop = ''; return; }
+  if (busy) { again = true; return; }
+  const chatId = loop; const t = activeTab(chats.get(chatId)); const pic = $('#br-surface .br-frame');
+  if (!document.hidden && showsPage(t) && pic.classList.contains('on')) {
+    busy = true;
+    const surf = $('#br-surface'); const w = Math.round(surf?.clientWidth || 0), h = Math.round(surf?.clientHeight || 0);
+    try {
+      const res = await fetch(`/api/browser/frame?chat=${encodeURIComponent(chatId)}&tab=${encodeURIComponent(t.id)}&w=${w}&h=${h}`, { headers: { 'x-comedy': '1' } });
+      if (res.ok) { const url = URL.createObjectURL(await res.blob()); const old = pic.src; pic.src = url; await pic.decode().catch(() => {}); if (old.startsWith('blob:')) URL.revokeObjectURL(old); }
+    } catch { /* again next time */ }
+    busy = false;
+  }
+  const now = activeTab(chats.get(chatId));
+  nextFrame(again ? 0 : now?.loading || now?.driving ? 400 : 1200);
+  again = false;
+}
+const nudgeFrame = () => { if (loop) nextFrame(150); };
+function wireFrameInput(surf) {
+  const img = surf.querySelector('.br-frame');
+  img.tabIndex = 0;
+  const at = (e) => {
+    const r = img.getBoundingClientRect(); const sx = (img.naturalWidth || r.width) / r.width; const sy = (img.naturalHeight || r.height) / r.height;
+    return { x: Math.round((e.clientX - r.left) * sx), y: Math.round((e.clientY - r.top) * sy) };
+  };
+  const send = (body) => {
+    const st = chats.get(C.chat()?.id); if (!st?.active) return;
+    C.api('/api/browser/input', { method: 'POST', body: JSON.stringify({ chat: st.chatId, tab: st.active, ...body }) }).then(nudgeFrame, () => {});
+  };
+  img.addEventListener('mousedown', (e) => { img.focus(); e.preventDefault(); });
+  img.addEventListener('click', (e) => send({ type: 'click', button: 'left', ...at(e) }));
+  img.addEventListener('contextmenu', (e) => { e.preventDefault(); send({ type: 'click', button: 'right', ...at(e) }); });
+  let wheel = null;
+  img.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (wheel) { wheel.deltaX += e.deltaX; wheel.deltaY += e.deltaY; return; }
+    wheel = { type: 'wheel', ...at(e), deltaX: e.deltaX, deltaY: e.deltaY };
+    setTimeout(() => { send(wheel); wheel = null; }, 60);
+  }, { passive: false });
+  img.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && ['l', 't', 'w', 'r'].includes(e.key.toLowerCase())) return; // the pane's own keys
+    e.preventDefault(); e.stopPropagation();
+    if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) send({ type: 'text', text: e.key });
+    else if (!['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) send({ type: 'key', key: [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && e.key.length > 1 && 'Shift', e.metaKey && 'Meta', e.key].filter(Boolean).join('+') });
+  });
+}
+
+// ------------------------------------------------------------------ width
+// The Browser tab gets a wider side panel (a page needs room); its width is yours to drag and is remembered.
+const WKEY = 'ch.browserPaneWidth';
+const clampW = (w) => { const room = ($('#workarea')?.getBoundingClientRect().width || innerWidth) - 380; return Math.max(360, Math.min(w, Math.max(360, room))); };
+function applyWidth() {
+  const p = $('#side-panel'); if (!p) return;
+  let w = 0; try { w = Number(localStorage.getItem(WKEY)) || 0; } catch { /* storage off */ }
+  if (w) p.style.setProperty('--br-w', `${clampW(w)}px`); else p.style.removeProperty('--br-w');
+}
+export function leaveBrowserPane() {
+  $('#aux-body')?.classList.remove('br-mode');
+  $('#side-panel')?.classList.remove('br-wide');
+  clearTimeout(frameTimer); clearTimeout(pollTimer); loop = '';
+  place(null);
+}
+function makeResizer() {
+  const p = $('#side-panel'); if (!p || $('#br-resize')) return;
+  const h = document.createElement('div');
+  h.id = 'br-resize'; h.title = 'Drag to resize';
+  p.prepend(h);
+  h.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault(); h.setPointerCapture(e.pointerId);
+    dragging = true; syncBrowserView(); document.body.classList.add('br-resizing');
+    const right = p.getBoundingClientRect().right;
+    const move = (ev) => { p.style.setProperty('--br-w', `${clampW(Math.round(right - ev.clientX))}px`); };
+    const up = () => {
+      h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+      dragging = false; document.body.classList.remove('br-resizing');
+      try { localStorage.setItem(WKEY, String(Math.round(p.getBoundingClientRect().width))); } catch { /* storage off */ }
+      syncBrowserView();
+    };
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  });
+  h.addEventListener('dblclick', () => { try { localStorage.removeItem(WKEY); } catch { /* storage off */ } applyWidth(); syncBrowserView(); });
+}
