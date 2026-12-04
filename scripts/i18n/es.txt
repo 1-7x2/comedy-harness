@@ -1913,3 +1913,27 @@
 1924	Abrirla de nuevo
 1925	Copiar dirección del enlace
 1926	Abrir enlace en una pestaña nueva
+1927	Abre un chat con una carpeta de proyecto para indexar su código.
+1928	CodeGraph indexa un proyecto, no toda tu carpeta personal ni una unidad. Abre una carpeta de proyecto.
+1929	La carpeta de este chat está en otro ordenador, así que CodeGraph no puede indexarla desde aquí.
+1930	CodeGraph no está instalado.
+1931	CodeGraph no pudo hacerlo: {0}
+1932	No está instalado, así que la IA busca en el código como siempre. Para usarlo, instala CodeGraph (npm install -g @colbymchenry/codegraph) y vuelve a abrir esta pestaña.
+1933	Indexando este proyecto…
+1934	Indexado: {0} archivos y {1} símbolos, actualizado {2}.
+1935	Indexado: {0} archivos y {1} símbolos.
+1936	{0} archivos cambiaron desde entonces.
+1937	Lo creó una versión anterior de CodeGraph; reconstrúyelo para obtener los mejores resultados.
+1938	Actualizar índice
+1939	Reconstruir índice
+1940	Quitar índice
+1941	Este proyecto aún no está indexado. Al indexarlo se lee su código una vez y el mapa se guarda en una carpeta .codegraph dentro de él.
+1942	Indexar este proyecto
+1943	Un mapa del código de este proyecto: sus funciones, clases y qué llama a qué. Con él, la IA encuentra el código que necesita en un solo paso (mcp_codegraph_explore) en lugar de buscar archivo por archivo. Solo lee, así que nunca pregunta.
+1944	Indexando este proyecto… Uno grande puede tardar unos minutos.
+1945	CodeGraph indexó {0} archivos.
+1946	CodeGraph indexó este proyecto.
+1947	¿Quitar el índice de CodeGraph?
+1948	Se borra la carpeta .codegraph de {0}. Tu código no se toca y puedes volver a indexarlo más tarde.
+1949	Quitando el índice…
+1950	Se quitó el índice de CodeGraph.

@@ -1911,3 +1911,27 @@
 1924	Buka lagi
 1925	Salin alamat tautan
 1926	Buka tautan di tab baru
+1927	Buka chat dengan folder proyek untuk mengindeks kodenya.
+1928	CodeGraph mengindeks sebuah proyek, bukan seluruh folder pribadimu atau satu drive. Buka folder proyek.
+1929	Folder chat ini ada di komputer lain, jadi CodeGraph tidak bisa mengindeksnya dari sini.
+1930	CodeGraph belum terpasang.
+1931	CodeGraph tidak bisa melakukannya: {0}
+1932	Belum terpasang, jadi AI mencari kode dengan cara biasa. Untuk memakainya, pasang CodeGraph (npm install -g @colbymchenry/codegraph), lalu buka tab ini lagi.
+1933	Mengindeks proyek ini…
+1934	Terindeks: {0} file dan {1} simbol, diperbarui {2}.
+1935	Terindeks: {0} file dan {1} simbol.
+1936	{0} file berubah sejak itu.
+1937	Indeks ini dibuat oleh CodeGraph versi lama, jadi bangun ulang agar hasilnya terbaik.
+1938	Perbarui indeks
+1939	Bangun ulang indeks
+1940	Hapus indeks
+1941	Proyek ini belum diindeks. Pengindeksan membaca kodenya sekali dan menyimpan petanya di folder .codegraph di dalamnya.
+1942	Indeks proyek ini
+1943	Peta kode proyek ini: fungsi, kelas, dan apa memanggil apa. Dengan peta ini AI menemukan kode yang dibutuhkan dalam satu langkah (mcp_codegraph_explore), bukan mencari file demi file. Ia hanya membaca, jadi tidak pernah bertanya.
+1944	Mengindeks proyek ini… Proyek besar bisa butuh beberapa menit.
+1945	CodeGraph mengindeks {0} file.
+1946	CodeGraph sudah mengindeks proyek ini.
+1947	Hapus indeks CodeGraph?
+1948	Folder .codegraph di {0} dihapus. Kodemu tidak disentuh, dan kamu bisa mengindeksnya lagi nanti.
+1949	Menghapus indeks…
+1950	Indeks CodeGraph sudah dihapus.
