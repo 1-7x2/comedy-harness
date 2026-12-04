@@ -1937,3 +1937,4 @@
 1948	A pasta .codegraph em {0} é apagada. Seu código não é alterado, e você pode indexá-lo de novo depois.
 1949	Removendo o índice…
 1950	O índice do CodeGraph foi removido.
+1951	Suas mensagens

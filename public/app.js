@@ -1874,6 +1874,7 @@ function renderMessages() {
   paintLinks(box); paintPaths(box);
   // Another chat opens at its latest message; a redraw of this one stays where you were reading.
   if (follow.chat !== s.id) { follow.chat = s.id; toBottom(box, true); } else if (follow.on) toBottom(box); else box.scrollTop = keep;
+  renderRail();
   updateJumpButtons();
 }
 
@@ -1886,6 +1887,68 @@ function updateJumpButtons() {
   const fromBottom = box.scrollHeight - box.clientHeight - box.scrollTop;
   $('#jump-first')?.classList.toggle('show', fromTop > far);
   $('#jump-latest')?.classList.toggle('show', fromBottom > far);
+  updateRail();
+}
+
+// ------------------------------------------------------------------ prompt rail (after Qwen Chat's)
+// One dash per message you sent, down the right edge of the chat; the one you're reading is lit. Hovering the dashes
+// opens the list of your messages beside them, and a click scrolls the chat to that message. Rows are the same
+// height open or closed, so the dashes never move when the list opens.
+const rail = { key: '', active: '' };
+function railLabel(m) {
+  const text = String(m.content || '').replace(/\s+/g, ' ').trim();
+  if (text) return text.slice(0, 160);
+  return (m.attachments || []).map((a) => a.name).filter(Boolean).join(', ').slice(0, 160);
+}
+function renderRail() {
+  const nav = $('#prompt-rail'); const list = $('#pr-list'); if (!nav || !list) return;
+  const sent = (state.current?.messages || []).filter((m) => m.role === 'user' && document.getElementById(`m-${m.id}`));
+  const key = sent.map((m) => `${m.id}\u0001${railLabel(m)}`).join('\u0002');
+  if (key !== rail.key) {
+    rail.key = key; rail.active = '';
+    list.innerHTML = sent.map((m) => `<button class="pr-row" data-pr="${esc(m.id)}"><span class="pr-text">${esc(railLabel(m))}</span><i class="pr-dash"></i></button>`).join('');
+  }
+  nav.classList.toggle('hidden', sent.length < 2); // one dash has nowhere to jump
+}
+function updateRail() {
+  const nav = $('#prompt-rail'); const box = $('#messages');
+  if (!nav || !box || nav.classList.contains('hidden')) return;
+  const rows = $$('.pr-row', nav); if (!rows.length) return;
+  // Lit: the last message you sent whose top is above the upper third of the view; at the very end, the last one
+  // that shows at all (a short final exchange never reaches the upper third).
+  const atEnd = box.scrollHeight - box.clientHeight - box.scrollTop < 4;
+  const line = box.scrollTop + (atEnd ? box.clientHeight - 24 : box.clientHeight * 0.33);
+  let active = rows[0].dataset.pr;
+  for (const r of rows) {
+    const el = document.getElementById(`m-${r.dataset.pr}`);
+    if (el && el.offsetTop - box.offsetTop <= line) active = r.dataset.pr; else if (el) break;
+  }
+  if (active !== rail.active) {
+    rail.active = active;
+    rows.forEach((r) => r.classList.toggle('on', r.dataset.pr === active));
+  }
+  // A long list scrolls inside the rail: keep the lit dash in sight, unless you're browsing the open list.
+  const list = $('#pr-list'); const on = rows.find((r) => r.dataset.pr === active);
+  if (on && list.scrollHeight > list.clientHeight && !list.matches(':hover, :focus-within')) {
+    if (on.offsetTop < list.scrollTop) list.scrollTop = on.offsetTop;
+    else if (on.offsetTop + on.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = on.offsetTop + on.offsetHeight - list.clientHeight;
+  }
+  // Narrow chats: the dashes would sit on top of your messages, so they step aside.
+  const msg = $('.msg', box);
+  if (msg) {
+    const right = msg.getBoundingClientRect().right - parseFloat(getComputedStyle(msg).paddingRight || '0');
+    const dash = $('.pr-dash', list);
+    if (dash) nav.classList.toggle('cramped', right > dash.getBoundingClientRect().left - 10);
+  }
+}
+// Same feel as the jump buttons: straight to near it, then a short glide, landing with the message near the top.
+function jumpToPrompt(id) {
+  const box = $('#messages'); const el = document.getElementById(`m-${id}`); if (!box || !el) return;
+  const target = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, el.offsetTop - box.offsetTop - 16));
+  const glide = Math.min(600, box.clientHeight);
+  follow.on = false;
+  if (Math.abs(box.scrollTop - target) > glide * 2) box.scrollTo({ top: target + (target > box.scrollTop ? -glide : glide), behavior: 'instant' });
+  box.scrollTo({ top: target, behavior: 'smooth' });
 }
 // Long chats: jump straight to near the target, then glide the last bit, so it's quick but you can see where you landed.
 function jumpTo(where) {
@@ -8744,6 +8807,7 @@ function bindEvents() {
   $('#jump-latest').onclick = () => jumpTo('latest');
   wireFollow();
   $('#messages').addEventListener('scroll', updateJumpButtons, { passive: true });
+  $('#pr-list').addEventListener('click', (e) => { const r = e.target.closest('.pr-row'); if (r) jumpToPrompt(r.dataset.pr); });
   new ResizeObserver(updateJumpButtons).observe($('#messages'));
   document.addEventListener('keydown', (e) => {
     // Ctrl+Home / Ctrl+End jump through the chat, except while typing (there they move the caret).

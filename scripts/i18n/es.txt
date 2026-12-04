@@ -1937,3 +1937,4 @@
 1948	Se borra la carpeta .codegraph de {0}. Tu código no se toca y puedes volver a indexarlo más tarde.
 1949	Quitando el índice…
 1950	Se quitó el índice de CodeGraph.
+1951	Tus mensajes

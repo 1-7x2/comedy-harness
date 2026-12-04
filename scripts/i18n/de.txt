@@ -1938,3 +1938,4 @@
 1948	Der .codegraph-Ordner in {0} wird gelöscht. Dein Code bleibt unberührt, und du kannst ihn später erneut indexieren.
 1949	Index wird entfernt…
 1950	Der CodeGraph-Index wurde entfernt.
+1951	Deine Nachrichten

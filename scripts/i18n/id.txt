@@ -1935,3 +1935,4 @@
 1948	Folder .codegraph di {0} dihapus. Kodemu tidak disentuh, dan kamu bisa mengindeksnya lagi nanti.
 1949	Menghapus indeks…
 1950	Indeks CodeGraph sudah dihapus.
+1951	Pesan kamu

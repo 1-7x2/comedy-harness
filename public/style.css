@@ -916,6 +916,34 @@ html.desktop .menu { -webkit-app-region: no-drag; }
 .jump-btn .ic { width: 16px; height: 16px; display: block; }
 #main.is-empty .jump-btns { display: none; }
 
+/* ---- Prompt rail: a dash per message you sent (right edge, vertically centred); hover opens the list.
+   Sizes are whole screen pixels (see "Exact centring"): rows 36 px (13.5px text has even rows), dashes 2 px tall,
+   12 px wide (lit: 20 px), so each dash sits exactly in the middle of its row. Open or closed, the rows and the
+   right padding are the same, so the dashes stay put while the card opens around them. */
+.prompt-rail { position: absolute; top: 0; bottom: 0; right: 12px; display: flex; align-items: center; z-index: 7; pointer-events: none; }
+.prompt-rail.cramped { visibility: hidden; }
+#main.is-empty .prompt-rail { display: none; }
+.pr-list { position: relative; pointer-events: auto; display: flex; flex-direction: column; max-height: calc(100% - 220px); overflow-y: auto; scrollbar-width: none;
+  padding: round(4.8px, var(--dp2, 2px)); border: 1px solid transparent; border-radius: 14px; background: transparent;
+  transition: background-color .12s, border-color .12s, box-shadow .12s; }
+.pr-list::-webkit-scrollbar { display: none; }
+.pr-row { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 12px; height: round(28.8px, var(--dp2, 2px)); padding: 0 round(6.4px, var(--dp2, 2px)) 0 0; border: 0; border-radius: 8px;
+  background: none; color: var(--muted); font: 13.5px/normal var(--font); text-align: left; cursor: pointer; }
+.pr-text { display: none; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-dash { flex: none; display: flex; justify-content: flex-end; width: round(16px, var(--dp2, 2px)); height: var(--dp2, 2px); }
+.pr-dash::before { content: ''; width: round(9.6px, var(--dp2, 2px)); height: 100%; border-radius: var(--dp, 1px); background: var(--faint); transition: width .12s, background-color .12s; }
+.pr-row:hover .pr-dash::before { background: var(--muted); }
+.pr-row.on .pr-dash::before { width: round(16px, var(--dp2, 2px)); background: var(--accent); }
+.pr-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Open: the card (same look as menus) with your messages, the one you're reading in white. */
+.pr-list:is(:hover, :focus-within) { width: 300px; background: var(--raise); border-color: var(--line-2); box-shadow: var(--shadow); }
+.pr-list:is(:hover, :focus-within) .pr-text { display: block; animation: pr-in .12s ease; }
+.pr-list:is(:hover, :focus-within) .pr-row { padding-left: round(9.6px, var(--dp2, 2px)); }
+.pr-list:is(:hover, :focus-within) .pr-row:hover { background: var(--hover); color: var(--text); }
+.pr-row.on { color: var(--text); font-weight: 600; }
+@keyframes pr-in { from { opacity: 0; } }
+html.desktop .prompt-rail { -webkit-app-region: no-drag; }
+
 /* ---- Small line icons inside text (replace the old colored emoji) */
 .ic.inl { width: 14px; height: 14px; vertical-align: calc(.35em - 7px); flex: none; }
 .err .ic.inl { margin-right: 2px; }

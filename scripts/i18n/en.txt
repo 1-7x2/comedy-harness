@@ -1951,3 +1951,4 @@
 1948	The .codegraph folder in {0} is deleted. Your code is not touched, and you can index it again later.
 1949	Removing the index…
 1950	The CodeGraph index was removed.
+1951	Your messages
