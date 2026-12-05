@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { craftGuidesFor, TOOL_TRIGGERS } from '../../public/toolrepair.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const guide = (name) => fs.readFileSync(path.join(ROOT, 'skills', name, 'SKILL.md'), 'utf8');
+const guide = (name) => fs.readFileSync(path.join(ROOT, 'skills', name, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n'); // a CRLF checkout too
 // The worked example: the longest code block of that language.
 const block = (md, lang) => [...md.matchAll(new RegExp('```' + lang + '\\n([\\s\\S]*?)\\n```', 'g'))].map((m) => m[1]).sort((a, b) => b.length - a.length)[0] || '';
 
