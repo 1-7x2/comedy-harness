@@ -301,11 +301,15 @@ export const EXTRA_TOOL_DEFS = [
   },
   {
     name: 'create_sound',
-    description: 'Make a sound with code (nothing recorded or downloaded): a timer beep, an alarm, a game gunshot, a coin, a jump, a notification, a jingle, a whole song. '
-      + 'preset: a ready-made effect (list_presets: true lists them: beep, timer_done, alarm_clock, click, notification, success, error, coin, jump, laser, gunshot, explosion, whoosh, footstep, rain and more); variation (0 to 1) and seed give a different take. '
-      + 'spec: the sound as data. An effect: {layers: [{type: "osc"|"noise"|"fm"|"drum"|"pluck", wave, freq, freq_end, envelope, filter, gain, pan, start, duration}]}. '
-      + 'Music: {tempo, tracks: [{instrument: "piano", notes: "C4/1 E4/1 G4/2"}, {instrument: "pad", chords: "Am7/4 F/4 C/4 G/4"}, {drums: {kick: "x...x...", snare: "....x...", hat: "x.x.x.x."}}]}. '
-      + 'In time: {sequence: [{at: 0.5, sound: "coin"}]}. Effects anywhere: effects: [{type: "reverb"|"delay"|"eq"|"compressor"|"filter"|"saturator"|"chorus"|"bitcrush", mix}]. '
+    description: 'Make any sound with code (nothing recorded or downloaded): a timer beep, an alarm, a game gunshot, footsteps on metal, rain, a door creak, a jingle, a whole song. '
+      + 'preset: a ready-made effect (list_presets: true lists everything: beep, timer_done, alarm_clock, click, notification, coin, jump, laser, gunshot, explosion, whoosh, footstep, rain and more); variation (0 to 1) and seed give a different take. '
+      + 'spec: the sound as data, built from scratch. Layers: {layers: [{type: "osc"|"noise"|"fm"|"drum"|"pluck", wave, freq, freq_end, envelope, filter, gain, pan, start, duration}]}; '
+      + 'physical sounds: {type: "footsteps", surface: "metal_plate"|"wood_floor"|"gravel"|"snow"..., shoe, pace, count, wetness}, {type: "impact", material: "glass"|"metal_pipe"|"wood_solid"..., force, size}, {type: "liquid", kind: "drip"|"splash"|"rain"|"bubbles"...}, {type: "friction", kind: "creak"|"scrape"|"squeak"...}. '
+      + 'Music: {tempo, tracks: [{instrument: "grand_piano", notes: "C4/1 E4/1 G4/2"}, {instrument: "violin", articulation: "legato", notes: "..."}, {instrument: "pad", chords: "Am7/4 F/4 C/4 G/4"}, {drums: {kick: "x...x...", snare: "....x...", hat: "x.x.x.x."}}]}: about 190 instruments modelled from their physics (guitars, sitar, koto, violin, erhu, clarinet, sax, duduk, trumpet, Rhodes, Hammond, marimba, gamelan, tabla, choir, theremin, 303, 808...), '
+      + 'playing styles (articulation: legato, staccato, mute, pizzicato, tremolo, flutter, harmonics, roll), tuning (just, pelog, slendro, maqam), and soft notes sound softer, hard ones brighter. '
+      + 'In time: {sequence: [{at: 0.5, sound: "coin"}]}. Effects anywhere: effects: [{type: "reverb"|"delay"|"eq"|"compressor"|"filter"|"saturator"|"chorus"|"bitcrush", mix}], '
+      + 'a real space {type: "space", kind: "cathedral"|"bathroom"|"cave"|"amp_4x12"|"telephone"|"guitar_body"...}, {type: "rotary"} (Leslie), {type: "pitch_shift", semitones} (keeps a voice natural), {type: "formant_shift", semitones} (bigger or smaller). '
+      + 'character: "wet"|"underwater"|"distant"|"telephone"|"giant"|"robotic"... on the spec, a track or a layer adds the effects for it. list_presets: "recipes" gives ready specs for common effects. '
       + 'Saves a .wav. For an app or game, sounds: {"shot": spec, "coin": spec} saves one small .js module that plays them (no audio files). '
       + 'You get back a description and a picture of the sound to check it. Guide: find_guide media-studio.',
     parameters: {
@@ -320,7 +324,7 @@ export const EXTRA_TOOL_DEFS = [
         pitch: { type: 'number', description: 'preset: semitones up or down.' },
         seed: { type: 'integer', description: 'Another number gives another take of the same sound.' },
         bits: { type: 'integer', enum: [16, 24, 32] },
-        list_presets: { type: 'boolean', description: 'List the effects and instruments instead.' },
+        list_presets: { type: 'string', description: 'List instead of making a sound: "all" for every name, or one topic in full: "instruments", "sfx", "recipes", "materials", "spaces", "characters".' },
         path: { type: 'string', description: 'Where to save it, like "assets/sfx/shot.wav" or "src/sounds.js".' },
         name: { type: 'string', description: 'A name for the file when there is no path.' },
       },

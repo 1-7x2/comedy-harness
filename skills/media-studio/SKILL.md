@@ -58,6 +58,29 @@ Scale: `scale: 2` makes a sharp @2x picture for high-DPI screens.
 - `filter: {type: "lowpass"|"highpass"|"bandpass", cutoff, cutoff_end, resonance}`; `vibrato`, `tremolo`; `repeat: {count, every, pitch_step}` for alarms and bursts.
 - `start`, `duration`, `gain`, `pan` (-1 left to 1 right) on every layer.
 
+**You build sounds yourself; presets are only shortcuts.** Every sound is made from code when it renders: oscillators, noise, FM, drums and strings shaped by envelopes, filters and effects, plus the physical models below. Nothing is a recording. When no preset fits, build it from layers.
+
+**Physical sounds** come from models of real materials, so they vary naturally (each `seed` and each `repeat` is a new take, never a copy):
+
+| Layer | What it makes | Main settings |
+|---|---|---|
+| `{type: "footsteps", surface, shoe, pace, count}` | Steps with heel and toe, left and right | `surface`: any material; `shoe`: barefoot, sneaker, boot, heel, sandal; `pace`: walk, run, sneak or steps per second; `weight` 0 to 1; `wetness` 0 to 1 (squelch, splash); `travel` -1 to 1 (moves across) |
+| `{type: "impact", material, force, size}` | One hit: a dropped can, a glass tap, a punch | `force`, `size` (small rings high), `hardness` of what hits, `ring` (how long it sings), `damping` |
+| `{type: "liquid", kind}` | drip, drops, pour, splash, bubbles, stream, rain, boil, gulp | `intensity`, `size`, `duration` |
+| `{type: "friction", kind, material}` | scrape, slide, creak (a door), squeak, rub, zipper, tear | `speed`, `pressure`, `duration` |
+
+Materials: `metal_sheet`, `metal_pipe`, `metal_plate` (grates, catwalks), `metal_can`, `wood_hollow`, `wood_solid`, `wood_floor` (creaky boards), `glass`, `ceramic`, `stone`, `concrete`, `brick`, `tile`, `plastic`, `cardboard`, `paper`, `fabric`, `leather`, `rubber`, `carpet`, `dirt`, `gravel`, `sand`, `snow`, `grass`, `leaves`, `mud`, `water_shallow` (puddles), `ice`, `bone`, `flesh`, `rope`. Common words work too (`steel`, `floorboards`, `puddle`). A word can be the type: `{type: "drip"}`, `{type: "creak"}`, `{type: "walk", surface: "gravel"}`.
+
+```json
+{ "spec": { "layers": [
+  { "type": "footsteps", "surface": "metal_plate", "shoe": "boot", "pace": "walk", "count": 6, "weight": 0.8 }
+], "effects": [{ "type": "space", "kind": "warehouse", "mix": 0.3 }] } }
+```
+
+**Character** sets the feel of a whole sound, a track or one layer: `"character": "wet"` (slick, dripping), `dry`, `underwater`, `muffled` (behind a wall), `distant`, `close`, `telephone`, `radio`, `walkie_talkie`, `megaphone`, `cave`, `cathedral`, `small_room`, `bathroom`, `outdoor`, `stadium`, `metallic`, `robotic`, `lofi`, `vintage_tape`, `giant`, `tiny`, `ghost`, `ethereal`, `monster`, `broken_speaker`, `leslie`. Several at once: `["distant", "underwater"]`. Wet footsteps: `wetness` on the steps plus `character: "wet"`.
+
+**Recipes:** `list_presets: "recipes"` gives ready specs for 25 common effects (footsteps on a catwalk, wood, gravel or snow, a door creak or slam, glass breaking, a punch, a body fall, cave drips, rain on a window, a campfire, a sword clang, coins, typing, thunder, an explosion, a laser). Start from one and change it.
+
 **Music** (`spec.tracks`). Notes are `note/beats`: `C4/1` is one beat, `E4/1/2` half a beat, `r/1` a rest, `@0.6` a softer note. Chords are `symbol/beats`.
 
 ```json
@@ -69,11 +92,41 @@ Scale: `scale: 2` makes a sharp @2x picture for high-DPI screens.
 ], "effects": [{ "type": "reverb", "mix": 0.18 }] } }
 ```
 
-Instruments: `piano`, `epiano`, `pluck`, `guitar`, `bass`, `sub_bass`, `acid_bass`, `lead`, `square_lead`, `pad`, `strings`, `bell`, `organ`, `chip`, `chip_tri`, `brass`, `marimba`, `kalimba`. `arp: {mode: "up", rate: 0.25, octaves: 2}` turns chords into arpeggios. Drum patterns use one character per step (`x` hit, `.` rest), 4 steps per beat.
+Quick synth patches: `piano`, `epiano`, `pluck`, `guitar`, `bass`, `sub_bass`, `acid_bass`, `lead`, `square_lead`, `pad`, `strings`, `bell`, `organ`, `chip`, `chip_tri`, `brass`, `marimba`, `kalimba`. `arp: {mode: "up", rate: 0.25, octaves: 2}` turns chords into arpeggios. Drum patterns use one character per step (`x` hit, `.` rest), 4 steps per beat.
+
+**Real instruments** (about 175, `list_presets: "instruments"` describes each) are modelled from how they make sound: a plucked or bowed string with its body, a reed and its bore, lips in a brass bell, struck bars and bells with their own overtones, a voice through its vowel. So a mandolin is not a guitar played higher, and a clarinet is not a sax. By family:
+
+- Plucked and struck strings: `acoustic_guitar_steel`, `acoustic_guitar_nylon`, `twelve_string_guitar`, `electric_guitar_clean`, `electric_guitar_overdrive`, `electric_bass_finger`, `electric_bass_slap`, `pedal_steel`, `concert_harp`, `banjo`, `sitar`, `koto` (guzheng), `oud`, `lute`, `mandolin`, `pipa`, `shamisen`, `kora`, `dulcimer` (cimbalom, yangqin), `berimbau` and more.
+- Bowed: `violin`, `viola`, `cello`, `double_bass`, `erhu`, `morin_khuur`, `hurdy_gurdy`, `nyckelharpa`, `hardanger_fiddle`, `sarangi`, `viol_da_gamba`, `baryton`.
+- Winds and reeds: `concert_flute`, `pan_flute`, `shakuhachi`, `ney`, `ocarina`, `recorder`, `bansuri`, `dizi`, `didgeridoo`, `clarinet`, `alto_sax`, `tenor_sax`, `baritone_sax`, `oboe`, `bassoon`, `duduk`, `shehnai`, `suona`, `highland_bagpipes`, `uilleann_pipes`, `harmonica`, `accordion`, `bandoneon`, `melodica`, `sheng`.
+- Brass: `trumpet`, `trumpet_harmon_mute`, `trumpet_cup_mute`, `flugelhorn`, `french_horn`, `trombone`, `euphonium`, `tuba`, `sousaphone`, `alphorn`, `shofar`.
+- Keyboards and organs: `grand_piano`, `upright_piano`, `honky_tonk_piano`, `fortepiano`, `harpsichord`, `clavinet`, `rhodes`, `wurlitzer`, `celesta`, `toy_piano`, `mellotron`, `hammond_organ`, `pipe_organ`, `harmonium`.
+- Mallets, bells and drums: `marimba_wood`, `xylophone`, `vibraphone`, `glockenspiel`, `kalimba_thumb`, `steelpan`, `handpan`, `gamelan_saron`, `balafon`, `tubular_bells`, `singing_bowl`, `tam_tam`, `acoustic_drum_kit`, `timpani`, `taiko`, `tabla_dayan`, `tabla_bayan`, `djembe`, `conga`, `talking_drum`, `cajon`, `udu`, shakers, `guiro`, `rainstick`.
+- Voices: `choir_aah`, `choir_ooh`, `solo_female_voice`, `solo_male_voice`, `throat_singing`, `beatbox_kit`.
+- Electronic: `pure_sine`, `sawtooth_synth`, `square_pwm`, `triangle_synth`, `fm_epiano`, `fm_bell`, `acid_303`, `reese_bass`, `supersaw`, `wavetable_pad`, `white_noise`, `pink_noise`, `vinyl_noise`, `theremin`, `ondes_martenot`, `kick_808`, `drum_kit_909`.
+
+Drum kits (`acoustic_drum_kit`, `drum_kit_909`, `beatbox_kit`) play a drum per note, as in General MIDI: `C2` kick, `D2` snare, `F#2` closed hat, `A#2` open hat, `C#3` crash, `D#3` ride.
+
+How it is played, on the track (`articulation`) or on one note (`{note: "E4", len: 1, articulation: "staccato"}`):
+
+- `legato` or `portamento`: notes join and the pitch glides (`glide` in seconds, default 0.08). Right for violin, erhu, trombone, sax, duduk, voice, theremin, a 303 slide.
+- `staccato` short; `mute` palm-muted or damped; `pizzicato` plucked bowed strings; `tremolo` fast repeats (mandolin, a mallet roll); `flutter` flutter-tongue; `harmonics` overblown or natural harmonics; `roll` a drum roll.
+- `vibrato` (0 to 1) and `vibrato_rate` on the track.
+
+Loudness changes the tone, as on the real instrument: `C4/1@0.3` is soft and darker, `C4/1@1` hard and brighter (a clean guitar gets grit, a Rhodes barks). `velocity_timbre: false` turns that off; a harpsichord or organ ignores it anyway.
+
+Tuning: `tuning: "just" | "pythagorean" | "pelog" | "slendro" | "maqam"` with `tuning_root` (`"D"`), `tune` in cents for the whole track, and `cents` on one note (`{note: "E4", cents: -50}` is a quarter tone flat).
+
+Shape any instrument: `{instrument: {preset: "violin", brightness: 0.4, body_size: 1.3}}`. Every one takes `brightness` and `decay` (0.1 to 4 times), `body_size` (0.5 to 2: a bigger or smaller body, the same as moving its formants), `formant_shift`, `detune`, `release`, `gain`.
 
 **In time** (`spec.sequence`): `[{at: 0, sound: "countdown_tick"}, {at: 1, sound: "countdown_tick"}, {at: 2, sound: "timer_done"}]`.
 
-**Effects** on a layer, a track or the whole sound: `reverb`, `delay` (`beats: 0.75` syncs it to the tempo), `eq`, `compressor`, `limiter`, `saturator`, `filter`, `bitcrush`, `chorus`, `flanger`, `bass_boost`, `width`.
+**Effects** on a layer, a track or the whole sound: `reverb`, `delay` (`beats: 0.75` syncs it to the tempo), `eq`, `compressor`, `limiter`, `saturator`, `filter`, `bitcrush`, `chorus`, `flanger`, `bass_boost`, `width`, and:
+
+- `{type: "space", kind}`: a real room, body or speaker (convolution). Rooms: `small_room`, `room`, `studio`, `bathroom`, `closet`, `car`, `stairwell`, `hall`, `concert_hall`, `church`, `cathedral`, `cave`, `tunnel`, `parking_garage`, `warehouse`, `stadium`, `forest`, `outdoor`, `canyon`, `plate`, `spring`, `chamber`. Bodies: `guitar_body`, `violin_body`, `cello_body`, `piano_soundboard`, `wooden_box`. Speakers: `amp_1x12`, `amp_4x12`, `bass_cab`, `telephone`, `radio`, `megaphone`, `laptop_speaker`, `phone_speaker`. Also `size`, `decay` (seconds), `damping`, `predelay` (ms), `brightness`, `mix` (rooms default to 0.3, bodies and speakers to 1). The kind alone works as the type: `{type: "cathedral", mix: 0.4}`.
+- `{type: "rotary", speed: "slow"|"fast", speed_change_at: 2}`: a Leslie speaker (for `hammond_organ`), speeding up at 2 s.
+- `{type: "pitch_shift", semitones: 7}`: moves the pitch and keeps a voice's formants, so it does not sound like a chipmunk (`preserve_formants: false` for the cartoon effect).
+- `{type: "formant_shift", semitones: -4}`: a bigger, deeper body or throat with the same notes (`+4` smaller, younger).
 
 **For an app or game:** `sounds: {"shot": {"preset": "gunshot"}, "coin": {"preset": "coin"}}` saves one small `.js` module with no audio files. Use it as `import ComedySound from './sounds.js'; ComedySound.play('shot', { volume: 0.8, pitch: 2 })`, or `module_format: "global"` for a plain `<script>` tag. Browsers play sound only after the user's first click or key press; the module waits for that by itself.
 
