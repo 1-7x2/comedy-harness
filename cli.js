@@ -18,6 +18,7 @@ import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS } from './public/extra-tools.js';
 import { runDoctor, writeClipboard } from './lib/desktoptools.js';
 import { probeGhCli, ghSetupRequiredError } from './lib/github.js';
 import { discoverEnvironments, testEnvironment } from './lib/environments.js';
+import { offlineLines, WORKS_OFFLINE } from './public/offline.js';
 import * as gitx from './lib/git.js';
 import { fileURLToPath as toPath } from 'node:url';
 import fs from 'node:fs';
@@ -52,12 +53,24 @@ import {
 } from './lib/cli-ui.js';
 
 const rawArgs = process.argv.slice(2);
-const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'update']);
+const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'update', 'upgrade', 'acp', 'setup-ide']);
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
 const cmd = first && COMMANDS.has(first) ? first : null;
 
+// comedy acp: Comedy Harness as an ACP agent for IDEs (lib/acp.js). It runs before the server loads, so stdout
+// carries nothing but the protocol; each IDE session is its own `cli.js run --input-format stream-json` process.
+// --data <folder> is the data folder the chats, settings and keys live in (the desktop app's, when it registered).
+if (cmd === 'acp') {
+  const di = rawArgs.indexOf('--data');
+  if (di > 0 && rawArgs[di + 1]) process.env.COMEDY_DATA = path.resolve(rawArgs[di + 1]);
+  const { runAcpStdio } = await import('./lib/acp.js');
+  let version = '1.0.0';
+  try { version = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version || version; } catch { /* keep */ }
+  await runAcpStdio({ cliPath: fileURLToPath(import.meta.url), nodePath: process.execPath, version, dataDir: process.env.COMEDY_DATA || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data') });
+  process.exit(0);
+}
 if (cmd !== 'serve') process.env.COMEDY_NO_LISTEN = '1';
 else {
   const portIdx = rawArgs.indexOf('--port');
@@ -145,6 +158,7 @@ function parseFlags(argv) {
     else if ((a === '--resume' || a === '-r') && next && !next.startsWith('-')) opts.resume = argv[++i];
     else if (a === '--resume' || a === '-r') opts.resume = 'pick';
     else if (a === '--no-save') opts.noSave = true;
+    else if (a === '--dry-run' || a === '--uninstall' || a === '--doctor') opts[a.slice(2).replace(/-(\w)/g, (_, c) => c.toUpperCase())] = true; // comedy setup-ide
     else if (a === '--ablate') opts.ablate = true;
     else if (a === '--title' && next) opts.title = String(argv[++i]).slice(0, 120);
     else if (a === '--automation' && next) opts.automation = String(argv[++i]).slice(0, 80); // run by the server's scheduler
@@ -214,7 +228,7 @@ const CLI_TOOL_DEFS = [
   { name: 'read_image_text', description: 'Read the text in an image file (offline OCR with clean-up passes for small, pixel, handwritten and dark-mode text)', parameters: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] } },
   { name: 'detect_palette', description: 'The color palette of an image file: main colors as hex codes with their share', parameters: { type: 'object', properties: { path: { type: 'string' }, count: { type: 'integer' }, method: { type: 'string', enum: ['auto', 'dominant', 'exact'] } }, required: ['path'] } },
   { name: 'run_e2e', description: "Run the project's end-to-end tests: plain-language specs in .comedy/tests/<name>.test.md, each step a line like - open /login, - type \"ada@example.com\" into \"Email\", - click \"Sign in\", - see \"Welcome\", - not see \"Error\", - url contains /home, - press Enter, - select \"Red\" in \"Colour\", - check \"I agree\", - wait for \"Done\", - screenshot, - js <expression that must be true>. Header lines: base: http://localhost:PORT, allow: hosts the page may reach (only this PC by default), viewport: 390x844; ## Name starts another test. They run in a headless Chrome or Edge with a throwaway profile; a failed step gives the reason and a screenshot. Start the dev server first (manage_task).", parameters: { type: 'object', properties: { spec: { type: 'string', description: 'One spec (its name, or its file); default: all' }, base: { type: 'string', description: 'Where relative addresses go, when the spec has no base:' }, headed: { type: 'boolean', description: 'Show the browser window' } } } },
-  { name: 'run_code', description: "Code mode: run JavaScript that does many steps in one go by calling the tools, e.g. `const files = await tools.search_files({ pattern: 'TODO' }); for (...) await tools.edit_file({...})`. Tools available: list_dir, read_file, search_files, lsp, find_guide, web_fetch, web_search, write_file, edit_file, multi_edit, apply_patch, notebook_edit, run_command; each returns its text output. A call that would need the user's OK fails inside code (then call that tool directly). The code runs on its own with no file, network or program access except through tools. console.log what you want to see; the last expression (or what you return, in code that uses await) is the result. Names stay between runs in this chat (on globalThis in code with await); reset: true starts fresh. workflow: run a saved workflow (.comedy/workflows/<name>.js) with input; workflow 'list' lists them.", parameters: { type: 'object', properties: { code: { type: 'string', description: 'JavaScript to run' }, workflow: { type: 'string', description: 'A saved workflow to run instead of code ("list" lists them)' }, input: { type: 'object', description: 'The workflow\'s input (it sees it as input)' }, timeout: { type: 'number', description: 'Seconds before it is stopped (default 60, at most 300)' }, reset: { type: 'boolean', description: 'Forget the variables of earlier runs' } } } },
+  { name: 'run_code', description: "Code mode: JavaScript that does many steps in one go by calling tools; big results stay in the code and only what you console.log or return comes back to you. The app's tools: `await tools.read_file({ path })` (also list_dir, search_files, write_file, edit_file, multi_edit, apply_patch, run_command, lsp, web_search, web_fetch, look_at_image, github_prs…; they return text). Every MCP and REA tool: `await servers.<server>.<tool>(input)` (JSON answers come back as objects to filter). Find tools without loading them all: `await listServers()`, `await searchTools('spreadsheet', 'name' | 'description' | 'full')`, `await describeTool(name)`, or `await fs.ls('servers/<server>')` and `await fs.read('servers/<server>/<tool>.js')`. Keep files between runs in workspace/ (`fs.write`, `fs.read`, `fs.readJson`, `fs.ls`), small values with `store(key, value)` / `load(key)`, and reusable functions with `saveSkill(name, code, description)` then `const m = await importSkill(name)`. A call that needs the user's OK fails inside code (call that tool directly), but MCP tools the code names are asked once for the whole run. No file, network or program access except through these. The last expression (or what code with await returns) is the result; names stay between runs in this chat; reset: true starts fresh. private: true shows emails, phone and card numbers to you as tokens like [EMAIL_1] (pass a token to a tool as it is). workflow: run a saved workflow (.comedy/workflows/<name>.js) with input; workflow 'list' lists them.", parameters: { type: 'object', properties: { code: { type: 'string', description: 'JavaScript to run' }, workflow: { type: 'string', description: 'A saved workflow to run instead of code ("list" lists them)' }, input: { type: 'object', description: 'The workflow\'s input (it sees it as input)' }, timeout: { type: 'number', description: 'Seconds before it is stopped (default 60, at most 300)' }, private: { type: 'boolean', description: 'Hide personal data (emails, phone and card numbers) from you as tokens' }, reset: { type: 'boolean', description: 'Forget the variables of earlier runs' } } } },
   { name: 'lsp', description: "Code intelligence from a language server (TypeScript, JavaScript, Python): action diagnostics (the file's errors and warnings), definition (where a name is defined), references (every place it is used), hover (its type and docs), symbols (a file's outline, or query for a project-wide search), rename_preview (every place a rename would change; you then make the edits). Point at the name with symbol, or with line and column.", parameters: { type: 'object', properties: { action: { type: 'string', enum: ['diagnostics', 'definition', 'references', 'hover', 'symbols', 'rename_preview'] }, path: { type: 'string', description: 'The file' }, symbol: { type: 'string', description: 'The name to look up (its first place in the file)' }, line: { type: 'number' }, column: { type: 'number' }, query: { type: 'string', description: 'symbols without path: search the project' }, new_name: { type: 'string', description: 'rename_preview: the new name' } }, required: ['action'] } },
   { name: 'search_files', description: 'Search code/files by regex', parameters: { type: 'object', properties: { pattern: { type: 'string' }, path: { type: 'string' }, glob: { type: 'string' } }, required: ['pattern'] } },
   { name: 'batch_tools', description: 'Run read-only tools in parallel', parameters: { type: 'object', properties: { calls: { type: 'array', items: { type: 'object' } } }, required: ['calls'] } },
@@ -1554,7 +1568,10 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         const fn = toolFn(tc);
         if (!fn) out = 'Unknown tool';
         else {
-          const res = started.has(tc) ? await started.get(tc) : await fn(tc.args, workspace, toolCtx({ onChunk }));
+          // approved: the user said yes to this call (run_code: the MCP tools its code names may run, server.js codeTool).
+          // Code mode's privacy tokens ([EMAIL_1]) become the real values for the tool (lib/codemode.js).
+          const priv = tc.name !== 'run_code' ? srv.codePrivacy?.get(rec?.id || 'cli') : null;
+          const res = started.has(tc) ? await started.get(tc) : await fn(priv ? priv.untokenize(tc.args) : tc.args, workspace, toolCtx({ onChunk, approved: !!reason || permHook?.decision === 'allow' }));
           resMeta = res?.meta || null;
           out = srv.finishToolOutput(tc.name, tc.args, typeof res === 'string' ? res : res?.text, workspace, rec?.id || 'cli'); // folder rules, long output saved to a file
           // Tool screenshots in the CLI (web_interact screenshot, preview_screenshot, run_e2e failure): run built-in vision so terminal agents can inspect them too.
@@ -1606,6 +1623,88 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
 }
 // `comedy rea <file>` and /rea <file>: REA (Reverse Engineer Anything) says what the file or app folder is; an archive
 // or app package also gets its inventory summary. Without an installed REA, the small built-in header check runs.
+// comedy upgrade: the terminal's Update button. Says why when there's nothing to do (up to date, checks still
+// running or failed, offline, not on main), else asks, then runs update.bat pull in this window (Windows) or git pull
+// and npm install (macOS, Linux). Returns the exit code.
+async function cliUpgrade(opts) {
+  const st = await srv.selfUpdateState({ force: true });
+  const short = (c) => String(c || '').slice(0, 7);
+  const n = st.remote?.behind || 0;
+  const commits = `${n} new commit${n === 1 ? '' : 's'}`;
+  if (st.state === 'off') { console.log('The update check is off (Settings → General → Check for updates).'); return 0; }
+  if (st.state === 'current') { console.log(`${C.ok}Up to date${C.reset} ${C.muted}(${short(st.local?.commit)}, GitHub's main branch has nothing newer)${C.reset}`); return 0; }
+  if (st.state === 'pending') { console.log(`main has ${commits}, but its checks haven't all finished${st.checks?.waiting?.length ? ` (${st.checks.waiting.join(', ')})` : ''}. Try again in a few minutes.`); return 0; }
+  if (st.state === 'failed') { console.log(`${C.bad}Not updating:${C.reset} main has ${commits}, but a check failed (${(st.checks?.failed || []).join(', ')}).`); return 1; }
+  if (st.state === 'diverged') { console.log('This copy has commits that main doesn’t, and main has new ones too. Merge or rebase by hand.'); return 1; }
+  if (st.state !== 'available') { console.log(`Couldn't check for updates${st.reason === 'offline' ? ': there is no internet connection' : st.error ? `: ${st.error}` : ''}.`); return 1; }
+  console.log(`${C.bold}${C.accent}Update ready:${C.reset} ${commits} on main, every check green. Newest: ${st.remote.message}`);
+  if (st.blocker) { console.error(`${C.bad}Can't update here:${C.reset} ${st.blockerText}`); return 1; }
+  let ok = !!opts.yes;
+  if (!ok) {
+    if (!process.stdin.isTTY) { console.log('Run it with --yes to update without asking.'); return 1; }
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    ok = await askOn(rl)(`Update now? It closes the desktop app, gets main, installs and rebuilds. [y/N] `);
+    rl.close();
+  }
+  if (!ok) { console.log('Not updated.'); return 0; }
+  const src = st.local.source;
+  const r = process.platform === 'win32'
+    ? spawnSync('cmd.exe', ['/d', '/c', 'update.bat', 'pull'], { cwd: src, stdio: 'inherit' })
+    : spawnSync('sh', ['-c', 'git pull --ff-only origin main && npm install --no-fund --no-audit'], { cwd: src, stdio: 'inherit' });
+  if (r.status !== 0) return r.status || 1;
+  if (process.platform !== 'win32') console.log(`Updated. Rebuild the desktop app with npm run package:${process.platform === 'darwin' ? 'mac' : 'linux'}.`);
+  else console.log('Updated. Start the CLI again to use the new version.');
+  return 0;
+}
+
+// comedy setup-ide: register Comedy Harness as an ACP agent in every IDE found on this PC (lib/ideconnect.js).
+//   --dry-run     show what would change, write nothing      --uninstall   take it out again
+//   --doctor      list what was found and start the agent once to check it answers
+// A VS Code-family editor needs the ACP Client extension first: that's a download, so it's named and asked.
+async function cliSetupIde(args, opts) {
+  const { detectIdes, registerIde, unregisterIde, extensionInstallCommand } = await import('./lib/ideconnect.js');
+  const spec = srv.ideAgentSpec();
+  if (spec.error) { console.error(spec.error); return 1; }
+  const dry = args.includes('--dry-run');
+  const remove = args.includes('--uninstall');
+  const found = (await detectIdes({ agent: spec })).filter((t) => t.detected);
+  if (!found.length) { console.log('No IDE that speaks ACP was found on this PC (Zed, JetBrains, Windsurf, VS Code family, Obsidian, T3 Code).'); return 0; }
+  console.log(`${C.muted}Agent: ${spec.command} ${spec.args.join(' ')}${C.reset}`);
+  if (args.includes('--doctor')) {
+    for (const t of found) console.log(`  ${t.upToDate ? `${C.ok}●${C.reset}` : t.registered ? `${C.warn}●${C.reset}` : `${C.faint}○${C.reset}`} ${t.name}${t.registered ? (t.upToDate ? ' (connected)' : ' (connected to an older path)') : ''}${t.notes ? ` ${C.muted}· ${t.notes}${C.reset}` : ''}`);
+    const r = await srv.ideSelfTest();
+    console.log(r.ok ? `${C.ok}The agent answers:${C.reset} ${r.agent}, ACP version ${r.protocolVersion}.` : `${C.bad}The agent didn't answer:${C.reset} ${r.error}`);
+    return r.ok ? 0 : 1;
+  }
+  let failed = 0;
+  for (const t of found) {
+    if (!remove && t.needsExtension && !t.extensionInstalled) {
+      const ext = extensionInstallCommand(t);
+      if (!ext || dry) { console.log(`  ${C.faint}○${C.reset} ${t.name}: ${t.notes}`); continue; }
+      const rl = !opts.yes && process.stdin.isTTY ? readline.createInterface({ input: process.stdin, output: process.stdout }) : null;
+      const ok = opts.yes ? false : rl ? await askOn(rl)(`${t.name} needs the "${t.needsExtension}" extension (a download from its marketplace, about 1 MB). Install it? [y/N] `) : false;
+      rl?.close();
+      if (!ok) { console.log(`  ${C.faint}○${C.reset} ${t.name}: skipped (needs the ${t.needsExtension} extension)`); continue; }
+      const r = spawnSync(ext.command, ext.args, { stdio: 'inherit', shell: process.platform === 'win32' && /.(cmd|bat)$/i.test(ext.command) });
+      if (r.status !== 0) { console.log(`  ${C.bad}✗${C.reset} ${t.name}: the extension didn't install`); failed++; continue; }
+    }
+    if (!t.configPath) { console.log(`  ${C.faint}○${C.reset} ${t.name}: ${t.notes}`); continue; }
+    const r = remove ? await unregisterIde(t, spec, { dryRun: dry }) : await registerIde(t, spec, { dryRun: dry });
+    if (!r.ok) failed++;
+    console.log(`  ${r.ok ? (r.changed ? `${C.ok}✓${C.reset}` : `${C.faint}·${C.reset}`) : `${C.bad}✗${C.reset}`} ${t.name}: ${r.message}${r.ok && r.changed && !remove && t.notes ? ` ${C.muted}(${t.notes})${C.reset}` : ''}`);
+  }
+  return failed ? 1 : 0;
+}
+
+// /offline: what doesn't work without the internet (public/offline.js, the same list as the app's offline notice).
+async function cliOfflineNote(always = false) {
+  const net = await srv.netWatch.get(true);
+  if (net.online && !always) return;
+  console.log(net.online ? `${C.ok}Online.${C.reset} ${C.muted}Without the internet, these won't work:${C.reset}` : `${C.bad}${offlineLines()[0]}${C.reset}`);
+  for (const l of offlineLines().slice(1)) console.log(`${C.muted}${l}${C.reset}`);
+  console.log(`${C.muted}Still works: ${WORKS_OFFLINE.join(' · ')}.${C.reset}`);
+}
+
 // comedy update and /update: the same as the update button beside the name in the app (updateAll in server.js): every
 // plugin fetched again from its source, then REA and every allowed MCP server restarted and listed again. What would
 // download is named and asked first (--yes answers for you; with no one to answer, it is left out).
@@ -1975,6 +2074,10 @@ async function main() {
   }
   if (cmd === 'support-bundle') { const r = await srv.supportBundle(); console.log(`Saved ${r.file} (${Math.round(r.size / 1024)} KB): ${r.parts.join(', ')}. Nothing was sent anywhere.`); process.exit(0); }
   if (cmd === 'plugin' || cmd === 'plugins') { await cliPlugin(opts, workspace); srv.stopMcp(); srv.stopRea(); process.exit(process.exitCode || 0); }
+  // comedy upgrade: Comedy Harness itself, from GitHub's main branch, only when every check on it is green
+  // (lib/selfupdate.js). Runs update.bat pull here (Windows): get main, install, rebuild the desktop app.
+  if (cmd === 'upgrade') { process.exit(await cliUpgrade(opts)); }
+  if (cmd === 'setup-ide') { process.exit(await cliSetupIde(rawArgs.slice(1), opts)); }
   if (cmd === 'update') {
     const ask = async (q) => { if (opts.yes) return true; if (!process.stdin.isTTY) { console.log(`${q}${C.dim}(no input to read: no)${C.reset}`); return false; } const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); const ok = await askOn(rl)(q); rl.close(); return ok; };
     const r = await cliUpdateAll(workspace, ask).catch((e) => { console.error(e.message); process.exitCode = 1; return null; });
@@ -2398,14 +2501,21 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
       mcpCount: cliMcpSummary().length,
       mcpWaiting: cliMcpServers.filter((x) => x.state === 'needs-ok').length,
       pluginsCount: cliPluginsOn(),
+      updateCommand: cliUpdateNote?.state === 'available' ? cliUpdateNote.command : '',
+      offline: cliOffline,
       resumedTitle,
     }));
   };
+  // Update Now and offline in the status line: the last update check about this same commit (a fresh one runs in the
+  // background for next time), and a quick internet check that doesn't hold the banner up.
+  const cliUpdateNote = replTty ? await srv.selfUpdateState({ quick: true }).catch(() => null) : null;
+  if (replTty && cliUpdateNote?.state !== 'off') srv.selfUpdateState().catch(() => {});
+  const cliOffline = replTty ? await Promise.race([srv.netWatch.get().then((r) => !r.online), new Promise((r) => setTimeout(() => r(false), 900))]) : false;
   if (replTty) setTerminalTitle(`Comedy Harness \u00b7 ${path.basename(workspace) || workspace}`);
   showBanner(resumed ? (resumed.title || 'Chat') : '');
 
   // Tab: / commands, and @paths in the working folder.
-  const SLASH = ['/help', '/exit', '/clear', '/cost', '/context', '/btw ', '/recap', '/insights', '/mode ', '/perm ', '/effort ', '/resume ', '/sessions', '/rewind', '/diff', '/statusline ', '/vim', '/fast', '/style ', '/update'];
+  const SLASH = ['/help', '/exit', '/clear', '/cost', '/context', '/btw ', '/recap', '/insights', '/mode ', '/perm ', '/effort ', '/resume ', '/sessions', '/rewind', '/diff', '/statusline ', '/vim', '/fast', '/style ', '/update', '/offline'];
   const completer = (lineNow) => {
     if (/^\/\S*$/.test(lineNow)) { const hits = SLASH.filter((c) => c.startsWith(lineNow)); return [hits.length ? hits : SLASH, lineNow]; }
     const at = /@([^\s@]*)$/.exec(lineNow);
@@ -2636,6 +2746,7 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
       promptNext(); continue;
     }
     if (line === '/help') { showHelp(); promptNext(); continue; }
+    if (line === '/offline') { await cliOfflineNote(true); promptNext(); continue; }
     if (line === '/update') {
       try {
         const r = await cliUpdateAll(workspace, (q) => (opts.yes ? Promise.resolve(true) : askConfirm(q)));

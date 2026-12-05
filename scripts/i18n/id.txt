@@ -2536,3 +2536,92 @@
 2549	Tetap pegang kendali
 2550	Lihat dalam 3D
 2551	Seret untuk memutar, gulir untuk memperbesar
+2552	Comedy Harness versi baru sudah siap
+2553	Kamu sedang offline. Beberapa hal tidak akan berfungsi sampai kamu online lagi.
+2554	Yang tidak berfungsi
+2555	Sembunyikan sampai lain kali
+2556	Comedy Harness versi baru sudah siap: 1 perubahan baru, semua pemeriksaan lolos
+2557	Comedy Harness versi baru sudah siap: {0} perubahan baru, semua pemeriksaan lolos
+2558	Folder sumber ada di branch “{0}”. Pindah ke main dulu, lalu perbarui.
+2559	Folder sumber punya perubahan yang belum di-commit. Commit atau stash dulu, lalu perbarui.
+2560	Salinan ini tidak punya folder sumber dengan Git di sebelahnya, jadi tidak bisa memperbarui dirinya sendiri. Ambil versi terbaru dari GitHub.
+2561	Perbarui Comedy Harness
+2562	1 perubahan baru di branch main GitHub, dan semua pemeriksaan lolos.
+2563	{0} perubahan baru di branch main GitHub, dan semua pemeriksaan lolos.
+2564	Comedy Harness akan menutup, mengambilnya, membangun ulang dirinya, lalu terbuka lagi. Obrolanmu tetap ada.
+2565	Sebuah jendela akan mengambilnya dan membangun ulang aplikasi desktop. Setelah itu, jalankan lagi versi browser ini. Obrolanmu tetap ada.
+2566	Perbarui Comedy Harness?
+2567	Perbarui sekarang
+2568	Nanti saja
+2569	Memperbarui… Comedy Harness akan menutup lalu terbuka lagi.
+2570	Memperbarui di jendelanya sendiri…
+2571	Yang tidak berfungsi saat offline
+2572	Fitur ini butuh internet. Semua yang lain tetap berfungsi di PC ini.
+2573	Tetap berfungsi:
+2574	36 penyedia cloud dan model cloud Ollama. Model di PC ini tetap berfungsi.
+2575	Pencarian web dan halaman web
+2576	Pencarian web, membaca halaman, tab Browser di situs web, dan mencari fakta sebelum menjawab.
+2577	Pull request, issue, pemeriksaan, pemantauan PR, git push dan pull, serta pemeriksaan pembaruan.
+2578	Browser-mu di situs web
+2579	Ekstensinya tetap terhubung, tapi situs web tidak akan termuat.
+2580	Server MCP online dan proses masuk
+2581	Server yang dijangkau lewat web dan proses masuknya. Server MCP di PC ini, REA, dan CodeGraph tetap berfungsi.
+2582	Unduhan dan pemasangan
+2583	Unduhan model Ollama, pemasangan dan pembaruan plugin, server bahasa, dan paket yang dipasang AI.
+2584	Folder dan lingkungan SSH
+2585	Kecuali komputer lainnya ada di jaringan lokalmu.
+2586	Otomatisasi dengan model cloud
+2587	Akan berjalan lagi saat kamu online kembali. Yang memakai model lokal tetap berjalan.
+2588	Model di PC ini (Ollama)
+2589	File, perintah, pencarian, dan mode kode
+2590	Gambar, suara, video, 3D, dan file Office
+2591	Membaca teks di gambar dan penglihatan bawaan
+2592	Catatan Obsidian, memori, dan obrolanmu
+2593	REA, CodeGraph, dan kecerdasan kode
+2594	Penggunaan komputer, pratinjau lokal, dan tes
+2595	Koneksi IDE (ACP)
+2596	Periksa GitHub untuk Comedy Harness versi baru. Tombol Perbarui hanya muncul jika semua pemeriksaannya lolos.
+2597	IDE-mu bisa memakai Comedy Harness sebagai agen AI-nya, dengan obrolan, model, dan persetujuan yang sama.
+2598	Biarkan Comedy Harness tetap terhubung ke IDE di PC ini (diperiksa saat aplikasi dimulai)
+2599	Mencari IDE…
+2600	Periksa koneksi
+2601	Mulai ulang {0} untuk melihat Comedy Harness di dalamnya.
+2602	Tidak ada IDE yang bisa terhubung di PC ini.
+2603	Terhubung
+2604	Terhubung ke jalur lama
+2605	Butuh plugin Agent Client
+2606	Butuh ekstensi ACP Client
+2607	Tidak terhubung
+2608	Putuskan
+2609	Pasang ekstensi…
+2610	Pasang ekstensi ACP Client?
+2611	{0} butuh ekstensi “ACP Client” (formulahendry.acp-client) untuk berbicara dengan Comedy Harness. Ekstensi ini akan diunduh dari marketplace ekstensi editor (unduhan kecil), lalu dihubungkan.
+2612	Unduh dan pasang
+2613	Memasang ekstensi di {0}…
+2614	Terhubung ke {0}.
+2615	Terputus dari {0}.
+2616	Tidak bisa mencari IDE.
+2617	Menjalankan agen seperti yang dilakukan IDE…
+2618	Agen menjawab (ACP versi {0}).
+2619	Tidak menjawab: {0}
+2620	Sembunyikan data pribadi di mode kode
+2621	Email, nomor telepon, nomor kartu, IBAN, dan SSN yang dikembalikan alat mode kode sampai ke AI sebagai token seperti [EMAIL_1]. Alatnya tetap mendapat nilai aslinya.
+2622	Disematkan
+2623	1 folder lagi
+2624	{0} folder lagi
+2625	{0} tidak lagi disematkan
+2626	{0} disematkan di paling atas
+2627	Folder lainnya
+2628	AI bisa membaca dan bekerja di folder ini selain folder utama. Obrolan yang memakai lingkungan ini mendapatkannya.
+2629	Folder itu sudah ada di lingkungan ini.
+2630	Ini sudah versi terbaru.
+2631	Belum ada pembaruan: semua pemeriksaan di branch main GitHub harus hijau dulu.
+2632	Menghubungkan IDE butuh folder sumber Comedy Harness (berisi cli.js) di PC ini.
+2633	Menghubungkan IDE butuh Node.js di PC ini (nodejs.org).
+2634	IDE itu tidak ditemukan di PC ini.
+2635	Baris perintah editor ini tidak ditemukan, jadi ekstensi tidak bisa dipasang dari sini. Pasang “ACP Client” dari tampilan Extensions-nya.
+2636	Ekstensinya tidak terpasang. Coba dari tampilan Extensions di editor (cari “ACP Client”).
+2637	Tidak ada jawaban dalam 15 detik.
+2638	Belum terdaftar.
+2639	Sudah terbaru.
+2640	Vault pribadi (“DO NOT READ”) tidak akan disentuh.

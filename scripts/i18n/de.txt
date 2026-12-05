@@ -2539,3 +2539,92 @@
 2549	Kontrolle behalten
 2550	In 3D ansehen
 2551	Zum Drehen ziehen, zum Zoomen scrollen
+2552	Ein neueres Comedy Harness ist bereit
+2553	Du bist offline. Manches funktioniert erst wieder, wenn du online bist.
+2554	Was nicht geht
+2555	Bis zum nächsten Mal ausblenden
+2556	Ein neueres Comedy Harness ist bereit: 1 neue Änderung, alle Prüfungen bestanden
+2557	Ein neueres Comedy Harness ist bereit: {0} neue Änderungen, alle Prüfungen bestanden
+2558	Der Quellordner ist auf dem Branch „{0}“. Wechsle zuerst zu main, dann aktualisiere.
+2559	Der Quellordner hat nicht committete Änderungen. Committe oder stashe sie zuerst, dann aktualisiere.
+2560	Diese Kopie hat keinen Quellordner mit Git daneben und kann sich nicht selbst aktualisieren. Hol dir die neueste Version von GitHub.
+2561	Comedy Harness aktualisieren
+2562	1 neue Änderung auf dem main-Branch bei GitHub, und alle Prüfungen sind bestanden.
+2563	{0} neue Änderungen auf dem main-Branch bei GitHub, und alle Prüfungen sind bestanden.
+2564	Comedy Harness wird geschlossen, holt sie, baut sich neu und öffnet sich wieder. Deine Chats bleiben.
+2565	Ein Fenster holt sie und baut die Desktop-App neu. Starte diese Browser-Version danach neu. Deine Chats bleiben.
+2566	Comedy Harness aktualisieren?
+2567	Jetzt aktualisieren
+2568	Nicht jetzt
+2569	Wird aktualisiert … Comedy Harness schließt sich und öffnet sich wieder.
+2570	Wird in einem eigenen Fenster aktualisiert …
+2571	Was offline nicht geht
+2572	Diese brauchen das Internet. Alles andere funktioniert auf diesem PC weiter.
+2573	Funktioniert weiter:
+2574	Die 36 Cloud-Anbieter und die Cloud-Modelle von Ollama. Modelle auf diesem PC funktionieren weiter.
+2575	Websuche und Webseiten
+2576	Websuche, Seiten lesen, der Browser-Tab auf Websites und das Nachschlagen von Fakten vor einer Antwort.
+2577	Pull Requests, Issues, Prüfungen, PR-Überwachung, git push und pull sowie die Update-Prüfung.
+2578	Dein Browser auf Websites
+2579	Die Erweiterung verbindet sich weiterhin, aber Websites laden nicht.
+2580	Online-MCP-Server und Anmeldungen
+2581	Server, die über das Web erreicht werden, und ihre Anmeldungen. MCP-Server auf diesem PC, REA und CodeGraph funktionieren weiter.
+2582	Downloads und Installationen
+2583	Ollama-Modell-Downloads, Plugin-Installationen und -Updates, Sprachserver und Pakete, die die KI installiert.
+2584	SSH-Ordner und -Umgebungen
+2585	Außer der andere Computer ist in deinem lokalen Netzwerk.
+2586	Automatisierungen mit Cloud-Modellen
+2587	Sie laufen wieder, sobald du online bist. Die mit einem lokalen Modell laufen weiter.
+2588	Modelle auf diesem PC (Ollama)
+2589	Dateien, Befehle, Suche und Code-Modus
+2590	Bilder, Klänge, Videos, 3D und Office-Dateien
+2591	Text in Bildern lesen und eingebautes Sehen
+2592	Obsidian-Notizen, Erinnerungen und deine Chats
+2593	REA, CodeGraph und Code-Intelligenz
+2594	Computersteuerung, lokale Vorschauen und Tests
+2595	IDE-Verbindung (ACP)
+2596	Auf GitHub nach einem neueren Comedy Harness suchen. Der Update-Knopf erscheint nur, wenn alle Prüfungen bestanden sind.
+2597	Deine IDE kann Comedy Harness als KI-Agenten nutzen, mit denselben Chats, Modellen und Freigaben.
+2598	Comedy Harness mit den IDEs auf diesem PC verbunden halten (beim Start der App geprüft)
+2599	Suche nach IDEs …
+2600	Verbindung prüfen
+2601	Starte {0} neu, um Comedy Harness darin zu sehen.
+2602	Auf diesem PC wurde keine IDE gefunden, die sich verbinden kann.
+2603	Verbunden
+2604	Mit einem älteren Pfad verbunden
+2605	Braucht das Plugin „Agent Client“
+2606	Braucht die Erweiterung „ACP Client“
+2607	Nicht verbunden
+2608	Trennen
+2609	Erweiterung installieren …
+2610	Die Erweiterung „ACP Client“ installieren?
+2611	{0} braucht die Erweiterung „ACP Client“ (formulahendry.acp-client), um mit Comedy Harness zu sprechen. Sie wird aus dem Erweiterungs-Marktplatz des Editors heruntergeladen (ein kleiner Download), dann wird verbunden.
+2612	Herunterladen und installieren
+2613	Erweiterung wird in {0} installiert …
+2614	Mit {0} verbunden.
+2615	Von {0} getrennt.
+2616	Konnte nicht nach IDEs suchen.
+2617	Der Agent wird so gestartet, wie eine IDE es tut …
+2618	Er antwortet (ACP-Version {0}).
+2619	Keine Antwort: {0}
+2620	Persönliche Daten im Code-Modus verbergen
+2621	E-Mails, Telefonnummern, Kartennummern, IBANs und SSNs, die die Tools des Code-Modus liefern, erreichen die KI als Platzhalter wie [EMAIL_1]. Die Tools bekommen weiterhin die echten Werte.
+2622	Angeheftet
+2623	1 weiterer Ordner
+2624	{0} weitere Ordner
+2625	{0} losgelöst
+2626	{0} oben angeheftet
+2627	Weitere Ordner
+2628	Die KI kann hier ebenso lesen und arbeiten wie im Hauptordner. Chats mit dieser Umgebung bekommen sie.
+2629	Dieser Ordner ist schon in dieser Umgebung.
+2630	Das ist bereits die neueste Version.
+2631	Kein Update bereit: Zuerst müssen alle Prüfungen auf dem main-Branch bei GitHub grün sein.
+2632	Zum Verbinden von IDEs braucht es den Quellordner von Comedy Harness (mit cli.js) auf diesem PC.
+2633	Zum Verbinden von IDEs braucht es Node.js auf diesem PC (nodejs.org).
+2634	Diese IDE wurde auf diesem PC nicht gefunden.
+2635	Die Kommandozeile dieses Editors wurde nicht gefunden, daher kann die Erweiterung nicht von hier installiert werden. Installiere „ACP Client“ in seiner Erweiterungsansicht.
+2636	Die Erweiterung wurde nicht installiert. Versuche es in der Erweiterungsansicht des Editors (suche nach „ACP Client“).
+2637	Keine Antwort innerhalb von 15 Sekunden.
+2638	Nicht eingetragen.
+2639	Bereits aktuell.
+2640	Ein privater („DO NOT READ“) Vault wird nicht angefasst.

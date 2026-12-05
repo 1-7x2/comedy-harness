@@ -121,6 +121,8 @@ export const EXTRA_TOOL_DEFS = [
         env_vars: { type: 'object', description: 'Key-value environment variables for commands in this environment.' },
         ssh: { type: 'object', description: 'SSH config: { host, user, port, identityFile, remotePath }.' },
         wsl: { type: 'object', description: 'WSL config: { distro, remotePath }.' },
+        folders: { type: 'array', items: { type: 'string' }, description: 'More absolute folder paths the AI may work in besides workspace (local and worktree; chats using the environment get them).' },
+        pinned: { type: 'boolean', description: 'Pin to the top of the environments list (true) or unpin (false).' },
         dir: { type: 'string', description: 'Extra directory path to attach to this chat (for action="add_dir").' },
       },
       required: ['action'],

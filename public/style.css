@@ -1535,6 +1535,39 @@ body.br-live #toasts { right: calc(100vw - var(--br-left, 100vw) + 20px); }
 .pr-watch { display: inline-flex; color: var(--accent); }
 .pr-watch .ic { width: var(--odd-15); height: var(--odd-15); display: block; }
 
+/* ---- Update button (lib/selfupdate.js): left of Focus mode, only when GitHub's main is newer and every check on it
+   passed. The accent fill, 31 px like the PR pill. */
+.up-pill { display: inline-flex; align-items: center; gap: 5.6px; flex: none; height: var(--odd-31); padding: 0 11.2px 0 9.6px; border-radius: 999px;
+  border: 0; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 600; line-height: normal; white-space: nowrap; cursor: pointer; transition: background .12s; }
+.up-pill:hover { background: color-mix(in srgb, var(--accent) 86%, #fff); }
+.up-pill:focus-visible { outline: var(--dp2, 2px) solid var(--accent-2); outline-offset: var(--dp2, 2px); }
+.up-pill > .ic { width: var(--odd-17); height: var(--odd-17); color: currentColor; display: block; }
+.up-pill > span { line-height: normal; }
+
+/* ---- Settings → General: IDE connection (ACP) rows. */
+.ide-list { display: grid; gap: 2px; margin-top: 4px; }
+.ide-row { display: flex; align-items: center; gap: 8px; min-height: var(--odd-31); font-size: 12.8px; line-height: normal; }
+.ide-dot { width: var(--odd-7); height: var(--odd-7); border-radius: 50%; background: var(--faint); flex: none; }
+.ide-dot.on { background: var(--ok); }
+.ide-name { font-weight: 600; }
+.ide-state { flex: 1; min-width: 0; font-size: 12px; }
+
+/* ---- Offline notice (public/offline.js): above the message box, only while offline. */
+.offline-note { max-width: 800px; margin: 0 auto 8px; display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border-radius: 12px;
+  border: var(--dp, 1px) solid color-mix(in srgb, var(--bad) 40%, var(--line-2)); background: color-mix(in srgb, var(--bad) 8%, var(--panel)); font-size: 12.8px; line-height: normal; }
+.offline-note .off-dot { width: var(--odd-7); height: var(--odd-7); border-radius: 50%; background: var(--bad); flex: none; }
+.offline-note .off-text { flex: 1; min-width: 0; color: var(--text); }
+.offline-note .off-more { flex: none; background: none; border: 0; padding: 3px 6px; border-radius: 6px; color: var(--accent-2); font-weight: 600; font-size: 12.8px; line-height: normal; cursor: pointer; }
+.offline-note .off-more:hover { background: var(--hover); }
+.offline-note .off-x { padding: 4px; }
+.offline-note .off-x .ic { width: var(--odd-15); height: var(--odd-15); }
+.offline-list { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.offline-list li { display: grid; gap: 2px; }
+.offline-list b { font-weight: 600; }
+.offline-list .muted { font-size: 12.8px; }
+.offline-works { margin-top: 14px; color: var(--muted); font-size: 12.8px; }
+.offline-works b { color: var(--text); font-weight: 600; }
+
 /* ---- Focus mode (Alt+Shift+F): the sidebar and the extra chrome step aside; the conversation stays. */
 #focus-btn.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 var(--dp, 1px) color-mix(in srgb, var(--accent) 40%, transparent); }
 body.focus-mode #app { grid-template-columns: 0 1fr; }
@@ -1742,6 +1775,14 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .env-card { transition: border-color .12s; }
 .env-card:hover { border-color: color-mix(in srgb, var(--text) 22%, var(--line-2)); }
 .env-card.env-default { border-color: color-mix(in srgb, var(--accent) 45%, var(--line-2)); }
+.env-pin-mark { display: inline-flex; color: var(--accent); }
+.env-pin-mark .ic { display: block; }
+.env-more-folders { font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+.ee-folders { display: grid; gap: 4px; margin-bottom: 6px; }
+.ee-folders:empty { display: none; }
+.ee-folder { display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border: var(--dp, 1px) solid var(--line-2); border-radius: 8px; background: var(--raise); }
+.ee-folder .mono { flex: 1; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
+.ee-folder .icon-btn { padding: 4px; }
 .env-default-badge { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, var(--line-2)); }
 .env-type { color: var(--muted); }
 .env-type-seg { display: flex; }
@@ -1794,4 +1835,4 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .br-log-empty { color: var(--muted); font-family: var(--font); }
 .br-logs-status { color: var(--muted); }
 
-@media (max-width: 560px) { #pr-pill { display: none !important; } #env-btn .env-label { max-width: 96px; } }
+@media (max-width: 560px) { #update-btn > span { display: none; } #update-btn { padding: 0 7.2px; } .offline-note .off-text { font-size: 12px; } #pr-pill { display: none !important; } #env-btn .env-label { max-width: 96px; } }

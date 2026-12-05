@@ -45,6 +45,7 @@
     <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
     <symbol id="i-layers" viewBox="0 -1.5 24 24"><path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
     <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9.5 3.5h5l-.8 5.6 3.3 3.4v1.8H7v-1.8l3.3-3.4-.8-5.6zM12 14.3v6.2"/></symbol>
     <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4V3z"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-tick" viewBox="0 0 24 24"><path d="M5 12.5l4.6 4.6L19 7.6"/></symbol>
@@ -182,6 +183,8 @@
         <h1 id="chat-title" title="Click to rename">New Conversation</h1>
         <div class="spacer"></div>
         <button class="pr-pill hidden" id="pr-pill" type="button" title="Pull request for this branch"></button>
+        <!-- Update: only when GitHub's main branch is newer and every check on it passed (lib/selfupdate.js). -->
+        <button class="up-pill hidden" id="update-btn" type="button" title="A newer Comedy Harness is ready"><svg class="ic"><use href="#i-download"/></svg><span>Update</span></button>
         <button class="icon-btn" id="focus-btn" type="button" title="Focus mode (Alt+Shift+F)" aria-pressed="false"><svg class="ic"><use href="#i-focus"/></svg></button>
         <div class="token-meter" id="token-meter" title="Context used"><div class="bar"><span id="token-fill"></span></div><small id="token-label">0</small><small id="compact-left"></small></div>
         <button class="icon-btn" id="toggle-panel" title="Tasks, Artifacts, Subagents, Terminals, Files &amp; Browser"><svg class="ic"><use href="#i-check"/></svg><span class="aux-dot hidden" id="aux-dot"></span></button>
@@ -201,6 +204,8 @@
 
       <footer id="composer-wrap">
         <div id="slash-menu" class="menu slash hidden"></div>
+        <!-- Only while there's no internet or no Wi-Fi (public/offline.js). -->
+        <div class="offline-note hidden" id="offline-note" role="status"><span class="off-dot" aria-hidden="true"></span><span class="off-text">You’re offline. Some things won’t work until you’re back online.</span><button class="off-more" id="offline-more" type="button">What won’t work</button><button class="icon-btn off-x" id="offline-x" type="button" title="Hide until the next time" aria-label="Hide until the next time"><svg class="ic"><use href="#i-x"/></svg></button></div>
         <div class="composer">
           <div class="composer-top">
             <button class="ctx-btn" id="workspace-chip" data-pop title="Active Project / Folder"><svg class="ic"><use href="#i-folder"/></svg> <span id="workspace-label">Comedy Harness</span> <svg class="ic sm"><use href="#i-chev"/></svg></button>

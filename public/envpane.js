@@ -59,7 +59,7 @@ export async function openEnvironmentsModal(ctx) {
 async function envList(ctx) {
   const { esc, T } = ctx;
   const r = await ctx.api('/api/environments').catch((e) => ({ error: e.message }));
-  S.envs = r.environments || []; S.defaultId = r.defaultEnvironmentId || '';
+  S.envs = [...(r.environments || [])].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)); S.defaultId = r.defaultEnvironmentId || '';
   const card = (e) => cardHtml(ctx, e);
   ctx.openModal(`<h2>${esc(T('Environments'))}</h2>
     <p class="sub">${esc(T('Where the AI works: a folder on this PC, an isolated Git worktree, another machine over SSH, or a WSL distribution. Each keeps its own variables and setup script.'))}</p>
@@ -99,16 +99,19 @@ function cardHtml(ctx, e) {
   const where = e.type === 'ssh' && !e.workspace ? e.ssh?.host : e.workspace;
   const net = netLabels(T).find(([k]) => k === e.internetPolicy);
   const perm = permLabels(T).find(([k]) => k === e.defaultPermission);
+  const more = (e.folders || []).length;
   const facts = [
+    more ? (more === 1 ? T('1 more folder') : T('{0} more folders', more)) : '',
     vars === 1 ? T('1 variable') : T('{0} variables', vars),
     e.setupScript ? T('setup script') : '',
     e.type === 'worktree' && e.baseBranch ? T('from {0}', e.baseBranch) : '',
     e.internetPolicy && e.internetPolicy !== 'inherit' && net ? T('Internet: {0}', net[1]) : '',
     e.defaultPermission && e.defaultPermission !== 'inherit' && perm ? T('Permission: {0}', perm[1]) : '',
   ].filter(Boolean);
-  return `<div class="cust-card env-card${isDefault ? ' env-default' : ''}" data-id="${esc(e.id)}">
-    <div class="cust-card-head"><span class="notranslate" style="min-width:0;overflow-wrap:anywhere">${esc(e.name)}</span><span style="display:inline-flex;gap:4px;flex:none">${isDefault ? `<span class="cust-badge env-default-badge" style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 45%, var(--line-2))">${esc(T('Default'))}</span>` : ''}<span class="cust-badge env-type">${esc(typeLabel(T, e.type))}</span></span></div>
+  return `<div class="cust-card env-card${isDefault ? ' env-default' : ''}${e.pinned ? ' env-pinned' : ''}" data-id="${esc(e.id)}">
+    <div class="cust-card-head"><span class="notranslate" style="min-width:0;overflow-wrap:anywhere">${esc(e.name)}</span><span style="display:inline-flex;gap:4px;flex:none;align-items:center">${e.pinned ? `<span class="env-pin-mark" title="${esc(T('Pinned'))}" aria-label="${esc(T('Pinned'))}">${ic('pin', 13)}</span>` : ''}${isDefault ? `<span class="cust-badge env-default-badge" style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 45%, var(--line-2))">${esc(T('Default'))}</span>` : ''}<span class="cust-badge env-type">${esc(typeLabel(T, e.type))}</span></span></div>
     <p class="mono notranslate">${esc(where || '—')}</p>
+    ${more ? `<p class="mono notranslate env-more-folders">${(e.folders || []).map((f) => `+ ${esc(f)}`).join('<br>')}</p>` : ''}
     <p>${facts.map(esc).join(' · ')}</p>
     ${test ? `<p class="env-test" style="display:flex;gap:5px;align-items:flex-start;color:${test.ok ? 'var(--ok)' : 'var(--bad)'}">${ic(test.ok ? 'circle-check' : 'alert', 13)}<span class="notranslate" style="overflow-wrap:anywhere">${esc(test.message || '')}</span></p>` : ''}
     ${out ? `<pre class="task-log env-output notranslate" style="margin:0">${esc(out)}</pre>` : ''}
@@ -116,6 +119,7 @@ function cardHtml(ctx, e) {
       ${ctx.applyEnvironment ? `<button type="button" class="aux-mini primary" data-ea="use">${esc(T('Use here'))}</button>` : ''}
       <button type="button" class="aux-mini" data-ea="test">${esc(T('Test'))}</button>
       ${e.setupScript ? `<button type="button" class="aux-mini" data-ea="setup">${esc(T('Run setup'))}</button>` : ''}
+      <button type="button" class="aux-mini" data-ea="pin">${esc(e.pinned ? T('Unpin') : T('Pin'))}</button>
       <button type="button" class="aux-mini" data-ea="edit">${esc(T('Edit'))}</button>
       <button type="button" class="aux-mini" data-ea="${isDefault ? 'undefault' : 'default'}">${esc(isDefault ? T('Unset default') : T('Set default'))}</button>
       <button type="button" class="aux-mini danger" data-ea="delete">${esc(T('Delete'))}</button>
@@ -149,6 +153,12 @@ function wireCard(ctx, el, c) {
       S.outputs[e.id] = `${T('Exit code {0}', r.code ?? '?')}\n${String(r.output || '').slice(-6000)}`;
       ctx.toast(r.code === 0 ? T('Setup finished.') : T('Setup ended with exit code {0}.', r.code), r.code !== 0);
     }
+    envList(ctx);
+  });
+  // Pinned environments sit at the very top of the list (and of every other list of them).
+  on('pin', async () => {
+    const r = await ctx.api(`/api/environments/${enc(e.id)}`, { method: 'PUT', body: JSON.stringify({ pinned: !e.pinned }) }).catch((err) => ({ error: err.message }));
+    if (r.error) ctx.toast(r.error, true); else ctx.toast(e.pinned ? T('Unpinned {0}', e.name) : T('Pinned {0} to the top', e.name));
     envList(ctx);
   });
   on('edit', () => {
@@ -215,6 +225,7 @@ function newDraft(src = {}) {
     ssh: { host: '', user: '', port: 22, identityFile: '', remotePath: '~', ...(src.ssh || {}) },
     wsl: { distro: '', remotePath: '~', ...(src.wsl || {}) },
     setupScript: src.setupScript || '', varsText: src.varsText || '', symlinkDirectories: src.symlinkDirectories || [],
+    folders: [...(src.folders || [])],
     internetPolicy: src.internetPolicy || 'inherit', defaultPermission: src.defaultPermission || 'inherit',
   };
 }
@@ -229,8 +240,10 @@ function envEdit(ctx) {
   const typeFields = () => {
     if (d.type === 'local' || d.type === 'worktree') {
       const pathField = `<div class="field"><label for="ee-path">${esc(T('Path'))}</label><div style="display:flex;gap:6px;align-items:center"><input type="text" id="ee-path" class="mono notranslate" style="flex:1;min-width:0" value="${esc(d.localPath)}" placeholder="C:\\projects\\app" spellcheck="false" autocomplete="off"><button type="button" class="btn small" data-ee="browse" style="flex:none">${esc(T('Browse…'))}</button></div></div>`;
-      if (d.type === 'local') return pathField;
-      return `${pathField}<div class="field-row">${field('ee-base', T('Base branch'), d.baseBranch, { placeholder: 'main', hint: T('New chat branches start from here.') })}${field('ee-prefix', T('Branch prefix'), d.branchPrefix, { placeholder: 'comedy/', hint: T('Chat branches are named like comedy/fix-login.') })}</div>`;
+      // More folders, like Claude's "Add folder": the AI can work in these too.
+      const foldersField = `<div class="field"><label>${esc(T('More folders'))}</label><div class="ee-folders">${d.folders.map((f, i) => `<div class="ee-folder"><span class="mono notranslate">${esc(f)}</span><button type="button" class="icon-btn" data-ee-rm="${i}" title="${esc(T('Remove'))}" aria-label="${esc(T('Remove'))}">${ic('x', 13)}</button></div>`).join('')}</div><button type="button" class="btn small" data-ee="add-folder" style="${btnCss}">${ic('plus')}${esc(T('Add folder'))}</button><div class="help">${esc(T('The AI can read and work in these as well as the main folder. Chats that use this environment get them.'))}</div></div>`;
+      if (d.type === 'local') return pathField + foldersField;
+      return `${pathField}${foldersField}<div class="field-row">${field('ee-base', T('Base branch'), d.baseBranch, { placeholder: 'main', hint: T('New chat branches start from here.') })}${field('ee-prefix', T('Branch prefix'), d.branchPrefix, { placeholder: 'comedy/', hint: T('Chat branches are named like comedy/fix-login.') })}</div>`;
     }
     if (d.type === 'ssh') {
       return `<div class="field-row">${field('ee-host', T('Host'), d.ssh.host, { placeholder: 'my-server' })}${field('ee-user', T('User'), d.ssh.user, { placeholder: T('from ~/.ssh/config') })}</div>
@@ -284,6 +297,18 @@ function envEdit(ctx) {
         const name = el.querySelector('#ee-name');
         if (!name.value.trim()) { name.value = baseName(picked); d.name = name.value; }
       };
+      const redrawFields = () => { collect(); el.querySelector('#ee-type-fields').innerHTML = typeFields(); wireType(); };
+      const add = el.querySelector('[data-ee=add-folder]');
+      if (add) add.onclick = async () => {
+        collect();
+        const picked = await pickFolder(ctx, d.folders.at(-1) || d.localPath || ctx.ws || '');
+        if (!picked) return;
+        const same = (a, b) => String(a).replace(/[\\/]+$/, '').toLowerCase() === String(b).replace(/[\\/]+$/, '').toLowerCase();
+        if (same(picked, d.localPath) || d.folders.some((f) => same(f, picked))) { ctx.toast(T('That folder is already in this environment.')); return; }
+        d.folders.push(picked);
+        redrawFields();
+      };
+      el.querySelectorAll('[data-ee-rm]').forEach((b) => b.onclick = () => { d.folders.splice(Number(b.dataset.eeRm), 1); redrawFields(); });
     };
     el.querySelectorAll('[data-type]').forEach((b) => b.onclick = () => {
       collect();
@@ -310,6 +335,7 @@ function envEdit(ctx) {
         workspace: d.type === 'local' || d.type === 'worktree' ? d.localPath : '',
         baseBranch: d.type === 'worktree' ? d.baseBranch : '', branchPrefix: d.branchPrefix || 'comedy/',
         setupScript: d.setupScript, envVars: vars, symlinkDirectories: d.symlinkDirectories,
+        folders: d.type === 'local' || d.type === 'worktree' ? d.folders : [],
         ...(d.type === 'ssh' ? { ssh: d.ssh } : {}), ...(d.type === 'wsl' ? { wsl: d.wsl } : {}),
         internetPolicy: d.internetPolicy, defaultPermission: d.defaultPermission,
       };

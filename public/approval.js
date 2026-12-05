@@ -143,6 +143,9 @@ export function needsApproval(call, ctx) {
     const cmd = String(args.command || '').trim().toLowerCase();
     if ((ctx.allowlistCommands || []).some((p) => p && cmd.startsWith(String(p).toLowerCase()))) return false;
   }
+  // Code mode: code that calls MCP servers' tools (servers.<server>.<tool> or tools.mcp_…/rea_…) asks once for the
+  // whole run, so the user sees which tools it names; that OK lets this run call them (server.js codeTool).
+  if (name === 'run_code' && preset !== 'all' && /\bservers\s*[.[]|\btools\s*(?:\.\s*|\[\s*['"`])(?:mcp_(?!codegraph_explore\b)|rea_)/.test(String(args.code || ''))) return !has(ctx, name);
   if (has(ctx, name)) return false;
   if (ctx.mode === 'chat' && ['web_search', 'web_fetch', 'web_interact'].includes(name)) return false;
   if (preset === 'all') return false;

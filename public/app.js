@@ -33,6 +33,7 @@ import { createMods, chatView, callView } from '/mods.js';
 import { Term, ansiToHtml } from '/term.js';
 import { renderGit, openGitHubModal, openGhSetupModal } from '/gitpane.js';
 import { openEnvironmentsModal, openDoctorModal } from '/envpane.js';
+import { NEEDS_INTERNET, WORKS_OFFLINE } from '/offline.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
 import { estimateTokens, resultBudget, fitText, planCompaction, stepCrumbs, SUMMARY_PROMPT, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort } from '/context.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
@@ -386,6 +387,11 @@ async function init() {
   try { if (localStorage.getItem('ch.focusMode') === '1') setFocusMode(true, false); } catch { /* storage blocked */ }
   setInterval(watchAutomations, 30000); // the server runs automations; the page only follows them
   setTimeout(watchAutomations, 4000);
+  // The offline notice and the Update button (the server keeps each answer for a while).
+  setTimeout(() => checkNet(), 1500);
+  setInterval(() => checkNet(), 60000);
+  setTimeout(() => refreshUpdateButton(), 6000);
+  setInterval(() => refreshUpdateButton(), 10 * 60000);
   bindEvents();
   // The Browser tab (public/browserpane.js): this chat's tabs, the live page and its controls.
   initBrowserPane({
@@ -522,7 +528,7 @@ addEventListener('blur', hideTip);
 // icon's drawing doesn't fill its box, so "Retry" or "Back" sat a pixel off to one side. For every centred button,
 // tab and pill the ink is measured (canvas text metrics, icon drawing bounds) and the padding is shifted so the ink
 // itself is in the middle. The box keeps its size. Runs for new and changed elements.
-const OPTICAL = '.btn, .new-btn, .ctx-btn, .seg button, .tabs button, .cust-tabs button, .aux-tabs button, .aux-mini, .chip, .badge, .count, .cust-badge, .skill-tag, .pp-rec, .conf, .proj-closed-pill, .msg .meta button, .ev-open, .brand-name .tag, .task-num, .task-ring span, .die, .coin-face, .starter, .code-wrap .code-head .icon-btn, .tip, .quick-opts button, .note-tags span, .note-links span, .made-ic i, .ctx-stops span, #keys-modal .key-cap kbd, .pr-pill, .gh-badge, .gh-label, .env-default-badge, .doctor-badge, .g-conflict-badge, .g-note-count, .br-dev-btn, .pf-reveal';
+const OPTICAL = '.btn, .new-btn, .ctx-btn, .seg button, .tabs button, .cust-tabs button, .aux-tabs button, .aux-mini, .chip, .badge, .count, .cust-badge, .skill-tag, .pp-rec, .conf, .proj-closed-pill, .msg .meta button, .ev-open, .brand-name .tag, .task-num, .task-ring span, .die, .coin-face, .starter, .code-wrap .code-head .icon-btn, .tip, .quick-opts button, .note-tags span, .note-links span, .made-ic i, .ctx-stops span, #keys-modal .key-cap kbd, .pr-pill, .up-pill, .gh-badge, .gh-label, .env-default-badge, .doctor-badge, .g-conflict-badge, .g-note-count, .br-dev-btn, .pf-reveal';
 const inkCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
 const iconInk = new Map(); // href -> share of the viewBox width the drawing covers (stroke included)
 function iconSideGap(svg) {
@@ -1056,7 +1062,7 @@ function forkChat(s, upTo = null) {
     workspace: s.workspace, noFolder: !!s.noFolder, noProject: !!s.noProject,
     environmentId: s.environmentId, environmentName: s.environmentName, environmentWs: s.environmentWs,
     checkoutMode: s.checkoutMode, model: s.model ? { ...s.model } : s.model, mode: s.mode, think: s.think, permission: s.permission,
-    addedFolders: clone(s.addedFolders || []), summary: s.summary || '', todos: clone(s.todos || []),
+    addedFolders: clone(s.addedFolders || []), envFolders: clone(s.envFolders || []), summary: s.summary || '', todos: clone(s.todos || []),
   };
   for (const k of Object.keys(setup)) if (setup[k] === undefined) delete setup[k];
   newChat({ ...setup, title: `${shownTitle(s.title)} (${T('fork')})`, forkedFrom: s.id });
@@ -1118,6 +1124,12 @@ async function applyEnvironmentToChat(s, env) {
   const proj = projectForWs(ws);
   if (proj) { s.noProject = false; state.activeProjectId = proj.id; state.expandedProjects.add(proj.id); }
   s.checkoutMode = env.type === 'worktree' ? 'worktree' : 'local';
+  // The environment's other folders become this chat's added folders (in place of the last environment's; ones
+  // added by hand with /add-dir stay).
+  const before = new Set((s.envFolders || []).map(normWs));
+  const byHand = (s.addedFolders || []).filter((f) => !before.has(normWs(f)));
+  s.envFolders = (Array.isArray(env.folders) ? env.folders : []).filter((f) => f && normWs(f) !== normWs(ws));
+  s.addedFolders = [...new Map([...s.envFolders, ...byHand].map((f) => [normWs(f), f])).values()];
   const preset = env.permissionPreset || env.defaultPermission;
   if (preset && preset !== 'inherit' && PERMS[preset]) s.permission = preset;
   touch(s, false, true);
@@ -1362,6 +1374,61 @@ function toggleFocusMode() {
   const on = !document.body.classList.contains('focus-mode');
   setFocusMode(on);
   toast(on ? T('Focus mode on') : T('Focus mode off'));
+}
+
+// ---- Update button (lib/selfupdate.js), left of Focus mode: only when GitHub's main branch has commits this copy
+// doesn't and every check on its newest commit is green. Failed or still running checks keep it hidden.
+let updateInfo = null;
+async function refreshUpdateButton(force = false) {
+  const btn = $('#update-btn');
+  if (!btn) return;
+  if (state.settings?.updateCheck === false) { btn.classList.add('hidden'); return; }
+  let st = null;
+  try { st = await api(`/api/self-update${force ? '?force=1' : ''}`); } catch { return; } // the server is busy: keep it as it is
+  updateInfo = st?.state === 'available' ? st : null;
+  btn.classList.toggle('hidden', !updateInfo);
+  if (updateInfo) {
+    const n = updateInfo.remote?.behind || 1;
+    btn.title = n === 1 ? T('A newer Comedy Harness is ready: 1 new change, every check passed') : T('A newer Comedy Harness is ready: {0} new changes, every check passed', n);
+  }
+}
+async function startSelfUpdate() {
+  const st = updateInfo;
+  if (!st) return;
+  if (st.blocker) {
+    const why = st.blocker === 'not-main' ? T('The source folder is on the branch “{0}”. Switch it to main first, then update.', st.local?.sourceBranch || st.local?.branch || '')
+      : st.blocker === 'dirty' ? T('The source folder has changes that aren’t committed. Commit or stash them first, then update.')
+        : T('This copy has no source folder with Git next to it, so it can’t update itself. Get the newest version from GitHub.');
+    await confirmDialog(T('Update Comedy Harness'), why, T('OK'), T('Close'));
+    return;
+  }
+  const n = st.remote?.behind || 1;
+  const body = `${n === 1 ? T('1 new change on GitHub’s main branch, and every check passed.') : T('{0} new changes on GitHub’s main branch, and every check passed.', n)} ${window.comedyDesktop ? T('Comedy Harness closes, gets them, rebuilds itself and opens again. Your chats stay.') : T('A window gets them and rebuilds the desktop app. Start this browser version again afterwards. Your chats stay.')}`;
+  if (!await confirmDialog(T('Update Comedy Harness?'), body, T('Update now'), T('Not now'))) return;
+  const r = await api('/api/self-update/run', { method: 'POST' }).catch((e) => ({ error: e.message }));
+  if (r?.error) { toast(r.error, true); refreshUpdateButton(); return; }
+  toast(window.comedyDesktop ? T('Updating… Comedy Harness will close and open again.') : T('Updating in its own window…'));
+}
+
+// ---- Offline notice (public/offline.js): only while there's no internet connection or no Wi-Fi. The browser's
+// own flag answers at once when the network goes; the server's check (/api/net) catches Wi-Fi without internet.
+const netState = { online: true, hidden: false };
+function setOffline(off) {
+  netState.online = !off;
+  if (!off) netState.hidden = false; // the next time it goes offline, the notice shows again
+  $('#offline-note')?.classList.toggle('hidden', !off || netState.hidden);
+}
+async function checkNet(force = false) {
+  if (!navigator.onLine) { setOffline(true); return; }
+  try { const r = await api(`/api/net${force ? '?force=1' : ''}`); setOffline(r?.online === false); } catch { /* the server is busy: keep it as it is */ }
+}
+function openOfflineList() {
+  const items = NEEDS_INTERNET.map((f) => `<li><b>${esc(T(f.name))}</b><span class="muted">${esc(T(f.note))}</span></li>`).join('');
+  const works = WORKS_OFFLINE.map((w) => esc(T(w))).join(' · ');
+  openModal(`<h2>${esc(T('What won’t work offline'))}</h2><p class="sub">${esc(T('These need the internet. Everything else keeps working on this PC.'))}</p><ul class="offline-list">${items}</ul><p class="offline-works"><b>${esc(T('Still works:'))}</b> ${works}</p><div class="modal-actions"><button class="btn primary" data-x="ok">${esc(T('OK'))}</button></div>`, (el) => {
+    el.querySelector('[data-x=ok]').onclick = () => closeModal();
+  });
+  $('#modal-backdrop').onclick = (e) => { if (e.target.id === 'modal-backdrop') closeModal(); };
 }
 function makeSession(over = {}) {
   const opts = over && !(over instanceof Event) ? over : {};
@@ -2996,7 +3063,7 @@ const TOOL_DEFS = {
   run_e2e: { description: "Run the project's end-to-end tests: plain-language specs in .comedy/tests/<name>.test.md, each step a line like - open /login, - type \"ada@example.com\" into \"Email\", - click \"Sign in\", - see \"Welcome\", - not see \"Error\", - url contains /home, - press Enter, - select \"Red\" in \"Colour\", - check \"I agree\", - wait for \"Done\", - screenshot, - js <expression that must be true>. Header lines: base: http://localhost:PORT, allow: hosts the page may reach (only this PC by default), viewport: 390x844; ## Name starts another test. They run in a headless Chrome or Edge with a throwaway profile; a failed step gives the reason and a screenshot. Start the dev server first (manage_task).", parameters: { type: 'object', properties: { spec: { type: 'string', description: 'One spec (its name, or its file); default: all' }, base: { type: 'string', description: 'Where relative addresses go, when the spec has no base:' }, headed: { type: 'boolean', description: 'Show the browser window' } } } },
   user_browser: { description: "Use the user's own browser (Chrome, Edge, Brave or Vivaldi with the Comedy Harness Bridge extension), where they are signed in. The user is asked before every call. action: tabs (list open tabs), open (url in a new tab), navigate (tab to url), back, read (a tab's text and its numbered elements), click (index from read, or selector, or target_text), type (text into index/selector/target_text; submit: true sends the form), scroll (amount in pixels), screenshot (for a model that can see images), eval (JavaScript in the page; returns its value), close. tab: the tab id (default: the active tab). It never types into password fields: the user signs in.", parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'navigate', 'back', 'read', 'click', 'type', 'scroll', 'screenshot', 'eval', 'close'] }, tab: { type: 'number', description: 'Tab id from tabs or open (default: the active tab)' }, url: { type: 'string' }, index: { type: 'number', description: 'Element number from read' }, selector: { type: 'string', description: 'CSS selector' }, target_text: { type: 'string', description: 'Visible text of the element' }, text: { type: 'string', description: 'What to type' }, submit: { type: 'boolean' }, amount: { type: 'number' }, code: { type: 'string', description: 'JavaScript for eval' }, max: { type: 'number', description: 'Most characters of text for read (default 12000)' } }, required: ['action'] } },
   screen_capture: { description: "See the screen (desktop app only): a screenshot of the whole screen, for a model that can see images. The user is asked every time. Comedy Harness steps aside first (a small window in a corner, left out of the picture), so the picture shows what is behind it; it comes back when your turn ends. display: which screen (0 = the first). To click or type there, use the computer tool.", parameters: { type: 'object', properties: { display: { type: 'number', description: 'Which screen (0 = the first)' } } } },
-  run_code: { description: "Code mode: run JavaScript that does many steps in one go by calling the tools, e.g. `const files = await tools.search_files({ pattern: 'TODO' }); for (...) await tools.edit_file({...})`. Tools available: list_dir, read_file, search_files, lsp, find_guide, web_fetch, web_search, write_file, edit_file, multi_edit, apply_patch, notebook_edit, run_command; each returns its text output. A call that would need the user's OK fails inside code (then call that tool directly). The code runs on its own with no file, network or program access except through tools. console.log what you want to see; the last expression (or what you return, in code that uses await) is the result. Names stay between runs in this chat (on globalThis in code with await); reset: true starts fresh. workflow: run a saved workflow (.comedy/workflows/<name>.js) with input; workflow 'list' lists them.", parameters: { type: 'object', properties: { code: { type: 'string', description: 'JavaScript to run' }, workflow: { type: 'string', description: 'A saved workflow to run instead of code ("list" lists them)' }, input: { type: 'object', description: 'The workflow\'s input (it sees it as input)' }, timeout: { type: 'number', description: 'Seconds before it is stopped (default 60, at most 300)' }, reset: { type: 'boolean', description: 'Forget the variables of earlier runs' } } } },
+  run_code: { description: "Code mode: JavaScript that does many steps in one go by calling tools; big results stay in the code and only what you console.log or return comes back to you. The app's tools: `await tools.read_file({ path })` (also list_dir, search_files, write_file, edit_file, multi_edit, apply_patch, run_command, lsp, web_search, web_fetch, look_at_image, github_prs…; they return text). Every MCP and REA tool: `await servers.<server>.<tool>(input)` (JSON answers come back as objects to filter). Find tools without loading them all: `await listServers()`, `await searchTools('spreadsheet', 'name' | 'description' | 'full')`, `await describeTool(name)`, or `await fs.ls('servers/<server>')` and `await fs.read('servers/<server>/<tool>.js')`. Keep files between runs in workspace/ (`fs.write`, `fs.read`, `fs.readJson`, `fs.ls`), small values with `store(key, value)` / `load(key)`, and reusable functions with `saveSkill(name, code, description)` then `const m = await importSkill(name)`. A call that needs the user's OK fails inside code (call that tool directly), but MCP tools the code names are asked once for the whole run. No file, network or program access except through these. The last expression (or what code with await returns) is the result; names stay between runs in this chat; reset: true starts fresh. private: true shows emails, phone and card numbers to you as tokens like [EMAIL_1] (pass a token to a tool as it is). workflow: run a saved workflow (.comedy/workflows/<name>.js) with input; workflow 'list' lists them.", parameters: { type: 'object', properties: { code: { type: 'string', description: 'JavaScript to run' }, workflow: { type: 'string', description: 'A saved workflow to run instead of code ("list" lists them)' }, input: { type: 'object', description: 'The workflow\'s input (it sees it as input)' }, timeout: { type: 'number', description: 'Seconds before it is stopped (default 60, at most 300)' }, private: { type: 'boolean', description: 'Hide personal data (emails, phone and card numbers) from you as tokens' }, reset: { type: 'boolean', description: 'Forget the variables of earlier runs' } } } },
   lsp: { description: "Code intelligence from a language server (TypeScript, JavaScript, Python): action diagnostics (the file's errors and warnings), definition (where a name is defined), references (every place it is used), hover (its type and docs), symbols (a file's outline, or query for a project-wide search), rename_preview (every place a rename would change; you then make the edits). Point at the name with symbol, or with line and column.", parameters: { type: 'object', properties: { action: { type: 'string', enum: ['diagnostics', 'definition', 'references', 'hover', 'symbols', 'rename_preview'] }, path: { type: 'string', description: 'The file' }, symbol: { type: 'string', description: 'The name to look up (its first place in the file)' }, line: { type: 'number' }, column: { type: 'number' }, query: { type: 'string', description: 'symbols without path: search the project' }, new_name: { type: 'string', description: 'rename_preview: the new name' } }, required: ['action'] } },
   find_guide: { description: 'Load a step-by-step guide (playbook) when your task needs one: give its name or words for the task ("good ui", "installer", "big project", "git"). Returns the guide, or the closest guides to choose from.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
   run_command: { description: 'Run a shell command in the working folder and return its output. A server or app that keeps running (node server.js, npm start, npm run dev…) is moved to the background once it is up, and the result gives its task id and address: open that address with web_fetch to check it works, and stop it with manage_task kill.', parameters: { type: 'object', properties: { command: { type: 'string' }, timeout_seconds: { type: 'integer', description: 'Default 120, max 600' }, shell: { type: 'string', enum: ['powershell', 'bash', 'cmd', 'wsl'], description: 'Leave out for the default (PowerShell on Windows). bash = Git Bash, wsl = Linux (when installed)' } }, required: ['command'] } },
@@ -3204,7 +3271,7 @@ const TOOL_HINTS = {
 };
 // One line of guidance for each extra tool that is loaded (OpenCode adds guidance only for the tools offered).
 const TOOL_GUIDE = {
-  run_code: '- run_code runs JavaScript that calls the tools (await tools.read_file({ path }) …) for jobs with many similar steps: renaming across many files, collecting facts from many files. Log what you need to see.',
+  run_code: '- run_code runs JavaScript that calls the tools (await tools.read_file({ path }) …, MCP tools as await servers.<server>.<tool>(…)) for jobs with many similar steps or big data: renaming across many files, collecting facts from many files, filtering a large MCP result. Log only what you need to see; find_guide code-mode has the details.',
   lsp: '- lsp asks a language server about the code: diagnostics after you change a file, definition and references before you rename or change a function (symbol: its name), rename_preview to see every place a rename touches.',
   manage_task: '- manage_task runs a program that keeps going (a loop, a watcher, a long job) in the background: action start with the command, then status to read its log, then kill to stop it. run_command waits for a program to finish.',
   apply_patch: '- apply_patch changes several files, or far-apart parts of one file, in one call; each hunk needs context lines copied exactly from the file.',
@@ -6904,8 +6971,10 @@ async function attachFolder(picked) {
 }
 // Pictures anywhere in this chat (attached ones, and ones waiting in the message box).
 const chatHasImages = (s) => !!s && (s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.kind === 'image')) || (s === state.current && state.attachments.some((a) => a.kind === 'image')));
-// Folders added to this chat with "Add folder": the AI can read inside them without being asked each time.
-const addedFolders = (s) => s.messages.filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.kind === 'folder' && a.path).map((a) => a.path));
+// Folders added to this chat with "Add folder", /add-dir or its environment's other folders: the AI can read inside
+// them without being asked each time. (/add-dir and environment folders used to be counted on the chip but never
+// sent with the tool calls, so they didn't actually open anything.)
+const addedFolders = (s) => [...new Set([...(s.addedFolders || []), ...s.messages.filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.kind === 'folder' && a.path).map((a) => a.path))])];
 function inAddedFolder(s, p) {
   if (!p || typeof p !== 'string' || !/^([a-zA-Z]:[\\/]|[\\/])/.test(p) || /(^|[\\/])\.\.([\\/]|$)/.test(p)) return false;
   const norm = (x) => `${String(x).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()}/`;
@@ -7066,7 +7135,7 @@ function formDialog(title, fields, okText = 'Save') {
 
 // Settings each tab's "Reset to defaults" puts back. Saved API keys are kept; "Remove" clears one.
 const RESETTABLE = {
-  general: ['defaultWorkspace', 'instructions', 'autoTitle', 'showConfidence', 'jokes', 'webSearch', 'notify'],
+  general: ['defaultWorkspace', 'instructions', 'autoTitle', 'showConfidence', 'jokes', 'webSearch', 'notify', 'updateCheck'],
   models: ['providerUrls', 'extraModels', 'ollamaUrl', 'contextLength', 'githubUseCli'],
 };
 let settingsProvider = null; // provider shown in the Models & keys form
@@ -7479,6 +7548,13 @@ function openSettings(tab = 'general') {
       <label class="check"><input type="checkbox" id="s-title" ${st.autoTitle ? 'checked' : ''}> <span>Auto-name chats with the model</span></label>
       <label class="check"><input type="checkbox" id="s-conf" ${st.showConfidence !== false ? 'checked' : ''}> <span>Show a confidence estimate under answers from local models</span></label>
       <label class="check"><input type="checkbox" id="s-jokes" ${st.jokes ? 'checked' : ''}> <span>Comedy flavor (taglines and loading jokes). Turn off if you’re having a serious day.</span></label>
+      <label class="check"><input type="checkbox" id="s-update-check" ${st.updateCheck !== false ? 'checked' : ''}> <span>${esc(T('Check GitHub for a newer Comedy Harness. The Update button shows only when every check on it passed.'))}</span></label>
+      <div class="field" style="margin-top:14px"><label>${esc(T('IDE connection (ACP)'))}</label>
+        <div class="help" style="margin:0 0 6px">${esc(T('Your IDE can use Comedy Harness as its AI agent, with the same chats, models and approvals.'))}</div>
+        <label class="check"><input type="checkbox" id="s-ide-auto" ${st.ideAutoConnect !== false ? 'checked' : ''}> <span>${esc(T('Keep Comedy Harness connected to the IDEs on this PC (checked when the app starts)'))}</span></label>
+        <div class="ide-list" id="s-ide-list"><span class="muted">${esc(T('Looking for IDEs…'))}</span></div>
+        <div class="aux-actions" style="margin-top:6px"><button type="button" class="btn small" id="s-ide-test">${esc(T('Check the connection'))}</button><span class="muted" id="s-ide-test-out" style="font-size:12px"></span></div>
+      </div>
       <div class="field-row"><div class="field"><label>Output style</label><select id="s-style">${[['', 'Default'], ['concise', 'Concise'], ['explanatory', 'Explanatory'], ['learning', 'Learning']].map(([k, l]) => `<option value="${k}" ${(st.outputStyle || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field"><label>Fallback models</label><input type="text" id="s-fallback" class="mono notranslate" value="${esc(st.fallbackModels || '')}" placeholder="openrouter:deepseek/deepseek-chat, ollama:qwen2.5:3b"></div>
         <div class="field"><label>Fast model (for /fast)</label><input type="text" id="s-fast" class="mono notranslate" value="${esc(st.fastModel || '')}" placeholder="ollama:qwen2.5:3b"></div></div>
@@ -7500,7 +7576,8 @@ function openSettings(tab = 'general') {
       <div class="aux-actions" id="s-sbx-actions" style="margin:4px 0 0 26px;align-items:center"></div>
       <div class="sbx-note" id="s-sbx-note"></div>
       <div class="field" style="margin-top:10px"><label>${esc(T('Secrets in commands (outside the Sandbox preset)'))}</label><select id="s-cmd-secrets">${[['pass', T('Passed on as they are')], ['mask', T('Masked (the name stays, the value is hidden)')], ['remove', T('Removed')]].map(([k, l]) => `<option value="${k}" ${(st.commandSecrets || 'pass') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
-      <div class="help">${esc(T('Environment variables that look like keys, tokens or passwords. In the Sandbox preset they are always removed.'))}</div>`,
+      <div class="help">${esc(T('Environment variables that look like keys, tokens or passwords. In the Sandbox preset they are always removed.'))}</div>
+      <label class="check" style="margin-top:12px"><input type="checkbox" id="s-code-privacy" ${st.codePrivacy ? 'checked' : ''}> <span><b>${esc(T('Hide personal data in code mode'))}</b> ${esc(T('Emails, phone numbers, card numbers, IBANs and SSNs that code mode’s tools return reach the AI as tokens like [EMAIL_1]. The tools still get the real values.'))}</span></label>`,
     about: `
       <p><b>Comedy Harness ${esc(state.info.version)}</b> — local &amp; cloud AI workspace harness with Projects, Customizations, Near-Chat Permissions, Interactive Browser, Reverse Engineer Anything (REA) &amp; CLI runner.</p>
       <p class="muted">No accounts. Your chats &amp; settings live in plain JSON files on this computer:<br><code>${esc(state.info.dataDir)}</code></p>
@@ -7513,6 +7590,7 @@ function openSettings(tab = 'general') {
     el.querySelectorAll('[data-tab]').forEach((b) => b.onclick = async () => { await saveSettingsFrom(el, tab, true); openSettings(b.dataset.tab); });
     mountCtxSlider(el);
     mountSandbox(el);
+    mountIdeSettings(el);
     const reset = el.querySelector('[data-x=reset]');
     if (reset) reset.onclick = async () => {
       if (!reset.dataset.armed) {
@@ -7591,7 +7669,7 @@ async function updateEverything() {
 async function saveSettingsFrom(el, tab, quiet = false) {
   const v = (id) => $(`#${id}`, el);
   const patch = {};
-  if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}) });
+  if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, updateCheck: v('s-update-check')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}) });
   if (tab === 'obsidian' && v('s-vault').value.trim() !== (state.settings.obsidianVault || '')) { patch.obsidianVault = v('s-vault').value.trim(); vaultCache = { ws: null, at: 0, info: null }; }
   if (tab === 'models') {
     const ollamaUrl = v('s-ollama').value.trim() || 'http://127.0.0.1:11434';
@@ -7613,9 +7691,11 @@ async function saveSettingsFrom(el, tab, quiet = false) {
     patch.permissions = { toolApproval: r?.value || state.settings.permissionPreset, askBeforeDownload: dl, externalFiles: ext, internetAccess: net };
     if (v('s-os-sbx')) patch.osSandbox = v('s-os-sbx').checked;
     if (v('s-cmd-secrets')) patch.commandSecrets = v('s-cmd-secrets').value;
+    if (v('s-code-privacy')) patch.codePrivacy = v('s-code-privacy').checked;
   }
   if (!Object.keys(patch).length) { if (tab === 'models') renderAll(); return; }
   state.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify(patch) });
+  if ('updateCheck' in patch) refreshUpdateButton();
   applyTheme();
   if (tab === 'models') await loadModels();
   renderAll();
@@ -7657,6 +7737,55 @@ function mountGitHubSettings(el) {
     openGhSetupModal(gitCtx(state.current), lastAuth?.setupGuide || null, { onDone: () => openSettings('models') });
   };
   refresh(false);
+}
+
+// Settings → General: the IDEs on this PC that can use Comedy Harness as their ACP agent (lib/ideconnect.js, lib/acp.js).
+// Connect / Disconnect writes Comedy Harness into (or out of) that IDE's own settings, with a backup the first time.
+// A VS Code-family editor needs the ACP Client extension first: a download, so it's asked every time.
+function mountIdeSettings(el) {
+  const box = el.querySelector('#s-ide-list');
+  if (!box) return;
+  const restartNote = (t) => (t.family === 't3code' || t.family === 'windsurf' || t.family === 'obsidian' ? ` ${T('Restart {0} to see Comedy Harness in it.', t.name)}` : '');
+  const draw = (r) => {
+    if (!box.isConnected) return;
+    if (r?.spec?.error || r?.error) { box.innerHTML = `<span class="muted">${esc(r.spec?.error || r.error)}</span>`; return; }
+    if (!r?.targets?.length) { box.innerHTML = `<span class="muted">${esc(T('No IDE that can connect was found on this PC.'))}</span>`; return; }
+    box.innerHTML = r.targets.map((t) => {
+      const needs = t.needsExtension && !t.extensionInstalled;
+      const label = t.upToDate ? T('Connected') : t.registered ? T('Connected to an older path') : needs ? (t.family === 'obsidian' ? T('Needs the Agent Client plugin') : T('Needs the ACP Client extension')) : T('Not connected');
+      const btn = t.registered ? `${t.upToDate ? '' : `<button class="btn small" data-ide="on" data-id="${esc(t.id)}">${esc(T('Update'))}</button>`}<button class="btn small" data-ide="off" data-id="${esc(t.id)}">${esc(T('Disconnect'))}</button>`
+        : needs ? (t.family === 'vscode' && t.cli ? `<button class="btn small" data-ide="ext" data-id="${esc(t.id)}">${esc(T('Install extension…'))}</button>` : '')
+          : `<button class="btn small" data-ide="on" data-id="${esc(t.id)}">${esc(T('Connect'))}</button>`;
+      return `<div class="ide-row"><span class="ide-dot${t.upToDate ? ' on' : ''}"></span><span class="ide-name notranslate">${esc(t.name)}</span><span class="muted ide-state">${esc(label)}</span>${btn}</div>`;
+    }).join('');
+    box.querySelectorAll('[data-ide]').forEach((b) => b.onclick = async () => {
+      const t = r.targets.find((x) => x.id === b.dataset.id);
+      if (!t) return;
+      if (b.dataset.ide === 'ext') {
+        if (!await confirmDialog(T('Install the ACP Client extension?'), T('{0} needs the “ACP Client” extension (formulahendry.acp-client) to talk to Comedy Harness. This downloads it from the editor’s extension marketplace (a small download), then connects.', t.name), T('Download and install'), T('Cancel'))) { openSettings('general'); return; }
+        openSettings('general');
+        toast(T('Installing the extension in {0}…', t.name));
+        const x = await api('/api/ide/extension', { method: 'POST', body: JSON.stringify({ id: t.id }) }).catch((e) => ({ error: e.message }));
+        if (x.error) toast(x.error, true); else toast(T('Connected to {0}.', t.name));
+        return;
+      }
+      b.disabled = true;
+      const x = await api('/api/ide/connect', { method: 'POST', body: JSON.stringify({ id: t.id, remove: b.dataset.ide === 'off' }) }).catch((e) => ({ error: e.message }));
+      if (x.error || x.ok === false) { toast(x.error || x.message, true); b.disabled = false; return; }
+      toast(b.dataset.ide === 'off' ? T('Disconnected from {0}.', t.name) : `${T('Connected to {0}.', t.name)}${restartNote(t)}`);
+      draw(x);
+    });
+  };
+  api('/api/ide').then(draw).catch(() => draw({ error: T('Couldn’t look for IDEs.') }));
+  const test = el.querySelector('#s-ide-test');
+  if (test) test.onclick = async () => {
+    const out = el.querySelector('#s-ide-test-out');
+    test.disabled = true; out.textContent = T('Starting the agent the way an IDE does…');
+    const r = await api('/api/ide/test', { method: 'POST' }).catch((e) => ({ ok: false, error: e.message }));
+    if (!out.isConnected) return;
+    test.disabled = false;
+    out.textContent = r.ok ? T('It answers (ACP version {0}).', r.protocolVersion) : T('It didn’t answer: {0}', r.error || '');
+  };
 }
 
 // Settings → Permissions: the operating system sandbox (lib/sandbox.js): its state, setting up the Windows user (the
@@ -9889,6 +10018,11 @@ function bindEvents() {
   if ($('#env-btn')) $('#env-btn').onclick = () => openEnvironments(state.current);
   if ($('#open-environments')) $('#open-environments').onclick = () => { closeSidebarMobile(); openEnvironments(state.current); };
   if ($('#focus-btn')) $('#focus-btn').onclick = () => toggleFocusMode();
+  if ($('#update-btn')) $('#update-btn').onclick = () => startSelfUpdate();
+  if ($('#offline-more')) $('#offline-more').onclick = () => openOfflineList();
+  if ($('#offline-x')) $('#offline-x').onclick = () => { netState.hidden = true; $('#offline-note').classList.add('hidden'); };
+  window.addEventListener('offline', () => setOffline(true));
+  window.addEventListener('online', () => { checkNet(true); refreshUpdateButton(); });
   if ($('#pr-pill')) $('#pr-pill').onclick = () => {
     const s = state.current; const n = Number($('#pr-pill').dataset.number) || null;
     if (s && n) openGitHubModal(gitCtx(s), 'prs', n);

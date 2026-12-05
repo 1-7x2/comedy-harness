@@ -2552,3 +2552,92 @@
 2549	Keep control
 2550	View in 3D
 2551	Drag to turn it, scroll to zoom
+2552	A newer Comedy Harness is ready
+2553	You’re offline. Some things won’t work until you’re back online.
+2554	What won’t work
+2555	Hide until the next time
+2556	A newer Comedy Harness is ready: 1 new change, every check passed
+2557	A newer Comedy Harness is ready: {0} new changes, every check passed
+2558	The source folder is on the branch “{0}”. Switch it to main first, then update.
+2559	The source folder has changes that aren’t committed. Commit or stash them first, then update.
+2560	This copy has no source folder with Git next to it, so it can’t update itself. Get the newest version from GitHub.
+2561	Update Comedy Harness
+2562	1 new change on GitHub’s main branch, and every check passed.
+2563	{0} new changes on GitHub’s main branch, and every check passed.
+2564	Comedy Harness closes, gets them, rebuilds itself and opens again. Your chats stay.
+2565	A window gets them and rebuilds the desktop app. Start this browser version again afterwards. Your chats stay.
+2566	Update Comedy Harness?
+2567	Update now
+2568	Not now
+2569	Updating… Comedy Harness will close and open again.
+2570	Updating in its own window…
+2571	What won’t work offline
+2572	These need the internet. Everything else keeps working on this PC.
+2573	Still works:
+2574	The 36 cloud providers and Ollama’s cloud models. Models on this PC keep working.
+2575	Web search and web pages
+2576	Web search, reading pages, the Browser tab on websites, and looking facts up before answering.
+2577	Pull requests, issues, checks, PR watch, git push and pull, and the update check.
+2578	Your browser on websites
+2579	The extension still connects, but websites won’t load.
+2580	Online MCP servers and sign-ins
+2581	Servers reached over the web and their sign-ins. MCP servers on this PC, REA and CodeGraph keep working.
+2582	Downloads and installs
+2583	Ollama model downloads, plugin installs and updates, language servers, and packages the AI installs.
+2584	SSH folders and environments
+2585	Unless the other computer is on your local network.
+2586	Automations on cloud models
+2587	They run again when you’re back online. Ones on a local model keep running.
+2588	Models on this PC (Ollama)
+2589	Files, commands, search and code mode
+2590	Pictures, sounds, videos, 3D and Office files
+2591	Reading text in pictures and built-in vision
+2592	Obsidian notes, memories and your chats
+2593	REA, CodeGraph and code intelligence
+2594	Computer use, local previews and tests
+2595	IDE connection (ACP)
+2596	Check GitHub for a newer Comedy Harness. The Update button shows only when every check on it passed.
+2597	Your IDE can use Comedy Harness as its AI agent, with the same chats, models and approvals.
+2598	Keep Comedy Harness connected to the IDEs on this PC (checked when the app starts)
+2599	Looking for IDEs…
+2600	Check the connection
+2601	Restart {0} to see Comedy Harness in it.
+2602	No IDE that can connect was found on this PC.
+2603	Connected
+2604	Connected to an older path
+2605	Needs the Agent Client plugin
+2606	Needs the ACP Client extension
+2607	Not connected
+2608	Disconnect
+2609	Install extension…
+2610	Install the ACP Client extension?
+2611	{0} needs the “ACP Client” extension (formulahendry.acp-client) to talk to Comedy Harness. This downloads it from the editor’s extension marketplace (a small download), then connects.
+2612	Download and install
+2613	Installing the extension in {0}…
+2614	Connected to {0}.
+2615	Disconnected from {0}.
+2616	Couldn’t look for IDEs.
+2617	Starting the agent the way an IDE does…
+2618	It answers (ACP version {0}).
+2619	It didn’t answer: {0}
+2620	Hide personal data in code mode
+2621	Emails, phone numbers, card numbers, IBANs and SSNs that code mode’s tools return reach the AI as tokens like [EMAIL_1]. The tools still get the real values.
+2622	Pinned
+2623	1 more folder
+2624	{0} more folders
+2625	Unpinned {0}
+2626	Pinned {0} to the top
+2627	More folders
+2628	The AI can read and work in these as well as the main folder. Chats that use this environment get them.
+2629	That folder is already in this environment.
+2630	This is already the newest version.
+2631	No update is ready: every check on GitHub’s main branch must be green first.
+2632	Connecting IDEs needs Comedy Harness’s source folder (with cli.js) on this PC.
+2633	Connecting IDEs needs Node.js on this PC (nodejs.org).
+2634	That IDE wasn’t found on this PC.
+2635	This editor’s command line wasn’t found, so the extension can’t be installed from here. Install “ACP Client” from its Extensions view.
+2636	The extension didn’t install. Try it from the editor’s Extensions view (search “ACP Client”).
+2637	No answer within 15 seconds.
+2638	Not registered.
+2639	Already up to date.
+2640	Refusing to touch a private ("DO NOT READ") vault.
