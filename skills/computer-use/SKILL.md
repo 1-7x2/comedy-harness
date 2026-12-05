@@ -11,7 +11,7 @@ The `computer` tool drives the user's real Windows desktop: their apps, their fi
 ## How it works
 
 - **Screen units.** Every coordinate is a pixel of your full-screen screenshot (at most 1280×800; a 1920×1080 screen is 1280×720). Read positions off that screenshot, never off a close-up's own pixels: close-ups have rulers in screen units for that.
-- **A bar** at the top of the screen tells the user you are working, with Pause, Take over and Stop. Comedy Harness minimises its own window before each of your actions, so it is never in your pictures or under your clicks. It comes back when you need an approval or ask for help (your next action minimises it again), and comes back as it was (maximised too) when you call `done` or your turn ends. Screenshots and zooms you ask for show in the chat for the user to see.
+- **A bar** at the top of the screen tells the user you are working, with Pause, Take over and Stop. Comedy Harness shrinks to a small window in the bottom-right corner, on top for the user, so they can follow the chat and answer approvals there. It is left out of your screenshots, so you see what is behind it, and when you click, scroll or drag under it, it moves to another corner first. Never click it or type into it. It comes back as it was (maximised too) when you call `done` or your turn ends. Screenshots and zooms you ask for show in the chat for the user to see.
 - **The user can step in.** If they move the mouse or type, you are paused. When they hand back, your next action is not done; you get a fresh screenshot instead, because things may have moved. Look again before you act.
 - **Esc or Stop** ends computer use for the rest of the turn. Do not try to start it again; tell the user what you finished and what is left.
 

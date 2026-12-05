@@ -667,18 +667,19 @@ namespace ComedyComputer
             int btnsW = 0;
             foreach (Btn b in buttons)
             {
-                int tw = TextRenderer.MeasureText(b.Label, btnFont, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
+                int tw = TextW(b.Label, btnFont);
                 b.R = new Rectangle(0, 0, Math.Max(P(64), tw + btnPad * 2), btnH);
                 btnsW += b.R.Width;
             }
             btnsW += gap * Math.Max(0, buttons.Count - 1);
-            int textW = Math.Max(TextRenderer.MeasureText(title, titleFont, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width,
-                                 TextRenderer.MeasureText(status, smallFont, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width);
+            int textW = Math.Max(TextW(title, titleFont), TextW(status, smallFont));
             int width = Math.Min(Math.Max(P(420), textLeft + textW + P(20) + btnsW + padX), Math.Min(P(640), work.Width - P(24)));
             int msgH = 0;
             if (!string.IsNullOrEmpty(message))
             {
-                Size ms = TextRenderer.MeasureText(message, smallFont, new Size(width - textLeft - padX, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+                Size ms;
+                using (Graphics g = CreateGraphics())
+                    ms = TextRenderer.MeasureText(g, message, smallFont, new Size(width - textLeft - padX, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
                 msgH = Math.Min(ms.Height, P(80)) + P(8);
             }
             int rowH = P(52);
@@ -740,9 +741,18 @@ namespace ComedyComputer
             foreach (Btn b in buttons) DrawButton(g, b);
         }
 
+        // A line's width as it will be drawn. Measured on a device context of this window: TextRenderer's overload
+        // without one ignores NoPadding and adds a sixth of an em each side, which put button labels off centre.
+        int TextW(string text, Font f)
+        {
+            if (string.IsNullOrEmpty(text)) return 0;
+            using (Graphics g = CreateGraphics())
+                return TextRenderer.MeasureText(g, text, f, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
+        }
+
         // Text placed so its capital letters sit exactly on the centre line (Segoe UI: cap height 1434, GDI ascent
-        // 2210 of 2048 units), left-aligned and cut with "…" when too long.
-        void DrawCapsCentered(Graphics g, string text, Font f, Color c, int left, int right, int centreY)
+        // 2210 of 2048 units), left-aligned (or centred between left and right) and cut with "…" when too long.
+        void DrawCapsCentered(Graphics g, string text, Font f, Color c, int left, int right, int centreY, bool centre = false)
         {
             float em = f.Size; // pixels
             int capH = (int)Math.Round(em * 1434f / 2048f);
@@ -751,7 +761,7 @@ namespace ComedyComputer
             int top = baseline - ascent;
             int lineH = (int)Math.Ceiling(em * 2724f / 2048f);
             TextRenderer.DrawText(g, text, f, new Rectangle(left, top, Math.Max(0, right - left), lineH), c,
-                TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+                (centre ? TextFormatFlags.HorizontalCenter : TextFormatFlags.Left) | TextFormatFlags.Top | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
         }
 
         void DrawButton(Graphics g, Btn b)
@@ -766,9 +776,8 @@ namespace ComedyComputer
                 if (!b.Primary) using (Pen p = new Pen(Overlay.Line, 1f)) g.DrawPath(p, path);
             }
             g.SmoothingMode = SmoothingMode.None;
-            int tw = TextRenderer.MeasureText(b.Label, btnFont, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
-            int left = b.R.X + (b.R.Width - tw) / 2;
-            DrawCapsCentered(g, b.Label, btnFont, b.Primary ? Color.White : Overlay.Text, left, left + tw + 2, b.R.Y + b.R.Height / 2);
+            // centred by the same device context that draws it
+            DrawCapsCentered(g, b.Label, btnFont, b.Primary ? Color.White : Overlay.Text, b.R.X + P(4), b.R.Right - P(4), b.R.Y + b.R.Height / 2, true);
         }
 
         static GraphicsPath Rounded(Rectangle r, int radius)

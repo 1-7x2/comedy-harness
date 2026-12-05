@@ -2699,8 +2699,9 @@ const tools = {
   // One cell of a Jupyter notebook: replace it, insert a new one after it (cell 0 = at the start), or delete it. The
   // rest of the notebook (outputs, metadata) is kept as it is; a changed code cell loses its old outputs.
   // The screen: the user is asked before every capture (public/approval.js). On Windows the computer-use helper takes
-  // it after minimising Comedy Harness on that screen (it comes back when the turn ends, or when the user's OK is
-  // needed); elsewhere the desktop app hides its windows for the moment of the capture (electron/desktop.js).
+  // it after Comedy Harness steps aside on that screen (the small corner window, left out of the picture; it comes back
+  // as it was when the turn ends); elsewhere the desktop app hides its windows for the moment of the capture
+  // (electron/desktop.js).
   async screen_capture(args = {}, ws, ctx = {}) {
     let r = null;
     if (process.platform === 'win32') {
@@ -3329,6 +3330,7 @@ function computerUse() {
       t: serverT,
       notify: (title, body) => { if (typeof global.electronNotify === 'function') try { global.electronNotify(title, body); } catch { /* ignore */ } },
       selfPids: [process.pid], // the desktop app's windows belong to this process; they make way while the AI works
+      dock: global.electronDock || null, // the desktop app: the window in the way becomes a small one in a corner
     }),
   })).catch((e) => { computerP = null; throw e; }));
 }
@@ -5133,8 +5135,8 @@ async function handleApi(req, res, url) {
     if (computerP) await (await computerUse()).c.release(sessionId).catch(() => {});
     return send(res, 200, { ok: true });
   }
-  // The page shows an approval or a question while the AI uses the computer: Comedy Harness comes back on screen so
-  // the user sees it (the AI's next action minimises it again).
+  // The page shows an approval or a question while the AI uses the computer: the user answers it in the corner window
+  // (a minimised window comes back), and their hands on the mouse meanwhile are not a take-over.
   if (p === '/api/computer/surface' && m === 'POST') {
     const { sessionId } = await readBody(req);
     if (computerP) await (await computerUse()).c.surface(sessionId).catch(() => {});

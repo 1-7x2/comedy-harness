@@ -1,4 +1,5 @@
-// Comedy Harness gets out of the way while the AI uses the computer (lib/computer/index.js), with a pretend helper:
+// Comedy Harness gets out of the way while the AI uses the computer (lib/computer/index.js), with a pretend helper and
+// no desktop app (no corner window: computer-dock.test.mjs has that), so its windows are minimised:
 // minimised before every action (also after an OK brought it back, or the user opened it), back as it was when the
 // AI is done, and the same for screen_capture's screenshotOnly. The real thing was checked live with the desktop app.
 import test from 'node:test';
