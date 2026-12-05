@@ -2491,3 +2491,34 @@
 2504	perlu diunduh
 2505	sumbernya sudah tidak ada
 2506	dipasang tanpa sumber
+2507	Putar
+2508	Jeda
+2509	Layar penuh
+2510	Lanjutkan
+2511	Ambil alih
+2512	Dijeda
+2513	Comedy Harness sedang memakai komputer Anda
+2514	Anda memegang kendali
+2515	AI butuh bantuan Anda
+2516	AI menunggu. Klik Lanjutkan jika Anda sudah siap.
+2517	AI menunggu. Klik Selesai untuk menyerahkan kendali kembali.
+2518	Menunggu persetujuan Anda di Comedy Harness
+2519	Mengeklik
+2520	Mengeklik dua kali
+2521	Mengeklik tiga kali
+2522	Mengeklik kanan
+2523	Menggerakkan mouse
+2524	Menyeret
+2525	Menggulir
+2526	Mengetik
+2527	Menekan tombol
+2528	Melihat layar
+2529	Melihat lebih dekat
+2530	Mengukur
+2531	Mencari di layar
+2532	Membaca jendela
+2533	Memakai kontrol
+2534	Melihat jendela-jendela
+2535	Berpindah jendela
+2536	Mengatur jendela
+2537	Melihat layar-layar

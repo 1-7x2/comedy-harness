@@ -1563,6 +1563,31 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .pf-reveal:hover { background: var(--hover); border-color: var(--muted); }
 .pf-reveal > .ic { width: var(--odd-17); height: var(--odd-17); color: var(--muted); display: block; }
 
+/* Media cards (lib/media): a picture to open, or a player, in the file cards' frame. Every size is on the screen-pixel
+   grid: 31 px buttons with 17 px icons, the 12px time (odd rows) in a 31 px box, the video's rail 7 px in that box. */
+.md-list { display: flex; flex-direction: column; gap: 6.4px; margin: 6.4px 0 9.6px; }
+.md-card { max-width: 560px; border: var(--dp, 1px) solid var(--line-2); border-radius: 11.2px; background: var(--panel); overflow: hidden; }
+.md-card.gone { opacity: .6; }
+.md-bar { display: flex; align-items: center; gap: 9.6px; padding: 8px 8px 8px 11.2px; }
+.md-bar > .ic.md-ic { width: var(--odd-19); height: var(--odd-19); color: var(--muted); display: block; flex: none; }
+.md-pic { display: block; width: 100%; padding: 0; border: 0; border-bottom: var(--dp, 1px) solid var(--line-2); cursor: zoom-in;
+  background: repeating-conic-gradient(var(--hover) 0 25%, transparent 0 50%) 0 0 / 12.8px 12.8px, var(--panel); } /* a checkerboard shows transparency (8 px squares at 125%) */
+.md-pic img { display: block; width: auto; height: auto; max-width: 100%; max-height: 360px; margin: 0 auto; }
+.md-screen { position: relative; background: #000; cursor: pointer; border-bottom: var(--dp, 1px) solid var(--line-2); }
+.md-screen video { display: block; width: 100%; height: auto; max-height: 360px; margin: 0 auto; }
+.md-player { display: flex; align-items: center; gap: 8px; padding: 8px 8px 0 8px; }
+.md-btn { width: var(--odd-31); height: var(--odd-31); flex: none; display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 999px;
+  border: var(--dp, 1px) solid var(--line-2); background: var(--raise); color: var(--text); cursor: pointer; transition: background .12s, border-color .12s; }
+.md-btn:hover { background: var(--hover); border-color: var(--muted); }
+.md-btn > .ic { width: var(--odd-17); height: var(--odd-17); display: block; }
+.md-btn.md-play { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.md-btn.md-play:hover { background: var(--accent-2); border-color: var(--accent-2); }
+.md-track { position: relative; flex: 1; min-width: 0; height: var(--odd-31); cursor: pointer; touch-action: none; }
+.md-wave { position: absolute; inset: 0; width: 100%; height: 100%; display: block; --md-on: var(--accent); --md-off: var(--line-2); }
+.md-rail { position: absolute; left: 0; right: 0; top: calc((var(--odd-31) - var(--odd-7)) / 2); height: var(--odd-7); border-radius: 999px; background: var(--line-2); overflow: hidden; }
+.md-fill { width: 0; height: 100%; background: var(--accent); }
+.md-time { flex: none; height: var(--odd-31); display: flex; align-items: center; font-size: 12px; line-height: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+
 /* ---- Rewind (3 modes): pick a message, then how far back to go */
 .rw-list { gap: 4.8px; max-height: 40vh; }
 .rw-row { display: flex; flex-direction: column; gap: 3.2px; width: 100%; padding: 8px 11.2px; text-align: left; border: var(--dp, 1px) solid var(--line-2); border-radius: 11.2px;

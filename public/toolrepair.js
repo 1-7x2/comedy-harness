@@ -291,6 +291,11 @@ export const TOOL_TRIGGERS = [
   ['read_clipboard', /\b(clipboard|what I copied|paste from clipboard)\b/i],
   ['write_clipboard', /\b(copy (this |that |it )?to (my )?clipboard|put on clipboard)\b/i],
   ['list_windows', /\b(open windows|running windows|list windows)\b/i],
+  // Computer use and the media tools (lib/computer, lib/media): small models rarely think of them on their own.
+  ['computer', /\b(computer use|use my (computer|pc|laptop|mouse|keyboard)|control my (computer|pc|laptop|mouse)|on my (screen|desktop|pc|computer|laptop)|(look at|check|see) my screen|what'?s on my screen|click (on )?(the )?(start menu|taskbar|desktop))\b/i],
+  ['create_image', /\b(logo|app icon|favicon|\.ico|icon (set|pack|for)|(make|create|generate|draw|design|render) (me )?(an? |the |some )?([a-z]+ )?(image|picture|logo|icon|banner|poster|wallpaper|thumbnail|illustration|sticker)(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
+  ['create_sound', /\b(sound effects?|sfx|gunshot|beep|alarm sound|timer sound|chime|jingle|soundtrack|background music|(make|create|compose|generate|write) (me )?(an? |the |some )?([a-z]+ )?(sound|music|song|melody|tune|beat|audio|ringtone)(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
+  ['create_video', /\b(animated gif|\.mp4|\.webm|video with (sound|music)|(make|create|render|generate|animate) (me )?(an? |the |some )?([a-z]+ )?(video|animation|gif|mp4|clip|intro|outro|trailer)(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
   ['cron_create', /\b(\/loop|every \d+\s*(s|sec|m|min|h|hr)|keep checking every|recurring loop)\b/i],
   // REA (Reverse Engineer Anything): its documentation search and the usual first steps for an app or a file.
   ...['rea_search_guidance', 'rea_inspect_desktop_application', 'rea_open_binary', 'rea_analyze_javascript_application'].map((n) => [n, REA_WORDS]),

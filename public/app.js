@@ -2445,7 +2445,7 @@ function toolCard(s, tc) {
   if (signIn) status = `<span class="t-status wait">${esc(T('Waiting for you to sign in to {0} in your browser', signIn[1]))}</span>`;
   const icon = {
     list_dir: 'folder', read_file: 'file', write_file: 'file', edit_file: 'pencil', multi_edit: 'pencil', apply_patch: 'code',
-    lsp: 'code', run_code: 'code', screen_capture: 'eye', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
+    lsp: 'code', run_code: 'code', screen_capture: 'eye', computer: 'monitor', create_image: 'image', create_sound: 'music', create_video: 'film', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
     roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
     search_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', search_chats: 'search',
   }[tc.name] || (tc.name.startsWith('rea_') ? 'cpu' : tc.name.startsWith('mcp_') || tc.name === 'manage_mcp' ? 'layers' : 'sliders');
@@ -2494,9 +2494,120 @@ function toolCard(s, tc) {
   const appView = res?.mcpApp ? `<div class="mcp-app"><iframe sandbox="allow-scripts allow-forms" data-mcp-app="${esc(tc.id)}" title="${esc(`${res.mcpApp.server}: ${res.mcpApp.tool}`)}" data-keep="title"></iframe></div>` : '';
   return `<details class="tool"${live ? ' open' : ''}><summary>${iconHtml} <span class="t-name">${esc(tc.name)}</span><span class="t-arg">${esc(argPreview(tc))}</span>${status}</summary>
     ${shownDetail}${live}
-    ${res ? `<pre>${esc(res.content)}</pre>` : ''}</details>${appView}${presentedFilesHtml(res?.presentedFiles)}`;
+    ${res ? `<pre>${esc(res.content)}</pre>` : ''}</details>${appView}${presentedFilesHtml(res?.presentedFiles)}${mediaCardsHtml(res?.media)}`;
 }
 // present_files: the files the AI handed over, as cards under its tool block (open the folder they are in).
+// Pictures, sounds and videos the media tools made (lib/media): a picture to open, or a player in the app's colours.
+// Each file comes from the server once (/api/media/file, only files the tools wrote) and plays from memory; a player
+// keeps playing when the chat redraws.
+const MEDIA_ICON = { image: 'image', audio: 'music', video: 'film' };
+const mediaLen = (d) => (d > 0 ? Math.max(1, Math.round(d)) : 0); // a clip's length in whole seconds (3.008 s is 0:03)
+const fmtClock = (sec) => { const v = Math.max(0, Math.floor(Number(sec) || 0)); return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`; };
+function mediaCardsHtml(list) {
+  if (!Array.isArray(list) || !list.length) return '';
+  const shown = list.filter((m) => m?.path && !list.some((o) => o !== m && o.preview === m.path)); // an icon set shows once
+  return `<div class="md-list">${shown.map(mediaCardHtml).join('')}</div>`;
+}
+function mediaCardHtml(m) {
+  const p = String(m.path); const ext = (p.split('.').pop() || '').toUpperCase();
+  const meta = [m.width && m.height ? `${m.width}×${m.height}` : '', m.duration ? fmtClock(mediaLen(m.duration)) : '', ext, fmtBytes(Number(m.size) || 0)].filter(Boolean).join(' · ');
+  const bar = `<div class="md-bar">${ic(MEDIA_ICON[m.kind] || 'file', 'md-ic')}<div class="pf-text"><span class="pf-name notranslate" title="${esc(p)}" data-keep="title data-tip">${esc(m.name || baseName(p))}</span><span class="pf-meta notranslate">${esc(meta)}</span></div><button class="pf-reveal" type="button" data-pf-reveal="${esc(p)}">${ic('folder')}<span>${esc(T('Show in folder'))}</span></button></div>`;
+  const src = esc(m.preview || p);
+  if (m.kind === 'image') return `<div class="md-card md-image"><button class="md-pic" type="button" data-md-view data-md-name="${esc(m.name || baseName(p))}" title="${esc(T('Open'))}"><img alt="" data-md-src="${src}" style="aspect-ratio:${Number(m.width) || 1}/${Number(m.height) || 1}"></button>${bar}</div>`;
+  const controls = `<div class="md-player"><button class="md-btn md-play" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('play')}</button><div class="md-track" data-md-seek>${m.kind === 'audio' ? '<canvas class="md-wave"></canvas>' : '<div class="md-rail"><div class="md-fill"></div></div>'}</div><span class="md-time notranslate">0:00 / ${fmtClock(mediaLen(m.duration))}</span>${m.kind === 'video' ? `<button class="md-btn" type="button" data-md-full title="${esc(T('Full screen'))}">${ic('maximize')}</button>` : ''}</div>`;
+  if (m.kind === 'audio') return `<div class="md-card md-audio"><audio preload="auto" data-md-src="${src}"></audio>${controls}${bar}</div>`;
+  return `<div class="md-card md-video"><div class="md-screen" data-md-toggle><video playsinline preload="auto" data-md-src="${src}" style="aspect-ratio:${Number(m.width) || 16}/${Number(m.height) || 9}"></video></div>${controls}${bar}</div>`;
+}
+const mediaBlobs = new Map(); // path -> { url, blob }: its bytes and their object URL (the 60 used last)
+const mediaEls = new Map(); // path -> its <audio>/<video>, moved into the redrawn card so it keeps playing
+const mediaPeaks = new Map(); // path -> the loudness of 400 slices of the sound, for its waveform
+async function mediaUrl(p) {
+  if (mediaBlobs.has(p)) { const b = mediaBlobs.get(p); mediaBlobs.delete(p); mediaBlobs.set(p, b); return b.url; }
+  const r = await fetch('/api/media/file', { method: 'POST', headers: { 'content-type': 'application/json', 'x-comedy': '1' }, body: JSON.stringify({ path: p }) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+  const blob = await r.blob(); const u = URL.createObjectURL(blob);
+  mediaBlobs.set(p, { url: u, blob });
+  while (mediaBlobs.size > 60) { const [k, v] = mediaBlobs.entries().next().value; mediaBlobs.delete(k); if (!mediaEls.get(k)?.isConnected) URL.revokeObjectURL(v.url); }
+  return u;
+}
+function loadMediaCards() {
+  for (const el of document.querySelectorAll('[data-md-src]:not([data-md-on])')) {
+    el.dataset.mdOn = '1';
+    const p = el.dataset.mdSrc;
+    if (el.matches('audio, video')) {
+      const old = mediaEls.get(p);
+      if (old && old !== el && !old.isConnected) { el.replaceWith(old); syncPlayer(old); drawWave(old); continue; }
+      if (!old || !old.isConnected) mediaEls.set(p, el);
+    }
+    mediaUrl(p).then((u) => {
+      el.src = u;
+      if (!el.matches('audio, video')) return;
+      for (const ev of ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'seeked']) el.addEventListener(ev, () => syncPlayer(el));
+      el.addEventListener('play', () => { const tick = () => { syncPlayer(el); if (!el.paused) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+      if (el.matches('audio')) loadPeaks(p).then(() => drawWave(el)).catch(() => {});
+    }).catch((e) => { const c = el.closest('.md-card'); if (c) { c.classList.add('gone'); c.title = String(e.message || e); } });
+  }
+}
+async function loadPeaks(p) {
+  const blob = mediaBlobs.get(p)?.blob;
+  if (mediaPeaks.has(p) || !blob) return;
+  const ac = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    const buf = await ac.decodeAudioData(await blob.arrayBuffer()); // (the page may not fetch blob: URLs)
+    const n = 400; const peaks = new Float32Array(n); const chs = [...Array(buf.numberOfChannels)].map((_, i) => buf.getChannelData(i));
+    const step = Math.max(1, Math.floor(buf.length / n));
+    for (let i = 0; i < n; i++) { let m = 0; for (const ch of chs) for (let j = i * step, e = Math.min(buf.length, j + step); j < e; j += 4) { const v = Math.abs(ch[j]); if (v > m) m = v; } peaks[i] = m; }
+    mediaPeaks.set(p, peaks);
+  } finally { ac.close().catch(() => {}); }
+}
+// The waveform, drawn on whole screen pixels: bars two pixels wide with a pixel between, played part in the accent.
+function drawWave(el) {
+  const cv = el.closest('.md-card')?.querySelector('.md-wave'); const peaks = mediaPeaks.get(el.dataset.mdSrc);
+  if (!cv || !peaks) return;
+  const dpr = window.devicePixelRatio || 1; const W = Math.round(cv.clientWidth * dpr); const H = Math.round(cv.clientHeight * dpr);
+  if (!W || !H) return;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
+  const cs = getComputedStyle(cv); const on = cs.getPropertyValue('--md-on').trim() || '#ed2553'; const off = cs.getPropertyValue('--md-off').trim() || '#555';
+  const bars = Math.floor((W + 1) / 3); const done = el.duration ? (el.currentTime / el.duration) * bars : 0;
+  const mid = H % 2 ? (H - 1) / 2 : H / 2; const top = Math.max(...peaks) || 1;
+  for (let i = 0; i < bars; i++) {
+    const v = peaks[Math.min(peaks.length - 1, Math.floor((i / bars) * peaks.length))] / top;
+    const half = Math.max(1, Math.round(v * (mid - 1)));
+    g.fillStyle = i < done ? on : off;
+    g.fillRect(i * 3, mid - half, 2, half * 2 + (H % 2));
+  }
+}
+function syncPlayer(el) {
+  const card = el.closest('.md-card'); if (!card) return;
+  const btn = card.querySelector('.md-play');
+  if (btn) { const want = el.paused ? 'play' : 'pause'; if (btn.dataset.state !== want) { btn.dataset.state = want; btn.innerHTML = ic(want); btn.title = T(el.paused ? 'Play' : 'Pause'); } }
+  const fill = card.querySelector('.md-fill'); if (fill && el.duration) fill.style.width = `${(el.currentTime / el.duration) * 100}%`;
+  const tm = card.querySelector('.md-time'); if (tm) tm.textContent = `${fmtClock(el.currentTime)} / ${fmtClock(mediaLen(el.duration))}`;
+  card.classList.toggle('playing', !el.paused);
+  if (el.matches('audio')) drawWave(el);
+}
+document.addEventListener('click', (e) => {
+  const tg = e.target.closest?.('[data-md-toggle]');
+  if (tg) {
+    const el = tg.closest('.md-card')?.querySelector('audio, video'); if (!el?.src) return;
+    e.preventDefault();
+    if (el.paused) { for (const o of mediaEls.values()) if (o !== el && !o.paused) o.pause(); el.play().catch(() => {}); } else el.pause();
+    return;
+  }
+  const full = e.target.closest?.('[data-md-full]');
+  if (full) { full.closest('.md-card')?.querySelector('video')?.requestFullscreen?.().catch(() => {}); return; }
+  const pic = e.target.closest?.('[data-md-view]');
+  if (pic) { const img = pic.querySelector('img'); if (img?.src) openImageViewer({ src: img.src, name: pic.dataset.mdName || '', editable: false, hint: '' /* made by the AI: no message to edit */ }); }
+});
+document.addEventListener('pointerdown', (e) => {
+  const tr = e.target.closest?.('[data-md-seek]'); if (!tr || e.button !== 0) return;
+  const el = tr.closest('.md-card')?.querySelector('audio, video'); if (!el || !Number.isFinite(el.duration)) return;
+  const seek = (ev) => { const r = tr.getBoundingClientRect(); el.currentTime = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * el.duration; syncPlayer(el); };
+  seek(e); tr.setPointerCapture(e.pointerId);
+  const up = () => { tr.removeEventListener('pointermove', seek); tr.removeEventListener('pointerup', up); };
+  tr.addEventListener('pointermove', seek); tr.addEventListener('pointerup', up);
+});
 function presentedFilesHtml(files) {
   if (!Array.isArray(files) || !files.length) return '';
   return `<div class="pf-list">${files.map((f) => {
@@ -2521,7 +2632,7 @@ function loadMcpApps() {
   });
 }
 let mcpAppFrame = 0;
-new MutationObserver(() => { if (!mcpAppFrame) mcpAppFrame = requestAnimationFrame(() => { mcpAppFrame = 0; loadMcpApps(); }); }).observe(document.body, { childList: true, subtree: true });
+new MutationObserver(() => { if (!mcpAppFrame) mcpAppFrame = requestAnimationFrame(() => { mcpAppFrame = 0; loadMcpApps(); loadMediaCards(); }); }).observe(document.body, { childList: true, subtree: true });
 async function mcpAppTool(app, name, args) {
   const err = (text) => ({ isError: true, content: [{ type: 'text', text }] });
   const s = state.current;
@@ -2923,7 +3034,7 @@ function toolCatalog(s, model, skip, light, notes) {
   const web = webOn() ? WEB_TOOLS : [];
   // Obsidian note tools only for a message about notes (run.noteTurn), and never for local models: the harness does those steps (autoNotes).
   const noteNames = notes && model.provider !== 'ollama' && s.mode !== 'plan' ? [...NOTE_READ, ...NOTE_WRITE] : notes && s.mode === 'plan' && model.provider !== 'ollama' ? NOTE_READ : [];
-  let names = s.mode === 'chat' ? [...web, 'search_chats', 'remember', ...STUDIO_READ, ...STUDIO_MAKE, ...(chatHasImages(s) ? VISION_TOOLS : []), 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification']
+  let names = s.mode === 'chat' ? [...web, 'search_chats', 'remember', ...STUDIO_READ, ...STUDIO_MAKE, ...(chatHasImages(s) ? VISION_TOOLS : []), 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'create_image', 'create_sound', 'create_video']
     : s.mode === 'plan'
       ? ['list_dir', 'read_file', 'search_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', ...web, 'search_chats', ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
       : ['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'run_code', 'run_e2e', ...(window.comedyDesktop ? ['screen_capture'] : []), ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', ...STUDIO_READ, ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
@@ -3001,6 +3112,7 @@ const TOOL_HINTS = {
   package_app: 'update.bat + installer', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide',
   schedule_task: 'recurring automation', web_interact: 'click and fill web pages', search_chats: 'earlier chats', remember: 'save a memory',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', detect_palette: 'colors in an image', read_image_text: 'text in an image', look_at_image: 'see an image: built-in vision',
+  computer: "use the user's Windows computer: screenshot, click, type, keys, windows; zoom and measure to check UI", create_image: 'make a picture, logo or app icon (.ico) from SVG or HTML', create_sound: 'make a sound effect, alarm or song as .wav, or a sound module for an app', create_video: 'make an animation or video (mp4, webm, gif) with a soundtrack',
   create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', manage_mcp: 'add or connect MCP servers', user_browser: "the user's own signed-in browser (tabs, read, click, type)", run_e2e: 'end-to-end tests of a web app (plain-language specs)', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', screen_capture: 'see the screen (asks first)',
   github_prs: 'GitHub PRs (list, get, create, merge, auto-merge, review, inline comments, resolve)', github_issues: 'GitHub issues (list, get, create, update, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch PR checks/reviews with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
   manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts, add_dir',
@@ -3567,7 +3679,7 @@ ${CRAFT}`);
   const hasCompanionSight = hasNativeVision && (s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sightCompanion || a.sight)) || s.messages.some((m) => m.shotSight));
   if (hasBlindSight) p.push(visionRule({ native: false })); // hidden plugin: built-in vision (public/plugins/vision.js)
   else if (hasCompanionSight) p.push(visionRule({ native: true })); // secret double-source pixel measurements for vision models
-  if (!tools.some((t) => STUDIO_MAKE.includes(t.function.name) || ['write_file', 'create_artifact', 'note_create'].includes(t.function.name)) && !turnMadeFile(s)) p.push(NO_FILES_RULE);
+  if (!tools.some((t) => STUDIO_MAKE.includes(t.function.name) || ['write_file', 'create_artifact', 'note_create', 'create_image', 'create_sound', 'create_video'].includes(t.function.name)) && !turnMadeFile(s)) p.push(NO_FILES_RULE);
   // The short prompt keeps only what a tool-using turn needs; the guides come back when the message calls for them
   // (a tone tag, a pun or a joke). The hidden plugins' notes still go next to each message that has one.
   const heard = lastUser && !s.subagent ? hiddenRead(s, lastUser) : null;
@@ -4249,7 +4361,7 @@ async function runTurn(s) {
               ? `${result.output}${shotVisionText(result.shotSight, { native: false, source: tc.name })}`
               : `${result.output}\n\n(This model cannot see images: answer from the page text above.)`;
         }
-        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}) });
+        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
       };
       for (let i = 0; i < calls.length; i++) {
         if (run.ac.signal.aborted) break;
@@ -4296,6 +4408,7 @@ async function runTurn(s) {
     if (!run.ac.signal.aborted && !s.subagent && !run.stopHookRan) runHooksFor(s, 'Stop', { last_message: String([...s.messages].reverse().find((x) => x.role === 'assistant' && x.content)?.content || '').slice(0, 20000) }); // (not waited for)
     if (run.thinkSet) { if (run.thinkBefore === undefined) delete s.think; else s.think = run.thinkBefore; } // a guide's thinking level was for this turn
     state.running.delete(s.id);
+    if (!s.subagent && computerTouched) api('/api/computer/release', { method: 'POST', body: JSON.stringify({ sessionId: s.id }) }).catch(() => {}); // the bar goes, Comedy Harness comes back
     touch(s, true);
     if (state.current?.id === s.id) renderMessages();
     updateComposer(); renderSidebar(); renderTokenMeter();
@@ -4492,7 +4605,9 @@ function turnFor(s) {
   // chat + id: the server keeps a copy of each file before the AI changes it, by chat and message (rewind).
   return { ...turnFlags(lastUser ? userWords(lastUser) : ''), created, ...(s.noCheckpoints ? {} : { chat: real.id, id: lastUser?.id }) };
 }
+let computerTouched = false; // a model used the computer: turns end by giving the screen back (helpers use their chat's)
 async function executeTool(s, tc, run, asst) {
+  if (tc.name === 'computer') computerTouched = true;
   const prev = run.tool;
   run.tool = tc;
   scheduleUpdate(s, asst);
@@ -4766,7 +4881,7 @@ async function executeToolInner(s, tc, run, asst) {
   }
   if (STUDIO_TOOLS.has(tc.name) && !(s.mode === 'plan' && !READ_TOOLS.has(tc.name))) return runStudioTool(s, tc, run, asst);
   if (NOTE_TOOLS.has(tc.name) && !(s.mode === 'plan' && NOTE_WRITE.includes(tc.name))) return runNoteTool(s, tc, run, asst);
-  if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && !['read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification'].includes(tc.name))
+  if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && !['read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'create_image', 'create_sound', 'create_video'].includes(tc.name))
     || (WEB_TOOLS.includes(tc.name) && !webOn())) return { ok: false, output: `Error: tool ${tc.name} is not available${WEB_TOOLS.includes(tc.name) && !webOn() ? ' (web search is turned off)' : ` in ${s.mode} mode`}.` };
   // A web server started only to look at a plain page (npx http-server, python -m http.server…) is not needed: the
   // folder is served already. The command is not run (so nothing downloads and no one is asked); the model gets the
@@ -8664,15 +8779,17 @@ async function openAutomations(edit) {
 
 // ------------------------------------------------------------------ teamwork: helper agents
 // ---- teamwork review (see runTurn)
-const WRITE_TOOLS = ['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'notebook_edit', 'package_app'];
+const WRITE_TOOLS = ['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'notebook_edit', 'package_app', 'create_image', 'create_sound', 'create_video'];
 // Files the agent (or its helpers) created or changed since the user's latest message.
 function changedThisTurn(s) {
   const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
   const done = new Set(s.messages.slice(lastUser + 1).filter((m) => m.role === 'tool' && m.ok !== false).map((m) => m.toolCallId));
+  const saved = new Map(s.messages.slice(lastUser + 1).filter((m) => m.role === 'tool' && m.media?.length).map((m) => [m.toolCallId, m.media.map((x) => x.path)])); // pictures, sounds, videos
   const files = new Set();
   for (const m of s.messages.slice(lastUser + 1)) {
     for (const tc of m.toolCalls || []) {
-      if (WRITE_TOOLS.includes(tc.name) && done.has(tc.id)) files.add(String(tc.args?.path || tc.args?.file || (tc.name === 'package_app' ? `${tc.args?.folder || '.'}/update.bat` : '')).trim() || '(a patch)');
+      if (saved.has(tc.id)) for (const f of saved.get(tc.id)) files.add(String(f));
+      else if (WRITE_TOOLS.includes(tc.name) && done.has(tc.id)) files.add(String(tc.args?.path || tc.args?.file || (tc.name === 'package_app' ? `${tc.args?.folder || '.'}/update.bat` : '')).trim() || '(a patch)');
       if (!tc.isolated) for (const c of tc.subCalls || []) if (WRITE_TOOLS.includes(c.name) && c.ok !== false && c.done) files.add(String(c.preview || '').trim() || '(a file)'); // (a helper in its own Git copy changed its branch, not this folder)
     }
   }
@@ -9061,7 +9178,7 @@ function shipNudge(s, gap) {
   s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'list_dir', content: `${(st.files || []).join('\n') || '(empty)'}\n\n${note}`, ok: true, ts: Date.now() });
   scheduleUpdate(s, asst); touch(s);
 }
-const teamReviewWanted = (s, model) => ['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.automation && hasCap(model, 'tools') && changedThisTurn(s).length > 0;
+const teamReviewWanted = (s, model) => ['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.automation && hasCap(model, 'tools') && changedThisTurn(s).some((f) => !/\.(png|jpe?g|webp|gif|ico|wav|mp3|ogg|mp4|webm)$/i.test(f)); // (pictures and sounds alone: nothing for a code review to read)
 async function teamReview(s, run) {
   const files = changedThisTurn(s);
   const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');

@@ -2507,3 +2507,34 @@
 2504	needs a download
 2505	its source is gone
 2506	installed without a source
+2507	Play
+2508	Pause
+2509	Full screen
+2510	Resume
+2511	Take over
+2512	Paused
+2513	Comedy Harness is using your computer
+2514	You have control
+2515	The AI needs your help
+2516	The AI waits. Click Resume when you are ready.
+2517	The AI waits. Click Done to hand control back.
+2518	Waiting for your OK in Comedy Harness
+2519	Clicking
+2520	Double-clicking
+2521	Triple-clicking
+2522	Right-clicking
+2523	Moving the mouse
+2524	Dragging
+2525	Scrolling
+2526	Typing
+2527	Pressing keys
+2528	Looking at the screen
+2529	Looking closely
+2530	Measuring
+2531	Searching the screen
+2532	Reading the window
+2533	Using a control
+2534	Looking at the windows
+2535	Switching windows
+2536	Arranging a window
+2537	Looking at the screens

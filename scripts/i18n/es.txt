@@ -2493,3 +2493,34 @@
 2504	necesita una descarga
 2505	su origen ya no existe
 2506	instalado sin origen
+2507	Reproducir
+2508	Pausar
+2509	Pantalla completa
+2510	Reanudar
+2511	Tomar el control
+2512	En pausa
+2513	Comedy Harness está usando tu ordenador
+2514	Tienes el control
+2515	La IA necesita tu ayuda
+2516	La IA espera. Haz clic en Reanudar cuando estés listo.
+2517	La IA espera. Haz clic en Listo para devolverle el control.
+2518	Esperando tu OK en Comedy Harness
+2519	Haciendo clic
+2520	Haciendo doble clic
+2521	Haciendo triple clic
+2522	Haciendo clic derecho
+2523	Moviendo el ratón
+2524	Arrastrando
+2525	Desplazando
+2526	Escribiendo
+2527	Pulsando teclas
+2528	Mirando la pantalla
+2529	Mirando de cerca
+2530	Midiendo
+2531	Buscando en la pantalla
+2532	Leyendo la ventana
+2533	Usando un control
+2534	Mirando las ventanas
+2535	Cambiando de ventana
+2536	Colocando una ventana
+2537	Mirando las pantallas
