@@ -630,6 +630,10 @@ function noFolderProblem(toolName, args = {}) {
   if (toolName.startsWith('note_')) return ''; // Obsidian note paths are inside the vault, not a working folder
   if (toolName.startsWith('mcp_') || toolName === 'manage_mcp') return ''; // an MCP server reads its arguments its own way
   if (MEDIA_TOOLS.has(toolName)) return ''; // with no folder, pictures, sounds and videos go in Documents\Comedy Harness
+  // An app's name ("Discord") is not a path, and the computer works on the whole desktop: neither needs a folder.
+  // (gemma4:e4b's open_application(Discord) was refused here as "a relative path", and it then told the user apps
+  // need a project folder.)
+  if (toolName === 'open_application' || toolName === 'computer') return '';
   if (NEEDS_FOLDER.has(toolName) || (toolName === 'manage_task' && args.action === 'start')) {
     return `${NO_FOLDER}, so there is nowhere to ${toolName === 'run_command' || toolName === 'manage_task' ? 'run commands' : 'build or change project files'}. Tell the user this needs a project: they can pick a folder in the folder menu.`;
   }
@@ -3303,6 +3307,7 @@ Object.assign(tools, builtinTools({
   mcpServers: listMcpServers,
   mcpCall,
   notifyDesktop: (title, body) => { if (typeof global.electronNotify === 'function') try { global.electronNotify(title, body); } catch { /* ignore */ } },
+  appHelper: process.platform === 'win32' ? async () => (await computerUse()).c.helperCall : null, // open_application finds and focuses app windows with it
 }));
 // The emergency vault search asks REA about the installed Obsidian (static unpacking only, nothing runs).
 useRea((name, args) => (findRea(settings) ? reaCall(name, args, '', settings, 180000) : Promise.reject(new Error('REA is not installed'))));

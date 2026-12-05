@@ -2514,9 +2514,11 @@ function mediaCardHtml(m) {
   const bar = `<div class="md-bar">${ic(MEDIA_ICON[m.kind] || 'file', 'md-ic')}<div class="pf-text"><span class="pf-name notranslate" title="${esc(p)}" data-keep="title data-tip">${esc(m.name || baseName(p))}</span><span class="pf-meta notranslate">${esc(meta)}</span></div><button class="pf-reveal" type="button" data-pf-reveal="${esc(p)}">${ic('folder')}<span>${esc(T('Show in folder'))}</span></button></div>`;
   const src = esc(m.preview || p);
   if (m.kind === 'image') return `<div class="md-card md-image"><button class="md-pic" type="button" data-md-view data-md-name="${esc(m.name || baseName(p))}" title="${esc(T('Open'))}"><img alt="" data-md-src="${src}" style="aspect-ratio:${Number(m.width) || 1}/${Number(m.height) || 1}"></button>${bar}</div>`;
-  const controls = `<div class="md-player"><button class="md-btn md-play" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('play')}</button><div class="md-track" data-md-seek>${m.kind === 'audio' ? '<canvas class="md-wave"></canvas>' : '<div class="md-rail"><div class="md-fill"></div></div>'}</div><span class="md-time notranslate">0:00 / ${fmtClock(mediaLen(m.duration))}</span>${m.kind === 'video' ? `<button class="md-btn" type="button" data-md-full title="${esc(T('Full screen'))}">${ic('maximize')}</button>` : ''}</div>`;
+  const controls = `<div class="md-player"><button class="md-btn md-play" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><div class="md-track" data-md-seek>${m.kind === 'audio' ? '<canvas class="md-wave"></canvas>' : '<div class="md-rail"><div class="md-fill"></div></div>'}</div><span class="md-time notranslate">0:00 / ${fmtClock(mediaLen(m.duration))}</span>${m.kind === 'video' ? `<button class="md-btn" type="button" data-md-full title="${esc(T('Full screen'))}">${ic('md-full')}</button>` : ''}</div>`;
   if (m.kind === 'audio') return `<div class="md-card md-audio"><audio preload="auto" data-md-src="${src}"></audio>${controls}${bar}</div>`;
-  return `<div class="md-card md-video"><div class="md-screen" data-md-toggle><video playsinline preload="auto" data-md-src="${src}" style="aspect-ratio:${Number(m.width) || 16}/${Number(m.height) || 9}"></video></div>${controls}${bar}</div>`;
+  // Full screen is this screen, not the bare video (which brings the browser's own controls): the app's player.
+  const fs = `<div class="mdf-ui"><div class="mdf-top"><span class="mdf-name notranslate">${esc(m.name || baseName(p))}</span></div><button class="mdf-big" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><div class="mdf-bottom"><div class="mdf-seek" data-md-seek><div class="mdf-rail"><div class="mdf-fill"></div></div><div class="mdf-knob"></div></div><div class="mdf-row"><button class="mdf-btn mdf-play" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><button class="mdf-btn" type="button" data-md-mute title="${esc(T('Mute'))}">${ic('md-vol')}</button><div class="mdf-vol" data-md-vol title="${esc(T('Volume'))}"><div class="mdf-vol-rail"><div class="mdf-vol-fill"></div></div><div class="mdf-vol-knob"></div></div><span class="mdf-time notranslate">0:00 / ${fmtClock(mediaLen(m.duration))}</span><span class="mdf-gap"></span><button class="mdf-btn" type="button" data-md-full title="${esc(T('Exit full screen'))}">${ic('md-exitfull')}</button></div></div></div>`;
+  return `<div class="md-card md-video"><div class="md-screen" data-md-toggle><video playsinline preload="auto" data-md-src="${src}" style="aspect-ratio:${Number(m.width) || 16}/${Number(m.height) || 9}"></video>${fs}</div>${controls}${bar}</div>`;
 }
 const mediaBlobs = new Map(); // path -> { url, blob }: its bytes and their object URL (the 60 used last)
 const mediaEls = new Map(); // path -> its <audio>/<video>, moved into the redrawn card so it keeps playing
@@ -2542,7 +2544,7 @@ function loadMediaCards() {
     mediaUrl(p).then((u) => {
       el.src = u;
       if (!el.matches('audio, video')) return;
-      for (const ev of ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'seeked']) el.addEventListener(ev, () => syncPlayer(el));
+      for (const ev of ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'seeked', 'volumechange']) el.addEventListener(ev, () => syncPlayer(el));
       el.addEventListener('play', () => { const tick = () => { syncPlayer(el); if (!el.paused) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
       if (el.matches('audio')) loadPeaks(p).then(() => drawWave(el)).catch(() => {});
     }).catch((e) => { const c = el.closest('.md-card'); if (c) { c.classList.add('gone'); c.title = String(e.message || e); } });
@@ -2580,14 +2582,27 @@ function drawWave(el) {
 }
 function syncPlayer(el) {
   const card = el.closest('.md-card'); if (!card) return;
-  const btn = card.querySelector('.md-play');
-  if (btn) { const want = el.paused ? 'play' : 'pause'; if (btn.dataset.state !== want) { btn.dataset.state = want; btn.innerHTML = ic(want); btn.title = T(el.paused ? 'Play' : 'Pause'); } }
-  const fill = card.querySelector('.md-fill'); if (fill && el.duration) fill.style.width = `${(el.currentTime / el.duration) * 100}%`;
-  const tm = card.querySelector('.md-time'); if (tm) tm.textContent = `${fmtClock(el.currentTime)} / ${fmtClock(mediaLen(el.duration))}`;
+  const want = el.paused ? 'play' : 'pause';
+  for (const btn of card.querySelectorAll('.md-play, .mdf-play, .mdf-big')) if (btn.dataset.state !== want) { btn.dataset.state = want; btn.innerHTML = ic(`md-${btn.matches('.mdf-big') ? 'play' : want}`); btn.title = T(el.paused ? 'Play' : 'Pause'); }
+  const frac = el.duration ? Math.max(0, Math.min(1, el.currentTime / el.duration)) : 0;
+  for (const fill of card.querySelectorAll('.md-fill, .mdf-fill')) fill.style.width = `${frac * 100}%`;
+  const knob = card.querySelector('.mdf-knob'); if (knob) knob.style.left = `${frac * 100}%`;
+  for (const tm of card.querySelectorAll('.md-time, .mdf-time')) tm.textContent = `${fmtClock(el.currentTime)} / ${fmtClock(mediaLen(el.duration))}`;
+  const quiet = el.muted || el.volume === 0;
+  const mute = card.querySelector('[data-md-mute]');
+  if (mute && mute.dataset.state !== String(quiet)) { mute.dataset.state = String(quiet); mute.innerHTML = ic(quiet ? 'md-mute' : 'md-vol'); mute.title = T(quiet ? 'Unmute' : 'Mute'); }
+  const vf = card.querySelector('.mdf-vol-fill'); const vk = card.querySelector('.mdf-vol-knob'); const vol = quiet ? 0 : el.volume;
+  if (vf) vf.style.width = `${vol * 100}%`; if (vk) vk.style.left = `${vol * 100}%`;
   card.classList.toggle('playing', !el.paused);
+  if (card.querySelector('.md-screen.mdf-on')) mdfWake(card.querySelector('.md-screen'), false);
   if (el.matches('audio')) drawWave(el);
 }
 document.addEventListener('click', (e) => {
+  const full = e.target.closest?.('[data-md-full]');
+  if (full) { mdfToggle(full.closest('.md-card')?.querySelector('.md-screen')); return; }
+  const mute = e.target.closest?.('[data-md-mute]');
+  if (mute) { const el = mute.closest('.md-card')?.querySelector('video, audio'); if (el) { el.muted = !(el.muted || el.volume === 0); if (!el.muted && el.volume === 0) el.volume = 1; syncPlayer(el); } return; }
+  if (e.target.closest?.('[data-md-seek], [data-md-vol], .mdf-top, .mdf-bottom') && !e.target.closest?.('.mdf-bottom [data-md-toggle]')) return; // the bars (a drag that ends in a click) and the empty parts of the panels
   const tg = e.target.closest?.('[data-md-toggle]');
   if (tg) {
     const el = tg.closest('.md-card')?.querySelector('audio, video'); if (!el?.src) return;
@@ -2595,12 +2610,19 @@ document.addEventListener('click', (e) => {
     if (el.paused) { for (const o of mediaEls.values()) if (o !== el && !o.paused) o.pause(); el.play().catch(() => {}); } else el.pause();
     return;
   }
-  const full = e.target.closest?.('[data-md-full]');
-  if (full) { full.closest('.md-card')?.querySelector('video')?.requestFullscreen?.().catch(() => {}); return; }
   const pic = e.target.closest?.('[data-md-view]');
   if (pic) { const img = pic.querySelector('img'); if (img?.src) openImageViewer({ src: img.src, name: pic.dataset.mdName || '', editable: false, hint: '' /* made by the AI: no message to edit */ }); }
 });
 document.addEventListener('pointerdown', (e) => {
+  const vb = e.target.closest?.('[data-md-vol]');
+  if (vb && e.button === 0) {
+    const el = vb.closest('.md-card')?.querySelector('video, audio'); if (!el) return;
+    const set = (ev) => { const r = vb.getBoundingClientRect(); el.volume = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)); el.muted = el.volume === 0; syncPlayer(el); };
+    set(e); vb.setPointerCapture(e.pointerId);
+    const up = () => { vb.removeEventListener('pointermove', set); vb.removeEventListener('pointerup', up); };
+    vb.addEventListener('pointermove', set); vb.addEventListener('pointerup', up);
+    return;
+  }
   const tr = e.target.closest?.('[data-md-seek]'); if (!tr || e.button !== 0) return;
   const el = tr.closest('.md-card')?.querySelector('audio, video'); if (!el || !Number.isFinite(el.duration)) return;
   const seek = (ev) => { const r = tr.getBoundingClientRect(); el.currentTime = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * el.duration; syncPlayer(el); };
@@ -2608,6 +2630,48 @@ document.addEventListener('pointerdown', (e) => {
   const up = () => { tr.removeEventListener('pointermove', seek); tr.removeEventListener('pointerup', up); };
   tr.addEventListener('pointermove', seek); tr.addEventListener('pointerup', up);
 });
+// The full-screen player (a video card's screen in full screen): the app's own controls over the picture. They hide
+// after a few seconds of playing with the mouse still (and the pointer with them), and come back when it moves.
+// Keys: Space or K play and pause, arrows seek 5 s and change the volume, J and L seek 10 s, M mutes, F leaves.
+function mdfToggle(screen) {
+  if (!screen) return;
+  if (document.fullscreenElement === screen) document.exitFullscreen?.().catch(() => {});
+  else screen.requestFullscreen?.().catch(() => {});
+}
+const mdfTimers = new WeakMap(); // screen -> its pending hide timer
+// moved: the mouse moved or a key was pressed (show the controls, hide them again later). From syncPlayer (moved
+// false): paused keeps them shown; playing starts the countdown if none is running.
+function mdfWake(screen, moved = true) {
+  if (!screen) return;
+  const el = screen.querySelector('video');
+  if (!el || el.paused) { clearTimeout(mdfTimers.get(screen)); mdfTimers.delete(screen); screen.classList.remove('mdf-idle'); return; }
+  if (!moved && (mdfTimers.has(screen) || screen.classList.contains('mdf-idle'))) return;
+  clearTimeout(mdfTimers.get(screen));
+  screen.classList.remove('mdf-idle');
+  mdfTimers.set(screen, setTimeout(() => {
+    mdfTimers.delete(screen);
+    if (!el.paused && !screen.querySelector('.mdf-bottom:hover, .mdf-top:hover')) screen.classList.add('mdf-idle');
+  }, 2600));
+}
+document.addEventListener('fullscreenchange', () => {
+  for (const sc of document.querySelectorAll('.md-screen.mdf-on')) if (sc !== document.fullscreenElement) { sc.classList.remove('mdf-on', 'mdf-idle'); clearTimeout(mdfTimers.get(sc)); }
+  const sc = document.fullscreenElement;
+  if (sc?.matches?.('.md-screen')) { sc.classList.add('mdf-on'); const el = sc.querySelector('video'); if (el) syncPlayer(el); mdfWake(sc); }
+});
+document.addEventListener('pointermove', (e) => { const sc = document.fullscreenElement; if (sc?.matches?.('.md-screen.mdf-on') && (e.movementX || e.movementY)) mdfWake(sc); });
+document.addEventListener('keydown', (e) => {
+  const sc = document.fullscreenElement;
+  if (!sc?.matches?.('.md-screen') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const el = sc.querySelector('video'); if (!el) return;
+  const k = e.key.toLowerCase();
+  const seek = (d) => { if (Number.isFinite(el.duration)) el.currentTime = Math.max(0, Math.min(el.duration, el.currentTime + d)); };
+  const vol = (d) => { el.volume = Math.max(0, Math.min(1, Math.round((el.volume + d) * 20) / 20)); el.muted = el.volume === 0; };
+  const acts = { ' ': () => (el.paused ? el.play().catch(() => {}) : el.pause()), k: () => (el.paused ? el.play().catch(() => {}) : el.pause()), arrowleft: () => seek(-5), arrowright: () => seek(5), j: () => seek(-10), l: () => seek(10), arrowup: () => vol(0.1), arrowdown: () => vol(-0.1), m: () => { el.muted = !el.muted; }, f: () => mdfToggle(sc), home: () => seek(-1e9), end: () => seek(1e9) };
+  if (!acts[k]) return;
+  e.preventDefault(); e.stopPropagation();
+  acts[k](); syncPlayer(el); mdfWake(sc);
+}, true);
+document.addEventListener('dblclick', (e) => { const sc = e.target.closest?.('.md-screen'); if (sc && !e.target.closest('.mdf-bottom, .mdf-top, .mdf-big')) mdfToggle(sc); });
 function presentedFilesHtml(files) {
   if (!Array.isArray(files) || !files.length) return '';
   return `<div class="pf-list">${files.map((f) => {
@@ -3117,7 +3181,7 @@ const TOOL_HINTS = {
   github_prs: 'GitHub PRs (list, get, create, merge, auto-merge, review, inline comments, resolve)', github_issues: 'GitHub issues (list, get, create, update, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch PR checks/reviews with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
   manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts, add_dir',
   preview_list: 'list dev servers & launch.json configs', preview_start: 'start local dev server & open Browser tab', preview_stop: 'stop preview server', preview_logs: 'dev server stdout/stderr logs', preview_inspect: 'inspect DOM element & computed styles', preview_resize: 'emulate mobile/tablet/desktop viewport', preview_snapshot: 'accessibility tree of preview', preview_screenshot: 'screenshot of preview', preview_console_logs: 'browser console logs', preview_network: 'browser network requests', preview_click: 'click in preview', preview_fill: 'fill input in preview', preview_eval: 'run JS in preview',
-  read_clipboard: 'read system clipboard', write_clipboard: 'copy to clipboard', list_windows: 'list open desktop windows', open_application: 'open file/app/URL', present_files: 'show clickable files in chat', push_notification: 'desktop notification', mcp_resources: 'list/read MCP server resources',
+  read_clipboard: 'read system clipboard', write_clipboard: 'copy to clipboard', list_windows: 'list open desktop windows', open_application: 'open an app by name (one already open comes to the front), a file or a URL', present_files: 'show clickable files in chat', push_notification: 'desktop notification', mcp_resources: 'list/read MCP server resources',
   cron_create: 'recurring session loop (/loop)', cron_list: 'list active session loops', cron_delete: 'stop a session loop', list_agents: 'list running helpers & background agents', enter_plan_mode: 'switch to read-only Plan mode', exit_plan_mode: 'submit plan & leave Plan mode',
 };
 // One line of guidance for each extra tool that is loaded (OpenCode adds guidance only for the tools offered).
@@ -3134,6 +3198,8 @@ const TOOL_GUIDE = {
   batch_tools: '- batch_tools runs several reads (list_dir, read_file, search_files, web_fetch) at once.',
   remember: '- remember saves a lasting fact about the user (only what they said about themselves).',
   look_at_image: '- look_at_image is Comedy Harness\'s pixel-exact vision tool: measures exact dimensions, hex/RGB colours, WCAG contrast, layout/margins/centering, tables, OCR text with boxes, and visual diffs (and colour map + ASCII for models without vision). Zoom in with region ("x,y,width,height", "x 300-400, y 200-228", "top half", "top 20%"), auto-zoom to text with find_text, sample exact colours with points ("x,y"), inspect UI padding with show "layout", or diff two images with compare / show "diff".',
+  open_application: '- open_application opens an app by the name the Start menu shows ("Discord", "Spotify", "Calculator"), a file or a web address. It needs no project folder. An app that is already open comes to the front; if_running "restart" closes and reopens it, "new" opens another window. To work in the app afterwards (type, click, read it), use the computer tool, screenshot first.',
+  computer: '- computer works on the user\'s Windows desktop and needs no project folder: open_app with text "Discord" opens the app or brings it to the front and shows the screen, then click/type/key. Take a screenshot when you need to look.',
   manage_mcp: '- manage_mcp sets up MCP servers yourself: list, add (just the URL from the server\'s README, or its command line; a name is optional), connect (a url adds a server that is not there yet), remove. A server that signs in with OAuth opens the user\'s browser automatically. Ask the user only for what needs a person (a key, a CAPTCHA).',
 };
 const loadedGuidance = (tools) => Object.entries(TOOL_GUIDE).filter(([n]) => tools.some((t) => t.function.name === n)).map(([, g]) => g);
@@ -3538,7 +3604,7 @@ function downloadRule(s, lean) {
 // Where the agent works. A chat in No project has no folder at all, and the model is told so plainly (small models
 // otherwise invent one, or use the home folder).
 function folderLine(s, proj) {
-  if (s.noFolder) return 'No working folder: this chat is in No project, so there are no project files. Answer, search the web and use the tools that need no folder. A file the user names by its full path (C:\\...) can be read or written (the user is asked first). Commands and building apps need a folder: if the task needs one, tell the user to pick a folder in the folder menu instead of trying.';
+  if (s.noFolder) return 'No working folder: this chat is in No project, so there are no project files. Answer, search the web and use the tools that need no folder. A file the user names by its full path (C:\\...) can be read or written (the user is asked first). Commands and building apps need a folder: if the task needs one, tell the user to pick a folder in the folder menu instead of trying. Opening apps, files and websites (open_application) and using the computer (computer) need no folder: do those.';
   if (s.newProject && normWs(s.newProject.path) === normWs(s.workspace)) return `Working folder: ${s.workspace} (a new folder Comedy Harness made for this project, named "${s.newProject.name}"). When the project is done, tell the user its full path.`;
   return `Working folder: ${s.workspace}${proj ? ` (Project: ${proj.name})` : ''}.`;
 }

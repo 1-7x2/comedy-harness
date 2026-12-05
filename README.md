@@ -278,6 +278,7 @@ Every AI in Comedy Harness (cloud and local, every mode with tools, helper agent
 - **Asks first.** The first use in each chat asks, in every permission preset, Turbo included. Plan mode can only look (screenshot, zoom, measure, find); Sandbox can't use it.
 - **Looks like a person, not like a camera.** After each action the AI gets only what changed: a close-up of the area that changed, the whole screen when a window opened or most of it changed, or no picture when nothing did. It takes a full screenshot when it wants to look around. Coordinates are the pixels of its screenshot (at most 1280×800), mapped exactly to your display.
 - **Checks UI to the pixel.** `zoom` magnifies any area by whole numbers with no smoothing, with rulers; `measure` gives the exact margins of what is inside a button or card and says whether it is centred and by how many pixels it is off. Good for icons it just made, a page it just changed, or a UI bug you asked about.
+- **Opens apps by name.** `open_app` ("Discord") starts an app from the Start menu, or brings it to the front when it is already open, and waits for its window; `op: "restart"` reopens a stuck app. Asking "open my Discord and write test" works with no project folder.
 - **Works for models that see badly, too.** `find` turns words into positions (Windows UI Automation, then Windows' own text recognition) and `elements` lists a window's controls; clicks can aim at those instead of guessing.
 - **Never your passwords.** It won't type into password boxes or solve CAPTCHAs: `ask_help` puts a short request on the bar ("Please sign in, then click Done") and waits for you.
 - Guide for the AI: `skills/computer-use`.
@@ -360,7 +361,7 @@ The Files pane's Git box and the GitHub window (`public/gitpane.js`, `lib/git.js
 
 - `read_clipboard` and `write_clipboard` (ask first).
 - `list_windows`: the visible windows, with process, title, size and position.
-- `open_application`: a file, folder, app or address, opened with its default program (asks first).
+- `open_application`: an app by the name the Start menu shows ("Discord", "Spotify"), a file, a folder or an address (asks first). An app that is already open comes to the front instead of starting twice; `if_running: "restart"` closes and reopens it, `"new"` opens another window. It needs no project folder.
 - `present_files`: a card under its tool call for each file the AI hands over (its name and size, or *Not found*), with **Show in folder**.
 - `push_notification`: a desktop notification when a long job finishes.
 - `mcp_resources`: list or read the resources of every connected MCP server at once.

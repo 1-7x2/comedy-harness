@@ -2525,3 +2525,8 @@
 2535	Wechselt das Fenster
 2536	Ordnet ein Fenster an
 2537	Sieht sich die Bildschirme an
+2538	Öffnet eine App
+2539	Vollbild beenden
+2540	Stumm
+2541	Ton an
+2542	Lautstärke

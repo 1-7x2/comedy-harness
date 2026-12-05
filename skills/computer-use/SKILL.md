@@ -15,6 +15,16 @@ The `computer` tool drives the user's real Windows desktop: their apps, their fi
 - **The user can step in.** If they move the mouse or type, you are paused. When they hand back, your next action is not done; you get a fresh screenshot instead, because things may have moved. Look again before you act.
 - **Esc or Stop** ends computer use for the rest of the turn. Do not try to start it again; tell the user what you finished and what is left.
 
+## Opening an app
+
+"Open my Discord and write test" needs no project folder and no hunting through the Start menu by hand:
+
+1. `open_app` with `text: "Discord"` (the name the Start menu shows: "Spotify", "Calculator", "Visual Studio Code"). An app that is already open comes to the front, restored if it was minimised; one that is not starts from the Start menu and is waited for until its window shows. You get the screen as it is then.
+2. `op: "restart"` closes the app and starts it again (for an app that is stuck); `op: "new"` opens another window even when one is open.
+3. Then work in it as usual: click the message box, `type`, `key: "enter"`.
+
+Outside computer use, `open_application` does the same with `target` and `if_running` (focus, restart, new), and also opens files and web addresses. If the name is not found, the error lists close names from the Start menu: use one of those.
+
 ## When to look
 
 Every action already reports what it changed:

@@ -358,7 +358,7 @@ export const EXTRA_TOOL_DEFS = [
     name: 'computer',
     description: "Use the user's Windows computer like a person: see the screen, click, type, press keys, scroll, drag, switch windows. "
       + 'A bar at the top tells the user you are working (they can pause, take over, or stop you with Esc) and Comedy Harness gets out of the way until you call done. '
-      + 'Coordinates are screen units: the pixels of your full-screen screenshot. Start with screenshot. '
+      + 'Coordinates are screen units: the pixels of your full-screen screenshot. Start with screenshot, or open_app to open an app by name (text: "Discord"; one that is already open comes to the front). '
       + 'Every action reports what changed: a close-up of the changed area, the whole screen when a lot changed or a window opened, or no picture when nothing changed. So you only need a screenshot when you want to look around. '
       + 'zoom looks closer at an area (magnified, with rulers in screen units); measure gives the exact margins of what is inside an area (centring, alignment). '
       + 'find (words to positions and refs) and elements (the controls of a window as a list) work without good eyesight; click, zoom and measure take a ref. '
@@ -366,13 +366,13 @@ export const EXTRA_TOOL_DEFS = [
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['screenshot', 'zoom', 'measure', 'click', 'double_click', 'triple_click', 'right_click', 'middle_click', 'move', 'drag', 'scroll', 'type', 'key', 'wait', 'find', 'elements', 'element', 'windows', 'focus_window', 'window', 'screens', 'cursor_position', 'ask_help', 'done'] },
+        action: { type: 'string', enum: ['screenshot', 'zoom', 'measure', 'click', 'double_click', 'triple_click', 'right_click', 'middle_click', 'move', 'drag', 'scroll', 'type', 'key', 'wait', 'find', 'elements', 'element', 'windows', 'focus_window', 'window', 'open_app', 'screens', 'cursor_position', 'ask_help', 'done'] },
         coordinate: { type: 'array', items: { type: 'number' }, description: '[x, y] in screen units: where to click, move, scroll, press (drag) or type (clicks there first).' },
         to: { type: 'array', items: { type: 'number' }, description: 'drag: [x, y] where to let go.' },
         region: { type: 'array', items: { type: 'number' }, description: 'zoom, measure: [x, y, width, height] in screen units. window resize: the new box.' },
         ref: { type: 'integer', description: 'An element number from find or elements, instead of coordinate (click, zoom, measure, element, type, scroll).' },
-        text: { type: 'string', description: 'type: the text. key: keys like "enter", "ctrl+s", "alt+tab", "ctrl+a backspace" (space = one after another). find, wait: the words to look for. ask_help: what the user should do, one short sentence. element set_value: the value.' },
-        op: { type: 'string', description: 'element: invoke, toggle, expand, collapse, select, set_value, focus or scroll_into_view. window: minimize, maximize, restore, close, move (coordinate = new top-left) or resize (region).' },
+        text: { type: 'string', description: 'open_app: the app name ("Discord", "Calculator"), a file path or a web address. type: the text. key: keys like "enter", "ctrl+s", "alt+tab", "ctrl+a backspace" (space = one after another). find, wait: the words to look for. ask_help: what the user should do, one short sentence. element set_value: the value.' },
+        op: { type: 'string', description: 'open_app: focus (default: an open app comes to the front), restart (close it and open it again) or new (another window). element: invoke, toggle, expand, collapse, select, set_value, focus or scroll_into_view. window: minimize, maximize, restore, close, move (coordinate = new top-left) or resize (region).' },
         window: { type: 'string', description: 'focus_window, window, elements, find: part of a window title, an app name, or an hwnd from windows.' },
         direction: { type: 'string', enum: ['up', 'down', 'left', 'right'], description: 'scroll direction (default down).' },
         amount: { type: 'number', description: 'scroll: notches (default 3).' },
@@ -391,10 +391,14 @@ export const EXTRA_TOOL_DEFS = [
   },
   {
     name: 'open_application',
-    description: 'Open a local file, folder, application, or URL with the system default handler (asks approval first).',
+    description: 'Open an app by name (as the Start menu shows it: "Discord", "Google Chrome", "Calculator"), a file, a folder, or a web address (asks approval first). '
+      + 'An app that is already open comes to the front instead of opening twice; it waits for the app\'s window. No project folder is needed. To work inside the app afterwards (click, type), use the computer tool.',
     parameters: {
       type: 'object',
-      properties: { target: { type: 'string', description: 'File path, app name, or URL.' } },
+      properties: {
+        target: { type: 'string', description: 'The app name, a file or folder path, or a URL.' },
+        if_running: { type: 'string', enum: ['focus', 'restart', 'new'], description: 'When the app is already open: focus (default: bring it to the front), restart (close it and open it again; unsaved work in it is lost), new (open another window).' },
+      },
       required: ['target'],
     },
   },

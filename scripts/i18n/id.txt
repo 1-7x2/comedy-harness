@@ -2522,3 +2522,8 @@
 2535	Berpindah jendela
 2536	Mengatur jendela
 2537	Melihat layar-layar
+2538	Membuka aplikasi
+2539	Keluar dari layar penuh
+2540	Bisukan
+2541	Bunyikan
+2542	Volume

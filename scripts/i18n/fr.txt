@@ -2525,3 +2525,8 @@
 2535	Change de fenêtre
 2536	Place une fenêtre
 2537	Regarde les écrans
+2538	Ouvre une app
+2539	Quitter le plein écran
+2540	Couper le son
+2541	Activer le son
+2542	Volume

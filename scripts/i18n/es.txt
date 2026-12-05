@@ -2524,3 +2524,8 @@
 2535	Cambiando de ventana
 2536	Colocando una ventana
 2537	Mirando las pantallas
+2538	Abriendo una app
+2539	Salir de pantalla completa
+2540	Silenciar
+2541	Activar sonido
+2542	Volumen

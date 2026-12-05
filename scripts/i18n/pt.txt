@@ -2524,3 +2524,8 @@
 2535	Trocando de janela
 2536	Organizando uma janela
 2537	Olhando as telas
+2538	Abrindo um app
+2539	Sair da tela cheia
+2540	Silenciar
+2541	Ativar som
+2542	Volume

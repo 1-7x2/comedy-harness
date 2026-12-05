@@ -2538,3 +2538,8 @@
 2535	Switching windows
 2536	Arranging a window
 2537	Looking at the screens
+2538	Opening an app
+2539	Exit full screen
+2540	Mute
+2541	Unmute
+2542	Volume
