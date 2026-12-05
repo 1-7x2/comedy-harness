@@ -2529,3 +2529,12 @@
 2540	Silenciar
 2541	Ativar som
 2542	Volume
+2543	A IA está pausada
+2544	Você moveu o mouse enquanto a IA trabalhava.
+2545	Você clicou enquanto a IA trabalhava.
+2546	Você rolou a tela enquanto a IA trabalhava.
+2547	Você pressionou uma tecla enquanto a IA trabalhava.
+2548	A IA para sempre que você usa o mouse ou o teclado, para que vocês nunca disputem o ponteiro. Da próxima vez, não toque neles até ela terminar, ou clique primeiro em Pausar na barra.\nClique em Concluído para ela continuar.
+2549	Manter o controle
+2550	Ver em 3D
+2551	Arraste para girar e role para aproximar

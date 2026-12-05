@@ -2,7 +2,9 @@
 //   - a ripple where the AI is about to click (an "aim" ring that closes in, then the click itself),
 //   - a thin pink-red frame around the screen the AI is working on,
 //   - a small control bar with Pause / Take over / Stop, which turns into "The AI needs your help" (a CAPTCHA, a
-//     password) with Done when the AI asks the user to step in.
+//     password) with Done when the AI asks the user to step in,
+//   - a notice in the middle of the screen when the user's own mouse or keys paused the AI: what did it, how to keep
+//     it from happening again, and Done / Keep control / Stop.
 // Every overlay window is click-through or never takes the focus, and is left out of screenshots
 // (SetWindowDisplayAffinity WDA_EXCLUDEFROMCAPTURE), so the AI never sees or clicks its own overlay.
 // Compiled together with helper.cs (lib/computer/build.js); C# 5, .NET Framework 4.x, no other files.
@@ -12,6 +14,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -22,6 +25,7 @@ namespace ComedyComputer
         static Thread ui;
         static HostForm host;
         static BarForm bar;
+        static NoticeForm notice;
         static readonly List<EdgeForm> edges = new List<EdgeForm>();
         static readonly List<RippleForm> ripples = new List<RippleForm>();
         static Action<Dictionary<string, object>> emit;
@@ -87,6 +91,7 @@ namespace ComedyComputer
                 host.Invoke((MethodInvoker)delegate
                 {
                     if (bar != null && !bar.IsDisposed) list.Add(bar.Handle);
+                    if (notice != null && !notice.IsDisposed) list.Add(notice.Handle);
                     foreach (EdgeForm e in edges) if (!e.IsDisposed) list.Add(e.Handle);
                     foreach (RippleForm r in ripples) if (!r.IsDisposed) list.Add(r.Handle);
                 });
@@ -133,6 +138,14 @@ namespace ComedyComputer
                         if (state == "hidden") { if (bar != null) bar.Hide(); break; }
                         if (bar == null || bar.IsDisposed) bar = new BarForm();
                         bar.Apply(a);
+                        break;
+                    }
+                case "overlay_notice":
+                    {
+                        // The user's own mouse or keys paused the AI: a card in the middle of its screen says so.
+                        if (!Bool(a, "on", true)) { if (notice != null && !notice.IsDisposed) notice.HideNotice(); break; }
+                        if (notice == null || notice.IsDisposed) notice = new NoticeForm();
+                        notice.Apply(a);
                         break;
                     }
                 case "overlay_frame":
@@ -191,6 +204,17 @@ namespace ComedyComputer
                         {
                             r["path"] = RippleForm.Strip(Str(a, "kind", "click"), Num(a, "frames", 8), path);
                         }
+                        else if (Str(a, "what", "bar") == "notice")
+                        {
+                            if (notice == null || notice.IsDisposed || !notice.Visible) throw new Exception("The notice is not showing.");
+                            using (Bitmap bmp = new Bitmap(notice.Width, notice.Height))
+                            {
+                                notice.DrawToBitmap(bmp, new Rectangle(0, 0, notice.Width, notice.Height));
+                                bmp.Save(path, ImageFormat.Png);
+                            }
+                            r["path"] = path;
+                            r["layout"] = notice.Layout();
+                        }
                         else
                         {
                             if (bar == null || bar.IsDisposed || !bar.Visible) throw new Exception("The bar is not showing.");
@@ -209,6 +233,7 @@ namespace ComedyComputer
                     throw new Exception("Unknown overlay command " + cmd + ".");
             }
             r["bar"] = BarInfo();
+            r["notice"] = notice != null && !notice.IsDisposed && notice.Visible;
             r["excluded"] = excluded;
             return r;
         }
@@ -229,6 +254,7 @@ namespace ComedyComputer
         static void HideAll()
         {
             if (bar != null && !bar.IsDisposed) bar.Hide();
+            if (notice != null && !notice.IsDisposed) notice.HideNotice();
             foreach (EdgeForm e in edges) { e.Close(); e.Dispose(); }
             edges.Clear();
             foreach (RippleForm rf in ripples.ToArray()) { rf.Close(); rf.Dispose(); }
@@ -238,6 +264,7 @@ namespace ComedyComputer
         static void SetAllVisible(bool on)
         {
             if (bar != null && !bar.IsDisposed && bar.State != "hidden") { if (on) bar.ShowBar(); else bar.Hide(); }
+            if (notice != null && !notice.IsDisposed && notice.Wanted) { if (on) notice.ShowNotice(); else notice.Hide(); }
             foreach (EdgeForm e in edges) { if (on) e.ShowEdge(); else e.Hide(); }
             foreach (RippleForm rf in ripples) { if (on) rf.Show(); else rf.Hide(); }
         }
@@ -752,7 +779,7 @@ namespace ComedyComputer
 
         // Text placed so its capital letters sit exactly on the centre line (Segoe UI: cap height 1434, GDI ascent
         // 2210 of 2048 units), left-aligned (or centred between left and right) and cut with "…" when too long.
-        void DrawCapsCentered(Graphics g, string text, Font f, Color c, int left, int right, int centreY, bool centre = false)
+        internal static void DrawCapsCentered(Graphics g, string text, Font f, Color c, int left, int right, int centreY, bool centre = false)
         {
             float em = f.Size; // pixels
             int capH = (int)Math.Round(em * 1434f / 2048f);
@@ -780,7 +807,7 @@ namespace ComedyComputer
             DrawCapsCentered(g, b.Label, btnFont, b.Primary ? Color.White : Overlay.Text, b.R.X + P(4), b.R.Right - P(4), b.R.Y + b.R.Height / 2, true);
         }
 
-        static GraphicsPath Rounded(Rectangle r, int radius)
+        internal static GraphicsPath Rounded(Rectangle r, int radius)
         {
             GraphicsPath p = new GraphicsPath();
             int d = radius * 2;
@@ -839,6 +866,306 @@ namespace ComedyComputer
             Dictionary<string, object> d = new Dictionary<string, object>();
             d["event"] = name; d["on"] = on;
             return d;
+        }
+    }
+
+    // ---------------------------------------------------------------------- the notice in the middle of the screen
+    // The user's own mouse or keys paused the AI. A card in the middle of the AI's screen says what did it, so it does
+    // not happen again by accident, and offers Done (the AI carries on), Keep control (the card goes; the bar keeps its
+    // Done) and Stop. Like the bar, it never takes the focus and is left out of screenshots. Everything is centred.
+    class NoticeForm : Form
+    {
+        class Btn { public string Id; public string Label; public bool Primary; public Rectangle R; }
+
+        const TextFormatFlags Wrap = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.TextBoxControl;
+        string title = "", cause = "", body = "", action = "";
+        readonly Dictionary<string, string> labels = new Dictionary<string, string>();
+        readonly List<Btn> buttons = new List<Btn>();
+        Btn hover, pressed;
+        float dpi = 1f;
+        Rectangle work;
+        Font titleFont, causeFont, bodyFont, btnFont;
+        Rectangle iconR, titleR, causeBox, causeR, bodyR, actionR;
+        public bool Wanted; // asked for (the capture guard on old Windows hides it only for a moment)
+
+        public NoticeForm()
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.Manual;
+            AutoScaleMode = AutoScaleMode.None;
+            BackColor = Overlay.Bg;
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        }
+        protected override bool ShowWithoutActivation { get { return true; } }
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ExStyle |= Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOPMOST;
+                cp.ClassStyle |= 0x00020000; // CS_DROPSHADOW
+                return cp;
+            }
+        }
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            int round = 2; // DWMWCP_ROUND
+            try { Native.DwmSetWindowAttribute(Handle, 33, ref round, 4); } catch { }
+            Overlay.Exclude(Handle);
+        }
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == 0x0021) { m.Result = (IntPtr)3; return; } // MA_NOACTIVATE: clicking it never takes the focus
+            base.WndProc(ref m);
+        }
+
+        int P(float dip) { return (int)Math.Round(dip * dpi); }
+
+        public void Apply(Dictionary<string, object> a)
+        {
+            title = Overlay.Str(a, "title", "");
+            cause = Overlay.Str(a, "cause", "");
+            body = Overlay.Str(a, "body", "").Replace("\r", "");
+            // the body's last line is what to do now ("Click Done…"): it shows brighter, under the rest
+            int nl = body.LastIndexOf('\n');
+            action = nl >= 0 ? body.Substring(nl + 1).Trim() : "";
+            if (nl >= 0) body = body.Substring(0, nl).Trim();
+            object lv;
+            if (a.TryGetValue("labels", out lv) && lv is Dictionary<string, object>)
+                foreach (KeyValuePair<string, object> kv in (Dictionary<string, object>)lv) labels[kv.Key] = Convert.ToString(kv.Value);
+            Overlay.Mon mon = Overlay.Monitor(a);
+            work = mon.Work;
+            if (Math.Abs(mon.Scale - dpi) > 0.01f || titleFont == null)
+            {
+                dpi = mon.Scale;
+                if (titleFont != null) { titleFont.Dispose(); causeFont.Dispose(); bodyFont.Dispose(); btnFont.Dispose(); }
+                titleFont = new Font("Segoe UI Semibold", 20f * dpi, GraphicsUnit.Pixel);
+                causeFont = new Font("Segoe UI Semibold", 14f * dpi, GraphicsUnit.Pixel);
+                bodyFont = new Font("Segoe UI", 13f * dpi, GraphicsUnit.Pixel);
+                btnFont = new Font("Segoe UI", 13f * dpi, GraphicsUnit.Pixel);
+            }
+            buttons.Clear();
+            AddBtn("done", "Done", true); AddBtn("keep", "Keep control", false); AddBtn("stop", "Stop", false);
+            hover = null; pressed = null;
+            Relayout();
+            Wanted = true;
+            ShowNotice();
+            Invalidate();
+        }
+
+        void AddBtn(string id, string fallback, bool primary)
+        {
+            Btn b = new Btn();
+            b.Id = id; b.Primary = primary;
+            string l;
+            b.Label = labels.TryGetValue(id, out l) && !string.IsNullOrEmpty(l) ? l : fallback;
+            buttons.Add(b);
+        }
+
+        int TextW(string text, Font f)
+        {
+            if (string.IsNullOrEmpty(text)) return 0;
+            using (Graphics g = CreateGraphics())
+                return TextRenderer.MeasureText(g, text, f, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
+        }
+        // Korean breaks lines between words (at spaces), but GDI breaks it inside a word as it would Chinese: Korean text
+        // gets its line breaks here, and GDI keeps them.
+        string KeepWords(string text, Font f, int width)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            bool hangul = false;
+            foreach (char ch in text) if (ch >= '가' && ch <= '힣') { hangul = true; break; }
+            if (!hangul) return text;
+            StringBuilder sb = new StringBuilder();
+            using (Graphics g = CreateGraphics())
+            {
+                string[] paras = text.Split('\n');
+                for (int p = 0; p < paras.Length; p++)
+                {
+                    if (p > 0) sb.Append('\n');
+                    string line = "";
+                    foreach (string w in paras[p].Split(' '))
+                    {
+                        string next = line.Length == 0 ? w : line + " " + w;
+                        if (line.Length > 0 && TextRenderer.MeasureText(g, next, f, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width > width)
+                        { sb.Append(line).Append('\n'); line = w; }
+                        else line = next;
+                    }
+                    sb.Append(line);
+                }
+            }
+            return sb.ToString();
+        }
+
+        // The height of text wrapped to a width, measured the way it is drawn.
+        int TextH(string text, Font f, int width)
+        {
+            if (string.IsNullOrEmpty(text)) return 0;
+            using (Graphics g = CreateGraphics())
+                return TextRenderer.MeasureText(g, text, f, new Size(Math.Max(1, width), int.MaxValue), Wrap).Height;
+        }
+
+        // Whole screen pixels, every block centred on the card's middle line.
+        void Relayout()
+        {
+            int pad = P(28), gap = P(8), btnH = P(34), btnPad = P(18);
+            int rowW = 0;
+            foreach (Btn b in buttons)
+            {
+                b.R = new Rectangle(0, 0, Math.Max(P(96), TextW(b.Label, btnFont) + btnPad * 2), btnH);
+                rowW += b.R.Width;
+            }
+            rowW += gap * Math.Max(0, buttons.Count - 1);
+            int maxW = Math.Max(P(320), work.Width - P(48));
+            int width = Math.Min(Math.Max(P(500), rowW + pad * 2), maxW);
+            if ((width & 1) == 1) width--; // an even width: the middle line falls between two pixels for every block
+            int cw = width - pad * 2;
+            int causePadX = P(16), causePadY = P(11);
+            title = KeepWords(title, titleFont, cw);
+            cause = KeepWords(cause, causeFont, cw - causePadX * 2);
+            body = KeepWords(body, bodyFont, cw);
+            action = KeepWords(action, causeFont, cw);
+            int titleH = TextH(title, titleFont, cw);
+            int causeH = TextH(cause, causeFont, cw - causePadX * 2);
+            int bodyH = TextH(body, bodyFont, cw);
+            int actionH = TextH(action, causeFont, cw);
+            if (((width - rowW) & 1) == 1 && rowW < cw && buttons.Count > 0) { buttons[buttons.Count / 2].R.Width++; rowW++; } // the row exactly in the middle
+
+            int y = P(28);
+            int icon = P(52); if ((icon & 1) == 1) icon++;
+            iconR = new Rectangle((width - icon) / 2, y, icon, icon);
+            y += icon + P(16);
+            titleR = new Rectangle(pad, y, cw, titleH);
+            y += titleH + P(14);
+            if (causeH > 0)
+            {
+                causeBox = new Rectangle(pad, y, cw, causeH + causePadY * 2);
+                causeR = new Rectangle(pad + causePadX, y + causePadY, cw - causePadX * 2, causeH);
+                y += causeBox.Height + P(14);
+            }
+            else { causeBox = Rectangle.Empty; causeR = Rectangle.Empty; }
+            bodyR = new Rectangle(pad, y, cw, bodyH);
+            y += bodyH;
+            if (actionH > 0)
+            {
+                y += bodyH > 0 ? P(10) : 0;
+                actionR = new Rectangle(pad, y, cw, actionH);
+                y += actionH;
+            }
+            else actionR = Rectangle.Empty;
+            y += P(22);
+            if (rowW <= cw)
+            {
+                int bx = (width - rowW) / 2;
+                foreach (Btn b in buttons) { b.R.X = bx; b.R.Y = y; bx += b.R.Width + gap; }
+                y += btnH;
+            }
+            else // too narrow for a row (a very long translation on a small screen): one under the other
+            {
+                foreach (Btn b in buttons) { b.R.X = pad; b.R.Y = y; b.R.Width = cw; y += btnH + gap; }
+                y -= gap;
+            }
+            y += P(26);
+            Size = new Size(width, y);
+            Location = new Point(work.X + (work.Width - width) / 2, work.Y + Math.Max(P(24), (work.Height - y) / 2));
+        }
+
+        public void ShowNotice()
+        {
+            if (!Visible) Show();
+            Overlay.KeepOnTop(Handle);
+        }
+        public void HideNotice() { Wanted = false; Hide(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(Overlay.Bg);
+            using (Pen border = new Pen(Overlay.Line, 1f)) g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            // a pause sign in a soft pink-red circle
+            using (SolidBrush halo = new SolidBrush(Color.FromArgb(48, Overlay.Accent))) g.FillEllipse(halo, iconR);
+            int barW = P(6), barH = P(20), barGap = P(6);
+            barGap += (iconR.Width - (barW * 2 + barGap)) & 1; // so the sign sits exactly in the middle
+            int lx = iconR.X + (iconR.Width - (barW * 2 + barGap)) / 2, ty = iconR.Y + (iconR.Height - barH) / 2;
+            using (SolidBrush b = new SolidBrush(Overlay.Accent))
+            {
+                using (GraphicsPath p1 = BarForm.Rounded(new Rectangle(lx, ty, barW, barH), Math.Max(1, P(2)))) g.FillPath(b, p1);
+                using (GraphicsPath p2 = BarForm.Rounded(new Rectangle(lx + barW + barGap, ty, barW, barH), Math.Max(1, P(2)))) g.FillPath(b, p2);
+            }
+            // what paused it, in a pink-red box: the part to remember
+            if (!causeBox.IsEmpty)
+                using (GraphicsPath p = BarForm.Rounded(causeBox, P(8)))
+                {
+                    using (SolidBrush b = new SolidBrush(Color.FromArgb(30, Overlay.Accent))) g.FillPath(b, p);
+                    using (Pen pen = new Pen(Color.FromArgb(130, Overlay.Accent), 1f)) g.DrawPath(pen, p);
+                }
+            g.SmoothingMode = SmoothingMode.None;
+            TextRenderer.DrawText(g, title, titleFont, titleR, Overlay.Text, Wrap | TextFormatFlags.HorizontalCenter);
+            if (!causeR.IsEmpty) TextRenderer.DrawText(g, cause, causeFont, causeR, Overlay.Text, Wrap | TextFormatFlags.HorizontalCenter);
+            if (!string.IsNullOrEmpty(body)) TextRenderer.DrawText(g, body, bodyFont, bodyR, Overlay.Muted, Wrap | TextFormatFlags.HorizontalCenter);
+            if (!actionR.IsEmpty) TextRenderer.DrawText(g, action, causeFont, actionR, Overlay.Text, Wrap | TextFormatFlags.HorizontalCenter);
+            foreach (Btn b in buttons) DrawButton(g, b);
+        }
+
+        void DrawButton(Graphics g, Btn b)
+        {
+            bool hot = hover == b, down = pressed == b;
+            Color fill = b.Primary ? (hot ? Overlay.AccentHover : Overlay.Accent) : (hot ? Overlay.BtnHover : Overlay.BtnBg);
+            if (down) fill = b.Primary ? Overlay.Accent : Overlay.Line;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (GraphicsPath path = BarForm.Rounded(b.R, P(7)))
+            {
+                using (SolidBrush br = new SolidBrush(fill)) g.FillPath(br, path);
+                if (!b.Primary) using (Pen p = new Pen(Overlay.Line, 1f)) g.DrawPath(p, path);
+            }
+            g.SmoothingMode = SmoothingMode.None;
+            BarForm.DrawCapsCentered(g, b.Label, btnFont, b.Primary ? Color.White : Overlay.Text, b.R.X + P(4), b.R.Right - P(4), b.R.Y + b.R.Height / 2, true);
+        }
+
+        // Where everything is, for checks (overlay_snapshot what: "notice").
+        public Dictionary<string, object> Layout()
+        {
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            d["width"] = Width; d["height"] = Height; d["x"] = Left; d["y"] = Top;
+            d["icon"] = Box(iconR); d["title"] = Box(titleR); d["cause"] = Box(causeBox); d["body"] = Box(bodyR); d["action"] = Box(actionR);
+            List<object> bl = new List<object>();
+            foreach (Btn b in buttons) { Dictionary<string, object> x = Box(b.R); x["id"] = b.Id; x["label"] = b.Label; bl.Add(x); }
+            d["buttons"] = bl;
+            return d;
+        }
+        static Dictionary<string, object> Box(Rectangle r)
+        {
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            d["x"] = r.X; d["y"] = r.Y; d["width"] = r.Width; d["height"] = r.Height;
+            return d;
+        }
+
+        Btn At(Point p) { foreach (Btn b in buttons) if (b.R.Contains(p)) return b; return null; }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            Btn h = At(e.Location);
+            if (h != hover) { hover = h; Cursor = h != null ? Cursors.Hand : Cursors.Default; Invalidate(); }
+        }
+        protected override void OnMouseLeave(EventArgs e) { hover = null; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left) return;
+            pressed = At(e.Location);
+            Invalidate();
+        }
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            Btn was = pressed; pressed = null; Invalidate();
+            if (was == null || was != At(e.Location)) return;
+            if (was.Id == "keep") HideNotice(); // at once; the controller hears it too
+            Dictionary<string, object> evt = new Dictionary<string, object>();
+            evt["event"] = "bar";
+            evt["action"] = was.Id;
+            Overlay.Send(evt);
         }
     }
 

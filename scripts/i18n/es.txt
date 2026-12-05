@@ -2529,3 +2529,12 @@
 2540	Silenciar
 2541	Activar sonido
 2542	Volumen
+2543	La IA está en pausa
+2544	Moviste el ratón mientras la IA trabajaba.
+2545	Hiciste clic mientras la IA trabajaba.
+2546	Usaste la rueda del ratón mientras la IA trabajaba.
+2547	Pulsaste una tecla mientras la IA trabajaba.
+2548	La IA se detiene cada vez que usas el ratón o el teclado, para que el puntero nunca esté en dos manos a la vez. La próxima vez, no los toques hasta que termine, o haz clic primero en Pausar en la barra.\nHaz clic en Listo para que continúe.
+2549	Mantener el control
+2550	Ver en 3D
+2551	Arrastra para girarlo y desplázate para acercar

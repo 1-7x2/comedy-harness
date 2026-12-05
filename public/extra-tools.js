@@ -359,6 +359,36 @@ export const EXTRA_TOOL_DEFS = [
       },
     },
   },
+  {
+    name: 'create_3d',
+    description: 'Make 3D with code (Three.js, offline): a product shot, a 3D logo or title, a character or creature, a room, a spinning showcase video, a model for a game or a 3D printer. '
+      + 'code: a scene, async function setup(info) { ... } that builds it (info.THREE, info.scene, info.camera, info.renderer, info.kit; return the main object), and for motion function update(t, info) { ... } run for every frame at t seconds (info.progress 0 to 1, info.ease). '
+      + 'info.kit does the hard parts: studio() (backdrop, floor, soft key, fill and rim lights, shadows), frame(object) (the camera fits it), orbit(), text3d("Hi", {font: "Segoe UI Black"}) (3D text in any installed font), label(), roundedBox(), '
+      + 'model("x.glb") and texture("wood.jpg") (files given in assets), play(gltf) (its animation), environment(), bloom(), dof(), outline(), spring(). Math.random is seeded. '
+      + 'format decides what you get: png, jpeg or webp a picture; mp4, webm or gif a video (duration, sound); glb, stl or obj a 3D model file (glb keeps colours, materials and animations; stl is for 3D printing). '
+      + 'You get back the picture, 9 frames of the video, or the model from four sides, to check. Without path it goes in media/images, media/videos or media/models. '
+      + 'Follow find_guide 3d-craft (light, materials, camera, composition, motion, models, a worked example): a first try is a grey box in the dark.',
+    parameters: {
+      type: 'object',
+      properties: {
+        code: { type: 'string', description: 'The scene: JavaScript with async function setup(info) and, to move, function update(t, info).' },
+        format: { type: 'string', enum: ['png', 'jpeg', 'webp', 'mp4', 'webm', 'gif', 'glb', 'stl', 'obj'], description: 'png (default), or mp4 when there is a duration.' },
+        width: { type: 'integer', description: 'Pixels (default 1024 for a picture, 1280 for a video).' },
+        height: { type: 'integer', description: 'Pixels (default 1024 for a picture, 720 for a video).' },
+        duration: { type: 'number', description: 'A video: seconds (default 5, at most 120).' },
+        fps: { type: 'integer', description: 'A video: frames per second (default 30; 15 for gif).' },
+        time: { type: 'number', description: 'A picture or model: the moment of the scene to show, in seconds (default 0).' },
+        background: { type: 'string', description: 'A CSS colour behind it, or "transparent" for a picture with no background (with kit.shadowCatcher()).' },
+        quality: { type: 'number', description: 'jpeg/webp quality, 0 to 1.' },
+        sound: { type: 'object', description: 'A video soundtrack made with code: a create_sound spec.' },
+        audio: { type: 'string', description: 'A .wav file for a video soundtrack.' },
+        assets: { type: 'object', description: 'Files the scene loads by name: {"chair.glb": "models/chair.glb", "wood.jpg": "assets/wood.jpg", "sky.hdr": "assets/sky.hdr"}.' },
+        path: { type: 'string', description: 'Where to save it, like "media/logo.png", "assets/ship.glb" or "print/bracket.stl".' },
+        name: { type: 'string', description: 'A name for the file when there is no path.' },
+      },
+      required: ['code'],
+    },
+  },
   // ---- Computer use (lib/computer): the user's Windows desktop, driven like a person would.
   {
     name: 'computer',
