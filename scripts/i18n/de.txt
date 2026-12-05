@@ -2530,3 +2530,12 @@
 2540	Stumm
 2541	Ton an
 2542	Lautstärke
+2543	Die KI ist pausiert
+2544	Du hast die Maus bewegt, während die KI gearbeitet hat.
+2545	Du hast geklickt, während die KI gearbeitet hat.
+2546	Du hast gescrollt, während die KI gearbeitet hat.
+2547	Du hast eine Taste gedrückt, während die KI gearbeitet hat.
+2548	Die KI hält an, sobald du Maus oder Tastatur benutzt, damit ihr euch nie um den Mauszeiger streitet. Lass sie beim nächsten Mal in Ruhe, bis die KI fertig ist, oder klicke zuerst in der Leiste auf Pause.\nKlicke auf Fertig, damit sie weitermacht.
+2549	Kontrolle behalten
+2550	In 3D ansehen
+2551	Zum Drehen ziehen, zum Zoomen scrollen

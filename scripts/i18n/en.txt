@@ -2543,3 +2543,12 @@
 2540	Mute
 2541	Unmute
 2542	Volume
+2543	The AI is paused
+2544	You moved the mouse while the AI was working.
+2545	You clicked while the AI was working.
+2546	You scrolled while the AI was working.
+2547	You pressed a key while the AI was working.
+2548	The AI stops whenever you use the mouse or keyboard, so you two never fight over the pointer. Next time, keep your hands off them until it finishes, or click Pause on the bar first.\nClick Done to let it carry on.
+2549	Keep control
+2550	View in 3D
+2551	Drag to turn it, scroll to zoom

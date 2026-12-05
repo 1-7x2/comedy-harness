@@ -1,4 +1,4 @@
-// The picture and video craft guides (skills/picture-craft, skills/video-craft): which requests load them before the
+// The picture, video and 3D craft guides (skills/picture-craft, skills/video-craft, skills/3d-craft): which requests load them before the
 // model starts (public/toolrepair.js craftGuidesFor), and that their worked examples are whole and run.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,6 +22,12 @@ test('a picture or a video asked for loads its craft guide; other words do not',
   for (const ask of ['draw a diagram of the login flow', 'this should draw attention to the button', 'fix the image upload component', 'what can you do?', 'draw conclusions from the logs', 'run the tests']) {
     assert.deepEqual(craftGuidesFor(ask), [], ask);
   }
+  for (const ask of ['make a 3D model of a chair', 'render a 3d logo for my brand', 'create a 3D animation of a spinning coin', 'I need an STL file for my 3d printer', 'make a .glb of a sword for my game', 'design a 3d printable phone stand', 'make me a three-dimensional rocket']) {
+    assert.deepEqual(craftGuidesFor(ask), ['3d-craft'], ask); // (only the 3D guide, even for "a 3D logo")
+  }
+  for (const ask of ['add a 3D button effect with css', 'make the card flip in 3d', 'make a 3d-looking button', 'build a 3d game in three.js', 'fix the 3d model loader']) {
+    assert.deepEqual(craftGuidesFor(ask), [], ask);
+  }
   // the same words in English (a message in another language goes through intentText first)
   assert.deepEqual(craftGuidesFor('buatkan gambar kucing', 'make an image of a cat'), ['picture-craft']);
   // "draw me a dragon" also loads create_image itself
@@ -29,7 +35,7 @@ test('a picture or a video asked for loads its craft guide; other words do not',
 });
 
 test('the guides are well formed, and the tools point to them', () => {
-  for (const name of ['picture-craft', 'video-craft']) {
+  for (const name of ['picture-craft', 'video-craft', '3d-craft']) {
     const md = guide(name);
     const fm = /^---\n([\s\S]*?)\n---\n/.exec(md);
     assert.ok(fm, `${name} has frontmatter`);
@@ -40,6 +46,7 @@ test('the guides are well formed, and the tools point to them', () => {
   const tools = fs.readFileSync(path.join(ROOT, 'public', 'extra-tools.js'), 'utf8');
   assert.match(tools, /find_guide picture-craft/);
   assert.match(tools, /find_guide video-craft/);
+  assert.match(tools, /find_guide 3d-craft/);
 });
 
 test('the picture example is a whole SVG with every layer it teaches', () => {

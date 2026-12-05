@@ -2530,3 +2530,12 @@
 2540	Couper le son
 2541	Activer le son
 2542	Volume
+2543	L’IA est en pause
+2544	Vous avez bougé la souris pendant que l’IA travaillait.
+2545	Vous avez cliqué pendant que l’IA travaillait.
+2546	Vous avez fait défiler pendant que l’IA travaillait.
+2547	Vous avez appuyé sur une touche pendant que l’IA travaillait.
+2548	L’IA s’arrête dès que vous utilisez la souris ou le clavier, pour que vous ne vous disputiez jamais le pointeur. La prochaine fois, n’y touchez pas avant qu’elle ait fini, ou cliquez d’abord sur Pause dans la barre.\nCliquez sur Terminé pour qu’elle continue.
+2549	Garder la main
+2550	Voir en 3D
+2551	Faites glisser pour le tourner, défilez pour zoomer

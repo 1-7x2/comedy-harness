@@ -316,14 +316,20 @@ export const TOOL_TRIGGERS = [
   ['create_image', DRAW_WORDS],
   ['create_sound', /\b(sound effects?|sfx|gunshot|beep|alarm sound|timer sound|chime|jingle|soundtrack|background music|(make|create|compose|generate|write) (me )?(an? |the |some )?([a-z]+ )?(sound|music|song|melody|tune|beat|audio|ringtone)(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
   ['create_video', /\b(animated gif|\.mp4|\.webm|video with (sound|music)|(make|create|render|generate|animate) (me )?(an? |the |some )?([a-z]+ )?(video|animation|gif|mp4|clip|intro|outro|trailer)(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
+  // 3D: a model file, or a picture or video that is 3D (not a 3D-looking button in an app's CSS, nor a 3D game).
+  ['create_3d', /(\.glb|\.gltf|\.stl)\b|\b(three\.?js scene|(3d|three[ -]dimensional)[ -]?(model|render|rendering|printable|print|scene|logo|title|text|animation|character|creature|object|asset|mesh|sculpture|figure|shot|video|picture|image)s?(?![ -]?(upload|uploader|picker|gallery|viewer|loader|component|field|input|element|editor|button|page|library|engine)s?\b)|(make|create|render|generate|model|build|design|sculpt) (me )?(an? |the |some )?([a-z]+ )?(3d|three[ -]dimensional)\b(?![ -]?(button|card|effect|css|transform|hover|shadow|flip|carousel|looking|style|game|engine|website|site|app)s?\b)|(model|file) (for|to) (3d[ -]?print|my 3d printer|blender|unity|godot|unreal))\b/i],
   ['cron_create', /\b(\/loop|every \d+\s*(s|sec|m|min|h|hr)|keep checking every|recurring loop)\b/i],
   // REA (Reverse Engineer Anything): its documentation search and the usual first steps for an app or a file.
   ...['rea_search_guidance', 'rea_inspect_desktop_application', 'rea_open_binary', 'rea_analyze_javascript_application'].map((n) => [n, REA_WORDS]),
 ];
 
-// A picture or a video asked for: the guides that teach how to make it look good (skills/picture-craft, skills/video-craft).
-export const CRAFT_GUIDES = [['create_image', 'picture-craft'], ['create_video', 'video-craft']];
-export const craftGuidesFor = (...texts) => CRAFT_GUIDES.filter(([tool]) => TOOL_TRIGGERS.some(([n, re]) => n === tool && texts.some((x) => x && re.test(x)))).map(([, g]) => g);
+// A picture, a video or 3D asked for: the guides that teach how to make it look good (skills/picture-craft,
+// skills/video-craft, skills/3d-craft). 3D has its own light, camera and motion, so "a 3D logo" reads only 3d-craft.
+export const CRAFT_GUIDES = [['create_image', 'picture-craft'], ['create_video', 'video-craft'], ['create_3d', '3d-craft']];
+export const craftGuidesFor = (...texts) => {
+  const g = CRAFT_GUIDES.filter(([tool]) => TOOL_TRIGGERS.some(([n, re]) => n === tool && texts.some((x) => x && re.test(x)))).map(([, name]) => name);
+  return g.includes('3d-craft') ? ['3d-craft'] : g;
+};
 
 // ---------------------------------------------------------------- REA tools
 // REA's tools as Comedy Harness offers them: rea_<name>, with descriptions and parameter notes shortened so a few

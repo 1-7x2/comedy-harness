@@ -2527,3 +2527,12 @@
 2540	Bisukan
 2541	Bunyikan
 2542	Volume
+2543	AI dijeda
+2544	Anda menggerakkan mouse saat AI sedang bekerja.
+2545	Anda mengklik saat AI sedang bekerja.
+2546	Anda menggulir saat AI sedang bekerja.
+2547	Anda menekan tombol saat AI sedang bekerja.
+2548	AI berhenti setiap kali Anda memakai mouse atau keyboard, agar Anda dan AI tidak berebut penunjuk. Lain kali, jangan sentuh keduanya sampai AI selesai, atau klik Jeda di bilah lebih dulu.\nKlik Selesai agar AI melanjutkan.
+2549	Tetap pegang kendali
+2550	Lihat dalam 3D
+2551	Seret untuk memutar, gulir untuk memperbesar

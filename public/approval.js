@@ -20,7 +20,7 @@ const READ_PATH_TOOLS = ['list_dir', 'read_file', 'search_files'];
 // (run_code: its own code can reach nothing; each tool it calls is checked by these same rules on the server.)
 // (run_e2e: opens the project's own pages in a throwaway headless browser whose network is fenced to this PC, and
 // saves screenshots in .comedy/tests/results.)
-const EDIT_IN_FOLDER = ['write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'create_artifact', 'package_app', 'memory_write', 'enter_worktree', 'exit_worktree', 'run_code', 'run_e2e', 'create_image', 'create_sound', 'create_video'];
+const EDIT_IN_FOLDER = ['write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'create_artifact', 'package_app', 'memory_write', 'enter_worktree', 'exit_worktree', 'run_code', 'run_e2e', 'create_image', 'create_sound', 'create_video', 'create_3d'];
 const WEB = ['web_fetch', 'web_interact'];
 // The Browser tab (web_interact): reading pages, opening them and moving between them runs like web_fetch. Acting on
 // a page (clicking, typing, keys, choices, answering its dialogs, uploading) asks once per site in each chat, and
