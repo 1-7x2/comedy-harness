@@ -326,9 +326,13 @@ export const TOOL_TRIGGERS = [
 // A picture, a video or 3D asked for: the guides that teach how to make it look good (skills/picture-craft,
 // skills/video-craft, skills/3d-craft). 3D has its own light, camera and motion, so "a 3D logo" reads only 3d-craft.
 export const CRAFT_GUIDES = [['create_image', 'picture-craft'], ['create_video', 'video-craft'], ['create_3d', '3d-craft']];
+// A video with shots, transitions, effects or camera moves also reads skills/film-craft (2D and 3D alike).
+export const FILM_WORDS = /\b(transitions?|scenes|shots|cut (to|between)|cross[- ]?fade|cross[- ]dissolve|dissolves?|wipes?|whip[- ]?pan|camera (shake|move|moves|movement|pan|zoom|rig|work)|screen[- ]?shake|shak(e|es|ing)|zoom(s|ing)? (in|out)|dolly|parallax|glitch(es|y)?|page[- ]curl|iris|vhs|light leaks?|film grain|speed[- ]?ramp|rotat(e|es|ing) the (camera|screen|view|frame))\b/i;
 export const craftGuidesFor = (...texts) => {
   const g = CRAFT_GUIDES.filter(([tool]) => TOOL_TRIGGERS.some(([n, re]) => n === tool && texts.some((x) => x && re.test(x)))).map(([, name]) => name);
-  return g.includes('3d-craft') ? ['3d-craft'] : g;
+  const out = g.includes('3d-craft') ? ['3d-craft'] : g;
+  if (out.some((n) => n === 'video-craft' || n === '3d-craft') && texts.some((x) => x && FILM_WORDS.test(x))) out.push('film-craft');
+  return out;
 };
 
 // ---------------------------------------------------------------- REA tools

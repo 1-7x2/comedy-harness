@@ -335,10 +335,11 @@ export const EXTRA_TOOL_DEFS = [
     name: 'create_video',
     description: 'Make a video with code: an animation, a title card, an intro, a chart that grows, a demo clip for an app or game. '
       + 'code: a canvas scene, function draw(ctx, t, info) { ... } drawn for every frame at t seconds (info: width, height, frame, progress, ease.inOut/out/outBack/outBounce; Math.random is seeded; an optional async setup(info) runs first). '
+      + 'Several shots: const scenes = [{ duration: 3, draw(ctx, t, info) {...} }, { duration: 2, transition: "whip", draw(...) }] (a scene with kind: "3d", setup and update is a Three.js shot, as in create_3d), with transitions between them (dissolve, wipe, iris, push, whip, zoom, cube, flip, page-curl, glitch, ink, shatter and more), const effects = [{ type: "flash", at: 2 }, { type: "grain" }], and a camera in every scene: info.rig.shake({ at: 1.2 }), rig.move([{ at: 0, zoom: 1 }, { at: 2, zoom: 1.4, rotate: 6 }]), rig.punch(), rig.follow(). '
       + 'Or html with css: a page animated with CSS animations, the Web Animations API or requestAnimationFrame. '
       + 'sound: a create_sound spec for its soundtrack (or audio: a .wav file). mp4 (default), webm or gif. '
-      + 'You get back 9 frames from start to end to check it. Without path it goes in media/videos. '
-      + 'Follow find_guide video-craft (beats, easing, depth, text, an ending that holds, sound on the beat, a worked example): a first try slides things in a straight line and stops dead.',
+      + 'You get back 9 frames to check it (with scenes: the moments that matter, labelled, and the timeline). Without path it goes in media/videos. '
+      + 'Follow find_guide video-craft (beats, easing, depth, text, an ending that holds, sound on the beat, a worked example): a first try slides things in a straight line and stops dead. For shots, transitions, effects and camera moves also find_guide film-craft.',
     parameters: {
       type: 'object',
       properties: {
@@ -348,7 +349,8 @@ export const EXTRA_TOOL_DEFS = [
         width: { type: 'integer', description: 'Pixels (default 1280).' },
         height: { type: 'integer', description: 'Pixels (default 720).' },
         fps: { type: 'integer', description: 'Frames per second (default 30; 15 for gif).' },
-        duration: { type: 'number', description: 'Seconds (default 5, at most 120).' },
+        duration: { type: 'number', description: 'Seconds (default 5, at most 120). With scenes the video is as long as they add up to.' },
+        check_at: { type: 'array', items: { type: 'number' }, description: 'Moments (seconds) the contact sheet must show, to check them.' },
         format: { type: 'string', enum: ['mp4', 'webm', 'gif'] },
         sound: { type: 'object', description: 'A soundtrack made with code: a create_sound spec.' },
         audio: { type: 'string', description: 'A .wav file for the soundtrack.' },
@@ -366,8 +368,10 @@ export const EXTRA_TOOL_DEFS = [
       + 'info.kit does the hard parts: studio() (backdrop, floor, soft key, fill and rim lights, shadows), frame(object) (the camera fits it), orbit(), text3d("Hi", {font: "Segoe UI Black"}) (3D text in any installed font), label(), roundedBox(), '
       + 'model("x.glb") and texture("wood.jpg") (files given in assets), play(gltf) (its animation), environment(), bloom(), dof(), outline(), spring(). Math.random is seeded. '
       + 'format decides what you get: png, jpeg or webp a picture; mp4, webm or gif a video (duration, sound); glb, stl or obj a 3D model file (glb keeps colours, materials and animations; stl is for 3D printing). '
+      + 'info.rig moves the camera: rig.move([{ at: 0, angle: -30, distance: 6, target: [0, 1, 0] }, { at: 3, angle: 40, distance: 4 }]), rig.shake({ at: 1.5 }), rig.punch(), rig.follow(object). '
+      + 'A video of several shots: const scenes = [{ duration: 3, setup, update }, { duration: 3, transition: "flip", setup, update }] (a scene with draw(ctx, t, info) is a 2D canvas shot), and const effects = [...]. '
       + 'You get back the picture, 9 frames of the video, or the model from four sides, to check. Without path it goes in media/images, media/videos or media/models. '
-      + 'Follow find_guide 3d-craft (light, materials, camera, composition, motion, models, a worked example): a first try is a grey box in the dark.',
+      + 'Follow find_guide 3d-craft (light, materials, camera, composition, motion, models, a worked example): a first try is a grey box in the dark. For shots, transitions, effects and camera moves also find_guide film-craft.',
     parameters: {
       type: 'object',
       properties: {
@@ -375,7 +379,8 @@ export const EXTRA_TOOL_DEFS = [
         format: { type: 'string', enum: ['png', 'jpeg', 'webp', 'mp4', 'webm', 'gif', 'glb', 'stl', 'obj'], description: 'png (default), or mp4 when there is a duration.' },
         width: { type: 'integer', description: 'Pixels (default 1024 for a picture, 1280 for a video).' },
         height: { type: 'integer', description: 'Pixels (default 1024 for a picture, 720 for a video).' },
-        duration: { type: 'number', description: 'A video: seconds (default 5, at most 120).' },
+        duration: { type: 'number', description: 'A video: seconds (default 5, at most 120). With scenes the video is as long as they add up to.' },
+        check_at: { type: 'array', items: { type: 'number' }, description: 'A video: moments (seconds) the contact sheet must show, to check them.' },
         fps: { type: 'integer', description: 'A video: frames per second (default 30; 15 for gif).' },
         time: { type: 'number', description: 'A picture or model: the moment of the scene to show, in seconds (default 0).' },
         background: { type: 'string', description: 'A CSS colour behind it, or "transparent" for a picture with no background (with kit.shadowCatcher()).' },

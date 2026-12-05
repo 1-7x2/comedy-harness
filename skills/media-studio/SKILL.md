@@ -157,6 +157,8 @@ function draw(ctx, t, { width: w, height: h, ease, progress }) {
 - `const CONTEXT = 'webgl2'` (or `'webgl'`) gives `draw` a WebGL context instead of 2D.
 - Time-based, not frame-based: use `t`, never a counter, so the speed is right at any `fps`.
 
+**Several shots, transitions, effects, a moving camera:** `const scenes = [{ duration: 3, draw(ctx, t, info) {...} }, { duration: 2, transition: 'whip', draw(...) }]` joins shots (a scene with `kind: '3d'`, `setup` and `update` is a Three.js shot, in `create_video` and `create_3d` alike), `const effects = [{ type: 'flash', at: 2 }, { type: 'grain' }]` goes over them, and `info.rig` in any scene moves, shakes, punches in and follows (`rig.shake({ at: 1.2 })`, `rig.move([...])`). The video is as long as the scenes add up to, and the contact sheet shows the middle of every transition and camera hit. Load `film-craft` (find_guide) for how; `film-transitions` lists every transition and effect with its options.
+
 **An HTML page** when CSS does the work (text effects, layouts, transitions): CSS animations, the Web Animations API and `requestAnimationFrame` all run on the video's clock.
 
 **Soundtrack:** `sound` takes the same spec as `create_sound` (music tracks, or a `sequence` that hits effects on the beat of the animation); `audio` takes a `.wav` you made before. Make the sound as long as the video.
