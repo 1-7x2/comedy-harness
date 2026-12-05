@@ -14,6 +14,7 @@ import { spawn, execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { extractText } from './lib/extract.js';
 import { studioTools, openMade, imageFile, outputDir } from './lib/studio.js';
+import { imageSize } from './lib/zip.js';
 import { slowSpots } from './lib/perflint.js';
 import { visionTools, seeImages, detectPalette, readImageText, ocrText } from './lib/vision/index.js';
 import { reaCatalog, reaCall, reaStatus, stopRea, stopReaFor, REA_RISKY, findRea } from './lib/rea.js';
@@ -59,6 +60,7 @@ import { discoverRules, rulesPromptText, MANAGED_DIR, scopedRulesFor } from './l
 import { parseSkill, doctorSkills, expandSkillShell } from './lib/skills.js';
 import { createPlugins, fetchSource, sourceKind, readMarketplace, bundleServer, readBundle, fillPluginVars } from './lib/plugins.js';
 import { configureCheckpoints, beforeChange, afterChange, listCheckpoints, restore as restoreCheckpoint, dropCheckpoints } from './lib/checkpoints.js';
+import { mediaTools, MEDIA_TOOLS, MEDIA_MIME } from './lib/media/index.js';
 import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js';
 import { rtkStatus, rtkGain, rtkRewrite } from './lib/rtk.js';
 import { findCodegraph, codegraphIndexRoot, codegraphStatus, codegraphIndex, codegraphRemove } from './lib/codegraph.js';
@@ -628,6 +630,11 @@ const PATH_ARG = /(^|_)(path|paths|directory|dir|file|files|folder|cwd|image|inp
 function noFolderProblem(toolName, args = {}) {
   if (toolName.startsWith('note_')) return ''; // Obsidian note paths are inside the vault, not a working folder
   if (toolName.startsWith('mcp_') || toolName === 'manage_mcp') return ''; // an MCP server reads its arguments its own way
+  if (MEDIA_TOOLS.has(toolName)) return ''; // with no folder, pictures, sounds and videos go in Documents\Comedy Harness
+  // An app's name ("Discord") is not a path, and the computer works on the whole desktop: neither needs a folder.
+  // (gemma4:e4b's open_application(Discord) was refused here as "a relative path", and it then told the user apps
+  // need a project folder.)
+  if (toolName === 'open_application' || toolName === 'computer') return '';
   if (NEEDS_FOLDER.has(toolName) || (toolName === 'manage_task' && args.action === 'start')) {
     return `${NO_FOLDER}, so there is nowhere to ${toolName === 'run_command' || toolName === 'manage_task' ? 'run commands' : 'build or change project files'}. Tell the user this needs a project: they can pick a folder in the folder menu.`;
   }
@@ -1922,6 +1929,10 @@ const GUIDE_SYNONYMS = {
   reverse: ['engineer', 'rea'], decompile: ['reverse', 'rea'], binary: ['reverse', 'rea'],
   optimize: ['optimise', 'speed', 'performance', 'fast'], optimise: ['optimize'], performance: ['optimize', 'speed'], speed: ['optimize', 'performance'], slow: ['optimize', 'performance'],
   lag: ['optimize', 'performance'], laggy: ['optimize'], fps: ['optimize', 'performance'], stutter: ['optimize'], faster: ['optimize', 'speed'],
+  sound: ['media', 'audio'], audio: ['media', 'sound'], music: ['media', 'sound'], song: ['media', 'music'], sfx: ['media', 'sound'], wav: ['media', 'sound'],
+  image: ['media', 'picture'], picture: ['media', 'image'], icon: ['media', 'image'], logo: ['media', 'image'], ico: ['media', 'icon'],
+  video: ['media', 'animation'], animation: ['media', 'video'], gif: ['media', 'video'], mp4: ['media', 'video'],
+  screenshot: ['computer', 'screen'], screen: ['computer'], click: ['computer'], mouse: ['computer'], desktop: ['computer'], pc: ['computer'], captcha: ['computer'],
 };
 const GUIDE_STOP = new Set(['the', 'and', 'for', 'how', 'to', 'a', 'an', 'of', 'in', 'on', 'with', 'my', 'me', 'i', 'it', 'is', 'do', 'make', 'use', 'guide', 'skill', 'help', 'about', 'what', 'this', 'that']);
 const guideWords = (t) => String(t || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !GUIDE_STOP.has(w));
@@ -2687,11 +2698,19 @@ const tools = {
 
   // One cell of a Jupyter notebook: replace it, insert a new one after it (cell 0 = at the start), or delete it. The
   // rest of the notebook (outputs, metadata) is kept as it is; a changed code cell loses its old outputs.
-  // The screen (desktop app, electron/desktop.js): the user is asked before every capture (public/approval.js).
-  async screen_capture(args = {}) {
-    if (typeof global.electronScreenCapture !== 'function') throw new Error('screen_capture works only in the desktop app.');
-    const r = await global.electronScreenCapture({ display: args.display, hideApp: !!args.hide_app });
-    return { text: `Screenshot of the screen (${r.width}×${r.height}${r.displays > 1 ? `, screen ${(Number(args.display) || 0) + 1} of ${r.displays}` : ''}). A model that can see images gets it with this result. It may show private things: describe only what the task needs.`, meta: { image: r.image } };
+  // The screen: the user is asked before every capture (public/approval.js). On Windows the computer-use helper takes
+  // it after Comedy Harness steps aside on that screen (the small corner window, left out of the picture; it comes back
+  // as it was when the turn ends); elsewhere the desktop app hides its windows for the moment of the capture
+  // (electron/desktop.js).
+  async screen_capture(args = {}, ws, ctx = {}) {
+    let r = null;
+    if (process.platform === 'win32') {
+      try { r = await (await computerUse()).c.screenshotOnly({ display: args.display, chatId: ctx.sessionId }); }
+      catch (e) { if (typeof global.electronScreenCapture !== 'function') throw e; }
+    } else if (typeof global.electronScreenCapture !== 'function') throw new Error('screen_capture works only in the desktop app.');
+    r ||= await global.electronScreenCapture({ display: args.display, hideApp: true });
+    const card = saveShot(r.image, ctx.sessionId);
+    return { text: `Screenshot of the screen (${r.width}×${r.height}${r.displays > 1 ? `, screen ${(Number(args.display) || 0) + 1} of ${r.displays}` : ''}). Comedy Harness got out of the way first, so it is not in the picture. A model that can see images gets it with this result. It may show private things: describe only what the task needs.`, meta: { image: r.image, ...(card ? { media: [card] } : {}) } };
   },
   // End-to-end tests (lib/e2e.js): the project's .comedy/tests/*.test.md specs in a headless browser with the
   // network fenced to this PC. spec: one spec (its name or file); base: where relative addresses go.
@@ -3247,6 +3266,87 @@ function projectOf(ws) {
 function vaultFor(ws) { const proj = projectOf(ws); return (proj?.vault) || settings.obsidianVault || ''; }
 const allVaults = () => [settings.obsidianVault, ...(settings.projects || []).map((p) => p.vault)].filter(Boolean);
 Object.assign(tools, obsidianTools({ vaultFor }));
+// Pictures, icons, sounds and videos made with code (lib/media). Every file they write is remembered (media-files.json),
+// so the chat's cards may load it to show or play it; nothing else is served that way.
+const MEDIA_LIST = path.join(DATA, 'media-files.json');
+let mediaFiles = null;
+const mediaKnown = () => (mediaFiles ||= new Set((() => { try { return JSON.parse(fs.readFileSync(MEDIA_LIST, 'utf8')); } catch { return []; } })()));
+function registerMedia(file) {
+  const set = mediaKnown();
+  set.delete(file); set.add(file);
+  while (set.size > 3000) set.delete(set.values().next().value);
+  try { fs.writeFileSync(MEDIA_LIST, JSON.stringify([...set])); } catch { /* the card just cannot preview it */ }
+}
+// Screenshots the AI took (computer use's screenshot and zoom, screen_capture) are saved for the chat's picture cards:
+// DATA/screenshots/<chat>, the newest 300 in all. They can show private things, so they stay in Comedy Harness's own
+// data (never in a project) and go when their chat is deleted.
+const SHOT_DIR = path.join(DATA, 'screenshots');
+const shotChat = (id) => String(id || 'other').replace(/[^\w-]/g, '').slice(0, 80) || 'other';
+function saveShot(dataUrl, chatId, label = 'Screenshot') {
+  const m = /^data:image\/(png|jpeg);base64,/.exec(String(dataUrl || ''));
+  if (!m) return null;
+  try {
+    const buf = Buffer.from(String(dataUrl).slice(m[0].length), 'base64');
+    const dir = path.join(SHOT_DIR, shotChat(chatId));
+    fs.mkdirSync(dir, { recursive: true });
+    const d = new Date(); const two = (n) => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}`;
+    const ext = m[1] === 'jpeg' ? 'jpg' : 'png';
+    let file = path.join(dir, `${label} ${stamp}.${ext}`);
+    for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `${label} ${stamp} (${i}).${ext}`);
+    fs.writeFileSync(file, buf);
+    registerMedia(file);
+    pruneShots();
+    const size = imageSize(buf);
+    return { kind: 'image', path: file, name: path.basename(file), mime: `image/${m[1]}`, size: buf.length, ...(size ? { width: size.w, height: size.h } : {}) };
+  } catch { return null; }
+}
+function pruneShots(keep = 300) {
+  try {
+    const all = [];
+    for (const c of fs.readdirSync(SHOT_DIR)) {
+      const dir = path.join(SHOT_DIR, c);
+      try { for (const f of fs.readdirSync(dir)) { const p = path.join(dir, f); all.push({ p, t: fs.statSync(p).mtimeMs }); } } catch { /* not a folder */ }
+    }
+    if (all.length <= keep) return;
+    all.sort((a, b) => b.t - a.t);
+    for (const { p } of all.slice(keep)) fs.rmSync(p, { force: true });
+  } catch { /* nothing to tidy */ }
+}
+const dropShots = (chatId) => fs.promises.rm(path.join(SHOT_DIR, shotChat(chatId)), { recursive: true, force: true }).catch(() => {});
+Object.assign(tools, mediaTools({
+  resolveIn,
+  before: (ctx, file) => beforeChange(ctx, file), // a copy of what was there, for rewind
+  after: async (ctx, file, created) => { await afterChange(ctx, file); if (created) markCreated(ctx?.sessionId, file); },
+  register: registerMedia,
+}));
+// Computer use (lib/computer): one controller for the whole app (there is one mouse), loaded the first time a model
+// uses the computer. The bar's words follow the app's language.
+let computerP = null;
+function computerUse() {
+  return (computerP ||= import('./lib/computer/index.js').then((m) => ({
+    m,
+    c: m.createComputer({
+      t: serverT,
+      notify: (title, body) => { if (typeof global.electronNotify === 'function') try { global.electronNotify(title, body); } catch { /* ignore */ } },
+      selfPids: [process.pid], // the desktop app's windows belong to this process; they make way while the AI works
+      dock: global.electronDock || null, // the desktop app: the window in the way becomes a small one in a corner
+    }),
+  })).catch((e) => { computerP = null; throw e; }));
+}
+tools.computer = async (args = {}, ws, ctx = {}) => {
+  if (ctx.preset === 'sandbox') throw new Error('The Sandbox permission preset keeps the AI inside the working folder, so it cannot use the computer. Tell the user: another preset allows it.');
+  const { m, c } = await computerUse();
+  if (ctx.mode === 'plan' && !m.COMPUTER_READ_ACTIONS.has(String(args.action || '').toLowerCase())) throw new Error('Plan mode only looks: screenshot, zoom, measure, find, elements, windows, screens and wait work here. Clicking and typing wait until the plan is approved.');
+  const r = await c.run(args, ctx);
+  // A screenshot or close-up the AI asked for shows in the chat as a picture card (the pictures after each click do not).
+  const act = String(args.action || '').toLowerCase();
+  if ((act === 'screenshot' || act === 'zoom') && r?.meta?.image) {
+    const card = saveShot(r.meta.image, ctx.sessionId, act === 'zoom' ? 'Close-up' : 'Screenshot');
+    if (card) r.meta.media = [card];
+  }
+  return r;
+};
 // Built-in GitHub, Environment, Preview Dev-Server, Desktop Utility & MCP Resource tools (lib/builtintools.js).
 Object.assign(tools, builtinTools({
   resolveIn,
@@ -3259,6 +3359,7 @@ Object.assign(tools, builtinTools({
   mcpServers: listMcpServers,
   mcpCall,
   notifyDesktop: (title, body) => { if (typeof global.electronNotify === 'function') try { global.electronNotify(title, body); } catch { /* ignore */ } },
+  appHelper: process.platform === 'win32' ? async () => (await computerUse()).c.helperCall : null, // open_application finds and focuses app windows with it
 }));
 // The emergency vault search asks REA about the installed Obsidian (static unpacking only, nothing runs).
 useRea((name, args) => (findRea(settings) ? reaCall(name, args, '', settings, 180000) : Promise.reject(new Error('REA is not installed'))));
@@ -4313,7 +4414,7 @@ async function handleApi(req, res, url) {
     if (!ID_RE.test(id)) return send(res, 400, { error: 'bad id' });
     if (m === 'GET') { const s = await readSession(id); return s ? send(res, 200, s) : send(res, 404, { error: 'not found' }); }
     if (m === 'PUT') { const s = await readBody(req); s.id = id; await writeSession(s); return send(res, 200, { ok: true, workspace: s.workspace || '', workspaceExists: s.workspace ? fs.existsSync(s.workspace) : true }); }
-    if (m === 'DELETE') { await fsp.rm(sessionFile(id), { force: true }); sessionCache.delete(id); await dropCheckpoints(id); dropGuard(id); stopReaFor(id); prWatcher.unwatch(id); previewMgr.stopChat(id); global.electronBrowser?.dropChat?.(id); browserSessions.delete(id); return send(res, 200, { ok: true }); }
+    if (m === 'DELETE') { await fsp.rm(sessionFile(id), { force: true }); sessionCache.delete(id); await dropCheckpoints(id); await dropShots(id); dropGuard(id); stopReaFor(id); prWatcher.unwatch(id); previewMgr.stopChat(id); global.electronBrowser?.dropChat?.(id); browserSessions.delete(id); return send(res, 200, { ok: true }); }
   }
 
   // ---- File checkpoints (lib/checkpoints.js): what the AI's file tools changed in a chat, turn by turn, and putting
@@ -5014,6 +5115,35 @@ async function handleApi(req, res, url) {
     } catch (e) { return send(res, 400, { error: e.message }); }
   }
 
+  // A picture, sound or video a media tool made, for its card in the chat (shown or played from memory). Only files
+  // the media tools wrote, at most 300 MB.
+  if (p === '/api/media/file' && m === 'POST') {
+    const { path: file } = await readBody(req);
+    const f = String(file || '');
+    if (!mediaKnown().has(f)) return send(res, 404, { error: 'not a file Comedy Harness made' });
+    const mime = MEDIA_MIME[path.extname(f).slice(1).toLowerCase()];
+    let st = null; try { st = fs.statSync(f); } catch { /* gone */ }
+    if (!mime || !st?.isFile()) return send(res, 404, { error: 'the file is gone' });
+    if (st.size > 300 * 1024 * 1024) return send(res, 413, { error: 'larger than 300 MB' });
+    res.writeHead(200, { 'content-type': mime, 'content-length': st.size, 'cache-control': 'no-store' });
+    fs.createReadStream(f).pipe(res);
+    return;
+  }
+  // Computer use: the page gives the screen back when its turn ends or stops; the state is for the chat's indicator.
+  if (p === '/api/computer/release' && m === 'POST') {
+    const { sessionId } = await readBody(req);
+    if (computerP) await (await computerUse()).c.release(sessionId).catch(() => {});
+    return send(res, 200, { ok: true });
+  }
+  // The page shows an approval or a question while the AI uses the computer: the user answers it in the corner window
+  // (a minimised window comes back), and their hands on the mouse meanwhile are not a take-over.
+  if (p === '/api/computer/surface' && m === 'POST') {
+    const { sessionId } = await readBody(req);
+    if (computerP) await (await computerUse()).c.surface(sessionId).catch(() => {});
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/api/computer/state' && m === 'GET') return send(res, 200, computerP ? (await computerUse()).c.state() : { active: false, state: 'idle' });
+
   // Whose REA runs a call: the chat's (a helper's calls come with its chat's id), so open targets stay per chat.
   const chatOfRea = (id) => String(id || '').slice(0, 80);
   const tm = p.match(/^\/api\/tools\/([a-z0-9_]+)$/);
@@ -5042,6 +5172,8 @@ async function handleApi(req, res, url) {
     const decision = serverApproval(toolName, args, workspace, { preset: limits.preset, addedFolders, grants, hook, mode, sessionId });
     if (decision === 'deny') return send(res, 200, { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` });
     if ((decision === 'ask' || decision === 'check') && !approved) {
+      // The AI is using the computer: Comedy Harness comes back on screen so the user sees what to approve.
+      if (computerP) computerUse().then(({ c }) => c.surface(sessionId)).catch(() => {});
       const dl = approvalCtx(toolName, args, workspace, { preset: limits.preset, addedFolders }).download;
       return send(res, 200, { ok: false, needsConfirmation: true, decision, output: dl ? 'Error: Download detected. Explicit user confirmation is required before downloading anything.' : 'Error: This action needs the user\'s OK first.' });
     }
@@ -5049,7 +5181,7 @@ async function handleApi(req, res, url) {
     // process tree).
     const ac = new AbortController();
     res.on('close', () => { if (!res.writableFinished) ac.abort(); });
-    const ctx = { sessionId, turn: cleanTurn(turn), signal: ac.signal, preset: limits.preset, addedFolders: limits.addedFolders };
+    const ctx = { sessionId, turn: cleanTurn(turn), signal: ac.signal, preset: limits.preset, addedFolders: limits.addedFolders, mode: typeof mode === 'string' ? mode : '' };
     const finishVal = (resVal) => ({ ok: true, output: finishToolOutput(toolName, args, resVal && typeof resVal === 'object' && 'text' in resVal ? resVal.text : resVal, workspace, sessionId), meta: (resVal && typeof resVal === 'object' && resVal.meta) || null });
     // stream: true answers in NDJSON lines: {"type":"chunk","text"} while the tool prints (run_command), then
     // {"type":"result", ok, output, meta}. Chunks are batched every 120 ms.
@@ -5216,7 +5348,7 @@ const cspFor = (() => {
     if (cache.has(html)) return cache.get(html);
     const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`);
     const csp = [
-      "default-src 'self'", `script-src 'self' ${hashes.join(' ')}`.trim(), "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:",
+      "default-src 'self'", `script-src 'self' ${hashes.join(' ')}`.trim(), "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "font-src 'self' data:",
       "connect-src 'self'", 'frame-src http://127.0.0.1:* comedy-art: blob: data:', "worker-src 'self' blob:", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'self'",
     ].join('; ');
     cache.set(html, csp);
@@ -5456,7 +5588,10 @@ setTimeout(() => { try { pcTools(); } catch { /* the prompt just says less */ } 
 // REA, the other MCP servers and the background tasks the AI started (dev servers, watchers) run as their own
 // processes: they go when Comedy Harness does (Ollama stays, see startOllama). Before, background tasks were left
 // running, still holding their ports.
+// The turn that used the computer ended (the CLI; the app's page calls /api/computer/release).
+export function releaseComputer(chatId) { if (computerP) computerP.then(({ c }) => c.release(chatId)).catch(() => {}); }
 export function stopBackgroundTasks() {
+  if (computerP) computerP.then(({ c }) => c.close()).catch(() => {}); // the bar goes, Comedy Harness comes back
   for (const t of backgroundTasks.values()) if (t.status === 'running' && t.process) { t.status = 'killed'; killProcessTree(t.process, { wait: true }); }
   for (const child of autoRuns.values()) killProcessTree(child, { wait: true }); // automations still running
 }

@@ -2494,3 +2494,39 @@
 2504	nécessite un téléchargement
 2505	sa source n’existe plus
 2506	installé sans source
+2507	Lire
+2508	Pause
+2509	Plein écran
+2510	Reprendre
+2511	Prendre la main
+2512	En pause
+2513	Comedy Harness utilise votre ordinateur
+2514	Vous avez la main
+2515	L’IA a besoin de votre aide
+2516	L’IA attend. Cliquez sur Reprendre quand vous êtes prêt.
+2517	L’IA attend. Cliquez sur Terminé pour lui rendre la main.
+2518	En attente de votre accord dans Comedy Harness
+2519	Clic
+2520	Double-clic
+2521	Triple-clic
+2522	Clic droit
+2523	Déplace la souris
+2524	Fait glisser
+2525	Fait défiler
+2526	Saisit du texte
+2527	Appuie sur des touches
+2528	Regarde l’écran
+2529	Regarde de près
+2530	Mesure
+2531	Cherche à l’écran
+2532	Lit la fenêtre
+2533	Utilise une commande
+2534	Regarde les fenêtres
+2535	Change de fenêtre
+2536	Place une fenêtre
+2537	Regarde les écrans
+2538	Ouvre une app
+2539	Quitter le plein écran
+2540	Couper le son
+2541	Activer le son
+2542	Volume

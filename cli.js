@@ -267,11 +267,12 @@ const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'batch_to
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
 const CLI_CORE = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'run_e2e', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'todo_write', 'ask_user', 'delegate_task']);
-const CLI_HINTS = { look_at_image: 'see or measure an image file: built-in vision, zoom, points, diff', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
+const CLI_HINTS = { computer: "use the user's Windows computer: screenshot, click, type, keys, windows, zoom, measure", create_image: 'picture, logo or .ico app icon from SVG or HTML', create_sound: 'sound effect, alarm or music (.wav), or a sound module for an app', create_video: 'animation or video (mp4, webm, gif) with a soundtrack',
+  look_at_image: 'see or measure an image file: built-in vision, zoom, points, diff', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
   manage_task: 'background processes', notebook_edit: 'Jupyter notebook cells', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide', remember: 'save a memory', search_chats: 'earlier chats',
   github_prs: 'GitHub pull requests (list, view, create, merge, auto-merge, review, inline comments)', github_issues: 'GitHub issues (list, view, create, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch a PR with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
   manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts', preview_start: 'start dev server from launch.json', preview_stop: 'stop dev server', preview_list: 'list dev servers & configs', preview_logs: 'dev server logs', preview_inspect: 'inspect DOM element & CSS styles', preview_resize: 'emulate mobile/tablet/desktop viewport', preview_snapshot: 'accessibility snapshot', preview_screenshot: 'browser screenshot', preview_console_logs: 'browser console', preview_network: 'browser network', preview_click: 'click in preview', preview_fill: 'fill preview form', preview_eval: 'run JS in preview',
-  read_clipboard: 'read clipboard', write_clipboard: 'copy to clipboard', list_windows: 'list open windows', open_application: 'open file/app/URL', present_files: 'show clickable files to user', push_notification: 'desktop notification', mcp_resources: 'list/read MCP server resources',
+  read_clipboard: 'read clipboard', write_clipboard: 'copy to clipboard', list_windows: 'list open windows', open_application: 'open an app by name (one already open comes to the front), a file or a URL', present_files: 'show clickable files to user', push_notification: 'desktop notification', mcp_resources: 'list/read MCP server resources',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', note_create: 'Obsidian note', note_append: 'add to a note', note_read: 'read a note', note_search: 'search the vault', note_folders: 'vault folders', note_link: 'link notes' };
 const cliActive = new Set(); // in the order they were loaded: a new one goes at the end of the tool list
 const cliUsedAt = new Map(); // name -> when it was last used
@@ -1198,7 +1199,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   const created = []; // files the agent made new this turn
   const ship = { asked: false, packaged: false, built: false, wrote: false, folder: null, ran: false, failed: false, toldRun: false, toldFix: false, denied: false };
   const turn = { ...turnFlags(typed), created: [], chat: ckChat === undefined ? rec?.id : ckChat, id: turnId }; // what the user's own words allow (public/integrity.js); the server remembers what this run created; chat + id: file checkpoints
-  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, ...extra });
+  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, ...extra });
   let finished = false;
   const repeats = {};
   const g = { failed: new Map(), attempts: new Map(), streak: 0 }; // loop interception for this turn
@@ -1583,7 +1584,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       const hookNotes = [...(post?.context || []), ...(failHook?.context || []), ...(post?.decision === 'block' && post.reason ? [post.reason] : [])];
       if (hookNotes.length) out = `${out}\n\n[Note from the user's hooks:\n${hookNotes.join('\n\n')}]`;
       if (tc.name === 'write_file' && /^Created /.test(String(out))) created.push(String(tc.args?.path || '')); // a new file: maybe a new app
-      if (['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'package_app'].includes(tc.name) && !/^Error:/.test(String(out))) ship.wrote = true;
+      if (['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'package_app', 'create_image', 'create_sound', 'create_video'].includes(tc.name) && !/^Error:/.test(String(out))) ship.wrote = true; // (a picture or sound for a game is not the game: no nudge to build it)
       if (tc.name === 'package_app' && !/^Error:/.test(String(out))) { ship.folder = /^Wrote update\.bat, .*? in (.+?) for "/.exec(String(out))?.[1] || String(tc.args?.folder || '.'); ship.ran = false; ship.failed = false; } // update.bat still has to run
       if (tc.name === 'run_command' && /\bupdate\.bat\b/i.test(String(tc.args?.command || ''))) ship.failed = /\*\*\* Update failed|\[exit code [1-9]\d*\]/.test(String(out));
       const bad = /^Error:/.test(String(out)) || out === 'Unknown tool' || (tc.name === 'run_command' && stepFailed(out));
@@ -1620,6 +1621,11 @@ async function cliUpdateAll(workspace, ask) {
   for (const x of r.plugins) line('plugin', x, x.from && x.version && x.from !== x.version ? ` ${x.from} → ${x.version}` : x.version ? ` ${x.version}` : '');
   return r;
 }
+// Plugins that are on: the installed ones plus RTK, the built-in plugin. The app's Plugins tab counts RTK too, so the
+// banner said "0 plugins" while the app showed one.
+const rtkOn = () => rtkStatus().found && srv.settings.customizations?.rtk?.enabled !== false;
+function cliPluginsOn() { return srv.pluginReg.enabled().length + (rtkOn() ? 1 : 0); }
+
 // comedy plugin …: the same plugins as Customizations → Plugins (lib/plugins.js). Getting one from Git, GitHub, npm or
 // a link downloads it, so it asks first (--yes answers for you).
 async function cliPlugin(opts, workspace) {
@@ -1628,7 +1634,9 @@ async function cliPlugin(opts, workspace) {
   const ask = async (q) => { if (opts.yes) return true; if (!process.stdin.isTTY) return false; const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); const ok = await askOn(rl)(q); rl.close(); return ok; };
   if (sub === 'list' || sub === 'ls') {
     const list = reg.list();
-    if (!list.length) console.log('No plugins. Install one: comedy plugin install <folder | .zip | git URL | owner/repo | npm:package>');
+    const rtk = rtkStatus(); // the built-in plugin, listed first like in the app
+    if (rtk.found) console.log(`  ${rtkOn() ? C.ok + 'on ' : C.faint + 'off'}${C.reset} ${C.accentSoft}RTK${C.reset} ${String(rtk.version || '').replace(/^rtk\s*/i, '')} ${C.dim}built in, compresses command output${C.reset}`);
+    if (!list.length) console.log(`${rtk.found ? C.dim : ''}No${rtk.found ? ' installed' : ''} plugins. Install one: comedy plugin install <folder | .zip | git URL | owner/repo | npm:package>${rtk.found ? C.reset : ''}`);
     for (const p of list) {
       const x = p.parts || {};
       console.log(`  ${p.enabled !== false ? C.ok + 'on ' : C.faint + 'off'}${C.reset} ${C.accentSoft}${p.name}${C.reset} ${p.version || ''} ${C.dim}${[x.commands?.length && `${x.commands.length} commands`, x.skills?.length && `${x.skills.length} skills`, x.agents?.length && `${x.agents.length} agents`, x.hooksFile && 'hooks', x.mcpServers?.length && `${x.mcpServers.length} MCP servers`, x.mods?.length && `${x.mods.length} mods`, p.kind === 'mcpb' && 'MCP bundle'].filter(Boolean).join(', ')}${C.reset}`);
@@ -2228,7 +2236,12 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
     } catch (e) {
       cliHooks('StopFailure', { session_id: rec.id, error: String(e.message || e).slice(0, 2000) }, workspace).catch(() => {});
       throw e;
-    } finally { turnAc = null; if (cliSummary) rec.session.summary = cliSummary; await rec.save(); }
+    } finally {
+      turnAc = null;
+      srv.releaseComputer(rec.id); // the AI used the computer: the bar goes when the turn ends
+      if (cliSummary) rec.session.summary = cliSummary;
+      await rec.save();
+    }
     heard(messages);
   };
 
@@ -2384,7 +2397,7 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
       reaReady: srv.reaStatus(srv.settings).found,
       mcpCount: cliMcpSummary().length,
       mcpWaiting: cliMcpServers.filter((x) => x.state === 'needs-ok').length,
-      pluginsCount: srv.pluginReg.enabled().length,
+      pluginsCount: cliPluginsOn(),
       resumedTitle,
     }));
   };

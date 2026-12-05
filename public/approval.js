@@ -20,7 +20,7 @@ const READ_PATH_TOOLS = ['list_dir', 'read_file', 'search_files'];
 // (run_code: its own code can reach nothing; each tool it calls is checked by these same rules on the server.)
 // (run_e2e: opens the project's own pages in a throwaway headless browser whose network is fenced to this PC, and
 // saves screenshots in .comedy/tests/results.)
-const EDIT_IN_FOLDER = ['write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'create_artifact', 'package_app', 'memory_write', 'enter_worktree', 'exit_worktree', 'run_code', 'run_e2e'];
+const EDIT_IN_FOLDER = ['write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'create_artifact', 'package_app', 'memory_write', 'enter_worktree', 'exit_worktree', 'run_code', 'run_e2e', 'create_image', 'create_sound', 'create_video'];
 const WEB = ['web_fetch', 'web_interact'];
 // The Browser tab (web_interact): reading pages, opening them and moving between them runs like web_fetch. Acting on
 // a page (clicking, typing, keys, choices, answering its dialogs, uploading) asks once per site in each chat, and
@@ -74,6 +74,10 @@ export function needsApproval(call, ctx) {
   if (name.startsWith('mcp_') && name !== 'mcp_resources' && ctx.isMcp?.(name)) return preset !== 'all' && !has(ctx, name);
   // The screen can show anything (mail, passwords on screen): every capture asks, in every preset but Turbo.
   if (name === 'screen_capture') return preset !== 'all' || !has(ctx, name);
+  // Computer use (lib/computer): the AI moves the user's mouse and keyboard and sees everything on the screen. It asks
+  // the first time in each chat, in every preset, Turbo too ("Always allow in this chat" covers the rest of the chat);
+  // done only gives the screen back.
+  if (name === 'computer') return String(args.action || '').toLowerCase() !== 'done' && !has(ctx, name);
   // The user's own browser (signed in to their mail, bank, work): the same, every call asks but in Turbo.
   if (name === 'user_browser') return preset !== 'all' || !has(ctx, name);
   if (['read_clipboard', 'write_clipboard', 'open_application'].includes(name)) return preset !== 'all' && !has(ctx, name);
@@ -155,7 +159,7 @@ export function approvalDecision(call, ctx) {
   if (!needsApproval(call, ctx)) return 'run';
   if (ctx.preset === 'dontask') return 'deny';
   // The screen and the user's own browser are the user's to show: the safety check does not decide those.
-  if (ctx.preset === 'auto' && !ctx.download && ctx.rule?.decision !== 'ask' && ctx.hook !== 'ask' && !['screen_capture', 'user_browser', 'read_clipboard', 'write_clipboard', 'open_application'].includes(call.name)) return 'check';
+  if (ctx.preset === 'auto' && !ctx.download && ctx.rule?.decision !== 'ask' && ctx.hook !== 'ask' && !['screen_capture', 'computer', 'user_browser', 'read_clipboard', 'write_clipboard', 'open_application'].includes(call.name)) return 'check';
   return 'ask';
 }
 export const DONTASK_DENIED = 'Not run: this chat uses the "Don\'t ask" permission preset, so anything that would need the user\'s OK is refused instead of asked. Do it another way that needs no approval, or tell the user what needs their OK.';

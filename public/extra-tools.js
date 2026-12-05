@@ -272,12 +272,139 @@ export const EXTRA_TOOL_DEFS = [
     description: 'List visible desktop windows (process name, PID, title, size and position). Read-only.',
     parameters: { type: 'object', properties: {} },
   },
+  // ---- Media made with code (lib/media): pictures, icons, sounds and videos, offline, nothing downloaded.
   {
-    name: 'open_application',
-    description: 'Open a local file, folder, application, or URL with the system default handler (asks approval first).',
+    name: 'create_image',
+    description: 'Make a picture with code: an app icon or logo, a banner, an illustration, a chart or a diagram. '
+      + 'svg: a whole <svg> document (best for icons and logos), or html with css: a page (layout, text, gradients; libs adds chart, mermaid, katex, gridjs). '
+      + 'Saves a PNG (or jpeg, webp); icon: true saves a Windows .ico with every size plus its 256 px PNG. '
+      + 'The picture comes back to you: look at it and fix what is off before you call it done. Without path it goes in media/images of the working folder. '
+      + 'For an illustration, scene, character or poster, follow find_guide picture-craft (plan, palette, one light, layers back to front, shading, detail, a worked example): a first try is flat shapes on an empty background.',
     parameters: {
       type: 'object',
-      properties: { target: { type: 'string', description: 'File path, app name, or URL.' } },
+      properties: {
+        svg: { type: 'string', description: 'A whole <svg> document (with viewBox).' },
+        html: { type: 'string', description: 'A page to render (instead of svg).' },
+        css: { type: 'string', description: 'Styles for html.' },
+        width: { type: 'integer', description: 'Pixels (default 1024).' },
+        height: { type: 'integer', description: 'Pixels (default: as wide as it is for svg, 1024 for html).' },
+        scale: { type: 'number', description: 'Pixel density: 2 for a sharp @2x picture (default 1).' },
+        background: { type: 'string', description: 'A CSS colour behind it (default transparent; white for jpeg).' },
+        format: { type: 'string', enum: ['png', 'jpeg', 'webp'] },
+        quality: { type: 'number', description: 'jpeg/webp quality, 0 to 1.' },
+        icon: { type: 'boolean', description: 'Save a .ico icon set (16 to 256 px) and its 256 px PNG.' },
+        sizes: { type: 'array', items: { type: 'integer' }, description: 'icon: the sizes (default 16, 24, 32, 48, 64, 128, 256).' },
+        libs: { type: 'array', items: { type: 'string', enum: ['chart', 'mermaid', 'katex', 'gridjs', 'richmd'] }, description: 'Libraries for html (Chart.js, Mermaid, KaTeX, Grid.js, Markdown).' },
+        path: { type: 'string', description: 'Where to save it, like "assets/logo.png" or "build/icon.ico".' },
+        name: { type: 'string', description: 'A name for the file when there is no path.' },
+      },
+    },
+  },
+  {
+    name: 'create_sound',
+    description: 'Make any sound with code (nothing recorded or downloaded): a timer beep, an alarm, a game gunshot, footsteps on metal, rain, a door creak, a jingle, a whole song. '
+      + 'preset: a ready-made effect (list_presets: true lists everything: beep, timer_done, alarm_clock, click, notification, coin, jump, laser, gunshot, explosion, whoosh, footstep, rain and more); variation (0 to 1) and seed give a different take. '
+      + 'spec: the sound as data, built from scratch. Layers: {layers: [{type: "osc"|"noise"|"fm"|"drum"|"pluck", wave, freq, freq_end, envelope, filter, gain, pan, start, duration}]}; '
+      + 'physical sounds: {type: "footsteps", surface: "metal_plate"|"wood_floor"|"gravel"|"snow"..., shoe, pace, count, wetness}, {type: "impact", material: "glass"|"metal_pipe"|"wood_solid"..., force, size}, {type: "liquid", kind: "drip"|"splash"|"rain"|"bubbles"...}, {type: "friction", kind: "creak"|"scrape"|"squeak"...}. '
+      + 'Music: {tempo, tracks: [{instrument: "grand_piano", notes: "C4/1 E4/1 G4/2"}, {instrument: "violin", articulation: "legato", notes: "..."}, {instrument: "pad", chords: "Am7/4 F/4 C/4 G/4"}, {drums: {kick: "x...x...", snare: "....x...", hat: "x.x.x.x."}}]}: about 190 instruments modelled from their physics (guitars, sitar, koto, violin, erhu, clarinet, sax, duduk, trumpet, Rhodes, Hammond, marimba, gamelan, tabla, choir, theremin, 303, 808...), '
+      + 'playing styles (articulation: legato, staccato, mute, pizzicato, tremolo, flutter, harmonics, roll), tuning (just, pelog, slendro, maqam), and soft notes sound softer, hard ones brighter. '
+      + 'In time: {sequence: [{at: 0.5, sound: "coin"}]}. Effects anywhere: effects: [{type: "reverb"|"delay"|"eq"|"compressor"|"filter"|"saturator"|"chorus"|"bitcrush", mix}], '
+      + 'a real space {type: "space", kind: "cathedral"|"bathroom"|"cave"|"amp_4x12"|"telephone"|"guitar_body"...}, {type: "rotary"} (Leslie), {type: "pitch_shift", semitones} (keeps a voice natural), {type: "formant_shift", semitones} (bigger or smaller). '
+      + 'character: "wet"|"underwater"|"distant"|"telephone"|"giant"|"robotic"... on the spec, a track or a layer adds the effects for it. list_presets: "recipes" gives ready specs for common effects. '
+      + 'Saves a .wav. For an app or game, sounds: {"shot": spec, "coin": spec} saves one small .js module that plays them (no audio files). '
+      + 'You get back a description and a picture of the sound to check it. Guide: find_guide media-studio.',
+    parameters: {
+      type: 'object',
+      properties: {
+        preset: { type: 'string', description: 'A ready-made effect by name.' },
+        spec: { type: 'object', description: 'The sound as data (layers, tracks, sequence, effects, duration, tempo, seed).' },
+        sounds: { type: 'object', description: 'Several named specs saved as one .js module for an app: {"name": spec}.' },
+        format: { type: 'string', enum: ['wav', 'module'], description: 'wav (default) or module (a .js file for an app).' },
+        module_format: { type: 'string', enum: ['esm', 'global'], description: 'module: esm (import it, default) or global (a <script> tag that sets window.ComedySound).' },
+        variation: { type: 'number', description: 'preset: 0 to 1, how different from the usual take.' },
+        pitch: { type: 'number', description: 'preset: semitones up or down.' },
+        seed: { type: 'integer', description: 'Another number gives another take of the same sound.' },
+        bits: { type: 'integer', enum: [16, 24, 32] },
+        list_presets: { type: 'string', description: 'List instead of making a sound: "all" for every name, or one topic in full: "instruments", "sfx", "recipes", "materials", "spaces", "characters".' },
+        path: { type: 'string', description: 'Where to save it, like "assets/sfx/shot.wav" or "src/sounds.js".' },
+        name: { type: 'string', description: 'A name for the file when there is no path.' },
+      },
+    },
+  },
+  {
+    name: 'create_video',
+    description: 'Make a video with code: an animation, a title card, an intro, a chart that grows, a demo clip for an app or game. '
+      + 'code: a canvas scene, function draw(ctx, t, info) { ... } drawn for every frame at t seconds (info: width, height, frame, progress, ease.inOut/out/outBack/outBounce; Math.random is seeded; an optional async setup(info) runs first). '
+      + 'Or html with css: a page animated with CSS animations, the Web Animations API or requestAnimationFrame. '
+      + 'sound: a create_sound spec for its soundtrack (or audio: a .wav file). mp4 (default), webm or gif. '
+      + 'You get back 9 frames from start to end to check it. Without path it goes in media/videos. '
+      + 'Follow find_guide video-craft (beats, easing, depth, text, an ending that holds, sound on the beat, a worked example): a first try slides things in a straight line and stops dead.',
+    parameters: {
+      type: 'object',
+      properties: {
+        code: { type: 'string', description: 'The canvas scene (JavaScript with a draw function).' },
+        html: { type: 'string', description: 'An animated page (instead of code).' },
+        css: { type: 'string', description: 'Styles for html.' },
+        width: { type: 'integer', description: 'Pixels (default 1280).' },
+        height: { type: 'integer', description: 'Pixels (default 720).' },
+        fps: { type: 'integer', description: 'Frames per second (default 30; 15 for gif).' },
+        duration: { type: 'number', description: 'Seconds (default 5, at most 120).' },
+        format: { type: 'string', enum: ['mp4', 'webm', 'gif'] },
+        sound: { type: 'object', description: 'A soundtrack made with code: a create_sound spec.' },
+        audio: { type: 'string', description: 'A .wav file for the soundtrack.' },
+        libs: { type: 'array', items: { type: 'string', enum: ['chart', 'mermaid', 'katex', 'gridjs', 'richmd'] } },
+        assets: { type: 'object', description: 'Files the scene loads, {"logo.png": "assets/logo.png"}; the scene fetches them by name.' },
+        path: { type: 'string', description: 'Where to save it, like "media/intro.mp4".' },
+        name: { type: 'string', description: 'A name for the file when there is no path.' },
+      },
+    },
+  },
+  // ---- Computer use (lib/computer): the user's Windows desktop, driven like a person would.
+  {
+    name: 'computer',
+    description: "Use the user's Windows computer like a person: see the screen, click, type, press keys, scroll, drag, switch windows. "
+      + 'A bar at the top tells the user you are working (they can pause, take over, or stop you with Esc) and Comedy Harness waits in a small corner window, left out of your screenshots (it moves aside when you click under it), until you call done. '
+      + 'Coordinates are screen units: the pixels of your full-screen screenshot. Start with screenshot, or open_app to open an app by name (text: "Discord"; one that is already open comes to the front). '
+      + 'Every action reports what changed: a close-up of the changed area, the whole screen when a lot changed or a window opened, or no picture when nothing changed. So you only need a screenshot when you want to look around. '
+      + 'zoom looks closer at an area (magnified, with rulers in screen units); measure gives the exact margins of what is inside an area (centring, alignment). '
+      + 'find (words to positions and refs) and elements (the controls of a window as a list) work without good eyesight; click, zoom and measure take a ref. '
+      + 'Never type passwords or solve CAPTCHAs: ask_help asks the user and waits until they click Done. Call done when you finish. Guide: find_guide computer-use.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['screenshot', 'zoom', 'measure', 'click', 'double_click', 'triple_click', 'right_click', 'middle_click', 'move', 'drag', 'scroll', 'type', 'key', 'wait', 'find', 'elements', 'element', 'windows', 'focus_window', 'window', 'open_app', 'screens', 'cursor_position', 'ask_help', 'done'] },
+        coordinate: { type: 'array', items: { type: 'number' }, description: '[x, y] in screen units: where to click, move, scroll, press (drag) or type (clicks there first).' },
+        to: { type: 'array', items: { type: 'number' }, description: 'drag: [x, y] where to let go.' },
+        region: { type: 'array', items: { type: 'number' }, description: 'zoom, measure: [x, y, width, height] in screen units. window resize: the new box.' },
+        ref: { type: 'integer', description: 'An element number from find or elements, instead of coordinate (click, zoom, measure, element, type, scroll).' },
+        text: { type: 'string', description: 'open_app: the app name ("Discord", "Calculator"), a file path or a web address. type: the text. key: keys like "enter", "ctrl+s", "alt+tab", "ctrl+a backspace" (space = one after another). find, wait: the words to look for. ask_help: what the user should do, one short sentence. element set_value: the value.' },
+        op: { type: 'string', description: 'open_app: focus (default: an open app comes to the front), restart (close it and open it again) or new (another window). element: invoke, toggle, expand, collapse, select, set_value, focus or scroll_into_view. window: minimize, maximize, restore, close, move (coordinate = new top-left) or resize (region).' },
+        window: { type: 'string', description: 'focus_window, window, elements, find: part of a window title, an app name, or an hwnd from windows.' },
+        direction: { type: 'string', enum: ['up', 'down', 'left', 'right'], description: 'scroll direction (default down).' },
+        amount: { type: 'number', description: 'scroll: notches (default 3).' },
+        seconds: { type: 'number', description: 'wait: how long (default 2; with text, the longest to wait for it, default 15).' },
+        modifiers: { type: 'string', description: 'Keys held during a click, like "ctrl" or "shift" or "ctrl+shift".' },
+        repeat: { type: 'integer', description: 'key: press it this many times.' },
+        scale: { type: 'number', description: 'zoom: the most magnification (1 to 8, default 4).' },
+        grid: { type: 'boolean', description: 'screenshot: draw labelled lines every 100 screen units.' },
+        marks: { type: 'array', items: { type: 'array', items: { type: 'number' } }, description: 'screenshot, zoom: points to mark with numbered crosses, [[x, y], ...], to check where a click would land.' },
+        screenshot: { type: 'string', enum: ['auto', 'full', 'none'], description: 'After an action: auto (default: only what changed), full (the whole screen), none (no picture).' },
+        screen: { type: 'integer', description: 'Which display to work on (0 = the main one); see screens.' },
+        status: { type: 'string', description: "A few words for the user on the bar, in the user's language (for example \"Opening Settings\")." },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'open_application',
+    description: 'Open an app by name (as the Start menu shows it: "Discord", "Google Chrome", "Calculator"), a file, a folder, or a web address (asks approval first). '
+      + 'An app that is already open comes to the front instead of opening twice; it waits for the app\'s window. No project folder is needed. To work inside the app afterwards (click, type), use the computer tool.',
+    parameters: {
+      type: 'object',
+      properties: {
+        target: { type: 'string', description: 'The app name, a file or folder path, or a URL.' },
+        if_running: { type: 'string', enum: ['focus', 'restart', 'new'], description: 'When the app is already open: focus (default: bring it to the front), restart (close it and open it again; unsaved work in it is lost), new (open another window).' },
+      },
       required: ['target'],
     },
   },
@@ -375,7 +502,7 @@ export const EXTRA_TOOL_DEFS = [
 export const EXTRA_PLAN_TOOLS = new Set([
   'github_prs', 'github_issues', 'github_checks', 'github_repos', 'manage_environment',
   'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot',
-  'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'mcp_resources',
+  'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'mcp_resources', 'computer',
   'list_agents', 'cron_list', 'exit_plan_mode',
 ]);
 

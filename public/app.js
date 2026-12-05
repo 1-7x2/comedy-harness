@@ -12,7 +12,7 @@ import { userRules, plainFacts, logEntry, replyGist, loggable } from '/projectno
 import { NOTE_TOOLS, NOTE_READ, NOTE_WRITE, NOTE_TOOL_DEFS, NOTE_GUIDE, noteIntent, noteTopic, messagePath, notePrompt, appendPrompt, noteReply, NOTE_WORKING, NOTE_ERRORS, NOTE_ASK, EXISTS_CHOICES, existsChoice, asksForNote, vaultLabels } from '/notes.js';
 import { solveAll } from '/calc.js';
 import { fixNames, RECALL_HINT, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, needsFacts, factQuery, FACTS_RULE, NO_RESULTS_RULE, unsupportedNames, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } from '/textrules.js';
-import { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, parseLooseJson, signature, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
+import { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
 import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN } from '/integrity.js';
 import { taskGoal, crumb, doneSoFar, anchorNote, failed as resultFailed, stallReason, NUDGE, renamesIn, unfinishedNote, cleanEcho, ECHO_RE } from '/steer.js';
 import { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, weakModel, brainRule, exactFacts, bugSweepNote } from '/plugins/index.js';
@@ -2445,7 +2445,7 @@ function toolCard(s, tc) {
   if (signIn) status = `<span class="t-status wait">${esc(T('Waiting for you to sign in to {0} in your browser', signIn[1]))}</span>`;
   const icon = {
     list_dir: 'folder', read_file: 'file', write_file: 'file', edit_file: 'pencil', multi_edit: 'pencil', apply_patch: 'code',
-    lsp: 'code', run_code: 'code', screen_capture: 'eye', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
+    lsp: 'code', run_code: 'code', screen_capture: 'eye', computer: 'monitor', create_image: 'image', create_sound: 'music', create_video: 'film', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
     roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
     search_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', search_chats: 'search',
   }[tc.name] || (tc.name.startsWith('rea_') ? 'cpu' : tc.name.startsWith('mcp_') || tc.name === 'manage_mcp' ? 'layers' : 'sliders');
@@ -2494,9 +2494,184 @@ function toolCard(s, tc) {
   const appView = res?.mcpApp ? `<div class="mcp-app"><iframe sandbox="allow-scripts allow-forms" data-mcp-app="${esc(tc.id)}" title="${esc(`${res.mcpApp.server}: ${res.mcpApp.tool}`)}" data-keep="title"></iframe></div>` : '';
   return `<details class="tool"${live ? ' open' : ''}><summary>${iconHtml} <span class="t-name">${esc(tc.name)}</span><span class="t-arg">${esc(argPreview(tc))}</span>${status}</summary>
     ${shownDetail}${live}
-    ${res ? `<pre>${esc(res.content)}</pre>` : ''}</details>${appView}${presentedFilesHtml(res?.presentedFiles)}`;
+    ${res ? `<pre>${esc(res.content)}</pre>` : ''}</details>${appView}${presentedFilesHtml(res?.presentedFiles)}${mediaCardsHtml(res?.media)}`;
 }
 // present_files: the files the AI handed over, as cards under its tool block (open the folder they are in).
+// Pictures, sounds and videos the media tools made (lib/media): a picture to open, or a player in the app's colours.
+// Each file comes from the server once (/api/media/file, only files the tools wrote) and plays from memory; a player
+// keeps playing when the chat redraws.
+const MEDIA_ICON = { image: 'image', audio: 'music', video: 'film' };
+const mediaLen = (d) => (d > 0 ? Math.max(1, Math.round(d)) : 0); // a clip's length in whole seconds (3.008 s is 0:03)
+const fmtClock = (sec) => { const v = Math.max(0, Math.floor(Number(sec) || 0)); return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`; };
+function mediaCardsHtml(list) {
+  if (!Array.isArray(list) || !list.length) return '';
+  const shown = list.filter((m) => m?.path && !list.some((o) => o !== m && o.preview === m.path)); // an icon set shows once
+  return `<div class="md-list">${shown.map(mediaCardHtml).join('')}</div>`;
+}
+function mediaCardHtml(m) {
+  const p = String(m.path); const ext = (p.split('.').pop() || '').toUpperCase();
+  const meta = [m.width && m.height ? `${m.width}×${m.height}` : '', m.duration ? fmtClock(mediaLen(m.duration)) : '', ext, fmtBytes(Number(m.size) || 0)].filter(Boolean).join(' · ');
+  const bar = `<div class="md-bar">${ic(MEDIA_ICON[m.kind] || 'file', 'md-ic')}<div class="pf-text"><span class="pf-name notranslate" title="${esc(p)}" data-keep="title data-tip">${esc(m.name || baseName(p))}</span><span class="pf-meta notranslate">${esc(meta)}</span></div><button class="pf-reveal" type="button" data-pf-reveal="${esc(p)}">${ic('folder')}<span>${esc(T('Show in folder'))}</span></button></div>`;
+  const src = esc(m.preview || p);
+  if (m.kind === 'image') return `<div class="md-card md-image"><button class="md-pic" type="button" data-md-view data-md-name="${esc(m.name || baseName(p))}" title="${esc(T('Open'))}"><img alt="" data-md-src="${src}" style="aspect-ratio:${Number(m.width) || 1}/${Number(m.height) || 1}"></button>${bar}</div>`;
+  const controls = `<div class="md-player"><button class="md-btn md-play" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><div class="md-track" data-md-seek>${m.kind === 'audio' ? '<canvas class="md-wave"></canvas>' : '<div class="md-rail"><div class="md-fill"></div></div>'}</div><span class="md-time notranslate">0:00 / ${fmtClock(mediaLen(m.duration))}</span>${m.kind === 'video' ? `<button class="md-btn" type="button" data-md-full title="${esc(T('Full screen'))}">${ic('md-full')}</button>` : ''}</div>`;
+  if (m.kind === 'audio') return `<div class="md-card md-audio"><audio preload="auto" data-md-src="${src}"></audio>${controls}${bar}</div>`;
+  // Full screen is this screen, not the bare video (which brings the browser's own controls): the app's player.
+  const fs = `<div class="mdf-ui"><div class="mdf-top"><span class="mdf-name notranslate">${esc(m.name || baseName(p))}</span></div><button class="mdf-big" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><div class="mdf-bottom"><div class="mdf-seek" data-md-seek><div class="mdf-rail"><div class="mdf-fill"></div></div><div class="mdf-knob"></div></div><div class="mdf-row"><button class="mdf-btn mdf-play" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><button class="mdf-btn" type="button" data-md-mute title="${esc(T('Mute'))}">${ic('md-vol')}</button><div class="mdf-vol" data-md-vol title="${esc(T('Volume'))}"><div class="mdf-vol-rail"><div class="mdf-vol-fill"></div></div><div class="mdf-vol-knob"></div></div><span class="mdf-time notranslate">0:00 / ${fmtClock(mediaLen(m.duration))}</span><span class="mdf-gap"></span><button class="mdf-btn" type="button" data-md-full title="${esc(T('Exit full screen'))}">${ic('md-exitfull')}</button></div></div></div>`;
+  return `<div class="md-card md-video"><div class="md-screen" data-md-toggle><video playsinline preload="auto" data-md-src="${src}" style="aspect-ratio:${Number(m.width) || 16}/${Number(m.height) || 9}"></video>${fs}</div>${controls}${bar}</div>`;
+}
+const mediaBlobs = new Map(); // path -> { url, blob }: its bytes and their object URL (the 60 used last)
+const mediaEls = new Map(); // path -> its <audio>/<video>, moved into the redrawn card so it keeps playing
+const mediaPeaks = new Map(); // path -> the loudness of 400 slices of the sound, for its waveform
+async function mediaUrl(p) {
+  if (mediaBlobs.has(p)) { const b = mediaBlobs.get(p); mediaBlobs.delete(p); mediaBlobs.set(p, b); return b.url; }
+  const r = await fetch('/api/media/file', { method: 'POST', headers: { 'content-type': 'application/json', 'x-comedy': '1' }, body: JSON.stringify({ path: p }) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+  const blob = await r.blob(); const u = URL.createObjectURL(blob);
+  mediaBlobs.set(p, { url: u, blob });
+  while (mediaBlobs.size > 60) { const [k, v] = mediaBlobs.entries().next().value; mediaBlobs.delete(k); if (!mediaEls.get(k)?.isConnected) URL.revokeObjectURL(v.url); }
+  return u;
+}
+function loadMediaCards() {
+  for (const el of document.querySelectorAll('[data-md-src]:not([data-md-on])')) {
+    el.dataset.mdOn = '1';
+    const p = el.dataset.mdSrc;
+    if (el.matches('audio, video')) {
+      const old = mediaEls.get(p);
+      if (old && old !== el && !old.isConnected) { el.replaceWith(old); syncPlayer(old); drawWave(old); continue; }
+      if (!old || !old.isConnected) mediaEls.set(p, el);
+    }
+    mediaUrl(p).then((u) => {
+      el.src = u;
+      if (!el.matches('audio, video')) return;
+      for (const ev of ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'seeked', 'volumechange']) el.addEventListener(ev, () => syncPlayer(el));
+      el.addEventListener('play', () => { const tick = () => { syncPlayer(el); if (!el.paused) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+      if (el.matches('audio')) loadPeaks(p).then(() => drawWave(el)).catch(() => {});
+    }).catch((e) => { const c = el.closest('.md-card'); if (c) { c.classList.add('gone'); c.title = String(e.message || e); } });
+  }
+}
+async function loadPeaks(p) {
+  const blob = mediaBlobs.get(p)?.blob;
+  if (mediaPeaks.has(p) || !blob) return;
+  const ac = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    const buf = await ac.decodeAudioData(await blob.arrayBuffer()); // (the page may not fetch blob: URLs)
+    const n = 400; const peaks = new Float32Array(n); const chs = [...Array(buf.numberOfChannels)].map((_, i) => buf.getChannelData(i));
+    const step = Math.max(1, Math.floor(buf.length / n));
+    for (let i = 0; i < n; i++) { let m = 0; for (const ch of chs) for (let j = i * step, e = Math.min(buf.length, j + step); j < e; j += 4) { const v = Math.abs(ch[j]); if (v > m) m = v; } peaks[i] = m; }
+    mediaPeaks.set(p, peaks);
+  } finally { ac.close().catch(() => {}); }
+}
+// The waveform, drawn on whole screen pixels: bars two pixels wide with a pixel between, played part in the accent.
+function drawWave(el) {
+  const cv = el.closest('.md-card')?.querySelector('.md-wave'); const peaks = mediaPeaks.get(el.dataset.mdSrc);
+  if (!cv || !peaks) return;
+  const dpr = window.devicePixelRatio || 1; const W = Math.round(cv.clientWidth * dpr); const H = Math.round(cv.clientHeight * dpr);
+  if (!W || !H) return;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
+  const cs = getComputedStyle(cv); const on = cs.getPropertyValue('--md-on').trim() || '#ed2553'; const off = cs.getPropertyValue('--md-off').trim() || '#555';
+  const bars = Math.floor((W + 1) / 3); const done = el.duration ? (el.currentTime / el.duration) * bars : 0;
+  const mid = H % 2 ? (H - 1) / 2 : H / 2; const top = Math.max(...peaks) || 1;
+  for (let i = 0; i < bars; i++) {
+    const v = peaks[Math.min(peaks.length - 1, Math.floor((i / bars) * peaks.length))] / top;
+    const half = Math.max(1, Math.round(v * (mid - 1)));
+    g.fillStyle = i < done ? on : off;
+    g.fillRect(i * 3, mid - half, 2, half * 2 + (H % 2));
+  }
+}
+function syncPlayer(el) {
+  const card = el.closest('.md-card'); if (!card) return;
+  const want = el.paused ? 'play' : 'pause';
+  for (const btn of card.querySelectorAll('.md-play, .mdf-play, .mdf-big')) if (btn.dataset.state !== want) { btn.dataset.state = want; btn.innerHTML = ic(`md-${btn.matches('.mdf-big') ? 'play' : want}`); btn.title = T(el.paused ? 'Play' : 'Pause'); }
+  const frac = el.duration ? Math.max(0, Math.min(1, el.currentTime / el.duration)) : 0;
+  for (const fill of card.querySelectorAll('.md-fill, .mdf-fill')) fill.style.width = `${frac * 100}%`;
+  const knob = card.querySelector('.mdf-knob'); if (knob) knob.style.left = `${frac * 100}%`;
+  for (const tm of card.querySelectorAll('.md-time, .mdf-time')) tm.textContent = `${fmtClock(el.currentTime)} / ${fmtClock(mediaLen(el.duration))}`;
+  const quiet = el.muted || el.volume === 0;
+  const mute = card.querySelector('[data-md-mute]');
+  if (mute && mute.dataset.state !== String(quiet)) { mute.dataset.state = String(quiet); mute.innerHTML = ic(quiet ? 'md-mute' : 'md-vol'); mute.title = T(quiet ? 'Unmute' : 'Mute'); }
+  const vf = card.querySelector('.mdf-vol-fill'); const vk = card.querySelector('.mdf-vol-knob'); const vol = quiet ? 0 : el.volume;
+  if (vf) vf.style.width = `${vol * 100}%`; if (vk) vk.style.left = `${vol * 100}%`;
+  card.classList.toggle('playing', !el.paused);
+  if (card.querySelector('.md-screen.mdf-on')) mdfWake(card.querySelector('.md-screen'), false);
+  if (el.matches('audio')) drawWave(el);
+}
+document.addEventListener('click', (e) => {
+  const full = e.target.closest?.('[data-md-full]');
+  if (full) { mdfToggle(full.closest('.md-card')?.querySelector('.md-screen')); return; }
+  const mute = e.target.closest?.('[data-md-mute]');
+  if (mute) { const el = mute.closest('.md-card')?.querySelector('video, audio'); if (el) { el.muted = !(el.muted || el.volume === 0); if (!el.muted && el.volume === 0) el.volume = 1; syncPlayer(el); } return; }
+  if (e.target.closest?.('[data-md-seek], [data-md-vol], .mdf-top, .mdf-bottom') && !e.target.closest?.('.mdf-bottom [data-md-toggle]')) return; // the bars (a drag that ends in a click) and the empty parts of the panels
+  const tg = e.target.closest?.('[data-md-toggle]');
+  if (tg) {
+    const el = tg.closest('.md-card')?.querySelector('audio, video'); if (!el?.src) return;
+    e.preventDefault();
+    if (el.paused) { for (const o of mediaEls.values()) if (o !== el && !o.paused) o.pause(); el.play().catch(() => {}); } else el.pause();
+    return;
+  }
+  const pic = e.target.closest?.('[data-md-view]');
+  if (pic) { const img = pic.querySelector('img'); if (img?.src) openImageViewer({ src: img.src, name: pic.dataset.mdName || '', editable: false, hint: '' /* made by the AI: no message to edit */ }); }
+});
+document.addEventListener('pointerdown', (e) => {
+  const vb = e.target.closest?.('[data-md-vol]');
+  if (vb && e.button === 0) {
+    const el = vb.closest('.md-card')?.querySelector('video, audio'); if (!el) return;
+    const set = (ev) => { const r = vb.getBoundingClientRect(); el.volume = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)); el.muted = el.volume === 0; syncPlayer(el); };
+    set(e); vb.setPointerCapture(e.pointerId);
+    const up = () => { vb.removeEventListener('pointermove', set); vb.removeEventListener('pointerup', up); };
+    vb.addEventListener('pointermove', set); vb.addEventListener('pointerup', up);
+    return;
+  }
+  const tr = e.target.closest?.('[data-md-seek]'); if (!tr || e.button !== 0) return;
+  const el = tr.closest('.md-card')?.querySelector('audio, video'); if (!el || !Number.isFinite(el.duration)) return;
+  const seek = (ev) => { const r = tr.getBoundingClientRect(); el.currentTime = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * el.duration; syncPlayer(el); };
+  seek(e); tr.setPointerCapture(e.pointerId);
+  const up = () => { tr.removeEventListener('pointermove', seek); tr.removeEventListener('pointerup', up); };
+  tr.addEventListener('pointermove', seek); tr.addEventListener('pointerup', up);
+});
+// The full-screen player (a video card's screen in full screen): the app's own controls over the picture. They hide
+// after a few seconds of playing with the mouse still (and the pointer with them), and come back when it moves.
+// Keys: Space or K play and pause, arrows seek 5 s and change the volume, J and L seek 10 s, M mutes, F leaves.
+function mdfToggle(screen) {
+  if (!screen) return;
+  if (document.fullscreenElement === screen) document.exitFullscreen?.().catch(() => {});
+  else screen.requestFullscreen?.().catch(() => {});
+}
+const mdfTimers = new WeakMap(); // screen -> its pending hide timer
+// moved: the mouse moved or a key was pressed (show the controls, hide them again later). From syncPlayer (moved
+// false): paused keeps them shown; playing starts the countdown if none is running.
+function mdfWake(screen, moved = true) {
+  if (!screen) return;
+  const el = screen.querySelector('video');
+  if (!el || el.paused) { clearTimeout(mdfTimers.get(screen)); mdfTimers.delete(screen); screen.classList.remove('mdf-idle'); return; }
+  if (!moved && (mdfTimers.has(screen) || screen.classList.contains('mdf-idle'))) return;
+  clearTimeout(mdfTimers.get(screen));
+  screen.classList.remove('mdf-idle');
+  mdfTimers.set(screen, setTimeout(() => {
+    mdfTimers.delete(screen);
+    if (!el.paused && !screen.querySelector('.mdf-bottom:hover, .mdf-top:hover')) screen.classList.add('mdf-idle');
+  }, 2600));
+}
+document.addEventListener('fullscreenchange', () => {
+  for (const sc of document.querySelectorAll('.md-screen.mdf-on')) if (sc !== document.fullscreenElement) { sc.classList.remove('mdf-on', 'mdf-idle'); clearTimeout(mdfTimers.get(sc)); }
+  const sc = document.fullscreenElement;
+  if (sc?.matches?.('.md-screen')) { sc.classList.add('mdf-on'); const el = sc.querySelector('video'); if (el) syncPlayer(el); mdfWake(sc); }
+});
+document.addEventListener('pointermove', (e) => { const sc = document.fullscreenElement; if (sc?.matches?.('.md-screen.mdf-on') && (e.movementX || e.movementY)) mdfWake(sc); });
+document.addEventListener('keydown', (e) => {
+  const sc = document.fullscreenElement;
+  if (!sc?.matches?.('.md-screen') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const el = sc.querySelector('video'); if (!el) return;
+  const k = e.key.toLowerCase();
+  const seek = (d) => { if (Number.isFinite(el.duration)) el.currentTime = Math.max(0, Math.min(el.duration, el.currentTime + d)); };
+  const vol = (d) => { el.volume = Math.max(0, Math.min(1, Math.round((el.volume + d) * 20) / 20)); el.muted = el.volume === 0; };
+  const acts = { ' ': () => (el.paused ? el.play().catch(() => {}) : el.pause()), k: () => (el.paused ? el.play().catch(() => {}) : el.pause()), arrowleft: () => seek(-5), arrowright: () => seek(5), j: () => seek(-10), l: () => seek(10), arrowup: () => vol(0.1), arrowdown: () => vol(-0.1), m: () => { el.muted = !el.muted; }, f: () => mdfToggle(sc), home: () => seek(-1e9), end: () => seek(1e9) };
+  if (!acts[k]) return;
+  e.preventDefault(); e.stopPropagation();
+  acts[k](); syncPlayer(el); mdfWake(sc);
+}, true);
+document.addEventListener('dblclick', (e) => { const sc = e.target.closest?.('.md-screen'); if (sc && !e.target.closest('.mdf-bottom, .mdf-top, .mdf-big')) mdfToggle(sc); });
 function presentedFilesHtml(files) {
   if (!Array.isArray(files) || !files.length) return '';
   return `<div class="pf-list">${files.map((f) => {
@@ -2521,7 +2696,7 @@ function loadMcpApps() {
   });
 }
 let mcpAppFrame = 0;
-new MutationObserver(() => { if (!mcpAppFrame) mcpAppFrame = requestAnimationFrame(() => { mcpAppFrame = 0; loadMcpApps(); }); }).observe(document.body, { childList: true, subtree: true });
+new MutationObserver(() => { if (!mcpAppFrame) mcpAppFrame = requestAnimationFrame(() => { mcpAppFrame = 0; loadMcpApps(); loadMediaCards(); }); }).observe(document.body, { childList: true, subtree: true });
 async function mcpAppTool(app, name, args) {
   const err = (text) => ({ isError: true, content: [{ type: 'text', text }] });
   const s = state.current;
@@ -2802,7 +2977,7 @@ const TOOL_DEFS = {
   find_tool: { description: 'Find and load a tool you do not have yet: describe what you want to do ("apply a patch to several files", "run a server in the background", "make an installer") or give exact names separated by commas. The matching tools are added for the rest of this chat, and the result shows how to call them.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
   run_e2e: { description: "Run the project's end-to-end tests: plain-language specs in .comedy/tests/<name>.test.md, each step a line like - open /login, - type \"ada@example.com\" into \"Email\", - click \"Sign in\", - see \"Welcome\", - not see \"Error\", - url contains /home, - press Enter, - select \"Red\" in \"Colour\", - check \"I agree\", - wait for \"Done\", - screenshot, - js <expression that must be true>. Header lines: base: http://localhost:PORT, allow: hosts the page may reach (only this PC by default), viewport: 390x844; ## Name starts another test. They run in a headless Chrome or Edge with a throwaway profile; a failed step gives the reason and a screenshot. Start the dev server first (manage_task).", parameters: { type: 'object', properties: { spec: { type: 'string', description: 'One spec (its name, or its file); default: all' }, base: { type: 'string', description: 'Where relative addresses go, when the spec has no base:' }, headed: { type: 'boolean', description: 'Show the browser window' } } } },
   user_browser: { description: "Use the user's own browser (Chrome, Edge, Brave or Vivaldi with the Comedy Harness Bridge extension), where they are signed in. The user is asked before every call. action: tabs (list open tabs), open (url in a new tab), navigate (tab to url), back, read (a tab's text and its numbered elements), click (index from read, or selector, or target_text), type (text into index/selector/target_text; submit: true sends the form), scroll (amount in pixels), screenshot (for a model that can see images), eval (JavaScript in the page; returns its value), close. tab: the tab id (default: the active tab). It never types into password fields: the user signs in.", parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'navigate', 'back', 'read', 'click', 'type', 'scroll', 'screenshot', 'eval', 'close'] }, tab: { type: 'number', description: 'Tab id from tabs or open (default: the active tab)' }, url: { type: 'string' }, index: { type: 'number', description: 'Element number from read' }, selector: { type: 'string', description: 'CSS selector' }, target_text: { type: 'string', description: 'Visible text of the element' }, text: { type: 'string', description: 'What to type' }, submit: { type: 'boolean' }, amount: { type: 'number' }, code: { type: 'string', description: 'JavaScript for eval' }, max: { type: 'number', description: 'Most characters of text for read (default 12000)' } }, required: ['action'] } },
-  screen_capture: { description: "See the screen (desktop app only): a screenshot of the whole screen, for a model that can see images. The user is asked every time. hide_app: true takes Comedy Harness itself out of the picture; display: which screen (0 = the first).", parameters: { type: 'object', properties: { display: { type: 'number', description: 'Which screen (0 = the first)' }, hide_app: { type: 'boolean', description: 'Hide Comedy Harness while taking it' } } } },
+  screen_capture: { description: "See the screen (desktop app only): a screenshot of the whole screen, for a model that can see images. The user is asked every time. Comedy Harness steps aside first (a small window in a corner, left out of the picture), so the picture shows what is behind it; it comes back when your turn ends. display: which screen (0 = the first). To click or type there, use the computer tool.", parameters: { type: 'object', properties: { display: { type: 'number', description: 'Which screen (0 = the first)' } } } },
   run_code: { description: "Code mode: run JavaScript that does many steps in one go by calling the tools, e.g. `const files = await tools.search_files({ pattern: 'TODO' }); for (...) await tools.edit_file({...})`. Tools available: list_dir, read_file, search_files, lsp, find_guide, web_fetch, web_search, write_file, edit_file, multi_edit, apply_patch, notebook_edit, run_command; each returns its text output. A call that would need the user's OK fails inside code (then call that tool directly). The code runs on its own with no file, network or program access except through tools. console.log what you want to see; the last expression (or what you return, in code that uses await) is the result. Names stay between runs in this chat (on globalThis in code with await); reset: true starts fresh. workflow: run a saved workflow (.comedy/workflows/<name>.js) with input; workflow 'list' lists them.", parameters: { type: 'object', properties: { code: { type: 'string', description: 'JavaScript to run' }, workflow: { type: 'string', description: 'A saved workflow to run instead of code ("list" lists them)' }, input: { type: 'object', description: 'The workflow\'s input (it sees it as input)' }, timeout: { type: 'number', description: 'Seconds before it is stopped (default 60, at most 300)' }, reset: { type: 'boolean', description: 'Forget the variables of earlier runs' } } } },
   lsp: { description: "Code intelligence from a language server (TypeScript, JavaScript, Python): action diagnostics (the file's errors and warnings), definition (where a name is defined), references (every place it is used), hover (its type and docs), symbols (a file's outline, or query for a project-wide search), rename_preview (every place a rename would change; you then make the edits). Point at the name with symbol, or with line and column.", parameters: { type: 'object', properties: { action: { type: 'string', enum: ['diagnostics', 'definition', 'references', 'hover', 'symbols', 'rename_preview'] }, path: { type: 'string', description: 'The file' }, symbol: { type: 'string', description: 'The name to look up (its first place in the file)' }, line: { type: 'number' }, column: { type: 'number' }, query: { type: 'string', description: 'symbols without path: search the project' }, new_name: { type: 'string', description: 'rename_preview: the new name' } }, required: ['action'] } },
   find_guide: { description: 'Load a step-by-step guide (playbook) when your task needs one: give its name or words for the task ("good ui", "installer", "big project", "git"). Returns the guide, or the closest guides to choose from.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
@@ -2923,7 +3098,7 @@ function toolCatalog(s, model, skip, light, notes) {
   const web = webOn() ? WEB_TOOLS : [];
   // Obsidian note tools only for a message about notes (run.noteTurn), and never for local models: the harness does those steps (autoNotes).
   const noteNames = notes && model.provider !== 'ollama' && s.mode !== 'plan' ? [...NOTE_READ, ...NOTE_WRITE] : notes && s.mode === 'plan' && model.provider !== 'ollama' ? NOTE_READ : [];
-  let names = s.mode === 'chat' ? [...web, 'search_chats', 'remember', ...STUDIO_READ, ...STUDIO_MAKE, ...(chatHasImages(s) ? VISION_TOOLS : []), 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification']
+  let names = s.mode === 'chat' ? [...web, 'search_chats', 'remember', ...STUDIO_READ, ...STUDIO_MAKE, ...(chatHasImages(s) ? VISION_TOOLS : []), 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'create_image', 'create_sound', 'create_video']
     : s.mode === 'plan'
       ? ['list_dir', 'read_file', 'search_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', ...web, 'search_chats', ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
       : ['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'run_code', 'run_e2e', ...(window.comedyDesktop ? ['screen_capture'] : []), ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', ...STUDIO_READ, ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
@@ -3001,11 +3176,12 @@ const TOOL_HINTS = {
   package_app: 'update.bat + installer', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide',
   schedule_task: 'recurring automation', web_interact: 'click and fill web pages', search_chats: 'earlier chats', remember: 'save a memory',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', detect_palette: 'colors in an image', read_image_text: 'text in an image', look_at_image: 'see an image: built-in vision',
+  computer: "use the user's Windows computer: screenshot, click, type, keys, windows; zoom and measure to check UI", create_image: 'make a picture, logo or app icon (.ico) from SVG or HTML', create_sound: 'make a sound effect, alarm or song as .wav, or a sound module for an app', create_video: 'make an animation or video (mp4, webm, gif) with a soundtrack',
   create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', manage_mcp: 'add or connect MCP servers', user_browser: "the user's own signed-in browser (tabs, read, click, type)", run_e2e: 'end-to-end tests of a web app (plain-language specs)', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', screen_capture: 'see the screen (asks first)',
   github_prs: 'GitHub PRs (list, get, create, merge, auto-merge, review, inline comments, resolve)', github_issues: 'GitHub issues (list, get, create, update, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch PR checks/reviews with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
   manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts, add_dir',
   preview_list: 'list dev servers & launch.json configs', preview_start: 'start local dev server & open Browser tab', preview_stop: 'stop preview server', preview_logs: 'dev server stdout/stderr logs', preview_inspect: 'inspect DOM element & computed styles', preview_resize: 'emulate mobile/tablet/desktop viewport', preview_snapshot: 'accessibility tree of preview', preview_screenshot: 'screenshot of preview', preview_console_logs: 'browser console logs', preview_network: 'browser network requests', preview_click: 'click in preview', preview_fill: 'fill input in preview', preview_eval: 'run JS in preview',
-  read_clipboard: 'read system clipboard', write_clipboard: 'copy to clipboard', list_windows: 'list open desktop windows', open_application: 'open file/app/URL', present_files: 'show clickable files in chat', push_notification: 'desktop notification', mcp_resources: 'list/read MCP server resources',
+  read_clipboard: 'read system clipboard', write_clipboard: 'copy to clipboard', list_windows: 'list open desktop windows', open_application: 'open an app by name (one already open comes to the front), a file or a URL', present_files: 'show clickable files in chat', push_notification: 'desktop notification', mcp_resources: 'list/read MCP server resources',
   cron_create: 'recurring session loop (/loop)', cron_list: 'list active session loops', cron_delete: 'stop a session loop', list_agents: 'list running helpers & background agents', enter_plan_mode: 'switch to read-only Plan mode', exit_plan_mode: 'submit plan & leave Plan mode',
 };
 // One line of guidance for each extra tool that is loaded (OpenCode adds guidance only for the tools offered).
@@ -3022,6 +3198,8 @@ const TOOL_GUIDE = {
   batch_tools: '- batch_tools runs several reads (list_dir, read_file, search_files, web_fetch) at once.',
   remember: '- remember saves a lasting fact about the user (only what they said about themselves).',
   look_at_image: '- look_at_image is Comedy Harness\'s pixel-exact vision tool: measures exact dimensions, hex/RGB colours, WCAG contrast, layout/margins/centering, tables, OCR text with boxes, and visual diffs (and colour map + ASCII for models without vision). Zoom in with region ("x,y,width,height", "x 300-400, y 200-228", "top half", "top 20%"), auto-zoom to text with find_text, sample exact colours with points ("x,y"), inspect UI padding with show "layout", or diff two images with compare / show "diff".',
+  open_application: '- open_application opens an app by the name the Start menu shows ("Discord", "Spotify", "Calculator"), a file or a web address. It needs no project folder. An app that is already open comes to the front; if_running "restart" closes and reopens it, "new" opens another window. To work in the app afterwards (type, click, read it), use the computer tool, screenshot first.',
+  computer: '- computer works on the user\'s Windows desktop and needs no project folder: open_app with text "Discord" opens the app or brings it to the front and shows the screen, then click/type/key. Take a screenshot when you need to look.',
   manage_mcp: '- manage_mcp sets up MCP servers yourself: list, add (just the URL from the server\'s README, or its command line; a name is optional), connect (a url adds a server that is not there yet), remove. A server that signs in with OAuth opens the user\'s browser automatically. Ask the user only for what needs a person (a key, a CAPTCHA).',
 };
 const loadedGuidance = (tools) => Object.entries(TOOL_GUIDE).filter(([n]) => tools.some((t) => t.function.name === n)).map(([, g]) => g);
@@ -3426,7 +3604,7 @@ function downloadRule(s, lean) {
 // Where the agent works. A chat in No project has no folder at all, and the model is told so plainly (small models
 // otherwise invent one, or use the home folder).
 function folderLine(s, proj) {
-  if (s.noFolder) return 'No working folder: this chat is in No project, so there are no project files. Answer, search the web and use the tools that need no folder. A file the user names by its full path (C:\\...) can be read or written (the user is asked first). Commands and building apps need a folder: if the task needs one, tell the user to pick a folder in the folder menu instead of trying.';
+  if (s.noFolder) return 'No working folder: this chat is in No project, so there are no project files. Answer, search the web and use the tools that need no folder. A file the user names by its full path (C:\\...) can be read or written (the user is asked first). Commands and building apps need a folder: if the task needs one, tell the user to pick a folder in the folder menu instead of trying. Opening apps, files and websites (open_application) and using the computer (computer) need no folder: do those.';
   if (s.newProject && normWs(s.newProject.path) === normWs(s.workspace)) return `Working folder: ${s.workspace} (a new folder Comedy Harness made for this project, named "${s.newProject.name}"). When the project is done, tell the user its full path.`;
   return `Working folder: ${s.workspace}${proj ? ` (Project: ${proj.name})` : ''}.`;
 }
@@ -3497,17 +3675,29 @@ async function autoGuides(s, run) {
   const matches = r?.matches || [];
   turnGuides.set(s.id, matches.filter((x) => x.explicit || x.score >= 6).map((x) => x.name));
   const load = matches.find((x) => x.explicit && !skillsUsedIn(s).has(x.name));
-  if (!load) return;
-  const tc = { id: uid(), name: 'find_guide', args: { query: load.name } };
+  if (load) await loadGuideNow(s, run, load.name, true);
+}
+// A picture or a video asked for: its craft guide (skills/picture-craft, skills/video-craft) comes loaded once per
+// chat, before the model starts, so even a small model draws like it has done it before. Also in light turns.
+async function autoCraftGuide(s, run) {
+  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
+  const text = lastUser ? userWords(lastUser) : '';
+  if (!text.trim() || text.length > 4000) return;
+  for (const guide of craftGuidesFor(text, intentText(text))) if (!skillsUsedIn(s).has(guide)) await loadGuideNow(s, run, guide, false);
+}
+// The harness reads a guide for the AI: a find_guide call of its own, shown in the chat like the AI's. named: the user
+// named it (its model and thinking level apply too); otherwise a guide that is not there (turned off) is skipped.
+async function loadGuideNow(s, run, name, named) {
+  const tc = { id: uid(), name: 'find_guide', args: { query: name } };
+  let r = null; let out = '';
+  try { r = await api('/api/tools/find_guide', { method: 'POST', body: JSON.stringify({ args: tc.args, workspace: s.workspace, sessionId: s.id, preset: permOf(s) }), signal: run.ac.signal }); } catch (e) { if (e.name === 'AbortError') throw e; out = `Error: ${e.message}`; }
+  if (!named && !r?.meta?.skill) return;
   const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), auto: true };
   s.messages.push(asst);
   if (state.current?.id === s.id) appendMessageEl(s, asst);
-  let out = '';
-  try {
-    let r = await api('/api/tools/find_guide', { method: 'POST', body: JSON.stringify({ args: tc.args, workspace: s.workspace, sessionId: s.id, preset: permOf(s) }), signal: run.ac.signal });
-    if (r.meta?.skill) r = await useSkill(s, run, asst, r, true); // named by the user: its model and thinking level too
-    out = String(r.output || '');
-  } catch (e) { if (e.name === 'AbortError') throw e; out = `Error: ${e.message}`; }
+  if (r) {
+    try { if (r.meta?.skill) r = await useSkill(s, run, asst, r, named); out = String(r.output || ''); } catch (e) { if (e.name === 'AbortError') throw e; out = `Error: ${e.message}`; }
+  }
   s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'find_guide', content: out, ok: !/^Error:/.test(out), ts: Date.now() });
   scheduleUpdate(s, asst); touch(s);
 }
@@ -3567,7 +3757,7 @@ ${CRAFT}`);
   const hasCompanionSight = hasNativeVision && (s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sightCompanion || a.sight)) || s.messages.some((m) => m.shotSight));
   if (hasBlindSight) p.push(visionRule({ native: false })); // hidden plugin: built-in vision (public/plugins/vision.js)
   else if (hasCompanionSight) p.push(visionRule({ native: true })); // secret double-source pixel measurements for vision models
-  if (!tools.some((t) => STUDIO_MAKE.includes(t.function.name) || ['write_file', 'create_artifact', 'note_create'].includes(t.function.name)) && !turnMadeFile(s)) p.push(NO_FILES_RULE);
+  if (!tools.some((t) => STUDIO_MAKE.includes(t.function.name) || ['write_file', 'create_artifact', 'note_create', 'create_image', 'create_sound', 'create_video'].includes(t.function.name)) && !turnMadeFile(s)) p.push(NO_FILES_RULE);
   // The short prompt keeps only what a tool-using turn needs; the guides come back when the message calls for them
   // (a tone tag, a pun or a joke). The hidden plugins' notes still go next to each message that has one.
   const heard = lastUser && !s.subagent ? hiddenRead(s, lastUser) : null;
@@ -4039,6 +4229,7 @@ async function runTurn(s) {
     }
     // Skills the message is about: a named one is loaded now, a matching one is pointed to (autoGuides).
     if (!run.final && !quiet && !run.light && s.mode !== 'chat' && hasCap(model, 'tools')) await autoGuides(s, run);
+    if (!run.final && !quiet && s.mode !== 'chat' && hasCap(model, 'tools')) await autoCraftGuide(s, run); // a picture or a video: how to make it look good
     if (run.skillModel && hasCap(run.skillModel, 'tools')) model = run.skillModel; // a guide the user named asks for its own model
     // run.final: the harness already answered (a roll, a sum, a built file, a question back to the user); no model pass needed.
     for (let step = 0; step < 50 && !run.final; step++) {
@@ -4249,7 +4440,7 @@ async function runTurn(s) {
               ? `${result.output}${shotVisionText(result.shotSight, { native: false, source: tc.name })}`
               : `${result.output}\n\n(This model cannot see images: answer from the page text above.)`;
         }
-        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}) });
+        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
       };
       for (let i = 0; i < calls.length; i++) {
         if (run.ac.signal.aborted) break;
@@ -4296,6 +4487,7 @@ async function runTurn(s) {
     if (!run.ac.signal.aborted && !s.subagent && !run.stopHookRan) runHooksFor(s, 'Stop', { last_message: String([...s.messages].reverse().find((x) => x.role === 'assistant' && x.content)?.content || '').slice(0, 20000) }); // (not waited for)
     if (run.thinkSet) { if (run.thinkBefore === undefined) delete s.think; else s.think = run.thinkBefore; } // a guide's thinking level was for this turn
     state.running.delete(s.id);
+    if (!s.subagent && computerTouched) api('/api/computer/release', { method: 'POST', body: JSON.stringify({ sessionId: s.id }) }).catch(() => {}); // the bar goes, Comedy Harness comes back
     touch(s, true);
     if (state.current?.id === s.id) renderMessages();
     updateComposer(); renderSidebar(); renderTokenMeter();
@@ -4492,7 +4684,9 @@ function turnFor(s) {
   // chat + id: the server keeps a copy of each file before the AI changes it, by chat and message (rewind).
   return { ...turnFlags(lastUser ? userWords(lastUser) : ''), created, ...(s.noCheckpoints ? {} : { chat: real.id, id: lastUser?.id }) };
 }
+let computerTouched = false; // a model used the computer: turns end by giving the screen back (helpers use their chat's)
 async function executeTool(s, tc, run, asst) {
+  if (tc.name === 'computer' || tc.name === 'screen_capture') computerTouched = true;
   const prev = run.tool;
   run.tool = tc;
   scheduleUpdate(s, asst);
@@ -4766,7 +4960,7 @@ async function executeToolInner(s, tc, run, asst) {
   }
   if (STUDIO_TOOLS.has(tc.name) && !(s.mode === 'plan' && !READ_TOOLS.has(tc.name))) return runStudioTool(s, tc, run, asst);
   if (NOTE_TOOLS.has(tc.name) && !(s.mode === 'plan' && NOTE_WRITE.includes(tc.name))) return runNoteTool(s, tc, run, asst);
-  if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && !['read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification'].includes(tc.name))
+  if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && !['read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'create_image', 'create_sound', 'create_video'].includes(tc.name))
     || (WEB_TOOLS.includes(tc.name) && !webOn())) return { ok: false, output: `Error: tool ${tc.name} is not available${WEB_TOOLS.includes(tc.name) && !webOn() ? ' (web search is turned off)' : ` in ${s.mode} mode`}.` };
   // A web server started only to look at a plain page (npx http-server, python -m http.server…) is not needed: the
   // folder is served already. The command is not run (so nothing downloads and no one is asked); the model gets the
@@ -5491,6 +5685,9 @@ function waitFor(s, tc, run, asst) {
     run.pending.set(tc.id, done);
     run.ac.signal.addEventListener('abort', onAbort);
     scheduleUpdate(s, asst);
+    // Comedy Harness is a small corner window while the AI uses the computer: the server keeps it in view for the
+    // answer, and the user's mouse meanwhile is not a take-over.
+    if (computerTouched) api('/api/computer/surface', { method: 'POST', body: JSON.stringify({ sessionId: (s.subagent ? chatOf(s.id) || s : s).id }) }).catch(() => {});
     if (document.hidden) document.title = `${T('(!) Needs your OK')} · Comedy Harness`;
     notify('ok', s, tc.name === 'ask_user' ? String(tc.args?.question || '') : T('Waiting for your OK: {0}', tc.name));
   });
@@ -8664,15 +8861,17 @@ async function openAutomations(edit) {
 
 // ------------------------------------------------------------------ teamwork: helper agents
 // ---- teamwork review (see runTurn)
-const WRITE_TOOLS = ['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'notebook_edit', 'package_app'];
+const WRITE_TOOLS = ['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'notebook_edit', 'package_app', 'create_image', 'create_sound', 'create_video'];
 // Files the agent (or its helpers) created or changed since the user's latest message.
 function changedThisTurn(s) {
   const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
   const done = new Set(s.messages.slice(lastUser + 1).filter((m) => m.role === 'tool' && m.ok !== false).map((m) => m.toolCallId));
+  const saved = new Map(s.messages.slice(lastUser + 1).filter((m) => m.role === 'tool' && m.media?.length).map((m) => [m.toolCallId, m.media.map((x) => x.path)])); // pictures, sounds, videos
   const files = new Set();
   for (const m of s.messages.slice(lastUser + 1)) {
     for (const tc of m.toolCalls || []) {
-      if (WRITE_TOOLS.includes(tc.name) && done.has(tc.id)) files.add(String(tc.args?.path || tc.args?.file || (tc.name === 'package_app' ? `${tc.args?.folder || '.'}/update.bat` : '')).trim() || '(a patch)');
+      if (saved.has(tc.id)) for (const f of saved.get(tc.id)) files.add(String(f));
+      else if (WRITE_TOOLS.includes(tc.name) && done.has(tc.id)) files.add(String(tc.args?.path || tc.args?.file || (tc.name === 'package_app' ? `${tc.args?.folder || '.'}/update.bat` : '')).trim() || '(a patch)');
       if (!tc.isolated) for (const c of tc.subCalls || []) if (WRITE_TOOLS.includes(c.name) && c.ok !== false && c.done) files.add(String(c.preview || '').trim() || '(a file)'); // (a helper in its own Git copy changed its branch, not this folder)
     }
   }
@@ -9061,7 +9260,7 @@ function shipNudge(s, gap) {
   s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'list_dir', content: `${(st.files || []).join('\n') || '(empty)'}\n\n${note}`, ok: true, ts: Date.now() });
   scheduleUpdate(s, asst); touch(s);
 }
-const teamReviewWanted = (s, model) => ['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.automation && hasCap(model, 'tools') && changedThisTurn(s).length > 0;
+const teamReviewWanted = (s, model) => ['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.automation && hasCap(model, 'tools') && changedThisTurn(s).some((f) => !/\.(png|jpe?g|webp|gif|ico|wav|mp3|ogg|mp4|webm)$/i.test(f)); // (pictures and sounds alone: nothing for a code review to read)
 async function teamReview(s, run) {
   const files = changedThisTurn(s);
   const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');

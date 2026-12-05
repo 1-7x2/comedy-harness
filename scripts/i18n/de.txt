@@ -2494,3 +2494,39 @@
 2504	braucht einen Download
 2505	die Quelle ist nicht mehr da
 2506	ohne Quelle installiert
+2507	Abspielen
+2508	Pause
+2509	Vollbild
+2510	Fortsetzen
+2511	Übernehmen
+2512	Pausiert
+2513	Comedy Harness bedient deinen Computer
+2514	Du hast die Kontrolle
+2515	Die KI braucht deine Hilfe
+2516	Die KI wartet. Klicke auf Fortsetzen, wenn du so weit bist.
+2517	Die KI wartet. Klicke auf Fertig, um die Kontrolle zurückzugeben.
+2518	Wartet auf dein OK in Comedy Harness
+2519	Klickt
+2520	Doppelklickt
+2521	Dreifachklickt
+2522	Rechtsklickt
+2523	Bewegt die Maus
+2524	Zieht
+2525	Scrollt
+2526	Tippt
+2527	Drückt Tasten
+2528	Sieht sich den Bildschirm an
+2529	Sieht genauer hin
+2530	Misst
+2531	Durchsucht den Bildschirm
+2532	Liest das Fenster
+2533	Bedient ein Steuerelement
+2534	Sieht sich die Fenster an
+2535	Wechselt das Fenster
+2536	Ordnet ein Fenster an
+2537	Sieht sich die Bildschirme an
+2538	Öffnet eine App
+2539	Vollbild beenden
+2540	Stumm
+2541	Ton an
+2542	Lautstärke

@@ -9,6 +9,7 @@
 import { app, BrowserWindow, Tray, Menu, globalShortcut, Notification, nativeImage, desktopCapturer, protocol, shell, screen } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
+import { createDock } from './dock.js';
 
 export const DESKTOP_DEFAULTS = { tray: true, closeToTray: false, hotkey: 'Ctrl+Alt+Space', openAtLogin: false, links: true, updateFeed: '' };
 // Before the app is ready: the scheme for artifacts and tool pages.
@@ -182,6 +183,10 @@ export function setupDesktop({ here, base, server, makeWindow, mainWindow, appWi
       return { image: img.toDataURL(), width: img.getSize().width, height: img.getSize().height, displays: all.length };
     } finally { for (const w of hidden) w.showInactive(); }
   };
+
+  // ---- the corner window while the AI uses the computer (electron/dock.js; server.js hands it to lib/computer)
+  const hwndOf = (w) => { try { const b = w.getNativeWindowHandle(); return Number(b.length >= 8 ? b.readBigUInt64LE(0) : b.readUInt32LE(0)); } catch { return 0; } };
+  global.electronDock = createDock({ screen, windows: () => [...appWindows], hwndOf, canDock: (w) => w !== quick });
 
   // ---- the settings, applied now and whenever the page saves them
   const apply = () => { applyTray(); const warn = applyHotkey(); applyLogin(); applyLinks(); return warn; };

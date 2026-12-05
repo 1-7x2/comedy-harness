@@ -125,6 +125,14 @@ export function repairToolCall(tc, defs, later = []) {
     const to = ARG_ALIASES[k] || ARG_ALIASES[snake(k)] || (props[snake(k)] ? snake(k) : null);
     if (to && props[to] && args[to] === undefined) { args[to] = args[k]; delete args[k]; }
   }
+  // One required argument missing, and exactly one argument the tool does not know, holding text: that is it
+  // (gemma4:e4b called open_application with {"app_name": "Discord"} and was told it "needs target").
+  const req = def.parameters?.required || [];
+  const unknown = Object.keys(args).filter((k) => !props[k]);
+  const lacking = req.filter((k) => args[k] === undefined || args[k] === null || args[k] === '');
+  if (lacking.length === 1 && unknown.length === 1 && props[lacking[0]]?.type === 'string' && ['string', 'number'].includes(typeof args[unknown[0]])) {
+    args[lacking[0]] = args[unknown[0]]; delete args[unknown[0]];
+  }
   for (const [k, spec] of Object.entries(props)) {
     const v = args[k];
     if (v === undefined || v === null) continue;
@@ -256,6 +264,13 @@ export function repairJsonText(src) {
   return out;
 }
 
+// Desktop apps people name. With a verb that opens one ("open my Discord", "launch Spotify") they load
+// open_application; with something to do in it ("…and write test", "type hello in Notepad") the computer tool too.
+const APP_NAMES = 'discord|spotify|steam|whats ?app|telegram|slack|teams|microsoft teams|zoom|skype|signal|messenger|notepad|paint|calculator|calc|settings|control panel|task manager|file explorer|explorer|chrome|google chrome|edge|microsoft edge|firefox|brave|opera|word|excel|powerpoint|outlook|onenote|obs|obs studio|vlc|photoshop|blender|unity|vs ?code|visual studio( code)?|windows terminal|command prompt|epic games|roblox|minecraft|notion|obsidian|figma|canva|audacity|gimp|krita|snipping tool|camera|photos|microsoft store|xbox|itunes|netflix|bluestacks|wechat|viber|thunderbird|libreoffice|premiere|davinci resolve|capcut|clipchamp';
+const OPEN_VERB = '(?:open|launch|start|start up|run|fire up|bring up|switch to|go to|restart|reopen|re-open)';
+export const OPEN_APP = new RegExp(`\\b${OPEN_VERB}\\s+(?:up\\s+)?(?:(?:my|the)\\s+)?(?:(?:${APP_NAMES})\\b|(?!(?:files?|folders?|projects?|repo|code|tests?|server|script|terminal|command|build|app|website|site|page|link|url|pr|issue|branch|notes?|vault|tab|window)\\b)[\\w.-]+\\s+(?:app|application|program)\\b)|\\bopen\\s+(?:up\\s+)?my\\s+(?!(?:files?|folders?|projects?|repo|code|notes?|vault|tests?|pr|branch)\\b)[\\w.-]{3,}`, 'i');
+export const APP_WORK = new RegExp(`(?:${OPEN_APP.source})[^.!?\\n]{0,80}\\b(?:and|then|to)\\b[^.!?\\n]{0,60}\\b(?:write|type|send|message|text|post|reply|click|press|play|pause|skip|search|join|call|select|scroll|draw|fill|enter|log ?in|sign ?in|chat|tell|say|record|stream|watch|listen|change|turn|set)\\b|\\b(?:close|quit|exit|minimi[sz]e|maximi[sz]e)\\s+(?:my\\s+|the\\s+)?(?:${APP_NAMES})\\b|\\b(?:write|type|send|post|message|play|search|draw)\\b[^.!?\\n]{0,60}\\b(?:in|on|into|with)\\s+(?:my\\s+|the\\s+)?(?:${APP_NAMES})\\b`, 'i');
+
 // A message that asks to see a page: a screenshot, or what a page or site looks like (a few languages).
 export const SHOT_WORDS = /(?<![\p{L}\p{N}])(screen ?shots?|screen ?caps?|screen ?grabs?|snapshots? of|capture (it|this|that|the (page|site|website|screen))|take a (picture|photo|pic) of|what (does )?(it|this|that|the (page|site|website)) looks? like|how (it|the (page|site|website)) looks?|tangkapan layar|ss-?in|ss (web|page|halaman|situs)|captura de pantalla|bildschirmfoto|capture d['’]écran|スクリーンショット|截图)(?![\p{L}\p{N}])/iu;
 // A message that says MCP (Model Context Protocol).
@@ -269,6 +284,8 @@ export const REA_WORDS = /\b(rea|reverse[- ]?engineer\w*|decompil\w*|disassembl\
 // Tools the user's own words clearly call for, loaded before the model starts (app and CLI), since small models seldom
 // go looking: gemma4:e4b ran "start this as a background task" with run_command and sat on it for 120 s instead of
 // finding manage_task. Everything else stays one find_tool away.
+// "draw me a dragon", "paint a sunset": a picture asked for without naming one (not "draw a diagram", "draw attention").
+export const DRAW_WORDS = /\b(draw|paint|sketch|illustrate)\s+(me\s+|us\s+)?(an?\s+|the\s+|some\s+|my\s+)?(?!(diagram|chart|graph|flowchart|table|line|border|box|attention|conclusion|blood|card|lot|straw|breath|near|back|up|out|on|from|upon)s?\b)[a-z]{3,}/i;
 export const TOOL_TRIGGERS = [
   ['manage_task', /\b(background (task|process|job)s?|in the background|long[- ]running|keep (it|them) running|watch mode|daemon)\b/i],
   ['apply_patch', /\b(patch|unified diff|\.diff|\.patch)\b/i],
@@ -291,10 +308,22 @@ export const TOOL_TRIGGERS = [
   ['read_clipboard', /\b(clipboard|what I copied|paste from clipboard)\b/i],
   ['write_clipboard', /\b(copy (this |that |it )?to (my )?clipboard|put on clipboard)\b/i],
   ['list_windows', /\b(open windows|running windows|list windows)\b/i],
+  ['open_application', OPEN_APP],
+  ['computer', APP_WORK],
+  // Computer use and the media tools (lib/computer, lib/media): small models rarely think of them on their own.
+  ['computer', /\b(computer use|use my (computer|pc|laptop|mouse|keyboard)|control my (computer|pc|laptop|mouse)|on my (screen|desktop|pc|computer|laptop)|(look at|check|see) my screen|what'?s on my screen|click (on )?(the )?(start menu|taskbar|desktop))\b/i],
+  ['create_image', /\b(logo|app icon|favicon|\.ico|icon (set|pack|for)|(make|create|generate|draw|design|render) (me )?(an? |the |some )?([a-z]+ )?(image|picture|logo|icon|banner|poster|wallpaper|thumbnail|illustration|sticker)(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
+  ['create_image', DRAW_WORDS],
+  ['create_sound', /\b(sound effects?|sfx|gunshot|beep|alarm sound|timer sound|chime|jingle|soundtrack|background music|(make|create|compose|generate|write) (me )?(an? |the |some )?([a-z]+ )?(sound|music|song|melody|tune|beat|audio|ringtone)(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
+  ['create_video', /\b(animated gif|\.mp4|\.webm|video with (sound|music)|(make|create|render|generate|animate) (me )?(an? |the |some )?([a-z]+ )?(video|animation|gif|mp4|clip|intro|outro|trailer)(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
   ['cron_create', /\b(\/loop|every \d+\s*(s|sec|m|min|h|hr)|keep checking every|recurring loop)\b/i],
   // REA (Reverse Engineer Anything): its documentation search and the usual first steps for an app or a file.
   ...['rea_search_guidance', 'rea_inspect_desktop_application', 'rea_open_binary', 'rea_analyze_javascript_application'].map((n) => [n, REA_WORDS]),
 ];
+
+// A picture or a video asked for: the guides that teach how to make it look good (skills/picture-craft, skills/video-craft).
+export const CRAFT_GUIDES = [['create_image', 'picture-craft'], ['create_video', 'video-craft']];
+export const craftGuidesFor = (...texts) => CRAFT_GUIDES.filter(([tool]) => TOOL_TRIGGERS.some(([n, re]) => n === tool && texts.some((x) => x && re.test(x)))).map(([, g]) => g);
 
 // ---------------------------------------------------------------- REA tools
 // REA's tools as Comedy Harness offers them: rea_<name>, with descriptions and parameter notes shortened so a few
