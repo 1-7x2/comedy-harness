@@ -1,0 +1,71 @@
+# Builds the Comedy Harness desktop app for Windows, Linux and macOS, and attaches the
+# archives to a GitHub release when a tag like v1.0.0 is pushed.
+#   Windows  Comedy Harness-win32-x64.zip    portable app
+#   Linux    Comedy Harness-linux-x64.zip    portable app
+#   macOS    Comedy Harness-darwin-x64.zip and Comedy Harness-darwin-arm64.zip
+name: Build setups
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run package
+      - name: Zip the app
+        run: Compress-Archive -Path "dist/Comedy Harness-win32-x64/*" -DestinationPath "dist/Comedy Harness-win32-x64.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: Comedy-Harness-windows, path: "dist/Comedy Harness-win32-x64.zip" }
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run package:linux
+      - name: Zip the app
+        run: cd dist && zip -r "Comedy Harness-linux-x64.zip" "Comedy Harness-linux-x64"
+      - uses: actions/upload-artifact@v4
+        with: { name: Comedy-Harness-linux, path: "dist/Comedy Harness-linux-x64.zip" }
+
+  macos:
+    # Intel image on purpose: the arm64 pool queues for a long time, and this one cross-builds both slices.
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run package:mac
+      - name: Zip the apps
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent "dist/Comedy Harness-darwin-x64/Comedy Harness.app" "dist/Comedy Harness-darwin-x64.zip"
+          ditto -c -k --sequesterRsrc --keepParent "dist/Comedy Harness-darwin-arm64/Comedy Harness.app" "dist/Comedy Harness-darwin-arm64.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: Comedy-Harness-macos, path: "dist/*.zip" }
+
+  release:
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: setups, merge-multiple: true }
+      - name: Check the setups are all there
+        run: |
+          test -n "$(find setups -type f -print -quit)"
+          find setups -type f -printf '%P (%s bytes)\n' | sort
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with: { files: setups/**/* }
