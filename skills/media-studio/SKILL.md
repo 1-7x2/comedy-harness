@@ -20,6 +20,8 @@ Without `path`, files go in `media/images`, `media/icons`, `media/sounds` or `me
 
 ## Pictures and icons (create_image)
 
+**Illustrations, scenes, characters, posters:** load `picture-craft` (find_guide) first. It covers the plan, palette, one light, layers from back to front, shading, detail and text, with a worked example. The rules below are for icons and logos.
+
 - **SVG first** for icons and logos: sharp at every size, small, easy to change. Give a whole document with a `viewBox`, like `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">…</svg>`.
 - **HTML + CSS** for anything with text layout, gradients, shadows or a chart (`libs: ["chart"]` for Chart.js, `["mermaid"]` for diagrams, `["katex"]` for maths).
 - **App icon:** `icon: true` (or a `path` ending in `.ico`) saves every size from 16 to 256 px plus the 256 px PNG. Electron and Tauri take `build/icon.ico`; a web app takes a 32 px PNG favicon plus a 180 px `apple-touch-icon`.
@@ -133,6 +135,8 @@ Shape any instrument: `{instrument: {preset: "violin", brightness: 0.4, body_siz
 **Check the sound.** Read the description (length, loudness, where the energy is) and look at the picture: a gunshot is a sharp spike with a short tail, a timer is evenly spaced blocks, music shows the beat. Clipping, silence at the end or a missing layer show up there.
 
 ## Videos (create_video)
+
+**To make it look good,** load `video-craft` (find_guide) first. It covers beats and timing, easing, motion that feels physical, depth and camera, text, endings and sound on the beat, with a worked example. Below is how the tool works.
 
 **A canvas scene** is the most reliable: `draw(ctx, t, info)` paints one frame at `t` seconds. Draw everything every frame, starting with the background.
 

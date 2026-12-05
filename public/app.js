@@ -12,7 +12,7 @@ import { userRules, plainFacts, logEntry, replyGist, loggable } from '/projectno
 import { NOTE_TOOLS, NOTE_READ, NOTE_WRITE, NOTE_TOOL_DEFS, NOTE_GUIDE, noteIntent, noteTopic, messagePath, notePrompt, appendPrompt, noteReply, NOTE_WORKING, NOTE_ERRORS, NOTE_ASK, EXISTS_CHOICES, existsChoice, asksForNote, vaultLabels } from '/notes.js';
 import { solveAll } from '/calc.js';
 import { fixNames, RECALL_HINT, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, needsFacts, factQuery, FACTS_RULE, NO_RESULTS_RULE, unsupportedNames, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } from '/textrules.js';
-import { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, parseLooseJson, signature, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
+import { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
 import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN } from '/integrity.js';
 import { taskGoal, crumb, doneSoFar, anchorNote, failed as resultFailed, stallReason, NUDGE, renamesIn, unfinishedNote, cleanEcho, ECHO_RE } from '/steer.js';
 import { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, weakModel, brainRule, exactFacts, bugSweepNote } from '/plugins/index.js';
@@ -2977,7 +2977,7 @@ const TOOL_DEFS = {
   find_tool: { description: 'Find and load a tool you do not have yet: describe what you want to do ("apply a patch to several files", "run a server in the background", "make an installer") or give exact names separated by commas. The matching tools are added for the rest of this chat, and the result shows how to call them.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
   run_e2e: { description: "Run the project's end-to-end tests: plain-language specs in .comedy/tests/<name>.test.md, each step a line like - open /login, - type \"ada@example.com\" into \"Email\", - click \"Sign in\", - see \"Welcome\", - not see \"Error\", - url contains /home, - press Enter, - select \"Red\" in \"Colour\", - check \"I agree\", - wait for \"Done\", - screenshot, - js <expression that must be true>. Header lines: base: http://localhost:PORT, allow: hosts the page may reach (only this PC by default), viewport: 390x844; ## Name starts another test. They run in a headless Chrome or Edge with a throwaway profile; a failed step gives the reason and a screenshot. Start the dev server first (manage_task).", parameters: { type: 'object', properties: { spec: { type: 'string', description: 'One spec (its name, or its file); default: all' }, base: { type: 'string', description: 'Where relative addresses go, when the spec has no base:' }, headed: { type: 'boolean', description: 'Show the browser window' } } } },
   user_browser: { description: "Use the user's own browser (Chrome, Edge, Brave or Vivaldi with the Comedy Harness Bridge extension), where they are signed in. The user is asked before every call. action: tabs (list open tabs), open (url in a new tab), navigate (tab to url), back, read (a tab's text and its numbered elements), click (index from read, or selector, or target_text), type (text into index/selector/target_text; submit: true sends the form), scroll (amount in pixels), screenshot (for a model that can see images), eval (JavaScript in the page; returns its value), close. tab: the tab id (default: the active tab). It never types into password fields: the user signs in.", parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'navigate', 'back', 'read', 'click', 'type', 'scroll', 'screenshot', 'eval', 'close'] }, tab: { type: 'number', description: 'Tab id from tabs or open (default: the active tab)' }, url: { type: 'string' }, index: { type: 'number', description: 'Element number from read' }, selector: { type: 'string', description: 'CSS selector' }, target_text: { type: 'string', description: 'Visible text of the element' }, text: { type: 'string', description: 'What to type' }, submit: { type: 'boolean' }, amount: { type: 'number' }, code: { type: 'string', description: 'JavaScript for eval' }, max: { type: 'number', description: 'Most characters of text for read (default 12000)' } }, required: ['action'] } },
-  screen_capture: { description: "See the screen (desktop app only): a screenshot of the whole screen, for a model that can see images. The user is asked every time. hide_app: true takes Comedy Harness itself out of the picture; display: which screen (0 = the first).", parameters: { type: 'object', properties: { display: { type: 'number', description: 'Which screen (0 = the first)' }, hide_app: { type: 'boolean', description: 'Hide Comedy Harness while taking it' } } } },
+  screen_capture: { description: "See the screen (desktop app only): a screenshot of the whole screen, for a model that can see images. The user is asked every time. Comedy Harness minimises itself first, so the picture shows what is behind it, and comes back when your turn ends. display: which screen (0 = the first). To click or type there, use the computer tool.", parameters: { type: 'object', properties: { display: { type: 'number', description: 'Which screen (0 = the first)' } } } },
   run_code: { description: "Code mode: run JavaScript that does many steps in one go by calling the tools, e.g. `const files = await tools.search_files({ pattern: 'TODO' }); for (...) await tools.edit_file({...})`. Tools available: list_dir, read_file, search_files, lsp, find_guide, web_fetch, web_search, write_file, edit_file, multi_edit, apply_patch, notebook_edit, run_command; each returns its text output. A call that would need the user's OK fails inside code (then call that tool directly). The code runs on its own with no file, network or program access except through tools. console.log what you want to see; the last expression (or what you return, in code that uses await) is the result. Names stay between runs in this chat (on globalThis in code with await); reset: true starts fresh. workflow: run a saved workflow (.comedy/workflows/<name>.js) with input; workflow 'list' lists them.", parameters: { type: 'object', properties: { code: { type: 'string', description: 'JavaScript to run' }, workflow: { type: 'string', description: 'A saved workflow to run instead of code ("list" lists them)' }, input: { type: 'object', description: 'The workflow\'s input (it sees it as input)' }, timeout: { type: 'number', description: 'Seconds before it is stopped (default 60, at most 300)' }, reset: { type: 'boolean', description: 'Forget the variables of earlier runs' } } } },
   lsp: { description: "Code intelligence from a language server (TypeScript, JavaScript, Python): action diagnostics (the file's errors and warnings), definition (where a name is defined), references (every place it is used), hover (its type and docs), symbols (a file's outline, or query for a project-wide search), rename_preview (every place a rename would change; you then make the edits). Point at the name with symbol, or with line and column.", parameters: { type: 'object', properties: { action: { type: 'string', enum: ['diagnostics', 'definition', 'references', 'hover', 'symbols', 'rename_preview'] }, path: { type: 'string', description: 'The file' }, symbol: { type: 'string', description: 'The name to look up (its first place in the file)' }, line: { type: 'number' }, column: { type: 'number' }, query: { type: 'string', description: 'symbols without path: search the project' }, new_name: { type: 'string', description: 'rename_preview: the new name' } }, required: ['action'] } },
   find_guide: { description: 'Load a step-by-step guide (playbook) when your task needs one: give its name or words for the task ("good ui", "installer", "big project", "git"). Returns the guide, or the closest guides to choose from.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
@@ -3675,17 +3675,29 @@ async function autoGuides(s, run) {
   const matches = r?.matches || [];
   turnGuides.set(s.id, matches.filter((x) => x.explicit || x.score >= 6).map((x) => x.name));
   const load = matches.find((x) => x.explicit && !skillsUsedIn(s).has(x.name));
-  if (!load) return;
-  const tc = { id: uid(), name: 'find_guide', args: { query: load.name } };
+  if (load) await loadGuideNow(s, run, load.name, true);
+}
+// A picture or a video asked for: its craft guide (skills/picture-craft, skills/video-craft) comes loaded once per
+// chat, before the model starts, so even a small model draws like it has done it before. Also in light turns.
+async function autoCraftGuide(s, run) {
+  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
+  const text = lastUser ? userWords(lastUser) : '';
+  if (!text.trim() || text.length > 4000) return;
+  for (const guide of craftGuidesFor(text, intentText(text))) if (!skillsUsedIn(s).has(guide)) await loadGuideNow(s, run, guide, false);
+}
+// The harness reads a guide for the AI: a find_guide call of its own, shown in the chat like the AI's. named: the user
+// named it (its model and thinking level apply too); otherwise a guide that is not there (turned off) is skipped.
+async function loadGuideNow(s, run, name, named) {
+  const tc = { id: uid(), name: 'find_guide', args: { query: name } };
+  let r = null; let out = '';
+  try { r = await api('/api/tools/find_guide', { method: 'POST', body: JSON.stringify({ args: tc.args, workspace: s.workspace, sessionId: s.id, preset: permOf(s) }), signal: run.ac.signal }); } catch (e) { if (e.name === 'AbortError') throw e; out = `Error: ${e.message}`; }
+  if (!named && !r?.meta?.skill) return;
   const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), auto: true };
   s.messages.push(asst);
   if (state.current?.id === s.id) appendMessageEl(s, asst);
-  let out = '';
-  try {
-    let r = await api('/api/tools/find_guide', { method: 'POST', body: JSON.stringify({ args: tc.args, workspace: s.workspace, sessionId: s.id, preset: permOf(s) }), signal: run.ac.signal });
-    if (r.meta?.skill) r = await useSkill(s, run, asst, r, true); // named by the user: its model and thinking level too
-    out = String(r.output || '');
-  } catch (e) { if (e.name === 'AbortError') throw e; out = `Error: ${e.message}`; }
+  if (r) {
+    try { if (r.meta?.skill) r = await useSkill(s, run, asst, r, named); out = String(r.output || ''); } catch (e) { if (e.name === 'AbortError') throw e; out = `Error: ${e.message}`; }
+  }
   s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'find_guide', content: out, ok: !/^Error:/.test(out), ts: Date.now() });
   scheduleUpdate(s, asst); touch(s);
 }
@@ -4217,6 +4229,7 @@ async function runTurn(s) {
     }
     // Skills the message is about: a named one is loaded now, a matching one is pointed to (autoGuides).
     if (!run.final && !quiet && !run.light && s.mode !== 'chat' && hasCap(model, 'tools')) await autoGuides(s, run);
+    if (!run.final && !quiet && s.mode !== 'chat' && hasCap(model, 'tools')) await autoCraftGuide(s, run); // a picture or a video: how to make it look good
     if (run.skillModel && hasCap(run.skillModel, 'tools')) model = run.skillModel; // a guide the user named asks for its own model
     // run.final: the harness already answered (a roll, a sum, a built file, a question back to the user); no model pass needed.
     for (let step = 0; step < 50 && !run.final; step++) {
@@ -4673,7 +4686,7 @@ function turnFor(s) {
 }
 let computerTouched = false; // a model used the computer: turns end by giving the screen back (helpers use their chat's)
 async function executeTool(s, tc, run, asst) {
-  if (tc.name === 'computer') computerTouched = true;
+  if (tc.name === 'computer' || tc.name === 'screen_capture') computerTouched = true;
   const prev = run.tool;
   run.tool = tc;
   scheduleUpdate(s, asst);
@@ -5672,6 +5685,8 @@ function waitFor(s, tc, run, asst) {
     run.pending.set(tc.id, done);
     run.ac.signal.addEventListener('abort', onAbort);
     scheduleUpdate(s, asst);
+    // Comedy Harness is minimised while the AI uses the computer: it comes back so the user sees what to answer.
+    if (computerTouched) api('/api/computer/surface', { method: 'POST', body: JSON.stringify({ sessionId: (s.subagent ? chatOf(s.id) || s : s).id }) }).catch(() => {});
     if (document.hidden) document.title = `${T('(!) Needs your OK')} · Comedy Harness`;
     notify('ok', s, tc.name === 'ask_user' ? String(tc.args?.question || '') : T('Waiting for your OK: {0}', tc.name));
   });

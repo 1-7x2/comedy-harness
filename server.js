@@ -14,6 +14,7 @@ import { spawn, execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { extractText } from './lib/extract.js';
 import { studioTools, openMade, imageFile, outputDir } from './lib/studio.js';
+import { imageSize } from './lib/zip.js';
 import { slowSpots } from './lib/perflint.js';
 import { visionTools, seeImages, detectPalette, readImageText, ocrText } from './lib/vision/index.js';
 import { reaCatalog, reaCall, reaStatus, stopRea, stopReaFor, REA_RISKY, findRea } from './lib/rea.js';
@@ -2697,13 +2698,18 @@ const tools = {
 
   // One cell of a Jupyter notebook: replace it, insert a new one after it (cell 0 = at the start), or delete it. The
   // rest of the notebook (outputs, metadata) is kept as it is; a changed code cell loses its old outputs.
-  // The screen (desktop app, electron/desktop.js): the user is asked before every capture (public/approval.js).
-  async screen_capture(args = {}) {
-    // Outside the desktop app (the browser version, the CLI) the computer-use helper takes the picture.
-    const viaHelper = typeof global.electronScreenCapture !== 'function';
-    if (viaHelper && process.platform !== 'win32') throw new Error('screen_capture works only in the desktop app.');
-    const r = viaHelper ? await (await computerUse()).c.screenshotOnly({ display: args.display }) : await global.electronScreenCapture({ display: args.display, hideApp: !!args.hide_app });
-    return { text: `Screenshot of the screen (${r.width}×${r.height}${r.displays > 1 ? `, screen ${(Number(args.display) || 0) + 1} of ${r.displays}` : ''}). A model that can see images gets it with this result. It may show private things: describe only what the task needs.`, meta: { image: r.image } };
+  // The screen: the user is asked before every capture (public/approval.js). On Windows the computer-use helper takes
+  // it after minimising Comedy Harness on that screen (it comes back when the turn ends, or when the user's OK is
+  // needed); elsewhere the desktop app hides its windows for the moment of the capture (electron/desktop.js).
+  async screen_capture(args = {}, ws, ctx = {}) {
+    let r = null;
+    if (process.platform === 'win32') {
+      try { r = await (await computerUse()).c.screenshotOnly({ display: args.display, chatId: ctx.sessionId }); }
+      catch (e) { if (typeof global.electronScreenCapture !== 'function') throw e; }
+    } else if (typeof global.electronScreenCapture !== 'function') throw new Error('screen_capture works only in the desktop app.');
+    r ||= await global.electronScreenCapture({ display: args.display, hideApp: true });
+    const card = saveShot(r.image, ctx.sessionId);
+    return { text: `Screenshot of the screen (${r.width}×${r.height}${r.displays > 1 ? `, screen ${(Number(args.display) || 0) + 1} of ${r.displays}` : ''}). Comedy Harness got out of the way first, so it is not in the picture. A model that can see images gets it with this result. It may show private things: describe only what the task needs.`, meta: { image: r.image, ...(card ? { media: [card] } : {}) } };
   },
   // End-to-end tests (lib/e2e.js): the project's .comedy/tests/*.test.md specs in a headless browser with the
   // network fenced to this PC. spec: one spec (its name or file); base: where relative addresses go.
@@ -3270,6 +3276,43 @@ function registerMedia(file) {
   while (set.size > 3000) set.delete(set.values().next().value);
   try { fs.writeFileSync(MEDIA_LIST, JSON.stringify([...set])); } catch { /* the card just cannot preview it */ }
 }
+// Screenshots the AI took (computer use's screenshot and zoom, screen_capture) are saved for the chat's picture cards:
+// DATA/screenshots/<chat>, the newest 300 in all. They can show private things, so they stay in Comedy Harness's own
+// data (never in a project) and go when their chat is deleted.
+const SHOT_DIR = path.join(DATA, 'screenshots');
+const shotChat = (id) => String(id || 'other').replace(/[^\w-]/g, '').slice(0, 80) || 'other';
+function saveShot(dataUrl, chatId, label = 'Screenshot') {
+  const m = /^data:image\/(png|jpeg);base64,/.exec(String(dataUrl || ''));
+  if (!m) return null;
+  try {
+    const buf = Buffer.from(String(dataUrl).slice(m[0].length), 'base64');
+    const dir = path.join(SHOT_DIR, shotChat(chatId));
+    fs.mkdirSync(dir, { recursive: true });
+    const d = new Date(); const two = (n) => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}`;
+    const ext = m[1] === 'jpeg' ? 'jpg' : 'png';
+    let file = path.join(dir, `${label} ${stamp}.${ext}`);
+    for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `${label} ${stamp} (${i}).${ext}`);
+    fs.writeFileSync(file, buf);
+    registerMedia(file);
+    pruneShots();
+    const size = imageSize(buf);
+    return { kind: 'image', path: file, name: path.basename(file), mime: `image/${m[1]}`, size: buf.length, ...(size ? { width: size.w, height: size.h } : {}) };
+  } catch { return null; }
+}
+function pruneShots(keep = 300) {
+  try {
+    const all = [];
+    for (const c of fs.readdirSync(SHOT_DIR)) {
+      const dir = path.join(SHOT_DIR, c);
+      try { for (const f of fs.readdirSync(dir)) { const p = path.join(dir, f); all.push({ p, t: fs.statSync(p).mtimeMs }); } } catch { /* not a folder */ }
+    }
+    if (all.length <= keep) return;
+    all.sort((a, b) => b.t - a.t);
+    for (const { p } of all.slice(keep)) fs.rmSync(p, { force: true });
+  } catch { /* nothing to tidy */ }
+}
+const dropShots = (chatId) => fs.promises.rm(path.join(SHOT_DIR, shotChat(chatId)), { recursive: true, force: true }).catch(() => {});
 Object.assign(tools, mediaTools({
   resolveIn,
   before: (ctx, file) => beforeChange(ctx, file), // a copy of what was there, for rewind
@@ -3293,7 +3336,14 @@ tools.computer = async (args = {}, ws, ctx = {}) => {
   if (ctx.preset === 'sandbox') throw new Error('The Sandbox permission preset keeps the AI inside the working folder, so it cannot use the computer. Tell the user: another preset allows it.');
   const { m, c } = await computerUse();
   if (ctx.mode === 'plan' && !m.COMPUTER_READ_ACTIONS.has(String(args.action || '').toLowerCase())) throw new Error('Plan mode only looks: screenshot, zoom, measure, find, elements, windows, screens and wait work here. Clicking and typing wait until the plan is approved.');
-  return c.run(args, ctx);
+  const r = await c.run(args, ctx);
+  // A screenshot or close-up the AI asked for shows in the chat as a picture card (the pictures after each click do not).
+  const act = String(args.action || '').toLowerCase();
+  if ((act === 'screenshot' || act === 'zoom') && r?.meta?.image) {
+    const card = saveShot(r.meta.image, ctx.sessionId, act === 'zoom' ? 'Close-up' : 'Screenshot');
+    if (card) r.meta.media = [card];
+  }
+  return r;
 };
 // Built-in GitHub, Environment, Preview Dev-Server, Desktop Utility & MCP Resource tools (lib/builtintools.js).
 Object.assign(tools, builtinTools({
@@ -4362,7 +4412,7 @@ async function handleApi(req, res, url) {
     if (!ID_RE.test(id)) return send(res, 400, { error: 'bad id' });
     if (m === 'GET') { const s = await readSession(id); return s ? send(res, 200, s) : send(res, 404, { error: 'not found' }); }
     if (m === 'PUT') { const s = await readBody(req); s.id = id; await writeSession(s); return send(res, 200, { ok: true, workspace: s.workspace || '', workspaceExists: s.workspace ? fs.existsSync(s.workspace) : true }); }
-    if (m === 'DELETE') { await fsp.rm(sessionFile(id), { force: true }); sessionCache.delete(id); await dropCheckpoints(id); dropGuard(id); stopReaFor(id); prWatcher.unwatch(id); previewMgr.stopChat(id); global.electronBrowser?.dropChat?.(id); browserSessions.delete(id); return send(res, 200, { ok: true }); }
+    if (m === 'DELETE') { await fsp.rm(sessionFile(id), { force: true }); sessionCache.delete(id); await dropCheckpoints(id); await dropShots(id); dropGuard(id); stopReaFor(id); prWatcher.unwatch(id); previewMgr.stopChat(id); global.electronBrowser?.dropChat?.(id); browserSessions.delete(id); return send(res, 200, { ok: true }); }
   }
 
   // ---- File checkpoints (lib/checkpoints.js): what the AI's file tools changed in a chat, turn by turn, and putting
@@ -5081,6 +5131,13 @@ async function handleApi(req, res, url) {
   if (p === '/api/computer/release' && m === 'POST') {
     const { sessionId } = await readBody(req);
     if (computerP) await (await computerUse()).c.release(sessionId).catch(() => {});
+    return send(res, 200, { ok: true });
+  }
+  // The page shows an approval or a question while the AI uses the computer: Comedy Harness comes back on screen so
+  // the user sees it (the AI's next action minimises it again).
+  if (p === '/api/computer/surface' && m === 'POST') {
+    const { sessionId } = await readBody(req);
+    if (computerP) await (await computerUse()).c.surface(sessionId).catch(() => {});
     return send(res, 200, { ok: true });
   }
   if (p === '/api/computer/state' && m === 'GET') return send(res, 200, computerP ? (await computerUse()).c.state() : { active: false, state: 'idle' });

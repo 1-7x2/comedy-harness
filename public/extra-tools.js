@@ -278,7 +278,8 @@ export const EXTRA_TOOL_DEFS = [
     description: 'Make a picture with code: an app icon or logo, a banner, an illustration, a chart or a diagram. '
       + 'svg: a whole <svg> document (best for icons and logos), or html with css: a page (layout, text, gradients; libs adds chart, mermaid, katex, gridjs). '
       + 'Saves a PNG (or jpeg, webp); icon: true saves a Windows .ico with every size plus its 256 px PNG. '
-      + 'The picture comes back to you: look at it and fix what is off before you call it done. Without path it goes in media/images of the working folder.',
+      + 'The picture comes back to you: look at it and fix what is off before you call it done. Without path it goes in media/images of the working folder. '
+      + 'For an illustration, scene, character or poster, follow find_guide picture-craft (plan, palette, one light, layers back to front, shading, detail, a worked example): a first try is flat shapes on an empty background.',
     parameters: {
       type: 'object',
       properties: {
@@ -336,7 +337,8 @@ export const EXTRA_TOOL_DEFS = [
       + 'code: a canvas scene, function draw(ctx, t, info) { ... } drawn for every frame at t seconds (info: width, height, frame, progress, ease.inOut/out/outBack/outBounce; Math.random is seeded; an optional async setup(info) runs first). '
       + 'Or html with css: a page animated with CSS animations, the Web Animations API or requestAnimationFrame. '
       + 'sound: a create_sound spec for its soundtrack (or audio: a .wav file). mp4 (default), webm or gif. '
-      + 'You get back 9 frames from start to end to check it. Without path it goes in media/videos. Guide: find_guide media-studio.',
+      + 'You get back 9 frames from start to end to check it. Without path it goes in media/videos. '
+      + 'Follow find_guide video-craft (beats, easing, depth, text, an ending that holds, sound on the beat, a worked example): a first try slides things in a straight line and stops dead.',
     parameters: {
       type: 'object',
       properties: {

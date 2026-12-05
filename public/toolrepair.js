@@ -284,6 +284,8 @@ export const REA_WORDS = /\b(rea|reverse[- ]?engineer\w*|decompil\w*|disassembl\
 // Tools the user's own words clearly call for, loaded before the model starts (app and CLI), since small models seldom
 // go looking: gemma4:e4b ran "start this as a background task" with run_command and sat on it for 120 s instead of
 // finding manage_task. Everything else stays one find_tool away.
+// "draw me a dragon", "paint a sunset": a picture asked for without naming one (not "draw a diagram", "draw attention").
+export const DRAW_WORDS = /\b(draw|paint|sketch|illustrate)\s+(me\s+|us\s+)?(an?\s+|the\s+|some\s+|my\s+)?(?!(diagram|chart|graph|flowchart|table|line|border|box|attention|conclusion|blood|card|lot|straw|breath|near|back|up|out|on|from|upon)s?\b)[a-z]{3,}/i;
 export const TOOL_TRIGGERS = [
   ['manage_task', /\b(background (task|process|job)s?|in the background|long[- ]running|keep (it|them) running|watch mode|daemon)\b/i],
   ['apply_patch', /\b(patch|unified diff|\.diff|\.patch)\b/i],
@@ -311,12 +313,17 @@ export const TOOL_TRIGGERS = [
   // Computer use and the media tools (lib/computer, lib/media): small models rarely think of them on their own.
   ['computer', /\b(computer use|use my (computer|pc|laptop|mouse|keyboard)|control my (computer|pc|laptop|mouse)|on my (screen|desktop|pc|computer|laptop)|(look at|check|see) my screen|what'?s on my screen|click (on )?(the )?(start menu|taskbar|desktop))\b/i],
   ['create_image', /\b(logo|app icon|favicon|\.ico|icon (set|pack|for)|(make|create|generate|draw|design|render) (me )?(an? |the |some )?([a-z]+ )?(image|picture|logo|icon|banner|poster|wallpaper|thumbnail|illustration|sticker)(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
+  ['create_image', DRAW_WORDS],
   ['create_sound', /\b(sound effects?|sfx|gunshot|beep|alarm sound|timer sound|chime|jingle|soundtrack|background music|(make|create|compose|generate|write) (me )?(an? |the |some )?([a-z]+ )?(sound|music|song|melody|tune|beat|audio|ringtone)(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
   ['create_video', /\b(animated gif|\.mp4|\.webm|video with (sound|music)|(make|create|render|generate|animate) (me )?(an? |the |some )?([a-z]+ )?(video|animation|gif|mp4|clip|intro|outro|trailer)(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
   ['cron_create', /\b(\/loop|every \d+\s*(s|sec|m|min|h|hr)|keep checking every|recurring loop)\b/i],
   // REA (Reverse Engineer Anything): its documentation search and the usual first steps for an app or a file.
   ...['rea_search_guidance', 'rea_inspect_desktop_application', 'rea_open_binary', 'rea_analyze_javascript_application'].map((n) => [n, REA_WORDS]),
 ];
+
+// A picture or a video asked for: the guides that teach how to make it look good (skills/picture-craft, skills/video-craft).
+export const CRAFT_GUIDES = [['create_image', 'picture-craft'], ['create_video', 'video-craft']];
+export const craftGuidesFor = (...texts) => CRAFT_GUIDES.filter(([tool]) => TOOL_TRIGGERS.some(([n, re]) => n === tool && texts.some((x) => x && re.test(x)))).map(([, g]) => g);
 
 // ---------------------------------------------------------------- REA tools
 // REA's tools as Comedy Harness offers them: rea_<name>, with descriptions and parameter notes shortened so a few
