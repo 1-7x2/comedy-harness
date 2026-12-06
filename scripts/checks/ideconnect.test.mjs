@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import {
   agentSpec,
@@ -440,6 +441,47 @@ test('VS Code uses literal top-level "acp.agents" key and updates profile settin
   const badProf = await registerIde(target, AGENT_V2);
   assert.equal(badProf.ok, false);
   assert.equal(fs.readFileSync(mainSettings, 'utf8'), mainBefore);
+});
+
+test('VS Code on Windows quotes paths with spaces (the ACP Client extension starts agents through cmd.exe)', async () => {
+  const sb = makeSandbox();
+  const settings = path.join(sb.appData, 'Code', 'User', 'settings.json');
+  const env = { APPDATA: sb.appData, LOCALAPPDATA: sb.localAppData, USERPROFILE: sb.home, PATH: '' };
+  const detect = async (agent) => (await detectIdes({ platform: 'win32', home: sb.home, env, probe: false, agent })).find((t) => t.id === 'vscode');
+  const saved = () => JSON.parse(fs.readFileSync(settings, 'utf8'))['acp.agents']['Comedy Harness'];
+  const spaced = agentSpec({ nodePath: 'C:\\Program Files\\nodejs\\node.exe', cliPath: 'C:\\Epik Project\\Comedy Harness\\cli.js' });
+  spaced.args.push('--data', 'C:\\Users\\A B\\Comedy Harness\\data');
+
+  // An entry with bare paths (what older versions wrote) is found but not up to date, so Connect and start-up fix it.
+  writeFile(settings, JSON.stringify({ 'acp.agents': { 'Comedy Harness': { command: spaced.command, args: spaced.args, env: {} } } }, null, 2));
+  const before = await detect(spaced);
+  assert.equal(before.platform, 'win32');
+  assert.equal(before.registered, true);
+  assert.equal(before.upToDate, false);
+  assert.equal((await registerIde(before, spaced)).changed, true);
+  assert.equal(saved().command, '"C:\\Program Files\\nodejs\\node.exe"');
+  assert.deepEqual(saved().args, ['"C:\\Epik Project\\Comedy Harness\\cli.js"', 'acp', '--data', '"C:\\Users\\A B\\Comedy Harness\\data"']);
+  const after = await detect(spaced);
+  assert.equal(after.upToDate, true);
+  assert.equal((await registerIde(after, spaced)).changed, false);
+
+  // macOS and Linux: the extension quotes each part itself, so the entry keeps plain paths.
+  await registerIde({ ...after, platform: 'darwin' }, spaced);
+  assert.equal(saved().command, spaced.command);
+  assert.deepEqual(saved().args, spaced.args);
+
+  // The real thing: the saved entry starts through cmd.exe exactly as the extension starts it.
+  if (process.platform === 'win32') {
+    const dir = path.join(sb.dir, 'with space (1)');
+    const script = path.join(dir, 'agent.js');
+    writeFile(script, "process.stdout.write('ok ' + process.argv.slice(2).join('|'));\n");
+    const real = agentSpec({ nodePath: process.execPath, cliPath: script });
+    real.args.push('--data', path.join(dir, 'data dir'));
+    await registerIde(await detect(real), real);
+    const e = saved();
+    const out = spawnSync(e.command, e.args, { shell: true, encoding: 'utf8', windowsHide: true });
+    assert.equal(out.stdout, `ok acp|--data|${path.join(dir, 'data dir')}`, out.stderr);
+  }
 });
 
 test('Obsidian upserts customAgents by id, lists a vault without the plugin, and refuses DO NOT READ', async () => {
