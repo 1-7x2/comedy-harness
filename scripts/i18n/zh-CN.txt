@@ -3050,3 +3050,11 @@
 3060	Pi：在 ~/.pi 未找到配置（此处未记录其配置位置）；已跳过。
 3061	Pi：~/.pi 存在，但在 settings.json/config.json 中未找到 MCP 服务器；其他配置此处未记录。
 3062	与 {0} 内容相同
+3063	36 家云服务商、AWS 和 Google Cloud 账户、服务商登录，以及 Ollama 的云端模型。本机上的模型照常可用。
+3064	来自 models.dev 的模型信息
+3065	刷新价格和上下文大小。上次保存的副本照常可用。
+3066	GitLab、Gitea 和 Forgejo
+3067	那里的拉取请求、议题和检查，除非服务器在你的局域网内。
+3068	Webhook 和聊天应用
+3069	互联网上的服务和聊天应用无法连到 Comedy Harness。本机或局域网内的仍然可以。
+3070	本机上的模型（Ollama、LM Studio、llama.cpp、vLLM）

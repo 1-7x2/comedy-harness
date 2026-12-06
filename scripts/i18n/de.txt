@@ -3050,3 +3050,11 @@
 3060	Pi: keine Konfiguration unter ~/.pi gefunden (wo Pi sie ablegt, ist hier nicht dokumentiert); übersprungen.
 3061	Pi: ~/.pi existiert, aber in settings.json/config.json wurden keine MCP-Server gefunden; die übrige Konfiguration ist hier nicht dokumentiert.
 3062	gleicher Text wie {0}
+3063	Die 36 Cloud-Anbieter, AWS- und Google-Cloud-Konten, Anmeldungen bei Anbietern und die Cloud-Modelle von Ollama. Modelle auf diesem PC funktionieren weiter.
+3064	Modelldetails von models.dev
+3065	Preise und Kontextgrößen aktualisieren. Die zuletzt gespeicherte Kopie funktioniert weiter.
+3066	GitLab, Gitea und Forgejo
+3067	Pull Requests, Issues und Checks dort, außer der Server ist in deinem lokalen Netzwerk.
+3068	Webhooks und Chat-Apps
+3069	Dienste und Messenger im Internet erreichen Comedy Harness nicht. Solche auf diesem PC oder in deinem lokalen Netzwerk schon.
+3070	Modelle auf diesem PC (Ollama, LM Studio, llama.cpp, vLLM)

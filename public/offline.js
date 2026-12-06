@@ -7,21 +7,24 @@
 // Shared by the page and the CLI (no DOM at import time).
 
 export const NEEDS_INTERNET = [
-  { id: 'cloud-models', name: 'Cloud models', note: 'The 36 cloud providers and Ollama’s cloud models. Models on this PC keep working.' },
+  { id: 'cloud-models', name: 'Cloud models', note: 'The 36 cloud providers, AWS and Google Cloud accounts, provider sign-ins and Ollama’s cloud models. Models on this PC keep working.' },
   { id: 'web', name: 'Web search and web pages', note: 'Web search, reading pages, the Browser tab on websites, and looking facts up before answering.' },
   { id: 'github', name: 'GitHub', note: 'Pull requests, issues, checks, PR watch, git push and pull, and the update check.' },
+  { id: 'git-hosts', name: 'GitLab, Gitea and Forgejo', note: 'Pull requests, issues and checks there, unless the server is on your local network.' },
   { id: 'user-browser', name: 'Your browser on websites', note: 'The extension still connects, but websites won’t load.' },
   { id: 'mcp', name: 'Online MCP servers and sign-ins', note: 'Servers reached over the web and their sign-ins. MCP servers on this PC, REA and CodeGraph keep working.' },
   { id: 'downloads', name: 'Downloads and installs', note: 'Ollama model downloads, plugin installs and updates, language servers, and packages the AI installs.' },
   { id: 'ssh', name: 'SSH folders and environments', note: 'Unless the other computer is on your local network.' },
   { id: 'automations', name: 'Automations on cloud models', note: 'They run again when you’re back online. Ones on a local model keep running.' },
+  { id: 'models-catalog', name: 'Model details from models.dev', note: 'Refreshing prices and context sizes. The last saved copy keeps working.' },
+  { id: 'webhooks', name: 'Webhooks and chat apps', note: 'Services and messaging apps on the internet can’t reach Comedy Harness. Ones on this PC or your local network still can.' },
 ];
 
 // The short version for the notice's first line and the CLI.
 export const OFFLINE_HEADLINE = 'You’re offline. Some things won’t work until you’re back online.';
 
 export const WORKS_OFFLINE = [
-  'Models on this PC (Ollama)',
+  'Models on this PC (Ollama, LM Studio, llama.cpp, vLLM)',
   'Files, commands, search and code mode',
   'Pictures, sounds, videos, 3D and Office files',
   'Reading text in pictures and built-in vision',

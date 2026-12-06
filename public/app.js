@@ -7887,7 +7887,7 @@ function openModal(html, onMount) {
   reserveBold($('#modal'));
   $('#modal-backdrop').classList.remove('hidden');
   onMount?.($('#modal'));
-  setTimeout(() => $('#modal').querySelector('input:not([type=checkbox]):not([type=radio]),textarea,button.primary')?.focus(), 30);
+  setTimeout(() => $('#modal').querySelector('input:not([type=checkbox]):not([type=radio]),textarea,button.primary')?.focus({ preventScroll: true }), 30);
 }
 function closeModal() { $('#modal-backdrop').classList.add('hidden'); $('#modal').classList.remove('wide', 'lang-modal'); $('#modal').innerHTML = ''; }
 
