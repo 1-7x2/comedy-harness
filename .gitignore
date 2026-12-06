@@ -2,6 +2,7 @@
 data/
 # Build output and downloaded packages
 dist/
+build/version.json
 node_modules/
 # Code index (rebuilt by `codegraph index`)
 .codegraph/

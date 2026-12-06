@@ -2538,3 +2538,107 @@
 2549	Manter o controle
 2550	Ver em 3D
 2551	Arraste para girar e role para aproximar
+2552	Há uma versão mais nova do Comedy Harness
+2553	Você está offline. Algumas coisas não vão funcionar até você voltar a ficar online.
+2554	O que não vai funcionar
+2555	Ocultar até a próxima vez
+2556	Há uma versão mais nova do Comedy Harness: 1 mudança nova, todas as verificações aprovadas
+2557	Há uma versão mais nova do Comedy Harness: {0} mudanças novas, todas as verificações aprovadas
+2558	A pasta de origem está no branch “{0}”. Mude para main primeiro e depois atualize.
+2559	A pasta de origem tem mudanças sem commit. Faça commit ou stash primeiro e depois atualize.
+2560	Esta cópia não tem uma pasta de origem com Git ao lado, então não consegue se atualizar sozinha. Baixe a versão mais nova no GitHub.
+2561	Atualizar o Comedy Harness
+2562	1 mudança nova no branch main do GitHub, e todas as verificações foram aprovadas.
+2563	{0} mudanças novas no branch main do GitHub, e todas as verificações foram aprovadas.
+2564	O Comedy Harness fecha, baixa as mudanças, se reconstrói e abre de novo. Suas conversas continuam.
+2565	Uma janela baixa as mudanças e reconstrói o app de desktop. Depois, abra esta versão do navegador de novo. Suas conversas continuam.
+2566	Atualizar o Comedy Harness?
+2567	Atualizar agora
+2568	Agora não
+2569	Atualizando… O Comedy Harness vai fechar e abrir de novo.
+2570	Atualizando em uma janela própria…
+2571	O que não funciona offline
+2572	Estes precisam de internet. Todo o resto continua funcionando neste PC.
+2573	Continua funcionando:
+2574	Os 36 provedores na nuvem e os modelos na nuvem do Ollama. Os modelos deste PC continuam funcionando.
+2575	Pesquisa na web e páginas da web
+2576	Pesquisa na web, leitura de páginas, a aba Navegador em sites e a busca de fatos antes de responder.
+2577	Pull requests, issues, verificações, monitoramento de PR, git push e pull, e a verificação de atualizações.
+2578	Seu navegador em sites
+2579	A extensão continua conectando, mas os sites não vão carregar.
+2580	Servidores MCP online e logins
+2581	Servidores acessados pela web e seus logins. Os servidores MCP deste PC, o REA e o CodeGraph continuam funcionando.
+2582	Downloads e instalações
+2583	Downloads de modelos do Ollama, instalação e atualização de plugins, servidores de linguagem e pacotes que a IA instala.
+2584	Pastas e ambientes SSH
+2585	A não ser que o outro computador esteja na sua rede local.
+2586	Automações com modelos na nuvem
+2587	Elas voltam a rodar quando você ficar online. As que usam um modelo local continuam rodando.
+2588	Modelos neste PC (Ollama)
+2589	Arquivos, comandos, pesquisa e modo de código
+2590	Imagens, sons, vídeos, 3D e arquivos do Office
+2591	Leitura de texto em imagens e visão integrada
+2592	Notas do Obsidian, memórias e suas conversas
+2593	REA, CodeGraph e inteligência de código
+2594	Uso do computador, prévias locais e testes
+2595	Conexão com o IDE (ACP)
+2596	Procurar no GitHub uma versão mais nova do Comedy Harness. O botão Atualizar só aparece quando todas as verificações foram aprovadas.
+2597	Seu IDE pode usar o Comedy Harness como agente de IA, com as mesmas conversas, modelos e aprovações.
+2598	Manter o Comedy Harness conectado aos IDEs deste PC (verificado quando o app abre)
+2599	Procurando IDEs…
+2600	Verificar a conexão
+2601	Reinicie o {0} para ver o Comedy Harness nele.
+2602	Nenhum IDE que possa se conectar foi encontrado neste PC.
+2603	Conectado
+2604	Conectado a um caminho antigo
+2605	Precisa do plugin Agent Client
+2606	Precisa da extensão ACP Client
+2607	Não conectado
+2608	Desconectar
+2609	Instalar extensão…
+2610	Instalar a extensão ACP Client?
+2611	O {0} precisa da extensão “ACP Client” (formulahendry.acp-client) para falar com o Comedy Harness. Ela será baixada do marketplace de extensões do editor (um download pequeno) e depois conectada.
+2612	Baixar e instalar
+2613	Instalando a extensão no {0}…
+2614	Conectado ao {0}.
+2615	Desconectado do {0}.
+2616	Não foi possível procurar IDEs.
+2617	Iniciando o agente como um IDE faz…
+2618	Ele responde (ACP versão {0}).
+2619	Não respondeu: {0}
+2620	Ocultar dados pessoais no modo de código
+2621	E-mails, telefones, números de cartão, IBANs e SSNs que as ferramentas do modo de código retornam chegam à IA como tokens como [EMAIL_1]. As ferramentas continuam recebendo os valores reais.
+2622	Fixado
+2623	1 pasta a mais
+2624	{0} pastas a mais
+2625	{0} desafixado
+2626	{0} fixado no topo
+2627	Mais pastas
+2628	A IA pode ler e trabalhar nestas, além da pasta principal. As conversas que usam este ambiente as recebem.
+2629	Essa pasta já está neste ambiente.
+2630	Esta já é a versão mais nova.
+2631	Nenhuma atualização pronta: todas as verificações do branch main no GitHub precisam estar verdes primeiro.
+2632	Para conectar IDEs, é preciso a pasta de origem do Comedy Harness (com cli.js) neste PC.
+2633	Para conectar IDEs, é preciso o Node.js neste PC (nodejs.org).
+2634	Esse IDE não foi encontrado neste PC.
+2635	A linha de comando deste editor não foi encontrada, então a extensão não pode ser instalada daqui. Instale “ACP Client” na visualização de Extensões dele.
+2636	A extensão não foi instalada. Tente pela visualização de Extensões do editor (procure “ACP Client”).
+2637	Sem resposta em 15 segundos.
+2638	Não registrado.
+2639	Já está atualizado.
+2640	Um cofre privado (“DO NOT READ”) não é tocado.
+2641	Instalar plugin…
+2642	Instalar o plugin Agent Client?
+2643	{0} precisa do plugin da comunidade “Agent Client” (de RAIT-09) para falar com o Comedy Harness. Ele é baixado do GitHub (cerca de 1 MB) para este cofre, ativado e depois conectado.
+2644	Instalando o plugin Agent Client em {0}…
+2645	Instalando…
+2646	Quando o Obsidian perguntar se você confia no autor deste cofre, confie para que o plugin possa rodar.
+2647	Desconectando…
+2648	O Obsidian ou o cofre dele não foi encontrado.
+2649	A pasta desse cofre não foi encontrada.
+2650	O plugin baixado não tem um manifest.json legível.
+2651	Falta o main.js no plugin baixado.
+2652	Não foi possível baixar o plugin Agent Client: {0}
+2653	Não foi possível baixar o plugin Agent Client ({0}: HTTP {1}).
+2654	O download não é o plugin Agent Client (id "{0}").
+2655	Instalado, mas não foi possível ler {0}, então o plugin não foi ativado.
