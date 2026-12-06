@@ -579,3 +579,8 @@ export const PROVIDERS = [{"id":"deepseek","name":"DeepSeek","wire":"openai","ba
 {"id":"custom","name":"Custom (OpenAI-compatible)","wire":"openai","baseUrl":"http://127.0.0.1:1234/v1","keyUrl":"LM Studio, vLLM, llama.cpp, LiteLLM…","keyOptional":true,"models":[]}];
 
 export const PROVIDER_MAP = Object.fromEntries(PROVIDERS.map((p) => [p.id, p]));
+
+// Virtual router models (resolved to a physical provider/model per user turn by lib/router.js).
+export const VIRTUAL_MODELS = [
+  { id: 'auto', provider: 'router', name: 'auto', label: 'Auto Router', virtual: true, caps: ['completion', 'tools', 'vision', 'thinking'], ctx: 200000, description: 'Picks a model per turn by task, vision, tools and offline state' },
+];

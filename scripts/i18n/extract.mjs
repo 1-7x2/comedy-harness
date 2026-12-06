@@ -23,6 +23,10 @@ const SOURCES = [
   ['public/annotate.js', []],
   ['public/context.js', [['export function fitText', 'export function usageLine']]],
   ['public/calc.js', [['const UNITS', '*']]],
+  ['public/modelsources.js', []],
+  ['public/settingsmore.js', []],
+  ['public/custmore.js', []],
+  ['public/filesmore.js', []],
 ];
 
 // Strings in a JS file: quotes and templates; ${…} becomes {0}, {1}… A small tokenizer: comments, regular
@@ -129,7 +133,7 @@ export function candidates() {
 export function catalog() {
   const f = path.join(ROOT, 'scripts/i18n/en.txt');
   if (!fs.existsSync(f)) return [];
-  return fs.readFileSync(f, 'utf8').split('\n').filter((l) => /^\d+\t/.test(l)).map((l) => l.slice(l.indexOf('\t') + 1).replace(/\\n/g, '\n').replace(/\{(\d+):t\}/g, '{$1}'));
+  return fs.readFileSync(f, 'utf8').split(/\r?\n/).filter((l) => /^\d+\t/.test(l)).map((l) => l.slice(l.indexOf('\t') + 1).replace(/\\n/g, '\n').replace(/\{(\d+):t\}/g, '{$1}'));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

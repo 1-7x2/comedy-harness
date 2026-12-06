@@ -1,0 +1,185 @@
+// The Files tab's newer parts (public/app.js, the 'files' tab) and the Deliverables card under an answer.
+// - Deliverables: what one turn changed in the project folder from its start to its end (workspace snapshots,
+//   lib/snapshots.js), commands included, the files the AI handed over (present_files) marked. Kept on the turn's
+//   last answer.
+// - Changes since your last message: the same, live (the turn's start -> now), each part with its own Revert.
+// - Scratchpad: the chat's drafts (lib/workfolders.js): keep one (copied to the project folder, or the Comedy Harness
+//   folder), open the folder, clear it.
+// - Helper branches: View diff, and Merge into the current branch (lib/worktrees.js); conflicts go to the AI or stay
+//   open for you.
+// ctx: { api, esc, T, ic, toast, confirmDialog, openModal, closeModal, fmtBytes, revealFolder(dir), rerender(),
+//        askAi(text), branch }
+
+const enc = encodeURIComponent;
+const post = (ctx, url, body) => ctx.api(url, { method: 'POST', body: JSON.stringify(body) });
+const STATUS = { added: 'Added', deleted: 'Deleted', modified: 'Changed', renamed: 'Renamed' };
+const norm = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
+const badge = (f) => `<span class="diff-badge"><span class="diff-add">+${Number(f.additions) || 0}</span><span class="diff-del">-${Number(f.deletions) || 0}</span></span>`;
+const statusHtml = (ctx, st) => `<span class="dlv-st st-${ctx.esc(STATUS[st] ? st : 'modified')}">${ctx.esc(ctx.T(STATUS[st] || 'Changed'))}</span>`;
+
+// ---- Deliverables
+// The card's data: the server's net turn diff (GET /api/snapshots/net) and the paths present_files handed over in
+// that turn. null when the turn changed nothing in the folder.
+export function deliverablesOf(net, presented = []) {
+  const files = (net?.files || []).map((f) => ({ path: f.path, relPath: f.relPath || f.path, status: f.status, additions: Number(f.additions) || 0, deletions: Number(f.deletions) || 0, binary: !!f.binary }));
+  if (!files.length) return null;
+  const given = new Set(presented.map((p) => norm(typeof p === 'string' ? p : p?.path)).filter(Boolean));
+  for (const f of files) if (given.has(norm(f.path))) f.presented = true;
+  files.sort((a, b) => Number(!!b.presented) - Number(!!a.presented));
+  const shown = files.slice(0, 30);
+  const sum = net.summary || {};
+  return { turn: net.turn || '', files: shown, count: files.length, additions: Number(sum.additions) || 0, deletions: Number(sum.deletions) || 0 };
+}
+const DLV_ROWS = 6;
+export function deliverablesHtml(d, ctx) {
+  if (!d?.files?.length) return '';
+  const { esc, T, ic } = ctx;
+  const rows = d.files.slice(0, DLV_ROWS).map((f) => `<div class="dlv-row">${statusHtml(ctx, f.status)}<span class="mono notranslate dlv-name" title="${esc(f.path)}" data-keep="title">${esc(f.relPath)}</span>${f.presented ? `<span class="dlv-given">${esc(T('Handed over'))}</span>` : ''}${f.binary ? '' : badge(f)}</div>`).join('');
+  const more = d.count - Math.min(DLV_ROWS, d.files.length);
+  return `<div class="dlv-card"><div class="dlv-head">${ic('layers', 'inl')}<b>${esc(T('Deliverables'))}</b><span class="dlv-sub">${esc(T('{0} file(s) changed in this turn', d.count))}</span>${badge(d)}<button class="aux-mini" type="button" data-dlv-review>${esc(T('Review'))}</button></div><div class="dlv-list">${rows}${more > 0 ? `<div class="dlv-more">${esc(T('+{0} more', more))}</div>` : ''}</div></div>`;
+}
+
+// ---- Changes since your last message, each part revertible
+let netCache = { key: '', at: 0, data: null };
+const openFiles = new Set(); // relPaths shown open (kept when the tab redraws)
+const MAX_PART_LINES = 200;
+// A part's lines with their numbers (the Git pane's diff rows).
+function partHtml(ctx, h) {
+  const { esc } = ctx;
+  let o = Number(h.oldStart) || 0; let n = Number(h.newStart) || 0;
+  if (!h.oldLen) o += 1; if (!h.newLen) n += 1;
+  const lines = h.lines || [];
+  const rows = lines.slice(0, MAX_PART_LINES).map((l) => {
+    const op = l[0]; const text = l.slice(1);
+    if (op === '-') return `<div class="gd-row gd-del"><span>${o++}</span><span></span><span>-${esc(text)}</span></div>`;
+    if (op === '+') return `<div class="gd-row gd-add"><span></span><span>${n++}</span><span>+${esc(text)}</span></div>`;
+    return `<div class="gd-row"><span>${o++}</span><span>${n++}</span><span> ${esc(text)}</span></div>`;
+  }).join('');
+  const cut = lines.length > MAX_PART_LINES ? `<div class="muted nc-cut">${esc(ctx.T('{0} more lines', lines.length - MAX_PART_LINES))}</div>` : '';
+  return `<div class="gd notranslate">${rows}</div>${cut}`;
+}
+export async function mountNetChanges(box, ctx, s, { force = false } = {}) {
+  if (!box || !s?.workspace) return;
+  const { esc, T } = ctx;
+  // Every few seconds at most, and not again while a turn runs (each look snapshots the whole folder).
+  const fresh = netCache.key === s.id && (Date.now() - netCache.at < 4000 || !!ctx.busy?.());
+  let d = fresh && !force ? netCache.data : null;
+  if (!d) {
+    d = await ctx.api(`/api/snapshots/net?sessionId=${enc(s.id)}&live=1`).catch(() => null);
+    netCache = { key: s.id, at: Date.now(), data: d };
+  }
+  if (!box.isConnected) return;
+  const files = d?.files || [];
+  if (!d?.enabled || !files.length) { box.innerHTML = ''; return; }
+  ctx.onFound?.();
+  const busy = !!ctx.busy?.();
+  box.innerHTML = `<div class="group-label" style="padding:4px 0 0">${esc(T('Changes since your last message ({0})', files.length))}</div>
+    <div class="nc-help">${esc(T('Everything in the project folder that changed since then, commands included. Revert one part at a time.'))}</div>
+    ${files.map((f, fi) => {
+    const open = openFiles.has(f.relPath);
+    const parts = !open ? '' : f.binary ? `<div class="muted nc-bin">${esc(T('A binary file: no line changes to show.'))}</div>`
+      : (f.hunks || []).map((h) => `<div class="g-hunk"><div class="g-hunk-head"><span class="mono notranslate">${esc(h.header)}</span>${busy ? '' : `<button class="aux-mini" data-nc-part="${fi}:${h.index}">${esc(T('Revert part'))}</button>`}</div>${partHtml(ctx, h)}</div>`).join('');
+    return `<div class="g-file"><div class="g-file-row"><button class="g-open" data-nc-open="${fi}" title="${esc(T('Show the changes'))}">${open ? '▾' : '▸'}</button><span class="mono g-path notranslate">${esc(f.relPath)}</span>${statusHtml(ctx, f.status)}${f.binary ? '' : badge(f)}</div>${parts}</div>`;
+  }).join('')}`;
+  box.querySelectorAll('[data-nc-open]').forEach((b) => b.onclick = () => {
+    const f = files[+b.dataset.ncOpen];
+    if (openFiles.has(f.relPath)) openFiles.delete(f.relPath); else openFiles.add(f.relPath);
+    mountNetChanges(box, ctx, s);
+  });
+  box.querySelectorAll('[data-nc-part]').forEach((b) => b.onclick = async () => {
+    const [fi, hi] = b.dataset.ncPart.split(':').map(Number);
+    const f = files[fi]; const h = (f?.hunks || []).find((x) => x.index === hi);
+    if (!f || !h || ctx.busy?.()) return;
+    b.disabled = true;
+    try {
+      // The index picks the part; the header makes sure it is still the same one (the file may have changed since).
+      await post(ctx, '/api/snapshots/revert-hunk', { ws: d.ws, file: f.relPath, hunkIndex: h.index, hunkHeader: h.header, sessionId: s.id, turn: d.turn });
+      ctx.toast(T('Reverted a part of {0}. /rewind can undo this.', f.relPath));
+    } catch (e) { ctx.toast(e.message, true); }
+    mountNetChanges(box, ctx, s, { force: true });
+  });
+}
+
+// ---- Scratchpad
+export async function mountScratch(box, ctx, s) {
+  if (!box || !s?.id) return;
+  const { esc, T } = ctx;
+  const r = await ctx.api(`/api/scratch?sessionId=${enc(s.id)}`).catch(() => null);
+  if (!box.isConnected) return;
+  const files = r?.files || [];
+  if (!files.length) { box.innerHTML = ''; return; }
+  ctx.onFound?.();
+  const where = s.workspace ? T('the project folder') : T('the Comedy Harness folder');
+  box.innerHTML = `<div class="group-label" style="padding:4px 0 0">${esc(T('Scratchpad ({0})', files.length))}</div>
+    <div class="nc-help">${esc(T('Drafts the AI made for this chat. Keep one to copy it to {0}.', where))}</div>
+    ${files.slice(0, 50).map((f, i) => `<div class="g-file"><div class="g-file-row"><span class="mono g-path notranslate" title="${esc(f.path)}" data-keep="title">${esc(f.name)}</span><span class="sp-size">${esc(ctx.fmtBytes(f.size) || T('Empty file'))}</span><button class="aux-mini" data-sp-keep="${i}">${esc(T('Keep'))}</button></div></div>`).join('')}
+    ${files.length > 50 ? `<div class="nc-help">${esc(T('+{0} more', files.length - 50))}</div>` : ''}
+    <div class="aux-actions"><button class="aux-mini" data-sp="open">${esc(T('Open folder'))}</button><button class="aux-mini danger" data-sp="clear">${esc(T('Clear scratchpad'))}</button></div>`;
+  box.querySelectorAll('[data-sp-keep]').forEach((b) => b.onclick = async () => {
+    const f = files[+b.dataset.spKeep];
+    b.disabled = true;
+    try {
+      const k = await post(ctx, '/api/scratch/keep', { sessionId: s.id, path: f.path, workspace: s.workspace || '' });
+      ctx.toast(T('Kept as {0}', k.path));
+    } catch (e) { ctx.toast(e.message, true); b.disabled = false; }
+  });
+  box.querySelector('[data-sp=open]').onclick = () => ctx.revealFolder(r.dir);
+  box.querySelector('[data-sp=clear]').onclick = async () => {
+    if (!(await ctx.confirmDialog(T('Clear the scratchpad?'), T('The {0} draft file(s) in this chat’s scratchpad are deleted. Files you kept stay.', files.length), T('Clear')))) return;
+    await post(ctx, '/api/scratch/clear', { sessionId: s.id }).catch((e) => ctx.toast(e.message, true));
+    mountScratch(box, ctx, s);
+  };
+}
+
+// ---- Helper branches: View diff and Merge
+export async function openBranchDiff(ctx, s, name) {
+  const { esc, T } = ctx;
+  let d;
+  try { d = await ctx.api(`/api/worktrees/diff?workspace=${enc(s.workspace)}&branch=${enc(name)}`); } catch (e) { ctx.toast(e.message, true); return; }
+  const files = d.files || [];
+  ctx.openModal(`<h2>${esc(T('Changes on {0}', name))}</h2>
+    <p class="sub">${esc(files.length ? T('{0} file(s) changed since this branch left the current one.', files.length) : T('This branch has no changes the current one does not have.'))}</p>
+    ${files.length ? `<div class="wt-files">${files.map((f) => `<div class="dlv-row">${statusHtml(ctx, f.status)}<span class="mono notranslate dlv-name">${esc(f.path)}</span>${f.binary ? '' : badge(f)}</div>`).join('')}</div>
+    <pre class="task-log wt-diff notranslate">${ctx.diffHtml(d.diff || '')}</pre>${d.truncated ? `<div class="nc-help">${esc(T('The diff is cut off here.'))}</div>` : ''}` : ''}
+    <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Close'))}</button>${files.length ? `<button class="btn primary" data-x="merge">${esc(T('Merge into current branch'))}</button>` : ''}</div>`, (el) => {
+    ctx.backdropCloses?.();
+    el.querySelector('[data-x=close]').onclick = ctx.closeModal;
+    const m = el.querySelector('[data-x=merge]');
+    if (m) m.onclick = () => { ctx.closeModal(); mergeBranch(ctx, s, name); };
+  });
+}
+// A three-way choice when the merge conflicts: the AI fixes it, you fix it, or nothing happens.
+function conflictChoice(ctx, name, conflicts) {
+  const { esc, T } = ctx;
+  return new Promise((resolve) => {
+    let done = false;
+    const end = (v) => { if (done) return; done = true; ctx.closeModal(); resolve(v); };
+    const shown = conflicts.slice(0, 8).join(', ') + (conflicts.length > 8 ? ` +${conflicts.length - 8}` : '');
+    ctx.openModal(`<h2>${esc(T('Merge conflicts'))}</h2>
+      <p class="sub">${esc(T('{0} and the current branch both changed the same lines in: {1}. The merge was stopped, so nothing changed yet.', name, shown))}</p>
+      <div class="modal-actions"><button class="btn" data-x="no">${esc(T('Cancel'))}</button><button class="btn" data-x="keep">${esc(T('Fix them myself'))}</button><button class="btn primary" data-x="ai">${esc(T('Let the AI resolve them'))}</button></div>`, (el) => {
+      el.querySelector('[data-x=no]').onclick = () => end('');
+      el.querySelector('[data-x=keep]').onclick = () => end('keep');
+      el.querySelector('[data-x=ai]').onclick = () => end('ai');
+    });
+  });
+}
+export async function mergeBranch(ctx, s, name) {
+  const { T } = ctx;
+  const into = ctx.branch || T('the current branch');
+  if (!(await ctx.confirmDialog(T('Merge {0}?', name), T('Its changes are merged into {0}. Uncommitted changes in the project stop the merge.', into), T('Merge')))) return;
+  const go = (keepConflicts) => post(ctx, '/api/worktrees/merge', { workspace: s.workspace, branch: name, keepConflicts });
+  let r;
+  try { r = await go(false); } catch (e) { ctx.toast(e.message, true); return; }
+  if (r.merged) { ctx.toast(T('Merged {0} into {1}.', name, r.into || into)); ctx.rerender(); return; }
+  if (r.dirty?.length) { ctx.toast(T('Commit or stash your {0} uncommitted change(s) first, then merge.', r.dirty.length), true); return; }
+  if (!r.conflicts?.length) { ctx.toast(r.error || T('It did not work.'), true); return; }
+  const pick = await conflictChoice(ctx, name, r.conflicts);
+  if (!pick) return;
+  try { r = await go(true); } catch (e) { ctx.toast(e.message, true); return; }
+  ctx.rerender();
+  if (!r.inProgress) { if (r.merged) ctx.toast(T('Merged {0} into {1}.', name, r.into || into)); else ctx.toast(r.error || T('It did not work.'), true); return; }
+  const list = (r.conflicts || []).join(', ');
+  if (pick === 'ai') ctx.askAi(T('Resolve the merge conflicts from merging {0} into {1} in: {2}. Keep what both sides meant, remove the conflict markers, then stage the files and finish the merge with git commit.', name, r.into || into, list));
+  else ctx.toast(T('The merge is open with conflicts in {0} file(s). Fix them, then commit.', (r.conflicts || []).length));
+}

@@ -2640,3 +2640,410 @@
 2653	Tidak bisa mengunduh plugin Agent Client ({0}: HTTP {1}).
 2654	Unduhan itu bukan plugin Agent Client (id "{0}").
 2655	Terpasang, tetapi {0} tidak terbaca, jadi plugin belum dinyalakan.
+2656	belum dimuat
+2657	Baru dipakai
+2658	Auto Router
+2659	di komputer ini
+2660	Tidak ada model yang dimuat
+2661	Belum ada yang bisa diserahkan.
+2662	Serah terima ke chat baru
+2663	Chat baru di folder yang sama dimulai dari ringkasan singkat chat ini. Edit dulu sebelum dikirim.
+2664	Tujuan berikutnya
+2665	Apa yang harus dikerjakan chat baru selanjutnya
+2666	Tambahkan ringkasan yang ditulis model
+2667	Satu panggilan model lagi.
+2668	Pesan pertama
+2669	Mulai chat baru
+2670	Tulis pesan pertama.
+2671	yang sedang ditampilkan
+2672	Ringkas ke branch ini
+2673	Pindah ke branch
+2674	Edit dan Coba lagi menyimpan versi sebelumnya sebagai branch.
+2675	Chat ini punya satu branch. Edit sebuah pesan atau coba lagi sebuah jawaban untuk memulai yang lain.
+2676	Tidak ada yang bisa diringkas di branch itu.
+2677	Meringkas…
+2678	Ringkasan ikut terkirim bersama pesan berikutnya.
+2679	Comedy Harness {0} sudah tersedia di GitHub Releases
+2680	Perbarui ke {0}?
+2681	Unduh {0} ({1} MB) dari GitHub Releases dan verifikasi checksum SHA-256-nya sebelum memasang.
+2682	Mengunduh {0}…
+2683	Tidak berhasil.
+2684	Sudah diunduh dan diperiksa: {0}. Jalankan untuk memasang versi baru.
+2685	Balasan ini berhenti saat Comedy Harness ditutup. Kirim “continue” agar dilanjutkan.
+2686	Diarsipkan
+2687	Dikeluarkan dari arsip
+2688	{0} chat diarsipkan
+2689	{0} chat dikeluarkan dari arsip
+2690	Tag
+2691	Tag, dipisahkan koma
+2692	kerja, bug, ide
+2693	Pilih chat
+2694	Filter menurut judul atau #tag
+2695	Arsipkan yang dipilih
+2696	Keluarkan yang dipilih dari arsip
+2697	Beri tag pada yang dipilih…
+2698	Ekspor yang dipilih
+2699	Hapus yang dipilih
+2700	Beri tag pada chat yang dipilih
+2701	Tag
+2702	Hapus {0} chat?
+2703	Chat akan dihapus dari komputer ini. Ekspor dulu jika kamu ingin salinannya.
+2704	{0} chat dihapus
+2705	Sembunyikan arsip
+2706	Tampilkan arsip ({0})
+2707	Lihat perbedaan
+2708	waktu habis
+2709	({0} ms)
+2710	Shell
+2711	Konteks tambahan
+2712	Diarahkan
+2713	1 panggilan alat di dalam
+2714	{0} panggilan alat di dalam
+2715	/steer atau Ctrl+Enter: AI membacanya di langkah berikutnya. /inject: hanya konteks.
+2716	Ditambahkan: AI membacanya sebagai konteks di langkah berikutnya.
+2717	Mengarahkan: AI membacanya di langkah berikutnya.
+2718	Disimpan sebagai konteks untuk pesan berikutnya.
+2719	Mengarahkan: “{0}” sampai ke AI di langkah berikutnya · Esc menghentikan balasan
+2720	Bekerja… Esc mengusir AI dari panggung · Enter mengantre pesan berikutnya · Ctrl+Enter mengarahkannya sekarang
+2721	Konteks disimpan untuk pesan berikutnya: “{0}”
+2722	Branch chat ini: pindah ke salah satunya, atau bawa ringkasan
+2723	Saat AI bekerja: ia membacanya di langkah berikutnya, tanpa Berhenti (Ctrl+Enter)
+2724	Konteks untuk langkah AI berikutnya, atau pesan berikutnya, tanpa giliran sendiri
+2725	Melawak: pembantu lelucon dan plesetan membaca pesan ini (/j atau /hj di mana saja di dalamnya)
+2726	Biaya: sekitar ${0}, dari daftar harga (Pengaturan → Model & kunci → Harga & pengeluaran).
+2727	Mode tersedia: {0}
+2728	Mode: {0}
+2729	Diagram waktu (waterfall)
+2730	chat ini, giliran terakhirnya
+2731	Terminal (@terminal)
+2732	Terminal itu belum punya apa pun untuk ditampilkan.
+2733	Tidak ada mode bernama {0} di sini.
+2734	akun cloud
+2735	Server model di PC ini…
+2736	Akun cloud…
+2737	Masuk ke penyedia…
+2738	Harga & pengeluaran…
+2739	Exa: tersimpan ({0})
+2740	Kunci API Exa
+2741	Kagi: tersimpan ({0})
+2742	Kunci API Kagi (token Bot)
+2743	Perplexity: tersimpan ({0})
+2744	Kunci API Perplexity
+2745	URL SearXNG
+2746	SearXNG: instans milikmu sendiri (format JSON diaktifkan), dipakai lebih dulu jika diatur.
+2747	Pencarian web berfungsi tanpa kunci (DuckDuckGo, lalu Wikipedia). Kunci memberi hasil lebih baik dan membantu di tempat DuckDuckGo diblokir. Paket gratis di tavily.com dan brave.com/search/api. {31}{32}
+2748	Folder Comedy Harness
+2749	File yang dibuat chat di Tanpa proyek disimpan di sini, dipilah ke Gambar, Dokumen, Video, Suara, 3D, dan Proyek. Draf tetap ada di papan draf tiap chat sampai kamu menyimpannya.
+2750	Biarkan terminal tetap berjalan saat aplikasi dimuat ulang
+2751	Shell di panel Terminal dan apa yang dicetaknya hidup di program kecil di latar belakang, jadi tetap ada setelah restart. Jika dimatikan, semuanya ditutup.
+2752	Penyimpanan & trace…
+2753	Webhook…
+2754	Folder proyek
+2755	Hook, server MCP, ekstensi, dan pengaturan milik sebuah folder baru berjalan setelah kamu memercayainya.
+2756	Folder tepercaya…
+2757	Bersihkan izin folder sandbox
+2758	Beberapa folder tidak bisa dibersihkan: {0}
+2759	Pengguna sandbox tidak lagi punya akses ke {0} folder.
+2760	Pengguna sandbox tidak lagi punya akses ke {0} folder.
+2761	Pengguna sandbox tidak punya akses folder yang bisa dicabut.
+2762	Format
+2763	JSON (untuk diimpor di sini atau di PC lain)
+2764	Ekspor sebagai HTML (offline)
+2765	Ekspor sebagai Markdown
+2766	Sembunyikan rahasia & path pribadi
+2767	Kunci, token, kata sandi, email, dan folder penggunamu diganti sebelum file disimpan.
+2768	Kustom
+2769	Tambah mode
+2770	File Markdown di .comedy/modes (proyek ini) atau ~/.comedy/modes (semua proyek).
+2771	Ekstensi & sidecar
+2772	Server MCP, keahlian, aturan, perintah slash, dan agen pembantu dari Claude Code, Cursor, Windsurf, Codex, OpenCode, Gemini CLI, dan Pi
+2773	Migrasi dari alat AI lain…
+2774	Keluarkan dari arsip
+2775	Arsipkan
+2776	Tag…
+2777	Pilih beberapa chat…
+2778	Gabungkan memori saat menganggur (Auto-Dream)
+2779	Setelah 15 menit tanpa aktivitas, paling sering tiap 6 jam: menggabungkan memori yang isinya sama, mempertahankan yang lebih baru dari dua yang bertentangan, dan membuang yang kedaluwarsa. Tanpa panggilan model.
+2780	Gabungkan sekarang
+2781	Penggabungan sedang berjalan.
+2782	Tidak ada yang digabungkan: tidak ada pengulangan, pertentangan, atau memori kedaluwarsa.
+2783	Pertahankan yang lebih baru
+2784	Gabungkan memori?
+2785	tidak ada di PC ini
+2786	konfigurasi ditemukan, program belum terpasang
+2787	Periksa kesalahan di setiap file yang diubah
+2788	Setelah AI mengubah file, kesalahan dan peringatan dari server bahasa ikut dikembalikan bersama perubahan, sehingga AI bisa langsung memperbaikinya.
+2789	Format file yang diubah dengan formatter proyek
+2790	Prettier, Black, Ruff, gofmt, rustfmt… jika proyek punya konfigurasinya dan programnya terpasang. Tidak pernah mengunduh. Proyek bisa menyalakan atau mematikannya di .comedy/settings.local.json.
+2791	Di proyek ini:
+2792	Tidak ada konfigurasi formatter di proyek ini.
+2793	Proyek ini menyalakan pemformatan.
+2794	Proyek ini mematikan pemformatan.
+2795	Server bahasa lainnya (JSON)
+2796	Server di PC ini untuk bahasa lain, atau pengaturan untuk server bawaan ({ "py": { "disabled": true } }). Comedy Harness tidak pernah mengunduhnya.
+2797	Pasang server TypeScript dan Python
+2798	Server bahasa lainnya: itu bukan objek JSON.
+2799	Kompatibel dengan OpenAI
+2800	Muat
+2801	1 model
+2802	tidak berjalan
+2803	Server model di PC ini
+2804	Selain Ollama: LM Studio, llama.cpp, dan vLLM ditemukan di port yang umum. Modelnya muncul di pemilih model dan tidak pernah keluar dari PC ini.
+2805	Cari LM Studio, llama.cpp, dan vLLM di port yang umum
+2806	Sedang berjalan
+2807	Tidak ditemukan. Jalankan server LM Studio, llama-server, atau vLLM, lalu cari lagi.
+2808	Tambah server
+2809	Server mana pun di PC ini yang memakai API OpenAI. Alamat di luar PC ini tidak dipakai.
+2810	Cari lagi
+2811	Pakai alamat di PC ini, seperti http://127.0.0.1:5000.
+2812	Mengeluarkan…
+2813	{0} dimuat
+2814	{0} dikeluarkan
+2815	kunci API Bedrock
+2816	profil AWS-mu
+2817	variabel lingkungan
+2818	kunci akses
+2819	perintah gcloud
+2820	akun layanan
+2821	Application Default Credentials
+2822	Tersimpan. Tempel yang baru untuk menggantinya.
+2823	Tempel JSON file kunci
+2824	Tersimpan. Ketik untuk mengganti.
+2825	Siap
+2826	menandatangani permintaan dengan {0}
+2827	Belum disiapkan
+2828	ID model lain (dipisahkan koma)
+2829	Model yang bisa diakses akunmu. Beberapa yang umum sudah tercantum.
+2830	Hapus {0}
+2831	Akun cloud
+2832	Kunci tersimpannya dihapus dari komputer ini. Chat yang memakai modelnya tetap ada.
+2833	Itu bukan file kunci akun layanan (perlu client_email dan private_key).
+2834	Sudah masuk
+2835	memperbarui sendiri
+2836	Masukkan kode {0} di
+2837	Selesaikan proses masuk di browser kamu…
+2838	Belum masuk
+2839	Masuk ke penyedia
+2840	Untuk penyedia yang menawarkan proses masuk sebagai pengganti (atau selain) kunci API. Comedy Harness tidak punya aplikasi OAuth sendiri: daftarkan satu di pengaturan pengembang penyedia dengan alamat di bawah, lalu masukkan datanya di sini. Token dienkripsi di PC ini dan dipakai sebagai kunci penyedia itu.
+2841	Alamat pengalihan untuk aplikasi OAuth kamu
+2842	Akun yang kamu masuki
+2843	Client ID
+2844	Client secret (opsional)
+2845	URL otorisasi (masuk lewat browser)
+2846	URL kode perangkat (masuk dengan kode)
+2847	URL token
+2848	Scope
+2849	Hapus aplikasi ini
+2850	Simpan aplikasi
+2851	Hapus aplikasi OAuth untuk {0}?
+2852	Pengaturan dan token masuknya dihapus dari komputer ini.
+2853	Tersimpan. Masuk dari daftar.
+2854	Sudah keluar dari {0}.
+2855	Harga & pengeluaran
+2856	Jaga detail model tetap segar dari models.dev
+2857	Jendela konteks, harga per juta token, dan model baru, diperiksa sekali sehari. Jika mati, daftar bawaan versi ini yang dipakai.
+2858	Diperbarui {0} · {1} model
+2859	Memakai daftar bawaan ({0} model)
+2860	Batas pengeluaran
+2861	Batas per chat (USD)
+2862	Batas harian (USD)
+2863	Peringatkan di (%)
+2864	Menjeda agen sebelum panggilan model berikutnya saat batas tercapai. Biaya memakai biaya yang dilaporkan penyedia, atau harga di atas. Model lokal gratis kecuali diberi harga.
+2865	Pemanas cache prompt
+2866	Mengirim keepalive kecil sebelum cache prompt penyedia kedaluwarsa, hanya saat itu menghemat uang. Mati secara default.
+2867	Memperbarui…
+2868	Detail model diperbarui ({0} model).
+2869	Tidak bisa memperbarui: {0}
+2870	Output perintah
+2871	Checkpoint
+2872	Snapshot
+2873	Tangkapan layar
+2874	Chat (tidak pernah dihapus)
+2875	Waktu giliran
+2876	{0} lebih lama dari batas
+2877	Terakhir dibersihkan {0}: {1} dihapus, {2} dibebaskan.
+2878	Penyimpanan & trace
+2879	Apa yang disimpan Comedy Harness di PC ini. Output perintah, checkpoint, snapshot, dan tangkapan layar yang lebih lama dari batas di bawah dihapus otomatis sekali sehari. Chat tidak pernah dihapus.
+2880	Penyimpanan terpakai
+2881	Bisa dibebaskan
+2882	Simpan file selama (hari)
+2883	Endpoint trace OTLP (opsional)
+2884	Waktu tiap giliran tetap ada di PC ini untuk /insights. Dengan endpoint (OTLP lewat HTTP, JSON), span yang sama juga dikirim ke sana, untuk Jaeger, Grafana Tempo, atau Honeycomb. Kosongkan agar hanya disimpan di sini.
+2885	Bersihkan sekarang
+2886	Simpan file selama: tulis jumlah hari dari 1 sampai 3650.
+2887	Endpoint trace harus diawali http:// atau https://.
+2888	Hapus file yang lebih lama dari {0} hari?
+2889	Output perintah, checkpoint, snapshot, dan tangkapan layar lama. Chat tetap disimpan. Memulihkan checkpoint yang lebih lama dari itu tidak akan bisa.
+2890	Pembersihan sedang berjalan.
+2891	Dibersihkan: {0} dihapus, {1} dibebaskan.
+2892	Tidak ada yang dihapus.
+2893	Beri tahu chat folder dan tampilkan notifikasi
+2894	Jalankan otomatisasi
+2895	Jalankan prompt di latar belakang
+2896	Mendengarkan di {0}
+2897	Tidak mendengarkan: {0}
+2898	Tidak mendengarkan
+2899	Event (dipisahkan koma, * untuk semua)
+2900	Lalu
+2901	Otomatisasi
+2902	Belum ada otomatisasi
+2903	Pesan
+2904	Kosong: ringkasan event. {{event}}, {{repo}}, {{title}}, {{body}}, {{url}}, dan {{payload}} diisi otomatis.
+2905	Kosong: folder kerja default
+2906	Secret (HMAC-SHA256)
+2907	Secret yang kamu berikan ke layanan pengirim
+2908	Header tanda tangan (opsional)
+2909	Terima permintaan tanpa tanda tangan yang valid (siapa pun yang bisa menjangkau port bisa memicunya)
+2910	Webhook
+2911	Listener terpisah untuk GitHub, Stripe, dan layanan lain. POST bertanda tangan ke salah satu path-nya memberi tahu sebuah chat, menjalankan otomatisasi, atau menjalankan prompt. Mati sampai kamu menyalakannya.
+2912	Dengarkan webhook
+2913	Ini membuka listener di luar PC ini. Beri setiap aturan sebuah secret.
+2914	127.0.0.1 hanya PC ini. Untuk layanan di internet, arahkan tunnel (cloudflared, ngrok) ke port ini.
+2915	Aturan
+2916	Belum ada aturan. Permintaan ke path tanpa aturan mendapat 404.
+2917	Pengiriman terbaru
+2918	Belum ada yang diterima.
+2919	Tambah aturan
+2920	Aturan webhook
+2921	Port harus berupa bilangan bulat dari 0 sampai 65535.
+2922	Beri setiap aturan secret sebelum mendengarkan di luar PC ini.
+2923	Dengarkan di luar PC ini?
+2924	Komputer lain di jaringan bisa menjangkau {0}:{1}. Hanya permintaan bertanda tangan yang menjalankan aturan, kecuali sebuah aturan menerima yang tidak bertanda tangan.
+2925	Dengarkan
+2926	Tersimpan. Mendengarkan di {0}
+2927	Tepercaya
+2928	Dibatasi
+2929	Tepercaya sampai aplikasi ditutup
+2930	dari proyekmu
+2931	hook-nya sudah disetujui
+2932	ekstensinya sudah disetujui
+2933	server MCP-nya sudah disetujui
+2934	Cabut kepercayaan
+2935	Folder tepercaya
+2936	Di folder tepercaya, hook, server MCP, ekstensi, dan pengaturan milik proyek boleh berjalan. Folder yang belum tepercaya bertanya saat pertama kali chat membukanya. Folder yang dibatasi terbuka dengan semua itu dimatikan.
+2937	Belum ada folder. Setiap folder bertanya saat pertama kali chat membukanya.
+2938	Cabut kepercayaan?
+2939	{0} akan bertanya lagi saat chat membukanya berikutnya. Hook, server MCP, dan ekstensinya berhenti sampai saat itu.
+2940	Kepercayaan dicabut
+2941	Server MCP
+2942	Keahlian
+2943	Aturan
+2944	Perintah slash
+2945	Agen pembantu
+2946	Dilewati: {0}
+2947	Migrasi dari alat AI lain
+2948	{0} untuk diimpor, {1} dilewati
+2949	Tidak ada yang ditemukan untuk diimpor.
+2950	Centang setidaknya satu item.
+2951	Beberapa item tidak diimpor: {0}
+2952	Menunggu restart
+2953	Crash
+2954	Memulai
+2955	Muat ulang ekstensi
+2956	Ekstensi adalah file JavaScript yang menambah alat, perintah slash, panel, dan rute model: di .comedy/extensions untuk proyek ini, di ~/.comedy/extensions untuk semua proyek, atau dari plugin. Sidecar adalah program yang berjalan di samping Comedy Harness. Ekstensi dan sidecar milik proyek baru berjalan setelah kamu menyetujuinya.
+2957	Pakai ekstensi ini
+2958	dari plugin
+2959	Ekstensi proyek ini menjalankan kode di PC kamu. Percayai?
+2960	Percayai
+2961	Cabut
+2962	Crash setelah {0} kali restart
+2963	Restart
+2964	Mulai
+2965	Setujui sidecar ini? Ia menjalankan program di PC kamu.
+2966	tidak terhubung
+2967	{0} menunggu persetujuanmu
+2968	Buka folder proyek untuk melihat Git forge-nya.
+2969	Folder ini tidak punya remote GitHub, GitLab, Gitea, atau Forgejo.
+2970	Masuk sebagai {0} ({1})
+2971	Token sudah diatur ({0})
+2972	Tanpa token: hanya repositori publik. Atur di Pengaturan → Model & kunci, atau dengan CLI milik forge.
+2973	Ekstensi
+2974	(gen {0})
+2975	Belum ada ekstensi.
+2976	Sidecar
+2977	Belum ada sidecar. Sidecar adalah manifes .json di .comedy/sidecars atau ~/.comedy/sidecars.
+2978	Saluran
+2979	Tidak ada aplikasi chat yang terhubung. Ekstensi atau plugin menambahkannya.
+2980	Git forge
+2981	Percayai ekstensi ini?
+2982	Ia berjalan sebagai JavaScript di Comedy Harness, dengan hak yang sama seperti aplikasi. Percayai hanya jika kamu tahu apa yang dilakukannya.
+2983	Panelnya kosong.
+2984	Setujui sidecar ini?
+2985	Ia menjalankan program di PC kamu.
+2986	Log: {0}
+2987	Belum ada yang dicatat.
+2988	Dimuat ulang (gen {0}): {1} ekstensi, {2} alat, {3} perintah.
+2989	Dihapus
+2990	Diubah
+2991	Diganti nama
+2992	Diserahkan
+2993	Hasil akhir
+2994	{0} file diubah di giliran ini
+2995	Tinjau
+2996	{0} baris lagi
+2997	Perubahan sejak pesan terakhirmu ({0})
+2998	Semua yang berubah di folder proyek sejak saat itu, termasuk perintah. Kembalikan satu bagian per satu.
+2999	Kembalikan bagian
+3000	Sebagian dari {0} dikembalikan. /rewind bisa membatalkannya.
+3001	folder proyek
+3002	folder Comedy Harness
+3003	Papan draf ({0})
+3004	Draf yang dibuat AI untuk chat ini. Simpan satu untuk menyalinnya ke {0}.
+3005	Buka folder
+3006	Kosongkan papan draf
+3007	Disimpan sebagai {0}
+3008	Kosongkan papan draf?
+3009	{0} file draf di papan draf chat ini dihapus. File yang sudah kamu simpan tetap ada.
+3010	Perubahan di {0}
+3011	{0} file berubah sejak branch ini terpisah dari yang sekarang.
+3012	Branch ini tidak punya perubahan yang tidak ada di yang sekarang.
+3013	Perbedaannya dipotong di sini.
+3014	Gabungkan ke branch saat ini
+3015	Konflik merge
+3016	{0} dan branch saat ini sama-sama mengubah baris yang sama di: {1}. Merge dihentikan, jadi belum ada yang berubah.
+3017	Perbaiki sendiri
+3018	Biar AI yang menyelesaikan
+3019	branch saat ini
+3020	Gabungkan {0}?
+3021	Perubahannya digabungkan ke {0}. Perubahan yang belum di-commit di proyek menghentikan merge.
+3022	Commit atau stash dulu {0} perubahan yang belum di-commit, lalu merge.
+3023	Selesaikan konflik merge dari penggabungan {0} ke {1} di: {2}. Pertahankan maksud kedua sisi, hapus penanda konflik, lalu stage file dan selesaikan merge dengan git commit.
+3024	Merge terbuka dengan konflik di {0} file. Perbaiki, lalu commit.
+3025	{0} dipilih
+3026	exit {0}
+3027	Peringatan pengeluaran: {0} dari batas {1} terpakai.
+3028	Tidak ada perubahan file untuk dibatalkan di sini.
+3029	Tidak ada salinan {0} yang disimpan, jadi tidak bisa dikembalikan.
+3030	Kembali ke salah satu pesanmu. Yang datang setelahnya disimpan sebagai branch yang bisa kamu pindahi lagi. Apa yang diubah perintah ikut dikembalikan.
+3031	hook (.comedy/hooks.json)
+3032	ekstensi: {0}
+3033	keahlian yang menjalankan perintah: {0}
+3034	konfigurasi peluncuran
+3035	Percayai folder proyek ini?
+3036	Folder ini berisi pengaturan proyek yang bisa menjalankan perintah di PC ini: {0}. Percayai hanya folder yang kamu percaya.
+3037	Dibatasi (hanya-baca): AI bisa membaca folder, tetapi tidak bisa mengubah file atau menjalankan perintah di sana, dan tidak ada pengaturan milik folder yang dijalankan.
+3038	Dibatasi (hanya-baca)
+3039	Percayai untuk sesi ini
+3040	Percayai selamanya
+3041	!command berjalan di folder proyek chat. Pilih folder untuk chat ini dulu.
+3042	Jalankan perintah ini?
+3043	Pengguna sandbox tetap punya akses ke setiap folder proyek tempatnya bekerja. Ini mencabutnya dari semuanya; akses diberikan lagi saat perintah berikutnya berjalan di sana.
+3044	ditemukan
+3045	Apa yang ditemukan Comedy Harness di pengaturan alat AI lain di PC ini dan di proyek ini. Tidak ada yang berubah di alat-alat itu; yang kamu centang disalin ke sini.
+3046	Diimpor: {0}. Server MCP berjalan saat dipakai; keahlian, aturan, agen, dan prompt ada di Kustomisasi.
+3047	{0} kali restart
+3048	{0} model
+3049	Pakai model lewat akun AWS atau Google Cloud milikmu sendiri, bukan kunci API. Permintaan ditandatangani di PC ini; kunci dienkripsi di sini dan hanya dikirim ke AWS atau Google.
+3050	Ringkas pesan lama untuk membebaskan konteks. Tambahkan apa yang dipertahankan: /compact <fokus>
+3051	Mulai chat baru dari ringkasan singkat chat ini: /handoff <tujuan berikutnya>
+3052	Ganti mode, termasuk mode milikmu: /mode <nama>
+3053	nama "rea" sudah bawaan
+3054	server dengan nama ini sudah ada di Comedy Harness
+3055	prompt tersimpan dengan nama ini sudah ada
+3056	Comedy Harness sudah memuat file aturan ini
+3057	Comedy Harness sudah membaca agen ini (folder .claude/agents-nya)
+3058	Comedy Harness sudah membaca skill ini (ia memindai folder .claude/skills)
+3059	agen dengan nama ini sudah ada
+3060	Pi: tidak ada konfigurasi di ~/.pi (lokasi konfigurasinya tidak didokumentasikan di sini); dilewati.
+3061	Pi: ~/.pi ada, tetapi tidak ada server MCP di settings.json/config.json; konfigurasi lainnya tidak didokumentasikan di sini.
+3062	teks sama dengan {0}

@@ -1,6 +1,9 @@
-// Hidden plugins: always on for every AI in Comedy Harness (the desktop app, the browser version, helper agents
-// and the terminal CLI). They have no button, setting or Skills entry. Each one adds a short rule to the system
-// prompt and reads every user message, adding a hidden note next to it when it finds something the model should know.
+// Hidden plugins for every AI in Comedy Harness (the desktop app, the browser version, helper agents and the terminal
+// CLI). They have no button, setting or Skills entry. Each one adds a short rule to the system prompt and reads the
+// user's message, adding a hidden note next to it when it finds something the model should know.
+// The joke and wordplay ones only switch on when the user tags a message /j (or /hj): with them always on, models
+// read puns and jokes into ordinary words and answered like someone telling dad jokes. Without the tag a model that
+// spots a joke can load the same help itself: the built-in guide skills/jokes-and-wordplay (find_guide).
 //   wordplay.js  sound-alike spellings and puns ("Chat Gee Pete" = ChatGPT, "Tea chair" = teacher)
 //   jokes.js     jokes of every kind: setups, punchlines, knock-knock turns, explaining a joke, telling one
 //   bigbrain.js  help for shallow thinkers (small models, thinking set to Off or Low): exact facts worked out in code
@@ -17,15 +20,31 @@ export const HIDDEN_PLUGINS = [wordplay, jokes, bigbrain];
 export { weakModel, brainRule };
 export { exactFacts, bugSweepNote } from './bigbrain.js';
 
-// Rules for the system prompt. On a turn that is about a joke, the longer guide to how jokes work comes too.
-export function hiddenRules({ jokeTurn = false } = {}) {
+// The user's "joking" tone tag: /j or /hj as its own word ("why did the chicken cross the road /j"). Code and quoted
+// text don't count. Only a tagged message switches the joke and wordplay plugins on.
+const JOKE_TAG = /(^|[\s(“"'])\/h?j(?=$|[\s).,!?;:…”"'*~]|\p{Extended_Pictographic})/imu;
+export function jokeTag(text) {
+  const t = String(text || '');
+  if (!t.includes('/') || t.length > 20000) return false;
+  return JOKE_TAG.test(t.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' '));
+}
+export { JOKE_GUIDE };
+// The message without its /j or /hj tags, for the joke plugin ("/j knock knock" is a knock-knock joke).
+const untagged = (text) => String(text || '').replace(new RegExp(JOKE_TAG.source, 'gimu'), '$1').replace(/[ 	]{2,}/g, ' ').trim();
+
+// Rules for the system prompt: none of the joke and wordplay rules unless the message is tagged (joking). On a turn
+// that is about a joke, the longer guide to how jokes work comes too.
+export function hiddenRules({ joking = false, jokeTurn = false } = {}) {
+  if (!joking) return [];
   const out = HIDDEN_PLUGINS.map((p) => p.rule()).filter(Boolean);
   if (jokeTurn) out.push(JOKE_GUIDE);
   return out;
 }
 
 const cache = new Map();
-// What the hidden plugins make of one user message: { turn, note, brain }.
+// What the hidden plugins make of one user message: { turn, note, brain, joking }.
+//   joking: the message is tagged /j or /hj (jokeTag), so the joke and wordplay plugins read it. Untagged: turn null
+//         and no note; Big Brain still reads it.
 //   turn: the joke plugin's reading (null when it's not about a joke): { kind, note, quiet, check?, joke? }
 //         quiet = a pure joke message: no web search, files or tools needed to answer it.
 //   note: the hidden reading notes to put after the message ('' when there are none).
@@ -33,25 +52,26 @@ const cache = new Map();
 //   names: extra names the user might pun on (model and provider names).
 //   brain: Big Brain's note (exact facts; a thinking aid when weak: the model is a shallow thinker). Kept apart from
 //   note, so a fact alone doesn't pull the wordplay and joke guides into a short local prompt.
-export function readMessage(text, { history = [], seed = '', names = [], weak = false } = {}) {
+export function readMessage(text, { history = [], seed = '', names = [], weak = false, joking = jokeTag(text) } = {}) {
   const last = history[history.length - 1];
-  const key = `${seed}|${history.length}|${String(last?.content || '').length}|${weak ? 1 : 0}|${text}`;
+  const key = `${seed}|${history.length}|${String(last?.content || '').length}|${weak ? 1 : 0}|${joking ? 1 : 0}|${text}`;
   if (cache.has(key)) return cache.get(key);
   let turn = null;
   let note = '';
   let brain = '';
   try { brain = brainNote(text, { weak }); } catch (e) { if (typeof console !== 'undefined') console.warn('Hidden plugin failed:', e); }
-  try {
-    turn = jokes.turn(text, { history, seed });
+  if (joking) try {
+    const said = untagged(text);
+    turn = jokes.turn(said, { history, seed });
     const punny = ['told', 'explain', 'knock-punch'].includes(turn?.kind); // a punchline is where a pun lives
     // A knock-knock line or a riddle guess is read by the joke plugin; "Tok tok" is not TikTok.
-    const heard = /^(?:knock|riddle)/.test(turn?.kind || '') ? '' : wordplay.note(text, { history, names, joke: punny });
+    const heard = /^(?:knock|riddle)/.test(turn?.kind || '') ? '' : wordplay.note(said, { history, names, joke: punny });
     note = [heard, turn?.note].filter(Boolean).join('\n');
   } catch (e) {
     // A hidden helper must never break a reply.
     if (typeof console !== 'undefined') console.warn('Hidden plugin failed:', e);
   }
-  const out = { turn, note, brain };
+  const out = { turn, note, brain, joking: !!joking };
   cache.set(key, out);
   if (cache.size > 400) cache.delete(cache.keys().next().value);
   return out;
@@ -64,7 +84,7 @@ export function fixReply(text, reply, { history = [] } = {}) {
   let out = String(reply || '');
   if (!out) return out;
   out = brainFix(text, out); // a count, comparison, prime or date the reply got wrong: the exact one is added
-  try {
+  if (jokeTag(text)) try {
     for (const x of findSoundAlikes(text, { history })) {
       if (!x.sure || x.how === 'blend') continue;
       const esc = x.said.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[\s-]+/g, '[\\s-]+');

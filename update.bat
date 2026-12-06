@@ -1,22 +1,46 @@
 @echo off
 setlocal
+set "N="
 title Comedy Harness - Update
 cd /d "%~dp0"
 
 rem Words after update.bat:
 rem   pull      first get the newest version of the main branch from GitHub (the app's Update button and `comedy upgrade`)
 rem   relaunch  open the new app when it's done
+rem   keep      keep the window open when something fails (pull does this too)
 rem Any word also skips the "press a key" at the end.
 set "PULL="
 set "RELAUNCH="
+set "KEEP="
 for %%A in (%*) do (
   if /i "%%~A"=="pull" set "PULL=1"
   if /i "%%~A"=="relaunch" set "RELAUNCH=1"
+  if /i "%%~A"=="keep" set "KEEP=1"
 )
+if defined PULL set "KEEP=1"
 set "STEPS=4"
 if defined PULL set "STEPS=5"
 
+rem The pull can change this very file, and cmd.exe reads a batch file line by line at byte offsets while it runs it:
+rem after a pull that changed update.bat it would go on in the middle of the new file (garbage commands, the build
+rem run twice). So the pull runs from a copy in %TEMP%, which then hands over to the freshly pulled update.bat.
+if defined CH_UPDATE_COPY cd /d "%CH_UPDATE_SRC%"
+if not defined PULL goto :ready
+if defined CH_UPDATE_COPY goto :ready
+set "CH_UPDATE_SRC=%~dp0"
+set "CH_UPDATE_COPY=1"
+copy /y "%~f0" "%TEMP%\comedy-harness-update.bat" >nul
+if errorlevel 1 (
+  echo Could not copy update.bat to %TEMP%.
+  goto :fail
+)
+"%TEMP%\comedy-harness-update.bat" %*
+
+:ready
+
 echo ==============================================
+rem ................................
+if "%N%"=="1" if defined PULL if not defined CH_UPDATE_COPY goto :legacy
 echo   Comedy Harness - updating everything
 echo ==============================================
 echo.
@@ -34,11 +58,12 @@ if errorlevel 1 (
 
 rem The packager overwrites dist\, which fails while the app is open.
 rem Chats are stored in AppData, so closing and rebuilding does not touch them.
-tasklist /fi "imagename eq Comedy Harness.exe" 2>nul | find /i "Comedy Harness.exe" >nul
+rem Windows' own find and timeout: Git's Unix tools of the same names can come first on PATH.
+tasklist /fi "imagename eq Comedy Harness.exe" 2>nul | "%SystemRoot%\System32\find.exe" /i "Comedy Harness.exe" >nul
 if not errorlevel 1 (
   echo [0/%STEPS%] Closing the running Comedy Harness app...
   taskkill /im "Comedy Harness.exe" >nul 2>nul
-  timeout /t 3 /nobreak >nul
+  "%SystemRoot%\System32\timeout.exe" /t 3 /nobreak >nul
   taskkill /f /im "Comedy Harness.exe" >nul 2>nul
 )
 
@@ -46,9 +71,16 @@ set "N=0"
 if not defined PULL goto :install
 call :pull
 if errorlevel 1 goto :fail
+rem The pulled update.bat does the rest (it may have new steps). Without "call", this copy is never read again.
+set "CH_UPDATE_COPY="
+set "NEXT=keep"
+if defined RELAUNCH set "NEXT=keep relaunch"
+"%CH_UPDATE_SRC%update.bat" %NEXT%
 
 :install
 set /a N+=1
+rem ...................................................
+if "%N%"=="1" if defined PULL if not defined CH_UPDATE_COPY exit /b %errorlevel%
 echo [%N%/%STEPS%] Installing packages from package.json...
 call npm install --no-fund --no-audit
 if errorlevel 1 goto :fail
@@ -84,6 +116,13 @@ if defined RELAUNCH start "" "dist\Comedy Harness-win32-x64\Comedy Harness.exe"
 if "%~1"=="" pause
 exit /b 0
 
+:legacy
+rem An update.bat from before 2026-12-06 pulled this file while it was running and arrived here through the guards
+rem above (they sit exactly where it goes on reading). The pulled update.bat does the rest.
+if errorlevel 1 goto :fail
+set "NEXT=keep"
+if defined RELAUNCH set "NEXT=keep relaunch"
+"%~dp0update.bat" %NEXT%
 :pull
 set /a N+=1
 echo [%N%/%STEPS%] Getting the newest version from GitHub (main)...
@@ -110,5 +149,5 @@ exit /b 0
 echo.
 echo *** Update failed. Read the messages above. ***
 if "%~1"=="" pause
-if not "%~1"=="" if defined PULL pause
+if not "%~1"=="" if defined KEEP pause
 exit /b 1
