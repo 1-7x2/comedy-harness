@@ -2628,3 +2628,18 @@
 2638	Nicht eingetragen.
 2639	Bereits aktuell.
 2640	Ein privater („DO NOT READ“) Vault wird nicht angefasst.
+2641	Plugin installieren…
+2642	Das Plugin „Agent Client“ installieren?
+2643	{0} braucht das Community-Plugin „Agent Client“ (von RAIT-09), um mit Comedy Harness zu sprechen. Es wird von GitHub (etwa 1 MB) in diesen Vault geladen, eingeschaltet und dann verbunden.
+2644	Das Plugin „Agent Client“ wird in {0} installiert…
+2645	Wird installiert…
+2646	Wenn Obsidian fragt, ob du dem Autor dieses Vaults vertraust, vertraue ihm, damit das Plugin laufen kann.
+2647	Wird getrennt…
+2648	Obsidian oder sein Vault wurde nicht gefunden.
+2649	Dieser Vault-Ordner wurde nicht gefunden.
+2650	Das heruntergeladene Plugin hat keine lesbare manifest.json.
+2651	Dem heruntergeladenen Plugin fehlt main.js.
+2652	Das Plugin „Agent Client“ konnte nicht heruntergeladen werden: {0}
+2653	Das Plugin „Agent Client“ konnte nicht heruntergeladen werden ({0}: HTTP {1}).
+2654	Der Download ist nicht das Plugin „Agent Client“ (ID "{0}").
+2655	Installiert, aber {0} konnte nicht gelesen werden, daher ist das Plugin nicht eingeschaltet.

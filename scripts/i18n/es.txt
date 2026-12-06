@@ -2627,3 +2627,18 @@
 2638	No está registrado.
 2639	Ya está al día.
 2640	No se toca un vault privado («DO NOT READ»).
+2641	Instalar plugin…
+2642	¿Instalar el plugin Agent Client?
+2643	{0} necesita el plugin de la comunidad «Agent Client» (de RAIT-09) para hablar con Comedy Harness. Se descarga de GitHub (aprox. 1 MB) en esta bóveda, se activa y luego se conecta.
+2644	Instalando el plugin Agent Client en {0}…
+2645	Instalando…
+2646	Cuando Obsidian pregunte si confías en el autor de esta bóveda, confía en él para que el plugin pueda ejecutarse.
+2647	Desconectando…
+2648	No se encontró Obsidian ni su bóveda.
+2649	No se encontró la carpeta de esa bóveda.
+2650	El plugin descargado no tiene un manifest.json legible.
+2651	Al plugin descargado le falta main.js.
+2652	No se pudo descargar el plugin Agent Client: {0}
+2653	No se pudo descargar el plugin Agent Client ({0}: HTTP {1}).
+2654	La descarga no es el plugin Agent Client (id "{0}").
+2655	Instalado, pero no se pudo leer {0}, así que el plugin no está activado.

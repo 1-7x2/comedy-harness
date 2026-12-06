@@ -2625,3 +2625,18 @@
 2638	Belum terdaftar.
 2639	Sudah terbaru.
 2640	Vault pribadi (“DO NOT READ”) tidak akan disentuh.
+2641	Pasang plugin…
+2642	Pasang plugin Agent Client?
+2643	{0} memerlukan plugin komunitas “Agent Client” (oleh RAIT-09) untuk terhubung dengan Comedy Harness. Plugin diunduh dari GitHub (sekitar 1 MB) ke vault ini, diaktifkan, lalu dihubungkan.
+2644	Memasang plugin Agent Client di {0}…
+2645	Memasang…
+2646	Saat Obsidian bertanya apakah kamu memercayai pembuat vault ini, pilih percaya agar plugin bisa berjalan.
+2647	Memutuskan…
+2648	Obsidian atau vault-nya tidak ditemukan.
+2649	Folder vault itu tidak ditemukan.
+2650	Plugin yang diunduh tidak punya manifest.json yang terbaca.
+2651	Plugin yang diunduh tidak punya main.js.
+2652	Tidak bisa mengunduh plugin Agent Client: {0}
+2653	Tidak bisa mengunduh plugin Agent Client ({0}: HTTP {1}).
+2654	Unduhan itu bukan plugin Agent Client (id "{0}").
+2655	Terpasang, tetapi {0} tidak terbaca, jadi plugin belum dinyalakan.

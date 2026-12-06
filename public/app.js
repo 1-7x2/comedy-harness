@@ -373,7 +373,8 @@ function toast(text, bad = false) {
   t.className = `toast${bad ? ' bad' : ''}`;
   t.textContent = text;
   $('#toasts').append(t);
-  setTimeout(() => t.remove(), bad ? 6000 : 3200);
+  // Long ones (a step to take afterwards) stay long enough to read: about 60 ms a character, up to 12 s.
+  setTimeout(() => t.remove(), Math.min(12000, Math.max(bad ? 6000 : 3200, String(text).length * 60)));
 }
 
 // ------------------------------------------------------------------ boot
@@ -7741,42 +7742,71 @@ function mountGitHubSettings(el) {
 
 // Settings → General: the IDEs on this PC that can use Comedy Harness as their ACP agent (lib/ideconnect.js, lib/acp.js).
 // Connect / Disconnect writes Comedy Harness into (or out of) that IDE's own settings, with a backup the first time.
-// A VS Code-family editor needs the ACP Client extension first: a download, so it's asked every time.
+// A VS Code-family editor needs the ACP Client extension first, an Obsidian vault the Agent Client plugin: downloads,
+// so they're asked every time. The list is drawn into whichever Settings page is open when an answer comes (the
+// confirm dialog reopens Settings), the newest answer wins, and a row stays busy until its install or connect is done.
+const ideUi = { busy: new Map(), at: 0 };
 function mountIdeSettings(el) {
-  const box = el.querySelector('#s-ide-list');
-  if (!box) return;
-  const restartNote = (t) => (t.family === 't3code' || t.family === 'windsurf' || t.family === 'obsidian' ? ` ${T('Restart {0} to see Comedy Harness in it.', t.name)}` : '');
+  if (!el.querySelector('#s-ide-list')) return;
+  // T3 Code watches its settings file and picks the change up by itself; Windsurf and Obsidian read theirs at start.
+  const restartNote = (t) => (t.family === 'windsurf' || t.family === 'obsidian' ? ` ${T('Restart {0} to see Comedy Harness in it.', t.family === 'obsidian' ? 'Obsidian' : t.name)}` : '');
+  // The confirm dialog took the modal: Settings comes back with this list in view (after openModal's own focus).
+  const backToList = () => { openSettings('general'); setTimeout(() => document.querySelector('#s-ide-list')?.scrollIntoView({ block: 'center' }), 80); };
+  const show = (r, at = Date.now()) => {
+    if (at < ideUi.at) return;
+    ideUi.at = at;
+    draw(r);
+  };
+  const run = async (t, path, body, busyLabel) => {
+    ideUi.busy.set(t.id, busyLabel);
+    show(ideUi.last);
+    const x = await api(path, { method: 'POST', body: JSON.stringify(body) }).catch((e) => ({ error: e.message }));
+    ideUi.busy.delete(t.id);
+    if (x.targets) show(x); else show(ideUi.last);
+    if (x.error || x.ok === false) { toast(x.error || x.message, true); return null; }
+    return x;
+  };
   const draw = (r) => {
-    if (!box.isConnected) return;
+    const box = document.querySelector('#s-ide-list');
+    if (!box) return;
+    if (r?.targets) ideUi.last = r;
     if (r?.spec?.error || r?.error) { box.innerHTML = `<span class="muted">${esc(r.spec?.error || r.error)}</span>`; return; }
     if (!r?.targets?.length) { box.innerHTML = `<span class="muted">${esc(T('No IDE that can connect was found on this PC.'))}</span>`; return; }
     box.innerHTML = r.targets.map((t) => {
       const needs = t.needsExtension && !t.extensionInstalled;
       const label = t.upToDate ? T('Connected') : t.registered ? T('Connected to an older path') : needs ? (t.family === 'obsidian' ? T('Needs the Agent Client plugin') : T('Needs the ACP Client extension')) : T('Not connected');
-      const btn = t.registered ? `${t.upToDate ? '' : `<button class="btn small" data-ide="on" data-id="${esc(t.id)}">${esc(T('Update'))}</button>`}<button class="btn small" data-ide="off" data-id="${esc(t.id)}">${esc(T('Disconnect'))}</button>`
-        : needs ? (t.family === 'vscode' && t.cli ? `<button class="btn small" data-ide="ext" data-id="${esc(t.id)}">${esc(T('Install extension…'))}</button>` : '')
-          : `<button class="btn small" data-ide="on" data-id="${esc(t.id)}">${esc(T('Connect'))}</button>`;
+      const busy = ideUi.busy.get(t.id);
+      const canInstall = t.family === 'obsidian' || (t.family === 'vscode' && t.cli);
+      const btn = busy ? `<button class="btn small" disabled>${esc(busy)}</button>`
+        : t.registered ? `${t.upToDate ? '' : `<button class="btn small" data-ide="on" data-id="${esc(t.id)}">${esc(T('Update'))}</button>`}<button class="btn small" data-ide="off" data-id="${esc(t.id)}">${esc(T('Disconnect'))}</button>`
+          : needs ? (canInstall ? `<button class="btn small" data-ide="ext" data-id="${esc(t.id)}">${esc(t.family === 'obsidian' ? T('Install plugin…') : T('Install extension…'))}</button>` : '')
+            : `<button class="btn small" data-ide="on" data-id="${esc(t.id)}">${esc(T('Connect'))}</button>`;
       return `<div class="ide-row"><span class="ide-dot${t.upToDate ? ' on' : ''}"></span><span class="ide-name notranslate">${esc(t.name)}</span><span class="muted ide-state">${esc(label)}</span>${btn}</div>`;
     }).join('');
     box.querySelectorAll('[data-ide]').forEach((b) => b.onclick = async () => {
       const t = r.targets.find((x) => x.id === b.dataset.id);
       if (!t) return;
       if (b.dataset.ide === 'ext') {
-        if (!await confirmDialog(T('Install the ACP Client extension?'), T('{0} needs the “ACP Client” extension (formulahendry.acp-client) to talk to Comedy Harness. This downloads it from the editor’s extension marketplace (a small download), then connects.', t.name), T('Download and install'), T('Cancel'))) { openSettings('general'); return; }
-        openSettings('general');
-        toast(T('Installing the extension in {0}…', t.name));
-        const x = await api('/api/ide/extension', { method: 'POST', body: JSON.stringify({ id: t.id }) }).catch((e) => ({ error: e.message }));
-        if (x.error) toast(x.error, true); else toast(T('Connected to {0}.', t.name));
+        const obs = t.family === 'obsidian';
+        const ok = obs
+          ? await confirmDialog(T('Install the Agent Client plugin?'), T('{0} needs the “Agent Client” community plugin (by RAIT-09) to talk to Comedy Harness. This downloads it from GitHub (about 1 MB) into this vault, turns it on, then connects.', t.name), T('Download and install'), T('Cancel'))
+          : await confirmDialog(T('Install the ACP Client extension?'), T('{0} needs the “ACP Client” extension (formulahendry.acp-client) to talk to Comedy Harness. This downloads it from the editor’s extension marketplace (a small download), then connects.', t.name), T('Download and install'), T('Cancel'));
+        backToList();
+        if (!ok) return;
+        toast(obs ? T('Installing the Agent Client plugin in {0}…', t.name) : T('Installing the extension in {0}…', t.name));
+        const x = await run(t, '/api/ide/extension', { id: t.id }, T('Installing…'));
+        if (!x) return;
+        toast(`${T('Connected to {0}.', t.name)}${restartNote(t)}${obs && x.restrictedMode ? ` ${T('When Obsidian asks whether you trust this vault’s author, trust it so the plugin can run.')}` : ''}`);
         return;
       }
-      b.disabled = true;
-      const x = await api('/api/ide/connect', { method: 'POST', body: JSON.stringify({ id: t.id, remove: b.dataset.ide === 'off' }) }).catch((e) => ({ error: e.message }));
-      if (x.error || x.ok === false) { toast(x.error || x.message, true); b.disabled = false; return; }
-      toast(b.dataset.ide === 'off' ? T('Disconnected from {0}.', t.name) : `${T('Connected to {0}.', t.name)}${restartNote(t)}`);
-      draw(x);
+      const off = b.dataset.ide === 'off';
+      const x = await run(t, '/api/ide/connect', { id: t.id, remove: off }, off ? T('Disconnecting…') : T('Connecting…'));
+      if (!x) return;
+      toast(off ? T('Disconnected from {0}.', t.name) : `${T('Connected to {0}.', t.name)}${restartNote(t)}`);
     });
   };
-  api('/api/ide').then(draw).catch(() => draw({ error: T('Couldn’t look for IDEs.') }));
+  const asked = Date.now();
+  api('/api/ide').then((r) => show(r, asked)).catch(() => show({ error: T('Couldn’t look for IDEs.') }, asked));
   const test = el.querySelector('#s-ide-test');
   if (test) test.onclick = async () => {
     const out = el.querySelector('#s-ide-test-out');

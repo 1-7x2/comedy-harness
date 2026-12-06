@@ -53,7 +53,7 @@ import {
 } from './lib/cli-ui.js';
 
 const rawArgs = process.argv.slice(2);
-const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'update', 'upgrade', 'acp', 'setup-ide']);
+const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'update', 'upgrade', 'acp', 'setup-ide', 'models']);
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
@@ -397,13 +397,18 @@ function cliFindTool(query, allowed) {
   return picks.map((n) => { const t = allowed.find((x) => x.name === n); return `${n} (loaded): ${t.description}\n  Call it with: ${n}({${Object.keys(t.parameters?.properties || {}).join(', ')}})`; }).join('\n\n');
 }
 
+// "provider:name" (or a bare local model name such as qwen2.5-coder:7b) as a model, or null.
+function modelFromRef(ref) {
+  const r = String(ref || '').trim();
+  if (!r) return null;
+  const idx = r.indexOf(':');
+  const prov = idx > 0 ? r.slice(0, idx) : '';
+  if (prov === 'ollama' || srv.PROVIDER_MAP[prov]) return r.slice(idx + 1) ? { provider: prov, name: r.slice(idx + 1) } : null;
+  return { provider: 'ollama', name: r };
+}
 async function getAvailableCliModel(overrideRef) {
-  if (overrideRef) {
-    const idx = overrideRef.indexOf(':');
-    const prov = idx > 0 ? overrideRef.slice(0, idx) : '';
-    if (prov === 'ollama' || srv.PROVIDER_MAP[prov]) return { provider: prov, name: overrideRef.slice(idx + 1) };
-    if (overrideRef.trim()) return { provider: 'ollama', name: overrideRef.trim() }; // a bare local model name (qwen2.5-coder:7b)
-  }
+  const picked = modelFromRef(overrideRef);
+  if (picked) return picked;
   // Like a new chat in the app: the model used last, then the default.
   for (const ref of [srv.settings.lastModel, srv.settings.defaultModel]) if (ref?.provider && ref?.name) return ref;
   // Check Ollama first, then first configured cloud provider
@@ -2078,6 +2083,23 @@ async function main() {
   // (lib/selfupdate.js). Runs update.bat pull here (Windows): get main, install, rebuild the desktop app.
   if (cmd === 'upgrade') { process.exit(await cliUpgrade(opts)); }
   if (cmd === 'setup-ide') { process.exit(await cliSetupIde(rawArgs.slice(1), opts)); }
+  // comedy models [--json]: every model this PC can use now (Ollama's, then each cloud provider with a key), the
+  // list an IDE's model picker gets over ACP (lib/acp.js).
+  if (cmd === 'models') {
+    const cat = await srv.modelCatalog();
+    if (opts.format === 'json') realStdout(`${JSON.stringify(cat)}\n`);
+    else {
+      let last = '';
+      for (const m of cat.models) {
+        if (m.providerName !== last) { last = m.providerName; console.log(`${C.bold}${last}${C.reset}`); }
+        const ref = `${m.provider}:${m.name}`;
+        console.log(`  ${ref === cat.current ? `${C.accent}●${C.reset}` : ' '} ${ref}${m.label && m.label !== m.name ? ` ${C.muted}(${m.label})${C.reset}` : ''}${m.info ? ` ${C.muted}${m.info}${C.reset}` : ''}`);
+      }
+      if (!cat.models.length) console.log('No models yet: start Ollama or add a cloud key in Comedy Harness (Settings → Models & keys).');
+      for (const [p, e] of Object.entries(cat.errors || {})) console.log(`${C.muted}${p}: ${e}${C.reset}`);
+    }
+    process.exit(0);
+  }
   if (cmd === 'update') {
     const ask = async (q) => { if (opts.yes) return true; if (!process.stdin.isTTY) { console.log(`${q}${C.dim}(no input to read: no)${C.reset}`); return false; } const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); const ok = await askOn(rl)(q); rl.close(); return ok; };
     const r = await cliUpdateAll(workspace, ask).catch((e) => { console.error(e.message); process.exitCode = 1; return null; });
@@ -2417,6 +2439,10 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
       let j; try { j = JSON.parse(line); } catch { emit({ type: 'system', subtype: 'error', error: 'not a JSON line' }); return; }
       if (j.type === 'permission_response') { const r = pendingPerms.get(j.id); if (r) { pendingPerms.delete(j.id); r(String(j.behavior || j.decision || '').toLowerCase() === 'allow' || j.allow === true); } return; }
       if (j.type === 'control' && j.subtype === 'interrupt') { turnAc?.abort(); return; }
+      // Changes for the next turn, without a restart (lib/acp.js: an IDE's model, effort and mode pickers).
+      if (j.type === 'control' && j.subtype === 'set_model') { const m = modelFromRef(j.model); if (m) model = m; emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` }); return; }
+      if (j.type === 'control' && j.subtype === 'set_effort') { cliEffortSet = EFFORTS.includes(j.effort) ? j.effort : ''; emit({ type: 'system', subtype: 'effort', effort: cliEffort() }); return; }
+      if (j.type === 'control' && j.subtype === 'set_mode') { if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(j.mode)) mode = j.mode; emit({ type: 'system', subtype: 'mode', mode }); return; }
       if (j.type === 'elicitation_response') { srv.answerElicitation(j.id, { action: j.action, content: j.content }); return; }
       if (j.type === 'user') { const c = j.message?.content ?? j.content; queue.push(Array.isArray(c) ? c.map((x) => x.text || '').join('\n') : String(c || '')); wake?.(); }
     });

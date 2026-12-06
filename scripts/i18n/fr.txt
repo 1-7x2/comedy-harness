@@ -2628,3 +2628,18 @@
 2638	Non enregistré.
 2639	Déjà à jour.
 2640	Un coffre privé (« DO NOT READ ») n’est jamais modifié.
+2641	Installer le plugin…
+2642	Installer le plugin Agent Client ?
+2643	{0} a besoin du plugin communautaire « Agent Client » (de RAIT-09) pour parler à Comedy Harness. Il est téléchargé depuis GitHub (environ 1 Mo) dans ce coffre, activé, puis connecté.
+2644	Installation du plugin Agent Client dans {0}…
+2645	Installation…
+2646	Quand Obsidian demande si vous faites confiance à l’auteur de ce coffre, faites-lui confiance pour que le plugin puisse fonctionner.
+2647	Déconnexion…
+2648	Obsidian ou son coffre est introuvable.
+2649	Le dossier de ce coffre est introuvable.
+2650	Le plugin téléchargé n’a pas de manifest.json lisible.
+2651	Il manque main.js au plugin téléchargé.
+2652	Impossible de télécharger le plugin Agent Client : {0}
+2653	Impossible de télécharger le plugin Agent Client ({0} : HTTP {1}).
+2654	Le téléchargement n’est pas le plugin Agent Client (id "{0}").
+2655	Installé, mais {0} est illisible, donc le plugin n’est pas activé.

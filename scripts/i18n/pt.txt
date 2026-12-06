@@ -2627,3 +2627,18 @@
 2638	Não registrado.
 2639	Já está atualizado.
 2640	Um cofre privado (“DO NOT READ”) não é tocado.
+2641	Instalar plugin…
+2642	Instalar o plugin Agent Client?
+2643	{0} precisa do plugin da comunidade “Agent Client” (de RAIT-09) para falar com o Comedy Harness. Ele é baixado do GitHub (cerca de 1 MB) para este cofre, ativado e depois conectado.
+2644	Instalando o plugin Agent Client em {0}…
+2645	Instalando…
+2646	Quando o Obsidian perguntar se você confia no autor deste cofre, confie para que o plugin possa rodar.
+2647	Desconectando…
+2648	O Obsidian ou o cofre dele não foi encontrado.
+2649	A pasta desse cofre não foi encontrada.
+2650	O plugin baixado não tem um manifest.json legível.
+2651	Falta o main.js no plugin baixado.
+2652	Não foi possível baixar o plugin Agent Client: {0}
+2653	Não foi possível baixar o plugin Agent Client ({0}: HTTP {1}).
+2654	O download não é o plugin Agent Client (id "{0}").
+2655	Instalado, mas não foi possível ler {0}, então o plugin não foi ativado.

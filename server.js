@@ -48,7 +48,7 @@ import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError 
 import { localVersion, checkForUpdate, updateBlocker, blockerText, startUpdate, UPDATE_COMMAND } from './lib/selfupdate.js';
 import { createNetWatch } from './lib/netcheck.js';
 import { sourceRoot } from './lib/selfupdate.js';
-import { agentSpec as ideAgentBase, detectIdes, registerIde, unregisterIde, connectAll as ideConnectAll, extensionInstallCommand } from './lib/ideconnect.js';
+import { agentSpec as ideAgentBase, detectIdes, registerIde, unregisterIde, connectAll as ideConnectAll, extensionInstallCommand, installObsidianPlugin } from './lib/ideconnect.js';
 import { createUserBrowser, setupBridge, removeBridge, bridgeInfo, writeBridgePort } from './lib/userbrowser.js';
 import { revealLocal, revealExisting } from './lib/reveal.js';
 import { runSpecs, reportText as e2eReport, listSpecs, findBrowser as e2eBrowser } from './lib/e2e.js';
@@ -3878,6 +3878,58 @@ async function discoverModels({ p, key, base }) {
   return out;
 }
 
+// Every model Comedy Harness can use right now, as one list: the Ollama models on this PC, then each cloud provider
+// that has a key (its own list, or the built-in one when it can't list; plus models typed in by hand), the same as
+// the app's model menu (public/app.js providerModels). For `comedy models` and the ACP agent's model picker, so an
+// IDE offers the same models as the app. current: what a new chat starts with (the CLI's choice too).
+async function modelCatalog({ timeout = 8000 } = {}) {
+  const errors = {};
+  const within = (p, ms) => { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('timed out')), ms); })]).finally(() => clearTimeout(t)); };
+  const local = (async () => {
+    try {
+      const r = await fetch(`${String(settings.ollamaUrl || '').replace(/\/$/, '')}/api/tags`, { signal: AbortSignal.timeout(Math.min(timeout, 4000)) });
+      const j = await r.json();
+      return (j.models || []).filter((x) => x?.name).map((x) => ({ provider: 'ollama', providerName: 'Ollama', name: x.name, label: x.name, info: [x.details?.parameter_size, x.details?.quantization_level].filter(Boolean).join(' · ') })).sort((a, b) => a.name.localeCompare(b.name));
+    } catch (e) { errors.ollama = String(e.cause?.code || e.message); return []; }
+  })();
+  const provs = Object.values(PROVIDER_MAP).filter((p) => settings.apiKeys?.[p.id] || (p.keyOptional && settings.providerUrls?.[p.id]));
+  const clouds = await Promise.all(provs.map(async (p) => {
+    let found = [];
+    const t = cloudTarget(p.id);
+    if (!t.error && p.discover !== false) { try { found = await within(discoverModels(t), timeout); } catch (e) { errors[p.id] = e.message; } }
+    const known = new Map((p.models || []).map((x) => [x.id, x]));
+    const listed = new Set(found.map((x) => x.id));
+    // Models typed in by hand, then the hand-picked ones the provider still lists, then the rest of its list: a
+    // client that shows only so many (T3 Code keeps 256) gets the useful ones first.
+    const order = [...(settings.extraModels?.[p.id] || []).map((id) => ({ id })), ...(found.length ? (p.models || []).filter((x) => listed.has(x.id)) : []), ...(found.length ? found : p.models || [])];
+    const seen = new Set(); const out = [];
+    for (const x of order) {
+      if (!x?.id || seen.has(x.id)) continue;
+      seen.add(x.id);
+      const f = found.find((y) => y.id === x.id);
+      out.push({ provider: p.id, providerName: p.name, name: x.id, label: known.get(x.id)?.name || f?.name || x.name || x.id });
+    }
+    return out;
+  }));
+  const models = [...await local, ...clouds.flat()];
+  const ref = (m) => (m?.provider && m?.name ? `${m.provider}:${m.name}` : '');
+  const current = ref(settings.lastModel) || ref(settings.defaultModel) || ref(models[0]);
+  // The models of the newest chats (each chat file names its model near the start), most recent first.
+  const recent = [];
+  try {
+    const files = fs.readdirSync(SESSIONS).filter((f) => f.endsWith('.json')).map((f) => { try { return [f, fs.statSync(path.join(SESSIONS, f)).mtimeMs]; } catch { return [f, 0]; } }).sort((a, b) => b[1] - a[1]).slice(0, 40);
+    for (const [f] of files) {
+      let head = '';
+      try { const fd = fs.openSync(path.join(SESSIONS, f), 'r'); const b = Buffer.alloc(2048); const n = fs.readSync(fd, b, 0, 2048, 0); fs.closeSync(fd); head = b.toString('utf8', 0, n); } catch { continue; }
+      const m = /"model":\{"provider":"([^"]+)","name":"([^"]+)"/.exec(head);
+      const r = m ? `${m[1]}:${m[2]}` : '';
+      if (r && !recent.includes(r)) recent.push(r);
+      if (recent.length >= 12) break;
+    }
+  } catch { /* no chats yet */ }
+  return { current, effort: settings.think || 'on', models, recent, errors };
+}
+
 // ---------------------------------------------------------------- http helpers
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
@@ -4349,11 +4401,20 @@ async function handleApi(req, res, url) {
     } catch (e) { return send(res, 200, { error: e.message }); }
   }
   if (p === '/api/ide/extension' && m === 'POST') {
-    // A download (the ACP Client extension from the editor's marketplace): the page asks first, every time.
+    // A download (the ACP Client extension from the editor's marketplace, or Obsidian's Agent Client plugin from
+    // GitHub): the page asks first, every time. Then it connects, and answers with the fresh list.
     const b = await readBody(req);
     try {
       const spec = ideAgentSpec();
       const t = spec.error ? null : (await detectIdes({ agent: spec })).find((x) => x.id === b.id && x.detected);
+      if (t?.family === 'obsidian') {
+        const inst = await installObsidianPlugin(t);
+        if (!inst.ok) return send(res, 200, { error: inst.message });
+        const t2 = (await detectIdes({ agent: spec })).find((x) => x.id === b.id);
+        const reg = t2 ? await registerIde(t2, spec) : null;
+        if (reg && !reg.ok) return send(res, 200, { error: reg.message });
+        return send(res, 200, { ok: true, registered: reg, restrictedMode: inst.restrictedMode, version: inst.version, ...(await ideList()) });
+      }
       const cmd = extensionInstallCommand(t);
       if (!cmd) return send(res, 200, { error: 'This editor’s command line wasn’t found, so the extension can’t be installed from here. Install “ACP Client” from its Extensions view.' });
       const r = await new Promise((resolve) => {
@@ -5745,6 +5806,7 @@ export {
   netWatch,
   ideAgentSpec,
   ideSelfTest,
+  modelCatalog,
   toolFor,
   sandboxSelfTest,
   artifactView,

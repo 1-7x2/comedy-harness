@@ -14,6 +14,7 @@ import {
   connectAll,
   disconnectAll,
   extensionInstallCommand,
+  installObsidianPlugin,
   jsoncSetPath,
   jsoncDeletePath,
 } from '../../lib/ideconnect.js';
@@ -182,7 +183,7 @@ test('win32 detection covers all six IDE families and ignores empty sandbox', as
   const vaultOk = path.join(sb.dir, 'vaults', 'Notes');
   const vaultNoPlugin = path.join(sb.dir, 'vaults', 'Plain');
   const vaultPrivate = path.join(sb.dir, 'DO NOT READ', 'SecretVault');
-  fs.mkdirSync(path.join(vaultOk, '.obsidian', 'plugins', 'agent-client'), { recursive: true });
+  writeFile(path.join(vaultOk, '.obsidian', 'plugins', 'agent-client', 'main.js'), '// plugin');
   fs.mkdirSync(path.join(vaultNoPlugin, '.obsidian'), { recursive: true });
   fs.mkdirSync(path.join(vaultPrivate, '.obsidian', 'plugins', 'agent-client'), { recursive: true });
   writeFile(path.join(sb.appData, 'obsidian', 'obsidian.json'), JSON.stringify({
@@ -229,15 +230,24 @@ test('win32 detection covers all six IDE families and ignores empty sandbox', as
   assert.equal(byId('antigravity-ide').detected, true);
   assert.equal(byId('antigravity-ide').extensionInstalled, false);
 
-  // Obsidian detected only Notes vault (Plain has no plugin; DO NOT READ skipped).
-  const obsTargets = targets.filter((t) => t.family === 'obsidian');
-  assert.equal(obsTargets.length, 1);
-  assert.equal(obsTargets[0].name, 'Obsidian (Notes)');
-  assert.equal(obsTargets[0].configPath, path.join(vaultOk, '.obsidian', 'plugins', 'agent-client', 'data.json'));
+  // Antigravity IDE keeps extensions in ~/.antigravity-ide (its product.json dataFolderName): found there.
+  fs.mkdirSync(path.join(sb.home, '.antigravity-ide', 'extensions', 'formulahendry.acp-client-0.2.0-universal'), { recursive: true });
+  const again = await detectIdes({ platform: 'win32', home: sb.home, env, probe: true, run: stubRun, agent: AGENT_V1 });
+  assert.equal(again.find((t) => t.id === 'antigravity-ide').extensionInstalled, true);
 
-  // T3 Code detected with restart note.
+  // Obsidian lists Notes (plugin installed) and Plain (needs the plugin: an Install button); DO NOT READ is skipped.
+  const obsTargets = targets.filter((t) => t.family === 'obsidian');
+  assert.deepEqual(obsTargets.map((t) => t.name), ['Obsidian (Notes)', 'Obsidian (Plain)']);
+  assert.equal(obsTargets[0].configPath, path.join(vaultOk, '.obsidian', 'plugins', 'agent-client', 'data.json'));
+  assert.equal(obsTargets[0].extensionInstalled, true);
+  assert.equal(obsTargets[1].configPath, path.join(vaultNoPlugin, '.obsidian', 'plugins', 'agent-client', 'data.json'));
+  assert.equal(obsTargets[1].extensionInstalled, false);
+  assert.equal(obsTargets[1].needsExtension, 'agent-client');
+  assert.match(obsTargets[1].notes, /Agent Client/);
+
+  // T3 Code detected; it notices the change itself.
   assert.equal(byId('t3code').detected, true);
-  assert.match(byId('t3code').notes, /Restart T3 Code/);
+  assert.match(byId('t3code').notes, /T3 Code picks Comedy Harness up by itself/);
 
   // Cursor returns detected:true when `cursor --version` exits 0.
   const withCursor = await detectIdes({
@@ -432,9 +442,9 @@ test('VS Code uses literal top-level "acp.agents" key and updates profile settin
   assert.equal(fs.readFileSync(mainSettings, 'utf8'), mainBefore);
 });
 
-test('Obsidian upserts customAgents by id, shows informational target without plugin, and refuses DO NOT READ', async () => {
+test('Obsidian upserts customAgents by id, lists a vault without the plugin, and refuses DO NOT READ', async () => {
   const sb = makeSandbox();
-  // Case A: Obsidian exists with vault lacking agent-client -> informational target.
+  // Case A: a vault lacking agent-client is listed, needing the plugin (the page offers to install it).
   const plainVault = path.join(sb.dir, 'PlainVault');
   fs.mkdirSync(path.join(plainVault, '.obsidian'), { recursive: true });
   writeFile(path.join(sb.appData, 'obsidian', 'obsidian.json'), JSON.stringify({
@@ -443,14 +453,19 @@ test('Obsidian upserts customAgents by id, shows informational target without pl
   const env = { APPDATA: sb.appData, LOCALAPPDATA: sb.localAppData, USERPROFILE: sb.home, PATH: '' };
   const infoList = await detectIdes({ platform: 'win32', home: sb.home, env, probe: false });
   const obsInfo = infoList.find((t) => t.family === 'obsidian');
-  assert.equal(obsInfo.id, 'obsidian');
+  assert.equal(obsInfo.id, 'obsidian:plainvault');
   assert.equal(obsInfo.detected, true);
-  assert.equal(obsInfo.configPath, null);
+  assert.equal(obsInfo.configPath, path.join(plainVault, '.obsidian', 'plugins', 'agent-client', 'data.json'));
+  assert.equal(obsInfo.extensionInstalled, false);
   assert.equal(obsInfo.notes, 'Install the Agent Client community plugin in Obsidian to connect');
+  // connectAll leaves it alone (installing the plugin is a download, asked first).
+  assert.deepEqual((await connectAll(AGENT_V1, { platform: 'win32', home: sb.home, env, probe: false })).filter((r) => r.id.startsWith('obsidian')), []);
+  assert.equal(fs.existsSync(obsInfo.configPath), false);
 
   // Case B: Vault with agent-client plugin -> array upsert by id + update in place + unregister.
   const pluginDir = path.join(plainVault, '.obsidian', 'plugins', 'agent-client');
   const dataFile = path.join(pluginDir, 'data.json');
+  writeFile(path.join(pluginDir, 'main.js'), '// plugin');
   writeFile(dataFile, JSON.stringify({
     defaultAgentId: 'other',
     customAgents: [{ id: 'other', displayName: 'Other', command: 'other', args: [], env: {} }],
@@ -468,8 +483,10 @@ test('Obsidian upserts customAgents by id, shows informational target without pl
   assert.equal(data.defaultAgentId, 'other');
   assert.equal(data.customAgents.length, 2);
   assert.deepEqual(data.customAgents[1], {
-    id: 'comedy-harness', displayName: 'Comedy Harness', command: AGENT_V1.command, args: AGENT_V1.args, env: {},
+    id: 'comedy-harness', displayName: 'Comedy Harness', command: AGENT_V1.command, args: AGENT_V1.args, env: [],
   });
+  // Registering again is a no-op (env is stored the way the plugin itself saves it).
+  assert.equal((await registerIde(obs, AGENT_V1)).changed, false);
 
   // Update in place does not duplicate.
   const r2 = await registerIde(obs, AGENT_V2);
@@ -492,6 +509,87 @@ test('Obsidian upserts customAgents by id, shows informational target without pl
   const refused = await registerIde(badTarget, AGENT_V1);
   assert.equal(refused.ok, false);
   assert.equal(fs.existsSync(badTarget.configPath), false);
+
+  // A data.json the plugin never wrote: Comedy Harness becomes the agent it opens with.
+  fs.rmSync(dataFile);
+  const fresh = await registerIde(obs, AGENT_V1);
+  assert.equal(fresh.changed, true);
+  data = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+  assert.equal(data.defaultAgentId, 'comedy-harness');
+  assert.deepEqual(data.customAgents.map((a) => a.id), ['comedy-harness']);
+});
+
+test('installObsidianPlugin: downloads the release into the vault, turns it on, and refuses what it should', async () => {
+  const sb = makeSandbox();
+  const release = {
+    'manifest.json': JSON.stringify({ id: 'agent-client', name: 'Agent Client', version: '0.13.2' }),
+    'main.js': `// agent client\n${'x'.repeat(5000)}`,
+    'styles.css': '.agent-client {}',
+  };
+  const calls = [];
+  const fakeFetch = (files) => async (url) => {
+    calls.push(url);
+    const name = url.split('/').pop();
+    if (!(name in files)) return { ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) };
+    return { ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode(files[name]).buffer };
+  };
+  const vaultA = path.join(sb.dir, 'vaults', 'A');
+  const vaultB = path.join(sb.dir, 'vaults', 'B');
+  fs.mkdirSync(path.join(vaultA, '.obsidian'), { recursive: true });
+  writeFile(path.join(vaultB, '.obsidian', 'community-plugins.json'), JSON.stringify(['dataview']));
+  writeFile(path.join(sb.appData, 'obsidian', 'obsidian.json'), JSON.stringify({ vaults: { a: { path: vaultA, ts: 2 }, b: { path: vaultB, ts: 1 } } }));
+  const env = { APPDATA: sb.appData, LOCALAPPDATA: sb.localAppData, USERPROFILE: sb.home, PATH: '' };
+  const opts = { platform: 'win32', home: sb.home, env, probe: false };
+  const list = () => detectIdes({ ...opts, agent: AGENT_V1 }).then((ts) => ts.filter((t) => t.family === 'obsidian'));
+  const [tA, tB] = await list();
+
+  // Vault A had never turned community plugins on: the list is made, and the answer says so.
+  const rA = await installObsidianPlugin(tA, { fetchImpl: fakeFetch(release) });
+  assert.equal(rA.ok, true, rA.message);
+  assert.equal(rA.version, '0.13.2');
+  assert.equal(rA.restrictedMode, true);
+  assert.deepEqual(calls.slice(0, 3), ['manifest.json', 'main.js', 'styles.css'].map((n) => `https://github.com/rait-09/obsidian-agent-client/releases/latest/download/${n}`));
+  const pA = path.join(vaultA, '.obsidian', 'plugins', 'agent-client');
+  assert.equal(fs.readFileSync(path.join(pA, 'main.js'), 'utf8'), release['main.js']);
+  assert.equal(fs.readFileSync(path.join(pA, 'styles.css'), 'utf8'), release['styles.css']);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(vaultA, '.obsidian', 'community-plugins.json'), 'utf8')), ['agent-client']);
+  assert.deepEqual(fs.readdirSync(pA).filter((n) => n.includes('.tmp-')), []);
+
+  // Vault B keeps its other plugins; no styles.css in the release is fine.
+  const { 'styles.css': _css, ...noCss } = release;
+  const rB = await installObsidianPlugin(tB, { fetchImpl: fakeFetch(noCss) });
+  assert.equal(rB.ok, true, rB.message);
+  assert.equal(rB.restrictedMode, false);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(vaultB, '.obsidian', 'community-plugins.json'), 'utf8')), ['dataview', 'agent-client']);
+  assert.equal((await installObsidianPlugin(tB, { fetchImpl: fakeFetch(noCss) })).ok, true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(vaultB, '.obsidian', 'community-plugins.json'), 'utf8')), ['dataview', 'agent-client']);
+
+  // Now both vaults can connect, and connectAll does.
+  const after = await list();
+  assert.deepEqual(after.map((t) => t.extensionInstalled), [true, true]);
+  assert.deepEqual((await connectAll(AGENT_V1, opts)).filter((r) => r.id.startsWith('obsidian')).map((r) => r.ok), [true, true]);
+
+  // Something that isn't the Agent Client plugin, or a missing main.js, is not written.
+  const vaultC = path.join(sb.dir, 'vaults', 'C');
+  fs.mkdirSync(path.join(vaultC, '.obsidian'), { recursive: true });
+  const tC = { ...tA, id: 'obsidian:c', configPath: path.join(vaultC, '.obsidian', 'plugins', 'agent-client', 'data.json') };
+  const wrong = await installObsidianPlugin(tC, { fetchImpl: fakeFetch({ ...release, 'manifest.json': JSON.stringify({ id: 'evil' }) }) });
+  assert.equal(wrong.ok, false);
+  assert.match(wrong.message, /isn’t the Agent Client plugin/);
+  const { 'main.js': _main, ...noMain } = release;
+  assert.equal((await installObsidianPlugin(tC, { fetchImpl: fakeFetch(noMain) })).ok, false);
+  const offline = await installObsidianPlugin(tC, { fetchImpl: async () => { throw new Error('offline'); } });
+  assert.match(offline.message, /Couldn’t download the Agent Client plugin: offline/);
+  assert.equal(fs.existsSync(path.join(vaultC, '.obsidian', 'plugins')), false);
+  assert.equal(fs.existsSync(path.join(vaultC, '.obsidian', 'community-plugins.json')), false);
+
+  // A private vault is refused before anything is downloaded; so is a target that isn't an Obsidian vault.
+  calls.length = 0;
+  const priv = { ...tA, configPath: path.join(sb.dir, 'DO NOT READ', 'v', '.obsidian', 'plugins', 'agent-client', 'data.json') };
+  assert.equal((await installObsidianPlugin(priv, { fetchImpl: fakeFetch(release) })).ok, false);
+  assert.equal((await installObsidianPlugin({ ...tA, configPath: path.join(sb.dir, 'x', 'data.json') }, { fetchImpl: fakeFetch(release) })).ok, false);
+  assert.equal((await installObsidianPlugin({ family: 'vscode', configPath: 'x' }, { fetchImpl: fakeFetch(release) })).ok, false);
+  assert.deepEqual(calls, []);
 });
 
 test('T3 Code and Windsurf upsert preserving other instances/agents, then unregister cleanly', async () => {
