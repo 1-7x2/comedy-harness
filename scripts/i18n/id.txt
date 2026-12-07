@@ -3081,3 +3081,6 @@
 3094	Server MCP ({0}) mencari versi yang lebih baru lalu mengunduhnya.
 3095	Semuanya sudah terbaru: {0}
 3096	Dimulai ulang (program di PC ini, tidak ada yang dicek): {0}
+3097	Tempat mereka berjalan
+3098	Diunduh hanya untuk server bahasa di atas yang membutuhkannya, saat PC ini belum punya.
+3099	Tidak diperlukan

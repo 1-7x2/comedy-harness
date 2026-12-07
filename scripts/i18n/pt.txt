@@ -3083,3 +3083,6 @@
 3094	Os servidores MCP ({0}) procuram versões mais novas e as baixam.
 3095	Tudo já está atualizado: {0}
 3096	Reiniciados (programas deste PC, nada para verificar): {0}
+3097	Onde eles rodam
+3098	Baixado só para um servidor de linguagem acima que precise dele, quando este PC não tem um.
+3099	Não é necessário

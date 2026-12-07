@@ -3083,3 +3083,6 @@
 3094	Los servidores MCP ({0}) buscan versiones más nuevas y las descargan.
 3095	Todo ya está al día: {0}
 3096	Reiniciados (programas de esta PC, sin nada que buscar): {0}
+3097	Sobre qué funcionan
+3098	Se descarga solo para un servidor de lenguaje de arriba que lo necesite, cuando esta PC no tiene uno.
+3099	No hace falta

@@ -586,6 +586,7 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 .field { margin-bottom: var(--gap-14); }
 .field label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 13.5px; }
 .field .help { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.set-h + .help { font-size: 12.5px; color: var(--muted); margin: 0 0 4px; }
 select { padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel); color: var(--text); outline: none; }
 .field input[type=text], .field input[type=password], .field input[type=number], .field input[type=url], .field input[type=time], .field select, .field textarea {
   width: 100%; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 11px; background: var(--bg); outline: none; }

@@ -2488,12 +2488,14 @@ async function main() {
   }
 
   if (cmd === 'skills' && opts.rest[0] === 'doctor') { cliSkillDoctor(workspace); return; }
-  // Code intelligence (lib/codetools.js): every language server, formatter, CodeGraph and RTK, and installing the missing ones.
+  // Code intelligence (lib/codetools.js): every language server, formatter, CodeGraph and RTK (and the Go, .NET SDK and
+  // Java they run on), and installing the missing ones.
   if (cmd === 'lsp') {
     const status = () => srv.codeToolsStatus(srv.DATA, { settingsLsp: srv.settings.lspServers });
     const line = (t) => (t.state === 'ready' ? `${[t.program, t.version].filter(Boolean).join(' ') || 'found'} (${t.where})`
-      : t.state === 'needs' ? `needs ${t.needs}` : t.state === 'comes-with' ? `comes with ${t.comesWith}` : t.state === 'failed' ? `installing failed: ${t.error}` : t.state === 'off' ? 'off' : 'not on this PC (comedy lsp install)');
-    const list = () => { for (const t of status().tools) console.log(`  ${t.label}: ${line(t)}`); };
+      : t.state === 'needs' ? `needs ${t.needs}` : t.state === 'comes-with' ? `comes with ${t.comesWith}` : t.state === 'failed' ? `installing failed: ${t.error}` : t.state === 'off' ? 'off' : t.state === 'not-needed' ? 'not needed (no server above runs on it)' : 'not on this PC (comedy lsp install)');
+    // Go, the .NET SDK and Java come after the rest, under their own heading: they are there for gopls, csharp-ls and jdtls.
+    const list = () => { let head = false; for (const t of status().tools) { if (t.group === 'toolchain' && !head) { head = true; console.log('  What they run on (downloaded only when a server above needs it):'); } console.log(`  ${head ? '  ' : ''}${t.label}: ${line(t)}`); } };
     if (opts.rest[0] === 'install') {
       const missing = status().tools.filter((t) => t.state === 'missing' || t.state === 'failed');
       if (!missing.length) { console.log('Nothing is missing.'); list(); process.exit(0); }
