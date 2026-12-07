@@ -413,6 +413,9 @@ async function init() {
   setTimeout(() => refreshUpdateButton(), 6000);
   // models.dev: context windows and prices, at most once a day while the sync is on (lib/modelcatalog.js)
   setTimeout(() => { if (state.settings.modelsCatalogSync !== false) api('/api/models-catalog/refresh', { method: 'POST', body: JSON.stringify({ auto: true }) }).catch(() => {}); }, 8000);
+  // Code intelligence: the missing language servers, formatters, CodeGraph and RTK come by themselves (lib/codetools.js).
+  // The page asks rather than the server at its start, so the servers the tests start stay offline.
+  setTimeout(() => { if (state.settings.codeToolsAuto !== false) api('/api/codetools/install', { method: 'POST', body: JSON.stringify({ auto: true }) }).catch(() => {}); }, 4000);
   setInterval(() => refreshUpdateButton(), 10 * 60000);
   bindEvents();
   // The Browser tab (public/browserpane.js): this chat's tabs, the live page and its controls.

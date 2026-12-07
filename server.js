@@ -6264,7 +6264,8 @@ async function handleApi(req, res, url) {
   if (p === '/api/workflows' && m === 'GET') { const ws = url.searchParams.get('workspace') || ''; return send(res, 200, { workflows: listWorkflows(ws ? resolveIn(ws, '.') : '').map(({ file, ...x }) => x) }); }
   if (p === '/api/lsp/install' && m === 'POST') { const r = await ensureServers(DATA, { force: true }); return send(res, 200, { ...r, status: lspStatus(DATA) }); }
   // Code intelligence (lib/codetools.js): installs what is missing in the background; the dialog follows the status.
-  // auto is the start-up run, which the setting and COMEDY_LSP_AUTO / COMEDY_CODETOOLS_AUTO=0 (tests) turn off.
+  // auto is the start-up run the page asks for a few seconds after it opens (the server never starts it by itself, so
+  // test servers stay offline); the setting and COMEDY_LSP_AUTO / COMEDY_CODETOOLS_AUTO=0 turn it off.
   if (p === '/api/codetools/install' && m === 'POST') {
     const { auto, only } = await readBody(req);
     if (auto && !codeToolsAutoOn()) return send(res, 200, { started: false, skipped: 'off' });
@@ -7333,10 +7334,6 @@ server.on('listening', () => {
       }
     } catch { /* no browser found, or no Node: Settings says what is missing */ }
   }, 2500).unref?.();
-  // Code intelligence: the missing language servers, formatters, CodeGraph and RTK come by themselves, quietly, without
-  // holding up the app or the window: the user asked for them to be built in (lib/codetools.js). Settings shows each
-  // one installing, and a failure stays there. COMEDY_LSP_AUTO=0 is for the test suite (no downloads).
-  setTimeout(() => { if (codeToolsAutoOn()) ensureCodeTools(DATA, { auto: true, settingsLsp: settings.lspServers }).catch(() => {}); }, 4000).unref?.();
   // IDEs (ACP): the desktop app keeps Comedy Harness connected to the IDEs on this PC (Settings → General). Only the
   // desktop app, so the browser version and the test suite never write into the IDEs' settings.
   if (EMBEDDED) setTimeout(() => { ideAutoConnect(); }, 8000).unref?.();

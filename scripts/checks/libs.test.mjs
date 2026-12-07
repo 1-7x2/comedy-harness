@@ -188,7 +188,7 @@ process.stdin.on('data', (d) => { buf = Buffer.concat([buf, d]); for (;;) { cons
   await new Promise((res) => c.child.on('exit', res));
 });
 
-test('code intelligence: the language servers download by themselves after the start (a stand-in npm)', { timeout: 90000 }, async () => {
+test('code intelligence: the language servers download by themselves when the app asks at its start (a stand-in npm)', { timeout: 90000 }, async () => {
   const data = path.join(tmp, 'auto-lsp');
   const npmDir = path.join(tmp, 'fake npm'); // a space: npm lives in "C:\Program Files\nodejs" for most people
   fs.mkdirSync(npmDir, { recursive: true });
@@ -220,8 +220,10 @@ console.log('added 2 packages');
   const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, COMEDY_PORT: String(port), COMEDY_DATA: data, COMEDY_NPM: npm, COMEDY_GITHUB_API: 'http://127.0.0.1:9', COMEDY_PYPI: 'http://127.0.0.1:9', COMEDY_ECLIPSE: 'http://127.0.0.1:9', COMEDY_NO_REVEAL: '1', COMEDY_OBSIDIAN_DATA_BASE: path.join(tmp, 'obs'), COMEDY_POLICY_FILE: path.join(tmp, 'nopolicy.json'), COMEDY_MANAGED_DIR: path.join(tmp, 'nomanaged') }, stdio: ['ignore', 'pipe', 'pipe'] });
   try {
     await new Promise((resolve, reject) => { const t = setTimeout(() => reject(new Error('server did not start')), 20000); child.stdout.on('data', (d) => { if (/127\.0\.0\.1/.test(String(d))) { clearTimeout(t); resolve(); } }); child.on('exit', () => reject(new Error('server exited'))); });
-    // Code intelligence (lib/codetools.js) installs the missing ones a few seconds after the start; each one shows
-    // "installing" in Settings while it runs. GitHub, PyPI and Eclipse point at a closed port: nothing downloads.
+    // Code intelligence (lib/codetools.js): the page asks for the start-up run (the server alone never goes online);
+    // each one shows "installing" in Settings while it runs. GitHub, PyPI and Eclipse point at a closed port.
+    const started = await (await fetch(`http://127.0.0.1:${port}/api/codetools/install`, { method: 'POST', headers: { 'x-comedy': '1', 'content-type': 'application/json' }, body: JSON.stringify({ auto: true }) })).json();
+    assert.equal(started.started, true);
     let installingSeen = false;
     let st = {};
     const tool = (id) => st.tools?.tools?.find((t) => t.id === id) || {};
