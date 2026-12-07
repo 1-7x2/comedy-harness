@@ -3086,3 +3086,16 @@
 3097	Sobre qué funcionan
 3098	Se descarga solo para un servidor de lenguaje de arriba que lo necesite, cuando esta PC no tiene uno.
 3099	No hace falta
+3100	Descargando
+3101	Comprobando
+3102	Descomprimiendo
+3103	Actualizando
+3104	Plugin
+3105	Actualización de la app
+3106	Conexión con el IDE
+3107	Descargas
+3108	Ocultar
+3109	Mostrar menos
+3110	{0} de {1}
+3111	No terminó la última vez
+3112	Comedy Harness se cerró o dejó de responder antes de que esto terminara. El registro tiene los detalles.

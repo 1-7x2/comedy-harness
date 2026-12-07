@@ -14,7 +14,7 @@ import { spawn, execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { extractText } from './lib/extract.js';
 import { studioTools, openMade, imageFile, outputDir } from './lib/studio.js';
-import { placeOutput, outputRoot, scratchRoot, scratchDir, listScratch, clearScratch, sweepScratch, keepScratch } from './lib/workfolders.js';
+import { placeOutput, outputRoot, scratchRoot, scratchDir, listScratch, clearScratch, sweepScratch, keepScratch, ensureWorkFolders, tidyWorkFolders, moveOldScratch, WORK_FOLDERS } from './lib/workfolders.js';
 import { withFileLocks } from './lib/filelock.js';
 import { eventBus, publish as publishEvent } from './lib/runtime/event-bus.js';
 import { createSqliteChatIndex } from './lib/chatindex.js';
@@ -120,6 +120,7 @@ import { createRetentionManager, DEFAULT_RETENTION_DAYS } from './lib/retention.
 import { createObsRoutes } from './lib/obsroutes.js';
 import { setToolsHome, codeToolsStatus, ensureCodeTools, codeToolsUpdatePlan, updateCodeTools } from './lib/codetools.js';
 import { mcpUpdateKind, downloadsToUpdate, prepareMcpUpdate, finishMcpUpdate, globalPackageOf } from './lib/mcpupdate.js';
+import { initDownloads, watchStalls, downloadsState, waitDownloads, dismissDownload, withDownload, beginDownload, watchOllamaPull } from './lib/downloads.js';
 import { pathTo, listBranches } from './public/sessiontree.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -128,6 +129,11 @@ const DATA = process.env.COMEDY_DATA || path.join(ROOT, 'data');
 setToolsHome(DATA); // Comedy Harness's own copies of the code-intelligence programs (lib/toolhome.js)
 const SESSIONS = path.join(DATA, 'sessions');
 const scratchDirFor = (id) => scratchDir(DATA, id); // a chat's scratchpad (lib/workfolders.js)
+// The folders in Documents\Comedy Harness are shared by every copy of the app on this PC. Only the app's own data
+// folder (the desktop app's, or the project's data\ when started with npm start) makes, tidies and sweeps them: a test
+// or a second copy started on a throwaway data folder (COMEDY_DATA set by hand) leaves them alone, unless it has its
+// own Comedy Harness folder too (COMEDY_OUTPUT_DIR).
+const sharedFoldersMine = () => !process.env.COMEDY_DATA || process.env.COMEDY_DATA_DEFAULT === '1' || !!process.env.COMEDY_OUTPUT_DIR;
 const SETTINGS_FILE = path.join(DATA, 'settings.json');
 let PORT = Number(process.env.COMEDY_PORT || 7777);
 const HOST = '127.0.0.1';
@@ -800,7 +806,9 @@ async function runSelfUpdate({ relaunch = !!process.versions.electron } = {}) {
   if (st.state !== 'available') throw new Error(st.state === 'current' ? 'This is already the newest version.' : 'No update is ready: every check on GitHub’s main branch must be green first.');
   if (st.mode === 'release' && st.plan) return { requiresConfirm: true, mode: 'release', plan: st.plan, state: st };
   if (st.blocker) throw new Error(st.blockerText);
-  return { ...startUpdate(st.local.source, { relaunch }), state: st };
+  // update.bat closes this app: the download log keeps a line that the update was handed to it (and when).
+  const started = await withDownload({ name: `Comedy Harness ${st.remote?.commit?.slice(0, 7) || ''}`.trim(), kind: 'update', from: 'git pull', step: 'update' }, async () => startUpdate(st.local.source, { relaunch }));
+  return { ...started, state: st };
 }
 
 // Explicit confirmation step for GitHub Releases updates (Step 39): never downloads without confirm === true,
@@ -925,6 +933,11 @@ function logLine(file, text) {
 }
 // Watching only: Node's own handling of an uncaught error (and Electron's) stays as it was.
 process.on('uncaughtExceptionMonitor', (e, origin) => logLine('crash.log', `${origin}: ${e?.stack || e}`));
+// Every download and unpack (lib/downloads.js) gets a line in logs/downloads.log, and one that never finished (the app
+// closed or froze while it ran) shows on the download bar the next time. stalls.log: each time the event loop was held
+// for more than 2 s (a frozen window, since this runs in the desktop app's main process), with what was downloading.
+initDownloads(DATA);
+watchStalls((t) => logLine('stalls.log', t));
 // The support bundle: what helps to find a problem, without chats, memories, keys or file contents.
 async function supportBundle() {
   const { zip } = await import('./lib/zip.js');
@@ -955,6 +968,9 @@ async function supportBundle() {
     { name: 'settings.json', data: redactKeys(JSON.stringify(safeSettings, null, 2)) },
     { name: 'logs/crash.log', data: tail(path.join(LOG_DIR, 'crash.log')) },
     { name: 'logs/errors.log', data: tail(path.join(LOG_DIR, 'errors.log')) },
+    { name: 'logs/downloads.log', data: tail(path.join(LOG_DIR, 'downloads.log')) },
+    { name: 'logs/stalls.log', data: tail(path.join(LOG_DIR, 'stalls.log')) },
+    { name: 'logs/workfolders.log', data: tail(path.join(LOG_DIR, 'workfolders.log')) },
     { name: 'logs/approvals.jsonl', data: approvalsTail },
   ];
   // Your user folder (it holds your name) is written as ~, also inside JSON (backslashes doubled there).
@@ -965,6 +981,27 @@ async function supportBundle() {
   const file = path.join(dir, `comedy-support-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.zip`);
   await fsp.writeFile(file, zip(files));
   return { file, size: (await fsp.stat(file)).size, parts: files.map((f) => f.name) };
+}
+// The AI's folder: made (each time the page opens: a folder the user deleted comes back), tidied once per folder
+// (DATA\workfolders.json says which was), and the old scratchpads moved in.
+let workFoldersRun = null;
+function setUpWorkFolders() {
+  workFoldersRun ||= (async () => {
+    const root = outputRoot();
+    const made = await ensureWorkFolders(root);
+    const mark = path.join(DATA, 'workfolders.json');
+    let done = {};
+    try { done = JSON.parse(fs.readFileSync(mark, 'utf8')); } catch { /* not yet */ }
+    const moved = [];
+    if (done.tidied !== root) {
+      moved.push(...await tidyWorkFolders(root));
+      await fsp.writeFile(mark, JSON.stringify({ tidied: root, at: new Date().toISOString() }, null, 2));
+    }
+    moved.push(...await moveOldScratch(DATA));
+    for (const x of moved) logLine('workfolders.log', x.error ? `not moved (${x.error}): ${x.from} -> ${x.to}` : `${x.from} -> ${x.to}`);
+    return { root, folders: WORK_FOLDERS, moved: moved.filter((x) => !x.error).length, notMoved: moved.filter((x) => x.error).length };
+  })().finally(() => { workFoldersRun = null; });
+  return workFoldersRun;
 }
 async function revealPath(target) {
   // The one place that knows how Explorer wants its /select switch and its paths (lib/reveal.js): every caller on
@@ -3014,6 +3051,8 @@ function folderHash(dir) {
   return h.digest('hex');
 }
 let updating = null; // one update at a time: a second click waits for the first
+// The MCP updates that download something (and so show on the download bar).
+const MCP_DOWNLOADING = new Set(['npx', 'uvx', 'docker', 'npm-global', 'uv-tool', 'pipx']);
 // Every result says what happened: ok, from → version, upToDate (already the newest), restarted (only started again:
 // nothing to look up), online (runs on its own server), skipped/error.
 async function updateAll(ws, { downloads = false } = {}) {
@@ -3026,7 +3065,7 @@ async function updateAll(ws, { downloads = false } = {}) {
       if (p.download && !downloads) { plugins.push({ name: p.name, ok: false, skipped: true, error: 'needs a download' }); continue; }
       let got = null;
       try {
-        got = await fetchSource(p.source);
+        got = await fetchSource(p.source, { label: p.name });
         const pv = pluginReg.preview(got.dir);
         if (pv.name !== p.name) throw new Error(`its source now holds "${pv.name}"`);
         const was = pluginReg.list().find((x) => x.name === p.name);
@@ -3046,7 +3085,11 @@ async function updateAll(ws, { downloads = false } = {}) {
     let rea = null;
     if (plan.rea) {
       stopRea();
-      const prep = plan.reaHow === 'npm-global' && downloads ? await prepareMcpUpdate({}, { how: 'npm-global', name: 'rea-agents' }) : null;
+      const prep = plan.reaHow === 'npm-global' && downloads ? await withDownload({ name: 'REA', kind: 'mcp', from: 'npm', step: 'update' }, async (d) => {
+        const x = await prepareMcpUpdate({}, { how: 'npm-global', name: 'rea-agents' });
+        if (x.error) d.fail(x.error);
+        return x;
+      }) : null;
       const r = await reaToolList(true).catch((e) => ({ found: false, error: e.message, tools: [] }));
       const started = r.found && !r.error;
       rea = prep ? { ok: started && !prep.error, from: prep.from, version: r.version || prep.version, upToDate: prep.upToDate, tools: r.tools.length, error: prep.error || r.error || '' }
@@ -3062,14 +3105,21 @@ async function updateAll(ws, { downloads = false } = {}) {
       }
       if ((s.download || s.looksUp) && !downloads) return { name: s.label, ok: false, skipped: true, error: 'needs a download' };
       const status = listMcpServers(settings, ws || '').find((x) => x.name === s.name) || {};
-      const prep = await prepareMcpUpdate(status);
-      const x = (await mcpTools(settings, ws || '', { refresh: true, wait: 45000, only: s.name }).catch(() => ({ servers: [] }))).servers[0];
-      if (!x) return { name: s.label, ok: false, error: 'not found' };
-      const started = !!x.toolDefs?.length;
-      const done = finishMcpUpdate(prep, x);
-      const { how, from, version, upToDate, restarted, online, pinned } = done;
-      return { name: mcpLabel(x), builtIn: x.builtIn || '', how, from, version: version || x.version || '', upToDate, restarted, online, pinned, tools: x.toolDefs?.length || 0,
-        ok: started && !done.error, error: done.error || (started ? '' : redactKeys(x.error || x.state || '')) };
+      // On the download bar when its update downloads: from the look-up until it has started again (npx downloads then).
+      const kind = mcpUpdateKind(status);
+      const bar = MCP_DOWNLOADING.has(kind.how) && !kind.pinned ? beginDownload({ name: s.label || s.name, kind: 'mcp', from: kind.how, step: 'update' }) : null;
+      try {
+        const prep = await prepareMcpUpdate(status, kind);
+        const x = (await mcpTools(settings, ws || '', { refresh: true, wait: 45000, only: s.name }).catch(() => ({ servers: [] }))).servers[0];
+        if (!x) { bar?.fail('not found'); return { name: s.label, ok: false, error: 'not found' }; }
+        const started = !!x.toolDefs?.length;
+        const done = finishMcpUpdate(prep, x);
+        const { how, from, version, upToDate, restarted, online, pinned } = done;
+        const out = { name: mcpLabel(x), builtIn: x.builtIn || '', how, from, version: version || x.version || '', upToDate, restarted, online, pinned, tools: x.toolDefs?.length || 0,
+          ok: started && !done.error, error: done.error || (started ? '' : redactKeys(x.error || x.state || '')) };
+        if (out.ok) bar?.done(); else bar?.fail(out.error || 'did not start');
+        return out;
+      } finally { bar?.fail('stopped'); } // only when something above threw: an ended entry stays as it is
     }));
     return { plugins, mcp: mcp.filter((x) => !x.hidden), rea, codeTools };
   })();
@@ -4747,9 +4797,12 @@ async function proxy(req, res, target, init, telMeta = null) {
   res.on('close', () => ac.abort());
   const startMs = Date.now();
   let r;
-  const { fetchImpl, ...sendInit } = init; // fetchImpl: a cloud account or a sign-in that refreshes its token (cloudTarget)
+  // fetchImpl: a cloud account or a sign-in that refreshes its token (cloudTarget). watch: { chunk(c), end(err, status) }
+  // reads the reply as it passes (a model download's progress for the download bar).
+  const { fetchImpl, watch, ...sendInit } = init;
   try { r = await (fetchImpl || traceFetch)(target, { ...sendInit, signal: ac.signal }); }
   catch (e) {
+    watch?.end(ac.signal.aborted ? 'stopped' : e);
     if (telMeta?.sessionId) {
       telemetry.recordModelTiming(telMeta.sessionId, { ...telMeta, startMs, endMs: Date.now(), status: 'error', error: e.message });
     }
@@ -4766,10 +4819,12 @@ async function proxy(req, res, target, init, telMeta = null) {
         if (telMeta?.sessionId && telMeta.provider === 'ollama') {
           tailText = (tailText + Buffer.from(chunk).toString('utf8')).slice(-4096);
         }
+        watch?.chunk(chunk);
         res.write(chunk);
       }
     }
   } catch (e) { if (!ac.signal.aborted) cut = e; /* else the page went away */ }
+  watch?.end(cut || (ac.signal.aborted ? 'stopped' : null), r.status);
   // A reply cut off upstream must not reach the page as a finished one: the page's read fails like a dropped
   // connection, and its network retry (public/netretry.js) goes on from where the reply stopped.
   if (cut) res.destroy(new Error(netError(cut, target)));
@@ -5325,7 +5380,11 @@ async function handleApi(req, res, url) {
       const spec = ideAgentSpec();
       const t = spec.error ? null : (await detectIdes({ agent: spec })).find((x) => x.id === b.id && x.detected);
       if (t?.family === 'obsidian') {
-        const inst = await installObsidianPlugin(t);
+        const inst = await withDownload({ name: 'Agent Client (Obsidian)', kind: 'ide', from: 'github.com', step: 'install' }, async (d) => {
+          const x = await installObsidianPlugin(t);
+          if (!x.ok) d.fail(x.message);
+          return x;
+        });
         if (!inst.ok) return send(res, 200, { error: inst.message });
         const t2 = (await detectIdes({ agent: spec })).find((x) => x.id === b.id);
         const reg = t2 ? await registerIde(t2, spec) : null;
@@ -6298,6 +6357,23 @@ async function handleApi(req, res, url) {
       return send(res, 200, { dataUrl: `data:${MIME[ext]};base64,${(await fsp.readFile(file)).toString('base64')}` });
     } catch (e) { return send(res, 200, { error: e.message }); }
   }
+  // The download bar (public/downloads.js): what downloads now and what finished lately. With since (the version the
+  // page has), it waits until something changes (at most 25 s): a long poll, so the bar follows without polling.
+  if (p === '/api/downloads' && m === 'GET') {
+    const since = url.searchParams.get('since');
+    return send(res, 200, since == null || since === '' ? downloadsState() : await waitDownloads(Number(since), 25000));
+  }
+  if (p === '/api/downloads/dismiss' && m === 'POST') { const { id } = await readBody(req); return send(res, 200, { ok: dismissDownload(String(id || '')) }); }
+  if (p === '/api/downloads/log' && m === 'POST') { // "Show the log": downloads.log selected in its folder
+    try { return send(res, 200, await revealPath(downloadsState().log)); } catch (e) { return send(res, 400, { error: e.message }); }
+  }
+  // The AI's folder (lib/workfolders.js), when the page opens: its folders made, and once, what earlier versions left
+  // loose or in folders of their own tidied, and the scratchpads brought over from the data folder. Each move is in
+  // logs/workfolders.log ("from -> to"), so it can be undone by hand.
+  if (p === '/api/workfolders/ensure' && m === 'POST') {
+    if (!sharedFoldersMine()) return send(res, 200, { skipped: 'not this data folder' });
+    try { return send(res, 200, await setUpWorkFolders()); } catch (e) { return send(res, 200, { error: e.message }); }
+  }
   if (p === '/api/support/bundle' && m === 'POST') {
     try {
       const r = await supportBundle();
@@ -6396,7 +6472,11 @@ async function handleApi(req, res, url) {
   }
   // Installing Obsidian (winget): only the page asks for this, after the user said yes.
   if (p === '/api/obsidian/install' && m === 'POST') {
-    const r = await installObsidian();
+    const r = await withDownload({ name: 'Obsidian', kind: 'obsidian', from: 'winget', step: 'install' }, async (d) => {
+      const x = await installObsidian();
+      if (!x.ok) d.fail(x.output);
+      return x;
+    });
     return send(res, 200, { ...r, installed: await obsidianInstalled(true) });
   }
   // The emergency search when none was found (REA reads the installed Obsidian to learn where it keeps them).
@@ -6769,6 +6849,7 @@ async function handleApi(req, res, url) {
     return proxy(req, res, settings.ollamaUrl.replace(/\/$/, '') + subPath, {
       method, headers: { 'content-type': 'application/json' },
       body: method === 'GET' ? undefined : JSON.stringify(payload || {}),
+      ...(subPath === '/api/pull' ? { watch: watchOllamaPull(payload?.model || payload?.name) } : {}),
     }, { sessionId: String(req.headers['x-comedy-session'] || ''), turnId: String(req.headers['x-comedy-turn'] || ''), provider: 'ollama', model: String(payload?.model || '') });
   }
 
@@ -7338,7 +7419,7 @@ server.on('listening', () => {
   // desktop app, so the browser version and the test suite never write into the IDEs' settings.
   if (EMBEDDED) setTimeout(() => { ideAutoConnect(); }, 8000).unref?.();
   // Scratchpads of deleted chats, left over a week, are removed (lib/workfolders.js).
-  setTimeout(() => { let ids = []; try { ids = fs.readdirSync(SESSIONS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)); } catch { /* none yet */ } sweepScratch(DATA, ids).catch(() => {}); }, 20000).unref?.();
+  setTimeout(() => { let ids = []; try { ids = fs.readdirSync(SESSIONS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)); } catch { /* none yet */ } if (sharedFoldersMine()) sweepScratch(DATA, ids).catch(() => {}); }, 20000).unref?.();
   // Automations are checked every 30 seconds by the server (not the page), first a few seconds after the start.
   if (!autoTimer) { autoTimer = setInterval(checkAutomationsNow, 30000); autoTimer.unref?.(); setTimeout(checkAutomationsNow, 5000).unref?.(); }
   // Approved autoStart sidecars and optional webhook listener (off by default).

@@ -3084,3 +3084,16 @@
 3097	Tempat mereka berjalan
 3098	Diunduh hanya untuk server bahasa di atas yang membutuhkannya, saat PC ini belum punya.
 3099	Tidak diperlukan
+3100	Mengunduh
+3101	Memeriksa
+3102	Mengekstrak
+3103	Memperbarui
+3104	Plugin
+3105	Pembaruan aplikasi
+3106	Koneksi IDE
+3107	Unduhan
+3108	Sembunyikan
+3109	Tampilkan lebih sedikit
+3110	{0} dari {1}
+3111	Tidak selesai terakhir kali
+3112	Comedy Harness tertutup atau berhenti merespons sebelum ini selesai. Detailnya ada di log.

@@ -24,7 +24,9 @@ if (!app.requestSingleInstanceLock()) {
   // Configure the embedded server before loading it.
   process.env.COMEDY_EMBEDDED = '1';
   process.env.COMEDY_PORT ||= '7778';
-  process.env.COMEDY_DATA ||= path.join(app.getPath('userData'), 'data');
+  // COMEDY_DATA_DEFAULT: this is the app's own data folder (not one a test or a second copy was started with), so it
+  // may make, tidy and sweep the shared folders in Documents\Comedy Harness (server.js: sharedFoldersMine).
+  if (!process.env.COMEDY_DATA) { process.env.COMEDY_DATA = path.join(app.getPath('userData'), 'data'); process.env.COMEDY_DATA_DEFAULT = '1'; }
   // Chats from the browser version (data/ in the project folder) are merged in at start.
   // Packaged: <project>/dist/Comedy Harness-win32-x64/Comedy Harness.exe -> <project>/data. From source: <project>/data.
   process.env.COMEDY_LEGACY_DATA ||= app.isPackaged

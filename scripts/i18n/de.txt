@@ -3087,3 +3087,16 @@
 3097	Worauf sie laufen
 3098	Wird nur für einen Sprachserver oben heruntergeladen, der es braucht, wenn dieser PC keins hat.
 3099	Nicht nötig
+3100	Lädt herunter
+3101	Prüft
+3102	Entpackt
+3103	Aktualisiert
+3104	Plugin
+3105	App-Update
+3106	IDE-Verbindung
+3107	Downloads
+3108	Ausblenden
+3109	Weniger anzeigen
+3110	{0} von {1}
+3111	Letztes Mal nicht fertig geworden
+3112	Comedy Harness wurde geschlossen oder reagierte nicht mehr, bevor dies fertig war. Die Details stehen im Protokoll.

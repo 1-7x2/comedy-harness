@@ -3100,3 +3100,16 @@
 3097	What they run on
 3098	Downloaded only for a language server above that needs it, when this PC has none.
 3099	Not needed
+3100	Downloading
+3101	Checking
+3102	Unpacking
+3103	Updating
+3104	Plugin
+3105	App update
+3106	IDE connection
+3107	Downloads
+3108	Hide
+3109	Show less
+3110	{0} of {1}
+3111	Didn’t finish last time
+3112	Comedy Harness closed or stopped responding before this finished. The log has the details.

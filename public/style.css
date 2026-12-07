@@ -1691,6 +1691,30 @@ body.br-live #toasts { right: calc(100vw - var(--br-left, 100vw) + 20px); }
 .offline-works { margin-top: 14px; color: var(--muted); font-size: 12.8px; }
 .offline-works b { color: var(--text); font-weight: 600; }
 
+/* ---- Download bar (public/downloads.js): above the message box while something downloads, unpacks or installs, and
+   after one that failed or didn't finish. Like the offline notice, in the accent. Whole screen px at 125% (0.8px steps). */
+.dl-bar { max-width: 800px; margin: 0 auto 8px; display: grid; gap: var(--gap-3); padding: 4.8px 6.4px 4.8px 12px; border-radius: 12px;
+  border: var(--dp, 1px) solid color-mix(in srgb, var(--accent) 35%, var(--line-2)); background: color-mix(in srgb, var(--accent) 7%, var(--panel)); font-size: 12.8px; line-height: normal; }
+.dl-row { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: var(--odd-23); padding: var(--g2, 2px) 0; }
+.dl-row:has(.dl-line) { padding-bottom: 6.4px; }
+.dl-dot { width: var(--odd-7); height: var(--odd-7); border-radius: 50%; background: var(--accent); flex: none; animation: pulse .9s ease-in-out infinite alternate; }
+.dl-row.done .dl-dot { background: var(--ok); animation: none; }
+.dl-row:is(.failed, .interrupted) .dl-dot { background: var(--bad); animation: none; }
+.dl-row.stopped .dl-dot { background: var(--faint); animation: none; }
+.dl-name { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--text); }
+.dl-what, .dl-size { flex: none; color: var(--muted); white-space: nowrap; }
+.dl-size { font-variant-numeric: tabular-nums; }
+.dl-err { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); }
+.dl-grow { flex: 1; }
+.dl-btn { flex: none; background: none; border: 0; padding: 2.4px 6.4px; border-radius: 6.4px; color: var(--accent-2); font-weight: 600; font-size: 12.8px; line-height: normal; cursor: pointer; }
+.dl-btn:hover { background: var(--hover); }
+.dl-more { justify-self: start; margin-left: -6.4px; }
+.dl-x { padding: 4px; }
+.dl-x .ic { width: var(--odd-15); height: var(--odd-15); }
+.dl-line { position: absolute; left: calc(var(--odd-7) + 8px); right: 0; bottom: 0; height: 2.4px; border-radius: 2.4px; background: var(--line-2); overflow: hidden; }
+.dl-line > i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: inherit; background: var(--accent); transition: width .25s; }
+.dl-line.busy > i { width: 30%; animation: br-load 1.1s ease-in-out infinite; }
+
 /* ---- Focus mode (Alt+Shift+F): the sidebar and the extra chrome step aside; the conversation stays. */
 #focus-btn.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 var(--dp, 1px) color-mix(in srgb, var(--accent) 40%, transparent); }
 body.focus-mode #app { grid-template-columns: 0 1fr; }

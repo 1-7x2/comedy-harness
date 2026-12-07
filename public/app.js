@@ -46,6 +46,7 @@ import { Term, ansiToHtml } from '/term.js';
 import { renderGit, openGitHubModal, openGhSetupModal } from '/gitpane.js';
 import { openEnvironmentsModal, openDoctorModal } from '/envpane.js';
 import { NEEDS_INTERNET, WORKS_OFFLINE } from '/offline.js';
+import { mountDownloads } from '/downloads.js';
 import { createNetRetry, waitForNet, resumeMessages, joinResumed } from '/netretry.js';
 import { steerNote, hasSteer, parseDelivery } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
@@ -397,6 +398,7 @@ function toast(text, bad = false) {
 }
 
 // ------------------------------------------------------------------ boot
+let downloadsBar = { poke() {} }; // the download bar, once it is on the page (public/downloads.js)
 async function init() {
   [state.info, state.settings] = await Promise.all([api('/api/info'), api('/api/settings')]);
   state.projects = state.settings.projects || [];
@@ -413,9 +415,14 @@ async function init() {
   setTimeout(() => refreshUpdateButton(), 6000);
   // models.dev: context windows and prices, at most once a day while the sync is on (lib/modelcatalog.js)
   setTimeout(() => { if (state.settings.modelsCatalogSync !== false) api('/api/models-catalog/refresh', { method: 'POST', body: JSON.stringify({ auto: true }) }).catch(() => {}); }, 8000);
+  // The download bar (public/downloads.js): what downloads, unpacks or installs now, and what didn't finish last time.
+  downloadsBar = mountDownloads($('#downloads-bar'), { api, onError: (m) => toast(m, true) });
+  // The AI's folder (Documents\Comedy Harness, lib/workfolders.js): its folders made, and what is loose in it tidied once.
+  // The page asks rather than the server at its start, so the servers the tests start leave Documents alone.
+  setTimeout(() => api('/api/workfolders/ensure', { method: 'POST', body: '{}' }).catch(() => {}), 2500);
   // Code intelligence: the missing language servers, formatters, CodeGraph and RTK come by themselves (lib/codetools.js).
   // The page asks rather than the server at its start, so the servers the tests start stay offline.
-  setTimeout(() => { if (state.settings.codeToolsAuto !== false) api('/api/codetools/install', { method: 'POST', body: JSON.stringify({ auto: true }) }).catch(() => {}); }, 4000);
+  setTimeout(() => { if (state.settings.codeToolsAuto !== false) api('/api/codetools/install', { method: 'POST', body: JSON.stringify({ auto: true }) }).then(() => downloadsBar.poke()).catch(() => {}); }, 4000);
   setInterval(() => refreshUpdateButton(), 10 * 60000);
   bindEvents();
   // The Browser tab (public/browserpane.js): this chat's tabs, the live page and its controls.
@@ -8815,6 +8822,7 @@ async function pullModel(name) {
   $('#pull-cancel').onclick = () => ac.abort();
   try {
     const res = await postStream('/api/llm/ollama', { path: '/api/pull', payload: { model: name, stream: true } }, ac.signal);
+    downloadsBar.poke(); // on the download bar too, at once
     for await (const line of readLines(res)) {
       let j; try { j = JSON.parse(line); } catch { continue; }
       if (j.error) throw new Error(j.error);

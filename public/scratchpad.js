@@ -1,12 +1,13 @@
 // The AI's scratchpad and the Comedy Harness folder, the parts the page, the CLI and the server share (no browser or
 // Node APIs here; lib/workfolders.js has the file-system side and the why).
 // Models write "scratchpad/name.ext"; before a call runs, the page and the CLI turn that into the full path of the
-// chat's own scratchpad folder (DATA\scratch\<chat id>), which is an allowed folder for that chat's calls.
+// chat's own scratchpad folder (Documents\Comedy Harness\Scratchpad\<chat id>), an allowed folder for that chat's calls.
 
 // Prompt lines (short: small local models pay for every word).
 export const SCRATCH_RULE = 'Scratchpad: put drafts, test renders and temporary scripts in scratchpad/ (a private folder for this chat, e.g. scratchpad/draft.png), never in the user\'s folders. Only the finished file goes to the user.';
 export const SCRATCH_RULE_LEAN = '- Drafts, test renders and temporary scripts go in scratchpad/ (private to this chat), not in the user\'s folders; only the finished file goes to the user.';
-export const outputLine = (root) => `Comedy Harness folder (${root}): finished files that have no project folder go in its Images, Documents, Videos, Sounds and 3D folders, and an app in Projects\\<name>. Never make other folders there.`;
+// The folders are lib/workfolders.js's WORK_FOLDERS (and its AGENTS.md says the same to any other AI working there).
+export const outputLine = (root) => `Comedy Harness folder (${root}): every finished file that has no project folder goes in one of its folders: Projects\\<name> (an app, game or site, all its files in it), Images, Spritesheets (sprite sheets, tile sets), Sounds, Videos, Documents (Office, PDF, text) or 3D. Drafts go in scratchpad/. Never make other folders there or leave files loose in it.`;
 
 const safeId = (id) => String(id || '').replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 80) || 'default';
 const sepOf = (dir) => (String(dir).includes('\\') ? '\\' : '/');
