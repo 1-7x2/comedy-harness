@@ -3128,3 +3128,15 @@
 3139	pósteres, portadas de libros, Pinterest
 3140	publicaciones de Instagram y del feed
 3141	títulos de película, escenas ultrapanorámicas
+3142	Haz clic en cualquier parte del plan para añadirle una nota.
+3143	Enviar mis notas ({0})
+3144	Quitar nota
+3145	¿Qué debería cambiar aquí?
+3146	Añadir nota
+3147	Revisa el plan, por favor. Mis notas:
+3148	Sobre «{0}»: {1}
+3149	Sugerir mi próximo mensaje
+3150	Texto gris en el cuadro vacío tras una respuesta. Tab lo pone en el cuadro. Una breve llamada extra al modelo.
+3151	También con modelos locales
+3152	Desactivado por defecto: tu propio ordenador escribe una respuesta corta más después de cada respuesta.
+3153	Abrir en el panel Artefactos

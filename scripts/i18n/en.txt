@@ -3142,3 +3142,15 @@
 3139	posters, book covers, Pinterest
 3140	Instagram and feed posts
 3141	film titles, ultrawide scenes
+3142	Click any part of the plan to add a note to it.
+3143	Send my notes ({0})
+3144	Remove note
+3145	What should change here?
+3146	Add note
+3147	Please revise the plan. My notes:
+3148	On “{0}”: {1}
+3149	Suggest my next message
+3150	Grey text in the empty box after a reply. Tab puts it in the box. One short extra model call.
+3151	Also with local models
+3152	Off by default: your own computer writes one more short reply after every answer.
+3153	Open in the Artifacts pane

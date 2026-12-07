@@ -3126,3 +3126,15 @@
 3139	poster, sampul buku, Pinterest
 3140	postingan Instagram dan feed
 3141	judul film, adegan ultrawide
+3142	Klik bagian mana pun dari rencana untuk menambahkan catatan.
+3143	Kirim catatan saya ({0})
+3144	Hapus catatan
+3145	Apa yang perlu diubah di sini?
+3146	Tambah catatan
+3147	Tolong perbaiki rencananya. Catatan saya:
+3148	Tentang “{0}”: {1}
+3149	Sarankan pesan saya berikutnya
+3150	Teks abu-abu di kotak kosong setelah balasan. Tab memasukkannya ke kotak. Satu panggilan model singkat tambahan.
+3151	Juga dengan model lokal
+3152	Mati secara bawaan: komputer Anda sendiri menulis satu balasan singkat lagi setelah setiap jawaban.
+3153	Buka di panel Artefak

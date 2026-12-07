@@ -3128,3 +3128,15 @@
 3139	pôsteres, capas de livro, Pinterest
 3140	posts do Instagram e do feed
 3141	títulos de filme, cenas ultrawide
+3142	Clique em qualquer parte do plano para adicionar uma nota.
+3143	Enviar minhas notas ({0})
+3144	Remover nota
+3145	O que deve mudar aqui?
+3146	Adicionar nota
+3147	Revise o plano, por favor. Minhas notas:
+3148	Sobre “{0}”: {1}
+3149	Sugerir minha próxima mensagem
+3150	Texto cinza na caixa vazia depois de uma resposta. Tab coloca-o na caixa. Uma chamada curta extra ao modelo.
+3151	Também com modelos locais
+3152	Desativado por padrão: seu próprio computador escreve mais uma resposta curta depois de cada resposta.
+3153	Abrir no painel Artefatos

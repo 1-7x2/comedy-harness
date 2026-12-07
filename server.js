@@ -58,7 +58,7 @@ import { repoMap, astGrep, astPatternToRegex } from './lib/repomap.js';
 import { createCodeRunner, listWorkflows } from './lib/coderun.js';
 import { BUILTIN_CODE_TOOLS, buildCatalog, resolveServerTool, searchCatalog, serverSummary, describeTool as describeCodeTool, calledTools, createPrivacy, codeHome, codeFs, storeGet, storeSet, listCodeSkills, saveCodeSkill, readCodeSkill, clipMiddle } from './lib/codemode.js';
 import { createTerms, stopPtyHost } from './lib/terms.js';
-import { chartPage, tablePage, slidesPage, documentPage, withRuntime } from './lib/artifactkit.js';
+import { chartPage, tablePage, slidesPage, documentPage, withRuntime, inlineWidget } from './lib/artifactkit.js';
 import * as gitx from './lib/git.js';
 import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
 import { localVersion, checkForUpdate, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, UPDATE_COMMAND } from './lib/selfupdate.js';
@@ -218,6 +218,8 @@ const DEFAULT_SETTINGS = {
   theme: 'dark',                 // the app is dark only
   defaultWorkspace: '',          // none: new chats start in No project (the app's own folder was the old default)
   autoTitle: true,
+  ghostSuggest: true,            // grey next-message suggestion after a reply (public/ghost.js); Tab takes it
+  ghostSuggestLocal: false,      // ...also with local (Ollama) models: one more generation on the user's own GPU
   jokes: true,
   language: 'en',               // the app's language (Settings → General → Language, public/i18n.js); English by default
   groupBy: 'date',               // sidebar grouping: 'date' | 'folder'
@@ -3731,7 +3733,7 @@ const tools = {
 
   // Kinds: markdown, html, mermaid, chart (a Chart.js config), table (CSV or JSON rows), slides (Markdown, --- between
   // slides). The same title again is a new version: the earlier one is kept in .comedy/artifacts/.versions/<slug>/.
-  async create_artifact({ title, type = 'markdown', content = '', summary = '' }, ws, ctx) {
+  async create_artifact({ title, type = 'markdown', content = '', summary = '', placement = 'pane' }, ws, ctx) {
     if (!title || !content) throw new Error('title and content are required');
     let kind = ['markdown', 'html', 'mermaid', 'chart', 'table', 'slides'].includes(type) ? type : 'markdown';
     const body = typeof content === 'string' ? content : JSON.stringify(content, null, 2);
@@ -3751,9 +3753,11 @@ const tools = {
       await fsp.copyFile(file, path.join(vdir, `${String(version - 1).padStart(3, '0')}.${ext}`));
     }
     await fsp.writeFile(file, body, 'utf8');
-    const artifact = { id: newId(), title: String(title), type: kind, content: body, summary, path: file, slug, version, updatedAt: Date.now() };
+    // A small widget can show inside the chat instead (an HTML page, a chart, a table or a diagram, up to 200 KB).
+    const inline = placement === 'inline' && ['html', 'chart', 'table', 'mermaid'].includes(kind) && body.length <= 200_000;
+    const artifact = { id: newId(), title: String(title), type: kind, content: body, summary, path: file, slug, version, updatedAt: Date.now(), ...(inline ? { placement: 'inline' } : {}) };
     return {
-      text: `Artifact “${title}” saved (${file}) and opened in Artifacts pane.`,
+      text: inline ? `Artifact “${title}” saved (${file}) and shown inline in the chat.` : `Artifact “${title}” saved (${file}) and opened in Artifacts pane.${placement === 'inline' ? ' (It could not be shown inline: only html, chart, table and mermaid up to 200 KB can.)' : ''}`,
       meta: { artifact },
     };
   },
@@ -6225,13 +6229,17 @@ async function handleApi(req, res, url) {
   }
   // kind: html (with the window.comedy runtime when runtime is set), chart, table, slides, document (HTML to print);
   // chart, table, slides and document pages reach no network (their libraries are inside them).
+  // inline: a widget shown inside the chat (lib/artifactkit.js inlineWidget): the app's colours, its height sent to
+  // the app, and never any network, an HTML one included.
   if (p === '/api/artifact-view' && m === 'POST') {
-    const { content, mcpApp, kind, title = '', runtime } = await readBody(req);
+    const { content, mcpApp, kind, title = '', runtime, inline } = await readBody(req);
     if (typeof content !== 'string' || content.length > 8 * 1024 * 1024) return send(res, 400, { error: 'content is required (at most 8 MB)' });
     try {
       const NONE = mcpAppCsp(null);
-      if (kind === 'chart') return send(res, 200, { url: await artifactUrl(chartPage(ROOT, content, title), NONE) });
-      if (kind === 'table') return send(res, 200, { url: await artifactUrl(tablePage(ROOT, content, title), NONE) });
+      const wrap = inline ? inlineWidget : (h) => h;
+      if (kind === 'chart') return send(res, 200, { url: await artifactUrl(wrap(chartPage(ROOT, content, title)), NONE) });
+      if (kind === 'table') return send(res, 200, { url: await artifactUrl(wrap(tablePage(ROOT, content, title)), NONE) });
+      if (inline) return send(res, 200, { url: await artifactUrl(inlineWidget(runtime ? withRuntime(content) : content), NONE) });
       if (kind === 'slides') return send(res, 200, { url: await artifactUrl(slidesPage(content, title), NONE.replace("img-src data: blob:", 'img-src data: blob: https:')) });
       if (kind === 'document') return send(res, 200, { url: await artifactUrl(documentPage(content, title), NONE.replace("img-src data: blob:", 'img-src data: blob: https:')) });
       return send(res, 200, { url: await artifactUrl(runtime ? withRuntime(content) : content, mcpApp ? mcpAppCsp(mcpApp.csp) : '') });

@@ -52,6 +52,7 @@ import { mountDownloads } from '/downloads.js';
 import { createNetRetry, waitForNet, resumeMessages, joinResumed } from '/netretry.js';
 import { steerNote, hasSteer, parseDelivery } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
+import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
 import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort } from '/context.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
 // turn:end. Plugins can listen through window.comedyHooks.
@@ -1636,6 +1637,7 @@ function makeSession(over = {}) {
   };
 }
 function newChat(over = {}) {
+  clearGhost();
   const opts = over && !(over instanceof Event) ? over : {};
   // A new chat starts in No project (the app opening, + New Conversation, Ctrl+N, the + on Conversations), or in the
   // folder it was started for: a project's own + or its right-click menu, or a default folder set in Settings. It
@@ -1660,6 +1662,7 @@ function newChat(over = {}) {
   preloadModel();
 }
 async function openSession(id) {
+  clearGhost();
   let s = state.loaded.get(id);
   if (!s) {
     try { s = await api(`/api/sessions/${encodeURIComponent(id)}`); }
@@ -2819,7 +2822,8 @@ function toolCard(s, tc) {
   if (tc.name === 'submit_plan') {
     const lastPlan = [...s.messages].reverse().flatMap((x) => (x.toolCalls || []).filter((t) => t.name === 'submit_plan'))[0];
     const actionable = lastPlan?.id === tc.id && !s.planApproved?.includes(tc.id) && !state.running.has(s.id);
-    return `<div class="plan-card"><div class="md">${md(a.plan || '')}</div>${actionable ? `<div class="a-actions" style="display:flex;gap:8px;margin-top:8px"><button class="btn primary small" data-plan-approve="${esc(tc.id)}">${ic('circle-check', 'inl')} Approve & build it</button><button class="btn small" data-plan-revise>${ic('pencil', 'inl')} Suggest changes</button></div>` : (s.planApproved?.includes(tc.id) ? '<div class="muted" style="font-size:13px">Approved</div>' : '')}</div>`;
+    const notes = actionable ? (s.planNotes?.[tc.id] || []) : [];
+    return `<div class="plan-card${actionable ? ' pn-on' : ''}" data-plan="${esc(tc.id)}"><div class="md">${actionable ? planWithNotes(md(a.plan || ''), notes) : md(a.plan || '')}</div>${actionable ? `<div class="pn-hint muted">${esc(T('Click any part of the plan to add a note to it.'))}</div><div class="a-actions" style="display:flex;gap:8px;margin-top:8px"><button class="btn primary small" data-plan-approve="${esc(tc.id)}">${ic('circle-check', 'inl')} Approve & build it</button>${notes.length ? `<button class="btn small" data-plan-notes="${esc(tc.id)}">${ic('note', 'inl')} ${esc(T('Send my notes ({0})', notes.length))}</button>` : ''}<button class="btn small" data-plan-revise>${ic('pencil', 'inl')} Suggest changes</button></div>` : (s.planApproved?.includes(tc.id) ? '<div class="muted" style="font-size:13px">Approved</div>' : '')}</div>`;
   }
 
   if ((STUDIO_TOOLS.has(tc.name) || NOTE_TOOLS.has(tc.name)) && !pending) return res?.studio ? studioCard(res.studio) : studioToolCard(tc.name, res ? (res.ok === false ? 'bad' : '') : run ? 'run' : 'stop', res ? res.content : '');
@@ -2880,7 +2884,7 @@ function toolCard(s, tc) {
     : !res && tc.live ? `<pre class="live-out">${ansiToHtml(tc.live.replace(/\r/g, '').split('\n').slice(-18).join('\n'))}</pre>` : ''; // the newest lines (the box would show the oldest)
   const shownDetail = res?.diff ? `<pre class="diff">${diffHtml(res.diff)}</pre>` : ['run_command', 'edit_file', 'write_file'].includes(tc.name) ? detail : '';
   const nestedHtml = tc.name === 'run_code' && tc.nested?.length ? nestedCallsHtml(tc.nested, !res && !!run) : '';
-  const appView = res?.mcpApp ? `<div class="mcp-app"><iframe sandbox="allow-scripts allow-forms" data-mcp-app="${esc(tc.id)}" title="${esc(`${res.mcpApp.server}: ${res.mcpApp.tool}`)}" data-keep="title"></iframe></div>` : '';
+  const appView = res?.mcpApp ? `<div class="mcp-app"><iframe sandbox="allow-scripts allow-forms" data-mcp-app="${esc(tc.id)}" title="${esc(`${res.mcpApp.server}: ${res.mcpApp.tool}`)}" data-keep="title"></iframe></div>` : res?.inlineArt && res.ok !== false ? inlineArtHtml(tc.id, res.inlineArt) : '';
   return `<details class="tool"${live || (nestedHtml && !res) ? ' open' : ''}><summary>${iconHtml} <span class="t-name">${esc(tc.name)}</span><span class="t-arg">${esc(argPreview(tc))}</span>${status}</summary>
     ${shownDetail}${live}${nestedHtml}
     ${res ? `<pre>${esc(res.content)}</pre>` : ''}</details>${appView}${presentedFilesHtml(res?.presentedFiles)}${mediaCardsHtml(res?.media)}`;
@@ -3101,8 +3105,44 @@ function loadMcpApps() {
     if (f.isConnected) f.src = url;
   });
 }
+// Inline widgets (create_artifact placement "inline", lib/artifactkit.js inlineWidget): an artifact shown right in the
+// chat, in a sandboxed frame that reaches no network, as tall as its page says (at most INLINE_MAX px, the rest scrolls
+// inside). Heights are kept per tool call, so a redrawn message doesn't jump.
+const INLINE_MAX = 450;
+const inlineArtUrls = new Map(); // tool call id -> page address
+const inlineArtH = new Map(); // tool call id -> height (px)
+const inlineArtMsg = (id) => state.current?.messages.find((m) => m.role === 'tool' && m.toolCallId === id && m.inlineArt) || null;
+function inlineArtHtml(id, a) {
+  const head = `<div class="art-inline-head"><span class="art-inline-title">${esc(a.title || '')}</span><button class="icon-btn" data-art-pane="${esc(id)}" data-tip="${esc(T('Open in the Artifacts pane'))}">${ic('external')}</button></div>`;
+  if (a.type === 'mermaid') return `<div class="art-inline">${head}<div class="md art-inline-md">${md(`\`\`\`mermaid\n${a.content}\n\`\`\``)}</div></div>`;
+  const h = inlineArtH.get(id);
+  return `<div class="art-inline">${head}<iframe sandbox="allow-scripts allow-forms" data-art-inline="${esc(id)}" title="${esc(a.title || '')}" data-keep="title"${h ? ` style="height:${h}px"` : ''}></iframe></div>`;
+}
+function loadInlineArts() {
+  document.querySelectorAll('iframe[data-art-inline]:not([data-on])').forEach(async (f) => {
+    f.dataset.on = '1';
+    const id = f.dataset.artInline;
+    const m = inlineArtMsg(id); if (!m) return;
+    let url = inlineArtUrls.get(id);
+    if (!url) {
+      const a = m.inlineArt;
+      try { url = (await api('/api/artifact-view', { method: 'POST', body: JSON.stringify({ content: a.content, kind: a.type === 'html' ? undefined : a.type, title: a.title, runtime: a.type === 'html', inline: true }) })).url; inlineArtUrls.set(id, url); } catch { return; }
+    }
+    if (f.isConnected) f.src = url;
+  });
+}
+window.addEventListener('message', (ev) => {
+  if (ev.data?.comedyInlineHeight !== 1) return;
+  const f = [...document.querySelectorAll('iframe[data-art-inline]')].find((x) => x.contentWindow === ev.source);
+  if (!f) return;
+  const dpr = window.devicePixelRatio || 1;
+  const border = 2 / dpr * Math.round(dpr); // the frame's two 1-screen-pixel borders
+  const h = Math.round(Math.min(INLINE_MAX, Math.max(32, Number(ev.data.h) || 0) + border) * dpr) / dpr; // whole screen pixels
+  f.style.height = `${h}px`;
+  inlineArtH.set(f.dataset.artInline, h);
+});
 let mcpAppFrame = 0;
-new MutationObserver(() => { if (!mcpAppFrame) mcpAppFrame = requestAnimationFrame(() => { mcpAppFrame = 0; loadMcpApps(); loadMediaCards(); }); }).observe(document.body, { childList: true, subtree: true });
+new MutationObserver(() => { if (!mcpAppFrame) mcpAppFrame = requestAnimationFrame(() => { mcpAppFrame = 0; loadMcpApps(); loadInlineArts(); loadMediaCards(); }); }).observe(document.body, { childList: true, subtree: true });
 async function mcpAppTool(app, name, args) {
   const err = (text) => ({ isError: true, content: [{ type: 'text', text }] });
   const s = state.current;
@@ -3292,6 +3332,74 @@ function scheduleUpdate(s, m) {
     updateJumpButtons();
   });
 }
+// Plan notes: in the plan the user still has to approve, every heading, bullet, paragraph and code block can carry
+// notes (s.planNotes[toolCallId] = [{ i, quote, text }]). "Send my notes" sends them back in one message and the
+// chat stays in Plan mode, so the model revises the plan instead of building it.
+const PN_BLOCKS = 'h1, h2, h3, h4, h5, h6, li, p, pre, blockquote';
+function planBlocks(root) {
+  return [...root.querySelectorAll(PN_BLOCKS)].filter((el) => !el.parentElement?.closest('li, blockquote') || el.matches('li'));
+}
+function planWithNotes(html, notes) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  planBlocks(tpl.content).forEach((el, i) => {
+    el.classList.add('pn-able');
+    el.dataset.pn = i;
+    const mine = notes.map((n, k) => ({ ...n, k })).filter((n) => n.i === i);
+    if (!mine.length) return;
+    const box = document.createElement('div');
+    box.className = 'pn-notes';
+    box.innerHTML = mine.map((n) => `<div class="pn-note">${ic('note', 'inl')}<span class="pn-text">${esc(n.text)}</span><button class="icon-btn pn-del" data-pn-del="${n.k}" data-tip="${esc(T('Remove note'))}">${ic('x')}</button></div>`).join('');
+    if (el.matches('li')) el.append(box); else el.after(box);
+  });
+  return tpl.innerHTML;
+}
+function planNoteEditor(card, block) {
+  $$('.pn-edit', card).forEach((x) => x.remove());
+  const ed = document.createElement('div');
+  ed.className = 'pn-edit';
+  ed.dataset.pnFor = block.dataset.pn;
+  ed.innerHTML = `<textarea class="pn-input" rows="2" placeholder="${esc(T('What should change here?'))}"></textarea><div class="pn-row"><button class="btn primary small" data-pn-save>${esc(T('Add note'))}</button><button class="btn small" data-pn-cancel>${esc(T('Cancel'))}</button></div>`;
+  if (block.matches('li')) block.append(ed); else (block.nextElementSibling?.classList.contains('pn-notes') ? block.nextElementSibling : block).after(ed);
+  const ta = $('.pn-input', ed);
+  ta.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('[data-pn-save]', ed).click(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ed.remove(); }
+  };
+  ta.focus();
+}
+function planNotesMessage(notes) {
+  const clip = (t) => (t.length > 90 ? `${t.slice(0, 90)}…` : t);
+  return `${T('Please revise the plan. My notes:')}\n\n${notes.map((n, k) => `${k + 1}. ${T('On “{0}”: {1}', clip(n.quote), n.text)}`).join('\n')}`;
+}
+function planClick(e, s) {
+  const card = e.target.closest('.plan-card.pn-on');
+  if (!card || !s) return false;
+  const tcId = card.dataset.plan;
+  const m = s.messages.find((x) => x.toolCalls?.some((t) => t.id === tcId));
+  const redraw = () => { touch(s); if (m) updateMessageEl(s, m); };
+  const del = e.target.closest('[data-pn-del]');
+  if (del) { (s.planNotes[tcId] || []).splice(Number(del.dataset.pnDel), 1); redraw(); return true; }
+  if (e.target.closest('[data-pn-cancel]')) { e.target.closest('.pn-edit')?.remove(); return true; }
+  if (e.target.closest('[data-pn-save]')) {
+    const ed = e.target.closest('.pn-edit');
+    const text = $('.pn-input', ed).value.trim();
+    if (!text) { $('.pn-input', ed).focus(); return true; }
+    const block = $(`[data-pn="${ed.dataset.pnFor}"]`, card);
+    const quote = (block?.cloneNode(true) || null);
+    quote?.querySelectorAll('.pn-notes, .pn-edit').forEach((x) => x.remove());
+    s.planNotes = s.planNotes || {};
+    (s.planNotes[tcId] ||= []).push({ i: Number(ed.dataset.pnFor), quote: (quote?.textContent || '').replace(/\s+/g, ' ').trim(), text });
+    redraw();
+    return true;
+  }
+  if (e.target.closest('.pn-edit, .pn-notes, a, button, input, textarea, summary, .copy-code')) return e.target.closest('.pn-edit, .pn-notes') !== null;
+  const block = e.target.closest('.pn-able');
+  if (!block || String(getSelection?.() || '').trim()) return false; // selecting text to copy it is not a click
+  planNoteEditor(card, block);
+  return true;
+}
+
 function updateMessageEl(s, m) {
   if (state.current?.id !== s.id) return;
   const el = document.getElementById(`m-${m.id}`);
@@ -3403,7 +3511,7 @@ const TOOL_DEFS = {
     desktop: { type: 'boolean', description: 'Desktop shortcut too (default true)' },
     overwrite: { type: 'boolean', description: 'Replace an existing update.bat (read it first)' },
   }, required: ['name', 'launch'] } },
-  create_artifact: { description: "Save an artifact and show it in the Artifacts pane. type: markdown (a report), html (an interactive page; it can keep data with window.comedy.store.get/set and ask the AI with window.comedy.ask), mermaid (a diagram), chart (content is a Chart.js config in JSON: { \"type\": \"bar\", \"data\": { \"labels\": [...], \"datasets\": [{ \"label\": \"...\", \"data\": [...] }] } }), table (CSV with a header line, or JSON rows; sortable and searchable), slides (Markdown, one slide per part between lines with only ---). The same title again saves a new version.", parameters: { type: 'object', properties: { title: { type: 'string' }, type: { type: 'string', enum: ['markdown', 'html', 'mermaid', 'chart', 'table', 'slides'] }, content: { type: 'string' }, summary: { type: 'string' } }, required: ['title', 'content'] } },
+  create_artifact: { description: "Save an artifact and show it in the Artifacts pane. type: markdown (a report), html (an interactive page; it can keep data with window.comedy.store.get/set and ask the AI with window.comedy.ask), mermaid (a diagram), chart (content is a Chart.js config in JSON: { \"type\": \"bar\", \"data\": { \"labels\": [...], \"datasets\": [{ \"label\": \"...\", \"data\": [...] }] } }), table (CSV with a header line, or JSON rows; sortable and searchable), slides (Markdown, one slide per part between lines with only ---). The same title again saves a new version. placement: inline shows a small widget right in the chat (html, chart, table or mermaid; at most 450 px tall, so design it compact: a slider, a calculator, a small chart); pane (default) opens the Artifacts pane.", parameters: { type: 'object', properties: { title: { type: 'string' }, type: { type: 'string', enum: ['markdown', 'html', 'mermaid', 'chart', 'table', 'slides'] }, content: { type: 'string' }, summary: { type: 'string' }, placement: { type: 'string', enum: ['pane', 'inline'] } }, required: ['title', 'content'] } },
   use_skill: { description: 'Older name of find_guide: load a guide by name.', parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } },
   create_skill: { description: 'Save a reusable guide (SKILL.md): in the project (.agents/skills, the default) or for every project of this user (scope user, ~/.agents/skills).', parameters: { type: 'object', properties: { name: { type: 'string' }, description: { type: 'string' }, content: { type: 'string' }, scope: { type: 'string', enum: ['workspace', 'user'] } }, required: ['name', 'content'] } },
   web_fetch: { description: 'Fetch a web page and return readable markdown/text plus top indexed links.', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
@@ -3628,7 +3736,7 @@ const TOOL_GUIDE = {
   multi_edit: '- multi_edit makes several old_string edits to one file in one call (all or nothing).',
   package_app: '- package_app writes update.bat and the installer scripts for an app you built; then run update.bat with run_command, as its result shows.',
   web_interact: '- web_interact drives a real browser tab: snapshot to read the page and get element refs, then click/type/select/check/press by ref (each result returns a fresh snapshot). navigate opens URLs, tabs/open/focus/close manage tabs, wait/screenshot/extract/evaluate/console/network/dialog do the rest. Never bypass CAPTCHAs or type passwords the user did not give.',
-  create_artifact: '- create_artifact shows an HTML page, a Mermaid diagram, a Markdown report, a chart (Chart.js JSON), a table (CSV or JSON rows) or slides (Markdown with --- between slides) in the Artifacts pane.',
+  create_artifact: '- create_artifact shows an HTML page, a Mermaid diagram, a Markdown report, a chart (Chart.js JSON), a table (CSV or JSON rows) or slides (Markdown with --- between slides) in the Artifacts pane. placement "inline" puts a small widget (at most 450 px tall) right in the chat instead.',
   schedule_task: '- schedule_task sets up a prompt Comedy Harness runs on a schedule.',
   batch_tools: '- batch_tools runs several reads (list_dir, read_file, search_files, web_fetch) at once.',
   remember: '- remember saves a lasting fact about the user (only what they said about themselves).',
@@ -5126,7 +5234,7 @@ async function runTurn(s) {
               ? `${result.output}${shotVisionText(result.shotSight, { native: false, source: tc.name })}`
               : `${result.output}\n\n(This model cannot see images: answer from the page text above.)`;
         }
-        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
+        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
       };
       for (let i = 0; i < calls.length; i++) {
         if (run.ac.signal.aborted) break;
@@ -5174,6 +5282,7 @@ async function runTurn(s) {
     if (!run.ac.signal.aborted && !s.subagent && run.lastWireState && model.provider !== 'ollama') {
       cacheWarmer.schedule(s.id, { ...run.lastWireState, sessionId: s.id, lastAt: Date.now(), warmCount: 0 });
     }
+    if (!run.ac.signal.aborted && !s.subagent) setTimeout(() => suggestNext(s, model), 0); // grey next-message suggestion (public/ghost.js)
     if (s.team && !s.subagentLogs?.some((l) => l.status === 'running')) delete s.team; // the team ends with the turn (not while a background helper works)
     if (!run.ac.signal.aborted && !s.subagent && !run.stopHookRan) runHooksFor(s, 'Stop', { last_message: String([...s.messages].reverse().find((x) => x.role === 'assistant' && x.content)?.content || '').slice(0, 20000) }); // (not waited for)
     if (run.thinkSet) { if (run.thinkBefore === undefined) delete s.think; else s.think = run.thinkBefore; } // a guide's thinking level was for this turn
@@ -5453,7 +5562,7 @@ function recordToolMeta(s, meta) {
     const same = meta.artifact.slug ? s.artifacts.findIndex((a) => a.slug === meta.artifact.slug && a.path === meta.artifact.path) : -1;
     if (same >= 0) s.artifacts[same] = meta.artifact; else s.artifacts.push(meta.artifact); // a new version of the same artifact
     artVer.delete(meta.artifact.slug);
-    if (state.current?.id === s.id) { state.auxTab = 'artifacts'; $('#side-panel').classList.remove('hidden'); }
+    if (state.current?.id === s.id && meta.artifact.placement !== 'inline') { state.auxTab = 'artifacts'; $('#side-panel').classList.remove('hidden'); }
   }
   // A page the AI opened shows in the Browser tab, which opens by itself (like Artifacts). With a browser engine the
   // tab is live (browserpane.js follows its tabs); otherwise its screenshot follows when it is ready (Edge headless).
@@ -5744,6 +5853,8 @@ async function executeToolInner(s, tc, run, asst) {
     }
     if (Array.isArray(res.meta?.nestedCalls)) tc.nested = res.meta.nestedCalls; // the run's own final list
     if (res.meta) recordToolMeta(s, res.meta);
+    const ma = res.meta?.artifact;
+    if (ma?.placement === 'inline') res.inlineArt = { title: ma.title, type: ma.type, content: ma.content, slug: ma.slug }; // shown in the chat (Step 29)
     if (res.meta?.skill) res = await useSkill(s, run, asst, res, false);
     if (tc.name === 'web_interact' && a.action === 'screenshot' && res.meta?.browserState?.screenshot) res.shot = res.meta.browserState.screenshot;
     if (res.meta?.image && /^data:image\//.test(res.meta.image)) res.shot = res.meta.image; // a picture a screenshot/e2e/MCP tool answered with
@@ -6557,9 +6668,9 @@ const artAskOk = new Set();
 window.addEventListener('message', async (ev) => {
   const m = ev.data;
   if (!m || m.comedyArtifact !== 1) return;
-  const f = [...document.querySelectorAll('iframe[data-art-html]')].find((x) => x.contentWindow === ev.source);
+  const f = [...document.querySelectorAll('iframe[data-art-html], iframe[data-art-inline]')].find((x) => x.contentWindow === ev.source);
   const s = state.current;
-  const a = f && s ? [...(s.artifacts || [])].reverse()[+f.dataset.artHtml] : null;
+  const a = !f || !s ? null : f.dataset.artInline ? { ...inlineArtMsg(f.dataset.artInline)?.inlineArt } : [...(s.artifacts || [])].reverse()[+f.dataset.artHtml];
   if (!a || a.type !== 'html') return;
   const reply = (value, error) => ev.source.postMessage({ comedyArtifactReply: 1, id: m.id, value, error }, '*');
   try {
@@ -6960,6 +7071,7 @@ async function runShellEscape(s, command) {
 async function send(opts = {}) {
   const s = state.current;
   if (!s) return;
+  clearGhost();
   const input = $('#input');
   if (isRunning(s.id)) {
     if (opts.queue !== true && !opts.steer) { stopRun(s.id); return; }
@@ -7068,6 +7180,34 @@ async function send(opts = {}) {
   follow.on = true; // sending brings you back to the bottom, and the reply is followed from there
   renderMessages();
   await runTurn(s);
+}
+
+// Next-message suggestion (public/ghost.js): grey text in the empty box after a reply; Tab puts it in the box.
+const INPUT_PH = 'Ask anything, paste a link, @ to mention, / for actions';
+var ghost = null; // { id: chat id, text, ac } (var: newChat may run before this line on start)
+function clearGhost() {
+  if (!ghost) return;
+  ghost.ac?.abort();
+  const input = $('#input');
+  if (ghost.text && input) { input.setAttribute('placeholder', INPUT_PH); input.classList.remove('ghosting'); }
+  ghost = null;
+}
+async function suggestNext(s, model) {
+  clearGhost();
+  if (!ghostWanted(state.settings, model) || s.subagent || state.current?.id !== s.id) return;
+  const msgs = ghostMessages(s.messages);
+  if (!msgs) return;
+  const g = ghost = { id: s.id, text: '', ac: new AbortController() };
+  const timer = setTimeout(() => g.ac.abort(), 20000);
+  let text = '';
+  try { text = cleanGhost(await complete(model, msgs, { signal: g.ac.signal }), [...s.messages].reverse().find((x) => x.role === 'user')?.content); } catch { /* no suggestion this time */ }
+  clearTimeout(timer);
+  const input = $('#input');
+  if (ghost !== g) return;
+  if (!text || !input || state.current?.id !== s.id || isRunning(s.id) || input.value || state.attachments?.length) { ghost = null; return; }
+  g.text = text;
+  input.setAttribute('placeholder', `${text}  ·  Tab`);
+  input.classList.add('ghosting');
 }
 
 function updateComposer() {
@@ -8083,7 +8223,7 @@ function formDialog(title, fields, okText = 'Save') {
 
 // Settings each tab's "Reset to defaults" puts back. Saved API keys are kept; "Remove" clears one.
 const RESETTABLE = {
-  general: ['defaultWorkspace', 'instructions', 'autoTitle', 'showConfidence', 'jokes', 'webSearch', 'notify', 'updateCheck'],
+  general: ['defaultWorkspace', 'instructions', 'autoTitle', 'ghostSuggest', 'ghostSuggestLocal', 'showConfidence', 'jokes', 'webSearch', 'notify', 'updateCheck'],
   models: ['providerUrls', 'extraModels', 'ollamaUrl', 'contextLength', 'githubUseCli'],
 };
 let settingsProvider = null; // provider shown in the Models & keys form
@@ -8501,6 +8641,8 @@ function openSettings(tab = 'general') {
         <div class="help">Added to every chat. <code>AGENTS.md</code>, <code>COMEDY.md</code>, active Project rules and Customizations are loaded automatically.</div></div>
       <label class="check"><input type="checkbox" id="s-web" ${st.webSearch !== false ? 'checked' : ''}> <span>Let the AI search &amp; browse the web when it helps (DuckDuckGo, Wikipedia, Interactive Browser).</span></label>
       <label class="check"><input type="checkbox" id="s-title" ${st.autoTitle ? 'checked' : ''}> <span>Auto-name chats with the model</span></label>
+      <label class="check"><input type="checkbox" id="s-ghost" ${st.ghostSuggest !== false ? 'checked' : ''}> <span>${esc(T('Suggest my next message'))} <span class="muted">${esc(T('Grey text in the empty box after a reply. Tab puts it in the box. One short extra model call.'))}</span></span></label>
+      <label class="check"><input type="checkbox" id="s-ghost-local" ${st.ghostSuggestLocal ? 'checked' : ''}> <span>${esc(T('Also with local models'))} <span class="muted">${esc(T('Off by default: your own computer writes one more short reply after every answer.'))}</span></span></label>
       <label class="check"><input type="checkbox" id="s-conf" ${st.showConfidence !== false ? 'checked' : ''}> <span>Show a confidence estimate under answers from local models</span></label>
       <label class="check"><input type="checkbox" id="s-jokes" ${st.jokes ? 'checked' : ''}> <span>Comedy flavor (taglines and loading jokes). Turn off if you’re having a serious day.</span></label>
       <label class="check"><input type="checkbox" id="s-update-check" ${st.updateCheck !== false ? 'checked' : ''}> <span>${esc(T('Check GitHub for a newer Comedy Harness. The Update button shows only when every check on it passed.'))}</span></label>
@@ -8655,7 +8797,7 @@ async function updateEverything() {
 async function saveSettingsFrom(el, tab, quiet = false) {
   const v = (id) => $(`#${id}`, el);
   const patch = {};
-  if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, updateCheck: v('s-update-check')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
+  if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, updateCheck: v('s-update-check')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
   if (tab === 'obsidian' && v('s-vault').value.trim() !== (state.settings.obsidianVault || '')) { patch.obsidianVault = v('s-vault').value.trim(); vaultCache = { ws: null, at: 0, info: null }; }
   if (tab === 'models') {
     const ollamaUrl = v('s-ollama').value.trim() || 'http://127.0.0.1:11434';
@@ -11507,7 +11649,7 @@ function bindEvents() {
 
   // composer
   const input = $('#input');
-  input.oninput = () => { autosize(); showSlash(); keepDraft(); if (input.value.trim()) preloadModel(); }; // the model loads while you type
+  input.oninput = () => { if (ghost) clearGhost(); autosize(); showSlash(); keepDraft(); if (input.value.trim()) preloadModel(); }; // the model loads while you type
   window.addEventListener('focus', () => preloadModel()); // back to the app after a while: load the model again if Ollama let it go
   input.addEventListener('scroll', () => { const mr = $('#input-mirror'); if (mr) mr.scrollTop = input.scrollTop; });
   // Any code that sets the text (starters, Edit, Esc, mentions…) also resizes the box and recolors links.
@@ -11534,6 +11676,12 @@ function bindEvents() {
     if (open && items.length && e.key === 'Tab') {
       e.preventDefault();
       if (items[i].dataset.mval || items[i].dataset.file) pickMention(items[i]); else { input.value = `${items[i].dataset.cmd} `; hideSlash(); }
+      return;
+    }
+    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && ghost?.text && !input.value && state.current?.id === ghost.id) {
+      e.preventDefault();
+      const text = ghost.text; clearGhost();
+      input.value = text; updateComposer(); keepDraft();
       return;
     }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.isComposing && state.current && isRunning(state.current.id)) { e.preventDefault(); hideSlash(); send({ steer: true }); return; }
@@ -11620,6 +11768,14 @@ function bindEvents() {
   $('#messages').onclick = async (e) => {
     if (await studioClick(e)) return;
     const s = state.current;
+    if (planClick(e, s)) return;
+    if (e.target.closest('[data-art-pane]') && s) { state.auxTab = 'artifacts'; $('#side-panel').classList.remove('hidden'); renderAuxPane(); return; }
+    const pnSend = e.target.closest('[data-plan-notes]');
+    if (pnSend && s) {
+      const notes = s.planNotes?.[pnSend.dataset.planNotes] || [];
+      if (notes.length) { input.value = planNotesMessage(notes); delete s.planNotes[pnSend.dataset.planNotes]; send(); }
+      return;
+    }
     const starter = e.target.closest('.starter');
     if (starter) { input.value = starter.dataset.prompt; autosize(); input.focus(); return; }
     const copyCode = e.target.closest('.copy-code');
