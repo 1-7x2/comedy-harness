@@ -7,10 +7,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildPptx, normalizeDeck, LAYOUTS, THEMES, LAYOUT_GUIDE } from '../../lib/office/pptx.js';
-import { buildDocx } from '../../lib/office/docx.js';
-import { buildXlsx } from '../../lib/office/xlsx.js';
-import { docLang, labels, specText } from '../../lib/office/lang.js';
+import { buildPptx, normalizeDeck, pickTheme, LAYOUTS, THEMES, LAYOUT_GUIDE } from '../../lib/office/pptx.js';
+import { buildDocx, DOC_STYLES, DOC_GUIDE } from '../../lib/office/docx.js';
+import { buildXlsx, SHEET_STYLES, pickSheetStyle, SHEET_GUIDE } from '../../lib/office/xlsx.js';
+import { DOC_LANGS, docLang, labels, specText } from '../../lib/office/lang.js';
 import { unzipTo } from '../../lib/plugins.js';
 import { docLanguage, askedLanguage, specPrompt, studioReply, STUDIO_WORKING, OFFICE_NAME } from '../../public/studio.js';
 import { addPack, localize } from '../../public/i18n.js';
@@ -203,4 +203,106 @@ test('while it works the app says "the document", and the ready reply is transla
   assert.match(localize(ready('docx', '640 words · Modern'), 'id'), /^Dokumen \*\*Keju\*\* milikmu sudah siap \(640 kata · Modern\)/);
   assert.equal(localize('Excel · 1 sheet · 3 rows', 'id'), 'Excel · 1 lembar · 3 baris', 'the file card line, piece by piece');
   assert.match(localize(`Updated.\n\n${ready('docx', '640 words · Modern')}`, 'id'), /^Diperbarui\.\n\nDokumen/);
+});
+
+test('PowerPoint themes are dark-only and removed light theme requests fall back safely', () => {
+  const ids = Object.keys(THEMES);
+  assert.equal(ids.length, 7);
+  for (const t of Object.values(THEMES)) assert.equal(t.dark, true, `${t.id} must be dark`);
+  for (const removed of ['spotlight', 'boardroom', 'harvest', 'paper', 'mono', 'blush', 'playful']) {
+    assert.equal(THEMES[removed], undefined, `${removed} light theme is removed`);
+    assert.doesNotMatch(LAYOUT_GUIDE, new RegExp(`Themes:.*\\b${removed}\\b`));
+    const fallback = pickTheme(removed);
+    assert.ok(fallback && fallback.dark === true, `requesting removed theme "${removed}" falls back to a dark theme`);
+  }
+  assert.equal(pickTheme('light').dark, true);
+  assert.equal(pickTheme('', 'kids birthday party').dark, true);
+  assert.equal(pickTheme('', 'corporate boardroom proposal').dark, true);
+  assert.equal(pickTheme('', 'artisan cheese recipe').dark, true);
+  // Whole-word hints must not match inside longer words, while standalone words and stem prefixes still match.
+  assert.equal(pickTheme('', 'seasonal recap').id, 'comedy_noir');
+  assert.equal(pickTheme('', 'paid invoice').id, 'comedy_noir');
+  assert.equal(pickTheme('', 'rapid growth').id, 'comedy_noir');
+  assert.equal(pickTheme('', 'gitless workflow').id, 'comedy_noir');
+  assert.equal(pickTheme('', 'deep sea currents').id, 'ocean');
+  assert.equal(pickTheme('', 'ai agent roadmap').id, 'amethyst');
+  assert.equal(pickTheme('', 'rest api and git').id, 'terminal');
+  assert.equal(pickTheme('', 'financial results').id, 'midnight');
+  assert.equal(pickTheme('', 'sustainable agriculture').id, 'evergreen');
+  assert.equal(pickTheme('', 'artisan bakery').id, 'ember');
+});
+
+test('Excel ships 5 templates including Technical Guide green (#15803D) with well-formed banner and accounting sheets', () => {
+  const ids = Object.keys(SHEET_STYLES);
+  assert.deepEqual(ids, ['modern', 'finance', 'tracker', 'technical', 'executive']);
+  assert.equal(SHEET_STYLES.technical.accent, DOC_STYLES.technical.accent);
+  assert.equal(SHEET_STYLES.technical.accent, '15803D');
+  assert.equal(pickSheetStyle('green').id, 'technical');
+  for (const id of ids) assert.match(SHEET_GUIDE, new RegExp(`\\b${id}\\b`), `${id} is in SHEET_GUIDE`);
+
+  for (const style of ids) {
+    const out = buildXlsx({
+      title: `Sheet ${style}`,
+      subtitle: 'Q4 verification',
+      style,
+      sheets: [{
+        name: 'Summary',
+        columns: [{ name: 'Item' }, { name: 'Units', type: 'integer' }, { name: 'Unit Cost', type: 'currency' }, { name: 'Total', type: 'currency', formula: '= [Units] * [Unit Cost]' }, { name: 'Status', type: 'status' }],
+        rows: [['Alpha', 4, 25, '', 'Done'], ['Beta', 6, 40, '', 'Blocked']],
+        totals: true,
+      }],
+    });
+    assert.equal(out.style, SHEET_STYLES[style].name);
+    const dir = unpack(out.buffer);
+    const sheet = read(dir, 'xl/worksheets/sheet1.xml');
+    const styles = read(dir, 'xl/styles.xml');
+    const wb = read(dir, 'xl/workbook.xml');
+    for (const xml of [sheet, styles, wb]) {
+      assert.ok(balanced(xml), `${style}: XML is balanced`);
+      assert.doesNotMatch(xml, /NaN|undefined|Infinity/, `${style}: no NaN/undefined`);
+    }
+    assert.ok(sheet.includes(`rgb="FF${SHEET_STYLES[style].accent}"`), `${style}: accent applied`);
+    if (SHEET_STYLES[style].banner) {
+      assert.ok(sheet.includes('<mergeCells'), `${style}: banner merges title/subtitle cells`);
+      assert.ok(sheet.includes('SUM(D4:D5)'), `${style}: totals formula accounts for banner rows`);
+      assert.ok(sheet.includes('autoFilter ref="A3:E5"'), `${style}: autoFilter starts on header row 3`);
+    }
+    if (SHEET_STYLES[style].accountingTotal) {
+      assert.ok(styles.includes('style="double"'), `${style}: accounting double-underline total border`);
+    }
+  }
+});
+
+test('Word ships 10 document styles across types with localized labels in all 10 languages', () => {
+  const ids = Object.keys(DOC_STYLES);
+  assert.equal(ids.length, 10);
+  for (const id of ['executive', 'editorial', 'slate']) assert.ok(DOC_STYLES[id], `${id} style exists`);
+  for (const id of ids) assert.match(DOC_GUIDE, new RegExp(`\\b${id}\\b`), `${id} is in DOC_GUIDE`);
+
+  const samples = [
+    { style: 'executive', type: 'brief', title: 'Q4 Brief', subtitle: 'Summary', author: 'Maya', summary: ['Key takeaway.'] },
+    { style: 'editorial', type: 'case_study', title: 'Case Study', subtitle: 'How they scaled', author: 'Elena' },
+    { style: 'slate', type: 'sop', title: 'Incident SOP', to: 'SRE Team', from: 'Ops', subject: 'Failover steps' },
+  ];
+  for (const s of samples) {
+    const out = buildDocx({ ...s, content: '## Overview\n\nDetailed paragraph.\n\n| Metric | Value |\n| --- | --- |\n| Uptime | 99.99% |' });
+    assert.equal(out.style, DOC_STYLES[s.style].name);
+    const dir = unpack(out.buffer);
+    for (const part of ['word/document.xml', 'word/styles.xml', 'word/numbering.xml', 'word/footer1.xml']) {
+      const xml = read(dir, part);
+      assert.ok(balanced(xml), `${s.style} ${part} is balanced`);
+      assert.doesNotMatch(xml, /NaN|undefined|Infinity/, `${s.style} ${part}`);
+    }
+  }
+  for (const style of ids) {
+    const out = buildDocx({ title: `Doc ${style}`, style, content: '# Intro\n\nBody text.' });
+    assert.equal(out.style, DOC_STYLES[style].name);
+    assert.ok(balanced(read(unpack(out.buffer), 'word/document.xml')));
+  }
+  for (const lang of DOC_LANGS) {
+    const L = labels(lang);
+    for (const t of ['brief', 'editorial', 'case_study', 'newsletter', 'sop', 'spec', 'minutes']) {
+      assert.ok(L.types[t], `${lang} has localized document type "${t}"`);
+    }
+  }
 });
