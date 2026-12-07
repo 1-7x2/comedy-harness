@@ -1929,3 +1929,13 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .br-logs-status { color: var(--muted); }
 
 @media (max-width: 560px) { #update-btn > span { display: none; } #update-btn { padding: 0 7.2px; } .offline-note .off-text { font-size: 12px; } #pr-pill { display: none !important; } #env-btn .env-label { max-width: 96px; } }
+
+/* Tags as tall as the text beside them (2026-12-07): 17 screen px at 125%. 13px text measures 16 px from the top of
+   its capitals to the bottom of its descenders and 14.5px text 18 px; the tags were 21 px (23 px for chips). The text
+   inside keeps its size, and the tag covers the same rows as that text, from the top of its capitals to the bottom of
+   its descenders: 2 screen px lower than the middle of the line. Note tags (#tag, [[link]]) stand on their own row and
+   keep 23 px. */
+.badge, .cust-badge, .pp-rec, .skill-tag, .count, .proj-closed-pill, .chip, .diff-badge, .dlv-st, .dlv-given, .env-more {
+  display: inline-flex; align-items: center; height: var(--odd-17); min-height: 0; padding-top: 0; padding-bottom: 0; line-height: normal;
+  position: relative; top: var(--dp2, 2px); }
+.cust-badge.warn .ic { width: 8.8px; height: 8.8px; } /* 11 px: the triangle lands in the middle of the 17 px tag, level with the text (measured) */

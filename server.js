@@ -218,13 +218,13 @@ const DEFAULT_SETTINGS = {
   automationWake: true,          // wake the PC (Windows scheduled task) for the next automation by default
   memories: [],                  // long-term memory: { id, text, category, source, created, muted, project? (a folder: only its chats) }
   memoryTidy: true,              // tidy memories once a day by themselves (merge duplicates, drop outdated ones)
-  memoryConsolidation: false,    // opt-in idle-time Auto-Dream memory consolidation (lib/memorystore.js)
+  memoryConsolidation: true,     // idle-time Auto-Dream memory consolidation (lib/memorystore.js)
   otlpEndpoint: '',              // opt-in OTLP/HTTP JSON trace collector URL (lib/telemetry.js)
   retentionDays: DEFAULT_RETENTION_DAYS, // days before expired outputs/orphans/snapshots/screenshots are pruned (lib/retention.js)
   outputStyle: '',               // how answers are written: '' | concise | explanatory | learning
   fastModel: '',                 // the model /fast switches to ("provider:model")
   fallbackModels: '',            // models tried in turn when the chat's model is busy or down ("provider:model, …")
-  cacheWarmer: false,            // opt-in prompt cache keepalive before TTL expiry (public/wire.js)
+  cacheWarmer: true,             // prompt cache keepalive before TTL expiry, only when it saves money (public/wire.js)
   virtualModels: {},             // user-configurable virtual router rules (lib/router.js, e.g. router:auto)
   spendCapChat: 0,               // pause a chat's model calls past this many USD (0: off; public/spendcap.js)
   spendCapDaily: 0,              // pause every chat's model calls past this many USD today (0: off)
@@ -234,12 +234,12 @@ const DEFAULT_SETTINGS = {
   mcpSampling: true,             // MCP servers may ask the AI for an answer (sampling/createMessage)
   userBrowser: false,            // Settings → Your browser… was set up (the Comedy Harness Bridge extension)
   osSandbox: false,              // Sandbox-preset commands also run in the operating system's sandbox (lib/sandbox.js)
-  autoFormat: false,             // after a file change, the project's own formatter runs on it (lib/formatter.js; never a download)
+  autoFormat: true,              // after a file change, the project's own formatter runs on it (lib/formatter.js; never a download)
   editDiagnostics: true,         // after a file change, a language server on this PC adds its errors to the result (lib/lsp.js)
   lspServers: {},                // more language servers, or settings for the built-in ones: { id: { command, args, extensions } }
   localEngines: [],              // more model servers on this PC: [{ name, url }] (loopback only; lib/localengines.js)
   localEngineScan: true,         // look for llama.cpp, LM Studio and vLLM on their usual ports (this PC only)
-  modelsCatalogSync: false,      // opt-in: context windows, prices and new models from models.dev once a day (lib/modelcatalog.js)
+  modelsCatalogSync: true,       // context windows, prices and new models from models.dev once a day, asked by the page (lib/modelcatalog.js)
   cloudAuth: {},                 // AWS Bedrock / Google Vertex AI accounts (public/cloudproviders.js); secrets sealed, never sent to the page
   providerOAuth: {},             // the user's own OAuth app per provider, for /login (lib/provideroauth.js); set through /api/provider-oauth/config
   oauthTokens: {},               // what those sign-ins gave (sealed; never sent to the page, never set through PUT)
@@ -379,6 +379,13 @@ function loadSettings() {
   };
   s.skills = [...(s.skills || [])];
   let changed = false;
+  // 2026-12-07: these features from roadmap round 1 became on by default. Installs that saved them while they were
+  // still off get them switched on once; newDefaultsOn marks that, so turning one off afterwards sticks.
+  if (saved && !saved.newDefaultsOn) {
+    for (const k of ['memoryConsolidation', 'cacheWarmer', 'autoFormat', 'modelsCatalogSync']) if (s[k] === false) s[k] = true;
+    changed = true;
+  }
+  s.newDefaultsOn = 1;
   // Suggest projects once (first run, or an install from before projects existed). After that an empty list is
   // the user's choice: removing every project must not bring them all back on the next launch.
   if (!s.projectsSeeded && (!Array.isArray(saved?.projects) || saved.projects.length === 0)) {
@@ -6618,7 +6625,10 @@ async function handleApi(req, res, url) {
     return send(res, 200, { ...rest, providers: provList.length, models: provList.reduce((n, x) => n + (x.models?.length || 0), 0), prices: Object.keys(pricing || {}).length });
   }
   if (p === '/api/models-catalog/refresh' && m === 'POST') {
-    const r = await catalogStore.refresh({ permissions: settings.permissions, syncEnabled: !!settings.modelsCatalogSync, force: true });
+    // { auto: true }: the app's start-up check (only when the sync is on and the saved copy is a day old)
+    const { auto } = (await readBody(req).catch(() => null)) || {};
+    const r = auto ? await catalogStore.maybeSync({ permissions: settings.permissions, syncEnabled: !!settings.modelsCatalogSync })
+      : await catalogStore.refresh({ permissions: settings.permissions, syncEnabled: !!settings.modelsCatalogSync, force: true });
     const { catalog, ...rest } = r;
     return send(res, r.ok ? 200 : 502, { ...rest, syncedAt: catalog?.syncedAt || 0, mergedModels: catalog?.mergedModels || 0 });
   }
@@ -7271,7 +7281,6 @@ if (process.env.COMEDY_NO_LISTEN === '1') {
   keysReady.finally(() => resolveReady(0));
 } else {
   keysReady.finally(() => server.listen(PORT, HOST));
-  keysReady.finally(() => setTimeout(() => { if (settings.modelsCatalogSync) catalogStore.maybeSync({ permissions: settings.permissions, syncEnabled: true }).catch(() => {}); }, 8000).unref?.());
 }
 
 // ---------------------------------------------------------------- Ollama started with Comedy Harness

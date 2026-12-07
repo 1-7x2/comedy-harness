@@ -76,7 +76,9 @@ test("after a change the project's formatter runs, and /rewind sees no conflict"
   else { fs.writeFileSync(path.join(bin, 'prettier'), `#!/bin/sh\nexec "${process.execPath}" "${fmt}" "$@"\n`); fs.chmodSync(path.join(bin, 'prettier'), 0o755); }
   fs.writeFileSync(path.join(ws, 'app.js'), 'const a = 1;\n');
   const sid = 'fmt1'; const turn = { chat: sid, id: 'u1' };
-  // off by default
+  // on by default; off in Settings
+  assert.equal((await get(`/api/lsp/status?workspace=${encodeURIComponent(ws)}`)).autoFormat, true);
+  await fetch(`${base}/api/settings`, { method: 'PUT', headers: H, body: JSON.stringify({ autoFormat: false }) });
   await tool('read_file', { path: 'app.js' }, { workspace: ws, sessionId: sid });
   const off = await tool('edit_file', { path: 'app.js', old_string: 'const a = 1;', new_string: 'const a = 1;;' }, { workspace: ws, sessionId: sid, turn });
   assert.doesNotMatch(off.output, /formatted/);

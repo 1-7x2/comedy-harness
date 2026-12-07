@@ -411,6 +411,8 @@ async function init() {
   setTimeout(() => checkNet(), 1500);
   setInterval(() => checkNet(), 60000);
   setTimeout(() => refreshUpdateButton(), 6000);
+  // models.dev: context windows and prices, at most once a day while the sync is on (lib/modelcatalog.js)
+  setTimeout(() => { if (state.settings.modelsCatalogSync !== false) api('/api/models-catalog/refresh', { method: 'POST', body: JSON.stringify({ auto: true }) }).catch(() => {}); }, 8000);
   setInterval(() => refreshUpdateButton(), 10 * 60000);
   bindEvents();
   // The Browser tab (public/browserpane.js): this chat's tabs, the live page and its controls.
@@ -1124,7 +1126,7 @@ function openHandoff(s, goal = '') {
   openModal(`<h2>${esc(T('Handoff to a new chat'))}</h2>
     <p class="sub">${esc(T('A new chat in the same folder starts from a short brief of this one. Edit it before it is sent.'))}</p>
     <div class="field"><label for="ho-goal">${esc(T('Next goal'))}</label><input type="text" id="ho-goal" value="${esc(goal)}" placeholder="${esc(T('What the new chat should do next'))}"></div>
-    <label class="check"><input type="checkbox" id="ho-sum"> <span>${esc(T('Add a summary written by the model'))} <span class="muted">${esc(T('One more model call.'))}</span></span></label>
+    <label class="check"><input type="checkbox" id="ho-sum" checked> <span>${esc(T('Add a summary written by the model'))} <span class="muted">${esc(T('One more model call.'))}</span></span></label>
     <div class="field"><label for="ho-draft">${esc(T('First message'))}</label><textarea id="ho-draft" rows="11" class="notranslate" spellcheck="false"></textarea></div>
     <div class="modal-actions"><div class="spacer"></div><button class="btn" data-x="close">${esc(T('Cancel'))}</button><button class="btn primary" data-x="go">${esc(T('Start new chat'))}</button></div>`, (el) => {
     const draft = $('#ho-draft', el);
@@ -1144,6 +1146,7 @@ function openHandoff(s, goal = '') {
       e.target.disabled = false;
       fill();
     };
+    $('#ho-sum', el).dispatchEvent(new Event('change'));
     el.querySelector('[data-x=close]').onclick = closeModal;
     el.querySelector('[data-x=go]').onclick = async () => {
       const text = draft.value.trim();
@@ -4428,7 +4431,7 @@ function noteUsage(s, m, model) {
 }
 const cloudPost = (model, path, payload, signal, wire) => postStream('/api/llm/cloud', { provider: model.provider, path, payload, ...(wire ? { wire } : {}) }, signal, state.current?.id ? telemetryHeaders(state.current) : {});
 
-// Opt-in Prompt Cache Warmer (settings.cacheWarmer, default off): sends a tiny keepalive before TTL expiry
+// Prompt Cache Warmer (settings.cacheWarmer, on by default): sends a tiny keepalive before TTL expiry
 // only when expected cache-miss cost exceeds refresh cost (public/wire.js).
 const cacheWarmer = createCacheWarmer({
   isEnabled: () => !!state.settings.cacheWarmer,
@@ -7975,9 +7978,9 @@ function providerFormHtml(st) {
     <div class="field" style="margin-top:18px"><label>Your providers</label>${rows || '<p class="muted" style="margin:4px 0">None yet. Pick one above and paste its key.</p>'}</div>
     <div class="aux-actions ms-actions"><button type="button" class="btn small" id="s-ms-local">${ic('cpu')} ${esc(T('Model servers on this PC…'))}</button><button type="button" class="btn small" id="s-ms-cloud">${ic('server')} ${esc(T('Cloud accounts…'))}</button><button type="button" class="btn small" id="s-ms-signin">${ic('lock')} ${esc(T('Sign in to a provider…'))}</button><button type="button" class="btn small" id="s-ms-prices">${ic('weight')} ${esc(T('Prices & spending…'))}</button></div>
     <div class="field" style="margin-top:18px"><label>Web search keys <span class="muted">(optional)</span></label>
-      <div class="field-row"><input type="password" id="s-tavily" placeholder="${st.searchKeyHints?.tavily ? `Tavily: saved (${esc(st.searchKeyHints.tavily)})` : 'Tavily API key'}" autocomplete="off"><input type="password" id="s-brave" placeholder="${st.searchKeyHints?.brave ? `Brave Search: saved (${esc(st.searchKeyHints.brave)})` : 'Brave Search API key'}" autocomplete="off"></div>
-      <div class="field-row"><input type="password" id="s-exa" placeholder="${st.searchKeyHints?.exa ? esc(T('Exa: saved ({0})', st.searchKeyHints.exa)) : esc(T('Exa API key'))}" autocomplete="off"><input type="password" id="s-kagi" placeholder="${st.searchKeyHints?.kagi ? esc(T('Kagi: saved ({0})', st.searchKeyHints.kagi)) : esc(T('Kagi API key (Bot token)'))}" autocomplete="off"></div>
-      <div class="field-row"><input type="password" id="s-pplx" placeholder="${st.searchKeyHints?.perplexity ? esc(T('Perplexity: saved ({0})', st.searchKeyHints.perplexity)) : esc(T('Perplexity API key'))}" autocomplete="off"><input type="url" id="s-searxng" class="mono notranslate" value="${esc(st.searxngUrl || '')}" placeholder="http://localhost:8080" title="${esc(T('SearXNG URL'))}" spellcheck="false"></div>
+      <div class="field-row"><input type="password" id="s-tavily" placeholder="${st.searchKeyHints?.tavily ? `Tavily: saved (${esc(st.searchKeyHints.tavily)})` : 'Tavily API key'}" autocomplete="off"><input type="password" id="s-brave" placeholder="${st.searchKeyHints?.brave ? `Brave Search: saved (${esc(st.searchKeyHints.brave)})` : 'Brave Search API key'}" autocomplete="off">
+        <input type="password" id="s-exa" placeholder="${st.searchKeyHints?.exa ? esc(T('Exa: saved ({0})', st.searchKeyHints.exa)) : esc(T('Exa API key'))}" autocomplete="off"><input type="password" id="s-kagi" placeholder="${st.searchKeyHints?.kagi ? esc(T('Kagi: saved ({0})', st.searchKeyHints.kagi)) : esc(T('Kagi API key (Bot token)'))}" autocomplete="off">
+        <input type="password" id="s-pplx" placeholder="${st.searchKeyHints?.perplexity ? esc(T('Perplexity: saved ({0})', st.searchKeyHints.perplexity)) : esc(T('Perplexity API key'))}" autocomplete="off"><input type="url" id="s-searxng" class="mono notranslate" value="${esc(st.searxngUrl || '')}" placeholder="http://localhost:8080" title="${esc(T('SearXNG URL'))}" spellcheck="false"></div>
       <div class="help">Web search works without a key (DuckDuckGo, then Wikipedia). A key gives better results, and helps where DuckDuckGo is blocked. Free tiers at tavily.com and brave.com/search/api.<span> ${esc(T('SearXNG: your own instance (JSON format enabled), used first when set.'))}</span>${['tavily', 'brave', 'exa', 'kagi', 'perplexity'].some((k) => st.searchKeyHints?.[k]) ? ' <a href="#" id="s-search-clear">Remove search keys</a>' : ''}</div></div>
     <div class="field" style="margin-top:18px"><label>GitHub</label>
       <label class="check gh-check"><input type="checkbox" id="s-gh-cli" ${st.githubUseCli !== false ? 'checked' : ''}> <span>${esc(T('Use GitHub CLI (gh) by default'))} <span class="muted">${esc(T('(optional)'))}</span></span></label>
@@ -8701,7 +8704,7 @@ function openTransfer(tab = 'export') {
     <div class="pick-list hidden" id="pick-list">${state.sessions.map((s) => `<label class="check"><input type="checkbox" value="${esc(s.id)}"> <span class="notranslate">${esc(s.title)}</span></label>`).join('') || '<p class="muted">No chats yet.</p>'}</div>
     <div class="field" style="margin-top:10px"><label for="x-format">${esc(T('Format'))}</label><select id="x-format"><option value="json">${esc(T('JSON (to import here or on another PC)'))}</option><option value="html">${esc(T('Export as HTML (offline)'))}</option><option value="md">${esc(T('Export as Markdown'))}</option></select></div>
     <label class="check"><input type="checkbox" id="x-settings"> <span>Include settings (instructions, permissions, skills, memory). API keys and provider URLs are never exported.</span></label>
-    <label class="check"><input type="checkbox" id="x-redact"> <span><b>${esc(T('Redact secrets & personal paths'))}</b> ${esc(T('Keys, tokens, passwords, emails and your user folder are replaced before the file is saved.'))}</span></label>
+    <label class="check"><input type="checkbox" id="x-redact" checked> <span><b>${esc(T('Redact secrets & personal paths'))}</b> ${esc(T('Keys, tokens, passwords, emails and your user folder are replaced before the file is saved.'))}</span></label>
     <div class="modal-actions"><button class="btn" data-x="md" ${state.current?.messages.length ? '' : 'disabled'}>Current chat as Markdown</button><button class="btn primary" data-x="export">Export</button></div>`;
   const importBody = `
     <p class="sub">Import a Comedy Harness export file. Chats you already have are kept; if both versions exist, the newer one wins.</p>

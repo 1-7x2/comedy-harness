@@ -234,7 +234,7 @@ test('Auto-Dream optional model pass strictly enforces vetMemory gate so small m
   assert.ok(res.rejectedByVet.some((r) => r.text === 'Name is Sam'));
 });
 
-test('Auto-Dream idle scheduler respects opt-in memoryConsolidation setting (default off)', async (t) => {
+test('Auto-Dream idle scheduler respects the memoryConsolidation setting (on by default, can be turned off)', async (t) => {
   const dir = await makeTempDir();
   t.after(() => fsp.rm(dir, { recursive: true, force: true }));
 
@@ -258,7 +258,7 @@ test('Auto-Dream idle scheduler respects opt-in memoryConsolidation setting (def
     nowFn: () => clock,
   });
 
-  // Disabled by default -> skipped
+  // Turned off -> skipped
   clock += 30_000;
   assert.deepEqual(await dream.tick(), { skipped: 'disabled' });
   assert.equal(settings.memories.length, 2);
