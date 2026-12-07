@@ -601,7 +601,7 @@ export function stripCache(payload) {
   return payload;
 }
 
-// ---- Economics-aware Prompt Cache Warmer (opt-in via settings.cacheWarmer, default off)
+// ---- Economics-aware Prompt Cache Warmer (settings.cacheWarmer, on by default)
 // Only triggers a tiny keepalive before TTL expiry when expected cache-miss cost exceeds refresh cost.
 export function cacheEconomics(model) {
   if (!model || !model.provider || model.provider === 'ollama') return null;

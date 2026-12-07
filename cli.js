@@ -864,7 +864,7 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
   return { content, reasoning, toolCalls: calls.filter((c) => c?.name).map((c) => ({ id: c.id, name: c.name, args: parseArgs(c.argsText) })), usage, stopReason, wire: 'openai' };
 }
 
-// Opt-in Prompt Cache Warmer for interactive CLI sessions (settings.cacheWarmer, default off).
+// Prompt Cache Warmer for interactive CLI sessions (settings.cacheWarmer, on by default).
 const cliCacheWarmer = createCacheWarmer({
   isEnabled: () => !!srv.settings.cacheWarmer,
   onWarm: async (st) => {

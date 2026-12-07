@@ -151,14 +151,19 @@ test('model servers on this PC: found, listed with their real windows and badges
   assert.equal(gone.status, 400); assert.match(gone.text, /not a model server on this PC/);
 });
 
-test('models.dev catalog: off by default, refreshed on request, prices and new models merged over the built-in list', { timeout: 30000 }, async () => {
+test('models.dev catalog: on by default but never fetched by the server alone, refreshed on request, prices and new models merged over the built-in list', { timeout: 30000 }, async () => {
   let c = await get('/api/models-catalog');
+  assert.equal(c.syncEnabled, true); assert.equal(c.synced, false, 'the server does not fetch it at start (the page asks)');
+  await call('/api/settings', { modelsCatalogSync: false }, 'PUT');
+  c = await get('/api/models-catalog');
   assert.equal(c.syncEnabled, false); assert.equal(c.synced, false);
   assert.ok(c.providers > 30 && c.models > 100, 'the built-in list is the fallback');
   assert.equal((await get('/api/models-catalog/price?provider=openai&model=gpt-4.1')).price, null, 'no prices while it is off');
   await call('/api/settings', { modelsCatalogSync: true }, 'PUT');
   const r = await call('/api/models-catalog/refresh', {});
   assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.refreshed, true);
+  const auto = await call('/api/models-catalog/refresh', { auto: true });
+  assert.equal(auto.status, 200); assert.equal(auto.body.cached, true, 'the start-up check skips a copy less than a day old');
   c = await get('/api/models-catalog');
   assert.equal(c.synced, true); assert.ok(c.syncedAt > 0);
   assert.ok(fs.existsSync(path.join(dataDir, 'models-catalog.json')), 'cached on disk');
