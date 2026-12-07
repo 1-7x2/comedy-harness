@@ -12,11 +12,11 @@
 // ctx: { preset, externalFiles ('ask'|'allow'), internetAccess, allowlistDomains, allowlistCommands, askBeforeDownload,
 //        rule (permrules.js matchRule result or null), grants (the chat's "always allow" keys), hook ('allow'|'ask'|''),
 //        mode, download (is it a download), inside(path), inAdded(path), isMcp(name), reaRisky(name), reaOutside(args) }
-export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'lsp', 'monitor', 'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot', 'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'mcp_resources']);
+export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'web_fetch', 'web_search', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'lsp', 'monitor', 'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot', 'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'mcp_resources']);
 export const NO_ASK_TOOLS = new Set(['todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'find_tool', 'find_guide', 'use_skill', 'memory_list', 'memory_read', 'task_board', 'send_message', 'schedule_wakeup', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', 'cron_create', 'cron_list', 'cron_delete', 'present_files', 'push_notification']);
 export const PRESETS = ['ask', 'reads', 'workspace', 'sandbox', 'all', 'dontask', 'auto'];
-const PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'multi_edit', 'notebook_edit'];
-const READ_PATH_TOOLS = ['list_dir', 'read_file', 'search_files'];
+const PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'repo_map', 'write_file', 'edit_file', 'multi_edit', 'notebook_edit'];
+const READ_PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'repo_map'];
 // (run_code: its own code can reach nothing; each tool it calls is checked by these same rules on the server.)
 // (run_e2e: opens the project's own pages in a throwaway headless browser whose network is fenced to this PC, and
 // saves screenshots in .comedy/tests/results.)
@@ -82,18 +82,18 @@ export function needsApproval(call, ctx) {
   if (name === 'user_browser') return preset !== 'all' || !has(ctx, name);
   if (['read_clipboard', 'write_clipboard', 'open_application'].includes(name)) return preset !== 'all' && !has(ctx, name);
   if (name === 'manage_mcp') return String(args.action || 'list') !== 'list' && preset !== 'all' && !has(ctx, name);
-  // Built-in GitHub & Environment tools: read actions follow READ_TOOLS; writes ask unless granted or Turbo.
-  if (name === 'github_prs') {
+  // Built-in GitHub, Multi-Forge & Environment tools: read actions follow READ_TOOLS; writes ask unless granted or Turbo.
+  if (name === 'github_prs' || name === 'forge_prs') {
     const a = String(args.action || 'list').toLowerCase();
     if (['status', 'list', 'get', 'for_branch'].includes(a)) return preset === 'ask' && !has(ctx, name);
     return preset !== 'all' && !has(ctx, name);
   }
-  if (name === 'github_issues') {
+  if (name === 'github_issues' || name === 'forge_issues') {
     const a = String(args.action || 'list').toLowerCase();
     if (['list', 'get'].includes(a)) return preset === 'ask' && !has(ctx, name);
     return preset !== 'all' && !has(ctx, name);
   }
-  if (name === 'github_checks') {
+  if (name === 'github_checks' || name === 'forge_checks') {
     const a = String(args.action || 'pr_checks').toLowerCase();
     if (['pr_checks', 'workflows', 'runs', 'jobs', 'job_logs'].includes(a)) return preset === 'ask' && !has(ctx, name);
     return preset !== 'all' && !has(ctx, name);
@@ -103,7 +103,7 @@ export function needsApproval(call, ctx) {
     if (['status', 'check_now', 'unwatch'].includes(a) || (a === 'watch' && !args.auto_fix)) return preset === 'ask' && !has(ctx, name);
     return preset !== 'all' && !has(ctx, name);
   }
-  if (name === 'github_repos') {
+  if (name === 'github_repos' || name === 'forge_repos') {
     const a = String(args.action || 'list').toLowerCase();
     if (['list', 'search'].includes(a)) return preset === 'ask' && !has(ctx, name);
     return preset !== 'all' && !has(ctx, name);

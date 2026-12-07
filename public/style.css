@@ -296,6 +296,12 @@ input[type=checkbox]:not(.switch):focus-visible, input[type=radio]:focus-visible
 .think { border-left: 2px solid color-mix(in srgb, var(--violet) 45%, transparent); margin: 4px 0 12px; padding: 1px 0 1px 13px; color: var(--muted); font-size: 13.5px; }
 .think summary { cursor: pointer; font-weight: 600; color: var(--violet); list-style: none; font-size: 13px; }
 .think summary::-webkit-details-marker { display: none; }
+/* What the user sent while the AI worked (/steer, /inject, Ctrl+Enter), where it was read */
+.steer-ev { display: flex; align-items: baseline; gap: 6px; margin: 4px 0 12px; padding: 1px 0 1px 13px; border-left: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); color: var(--muted); font-size: 13.5px; line-height: 20px; }
+.steer-ev .ic { align-self: center; flex: none; color: var(--accent); }
+.steer-ev b { flex: none; font-weight: 600; font-size: 13px; color: var(--text); }
+.steer-ev .steer-text { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ev-line { font-size: 13px; margin: 4px 0 12px; }
 .think .think-body { white-space: pre-wrap; max-height: 300px; overflow-y: auto; margin-top: 4px; }
 /* Thinking and summaries written by the AI: Markdown like a reply, in the thinking's own colour */
 .think .think-body.md { white-space: normal; color: var(--muted); }
@@ -325,6 +331,9 @@ input[type=checkbox]:not(.switch):focus-visible, input[type=radio]:focus-visible
 .tool.team { border-color: color-mix(in srgb, var(--violet) 40%, var(--line)); }
 .sub-list { border-top: 1px solid var(--line); padding: 6px 12px; }
 .sub-line { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+/* run_code: the tool calls its script made */
+.nested-calls { max-height: 264px; overflow-y: auto; }
+.nested-head { font-size: 12px; color: var(--muted); padding: 2px 0 3px; }
 .approval { border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent); border-radius: 12px; padding: 12px 14px; margin: 8px 0; background: color-mix(in srgb, var(--warn) 7%, var(--panel)); }
 .approval .a-title { font-weight: 650; margin-bottom: 8px; }
 .approval pre { max-height: 240px; }
@@ -593,6 +602,81 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
 .model-row .mr-name.mono { font-family: var(--mono); font-size: 13px; }
 .model-row .mr-info { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
 .model-row .grow { flex: 1; min-width: 0; }
+/* Settings → Models & keys: the model sources beside API keys (public/modelsources.js) */
+.ms-actions { margin-top: 10px; }
+.le-engine { align-items: flex-start; }
+.le-engine > .btn { margin-top: 2px; }
+.le-models { margin-top: 6px; padding: 4px 0 0; }
+.le-model .t-name { font-size: 13px; }
+.le-model .btn { flex: none; }
+.ca-acct { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+.ca-h { font-size: 14px; font-weight: 600; margin: 0 0 4px; }
+.ca-acct > .btn { margin-top: 2px; }
+.warn-note { margin: 2px 0 12px; border-left-color: var(--accent); color: var(--text); }
+/* Settings → Code intelligence: each language's server, the project's formatters */
+.lsp-list { font-size: 13px; line-height: 1.7; margin: 8px 0 0 18px; padding: 0; }
+.badge.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+/* Settings → General: the Comedy Harness folder; Storage & traces and Webhooks (public/settingsmore.js) */
+.wf-line { display: flex; align-items: center; gap: 8px; }
+.wf-line code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.st-sum { display: flex; gap: 10px; margin: 0 0 10px; }
+.st-sum > div { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; }
+.st-sum b { font-size: 18px; font-weight: 600; }
+.st-size { font-size: 13px; font-variant-numeric: tabular-nums; flex: none; }
+.wh-h { font-size: 14px; font-weight: 600; margin: 16px 0 6px; }
+.wh-rule { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; }
+.wh-head { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.wh-head .wh-name { flex: 1; min-width: 0; font-weight: 600; padding: 7.2px 12px; line-height: normal; border: 1px solid var(--line-2); border-radius: 11px; background: var(--bg); color: var(--text); outline: none; }
+.wh-head .wh-name:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.wh-head .wh-on { margin: 0; flex: none; }
+.wh-del { font-size: 12px; }
+/* a !command the user ran, in the chat (public/app.js shellCardHtml) */
+.msg.user .shell-card { align-self: stretch; }
+.shell-card .t-status .muted { font-size: 11.5px; }
+/* Customizations: Migrate from other AI tools, Extensions & sidecars (public/custmore.js) */
+.mg-list { max-height: 50vh; overflow-y: auto; padding-right: 2px; }
+.mg-item .cust-badge { margin-left: 4px; }
+.mg-detail, .mg-conflict { display: block; font-size: 11.5px; overflow-wrap: anywhere; }
+.mg-conflict { color: var(--bad); }
+.cust-card p.ext-warn, p.ext-warn { color: var(--accent); }
+.cust-card.needs-ok { border-color: color-mix(in srgb, var(--accent) 45%, var(--line-2)); }
+.ext-panel { width: 100%; height: 60vh; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.sc-logs { max-height: 60vh; font-size: 12px; }
+/* a spend cap reached (public/app.js spendCapHit) */
+.ev-line.spend-line { color: var(--accent); }
+/* Tags and archive in the chat list (public/app.js setArchived, editTags, openChatPicker) */
+.s-tag, .s-arch { font-size: 10.5px; color: var(--muted); margin-left: 6px; font-weight: 500; }
+.s-arch { border: 1px solid var(--line-2); border-radius: 999px; padding: 0 6px; }
+.sb-archived { display: flex; align-items: center; gap: 6px; width: 100%; margin: 6px 0 2px; padding: 6px 10px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12.5px; text-align: left; border-radius: 8px; cursor: pointer; }
+.sb-archived:hover { background: var(--hover); color: var(--text); }
+.cp-list { max-height: 52vh; overflow-y: auto; padding-right: 2px; }
+.cp-row { margin: 0; padding: 4px 2px; }
+.cp-row[hidden] { display: none; }
+.cp-actions { flex-wrap: wrap; }
+/* Deliverables under an answer, and the Files tab's newer parts (public/filesmore.js) */
+.dlv-card { max-width: 560px; margin: 6.4px 0 9.6px; border: 1px solid var(--line-2); border-radius: 11.2px; background: var(--panel); overflow: hidden; }
+.dlv-head { display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 11px; font-size: 12.5px; border-bottom: 1px solid var(--line); }
+.dlv-head .ic { color: var(--muted); }
+.dlv-sub { flex: 1; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dlv-list, .wt-files { display: flex; flex-direction: column; gap: 3px; padding: 6px 11px 8px; }
+.dlv-row { display: flex; align-items: center; gap: 7px; font-size: 12px; min-width: 0; }
+.dlv-name { flex: 1; min-width: 0; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlv-st { flex: none; font-size: 10.5px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--muted); line-height: 15px; }
+.dlv-st.st-added { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.dlv-st.st-deleted { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+.dlv-given { flex: none; font-size: 10.5px; padding: 0 6px; border-radius: 999px; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); line-height: 15px; }
+.dlv-more, .nc-help, .nc-cut, .nc-bin { color: var(--muted); font-size: 11.5px; }
+.nc-help { margin: 0 9.6px 4px; line-height: 1.45; }
+.nc-cut, .nc-bin { padding: 4px 7px; }
+.g-file-row .dlv-st { margin-left: auto; }
+.sp-size { flex: none; color: var(--muted); font-size: 11px; }
+.hb-row { padding: 6px 9px; flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; }
+.hb-name { font-size: 11.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-btns { display: flex; gap: 5px; flex: none; }
+.wt-files { padding: 0 0 8px; max-height: 22vh; overflow-y: auto; }
+.wt-diff { max-height: 40vh; color: var(--text); }
+.ctx-btn[data-mode="custom"] { color: var(--accent); }
+.wh-del .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .progress { height: 6px; background: var(--hover); border-radius: 6px; overflow: hidden; margin-top: 6px; }
 .progress span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 .dir-list { border: 1px solid var(--line); border-radius: 10px; max-height: 300px; overflow-y: auto; margin-top: 8px; }
@@ -1143,7 +1227,10 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
    pixels at 125% (multiples of 0.8px: 14.4, 9.6, 6.4, 4.8, 3.2, 1.6px; 4, 8, 12, 16, 24px are already whole), so every
    row is drawn exactly where it is laid out instead of being rounded half a pixel up or down. */
 #sidebar { padding: 14.4px 9.6px 9.6px; }
-.brand { padding: 2.4px 8px 9.6px; }
+/* The update button sits on the sidebar's content edge (no right padding) and the gaps are whole screen pixels, so the
+   name, HARNESS, OFFLINE and the button all fit with a clear gap before the button (OFFLINE used to run into it). */
+.brand { padding: 2.4px 0 9.6px 8px; gap: 9.6px; }
+.brand-name { gap: 4.8px; }
 .brand-icon { width: calc(round(23.2px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); height: calc(round(23.2px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); } /* 29 px, odd like the 17px name */
 .brand-name { line-height: normal; }
 .new-btn { margin-bottom: 6.4px; }
@@ -1380,7 +1467,7 @@ html.desktop .tip { -webkit-app-region: no-drag; }
 #modal .dot.ok { background: #4caf7a; }
 .cust-badge.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); gap: 4px; vertical-align: 1px; margin: 0 2px; }
 .cust-badge.warn .ic { width: 12px; height: 12px; } /* 15 px: an odd box like the 21 px badge, and the triangle's ink lands in the middle (measured) */
-.sbx-note { margin: 6px 0 0 26px; padding: 7px 10px; border-left: 2px solid var(--warn); background: var(--raise); border-radius: 0 8px 8px 0; font-size: 12px; color: var(--muted); }
+.sbx-note { margin: 6px 0 0 26px; padding: 7px 10px; border-left: 2px solid var(--accent); background: var(--raise); border-radius: 0 8px 8px 0; font-size: 12px; color: var(--muted); }
 .sbx-note b { color: var(--text); font-weight: 600; }
 .sbx-note ul { margin: 4px 0 0 16px; padding: 0; }
 .sbx-note li { margin: 2px 0; }
@@ -1544,9 +1631,15 @@ body.br-live #toasts { right: calc(100vw - var(--br-left, 100vw) + 20px); }
 .up-pill > .ic { width: var(--odd-17); height: var(--odd-17); color: currentColor; display: block; }
 .up-pill > span { line-height: normal; }
 
-/* ---- Settings → General: IDE connection (ACP) rows. */
-.ide-list { display: grid; gap: 2px; margin-top: 4px; }
-.ide-row { display: flex; align-items: center; gap: 8px; min-height: var(--odd-31); font-size: 12.8px; line-height: normal; }
+/* ---- Settings → General: IDE connection (ACP) rows. Every row is as tall as its button (35 px), with the same 6 px
+   between rows and before "Check the connection" (the 2 px gap was 2.5 screen px at 125%, so rows sat 2 and 3 px apart). */
+.ide-list { display: grid; gap: 4.8px; margin-top: 4.8px; }
+.ide-row { display: flex; align-items: center; gap: 8px; min-height: calc(round(28px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); font-size: 12.8px; line-height: normal; }
+.ide-actions { margin-top: 4.8px; }
+/* A checkbox row inside a .field (Settings → GitHub, IDE connection) is a .check like every other one. ".field label"
+   made it a bold block, so the box sat on the text's baseline, lower than the words, instead of on their first line. */
+.field label.check { display: flex; font-weight: inherit; font-size: inherit; margin-bottom: 0; }
+.field label.check.gh-check { margin: 2.4px 0 6.4px; }
 .ide-dot { width: var(--odd-7); height: var(--odd-7); border-radius: 50%; background: var(--faint); flex: none; }
 .ide-dot.on { background: var(--ok); }
 .ide-name { font-weight: 600; }

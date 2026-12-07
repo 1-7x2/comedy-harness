@@ -79,6 +79,7 @@ test('a path-scoped rule arrives with the first tool result that touches a match
   const ws = path.join(tmp, 'scoped');
   write(path.join(ws, '.comedy', 'rules', 'css.md'), '---\npaths: ["**/*.css"]\n---\nCSS: no !important.');
   write(path.join(ws, 'site', 'a.css'), 'a{}');
+  s.setWorkspaceTrust(ws, 'session');
   const first = s.finishToolOutput('read_file', { path: 'site/a.css' }, 'body', ws, 'scoped-chat');
   assert.match(first, /CSS: no !important/);
   assert.doesNotMatch(s.finishToolOutput('read_file', { path: 'site/a.css' }, 'body', ws, 'scoped-chat'), /CSS:/, 'only once per chat');

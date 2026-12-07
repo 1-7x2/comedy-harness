@@ -173,4 +173,8 @@ The picture comes back to you. Look at it before you answer, and ask:
 - Anything cut off at an edge, in the wrong order (an ear in front of a face), or floating with no contact shadow?
 - Do the eyes look at the same place?
 
-Fix the biggest problem and make it again; one or two rounds is normal. Then tell the user in a line what you made and where it is.
+Fix the biggest problem and make it again; one or two rounds is normal. Save tries in your scratchpad (`path: "scratchpad/robin-1.png"`) and only the finished picture where the user will find it. Then tell the user in a line what you made and where it is.
+
+## 11. Still wrong after two rounds: switch how you draw it
+
+Say so in one line, then switch. SVG gradients, blends, filters or masks that do not render (one flat colour, no glow): an `html` page with layered CSS gradients, `box-shadow` and `filter: blur()`, inline SVG only for the shape. Exact shapes, logos, line art: SVG paths. A scene that keeps breaking: build it in parts and check each.

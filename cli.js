@@ -16,9 +16,17 @@ import { rtkStatus } from './lib/rtk.js';
 import { codegraphStatus, codegraphIndex } from './lib/codegraph.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS } from './public/extra-tools.js';
 import { runDoctor, writeClipboard } from './lib/desktoptools.js';
+import { studioSlashParse, runStudioSlash, studioPendingAnswer, OFFICE_KINDS } from './lib/clistudio.js';
 import { probeGhCli, ghSetupRequiredError } from './lib/github.js';
 import { discoverEnvironments, testEnvironment } from './lib/environments.js';
 import { offlineLines, WORKS_OFFLINE } from './public/offline.js';
+import { parseShellEscape, shellContextNote } from './public/shellescape.js';
+import { createNetRetry, waitForNet, resumeMessages, joinResumed, isNetworkError } from './public/netretry.js';
+import { steerNote, hasSteer, injectedPrefix, parseDelivery } from './public/steering.js';
+import { isLocalProvider } from './lib/localengines.js';
+import { buildHandoffDraft } from './public/handoff.js';
+import { exportHtml } from './lib/exporthtml.js';
+import { writeCiWorkflow } from './lib/forge.js';
 import * as gitx from './lib/git.js';
 import { fileURLToPath as toPath } from 'node:url';
 import fs from 'node:fs';
@@ -53,7 +61,7 @@ import {
 } from './lib/cli-ui.js';
 
 const rawArgs = process.argv.slice(2);
-const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'update', 'upgrade', 'acp', 'setup-ide', 'models']);
+const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'migrate', 'trust']);
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
@@ -80,10 +88,11 @@ else {
 const srv = await import('./server.js');
 await srv.ready;
 // Hidden plugins (wordplay decoder, joke sense): the same ones every model in the app gets.
-const { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, weakModel, brainRule, bugSweepNote } = await import('./public/plugins/index.js');
+const { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, weakModel, brainRule, bugSweepNote, JOKE_GUIDE } = await import('./public/plugins/index.js');
 const { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, hasReport, reportFacts, reportText, missingFromReport } = await import('./public/report.js');
 const { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine } = await import('./public/lookup.js');
-const { LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } = await import('./public/textrules.js');
+const { SCRATCH_RULE, SCRATCH_RULE_LEAN, mapScratch } = await import('./public/scratchpad.js');
+const { SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } = await import('./public/textrules.js');
 const { shipState } = await import('./lib/ship.js');
 const { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, parseLooseJson, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName } = await import('./public/toolrepair.js');
 const { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN } = await import('./public/integrity.js');
@@ -94,19 +103,26 @@ const { isStaticServer, previewNote, previewRule, previewForFileUrl } = await im
 const { asksAbout, abilityNote } = await import('./public/abilities.js');
 const { intentText } = await import('./public/plugins/intents.js'); // what a message asks for, in any language
 const { aiLanguageLine } = await import('./public/i18n.js'); // Settings → Language
-const { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, anthropicCache, isCacheError, stripCache, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
+const { parseArgs, toAnthropic, toResponses, toOpenAI, toGemini, resolveWire, effortParams, isEffortError, fitThinking, anthropicCache, applyPromptCache, isCacheError, stripCache, createCacheWarmer, buildCacheWarmPayload, AUDIO_EXT, audioFormat, audioMime, buildAttachmentParts, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
+const { isVirtualModel, routeTurn, createTurnRouter, formatRoutedLabel } = await import('./lib/router.js');
+const { extractText } = await import('./lib/extract.js');
 const { matchRule } = await import('./public/permrules.js');
-const { vetMemory, REMEMBER_TOOL_DESCRIPTION } = await import('./public/memory.js');
+const { vetMemory, REMEMBER_TOOL_DESCRIPTION, selectMemoriesForPrompt, formatMemoriesPrompt, topicForMemory } = await import('./public/memory.js');
+const { ensureIds, pathTo, appendMessage, branchFrom, listBranches, switchTo, summarizeBranch, formatBranchSummaryNote, formatTreePicker } = await import('./public/sessiontree.js');
+const { traceFetch, formatTelemetryWaterfall, flushTraceRecorders } = await import('./lib/telemetry.js');
 const { recallChats, SEARCH_CHATS_DESCRIPTION } = await import('./public/textrules.js');
 const { studioToolDefs, STUDIO_READ } = await import('./public/studio.js');
 const { NOTE_TOOL_DEFS, NOTE_READ } = await import('./public/notes.js');
 const { projectNotesBrief, projectNotesLog } = await import('./lib/projectnotes.js'); // the project's notes in Obsidian, as in the app
 const { userRules, plainFacts, logEntry, replyGist, loggable } = await import('./public/projectnotes.js');
 let cliTurnLogs = []; // this message's tool logs (a Stop hook can send the agent back for another run): the project log entry
-const { estimateTokens, resultBudget, fitText, planCompaction, stepCrumbs, SUMMARY_PROMPT, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, usageLine, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, tokensShort } = await import('./public/context.js');
+const { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, tokensShort } = await import('./public/context.js');
+const { discoverModes, modeFor, modeAllowsTool } = await import('./lib/modes.js'); // custom modes (.comedy/modes/*.md)
+const { spendStatus, spendLine } = await import('./public/spendcap.js'); // per-chat / daily spend caps
 // This run's tokens (every model call, helpers' included) and the rolling summary of what was compacted.
-const cliUsage = { total: null };
+const cliUsage = { total: null, byModel: {} };
 let cliSummary = '';
+let cliLastRouted = null;
 
 // Ollama's context window, sized to the prompt (see ollamaCtx in app.js): Ollama silently cuts the start of a
 // prompt that does not fit, and that is where the instructions and tools are. How far it may grow is what this PC
@@ -147,7 +163,8 @@ function parseFlags(argv) {
     if (a === '--mode' && next) opts.mode = argv[++i];
     else if (a === '--perm' && next) opts.perm = argv[++i];
     else if (a === '--model' && next) opts.model = argv[++i];
-    else if ((a === '--dir' || a === '-C') && next) { const d = argv[++i]; opts.dir = /^ssh:\/\//i.test(d) ? d : path.resolve(d); } // ssh://user@host/path: an SSH project
+    else if (a === '--attach' && next) (opts.attach ||= []).push(argv[++i]);
+    else if ((a === '--dir' || a === '-C') && next) { const d = argv[++i]; opts.dir = /^(?:ssh|wsl|docker|devcontainer):\/\//i.test(d) ? d : path.resolve(d); } // ssh/wsl/docker/devcontainer URLs keep their scheme
     else if (a === '--yes' || a === '-y') opts.yes = true;
     else if ((a === '--max-turns' || a === '--max-steps') && next) opts.maxTurns = Math.max(1, Math.min(200, parseInt(argv[++i], 10) || 25));
     else if (a === '--effort' && next) opts.effort = String(argv[++i]).toLowerCase().replace(/^auto$/, 'on');
@@ -158,7 +175,12 @@ function parseFlags(argv) {
     else if ((a === '--resume' || a === '-r') && next && !next.startsWith('-')) opts.resume = argv[++i];
     else if (a === '--resume' || a === '-r') opts.resume = 'pick';
     else if (a === '--no-save') opts.noSave = true;
-    else if (a === '--dry-run' || a === '--uninstall' || a === '--doctor') opts[a.slice(2).replace(/-(\w)/g, (_, c) => c.toUpperCase())] = true; // comedy setup-ide
+    else if (a === '--dry-run' || a === '--uninstall' || a === '--doctor') opts[a.slice(2).replace(/-(\w)/g, (_, c) => c.toUpperCase())] = true; // comedy setup-ide / ci-init
+    else if (a === '--force') opts.force = true; // comedy ci-init
+    else if (a === '--out' && next) opts.out = String(argv[++i]); // comedy ci-init
+    else if (a === '--trigger' && next) opts.trigger = String(argv[++i]); // comedy ci-init
+    else if (a === '--from' && next) opts.from = String(argv[++i]).toLowerCase(); // comedy migrate: one source only
+    else if (a === '--home' && next) opts.home = path.resolve(argv[++i]); // comedy migrate: a fixture home (tests)
     else if (a === '--ablate') opts.ablate = true;
     else if (a === '--title' && next) opts.title = String(argv[++i]).slice(0, 120);
     else if (a === '--automation' && next) opts.automation = String(argv[++i]).slice(0, 80); // run by the server's scheduler
@@ -168,6 +190,7 @@ function parseFlags(argv) {
     else if ((a === '--disallowedTools' || a === '--disallowed-tools') && next) (opts.rules ||= []).push(...String(argv[++i]).split(/[,\s]+/).filter(Boolean).map((t) => `deny ${t}`));
     else if (a === '--fallback-model' && next) opts.fallback = String(argv[++i]).split(',').map((x) => x.trim()).filter(Boolean);
     else if (a === '--max-budget-usd' && next) opts.budget = Math.max(0, Number(argv[++i]) || 0);
+    else if (a === '--archived') opts.archived = true; // comedy sessions --archived: the archived chats
     else if (a === '--json-schema' && next) opts.jsonSchema = String(argv[++i]);
     else if (a === '--advisor' && next) opts.advisor = String(argv[++i]);
     else if (a === '--fast') opts.fast = true;
@@ -182,6 +205,9 @@ function parseFlags(argv) {
     else if (a === '--bare') opts.profile = 'bare';
     else if (a === '--safe-mode') opts.profile = 'safe';
     else if (a === '--restricted') opts.profile = 'restricted';
+    else if (a === '--trust') opts.trust = 'trusted';
+    else if (a.startsWith('--trust=')) opts.trust = a.slice('--trust='.length).toLowerCase() === 'session' ? 'session' : 'trusted';
+    else if (a === '--sha256' && next) opts.sha256 = String(argv[++i]).trim();
     else if (a === '--help' || a === '-h') opts.help = true;
     else if (a === '--version' || a === '-v') opts.version = true;
     else if (a === '-') opts.stdin = true; // read the prompt from what is piped in
@@ -201,6 +227,119 @@ function useJsonOutput(format) {
   console.log = (...a) => process.stderr.write(`${a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')}\n`);
 }
 const emit = (ev) => { if (JSON_MODE === 'stream-json') realStdout(`${JSON.stringify(ev)}\n`); };
+
+// Bidirectional ACP bridge (Step 27): when launched under `comedy acp` and the IDE offers
+// `fs/read_text_file`, `fs/write_text_file`, or `terminal/*`, route those operations through the IDE.
+const initAcpCaps = new Set(String(process.env.COMEDY_ACP_CAPS || '').split(',').map((x) => x.trim()).filter(Boolean));
+const acpCaps = { fsRead: initAcpCaps.has('fs_read'), fsWrite: initAcpCaps.has('fs_write'), terminal: initAcpCaps.has('terminal') };
+const acpPending = new Map();
+let acpReqSeq = 0;
+function acpHostCall(op, params, signal) {
+  if (JSON_MODE !== 'stream-json') return Promise.reject(new Error('ACP bridge unavailable'));
+  const id = `acp_${++acpReqSeq}_${Date.now().toString(36)}`;
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      if (!acpPending.has(id)) return;
+      acpPending.delete(id);
+      emit({ type: 'acp_cancel', id });
+      reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+    };
+    if (signal?.aborted) { reject(Object.assign(new Error('Aborted'), { name: 'AbortError' })); return; }
+    signal?.addEventListener('abort', onAbort, { once: true });
+    acpPending.set(id, {
+      resolve: (v) => { signal?.removeEventListener('abort', onAbort); resolve(v); },
+      reject: (e) => { signal?.removeEventListener('abort', onAbort); reject(e); },
+    });
+    emit({ type: 'acp_request', id, op, params });
+  });
+}
+function acpToolFn(name) {
+  if (JSON_MODE !== 'stream-json') return null;
+  const isLocalWs = (ws) => !/^(?:ssh|wsl|docker|devcontainer):\/\//i.test(String(ws || '').trim());
+  const absOf = (ws, p) => srv.resolveIn(ws, p);
+  if (name === 'read_file' && acpCaps.fsRead) {
+    return async (args, ws, ctx) => {
+      if (!isLocalWs(ws)) return srv.toolFor(name)(args, ws, ctx);
+      const file = absOf(ws, args?.path);
+      const ext = path.extname(file).toLowerCase();
+      if (['.pdf', '.docx', '.xlsx', '.pptx', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.ipynb'].includes(ext)) return srv.tools.read_file(args, ws, ctx);
+      try {
+        const res = await acpHostCall('fs_read', { path: file, ...(args?.offset ? { line: Number(args.offset) } : {}), ...(args?.limit ? { limit: Number(args.limit) } : {}) }, ctx?.signal);
+        const content = String(res?.content ?? '');
+        srv.observe?.(ctx?.sessionId, file, content);
+        const start = Math.max(1, Number(args?.offset) || 1);
+        const lines = content.split(/\r?\n/);
+        return lines.map((l, i) => `${String(start + i).padStart(5)}  ${l.length > 2000 ? `${l.slice(0, 2000)} …[line cut at 2000 characters]` : l}`).join('\n');
+      } catch (e) {
+        if (e?.name === 'AbortError') throw e;
+        return srv.tools.read_file(args, ws, ctx);
+      }
+    };
+  }
+  if (name === 'write_file' && acpCaps.fsWrite) {
+    return async (args, ws, ctx) => {
+      if (!isLocalWs(ws)) return srv.toolFor(name)(args, ws, ctx);
+      const file = absOf(ws, args?.path);
+      const content = String(args?.content ?? '');
+      const existed = fs.existsSync(file);
+      let before = '';
+      if (existed) { try { before = fs.readFileSync(file, 'utf8'); } catch {} }
+      if (existed) {
+        const why = srv.changeProblem?.({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'write', existed, before, after: content });
+        if (why) throw new Error(why);
+      }
+      await srv.beforeChange?.(ctx, file);
+      await acpHostCall('fs_write', { path: file, content }, ctx?.signal);
+      await srv.afterChange?.(ctx, file);
+      srv.observe?.(ctx?.sessionId, file, content);
+      if (!existed) srv.markCreated?.(ctx?.sessionId, file);
+      return `${existed ? 'Overwrote' : 'Created'} ${file} via IDE (${Buffer.byteLength(content)} bytes, ${content.split(/\r?\n/).length} lines)`;
+    };
+  }
+  if ((name === 'edit_file' || name === 'multi_edit') && acpCaps.fsRead && acpCaps.fsWrite) {
+    return async (args, ws, ctx) => {
+      if (!isLocalWs(ws)) return srv.toolFor(name)(args, ws, ctx);
+      const file = absOf(ws, args?.path);
+      const rd = await acpHostCall('fs_read', { path: file }, ctx?.signal);
+      const before = String(rd?.content ?? '');
+      let next = before;
+      let count = 0;
+      let line = 1;
+      if (name === 'edit_file') {
+        const planned = srv.planEdit(before, args, path.basename(file));
+        next = planned.next; count = planned.count; line = planned.line;
+      } else {
+        const edits = Array.isArray(args?.edits) ? args.edits : [];
+        if (!edits.length) throw new Error('edits array is required');
+        for (let i = 0; i < edits.length; i++) {
+          const planned = srv.planEdit(next, edits[i] || {}, path.basename(file));
+          next = planned.next; count += planned.count; line = planned.line;
+        }
+      }
+      const why = srv.changeProblem?.({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'edit', existed: true, before, after: next });
+      if (why) throw new Error(why);
+      await srv.beforeChange?.(ctx, file);
+      await acpHostCall('fs_write', { path: file, content: next }, ctx?.signal);
+      await srv.afterChange?.(ctx, file);
+      srv.observe?.(ctx?.sessionId, file, next);
+      return `Edited ${file} via IDE: ${count} change${count === 1 ? '' : 's'} (around line ${line}).`;
+    };
+  }
+  if (name === 'run_command' && acpCaps.terminal) {
+    return async (args, ws, ctx) => {
+      if (!isLocalWs(ws)) return srv.toolFor(name)(args, ws, ctx);
+      const command = String(args?.command || '').trim();
+      if (!command) throw new Error('command is required');
+      const cwd = args?.cwd ? absOf(ws, args.cwd) : absOf(ws, '.');
+      const timeout = Math.min(Math.max(Number(args?.timeout_seconds || args?.timeout) || 120, 1), 600) * 1000;
+      const res = await acpHostCall('terminal_run', { command, cwd, timeout }, ctx?.signal);
+      const out = String(res?.output || '').trim() || '(no output)';
+      const code = res?.timedOut ? 'timeout' : (res?.exitCode ?? 0);
+      return `${out}\n[exit code ${code}]`;
+    };
+  }
+  return null;
+}
 
 function showHelp() {
   console.log(renderHelp(srv.APP_VERSION));
@@ -229,8 +368,9 @@ const CLI_TOOL_DEFS = [
   { name: 'detect_palette', description: 'The color palette of an image file: main colors as hex codes with their share', parameters: { type: 'object', properties: { path: { type: 'string' }, count: { type: 'integer' }, method: { type: 'string', enum: ['auto', 'dominant', 'exact'] } }, required: ['path'] } },
   { name: 'run_e2e', description: "Run the project's end-to-end tests: plain-language specs in .comedy/tests/<name>.test.md, each step a line like - open /login, - type \"ada@example.com\" into \"Email\", - click \"Sign in\", - see \"Welcome\", - not see \"Error\", - url contains /home, - press Enter, - select \"Red\" in \"Colour\", - check \"I agree\", - wait for \"Done\", - screenshot, - js <expression that must be true>. Header lines: base: http://localhost:PORT, allow: hosts the page may reach (only this PC by default), viewport: 390x844; ## Name starts another test. They run in a headless Chrome or Edge with a throwaway profile; a failed step gives the reason and a screenshot. Start the dev server first (manage_task).", parameters: { type: 'object', properties: { spec: { type: 'string', description: 'One spec (its name, or its file); default: all' }, base: { type: 'string', description: 'Where relative addresses go, when the spec has no base:' }, headed: { type: 'boolean', description: 'Show the browser window' } } } },
   { name: 'run_code', description: "Code mode: JavaScript that does many steps in one go by calling tools; big results stay in the code and only what you console.log or return comes back to you. The app's tools: `await tools.read_file({ path })` (also list_dir, search_files, write_file, edit_file, multi_edit, apply_patch, run_command, lsp, web_search, web_fetch, look_at_image, github_prs…; they return text). Every MCP and REA tool: `await servers.<server>.<tool>(input)` (JSON answers come back as objects to filter). Find tools without loading them all: `await listServers()`, `await searchTools('spreadsheet', 'name' | 'description' | 'full')`, `await describeTool(name)`, or `await fs.ls('servers/<server>')` and `await fs.read('servers/<server>/<tool>.js')`. Keep files between runs in workspace/ (`fs.write`, `fs.read`, `fs.readJson`, `fs.ls`), small values with `store(key, value)` / `load(key)`, and reusable functions with `saveSkill(name, code, description)` then `const m = await importSkill(name)`. A call that needs the user's OK fails inside code (call that tool directly), but MCP tools the code names are asked once for the whole run. No file, network or program access except through these. The last expression (or what code with await returns) is the result; names stay between runs in this chat; reset: true starts fresh. private: true shows emails, phone and card numbers to you as tokens like [EMAIL_1] (pass a token to a tool as it is). workflow: run a saved workflow (.comedy/workflows/<name>.js) with input; workflow 'list' lists them.", parameters: { type: 'object', properties: { code: { type: 'string', description: 'JavaScript to run' }, workflow: { type: 'string', description: 'A saved workflow to run instead of code ("list" lists them)' }, input: { type: 'object', description: 'The workflow\'s input (it sees it as input)' }, timeout: { type: 'number', description: 'Seconds before it is stopped (default 60, at most 300)' }, private: { type: 'boolean', description: 'Hide personal data (emails, phone and card numbers) from you as tokens' }, reset: { type: 'boolean', description: 'Forget the variables of earlier runs' } } } },
-  { name: 'lsp', description: "Code intelligence from a language server (TypeScript, JavaScript, Python): action diagnostics (the file's errors and warnings), definition (where a name is defined), references (every place it is used), hover (its type and docs), symbols (a file's outline, or query for a project-wide search), rename_preview (every place a rename would change; you then make the edits). Point at the name with symbol, or with line and column.", parameters: { type: 'object', properties: { action: { type: 'string', enum: ['diagnostics', 'definition', 'references', 'hover', 'symbols', 'rename_preview'] }, path: { type: 'string', description: 'The file' }, symbol: { type: 'string', description: 'The name to look up (its first place in the file)' }, line: { type: 'number' }, column: { type: 'number' }, query: { type: 'string', description: 'symbols without path: search the project' }, new_name: { type: 'string', description: 'rename_preview: the new name' } }, required: ['action'] } },
-  { name: 'search_files', description: 'Search code/files by regex', parameters: { type: 'object', properties: { pattern: { type: 'string' }, path: { type: 'string' }, glob: { type: 'string' } }, required: ['pattern'] } },
+  { name: 'lsp', description: "Code intelligence from a language server (TypeScript/JavaScript, Python, Rust, Go, C/C++, C#, Java, HTML, CSS, JSON, and any set up in Settings, when its server is on this PC): action diagnostics (the file's errors and warnings), definition (where a name is defined), references (every place it is used), hover (its type and docs), symbols (a file's outline, or query for a project-wide search), rename_preview (every place a rename would change; you then make the edits). Point at the name with symbol, or with line and column.", parameters: { type: 'object', properties: { action: { type: 'string', enum: ['diagnostics', 'definition', 'references', 'hover', 'symbols', 'rename_preview'] }, path: { type: 'string', description: 'The file' }, symbol: { type: 'string', description: 'The name to look up (its first place in the file)' }, line: { type: 'number' }, column: { type: 'number' }, query: { type: 'string', description: 'symbols without path: search the project' }, new_name: { type: 'string', description: 'rename_preview: the new name' } }, required: ['action'] } },
+  { name: 'search_files', description: 'Search code/files by regex. mode "ast": a code-shaped pattern ($NAME one node, $$$ any number), like console.log($$$), matched structurally', parameters: { type: 'object', properties: { pattern: { type: 'string' }, path: { type: 'string' }, glob: { type: 'string' }, mode: { type: 'string', enum: ['regex', 'ast'] }, lang: { type: 'string' } }, required: ['pattern'] } },
+  { name: 'repo_map', description: 'A map of a project you have not seen: its most-used source files with the functions, classes and types each defines and their line numbers. focus: words of the task; path: one subfolder', parameters: { type: 'object', properties: { path: { type: 'string' }, focus: { type: 'string' }, budget: { type: 'integer' } } } },
   { name: 'batch_tools', description: 'Run read-only tools in parallel', parameters: { type: 'object', properties: { calls: { type: 'array', items: { type: 'object' } } }, required: ['calls'] } },
   { name: 'schedule_task', description: 'Schedule an automation: a prompt Comedy Harness runs by itself, in a fresh chat with no one watching (anything that needs approval is answered no).', parameters: { type: 'object', properties: { name: { type: 'string' }, prompt: { type: 'string' }, every: { type: 'string', description: 'Minutes (15, 30, 60, 360), daily, once, or cron' }, time: { type: 'string', description: 'HH:MM when every=daily' }, cron: { type: 'string', description: 'every=cron: 5 fields, minute hour day month weekday, like "0 9 * * MON-FRI"' }, at: { type: 'string', description: 'every=once: the date and time, like 2026-12-01T09:00' } }, required: ['name', 'prompt'] } },
   { name: 'run_command', description: 'Run a shell command in the working folder (PowerShell on Windows unless shell says otherwise)', parameters: { type: 'object', properties: { command: { type: 'string' }, timeout_seconds: { type: 'integer', description: 'Default 120, max 600' }, shell: { type: 'string', enum: ['powershell', 'bash', 'cmd', 'wsl'], description: 'Leave out for the default. bash = Git Bash, wsl = Linux (when installed)' } }, required: ['command'] } },
@@ -274,10 +414,10 @@ const CLI_TOOL_DEFS = [
   ...EXTRA_TOOL_DEFS.filter((t) => !['cron_create', 'cron_list', 'cron_delete', 'list_agents', 'enter_plan_mode', 'exit_plan_mode'].includes(t.name)),
 ];
 
-const CLI_READ_ONLY = new Set(['lsp', 'list_dir', 'read_file', 'search_files', 'batch_tools', 'web_search', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'read_image_text', 'detect_palette', 'search_chats', 'todo_write', 'ask_user', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS]);
+const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'batch_tools', 'web_search', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'read_image_text', 'detect_palette', 'search_chats', 'todo_write', 'ask_user', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS]);
 // What only touches Comedy Harness itself (the task list, a question, a memory): never asked about.
 const CLI_HARNESS = new Set(['todo_write', 'ask_user', 'remember', 'search_chats', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification']);
-const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'batch_tools', 'web_search', 'web_fetch', 'find_guide']); // may start together (they only read)
+const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'batch_tools', 'web_search', 'web_fetch', 'find_guide']); // may start together (they only read)
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
 const CLI_CORE = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'run_e2e', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'todo_write', 'ask_user', 'delegate_task']);
@@ -350,6 +490,23 @@ async function loadCliRea() {
     return r.tools.length;
   } catch { return 0; }
 }
+// Server extensions (Step 31, lib/extensions.js): their registered tools join CLI_TOOL_DEFS and go through serverApproval (ask unless Turbo).
+const CLI_EXT_TOOLS = new Map(); // tool name -> { extension, readOnly }
+const cliSteerQueue = []; // mid-turn steering messages injected via stream-json control:steer, or /steer and /inject while a turn runs
+const cliInjected = []; // /inject while nothing runs: context in front of the next message (public/steering.js)
+async function loadCliExtensions(workspace) {
+  try {
+    for (let i = CLI_TOOL_DEFS.length - 1; i >= 0; i--) if (CLI_EXT_TOOLS.has(CLI_TOOL_DEFS[i].name)) CLI_TOOL_DEFS.splice(i, 1);
+    CLI_EXT_TOOLS.clear();
+    const extTools = await srv.extensions.getTools(workspace);
+    for (const t of extTools) {
+      if (CLI_TOOL_DEFS.some((x) => x.name === t.name)) continue;
+      CLI_TOOL_DEFS.push({ name: t.name, description: t.description, parameters: t.parameters });
+      CLI_EXT_TOOLS.set(t.name, { extension: t.extension, readOnly: !!t.readOnly });
+    }
+    return extTools.length;
+  } catch { return 0; }
+}
 // The tools each mode may use: chat only reads the web; plan reads (and REA's look-only tools); the agent modes get all.
 const cliHasVault = (ws) => !!(srv.settings.obsidianVault || (srv.settings.projects || []).some((p) => p.vault && ws && path.resolve(ws).toLowerCase().startsWith(path.resolve(p.path).toLowerCase())));
 // --bare / --safe-mode / --restricted (set once at start).
@@ -365,10 +522,15 @@ const cliHooks = async (...a) => {
   if (CLI_HOOK_EVENTS && r?.ran) emit({ type: 'hook', event: a[0], decision: r.decision || '', reason: r.reason || '', notes: r.context?.length || 0, errors: r.errors || [] });
   return r;
 };
+// The chat and folder of the turn running now, for the hooks fired outside it (compaction, an MCP server's question,
+// a notification): the same events, with the same fields, as the app fires (public/app.js runHooksFor).
+let cliHookCtx = { sessionId: 'cli', workspace: '' };
+const cliHookBg = (event, input = {}) => cliHooks(event, { session_id: cliHookCtx.sessionId, ...input }, cliHookCtx.workspace).catch(() => null);
 const cliModeTools = (mode, ws, { helper = false } = {}) => {
-  const usable = profileTools(CLI_TOOL_DEFS).filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact'].includes(t.name)));
+  const custom = modeFor(ws, mode); // a custom mode's tools allow-list (lib/modes.js); built-in modes: null
+  const usable = profileTools(CLI_TOOL_DEFS).filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)));
   return mode === 'chat' ? usable.filter((t) => ['web_search', 'web_fetch', 'web_interact', 'search_chats', 'remember', 'roll_dice', 'flip_coin', 'calculate'].includes(t.name))
-    : mode === 'plan' ? usable.filter((t) => CLI_READ_ONLY.has(t.name) || t.name === 'web_interact' || (t.name.startsWith('rea_') && !CLI_REA_RISKY.has(t.name)) || CLI_MCP.get(t.name)?.readOnly)
+    : mode === 'plan' ? usable.filter((t) => CLI_READ_ONLY.has(t.name) || t.name === 'web_interact' || (t.name.startsWith('rea_') && !CLI_REA_RISKY.has(t.name)) || CLI_MCP.get(t.name)?.readOnly || CLI_EXT_TOOLS.get(t.name)?.readOnly)
       : usable;
 };
 const CLI_REA_NOTE = '[REA means Reverse Engineer Anything: the reverse-engineering toolkit built into Comedy Harness (its tools are rea_*, found with find_tool, and its guide is reverse-engineer-anything).]';
@@ -403,8 +565,50 @@ function modelFromRef(ref) {
   if (!r) return null;
   const idx = r.indexOf(':');
   const prov = idx > 0 ? r.slice(0, idx) : '';
-  if (prov === 'ollama' || srv.PROVIDER_MAP[prov]) return r.slice(idx + 1) ? { provider: prov, name: r.slice(idx + 1) } : null;
+  if (prov === 'router') return { provider: 'router', name: r.slice(idx + 1) || 'auto', virtual: true };
+  if (prov === 'ollama' || prov === 'virtual' || srv.PROVIDER_MAP[prov] || srv.extensions.getProviderSync(prov)) return r.slice(idx + 1) ? { provider: prov, name: r.slice(idx + 1) } : null;
   return { provider: 'ollama', name: r };
+}
+let cliCandidateCache = null;
+async function cliPhysicalCandidates(force = false) {
+  if (cliCandidateCache && !force && Date.now() - cliCandidateCache.at < 30000) return cliCandidateCache.list;
+  const list = [];
+  try {
+    const r = await traceFetch(`${srv.settings.ollamaUrl.replace(/\/$/, '')}/api/tags`, { signal: AbortSignal.timeout(2000) });
+    if (r.ok) {
+      const j = await r.json();
+      for (const x of j.models || []) {
+        if (!x?.name) continue;
+        list.push({ provider: 'ollama', name: x.name, ctx: x.details?.context_length || 32768, caps: x.capabilities || ['completion', 'tools'] });
+      }
+    }
+  } catch { /* ollama offline */ }
+  for (const [id, p] of Object.entries(srv.PROVIDER_MAP)) {
+    const hasKey = !!(srv.settings.apiKeys?.[id] || (p.keyOptional && srv.settings.providerUrls?.[id]));
+    if (!hasKey) continue;
+    const seen = new Set();
+    for (const extraId of srv.settings.extraModels?.[id] || []) {
+      if (!extraId || seen.has(extraId)) continue;
+      seen.add(extraId);
+      list.push({ provider: id, name: extraId, wire: p.wire, ctx: 128000, caps: ['completion', 'tools'] });
+    }
+    for (const m of p.models || []) {
+      if (!m?.id || seen.has(m.id)) continue;
+      seen.add(m.id);
+      list.push({
+        provider: id, name: m.id, wire: p.wire, ctx: m.ctx || 128000, vision: !!m.vision,
+        caps: ['completion', ...(m.tools === false ? [] : ['tools']), ...(m.think ? ['thinking'] : []), ...(m.vision ? ['vision'] : [])],
+      });
+    }
+  }
+  cliCandidateCache = { at: Date.now(), list };
+  return list;
+}
+async function cliResolvePhysical(m, { text = '', attachments = [], mode = 'agent', online = true } = {}) {
+  if (!isVirtualModel(m)) return m;
+  const candidates = await cliPhysicalCandidates();
+  const routed = routeTurn({ virtualModel: m, text, attachments, mode, candidates, online, settings: srv.settings });
+  return routed?.model || candidates[0] || null;
 }
 async function getAvailableCliModel(overrideRef) {
   const picked = modelFromRef(overrideRef);
@@ -413,7 +617,7 @@ async function getAvailableCliModel(overrideRef) {
   for (const ref of [srv.settings.lastModel, srv.settings.defaultModel]) if (ref?.provider && ref?.name) return ref;
   // Check Ollama first, then first configured cloud provider
   try {
-    const r = await fetch(`${srv.settings.ollamaUrl.replace(/\/$/, '')}/api/tags`, { signal: AbortSignal.timeout(2000) });
+    const r = await traceFetch(`${srv.settings.ollamaUrl.replace(/\/$/, '')}/api/tags`, { signal: AbortSignal.timeout(2000) });
     if (r.ok) {
       const j = await r.json();
       if (j.models?.[0]?.name) return { provider: 'ollama', name: j.models[0].name };
@@ -430,7 +634,7 @@ const cliCaps = new Map();
 async function cliThinks(model) {
   if (!cliCaps.has(model.name)) {
     try {
-      const j = await (await fetch(`${srv.settings.ollamaUrl.replace(/\/$/, '')}/api/show`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: model.name }), signal: AbortSignal.timeout(8000) })).json();
+      const j = await (await traceFetch(`${srv.settings.ollamaUrl.replace(/\/$/, '')}/api/show`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: model.name }), signal: AbortSignal.timeout(8000) })).json();
       cliCaps.set(model.name, j.capabilities || []);
     } catch { cliCaps.set(model.name, []); }
   }
@@ -455,10 +659,31 @@ async function httpError(r) {
 // signal (Ctrl+C) stops it. The wire formats come from public/wire.js, the same code the app uses: Anthropic's tool
 // results go back in one message, the Responses API (Meta) works, the effort setting is sent where the provider
 // takes it, and Anthropic's own models get prompt caching.
-async function callCliModel(model, messages, fullDefs, { signal, onText, onThink } = {}) {
+async function callCliModel(model, messages, fullDefs, { signal, onText, onThink, noCache = false, sessionId = '', turnId = '' } = {}) {
+  if (isVirtualModel(model)) {
+    const phys = await cliResolvePhysical(model, {});
+    if (!phys) throw new Error('No physical model available for router.');
+    model = phys;
+  }
   const toolDefs = compactTools(fullDefs, schemaProfile(model, srv.settings.schemaProfile)); // compact schemas on the wire (public/schema.js)
-  const say = (t) => { if (t && onText) onText(t); };
-  const thinkOut = (t) => { if (t && onThink) onThink(t); };
+  const modelStartMs = Date.now();
+  let firstTokenMs = 0;
+  const markFirst = () => { if (!firstTokenMs) firstTokenMs = Date.now(); };
+  const say = (t) => { if (t) { markFirst(); if (onText) onText(t); } };
+  const thinkOut = (t) => { if (t) { markFirst(); if (onThink) onThink(t); } };
+  const recordModelSpan = (extra = {}) => {
+    const sid = sessionId || CLI_RUN.chatId || '';
+    if (!sid || !srv.telemetry) return;
+    srv.telemetry.recordModelTiming(sid, {
+      turnId,
+      model: model.name,
+      provider: model.provider,
+      startMs: modelStartMs,
+      firstTokenMs,
+      endMs: Date.now(),
+      ...extra,
+    });
+  };
   const effort = cliEffort();
   if (model.provider === 'ollama') {
     // Thinking at Auto: a quick question ("1+1?") is answered without a thinking pass (public/quickask.js), as in the app.
@@ -475,28 +700,43 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
       ...(toolDefs.length ? { tools: toolDefs.map((t) => ({ type: 'function', function: t })) } : {}),
     };
     if (thinks) body.think = quick || effort === 'off' ? false : effort === 'on' ? true : (/gpt-oss/.test(model.name) ? effort : true);
-    const r = await fetch(`${srv.settings.ollamaUrl.replace(/\/$/, '')}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
-    if (!r.ok) { const he = await httpError(r); he.message = `Ollama: ${he.message}`; throw he; }
+    const r = await traceFetch(`${srv.settings.ollamaUrl.replace(/\/$/, '')}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
+    if (!r.ok) { const he = await httpError(r); he.message = `Ollama: ${he.message}`; recordModelSpan({ status: 'error', error: he.message }); throw he; }
     let content = ''; let reasoning = ''; let done = {};
     const calls = [];
     for await (const j of ndjson(r)) {
-      if (j.error) throw new Error(j.error);
+      if (j.error) { recordModelSpan({ status: 'error', error: j.error }); throw new Error(j.error); }
       const msg = j.message || {};
       if (msg.thinking) { reasoning += msg.thinking; thinkOut(msg.thinking); }
       if (msg.content) { content += msg.content; say(msg.content); }
-      for (const tc of msg.tool_calls || []) calls.push(tc);
+      for (const tc of msg.tool_calls || []) { markFirst(); calls.push(tc); }
       if (j.done) done = j;
     }
     const toolCalls = calls.map((tc, idx) => ({ id: tc.id || `cli_${Date.now().toString(36)}_${idx}`, name: tc.function?.name, args: parseArgs(tc.function?.arguments) }));
-    return { content, reasoning, toolCalls, usage: usageFrom('ollama', done) };
+    const usage = usageFrom('ollama', done);
+    recordModelSpan({
+      loadDurationNs: Number(done.load_duration) || 0,
+      promptEvalDurationNs: Number(done.prompt_eval_duration) || 0,
+      evalDurationNs: Number(done.eval_duration) || 0,
+      promptTokens: Number(usage?.prompt) || 0,
+      completionTokens: Number(usage?.completion) || 0,
+      status: 'ok',
+    });
+    return { content, reasoning, toolCalls, usage, stopReason: done.done_reason || '', wire: 'ollama' };
   }
 
   const target = srv.cloudTarget(model.provider);
   if (target.error) throw new Error(target.error);
-  const wire = target.p.wire || 'openai';
+  const wire = resolveWire(model, messages, target.p.wire || 'openai');
+  const cacheOpts = { noCache: !!noCache, sessionId: sessionId || CLI_RUN.chatId || '' };
   const info = target.p.models?.find((x) => x.id === model.name) || {};
-  const post = (sub, payload) => fetch(`${target.base}${sub}`, { method: 'POST', headers: srv.providerHeaders(target.p, target.key), body: JSON.stringify(payload), signal });
-  // Sends with the effort setting; a provider that refuses it (or Anthropic's cache marks, or stream_options) is asked
+  const post = (sub, payload) => {
+    const geminiNative = wire === 'gemini';
+    const base = geminiNative ? target.base.replace(/\/openai\/?$/, '') : target.base;
+    const headers = geminiNative ? { 'content-type': 'application/json', ...(target.key ? { 'x-goog-api-key': target.key } : {}) } : srv.providerHeaders(target.p, target.key);
+    return (target.fetch || traceFetch)(`${base}${sub}`, { method: 'POST', headers, body: JSON.stringify(payload), signal }); // (target.fetch: AWS Bedrock, Vertex AI, a sign-in)
+  };
+  // Sends with the effort setting; a provider that refuses it (or cache marks, or stream_options) is asked
   // again without, and the model is remembered for this run.
   const send = async (sub, payload, extra = {}) => {
     if (!model.noEffort) Object.assign(payload, extra);
@@ -520,9 +760,9 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
     const payload = { model: model.name, max_tokens: info.maxOut || 8192, stream: true, messages: msgs };
     if (system) payload.system = system;
     if (toolDefs.length) payload.tools = toolDefs.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters }));
-    anthropicCache(payload, model);
+    applyPromptCache('anthropic', payload, model, cacheOpts);
     const r = await send('/v1/messages', payload, effortParams('anthropic', model, effort));
-    const blocks = []; let raw = {}; let content = ''; let reasoning = '';
+    const blocks = []; let raw = {}; let content = ''; let reasoning = ''; let stopReason = '';
     for await (const j of sseJson(r)) {
       if (j.type === 'error') throw new Error(j.error?.message || 'API error');
       if (j.type === 'message_start') raw = { ...(j.message?.usage || {}) };
@@ -533,12 +773,17 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
         else if (d.type === 'thinking_delta') { reasoning += d.thinking || ''; thinkOut(d.thinking); if (blocks[j.index]) blocks[j.index].thinking += d.thinking || ''; }
         else if (d.type === 'signature_delta' && blocks[j.index]) blocks[j.index].signature += d.signature || '';
         else if (d.type === 'input_json_delta' && blocks[j.index]) blocks[j.index].json += d.partial_json || '';
-      } else if (j.type === 'message_delta' && j.usage) raw = { ...raw, ...j.usage };
+      } else if (j.type === 'message_delta') {
+        if (j.delta?.stop_reason) stopReason = j.delta.stop_reason;
+        if (j.usage) raw = { ...raw, ...j.usage };
+      }
     }
     const toolCalls = blocks.filter((b) => b?.type === 'tool_use').map((b) => ({ id: b.id, name: b.name, args: parseArgs(b.json) }));
     const thinkingBlocks = [...blocks.filter((b) => b?.type === 'thinking' && b.signature).map((b) => ({ type: 'thinking', thinking: b.thinking, signature: b.signature })),
       ...blocks.filter((b) => b?.type === 'redacted_thinking' && b.data).map((b) => ({ type: 'redacted_thinking', data: b.data }))];
-    return { content, reasoning, toolCalls, usage: usageFrom('anthropic', raw), thinkingBlocks };
+    const usage = usageFrom('anthropic', raw);
+    recordModelSpan({ promptTokens: Number(usage?.prompt) || 0, completionTokens: Number(usage?.completion) || 0, status: 'ok' });
+    return { content, reasoning, toolCalls, usage, thinkingBlocks, stopReason, wire: 'anthropic' };
   }
 
   if (wire === 'responses') {
@@ -546,8 +791,9 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
     const payload = { model: model.name, input, stream: true };
     if (instructions) payload.instructions = instructions;
     if (toolDefs.length) payload.tools = toolDefs.map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: t.parameters }));
+    applyPromptCache('responses', payload, model, cacheOpts);
     const r = await send('/responses', payload, effortParams('responses', model, effort));
-    let content = ''; let reasoning = ''; let usage = null;
+    let content = ''; let reasoning = ''; let usage = null; let stopReason = '';
     const calls = new Map();
     for await (const j of sseJson(r)) {
       switch (j.type) {
@@ -557,23 +803,52 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
           if (j.item?.type === 'function_call') { const c = calls.get(j.item.id) || { args: '' }; calls.set(j.item.id, { id: j.item.call_id || j.item.id, name: j.item.name || c.name, args: j.item.arguments || c.args }); }
           break;
         case 'response.function_call_arguments.delta': { const c = calls.get(j.item_id); if (c) c.args += j.delta || ''; break; }
-        case 'response.completed': case 'response.incomplete': if (j.response?.usage) usage = usageFrom('responses', j.response.usage); break;
+        case 'response.completed': case 'response.incomplete':
+          if (j.response?.usage) usage = usageFrom('responses', j.response.usage);
+          if (j.type === 'response.incomplete' && j.response?.incomplete_details?.reason === 'max_output_tokens') stopReason = 'length';
+          else if (j.response?.status === 'incomplete') stopReason = 'length';
+          break;
         case 'response.failed': case 'error': throw new Error(j.response?.error?.message || j.error?.message || j.message || 'API error');
         default: break;
       }
     }
-    return { content, reasoning, toolCalls: [...calls.values()].filter((c) => c.name).map((c, i) => ({ id: c.id || `cli_${i}`, name: c.name, args: parseArgs(c.args) })), usage };
+    recordModelSpan({ promptTokens: Number(usage?.prompt) || 0, completionTokens: Number(usage?.completion) || 0, status: 'ok' });
+    return { content, reasoning, toolCalls: [...calls.values()].filter((c) => c.name).map((c, i) => ({ id: c.id || `cli_${i}`, name: c.name, args: parseArgs(c.args) })), usage, stopReason, wire: 'responses' };
+  }
+
+  if (wire === 'gemini') {
+    const payload = toGemini(messages, toolDefs);
+    applyPromptCache('gemini', payload, model, cacheOpts);
+    const r = await send(`/models/${encodeURIComponent(model.name)}:streamGenerateContent?alt=sse`, payload, {});
+    let content = ''; let reasoning = ''; let usage = null; let stopReason = '';
+    const toolCalls = [];
+    for await (const j of sseJson(r)) {
+      if (j.error) throw new Error(j.error.message || (typeof j.error === 'string' ? j.error : 'API error'));
+      const cand = j.candidates?.[0];
+      if (cand?.finishReason) stopReason = cand.finishReason === 'MAX_TOKENS' ? 'length' : cand.finishReason;
+      for (const part of cand?.content?.parts || []) {
+        if (part.thought && typeof part.text === 'string') { reasoning += part.text; thinkOut(part.text); }
+        else if (typeof part.text === 'string') { content += part.text; say(part.text); }
+        else if (part.functionCall?.name) toolCalls.push({ id: `cli_gem_${toolCalls.length}`, name: part.functionCall.name, args: part.functionCall.args || {} });
+      }
+      if (j.usageMetadata) usage = usageFrom('gemini', j.usageMetadata);
+    }
+    recordModelSpan({ promptTokens: Number(usage?.prompt) || 0, completionTokens: Number(usage?.completion) || 0, status: 'ok' });
+    return { content, reasoning, toolCalls, usage, stopReason, wire: 'gemini' };
   }
 
   // OpenAI compatible (Chat Completions)
-  const payload = { model: model.name, messages, stream: true, stream_options: { include_usage: true } };
+  const payload = { model: model.name, messages: toOpenAI(messages, model), stream: true, stream_options: { include_usage: true } };
   if (toolDefs.length) payload.tools = toolDefs.map((t) => ({ type: 'function', function: t }));
+  applyPromptCache('openai', payload, model, cacheOpts);
   const r = await send('/chat/completions', payload, effortParams('openai', model, effort));
-  let content = ''; let reasoning = ''; let usage = null;
+  let content = ''; let reasoning = ''; let usage = null; let stopReason = '';
   const calls = [];
   for await (const j of sseJson(r)) {
     if (j.error) throw new Error(j.error.message || (typeof j.error === 'string' ? j.error : 'API error'));
-    const d = j.choices?.[0]?.delta || {};
+    const ch = j.choices?.[0];
+    const d = ch?.delta || {};
+    if (ch?.finish_reason) stopReason = ch.finish_reason;
     for (const f of ['reasoning_content', 'reasoning', 'reasoning_text']) if (typeof d[f] === 'string') { reasoning += d[f]; thinkOut(d[f]); break; }
     if (typeof d.content === 'string') { content += d.content; say(d.content); }
     for (const tc of d.tool_calls || []) {
@@ -585,17 +860,35 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
     }
     if (j.usage) usage = usageFrom('openai', j.usage);
   }
-  return { content, reasoning, toolCalls: calls.filter((c) => c?.name).map((c) => ({ id: c.id, name: c.name, args: parseArgs(c.argsText) })), usage };
+  recordModelSpan({ promptTokens: Number(usage?.prompt) || 0, completionTokens: Number(usage?.completion) || 0, status: 'ok' });
+  return { content, reasoning, toolCalls: calls.filter((c) => c?.name).map((c) => ({ id: c.id, name: c.name, args: parseArgs(c.argsText) })), usage, stopReason, wire: 'openai' };
 }
+
+// Opt-in Prompt Cache Warmer for interactive CLI sessions (settings.cacheWarmer, default off).
+const cliCacheWarmer = createCacheWarmer({
+  isEnabled: () => !!srv.settings.cacheWarmer,
+  onWarm: async (st) => {
+    if (!srv.settings.cacheWarmer || !st?.model || st.model.provider === 'ollama') return;
+    const target = srv.cloudTarget(st.model.provider);
+    if (target.error) return;
+    const req = buildCacheWarmPayload(st.wire, st.model, st.messages, st.tools, { sessionId: st.sessionId });
+    const geminiNative = req.wire === 'gemini';
+    const base = geminiNative ? target.base.replace(/\/openai\/?$/, '') : target.base;
+    const headers = geminiNative ? { 'content-type': 'application/json', ...(target.key ? { 'x-goog-api-key': target.key } : {}) } : srv.providerHeaders(target.p, target.key);
+    const res = await (target.fetch || fetch)(`${base}${req.path}`, { method: 'POST', headers, body: JSON.stringify(req.payload), signal: AbortSignal.timeout(15000) });
+    try { await res.text(); } catch { /* best-effort */ }
+  },
+});
 // A model call that counts toward this run's usage.
 // Model controls for this run: --fallback-model, --max-budget-usd, --include-partial-messages.
-const CLI_RUN = { fallback: [], budget: 0, spent: 0, partial: false, resumeMs: 15 * 60 * 1000 };
+const CLI_RUN = { fallback: [], budget: 0, spent: 0, partial: false, resumeMs: 15 * 60 * 1000, chatId: '', spendWarned: false };
 // What a reply cost: the provider's own figure (OpenRouter), or Settings' modelPricing
-// { "provider:model": { "input": $ per 1M tokens, "output": $ per 1M } }.
+// { "provider:model": { "input": $ per 1M tokens, "output": $ per 1M } }, or the models.dev catalog's price when it is
+// on (server.js pricingFor).
 function replyCost(model, u) {
   if (!u) return 0;
   if (typeof u.cost === 'number') return u.cost;
-  const p = (srv.settings.modelPricing || {})[`${model.provider}:${model.name}`] || (srv.settings.modelPricing || {})[model.name];
+  const p = srv.pricingFor ? srv.pricingFor(model.provider, model.name) : (srv.settings.modelPricing || {})[`${model.provider}:${model.name}`] || (srv.settings.modelPricing || {})[model.name];
   return p ? ((u.prompt || 0) * (Number(p.input) || 0) + (u.completion || 0) * (Number(p.output) || 0)) / 1e6 : 0;
 }
 const pause = (ms, signal) => new Promise((res, rej) => { const t = setTimeout(res, ms); signal?.addEventListener('abort', () => { clearTimeout(t); rej(Object.assign(new Error('Stopped'), { name: 'AbortError' })); }, { once: true }); });
@@ -607,11 +900,27 @@ async function cliModelCall(model, messages, toolDefs, turnUsage, opts = {}) {
     o.onThink = (t) => { emit({ type: 'stream_event', event: { type: 'thinking_delta', text: t } }); k0?.(t); };
   }
   if (CLI_RUN.budget && CLI_RUN.spent >= CLI_RUN.budget) throw new Error(`Stopped: this run reached its budget of $${CLI_RUN.budget} (spent $${CLI_RUN.spent.toFixed(4)}).`);
+  // Spend caps (Settings → Spend caps, public/spendcap.js): pause before the next call when a cap is reached,
+  // like --max-budget-usd. Today's total comes from every chat's saved replies; this run's own spend is added once
+  // (its chat is excluded from the scan, so its saved replies are not counted twice).
+  if (Number(srv.settings.spendCapChat) > 0 || Number(srv.settings.spendCapDaily) > 0) {
+    const caps = spendStatus({ chatSpent: CLI_RUN.spent, dailySpent: CLI_RUN.spent + (await srv.spendToday({ exclude: CLI_RUN.chatId })).total, settings: srv.settings });
+    if (caps.state === 'stop') throw new Error(`Stopped: ${caps.over === 'daily' ? `today's spend cap of $${caps.daily.cap} is reached` : `this chat's spend cap of $${caps.chat.cap} is reached`} (${spendLine(caps)}). Raise the cap in Settings, or use a local model.`);
+    if (caps.state === 'warn' && !CLI_RUN.spendWarned) {
+      CLI_RUN.spendWarned = true;
+      console.log(`${C.warn}(${spendLine(caps)} — the run stops at the cap.)${C.reset}`);
+      emit({ type: 'system', subtype: 'spend_warning', state: caps.state, chat: caps.chat, daily: caps.daily });
+    }
+  }
   let waited = 0; let tries = 0;
   for (;;) {
     try {
       const r = await callCliModel(model, messages, toolDefs, o);
-      if (r.usage) { cliUsage.total = addUsage(cliUsage.total, r.usage); if (turnUsage) turnUsage.total = addUsage(turnUsage.total, r.usage); }
+      if (r.usage) {
+        cliUsage.total = addUsage(cliUsage.total, r.usage);
+        cliUsage.byModel = addModelUsage(cliUsage.byModel, model, r.usage);
+        if (turnUsage) turnUsage.total = addUsage(turnUsage.total, r.usage);
+      }
       CLI_RUN.spent += replyCost(model, r.usage);
       return r;
     } catch (e) {
@@ -626,6 +935,10 @@ async function cliModelCall(model, messages, toolDefs, turnUsage, opts = {}) {
         await pause(ms, o.signal);
         continue;
       }
+      // Context-length overflow belongs to the turn loop's compact-and-retry, not fallback-model switching.
+      if (isContextOverflowError(e)) throw e;
+      // So does a network outage (public/netretry.js): another model would not get through either.
+      if (isNetworkError(e, { local: /^(ollama|lmstudio|llamacpp|vllm|local)/.test(String(model.provider || '')) })) throw e;
       // Any other failure: the next fallback model, if there is one.
       const next = CLI_RUN.fallback.shift();
       if (next) {
@@ -710,8 +1023,11 @@ function cliLive() {
 // ---- rolling compaction for long terminal chats (public/context.js; the app does the same in autoCompact). The
 // oldest turns are summarized by the model (merged with the summary from before), the oldest steps of the task in
 // progress become exact breadcrumbs, and both leave the history; the summary rides along in the system message.
-const cliLimit = (model) => (model.provider === 'ollama' ? cliCap(model)
-  : srv.PROVIDER_MAP[model.provider]?.models?.find((x) => x.id === model.name)?.ctx || 128000);
+const cliLimit = (model) => {
+  const m = isVirtualModel(model) && cliLastRouted?.model ? cliLastRouted.model : model;
+  if (!m) return 128000;
+  return m.provider === 'ollama' ? cliCap(m) : srv.PROVIDER_MAP[m.provider]?.models?.find((x) => x.id === m.name)?.ctx || m.ctx || 128000;
+};
 // Big Brain (public/plugins/bigbrain.js): a small model, or thinking set to Off or Low, gets the thinking aids.
 const cliWeak = (model) => !!model && weakModel({ name: model.name, paramCount: cliLimits.get(model.name)?.params, caps: [] }, srv.settings.think || 'on');
 // "18.2k until auto-compact" after each turn: the same sum cliCompact makes for the next request.
@@ -723,52 +1039,105 @@ function cliCountdown(model, messages) {
 }
 const cliWebOn = () => srv.settings.webSearch !== false && srv.settings.permissions?.internetAccess !== 'off';
 const HARNESS_NOTE = /^(SYSTEM:|Comedy Harness check:)/;
+const cliMsgText = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (p?.type === 'text' ? p.text || '' : `[${p?.type || 'part'}]`)).join('\n') : String(c || ''));
 function cliTurns(list) {
   const turns = [];
   for (const m of list) {
-    if (m.role === 'user') turns.push({ role: 'user', text: String(m.content || '') });
+    if (m.role === 'user') turns.push({ role: 'user', text: cliMsgText(m.content) });
     else if (m.role === 'assistant') turns.push({ role: 'assistant', text: m.content || '', tools: [] });
     else if (m.role === 'tool' && turns.at(-1)?.role === 'assistant') { const meta = toolMeta.get(m) || {}; turns.at(-1).tools.push({ name: meta.name || m.tool_name || 'tool', args: meta.args || {}, content: String(m.content || ''), ok: meta.ok }); }
   }
   return turns;
 }
-async function cliCompact(model, messages, view, toolDefs, turnUsage) {
+async function cliCompact(model, messages, view, toolDefs, turnUsage, { force = false, focus = '', helper = false, summaryRef = null, signal = null } = {}) {
   const limit = cliLimit(model);
   const need = requestNeed(model, view, compactTools(toolDefs, schemaProfile(model, srv.settings.schemaProfile)));
-  cliLastNeed = { need, limit, tools: toolDefs };
-  if (need <= limit * COMPACT_AT) return false;
+  if (!helper) cliLastNeed = { need, limit, tools: toolDefs };
+  if (!force && need <= limit * COMPACT_AT) return false;
   const budget = resultBudget(model, limit);
   const body = messages.slice(1); // [0] is the system message
   const items = body.map((m) => ({
     role: m.role === 'user' ? 'user' : m.role === 'tool' ? 'tool' : 'assistant',
-    harness: m.role === 'user' && HARNESS_NOTE.test(String(m.content || '')),
+    harness: m.role === 'user' && (m.harness || HARNESS_NOTE.test(cliMsgText(m.content))),
     calls: (m.tool_calls || []).map((t) => t.id).filter(Boolean), callId: m.tool_call_id,
-    tokens: estimateTokens(m.role === 'tool' ? String(m.content || '').slice(0, budget) : `${m.content || ''}${JSON.stringify(m.tool_calls || [])}`),
+    tokens: estimateTokens(m.role === 'tool' ? String(m.content || '').slice(0, budget) : m.role === 'user' ? m.content : `${m.content || ''}${JSON.stringify(m.tool_calls || [])}`),
   }));
-  const plan = planCompaction(items, need - limit * COMPACT_TO, { keepSteps: model.provider === 'ollama' ? 3 : 4 });
+  const plan = force
+    ? planOverflowCompaction(items, { keepSteps: model.provider === 'ollama' ? 1 : 2 })
+    : planCompaction(items, need - limit * COMPACT_TO, { keepSteps: model.provider === 'ollama' ? 3 : 4 });
   if (!plan.fold.length) return false;
+  const compactStartMs = Date.now();
   const lastUser = items.map((m, i) => (m.role === 'user' && !m.harness ? i : -1)).filter((i) => i >= 0).at(-1);
   const earlier = plan.fold.filter((i) => i < lastUser).map((i) => body[i]);
   const steps = plan.fold.filter((i) => i > lastUser).map((i) => body[i]);
-  await cliHooks('PreCompact', { trigger: 'auto' }, '').catch(() => {});
-  const compactSpin = createSpinner('Compacting context\u2026', { tty: !!process.stdout.isTTY && !JSON_MODE && isColorEnabled() });
-  let summary = cliSummary; let by = 'model';
+  if (!helper) await cliHookBg('PreCompact', { trigger: force ? 'overflow' : 'auto' });
+  const compactSpin = createSpinner(helper ? 'Compacting helper context\u2026' : 'Compacting context\u2026', { tty: !!process.stdout.isTTY && !JSON_MODE && isColorEnabled() });
+  let summary = summaryRef ? summaryRef.value : cliSummary; let by = 'model';
   if (earlier.length) {
     const turns = cliTurns(earlier);
     const text = transcriptText(turns, summaryBudget(limit));
     let clean = '';
-    try {
-      const r = await cliModelCall(model, [{ role: 'system', content: SUMMARY_PROMPT }, { role: 'user', content: `${summary ? `Summary of what came before (merge it in):\n${summary}\n\n` : ''}The conversation:\n${text}` }], [], turnUsage);
-      clean = cleanSummary(r.content, text.length + summary.length);
-    } catch { /* below: the plain list */ }
+    if (!CLI_PROFILE) {
+      const extComp = await srv.extensions.runCompaction({ messages: earlier, summary, focus, transcript: text }).catch(() => ({ handled: false }));
+      if (extComp?.handled && typeof extComp.summary === 'string' && extComp.summary.trim()) {
+        clean = extComp.summary.trim();
+        by = `extension:${extComp.extension || 'custom'}`;
+      }
+    }
+    if (!clean) {
+      try {
+        const r = await cliModelCall(model, [{ role: 'system', content: summaryPrompt(focus) }, { role: 'user', content: `${summary ? `Summary of what came before (merge it in):\n${summary}\n\n` : ''}The conversation:\n${text}` }], [], turnUsage, { noCache: true, signal });
+        clean = cleanSummary(r.content, text.length + summary.length);
+      } catch { /* below: the plain list */ }
+    }
     if (clean) summary = clean; else { summary = mergeSummary(summary, digestText(turns)); by = 'digest'; }
   }
   if (steps.length) summary = mergeSummary(summary, `Earlier steps of the task in progress (their output was folded to free the context window; they ran as listed):\n${stepCrumbs(cliTurns([{ role: 'assistant', content: '' }, ...steps.filter((m) => m.role === 'tool')])[0].tools).join('\n')}`);
   const gone = new Set(plan.fold.map((i) => body[i]));
   for (let i = messages.length - 1; i >= 1; i--) if (gone.has(messages[i])) messages.splice(i, 1);
-  cliSummary = summary;
+  if (summaryRef) summaryRef.value = summary; else cliSummary = summary;
   compactSpin.stop();
-  console.log(`${C.faint}(Comedy Harness: compacted ${gone.size} older message${gone.size === 1 ? '' : 's'} into a summary to free context, about ${Math.round(need / 1000)}k \u2192 ${Math.round(Math.max(0, need - plan.freed) / 1000)}k of ${Math.round(limit / 1000)}k tokens${by === 'digest' ? '; the model wrote no summary, so it is a plain list' : ''})${C.reset}`);
+  if (CLI_RUN.chatId && srv.telemetry) {
+    srv.telemetry.recordSpan(CLI_RUN.chatId, { name: 'compaction', kind: 'compaction', startMs: compactStartMs, endMs: Date.now(), status: 'ok', attributes: { trigger: force ? 'overflow' : 'auto', folded: gone.size, by } });
+  }
+  console.log(`${C.faint}(Comedy Harness${helper ? ' helper' : ''}: compacted ${gone.size} older message${gone.size === 1 ? '' : 's'} into a summary to free context, about ${Math.round(need / 1000)}k \u2192 ${Math.round(Math.max(0, need - plan.freed) / 1000)}k of ${Math.round(limit / 1000)}k tokens${by === 'digest' ? '; the model wrote no summary, so it is a plain list' : ''})${C.reset}`);
+  if (!helper) cliHookBg('PostCompact', { trigger: force ? 'overflow' : 'auto', summary: String(summary || '').slice(0, 8000) });
+  return true;
+}
+
+// Manual /compact [focus] in the CLI REPL: folds the whole conversation so far into cliSummary without prompt-cache writes.
+async function cliCompactAll(model, messages, focus = '', { signal = null, rec = null } = {}) {
+  const body = messages.slice(1);
+  if (body.length < 2) { console.log(`${C.dim}Not much to compact yet.${C.reset}`); return false; }
+  const phys = await cliResolvePhysical(model, { text: focus, mode: 'chat', online: true });
+  if (!phys) { console.log(`${C.bad}No active model to compact with.${C.reset}`); return false; }
+  await cliHookBg('PreCompact', { trigger: 'manual', ...(focus ? { focus: String(focus).slice(0, 600) } : {}) });
+  const spin = createSpinner('Compacting context\u2026', { tty: !!process.stdout.isTTY && !JSON_MODE && isColorEnabled() });
+  const turns = cliTurns(body);
+  const text = transcriptText(turns, summaryBudget(cliLimit(phys)));
+  let summary = cliSummary; let by = 'model';
+  try {
+    const r = await cliModelCall(phys, [
+      { role: 'system', content: summaryPrompt(focus) },
+      { role: 'user', content: `${summary ? `Summary of what came before (merge it in):\n${summary}\n\n` : ''}The conversation:\n${text}` },
+    ], [], null, { noCache: true, signal });
+    const clean = cleanSummary(r.content, text.length + summary.length);
+    if (clean) summary = clean; else { summary = mergeSummary(summary, digestText(turns)); by = 'digest'; }
+  } catch {
+    summary = mergeSummary(summary, digestText(turns)); by = 'digest';
+  } finally {
+    spin.stop();
+  }
+  const count = body.length;
+  messages.splice(1);
+  cliSummary = summary;
+  if (rec?.session) {
+    for (const m of rec.session.messages || []) if (!m.hidden && m.role !== 'event') m.hidden = true;
+    rec.session.summary = summary;
+    await rec.save();
+  }
+  console.log(`${C.faint}(Compacted ${count} message${count === 1 ? '' : 's'} into a summary${focus ? ` focusing on "${focus}"` : ''}${by === 'digest' ? '; used a plain list' : ''}.)${C.reset}`);
+  cliHookBg('PostCompact', { trigger: 'manual', summary: String(summary || '').slice(0, 8000) });
   return true;
 }
 
@@ -919,9 +1288,11 @@ function cliRecorder({ workspace, model, mode, perm, noSave, from, title, automa
   const s = from || {
     id: id || srv.newId(), title: title || 'New Conversation', created: Date.now(), updated: Date.now(), source: automation ? 'automation' : 'cli', ...(automation ? { automation: true, automationId: automation } : {}),
     model: model ? { provider: model.provider, name: model.name } : null, mode, think: srv.settings.think || 'on', permission: perm,
-    checkoutMode: 'local', workspace: workspace || '', messages: [], todos: [], artifacts: [], fileChanges: [], subagentLogs: [], allowedTools: [], pinned: false,
+    checkoutMode: 'local', workspace: workspace || '', messages: [], activeLeaf: null, todos: [], artifacts: [], fileChanges: [], subagentLogs: [], allowedTools: [], pinned: false,
     ...(workspace ? {} : { noFolder: true, noProject: true }),
   };
+  ensureIds(s, { idGen: cliId });
+  CLI_RUN.chatId = s.id; // the spend-cap scan excludes this chat: its own run's spend is counted once, live
   let timer = null;
   const save = async () => {
     clearTimeout(timer); timer = null;
@@ -934,37 +1305,48 @@ function cliRecorder({ workspace, model, mode, perm, noSave, from, title, automa
     get id() { return s.id; },
     noSave: !!noSave,
     session: s,
-    user(text) {
+    user(text, attachments = []) {
       const id = cliId();
-      s.messages.push({ id, role: 'user', content: text, ts: Date.now() });
+      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, text: atext, data }) => ({ id: aid, name, mime, kind, ...(format ? { format } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}) })) } : {};
+      appendMessage(s, { id, role: 'user', content: text, ...recAtt, ts: Date.now() }, { idGen: cliId });
       if (s.title === 'New Conversation') s.title = text.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Terminal chat';
       soon();
       return id;
     },
-    assistant(reply, m) {
-      const msg = { id: cliId(), role: 'assistant', content: reply.content || '', reasoning: reply.reasoning || '', toolCalls: (reply.toolCalls || []).map((t) => ({ id: t.id, name: t.name, args: t.args || {} })),
-        model: m ? { provider: m.provider, name: m.name } : null, ts: Date.now(), ...(reply.usage ? { usage: reply.usage } : {}), ...(reply.thinkingBlocks?.length ? { thinkingBlocks: reply.thinkingBlocks } : {}) };
-      s.messages.push(msg);
+    assistant(reply, m, routedFrom = '') {
+      const msg = appendMessage(s, { id: cliId(), role: 'assistant', content: reply.content || '', reasoning: reply.reasoning || '', toolCalls: (reply.toolCalls || []).map((t) => ({ id: t.id, name: t.name, args: t.args || {} })),
+        model: m ? { provider: m.provider, name: m.name, ...(routedFrom ? { routedFrom } : {}) } : null, ts: Date.now(), ...(reply.usage ? { usage: reply.usage } : {}), ...(reply.thinkingBlocks?.length ? { thinkingBlocks: reply.thinkingBlocks } : {}) }, { idGen: cliId });
       soon();
       return msg;
     },
     tool(tc, content, ok, meta) {
-      s.messages.push({ id: cliId(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: String(content).slice(0, 20000), ok, ts: Date.now() });
+      appendMessage(s, { id: cliId(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: String(content).slice(0, 20000), ok, ts: Date.now() }, { idGen: cliId });
       for (const fc of meta?.fileChanges || []) { const k = fc.relPath || fc.path; const i = s.fileChanges.findIndex((x) => (x.relPath || x.path) === k); if (i >= 0) s.fileChanges[i] = { ...fc, status: s.fileChanges[i].status === 'added' ? 'added' : fc.status }; else s.fileChanges.push(fc); }
       if (meta?.artifact) s.artifacts.push(meta.artifact);
       soon();
+    },
+    branchFrom(messageId, newMsg = null, bOpts = {}) {
+      const r = branchFrom(s, messageId, newMsg, { ...bOpts, idGen: cliId });
+      soon();
+      return r;
+    },
+    switchTo(leaf) {
+      const r = switchTo(s, leaf);
+      if (r.ok) soon();
+      return r;
     },
     todos(list) { s.todos = list; soon(); },
     save,
   };
 }
-// A saved chat (the app's or the terminal's) as the CLI's history: what was said, and each tool call with its result
-// (cut short: older results become breadcrumbs anyway).
+// A saved chat (the app's or the terminal's) as the CLI's history: ONLY the active root->leaf path
+// goes to the model (public/sessiontree.js; backward compatible with old linear sessions).
 function cliHistory(s, model) {
   const out = [];
   const local = model?.provider === 'ollama';
-  const results = new Map((s.messages || []).filter((m) => m.role === 'tool').map((m) => [m.toolCallId, m]));
-  for (const m of s.messages || []) {
+  const active = pathTo(s);
+  const results = new Map(active.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, m]));
+  for (const m of active) {
     if (m.role === 'user' && !m.hidden) out.push({ role: 'user', content: [String(m.content || ''), ...(m.attachments || []).map((a) => `[attached: ${a.name}]`)].filter(Boolean).join('\n') });
     else if (m.role === 'assistant' && !m.hidden) {
       const calls = (m.toolCalls || []).filter((t) => t?.name);
@@ -983,10 +1365,11 @@ function cliHistory(s, model) {
   }
   return out;
 }
-// The chats in a folder, newest first (the app's and the terminal's).
-async function cliChatsIn(workspace) {
+// The chats in a folder, newest first (the app's and the terminal's). Archived chats are hidden unless asked for
+// (comedy sessions --archived); resuming one by id still works.
+async function cliChatsIn(workspace, { archived = false } = {}) {
   const key = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-  return (await srv.allSessions()).filter((s) => !s.subagent && key(s.workspace) === key(workspace) && (s.messages || []).some((m) => m.role === 'user'))
+  return (await srv.allSessions()).filter((s) => !s.subagent && !!s.archived === archived && key(s.workspace) === key(workspace) && (s.messages || []).some((m) => m.role === 'user'))
     .sort((a, b) => (b.updated || 0) - (a.updated || 0));
 }
 const cliAgo = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
@@ -1008,6 +1391,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
   if (tc.name === 'ask_user') {
     const opts = Array.isArray(a.options) ? a.options.map(String).filter(Boolean).slice(0, 6) : [];
     console.log(`\n${C.bold}${C.accent}Question:${C.reset} ${C.text}${a.question || ''}${C.reset}${opts.length ? `\n${opts.map((o, i) => `  ${C.accentSoft}${i + 1}.${C.reset} ${C.text}${o}${C.reset}`).join('\n')}` : ''}`);
+    if (!helper) cliHookBg('Notification', { kind: 'ok', message: String(a.question || '').slice(0, 1000) });
     const ans = await cliAskText(`${C.accent}answer\u276f${C.reset} `, signal);
     if (!ans) return { ok: false, output: 'The user did not answer (no one at the terminal, or stopped). Decide yourself if you can, and say what you assumed.' };
     const pick = /^\d+$/.test(ans) && opts[Number(ans) - 1];
@@ -1019,7 +1403,9 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     if (!v.ok) return { ok: false, output: `Not saved: ${v.reason}.` };
     const list = [...(srv.settings.memories || [])];
     const project = cliMemScope(workspace, a.scope, v.category);
-    list.push({ id: cliId(), text: v.text, category: v.category, source: 'agent', created: Date.now(), ...(project ? { project } : {}) });
+    const entry = { id: cliId(), text: v.text, category: v.category, source: 'agent', created: Date.now(), ...(project ? { project } : {}) };
+    entry.topic = topicForMemory(entry);
+    list.push(entry);
     srv.settings.memories = list.slice(-200);
     await srv.saveSettings();
     return { ok: true, output: 'Memory saved.' };
@@ -1035,11 +1421,11 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
   }
   if (tc.name === 'memory_list') {
     const list = cliMemories(workspace, a.scope || 'all');
-    return { ok: true, output: list.length ? list.map((x) => `${x.id} [${x.category}${x.project ? ', this project' : ''}] ${x.text}`).join('\n') : 'No memories yet.' };
+    return { ok: true, output: list.length ? list.map((x) => `${x.id} [${x.topic || topicForMemory(x)}, ${x.category}${x.project ? ', this project' : ''}] ${x.text}`).join('\n') : 'No memories yet.' };
   }
   if (tc.name === 'memory_read') {
     const x = (srv.settings.memories || []).find((k) => k.id === a.id);
-    return x ? { ok: true, output: JSON.stringify({ id: x.id, text: x.text, category: x.category, scope: x.project ? 'project' : 'global', project: x.project || undefined, savedBy: x.source, created: new Date(x.created || 0).toISOString(), paused: !!x.muted }, null, 2) } : { ok: false, output: `Error: there is no memory with id ${a.id}.` };
+    return x ? { ok: true, output: JSON.stringify({ id: x.id, text: x.text, topic: x.topic || topicForMemory(x), category: x.category, scope: x.project ? 'project' : 'global', project: x.project || undefined, savedBy: x.source, created: new Date(x.created || 0).toISOString(), paused: !!x.muted }, null, 2) } : { ok: false, output: `Error: there is no memory with id ${a.id}.` };
   }
   if (tc.name === 'memory_write') {
     const v = vetMemory({ text: a.text, category: a.category }, { userText: cliGoals.at(-1) || '', source: 'agent' });
@@ -1048,8 +1434,15 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     const at = a.id ? list.findIndex((k) => k.id === a.id) : -1;
     if (a.id && at < 0) return { ok: false, output: `Error: there is no memory with id ${a.id}.` };
     const project = cliMemScope(workspace, a.scope, v.category);
-    if (at >= 0) list[at] = { ...list[at], text: v.text, category: v.category, updated: Date.now(), ...(project ? { project } : {}) };
-    else list.push({ id: cliId(), text: v.text, category: v.category, source: 'agent', created: Date.now(), ...(project ? { project } : {}) });
+    if (at >= 0) {
+      const updated = { ...list[at], text: v.text, category: v.category, updated: Date.now(), ...(project ? { project } : {}) };
+      updated.topic = topicForMemory(updated);
+      list[at] = updated;
+    } else {
+      const entry = { id: cliId(), text: v.text, category: v.category, source: 'agent', created: Date.now(), ...(project ? { project } : {}) };
+      entry.topic = topicForMemory(entry);
+      list.push(entry);
+    }
     srv.settings.memories = list.slice(-200);
     await srv.saveSettings();
     return { ok: true, output: at >= 0 ? 'Memory updated.' : 'Memory saved.' };
@@ -1089,7 +1482,8 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
       def = defs.find((x) => x.name === String(a.agent).toLowerCase().replace(/[^a-z0-9_-]+/g, '-')) || null;
       if (!def) return { ok: false, output: `Error: there is no helper agent called "${a.agent}".${defs.length ? ` This project has: ${defs.map((x) => x.name).join(', ')}.` : ' This project sets up none (.comedy/agents/*.md): leave agent out for a general helper.'}` };
     }
-    const subModel = def?.model ? (await getAvailableCliModel(def.model)) || model : model;
+    const rawSubModel = def?.model ? (await getAvailableCliModel(def.model)) || model : model;
+    const subModel = isVirtualModel(rawSubModel) ? (await cliResolvePhysical(rawSubModel, { text: task, mode: 'agent' })) || model : rawSubModel;
     // Its own Git copy (lib/worktrees.js), so its changes come back as a branch.
     let wt = null;
     if (a.isolation === 'worktree' || def?.isolation === 'worktree') {
@@ -1097,7 +1491,8 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     }
     const where = wt ? `${wt.path} (your own Git copy of the project, on the branch ${wt.branch}, from its last commit; change files only there)` : workspace;
     console.log(`  ${C.accent}\u25cf${C.reset} ${C.bold}${C.text}delegate_task${C.reset}${def ? ` ${C.accentSoft}${def.name}${C.reset}` : ''} ${C.muted}${task.split('\n')[0].slice(0, 120)}${C.reset}${wt ? ` ${C.faint}(worktree: ${wt.branch})${C.reset}` : ''}`);
-    const mems = def?.memory === 'user' ? cliMemories(workspace, 'global') : def?.memory === 'project' ? cliMemories(workspace) : [];
+    const memsAll = def?.memory === 'user' ? cliMemories(workspace, 'global') : def?.memory === 'project' ? cliMemories(workspace) : [];
+    const mems = memsAll.length ? selectMemoriesForPrompt(memsAll, task, { workspace }).items : [];
     const sys = `You are ${def ? `the "${def.name}" helper agent` : 'a helper agent'} of Comedy Harness CLI with your own fresh context. Working folder: ${where}. Do this one task completely with your tools, check it, then end with a short report of what you did and found (the agent that sent you reads it).\n${aiLanguageLine(srv.settings.language) || ''}${def?.body ? `\n\nYour own instructions:\n${def.body}` : ''}${mems.length ? `\n\nWhat is remembered about the user:\n${mems.map((x) => `- ${x.text}`).join('\n')}` : ''}`;
     // Its tools: the file's list, less the ones it may not use and other MCP servers' tools; its preset never above ours.
     const slug = (x) => String(x).toLowerCase().replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
@@ -1110,8 +1505,10 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     const effortBefore = cliEffortSet;
     if (def?.effort) cliEffortSet = def.effort;
     const sub = [{ role: 'system', content: sys }, { role: 'user', content: task }];
+    const subSummary = { value: '' }; // isolated rolling compaction for this helper (never touches main cliSummary)
     let note = '';
-    try { await runCliTurn({ model: subModel, messages: sub, workspace: wt ? wt.path : workspace, mode: 'agent', perm: subPerm, askFn, typed: task, signal, rec: null, turnId, maxTurns: def?.steps || 20, helper: true, only, ckChat: wt ? null : rec?.id }); }
+    await cliHooks('SubagentStart', { session_id: rec?.id || 'cli', agent_type: def?.name || a.role || 'helper', task: task.slice(0, 4000), isolated: !!wt }, workspace).catch(() => null);
+    try { await runCliTurn({ model: subModel, messages: sub, workspace: wt ? wt.path : workspace, mode: 'agent', perm: subPerm, askFn, typed: task, signal, rec: null, turnId, maxTurns: def?.steps || 20, helper: true, only, ckChat: wt ? null : rec?.id, summaryRef: subSummary }); }
     finally {
       cliEffortSet = effortBefore;
       if (wt) {
@@ -1122,6 +1519,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
       }
     }
     const last = [...sub].reverse().find((m) => m.role === 'assistant' && m.content);
+    cliHooks('SubagentStop', { session_id: rec?.id || 'cli', agent_type: def?.name || a.role || 'helper', ok: !!last, result: String(last?.content || '').slice(0, 8000) }, workspace).catch(() => {});
     return { ok: !!last, output: `${last ? `The helper's report:\n${last.content}` : 'The helper finished without a report.'}${note ? `\n\n${note}` : ''}` };
   }
   return { ok: false, output: `Error: ${tc.name} is not available in the terminal.` };
@@ -1142,7 +1540,13 @@ function watchElicitations() {
     if (cliElicitMode === 'stream') { emit({ type: 'elicitation_request', id: e.id, server: e.server, message: e.message, mode: e.mode, url: e.url, requested_schema: e.schema }); return; }
     if (cliElicitMode === 'decline') { srv.answerElicitation(e.id, { action: 'decline' }); return; }
     cliElicitBusy = true;
-    try { srv.answerElicitation(e.id, await cliAskElicitation(e)); } catch { srv.answerElicitation(e.id, { action: 'cancel' }); } finally { cliElicitBusy = false; }
+    try {
+      // Your Elicitation hooks may answer for you (block = decline; updatedInput = the answer), as in the app.
+      const h = await cliHookBg('Elicitation', { mcp_server_name: e.server, message: e.message, requested_schema: e.schema, mode: e.mode, url: e.url });
+      const answer = h?.decision === 'block' ? { action: 'decline' } : h?.updatedInput && typeof h.updatedInput === 'object' ? { action: 'accept', content: h.updatedInput } : await cliAskElicitation(e);
+      srv.answerElicitation(e.id, answer);
+      cliHookBg('ElicitationResult', { mcp_server_name: e.server, action: answer.action, content: answer.content || {} });
+    } catch { srv.answerElicitation(e.id, { action: 'cancel' }); } finally { cliElicitBusy = false; }
   }, 800);
   t.unref?.();
 }
@@ -1211,14 +1615,16 @@ let cliLocalNote = ''; // the note about files the latest message names (userTur
 // or knock-knock line is checked before the reply is shown).
 // signal: Ctrl+C stops the turn (the model call, a running command). rec: the saved chat (cliRecorder), turnId: the
 // user message this answers (file checkpoints). helper: a delegate_task helper (no further delegation).
-async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke, typed, signal, rec, turnId, maxTurns = 25, helper = false, only = null, ckChat }) {
+async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke, typed, signal, rec, turnId, maxTurns = 25, helper = false, only = null, ckChat, summaryRef = null, sessionId = '', routedFrom = '', onWireState = null }) {
+  const cliNet = createNetRetry({ local: /^(ollama|lmstudio|llamacpp|vllm|local)/.test(String(model?.provider || '')) }); // network outages, one budget per turn (public/netretry.js)
   const onlyThese = (list) => (only ? list.filter((t) => only.includes(t.name) || (t.name === 'find_tool' && only.length > 3)) : list); // a custom helper agent's own tool list
   let allowed = joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper }));
   const lazy = mode !== 'chat' && allowed.some((t) => t.name === 'find_tool');
   const created = []; // files the agent made new this turn
   const ship = { asked: false, packaged: false, built: false, wrote: false, folder: null, ran: false, failed: false, toldRun: false, toldFix: false, denied: false };
   const turn = { ...turnFlags(typed), created: [], chat: ckChat === undefined ? rec?.id : ckChat, id: turnId }; // what the user's own words allow (public/integrity.js); the server remembers what this run created; chat + id: file checkpoints
-  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, ...extra });
+  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: [scratchHere], ...extra });
+  const scratchHere = srv.scratchDirFor(rec?.id || 'cli'); // this chat's scratchpad (public/scratchpad.js)
   let finished = false;
   const repeats = {};
   const g = { failed: new Map(), attempts: new Map(), streak: 0 }; // loop interception for this turn
@@ -1254,22 +1660,60 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     }
   }
 
+  let overflowRetries = 0;
   for (let step = 0; step < maxTurns; step++) {
     if (signal?.aborted) { console.log(`${C.warn}Stopped.${C.reset}`); return; }
     // the everyday tools in their order, then the loaded extras in the order they were loaded (see cliActivate)
-    const activeTools = !lazy ? allowed : [...allowed.filter((t) => CLI_CORE.has(t.name) && !cliActive.has(t.name)), ...[...cliActive].map((n) => allowed.find((t) => t.name === n)).filter(Boolean)];
+    const activeTools = !lazy ? allowed : [...allowed.filter((t) => (CLI_CORE.has(t.name) || CLI_EXT_TOOLS.has(t.name)) && !cliActive.has(t.name)), ...[...cliActive].map((n) => allowed.find((t) => t.name === n)).filter(Boolean)];
     const later = allowed.filter((t) => !activeTools.includes(t));
-    let view = cliView(messages, model, log, mode === 'plan');
-    if (await cliCompact(model, messages, view, activeTools, turnUsage)) view = cliView(messages, model, log, mode === 'plan'); // past 80% of the window: fold the oldest part
-    const live = cliLive();
-    let reply;
-    try { reply = await cliModelCall(model, view, activeTools, turnUsage, { signal, onText: live.text, onThink: live.think }); }
-    catch (e) {
-      live.stop(); live.end();
-      if (signal?.aborted || e?.name === 'AbortError') { console.log(`\n${C.warn}Stopped.${C.reset}`); return; }
-      throw e;
+    const curSummary = () => (summaryRef ? summaryRef.value : cliSummary);
+    let view = cliView(messages, model, log, mode === 'plan', curSummary());
+    if (await cliCompact(model, messages, view, activeTools, turnUsage, { helper, summaryRef, signal })) view = cliView(messages, model, log, mode === 'plan', curSummary()); // past 80% of the window: fold the oldest part
+    let reply; let live; let stepOverflowRetried = false;
+    let said = ''; let resumedFrom = ''; let viewBase = null; // a reply the network cut off goes on from where it stopped
+    for (;;) {
+      live = cliLive();
+      try {
+        reply = await cliModelCall(model, view, activeTools, turnUsage, { signal, onText: (t) => { said += t; live.text(t); }, onThink: live.think, sessionId: sessionId || rec?.id || '', turnId });
+        if (resumedFrom) { reply.content = joinResumed(resumedFrom, reply.content || ''); view = viewBase; }
+        break;
+      } catch (e) {
+        live.stop(); live.end();
+        if (signal?.aborted || e?.name === 'AbortError') { console.log(`\n${C.warn}Stopped.${C.reset}`); return; }
+        // A network outage (public/netretry.js): its own budget, and the wait ends once the computer is online again.
+        // No tool call of this step has run yet, so going on from the words already said repeats nothing.
+        const netWait = cliNet.next(e);
+        if (netWait != null) {
+          console.log(`\n${C.dim}(The connection dropped${said ? ' mid-reply' : ''}: trying again in ${Math.round(netWait / 1000)} s${said ? ', going on from where it stopped' : ''}.)${C.reset}`);
+          emit({ type: 'system', subtype: 'network_retry', wait_ms: netWait, resumed: !!said, error: String(e?.message || e).slice(0, 200) });
+          await waitForNet(netWait, { signal, online: async () => (await srv.netWatch.get(true).catch(() => null))?.online === true }).catch(() => {});
+          if (signal?.aborted) { console.log(`\n${C.warn}Stopped.${C.reset}`); return; }
+          if (said) { viewBase ||= view; resumedFrom = said; view = resumeMessages(viewBase, said); }
+          continue;
+        }
+        if (!stepOverflowRetried && overflowRetries < 2 && isContextOverflowError(e)) {
+          const compacted = await cliCompact(model, messages, view, activeTools, turnUsage, { force: true, helper, summaryRef, signal });
+          if (compacted) {
+            stepOverflowRetried = true; overflowRetries++;
+            view = cliView(messages, model, log, mode === 'plan', curSummary());
+            continue;
+          }
+        }
+        throw e;
+      }
     }
     live.stop();
+    if (!stepOverflowRetried && overflowRetries < 2 && !signal?.aborted && isTruncatedResponse(reply.stopReason, reply.toolCalls)) {
+      const compacted = await cliCompact(model, messages, view, activeTools, turnUsage, { force: true, helper, summaryRef, signal });
+      if (compacted) {
+        live.end();
+        overflowRetries++;
+        continue;
+      }
+    }
+    if (!helper && onWireState && model.provider !== 'ollama') {
+      onWireState({ model, wire: reply.wire || 'openai', messages: view, tools: compactTools(activeTools, schemaProfile(model, srv.settings.schemaProfile)), promptTokens: reply.usage?.prompt || 0, cachedTokens: reply.usage?.cached || 0 });
+    }
     if (!reply.toolCalls.length && reply.content && activeTools.length) { // a call written as text (JSON, or "find_guide good-ui")
       const r = rescueTextCalls(reply.content, activeTools, later);
       if (r) { reply.toolCalls = r.calls; reply.content = r.text; }
@@ -1326,7 +1770,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     };
     if (reply.thinkingBlocks?.length) assistantMsg.thinking_blocks = reply.thinkingBlocks; // (Anthropic: sent back with the reply)
     messages.push(assistantMsg);
-    const recMsg = rec?.assistant(reply, model);
+    const recMsg = rec?.assistant(reply, model, routedFrom);
     if (!reply.toolCalls.length) {
       // Asked to build an app, but the code is only in the chat (or it says it made files) and nothing was written.
       const onlyText = !ship.wrote && allowed.some((t) => t.name === 'write_file') && typed && typed.length < 4000 && BUILD_APP_RE.test(typed)
@@ -1445,6 +1889,15 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         else { const missing = missingFromReport(reply.content, facts); if (missing.length) extra = `Also changed this turn (from the tool log): ${missing.join(', ')}`; }
         if (extra) { console.log(`\n${C.dim}${extra}${C.reset}`); assistantMsg.content = `${assistantMsg.content}\n\n${extra}`; if (recMsg) recMsg.content = assistantMsg.content; }
       }
+      // A steer typed while this last reply was written: the turn goes on with it instead of ending. Context alone
+      // (/inject) waits for the next message.
+      if (!helper && hasSteer(cliSteerQueue)) {
+        const items = cliSteerQueue.splice(0, cliSteerQueue.length);
+        messages.push({ role: 'user', content: steerNote(items) });
+        emit({ type: 'system', subtype: 'steer_applied', content: items.map((x) => (typeof x === 'string' ? x : x.text)).join('\n\n') });
+        continue;
+      }
+      if (!helper && cliSteerQueue.length) cliInjected.push(...cliSteerQueue.splice(0, cliSteerQueue.length));
       finished = true;
       break;
     }
@@ -1453,18 +1906,20 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     // still handled in order), and the rest of a reply is skipped once the user says no; a change to a file whose
     // earlier change in this reply failed is skipped too. Every call gets a result.
     const calls = reply.toolCalls;
+    for (const c of calls) if (c.args && typeof c.args === 'object') c.args = mapScratch(c.args, scratchHere); // scratchpad/... -> this chat's scratchpad
     const started = new Map(); // call -> its promise, for reads started early
     let skipAll = '';
     const failedPaths = new Set();
-    const toolFn = (tc) => srv.toolFor(tc.name) || (tc.name.startsWith('rea_') ? (a, ws) => srv.reaCall(tc.name.slice(4), a, ws, srv.settings)
-      : CLI_MCP.has(tc.name) ? (a, ws) => srv.mcpCall(srv.settings, ws, tc.name, a) : null);
+    const toolFn = (tc) => acpToolFn(tc.name) || srv.toolFor(tc.name) || (tc.name.startsWith('rea_') ? (a, ws) => srv.reaCall(tc.name.slice(4), a, ws, srv.settings)
+      : CLI_MCP.has(tc.name) ? (a, ws) => srv.mcpCall(srv.settings, ws, tc.name, a)
+        : CLI_EXT_TOOLS.has(tc.name) ? (a, ws, c) => srv.extensions.runTool(tc.name, a, ws, c) : null);
     // Whether a call waits for an OK: the same rules as the app and the server (public/approval.js); studio and note
     // tools keep the CLI's own rules. 'run' | 'ask' | 'deny' | 'check'.
     const decide = (c, hook = '') => (srv.pageDecides(c.name) ? (cliNeedsConfirm(perm, c.name, c.args, workspace) && hook !== 'allow' ? 'ask' : 'run')
-      : srv.serverApproval(c.name, c.args || {}, workspace, { preset: perm, hook, mode }));
+      : srv.serverApproval(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: [scratchHere] }));
     for (let ci = 0; ci < calls.length; ci++) {
       const tc = calls[ci];
-      const limited = (c) => srv.toolLimits(c.name, c.args || {}, workspace, { preset: perm });
+      const limited = (c) => srv.toolLimits(c.name, c.args || {}, workspace, { preset: perm, addedFolders: [scratchHere] });
       if (!started.has(tc) && CLI_PARALLEL.has(tc.name) && !tc.error && decide(tc) === 'run' && !limited(tc)) {
         for (let j = ci; j < calls.length && j < ci + 6; j++) {
           const c = calls[j];
@@ -1519,8 +1974,11 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       }
       // The hard limits (server.js toolLimits): permission rules that deny, the denylist, the Sandbox, the Internet
       // policy. A rule that says ask, or a site off the allowlist, asks below.
-      const lim = srv.toolLimits(tc.name, tc.args || {}, workspace, { preset: perm });
+      const lim = srv.toolLimits(tc.name, tc.args || {}, workspace, { preset: perm, addedFolders: [scratchHere] });
       if (lim?.refuse) { pushTool(`Error: ${lim.refuse}`, false); continue; }
+      // A custom mode's own limits (lib/modes.js): its tool allow-list and editPaths, the same check the server makes.
+      const modeWhy = srv.modeToolProblem(tc.name, tc.args || {}, workspace, mode);
+      if (modeWhy) { pushTool(`Error: ${modeWhy}`, false); continue; }
       // Your hooks (lib/hooks.js): one can stop this call, let it run without asking, or always ask.
       const pre = await cliHooks('PreToolUse', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace);
       if (pre.decision === 'block') { pushTool(`Error: The user's hook stopped this call: ${pre.reason}`, false); continue; }
@@ -1543,6 +2001,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       if (reason && permHook?.decision !== 'allow') {
         const box = formatApprovalBox({ reason, tool: tc.name, args: tc.args || {}, note: lim?.ask || '' });
         if (box.banner && !opts.permTool) console.log(box.banner);
+        if (!helper && permHook?.decision !== 'block') cliHookBg('Notification', { kind: 'ok', message: `Waiting for your OK: ${tc.name}` });
         const ok = permHook?.decision === 'block' ? false : await askFn(box.ask, signal, { tool: tc.name, input: tc.args || {}, reason });
         if (!ok) {
           if (tc.name === 'package_app') ship.denied = true; // never asked about again this turn
@@ -1569,6 +2028,15 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
           if (s[i] === '\n') atLineStart = true;
         }
       } : undefined;
+      // run_code: each tool call its script makes, one line under it as it ends (and in stream-json, as it starts too).
+      const onNested = tc.name === 'run_code' ? (c) => {
+        emit({ type: 'tool_progress', subtype: 'nested', parent_id: tc.id, call: c });
+        if (c.state !== 'done') return;
+        const took = c.ms < 1000 ? `${c.ms} ms` : `${(c.ms / 1000).toFixed(1)} s`;
+        const mark = c.ok === false ? `${C.bad}\u2717${C.reset}` : `${C.ok}\u2713${C.reset}`;
+        process.stdout.write(`${isColorEnabled() ? `  ${C.rule}\u2502${C.reset} ` : '  '}${C.dim}\u21b3${C.reset} ${mark} ${c.name}${c.preview ? ` ${C.dim}${c.preview}${C.reset}` : ''} ${C.dim}${took}${C.reset}${c.ok === false && c.error ? ` ${C.bad}${c.error}${C.reset}` : ''}\n`);
+      } : undefined;
+      const toolStartMs = Date.now();
       try {
         const fn = toolFn(tc);
         if (!fn) out = 'Unknown tool';
@@ -1576,7 +2044,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
           // approved: the user said yes to this call (run_code: the MCP tools its code names may run, server.js codeTool).
           // Code mode's privacy tokens ([EMAIL_1]) become the real values for the tool (lib/codemode.js).
           const priv = tc.name !== 'run_code' ? srv.codePrivacy?.get(rec?.id || 'cli') : null;
-          const res = started.has(tc) ? await started.get(tc) : await fn(priv ? priv.untokenize(tc.args) : tc.args, workspace, toolCtx({ onChunk, approved: !!reason || permHook?.decision === 'allow' }));
+          const res = started.has(tc) ? await started.get(tc) : await fn(priv ? priv.untokenize(tc.args) : tc.args, workspace, toolCtx({ onChunk, onNested, toolCallId: tc.id, approved: !!reason || permHook?.decision === 'allow' }));
           resMeta = res?.meta || null;
           out = srv.finishToolOutput(tc.name, tc.args, typeof res === 'string' ? res : res?.text, workspace, rec?.id || 'cli'); // folder rules, long output saved to a file
           // Tool screenshots in the CLI (web_interact screenshot, preview_screenshot, run_e2e failure): run built-in vision so terminal agents can inspect them too.
@@ -1598,7 +2066,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
           }
           if (again?.note) out = `${again.note}\n\n${out}`;
         }
-      } catch (e) { out = `Error: ${srv.toolError(tc.name, tc.args, e, workspace)}`; }
+      } catch (e) { out = `Error: ${srv.toolError(tc.name, tc.args, e, workspace)}`; if (e?.meta) resMeta = e.meta; }
       if (printed) process.stdout.write(`${C.reset}\n`);
       const post = await cliHooks('PostToolUse', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {}, tool_output: String(out ?? '').slice(0, 20000), ok: !/^Error:/.test(String(out)) }, workspace).catch(() => null);
       if (post?.updatedOutput != null) out = post.updatedOutput; // the hook replaced what the AI sees
@@ -1610,6 +2078,9 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       if (tc.name === 'package_app' && !/^Error:/.test(String(out))) { ship.folder = /^Wrote update\.bat, .*? in (.+?) for "/.exec(String(out))?.[1] || String(tc.args?.folder || '.'); ship.ran = false; ship.failed = false; } // update.bat still has to run
       if (tc.name === 'run_command' && /\bupdate\.bat\b/i.test(String(tc.args?.command || ''))) ship.failed = /\*\*\* Update failed|\[exit code [1-9]\d*\]/.test(String(out));
       const bad = /^Error:/.test(String(out)) || out === 'Unknown tool' || (tc.name === 'run_command' && stepFailed(out));
+      if (rec?.id && srv.telemetry) {
+        srv.telemetry.recordSpan(rec.id, { name: `tool:${tc.name}`, kind: 'tool', turnId, startMs: toolStartMs, endMs: Date.now(), status: bad ? 'error' : 'ok', attributes: { tool: tc.name, ok: !bad } });
+      }
       if (bad && target) failedPaths.add(target);
       if (bad) {
         g.failed.set(key, String(out));
@@ -1622,6 +2093,17 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         else if (fk) g.attempts.delete(fk);
       }
       pushTool(out, !bad, resMeta);
+    }
+    // Your PostToolBatch hooks, once all of a reply's tool calls have run (as the app does).
+    if (calls.length > 1 && !signal?.aborted) {
+      const batch = await cliHooks('PostToolBatch', { session_id: rec?.id || 'cli', tools: calls.map((c) => ({ tool_name: c.name, tool_input: c.args || {} })) }, workspace).catch(() => null);
+      if (batch?.context?.length) messages.push({ role: 'user', content: `[Note from the user's hooks:\n${batch.context.join('\n\n')}]`, harness: true });
+    }
+    if (!helper && cliSteerQueue.length) {
+      const items = cliSteerQueue.splice(0, cliSteerQueue.length);
+      const steered = items.map((x) => (typeof x === 'string' ? x : x.text)).join('\n\n');
+      messages.push({ role: 'user', content: steerNote(items) });
+      emit({ type: 'system', subtype: 'steer_applied', content: steered });
     }
   }
   if (!finished && !signal?.aborted) console.log(`${C.warn}Stopped after ${maxTurns} steps (the most for one answer; --max-turns changes it). Say "continue" to go on.${C.reset}`);
@@ -1642,6 +2124,26 @@ async function cliUpgrade(opts) {
   if (st.state === 'failed') { console.log(`${C.bad}Not updating:${C.reset} main has ${commits}, but a check failed (${(st.checks?.failed || []).join(', ')}).`); return 1; }
   if (st.state === 'diverged') { console.log('This copy has commits that main doesn’t, and main has new ones too. Merge or rebase by hand.'); return 1; }
   if (st.state !== 'available') { console.log(`Couldn't check for updates${st.reason === 'offline' ? ': there is no internet connection' : st.error ? `: ${st.error}` : ''}.`); return 1; }
+  if (st.mode === 'release' && st.plan) {
+    const { tag, asset, sumsAsset } = st.plan;
+    const mb = asset.size ? `${(asset.size / (1024 * 1024)).toFixed(1)} MB` : 'unknown size';
+    console.log(`${C.bold}${C.accent}Release update ready:${C.reset} ${tag} (${short(st.remote?.commit)}), every check green.`);
+    console.log(`  Asset: ${asset.name} (${mb}) · Checksums: ${sumsAsset.name}`);
+    let ok = !!opts.yes;
+    if (!ok) {
+      if (!process.stdin.isTTY) { console.log('Run it with --yes to download and verify without asking.'); return 1; }
+      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+      ok = await askOn(rl)(`Download and verify ${asset.name} (${mb}) from GitHub Releases? [y/N] `);
+      rl.close();
+    }
+    if (!ok) { console.log('Not downloaded.'); return 0; }
+    try {
+      const done = await srv.confirmReleaseUpdate({ confirm: true, tag });
+      console.log(`${C.ok}Verified SHA-256${C.reset} (${done.sha256.slice(0, 16)}…)`);
+      console.log(`Staged release file: ${done.file}`);
+      return 0;
+    } catch (e) { console.error(`${C.bad}Release update failed:${C.reset} ${e.message}`); return 1; }
+  }
   console.log(`${C.bold}${C.accent}Update ready:${C.reset} ${commits} on main, every check green. Newest: ${st.remote.message}`);
   if (st.blocker) { console.error(`${C.bad}Can't update here:${C.reset} ${st.blockerText}`); return 1; }
   let ok = !!opts.yes;
@@ -1754,17 +2256,27 @@ async function cliPlugin(opts, workspace) {
     if (!src) { console.error(`Usage: comedy plugin ${sub} <${sub === 'update' ? 'name' : 'source'}>`); process.exitCode = 1; return; }
     const k = sourceKind(src);
     if (k.download && !(await ask(`${C.warn}Getting ${src} downloads it (${k.kind}). Continue? (y/N): ${C.reset}`))) { console.log('Not installed.'); return; }
-    const got = await fetchSource(src).catch((e) => { console.error(e.message); return null; });
+    let wantSha = opts.sha256 || '';
+    if (!wantSha) {
+      for (const mk of reg.marketplaces()) {
+        try {
+          const hit = readMarketplace(mk.dir).plugins.find((x) => x.source === src);
+          if (hit?.sha256) { wantSha = hit.sha256; break; }
+        } catch { /* unreadable marketplace */ }
+      }
+    }
+    const got = await fetchSource(src, { sha256: wantSha }).catch((e) => { console.error(e.message); return null; });
     if (!got) { process.exitCode = 1; return; }
     try {
       const pv = reg.preview(got.dir);
       console.log(`${C.bold}${pv.name}${C.reset} ${pv.version}${pv.description ? ` — ${pv.description}` : ''}`);
+      if (got.sha256) console.log(`  sha256: ${got.sha256}${got.verified ? ` ${C.ok}(verified)${C.reset}` : ''}`);
       if (pv.parts) for (const [label, items] of [['commands', pv.parts.commands.map((c) => c.name)], ['skills', pv.parts.skills], ['helper agents', pv.parts.agents], ['MCP servers', pv.parts.mcpServers.map(([n, c]) => `${n} (${c.url || [c.command, ...(c.args || [])].join(' ')})`)], ['mods', pv.parts.mods.map((x) => x.name)]]) if (items.length) console.log(`  ${label}: ${items.join(', ')}`);
       if (pv.parts?.hooksFile) console.log(`  hooks: ${pv.parts.hooksFile}`);
       if (pv.server) console.log(`  MCP server: ${[pv.server.command, ...(pv.server.args || [])].join(' ')}`);
       if (Object.keys(pv.userConfig || {}).length) console.log(`${C.dim}  It asks for settings (${Object.keys(pv.userConfig).join(', ')}): set them in Customizations → Plugins after installing.${C.reset}`);
       if (!(await ask(`Install ${pv.name}? Its hooks and MCP servers run commands on this PC while it is on. (y/N): `))) { console.log('Not installed.'); return; }
-      const done = await reg.install(got.dir, { source: src });
+      const done = await reg.install(got.dir, { source: src, sha256: got.sha256 || '' });
       srv.pluginsChanged();
       console.log(`${C.ok}Installed ${done.name}.${C.reset}`);
     } catch (e) { console.error(e.message); process.exitCode = 1; } finally { await got.cleanup(); }
@@ -1878,7 +2390,7 @@ const toolMeta = new WeakMap();
 const cliGoals = [];
 // The request as the model sees it: old long tool results become breadcrumbs, a file read before a later edit is
 // marked stale, and the task is pinned after the last tool result (public/steer.js; the app does the same).
-function cliView(messages, model, log, plan) {
+function cliView(messages, model, log, plan, summaryText = cliSummary) {
   const local = model.provider === 'ollama';
   const keep = local ? 4 : 10; const small = local ? 400 : 1500;
   const budget = resultBudget(model, cliLimit(model)); // no single result bigger than its share of the window,
@@ -1900,7 +2412,7 @@ function cliView(messages, model, log, plan) {
     return { ...m, content: crumb(meta.name, meta.args, m.content, meta.ok) };
   });
   // What was compacted rides along in the system message (cliCompact).
-  if (cliSummary && view[0]?.role === 'system') view[0] = { ...view[0], content: `${view[0].content}\n\nSummary of the earlier part of this conversation (older messages were compacted):\n${cliSummary}` };
+  if (summaryText && view[0]?.role === 'system') view[0] = { ...view[0], content: `${view[0].content}\n\nSummary of the earlier part of this conversation (older messages were compacted):\n${summaryText}` };
   const last = view.at(-1);
   if (log.length && last?.role === 'tool') {
     const pin = anchorNote({ goal: taskGoal(cliGoals), done: doneSoFar(log), plan });
@@ -1917,7 +2429,7 @@ async function main() {
   let workspace = opts.dir || srv.settings.defaultWorkspace || process.cwd();
   if (opts.unknown.length) { console.error(`Unknown option${opts.unknown.length > 1 ? 's' : ''}: ${opts.unknown.join(' ')} (comedy --help lists them).`); process.exit(2); }
 
-  if (cmd === 'sessions') { await cliListChats(workspace); return; }
+  if (cmd === 'sessions') { await cliListChats(workspace, null, { archived: !!opts.archived }); return; }
   if (cmd === 'rewind') {
     const list = await cliChatsIn(workspace);
     const id = opts.rest[0] ? ((await srv.readSession(opts.rest[0])) || list.find((x) => x.id.startsWith(opts.rest[0])))?.id : list[0]?.id;
@@ -1930,6 +2442,29 @@ async function main() {
 
   if (cmd === 'serve') {
     console.log(`Server started in ${workspace}. Press Ctrl+C to stop.`);
+    return;
+  }
+
+  if (cmd === 'migrate') {
+    const { migratePlan, migrateApply, SOURCE_LABEL } = await import('./lib/migrate.js');
+    const home = opts.home || os.homedir();
+    const plan = migratePlan({ home, workspace, settings: srv.settings, from: opts.from || '' });
+    console.log(`${C.bold}${C.accent}Migration plan${C.reset} ${C.dim}(other tools' configs are only read, never changed${opts.home ? `; home: ${home}` : ''})${C.reset}`);
+    if (!plan.items.length) console.log('  Nothing found to import.');
+    let lastSource = '';
+    for (const x of plan.items) {
+      if (x.source !== lastSource) { console.log(`${C.bold}${SOURCE_LABEL[x.source] || x.source}:${C.reset}`); lastSource = x.source; }
+      const tag = x.action === 'import' ? `${C.ok}import${C.reset}` : `${C.warn}skip${C.reset}`;
+      console.log(`  ${tag} ${x.kind} ${C.accentSoft}${x.name}${C.reset}: ${String(x.detail || '').slice(0, 140)}${x.conflict ? ` ${C.dim}(${x.conflict})${C.reset}` : ''}`);
+    }
+    for (const n of plan.notes) console.log(`  ${C.dim}${n}${C.reset}`);
+    console.log(`${plan.counts.import} to import, ${plan.counts.skip} skipped.`);
+    if (!opts.yes) { console.log(`${C.dim}Nothing was written. Run with --yes to import${opts.dryRun ? ' (--dry-run: preview only)' : ''}.`); return; }
+    const r = await migrateApply(plan, { settings: srv.settings, saveSettings: srv.saveSettings, home, workspace });
+    console.log(`${C.ok}Imported ${r.imported.length}${C.reset}${r.skipped.length ? `, skipped ${r.skipped.length}` : ''}${r.errors.length ? `, ${C.bad}${r.errors.length} failed${C.reset}` : ''}.`);
+    for (const s of r.skipped) console.log(`  ${C.dim}skip ${s.id}: ${s.why}${C.reset}`);
+    for (const e of r.errors) console.log(`  ${C.bad}error ${e.id}: ${e.error}${C.reset}`);
+    if (r.imported.length) console.log('Imported MCP servers start when used; skills, rules, agents and saved prompts show up in Customizations.');
     return;
   }
 
@@ -2035,6 +2570,27 @@ async function main() {
     } catch (e) { console.error(e.message); process.exit(1); }
     process.exit(0);
   }
+  if (cmd === 'ci-init') {
+    try {
+      const r = await writeCiWorkflow(workspace, {
+        dryRun: !!opts.dryRun,
+        force: !!opts.force,
+        outPath: opts.out || '.github/workflows/comedy.yml',
+        trigger: opts.trigger || '/comedy',
+        model: opts.model || '',
+        perm: opts.perm || 'workspace',
+        maxTurns: opts.maxTurns || 20,
+      });
+      if (r.dryRun) {
+        console.log(`# Dry run — would write ${r.relPath}:\n`);
+        process.stdout.write(r.content);
+      } else {
+        console.log(`Wrote ${r.relPath} (${r.path}).`);
+        console.log('Add an AI provider secret (e.g. ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, or OPENROUTER_API_KEY) in repository Secrets, then mention /comedy on an issue or PR.');
+      }
+      process.exit(0);
+    } catch (e) { console.error(e.message); process.exit(1); }
+  }
   if (cmd === 'test') {
     const root = path.resolve(opts.dir || process.cwd()); // the folder you are in (or --dir)
     const pick = opts.rest.find((a) => !a.startsWith('--'));
@@ -2082,6 +2638,42 @@ async function main() {
   // comedy upgrade: Comedy Harness itself, from GitHub's main branch, only when every check on it is green
   // (lib/selfupdate.js). Runs update.bat pull here (Windows): get main, install, rebuild the desktop app.
   if (cmd === 'upgrade') { process.exit(await cliUpgrade(opts)); }
+  if (cmd === 'trust') {
+    const [sub = '', ...rest] = opts.rest;
+    const subLow = sub.toLowerCase();
+    if (subLow === 'list' || subLow === 'ls') {
+      const list = srv.trustStore.list();
+      if (!list.length) console.log('No trusted or restricted folders recorded yet.');
+      for (const f of list) console.log(`  ${f.state.padEnd(10)} ${f.path}${f.source ? ` ${C.dim}(${f.source})${C.reset}` : ''}`);
+      process.exit(0);
+    }
+    const target = ['status', 'allow', 'trusted', 'session', 'restrict', 'restricted', 'revoke', 'remove', 'untrust'].includes(subLow)
+      ? (rest[0] ? path.resolve(rest[0]) : workspace)
+      : (sub ? path.resolve(sub) : workspace);
+    if (subLow === 'status') {
+      const st = srv.getWorkspaceTrust(target);
+      console.log(`${st.workspace}: ${st.state}${st.source ? ` (${st.source})` : ''}`);
+      if (st.items?.any) {
+        const parts = [
+          st.items.mcpServers.length && `.mcp.json (${st.items.mcpServers.join(', ')})`,
+          st.items.hooks && '.comedy/hooks.json',
+          st.items.extensions.length && `extensions (${st.items.extensions.join(', ')})`,
+          st.items.skillShellCommands.length && `skill !cmd (${st.items.skillShellCommands.join(', ')})`,
+          st.items.launchConfig && '.comedy/launch.json',
+          st.items.rules.length && `rules (${st.items.rules.join(', ')})`,
+        ].filter(Boolean);
+        console.log(`  Project items: ${parts.join(', ')}`);
+      }
+      process.exit(0);
+    }
+    const nextState = subLow === 'session' ? 'session'
+      : (subLow === 'restrict' || subLow === 'restricted') ? 'restricted'
+      : (subLow === 'revoke' || subLow === 'remove' || subLow === 'untrust') ? 'untrusted'
+      : 'trusted';
+    const r = srv.setWorkspaceTrust(target, nextState);
+    console.log(`${r.workspace}: ${r.state}`);
+    process.exit(0);
+  }
   if (cmd === 'setup-ide') { process.exit(await cliSetupIde(rawArgs.slice(1), opts)); }
   // comedy models [--json]: every model this PC can use now (Ollama's, then each cloud provider with a key), the
   // list an IDE's model picker gets over ACP (lib/acp.js).
@@ -2173,8 +2765,9 @@ async function main() {
     srv.stopRea(); srv.stopMcp();
     process.exit(process.exitCode || 0);
   }
-  let mode = ['agent', 'plan', 'goal', 'boost', 'chat'].includes(String(opts.mode || '').toLowerCase()) ? String(opts.mode).toLowerCase() : 'agent';
-  if (opts.mode && mode !== String(opts.mode).toLowerCase()) console.log(`${C.warn}Unknown mode "${opts.mode}": using agent (agent, plan, goal, boost, chat).${C.reset}`);
+  const askedMode = String(opts.mode || '').toLowerCase();
+  let mode = ['agent', 'plan', 'goal', 'boost', 'chat'].includes(askedMode) || modeFor(workspace, askedMode) ? askedMode : 'agent';
+  if (opts.mode && mode !== askedMode) console.log(`${C.warn}Unknown mode "${opts.mode}": using agent (agent, plan, goal, boost, chat, or a custom mode from .comedy/modes/*.md).${C.reset}`);
   if (opts.effort) cliEffortSet = EFFORTS.includes(opts.effort) ? opts.effort : '';
   let perm = opts.yes ? 'all' : normalizePerm(opts.perm); // --yes: like Turbo (downloads still ask)
   CLI_PROFILE = opts.profile || '';
@@ -2207,9 +2800,9 @@ async function main() {
     }
     if (!resumed) console.log(`${C.dim}No earlier chat to continue here: starting a new one.${C.reset}`);
     else {
-      if (!opts.dir && resumed.workspace && fs.existsSync(resumed.workspace)) workspace = resumed.workspace;
+      if (!opts.dir && resumed.workspace && fs.existsSync(resumed.workspace) && resumed.workspace !== workspace) { const oldCwd = workspace; workspace = resumed.workspace; cliHooks('CwdChanged', { session_id: resumed.id || 'cli', old_cwd: oldCwd, new_cwd: workspace }, workspace).catch(() => {}); }
       if (!opts.model && resumed.model?.name && resumed.model.provider !== 'studio') model = { provider: resumed.model.provider, name: resumed.model.name };
-      if (!opts.mode && ['agent', 'plan', 'goal', 'boost', 'chat'].includes(resumed.mode)) mode = resumed.mode;
+      if (!opts.mode && (['agent', 'plan', 'goal', 'boost', 'chat'].includes(resumed.mode) || modeFor(workspace, resumed.mode))) mode = resumed.mode;
     }
   }
   // --fork-session: go on in a copy; the original chat stays as it was.
@@ -2217,11 +2810,52 @@ async function main() {
     resumed = { ...JSON.parse(JSON.stringify(resumed)), id: askedId && askedId !== resumed.id ? askedId : srv.newId(), title: `${resumed.title || 'Chat'} (fork)`, forkedFrom: resumed.id, created: Date.now(), source: 'cli' };
     console.log(`${C.dim}Forked into a new chat; the original is unchanged.${C.reset}`);
   }
+  // A custom mode's defaults (lib/modes.js): its permission preset when no --perm / --yes said otherwise, and its
+  // model for a new chat when no --model / resumed chat named one.
+  const modeDef = modeFor(workspace, mode);
+  if (modeDef?.preset && !opts.perm && !opts.yes && CLI_PROFILE !== 'restricted') perm = modeDef.preset;
+  if (modeDef?.model && !opts.model && !resumed) { const mm = modelFromRef(modeDef.model); if (mm) model = mm; }
+  // Workspace trust check (Step 38): prompt once on interactive start in an unknown folder before loading project configs.
+  if (workspace && !/^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace)) {
+    if (opts.trust) {
+      srv.setWorkspaceTrust(workspace, opts.trust);
+    } else if (CLI_PROFILE === 'restricted' && !srv.workspaceTrusted(workspace)) {
+      srv.setWorkspaceTrust(workspace, 'restricted', { persistRestricted: false });
+    } else {
+      const tst = srv.getWorkspaceTrust(workspace);
+      if (tst.needsPrompt) {
+        const items = tst.items || {};
+        const found = [
+          items.mcpServers?.length && `.mcp.json (${items.mcpServers.join(', ')})`,
+          items.hooks && '.comedy/hooks.json',
+          items.extensions?.length && `extensions (${items.extensions.join(', ')})`,
+          items.skillShellCommands?.length && `skill !cmd (${items.skillShellCommands.join(', ')})`,
+          items.launchConfig && '.comedy/launch.json',
+          items.rules?.length && `rules (${items.rules.slice(0, 4).join(', ')})`,
+        ].filter(Boolean);
+        if (process.stdin.isTTY && !JSON_MODE && !opts.print) {
+          console.log(`${C.warn}First time opening ${tst.workspace}.${C.reset}`);
+          if (found.length) console.log(`${C.dim}  Contains project config: ${found.join(', ')}.${C.reset}`);
+          const rlTrust = readline.createInterface({ input: process.stdin, output: process.stdout });
+          const ans = (await askTextOn(rlTrust)('Trust this folder? [y]es permanently / [s]ession only / [r]estricted read-only (default: r): ')).trim().toLowerCase();
+          rlTrust.close();
+          if (ans === 'y' || ans === 'yes' || ans === 't' || ans === 'trust') srv.setWorkspaceTrust(workspace, 'trusted');
+          else if (ans === 's' || ans === 'session') srv.setWorkspaceTrust(workspace, 'session');
+          else srv.setWorkspaceTrust(workspace, 'restricted', { persistRestricted: false });
+        } else if (found.length) {
+          console.error(`${C.dim}Untrusted folder (${tst.workspace}): skipped project config (${found.join(', ')}). Pass --trust or run "comedy trust" to load it.${C.reset}`);
+        }
+      }
+    }
+  }
+  const kr = srv.keyringStatus();
+  if (!kr.available && kr.warning && !JSON_MODE) console.error(`${C.warn}${kr.warning}${C.reset}`);
   // Where this folder's pages are served for checking (public/preview.js): no model needs a web server for them.
   const previewBase = await srv.previewUrlFor(workspace).catch(() => '');
   const cust = srv.discoverCustomizations(workspace);
   await loadCliRea();
   if (!CLI_PROFILE) await loadCliMcp(workspace);
+  if (!CLI_PROFILE) await loadCliExtensions(workspace);
   // The project's notes in Obsidian (lib/projectnotes.js), as the app keeps them: a brief in the prompt before each
   // message, and after it the log entry, the rules the user stated ("Working With Me") and the model. No vault: nothing.
   const notes = { brief: '', known: '', first: '' };
@@ -2272,16 +2906,18 @@ async function main() {
     const find = mode === 'chat' ? '' : `${later.length ? `More tools load when you call them by name (or search with find_tool): ${cliCatalog(later)}.\n` : ''}Step-by-step guides load with find_guide when a job needs one: ${names.join(', ')}.${hints.length ? ` This task calls for ${hints.map((h) => `"${h}"`).join(' and ')}: load ${hints.length > 1 ? 'them' : 'it'} with find_guide before you start.` : ''}\n`;
     // What the app's agents get too: the mode's own line, teamwork, the memories, the project's rules files and the
     // user's custom instructions (before, the terminal knew none of them).
+    const cm = modeFor(workspace, mode); // a custom mode (lib/modes.js): its own line and extra system prompt
     const modeLine = mode === 'goal' ? 'GOAL MODE ACTIVE: Work autonomously end-to-end. Create a todo_write checklist, execute step by step, verify your work with commands/tests, and do not stop until every checklist item and user goal is verified complete (or genuinely blocked).'
-      : mode === 'boost' ? 'BOOST MODE ACTIVE: Apply deep architectural reasoning, inspect all edge cases first, run comprehensive verification checks, and audit your own diff/output rigorously before concluding.' : '';
-    const team = agent && !local ? 'Teamwork: for a large job with independent parts, give a part to a helper with delegate_task (complete instructions in the task text).' : '';
-    const mems = CLI_PROFILE ? [] : cliMemories(workspace);
-    const memText = mems.length ? `What you remember about the user from earlier chats (use it when relevant; do not recite it). Memories can be out of date: if the user now says something different, trust the user.\n${mems.map((x) => `- ${x.text}${x.project ? ' (this project)' : ''}`).join('\n')}` : '';
+      : mode === 'boost' ? 'BOOST MODE ACTIVE: Apply deep architectural reasoning, inspect all edge cases first, run comprehensive verification checks, and audit your own diff/output rigorously before concluding.'
+        : cm ? `CUSTOM MODE "${cm.name}" ACTIVE${cm.description ? `: ${cm.description}` : ''}.` : '';
+    const team = agent && !local && (!cm || modeAllowsTool(cm, 'delegate_task')) ? 'Teamwork: for a large job with independent parts, give a part to a helper with delegate_task (complete instructions in the task text).' : '';
+    const memPick = CLI_PROFILE ? { items: [], omitted: 0 } : selectMemoriesForPrompt(cliMemories(workspace), text, { workspace });
+    const memText = memPick.items.length ? formatMemoriesPrompt(memPick.items, { omitted: memPick.omitted }) : '';
     const instr = mode === 'chat' || CLI_PROFILE === 'bare' || CLI_PROFILE === 'safe' ? { content: '' } : srv.instructionsFor(workspace);
     const rulesText = instr.content ? `Project & Customizations instructions (${instr.name}):\n${instr.content}` : '';
     const custom = !CLI_PROFILE && srv.settings.instructions?.trim() ? `The user's custom instructions:\n${srv.settings.instructions.trim()}` : '';
     const styleLine = OUTPUT_STYLES[cliStyle] || '';
-    const extras = [modeLine, team, memText, notes.brief, rulesText, custom, styleLine].filter(Boolean).join('\n\n');
+    const extras = [modeLine, cm?.body, team, memText, notes.brief, rulesText, custom, styleLine].filter(Boolean).join('\n\n');
     return `You are Comedy Harness CLI, an expert AI coding & research agent.
 Working folder: ${workspace}. Mode: ${mode}.${perm === 'sandbox' ? ' Permission preset: Sandbox (files and commands stay inside the working folder).' : ''}
 ${srv.settings.permissions?.askBeforeDownload !== false
@@ -2290,8 +2926,8 @@ ${srv.settings.permissions?.askBeforeDownload !== false
 ${work}${find}${lookup}${brain}${asksAbout(text) ? `${abilityNote({ mode, tools: true, internet: cliWebOn(), folder: true, cli: true })}\n` : ''}
 ${mcpLine({ canManage: !['chat', 'plan'].includes(mode), servers: cliMcpSummary() })}${cliBuiltInNotes(mode)}
 ${LANGUAGE_RULE}${aiLanguageLine(srv.settings.language) ? `\n${aiLanguageLine(srv.settings.language)}` : ''}
-${ship ? `\n${ship}\n` : ''}
-${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` : ''}`;
+${ship ? `\n${ship}\n` : ''}${['chat', 'plan'].includes(mode) ? '' : `${local ? SWITCH_RULE_LEAN : SWITCH_RULE}\n${local ? SCRATCH_RULE_LEAN : SCRATCH_RULE}\n`}
+${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extras}` : ''}`;
   };
   // The hidden plugins read each message with what was said before it (the user's own words, not the notes).
   const said = [];
@@ -2302,9 +2938,9 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
     // not looked up on the web as the mathjs library.
     cliLocalNote = srv.namedFilesNote(srv.namedFiles(workspace, text));
     const content = [text, read.note, read.brain, /\brea\b/i.test(text) && CLI_REA_NOTE, MCP_WORDS.test(text) && mcpNote(cliMcpSummary(), { canManage: !['chat', 'plan'].includes(mode) }), cliLocalNote].filter(Boolean).join('\n\n');
-    return { content, joke: read.turn, heard: !!read.turn || !!read.note };
+    return { content, joke: read.turn, heard: read.joking }; // the joke and wordplay rules: only on a message tagged /j
   };
-  const jokeGuide = hiddenRules({ jokeTurn: true }).pop(); // the longer guide to how jokes work, on joke turns only
+  const jokeGuide = JOKE_GUIDE; // the longer guide to how jokes work, on joke turns only
   const heard = (messages) => { const a = [...messages].reverse().find((m) => m.role === 'assistant' && m.content); if (a) said.push({ role: 'assistant', content: a.content }); };
   // A saved prompt (Skills → slash prompts, like /review) at the start of a line becomes its text, with the rest of
   // the line after it.
@@ -2322,10 +2958,107 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
     if (resumed.summary) cliSummary = resumed.summary;
     console.log(`${C.dim}Continuing "${resumed.title || 'Chat'}" (${(resumed.messages || []).filter((m) => m.role === 'user').length} messages, ${cliAgo(resumed.updated || 0)}).${C.reset}`);
   }
+  // Multimodal attachments for CLI (--attach <file> and REPL /attach <file>): images, PDFs (native base64 +
+  // lib/extract.js text fallback), audio clips, Office docs and text files.
+  const CLI_IMG_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+  const loadCliAttachment = async (rawPath) => {
+    const clean = String(rawPath || '').trim().replace(/^["']|["']$/g, '');
+    if (!clean) throw new Error('file path is required');
+    const full = path.isAbsolute(clean) ? clean : path.resolve(workspace, clean);
+    const st = fs.statSync(full);
+    if (!st.isFile()) throw new Error('not a file');
+    const name = path.basename(full);
+    const ext = (name.split('.').pop() || '').toLowerCase();
+    const buf = fs.readFileSync(full);
+    if (CLI_IMG_MIME[ext]) {
+      if (st.size > 15e6) throw new Error('image over 15 MB');
+      return { id: cliId(), kind: 'image', name, mime: CLI_IMG_MIME[ext], data: buf.toString('base64') };
+    }
+    if (ext === 'pdf' || buf.subarray(0, 5).toString('latin1') === '%PDF-') {
+      if (st.size > 60e6) throw new Error('PDF over 60 MB');
+      let text = '';
+      let extractErr = null;
+      try { text = await extractText(name, buf); } catch (e) { extractErr = e; }
+      const clipped = text ? (text.length > 120000 ? `${text.slice(0, 120000)}\n…[truncated]` : text) : '';
+      if (st.size <= 32e6) return { id: cliId(), kind: 'pdf', name, mime: 'application/pdf', data: buf.toString('base64'), text: clipped };
+      if (clipped) return { id: cliId(), kind: 'text', name, mime: 'application/pdf', text: clipped };
+      throw extractErr || new Error('PDF over 32 MB with no extractable text');
+    }
+    if (AUDIO_EXT.test(name)) {
+      if (st.size > 25e6) throw new Error('audio over 25 MB');
+      const format = audioFormat('', name);
+      return { id: cliId(), kind: 'audio', name, mime: audioMime(name, format), format, data: buf.toString('base64') };
+    }
+    if (['docx', 'pptx', 'xlsx', 'odt', 'odp'].includes(ext)) {
+      if (st.size > 60e6) throw new Error('document over 60 MB');
+      const text = await extractText(name, buf);
+      return { id: cliId(), kind: 'text', name, mime: 'application/octet-stream', text: text.length > 120000 ? `${text.slice(0, 120000)}\n…[truncated]` : text };
+    }
+    if (st.size > 2e6) throw new Error('file over 2 MB');
+    const text = buf.toString('utf8');
+    if (/\u0000/.test(text.slice(0, 5000))) throw new Error('looks like a binary file');
+    return { id: cliId(), kind: 'text', name, mime: 'text/plain', text: text.length > 120000 ? `${text.slice(0, 120000)}\n…[truncated]` : text };
+  };
+  const cliPendingAttachments = [];
+  for (const fp of opts.attach || []) {
+    try { cliPendingAttachments.push(await loadCliAttachment(fp)); }
+    catch (e) { console.error(`${C.bad}--attach ${fp}:${C.reset} ${e.message}`); process.exit(1); }
+  }
+  const buildCliUserMessage = (baseText, attachments, activeModel) => {
+    const list = Array.isArray(attachments) ? attachments : [];
+    let text = String(baseText || '');
+    for (const a of list) {
+      if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${a.text}\n</attachment>`;
+    }
+    const providerWire = srv.PROVIDER_MAP[activeModel?.provider]?.wire || '';
+    const { parts: mediaParts, textNotes } = buildAttachmentParts(list, activeModel, providerWire);
+    for (const note of textNotes) text += `\n\n${note}`;
+    const imgs = list.filter((a) => a.kind === 'image');
+    const msg = { role: 'user', content: text };
+    if (imgs.length && activeModel?.provider === 'ollama' && !mediaParts.length) {
+      msg.images = imgs.map((a) => a.data);
+    } else if (imgs.length || mediaParts.length) {
+      msg.content = [
+        { type: 'text', text: text || ' ' },
+        ...imgs.map((a) => ({ type: 'image_url', image_url: { url: `data:${a.mime};base64,${a.data}` } })),
+        ...mediaParts,
+      ];
+    }
+    return msg;
+  };
   // One turn: the user's words, the turn, the save. Ctrl+C aborts ac.
   let turnAc = null;
-  const doTurn = async (text, askFn) => {
-    const typed = expandPrompt(text) || text;
+  const doTurn = async (text, askFn, { interactive = false } = {}) => {
+    cliCacheWarmer.cancel(rec.id);
+    let rawText = text;
+    if (!CLI_PROFILE) {
+      const cm = /^\/([a-zA-Z0-9_:-]+)(?:\s+([\s\S]*))?$/.exec(String(rawText || '').trim());
+      if (cm) {
+        if (cm[1] === 'reload') {
+          const r = await srv.reloadAll(workspace);
+          await loadCliExtensions(workspace);
+          const msg = `Reloaded (gen ${r.generation}): ${r.extensions.extensions.filter((x) => x.loaded).length} extension(s), ${r.extensions.tools.length} tool(s), ${r.extensions.commands.length} command(s).`;
+          console.log(msg);
+          emit({ type: 'assistant', text: msg });
+          messages.push({ role: 'assistant', content: msg });
+          return;
+        }
+        const extCmd = await srv.extensions.runCommand(cm[1], (cm[2] || '').trim(), workspace, { sessionId: rec.id }).catch(() => ({ found: false }));
+        if (extCmd?.found) {
+          if (!extCmd.ok) { const msg = `Extension command /${cm[1]} failed: ${extCmd.error}`; console.error(msg); emit({ type: 'assistant', text: msg }); messages.push({ role: 'assistant', content: msg }); return; }
+          if (typeof extCmd.prompt === 'string' && extCmd.prompt.trim()) rawText = extCmd.prompt;
+          else {
+            const msg = String(extCmd.reply ?? '');
+            if (msg) console.log(renderMarkdown(msg));
+            emit({ type: 'assistant', text: msg });
+            messages.push({ role: 'assistant', content: msg });
+            return;
+          }
+        }
+      }
+    }
+    const typed = expandPrompt(rawText) || rawText;
+    const attachments = cliPendingAttachments.splice(0, cliPendingAttachments.length);
     // Your hooks (lib/hooks.js): SessionStart on the chat's first message, UserPromptSubmit on every one.
     const hookNotes = [];
     for (const ev of rec.session.messages.some((m) => m.role === 'user') ? ['UserPromptSubmit'] : ['SessionStart', 'UserPromptSubmit']) {
@@ -2336,16 +3069,62 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
     }
     // Channels: what MCP servers set up with "channel": true pushed for this folder since the last message.
     hookNotes.push(...srv.takeChannelNotes(workspace));
+    // Virtual model auto-router (lib/router.js): pick a physical (provider, model, effort) once per user turn and keep
+    // it sticky across tool follow-ups and retries within this turn.
+    let turnModel = model;
+    let routedFrom = '';
+    const effortBeforeTurn = cliEffortSet;
+    let routerSetEffort = false;
+    if (isVirtualModel(model)) {
+      const turnRouter = createTurnRouter();
+      const online = await Promise.race([srv.netWatch.get().then((r) => !!r.online), new Promise((r) => setTimeout(() => r(true), 600))]).catch(() => true);
+      const routed = turnRouter.resolve({
+        virtualModel: model,
+        text: typed,
+        attachments,
+        mode,
+        candidates: await cliPhysicalCandidates(),
+        online,
+        settings: srv.settings,
+      });
+      if (!routed) throw new Error('No physical model available for router.');
+      turnModel = routed.model;
+      routedFrom = routed.virtual;
+      cliLastRouted = routed;
+      if (!cliEffortSet && routed.effort) { cliEffortSet = routed.effort; routerSetEffort = true; }
+      console.log(`${C.dim}(${formatRoutedLabel(routed)} \u00b7 ${routed.reason}${routed.effort && routed.effort !== 'on' ? ` \u00b7 effort: ${routed.effort}` : ''})${C.reset}`);
+      emit({ type: 'system', subtype: 'route', virtual: routed.virtual, model: `${routed.provider}:${routed.name}`, effort: routed.effort, reason: routed.reason, offline: !!routed.offlineFallback });
+    } else if (!CLI_PROFILE && model) {
+      const extVm = await srv.extensions.resolveVirtualModel(`${model.provider}:${model.name}`, { prompt: typed, mode, sessionId: rec.id }, workspace).catch(() => null);
+      if (extVm?.provider && extVm?.name) {
+        turnModel = { provider: extVm.provider, name: extVm.name };
+        routedFrom = extVm.virtualModel || `${model.provider}:${model.name}`;
+      }
+    }
     const turn = userTurn(typed);
+    const imgAtts = attachments.filter((a) => a.kind === 'image' && a.data);
+    if (imgAtts.length && typeof srv.seeImages === 'function') {
+      try {
+        const vr = await srv.seeImages(imgAtts, { mode: 'companion' });
+        const rep = vr?.companion || (vr?.results || []).map((r) => r.companion || r.description).filter(Boolean).join('\n\n');
+        if (rep) turn.content = `${turn.content}\n\n[Built-in vision measured the attached image(s):\n${rep}\n]`;
+      } catch { /* native vision still receives image attachments */ }
+    }
     if (hookNotes.length) turn.content = `${turn.content}\n\n[Note from the user's hooks, for this message:\n${hookNotes.join('\n\n').slice(0, 8000)}]`;
     await loadNotes(typed);
     cliTurnLogs = [];
     const sysPrompt = sysPromptFor(typed, turn.heard);
     messages[0].content = turn.joke ? `${sysPrompt}\n\n${jokeGuide}` : sysPrompt;
-    messages.push({ role: 'user', content: turn.content });
-    const turnId = rec.user(typed);
+    if (cliInjected.length) turn.content = injectedPrefix(cliInjected.splice(0, cliInjected.length)) + turn.content; // /inject while idle
+    messages.push(buildCliUserMessage(turn.content, attachments, turnModel));
+    const turnId = rec.user(typed, attachments);
+    cliHookCtx = { sessionId: rec.id, workspace };
+    await srv.snapshotTurn(rec.id, workspace, turnId, 'start').catch(() => null); // lib/snapshots.js: /rewind also undoes what commands change
+    const turnSpan = srv.telemetry?.startSpan(rec.id, { name: 'turn', kind: 'turn', turnId, attributes: { model: turnModel.name, provider: turnModel.provider, mode } });
+    let turnErr = null;
     turnAc = new AbortController();
-    const turnArgs = () => ({ model, messages, workspace, mode, perm, askFn, joke: turn.joke, typed, signal: turnAc.signal, rec, turnId, maxTurns: opts.maxTurns || 25 });
+    let lastWireState = null;
+    const turnArgs = () => ({ model: turnModel, messages, workspace, mode, perm, askFn, joke: turn.joke, typed, signal: turnAc.signal, rec, turnId, maxTurns: opts.maxTurns || 25, sessionId: rec.id, routedFrom, onWireState: (st) => { lastWireState = st; } });
     try {
       await runCliTurn(turnArgs());
       // Your Stop hooks: "block" sends the agent back to work with the reason (3 times at most).
@@ -2359,13 +3138,24 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
       }
       await logNotes(typed, !!turnAc.signal.aborted); // the job goes into the project's log in Obsidian
     } catch (e) {
+      turnErr = e;
       cliHooks('StopFailure', { session_id: rec.id, error: String(e.message || e).slice(0, 2000) }, workspace).catch(() => {});
       throw e;
     } finally {
+      turnSpan?.end({ status: turnErr ? 'error' : 'ok', attributes: turnErr ? { error: String(turnErr.message || turnErr).slice(0, 200) } : {} });
+      const aborted = !!turnAc?.signal?.aborted;
       turnAc = null;
+      if (routerSetEffort) cliEffortSet = effortBeforeTurn;
       srv.releaseComputer(rec.id); // the AI used the computer: the bar goes when the turn ends
+      await srv.snapshotTurn(rec.id, workspace, turnId, 'end').catch(() => null);
+      if (!turnErr && !aborted) cliHookBg('Notification', { kind: 'done', message: String([...messages].reverse().find((m) => m.role === 'assistant' && m.content)?.content || '').slice(0, 1000) });
       if (cliSummary) rec.session.summary = cliSummary;
       await rec.save();
+      await flushTraceRecorders().catch(() => {});
+      await srv.telemetry?.flush?.().catch(() => {});
+      if (interactive && !aborted && lastWireState && turnModel.provider !== 'ollama') {
+        cliCacheWarmer.schedule(rec.id, { ...lastWireState, sessionId: rec.id, lastAt: Date.now(), warmCount: 0 });
+      }
     }
     heard(messages);
   };
@@ -2433,29 +3223,70 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
     cliElicitMode = 'stream';
     emit({ type: 'system', subtype: 'init', session_id: rec.id, model: `${model.provider}:${model.name}`, workspace, mode, permission: perm === 'all' ? 'turbo' : perm, input: 'stream-json' });
     const askFn = permAsk || (async () => false);
-    const queue = []; let wake = null; let ended = false;
+    const queue = []; let wake = null; let ended = false; let mcpSync = Promise.resolve();
     const lines = readline.createInterface({ input: process.stdin });
     lines.on('line', (line) => {
       let j; try { j = JSON.parse(line); } catch { emit({ type: 'system', subtype: 'error', error: 'not a JSON line' }); return; }
       if (j.type === 'permission_response') { const r = pendingPerms.get(j.id); if (r) { pendingPerms.delete(j.id); r(String(j.behavior || j.decision || '').toLowerCase() === 'allow' || j.allow === true); } return; }
+      if (j.type === 'acp_response') {
+        const p = acpPending.get(j.id);
+        if (p) { acpPending.delete(j.id); if (j.ok) p.resolve(j.result || {}); else p.reject(new Error(j.error || 'ACP client request failed')); }
+        return;
+      }
       if (j.type === 'control' && j.subtype === 'interrupt') { turnAc?.abort(); return; }
+      if (j.type === 'control' && j.subtype === 'steer') {
+        const c = String(j.content ?? j.message ?? '').trim();
+        if (c) {
+          if (turnAc) { cliSteerQueue.push(c); emit({ type: 'system', subtype: 'steered', content: c }); }
+          else { queue.push({ text: c, images: [] }); wake?.(); }
+        }
+        return;
+      }
+      if (j.type === 'control' && j.subtype === 'reload') {
+        srv.reloadAll(workspace).then(() => loadCliExtensions(workspace)).then(() => {
+          emit({ type: 'system', subtype: 'reloaded', generation: srv.extensions.generation });
+        }).catch((e) => emit({ type: 'system', subtype: 'error', error: e.message }));
+        return;
+      }
       // Changes for the next turn, without a restart (lib/acp.js: an IDE's model, effort and mode pickers).
       if (j.type === 'control' && j.subtype === 'set_model') { const m = modelFromRef(j.model); if (m) model = m; emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` }); return; }
       if (j.type === 'control' && j.subtype === 'set_effort') { cliEffortSet = EFFORTS.includes(j.effort) ? j.effort : ''; emit({ type: 'system', subtype: 'effort', effort: cliEffort() }); return; }
-      if (j.type === 'control' && j.subtype === 'set_mode') { if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(j.mode)) mode = j.mode; emit({ type: 'system', subtype: 'mode', mode }); return; }
+      if (j.type === 'control' && j.subtype === 'set_mode') { if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(j.mode) || modeFor(workspace, j.mode)) mode = j.mode; emit({ type: 'system', subtype: 'mode', mode }); return; }
+      if (j.type === 'control' && j.subtype === 'client_caps') {
+        acpCaps.fsRead = !!j.fs?.readTextFile;
+        acpCaps.fsWrite = !!j.fs?.writeTextFile;
+        acpCaps.terminal = !!j.terminal;
+        return;
+      }
+      if (j.type === 'control' && j.subtype === 'set_mcp_servers') {
+        srv.setSessionMcpServers?.(Array.isArray(j.servers) ? j.servers : []);
+        mcpSync = loadCliMcp(workspace, 3000).catch(() => []);
+        return;
+      }
       if (j.type === 'elicitation_response') { srv.answerElicitation(j.id, { action: j.action, content: j.content }); return; }
-      if (j.type === 'user') { const c = j.message?.content ?? j.content; queue.push(Array.isArray(c) ? c.map((x) => x.text || '').join('\n') : String(c || '')); wake?.(); }
+      if (j.type === 'user') {
+        const c = j.message?.content ?? j.content;
+        const text = Array.isArray(c) ? c.map((x) => x.text || '').join('\n') : String(c || '');
+        const imgs = Array.isArray(j.images) ? j.images.filter((x) => x && x.data).slice(0, 8) : [];
+        queue.push({ text, images: imgs });
+        wake?.();
+      }
     });
     lines.on('close', () => { ended = true; wake?.(); });
-    if (startPrompt) queue.push(startPrompt);
+    if (startPrompt) queue.push({ text: startPrompt, images: [] });
     let failures = 0;
     for (;;) {
       if (!queue.length) { if (ended) break; await new Promise((r) => { wake = r; }); wake = null; continue; }
-      const text = queue.shift().trim();
-      if (!text) continue;
-      try { await doTurn(text, askFn); } catch (e) { failures++; emit({ type: 'system', subtype: 'error', error: e.message }); }
+      const item = queue.shift();
+      const text = String(item?.text || '').trim();
+      const imgs = Array.isArray(item?.images) ? item.images : [];
+      if (!text && !imgs.length) continue;
+      for (const img of imgs) cliPendingAttachments.push({ id: cliId(), kind: 'image', name: img.name || 'image.png', mime: img.mime || 'image/png', data: img.data });
+      await mcpSync;
+      let turnErr = '';
+      try { await doTurn(text || 'Look at the attached image(s).', askFn); } catch (e) { failures++; turnErr = e.message; emit({ type: 'system', subtype: 'error', error: e.message }); }
       const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.content);
-      emit({ type: 'result', subtype: 'turn', is_error: false, result: last?.content || '', session_id: rec.id, usage: cliUsage.total || null });
+      emit({ type: 'result', subtype: 'turn', is_error: !!turnErr, ...(turnErr ? { error: turnErr } : {}), result: last?.content || '', session_id: rec.id, usage: cliUsage.total || null });
     }
     srv.stopRea(); srv.stopMcp();
     emit({ type: 'result', subtype: 'end', session_id: rec.id, usage: cliUsage.total || null, ...(CLI_RUN.spent ? { total_cost_usd: Number(CLI_RUN.spent.toFixed(6)) } : {}) });
@@ -2467,6 +3298,24 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
     if (fromPipe) prompt =[prompt, (await new Promise((res) => { let t = ''; process.stdin.setEncoding('utf8'); process.stdin.on('data', (d) => { t += d; }); process.stdin.on('end', () => res(t)); })).trim()].filter(Boolean).join('\n\n');
     if (!prompt) { console.error('Usage: comedy run "<prompt>"   (or: echo "<prompt>" | comedy run -)'); process.exit(1); }
     if (fromPipe || !process.stdin.isTTY) cliElicitMode = 'decline'; // nobody at a terminal to answer a server's question
+    // A studio slash command (comedy run "/roll 2d6+3"): the harness answers it directly, no model pass
+    // (Office files still need a model to write the content, as in the app).
+    const studioOne = studioSlashParse(prompt);
+    if (studioOne) {
+      const jsonOutOne = ['json', 'stream-json'].includes(opts.format) ? opts.format : '';
+      if (jsonOutOne) useJsonOutput(jsonOutOne);
+      if (OFFICE_KINDS.includes(studioOne.kind) && !model) { console.error('No model configured to write the file content. Set up Ollama or add a cloud key in Comedy Harness UI.'); process.exit(1); }
+      let failedOne = null; let replyOne = '';
+      try {
+        const r = await runStudioSlash(studioOne, { workspace, model, lang: srv.settings.language || 'en', callTool: (n, a) => srv.tools[n](a, workspace), callModel: async (msgs) => (await callCliModel(model, msgs, [])).content });
+        replyOne = r.reply;
+        rec.user(prompt); rec.assistant({ content: replyOne }, null);
+      } catch (e) { failedOne = e; console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
+      finally { srv.stopRea(); srv.stopMcp(); await rec.save(); }
+      if (jsonOutOne === 'json') realStdout(`${JSON.stringify({ type: 'result', subtype: failedOne ? 'error' : 'success', is_error: !!failedOne, result: replyOne, session_id: rec.id, ...(failedOne ? { error: failedOne.message } : {}) })}\n`);
+      else if (!failedOne) console.log(renderMarkdown(replyOne));
+      process.exit(failedOne ? 1 : 0);
+    }
     if (!model) { console.error('No model configured. Set up Ollama or add a cloud key in Comedy Harness UI.'); process.exit(1); }
     const jsonOut = ['json', 'stream-json'].includes(opts.format) ? opts.format : '';
     if (jsonOut) useJsonOutput(jsonOut);
@@ -2495,7 +3344,7 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
         if (!structured) failed = new Error(`The answer did not fit the JSON schema: ${schemaProblems.slice(0, 8).join('; ')}`);
       }
     } catch (e) { failed = e; console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
-    finally { rl.close(); srv.stopRea(); srv.stopMcp(); }
+    finally { rl.close(); await cliHooks('SessionEnd', { session_id: rec.id, reason: 'exit' }, workspace).catch(() => null); srv.stopRea(); srv.stopMcp(); }
     const left = cliCountdown(model, messages);
     if (!jsonOut && (cliUsage.total || left)) console.log(`${C.dim}(${[cliUsage.total && `usage: ${usageLine(cliUsage.total)}`, left].filter(Boolean).join(' · ')})${C.reset}`);
     const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.content);
@@ -2541,7 +3390,7 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
   showBanner(resumed ? (resumed.title || 'Chat') : '');
 
   // Tab: / commands, and @paths in the working folder.
-  const SLASH = ['/help', '/exit', '/clear', '/cost', '/context', '/btw ', '/recap', '/insights', '/mode ', '/perm ', '/effort ', '/resume ', '/sessions', '/rewind', '/diff', '/statusline ', '/vim', '/fast', '/style ', '/update', '/offline'];
+  const SLASH = ['/help', '/exit', '/clear', '/steer ', '/inject ', '/reload', '/cost', '/compact', '/attach ', '/context', '/btw ', '/recap', '/insights', '/tree', '/edit ', '/retry', '/mode ', '/perm ', '/effort ', '/resume ', '/sessions', '/rewind', '/diff', '/statusline ', '/vim', '/fast', '/style ', '/update', '/offline', '/export-html', '/handoff ', '/roll ', '/flip ', '/calc ', '/palette ', '/ocr ', '/ppt ', '/doc ', '/sheet ', '/tag ', '/archive', '/unarchive', '/login', '/logout'];
   const completer = (lineNow) => {
     if (/^\/\S*$/.test(lineNow)) { const hits = SLASH.filter((c) => c.startsWith(lineNow)); return [hits.length ? hits : SLASH, lineNow]; }
     const at = /@([^\s@]*)$/.exec(lineNow);
@@ -2566,6 +3415,7 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
     mode,
     perm,
     model,
+    routedLabel: isVirtualModel(model) && cliLastRouted ? formatRoutedLabel(cliLastRouted) : '',
     effort: cliEffort(),
     countdown: model ? cliCountdown(model, messages) : '',
     vim,
@@ -2615,6 +3465,16 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
   // prompt is not shown again on a closed readline (that threw ERR_USE_AFTER_CLOSE and lost the rest).
   let inputClosed = false;
   rl.on('close', () => { inputClosed = true; atPrompt = false; });
+  // While a turn runs, /steer and /inject reach it at once (public/steering.js); any other line waits for the turn to
+  // end and is sent then (the queue), as before.
+  const liveLines = []; // lines already handled mid-turn: the loop below skips them
+  rl.on('line', (l) => {
+    const d = turnAc && !turnAc.signal.aborted ? parseDelivery(l) : null;
+    if (!d?.text) return;
+    liveLines.push(l);
+    cliSteerQueue.push({ kind: d.kind, text: d.text });
+    process.stdout.write(`\n${C.dim}(${d.kind === 'steer' ? 'Steering: the AI reads this at its next step' : 'Added as context for its next step'}.)${C.reset}\n`);
+  });
   const promptNext = () => {
     if (inputClosed) return;
     statusLine();
@@ -2641,12 +3501,22 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
   // comedy "<prompt>": asked first, then the chat goes on.
   if (startPrompt && model) {
     console.log(`${C.accent}\u276f${C.reset} ${startPrompt}`);
-    try { await doTurn(startPrompt, askConfirm); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
+    try { await doTurn(startPrompt, askConfirm, { interactive: true }); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
     console.log('');
   }
   promptNext();
   let multi = ''; let block = false;
+  // Studio slash commands (/roll /flip /calc /palette /ocr /ppt /doc /sheet): the harness answers directly, as in
+  // the app. A question it asked back (which die, what topic) is answered by the next plain line.
+  let cliStudioPending = null;
+  const studioCtx = () => ({ workspace, model, lang: srv.settings.language || 'en', callTool: (n, a) => srv.tools[n](a, workspace), callModel: async (msgs) => (await callCliModel(model, msgs, [])).content });
+  const sayStudio = (userLine, reply) => {
+    messages.push({ role: 'user', content: userLine }, { role: 'assistant', content: reply });
+    rec.user(userLine); rec.assistant({ content: reply }, null);
+    console.log(renderMarkdown(reply));
+  };
   for await (const rawLine of rl) {
+    if (liveLines.length && liveLines[0] === rawLine) { liveLines.shift(); continue; } // went to the running turn
     // Several lines: end a line with \, or wrap them in """ lines.
     let text = rawLine;
     if (rawLine.trim() === '"""') {
@@ -2659,15 +3529,66 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
     rl.setPrompt(promptString());
     const line = text.trim();
     if (!line) { promptNext(); continue; }
+    const delivery = parseDelivery(line);
+    if (delivery) { // nothing runs now: /inject is kept for the next message, /steer is an ordinary message
+      if (!delivery.text) console.log(`${C.dim}/steer <text>: while the AI works, it reads this at its next step (idle: sent as a message). /inject <text>: context only, read with your next message.${C.reset}`);
+      else if (delivery.kind === 'inject') { cliInjected.push(delivery); console.log(`${C.dim}(Kept as context for your next message.)${C.reset}`); }
+      else { try { await doTurn(delivery.text, askConfirm, { interactive: true }); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); } console.log(''); }
+      promptNext(); continue;
+    }
+    if (cliStudioPending && !line.startsWith('/')) {
+      let r = null;
+      try { r = await studioPendingAnswer(line, cliStudioPending, studioCtx()); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); cliStudioPending = null; promptNext(); continue; }
+      if (r) { cliStudioPending = r.pending; sayStudio(line, r.reply); promptNext(); continue; }
+      cliStudioPending = null;
+    }
+    if (line.startsWith('/')) cliStudioPending = null;
+    const studio = studioSlashParse(line);
+    if (studio) {
+      if (OFFICE_KINDS.includes(studio.kind) && !model) { console.log('No active model to write the file content. Start Ollama or add a cloud key (the other studio commands work without one).'); promptNext(); continue; }
+      if (OFFICE_KINDS.includes(studio.kind) && mode === 'plan') { console.log('Plan mode does not write files. Switch with /mode agent, then ask again.'); promptNext(); continue; }
+      try { const r = await runStudioSlash(studio, studioCtx()); cliStudioPending = r.pending || null; sayStudio(line, r.reply); }
+      catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
+      promptNext(); continue;
+    }
+    // !command: run it in the working folder through the same guards as run_command, show a compact shell card,
+    // and leave the output as a note the next model turn reads. Zero model calls for this line.
+    const shellCmd = parseShellEscape(line);
+    if (shellCmd) {
+      turnAc = new AbortController();
+      let r = null;
+      try { r = await cliShellEscape(shellCmd.command, { workspace, perm, sessionId: rec.id, askFn: askConfirm, signal: turnAc.signal }); }
+      finally { turnAc = null; }
+      if (r) {
+        console.log(`${C.accent}$ ${shellCmd.command}${C.reset}`);
+        const out = [r.stdout, r.stderr].map((x) => String(x || '').trim()).filter(Boolean).join('\n');
+        if (out) console.log(`${C.dim}${out.slice(0, 4000)}${out.length > 4000 ? '\n…[truncated]' : ''}${C.reset}`);
+        console.log(`${r.code === 0 ? C.ok : C.bad}exit ${r.timedOut ? 'timeout' : r.code ?? 'error'}${C.reset} ${C.dim}(${r.ms} ms)${C.reset}`);
+        const note = shellContextNote({ command: shellCmd.command, ...r });
+        messages.push({ role: 'user', content: note });
+        rec.user(note);
+        rec.session.messages.at(-1).shell = true;
+        await rec.save();
+      }
+      promptNext(); continue;
+    }
     if (line === '/skill-doctor') { cliSkillDoctor(workspace); promptNext(); continue; }
     if (line === '/recap' || line === '/insights' || line.startsWith('/insights ')) {
       if (line === '/recap' && model) {
         const said2 = messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content).slice(-24).map((m) => ({ role: m.role, content: String(m.content).slice(0, 3000) }));
         try { console.log(`${C.accentSoft}(recap)${C.reset}\n${renderMarkdown((await callCliModel(model, [{ role: 'system', content: 'You recap a conversation between a user and an AI agent, briefly and plainly, from what was said in it. You have no tools.' }, ...said2, { role: 'user', content: 'Recap this chat for me: what I asked for, what was done (files changed, commands run), what is finished and what is still open. A few short bullets.' }], [])).content)}`); } catch (e) { console.error(e.message); }
       } else if (line.startsWith('/insights')) {
-        const r = await srv.chatInsights(Number(line.slice(9).trim()) || 30);
+        const days = Number(line.slice(9).trim()) || 30;
+        const r = await srv.chatInsights(days);
         console.log(`${C.bold}${C.accent}Your chats in the last ${r.days} days:${C.reset} ${r.chats} chats, ${r.userMessages} messages from you, ${r.replies} replies, about ${r.tokens.toLocaleString()} tokens, ${r.filesChanged} files changed${r.cost ? `, $${r.cost.toFixed(2)} reported cost` : ''}.`);
         for (const [title, rows] of [['Tools', r.tools], ['Failed most', r.failedTools], ['Models', r.models], ['Projects', r.projects], ['Where', r.sources]]) if (rows.length) console.log(`${C.bold}${title}:${C.reset} ${rows.map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+        const sessTel = srv.telemetry?.getSession(rec.id);
+        const wfText = sessTel?.spans?.length
+          ? formatTelemetryWaterfall(sessTel, { maxTurns: 3 })
+          : (await srv.telemetry?.getSummary({ days }).catch(() => null))?.textWaterfall;
+        if (wfText && !/^No turn timing spans/.test(wfText)) {
+          console.log(`\n${C.bold}${C.accent}Timing waterfall:${C.reset}\n${wfText}`);
+        }
       }
       promptNext(); continue;
     }
@@ -2742,6 +3663,40 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
       else { try { await writeClipboard(String(last.content)); console.log('Copied last reply to clipboard.'); } catch (e) { console.error(e.message); } }
       promptNext(); continue;
     }
+    if (line === '/export-html' || line.startsWith('/export-html ')) {
+      const rest = line.slice(12).trim();
+      const sanitize = /(^|\s)--sanitize(\s|$)/.test(rest);
+      const target = rest.replace(/(^|\s)--sanitize(\s|$)/g, ' ').trim().replace(/^["']|["']$/g, '');
+      if (!(rec.session.messages || []).length) { console.log('Nothing to export yet.'); promptNext(); continue; }
+      const file = path.resolve(target || `comedy-harness-chat-${new Date().toISOString().slice(0, 10)}.html`);
+      try {
+        if (fs.existsSync(file) && !(await askConfirm(`${file} exists. Overwrite it? (y/N): `))) { promptNext(); continue; }
+        fs.writeFileSync(file, exportHtml(rec.session, { sanitize }), 'utf8');
+        console.log(`Exported this chat → ${file}${sanitize ? ' (sanitized: secrets and personal paths redacted)' : ''}`);
+      } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
+      promptNext(); continue;
+    }
+    if (line === '/handoff' || line.startsWith('/handoff ')) {
+      const goal = line.slice(8).trim();
+      if (!goal) { console.log('Use /handoff <next goal>: a new linked chat starts with a focused draft from this one.'); promptNext(); continue; }
+      if (!(rec.session.messages || []).some((m) => m.role === 'user')) { console.log('Nothing to hand off yet.'); promptNext(); continue; }
+      await rec.save();
+      let summary = '';
+      if (model) { // one short model call for the summary; the draft itself is deterministic (public/handoff.js)
+        const said2 = rec.session.messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content && !m.hidden).slice(-12).map((m) => ({ role: m.role, content: String(m.content).slice(0, 1500) }));
+        try { summary = (await callCliModel(model, [{ role: 'system', content: 'You summarize a coding chat for a handoff to a fresh chat. At most 8 short bullets: what was decided, what works, what is still open. Plain text, no preamble.' }, ...said2, { role: 'user', content: 'Summarize this chat for the handoff.' }], [], { noCache: true })).content || ''; } catch { /* the deterministic draft stands on its own */ }
+      }
+      const draft = buildHandoffDraft(rec.session, goal, { summary });
+      console.log(`${C.accent}Handoff draft:${C.reset}\n${draft}\n`);
+      if (!(await askConfirm('Start a new linked chat with this draft as its first message? (y/N): '))) { promptNext(); continue; }
+      const fromId = rec.id;
+      rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave, title: goal.replace(/\s+/g, ' ').slice(0, 60) });
+      rec.session.handoffFrom = fromId;
+      messages.splice(1); said.length = 0; cliSummary = '';
+      console.log(`${C.dim}New chat ${rec.id}, linked from ${fromId}.${C.reset}`);
+      try { await doTurn(draft, askConfirm); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
+      console.log(''); promptNext(); continue;
+    }
     const PLAYBOOK_SLASH = {
       '/code-review': (a) => `Load the code-review guide with find_guide and perform a thorough correctness review of ${a || 'the current git diff'}.`,
       '/security-review': (a) => `Load the security-review guide with find_guide and perform a focused security review of ${a || 'the pending changes on this branch'}.`,
@@ -2759,19 +3714,72 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
     }
     if (line === '/exit' || line === '/quit') break;
     if (line === '/clear') {
-      messages.splice(1); said.length = 0; cliSummary = '';
+      cliCacheWarmer.cancel(rec.id);
+      cliHooks('SessionEnd', { session_id: rec.id, reason: 'clear' }, workspace).catch(() => {});
+      messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null;
       rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave });
       if (replTty && isColorEnabled()) process.stdout.write('\x1b[2J\x1b[H');
       showBanner();
       console.log(`${C.muted}Cleared history (a new chat starts).${C.reset}\n`);
       promptNext(); continue;
     }
+    if (line === '/compact' || line.startsWith('/compact ')) {
+      const focus = line.slice(8).trim();
+      if (!model) { console.log('No active model to compact with.'); promptNext(); continue; }
+      try { await cliCompactAll(model, messages, focus, { rec }); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
+      promptNext(); continue;
+    }
+    if (line === '/attach' || line.startsWith('/attach ')) {
+      const arg = line.slice(7).trim();
+      if (!arg) {
+        console.log(cliPendingAttachments.length ? `Pending attachments: ${cliPendingAttachments.map((a) => `${a.name} (${a.kind})`).join(', ')}` : 'No pending attachments. Use /attach <file> (image, PDF, audio, doc or text) or /attach clear.');
+      } else if (arg === 'clear') {
+        cliPendingAttachments.length = 0;
+        console.log('Cleared pending attachments.');
+      } else {
+        try {
+          const att = await loadCliAttachment(arg);
+          cliPendingAttachments.push(att);
+          console.log(`Attached ${att.name} (${att.kind}) for the next message.`);
+        } catch (e) { console.error(`${C.bad}Couldn't attach ${arg}:${C.reset} ${e.message}`); }
+      }
+      promptNext(); continue;
+    }
     if (line === '/cost') {
-      const local = model?.provider === 'ollama';
-      console.log(`This session: ${usageLine(cliUsage.total)}${cliUsage.total && typeof cliUsage.total.cost !== 'number' ? (local ? ' (a local model: nothing to pay)' : ' (cost: not reported by this provider; Comedy Harness has no price list)') : ''}`);
+      const phys = isVirtualModel(model) && cliLastRouted ? cliLastRouted : model;
+      const local = phys?.provider === 'ollama' || isLocalProvider(phys?.provider);
+      const byModel = Object.entries(cliUsage.byModel || {});
+      const est = (byModel.length ? byModel.map(([k, v]) => { const i = k.indexOf(':'); return replyCost({ provider: k.slice(0, i), name: k.slice(i + 1) }, v); }) : [replyCost(phys || model, cliUsage.total)]).reduce((a, b) => a + b, 0);
+      const note = local ? ' (a local model: nothing to pay)' : est > 0 ? ` (about $${est.toFixed(4)}, from the price list)` : ' (cost: not reported by this provider, and no price for this model: add one in Settings, or turn on the models.dev catalog)';
+      console.log(`This session: ${usageLine(cliUsage.total)}${cliUsage.total && typeof cliUsage.total.cost !== 'number' ? note : ''}`);
+      const byEntries = Object.entries(cliUsage.byModel || {});
+      if (byEntries.length > 1 || (byEntries.length === 1 && isVirtualModel(model))) {
+        for (const [k, v] of byEntries) console.log(`  ${C.dim}${k}:${C.reset} ${usageLine(v)}`);
+      }
       promptNext(); continue;
     }
     if (line === '/help') { showHelp(); promptNext(); continue; }
+    // /login [provider], /logout [provider]: sign in to a model provider with the user's own OAuth app (Comedy Harness
+    // Settings → Models & keys; lib/provideroauth.js). The token is used as that provider's key and renews itself.
+    if (/^\/log(in|out)(\s|$)/.test(line)) {
+      const signOut = line.startsWith('/logout');
+      const id = line.split(/\s+/)[1] || '';
+      const all = srv.oauthStatusAll();
+      if (!id) {
+        const ids = Object.keys(all);
+        if (!ids.length) console.log(`${C.dim}No provider sign-in is set up. Add your own OAuth app in Comedy Harness (Settings → Models & keys → Sign in to a provider), then /login <provider>.${C.reset}`);
+        for (const pid of ids) console.log(`  ${pid}: ${all[pid].signedIn ? `${C.ok}signed in${C.reset}` : all[pid].configured ? 'not signed in' : 'no OAuth app'}`);
+        promptNext(); continue;
+      }
+      try {
+        if (signOut) { const r = await srv.providerOAuth.logout(id); console.log(r.hadToken ? `Signed out of ${id}: its tokens are deleted from this PC.` : `${id} had no sign-in.`); }
+        else {
+          await srv.providerLogin(id, { onInfo: (run) => console.log(run.flow === 'device' ? `Open ${C.accent}${run.url}${C.reset} and enter the code ${C.bold}${run.userCode}${C.reset}. Waiting…` : `Sign in in your browser (it opened): ${run.url}\nWaiting…`) });
+          console.log(`${C.ok}Signed in to ${id}.${C.reset}`);
+        }
+      } catch (e) { console.log(`${C.bad}${e.message}${C.reset}`); }
+      promptNext(); continue;
+    }
     if (line === '/offline') { await cliOfflineNote(true); promptNext(); continue; }
     if (line === '/update') {
       try {
@@ -2780,7 +3788,8 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
       } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
       promptNext(); continue;
     }
-    if (line.startsWith('/mode ')) { const v = line.slice(6).trim().toLowerCase(); if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(v)) { mode = v; console.log(`Mode -> ${C.accent}${mode}${C.reset}`); } else console.log('Use /mode agent|plan|goal|boost|chat'); promptNext(); continue; }
+    if (line === '/mode') { const customs = discoverModes(workspace).map((m) => m.name); console.log(`Modes: agent, plan, goal, boost, chat${customs.length ? `, ${customs.join(', ')} (custom: .comedy/modes/*.md)` : ''}. Switch: /mode <name>`); promptNext(); continue; }
+    if (line.startsWith('/mode ')) { const v = line.slice(6).trim().toLowerCase(); if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(v) || modeFor(workspace, v)) { mode = v; console.log(`Mode -> ${C.accent}${mode}${C.reset}`); } else console.log('Use /mode agent|plan|goal|boost|chat, or a custom mode from .comedy/modes/*.md (/mode lists them)'); promptNext(); continue; }
     if (line.startsWith('/perm ')) { perm = normalizePerm(line.slice(6).trim()); console.log(`Perm -> ${C.accentSoft}${perm === 'all' ? 'turbo' : perm}${C.reset}`); promptNext(); continue; }
     if (line === '/effort' || line.startsWith('/effort ')) {
       const v = line.slice(7).trim().toLowerCase().replace(/^auto$/, 'on');
@@ -2798,6 +3807,21 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
       for (const s of srv.settings.skills || []) console.log(`  - /${s.name}: ${s.description || ''}`);
       promptNext(); continue;
     }
+    // Tags and archive (Step 12.3): labels on this chat, and hiding it from the lists without deleting it.
+    if (line === '/tag' || line.startsWith('/tag ')) {
+      const arg = line.slice(4).trim();
+      const tags = [...(rec.session.tags || [])];
+      if (!arg) console.log(tags.length ? `Tags: ${tags.join(', ')}  (remove one: /tag -<name>)` : 'No tags on this chat. Add one: /tag <name>');
+      else if (arg.startsWith('-')) { const t = arg.slice(1).trim().toLowerCase(); rec.session.tags = tags.filter((x) => x !== t); await rec.save(); console.log(`Tags: ${rec.session.tags.join(', ') || '(none)'}`); }
+      else { const t = arg.toLowerCase().slice(0, 40); if (!tags.includes(t)) tags.push(t); rec.session.tags = tags.slice(0, 20); await rec.save(); console.log(`Tags: ${rec.session.tags.join(', ')}`); }
+      promptNext(); continue;
+    }
+    if (line === '/archive' || line === '/unarchive') {
+      rec.session.archived = line === '/archive';
+      await rec.save();
+      console.log(rec.session.archived ? 'Chat archived: hidden from the chat lists (comedy sessions --archived shows it; Ctrl+K still finds it). /unarchive brings it back.' : 'Chat unarchived: back in the chat lists.');
+      promptNext(); continue;
+    }
     if (line === '/sessions') { await cliListChats(workspace, rec.id); promptNext(); continue; }
     if (line.startsWith('/resume ')) {
       const id = line.slice(8).trim();
@@ -2810,6 +3834,93 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
         console.log(`Continuing "${s.title || 'Chat'}".`);
       }
       promptNext(); continue;
+    }
+    if (line === '/tree' || line.startsWith('/tree ')) {
+      const arg = line.slice(5).trim();
+      const syncTree = () => {
+        messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
+        said.length = 0;
+        for (const m of pathTo(rec.session)) {
+          if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
+        }
+      };
+      if (!arg) {
+        console.log(formatTreePicker(rec.session));
+      } else if (/^(?:summarize|sum)\s+\S+/i.test(arg)) {
+        const targetRef = arg.replace(/^(?:summarize|sum)\s+/i, '').trim();
+        const branches = listBranches(rec.session);
+        const picked = /^\d+$/.test(targetRef) ? branches[Number(targetRef) - 1] : branches.find((b) => b.leafId === targetRef || b.leafId.startsWith(targetRef));
+        if (!picked) { console.log(`No branch "${targetRef}" (/tree lists them).`); }
+        else if (!model) { console.log(`${C.bad}No active model to summarize with.${C.reset}`); }
+        else {
+          const input = summarizeBranch(rec.session, picked.leafId, { targetLeafId: rec.session.activeLeaf });
+          if (!input.ok) { console.log('That branch has no diverged messages to summarize.'); }
+          else {
+            try {
+              const r = await callCliModel(model, input.messages, [], { noCache: true, sessionId: rec.id });
+              const note = formatBranchSummaryNote(r.content, { branchLabel: picked.label });
+              if (note) {
+                rec.user(note);
+                messages.push({ role: 'user', content: note });
+                await rec.save();
+                console.log(`${C.accentSoft}(carried branch ${picked.index} summary into active branch)${C.reset}\n${renderMarkdown(r.content)}`);
+              }
+            } catch (e) { console.error(`${C.bad}Summary failed:${C.reset} ${e.message}`); }
+          }
+        }
+      } else {
+        const r = rec.switchTo(arg);
+        if (!r.ok) console.log(r.error);
+        else {
+          syncTree();
+          await rec.save();
+          const activeBranch = listBranches(rec.session).find((b) => b.active);
+          console.log(`Switched to branch ${activeBranch ? `#${activeBranch.index}` : r.activeLeaf} (${r.path.length} messages on active path).`);
+        }
+      }
+      promptNext(); continue;
+    }
+    if (line === '/edit' || line.startsWith('/edit ')) {
+      const newText = line.slice(5).trim();
+      const activePath = pathTo(rec.session);
+      const lastUser = [...activePath].reverse().find((m) => m.role === 'user' && !m.hidden);
+      if (!newText) { console.log('Usage: /edit <new prompt>  (branches from your last message without erasing history)'); promptNext(); continue; }
+      if (!lastUser) { console.log('No earlier message to edit yet.'); promptNext(); continue; }
+      if (!model) { console.log(`${C.bad}No active model found.${C.reset}`); promptNext(); continue; }
+      rec.branchFrom(lastUser.id, null);
+      messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
+      said.length = 0;
+      for (const m of pathTo(rec.session)) if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
+      console.log(`${C.dim}(created sibling branch from "${String(lastUser.content || '').slice(0, 50)}")${C.reset}`);
+      try { await doTurn(newText, askConfirm, { interactive: true }); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
+      console.log(''); promptNext(); continue;
+    }
+    if (line === '/retry') {
+      const activePath = pathTo(rec.session);
+      const lastUser = [...activePath].reverse().find((m) => m.role === 'user' && !m.hidden);
+      if (!lastUser) { console.log('No message to retry yet.'); promptNext(); continue; }
+      if (!model) { console.log(`${C.bad}No active model found.${C.reset}`); promptNext(); continue; }
+      // Rewind activeLeaf to lastUser without deleting the old assistant reply -> new reply becomes a sibling branch.
+      rec.branchFrom(lastUser.id, null, { asChild: true });
+      messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
+      said.length = 0;
+      for (const m of pathTo(rec.session)) if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
+      console.log(`${C.dim}(retrying on a new sibling branch; previous reply kept in /tree)${C.reset}`);
+      const retrySpan = srv.telemetry?.startSpan(rec.id, { name: 'turn', kind: 'turn', turnId: lastUser.id, attributes: { model: model.name, provider: model.provider, mode, retry: true } });
+      turnAc = new AbortController();
+      let retryErr = null;
+      try {
+        messages[0].content = sysPromptFor(String(lastUser.content || ''), false);
+        await runCliTurn({ model, messages, workspace, mode, perm, askFn: askConfirm, typed: String(lastUser.content || ''), signal: turnAc.signal, rec, turnId: lastUser.id, maxTurns: opts.maxTurns || 25, sessionId: rec.id });
+      } catch (e) { retryErr = e; console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
+      finally {
+        retrySpan?.end({ status: retryErr ? 'error' : 'ok' });
+        turnAc = null;
+        await rec.save();
+        await flushTraceRecorders().catch(() => {});
+        await srv.telemetry?.flush?.().catch(() => {});
+      }
+      console.log(''); promptNext(); continue;
     }
     if (line === '/rewind') { await cliRewind(rec.id, cliAskText, askConfirm); promptNext(); continue; }
     if (line === '/context') { // what the next request would fill the window with (estimates)
@@ -2852,18 +3963,45 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
     }
     if (line.startsWith('/model')) {
       const mArg = line.slice(6).trim();
-      if (mArg) model = await getAvailableCliModel(mArg);
+      if (mArg) { model = await getAvailableCliModel(mArg); cliLastRouted = null; }
       console.log(`Active model: ${model ? `${C.accentSoft}${model.provider}:${model.name}${C.reset}` : 'none'}`);
       promptNext(); continue;
     }
-    if (/^\/[\w-]+(\s|$)/.test(line) && !expandPrompt(line)) { console.log(`Unknown command ${line.split(/\s/)[0]} (/help lists them).`); promptNext(); continue; }
+    if (line === '/reload') {
+      try {
+        const r = await srv.reloadAll(workspace);
+        await loadCliExtensions(workspace);
+        await loadCliRea();
+        if (!CLI_PROFILE) await loadCliMcp(workspace, 2000);
+        console.log(`${C.ok}Reloaded${C.reset} (gen ${r.generation}): ${r.extensions.extensions.filter((x) => x.loaded).length} extension(s), ${r.extensions.tools.length} ext tool(s), ${r.extensions.commands.length} ext command(s), ${r.customizations.skills.length} skill(s), ${r.customizations.rules.length} rule(s).`);
+      } catch (e) { console.error(`${C.bad}Reload failed:${C.reset} ${e.message}`); }
+      promptNext(); continue;
+    }
+    if (!CLI_PROFILE && /^\/[a-zA-Z0-9_:-]+(\s|$)/.test(line)) {
+      const em = /^\/([a-zA-Z0-9_:-]+)(?:\s+([\s\S]*))?$/.exec(line);
+      if (em) {
+        const extCmd = await srv.extensions.runCommand(em[1], (em[2] || '').trim(), workspace, { sessionId: rec.id }).catch(() => ({ found: false }));
+        if (extCmd?.found) {
+          if (!extCmd.ok) { console.error(`${C.bad}Extension command /${em[1]} failed:${C.reset} ${extCmd.error}`); promptNext(); continue; }
+          if (typeof extCmd.prompt === 'string' && extCmd.prompt.trim()) {
+            if (!model) console.log(`${C.bad}No active model found.${C.reset}`);
+            else { try { await doTurn(extCmd.prompt, askConfirm); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); } }
+          } else if (extCmd.reply) {
+            console.log(renderMarkdown(extCmd.reply));
+          }
+          console.log(''); promptNext(); continue;
+        }
+      }
+    }
+    // /j and /hj at the start: a joke, sent as it is (the joke plugin reads it).
+    if (/^\/[\w-]+(\s|$)/.test(line) && !/^\/h?j(\s|$)/i.test(line) && !expandPrompt(line)) { console.log(`Unknown command ${line.split(/\s/)[0]} (/help lists them).`); promptNext(); continue; }
 
     if (!model) {
       console.log(`${C.bad}No active model found.${C.reset} Start Ollama or add a cloud key in Comedy Harness UI.`);
       promptNext(); continue;
     }
     try {
-      await doTurn(line, askConfirm);
+      await doTurn(line, askConfirm, { interactive: true });
       const left = cliCountdown(model, messages);
       if (left) console.log(`${C.dim}(${left})${C.reset}`);
     } catch (e) {
@@ -2872,15 +4010,17 @@ ${!local || heard ? hiddenRules().join('\n\n') : ''}${extras ? `\n\n${extras}` :
     console.log('');
     promptNext();
   }
+  cliCacheWarmer.cancelAll();
   rl.close();
   await rec.save();
+  await cliHooks('SessionEnd', { session_id: rec.id, reason: 'exit' }, workspace).catch(() => null);
   srv.stopRea(); srv.stopMcp();
 }
-// /sessions and comedy sessions: the chats in this folder.
-async function cliListChats(workspace, current) {
-  const list = await cliChatsIn(workspace);
-  if (!list.length) { console.log('No chats in this folder yet.'); return; }
-  for (const s of list.slice(0, 25)) console.log(`  ${s.id === current ? `${C.accent}*${C.reset}` : ' '} ${C.accentSoft}${s.id}${C.reset}  ${s.title || 'Chat'} ${C.dim}· ${cliAgo(s.updated || 0)} · ${(s.messages || []).filter((m) => m.role === 'user').length} messages${s.source === 'cli' ? ' · terminal' : ''}${C.reset}`);
+// /sessions and comedy sessions: the chats in this folder (--archived: the archived ones instead).
+async function cliListChats(workspace, current, { archived = false } = {}) {
+  const list = await cliChatsIn(workspace, { archived });
+  if (!list.length) { console.log(archived ? 'No archived chats in this folder.' : 'No chats in this folder yet.'); return; }
+  for (const s of list.slice(0, 25)) console.log(`  ${s.id === current ? `${C.accent}*${C.reset}` : ' '} ${C.accentSoft}${s.id}${C.reset}  ${s.title || 'Chat'} ${C.dim}· ${cliAgo(s.updated || 0)} · ${(s.messages || []).filter((m) => m.role === 'user').length} messages${s.source === 'cli' ? ' · terminal' : ''}${s.archived ? ' · archived' : ''}${(s.tags || []).length ? ` · tags: ${s.tags.join(', ')}` : ''}${C.reset}`);
   console.log(`${C.dim}Continue one with: comedy --resume <id>  (or /resume <id>)${C.reset}`);
 }
 // /rewind and comedy rewind: the file changes the AI made in a chat, by message; going back to before one puts every
@@ -2907,6 +4047,24 @@ async function cliRewind(sessionId, askText, askYes) {
     r = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, force: true });
   }
   console.log(`Put back ${r.restored.length} file${r.restored.length === 1 ? '' : 's'}${r.failed.length ? `; ${r.failed.length} could not be: ${r.failed.map((f) => `${path.basename(f.path)} (${f.why})`).join(', ')}` : ''}. (/rewind again shows "Before an earlier rewind", to undo this.)`);
+}
+
+// !command in the terminal: the same guards as run_command (permission rules, denylist, Sandbox, Download Guard),
+// then the command itself with structured output. No model call. Returns { stdout, stderr, code, ms } or null.
+async function cliShellEscape(command, { workspace, perm, sessionId, askFn, signal }) {
+  if (!workspace) { console.log(`${C.bad}Not run:${C.reset} no working folder: open a project first.`); return null; }
+  const args = { command };
+  const lim = srv.toolLimits('run_command', args, workspace, { preset: perm });
+  if (lim?.refuse) { console.log(`${C.bad}Not run:${C.reset} ${lim.refuse}`); return null; }
+  const decision = srv.serverApproval('run_command', args, workspace, { preset: perm, hook: '', mode: 'agent' });
+  if (decision === 'deny') { console.log(`${C.bad}Not run:${C.reset} ${DONTASK_DENIED}`); return null; }
+  if (lim?.ask || decision === 'ask' || decision === 'check') { // 'check' (Auto) asks the user here: a shell escape never calls a model
+    const why = lim?.ask || (srv.isDownloadCommand(command, workspace) ? 'Download detected. Explicit user confirmation is required before downloading anything.' : 'This command needs your OK under the current permission preset.');
+    if (!(await askFn(`${why} Run it? (y/N): `))) { console.log('Not run.'); return null; }
+    srv.approvals.issue({ sessionId, tool: 'run_command', args, decision: 'once', by: 'cli' });
+  }
+  try { return await srv.tools.run_command(args, workspace, { sessionId, preset: perm, structured: true, signal }); }
+  catch (e) { console.log(`${C.bad}Not run:${C.reset} ${e.message}`); return null; }
 }
 
 main().catch((e) => {

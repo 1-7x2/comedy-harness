@@ -102,18 +102,98 @@ export const EXTRA_TOOL_DEFS = [
       required: ['action'],
     },
   },
+  // ---- Multi-Forge tools (auto-matched GitHub, GitLab, Gitea/Forgejo; github_* tools remain aliases)
+  {
+    name: 'forge_prs',
+    description: 'Work with Pull/Merge Requests on GitHub, GitLab, or Gitea/Forgejo (auto-detected from git remote). Actions: status, list, for_branch, get, create, update, merge, comment, review.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['status', 'list', 'for_branch', 'get', 'create', 'update', 'merge', 'comment', 'review'] },
+        number: { type: 'integer' },
+        repository: { type: 'string', description: 'Optional "owner/repo" or GitLab "group/sub/repo".' },
+        forge: { type: 'string', enum: ['github', 'gitlab', 'gitea'] },
+        remote_url: { type: 'string' },
+        state: { type: 'string', enum: ['open', 'closed', 'all'] },
+        filter: { type: 'string', enum: ['', 'mine', 'review_requested'] },
+        q: { type: 'string' },
+        title: { type: 'string' },
+        body: { type: 'string' },
+        head: { type: 'string' },
+        base: { type: 'string' },
+        draft: { type: 'boolean' },
+        method: { type: 'string', enum: ['squash', 'merge', 'rebase'] },
+        delete_branch: { type: 'boolean' },
+        event: { type: 'string', enum: ['COMMENT', 'APPROVE', 'REQUEST_CHANGES'] },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'forge_issues',
+    description: 'List, read, create, update, or comment on issues on GitHub, GitLab, or Gitea/Forgejo (auto-detected from git remote).',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'get', 'create', 'update', 'comment'] },
+        number: { type: 'integer' },
+        repository: { type: 'string' },
+        forge: { type: 'string', enum: ['github', 'gitlab', 'gitea'] },
+        remote_url: { type: 'string' },
+        state: { type: 'string', enum: ['open', 'closed', 'all'] },
+        labels: { type: 'string' },
+        q: { type: 'string' },
+        title: { type: 'string' },
+        body: { type: 'string' },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'forge_checks',
+    description: 'Inspect PR/MR CI checks and pipeline runs on GitHub, GitLab, or Gitea/Forgejo.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['pr_checks', 'runs'] },
+        number: { type: 'integer' },
+        repository: { type: 'string' },
+        forge: { type: 'string', enum: ['github', 'gitlab', 'gitea'] },
+        remote_url: { type: 'string' },
+        branch: { type: 'string' },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'forge_repos',
+    description: 'List, search, or clone repositories on GitHub, GitLab, or Gitea/Forgejo.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'search', 'clone'] },
+        forge: { type: 'string', enum: ['github', 'gitlab', 'gitea'] },
+        remote_url: { type: 'string' },
+        q: { type: 'string' },
+        url: { type: 'string' },
+        dest: { type: 'string' },
+        branch: { type: 'string' },
+      },
+      required: ['action'],
+    },
+  },
 
   // ---- Environment Manager tool
   {
     name: 'manage_environment',
-    description: 'Manage Comedy Harness Environments (Local, Git Worktree, SSH, WSL): list, discover SSH hosts & WSL distros, create/update/delete environments with env vars and setup scripts, test connectivity, run setup scripts, or attach extra readable folders (add_dir).',
+    description: 'Manage Comedy Harness Environments (Local, Git Worktree, SSH, WSL, Docker, DevContainer): list, discover SSH hosts, WSL distros & Docker/DevContainer configs, create/update/delete environments with env vars and setup scripts, test connectivity, run setup scripts, or attach extra readable folders (add_dir).',
     parameters: {
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['list', 'get', 'discover', 'create', 'update', 'delete', 'test', 'run_setup', 'set_default', 'add_dir'], description: 'Environment action.' },
         id: { type: 'string', description: 'Environment ID.' },
         name: { type: 'string', description: 'Environment name.' },
-        type: { type: 'string', enum: ['local', 'worktree', 'ssh', 'wsl'], description: 'Environment type.' },
+        type: { type: 'string', enum: ['local', 'worktree', 'ssh', 'wsl', 'docker', 'devcontainer'], description: 'Environment type.' },
         workspace: { type: 'string', description: 'Local folder path or remote URL.' },
         base_branch: { type: 'string', description: 'Default base branch for worktrees.' },
         branch_prefix: { type: 'string', description: 'Branch prefix (e.g. "comedy/").' },
@@ -121,6 +201,7 @@ export const EXTRA_TOOL_DEFS = [
         env_vars: { type: 'object', description: 'Key-value environment variables for commands in this environment.' },
         ssh: { type: 'object', description: 'SSH config: { host, user, port, identityFile, remotePath }.' },
         wsl: { type: 'object', description: 'WSL config: { distro, remotePath }.' },
+        docker: { type: 'object', description: 'Docker/DevContainer config: { runtime, image, container, hostPath, workspaceFolder, readOnly, network, mounts, containerEnv, postCreateCommand }.' },
         folders: { type: 'array', items: { type: 'string' }, description: 'More absolute folder paths the AI may work in besides workspace (local and worktree; chats using the environment get them).' },
         pinned: { type: 'boolean', description: 'Pin to the top of the environments list (true) or unpin (false).' },
         dir: { type: 'string', description: 'Extra directory path to attach to this chat (for action="add_dir").' },
@@ -274,13 +355,24 @@ export const EXTRA_TOOL_DEFS = [
     description: 'List visible desktop windows (process name, PID, title, size and position). Read-only.',
     parameters: { type: 'object', properties: {} },
   },
+  {
+    name: 'read_terminal',
+    description: 'Read the recent output of a user terminal from the Terms pane (ANSI stripped, capped). Read-only: it never types into or controls the terminal. terminal: its id or name (default: the most recently active one); lines: how many (default 80, max 500).',
+    parameters: {
+      type: 'object',
+      properties: {
+        terminal: { type: 'string', description: 'Terminal id or name (default: the most recently active one).' },
+        lines: { type: 'integer', description: 'How many recent lines (default 80, max 500).' },
+      },
+    },
+  },
   // ---- Media made with code (lib/media): pictures, icons, sounds and videos, offline, nothing downloaded.
   {
     name: 'create_image',
     description: 'Make a picture with code: an app icon or logo, a banner, an illustration, a chart or a diagram. '
       + 'svg: a whole <svg> document (best for icons and logos), or html with css: a page (layout, text, gradients; libs adds chart, mermaid, katex, gridjs). '
       + 'Saves a PNG (or jpeg, webp); icon: true saves a Windows .ico with every size plus its 256 px PNG. '
-      + 'The picture comes back to you: look at it and fix what is off before you call it done. Without path it goes in media/images of the working folder. '
+      + 'The picture comes back to you: look at it and fix what is off before you call it done; if svg effects keep failing, switch to html. Drafts: path scratchpad/name.png. Without path it goes in media/images of the working folder. '
       + 'For an illustration, scene, character or poster, follow find_guide picture-craft (plan, palette, one light, layers back to front, shading, detail, a worked example): a first try is flat shapes on an empty background.',
     parameters: {
       type: 'object',
@@ -537,9 +629,9 @@ export const EXTRA_TOOL_DEFS = [
 
 // Tools safe to expose in read-only Plan mode (in addition to core read tools).
 export const EXTRA_PLAN_TOOLS = new Set([
-  'github_prs', 'github_issues', 'github_checks', 'github_repos', 'manage_environment',
+  'github_prs', 'github_issues', 'github_checks', 'github_repos', 'forge_prs', 'forge_issues', 'forge_checks', 'forge_repos', 'manage_environment',
   'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot',
-  'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'mcp_resources', 'computer',
+  'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'mcp_resources', 'computer',
   'list_agents', 'cron_list', 'exit_plan_mode',
 ]);
 

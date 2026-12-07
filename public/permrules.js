@@ -11,6 +11,8 @@
 // When several rules match, deny wins over ask, and ask over allow. Downloads still ask (the Download Guard), and an
 // allow rule never lifts the Sandbox or the denylist.
 
+import { parseShell, subcommandStrings } from './shellast.js';
+
 const FILE_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'look_at_image', 'read_image_text', 'detect_palette', 'package_app']);
 const RULE_RE = /^\s*(deny|ask|allow)\s+([A-Za-z0-9_*]+)\s*(?:\((.*)\))?\s*$/i;
 
@@ -63,13 +65,21 @@ function subjects(toolName, args = {}, ws = '') {
   if (toolName === 'apply_patch') return [...String(args.patch || '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\+\+\+ (?:b\/)?(.+)$/gm)].map((m) => rel((m[1] || m[2]).trim()));
   return [''];
 }
+function singleCommandHits(pattern, value) {
+  if (!pattern) return true;
+  const cmd = String(value || '').trim().toLowerCase();
+  const p = pattern.replace(/:\*$/, '*').toLowerCase();
+  return new RegExp(`^${escRe(p).replace(/\*/g, '.*')}$`, 's').test(cmd) || (!p.includes('*') && cmd === p);
+}
+function subHits(pattern, sub) {
+  if (!pattern) return true;
+  return singleCommandHits(pattern, sub.text)
+    || (!!sub.canonicalText && singleCommandHits(pattern, sub.canonicalText))
+    || (!!sub.raw && singleCommandHits(pattern, sub.raw));
+}
 function patternHits(toolName, pattern, value) {
   if (!pattern) return true;
-  if (toolName === 'run_command' || toolName === 'manage_task') {
-    const cmd = value.trim().toLowerCase();
-    const p = pattern.replace(/:\*$/, '*').toLowerCase();
-    return new RegExp(`^${escRe(p).replace(/\*/g, '.*')}$`, 's').test(cmd) || (!p.includes('*') && cmd === p);
-  }
+  if (toolName === 'run_command' || toolName === 'manage_task') return singleCommandHits(pattern, value);
   if (toolName === 'web_fetch' || toolName === 'web_interact') {
     let host = '';
     try { host = new URL(/^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`).hostname.toLowerCase(); } catch { /* not an address */ }
@@ -82,10 +92,40 @@ function patternHits(toolName, pattern, value) {
 }
 const RANK = { deny: 3, ask: 2, allow: 1 };
 // The strongest rule that matches this call, or null.
+// For run_command/manage_task, evaluates every parsed subcommand (Step 36) with the raw string check as backstop:
+//   - deny/ask hits if ANY parsed subcommand (or the raw command) matches.
+//   - allow hits only if EVERY parsed subcommand is allowed (and has no unmentioned output redirection).
 export function matchRule(rules, toolName, args, ws) {
+  const parsedList = parseRules(rules).filter((r) => toolRe(r.tool).test(toolName));
+  if (!parsedList.length) return null;
+  if (toolName === 'run_command' || (toolName === 'manage_task' && args?.command)) {
+    const rawCmd = String(args?.command || '');
+    const ast = parseShell(rawCmd);
+    const subs = subcommandStrings(ast);
+    let best = null;
+    for (const r of parsedList) {
+      if (r.decision === 'allow') continue;
+      const hit = !r.pattern || singleCommandHits(r.pattern, rawCmd) || subs.some((s) => subHits(r.pattern, s));
+      if (hit && (!best || RANK[r.decision] > RANK[best.decision])) best = r;
+    }
+    if (best) return best;
+    const allows = parsedList.filter((r) => r.decision === 'allow');
+    if (!allows.length) return null;
+    const wildcardAllow = allows.find((r) => !r.pattern);
+    if (wildcardAllow) return wildcardAllow;
+    if (!subs.length) return allows.find((r) => singleCommandHits(r.pattern, rawCmd)) || null;
+    if (!ast.complete) return null;
+    const hasOutRedir = subs.some((s) => (s.redirections || []).some((rd) => /^([1*]?>>?|&>>?)$/.test(rd.op)));
+    let matchedAllow = null;
+    for (const s of subs) {
+      const hit = allows.find((r) => (!hasOutRedir || r.pattern.includes('>')) && subHits(r.pattern, s));
+      if (!hit) return null;
+      if (!matchedAllow) matchedAllow = hit;
+    }
+    return matchedAllow;
+  }
   let best = null;
-  for (const r of parseRules(rules)) {
-    if (!toolRe(r.tool).test(toolName)) continue;
+  for (const r of parsedList) {
     const vals = subjects(toolName, args, ws);
     if (!vals.some((v) => patternHits(toolName, r.pattern, v))) continue;
     if (!best || RANK[r.decision] > RANK[best.decision]) best = r;

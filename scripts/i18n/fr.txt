@@ -2643,3 +2643,418 @@
 2653	Impossible de télécharger le plugin Agent Client ({0} : HTTP {1}).
 2654	Le téléchargement n’est pas le plugin Agent Client (id "{0}").
 2655	Installé, mais {0} est illisible, donc le plugin n’est pas activé.
+2656	non chargé
+2657	Récemment utilisés
+2658	Auto Router
+2659	sur cet ordinateur
+2660	Aucun modèle chargé
+2661	Rien à transmettre pour l’instant.
+2662	Passation à une nouvelle discussion
+2663	Une nouvelle discussion dans le même dossier démarre à partir d’un court résumé de celle-ci. Modifiez-le avant l’envoi.
+2664	Prochain objectif
+2665	Ce que la nouvelle discussion doit faire ensuite
+2666	Ajouter un résumé rédigé par le modèle
+2667	Un appel de modèle de plus.
+2668	Premier message
+2669	Démarrer une nouvelle discussion
+2670	Écrivez le premier message.
+2671	celle affichée
+2672	Résumer dans cette branche
+2673	Passer à la branche
+2674	Modifier et réessayer conservent les versions précédentes sous forme de branches.
+2675	Cette discussion n’a qu’une branche. Modifiez un message ou réessayez une réponse pour en commencer une autre.
+2676	Rien à résumer sur cette branche.
+2677	Résumé en cours…
+2678	Le résumé part avec votre prochain message.
+2679	Comedy Harness {0} est disponible sur GitHub Releases
+2680	Passer à {0} ?
+2681	Télécharger {0} ({1} Mo) depuis GitHub Releases et vérifier sa somme de contrôle SHA-256 avant l’installation.
+2682	Téléchargement de {0}…
+2683	Ça n’a pas marché.
+2684	Téléchargé et vérifié : {0}. Lancez-le pour installer la nouvelle version.
+2685	Cette réponse s’est arrêtée quand Comedy Harness s’est fermé. Envoyez « continue » pour la laisser reprendre.
+2686	Archivée
+2687	Désarchivée
+2688	{0} discussions archivées
+2689	{0} discussions désarchivées
+2690	Tags
+2691	Tags, séparés par des virgules
+2692	travail, bug, idée
+2693	Sélectionner des discussions
+2694	Filtrer par titre ou #tag
+2695	Archiver la sélection
+2696	Désarchiver la sélection
+2697	Taguer la sélection…
+2698	Exporter la sélection
+2699	Supprimer la sélection
+2700	Taguer les discussions sélectionnées
+2701	Tag
+2702	Supprimer {0} discussions ?
+2703	Elles seront supprimées de cet ordinateur. Exportez-les d’abord si vous voulez une copie.
+2704	{0} discussions supprimées
+2705	Masquer les archivées
+2706	Afficher les archivées ({0})
+2707	Voir le diff
+2708	délai dépassé
+2709	({0} ms)
+2710	Shell
+2711	Contexte ajouté
+2712	Orienté
+2713	1 appel d’outil à l’intérieur
+2714	{0} appels d’outils à l’intérieur
+2715	/steer ou Ctrl+Enter : l’IA le lit à sa prochaine étape. /inject : contexte seulement.
+2716	Ajouté : l’IA le lit comme contexte à sa prochaine étape.
+2717	Orientation : l’IA le lit à sa prochaine étape.
+2718	Gardé comme contexte pour votre prochain message.
+2719	Orientation : « {0} » parvient à l’IA à sa prochaine étape · Esc arrête la réponse
+2720	Au travail… Esc la chasse de scène · Enter met votre prochain message en attente · Ctrl+Enter l’oriente maintenant
+2721	Contexte gardé pour votre prochain message : « {0} »
+2722	Les branches de cette discussion : passez à l’une d’elles, ou reportez-y un résumé
+2723	Pendant que l’IA travaille : elle le lit à sa prochaine étape, sans l’arrêter (Ctrl+Enter)
+2724	Contexte pour la prochaine étape de l’IA, ou pour votre prochain message, sans tour à lui seul
+2725	Blague : l’assistant blagues et jeux de mots lit ce message (/j ou /hj n’importe où dedans)
+2726	Coût : environ ${0}, d’après la liste de prix (Paramètres → Modèles et clés → Prix et dépenses).
+2727	Modes : {0}
+2728	Mode : {0}
+2729	Cascade des durées
+2730	cette discussion, ses derniers tours
+2731	Terminaux (@terminal)
+2732	Ce terminal n’a encore rien à afficher.
+2733	Il n’y a pas de mode nommé {0} ici.
+2734	compte cloud
+2735	Serveurs de modèles sur ce PC…
+2736	Comptes cloud…
+2737	Se connecter à un fournisseur…
+2738	Prix et dépenses…
+2739	Exa : enregistrée ({0})
+2740	Clé API Exa
+2741	Kagi : enregistrée ({0})
+2742	Clé API Kagi (jeton de bot)
+2743	Perplexity : enregistrée ({0})
+2744	Clé API Perplexity
+2745	URL SearXNG
+2746	SearXNG : votre propre instance (format JSON activé), utilisée en premier si elle est définie.
+2747	La recherche web fonctionne sans clé (DuckDuckGo, puis Wikipedia). Une clé donne de meilleurs résultats et aide là où DuckDuckGo est bloqué. Offres gratuites sur tavily.com et brave.com/search/api. {31}{32}
+2748	Dossier Comedy Harness
+2749	Les fichiers qu’une discussion « Aucun projet » produit arrivent ici, triés en Images, Documents, Vidéos, Sons, 3D et Projets. Les brouillons restent dans le brouillon de chaque discussion jusqu’à ce que vous les gardiez.
+2750	Garder les terminaux actifs quand l’appli se recharge
+2751	Les shells du volet Terminaux et ce qu’ils ont affiché vivent dans un petit programme en arrière-plan, et survivent donc à un redémarrage. Le désactiver les ferme.
+2752	Stockage et traces…
+2753	Webhooks…
+2754	Dossiers de projet
+2755	Les hooks, serveurs MCP, extensions et paramètres propres à un dossier ne s’exécutent qu’une fois que vous lui faites confiance.
+2756	Dossiers de confiance…
+2757	Nettoyer les autorisations de dossiers du sandbox
+2758	Certains dossiers n’ont pas pu être nettoyés : {0}
+2759	L’utilisateur du sandbox n’a plus accès à {0} dossier.
+2760	L’utilisateur du sandbox n’a plus accès à {0} dossiers.
+2761	L’utilisateur du sandbox n’a aucun accès à un dossier à retirer.
+2762	Format
+2763	JSON (à importer ici ou sur un autre PC)
+2764	Exporter en HTML (hors ligne)
+2765	Exporter en Markdown
+2766	Masquer les secrets et les chemins personnels
+2767	Les clés, jetons, mots de passe, e-mails et votre dossier utilisateur sont remplacés avant l’enregistrement du fichier.
+2768	Personnalisés
+2769	Ajouter des modes
+2770	Un fichier Markdown dans .comedy/modes (ce projet) ou ~/.comedy/modes (tous les projets).
+2771	Extensions et sidecars
+2772	Serveurs MCP, compétences, règles, commandes slash et agents assistants de Claude Code, Cursor, Windsurf, Codex, OpenCode, Gemini CLI et Pi
+2773	Migrer depuis d’autres outils d’IA…
+2774	Désarchiver
+2775	Archiver
+2776	Tags…
+2777	Sélectionner plusieurs discussions…
+2778	Consolider les souvenirs en veille (Auto-Dream)
+2779	Après 15 minutes sans rien d’actif, au plus toutes les 6 heures : fusionne les souvenirs qui disent la même chose, garde le plus récent de deux qui se contredisent et supprime ceux qui ont expiré. Aucun appel de modèle.
+2780	Consolider maintenant
+2781	La consolidation est déjà en cours.
+2782	Rien à consolider : ni doublons, ni contradictions, ni souvenirs expirés.
+2783	Garder le plus récent
+2784	Consolider les souvenirs ?
+2785	pas sur ce PC
+2786	configuration trouvée, programme non installé
+2787	Vérifier les erreurs de chaque fichier modifié
+2788	Après une modification de fichier par l’IA, les erreurs et avertissements du serveur de langage reviennent avec la modification, pour qu’elle les corrige tout de suite.
+2789	Formater les fichiers modifiés avec le formateur du projet
+2790	Prettier, Black, Ruff, gofmt, rustfmt… quand le projet a sa configuration et que le programme est installé. N’en télécharge jamais. Un projet peut l’activer ou le désactiver dans .comedy/settings.local.json.
+2791	Dans ce projet :
+2792	Aucune configuration de formateur dans ce projet.
+2793	Ce projet active le formatage.
+2794	Ce projet désactive le formatage.
+2795	Autres serveurs de langage (JSON)
+2796	Un serveur sur ce PC pour un autre langage, ou des réglages pour un serveur intégré ({ "py": { "disabled": true } }). Comedy Harness ne les télécharge jamais.
+2797	Installer les serveurs TypeScript et Python
+2798	Autres serveurs de langage : ce n’est pas un objet JSON.
+2799	Compatible OpenAI
+2800	Charger
+2801	1 modèle
+2802	à l’arrêt
+2803	Serveurs de modèles sur ce PC
+2804	Outre Ollama : LM Studio, llama.cpp et vLLM sont trouvés sur leurs ports habituels. Leurs modèles apparaissent dans le sélecteur de modèles et ne quittent jamais ce PC.
+2805	Chercher LM Studio, llama.cpp et vLLM sur leurs ports habituels
+2806	En cours
+2807	Aucun trouvé. Démarrez le serveur de LM Studio, llama-server ou vLLM, puis cherchez à nouveau.
+2808	Ajouter un serveur
+2809	Tout serveur de ce PC qui parle l’API OpenAI. Les adresses hors de ce PC ne sont pas utilisées.
+2810	Chercher à nouveau
+2811	Utilisez une adresse de ce PC, comme http://127.0.0.1:5000.
+2812	Déchargement…
+2813	{0} chargé
+2814	{0} déchargé
+2815	une clé API Bedrock
+2816	votre profil AWS
+2817	variables d’environnement
+2818	clés d’accès
+2819	la commande gcloud
+2820	un compte de service
+2821	Application Default Credentials
+2822	Enregistrée. Collez-en une nouvelle pour la remplacer.
+2823	Collez le JSON du fichier de clé
+2824	Enregistré. Tapez pour remplacer.
+2825	Prêt
+2826	signe les requêtes avec {0}
+2827	Non configuré
+2828	Autres ID de modèles (séparés par des virgules)
+2829	Les modèles auxquels votre compte a accès. Quelques-uns des plus courants sont déjà listés.
+2830	Retirer {0}
+2831	Comptes cloud
+2832	Ses clés enregistrées sont supprimées de cet ordinateur. Les discussions qui ont utilisé ses modèles restent.
+2833	Ce n’est pas un fichier de clé de compte de service (il faut client_email et private_key).
+2834	Connecté
+2835	se renouvelle tout seul
+2836	Saisissez le code {0} sur
+2837	Terminez la connexion dans votre navigateur…
+2838	Non connecté
+2839	Se connecter à un fournisseur
+2840	Pour les fournisseurs qui proposent une connexion à la place d’une clé API (ou en plus). Comedy Harness n’a pas d’appli OAuth à lui : enregistrez-en une dans les paramètres développeur du fournisseur avec l’adresse ci-dessous, puis saisissez-la ici. Le jeton est chiffré sur ce PC et utilisé comme clé de ce fournisseur.
+2841	Adresse de redirection de votre appli OAuth
+2842	Vos connexions
+2843	ID client
+2844	Secret client (facultatif)
+2845	URL d’autorisation (connexion dans le navigateur)
+2846	URL du code d’appareil (connexion avec un code)
+2847	URL du jeton
+2848	Scopes
+2849	Retirer cette appli
+2850	Enregistrer l’appli
+2851	Retirer l’appli OAuth de {0} ?
+2852	Ses réglages et tous les jetons de connexion sont supprimés de cet ordinateur.
+2853	Enregistrée. Connectez-vous depuis la liste.
+2854	Déconnecté de {0}.
+2855	Prix et dépenses
+2856	Garder à jour les détails des modèles depuis models.dev
+2857	Fenêtres de contexte, prix par million de tokens et nouveaux modèles, vérifiés une fois par jour. Désactivé : la liste intégrée à cette version est utilisée.
+2858	Mis à jour {0} · {1} modèles
+2859	Liste intégrée utilisée ({0} modèles)
+2860	Plafonds de dépenses
+2861	Plafond par discussion (USD)
+2862	Plafond quotidien (USD)
+2863	Avertir à (%)
+2864	Met l’agent en pause avant le prochain appel de modèle quand un plafond est atteint. Les coûts viennent du coût indiqué par le fournisseur, ou des prix ci-dessus. Les modèles locaux sont gratuits sauf s’ils ont un prix.
+2865	Maintien du cache de prompt
+2866	Envoie un minuscule signal avant l’expiration du cache de prompt du fournisseur, seulement quand ça fait économiser de l’argent. Désactivé par défaut.
+2867	Mise à jour…
+2868	Détails des modèles mis à jour ({0} modèles).
+2869	Mise à jour impossible : {0}
+2870	Sorties de commandes
+2871	Points de contrôle
+2872	Snapshots
+2873	Captures d’écran
+2874	Discussions (jamais supprimées)
+2875	Durées des tours
+2876	{0} plus ancien que la limite
+2877	Dernier nettoyage {0} : {1} supprimés, {2} libérés.
+2878	Stockage et traces
+2879	Ce que Comedy Harness garde sur ce PC. Les sorties de commandes, points de contrôle, snapshots et captures d’écran plus anciens que la limite ci-dessous sont supprimés automatiquement une fois par jour. Les discussions ne sont jamais supprimées.
+2880	Espace utilisé
+2881	Récupérable
+2882	Garder les fichiers pendant (jours)
+2883	Point de terminaison de traces OTLP (facultatif)
+2884	Les durées de chaque tour restent sur ce PC pour /insights. Avec un point de terminaison (OTLP sur HTTP, JSON), les mêmes spans y sont aussi envoyés, pour Jaeger, Grafana Tempo ou Honeycomb. Laissez-le vide pour les garder ici seulement.
+2885	Nettoyer maintenant
+2886	Garder les fichiers pendant : saisissez un nombre de jours de 1 à 3650.
+2887	Le point de terminaison de traces doit commencer par http:// ou https://.
+2888	Supprimer les fichiers de plus de {0} jours ?
+2889	Anciennes sorties de commandes, points de contrôle, snapshots et captures d’écran. Les discussions sont conservées. Restaurer un point de contrôle plus ancien ne sera plus possible.
+2890	Un nettoyage est déjà en cours.
+2891	Nettoyé : {0} supprimés, {1} libérés.
+2892	Rien à supprimer.
+2893	Prévenir la discussion du dossier et afficher une notification
+2894	Lancer une automatisation
+2895	Lancer un prompt en arrière-plan
+2896	À l’écoute sur {0}
+2897	Pas à l’écoute : {0}
+2898	Pas à l’écoute
+2899	Événements (séparés par des virgules, * pour tous)
+2900	Ensuite
+2901	Automatisation
+2902	Pas encore d’automatisation
+2903	Message
+2904	Vide : un résumé de l’événement. {{event}}, {{repo}}, {{title}}, {{body}}, {{url}} et {{payload}} sont remplis.
+2905	Vide : le dossier de travail par défaut
+2906	Secret (HMAC-SHA256)
+2907	Le secret que vous donnez au service émetteur
+2908	En-tête de signature (facultatif)
+2909	Accepter les requêtes sans signature valide (quiconque atteint le port peut le déclencher)
+2910	Webhooks
+2911	Un écouteur séparé pour GitHub, Stripe et d’autres services. Un POST signé vers l’un de ses chemins prévient une discussion, lance une automatisation ou lance un prompt. Il est désactivé tant que vous ne l’activez pas.
+2912	Écouter les webhooks
+2913	Cela expose l’écouteur au-delà de ce PC. Donnez un secret à chaque règle.
+2914	127.0.0.1 n’est que ce PC. Pour un service sur Internet, pointez un tunnel (cloudflared, ngrok) vers ce port.
+2915	Règles
+2916	Pas encore de règle. Une requête vers un chemin sans règle reçoit un 404.
+2917	Dernières livraisons
+2918	Rien reçu pour l’instant.
+2919	Ajouter une règle
+2920	Règle de webhook
+2921	Le port doit être un nombre entier de 0 à 65535.
+2922	Donnez un secret à chaque règle avant d’écouter au-delà de ce PC.
+2923	Écouter au-delà de ce PC ?
+2924	Les autres ordinateurs du réseau peuvent atteindre {0}:{1}. Seules les requêtes signées exécutent une règle, sauf si une règle accepte les requêtes non signées.
+2925	Écouter
+2926	Enregistré. À l’écoute sur {0}
+2927	De confiance
+2928	Restreint
+2929	De confiance jusqu’à la fermeture de l’appli
+2930	depuis vos projets
+2931	ses hooks ont été approuvés
+2932	ses extensions ont été approuvées
+2933	ses serveurs MCP ont été approuvés
+2934	Révoquer la confiance
+2935	Dossiers de confiance
+2936	Dans un dossier de confiance, les hooks, serveurs MCP, extensions et paramètres du projet peuvent s’exécuter. Un dossier sans confiance demande la première fois qu’une discussion l’ouvre. Les dossiers restreints s’ouvrent avec tout cela désactivé.
+2937	Pas encore de dossier. Chaque dossier demande la première fois qu’une discussion l’ouvre.
+2938	Révoquer la confiance ?
+2939	{0} redemandera la prochaine fois qu’une discussion l’ouvrira. Ses hooks, serveurs MCP et extensions s’arrêtent d’ici là.
+2940	Confiance révoquée
+2941	Serveur MCP
+2942	Compétence
+2943	Règle
+2944	Commande slash
+2945	Agent assistant
+2946	Ignoré : {0}
+2947	Migrer depuis d’autres outils d’IA
+2948	{0} à importer, {1} ignorés
+2949	Rien à importer n’a été trouvé.
+2950	Cochez au moins un élément.
+2951	Certains éléments n’ont pas été importés : {0}
+2952	En attente de redémarrage
+2953	Planté
+2954	Démarrage
+2955	Recharger les extensions
+2956	Les extensions sont des fichiers JavaScript qui ajoutent des outils, des commandes slash, des panneaux et des routes de modèles : dans .comedy/extensions pour ce projet, dans ~/.comedy/extensions pour tous les projets, ou depuis un plugin. Les sidecars sont des programmes qui tournent à côté de Comedy Harness. Les extensions et sidecars d’un projet ne s’exécutent qu’après votre approbation.
+2957	Utiliser cette extension
+2958	depuis un plugin
+2959	Cette extension de projet exécute du code sur votre PC. Lui faire confiance ?
+2960	Faire confiance
+2961	Révoquer
+2962	Planté après {0} redémarrages
+2963	Redémarrer
+2964	Démarrer
+2965	Approuver ce sidecar ? Il exécute un programme sur votre PC.
+2966	non connecté
+2967	{0} en attente de votre accord
+2968	Ouvrez un dossier de projet pour voir sa forge Git.
+2969	Ce dossier n’a pas de remote GitHub, GitLab, Gitea ou Forgejo.
+2970	Connecté en tant que {0} ({1})
+2971	Un jeton est défini ({0})
+2972	Pas de jeton : dépôts publics seulement. Définissez-en un dans Paramètres → Modèles et clés, ou avec la CLI propre à la forge.
+2973	Extensions
+2974	(gén. {0})
+2975	Pas encore d’extension.
+2976	Sidecars
+2977	Pas encore de sidecar. Un sidecar est un manifeste .json dans .comedy/sidecars ou ~/.comedy/sidecars.
+2978	Canaux
+2979	Aucune appli de discussion connectée. Une extension ou un plugin en ajoute une.
+2980	Forge Git
+2981	Faire confiance à cette extension ?
+2982	Elle s’exécute comme du JavaScript dans Comedy Harness, avec les mêmes droits que l’appli. Ne lui faites confiance que si vous savez ce qu’elle fait.
+2983	Le panneau est vide.
+2984	Approuver ce sidecar ?
+2985	Il exécute un programme sur votre PC.
+2986	Journaux : {0}
+2987	Rien de journalisé pour l’instant.
+2988	Rechargé (gén. {0}) : {1} extension(s), {2} outil(s), {3} commande(s).
+2989	Supprimé
+2990	Modifié
+2991	Renommé
+2992	Transmis
+2993	Livrables
+2994	{0} fichier(s) modifié(s) dans ce tour
+2995	Relire
+2996	{0} lignes de plus
+2997	Modifications depuis votre dernier message ({0})
+2998	Tout ce qui a changé dans le dossier du projet depuis, commandes comprises. Rétablissez une partie à la fois.
+2999	Rétablir la partie
+3000	Une partie de {0} rétablie. /rewind peut l’annuler.
+3001	le dossier du projet
+3002	le dossier Comedy Harness
+3003	Brouillon ({0})
+3004	Brouillons que l’IA a faits pour cette discussion. Gardez-en un pour le copier dans : {0}.
+3005	Ouvrir le dossier
+3006	Vider le brouillon
+3007	Gardé sous {0}
+3008	Vider le brouillon ?
+3009	Les {0} fichier(s) de brouillon du brouillon de cette discussion sont supprimés. Les fichiers que vous avez gardés restent.
+3010	Modifications sur {0}
+3011	{0} fichier(s) modifié(s) depuis que cette branche a quitté la branche actuelle.
+3012	Cette branche n’a aucune modification que la branche actuelle n’a pas.
+3013	Le diff est coupé ici.
+3014	Fusionner dans la branche actuelle
+3015	Conflits de fusion
+3016	{0} et la branche actuelle ont modifié les mêmes lignes dans : {1}. La fusion a été arrêtée, donc rien n’a encore changé.
+3017	Je les corrige moi-même
+3018	Laisser l’IA les résoudre
+3019	la branche actuelle
+3020	Fusionner {0} ?
+3021	Ses modifications sont fusionnées dans {0}. Les modifications non validées du projet bloquent la fusion.
+3022	Validez ou mettez de côté (stash) vos {0} modification(s) non validée(s) d’abord, puis fusionnez.
+3023	Résolvez les conflits de fusion de {0} dans {1} dans : {2}. Gardez ce que les deux côtés voulaient, supprimez les marqueurs de conflit, indexez les fichiers puis terminez la fusion avec git commit.
+3024	La fusion est ouverte avec des conflits dans {0} fichier(s). Corrigez-les, puis validez.
+3025	{0} sélectionnée(s)
+3026	code {0}
+3027	Avertissement de dépenses : {0} sur {1} du plafond utilisés.
+3028	Aucune modification de fichier à annuler ici.
+3029	Aucune copie de {0} n’a été gardée, il ne peut donc pas être remis en place.
+3030	Revenez à l’un de vos messages. Ce qui vient après est gardé sous forme de branche vers laquelle vous pouvez revenir. Ce que les commandes ont changé est aussi rétabli.
+3031	hooks (.comedy/hooks.json)
+3032	extensions : {0}
+3033	compétences qui exécutent des commandes : {0}
+3034	une configuration de lancement
+3035	Faire confiance à ce dossier de projet ?
+3036	Ce dossier contient des paramètres de projet qui peuvent exécuter des commandes sur ce PC : {0}. Ne faites confiance qu’aux dossiers auxquels vous faites confiance.
+3037	Restreint (lecture seule) : l’IA peut lire le dossier, mais elle ne peut y modifier aucun fichier ni y exécuter de commande, et aucun des paramètres propres au dossier ne démarre.
+3038	Restreint (lecture seule)
+3039	Faire confiance pour cette session
+3040	Faire confiance définitivement
+3041	!command s’exécute dans le dossier de projet de la discussion. Choisissez d’abord un dossier pour cette discussion.
+3042	Exécuter cette commande ?
+3043	L’utilisateur du sandbox garde l’accès à chaque dossier de projet où il a travaillé. Cela le lui retire pour tous ; il le récupère à la prochaine commande exécutée dans l’un d’eux.
+3044	trouvé
+3045	Ce que Comedy Harness a trouvé dans les paramètres d’autres outils d’IA sur ce PC et dans ce projet. Rien ne change dans ces outils ; ce que vous cochez est copié ici.
+3046	{0} importé(s). Les serveurs MCP démarrent à l’usage ; les compétences, règles, agents et prompts sont dans Personnalisations.
+3047	{0} redémarrages
+3048	{0} modèles
+3049	Utilisez des modèles via votre propre compte AWS ou Google Cloud au lieu d’une clé API. Les requêtes sont signées sur ce PC ; les clés sont chiffrées ici et ne partent que vers AWS ou Google.
+3050	Résumer les anciens messages pour libérer du contexte. Ajoutez ce qu’il faut garder : /compact <sujet>
+3051	Démarrer une nouvelle discussion à partir d’un court résumé de celle-ci : /handoff <prochain objectif>
+3052	Changer de mode, y compris les vôtres : /mode <nom>
+3053	le nom « rea » est intégré
+3054	un serveur portant ce nom existe déjà dans Comedy Harness
+3055	un prompt enregistré portant ce nom existe déjà
+3056	Comedy Harness charge déjà ce fichier de règles
+3057	Comedy Harness lit déjà cet agent (ses dossiers .claude/agents)
+3058	Comedy Harness lit déjà ce skill (il parcourt les dossiers .claude/skills)
+3059	un agent portant ce nom existe déjà
+3060	Pi : aucune configuration trouvée dans ~/.pi (son emplacement n’est pas documenté ici) ; ignoré.
+3061	Pi : ~/.pi existe, mais aucun serveur MCP n’a été trouvé dans settings.json/config.json ; le reste de sa configuration n’est pas documenté ici.
+3062	même texte que {0}
+3063	Les 36 fournisseurs cloud, les comptes AWS et Google Cloud, les connexions aux fournisseurs et les modèles cloud d’Ollama. Les modèles de ce PC continuent de marcher.
+3064	Détails des modèles depuis models.dev
+3065	La mise à jour des prix et des tailles de contexte. La dernière copie enregistrée continue de marcher.
+3066	GitLab, Gitea et Forgejo
+3067	Les pull requests, issues et vérifications là-bas, sauf si le serveur est sur votre réseau local.
+3068	Webhooks et applis de messagerie
+3069	Les services et messageries sur Internet ne peuvent pas joindre Comedy Harness. Ceux de ce PC ou de votre réseau local, si.
+3070	Modèles sur ce PC (Ollama, LM Studio, llama.cpp, vLLM)

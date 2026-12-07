@@ -226,3 +226,194 @@ Examples:
 Known "1. Uses Ubuntu 22.04", user writes "I upgraded to Ubuntu 24.04 last week" -> [{"text": "Uses Ubuntu 24.04", "category": "fact", "evidence": "I upgraded to Ubuntu 24.04", "replaces": 1}]`;
 
 export const REMEMBER_TOOL_DESCRIPTION = 'Save one lasting fact about the user to long-term memory so future chats know it. Use it when the user asks you to remember something, or clearly states a stable fact about themselves (name, job, the tools, OS or languages they use), a lasting preference, a standing rule for how you should work ("always", "never", "from now on"), or corrects you in a way that should apply next time. Do NOT use it for questions the user asked, things they searched for or are looking up, one-off tasks, details that only matter in this chat, guesses about them, or secrets. If you are not sure it is worth keeping, don\'t save it (you can ask "Want me to remember that?").';
+
+// ------------------------------------------------------------------ structured topics & BM25 retrieval (Step 24)
+export const MEM_TOPICS = ['user', 'preferences', 'debugging-lessons'];
+const VALID_TOPIC_RE = /^(?:user|preferences|debugging-lessons|project\/[a-z0-9][a-z0-9_-]{0,47})$/;
+const LESSON_RE = /\b(?:bug|bugs|fix|fixed|error|errors|crash|crashes|lesson|lessons|gotcha|gotchas|workaround|regression|pitfall|flaky|timeout|debug|debugging|race condition|edge case|root cause|failed because|broke when|watch out)\b/i;
+const CORE_IDENTITY_RE = /\b(?:name is|called|call me|pronouns|native language|speaks?|time ?zone|uses (?:windows|macos|mac|linux|ubuntu)|os is)\b/i;
+const CORE_RULE_RE = /\b(?:always|never|concise|short answers?|brief|respond in|reply in|speak in|from now on|by default)\b/i;
+
+export function sameProjectScope(a, b) {
+  const norm = (v) => String(v || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  return norm(a) === norm(b);
+}
+
+export function projectSlug(projectPath) {
+  const raw = String(projectPath || '').trim().replace(/^project\//i, '').replace(/[\\/]+$/, '');
+  if (!raw) return 'general';
+  const base = raw.split(/[\\/]/).filter(Boolean).pop() || raw;
+  const slug = base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+  return slug || 'general';
+}
+
+export function topicForMemory(m) {
+  if (!m || typeof m !== 'object') return 'user';
+  const explicit = String(m.topic || '').trim().toLowerCase();
+  if (m.project) {
+    if (explicit.startsWith('project/') && VALID_TOPIC_RE.test(explicit)) return explicit;
+    return `project/${projectSlug(m.project)}`;
+  }
+  if (VALID_TOPIC_RE.test(explicit)) return explicit;
+  const cat = String(m.category || 'note');
+  const txt = String(m.text || '');
+  if (cat === 'lesson' || (LESSON_RE.test(txt) && ['note', 'rule', 'fact'].includes(cat))) return 'debugging-lessons';
+  if (cat === 'preference' || cat === 'rule') return 'preferences';
+  if (cat === 'project') return 'project/general';
+  return 'user';
+}
+
+export function normalizeMemoryEntry(m) {
+  if (!m || typeof m !== 'object') return null;
+  const text = String(m.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 400);
+  const category = MEM_CATS.includes(m.category) ? m.category : 'note';
+  const out = { ...m, text, category };
+  out.topic = topicForMemory(out);
+  return out;
+}
+
+// Tokenizes text for BM25 (preserves term frequency and splits code identifiers).
+export function bm25Terms(text) {
+  const clean = String(text || '').toLowerCase().replace(/[’']/g, '');
+  const parts = clean.replace(/[^\p{L}\p{N}_-]+/gu, ' ').split(/\s+/).filter(Boolean);
+  const out = [];
+  for (const p of parts) {
+    const subs = p.split(/[_-]+/).filter(Boolean);
+    if (subs.length > 1) {
+      for (const sub of subs) if (!STOP.has(sub) && sub.length > 1) out.push(stem(sub));
+    }
+    const whole = p.replace(/[_-]+/g, '');
+    if (whole && !STOP.has(whole) && (whole.length > 1 || /\d/.test(whole))) out.push(stem(whole));
+  }
+  return out;
+}
+
+export function isCoreMemory(m) {
+  if (!m || m.muted) return false;
+  if (m.core === true) return true;
+  if (m.core === false) return false;
+  if (m.project) return false;
+  const text = String(m.text || '');
+  if (CORE_IDENTITY_RE.test(text)) return true;
+  if ((m.category === 'rule' || CORE_RULE_RE.test(text)) && text.length <= 160) return true;
+  return false;
+}
+
+// Zero-dependency Okapi BM25 memory retrieval with a small always-included core.
+export function rankMemoriesBM25(memories, query = '', {
+  topK = 6,
+  coreLimit = 4,
+  maxTotal = 10,
+  k1 = 1.2,
+  b = 0.75,
+  workspace = '',
+  scope = 'all',
+  includeAllProjects = false,
+} = {}) {
+  const raw = Array.isArray(memories) ? memories : [];
+  const eligible = raw
+    .filter((x) => x && !x.muted && String(x.text || '').trim())
+    .filter((x) => {
+      if (x.project) {
+        if (scope === 'global') return false;
+        if (workspace) return sameProjectScope(x.project, workspace);
+        return includeAllProjects || scope === 'project';
+      }
+      return scope !== 'project';
+    })
+    .map((x) => normalizeMemoryEntry(x));
+
+  if (!eligible.length) {
+    return { selected: [], core: [], retrieved: [], scores: new Map(), totalAvailable: 0, omitted: 0 };
+  }
+
+  const tsOf = (x) => Number(x.updated || x.created || 0);
+  const coreCandidates = eligible.filter((x) => isCoreMemory(x)).sort((a, z) => {
+    const ca = a.core === true ? 2 : a.source === 'you' ? 1 : 0;
+    const cz = z.core === true ? 2 : z.source === 'you' ? 1 : 0;
+    if (cz !== ca) return cz - ca;
+    const ra = a.category === 'rule' ? 1 : 0;
+    const rz = z.category === 'rule' ? 1 : 0;
+    if (rz !== ra) return rz - ra;
+    return tsOf(z) - tsOf(a);
+  });
+  const core = coreCandidates.slice(0, Math.max(0, Math.min(coreLimit, maxTotal)));
+  const coreIds = new Set(core.map((x) => x.id ?? x.text));
+
+  const docs = eligible.map((x) => {
+    const terms = bm25Terms(`${x.text} ${String(x.topic || '').replace(/[/-]/g, ' ')} ${x.category || ''}`);
+    const tf = new Map();
+    for (const t of terms) tf.set(t, (tf.get(t) || 0) + 1);
+    return { entry: x, tf, dl: terms.length || 1 };
+  });
+  const N = docs.length;
+  const avgdl = docs.reduce((s, d) => s + d.dl, 0) / Math.max(1, N);
+  const df = new Map();
+  for (const d of docs) for (const t of d.tf.keys()) df.set(t, (df.get(t) || 0) + 1);
+
+  const qTerms = [...new Set(bm25Terms(query))];
+  const scores = new Map();
+  for (const d of docs) {
+    let score = 0;
+    for (const t of qTerms) {
+      const f = d.tf.get(t) || 0;
+      if (!f) continue;
+      const n = df.get(t) || 0;
+      const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
+      score += idf * ((f * (k1 + 1)) / (f + k1 * (1 - b + (b * d.dl) / avgdl)));
+    }
+    if (score > 0 && workspace && d.entry.project && sameProjectScope(d.entry.project, workspace)) {
+      score *= 1.25;
+    }
+    scores.set(d.entry.id ?? d.entry.text, score);
+  }
+
+  const room = Math.max(0, Math.min(topK, maxTotal - core.length));
+  const rest = eligible.filter((x) => !coreIds.has(x.id ?? x.text));
+  let retrieved = [];
+  if (room > 0) {
+    if (qTerms.length > 0) {
+      retrieved = rest
+        .map((x) => ({ x, s: scores.get(x.id ?? x.text) || 0 }))
+        .filter((r) => r.s > 0)
+        .sort((a, z) => (z.s !== a.s ? z.s - a.s : tsOf(z.x) - tsOf(a.x)))
+        .slice(0, room)
+        .map((r) => r.x);
+    } else {
+      retrieved = rest
+        .slice()
+        .sort((a, z) => {
+          const pa = workspace && a.project && sameProjectScope(a.project, workspace) ? 1 : 0;
+          const pz = workspace && z.project && sameProjectScope(z.project, workspace) ? 1 : 0;
+          if (pz !== pa) return pz - pa;
+          return tsOf(z) - tsOf(a);
+        })
+        .slice(0, room);
+    }
+  }
+
+  const selected = [...core, ...retrieved];
+  return {
+    selected,
+    core,
+    retrieved,
+    scores,
+    totalAvailable: eligible.length,
+    omitted: Math.max(0, eligible.length - selected.length),
+  };
+}
+
+export function selectMemoriesForPrompt(memories, query = '', opts = {}) {
+  const res = rankMemoriesBM25(memories, query, opts);
+  return { ...res, items: res.selected };
+}
+
+export function formatMemoriesPrompt(items, { omitted = 0 } = {}) {
+  if (!Array.isArray(items) || !items.length) return '';
+  const lines = items.map((x) => {
+    const topic = x.topic || topicForMemory(x);
+    return `- [${topic}] ${x.text}${x.project ? ' (this project)' : ''}`;
+  });
+  const tail = omitted > 0 ? `\n(${omitted} more stored; use memory_list/memory_read if needed.)` : '';
+  return `What you remember about the user (use when relevant; do not recite; newer user statements win):\n${lines.join('\n')}${tail}`;
+}

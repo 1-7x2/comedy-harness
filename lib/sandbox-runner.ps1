@@ -20,6 +20,7 @@ function New-Info([string]$file, [string]$argline) {
   return $psi
 }
 $psi = New-Info ([string]$req.file) ([string]$req.argline)
+if ($req.env) { foreach ($prop in $req.env.PSObject.Properties) { $psi.EnvironmentVariables[$prop.Name] = [string]$prop.Value } }
 $psi.RedirectStandardOutput = $true
 $psi.RedirectStandardError = $true
 try { $p = [System.Diagnostics.Process]::Start($psi) }

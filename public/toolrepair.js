@@ -533,7 +533,7 @@ export function failKey(tc) {
   return null;
 }
 export const sameAttemptNote = (tc, times, failure) => `SYSTEM: This is the same attempt that already failed ${times} times (${tc.name}${tc.args?.path ? ` on ${tc.args.path}` : ''}). It was not run again. ${tc.name === 'edit_file' ? 'Read the file with read_file and copy old_string exactly from it, or use start_line and end_line.' : tc.name === 'run_command' ? 'Read the error, fix its cause in the files first, or try a different command.' : 'Check the path with list_dir first.'} The last error: ${String(failure).replace(/\s+/g, ' ').slice(0, 240)}`;
-export const failStreakNote = (n) => `SYSTEM: The last ${n} tool calls failed. Stop guessing: inspect first (read_file the file involved, or list_dir the folder), then make one careful change.`;
+export const failStreakNote = (n) => `SYSTEM: The last ${n} tool calls failed. Stop guessing: inspect first (read_file the file involved, or list_dir the folder), then make one careful change, or switch to a different way of doing it.`;
 
 // DeepSeek Harness's repeat-tool reminder (dsh-repeat-tool-reminder): the same successful call made again in a row
 // gets a gentle reminder the second time; a read-only call repeated a third time is not run again (its result is

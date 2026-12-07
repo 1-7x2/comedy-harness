@@ -121,8 +121,8 @@ test('wsl: safe distro names, URLs, Linux paths, containment and UTF-16 output',
 });
 
 // ---- lib/environments.js: normalizeEnvironment
-test('environments: all four types normalize, SSH/WSL workspaces are synthesized, env var keys are safe', () => {
-  assert.deepEqual(ENV_TYPES, ['local', 'worktree', 'ssh', 'wsl']);
+test('environments: all six types normalize, SSH/WSL/Docker workspaces are synthesized, env var keys are safe', () => {
+  assert.deepEqual(ENV_TYPES, ['local', 'worktree', 'ssh', 'wsl', 'docker', 'devcontainer']);
 
   const local = normalizeEnvironment({ type: 'local', workspace: ' C:\\proj ', name: ' Local ', envVars: { GOOD: 'yes', '1BAD': 'no', 'has space': 'no', 'A-B': 'no' } });
   assert.equal(local.type, 'local');

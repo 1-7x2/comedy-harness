@@ -16,16 +16,26 @@ export const CHARS_PER_TOKEN = 3; // code and JSON run denser than prose; the sa
 // An image costs a model a few hundred to about 1,500 tokens, not its base64 length (a 100 KB screenshot read as text
 // was 33k "tokens" and made the next request look past the compaction line).
 export const IMAGE_TOKENS = 800;
+export const DOC_TOKENS = 2000;
+export const AUDIO_TOKENS = 1000;
 const isImageData = (v) => typeof v === 'string' && (v.startsWith('data:image/') || (v.length > 2000 && /^[A-Za-z0-9+/]+={0,2}$/.test(v.slice(0, 2000))));
 export const estimateTokens = (x) => {
   if (typeof x === 'string') return Math.ceil(x.length / CHARS_PER_TOKEN);
-  let images = 0;
-  const json = JSON.stringify(x ?? '', (k, v) => {
+  let images = 0; let docs = 0; let audio = 0;
+  const json = JSON.stringify(x ?? '', function (k, v) {
     if (k === 'images' && Array.isArray(v) && v.length && v.every(isImageData)) { images += v.length; return undefined; } // Ollama
     if (typeof v === 'string' && v.startsWith('data:image/')) { images += 1; return ''; } // image_url, input_image
+    if (typeof v === 'string' && v.startsWith('data:application/pdf;base64,')) { docs += 1; return ''; } // input_file, file_data
+    if (typeof v === 'string' && v.startsWith('data:audio/')) { audio += 1; return ''; }
+    if (k === 'data' && typeof v === 'string' && v.length > 500) {
+      const parentType = this?.type || this?.mime || this?.media_type || this?.mime_type || '';
+      if (parentType === 'document' || /pdf/i.test(String(parentType))) { docs += 1; return ''; }
+      if (parentType === 'audio' || /audio/i.test(String(parentType)) || this?.format) { audio += 1; return ''; }
+      if (/image/i.test(String(parentType))) { images += 1; return ''; }
+    }
     return v;
   }) || '';
-  return Math.ceil(json.length / CHARS_PER_TOKEN) + images * IMAGE_TOKENS;
+  return Math.ceil(json.length / CHARS_PER_TOKEN) + images * IMAGE_TOKENS + docs * DOC_TOKENS + audio * AUDIO_TOKENS;
 };
 export const COMPACT_AT = 0.8; // compact when a request would use more than this share of the window
 export const COMPACT_TO = 0.55; // and fold until it is about this full
@@ -116,6 +126,48 @@ export function stepCrumbs(calls) {
 
 export const SUMMARY_PROMPT = 'Summarize this conversation so the work can go on in a fresh context window. Write short bullet points under these headings, and leave out a heading with nothing under it: Goals and preferences (what the user asked for and how they want it); Decisions; Files and commands (paths touched and what changed, commands run and how they ended); Current state (what works, what is still broken, open errors); Next steps. Keep names, paths, numbers and error messages exactly as written. Only what is in the conversation: nothing made up. At most 250 words.';
 
+// Optional /compact <focus> instruction appended to SUMMARY_PROMPT without bloating the base prompt.
+export function summaryPrompt(focus = '') {
+  const f = String(focus || '').trim().slice(0, 600);
+  return f ? `${SUMMARY_PROMPT}\n\nFocus and preserve in particular: ${f}` : SUMMARY_PROMPT;
+}
+
+// Detect provider context-length-exceeded errors (OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, Ollama/llama.cpp, vLLM).
+const RATE_LIMIT_RE = /rate.?limit|too many requests|tokens per minute|\btpm\b|\brpm\b|quota.*(?:exceeded|reached)|insufficient_quota/i;
+const OUTPUT_CAP_ONLY_RE = /\bmax_tokens\b\s*[:=]\s*\d+\s*>\s*\d+/i;
+const OVERFLOW_CODE_RE = /^(?:context_length_exceeded|context_window_exceeded|model_context_window_exceeded|string_above_max_length|prompt_too_long)$/i;
+const OVERFLOW_MSG_RE = /context[_ -]?length[_ -]?exceeded|maximum context length|context window.*(?:exceed|full|limit|too long|overflow)|exceeds? (?:the )?(?:model'?s? )?(?:maximum )?(?:context(?: length| window| size)?|token limit|n_ctx|num_ctx|maximum number of tokens)|prompt(?: is)? too long|input(?: is)? too long|input (?:length|token count).*(?:exceed|too long|limit)|too many (?:input )?tokens|reduce the length of the messages|token (?:count|limit).*(?:exceed|maximum)|maximum (?:input )?token|kv cache.*(?:full|exhausted)|num_ctx.*(?:exceed|small|insufficient)|n_ctx.*(?:exceed|small|insufficient)|request too large.*tokens?/i;
+
+export function isContextOverflowError(err) {
+  if (!err) return false;
+  const status = Number(err?.status || err?.statusCode || 0);
+  if (status === 429 || status === 529) return false;
+  const code = String(err?.code || err?.type || err?.error?.code || err?.error?.type || '').trim();
+  if (OVERFLOW_CODE_RE.test(code)) return true;
+  const msg = typeof err === 'string' ? err : String(err?.message || err?.error?.message || '');
+  if (!msg || RATE_LIMIT_RE.test(msg)) return false;
+  if (OUTPUT_CAP_ONLY_RE.test(msg) && !/context|prompt|input/i.test(msg)) return false;
+  return OVERFLOW_MSG_RE.test(msg);
+}
+
+// Detect a truncated reply (stop_reason/finish_reason/done_reason: length / max_tokens) when no tool call was made.
+export function isTruncatedResponse(stopReason, toolCalls = []) {
+  if (Array.isArray(toolCalls) && toolCalls.length > 0) return false;
+  const r = String(stopReason || '').trim().toLowerCase();
+  return r === 'length' || r === 'max_tokens' || r === 'max_output_tokens' || r === 'model_context_window_exceeded';
+}
+
+// Aggressive compaction plan used when a provider rejects with overflow or truncates due to length.
+export function planOverflowCompaction(items, { keepSteps = 2 } = {}) {
+  const total = (items || []).reduce((n, m) => n + (m?.tokens || 0), 0);
+  const target = Math.max(1, Math.ceil(total * 0.5));
+  for (const ks of [keepSteps, Math.min(keepSteps, 1), 0]) {
+    const plan = planCompaction(items, target, { keepSteps: ks });
+    if (plan.fold.length) return plan;
+  }
+  return { fold: [], phase: null, freed: 0 };
+}
+
 // The text a summarizer reads: [{ role, text, tools: [{ name, args, content, ok }] }]. When it is more than maxChars,
 // every message gets its share (its start and end, the middle cut), so no message (and no fact in a long paste)
 // drops out entirely just for being early or long.
@@ -179,8 +231,15 @@ export function usageFrom(wire, u) {
     const cached = n(u.cache_read_input_tokens);
     return { prompt: n(u.input_tokens) + cached + n(u.cache_creation_input_tokens), completion: n(u.output_tokens), cached };
   }
-  if (wire === 'responses') return { prompt: n(u.input_tokens), completion: n(u.output_tokens), cached: n(u.input_tokens_details?.cached_tokens) };
-  const out = { prompt: n(u.prompt_tokens), completion: n(u.completion_tokens), cached: n(u.prompt_tokens_details?.cached_tokens ?? u.prompt_cache_hit_tokens) };
+  if (wire === 'responses') return { prompt: n(u.input_tokens), completion: n(u.output_tokens), cached: n(u.input_tokens_details?.cached_tokens ?? u.cached_tokens) };
+  if (wire === 'gemini') {
+    return {
+      prompt: n(u.promptTokenCount ?? u.prompt_token_count),
+      completion: n(u.candidatesTokenCount ?? u.candidates_token_count) + n(u.thoughtsTokenCount ?? u.thoughts_token_count),
+      cached: n(u.cachedContentTokenCount ?? u.cached_content_token_count),
+    };
+  }
+  const out = { prompt: n(u.prompt_tokens), completion: n(u.completion_tokens), cached: n(u.prompt_tokens_details?.cached_tokens ?? u.prompt_cache_hit_tokens ?? u.cache_read_input_tokens ?? u.cached_tokens) };
   if (typeof u.cost === 'number') out.cost = u.cost;
   return out;
 }
@@ -191,6 +250,14 @@ export function addUsage(total, u) {
   t.prompt += u.prompt || 0; t.completion += u.completion || 0; t.cached += u.cached || 0; t.calls += 1;
   if (typeof u.cost === 'number') t.cost = (t.cost || 0) + u.cost;
   return t;
+}
+// Per-physical-model usage totals (for /cost when virtual routing or model switches are used).
+export function addModelUsage(byModel, model, u) {
+  const map = { ...(byModel || {}) };
+  if (!u || !model?.name) return map;
+  const key = model.provider ? `${model.provider}:${model.name}` : String(model.name);
+  map[key] = addUsage(map[key], u);
+  return map;
 }
 const k = (x) => (x >= 10000 ? `${(x / 1000).toFixed(0)}k` : x >= 1000 ? `${(x / 1000).toFixed(1)}k` : String(x || 0));
 export function usageLine(t) {

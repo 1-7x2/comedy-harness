@@ -12,7 +12,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { createAcpAgent, toolKind, planOf, promptText, historyUpdates } from '../../lib/acp.js';
+import { createAcpAgent, toolKind, planOf, promptText, promptParts, historyUpdates, ACP_COMMANDS, normalizeAcpMcpServers } from '../../lib/acp.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-acp-'));
@@ -28,11 +28,14 @@ test('tool kinds, plans, prompts and history', () => {
   assert.deepEqual(planOf({ todos: [{ content: 'a', status: 'done' }, { content: 'b', status: 'in_progress', priority: 'high' }, { content: '' }] }),
     [{ content: 'a', priority: 'medium', status: 'completed' }, { content: 'b', priority: 'high', status: 'in_progress' }]);
   const file = process.platform === 'win32' ? 'file:///C:/p/a.js' : 'file:///p/a.js';
-  const text = promptText([{ type: 'text', text: 'Fix it' }, { type: 'resource_link', uri: file, name: 'a.js' }, { type: 'resource', resource: { uri: file, text: 'let x' } }, { type: 'image', data: '', mimeType: 'image/png' }]);
-  assert.match(text, /^Fix it/);
-  assert.match(text, /\(file: .*a\.js\)/);
-  assert.match(text, /Contents of .*a\.js:\n```\nlet x\n```/);
-  assert.match(text, /passes text only/);
+  const parts = promptParts([{ type: 'text', text: 'Fix it' }, { type: 'resource_link', uri: file, name: 'a.js' }, { type: 'resource', resource: { uri: file, text: 'let x' } }, { type: 'image', data: 'iVBORw0KGgo=', mimeType: 'image/png' }]);
+  assert.match(parts.text, /^Fix it/);
+  assert.match(parts.text, /\(file: .*a\.js\)/);
+  assert.match(parts.text, /Contents of .*a\.js:\n```\nlet x\n```/);
+  assert.equal(parts.images.length, 1);
+  assert.equal(parts.images[0].mime, 'image/png');
+  assert.equal(parts.images[0].data, 'iVBORw0KGgo=');
+  assert.equal(promptText([{ type: 'text', text: 'Hello' }]), 'Hello');
   assert.deepEqual(historyUpdates({ messages: [{ role: 'user', content: 'hi' }, { role: 'tool', content: 'x' }, { role: 'assistant', content: 'hello' }, { role: 'assistant', content: '' }] }).map((u) => u.sessionUpdate), ['user_message_chunk', 'agent_message_chunk']);
 });
 
@@ -107,15 +110,18 @@ test('a turn: deltas, a tool call with a diff, a permission asked in the IDE, a 
   const r = await done;
   assert.deepEqual(r.result, { stopReason: 'end_turn' });
   const ups = c.sent.filter((m) => m.method === 'session/update').map((m) => m.params.update);
-  assert.deepEqual(ups.map((u) => u.sessionUpdate), ['agent_thought_chunk', 'plan', 'tool_call', 'tool_call_update', 'agent_message_chunk']);
-  assert.equal(ups[1].entries[0].status, 'in_progress');
-  assert.equal(ups[2].kind, 'edit');
-  assert.equal(ups[2].content[0].type, 'diff');
-  assert.equal(ups[2].content[0].oldText, 'let x');
-  assert.equal(ups[2].locations[0].path, path.resolve(cwd, 'a.js'));
-  assert.equal(ups[3].status, 'completed');
-  assert.equal(ups[3].content[0].type, 'diff', 'a finished edit keeps its diff');
-  assert.equal(ups.filter((u) => u.sessionUpdate === 'agent_message_chunk').length, 1, 'the whole-reply event is not sent twice after its deltas');
+  assert.equal(ups[0].sessionUpdate, 'available_commands_update');
+  assert.ok(ups[0].availableCommands.some((cmd) => cmd.name === 'compact'));
+  const turnUps = ups.slice(1);
+  assert.deepEqual(turnUps.map((u) => u.sessionUpdate), ['agent_thought_chunk', 'plan', 'tool_call', 'tool_call_update', 'agent_message_chunk']);
+  assert.equal(turnUps[1].entries[0].status, 'in_progress');
+  assert.equal(turnUps[2].kind, 'edit');
+  assert.equal(turnUps[2].content[0].type, 'diff');
+  assert.equal(turnUps[2].content[0].oldText, 'let x');
+  assert.equal(turnUps[2].locations[0].path, path.resolve(cwd, 'a.js'));
+  assert.equal(turnUps[3].status, 'completed');
+  assert.equal(turnUps[3].content[0].type, 'diff', 'a finished edit keeps its diff');
+  assert.equal(turnUps.filter((u) => u.sessionUpdate === 'agent_message_chunk').length, 1, 'the whole-reply event is not sent twice after its deltas');
   assert.ok(c.agent.sessions.get('chat-1').always.has('edit_file'), '"Always allow" is kept for this chat');
 });
 
@@ -272,4 +278,153 @@ test('the real thing: `cli.js acp` with a stand-in Ollama reads a file and answe
     await new Promise((r) => { child.on('exit', r); setTimeout(r, 10000); });
     ollama.close();
   }
+});
+
+test('step 27: images, IDE mcpServers trust flow, client fs/terminal capabilities, available_commands_update, session/list & session/fork', async () => {
+  const data = path.join(tmp, 'step27-data');
+  const proj = path.join(tmp, 'step27-proj');
+  fs.mkdirSync(path.join(data, 'sessions'), { recursive: true });
+  fs.mkdirSync(proj, { recursive: true });
+
+  // Pre-seed one saved session and one pre-trusted HTTP MCP server
+  const preTrusted = normalizeAcpMcpServers([{ type: 'http', name: 'docs-http', url: 'https://docs.example/mcp', headers: [{ name: 'X-Api', value: '1' }] }], proj);
+  fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({
+    customizations: { mcpTrusted: [preTrusted[0].key] },
+    skills: [{ name: 'deploy-check', description: 'Run deploy checks', prompt: 'Check deploy' }],
+  }));
+  fs.writeFileSync(path.join(data, 'sessions', 'seed-1.json'), JSON.stringify({
+    id: 'seed-1',
+    title: 'Seeded Chat',
+    workspace: proj,
+    mode: 'agent',
+    created: 1000,
+    updated: 2000,
+    messages: [{ role: 'user', content: 'hello' }, { role: 'assistant', content: 'world' }],
+  }));
+
+  const received = [];
+  const childResponses = [];
+  const { spawnImpl } = fakeCli((msg, out) => {
+    received.push(msg);
+    if (msg.type === 'user') {
+      // Simulate child requesting unsaved buffer read, buffer write, and IDE terminal run
+      out({ type: 'tool_use', id: 't-run', name: 'run_command', input: { command: 'npm test' } });
+      out({ type: 'acp_request', id: 'r1', op: 'fs_read', params: { path: path.join(proj, 'unsaved.js') } });
+    }
+    if (msg.type === 'acp_response') {
+      childResponses.push(msg);
+      if (msg.id === 'r1') {
+        out({ type: 'acp_request', id: 'r2', op: 'fs_write', params: { path: path.join(proj, 'unsaved.js'), content: 'const fixed = 2;\n' } });
+      } else if (msg.id === 'r2') {
+        out({ type: 'acp_request', id: 'r3', op: 'terminal_run', params: { command: 'npm test', cwd: proj, timeout: 5000 } });
+      } else if (msg.id === 'r3') {
+        out({ type: 'tool_result', id: 't-run', name: 'run_command', ok: true, output: msg.result.output });
+        out({ type: 'assistant', text: 'All good.' });
+        out({ type: 'result', subtype: 'turn', result: 'All good.' });
+      }
+    }
+  });
+
+  const c = client({ spawnImpl, dataDir: data });
+  const init = await c.call('initialize', {
+    protocolVersion: 1,
+    clientCapabilities: { fs: { readTextFile: true, writeTextFile: true }, terminal: true },
+  });
+  assert.equal(init.result.agentCapabilities.promptCapabilities.image, true);
+  assert.deepEqual(init.result.agentCapabilities.mcpCapabilities, { http: true, sse: true });
+  assert.deepEqual(init.result.agentCapabilities.sessionCapabilities, { list: {}, fork: {} });
+
+  // Open session with 1 pre-trusted HTTP MCP server, 1 untrusted SSE server, and 1 untrusted stdio server
+  const ns = await c.call('session/new', {
+    cwd: proj,
+    mcpServers: [
+      { type: 'http', name: 'docs-http', url: 'https://docs.example/mcp', headers: [{ name: 'X-Api', value: '1' }] },
+      { type: 'sse', name: 'events-sse', url: 'https://events.example/sse' },
+      { name: 'local-stdio', command: 'node', args: ['mcp.js'], env: [{ name: 'DEBUG', value: '1' }] },
+    ],
+  });
+  const sid = ns.result.sessionId;
+  // available_commands_update includes built-in CLI commands AND custom skills
+  const cmdUp = c.sent.find((m) => m.params?.update?.sessionUpdate === 'available_commands_update');
+  assert.ok(cmdUp);
+  assert.ok(ACP_COMMANDS.length >= 15);
+  assert.ok(cmdUp.params.update.availableCommands.some((x) => x.name === 'help'));
+  assert.ok(cmdUp.params.update.availableCommands.some((x) => x.name === 'deploy-check'));
+
+  // Child already received client_caps and the pre-trusted HTTP MCP server (NOT the untrusted stdio one yet!)
+  await new Promise((r) => setImmediate(r));
+  assert.ok(received.some((m) => m.type === 'control' && m.subtype === 'client_caps' && m.fs?.readTextFile && m.fs?.writeTextFile && m.terminal));
+  const initialMcp = received.find((m) => m.type === 'control' && m.subtype === 'set_mcp_servers');
+  assert.deepEqual(initialMcp.servers.map((x) => x.name), ['docs-http']);
+
+  // Send prompt with an image attachment -> triggers permission asks for untrusted SSE & stdio MCP servers
+  const promptDone = c.call('session/prompt', {
+    sessionId: sid,
+    prompt: [
+      { type: 'text', text: 'Inspect screenshot and fix unsaved.js' },
+      { type: 'image', mimeType: 'image/png', data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' },
+    ],
+  });
+
+  // Approve SSE server, Deny stdio server
+  const askSse = await c.waitFor((m) => m.method === 'session/request_permission' && /events-sse/.test(m.params.toolCall.title));
+  c.reply(askSse.id, { outcome: { outcome: 'selected', optionId: 'allow-once' } });
+  const askStdio = await c.waitFor((m) => m.method === 'session/request_permission' && /local-stdio/.test(m.params.toolCall.title));
+  assert.equal(askStdio.params.toolCall.kind, 'execute');
+  c.reply(askStdio.id, { outcome: { outcome: 'selected', optionId: 'reject-once' } });
+
+  // Answer bidirectional client fs/read_text_file, fs/write_text_file, and terminal/* requests
+  const fsRead = await c.waitFor((m) => m.method === 'fs/read_text_file');
+  assert.equal(fsRead.params.path, path.join(proj, 'unsaved.js'));
+  c.reply(fsRead.id, { content: 'const broken = 1;\n' });
+
+  const fsWrite = await c.waitFor((m) => m.method === 'fs/write_text_file');
+  assert.equal(fsWrite.params.content, 'const fixed = 2;\n');
+  c.reply(fsWrite.id, {});
+
+  const tCreate = await c.waitFor((m) => m.method === 'terminal/create');
+  assert.equal(tCreate.params.cwd, proj);
+  c.reply(tCreate.id, { terminalId: 'term-ide-1' });
+
+  const tWait = await c.waitFor((m) => m.method === 'terminal/wait_for_exit');
+  assert.equal(tWait.params.terminalId, 'term-ide-1');
+  c.reply(tWait.id, { exitCode: 0 });
+
+  const tOut = await c.waitFor((m) => m.method === 'terminal/output');
+  c.reply(tOut.id, { output: '3 tests passed\n', truncated: false, exitStatus: { exitCode: 0 } });
+
+  const tRel = await c.waitFor((m) => m.method === 'terminal/release');
+  c.reply(tRel.id, {});
+
+  const pr = await promptDone;
+  assert.deepEqual(pr.result, { stopReason: 'end_turn' });
+
+  // Verify approved MCP servers sent to child include docs-http + events-sse, NEVER denied local-stdio
+  const lastMcp = received.filter((m) => m.type === 'control' && m.subtype === 'set_mcp_servers').at(-1);
+  assert.deepEqual(lastMcp.servers.map((x) => x.name), ['docs-http', 'events-sse']);
+
+  // Verify image attachment was forwarded to child user line
+  const userLine = received.find((m) => m.type === 'user');
+  assert.equal(userLine.images.length, 1);
+  assert.equal(userLine.images[0].mime, 'image/png');
+
+  // Verify child received all 3 bidirectional ACP results
+  assert.equal(childResponses[0].result.content, 'const broken = 1;\n');
+  assert.equal(childResponses[1].ok, true);
+  assert.equal(childResponses[2].result.output, '3 tests passed\n');
+  assert.equal(childResponses[2].result.exitCode, 0);
+
+  // Verify session/list returns seeded session + active session
+  const listed = await c.call('session/list', { cwd: proj });
+  assert.ok(listed.result.sessions.some((x) => x.sessionId === 'seed-1' && x.title === 'Seeded Chat'));
+  assert.ok(listed.result.sessions.some((x) => x.sessionId === sid));
+
+  // Verify session/fork clones seed-1 into a new session without modifying seed-1
+  const forked = await c.call('session/fork', { sessionId: 'seed-1', cwd: proj });
+  assert.ok(forked.result.sessionId && forked.result.sessionId !== 'seed-1');
+  const forkedFile = JSON.parse(fs.readFileSync(path.join(data, 'sessions', `${forked.result.sessionId}.json`), 'utf8'));
+  assert.equal(forkedFile.parentSessionId, 'seed-1');
+  assert.equal(forkedFile.messages.length, 2);
+  assert.match(forkedFile.title, /\(fork\)/);
+  c.agent.close();
 });
