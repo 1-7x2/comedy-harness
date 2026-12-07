@@ -188,7 +188,7 @@ process.stdin.on('data', (d) => { buf = Buffer.concat([buf, d]); for (;;) { cons
   await new Promise((res) => c.child.on('exit', res));
 });
 
-test('code intelligence: the language servers download by themselves after the start (a stand-in npm)', { timeout: 60000 }, async () => {
+test('code intelligence: the language servers download by themselves after the start (a stand-in npm)', { timeout: 90000 }, async () => {
   const data = path.join(tmp, 'auto-lsp');
   const npmDir = path.join(tmp, 'fake npm'); // a space: npm lives in "C:\Program Files\nodejs" for most people
   fs.mkdirSync(npmDir, { recursive: true });
@@ -217,25 +217,27 @@ console.log('added 2 packages');
     fs.chmodSync(npm, 0o755);
   }
   const port = 7600 + Math.floor(Math.random() * 80);
-  const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, COMEDY_PORT: String(port), COMEDY_DATA: data, COMEDY_NPM: npm, COMEDY_NO_REVEAL: '1', COMEDY_OBSIDIAN_DATA_BASE: path.join(tmp, 'obs'), COMEDY_POLICY_FILE: path.join(tmp, 'nopolicy.json'), COMEDY_MANAGED_DIR: path.join(tmp, 'nomanaged') }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, COMEDY_PORT: String(port), COMEDY_DATA: data, COMEDY_NPM: npm, COMEDY_GITHUB_API: 'http://127.0.0.1:9', COMEDY_PYPI: 'http://127.0.0.1:9', COMEDY_ECLIPSE: 'http://127.0.0.1:9', COMEDY_NO_REVEAL: '1', COMEDY_OBSIDIAN_DATA_BASE: path.join(tmp, 'obs'), COMEDY_POLICY_FILE: path.join(tmp, 'nopolicy.json'), COMEDY_MANAGED_DIR: path.join(tmp, 'nomanaged') }, stdio: ['ignore', 'pipe', 'pipe'] });
   try {
     await new Promise((resolve, reject) => { const t = setTimeout(() => reject(new Error('server did not start')), 20000); child.stdout.on('data', (d) => { if (/127\.0\.0\.1/.test(String(d))) { clearTimeout(t); resolve(); } }); child.on('exit', () => reject(new Error('server exited'))); });
+    // Code intelligence (lib/codetools.js) installs the missing ones a few seconds after the start; each one shows
+    // "installing" in Settings while it runs. GitHub, PyPI and Eclipse point at a closed port: nothing downloads.
     let installingSeen = false;
     let st = {};
-    const end = Date.now() + 25000;
+    const tool = (id) => st.tools?.tools?.find((t) => t.id === id) || {};
+    const end = Date.now() + 45000;
     while (Date.now() < end) {
       st = await (await fetch(`http://127.0.0.1:${port}/api/lsp/status`, { headers: { 'x-comedy': '1' } })).json();
-      if (st.install?.installing) installingSeen = true;
-      if (st.servers?.ts && st.servers?.py && !st.install?.installing) break;
+      if (tool('ts').state === 'installing' || tool('py').state === 'installing') installingSeen = true;
+      if (st.servers?.ts && st.servers?.py && tool('ts').state === 'ready' && tool('py').state === 'ready') break;
       await new Promise((r) => setTimeout(r, 150));
     }
-    assert.ok(st.servers?.ts, `TypeScript not found: ${JSON.stringify(st)}`);
-    assert.ok(st.servers?.py, `pyright not found: ${JSON.stringify(st)}`);
+    assert.ok(st.servers?.ts, `TypeScript not found: ${JSON.stringify(st.tools)}`);
+    assert.ok(st.servers?.py, `pyright not found: ${JSON.stringify(st.tools)}`);
     assert.equal(installingSeen, true, 'Settings could show "installing" while it ran');
-    assert.equal(st.install.installing, false);
-    assert.equal(st.install.ok, true);
     assert.equal(st.servers.ts.where, 'installed here');
     assert.equal(st.servers.py.where, 'installed here');
+    assert.deepEqual([tool('ts').where, tool('ts').version, tool('py').where], ['built in', '7.0.2', 'built in']);
   } finally { child.kill(); }
 });
 

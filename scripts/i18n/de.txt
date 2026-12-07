@@ -2853,7 +2853,7 @@
 2863	Warnen bei (%)
 2864	Pausiert den Agenten vor dem nächsten Modellaufruf, wenn ein Limit erreicht ist. Die Kosten stammen vom gemeldeten Preis des Anbieters oder aus den Preisen oben. Lokale Modelle sind kostenlos, solange sie keinen Preis haben.
 2865	Prompt-Cache-Warmhalter
-2866	Sendet ein winziges Lebenszeichen, bevor der Prompt-Cache des Anbieters abläuft, nur wenn es Geld spart. Standardmäßig aus.
+2866	Sendet ein winziges Lebenszeichen, bevor der Prompt-Cache des Anbieters abläuft, nur wenn es Geld spart. Standardmäßig an.
 2867	Wird aktualisiert…
 2868	Modelldetails aktualisiert ({0} Modelle).
 2869	Aktualisierung nicht möglich: {0}
@@ -3059,3 +3059,28 @@
 3069	Dienste und Messenger im Internet erreichen Comedy Harness nicht. Solche auf diesem PC oder in deinem lokalen Netzwerk schon.
 3070	Modelle auf diesem PC (Ollama, LM Studio, llama.cpp, vLLM)
 3071	Dateien: {0}
+3072	Alte Dateien behalten für
+3073	{0} Tage
+3074	Nie
+3075	Noch ist nichts älter als {0} Tage.
+3076	Nie: Alte Dateien bleiben, bis du eine Grenze wählst.
+3077	MCP-Server, Plugins und Code-Intelligenz aktualisieren
+3078	Code-Intelligenz ({0}) sucht nach neueren Versionen und lädt sie herunter.
+3079	MCP-Server, Plugins und Code-Intelligenz werden aktualisiert…
+3080	Bereits aktuell: {0}
+3081	Sprachserver
+3082	Formatierer
+3083	CodeGraph und RTK
+3084	Wartet auf die Installation
+3085	Braucht {0}
+3086	Kommt mit {0}
+3087	Fehlende installieren ({0})
+3088	Fehlende von selbst installieren
+3089	Ein paar Sekunden nach dem Start der App wird ein Programm, das diesem PC fehlt, in den Datenordner von Comedy Harness heruntergeladen. Eines, das du selbst installiert hast, wird so verwendet, wie es ist. Die Schaltfläche „Aktualisieren“ bringt alle auf den neuesten Stand.
+3090	Hat das Projekt die Konfigurationsdatei eines Formatierers, läuft die eigene Kopie des Projekts, sonst deine, sonst die von Comedy Harness. Ein Projekt kann es in .comedy/settings.local.json ein- oder ausschalten.
+3091	HTML, CSS und JSON
+3092	einen x64-PC
+3093	einen unterstützten PC
+3094	MCP-Server ({0}) suchen nach neueren Versionen und laden sie herunter.
+3095	Alles ist bereits aktuell: {0}
+3096	Neu gestartet (Programme auf diesem PC, nichts nachzuschauen): {0}

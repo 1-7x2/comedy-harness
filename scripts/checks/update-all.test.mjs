@@ -75,7 +75,18 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
     assert.match(fs.readFileSync(path.join(data, 'plugins', 'demo', 'skills', 'demo-guide', 'SKILL.md'), 'utf8'), /v2/);
     const ms = r.mcp.find((x) => x.name === 'demo-server');
     assert.deepEqual([ms.ok, ms.tools, ms.version], [true, 1, '2.0.0']);
+    assert.equal(ms.restarted, true, 'a program on this PC can only start again (nothing to look up)');
+    assert.equal(ms.how, 'local');
     assert.ok(r.rea === null || typeof r.rea.ok === 'boolean', 'REA is listed again when installed');
+    assert.ok(Array.isArray(r.codeTools), 'code intelligence is part of the update');
+    assert.ok(Array.isArray(plan.codeTools) && Array.isArray(plan.lookups));
+
+    // Pressed again with nothing new: the plugin is already up to date and is not copied again.
+    const stamp = fs.statSync(path.join(data, 'plugins', 'demo', 'skills', 'demo-guide', 'SKILL.md')).mtimeMs;
+    const again = await post('/api/update-all', { workspace: ws, downloads: false });
+    const demo2 = again.plugins.find((p) => p.name === 'demo');
+    assert.deepEqual([demo2.ok, demo2.upToDate, demo2.version], [true, true, '1.1.0']);
+    assert.equal(fs.statSync(path.join(data, 'plugins', 'demo', 'skills', 'demo-guide', 'SKILL.md')).mtimeMs, stamp);
 
     // A plugin that was off stays off after the update.
     await post('/api/plugins/toggle', { name: 'demo', enabled: false });

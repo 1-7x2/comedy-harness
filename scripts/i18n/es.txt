@@ -2852,7 +2852,7 @@
 2863	Avisar al llegar a (%)
 2864	Pausa al agente antes de la siguiente llamada al modelo cuando se alcanza un límite. Los costos usan el costo que informa el proveedor, o los precios de arriba. Los modelos locales son gratis salvo que tengan precio.
 2865	Mantenimiento de la caché de prompts
-2866	Envía una señal diminuta antes de que caduque la caché de prompts del proveedor, solo cuando ahorra dinero. Desactivado por defecto.
+2866	Envía una señal diminuta antes de que caduque la caché de prompts del proveedor, solo cuando ahorra dinero. Activado por defecto.
 2867	Actualizando…
 2868	Detalles de modelos actualizados ({0} modelos).
 2869	No se pudo actualizar: {0}
@@ -3058,3 +3058,28 @@
 3069	Los servicios y apps de mensajería de internet no pueden llegar a Comedy Harness. Los de este PC o de tu red local sí.
 3070	Modelos en este PC (Ollama, LM Studio, llama.cpp, vLLM)
 3071	Archivos: {0}
+3072	Conservar archivos antiguos durante
+3073	{0} días
+3074	Nunca
+3075	Todavía nada tiene más de {0} días.
+3076	Nunca: los archivos antiguos se quedan hasta que elijas un límite.
+3077	Actualizar servidores MCP, plugins e inteligencia de código
+3078	Inteligencia de código ({0}) busca versiones más nuevas y las descarga.
+3079	Actualizando servidores MCP, plugins e inteligencia de código…
+3080	Ya está al día: {0}
+3081	Servidores de lenguaje
+3082	Formateadores
+3083	CodeGraph y RTK
+3084	Esperando para instalarse
+3085	Necesita {0}
+3086	Viene con {0}
+3087	Instalar los que faltan ({0})
+3088	Instalar solos los que faltan
+3089	Unos segundos después de que se abre la app, un programa que le falta a esta PC se descarga en la carpeta de datos de Comedy Harness. Uno que instalaste tú se usa tal cual. El botón Actualizar los pone todos al día.
+3090	Cuando el proyecto tiene el archivo de configuración de un formateador, se usa la copia del propio proyecto; si no, la tuya; si no, la de Comedy Harness. Un proyecto puede activarlo o desactivarlo en .comedy/settings.local.json.
+3091	HTML, CSS y JSON
+3092	una PC x64
+3093	una PC compatible
+3094	Los servidores MCP ({0}) buscan versiones más nuevas y las descargan.
+3095	Todo ya está al día: {0}
+3096	Reiniciados (programas de esta PC, sin nada que buscar): {0}

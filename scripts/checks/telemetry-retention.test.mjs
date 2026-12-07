@@ -23,6 +23,7 @@ import {
   inspectStorage,
   runRetentionGC,
   createRetentionManager,
+  normalizeRetentionDays,
 } from '../../lib/retention.js';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -321,6 +322,13 @@ test('retention GC removes ONLY expired outputs, orphaned checkpoint blobs, old 
   await touchWithMtime(snapMetaOld, '{}', expiredMs);
   await touchWithMtime(snapMetaNew, '{}', freshMs);
 
+  // Never (0 days): nothing counts as old, so nothing would go and Clean now has nothing to do
+  const never = await runRetentionGC({ dataDir: dir, workspaces: [ws], retentionDays: 0, now });
+  assert.equal(never.retentionDays, 0);
+  assert.equal(never.removedFiles, 0);
+  assert.equal(fs.existsSync(spillOld), true);
+  assert.equal((await inspectStorage({ dataDir: dir, workspaces: [ws], retentionDays: 0, now })).reclaimableFiles, 0);
+
   // Dry run reports expired count without deleting anything
   const dry = await runRetentionGC({ dataDir: dir, workspaces: [ws], retentionDays: 30, now, dryRun: true });
   assert.equal(dry.removedFiles, 6);
@@ -361,4 +369,17 @@ test('retention GC removes ONLY expired outputs, orphaned checkpoint blobs, old 
   const after = await mgr.usage();
   assert.equal(after.reclaimableFiles, 0);
   assert.equal(after.lastCleanAt, now);
+});
+
+test('retention days: 0 and never mean keep for good; empty or nonsense falls back to 30', () => {
+  assert.equal(normalizeRetentionDays(0), 0);
+  assert.equal(normalizeRetentionDays('0'), 0);
+  assert.equal(normalizeRetentionDays('never'), 0);
+  assert.equal(normalizeRetentionDays(undefined), 30);
+  assert.equal(normalizeRetentionDays(null), 30);
+  assert.equal(normalizeRetentionDays(''), 30);
+  assert.equal(normalizeRetentionDays(-5), 30);
+  assert.equal(normalizeRetentionDays('abc'), 30);
+  assert.equal(normalizeRetentionDays(7.4), 7);
+  assert.equal(normalizeRetentionDays(99999), 3650);
 });

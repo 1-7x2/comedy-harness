@@ -2866,7 +2866,7 @@
 2863	Warn at (%)
 2864	Pauses the agent before the next model call when a cap is reached. Costs use the provider’s reported cost, or the prices above. Local models are free unless priced.
 2865	Prompt cache warmer
-2866	Send a tiny keepalive before the provider’s prompt cache expires, only when it saves money. Off by default.
+2866	Send a tiny keepalive before the provider’s prompt cache expires, only when it saves money. On by default.
 2867	Updating…
 2868	Model details updated ({0} models).
 2869	Could not update: {0}
@@ -3072,3 +3072,28 @@
 3069	Services and messaging apps on the internet can’t reach Comedy Harness. Ones on this PC or your local network still can.
 3070	Models on this PC (Ollama, LM Studio, llama.cpp, vLLM)
 3071	Files: {0}
+3072	Keep old files for
+3073	{0} days
+3074	Never
+3075	Nothing is older than {0} days yet.
+3076	Never: old files stay until you pick a limit.
+3077	Update MCP servers, plugins and code intelligence
+3078	Code intelligence ({0}) looks for newer versions and downloads them.
+3079	Updating MCP servers, plugins and code intelligence…
+3080	Already up to date: {0}
+3081	Language servers
+3082	Formatters
+3083	CodeGraph and RTK
+3084	Waiting to install
+3085	Needs {0}
+3086	Comes with {0}
+3087	Install missing ({0})
+3088	Install missing ones by themselves
+3089	A few seconds after the app starts, a program this PC is missing is downloaded into Comedy Harness’s data folder. One you installed yourself is used as it is. The Update button brings them all up to date.
+3090	When the project has a formatter’s config file, the project’s own copy of it runs, else yours, else Comedy Harness’s. A project can turn it on or off in .comedy/settings.local.json.
+3091	HTML, CSS and JSON
+3092	an x64 PC
+3093	a supported PC
+3094	MCP servers ({0}) look for newer versions and download them.
+3095	Everything is already up to date: {0}
+3096	Restarted (programs on this PC, nothing to look up): {0}

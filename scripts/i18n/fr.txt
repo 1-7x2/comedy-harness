@@ -2853,7 +2853,7 @@
 2863	Avertir à (%)
 2864	Met l’agent en pause avant le prochain appel de modèle quand un plafond est atteint. Les coûts viennent du coût indiqué par le fournisseur, ou des prix ci-dessus. Les modèles locaux sont gratuits sauf s’ils ont un prix.
 2865	Maintien du cache de prompt
-2866	Envoie un minuscule signal avant l’expiration du cache de prompt du fournisseur, seulement quand ça fait économiser de l’argent. Désactivé par défaut.
+2866	Envoie un minuscule signal avant l’expiration du cache de prompt du fournisseur, seulement quand ça fait économiser de l’argent. Activé par défaut.
 2867	Mise à jour…
 2868	Détails des modèles mis à jour ({0} modèles).
 2869	Mise à jour impossible : {0}
@@ -3059,3 +3059,28 @@
 3069	Les services et messageries sur Internet ne peuvent pas joindre Comedy Harness. Ceux de ce PC ou de votre réseau local, si.
 3070	Modèles sur ce PC (Ollama, LM Studio, llama.cpp, vLLM)
 3071	Fichiers : {0}
+3072	Garder les anciens fichiers
+3073	{0} jours
+3074	Jamais
+3075	Rien n’a encore plus de {0} jours.
+3076	Jamais : les anciens fichiers restent jusqu’à ce que vous choisissiez une limite.
+3077	Mettre à jour les serveurs MCP, les plugins et l’intelligence du code
+3078	L’intelligence du code ({0}) cherche des versions plus récentes et les télécharge.
+3079	Mise à jour des serveurs MCP, des plugins et de l’intelligence du code…
+3080	Déjà à jour : {0}
+3081	Serveurs de langage
+3082	Formateurs
+3083	CodeGraph et RTK
+3084	En attente d’installation
+3085	Nécessite {0}
+3086	Fourni avec {0}
+3087	Installer les manquants ({0})
+3088	Installer d’eux-mêmes ceux qui manquent
+3089	Quelques secondes après le démarrage de l’app, un programme qui manque à ce PC est téléchargé dans le dossier de données de Comedy Harness. Celui que vous avez installé vous-même est utilisé tel quel. Le bouton Mettre à jour les met tous à jour.
+3090	Quand le projet a le fichier de configuration d’un formateur, c’est la copie du projet qui s’exécute, sinon la vôtre, sinon celle de Comedy Harness. Un projet peut l’activer ou le désactiver dans .comedy/settings.local.json.
+3091	HTML, CSS et JSON
+3092	un PC x64
+3093	un PC pris en charge
+3094	Les serveurs MCP ({0}) cherchent des versions plus récentes et les téléchargent.
+3095	Tout est déjà à jour : {0}
+3096	Redémarrés (programmes de ce PC, rien à vérifier) : {0}

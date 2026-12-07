@@ -2217,14 +2217,24 @@ async function cliOfflineNote(always = false) {
 // download is named and asked first (--yes answers for you; with no one to answer, it is left out).
 async function cliUpdateAll(workspace, ask) {
   const plan = srv.updatePlan(workspace);
-  if (!plan.plugins.length && !plan.mcp.length && !plan.rea) { console.log('No MCP servers or plugins to update.'); return null; }
-  const downloads = plan.downloads.length ? await ask(`${C.warn}Updating ${plan.downloads.join(', ')} downloads them again from the internet. Download? (y/N): ${C.reset}`) : false;
-  console.log(`${C.dim}Updating ${[plan.rea && 'REA', ...plan.mcp.map((x) => x.name), ...plan.plugins.map((x) => x.name)].filter(Boolean).join(', ')}…${C.reset}`);
+  const tools = plan.codeTools || [];
+  if (!plan.plugins.length && !plan.mcp.length && !plan.rea && !tools.length) { console.log('No MCP servers or plugins to update.'); return null; }
+  const why = [plan.downloads.length ? `Updating ${plan.downloads.join(', ')} downloads them again from the internet.` : '',
+    plan.lookups?.length ? `MCP servers (${plan.lookups.join(', ')}) look for newer versions and download them.` : '',
+    tools.length ? `Code intelligence (${tools.map((t) => t.name).join(', ')}) looks for newer versions and downloads them.` : ''].filter(Boolean).join(' ');
+  const downloads = why ? await ask(`${C.warn}${why} Download? (y/N): ${C.reset}`) : false;
+  console.log(`${C.dim}Updating ${[plan.rea && 'REA', ...plan.mcp.map((x) => x.label || x.name), ...tools.map((t) => t.name), ...plan.plugins.map((x) => x.name)].filter(Boolean).join(', ')}…${C.reset}`);
   const r = await srv.updateAll(workspace, { downloads });
-  const line = (kind, x, extra = '') => console.log(`  ${x.ok ? `${C.ok}✓` : `${C.bad}✗`}${C.reset} ${kind} ${C.accentSoft}${x.name}${C.reset}${x.ok ? `${C.dim}${extra}${C.reset}` : ` ${C.dim}(${x.error || 'failed'})${C.reset}`}`);
-  if (r.rea) line('MCP', { name: 'REA', ...r.rea }, `${r.rea.version ? ` ${r.rea.version}` : ''} · ${r.rea.tools} tools`);
-  for (const x of r.mcp) line('MCP', x, `${x.version ? ` ${x.version}` : ''} · ${x.tools} tool${x.tools === 1 ? '' : 's'}`);
-  for (const x of r.plugins) line('plugin', x, x.from && x.version && x.from !== x.version ? ` ${x.from} → ${x.version}` : x.version ? ` ${x.version}` : '');
+  // What happened to each: updated (old → new), already the newest, only restarted, or not updated (why).
+  const what = (x) => (x.from && x.version && x.from !== x.version && !x.upToDate ? ` ${x.from} → ${x.version}` : x.version ? ` ${x.version}` : '')
+    + (x.online ? ' · online, always the newest' : x.upToDate ? ' · already up to date' : x.restarted ? ' · restarted (nothing to look up)' : '');
+  const line = (kind, x, extra = '') => console.log(`  ${x.ok ? `${C.ok}✓` : `${C.bad}✗`}${C.reset} ${kind} ${C.accentSoft}${x.name}${C.reset}${x.ok ? `${C.dim}${what(x)}${extra}${C.reset}` : ` ${C.dim}(${x.error || 'failed'})${C.reset}`}`);
+  if (r.rea) line('MCP', { name: 'REA', ...r.rea }, ` · ${r.rea.tools} tools`);
+  for (const x of r.mcp) line('MCP', x, ` · ${x.tools} tool${x.tools === 1 ? '' : 's'}`);
+  for (const x of r.codeTools || []) line('code', x);
+  for (const x of r.plugins) line('plugin', x);
+  const all = [...(r.rea ? [r.rea] : []), ...r.mcp, ...(r.codeTools || []), ...r.plugins];
+  if (all.length && all.every((x) => x.ok && (x.upToDate || x.online || x.restarted))) console.log(`${C.ok}Everything is already up to date.${C.reset}`);
   return r;
 }
 // Plugins that are on: the installed ones plus RTK, the built-in plugin. The app's Plugins tab counts RTK too, so the
@@ -2478,14 +2488,23 @@ async function main() {
   }
 
   if (cmd === 'skills' && opts.rest[0] === 'doctor') { cliSkillDoctor(workspace); return; }
+  // Code intelligence (lib/codetools.js): every language server, formatter, CodeGraph and RTK, and installing the missing ones.
   if (cmd === 'lsp') {
-    const st = srv.lspStatus(srv.DATA);
+    const status = () => srv.codeToolsStatus(srv.DATA, { settingsLsp: srv.settings.lspServers });
+    const line = (t) => (t.state === 'ready' ? `${[t.program, t.version].filter(Boolean).join(' ') || 'found'} (${t.where})`
+      : t.state === 'needs' ? `needs ${t.needs}` : t.state === 'comes-with' ? `comes with ${t.comesWith}` : t.state === 'failed' ? `installing failed: ${t.error}` : t.state === 'off' ? 'off' : 'not on this PC (comedy lsp install)');
+    const list = () => { for (const t of status().tools) console.log(`  ${t.label}: ${line(t)}`); };
     if (opts.rest[0] === 'install') {
-      if (!opts.yes && process.stdin.isTTY) { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); const ok = await askOn(rl)(`${C.warn}This downloads TypeScript and pyright from npm (about 60 MB). Continue? (y/N): ${C.reset}`); rl.close(); if (!ok) process.exit(0); }
-      console.log('Installing…'); const r = await srv.ensureServers(srv.DATA, { force: true }); console.log(r.ok ? 'Language servers installed.' : `Installing failed:\n${r.error || r.output}`); process.exit(r.ok ? 0 : 1);
+      const missing = status().tools.filter((t) => t.state === 'missing' || t.state === 'failed');
+      if (!missing.length) { console.log('Nothing is missing.'); list(); process.exit(0); }
+      if (!opts.yes && process.stdin.isTTY) { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); const ok = await askOn(rl)(`${C.warn}This downloads ${missing.map((t) => t.name).join(', ')} into Comedy Harness's data folder. Continue? (y/N): ${C.reset}`); rl.close(); if (!ok) process.exit(0); }
+      console.log('Installing…');
+      const r = await srv.ensureCodeTools(srv.DATA, { settingsLsp: srv.settings.lspServers });
+      for (const x of r.results) console.log(`  ${x.name}: ${x.ok ? `installed ${x.version || ''}`.trim() : `failed: ${x.error}`}`);
+      process.exit(r.ok ? 0 : 1);
     }
-    for (const [k, v] of Object.entries(st.servers)) console.log(`  ${k === 'ts' ? 'TypeScript/JavaScript' : 'Python'}: ${v ? `${v.version} (${v.where})` : 'not installed (comedy lsp install)'}`);
-    if (!st.node) console.log('  Language servers need Node.js on this PC.');
+    list();
+    if (!status().node) console.log('  Language servers need Node.js on this PC.');
     process.exit(0);
   }
   if (cmd === 'rtk') {
