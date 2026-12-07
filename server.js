@@ -118,11 +118,14 @@ import { createMemoryStore, migrateMemoryStore, createMemoryConsolidator } from 
 import { createTelemetryStore, traceFetch, flushTraceRecorders } from './lib/telemetry.js';
 import { createRetentionManager, DEFAULT_RETENTION_DAYS } from './lib/retention.js';
 import { createObsRoutes } from './lib/obsroutes.js';
+import { setToolsHome, codeToolsStatus, ensureCodeTools, codeToolsUpdatePlan, updateCodeTools } from './lib/codetools.js';
+import { mcpUpdateKind, downloadsToUpdate, prepareMcpUpdate, finishMcpUpdate, globalPackageOf } from './lib/mcpupdate.js';
 import { pathTo, listBranches } from './public/sessiontree.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
 const DATA = process.env.COMEDY_DATA || path.join(ROOT, 'data');
+setToolsHome(DATA); // Comedy Harness's own copies of the code-intelligence programs (lib/toolhome.js)
 const SESSIONS = path.join(DATA, 'sessions');
 const scratchDirFor = (id) => scratchDir(DATA, id); // a chat's scratchpad (lib/workfolders.js)
 const SETTINGS_FILE = path.join(DATA, 'settings.json');
@@ -234,8 +237,9 @@ const DEFAULT_SETTINGS = {
   mcpSampling: true,             // MCP servers may ask the AI for an answer (sampling/createMessage)
   userBrowser: false,            // Settings → Your browser… was set up (the Comedy Harness Bridge extension)
   osSandbox: false,              // Sandbox-preset commands also run in the operating system's sandbox (lib/sandbox.js)
-  autoFormat: true,              // after a file change, the project's own formatter runs on it (lib/formatter.js; never a download)
-  editDiagnostics: true,         // after a file change, a language server on this PC adds its errors to the result (lib/lsp.js)
+  autoFormat: true,              // after a file change, the project's formatter runs on it (lib/formatter.js)
+  editDiagnostics: true,         // after a file change, a language server adds its errors to the result (lib/lsp.js)
+  codeToolsAuto: true,           // install the missing code-intelligence programs by themselves (lib/codetools.js)
   lspServers: {},                // more language servers, or settings for the built-in ones: { id: { command, args, extensions } }
   localEngines: [],              // more model servers on this PC: [{ name, url }] (loopback only; lib/localengines.js)
   localEngineScan: true,         // look for llama.cpp, LM Studio and vLLM on their usual ports (this PC only)
@@ -2972,10 +2976,46 @@ function updatePlan(ws) {
     const can = !!k && (k.kind === 'dir' ? fs.existsSync(k.dir) : k.kind === 'zip' ? fs.existsSync(k.file) : true);
     return { name: p.name, version: p.version || '', source: p.source || '', canUpdate: can, download: can && !!k.download };
   });
-  const mcp = listMcpServers(settings, ws || '').filter((x) => x.trusted && !x.disabled).map((x) => ({ name: x.name, source: x.source, download: !!x.downloads && x.state === 'not-connected' }));
-  return { plugins, mcp, rea: reaStatus(settings).found, downloads: [...plugins.filter((p) => p.download).map((p) => p.name), ...mcp.filter((x) => x.download).map((x) => x.name)] };
+  // Each MCP server with how it is brought up to date (lib/mcpupdate.js): npx, uvx, docker, a global npm / uv / pipx
+  // install, online, or a program on this PC that can only start again.
+  const mcp = listMcpServers(settings, ws || '').filter((x) => x.trusted && !x.disabled).map((x) => {
+    const how = mcpUpdateKind(x).how;
+    return { name: x.name, label: mcpLabel(x), builtIn: x.builtIn || '', source: x.source, how, download: !!x.downloads && x.state === 'not-connected', looksUp: downloadsToUpdate(how) };
+  });
+  // REA (rea-agents): a global npm install is updated like one; one elsewhere only starts again.
+  const reaSt = reaStatus(settings);
+  const rea = reaSt.found ? { how: reaSt.dir && globalPackageOf(path.join(reaSt.dir, 'package.json')) === 'rea-agents' ? 'npm-global' : 'local', version: reaSt.version || '' } : null;
+  // Code intelligence (lib/codetools.js): Comedy Harness's own copies, the user's CodeGraph and a winget RTK. Each is a download.
+  const codeTools = codeToolsUpdatePlan(DATA);
+  return {
+    plugins, mcp, rea: !!rea, reaHow: rea?.how || '', codeTools,
+    downloads: [...plugins.filter((p) => p.download).map((p) => p.name), ...mcp.filter((x) => x.download && !x.looksUp).map((x) => x.label)],
+    // These look for a newer version and download it (the page asks once for all of them).
+    lookups: [...(rea?.how === 'npm-global' ? ['REA'] : []), ...mcp.filter((x) => x.looksUp).map((x) => x.label)],
+  };
+}
+// The name a server is listed with in Customizations → MCP (the built-in one is CodeGraph, not its config name).
+const mcpLabel = (x) => (x.builtIn === 'codegraph' ? 'CodeGraph' : x.name);
+const codeToolsAutoOn = () => process.env.COMEDY_LSP_AUTO !== '0' && process.env.COMEDY_CODETOOLS_AUTO !== '0' && settings.codeToolsAuto !== false;
+// A plugin folder's files, as one hash (what an update compares to say "already up to date").
+function folderHash(dir) {
+  const h = crypto.createHash('sha256');
+  const walk = (d, rel) => {
+    let list = [];
+    try { list = fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)); } catch { return; }
+    for (const e of list) {
+      if (e.name === 'node_modules' || e.name === '.git') continue;
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(path.join(d, e.name), r);
+      else if (e.isFile()) { h.update(r); h.update('\0'); try { h.update(fs.readFileSync(path.join(d, e.name))); } catch { /* unreadable */ } h.update('\0'); }
+    }
+  };
+  walk(dir, '');
+  return h.digest('hex');
 }
 let updating = null; // one update at a time: a second click waits for the first
+// Every result says what happened: ok, from → version, upToDate (already the newest), restarted (only started again:
+// nothing to look up), online (runs on its own server), skipped/error.
 async function updateAll(ws, { downloads = false } = {}) {
   if (updating) return updating;
   updating = (async () => {
@@ -2990,6 +3030,8 @@ async function updateAll(ws, { downloads = false } = {}) {
         const pv = pluginReg.preview(got.dir);
         if (pv.name !== p.name) throw new Error(`its source now holds "${pv.name}"`);
         const was = pluginReg.list().find((x) => x.name === p.name);
+        // The same files as the copy here: nothing to install.
+        if (was && fs.existsSync(was.dir) && folderHash(got.dir) === folderHash(was.dir)) { plugins.push({ name: p.name, ok: true, from: p.version, version: pv.version || p.version, upToDate: true }); continue; }
         await pluginReg.install(got.dir, { source: p.source, market: was?.market || '' });
         if (was?.enabled === false) pluginReg.setEnabled(p.name, false);
         plugins.push({ name: p.name, ok: true, from: p.version, version: pv.version || '' });
@@ -2998,16 +3040,38 @@ async function updateAll(ws, { downloads = false } = {}) {
     }
     pluginsChanged();
     stopMcp(); // every server starts again with its new files and settings
+    // Code intelligence first, so CodeGraph's MCP server starts again as the new version.
+    const codeTools = !plan.codeTools.length ? [] : downloads ? await updateCodeTools(DATA).catch((e) => plan.codeTools.map((t) => ({ name: t.name, ok: false, error: e.message })))
+      : plan.codeTools.map((t) => ({ id: t.id, name: t.name, ok: false, skipped: true, error: 'needs a download' }));
     let rea = null;
-    if (plan.rea) { stopRea(); const r = await reaToolList(true).catch((e) => ({ found: false, error: e.message, tools: [] })); rea = { ok: r.found && !r.error, version: r.version || '', tools: r.tools.length, error: r.error || '' }; }
-    // Restarted one by one by name (all at once), so a server whose start would download is not started without the OK.
+    if (plan.rea) {
+      stopRea();
+      const prep = plan.reaHow === 'npm-global' && downloads ? await prepareMcpUpdate({}, { how: 'npm-global', name: 'rea-agents' }) : null;
+      const r = await reaToolList(true).catch((e) => ({ found: false, error: e.message, tools: [] }));
+      const started = r.found && !r.error;
+      rea = prep ? { ok: started && !prep.error, from: prep.from, version: r.version || prep.version, upToDate: prep.upToDate, tools: r.tools.length, error: prep.error || r.error || '' }
+        : plan.reaHow === 'npm-global' ? { ok: false, skipped: true, error: 'needs a download', tools: r.tools.length }
+          : { ok: started, restarted: true, version: r.version || '', tools: r.tools.length, error: r.error || '' };
+    }
+    // Each server: looked up and made ready for its newest version (when it has one to look up), then restarted by name
+    // (all at once), so a server whose start would download is not started without the OK.
     const mcp = await Promise.all(plan.mcp.map(async (s) => {
-      if (s.download && !downloads) return { name: s.name, ok: false, skipped: true, error: 'needs a download' };
+      if (s.builtIn === 'codegraph' && codeTools.some((t) => t.id === 'codegraph')) {
+        await mcpTools(settings, ws || '', { refresh: true, wait: 45000, only: s.name }).catch(() => null);
+        return { name: s.label, builtIn: s.builtIn, ok: true, hidden: true }; // listed once, as the program
+      }
+      if ((s.download || s.looksUp) && !downloads) return { name: s.label, ok: false, skipped: true, error: 'needs a download' };
+      const status = listMcpServers(settings, ws || '').find((x) => x.name === s.name) || {};
+      const prep = await prepareMcpUpdate(status);
       const x = (await mcpTools(settings, ws || '', { refresh: true, wait: 45000, only: s.name }).catch(() => ({ servers: [] }))).servers[0];
-      if (!x) return { name: s.name, ok: false, error: 'not found' };
-      return { name: x.name, ok: !!x.toolDefs?.length, tools: x.toolDefs?.length || 0, version: x.version || '', error: x.toolDefs?.length ? '' : redactKeys(x.error || x.state || '') };
+      if (!x) return { name: s.label, ok: false, error: 'not found' };
+      const started = !!x.toolDefs?.length;
+      const done = finishMcpUpdate(prep, x);
+      const { how, from, version, upToDate, restarted, online, pinned } = done;
+      return { name: mcpLabel(x), builtIn: x.builtIn || '', how, from, version: version || x.version || '', upToDate, restarted, online, pinned, tools: x.toolDefs?.length || 0,
+        ok: started && !done.error, error: done.error || (started ? '' : redactKeys(x.error || x.state || '')) };
     }));
-    return { plugins, mcp, rea };
+    return { plugins, mcp: mcp.filter((x) => !x.hidden), rea, codeTools };
   })();
   try { return await updating; } finally { updating = null; }
 }
@@ -6196,9 +6260,18 @@ async function handleApi(req, res, url) {
     req.on('close', () => { clearInterval(beat); stop(); });
     return;
   }
-  if (p === '/api/lsp/status' && m === 'GET') { const ws = url.searchParams.get('workspace') || ''; const root = ws && localWs(ws) ? resolveIn(ws, '.') : ''; return send(res, 200, { ...lspStatus(DATA, { settingsLsp: settings.lspServers, workspace: root }), formatters: root ? detectFormatters(root) : [], autoFormat: root ? isAutoFormatEnabled(settings, root) : !!settings.autoFormat }); }
+  if (p === '/api/lsp/status' && m === 'GET') { const ws = url.searchParams.get('workspace') || ''; const root = ws && localWs(ws) ? resolveIn(ws, '.') : ''; return send(res, 200, { ...lspStatus(DATA, { settingsLsp: settings.lspServers, workspace: root }), tools: codeToolsStatus(DATA, { settingsLsp: settings.lspServers, workspace: root }), formatters: root ? detectFormatters(root) : [], autoFormat: root ? isAutoFormatEnabled(settings, root) : !!settings.autoFormat }); }
   if (p === '/api/workflows' && m === 'GET') { const ws = url.searchParams.get('workspace') || ''; return send(res, 200, { workflows: listWorkflows(ws ? resolveIn(ws, '.') : '').map(({ file, ...x }) => x) }); }
   if (p === '/api/lsp/install' && m === 'POST') { const r = await ensureServers(DATA, { force: true }); return send(res, 200, { ...r, status: lspStatus(DATA) }); }
+  // Code intelligence (lib/codetools.js): installs what is missing in the background; the dialog follows the status.
+  // auto is the start-up run the page asks for a few seconds after it opens (the server never starts it by itself, so
+  // test servers stay offline); the setting and COMEDY_LSP_AUTO / COMEDY_CODETOOLS_AUTO=0 turn it off.
+  if (p === '/api/codetools/install' && m === 'POST') {
+    const { auto, only } = await readBody(req);
+    if (auto && !codeToolsAutoOn()) return send(res, 200, { started: false, skipped: 'off' });
+    ensureCodeTools(DATA, { auto: !!auto, only: Array.isArray(only) ? only.map(String) : null, settingsLsp: settings.lspServers }).catch(() => {});
+    return send(res, 200, { started: true, tools: codeToolsStatus(DATA, { settingsLsp: settings.lspServers }) });
+  }
   // Pictures in answers (public/markdown.js): a file of the working folder, or a web picture the user clicked to load.
   // Pictures only, at most 10 MB; web addresses that point into this PC or the local network are refused.
   if (p === '/api/media/image' && m === 'POST') {
@@ -7009,6 +7082,8 @@ export {
   artifactView,
   lspStatus,
   ensureServers,
+  codeToolsStatus,
+  ensureCodeTools,
   supportBundle,
   pluginReg,
   pluginsChanged,
@@ -7259,10 +7334,6 @@ server.on('listening', () => {
       }
     } catch { /* no browser found, or no Node: Settings says what is missing */ }
   }, 2500).unref?.();
-  // Code intelligence: download the language servers quietly, without holding up the app or the window: the user
-  // asked for them to come by themselves. Settings shows "installing" while it runs, and a failure stays there.
-  // COMEDY_LSP_AUTO=0 is for the test suite (no downloads).
-  if (process.env.COMEDY_LSP_AUTO !== '0') setTimeout(() => { ensureServers(DATA).catch(() => {}); }, 4000).unref?.();
   // IDEs (ACP): the desktop app keeps Comedy Harness connected to the IDEs on this PC (Settings → General). Only the
   // desktop app, so the browser version and the test suite never write into the IDEs' settings.
   if (EMBEDDED) setTimeout(() => { ideAutoConnect(); }, 8000).unref?.();

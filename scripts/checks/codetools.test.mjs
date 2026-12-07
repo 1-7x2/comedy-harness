@@ -1,0 +1,261 @@
+// Code intelligence built in (lib/codetools.js) and real updates for MCP servers (lib/mcpupdate.js), 2026-12-07.
+// Everything runs against this file's own stand-ins: a local server plays GitHub, PyPI and the npm registry, and small
+// scripts play npm, uv and docker. Nothing is downloaded from the internet.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import crypto from 'node:crypto';
+
+const WIN = process.platform === 'win32';
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-codetools-'));
+test.after(() => { try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* later */ } });
+
+// A PC with none of the tools: no PATH (so nothing of the user's is found), its own home and app-data folders.
+const home = path.join(tmp, 'home'); fs.mkdirSync(home, { recursive: true });
+Object.assign(process.env, { PATH: path.dirname(process.execPath), Path: path.dirname(process.execPath), LOCALAPPDATA: path.join(home, 'local'), APPDATA: path.join(home, 'roaming'), USERPROFILE: home, HOME: home });
+delete process.env.JAVA_HOME;
+
+// A program stand-in: a .mjs run with this Node, behind a .cmd (Windows) or a shell script.
+function standIn(name, body) {
+  const dir = path.join(tmp, 'bin'); fs.mkdirSync(dir, { recursive: true });
+  const script = path.join(dir, `${name}.mjs`);
+  fs.writeFileSync(script, body);
+  if (WIN) { const f = path.join(dir, `${name}.cmd`); fs.writeFileSync(f, `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`); return f; }
+  const f = path.join(dir, name); fs.writeFileSync(f, `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`); fs.chmodSync(f, 0o755); return f;
+}
+
+// A zip with stored (uncompressed) files: { name: Buffer|string }.
+function zipOf(files) {
+  const locals = []; const centrals = []; let off = 0;
+  for (const [name, content] of Object.entries(files)) {
+    const data = Buffer.from(content); const nm = Buffer.from(name); const crc = zlib.crc32(data);
+    const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(nm.length, 26);
+    const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(data.length, 20); ch.writeUInt32LE(data.length, 24); ch.writeUInt16LE(nm.length, 28); ch.writeUInt32LE(off, 42);
+    locals.push(lh, nm, data); centrals.push(ch, nm); off += 30 + nm.length + data.length;
+  }
+  const cd = Buffer.concat(centrals);
+  const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 8); end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
+  return Buffer.concat([...locals, cd, end]);
+}
+
+// GitHub, PyPI and the npm registry, played by one local server. hits counts each path asked for.
+const site = { releases: {}, pypi: {}, npm: {}, files: {}, hits: {} };
+let BASE = '';
+const server = http.createServer((req, res) => {
+  const u = decodeURIComponent(req.url.split('?')[0]);
+  site.hits[u] = (site.hits[u] || 0) + 1;
+  const json = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+  let m;
+  if ((m = /^\/repos\/(.+)\/releases\/latest$/.exec(u)) && site.releases[m[1]]) return json(site.releases[m[1]]);
+  if ((m = /^\/pypi\/([^/]+)\/json$/.exec(u)) && site.pypi[m[1]]) return json(site.pypi[m[1]]);
+  if ((m = /^\/npm\/(.+)\/latest$/.exec(u)) && site.npm[m[1]]) return json({ version: site.npm[m[1]] });
+  if (site.files[u]) { res.writeHead(200); return res.end(site.files[u]); }
+  res.writeHead(404); res.end('not found');
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+BASE = `http://127.0.0.1:${server.address().port}`;
+test.after(() => server.close());
+process.env.COMEDY_GITHUB_API = BASE;
+process.env.COMEDY_PYPI = BASE;
+process.env.COMEDY_NPM_REGISTRY = `${BASE}/npm`;
+
+// npm: "install <pkg>[@latest]…" writes each package with the version in versions.json (and its command in .bin).
+const versionsFile = path.join(tmp, 'npm-versions.json');
+fs.writeFileSync(versionsFile, JSON.stringify({ prettier: '3.0.0', '@biomejs/biome': '2.0.0' }));
+process.env.COMEDY_NPM = standIn('npm', `import fs from 'node:fs'; import path from 'node:path';
+const v = JSON.parse(fs.readFileSync(${JSON.stringify(versionsFile)}, 'utf8'));
+const args = process.argv.slice(2);
+if (args[0] !== 'install') process.exit(0);
+for (const a of args.slice(1).filter((x) => !x.startsWith('-') && x !== 'error')) {
+  const name = a.replace(/(.)@[^@/]*$/, '$1');
+  if (!v[name]) { console.error('npm ERR! 404 ' + name); process.exit(1); }
+  const dir = path.join('node_modules', ...name.split('/'));
+  fs.mkdirSync(dir, { recursive: true });
+  const bin = name.split('/').pop();
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name, version: v[name], bin: { [bin]: 'cli.js' } }));
+  fs.writeFileSync(path.join(dir, 'cli.js'), '');
+  fs.mkdirSync(path.join('node_modules', '.bin'), { recursive: true });
+  fs.writeFileSync(path.join('node_modules', '.bin', bin + (process.platform === 'win32' ? '.cmd' : '')), '@echo off');
+}
+`);
+
+const data = path.join(tmp, 'data');
+const ct = await import('../../lib/codetools.js');
+const { ownTool } = await import('../../lib/toolhome.js');
+const { findServer } = await import('../../lib/lsp.js');
+const { detectFormatterForFile } = await import('../../lib/formatter.js');
+const stateOf = (id) => ct.codeToolsStatus(data).tools.find((t) => t.id === id);
+
+// The rust-analyzer file for this PC: the platform's triple, as its asset pattern wants it.
+const raTool = ct.CODE_TOOLS.find((t) => t.id === 'rust-analyzer');
+const triples = ['x86_64-pc-windows-msvc', 'aarch64-pc-windows-msvc', 'i686-pc-windows-msvc', 'x86_64-unknown-linux-gnu', 'aarch64-unknown-linux-gnu', 'x86_64-apple-darwin', 'aarch64-apple-darwin'];
+const raAsset = triples.map((t) => `rust-analyzer-${t}.gz`).find((n) => raTool.github.asset?.test(n));
+function release(repo, tag, name, buf, { digest = true } = {}) {
+  site.files[`/dl/${repo}/${tag}/${name}`] = buf;
+  site.releases[repo] = { tag_name: tag, assets: [{ name, browser_download_url: `${BASE}/dl/${repo}/${tag}/${name}`, ...(digest ? { digest: `sha256:${crypto.createHash('sha256').update(buf).digest('hex')}` } : {}) }] };
+}
+// clang-format's wheels, one per PC kind; the installer takes the one for this PC.
+function wheels(version) {
+  const kinds = ['win_amd64', 'win_arm64', 'win32', 'manylinux_2_17_x86_64', 'manylinux_2_17_aarch64', 'macosx_10_9_x86_64', 'macosx_11_0_arm64'];
+  site.pypi['clang-format'] = { info: { version }, urls: kinds.map((k) => {
+    const name = `clang_format-${version}-py2.py3-none-${k}.whl`;
+    const buf = zipOf({ [`clang_format/data/bin/clang-format${k.startsWith('win') ? '.exe' : ''}`]: `clang-format ${version}`, 'clang_format/__init__.py': '' });
+    site.files[`/whl/${name}`] = buf;
+    return { packagetype: 'bdist_wheel', filename: name, url: `${BASE}/whl/${name}`, digests: { sha256: crypto.createHash('sha256').update(buf).digest('hex') } };
+  }) };
+}
+
+test('code tools: a PC without them lists each as missing, needed or coming with its language', () => {
+  const st = ct.codeToolsStatus(data);
+  const by = Object.fromEntries(st.tools.map((t) => [t.id, t]));
+  assert.equal(by.prettier.state, 'missing');
+  assert.equal(by.ruff.state, 'missing');
+  assert.deepEqual([by.gopls.state, by.gopls.needs], ['needs', 'Go']);
+  assert.deepEqual([by['csharp-ls'].state, by['csharp-ls'].needs], ['needs', '.NET SDK']);
+  assert.deepEqual([by.jdtls.state, by.jdtls.needs], ['needs', 'Java 21']);
+  assert.deepEqual([by.gofmt.state, by.gofmt.comesWith], ['comes-with', 'Go']);
+  assert.equal(by.codegraph.state, 'missing');
+  assert.equal(by.rtk.state, 'missing');
+  assert.ok(st.missing.includes('prettier') && !st.missing.includes('gopls'));
+  assert.deepEqual(st.tools.map((t) => t.group).filter((g, i, a) => a.indexOf(g) === i), ['server', 'formatter', 'other']);
+});
+
+test('code tools: npm ones go into data/lsp, GitHub and PyPI ones into data/tools, and the finders use them', { timeout: 60000 }, async () => {
+  release('rust-lang/rust-analyzer', '2026-11-01', raAsset, zlib.gzipSync(Buffer.from('rust-analyzer stand-in')));
+  wheels('20.1.0');
+  const r = await ct.ensureCodeTools(data, { only: ['prettier', 'biome', 'rust-analyzer', 'clang-format'] });
+  assert.equal(r.ok, true, JSON.stringify(r.results));
+  assert.deepEqual(r.results.map((x) => [x.id, x.version]).sort(), [['biome', '2.0.0'], ['clang-format', '20.1.0'], ['prettier', '3.0.0'], ['rust-analyzer', '2026-11-01']]);
+  for (const id of ['prettier', 'biome', 'rust-analyzer', 'clang-format']) assert.deepEqual([stateOf(id).state, stateOf(id).where], ['ready', 'built in'], id);
+  // The language server finder starts our rust-analyzer; the formatter finder uses our clang-format and Prettier.
+  const ra = findServer(data, 'rust', { envPath: '' });
+  assert.equal(ra.command, ownTool('rust-analyzer').bin);
+  assert.equal(ra.where, 'installed here');
+  const ws = path.join(tmp, 'proj'); fs.mkdirSync(ws, { recursive: true });
+  fs.writeFileSync(path.join(ws, '.clang-format'), 'BasedOnStyle: LLVM\n'); fs.writeFileSync(path.join(ws, 'a.c'), 'int x;\n');
+  fs.writeFileSync(path.join(ws, '.prettierrc'), '{}'); fs.writeFileSync(path.join(ws, 'a.js'), 'x\n');
+  assert.equal(detectFormatterForFile(ws, 'a.c').bin, ownTool('clang-format').bin);
+  assert.match(detectFormatterForFile(ws, 'a.js').bin, /lsp[\\/]node_modules[\\/]\.bin[\\/]prettier/);
+});
+
+test('code tools: a download that does not match its checksum is refused; a failure waits 6 hours, Install missing tries at once', { timeout: 60000 }, async () => {
+  const name = 'clangd-windows-1.0.0.zip';
+  const asset = ct.CODE_TOOLS.find((t) => t.id === 'clangd').github.asset;
+  if (!asset || !asset.test(name.replace('windows', { win32: 'windows', linux: 'linux', darwin: 'mac' }[process.platform]))) return; // clangd is only for x64 PCs
+  const file = name.replace('windows', { win32: 'windows', linux: 'linux', darwin: 'mac' }[process.platform]);
+  release('clangd/clangd', '1.0.0', file, zipOf({ [`clangd_1.0.0/bin/clangd${WIN ? '.exe' : ''}`]: 'x' }));
+  site.releases['clangd/clangd'].assets[0].digest = `sha256:${'0'.repeat(64)}`;
+  const first = await ct.ensureCodeTools(data, { only: ['clangd'] });
+  assert.equal(first.ok, false);
+  assert.match(first.results[0].error, /checksum/);
+  assert.equal(stateOf('clangd').state, 'failed');
+  const asked = () => site.hits['/repos/clangd/clangd/releases/latest'] || 0;
+  const before = asked();
+  const auto = await ct.ensureCodeTools(data, { auto: true, only: ['clangd'] });
+  assert.equal(auto.nothing, true, 'the start-up run skips a recent failure');
+  assert.equal(asked(), before);
+  release('clangd/clangd', '1.0.0', file, zipOf({ [`clangd_1.0.0/bin/clangd${WIN ? '.exe' : ''}`]: 'x' }));
+  const again = await ct.ensureCodeTools(data, { only: ['clangd'] });
+  assert.equal(again.ok, true, JSON.stringify(again.results));
+  assert.equal(stateOf('clangd').state, 'ready');
+});
+
+test('code tools: Update brings each to its newest and says which were already up to date', { timeout: 60000 }, async () => {
+  fs.writeFileSync(versionsFile, JSON.stringify({ prettier: '3.1.0', '@biomejs/biome': '2.0.0' }));
+  release('rust-lang/rust-analyzer', '2026-12-01', raAsset, zlib.gzipSync(Buffer.from('rust-analyzer stand-in 2')));
+  const plan = ct.codeToolsUpdatePlan(data);
+  assert.ok(plan.some((p) => p.id === 'prettier' && p.how === 'npm'));
+  assert.ok(plan.some((p) => p.id === 'rust-analyzer' && p.how === 'download'));
+  const r = await ct.updateCodeTools(data);
+  const by = Object.fromEntries(r.map((x) => [x.id, x]));
+  assert.deepEqual([by.prettier.ok, by.prettier.from, by.prettier.version, by.prettier.upToDate], [true, '3.0.0', '3.1.0', false]);
+  assert.deepEqual([by.biome.ok, by.biome.upToDate], [true, true]);
+  assert.deepEqual([by['rust-analyzer'].from, by['rust-analyzer'].version, by['rust-analyzer'].upToDate], ['2026-11-01', '2026-12-01', false]);
+  assert.deepEqual([by['clang-format'].ok, by['clang-format'].upToDate], [true, true]);
+  assert.equal(fs.readFileSync(ownTool('rust-analyzer').bin, 'utf8'), 'rust-analyzer stand-in 2');
+  // The old version's folder is gone.
+  assert.equal(fs.readdirSync(path.join(data, 'tools', 'rust-analyzer')).filter((d) => d.startsWith('v-')).length, 1);
+});
+
+// ---------------------------------------------------------------- MCP servers
+const mu = await import('../../lib/mcpupdate.js');
+
+test('MCP update: what starts a server says how it is updated', () => {
+  const k = (command, extra = {}) => mu.mcpUpdateKind({ kind: 'stdio', command, ...extra }, { findBin: () => null });
+  assert.deepEqual(k('npx -y @modelcontextprotocol/server-memory'), { how: 'npx', spec: '@modelcontextprotocol/server-memory', name: '@modelcontextprotocol/server-memory', ver: '', pinned: false });
+  assert.equal(k('npx -y @upstash/context7-mcp@latest').pinned, false);
+  assert.equal(k('npx -y some-mcp@1.2.3').pinned, true);
+  assert.equal(k('npx --package=@scope/tools -y tools-serve').name, '@scope/tools');
+  assert.equal(k('npm exec -y -- some-mcp').name, 'some-mcp');
+  assert.equal(k('npx.cmd -y some-mcp').how, 'npx');
+  assert.deepEqual(k('uvx mcp-server-fetch'), { how: 'uvx', spec: 'mcp-server-fetch', name: 'mcp-server-fetch', ver: '', pinned: false });
+  assert.equal(k('uvx --from mcp-git==1.0 mcp-server-git').pinned, true);
+  assert.equal(k('uvx --python 3.12 mcp-server-time@latest').pinned, false);
+  assert.equal(k('uv tool run mcp-server-fetch').how, 'uvx');
+  assert.deepEqual(k('docker run -i --rm -e TOKEN -v a:/b ghcr.io/github/github-mcp-server stdio'), { how: 'docker', image: 'ghcr.io/github/github-mcp-server', bin: 'docker' });
+  assert.equal(k('', { kind: 'http' }).how, 'online');
+  assert.equal(k('codegraph serve --mcp', { builtIn: 'codegraph' }).how, 'builtin');
+  assert.equal(k(`node ${path.join(tmp, 'server.js')}`).how, 'local');
+  assert.equal(k('C:\\tools\\my-mcp.exe').how, 'local');
+  assert.equal(mu.downloadsToUpdate('npx'), true);
+  assert.equal(mu.downloadsToUpdate('local'), false);
+});
+
+test('MCP update: npx — an older copy in npx\'s cache makes way for the newest; the same version or a pinned one stays', async () => {
+  const cache = path.join(tmp, 'npm-cache'); process.env.COMEDY_NPM_CACHE = cache;
+  const copy = (hash, spec, name, version) => {
+    const dir = path.join(cache, '_npx', hash);
+    fs.mkdirSync(path.join(dir, 'node_modules', ...name.split('/')), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ dependencies: { [name]: `^${version}` }, _npx: { packages: [spec] } }));
+    fs.writeFileSync(path.join(dir, 'node_modules', ...name.split('/'), 'package.json'), JSON.stringify({ name, version }));
+    return dir;
+  };
+  site.npm['@demo/memory'] = '2.0.0';
+  const old = copy('aaaa', '@demo/memory', '@demo/memory', '1.0.0');
+  const other = copy('bbbb', 'unrelated', 'unrelated', '1.0.0');
+  const server = { kind: 'stdio', command: 'npx -y @demo/memory' };
+  const prep = await mu.prepareMcpUpdate(server);
+  assert.deepEqual([prep.how, prep.from, prep.latest, prep.upToDate, prep.error], ['npx', '1.0.0', '2.0.0', false, '']);
+  assert.equal(fs.existsSync(old), false, 'the old copy is gone, so the restart gets 2.0.0');
+  assert.equal(fs.existsSync(other), true, 'another package\'s copy is left alone');
+  copy('aaaa', '@demo/memory', '@demo/memory', '2.0.0'); // what npx does when the server starts again
+  assert.deepEqual([mu.finishMcpUpdate(prep).from, mu.finishMcpUpdate(prep).version], ['1.0.0', '2.0.0']);
+  // Pressed again: already the newest.
+  const again = await mu.prepareMcpUpdate(server);
+  assert.deepEqual([again.upToDate, again.version], [true, '2.0.0']);
+  // Pinned: nothing is looked up.
+  const pinned = await mu.prepareMcpUpdate({ kind: 'stdio', command: 'npx -y @demo/memory@1.0.0' });
+  assert.deepEqual([pinned.upToDate, pinned.pinned, pinned.version], [true, true, '1.0.0']);
+  // Online and local servers.
+  assert.equal((await mu.prepareMcpUpdate({ kind: 'http', url: 'https://x' })).online, true);
+  assert.equal((await mu.prepareMcpUpdate({ kind: 'stdio', command: `node ${path.join(tmp, 's.js')}` })).restarted, true);
+});
+
+test('MCP update: uvx clears uv\'s copy only when PyPI has a newer version; docker pull says whether the image changed', async () => {
+  const log = path.join(tmp, 'uv-log.txt');
+  process.env.COMEDY_UV = standIn('uv', `import fs from 'node:fs'; fs.appendFileSync(${JSON.stringify(log)}, process.argv.slice(2).join(' ') + '\\n');`);
+  site.pypi['mcp-server-fetch'] = { info: { version: '0.5.0' }, urls: [] };
+  const same = await mu.prepareMcpUpdate({ kind: 'stdio', command: 'uvx mcp-server-fetch', version: '0.5.0' });
+  assert.deepEqual([same.upToDate, fs.existsSync(log)], [true, false]);
+  const older = await mu.prepareMcpUpdate({ kind: 'stdio', command: 'uvx mcp-server-fetch', version: '0.4.0' });
+  assert.equal(older.error, '');
+  assert.equal(fs.readFileSync(log, 'utf8').trim(), 'cache clean mcp-server-fetch');
+  const done = mu.finishMcpUpdate(older, { version: '0.5.0' });
+  assert.deepEqual([done.from, done.version, done.upToDate], ['0.4.0', '0.5.0', false]);
+
+  // docker: "image inspect" prints the image's ID; "pull" changes it when a newer one exists.
+  const idFile = path.join(tmp, 'docker-id.txt'); fs.writeFileSync(idFile, 'sha256:aaaaaaaaaaaa1111');
+  const newer = path.join(tmp, 'docker-newer.txt');
+  process.env.COMEDY_DOCKER = standIn('docker', `import fs from 'node:fs'; const a = process.argv.slice(2);
+if (a[0] === 'image') process.stdout.write(fs.readFileSync(${JSON.stringify(idFile)}, 'utf8'));
+if (a[0] === 'pull' && fs.existsSync(${JSON.stringify(newer)})) fs.writeFileSync(${JSON.stringify(idFile)}, 'sha256:bbbbbbbbbbbb2222');`);
+  const cmd = { kind: 'stdio', command: 'docker run -i --rm ghcr.io/demo/mcp' };
+  assert.equal((await mu.prepareMcpUpdate(cmd)).upToDate, true);
+  fs.writeFileSync(newer, '1');
+  const pulled = await mu.prepareMcpUpdate(cmd);
+  assert.deepEqual([pulled.upToDate, pulled.from, pulled.version], [false, 'aaaaaaaaaaaa', 'bbbbbbbbbbbb']);
+});

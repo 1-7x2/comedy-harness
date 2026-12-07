@@ -2850,7 +2850,7 @@
 2863	Peringatkan di (%)
 2864	Menjeda agen sebelum panggilan model berikutnya saat batas tercapai. Biaya memakai biaya yang dilaporkan penyedia, atau harga di atas. Model lokal gratis kecuali diberi harga.
 2865	Pemanas cache prompt
-2866	Mengirim keepalive kecil sebelum cache prompt penyedia kedaluwarsa, hanya saat itu menghemat uang. Mati secara default.
+2866	Mengirim keepalive kecil sebelum cache prompt penyedia kedaluwarsa, hanya saat itu menghemat uang. Nyala secara default.
 2867	Memperbarui…
 2868	Detail model diperbarui ({0} model).
 2869	Tidak bisa memperbarui: {0}
@@ -3056,3 +3056,28 @@
 3069	Layanan dan aplikasi pesan di internet tidak bisa menjangkau Comedy Harness. Yang ada di PC ini atau jaringan lokalmu tetap bisa.
 3070	Model di PC ini (Ollama, LM Studio, llama.cpp, vLLM)
 3071	File: {0}
+3072	Simpan file lama selama
+3073	{0} hari
+3074	Tidak pernah
+3075	Belum ada yang lebih lama dari {0} hari.
+3076	Tidak pernah: file lama tetap ada sampai kamu memilih batas.
+3077	Perbarui server MCP, plugin, dan kecerdasan kode
+3078	Kecerdasan kode ({0}) mencari versi yang lebih baru lalu mengunduhnya.
+3079	Memperbarui server MCP, plugin, dan kecerdasan kode…
+3080	Sudah terbaru: {0}
+3081	Server bahasa
+3082	Formatter
+3083	CodeGraph dan RTK
+3084	Menunggu dipasang
+3085	Perlu {0}
+3086	Ikut dengan {0}
+3087	Pasang yang belum ada ({0})
+3088	Pasang sendiri yang belum ada
+3089	Beberapa detik setelah aplikasi dibuka, program yang belum ada di PC ini diunduh ke folder data Comedy Harness. Program yang kamu pasang sendiri dipakai apa adanya. Tombol Perbarui membuat semuanya terbaru.
+3090	Kalau proyek punya file konfigurasi formatter, salinan milik proyek yang dijalankan, kalau tidak milikmu, kalau tidak milik Comedy Harness. Proyek bisa menyalakan atau mematikannya di .comedy/settings.local.json.
+3091	HTML, CSS, dan JSON
+3092	PC x64
+3093	PC yang didukung
+3094	Server MCP ({0}) mencari versi yang lebih baru lalu mengunduhnya.
+3095	Semuanya sudah terbaru: {0}
+3096	Dimulai ulang (program di PC ini, tidak ada yang dicek): {0}

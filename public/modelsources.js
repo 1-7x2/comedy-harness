@@ -233,7 +233,7 @@ export async function openPricesModal(ctx) {
         <div class="field"><label for="pr-day">${esc(T('Daily cap (USD)'))}</label><input type="number" id="pr-day" min="0" step="0.5" value="${esc(usd(st.spendCapDaily))}" placeholder="${esc(T('Off'))}"></div>
         <div class="field"><label for="pr-warn">${esc(T('Warn at (%)'))}</label><input type="number" id="pr-warn" min="10" max="100" step="5" value="${Math.round((st.spendWarnAt || 0.8) * 100)}"></div></div>
       <div class="help">${esc(T('Pauses the agent before the next model call when a cap is reached. Costs use the provider’s reported cost, or the prices above. Local models are free unless priced.'))}</div></div>
-    <label class="check" style="margin-top:12px"><input type="checkbox" id="pr-warm" ${st.cacheWarmer ? 'checked' : ''}> <span><b>${esc(T('Prompt cache warmer'))}</b> ${esc(T('Send a tiny keepalive before the provider’s prompt cache expires, only when it saves money. Off by default.'))}</span></label>
+    <label class="check" style="margin-top:12px"><input type="checkbox" id="pr-warm" ${st.cacheWarmer ? 'checked' : ''}> <span><b>${esc(T('Prompt cache warmer'))}</b> ${esc(T('Send a tiny keepalive before the provider’s prompt cache expires, only when it saves money. On by default.'))}</span></label>
     <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Cancel'))}</button><button class="btn primary" data-x="save">${esc(T('Save'))}</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = () => { closeModal(); ctx.back?.(); };
     el.querySelector('#pr-refresh').onclick = async (e) => {

@@ -413,6 +413,9 @@ async function init() {
   setTimeout(() => refreshUpdateButton(), 6000);
   // models.dev: context windows and prices, at most once a day while the sync is on (lib/modelcatalog.js)
   setTimeout(() => { if (state.settings.modelsCatalogSync !== false) api('/api/models-catalog/refresh', { method: 'POST', body: JSON.stringify({ auto: true }) }).catch(() => {}); }, 8000);
+  // Code intelligence: the missing language servers, formatters, CodeGraph and RTK come by themselves (lib/codetools.js).
+  // The page asks rather than the server at its start, so the servers the tests start stay offline.
+  setTimeout(() => { if (state.settings.codeToolsAuto !== false) api('/api/codetools/install', { method: 'POST', body: JSON.stringify({ auto: true }) }).catch(() => {}); }, 4000);
   setInterval(() => refreshUpdateButton(), 10 * 60000);
   bindEvents();
   // The Browser tab (public/browserpane.js): this chat's tabs, the live page and its controls.
@@ -8396,7 +8399,7 @@ function openSettings(tab = 'general') {
         <div class="field"><label>External files policy</label><select id="s-ext-files">${[['ask', 'Ask outside workspace'], ['allow', 'Allow reading outside']].map(([k, l]) => `<option value="${k}" ${(pConf.externalFiles || 'ask') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field"><label>Internet / Browser policy</label><select id="s-net-policy">${[['on', 'On (All URLs)'], ['allowlist', 'Allowlisted domains only'], ['off', 'Off']].map(([k, l]) => `<option value="${k}" ${normInternet(pConf.internetAccess) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       </div>
-      <label class="check" style="margin-top:12px"><input type="checkbox" id="s-os-sbx" ${st.osSandbox ? 'checked' : ''}> <span><b>${esc(T('Operating system sandbox'))}</b> <span class="cust-badge warn">${ic('alert')} ${esc(T('Changes how commands run'))}</span>${esc(T('in the Sandbox preset, commands also run in the operating system’s own sandbox (Windows: a separate user with few rights; Linux: bubblewrap; macOS: sandbox-exec), so they cannot reach your own files or the project’s keys and .env files.'))}</span></label>
+      <label class="check" style="margin-top:12px"><input type="checkbox" id="s-os-sbx" ${st.osSandbox ? 'checked' : ''}> <span><b>${esc(T('Operating system sandbox'))}</b> <span class="cust-badge warn">${ic('alert')} ${esc(T('Changes how commands run'))}</span> ${esc(T('in the Sandbox preset, commands also run in the operating system’s own sandbox (Windows: a separate user with few rights; Linux: bubblewrap; macOS: sandbox-exec), so they cannot reach your own files or the project’s keys and .env files.'))}</span></label>
       <div class="aux-actions" id="s-sbx-actions" style="margin:4px 0 0 26px;align-items:center"></div>
       <div class="sbx-note" id="s-sbx-note"></div>
       <div class="field" style="margin-top:10px"><label>${esc(T('Secrets in commands (outside the Sandbox preset)'))}</label><select id="s-cmd-secrets">${[['pass', T('Passed on as they are')], ['mask', T('Masked (the name stays, the value is hidden)')], ['remove', T('Removed')]].map(([k, l]) => `<option value="${k}" ${(st.commandSecrets || 'pass') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
@@ -8488,16 +8491,32 @@ async function updateEverything() {
   const ws = s && !s.noFolder ? s.workspace || '' : '';
   let plan;
   try { plan = await api(`/api/update-all?workspace=${encodeURIComponent(ws)}`); } catch (e) { toast(e.message, true); return; }
-  if (!plan.plugins.length && !plan.mcp.length && !plan.rea) { toast(T('No MCP servers or plugins to update.')); return; }
-  const downloads = plan.downloads.length ? await confirmDialog(T('Download updates?'), T('Updating {0} downloads them again from the internet.', plan.downloads.join(', ')), T('Download'), T('Skip those')) : false;
+  const tools = plan.codeTools || []; // Settings → Code intelligence: the language servers, formatters, CodeGraph and RTK
+  if (!plan.plugins.length && !plan.mcp.length && !plan.rea && !tools.length) { toast(T('No MCP servers or plugins to update.')); return; }
+  const lookups = plan.lookups || []; // MCP servers (and REA) that look for a newer version: npx, uvx, docker, global npm…
+  const why = [plan.downloads.length ? T('Updating {0} downloads them again from the internet.', plan.downloads.join(', ')) : '',
+    lookups.length ? T('MCP servers ({0}) look for newer versions and download them.', lookups.join(', ')) : '',
+    tools.length ? T('Code intelligence ({0}) looks for newer versions and downloads them.', tools.map((t) => t.name).join(', ')) : ''].filter(Boolean).join(' ');
+  const downloads = why ? await confirmDialog(T('Download updates?'), why, T('Download'), T('Skip those')) : false;
   btn.classList.add('busy');
-  toast(T('Updating MCP servers and plugins…'));
+  toast(T('Updating MCP servers, plugins and code intelligence…'));
   try {
     const r = await api('/api/update-all', { method: 'POST', body: JSON.stringify({ workspace: ws, downloads }) });
-    const all = [...(r.rea ? [{ name: 'REA', ...r.rea }] : []), ...r.mcp, ...r.plugins];
-    const done = all.filter((x) => x.ok).map((x) => x.name);
+    // Four kinds of answer: updated (old → new version), already the newest (or runs online), only restarted (a program
+    // on this PC with no version to look up), and not updated (why).
+    const all = [...(r.rea ? [{ name: 'REA', ...r.rea }] : []), ...r.mcp, ...(r.codeTools || []), ...r.plugins];
+    const named = (x) => (x.version && x.from && x.version !== x.from ? `${x.name} ${x.from} → ${x.version}` : x.version && !x.from ? `${x.name} ${x.version}` : x.name);
+    const current = (x) => (x.version && !x.online ? `${x.name} ${x.version}` : x.name);
+    const done = all.filter((x) => x.ok && !x.upToDate && !x.online && !x.restarted).map(named);
+    const same = all.filter((x) => x.ok && (x.upToDate || x.online)).map(current);
+    const restarted = all.filter((x) => x.ok && x.restarted).map((x) => x.name);
     const bad = all.filter((x) => !x.ok).map((x) => `${x.name} (${UPDATE_WHY.has(x.error) ? T(x.error) : String(x.error || '').slice(0, 80)})`);
-    if (done.length) toast(T('Updated: {0}', done.join(', ')));
+    if (!done.length && !bad.length && same.length) toast(T('Everything is already up to date: {0}', same.join(', ')));
+    else {
+      if (done.length) toast(T('Updated: {0}', done.join(', ')));
+      if (same.length) toast(T('Already up to date: {0}', same.join(', ')));
+    }
+    if (restarted.length) toast(T('Restarted (programs on this PC, nothing to look up): {0}', restarted.join(', ')));
     if (bad.length) toast(T('Not updated: {0}', bad.join(', ')), true);
     mcpByWs.clear(); // the next turn lists the tools again
     if (r.rea) loadReaTools();
@@ -9338,6 +9357,12 @@ async function openCustomizationsModal(tab = 'skills') {
   } else if (tab === 'rules') {
     const wsRule = (cust.rules || []).find((r) => r.name === 'COMEDY.md') || (cust.rules || []).find((r) => r.name === 'AGENTS.md');
     // Every rules file the AI follows here (lib/rules.js), and the hooks (lib/hooks.js).
+    // A card shows the start of the file as plain text: no <!-- markers -->, heading marks or code ticks, cut at a word.
+    const rulePreview = (text) => {
+      const t = String(text || '').replace(/<!--[\s\S]*?(?:-->|$)/g, ' ').replace(/^\s{0,3}(?:#{1,6}|[-*>]|\d+\.)\s+/gm, '')
+        .replace(/[`*_]{1,3}([^`*_\n]+)[`*_]{1,3}/g, '$1').replace(/\s+/g, ' ').trim();
+      return t.length > 140 ? `${t.slice(0, 140).replace(/\s+\S*$/, '')}…` : t;
+    };
     const SCOPE = { user: 'yours, every project', parent: 'a folder above', workspace: 'this project', local: 'your private notes' };
     const files = (cust.rules || []).filter((r) => !r.isCustom);
     const hooks = cust.hooks || [];
@@ -9350,11 +9375,11 @@ async function openCustomizationsModal(tab = 'skills') {
       </div>
       ${files.length ? `<div class="group-label">Rules files the AI follows here</div><div class="cust-grid">${files.map((r) => `<div class="cust-card">
         <div class="cust-card-head"><span class="notranslate mono" title="${esc(r.path)}" data-keep="title">${esc(r.name)}</span><span class="cust-badge">${esc(T(SCOPE[r.scope] || r.scope))}</span></div>
-        ${r.paths ? `<p class="muted">${esc(T('Only for: {0}', r.paths.join(', ')))}</p>` : ''}<p class="notranslate">${esc(String(r.content || '').slice(0, 140))}</p>
+        ${r.paths ? `<p class="muted">${esc(T('Only for: {0}', r.paths.join(', ')))}</p>` : ''}<p class="notranslate">${esc(rulePreview(r.content))}</p>
       </div>`).join('')}</div>` : ''}
       <div class="cust-grid">${(cust.rules || []).filter((r) => r.isCustom).map((r) => `<div class="cust-card">
-        <div class="cust-card-head"><span class="notranslate">${esc(r.name)}</span><button class="aux-mini danger" data-rule-del="${esc(r.id)}">Delete</button></div>
-        <p class="notranslate">${esc(String(r.content || '').slice(0, 140))}</p>
+        <div class="cust-card-head"><span class="notranslate" title="${esc(r.name)}" data-keep="title">${esc(r.name)}</span><button class="aux-mini danger" data-rule-del="${esc(r.id)}">Delete</button></div>
+        <p class="notranslate">${esc(rulePreview(r.content))}</p>
       </div>`).join('')}</div>
       <div class="group-label">Hooks</div>
       <p class="muted" style="font-size:12px;margin:0 0 8px">Your own commands that run at points of the AI’s work, from ~/.comedy/hooks.json (yours) and a project’s .comedy/hooks.json (only once you allow it). The README explains the format.</p>
@@ -9444,7 +9469,7 @@ async function openCustomizationsModal(tab = 'skills') {
   if (tab === 'extensions') body = extensionsTabHtml(custMoreCtx(ws, tab)); // public/custmore.js fills it in
   openModal(`<h2>Customizations</h2>
     <div class="cust-tabs">${tabs.map(([k, l]) => `<button data-ctab="${k}" class="${k === tab ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
-    <div>${body}</div>
+    <div class="cust-body">${body}</div>
     <div class="modal-actions"><button class="btn" data-x="migrate" title="${esc(T('MCP servers, skills, rules, slash commands and helper agents from Claude Code, Cursor, Windsurf, Codex, OpenCode, Gemini CLI and Pi'))}">${esc(T('Migrate from other AI tools…'))}</button><div class="spacer"></div><button class="btn" data-x="close">Close</button></div>`, (el) => {
     $('#modal').classList.add('wide');
     el.querySelector('[data-x=close]').onclick = closeModal;
@@ -11035,53 +11060,79 @@ function bindEvents() {
       };
     });
   });
-  // Code intelligence (lib/lsp.js): the language servers are downloaded by themselves a few seconds after the app
-  // starts (and this modal shows that); Install asks again after a failure.
+  // Code intelligence (lib/lsp.js, lib/formatter.js, lib/codetools.js): every language server, formatter, CodeGraph and
+  // RTK with its state. The missing ones are installed by themselves a few seconds after the app starts (codeToolsAuto)
+  // or with Install missing; the list follows an install as it runs, without redrawing what the user is editing.
   document.addEventListener('click', async (e) => {
     if (!e.target.closest?.('#s-lsp')) return;
-    const show = async () => {
-      const ws = state.current && !state.current.noFolder ? state.current.workspace || '' : '';
-      const st = await api(`/api/lsp/status${ws ? `?workspace=${encodeURIComponent(ws)}` : ''}`).catch(() => ({ servers: {} }));
-      const cfg = state.settings;
-      const installing = !!st.install?.installing;
-      const missing = !st.servers?.ts || !st.servers?.py;
-      const failed = missing && !installing ? st.install?.error : '';
-      const row = (k, label) => `<li><b>${esc(label)}</b>: ${st.servers?.[k] ? esc(T('{0} ({1})', st.servers[k].version || T('found'), T(st.servers[k].where))) : esc(T(installing && (k === 'ts' || k === 'py') ? 'Installing' : 'not on this PC'))}</li>`;
-      const langs = Object.entries(st.labels || { ts: 'TypeScript / JavaScript', py: 'Python' });
-      // The project's formatters (lib/formatter.js): found by their config files; run only when installed in the project or on PATH.
-      const fmts = (st.formatters || []).map((f) => `<li><b class="notranslate">${esc(f.label)}</b> <span class="muted notranslate">${esc(f.config)}</span>: ${esc(T(f.installed ? 'ready' : 'config found, program not installed'))}</li>`).join('');
-      const custom = cfg.lspServers && Object.keys(cfg.lspServers).length ? JSON.stringify(cfg.lspServers, null, 2) : '';
-      openModal(`<h2 data-lsp="1">${esc(T('Code intelligence'))}</h2>
-        <p class="sub">${esc(T('With language servers the AI can see a file’s errors, find where a name is defined and used, and preview a rename (the lsp tool).'))}</p>
-        <ul class="lsp-list">${langs.map(([k, label]) => row(k, label)).join('')}</ul>
-        ${installing ? `<p class="muted" style="font-size:12px">${esc(T('Installing the language servers…'))}</p>` : failed ? `<p class="muted" style="font-size:12px">${esc(T('Installing failed: {0}', failed))}</p>` : ''}
-        ${st.node ? '' : `<p class="muted" style="font-size:12px">${esc(T('Language servers need Node.js on this PC (nodejs.org).'))}</p>`}
-        <label class="check" style="margin-top:10px"><input type="checkbox" id="ci-diag" ${cfg.editDiagnostics !== false ? 'checked' : ''}> <span><b>${esc(T('Check each changed file for errors'))}</b> ${esc(T('After the AI changes a file, the language server’s errors and warnings come back with the change, so it can fix them right away.'))}</span></label>
-        <label class="check"><input type="checkbox" id="ci-fmt" ${cfg.autoFormat ? 'checked' : ''}> <span><b>${esc(T('Format changed files with the project’s formatter'))}</b> ${esc(T('Prettier, Black, Ruff, gofmt, rustfmt… when the project has its config and the program is installed. Never downloads one. A project can turn it on or off in .comedy/settings.local.json.'))}</span></label>
-        ${ws ? `<div class="help" style="margin:2px 0 0 26px">${fmts ? `${esc(T('In this project:'))}<ul class="lsp-list" style="margin-top:2px">${fmts}</ul>` : esc(T('No formatter config in this project.'))}${typeof st.autoFormat === 'boolean' && st.autoFormat !== !!cfg.autoFormat ? ` ${esc(T(st.autoFormat ? 'This project turns formatting on.' : 'This project turns formatting off.'))}` : ''}</div>` : ''}
-        <div class="field" style="margin-top:12px"><label for="ci-servers">${esc(T('More language servers (JSON)'))}</label><textarea id="ci-servers" class="mono notranslate" rows="4" spellcheck="false" placeholder='{ "zig": { "command": "zls", "extensions": [".zig"] } }'>${esc(custom)}</textarea>
-          <div class="help">${esc(T('A server on this PC for another language, or settings for a built-in one ({ "py": { "disabled": true } }). Comedy Harness never downloads these.'))}</div></div>
-        <div class="modal-actions">${missing && st.node ? `<button class="btn" data-x="install" ${installing ? 'disabled' : ''}>${esc(T(installing ? 'Installing' : 'Install TypeScript and Python servers'))}</button>` : ''}<div class="spacer"></div><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
-        el.querySelector('[data-x=close]').onclick = closeModal;
-        el.querySelector('[data-x=save]').onclick = async () => {
-          const raw = el.querySelector('#ci-servers').value.trim();
-          let lspServers = {};
-          if (raw) { try { lspServers = JSON.parse(raw); if (!lspServers || typeof lspServers !== 'object' || Array.isArray(lspServers)) throw new Error(); } catch { toast(T('More language servers: that is not a JSON object.'), true); return; } }
-          await putSettings({ editDiagnostics: el.querySelector('#ci-diag').checked, autoFormat: el.querySelector('#ci-fmt').checked, lspServers });
-          closeModal(); toast(T('Saved'));
-        };
+    const ws = state.current && !state.current.noFolder ? state.current.workspace || '' : '';
+    const load = () => api(`/api/lsp/status${ws ? `?workspace=${encodeURIComponent(ws)}` : ''}`).catch(() => ({ servers: {}, tools: { tools: [] } }));
+    const GROUPS = [['server', 'Language servers'], ['formatter', 'Formatters'], ['other', 'CodeGraph and RTK']];
+    const stateText = (t) => {
+      if (t.state === 'ready') return T('{0} ({1})', [t.program, t.version].filter(Boolean).join(' ') || T('found'), T(t.where));
+      if (t.state === 'installing') return T('Installing');
+      if (t.state === 'queued') return T('Waiting to install');
+      if (t.state === 'needs') return T('Needs {0}', T(t.needs));
+      if (t.state === 'comes-with') return T('Comes with {0}', T(t.comesWith));
+      if (t.state === 'off') return T('off');
+      if (t.state === 'failed') return T('Installing failed: {0}', t.error);
+      return T('not on this PC');
+    };
+    const list = (st) => GROUPS.map(([g, title]) => {
+      const rows = (st.tools?.tools || []).filter((t) => t.group === g);
+      return rows.length ? `<h3 class="set-h">${esc(T(title))}</h3><ul class="lsp-list">${rows.map((t) => `<li data-tool="${esc(t.id)}"><b class="notranslate">${esc(t.label === t.name || g !== 'server' ? t.label : T(t.label))}</b>: <span class="${t.state === 'ready' ? '' : 'muted'}">${esc(stateText(t))}</span></li>`).join('')}</ul>` : '';
+    }).join('');
+    const missingCount = (st) => (st.tools?.missing || []).length;
+    const st = await load();
+    const cfg = state.settings;
+    // The project's formatters (lib/formatter.js): found by their config files.
+    const fmts = (st.formatters || []).map((f) => `<li><b class="notranslate">${esc(f.label)}</b> <span class="muted notranslate">${esc(f.config)}</span>: ${esc(T(f.installed ? 'ready' : 'config found, program not installed'))}</li>`).join('');
+    const custom = cfg.lspServers && Object.keys(cfg.lspServers).length ? JSON.stringify(cfg.lspServers, null, 2) : '';
+    const installBtn = (s2) => `<button class="btn" data-x="install" ${s2.tools?.running || !missingCount(s2) ? 'disabled' : ''}>${esc(s2.tools?.running ? T('Installing') : T('Install missing ({0})', missingCount(s2)))}</button>`;
+    openModal(`<h2 data-lsp="1">${esc(T('Code intelligence'))}</h2>
+      <p class="sub">${esc(T('With language servers the AI can see a file’s errors, find where a name is defined and used, and preview a rename (the lsp tool).'))}</p>
+      <div id="ci-tools">${list(st)}</div>
+      ${st.node ? '' : `<p class="muted" style="font-size:12px">${esc(T('Language servers need Node.js on this PC (nodejs.org).'))}</p>`}
+      <label class="check" style="margin-top:12px"><input type="checkbox" id="ci-auto" ${cfg.codeToolsAuto !== false ? 'checked' : ''}> <span><b>${esc(T('Install missing ones by themselves'))}</b> ${esc(T('A few seconds after the app starts, a program this PC is missing is downloaded into Comedy Harness’s data folder. One you installed yourself is used as it is. The Update button brings them all up to date.'))}</span></label>
+      <label class="check"><input type="checkbox" id="ci-diag" ${cfg.editDiagnostics !== false ? 'checked' : ''}> <span><b>${esc(T('Check each changed file for errors'))}</b> ${esc(T('After the AI changes a file, the language server’s errors and warnings come back with the change, so it can fix them right away.'))}</span></label>
+      <label class="check"><input type="checkbox" id="ci-fmt" ${cfg.autoFormat ? 'checked' : ''}> <span><b>${esc(T('Format changed files with the project’s formatter'))}</b> ${esc(T('When the project has a formatter’s config file, the project’s own copy of it runs, else yours, else Comedy Harness’s. A project can turn it on or off in .comedy/settings.local.json.'))}</span></label>
+      ${ws ? `<div class="help" style="margin:2px 0 0 26px">${fmts ? `${esc(T('In this project:'))}<ul class="lsp-list" style="margin-top:2px">${fmts}</ul>` : esc(T('No formatter config in this project.'))}${typeof st.autoFormat === 'boolean' && st.autoFormat !== !!cfg.autoFormat ? ` ${esc(T(st.autoFormat ? 'This project turns formatting on.' : 'This project turns formatting off.'))}` : ''}</div>` : ''}
+      <div class="field" style="margin-top:12px"><label for="ci-servers">${esc(T('More language servers (JSON)'))}</label><textarea id="ci-servers" class="mono notranslate" rows="4" spellcheck="false" placeholder='{ "zig": { "command": "zls", "extensions": [".zig"] } }'>${esc(custom)}</textarea>
+        <div class="help">${esc(T('A server on this PC for another language, or settings for a built-in one ({ "py": { "disabled": true } }). Comedy Harness never downloads these.'))}</div></div>
+      <div class="modal-actions"><span id="ci-install">${installBtn(st)}</span><div class="spacer"></div><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
+      el.querySelector('[data-x=close]').onclick = closeModal;
+      // While something installs, the list and the button follow it (every 2.5 seconds, only while this dialog is open).
+      let timer = 0;
+      const follow = async () => {
+        clearTimeout(timer);
+        const now = await load();
+        if (!el.isConnected || $('#modal h2')?.dataset.lsp !== '1') return;
+        el.querySelector('#ci-tools').innerHTML = list(now);
+        el.querySelector('#ci-install').innerHTML = installBtn(now);
+        bindInstall();
+        if (now.tools?.running) timer = setTimeout(follow, 2500);
+      };
+      const bindInstall = () => {
         const ib = el.querySelector('[data-x=install]');
         if (ib) ib.onclick = async () => {
-          if (!(await confirmDialog(T('Download the language servers?'), T('This downloads TypeScript and pyright from npm (about 60 MB) into Comedy Harness’s data folder.'), T('Download')))) return;
-          toast(T('Installing the language servers…'));
-          const r = await api('/api/lsp/install', { method: 'POST', body: '{}' }).catch((err) => ({ ok: false, output: err.message }));
-          toast(r.ok ? T('Language servers installed.') : T('Installing failed: {0}', String(r.output || r.error || '').split('\n').filter(Boolean).pop() || ''), !r.ok);
-          show();
+          ib.disabled = true;
+          await api('/api/codetools/install', { method: 'POST', body: '{}' }).catch((err) => toast(err.message, true));
+          follow();
         };
-      });
-      if (installing) setTimeout(() => { if ($('#modal h2')?.dataset.lsp === '1') show(); }, 3000);
-    };
-    show();
+      };
+      bindInstall();
+      if (st.tools?.running) timer = setTimeout(follow, 2500);
+      el.querySelector('[data-x=save]').onclick = async () => {
+        const raw = el.querySelector('#ci-servers').value.trim();
+        let lspServers = {};
+        if (raw) { try { lspServers = JSON.parse(raw); if (!lspServers || typeof lspServers !== 'object' || Array.isArray(lspServers)) throw new Error(); } catch { toast(T('More language servers: that is not a JSON object.'), true); return; } }
+        const auto = el.querySelector('#ci-auto').checked;
+        const turnedOn = auto && cfg.codeToolsAuto === false;
+        await putSettings({ codeToolsAuto: auto, editDiagnostics: el.querySelector('#ci-diag').checked, autoFormat: el.querySelector('#ci-fmt').checked, lspServers });
+        if (turnedOn) api('/api/codetools/install', { method: 'POST', body: JSON.stringify({ auto: true }) }).catch(() => {});
+        clearTimeout(timer); closeModal(); toast(T('Saved'));
+      };
+    });
   });
   // Your browser (lib/userbrowser.js): the Comedy Harness Bridge extension, so the AI can use the user's own
   // signed-in browser (the user_browser tool; every call asks). Set up copies the extension and its helper into the

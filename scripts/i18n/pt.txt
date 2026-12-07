@@ -2852,7 +2852,7 @@
 2863	Avisar em (%)
 2864	Pausa o agente antes da próxima chamada ao modelo quando um limite é atingido. Os custos usam o custo informado pelo provedor ou os preços acima. Modelos locais são gratuitos, a menos que tenham preço.
 2865	Aquecedor do cache de prompt
-2866	Envia um pequeno keepalive antes de o cache de prompt do provedor expirar, só quando isso economiza dinheiro. Desativado por padrão.
+2866	Envia um pequeno keepalive antes de o cache de prompt do provedor expirar, só quando isso economiza dinheiro. Ativado por padrão.
 2867	Atualizando…
 2868	Detalhes dos modelos atualizados ({0} modelos).
 2869	Não foi possível atualizar: {0}
@@ -3058,3 +3058,28 @@
 3069	Serviços e apps de mensagens na internet não conseguem chegar ao Comedy Harness. Os deste PC ou da sua rede local conseguem.
 3070	Modelos neste PC (Ollama, LM Studio, llama.cpp, vLLM)
 3071	Arquivos: {0}
+3072	Manter arquivos antigos por
+3073	{0} dias
+3074	Nunca
+3075	Nada tem mais de {0} dias ainda.
+3076	Nunca: os arquivos antigos ficam até você escolher um limite.
+3077	Atualizar servidores MCP, plugins e inteligência de código
+3078	Inteligência de código ({0}) procura versões mais novas e as baixa.
+3079	Atualizando servidores MCP, plugins e inteligência de código…
+3080	Já está atualizado: {0}
+3081	Servidores de linguagem
+3082	Formatadores
+3083	CodeGraph e RTK
+3084	Aguardando instalação
+3085	Precisa de {0}
+3086	Vem com {0}
+3087	Instalar os que faltam ({0})
+3088	Instalar sozinhos os que faltam
+3089	Alguns segundos depois que o app abre, um programa que falta neste PC é baixado para a pasta de dados do Comedy Harness. Um que você mesmo instalou é usado como está. O botão Atualizar deixa todos em dia.
+3090	Quando o projeto tem o arquivo de configuração de um formatador, roda a cópia do próprio projeto; senão a sua; senão a do Comedy Harness. Um projeto pode ligar ou desligar isso em .comedy/settings.local.json.
+3091	HTML, CSS e JSON
+3092	um PC x64
+3093	um PC compatível
+3094	Os servidores MCP ({0}) procuram versões mais novas e as baixam.
+3095	Tudo já está atualizado: {0}
+3096	Reiniciados (programas deste PC, nada para verificar): {0}

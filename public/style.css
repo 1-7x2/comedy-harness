@@ -789,6 +789,12 @@ html.desktop #topbar button, html.desktop #chat-title, html.desktop .token-meter
 .cust-card p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
 .cust-card { min-width: 0; }
 .cust-card p.mono { overflow-wrap: anywhere; } /* a long command line or path wraps inside its card */
+/* A card's name gives way (cut with …) so its tag keeps its whole text inside the tag's border. */
+.cust-card-head > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cust-card-head > :not(:first-child) { flex: none; }
+.cust-badge { white-space: nowrap; }
+/* Headings inside a Customizations tab start at the cards' edge, not indented like the sidebar's. */
+.cust-body .group-label { margin-left: 0; margin-right: 0; }
 .cust-badge { font-size: 10.5px; padding: 2px 8px; border-radius: 999px; background: var(--raise); border: 1px solid var(--line-2); color: var(--muted); font-weight: 500; }
 .rea-box { background: var(--bg); border: 1px solid var(--line-2); border-radius: 12px; padding: 10px 12px; font-size: 12px; font-family: var(--mono); max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
 @media (max-width: 900px) { #side-panel { width: 310px; } }

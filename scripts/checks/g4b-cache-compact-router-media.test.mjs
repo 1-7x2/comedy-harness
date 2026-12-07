@@ -855,7 +855,7 @@ test('Step 22 + 23 E2E: CLI sticky router:auto + native PDF/audio wires and loca
 test('Step 20 + 22 server: /lib/router.js served cleanly to page, settings accept cacheWarmer/virtualModels, catalog lists router:auto', async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-g4b-srv-'));
   const port = 18000 + Math.floor(Math.random() * 10000);
-  const cleanEnv = { ...process.env, COMEDY_DATA: tmp, COMEDY_PORT: String(port) };
+  const cleanEnv = { ...process.env, COMEDY_DATA: tmp, COMEDY_PORT: String(port), COMEDY_LSP_AUTO: '0' };
   delete cleanEnv.NO_COLOR;
   const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
     cwd: ROOT,

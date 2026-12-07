@@ -19,35 +19,59 @@ export async function openStorageModal(ctx) {
     ['outputs', 'Command outputs'], ['checkpoints', 'Checkpoints'], ['snapshots', 'Snapshots'], ['screenshots', 'Screenshots'],
     ['sessions', 'Chats (never removed)'], ['telemetry', 'Turn timings'],
   ];
-  const rows = CATS.map(([k, label]) => {
-    const c = info.categories?.[k] || {};
-    const old = c.expiredFiles ? T('{0} older than the limit', size(c.expiredBytes)) : '';
-    return `<div class="model-row st-row"><div class="grow"><div class="mr-name">${esc(T(label))}</div><div class="mr-info">${esc([files(c.files), old].filter(Boolean).join(' · '))}</div></div><span class="st-size">${esc(size(c.bytes))}</span></div>`;
-  }).join('');
+  // How long old files stay: a few common choices, Never (0: nothing is removed by age), and a value set some other way.
+  const CHOICES = [7, 14, 30, 60, 90, 180, 365];
+  const saved = Number.isFinite(Number(info.retentionDays)) ? Number(info.retentionDays) : (st.retentionDays ?? 30);
+  const choices = [...new Set([...CHOICES, saved])].filter((d) => d > 0).sort((a, b) => a - b);
+  const dayText = (d) => (d > 0 ? T('{0} days', d) : T('Never'));
+  // The parts that change with the limit: the reclaimable sum, each row's "older than the limit", and why Clean now is off.
+  const live = (inf) => {
+    const rows = CATS.map(([k, label]) => {
+      const c = inf.categories?.[k] || {};
+      const old = c.expiredFiles ? T('{0} older than the limit', size(c.expiredBytes)) : '';
+      return `<div class="model-row st-row"><div class="grow"><div class="mr-name">${esc(T(label))}</div><div class="mr-info">${esc([files(c.files), old].filter(Boolean).join(' · '))}</div></div><span class="st-size">${esc(size(c.bytes))}</span></div>`;
+    }).join('');
+    return `<div class="st-sum"><div><span class="muted">${esc(T('Storage used'))}</span><b>${esc(size(inf.totalBytes))}</b><span class="muted">${esc(files(inf.totalFiles))}</span></div>
+      <div><span class="muted">${esc(T('Reclaimable'))}</span><b>${esc(size(inf.reclaimableBytes))}</b><span class="muted">${esc(files(inf.reclaimableFiles))}</span></div></div>
+    ${rows}`;
+  };
+  const why = (inf) => (inf.retentionDays > 0
+    ? (inf.reclaimableFiles ? '' : T('Nothing is older than {0} days yet.', inf.retentionDays))
+    : T('Never: old files stay until you pick a limit.'));
   const last = info.lastClean ? T('Last cleaned {0}: {1} removed, {2} freed.', ctx.fmtDate(info.lastClean.at), files(info.lastClean.removedFiles), size(info.lastClean.freedBytes)) : '';
   openModal(`<h2>${esc(T('Storage & traces'))}</h2>
     <p class="sub">${esc(T('What Comedy Harness keeps on this PC. Command outputs, checkpoints, snapshots and screenshots older than the limit below are removed by themselves once a day. Chats are never removed.'))}</p>
-    <div class="st-sum"><div><span class="muted">${esc(T('Storage used'))}</span><b>${esc(size(info.totalBytes))}</b><span class="muted">${esc(files(info.totalFiles))}</span></div>
-      <div><span class="muted">${esc(T('Reclaimable'))}</span><b>${esc(size(info.reclaimableBytes))}</b><span class="muted">${esc(files(info.reclaimableFiles))}</span></div></div>
-    ${rows}
-    <div class="field-row" style="margin-top:14px"><div class="field"><label for="st-days">${esc(T('Keep files for (days)'))}</label><input type="number" id="st-days" min="1" max="3650" step="1" value="${esc(String(info.retentionDays || st.retentionDays || 30))}"></div>
+    <div id="st-live">${live(info)}</div>
+    <div class="field-row" style="margin-top:14px"><div class="field"><label for="st-days">${esc(T('Keep old files for'))}</label><select id="st-days">${choices.map((d) => `<option value="${d}" ${d === saved ? 'selected' : ''}>${esc(dayText(d))}</option>`).join('')}<option value="0" ${saved === 0 ? 'selected' : ''}>${esc(T('Never'))}</option></select></div>
       <div class="field" style="flex:2"><label for="st-otlp">${esc(T('OTLP trace endpoint (optional)'))}</label><input type="text" id="st-otlp" class="mono notranslate" spellcheck="false" value="${esc(st.otlpEndpoint || '')}" placeholder="http://127.0.0.1:4318/v1/traces"></div></div>
     <div class="help">${esc(T('Each turn’s timings stay on this PC for /insights. With an endpoint (OTLP over HTTP, JSON), the same spans also go there, for Jaeger, Grafana Tempo or Honeycomb. Leave it empty to keep them here only.'))}</div>
     ${last ? `<p class="muted" style="font-size:12px;margin:8px 0 0">${esc(last)}</p>` : ''}
-    <div class="modal-actions"><button class="btn" data-x="clean" ${info.reclaimableFiles ? '' : 'disabled'}>${esc(T('Clean now'))}</button><div class="spacer"></div><button class="btn" data-x="close">${esc(T('Close'))}</button><button class="btn primary" data-x="save">${esc(T('Save'))}</button></div>`, (el) => {
+    <p class="muted st-why" style="font-size:12px;margin:8px 0 0" ${why(info) ? '' : 'hidden'}>${esc(why(info))}</p>
+    <div class="modal-actions"><button class="btn" data-x="clean" ${why(info) ? 'disabled' : ''}>${esc(T('Clean now'))}</button><div class="spacer"></div><button class="btn" data-x="close">${esc(T('Close'))}</button><button class="btn primary" data-x="save">${esc(T('Save'))}</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = () => (ctx.back ? ctx.back() : closeModal());
-    const days = () => {
-      const n = Math.round(Number(el.querySelector('#st-days').value));
-      return Number.isFinite(n) && n >= 1 && n <= 3650 ? n : null;
-    };
+    const days = () => Number(el.querySelector('#st-days').value) || 0;
     const otlp = () => {
       const v = el.querySelector('#st-otlp').value.trim();
       if (v && !/^https?:\/\/[^\s]+$/i.test(v)) return null;
       return v;
     };
+    const cleanBtn = el.querySelector('[data-x=clean]');
+    const whyEl = el.querySelector('.st-why');
+    const show = (inf) => {
+      el.querySelector('#st-live').innerHTML = live(inf);
+      const w = why(inf);
+      whyEl.textContent = w; whyEl.hidden = !w; cleanBtn.disabled = !!w;
+    };
+    // Picking a limit shows at once what it would free (nothing is removed until Clean now or the daily clean-up).
+    let asked = 0;
+    el.querySelector('#st-days').onchange = async () => {
+      const d = days(); const n = ++asked;
+      cleanBtn.disabled = true;
+      const inf = await api(`/api/storage?retentionDays=${d}`).catch(() => null);
+      if (n === asked && inf && el.isConnected) show(inf);
+    };
     const save = async () => {
       const d = days(); const o = otlp();
-      if (d === null) { toast(T('Keep files for: write a number of days from 1 to 3650.'), true); return false; }
       if (o === null) { toast(T('The trace endpoint must start with http:// or https://.'), true); return false; }
       const cur = ctx.getSettings();
       const patch = {};
@@ -57,9 +81,9 @@ export async function openStorageModal(ctx) {
       return true;
     };
     el.querySelector('[data-x=save]').onclick = async () => { if (await save()) { toast(T('Saved')); ctx.back ? ctx.back() : closeModal(); } };
-    el.querySelector('[data-x=clean]').onclick = async () => {
+    cleanBtn.onclick = async () => {
       const d = days();
-      if (d === null) { toast(T('Keep files for: write a number of days from 1 to 3650.'), true); return; }
+      if (!d) return;
       if (!(await confirmDialog(T('Remove files older than {0} days?', d), T('Old command outputs, checkpoints, snapshots and screenshots. Chats are kept. Restoring a checkpoint older than that will not be possible.'), T('Remove')))) return;
       if (!(await save())) return;
       const r = await api('/api/storage/clean', { method: 'POST', body: JSON.stringify({ retentionDays: d }) }).catch((e) => ({ ok: false, error: e.message }));
