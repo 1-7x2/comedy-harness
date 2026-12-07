@@ -14,7 +14,7 @@ import { spawn, execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { extractText } from './lib/extract.js';
 import { studioTools, openMade, imageFile, outputDir } from './lib/studio.js';
-import { placeOutput, outputRoot, scratchRoot, scratchDir, listScratch, clearScratch, sweepScratch, keepScratch, ensureWorkFolders, tidyWorkFolders, moveOldScratch, WORK_FOLDERS } from './lib/workfolders.js';
+import { placeOutput, outputRoot, scratchRoot, scratchDir, listScratch, clearScratch, sweepScratch, keepScratch, ensureWorkFolders, tidyWorkFolders, moveOldScratch, WORK_FOLDERS, NOTES_FILE, readChatNotes, writeChatNotes, hasNotes, notesExcerpt } from './lib/workfolders.js';
 import { withFileLocks } from './lib/filelock.js';
 import { eventBus, publish as publishEvent } from './lib/runtime/event-bus.js';
 import { createSqliteChatIndex } from './lib/chatindex.js';
@@ -539,14 +539,62 @@ function indexLater(s) {
   clearTimeout(sqlPending.get(s.id));
   sqlPending.set(s.id, setTimeout(() => { sqlPending.delete(s.id); sqlIndex.upsert(s).catch(() => {}); }, 3000).unref?.() ?? 0);
 }
-// Earlier chats that match a request: the index narrows them down, recallChats scores them.
-async function recallFromIndex(query, exclude) {
+// Earlier chats that match a request: the index narrows them down, recallChats scores them. A chat in the folder the
+// user has open now comes first (it is usually the same project), and each one's notes say what it was about even
+// when the compaction folded its first messages away.
+const normFolder = (p) => String(p || '').toLowerCase().replace(/\\/g, '/').replace(/\/+$/, '');
+const sameFolder = (a, b) => !!normFolder(a) && normFolder(a) === normFolder(b);
+async function recallFromIndex(query, exclude, workspace = '') {
   const terms = recallTerms(query);
   let ids = null;
   if (await sqlIndex.refresh().catch(() => false)) ids = terms.size ? sqlIndex.candidates(terms, { anyOf: true, exclude: exclude || '' }) : sqlIndex.latest(8, exclude || '');
   if (!ids) { await chatIndex.refresh(); ids = terms.size ? chatIndex.candidates(terms, { anyOf: true }) : chatIndex.latest(8, exclude); }
   const sessions = (await Promise.all(ids.filter((id) => id !== exclude).slice(0, 400).map((id) => readSession(id)))).filter(Boolean);
-  return recallChats(sessions, query, { exclude });
+  const results = recallChats(sessions, query, { exclude, workspace });
+  return Promise.all(results.map(async (r) => {
+    const { text } = await readChatNotes(scratchDirFor(r.id), { max: 4000 });
+    return hasNotes(text) ? { ...r, notes: notesExcerpt(text, 400) } : r;
+  }));
+}
+// The notes of the other chats (Scratchpad\<chat id>\context.md): for "last time…", when the chat they mean may not be
+// in the index. Same project first, then the words of the request in the notes and the title. With no words, the
+// notes of chats in the same project, newest first.
+async function findChatNotes({ query = '', workspace = '', exclude = '', max = 5 } = {}) {
+  const root = scratchRoot(DATA);
+  let ents = [];
+  try { ents = await fsp.readdir(root, { withFileTypes: true }); } catch { return []; }
+  const dirs = (await Promise.all(ents.map(async (e) => {
+    // A folder is named by the chat id (scratchDirOf keeps a real id as it is); anything else is not a chat.
+    if (!e.isDirectory() || !ID_RE.test(e.name) || e.name === exclude) return null;
+    const dir = path.join(root, e.name);
+    try { return { id: e.name, dir, mtime: (await fsp.stat(path.join(dir, NOTES_FILE))).mtimeMs }; } catch { return null; /* no notes */ }
+  }))).filter(Boolean);
+  dirs.sort((a, b) => b.mtime - a.mtime);
+  const terms = recallTerms(query);
+  const found = (await Promise.all(dirs.slice(0, 300).map(async (d) => {
+    const [s, notes] = await Promise.all([readSession(d.id), readChatNotes(d.dir)]);
+    if (!s || s.subagent || s.automation || !hasNotes(notes.text)) return null;
+    return { s, notes };
+  }))).filter(Boolean);
+  const plain = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const out = [];
+  for (const { s, notes } of found) {
+    const sameProject = sameFolder(s.workspace, workspace);
+    let score = sameProject ? 10 : 0;
+    let hit = false;
+    if (terms.size) {
+      const text = plain(notes.text);
+      const title = plain(s.title || '');
+      for (const t of terms) {
+        if (text.includes(t)) { score += 3; hit = true; }
+        if (title.includes(t)) { score += 2; hit = true; }
+      }
+      if (!hit && !sameProject) continue;
+    } else if (!sameProject) continue;
+    out.push({ score, mtime: notes.mtime, id: s.id, title: s.title || 'Untitled', updated: s.updated || 0, workspace: s.workspace || '', sameProject, path: notes.path, excerpt: notesExcerpt(notes.text, 400) });
+  }
+  out.sort((a, b) => b.score - a.score || b.mtime - a.mtime);
+  return out.slice(0, Math.min(10, Math.max(1, Number(max) || 5))).map(({ score, mtime, ...r }) => r);
 }
 async function readSession(id) {
   if (!ID_RE.test(id)) return null;
@@ -6413,8 +6461,28 @@ async function handleApi(req, res, url) {
     } catch (e) { return send(res, 400, { error: e.message }); }
   }
   if (p === '/api/recall' && m === 'POST') { // earlier conversations the user is referring to
-    const { query, exclude } = await readBody(req);
-    return send(res, 200, { results: await recallFromIndex(String(query || '').slice(0, 500), exclude) });
+    const { query, exclude, workspace } = await readBody(req);
+    return send(res, 200, { results: await recallFromIndex(String(query || '').slice(0, 500), exclude, String(workspace || '')) });
+  }
+  // Chat notes: context.md in the chat's scratchpad (lib/workfolders.js), what the chat is about, kept across
+  // compaction. The page reads and writes them; the AI reads the other chats' notes when the user refers to earlier work.
+  if (p === '/api/chat-notes' && m === 'GET') {
+    const id = String(url.searchParams.get('id') || '');
+    if (!ID_RE.test(id)) return send(res, 400, { error: 'bad id' });
+    const [s, notes] = await Promise.all([readSession(id), readChatNotes(scratchDirFor(id))]);
+    if (!s && !notes.mtime) return send(res, 404, { error: 'no such chat' });
+    return send(res, 200, { id, title: s?.title || '', workspace: s?.workspace || '', updated: s?.updated || 0, ...notes });
+  }
+  if (p === '/api/chat-notes' && m === 'POST') {
+    const { id, text, onlyIfMissing } = await readBody(req);
+    if (!ID_RE.test(String(id || ''))) return send(res, 400, { error: 'bad id' });
+    const body = String(text ?? '');
+    if (!body.trim()) return send(res, 400, { error: 'empty text' });
+    return send(res, 200, await writeChatNotes(scratchDirFor(String(id)), body.slice(0, 20000), { onlyIfMissing: !!onlyIfMissing }));
+  }
+  if (p === '/api/chat-notes/find' && m === 'POST') { // the other chats' notes that match: "the thing we made last time"
+    const { query, workspace, exclude, max } = await readBody(req);
+    return send(res, 200, { results: await findChatNotes({ query: String(query || '').slice(0, 500), workspace: String(workspace || ''), exclude: String(exclude || ''), max }) });
   }
   if (p === '/api/search' && m === 'POST') {
     const { query } = await readBody(req);

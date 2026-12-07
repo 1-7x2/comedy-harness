@@ -124,7 +124,8 @@ export function stepCrumbs(calls) {
   return calls.map((c, i) => `${i + 1}. ${crumb(c.name, c.args || {}, c.content || '', c.ok).replace(/^\[|\]$/g, '').replace(/,? ?shown earlier\.?/g, '').replace(/ (List|Read|Load) it again[^.]*\./, '').trim()}`);
 }
 
-export const SUMMARY_PROMPT = 'Summarize this conversation so the work can go on in a fresh context window. Write short bullet points under these headings, and leave out a heading with nothing under it: Goals and preferences (what the user asked for and how they want it); Decisions; Files and commands (paths touched and what changed, commands run and how they ended); Current state (what works, what is still broken, open errors); Next steps. Keep names, paths, numbers and error messages exactly as written. Only what is in the conversation: nothing made up. At most 250 words.';
+// The headings match the chat's notes file (public/chatnotes.js), so a summary and the notes read the same way.
+export const SUMMARY_PROMPT = 'Summarize this conversation so the work can go on in a fresh context window without losing anything the user asked for. Write short bullet points under these headings, in this order, and leave out a heading with nothing under it: Goal (what the user wants to get done overall, and the task in progress); What the user wants (every instruction, requirement and preference they gave that still applies, in their own words where the wording matters: always/never rules, names, sizes, styles, things to avoid); Decisions (what was chosen and why); Where things are (paths touched and what changed, commands run and how they ended, links); State and next steps (what works, what is still broken, open errors, what comes next). Keep names, paths, numbers and error messages exactly as written. A requirement from the earlier summary stays unless the user dropped or changed it. Only what is in the conversation: nothing made up. At most 350 words.';
 
 // Optional /compact <focus> instruction appended to SUMMARY_PROMPT without bloating the base prompt.
 export function summaryPrompt(focus = '') {
@@ -208,11 +209,20 @@ export function cleanSummary(text, sourceChars) {
   if (t.length < 20 || (sourceChars && t.length > Math.max(4000, sourceChars))) return '';
   return t;
 }
-// The summary kept for the chat: the newest part last, and never longer than maxChars (older parts give way first).
+// The summary kept for the chat: the newest part last, and never longer than maxChars. The start holds the goal and
+// what the user asked for, so it stays (up to 45% of the room) and the oldest details after it give way first.
+// Cutting from the start, as before, dropped the goal first once a long task had folded enough steps.
 export function mergeSummary(previous, added, maxChars = 6000) {
   const parts = [previous, added].map((x) => String(x || '').trim()).filter(Boolean);
   const all = parts.join('\n\n');
-  return all.length > maxChars ? `…${all.slice(all.length - maxChars)}` : all;
+  if (all.length <= maxChars) return all;
+  let head = all.slice(0, Math.floor(maxChars * 0.45));
+  const nl = head.lastIndexOf('\n');
+  if (nl > head.length * 0.5) head = head.slice(0, nl);
+  let tail = all.slice(all.length - (maxChars - head.length - 3));
+  const cut = tail.indexOf('\n');
+  if (cut >= 0 && cut < tail.length * 0.3) tail = tail.slice(cut + 1);
+  return `${head}\n…\n${tail}`;
 }
 
 // ---------------------------------------------------------------- usage

@@ -3113,3 +3113,32 @@
 3110	{0} of {1}
 3111	Didn’t finish last time
 3112	Comedy Harness closed or stopped responding before this finished. The log has the details.
+3113	Picture and video shape
+3114	Found notes from earlier chats in this project
+3115	Picture and video shape for this chat: /ratio 16:9, /ratio 9:16, /ratio default
+3116	Pick one of: {0}
+3117	Pictures and videos in this chat: {0}
+3118	Pictures and videos: the AI picks the shape
+3119	The AI picks the shape that fits each picture or video
+3120	the notes another chat kept
+3121	through the notes other chats kept
+3122	through the notes other chats kept for “{0}”
+3123	Kept word for word at compaction
+3124	Square
+3125	Landscape
+3126	Portrait
+3127	Classic
+3128	Classic portrait
+3129	Photo
+3130	Poster
+3131	Social portrait
+3132	Cinematic
+3133	icons, logos, avatars, posts
+3134	videos, banners, slides, wallpapers
+3135	phone screens, Reels, Shorts, TikTok, stories
+3136	photos, tablets, old TV
+3137	portraits, tablets held upright
+3138	camera photos, wide scenes
+3139	posters, book covers, Pinterest
+3140	Instagram and feed posts
+3141	film titles, ultrawide scenes

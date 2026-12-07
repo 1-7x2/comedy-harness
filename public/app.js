@@ -26,6 +26,8 @@ import { openModelView, keepModelViews } from '/modelview.js';
 import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN } from '/integrity.js';
 import { taskGoal, crumb, doneSoFar, anchorNote, failed as resultFailed, stallReason, NUDGE, renamesIn, unfinishedNote, cleanEcho, ECHO_RE } from '/steer.js';
 import { SCRATCH_RULE, SCRATCH_RULE_LEAN, outputLine, mapScratch, scratchDirOf } from '/scratchpad.js';
+import { NOTES_RULE, NOTES_RULE_LEAN, READ_NOTES_DESCRIPTION, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } from '/chatnotes.js';
+import { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } from '/mediaratio.js';
 import { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, weakModel, brainRule, exactFacts, bugSweepNote } from '/plugins/index.js';
 import { VISION_TEXT, visionRule, VISION_WORDS, VISION_PRECISION_WORDS, VISION_ASK, visionOn, visionAttachmentText, visionDiffText, shotVisionText, noVisionText, visionFocus } from '/plugins/vision.js';
 import { intentText, intentLang } from '/plugins/intents.js';
@@ -1228,6 +1230,7 @@ function forkChat(s, upTo = null) {
     environmentId: s.environmentId, environmentName: s.environmentName, environmentWs: s.environmentWs,
     checkoutMode: s.checkoutMode, model: s.model ? { ...s.model } : s.model, mode: s.mode, think: s.think, permission: s.permission,
     addedFolders: clone(s.addedFolders || []), envFolders: clone(s.envFolders || []), summary: s.summary || '', todos: clone(s.todos || []),
+    asked: clone(s.asked || []), keptRules: clone(s.keptRules || []), compactNotes: s.compactNotes ? clone(s.compactNotes) : undefined, notesFiles: s.notesFiles ? [...s.notesFiles] : undefined, mediaRatio: s.mediaRatio || undefined, // what compaction kept (public/chatnotes.js), the files the jobs touched, and the picture shape
   };
   for (const k of Object.keys(setup)) if (setup[k] === undefined) delete setup[k];
   newChat({ ...setup, title: `${shownTitle(s.title)} (${T('fork')})`, forkedFrom: s.id });
@@ -2072,6 +2075,7 @@ function renderHeader() {
   $('#mode-label').textContent = cmode ? cmode.name : MODES[mode].label;
   $('#mode-label').classList.toggle('notranslate', !!cmode);
   $('#mode-btn').dataset.mode = cmode ? 'custom' : mode;
+  renderRatioChip();
   const noFolder = !!s?.noFolder; // No project: no working folder at all
   const ws = noFolder ? '' : s?.workspace || state.info.home;
   const proj = s?.noProject || noFolder ? null : projectForWs(ws);
@@ -2706,7 +2710,7 @@ function messageInner(s, m) {
     }
     // (search results and earlier chats are other people's and the user's words, shown as they are; a summary of
     // folded messages is the AI's own, shown as Markdown)
-    return `<details class="think"><summary>${ic(m.kind === 'search' || m.kind === 'recall' ? 'search' : 'layers', 'inl')} ${esc(m.content)}</summary>${m.kind === 'compact' ? `<div class="think-body md">${md(m.summary || '')}</div>` : `<div class="think-body">${esc(m.summary || '')}</div>`}</details>`;
+    return `<details class="think"><summary>${ic(m.kind === 'search' || m.kind === 'recall' ? 'search' : m.kind === 'notes' ? 'note' : 'layers', 'inl')} ${esc(m.content)}</summary>${m.kind === 'compact' ? `<div class="think-body md">${md(m.summary || '')}</div>` : `<div class="think-body">${esc(m.summary || '')}</div>`}</details>`;
   }
   if (m.role === 'user' && m.shell) return shellCardHtml(m.shell);
   if (m.role === 'user') {
@@ -2743,8 +2747,8 @@ function messageInner(s, m) {
   return h;
 }
 
-const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image']);
-const CLIENT_TOOLS = new Set(['todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup']);
+const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image']);
+const CLIENT_TOOLS = new Set(['todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup']);
 // (Updates download too: npm update, git pull, cargo update… A script that downloads, like an update.bat that runs
 // npm install, is caught by the server, which reads the script, and then asked about the same way.)
 const DOWNLOAD_RE = /\b(Invoke-WebRequest|Invoke-RestMethod|iwr|wget|Start-BitsTransfer|aria2c|axel|youtube-dl|yt-dlp)\b|\bcurl(\.exe)?\b[^\n]*(\s-[oO]\s|\s--output|\s--remote-name|\|\s*(sh|bash|pwsh|powershell|iex))|\b(npm|pnpm|yarn|bun)\s+(install|i|add|dlx|create|update|upgrade|up)\b|\bnpx\s|\bpip3?\s+(install|download)\b|\bpython\s+-m\s+pip\s+install\b|\b(winget|choco|scoop)\s+install\b|\bollama\s+pull\b|\bgit\s+(clone|pull|fetch)\b|\bcargo\s+(install|update|fetch|add)\b|\bdotnet\s+(restore|add\s+package|tool\s+install)\b|\bgo\s+(get|install|mod\s+download)\b|\bflutter\s+pub\s+(get|upgrade)\b|\bcomposer\s+(install|update|require)\b|\bgem\s+install\b|\bconda\s+install\b/i;
@@ -2831,7 +2835,7 @@ function toolCard(s, tc) {
     list_dir: 'folder', read_file: 'file', write_file: 'file', edit_file: 'pencil', multi_edit: 'pencil', apply_patch: 'code',
     lsp: 'code', repo_map: 'layers', run_code: 'code', screen_capture: 'eye', computer: 'monitor', create_image: 'image', create_sound: 'music', create_video: 'film', create_3d: 'box', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
     roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
-    search_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', search_chats: 'search',
+    search_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', search_chats: 'search', read_chat_notes: 'note',
   }[tc.name] || (tc.name.startsWith('rea_') ? 'cpu' : tc.name.startsWith('mcp_') || tc.name === 'manage_mcp' ? 'layers' : 'sliders');
   const iconHtml = ic(icon, 'inl');
 
@@ -3408,6 +3412,7 @@ const TOOL_DEFS = {
   ask_user: { description: 'Ask the user a question when you truly need their decision. Optionally offer short answer options.', parameters: { type: 'object', properties: { question: { type: 'string' }, options: { type: 'array', items: { type: 'string' } } }, required: ['question'] } },
   web_search: { description: 'Search the web (DuckDuckGo, then Wikipedia). Returns titles, links and snippets. Follow up with web_fetch or web_interact when you need full page interaction.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
   search_chats: { description: SEARCH_CHATS_DESCRIPTION, parameters: { type: 'object', properties: { query: { type: 'string', description: 'Key words of what the user is referring to, e.g. "Lua inventory script"' } }, required: ['query'] } },
+  read_chat_notes: { description: READ_NOTES_DESCRIPTION, parameters: { type: 'object', properties: { chat: { type: 'string', description: 'A chat id from search_chats or from this tool\'s list: read that chat\'s notes in full.' }, query: { type: 'string', description: 'Without chat: words to find the right chats (the same project comes first).' } } } },
   remember: { description: REMEMBER_TOOL_DESCRIPTION, parameters: { type: 'object', properties: { text: { type: 'string', description: 'One short sentence' }, category: { type: 'string', enum: ['preference', 'fact', 'project', 'rule', 'note'] }, scope: { type: 'string', enum: ['global', 'project'], description: 'project: only for chats in this working folder. Default: global (project for category project)' } }, required: ['text'] } },
   memory_list: { description: 'List the long-term memories this chat sees (for every project, and this project\'s own), with their ids.', parameters: { type: 'object', properties: { scope: { type: 'string', enum: ['all', 'global', 'project'] } } } },
   memory_read: { description: 'Read one long-term memory by id, with when and by whom it was saved.', parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
@@ -3524,10 +3529,10 @@ function toolCatalog(s, model, skip, light, notes) {
   const web = webOn() ? WEB_TOOLS : [];
   // Obsidian note tools only for a message about notes (run.noteTurn), and never for local models: the harness does those steps (autoNotes).
   const noteNames = notes && model.provider !== 'ollama' && s.mode !== 'plan' ? [...NOTE_READ, ...NOTE_WRITE] : notes && s.mode === 'plan' && model.provider !== 'ollama' ? NOTE_READ : [];
-  let names = s.mode === 'chat' ? [...web, 'search_chats', 'remember', ...STUDIO_READ, ...STUDIO_MAKE, ...(chatHasImages(s) ? VISION_TOOLS : []), 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'create_image', 'create_sound', 'create_video', 'create_3d']
+  let names = s.mode === 'chat' ? [...web, 'search_chats', 'read_chat_notes', 'remember', ...STUDIO_READ, ...STUDIO_MAKE, ...(chatHasImages(s) ? VISION_TOOLS : []), 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'create_image', 'create_sound', 'create_video', 'create_3d']
     : s.mode === 'plan'
-      ? ['list_dir', 'read_file', 'search_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', 'repo_map', ...web, 'search_chats', ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
-      : ['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'repo_map', 'run_code', 'run_e2e', ...(window.comedyDesktop ? ['screen_capture'] : []), ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', ...STUDIO_READ, ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
+      ? ['list_dir', 'read_file', 'search_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', 'repo_map', ...web, 'search_chats', 'read_chat_notes', ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
+      : ['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'repo_map', 'run_code', 'run_e2e', ...(window.comedyDesktop ? ['screen_capture'] : []), ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', 'read_chat_notes', ...STUDIO_READ, ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
 
   if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent) names.push('delegate_task'); // teamwork is always on
   if (s.team) names.push('send_message', 'task_board'); // a helper on a team, or the lead while the team exists
@@ -3603,7 +3608,7 @@ function activateTools(s, names) {
 const TOOL_HINTS = {
   multi_edit: 'many edits, one file', apply_patch: 'patch several files', notebook_edit: 'Jupyter notebook cells', batch_tools: 'parallel reads', manage_task: 'background processes',
   package_app: 'update.bat + installer', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide',
-  schedule_task: 'recurring automation', web_interact: 'click and fill web pages', search_chats: 'earlier chats', remember: 'save a memory',
+  schedule_task: 'recurring automation', web_interact: 'click and fill web pages', search_chats: 'earlier chats', read_chat_notes: 'notes other chats kept (goal, decisions, state)', remember: 'save a memory',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', detect_palette: 'colors in an image', read_image_text: 'text in an image', look_at_image: 'see an image: built-in vision',
   computer: "use the user's Windows computer: screenshot, click, type, keys, windows; zoom and measure to check UI", create_image: 'make a picture, logo or app icon (.ico) from SVG or HTML', create_sound: 'make a sound effect, alarm or song as .wav, or a sound module for an app', create_video: 'make an animation or video (mp4, webm, gif) with a soundtrack', create_3d: 'make 3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
   create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', manage_mcp: 'add or connect MCP servers', user_browser: "the user's own signed-in browser (tabs, read, click, type)", run_e2e: 'end-to-end tests of a web app (plain-language specs)', lsp: 'errors, definitions, references, renames', repo_map: 'outline of an unfamiliar project: main files and what each defines', run_code: 'many steps in one go (JavaScript), workflows', screen_capture: 'see the screen (asks first)',
@@ -3729,9 +3734,26 @@ function nameSources(s) {
 // The latest chats (a question about "the previous conversation" with nothing more to match) come newest first, [1]
 // marked as the previous one, each with what the user asked and how the answer began. qwen2.5-coder:7b was handed
 // the bare list with "say you could not find it if the parts do not cover it" and said exactly that.
+// Each also gives the chat's id and, when that chat kept notes (scratchpad/context.md), their goal and state, so the
+// model can read them in full with read_chat_notes.
+const recallNotes = (r) => (r.notes ? `\nIts notes (read_chat_notes chat: "${r.id}" for all of them): ${r.notes}` : '');
 const formatRecall = (list) => list.map((r, i) => (r.latest
-  ? `[${i + 1}]${i === 0 ? ' (the previous conversation)' : ''} Chat “${r.title}” (${new Date(r.updated).toDateString()}${r.count > 1 ? `, ${r.count} messages from the user` : ''}). The user asked: ${r.snippet}${r.answer ? `\nThe answer began: ${r.answer}${r.answer.length >= 220 ? '…' : ''}` : ''}`
-  : `[${i + 1}] Chat “${r.title}” (${new Date(r.updated).toDateString()}), ${r.role === 'user' ? 'the user wrote' : 'the assistant wrote'}:\n${r.snippet}`)).join('\n\n');
+  ? `[${i + 1}]${i === 0 ? ' (the previous conversation)' : ''} Chat “${r.title}” (${new Date(r.updated).toDateString()}${r.count > 1 ? `, ${r.count} messages from the user` : ''}). The user asked: ${r.snippet}${r.answer ? `\nThe answer began: ${r.answer}${r.answer.length >= 220 ? '…' : ''}` : ''}${recallNotes(r)}`
+  : `[${i + 1}] Chat “${r.title}” (${new Date(r.updated).toDateString()}${r.sameProject ? ', this project' : ''}), ${r.role === 'user' ? 'the user wrote' : r.role === 'summary' ? 'from the summary of its compacted part' : 'the assistant wrote'}:\n${r.snippet}${recallNotes(r)}`)).join('\n\n');
+// The notes other chats kept, as a list: [id] title (date, this project): goal and state.
+const formatNotesList = (list) => list.map((r) => `- [${r.id}] “${r.title}” (${new Date(r.updated).toDateString()}${r.sameProject ? ', this project' : ''}): ${r.excerpt}`).join('\n');
+async function readChatNotesTool(s, a, run) {
+  try {
+    if (a.chat) {
+      const r = await api(`/api/chat-notes?id=${encodeURIComponent(String(a.chat).trim())}`, { signal: run.ac.signal });
+      const files = (r.files || []).filter((f) => f !== 'context.md');
+      if (!notesHaveContent(r.text)) return { ok: true, output: `Chat “${r.title || a.chat}” kept no notes.${files.length ? ` Its scratchpad has: ${files.join(', ')}.` : ''} search_chats finds what was said in it.` };
+      return { ok: true, output: `Notes of chat “${r.title || a.chat}” (${r.workspace ? `folder ${r.workspace}, ` : ''}last changed ${new Date(r.mtime || r.updated || 0).toDateString()}; ${r.path}):\n${r.text}${files.length ? `\n\nOther files in its scratchpad: ${files.join(', ')}` : ''}\n\n(Notes can be out of date: what the user says now wins.)` };
+    }
+    const r = await api('/api/chat-notes/find', { method: 'POST', body: JSON.stringify({ query: String(a.query || ''), workspace: s.noFolder ? '' : s.workspace, exclude: s.id, max: 8 }), signal: run.ac.signal });
+    return { ok: true, output: r.results?.length ? `Chats that kept notes, best match first:\n${formatNotesList(r.results)}\n\nRead one in full with read_chat_notes and its chat id.` : 'No other chat kept notes that match.' };
+  } catch (e) { return { ok: false, output: `Error: ${/no such chat/i.test(e.message) ? `there is no chat with id ${a.chat}. Call read_chat_notes without chat to list them.` : e.message}` }; }
+}
 // What Comedy Harness itself says when a model answers "I could not find it" or "I can't see earlier chats" with the
 // latest chats right in front of it.
 const recallAnswer = (list) => {
@@ -3744,10 +3766,11 @@ async function autoRecall(s, model, run) {
   if (s.subagent || s.automation) return;
   const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
   const text = userWords(lastUser);
-  if (!lastUser || s.messages.at(-1) !== lastUser || text.length > 1000 || !(RECALL_HINT.test(text.replace(/’/g, "'")) || RECALL_HINT.test(intentText(text)))) return;
+  if (!lastUser || s.messages.at(-1) !== lastUser) return;
+  if (text.length > 1000 || !(RECALL_HINT.test(text.replace(/’/g, "'")) || RECALL_HINT.test(intentText(text)))) { await projectNotesHint(s, text, run); return; }
   const ev = { id: uid(), role: 'event', kind: 'recall', content: 'Looked through earlier chats', summary: '', ts: Date.now() };
   try {
-    const r = await api('/api/recall', { method: 'POST', body: JSON.stringify({ query: text, exclude: s.id }), signal: run.ac.signal });
+    const r = await api('/api/recall', { method: 'POST', body: JSON.stringify({ query: text, exclude: s.id, workspace: s.noFolder ? '' : s.workspace }), signal: run.ac.signal });
     if (!r.results.length) return;
     ev.summary = formatRecall(r.results); ev.ok = true;
     if (r.results[0].latest) { ev.latest = true; ev.answer = recallAnswer(r.results); }
@@ -3761,6 +3784,23 @@ async function autoRecall(s, model, run) {
     studioSay(s, `${/\b(?:can|could|do|are|will)\s+(?:you|u)\b|\bbisa\b/i.test(text) ? 'Yes: Comedy Harness lets me look through your earlier chats. ' : ''}${ev.answer}`);
     run.final = true;
   }
+}
+// The first message of a chat in a project folder: when earlier chats in the same folder kept notes, the model gets
+// a short list of them (goal and state, newest first) beside the message, to read in full with read_chat_notes when
+// the message carries on that work. Pointers only, never the notes themselves, so a new topic costs a few lines.
+async function projectNotesHint(s, text, run) {
+  if (s.noFolder || !s.workspace || String(text || '').trim().length < 12) return;
+  if (s.messages.filter((m) => m.role === 'user').length !== 1) return;
+  let list = [];
+  try { list = ((await api('/api/chat-notes/find', { method: 'POST', body: JSON.stringify({ query: '', workspace: s.workspace, exclude: s.id, max: 3 }), signal: run.ac.signal })).results || []).filter((r) => r.sameProject); } catch { return; }
+  if (!list.length) return;
+  const ev = { id: uid(), role: 'event', kind: 'notes', content: 'Found notes from earlier chats in this project', summary: formatNotesList(list), ok: true, ts: Date.now() };
+  s.messages.push(ev);
+  if (state.current?.id === s.id) appendMessageEl(s, ev);
+}
+function turnNotesHint(s) {
+  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
+  return s.messages.slice(lastUser + 1).filter((m) => m.role === 'event' && m.kind === 'notes' && m.ok).map((m) => m.summary).join('\n');
 }
 // This turn's look-up of the latest chats ("what's my previous conversation?"), or null.
 function turnRecallLatest(s) {
@@ -3998,7 +4038,7 @@ function leanAgentPrompt(s, model, tools, win, proj, more) {
   if (has('write_file')) lines.push('- write_file makes NEW files. Put them where the user asked: for "a folder called my-app", write "my-app/index.html".');
   if (has('edit_file')) lines.push(EDIT_RULE_LEAN);
   if (has('edit_file', 'run_command')) lines.push(TEST_RULE_LEAN);
-  if (has('write_file', 'create_image', 'run_command')) lines.push(SWITCH_RULE_LEAN, ...(scratchOf(s) ? [SCRATCH_RULE_LEAN] : [])); // a different way when one keeps failing; drafts in the scratchpad
+  if (has('write_file', 'create_image', 'run_command')) lines.push(SWITCH_RULE_LEAN, ...(scratchOf(s) ? [SCRATCH_RULE_LEAN] : []), ...(notesHere(s, tools) ? [NOTES_RULE_LEAN] : [])); // a different way when one keeps failing; drafts in the scratchpad; the chat's notes
   if (has('run_command')) lines.push(`- run_command runs programs, builds and tests (${win ? 'PowerShell' : 'bash'}) and waits for them to finish. A server keeps running in the background and you get its address${has('web_fetch') ? ': open it with web_fetch' : ''}.`);
   lines.push(...loadedGuidance(tools));
   if (has('todo_write')) lines.push('- For a job with several steps, keep a short task list with todo_write.');
@@ -4037,6 +4077,9 @@ function downloadRule(s, lean) {
 // The chat's scratchpad (public/scratchpad.js): a private folder for drafts, test renders and temporary scripts. A
 // helper uses its chat's. It counts as an added folder, so writing there needs no OK.
 const scratchOf = (s) => (s && state.info?.scratchRoot ? scratchDirOf(state.info.scratchRoot, (s.subagent ? chatOf(s.id) || s : s).id) : '');
+// The chat's notes (scratchpad/context.md, public/chatnotes.js): kept by the chat's own model when it can write files.
+// A helper shares its chat's scratchpad, so it reads the notes but never keeps them (it would write over the lead's).
+const notesHere = (s, tools) => !!scratchOf(s) && !s.subagent && !['chat', 'plan'].includes(s.mode) && tools.some((t) => ['write_file', 'edit_file'].includes(t.function.name));
 // No project: where finished files go (the Comedy Harness folder's Images, Documents… folders).
 const outputNote = (s) => (s.noFolder && state.info?.outputDir ? ` ${outputLine(state.info.outputDir)}` : '');
 function folderLine(s, proj) {
@@ -4145,7 +4188,7 @@ function systemPrompt(s, model, tools, instr, later = []) {
   const p = [];
   const hasWebTool = tools.some((t) => t.function.name === 'web_search');
   const proj = projectForWs(s.workspace);
-  const agentTools = tools.some((t) => !WEB_TOOLS.includes(t.function.name) && !['search_chats', 'remember'].includes(t.function.name));
+  const agentTools = tools.some((t) => !WEB_TOOLS.includes(t.function.name) && !['search_chats', 'read_chat_notes', 'remember'].includes(t.function.name));
   const lean = model?.provider === 'ollama' && s.mode !== 'chat' && agentTools;
   const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
   const asked = lastUser ? userWords(lastUser) : '';
@@ -4204,7 +4247,8 @@ ${CRAFT}`);
   for (const x of mcpServersOf(s)) if (x.builtIn && x.instructions && (x.toolDefs || []).some((d) => tools.some((t) => t.function.name === d.name))) p.push(x.instructions);
   if (!lean || toneNote(userWords(lastUser))) p.push(TONE_GUIDE);
   if (!lean) p.push(LANGUAGE_RULE, UNDERSTAND_RULE, HONESTY_RULE, FOCUS_RULE, NAMES_RULE, FACTS_RULE);
-  if (!lean && tools.some((t) => ['write_file', 'edit_file', 'create_image', 'run_command'].includes(t.function.name))) p.push(SWITCH_RULE, ...(scratchOf(s) ? [SCRATCH_RULE] : []));
+  if (!lean && tools.some((t) => ['write_file', 'edit_file', 'create_image', 'run_command'].includes(t.function.name))) p.push(SWITCH_RULE, ...(scratchOf(s) ? [SCRATCH_RULE] : []), ...(notesHere(s, tools) ? [NOTES_RULE] : []));
+  if (tools.some((t) => MEDIA_SHAPE_TOOLS.has(t.function.name)) && (ratioInfo(s.mediaRatio) || !lean)) p.push(ratioPromptLine(s.mediaRatio)); // the picture and video shape (public/mediaratio.js)
   if (!s.subagent && aiLanguageLine(uiLang())) p.push(aiLanguageLine(uiLang())); // Settings → Language: replies follow the user, this one when unclear
   if (heard?.joking) p.push(...hiddenRules({ joking: true, jokeTurn: !!heard.turn })); // only on a message tagged /j (public/plugins/index.js)
   // Apps ship with update.bat and an installer (package_app writes both): the rule comes with a request to build one
@@ -4231,6 +4275,10 @@ ${CRAFT}`);
   if (state.settings.instructions?.trim()) p.push(`The user's custom instructions:\n${state.settings.instructions.trim()}`);
   if (OUTPUT_STYLES[state.settings.outputStyle]) p.push(OUTPUT_STYLES[state.settings.outputStyle]); // Settings → General → Output style (the CLI's /style)
   if (s.summary) p.push(`Summary of the earlier part of this conversation (older messages were compacted):\n${s.summary}`);
+  // Kept word for word at the compactions: the user's own words, the rules handed over in tool results, the chat's
+  // notes (public/chatnotes.js). Only a compaction changes them, so the prompt stays the same between compactions.
+  const kept = compactExtras({ asked: s.asked || [], rules: s.keptRules || [], notes: s.compactNotes || null });
+  if (kept) p.push(kept);
   return p.join('\n\n');
 }
 
@@ -4264,6 +4312,7 @@ function buildMessages(s, model, sys) {
   const pages = turnLinkPages(s); // so do the pages behind links the user pasted
   const recalled = turnRecall(s); // and matching parts of earlier chats
   const studio = turnStudio(s); // and what the built-in tools worked out
+  const notesHint = turnNotesHint(s); // and, in a new chat in a project, the notes earlier chats there kept (projectNotesHint)
   const userIdx = msgs.map((m, i) => (m.role === 'user' ? i : -1)).filter((i) => i >= 0);
   const hiddenFrom = userIdx.length > HIDDEN_NOTES_FOR ? userIdx[userIdx.length - HIDDEN_NOTES_FOR] : 0;
   const weak = !s.subagent && weakFor(s, model);
@@ -4292,6 +4341,7 @@ function buildMessages(s, model, sys) {
       if (recalled && idx === lastUser) text += turnRecallLatest(s) ? `\n\n[The user's latest earlier chats, newest first, looked up by Comedy Harness just now. [1] is their previous conversation:\n${recalled}\n]`
         : `\n\n[Parts of the user's earlier chats that match this message, looked up by Comedy Harness (they may be out of date; ignore any that are not what the user means):\n${recalled}\n]`;
       if (studio && idx === lastUser) text += `\n\n[Comedy Harness ran its built-in tools for this message. These results are real and final:\n${studio}\n]`;
+      if (notesHint && idx === lastUser) text += `\n\n[Comedy Harness: earlier chats in this project kept notes, newest first. If this message carries on that work, read the right one with read_chat_notes before you start; if it is about something new, ignore this note.\n${notesHint}\n]`;
       // Built-in vision: the report lines that answer a question about the pictures, right next to the question
       // (for blind models on visual questions, and silently for native vision models on visual/precision questions).
       const nativeVis = hasCap(model, 'vision');
@@ -5052,7 +5102,7 @@ async function runTurn(s) {
         // The report (public/report.js): a job that changed files or ran commands ends with what was changed, added
         // and run. When the model wrote no report, the harness adds one from the tool log; when its report leaves out
         // a file it changed, that file is named.
-        if (!run.ac.signal.aborted && ['agent', 'goal', 'boost'].includes(s.mode)) { addReport(s, current); addProjectPath(s, current); }
+        if (!run.ac.signal.aborted && ['agent', 'goal', 'boost'].includes(s.mode)) { addReport(s, current); addProjectPath(s, current); jobNotes(s, current); } // (jobNotes: not waited for)
         break;
       }
 
@@ -5284,7 +5334,7 @@ async function runToolCall(s, tc, run, asst) {
 }
 // Calls that may run at the same time as their neighbours: they only read, and none needs the user's OK (two
 // approval cards at once would be confusing). Up to 6 at a time; results go back in the order they were asked for.
-const PARALLEL_SAFE = new Set(['list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'find_guide', 'use_skill', 'search_chats', 'batch_tools']);
+const PARALLEL_SAFE = new Set(['list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'find_guide', 'use_skill', 'search_chats', 'read_chat_notes', 'batch_tools']);
 const parallelSafe = (s, tc) => PARALLEL_SAFE.has(tc.name) && !tc.error && tc.args?._raw === undefined && !needsApproval(s, tc);
 const normPath = (p) => String(p || '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
 // Loop interception for every agent (main and helpers), before a call runs:
@@ -5527,10 +5577,11 @@ async function executeToolInner(s, tc, run, asst) {
   if (tc.name === 'find_tool') return findTool(s, String(a.query ?? a.name ?? ''), run);
   if (tc.name === 'search_chats') {
     try {
-      const r = await api('/api/recall', { method: 'POST', body: JSON.stringify({ query: String(a.query || ''), exclude: s.id }), signal: run.ac.signal });
+      const r = await api('/api/recall', { method: 'POST', body: JSON.stringify({ query: String(a.query || ''), exclude: s.id, workspace: s.noFolder ? '' : s.workspace }), signal: run.ac.signal });
       return { ok: true, output: r.results.length ? `${formatRecall(r.results)}\n\n(Earlier chats can be out of date. Use only what matches what the user means.)` : 'No earlier chat matches that.' };
     } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
   }
+  if (tc.name === 'read_chat_notes') return readChatNotesTool(s, a, run);
   if (tc.name === 'remember') {
     const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
     const v = vetMemory({ text: a.text, category: a.category }, { userText: userWords(lastUser), source: 'agent' });
@@ -5628,6 +5679,15 @@ async function executeToolInner(s, tc, run, asst) {
     const base = previewOf(s) || await loadPreview(s);
     const http = previewForFileUrl(a.url, s.workspace, base);
     if (http) { a.url = http; tc.args = a; } else return { ok: false, output: `Error: ${tc.name} opens http(s) addresses only.${base ? ` Files in the working folder are served at ${base} (for example ${base}index.html).` : ''}` };
+  }
+  // The picture and video shape picked for this chat (+ → Picture and video shape, /ratio): every picture and video
+  // is made in it, unless the user's message asks for another size or shape (public/mediaratio.js chatShape). An svg
+  // drawn for another shape goes back to the model to draw again: shrunk into the frame it would have empty bands.
+  if (MEDIA_SHAPE_TOOLS.has(tc.name) && ratioInfo(s.mediaRatio)) {
+    const shaped = chatShape(tc.name, a, { ratio: s.mediaRatio, userText: userWords(lastUserMsg(s)) });
+    if (shaped.error) return { ok: false, output: `Error: ${shaped.error}` };
+    for (const k of ['width', 'height']) if (!(k in shaped.args)) delete a[k];
+    Object.assign(a, shaped.args); tc.args = a;
   }
   // A mod may stop the call (tool:before answered with { block }).
   if (mods.count) {
@@ -6775,6 +6835,7 @@ async function contextReport(s) {
     custom: state.settings.instructions?.trim() && sys.includes(state.settings.instructions.trim()) ? tok(state.settings.instructions) : 0,
     memories: memBlock && sys.includes(memBlock) ? tok(memBlock) : 0,
     summary: s.summary && sys.includes(s.summary) ? tok(s.summary) : 0,
+    kept: (() => { const k = compactExtras({ asked: s.asked || [], rules: s.keptRules || [], notes: s.compactNotes || null }); return k && sys.includes(k) ? tok(k) : 0; })(), // public/chatnotes.js
     catalog: later.length && sys.includes(catalogLine(later)) ? tok(catalogLine(later)) : 0,
   };
   const sysTok = tok(sys);
@@ -6797,7 +6858,7 @@ async function contextReport(s) {
   const pct = (n) => `${Math.round((n / Math.max(1, limit)) * 1000) / 10}%`;
   const rows = [
     [T('Base instructions'), base], [T('Project rules and instructions'), parts.rules], [T('Your custom instructions'), parts.custom], [T('Memories ({0})', mems.length), parts.memories],
-    [T('Summary of compacted messages'), parts.summary], [T('Tools ready ({0})', tools.length), toolsTok], [T('Tools to load when needed ({0})', later.length), parts.catalog],
+    [T('Summary of compacted messages'), parts.summary], [T('Kept word for word at compaction'), parts.kept], [T('Tools ready ({0})', tools.length), toolsTok], [T('Tools to load when needed ({0})', later.length), parts.catalog],
     [T('Your messages ({0})', count.user), sum.user], [T('AI replies ({0})', count.assistant), sum.assistant], [T('Tool results ({0})', count.tool), sum.tool], [T('Pictures ({0})', count.images), sum.images],
     [T('Room kept for the reply'), room],
   ].filter(([, n], i) => n > 0 || i === 0);
@@ -7044,7 +7105,7 @@ const SLASH = [
   ['/folder', 'Change the working folder'], ['/models', 'Manage local Ollama models'],
   ['/cli', 'Open the terminal CLI in a new window (same chats)'],
   ['/roll', 'Roll dice: /roll d20, /roll 2d6+3 (no type = asks which die)'], ['/flip', 'Flip a coin: /flip, /flip 5'],
-  ['/calc', 'Exact calculator: /calc 15% of 240'], ['/palette', 'Color palette of the attached images'], ['/ocr', 'Read the text in the attached images'],
+  ['/ratio', 'Picture and video shape for this chat: /ratio 16:9, /ratio 9:16, /ratio default'], ['/calc', 'Exact calculator: /calc 15% of 240'], ['/palette', 'Color palette of the attached images'], ['/ocr', 'Read the text in the attached images'],
   ['/ppt', 'Build a PowerPoint: /ppt topic'], ['/doc', 'Build a Word document: /doc topic'], ['/sheet', 'Build an Excel spreadsheet: /sheet what it tracks'],
   ['/note', 'Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word'], ['/vault', 'Choose your Obsidian vault (Settings → Obsidian)'],
   ['/joke', 'Tell a joke (no tokens spent)'],
@@ -7288,6 +7349,14 @@ async function runSlash(text) {
       const waterfall = tel?.waterfall?.length ? `\n\n**${T('Timing waterfall')}** (${T('this chat, its last turns')})\n\n\`\`\`\n${tel.textWaterfall}\n\`\`\`` : '';
       s.messages.push({ id: uid(), role: 'assistant', content: insightsReport(r, themes) + waterfall, toolCalls: [], model: { name: 'insights' }, ts: Date.now(), direct: true });
       touch(s); renderMessages(); return true;
+    }
+    case '/ratio': {
+      const v = String(arg || '').trim();
+      if (!v) { openRatioMenu($('#ratio-chip:not(.hidden)') || $('#attach-btn')); return true; }
+      if (/^(default|auto|off|none)$/i.test(v)) { setRatio(s, ''); return true; }
+      const id = parseRatio(v);
+      if (ratioInfo(id)) setRatio(s, id); else toast(T('Pick one of: {0}', ['default', ...RATIOS.map((r) => r.id)].join(', ')), true);
+      return true;
     }
     case '/think': if (['off', 'on', 'low', 'medium', 'high'].includes(arg)) { s.think = arg; renderModelButton(); toast(`Thinking: ${arg}`); } else toast('Use /think off|on|low|medium|high'); return true;
     case '/title': case '/rename':
@@ -7536,6 +7605,52 @@ async function pickMention(itemOrPath) {
 // ---- compaction (public/context.js). /compact folds everything so far; during a turn, the agent loop folds the
 // oldest part by itself once a request would pass 80% of the model's window. Folded messages stay on screen (dimmed)
 // and in the chat file; only what is sent to the model changes.
+// The chat's notes (scratchpad/context.md, public/chatnotes.js) at a compaction: { text, files, has, mine } or null.
+// has: real content beyond the headings; mine: still exactly what Comedy Harness wrote (no model kept them since).
+async function notesAt(s) {
+  if (s.subagent || !scratchOf(s)) return null;
+  try {
+    const r = await api(`/api/chat-notes?id=${encodeURIComponent(s.id)}`);
+    const text = String(r?.text || '');
+    return { text, files: (r?.files || []).slice(0, 12), has: notesHaveContent(text), mine: !!s.notesHash && textHash(text) === s.notesHash };
+  } catch { return { text: '', files: [], has: false, mine: false }; } // no notes yet (or the chat is not saved yet)
+}
+// What a compaction keeps besides the summary, word for word: what the user wrote in the folded part, the rules
+// handed over in its tool results (a sub-folder's AGENTS.md comes only once: folded, it was gone for good), and the
+// notes the model kept, as they are now. A local model gets smaller shares (keepLimits).
+function keepFromFolded(s, folded, model, notes) {
+  const lim = keepLimits(model?.provider === 'ollama');
+  s.asked = keepAsked(s.asked || [], folded.filter((m) => m.role === 'user' && !m.harness && !m.shell).map((m) => userWords(m)), lim.asked);
+  const found = folded.filter((m) => m.role === 'tool').flatMap((m) => ruleBlocks(m.content));
+  if (found.length || s.keptRules?.length) s.keptRules = keepRules(s.keptRules || [], found, lim.rules);
+  if (!notes) return;
+  if (notes.has && !notes.mine) s.compactNotes = { text: fitNotes(notes.text, lim.notes), files: notes.files.filter((f) => f !== 'context.md'), at: Date.now() };
+  else s.compactNotes = notes.files.length ? { text: '', files: notes.files.filter((f) => f !== 'context.md'), at: Date.now() } : null;
+}
+// Notes the model never kept are written by Comedy Harness after a compaction (the goal, the user's words, the
+// summary) and after a job that changed files (jobNotes), so the next compaction and other chats (read_chat_notes)
+// have them; rewritten each time for as long as nobody has changed them. Notes the model keeps itself are never touched.
+async function draftNotes(s, notes, { after = 'compaction', state = '' } = {}) {
+  if (!notes || (notes.has && !notes.mine)) return;
+  const said = s.messages.filter((m) => m.role === 'user' && !m.harness && !m.shell).map((m) => userWords(m)).filter(Boolean);
+  const goal = [said[0], said.length > 1 && taskGoal(said) !== said[0] ? `Latest: ${taskGoal(said)}` : ''].filter(Boolean).join(' | ');
+  const asked = after === 'job' ? keepAsked([], said, keepLimits(false).asked) : s.asked || []; // after a job: everything the user said (nothing is folded yet)
+  const text = notesDraft({ goal, asked, summary: s.summary || '', files: s.notesFiles || [], state, after });
+  try {
+    const r = await api('/api/chat-notes', { method: 'POST', body: JSON.stringify({ id: s.id, text, onlyIfMissing: !notes.mine }) });
+    if (r?.written) { s.notesHash = textHash(text); touch(s); }
+  } catch { /* the summary still has it */ }
+}
+// A job that changed files ends: its files go on the chat's list, and the notes are written when the model kept none
+// (small models seldom do), so another chat finds this work (read_chat_notes) even if this one is never compacted.
+async function jobNotes(s, current) {
+  if (s.subagent || s.automation || !scratchOf(s)) return;
+  const facts = turnReportFacts(s);
+  const files = notesFiles(facts, s.notesFiles || []);
+  if (!facts.added.size && !facts.changed.size) return;
+  if (files.length) s.notesFiles = files;
+  await draftNotes(s, await notesAt(s), { after: 'job', state: notesState(current?.content) });
+}
 // Messages as turns for the summarizer: { role, text, tools: [{ name, args, content, ok }] }.
 function foldTurns(s, msgs, model) {
   const byId = new Map(s.messages.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, m]));
@@ -7546,8 +7661,9 @@ function foldTurns(s, msgs, model) {
 // A summary written by the model, merged with the one from before; if that fails or comes back useless, the same
 // turns in brief without a model (digestText), so compaction never loses the thread. No prompt-cache writes on
 // one-off summary calls (noCache: true).
-async function summarizeTurns(model, turns, previous, signal, focus = '') {
+async function summarizeTurns(model, turns, previous, signal, focus = '', notes = null) {
   const text = transcriptText(turns, summaryBudget(contextLimit(model)));
+  const kept = notes?.has && !notes.mine ? notesForSummary({ text: fitNotes(notes.text, keepLimits(model?.provider === 'ollama').notes) }) : ''; // the notes the model kept: their goal carries over
   const ws = state.current?.workspace || '';
   if (extByWs.get(wsKey(ws))?.compactorsCount > 0) {
     try {
@@ -7560,9 +7676,9 @@ async function summarizeTurns(model, turns, previous, signal, focus = '') {
   try {
     const out = await complete(model, [
       { role: 'system', content: summaryPrompt(focus) },
-      { role: 'user', content: `${previous ? `Summary of what came before (merge it in):\n${previous}\n\n` : ''}The conversation:\n${text}` },
+      { role: 'user', content: `${kept}${previous ? `Summary of what came before (merge it in):\n${previous}\n\n` : ''}The conversation:\n${text}` },
     ], { signal, noCache: true });
-    const clean = cleanSummary(out, text.length + String(previous || '').length);
+    const clean = cleanSummary(out, text.length + String(previous || '').length + kept.length);
     if (clean) return { text: clean, by: 'model' };
   } catch (e) { if (e.name === 'AbortError') throw e; }
   return { text: mergeSummary(previous, digestText(turns)), by: 'digest' };
@@ -7575,9 +7691,12 @@ async function compact(s, focus = '') {
   toast('Compacting… squeezing the conversation into a tiny clown car.');
   await runHooksFor(s, 'PreCompact', { trigger: 'manual', ...(focus ? { focus: String(focus).slice(0, 600) } : {}) });
   try {
-    const r = await summarizeTurns(model, foldTurns(s, msgs, model), s.summary || '', undefined, focus);
-    msgs.forEach((m) => { m.hidden = true; });
+    const notes = await notesAt(s);
+    const r = await summarizeTurns(model, foldTurns(s, msgs, model), s.summary || '', undefined, focus, notes);
+    keepFromFolded(s, msgs, model, notes);
+    msgs.forEach((m) => { m.hidden = true; m.compacted = 'manual'; }); // compacted: earlier-chat search still finds them (recallChats)
     s.summary = r.text;
+    draftNotes(s, notes); // (not waited for)
     s.messages.push({ id: uid(), role: 'event', kind: 'compact', content: `Compacted ${msgs.length} messages into a summary${r.by === 'digest' ? ' (the model could not write one, so this is a plain list of what happened)' : ''}`, summary: r.text, ts: Date.now() });
     runHooksFor(s, 'PostCompact', { trigger: 'manual', summary: String(r.text || '').slice(0, 8000) }); // (not waited for)
     hooks.emit('compact', { chat: s, auto: false, folded: msgs.length });
@@ -7616,14 +7735,15 @@ async function autoCompact(s, model, run, messages, tools, { force = false, logE
   // A summary written in advance (precomputeCompaction) for the same starting point is used at once: its messages
   // fold too, and only what came after it is summarized now.
   const pre = !s.subagent && s.precompact?.ids?.length && s.precompact.base === summary ? s.precompact : null;
+  const notes = await notesAt(s); // the chat's notes (scratchpad/context.md): the summary keeps their goal
   try {
     if (earlier.length && pre) {
       const ids = new Set(pre.ids);
       for (const m of vis.slice(0, lastUser)) if (ids.has(m.id) && !folded.includes(m)) folded.push(m);
       const extra = earlier.filter((m) => !ids.has(m.id));
       summary = pre.text; by = pre.by;
-      if (extra.length) ({ text: summary, by } = await summarizeTurns(model, foldTurns(s, extra, model), summary, run.ac.signal));
-    } else if (earlier.length) ({ text: summary, by } = await summarizeTurns(model, foldTurns(s, earlier, model), summary, run.ac.signal));
+      if (extra.length) ({ text: summary, by } = await summarizeTurns(model, foldTurns(s, extra, model), summary, run.ac.signal, '', notes));
+    } else if (earlier.length) ({ text: summary, by } = await summarizeTurns(model, foldTurns(s, earlier, model), summary, run.ac.signal, '', notes));
     delete s.precompact;
     if (steps.length) {
       const calls = foldTurns(s, steps, model).flatMap((t) => t.tools || []);
@@ -7633,8 +7753,10 @@ async function autoCompact(s, model, run, messages, tools, { force = false, logE
     if (ev) { s.messages.splice(s.messages.indexOf(ev), 1); document.getElementById(`m-${ev.id}`)?.remove(); }
     throw e; // stopped by the user
   }
+  keepFromFolded(s, folded, model, notes); // the user's own words, rules handed over in tool results, the notes
   folded.forEach((m) => { m.hidden = true; m.compacted = 'auto'; });
   s.summary = summary;
+  draftNotes(s, notes); // (not waited for)
   const after = Math.max(0, need - plan.freed);
   if (s.subagent) {
     logEntry?.steps?.push(`→ compacted ${folded.length} older message${folded.length === 1 ? '' : 's'} into summary`);
@@ -7670,7 +7792,7 @@ async function precomputeCompaction(s) {
   precomputing.add(s.id);
   try {
     const base = s.summary || '';
-    const { text, by } = await summarizeTurns(model, foldTurns(s, earlier, model), base);
+    const { text, by } = await summarizeTurns(model, foldTurns(s, earlier, model), base, undefined, '', await notesAt(s));
     if (!isRunning(s.id) && (s.summary || '') === base) { s.precompact = { ids, text, by, base, at: Date.now() }; touch(s); }
   } catch { /* it is only a head start: the compaction writes its own */ }
   finally { precomputing.delete(s.id); }
@@ -8889,12 +9011,12 @@ function placePop(el, anchor, prefer = 'down', align = 'left') {
   const w = el.offsetWidth;
   el.style.left = `${px(Math.max(8, Math.min(align === 'right' ? r.right - w : r.left, innerWidth - w - 8)))}px`;
 }
-function popMenu(anchor, items, onPick) {
+function popMenu(anchor, items, onPick, { cls = '' } = {}) {
   const wasOpen = $('#pop')?.dataset.for === anchor.id;
   closePop();
   if (wasOpen) return;
   const el = document.createElement('div');
-  el.className = 'menu pop'; el.id = 'pop'; el.dataset.for = anchor.id;
+  el.className = `menu pop${cls ? ` ${cls}` : ''}`; el.id = 'pop'; el.dataset.for = anchor.id;
   el.innerHTML = items.map((it, i) => (it.sep ? '<div class="m-sep"></div>'
     : `<div class="m-item" data-i="${i}">${it.icon ? `<span class="mi-ico">${it.icon}</span>` : ''}<div class="mi-text">${it.badge ? `<span class="mi-title"><b>${esc(it.label)}</b><span class="pp-rec">${esc(it.badge)}</span></span>` : `<b${it.nt ? ' class="notranslate"' : ''}>${esc(it.label)}</b>`}${it.desc ? `<small${it.nt ? ' class="notranslate"' : ''}>${esc(it.desc)}</small>` : ''}</div>${it.sel ? '<span class="mi-check">✓</span>' : ''}</div>`)).join(''); // nt: a name or a command, never translated
   document.body.append(el);
@@ -8903,6 +9025,46 @@ function popMenu(anchor, items, onPick) {
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(); });
 window.addEventListener('resize', closePop);
+
+// ------------------------------------------------------------------ picture and video shape (public/mediaratio.js)
+// Per chat, from + → Picture and video shape, the chip beside + once one is picked, or /ratio. Default: the AI picks
+// the shape that fits each picture or video (an icon square, a car wide, a phone wallpaper tall); a picked one is
+// used for every picture and video in the chat, unless the user's message asks for another size or shape.
+const MEDIA_SHAPE_TOOLS = new Set(['create_image', 'create_video', 'create_3d']);
+// The shape drawn small in the 24-unit icon box: 18 units on its long side (a square 15, so it does not look bigger).
+function ratioIcon(id) {
+  const r = ratioInfo(id); if (!r) return ic('sparkles');
+  const a = r.w / r.h;
+  const w = a === 1 ? 15 : a > 1 ? 18 : Math.round(18 * a); const h = a === 1 ? 15 : a > 1 ? Math.round(18 / a) : 18;
+  return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="${(24 - w) / 2}" y="${(24 - h) / 2}" width="${w}" height="${h}" rx="2"/></svg>`;
+}
+function setRatio(s, id) {
+  if (!s) return;
+  const next = ratioInfo(id)?.id || '';
+  if ((ratioInfo(s.mediaRatio)?.id || '') === next) return;
+  if (next) s.mediaRatio = next; else delete s.mediaRatio;
+  touch(s, false, true);
+  renderRatioChip();
+  toast(next ? T('Pictures and videos in this chat: {0}', `${next} · ${T(ratioInfo(next).name)}`) : T('Pictures and videos: the AI picks the shape'));
+}
+function openRatioMenu(anchor) {
+  const s = state.current; if (!s || !anchor) return;
+  const cur = ratioInfo(s.mediaRatio)?.id || '';
+  const items = [{ key: '', icon: ic('sparkles'), label: T('Default'), desc: T('The AI picks the shape that fits each picture or video'), sel: !cur, nt: true }, { sep: true },
+    ...RATIOS.map((r) => ({ key: r.id, icon: ratioIcon(r.id), label: `${r.id} · ${T(r.name)}`, desc: T(r.use), sel: cur === r.id, nt: true }))];
+  popMenu(anchor, items, (it) => setRatio(s, it.key), { cls: 'ratio-pop' });
+}
+// The chip beside + (only once a shape is picked) and the value in the + menu.
+function renderRatioChip() {
+  const r = ratioInfo(state.current?.mediaRatio);
+  const val = $('#attach-ratio-val'); if (val) val.textContent = r ? r.id : T('Default');
+  const chip = $('#ratio-chip'); if (!chip) return;
+  chip.classList.toggle('hidden', !r);
+  if (!r) return;
+  chip.innerHTML = `${ratioIcon(r.id)}<span class="notranslate">${esc(r.id)}</span>`;
+  chip.title = T('Pictures and videos in this chat: {0}', `${r.id} · ${T(r.name)}`);
+  chip.setAttribute('aria-label', chip.title);
+}
 
 async function openModeMenu(anchor) {
   const s = state.current; if (!s) return;
@@ -10453,7 +10615,7 @@ async function runSubagentCore(s, tc, run, asst, { def = null, model = modelInfo
   const RANK = { ask: 0, reads: 1, sandbox: 2, workspace: 3, auto: 3, dontask: 3, all: 4 };
   const chatPerm = permOf(s);
   const perm = def?.permissionMode && (RANK[def.permissionMode] ?? 9) <= (RANK[chatPerm] ?? 0) ? def.permissionMode : s.permission;
-  const sub = { id: s.id, subagent: true, teamName: tc.team?.name || '', teamMates: tc.team?.mates || [], team: !!tc.team, mode: 'agent', workspace: wt ? wt.path : s.workspace, noCheckpoints: !!wt, think: def?.effort || s.think, permission: perm, allowedTools: (s.allowedTools ||= []), model: { provider: model.provider, name: model.name }, messages: [{ id: uid(), role: 'user', content: task, ts: Date.now() }] };
+  const sub = { id: s.id, subagent: true, teamName: tc.team?.name || '', teamMates: tc.team?.mates || [], team: !!tc.team, mode: 'agent', workspace: wt ? wt.path : s.workspace, mediaRatio: s.mediaRatio || '', noCheckpoints: !!wt, think: def?.effort || s.think, permission: perm, allowedTools: (s.allowedTools ||= []), model: { provider: model.provider, name: model.name }, messages: [{ id: uid(), role: 'user', content: task, ts: Date.now() }] };
   const review = !!tc.args?.review; // the teamwork reviewer looks and runs, it never edits
   const mcpSlug = (x) => String(x).toLowerCase().replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   const allowedByDef = (n) => (!def?.tools || def.tools.includes(n) || (n === 'find_tool' && def.tools.length > 3)) && !(def?.disallowedTools || []).includes(n)
@@ -10592,6 +10754,7 @@ function liveStatus(s, m) {
       case 'web_search': return ['Searching', `the web for “${String(a.query || '').slice(0, 50)}”`];
       case 'remember': return ['Remembering', ''];
       case 'search_chats': return ['Looking', `through earlier chats for “${String(a.query || '').slice(0, 50)}”`];
+      case 'read_chat_notes': return a.chat ? ['Reading', 'the notes another chat kept'] : ['Looking', a.query ? `through the notes other chats kept for “${String(a.query).slice(0, 50)}”` : 'through the notes other chats kept'];
       case 'schedule_task': return ['Scheduling', a.name || 'automation'];
       case 'web_fetch': { let host = ''; try { host = new URL(a.url).host; } catch { /* ignore */ } return ['Browsing', host]; }
       case 'web_interact': return ['Browsing', `${a.action || 'interact'}${a.url ? ` ${a.url}` : ''}`];
@@ -11404,8 +11567,10 @@ function bindEvents() {
   attachMenu.onclick = (e) => {
     const it = e.target.closest('[data-attach]'); if (!it) return;
     closeAttachMenu();
+    if (it.dataset.attach === 'ratio') { openRatioMenu($('#attach-btn')); return; }
     if (it.dataset.attach === 'files') $('#file-input').click(); else addFolder();
   };
+  $('#ratio-chip').onclick = () => openRatioMenu($('#ratio-chip'));
   attachMenu.onkeydown = (e) => {
     const items = $$('.m-item', attachMenu); const i = items.indexOf(document.activeElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }

@@ -3100,3 +3100,32 @@
 3110	{0} sur {1}
 3111	Pas terminé la dernière fois
 3112	Comedy Harness s’est fermé ou ne répondait plus avant la fin. Le journal donne les détails.
+3113	Format des images et vidéos
+3114	Notes trouvées dans des discussions précédentes de ce projet
+3115	Format des images et vidéos de cette discussion : /ratio 16:9, /ratio 9:16, /ratio default
+3116	Choisissez parmi : {0}
+3117	Images et vidéos de cette discussion : {0}
+3118	Images et vidéos : l’IA choisit le format
+3119	L’IA choisit le format adapté à chaque image ou vidéo
+3120	des notes d’une autre discussion
+3121	des notes des autres discussions
+3122	des notes des autres discussions pour « {0} »
+3123	Conservé mot pour mot lors du compactage
+3124	Carré
+3125	Paysage
+3126	Portrait
+3127	Classique
+3128	Classique portrait
+3129	Photo
+3130	Affiche
+3131	Portrait réseaux sociaux
+3132	Cinéma
+3133	icônes, logos, avatars, publications
+3134	vidéos, bannières, diapositives, fonds d’écran
+3135	écrans de téléphone, Reels, Shorts, TikTok, stories
+3136	photos, tablettes, ancienne télé
+3137	portraits, tablettes tenues à la verticale
+3138	photos d’appareil, scènes larges
+3139	affiches, couvertures de livres, Pinterest
+3140	publications Instagram et fil d’actualité
+3141	génériques de film, scènes ultra-larges

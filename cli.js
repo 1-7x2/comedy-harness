@@ -92,6 +92,8 @@ const { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, wea
 const { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, hasReport, reportFacts, reportText, missingFromReport } = await import('./public/report.js');
 const { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine } = await import('./public/lookup.js');
 const { SCRATCH_RULE, SCRATCH_RULE_LEAN, mapScratch } = await import('./public/scratchpad.js');
+const { NOTES_RULE_SELF: NOTES_RULE, NOTES_RULE_LEAN, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } = await import('./public/chatnotes.js'); // what compaction keeps
+const { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } = await import('./public/mediaratio.js'); // picture and video shape
 const { SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } = await import('./public/textrules.js');
 const { shipState } = await import('./lib/ship.js');
 const { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, parseLooseJson, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName } = await import('./public/toolrepair.js');
@@ -122,6 +124,11 @@ const { spendStatus, spendLine } = await import('./public/spendcap.js'); // per-
 // This run's tokens (every model call, helpers' included) and the rolling summary of what was compacted.
 const cliUsage = { total: null, byModel: {} };
 let cliSummary = '';
+// Kept word for word at the compactions (public/chatnotes.js): the user's words, rules from tool results, the notes.
+const cliKept = { asked: [], rules: [], notes: null, hash: '', files: [] };
+// The picture and video shape picked with /ratio for this chat ('' = the AI picks one for each picture or video).
+let cliRatio = '';
+const CLI_SHAPED = new Set(['create_image', 'create_video', 'create_3d']);
 let cliLastRouted = null;
 
 // Ollama's context window, sized to the prompt (see ollamaCtx in app.js): Ollama silently cuts the start of a
@@ -1049,6 +1056,40 @@ function cliTurns(list) {
   }
   return turns;
 }
+async function cliNotesAt() {
+  if (!CLI_RUN.chatId) return null;
+  try {
+    const { readChatNotes } = await import('./lib/workfolders.js');
+    const r = await readChatNotes(srv.scratchDirFor(CLI_RUN.chatId));
+    const text = String(r?.text || '');
+    return { text, files: (r?.files || []).filter((x) => x !== 'context.md').slice(0, 12), has: notesHaveContent(text), mine: !!cliKept.hash && textHash(text) === cliKept.hash };
+  } catch { return null; }
+}
+function cliKeepFolded(kept, folded, model, notes) {
+  const lim = keepLimits(model.provider === 'ollama');
+  kept.asked = keepAsked(kept.asked || [], folded.filter((m) => m.role === 'user' && !m.harness && !HARNESS_NOTE.test(cliMsgText(m.content))).map((m) => cliMsgText(m.content)), lim.asked);
+  const found = folded.filter((m) => m.role === 'tool').flatMap((m) => ruleBlocks(m.content));
+  if (found.length || kept.rules?.length) kept.rules = keepRules(kept.rules || [], found, lim.rules);
+  if (notes) kept.notes = notes.has && !notes.mine ? { text: fitNotes(notes.text, lim.notes), files: notes.files } : (notes.files.length ? { text: '', files: notes.files } : null);
+}
+async function cliDraftNotes(notes, { after = 'compaction', state = '' } = {}) {
+  if (!notes || !CLI_RUN.chatId || (notes.has && !notes.mine)) return;
+  try {
+    const { writeChatNotes } = await import('./lib/workfolders.js');
+    const said = cliGoals.filter(Boolean);
+    const goal = [said[0], said.length > 1 && taskGoal(said) !== said[0] ? `Latest: ${taskGoal(said)}` : ''].filter(Boolean).join(' | ');
+    const asked = after === 'job' ? keepAsked([], said, keepLimits(false).asked) : cliKept.asked;
+    const text = notesDraft({ goal, asked, summary: cliSummary, files: cliKept.files || [], state, after });
+    const r = await writeChatNotes(srv.scratchDirFor(CLI_RUN.chatId), text, { onlyIfMissing: !notes.mine });
+    if (r?.written) cliKept.hash = textHash(text);
+  } catch { /* the summary still has it */ }
+}
+// A job that changed files ends: like the app's jobNotes, the notes are written when the model kept none.
+async function cliJobNotes(facts, reply) {
+  if (!facts.added.size && !facts.changed.size) return;
+  cliKept.files = notesFiles(facts, cliKept.files || []);
+  await cliDraftNotes(await cliNotesAt(), { after: 'job', state: notesState(reply) });
+}
 async function cliCompact(model, messages, view, toolDefs, turnUsage, { force = false, focus = '', helper = false, summaryRef = null, signal = null } = {}) {
   const limit = cliLimit(model);
   const need = requestNeed(model, view, compactTools(toolDefs, schemaProfile(model, srv.settings.schemaProfile)));
@@ -1073,9 +1114,12 @@ async function cliCompact(model, messages, view, toolDefs, turnUsage, { force = 
   if (!helper) await cliHookBg('PreCompact', { trigger: force ? 'overflow' : 'auto' });
   const compactSpin = createSpinner(helper ? 'Compacting helper context\u2026' : 'Compacting context\u2026', { tty: !!process.stdout.isTTY && !JSON_MODE && isColorEnabled() });
   let summary = summaryRef ? summaryRef.value : cliSummary; let by = 'model';
+  const notes = helper ? null : await cliNotesAt();
+  const kept = summaryRef ? (summaryRef.kept ||= { asked: [], rules: [], notes: null }) : cliKept;
   if (earlier.length) {
     const turns = cliTurns(earlier);
     const text = transcriptText(turns, summaryBudget(limit));
+    const fromNotes = notes?.has && !notes.mine ? notesForSummary({ text: fitNotes(notes.text, keepLimits(model.provider === 'ollama').notes) }) : '';
     let clean = '';
     if (!CLI_PROFILE) {
       const extComp = await srv.extensions.runCompaction({ messages: earlier, summary, focus, transcript: text }).catch(() => ({ handled: false }));
@@ -1086,16 +1130,17 @@ async function cliCompact(model, messages, view, toolDefs, turnUsage, { force = 
     }
     if (!clean) {
       try {
-        const r = await cliModelCall(model, [{ role: 'system', content: summaryPrompt(focus) }, { role: 'user', content: `${summary ? `Summary of what came before (merge it in):\n${summary}\n\n` : ''}The conversation:\n${text}` }], [], turnUsage, { noCache: true, signal });
-        clean = cleanSummary(r.content, text.length + summary.length);
+        const r = await cliModelCall(model, [{ role: 'system', content: summaryPrompt(focus) }, { role: 'user', content: `${fromNotes}${summary ? `Summary of what came before (merge it in):\n${summary}\n\n` : ''}The conversation:\n${text}` }], [], turnUsage, { noCache: true, signal });
+        clean = cleanSummary(r.content, text.length + summary.length + fromNotes.length);
       } catch { /* below: the plain list */ }
     }
     if (clean) summary = clean; else { summary = mergeSummary(summary, digestText(turns)); by = 'digest'; }
   }
   if (steps.length) summary = mergeSummary(summary, `Earlier steps of the task in progress (their output was folded to free the context window; they ran as listed):\n${stepCrumbs(cliTurns([{ role: 'assistant', content: '' }, ...steps.filter((m) => m.role === 'tool')])[0].tools).join('\n')}`);
   const gone = new Set(plan.fold.map((i) => body[i]));
+  cliKeepFolded(kept, [...gone], model, notes);
   for (let i = messages.length - 1; i >= 1; i--) if (gone.has(messages[i])) messages.splice(i, 1);
-  if (summaryRef) summaryRef.value = summary; else cliSummary = summary;
+  if (summaryRef) summaryRef.value = summary; else { cliSummary = summary; cliDraftNotes(notes); }
   compactSpin.stop();
   if (CLI_RUN.chatId && srv.telemetry) {
     srv.telemetry.recordSpan(CLI_RUN.chatId, { name: 'compaction', kind: 'compaction', startMs: compactStartMs, endMs: Date.now(), status: 'ok', attributes: { trigger: force ? 'overflow' : 'auto', folded: gone.size, by } });
@@ -1116,12 +1161,14 @@ async function cliCompactAll(model, messages, focus = '', { signal = null, rec =
   const turns = cliTurns(body);
   const text = transcriptText(turns, summaryBudget(cliLimit(phys)));
   let summary = cliSummary; let by = 'model';
+  const notes = await cliNotesAt();
+  const fromNotes = notes?.has && !notes.mine ? notesForSummary({ text: fitNotes(notes.text, keepLimits(phys.provider === 'ollama').notes) }) : '';
   try {
     const r = await cliModelCall(phys, [
       { role: 'system', content: summaryPrompt(focus) },
-      { role: 'user', content: `${summary ? `Summary of what came before (merge it in):\n${summary}\n\n` : ''}The conversation:\n${text}` },
+      { role: 'user', content: `${fromNotes}${summary ? `Summary of what came before (merge it in):\n${summary}\n\n` : ''}The conversation:\n${text}` },
     ], [], null, { noCache: true, signal });
-    const clean = cleanSummary(r.content, text.length + summary.length);
+    const clean = cleanSummary(r.content, text.length + summary.length + fromNotes.length);
     if (clean) summary = clean; else { summary = mergeSummary(summary, digestText(turns)); by = 'digest'; }
   } catch {
     summary = mergeSummary(summary, digestText(turns)); by = 'digest';
@@ -1129,11 +1176,14 @@ async function cliCompactAll(model, messages, focus = '', { signal = null, rec =
     spin.stop();
   }
   const count = body.length;
+  cliKeepFolded(cliKept, body, phys, notes);
   messages.splice(1);
   cliSummary = summary;
+  cliDraftNotes(notes);
   if (rec?.session) {
-    for (const m of rec.session.messages || []) if (!m.hidden && m.role !== 'event') m.hidden = true;
+    for (const m of rec.session.messages || []) if (!m.hidden && m.role !== 'event') { m.hidden = true; m.compacted = 'manual'; }
     rec.session.summary = summary;
+    Object.assign(rec.session, { asked: cliKept.asked, keptRules: cliKept.rules, compactNotes: cliKept.notes || undefined, notesHash: cliKept.hash || undefined });
     await rec.save();
   }
   console.log(`${C.faint}(Compacted ${count} message${count === 1 ? '' : 's'} into a summary${focus ? ` focusing on "${focus}"` : ''}${by === 'digest' ? '; used a plain list' : ''}.)${C.reset}`);
@@ -1667,8 +1717,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     const activeTools = !lazy ? allowed : [...allowed.filter((t) => (CLI_CORE.has(t.name) || CLI_EXT_TOOLS.has(t.name)) && !cliActive.has(t.name)), ...[...cliActive].map((n) => allowed.find((t) => t.name === n)).filter(Boolean)];
     const later = allowed.filter((t) => !activeTools.includes(t));
     const curSummary = () => (summaryRef ? summaryRef.value : cliSummary);
-    let view = cliView(messages, model, log, mode === 'plan', curSummary());
-    if (await cliCompact(model, messages, view, activeTools, turnUsage, { helper, summaryRef, signal })) view = cliView(messages, model, log, mode === 'plan', curSummary()); // past 80% of the window: fold the oldest part
+    let view = cliView(messages, model, log, mode === 'plan', curSummary(), summaryRef ? (summaryRef.kept || {}) : null);
+    if (await cliCompact(model, messages, view, activeTools, turnUsage, { helper, summaryRef, signal })) view = cliView(messages, model, log, mode === 'plan', curSummary(), summaryRef ? (summaryRef.kept || {}) : null); // past 80% of the window: fold the oldest part
     let reply; let live; let stepOverflowRetried = false;
     let said = ''; let resumedFrom = ''; let viewBase = null; // a reply the network cut off goes on from where it stopped
     for (;;) {
@@ -1695,7 +1745,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
           const compacted = await cliCompact(model, messages, view, activeTools, turnUsage, { force: true, helper, summaryRef, signal });
           if (compacted) {
             stepOverflowRetried = true; overflowRetries++;
-            view = cliView(messages, model, log, mode === 'plan', curSummary());
+            view = cliView(messages, model, log, mode === 'plan', curSummary(), summaryRef ? (summaryRef.kept || {}) : null);
             continue;
           }
         }
@@ -1888,6 +1938,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         if (!hasReport(reply.content)) extra = reportText(facts);
         else { const missing = missingFromReport(reply.content, facts); if (missing.length) extra = `Also changed this turn (from the tool log): ${missing.join(', ')}`; }
         if (extra) { console.log(`\n${C.dim}${extra}${C.reset}`); assistantMsg.content = `${assistantMsg.content}\n\n${extra}`; if (recMsg) recMsg.content = assistantMsg.content; }
+        if (!helper) await cliJobNotes(facts, assistantMsg.content); // the reply with the report the harness added
       }
       // A steer typed while this last reply was written: the turn goes on with it instead of ending. Context alone
       // (/inject) waits for the next message.
@@ -1907,6 +1958,15 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     // earlier change in this reply failed is skipped too. Every call gets a result.
     const calls = reply.toolCalls;
     for (const c of calls) if (c.args && typeof c.args === 'object') c.args = mapScratch(c.args, scratchHere); // scratchpad/... -> this chat's scratchpad
+    // The shape picked with /ratio: every picture and video is made in it, unless the user's message asks for another
+    // size or shape; an svg drawn for another shape goes back to the model (public/mediaratio.js, as in the app).
+    if (ratioInfo(cliRatio)) {
+      for (const c of calls) {
+        if (!CLI_SHAPED.has(c.name) || c.error || !c.args || typeof c.args !== 'object') continue;
+        const sh = chatShape(c.name, c.args, { ratio: cliRatio, userText: cliGoals.at(-1) || '' });
+        if (sh.error) c.error = `Error: ${sh.error}`; else c.args = sh.args;
+      }
+    }
     const started = new Map(); // call -> its promise, for reads started early
     let skipAll = '';
     const failedPaths = new Set();
@@ -2400,7 +2460,7 @@ const toolMeta = new WeakMap();
 const cliGoals = [];
 // The request as the model sees it: old long tool results become breadcrumbs, a file read before a later edit is
 // marked stale, and the task is pinned after the last tool result (public/steer.js; the app does the same).
-function cliView(messages, model, log, plan, summaryText = cliSummary) {
+function cliView(messages, model, log, plan, summaryText = cliSummary, keptFor = null) {
   const local = model.provider === 'ollama';
   const keep = local ? 4 : 10; const small = local ? 400 : 1500;
   const budget = resultBudget(model, cliLimit(model)); // no single result bigger than its share of the window,
@@ -2423,6 +2483,8 @@ function cliView(messages, model, log, plan, summaryText = cliSummary) {
   });
   // What was compacted rides along in the system message (cliCompact).
   if (summaryText && view[0]?.role === 'system') view[0] = { ...view[0], content: `${view[0].content}\n\nSummary of the earlier part of this conversation (older messages were compacted):\n${summaryText}` };
+  const keptText = summaryText ? compactExtras(keptFor || cliKept) : '';
+  if (keptText && view[0]?.role === 'system') view[0] = { ...view[0], content: `${view[0].content}\n\n${keptText}` };
   const last = view.at(-1);
   if (log.length && last?.role === 'tool') {
     const pin = anchorNote({ goal: taskGoal(cliGoals), done: doneSoFar(log), plan });
@@ -2947,7 +3009,7 @@ ${srv.settings.permissions?.askBeforeDownload !== false
 ${work}${find}${lookup}${brain}${asksAbout(text) ? `${abilityNote({ mode, tools: true, internet: cliWebOn(), folder: true, cli: true })}\n` : ''}
 ${mcpLine({ canManage: !['chat', 'plan'].includes(mode), servers: cliMcpSummary() })}${cliBuiltInNotes(mode)}
 ${LANGUAGE_RULE}${aiLanguageLine(srv.settings.language) ? `\n${aiLanguageLine(srv.settings.language)}` : ''}
-${ship ? `\n${ship}\n` : ''}${['chat', 'plan'].includes(mode) ? '' : `${local ? SWITCH_RULE_LEAN : SWITCH_RULE}\n${local ? SCRATCH_RULE_LEAN : SCRATCH_RULE}\n`}
+${ship ? `\n${ship}\n` : ''}${['chat', 'plan'].includes(mode) ? '' : `${local ? SWITCH_RULE_LEAN : SWITCH_RULE}\n${local ? SCRATCH_RULE_LEAN : SCRATCH_RULE}\n${local ? NOTES_RULE_LEAN : NOTES_RULE}\n`}${ratioInfo(cliRatio) || !local ? `${ratioPromptLine(cliRatio)}\n` : ''}
 ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extras}` : ''}`;
   };
   // The hidden plugins read each message with what was said before it (the user's own words, not the notes).
@@ -2977,6 +3039,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     messages.push(...cliHistory(resumed, model));
     for (const m of resumed.messages || []) if ((m.role === 'user' || m.role === 'assistant') && m.content && !m.hidden) said.push({ role: m.role, content: m.content });
     if (resumed.summary) cliSummary = resumed.summary;
+    if (ratioInfo(resumed.mediaRatio)) cliRatio = resumed.mediaRatio;
+    Object.assign(cliKept, { asked: resumed.asked || [], rules: resumed.keptRules || [], notes: resumed.compactNotes || null, hash: resumed.notesHash || '', files: resumed.notesFiles || [] });
     console.log(`${C.dim}Continuing "${resumed.title || 'Chat'}" (${(resumed.messages || []).filter((m) => m.role === 'user').length} messages, ${cliAgo(resumed.updated || 0)}).${C.reset}`);
   }
   // Multimodal attachments for CLI (--attach <file> and REPL /attach <file>): images, PDFs (native base64 +
@@ -3171,6 +3235,10 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       await srv.snapshotTurn(rec.id, workspace, turnId, 'end').catch(() => null);
       if (!turnErr && !aborted) cliHookBg('Notification', { kind: 'done', message: String([...messages].reverse().find((m) => m.role === 'assistant' && m.content)?.content || '').slice(0, 1000) });
       if (cliSummary) rec.session.summary = cliSummary;
+      if (ratioInfo(cliRatio)) rec.session.mediaRatio = cliRatio; else delete rec.session.mediaRatio;
+      if (cliSummary) Object.assign(rec.session, { asked: cliKept.asked, keptRules: cliKept.rules, compactNotes: cliKept.notes || undefined, notesHash: cliKept.hash || undefined });
+      else if (cliKept.hash) rec.session.notesHash = cliKept.hash; // notes written after a job
+      if (cliKept.files?.length) rec.session.notesFiles = cliKept.files;
       await rec.save();
       await flushTraceRecorders().catch(() => {});
       await srv.telemetry?.flush?.().catch(() => {});
@@ -3411,7 +3479,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   showBanner(resumed ? (resumed.title || 'Chat') : '');
 
   // Tab: / commands, and @paths in the working folder.
-  const SLASH = ['/help', '/exit', '/clear', '/steer ', '/inject ', '/reload', '/cost', '/compact', '/attach ', '/context', '/btw ', '/recap', '/insights', '/tree', '/edit ', '/retry', '/mode ', '/perm ', '/effort ', '/resume ', '/sessions', '/rewind', '/diff', '/statusline ', '/vim', '/fast', '/style ', '/update', '/offline', '/export-html', '/handoff ', '/roll ', '/flip ', '/calc ', '/palette ', '/ocr ', '/ppt ', '/doc ', '/sheet ', '/tag ', '/archive', '/unarchive', '/login', '/logout'];
+  const SLASH = ['/help', '/exit', '/clear', '/steer ', '/inject ', '/reload', '/cost', '/compact', '/attach ', '/context', '/btw ', '/recap', '/insights', '/tree', '/edit ', '/retry', '/mode ', '/perm ', '/effort ', '/resume ', '/sessions', '/rewind', '/diff', '/statusline ', '/vim', '/fast', '/style ', '/update', '/offline', '/export-html', '/handoff ', '/roll ', '/flip ', '/calc ', '/palette ', '/ratio ', '/ocr ', '/ppt ', '/doc ', '/sheet ', '/tag ', '/archive', '/unarchive', '/login', '/logout'];
   const completer = (lineNow) => {
     if (/^\/\S*$/.test(lineNow)) { const hits = SLASH.filter((c) => c.startsWith(lineNow)); return [hits.length ? hits : SLASH, lineNow]; }
     const at = /@([^\s@]*)$/.exec(lineNow);
@@ -3802,6 +3870,15 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       promptNext(); continue;
     }
     if (line === '/offline') { await cliOfflineNote(true); promptNext(); continue; }
+    if (line === '/ratio' || line.startsWith('/ratio ')) {
+      const v = line.slice(6).trim();
+      const list = RATIOS.map((r) => `  ${r.id.padEnd(5)} ${r.name} (${r.use})`).join('\n');
+      if (!v) console.log(`Picture and video shape: ${ratioInfo(cliRatio) ? `${cliRatio} (${ratioInfo(cliRatio).name})` : 'default (the AI picks the shape that fits each picture or video)'}\n${list}\nUse /ratio 16:9, /ratio portrait or /ratio default.`);
+      else if (/^(default|auto|off|none)$/i.test(v)) { cliRatio = ''; console.log('Pictures and videos: the AI picks the shape.'); }
+      else if (ratioInfo(parseRatio(v))) { cliRatio = parseRatio(v); console.log(`Pictures and videos in this chat: ${C.accent}${cliRatio}${C.reset} (${ratioInfo(cliRatio).name}).`); }
+      else console.log(`Pick one of: default, ${RATIOS.map((r) => r.id).join(', ')}`);
+      promptNext(); continue;
+    }
     if (line === '/update') {
       try {
         const r = await cliUpdateAll(workspace, (q) => (opts.yes ? Promise.resolve(true) : askConfirm(q)));

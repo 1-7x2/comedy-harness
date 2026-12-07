@@ -3099,3 +3099,32 @@
 3110	{0} de {1}
 3111	No terminó la última vez
 3112	Comedy Harness se cerró o dejó de responder antes de que esto terminara. El registro tiene los detalles.
+3113	Formato de imagen y vídeo
+3114	Se encontraron notas de chats anteriores de este proyecto
+3115	Formato de imagen y vídeo para este chat: /ratio 16:9, /ratio 9:16, /ratio default
+3116	Elige uno de estos: {0}
+3117	Imágenes y vídeos de este chat: {0}
+3118	Imágenes y vídeos: la IA elige el formato
+3119	La IA elige el formato que mejor encaja con cada imagen o vídeo
+3120	las notas de otro chat
+3121	las notas de otros chats
+3122	las notas de otros chats en busca de “{0}”
+3123	Conservado palabra por palabra al compactar
+3124	Cuadrado
+3125	Horizontal
+3126	Vertical
+3127	Clásico
+3128	Clásico vertical
+3129	Foto
+3130	Póster
+3131	Vertical para redes
+3132	Cinematográfico
+3133	iconos, logotipos, avatares, publicaciones
+3134	vídeos, banners, diapositivas, fondos de pantalla
+3135	pantallas de móvil, Reels, Shorts, TikTok, historias
+3136	fotos, tabletas, televisión antigua
+3137	retratos, tabletas en vertical
+3138	fotos de cámara, escenas amplias
+3139	pósteres, portadas de libros, Pinterest
+3140	publicaciones de Instagram y del feed
+3141	títulos de película, escenas ultrapanorámicas

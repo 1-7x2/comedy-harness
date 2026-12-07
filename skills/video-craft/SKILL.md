@@ -22,6 +22,7 @@ Before any code, write the timeline as a comment, and make the video exactly tha
 - **One main action at a time**, so the eye knows where to look. The next starts as the last one settles (overlap them by 0.1 to 0.3 s).
 - **Hold the end:** the last 1 to 2 s stay readable and calm. Nothing important ends on the last frame.
 - **Reading time:** text stays on screen at least 1 s plus 0.3 s per word, and does not move while it is read.
+- **Shape:** use the one the user picked for the chat (it is in your instructions); otherwise pass `ratio` for where it will play: 16:9 for YouTube, slides and most videos (1280×720), 9:16 for Reels, Shorts, TikTok and stories (720×1280), 1:1 or 4:5 for a feed post, 21:9 for a cinematic title. Draw from `info.width` and `info.height` (positions as fractions of them, text sized from the shorter side), never from fixed numbers like 1280, so the same scene fits every shape.
 
 ## 2. Timing and easing
 
@@ -60,9 +61,9 @@ const p = ease.out(seg(t, 0.4, 1.2)); x = lerp(-200, w / 2, p);
 
 ## 6. Text on screen
 
-- Big and short: a title of one to three words, a line under it. "Segoe UI Variable Display" or "Segoe UI", weight 700 for titles.
+- Big and short: a title of one to three words, a line under it. "Segoe UI Variable Display" or "Segoe UI", weight 700 for titles, with `system-ui, sans-serif` after them so macOS and Linux get their own.
 - **Enter:** letters or words rise 20 to 40 px while fading in, staggered 0.05 to 0.1 s. Small capitals under a title get `ctx.letterSpacing = '8px'` (set it back after).
-- **Safe margins:** keep text at least 6% from every edge.
+- **Safe margins:** keep text at least 6% from every edge. In 9:16 (phone) videos keep text and faces out of the top 10% and the bottom 20%, where the apps put their buttons and captions, and stack things top to bottom instead of side by side.
 
 ## 7. Transitions, loops and the end
 
@@ -166,4 +167,18 @@ The contact sheet runs from start to end. Ask:
 - Is anything cut off at the edges, or text too small to read at a glance?
 - Do the last two or three frames hold the ending calmly?
 
+Comedy Harness checks frames from the whole video too and lists what it found: every frame empty or one flat colour (nothing is drawn where it shows), nothing moves, or the video ends on an empty frame.
+
 Fix what is off and make it again before you tell the user it is done.
+
+## 11. Still wrong after two rounds: switch how you make it
+
+Say so in one line, then switch instead of trying the same thing a third time:
+
+| What keeps failing | Switch to |
+|---|---|
+| An `html` page whose animation does not play, starts late or is off in time | a canvas scene (`code` with `draw(ctx, t, info)`): every frame is drawn from `t`, so nothing depends on the page's own clock |
+| A canvas scene too slow (it times out) | draw the still parts once in `setup` onto a canvas of their own and copy it each frame; no `ctx.filter` or big `shadowBlur` on every frame; fewer particles; 24 fps |
+| Something that needs real depth, light or a turning object | `create_3d`, or a scene with `kind: "3d"` inside `scenes` |
+| A GIF that is too big or banded | mp4 (or webm), or a GIF that is shorter, smaller (480 px wide) and 12 to 15 fps |
+| Text that shimmers or jitters while it moves | whole-pixel positions (`Math.round`), slower easing, or hold it still while it is read |
