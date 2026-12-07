@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findExpressions, wrongArithmetic } from '../../public/calc.js';
+import { findExpressions, wrongArithmetic, solveAll } from '../../public/calc.js';
 import { exactFacts, brainFix, brainNote } from '../../public/plugins/bigbrain.js';
 import { quickMath } from '../../public/quickask.js';
 
@@ -94,6 +94,31 @@ test('the calculator finds math inside a sentence, not dates, ranges or screen s
   assert.deepEqual(said('is 1425 x 5 more than 7000?'), ['1425 × 5 = 7,125']);
   assert.deepEqual(said('what is 15% of 240 and why does it matter'), ['15% of 240 = 36']);
   assert.deepEqual(said('meeting on 2026-11-27 for 5-10 minutes, 11/27, my screen is 1920x1080, ratio 16:9'), []);
+});
+
+test('a number range is not a sum: no worked-out hint and no "Checked by" line', () => {
+  // gemma4:e4b was given "1-12 = -11" for "store months as numbers 1-12", and its reply got a wrong "Checked by" line
+  for (const q of ['store months as numbers 1-12', 'Write code that stores months as numbers 1-12.', 'pages 3-5', 'read pages 3-5', 'ages 18-25', 'ages 18-25 only', '1-12 months', '3-5 apples', 'Months: 1-12', 'months (1-12)', 'rate it on a scale of 1-10', 'a 3-5% raise', 'do 3-5 reps', 'call 555-1234', 'pages 3-5 and 7-9', 'numbers 1-12 times 2', 'pick a number 1–12', '1–12', 'what is 12–1']) {
+    assert.deepEqual(solveAll(q), [], q);
+    assert.equal(brainNote(q), '', q);
+  }
+  assert.equal(brainFix('store months as numbers 1-12', 'Done: months are stored as 1 to 12.'), 'Done: months are stored as 1 to 12.');
+  assert.deepEqual(solveAll('What is 12-1? Also store months as numbers 1-12').map((r) => `${r.input} = ${r.result}`), ['12-1 = 11']);
+});
+
+test('real subtraction is still worked out and checked, spaced or not', () => {
+  const said = (t) => solveAll(t).map((r) => `${r.input} = ${r.result}`);
+  assert.deepEqual(said('12 - 1'), ['12 - 1 = 11']);
+  assert.deepEqual(said('12 – 1'), ['12 - 1 = 11']); // " - " typed and turned into an en dash
+  for (const q of ['12-1', 'what is 12-1', 'what is 12-1?', "what's 12-1", 'what’s 12-1', '= 12-1', 'calculate 12-1', '12-1 is what?', 'what is 12-1 and why']) assert.deepEqual(said(q), ['12-1 = 11'], q);
+  assert.deepEqual(said('(5-3)*2'), ['(5-3)×2 = 4']);
+  assert.deepEqual(said('what is (5-3)*2'), ['(5-3)×2 = 4']);
+  assert.deepEqual(said('how much is 100-37'), ['100-37 = 63']);
+  assert.deepEqual(said('what is 100-37 minus 5'), ['100-37 - 5 = 58']);
+  assert.deepEqual(said('what is 10-2-3'), ['10-2-3 = 5']);
+  assert.match(brainNote('what is 12-1?'), /Worked out exactly by Comedy Harness.*12-1 = 11/);
+  assert.match(brainFix('what is 12-1?', 'It is 12.'), /Checked by Comedy Harness: 12-1 = 11\./);
+  assert.equal(brainFix('what is 12-1?', 'It is 11.'), 'It is 11.');
 });
 
 test('a reply\'s wrong sums are found; right, rounded and code ones are not', () => {

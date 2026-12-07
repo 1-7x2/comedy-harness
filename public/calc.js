@@ -457,12 +457,30 @@ export function calculate(question) {
 const PURE = /^[\s\d.,+\-*/^%!()=<>×÷−–√π²³x:]+$/i;
 const MATH_WORDS = /\b(calculate|calc|compute|evaluate|solve|simplify|convert|plus|minus|times|multiplied by|divided by|squared|cubed|square root|cube root|sqrt|factorial|percent|percentage|per cent|to the power|raised to|modulo|mod|remainder|average of|mean of|median of|sum of|product of|difference between|gcd|lcm|prime|how many .{1,24} (in|per) |tip on|% off|% of|choose)\b|[\d)]\s*[-+*/^×÷]\s*[\d(]|\d\s*%/i;
 const NOT_MATH = /```|https?:\/\/|\b\d{4}-\d{2}-\d{2}\b|\bv?\d+\.\d+\.\d+\b|\b\d{1,2}:\d{2}\b|\b\d+\s*(?:-|–|to)\s*\d+\s+(?:questions?|days?|sentences?|words?|items?|ideas?|people|minutes?|hours?|pages?|paragraphs?|examples?|things?|years?|weeks?|months?|points?|slides?|lines?|steps?|players?)\b|\b(?:give|list|write|name|make|create|generate|suggest|tell|show|recommend|draft|build|design|summari[sz]e|explain|translate|plan|roll|flip)\b[^.?!]{0,40}/i;
+// A number range is not a sum: "numbers 1-12", "pages 3-5", "ages 18-25", "1-12 months", "a scale of 1-10", or an
+// en dash, "1–12" (a range wherever it is). A hyphen with no spaces is a minus only when nothing but math is next to
+// it: "12-1", "what is 12-1", "= 12-1", "(5-3)*2", "100-37 minus 5". Ranges are written "1 to 12" before a message is
+// read as math, so they are never worked out ("store months as numbers 1-12" was given "1-12 = -11"). A run like
+// "10-2-3" or a date is left as it is.
+const RANGE = /(?<![\w.,]|\d[-–—])(\d+(?:\.\d+)?)([-–—])(\d+(?:\.\d+)?)(?![\d_]|[.,]\d|[-–—]\d)/g;
+const MATH_BEFORE = new Set(['is', 'are', 'was', 'were', 'be', 'whats', "what's", 'calculate', 'calc', 'compute', 'evaluate', 'solve', 'simplify', 'out', 'find', 'determine', 'much', 'equals', 'equal', 'plus', 'minus', 'times']);
+const MATH_AFTER = new Set(['is', 'are', 'was', 'equals', 'equal', 'plus', 'minus', 'times', 'divided', 'multiplied', 'over', 'mod', 'modulo', 'squared', 'cubed', 'and', 'then', 'please', 'pls', 'thanks', 'exactly', 'again']);
+function maskRanges(text) {
+  return String(text).replace(RANGE, (m, a, dash, b, at, s) => {
+    if (dash !== '-') return `${a} to ${b}`;
+    const before = /(\p{L}[\p{L}'’]*)[\s(:,"'“‘[]*$/u.exec(s.slice(0, at)); // the word just before it
+    const after = /^[\s)"'”’\]]*(\p{L}[\p{L}'’]+)/u.exec(s.slice(at + m.length)); // the word just after ("1-12mm" too, not "3-5x")
+    const plain = (w, math) => !!w && !math.has(w[1].toLowerCase().replace(/’/g, "'"));
+    return plain(before, MATH_BEFORE) || plain(after, MATH_AFTER) ? `${a} to ${b}` : m;
+  });
+}
 export function mathIntent(text) {
   const t = String(text || '').trim();
   if (!t || t.length > 300 || !/\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|hundred|thousand|million|half|pi)\b/i.test(t)) return 'none';
-  if (PURE.test(t) && /[\d)]\s*[-+*/^×÷−–x:%!]|√|²|³/.test(t) && !/^\s*[\d\s().+-]{7,}$/.test(t)) return 'math'; // (not a phone number)
-  if (NOT_MATH.test(t)) return 'none';
-  return MATH_WORDS.test(t) ? 'math' : 'none';
+  const m = maskRanges(t);
+  if (PURE.test(m) && /[\d)]\s*[-+*/^×÷−–x:%!]|√|²|³/.test(m) && !/^\s*[\d\s().+-]{7,}$/.test(m)) return 'math'; // (not a phone number)
+  if (NOT_MATH.test(m)) return 'none';
+  return MATH_WORDS.test(m) ? 'math' : 'none';
 }
 // Every math question in a message (it may hold more than one sentence), worked out.
 export function solveAll(text) {
@@ -471,7 +489,7 @@ export function solveAll(text) {
     if (out.length >= 4) break;
     const p = (part || '').trim();
     if (mathIntent(p) !== 'math') continue;
-    const r = calculate(p);
+    const r = calculate(maskRanges(p));
     if (r.ok) out.push({ question: p, ...r });
   }
   return out;
