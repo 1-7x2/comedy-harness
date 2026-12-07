@@ -104,6 +104,7 @@
     <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.5h2"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M6.75 5.5v13L17.25 12z"/></symbol>
 <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12"/></symbol>
+<symbol id="i-ratio" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M7 12.5v-3h3.5M17 11.5v3h-3.5"/></symbol>
 <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.75"/><path d="M4 17.5l4.5-4.5 3.5 3.5 2.5-2.5 5.5 5.5"/></symbol>
 <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17.5V6l10-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></symbol>
 <symbol id="i-film" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9h17M3.5 15h17M8 5v4M12 5v4M16 5v4M8 15v4M12 15v4M16 15v4"/></symbol>
@@ -226,8 +227,11 @@
               <div class="menu up hidden" id="attach-menu" role="menu">
                 <button class="m-item" role="menuitem" data-attach="files"><svg class="ic mi-ico"><use href="#i-clip"/></svg><span>Add files or photos</span></button>
                 <button class="m-item" role="menuitem" data-attach="folder"><svg class="ic mi-ico"><use href="#i-folder"/></svg><span>Add folder</span></button>
+                <div class="m-sep" role="separator"></div>
+                <button class="m-item" role="menuitem" data-attach="ratio" data-pop><svg class="ic mi-ico"><use href="#i-ratio"/></svg><span>Picture and video shape</span><small id="attach-ratio-val" class="notranslate">Default</small></button>
               </div>
             </div>
+            <button class="ctx-btn hidden" id="ratio-chip" type="button" data-pop title="Picture and video shape"></button>
             <input type="file" id="file-input" multiple hidden>
             <div class="model-picker">
               <button class="ctx-btn" id="model-btn" title="Model and effort"><span id="model-label">Pick a model</span> <span id="effort-label" class="muted"></span> <svg class="ic sm"><use href="#i-chev"/></svg></button>

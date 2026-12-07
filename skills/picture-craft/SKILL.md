@@ -13,7 +13,7 @@ A first try is a few flat shapes in pure colours on an empty background. A finis
 - **Subject, mood, moment:** "a round robin on a branch, warm evening, calm" beats "a bird".
 - **Composition:** where the subject sits (a third in from an edge, or centred for icons and portraits), what is behind it and in front of it, and the viewpoint (eye level; from below looks big and heroic, from above small and cute).
 - **One light:** pick its side (top left is the usual) and its colour (warm sun, cool moon). Every highlight faces it, every shadow points away from it.
-- **Canvas:** a 1024 `viewBox` (`width` 1024) gives room for detail. Wide pictures: 1600×900.
+- **Shape:** the user's pick for the chat, else `ratio` for the subject (icon 1:1, car 16:9, standing figure 9:16, poster 2:3); the viewBox is the size (`0 0 1600 900`). Wide: subject on a third; tall: stacked; square: centred.
 - **The parts as numbers:** list each main part with its centre and size before writing any SVG, and check that they touch and overlap as they should. For a sitting cat: ground line y 860; body ellipse centre (512, 650), 210 wide each side, 220 tall each side (its bottom is at 870, on the ground); head circle centre (512, 400), radius 150 (it overlaps the body by about 60); ears are triangles whose bases sit inside the head's top edge.
 
 ## 2. Palette
@@ -55,7 +55,7 @@ A first try is a few flat shapes in pure colours on an empty background. A finis
 
 ## 7. Text in a picture (posters, banners, thumbnails)
 
-- **Fonts on this PC:** "Segoe UI Variable Display", "Segoe UI", Georgia, Cambria, Consolas, Impact. Use `html` with `css` for real text layout. Nothing loads from the internet.
+- **Fonts:** "Segoe UI", Georgia, Cambria, Consolas, Impact, then `system-ui, sans-serif` (macOS, Linux). Use `html` for real text layout; nothing loads from the internet.
 - **Hierarchy:** one big title, one smaller line, nothing more. A title about 2.5 times the size of the line under it; heavy weight (700 to 900) for titles.
 - **Readable:** text on a busy area gets a dark gradient or a panel behind it. Margins of at least 6% of the width. Big titles a little tighter (`letter-spacing: -0.02em`), small capitals spaced out (`0.15em`).
 
@@ -173,8 +173,14 @@ The picture comes back to you. Look at it before you answer, and ask:
 - Anything cut off at an edge, in the wrong order (an ear in front of a face), or floating with no contact shadow?
 - Do the eyes look at the same place?
 
+The result also lists what Comedy Harness found (a missing `url(#id)`, another shape's viewBox, cut-off text, a missing font, an empty picture): fix those first.
+
 Fix the biggest problem and make it again; one or two rounds is normal. Save tries in your scratchpad (`path: "scratchpad/robin-1.png"`) and only the finished picture where the user will find it. Then tell the user in a line what you made and where it is.
 
 ## 11. Still wrong after two rounds: switch how you draw it
 
-Say so in one line, then switch. SVG gradients, blends, filters or masks that do not render (one flat colour, no glow): an `html` page with layered CSS gradients, `box-shadow` and `filter: blur()`, inline SVG only for the shape. Exact shapes, logos, line art: SVG paths. A scene that keeps breaking: build it in parts and check each.
+Say so, then switch:
+- SVG effects or text that break: `html` with CSS gradients, `box-shadow`, `filter: blur()` and real text; SVG only for exact shapes.
+- `html` that overflows or will not line up: `svg`, every position a number.
+- A real object with depth: `create_3d`. A chart: `html` with `libs: ["chart"]`.
+- A scene that keeps breaking: build it in parts and check each.

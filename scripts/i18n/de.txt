@@ -3100,3 +3100,32 @@
 3110	{0} von {1}
 3111	Letztes Mal nicht fertig geworden
 3112	Comedy Harness wurde geschlossen oder reagierte nicht mehr, bevor dies fertig war. Die Details stehen im Protokoll.
+3113	Bild- und Videoformat
+3114	Notizen aus früheren Chats in diesem Projekt gefunden
+3115	Bild- und Videoformat für diesen Chat: /ratio 16:9, /ratio 9:16, /ratio default
+3116	Wähle eines davon: {0}
+3117	Bilder und Videos in diesem Chat: {0}
+3118	Bilder und Videos: Die KI wählt das Format
+3119	Die KI wählt für jedes Bild und Video das passende Format
+3120	die Notizen eines anderen Chats
+3121	in den Notizen anderer Chats
+3122	in den Notizen anderer Chats nach „{0}“
+3123	Beim Verdichten wörtlich behalten
+3124	Quadrat
+3125	Querformat
+3126	Hochformat
+3127	Klassisch
+3128	Klassisch hoch
+3129	Foto
+3130	Poster
+3131	Social Media hoch
+3132	Kino
+3133	Icons, Logos, Avatare, Beiträge
+3134	Videos, Banner, Folien, Hintergrundbilder
+3135	Handybildschirme, Reels, Shorts, TikTok, Storys
+3136	Fotos, Tablets, altes Fernsehen
+3137	Porträts, hochkant gehaltene Tablets
+3138	Kamerafotos, weite Szenen
+3139	Poster, Buchcover, Pinterest
+3140	Instagram- und Feed-Beiträge
+3141	Filmtitel, Ultrawide-Szenen

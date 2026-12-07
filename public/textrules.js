@@ -120,31 +120,41 @@ const RECALL_INTL = /(?:kemarin|tadi|minggu lalu|waktu itu|dulu)\s+(?:kita|aku|s
 export const RECALL_HINT = new RegExp(`${RECALL_EN.source}|${RECALL_INTL.source}`, 'i');
 
 // Finds the parts of earlier chats that match what the user is referring to.
-// sessions: full session objects. Returns [{ id, title, updated, role, snippet }], best first.
+// sessions: full session objects. Returns [{ id, title, updated, workspace, role, snippet }], best first.
 // The words of a request that say what it is about (what recallChats looks for).
 export const recallTerms = (query) => keyTerms(query, RECALL_FILLER);
-export function recallChats(sessions, query, { exclude, max = 5 } = {}) {
+// Two chats are in the same project when their folders are the same (Windows writes the same folder with \ or /).
+const sameFolder = (a, b) => {
+  const norm = (p) => String(p || '').toLowerCase().replace(/\\/g, '/').replace(/\/+$/, '');
+  return !!norm(a) && norm(a) === norm(b);
+};
+// A message the compaction folded away is still searched (it has `compacted`); one hidden for another reason is not.
+const readable = (m) => !!m.content && (m.role === 'user' || m.role === 'assistant' || m.role === 'summary') && (!m.hidden || !!m.compacted);
+export function recallChats(sessions, query, { exclude, max = 5, workspace } = {}) {
   const terms = keyTerms(query, RECALL_FILLER);
   const list = sessions.filter((s) => s && s.id !== exclude && !s.subagent && !s.automation && Array.isArray(s.messages));
   const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   if (!terms.size) { // "what did we talk about last time?", "what's my previous conversation?": the latest chats, newest first
     return list.filter((s) => s.messages.some((m) => m.role === 'user')).sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, max)
       .map((s) => {
-        const asked = s.messages.filter((m) => m.role === 'user' && !m.hidden && m.content);
-        const answer = s.messages.find((m) => m.role === 'assistant' && m.content && !m.hidden)?.content;
-        return { id: s.id, title: s.title || 'Untitled', updated: s.updated || 0, role: 'user', latest: true, count: asked.length, snippet: clean(asked[0]?.content).slice(0, 300), answer: clean(answer).slice(0, 220) };
+        const asked = s.messages.filter((m) => m.role === 'user' && readable(m));
+        const answer = s.messages.find((m) => m.role === 'assistant' && readable(m))?.content;
+        return { id: s.id, title: s.title || 'Untitled', updated: s.updated || 0, workspace: s.workspace || '', role: 'user', latest: true, count: asked.length, snippet: clean(asked[0]?.content).slice(0, 300), answer: clean(answer).slice(0, 220) };
       });
   }
   const need = needed(terms.size);
   const out = [];
   for (const s of list) {
     let best = null;
+    const same = sameFolder(s.workspace, workspace);
     const titleHits = hits(terms, s.title || '');
-    for (const m of s.messages) {
-      if ((m.role !== 'user' && m.role !== 'assistant') || m.hidden || !m.content) continue;
+    // The compaction summary is a candidate too: it is what is left of the early part of a long chat.
+    const pool = s.summary ? [...s.messages, { role: 'summary', content: s.summary }] : s.messages;
+    for (const m of pool) {
+      if (!readable(m)) continue;
       const h = hits(terms, m.content);
       if (h + (titleHits && h ? 1 : 0) < need && !(titleHits >= need && h)) continue;
-      const score = h * 10 + titleHits * 4 + (m.role === 'user' ? 3 : 0);
+      const score = h * 10 + titleHits * 4 + (m.role === 'user' ? 3 : 0) + (same ? 6 : 0);
       if (!best || score > best.score) best = { score, m };
     }
     if (!best) continue;
@@ -153,7 +163,7 @@ export function recallChats(sessions, query, { exclude, max = 5 } = {}) {
     let at = -1;
     for (const t of terms) { const i = lower.indexOf(t); if (i >= 0 && (at < 0 || i < at)) at = i; }
     const start = Math.max(0, at - 160);
-    out.push({ id: s.id, title: s.title || 'Untitled', updated: s.updated || 0, role: best.m.role, score: best.score, snippet: `${start ? '…' : ''}${text.slice(start, start + 600)}${text.length > start + 600 ? '…' : ''}` });
+    out.push({ id: s.id, title: s.title || 'Untitled', updated: s.updated || 0, workspace: s.workspace || '', role: best.m.role, score: best.score, snippet: `${start ? '…' : ''}${text.slice(start, start + 600)}${text.length > start + 600 ? '…' : ''}` });
   }
   return out.sort((a, b) => b.score - a.score || b.updated - a.updated).slice(0, max).map(({ score, ...r }) => r);
 }

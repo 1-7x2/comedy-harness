@@ -209,6 +209,11 @@ textarea:focus-visible, input:focus-visible { outline: none; }
 #attach-menu .m-item { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 #attach-menu .m-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--hover); }
 #attach-menu .mi-ico { width: 18px; height: 18px; color: var(--text); }
+/* One line per item, wide enough for the longest (the menu sits in a 41 px box, so it would shrink to min-width and
+   wrap): the shape item has its value at the right end. */
+#attach-menu { width: max-content; }
+#attach-menu .m-item > span { white-space: nowrap; }
+#attach-menu .m-item > small { flex: none; padding-left: 16px; }
 .menu { position: absolute; z-index: 30; background: var(--raise); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: var(--shadow); padding: 6px; min-width: 300px; max-height: 62vh; overflow-y: auto; right: 0; top: calc(100% + 6px); animation: pop .12s ease; }
 .menu.up { top: auto; bottom: calc(100% + 8px); }
 .menu.pop { position: fixed; right: auto; min-width: 250px; max-width: 340px; z-index: 150; }
@@ -1242,6 +1247,13 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .menu .m-item { min-height: calc(round(36px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); padding-top: 0; padding-bottom: 0; } /* 45 px, 14.5px text */
 .menu.ctx .m-item { min-height: round(36.8px, var(--dp2, 2px)); }                                                                       /* 46 px, 13.5px text */
 .menu .m-item:has(.mi-text small), .menu .m-item.m-note { padding-top: 7px; padding-bottom: 7px; }                                    /* two-line items keep their padding */
+/* The picture and video shape list (+ → Picture and video shape, the chip beside +): ten two-line rows, closer together
+   than a usual menu's, so it fits above the box on the home screen of a 1080p screen at 125% without scrolling.
+   Wide enough for the Default row on one line in English. */
+.menu.pop.ratio-pop { max-width: 360px; }
+.menu.ratio-pop .m-item:has(.mi-text small) { min-height: 0; padding-top: 3.2px; padding-bottom: 3.2px; }                         /* 49 px */
+.menu.ratio-pop .mi-text b { line-height: 18.4px; }                                                                                  /* 23 px, 14.5px text */
+.menu.ratio-pop .mi-text small { font-size: 11.5px; line-height: 14.4px; }                                                         /* 18 px */
 
 /* Rows on whole screen pixels. The paddings, gaps and line heights of the always-visible areas are whole screen
    pixels at 125% (multiples of 0.8px: 14.4, 9.6, 6.4, 4.8, 3.2, 1.6px; 4, 8, 12, 16, 24px are already whole), so every

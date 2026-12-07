@@ -63,6 +63,7 @@ function update(t, { kit, ease, progress, duration }) { /* set everything from t
 - `kit.frame(object, { direction: [0.6, 0.35, 1], padding: 1.2 })` puts the camera so the object fills the picture; `kit.orbit({ target: [0, 1, 0], angle, distance, height })` circles it.
 - **Three-quarter view** (front right, a little above) shows three sides and reads as solid; straight-on looks flat. A low camera makes things heroic, a high one makes them small and cute.
 - **Product shots:** a long lens, `camera.fov = 25` and further back (`camera.updateProjectionMatrix()` after): less distortion, more premium.
+- **Shape:** use the one the user picked for the chat (it is in your instructions); otherwise pass `ratio` for the subject: a car, a row of products or a room 16:9; a standing character, a bottle or a tower 9:16 or 4:5; a 3D logo or an icon 1:1. `kit.frame` fits the object to whatever shape the frame is.
 - **Fill the frame:** the subject takes 60 to 80% of the picture's height. With text, the subject on one third and the text on the other, or the text above and behind.
 - **Depth of field** only when something is in front or behind: `kit.dof({ focus: subject, aperture: 0.002 })`.
 
@@ -130,3 +131,5 @@ function update(t, { kit, ease }) {
 - **Video:** the 9 frames read as a story; nothing passes through anything; the last frames are calm.
 - **Model:** the four views (front, side, back, top) show it whole from every side: no floating or missing parts, no black or see-through faces (an outline drawn the wrong way round: reverse it, or `side: THREE.DoubleSide`).
 - **The numbers:** meshes, triangles and lights are in the result. An error names its line: fix that line, not the whole scene.
+- **What Comedy Harness found:** a picture or video that came out empty, almost black, blown out to white or one flat colour, or a video in which nothing moves, is listed under the result. Fix that first.
+- **Still wrong after two rounds:** start again from `kit.studio()` and `kit.frame(object)` with the subject alone, check it, then add the rest back one part at a time. A flat drawing (a logo, an icon, a diagram) is better made with `create_image`.

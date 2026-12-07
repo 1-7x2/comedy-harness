@@ -2,6 +2,17 @@
 // Preview Dev-Server, Desktop Utility, Session Loop, and Plan/Agent tools.
 // Imported by both public/app.js (desktop/browser UI) and cli.js (terminal CLI) so every AI
 // gets identical schemas across both surfaces.
+import { RATIOS } from './mediaratio.js';
+
+// The shape of a picture or video (public/mediaratio.js): the model picks it from the subject when the user did not.
+const RATIO_PARAM = {
+  type: 'string', enum: RATIOS.map((r) => r.id),
+  description: 'The shape, which sets width and height for you (with only width or height given, the other follows): '
+    + '1:1 icons, logos, avatars; 16:9 something long or wide (a car, a train, a skyline, a landscape), banners, YouTube, slides; '
+    + '9:16 something tall (a standing person, a tower, a bottle), phone wallpapers, Reels, Shorts, TikTok, stories; '
+    + '4:3 or 3:4 photos and tablets; 3:2 a camera photo; 2:3 a poster or book cover; 4:5 a feed post; 21:9 a cinematic title. '
+    + 'When the user did not choose, pick the one that fits the subject, and lay it out for that shape.',
+};
 
 export const EXTRA_TOOL_DEFS = [
   // ---- GitHub tools
@@ -372,7 +383,10 @@ export const EXTRA_TOOL_DEFS = [
     description: 'Make a picture with code: an app icon or logo, a banner, an illustration, a chart or a diagram. '
       + 'svg: a whole <svg> document (best for icons and logos), or html with css: a page (layout, text, gradients; libs adds chart, mermaid, katex, gridjs). '
       + 'Saves a PNG (or jpeg, webp); icon: true saves a Windows .ico with every size plus its 256 px PNG. '
-      + 'The picture comes back to you: look at it and fix what is off before you call it done; if svg effects keep failing, switch to html. Drafts: path scratchpad/name.png. Without path it goes in media/images of the working folder. '
+      + 'ratio sets the shape (1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3, 4:5, 21:9); an svg\'s viewBox must have the same shape. '
+      + 'The picture comes back to you, with what Comedy Harness found wrong in it (broken references, cut-off text, a missing font, an empty or flat picture): look at it and fix what is off before you call it done. '
+      + 'When the same thing fails twice, switch method instead of trying it again: svg filters, masks, blur or text layout that break → html with css (layered gradients, box-shadow, filter: blur(), real text layout); an html layout that overflows or will not line up → svg with exact positions; a real object with depth and light → create_3d. '
+      + 'Drafts: path scratchpad/name.png. Without path it goes in media/images of the working folder. '
       + 'For an illustration, scene, character or poster, follow find_guide picture-craft (plan, palette, one light, layers back to front, shading, detail, a worked example): a first try is flat shapes on an empty background.',
     parameters: {
       type: 'object',
@@ -380,8 +394,9 @@ export const EXTRA_TOOL_DEFS = [
         svg: { type: 'string', description: 'A whole <svg> document (with viewBox).' },
         html: { type: 'string', description: 'A page to render (instead of svg).' },
         css: { type: 'string', description: 'Styles for html.' },
-        width: { type: 'integer', description: 'Pixels (default 1024).' },
-        height: { type: 'integer', description: 'Pixels (default: as wide as it is for svg, 1024 for html).' },
+        ratio: RATIO_PARAM,
+        width: { type: 'integer', description: 'Pixels (default: from ratio, else 1024).' },
+        height: { type: 'integer', description: 'Pixels (default: from ratio, else as wide as it is for svg, 1024 for html).' },
         scale: { type: 'number', description: 'Pixel density: 2 for a sharp @2x picture (default 1).' },
         background: { type: 'string', description: 'A CSS colour behind it (default transparent; white for jpeg).' },
         format: { type: 'string', enum: ['png', 'jpeg', 'webp'] },
@@ -431,8 +446,9 @@ export const EXTRA_TOOL_DEFS = [
       + 'code: a canvas scene, function draw(ctx, t, info) { ... } drawn for every frame at t seconds (info: width, height, frame, progress, ease.inOut/out/outBack/outBounce; Math.random is seeded; an optional async setup(info) runs first). '
       + 'Several shots: const scenes = [{ duration: 3, draw(ctx, t, info) {...} }, { duration: 2, transition: "whip", draw(...) }] (a scene with kind: "3d", setup and update is a Three.js shot, as in create_3d), with transitions between them (dissolve, wipe, iris, push, whip, zoom, cube, flip, page-curl, glitch, ink, shatter and more), const effects = [{ type: "flash", at: 2 }, { type: "grain" }], and a camera in every scene: info.rig.shake({ at: 1.2 }), rig.move([{ at: 0, zoom: 1 }, { at: 2, zoom: 1.4, rotate: 6 }]), rig.punch(), rig.follow(). '
       + 'Or html with css: a page animated with CSS animations, the Web Animations API or requestAnimationFrame. '
-      + 'sound: a create_sound spec for its soundtrack (or audio: a .wav file). mp4 (default), webm or gif. '
-      + 'You get back 9 frames to check it (with scenes: the moments that matter, labelled, and the timeline). Without path it goes in media/videos. '
+      + 'sound: a create_sound spec for its soundtrack (or audio: a .wav file). mp4 (default), webm or gif. ratio sets the shape (16:9 default, 9:16 for phones, 1:1, 4:5...): draw from info.width and info.height, never fixed numbers. '
+      + 'You get back 9 frames to check it (with scenes: the moments that matter, labelled, and the timeline), with what Comedy Harness found wrong (nothing moves, empty frames). Without path it goes in media/videos. '
+      + 'When the same thing fails twice, switch method: an html page that will not animate right → a canvas scene, where every frame is drawn from t; a canvas scene too slow or too heavy → fewer layers, no ctx.filter on every frame, or gif at a smaller size. '
       + 'Follow find_guide video-craft (beats, easing, depth, text, an ending that holds, sound on the beat, a worked example): a first try slides things in a straight line and stops dead. For shots, transitions, effects and camera moves also find_guide film-craft.',
     parameters: {
       type: 'object',
@@ -440,8 +456,9 @@ export const EXTRA_TOOL_DEFS = [
         code: { type: 'string', description: 'The canvas scene (JavaScript with a draw function).' },
         html: { type: 'string', description: 'An animated page (instead of code).' },
         css: { type: 'string', description: 'Styles for html.' },
-        width: { type: 'integer', description: 'Pixels (default 1280).' },
-        height: { type: 'integer', description: 'Pixels (default 720).' },
+        ratio: RATIO_PARAM,
+        width: { type: 'integer', description: 'Pixels (default: from ratio, else 1280).' },
+        height: { type: 'integer', description: 'Pixels (default: from ratio, else 720).' },
         fps: { type: 'integer', description: 'Frames per second (default 30; 15 for gif).' },
         duration: { type: 'number', description: 'Seconds (default 5, at most 120). With scenes the video is as long as they add up to.' },
         check_at: { type: 'array', items: { type: 'number' }, description: 'Moments (seconds) the contact sheet must show, to check them.' },
@@ -471,8 +488,9 @@ export const EXTRA_TOOL_DEFS = [
       properties: {
         code: { type: 'string', description: 'The scene: JavaScript with async function setup(info) and, to move, function update(t, info).' },
         format: { type: 'string', enum: ['png', 'jpeg', 'webp', 'mp4', 'webm', 'gif', 'glb', 'stl', 'obj'], description: 'png (default), or mp4 when there is a duration.' },
-        width: { type: 'integer', description: 'Pixels (default 1024 for a picture, 1280 for a video).' },
-        height: { type: 'integer', description: 'Pixels (default 1024 for a picture, 720 for a video).' },
+        ratio: { ...RATIO_PARAM, description: `A picture or video: ${RATIO_PARAM.description} A model file has no frame.` },
+        width: { type: 'integer', description: 'Pixels (default: from ratio, else 1024 for a picture, 1280 for a video).' },
+        height: { type: 'integer', description: 'Pixels (default: from ratio, else 1024 for a picture, 720 for a video).' },
         duration: { type: 'number', description: 'A video: seconds (default 5, at most 120). With scenes the video is as long as they add up to.' },
         check_at: { type: 'array', items: { type: 'number' }, description: 'A video: moments (seconds) the contact sheet must show, to check them.' },
         fps: { type: 'integer', description: 'A video: frames per second (default 30; 15 for gif).' },

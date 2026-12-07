@@ -3097,3 +3097,32 @@
 3110	{0} dari {1}
 3111	Tidak selesai terakhir kali
 3112	Comedy Harness tertutup atau berhenti merespons sebelum ini selesai. Detailnya ada di log.
+3113	Bentuk gambar dan video
+3114	Menemukan catatan dari obrolan sebelumnya di proyek ini
+3115	Bentuk gambar dan video untuk obrolan ini: /ratio 16:9, /ratio 9:16, /ratio default
+3116	Pilih salah satu: {0}
+3117	Gambar dan video di obrolan ini: {0}
+3118	Gambar dan video: AI memilih bentuknya
+3119	AI memilih bentuk yang pas untuk tiap gambar atau video
+3120	catatan obrolan lain
+3121	catatan obrolan lain
+3122	catatan obrolan lain untuk “{0}”
+3123	Disimpan apa adanya saat dipadatkan
+3124	Persegi
+3125	Lanskap
+3126	Potret
+3127	Klasik
+3128	Klasik potret
+3129	Foto
+3130	Poster
+3131	Potret media sosial
+3132	Sinematik
+3133	ikon, logo, avatar, postingan
+3134	video, banner, slide, wallpaper
+3135	layar ponsel, Reels, Shorts, TikTok, story
+3136	foto, tablet, TV lama
+3137	potret, tablet yang dipegang tegak
+3138	foto kamera, pemandangan lebar
+3139	poster, sampul buku, Pinterest
+3140	postingan Instagram dan feed
+3141	judul film, adegan ultrawide
