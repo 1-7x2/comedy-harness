@@ -219,6 +219,17 @@ test('PowerPoint themes are dark-only and removed light theme requests fall back
   assert.equal(pickTheme('', 'kids birthday party').dark, true);
   assert.equal(pickTheme('', 'corporate boardroom proposal').dark, true);
   assert.equal(pickTheme('', 'artisan cheese recipe').dark, true);
+  // Whole-word hints must not match inside longer words, while standalone words and stem prefixes still match.
+  assert.equal(pickTheme('', 'seasonal recap').id, 'comedy_noir');
+  assert.equal(pickTheme('', 'paid invoice').id, 'comedy_noir');
+  assert.equal(pickTheme('', 'rapid growth').id, 'comedy_noir');
+  assert.equal(pickTheme('', 'gitless workflow').id, 'comedy_noir');
+  assert.equal(pickTheme('', 'deep sea currents').id, 'ocean');
+  assert.equal(pickTheme('', 'ai agent roadmap').id, 'amethyst');
+  assert.equal(pickTheme('', 'rest api and git').id, 'terminal');
+  assert.equal(pickTheme('', 'financial results').id, 'midnight');
+  assert.equal(pickTheme('', 'sustainable agriculture').id, 'evergreen');
+  assert.equal(pickTheme('', 'artisan bakery').id, 'ember');
 });
 
 test('Excel ships 5 templates including Technical Guide green (#15803D) with well-formed banner and accounting sheets', () => {
