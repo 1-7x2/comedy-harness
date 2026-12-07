@@ -204,6 +204,8 @@
 
       <footer id="composer-wrap">
         <div id="slash-menu" class="menu slash hidden"></div>
+        <!-- While something downloads, unpacks or installs, and after one that failed or didn't finish (public/downloads.js). -->
+        <div class="dl-bar hidden" id="downloads-bar" role="status" aria-live="polite" aria-label="Downloads"></div>
         <!-- Only while there's no internet or no Wi-Fi (public/offline.js). -->
         <div class="offline-note hidden" id="offline-note" role="status"><span class="off-dot" aria-hidden="true"></span><span class="off-text">You’re offline. Some things won’t work until you’re back online.</span><button class="off-more" id="offline-more" type="button">What won’t work</button><button class="icon-btn off-x" id="offline-x" type="button" title="Hide until the next time" aria-label="Hide until the next time"><svg class="ic"><use href="#i-x"/></svg></button></div>
         <div class="composer">

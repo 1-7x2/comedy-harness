@@ -3086,3 +3086,16 @@
 3097	Onde eles rodam
 3098	Baixado só para um servidor de linguagem acima que precise dele, quando este PC não tem um.
 3099	Não é necessário
+3100	Baixando
+3101	Verificando
+3102	Descompactando
+3103	Atualizando
+3104	Plugin
+3105	Atualização do app
+3106	Conexão com o IDE
+3107	Downloads
+3108	Ocultar
+3109	Mostrar menos
+3110	{0} de {1}
+3111	Não terminou da última vez
+3112	O Comedy Harness fechou ou parou de responder antes de isto terminar. O registro tem os detalhes.

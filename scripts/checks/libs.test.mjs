@@ -156,7 +156,7 @@ test('the server: check commands by project kind, ripgrep, recall through the in
     assert.deepEqual(at.files, ['lib/inv.js']);
     // support bundle
     const sb = await post('/api/support/bundle', {});
-    assert.ok(fs.existsSync(sb.file)); assert.deepEqual(sb.parts, ['README.txt', 'about.json', 'settings.json', 'logs/crash.log', 'logs/errors.log', 'logs/approvals.jsonl']);
+    assert.ok(fs.existsSync(sb.file)); assert.deepEqual(sb.parts, ['README.txt', 'about.json', 'settings.json', 'logs/crash.log', 'logs/errors.log', 'logs/downloads.log', 'logs/stalls.log', 'logs/workfolders.log', 'logs/approvals.jsonl']);
     const d = path.join(tmp, 'sb'); unzipTo(fs.readFileSync(sb.file), d);
     assert.ok(!fs.readFileSync(path.join(d, 'about.json'), 'utf8').includes(os.userInfo().username + path.sep) || !fs.readFileSync(path.join(d, 'about.json'), 'utf8').includes(os.homedir()));
   } finally { child.kill(); }

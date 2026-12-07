@@ -3087,3 +3087,16 @@
 3097	Ce sur quoi ils tournent
 3098	Téléchargé uniquement pour un serveur de langage ci-dessus qui en a besoin, quand ce PC n’en a pas.
 3099	Pas nécessaire
+3100	Téléchargement
+3101	Vérification
+3102	Décompression
+3103	Mise à jour
+3104	Plugin
+3105	Mise à jour de l’app
+3106	Connexion à l’IDE
+3107	Téléchargements
+3108	Masquer
+3109	Afficher moins
+3110	{0} sur {1}
+3111	Pas terminé la dernière fois
+3112	Comedy Harness s’est fermé ou ne répondait plus avant la fin. Le journal donne les détails.
