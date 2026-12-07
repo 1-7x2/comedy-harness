@@ -1553,8 +1553,12 @@ async function refreshUpdateButton(force = false) {
   }
 }
 async function startSelfUpdate() {
-  const st = updateInfo;
-  if (!st) return;
+  if (!updateInfo) return;
+  // Ask again now: main may have moved, or the folder's changes were committed since the button last checked.
+  const now = await api('/api/self-update?force=1').catch(() => null);
+  if (now && now.state !== 'available') { refreshUpdateButton(); toast(now.state === 'current' ? T('Already up to date.') : T('No update is ready: every check on GitHub’s main branch must be green first.')); return; }
+  const st = now || updateInfo;
+  updateInfo = st;
   if (st.mode === 'release' && st.plan) {
     const a = st.plan.asset || {};
     const mb = a.size ? (a.size / 1048576).toFixed(1) : '?';
@@ -1573,7 +1577,8 @@ async function startSelfUpdate() {
     const why = st.blocker === 'not-main' ? T('The source folder is on the branch “{0}”. Switch it to main first, then update.', st.local?.sourceBranch || st.local?.branch || '')
       : st.blocker === 'dirty' ? T('The source folder has changes that aren’t committed. Commit or stash them first, then update.')
         : T('This copy has no source folder with Git next to it, so it can’t update itself. Get the newest version from GitHub.');
-    await confirmDialog(T('Update Comedy Harness'), why, T('OK'), T('Close'));
+    const files = st.blocker === 'dirty' ? (st.blockerFiles || []).filter((f) => f !== '?') : [];
+    await confirmDialog(T('Update Comedy Harness'), files.length ? `${why} ${T('Files: {0}', files.slice(0, 6).join(', ') + (files.length > 6 ? ', …' : ''))}` : why, T('OK'), null);
     return;
   }
   const n = st.remote?.behind || 1;
@@ -2781,7 +2786,7 @@ function toolCard(s, tc) {
     if (res) return `<div class="ask-card"><b>${ic('help', 'inl')} <span class="notranslate">${mdi(a.question || '')}</span></b><div class="muted" style="margin-top:6px">You answered: ${esc(res.content)}</div></div>`;
     return `<div class="ask-card" data-tc="${esc(tc.id)}"><b>${ic('help', 'inl')} <span class="notranslate">${mdi(a.question || '')}</span></b>
       <div class="opts">${opts.map((o) => `<button class="btn small" data-answer="${esc(String(o))}">${esc(String(o))}</button>`).join('')}</div>
-      ${pending ? '<div style="display:flex;gap:6px;margin-top:8px"><input class="ask-input" type="text" placeholder="Type an answer…" style="flex:1;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg)"><button class="btn small primary" data-answer-input>Answer</button></div>' : ''}</div>`;
+      ${pending ? '<div style="display:flex;gap:var(--gap-6);margin-top:8px"><input class="ask-input" type="text" placeholder="Type an answer…" style="flex:1;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg)"><button class="btn small primary" data-answer-input>Answer</button></div>' : ''}</div>`;
   }
   if (tc.name === 'remember') {
     return `<div class="muted" style="font-size:13px;margin:6px 0">${ic('bookmark', 'inl')} ${res?.ok === false ? 'Could not save a memory' : `Remembered: ${mdi(String(a.text || '').slice(0, 160))}`}</div>`;
@@ -7899,7 +7904,8 @@ function closeModal() { $('#modal-backdrop').classList.add('hidden'); $('#modal'
 // (Every confirm's main button is the accent one, deletes included: the old "danger" switch drew the same either way.)
 function confirmDialog(title, body, okText = 'OK', noText = 'Cancel') {
   return new Promise((resolve) => {
-    openModal(`<h2>${esc(title)}</h2><p class="sub">${esc(body)}</p><div class="modal-actions"><button class="btn" data-x="no">${esc(noText)}</button><button class="btn primary" data-x="yes">${esc(okText)}</button></div>`, (el) => {
+    // noText null: a notice with only the one button
+    openModal(`<h2>${esc(title)}</h2><p class="sub">${esc(body)}</p><div class="modal-actions">${noText == null ? '' : `<button class="btn" data-x="no">${esc(noText)}</button>`}<button class="btn primary" data-x="yes">${esc(okText)}</button></div>`, (el) => {
       for (const b of $$('[data-x]', el)) b.onclick = () => { closeModal(); resolve(b.dataset.x === 'yes'); };
     });
     $('#modal-backdrop').onclick = (e) => { if (e.target.id === 'modal-backdrop') { closeModal(); resolve(false); } };
@@ -8893,7 +8899,7 @@ function openPermMenu(anchor) {
   let curNet = eff.internetAccess || 'on';
   el.innerHTML = `
     <div class="perm-pop-head">
-      <span style="display:inline-flex;align-items:center;gap:6px">${ic('shield')} Permissions &amp; Safety</span>
+      <span class="pph-title">${ic('shield')} Permissions &amp; Safety</span>
       <span class="cust-badge">${proj ? `Project: ${esc(proj.name)}` : 'Global / Chat'}</span>
     </div>
     <div class="perm-presets">

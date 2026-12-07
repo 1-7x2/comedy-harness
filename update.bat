@@ -137,6 +137,13 @@ if /i not "%BRANCH%"=="main" (
   echo This folder is on the branch "%BRANCH%", not main. Switch with: git switch main
   exit /b 1
 )
+rem package-lock.json changes come from this script's own "npm update" step on an earlier run, and npm writes the
+rem file again right after the pull. Put the committed copy back so it never stops the pull.
+git diff --quiet HEAD -- package-lock.json 2>nul
+if errorlevel 1 (
+  echo       Putting back the committed package-lock.json first. npm writes it again below.
+  git checkout HEAD -- package-lock.json
+)
 git pull --ff-only origin main
 if errorlevel 1 (
   echo Could not get main from GitHub. Uncommitted changes or a local commit can block it: see the messages above.

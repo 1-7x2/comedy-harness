@@ -3055,3 +3055,4 @@
 3068	Webhook dan aplikasi chat
 3069	Layanan dan aplikasi pesan di internet tidak bisa menjangkau Comedy Harness. Yang ada di PC ini atau jaringan lokalmu tetap bisa.
 3070	Model di PC ini (Ollama, LM Studio, llama.cpp, vLLM)
+3071	File: {0}

@@ -7,7 +7,7 @@
 const enc = encodeURIComponent;
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,80}$/;
 const ic = (n, size = 0) => `<svg class="ic${size ? '' : ' sm'}"${size ? ` style="width:${size}px;height:${size}px"` : ''} aria-hidden="true"><use href="#i-${n}"/></svg>`;
-const btnCss = 'display:inline-flex;align-items:center;gap:6px';
+const btnCss = 'display:inline-flex;align-items:center;gap:var(--gap-6)';
 const baseName = (p) => String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || '';
 const errHtml = (esc, msg) => `<div class="err" style="margin:6px 0;font-size:12.5px">${esc(msg)}</div>`;
 // The view stays put across the confirm dialogs that take the modal's place.
@@ -113,7 +113,7 @@ function cardHtml(ctx, e) {
     <p class="mono notranslate">${esc(where || '—')}</p>
     ${more ? `<p class="mono notranslate env-more-folders">${(e.folders || []).map((f) => `+ ${esc(f)}`).join('<br>')}</p>` : ''}
     <p>${facts.map(esc).join(' · ')}</p>
-    ${test ? `<p class="env-test" style="display:flex;gap:5px;align-items:flex-start;color:${test.ok ? 'var(--ok)' : 'var(--bad)'}">${ic(test.ok ? 'circle-check' : 'alert', 13)}<span class="notranslate" style="overflow-wrap:anywhere">${esc(test.message || '')}</span></p>` : ''}
+    ${test ? `<p class="env-test" style="display:flex;gap:var(--gap-5);align-items:flex-start;color:${test.ok ? 'var(--ok)' : 'var(--bad)'}">${ic(test.ok ? 'circle-check' : 'alert', 13)}<span class="notranslate" style="overflow-wrap:anywhere">${esc(test.message || '')}</span></p>` : ''}
     ${out ? `<pre class="task-log env-output notranslate" style="margin:0">${esc(out)}</pre>` : ''}
     <div class="aux-actions">
       ${ctx.applyEnvironment ? `<button type="button" class="aux-mini primary" data-ea="use">${esc(T('Use here'))}</button>` : ''}
@@ -194,12 +194,12 @@ async function fillDiscover(ctx, el, force = false) {
   const added = `<span class="cust-badge">${esc(T('Added'))}</span>`;
   const row = (inner, action) => `<div class="aux-card env-disc" style="flex-direction:row;align-items:center;gap:8px;padding:7px 10px">${inner}${action}</div>`;
   const wslNote = /not installed/i.test(wsl.error || '') ? T('WSL is not installed on this PC.') : /no wsl distributions/i.test(wsl.error || '') ? T('No WSL distributions are installed.') : (wsl.error || T('WSL is not available.'));
-  box.innerHTML = `<div style="display:flex;flex-direction:column;gap:5px">
-    <div class="muted" style="font-size:12px;display:flex;align-items:center;gap:6px;margin-top:2px">${ic('terminal')}${esc(T('SSH hosts in ~/.ssh/config'))}</div>
-    ${hosts.length ? hosts.map((h, i) => row(`<div style="flex:1;min-width:0"><span class="mono notranslate" style="font-size:12.5px">${esc(h.alias)}</span><div class="muted mono notranslate" style="font-size:11.5px;overflow-wrap:anywhere">${esc(`${h.user ? `${h.user}@` : ''}${h.hostName || h.alias}${h.port && h.port !== 22 ? `:${h.port}` : ''}`)}</div></div>`, hasSsh(h) ? added : `<button type="button" class="aux-mini" data-ssh="${i}" style="gap:5px">${ic('plus')}${esc(T('Add SSH environment'))}</button>`)).join('') : `<div class="muted" style="font-size:12px">${esc(T('No host aliases found in ~/.ssh/config.'))}</div>`}
-    <div class="muted" style="font-size:12px;display:flex;align-items:center;gap:6px;margin-top:8px">${ic('laptop')}${esc(T('WSL distributions'))}</div>
-    ${wsl.available && distros.length ? distros.map((x, i) => row(`<div style="flex:1;min-width:0"><span class="mono notranslate" style="font-size:12.5px">${esc(x.name)}</span>${x.isDefault ? ` <span class="cust-badge">${esc(T('default'))}</span>` : ''}<div class="muted" style="font-size:11.5px"><span class="notranslate">${esc(String(x.state || ''))}</span> · ${esc(T('WSL {0}', x.version))}</div></div>`, hasWsl(x) ? added : `<button type="button" class="aux-mini" data-wsl="${i}" style="gap:5px">${ic('plus')}${esc(T('Add WSL environment'))}</button>`)).join('') : `<div class="muted" style="font-size:12px">${esc(wslNote)}</div>`}
-    <div class="aux-actions"><button type="button" class="aux-mini" data-dv="rescan" style="gap:5px">${ic('refresh')}${esc(T('Scan again'))}</button></div></div>`;
+  box.innerHTML = `<div style="display:flex;flex-direction:column;gap:var(--gap-5)">
+    <div class="muted" style="font-size:12px;display:flex;align-items:center;gap:var(--gap-6);margin-top:2px">${ic('terminal')}${esc(T('SSH hosts in ~/.ssh/config'))}</div>
+    ${hosts.length ? hosts.map((h, i) => row(`<div style="flex:1;min-width:0"><span class="mono notranslate" style="font-size:12.5px">${esc(h.alias)}</span><div class="muted mono notranslate" style="font-size:11.5px;overflow-wrap:anywhere">${esc(`${h.user ? `${h.user}@` : ''}${h.hostName || h.alias}${h.port && h.port !== 22 ? `:${h.port}` : ''}`)}</div></div>`, hasSsh(h) ? added : `<button type="button" class="aux-mini" data-ssh="${i}" style="gap:var(--gap-5)">${ic('plus')}${esc(T('Add SSH environment'))}</button>`)).join('') : `<div class="muted" style="font-size:12px">${esc(T('No host aliases found in ~/.ssh/config.'))}</div>`}
+    <div class="muted" style="font-size:12px;display:flex;align-items:center;gap:var(--gap-6);margin-top:8px">${ic('laptop')}${esc(T('WSL distributions'))}</div>
+    ${wsl.available && distros.length ? distros.map((x, i) => row(`<div style="flex:1;min-width:0"><span class="mono notranslate" style="font-size:12.5px">${esc(x.name)}</span>${x.isDefault ? ` <span class="cust-badge">${esc(T('default'))}</span>` : ''}<div class="muted" style="font-size:11.5px"><span class="notranslate">${esc(String(x.state || ''))}</span> · ${esc(T('WSL {0}', x.version))}</div></div>`, hasWsl(x) ? added : `<button type="button" class="aux-mini" data-wsl="${i}" style="gap:var(--gap-5)">${ic('plus')}${esc(T('Add WSL environment'))}</button>`)).join('') : `<div class="muted" style="font-size:12px">${esc(wslNote)}</div>`}
+    <div class="aux-actions"><button type="button" class="aux-mini" data-dv="rescan" style="gap:var(--gap-5)">${ic('refresh')}${esc(T('Scan again'))}</button></div></div>`;
   const add = async (body, name) => {
     const r = await ctx.api('/api/environments', { method: 'POST', body: JSON.stringify(body) }).catch((err) => ({ error: err.message }));
     if (r.error) { ctx.toast(r.error, true); return; }
@@ -239,7 +239,7 @@ function envEdit(ctx) {
   const select = (id, label, items, value) => `<div class="field"><label for="${id}">${esc(label)}</label><select id="${id}">${items.map(([v, l]) => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
   const typeFields = () => {
     if (d.type === 'local' || d.type === 'worktree') {
-      const pathField = `<div class="field"><label for="ee-path">${esc(T('Path'))}</label><div style="display:flex;gap:6px;align-items:center"><input type="text" id="ee-path" class="mono notranslate" style="flex:1;min-width:0" value="${esc(d.localPath)}" placeholder="C:\\projects\\app" spellcheck="false" autocomplete="off"><button type="button" class="btn small" data-ee="browse" style="flex:none">${esc(T('Browse…'))}</button></div></div>`;
+      const pathField = `<div class="field"><label for="ee-path">${esc(T('Path'))}</label><div style="display:flex;gap:var(--gap-6);align-items:center"><input type="text" id="ee-path" class="mono notranslate" style="flex:1;min-width:0" value="${esc(d.localPath)}" placeholder="C:\\projects\\app" spellcheck="false" autocomplete="off"><button type="button" class="btn small" data-ee="browse" style="flex:none">${esc(T('Browse…'))}</button></div></div>`;
       // More folders, like Claude's "Add folder": the AI can work in these too.
       const foldersField = `<div class="field"><label>${esc(T('More folders'))}</label><div class="ee-folders">${d.folders.map((f, i) => `<div class="ee-folder"><span class="mono notranslate">${esc(f)}</span><button type="button" class="icon-btn" data-ee-rm="${i}" title="${esc(T('Remove'))}" aria-label="${esc(T('Remove'))}">${ic('x', 13)}</button></div>`).join('')}</div><button type="button" class="btn small" data-ee="add-folder" style="${btnCss}">${ic('plus')}${esc(T('Add folder'))}</button><div class="help">${esc(T('The AI can read and work in these as well as the main folder. Chats that use this environment get them.'))}</div></div>`;
       if (d.type === 'local') return pathField + foldersField;
@@ -350,7 +350,7 @@ function envEdit(ctx) {
       const r = await ctx.api('/api/environments/_draft/test', { method: 'POST', body: JSON.stringify(body) }).catch((err) => ({ ok: false, message: err.message }));
       tb.disabled = false;
       if (!box.isConnected) return;
-      box.innerHTML = `<span style="display:inline-flex;gap:6px;align-items:flex-start;color:${r.ok ? 'var(--ok)' : 'var(--bad)'}">${ic(r.ok ? 'circle-check' : 'alert', 14)}<span class="notranslate" style="overflow-wrap:anywhere">${esc(r.message || r.error || '')}</span></span>`;
+      box.innerHTML = `<span style="display:inline-flex;gap:var(--gap-6);align-items:flex-start;color:${r.ok ? 'var(--ok)' : 'var(--bad)'}">${ic(r.ok ? 'circle-check' : 'alert', 14)}<span class="notranslate" style="overflow-wrap:anywhere">${esc(r.message || r.error || '')}</span></span>`;
     };
     el.querySelector('[data-ee=save]').onclick = async () => {
       const body = build(); if (!body) return;
@@ -379,11 +379,11 @@ export async function openDoctorModal(ctx) {
   const row = (c) => {
     const [label, icon, color] = STATUS[c.status] || STATUS.info;
     const [name, translatable] = NAMES[c.id] || [c.name || c.id, false];
-    return `<div class="aux-card doctor-row doctor-${esc(c.status || 'info')}" style="flex-direction:row;align-items:flex-start;gap:10px;padding:9px 12px">
+    return `<div class="aux-card doctor-row doctor-${esc(c.status || 'info')}" style="flex-direction:row;align-items:flex-start;gap:var(--gap-10);padding:9px 12px">
       <span class="doctor-icon" style="display:inline-flex;margin-top:2px;${color}">${ic(icon, 16)}</span>
-      <div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><b class="${translatable ? '' : 'notranslate'}" style="font-size:13px">${esc(name)}</b><span class="cust-badge doctor-badge"${c.status === 'warn' ? ' style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 45%, var(--line-2))"' : ''}>${esc(label)}</span></div>
+      <div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:var(--gap-7);flex-wrap:wrap"><b class="${translatable ? '' : 'notranslate'}" style="font-size:13px">${esc(name)}</b><span class="cust-badge doctor-badge"${c.status === 'warn' ? ' style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 45%, var(--line-2))"' : ''}>${esc(label)}</span></div>
       ${c.detail ? `<div class="notranslate" style="font-size:12.5px;color:var(--muted);overflow-wrap:anywhere">${esc(c.detail)}</div>` : ''}
-      ${c.fix ? `<div class="doctor-fix" style="font-size:12.5px;margin-top:3px;display:flex;gap:5px;align-items:flex-start">${ic('arrow-right', 13)}<span>${fixHtml(c.fix)}</span></div>` : ''}
+      ${c.fix ? `<div class="doctor-fix" style="font-size:12.5px;margin-top:3px;display:flex;gap:var(--gap-5);align-items:flex-start">${ic('arrow-right', 13)}<span>${fixHtml(c.fix)}</span></div>` : ''}
       ${c.id === 'github' && c.status !== 'ok' && ctx.openGhSetup ? `<div style="margin-top:6px"><button type="button" class="aux-mini primary" data-dr="ghsetup">${esc(T('GitHub CLI setup guide…'))}</button></div>` : ''}</div></div>`;
   };
   const summary = () => {
@@ -408,7 +408,7 @@ export async function openDoctorModal(ctx) {
   const render = () => {
     const list = !report ? `<div class="aux-empty">${esc(T('Checking your setup…'))}</div>`
       : report.error ? errHtml(esc, report.error)
-        : `<div style="display:flex;flex-direction:column;gap:6px">${(report.checks || []).map(row).join('')}</div>`;
+        : `<div style="display:flex;flex-direction:column;gap:var(--gap-6)">${(report.checks || []).map(row).join('')}</div>`;
     ctx.openModal(`<h2>${esc(T('Setup check'))}</h2>
       <p class="sub">${summary() || esc(T('Node.js, Git, GitHub, models, remote machines and add-ons: what is ready, and what to fix.'))}</p>
       ${list}
