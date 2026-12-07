@@ -14,7 +14,7 @@ import { runSpecs, reportText as e2eReport, listSpecs } from './lib/e2e.js';
 import { systemNode } from './lib/lsp.js';
 import { rtkStatus } from './lib/rtk.js';
 import { codegraphStatus, codegraphIndex } from './lib/codegraph.js';
-import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS } from './public/extra-tools.js';
+import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, mediaGenCaps, applyMediaGenDef } from './public/extra-tools.js';
 import { runDoctor, writeClipboard } from './lib/desktoptools.js';
 import { studioSlashParse, runStudioSlash, studioPendingAnswer, OFFICE_KINDS } from './lib/clistudio.js';
 import { probeGhCli, ghSetupRequiredError } from './lib/github.js';
@@ -533,9 +533,24 @@ const cliHooks = async (...a) => {
 // a notification): the same events, with the same fields, as the app fires (public/app.js runHooksFor).
 let cliHookCtx = { sessionId: 'cli', workspace: '' };
 const cliHookBg = (event, input = {}) => cliHooks(event, { session_id: cliHookCtx.sessionId, ...input }, cliHookCtx.workspace).catch(() => null);
+const cliMediaGenOnline = (ws) => {
+  if (CLI_PROFILE === 'restricted') return false;
+  if (srv.netWatch?.last?.online === false) return false;
+  if (srv.settings.permissions?.internetAccess === 'off') return false;
+  if (ws) {
+    const normWs = path.resolve(ws).toLowerCase();
+    const proj = (srv.settings.projects || []).find((p) => p?.path && normWs.startsWith(path.resolve(p.path).toLowerCase()));
+    if (proj?.permissions?.internetAccess === 'off') return false;
+  }
+  return true;
+};
+const cliMediaGenCaps = (ws) => mediaGenCaps(srv.settings, { online: cliMediaGenOnline(ws) });
 const cliModeTools = (mode, ws, { helper = false } = {}) => {
   const custom = modeFor(ws, mode); // a custom mode's tools allow-list (lib/modes.js); built-in modes: null
-  const usable = profileTools(CLI_TOOL_DEFS).filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)));
+  const caps = cliMediaGenCaps(ws);
+  const usable = profileTools(CLI_TOOL_DEFS)
+    .filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)))
+    .map((t) => applyMediaGenDef(t.name, t, caps));
   return mode === 'chat' ? usable.filter((t) => ['web_search', 'web_fetch', 'web_interact', 'search_chats', 'remember', 'roll_dice', 'flip_coin', 'calculate'].includes(t.name))
     : mode === 'plan' ? usable.filter((t) => CLI_READ_ONLY.has(t.name) || t.name === 'web_interact' || (t.name.startsWith('rea_') && !CLI_REA_RISKY.has(t.name)) || CLI_MCP.get(t.name)?.readOnly || CLI_EXT_TOOLS.get(t.name)?.readOnly)
       : usable;
@@ -1673,7 +1688,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   const created = []; // files the agent made new this turn
   const ship = { asked: false, packaged: false, built: false, wrote: false, folder: null, ran: false, failed: false, toldRun: false, toldFix: false, denied: false };
   const turn = { ...turnFlags(typed), created: [], chat: ckChat === undefined ? rec?.id : ckChat, id: turnId }; // what the user's own words allow (public/integrity.js); the server remembers what this run created; chat + id: file checkpoints
-  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: [scratchHere], ...extra });
+  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: [scratchHere], online: cliMediaGenOnline(workspace), ...extra });
   const scratchHere = srv.scratchDirFor(rec?.id || 'cli'); // this chat's scratchpad (public/scratchpad.js)
   let finished = false;
   const repeats = {};
@@ -2078,7 +2093,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       let printed = false;
       let atLineStart = true;
       const rail = isColorEnabled() ? `  ${C.rule}\u2502${C.reset} ${C.dim}` : '';
-      const onChunk = tc.name === 'run_command' || tc.name === 'manage_mcp' ? (t) => { // manage_mcp prints the OAuth sign-in link while it waits
+      const onChunk = tc.name === 'run_command' || tc.name === 'manage_mcp' || tc.name === 'create_video' ? (t) => { // manage_mcp: OAuth link; create_video: progress
         if (!printed) { printed = true; }
         if (!isColorEnabled()) { process.stdout.write(t); return; }
         const s = String(t);

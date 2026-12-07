@@ -83,6 +83,7 @@ import { parseSkill, doctorSkills, expandSkillShell } from './lib/skills.js';
 import { createPlugins, fetchSource, sourceKind, readMarketplace, bundleServer, readBundle, fillPluginVars } from './lib/plugins.js';
 import { configureCheckpoints, beforeChange, afterChange, listCheckpoints, restore as restoreCheckpoint, dropCheckpoints, recordShellChanges, beforeContent } from './lib/checkpoints.js';
 import { mediaTools, MEDIA_TOOLS, MEDIA_MIME } from './lib/media/index.js';
+import { MEDIA_GEN_KEY_ID, normalizeMediaGen } from './public/extra-tools.js';
 import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js';
 import { rtkStatus, rtkGain, rtkRewrite } from './lib/rtk.js';
 import { findCodegraph, codegraphIndexRoot, codegraphStatus, codegraphIndex, codegraphRemove } from './lib/codegraph.js';
@@ -273,6 +274,7 @@ const DEFAULT_SETTINGS = {
   gitlabUseCli: true,            // use GitLab CLI (`glab`) when present, else REST with Settings token / env
   forges: [],                    // custom self-hosted forge hosts: [{ host, kind: 'github'|'gitlab'|'gitea', baseUrl }]
   webhooks: { enabled: false, host: '127.0.0.1', port: 7789, rules: [] }, // optional separate inbound webhook listener (off by default)
+  mediaGen: normalizeMediaGen(), // optional AI image/video providers (lib/media/aigen.js); off by default
   obsidianVault: '',             // the Obsidian vault folder notes go to (a project can have its own: project.vault)
   customizations: {
     disabledSkills: [],
@@ -387,6 +389,7 @@ function loadSettings() {
     port: Number.isInteger(Number(s.webhooks?.port)) ? Number(s.webhooks.port) : 7789,
     rules: Array.isArray(s.webhooks?.rules) ? [...s.webhooks.rules] : [],
   };
+  s.mediaGen = normalizeMediaGen(s.mediaGen);
   s.skills = [...(s.skills || [])];
   let changed = false;
   // 2026-12-07: these features from roadmap round 1 became on by default. Installs that saved them while they were
@@ -4263,6 +4266,28 @@ Object.assign(tools, mediaTools({
   before: (ctx, file) => beforeChange(ctx, file), // a copy of what was there, for rewind
   after: async (ctx, file, created) => { await afterChange(ctx, file); if (created) markCreated(ctx?.sessionId, file); },
   register: registerMedia,
+  mediaGen: {
+    getSettings: () => settings,
+    resolveTarget: (provider) => {
+      const keyId = MEDIA_GEN_KEY_ID[provider];
+      if (!keyId) return { error: `Unknown media generation provider "${provider}".` };
+      const t = cloudTarget(keyId);
+      if (t.error) return { error: t.error };
+      return {
+        provider,
+        keyId,
+        key: t.key,
+        base: provider === 'gemini' ? t.base.replace(/\/openai\/?$/, '') : t.base,
+        fetch: t.fetch || traceFetch,
+      };
+    },
+    isOnline: (ws, ctx) => {
+      if (ctx?.online === false) return false;
+      if (policyFor(ws, ctx?.preset).internetAccess === 'off') return false;
+      if (netWatch.last?.online === false) return false;
+      return true;
+    },
+  },
 }));
 // Computer use (lib/computer): one controller for the whole app (there is one mouse), loaded the first time a model
 // uses the computer. The bar's words follow the app's language.
@@ -5013,6 +5038,16 @@ async function handleApi(req, res, url) {
         continue;
       }
       if (k === 'obsidianVault') { settings.obsidianVault = typeof v === 'string' && v.trim() ? path.resolve(v.trim()) : ''; continue; }
+      if (k === 'mediaGen') {
+        if (v && typeof v === 'object') {
+          const cur = normalizeMediaGen(settings.mediaGen);
+          settings.mediaGen = normalizeMediaGen({
+            image: v.image && typeof v.image === 'object' ? { ...cur.image, ...v.image } : cur.image,
+            video: v.video && typeof v.video === 'object' ? { ...cur.video, ...v.video } : cur.video,
+          });
+        }
+        continue;
+      }
       if (k === 'customizations') { // MCP servers (with their keys) change through /api/customizations only
         if (v && typeof v === 'object') settings.customizations = { ...settings.customizations, ...v, mcpServers: settings.customizations.mcpServers, mcpTrusted: settings.customizations.mcpTrusted, mcpOauth: settings.customizations.mcpOauth, pluginConfig: settings.customizations.pluginConfig, modStorage: settings.customizations.modStorage };
         continue;
@@ -6687,7 +6722,7 @@ async function handleApi(req, res, url) {
     // On an SSH project (lib/remote.js) the file and command tools run over ssh.
     let fn = ((REMOTE_TOOLS.has(toolName) || WSL_TOOLS.has(toolName) || DOCKER_TOOLS.has(toolName)) && ((a, w, c) => { const ef = envToolFor(toolName, w, c); return ef ? ef(a, c) : tools[toolName](a, w, c); })) || tools[toolName] || (toolName.startsWith('rea_') ? (a, ws, c) => reaCall(toolName.slice(4), a, ws, settings, undefined, chatOfRea(c?.sessionId))
       : toolName.startsWith('mcp_') ? (a, ws, c) => mcpCall(settings, ws, toolName, a, { signal: c?.signal }) : null);
-    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, toolCallId } = await readBody(req);
+    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, toolCallId, online } = await readBody(req);
     if (!fn) {
       const extTool = await extensions.getTool(toolName, workspace || '').catch(() => null);
       if (extTool) fn = (a, w, c) => extensions.runTool(toolName, a, w, c);
@@ -6721,7 +6756,7 @@ async function handleApi(req, res, url) {
     // process tree).
     const ac = new AbortController();
     res.on('close', () => { if (!res.writableFinished) ac.abort(); });
-    const ctx = { sessionId, turn: cleanTurn(turn), signal: ac.signal, preset: limits.preset, addedFolders: limits.addedFolders, mode: typeof mode === 'string' ? mode : '', grants: Array.isArray(grants) ? grants : [], approved: approved || (Array.isArray(grants) && grants.includes(toolName)), local: local === true, toolCallId: typeof toolCallId === 'string' ? toolCallId.slice(0, 80) : '' };
+    const ctx = { sessionId, turn: cleanTurn(turn), signal: ac.signal, preset: limits.preset, addedFolders: limits.addedFolders, mode: typeof mode === 'string' ? mode : '', grants: Array.isArray(grants) ? grants : [], approved: approved || (Array.isArray(grants) && grants.includes(toolName)), local: local === true, toolCallId: typeof toolCallId === 'string' ? toolCallId.slice(0, 80) : '', online: online !== false };
     // Code mode's privacy (lib/codemode.js): a token like [EMAIL_1] the AI passes on becomes the real value for the tool.
     const priv = toolName !== 'run_code' ? codePrivacy.get(String(sessionId || '')) : null;
     const runArgs = priv ? priv.untokenize(args) : args;
