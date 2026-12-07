@@ -149,6 +149,59 @@
     }
   }
 
+  // ------------------------------------------------------------------ diagrams for the offline export
+  // lib/exporthtml.js makes one .html with no downloads. The page hands it the diagrams it has already drawn (and
+  // draws the rest first, best effort) so the file carries pictures instead of a 5 MB renderer. A source that cannot
+  // be drawn is left out and gets the file's own mermaid fallback.
+  function withTimeout(promise, ms) {
+    return new Promise((ok, fail) => {
+      const t = setTimeout(() => fail(new Error('timed out')), Math.max(1, ms));
+      promise.then((v) => { clearTimeout(t); ok(v); }, (e) => { clearTimeout(t); fail(e); });
+    });
+  }
+  function diagramSvgs(sources) {
+    const out = {};
+    for (const raw of sources || []) {
+      const src = String(raw ?? '').trim();
+      const done = diagrams.get(src);
+      if (done?.svg) out[src] = done.svg;
+    }
+    return out;
+  }
+  async function drawDiagramSources(sources, timeoutMs = 8000) {
+    const list = [...new Set((sources || []).map((s) => String(s ?? '').trim()).filter(Boolean))];
+    const out = {};
+    const todo = [];
+    for (const src of list) {
+      const done = diagrams.get(src);
+      if (done?.svg) out[src] = done.svg;
+      else if (!done) todo.push(src);
+    }
+    if (!todo.length) return out;
+    const start = Date.now();
+    const left = () => timeoutMs - (Date.now() - start);
+    let mm;
+    try { mm = await withTimeout(loadMermaid(), Math.max(500, left())); } catch { mermaidReady = null; return out; }
+    for (const src of todo) {
+      if (left() < 250) break;
+      let error = '';
+      for (const code of [...new Set([src, fixMermaid(src)])]) {
+        try {
+          const id = `ch-export-${++diagramN}`;
+          const { svg } = await withTimeout(mm.render(id, code), Math.max(250, left()));
+          diagrams.set(src, { svg }); out[src] = svg; error = ''; break;
+        } catch (e) {
+          error = e?.message || String(e);
+          document.getElementById(`dch-export-${diagramN}`)?.remove();
+        }
+      }
+      if (error) diagrams.set(src, { error });
+    }
+    return out;
+  }
+  window.diagramSvgs = diagramSvgs; // (for the offline export)
+  window.drawDiagramSources = drawDiagramSources; // (for the offline export)
+
   // ------------------------------------------------------------------ pieces
   // Text that only needs its spacing kept (ASCII art, a tree, an arrow diagram, output) is a plain rounded box with the
   // Copy button showing on hover, like Gemini and Claude draw it; code in a language gets the header with its name.

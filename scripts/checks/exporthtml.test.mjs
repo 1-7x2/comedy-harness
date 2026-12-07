@@ -1,4 +1,4 @@
-// Checks for lib/exporthtml.js: one self-contained offline page, safe Markdown, sanitize option.
+// Checks for lib/exporthtml.js: one self-contained offline page, safe Markdown, math and diagrams, sanitize option.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { exportHtml, exportMarkdown } from '../../lib/exporthtml.js';
@@ -88,4 +88,92 @@ test('empty and odd sessions do not crash the export', () => {
   const html = exportHtml(s);
   assert.ok(html.includes('Context compacted'));
   assert.ok(!html.includes('>hidden<'));
+});
+
+// ------------------------------------------------------------------ math (KaTeX) and mermaid
+const chat = (content) => ({ title: 'Math chat', updated: Date.UTC(2026, 11, 1), messages: [{ role: 'assistant', content, model: { name: 'gemma4:e4b' } }] });
+const MERMAID_SOURCE = 'graph TD\n  A[Start] --> B[Done]';
+const mermaidChat = () => chat(`A diagram:\n\n\`\`\`mermaid\n${MERMAID_SOURCE}\n\`\`\``);
+
+test('inline and display math render as KaTeX, with its CSS and fonts inline', () => {
+  const html = exportHtml(chat('Euler:\n\n$$\ne^{i\\pi} = -1\n$$\n\nand $a^2+b^2$ inline.'));
+  assert.ok(html.includes('class="katex"'), 'real KaTeX markup');
+  assert.ok(html.includes('math-display'), 'display math is a block');
+  assert.ok(html.includes('math-inline'), 'inline math stays inline');
+  assert.ok(html.includes('KaTeX_Main'), 'the KaTeX stylesheet is inlined');
+  assert.match(html, /data:font\/woff2;base64,[A-Za-z0-9+/=]{100,}/, 'fonts travel inside the file');
+  assert.ok(!/url\(fonts\//.test(html), 'no relative font URLs left');
+  // a short formula on its own line sits at the left, like the live view
+  assert.ok(exportHtml(chat('$$\ny = 1\n$$')).includes('math-display short'));
+  // the parenthesised and bracketed forms are math too
+  assert.ok(exportHtml(chat('a \\(x+1\\) b')).includes('math-inline'));
+  assert.ok(exportHtml(chat('\\[\ny = 2\n\\]')).includes('math-display'));
+});
+
+test('money is not math, and code keeps its dollars untouched', () => {
+  const money = exportHtml(chat('It costs $5 and $10.'));
+  assert.ok(money.includes('$5 and $10'), 'currency stays text');
+  assert.ok(!money.includes('class="katex"'));
+  assert.ok(!money.includes('data:font/woff2'), 'no KaTeX CSS for a page without math');
+
+  const code = exportHtml(chat('Inline `$x^2$` stays code, and\n\n```js\nconst t = "$y$";\n```'));
+  assert.ok(code.includes('<code>$x^2$</code>'), 'inline code is not math');
+  assert.ok(code.includes('const t = &quot;$y$&quot;;'), 'fenced code is not math');
+  assert.ok(!code.includes('class="katex"'));
+  assert.ok(!code.includes('data:font/woff2'));
+
+  const mathFence = exportHtml(chat('```math\nx^2 + y^2 = z^2\n```'));
+  assert.ok(mathFence.includes('class="katex"'), 'a math fence is math');
+  assert.ok(mathFence.includes('math-display'));
+  assert.ok(!mathFence.includes('<pre><code>x^2'));
+});
+
+test('a drawn mermaid SVG is embedded, scrubbed of anything that could act', () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><scr<script>ipt>alert(9)</scr</script>ipt><script>alert(1)</script><rect onload="alert(2)" width="10" height="10"/><a href="javascript:alert(3)"><text>x</text></a><image href="https://evil.example/x.png"/><use xlink:href="#ok"/><style>.a{background:url(https://evil.example/b.png)}</style><foreignObject><div onclick="alert(4)">label</div></foreignObject></svg>';
+  const html = exportHtml(mermaidChat(), { diagrams: { [MERMAID_SOURCE]: svg } });
+  assert.ok(html.includes('<div class="diagram">'), 'the picture is inline');
+  assert.ok(html.includes('<foreignObject>') && html.includes('label'), 'labels inside foreignObject stay');
+  assert.ok(!/<script/i.test(html), 'no script at all');
+  assert.ok(!/onload=|onclick=/i.test(html), 'event handlers stripped');
+  assert.ok(!html.includes('javascript:'), 'javascript: URLs stripped');
+  assert.ok(!html.includes('evil.example'), 'external URLs stripped');
+  assert.ok(html.includes('xlink:href="#ok"'), 'a fragment link is fine');
+  assert.ok(html.includes("script-src 'none'"), 'nothing may run');
+  assert.ok(!html.includes('<pre class="mermaid"'), 'the source is not shown');
+});
+
+test('a mermaid block with no SVG keeps its source and gets the embedded renderer', () => {
+  const html = exportHtml(mermaidChat());
+  assert.ok(html.includes(`<pre class="mermaid">${MERMAID_SOURCE.replace('-->', '--&gt;')}</pre>`), 'the source is visible');
+  assert.ok(html.includes("script-src 'unsafe-inline'"), 'the CSP allows the one inline script');
+  assert.ok(html.includes('mermaid.initialize'), 'mermaid is set up like the app');
+  assert.ok(html.includes("securityLevel: 'strict'"));
+  assert.ok(html.includes("theme: 'dark'") && html.includes("primaryBorderColor: '#ed2553'"), 'dark/pink config');
+  assert.ok((html.match(/<script/g) || []).length >= 2, 'the bundle and its bootstrap, once');
+  const plain = exportHtml(chat('nothing to draw'));
+  assert.ok(!/<script/i.test(plain), 'pages without a fallback diagram have no script');
+  assert.ok(plain.includes("script-src 'none'"));
+});
+
+test('the sanitize option redacts text while math still renders', () => {
+  const s = chat('key sk-FAKEFAKEFAKE123456 at C:\\Users\\alice\\proj and $x^2$');
+  const clean = exportHtml(s, { sanitize: true });
+  assert.ok(!clean.includes('sk-FAKEFAKEFAKE123456'));
+  assert.ok(!clean.includes('C:\\Users\\alice') && !clean.includes('C:/Users/alice'));
+  assert.ok(clean.includes('[REDACTED]'));
+  assert.ok(clean.includes('class="katex"'));
+});
+
+test('a KaTeX that cannot be loaded leaves math as plain text', async () => {
+  process.env.COMEDY_EXPORT_PLAIN_MATH = '1';
+  try {
+    // a fresh module (the real one may have cached KaTeX already in this process)
+    const { exportHtml: plainExport } = await import('../../lib/exporthtml.js?plain-math');
+    const html = plainExport(chat('Cost $x^2$ and\n\n```math\ny = 2\n```'));
+    assert.ok(html.includes('$x^2$'), 'inline math keeps its source');
+    assert.ok(html.includes('y = 2'), 'the math fence keeps its text');
+    assert.ok(!html.includes('class="katex"'));
+    assert.ok(!html.includes('data:font/woff2'));
+    assert.ok(!html.includes('KaTeX_Main'), 'no KaTeX stylesheet');
+  } finally { delete process.env.COMEDY_EXPORT_PLAIN_MATH; }
 });

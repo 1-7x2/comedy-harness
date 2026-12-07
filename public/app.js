@@ -7957,13 +7957,57 @@ function attachChipInner(a) {
 }
 
 // ------------------------------------------------------------------ import / export
+// ```mermaid sources in a message. The offline HTML export draws them in the page first and posts the SVGs, so the
+// file holds pictures and never needs mermaid itself. (Only backtick fences: that is what the exporter reads.)
+function mermaidFences(text) {
+  const out = [];
+  const re = /^[ \t]*```[ \t]*mermaid\b[^\n]*\r?\n([\s\S]*?)^[ \t]*```[ \t]*$/gm;
+  let m;
+  while ((m = re.exec(String(text || '')))) { const src = m[1].trim(); if (src) out.push(src); }
+  return out;
+}
+async function diagramSvgsForExport(ids) {
+  const chats = [];
+  const wanted = ids?.length ? ids : (state.sessions || []).map((s) => s.id);
+  for (let i = 0; i < wanted.length; i += 6) {
+    const batch = wanted.slice(i, i + 6).map(async (id) => {
+      const live = state.loaded.get(id);
+      if (live?.messages) return live;
+      try { return fromTree(await api(`/api/sessions/${encodeURIComponent(id)}`)); } catch { return null; }
+    });
+    chats.push(...(await Promise.all(batch)).filter(Boolean));
+  }
+  const sources = [...new Set(chats.flatMap((s) => (s.messages || [])
+    .filter((m) => !m.hidden && (m.role === 'user' || m.role === 'assistant'))
+    .flatMap((m) => mermaidFences(m.content))))];
+  if (!sources.length) return null;
+  let svgs = {};
+  try { svgs = window.diagramSvgs?.(sources) || {}; } catch { svgs = {}; }
+  const missing = sources.filter((src) => !svgs[src]);
+  if (missing.length) {
+    try { Object.assign(svgs, (await window.drawDiagramSources?.(missing, 8000)) || {}); } catch { /* best effort */ }
+  }
+  return Object.keys(svgs).length ? svgs : null;
+}
 async function exportSessions(ids, withSettings, { format = 'json', sanitize = false } = {}) {
   const q = new URLSearchParams();
   if (ids?.length) q.set('ids', ids.join(','));
   if (withSettings && format === 'json') q.set('settings', '1');
   if (format !== 'json') q.set('format', format);
   if (sanitize) q.set('sanitize', '1');
-  const res = await fetch(`/api/export?${q}`, { headers: { 'x-comedy': '1' } });
+  // An HTML export carries the diagrams the app has already drawn. A GET cannot hold that much, so it is a POST with
+  // the same parameters as the query; every other format keeps the plain GET.
+  let res;
+  if (format === 'html') {
+    const diagrams = await diagramSvgsForExport(ids);
+    res = await fetch('/api/export', {
+      method: 'POST',
+      headers: { 'x-comedy': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ ids: ids || [], settings: !!withSettings, format, sanitize, diagrams }),
+    });
+  } else {
+    res = await fetch(`/api/export?${q}`, { headers: { 'x-comedy': '1' } });
+  }
   if (!res.ok) { toast('Export failed', true); return; }
   const name = (res.headers.get('content-disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'comedy-harness-export.json';
   const blob = await res.blob();
