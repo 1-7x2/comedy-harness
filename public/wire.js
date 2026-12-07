@@ -586,7 +586,7 @@ export function buildCacheWarmPayload(wire, model, messages = [], tools = [], op
   return { wire: 'openai', path: '/chat/completions', payload };
 }
 
-export const isCacheError = (msg) => /cache_control|prompt_cache_key|cached_content/i.test(String(msg || ''));
+export const isCacheError = (msg) => /cache_control|prompt_cache_key|cached_content|cachedContent/i.test(String(msg || ''));
 export function stripCache(payload) {
   if (!payload || typeof payload !== 'object') return payload;
   if (Array.isArray(payload.system)) payload.system = payload.system.map((b) => b.text).join('\n\n');
@@ -598,6 +598,7 @@ export function stripCache(payload) {
   }
   delete payload.prompt_cache_key;
   delete payload.cached_content;
+  delete payload.cachedContent;
   return payload;
 }
 

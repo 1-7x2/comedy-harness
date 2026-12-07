@@ -249,7 +249,7 @@ export function usageFrom(wire, u) {
       cached: n(u.cachedContentTokenCount ?? u.cached_content_token_count),
     };
   }
-  const out = { prompt: n(u.prompt_tokens), completion: n(u.completion_tokens), cached: n(u.prompt_tokens_details?.cached_tokens ?? u.prompt_cache_hit_tokens ?? u.cache_read_input_tokens ?? u.cached_tokens) };
+  const out = { prompt: n(u.prompt_tokens), completion: n(u.completion_tokens), cached: n(u.prompt_tokens_details?.cached_tokens ?? u.prompt_cache_hit_tokens ?? u.cache_read_input_tokens ?? u.cached_tokens ?? u.cachedContentTokenCount ?? u.cached_content_token_count) };
   if (typeof u.cost === 'number') out.cost = u.cost;
   return out;
 }
