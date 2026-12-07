@@ -105,7 +105,7 @@ const { isStaticServer, previewNote, previewRule, previewForFileUrl } = await im
 const { asksAbout, abilityNote } = await import('./public/abilities.js');
 const { intentText } = await import('./public/plugins/intents.js'); // what a message asks for, in any language
 const { aiLanguageLine } = await import('./public/i18n.js'); // Settings → Language
-const { parseArgs, toAnthropic, toResponses, toOpenAI, toGemini, resolveWire, effortParams, isEffortError, fitThinking, anthropicCache, applyPromptCache, isCacheError, stripCache, createCacheWarmer, buildCacheWarmPayload, AUDIO_EXT, audioFormat, audioMime, buildAttachmentParts, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
+const { parseArgs, toAnthropic, toResponses, toOpenAI, toGemini, resolveWire, effortParams, isEffortError, fitThinking, anthropicCache, applyPromptCache, isCacheError, stripCache, createCacheWarmer, buildCacheWarmPayload, AUDIO_EXT, audioFormat, audioMime, VIDEO_EXT, VIDEO_INLINE_MAX_BYTES, videoMime, buildAttachmentParts, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
 const { isVirtualModel, routeTurn, createTurnRouter, formatRoutedLabel } = await import('./lib/router.js');
 const { extractText } = await import('./lib/extract.js');
 const { matchRule } = await import('./public/permrules.js');
@@ -1357,7 +1357,7 @@ function cliRecorder({ workspace, model, mode, perm, noSave, from, title, automa
     session: s,
     user(text, attachments = []) {
       const id = cliId();
-      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, text: atext, data }) => ({ id: aid, name, mime, kind, ...(format ? { format } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}) })) } : {};
+      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, size, duration, width, height, frames, text: atext, data }) => ({ id: aid, name, mime, kind, ...(format ? { format } : {}), ...(size != null ? { size } : {}), ...(duration != null ? { duration } : {}), ...(width != null ? { width } : {}), ...(height != null ? { height } : {}), ...(Array.isArray(frames) && frames.length ? { frames } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}) })) } : {};
       appendMessage(s, { id, role: 'user', content: text, ...recAtt, ts: Date.now() }, { idGen: cliId });
       if (s.title === 'New Conversation') s.title = text.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Terminal chat';
       soon();
@@ -3044,7 +3044,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     console.log(`${C.dim}Continuing "${resumed.title || 'Chat'}" (${(resumed.messages || []).filter((m) => m.role === 'user').length} messages, ${cliAgo(resumed.updated || 0)}).${C.reset}`);
   }
   // Multimodal attachments for CLI (--attach <file> and REPL /attach <file>): images, PDFs (native base64 +
-  // lib/extract.js text fallback), audio clips, Office docs and text files.
+  // lib/extract.js text fallback), videos, audio clips, Office docs and text files.
   const CLI_IMG_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
   const loadCliAttachment = async (rawPath) => {
     const clean = String(rawPath || '').trim().replace(/^["']|["']$/g, '');
@@ -3054,6 +3054,14 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (!st.isFile()) throw new Error('not a file');
     const name = path.basename(full);
     const ext = (name.split('.').pop() || '').toLowerCase();
+    if (VIDEO_EXT.test(name)) {
+      if (st.size > 200e6) throw new Error('video over 200 MB');
+      const mime = videoMime(name);
+      if (st.size <= VIDEO_INLINE_MAX_BYTES) {
+        return { id: cliId(), kind: 'video', name, mime, size: st.size, data: fs.readFileSync(full).toString('base64') };
+      }
+      return { id: cliId(), kind: 'video', name, mime, size: st.size };
+    }
     const buf = fs.readFileSync(full);
     if (CLI_IMG_MIME[ext]) {
       if (st.size > 15e6) throw new Error('image over 15 MB');
@@ -3095,13 +3103,22 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     for (const a of list) {
       if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${a.text}\n</attachment>`;
     }
-    const providerWire = srv.PROVIDER_MAP[activeModel?.provider]?.wire || '';
-    const { parts: mediaParts, textNotes } = buildAttachmentParts(list, activeModel, providerWire);
+    const providerInfo = srv.PROVIDER_MAP[activeModel?.provider];
+    const providerWire = providerInfo?.wire || '';
+    const modelMeta = providerInfo?.models?.find((x) => x.id === activeModel?.name);
+    const modelForCaps = modelMeta && activeModel?.vision === undefined && !activeModel?.caps
+      ? { ...activeModel, ...(modelMeta.vision ? { vision: 1 } : {}) }
+      : activeModel;
+    const { parts: mediaParts, textNotes } = buildAttachmentParts(list, modelForCaps, providerWire);
     for (const note of textNotes) text += `\n\n${note}`;
     const imgs = list.filter((a) => a.kind === 'image');
     const msg = { role: 'user', content: text };
-    if (imgs.length && activeModel?.provider === 'ollama' && !mediaParts.length) {
-      msg.images = imgs.map((a) => a.data);
+    if (activeModel?.provider === 'ollama') {
+      const frameImgs = mediaParts
+        .filter((p) => p?.type === 'image_url' && p.image_url?.url)
+        .map((p) => String(p.image_url.url).replace(/^data:[^,]*,/, ''));
+      const allImgs = [...imgs.map((a) => a.data), ...frameImgs].filter(Boolean);
+      if (allImgs.length) msg.images = allImgs;
     } else if (imgs.length || mediaParts.length) {
       msg.content = [
         { type: 'text', text: text || ' ' },
@@ -3821,7 +3838,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (line === '/attach' || line.startsWith('/attach ')) {
       const arg = line.slice(7).trim();
       if (!arg) {
-        console.log(cliPendingAttachments.length ? `Pending attachments: ${cliPendingAttachments.map((a) => `${a.name} (${a.kind})`).join(', ')}` : 'No pending attachments. Use /attach <file> (image, PDF, audio, doc or text) or /attach clear.');
+        console.log(cliPendingAttachments.length ? `Pending attachments: ${cliPendingAttachments.map((a) => `${a.name} (${a.kind})`).join(', ')}` : 'No pending attachments. Use /attach <file> (image, PDF, audio, video, doc or text) or /attach clear.');
       } else if (arg === 'clear') {
         cliPendingAttachments.length = 0;
         console.log('Cleared pending attachments.');

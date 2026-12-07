@@ -18,24 +18,27 @@ export const CHARS_PER_TOKEN = 3; // code and JSON run denser than prose; the sa
 export const IMAGE_TOKENS = 800;
 export const DOC_TOKENS = 2000;
 export const AUDIO_TOKENS = 1000;
+export const VIDEO_TOKENS = 4000;
 const isImageData = (v) => typeof v === 'string' && (v.startsWith('data:image/') || (v.length > 2000 && /^[A-Za-z0-9+/]+={0,2}$/.test(v.slice(0, 2000))));
 export const estimateTokens = (x) => {
   if (typeof x === 'string') return Math.ceil(x.length / CHARS_PER_TOKEN);
-  let images = 0; let docs = 0; let audio = 0;
+  let images = 0; let docs = 0; let audio = 0; let videos = 0;
   const json = JSON.stringify(x ?? '', function (k, v) {
     if (k === 'images' && Array.isArray(v) && v.length && v.every(isImageData)) { images += v.length; return undefined; } // Ollama
     if (typeof v === 'string' && v.startsWith('data:image/')) { images += 1; return ''; } // image_url, input_image
     if (typeof v === 'string' && v.startsWith('data:application/pdf;base64,')) { docs += 1; return ''; } // input_file, file_data
     if (typeof v === 'string' && v.startsWith('data:audio/')) { audio += 1; return ''; }
+    if (typeof v === 'string' && v.startsWith('data:video/')) { videos += 1; return ''; } // video_url
     if (k === 'data' && typeof v === 'string' && v.length > 500) {
       const parentType = this?.type || this?.mime || this?.media_type || this?.mime_type || '';
       if (parentType === 'document' || /pdf/i.test(String(parentType))) { docs += 1; return ''; }
       if (parentType === 'audio' || /audio/i.test(String(parentType)) || this?.format) { audio += 1; return ''; }
+      if (parentType === 'video' || /video/i.test(String(parentType))) { videos += 1; return ''; }
       if (/image/i.test(String(parentType))) { images += 1; return ''; }
     }
     return v;
   }) || '';
-  return Math.ceil(json.length / CHARS_PER_TOKEN) + images * IMAGE_TOKENS + docs * DOC_TOKENS + audio * AUDIO_TOKENS;
+  return Math.ceil(json.length / CHARS_PER_TOKEN) + images * IMAGE_TOKENS + docs * DOC_TOKENS + audio * AUDIO_TOKENS + videos * VIDEO_TOKENS;
 };
 export const COMPACT_AT = 0.8; // compact when a request would use more than this share of the window
 export const COMPACT_TO = 0.55; // and fold until it is about this full
