@@ -61,7 +61,7 @@ import { createTerms, stopPtyHost } from './lib/terms.js';
 import { chartPage, tablePage, slidesPage, documentPage, withRuntime } from './lib/artifactkit.js';
 import * as gitx from './lib/git.js';
 import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
-import { localVersion, checkForUpdate, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, startUpdate, UPDATE_COMMAND } from './lib/selfupdate.js';
+import { localVersion, checkForUpdate, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, UPDATE_COMMAND } from './lib/selfupdate.js';
 import { createNetWatch } from './lib/netcheck.js';
 import { sourceRoot } from './lib/selfupdate.js';
 import { agentSpec as ideAgentBase, detectIdes, registerIde, unregisterIde, connectAll as ideConnectAll, extensionInstallCommand, installObsidianPlugin } from './lib/ideconnect.js';
@@ -708,8 +708,14 @@ async function selfUpdateState({ force = false, quick = false } = {}) {
   if (settings.updateCheck === false) return { state: 'off', command: UPDATE_COMMAND };
   const local = await localVersion({ root: ROOT, packaged: ROOT.includes('app.asar') });
   const last = selfUpdateCached();
-  const same = last?.local?.commit && last.local.commit === local?.commit;
-  if (same && (quick || (!force && Date.now() - (last.checkedAt || 0) < updateTtl(last.state)))) return last;
+  const same = last?.local?.commit && last.local.commit === local?.commit && (last.local.sourceCommit || '') === (local?.sourceCommit || '');
+  // A cached answer is about the same commits, but the folder's uncommitted changes can differ since: judge those now.
+  const fresh = (r) => {
+    if (r.mode === 'release' && r.state === 'available' && r.plan) return r;
+    const blocker = updateBlocker(local, r.incoming);
+    return { ...r, local: local || r.local, blocker, blockerText: blockerText(blocker, local, r.incoming), blockerFiles: blocker === 'dirty' ? dirtyConflicts(local, r.incoming) : [] };
+  };
+  if (same && (quick || (!force && Date.now() - (last.checkedAt || 0) < updateTtl(last.state)))) return fresh(last);
   if (quick) return { state: 'unknown', reason: 'not-checked', command: UPDATE_COMMAND, local };
   if (!selfUpdate.inflight) {
     selfUpdate.inflight = (async () => {
@@ -720,8 +726,8 @@ async function selfUpdateState({ force = false, quick = false } = {}) {
           ? await checkReleaseUpdate({ local, request: (p) => github.api(p, { timeout: 15000 }), currentVersion: APP_VERSION })
           : await checkForUpdate({ local, request: (p) => github.api(p, { timeout: 15000 }) }))
         : { state: 'unknown', mode: useRelease ? 'release' : 'source', reason: 'offline', local, checkedAt: Date.now() };
-      const blocker = r.mode === 'release' && r.state === 'available' && r.plan ? '' : updateBlocker(local);
-      Object.assign(r, { command: UPDATE_COMMAND, blocker, blockerText: blockerText(blocker, local), ...(r.mode === 'release' && r.plan ? { canReleaseUpdate: true } : {}) });
+      const blocker = r.mode === 'release' && r.state === 'available' && r.plan ? '' : updateBlocker(local, r.incoming);
+      Object.assign(r, { command: UPDATE_COMMAND, blocker, blockerText: blockerText(blocker, local, r.incoming), blockerFiles: blocker === 'dirty' ? dirtyConflicts(local, r.incoming) : [], ...(r.mode === 'release' && r.plan ? { canReleaseUpdate: true } : {}) });
       selfUpdate.last = r;
       try { fs.writeFileSync(SELF_UPDATE_FILE, JSON.stringify(r)); } catch { /* the data folder is read-only */ }
       return r;

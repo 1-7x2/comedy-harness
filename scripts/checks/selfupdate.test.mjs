@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkForUpdate, judgeChecks, repoFromUrl, readStamp, updateBlocker, localVersion } from '../../lib/selfupdate.js';
+import { checkForUpdate, judgeChecks, repoFromUrl, readStamp, updateBlocker, localVersion, dirtyConflicts, blockerText } from '../../lib/selfupdate.js';
 
 const LOCAL = 'a'.repeat(40);
 const HEAD = 'b'.repeat(40);
@@ -95,4 +95,57 @@ test('repo from a remote URL, the build stamp, and when this copy can update its
   assert.equal(updateBlocker({ source: 'x', from: 'git', branch: 'feature', dirty: false }), 'not-main');
   assert.equal(updateBlocker({ source: 'x', from: 'git', branch: 'main', dirty: true }), 'dirty');
   assert.equal(updateBlocker({ source: 'x', from: 'git', branch: 'main', dirty: false }), '');
+});
+
+// 2026-12-07: the app was built from a branch, then the pull request was merged with a merge commit. main is one
+// commit ahead with exactly the same files: that is up to date, not an update (the button showed and then refused).
+test('same files under another commit is up to date', async () => {
+  const tree = 't'.repeat(40);
+  const merged = async (p) => {
+    if (/\/commits\/main$/.test(p)) return { sha: HEAD, commit: { message: 'Merge pull request #17', tree: { sha: tree } } };
+    if (p.includes('/compare/')) return { status: 'ahead', ahead_by: 1, base_commit: { sha: LOCAL, commit: { tree: { sha: tree } } }, files: [] };
+    throw new Error(`asked for ${p}: checks aren't needed when nothing changed`);
+  };
+  const r = await checkForUpdate({ local, request: merged });
+  assert.equal(r.state, 'current');
+  assert.equal(r.reason, 'same-files');
+  const squashed = async (p) => (/\/commits\/main$/.test(p) ? { sha: HEAD, commit: { tree: { sha: tree } } }
+    : { status: 'diverged', ahead_by: 1, behind_by: 4, base_commit: { commit: { tree: { sha: tree } } }, files: [{ filename: 'a.js' }] });
+  assert.equal((await checkForUpdate({ local, request: squashed })).state, 'current', 'a squash merge of the same branch');
+  const noTree = await checkForUpdate({ local, request: fakeGitHub({ compare: { status: 'ahead', ahead_by: 1, files: [] } }).request });
+  assert.equal(noTree.state, 'current', 'an empty file list says the same');
+});
+
+test('uncommitted changes stop the update only in files it changes', async () => {
+  const src = { source: 'x', from: 'build', sourceBranch: 'main', sourceCommit: LOCAL, commit: LOCAL };
+  const lock = { ...src, dirty: true, dirtyFiles: ['package-lock.json'] };
+  assert.equal(updateBlocker(lock, { pull: true, files: ['package-lock.json', 'server.js'] }), '', 'update.bat puts package-lock.json back itself');
+  assert.equal(updateBlocker(lock, null), '', 'even when the incoming files are unknown');
+  const mine = { ...src, dirty: true, dirtyFiles: ['notes.txt', 'server.js'] };
+  assert.equal(updateBlocker(mine, { pull: true, files: ['public/app.js'] }), '', 'Git keeps changes to files the pull doesn\'t touch');
+  assert.equal(updateBlocker(mine, { pull: true, files: ['server.js'] }), 'dirty');
+  assert.deepEqual(dirtyConflicts(mine, { pull: true, files: ['server.js'] }), ['server.js']);
+  assert.match(blockerText('dirty', mine, { pull: true, files: ['server.js'] }), /\(server\.js\)/);
+  assert.equal(updateBlocker(mine, { pull: true, files: null }), 'dirty', 'unknown incoming files: every change counts');
+  assert.equal(updateBlocker(mine, { pull: false, files: [] }), '', 'nothing to pull: the update only rebuilds');
+});
+
+test('what a pull would bring in, when the folder is at another commit than the app', async () => {
+  const SRC = 'c'.repeat(40);
+  const ask = (srcCompare) => async (p) => {
+    if (/\/commits\/main$/.test(p)) return { sha: HEAD, commit: { tree: { sha: '1'.repeat(40) } } };
+    if (p.includes(`/compare/${LOCAL}...`)) return { status: 'ahead', ahead_by: 3, base_commit: { commit: { tree: { sha: '2'.repeat(40) } } }, files: [{ filename: 'a.js' }] };
+    if (p.includes(`/compare/${SRC}...`)) return srcCompare;
+    if (p.includes('/check-runs')) return { check_runs: [done('windows')] };
+    return null;
+  };
+  const built = { commit: LOCAL, repo: 'VROOM-YAY/comedy-harness', from: 'build', source: 'x', sourceBranch: 'main', sourceCommit: SRC, dirty: true, dirtyFiles: ['b.js'] };
+  const pulled = await checkForUpdate({ local: built, request: ask({ status: 'identical', ahead_by: 0 }) });
+  assert.equal(pulled.state, 'available', 'the app is older than its folder');
+  assert.deepEqual(pulled.incoming, { pull: false, files: [] }, 'the folder already has main: only a rebuild');
+  const behind = await checkForUpdate({ local: built, request: ask({ status: 'ahead', ahead_by: 1, files: [{ filename: 'b.js' }, { filename: 'c.js', previous_filename: 'd.js' }] }) });
+  assert.deepEqual(behind.incoming, { pull: true, files: ['b.js', 'c.js', 'd.js'] });
+  assert.equal(updateBlocker(built, behind.incoming), 'dirty');
+  const same = await checkForUpdate({ local: { ...built, sourceCommit: LOCAL }, request: ask(null) });
+  assert.deepEqual(same.incoming, { pull: true, files: ['a.js'] }, 'folder at the built commit: the first comparison says it');
 });
