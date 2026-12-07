@@ -42,8 +42,9 @@ function zipOf(files) {
   return Buffer.concat([...locals, cd, end]);
 }
 
-// GitHub, PyPI and the npm registry, played by one local server. hits counts each path asked for.
-const site = { releases: {}, pypi: {}, npm: {}, files: {}, hits: {} };
+// GitHub, PyPI, the npm registry, go.dev, Microsoft's .NET builds and Temurin, played by one local server. hits counts
+// each path asked for.
+const site = { releases: {}, pypi: {}, npm: {}, files: {}, json: {}, hits: {} };
 let BASE = '';
 const server = http.createServer((req, res) => {
   const u = decodeURIComponent(req.url.split('?')[0]);
@@ -53,6 +54,7 @@ const server = http.createServer((req, res) => {
   if ((m = /^\/repos\/(.+)\/releases\/latest$/.exec(u)) && site.releases[m[1]]) return json(site.releases[m[1]]);
   if ((m = /^\/pypi\/([^/]+)\/json$/.exec(u)) && site.pypi[m[1]]) return json(site.pypi[m[1]]);
   if ((m = /^\/npm\/(.+)\/latest$/.exec(u)) && site.npm[m[1]]) return json({ version: site.npm[m[1]] });
+  if (site.json[u]) return json(site.json[u]);
   if (site.files[u]) { res.writeHead(200); return res.end(site.files[u]); }
   res.writeHead(404); res.end('not found');
 });
@@ -114,14 +116,19 @@ test('code tools: a PC without them lists each as missing, needed or coming with
   const by = Object.fromEntries(st.tools.map((t) => [t.id, t]));
   assert.equal(by.prettier.state, 'missing');
   assert.equal(by.ruff.state, 'missing');
-  assert.deepEqual([by.gopls.state, by.gopls.needs], ['needs', 'Go']);
-  assert.deepEqual([by['csharp-ls'].state, by['csharp-ls'].needs], ['needs', '.NET SDK']);
-  assert.deepEqual([by.jdtls.state, by.jdtls.needs], ['needs', 'Java 21']);
+  // gopls, csharp-ls and jdtls are missing, not "needs Go": Go, the .NET SDK and Java come with them (2026-12-07).
+  assert.deepEqual([by.gopls.state, by.gopls.needs], ['missing', '']);
+  assert.deepEqual([by['csharp-ls'].state, by['csharp-ls'].needs], ['missing', '']);
+  assert.deepEqual([by.jdtls.state, by.jdtls.needs], ['missing', '']);
+  assert.deepEqual([by.go.state, by.dotnet.state, by.java.state], ['missing', 'missing', 'missing']);
   assert.deepEqual([by.gofmt.state, by.gofmt.comesWith], ['comes-with', 'Go']);
   assert.equal(by.codegraph.state, 'missing');
   assert.equal(by.rtk.state, 'missing');
-  assert.ok(st.missing.includes('prettier') && !st.missing.includes('gopls'));
-  assert.deepEqual(st.tools.map((t) => t.group).filter((g, i, a) => a.indexOf(g) === i), ['server', 'formatter', 'other']);
+  assert.ok(['prettier', 'gopls', 'go', 'dotnet', 'java'].every((id) => st.missing.includes(id)), st.missing.join(','));
+  assert.deepEqual(st.tools.map((t) => t.group).filter((g, i, a) => a.indexOf(g) === i), ['server', 'formatter', 'other', 'toolchain']);
+  // A language server turned off needs nothing: its Go is not downloaded.
+  const off = Object.fromEntries(ct.codeToolsStatus(data, { settingsLsp: { go: { disabled: true } } }).tools.map((t) => [t.id, t]));
+  assert.deepEqual([off.gopls.state, off.go.state], ['off', 'not-needed']);
 });
 
 test('code tools: npm ones go into data/lsp, GitHub and PyPI ones into data/tools, and the finders use them', { timeout: 60000 }, async () => {
@@ -179,6 +186,99 @@ test('code tools: Update brings each to its newest and says which were already u
   assert.equal(fs.readFileSync(ownTool('rust-analyzer').bin, 'utf8'), 'rust-analyzer stand-in 2');
   // The old version's folder is gone.
   assert.equal(fs.readdirSync(path.join(data, 'tools', 'rust-analyzer')).filter((d) => d.startsWith('v-')).length, 1);
+});
+
+// ---------------------------------------------------------------- Go, the .NET SDK and Java
+// A .tar.gz with plain files (what go.dev, Microsoft and Temurin give Linux and macOS): { name: content }.
+function tarGzOf(files) {
+  const parts = [];
+  for (const [name, content] of Object.entries(files)) {
+    const data = Buffer.from(content); const head = Buffer.alloc(512);
+    head.write(name, 0, 100); head.write('0000755\0', 100); head.write('0000000\0', 108); head.write('0000000\0', 116);
+    head.write(`${data.length.toString(8).padStart(11, '0')}\0`, 124); head.write('00000000000\0', 136); head.write('0', 156); head.write('ustar\x0000', 257);
+    head.fill(' ', 148, 156); let sum = 0; for (const b of head) sum += b; head.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148);
+    parts.push(head, data, Buffer.alloc((512 - (data.length % 512)) % 512));
+  }
+  return zlib.gzipSync(Buffer.concat([...parts, Buffer.alloc(1024)]));
+}
+const archiveOf = (files) => (WIN ? zipOf(files) : tarGzOf(files));
+const X = WIN ? '.exe' : '';
+const sha = (alg, buf) => crypto.createHash(alg).update(buf).digest('hex');
+const GO_OS = { win32: 'windows', linux: 'linux', darwin: 'darwin' }[process.platform];
+const GO_ARCH = { x64: 'amd64', arm64: 'arm64', ia32: '386' }[process.arch];
+const RID = `${{ win32: 'win', linux: 'linux', darwin: 'osx' }[process.platform]}-${process.arch}`;
+const JAVA = { os: { win32: 'windows', linux: 'linux', darwin: 'mac' }[process.platform], arch: { x64: 'x64', arm64: 'aarch64' }[process.arch] };
+function toolchainSite(goVersion) {
+  const goFile = `go${goVersion}.${GO_OS}-${GO_ARCH}.${WIN ? 'zip' : 'tar.gz'}`;
+  const goBuf = archiveOf({ [`go/bin/go${X}`]: `go ${goVersion}`, [`go/bin/gofmt${X}`]: 'gofmt', 'go/VERSION': `go${goVersion}` });
+  site.files[`/dl/${goFile}`] = goBuf;
+  site.json['/dl/'] = [{ version: `go${goVersion}`, stable: true, files: [{ filename: goFile, os: GO_OS, arch: GO_ARCH, kind: 'archive', sha256: sha('sha256', goBuf) }] }, { version: 'go9.9rc1', stable: false, files: [] }];
+  const netName = `dotnet-sdk-10.0.100-${RID}.${WIN ? 'zip' : 'tar.gz'}`;
+  const netBuf = archiveOf({ [`dotnet${X}`]: 'dotnet', 'sdk/10.0.100/dotnet.dll': '' });
+  site.files[`/net/${netName}`] = netBuf;
+  site.json['/dotnet/release-metadata/releases-index.json'] = { 'releases-index': [
+    { 'channel-version': '11.0', 'release-type': 'sts', 'support-phase': 'active', 'releases.json': `${BASE}/net/11.json` },
+    { 'channel-version': '10.0', 'release-type': 'lts', 'support-phase': 'active', 'releases.json': `${BASE}/net/10.json` },
+    { 'channel-version': '8.0', 'release-type': 'lts', 'support-phase': 'maintenance', 'releases.json': `${BASE}/net/8.json` }] };
+  // csharp-ls's newest release says which .NET it is built for: that SDK, not simply the newest.
+  site.json['/v3-flatcontainer/csharp-ls/index.json'] = { versions: ['0.28.0', '0.29.0', '0.30.0-beta'] };
+  site.json['/v3/registration5-semver1/csharp-ls/0.29.0.json'] = { catalogEntry: `${BASE}/catalog/csharp-ls-0.29.0.json` };
+  site.json['/catalog/csharp-ls-0.29.0.json'] = { packageEntries: [{ fullName: 'csharp-ls.nuspec' }, { fullName: 'tools/net10.0/any/CSharpLanguageServer.dll' }] };
+  site.json['/net/10.json'] = { releases: [{ 'release-version': '10.0.0', sdk: { version: '10.0.100', files: [{ name: netName, rid: RID, url: `${BASE}/net/${netName}`, hash: sha('sha512', netBuf) }] } }] };
+  const jName = `OpenJDK25U-jre_${JAVA.arch}_${JAVA.os}_hotspot_25.0.1_8.${WIN ? 'zip' : 'tar.gz'}`;
+  const jBuf = archiveOf({ [`jdk-25.0.1+8-jre/bin/java${X}`]: 'java', 'jdk-25.0.1+8-jre/release': 'JAVA_VERSION="25.0.1"' });
+  site.files[`/jre/${jName}`] = jBuf;
+  site.json['/v3/info/available_releases'] = { most_recent_lts: 25, available_lts_releases: [8, 11, 17, 21, 25] };
+  site.json['/v3/assets/latest/25/hotspot'] = [{ release_name: 'jdk-25.0.1+8', binary: { package: { name: jName, link: `${BASE}/jre/${jName}`, checksum: sha('sha256', jBuf) } } }];
+}
+
+test('code tools: Go, the .NET SDK and Java download when a server needs them; gofmt and dotnet format come with them', { timeout: 60000 }, async () => {
+  if (!GO_ARCH || !JAVA.arch) return; // a PC kind none of them is made for
+  process.env.COMEDY_GO_DL = BASE; process.env.COMEDY_DOTNET_DL = BASE; process.env.COMEDY_ADOPTIUM = BASE; process.env.COMEDY_NUGET = BASE;
+  toolchainSite('1.25.5');
+  // csharp-ls named alone brings its .NET SDK first. Our stand-in "dotnet" is no program, so csharp-ls itself fails.
+  const r = await ct.ensureCodeTools(data, { only: ['csharp-ls'] });
+  assert.deepEqual(r.results.map((x) => [x.id, x.ok]), [['dotnet', true], ['csharp-ls', false]], JSON.stringify(r.results));
+  assert.deepEqual([stateOf('dotnet').state, stateOf('dotnet').where, stateOf('dotnet').version], ['ready', 'built in', '10.0.100']);
+  assert.ok(site.hits['/net/10.json'] && !site.hits['/net/11.json'], 'the .NET csharp-ls is built for, not the newest');
+  assert.equal(ownTool('dotnet').bin, path.join(data, 'tools', 'dotnet', fs.readdirSync(path.join(data, 'tools', 'dotnet')).find((d) => d.startsWith('v-')), `dotnet${X}`));
+  assert.deepEqual([stateOf('dotnet-format').state, stateOf('dotnet-format').where], ['ready', 'built in']);
+  // Go and Java.
+  const r2 = await ct.ensureCodeTools(data, { only: ['go', 'java'] });
+  assert.equal(r2.ok, true, JSON.stringify(r2.results));
+  assert.deepEqual([stateOf('go').where, stateOf('go').version, stateOf('java').where, stateOf('java').version], ['built in', '1.25.5', 'built in', '25.0.1+8']);
+  assert.deepEqual([stateOf('gofmt').state, stateOf('gofmt').where, stateOf('gofmt').version], ['ready', 'built in', '1.25.5']);
+  // The programs that run on them get them: gopls our go (after yours on PATH), csharp-ls our SDK, jdtls our Java.
+  const { toolchainEnv, ownGofmt } = await import('../../lib/toolhome.js');
+  const { javaFor } = await import('../../lib/lsp.js');
+  // A Go of yours on PATH: gopls shares its caches. None: they stay in the data folder.
+  const mine = path.join(tmp, 'mine'); fs.mkdirSync(mine, { recursive: true }); fs.writeFileSync(path.join(mine, `go${X}`), 'go');
+  assert.deepEqual(toolchainEnv('go', { Path: mine }), { Path: `${mine}${path.delimiter}${path.dirname(ownTool('go').bin)}` });
+  const pcGo = WIN && fs.existsSync('C:\\Program Files\\Go\\bin\\go.exe');
+  const noGo = toolchainEnv('go', { Path: path.join(tmp, 'nothing') });
+  const goCache = path.join(data, 'tools', 'go-cache');
+  if (!pcGo) assert.deepEqual([noGo.GOPATH, noGo.GOMODCACHE, noGo.GOCACHE, noGo.GOPLSCACHE, noGo.GOFLAGS], [path.join(goCache, 'path'), path.join(goCache, 'mod'), path.join(goCache, 'build'), path.join(goCache, 'gopls'), '-modcacherw']);
+  // Our SDK never adds to your PATH or makes a certificate, and keeps its first-run files in the data folder.
+  const dn = toolchainEnv('dotnet', { Path: path.join(tmp, 'nothing') });
+  assert.equal(dn.DOTNET_ROOT, path.dirname(ownTool('dotnet').bin));
+  assert.deepEqual([dn.DOTNET_CLI_HOME, dn.DOTNET_ADD_GLOBAL_TOOLS_TO_PATH, dn.DOTNET_GENERATE_ASPNET_CERTIFICATE, dn.DOTNET_CLI_TELEMETRY_OPTOUT], [path.join(data, 'tools', 'dotnet-home'), '0', 'false', '1']);
+  // NuGet's caches: in the data folder unless you have an SDK of your own (a .NET runtime alone does not count).
+  const pcSdk = WIN && (() => { try { return fs.readdirSync('C:\\Program Files\\dotnet\\sdk').some((v) => /^\d+\.\d+\.\d+/.test(v)); } catch { return false; } })();
+  if (!pcSdk) assert.equal(dn.NUGET_PACKAGES, path.join(data, 'tools', 'dotnet-cache', 'packages'));
+  const rt = path.join(tmp, 'runtime-only'); fs.mkdirSync(rt, { recursive: true }); fs.writeFileSync(path.join(rt, `dotnet${X}`), 'dotnet');
+  if (!pcSdk) assert.equal(toolchainEnv('dotnet', { Path: rt }).NUGET_HTTP_CACHE_PATH, path.join(data, 'tools', 'dotnet-cache', 'http'));
+  fs.mkdirSync(path.join(rt, 'sdk', '9.0.100'), { recursive: true });
+  assert.equal(toolchainEnv('dotnet', { Path: rt }).NUGET_PACKAGES, undefined);
+  assert.equal(javaFor(21), ownTool('java').bin);
+  const ws = path.join(tmp, 'goproj'); fs.mkdirSync(ws, { recursive: true });
+  fs.writeFileSync(path.join(ws, 'go.mod'), 'module x\n'); fs.writeFileSync(path.join(ws, 'a.go'), 'package x\n');
+  assert.equal(detectFormatterForFile(ws, 'a.go').bin, ownGofmt());
+  // Update: the same versions are already up to date; a newer Go replaces the old one.
+  toolchainSite('1.25.6');
+  const up = Object.fromEntries((await ct.updateCodeTools(data)).map((x) => [x.id, x]));
+  assert.deepEqual([up.go.from, up.go.version, up.go.upToDate], ['1.25.5', '1.25.6', false]);
+  assert.deepEqual([up.dotnet.upToDate, up.java.upToDate], [true, true]);
+  assert.equal(fs.readdirSync(path.join(data, 'tools', 'go')).filter((d) => d.startsWith('v-')).length, 1);
 });
 
 // ---------------------------------------------------------------- MCP servers

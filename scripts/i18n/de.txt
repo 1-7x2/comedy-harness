@@ -3084,3 +3084,6 @@
 3094	MCP-Server ({0}) suchen nach neueren Versionen und laden sie herunter.
 3095	Alles ist bereits aktuell: {0}
 3096	Neu gestartet (Programme auf diesem PC, nichts nachzuschauen): {0}
+3097	Worauf sie laufen
+3098	Wird nur für einen Sprachserver oben heruntergeladen, der es braucht, wenn dieser PC keins hat.
+3099	Nicht nötig

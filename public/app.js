@@ -11067,7 +11067,8 @@ function bindEvents() {
     if (!e.target.closest?.('#s-lsp')) return;
     const ws = state.current && !state.current.noFolder ? state.current.workspace || '' : '';
     const load = () => api(`/api/lsp/status${ws ? `?workspace=${encodeURIComponent(ws)}` : ''}`).catch(() => ({ servers: {}, tools: { tools: [] } }));
-    const GROUPS = [['server', 'Language servers'], ['formatter', 'Formatters'], ['other', 'CodeGraph and RTK']];
+    // Go, the .NET SDK and Java last: gopls, csharp-ls and jdtls run on them (and gofmt and dotnet format come with them).
+    const GROUPS = [['server', 'Language servers'], ['formatter', 'Formatters'], ['other', 'CodeGraph and RTK'], ['toolchain', 'What they run on', 'Downloaded only for a language server above that needs it, when this PC has none.']];
     const stateText = (t) => {
       if (t.state === 'ready') return T('{0} ({1})', [t.program, t.version].filter(Boolean).join(' ') || T('found'), T(t.where));
       if (t.state === 'installing') return T('Installing');
@@ -11075,12 +11076,13 @@ function bindEvents() {
       if (t.state === 'needs') return T('Needs {0}', T(t.needs));
       if (t.state === 'comes-with') return T('Comes with {0}', T(t.comesWith));
       if (t.state === 'off') return T('off');
+      if (t.state === 'not-needed') return T('Not needed');
       if (t.state === 'failed') return T('Installing failed: {0}', t.error);
       return T('not on this PC');
     };
-    const list = (st) => GROUPS.map(([g, title]) => {
+    const list = (st) => GROUPS.map(([g, title, note]) => {
       const rows = (st.tools?.tools || []).filter((t) => t.group === g);
-      return rows.length ? `<h3 class="set-h">${esc(T(title))}</h3><ul class="lsp-list">${rows.map((t) => `<li data-tool="${esc(t.id)}"><b class="notranslate">${esc(t.label === t.name || g !== 'server' ? t.label : T(t.label))}</b>: <span class="${t.state === 'ready' ? '' : 'muted'}">${esc(stateText(t))}</span></li>`).join('')}</ul>` : '';
+      return rows.length ? `<h3 class="set-h">${esc(T(title))}</h3>${note ? `<p class="help">${esc(T(note))}</p>` : ''}<ul class="lsp-list">${rows.map((t) => `<li data-tool="${esc(t.id)}"><b class="notranslate">${esc(t.label === t.name || g !== 'server' ? t.label : T(t.label))}</b>: <span class="${t.state === 'ready' ? '' : 'muted'}">${esc(stateText(t))}</span></li>`).join('')}</ul>` : '';
     }).join('');
     const missingCount = (st) => (st.tools?.missing || []).length;
     const st = await load();

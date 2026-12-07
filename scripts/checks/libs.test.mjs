@@ -224,7 +224,8 @@ console.log('added 2 packages');
     // each one shows "installing" in Settings while it runs. GitHub, PyPI and Eclipse point at a closed port.
     const started = await (await fetch(`http://127.0.0.1:${port}/api/codetools/install`, { method: 'POST', headers: { 'x-comedy': '1', 'content-type': 'application/json' }, body: JSON.stringify({ auto: true }) })).json();
     assert.equal(started.started, true);
-    let installingSeen = false;
+    // The answer to the start already shows them installing (a quick stand-in can finish before the first look).
+    let installingSeen = started.tools.tools.some((t) => (t.id === 'ts' || t.id === 'py') && t.state === 'installing');
     let st = {};
     const tool = (id) => st.tools?.tools?.find((t) => t.id === id) || {};
     const end = Date.now() + 45000;
