@@ -16,6 +16,7 @@ import { rtkStatus } from './lib/rtk.js';
 import { codegraphStatus, codegraphIndex } from './lib/codegraph.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, mediaGenCaps, applyMediaGenDef } from './public/extra-tools.js';
 import { runDoctor, writeClipboard } from './lib/desktoptools.js';
+import { noDumpStatus } from './lib/nodump.js';
 import { studioSlashParse, runStudioSlash, studioPendingAnswer, OFFICE_KINDS } from './lib/clistudio.js';
 import { probeGhCli, ghSetupRequiredError } from './lib/github.js';
 import { discoverEnvironments, testEnvironment } from './lib/environments.js';
@@ -3798,7 +3799,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     }
     if (line === '/doctor') {
       const ghAuth = await srv.github.authStatus(true).catch(() => null);
-      const doc = await runDoctor({ workspace, ollamaUrl: srv.settings.ollamaUrl, githubAuth: ghAuth, githubUseCli: srv.settings.githubUseCli !== false, rtkStatus: { ...rtkStatus(), enabled: srv.settings.customizations?.rtk?.enabled !== false }, sandboxStatus: sandboxStatus(srv.DATA), environmentsCount: (srv.settings.environments || []).filter((e) => !e.archived).length });
+      const nd = process.platform === 'win32' ? null : { ...(await noDumpStatus()), reason: srv.noDumpApply?.reason || '' };
+      const doc = await runDoctor({ workspace, ollamaUrl: srv.settings.ollamaUrl, githubAuth: ghAuth, githubUseCli: srv.settings.githubUseCli !== false, rtkStatus: { ...rtkStatus(), enabled: srv.settings.customizations?.rtk?.enabled !== false }, sandboxStatus: sandboxStatus(srv.DATA), coreDumpStatus: nd, environmentsCount: (srv.settings.environments || []).filter((e) => !e.archived).length });
       console.log(`${C.bold}${C.accent}Doctor${C.reset} (${doc.summary})`);
       for (const c of doc.checks) {
         console.log(`  ${c.status === 'ok' ? `${C.ok}✓${C.reset}` : c.status === 'warn' ? `${C.warn}!${C.reset}` : `${C.dim}·${C.reset}`} ${c.name}: ${c.detail}`);
