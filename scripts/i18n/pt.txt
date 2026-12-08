@@ -3128,3 +3128,15 @@
 3199	{0} pareciam iguais ao quadro anterior, então não são enviados de novo.
 3200	Mostrar vídeos à IA quadro a quadro (5 por segundo)
 3201	Cada quadro recebe uma etiqueta como “clip.mp4 quadro #12”. Quadros que parecem iguais são enviados uma vez, e o resto é agrupado em poucas imagens, para continuar leve. Desligado: 8 quadros fixos.
+3202	Imagem do som
+3203	A imagem do som que a IA recebe com a Ficha de som: forma de onda, espectrograma com a linha de tom e intensidade ao longo do tempo.
+3204	som com mais de 200 MB
+3205	Não foi possível medir {0}: {1}
+3206	Não medido ({0}): a IA recebe só o nome
+3207	medindo o som…
+3208	Ouvindo
+3209	o som
+3210	mais de {0} minutos, longo demais para medir aqui
+3211	este formato de som não pôde ser decodificado aqui
+3212	não há som nele
+3213	o vídeo não tem uma faixa de som que possa ser lida

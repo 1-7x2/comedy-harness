@@ -3142,3 +3142,15 @@
 3199	{0} looked the same as the frame before, so they are not sent again.
 3200	Show videos to the AI frame by frame (5 per second)
 3201	Each frame gets a tag like “clip.mp4 #12 frame”. Frames that look the same are sent once, and the rest are packed into a few pictures, so it stays light. Off: 8 still frames.
+3202	Sound picture
+3203	The picture of the sound the AI gets with its Sound Sheet: waveform, spectrogram with the pitch line, and loudness over time.
+3204	sound over 200 MB
+3205	Couldn’t measure {0}: {1}
+3206	Not measured ({0}): the AI gets only its name
+3207	measuring the sound…
+3208	Listening
+3209	to the sound
+3210	longer than {0} minutes, too long to measure here
+3211	this sound format could not be decoded here
+3212	there is no sound in it
+3213	the video has no sound track that could be read

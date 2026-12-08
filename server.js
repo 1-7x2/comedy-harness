@@ -14,6 +14,7 @@ import { spawn, execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { extractText } from './lib/extract.js';
 import { studioTools, openMade, imageFile, outputDir } from './lib/studio.js';
+import { hearingRoutes } from './lib/hearing.js';
 import { placeOutput, outputRoot, scratchRoot, scratchDir, listScratch, clearScratch, sweepScratch, keepScratch, ensureWorkFolders, tidyWorkFolders, moveOldScratch, WORK_FOLDERS, NOTES_FILE, readChatNotes, writeChatNotes, hasNotes, notesExcerpt } from './lib/workfolders.js';
 import { withFileLocks } from './lib/filelock.js';
 import { eventBus, publish as publishEvent } from './lib/runtime/event-bus.js';
@@ -4981,6 +4982,7 @@ async function proxy(req, res, target, init, telMeta = null) {
 }
 
 // ---------------------------------------------------------------- routes
+const soundRoutes = hearingRoutes(DATA);
 async function handleApi(req, res, url) {
   const p = url.pathname;
   const m = req.method;
@@ -4991,6 +4993,7 @@ async function handleApi(req, res, url) {
   if (extHandled !== false) return;
   const obsHandled = await handleObsRoutes(req, res, url);
   if (obsHandled !== false) return;
+  if (await soundRoutes(req, res, url)) return; // attached sounds kept for listen_to_sound (lib/hearing.js)
 
   if (p === '/api/info' && m === 'GET') {
     return send(res, 200, {

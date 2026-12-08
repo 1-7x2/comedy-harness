@@ -5,6 +5,7 @@
 import { parseLooseJson } from './toolrepair.js';
 import { OLD_VIDEO_FRAMES, numberedFrames, framesForModel, frameLabel, sheetLabel, numberRanges, videoFramesNote } from './plugins/videoframes.js';
 import { imageTag } from './plugins/imagetags.js';
+import { soundSheet, soundSummary, soundUnreadNote, soundPictureLabel } from './plugins/hearing.js';
 
 // A tool call's arguments as an object: broken JSON is repaired (toolrepair.js); what cannot be read is kept as _raw.
 export const parseArgs = (text) => {
@@ -24,8 +25,15 @@ function imageBlock(url) {
   return parsed ? { type: 'image', source: { type: 'base64', media_type: parsed.media, data: parsed.data } } : { type: 'text', text: '[image]' };
 }
 
-// ---- attachment helpers. Sound files are not taken (no model here hears them); a video goes as still frames.
-export const AUDIO_EXT = /\.(mp3|wav|ogg|m4a|flac|aac|opus|webm)$/i;
+// ---- attachment helpers. A sound file goes as its Sound Sheet and a picture of it (no model here hears sound: the
+// hidden hearing plugin measures it, public/plugins/hearing.js); a video goes as still frames.
+export const AUDIO_EXT = /\.(mp3|wav|ogg|oga|m4a|flac|aac|opus|webm|weba|aif|aiff|wma)$/i;
+const AUDIO_MIME_BY_EXT = { mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', m4a: 'audio/mp4', flac: 'audio/flac', aac: 'audio/aac', opus: 'audio/opus', webm: 'audio/webm', weba: 'audio/webm', aif: 'audio/aiff', aiff: 'audio/aiff', wma: 'audio/x-ms-wma' };
+export function audioMime(name = '', mime = '') {
+  const m = String(mime || '').toLowerCase().split(';')[0].trim();
+  if (m.startsWith('audio/')) return m;
+  return AUDIO_MIME_BY_EXT[String(name || '').toLowerCase().split('.').pop()] || 'audio/mpeg';
+}
 export const VIDEO_EXT = /\.(mp4|webm|mov|m4v|mkv|avi|mpe?g|3gp)$/i;
 const VIDEO_MIME_BY_EXT = {
   mp4: 'video/mp4',
@@ -108,15 +116,25 @@ export function supportsVision(model) {
 //                 drawn (yet); then opts.sheetsAllowed key frames go one picture each.
 //   opts.perPicture: a tag can follow each picture (false for Ollama: its pictures ride beside the text, so a note
 //                 says what comes in which order).
+//   opts.recent: one of the latest few user messages: a sound gets its whole Sound Sheet and its picture (older: a
+//                 line). opts.canListen: the model can call listen_to_sound.
 // Returns { parts, textNotes }: parts are image_url parts, with text parts for the tags between them.
 export function buildAttachmentParts(attachments = [], model = null, opts = {}) {
-  const { numbers = null, videoFrames = false, sheets = null, sheetsAllowed = OLD_VIDEO_FRAMES, perPicture = true } = opts;
+  const { numbers = null, videoFrames = false, sheets = null, sheetsAllowed = OLD_VIDEO_FRAMES, perPicture = true, recent = true, canListen = false } = opts;
   const parts = [];
   const textNotes = [];
   const order = []; // what each picture is, for the note that lists them when tags can't follow them
   const visionOk = supportsVision(model);
   const picture = (data, mime = 'image/jpeg') => parts.push({ type: 'image_url', image_url: { url: String(data).startsWith('data:') ? data : `data:${mime};base64,${data}` } });
   const tag = (text) => { if (perPicture) parts.push({ type: 'text', text }); };
+  // A sound (a sound file, or a video's sound track) measured by the hearing plugin: its sheet, and its picture for a
+  // model that sees.
+  const sound = (a, name, kind) => {
+    if (!recent) { textNotes.push(soundSummary(name, a.hearing, { kind, canListen })); return; }
+    const pic = visionOk && /^data:image\//.test(String(a.soundPic || ''));
+    if (pic) { picture(a.soundPic); tag(soundPictureLabel(name, kind)); order.push(`${name}: sound picture`); }
+    textNotes.push(soundSheet(name, a.hearing, { kind, picture: pic, canListen }));
+  };
   for (const a of attachments || []) {
     if (!a) continue;
     if (a.kind === 'image') {
@@ -145,10 +163,13 @@ export function buildAttachmentParts(attachments = [], model = null, opts = {}) 
         if (picked.frames.length) order.push(`${name} frames ${numberRanges(picked.frames.map((f) => f.n))}`);
         textNotes.push(videoFramesNote(a, picked, { perPicture }));
       }
+      if (a.hearing) sound(a, name, 'video');
     } else if (a.kind === 'pdf') {
       textNotes.push(`<attachment name="${a.name || 'document.pdf'}">\n${a.text || '[No text could be read from this PDF.]'}\n</attachment>`);
     } else if (a.kind === 'audio') {
-      textNotes.push(`<attachment name="${a.name || 'audio'}">\n[A sound file (${a.mime || 'audio'}). Models here can't hear sound.]\n</attachment>`);
+      const name = a.name || 'sound';
+      if (a.hearing) sound(a, name, 'sound');
+      else textNotes.push(soundUnreadNote(name, a.hearingError || 'it was attached before Comedy Harness measured sounds'));
     } else if (a.kind === 'video') {
       const name = a.name || 'video.mp4';
       const mime = videoMime(name, a.mime);
@@ -162,7 +183,7 @@ export function buildAttachmentParts(attachments = [], model = null, opts = {}) 
         order.push(`${name}: ${frames.length === 1 ? '1 still frame' : `${frames.length} still frames`}`);
         const times = frames.map((f) => `${Number(f.t || 0).toFixed(1)}s`).join(', ');
         const countWord = frames.length === 1 ? '1 still frame' : `${frames.length} still frames`;
-        textNotes.push(`<attachment name="${name}" kind="video"${durAttr}>Shown as ${countWord} at ${times}; the sound track is not included.</attachment>`);
+        textNotes.push(`<attachment name="${name}" kind="video"${durAttr}>Shown as ${countWord} at ${times}; ${a.hearing ? 'its sound track is measured in the Sound Sheet that follows' : 'the sound track is not included'}.</attachment>`);
       } else {
         const details = [mime];
         if (Number.isFinite(dur) && dur > 0) details.push(`${dur.toFixed(1)}s`);
@@ -170,6 +191,7 @@ export function buildAttachmentParts(attachments = [], model = null, opts = {}) 
         const reason = !visionOk ? 'This model cannot see video or images.' : 'No preview frames could be extracted from this video.';
         textNotes.push(`<attachment name="${name}" kind="video"${durAttr}>\n[Video attachment (${details.join(', ')}). ${reason}]\n</attachment>`);
       }
+      if (a.hearing) sound(a, name, 'video');
     }
   }
   // Ollama's pictures can't have text between them: say what each one is, in order (only when there is more than one
