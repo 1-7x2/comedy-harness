@@ -3154,3 +3154,13 @@
 3151	Also with local models
 3152	Off by default: your own computer writes one more short reply after every answer.
 3153	Open in the Artifacts pane
+3154	video over 200 MB
+3155	Gemini context cache
+3156	Keep the long start of a chat that does not change on Google’s servers for a few minutes, so the next requests cost less. Only when it saves money. On by default.
+3157	Picture & video AI…
+3158	Picture & video AI
+3159	Off by default. When it is on and you are online, the AI can make a picture or a video from a description with your own provider key (create_image, create_video). Pictures drawn with SVG, HTML or Three.js keep working offline, without it.
+3160	Pictures
+3161	Videos
+3162	The provider charges for every picture or video. A video can take a few minutes.
+3163	No key saved for {0} yet: add one under Your providers.

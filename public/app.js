@@ -1,7 +1,7 @@
 // Comedy Harness — browser app.
 import { PROVIDERS, PROVIDER_MAP } from '/providers.js';
 import { CLOUD_ACCOUNT_PROVIDERS } from '/cloudproviders.js';
-import { openLocalEnginesModal, openCloudAccountsModal, openProviderSignInModal, openPricesModal } from '/modelsources.js';
+import { openLocalEnginesModal, openCloudAccountsModal, openProviderSignInModal, openPricesModal, openMediaGenModal } from '/modelsources.js';
 import { openStorageModal, openWebhooksModal, openTrustModal } from '/settingsmore.js';
 import { parseShellEscape, shellContextNote } from '/shellescape.js';
 import { buildHandoffDraft } from '/handoff.js';
@@ -8523,7 +8523,7 @@ function providerFormHtml(st) {
     <div class="field"><label>Extra model IDs <span class="muted">(optional, comma-separated)</span></label><input type="text" id="s-extra" value="${esc((st.extraModels?.[p.id] || []).join(', '))}" placeholder="${p.discover === false || p.keyOptional ? 'e.g. the deployment or model names you use' : 'Only if a model is missing from the list'}"></div>
     <div style="display:flex;gap:8px;align-items:center"><button class="btn primary small" id="s-prov-save">${hint ? `Update ${esc(p.name)}` : `Add ${esc(p.name)}`}</button><span class="muted" id="s-prov-status" style="font-size:12.5px"></span></div>
     <div class="field" style="margin-top:18px"><label>Your providers</label>${rows || '<p class="muted" style="margin:4px 0">None yet. Pick one above and paste its key.</p>'}</div>
-    <div class="aux-actions ms-actions"><button type="button" class="btn small" id="s-ms-local">${ic('cpu')} ${esc(T('Model servers on this PC…'))}</button><button type="button" class="btn small" id="s-ms-cloud">${ic('server')} ${esc(T('Cloud accounts…'))}</button><button type="button" class="btn small" id="s-ms-signin">${ic('lock')} ${esc(T('Sign in to a provider…'))}</button><button type="button" class="btn small" id="s-ms-prices">${ic('weight')} ${esc(T('Prices & spending…'))}</button></div>
+    <div class="aux-actions ms-actions"><button type="button" class="btn small" id="s-ms-local">${ic('cpu')} ${esc(T('Model servers on this PC…'))}</button><button type="button" class="btn small" id="s-ms-cloud">${ic('server')} ${esc(T('Cloud accounts…'))}</button><button type="button" class="btn small" id="s-ms-signin">${ic('lock')} ${esc(T('Sign in to a provider…'))}</button><button type="button" class="btn small" id="s-ms-prices">${ic('weight')} ${esc(T('Prices & spending…'))}</button><button type="button" class="btn small" id="s-ms-media">${ic('image')} ${esc(T('Picture & video AI…'))}</button></div>
     <div class="field" style="margin-top:18px"><label>Web search keys <span class="muted">(optional)</span></label>
       <div class="field-row"><input type="password" id="s-tavily" placeholder="${st.searchKeyHints?.tavily ? `Tavily: saved (${esc(st.searchKeyHints.tavily)})` : 'Tavily API key'}" autocomplete="off"><input type="password" id="s-brave" placeholder="${st.searchKeyHints?.brave ? `Brave Search: saved (${esc(st.searchKeyHints.brave)})` : 'Brave Search API key'}" autocomplete="off">
         <input type="password" id="s-exa" placeholder="${st.searchKeyHints?.exa ? esc(T('Exa: saved ({0})', st.searchKeyHints.exa)) : esc(T('Exa API key'))}" autocomplete="off"><input type="password" id="s-kagi" placeholder="${st.searchKeyHints?.kagi ? esc(T('Kagi: saved ({0})', st.searchKeyHints.kagi)) : esc(T('Kagi API key (Bot token)'))}" autocomplete="off">
@@ -8993,7 +8993,7 @@ function openSettings(tab = 'general') {
       const clearSearch = $('#s-search-clear', el);
       if (clearSearch) clearSearch.onclick = async (e) => { e.preventDefault(); await putSettings({ searchKeys: { tavily: '', brave: '', exa: '', kagi: '', perplexity: '' } }); openSettings('models'); toast('Search keys removed'); };
       // The model sources beside API keys (public/modelsources.js): each dialog comes back here when it closes.
-      for (const [id, open] of [['#s-ms-local', openLocalEnginesModal], ['#s-ms-cloud', openCloudAccountsModal], ['#s-ms-signin', openProviderSignInModal], ['#s-ms-prices', openPricesModal]]) {
+      for (const [id, open] of [['#s-ms-local', openLocalEnginesModal], ['#s-ms-cloud', openCloudAccountsModal], ['#s-ms-signin', openProviderSignInModal], ['#s-ms-prices', openPricesModal], ['#s-ms-media', openMediaGenModal]]) {
         const b = $(id, el); if (b) b.onclick = async () => { await saveSettingsFrom(el, 'models', true); open(modelSourcesCtx()); };
       }
       mountGitHubSettings(el);

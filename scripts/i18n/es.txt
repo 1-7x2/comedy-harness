@@ -3140,3 +3140,13 @@
 3151	También con modelos locales
 3152	Desactivado por defecto: tu propio ordenador escribe una respuesta corta más después de cada respuesta.
 3153	Abrir en el panel Artefactos
+3154	vídeo de más de 200 MB
+3155	Caché de contexto de Gemini
+3156	Guarda unos minutos en los servidores de Google el principio largo de un chat que no cambia, para que las siguientes solicitudes cuesten menos. Solo cuando ahorra dinero. Activado por defecto.
+3157	IA de imágenes y vídeo…
+3158	IA de imágenes y vídeo
+3159	Desactivado por defecto. Cuando está activado y tienes conexión, la IA puede crear una imagen o un vídeo a partir de una descripción con tu propia clave del proveedor (create_image, create_video). Las imágenes dibujadas con SVG, HTML o Three.js siguen funcionando sin conexión, sin esto.
+3160	Imágenes
+3161	Vídeos
+3162	El proveedor cobra cada imagen o vídeo. Un vídeo puede tardar unos minutos.
+3163	Aún no hay ninguna clave guardada para {0}: añade una en Tus proveedores.
