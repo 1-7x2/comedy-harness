@@ -3119,3 +3119,12 @@
 3190	no tiene texto que leer
 3191	Ayudantes a los que la IA puede pasar trabajo con delegate_task. Cada uno es un archivo Markdown con sus propias herramientas, modelo e instrucciones: en .comedy/agents o .agents/agents para este proyecto, o en ~/.comedy/agents para todos los proyectos. El README tiene un ejemplo.
 3192	Los 36 proveedores en la nube, los inicios de sesión de proveedores y los modelos en la nube de Ollama. Los modelos de este PC siguen funcionando.
+3193	Imagen {0}
+3194	{0} fotogramas
+3195	leyendo fotograma {0} de {1}…
+3196	{0} fotograma #{1}
+3197	Igual que #{0}
+3198	{0} fotogramas, {1} por segundo, cada uno con la etiqueta que ve la IA debajo.
+3199	{0} se veían igual que el fotograma anterior, así que no se envían de nuevo.
+3200	Mostrar los vídeos a la IA fotograma a fotograma (5 por segundo)
+3201	Cada fotograma lleva una etiqueta como «clip.mp4 fotograma #12». Los fotogramas que se ven iguales se envían una vez y el resto se agrupa en pocas imágenes, para que siga siendo ligero. Desactivado: 8 fotogramas fijos.

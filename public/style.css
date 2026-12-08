@@ -2052,3 +2052,21 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .art-inline-head .icon-btn:hover { background: var(--hover); color: var(--text); }
 .art-inline iframe { display: block; width: 100%; height: 240px; max-height: 450px; border: var(--dp, 1px) solid var(--line); border-radius: 10px; background: var(--bg); }
 .art-inline-md { border: var(--dp, 1px) solid var(--line); border-radius: 10px; padding: 8px 12px; max-height: 450px; overflow: auto; }
+
+/* ---- Picture numbers and video frames (hidden plugins, 2026-12-08): "Image 3" under each picture of a sent message
+   and on its chip in the box (public/plugins/imagetags.js); "62 frames" on a sent video opens every frame the AI got,
+   each with its tag under it (public/plugins/videoframes.js). */
+.attach-thumbs .att-fig { margin: 0; display: flex; flex-direction: column; align-items: center; gap: var(--gap-3); }
+.attach-thumbs .att-fig figcaption { font-size: 12px; line-height: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+.attach-chip .img-no { flex: none; font-size: 12px; font-weight: 600; line-height: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+.file-pill .pill-link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent-2); cursor: pointer; }
+.file-pill .pill-link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.vf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: var(--gap-10); margin: 0 0 16px; }
+.vf-tile { margin: 0; display: flex; flex-direction: column; gap: var(--gap-3); min-width: 0; }
+.vf-pic { display: block; width: 100%; padding: 0; border: var(--dp, 1px) solid var(--line); border-radius: 8px; overflow: hidden; background: #000; cursor: zoom-in; }
+.vf-pic img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.vf-tile.same .vf-pic { opacity: .5; }
+.vf-tile figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--gap-6); font-size: 12px; line-height: normal; color: var(--text); min-width: 0; }
+.vf-tile figcaption > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 0; }
+.vf-time { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.vf-tile small { flex-basis: 100%; color: var(--faint); font-size: 12px; }

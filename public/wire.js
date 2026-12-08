@@ -3,6 +3,8 @@
 // The history is built in Chat Completions form; these turn it into the Anthropic Messages and OpenAI Responses
 // forms, add effort (thinking), keep the prompt's start the same from turn to turn, and turn videos into still frames.
 import { parseLooseJson } from './toolrepair.js';
+import { OLD_VIDEO_FRAMES, numberedFrames, framesForModel, frameLabel, sheetLabel, numberRanges, videoFramesNote } from './plugins/videoframes.js';
+import { imageTag } from './plugins/imagetags.js';
 
 // A tool call's arguments as an object: broken JSON is repaired (toolrepair.js); what cannot be read is kept as _raw.
 export const parseArgs = (text) => {
@@ -94,16 +96,56 @@ export function supportsVision(model) {
   return !!(model.vision === true || model.vision === 1 || (Array.isArray(model.caps) && model.caps.includes('vision')));
 }
 
-// What attachments other than pictures, text and folders add to a message: a video's still frames (for a model that
-// sees pictures) with a note saying so, or a text note. Older versions also kept PDFs and sound files in chats: a
-// PDF from one of those chats goes as its text, a sound file as a note.
-export function buildAttachmentParts(attachments = [], model = null) {
+// What attachments other than text and folders add to a message: pictures (each followed by its tag "[Image 3]",
+// public/plugins/imagetags.js), a video's frames (public/plugins/videoframes.js: contact sheets with each frame's tag
+// under it, or single frames each followed by its tag) for a model that sees pictures, with a note saying what they
+// are, or a text note. Older versions also kept PDFs and sound files in chats: a PDF from one of those chats goes as
+// its text, a sound file as a note.
+//   opts.numbers: Map(picture → its number in the chat) (numberImages). Pictures with a number go here; without one,
+//                 the caller adds pictures itself, untagged, as before.
+//   opts.videoFrames: the video frames plugin is on (Settings → General). Off, a video gives up to 8 still frames.
+//   opts.sheets(a): the contact sheets drawn for a video, { plan, images: [base64 JPEG] }, or null when they are not
+//                 drawn (yet); then opts.sheetsAllowed key frames go one picture each.
+//   opts.perPicture: a tag can follow each picture (false for Ollama: its pictures ride beside the text, so a note
+//                 says what comes in which order).
+// Returns { parts, textNotes }: parts are image_url parts, with text parts for the tags between them.
+export function buildAttachmentParts(attachments = [], model = null, opts = {}) {
+  const { numbers = null, videoFrames = false, sheets = null, sheetsAllowed = OLD_VIDEO_FRAMES, perPicture = true } = opts;
   const parts = [];
   const textNotes = [];
+  const order = []; // what each picture is, for the note that lists them when tags can't follow them
   const visionOk = supportsVision(model);
+  const picture = (data, mime = 'image/jpeg') => parts.push({ type: 'image_url', image_url: { url: String(data).startsWith('data:') ? data : `data:${mime};base64,${data}` } });
+  const tag = (text) => { if (perPicture) parts.push({ type: 'text', text }); };
   for (const a of attachments || []) {
     if (!a) continue;
-    if (a.kind === 'pdf') {
+    if (a.kind === 'image') {
+      if (!numbers?.has(a) || !visionOk || !a.data) continue;
+      picture(a.data, a.mime || 'image/png');
+      tag(`[${imageTag(numbers.get(a))}]`);
+      order.push(`${imageTag(numbers.get(a))} (${a.name || 'image'})`);
+    } else if (a.kind === 'video' && visionOk && videoFrames && a.fps && numberedFrames(a).some((f) => f.data)) {
+      // The video frames plugin: the sheets drawn for this model, or key frames one picture each until they are.
+      const name = a.name || 'video.mp4';
+      const drawn = sheets ? sheets(a) : null;
+      if (drawn?.images?.length) {
+        const { pages } = drawn.plan;
+        drawn.images.forEach((b64, i) => {
+          picture(b64);
+          tag(sheetLabel(name, pages[i], i, pages.length));
+          order.push(`${name} sheet ${i + 1}`);
+        });
+        textNotes.push(videoFramesNote(a, drawn.plan, { perPicture }));
+      } else {
+        const picked = framesForModel(a, Math.max(1, sheetsAllowed));
+        for (const f of picked.frames) {
+          picture(f.data);
+          tag(frameLabel(name, f));
+        }
+        if (picked.frames.length) order.push(`${name} frames ${numberRanges(picked.frames.map((f) => f.n))}`);
+        textNotes.push(videoFramesNote(a, picked, { perPicture }));
+      }
+    } else if (a.kind === 'pdf') {
       textNotes.push(`<attachment name="${a.name || 'document.pdf'}">\n${a.text || '[No text could be read from this PDF.]'}\n</attachment>`);
     } else if (a.kind === 'audio') {
       textNotes.push(`<attachment name="${a.name || 'audio'}">\n[A sound file (${a.mime || 'audio'}). Models here can't hear sound.]\n</attachment>`);
@@ -113,12 +155,11 @@ export function buildAttachmentParts(attachments = [], model = null) {
       const bytes = videoByteSize(a);
       const dur = Number(a.duration);
       const durAttr = Number.isFinite(dur) && dur > 0 ? ` duration="${dur.toFixed(1)}s"` : '';
-      const frames = Array.isArray(a.frames) ? a.frames.filter((f) => f && f.data) : [];
+      // Up to 8 still frames: the plugin is off (a video read by it gives its 8 key frames), or the video is from before it.
+      const frames = a.fps ? framesForModel(a, OLD_VIDEO_FRAMES).frames : Array.isArray(a.frames) ? a.frames.filter((f) => f && f.data) : [];
       if (visionOk && frames.length) {
-        for (const f of frames) {
-          const url = String(f.data).startsWith('data:') ? f.data : `data:image/jpeg;base64,${f.data}`;
-          parts.push({ type: 'image_url', image_url: { url } });
-        }
+        for (const f of frames) picture(f.data);
+        order.push(`${name}: ${frames.length === 1 ? '1 still frame' : `${frames.length} still frames`}`);
         const times = frames.map((f) => `${Number(f.t || 0).toFixed(1)}s`).join(', ');
         const countWord = frames.length === 1 ? '1 still frame' : `${frames.length} still frames`;
         textNotes.push(`<attachment name="${name}" kind="video"${durAttr}>Shown as ${countWord} at ${times}; the sound track is not included.</attachment>`);
@@ -131,6 +172,9 @@ export function buildAttachmentParts(attachments = [], model = null) {
       }
     }
   }
+  // Ollama's pictures can't have text between them: say what each one is, in order (only when there is more than one
+  // kind of thing, or tags would otherwise be missing).
+  if (!perPicture && order.length && (order.length > 1 || numbers)) textNotes.push(`[The pictures with this message come in this order: ${order.join('; ')}.]`);
   return { parts, textNotes };
 }
 

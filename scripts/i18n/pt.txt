@@ -3119,3 +3119,12 @@
 3190	não há texto para ler nele
 3191	Ajudantes a quem a IA pode passar trabalho com delegate_task. Cada um é um arquivo Markdown com suas próprias ferramentas, modelo e instruções: em .comedy/agents ou .agents/agents para este projeto, ou em ~/.comedy/agents para todos os projetos. O README tem um exemplo.
 3192	Os 36 provedores na nuvem, os logins de provedores e os modelos na nuvem do Ollama. Os modelos deste PC continuam funcionando.
+3193	Imagem {0}
+3194	{0} quadros
+3195	lendo quadro {0} de {1}…
+3196	{0} quadro #{1}
+3197	Igual ao #{0}
+3198	{0} quadros, {1} por segundo, cada um com a etiqueta que a IA vê embaixo.
+3199	{0} pareciam iguais ao quadro anterior, então não são enviados de novo.
+3200	Mostrar vídeos à IA quadro a quadro (5 por segundo)
+3201	Cada quadro recebe uma etiqueta como “clip.mp4 quadro #12”. Quadros que parecem iguais são enviados uma vez, e o resto é agrupado em poucas imagens, para continuar leve. Desligado: 8 quadros fixos.
