@@ -38,7 +38,7 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
   else if (m.method === 'tools/list') out({ tools: [{ name: 'ping', description: 'Ping', inputSchema: { type: 'object', properties: {} } }] });
   else if (m.id !== undefined) out({}); });`);
   const src = path.join(tmp, 'src', 'demo');
-  const man = (v) => { fs.mkdirSync(path.join(src, '.claude-plugin'), { recursive: true }); fs.writeFileSync(path.join(src, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'demo', version: v })); };
+  const man = (v) => { fs.mkdirSync(path.join(src, '.comedy-plugin'), { recursive: true }); fs.writeFileSync(path.join(src, '.comedy-plugin', 'plugin.json'), JSON.stringify({ name: 'demo', version: v })); };
   man('1.0.0');
   fs.writeFileSync(path.join(src, '.mcp.json'), JSON.stringify({ mcpServers: { server: { command: process.execPath, args: [MOCK] } } }));
   fs.mkdirSync(path.join(src, 'skills', 'demo-guide'), { recursive: true });

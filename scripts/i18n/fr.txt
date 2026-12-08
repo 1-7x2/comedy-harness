@@ -790,7 +790,6 @@
 798	Désactivé
 799	Utilise l’ancien transport HTTP+SSE, non pris en charge.
 800	le .mcp.json de ce projet
-801	les réglages d’Antigravity
 802	Indiqué dans {0}. Autorisez-le pour que Comedy Harness puisse le démarrer.
 803	Autoriser et connecter
 804	Recharger les outils
@@ -1353,9 +1352,6 @@
 1363	Autoriser ces hooks ?
 1364	Ce projet veut que Comedy Harness lance ces commandes pendant que l’IA travaille : {0}. Ne les autorisez que si vous faites confiance à ce projet. Si le fichier change, la question vous sera reposée.
 1365	Listé dans le .mcp.json de ce projet. Autorisez-le pour que Comedy Harness puisse le démarrer.
-1366	Listé dans les réglages de Claude Desktop. Autorisez-le pour que Comedy Harness puisse le démarrer.
-1367	Listé dans les réglages de Claude Code. Autorisez-le pour que Comedy Harness puisse le démarrer.
-1368	Listé dans les réglages d’Antigravity. Autorisez-le pour que Comedy Harness puisse le démarrer.
 1369	Aucun modèle disponible pour l’instant.
 1370	Instructions de base
 1371	Règles et instructions du projet
@@ -1404,7 +1400,6 @@
 1414	Ouvrir le chat
 1415	Prompts planifiés. Chaque exécution ouvre son propre chat dans la barre latérale. Le serveur de Comedy Harness les lance : ils continuent même si la page est fermée ou rechargée, tant que Comedy Harness tourne.
 1416	Agents assistants ({0})
-1417	Des assistants à qui l’IA peut confier du travail avec delegate_task. Chacun est un fichier Markdown avec ses propres outils, son modèle et ses instructions : dans .comedy/agents, .agents/agents ou .claude/agents pour ce projet, ou dans ~/.comedy/agents et ~/.claude/agents pour tous les projets. Le README contient un exemple.
 1418	tous les outils
 1419	le modèle du chat
 1420	{0} étapes
@@ -2721,9 +2716,7 @@
 2731	Terminaux (@terminal)
 2732	Ce terminal n’a encore rien à afficher.
 2733	Il n’y a pas de mode nommé {0} ici.
-2734	compte cloud
 2735	Serveurs de modèles sur ce PC…
-2736	Comptes cloud…
 2737	Se connecter à un fournisseur…
 2738	Prix et dépenses…
 2739	Exa : enregistrée ({0})
@@ -2759,8 +2752,6 @@
 2769	Ajouter des modes
 2770	Un fichier Markdown dans .comedy/modes (ce projet) ou ~/.comedy/modes (tous les projets).
 2771	Extensions et sidecars
-2772	Serveurs MCP, compétences, règles, commandes slash et agents assistants de Claude Code, Cursor, Windsurf, Codex, OpenCode, Gemini CLI et Pi
-2773	Migrer depuis d’autres outils d’IA…
 2774	Désarchiver
 2775	Archiver
 2776	Tags…
@@ -2802,25 +2793,7 @@
 2812	Déchargement…
 2813	{0} chargé
 2814	{0} déchargé
-2815	une clé API Bedrock
-2816	votre profil AWS
-2817	variables d’environnement
-2818	clés d’accès
-2819	la commande gcloud
-2820	un compte de service
-2821	Application Default Credentials
-2822	Enregistrée. Collez-en une nouvelle pour la remplacer.
-2823	Collez le JSON du fichier de clé
 2824	Enregistré. Tapez pour remplacer.
-2825	Prêt
-2826	signe les requêtes avec {0}
-2827	Non configuré
-2828	Autres ID de modèles (séparés par des virgules)
-2829	Les modèles auxquels votre compte a accès. Quelques-uns des plus courants sont déjà listés.
-2830	Retirer {0}
-2831	Comptes cloud
-2832	Ses clés enregistrées sont supprimées de cet ordinateur. Les discussions qui ont utilisé ses modèles restent.
-2833	Ce n’est pas un fichier de clé de compte de service (il faut client_email et private_key).
 2834	Connecté
 2835	se renouvelle tout seul
 2836	Saisissez le code {0} sur
@@ -2852,8 +2825,6 @@
 2862	Plafond quotidien (USD)
 2863	Avertir à (%)
 2864	Met l’agent en pause avant le prochain appel de modèle quand un plafond est atteint. Les coûts viennent du coût indiqué par le fournisseur, ou des prix ci-dessus. Les modèles locaux sont gratuits sauf s’ils ont un prix.
-2865	Maintien du cache de prompt
-2866	Envoie un minuscule signal avant l’expiration du cache de prompt du fournisseur, seulement quand ça fait économiser de l’argent. Activé par défaut.
 2867	Mise à jour…
 2868	Détails des modèles mis à jour ({0} modèles).
 2869	Mise à jour impossible : {0}
@@ -2929,16 +2900,7 @@
 2939	{0} redemandera la prochaine fois qu’une discussion l’ouvrira. Ses hooks, serveurs MCP et extensions s’arrêtent d’ici là.
 2940	Confiance révoquée
 2941	Serveur MCP
-2942	Compétence
-2943	Règle
-2944	Commande slash
-2945	Agent assistant
 2946	Ignoré : {0}
-2947	Migrer depuis d’autres outils d’IA
-2948	{0} à importer, {1} ignorés
-2949	Rien à importer n’a été trouvé.
-2950	Cochez au moins un élément.
-2951	Certains éléments n’ont pas été importés : {0}
 2952	En attente de redémarrage
 2953	Planté
 2954	Démarrage
@@ -3032,25 +2994,11 @@
 3042	Exécuter cette commande ?
 3043	L’utilisateur du sandbox garde l’accès à chaque dossier de projet où il a travaillé. Cela le lui retire pour tous ; il le récupère à la prochaine commande exécutée dans l’un d’eux.
 3044	trouvé
-3045	Ce que Comedy Harness a trouvé dans les paramètres d’autres outils d’IA sur ce PC et dans ce projet. Rien ne change dans ces outils ; ce que vous cochez est copié ici.
-3046	{0} importé(s). Les serveurs MCP démarrent à l’usage ; les compétences, règles, agents et prompts sont dans Personnalisations.
 3047	{0} redémarrages
 3048	{0} modèles
-3049	Utilisez des modèles via votre propre compte AWS ou Google Cloud au lieu d’une clé API. Les requêtes sont signées sur ce PC ; les clés sont chiffrées ici et ne partent que vers AWS ou Google.
 3050	Résumer les anciens messages pour libérer du contexte. Ajoutez ce qu’il faut garder : /compact <sujet>
 3051	Démarrer une nouvelle discussion à partir d’un court résumé de celle-ci : /handoff <prochain objectif>
 3052	Changer de mode, y compris les vôtres : /mode <nom>
-3053	le nom « rea » est intégré
-3054	un serveur portant ce nom existe déjà dans Comedy Harness
-3055	un prompt enregistré portant ce nom existe déjà
-3056	Comedy Harness charge déjà ce fichier de règles
-3057	Comedy Harness lit déjà cet agent (ses dossiers .claude/agents)
-3058	Comedy Harness lit déjà ce skill (il parcourt les dossiers .claude/skills)
-3059	un agent portant ce nom existe déjà
-3060	Pi : aucune configuration trouvée dans ~/.pi (son emplacement n’est pas documenté ici) ; ignoré.
-3061	Pi : ~/.pi existe, mais aucun serveur MCP n’a été trouvé dans settings.json/config.json ; le reste de sa configuration n’est pas documenté ici.
-3062	même texte que {0}
-3063	Les 36 fournisseurs cloud, les comptes AWS et Google Cloud, les connexions aux fournisseurs et les modèles cloud d’Ollama. Les modèles de ce PC continuent de marcher.
 3064	Détails des modèles depuis models.dev
 3065	La mise à jour des prix et des tailles de contexte. La dernière copie enregistrée continue de marcher.
 3066	GitLab, Gitea et Forgejo
@@ -3142,16 +3090,8 @@
 3152	Désactivé par défaut : votre propre ordinateur écrit une courte réponse de plus après chaque réponse.
 3153	Ouvrir dans le volet Artefacts
 3154	vidéo de plus de 200 Mo
-3155	Cache de contexte Gemini
-3156	Garde quelques minutes sur les serveurs de Google le long début d’une conversation qui ne change pas, pour que les requêtes suivantes coûtent moins cher. Seulement quand cela fait économiser. Activé par défaut.
-3157	IA d’images et de vidéos…
-3158	IA d’images et de vidéos
-3159	Désactivé par défaut. Quand c’est activé et que vous êtes en ligne, l’IA peut créer une image ou une vidéo à partir d’une description avec votre propre clé de fournisseur (create_image, create_video). Les images dessinées en SVG, HTML ou Three.js fonctionnent toujours hors ligne, sans cela.
 3160	Images
 3161	Vidéos
-3162	Le fournisseur facture chaque image ou vidéo. Une vidéo peut prendre quelques minutes.
-3163	Aucune clé enregistrée pour {0} : ajoutez-en une dans Vos fournisseurs.
-3164	Images et vidéos créées à partir d’une description par votre fournisseur. L’IA les dessine elle-même à la place (SVG, HTML, Three.js).
 3165	Vidages mémoire
 3166	N’a pas pu lire un fichier de votre dossier personnel.
 3167	A pu lire un fichier de votre dossier personnel.
@@ -3177,3 +3117,6 @@
 3187	Windows demande les droits d’administrateur pour supprimer les utilisateurs ComedySandbox et ComedySandboxNet, leurs fichiers et la règle de pare-feu. Le bac à sable du système est désactivé.
 3188	Le bac à sable fonctionne : toutes les vérifications ont réussi.
 3189	Les utilisateurs du bac à sable existent, mais cette copie de Comedy Harness n’a pas leur mot de passe. Configurez à nouveau pour leur en donner de nouveaux.
+3190	aucun texte à lire dedans
+3191	Des assistants à qui l’IA peut confier du travail avec delegate_task. Chacun est un fichier Markdown avec ses propres outils, son modèle et ses instructions : dans .comedy/agents ou .agents/agents pour ce projet, ou dans ~/.comedy/agents pour tous les projets. Le README contient un exemple.
+3192	Les 36 fournisseurs cloud, les connexions aux fournisseurs et les modèles cloud d’Ollama. Les modèles de ce PC continuent de marcher.

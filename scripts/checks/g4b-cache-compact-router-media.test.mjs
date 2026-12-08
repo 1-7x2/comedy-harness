@@ -1,7 +1,7 @@
-// Checks for roadmap Steps 20 (multi-provider prompt caching & cache warmer),
+// Checks for roadmap Steps 20 (a prompt start that stays the same; provider-only caching and the warmer were removed),
 // 21 (overflow compact-and-retry, /compact <focus>, subagent compaction, no-cache summaries),
 // 22 (virtual model auto-router router:auto, stickiness, offline Ollama fallback),
-// and 23 (native PDF visual blocks, audio attachments, lib/extract.js fallback).
+// and 23 (attachments as text: PDFs through lib/extract.js; native PDF, audio and video were removed).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -14,29 +14,11 @@ import { fileURLToPath } from 'node:url';
 import {
   toAnthropic,
   toResponses,
-  toOpenAI,
-  toGemini,
-  resolveWire,
   extractVolatileLines,
   stabilizePrefix,
-  isOpenRouterAnthropic,
-  promptCacheKey,
-  anthropicCache,
-  openRouterAnthropicCache,
-  applyPromptCache,
-  isCacheError,
-  stripCache,
-  cacheEconomics,
-  shouldWarmCache,
-  createCacheWarmer,
-  buildCacheWarmPayload,
-  supportsNativePdf,
-  supportsNativeAudio,
-  hasNativePdfParts,
-  hasNativeAudioParts,
+  stabilizePayload,
   buildAttachmentParts,
-  audioFormat,
-  audioMime,
+  AUDIO_EXT,
 } from '../../public/wire.js';
 
 import {
@@ -124,98 +106,40 @@ function runCli(args, env = {}) {
 // STEP 20 — Multi-provider prompt caching & economics-aware cache warmer
 // =========================================================================
 
-test('Step 20: all 4 provider families build correct prompt-caching payloads and respect noCache', () => {
+test('Step 20 (what is left): the start of the prompt stays the same across days, with no provider-only cache marks', () => {
   const msgsDay1 = [
     { role: 'system', content: 'You are Comedy Harness.\nToday: Sun Dec 06 2026\nFollow rules.' },
     { role: 'user', content: 'First question' },
     { role: 'assistant', content: 'First answer' },
     { role: 'user', content: 'Second question' },
   ];
-  const msgsDay2 = [
-    { role: 'system', content: 'You are Comedy Harness.\nToday: Mon Dec 07 2026\nFollow rules.' },
-    { role: 'user', content: 'First question' },
-    { role: 'assistant', content: 'First answer' },
-    { role: 'user', content: 'Second question' },
-  ];
+  const msgsDay2 = msgsDay1.map((m, i) => (i === 0 ? { ...m, content: m.content.replace('Sun Dec 06', 'Mon Dec 07') } : { ...m }));
+  const noMarks = (p) => { const s = JSON.stringify(p); return !s.includes('cache_control') && !s.includes('prompt_cache_key'); };
 
-  // 1. Direct Anthropic: ephemeral cache_control on system, last tool, last message block + volatile date moved out
-  const a1 = toAnthropic(msgsDay1);
-  const aPayload = applyPromptCache('anthropic', {
-    model: 'claude-sonnet-4-6',
-    system: a1.system,
-    tools: [{ name: 'read_file' }, { name: 'edit_file' }],
-    messages: a1.messages,
-  }, { provider: 'anthropic', name: 'claude-sonnet-4-6' }, { sessionId: 'sess-1' });
-  assert.equal(aPayload.system[0].cache_control.type, 'ephemeral');
-  assert.ok(!aPayload.system[0].text.includes('Today:'), 'volatile Today line removed from Anthropic static system prefix');
-  assert.equal(aPayload.tools[0].cache_control, undefined);
-  assert.equal(aPayload.tools[1].cache_control.type, 'ephemeral');
-  assert.equal(aPayload.messages.at(-1).content.at(-1).cache_control.type, 'ephemeral');
+  // Anthropic: the date line leaves the system text and goes with the last message
+  const a1 = toAnthropic(msgsDay1); const a2 = toAnthropic(msgsDay2);
+  const ap1 = stabilizePayload('anthropic', { model: 'claude-sonnet-4-6', system: a1.system, tools: [{ name: 'read_file' }], messages: a1.messages });
+  const ap2 = stabilizePayload('anthropic', { model: 'claude-sonnet-4-6', system: a2.system, tools: [{ name: 'read_file' }], messages: a2.messages });
+  assert.equal(ap1.system, ap2.system);
+  assert.ok(!ap1.system.includes('Today:'));
+  assert.ok(JSON.stringify(ap1.messages.at(-1)).includes('Today: Sun Dec 06 2026'));
+  assert.ok(noMarks(ap1), 'no cache_control');
 
-  // noCache disables Anthropic cache writes (for one-off summary calls)
-  const aNoCache = applyPromptCache('anthropic', {
-    model: 'claude-sonnet-4-6',
-    system: 'Summarize.',
-    messages: [{ role: 'user', content: [{ type: 'text', text: 'conv' }] }],
-  }, { provider: 'anthropic', name: 'claude-sonnet-4-6' }, { noCache: true });
-  assert.equal(typeof aNoCache.system, 'string');
-  assert.equal(aNoCache.messages[0].content[0].cache_control, undefined);
+  // Responses API: the instructions stay byte-identical, no prompt_cache_key
+  const r1 = toResponses(msgsDay1); const r2 = toResponses(msgsDay2);
+  const rp1 = stabilizePayload('responses', { model: 'gpt-5', instructions: r1.instructions, input: r1.input });
+  const rp2 = stabilizePayload('responses', { model: 'gpt-5', instructions: r2.instructions, input: r2.input });
+  assert.equal(rp1.instructions, rp2.instructions);
+  assert.ok(!rp1.instructions.includes('Today:'));
+  assert.ok(noMarks(rp1));
 
-  // 2. Anthropic models via OpenRouter: cache_control passthrough on system + last 1-2 messages
-  const orModel = { provider: 'openrouter', name: 'anthropic/claude-sonnet-4.6' };
-  assert.equal(isOpenRouterAnthropic(orModel), true);
-  assert.equal(isOpenRouterAnthropic({ provider: 'openrouter', name: '~anthropic/claude-opus-latest' }), true);
-  assert.equal(isOpenRouterAnthropic({ provider: 'openrouter', name: 'openai/gpt-5' }), false);
-
-  const orPayload = applyPromptCache('openai', {
-    model: orModel.name,
-    messages: msgsDay1.map((m) => ({ ...m })),
-  }, orModel, { sessionId: 'sess-or' });
-  assert.equal(orPayload.messages[0].content[0].cache_control.type, 'ephemeral');
-  assert.ok(!orPayload.messages[0].content[0].text.includes('Today:'), 'volatile line moved out of OpenRouter system prompt');
-  assert.equal(orPayload.messages.at(-1).content.at(-1).cache_control.type, 'ephemeral');
-  assert.equal(orPayload.messages.at(-2).content.at(-1).cache_control.type, 'ephemeral');
-  // stripCache removes OpenRouter cache_control cleanly
-  stripCache(orPayload);
-  assert.equal(orPayload.messages[0].content[0].cache_control, undefined);
-
-  // OpenRouter with noCache omits cache_control
-  const orNoCache = openRouterAnthropicCache({ messages: [{ role: 'system', content: 'S' }, { role: 'user', content: 'U' }] }, orModel, { noCache: true });
-  assert.equal(typeof orNoCache.messages[0].content, 'string');
-
-  // 3. OpenAI & Responses API: stable prompt_cache_key per session
-  const oaiModel = { provider: 'openai', name: 'gpt-5' };
-  const key1 = promptCacheKey('chat_abc_123', oaiModel);
-  const key2 = promptCacheKey('chat_abc_123', oaiModel);
-  assert.equal(key1, key2);
-  assert.ok(key1.startsWith('comedy:chat_abc_123'));
-
-  const oaiChat = applyPromptCache('openai', { model: 'gpt-5', messages: msgsDay1.map((m) => ({ ...m })) }, oaiModel, { sessionId: 'chat_abc_123' });
-  assert.equal(oaiChat.prompt_cache_key, key1);
-
-  const r1 = toResponses(msgsDay1);
-  const r2 = toResponses(msgsDay2);
-  const resp1 = applyPromptCache('responses', { model: 'gpt-5', instructions: r1.instructions, input: r1.input }, oaiModel, { sessionId: 'chat_abc_123' });
-  const resp2 = applyPromptCache('responses', { model: 'gpt-5', instructions: r2.instructions, input: r2.input }, oaiModel, { sessionId: 'chat_abc_123' });
-  assert.equal(resp1.prompt_cache_key, key1);
-  assert.equal(resp1.instructions, resp2.instructions, 'Responses static instructions stay byte-identical across days');
-  assert.ok(!resp1.instructions.includes('Today:'));
-  assert.ok(isCacheError('Unknown parameter: prompt_cache_key'));
-  stripCache(resp1);
-  assert.equal(resp1.prompt_cache_key, undefined);
-
-  // 4. Gemini implicit-caching-friendly layout & DeepSeek prefix stabilization
-  const g1 = toGemini(msgsDay1);
-  const g2 = toGemini(msgsDay2);
-  assert.equal(g1.system_instruction.parts[0].text, g2.system_instruction.parts[0].text, 'Gemini system_instruction stays byte-identical across days');
-  assert.ok(!g1.system_instruction.parts[0].text.includes('Today:'));
-  assert.ok(g1.contents.at(-1).parts.some((p) => (p.text || '').includes('Today: Sun Dec 06 2026')));
-
-  const ds1 = applyPromptCache('openai', { model: 'deepseek-v4-pro', messages: msgsDay1.map((m) => ({ ...m })) }, { provider: 'deepseek', name: 'deepseek-v4-pro' });
-  const ds2 = applyPromptCache('openai', { model: 'deepseek-v4-pro', messages: msgsDay2.map((m) => ({ ...m })) }, { provider: 'deepseek', name: 'deepseek-v4-pro' });
-  assert.equal(ds1.messages[0].content, ds2.messages[0].content, 'DeepSeek static system prefix stays byte-identical across days');
-  assert.ok(ds1.messages.at(-1).content.includes('Today: Sun Dec 06 2026'));
-  assert.ok(ds2.messages.at(-1).content.includes('Today: Mon Dec 07 2026'));
+  // Chat Completions (OpenAI, OpenRouter, DeepSeek…): the system message stays byte-identical
+  const c1 = stabilizePayload('openai', { model: 'deepseek-v4-pro', messages: msgsDay1.map((m) => ({ ...m })) });
+  const c2 = stabilizePayload('openai', { model: 'deepseek-v4-pro', messages: msgsDay2.map((m) => ({ ...m })) });
+  assert.equal(c1.messages[0].content, c2.messages[0].content);
+  assert.ok(c1.messages.at(-1).content.includes('Today: Sun Dec 06 2026'));
+  assert.ok(c2.messages.at(-1).content.includes('Today: Mon Dec 07 2026'));
+  assert.ok(noMarks(c1));
 
   // Inline [Today: ...] extraction check
   const ex = extractVolatileLines('Rules here [Today: Sun Dec 06 2026]\nCurrent time: 14:22');
@@ -224,94 +148,12 @@ test('Step 20: all 4 provider families build correct prompt-caching payloads and
   assert.equal(stabilizePrefix([]).length, 0);
 });
 
-test('Step 20: cache warmer economics (shouldWarmCache), timer lifecycle and keepalive payloads', async () => {
-  const claude = { provider: 'anthropic', name: 'claude-sonnet-4-6' };
-  const gpt4o = { provider: 'openai', name: 'gpt-4o' };
-  const gpt5 = { provider: 'openai', name: 'gpt-5' };
-  const ollama = { provider: 'ollama', name: 'gemma4:e4b' };
-
-  // Disabled by default
-  assert.equal(shouldWarmCache({ enabled: false, model: claude, promptTokens: 20000, idleMs: 260_000 }).reason, 'disabled');
-  // Ollama unsupported
-  assert.equal(cacheEconomics(ollama), null);
-  assert.equal(shouldWarmCache({ enabled: true, model: ollama, promptTokens: 20000, idleMs: 260_000 }).reason, 'unsupported_provider');
-  // Too small prefix
-  assert.equal(shouldWarmCache({ enabled: true, model: claude, promptTokens: 500, idleMs: 260_000 }).reason, 'below_min_tokens');
-  // Too early -> gives waitMs
-  const early = shouldWarmCache({ enabled: true, model: claude, promptTokens: 15000, idleMs: 60_000 });
-  assert.equal(early.warm, false);
-  assert.equal(early.reason, 'too_early');
-  assert.equal(early.waitMs, 195_000);
-  // Expired -> don't warm
-  assert.equal(shouldWarmCache({ enabled: true, model: claude, promptTokens: 15000, idleMs: 310_000 }).reason, 'expired');
-  // Worth it on Anthropic 15k prefix right before TTL expiry
-  const ok = shouldWarmCache({ enabled: true, model: claude, promptTokens: 15000, idleMs: 260_000, warmCount: 0 });
-  assert.equal(ok.warm, true);
-  assert.equal(ok.reason, 'worth_it');
-  assert.ok(ok.expectedMissCost > ok.refreshCost * 1.2);
-  assert.ok(ok.expectedSavings > 0);
-  // Negative EV on gpt-4o (50% cache read factor -> refreshing costs more than expected miss)
-  const neg = shouldWarmCache({ enabled: true, model: gpt4o, promptTokens: 15000, idleMs: 260_000, warmCount: 0 });
-  assert.equal(neg.warm, false);
-  assert.equal(neg.reason, 'negative_ev');
-  // Positive EV on gpt-5 (10% cache read factor)
-  assert.equal(shouldWarmCache({ enabled: true, model: gpt5, promptTokens: 15000, idleMs: 260_000, warmCount: 0 }).warm, true);
-  // Max warms cap
-  assert.equal(shouldWarmCache({ enabled: true, model: claude, promptTokens: 15000, idleMs: 260_000, warmCount: 2 }).reason, 'max_warms');
-
-  // Timer orchestration with virtual clock
-  let t = 1_000_000;
-  const timers = [];
-  const warmed = [];
-  let enabled = true;
-  const warmer = createCacheWarmer({
-    isEnabled: () => enabled,
-    onWarm: async (st, decision) => { warmed.push({ st, decision }); },
-    now: () => t,
-    setTimer: (fn, delay) => { const h = { fn, delay, cleared: false }; timers.push(h); return h; },
-    clearTimer: (h) => { if (h) h.cleared = true; },
-  });
-  assert.equal(warmer.schedule('s1', { model: claude, promptTokens: 12000, lastAt: t }), true);
-  assert.equal(warmer.activeCount(), 1);
-  assert.equal(timers.length, 1);
-  t += timers[0].delay;
-  await timers[0].fn();
-  assert.equal(warmed.length, 1);
-  assert.equal(warmer.activeCount(), 1, 'schedules one follow-up warm');
-  warmer.cancel('s1');
-  assert.equal(warmer.activeCount(), 0);
-  enabled = false;
-  assert.equal(warmer.schedule('s1', { model: claude, promptTokens: 12000, lastAt: t }), false);
-
-  // Keepalive payloads for all 4 wires
-  const baseMsgs = [{ role: 'system', content: 'Sys' }, { role: 'user', content: 'Hi' }];
-  const wA = buildCacheWarmPayload('anthropic', claude, baseMsgs, [], { sessionId: 's1' });
-  assert.equal(wA.path, '/v1/messages');
-  assert.equal(wA.payload.max_tokens, 1);
-  assert.equal(wA.payload.system[0].cache_control.type, 'ephemeral');
-
-  const wR = buildCacheWarmPayload('responses', gpt5, baseMsgs, [], { sessionId: 's1' });
-  assert.equal(wR.path, '/responses');
-  assert.equal(wR.payload.max_output_tokens, 16);
-  assert.ok(wR.payload.prompt_cache_key);
-
-  const wG = buildCacheWarmPayload('gemini', { provider: 'google', name: 'gemini-2.5-flash' }, baseMsgs, [], { sessionId: 's1' });
-  assert.match(wG.path, /^\/models\/gemini-2\.5-flash:generateContent$/);
-  assert.equal(wG.payload.generationConfig.maxOutputTokens, 1);
-
-  const wO = buildCacheWarmPayload('openai', { provider: 'openrouter', name: 'anthropic/claude-sonnet-4.6' }, baseMsgs, [], { sessionId: 's1' });
-  assert.equal(wO.path, '/chat/completions');
-  assert.equal(wO.payload.max_tokens, 1);
-  assert.equal(wO.payload.messages[0].content[0].cache_control.type, 'ephemeral');
-});
-
 test('Step 20: usageFrom parses cached tokens for all provider families and addModelUsage tracks per physical model', () => {
   assert.deepEqual(usageFrom('anthropic', { input_tokens: 100, cache_read_input_tokens: 4500, cache_creation_input_tokens: 400, output_tokens: 80 }), { prompt: 5000, completion: 80, cached: 4500 });
   assert.deepEqual(usageFrom('openai', { prompt_tokens: 5000, completion_tokens: 80, prompt_tokens_details: { cached_tokens: 4000 }, cost: 0.0042 }), { prompt: 5000, completion: 80, cached: 4000, cost: 0.0042 });
   assert.deepEqual(usageFrom('openai', { prompt_tokens: 5000, completion_tokens: 80, cache_read_input_tokens: 3500 }), { prompt: 5000, completion: 80, cached: 3500 });
   assert.deepEqual(usageFrom('openai', { prompt_tokens: 5000, completion_tokens: 80, prompt_cache_hit_tokens: 4200 }), { prompt: 5000, completion: 80, cached: 4200 });
   assert.deepEqual(usageFrom('responses', { input_tokens: 3000, output_tokens: 50, input_tokens_details: { cached_tokens: 2400 } }), { prompt: 3000, completion: 50, cached: 2400 });
-  assert.deepEqual(usageFrom('gemini', { promptTokenCount: 6000, candidatesTokenCount: 150, thoughtsTokenCount: 50, cachedContentTokenCount: 5000 }), { prompt: 6000, completion: 200, cached: 5000 });
 
   let by = addModelUsage({}, { provider: 'anthropic', name: 'claude-haiku-4-5' }, { prompt: 1000, completion: 50, cached: 800 });
   by = addModelUsage(by, { provider: 'anthropic', name: 'claude-sonnet-4-6' }, { prompt: 4000, completion: 200, cached: 3000 });
@@ -423,17 +265,6 @@ test('Step 22: router:auto catalog, signal classification, user rules, offline O
   assert.equal(vis.signals.needsVision, true);
   assert.equal(vis.name, 'gemini-2.5-flash');
 
-  // Audio attachment -> native audio model (Gemini)
-  const aud = routeTurn({
-    text: 'Transcribe this voice memo',
-    attachments: [{ kind: 'audio', name: 'memo.mp3' }],
-    mode: 'agent',
-    candidates,
-    online: true,
-  });
-  assert.equal(aud.signals.needsAudio, true);
-  assert.equal(aud.name, 'gemini-2.5-flash');
-
   // Offline -> falls back strictly to local Ollama model
   const off = routeTurn({
     text: 'Refactor server.js and run unit tests',
@@ -484,88 +315,30 @@ test('Step 22: router:auto catalog, signal classification, user rules, offline O
 });
 
 // =========================================================================
-// STEP 23 — Native multimodal payloads (PDF visual blocks + Audio)
+// STEP 23 — Attachments as text (native PDF, audio and video were removed)
 // =========================================================================
 
-test('Step 23: native PDF & audio capability detection, wire encoding and text fallback', () => {
+test('Step 23 (what is left): PDFs go as their text, sound files are not taken, no native file parts', () => {
   const claude = { provider: 'anthropic', name: 'claude-sonnet-4-6', wire: 'anthropic' };
-  const gemini = { provider: 'google', name: 'gemini-2.5-flash', wire: 'openai' };
-  const gpt5 = { provider: 'openai', name: 'gpt-5', wire: 'openai' };
-  const gptAudio = { provider: 'openai', name: 'gpt-4o-audio-preview', wire: 'openai' };
   const ollama = { provider: 'ollama', name: 'gemma4:e4b' };
-  const deepseek = { provider: 'deepseek', name: 'deepseek-v4-pro', wire: 'openai' };
-
-  assert.equal(supportsNativePdf(claude), true);
-  assert.equal(supportsNativePdf(gemini), true);
-  assert.equal(supportsNativePdf(gpt5), true);
-  assert.equal(supportsNativePdf(ollama), false);
-  assert.equal(supportsNativePdf(deepseek), false);
-
-  assert.equal(supportsNativeAudio(gemini), true);
-  assert.equal(supportsNativeAudio(gptAudio), true);
-  assert.equal(supportsNativeAudio(claude), false);
-  assert.equal(supportsNativeAudio(ollama), false);
-  assert.equal(audioFormat('audio/wav', 'clip.wav'), 'wav');
-  assert.equal(audioMime('voice.mp3'), 'audio/mpeg');
-
   const pdfAtt = { kind: 'pdf', name: 'report.pdf', mime: 'application/pdf', data: 'JVBERi0xLjQK', text: 'Extracted fallback text' };
-  const audioAtt = { kind: 'audio', name: 'note.mp3', mime: 'audio/mpeg', format: 'mp3', data: 'SUQzBAAAAAA=' };
-
-  // Anthropic native PDF block
-  const antBuilt = buildAttachmentParts([pdfAtt], claude, 'anthropic');
-  assert.equal(antBuilt.parts.length, 1);
-  assert.equal(antBuilt.textNotes.length, 0);
-  const antMsgs = [{ role: 'user', content: [{ type: 'text', text: 'Read chart' }, ...antBuilt.parts] }];
-  assert.equal(hasNativePdfParts(antMsgs), true);
-  const antWire = toAnthropic(antMsgs);
-  assert.deepEqual(antWire.messages[0].content[1], {
-    type: 'document',
-    source: { type: 'base64', media_type: 'application/pdf', data: 'JVBERi0xLjQK' },
-    title: 'report.pdf',
-  });
-
-  // OpenAI Responses native PDF input_file + automatic resolveWire switch to 'responses'
-  const oaiBuilt = buildAttachmentParts([pdfAtt], gpt5, 'openai');
-  const oaiMsgs = [{ role: 'user', content: [{ type: 'text', text: 'Inspect PDF' }, ...oaiBuilt.parts] }];
-  assert.equal(resolveWire(gpt5, oaiMsgs, 'openai'), 'responses');
-  const respWire = toResponses(oaiMsgs);
-  assert.deepEqual(respWire.input[0].content[1], {
-    type: 'input_file',
-    filename: 'report.pdf',
-    file_data: 'data:application/pdf;base64,JVBERi0xLjQK',
-  });
-
-  // Gemini native PDF + audio inline_data + automatic resolveWire switch to 'gemini'
-  const gemBuilt = buildAttachmentParts([pdfAtt, audioAtt], gemini, 'openai');
-  assert.equal(gemBuilt.parts.length, 2);
-  const gemMsgs = [{ role: 'user', content: [{ type: 'text', text: 'Review both' }, ...gemBuilt.parts] }];
-  assert.equal(hasNativeAudioParts(gemMsgs), true);
-  assert.equal(resolveWire(gemini, gemMsgs, 'openai'), 'gemini');
-  const gemWire = toGemini(gemMsgs, [{ name: 'read_file', description: 'Read file', parameters: { type: 'object', additionalProperties: false, properties: { path: { type: 'string' } } } }]);
-  assert.deepEqual(gemWire.contents[0].parts[1], { inline_data: { mime_type: 'application/pdf', data: 'JVBERi0xLjQK' } });
-  assert.deepEqual(gemWire.contents[0].parts[2], { inline_data: { mime_type: 'audio/mpeg', data: 'SUQzBAAAAAA=' } });
-  assert.equal(gemWire.tools[0].functionDeclarations[0].parameters.additionalProperties, undefined);
-
-  // OpenAI audio model -> Chat Completions input_audio block
-  const oaiAudBuilt = buildAttachmentParts([audioAtt], gptAudio, 'openai');
-  const oaiAudMsgs = [{ role: 'user', content: [{ type: 'text', text: 'Listen' }, ...oaiAudBuilt.parts] }];
-  assert.equal(resolveWire(gptAudio, oaiAudMsgs, 'openai'), 'openai');
-  const oaiAudWire = toOpenAI(oaiAudMsgs, gptAudio);
-  assert.deepEqual(oaiAudWire[0].content[1], { type: 'input_audio', input_audio: { data: 'SUQzBAAAAAA=', format: 'mp3' } });
-
-  // Non-PDF/non-audio model (Ollama / DeepSeek) -> lib/extract.js text fallback
-  const localBuilt = buildAttachmentParts([pdfAtt, audioAtt], ollama);
-  assert.equal(localBuilt.parts.length, 0);
-  assert.equal(localBuilt.textNotes.length, 2);
-  assert.ok(localBuilt.textNotes[0].includes('Extracted fallback text'));
-  assert.ok(localBuilt.textNotes[1].includes('not supported by this model'));
+  const audioAtt = { kind: 'audio', name: 'note.mp3', mime: 'audio/mpeg', data: 'SUQzBAAAAAA=' };
+  for (const model of [claude, ollama]) {
+    const built = buildAttachmentParts([pdfAtt, audioAtt], model);
+    assert.equal(built.parts.length, 0, 'no document or audio blocks for any model');
+    assert.equal(built.textNotes.length, 2);
+    assert.ok(built.textNotes[0].includes('Extracted fallback text'));
+    assert.match(built.textNotes[1], /can't hear sound/);
+  }
+  assert.match(buildAttachmentParts([{ kind: 'pdf', name: 'scan.pdf' }], claude).textNotes[0], /No text could be read/);
+  assert.ok(AUDIO_EXT.test('voice.mp3') && AUDIO_EXT.test('a.wav') && !AUDIO_EXT.test('a.mp4'));
 });
 
 // =========================================================================
 // END-TO-END MOCK SERVER TESTS (overflow recovery, sticky router, PDF/audio)
 // =========================================================================
 
-test('Step 21 + 20 E2E: CLI recovers from mock context_length_exceeded by compacting (no cache write on summary) and retrying once', async (t) => {
+test('Step 21 E2E: CLI recovers from mock context_length_exceeded by compacting and retrying once', async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-g4b-overflow-'));
   const dataDir = path.join(tmp, 'data');
   const ws = path.join(tmp, 'ws');
@@ -580,7 +353,7 @@ test('Step 21 + 20 E2E: CLI recovers from mock context_length_exceeded by compac
         error: { code: 'context_length_exceeded', message: 'This model\'s maximum context length is 8192 tokens. Please reduce the length of the messages.' },
       }));
     }
-    // Call 2: automatic compaction summary call -> verify NO prompt_cache_key written
+    // Call 2: automatic compaction summary call
     if (callNum === 2) {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: '- Goals: finish test.\n- Current state: earlier turns summarized cleanly.' }, finish_reason: 'stop' }], usage: { prompt_tokens: 400, completion_tokens: 30 } })}\n\n`);
@@ -629,9 +402,8 @@ test('Step 21 + 20 E2E: CLI recovers from mock context_length_exceeded by compac
   assert.equal(out.is_error, false);
   assert.equal(out.result, 'Overflow recovered cleanly!');
   assert.equal(mock.requests.length, 3, 'expected 3 calls: overflow -> summary -> retry');
-  // Call 1 had prompt_cache_key; Call 2 (summary) MUST NOT have prompt_cache_key; Call 3 has compacted messages + summary
-  assert.ok(mock.requests[0].body.prompt_cache_key, 'normal turn sets prompt_cache_key');
-  assert.equal(mock.requests[1].body.prompt_cache_key, undefined, 'summary call must not write prompt cache');
+  // No call carries a provider-only cache key; Call 3 has compacted messages + summary
+  assert.ok(mock.requests.every((x) => x.body.prompt_cache_key === undefined), 'no prompt_cache_key');
   assert.ok(mock.requests[2].body.messages.length < mock.requests[0].body.messages.length, 'retried request has fewer messages after compaction');
   assert.ok(mock.requests[2].body.messages[0].content.includes('earlier turns summarized cleanly'), 'retried system prompt carries compacted summary');
 });
@@ -729,7 +501,7 @@ test('Step 21 E2E: CLI recovers from truncated finish_reason="length" (no tool c
   assert.equal(focusMock.requests[0].body.prompt_cache_key, undefined, '/compact summary call does not write prompt cache');
 });
 
-test('Step 22 + 23 E2E: CLI sticky router:auto + native PDF/audio wires and local/DeepSeek fallback', async (t) => {
+test('Step 22 + 23 E2E: CLI sticky router:auto, PDFs as text for every model, sound files refused', async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-g4b-e2e-'));
   const dataDir = path.join(tmp, 'data');
   const ws = path.join(tmp, 'ws');
@@ -743,25 +515,12 @@ test('Step 22 + 23 E2E: CLI sticky router:auto + native PDF/audio wires and loca
   fs.writeFileSync(path.join(ws, 'hello.txt'), 'hi');
 
   const mock = await startMockServer(async (req, res) => {
-    // Anthropic native PDF
+    // Anthropic
     if (req.url === '/v1/messages') {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       res.write(`data: ${JSON.stringify({ type: 'message_start', message: { usage: { input_tokens: 100, cache_read_input_tokens: 80, output_tokens: 0 } } })}\n\n`);
       res.write(`data: ${JSON.stringify({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: 'Anthropic saw PDF.' } })}\n\n`);
       res.write(`data: ${JSON.stringify({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 12 } })}\n\n`);
-      return res.end();
-    }
-    // OpenAI Responses native PDF
-    if (req.url === '/responses') {
-      res.writeHead(200, { 'content-type': 'text/event-stream' });
-      res.write(`data: ${JSON.stringify({ type: 'response.output_text.delta', delta: 'Responses saw PDF.' })}\n\n`);
-      res.write(`data: ${JSON.stringify({ type: 'response.completed', response: { status: 'completed', usage: { input_tokens: 200, output_tokens: 10, input_tokens_details: { cached_tokens: 100 } } } })}\n\n`);
-      return res.end();
-    }
-    // Gemini native PDF + audio
-    if (req.url.startsWith('/models/') && req.url.includes(':streamGenerateContent')) {
-      res.writeHead(200, { 'content-type': 'text/event-stream' });
-      res.write(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Gemini saw PDF and audio.' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 300, candidatesTokenCount: 15, cachedContentTokenCount: 200 } })}\n\n`);
       return res.end();
     }
     // OpenAI Chat Completions (DeepSeek fallback + sticky router tool call test)
@@ -797,41 +556,38 @@ test('Step 22 + 23 E2E: CLI sticky router:auto + native PDF/audio wires and loca
     },
   }), 'utf8');
 
-  // 1. Anthropic native PDF document block
+  // 1. Anthropic: the PDF goes as its text, no document block, no cache marks
   const rAnt = await runCli(['run', '--bare', '--mode', 'chat', '--dir', ws, '--model', 'anthropic:claude-sonnet-4-6', '--attach', pdfPath, '--output-format', 'json', 'Summarize PDF'], { COMEDY_DATA: dataDir });
   assert.equal(rAnt.code, 0, rAnt.stderr);
   const antReq = mock.requests.find((x) => x.url === '/v1/messages');
   assert.ok(antReq, 'Anthropic endpoint hit');
-  const antDoc = antReq.body.messages.flatMap((m) => m.content || []).find((b) => b.type === 'document');
-  assert.equal(antDoc?.source?.media_type, 'application/pdf');
-  assert.equal(antReq.body.system[0].cache_control.type, 'ephemeral');
+  assert.ok(JSON.stringify(antReq.body.messages).includes('Revenue Q4 is 99M'), 'the PDF text is sent');
+  assert.ok(!JSON.stringify(antReq.body).includes('"type":"document"'));
+  assert.ok(!JSON.stringify(antReq.body).includes('cache_control'), 'no provider-only cache marks');
 
-  // 2. OpenAI Responses native PDF input_file + prompt_cache_key
+  // 2. OpenAI: Chat Completions with the PDF text (no switch to the Responses API), no prompt_cache_key
   const rOai = await runCli(['run', '--bare', '--mode', 'chat', '--dir', ws, '--model', 'openai:gpt-5', '--attach', pdfPath, '--output-format', 'json', 'Summarize PDF'], { COMEDY_DATA: dataDir });
   assert.equal(rOai.code, 0, rOai.stderr);
-  const respReq = mock.requests.find((x) => x.url === '/responses');
-  assert.ok(respReq, 'OpenAI Responses endpoint hit for native PDF');
-  const respFile = respReq.body.input.flatMap((x) => (Array.isArray(x.content) ? x.content : [])).find((c) => c.type === 'input_file');
-  assert.equal(respFile?.filename, 'chart.pdf');
-  assert.ok(respFile?.file_data.startsWith('data:application/pdf;base64,'));
-  assert.ok(respReq.body.prompt_cache_key);
+  assert.ok(!mock.requests.some((x) => x.url === '/responses'), 'no Responses API switch for a PDF');
+  const oaiReq = mock.requests.find((x) => x.url === '/chat/completions' && x.body.model === 'gpt-5');
+  assert.ok(oaiReq);
+  assert.ok(JSON.stringify(oaiReq.body.messages).includes('Revenue Q4 is 99M'));
+  assert.ok(!JSON.stringify(oaiReq.body).includes('input_file'));
+  assert.equal(oaiReq.body.prompt_cache_key, undefined);
 
-  // 3. Gemini native PDF + audio inline_data with x-goog-api-key
-  const rGem = await runCli(['run', '--bare', '--mode', 'chat', '--dir', ws, '--model', 'google:gemini-2.5-flash', '--attach', pdfPath, '--attach', audioPath, '--output-format', 'json', 'Summarize both'], { COMEDY_DATA: dataDir });
-  assert.equal(rGem.code, 0, rGem.stderr);
-  const gemReq = mock.requests.find((x) => x.url.includes(':streamGenerateContent'));
-  assert.ok(gemReq, 'Gemini native endpoint hit for PDF + audio');
-  assert.equal(gemReq.headers['x-goog-api-key'], 'k-gem');
-  const gemParts = gemReq.body.contents.flatMap((c) => c.parts || []);
-  assert.ok(gemParts.some((p) => p.inline_data?.mime_type === 'application/pdf'));
-  assert.ok(gemParts.some((p) => p.inline_data?.mime_type === 'audio/mpeg'));
+  // 3. A sound file is not taken
+  const before = mock.requests.length;
+  const rAud = await runCli(['run', '--bare', '--mode', 'chat', '--dir', ws, '--model', 'deepseek:deepseek-v4-pro', '--attach', audioPath, '--output-format', 'json', 'Listen'], { COMEDY_DATA: dataDir });
+  assert.notEqual(rAud.code, 0);
+  assert.match(rAud.stderr, /sound files are not taken/);
+  assert.equal(mock.requests.length, before, 'nothing was sent');
 
-  // 4. DeepSeek non-PDF model -> lib/extract.js text fallback
+  // 4. DeepSeek: the same text
   const rDs = await runCli(['run', '--bare', '--mode', 'chat', '--dir', ws, '--model', 'deepseek:deepseek-v4-pro', '--attach', pdfPath, '--output-format', 'json', 'Summarize PDF'], { COMEDY_DATA: dataDir });
   assert.equal(rDs.code, 0, rDs.stderr);
   const dsReq = mock.requests.find((x) => x.url === '/chat/completions' && x.body.model === 'deepseek-v4-pro');
   assert.ok(dsReq);
-  assert.ok(JSON.stringify(dsReq.body.messages).includes('Revenue Q4 is 99M'), 'lib/extract.js extracted text sent as fallback');
+  assert.ok(JSON.stringify(dsReq.body.messages).includes('Revenue Q4 is 99M'), 'lib/extract.js extracted text sent');
   assert.ok(!JSON.stringify(dsReq.body.messages).includes('"type":"document"'));
 
   // 5. Sticky router:auto across tool call + follow-up, recording physical model on assistant message
@@ -852,7 +608,7 @@ test('Step 22 + 23 E2E: CLI sticky router:auto + native PDF/audio wires and loca
   }
 });
 
-test('Step 20 + 22 server: /lib/router.js served cleanly to page, settings accept cacheWarmer/virtualModels, catalog lists router:auto', async (t) => {
+test('Step 22 server: /lib/router.js served cleanly to page, settings accept virtualModels (no cacheWarmer), catalog lists router:auto', async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-g4b-srv-'));
   const port = 18000 + Math.floor(Math.random() * 10000);
   const cleanEnv = { ...process.env, COMEDY_DATA: tmp, COMEDY_PORT: String(port), COMEDY_LSP_AUTO: '0' };
@@ -885,25 +641,23 @@ test('Step 20 + 22 server: /lib/router.js served cleanly to page, settings accep
   assert.equal(routerRes.status, 200);
   const routerJs = await routerRes.text();
   assert.ok(routerJs.includes("from '/quickask.js'"), 'browser import rewritten to /quickask.js');
-  assert.ok(routerJs.includes("from '/wire.js'"), 'browser import rewritten to /wire.js');
   assert.ok(!routerJs.includes('../public/'));
 
   // Other /lib/ files remain forbidden/404
   const secretRes = await fetch(`${base}/lib/secrets.js`);
   assert.notEqual(secretRes.status, 200);
 
-  // 2. PUT /api/settings persists cacheWarmer and virtualModels
+  // 2. PUT /api/settings persists virtualModels; the removed cache warmer setting is gone
   const putRes = await fetch(`${base}/api/settings`, {
     method: 'PUT',
     headers: { 'x-comedy': '1', 'content-type': 'application/json' },
     body: JSON.stringify({
-      cacheWarmer: true,
       virtualModels: { auto: { fast: 'anthropic:claude-haiku-4-5' } },
     }),
   });
   assert.equal(putRes.status, 200);
   const st = await putRes.json();
-  assert.equal(st.cacheWarmer, true);
+  assert.equal(st.cacheWarmer, undefined);
   assert.equal(st.virtualModels?.auto?.fast, 'anthropic:claude-haiku-4-5');
 
   // 3. `comedy models --json` includes virtual model router:auto when at least one physical provider is configured

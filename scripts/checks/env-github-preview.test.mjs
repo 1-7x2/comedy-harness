@@ -882,7 +882,7 @@ test('prwatch: merged emits one event with autoArchive and removes the watch', {
 });
 
 // ---- lib/previewmcp.js
-test('preview: launch configs load from .comedy or .claude, save, and are detected from a project', async () => {
+test('preview: launch configs load from .comedy (not .claude), save, and are detected from a project', async () => {
   const ws1 = mkdirp(path.join(tmp, 'preview-ws1'));
   const configs = [{ name: 'web', runtimeExecutable: 'node', runtimeArgs: ['server.js'], port: 3001 }];
   const saved = await saveLaunchConfig(ws1, configs);
@@ -898,12 +898,12 @@ test('preview: launch configs load from .comedy or .claude, save, and are detect
   assert.deepEqual(loaded.configurations, [{ name: 'web', runtimeExecutable: 'node', runtimeArgs: ['server.js'], port: 3001, autoPort: false, cwd: '', env: {}, url: '' }]);
 
   const ws2 = mkdirp(path.join(tmp, 'preview-ws2'));
-  put(path.join(ws2, '.claude', 'launch.json'), JSON.stringify({
+  put(path.join(ws2, '.comedy', 'launch.json'), JSON.stringify({
     version: '0.0.2', autoVerify: false,
     configurations: [{ name: 'claude-web', runtimeExecutable: 'npm', runtimeArgs: ['run', 'dev'], port: '4000', autoPort: true, env: { A: '1' }, url: 'http://localhost:4000' }, { name: '' }],
   }));
   const fallback = loadLaunchConfig(ws2);
-  assert.equal(fallback.file, path.join(ws2, '.claude', 'launch.json'));
+  assert.equal(fallback.file, path.join(ws2, '.comedy', 'launch.json'));
   assert.equal(fallback.version, '0.0.2');
   assert.equal(fallback.autoVerify, false);
   assert.equal(fallback.configurations.length, 1);
@@ -912,13 +912,9 @@ test('preview: launch configs load from .comedy or .claude, save, and are detect
   assert.deepEqual(fallback.configurations[0].env, { A: '1' });
   assert.equal(fallback.configurations[0].url, 'http://localhost:4000');
 
-  put(path.join(ws2, '.comedy', 'launch.json'), JSON.stringify({ configurations: [{ name: 'preferred' }] }));
-  assert.equal(loadLaunchConfig(ws2).configurations[0].name, 'preferred');
-
   const ws3 = mkdirp(path.join(tmp, 'preview-ws3'));
-  put(path.join(ws3, '.comedy', 'launch.json'), '{oops');
-  put(path.join(ws3, '.claude', 'launch.json'), JSON.stringify({ configurations: [{ name: 'ok' }] }));
-  assert.equal(loadLaunchConfig(ws3).configurations[0].name, 'ok');
+  put(path.join(ws3, '.claude', 'launch.json'), JSON.stringify({ configurations: [{ name: 'claude-only' }] }));
+  assert.deepEqual(loadLaunchConfig(ws3), { file: null, configurations: [] }, "Claude Code's .claude/launch.json is not read");
   assert.deepEqual(loadLaunchConfig(mkdirp(path.join(tmp, 'preview-empty'))), { file: null, configurations: [] });
   await assert.rejects(() => saveLaunchConfig(path.join(tmp, 'preview-missing'), []), /does not exist/);
 

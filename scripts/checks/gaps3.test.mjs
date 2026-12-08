@@ -95,70 +95,69 @@ test('hooks: new events, prompt / mcp kinds, updated input and output, watched p
   assert.deepEqual([stop.decision, stop.reason], ['block', 'tests are red']);
 });
 
-test('hooks: Claude Code output and matcher names are understood', async () => {
-  const home = path.join(tmp, 'claude-home'); fs.mkdirSync(path.join(home, '.comedy'), { recursive: true });
+test('hooks: the JSON answer (decision, reason, additionalContext, updatedInput, updatedToolOutput) and matchers by the tool names here', async () => {
+  const home = path.join(tmp, 'answer-home'); fs.mkdirSync(path.join(home, '.comedy'), { recursive: true });
   fs.writeFileSync(path.join(home, '.comedy', 'hooks.json'), JSON.stringify({ hooks: {
     PreToolUse: [
-      { matcher: 'Bash', prompt: 'rtk says: rewrite it' },
-      { matcher: 'Write', prompt: 'deny that write' },
-      { matcher: 'mcp__github__list_issues', prompt: 'list issues' },
+      { matcher: 'run_command', prompt: 'rewrite it' },
+      { matcher: 'write_file', prompt: 'deny that write' },
+      { matcher: 'mcp_github_list_issues', prompt: 'list issues' },
+      { matcher: 'Bash', prompt: 'a name from another tool' },
     ],
-    PostToolUse: [{ matcher: 'Bash|Edit', prompt: 'approve the alternative' }],
-    UserPromptSubmit: [{ prompt: 'stop now' }],
+    PostToolUse: [{ matcher: 'run_command|edit_file', prompt: 'allow it' }],
+    UserPromptSubmit: [{ prompt: 'another shape' }],
   } }));
+  const asked = [];
   const llm = async (_m, msgs) => {
-    const asked = msgs[1].content;
-    if (/stop now/.test(asked)) return '{"continue":false,"stopReason":"the user said stop"}';
-    if (/deny that write/.test(asked)) return '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"not this file"}}';
-    if (/list issues/.test(asked)) return '{"hookSpecificOutput":{"additionalContext":"a note","updatedMCPToolOutput":"new output"},"systemMessage":"heads up"}';
-    if (/approve the alternative/.test(asked)) return '{"decision":"approve"}';
-    return '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecisionReason":"RTK auto-rewrite","updatedInput":{"command":"rtk git status"}}}';
+    const q = msgs[1].content; asked.push(q);
+    if (/deny that write/.test(q)) return '{"decision":"deny","reason":"not this file"}';
+    if (/list issues/.test(q)) return '{"additionalContext":"a note","updatedToolOutput":"new output"}';
+    if (/allow it/.test(q)) return '{"decision":"allow"}';
+    if (/another shape/.test(q)) return '{"hookSpecificOutput":{"permissionDecision":"deny"},"continue":false}';
+    return '{"reason":"rewritten","updatedInput":{"command":"rtk git status"}}';
   };
   const pre = await runHooks('PreToolUse', { tool_name: 'run_command', tool_input: { command: 'git status' } }, '', { home, llm });
-  assert.equal(pre.ran, 1);
-  assert.deepEqual(pre.updatedInput, { command: 'rtk git status' }, 'the exact rtk hook claude output');
-  assert.equal(pre.reason, 'RTK auto-rewrite');
+  assert.equal(pre.ran, 1, 'Bash is not a tool name here');
+  assert.deepEqual(pre.updatedInput, { command: 'rtk git status' });
+  assert.equal(pre.reason, 'rewritten');
   const denied = await runHooks('PreToolUse', { tool_name: 'write_file', tool_input: { path: 'a.js' } }, '', { home, llm });
-  assert.deepEqual([denied.decision, denied.reason], ['block', 'not this file'], 'permissionDecision deny is a block');
+  assert.deepEqual([denied.decision, denied.reason], ['block', 'not this file'], 'deny is a block');
   const mcp = await runHooks('PreToolUse', { tool_name: 'mcp_github_list_issues', tool_input: {} }, '', { home, llm });
-  assert.equal(mcp.ran, 1, 'mcp__github__list_issues matches mcp_github_list_issues');
-  assert.deepEqual(mcp.context, ['a note', 'heads up']);
-  assert.equal(mcp.updatedOutput, 'new output');
-  const other = await runHooks('PreToolUse', { tool_name: 'mcp_github_create_issue', tool_input: {} }, '', { home, llm });
-  assert.equal(other.ran, 0);
-  const alt = await runHooks('PostToolUse', { tool_name: 'apply_patch' }, '', { home, llm });
-  assert.equal(alt.ran, 1, 'Bash|Edit means run_command or any of the edit tools');
-  assert.equal(alt.decision, 'allow', 'decision approve is allow');
-  assert.equal((await runHooks('PostToolUse', { tool_name: 'read_file' }, '', { home, llm })).ran, 0);
-  const stop = await runHooks('UserPromptSubmit', { prompt: 'x' }, '', { home, llm });
-  assert.deepEqual([stop.decision, stop.reason], ['block', 'the user said stop']);
+  assert.deepEqual([mcp.ran, mcp.context, mcp.updatedOutput], [1, ['a note'], 'new output']);
+  assert.equal((await runHooks('PreToolUse', { tool_name: 'mcp_github_create_issue', tool_input: {} }, '', { home, llm })).ran, 0);
+  const alt = await runHooks('PostToolUse', { tool_name: 'edit_file' }, '', { home, llm });
+  assert.deepEqual([alt.ran, alt.decision], [1, 'allow']);
+  assert.equal((await runHooks('PostToolUse', { tool_name: 'apply_patch' }, '', { home, llm })).ran, 0);
+  const other = await runHooks('UserPromptSubmit', { prompt: 'x' }, '', { home, llm });
+  assert.deepEqual([other.ran, other.decision], [1, ''], "another tool's answer shape stops nothing");
+  assert.ok(!asked.some((q) => /another tool/.test(q)));
 });
 
-test('hooks: Claude Code\'s grouped hooks.json (matcher + hooks list) is read', async () => {
-  const home = path.join(tmp, 'claude-nested'); fs.mkdirSync(path.join(home, '.comedy'), { recursive: true });
+test("hooks: a hooks.json in another tool's grouped shape (matcher + hooks list) adds no hooks", () => {
+  const home = path.join(tmp, 'grouped-home'); fs.mkdirSync(path.join(home, '.comedy'), { recursive: true });
   fs.writeFileSync(path.join(home, '.comedy', 'hooks.json'), JSON.stringify({ hooks: {
-    PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'echo one' }, { type: 'prompt', prompt: 'second' }] }],
-    Stop: [{ hooks: [{ type: 'prompt', prompt: 'stop check' }] }],
+    PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'echo one' }] }, { matcher: 'run_command', command: 'echo two' }],
   } }));
-  const list = listHooks('', { home });
-  assert.deepEqual(list.map((h) => [h.event, h.matcher, h.kind]), [['PreToolUse', 'Bash', 'command'], ['PreToolUse', 'Bash', 'prompt'], ['Stop', '', 'prompt']]);
-  const llm = async () => '{"continue":false}';
-  const stop = await runHooks('Stop', {}, '', { home, llm });
-  assert.deepEqual([stop.decision, stop.reason], ['block', 'a hook stopped it'], 'continue: false without a stopReason still stops');
+  assert.deepEqual(listHooks('', { home }).map((h) => [h.event, h.matcher, h.command]), [['PreToolUse', 'run_command', 'echo two']]);
 });
 
-test('rules files: managed ones first, Claude Code\'s ~/.claude files, excludes (managed ones stay)', () => {
+test('rules files: managed ones first, yours, excludes (managed ones stay); other tools\' files are not read', () => {
   const home = path.join(tmp, 'rhome'); const managed = path.join(tmp, 'managed');
-  fs.mkdirSync(path.join(home, '.claude', 'rules'), { recursive: true }); fs.mkdirSync(path.join(managed, 'rules'), { recursive: true });
+  fs.mkdirSync(path.join(home, '.comedy', 'rules'), { recursive: true }); fs.mkdirSync(path.join(managed, 'rules'), { recursive: true });
+  fs.mkdirSync(path.join(home, '.claude', 'rules'), { recursive: true }); fs.mkdirSync(path.join(home, '.gemini'), { recursive: true });
   const proj = path.join(home, 'proj'); fs.mkdirSync(path.join(proj, 'legacy'), { recursive: true });
   fs.writeFileSync(path.join(managed, 'COMEDY.md'), 'Never commit secrets.');
-  fs.writeFileSync(path.join(home, '.claude', 'CLAUDE.md'), 'Use tabs.');
-  fs.writeFileSync(path.join(home, '.claude', 'rules', 'style.md'), 'Short functions.');
+  fs.writeFileSync(path.join(home, '.comedy', 'AGENTS.md'), 'Use tabs.');
+  fs.writeFileSync(path.join(home, '.comedy', 'rules', 'style.md'), 'Short functions.');
+  fs.writeFileSync(path.join(home, '.claude', 'CLAUDE.md'), 'Not read 1.');
+  fs.writeFileSync(path.join(home, '.claude', 'rules', 'x.md'), 'Not read 2.');
+  fs.writeFileSync(path.join(home, '.gemini', 'GEMINI.md'), 'Not read 3.');
   fs.writeFileSync(path.join(proj, 'AGENTS.md'), 'Run npm test.');
-  fs.writeFileSync(path.join(proj, 'CLAUDE.local.md'), 'My notes.');
+  fs.writeFileSync(path.join(proj, 'AGENTS.local.md'), 'My notes.');
+  fs.writeFileSync(path.join(proj, 'CLAUDE.local.md'), 'Not read 4.');
   const all = discoverRules(proj, { home, managedDir: managed });
   assert.deepEqual(all.map((r) => [r.scope, r.content]), [['managed', 'Never commit secrets.'], ['user', 'Use tabs.'], ['user', 'Short functions.'], ['workspace', 'Run npm test.'], ['local', 'My notes.']]);
-  const some = discoverRules(proj, { home, managedDir: managed, excludes: ['CLAUDE.local.md', path.join(home, '.claude', 'CLAUDE.md'), '**/COMEDY.md'] });
+  const some = discoverRules(proj, { home, managedDir: managed, excludes: ['AGENTS.local.md', path.join(home, '.comedy', 'AGENTS.md'), '**/COMEDY.md'] });
   assert.deepEqual(some.map((r) => r.content), ['Never commit secrets.', 'Short functions.', 'Run npm test.']);
 });
 

@@ -13,7 +13,7 @@ import { parseRule, matchRule, badRuleLines } from '../../public/permrules.js';
 import { discoverRules, rulesPromptText, scopedRulesFor, frontMatter } from '../../lib/rules.js';
 import { configureCheckpoints, beforeChange, afterChange, listCheckpoints, restore } from '../../lib/checkpoints.js';
 import { listHooks, runHooks } from '../../lib/hooks.js';
-import { toAnthropic, toResponses, effortParams, anthropicCache, fitThinking, parseArgs, isEffortError } from '../../public/wire.js';
+import { toAnthropic, toResponses, effortParams, fitThinking, parseArgs, isEffortError } from '../../public/wire.js';
 import { splitCommandLine, mcpConfigs, mcpTools, mcpCall, stopMcp, configureMcp } from '../../lib/mcpservers.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -60,17 +60,19 @@ test('rules files: yours, folders above, the project, rule folders, private note
   write(path.join(home, '.comedy', 'COMEDY.md'), 'Mine: be brief.');
   write(path.join(home, 'code', 'AGENTS.md'), 'Parent: use tabs.');
   write(path.join(ws, 'AGENTS.md'), 'Project: run npm test.');
-  write(path.join(ws, 'CLAUDE.md'), '@AGENTS.md'); // only imports what is listed already: dropped
-  write(path.join(ws, '.claude', 'rules', 'ts.md'), '---\npaths:\n  - "src/**/*.ts"\n---\nTS: strict types.');
+  write(path.join(ws, '.comedy', 'COMEDY.md'), '@AGENTS.md'); // only imports what is listed already: dropped
+  write(path.join(ws, '.agents', 'rules', 'ts.md'), '---\npaths:\n  - "src/**/*.ts"\n---\nTS: strict types.');
+  for (const other of ['CLAUDE.md', 'GEMINI.md', '.cursorrules', path.join('.claude', 'rules', 'x.md')]) write(path.join(ws, other), 'Another tool: not read.');
   write(path.join(ws, 'COMEDY.local.md'), 'Local: call me Boss. @docs/extra.md');
   write(path.join(ws, 'docs', 'extra.md'), 'Imported extra.');
   const rules = discoverRules(ws, { home });
-  assert.deepEqual(rules.map((r) => [r.scope, r.name]), [['user', '~/.comedy/COMEDY.md'], ['parent', '~/code/AGENTS.md'],['workspace', 'AGENTS.md'], ['workspace', '.claude/rules/ts.md'], ['local', 'COMEDY.local.md']]);
+  assert.deepEqual(rules.map((r) => [r.scope, r.name]), [['user', '~/.comedy/COMEDY.md'], ['parent', '~/code/AGENTS.md'],['workspace', 'AGENTS.md'], ['workspace', '.agents/rules/ts.md'], ['local', 'COMEDY.local.md']]);
   const text = rulesPromptText(rules);
   assert.ok(text.indexOf('Mine') < text.indexOf('Parent') && text.indexOf('Parent') < text.indexOf('Project') && text.indexOf('Project') < text.indexOf('Local'), 'general first');
   assert.match(text, /Imported extra\./);
   assert.doesNotMatch(text, /TS: strict/, 'a path-scoped rule is not in the prompt');
-  assert.deepEqual(scopedRulesFor(rules, 'src/a/b.ts').map((r) => r.name), ['.claude/rules/ts.md']);
+  assert.doesNotMatch(text, /Another tool/, "other AI tools' rules files are not read");
+  assert.deepEqual(scopedRulesFor(rules, 'src/a/b.ts').map((r) => r.name), ['.agents/rules/ts.md']);
   assert.deepEqual(scopedRulesFor(rules, 'src/a/b.js'), []);
   assert.deepEqual(frontMatter('---\nglobs: a/*.md, b/**\n---\nx').meta.globs, ['a/*.md', 'b/**']);
 });
@@ -176,9 +178,6 @@ test('effort on each wire, the thinking budget, prompt caching', () => {
   assert.ok(isEffortError('Unrecognized request argument supplied: reasoning_effort'));
   const p = fitThinking({ max_tokens: 8192, temperature: 0.5, thinking: { type: 'enabled', budget_tokens: 24576 } });
   assert.ok(p.max_tokens > 24576); assert.equal(p.temperature, undefined);
-  const c = anthropicCache({ system: 'S', tools: [{ name: 'a' }, { name: 'b' }], messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }] }, { provider: 'anthropic' });
-  assert.equal(c.system[0].cache_control.type, 'ephemeral'); assert.ok(c.tools[1].cache_control && !c.tools[0].cache_control); assert.ok(c.messages[0].content[0].cache_control);
-  assert.equal(anthropicCache({ system: 'S' }, { provider: 'minimax' }).system, 'S', 'only Anthropic itself');
 });
 
 // ---- the server's hard limits

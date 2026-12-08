@@ -1,59 +1,9 @@
-// Customizations: bringing settings over from other AI tools, and the Extensions tab (roadmap steps 31, 34 and 35).
-//   Migrate from other AI tools   MCP servers, skills, rules, slash commands and helper agents from Claude Code,
-//                                 Cursor, Windsurf, Codex, OpenCode, Gemini CLI and Pi (lib/migrate.js)
+// Customizations: the Extensions tab (roadmap steps 34 and 35).
 //   Extensions                    code that adds tools, commands and panels (lib/extensions.js)
 //   Sidecars                      programs that run beside the app (lib/sidecars.js)
 //   Channels                      chat apps that talk to the agent, and their approvals (lib/channels.js)
 //   Git forge                     GitHub, GitLab, Gitea or Forgejo behind this folder's origin (lib/forge.js)
 // ctx: { api, esc, T, toast, confirmDialog, openModal, closeModal, back, workspace, sessionId, fmtDate }
-
-const SOURCE_LABEL = { claude: 'Claude Code', cursor: 'Cursor', windsurf: 'Windsurf', codex: 'Codex', opencode: 'OpenCode', gemini: 'Gemini CLI', pi: 'Pi' };
-const KIND_LABEL = { mcp: 'MCP server', skill: 'Skill', rule: 'Rule', command: 'Slash command', agent: 'Helper agent' };
-
-// ---------------------------------------------------------------- migrate
-export async function openMigrateModal(ctx) {
-  const { api, esc, T, toast, openModal, closeModal } = ctx;
-  let plan;
-  try { plan = await api(`/api/migrate/plan?workspace=${encodeURIComponent(ctx.workspace || '')}`); } catch (e) { toast(e.message, true); return; }
-  const items = plan.items || [];
-  const groups = new Map();
-  for (const it of items) { const k = it.source || 'other'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); }
-  const SERVER_TEXT = new Map([
-    ['the name "rea" is built in', T('the name "rea" is built in')],
-    ['a server with this name is already in Comedy Harness', T('a server with this name is already in Comedy Harness')],
-    ['a saved prompt with this name already exists', T('a saved prompt with this name already exists')],
-    ['Comedy Harness already loads this rules file', T('Comedy Harness already loads this rules file')],
-    ['Comedy Harness already reads this agent (its .claude/agents folders)', T('Comedy Harness already reads this agent (its .claude/agents folders)')],
-    ['Comedy Harness already reads this skill (it scans the .claude/skills folders)', T('Comedy Harness already reads this skill (it scans the .claude/skills folders)')],
-    ['an agent with this name already exists', T('an agent with this name already exists')],
-    ['Pi: no config found at ~/.pi (its config location is not documented here); skipped.', T('Pi: no config found at ~/.pi (its config location is not documented here); skipped.')],
-    ['Pi: ~/.pi exists but no MCP servers were found in settings.json/config.json; its other config is not documented here.', T('Pi: ~/.pi exists but no MCP servers were found in settings.json/config.json; its other config is not documented here.')],
-  ]);
-  const serverText = (s) => { const same = /^same text as (.+)$/.exec(s); return same ? T('same text as {0}', same[1]) : SERVER_TEXT.get(s) || s; };
-  const row = (it) => `<label class="check mg-item"><input type="checkbox" value="${esc(it.id)}" ${it.action === 'import' ? 'checked' : 'disabled'}>
-      <span><b class="notranslate">${esc(it.name)}</b> <span class="cust-badge">${esc(T(KIND_LABEL[it.kind] || it.kind))}</span>
-      ${it.detail ? `<span class="muted notranslate mg-detail">${esc(it.detail)}</span>` : ''}${it.conflict ? `<span class="mg-conflict">${esc(T('Skipped: {0}', serverText(it.conflict)))}</span>` : ''}</span></label>`;
-  const body = [...groups].map(([src, list]) => `<h3 class="wh-h">${esc(SOURCE_LABEL[src] || src)}</h3>${list.map(row).join('')}`).join('');
-  const counts = plan.counts || { import: items.filter((x) => x.action === 'import').length, skip: items.filter((x) => x.action !== 'import').length };
-  openModal(`<h2>${esc(T('Migrate from other AI tools'))}</h2>
-    <p class="sub">${esc(T('What Comedy Harness found in the settings of other AI tools on this PC and in this project. Nothing changes in those tools; what you tick is copied here.'))}</p>
-    ${items.length ? `<p class="muted" style="font-size:12px;margin:0 0 6px">${esc(T('{0} to import, {1} skipped', counts.import, counts.skip))}</p><div class="mg-list">${body}</div>` : `<div class="aux-empty">${esc(T('Nothing found to import.'))}</div>`}
-    ${(plan.notes || []).length ? `<p class="muted" style="font-size:12px;margin:8px 0 0">${plan.notes.map((n) => esc(serverText(n))).join('<br>')}</p>` : ''}
-    <div class="modal-actions"><div class="spacer"></div><button class="btn" data-x="close">${esc(T('Close'))}</button>${counts.import ? `<button class="btn primary" data-x="go">${esc(T('Import'))}</button>` : ''}</div>`, (el) => {
-    el.querySelector('[data-x=close]').onclick = () => (ctx.back ? ctx.back() : closeModal());
-    const go = el.querySelector('[data-x=go]');
-    if (go) go.onclick = async () => {
-      const ids = [...el.querySelectorAll('.mg-item input:checked')].map((c) => c.value);
-      if (!ids.length) { toast(T('Tick at least one item.'), true); return; }
-      go.disabled = true;
-      const r = await api('/api/migrate/apply', { method: 'POST', body: JSON.stringify({ workspace: ctx.workspace || '', items: ids }) }).catch((e) => ({ errors: [e.message] }));
-      if (r.errors?.length) toast(T('Some items were not imported: {0}', String(r.errors[0]?.error || r.errors[0]?.why || r.errors[0])), true);
-      if (r.imported?.length) toast(T('Imported {0}. MCP servers start when used; skills, rules, agents and prompts are in Customizations.', r.imported.length));
-      await ctx.refresh?.();
-      ctx.back ? ctx.back() : closeModal();
-    };
-  });
-}
 
 // ---------------------------------------------------------------- the Extensions tab
 const SIDECAR_STATE = { running: 'Running', stopped: 'Stopped', backoff: 'Waiting to restart', crashed: 'Crashed', starting: 'Starting' };

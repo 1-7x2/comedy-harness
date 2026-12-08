@@ -1,6 +1,6 @@
-// Video attachment checks: capability checks, Gemini native inline_data, OpenRouter/DashScope video_url,
-// 20 MB inline cap, vision-model frames fallback, non-vision text fallback, Ollama frame extraction,
-// token estimation, router signals, audio/PDF/image regressions, and CLI E2E against a local mock server.
+// Video attachment checks: every model that sees pictures gets still frames (no provider gets the video itself),
+// non-vision text notes, Ollama frame extraction, token estimation, router signals, sound files refused, PDFs as
+// text, and CLI E2E against a local mock server.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,27 +12,14 @@ import { fileURLToPath } from 'node:url';
 
 import {
   AUDIO_EXT,
-  audioFormat,
-  audioMime,
   VIDEO_EXT,
-  VIDEO_INLINE_MAX_BYTES,
   videoMime,
   videoFrameTimestamps,
   fitFrameSize,
-  videoByteSize,
   supportsVision,
-  supportsNativePdf,
-  supportsNativeAudio,
-  supportsNativeVideo,
-  hasNativePdfParts,
-  hasNativeAudioParts,
-  hasNativeVideoParts,
-  resolveWire,
   buildAttachmentParts,
   toAnthropic,
   toResponses,
-  toOpenAI,
-  toGemini,
 } from '../../public/wire.js';
 import { estimateTokens, VIDEO_TOKENS } from '../../public/context.js';
 import { classifyTurn, routeTurn } from '../../lib/router.js';
@@ -135,137 +122,35 @@ test('video extension, MIME, timestamp spacing and frame dimension helpers', () 
   assert.deepEqual(fitFrameSize(0, 0, 768), { width: 0, height: 0 });
 });
 
-test('supportsNativeVideo is conservative across providers and models', () => {
-  // Supported families
-  assert.equal(supportsNativeVideo({ provider: 'google', name: 'gemini-2.5-flash' }), true);
-  assert.equal(supportsNativeVideo({ provider: 'google', name: 'gemini-2.5-pro' }), true);
-  assert.equal(supportsNativeVideo({ provider: 'google', name: 'gemini-3-flash-preview' }), true);
-  assert.equal(supportsNativeVideo({ provider: 'openrouter', name: 'google/gemini-2.5-flash' }), true);
-  assert.equal(supportsNativeVideo({ provider: 'openrouter', name: '~google/gemini-flash-latest' }), true);
-  assert.equal(supportsNativeVideo({ provider: 'openrouter', name: 'qwen/qwen2.5-vl-72b-instruct' }), true);
-  assert.equal(supportsNativeVideo({ provider: 'openrouter', name: 'qwen/qwen3-vl-235b-a22b-instruct' }), true);
-  assert.equal(supportsNativeVideo({ provider: 'openrouter', name: 'qwen/qwen2.5-omni-7b' }), true);
-  assert.equal(supportsNativeVideo({ provider: 'dashscope', name: 'qwen-vl-max' }), true);
-  assert.equal(supportsNativeVideo({ provider: 'qwen-token-plan', name: 'qwen3-vl-plus' }), true);
-  assert.equal(supportsNativeVideo({ provider: 'qwen-token-plan-cn', name: 'qwen2.5-omni-7b' }), true);
-  assert.equal(supportsNativeVideo({ provider: 'custom', name: 'my-video-vlm', video: true }), true);
-
-  // Non-video / conservative exclusions
-  assert.equal(supportsNativeVideo({ provider: 'anthropic', name: 'claude-sonnet-4-6', vision: 1 }), false);
-  assert.equal(supportsNativeVideo({ provider: 'openai', name: 'gpt-5', vision: 1 }), false);
-  assert.equal(supportsNativeVideo({ provider: 'ollama', name: 'gemma4:e4b', caps: ['completion', 'tools', 'vision'] }), false);
-  assert.equal(supportsNativeVideo({ provider: 'deepseek', name: 'deepseek-v4-pro' }), false);
-  assert.equal(supportsNativeVideo({ provider: 'deepseek', name: 'deepseek-v4.1-flash', vision: 1 }), false);
-  assert.equal(supportsNativeVideo({ provider: 'google', name: 'gemma-4-31b-it', vision: 1 }), false);
-  assert.equal(supportsNativeVideo({ provider: 'google', name: 'gemini-3.1-flash-lite-image', vision: 1 }), false);
-  assert.equal(supportsNativeVideo({ provider: 'google', name: 'gemini-2.5-flash', noGeminiNative: true }), false);
-  assert.equal(supportsNativeVideo({ provider: 'google', name: 'gemini-2.5-flash', video: false }), false);
-  assert.equal(supportsNativeVideo({ provider: 'openrouter', name: 'anthropic/claude-sonnet-4.5', vision: 1 }), false);
-  assert.equal(supportsNativeVideo({ provider: 'openrouter', name: 'google/gemini-2.5-flash-image' }), false);
-  assert.equal(supportsNativeVideo({ provider: 'qwen-token-plan', name: 'deepseek-v4-pro' }), false);
-  assert.equal(supportsNativeVideo({ provider: 'qwen-token-plan', name: 'qwen3.6-plus', vision: 1 }), false);
-});
-
-test('native Gemini video -> inline_data and resolveWire switches to gemini', () => {
-  const gemini = { provider: 'google', name: 'gemini-2.5-flash', wire: 'openai', vision: 1 };
-  const videoAtt = {
-    kind: 'video',
-    name: 'demo.mp4',
-    mime: 'video/mp4',
-    size: 4_200_000,
-    duration: 12.4,
-    width: 1280,
-    height: 720,
-    data: SAMPLE_VIDEO_B64,
-    frames: makeFrames(12.4),
-  };
-
-  const built = buildAttachmentParts([videoAtt], gemini, 'openai');
-  assert.equal(built.parts.length, 1);
-  assert.equal(built.textNotes.length, 0);
-  assert.deepEqual(built.parts[0], {
-    type: 'video',
-    name: 'demo.mp4',
-    mime: 'video/mp4',
-    data: SAMPLE_VIDEO_B64,
-  });
-
-  const msgs = [{ role: 'user', content: [{ type: 'text', text: 'What happens in this clip?' }, ...built.parts] }];
-  assert.equal(hasNativeVideoParts(msgs), true);
-  assert.equal(resolveWire(gemini, msgs, 'openai'), 'gemini');
-
-  const gemWire = toGemini(msgs);
-  assert.deepEqual(gemWire.contents[0].parts[1], {
-    inline_data: { mime_type: 'video/mp4', data: SAMPLE_VIDEO_B64 },
-  });
-});
-
-test('OpenRouter and DashScope native video -> video_url data URI', () => {
-  const videoAtt = {
-    kind: 'video',
-    name: 'clip.webm',
-    mime: 'video/webm',
-    size: 3_000_000,
-    duration: 6.0,
-    data: SAMPLE_VIDEO_B64,
-    frames: makeFrames(6.0),
-  };
-
+test('no native video for any provider: Gemini and OpenRouter models get still frames like the others', () => {
+  const frames = makeFrames(6);
+  const videoAtt = { kind: 'video', name: 'clip.mp4', mime: 'video/mp4', size: 1_000_000, duration: 6, data: SAMPLE_VIDEO_B64, frames };
   for (const model of [
+    { provider: 'google', name: 'gemini-2.5-flash', wire: 'openai', vision: 1 },
     { provider: 'openrouter', name: 'google/gemini-2.5-flash', wire: 'openai', vision: 1 },
-    { provider: 'openrouter', name: 'qwen/qwen2.5-vl-72b-instruct', wire: 'openai', vision: 1 },
     { provider: 'dashscope', name: 'qwen-vl-max', wire: 'openai', vision: 1 },
-    { provider: 'qwen-token-plan', name: 'qwen3-vl-plus', wire: 'openai', vision: 1 },
   ]) {
-    const built = buildAttachmentParts([videoAtt], model, 'openai');
-    assert.equal(built.parts.length, 1, `${model.provider}:${model.name} emits 1 native part`);
-    assert.equal(built.textNotes.length, 0);
-    const msgs = [{ role: 'user', content: [{ type: 'text', text: 'Describe the video' }, ...built.parts] }];
-    assert.equal(resolveWire(model, msgs, 'openai'), 'openai');
-    const wireMsgs = toOpenAI(msgs, model);
-    assert.deepEqual(wireMsgs[0].content[1], {
-      type: 'video_url',
-      video_url: { url: `data:video/webm;base64,${SAMPLE_VIDEO_B64}` },
-    });
+    const built = buildAttachmentParts([videoAtt], model);
+    assert.equal(built.parts.length, frames.length);
+    assert.ok(built.parts.every((p) => p.type === 'image_url'), 'frames only, no video_url or inline video');
+    assert.ok(!JSON.stringify(built).includes(SAMPLE_VIDEO_B64), 'the video bytes themselves are never sent');
   }
 });
 
-test('20 MB inline cap: videos over 20 MB fall back to frames even on Gemini and OpenRouter', () => {
-  const frames = makeFrames(12.4);
-  const gemini = { provider: 'google', name: 'gemini-2.5-flash', wire: 'openai' };
-  const orGemini = { provider: 'openrouter', name: 'google/gemini-2.5-flash', wire: 'openai' };
-
-  // At exact 20 MB cap -> still native
-  const atCap = { kind: 'video', name: 'exact.mp4', mime: 'video/mp4', size: VIDEO_INLINE_MAX_BYTES, duration: 12.4, data: SAMPLE_VIDEO_B64, frames };
-  assert.equal(videoByteSize(atCap), VIDEO_INLINE_MAX_BYTES);
-  const atCapBuilt = buildAttachmentParts([atCap], gemini, 'openai');
-  assert.equal(atCapBuilt.parts.length, 1);
-  assert.equal(atCapBuilt.parts[0].type, 'video');
-
-  // Over 20 MB cap -> falls back to frames (even if raw data was passed)
-  const overCap = { kind: 'video', name: 'big.mp4', mime: 'video/mp4', size: VIDEO_INLINE_MAX_BYTES + 1, duration: 12.4, data: SAMPLE_VIDEO_B64, frames };
-  for (const model of [gemini, orGemini]) {
-    const built = buildAttachmentParts([overCap], model, 'openai');
-    assert.equal(built.parts.length, frames.length, 'sends extracted frames instead of raw video');
-    assert.ok(built.parts.every((p) => p.type === 'image_url'));
-    assert.equal(built.textNotes.length, 1);
-    assert.match(built.textNotes[0], /<attachment name="big\.mp4" kind="video" duration="12\.4s">Shown as 8 still frames at 0\.0s, 1\.6s,/);
-    assert.match(built.textNotes[0], /sound track is not included/);
-    const msgs = [{ role: 'user', content: [{ type: 'text', text: built.textNotes[0] }, ...built.parts] }];
-    assert.equal(hasNativeVideoParts(msgs), false);
-    assert.equal(resolveWire(model, msgs, 'openai'), 'openai');
-  }
-
-  // Over 20 MB with NO frames decoded -> clear text note
-  const overCapNoFrames = { kind: 'video', name: 'huge.mkv', mime: 'video/x-matroska', size: 45_000_000, duration: 30 };
-  const noFrameBuilt = buildAttachmentParts([overCapNoFrames], gemini, 'openai');
-  assert.equal(noFrameBuilt.parts.length, 0);
-  assert.equal(noFrameBuilt.textNotes.length, 1);
-  assert.match(noFrameBuilt.textNotes[0], /20 MB inline limit/);
-  assert.match(noFrameBuilt.textNotes[0], /45\.0 MB/);
+test('sound files are not taken; old chats with a PDF or a sound file get text notes', () => {
+  assert.equal(AUDIO_EXT.test('voice.mp3'), true);
+  assert.equal(AUDIO_EXT.test('clip.wav'), true);
+  assert.equal(AUDIO_EXT.test('clip.mp4'), false);
+  const claude = { provider: 'anthropic', name: 'claude-sonnet-4-6', wire: 'anthropic', vision: 1 };
+  const built = buildAttachmentParts([{ kind: 'pdf', name: 'report.pdf', data: 'JVBERi0xLjQK', text: 'PDF text' }, { kind: 'audio', name: 'memo.mp3', mime: 'audio/mpeg', data: 'SUQzBAAAAAA=' }], claude);
+  assert.equal(built.parts.length, 0);
+  assert.ok(built.textNotes[0].includes('PDF text'));
+  assert.match(built.textNotes[1], /can't hear sound/);
+  const antWire = toAnthropic([{ role: 'user', content: [{ type: 'text', text: 'Inspect' }, { type: 'image_url', image_url: { url: 'data:image/png;base64,iVBORw0=' } }] }]);
+  assert.equal(antWire.messages[0].content[1].type, 'image', 'pictures are unchanged');
 });
 
-test('frames fallback with note for Anthropic, OpenAI, and Ollama vision models', () => {
+test('still frames with a note for Anthropic, OpenAI, and Ollama vision models', () => {
   const frames = makeFrames(12.4);
   const videoAtt = {
     kind: 'video',
@@ -288,12 +173,12 @@ test('frames fallback with note for Anthropic, OpenAI, and Ollama vision models'
   assert.equal(antImages.length, 8);
   assert.equal(antImages[0].source.media_type, 'image/jpeg');
 
-  // OpenAI GPT-5 -> image_url (or input_image on Responses) + note
+  // OpenAI GPT-5 -> image_url (input_image on Responses) + note
   const gpt5 = { provider: 'openai', name: 'gpt-5', wire: 'openai', vision: 1 };
   const oaiBuilt = buildAttachmentParts([videoAtt], gpt5, 'openai');
   assert.equal(oaiBuilt.parts.length, 8);
   const oaiMsgs = [{ role: 'user', content: [{ type: 'text', text: oaiBuilt.textNotes[0] }, ...oaiBuilt.parts] }];
-  assert.equal(toOpenAI(oaiMsgs, gpt5)[0].content.filter((c) => c.type === 'image_url').length, 8);
+  assert.ok(oaiBuilt.parts.every((c) => c.type === 'image_url'));
   assert.equal(toResponses(oaiMsgs).input[0].content.filter((c) => c.type === 'input_image').length, 8);
 
   // Ollama gemma4:e4b (vision-capable local model) -> frames + note
@@ -352,10 +237,11 @@ test('estimateTokens treats inline video data as fixed VIDEO_TOKENS, not raw bas
   assert.ok(urlEst >= VIDEO_TOKENS && urlEst < VIDEO_TOKENS + 200, `expected ~${VIDEO_TOKENS}, got ${urlEst}`);
 });
 
-test('router classifies video attachments and prefers native video then vision models', () => {
+test('router sends a video turn to a model that sees pictures (the video goes as still frames)', () => {
   const sig = classifyTurn({ text: 'Summarize this', attachments: [{ kind: 'video', name: 'clip.mp4' }], mode: 'chat' });
   assert.equal(sig.needsVideo, true);
-  assert.equal(sig.tier, 'video');
+  assert.equal(sig.needsVision, true);
+  assert.equal(sig.tier, 'vision');
   assert.equal(sig.isQuick, false);
 
   const candidates = [
@@ -364,77 +250,15 @@ test('router classifies video attachments and prefers native video then vision m
     { provider: 'google', name: 'gemini-2.5-flash', vision: 1, caps: ['completion', 'tools', 'vision'] },
   ];
   const pick1 = routeTurn({ text: 'What happened?', attachments: [{ kind: 'video', name: 'clip.mp4' }], candidates, online: true });
-  assert.equal(pick1.provider, 'google');
-  assert.equal(pick1.reason, 'video attachment');
+  assert.notEqual(pick1.provider, 'deepseek');
+  assert.equal(pick1.reason, 'vision attachment');
 
-  // Without a native video model, prefers vision model over blind model
+  // Prefers a vision model over a blind one
   const pick2 = routeTurn({ text: 'What happened?', attachments: [{ kind: 'video', name: 'clip.mp4' }], candidates: candidates.slice(0, 2), online: true });
   assert.equal(pick2.provider, 'anthropic');
 });
 
-test('existing audio, PDF and image wire behaviour is unchanged', () => {
-  const claude = { provider: 'anthropic', name: 'claude-sonnet-4-6', wire: 'anthropic', vision: 1 };
-  const gemini = { provider: 'google', name: 'gemini-2.5-flash', wire: 'openai', vision: 1 };
-  const gpt5 = { provider: 'openai', name: 'gpt-5', wire: 'openai', vision: 1 };
-  const gptAudio = { provider: 'openai', name: 'gpt-4o-audio-preview', wire: 'openai', vision: 1 };
-  const ollama = { provider: 'ollama', name: 'gemma4:e4b', caps: ['completion', 'tools', 'vision'] };
-
-  assert.equal(AUDIO_EXT.test('voice.mp3'), true);
-  assert.equal(AUDIO_EXT.test('clip.wav'), true);
-  assert.equal(audioFormat('audio/wav', 'clip.wav'), 'wav');
-  assert.equal(audioMime('voice.mp3'), 'audio/mpeg');
-
-  assert.equal(supportsNativePdf(claude), true);
-  assert.equal(supportsNativePdf(gemini), true);
-  assert.equal(supportsNativePdf(gpt5), true);
-  assert.equal(supportsNativePdf(ollama), false);
-
-  assert.equal(supportsNativeAudio(gemini), true);
-  assert.equal(supportsNativeAudio(gptAudio), true);
-  assert.equal(supportsNativeAudio(claude), false);
-  assert.equal(supportsNativeAudio(ollama), false);
-
-  const pdfAtt = { kind: 'pdf', name: 'report.pdf', mime: 'application/pdf', data: 'JVBERi0xLjQK', text: 'PDF text' };
-  const audioAtt = { kind: 'audio', name: 'memo.mp3', mime: 'audio/mpeg', format: 'mp3', data: 'SUQzBAAAAAA=' };
-
-  // Anthropic PDF + image
-  const antBuilt = buildAttachmentParts([pdfAtt], claude, 'anthropic');
-  assert.equal(antBuilt.parts.length, 1);
-  const antMsgs = [{ role: 'user', content: [{ type: 'text', text: 'Inspect' }, { type: 'image_url', image_url: { url: 'data:image/png;base64,iVBORw0=' } }, ...antBuilt.parts] }];
-  assert.equal(hasNativePdfParts(antMsgs), true);
-  const antWire = toAnthropic(antMsgs);
-  assert.equal(antWire.messages[0].content[1].type, 'image');
-  assert.equal(antWire.messages[0].content[2].type, 'document');
-
-  // OpenAI Responses PDF
-  const oaiBuilt = buildAttachmentParts([pdfAtt], gpt5, 'openai');
-  const oaiMsgs = [{ role: 'user', content: [{ type: 'text', text: 'Inspect' }, ...oaiBuilt.parts] }];
-  assert.equal(resolveWire(gpt5, oaiMsgs, 'openai'), 'responses');
-  assert.equal(toResponses(oaiMsgs).input[0].content[1].type, 'input_file');
-
-  // Gemini PDF + audio
-  const gemBuilt = buildAttachmentParts([pdfAtt, audioAtt], gemini, 'openai');
-  const gemMsgs = [{ role: 'user', content: [{ type: 'text', text: 'Check' }, ...gemBuilt.parts] }];
-  assert.equal(hasNativeAudioParts(gemMsgs), true);
-  assert.equal(resolveWire(gemini, gemMsgs, 'openai'), 'gemini');
-  const gemWire = toGemini(gemMsgs);
-  assert.equal(gemWire.contents[0].parts[1].inline_data.mime_type, 'application/pdf');
-  assert.equal(gemWire.contents[0].parts[2].inline_data.mime_type, 'audio/mpeg');
-
-  // OpenAI audio
-  const audBuilt = buildAttachmentParts([audioAtt], gptAudio, 'openai');
-  const audWire = toOpenAI([{ role: 'user', content: [{ type: 'text', text: 'Listen' }, ...audBuilt.parts] }], gptAudio);
-  assert.equal(audWire[0].content[1].type, 'input_audio');
-
-  // Local Ollama fallback for PDF + audio
-  const localBuilt = buildAttachmentParts([pdfAtt, audioAtt], ollama);
-  assert.equal(localBuilt.parts.length, 0);
-  assert.equal(localBuilt.textNotes.length, 2);
-  assert.ok(localBuilt.textNotes[0].includes('PDF text'));
-  assert.ok(localBuilt.textNotes[1].includes('not supported by this model'));
-});
-
-test('CLI E2E: --attach video sends Gemini inline_data, OpenRouter video_url, and DeepSeek text fallback', async (t) => {
+test('CLI E2E: --attach video sends no video bytes to Gemini, OpenRouter or DeepSeek, only a note', async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-video-cli-'));
   const dataDir = path.join(tmp, 'data');
   const ws = path.join(tmp, 'ws');
@@ -447,12 +271,7 @@ test('CLI E2E: --attach video sends Gemini inline_data, OpenRouter video_url, an
   fs.writeFileSync(webmPath, Buffer.from('1a45dfa3', 'hex'));
 
   const mock = await startMockServer(async (req, res) => {
-    if (req.url.startsWith('/models/') && req.url.includes(':streamGenerateContent')) {
-      res.writeHead(200, { 'content-type': 'text/event-stream' });
-      res.write(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Gemini saw video.' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 5 } })}\n\n`);
-      return res.end();
-    }
-    if (req.url === '/chat/completions') {
+    if (req.url.endsWith('/chat/completions')) {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'OpenAI-compat OK.' }, finish_reason: 'stop' }], usage: { prompt_tokens: 100, completion_tokens: 5 } })}\n\n`);
       res.write('data: [DONE]\n\n');
@@ -473,27 +292,21 @@ test('CLI E2E: --attach video sends Gemini inline_data, OpenRouter video_url, an
     ollamaUrl: 'http://127.0.0.1:1',
   }), 'utf8');
 
-  // 1. Gemini native video inline_data
-  const rGem = await runCli(['run', '--bare', '--mode', 'chat', '--dir', ws, '--model', 'google:gemini-2.5-flash', '--attach', mp4Path, '--output-format', 'json', 'Describe clip'], { COMEDY_DATA: dataDir });
-  assert.equal(rGem.code, 0, rGem.stderr);
-  const gemReq = mock.requests.find((x) => x.url.includes(':streamGenerateContent'));
-  assert.ok(gemReq, 'Gemini native GenerateContent endpoint hit');
-  const gemParts = gemReq.body.contents.flatMap((c) => c.parts || []);
-  assert.ok(gemParts.some((p) => p.inline_data?.mime_type === 'video/mp4' && p.inline_data?.data === SAMPLE_VIDEO_B64));
-
-  // 2. OpenRouter Gemini video_url (with .webm treated as video)
-  const rOr = await runCli(['run', '--bare', '--mode', 'chat', '--dir', ws, '--model', 'openrouter:google/gemini-2.5-flash', '--attach', webmPath, '--output-format', 'json', 'Describe clip'], { COMEDY_DATA: dataDir });
-  assert.equal(rOr.code, 0, rOr.stderr);
-  const orReq = mock.requests.find((x) => x.url === '/chat/completions' && x.body?.model === 'google/gemini-2.5-flash');
-  assert.ok(orReq, 'OpenRouter endpoint hit');
-  const orVideo = orReq.body.messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).find((c) => c.type === 'video_url');
-  assert.ok(orVideo, 'OpenRouter received video_url part');
-  assert.ok(orVideo.video_url.url.startsWith('data:video/webm;base64,'));
+  // 1. Gemini (through its OpenAI-compatible address) and 2. OpenRouter: no video bytes, a note instead
+  for (const [model, file, name] of [['google:gemini-2.5-flash', mp4Path, 'gemini-2.5-flash'], ['openrouter:google/gemini-2.5-flash', webmPath, 'google/gemini-2.5-flash']]) {
+    const r = await runCli(['run', '--bare', '--mode', 'chat', '--dir', ws, '--model', model, '--attach', file, '--output-format', 'json', 'Describe clip'], { COMEDY_DATA: dataDir });
+    assert.equal(r.code, 0, r.stderr);
+    const req = mock.requests.find((x) => x.url.endsWith('/chat/completions') && x.body?.model === name);
+    assert.ok(req, `${model} endpoint hit`);
+    const json = JSON.stringify(req.body.messages);
+    assert.ok(!json.includes('"type":"video_url"') && !json.includes('inline_data') && !json.includes(SAMPLE_VIDEO_B64), 'no video sent');
+    assert.ok(json.includes(path.basename(file)) && json.includes('kind=\\"video\\"'), 'the note names the video');
+  }
 
   // 3. DeepSeek non-vision model -> text-only fallback note
   const rDs = await runCli(['run', '--bare', '--mode', 'chat', '--dir', ws, '--model', 'deepseek:deepseek-v4-pro', '--attach', mp4Path, '--output-format', 'json', 'Describe clip'], { COMEDY_DATA: dataDir });
   assert.equal(rDs.code, 0, rDs.stderr);
-  const dsReq = mock.requests.find((x) => x.url === '/chat/completions' && x.body?.model === 'deepseek-v4-pro');
+  const dsReq = mock.requests.find((x) => x.url.endsWith('/chat/completions') && x.body?.model === 'deepseek-v4-pro');
   assert.ok(dsReq, 'DeepSeek endpoint hit');
   const dsJson = JSON.stringify(dsReq.body.messages);
   assert.ok(!dsJson.includes('"type":"video_url"'), 'no video_url sent to DeepSeek');
