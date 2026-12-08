@@ -3153,3 +3153,27 @@
 3163	Für {0} ist noch kein Schlüssel gespeichert: Füge unter „Deine Anbieter“ einen hinzu.
 3164	Bilder und Videos, die dein Anbieter aus einer Beschreibung erstellt. Stattdessen zeichnet die KI sie selbst (SVG, HTML, Three.js).
 3165	Core-Dumps
+3166	Konnte keine Datei in deinem Benutzerordner lesen.
+3167	Konnte eine Datei in deinem Benutzerordner lesen.
+3168	Konnte keine geschützte .env-Datei lesen.
+3169	Konnte eine geschützte .env-Datei lesen.
+3170	Konnte das Internet nicht erreichen, wenn Internet auf Aus steht.
+3171	Konnte das Internet erreichen, obwohl Internet auf Aus steht.
+3172	Der Ordnerzugriff wurde danach vollständig zurückgenommen.
+3173	Danach ist noch etwas Ordnerzugriff übrig geblieben.
+3174	Die Windows-Sandbox-Benutzer sind noch nicht eingerichtet.
+3175	.NET Framework 4 (csc.exe) wurde nicht gefunden, daher kann das Hilfsprogramm der Sandbox nicht erstellt werden.
+3176	Bereit, aber von einer älteren Version eingerichtet: Die Windows-Firewall blockiert sein Netzwerk noch nicht. Richte es erneut ein, um die Firewall-Regel und den Benutzer für Internet An hinzuzufügen.
+3177	Bereit, aber die Windows-Firewall ist ausgeschaltet, daher wird sein Netzwerk nicht blockiert.
+3178	Bereit. Die Windows-Firewall blockiert sein Internet, wenn Internet auf Aus oder Nur freigegebene Domains steht.
+3179	Befehle laufen als eigener Windows-Benutzer (ComedySandbox, oder ComedySandboxNet bei Internet An) und werden direkt von einem kleinen Hilfsprogramm gestartet. Wird ein Befehl gestoppt, stoppt alles, was er gestartet hat.
+3180	Der erste Befehl in einem Projekt gibt diesem Benutzer Zugriff auf den Projektordner. Comedy Harness nimmt ihn beim Schließen wieder zurück.
+3181	Internet Aus: Jede Verbindung wird blockiert, auch von Programmen, die Proxy-Einstellungen ignorieren. Nur freigegebene Domains: nur die erlaubten Seiten, über den lokalen Proxy von Comedy Harness. Internet An: nicht blockiert.
+3182	Verbindungen zu diesem Computer selbst (localhost) werden nicht blockiert: Die Windows-Firewall filtert sie nicht.
+3183	Erneut einrichten (Administrator)
+3184	Die Windows-Sandbox-Benutzer einrichten?
+3185	Windows fragt einmal nach Administratorrechten (die UAC-Abfrage), um zwei lokale Benutzer mit wenigen Rechten und zufälligen Passwörtern anzulegen, die nur diese App lesen kann (ComedySandbox und ComedySandboxNet für Internet An), sowie eine Windows-Firewall-Regel, die das Internet von ComedySandbox blockiert. Befehle in der Sandbox laufen dann als diese Benutzer.
+3186	Die Sandbox-Benutzer entfernen?
+3187	Windows fragt nach Administratorrechten, um die Benutzer ComedySandbox und ComedySandboxNet, ihre Dateien und die Firewall-Regel zu löschen. Die Sandbox des Betriebssystems wird ausgeschaltet.
+3188	Die Sandbox funktioniert: Alle Prüfungen bestanden.
+3189	Die Sandbox-Benutzer gibt es, aber diese Kopie von Comedy Harness hat kein Passwort für sie. Richte es erneut ein, um ihnen neue zu geben.

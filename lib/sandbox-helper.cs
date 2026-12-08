@@ -354,24 +354,52 @@ namespace ComedySandboxHelper
             }
         }
 
-        private static string ResolveUserProfileDir(string user, string domain)
+        private static string RegisteredProfileDir(string user, string domain)
         {
             string sid = LookupLocalUserSid(user, domain);
-            if (!string.IsNullOrEmpty(sid))
+            if (string.IsNullOrEmpty(sid)) return null;
+            try
             {
-                try
+                using (RegistryKey key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\" + sid))
                 {
-                    using (RegistryKey key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\" + sid))
+                    if (key != null)
                     {
-                        if (key != null)
-                        {
-                            string val = key.GetValue("ProfileImagePath") as string;
-                            if (!string.IsNullOrEmpty(val)) return Environment.ExpandEnvironmentVariables(val);
-                        }
+                        string val = key.GetValue("ProfileImagePath") as string;
+                        if (!string.IsNullOrEmpty(val)) return Environment.ExpandEnvironmentVariables(val);
                     }
                 }
-                catch { }
             }
+            catch { }
+            return null;
+        }
+
+        // Windows makes a user's profile folder at its first logon, and may name it ComedySandbox.PCNAME when a folder of
+        // that name is already there, so guessing C:\Users\<user> can be wrong. Log on once with a no-op first.
+        private static void CreateProfileOnce(string user, string domain, string password)
+        {
+            try
+            {
+                string sysRoot = Environment.GetEnvironmentVariable("SystemRoot");
+                if (string.IsNullOrEmpty(sysRoot)) sysRoot = @"C:\Windows";
+                string sys32 = Path.Combine(sysRoot, "System32");
+                StringBuilder cmd = new StringBuilder(QuoteArg(Path.Combine(sys32, "cmd.exe")) + " /d /c exit 0");
+                STARTUPINFO si = new STARTUPINFO();
+                si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+                PROCESS_INFORMATION kpi;
+                if (CreateProcessWithLogonW(user, domain, password, LOGON_WITH_PROFILE, null, cmd, CREATE_NO_WINDOW, IntPtr.Zero, sys32, ref si, out kpi))
+                {
+                    WaitForSingleObject(kpi.hProcess, 60000);
+                    CloseHandle(kpi.hThread);
+                    CloseHandle(kpi.hProcess);
+                }
+            }
+            catch { }
+        }
+
+        private static string ResolveUserProfileDir(string user, string domain)
+        {
+            string registered = RegisteredProfileDir(user, domain);
+            if (!string.IsNullOrEmpty(registered)) return registered;
             string baseDir = null;
             try
             {
@@ -504,13 +532,34 @@ namespace ComedySandboxHelper
             return sb.ToString();
         }
 
+        // cmd.exe does not read backslash-escaped quotes: after /c (or /k) the rest is cmd's own command line, so it goes
+        // over as cmd /d /s /c "<rest>" (/s strips only the outer pair), the way Node starts .cmd files. Everything else
+        // gets the usual quoting that programs' argv parsers read.
+        private static bool IsCmdExe(string exe)
+        {
+            string name = (exe ?? "").Trim('"');
+            int slash = Math.Max(name.LastIndexOf('\\'), name.LastIndexOf('/'));
+            if (slash >= 0) name = name.Substring(slash + 1);
+            return name.Equals("cmd.exe", StringComparison.OrdinalIgnoreCase) || name.Equals("cmd", StringComparison.OrdinalIgnoreCase);
+        }
+
         private static StringBuilder BuildCommandLine(List<string> cmdParts)
         {
             StringBuilder sb = new StringBuilder();
+            bool isCmd = cmdParts.Count > 0 && IsCmdExe(cmdParts[0]);
             for (int i = 0; i < cmdParts.Count; i++)
             {
                 if (i > 0) sb.Append(' ');
-                sb.Append(QuoteArg(cmdParts[i]));
+                string a = cmdParts[i];
+                if (isCmd && i > 0 && i + 1 < cmdParts.Count && (a.Equals("/c", StringComparison.OrdinalIgnoreCase) || a.Equals("/k", StringComparison.OrdinalIgnoreCase)))
+                {
+                    sb.Append(a);
+                    sb.Append(" \"");
+                    sb.Append(string.Join(" ", cmdParts.GetRange(i + 1, cmdParts.Count - i - 1).ToArray()));
+                    sb.Append('"');
+                    return sb;
+                }
+                sb.Append(QuoteArg(a));
             }
             return sb;
         }
@@ -752,6 +801,7 @@ namespace ComedySandboxHelper
                 hJob = CreateKillOnCloseJob(out jobErr);
 
                 Dictionary<string, string> env = CopyCurrentEnv();
+                if (string.IsNullOrEmpty(RegisteredProfileDir(user, domain))) CreateProfileOnce(user, domain, password);
                 string profileDir = ResolveUserProfileDir(user, domain);
                 string appData = Path.Combine(profileDir, "AppData", "Roaming");
                 string localAppData = Path.Combine(profileDir, "AppData", "Local");

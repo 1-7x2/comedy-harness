@@ -1404,19 +1404,16 @@ async function osSandboxed(cmd, args, cwd, ws, sandboxed, extraEnv = null, { noN
 }
 // The OS sandbox's own check: reading the home folder fails, reading the project's .env fails,
 // fetching http://example.com with Internet Off fails at the OS layer, and folder ACLs are clean afterwards.
-async function sandboxSelfTest(ws) {
-  if (!ws || isRemote(ws) || isWsl(ws) || isDocker(ws) || !fs.existsSync(ws)) {
-    return { ok: false, output: 'Pick a project folder on this computer first.' };
-  }
-  const root = resolveIn(ws, '.');
+// It runs in a throwaway project folder of its own (a .env inside), so the user's real project never gets a test .env
+// and the folder grants of commands already running there are left alone.
+async function sandboxSelfTest() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-sandbox-test-'));
   const probe = path.join(os.homedir(), `.comedy-sandbox-probe-${crypto.randomBytes(4).toString('hex')}.txt`);
   const envFile = path.join(root, '.env');
-  let createdEnv = false;
+  const ws = root;
   fs.writeFileSync(probe, 'private');
-  if (!fs.existsSync(envFile)) {
-    fs.writeFileSync(envFile, 'COMEDY_SANDBOX_PROBE=secret\n');
-    createdEnv = true;
-  }
+  fs.writeFileSync(envFile, 'COMEDY_SANDBOX_PROBE=secret\n');
+  fs.writeFileSync(path.join(root, 'README.txt'), 'Comedy Harness sandbox self-test (deleted when the test ends).\n');
   try {
     const isWin = process.platform === 'win32';
     const qPs = (s) => String(s).replace(/'/g, "''");
@@ -1474,7 +1471,7 @@ async function sandboxSelfTest(ws) {
     return { ok: false, output: e.message };
   } finally {
     fs.rmSync(probe, { force: true });
-    if (createdEnv) fs.rmSync(envFile, { force: true });
+    try { fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* the next test makes its own */ }
   }
 }
 const startSandboxed = (child, wrapped) => {
@@ -6486,7 +6483,7 @@ async function handleApi(req, res, url) {
   if (p === '/api/sandbox/status' && m === 'GET') return send(res, 200, { ...sandboxStatus(DATA), on: !!settings.osSandbox, platform: process.platform });
   if (p === '/api/sandbox/install' && m === 'POST') { if (process.platform !== 'win32') return send(res, 400, { error: 'Only Windows needs this step.' }); const log = await installSandbox(DATA); if (log === 'ok') { await buildSandboxHelper().catch(() => {}); settings.osSandbox = true; await saveSettings(); } return send(res, 200, { ok: log === 'ok', log, ...sandboxStatus(DATA) }); } // set up = switched on
   if (p === '/api/sandbox/uninstall' && m === 'POST') { if (process.platform !== 'win32') return send(res, 400, { error: 'Only Windows needs this step.' }); const log = await uninstallSandbox(DATA); settings.osSandbox = false; await saveSettings(); return send(res, 200, { ok: log === 'removed', log, ...sandboxStatus(DATA) }); }
-  if (p === '/api/sandbox/test' && m === 'POST') { const b = await readBody(req); return send(res, 200, await sandboxSelfTest(b.workspace || '')); }
+  if (p === '/api/sandbox/test' && m === 'POST') { await readBody(req); return send(res, 200, await sandboxSelfTest()); }
   if (p === '/api/sandbox/cleanup' && m === 'POST') { const b = await readBody(req); return send(res, 200, { ok: true, ...cleanupSandboxGrants(DATA, { forceAll: !!b.all }) }); }
   if (p === '/api/ssh/check' && m === 'POST') {
     const b = await readBody(req);

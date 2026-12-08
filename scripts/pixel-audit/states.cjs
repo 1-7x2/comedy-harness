@@ -37,6 +37,8 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
     S('settings-tab2', [click('#open-settings', 600), [`document.querySelectorAll('#modal .tabs button')[1]?.click()`, 500]], '#modal'),
     S('settings-tab3', [click('#open-settings', 600), [`document.querySelectorAll('#modal .tabs button')[2]?.click()`, 500]], '#modal'),
     S('settings-tab4', [click('#open-settings', 600), [`document.querySelectorAll('#modal .tabs button')[3]?.click()`, 500]], '#modal'),
+    // Settings -> Permissions, the OS sandbox section, with a Test result list drawn in (the test server's sandbox is not set up).
+    S('sandbox-card', [click('#open-settings', 600), click('#modal [data-tab="permissions"]', 600), until('#s-sbx-actions .btn', 10000), [`(() => { const n = document.querySelector('#s-sbx-note'); const li = (k, i, t) => '<li class="' + k + '"><svg class="ic sm"><use href="#i-' + i + '"/></svg><span>' + t + '</span></li>'; n.insertAdjacentHTML('afterbegin', '<ul class="sbx-checks">' + li('ok', 'check', 'Could not read a file in your home folder.') + li('bad', 'x', 'Could reach the internet with Internet Off.') + '</ul>'); n.scrollIntoView({ block: 'center' }); })()`, 500]], '#modal'),
     S('keys', [click('#open-settings', 600), click('#s-keys', 600)], '#keys-modal'),
     // Edited: a changed row (reset button shown), two actions on Ctrl+K (red), one turned off, one recording.
     // (A click within 400 ms of a recorded key is ignored on purpose, hence the waits.)

@@ -3166,3 +3166,27 @@
 3163	No key saved for {0} yet: add one under Your providers.
 3164	Pictures and videos made from a description by your provider. The AI draws them itself instead (SVG, HTML, Three.js).
 3165	Core dumps
+3166	Could not read a file in your home folder.
+3167	Could read a file in your home folder.
+3168	Could not read a protected .env file.
+3169	Could read a protected .env file.
+3170	Could not reach the internet with Internet Off.
+3171	Could reach the internet with Internet Off.
+3172	Its folder access was all taken back afterwards.
+3173	Some folder access was left behind afterwards.
+3174	The Windows sandbox users are not set up yet.
+3175	.NET Framework 4 (csc.exe) was not found, so the sandbox’s helper program cannot be built.
+3176	Ready, but set up by an older version: Windows Firewall does not block its network yet. Set up again to add the firewall rule and the Internet On user.
+3177	Ready, but Windows Firewall is turned off, so its network is not blocked.
+3178	Ready. Windows Firewall blocks its internet when Internet is Off or Allowlisted domains only.
+3179	Commands run as a separate Windows user (ComedySandbox, or ComedySandboxNet when Internet is On), started directly by a small helper program. Stopping a command stops everything it started.
+3180	The first command in a project gives that user access to the project folder. Comedy Harness takes it back when it closes.
+3181	Internet Off: every connection is blocked, even from programs that ignore proxy settings. Allowlisted domains only: only the allowed sites, through Comedy Harness’s local proxy. Internet On: not blocked.
+3182	Connections to this computer itself (localhost) are not blocked: Windows Firewall does not filter them.
+3183	Set up again (administrator)
+3184	Set up the Windows sandbox users?
+3185	Windows asks once for administrator rights (its UAC prompt) to create two local users with few rights and random passwords that only this app can read (ComedySandbox, and ComedySandboxNet for Internet On), and a Windows Firewall rule that blocks ComedySandbox’s internet. Commands in the Sandbox preset then run as those users.
+3186	Remove the sandbox users?
+3187	Windows asks for administrator rights to delete the ComedySandbox and ComedySandboxNet users, their files and the firewall rule. The OS sandbox is turned off.
+3188	The sandbox works: every check passed.
+3189	The sandbox users exist, but this copy of Comedy Harness has no password for them. Set up again to give them new ones.

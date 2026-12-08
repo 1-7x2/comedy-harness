@@ -2778,7 +2778,7 @@ async function main() {
       process.exit(0);
     }
     if (sub === 'test') {
-      const r = await srv.sandboxSelfTest(path.resolve(opts.dir || process.cwd()));
+      const r = await srv.sandboxSelfTest();
       if (r.checks) {
         for (const [k, v] of Object.entries(r.checks)) {
           console.log(`  ${v.ok ? '✓' : '✗'} ${k}: ${v.detail}`);

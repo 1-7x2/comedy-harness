@@ -3153,3 +3153,27 @@
 3163	Aucune clé enregistrée pour {0} : ajoutez-en une dans Vos fournisseurs.
 3164	Images et vidéos créées à partir d’une description par votre fournisseur. L’IA les dessine elle-même à la place (SVG, HTML, Three.js).
 3165	Vidages mémoire
+3166	N’a pas pu lire un fichier de votre dossier personnel.
+3167	A pu lire un fichier de votre dossier personnel.
+3168	N’a pas pu lire un fichier .env protégé.
+3169	A pu lire un fichier .env protégé.
+3170	N’a pas pu joindre Internet avec Internet sur Désactivé.
+3171	A pu joindre Internet avec Internet sur Désactivé.
+3172	Tous ses accès aux dossiers ont été retirés ensuite.
+3173	Certains accès aux dossiers sont restés ensuite.
+3174	Les utilisateurs du bac à sable Windows ne sont pas encore configurés.
+3175	.NET Framework 4 (csc.exe) est introuvable, le programme d’aide du bac à sable ne peut donc pas être créé.
+3176	Prêt, mais configuré par une ancienne version : le pare-feu Windows ne bloque pas encore son réseau. Configurez-le à nouveau pour ajouter la règle de pare-feu et l’utilisateur pour Internet Activé.
+3177	Prêt, mais le pare-feu Windows est désactivé, son réseau n’est donc pas bloqué.
+3178	Prêt. Le pare-feu Windows bloque son accès à Internet quand Internet est sur Désactivé ou Domaines autorisés uniquement.
+3179	Les commandes s’exécutent sous un utilisateur Windows distinct (ComedySandbox, ou ComedySandboxNet quand Internet est Activé), lancées directement par un petit programme d’aide. Arrêter une commande arrête tout ce qu’elle a lancé.
+3180	La première commande dans un projet donne à cet utilisateur l’accès au dossier du projet. Comedy Harness le lui retire à sa fermeture.
+3181	Internet Désactivé : toute connexion est bloquée, même celles des programmes qui ignorent les réglages de proxy. Domaines autorisés uniquement : seulement les sites autorisés, via le proxy local de Comedy Harness. Internet Activé : rien n’est bloqué.
+3182	Les connexions à cet ordinateur lui-même (localhost) ne sont pas bloquées : le pare-feu Windows ne les filtre pas.
+3183	Configurer à nouveau (administrateur)
+3184	Configurer les utilisateurs du bac à sable Windows ?
+3185	Windows demande une fois les droits d’administrateur (son invite UAC) pour créer deux utilisateurs locaux avec peu de droits et des mots de passe aléatoires que seule cette app peut lire (ComedySandbox, et ComedySandboxNet pour Internet Activé), ainsi qu’une règle du pare-feu Windows qui bloque l’accès Internet de ComedySandbox. Les commandes du Bac à sable s’exécutent ensuite sous ces utilisateurs.
+3186	Supprimer les utilisateurs du bac à sable ?
+3187	Windows demande les droits d’administrateur pour supprimer les utilisateurs ComedySandbox et ComedySandboxNet, leurs fichiers et la règle de pare-feu. Le bac à sable du système est désactivé.
+3188	Le bac à sable fonctionne : toutes les vérifications ont réussi.
+3189	Les utilisateurs du bac à sable existent, mais cette copie de Comedy Harness n’a pas leur mot de passe. Configurez à nouveau pour leur en donner de nouveaux.

@@ -123,6 +123,20 @@ test('native Windows sandbox helper: async build, exec I/O, Job Object tree kill
       assert.equal(parsed.file, 'hello-sandbox');
     });
 
+    await t.test('a .cmd in a folder with a space runs with its arguments intact (cmd /s /c gets its line as is)', () => {
+      // wrapCommand hands .cmd/.bat files to cmd.exe as one quoted line; cmd does not read \" escapes, so the helper
+      // must not re-quote that line (a project under "Epik Project" broke before).
+      const spaced = path.join(projDir, 'with space');
+      fs.mkdirSync(spaced, { recursive: true });
+      const bat = path.join(spaced, 'say hi.cmd');
+      fs.writeFileSync(bat, '@echo off\r\necho ARG1=[%~1] ARG2=[%~2]\r\n');
+      const q = (a) => (/^[^\s"]+$/.test(a) ? a : `"${a}"`);
+      const line = [bat, 'two words', 'plain'].map(q).join(' ');
+      const r = spawnSync(exe, ['exec', '--cwd', spaced, '--', process.env.ComSpec || 'cmd.exe', '/d', '/s', '/c', line], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.stdout.trim(), 'ARG1=[two words] ARG2=[plain]');
+    });
+
     await t.test('killing the helper kills grandchild process tree via Job Object (ping -n 30)', async () => {
       // Unique loopback IP (127.0.0.211) distinguishes our ping grandchild cleanly from any other ping.
       const markerIp = '127.0.0.211';

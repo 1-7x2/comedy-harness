@@ -1504,6 +1504,12 @@ html.desktop .tip { -webkit-app-region: no-drag; }
 .sbx-note b { color: var(--text); font-weight: 600; }
 .sbx-note ul { margin: 4px 0 0 16px; padding: 0; }
 .sbx-note li { margin: 2px 0; }
+/* The newest Test's results, one line per check, above the notes */
+.sbx-note ul.sbx-checks { list-style: none; margin: 0 0 8px; }
+.sbx-checks li { display: flex; align-items: center; gap: var(--gap-6, 6px); line-height: normal; color: var(--text); }
+.sbx-checks li > .ic.sm { width: var(--odd-13); height: var(--odd-13); flex: none; opacity: 1; vertical-align: 0; }
+.sbx-checks li.ok > .ic { color: var(--ok); }
+.sbx-checks li.bad > .ic { color: var(--bad); }
 
 /* ================================================================ Keyboard shortcuts editor
    A row per action, its keys drawn as key caps. Heights follow the screen-pixel grid above (125%): the key area

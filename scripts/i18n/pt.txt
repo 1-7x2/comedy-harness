@@ -3152,3 +3152,27 @@
 3163	Ainda não há chave salva para {0}: adicione uma em Seus provedores.
 3164	Imagens e vídeos criados a partir de uma descrição pelo seu provedor. Em vez disso, a IA os desenha sozinha (SVG, HTML, Three.js).
 3165	Despejos de memória
+3166	Não conseguiu ler um arquivo da sua pasta pessoal.
+3167	Conseguiu ler um arquivo da sua pasta pessoal.
+3168	Não conseguiu ler um arquivo .env protegido.
+3169	Conseguiu ler um arquivo .env protegido.
+3170	Não conseguiu acessar a internet com a Internet em Desligado.
+3171	Conseguiu acessar a internet com a Internet em Desligado.
+3172	Todo o acesso às pastas foi retirado depois.
+3173	Parte do acesso às pastas ficou para trás depois.
+3174	Os usuários da sandbox do Windows ainda não foram configurados.
+3175	O .NET Framework 4 (csc.exe) não foi encontrado, então o programa auxiliar da sandbox não pode ser criado.
+3176	Pronta, mas configurada por uma versão antiga: o Firewall do Windows ainda não bloqueia a rede dela. Configure de novo para adicionar a regra do firewall e o usuário para Internet Ligado.
+3177	Pronta, mas o Firewall do Windows está desligado, então a rede dela não é bloqueada.
+3178	Pronta. O Firewall do Windows bloqueia a internet dela com a Internet em Desligado ou Só domínios permitidos.
+3179	Os comandos rodam como outro usuário do Windows (ComedySandbox, ou ComedySandboxNet com a Internet Ligada), iniciados diretamente por um pequeno programa auxiliar. Parar um comando para tudo o que ele iniciou.
+3180	O primeiro comando num projeto dá a esse usuário acesso à pasta do projeto. O Comedy Harness retira esse acesso ao fechar.
+3181	Internet Desligado: toda conexão é bloqueada, até de programas que ignoram as configurações de proxy. Só domínios permitidos: só os sites permitidos, pelo proxy local do Comedy Harness. Internet Ligado: sem bloqueio.
+3182	Conexões com este próprio computador (localhost) não são bloqueadas: o Firewall do Windows não as filtra.
+3183	Configurar de novo (administrador)
+3184	Configurar os usuários da sandbox do Windows?
+3185	O Windows pede uma vez direitos de administrador (o aviso do UAC) para criar dois usuários locais com poucos direitos e senhas aleatórias que só este app consegue ler (ComedySandbox, e ComedySandboxNet para Internet Ligado), e uma regra do Firewall do Windows que bloqueia a internet do ComedySandbox. Os comandos no preset Sandbox passam a rodar como esses usuários.
+3186	Remover os usuários da sandbox?
+3187	O Windows pede direitos de administrador para excluir os usuários ComedySandbox e ComedySandboxNet, seus arquivos e a regra do firewall. A sandbox do sistema é desligada.
+3188	A sandbox funciona: todas as verificações passaram.
+3189	Os usuários da sandbox existem, mas esta cópia do Comedy Harness não tem a senha deles. Configure de novo para dar senhas novas a eles.

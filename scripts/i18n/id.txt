@@ -3150,3 +3150,27 @@
 3163	Belum ada kunci tersimpan untuk {0}: tambahkan di Penyedia kamu.
 3164	Gambar dan video yang dibuat penyedia kamu dari deskripsi. Sebagai gantinya, AI menggambarnya sendiri (SVG, HTML, Three.js).
 3165	Core dump
+3166	Tidak bisa membaca file di folder home Anda.
+3167	Bisa membaca file di folder home Anda.
+3168	Tidak bisa membaca file .env yang dilindungi.
+3169	Bisa membaca file .env yang dilindungi.
+3170	Tidak bisa menjangkau internet saat Internet Mati.
+3171	Bisa menjangkau internet saat Internet Mati.
+3172	Semua akses foldernya dicabut setelahnya.
+3173	Sebagian akses folder masih tertinggal setelahnya.
+3174	Pengguna sandbox Windows belum disiapkan.
+3175	.NET Framework 4 (csc.exe) tidak ditemukan, jadi program pembantu sandbox tidak bisa dibuat.
+3176	Siap, tetapi disiapkan oleh versi lama: Windows Firewall belum memblokir jaringannya. Siapkan lagi untuk menambahkan aturan firewall dan pengguna untuk Internet Aktif.
+3177	Siap, tetapi Windows Firewall dimatikan, jadi jaringannya tidak diblokir.
+3178	Siap. Windows Firewall memblokir internetnya saat Internet Mati atau Hanya domain yang diizinkan.
+3179	Perintah berjalan sebagai pengguna Windows tersendiri (ComedySandbox, atau ComedySandboxNet saat Internet Aktif), dijalankan langsung oleh program pembantu kecil. Menghentikan perintah menghentikan semua yang dijalankannya.
+3180	Perintah pertama di sebuah proyek memberi pengguna itu akses ke folder proyek. Comedy Harness mencabutnya saat ditutup.
+3181	Internet Mati: setiap koneksi diblokir, bahkan dari program yang mengabaikan pengaturan proxy. Hanya domain yang diizinkan: hanya situs yang diizinkan, lewat proxy lokal Comedy Harness. Internet Aktif: tidak diblokir.
+3182	Koneksi ke komputer ini sendiri (localhost) tidak diblokir: Windows Firewall tidak menyaringnya.
+3183	Siapkan lagi (administrator)
+3184	Siapkan pengguna sandbox Windows?
+3185	Windows meminta hak administrator sekali (prompt UAC) untuk membuat dua pengguna lokal dengan sedikit hak dan kata sandi acak yang hanya bisa dibaca aplikasi ini (ComedySandbox, dan ComedySandboxNet untuk Internet Aktif), serta aturan Windows Firewall yang memblokir internet ComedySandbox. Perintah di preset Sandbox lalu berjalan sebagai pengguna-pengguna itu.
+3186	Hapus pengguna sandbox?
+3187	Windows meminta hak administrator untuk menghapus pengguna ComedySandbox dan ComedySandboxNet, file-file mereka, dan aturan firewall. Sandbox sistem operasi dimatikan.
+3188	Sandbox berfungsi: semua pemeriksaan lolos.
+3189	Pengguna sandbox sudah ada, tetapi salinan Comedy Harness ini tidak punya kata sandinya. Siapkan lagi untuk memberi mereka kata sandi baru.

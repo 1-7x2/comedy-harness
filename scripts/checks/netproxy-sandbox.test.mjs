@@ -317,22 +317,25 @@ test('sandbox ACL grant tracking & cleanup (mocked icacls — never touches real
 
 test('sandboxStatus, firewall rule parser, install/uninstall scripts, and doctor row', async () => {
   // Firewall rule parser
-  const validRule = '    ComedyHarness-Sandbox-BlockOutbound    REG_SZ    v2.33|Action=Block|Active=TRUE|Dir=Out|Profile=Domain|Profile=Private|Profile=Public|LUOwn=S-1-5-21-1-2-3-1003|Name=Comedy|';
+  const validRule = '    ComedyHarness-Sandbox-BlockOutbound    REG_SZ    v2.33|Action=Block|Active=TRUE|Dir=Out|Profile=Domain|Profile=Private|Profile=Public|LUAuth=O:LSD:(A;;CC;;;S-1-5-21-1-2-3-1003)|Name=Comedy|';
   const parsedOk = parseFirewallRuleString(validRule);
   assert.equal(parsedOk.installed, true);
   assert.equal(parsedOk.active, true);
   assert.equal(parsedOk.owner, 'S-1-5-21-1-2-3-1003');
 
-  assert.equal(parseFirewallRuleString('v2.33|Action=Allow|Active=TRUE|Dir=Out|LUOwn=S-1-5-21-1-2-3-1003|').active, false);
-  assert.equal(parseFirewallRuleString('v2.33|Action=Block|Active=FALSE|Dir=Out|LUOwn=S-1-5-21-1-2-3-1003|').active, false);
-  assert.equal(parseFirewallRuleString('v2.33|Action=Block|Active=TRUE|Dir=In|LUOwn=S-1-5-21-1-2-3-1003|').active, false);
+  // LUOwn only says who owns a rule; a rule keyed that way would not block the sandbox user's traffic.
+  assert.equal(parseFirewallRuleString('v2.33|Action=Block|Active=TRUE|Dir=Out|LUOwn=S-1-5-21-1-2-3-1003|').active, false);
+  assert.equal(parseFirewallRuleString('v2.33|Action=Allow|Active=TRUE|Dir=Out|LUAuth=O:LSD:(A;;CC;;;S-1-5-21-1-2-3-1003)|').active, false);
+  assert.equal(parseFirewallRuleString('v2.33|Action=Block|Active=FALSE|Dir=Out|LUAuth=O:LSD:(A;;CC;;;S-1-5-21-1-2-3-1003)|').active, false);
+  assert.equal(parseFirewallRuleString('v2.33|Action=Block|Active=TRUE|Dir=In|LUAuth=O:LSD:(A;;CC;;;S-1-5-21-1-2-3-1003)|').active, false);
   assert.equal(parseFirewallRuleString('v2.33|Action=Block|Active=TRUE|Dir=Out|').active, false);
 
   // Install/uninstall scripts cover both users and the Windows Firewall rule
   assert.match(SANDBOX_SCRIPTS.install, new RegExp(SANDBOX_USER));
   assert.match(SANDBOX_SCRIPTS.install, new RegExp(SANDBOX_NET_USER));
   assert.match(SANDBOX_SCRIPTS.install, new RegExp(SANDBOX_FW_RULE));
-  assert.match(SANDBOX_SCRIPTS.install, /New-NetFirewallRule[\s\S]*-Direction Outbound[\s\S]*-Action Block[\s\S]*-Owner/);
+  assert.match(SANDBOX_SCRIPTS.install, /New-NetFirewallRule[\s\S]*-Direction Outbound[\s\S]*-Action Block[\s\S]*-LocalUser "D:\(A;;CC;;;\$\(\$off\.sid\)\)"/);
+  assert.doesNotMatch(SANDBOX_SCRIPTS.install, /-Owner\b/);
   assert.match(SANDBOX_SCRIPTS.uninstall, new RegExp(SANDBOX_FW_RULE));
   assert.match(SANDBOX_SCRIPTS.uninstall, new RegExp(SANDBOX_NET_USER));
 
