@@ -6480,7 +6480,7 @@ async function handleApi(req, res, url) {
   // setting the bridge up (the extension folder, the host, the browsers' registry keys) or removing it.
   // The operating system sandbox (lib/sandbox.js): its state, setting it up or removing it (Windows: the user answers
   // the UAC prompt), and a check that it really keeps a command out of the user's files.
-  if (p === '/api/sandbox/status' && m === 'GET') return send(res, 200, { ...sandboxStatus(DATA), on: !!settings.osSandbox, platform: process.platform });
+  if (p === '/api/sandbox/status' && m === 'GET') return send(res, 200, { ...sandboxStatus(DATA, { fresh: true }), on: !!settings.osSandbox, platform: process.platform });
   if (p === '/api/sandbox/install' && m === 'POST') { if (process.platform !== 'win32') return send(res, 400, { error: 'Only Windows needs this step.' }); const log = await installSandbox(DATA); if (log === 'ok') { await buildSandboxHelper().catch(() => {}); settings.osSandbox = true; await saveSettings(); } return send(res, 200, { ok: log === 'ok', log, ...sandboxStatus(DATA) }); } // set up = switched on
   if (p === '/api/sandbox/uninstall' && m === 'POST') { if (process.platform !== 'win32') return send(res, 400, { error: 'Only Windows needs this step.' }); const log = await uninstallSandbox(DATA); settings.osSandbox = false; await saveSettings(); return send(res, 200, { ok: log === 'removed', log, ...sandboxStatus(DATA) }); }
   if (p === '/api/sandbox/test' && m === 'POST') { await readBody(req); return send(res, 200, await sandboxSelfTest()); }
