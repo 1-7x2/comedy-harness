@@ -7,7 +7,8 @@ name: Claude Code Review
 # blocked), and the action reports success whatever happened.
 #
 # The review action only gets its sign-in token when this file is identical to the copy on
-# main, so a PR that changes this file shows this check as failed once. That's expected.
+# main. On a PR that changes this file the action skips itself, and this check fails once
+# because no review ran. That's expected.
 
 on:
   pull_request:
@@ -80,11 +81,16 @@ jobs:
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://code.claude.com/docs/en/cli-reference for available options
 
-      - name: Check the review wasn't blocked
-        if: ${{ !cancelled() && steps.claude-review.outputs.execution_file != '' }}
+      - name: Check the review really ran
+        if: ${{ !cancelled() }}
         env:
           LOG: ${{ steps.claude-review.outputs.execution_file }}
         run: |
+          # No log means the action skipped itself (for example on a PR that changes this file).
+          if [ -z "$LOG" ] || [ ! -s "$LOG" ]; then
+            echo "::error::The review didn't run, so this check can't be green. See the Run Claude Code Review step."
+            exit 1
+          fi
           denied=$(jq -r '[.[] | select(.type == "result") | .permission_denials[]? | "\(.tool_name) \(.tool_input.command // "")"] | unique | join("; ")' "$LOG")
           if [ -n "$denied" ]; then
             echo "::error::The review was blocked from using: $denied. Add them to --allowedTools in this file."
