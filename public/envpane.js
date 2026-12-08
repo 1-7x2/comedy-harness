@@ -372,7 +372,7 @@ function envEdit(ctx) {
 export async function openDoctorModal(ctx) {
   const { esc, T } = ctx;
   let report = null; let busy = false;
-  const NAMES = { node: ['Node.js', false], git: ['Git', false], github: ['GitHub', false], ollama: ['Ollama', false], ssh: [T('SSH config'), true], wsl: ['WSL', false], codegraph: ['CodeGraph', false], rtk: [T('RTK plugin'), true], rea: ['REA', false], sandbox: [T('OS Sandbox'), true], extensions: [T('Workspace & extensions'), true] };
+  const NAMES = { node: ['Node.js', false], git: ['Git', false], github: ['GitHub', false], ollama: ['Ollama', false], ssh: [T('SSH config'), true], wsl: ['WSL', false], codegraph: ['CodeGraph', false], rtk: [T('RTK plugin'), true], rea: ['REA', false], sandbox: [T('OS Sandbox'), true], coredump: [T('Core dumps'), true], extensions: [T('Workspace & extensions'), true] };
   // ok: green; warn: the accent (never yellow); info: gray.
   const STATUS = { ok: [T('OK'), 'circle-check', 'color:var(--ok)'], warn: [T('Warning'), 'alert', 'color:var(--accent)'], info: [T('Info'), 'circle', 'color:var(--muted)'] };
   const fixHtml = (s) => esc(s).replace(/`([^`]+)`/g, '<code class="notranslate">$1</code>');

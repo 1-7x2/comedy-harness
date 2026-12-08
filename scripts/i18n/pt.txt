@@ -3151,3 +3151,4 @@
 3162	O provedor cobra por cada imagem ou vídeo. Um vídeo pode levar alguns minutos.
 3163	Ainda não há chave salva para {0}: adicione uma em Seus provedores.
 3164	Imagens e vídeos criados a partir de uma descrição pelo seu provedor. Em vez disso, a IA os desenha sozinha (SVG, HTML, Three.js).
+3165	Despejos de memória

@@ -3149,3 +3149,4 @@
 3162	Penyedia menagih biaya untuk setiap gambar atau video. Video bisa butuh beberapa menit.
 3163	Belum ada kunci tersimpan untuk {0}: tambahkan di Penyedia kamu.
 3164	Gambar dan video yang dibuat penyedia kamu dari deskripsi. Sebagai gantinya, AI menggambarnya sendiri (SVG, HTML, Three.js).
+3165	Core dump

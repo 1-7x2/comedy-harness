@@ -3165,3 +3165,4 @@
 3162	The provider charges for every picture or video. A video can take a few minutes.
 3163	No key saved for {0} yet: add one under Your providers.
 3164	Pictures and videos made from a description by your provider. The AI draws them itself instead (SVG, HTML, Three.js).
+3165	Core dumps

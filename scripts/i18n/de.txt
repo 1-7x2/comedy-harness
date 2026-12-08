@@ -3152,3 +3152,4 @@
 3162	Der Anbieter berechnet jedes Bild und jedes Video. Ein Video kann ein paar Minuten dauern.
 3163	Für {0} ist noch kein Schlüssel gespeichert: Füge unter „Deine Anbieter“ einen hinzu.
 3164	Bilder und Videos, die dein Anbieter aus einer Beschreibung erstellt. Stattdessen zeichnet die KI sie selbst (SVG, HTML, Three.js).
+3165	Core-Dumps

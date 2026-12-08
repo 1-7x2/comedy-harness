@@ -3152,3 +3152,4 @@
 3162	Le fournisseur facture chaque image ou vidéo. Une vidéo peut prendre quelques minutes.
 3163	Aucune clé enregistrée pour {0} : ajoutez-en une dans Vos fournisseurs.
 3164	Images et vidéos créées à partir d’une description par votre fournisseur. L’IA les dessine elle-même à la place (SVG, HTML, Three.js).
+3165	Vidages mémoire
