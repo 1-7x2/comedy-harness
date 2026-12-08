@@ -258,6 +258,7 @@ const DEFAULT_SETTINGS = {
   desktop: {},                   // the desktop app: { tray, closeToTray, hotkey, openAtLogin, links, updateFeed } (electron/desktop.js)
   autoMemory: false,             // let the model decide what to remember after each message
   showConfidence: true,          // confidence estimate under local-model answers
+  videoFrames: true,             // hidden plugin: an attached video goes to the AI as its frames, 5 a second (public/plugins/videoframes.js)
   notify: true,                  // desktop app: a Windows notification when a reply finishes or needs an OK in the background
   projects: [],                  // first-class Projects, in sidebar order: { id, name, path, startupCommand, checkoutMode, rules, permissions, vault, created, updated }
   environments: [],              // saved Environments: local, worktree, ssh, wsl, docker, devcontainer (lib/environments.js)

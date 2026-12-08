@@ -3120,3 +3120,12 @@
 3190	kein lesbarer Text darin
 3191	Helfer, denen die KI mit delegate_task Arbeit übergeben kann. Jeder ist eine Markdown-Datei mit eigenen Werkzeugen, eigenem Modell und eigenen Anweisungen: in .comedy/agents oder .agents/agents für dieses Projekt, oder in ~/.comedy/agents für jedes Projekt. Die README enthält ein Beispiel.
 3192	Die 36 Cloud-Anbieter, Anmeldungen bei Anbietern und die Cloud-Modelle von Ollama. Modelle auf diesem PC funktionieren weiter.
+3193	Bild {0}
+3194	{0} Einzelbilder
+3195	lese Einzelbild {0} von {1}…
+3196	{0} Einzelbild #{1}
+3197	Wie #{0}
+3198	{0} Einzelbilder, {1} pro Sekunde, jedes mit der Beschriftung darunter, die die KI sieht.
+3199	{0} sahen aus wie das Einzelbild davor und werden nicht noch einmal gesendet.
+3200	Videos der KI Bild für Bild zeigen (5 pro Sekunde)
+3201	Jedes Einzelbild bekommt eine Beschriftung wie „clip.mp4 Einzelbild #12“. Gleich aussehende Einzelbilder werden nur einmal gesendet, der Rest wird in wenige Bilder gepackt, damit es leicht bleibt. Aus: 8 Standbilder.

@@ -29,6 +29,8 @@ import { NOTES_RULE, NOTES_RULE_LEAN, READ_NOTES_DESCRIPTION, ruleBlocks, keepRu
 import { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } from '/mediaratio.js';
 import { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, weakModel, brainRule, exactFacts, bugSweepNote } from '/plugins/index.js';
 import { VISION_TEXT, visionRule, VISION_WORDS, VISION_PRECISION_WORDS, VISION_ASK, visionOn, visionAttachmentText, visionDiffText, shotVisionText, noVisionText, visionFocus } from '/plugins/vision.js';
+import { videoFramesOn, frameTimes, sameFrame, FRAME_SIDE, FRAME_QUALITY, SIG_W, SIG_H, OLD_VIDEO_FRAMES, sheetBudget, sheetPlan, SHEET_SIDE, SHEET_GAP, SHEET_LABEL, tileLabel, tileTime, frameTag, numberedFrames, framesForModel, VIDEO_FRAMES_RULE } from '/plugins/videoframes.js';
+import { numberImages, pictureRefsNote, imagesListNote, IMAGE_TAGS_RULE } from '/plugins/imagetags.js';
 import { intentText, intentLang } from '/plugins/intents.js';
 import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, hasReport, reportFacts, reportText, missingFromReport } from '/report.js';
 import { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine, mcpLinkNote } from '/lookup.js';
@@ -310,6 +312,48 @@ document.addEventListener('click', (e) => {
   const mime = (pic.src.match(/^data:([^;,]+)/) || [])[1] || 'image/png';
   openImageViewer({ src: pic.src, name: pic.alt && pic.alt !== 'Browser preview' ? pic.alt : (state.browserState?.title || 'Screenshot'), mime, editable: false });
 });
+// "62 frames" on a sent video: every frame the AI was given, each with its tag under it ("clip.mp4 #12 frame"), like
+// EveryInk's frames gallery. A frame that looked the same as the one before shows that one's picture.
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest?.('[data-frames]');
+  if (!btn || e.button !== 0) return;
+  const [mid, aid] = btn.dataset.frames.split('|');
+  const m = state.current?.messages.find((x) => x.id === mid);
+  const a = (m?.attachments || []).find((x) => x.kind === 'video' && (x.id || '') === aid);
+  if (a) openFramesViewer(a);
+});
+const frameUrls = new WeakMap(); // frame → a blob: URL, so a long video's frames don't sit in the page as text
+function frameUrl(f) {
+  if (!f?.data) return '';
+  if (!frameUrls.has(f)) {
+    const bin = atob(String(f.data).replace(/^data:[^,]*,/, ''));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    frameUrls.set(f, URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })));
+  }
+  return frameUrls.get(f);
+}
+function openFramesViewer(a) {
+  const all = numberedFrames(a);
+  const raw = new Map((a.frames || []).map((f, i) => [Number(f.n) || i + 1, f])); // the stored frames (blob URLs are kept per frame)
+  const repeats = all.filter((f) => !f.data).length;
+  const shape = Number(a.width) > 0 && Number(a.height) > 0 ? ` style="aspect-ratio:${Number(a.width)}/${Number(a.height)}"` : ' style="aspect-ratio:16/9"';
+  const tiles = all.map((f) => {
+    const pic = raw.get(f.data ? f.n : Number(f.same));
+    return `<figure class="vf-tile${f.data ? '' : ' same'}"><button type="button" class="vf-pic" data-vf="${f.n}"${shape}><img loading="lazy" alt="" src="${frameUrl(pic)}"></button><figcaption><span class="notranslate">${esc(T('{0} #{1} frame', a.name, f.n))}</span><span class="vf-time">${esc(tileTime(f.t))}</span>${f.data ? '' : `<small>${esc(T('Same as #{0}', f.same))}</small>`}</figcaption></figure>`;
+  }).join('');
+  const sub = [T('{0} frames, {1} per second, each with the tag the AI sees under it.',all.length, Number(a.fps) || 5), repeats ? T('{0} looked the same as the frame before, so they are not sent again.', repeats) : ''].filter(Boolean).join(' ');
+  openModal(`<h2 class="notranslate">${esc(a.name)}</h2><p class="sub">${esc(sub)}</p><div class="vf-grid">${tiles}</div><div class="modal-actions"><button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
+    el.classList.add('wide');
+    el.querySelector('[data-x=close]').onclick = closeModal;
+    el.querySelector('.vf-grid').onclick = (ev) => {
+      const b = ev.target.closest('[data-vf]'); if (!b) return;
+      const f = all.find((x) => x.n === Number(b.dataset.vf));
+      const img = b.querySelector('img'); if (!f || !img?.src) return;
+      openImageViewer({ src: img.src, name: frameTag(a.name, f.n), mime: 'image/jpeg', editable: false, hint: '' });
+    };
+  });
+}
 document.addEventListener('click', (e) => {
   if (!e.target.closest?.('[data-dlv-review]')) return;
   e.preventDefault();
@@ -2711,8 +2755,11 @@ function messageInner(s, m) {
   }
   if (m.role === 'user' && m.shell) return shellCardHtml(m.shell);
   if (m.role === 'user') {
-    const imgs = (m.attachments || []).filter((a) => a.kind === 'image').map((a) => `<img src="data:${esc(a.mime)};base64,${a.data}" alt="${esc(a.name)}" title="${esc(a.name)}">`).join('');
-    const files = (m.attachments || []).filter((a) => a.kind !== 'image').map((a) => `<span class="file-pill">${ic(a.kind === 'video' ? 'film' : 'file', 'inl')} ${esc(a.name)}${a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : ''}</span>`).join('');
+    // Each picture with its number under it (Image 1, Image 2… in the order they were attached in this chat: the
+    // hidden picture numbers plugin, public/plugins/imagetags.js); a video read frame by frame opens its frames.
+    const nums = (m.attachments || []).some((a) => a.kind === 'image') ? numberImages(s.messages) : null;
+    const imgs = (m.attachments || []).filter((a) => a.kind === 'image').map((a) => `<figure class="att-fig"><img src="data:${esc(a.mime)};base64,${a.data}" alt="${esc(a.name)}" title="${esc(a.name)}">${nums?.get(a) ? `<figcaption>${esc(T('Image {0}', nums.get(a)))}</figcaption>` : ''}</figure>`).join('');
+    const files = (m.attachments || []).filter((a) => a.kind !== 'image').map((a) => `<span class="file-pill">${ic(a.kind === 'video' ? 'film' : 'file', 'inl')} <span class="notranslate">${esc(a.name)}</span>${a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : ''}${a.kind === 'video' && a.fps && a.frames?.length ? ` · <button type="button" class="pill-link" data-frames="${esc(m.id)}|${esc(a.id || '')}">${esc(T('{0} frames', numberedFrames(a).length))}</button>` : ''}</span>`).join('');
     return `${imgs || files ? `<div class="attach-thumbs">${imgs}${files}</div>` : ''}
       ${m.content ? `<div class="bubble">${userTextHtml(m.content)}</div>` : ''}
       <div class="meta"><span>${new Date(m.ts).toLocaleTimeString(timeLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
@@ -4340,6 +4387,10 @@ ${CRAFT}`);
   const hasCompanionSight = hasNativeVision && (s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sightCompanion || a.sight)) || s.messages.some((m) => m.shotSight));
   if (hasBlindSight) p.push(visionRule({ native: false })); // hidden plugin: built-in vision (public/plugins/vision.js)
   else if (hasCompanionSight) p.push(visionRule({ native: true })); // secret double-source pixel measurements for vision models
+  // Hidden plugins: picture numbers (imagetags.js) and video frames (videoframes.js).
+  const sentAtts = s.messages.filter((m) => m.role === 'user').flatMap((m) => m.attachments || []);
+  if (sentAtts.some((a) => a.kind === 'image')) p.push(IMAGE_TAGS_RULE);
+  if (hasNativeVision && videoFramesOn(state.settings) && sentAtts.some((a) => a.kind === 'video' && a.fps && a.frames?.length)) p.push(VIDEO_FRAMES_RULE);
   if (!tools.some((t) => STUDIO_MAKE.includes(t.function.name) || ['write_file', 'create_artifact', 'note_create', 'create_image', 'create_sound', 'create_video', 'create_3d'].includes(t.function.name)) && !turnMadeFile(s)) p.push(NO_FILES_RULE);
   // The short prompt keeps only what a tool-using turn needs; the guides come back when the message calls for them
   // (a tone tag, a pun or a joke). The hidden plugins' notes still go next to each message that has one.
@@ -4384,8 +4435,89 @@ ${CRAFT}`);
   return p.join('\n\n');
 }
 
+// ------------------------------------------------------------------ pictures and video frames for the model
+// The hidden picture numbers plugin (public/plugins/imagetags.js) and the video frames plugin (videoframes.js).
+// Contact sheets are drawn in the page before each request (prepareVideoSheets) and kept here, not in the chat:
+// key: video, how many sheets this model gets for it, and its frame count.
+const sheetCache = new Map();
+const sheetKey = (a, allowed) => `${a.id || a.name}|${allowed}|${(a.frames || []).length}`;
+// What buildAttachmentParts needs for one message (recent: one of the latest few user messages).
+function mediaOpts(model, recent, numbers) {
+  const allowed = sheetBudget(contextLimit(model), { recent });
+  return {
+    numbers,
+    videoFrames: videoFramesOn(state.settings),
+    perPicture: model?.provider !== 'ollama', // Ollama's pictures can't have text between them
+    sheetsAllowed: allowed,
+    sheets: (a) => sheetCache.get(sheetKey(a, allowed)) || null,
+  };
+}
+// Which user messages are "recent" (they get every frame that fits; older ones one sheet): the same ones buildMessages
+// gives hidden notes to.
+function recentUsers(s) {
+  const users = s.messages.filter((m) => m.role === 'user' && !m.hidden);
+  return new Set(users.slice(-HIDDEN_NOTES_FOR));
+}
+// Draw the contact sheets this model will get for the chat's videos (a few ms a sheet; kept while the app is open).
+async function prepareVideoSheets(s, model) {
+  if (!videoFramesOn(state.settings) || !hasCap(model, 'vision')) return;
+  const recent = recentUsers(s);
+  for (const m of s.messages) {
+    if (m.role !== 'user' || m.hidden) continue;
+    for (const a of m.attachments || []) {
+      if (a?.kind !== 'video' || !a.fps || !(a.frames || []).some((f) => f?.data)) continue;
+      const allowed = sheetBudget(contextLimit(model), { recent: recent.has(m) });
+      const key = sheetKey(a, allowed);
+      if (sheetCache.has(key)) { const v = sheetCache.get(key); sheetCache.delete(key); sheetCache.set(key, v); continue; }
+      try {
+        const plan = sheetPlan(a, allowed);
+        const images = [];
+        for (const page of plan.pages) images.push(await drawSheet(a, page, plan.grid));
+        sheetCache.set(key, { plan, images });
+      } catch (e) { console.warn('Could not draw the video sheets:', e); }
+      while (sheetCache.size > 24) sheetCache.delete(sheetCache.keys().next().value);
+    }
+  }
+}
+const loadPic = (src) => new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => reject(new Error('frame did not load')); img.src = src; }); // (not img.decode(): it never settles in a hidden window)
+// One sheet: the frames side by side on a dark ground, each with its tag and time on a black strip under it.
+async function drawSheet(a, page, [cols, rows]) {
+  const pics = await Promise.all(page.map((f) => loadPic(`data:image/jpeg;base64,${String(f.data).replace(/^data:[^,]*,/, '')}`)));
+  const fw = pics[0].naturalWidth || 512; const fh = pics[0].naturalHeight || 288;
+  const usedRows = Math.min(rows, Math.ceil(page.length / cols));
+  const usedCols = page.length < cols ? page.length : cols;
+  let tw = fw; let th = fh;
+  const fit = Math.min(1, (SHEET_SIDE - (cols + 1) * SHEET_GAP) / (cols * fw), (SHEET_SIDE - (rows + 1) * SHEET_GAP - rows * SHEET_LABEL) / (rows * fh));
+  tw = Math.floor(fw * fit); th = Math.floor(fh * fit);
+  const canvas = document.createElement('canvas');
+  canvas.width = usedCols * tw + (usedCols + 1) * SHEET_GAP;
+  canvas.height = usedRows * (th + SHEET_LABEL) + (usedRows + 1) * SHEET_GAP;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#3c3c3c'; g.fillRect(0, 0, canvas.width, canvas.height);
+  g.font = 'bold 14px "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
+  g.textBaseline = 'middle';
+  const clip = (text, maxW) => { if (g.measureText(text).width <= maxW) return text; let s = text; while (s.length > 4 && g.measureText(`${s}…`).width > maxW) s = s.slice(0, -1); return `${s}…`; };
+  page.forEach((f, i) => {
+    const x = SHEET_GAP + (i % cols) * (tw + SHEET_GAP);
+    const y = SHEET_GAP + Math.floor(i / cols) * (th + SHEET_LABEL + SHEET_GAP);
+    g.drawImage(pics[i], x, y, tw, th);
+    g.fillStyle = '#000'; g.fillRect(x, y + th, tw, SHEET_LABEL);
+    g.fillStyle = '#fff';
+    const time = tileTime(f.t); const timeW = g.measureText(time).width;
+    g.textAlign = 'right'; g.fillText(time, x + tw - 6, y + th + SHEET_LABEL / 2);
+    g.textAlign = 'left';
+    // The tag keeps its end ("#12 frame"); a long file name gives way first.
+    const tag = tileLabel(a.name || 'video.mp4', f); const room = tw - timeW - 18;
+    const tail = tag.slice(String(a.name || 'video.mp4').length);
+    const label = g.measureText(tag).width <= room ? tag : `${clip(String(a.name || 'video.mp4'), Math.max(24, room - g.measureText(tail).width))}${tail}`;
+    g.fillText(clip(label, room), x + 6, y + th + SHEET_LABEL / 2);
+  });
+  return String(canvas.toDataURL('image/jpeg', 0.82)).split(',')[1];
+}
+
 // recent: one of the latest few user messages, which carry the whole built-in vision report of their pictures.
-function attachmentText(m, model, recent = true) {
+// media: mediaOpts for this message (the chat's picture numbers and the video sheets); without it, as before.
+function attachmentText(m, model, recent = true, media = null) {
   let text = m.content || '';
   const nativeVision = hasCap(model, 'vision');
   const skipParts = new Set();
@@ -4406,7 +4538,8 @@ function attachmentText(m, model, recent = true) {
     }
     if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${a.text || ''}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir and search_files, using full paths.]`;
   }
-  const { textNotes } = buildAttachmentParts((m.attachments || []).filter((a) => !skipParts.has(a)), model);
+  if (media?.numbers) { const list = imagesListNote(m.attachments, media.numbers); if (list) text += `\n\n${list}`; }
+  const { textNotes } = buildAttachmentParts((m.attachments || []).filter((a) => !skipParts.has(a)), model, media || {});
   for (const note of textNotes) text += `\n\n${note}`;
   if (recent && m.imageDiff) text += visionDiffText(m.imageDiff, { native: nativeVision });
   if (m.hookNote) text += `\n\n[Note from the user's hooks, for this message:\n${m.hookNote}]`; // (lib/hooks.js: UserPromptSubmit, SessionStart)
@@ -4433,13 +4566,23 @@ function buildMessages(s, model, sys) {
   const budget = resultBudget(model, contextLimit(model));
   const latestBudget = resultBudget(model, contextLimit(model), { latest: true });
   const newest = new Set(([...msgs].reverse().find((m) => m.role === 'assistant' && (m.toolCalls || []).length)?.toolCalls || []).map((t) => t.id));
+  const numbers = numberImages(s.messages); // Image 1, Image 2… (public/plugins/imagetags.js)
   msgs.forEach((m, idx) => {
     if (m.role === 'user' && m.shell) { if (m.content && !m.shell.running) out.push({ role: 'user', content: m.content }); return; } // a !command: its note, nothing added
     if (m.role === 'user') {
       const note = toneNote(m.content);
       const read = idx >= hiddenFrom ? hiddenRead(s, m, weak) : null; // wordplay and joke notes, Big Brain's facts (hidden plugins)
       const heard = [read?.note, read?.brain].filter(Boolean).join('\n');
-      let text = attachmentText(m, model, idx >= hiddenFrom) + (note ? `\n\n${note}` : '') + (heard ? `\n\n${heard}` : '');
+      const media = mediaOpts(model, idx >= hiddenFrom, numbers);
+      let text = attachmentText(m, model, idx >= hiddenFrom, media) + (note ? `\n\n${note}` : '') + (heard ? `\n\n${heard}` : '');
+      // "image 2", "images 4-9", "frame 12": which pictures and frames those are, counting only what came before.
+      if (idx >= hiddenFrom) {
+        const upTo = s.messages.slice(0, s.messages.indexOf(m) + 1).filter((x) => x.role === 'user');
+        // Frame numbers only while the video frames plugin is on: off, a video is 8 untagged still frames.
+        const vids = videoFramesOn(state.settings) ? upTo.flatMap((x) => (x.attachments || []).filter((a) => a.kind === 'video' && a.fps)) : [];
+        const picNote = pictureRefsNote(userWords(m), { images: numberImages(upTo), videos: vids });
+        if (picNote) text += `\n\n${picNote}`;
+      }
       if (/\brea\b/i.test(userWords(m))) text += `\n\n${reaNote()}`; // "REA" is Reverse Engineer Anything, for every model
       if (MCP_WORDS.test(userWords(m))) text += `\n\n${mcpNote(mcpSummary(s), { canManage: !['chat', 'plan'].includes(s.mode) && !s.subagent })}`; // and "MCP" is the Model Context Protocol
       // Today's date goes with the newest message, not in the system prompt, so the prompt stays the same from turn to
@@ -4470,19 +4613,21 @@ function buildMessages(s, model, sys) {
         for (const x of shots) if (x.shotSight) text += shotVisionText(x.shotSight, { native: nativeVis, source: `page screenshot of ${x.url}` });
       }
       const msg = { role: 'user', content: text };
-      const imgs = hasCap(model, 'vision') ? [...(m.attachments || []).filter((a) => a.kind === 'image'), ...shots.map((x) => ({ kind: 'image', mime: 'image/png', data: String(x.shot).replace(/^data:[^,]*,/, '') }))] : [];
-      const { parts: mediaParts } = buildAttachmentParts(m.attachments || [], model);
+      // The pictures (each followed by its tag) and the videos' frames come from buildAttachmentParts; the Browser
+      // tab's screenshots for this turn go after them.
+      const imgs = hasCap(model, 'vision') ? shots.map((x) => ({ kind: 'image', mime: 'image/png', data: String(x.shot).replace(/^data:[^,]*,/, '') })) : [];
+      const { parts: mediaParts } = buildAttachmentParts(m.attachments || [], model, media);
       if (model.provider === 'ollama') {
         const frameImgs = mediaParts
           .filter((p) => p?.type === 'image_url' && p.image_url?.url)
           .map((p) => String(p.image_url.url).replace(/^data:[^,]*,/, ''));
-        const allImgs = [...imgs.map((a) => a.data), ...frameImgs].filter(Boolean);
+        const allImgs = [...frameImgs, ...imgs.map((a) => a.data)].filter(Boolean);
         if (allImgs.length) msg.images = allImgs;
       } else if (imgs.length || mediaParts.length) {
         msg.content = [
           { type: 'text', text: msg.content || ' ' },
-          ...imgs.map((a) => ({ type: 'image_url', image_url: { url: `data:${a.mime};base64,${a.data}` } })),
           ...mediaParts,
+          ...imgs.map((a) => ({ type: 'image_url', image_url: { url: `data:${a.mime};base64,${a.data}` } })),
         ];
       }
       out.push(msg);
@@ -4956,6 +5101,7 @@ async function runTurn(s) {
       if (!s.subagent && state.modNotes?.length) { harnessNudge(s, state.modNotes.join('\n\n')); state.modNotes = []; }
       // Channels: what MCP servers set up with "channel": true pushed for this folder's chats since the last step.
       if (!s.subagent && mcpServersOf(s).some((x) => x.channel)) { try { const ch = await api(`/api/mcp/channel?workspace=${encodeURIComponent(s.workspace || '')}`); if (ch.notes?.length) harnessNudge(s, ch.notes.join('\n\n')); } catch { /* none */ } }
+      await prepareVideoSheets(s, model); // the video frames plugin's contact sheets for this model (drawn once, then kept)
       let messages = buildMessages(s, model, systemPrompt(s, model, tools, instr, later));
       // Rolling compaction: a request that would pass 80% of the window folds the oldest part first (public/context.js).
       if (!quiet && await autoCompact(s, model, run, messages, tools)) messages = buildMessages(s, model, systemPrompt(s, model, tools, instr, later));
@@ -6052,8 +6198,9 @@ async function autoStudioQuick(s, model, run) {
     await studioStep(s, run, 'vision', '', async () => {
       const allFrames = [];
       for (const v of seeingVideos) {
-        for (const f of (v.frames || []).slice(0, 8)) {
-          if (f?.data) allFrames.push({ video: v, t: f.t, name: `${v.name} (${Number(f.t || 0).toFixed(1)}s)`, mime: 'image/jpeg', data: String(f.data).replace(/^data:[^,]*,/, '') });
+        // 8 key frames: a video read 5 frames a second (videoframes.js) gives its first, last and most changed ones.
+        for (const f of framesForModel(v, OLD_VIDEO_FRAMES).frames) {
+          if (f?.data) allFrames.push({ video: v, t: f.t, n: v.fps ? f.n : 0, name: v.fps ? `${frameTag(v.name, f.n)} (${Number(f.t || 0).toFixed(1)}s)` : `${v.name} (${Number(f.t || 0).toFixed(1)}s)`, mime: 'image/jpeg', data: String(f.data).replace(/^data:[^,]*,/, '') });
         }
       }
       const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: pics(allFrames), compare: false }), signal: run.ac.signal });
@@ -6063,7 +6210,7 @@ async function autoStudioQuick(s, model, run) {
         if (!entry) return;
         if (!byVideo.has(entry.video)) byVideo.set(entry.video, { reports: [], summaries: [] });
         const bucket = byVideo.get(entry.video);
-        const label = `Frame at ${Number(entry.t || 0).toFixed(1)}s`;
+        const label = entry.n ? `"${frameTag(entry.video.name, entry.n)}" at ${Number(entry.t || 0).toFixed(1)}s` : `Frame at ${Number(entry.t || 0).toFixed(1)}s`;
         if (x.ok) {
           bucket.reports.push(`${label}:\n${x.report}`);
           if (x.summary) bucket.summaries.push(`${Number(entry.t || 0).toFixed(1)}s: ${x.summary}`);
@@ -7155,7 +7302,10 @@ async function send(opts = {}) {
   }
   const model = activeModel();
   const isBlindVisual = (a) => !hasCap(model, 'vision') && (a.kind === 'image' || (a.kind === 'video' && a.frames?.length));
-  const atts = state.attachments.map(({ loading, ...a }) => (isBlindVisual(a) ? { ...a, vision: visionOn(a, s) } : a));
+  const atts = state.attachments.map(({ loading, progress, ...a }) => (isBlindVisual(a) ? { ...a, vision: visionOn(a, s) } : a));
+  // Each picture keeps the number it is sent with (Image 1, Image 2…), whatever happens to earlier messages later.
+  const picNos = numberImages(s.messages, atts);
+  for (const a of atts) if (a.kind === 'image') a.no = picNos.get(a);
   if (atts.some(isBlindVisual)) {
     toast(atts.some((a) => isBlindVisual(a) && !a.vision)
       ? `${model.name} can’t see images. Turn on built-in vision on the attachment, or pick a model with the “vision” badge.`
@@ -7973,9 +8123,14 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
 // Extract video metadata (duration, width, height) and up to 8 evenly spaced JPEG frames
 // (longest side <= 768 px, quality 0.8) in the page using HTMLVideoElement + canvas.
 // Gives up cleanly after ~15 s or when the browser cannot decode the container/codec.
-async function extractVideoFrames(file, { maxFrames = 8, maxSide = 768, quality = 0.8, timeoutMs = 15000 } = {}) {
+// plugin: the video frames plugin (public/plugins/videoframes.js): a frame every 0.2 s (at most 300, spread over a
+// longer video), 512 px, and a frame that looks the same as the last one kept is stored as { n, t, same } with no
+// picture. Each kept frame has d, how much it changed. The time limit grows with the number of frames (seeking is
+// about 6 ms a frame here); reading that stops early keeps what it has, and readTo says how far it got.
+async function extractVideoFrames(file, { maxFrames = 8, maxSide = 768, quality = 0.8, timeoutMs = 15000, plugin = false, onProgress = null } = {}) {
   if (typeof document === 'undefined' || typeof URL?.createObjectURL !== 'function') return { frames: [] };
-  const deadline = Date.now() + timeoutMs;
+  if (plugin) { maxSide = FRAME_SIDE; quality = FRAME_QUALITY; }
+  let deadline = Date.now() + timeoutMs;
   const remaining = () => Math.max(0, deadline - Date.now());
   const waitEvent = (el, okEvents, errEvents, ms) => new Promise((resolve) => {
     if (ms <= 0) return resolve(false);
@@ -8024,8 +8179,21 @@ async function extractVideoFrames(file, { maxFrames = 8, maxSide = 768, quality 
     if (!ctx) return { duration, width, height, frames: [] };
 
     const frames = [];
-    const timestamps = videoFrameTimestamps(rawDur, maxFrames);
-    for (const t of timestamps) {
+    const plan = plugin ? frameTimes(rawDur) : null;
+    const timestamps = plan ? plan.times : videoFrameTimestamps(rawDur, maxFrames);
+    if (plan) deadline = Date.now() + Math.min(120000, timeoutMs + 150 * timestamps.length);
+    // The grey copy the duplicate check compares (sameFrame); the last kept frame's copy and number.
+    const sig = plan ? Object.assign(document.createElement('canvas'), { width: SIG_W, height: SIG_H }) : null;
+    const sigCtx = sig ? sig.getContext('2d', { willReadFrequently: true }) : null;
+    let lastSig = null; let lastKept = 0;
+    const grey = () => {
+      sigCtx.drawImage(canvas, 0, 0, SIG_W, SIG_H);
+      const px = sigCtx.getImageData(0, 0, SIG_W, SIG_H).data;
+      const out = new Uint8Array(SIG_W * SIG_H);
+      for (let i = 0, j = 0; j < out.length; i += 4, j++) out[j] = (px[i] * 77 + px[i + 1] * 150 + px[i + 2] * 29) >> 8;
+      return out;
+    };
+    for (const [idx, t] of timestamps.entries()) {
       if (remaining() <= 0) break;
       if (video.readyState < 2 || Math.abs((video.currentTime || 0) - t) > 0.02) {
         const waitSeek = waitEvent(video, ['seeked', ...(t === 0 ? ['loadeddata', 'canplay'] : [])], ['error'], remaining());
@@ -8038,11 +8206,31 @@ async function extractVideoFrames(file, { maxFrames = 8, maxSide = 768, quality 
       if (video.readyState < 2) break;
       try {
         ctx.drawImage(video, 0, 0, dims.width, dims.height);
+        if (plan) {
+          const n = idx + 1;
+          const now = grey();
+          if (lastSig && sameFrame(now, lastSig)) frames.push({ n, t: Math.round(t * 100) / 100, same: lastKept });
+          else {
+            let d = 255;
+            if (lastSig) { let sum = 0; for (let i = 0; i < now.length; i++) sum += Math.abs(now[i] - lastSig[i]); d = Math.round((sum / now.length) * 10) / 10; }
+            const b64 = String(canvas.toDataURL('image/jpeg', quality) || '').split(',')[1];
+            if (!b64) break;
+            frames.push({ n, t: Math.round(t * 100) / 100, data: b64, d });
+            lastSig = now; lastKept = n;
+          }
+          if (onProgress && (n % 10 === 0 || n === timestamps.length)) onProgress(n, timestamps.length);
+          continue;
+        }
         const b64 = String(canvas.toDataURL('image/jpeg', quality) || '').split(',')[1];
         if (b64) frames.push({ t: Math.round(t * 10) / 10, data: b64 });
       } catch {
         break;
       }
+    }
+    if (plan) {
+      const out = { duration, width, height, frames, fps: plan.fps, spread: timestamps.length > 1 && plan.fps < 4.99 };
+      if (frames.length && frames.length < timestamps.length) out.readTo = frames.at(-1).t; // stopped early
+      return out;
     }
     return { duration, width, height, frames };
   } finally {
@@ -8069,11 +8257,21 @@ async function addFiles(files) {
         a.mime = videoMime(file.name, file.type);
         a.size = file.size;
         shown();
-        const meta = await extractVideoFrames(file).catch(() => ({ frames: [] }));
+        // The video frames plugin (Settings → General): a frame every 0.2 s; off, 8 still frames as before.
+        let drawn = 0;
+        const progress = (done, total) => { a.progress = [done, total]; if (Date.now() - drawn > 250) { drawn = Date.now(); shown(); } };
+        const plugin = videoFramesOn(state.settings);
+        const meta = await extractVideoFrames(file, plugin ? { plugin: true, onProgress: progress } : {}).catch(() => ({ frames: [] }));
+        delete a.progress;
         if (meta.duration > 0) a.duration = meta.duration;
         if (meta.width > 0) a.width = meta.width;
         if (meta.height > 0) a.height = meta.height;
         if (meta.frames?.length) a.frames = meta.frames;
+        if (meta.frames?.length && meta.fps) {
+          a.fps = meta.fps;
+          if (meta.spread) a.spread = true;
+          if (meta.readTo) a.readTo = meta.readTo;
+        }
       } else if (file.type.startsWith('audio/') || AUDIO_EXT.test(file.name)) {
         throw new Error('unsupported file type'); // no model here can hear a sound file
       } else if (DOC_EXT.test(file.name) || file.type === 'application/pdf') {
@@ -8154,17 +8352,20 @@ function visionChipNote(a) {
 }
 function renderAttachments() {
   const model = activeModel();
+  const nums = numberImages(state.current?.messages || [], state.attachments); // the number each picture will be sent with
   $('#attachments').innerHTML = state.attachments.map((a) => {
     const warn = attachmentWarning(a, model); const blind = warn && (a.kind === 'image' || a.kind === 'video');
     return `<div class="attach-chip ${a.loading ? 'loading' : ''}${warn ? (blind && visionOn(a, state.current) ? ' warn seen' : ' warn') : ''}" data-id="${a.id}"${warn && !blind ? ` title="${esc(warn)}"` : ''}>`
-    + (blind ? visionChipNote(a) : warn ? `<div class="attach-warn">${esc(warn)}</div>` : '') + `<div class="attach-row">` + attachChipInner(a) + '</div></div>'; }).join('');
+    + (blind ? visionChipNote(a) : warn ? `<div class="attach-warn">${esc(warn)}</div>` : '') + `<div class="attach-row">` + attachChipInner(a, nums.get(a)) + '</div></div>'; }).join('');
   keepDraft(); // whatever added or removed an attachment, the chat's draft follows
 }
-function attachChipInner(a) {
-  const info = a.loading ? ' (reading…)' : a.kind === 'text' ? ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : '';
+// A video's frames, as the AI gets them (the video frames plugin): "62 frames".
+const framesInfo = (a) => (a.kind === 'video' && a.fps && a.frames?.length ? ` · ${T('{0} frames', numberedFrames(a).length)}` : '');
+function attachChipInner(a, no = 0) {
+  const info = a.loading ? (a.progress ? ` (${T('reading frames {0} of {1}…', a.progress[0], a.progress[1])})` : ' (reading…)') : a.kind === 'text' ? ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}${framesInfo(a)}` : '';
   return `
     ${a.kind === 'image' ? `<img src="data:${esc(a.mime)};base64,${a.data}" alt="">` : ic(a.kind === 'folder' ? 'folder' : a.kind === 'video' ? 'film' : 'file')}
-    <span title="${esc(a.path || a.name)}" data-keep="title"><span class="notranslate">${esc(a.name)}</span>${info}</span>
+    ${a.kind === 'image' && no ? `<b class="img-no">${esc(T('Image {0}', no))}</b>` : ''}<span title="${esc(a.path || a.name)}" data-keep="title"><span class="notranslate">${esc(a.name)}</span>${info}</span>
     <button class="icon-btn" data-remove="${a.id}" title="Remove">${ic('x')}</button>`;
 }
 
@@ -8759,6 +8960,7 @@ function openSettings(tab = 'general') {
       <label class="check"><input type="checkbox" id="s-title" ${st.autoTitle ? 'checked' : ''}> <span>Auto-name chats with the model</span></label>
       <label class="check"><input type="checkbox" id="s-ghost" ${st.ghostSuggest !== false ? 'checked' : ''}> <span>${esc(T('Suggest my next message'))} <span class="muted">${esc(T('Grey text in the empty box after a reply. Tab puts it in the box. One short extra model call.'))}</span></span></label>
       <label class="check"><input type="checkbox" id="s-ghost-local" ${st.ghostSuggestLocal ? 'checked' : ''}> <span>${esc(T('Also with local models'))} <span class="muted">${esc(T('Off by default: your own computer writes one more short reply after every answer.'))}</span></span></label>
+      <label class="check"><input type="checkbox" id="s-vframes" ${st.videoFrames !== false ? 'checked' : ''}> <span>${esc(T('Show videos to the AI frame by frame (5 per second)'))} <span class="muted">${esc(T('Each frame gets a tag like “clip.mp4 #12 frame”. Frames that look the same are sent once, and the rest are packed into a few pictures, so it stays light. Off: 8 still frames.'))}</span></span></label>
       <label class="check"><input type="checkbox" id="s-conf" ${st.showConfidence !== false ? 'checked' : ''}> <span>Show a confidence estimate under answers from local models</span></label>
       <label class="check"><input type="checkbox" id="s-jokes" ${st.jokes ? 'checked' : ''}> <span>Comedy flavor (taglines and loading jokes). Turn off if you’re having a serious day.</span></label>
       <label class="check"><input type="checkbox" id="s-update-check" ${st.updateCheck !== false ? 'checked' : ''}> <span>${esc(T('Check GitHub for a newer Comedy Harness. The Update button shows only when every check on it passed.'))}</span></label>
@@ -8912,7 +9114,7 @@ async function updateEverything() {
 async function saveSettingsFrom(el, tab, quiet = false) {
   const v = (id) => $(`#${id}`, el);
   const patch = {};
-  if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, updateCheck: v('s-update-check')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
+  if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, videoFrames: v('s-vframes')?.checked ?? true, updateCheck: v('s-update-check')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
   if (tab === 'obsidian' && v('s-vault').value.trim() !== (state.settings.obsidianVault || '')) { patch.obsidianVault = v('s-vault').value.trim(); vaultCache = { ws: null, at: 0, info: null }; }
   if (tab === 'models') {
     const ollamaUrl = v('s-ollama').value.trim() || 'http://127.0.0.1:11434';
@@ -10921,6 +11123,7 @@ ${def?.body ? `\n\nYour own instructions as the "${def.name}" helper:\n${def.bod
       const tools = pick(toolsFor(sub, model)); // tools the helper loaded (find_tool, or by calling them) join on the next step
       const later = pick(laterTools(sub, model));
       tools.later = later;
+      await prepareVideoSheets(sub, model);
       let messages = buildMessages(sub, model, stepSys());
       // Rolling compaction inside long-running helper agents (public/context.js).
       if (await autoCompact(sub, model, run, messages, tools, { logEntry })) messages = buildMessages(sub, model, stepSys());

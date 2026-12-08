@@ -3133,3 +3133,12 @@
 3190	no text to read in it
 3191	Helpers the AI can hand work to with delegate_task. Each is a Markdown file with its own tools, model and instructions: in .comedy/agents or .agents/agents for this project, or in ~/.comedy/agents for every project. The README has an example.
 3192	The 36 cloud providers, provider sign-ins and Ollama’s cloud models. Models on this PC keep working.
+3193	Image {0}
+3194	{0} frames
+3195	reading frames {0} of {1}…
+3196	{0} #{1} frame
+3197	Same as #{0}
+3198	{0} frames, {1} per second, each with the tag the AI sees under it.
+3199	{0} looked the same as the frame before, so they are not sent again.
+3200	Show videos to the AI frame by frame (5 per second)
+3201	Each frame gets a tag like “clip.mp4 #12 frame”. Frames that look the same are sent once, and the rest are packed into a few pictures, so it stays light. Off: 8 still frames.

@@ -105,6 +105,7 @@ const { quickAsk, quickMath } = await import('./public/quickask.js');
 const { isStaticServer, previewNote, previewRule, previewForFileUrl } = await import('./public/preview.js');
 const { asksAbout, abilityNote } = await import('./public/abilities.js');
 const { intentText } = await import('./public/plugins/intents.js'); // what a message asks for, in any language
+const { numberImages, pictureRefsNote, imagesListNote, IMAGE_TAGS_RULE } = await import('./public/plugins/imagetags.js'); // Image 1, Image 2…
 const { aiLanguageLine } = await import('./public/i18n.js'); // Settings → Language
 const { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, VIDEO_EXT, videoMime, buildAttachmentParts, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
 const { isVirtualModel, routeTurn, createTurnRouter, formatRoutedLabel } = await import('./lib/router.js');
@@ -1313,7 +1314,7 @@ function cliRecorder({ workspace, model, mode, perm, noSave, from, title, automa
     session: s,
     user(text, attachments = []) {
       const id = cliId();
-      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, size, duration, width, height, frames, text: atext, data }) => ({ id: aid, name, mime, kind, ...(format ? { format } : {}), ...(size != null ? { size } : {}), ...(duration != null ? { duration } : {}), ...(width != null ? { width } : {}), ...(height != null ? { height } : {}), ...(Array.isArray(frames) && frames.length ? { frames } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}) })) } : {};
+      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, size, duration, width, height, frames, text: atext, data, no }) => ({ id: aid, name, mime, kind, ...(no ? { no } : {}), ...(format ? { format } : {}), ...(size != null ? { size } : {}), ...(duration != null ? { duration } : {}), ...(width != null ? { width } : {}), ...(height != null ? { height } : {}), ...(Array.isArray(frames) && frames.length ? { frames } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}) })) } : {};
       appendMessage(s, { id, role: 'user', content: text, ...recAtt, ts: Date.now() }, { idGen: cliId });
       if (s.title === 'New Conversation') s.title = text.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Terminal chat';
       soon();
@@ -3034,7 +3035,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     try { cliPendingAttachments.push(await loadCliAttachment(fp)); }
     catch (e) { console.error(`${C.bad}--attach ${fp}:${C.reset} ${e.message}`); process.exit(1); }
   }
-  const buildCliUserMessage = (baseText, attachments, activeModel) => {
+  // numbers: Map(picture → its number in this chat), from the hidden picture numbers plugin (public/plugins/imagetags.js):
+  // each picture goes followed by its tag "[Image 3]", as in the app.
+  const buildCliUserMessage = (baseText, attachments, activeModel, numbers = null) => {
     const list = Array.isArray(attachments) ? attachments : [];
     let text = String(baseText || '');
     for (const a of list) {
@@ -3045,9 +3048,10 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     const modelForCaps = modelMeta && activeModel?.vision === undefined && !activeModel?.caps
       ? { ...activeModel, ...(modelMeta.vision ? { vision: 1 } : {}) }
       : activeModel;
-    const { parts: mediaParts, textNotes } = buildAttachmentParts(list, modelForCaps);
+    if (numbers) { const listNote = imagesListNote(list, numbers); if (listNote) text += `\n\n${listNote}`; }
+    const { parts: mediaParts, textNotes } = buildAttachmentParts(list, modelForCaps, { numbers, videoFrames: srv.settings?.videoFrames !== false, perPicture: activeModel?.provider !== 'ollama' });
     for (const note of textNotes) text += `\n\n${note}`;
-    const imgs = list.filter((a) => a.kind === 'image');
+    const imgs = numbers ? [] : list.filter((a) => a.kind === 'image'); // with numbers, the pictures are in mediaParts
     const msg = { role: 'user', content: text };
     if (activeModel?.provider === 'ollama') {
       const frameImgs = mediaParts
@@ -3153,7 +3157,15 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     const sysPrompt = sysPromptFor(typed, turn.heard);
     messages[0].content = turn.joke ? `${sysPrompt}\n\n${jokeGuide}` : sysPrompt;
     if (cliInjected.length) turn.content = injectedPrefix(cliInjected.splice(0, cliInjected.length)) + turn.content; // /inject while idle
-    messages.push(buildCliUserMessage(turn.content, attachments, turnModel));
+    // Picture numbers (public/plugins/imagetags.js): this message's pictures come after the chat's earlier ones, keep
+    // their number in the saved chat, and "image 2" / "images 4-9" get a note saying which pictures those are.
+    const picNos = numberImages(rec.session.messages, attachments);
+    for (const a of attachments) if (a.kind === 'image') a.no = picNos.get(a);
+    const chatPics = [...rec.session.messages.filter((m) => m.role === 'user'), { role: 'user', attachments }];
+    const picNote = pictureRefsNote(typed, { images: numberImages(chatPics), videos: [] });
+    if (picNote) turn.content = `${turn.content}\n\n${picNote}`;
+    if (picNos.size) messages[0].content = `${messages[0].content}\n\n${IMAGE_TAGS_RULE}`;
+    messages.push(buildCliUserMessage(turn.content, attachments, turnModel, picNos));
     const turnId = rec.user(typed, attachments);
     cliHookCtx = { sessionId: rec.id, workspace };
     await srv.snapshotTurn(rec.id, workspace, turnId, 'start').catch(() => null); // lib/snapshots.js: /rewind also undoes what commands change

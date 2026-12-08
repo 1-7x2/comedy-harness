@@ -3117,3 +3117,12 @@
 3190	tidak ada teks yang bisa dibaca
 3191	Pembantu yang bisa diberi pekerjaan oleh AI dengan delegate_task. Masing-masing adalah file Markdown dengan alat, model, dan instruksinya sendiri: di .comedy/agents atau .agents/agents untuk proyek ini, atau di ~/.comedy/agents untuk semua proyek. README berisi contohnya.
 3192	36 penyedia cloud, masuk ke penyedia, dan model cloud Ollama. Model di PC ini tetap berfungsi.
+3193	Gambar {0}
+3194	{0} frame
+3195	membaca frame {0} dari {1}…
+3196	{0} frame #{1}
+3197	Sama dengan #{0}
+3198	{0} frame, {1} per detik, masing-masing dengan tag yang dilihat AI di bawahnya.
+3199	{0} terlihat sama dengan frame sebelumnya, jadi tidak dikirim lagi.
+3200	Tampilkan video ke AI frame demi frame (5 per detik)
+3201	Setiap frame mendapat tag seperti “clip.mp4 frame #12”. Frame yang terlihat sama hanya dikirim sekali, dan sisanya dikemas ke beberapa gambar, jadi tetap ringan. Mati: 8 frame diam.
