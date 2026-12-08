@@ -106,6 +106,7 @@ const { asksAbout, abilityNote } = await import('./public/abilities.js');
 const { intentText } = await import('./public/plugins/intents.js'); // what a message asks for, in any language
 const { aiLanguageLine } = await import('./public/i18n.js'); // Settings → Language
 const { parseArgs, toAnthropic, toResponses, toOpenAI, toGemini, resolveWire, effortParams, isEffortError, fitThinking, anthropicCache, applyPromptCache, isCacheError, stripCache, createCacheWarmer, buildCacheWarmPayload, AUDIO_EXT, audioFormat, audioMime, buildAttachmentParts, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
+const { createGeminiCacheManager, geminiExplicitCacheSpec, isGoogleAiStudioBase, estimateGeminiPrefixTokens, extractGeminiPrefixParts } = await import('./public/geminicache.js');
 const { isVirtualModel, routeTurn, createTurnRouter, formatRoutedLabel } = await import('./lib/router.js');
 const { extractText } = await import('./lib/extract.js');
 const { matchRule } = await import('./public/permrules.js');
@@ -120,7 +121,7 @@ const { userRules, plainFacts, logEntry, replyGist, loggable } = await import('.
 let cliTurnLogs = []; // this message's tool logs (a Stop hook can send the agent back for another run): the project log entry
 const { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, tokensShort } = await import('./public/context.js');
 const { discoverModes, modeFor, modeAllowsTool } = await import('./lib/modes.js'); // custom modes (.comedy/modes/*.md)
-const { spendStatus, spendLine } = await import('./public/spendcap.js'); // per-chat / daily spend caps
+const { usageCostUsd, spendStatus, spendLine } = await import('./public/spendcap.js'); // per-chat / daily spend caps
 // This run's tokens (every model call, helpers' included) and the rolling summary of what was compacted.
 const cliUsage = { total: null, byModel: {} };
 let cliSummary = '';
@@ -666,7 +667,7 @@ async function httpError(r) {
 // signal (Ctrl+C) stops it. The wire formats come from public/wire.js, the same code the app uses: Anthropic's tool
 // results go back in one message, the Responses API (Meta) works, the effort setting is sent where the provider
 // takes it, and Anthropic's own models get prompt caching.
-async function callCliModel(model, messages, fullDefs, { signal, onText, onThink, noCache = false, sessionId = '', turnId = '' } = {}) {
+async function callCliModel(model, messages, fullDefs, { signal, onText, onThink, noCache = false, sessionId = '', turnId = '', session = null } = {}) {
   if (isVirtualModel(model)) {
     const phys = await cliResolvePhysical(model, {});
     if (!phys) throw new Error('No physical model available for router.');
@@ -734,12 +735,53 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
 
   const target = srv.cloudTarget(model.provider);
   if (target.error) throw new Error(target.error);
-  const wire = resolveWire(model, messages, target.p.wire || 'openai');
+  let wire = resolveWire(model, messages, target.p.wire || 'openai');
   const cacheOpts = { noCache: !!noCache, sessionId: sessionId || CLI_RUN.chatId || '' };
   const info = target.p.models?.find((x) => x.id === model.name) || {};
+  const geminiNativeBase = () => target.base.replace(/\/openai\/?$/, '');
+  const geminiCliRequest = async ({ method, path: sub, body, signal: reqSig }) => {
+    const hasBody = method === 'POST' || method === 'PATCH';
+    const headers = { ...(hasBody ? { 'content-type': 'application/json' } : {}), ...(target.key ? { 'x-goog-api-key': target.key } : {}) };
+    const r = await (target.fetch || traceFetch)(`${geminiNativeBase()}${sub}`, {
+      method,
+      headers,
+      ...(hasBody ? { body: JSON.stringify(body || {}) } : {}),
+      signal: reqSig || signal,
+    });
+    const text = await r.text().catch(() => '');
+    let json = null;
+    try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON */ }
+    return { ok: r.ok, status: r.status, json, text };
+  };
+  let baseGeminiPayload = null;
+  let geminiEnsured = null;
+  if (
+    srv.settings.geminiExplicitCache !== false
+    && !noCache
+    && session
+    && (wire === 'gemini' || model.provider === 'google' || model.provider === 'gemini')
+    && !model.noGeminiNative
+    && !model.noCache
+    && isGoogleAiStudioBase(target.base, wire)
+  ) {
+    const spec = geminiExplicitCacheSpec(model);
+    if (spec && !cliGeminiCache.isCoolingDown(model)) {
+      baseGeminiPayload = toGemini(messages, toolDefs);
+      applyPromptCache('gemini', baseGeminiPayload, model, cacheOpts);
+      const parts = extractGeminiPrefixParts(baseGeminiPayload);
+      const est = estimateGeminiPrefixTokens({ systemInstruction: parts.systemInstruction, tools: parts.tools, toolConfig: parts.toolConfig, contents: parts.settled });
+      if (wire === 'gemini' || session.geminiCache?.name || est >= spec.minTokens) {
+        const price = srv.pricingFor ? srv.pricingFor(model.provider, model.name) : null;
+        geminiEnsured = await cliGeminiCache.ensureCache({
+          enabled: true, noCache: false, model, basePayload: baseGeminiPayload, session, price, baseUrl: target.base, wire, signal, request: geminiCliRequest,
+        });
+        if (geminiEnsured.cache && wire !== 'gemini') wire = 'gemini';
+      }
+    }
+  }
   const post = (sub, payload) => {
     const geminiNative = wire === 'gemini';
-    const base = geminiNative ? target.base.replace(/\/openai\/?$/, '') : target.base;
+    const base = geminiNative ? geminiNativeBase() : target.base;
     const headers = geminiNative ? { 'content-type': 'application/json', ...(target.key ? { 'x-goog-api-key': target.key } : {}) } : srv.providerHeaders(target.p, target.key);
     return (target.fetch || traceFetch)(`${base}${sub}`, { method: 'POST', headers, body: JSON.stringify(payload), signal }); // (target.fetch: AWS Bedrock, Vertex AI, a sign-in)
   };
@@ -824,9 +866,19 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
   }
 
   if (wire === 'gemini') {
-    const payload = toGemini(messages, toolDefs);
-    applyPromptCache('gemini', payload, model, cacheOpts);
-    const r = await send(`/models/${encodeURIComponent(model.name)}:streamGenerateContent?alt=sse`, payload, {});
+    const basePayload = baseGeminiPayload || applyPromptCache('gemini', toGemini(messages, toolDefs), model, cacheOpts);
+    const subPath = `/models/${encodeURIComponent(model.name)}:streamGenerateContent?alt=sse`;
+    const reqPayload = geminiEnsured?.cache ? geminiEnsured.payload : basePayload;
+    let r = await post(subPath, reqPayload);
+    if (!r.ok && geminiEnsured?.cache) {
+      const err = await httpError(r);
+      if (cliGeminiCache.handleGenerateError({ model, session, error: err, status: err.status })) {
+        r = await post(subPath, basePayload);
+      } else {
+        throw err;
+      }
+    }
+    if (!r.ok) throw await httpError(r);
     let content = ''; let reasoning = ''; let usage = null; let stopReason = '';
     const toolCalls = [];
     for await (const j of sseJson(r)) {
@@ -871,11 +923,14 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
   return { content, reasoning, toolCalls: calls.filter((c) => c?.name).map((c) => ({ id: c.id, name: c.name, args: parseArgs(c.argsText) })), usage, stopReason, wire: 'openai' };
 }
 
+// Gemini explicit context cache manager for CLI runs (settings.geminiExplicitCache, on by default).
+const cliGeminiCache = createGeminiCacheManager();
+
 // Prompt Cache Warmer for interactive CLI sessions (settings.cacheWarmer, on by default).
 const cliCacheWarmer = createCacheWarmer({
   isEnabled: () => !!srv.settings.cacheWarmer,
   onWarm: async (st) => {
-    if (!srv.settings.cacheWarmer || !st?.model || st.model.provider === 'ollama') return;
+    if (!srv.settings.cacheWarmer || !st?.model || st.model.provider === 'ollama' || st.geminiExplicitCache) return;
     const target = srv.cloudTarget(st.model.provider);
     if (target.error) return;
     const req = buildCacheWarmPayload(st.wire, st.model, st.messages, st.tools, { sessionId: st.sessionId });
@@ -896,7 +951,7 @@ function replyCost(model, u) {
   if (!u) return 0;
   if (typeof u.cost === 'number') return u.cost;
   const p = srv.pricingFor ? srv.pricingFor(model.provider, model.name) : (srv.settings.modelPricing || {})[`${model.provider}:${model.name}`] || (srv.settings.modelPricing || {})[model.name];
-  return p ? ((u.prompt || 0) * (Number(p.input) || 0) + (u.completion || 0) * (Number(p.output) || 0)) / 1e6 : 0;
+  return p ? usageCostUsd(model, u, { [`${model.provider}:${model.name}`]: p }) : 0;
 }
 const pause = (ms, signal) => new Promise((res, rej) => { const t = setTimeout(res, ms); signal?.addEventListener('abort', () => { clearTimeout(t); rej(Object.assign(new Error('Stopped'), { name: 'AbortError' })); }, { once: true }); });
 async function cliModelCall(model, messages, toolDefs, turnUsage, opts = {}) {
@@ -1724,7 +1779,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     for (;;) {
       live = cliLive();
       try {
-        reply = await cliModelCall(model, view, activeTools, turnUsage, { signal, onText: (t) => { said += t; live.text(t); }, onThink: live.think, sessionId: sessionId || rec?.id || '', turnId });
+        reply = await cliModelCall(model, view, activeTools, turnUsage, { signal, onText: (t) => { said += t; live.text(t); }, onThink: live.think, sessionId: sessionId || rec?.id || '', turnId, session: helper ? null : rec?.session || null });
         if (resumedFrom) { reply.content = joinResumed(resumedFrom, reply.content || ''); view = viewBase; }
         break;
       } catch (e) {
@@ -1762,7 +1817,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       }
     }
     if (!helper && onWireState && model.provider !== 'ollama') {
-      onWireState({ model, wire: reply.wire || 'openai', messages: view, tools: compactTools(activeTools, schemaProfile(model, srv.settings.schemaProfile)), promptTokens: reply.usage?.prompt || 0, cachedTokens: reply.usage?.cached || 0 });
+      onWireState({ model, wire: reply.wire || 'openai', messages: view, tools: compactTools(activeTools, schemaProfile(model, srv.settings.schemaProfile)), promptTokens: reply.usage?.prompt || 0, cachedTokens: reply.usage?.cached || 0, geminiExplicitCache: Boolean(rec?.session?.geminiCache?.name) });
     }
     if (!reply.toolCalls.length && reply.content && activeTools.length) { // a call written as text (JSON, or "find_guide good-ui")
       const r = rescueTextCalls(reply.content, activeTools, later);
@@ -1776,7 +1831,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     if (miss) {
       // One more try with a firmer note; if that misses too, the line goes in as it should be.
       const again = messages.map((m, i) => (i === messages.length - 1 && m.role === 'user' ? { ...m, content: `${m.content}\n\n${redoNote(miss)}` } : m));
-      const second = await cliModelCall(model, again, activeTools, turnUsage);
+      const second = await cliModelCall(model, again, activeTools, turnUsage, { signal, sessionId: sessionId || rec?.id || '', turnId, session: helper ? null : rec?.session || null });
       const still = checkReply(joke, second.content);
       reply.content = still && miss.fix ? (miss.mode === 'append' ? `${miss.fix}\n\n${second.content}` : miss.fix) : second.content;
     }

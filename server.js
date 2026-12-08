@@ -236,6 +236,7 @@ const DEFAULT_SETTINGS = {
   fastModel: '',                 // the model /fast switches to ("provider:model")
   fallbackModels: '',            // models tried in turn when the chat's model is busy or down ("provider:model, …")
   cacheWarmer: true,             // prompt cache keepalive before TTL expiry, only when it saves money (public/wire.js)
+  geminiExplicitCache: true,     // Gemini explicit context caching (cachedContents) when economics favor it (public/geminicache.js)
   virtualModels: {},             // user-configurable virtual router rules (lib/router.js, e.g. router:auto)
   spendCapChat: 0,               // pause a chat's model calls past this many USD (0: off; public/spendcap.js)
   spendCapDaily: 0,              // pause every chat's model calls past this many USD today (0: off)
@@ -6870,13 +6871,19 @@ async function handleApi(req, res, url) {
     const { provider, path: subPath = '/chat/completions', method = 'POST', payload, wire } = await readBody(req);
     const t = cloudTarget(provider);
     if (t.error) return send(res, t.status, { error: t.error });
-    if (!/^\/[A-Za-z0-9/_.:-]*(?:\?alt=sse)?$/.test(subPath) || subPath.includes('..')) return send(res, 400, { error: 'bad path' });
-    const geminiNative = wire === 'gemini' || (provider === 'google' && subPath.startsWith('/models/'));
+    if (!/^\/[A-Za-z0-9/_.:-]*(?:\?(?:alt=sse|updateMask=ttl))?$/.test(subPath) || subPath.includes('..')) return send(res, 400, { error: 'bad path' });
+    const httpMethod = ['GET', 'POST', 'PATCH', 'DELETE'].includes(String(method || 'POST').toUpperCase())
+      ? String(method || 'POST').toUpperCase()
+      : 'POST';
+    const hasBody = httpMethod === 'POST' || httpMethod === 'PATCH';
+    const geminiNative = wire === 'gemini' || (provider === 'google' && (subPath.startsWith('/models/') || subPath.startsWith('/cachedContents')));
     const base = geminiNative ? t.base.replace(/\/openai\/?$/, '') : t.base;
-    const headers = geminiNative ? { 'content-type': 'application/json', ...(t.key ? { 'x-goog-api-key': t.key } : {}) } : providerHeaders(t.p, t.key);
+    const headers = geminiNative
+      ? { ...(hasBody ? { 'content-type': 'application/json' } : {}), ...(t.key ? { 'x-goog-api-key': t.key } : {}) }
+      : providerHeaders(t.p, t.key);
     return proxy(req, res, base + subPath, {
-      method: method === 'GET' ? 'GET' : 'POST', headers,
-      body: method === 'GET' ? undefined : JSON.stringify(payload || {}),
+      method: httpMethod, headers,
+      body: hasBody ? JSON.stringify(payload || {}) : undefined,
       ...(t.fetch ? { fetchImpl: t.fetch } : {}),
     }, { sessionId: String(req.headers['x-comedy-session'] || ''), turnId: String(req.headers['x-comedy-turn'] || ''), provider, model: String(payload?.model || '') });
   }

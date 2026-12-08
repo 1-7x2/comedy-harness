@@ -36,6 +36,7 @@ import { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote
 import { compactTools, schemaProfile } from '/schema.js';
 import { nextRun as nextRunAt, cronProblem } from '/schedule.js';
 import { parseArgs, toAnthropic, toResponses, toOpenAI, toGemini, resolveWire, effortParams, isEffortError, fitThinking, anthropicCache, applyPromptCache, isCacheError, stripCache, createCacheWarmer, buildCacheWarmPayload, AUDIO_EXT, audioFormat, audioMime, buildAttachmentParts } from '/wire.js';
+import { createGeminiCacheManager, geminiExplicitCacheSpec, isGoogleAiStudioBase, estimateGeminiPrefixTokens, extractGeminiPrefixParts } from '/geminicache.js';
 import { isVirtualModel, virtualModelsFromSettings, routeTurn, createTurnRouter, formatRoutedLabel } from '/lib/router.js';
 import { matchRule, badRuleLines } from '/permrules.js';
 import { astIsDownload } from '/shellast.js';
@@ -4575,18 +4576,61 @@ async function postStream(url, body, signal, extraHeaders = {}) {
   if (!res.ok) {
     let msg = `${res.status}`;
     try { const t = await res.text(); try { const j = JSON.parse(t); msg = j.error?.message || j.error || t; } catch { msg = t || msg; } } catch { /* ignore */ }
-    throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    const err = new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    err.status = res.status;
+    throw err;
   }
   return res;
 }
 
+// Gemini explicit context cache manager (settings.geminiExplicitCache, on by default; public/geminicache.js).
+const geminiCacheMgr = createGeminiCacheManager();
+const geminiAppRequest = (model) => async ({ method, path, body, signal }) => {
+  const res = await fetch('/api/llm/cloud', {
+    method: 'POST',
+    headers: { 'x-comedy': '1', 'content-type': 'application/json' },
+    body: JSON.stringify({ provider: model.provider, path, method, payload: body, wire: 'gemini' }),
+    signal,
+  });
+  const text = await res.text().catch(() => '');
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON */ }
+  return { ok: res.ok, status: res.status, json, text };
+};
+async function prepareGeminiExplicitCache(s, model, messages, tools, signal, cacheOpts, wire) {
+  if (state.settings.geminiExplicitCache === false || cacheOpts.noCache || !s?.id || s.subagent) return null;
+  if (!model || model.noGeminiNative || model.noCache) return null;
+  const baseUrl = state.settings.providerUrls?.[model.provider] || PROVIDER_MAP[model.provider]?.baseUrl || '';
+  if (!isGoogleAiStudioBase(baseUrl, wire)) return null;
+  const spec = geminiExplicitCacheSpec(model);
+  if (!spec || geminiCacheMgr.isCoolingDown(model)) return null;
+  const basePayload = toGemini(messages, tools.length ? wireTools(tools, model) : []);
+  applyPromptCache('gemini', basePayload, model, cacheOpts);
+  if (wire !== 'gemini' && !s.geminiCache?.name) {
+    const parts = extractGeminiPrefixParts(basePayload);
+    const est = estimateGeminiPrefixTokens({ systemInstruction: parts.systemInstruction, tools: parts.tools, toolConfig: parts.toolConfig, contents: parts.settled });
+    if (est < spec.minTokens) return null;
+  }
+  const price = await spendPrice(model).catch(() => null);
+  const ensured = await geminiCacheMgr.ensureCache({
+    enabled: true, noCache: false, model, basePayload, session: s, price, baseUrl, wire, signal, request: geminiAppRequest(model),
+  });
+  if (ensured.sessionDirty && s?.id && !s.subagent) touch(s, false, true);
+  return { basePayload, ensured };
+}
+
 // ---- cloud providers. Four wire formats cover every provider in providers.js (OpenAI, Anthropic, Responses, Gemini).
 async function streamCloud(s, m, model, messages, tools, signal, opts = {}) {
-  const wire = resolveWire(model, messages, PROVIDER_MAP[model.provider]?.wire || 'openai');
+  let wire = resolveWire(model, messages, PROVIDER_MAP[model.provider]?.wire || 'openai');
   const cacheOpts = { sessionId: s?.id || '', noCache: !!opts.noCache || !s?.id };
+  let geminiPrep = null;
+  if (wire === 'openai' && (model.provider === 'google' || model.provider === 'gemini')) {
+    geminiPrep = await prepareGeminiExplicitCache(s, model, messages, tools, signal, cacheOpts, wire);
+    if (geminiPrep?.ensured?.cache) wire = 'gemini';
+  }
   if (wire === 'anthropic') await streamAnthropic(s, m, model, messages, tools, signal, cacheOpts);
   else if (wire === 'responses') await streamResponses(s, m, model, messages, tools, signal, cacheOpts);
-  else if (wire === 'gemini') await streamGemini(s, m, model, messages, tools, signal, cacheOpts);
+  else if (wire === 'gemini') await streamGemini(s, m, model, messages, tools, signal, cacheOpts, geminiPrep);
   else await streamOpenAI(s, m, model, messages, tools, signal, cacheOpts);
   noteUsage(s, m, model);
   return wire;
@@ -4609,7 +4653,7 @@ const cloudPost = (model, path, payload, signal, wire) => postStream('/api/llm/c
 const cacheWarmer = createCacheWarmer({
   isEnabled: () => !!state.settings.cacheWarmer,
   onWarm: async (st) => {
-    if (!st?.sessionId || isRunning(st.sessionId) || !state.settings.cacheWarmer) return;
+    if (!st?.sessionId || isRunning(st.sessionId) || !state.settings.cacheWarmer || st.geminiExplicitCache) return;
     const req = buildCacheWarmPayload(st.wire, st.model, st.messages, st.tools, { sessionId: st.sessionId });
     const res = await cloudPost(st.model, req.path, req.payload, AbortSignal.timeout(15000), req.wire === 'gemini' ? 'gemini' : '');
     try { await res.text(); } catch { /* ignore */ }
@@ -4749,11 +4793,31 @@ async function streamResponses(s, m, model, messages, tools, signal, cacheOpts =
   m.toolCalls = [...calls.values()].filter((c) => c.name).map((c) => ({ id: c.id || uid(), name: c.name, args: parseArgs(c.args) }));
 }
 
-// Google Gemini GenerateContent wire: native PDF/audio inline_data and implicit-caching-friendly layout.
-async function streamGemini(s, m, model, messages, tools, signal, cacheOpts = {}) {
-  const payload = toGemini(messages, tools.length ? wireTools(tools, model) : []);
-  applyPromptCache('gemini', payload, model, cacheOpts);
-  const res = await cloudPost(model, `/models/${encodeURIComponent(model.name)}:streamGenerateContent?alt=sse`, payload, signal, 'gemini');
+// Google Gemini GenerateContent wire: native PDF/audio inline_data, implicit prefix layout, and explicit cachedContents.
+async function streamGemini(s, m, model, messages, tools, signal, cacheOpts = {}, prebuilt = null) {
+  let basePayload = prebuilt?.basePayload || null;
+  let ensured = prebuilt?.ensured || null;
+  if (!basePayload) {
+    const prep = await prepareGeminiExplicitCache(s, model, messages, tools, signal, cacheOpts, 'gemini');
+    if (prep) { basePayload = prep.basePayload; ensured = prep.ensured; }
+    else {
+      basePayload = toGemini(messages, tools.length ? wireTools(tools, model) : []);
+      applyPromptCache('gemini', basePayload, model, cacheOpts);
+    }
+  }
+  const subPath = `/models/${encodeURIComponent(model.name)}:streamGenerateContent?alt=sse`;
+  const reqPayload = ensured?.cache ? ensured.payload : basePayload;
+  let res;
+  try {
+    res = await cloudPost(model, subPath, reqPayload, signal, 'gemini');
+  } catch (e) {
+    if (ensured?.cache && geminiCacheMgr.handleGenerateError({ model, session: s, error: e, status: e.status })) {
+      if (s?.id && !s.subagent) touch(s, false, true);
+      res = await cloudPost(model, subPath, basePayload, signal, 'gemini');
+    } else {
+      throw e;
+    }
+  }
   const calls = [];
   for await (const j of sseData(res)) {
     if (j.error) throw new Error(j.error.message || (typeof j.error === 'string' ? j.error : 'API error'));
@@ -5009,7 +5073,7 @@ async function runTurn(s) {
           if (model.provider === 'ollama') await streamOllama(s, current, model, messages, tools, run.ac.signal);
           else {
             const wire = await streamCloud(s, current, model, messages, tools, run.ac.signal);
-            run.lastWireState = { model, wire, messages, tools: tools.length ? wireTools(tools, model) : [], promptTokens: current.usage?.prompt || 0, cachedTokens: current.usage?.cached || 0 };
+            run.lastWireState = { model, wire, messages, tools: tools.length ? wireTools(tools, model) : [], promptTokens: current.usage?.prompt || 0, cachedTokens: current.usage?.cached || 0, geminiExplicitCache: Boolean(!s.subagent && s.geminiCache?.name) };
           }
           if (netCut >= 0) { current.content = joinResumed(current.content.slice(0, netCut), current.content.slice(netCut)); messages = netBase; }
           break;
@@ -7410,7 +7474,7 @@ async function runSlash(text) {
       const local = isLocalModel(m);
       // A price for the model (Settings' own, or the models.dev catalog's: server.js pricingFor), when the provider gives no cost.
       const price = !local && u?.calls && typeof u.cost !== 'number' && m ? (await api(`/api/models-catalog/price?provider=${encodeURIComponent(m.provider)}&model=${encodeURIComponent(m.name)}`).catch(() => null))?.price : null;
-      const est = price ? ((u.prompt || 0) * (Number(price.input) || 0) + (u.completion || 0) * (Number(price.output) || 0)) / 1e6 : 0;
+      const est = price ? usageCostUsd(m, u, { [`${m.provider}:${m.name}`]: price }) : 0;
       const cost = typeof u?.cost === 'number' ? '' : local ? '\n\nA local model: nothing to pay.' : est > 0 ? `\n\n${T('Cost: about ${0}, from the price list (Settings → Models & keys → Prices & spending).', est.toFixed(4))}`
         : `\n\nCost: ${PROVIDER_MAP[m?.provider]?.name || 'this provider'} does not report it, and there is no price for this model. Add one, or turn on the models.dev catalog in Settings → Models & keys → Prices & spending. The provider’s own dashboard has the real figure.`;
       const byModelEntries = Object.entries(s.usageByModel || {});
