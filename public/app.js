@@ -1,7 +1,7 @@
 // Comedy Harness — browser app.
 import { PROVIDERS, PROVIDER_MAP } from '/providers.js';
 import { CLOUD_ACCOUNT_PROVIDERS } from '/cloudproviders.js';
-import { openLocalEnginesModal, openCloudAccountsModal, openProviderSignInModal, openPricesModal } from '/modelsources.js';
+import { openLocalEnginesModal, openCloudAccountsModal, openProviderSignInModal, openPricesModal, openMediaGenModal } from '/modelsources.js';
 import { openStorageModal, openWebhooksModal, openTrustModal } from '/settingsmore.js';
 import { parseShellEscape, shellContextNote } from '/shellescape.js';
 import { buildHandoffDraft } from '/handoff.js';
@@ -35,7 +35,8 @@ import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RU
 import { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine, mcpLinkNote } from '/lookup.js';
 import { compactTools, schemaProfile } from '/schema.js';
 import { nextRun as nextRunAt, cronProblem } from '/schedule.js';
-import { parseArgs, toAnthropic, toResponses, toOpenAI, toGemini, resolveWire, effortParams, isEffortError, fitThinking, anthropicCache, applyPromptCache, isCacheError, stripCache, createCacheWarmer, buildCacheWarmPayload, AUDIO_EXT, audioFormat, audioMime, buildAttachmentParts } from '/wire.js';
+import { parseArgs, toAnthropic, toResponses, toOpenAI, toGemini, resolveWire, effortParams, isEffortError, fitThinking, anthropicCache, applyPromptCache, isCacheError, stripCache, createCacheWarmer, buildCacheWarmPayload, AUDIO_EXT, audioFormat, audioMime, VIDEO_EXT, VIDEO_INLINE_MAX_BYTES, videoMime, videoFrameTimestamps, fitFrameSize, videoByteSize, supportsNativeVideo, buildAttachmentParts } from '/wire.js';
+import { createGeminiCacheManager, geminiExplicitCacheSpec, isGoogleAiStudioBase, estimateGeminiPrefixTokens, extractGeminiPrefixParts } from '/geminicache.js';
 import { isVirtualModel, virtualModelsFromSettings, routeTurn, createTurnRouter, formatRoutedLabel } from '/lib/router.js';
 import { matchRule, badRuleLines } from '/permrules.js';
 import { astIsDownload } from '/shellast.js';
@@ -51,7 +52,8 @@ import { NEEDS_INTERNET, WORKS_OFFLINE } from '/offline.js';
 import { mountDownloads } from '/downloads.js';
 import { createNetRetry, waitForNet, resumeMessages, joinResumed } from '/netretry.js';
 import { steerNote, hasSteer, parseDelivery } from '/steering.js';
-import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
+import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval, mediaGenCaps, applyMediaGenDef, normalizeMediaGen } from '/extra-tools.js';
+import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
 import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort } from '/context.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
 // turn:end. Plugins can listen through window.comedyHooks.
@@ -363,7 +365,7 @@ function renderInputMirror() {
 
 // ------------------------------------------------------------------ state
 const state = {
-  info: {}, settings: {}, sessions: [], current: null,
+  info: {}, settings: { mediaGen: normalizeMediaGen() }, sessions: [], current: null,
   models: { ollama: [], cloud: [], engines: [], ollamaOk: false, errors: {} },
   loaded: new Map(),     // id -> full session object
   running: new Map(),    // id -> { ac, pending: Map(toolCallId -> resolve) }
@@ -1636,6 +1638,7 @@ function makeSession(over = {}) {
   };
 }
 function newChat(over = {}) {
+  clearGhost();
   const opts = over && !(over instanceof Event) ? over : {};
   // A new chat starts in No project (the app opening, + New Conversation, Ctrl+N, the + on Conversations), or in the
   // folder it was started for: a project's own + or its right-click menu, or a default folder set in Settings. It
@@ -1660,6 +1663,7 @@ function newChat(over = {}) {
   preloadModel();
 }
 async function openSession(id) {
+  clearGhost();
   let s = state.loaded.get(id);
   if (!s) {
     try { s = await api(`/api/sessions/${encodeURIComponent(id)}`); }
@@ -2715,7 +2719,7 @@ function messageInner(s, m) {
   if (m.role === 'user' && m.shell) return shellCardHtml(m.shell);
   if (m.role === 'user') {
     const imgs = (m.attachments || []).filter((a) => a.kind === 'image').map((a) => `<img src="data:${esc(a.mime)};base64,${a.data}" alt="${esc(a.name)}" title="${esc(a.name)}">`).join('');
-    const files = (m.attachments || []).filter((a) => a.kind !== 'image').map((a) => `<span class="file-pill">${ic('file', 'inl')} ${esc(a.name)}</span>`).join('');
+    const files = (m.attachments || []).filter((a) => a.kind !== 'image').map((a) => `<span class="file-pill">${ic(a.kind === 'video' ? 'film' : 'file', 'inl')} ${esc(a.name)}${a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : ''}</span>`).join('');
     return `${imgs || files ? `<div class="attach-thumbs">${imgs}${files}</div>` : ''}
       ${m.content ? `<div class="bubble">${userTextHtml(m.content)}</div>` : ''}
       <div class="meta"><span>${new Date(m.ts).toLocaleTimeString(timeLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
@@ -2770,7 +2774,7 @@ function toolResult(s, tc) { return s.messages.find((x) => x.role === 'tool' && 
 
 function argPreview(tc) {
   const a = tc.args || {};
-  return a.command || a.command_args || a.dice || a.expression || a.deck?.title || a.document?.title || a.workbook?.title || a.image || a.path || a.title || a.name || a.pattern || a.query || a.url || a.action || a.question || a.text || (a._raw ? String(a._raw).slice(0, 80) : '') || '';
+  return a.command || a.command_args || a.dice || a.expression || a.deck?.title || a.document?.title || a.workbook?.title || a.image || a.path || a.title || a.name || a.prompt || a.pattern || a.query || a.url || a.action || a.question || a.text || (a._raw ? String(a._raw).slice(0, 80) : '') || '';
 }
 
 // The tool calls a run_code script made (server.js run_code, meta.nestedCalls): one line each, under its card.
@@ -2819,7 +2823,8 @@ function toolCard(s, tc) {
   if (tc.name === 'submit_plan') {
     const lastPlan = [...s.messages].reverse().flatMap((x) => (x.toolCalls || []).filter((t) => t.name === 'submit_plan'))[0];
     const actionable = lastPlan?.id === tc.id && !s.planApproved?.includes(tc.id) && !state.running.has(s.id);
-    return `<div class="plan-card"><div class="md">${md(a.plan || '')}</div>${actionable ? `<div class="a-actions" style="display:flex;gap:8px;margin-top:8px"><button class="btn primary small" data-plan-approve="${esc(tc.id)}">${ic('circle-check', 'inl')} Approve & build it</button><button class="btn small" data-plan-revise>${ic('pencil', 'inl')} Suggest changes</button></div>` : (s.planApproved?.includes(tc.id) ? '<div class="muted" style="font-size:13px">Approved</div>' : '')}</div>`;
+    const notes = actionable ? (s.planNotes?.[tc.id] || []) : [];
+    return `<div class="plan-card${actionable ? ' pn-on' : ''}" data-plan="${esc(tc.id)}"><div class="md">${actionable ? planWithNotes(md(a.plan || ''), notes) : md(a.plan || '')}</div>${actionable ? `<div class="pn-hint muted">${esc(T('Click any part of the plan to add a note to it.'))}</div><div class="a-actions" style="display:flex;gap:8px;margin-top:8px"><button class="btn primary small" data-plan-approve="${esc(tc.id)}">${ic('circle-check', 'inl')} Approve & build it</button>${notes.length ? `<button class="btn small" data-plan-notes="${esc(tc.id)}">${ic('note', 'inl')} ${esc(T('Send my notes ({0})', notes.length))}</button>` : ''}<button class="btn small" data-plan-revise>${ic('pencil', 'inl')} Suggest changes</button></div>` : (s.planApproved?.includes(tc.id) ? '<div class="muted" style="font-size:13px">Approved</div>' : '')}</div>`;
   }
 
   if ((STUDIO_TOOLS.has(tc.name) || NOTE_TOOLS.has(tc.name)) && !pending) return res?.studio ? studioCard(res.studio) : studioToolCard(tc.name, res ? (res.ok === false ? 'bad' : '') : run ? 'run' : 'stop', res ? res.content : '');
@@ -2880,7 +2885,7 @@ function toolCard(s, tc) {
     : !res && tc.live ? `<pre class="live-out">${ansiToHtml(tc.live.replace(/\r/g, '').split('\n').slice(-18).join('\n'))}</pre>` : ''; // the newest lines (the box would show the oldest)
   const shownDetail = res?.diff ? `<pre class="diff">${diffHtml(res.diff)}</pre>` : ['run_command', 'edit_file', 'write_file'].includes(tc.name) ? detail : '';
   const nestedHtml = tc.name === 'run_code' && tc.nested?.length ? nestedCallsHtml(tc.nested, !res && !!run) : '';
-  const appView = res?.mcpApp ? `<div class="mcp-app"><iframe sandbox="allow-scripts allow-forms" data-mcp-app="${esc(tc.id)}" title="${esc(`${res.mcpApp.server}: ${res.mcpApp.tool}`)}" data-keep="title"></iframe></div>` : '';
+  const appView = res?.mcpApp ? `<div class="mcp-app"><iframe sandbox="allow-scripts allow-forms" data-mcp-app="${esc(tc.id)}" title="${esc(`${res.mcpApp.server}: ${res.mcpApp.tool}`)}" data-keep="title"></iframe></div>` : res?.inlineArt && res.ok !== false ? inlineArtHtml(tc.id, res.inlineArt) : '';
   return `<details class="tool"${live || (nestedHtml && !res) ? ' open' : ''}><summary>${iconHtml} <span class="t-name">${esc(tc.name)}</span><span class="t-arg">${esc(argPreview(tc))}</span>${status}</summary>
     ${shownDetail}${live}${nestedHtml}
     ${res ? `<pre>${esc(res.content)}</pre>` : ''}</details>${appView}${presentedFilesHtml(res?.presentedFiles)}${mediaCardsHtml(res?.media)}`;
@@ -3101,8 +3106,44 @@ function loadMcpApps() {
     if (f.isConnected) f.src = url;
   });
 }
+// Inline widgets (create_artifact placement "inline", lib/artifactkit.js inlineWidget): an artifact shown right in the
+// chat, in a sandboxed frame that reaches no network, as tall as its page says (at most INLINE_MAX px, the rest scrolls
+// inside). Heights are kept per tool call, so a redrawn message doesn't jump.
+const INLINE_MAX = 450;
+const inlineArtUrls = new Map(); // tool call id -> page address
+const inlineArtH = new Map(); // tool call id -> height (px)
+const inlineArtMsg = (id) => state.current?.messages.find((m) => m.role === 'tool' && m.toolCallId === id && m.inlineArt) || null;
+function inlineArtHtml(id, a) {
+  const head = `<div class="art-inline-head"><span class="art-inline-title">${esc(a.title || '')}</span><button class="icon-btn" data-art-pane="${esc(id)}" data-tip="${esc(T('Open in the Artifacts pane'))}">${ic('external')}</button></div>`;
+  if (a.type === 'mermaid') return `<div class="art-inline">${head}<div class="md art-inline-md">${md(`\`\`\`mermaid\n${a.content}\n\`\`\``)}</div></div>`;
+  const h = inlineArtH.get(id);
+  return `<div class="art-inline">${head}<iframe sandbox="allow-scripts allow-forms" data-art-inline="${esc(id)}" title="${esc(a.title || '')}" data-keep="title"${h ? ` style="height:${h}px"` : ''}></iframe></div>`;
+}
+function loadInlineArts() {
+  document.querySelectorAll('iframe[data-art-inline]:not([data-on])').forEach(async (f) => {
+    f.dataset.on = '1';
+    const id = f.dataset.artInline;
+    const m = inlineArtMsg(id); if (!m) return;
+    let url = inlineArtUrls.get(id);
+    if (!url) {
+      const a = m.inlineArt;
+      try { url = (await api('/api/artifact-view', { method: 'POST', body: JSON.stringify({ content: a.content, kind: a.type === 'html' ? undefined : a.type, title: a.title, runtime: a.type === 'html', inline: true }) })).url; inlineArtUrls.set(id, url); } catch { return; }
+    }
+    if (f.isConnected) f.src = url;
+  });
+}
+window.addEventListener('message', (ev) => {
+  if (ev.data?.comedyInlineHeight !== 1) return;
+  const f = [...document.querySelectorAll('iframe[data-art-inline]')].find((x) => x.contentWindow === ev.source);
+  if (!f) return;
+  const dpr = window.devicePixelRatio || 1;
+  const border = 2 / dpr * Math.round(dpr); // the frame's two 1-screen-pixel borders
+  const h = Math.round(Math.min(INLINE_MAX, Math.max(32, Number(ev.data.h) || 0) + border) * dpr) / dpr; // whole screen pixels
+  f.style.height = `${h}px`;
+  inlineArtH.set(f.dataset.artInline, h);
+});
 let mcpAppFrame = 0;
-new MutationObserver(() => { if (!mcpAppFrame) mcpAppFrame = requestAnimationFrame(() => { mcpAppFrame = 0; loadMcpApps(); loadMediaCards(); }); }).observe(document.body, { childList: true, subtree: true });
+new MutationObserver(() => { if (!mcpAppFrame) mcpAppFrame = requestAnimationFrame(() => { mcpAppFrame = 0; loadMcpApps(); loadInlineArts(); loadMediaCards(); }); }).observe(document.body, { childList: true, subtree: true });
 async function mcpAppTool(app, name, args) {
   const err = (text) => ({ isError: true, content: [{ type: 'text', text }] });
   const s = state.current;
@@ -3292,6 +3333,74 @@ function scheduleUpdate(s, m) {
     updateJumpButtons();
   });
 }
+// Plan notes: in the plan the user still has to approve, every heading, bullet, paragraph and code block can carry
+// notes (s.planNotes[toolCallId] = [{ i, quote, text }]). "Send my notes" sends them back in one message and the
+// chat stays in Plan mode, so the model revises the plan instead of building it.
+const PN_BLOCKS = 'h1, h2, h3, h4, h5, h6, li, p, pre, blockquote';
+function planBlocks(root) {
+  return [...root.querySelectorAll(PN_BLOCKS)].filter((el) => !el.parentElement?.closest('li, blockquote') || el.matches('li'));
+}
+function planWithNotes(html, notes) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  planBlocks(tpl.content).forEach((el, i) => {
+    el.classList.add('pn-able');
+    el.dataset.pn = i;
+    const mine = notes.map((n, k) => ({ ...n, k })).filter((n) => n.i === i);
+    if (!mine.length) return;
+    const box = document.createElement('div');
+    box.className = 'pn-notes';
+    box.innerHTML = mine.map((n) => `<div class="pn-note">${ic('note', 'inl')}<span class="pn-text">${esc(n.text)}</span><button class="icon-btn pn-del" data-pn-del="${n.k}" data-tip="${esc(T('Remove note'))}">${ic('x')}</button></div>`).join('');
+    if (el.matches('li')) el.append(box); else el.after(box);
+  });
+  return tpl.innerHTML;
+}
+function planNoteEditor(card, block) {
+  $$('.pn-edit', card).forEach((x) => x.remove());
+  const ed = document.createElement('div');
+  ed.className = 'pn-edit';
+  ed.dataset.pnFor = block.dataset.pn;
+  ed.innerHTML = `<textarea class="pn-input" rows="2" placeholder="${esc(T('What should change here?'))}"></textarea><div class="pn-row"><button class="btn primary small" data-pn-save>${esc(T('Add note'))}</button><button class="btn small" data-pn-cancel>${esc(T('Cancel'))}</button></div>`;
+  if (block.matches('li')) block.append(ed); else (block.nextElementSibling?.classList.contains('pn-notes') ? block.nextElementSibling : block).after(ed);
+  const ta = $('.pn-input', ed);
+  ta.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('[data-pn-save]', ed).click(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ed.remove(); }
+  };
+  ta.focus();
+}
+function planNotesMessage(notes) {
+  const clip = (t) => (t.length > 90 ? `${t.slice(0, 90)}…` : t);
+  return `${T('Please revise the plan. My notes:')}\n\n${notes.map((n, k) => `${k + 1}. ${T('On “{0}”: {1}', clip(n.quote), n.text)}`).join('\n')}`;
+}
+function planClick(e, s) {
+  const card = e.target.closest('.plan-card.pn-on');
+  if (!card || !s) return false;
+  const tcId = card.dataset.plan;
+  const m = s.messages.find((x) => x.toolCalls?.some((t) => t.id === tcId));
+  const redraw = () => { touch(s); if (m) updateMessageEl(s, m); };
+  const del = e.target.closest('[data-pn-del]');
+  if (del) { (s.planNotes[tcId] || []).splice(Number(del.dataset.pnDel), 1); redraw(); return true; }
+  if (e.target.closest('[data-pn-cancel]')) { e.target.closest('.pn-edit')?.remove(); return true; }
+  if (e.target.closest('[data-pn-save]')) {
+    const ed = e.target.closest('.pn-edit');
+    const text = $('.pn-input', ed).value.trim();
+    if (!text) { $('.pn-input', ed).focus(); return true; }
+    const block = $(`[data-pn="${ed.dataset.pnFor}"]`, card);
+    const quote = (block?.cloneNode(true) || null);
+    quote?.querySelectorAll('.pn-notes, .pn-edit').forEach((x) => x.remove());
+    s.planNotes = s.planNotes || {};
+    (s.planNotes[tcId] ||= []).push({ i: Number(ed.dataset.pnFor), quote: (quote?.textContent || '').replace(/\s+/g, ' ').trim(), text });
+    redraw();
+    return true;
+  }
+  if (e.target.closest('.pn-edit, .pn-notes, a, button, input, textarea, summary, .copy-code')) return e.target.closest('.pn-edit, .pn-notes') !== null;
+  const block = e.target.closest('.pn-able');
+  if (!block || String(getSelection?.() || '').trim()) return false; // selecting text to copy it is not a click
+  planNoteEditor(card, block);
+  return true;
+}
+
 function updateMessageEl(s, m) {
   if (state.current?.id !== s.id) return;
   const el = document.getElementById(`m-${m.id}`);
@@ -3403,7 +3512,7 @@ const TOOL_DEFS = {
     desktop: { type: 'boolean', description: 'Desktop shortcut too (default true)' },
     overwrite: { type: 'boolean', description: 'Replace an existing update.bat (read it first)' },
   }, required: ['name', 'launch'] } },
-  create_artifact: { description: "Save an artifact and show it in the Artifacts pane. type: markdown (a report), html (an interactive page; it can keep data with window.comedy.store.get/set and ask the AI with window.comedy.ask), mermaid (a diagram), chart (content is a Chart.js config in JSON: { \"type\": \"bar\", \"data\": { \"labels\": [...], \"datasets\": [{ \"label\": \"...\", \"data\": [...] }] } }), table (CSV with a header line, or JSON rows; sortable and searchable), slides (Markdown, one slide per part between lines with only ---). The same title again saves a new version.", parameters: { type: 'object', properties: { title: { type: 'string' }, type: { type: 'string', enum: ['markdown', 'html', 'mermaid', 'chart', 'table', 'slides'] }, content: { type: 'string' }, summary: { type: 'string' } }, required: ['title', 'content'] } },
+  create_artifact: { description: "Save an artifact and show it in the Artifacts pane. type: markdown (a report), html (an interactive page; it can keep data with window.comedy.store.get/set and ask the AI with window.comedy.ask), mermaid (a diagram), chart (content is a Chart.js config in JSON: { \"type\": \"bar\", \"data\": { \"labels\": [...], \"datasets\": [{ \"label\": \"...\", \"data\": [...] }] } }), table (CSV with a header line, or JSON rows; sortable and searchable), slides (Markdown, one slide per part between lines with only ---). The same title again saves a new version. placement: inline shows a small widget right in the chat (html, chart, table or mermaid; at most 450 px tall, so design it compact: a slider, a calculator, a small chart); pane (default) opens the Artifacts pane.", parameters: { type: 'object', properties: { title: { type: 'string' }, type: { type: 'string', enum: ['markdown', 'html', 'mermaid', 'chart', 'table', 'slides'] }, content: { type: 'string' }, summary: { type: 'string' }, placement: { type: 'string', enum: ['pane', 'inline'] } }, required: ['title', 'content'] } },
   use_skill: { description: 'Older name of find_guide: load a guide by name.', parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } },
   create_skill: { description: 'Save a reusable guide (SKILL.md): in the project (.agents/skills, the default) or for every project of this user (scope user, ~/.agents/skills).', parameters: { type: 'object', properties: { name: { type: 'string' }, description: { type: 'string' }, content: { type: 'string' }, scope: { type: 'string', enum: ['workspace', 'user'] } }, required: ['name', 'content'] } },
   web_fetch: { description: 'Fetch a web page and return readable markdown/text plus top indexed links.', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
@@ -3504,6 +3613,9 @@ const mcpServersOf = (s) => mcpByWs.get(wsKey(s.workspace))?.servers || [];
 // The servers with tools, for the notes: { name, tools, prefix }.
 const mcpSummary = (s) => mcpServersOf(s).filter((x) => (x.toolDefs || []).length).map((x) => ({ name: x.name, tools: x.toolDefs.length, prefix: `mcp_${x.slug}_*` }));
 const webOn = () => state.settings.webSearch !== false && effectivePerm(state.current).internetAccess !== 'off';
+const mediaGenOnline = (s = state.current) => navigator.onLine !== false && netState.online !== false && effectivePerm(s).internetAccess !== 'off';
+const mediaGenCapsFor = (s = state.current) => mediaGenCaps(state.settings, { online: mediaGenOnline(s) });
+const toolDefFor = (s, name) => applyMediaGenDef(name, TOOL_DEFS[name], mediaGenCapsFor(s));
 const WEB_TOOLS = ['web_search', 'web_fetch', 'web_interact'];
 // Plain conversation on a local model ("tell me a joke", "what does lowkey mean") does not need 30 tool descriptions
 // in front of it: that is thousands of tokens the PC has to read before the first word comes out. Anything that
@@ -3567,7 +3679,7 @@ function loadedHere(s, model, n) {
 // slotted into its middle made the model (and a provider's prompt cache) read everything after it again.
 function toolsFor(s, model, skip, light, notes) {
   const all = toolCatalog(s, model, skip, light, notes);
-  const def = (name) => ({ type: 'function', function: { name, ...TOOL_DEFS[name] } });
+  const def = (name) => ({ type: 'function', function: { name, ...toolDefFor(s, name) } });
   const lazy = s.mode !== 'chat' && !light && all.includes('find_tool');
   if (!lazy) return all.map(def);
   const extra = (s.activeTools || []).filter((n) => all.includes(n));
@@ -3578,7 +3690,7 @@ function toolsFor(s, model, skip, light, notes) {
 function laterTools(s, model, skip, light, notes) {
   const all = toolCatalog(s, model, skip, light, notes);
   if (s.mode === 'chat' || light || !all.includes('find_tool')) return [];
-  return all.filter((n) => !loadedHere(s, model, n)).map((name) => ({ type: 'function', function: { name, ...TOOL_DEFS[name] } }));
+  return all.filter((n) => !loadedHere(s, model, n)).map((name) => ({ type: 'function', function: { name, ...toolDefFor(s, name) } }));
 }
 // The tools a chat's turn has called so far (runToolCall): never dropped from the loaded extras in that turn.
 const turnUsed = new WeakMap();
@@ -3628,7 +3740,7 @@ const TOOL_GUIDE = {
   multi_edit: '- multi_edit makes several old_string edits to one file in one call (all or nothing).',
   package_app: '- package_app writes update.bat and the installer scripts for an app you built; then run update.bat with run_command, as its result shows.',
   web_interact: '- web_interact drives a real browser tab: snapshot to read the page and get element refs, then click/type/select/check/press by ref (each result returns a fresh snapshot). navigate opens URLs, tabs/open/focus/close manage tabs, wait/screenshot/extract/evaluate/console/network/dialog do the rest. Never bypass CAPTCHAs or type passwords the user did not give.',
-  create_artifact: '- create_artifact shows an HTML page, a Mermaid diagram, a Markdown report, a chart (Chart.js JSON), a table (CSV or JSON rows) or slides (Markdown with --- between slides) in the Artifacts pane.',
+  create_artifact: '- create_artifact shows an HTML page, a Mermaid diagram, a Markdown report, a chart (Chart.js JSON), a table (CSV or JSON rows) or slides (Markdown with --- between slides) in the Artifacts pane. placement "inline" puts a small widget (at most 450 px tall) right in the chat instead.',
   schedule_task: '- schedule_task sets up a prompt Comedy Harness runs on a schedule.',
   batch_tools: '- batch_tools runs several reads (list_dir, read_file, search_files, web_fetch) at once.',
   remember: '- remember saves a lasting fact about the user (only what they said about themselves).',
@@ -3673,7 +3785,7 @@ function findTool(s, query, run) {
     const stem = (w) => (w.length > 4 ? w.replace(/(ings?|ed|es|s)$/, '') : w);
     const ql = q.toLowerCase();
     picks = all.map((n) => {
-      const text = `${TOOL_HINTS[n] || ''} ${TOOL_DEFS[n]?.description || ''}`.toLowerCase();
+      const text = `${TOOL_HINTS[n] || ''} ${toolDefFor(s, n)?.description || ''}`.toLowerCase();
       const textStems = new Set(text.split(/[^a-z0-9]+/).filter((w) => w.length > 2).map(stem));
       const server = String(MCP_INFO.get(n)?.server || '').toLowerCase();
       let score = (aliasHits.get(n) || 0) + (server.length > 2 && ql.includes(server) ? 3 : 0);
@@ -3691,8 +3803,8 @@ function findTool(s, query, run) {
     return { ok: false, output: `No tool matches "${q}".${elsewhere.length ? ` ${elsewhere.join(', ')} ${elsewhere.length === 1 ? 'is' : 'are'} not available in ${s.mode} mode.` : ''} Tools you can load: ${catalogLine(later) || '(none: everything is loaded)'}.` };
   }
   activateTools(s, picks.filter((n) => !loaded.has(n)));
-  const params = (n) => Object.entries(TOOL_DEFS[n]?.parameters?.properties || {}).map(([k, v]) => `${k}${(TOOL_DEFS[n].parameters.required || []).includes(k) ? '' : '?'}: ${v.type || 'any'}${v.enum ? ` (${v.enum.join('|')})` : ''}`).join(', ');
-  return { ok: true, output: `${picks.map((n) => `${n}${loaded.has(n) ? ' (already loaded)' : ' (loaded now)'}: ${TOOL_DEFS[n]?.description || ''}\n  Call it with: ${n}({${params(n)}})`).join('\n\n')}${elsewhere.length ? `\n\n(${elsewhere.join(', ')}: not available in ${s.mode} mode.)` : ''}` };
+  const params = (n) => { const td = toolDefFor(s, n); return Object.entries(td?.parameters?.properties || {}).map(([k, v]) => `${k}${(td.parameters.required || []).includes(k) ? '' : '?'}: ${v.type || 'any'}${v.enum ? ` (${v.enum.join('|')})` : ''}`).join(', '); };
+  return { ok: true, output: `${picks.map((n) => `${n}${loaded.has(n) ? ' (already loaded)' : ' (loaded now)'}: ${toolDefFor(s, n)?.description || ''}\n  Call it with: ${n}({${params(n)}})`).join('\n\n')}${elsewhere.length ? `\n\n(${elsewhere.join(', ')}: not available in ${s.mode} mode.)` : ''}` };
 }
 
 // ------------------------------------------------------------------ automatic web search (models without tools)
@@ -4286,15 +4398,27 @@ ${CRAFT}`);
 function attachmentText(m, model, recent = true) {
   let text = m.content || '';
   const nativeVision = hasCap(model, 'vision');
+  const wire = PROVIDER_MAP[model?.provider]?.wire || '';
+  const nativeVideoFor = (a) => a.kind === 'video' && supportsNativeVideo(model, wire) && a.data && videoByteSize(a) <= VIDEO_INLINE_MAX_BYTES;
+  const skipParts = new Set();
   for (const a of m.attachments || []) {
     if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${a.text}\n</attachment>`;
     if (a.kind === 'image') {
       if (!nativeVision) text += a.sight ? visionAttachmentText(a, { full: recent, canLook: hasCap(model, 'tools'), native: false }) : noVisionText(a);
       else if (a.sightCompanion || a.sight) text += visionAttachmentText(a, { full: recent, canLook: hasCap(model, 'tools'), native: true });
     }
+    if (a.kind === 'video' && !nativeVision && !nativeVideoFor(a) && a.sight) {
+      skipParts.add(a);
+      const dur = Number(a.duration);
+      const durAttr = Number.isFinite(dur) && dur > 0 ? ` duration="${dur.toFixed(1)}s"` : '';
+      const body = recent
+        ? `[Video “${a.name}” attached; the sound track is not included. This model can’t see images or video, so Comedy Harness’s built-in vision inspected ${a.frames?.length || 'its'} still frame(s):\n${a.sight}\n]`
+        : `[Video “${a.name}” attached earlier; built-in vision summary: ${a.sightSummary || 'see the earlier report'}.]`;
+      text += `\n\n<attachment name="${a.name}" kind="video"${durAttr}>\n${body}\n</attachment>`;
+    }
     if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${a.text || ''}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir and search_files, using full paths.]`;
   }
-  const { textNotes } = buildAttachmentParts(m.attachments || [], model, PROVIDER_MAP[model?.provider]?.wire || '');
+  const { textNotes } = buildAttachmentParts((m.attachments || []).filter((a) => !skipParts.has(a)), model, wire);
   for (const note of textNotes) text += `\n\n${note}`;
   if (recent && m.imageDiff) text += visionDiffText(m.imageDiff, { native: nativeVision });
   if (m.hookNote) text += `\n\n[Note from the user's hooks, for this message:\n${m.hookNote}]`; // (lib/hooks.js: UserPromptSubmit, SessionStart)
@@ -4360,8 +4484,13 @@ function buildMessages(s, model, sys) {
       const msg = { role: 'user', content: text };
       const imgs = hasCap(model, 'vision') ? [...(m.attachments || []).filter((a) => a.kind === 'image'), ...shots.map((x) => ({ kind: 'image', mime: 'image/png', data: String(x.shot).replace(/^data:[^,]*,/, '') }))] : [];
       const { parts: mediaParts } = buildAttachmentParts(m.attachments || [], model, PROVIDER_MAP[model?.provider]?.wire || '');
-      if (imgs.length && model.provider === 'ollama' && !mediaParts.length) msg.images = imgs.map((a) => a.data);
-      else if (imgs.length || mediaParts.length) {
+      if (model.provider === 'ollama') {
+        const frameImgs = mediaParts
+          .filter((p) => p?.type === 'image_url' && p.image_url?.url)
+          .map((p) => String(p.image_url.url).replace(/^data:[^,]*,/, ''));
+        const allImgs = [...imgs.map((a) => a.data), ...frameImgs].filter(Boolean);
+        if (allImgs.length) msg.images = allImgs;
+      } else if (imgs.length || mediaParts.length) {
         msg.content = [
           { type: 'text', text: msg.content || ' ' },
           ...imgs.map((a) => ({ type: 'image_url', image_url: { url: `data:${a.mime};base64,${a.data}` } })),
@@ -4467,18 +4596,61 @@ async function postStream(url, body, signal, extraHeaders = {}) {
   if (!res.ok) {
     let msg = `${res.status}`;
     try { const t = await res.text(); try { const j = JSON.parse(t); msg = j.error?.message || j.error || t; } catch { msg = t || msg; } } catch { /* ignore */ }
-    throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    const err = new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    err.status = res.status;
+    throw err;
   }
   return res;
 }
 
+// Gemini explicit context cache manager (settings.geminiExplicitCache, on by default; public/geminicache.js).
+const geminiCacheMgr = createGeminiCacheManager();
+const geminiAppRequest = (model) => async ({ method, path, body, signal }) => {
+  const res = await fetch('/api/llm/cloud', {
+    method: 'POST',
+    headers: { 'x-comedy': '1', 'content-type': 'application/json' },
+    body: JSON.stringify({ provider: model.provider, path, method, payload: body, wire: 'gemini' }),
+    signal,
+  });
+  const text = await res.text().catch(() => '');
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON */ }
+  return { ok: res.ok, status: res.status, json, text };
+};
+async function prepareGeminiExplicitCache(s, model, messages, tools, signal, cacheOpts, wire) {
+  if (state.settings.geminiExplicitCache === false || cacheOpts.noCache || !s?.id || s.subagent) return null;
+  if (!model || model.noGeminiNative || model.noCache) return null;
+  const baseUrl = state.settings.providerUrls?.[model.provider] || PROVIDER_MAP[model.provider]?.baseUrl || '';
+  if (!isGoogleAiStudioBase(baseUrl, wire)) return null;
+  const spec = geminiExplicitCacheSpec(model);
+  if (!spec || geminiCacheMgr.isCoolingDown(model)) return null;
+  const basePayload = toGemini(messages, tools.length ? wireTools(tools, model) : []);
+  applyPromptCache('gemini', basePayload, model, cacheOpts);
+  if (wire !== 'gemini' && !s.geminiCache?.name) {
+    const parts = extractGeminiPrefixParts(basePayload);
+    const est = estimateGeminiPrefixTokens({ systemInstruction: parts.systemInstruction, tools: parts.tools, toolConfig: parts.toolConfig, contents: parts.settled });
+    if (est < spec.minTokens) return null;
+  }
+  const price = await spendPrice(model).catch(() => null);
+  const ensured = await geminiCacheMgr.ensureCache({
+    enabled: true, noCache: false, model, basePayload, session: s, price, baseUrl, wire, signal, request: geminiAppRequest(model),
+  });
+  if (ensured.sessionDirty && s?.id && !s.subagent) touch(s, false, true);
+  return { basePayload, ensured };
+}
+
 // ---- cloud providers. Four wire formats cover every provider in providers.js (OpenAI, Anthropic, Responses, Gemini).
 async function streamCloud(s, m, model, messages, tools, signal, opts = {}) {
-  const wire = resolveWire(model, messages, PROVIDER_MAP[model.provider]?.wire || 'openai');
+  let wire = resolveWire(model, messages, PROVIDER_MAP[model.provider]?.wire || 'openai');
   const cacheOpts = { sessionId: s?.id || '', noCache: !!opts.noCache || !s?.id };
+  let geminiPrep = null;
+  if (wire === 'openai' && (model.provider === 'google' || model.provider === 'gemini')) {
+    geminiPrep = await prepareGeminiExplicitCache(s, model, messages, tools, signal, cacheOpts, wire);
+    if (geminiPrep?.ensured?.cache) wire = 'gemini';
+  }
   if (wire === 'anthropic') await streamAnthropic(s, m, model, messages, tools, signal, cacheOpts);
   else if (wire === 'responses') await streamResponses(s, m, model, messages, tools, signal, cacheOpts);
-  else if (wire === 'gemini') await streamGemini(s, m, model, messages, tools, signal, cacheOpts);
+  else if (wire === 'gemini') await streamGemini(s, m, model, messages, tools, signal, cacheOpts, geminiPrep);
   else await streamOpenAI(s, m, model, messages, tools, signal, cacheOpts);
   noteUsage(s, m, model);
   return wire;
@@ -4501,7 +4673,7 @@ const cloudPost = (model, path, payload, signal, wire) => postStream('/api/llm/c
 const cacheWarmer = createCacheWarmer({
   isEnabled: () => !!state.settings.cacheWarmer,
   onWarm: async (st) => {
-    if (!st?.sessionId || isRunning(st.sessionId) || !state.settings.cacheWarmer) return;
+    if (!st?.sessionId || isRunning(st.sessionId) || !state.settings.cacheWarmer || st.geminiExplicitCache) return;
     const req = buildCacheWarmPayload(st.wire, st.model, st.messages, st.tools, { sessionId: st.sessionId });
     const res = await cloudPost(st.model, req.path, req.payload, AbortSignal.timeout(15000), req.wire === 'gemini' ? 'gemini' : '');
     try { await res.text(); } catch { /* ignore */ }
@@ -4641,11 +4813,31 @@ async function streamResponses(s, m, model, messages, tools, signal, cacheOpts =
   m.toolCalls = [...calls.values()].filter((c) => c.name).map((c) => ({ id: c.id || uid(), name: c.name, args: parseArgs(c.args) }));
 }
 
-// Google Gemini GenerateContent wire: native PDF/audio inline_data and implicit-caching-friendly layout.
-async function streamGemini(s, m, model, messages, tools, signal, cacheOpts = {}) {
-  const payload = toGemini(messages, tools.length ? wireTools(tools, model) : []);
-  applyPromptCache('gemini', payload, model, cacheOpts);
-  const res = await cloudPost(model, `/models/${encodeURIComponent(model.name)}:streamGenerateContent?alt=sse`, payload, signal, 'gemini');
+// Google Gemini GenerateContent wire: native PDF/audio inline_data, implicit prefix layout, and explicit cachedContents.
+async function streamGemini(s, m, model, messages, tools, signal, cacheOpts = {}, prebuilt = null) {
+  let basePayload = prebuilt?.basePayload || null;
+  let ensured = prebuilt?.ensured || null;
+  if (!basePayload) {
+    const prep = await prepareGeminiExplicitCache(s, model, messages, tools, signal, cacheOpts, 'gemini');
+    if (prep) { basePayload = prep.basePayload; ensured = prep.ensured; }
+    else {
+      basePayload = toGemini(messages, tools.length ? wireTools(tools, model) : []);
+      applyPromptCache('gemini', basePayload, model, cacheOpts);
+    }
+  }
+  const subPath = `/models/${encodeURIComponent(model.name)}:streamGenerateContent?alt=sse`;
+  const reqPayload = ensured?.cache ? ensured.payload : basePayload;
+  let res;
+  try {
+    res = await cloudPost(model, subPath, reqPayload, signal, 'gemini');
+  } catch (e) {
+    if (ensured?.cache && geminiCacheMgr.handleGenerateError({ model, session: s, error: e, status: e.status })) {
+      if (s?.id && !s.subagent) touch(s, false, true);
+      res = await cloudPost(model, subPath, basePayload, signal, 'gemini');
+    } else {
+      throw e;
+    }
+  }
   const calls = [];
   for await (const j of sseData(res)) {
     if (j.error) throw new Error(j.error.message || (typeof j.error === 'string' ? j.error : 'API error'));
@@ -4901,7 +5093,7 @@ async function runTurn(s) {
           if (model.provider === 'ollama') await streamOllama(s, current, model, messages, tools, run.ac.signal);
           else {
             const wire = await streamCloud(s, current, model, messages, tools, run.ac.signal);
-            run.lastWireState = { model, wire, messages, tools: tools.length ? wireTools(tools, model) : [], promptTokens: current.usage?.prompt || 0, cachedTokens: current.usage?.cached || 0 };
+            run.lastWireState = { model, wire, messages, tools: tools.length ? wireTools(tools, model) : [], promptTokens: current.usage?.prompt || 0, cachedTokens: current.usage?.cached || 0, geminiExplicitCache: Boolean(!s.subagent && s.geminiCache?.name) };
           }
           if (netCut >= 0) { current.content = joinResumed(current.content.slice(0, netCut), current.content.slice(netCut)); messages = netBase; }
           break;
@@ -5126,7 +5318,7 @@ async function runTurn(s) {
               ? `${result.output}${shotVisionText(result.shotSight, { native: false, source: tc.name })}`
               : `${result.output}\n\n(This model cannot see images: answer from the page text above.)`;
         }
-        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
+        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
       };
       for (let i = 0; i < calls.length; i++) {
         if (run.ac.signal.aborted) break;
@@ -5174,6 +5366,7 @@ async function runTurn(s) {
     if (!run.ac.signal.aborted && !s.subagent && run.lastWireState && model.provider !== 'ollama') {
       cacheWarmer.schedule(s.id, { ...run.lastWireState, sessionId: s.id, lastAt: Date.now(), warmCount: 0 });
     }
+    if (!run.ac.signal.aborted && !s.subagent) setTimeout(() => suggestNext(s, model), 0); // grey next-message suggestion (public/ghost.js)
     if (s.team && !s.subagentLogs?.some((l) => l.status === 'running')) delete s.team; // the team ends with the turn (not while a background helper works)
     if (!run.ac.signal.aborted && !s.subagent && !run.stopHookRan) runHooksFor(s, 'Stop', { last_message: String([...s.messages].reverse().find((x) => x.role === 'assistant' && x.content)?.content || '').slice(0, 20000) }); // (not waited for)
     if (run.thinkSet) { if (run.thinkBefore === undefined) delete s.think; else s.think = run.thinkBefore; } // a guide's thinking level was for this turn
@@ -5453,7 +5646,7 @@ function recordToolMeta(s, meta) {
     const same = meta.artifact.slug ? s.artifacts.findIndex((a) => a.slug === meta.artifact.slug && a.path === meta.artifact.path) : -1;
     if (same >= 0) s.artifacts[same] = meta.artifact; else s.artifacts.push(meta.artifact); // a new version of the same artifact
     artVer.delete(meta.artifact.slug);
-    if (state.current?.id === s.id) { state.auxTab = 'artifacts'; $('#side-panel').classList.remove('hidden'); }
+    if (state.current?.id === s.id && meta.artifact.placement !== 'inline') { state.auxTab = 'artifacts'; $('#side-panel').classList.remove('hidden'); }
   }
   // A page the AI opened shows in the Browser tab, which opens by itself (like Artifacts). With a browser engine the
   // tab is live (browserpane.js follows its tabs); otherwise its screenshot follows when it is ready (Edge headless).
@@ -5529,7 +5722,7 @@ function listSessionLoops(chatId = '') {
 }
 async function executeToolInner(s, tc, run, asst) {
   const a = tc.args || {};
-  if (a._raw !== undefined) return { ok: false, output: `Invalid call: the arguments were not valid JSON. Expected: ${signature({ name: tc.name, ...TOOL_DEFS[tc.name] })}` };
+  if (a._raw !== undefined) return { ok: false, output: `Invalid call: the arguments were not valid JSON. Expected: ${signature({ name: tc.name, ...toolDefFor(s, tc.name) })}` };
   if (tc.name === 'todo_write') {
     const before = new Map((s.todos || []).map((t) => [t.content, t.status]));
     s.todos = (Array.isArray(a.todos) ? a.todos : []).map((t) => ({ content: String(t.content || ''), status: ['pending', 'in_progress', 'completed'].includes(t.status) ? t.status : 'pending' }));
@@ -5726,7 +5919,7 @@ async function executeToolInner(s, tc, run, asst) {
   }
   scheduleUpdate(s, asst);
   // A command's output shows in its card while it runs (the last few thousand characters).
-  const live = ['run_command', 'manage_mcp'].includes(tc.name) ? (t) => { tc.live = `${tc.live || ''}${t}`.slice(-3000); scheduleUpdate(s, asst); } : null; // (manage_mcp: its sign-in link)
+  const live = ['run_command', 'manage_mcp', 'create_video'].includes(tc.name) ? (t) => { tc.live = `${tc.live || ''}${t}`.slice(-3000); scheduleUpdate(s, asst); } : null; // (manage_mcp: its sign-in link; create_video: progress)
   // run_code: each tool call its script makes, listed under its card as it starts and ends (kept with the chat).
   const nestedLive = tc.name === 'run_code' ? (call) => { const list = (tc.nested ||= []); const i = list.findIndex((x) => x.id === call.id); if (i >= 0) list[i] = call; else if (list.length < 200) list.push(call); scheduleUpdate(s, asst); } : null;
   if (nestedLive) tc.nested = [];
@@ -5735,7 +5928,7 @@ async function executeToolInner(s, tc, run, asst) {
     // The chat's preset and added folders go along: the server holds the Sandbox and the other hard limits whatever
     // was approved here (server.js toolLimits).
     // grants, hook and mode let the server apply the same rules (public/approval.js) as needsApproval did here.
-    const base = { args: a, workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), toolCallId: tc.id };
+    const base = { args: a, workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), toolCallId: tc.id, online: mediaGenOnline(s) };
     let res = await toolPost(tc.name, { ...base, approval }, run.ac.signal, live, nestedLive);
     if (res.needsConfirmation && !approval) { // the server wants an OK the page did not ask for (a download, a rule, the allowlist)
       if (permOf(s) === 'dontask') return { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` };
@@ -5744,6 +5937,8 @@ async function executeToolInner(s, tc, run, asst) {
     }
     if (Array.isArray(res.meta?.nestedCalls)) tc.nested = res.meta.nestedCalls; // the run's own final list
     if (res.meta) recordToolMeta(s, res.meta);
+    const ma = res.meta?.artifact;
+    if (ma?.placement === 'inline') res.inlineArt = { title: ma.title, type: ma.type, content: ma.content, slug: ma.slug }; // shown in the chat (Step 29)
     if (res.meta?.skill) res = await useSkill(s, run, asst, res, false);
     if (tc.name === 'web_interact' && a.action === 'screenshot' && res.meta?.browserState?.screenshot) res.shot = res.meta.browserState.screenshot;
     if (res.meta?.image && /^data:image\//.test(res.meta.image)) res.shot = res.meta.image; // a picture a screenshot/e2e/MCP tool answered with
@@ -5959,8 +6154,10 @@ async function autoStudioQuick(s, model, run) {
   //   - For models WITH native vision: runs SILENTLY in the background ("companion" mode, no visible card) as a
   //     secret double source of pixel-exact telemetry (dimensions, hex colours, OCR + boxes, margins/centering, diffs).
   const nativeVis = hasCap(model, 'vision');
+  const modelWire = PROVIDER_MAP[model?.provider]?.wire || '';
   const seeing = nativeVis ? [] : mine.filter((a) => a.vision && !a.sight);
-  const looked = mine.some((a) => a.vision) || (!mine.length && s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sight)));
+  const seeingVideos = nativeVis ? [] : (lastUser.attachments || []).filter((a) => a.kind === 'video' && a.vision && a.frames?.length && !a.sight && !(supportsNativeVideo(model, modelWire) && a.data && videoByteSize(a) <= VIDEO_INLINE_MAX_BYTES));
+  const looked = mine.some((a) => a.vision) || seeingVideos.length > 0 || (!mine.length && s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sight)));
   const broad = !nativeVis && looked && (VISION_ASK.test(text) || VISION_ASK.test(said));
   const directQuick = (wantPalette || wantRead) && (only || !!run.pendingWas) && !broad && !(VISION_ASK.test(text) || VISION_ASK.test(said));
   if (wantPalette && imgs.length && !broad) { const ev = await studioStep(s, run, 'palette', '', async () => { const r = await api('/api/studio/palette', { method: 'POST', body: JSON.stringify({ images: pics(imgs) }), signal: run.ac.signal }); return { studio: r.studio, note: r.text }; }); replies.push(studioReply(ev.studio)); }
@@ -5975,6 +6172,36 @@ async function autoStudioQuick(s, model, run) {
       return { studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })), ...(r.diff ? { diff: r.diff } : {}) }, note: '' };
     });
     if (wantRead && ev.ok && !broad) replies.push(studioReply({ kind: 'ocr', images: ev.studio.images.map((x) => ({ name: x.name, ok: !x.error, text: (x.text || []).join('\n') })) }));
+  }
+  if (seeingVideos.length) {
+    await studioStep(s, run, 'vision', '', async () => {
+      const allFrames = [];
+      for (const v of seeingVideos) {
+        for (const f of (v.frames || []).slice(0, 8)) {
+          if (f?.data) allFrames.push({ video: v, t: f.t, name: `${v.name} (${Number(f.t || 0).toFixed(1)}s)`, mime: 'image/jpeg', data: String(f.data).replace(/^data:[^,]*,/, '') });
+        }
+      }
+      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: pics(allFrames), compare: false }), signal: run.ac.signal });
+      const byVideo = new Map();
+      r.results.forEach((x, i) => {
+        const entry = allFrames[i];
+        if (!entry) return;
+        if (!byVideo.has(entry.video)) byVideo.set(entry.video, { reports: [], summaries: [] });
+        const bucket = byVideo.get(entry.video);
+        const label = `Frame at ${Number(entry.t || 0).toFixed(1)}s`;
+        if (x.ok) {
+          bucket.reports.push(`${label}:\n${x.report}`);
+          if (x.summary) bucket.summaries.push(`${Number(entry.t || 0).toFixed(1)}s: ${x.summary}`);
+        } else {
+          bucket.reports.push(`${label}: built-in vision could not open it (${x.error}).`);
+        }
+      });
+      for (const [v, bucket] of byVideo) {
+        v.sight = bucket.reports.join('\n\n');
+        v.sightSummary = bucket.summaries.slice(0, 3).join('; ');
+      }
+      return { studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })) }, note: '' };
+    });
   }
   // Secret companion pass for vision-capable models: runs quietly with no UI card, soft-caught so it never blocks a reply.
   if (nativeVis && mine.length && !directQuick && mine.some((a) => !a.sightCompanion)) {
@@ -6002,7 +6229,7 @@ async function autoStudioQuick(s, model, run) {
     });
     if (wantRead) replies.push(studioReply(ev.studio));
   }
-  if (broad || (seeing.length && !replies.length)) return true; // the model answers from the vision report (no web search)
+  if (broad || ((seeing.length || seeingVideos.length) && !replies.length)) return true; // the model answers from the vision report (no web search)
   if (replies.length && (only || run.pendingWas)) return done(replies.join('\n\n'));
   if (replies.length) return true;
 
@@ -6557,9 +6784,9 @@ const artAskOk = new Set();
 window.addEventListener('message', async (ev) => {
   const m = ev.data;
   if (!m || m.comedyArtifact !== 1) return;
-  const f = [...document.querySelectorAll('iframe[data-art-html]')].find((x) => x.contentWindow === ev.source);
+  const f = [...document.querySelectorAll('iframe[data-art-html], iframe[data-art-inline]')].find((x) => x.contentWindow === ev.source);
   const s = state.current;
-  const a = f && s ? [...(s.artifacts || [])].reverse()[+f.dataset.artHtml] : null;
+  const a = !f || !s ? null : f.dataset.artInline ? { ...inlineArtMsg(f.dataset.artInline)?.inlineArt } : [...(s.artifacts || [])].reverse()[+f.dataset.artHtml];
   if (!a || a.type !== 'html') return;
   const reply = (value, error) => ev.source.postMessage({ comedyArtifactReply: 1, id: m.id, value, error }, '*');
   try {
@@ -6960,6 +7187,7 @@ async function runShellEscape(s, command) {
 async function send(opts = {}) {
   const s = state.current;
   if (!s) return;
+  clearGhost();
   const input = $('#input');
   if (isRunning(s.id)) {
     if (opts.queue !== true && !opts.steer) { stopRun(s.id); return; }
@@ -7052,9 +7280,14 @@ async function send(opts = {}) {
     state.editing = null;
   }
   const model = activeModel();
-  const atts = state.attachments.map(({ loading, ...a }) => (a.kind === 'image' && !hasCap(model, 'vision') ? { ...a, vision: visionOn(a, s) } : a));
-  if (atts.some((a) => a.kind === 'image') && !hasCap(model, 'vision')) {
-    toast(atts.some((a) => a.kind === 'image' && !a.vision)
+  const modelWire = PROVIDER_MAP[model?.provider]?.wire || '';
+  const isBlindVisual = (a) => !hasCap(model, 'vision') && (
+    a.kind === 'image'
+    || (a.kind === 'video' && a.frames?.length && !(supportsNativeVideo(model, modelWire) && a.data && videoByteSize(a) <= VIDEO_INLINE_MAX_BYTES))
+  );
+  const atts = state.attachments.map(({ loading, ...a }) => (isBlindVisual(a) ? { ...a, vision: visionOn(a, s) } : a));
+  if (atts.some(isBlindVisual)) {
+    toast(atts.some((a) => isBlindVisual(a) && !a.vision)
       ? `${model.name} can’t see images. Turn on built-in vision on the attachment, or pick a model with the “vision” badge.`
       : `${model.name} can’t see images, so Comedy Harness’s built-in vision will describe them (not 100% accurate).`);
   }
@@ -7068,6 +7301,34 @@ async function send(opts = {}) {
   follow.on = true; // sending brings you back to the bottom, and the reply is followed from there
   renderMessages();
   await runTurn(s);
+}
+
+// Next-message suggestion (public/ghost.js): grey text in the empty box after a reply; Tab puts it in the box.
+const INPUT_PH = 'Ask anything, paste a link, @ to mention, / for actions';
+var ghost = null; // { id: chat id, text, ac } (var: newChat may run before this line on start)
+function clearGhost() {
+  if (!ghost) return;
+  ghost.ac?.abort();
+  const input = $('#input');
+  if (ghost.text && input) { input.setAttribute('placeholder', INPUT_PH); input.classList.remove('ghosting'); }
+  ghost = null;
+}
+async function suggestNext(s, model) {
+  clearGhost();
+  if (!ghostWanted(state.settings, model) || s.subagent || state.current?.id !== s.id) return;
+  const msgs = ghostMessages(s.messages);
+  if (!msgs) return;
+  const g = ghost = { id: s.id, text: '', ac: new AbortController() };
+  const timer = setTimeout(() => g.ac.abort(), 20000);
+  let text = '';
+  try { text = cleanGhost(await complete(model, msgs, { signal: g.ac.signal }), [...s.messages].reverse().find((x) => x.role === 'user')?.content); } catch { /* no suggestion this time */ }
+  clearTimeout(timer);
+  const input = $('#input');
+  if (ghost !== g) return;
+  if (!text || !input || state.current?.id !== s.id || isRunning(s.id) || input.value || state.attachments?.length) { ghost = null; return; }
+  g.text = text;
+  input.setAttribute('placeholder', `${text}  ·  Tab`);
+  input.classList.add('ghosting');
 }
 
 function updateComposer() {
@@ -7270,7 +7531,7 @@ async function runSlash(text) {
       const local = isLocalModel(m);
       // A price for the model (Settings' own, or the models.dev catalog's: server.js pricingFor), when the provider gives no cost.
       const price = !local && u?.calls && typeof u.cost !== 'number' && m ? (await api(`/api/models-catalog/price?provider=${encodeURIComponent(m.provider)}&model=${encodeURIComponent(m.name)}`).catch(() => null))?.price : null;
-      const est = price ? ((u.prompt || 0) * (Number(price.input) || 0) + (u.completion || 0) * (Number(price.output) || 0)) / 1e6 : 0;
+      const est = price ? usageCostUsd(m, u, { [`${m.provider}:${m.name}`]: price }) : 0;
       const cost = typeof u?.cost === 'number' ? '' : local ? '\n\nA local model: nothing to pay.' : est > 0 ? `\n\n${T('Cost: about ${0}, from the price list (Settings → Models & keys → Prices & spending).', est.toFixed(4))}`
         : `\n\nCost: ${PROVIDER_MAP[m?.provider]?.name || 'this provider'} does not report it, and there is no price for this model. Add one, or turn on the models.dev catalog in Settings → Models & keys → Prices & spending. The provider’s own dashboard has the real figure.`;
       const byModelEntries = Object.entries(s.usageByModel || {});
@@ -7840,6 +8101,89 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
   r.readAsDataURL(file);
 });
 
+// Extract video metadata (duration, width, height) and up to 8 evenly spaced JPEG frames
+// (longest side <= 768 px, quality 0.8) in the page using HTMLVideoElement + canvas.
+// Gives up cleanly after ~15 s or when the browser cannot decode the container/codec.
+async function extractVideoFrames(file, { maxFrames = 8, maxSide = 768, quality = 0.8, timeoutMs = 15000 } = {}) {
+  if (typeof document === 'undefined' || typeof URL?.createObjectURL !== 'function') return { frames: [] };
+  const deadline = Date.now() + timeoutMs;
+  const remaining = () => Math.max(0, deadline - Date.now());
+  const waitEvent = (el, okEvents, errEvents, ms) => new Promise((resolve) => {
+    if (ms <= 0) return resolve(false);
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      for (const ev of okEvents) el.removeEventListener(ev, onOk);
+      for (const ev of errEvents) el.removeEventListener(ev, onErr);
+      resolve(ok);
+    };
+    const onOk = () => finish(true);
+    const onErr = () => finish(false);
+    const timer = setTimeout(() => finish(false), ms);
+    for (const ev of okEvents) el.addEventListener(ev, onOk, { once: true });
+    for (const ev of errEvents) el.addEventListener(ev, onErr, { once: true });
+  });
+
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  const url = URL.createObjectURL(file);
+  try {
+    const metaReady = waitEvent(video, ['loadedmetadata', 'loadeddata'], ['error'], remaining());
+    video.src = url;
+    if (!(await metaReady)) return { frames: [] };
+
+    let rawDur = Number(video.duration);
+    if ((!Number.isFinite(rawDur) || rawDur <= 0) && video.seekable?.length) {
+      const end = video.seekable.end(video.seekable.length - 1);
+      if (Number.isFinite(end) && end > 0) rawDur = end;
+    }
+    const duration = Number.isFinite(rawDur) && rawDur > 0 ? Math.round(rawDur * 10) / 10 : undefined;
+    const width = video.videoWidth > 0 ? Math.round(video.videoWidth) : undefined;
+    const height = video.videoHeight > 0 ? Math.round(video.videoHeight) : undefined;
+
+    const dims = fitFrameSize(width, height, maxSide);
+    if (!dims.width || !dims.height) return { duration, width, height, frames: [] };
+
+    const canvas = document.createElement('canvas');
+    canvas.width = dims.width;
+    canvas.height = dims.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return { duration, width, height, frames: [] };
+
+    const frames = [];
+    const timestamps = videoFrameTimestamps(rawDur, maxFrames);
+    for (const t of timestamps) {
+      if (remaining() <= 0) break;
+      if (video.readyState < 2 || Math.abs((video.currentTime || 0) - t) > 0.02) {
+        const waitSeek = waitEvent(video, ['seeked', ...(t === 0 ? ['loadeddata', 'canplay'] : [])], ['error'], remaining());
+        try { video.currentTime = t; } catch { break; }
+        if (!(await waitSeek)) break;
+      }
+      if (video.readyState < 2 && remaining() > 0) {
+        if (!(await waitEvent(video, ['loadeddata', 'canplay'], ['error'], remaining()))) break;
+      }
+      if (video.readyState < 2) break;
+      try {
+        ctx.drawImage(video, 0, 0, dims.width, dims.height);
+        const b64 = String(canvas.toDataURL('image/jpeg', quality) || '').split(',')[1];
+        if (b64) frames.push({ t: Math.round(t * 10) / 10, data: b64 });
+      } catch {
+        break;
+      }
+    }
+    return { duration, width, height, frames };
+  } finally {
+    try { video.pause(); } catch { /* ignore */ }
+    video.removeAttribute('src');
+    try { video.load(); } catch { /* ignore */ }
+    URL.revokeObjectURL(url);
+  }
+}
+
 async function addFiles(files) {
   const list = state.attachments; // this chat's attachments, even if you switch chats while they are read
   const shown = () => { if (list === state.attachments) renderAttachments(); };
@@ -7863,6 +8207,21 @@ async function addFiles(files) {
         } else if (text) {
           a.kind = 'text'; a.text = text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n…[truncated]` : text;
         } else throw extractErr || new Error('PDF over 32 MB with no extractable text');
+      } else if (file.type.startsWith('video/') || (!file.type.startsWith('audio/') && VIDEO_EXT.test(file.name))) {
+        if (file.size > 200e6) throw new Error('video over 200 MB');
+        a.kind = 'video';
+        a.mime = videoMime(file.name, file.type);
+        a.size = file.size;
+        shown();
+        const [meta, b64] = await Promise.all([
+          extractVideoFrames(file).catch(() => ({ frames: [] })),
+          file.size <= VIDEO_INLINE_MAX_BYTES ? fileToBase64(file) : Promise.resolve(''),
+        ]);
+        if (meta.duration > 0) a.duration = meta.duration;
+        if (meta.width > 0) a.width = meta.width;
+        if (meta.height > 0) a.height = meta.height;
+        if (meta.frames?.length) a.frames = meta.frames;
+        if (b64) a.data = b64;
       } else if (file.type.startsWith('audio/') || AUDIO_EXT.test(file.name)) {
         if (file.size > 25e6) throw new Error('audio over 25 MB');
         a.kind = 'audio';
@@ -7925,6 +8284,12 @@ function inAddedFolder(s, p) {
 function attachmentWarning(a, model) {
   if (!model || a.loading) return '';
   if (a.kind === 'image') return hasCap(model, 'vision') ? '' : 'This model does not support images';
+  if (a.kind === 'video') {
+    const wire = PROVIDER_MAP[model?.provider]?.wire || '';
+    if (supportsNativeVideo(model, wire) && a.data && videoByteSize(a) <= VIDEO_INLINE_MAX_BYTES) return '';
+    if (hasCap(model, 'vision')) return '';
+    return a.frames?.length ? 'This model does not support images' : '';
+  }
   if (a.kind === 'text') {
     const tokens = Math.ceil((a.text || '').length / 3.5); // rough: a token is 3 to 4 characters
     const limit = contextLimit(model);
@@ -7943,27 +8308,71 @@ function visionChipNote(a) {
 function renderAttachments() {
   const model = activeModel();
   $('#attachments').innerHTML = state.attachments.map((a) => {
-    const warn = attachmentWarning(a, model); const blind = warn && a.kind === 'image';
+    const warn = attachmentWarning(a, model); const blind = warn && (a.kind === 'image' || a.kind === 'video');
     return `<div class="attach-chip ${a.loading ? 'loading' : ''}${warn ? (blind && visionOn(a, state.current) ? ' warn seen' : ' warn') : ''}" data-id="${a.id}"${warn && !blind ? ` title="${esc(warn)}"` : ''}>`
     + (blind ? visionChipNote(a) : warn ? `<div class="attach-warn">${esc(warn)}</div>` : '') + `<div class="attach-row">` + attachChipInner(a) + '</div></div>'; }).join('');
   keepDraft(); // whatever added or removed an attachment, the chat's draft follows
 }
 function attachChipInner(a) {
-  const info = a.loading ? ' (reading…)' : a.kind === 'text' ? ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : '';
+  const info = a.loading ? ' (reading…)' : a.kind === 'text' ? ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : '';
   return `
-    ${a.kind === 'image' ? `<img src="data:${esc(a.mime)};base64,${a.data}" alt="">` : ic(a.kind === 'folder' ? 'folder' : 'file')}
+    ${a.kind === 'image' ? `<img src="data:${esc(a.mime)};base64,${a.data}" alt="">` : ic(a.kind === 'folder' ? 'folder' : a.kind === 'video' ? 'film' : 'file')}
     <span title="${esc(a.path || a.name)}" data-keep="title"><span class="notranslate">${esc(a.name)}</span>${info}</span>
     <button class="icon-btn" data-remove="${a.id}" title="Remove">${ic('x')}</button>`;
 }
 
 // ------------------------------------------------------------------ import / export
+// ```mermaid sources in a message. The offline HTML export draws them in the page first and posts the SVGs, so the
+// file holds pictures and never needs mermaid itself. (Only backtick fences: that is what the exporter reads.)
+function mermaidFences(text) {
+  const out = [];
+  const re = /^[ \t]*```[ \t]*mermaid\b[^\n]*\r?\n([\s\S]*?)^[ \t]*```[ \t]*$/gm;
+  let m;
+  while ((m = re.exec(String(text || '')))) { const src = m[1].trim(); if (src) out.push(src); }
+  return out;
+}
+async function diagramSvgsForExport(ids) {
+  const chats = [];
+  const wanted = ids?.length ? ids : (state.sessions || []).map((s) => s.id);
+  for (let i = 0; i < wanted.length; i += 6) {
+    const batch = wanted.slice(i, i + 6).map(async (id) => {
+      const live = state.loaded.get(id);
+      if (live?.messages) return live;
+      try { return fromTree(await api(`/api/sessions/${encodeURIComponent(id)}`)); } catch { return null; }
+    });
+    chats.push(...(await Promise.all(batch)).filter(Boolean));
+  }
+  const sources = [...new Set(chats.flatMap((s) => (s.messages || [])
+    .filter((m) => !m.hidden && (m.role === 'user' || m.role === 'assistant'))
+    .flatMap((m) => mermaidFences(m.content))))];
+  if (!sources.length) return null;
+  let svgs = {};
+  try { svgs = window.diagramSvgs?.(sources) || {}; } catch { svgs = {}; }
+  const missing = sources.filter((src) => !svgs[src]);
+  if (missing.length) {
+    try { Object.assign(svgs, (await window.drawDiagramSources?.(missing, 8000)) || {}); } catch { /* best effort */ }
+  }
+  return Object.keys(svgs).length ? svgs : null;
+}
 async function exportSessions(ids, withSettings, { format = 'json', sanitize = false } = {}) {
   const q = new URLSearchParams();
   if (ids?.length) q.set('ids', ids.join(','));
   if (withSettings && format === 'json') q.set('settings', '1');
   if (format !== 'json') q.set('format', format);
   if (sanitize) q.set('sanitize', '1');
-  const res = await fetch(`/api/export?${q}`, { headers: { 'x-comedy': '1' } });
+  // An HTML export carries the diagrams the app has already drawn. A GET cannot hold that much, so it is a POST with
+  // the same parameters as the query; every other format keeps the plain GET.
+  let res;
+  if (format === 'html') {
+    const diagrams = await diagramSvgsForExport(ids);
+    res = await fetch('/api/export', {
+      method: 'POST',
+      headers: { 'x-comedy': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ ids: ids || [], settings: !!withSettings, format, sanitize, diagrams }),
+    });
+  } else {
+    res = await fetch(`/api/export?${q}`, { headers: { 'x-comedy': '1' } });
+  }
   if (!res.ok) { toast('Export failed', true); return; }
   const name = (res.headers.get('content-disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'comedy-harness-export.json';
   const blob = await res.blob();
@@ -8083,7 +8492,7 @@ function formDialog(title, fields, okText = 'Save') {
 
 // Settings each tab's "Reset to defaults" puts back. Saved API keys are kept; "Remove" clears one.
 const RESETTABLE = {
-  general: ['defaultWorkspace', 'instructions', 'autoTitle', 'showConfidence', 'jokes', 'webSearch', 'notify', 'updateCheck'],
+  general: ['defaultWorkspace', 'instructions', 'autoTitle', 'ghostSuggest', 'ghostSuggestLocal', 'showConfidence', 'jokes', 'webSearch', 'notify', 'updateCheck'],
   models: ['providerUrls', 'extraModels', 'ollamaUrl', 'contextLength', 'githubUseCli'],
 };
 let settingsProvider = null; // provider shown in the Models & keys form
@@ -8114,7 +8523,7 @@ function providerFormHtml(st) {
     <div class="field"><label>Extra model IDs <span class="muted">(optional, comma-separated)</span></label><input type="text" id="s-extra" value="${esc((st.extraModels?.[p.id] || []).join(', '))}" placeholder="${p.discover === false || p.keyOptional ? 'e.g. the deployment or model names you use' : 'Only if a model is missing from the list'}"></div>
     <div style="display:flex;gap:8px;align-items:center"><button class="btn primary small" id="s-prov-save">${hint ? `Update ${esc(p.name)}` : `Add ${esc(p.name)}`}</button><span class="muted" id="s-prov-status" style="font-size:12.5px"></span></div>
     <div class="field" style="margin-top:18px"><label>Your providers</label>${rows || '<p class="muted" style="margin:4px 0">None yet. Pick one above and paste its key.</p>'}</div>
-    <div class="aux-actions ms-actions"><button type="button" class="btn small" id="s-ms-local">${ic('cpu')} ${esc(T('Model servers on this PC…'))}</button><button type="button" class="btn small" id="s-ms-cloud">${ic('server')} ${esc(T('Cloud accounts…'))}</button><button type="button" class="btn small" id="s-ms-signin">${ic('lock')} ${esc(T('Sign in to a provider…'))}</button><button type="button" class="btn small" id="s-ms-prices">${ic('weight')} ${esc(T('Prices & spending…'))}</button></div>
+    <div class="aux-actions ms-actions"><button type="button" class="btn small" id="s-ms-local">${ic('cpu')} ${esc(T('Model servers on this PC…'))}</button><button type="button" class="btn small" id="s-ms-cloud">${ic('server')} ${esc(T('Cloud accounts…'))}</button><button type="button" class="btn small" id="s-ms-signin">${ic('lock')} ${esc(T('Sign in to a provider…'))}</button><button type="button" class="btn small" id="s-ms-prices">${ic('weight')} ${esc(T('Prices & spending…'))}</button><button type="button" class="btn small" id="s-ms-media">${ic('image')} ${esc(T('Picture & video AI…'))}</button></div>
     <div class="field" style="margin-top:18px"><label>Web search keys <span class="muted">(optional)</span></label>
       <div class="field-row"><input type="password" id="s-tavily" placeholder="${st.searchKeyHints?.tavily ? `Tavily: saved (${esc(st.searchKeyHints.tavily)})` : 'Tavily API key'}" autocomplete="off"><input type="password" id="s-brave" placeholder="${st.searchKeyHints?.brave ? `Brave Search: saved (${esc(st.searchKeyHints.brave)})` : 'Brave Search API key'}" autocomplete="off">
         <input type="password" id="s-exa" placeholder="${st.searchKeyHints?.exa ? esc(T('Exa: saved ({0})', st.searchKeyHints.exa)) : esc(T('Exa API key'))}" autocomplete="off"><input type="password" id="s-kagi" placeholder="${st.searchKeyHints?.kagi ? esc(T('Kagi: saved ({0})', st.searchKeyHints.kagi)) : esc(T('Kagi API key (Bot token)'))}" autocomplete="off">
@@ -8501,6 +8910,8 @@ function openSettings(tab = 'general') {
         <div class="help">Added to every chat. <code>AGENTS.md</code>, <code>COMEDY.md</code>, active Project rules and Customizations are loaded automatically.</div></div>
       <label class="check"><input type="checkbox" id="s-web" ${st.webSearch !== false ? 'checked' : ''}> <span>Let the AI search &amp; browse the web when it helps (DuckDuckGo, Wikipedia, Interactive Browser).</span></label>
       <label class="check"><input type="checkbox" id="s-title" ${st.autoTitle ? 'checked' : ''}> <span>Auto-name chats with the model</span></label>
+      <label class="check"><input type="checkbox" id="s-ghost" ${st.ghostSuggest !== false ? 'checked' : ''}> <span>${esc(T('Suggest my next message'))} <span class="muted">${esc(T('Grey text in the empty box after a reply. Tab puts it in the box. One short extra model call.'))}</span></span></label>
+      <label class="check"><input type="checkbox" id="s-ghost-local" ${st.ghostSuggestLocal ? 'checked' : ''}> <span>${esc(T('Also with local models'))} <span class="muted">${esc(T('Off by default: your own computer writes one more short reply after every answer.'))}</span></span></label>
       <label class="check"><input type="checkbox" id="s-conf" ${st.showConfidence !== false ? 'checked' : ''}> <span>Show a confidence estimate under answers from local models</span></label>
       <label class="check"><input type="checkbox" id="s-jokes" ${st.jokes ? 'checked' : ''}> <span>Comedy flavor (taglines and loading jokes). Turn off if you’re having a serious day.</span></label>
       <label class="check"><input type="checkbox" id="s-update-check" ${st.updateCheck !== false ? 'checked' : ''}> <span>${esc(T('Check GitHub for a newer Comedy Harness. The Update button shows only when every check on it passed.'))}</span></label>
@@ -8582,7 +8993,7 @@ function openSettings(tab = 'general') {
       const clearSearch = $('#s-search-clear', el);
       if (clearSearch) clearSearch.onclick = async (e) => { e.preventDefault(); await putSettings({ searchKeys: { tavily: '', brave: '', exa: '', kagi: '', perplexity: '' } }); openSettings('models'); toast('Search keys removed'); };
       // The model sources beside API keys (public/modelsources.js): each dialog comes back here when it closes.
-      for (const [id, open] of [['#s-ms-local', openLocalEnginesModal], ['#s-ms-cloud', openCloudAccountsModal], ['#s-ms-signin', openProviderSignInModal], ['#s-ms-prices', openPricesModal]]) {
+      for (const [id, open] of [['#s-ms-local', openLocalEnginesModal], ['#s-ms-cloud', openCloudAccountsModal], ['#s-ms-signin', openProviderSignInModal], ['#s-ms-prices', openPricesModal], ['#s-ms-media', openMediaGenModal]]) {
         const b = $(id, el); if (b) b.onclick = async () => { await saveSettingsFrom(el, 'models', true); open(modelSourcesCtx()); };
       }
       mountGitHubSettings(el);
@@ -8655,7 +9066,7 @@ async function updateEverything() {
 async function saveSettingsFrom(el, tab, quiet = false) {
   const v = (id) => $(`#${id}`, el);
   const patch = {};
-  if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, updateCheck: v('s-update-check')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
+  if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, updateCheck: v('s-update-check')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
   if (tab === 'obsidian' && v('s-vault').value.trim() !== (state.settings.obsidianVault || '')) { patch.obsidianVault = v('s-vault').value.trim(); vaultCache = { ws: null, at: 0, info: null }; }
   if (tab === 'models') {
     const ollamaUrl = v('s-ollama').value.trim() || 'http://127.0.0.1:11434';
@@ -11507,7 +11918,7 @@ function bindEvents() {
 
   // composer
   const input = $('#input');
-  input.oninput = () => { autosize(); showSlash(); keepDraft(); if (input.value.trim()) preloadModel(); }; // the model loads while you type
+  input.oninput = () => { if (ghost) clearGhost(); autosize(); showSlash(); keepDraft(); if (input.value.trim()) preloadModel(); }; // the model loads while you type
   window.addEventListener('focus', () => preloadModel()); // back to the app after a while: load the model again if Ollama let it go
   input.addEventListener('scroll', () => { const mr = $('#input-mirror'); if (mr) mr.scrollTop = input.scrollTop; });
   // Any code that sets the text (starters, Edit, Esc, mentions…) also resizes the box and recolors links.
@@ -11534,6 +11945,12 @@ function bindEvents() {
     if (open && items.length && e.key === 'Tab') {
       e.preventDefault();
       if (items[i].dataset.mval || items[i].dataset.file) pickMention(items[i]); else { input.value = `${items[i].dataset.cmd} `; hideSlash(); }
+      return;
+    }
+    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && ghost?.text && !input.value && state.current?.id === ghost.id) {
+      e.preventDefault();
+      const text = ghost.text; clearGhost();
+      input.value = text; updateComposer(); keepDraft();
       return;
     }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.isComposing && state.current && isRunning(state.current.id)) { e.preventDefault(); hideSlash(); send({ steer: true }); return; }
@@ -11620,6 +12037,14 @@ function bindEvents() {
   $('#messages').onclick = async (e) => {
     if (await studioClick(e)) return;
     const s = state.current;
+    if (planClick(e, s)) return;
+    if (e.target.closest('[data-art-pane]') && s) { state.auxTab = 'artifacts'; $('#side-panel').classList.remove('hidden'); renderAuxPane(); return; }
+    const pnSend = e.target.closest('[data-plan-notes]');
+    if (pnSend && s) {
+      const notes = s.planNotes?.[pnSend.dataset.planNotes] || [];
+      if (notes.length) { input.value = planNotesMessage(notes); delete s.planNotes[pnSend.dataset.planNotes]; send(); }
+      return;
+    }
     const starter = e.target.closest('.starter');
     if (starter) { input.value = starter.dataset.prompt; autosize(); input.focus(); return; }
     const copyCode = e.target.closest('.copy-code');

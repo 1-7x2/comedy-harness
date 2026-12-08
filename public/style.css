@@ -2018,3 +2018,30 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 /* The warning tag starts with its triangle, so its baseline is the triangle's bottom edge, not its text's: lift it by
    half of (capitals beside it − triangle) instead (2 screen px above and below the capitals, measured). */
 .cust-badge.warn { vertical-align: max(0px, round(calc((var(--lcap) - 8.8px) / 2), var(--dp, 1px))); }
+/* ---- Plan notes (roadmap Step 11): in a plan still waiting for approval, click a heading, bullet, paragraph or code
+   block to note it; "Send my notes" sends them back in one message and the chat stays in Plan mode. */
+.plan-card.pn-on .pn-able { cursor: pointer; border-radius: 4px; }
+.plan-card.pn-on .pn-able:hover { background: var(--hover); }
+.plan-card.pn-on li.pn-able:hover:has(li.pn-able:hover), .plan-card.pn-on .pn-able:hover:has(.pn-notes:hover, .pn-edit:hover) { background: none; }
+.pn-hint { font-size: 12px; margin-top: 8px; }
+.pn-notes { display: flex; flex-direction: column; gap: var(--gap-3); margin: var(--gap-3) 0 var(--gap-6); cursor: default; }
+.pn-note { display: flex; align-items: flex-start; gap: var(--gap-6); padding: 4px 4px 4px 8px; border-left: var(--dp2, 2px) solid var(--accent); border-radius: 0 6.4px 6.4px 0; background: var(--accent-soft); font-size: 13px; line-height: 1.6; color: var(--text); }
+.pn-note > .ic { width: 14.4px; height: 14.4px; margin-top: 3.2px; color: var(--accent-2); flex: none; }
+.pn-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pn-del.icon-btn { flex: none; padding: 3.2px; border-radius: 4.8px; }
+.pn-del.icon-btn .ic { width: 12px; height: 12px; }
+.pn-del.icon-btn:hover { background: var(--hover); color: var(--text); }
+.pn-edit { margin: var(--gap-6) 0; cursor: default; }
+.pn-edit .pn-input { display: block; width: 100%; min-height: 48px; resize: vertical; padding: 8px 12px; border: var(--dp, 1px) solid var(--line-2); border-radius: 11px; background: var(--bg); outline: none; font-size: 13px; }
+.pn-edit .pn-input:focus { border-color: var(--muted); }
+.pn-row { display: flex; gap: var(--gap-6); margin-top: var(--gap-6); }
+/* ---- Inline widgets (create_artifact placement "inline", roadmap Step 29): an artifact right in the chat. The frame
+   is as tall as its page (public/app.js inlineArtHtml, at most 450px); a diagram is drawn straight into the message. */
+.art-inline { margin: 6px 0 10px; }
+.art-inline-head { display: flex; align-items: center; gap: var(--gap-6); margin: 0 0 var(--gap-3); font-size: 12px; color: var(--muted); }
+.art-inline-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.art-inline-head .icon-btn { padding: 4px; border-radius: 6.4px; }
+.art-inline-head .icon-btn .ic { width: 14.4px; height: 14.4px; }
+.art-inline-head .icon-btn:hover { background: var(--hover); color: var(--text); }
+.art-inline iframe { display: block; width: 100%; height: 240px; max-height: 450px; border: var(--dp, 1px) solid var(--line); border-radius: 10px; background: var(--bg); }
+.art-inline-md { border: var(--dp, 1px) solid var(--line); border-radius: 10px; padding: 8px 12px; max-height: 450px; overflow: auto; }

@@ -6,6 +6,7 @@
 //   Prices & spending         the models.dev catalog, spend caps and the prompt cache warmer
 // ctx: { api, esc, T, toast, confirmDialog, openModal, closeModal, getSettings, putSettings, refreshSettings, reloadModels, back, providers }
 import { CLOUD_ACCOUNT_PROVIDERS, CLOUD_ACCOUNT_FIELDS } from '/cloudproviders.js';
+import { MEDIA_GEN_PROVIDERS, MEDIA_GEN_DEFAULTS, normalizeMediaGen, hasMediaGenKey } from '/extra-tools.js';
 
 const ic = (n) => `<svg class="ic sm" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const ctxK = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1024)}k`);
@@ -219,6 +220,44 @@ export async function openProviderSignInModal(ctx, { provider = '' } = {}) {
 }
 
 // ---------------------------------------------------------------- prices & spending
+// Picture & video AI (roadmap Step 23): create_image / create_video may make a picture or a video from a description
+// with the user's own provider key (lib/media/aigen.js). Off by default; offline, or without a key, the studio draws.
+const MEDIA_GEN_NAMES = { off: 'Off', openai: 'OpenAI', gemini: 'Google Gemini', openrouter: 'OpenRouter' };
+const MEDIA_GEN_KINDS = { image: { label: 'Pictures' }, video: { label: 'Videos' } };
+export function openMediaGenModal(ctx) {
+  const { esc, T, toast, openModal, closeModal } = ctx;
+  const st = ctx.getSettings();
+  const cfg = normalizeMediaGen(st.mediaGen);
+  const slot = (kind) => {
+    const c = cfg[kind];
+    const opts = MEDIA_GEN_PROVIDERS[kind].map((p) => `<option value="${p}" ${c.provider === p ? 'selected' : ''} class="${p === 'off' ? '' : 'notranslate'}">${esc(p === 'off' ? T('Off') : `${MEDIA_GEN_NAMES[p]}${kind === 'video' ? (p === 'gemini' ? ' (Veo)' : ' (Sora)') : ''}`)}</option>`).join('');
+    return `<div class="field" style="margin-top:14px"><label>${esc(T(MEDIA_GEN_KINDS[kind].label))}</label>
+      <div class="field-row"><div class="field"><label for="mg-${kind}-p">${esc(T('Provider'))}</label><select id="mg-${kind}-p">${opts}</select></div>
+        <div class="field"><label for="mg-${kind}-m">${esc(T('Model'))}</label><input type="text" id="mg-${kind}-m" class="notranslate" value="${esc(c.model)}" spellcheck="false"></div></div>
+      <div class="help" id="mg-${kind}-note"></div></div>`;
+  };
+  openModal(`<h2>${esc(T('Picture & video AI'))}</h2>
+    <p class="help" style="margin-top:0">${esc(T('Off by default. When it is on and you are online, the AI can make a picture or a video from a description with your own provider key (create_image, create_video). Pictures drawn with SVG, HTML or Three.js keep working offline, without it.'))}</p>
+    ${slot('image')}${slot('video')}
+    <div class="help" style="margin-top:12px">${esc(T('The provider charges for every picture or video. A video can take a few minutes.'))}</div>
+    <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Cancel'))}</button><button class="btn primary" data-x="save">${esc(T('Save'))}</button></div>`, (el) => {
+    const sync = (kind) => {
+      const p = el.querySelector(`#mg-${kind}-p`).value;
+      const m = el.querySelector(`#mg-${kind}-m`);
+      m.disabled = p === 'off';
+      m.placeholder = p === 'off' ? '' : MEDIA_GEN_DEFAULTS[kind]?.[p] || '';
+      el.querySelector(`#mg-${kind}-note`).textContent = p !== 'off' && !hasMediaGenKey(st, p) ? T('No key saved for {0} yet: add one under Your providers.', MEDIA_GEN_NAMES[p]) : '';
+    };
+    for (const kind of ['image', 'video']) { el.querySelector(`#mg-${kind}-p`).onchange = () => sync(kind); sync(kind); }
+    el.querySelector('[data-x=close]').onclick = () => { closeModal(); ctx.back?.(); };
+    el.querySelector('[data-x=save]').onclick = async () => {
+      const read = (kind) => ({ provider: el.querySelector(`#mg-${kind}-p`).value, model: el.querySelector(`#mg-${kind}-m`).value.trim() });
+      await ctx.putSettings({ mediaGen: normalizeMediaGen({ image: read('image'), video: read('video') }) });
+      closeModal(); ctx.back?.(); toast(T('Saved'));
+    };
+  });
+}
+
 export async function openPricesModal(ctx) {
   const { api, esc, T, toast, openModal, closeModal } = ctx;
   const st = ctx.getSettings();
@@ -234,6 +273,7 @@ export async function openPricesModal(ctx) {
         <div class="field"><label for="pr-warn">${esc(T('Warn at (%)'))}</label><input type="number" id="pr-warn" min="10" max="100" step="5" value="${Math.round((st.spendWarnAt || 0.8) * 100)}"></div></div>
       <div class="help">${esc(T('Pauses the agent before the next model call when a cap is reached. Costs use the provider’s reported cost, or the prices above. Local models are free unless priced.'))}</div></div>
     <label class="check" style="margin-top:12px"><input type="checkbox" id="pr-warm" ${st.cacheWarmer ? 'checked' : ''}> <span><b>${esc(T('Prompt cache warmer'))}</b> ${esc(T('Send a tiny keepalive before the provider’s prompt cache expires, only when it saves money. On by default.'))}</span></label>
+    <label class="check"><input type="checkbox" id="pr-gcache" ${st.geminiExplicitCache !== false ? 'checked' : ''}> <span><b>${esc(T('Gemini context cache'))}</b> ${esc(T('Keep the long start of a chat that does not change on Google’s servers for a few minutes, so the next requests cost less. Only when it saves money. On by default.'))}</span></label>
     <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Cancel'))}</button><button class="btn primary" data-x="save">${esc(T('Save'))}</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = () => { closeModal(); ctx.back?.(); };
     el.querySelector('#pr-refresh').onclick = async (e) => {
@@ -245,7 +285,7 @@ export async function openPricesModal(ctx) {
     };
     el.querySelector('[data-x=save]').onclick = async () => {
       const num = (id) => Math.max(0, Number(el.querySelector(id).value) || 0);
-      await ctx.putSettings({ modelsCatalogSync: el.querySelector('#pr-sync').checked, spendCapChat: num('#pr-chat'), spendCapDaily: num('#pr-day'), spendWarnAt: Math.min(1, Math.max(0.1, num('#pr-warn') / 100 || 0.8)), cacheWarmer: el.querySelector('#pr-warm').checked });
+      await ctx.putSettings({ modelsCatalogSync: el.querySelector('#pr-sync').checked, spendCapChat: num('#pr-chat'), spendCapDaily: num('#pr-day'), spendWarnAt: Math.min(1, Math.max(0.1, num('#pr-warn') / 100 || 0.8)), cacheWarmer: el.querySelector('#pr-warm').checked, geminiExplicitCache: el.querySelector('#pr-gcache').checked });
       await ctx.reloadModels();
       closeModal(); ctx.back?.(); toast(T('Saved'));
     };
