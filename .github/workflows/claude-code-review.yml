@@ -120,8 +120,7 @@ jobs:
           # Blocked commands are a warning, not a failure: the review agents sometimes try extra
           # checks of their own (like node -e), which stay blocked on purpose. If a block kept
           # the review from reading the PR, its comment or last message says so.
-          denied=$(jq -r '[.[] | select(.type == "result") | .permission_denials[]? | "\(.tool_name) \(.tool_input.command // "" | .[0:300])"] | unique | join("; ")' "$LOG" | tr '
-' '  ')
+          denied=$(jq -r '[.[] | select(.type == "result") | .permission_denials[]? | "\(.tool_name) \(.tool_input.command // "" | .[0:300])"] | unique | join("; ")' "$LOG" | tr '\r\n' '  ')
           if [ -n "$denied" ]; then
             echo "::warning::The review was blocked from using: $denied. If it needs one of these to read the PR, add it to --allowedTools in this file."
             { echo "### Blocked commands"; echo; echo "$denied"; echo; } >> "$GITHUB_STEP_SUMMARY"
