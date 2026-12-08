@@ -52,7 +52,7 @@ import { NEEDS_INTERNET, WORKS_OFFLINE } from '/offline.js';
 import { mountDownloads } from '/downloads.js';
 import { createNetRetry, waitForNet, resumeMessages, joinResumed } from '/netretry.js';
 import { steerNote, hasSteer, parseDelivery } from '/steering.js';
-import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
+import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval, mediaGenCaps, applyMediaGenDef, normalizeMediaGen } from '/extra-tools.js';
 import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
 import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort } from '/context.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
@@ -365,7 +365,7 @@ function renderInputMirror() {
 
 // ------------------------------------------------------------------ state
 const state = {
-  info: {}, settings: {}, sessions: [], current: null,
+  info: {}, settings: { mediaGen: normalizeMediaGen() }, sessions: [], current: null,
   models: { ollama: [], cloud: [], engines: [], ollamaOk: false, errors: {} },
   loaded: new Map(),     // id -> full session object
   running: new Map(),    // id -> { ac, pending: Map(toolCallId -> resolve) }
@@ -2774,7 +2774,7 @@ function toolResult(s, tc) { return s.messages.find((x) => x.role === 'tool' && 
 
 function argPreview(tc) {
   const a = tc.args || {};
-  return a.command || a.command_args || a.dice || a.expression || a.deck?.title || a.document?.title || a.workbook?.title || a.image || a.path || a.title || a.name || a.pattern || a.query || a.url || a.action || a.question || a.text || (a._raw ? String(a._raw).slice(0, 80) : '') || '';
+  return a.command || a.command_args || a.dice || a.expression || a.deck?.title || a.document?.title || a.workbook?.title || a.image || a.path || a.title || a.name || a.prompt || a.pattern || a.query || a.url || a.action || a.question || a.text || (a._raw ? String(a._raw).slice(0, 80) : '') || '';
 }
 
 // The tool calls a run_code script made (server.js run_code, meta.nestedCalls): one line each, under its card.
@@ -3613,6 +3613,9 @@ const mcpServersOf = (s) => mcpByWs.get(wsKey(s.workspace))?.servers || [];
 // The servers with tools, for the notes: { name, tools, prefix }.
 const mcpSummary = (s) => mcpServersOf(s).filter((x) => (x.toolDefs || []).length).map((x) => ({ name: x.name, tools: x.toolDefs.length, prefix: `mcp_${x.slug}_*` }));
 const webOn = () => state.settings.webSearch !== false && effectivePerm(state.current).internetAccess !== 'off';
+const mediaGenOnline = (s = state.current) => navigator.onLine !== false && netState.online !== false && effectivePerm(s).internetAccess !== 'off';
+const mediaGenCapsFor = (s = state.current) => mediaGenCaps(state.settings, { online: mediaGenOnline(s) });
+const toolDefFor = (s, name) => applyMediaGenDef(name, TOOL_DEFS[name], mediaGenCapsFor(s));
 const WEB_TOOLS = ['web_search', 'web_fetch', 'web_interact'];
 // Plain conversation on a local model ("tell me a joke", "what does lowkey mean") does not need 30 tool descriptions
 // in front of it: that is thousands of tokens the PC has to read before the first word comes out. Anything that
@@ -3676,7 +3679,7 @@ function loadedHere(s, model, n) {
 // slotted into its middle made the model (and a provider's prompt cache) read everything after it again.
 function toolsFor(s, model, skip, light, notes) {
   const all = toolCatalog(s, model, skip, light, notes);
-  const def = (name) => ({ type: 'function', function: { name, ...TOOL_DEFS[name] } });
+  const def = (name) => ({ type: 'function', function: { name, ...toolDefFor(s, name) } });
   const lazy = s.mode !== 'chat' && !light && all.includes('find_tool');
   if (!lazy) return all.map(def);
   const extra = (s.activeTools || []).filter((n) => all.includes(n));
@@ -3687,7 +3690,7 @@ function toolsFor(s, model, skip, light, notes) {
 function laterTools(s, model, skip, light, notes) {
   const all = toolCatalog(s, model, skip, light, notes);
   if (s.mode === 'chat' || light || !all.includes('find_tool')) return [];
-  return all.filter((n) => !loadedHere(s, model, n)).map((name) => ({ type: 'function', function: { name, ...TOOL_DEFS[name] } }));
+  return all.filter((n) => !loadedHere(s, model, n)).map((name) => ({ type: 'function', function: { name, ...toolDefFor(s, name) } }));
 }
 // The tools a chat's turn has called so far (runToolCall): never dropped from the loaded extras in that turn.
 const turnUsed = new WeakMap();
@@ -3782,7 +3785,7 @@ function findTool(s, query, run) {
     const stem = (w) => (w.length > 4 ? w.replace(/(ings?|ed|es|s)$/, '') : w);
     const ql = q.toLowerCase();
     picks = all.map((n) => {
-      const text = `${TOOL_HINTS[n] || ''} ${TOOL_DEFS[n]?.description || ''}`.toLowerCase();
+      const text = `${TOOL_HINTS[n] || ''} ${toolDefFor(s, n)?.description || ''}`.toLowerCase();
       const textStems = new Set(text.split(/[^a-z0-9]+/).filter((w) => w.length > 2).map(stem));
       const server = String(MCP_INFO.get(n)?.server || '').toLowerCase();
       let score = (aliasHits.get(n) || 0) + (server.length > 2 && ql.includes(server) ? 3 : 0);
@@ -3800,8 +3803,8 @@ function findTool(s, query, run) {
     return { ok: false, output: `No tool matches "${q}".${elsewhere.length ? ` ${elsewhere.join(', ')} ${elsewhere.length === 1 ? 'is' : 'are'} not available in ${s.mode} mode.` : ''} Tools you can load: ${catalogLine(later) || '(none: everything is loaded)'}.` };
   }
   activateTools(s, picks.filter((n) => !loaded.has(n)));
-  const params = (n) => Object.entries(TOOL_DEFS[n]?.parameters?.properties || {}).map(([k, v]) => `${k}${(TOOL_DEFS[n].parameters.required || []).includes(k) ? '' : '?'}: ${v.type || 'any'}${v.enum ? ` (${v.enum.join('|')})` : ''}`).join(', ');
-  return { ok: true, output: `${picks.map((n) => `${n}${loaded.has(n) ? ' (already loaded)' : ' (loaded now)'}: ${TOOL_DEFS[n]?.description || ''}\n  Call it with: ${n}({${params(n)}})`).join('\n\n')}${elsewhere.length ? `\n\n(${elsewhere.join(', ')}: not available in ${s.mode} mode.)` : ''}` };
+  const params = (n) => { const td = toolDefFor(s, n); return Object.entries(td?.parameters?.properties || {}).map(([k, v]) => `${k}${(td.parameters.required || []).includes(k) ? '' : '?'}: ${v.type || 'any'}${v.enum ? ` (${v.enum.join('|')})` : ''}`).join(', '); };
+  return { ok: true, output: `${picks.map((n) => `${n}${loaded.has(n) ? ' (already loaded)' : ' (loaded now)'}: ${toolDefFor(s, n)?.description || ''}\n  Call it with: ${n}({${params(n)}})`).join('\n\n')}${elsewhere.length ? `\n\n(${elsewhere.join(', ')}: not available in ${s.mode} mode.)` : ''}` };
 }
 
 // ------------------------------------------------------------------ automatic web search (models without tools)
@@ -5719,7 +5722,7 @@ function listSessionLoops(chatId = '') {
 }
 async function executeToolInner(s, tc, run, asst) {
   const a = tc.args || {};
-  if (a._raw !== undefined) return { ok: false, output: `Invalid call: the arguments were not valid JSON. Expected: ${signature({ name: tc.name, ...TOOL_DEFS[tc.name] })}` };
+  if (a._raw !== undefined) return { ok: false, output: `Invalid call: the arguments were not valid JSON. Expected: ${signature({ name: tc.name, ...toolDefFor(s, tc.name) })}` };
   if (tc.name === 'todo_write') {
     const before = new Map((s.todos || []).map((t) => [t.content, t.status]));
     s.todos = (Array.isArray(a.todos) ? a.todos : []).map((t) => ({ content: String(t.content || ''), status: ['pending', 'in_progress', 'completed'].includes(t.status) ? t.status : 'pending' }));
@@ -5916,7 +5919,7 @@ async function executeToolInner(s, tc, run, asst) {
   }
   scheduleUpdate(s, asst);
   // A command's output shows in its card while it runs (the last few thousand characters).
-  const live = ['run_command', 'manage_mcp'].includes(tc.name) ? (t) => { tc.live = `${tc.live || ''}${t}`.slice(-3000); scheduleUpdate(s, asst); } : null; // (manage_mcp: its sign-in link)
+  const live = ['run_command', 'manage_mcp', 'create_video'].includes(tc.name) ? (t) => { tc.live = `${tc.live || ''}${t}`.slice(-3000); scheduleUpdate(s, asst); } : null; // (manage_mcp: its sign-in link; create_video: progress)
   // run_code: each tool call its script makes, listed under its card as it starts and ends (kept with the chat).
   const nestedLive = tc.name === 'run_code' ? (call) => { const list = (tc.nested ||= []); const i = list.findIndex((x) => x.id === call.id); if (i >= 0) list[i] = call; else if (list.length < 200) list.push(call); scheduleUpdate(s, asst); } : null;
   if (nestedLive) tc.nested = [];
@@ -5925,7 +5928,7 @@ async function executeToolInner(s, tc, run, asst) {
     // The chat's preset and added folders go along: the server holds the Sandbox and the other hard limits whatever
     // was approved here (server.js toolLimits).
     // grants, hook and mode let the server apply the same rules (public/approval.js) as needsApproval did here.
-    const base = { args: a, workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), toolCallId: tc.id };
+    const base = { args: a, workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), toolCallId: tc.id, online: mediaGenOnline(s) };
     let res = await toolPost(tc.name, { ...base, approval }, run.ac.signal, live, nestedLive);
     if (res.needsConfirmation && !approval) { // the server wants an OK the page did not ask for (a download, a rule, the allowlist)
       if (permOf(s) === 'dontask') return { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` };

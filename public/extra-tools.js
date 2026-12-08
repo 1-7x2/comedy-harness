@@ -669,3 +669,106 @@ export function parseLoopInterval(spec = '5m') {
   if (!total) return null;
   return Math.min(Math.max(Math.round(total), 15000), 24 * 3600 * 1000);
 }
+
+// ---- Optional AI image/video generation settings & dynamic schema augmentation (lib/media/aigen.js)
+// Off by default: when nothing is configured, offline, or the provider has no key, create_image and create_video keep
+// their exact offline studio schemas and descriptions byte-for-byte.
+export const MEDIA_GEN_PROVIDERS = {
+  image: ['off', 'openai', 'gemini', 'openrouter'],
+  video: ['off', 'gemini', 'openai'],
+};
+export const MEDIA_GEN_DEFAULTS = {
+  image: {
+    openai: 'gpt-image-1',
+    gemini: 'gemini-2.5-flash-image',
+    openrouter: 'google/gemini-2.5-flash-image',
+  },
+  video: {
+    gemini: 'veo-3.0-generate-001',
+    openai: 'sora-2',
+  },
+};
+// Maps mediaGen provider names to the existing sealed key slot in settings.apiKeys / settings.oauthTokens.
+export const MEDIA_GEN_KEY_ID = {
+  openai: 'openai',
+  gemini: 'google',
+  openrouter: 'openrouter',
+};
+export const DEFAULT_MEDIA_GEN = {
+  image: { provider: 'off', model: '' },
+  video: { provider: 'off', model: '' },
+};
+
+function normMediaGenSlot(kind, entry) {
+  const allowed = MEDIA_GEN_PROVIDERS[kind] || ['off'];
+  let prov = String(entry?.provider ?? 'off').trim().toLowerCase();
+  if (prov === 'google') prov = 'gemini';
+  if (!allowed.includes(prov)) prov = 'off';
+  const model = String(entry?.model ?? '').trim().slice(0, 120);
+  return { provider: prov, model };
+}
+
+export function normalizeMediaGen(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    image: normMediaGenSlot('image', src.image),
+    video: normMediaGenSlot('video', src.video),
+  };
+}
+
+export function resolveMediaGenModel(kind, provider, model = '') {
+  const m = String(model || '').trim();
+  return m || MEDIA_GEN_DEFAULTS[kind]?.[provider] || '';
+}
+
+// Works with both server settings (apiKeys / oauthTokens) and public page settings (keys / oauthStatus) without ever
+// sending raw API keys to the page.
+export function hasMediaGenKey(settings, provider) {
+  const keyId = MEDIA_GEN_KEY_ID[provider];
+  if (!keyId || !settings || typeof settings !== 'object') return false;
+  return !!(
+    settings.apiKeys?.[keyId]
+    || settings.oauthTokens?.[keyId]?.access_token
+    || settings.keys?.[keyId]
+    || settings.oauthStatus?.[keyId]?.signedIn
+  );
+}
+
+export function mediaGenCaps(settings, { online = true } = {}) {
+  if (!online) return { image: false, video: false };
+  const cfg = normalizeMediaGen(settings?.mediaGen);
+  return {
+    image: cfg.image.provider !== 'off' && hasMediaGenKey(settings, cfg.image.provider),
+    video: cfg.video.provider !== 'off' && hasMediaGenKey(settings, cfg.video.provider),
+  };
+}
+
+const MEDIA_GEN_AUG = new WeakMap();
+export function applyMediaGenDef(name, def, caps) {
+  if (!def || !caps) return def;
+  const on = (name === 'create_image' && caps.image) || (name === 'create_video' && caps.video);
+  if (!on) return def;
+  let cached = MEDIA_GEN_AUG.get(def);
+  if (!cached) {
+    const isImg = name === 'create_image';
+    const note = isImg
+      ? " Or pass prompt (without svg or html) to generate the picture with the user's configured AI image generator; svg and html still work offline."
+      : " Or pass prompt (without code or html; optional duration) to generate the video with the user's configured AI video generator; code and html still work offline.";
+    const promptProp = isImg
+      ? { type: 'string', description: 'Natural-language description for the configured AI image generator (omit svg and html).' }
+      : { type: 'string', description: 'Natural-language description for the configured AI video generator (omit code and html; optional duration).' };
+    cached = {
+      ...def,
+      description: `${def.description}${note}`,
+      parameters: {
+        ...def.parameters,
+        properties: {
+          prompt: promptProp,
+          ...(def.parameters?.properties || {}),
+        },
+      },
+    };
+    MEDIA_GEN_AUG.set(def, cached);
+  }
+  return cached;
+}
