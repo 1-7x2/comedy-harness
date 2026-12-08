@@ -380,6 +380,39 @@ test('PowerPoint tags do not overlap KPI numbers, and all dark themes use consis
   for (const trend of ['▲ 42% YoY', '▲ 0.03%', '▼ 43%', '▲ 8 pts']) {
     assert.ok(statsXml.includes(trend), `stats slide renders trend chip "${trend}"`);
   }
+  const statShapes = [...statsXml.matchAll(/<p:sp>([\s\S]*?)<\/p:sp>/g)].map((m) => {
+    const off = m[1].match(/<a:off x="(\d+)" y="(\d+)"\/>/);
+    const sz = m[1].match(/sz="(\d+)"/);
+    const text = [...m[1].matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((t) => t[1]).join('');
+    return { y: Number(off?.[2] || 0), pt: Number(sz?.[1] || 0) / 100, text };
+  });
+  const valSizes = new Set(['$14.8M', '99.98%', '31 ms', '124%'].map((v) => statShapes.find((s) => s.text === v)?.pt));
+  const valYs = new Set(['$14.8M', '99.98%', '31 ms', '124%'].map((v) => statShapes.find((s) => s.text === v)?.y));
+  const labSizes = new Set(['ARR', 'Uptime', 'Latency', 'NRR'].map((v) => statShapes.find((s) => s.text === v)?.pt));
+  assert.equal(valSizes.size, 1, 'all sibling stats numbers use one uniform font size');
+  assert.equal(valYs.size, 1, 'all sibling stats numbers align on the same horizontal row');
+  assert.equal(labSizes.size, 1, 'all sibling stats labels use one uniform font size');
+
+  const gridDeck = buildPptx({
+    title: 'Stats Grid Check',
+    theme: 'comedy_noir',
+    slides: [{
+      layout: 'stats',
+      title: 'Six Metrics',
+      stats: [
+        { value: '1.2B', label: 'Events', desc: 'Zero data loss', trend: '+65%' },
+        { value: '18', label: 'PoPs', desc: 'Four continents', trend: '+6 new' },
+        { value: '4.2s', label: 'DB Fork', desc: 'Copy-on-write time', trend: '-78%' },
+        { value: '94%', label: 'Cache Hit', desc: 'Shared base pages', trend: '+5%' },
+        { value: '14,400', label: 'Signups', desc: 'Organic growth', trend: '+29%' },
+        { value: '4.92', label: 'CSAT', desc: 'Across 840 tickets', trend: '+0.14' },
+      ],
+    }],
+  });
+  const gridXml = read(unpack(gridDeck.buffer), 'ppt/slides/slide2.xml');
+  for (const text of ['Zero data loss', 'Across 840 tickets', '▲ 65%', '▲ 29%']) {
+    assert.ok(gridXml.includes(text), `2x3 stats grid keeps both description and trend ("${text}")`);
+  }
 
   // 3. Bullet card layouts (two_column, comparison, pros_cons, before_after) keep generous bottom padding and uniform sibling font size.
   const wrapped = [
