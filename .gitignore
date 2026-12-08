@@ -16,3 +16,4 @@ desktop.ini
 # Python bytecode (sdk/python)
 __pycache__/
 *.pyc
+scripts/pixel-audit/state-*.png

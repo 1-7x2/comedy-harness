@@ -1513,7 +1513,7 @@ html.desktop .tip { -webkit-app-region: no-drag; }
 #keys-modal .key-row:hover { background: var(--hover); }
 #keys-modal .key-label { flex: 1; min-width: 0; line-height: normal; }
 #keys-modal .key-reset { width: 28px; height: 28px; padding: 0; justify-content: center; flex: none; visibility: hidden; }
-#keys-modal .key-reset > .ic { width: 15.2px; height: 15.2px; display: block; position: relative; top: calc(-1 * var(--dp, 0.8px)); } /* the undo drawing sits one row low in its viewBox */
+#keys-modal .key-reset > .ic { width: 15.2px; height: 15.2px; display: block; } /* the undo symbol's viewBox now centres its drawing (index.html) */
 #keys-modal .key-row.changed .key-reset { visibility: visible; }
 #keys-modal .key-cap { flex: none; min-width: 156px; height: 28px; display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px;
   padding: 0 4.8px; background: none; border: 1px solid transparent; border-radius: 7px; color: var(--text); cursor: pointer; line-height: normal; }
