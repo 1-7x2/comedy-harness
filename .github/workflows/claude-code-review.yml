@@ -76,9 +76,17 @@ jobs:
       - name: Run Claude Code Review
         id: claude-review
         uses: anthropics/claude-code-action@v1
+        # The review starts helper agents. Claude Code would run them in the background and end
+        # its turn ("the eligibility check is still running"), and the action stops at the end
+        # of that first turn, so the review never got past its first step. These keep every
+        # agent in the foreground, so the turn only ends when the review is done.
+        env:
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
+          CLAUDE_CODE_FORK_SUBAGENT: '0'
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           allowed_bots: 'claude'
+          settings: '{"env": {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1", "CLAUDE_CODE_FORK_SUBAGENT": "0"}}'
           plugin_marketplaces: 'https://github.com/anthropics/claude-code.git'
           plugins: 'code-review@claude-code-plugins'
           prompt: '/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}'
