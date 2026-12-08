@@ -9,7 +9,23 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { createNetProxy, createNetProxyPool, isHostAllowed, proxyEnv, NETPROXY_LIMITATION_NOTE } from '../../lib/netproxy.js';
-import { prepareFolder, revokeFolder, cleanupSandboxGrants, listGrants, SANDBOX_USER, wrapCommand } from '../../lib/sandbox.js';
+import {
+  prepareFolder,
+  revokeFolder,
+  cleanupSandboxGrants,
+  listGrants,
+  verifyFolderAclClean,
+  icaclsPrincipal,
+  parseFirewallRuleString,
+  sandboxStatus,
+  SANDBOX_USER,
+  SANDBOX_NET_USER,
+  SANDBOX_FW_RULE,
+  SANDBOX_CRED_ENV,
+  SANDBOX_SCRIPTS,
+  wrapCommand,
+} from '../../lib/sandbox.js';
+import { runDoctor } from '../../lib/desktoptools.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-netproxy-sandbox-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -189,7 +205,72 @@ test('sandbox ACL grant tracking & cleanup (mocked icacls — never touches real
   assert.deepEqual(legacyClean.cleaned, [path.resolve(projA)]);
   assert.equal(fs.existsSync(path.join(dataDir, 'sandbox', 'granted.json')), false);
 
-  // wrapCommand passes optional proxy env through stdin payload on Windows without running real icacls
+  // Legacy v1 grants.json entries (no principal field) default to SANDBOX_USER and clean up cleanly
+  calls.length = 0;
+  fs.mkdirSync(path.join(dataDir, 'sandbox'), { recursive: true });
+  fs.writeFileSync(path.join(dataDir, 'sandbox', 'grants.json'), JSON.stringify({
+    version: 1,
+    grants: [{ root: projA, deniedFiles: [path.join(projA, '.env')], pid: 0, grantedAt: 1, lastUsedAt: 1 }],
+  }));
+  const migrated = listGrants(dataDir);
+  assert.equal(migrated.length, 1);
+  assert.equal(migrated[0].principal, SANDBOX_USER);
+  const v1Clean = cleanupSandboxGrants(dataDir, { exec: mockExec, onlyDead: true, currentPid: 33333, platform: 'win32' });
+  assert.deepEqual(v1Clean.cleaned, [path.resolve(projA)]);
+  assert.ok(calls.some((c) => c[0] === 'icacls' && c[1] === path.resolve(projA, '.env') && c[2] === '/remove' && c[3] === SANDBOX_USER));
+  assert.ok(calls.some((c) => c[0] === 'icacls' && c[1] === path.resolve(projA) && c[2] === '/remove' && c[3] === SANDBOX_USER));
+
+  // Multiple principals on the same folder (e.g. ComedySandbox, ComedySandboxNet, and SID S-1-15-2-...) are tracked & cleaned independently
+  calls.length = 0;
+  const sidPrinc = 'S-1-15-2-111-222-333-444';
+  assert.equal(icaclsPrincipal(sidPrinc), `*${sidPrinc}`);
+  assert.equal(icaclsPrincipal(`*${sidPrinc}`), `*${sidPrinc}`);
+  assert.equal(icaclsPrincipal(SANDBOX_NET_USER), SANDBOX_NET_USER);
+
+  prepareFolder(dataDir, projA, undefined, { exec: mockExec, pid: 44444, principal: SANDBOX_USER });
+  prepareFolder(dataDir, projA, undefined, { exec: mockExec, pid: 44444, principal: SANDBOX_NET_USER });
+  prepareFolder(dataDir, projA, undefined, { exec: mockExec, pid: 44444, principal: sidPrinc });
+  assert.equal(listGrants(dataDir).length, 3);
+  assert.ok(calls.some((c) => c[2] === '/grant' && c[3] === `${SANDBOX_NET_USER}:(OI)(CI)M`));
+  assert.ok(calls.some((c) => c[2] === '/grant' && c[3] === `*${sidPrinc}:(OI)(CI)M`));
+  assert.ok(calls.some((c) => c[2] === '/deny' && c[3] === `*${sidPrinc}:(R,W,D)`));
+
+  // Revoking one principal leaves the other two intact
+  calls.length = 0;
+  const revOne = revokeFolder(dataDir, projA, { exec: mockExec, principal: sidPrinc });
+  assert.equal(revOne.removed, true);
+  assert.deepEqual(revOne.principals, [sidPrinc]);
+  assert.ok(calls.some((c) => c[2] === '/remove' && c[3] === `*${sidPrinc}`));
+  assert.equal(listGrants(dataDir).length, 2);
+
+  // Revoking without principal removes all remaining principals on that folder
+  calls.length = 0;
+  const revAll = revokeFolder(dataDir, projA, { exec: mockExec });
+  assert.equal(revAll.removed, true);
+  assert.equal(revAll.principals.length, 2);
+  assert.ok(calls.some((c) => c[2] === '/remove' && c[3] === SANDBOX_USER));
+  assert.ok(calls.some((c) => c[2] === '/remove' && c[3] === SANDBOX_NET_USER));
+  assert.equal(listGrants(dataDir).length, 0);
+
+  // verifyFolderAclClean catches leftover ComedySandbox, ComedySandboxNet, or S-1-15-2- entries
+  const dirtyCheck = verifyFolderAclClean(projA, {
+    exec: () => `${projA} DESKTOP\\${SANDBOX_USER}:(OI)(CI)(M)\r\nSuccessfully processed 1 files; Failed processing 0 files\r\n`,
+  });
+  assert.equal(dirtyCheck.clean, false);
+  assert.equal(dirtyCheck.findings.length, 1);
+
+  const dirtySidCheck = verifyFolderAclClean(projA, {
+    exec: () => `${projA} S-1-15-2-123-456:(OI)(CI)(M)\r\nSuccessfully processed 1 files; Failed processing 0 files\r\n`,
+  });
+  assert.equal(dirtySidCheck.clean, false);
+
+  const cleanCheck = verifyFolderAclClean(projA, {
+    exec: () => `${projA} NT AUTHORITY\\SYSTEM:(I)(OI)(CI)(F)\r\nDESKTOP\\USER:(I)(OI)(CI)(F)\r\nSuccessfully processed 1 files; Failed processing 0 files\r\n`,
+  });
+  assert.equal(cleanCheck.clean, true);
+  assert.deepEqual(cleanCheck.findings, []);
+
+  // wrapCommand uses native helper args + base64 credential env (never exposes password on argv or steals stdin)
   if (process.platform === 'win32') {
     const wrapped = wrapCommand({
       data: dataDir,
@@ -197,14 +278,157 @@ test('sandbox ACL grant tracking & cleanup (mocked icacls — never touches real
       cwd: projA,
       cmd: 'cmd.exe',
       args: ['/c', 'echo', 'hi'],
-      password: 'dummy',
-      runner: 'runner.ps1',
+      user: SANDBOX_USER,
+      password: 'dummy-secret-password',
+      helper: 'C:\\bin\\comedy-sandbox-test.exe',
       env: { HTTP_PROXY: 'http://127.0.0.1:9999' },
       exec: mockExec,
     });
     assert.equal(wrapped.osSandbox, true);
-    const parsedInput = JSON.parse(wrapped.input.trim());
-    assert.deepEqual(parsedInput.env, { HTTP_PROXY: 'http://127.0.0.1:9999' });
+    assert.equal(wrapped.cmd, 'C:\\bin\\comedy-sandbox-test.exe');
+    assert.equal(wrapped.input, undefined, 'native helper leaves stdin free for the child');
+    assert.ok(!wrapped.args.join(' ').includes('dummy-secret-password'), 'password must never appear in argv');
+    assert.ok(wrapped.args.includes('--env') && wrapped.args.includes('HTTP_PROXY=http://127.0.0.1:9999'));
+    assert.equal(wrapped.env.HTTP_PROXY, 'http://127.0.0.1:9999');
+    const cred = JSON.parse(Buffer.from(wrapped.env[SANDBOX_CRED_ENV], 'base64').toString('utf8'));
+    assert.equal(cred.user, SANDBOX_USER);
+    assert.equal(cred.password, 'dummy-secret-password');
+
+    // .cmd/.bat targets are wrapped with cmd.exe /d /s /c for CreateProcessWithLogonW
+    const batWrapped = wrapCommand({
+      data: dataDir,
+      root: projA,
+      cwd: projA,
+      cmd: 'C:\\proj\\node_modules\\.bin\\prettier.cmd',
+      args: ['--write', 'a.js'],
+      user: SANDBOX_NET_USER,
+      password: 'dummy',
+      helper: 'C:\\bin\\comedy-sandbox-test.exe',
+      exec: mockExec,
+    });
+    const sepIdx = batWrapped.args.indexOf('--');
+    assert.match(batWrapped.args[sepIdx + 1], /cmd\.exe$/i);
+    assert.equal(batWrapped.principal, SANDBOX_NET_USER);
+
+    assert.match(wrapCommand({ data: dataDir, root: projA, cwd: projA, cmd: 'x', args: [], password: 'p', helper: '' }).error, /helper/i);
     cleanupSandboxGrants(dataDir, { exec: mockExec, forceAll: true, platform: 'win32' });
   }
+});
+
+test('sandboxStatus, firewall rule parser, install/uninstall scripts, and doctor row', async () => {
+  // Firewall rule parser
+  const validRule = '    ComedyHarness-Sandbox-BlockOutbound    REG_SZ    v2.33|Action=Block|Active=TRUE|Dir=Out|Profile=Domain|Profile=Private|Profile=Public|LUOwn=S-1-5-21-1-2-3-1003|Name=Comedy|';
+  const parsedOk = parseFirewallRuleString(validRule);
+  assert.equal(parsedOk.installed, true);
+  assert.equal(parsedOk.active, true);
+  assert.equal(parsedOk.owner, 'S-1-5-21-1-2-3-1003');
+
+  assert.equal(parseFirewallRuleString('v2.33|Action=Allow|Active=TRUE|Dir=Out|LUOwn=S-1-5-21-1-2-3-1003|').active, false);
+  assert.equal(parseFirewallRuleString('v2.33|Action=Block|Active=FALSE|Dir=Out|LUOwn=S-1-5-21-1-2-3-1003|').active, false);
+  assert.equal(parseFirewallRuleString('v2.33|Action=Block|Active=TRUE|Dir=In|LUOwn=S-1-5-21-1-2-3-1003|').active, false);
+  assert.equal(parseFirewallRuleString('v2.33|Action=Block|Active=TRUE|Dir=Out|').active, false);
+
+  // Install/uninstall scripts cover both users and the Windows Firewall rule
+  assert.match(SANDBOX_SCRIPTS.install, new RegExp(SANDBOX_USER));
+  assert.match(SANDBOX_SCRIPTS.install, new RegExp(SANDBOX_NET_USER));
+  assert.match(SANDBOX_SCRIPTS.install, new RegExp(SANDBOX_FW_RULE));
+  assert.match(SANDBOX_SCRIPTS.install, /New-NetFirewallRule[\s\S]*-Direction Outbound[\s\S]*-Action Block[\s\S]*-Owner/);
+  assert.match(SANDBOX_SCRIPTS.uninstall, new RegExp(SANDBOX_FW_RULE));
+  assert.match(SANDBOX_SCRIPTS.uninstall, new RegExp(SANDBOX_NET_USER));
+
+  // sandboxStatus states with injected probes (zero real OS calls)
+  const sbDir = path.join(tmp, 'status-data');
+  fs.mkdirSync(path.join(sbDir, 'sandbox'), { recursive: true });
+
+  // 1. Not installed
+  const sNone = sandboxStatus(sbDir, {
+    platform: 'win32',
+    userExists: () => false,
+    hasCsc: () => true,
+    helperBuilt: () => false,
+  });
+  assert.equal(sNone.kind, 'user-helper');
+  assert.equal(sNone.ready, false);
+  assert.equal(sNone.network, false);
+  assert.equal(sNone.needsUpgrade, false);
+
+  // 2. Legacy v1 install (ComedySandbox exists with password, no firewall rule, no ComedySandboxNet)
+  fs.writeFileSync(path.join(sbDir, 'sandbox', 'sandbox.json'), JSON.stringify({ user: SANDBOX_USER, password: 'dpapi:abc' }));
+  const sLegacy = sandboxStatus(sbDir, {
+    platform: 'win32',
+    userExists: (u) => u === SANDBOX_USER,
+    checkFirewallRule: () => ({ installed: false, active: false, owner: '' }),
+    checkFirewallEnabled: () => true,
+    hasCsc: () => true,
+    helperBuilt: () => false,
+  });
+  assert.equal(sLegacy.ready, true);
+  assert.equal(sLegacy.network, false);
+  assert.equal(sLegacy.hasNetUser, false);
+  assert.equal(sLegacy.needsUpgrade, true);
+
+  // 3. Full v2 install (both users + active firewall rule + firewall enabled)
+  fs.writeFileSync(path.join(sbDir, 'sandbox', 'sandbox.json'), JSON.stringify({
+    version: 2,
+    user: SANDBOX_USER,
+    password: 'dpapi:off',
+    sid: 'S-1-5-21-1-2-3-1003',
+    netUser: SANDBOX_NET_USER,
+    netPassword: 'dpapi:on',
+    netSid: 'S-1-5-21-1-2-3-1004',
+    firewallRule: SANDBOX_FW_RULE,
+  }));
+  const sFull = sandboxStatus(sbDir, {
+    platform: 'win32',
+    userExists: (u) => u === SANDBOX_USER || u === SANDBOX_NET_USER,
+    checkFirewallRule: () => ({ installed: true, active: true, owner: 'S-1-5-21-1-2-3-1003' }),
+    checkFirewallEnabled: () => true,
+    hasCsc: () => true,
+    helperBuilt: () => true,
+  });
+  assert.equal(sFull.ready, true);
+  assert.equal(sFull.network, true);
+  assert.equal(sFull.firewallRule, true);
+  assert.equal(sFull.firewallEnabled, true);
+  assert.equal(sFull.hasNetUser, true);
+  assert.equal(sFull.needsUpgrade, false);
+  assert.equal(sFull.helperBuilt, true);
+
+  // 4. Firewall rule exists, but Windows Firewall disabled -> network: false
+  const sFwOff = sandboxStatus(sbDir, {
+    platform: 'win32',
+    userExists: () => true,
+    checkFirewallRule: () => ({ installed: true, active: true, owner: 'S-1-5-21-1-2-3-1003' }),
+    checkFirewallEnabled: () => false,
+    hasCsc: () => true,
+    helperBuilt: () => true,
+  });
+  assert.equal(sFwOff.ready, true);
+  assert.equal(sFwOff.firewallRule, true);
+  assert.equal(sFwOff.firewallEnabled, false);
+  assert.equal(sFwOff.network, false);
+
+  // 5. Missing csc.exe and no built helper -> ready: false
+  const sNoCsc = sandboxStatus(sbDir, {
+    platform: 'win32',
+    userExists: () => true,
+    checkFirewallRule: () => ({ installed: true, active: true, owner: 'S-1-5-21-1-2-3-1003' }),
+    checkFirewallEnabled: () => true,
+    hasCsc: () => false,
+    helperBuilt: () => false,
+  });
+  assert.equal(sNoCsc.ready, false);
+  assert.equal(sNoCsc.helperReady, false);
+
+  // Doctor row reflects ready+network and needsUpgrade accurately
+  const docOk = await runDoctor({ sandboxStatus: sFull, ollamaUrl: 'http://127.0.0.1:1' });
+  const rowOk = docOk.checks.find((c) => c.id === 'sandbox');
+  assert.equal(rowOk.status, 'ok');
+  assert.match(rowOk.detail, /OS firewall network block active/);
+
+  const docUp = await runDoctor({ sandboxStatus: sLegacy, ollamaUrl: 'http://127.0.0.1:1' });
+  const rowUp = docUp.checks.find((c) => c.id === 'sandbox');
+  assert.equal(rowUp.status, 'warn');
+  assert.match(rowUp.detail, /not set up yet/);
+  assert.match(rowUp.fix, /comedy sandbox install/);
 });
