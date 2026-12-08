@@ -6,6 +6,11 @@ name: Claude Code Review
 # nothing: the review agents weren't allowed to read the PR (gh pr view / gh pr diff were
 # blocked), and the action reports success whatever happened.
 #
+# It also turns red when the review ends without leaving any comment on the PR (with
+# --comment it always leaves a summary or inline notes unless it stopped early), and it
+# shows the review's last message in the log and the run summary, so a quick stop says why.
+# Re-running the job with debug logging also shows the review's full output.
+#
 # The review action only gets its sign-in token when this file is identical to the copy on
 # main. On a PR that changes this file the action skips itself, and this check fails once
 # because no review ran. That's expected.
@@ -22,6 +27,8 @@ concurrency:
 
 jobs:
   claude-review:
+    # Drafts aren't reviewed; marking the PR ready starts the review.
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -78,6 +85,8 @@ jobs:
           # The review agents need the same gh commands the code-review command lists, or they can't read the PR.
           claude_args: >-
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr list:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh search:*)"
+          # Everything the review did, only when the job is re-run with debug logging.
+          show_full_output: ${{ runner.debug == '1' }}
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://code.claude.com/docs/en/cli-reference for available options
 
@@ -85,6 +94,9 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           LOG: ${{ steps.claude-review.outputs.execution_file }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           # No log means the action skipped itself (for example on a PR that changes this file).
           if [ -z "$LOG" ] || [ ! -s "$LOG" ]; then
@@ -94,6 +106,21 @@ jobs:
           denied=$(jq -r '[.[] | select(.type == "result") | .permission_denials[]? | "\(.tool_name) \(.tool_input.command // "")"] | unique | join("; ")' "$LOG")
           if [ -n "$denied" ]; then
             echo "::error::The review was blocked from using: $denied. Add them to --allowedTools in this file."
+            exit 1
+          fi
+          # The review's last message, so a quick stop shows its reason. Workflow commands
+          # are turned off around it so its text can't act as one.
+          said=$(jq -r '[.[] | select(.type == "result") | .result // ""] | last // ""' "$LOG" | head -c 3000)
+          { echo "### What the review said"; echo; echo "$said"; } >> "$GITHUB_STEP_SUMMARY"
+          stop="review-$(date +%s%N)"
+          echo "::stop-commands::$stop"
+          echo "What the review said:"; echo "$said"
+          echo "::$stop::"
+          mine='[.[] | select(.user.login == "claude[bot]")] | length'
+          notes=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" --jq "$mine")
+          inline=$(gh api "repos/$REPO/pulls/$PR/comments?per_page=100" --jq "$mine")
+          if [ "$((notes + inline))" -eq 0 ]; then
+            echo "::error::The review ended without leaving any comment on this PR, so it didn't really review it. Its last message is above."
             exit 1
           fi
 
