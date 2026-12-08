@@ -35,7 +35,7 @@ import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RU
 import { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine, mcpLinkNote } from '/lookup.js';
 import { compactTools, schemaProfile } from '/schema.js';
 import { nextRun as nextRunAt, cronProblem } from '/schedule.js';
-import { parseArgs, toAnthropic, toResponses, toOpenAI, toGemini, resolveWire, effortParams, isEffortError, fitThinking, anthropicCache, applyPromptCache, isCacheError, stripCache, createCacheWarmer, buildCacheWarmPayload, AUDIO_EXT, audioFormat, audioMime, buildAttachmentParts } from '/wire.js';
+import { parseArgs, toAnthropic, toResponses, toOpenAI, toGemini, resolveWire, effortParams, isEffortError, fitThinking, anthropicCache, applyPromptCache, isCacheError, stripCache, createCacheWarmer, buildCacheWarmPayload, AUDIO_EXT, audioFormat, audioMime, VIDEO_EXT, VIDEO_INLINE_MAX_BYTES, videoMime, videoFrameTimestamps, fitFrameSize, videoByteSize, supportsNativeVideo, buildAttachmentParts } from '/wire.js';
 import { createGeminiCacheManager, geminiExplicitCacheSpec, isGoogleAiStudioBase, estimateGeminiPrefixTokens, extractGeminiPrefixParts } from '/geminicache.js';
 import { isVirtualModel, virtualModelsFromSettings, routeTurn, createTurnRouter, formatRoutedLabel } from '/lib/router.js';
 import { matchRule, badRuleLines } from '/permrules.js';
@@ -2719,7 +2719,7 @@ function messageInner(s, m) {
   if (m.role === 'user' && m.shell) return shellCardHtml(m.shell);
   if (m.role === 'user') {
     const imgs = (m.attachments || []).filter((a) => a.kind === 'image').map((a) => `<img src="data:${esc(a.mime)};base64,${a.data}" alt="${esc(a.name)}" title="${esc(a.name)}">`).join('');
-    const files = (m.attachments || []).filter((a) => a.kind !== 'image').map((a) => `<span class="file-pill">${ic('file', 'inl')} ${esc(a.name)}</span>`).join('');
+    const files = (m.attachments || []).filter((a) => a.kind !== 'image').map((a) => `<span class="file-pill">${ic(a.kind === 'video' ? 'film' : 'file', 'inl')} ${esc(a.name)}${a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : ''}</span>`).join('');
     return `${imgs || files ? `<div class="attach-thumbs">${imgs}${files}</div>` : ''}
       ${m.content ? `<div class="bubble">${userTextHtml(m.content)}</div>` : ''}
       <div class="meta"><span>${new Date(m.ts).toLocaleTimeString(timeLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
@@ -4395,15 +4395,27 @@ ${CRAFT}`);
 function attachmentText(m, model, recent = true) {
   let text = m.content || '';
   const nativeVision = hasCap(model, 'vision');
+  const wire = PROVIDER_MAP[model?.provider]?.wire || '';
+  const nativeVideoFor = (a) => a.kind === 'video' && supportsNativeVideo(model, wire) && a.data && videoByteSize(a) <= VIDEO_INLINE_MAX_BYTES;
+  const skipParts = new Set();
   for (const a of m.attachments || []) {
     if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${a.text}\n</attachment>`;
     if (a.kind === 'image') {
       if (!nativeVision) text += a.sight ? visionAttachmentText(a, { full: recent, canLook: hasCap(model, 'tools'), native: false }) : noVisionText(a);
       else if (a.sightCompanion || a.sight) text += visionAttachmentText(a, { full: recent, canLook: hasCap(model, 'tools'), native: true });
     }
+    if (a.kind === 'video' && !nativeVision && !nativeVideoFor(a) && a.sight) {
+      skipParts.add(a);
+      const dur = Number(a.duration);
+      const durAttr = Number.isFinite(dur) && dur > 0 ? ` duration="${dur.toFixed(1)}s"` : '';
+      const body = recent
+        ? `[Video “${a.name}” attached; the sound track is not included. This model can’t see images or video, so Comedy Harness’s built-in vision inspected ${a.frames?.length || 'its'} still frame(s):\n${a.sight}\n]`
+        : `[Video “${a.name}” attached earlier; built-in vision summary: ${a.sightSummary || 'see the earlier report'}.]`;
+      text += `\n\n<attachment name="${a.name}" kind="video"${durAttr}>\n${body}\n</attachment>`;
+    }
     if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${a.text || ''}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir and search_files, using full paths.]`;
   }
-  const { textNotes } = buildAttachmentParts(m.attachments || [], model, PROVIDER_MAP[model?.provider]?.wire || '');
+  const { textNotes } = buildAttachmentParts((m.attachments || []).filter((a) => !skipParts.has(a)), model, wire);
   for (const note of textNotes) text += `\n\n${note}`;
   if (recent && m.imageDiff) text += visionDiffText(m.imageDiff, { native: nativeVision });
   if (m.hookNote) text += `\n\n[Note from the user's hooks, for this message:\n${m.hookNote}]`; // (lib/hooks.js: UserPromptSubmit, SessionStart)
@@ -4469,8 +4481,13 @@ function buildMessages(s, model, sys) {
       const msg = { role: 'user', content: text };
       const imgs = hasCap(model, 'vision') ? [...(m.attachments || []).filter((a) => a.kind === 'image'), ...shots.map((x) => ({ kind: 'image', mime: 'image/png', data: String(x.shot).replace(/^data:[^,]*,/, '') }))] : [];
       const { parts: mediaParts } = buildAttachmentParts(m.attachments || [], model, PROVIDER_MAP[model?.provider]?.wire || '');
-      if (imgs.length && model.provider === 'ollama' && !mediaParts.length) msg.images = imgs.map((a) => a.data);
-      else if (imgs.length || mediaParts.length) {
+      if (model.provider === 'ollama') {
+        const frameImgs = mediaParts
+          .filter((p) => p?.type === 'image_url' && p.image_url?.url)
+          .map((p) => String(p.image_url.url).replace(/^data:[^,]*,/, ''));
+        const allImgs = [...imgs.map((a) => a.data), ...frameImgs].filter(Boolean);
+        if (allImgs.length) msg.images = allImgs;
+      } else if (imgs.length || mediaParts.length) {
         msg.content = [
           { type: 'text', text: msg.content || ' ' },
           ...imgs.map((a) => ({ type: 'image_url', image_url: { url: `data:${a.mime};base64,${a.data}` } })),
@@ -6134,8 +6151,10 @@ async function autoStudioQuick(s, model, run) {
   //   - For models WITH native vision: runs SILENTLY in the background ("companion" mode, no visible card) as a
   //     secret double source of pixel-exact telemetry (dimensions, hex colours, OCR + boxes, margins/centering, diffs).
   const nativeVis = hasCap(model, 'vision');
+  const modelWire = PROVIDER_MAP[model?.provider]?.wire || '';
   const seeing = nativeVis ? [] : mine.filter((a) => a.vision && !a.sight);
-  const looked = mine.some((a) => a.vision) || (!mine.length && s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sight)));
+  const seeingVideos = nativeVis ? [] : (lastUser.attachments || []).filter((a) => a.kind === 'video' && a.vision && a.frames?.length && !a.sight && !(supportsNativeVideo(model, modelWire) && a.data && videoByteSize(a) <= VIDEO_INLINE_MAX_BYTES));
+  const looked = mine.some((a) => a.vision) || seeingVideos.length > 0 || (!mine.length && s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sight)));
   const broad = !nativeVis && looked && (VISION_ASK.test(text) || VISION_ASK.test(said));
   const directQuick = (wantPalette || wantRead) && (only || !!run.pendingWas) && !broad && !(VISION_ASK.test(text) || VISION_ASK.test(said));
   if (wantPalette && imgs.length && !broad) { const ev = await studioStep(s, run, 'palette', '', async () => { const r = await api('/api/studio/palette', { method: 'POST', body: JSON.stringify({ images: pics(imgs) }), signal: run.ac.signal }); return { studio: r.studio, note: r.text }; }); replies.push(studioReply(ev.studio)); }
@@ -6150,6 +6169,36 @@ async function autoStudioQuick(s, model, run) {
       return { studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })), ...(r.diff ? { diff: r.diff } : {}) }, note: '' };
     });
     if (wantRead && ev.ok && !broad) replies.push(studioReply({ kind: 'ocr', images: ev.studio.images.map((x) => ({ name: x.name, ok: !x.error, text: (x.text || []).join('\n') })) }));
+  }
+  if (seeingVideos.length) {
+    await studioStep(s, run, 'vision', '', async () => {
+      const allFrames = [];
+      for (const v of seeingVideos) {
+        for (const f of (v.frames || []).slice(0, 8)) {
+          if (f?.data) allFrames.push({ video: v, t: f.t, name: `${v.name} (${Number(f.t || 0).toFixed(1)}s)`, mime: 'image/jpeg', data: String(f.data).replace(/^data:[^,]*,/, '') });
+        }
+      }
+      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: pics(allFrames), compare: false }), signal: run.ac.signal });
+      const byVideo = new Map();
+      r.results.forEach((x, i) => {
+        const entry = allFrames[i];
+        if (!entry) return;
+        if (!byVideo.has(entry.video)) byVideo.set(entry.video, { reports: [], summaries: [] });
+        const bucket = byVideo.get(entry.video);
+        const label = `Frame at ${Number(entry.t || 0).toFixed(1)}s`;
+        if (x.ok) {
+          bucket.reports.push(`${label}:\n${x.report}`);
+          if (x.summary) bucket.summaries.push(`${Number(entry.t || 0).toFixed(1)}s: ${x.summary}`);
+        } else {
+          bucket.reports.push(`${label}: built-in vision could not open it (${x.error}).`);
+        }
+      });
+      for (const [v, bucket] of byVideo) {
+        v.sight = bucket.reports.join('\n\n');
+        v.sightSummary = bucket.summaries.slice(0, 3).join('; ');
+      }
+      return { studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })) }, note: '' };
+    });
   }
   // Secret companion pass for vision-capable models: runs quietly with no UI card, soft-caught so it never blocks a reply.
   if (nativeVis && mine.length && !directQuick && mine.some((a) => !a.sightCompanion)) {
@@ -6177,7 +6226,7 @@ async function autoStudioQuick(s, model, run) {
     });
     if (wantRead) replies.push(studioReply(ev.studio));
   }
-  if (broad || (seeing.length && !replies.length)) return true; // the model answers from the vision report (no web search)
+  if (broad || ((seeing.length || seeingVideos.length) && !replies.length)) return true; // the model answers from the vision report (no web search)
   if (replies.length && (only || run.pendingWas)) return done(replies.join('\n\n'));
   if (replies.length) return true;
 
@@ -7228,9 +7277,14 @@ async function send(opts = {}) {
     state.editing = null;
   }
   const model = activeModel();
-  const atts = state.attachments.map(({ loading, ...a }) => (a.kind === 'image' && !hasCap(model, 'vision') ? { ...a, vision: visionOn(a, s) } : a));
-  if (atts.some((a) => a.kind === 'image') && !hasCap(model, 'vision')) {
-    toast(atts.some((a) => a.kind === 'image' && !a.vision)
+  const modelWire = PROVIDER_MAP[model?.provider]?.wire || '';
+  const isBlindVisual = (a) => !hasCap(model, 'vision') && (
+    a.kind === 'image'
+    || (a.kind === 'video' && a.frames?.length && !(supportsNativeVideo(model, modelWire) && a.data && videoByteSize(a) <= VIDEO_INLINE_MAX_BYTES))
+  );
+  const atts = state.attachments.map(({ loading, ...a }) => (isBlindVisual(a) ? { ...a, vision: visionOn(a, s) } : a));
+  if (atts.some(isBlindVisual)) {
+    toast(atts.some((a) => isBlindVisual(a) && !a.vision)
       ? `${model.name} can’t see images. Turn on built-in vision on the attachment, or pick a model with the “vision” badge.`
       : `${model.name} can’t see images, so Comedy Harness’s built-in vision will describe them (not 100% accurate).`);
   }
@@ -8044,6 +8098,89 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
   r.readAsDataURL(file);
 });
 
+// Extract video metadata (duration, width, height) and up to 8 evenly spaced JPEG frames
+// (longest side <= 768 px, quality 0.8) in the page using HTMLVideoElement + canvas.
+// Gives up cleanly after ~15 s or when the browser cannot decode the container/codec.
+async function extractVideoFrames(file, { maxFrames = 8, maxSide = 768, quality = 0.8, timeoutMs = 15000 } = {}) {
+  if (typeof document === 'undefined' || typeof URL?.createObjectURL !== 'function') return { frames: [] };
+  const deadline = Date.now() + timeoutMs;
+  const remaining = () => Math.max(0, deadline - Date.now());
+  const waitEvent = (el, okEvents, errEvents, ms) => new Promise((resolve) => {
+    if (ms <= 0) return resolve(false);
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      for (const ev of okEvents) el.removeEventListener(ev, onOk);
+      for (const ev of errEvents) el.removeEventListener(ev, onErr);
+      resolve(ok);
+    };
+    const onOk = () => finish(true);
+    const onErr = () => finish(false);
+    const timer = setTimeout(() => finish(false), ms);
+    for (const ev of okEvents) el.addEventListener(ev, onOk, { once: true });
+    for (const ev of errEvents) el.addEventListener(ev, onErr, { once: true });
+  });
+
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  const url = URL.createObjectURL(file);
+  try {
+    const metaReady = waitEvent(video, ['loadedmetadata', 'loadeddata'], ['error'], remaining());
+    video.src = url;
+    if (!(await metaReady)) return { frames: [] };
+
+    let rawDur = Number(video.duration);
+    if ((!Number.isFinite(rawDur) || rawDur <= 0) && video.seekable?.length) {
+      const end = video.seekable.end(video.seekable.length - 1);
+      if (Number.isFinite(end) && end > 0) rawDur = end;
+    }
+    const duration = Number.isFinite(rawDur) && rawDur > 0 ? Math.round(rawDur * 10) / 10 : undefined;
+    const width = video.videoWidth > 0 ? Math.round(video.videoWidth) : undefined;
+    const height = video.videoHeight > 0 ? Math.round(video.videoHeight) : undefined;
+
+    const dims = fitFrameSize(width, height, maxSide);
+    if (!dims.width || !dims.height) return { duration, width, height, frames: [] };
+
+    const canvas = document.createElement('canvas');
+    canvas.width = dims.width;
+    canvas.height = dims.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return { duration, width, height, frames: [] };
+
+    const frames = [];
+    const timestamps = videoFrameTimestamps(rawDur, maxFrames);
+    for (const t of timestamps) {
+      if (remaining() <= 0) break;
+      if (video.readyState < 2 || Math.abs((video.currentTime || 0) - t) > 0.02) {
+        const waitSeek = waitEvent(video, ['seeked', ...(t === 0 ? ['loadeddata', 'canplay'] : [])], ['error'], remaining());
+        try { video.currentTime = t; } catch { break; }
+        if (!(await waitSeek)) break;
+      }
+      if (video.readyState < 2 && remaining() > 0) {
+        if (!(await waitEvent(video, ['loadeddata', 'canplay'], ['error'], remaining()))) break;
+      }
+      if (video.readyState < 2) break;
+      try {
+        ctx.drawImage(video, 0, 0, dims.width, dims.height);
+        const b64 = String(canvas.toDataURL('image/jpeg', quality) || '').split(',')[1];
+        if (b64) frames.push({ t: Math.round(t * 10) / 10, data: b64 });
+      } catch {
+        break;
+      }
+    }
+    return { duration, width, height, frames };
+  } finally {
+    try { video.pause(); } catch { /* ignore */ }
+    video.removeAttribute('src');
+    try { video.load(); } catch { /* ignore */ }
+    URL.revokeObjectURL(url);
+  }
+}
+
 async function addFiles(files) {
   const list = state.attachments; // this chat's attachments, even if you switch chats while they are read
   const shown = () => { if (list === state.attachments) renderAttachments(); };
@@ -8067,6 +8204,21 @@ async function addFiles(files) {
         } else if (text) {
           a.kind = 'text'; a.text = text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n…[truncated]` : text;
         } else throw extractErr || new Error('PDF over 32 MB with no extractable text');
+      } else if (file.type.startsWith('video/') || (!file.type.startsWith('audio/') && VIDEO_EXT.test(file.name))) {
+        if (file.size > 200e6) throw new Error('video over 200 MB');
+        a.kind = 'video';
+        a.mime = videoMime(file.name, file.type);
+        a.size = file.size;
+        shown();
+        const [meta, b64] = await Promise.all([
+          extractVideoFrames(file).catch(() => ({ frames: [] })),
+          file.size <= VIDEO_INLINE_MAX_BYTES ? fileToBase64(file) : Promise.resolve(''),
+        ]);
+        if (meta.duration > 0) a.duration = meta.duration;
+        if (meta.width > 0) a.width = meta.width;
+        if (meta.height > 0) a.height = meta.height;
+        if (meta.frames?.length) a.frames = meta.frames;
+        if (b64) a.data = b64;
       } else if (file.type.startsWith('audio/') || AUDIO_EXT.test(file.name)) {
         if (file.size > 25e6) throw new Error('audio over 25 MB');
         a.kind = 'audio';
@@ -8129,6 +8281,12 @@ function inAddedFolder(s, p) {
 function attachmentWarning(a, model) {
   if (!model || a.loading) return '';
   if (a.kind === 'image') return hasCap(model, 'vision') ? '' : 'This model does not support images';
+  if (a.kind === 'video') {
+    const wire = PROVIDER_MAP[model?.provider]?.wire || '';
+    if (supportsNativeVideo(model, wire) && a.data && videoByteSize(a) <= VIDEO_INLINE_MAX_BYTES) return '';
+    if (hasCap(model, 'vision')) return '';
+    return a.frames?.length ? 'This model does not support images' : '';
+  }
   if (a.kind === 'text') {
     const tokens = Math.ceil((a.text || '').length / 3.5); // rough: a token is 3 to 4 characters
     const limit = contextLimit(model);
@@ -8147,15 +8305,15 @@ function visionChipNote(a) {
 function renderAttachments() {
   const model = activeModel();
   $('#attachments').innerHTML = state.attachments.map((a) => {
-    const warn = attachmentWarning(a, model); const blind = warn && a.kind === 'image';
+    const warn = attachmentWarning(a, model); const blind = warn && (a.kind === 'image' || a.kind === 'video');
     return `<div class="attach-chip ${a.loading ? 'loading' : ''}${warn ? (blind && visionOn(a, state.current) ? ' warn seen' : ' warn') : ''}" data-id="${a.id}"${warn && !blind ? ` title="${esc(warn)}"` : ''}>`
     + (blind ? visionChipNote(a) : warn ? `<div class="attach-warn">${esc(warn)}</div>` : '') + `<div class="attach-row">` + attachChipInner(a) + '</div></div>'; }).join('');
   keepDraft(); // whatever added or removed an attachment, the chat's draft follows
 }
 function attachChipInner(a) {
-  const info = a.loading ? ' (reading…)' : a.kind === 'text' ? ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : '';
+  const info = a.loading ? ' (reading…)' : a.kind === 'text' ? ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : '';
   return `
-    ${a.kind === 'image' ? `<img src="data:${esc(a.mime)};base64,${a.data}" alt="">` : ic(a.kind === 'folder' ? 'folder' : 'file')}
+    ${a.kind === 'image' ? `<img src="data:${esc(a.mime)};base64,${a.data}" alt="">` : ic(a.kind === 'folder' ? 'folder' : a.kind === 'video' ? 'film' : 'file')}
     <span title="${esc(a.path || a.name)}" data-keep="title"><span class="notranslate">${esc(a.name)}</span>${info}</span>
     <button class="icon-btn" data-remove="${a.id}" title="Remove">${ic('x')}</button>`;
 }
