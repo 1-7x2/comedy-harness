@@ -88,6 +88,7 @@ import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js'
 import { rtkStatus, rtkGain, rtkRewrite } from './lib/rtk.js';
 import { findCodegraph, codegraphIndexRoot, codegraphStatus, codegraphIndex, codegraphRemove } from './lib/codegraph.js';
 import { seal, unseal, isSealed, secretSlots, slotFor, sealingAvailable, keyringStatus, warnIfPlaintext, hardenProcess } from './lib/secrets.js';
+import { applyNoDump, noDumpStatus } from './lib/nodump.js';
 import { discoverAgents } from './lib/agents.js';
 import { createHelperWorktree, finishHelperWorktree, listWorktrees, removeWorktree, dirtyFiles, repoRoot, copyWorktreeIncludes, worktreeDiff, mergeWorktreeBranch } from './lib/worktrees.js';
 import { TOOL_ALIASES } from './public/toolrepair.js';
@@ -430,6 +431,10 @@ function loadSettings() {
 }
 let settings = loadSettings();
 hardenProcess({ dataDir: DATA });
+// Full core-dump protection (lib/nodump.js): compile a tiny C addon with the system compiler and load it. Async and
+// not awaited: the server starts regardless, and a missing compiler only leaves the best-effort hardening above.
+const noDumpApply = { applied: false, reason: '' };
+applyNoDump({ dataDir: DATA }).then((r) => Object.assign(noDumpApply, r)).catch(() => {});
 if (process.platform === 'win32') { try { cleanupSandboxGrants(DATA, { onlyDead: true }); } catch { /* ignore stale grant cleanup errors */ } }
 const trustStore = configureTrust({ dataDir: DATA, getSettings: () => settings });
 trustStore.migrate(settings);
@@ -5677,10 +5682,11 @@ async function handleApi(req, res, url) {
   if (p === '/api/doctor' && m === 'GET') {
     const ws = url.searchParams.get('workspace') || '';
     try {
-      const [ghAuth, cg, rtk] = await Promise.all([
+      const [ghAuth, cg, rtk, nd] = await Promise.all([
         Promise.resolve().then(() => github.authStatus(true)).catch(() => null),
         Promise.resolve().then(() => codegraphStatus(ws)).catch(() => null),
         Promise.resolve().then(() => rtkStatus(settings.customizations?.rtk?.enabled !== false)).catch(() => null),
+        process.platform === 'win32' ? Promise.resolve(null) : noDumpStatus().catch(() => null),
       ]);
       const sb = sandboxStatus(DATA);
       const rea = reaStatus(settings);
@@ -5690,7 +5696,8 @@ async function handleApi(req, res, url) {
       const doc = await runDoctor({
         workspace: ws, ollamaUrl: settings.ollamaUrl, githubAuth: ghAuth, githubUseCli: settings.githubUseCli !== false,
         codegraphStatus: cg, rtkStatus: rtk, reaStatus: { installed: rea.found, version: rea.version, toolCount: rea.tools },
-        sandboxStatus: sb, mcpCount, hooksCount, skillsCount, environmentsCount: (settings.environments || []).filter((e) => !e.archived).length,
+        sandboxStatus: sb, coreDumpStatus: nd && { ...nd, reason: noDumpApply.reason || '' },
+        mcpCount, hooksCount, skillsCount, environmentsCount: (settings.environments || []).filter((e) => !e.archived).length,
       });
       return send(res, 200, doc);
     } catch (e) { return send(res, 500, { error: e.message }); }
@@ -7429,6 +7436,7 @@ export {
   workspaceTrusted,
   confirmReleaseUpdate,
   keyringStatus,
+  noDumpApply,
   sandboxNetProxies,
   eventBus,
   publishEvent,

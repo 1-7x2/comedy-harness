@@ -37,6 +37,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - name: Test core-dump protection
+        run: |
+          mkdir -p /tmp/cores && chmod 1777 /tmp/cores && sudo sysctl -w kernel.core_pattern=/tmp/cores/core.%p
+          COMEDY_CORE_TEST_DIR=/tmp/cores node --test scripts/checks/nodump.test.mjs
       - run: npm run package:linux
       - name: Zip the app
         run: cd dist && zip -r "Comedy Harness-linux-x64.zip" "Comedy Harness-linux-x64"
@@ -52,6 +56,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - name: Test core-dump protection
+        run: node --test scripts/checks/nodump.test.mjs
       - run: npm run package:mac
       - name: Zip the apps
         run: |
