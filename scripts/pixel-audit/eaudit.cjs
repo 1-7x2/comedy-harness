@@ -57,8 +57,8 @@ app.whenReady().then(async () => {
 [data-au].au-icons, [data-au].au-icons *{-webkit-text-fill-color:transparent !important}`;
   const PICK = `(() => {
     const visible = (el) => { const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) return false; for (let p = el; p && p !== document.documentElement; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity < 0.05) return false; if (p !== el && cs.overflowY !== 'visible') { const pr = p.getBoundingClientRect(); if (r.top < pr.top - 0.5 || r.bottom > pr.bottom + 0.5) return false; } } return true; };
-    const BOXSEL = 'button, [role=button], summary, a.btn, .pill-btn, .badge, .chip, .count, .tag, .cust-badge, .skill-tag, .pp-rec, .conf, .rv-chip, .task-num, .die, .coin-face, kbd, .md code, .proj-closed-pill, .diff-badge, .file-pill, .m-item, .studio-head, .made-ic, .task-ring > span, .tip.show, .starter, .proj-head, .session-item, .proj-chat, .pp-ico, .skill-ico, .aux-section, .mm-row, select, .t-status, .ev-open, .attach-chip';
-    const isBox = (el) => el.matches(BOXSEL);
+    const BOXSEL = 'button, [role=button], summary, a.btn, .pill-btn, .badge, .chip, .count, .tag, .cust-badge, .skill-tag, .pp-rec, .conf, .rv-chip, .task-num, .die, .coin-face, kbd, .md code, .proj-closed-pill, .diff-badge, .file-pill, .m-item, .studio-head, .made-ic, .task-ring > span, .tip.show, .starter, .proj-head, .session-item, .proj-chat, .pp-ico, .skill-ico, .aux-section, .mm-row, select, .t-status, .ev-open, .attach-chip, [data-au-box]';
+    const isBox = (el) => el.matches(BOXSEL) && !el.matches('[data-au-skip]'); // a job can add or leave out boxes
     const scope = document.querySelector(ROOT) || document.body;
     const boxes = [scope, ...scope.querySelectorAll('*')].filter((el) => !el.closest('svg') && isBox(el) && visible(el));
     const set = new Set(boxes);

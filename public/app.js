@@ -9873,7 +9873,7 @@ async function openCustomizationsModal(tab = 'skills') {
   state.customizations = cust;
   // RTK (a built-in plugin) counts on every tab: its status is read once and remembered; the Plugins tab reads it
   // fresh, with its savings.
-  const [plugs, modList, rtk] = await Promise.all([api('/api/plugins').catch(() => ({ plugins: [], marketplaces: [] })), api('/api/mods').catch(() => ({ mods: [] })), tab === 'plugins' || state.rtkFound === undefined ? api('/api/rtk').catch(() => null) : null]);
+  const [plugs, modList, rtk] = await Promise.all([api('/api/plugins').catch(() => ({ plugins: [], marketplaces: [] })), api('/api/mods').catch(() => ({ mods: [] })), tab === 'plugins' ? api('/api/rtk').catch(() => null) : state.rtkFound === undefined ? api('/api/rtk?gain=0').catch(() => null) : null]);
   if (rtk) state.rtkFound = !!rtk.found;
   const tabs = [['plugins', T('Plugins ({0})', (plugs?.plugins?.length || 0) + (state.rtkFound ? 1 : 0))], ['skills', `Skills (${cust.skills?.length || 0})`], ['rules', `Rules (${cust.rules?.length || 0})`], ['agents', T('Helper agents ({0})', cust.agents?.length || 0)], ['rea', 'REA'], ['mcp', 'MCP & Local Models'], ['extensions', T('Extensions & sidecars')]];
   let body = '';

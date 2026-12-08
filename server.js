@@ -6018,7 +6018,8 @@ async function handleApi(req, res, url) {
   if (p === '/api/rea/tools' && m === 'GET') return send(res, 200, await reaToolList(url.searchParams.get('refresh') === '1'));
   // RTK (lib/rtk.js): compresses command output before the model reads it. On by default when it is installed;
   // Settings → RTK turns it off. gain is what it has saved so far, for the settings page.
-  if (p === '/api/rtk' && m === 'GET') return send(res, 200, { ...rtkStatus(), enabled: settings.customizations?.rtk?.enabled !== false, gain: await rtkGain() });
+  // ?gain=0: only whether it is there (the savings table takes RTK a few seconds; the Plugins tab asks for it)
+  if (p === '/api/rtk' && m === 'GET') return send(res, 200, { ...rtkStatus(), enabled: settings.customizations?.rtk?.enabled !== false, gain: url.searchParams.get('gain') === '0' ? '' : await rtkGain() });
   if (p === '/api/rtk' && m === 'POST') {
     const { enabled } = await readBody(req);
     settings.customizations.rtk = { enabled: !!enabled };

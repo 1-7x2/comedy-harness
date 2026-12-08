@@ -12,7 +12,8 @@ for (const id of ids) {
 }
 const now = Date.now();
 const plan = {
-  id: 'tplan-0001', title: 'Plan test', created: now - 3600e3, updated: now - 60e3, model: 'qwen2.5:3b', mode: 'agent', think: false,
+  // A model that can't see pictures, so the built-in vision offer shows on a pasted picture.
+  id: 'tplan-0001', title: 'Plan test', created: now - 3600e3, updated: now - 60e3, model: { provider: 'ollama', name: 'qwen2.5:3b' }, mode: 'agent', think: false,
   permission: 'read', teamwork: false, workspace: 'C:\\Users\\VICTUS\\Downloads\\Epik Project\\Comedy Harness',
   messages: [
     { role: 'user', content: 'Clean up the README and add a changelog.', ts: now - 3000e3 },
@@ -30,11 +31,34 @@ const plan = {
 fs.writeFileSync(path.join(out, 'sessions', plan.id + '.json'), JSON.stringify(plan, null, 2));
 const empty = { ...plan, id: 'tplan-0002', title: 'No plan test', todos: [], updated: now - 120e3 };
 fs.writeFileSync(path.join(out, 'sessions', empty.id + '.json'), JSON.stringify(empty, null, 2));
+// A chat with the built-in vision card (a model that can't see looked at a picture with look_at_image).
+const vision = {
+  ...plan, id: 'tvision-0001', title: 'Vision test', todos: [], updated: now - 30e3,
+  messages: [
+    { role: 'user', content: 'What is in this screenshot?', ts: now - 900e3 },
+    { role: 'event', kind: 'studio', what: 'vision', ts: now - 899e3, studio: { kind: 'vision', images: [{ name: 'screen.png', summary: '1280 × 720, mostly dark gray with a pink-red button in the middle', colors: [{ hex: '#1f1f1f', name: 'dark gray', share: 0.7 }, { hex: '#ed2553', name: 'pink-red', share: 0.2 }, { hex: '#e6e6e6', name: 'light gray', share: 0.1 }], points: [{ x: 640, y: 360, hex: '#ed2553' }, { x: 20, y: 20, hex: '#1f1f1f' }], text: ['Comedy Harness', 'New chat'] }] } },
+    { role: 'assistant', content: 'A dark window with one pink-red button in the middle that says “New chat”.', ts: now - 898e3 },
+  ],
+};
+fs.writeFileSync(path.join(out, 'sessions', vision.id + '.json'), JSON.stringify(vision, null, 2));
 // settings: copy the user's (minus nothing secret is needed; keys live server-side, so drop them)
 try {
   const st = JSON.parse(fs.readFileSync(path.join(src, 'settings.json'), 'utf8'));
   for (const k of Object.keys(st)) if (/key|token|secret/i.test(k)) delete st[k];
   if (st.providers) delete st.providers;
+  // Nothing here may write outside the throwaway folder: no project notes into the user's vault.
+  st.obsidianVault = '';
+  st.codeToolsAuto = false; // and no code-intelligence downloads (test-server.mjs turns them off too)
+  // Two saved environments and two MCP servers, so the Environments dialog and the MCP tab have cards to measure.
+  const ws = plan.workspace;
+  st.environments = [
+    { id: 'env-audit-1', name: 'Comedy Harness', type: 'local', workspace: ws, localPath: ws, envVars: { NODE_ENV: 'test' }, setupScript: 'npm install', pinned: true, folders: [], internetPolicy: 'inherit', defaultPermission: 'inherit' },
+    { id: 'env-audit-2', name: 'Worktree test', type: 'worktree', workspace: ws, localPath: ws, baseBranch: 'main', envVars: {}, folders: [path.join(ws, 'docs')], internetPolicy: 'off', defaultPermission: 'inherit' },
+  ];
+  st.customizations = { ...(st.customizations || {}), mcpServers: [
+    { name: 'pantry', command: 'node', args: ['scripts/checks/fixtures/mcp-pantry.mjs'], disabled: true },
+    { name: 'notes-http', url: 'http://127.0.0.1:7799/mcp', disabled: true },
+  ] };
   fs.writeFileSync(path.join(out, 'settings.json'), JSON.stringify(st, null, 2));
 } catch (e) { console.log('settings not copied', e.message); }
 console.log('ok', fs.readdirSync(path.join(out, 'sessions')));
