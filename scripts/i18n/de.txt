@@ -3129,3 +3129,26 @@
 3139	Poster, Buchcover, Pinterest
 3140	Instagram- und Feed-Beiträge
 3141	Filmtitel, Ultrawide-Szenen
+3142	Klicke auf einen beliebigen Teil des Plans, um eine Notiz dazu hinzuzufügen.
+3143	Meine Notizen senden ({0})
+3144	Notiz entfernen
+3145	Was soll sich hier ändern?
+3146	Notiz hinzufügen
+3147	Bitte überarbeite den Plan. Meine Notizen:
+3148	Zu „{0}“: {1}
+3149	Meine nächste Nachricht vorschlagen
+3150	Grauer Text im leeren Feld nach einer Antwort. Tab übernimmt ihn ins Feld. Ein kurzer zusätzlicher Modellaufruf.
+3151	Auch bei lokalen Modellen
+3152	Standardmäßig aus: Dein eigener Computer schreibt nach jeder Antwort eine weitere kurze Antwort.
+3153	Im Bereich „Artefakte“ öffnen
+3154	Video über 200 MB
+3155	Gemini-Kontext-Cache
+3156	Hält den langen, gleichbleibenden Anfang eines Chats ein paar Minuten auf Googles Servern, damit die nächsten Anfragen weniger kosten. Nur wenn es Geld spart. Standardmäßig an.
+3157	Bild- und Video-KI…
+3158	Bild- und Video-KI
+3159	Standardmäßig aus. Wenn es an ist und du online bist, kann die KI mit deinem eigenen Anbieterschlüssel ein Bild oder Video aus einer Beschreibung erstellen (create_image, create_video). Mit SVG, HTML oder Three.js gezeichnete Bilder funktionieren auch ohne das offline weiter.
+3160	Bilder
+3161	Videos
+3162	Der Anbieter berechnet jedes Bild und jedes Video. Ein Video kann ein paar Minuten dauern.
+3163	Für {0} ist noch kein Schlüssel gespeichert: Füge unter „Deine Anbieter“ einen hinzu.
+3164	Bilder und Videos, die dein Anbieter aus einer Beschreibung erstellt. Stattdessen zeichnet die KI sie selbst (SVG, HTML, Three.js).

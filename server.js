@@ -58,7 +58,7 @@ import { repoMap, astGrep, astPatternToRegex } from './lib/repomap.js';
 import { createCodeRunner, listWorkflows } from './lib/coderun.js';
 import { BUILTIN_CODE_TOOLS, buildCatalog, resolveServerTool, searchCatalog, serverSummary, describeTool as describeCodeTool, calledTools, createPrivacy, codeHome, codeFs, storeGet, storeSet, listCodeSkills, saveCodeSkill, readCodeSkill, clipMiddle } from './lib/codemode.js';
 import { createTerms, stopPtyHost } from './lib/terms.js';
-import { chartPage, tablePage, slidesPage, documentPage, withRuntime } from './lib/artifactkit.js';
+import { chartPage, tablePage, slidesPage, documentPage, withRuntime, inlineWidget } from './lib/artifactkit.js';
 import * as gitx from './lib/git.js';
 import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
 import { localVersion, checkForUpdate, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, UPDATE_COMMAND } from './lib/selfupdate.js';
@@ -83,6 +83,7 @@ import { parseSkill, doctorSkills, expandSkillShell } from './lib/skills.js';
 import { createPlugins, fetchSource, sourceKind, readMarketplace, bundleServer, readBundle, fillPluginVars } from './lib/plugins.js';
 import { configureCheckpoints, beforeChange, afterChange, listCheckpoints, restore as restoreCheckpoint, dropCheckpoints, recordShellChanges, beforeContent } from './lib/checkpoints.js';
 import { mediaTools, MEDIA_TOOLS, MEDIA_MIME } from './lib/media/index.js';
+import { MEDIA_GEN_KEY_ID, normalizeMediaGen } from './public/extra-tools.js';
 import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js';
 import { rtkStatus, rtkGain, rtkRewrite } from './lib/rtk.js';
 import { findCodegraph, codegraphIndexRoot, codegraphStatus, codegraphIndex, codegraphRemove } from './lib/codegraph.js';
@@ -218,6 +219,8 @@ const DEFAULT_SETTINGS = {
   theme: 'dark',                 // the app is dark only
   defaultWorkspace: '',          // none: new chats start in No project (the app's own folder was the old default)
   autoTitle: true,
+  ghostSuggest: true,            // grey next-message suggestion after a reply (public/ghost.js); Tab takes it
+  ghostSuggestLocal: false,      // ...also with local (Ollama) models: one more generation on the user's own GPU
   jokes: true,
   language: 'en',               // the app's language (Settings → General → Language, public/i18n.js); English by default
   groupBy: 'date',               // sidebar grouping: 'date' | 'folder'
@@ -234,6 +237,7 @@ const DEFAULT_SETTINGS = {
   fastModel: '',                 // the model /fast switches to ("provider:model")
   fallbackModels: '',            // models tried in turn when the chat's model is busy or down ("provider:model, …")
   cacheWarmer: true,             // prompt cache keepalive before TTL expiry, only when it saves money (public/wire.js)
+  geminiExplicitCache: true,     // Gemini explicit context caching (cachedContents) when economics favor it (public/geminicache.js)
   virtualModels: {},             // user-configurable virtual router rules (lib/router.js, e.g. router:auto)
   spendCapChat: 0,               // pause a chat's model calls past this many USD (0: off; public/spendcap.js)
   spendCapDaily: 0,              // pause every chat's model calls past this many USD today (0: off)
@@ -273,6 +277,7 @@ const DEFAULT_SETTINGS = {
   gitlabUseCli: true,            // use GitLab CLI (`glab`) when present, else REST with Settings token / env
   forges: [],                    // custom self-hosted forge hosts: [{ host, kind: 'github'|'gitlab'|'gitea', baseUrl }]
   webhooks: { enabled: false, host: '127.0.0.1', port: 7789, rules: [] }, // optional separate inbound webhook listener (off by default)
+  mediaGen: normalizeMediaGen(), // optional AI image/video providers (lib/media/aigen.js); off by default
   obsidianVault: '',             // the Obsidian vault folder notes go to (a project can have its own: project.vault)
   customizations: {
     disabledSkills: [],
@@ -387,6 +392,7 @@ function loadSettings() {
     port: Number.isInteger(Number(s.webhooks?.port)) ? Number(s.webhooks.port) : 7789,
     rules: Array.isArray(s.webhooks?.rules) ? [...s.webhooks.rules] : [],
   };
+  s.mediaGen = normalizeMediaGen(s.mediaGen);
   s.skills = [...(s.skills || [])];
   let changed = false;
   // 2026-12-07: these features from roadmap round 1 became on by default. Installs that saved them while they were
@@ -3731,7 +3737,7 @@ const tools = {
 
   // Kinds: markdown, html, mermaid, chart (a Chart.js config), table (CSV or JSON rows), slides (Markdown, --- between
   // slides). The same title again is a new version: the earlier one is kept in .comedy/artifacts/.versions/<slug>/.
-  async create_artifact({ title, type = 'markdown', content = '', summary = '' }, ws, ctx) {
+  async create_artifact({ title, type = 'markdown', content = '', summary = '', placement = 'pane' }, ws, ctx) {
     if (!title || !content) throw new Error('title and content are required');
     let kind = ['markdown', 'html', 'mermaid', 'chart', 'table', 'slides'].includes(type) ? type : 'markdown';
     const body = typeof content === 'string' ? content : JSON.stringify(content, null, 2);
@@ -3751,9 +3757,11 @@ const tools = {
       await fsp.copyFile(file, path.join(vdir, `${String(version - 1).padStart(3, '0')}.${ext}`));
     }
     await fsp.writeFile(file, body, 'utf8');
-    const artifact = { id: newId(), title: String(title), type: kind, content: body, summary, path: file, slug, version, updatedAt: Date.now() };
+    // A small widget can show inside the chat instead (an HTML page, a chart, a table or a diagram, up to 200 KB).
+    const inline = placement === 'inline' && ['html', 'chart', 'table', 'mermaid'].includes(kind) && body.length <= 200_000;
+    const artifact = { id: newId(), title: String(title), type: kind, content: body, summary, path: file, slug, version, updatedAt: Date.now(), ...(inline ? { placement: 'inline' } : {}) };
     return {
-      text: `Artifact “${title}” saved (${file}) and opened in Artifacts pane.`,
+      text: inline ? `Artifact “${title}” saved (${file}) and shown inline in the chat.` : `Artifact “${title}” saved (${file}) and opened in Artifacts pane.${placement === 'inline' ? ' (It could not be shown inline: only html, chart, table and mermaid up to 200 KB can.)' : ''}`,
       meta: { artifact },
     };
   },
@@ -4263,6 +4271,28 @@ Object.assign(tools, mediaTools({
   before: (ctx, file) => beforeChange(ctx, file), // a copy of what was there, for rewind
   after: async (ctx, file, created) => { await afterChange(ctx, file); if (created) markCreated(ctx?.sessionId, file); },
   register: registerMedia,
+  mediaGen: {
+    getSettings: () => settings,
+    resolveTarget: (provider) => {
+      const keyId = MEDIA_GEN_KEY_ID[provider];
+      if (!keyId) return { error: `Unknown media generation provider "${provider}".` };
+      const t = cloudTarget(keyId);
+      if (t.error) return { error: t.error };
+      return {
+        provider,
+        keyId,
+        key: t.key,
+        base: provider === 'gemini' ? t.base.replace(/\/openai\/?$/, '') : t.base,
+        fetch: t.fetch || traceFetch,
+      };
+    },
+    isOnline: (ws, ctx) => {
+      if (ctx?.online === false) return false;
+      if (policyFor(ws, ctx?.preset).internetAccess === 'off') return false;
+      if (netWatch.last?.online === false) return false;
+      return true;
+    },
+  },
 }));
 // Computer use (lib/computer): one controller for the whole app (there is one mouse), loaded the first time a model
 // uses the computer. The bar's words follow the app's language.
@@ -4821,6 +4851,36 @@ async function readBody(req, limit = 200 * 1024 * 1024) {
   return raw ? JSON.parse(raw) : {};
 }
 
+// The export routes' shared work: the same parameters from a GET query or a POST body. diagrams (POST only) is the
+// map of mermaid source -> SVG the page already drew, so the HTML page holds pictures instead of the mermaid bundle.
+// A single SVG over 2 MB is dropped and the whole set stops at about 10 MB: an export request cannot be unbounded.
+function cleanDiagrams(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = Object.create(null);
+  let total = 0;
+  for (const [key, svg] of Object.entries(raw)) {
+    if (typeof svg !== 'string' || !svg.trim() || !key) continue;
+    const bytes = Buffer.byteLength(svg, 'utf8');
+    if (bytes > 2 * 1024 * 1024) continue;
+    if (total + bytes > 10 * 1024 * 1024) break;
+    total += bytes;
+    out[key] = svg;
+  }
+  return Object.keys(out).length ? out : null;
+}
+async function exportResponse({ ids = [], format = 'json', sanitize = false, settings = false, diagrams = null }) {
+  const idList = (Array.isArray(ids) ? ids : String(ids || '').split(',')).map(String).filter(Boolean);
+  let sessions = await allSessions();
+  if (idList.length) sessions = sessions.filter((s) => idList.includes(s.id));
+  sessions = sessions.sort((a, b) => a.created - b.created);
+  const stamp = new Date().toISOString().slice(0, 10);
+  const base = idList.length === 1 ? `comedy-harness-chat-${stamp}` : `comedy-harness-export-${stamp}`;
+  if (format === 'html') return { body: exportHtml(sessions, { sanitize, diagrams }), headers: { 'content-type': 'text/html; charset=utf-8', 'content-disposition': `attachment; filename="${base}.html"` } };
+  if (format === 'md' || format === 'markdown') return { body: exportMarkdown(sessions, { sanitize }), headers: { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': `attachment; filename="${base}.md"` } };
+  const bundle = exportBundle(sessions, { withSettings: settings });
+  return { body: sanitize ? sanitizeSession(bundle) : bundle, headers: { 'content-disposition': `attachment; filename="${base}.json"` } };
+}
+
 // Blocks other websites from talking to this server (it can run commands!).
 function trusted(req) {
   const host = (req.headers.host || '').toLowerCase();
@@ -5013,6 +5073,16 @@ async function handleApi(req, res, url) {
         continue;
       }
       if (k === 'obsidianVault') { settings.obsidianVault = typeof v === 'string' && v.trim() ? path.resolve(v.trim()) : ''; continue; }
+      if (k === 'mediaGen') {
+        if (v && typeof v === 'object') {
+          const cur = normalizeMediaGen(settings.mediaGen);
+          settings.mediaGen = normalizeMediaGen({
+            image: v.image && typeof v.image === 'object' ? { ...cur.image, ...v.image } : cur.image,
+            video: v.video && typeof v.video === 'object' ? { ...cur.video, ...v.video } : cur.video,
+          });
+        }
+        continue;
+      }
       if (k === 'customizations') { // MCP servers (with their keys) change through /api/customizations only
         if (v && typeof v === 'object') settings.customizations = { ...settings.customizations, ...v, mcpServers: settings.customizations.mcpServers, mcpTrusted: settings.customizations.mcpTrusted, mcpOauth: settings.customizations.mcpOauth, pluginConfig: settings.customizations.pluginConfig, modStorage: settings.customizations.modStorage };
         continue;
@@ -5877,21 +5947,32 @@ async function handleApi(req, res, url) {
     return send(res, 200, results.sort((a, b) => b.updated - a.updated).slice(0, 50));
   }
 
-  if (p === '/api/export' && m === 'GET') {
-    const ids = (url.searchParams.get('ids') || '').split(',').filter(Boolean);
-    let sessions = await allSessions();
-    if (ids.length) sessions = sessions.filter((s) => ids.includes(s.id));
-    sessions = sessions.sort((a, b) => a.created - b.created);
+  if (p === '/api/export' && (m === 'GET' || m === 'POST')) {
     // format: json (the importable bundle), html (one self-contained offline page) or markdown. sanitize=1 redacts
-    // secrets and personal paths in any of them (lib/sanitize.js) before the transcript leaves this PC.
-    const format = String(url.searchParams.get('format') || 'json').toLowerCase();
-    const sanitize = url.searchParams.get('sanitize') === '1';
-    const stamp = new Date().toISOString().slice(0, 10);
-    const base = ids.length === 1 ? `comedy-harness-chat-${stamp}` : `comedy-harness-export-${stamp}`;
-    if (format === 'html') return send(res, 200, exportHtml(sessions, { sanitize }), { 'content-type': 'text/html; charset=utf-8', 'content-disposition': `attachment; filename="${base}.html"` });
-    if (format === 'md' || format === 'markdown') return send(res, 200, exportMarkdown(sessions, { sanitize }), { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': `attachment; filename="${base}.md"` });
-    const bundle = exportBundle(sessions, { withSettings: url.searchParams.get('settings') === '1' });
-    return send(res, 200, sanitize ? sanitizeSession(bundle) : bundle, { 'content-disposition': `attachment; filename="${base}.json"` });
+    // secrets and personal paths in any of them (lib/sanitize.js) before the transcript leaves this PC. The page
+    // POSTs the diagrams it has drawn (a GET cannot carry them); the CLI and plain links use the GET.
+    let params;
+    if (m === 'GET') {
+      params = {
+        ids: (url.searchParams.get('ids') || '').split(',').filter(Boolean),
+        format: String(url.searchParams.get('format') || 'json').toLowerCase(),
+        sanitize: url.searchParams.get('sanitize') === '1',
+        settings: url.searchParams.get('settings') === '1',
+        diagrams: null,
+      };
+    } else {
+      let body;
+      try { body = await readBody(req, 24 * 1024 * 1024); } catch { return send(res, 413, { error: 'Request body too large' }); }
+      params = {
+        ids: body.ids,
+        format: String(body.format || 'json').toLowerCase(),
+        sanitize: body.sanitize === true || body.sanitize === '1',
+        settings: !!body.settings,
+        diagrams: cleanDiagrams(body.diagrams),
+      };
+    }
+    const r = await exportResponse(params);
+    return send(res, 200, r.body, r.headers);
   }
   if (p === '/api/import' && m === 'POST') {
     const body = await readBody(req);
@@ -6225,13 +6306,17 @@ async function handleApi(req, res, url) {
   }
   // kind: html (with the window.comedy runtime when runtime is set), chart, table, slides, document (HTML to print);
   // chart, table, slides and document pages reach no network (their libraries are inside them).
+  // inline: a widget shown inside the chat (lib/artifactkit.js inlineWidget): the app's colours, its height sent to
+  // the app, and never any network, an HTML one included.
   if (p === '/api/artifact-view' && m === 'POST') {
-    const { content, mcpApp, kind, title = '', runtime } = await readBody(req);
+    const { content, mcpApp, kind, title = '', runtime, inline } = await readBody(req);
     if (typeof content !== 'string' || content.length > 8 * 1024 * 1024) return send(res, 400, { error: 'content is required (at most 8 MB)' });
     try {
       const NONE = mcpAppCsp(null);
-      if (kind === 'chart') return send(res, 200, { url: await artifactUrl(chartPage(ROOT, content, title), NONE) });
-      if (kind === 'table') return send(res, 200, { url: await artifactUrl(tablePage(ROOT, content, title), NONE) });
+      const wrap = inline ? inlineWidget : (h) => h;
+      if (kind === 'chart') return send(res, 200, { url: await artifactUrl(wrap(chartPage(ROOT, content, title)), NONE) });
+      if (kind === 'table') return send(res, 200, { url: await artifactUrl(wrap(tablePage(ROOT, content, title)), NONE) });
+      if (inline) return send(res, 200, { url: await artifactUrl(inlineWidget(runtime ? withRuntime(content) : content), NONE) });
       if (kind === 'slides') return send(res, 200, { url: await artifactUrl(slidesPage(content, title), NONE.replace("img-src data: blob:", 'img-src data: blob: https:')) });
       if (kind === 'document') return send(res, 200, { url: await artifactUrl(documentPage(content, title), NONE.replace("img-src data: blob:", 'img-src data: blob: https:')) });
       return send(res, 200, { url: await artifactUrl(runtime ? withRuntime(content) : content, mcpApp ? mcpAppCsp(mcpApp.csp) : '') });
@@ -6687,7 +6772,7 @@ async function handleApi(req, res, url) {
     // On an SSH project (lib/remote.js) the file and command tools run over ssh.
     let fn = ((REMOTE_TOOLS.has(toolName) || WSL_TOOLS.has(toolName) || DOCKER_TOOLS.has(toolName)) && ((a, w, c) => { const ef = envToolFor(toolName, w, c); return ef ? ef(a, c) : tools[toolName](a, w, c); })) || tools[toolName] || (toolName.startsWith('rea_') ? (a, ws, c) => reaCall(toolName.slice(4), a, ws, settings, undefined, chatOfRea(c?.sessionId))
       : toolName.startsWith('mcp_') ? (a, ws, c) => mcpCall(settings, ws, toolName, a, { signal: c?.signal }) : null);
-    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, toolCallId } = await readBody(req);
+    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, toolCallId, online } = await readBody(req);
     if (!fn) {
       const extTool = await extensions.getTool(toolName, workspace || '').catch(() => null);
       if (extTool) fn = (a, w, c) => extensions.runTool(toolName, a, w, c);
@@ -6721,7 +6806,7 @@ async function handleApi(req, res, url) {
     // process tree).
     const ac = new AbortController();
     res.on('close', () => { if (!res.writableFinished) ac.abort(); });
-    const ctx = { sessionId, turn: cleanTurn(turn), signal: ac.signal, preset: limits.preset, addedFolders: limits.addedFolders, mode: typeof mode === 'string' ? mode : '', grants: Array.isArray(grants) ? grants : [], approved: approved || (Array.isArray(grants) && grants.includes(toolName)), local: local === true, toolCallId: typeof toolCallId === 'string' ? toolCallId.slice(0, 80) : '' };
+    const ctx = { sessionId, turn: cleanTurn(turn), signal: ac.signal, preset: limits.preset, addedFolders: limits.addedFolders, mode: typeof mode === 'string' ? mode : '', grants: Array.isArray(grants) ? grants : [], approved: approved || (Array.isArray(grants) && grants.includes(toolName)), local: local === true, toolCallId: typeof toolCallId === 'string' ? toolCallId.slice(0, 80) : '', online: online !== false };
     // Code mode's privacy (lib/codemode.js): a token like [EMAIL_1] the AI passes on becomes the real value for the tool.
     const priv = toolName !== 'run_code' ? codePrivacy.get(String(sessionId || '')) : null;
     const runArgs = priv ? priv.untokenize(args) : args;
@@ -6821,13 +6906,19 @@ async function handleApi(req, res, url) {
     const { provider, path: subPath = '/chat/completions', method = 'POST', payload, wire } = await readBody(req);
     const t = cloudTarget(provider);
     if (t.error) return send(res, t.status, { error: t.error });
-    if (!/^\/[A-Za-z0-9/_.:-]*(?:\?alt=sse)?$/.test(subPath) || subPath.includes('..')) return send(res, 400, { error: 'bad path' });
-    const geminiNative = wire === 'gemini' || (provider === 'google' && subPath.startsWith('/models/'));
+    if (!/^\/[A-Za-z0-9/_.:-]*(?:\?(?:alt=sse|updateMask=ttl))?$/.test(subPath) || subPath.includes('..')) return send(res, 400, { error: 'bad path' });
+    const httpMethod = ['GET', 'POST', 'PATCH', 'DELETE'].includes(String(method || 'POST').toUpperCase())
+      ? String(method || 'POST').toUpperCase()
+      : 'POST';
+    const hasBody = httpMethod === 'POST' || httpMethod === 'PATCH';
+    const geminiNative = wire === 'gemini' || (provider === 'google' && (subPath.startsWith('/models/') || subPath.startsWith('/cachedContents')));
     const base = geminiNative ? t.base.replace(/\/openai\/?$/, '') : t.base;
-    const headers = geminiNative ? { 'content-type': 'application/json', ...(t.key ? { 'x-goog-api-key': t.key } : {}) } : providerHeaders(t.p, t.key);
+    const headers = geminiNative
+      ? { ...(hasBody ? { 'content-type': 'application/json' } : {}), ...(t.key ? { 'x-goog-api-key': t.key } : {}) }
+      : providerHeaders(t.p, t.key);
     return proxy(req, res, base + subPath, {
-      method: method === 'GET' ? 'GET' : 'POST', headers,
-      body: method === 'GET' ? undefined : JSON.stringify(payload || {}),
+      method: httpMethod, headers,
+      body: hasBody ? JSON.stringify(payload || {}) : undefined,
       ...(t.fetch ? { fetchImpl: t.fetch } : {}),
     }, { sessionId: String(req.headers['x-comedy-session'] || ''), turnId: String(req.headers['x-comedy-turn'] || ''), provider, model: String(payload?.model || '') });
   }

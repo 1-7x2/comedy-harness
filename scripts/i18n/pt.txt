@@ -3128,3 +3128,26 @@
 3139	pôsteres, capas de livro, Pinterest
 3140	posts do Instagram e do feed
 3141	títulos de filme, cenas ultrawide
+3142	Clique em qualquer parte do plano para adicionar uma nota.
+3143	Enviar minhas notas ({0})
+3144	Remover nota
+3145	O que deve mudar aqui?
+3146	Adicionar nota
+3147	Revise o plano, por favor. Minhas notas:
+3148	Sobre “{0}”: {1}
+3149	Sugerir minha próxima mensagem
+3150	Texto cinza na caixa vazia depois de uma resposta. Tab coloca-o na caixa. Uma chamada curta extra ao modelo.
+3151	Também com modelos locais
+3152	Desativado por padrão: seu próprio computador escreve mais uma resposta curta depois de cada resposta.
+3153	Abrir no painel Artefatos
+3154	vídeo com mais de 200 MB
+3155	Cache de contexto do Gemini
+3156	Guarda por alguns minutos nos servidores do Google o início longo de um chat que não muda, para que os próximos pedidos custem menos. Só quando economiza dinheiro. Ativado por padrão.
+3157	IA de imagens e vídeos…
+3158	IA de imagens e vídeos
+3159	Desativado por padrão. Quando ativado e com internet, a IA pode criar uma imagem ou um vídeo a partir de uma descrição com a sua própria chave do provedor (create_image, create_video). Imagens desenhadas com SVG, HTML ou Three.js continuam funcionando offline, sem isso.
+3160	Imagens
+3161	Vídeos
+3162	O provedor cobra por cada imagem ou vídeo. Um vídeo pode levar alguns minutos.
+3163	Ainda não há chave salva para {0}: adicione uma em Seus provedores.
+3164	Imagens e vídeos criados a partir de uma descrição pelo seu provedor. Em vez disso, a IA os desenha sozinha (SVG, HTML, Three.js).

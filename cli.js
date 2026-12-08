@@ -14,7 +14,7 @@ import { runSpecs, reportText as e2eReport, listSpecs } from './lib/e2e.js';
 import { systemNode } from './lib/lsp.js';
 import { rtkStatus } from './lib/rtk.js';
 import { codegraphStatus, codegraphIndex } from './lib/codegraph.js';
-import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS } from './public/extra-tools.js';
+import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, mediaGenCaps, applyMediaGenDef } from './public/extra-tools.js';
 import { runDoctor, writeClipboard } from './lib/desktoptools.js';
 import { studioSlashParse, runStudioSlash, studioPendingAnswer, OFFICE_KINDS } from './lib/clistudio.js';
 import { probeGhCli, ghSetupRequiredError } from './lib/github.js';
@@ -105,7 +105,8 @@ const { isStaticServer, previewNote, previewRule, previewForFileUrl } = await im
 const { asksAbout, abilityNote } = await import('./public/abilities.js');
 const { intentText } = await import('./public/plugins/intents.js'); // what a message asks for, in any language
 const { aiLanguageLine } = await import('./public/i18n.js'); // Settings → Language
-const { parseArgs, toAnthropic, toResponses, toOpenAI, toGemini, resolveWire, effortParams, isEffortError, fitThinking, anthropicCache, applyPromptCache, isCacheError, stripCache, createCacheWarmer, buildCacheWarmPayload, AUDIO_EXT, audioFormat, audioMime, buildAttachmentParts, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
+const { parseArgs, toAnthropic, toResponses, toOpenAI, toGemini, resolveWire, effortParams, isEffortError, fitThinking, anthropicCache, applyPromptCache, isCacheError, stripCache, createCacheWarmer, buildCacheWarmPayload, AUDIO_EXT, audioFormat, audioMime, VIDEO_EXT, VIDEO_INLINE_MAX_BYTES, videoMime, buildAttachmentParts, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
+const { createGeminiCacheManager, geminiExplicitCacheSpec, isGoogleAiStudioBase, estimateGeminiPrefixTokens, extractGeminiPrefixParts } = await import('./public/geminicache.js');
 const { isVirtualModel, routeTurn, createTurnRouter, formatRoutedLabel } = await import('./lib/router.js');
 const { extractText } = await import('./lib/extract.js');
 const { matchRule } = await import('./public/permrules.js');
@@ -120,7 +121,7 @@ const { userRules, plainFacts, logEntry, replyGist, loggable } = await import('.
 let cliTurnLogs = []; // this message's tool logs (a Stop hook can send the agent back for another run): the project log entry
 const { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, tokensShort } = await import('./public/context.js');
 const { discoverModes, modeFor, modeAllowsTool } = await import('./lib/modes.js'); // custom modes (.comedy/modes/*.md)
-const { spendStatus, spendLine } = await import('./public/spendcap.js'); // per-chat / daily spend caps
+const { usageCostUsd, spendStatus, spendLine } = await import('./public/spendcap.js'); // per-chat / daily spend caps
 // This run's tokens (every model call, helpers' included) and the rolling summary of what was compacted.
 const cliUsage = { total: null, byModel: {} };
 let cliSummary = '';
@@ -401,7 +402,7 @@ const CLI_TOOL_DEFS = [
   // to manage_task, and the guides name todo_write, ask_user and delegate_task).
   { name: 'manage_task', description: 'Start, inspect, send stdin to, or kill background terminal processes (action: start|list|status|send_input|kill).', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['start', 'list', 'status', 'send_input', 'kill'] }, command: { type: 'string' }, task_id: { type: 'string' }, input: { type: 'string' } }, required: ['action'] } },
   { name: 'notebook_edit', description: 'Change one cell of a Jupyter notebook (.ipynb): replace its source, insert a new cell after it, or delete it. read_file shows a notebook as numbered cells.', parameters: { type: 'object', properties: { path: { type: 'string' }, cell: { type: 'integer', description: 'Cell number from read_file (1 = first); 0 with insert puts the new cell first' }, action: { type: 'string', enum: ['replace', 'insert', 'delete'] }, source: { type: 'string', description: 'The cell text (replace and insert)' }, cell_type: { type: 'string', enum: ['code', 'markdown', 'raw'] } }, required: ['path', 'cell'] } },
-  { name: 'create_artifact', description: 'Save an artifact in .comedy/artifacts (the app shows it in its Artifacts pane). type: markdown (a report), html (an interactive page), mermaid (a diagram), chart (content is a Chart.js config in JSON: { "type": "bar", "data": { "labels": [...], "datasets": [{ "label": "...", "data": [...] }] } }), table (CSV with a header line, or JSON rows), slides (Markdown, one slide per part between lines with only ---). The same title again saves a new version.', parameters: { type: 'object', properties: { title: { type: 'string' }, type: { type: 'string', enum: ['markdown', 'html', 'mermaid', 'chart', 'table', 'slides'] }, content: { type: 'string' }, summary: { type: 'string' } }, required: ['title', 'content'] } },
+  { name: 'create_artifact', description: 'Save an artifact in .comedy/artifacts (the app shows it in its Artifacts pane). type: markdown (a report), html (an interactive page), mermaid (a diagram), chart (content is a Chart.js config in JSON: { "type": "bar", "data": { "labels": [...], "datasets": [{ "label": "...", "data": [...] }] } }), table (CSV with a header line, or JSON rows), slides (Markdown, one slide per part between lines with only ---). The same title again saves a new version.', parameters: { type: 'object', properties: { title: { type: 'string' }, type: { type: 'string', enum: ['markdown', 'html', 'mermaid', 'chart', 'table', 'slides'] }, content: { type: 'string' }, summary: { type: 'string' }, placement: { type: 'string', enum: ['pane', 'inline'], description: 'inline: a small widget shown in the app\'s chat (html, chart, table, mermaid; at most 450 px tall)' } }, required: ['title', 'content'] } },
   { name: 'create_skill', description: 'Save a reusable guide (SKILL.md): in the project (.agents/skills, the default) or for every project of this user (scope user).', parameters: { type: 'object', properties: { name: { type: 'string' }, description: { type: 'string' }, content: { type: 'string' }, scope: { type: 'string', enum: ['workspace', 'user'] } }, required: ['name', 'content'] } },
   { name: 'todo_write', description: 'Create or update the task list shown to the user. Send the full list each time.', parameters: { type: 'object', properties: { todos: { type: 'array', items: { type: 'object', properties: { content: { type: 'string' }, status: { type: 'string', enum: ['pending', 'in_progress', 'completed'] } }, required: ['content', 'status'] } } }, required: ['todos'] } },
   { name: 'ask_user', description: 'Ask the user a question when you truly need their decision. Optionally offer short answer options.', parameters: { type: 'object', properties: { question: { type: 'string' }, options: { type: 'array', items: { type: 'string' } } }, required: ['question'] } },
@@ -533,9 +534,24 @@ const cliHooks = async (...a) => {
 // a notification): the same events, with the same fields, as the app fires (public/app.js runHooksFor).
 let cliHookCtx = { sessionId: 'cli', workspace: '' };
 const cliHookBg = (event, input = {}) => cliHooks(event, { session_id: cliHookCtx.sessionId, ...input }, cliHookCtx.workspace).catch(() => null);
+const cliMediaGenOnline = (ws) => {
+  if (CLI_PROFILE === 'restricted') return false;
+  if (srv.netWatch?.last?.online === false) return false;
+  if (srv.settings.permissions?.internetAccess === 'off') return false;
+  if (ws) {
+    const normWs = path.resolve(ws).toLowerCase();
+    const proj = (srv.settings.projects || []).find((p) => p?.path && normWs.startsWith(path.resolve(p.path).toLowerCase()));
+    if (proj?.permissions?.internetAccess === 'off') return false;
+  }
+  return true;
+};
+const cliMediaGenCaps = (ws) => mediaGenCaps(srv.settings, { online: cliMediaGenOnline(ws) });
 const cliModeTools = (mode, ws, { helper = false } = {}) => {
   const custom = modeFor(ws, mode); // a custom mode's tools allow-list (lib/modes.js); built-in modes: null
-  const usable = profileTools(CLI_TOOL_DEFS).filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)));
+  const caps = cliMediaGenCaps(ws);
+  const usable = profileTools(CLI_TOOL_DEFS)
+    .filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)))
+    .map((t) => applyMediaGenDef(t.name, t, caps));
   return mode === 'chat' ? usable.filter((t) => ['web_search', 'web_fetch', 'web_interact', 'search_chats', 'remember', 'roll_dice', 'flip_coin', 'calculate'].includes(t.name))
     : mode === 'plan' ? usable.filter((t) => CLI_READ_ONLY.has(t.name) || t.name === 'web_interact' || (t.name.startsWith('rea_') && !CLI_REA_RISKY.has(t.name)) || CLI_MCP.get(t.name)?.readOnly || CLI_EXT_TOOLS.get(t.name)?.readOnly)
       : usable;
@@ -666,7 +682,7 @@ async function httpError(r) {
 // signal (Ctrl+C) stops it. The wire formats come from public/wire.js, the same code the app uses: Anthropic's tool
 // results go back in one message, the Responses API (Meta) works, the effort setting is sent where the provider
 // takes it, and Anthropic's own models get prompt caching.
-async function callCliModel(model, messages, fullDefs, { signal, onText, onThink, noCache = false, sessionId = '', turnId = '' } = {}) {
+async function callCliModel(model, messages, fullDefs, { signal, onText, onThink, noCache = false, sessionId = '', turnId = '', session = null } = {}) {
   if (isVirtualModel(model)) {
     const phys = await cliResolvePhysical(model, {});
     if (!phys) throw new Error('No physical model available for router.');
@@ -734,12 +750,53 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
 
   const target = srv.cloudTarget(model.provider);
   if (target.error) throw new Error(target.error);
-  const wire = resolveWire(model, messages, target.p.wire || 'openai');
+  let wire = resolveWire(model, messages, target.p.wire || 'openai');
   const cacheOpts = { noCache: !!noCache, sessionId: sessionId || CLI_RUN.chatId || '' };
   const info = target.p.models?.find((x) => x.id === model.name) || {};
+  const geminiNativeBase = () => target.base.replace(/\/openai\/?$/, '');
+  const geminiCliRequest = async ({ method, path: sub, body, signal: reqSig }) => {
+    const hasBody = method === 'POST' || method === 'PATCH';
+    const headers = { ...(hasBody ? { 'content-type': 'application/json' } : {}), ...(target.key ? { 'x-goog-api-key': target.key } : {}) };
+    const r = await (target.fetch || traceFetch)(`${geminiNativeBase()}${sub}`, {
+      method,
+      headers,
+      ...(hasBody ? { body: JSON.stringify(body || {}) } : {}),
+      signal: reqSig || signal,
+    });
+    const text = await r.text().catch(() => '');
+    let json = null;
+    try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON */ }
+    return { ok: r.ok, status: r.status, json, text };
+  };
+  let baseGeminiPayload = null;
+  let geminiEnsured = null;
+  if (
+    srv.settings.geminiExplicitCache !== false
+    && !noCache
+    && session
+    && (wire === 'gemini' || model.provider === 'google' || model.provider === 'gemini')
+    && !model.noGeminiNative
+    && !model.noCache
+    && isGoogleAiStudioBase(target.base, wire)
+  ) {
+    const spec = geminiExplicitCacheSpec(model);
+    if (spec && !cliGeminiCache.isCoolingDown(model)) {
+      baseGeminiPayload = toGemini(messages, toolDefs);
+      applyPromptCache('gemini', baseGeminiPayload, model, cacheOpts);
+      const parts = extractGeminiPrefixParts(baseGeminiPayload);
+      const est = estimateGeminiPrefixTokens({ systemInstruction: parts.systemInstruction, tools: parts.tools, toolConfig: parts.toolConfig, contents: parts.settled });
+      if (wire === 'gemini' || session.geminiCache?.name || est >= spec.minTokens) {
+        const price = srv.pricingFor ? srv.pricingFor(model.provider, model.name) : null;
+        geminiEnsured = await cliGeminiCache.ensureCache({
+          enabled: true, noCache: false, model, basePayload: baseGeminiPayload, session, price, baseUrl: target.base, wire, signal, request: geminiCliRequest,
+        });
+        if (geminiEnsured.cache && wire !== 'gemini') wire = 'gemini';
+      }
+    }
+  }
   const post = (sub, payload) => {
     const geminiNative = wire === 'gemini';
-    const base = geminiNative ? target.base.replace(/\/openai\/?$/, '') : target.base;
+    const base = geminiNative ? geminiNativeBase() : target.base;
     const headers = geminiNative ? { 'content-type': 'application/json', ...(target.key ? { 'x-goog-api-key': target.key } : {}) } : srv.providerHeaders(target.p, target.key);
     return (target.fetch || traceFetch)(`${base}${sub}`, { method: 'POST', headers, body: JSON.stringify(payload), signal }); // (target.fetch: AWS Bedrock, Vertex AI, a sign-in)
   };
@@ -824,9 +881,19 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
   }
 
   if (wire === 'gemini') {
-    const payload = toGemini(messages, toolDefs);
-    applyPromptCache('gemini', payload, model, cacheOpts);
-    const r = await send(`/models/${encodeURIComponent(model.name)}:streamGenerateContent?alt=sse`, payload, {});
+    const basePayload = baseGeminiPayload || applyPromptCache('gemini', toGemini(messages, toolDefs), model, cacheOpts);
+    const subPath = `/models/${encodeURIComponent(model.name)}:streamGenerateContent?alt=sse`;
+    const reqPayload = geminiEnsured?.cache ? geminiEnsured.payload : basePayload;
+    let r = await post(subPath, reqPayload);
+    if (!r.ok && geminiEnsured?.cache) {
+      const err = await httpError(r);
+      if (cliGeminiCache.handleGenerateError({ model, session, error: err, status: err.status })) {
+        r = await post(subPath, basePayload);
+      } else {
+        throw err;
+      }
+    }
+    if (!r.ok) throw await httpError(r);
     let content = ''; let reasoning = ''; let usage = null; let stopReason = '';
     const toolCalls = [];
     for await (const j of sseJson(r)) {
@@ -871,11 +938,14 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
   return { content, reasoning, toolCalls: calls.filter((c) => c?.name).map((c) => ({ id: c.id, name: c.name, args: parseArgs(c.argsText) })), usage, stopReason, wire: 'openai' };
 }
 
+// Gemini explicit context cache manager for CLI runs (settings.geminiExplicitCache, on by default).
+const cliGeminiCache = createGeminiCacheManager();
+
 // Prompt Cache Warmer for interactive CLI sessions (settings.cacheWarmer, on by default).
 const cliCacheWarmer = createCacheWarmer({
   isEnabled: () => !!srv.settings.cacheWarmer,
   onWarm: async (st) => {
-    if (!srv.settings.cacheWarmer || !st?.model || st.model.provider === 'ollama') return;
+    if (!srv.settings.cacheWarmer || !st?.model || st.model.provider === 'ollama' || st.geminiExplicitCache) return;
     const target = srv.cloudTarget(st.model.provider);
     if (target.error) return;
     const req = buildCacheWarmPayload(st.wire, st.model, st.messages, st.tools, { sessionId: st.sessionId });
@@ -896,7 +966,7 @@ function replyCost(model, u) {
   if (!u) return 0;
   if (typeof u.cost === 'number') return u.cost;
   const p = srv.pricingFor ? srv.pricingFor(model.provider, model.name) : (srv.settings.modelPricing || {})[`${model.provider}:${model.name}`] || (srv.settings.modelPricing || {})[model.name];
-  return p ? ((u.prompt || 0) * (Number(p.input) || 0) + (u.completion || 0) * (Number(p.output) || 0)) / 1e6 : 0;
+  return p ? usageCostUsd(model, u, { [`${model.provider}:${model.name}`]: p }) : 0;
 }
 const pause = (ms, signal) => new Promise((res, rej) => { const t = setTimeout(res, ms); signal?.addEventListener('abort', () => { clearTimeout(t); rej(Object.assign(new Error('Stopped'), { name: 'AbortError' })); }, { once: true }); });
 async function cliModelCall(model, messages, toolDefs, turnUsage, opts = {}) {
@@ -1357,7 +1427,7 @@ function cliRecorder({ workspace, model, mode, perm, noSave, from, title, automa
     session: s,
     user(text, attachments = []) {
       const id = cliId();
-      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, text: atext, data }) => ({ id: aid, name, mime, kind, ...(format ? { format } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}) })) } : {};
+      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, size, duration, width, height, frames, text: atext, data }) => ({ id: aid, name, mime, kind, ...(format ? { format } : {}), ...(size != null ? { size } : {}), ...(duration != null ? { duration } : {}), ...(width != null ? { width } : {}), ...(height != null ? { height } : {}), ...(Array.isArray(frames) && frames.length ? { frames } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}) })) } : {};
       appendMessage(s, { id, role: 'user', content: text, ...recAtt, ts: Date.now() }, { idGen: cliId });
       if (s.title === 'New Conversation') s.title = text.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Terminal chat';
       soon();
@@ -1673,7 +1743,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   const created = []; // files the agent made new this turn
   const ship = { asked: false, packaged: false, built: false, wrote: false, folder: null, ran: false, failed: false, toldRun: false, toldFix: false, denied: false };
   const turn = { ...turnFlags(typed), created: [], chat: ckChat === undefined ? rec?.id : ckChat, id: turnId }; // what the user's own words allow (public/integrity.js); the server remembers what this run created; chat + id: file checkpoints
-  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: [scratchHere], ...extra });
+  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: [scratchHere], online: cliMediaGenOnline(workspace), ...extra });
   const scratchHere = srv.scratchDirFor(rec?.id || 'cli'); // this chat's scratchpad (public/scratchpad.js)
   let finished = false;
   const repeats = {};
@@ -1724,7 +1794,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     for (;;) {
       live = cliLive();
       try {
-        reply = await cliModelCall(model, view, activeTools, turnUsage, { signal, onText: (t) => { said += t; live.text(t); }, onThink: live.think, sessionId: sessionId || rec?.id || '', turnId });
+        reply = await cliModelCall(model, view, activeTools, turnUsage, { signal, onText: (t) => { said += t; live.text(t); }, onThink: live.think, sessionId: sessionId || rec?.id || '', turnId, session: helper ? null : rec?.session || null });
         if (resumedFrom) { reply.content = joinResumed(resumedFrom, reply.content || ''); view = viewBase; }
         break;
       } catch (e) {
@@ -1762,7 +1832,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       }
     }
     if (!helper && onWireState && model.provider !== 'ollama') {
-      onWireState({ model, wire: reply.wire || 'openai', messages: view, tools: compactTools(activeTools, schemaProfile(model, srv.settings.schemaProfile)), promptTokens: reply.usage?.prompt || 0, cachedTokens: reply.usage?.cached || 0 });
+      onWireState({ model, wire: reply.wire || 'openai', messages: view, tools: compactTools(activeTools, schemaProfile(model, srv.settings.schemaProfile)), promptTokens: reply.usage?.prompt || 0, cachedTokens: reply.usage?.cached || 0, geminiExplicitCache: Boolean(rec?.session?.geminiCache?.name) });
     }
     if (!reply.toolCalls.length && reply.content && activeTools.length) { // a call written as text (JSON, or "find_guide good-ui")
       const r = rescueTextCalls(reply.content, activeTools, later);
@@ -1776,7 +1846,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     if (miss) {
       // One more try with a firmer note; if that misses too, the line goes in as it should be.
       const again = messages.map((m, i) => (i === messages.length - 1 && m.role === 'user' ? { ...m, content: `${m.content}\n\n${redoNote(miss)}` } : m));
-      const second = await cliModelCall(model, again, activeTools, turnUsage);
+      const second = await cliModelCall(model, again, activeTools, turnUsage, { signal, sessionId: sessionId || rec?.id || '', turnId, session: helper ? null : rec?.session || null });
       const still = checkReply(joke, second.content);
       reply.content = still && miss.fix ? (miss.mode === 'append' ? `${miss.fix}\n\n${second.content}` : miss.fix) : second.content;
     }
@@ -2078,7 +2148,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       let printed = false;
       let atLineStart = true;
       const rail = isColorEnabled() ? `  ${C.rule}\u2502${C.reset} ${C.dim}` : '';
-      const onChunk = tc.name === 'run_command' || tc.name === 'manage_mcp' ? (t) => { // manage_mcp prints the OAuth sign-in link while it waits
+      const onChunk = tc.name === 'run_command' || tc.name === 'manage_mcp' || tc.name === 'create_video' ? (t) => { // manage_mcp: OAuth link; create_video: progress
         if (!printed) { printed = true; }
         if (!isColorEnabled()) { process.stdout.write(t); return; }
         const s = String(t);
@@ -3044,7 +3114,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     console.log(`${C.dim}Continuing "${resumed.title || 'Chat'}" (${(resumed.messages || []).filter((m) => m.role === 'user').length} messages, ${cliAgo(resumed.updated || 0)}).${C.reset}`);
   }
   // Multimodal attachments for CLI (--attach <file> and REPL /attach <file>): images, PDFs (native base64 +
-  // lib/extract.js text fallback), audio clips, Office docs and text files.
+  // lib/extract.js text fallback), videos, audio clips, Office docs and text files.
   const CLI_IMG_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
   const loadCliAttachment = async (rawPath) => {
     const clean = String(rawPath || '').trim().replace(/^["']|["']$/g, '');
@@ -3054,6 +3124,14 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (!st.isFile()) throw new Error('not a file');
     const name = path.basename(full);
     const ext = (name.split('.').pop() || '').toLowerCase();
+    if (VIDEO_EXT.test(name)) {
+      if (st.size > 200e6) throw new Error('video over 200 MB');
+      const mime = videoMime(name);
+      if (st.size <= VIDEO_INLINE_MAX_BYTES) {
+        return { id: cliId(), kind: 'video', name, mime, size: st.size, data: fs.readFileSync(full).toString('base64') };
+      }
+      return { id: cliId(), kind: 'video', name, mime, size: st.size };
+    }
     const buf = fs.readFileSync(full);
     if (CLI_IMG_MIME[ext]) {
       if (st.size > 15e6) throw new Error('image over 15 MB');
@@ -3095,13 +3173,22 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     for (const a of list) {
       if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${a.text}\n</attachment>`;
     }
-    const providerWire = srv.PROVIDER_MAP[activeModel?.provider]?.wire || '';
-    const { parts: mediaParts, textNotes } = buildAttachmentParts(list, activeModel, providerWire);
+    const providerInfo = srv.PROVIDER_MAP[activeModel?.provider];
+    const providerWire = providerInfo?.wire || '';
+    const modelMeta = providerInfo?.models?.find((x) => x.id === activeModel?.name);
+    const modelForCaps = modelMeta && activeModel?.vision === undefined && !activeModel?.caps
+      ? { ...activeModel, ...(modelMeta.vision ? { vision: 1 } : {}) }
+      : activeModel;
+    const { parts: mediaParts, textNotes } = buildAttachmentParts(list, modelForCaps, providerWire);
     for (const note of textNotes) text += `\n\n${note}`;
     const imgs = list.filter((a) => a.kind === 'image');
     const msg = { role: 'user', content: text };
-    if (imgs.length && activeModel?.provider === 'ollama' && !mediaParts.length) {
-      msg.images = imgs.map((a) => a.data);
+    if (activeModel?.provider === 'ollama') {
+      const frameImgs = mediaParts
+        .filter((p) => p?.type === 'image_url' && p.image_url?.url)
+        .map((p) => String(p.image_url.url).replace(/^data:[^,]*,/, ''));
+      const allImgs = [...imgs.map((a) => a.data), ...frameImgs].filter(Boolean);
+      if (allImgs.length) msg.images = allImgs;
     } else if (imgs.length || mediaParts.length) {
       msg.content = [
         { type: 'text', text: text || ' ' },
@@ -3821,7 +3908,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (line === '/attach' || line.startsWith('/attach ')) {
       const arg = line.slice(7).trim();
       if (!arg) {
-        console.log(cliPendingAttachments.length ? `Pending attachments: ${cliPendingAttachments.map((a) => `${a.name} (${a.kind})`).join(', ')}` : 'No pending attachments. Use /attach <file> (image, PDF, audio, doc or text) or /attach clear.');
+        console.log(cliPendingAttachments.length ? `Pending attachments: ${cliPendingAttachments.map((a) => `${a.name} (${a.kind})`).join(', ')}` : 'No pending attachments. Use /attach <file> (image, PDF, audio, video, doc or text) or /attach clear.');
       } else if (arg === 'clear') {
         cliPendingAttachments.length = 0;
         console.log('Cleared pending attachments.');

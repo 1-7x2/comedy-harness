@@ -10,13 +10,20 @@
 
 export const SPEND_WARN_DEFAULT = 0.8;
 
-// What one usage record cost in USD: { prompt, completion, cost? } (a single reply or a running total).
+// What one usage record cost in USD: { prompt, completion, cached?, cost? } (a single reply or a running total).
 export function usageCostUsd(model, usage, pricing = {}) {
   if (!usage) return 0;
   if (typeof usage.cost === 'number') return usage.cost;
   const p = (model && (pricing[`${model.provider}:${model.name}`] || pricing[model.name])) || null;
   if (!p) return 0;
-  return ((usage.prompt || 0) * (Number(p.input) || 0) + (usage.completion || 0) * (Number(p.output) || 0)) / 1e6;
+  const prompt = Math.max(0, Number(usage.prompt) || 0);
+  const cached = Math.min(prompt, Math.max(0, Number(usage.cached) || 0));
+  const inRate = Number(p.input) || 0;
+  const outRate = Number(p.output) || 0;
+  const cacheReadRate = p.cacheRead != null ? Number(p.cacheRead)
+    : (p.cache_read != null ? Number(p.cache_read) : inRate);
+  const uncached = Math.max(0, prompt - cached);
+  return (uncached * inRate + cached * cacheReadRate + (Number(usage.completion) || 0) * outRate) / 1e6;
 }
 
 // One cap's state: stop at or past the cap, warn at or past warnAt of it, ok below (cap 0: off).

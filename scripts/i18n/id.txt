@@ -3126,3 +3126,26 @@
 3139	poster, sampul buku, Pinterest
 3140	postingan Instagram dan feed
 3141	judul film, adegan ultrawide
+3142	Klik bagian mana pun dari rencana untuk menambahkan catatan.
+3143	Kirim catatan saya ({0})
+3144	Hapus catatan
+3145	Apa yang perlu diubah di sini?
+3146	Tambah catatan
+3147	Tolong perbaiki rencananya. Catatan saya:
+3148	Tentang “{0}”: {1}
+3149	Sarankan pesan saya berikutnya
+3150	Teks abu-abu di kotak kosong setelah balasan. Tab memasukkannya ke kotak. Satu panggilan model singkat tambahan.
+3151	Juga dengan model lokal
+3152	Mati secara bawaan: komputer kamu sendiri menulis satu balasan singkat lagi setelah setiap jawaban.
+3153	Buka di panel Artefak
+3154	video lebih dari 200 MB
+3155	Cache konteks Gemini
+3156	Menyimpan bagian awal chat yang panjang dan tidak berubah di server Google selama beberapa menit, supaya permintaan berikutnya lebih murah. Hanya jika menghemat biaya. Aktif secara bawaan.
+3157	AI gambar & video…
+3158	AI gambar & video
+3159	Mati secara bawaan. Saat aktif dan kamu online, AI bisa membuat gambar atau video dari deskripsi dengan kunci penyedia milikmu sendiri (create_image, create_video). Gambar yang digambar dengan SVG, HTML, atau Three.js tetap berjalan offline tanpa ini.
+3160	Gambar
+3161	Video
+3162	Penyedia menagih biaya untuk setiap gambar atau video. Video bisa butuh beberapa menit.
+3163	Belum ada kunci tersimpan untuk {0}: tambahkan di Penyedia kamu.
+3164	Gambar dan video yang dibuat penyedia kamu dari deskripsi. Sebagai gantinya, AI menggambarnya sendiri (SVG, HTML, Three.js).

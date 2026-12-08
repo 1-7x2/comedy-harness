@@ -38,6 +38,77 @@ export function audioMime(name = '', format = '') {
   return AUDIO_MIME_BY_EXT[f] || 'audio/mpeg';
 }
 
+export const VIDEO_EXT = /\.(mp4|webm|mov|m4v|mkv|avi|mpe?g|3gp)$/i;
+export const VIDEO_INLINE_MAX_BYTES = 20e6;
+const VIDEO_MIME_BY_EXT = {
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+  m4v: 'video/mp4',
+  mkv: 'video/x-matroska',
+  avi: 'video/x-msvideo',
+  mpeg: 'video/mpeg',
+  mpg: 'video/mpeg',
+  '3gp': 'video/3gpp',
+};
+
+export function videoMime(name = '', mime = '') {
+  const m = String(mime || '').toLowerCase().split(';')[0].trim();
+  if (m.startsWith('video/')) return m;
+  const ext = String(name || '').toLowerCase().split('.').pop();
+  return VIDEO_MIME_BY_EXT[ext] || 'video/mp4';
+}
+
+export function videoFrameTimestamps(duration, maxFrames = 8) {
+  const d = Number(duration);
+  const cap = Math.max(1, Math.min(8, Math.floor(Number(maxFrames) || 8)));
+  if (!Number.isFinite(d) || d <= 0) return [0];
+  const count = d <= 0.5 ? 1 : Math.min(cap, Math.max(2, Math.round(d * 2)));
+  if (count === 1) return [0];
+  const step = d / count;
+  const maxT = Math.max(0, d - 0.05);
+  const out = [];
+  for (let i = 0; i < count; i++) out.push(Math.min(maxT, Number((i * step).toFixed(3))));
+  return out;
+}
+
+export function fitFrameSize(width, height, maxSide = 768) {
+  const w = Number(width) || 0;
+  const h = Number(height) || 0;
+  if (w <= 0 || h <= 0) return { width: 0, height: 0 };
+  const longest = Math.max(w, h);
+  if (longest <= maxSide) return { width: Math.round(w), height: Math.round(h) };
+  const scale = maxSide / longest;
+  return { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) };
+}
+
+function base64Bytes(b64) {
+  const s = String(b64 || '').replace(/^data:[^,]*,/, '');
+  if (!s) return 0;
+  const pad = s.endsWith('==') ? 2 : s.endsWith('=') ? 1 : 0;
+  return Math.max(0, Math.floor((s.length * 3) / 4) - pad);
+}
+
+export function videoByteSize(a) {
+  const declared = Number(a?.size) || 0;
+  const actual = a?.data ? base64Bytes(a.data) : 0;
+  return Math.max(declared, actual);
+}
+
+function fmtSizeShort(bytes) {
+  const n = Number(bytes) || 0;
+  if (n <= 0) return '';
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)} MB`;
+  if (n >= 1e3) return `${Math.max(1, Math.round(n / 1e3))} KB`;
+  return `${n} B`;
+}
+
+export function supportsVision(model) {
+  if (!model) return false;
+  if (model.vision === false) return false;
+  return !!(model.vision === true || model.vision === 1 || (Array.isArray(model.caps) && model.caps.includes('vision')));
+}
+
 export function supportsNativePdf(model, wire = '') {
   if (!model) return false;
   if (model.pdf === true) return true;
@@ -75,6 +146,30 @@ export function supportsNativeAudio(model, wire = '') {
   return false;
 }
 
+export function supportsNativeVideo(model, wire = '') {
+  if (!model) return false;
+  if (model.video === true) return true;
+  if (model.video === false) return false;
+  const p = String(model.provider || '').toLowerCase();
+  const n = String(model.name || '').toLowerCase();
+  const w = String(wire || model.wire || '').toLowerCase();
+  // Google Gemini native GenerateContent (inline_data up to 20 MB).
+  if ((p === 'google' || p === 'gemini' || w === 'gemini') && !model.noGeminiNative) {
+    return /gemini-/.test(n) && !/(?:^|[-/])(?:embedding|imagen|veo)|-image\b/.test(n);
+  }
+  // OpenRouter video_url (conservative: Gemini and Qwen-VL / Qwen-Omni families).
+  if (p === 'openrouter') {
+    if (/(?:^|~)google\/gemini-/.test(n) && !/(?:embedding|imagen|veo)|-image\b/.test(n)) return true;
+    if (/(?:^|~)qwen\/qwen[\d.]*-(?:vl|omni)/.test(n)) return true;
+    return false;
+  }
+  // DashScope / Alibaba OpenAI-compatible mode (Qwen-VL / Qwen-Omni / QVQ document video_url).
+  if (p === 'dashscope' || p === 'alibaba' || p === 'alibaba-cn' || p === 'qwen' || p.startsWith('qwen-token-plan')) {
+    return /qwen[\d.]*-(?:vl|omni)|qvq/.test(n);
+  }
+  return false;
+}
+
 export function hasNativePdfParts(messages) {
   return Array.isArray(messages) && messages.some((m) => Array.isArray(m?.content) && m.content.some((c) => c?.type === 'document' && c.data));
 }
@@ -83,23 +178,29 @@ export function hasNativeAudioParts(messages) {
   return Array.isArray(messages) && messages.some((m) => Array.isArray(m?.content) && m.content.some((c) => c?.type === 'audio' && c.data));
 }
 
+export function hasNativeVideoParts(messages) {
+  return Array.isArray(messages) && messages.some((m) => Array.isArray(m?.content) && m.content.some((c) => c?.type === 'video' && c.data));
+}
+
 // Pick the concrete wire for a request: OpenAI/Azure switches to Responses for native PDF input_file blocks;
-// Google Gemini switches to native Gemini GenerateContent for native PDF/audio inline_data blocks.
+// Google Gemini switches to native Gemini GenerateContent for native PDF/audio/video inline_data blocks.
 export function resolveWire(model, messages = [], providerWire = '') {
   const base = String(providerWire || model?.wire || 'openai').toLowerCase();
   if (base === 'anthropic' || base === 'responses' || base === 'gemini') return base;
   const p = String(model?.provider || '').toLowerCase();
   if ((p === 'openai' || p === 'azure') && !model?.noResponses && hasNativePdfParts(messages)) return 'responses';
-  if ((p === 'google' || p === 'gemini') && !model?.noGeminiNative && (hasNativePdfParts(messages) || hasNativeAudioParts(messages))) return 'gemini';
+  if ((p === 'google' || p === 'gemini') && !model?.noGeminiNative && (hasNativePdfParts(messages) || hasNativeAudioParts(messages) || hasNativeVideoParts(messages))) return 'gemini';
   return base || 'openai';
 }
 
-// Build canonical multimodal parts & fallback text notes for PDF and audio attachments.
+// Build canonical multimodal parts & fallback text notes for PDF, audio and video attachments.
 export function buildAttachmentParts(attachments = [], model = null, wire = '') {
   const parts = [];
   const textNotes = [];
   const pdfOk = supportsNativePdf(model, wire);
   const audioOk = supportsNativeAudio(model, wire);
+  const videoOk = supportsNativeVideo(model, wire);
+  const visionOk = supportsVision(model) || videoOk;
   for (const a of attachments || []) {
     if (!a) continue;
     if (a.kind === 'pdf') {
@@ -116,6 +217,35 @@ export function buildAttachmentParts(attachments = [], model = null, wire = '') 
         parts.push({ type: 'audio', name: a.name || `audio.${format}`, mime: a.mime || audioMime(a.name, format), format, data: a.data });
       } else {
         textNotes.push(`<attachment name="${a.name || 'audio'}">\n[Audio attachment (${a.mime || audioMime(a.name, a.format)}), not supported by this model.]\n</attachment>`);
+      }
+    } else if (a.kind === 'video') {
+      const name = a.name || 'video.mp4';
+      const mime = videoMime(name, a.mime);
+      const bytes = videoByteSize(a);
+      const dur = Number(a.duration);
+      const durAttr = Number.isFinite(dur) && dur > 0 ? ` duration="${dur.toFixed(1)}s"` : '';
+      const frames = Array.isArray(a.frames) ? a.frames.filter((f) => f && f.data) : [];
+      if (videoOk && a.data && bytes <= VIDEO_INLINE_MAX_BYTES) {
+        const raw = String(a.data).replace(/^data:[^,]*,/, '');
+        parts.push({ type: 'video', name, mime, data: raw });
+      } else if (visionOk && frames.length) {
+        for (const f of frames) {
+          const url = String(f.data).startsWith('data:') ? f.data : `data:image/jpeg;base64,${f.data}`;
+          parts.push({ type: 'image_url', image_url: { url } });
+        }
+        const times = frames.map((f) => `${Number(f.t || 0).toFixed(1)}s`).join(', ');
+        const countWord = frames.length === 1 ? '1 still frame' : `${frames.length} still frames`;
+        textNotes.push(`<attachment name="${name}" kind="video"${durAttr}>Shown as ${countWord} at ${times}; the sound track is not included.</attachment>`);
+      } else {
+        const details = [mime];
+        if (Number.isFinite(dur) && dur > 0) details.push(`${dur.toFixed(1)}s`);
+        if (bytes > 0) details.push(fmtSizeShort(bytes));
+        const reason = !visionOk && !videoOk
+          ? 'This model cannot see video or images.'
+          : videoOk && bytes > VIDEO_INLINE_MAX_BYTES
+            ? 'Over the 20 MB inline limit and no preview frames could be extracted.'
+            : 'No preview frames could be extracted from this video.';
+        textNotes.push(`<attachment name="${name}" kind="video"${durAttr}>\n[Video attachment (${details.join(', ')}). ${reason}]\n</attachment>`);
       }
     }
   }
@@ -226,6 +356,7 @@ export function toAnthropic(messages) {
           return { type: 'document', source: { type: 'base64', media_type: c.mime || 'application/pdf', data: c.data }, ...(c.name ? { title: c.name } : {}) };
         }
         if (c.type === 'audio') return { type: 'text', text: `[audio: ${c.name || 'clip'}]` };
+        if (c.type === 'video') return { type: 'text', text: `[video: ${c.name || 'clip'}]` };
         return { type: 'text', text: String(c.text || '').trim() };
       }).filter((b) => b.type !== 'text' || b.text);
       for (const img of m.images || []) blocks.push(imageBlock(`data:image/png;base64,${img}`)); // (Ollama's form, from a CLI history)
@@ -258,6 +389,9 @@ export function toResponses(messages) {
           if (c.type === 'audio' && c.data) {
             return { type: 'input_audio', input_audio: { data: c.data, format: c.format || audioFormat(c.mime, c.name) } };
           }
+          if (c.type === 'video') {
+            return { type: 'input_text', text: `[video: ${c.name || 'clip'}]` };
+          }
           return { type: 'input_text', text: c.text || '' };
         });
         input.push({ role: 'user', content: items });
@@ -285,6 +419,12 @@ export function toOpenAI(messages, model = null) {
       if (c?.type === 'audio' && c.data) {
         changed = true;
         return { type: 'input_audio', input_audio: { data: c.data, format: c.format || audioFormat(c.mime, c.name) } };
+      }
+      if (c?.type === 'video' && c.data) {
+        changed = true;
+        const mime = videoMime(c.name, c.mime);
+        const url = String(c.data).startsWith('data:') ? c.data : `data:${mime};base64,${c.data}`;
+        return { type: 'video_url', video_url: { url } };
       }
       if (c?.type === 'document' && c.data) {
         changed = true;
@@ -341,6 +481,8 @@ export function toGemini(messages, tools = []) {
           parts.push({ inline_data: { mime_type: c.mime || 'application/pdf', data: c.data } });
         } else if (c.type === 'audio' && c.data) {
           parts.push({ inline_data: { mime_type: c.mime || audioMime(c.name, c.format), data: c.data } });
+        } else if (c.type === 'video' && c.data) {
+          parts.push({ inline_data: { mime_type: videoMime(c.name, c.mime), data: String(c.data).replace(/^data:[^,]*,/, '') } });
         } else if (c.text) {
           parts.push({ text: String(c.text) });
         }
@@ -586,7 +728,7 @@ export function buildCacheWarmPayload(wire, model, messages = [], tools = [], op
   return { wire: 'openai', path: '/chat/completions', payload };
 }
 
-export const isCacheError = (msg) => /cache_control|prompt_cache_key|cached_content/i.test(String(msg || ''));
+export const isCacheError = (msg) => /cache_control|prompt_cache_key|cached_content|cachedContent/i.test(String(msg || ''));
 export function stripCache(payload) {
   if (!payload || typeof payload !== 'object') return payload;
   if (Array.isArray(payload.system)) payload.system = payload.system.map((b) => b.text).join('\n\n');
@@ -598,6 +740,7 @@ export function stripCache(payload) {
   }
   delete payload.prompt_cache_key;
   delete payload.cached_content;
+  delete payload.cachedContent;
   return payload;
 }
 
