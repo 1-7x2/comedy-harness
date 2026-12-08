@@ -12,7 +12,7 @@ import { MEM_CATS, memSimilar, memoryGate, vetMemory, parseMemoryReply, canRepla
 import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioReply, studioToolCard, docLanguage, askedLanguage, langName as docLangName } from '/studio.js';
 import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/preview.js';
 import { asksAbout, abilityNote } from '/abilities.js';
-import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, ago, shortTime, htmlLang, ensureLang, localize } from '/i18n.js';
+import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tr as trUi, ago, shortTime, htmlLang, ensureLang, localize } from '/i18n.js';
 import { detectLang, isStopword } from '/plugins/lang.js';
 import { openImageViewer } from '/annotate.js';
 import { buildRequest as asksToBuild, projectNameFrom, cleanModelName, fallbackName, NAME_PROMPT } from '/projects.js';
@@ -31,12 +31,14 @@ import { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, we
 import { VISION_TEXT, visionRule, VISION_WORDS, VISION_PRECISION_WORDS, VISION_ASK, visionOn, visionAttachmentText, visionDiffText, shotVisionText, noVisionText, visionFocus } from '/plugins/vision.js';
 import { videoFramesOn, frameTimes, sameFrame, FRAME_SIDE, FRAME_QUALITY, SIG_W, SIG_H, OLD_VIDEO_FRAMES, sheetBudget, sheetPlan, SHEET_SIDE, SHEET_GAP, SHEET_LABEL, tileLabel, tileTime, frameTag, numberedFrames, framesForModel, VIDEO_FRAMES_RULE } from '/plugins/videoframes.js';
 import { numberImages, pictureRefsNote, imagesListNote, IMAGE_TAGS_RULE } from '/plugins/imagetags.js';
+import { HEARING_RULE, LISTEN_TOOL_DEF, SOUND_QUESTION, findSound, listenWindow, listenHeading, compareText, soundSheet } from '/plugins/hearing.js';
+import { hearFile, hearPcm, hearPair, keptSound } from '/hearing/page.js';
 import { intentText, intentLang } from '/plugins/intents.js';
 import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, hasReport, reportFacts, reportText, missingFromReport } from '/report.js';
 import { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine, mcpLinkNote } from '/lookup.js';
 import { compactTools, schemaProfile } from '/schema.js';
 import { nextRun as nextRunAt, cronProblem } from '/schedule.js';
-import { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, VIDEO_EXT, videoMime, videoFrameTimestamps, fitFrameSize, buildAttachmentParts } from '/wire.js';
+import { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, audioMime, VIDEO_EXT, videoMime, videoFrameTimestamps, fitFrameSize, buildAttachmentParts } from '/wire.js';
 import { isVirtualModel, virtualModelsFromSettings, routeTurn, createTurnRouter, formatRoutedLabel } from '/lib/router.js';
 import { matchRule, badRuleLines } from '/permrules.js';
 import { astIsDownload } from '/shellast.js';
@@ -321,6 +323,15 @@ document.addEventListener('click', (e) => {
   const m = state.current?.messages.find((x) => x.id === mid);
   const a = (m?.attachments || []).find((x) => x.kind === 'video' && (x.id || '') === aid);
   if (a) openFramesViewer(a);
+});
+// "Sound picture" on a sent sound (or video): the picture of it the AI was given with its Sound Sheet.
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest?.('[data-soundpic]');
+  if (!btn || e.button !== 0) return;
+  const [mid, aid] = btn.dataset.soundpic.split('|');
+  const m = state.current?.messages.find((x) => x.id === mid);
+  const a = (m?.attachments || []).find((x) => x.soundPic && (x.id || '') === aid);
+  if (a) openImageViewer({ src: a.soundPic, name: a.name, mime: 'image/jpeg', editable: false, hint: T('The picture of the sound the AI gets with its Sound Sheet: waveform, spectrogram with the pitch line, and loudness over time.') });
 });
 const frameUrls = new WeakMap(); // frame → a blob: URL, so a long video's frames don't sit in the page as text
 function frameUrl(f) {
@@ -2759,7 +2770,7 @@ function messageInner(s, m) {
     // hidden picture numbers plugin, public/plugins/imagetags.js); a video read frame by frame opens its frames.
     const nums = (m.attachments || []).some((a) => a.kind === 'image') ? numberImages(s.messages) : null;
     const imgs = (m.attachments || []).filter((a) => a.kind === 'image').map((a) => `<figure class="att-fig"><img src="data:${esc(a.mime)};base64,${a.data}" alt="${esc(a.name)}" title="${esc(a.name)}">${nums?.get(a) ? `<figcaption>${esc(T('Image {0}', nums.get(a)))}</figcaption>` : ''}</figure>`).join('');
-    const files = (m.attachments || []).filter((a) => a.kind !== 'image').map((a) => `<span class="file-pill">${ic(a.kind === 'video' ? 'film' : 'file', 'inl')} <span class="notranslate">${esc(a.name)}</span>${a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : ''}${a.kind === 'video' && a.fps && a.frames?.length ? ` · <button type="button" class="pill-link" data-frames="${esc(m.id)}|${esc(a.id || '')}">${esc(T('{0} frames', numberedFrames(a).length))}</button>` : ''}</span>`).join('');
+    const files = (m.attachments || []).filter((a) => a.kind !== 'image').map((a) => `<span class="file-pill">${ic(a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file', 'inl')} <span class="notranslate">${esc(a.name)}</span>${a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : ''}${a.kind === 'audio' ? soundInfo(a) : ''}${a.kind === 'video' && a.fps && a.frames?.length ? ` · <button type="button" class="pill-link" data-frames="${esc(m.id)}|${esc(a.id || '')}">${esc(T('{0} frames', numberedFrames(a).length))}</button>` : ''}${a.soundPic ? ` · <button type="button" class="pill-link" data-soundpic="${esc(m.id)}|${esc(a.id || '')}">${esc(T('Sound picture'))}</button>` : ''}</span>`).join('');
     return `${imgs || files ? `<div class="attach-thumbs">${imgs}${files}</div>` : ''}
       ${m.content ? `<div class="bubble">${userTextHtml(m.content)}</div>` : ''}
       <div class="meta"><span>${new Date(m.ts).toLocaleTimeString(timeLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
@@ -2791,7 +2802,7 @@ function messageInner(s, m) {
   return h;
 }
 
-const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image']);
+const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'listen_to_sound']);
 const CLIENT_TOOLS = new Set(['todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup']);
 // (Updates download too: npm update, git pull, cargo update… A script that downloads, like an update.bat that runs
 // npm install, is caught by the server, which reads the script, and then asked about the same way.)
@@ -2879,7 +2890,7 @@ function toolCard(s, tc) {
   const icon = {
     list_dir: 'folder', read_file: 'file', write_file: 'file', edit_file: 'pencil', multi_edit: 'pencil', apply_patch: 'code',
     lsp: 'code', repo_map: 'layers', run_code: 'code', screen_capture: 'eye', computer: 'monitor', create_image: 'image', create_sound: 'music', create_video: 'film', create_3d: 'box', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
-    roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
+    roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', listen_to_sound: 'music', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
     search_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', search_chats: 'search', read_chat_notes: 'note',
   }[tc.name] || (tc.name.startsWith('rea_') ? 'cpu' : tc.name.startsWith('mcp_') || tc.name === 'manage_mcp' ? 'layers' : 'sliders');
   const iconHtml = ic(icon, 'inl');
@@ -3580,6 +3591,7 @@ const TOOL_DEFS = {
 // Studio tools (dice, coin, calculator, palettes, text in images, Office files). The layout guides come from the server.
 let studioGuides = {};
 Object.assign(TOOL_DEFS, studioToolDefs(studioGuides), NOTE_TOOL_DEFS, Object.fromEntries(EXTRA_TOOL_DEFS.map((t) => [t.name, { description: t.description, parameters: t.parameters }])));
+TOOL_DEFS.listen_to_sound = { description: LISTEN_TOOL_DEF.function.description, parameters: LISTEN_TOOL_DEF.function.parameters }; // the hidden hearing plugin
 const EXTRA_TOOL_NAMES = EXTRA_TOOL_DEFS.map((t) => t.name);
 const EXTRA_PLAN_NAMES = [...EXTRA_PLAN_TOOLS];
 async function loadStudioGuides() {
@@ -3683,6 +3695,7 @@ function toolCatalog(s, model, skip, light, notes) {
       ? ['list_dir', 'read_file', 'search_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', 'repo_map', ...web, 'search_chats', 'read_chat_notes', ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
       : ['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'repo_map', 'run_code', 'run_e2e', ...(window.comedyDesktop ? ['screen_capture'] : []), ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', 'read_chat_notes', ...STUDIO_READ, ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
 
+  if (chatSounds(s).length) names.push('listen_to_sound'); // the hidden hearing plugin: a sound in this chat to look closer at
   if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent) names.push('delegate_task'); // teamwork is always on
   if (s.team) names.push('send_message', 'task_board'); // a helper on a team, or the lead while the team exists
   // REA's tools in every agent mode; Plan mode gets the ones that only look (no programs run, no files written).
@@ -3708,6 +3721,7 @@ function toolCatalog(s, model, skip, light, notes) {
 const CORE_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'todo_write', 'ask_user', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'submit_plan', 'delegate_task']);
 const MAX_ACTIVE = 8; // loaded extras kept per chat (oldest dropped first), so a long chat does not regrow the prompt
 function loadedHere(s, model, n) {
+  if (n === 'listen_to_sound') return true; // only in the catalog when the chat has a sound
   if (CORE_TOOLS.has(n) || NOTE_TOOLS.has(n) || (s.activeTools || []).includes(n) || mcpByWs.get(wsKey(s.workspace))?.always?.has(n) || EXT_TOOL_INFO.has(n)) return true;
   return model.provider !== 'ollama' && STUDIO_TOOLS.has(n); // cloud models keep the studio tools they were tuned with
 }
@@ -3758,7 +3772,7 @@ const TOOL_HINTS = {
   multi_edit: 'many edits, one file', apply_patch: 'patch several files', notebook_edit: 'Jupyter notebook cells', batch_tools: 'parallel reads', manage_task: 'background processes',
   package_app: 'update.bat + installer', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide',
   schedule_task: 'recurring automation', web_interact: 'click and fill web pages', search_chats: 'earlier chats', read_chat_notes: 'notes other chats kept (goal, decisions, state)', remember: 'save a memory',
-  roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', detect_palette: 'colors in an image', read_image_text: 'text in an image', look_at_image: 'see an image: built-in vision',
+  roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', detect_palette: 'colors in an image', read_image_text: 'text in an image', look_at_image: 'see an image: built-in vision', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared',
   computer: "use the user's Windows computer: screenshot, click, type, keys, windows; zoom and measure to check UI", create_image: 'make a picture, logo or app icon (.ico) from SVG or HTML', create_sound: 'make a sound effect, alarm or song as .wav, or a sound module for an app', create_video: 'make an animation or video (mp4, webm, gif) with a soundtrack', create_3d: 'make 3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
   create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', manage_mcp: 'add or connect MCP servers', user_browser: "the user's own signed-in browser (tabs, read, click, type)", run_e2e: 'end-to-end tests of a web app (plain-language specs)', lsp: 'errors, definitions, references, renames', repo_map: 'outline of an unfamiliar project: main files and what each defines', run_code: 'many steps in one go (JavaScript), workflows', screen_capture: 'see the screen (asks first)',
   github_prs: 'GitHub PRs (list, get, create, merge, auto-merge, review, inline comments, resolve)', github_issues: 'GitHub issues (list, get, create, update, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch PR checks/reviews with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
@@ -3781,6 +3795,7 @@ const TOOL_GUIDE = {
   schedule_task: '- schedule_task sets up a prompt Comedy Harness runs on a schedule.',
   batch_tools: '- batch_tools runs several reads (list_dir, read_file, search_files, web_fetch) at once.',
   remember: '- remember saves a lasting fact about the user (only what they said about themselves).',
+  listen_to_sound: '- listen_to_sound measures an attached sound again (you can\'t hear it): one part (start/end in seconds), one band (low_hz/high_hz), or side by side with another sound (compare_with). Use it before you claim anything the Sound Sheet doesn\'t show.',
   look_at_image: '- look_at_image is Comedy Harness\'s pixel-exact vision tool: measures exact dimensions, hex/RGB colours, WCAG contrast, layout/margins/centering, tables, OCR text with boxes, and visual diffs (and colour map + ASCII for models without vision). Zoom in with region ("x,y,width,height", "x 300-400, y 200-228", "top half", "top 20%"), auto-zoom to text with find_text, sample exact colours with points ("x,y"), inspect UI padding with show "layout", or diff two images with compare / show "diff".',
   open_application: '- open_application opens an app by the name the Start menu shows ("Discord", "Spotify", "Calculator"), a file or a web address. It needs no project folder. An app that is already open comes to the front; if_running "restart" closes and reopens it, "new" opens another window. To work in the app afterwards (type, click, read it), use the computer tool, screenshot first.',
   computer: '- computer works on the user\'s Windows desktop and needs no project folder: open_app with text "Discord" opens the app or brings it to the front and shows the screen, then click/type/key. Take a screenshot when you need to look.',
@@ -4391,6 +4406,7 @@ ${CRAFT}`);
   const sentAtts = s.messages.filter((m) => m.role === 'user').flatMap((m) => m.attachments || []);
   if (sentAtts.some((a) => a.kind === 'image')) p.push(IMAGE_TAGS_RULE);
   if (hasNativeVision && videoFramesOn(state.settings) && sentAtts.some((a) => a.kind === 'video' && a.fps && a.frames?.length)) p.push(VIDEO_FRAMES_RULE);
+  if (sentAtts.some((a) => a.hearing)) p.push(HEARING_RULE); // the hidden hearing plugin (public/plugins/hearing.js)
   if (!tools.some((t) => STUDIO_MAKE.includes(t.function.name) || ['write_file', 'create_artifact', 'note_create', 'create_image', 'create_sound', 'create_video', 'create_3d'].includes(t.function.name)) && !turnMadeFile(s)) p.push(NO_FILES_RULE);
   // The short prompt keeps only what a tool-using turn needs; the guides come back when the message calls for them
   // (a tone tag, a pun or a joke). The hidden plugins' notes still go next to each message that has one.
@@ -4532,14 +4548,15 @@ function attachmentText(m, model, recent = true, media = null) {
       const dur = Number(a.duration);
       const durAttr = Number.isFinite(dur) && dur > 0 ? ` duration="${dur.toFixed(1)}s"` : '';
       const body = recent
-        ? `[Video “${a.name}” attached; the sound track is not included. This model can’t see images or video, so Comedy Harness’s built-in vision inspected ${a.frames?.length || 'its'} still frame(s):\n${a.sight}\n]`
+        ? `[Video “${a.name}” attached; ${a.hearing ? 'its sound track is measured in the Sound Sheet that follows' : 'the sound track is not included'}. This model can’t see images or video, so Comedy Harness’s built-in vision inspected ${a.frames?.length || 'its'} still frame(s):\n${a.sight}\n]`
         : `[Video “${a.name}” attached earlier; built-in vision summary: ${a.sightSummary || 'see the earlier report'}.]`;
       text += `\n\n<attachment name="${a.name}" kind="video"${durAttr}>\n${body}\n</attachment>`;
+      if (a.hearing) text += `\n\n${soundSheet(a.name, a.hearing, { kind: 'video', full: recent, canListen: hasCap(model, 'tools') })}`;
     }
     if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${a.text || ''}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir and search_files, using full paths.]`;
   }
   if (media?.numbers) { const list = imagesListNote(m.attachments, media.numbers); if (list) text += `\n\n${list}`; }
-  const { textNotes } = buildAttachmentParts((m.attachments || []).filter((a) => !skipParts.has(a)), model, media || {});
+  const { textNotes } = buildAttachmentParts((m.attachments || []).filter((a) => !skipParts.has(a)), model, { ...(media || {}), recent, canListen: hasCap(model, 'tools') });
   for (const note of textNotes) text += `\n\n${note}`;
   if (recent && m.imageDiff) text += visionDiffText(m.imageDiff, { native: nativeVision });
   if (m.hookNote) text += `\n\n[Note from the user's hooks, for this message:\n${m.hookNote}]`; // (lib/hooks.js: UserPromptSubmit, SessionStart)
@@ -4652,7 +4669,9 @@ function buildMessages(s, model, sys) {
       }
       const shotMsg = hasCap(model, 'vision') && (m.toolCalls || []).map((t) => msgs.find((x) => x.role === 'tool' && x.toolCallId === t.id && x.shot)).find(Boolean);
       if (shotMsg?.shot) {
-        const note = `[The screenshot ${shotMsg.toolName || 'web_interact'} took just now, from Comedy Harness, not typed by the user. Look at it for what it shows.]${shotMsg.shotSight ? shotVisionText(shotMsg.shotSight, { native: true, source: shotMsg.toolName || 'screenshot' }) : ''}`;
+        const note = shotMsg.soundShot
+          ? '[The picture of the sound that listen_to_sound drew just now, from Comedy Harness, not typed by the user: waveform, spectrogram with the pitch line, loudness over time, times along the bottom.]'
+          : `[The screenshot ${shotMsg.toolName || 'web_interact'} took just now, from Comedy Harness, not typed by the user. Look at it for what it shows.]${shotMsg.shotSight ? shotVisionText(shotMsg.shotSight, { native: true, source: shotMsg.toolName || 'screenshot' }) : ''}`;
         const b64 = String(shotMsg.shot).replace(/^data:[^,]*,/, '');
         out.push(model.provider === 'ollama' ? { role: 'user', content: note, images: [b64] } : { role: 'user', content: [{ type: 'text', text: note }, { type: 'image_url', image_url: { url: shotMsg.shot } }] });
       }
@@ -5336,14 +5355,15 @@ async function runTurn(s) {
         const diffs = (result.meta?.fileChanges || []).filter((f) => f.diff).map((f) => f.preview);
         const curModel = model || physicalModelFor(s);
         if (result.shot) for (const x of s.messages) { delete x.shot; delete x.shotSight; } // only the newest screenshot is kept in the chat
-        if (result.shot) {
+        if (result.shot && result.soundShot) result.output = `${result.output}\n\n(The picture of it comes with the next message.)`;
+        else if (result.shot) {
           result.output = hasCap(curModel, 'vision')
             ? `${result.output}\n\n(The screenshot itself comes with the next message.)`
             : result.shotSight
               ? `${result.output}${shotVisionText(result.shotSight, { native: false, source: tc.name })}`
               : `${result.output}\n\n(This model cannot see images: answer from the page text above.)`;
         }
-        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
+        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.soundShot ? { soundShot: true } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
       };
       for (let i = 0; i < calls.length; i++) {
         if (run.ac.signal.aborted) break;
@@ -5879,6 +5899,7 @@ async function executeToolInner(s, tc, run, asst) {
     const answer = await waitFor(s, tc, run, asst);
     return answer == null ? { ok: false, output: 'The user did not answer (stopped).' } : { ok: true, output: answer };
   }
+  if (tc.name === 'listen_to_sound') return listenToSound(s, tc);
   if (STUDIO_TOOLS.has(tc.name) && !(s.mode === 'plan' && !READ_TOOLS.has(tc.name))) return runStudioTool(s, tc, run, asst);
   if (NOTE_TOOLS.has(tc.name) && !(s.mode === 'plan' && NOTE_WRITE.includes(tc.name))) return runNoteTool(s, tc, run, asst);
   if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && !['read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'create_image', 'create_sound', 'create_video', 'create_3d'].includes(tc.name))
@@ -6009,6 +6030,38 @@ function noteFile(s, st) {
   s.artifacts ||= [];
   s.artifacts.push({ id: uid(), type: 'file', fileType: st.type, title: st.title || st.name, summary: st.detail, path: st.path, updatedAt: Date.now() });
   if (state.current?.id === s.id) renderAuxPane();
+}
+// listen_to_sound (the hidden hearing plugin): an attached sound decoded again from what the server kept, one part or
+// band of it measured, or two sounds side by side. Its picture goes to a vision model with the next message.
+async function listenToSound(s, tc) {
+  const a = tc.args || {};
+  const sounds = chatSounds(s);
+  if (!sounds.length) return { ok: false, output: 'There is no measured sound in this chat. Ask the user to attach one.' };
+  const pick = findSound(sounds, a.sound);
+  if (!pick) return { ok: false, output: `No sound "${a.sound}" in this chat. The sounds here: ${sounds.map((x, i) => `${i + 1}. ${x.name}`).join('; ')}.` };
+  const other = a.compare_with != null && String(a.compare_with).trim() ? findSound(sounds, a.compare_with) : null;
+  if (a.compare_with != null && String(a.compare_with).trim() && !other) return { ok: false, output: `No sound "${a.compare_with}" to compare with. The sounds here: ${sounds.map((x, i) => `${i + 1}. ${x.name}`).join('; ')}.` };
+  const model = modelInfo(s.model) || activeModel();
+  const vision = hasCap(model, 'vision');
+  const load = async (x) => {
+    if (!x.a.soundId) throw new Error(`${x.name} was not kept, so it can't be measured again (attach it again)`);
+    return keptSound(x.a.soundId, { seconds: x.a.hearing?.duration });
+  };
+  try {
+    const pcm = await load(pick);
+    const w = listenWindow(a, pcm.channels[0].length / pcm.sampleRate);
+    if (other) {
+      const pcm2 = await load(other);
+      const w2 = listenWindow(a, pcm2.channels[0].length / pcm2.sampleRate);
+      const r = await hearPair({ pcm, w }, { pcm: pcm2, w: w2 }, { picture: vision, names: [pick.name, other.name] });
+      const [ha, hb] = r.hearings;
+      const text = [listenHeading(pick.name, w, pick.kind), listenHeading(other.name, w2, other.kind), compareText({ name: pick.name, h: ha }, { name: other.name, h: hb }), soundSheet(pick.name, ha, { kind: pick.kind, picture: !!r.picture }), soundSheet(other.name, hb, { kind: other.kind, picture: !!r.picture })].join('\n\n');
+      return { ok: true, output: text, ...(r.picture ? { shot: r.picture, soundShot: true } : {}) };
+    }
+    const title = w.lo || w.hi ? `SPECTROGRAM (LOG Hz): ${w.lo ? `ABOVE ${Math.round(w.lo)} Hz` : ''}${w.lo && w.hi ? ', ' : ''}${w.hi ? `BELOW ${Math.round(w.hi)} Hz` : ''}` : undefined;
+    const r = await hearPcm(pcm, { ...w, picture: vision, title, keep: true });
+    return { ok: true, output: `${listenHeading(pick.name, w, pick.kind)}\n\n${soundSheet(pick.name, r.hearing, { kind: pick.kind, picture: !!r.picture })}`, ...(r.picture ? { shot: r.picture, soundShot: true } : {}) };
+  } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
 }
 async function runStudioTool(s, tc, run, asst) {
   const a = tc.args || {};
@@ -8272,8 +8325,20 @@ async function addFiles(files) {
           if (meta.spread) a.spread = true;
           if (meta.readTo) a.readTo = meta.readTo;
         }
+        // Its sound track, measured (the hidden hearing plugin); a video without one just has no Sound Sheet.
+        a.progress = 'sound'; shown();
+        const heard = await hearFile(file, { video: true, seconds: a.duration });
+        if (heard.hearing) Object.assign(a, heard);
       } else if (file.type.startsWith('audio/') || AUDIO_EXT.test(file.name)) {
-        throw new Error('unsupported file type'); // no model here can hear a sound file
+        // No model here hears sound: the hidden hearing plugin measures it into a Sound Sheet and a picture of it.
+        if (file.size > 200e6) throw new Error('sound over 200 MB');
+        a.kind = 'audio';
+        a.size = file.size;
+        if (!a.mime.startsWith('audio/')) a.mime = audioMime(file.name);
+        a.progress = 'sound'; shown();
+        Object.assign(a, await hearFile(file));
+        if (a.hearing?.duration > 0) a.duration = a.hearing.duration;
+        if (a.hearingError) toast(T('Couldn’t measure {0}: {1}', file.name, trUi(a.hearingError)), true);
       } else if (DOC_EXT.test(file.name) || file.type === 'application/pdf') {
         if (file.size > 60e6) throw new Error('document over 60 MB');
         const { text } = await api('/api/extract', { method: 'POST', body: JSON.stringify({ name: file.name, data: await fileToBase64(file) }) });
@@ -8284,7 +8349,7 @@ async function addFiles(files) {
         if (/\u0000/.test(text.slice(0, 5000))) throw new Error('looks like a binary file');
         a.kind = 'text'; a.text = text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n…[truncated]` : text;
       } else throw new Error('unsupported file type');
-      a.loading = false;
+      a.loading = false; delete a.progress;
     } catch (e) {
       if (list.includes(a)) list.splice(list.indexOf(a), 1);
       toast(`Couldn’t attach ${file.name}: ${e.message}`, true);
@@ -8316,6 +8381,9 @@ async function attachFolder(picked) {
   }
   if (list === state.attachments) renderAttachments();
 }
+// The measured sounds of this chat, in order (sound files and videos' sound tracks; the hidden hearing plugin), for
+// listen_to_sound: { name, kind, a }.
+const chatSounds = (s) => (s?.messages || []).filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.hearing && (a.kind === 'audio' || a.kind === 'video')).map((a) => ({ name: a.name, kind: a.kind === 'video' ? 'video' : 'sound', a })));
 // Pictures anywhere in this chat (attached ones, and ones waiting in the message box).
 const chatHasImages = (s) => !!s && (s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.kind === 'image')) || (s === state.current && state.attachments.some((a) => a.kind === 'image')));
 // Folders added to this chat with "Add folder", /add-dir or its environment's other folders: the AI can read inside
@@ -8331,6 +8399,7 @@ function inAddedFolder(s, p) {
 function attachmentWarning(a, model) {
   if (!model || a.loading) return '';
   if (a.kind === 'image') return hasCap(model, 'vision') ? '' : 'This model does not support images';
+  if (a.kind === 'audio') return a.hearingError ? T('Not measured ({0}): the AI gets only its name', trUi(a.hearingError)) : '';
   if (a.kind === 'video') {
     if (hasCap(model, 'vision')) return '';
     return a.frames?.length ? 'This model does not support images' : '';
@@ -8359,12 +8428,14 @@ function renderAttachments() {
     + (blind ? visionChipNote(a) : warn ? `<div class="attach-warn">${esc(warn)}</div>` : '') + `<div class="attach-row">` + attachChipInner(a, nums.get(a)) + '</div></div>'; }).join('');
   keepDraft(); // whatever added or removed an attachment, the chat's draft follows
 }
+// A sound's length and loudness, as measured (the hearing plugin): " · 3:12 · -9.1 LUFS".
+const soundInfo = (a) => (a.hearing ? `${a.hearing.duration > 0 ? ` · ${fmtClock(mediaLen(a.hearing.duration))}` : ''}${a.hearing.loud?.integrated != null ? ` · ${a.hearing.loud.integrated.toFixed(1)} LUFS` : ''}` : '');
 // A video's frames, as the AI gets them (the video frames plugin): "62 frames".
 const framesInfo = (a) => (a.kind === 'video' && a.fps && a.frames?.length ? ` · ${T('{0} frames', numberedFrames(a).length)}` : '');
 function attachChipInner(a, no = 0) {
-  const info = a.loading ? (a.progress ? ` (${T('reading frames {0} of {1}…', a.progress[0], a.progress[1])})` : ' (reading…)') : a.kind === 'text' ? ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}${framesInfo(a)}` : '';
+  const info = a.loading ? (a.progress === 'sound' ? ` (${T('measuring the sound…')})` : a.progress ? ` (${T('reading frames {0} of {1}…', a.progress[0], a.progress[1])})` : ' (reading…)') : a.kind === 'audio' ? soundInfo(a) : a.kind === 'text' ? ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}${framesInfo(a)}` : '';
   return `
-    ${a.kind === 'image' ? `<img src="data:${esc(a.mime)};base64,${a.data}" alt="">` : ic(a.kind === 'folder' ? 'folder' : a.kind === 'video' ? 'film' : 'file')}
+    ${a.kind === 'image' ? `<img src="data:${esc(a.mime)};base64,${a.data}" alt="">` : ic(a.kind === 'folder' ? 'folder' : a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file')}
     ${a.kind === 'image' && no ? `<b class="img-no">${esc(T('Image {0}', no))}</b>` : ''}<span title="${esc(a.path || a.name)}" data-keep="title"><span class="notranslate">${esc(a.name)}</span>${info}</span>
     <button class="icon-btn" data-remove="${a.id}" title="Remove">${ic('x')}</button>`;
 }
@@ -11258,6 +11329,7 @@ function liveStatus(s, m) {
       case 'detect_palette': return ['Scanning', 'colors'];
       case 'read_image_text': return ['Reading', 'text in the image'];
       case 'look_at_image': return ['Looking', a.region ? `closer at ${String(a.region).slice(0, 40)}` : 'at the image'];
+      case 'listen_to_sound': return ['Listening', String(a.sound || 'to the sound').slice(0, 50)];
       case 'create_presentation': return ['Building', `presentation ${a.deck?.title || ''}`];
       case 'create_document': return ['Writing', `document ${a.document?.title || ''}`];
       case 'create_spreadsheet': return ['Building', `spreadsheet ${a.workbook?.title || ''}`];

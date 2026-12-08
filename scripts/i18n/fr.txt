@@ -3129,3 +3129,15 @@
 3199	{0} étaient identiques au photogramme précédent et ne sont donc pas renvoyés.
 3200	Montrer les vidéos à l’IA photogramme par photogramme (5 par seconde)
 3201	Chaque photogramme reçoit une étiquette comme « clip.mp4 photogramme #12 ». Les photogrammes identiques ne sont envoyés qu’une fois, et les autres sont regroupés dans quelques images, pour rester léger. Désactivé : 8 images fixes.
+3202	Image du son
+3203	L’image du son que l’IA reçoit avec sa fiche sonore : forme d’onde, spectrogramme avec la ligne de hauteur et sonie au fil du temps.
+3204	son de plus de 200 Mo
+3205	Impossible de mesurer {0} : {1}
+3206	Non mesuré ({0}) : l’IA ne reçoit que son nom
+3207	mesure du son…
+3208	Écoute
+3209	du son
+3210	plus de {0} minutes, trop long pour être mesuré ici
+3211	ce format de son n’a pas pu être décodé ici
+3212	il n’y a aucun son dedans
+3213	la vidéo n’a pas de piste son lisible

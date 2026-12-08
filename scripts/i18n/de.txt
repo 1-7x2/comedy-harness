@@ -3129,3 +3129,15 @@
 3199	{0} sahen aus wie das Einzelbild davor und werden nicht noch einmal gesendet.
 3200	Videos der KI Bild für Bild zeigen (5 pro Sekunde)
 3201	Jedes Einzelbild bekommt eine Beschriftung wie „clip.mp4 Einzelbild #12“. Gleich aussehende Einzelbilder werden nur einmal gesendet, der Rest wird in wenige Bilder gepackt, damit es leicht bleibt. Aus: 8 Standbilder.
+3202	Klangbild
+3203	Das Bild des Klangs, das die KI mit ihrem Klangblatt bekommt: Wellenform, Spektrogramm mit der Tonhöhenlinie und Lautheit über die Zeit.
+3204	Ton über 200 MB
+3205	{0} konnte nicht gemessen werden: {1}
+3206	Nicht gemessen ({0}): die KI bekommt nur den Namen
+3207	messe den Ton…
+3208	Hört
+3209	sich den Ton an
+3210	länger als {0} Minuten, zu lang, um es hier zu messen
+3211	dieses Tonformat konnte hier nicht dekodiert werden
+3212	es ist kein Ton darin
+3213	das Video hat keine lesbare Tonspur

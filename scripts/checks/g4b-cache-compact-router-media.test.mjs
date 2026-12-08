@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { encodeWav } from '../../lib/media/sound/wav.js';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -318,7 +319,7 @@ test('Step 22: router:auto catalog, signal classification, user rules, offline O
 // STEP 23 — Attachments as text (native PDF, audio and video were removed)
 // =========================================================================
 
-test('Step 23 (what is left): PDFs go as their text, sound files are not taken, no native file parts', () => {
+test('Step 23 (what is left): PDFs go as their text, an unmeasured sound file is a note, no native file parts', () => {
   const claude = { provider: 'anthropic', name: 'claude-sonnet-4-6', wire: 'anthropic' };
   const ollama = { provider: 'ollama', name: 'gemma4:e4b' };
   const pdfAtt = { kind: 'pdf', name: 'report.pdf', mime: 'application/pdf', data: 'JVBERi0xLjQK', text: 'Extracted fallback text' };
@@ -501,7 +502,7 @@ test('Step 21 E2E: CLI recovers from truncated finish_reason="length" (no tool c
   assert.equal(focusMock.requests[0].body.prompt_cache_key, undefined, '/compact summary call does not write prompt cache');
 });
 
-test('Step 22 + 23 E2E: CLI sticky router:auto, PDFs as text for every model, sound files refused', async (t) => {
+test('Step 22 + 23 E2E: CLI sticky router:auto, PDFs as text for every model, sound files measured', async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-g4b-e2e-'));
   const dataDir = path.join(tmp, 'data');
   const ws = path.join(tmp, 'ws');
@@ -510,8 +511,11 @@ test('Step 22 + 23 E2E: CLI sticky router:auto, PDFs as text for every model, so
 
   const pdfPath = path.join(ws, 'chart.pdf');
   const audioPath = path.join(ws, 'memo.mp3');
+  const wavPath = path.join(ws, 'tone.wav');
   fs.writeFileSync(pdfPath, sampleTextPdfBuffer('Revenue Q4 is 99M'));
   fs.writeFileSync(audioPath, Buffer.from('ID3fakeaudiobytes'));
+  const tone = Float32Array.from({ length: 48000 * 2 }, (_, i) => 0.3 * Math.sin((2 * Math.PI * 440 * i) / 48000));
+  fs.writeFileSync(wavPath, encodeWav({ left: tone, sampleRate: 48000 }, { channels: 1 }));
   fs.writeFileSync(path.join(ws, 'hello.txt'), 'hi');
 
   const mock = await startMockServer(async (req, res) => {
@@ -575,17 +579,30 @@ test('Step 22 + 23 E2E: CLI sticky router:auto, PDFs as text for every model, so
   assert.ok(!JSON.stringify(oaiReq.body).includes('input_file'));
   assert.equal(oaiReq.body.prompt_cache_key, undefined);
 
-  // 3. A sound file is not taken
+  // 3. A sound file is taken (the hearing plugin): a WAV goes as its Sound Sheet; one that can't be decoded as a note
   const before = mock.requests.length;
-  const rAud = await runCli(['run', '--bare', '--mode', 'chat', '--dir', ws, '--model', 'deepseek:deepseek-v4-pro', '--attach', audioPath, '--output-format', 'json', 'Listen'], { COMEDY_DATA: dataDir });
-  assert.notEqual(rAud.code, 0);
-  assert.match(rAud.stderr, /sound files are not taken/);
-  assert.equal(mock.requests.length, before, 'nothing was sent');
+  const rWav = await runCli(['run', '--bare', '--mode', 'chat', '--dir', ws, '--model', 'deepseek:deepseek-v4-pro', '--attach', wavPath, '--output-format', 'json', 'Listen'], { COMEDY_DATA: dataDir });
+  assert.equal(rWav.code, 0, rWav.stderr);
+  const wavReq = mock.requests.slice(before).find((x) => x.url === '/chat/completions');
+  assert.ok(wavReq, 'the message was sent');
+  const sent = JSON.stringify(wavReq.body.messages);
+  assert.match(sent, /measured by Comedy Harness/);
+  assert.match(sent, /LUFS integrated/);
+  assert.match(sent, /A4/, 'the pitch of the 440 Hz tone');
+  assert.ok(!sent.includes('image_url'), 'no picture for a model that does not see');
+  assert.match(JSON.stringify(wavReq.body), /You can't hear sound/, 'the hearing rule is in the prompt');
+  const beforeMp3 = mock.requests.length;
+  const rAud = await runCli(['run', '--bare', '--mode', 'chat', '--dir', ws, '--model', 'deepseek:deepseek-v4-pro', '--attach', audioPath, '--output-format', 'json', 'Listen'], { COMEDY_DATA: dataDir, COMEDY_FFMPEG: path.join(tmp, 'no-ffmpeg-here') });
+  assert.equal(rAud.code, 0, rAud.stderr);
+  assert.match(rAud.stderr, /Couldn't measure memo\.mp3/);
+  const mp3Req = mock.requests.slice(beforeMp3).find((x) => x.url === '/chat/completions');
+  assert.match(JSON.stringify(mp3Req.body.messages), /could not be measured/);
 
   // 4. DeepSeek: the same text
+  const beforeDs = mock.requests.length;
   const rDs = await runCli(['run', '--bare', '--mode', 'chat', '--dir', ws, '--model', 'deepseek:deepseek-v4-pro', '--attach', pdfPath, '--output-format', 'json', 'Summarize PDF'], { COMEDY_DATA: dataDir });
   assert.equal(rDs.code, 0, rDs.stderr);
-  const dsReq = mock.requests.find((x) => x.url === '/chat/completions' && x.body.model === 'deepseek-v4-pro');
+  const dsReq = mock.requests.slice(beforeDs).find((x) => x.url === '/chat/completions' && x.body.model === 'deepseek-v4-pro');
   assert.ok(dsReq);
   assert.ok(JSON.stringify(dsReq.body.messages).includes('Revenue Q4 is 99M'), 'lib/extract.js extracted text sent');
   assert.ok(!JSON.stringify(dsReq.body.messages).includes('"type":"document"'));
