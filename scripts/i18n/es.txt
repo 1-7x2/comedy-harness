@@ -3150,3 +3150,4 @@
 3161	Vídeos
 3162	El proveedor cobra cada imagen o vídeo. Un vídeo puede tardar unos minutos.
 3163	Aún no hay ninguna clave guardada para {0}: añade una en Tus proveedores.
+3164	Imágenes y vídeos creados a partir de una descripción por tu proveedor. En su lugar, la IA los dibuja ella misma (SVG, HTML, Three.js).

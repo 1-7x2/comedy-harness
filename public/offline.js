@@ -17,6 +17,7 @@ export const NEEDS_INTERNET = [
   { id: 'ssh', name: 'SSH folders and environments', note: 'Unless the other computer is on your local network.' },
   { id: 'automations', name: 'Automations on cloud models', note: 'They run again when you’re back online. Ones on a local model keep running.' },
   { id: 'models-catalog', name: 'Model details from models.dev', note: 'Refreshing prices and context sizes. The last saved copy keeps working.' },
+  { id: 'media-ai', name: 'Picture & video AI', note: 'Pictures and videos made from a description by your provider. The AI draws them itself instead (SVG, HTML, Three.js).' },
   { id: 'webhooks', name: 'Webhooks and chat apps', note: 'Services and messaging apps on the internet can’t reach Comedy Harness. Ones on this PC or your local network still can.' },
 ];
 
