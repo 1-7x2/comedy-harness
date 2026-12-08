@@ -1,31 +1,66 @@
 name: Claude Code Review
 
+# This check runs last. It waits for the "Build setups" run of the same commit, then does
+# the review, and it turns green only when the builds passed AND the review could really
+# run. Before, it finished in under a minute next to the builds, so its green meant
+# nothing: the review agents weren't allowed to read the PR (gh pr view / gh pr diff were
+# blocked), and the action reports success whatever happened.
+#
+# The review action only gets its sign-in token when this file is identical to the copy on
+# main. On a PR that changes this file the action skips itself, and this check fails once
+# because no review ran. That's expected.
+
 on:
   pull_request:
     types: [opened, synchronize, ready_for_review, reopened]
-    # Optional: Only run on specific file changes
-    # paths:
-    #   - "src/**/*.ts"
-    #   - "src/**/*.tsx"
-    #   - "src/**/*.js"
-    #   - "src/**/*.jsx"
+
+# A newer push to the same PR cancels the review that is still waiting or running,
+# so only the latest commit gets checked.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   claude-review:
-    # Optional: Filter by PR author
-    # if: |
-    #   github.event.pull_request.user.login == 'external-contributor' ||
-    #   github.event.pull_request.user.login == 'new-developer' ||
-    #   github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR'
-
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
       pull-requests: read
       issues: read
       id-token: write
+      actions: read # to wait for and read the Build setups results
 
     steps:
+      - name: Wait for the build checks
+        id: builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          run_id=""; status=""
+          # Up to 40 minutes, checking every 20 seconds.
+          for i in $(seq 1 120); do
+            read -r run_id status < <(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=pull_request&per_page=50" \
+              --jq '[.workflow_runs[] | select(.name == "Build setups")] | sort_by(.created_at) | last | "\(.id // "") \(.status // "")"') || true
+            [ -n "$run_id" ] && [ "$status" = "completed" ] && break
+            if [ -z "$run_id" ] && [ "$i" -ge 9 ]; then
+              echo "::warning::No Build setups run was found for $SHA after 3 minutes; reviewing without it."
+              exit 0
+            fi
+            sleep 20
+          done
+          if [ "$status" != "completed" ]; then
+            echo "failed=still running after 40 minutes" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh api "repos/$REPO/actions/runs/$run_id/jobs?per_page=50" \
+            --jq '.jobs[] | "\(.name): \(.conclusion)"' | tee -a "$GITHUB_STEP_SUMMARY"
+          failed=$(gh api "repos/$REPO/actions/runs/$run_id/jobs?per_page=50" \
+            --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .name] | join(", ")')
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
@@ -40,7 +75,32 @@ jobs:
           plugin_marketplaces: 'https://github.com/anthropics/claude-code.git'
           plugins: 'code-review@claude-code-plugins'
           prompt: '/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}'
-          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
+          # The review agents need the same gh commands the code-review command lists, or they can't read the PR.
+          claude_args: >-
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr list:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh search:*)"
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://code.claude.com/docs/en/cli-reference for available options
 
+      - name: Check the review really ran
+        if: ${{ !cancelled() }}
+        env:
+          LOG: ${{ steps.claude-review.outputs.execution_file }}
+        run: |
+          # No log means the action skipped itself (for example on a PR that changes this file).
+          if [ -z "$LOG" ] || [ ! -s "$LOG" ]; then
+            echo "::error::The review didn't run, so this check can't be green. See the Run Claude Code Review step."
+            exit 1
+          fi
+          denied=$(jq -r '[.[] | select(.type == "result") | .permission_denials[]? | "\(.tool_name) \(.tool_input.command // "")"] | unique | join("; ")' "$LOG")
+          if [ -n "$denied" ]; then
+            echo "::error::The review was blocked from using: $denied. Add them to --allowedTools in this file."
+            exit 1
+          fi
+
+      - name: Fail when a build failed
+        if: ${{ !cancelled() && steps.builds.outputs.failed != '' }}
+        env:
+          FAILED: ${{ steps.builds.outputs.failed }}
+        run: |
+          echo "::error::Build setups didn't pass: $FAILED. This check is green only when the builds are too."
+          exit 1
