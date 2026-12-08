@@ -484,11 +484,11 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 #img-viewer .iv-cap { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; max-width: 60vw; font-size: 13px; line-height: normal; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #img-viewer .iv-cap small { color: var(--muted); font-size: 12px; flex: none; }
 #img-viewer .iv-top-acts { display: inline-flex; gap: 6.4px; flex: none; }
-#img-viewer .iv-btn { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 9.6px; display: inline-grid; place-items: center; background: transparent; color: var(--text); cursor: pointer; flex: none; transition: background .12s, color .12s; }
+#img-viewer .iv-btn { width: calc(round(32.8px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); height: calc(round(32.8px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); padding: 0; border: 0; border-radius: 9.6px; display: inline-grid; place-items: center; background: transparent; color: var(--text); cursor: pointer; flex: none; transition: background .12s, color .12s; }
 #img-viewer .iv-top .iv-btn { background: rgba(255, 255, 255, .08); }
 #img-viewer .iv-btn:hover { background: var(--hover); }
 #img-viewer .iv-top .iv-btn:hover { background: rgba(255, 255, 255, .15); }
-#img-viewer .iv-btn .ic { width: 16px; height: 16px; display: block; }
+#img-viewer .iv-btn .ic { width: var(--odd-19); height: var(--odd-19); display: block; }  /* 41 px buttons, icon 19 (odd in odd) */
 #img-viewer .iv-btn.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 var(--dp, 1px) color-mix(in srgb, var(--accent) 45%, transparent); }
 #img-viewer .iv-btn:disabled { opacity: .35; cursor: default; }
 #img-viewer .iv-stage { position: relative; max-width: calc(100vw - 96px); max-height: calc(100vh - 140px); line-height: 0; margin-bottom: 24px; }
@@ -498,10 +498,10 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 #img-viewer .iv-img.zoomable { cursor: zoom-in; }
 #img-viewer .iv-stage.full .iv-img { cursor: zoom-out; }
 #img-viewer .iv-hint { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); font-size: 12px; line-height: normal; color: var(--muted); white-space: nowrap; }
-#img-viewer .iv-bar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 3.2px; height: 48px; padding: 0 8px; border-radius: 16px; background: var(--raise); border: var(--dp, 1px) solid var(--line-2); box-shadow: var(--shadow); }
-#img-viewer .iv-sep { width: var(--dp, 1px); height: 24px; margin: 0 4.8px; background: var(--line-2); flex: none; }
-#img-viewer .iv-swatch { width: 16px; height: 16px; border-radius: 50%; background: var(--c, #ed2553); box-shadow: inset 0 0 0 var(--dp, 1px) rgba(255, 255, 255, .35); display: block; }
-#img-viewer .iv-save { height: 32px; padding: 0 14.4px; border: 0; border-radius: 9.6px; background: var(--accent); color: var(--accent-ink, #fff); font: inherit; font-size: 13px; font-weight: 600; line-height: normal; cursor: pointer; margin-left: 3.2px; }
+#img-viewer .iv-bar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 3.2px; height: calc(round(48.8px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); padding: 0 8px; border-radius: 16px; background: var(--raise); border: var(--dp, 1px) solid var(--line-2); box-shadow: var(--shadow); }
+#img-viewer .iv-sep { width: var(--dp, 1px); height: var(--odd-31); margin: 0 4.8px; background: var(--line-2); flex: none; }
+#img-viewer .iv-swatch { width: var(--odd-19); height: var(--odd-19); border-radius: 50%; background: var(--c, #ed2553); box-shadow: inset 0 0 0 var(--dp, 1px) rgba(255, 255, 255, .35); display: block; }
+#img-viewer .iv-save { height: calc(round(32.8px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); padding: 0 14.4px; border: 0; border-radius: 9.6px; background: var(--accent); color: var(--accent-ink, #fff); font: inherit; font-size: 13px; font-weight: 600; line-height: normal; cursor: pointer; margin-left: 3.2px; }
 #img-viewer .iv-save:hover { filter: brightness(1.08); }
 #img-viewer .iv-save:disabled { opacity: .4; cursor: default; filter: none; } /* nothing marked yet: nothing to save */
 /* custom colour: a hue field (white at the top, black at the bottom), a handle, a swatch and the colour code */
@@ -1089,9 +1089,9 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .calc-expr { font: 13px/20px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
 .calc-res { font-size: 24px; line-height: 32px; font-weight: 700; color: var(--accent); overflow-wrap: anywhere; cursor: copy; margin-top: -8px; font-variant-numeric: tabular-nums; }
 .studio-more { font-size: 13px; color: var(--muted); }
-.studio-more summary { cursor: pointer; font-weight: 600; font-size: 12.5px; list-style: none; color: var(--muted); }
+.studio-more summary { cursor: pointer; font-weight: 600; font-size: 12.5px; list-style: none; color: var(--muted); display: flex; align-items: center; line-height: normal; min-height: var(--odd-23); } /* 23 px: 12.5px capitals take odd rows */
 .studio-more summary::-webkit-details-marker { display: none; }
-.studio-more summary::before { content: "+ "; color: var(--accent); font-family: var(--mono); }
+.studio-more summary::before { content: "+\00a0"; color: var(--accent); font-family: var(--mono); }
 .studio-more[open] summary::before { content: "− "; }
 .studio-more ol { margin: 4px 0 0; padding-left: 24px; }
 .studio-more pre { margin: 8px 0 0; max-height: 240px; overflow: auto; white-space: pre-wrap; font: 12.5px/1.5 var(--mono); background: var(--code-bg); border: 0; border-radius: 8px; padding: 8px 12px; color: var(--text); cursor: copy; }
@@ -1243,6 +1243,7 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .ev-open { padding-top: 0.8px; padding-bottom: 0.8px; }                                                                    /* 23 px */
 .msg .meta button { padding-top: 2.4px; padding-bottom: 2.4px; }                                                                     /* 27 px */
 .perm-pop-foot .aux-mini { height: round(28.8px, var(--dp2, 2px)); }                                                                   /* 36 px */
+.aux-mini > .ic.sm { width: round(12.8px, var(--dp2, 2px)); height: round(12.8px, var(--dp2, 2px)); }                                  /* 16 px: the 30 px pill is even (Scan again) */
 .code-wrap .code-head .icon-btn { padding-top: 3.2px; padding-bottom: 3.2px; }                                                       /* 28 px */
 .menu .m-item { min-height: calc(round(36px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); padding-top: 0; padding-bottom: 0; } /* 45 px, 14.5px text */
 .menu.ctx .m-item { min-height: round(36.8px, var(--dp2, 2px)); }                                                                       /* 46 px, 13.5px text */
@@ -1503,6 +1504,12 @@ html.desktop .tip { -webkit-app-region: no-drag; }
 .sbx-note b { color: var(--text); font-weight: 600; }
 .sbx-note ul { margin: 4px 0 0 16px; padding: 0; }
 .sbx-note li { margin: 2px 0; }
+/* The newest Test's results, one line per check, above the notes */
+.sbx-note ul.sbx-checks { list-style: none; margin: 0 0 8px; }
+.sbx-checks li { display: flex; align-items: center; gap: var(--gap-6, 6px); line-height: normal; color: var(--text); }
+.sbx-checks li > .ic.sm { width: var(--odd-13); height: var(--odd-13); flex: none; opacity: 1; vertical-align: 0; }
+.sbx-checks li.ok > .ic { color: var(--ok); }
+.sbx-checks li.bad > .ic { color: var(--bad); }
 
 /* ================================================================ Keyboard shortcuts editor
    A row per action, its keys drawn as key caps. Heights follow the screen-pixel grid above (125%): the key area
@@ -1512,7 +1519,7 @@ html.desktop .tip { -webkit-app-region: no-drag; }
 #keys-modal .key-row:hover { background: var(--hover); }
 #keys-modal .key-label { flex: 1; min-width: 0; line-height: normal; }
 #keys-modal .key-reset { width: 28px; height: 28px; padding: 0; justify-content: center; flex: none; visibility: hidden; }
-#keys-modal .key-reset > .ic { width: 15.2px; height: 15.2px; display: block; position: relative; top: calc(-1 * var(--dp, 0.8px)); } /* the undo drawing sits one row low in its viewBox */
+#keys-modal .key-reset > .ic { width: 15.2px; height: 15.2px; display: block; } /* the undo symbol's viewBox now centres its drawing (index.html) */
 #keys-modal .key-row.changed .key-reset { visibility: visible; }
 #keys-modal .key-cap { flex: none; min-width: 156px; height: 28px; display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px;
   padding: 0 4.8px; background: none; border: 1px solid transparent; border-radius: 7px; color: var(--text); cursor: pointer; line-height: normal; }

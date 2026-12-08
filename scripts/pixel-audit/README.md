@@ -17,6 +17,21 @@ Output per box: `text t12 b12` = pixel rows above / below the capitals (letters 
 `l14 r14` = columns left / right of the real label, `icon t7 b7 l7 r7` = the icon alone,
 `iconVsText 0` = icon and capitals share the middle row. A screen with nothing listed is exact.
 "text t10 b0 (box 13)" style lines are boxes cut off by a scroll area, not real problems.
+`AU_SHOT=1` also saves a picture of each screen as `state-<name>.png` next to the scripts (git ignores them).
+
+The test server turns off everything that would download or write outside the throwaway folder: the automatic
+language-tool installs (`COMEDY_CODETOOLS_AUTO=0`, `COMEDY_LSP_AUTO=0`; once these pulled about 1.5 GB of Go, .NET
+and language servers into the test data) and the Obsidian vault lookup (`COMEDY_OBSIDIAN_DATA_BASE` points at an
+empty folder). Any other throwaway server should set the same three.
+
+## Writing a screen
+
+Each screen in `states.cjs` is a list of steps run in order, then a root element whose boxes are measured.
+Each step is `[script run in the page, ms to wait after]`. Helpers: `click(sel, wait)`, `until(sel, max, wait)` (waits up to `max` ms for `sel` to appear; use it
+for dialogs that load their contents, like Customizations), and `pastePic` (pastes a small drawn picture into the
+message box, for the attachment chip and the image editor).
+The measured boxes come from `BOXSEL` in `eaudit.cjs`. A step can add `data-au-box` to an element so it is measured
+too, or `data-au-skip` so it is not (a picture thumbnail has no text or icon to centre).
 
 ## Other tools
 

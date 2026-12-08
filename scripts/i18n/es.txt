@@ -3151,3 +3151,28 @@
 3162	El proveedor cobra cada imagen o vídeo. Un vídeo puede tardar unos minutos.
 3163	Aún no hay ninguna clave guardada para {0}: añade una en Tus proveedores.
 3164	Imágenes y vídeos creados a partir de una descripción por tu proveedor. En su lugar, la IA los dibuja ella misma (SVG, HTML, Three.js).
+3165	Volcados de memoria
+3166	No pudo leer un archivo de tu carpeta personal.
+3167	Pudo leer un archivo de tu carpeta personal.
+3168	No pudo leer un archivo .env protegido.
+3169	Pudo leer un archivo .env protegido.
+3170	No pudo llegar a internet con Internet en Desactivado.
+3171	Pudo llegar a internet con Internet en Desactivado.
+3172	Después se le retiró todo el acceso a las carpetas.
+3173	Después quedó algo de acceso a carpetas sin retirar.
+3174	Los usuarios de la sandbox de Windows aún no están configurados.
+3175	No se encontró .NET Framework 4 (csc.exe), así que no se puede crear el programa auxiliar de la sandbox.
+3176	Lista, pero configurada por una versión anterior: el Firewall de Windows aún no bloquea su red. Configúrala de nuevo para añadir la regla del firewall y el usuario de Internet Activado.
+3177	Lista, pero el Firewall de Windows está desactivado, así que su red no se bloquea.
+3178	Lista. El Firewall de Windows bloquea su internet con Internet en Desactivado o Solo dominios permitidos.
+3179	Los comandos se ejecutan como otro usuario de Windows (ComedySandbox, o ComedySandboxNet con Internet Activado), iniciados directamente por un pequeño programa auxiliar. Al detener un comando se detiene todo lo que inició.
+3180	El primer comando en un proyecto da a ese usuario acceso a la carpeta del proyecto. Comedy Harness se lo retira al cerrarse.
+3181	Internet Desactivado: se bloquea toda conexión, incluso de programas que ignoran la configuración del proxy. Solo dominios permitidos: solo los sitios permitidos, a través del proxy local de Comedy Harness. Internet Activado: sin bloqueo.
+3182	Las conexiones a este mismo equipo (localhost) no se bloquean: el Firewall de Windows no las filtra.
+3183	Configurar de nuevo (administrador)
+3184	¿Configurar los usuarios de la sandbox de Windows?
+3185	Windows pide una vez permisos de administrador (su aviso de UAC) para crear dos usuarios locales con pocos permisos y contraseñas aleatorias que solo esta app puede leer (ComedySandbox, y ComedySandboxNet para Internet Activado), y una regla del Firewall de Windows que bloquea el internet de ComedySandbox. Los comandos del ajuste Sandbox se ejecutan entonces como esos usuarios.
+3186	¿Quitar los usuarios de la sandbox?
+3187	Windows pide permisos de administrador para borrar los usuarios ComedySandbox y ComedySandboxNet, sus archivos y la regla del firewall. La sandbox del sistema se desactiva.
+3188	La sandbox funciona: todas las comprobaciones se superaron.
+3189	Los usuarios de la sandbox existen, pero esta copia de Comedy Harness no tiene su contraseña. Configura de nuevo para darles contraseñas nuevas.

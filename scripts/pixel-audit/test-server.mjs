@@ -6,4 +6,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 process.env.COMEDY_DATA = path.join(os.tmpdir(), 'comedy-pixel-audit', 'testdata');
 process.env.COMEDY_PORT = '7790';
+// The page asks for the missing code-intelligence programs a few seconds after it opens (codeToolsAuto): about
+// 1.5 GB of Go, .NET, clangd and the rest. A UI check must never download them.
+process.env.COMEDY_CODETOOLS_AUTO = '0';
+process.env.COMEDY_LSP_AUTO = '0';
+// And never the user's own Obsidian (its vault list lives in their AppData).
+process.env.COMEDY_OBSIDIAN_DATA_BASE = path.join(os.tmpdir(), 'comedy-pixel-audit', 'appdata');
 await import(pathToFileURL(path.join(here, '..', '..', 'server.js')).href);

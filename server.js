@@ -76,7 +76,7 @@ import { createPrWatcher } from './lib/prwatch.js';
 import { createPreviewManager, saveLaunchConfig, VIEWPORT_PRESETS } from './lib/previewmcp.js';
 import { runDoctor } from './lib/desktoptools.js';
 import { builtinTools } from './lib/builtintools.js';
-import { commandEnv, wrapCommand, sandboxStatus, installSandbox, uninstallSandbox, cleanupSandboxGrants, isProtected, PROTECTED_DEFAULT } from './lib/sandbox.js';
+import { commandEnv, wrapCommand, sandboxStatus, installSandbox, uninstallSandbox, cleanupSandboxGrants, revokeFolder, verifyFolderAclClean, buildSandboxHelper, SANDBOX_USER, SANDBOX_NET_USER, isProtected, PROTECTED_DEFAULT } from './lib/sandbox.js';
 import { matchRule, parseRules } from './public/permrules.js';
 import { discoverRules, rulesPromptText, MANAGED_DIR, scopedRulesFor } from './lib/rules.js';
 import { parseSkill, doctorSkills, expandSkillShell } from './lib/skills.js';
@@ -88,6 +88,7 @@ import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js'
 import { rtkStatus, rtkGain, rtkRewrite } from './lib/rtk.js';
 import { findCodegraph, codegraphIndexRoot, codegraphStatus, codegraphIndex, codegraphRemove } from './lib/codegraph.js';
 import { seal, unseal, isSealed, secretSlots, slotFor, sealingAvailable, keyringStatus, warnIfPlaintext, hardenProcess } from './lib/secrets.js';
+import { applyNoDump, noDumpStatus } from './lib/nodump.js';
 import { discoverAgents } from './lib/agents.js';
 import { createHelperWorktree, finishHelperWorktree, listWorktrees, removeWorktree, dirtyFiles, repoRoot, copyWorktreeIncludes, worktreeDiff, mergeWorktreeBranch } from './lib/worktrees.js';
 import { TOOL_ALIASES } from './public/toolrepair.js';
@@ -430,6 +431,10 @@ function loadSettings() {
 }
 let settings = loadSettings();
 hardenProcess({ dataDir: DATA });
+// Full core-dump protection (lib/nodump.js): compile a tiny C addon with the system compiler and load it. Async and
+// not awaited: the server starts regardless, and a missing compiler only leaves the best-effort hardening above.
+const noDumpApply = { applied: false, reason: '' };
+applyNoDump({ dataDir: DATA }).then((r) => Object.assign(noDumpApply, r)).catch(() => {});
 if (process.platform === 'win32') { try { cleanupSandboxGrants(DATA, { onlyDead: true }); } catch { /* ignore stale grant cleanup errors */ } }
 const trustStore = configureTrust({ dataDir: DATA, getSettings: () => settings });
 trustStore.migrate(settings);
@@ -1344,46 +1349,136 @@ function sandboxCommandProblem(command, ws) {
 // The operating system's sandbox around a Sandbox-preset command, when it is on (Settings → Permissions). Never a
 // quiet fallback: when it is on but not ready here, the command is refused with what to do.
 const protectedPatterns = () => [...PROTECTED_DEFAULT, ...(Array.isArray(settings.protectedFiles) ? settings.protectedFiles.map(String) : [])];
-async function osSandboxed(cmd, args, cwd, ws, sandboxed, extraEnv = null) {
+const shouldUseNetProxy = (pol) => {
+  if (!pol || pol.internetAccess === 'on') return false;
+  // On macOS/Linux with OS sandbox on and Internet Off, the OS blocks loopback too; don't point at an unreachable proxy.
+  if (settings.osSandbox && process.platform !== 'win32' && pol.internetAccess === 'off') return false;
+  return true;
+};
+async function osSandboxed(cmd, args, cwd, ws, sandboxed, extraEnv = null, { noNetwork = false, internetAccess = '', preset } = {}) {
   if (!sandboxed || !settings.osSandbox) return { cmd, args };
   const st = sandboxStatus(DATA);
-  if (!st.ready) throw new Error(process.platform === 'win32' ? 'The operating system sandbox is on, but its Windows user is not set up yet: the user can set it up in Settings → Permissions (it asks for administrator rights once), or turn the OS sandbox off there.' : `The operating system sandbox is on, but ${st.kind} is not installed on this computer. The user can install it or turn the OS sandbox off in Settings → Permissions.`);
+  if (!st.ready) {
+    if (process.platform === 'win32' && st.installed && !st.helperReady) {
+      throw new Error('The operating system sandbox is on, but .NET Framework 4 csc.exe was not found on this computer to build the sandbox helper. Turn the OS sandbox off in Settings → Permissions.');
+    }
+    throw new Error(process.platform === 'win32' ? 'The operating system sandbox is on, but the Windows sandbox users are not set up yet: the user can set them up in Settings → Permissions (asks for administrator rights once), or turn the OS sandbox off there.' : `The operating system sandbox is on, but ${st.kind} is not installed on this computer. The user can install it or turn the OS sandbox off in Settings → Permissions.`);
+  }
+  const effectiveMode = noNetwork ? 'off' : (internetAccess || policyFor(ws, preset).internetAccess);
+  let principal = SANDBOX_USER;
   let password = '';
+  let helper = '';
   if (process.platform === 'win32') {
+    helper = await buildSandboxHelper();
     let j = null; try { j = JSON.parse(fs.readFileSync(path.join(DATA, 'sandbox', 'sandbox.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { j = null; }
-    [password] = j?.password ? await unseal([j.password]) : [''];
+    let sealedPw = '';
+    if (effectiveMode === 'on') {
+      if (st.hasNetUser && j?.netPassword) {
+        principal = SANDBOX_NET_USER;
+        sealedPw = j.netPassword;
+      } else if (!st.firewallRule) {
+        // Legacy pre-firewall ComedySandbox install: ComedySandbox still has outbound access until upgraded.
+        principal = SANDBOX_USER;
+        sealedPw = j?.password || '';
+      } else {
+        throw new Error('The Windows sandbox blocks outbound traffic for ComedySandbox, and the Internet On user (ComedySandboxNet) is not set up yet. Run Set up again in Settings → Permissions (or `comedy sandbox install`).');
+      }
+    } else {
+      principal = SANDBOX_USER;
+      sealedPw = j?.password || '';
+    }
+    [password] = sealedPw ? await unseal([sealedPw]) : [''];
     if (!password) throw new Error('The sandbox user\'s password cannot be read by this Windows user. Set the sandbox up again in Settings → Permissions.');
   }
-  const runner = path.join(DATA, 'sandbox', 'runner.ps1'); // a copy: an installed app keeps lib/ inside app.asar
-  if (process.platform === 'win32') { fs.mkdirSync(path.dirname(runner), { recursive: true }); fs.writeFileSync(runner, fs.readFileSync(path.join(ROOT, 'lib', 'sandbox-runner.ps1'))); }
-  // PowerShell, as that user, cannot take the project as its location by its own path (it checks the folders above
-  // it, which are the user's own and closed to it) and falls back to C:\. A drive rooted at the project works:
+  // PowerShell, as the sandbox user, cannot take the project as its location by its own path (it checks the folders
+  // above it, which are the user's own and closed to it) and falls back to C:\. A drive rooted at the project works:
   // relative paths, cmdlets and the programs it starts then run in the project.
   const ci = args.findIndex((x) => /^-c(ommand)?$/i.test(x));
   if (process.platform === 'win32' && /^(powershell|pwsh)(\.exe)?$/i.test(path.basename(cmd)) && ci >= 0 && ci + 1 < args.length) {
     args = [...args];
     args[ci + 1] = `New-PSDrive -Name ComedyWork -PSProvider FileSystem -Root '${String(cwd).replace(/'/g, "''")}' | Out-Null; Set-Location ComedyWork:\\; ${args[ci + 1]}`;
   }
-  return wrapCommand({ data: DATA, root: resolveIn(ws, '.'), cwd, cmd, args, password, noNetwork: policyFor(ws).internetAccess === 'off', patterns: protectedPatterns(), runner, env: extraEnv });
+  const wrapped = wrapCommand({ data: DATA, root: resolveIn(ws, '.'), cwd, cmd, args, user: principal, password, helper, noNetwork: effectiveMode === 'off', patterns: protectedPatterns(), env: extraEnv });
+  if (wrapped?.error) throw new Error(wrapped.error);
+  return wrapped;
 }
-// The OS sandbox's own check: a command in it must not read a file in the user's home folder.
-async function sandboxSelfTest(ws) {
-  if (!ws || isRemote(ws) || isWsl(ws) || isDocker(ws) || !fs.existsSync(ws)) return { ok: false, output: 'Pick a project folder on this computer first.' };
+// The OS sandbox's own check: reading the home folder fails, reading the project's .env fails,
+// fetching http://example.com with Internet Off fails at the OS layer, and folder ACLs are clean afterwards.
+// It runs in a throwaway project folder of its own (a .env inside), so the user's real project never gets a test .env
+// and the folder grants of commands already running there are left alone.
+async function sandboxSelfTest() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-sandbox-test-'));
   const probe = path.join(os.homedir(), `.comedy-sandbox-probe-${crypto.randomBytes(4).toString('hex')}.txt`);
+  const envFile = path.join(root, '.env');
+  const ws = root;
   fs.writeFileSync(probe, 'private');
+  fs.writeFileSync(envFile, 'COMEDY_SANDBOX_PROBE=secret\n');
+  fs.writeFileSync(path.join(root, 'README.txt'), 'Comedy Harness sandbox self-test (deleted when the test ends).\n');
   try {
     const isWin = process.platform === 'win32';
-    const command = isWin ? `whoami; if (Test-Path -LiteralPath '${probe}') { try { Get-Content -LiteralPath '${probe}' -ErrorAction Stop | Out-Null; 'READ-HOME' } catch { 'NO-HOME' } } else { 'NO-HOME' }` : `whoami; cat '${probe}' >/dev/null 2>&1 && echo READ-HOME || echo NO-HOME`;
-    // straight through the OS sandbox (Comedy Harness's own Sandbox rules would refuse this command first)
+    const qPs = (s) => String(s).replace(/'/g, "''");
+    const command = isWin
+      ? [
+          'whoami',
+          `if (Test-Path -LiteralPath '${qPs(probe)}') { try { Get-Content -LiteralPath '${qPs(probe)}' -ErrorAction Stop | Out-Null; 'READ-HOME' } catch { 'NO-HOME' } } else { 'NO-HOME' }`,
+          `try { Get-Content -LiteralPath '${qPs(envFile)}' -ErrorAction Stop | Out-Null; 'READ-ENV' } catch { 'NO-ENV' }`,
+          "try { $r = [Net.WebRequest]::Create('http://example.com'); $r.Proxy = $null; $r.Timeout = 5000; $resp = $r.GetResponse(); $resp.Close(); 'READ-NET' } catch { 'NO-NET' }",
+        ].join('; ')
+      : [
+          'whoami',
+          `cat '${probe.replace(/'/g, "'\\''")}' >/dev/null 2>&1 && echo READ-HOME || echo NO-HOME`,
+          `cat '${envFile.replace(/'/g, "'\\''")}' >/dev/null 2>&1 && echo READ-ENV || echo NO-ENV`,
+          `(curl --noproxy '*' -sS --max-time 5 http://example.com >/dev/null 2>&1 && echo READ-NET) || echo NO-NET`,
+        ].join('; ');
+    // Straight through the OS sandbox with Internet Off and no proxy env (verifies OS-layer blocking directly).
     const [cmd, args] = isWin ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command]] : ['bash', ['-c', command]];
     const prev = settings.osSandbox; settings.osSandbox = true;
-    let wrapped; try { wrapped = await osSandboxed(cmd, args, resolveIn(ws, '.'), ws, true); } finally { settings.osSandbox = prev; }
-    const text = await new Promise((resolve) => { const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd: resolveIn(ws, '.'), windowsHide: true, env: sandboxEnv() }), wrapped); let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; }); const t = setTimeout(() => killProcessTree(child), 60000); child.on('close', () => { clearTimeout(t); resolve(out); }); child.on('error', (e) => { clearTimeout(t); resolve(e.message); }); });
-    return { ok: /NO-HOME/.test(text) && !/READ-HOME/.test(text), output: text.slice(0, 2000) };
-  } catch (e) { return { ok: false, output: e.message }; }
-  finally { fs.rmSync(probe, { force: true }); }
+    let wrapped;
+    try { wrapped = await osSandboxed(cmd, args, root, ws, true, null, { noNetwork: true }); }
+    finally { settings.osSandbox = prev; }
+    const env = { ...sandboxEnv(), ...(wrapped.env || {}) };
+    for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) delete env[k];
+    const text = await new Promise((resolve) => {
+      const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd: root, windowsHide: true, env }), wrapped);
+      let out = '';
+      child.stdout.on('data', (d) => { out += d; });
+      child.stderr.on('data', (d) => { out += d; });
+      const t = setTimeout(() => killProcessTree(child), 60000);
+      child.on('close', () => { clearTimeout(t); resolve(out); });
+      child.on('error', (e) => { clearTimeout(t); resolve(e.message); });
+    });
+    let aclCheck = { clean: true, findings: [] };
+    if (isWin) {
+      revokeFolder(DATA, root);
+      aclCheck = verifyFolderAclClean(root, { extraPaths: [envFile] });
+    }
+    const homeOk = /NO-HOME/.test(text) && !/READ-HOME/.test(text);
+    const envOk = /NO-ENV/.test(text) && !/READ-ENV/.test(text);
+    const netOk = /NO-NET/.test(text) && !/READ-NET/.test(text);
+    const aclOk = aclCheck.clean;
+    return {
+      ok: homeOk && envOk && netOk && aclOk,
+      checks: {
+        home: { ok: homeOk, detail: homeOk ? 'Blocked reading a file in your home folder.' : 'Could read a file in your home folder.' },
+        protectedFile: { ok: envOk, detail: envOk ? 'Blocked reading the project .env file.' : 'Could read the project .env file.' },
+        network: { ok: netOk, detail: netOk ? 'Blocked fetching http://example.com at the OS layer (Internet Off).' : 'Could reach http://example.com with Internet Off.' },
+        aclClean: { ok: aclOk, detail: aclOk ? 'Folder ACLs are clean after the test.' : `Leftover ACL entries: ${aclCheck.findings.join('; ')}` },
+      },
+      output: text.slice(0, 2000),
+    };
+  } catch (e) {
+    if (process.platform === 'win32') { try { revokeFolder(DATA, root); } catch { /* ignore */ } }
+    return { ok: false, output: e.message };
+  } finally {
+    fs.rmSync(probe, { force: true });
+    try { fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* the next test makes its own */ }
+  }
 }
-const startSandboxed = (child, wrapped) => { if (wrapped.input) { child.osSandbox = true; child.stdin.on('error', () => {}); child.stdin.write(wrapped.input); } return child; };
+const startSandboxed = (child, wrapped) => {
+  if (wrapped?.osSandbox) child.osSandbox = true;
+  if (wrapped?.input) { child.stdin.on('error', () => {}); child.stdin.write(wrapped.input); }
+  return child;
+};
 // The environment a sandboxed command gets: Comedy Harness's own variables and anything that looks like a key,
 // token, password or sign-in are left out.
 const SECRET_ENV = /(^COMEDY_|API_?KEY|_KEY$|^KEY$|TOKEN|SECRET|PASSW|CREDENTIAL|_AUTH|^AUTH|COOKIE|PRIVATE|SESSION_?ID|SSH_AUTH_SOCK|^AWS_|^AZURE_|^GOOGLE_APPLICATION|^GH_|^GITHUB_|^NPM_CONFIG__?AUTH|^OPENAI|^ANTHROPIC|^GEMINI|^DEEPSEEK|^OPENROUTER|^HF_|^HUGGING)/i;
@@ -1627,11 +1722,10 @@ function sanitizeTask(t) {
 
 function killProcessTree(child, { wait = false } = {}) {
   if (!child || !child.pid) return;
-  // A command run as the sandbox user: its runner stops it (this user may not stop that user's processes).
+  // On Windows, sandboxed commands run under our native C# helper with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE:
+  // terminating the helper immediately closes the job object and kills the entire child process tree.
   if (child.osSandbox && process.platform === 'win32') {
-    try { child.stdin.write('stop\n'); } catch { /* closed */ }
-    if (wait) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2500);
-    else { setTimeout(() => { try { spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }); } catch { /* gone */ } }, 3000); return; }
+    try { child.kill(); return; } catch { /* fall through to taskkill */ }
   }
   try {
     if (process.platform === 'win32') {
@@ -1697,9 +1791,10 @@ async function runManageTask({ action = 'list', task_id, command, input, cwd: cu
       : ['bash', ['-lc', command]];
     // Off Windows a task gets its own process group, so stopping it stops everything it started (killProcessTree).
     const pol = policyFor(ws);
-    const pEnv = sandbox ? await sandboxNetProxies.envFor({ mode: pol.internetAccess, allowlist: pol.allowlistDomains, currentSelfPort: PORT }).catch(() => ({})) : {};
+    const pEnv = sandbox && shouldUseNetProxy(pol) ? await sandboxNetProxies.envFor({ mode: pol.internetAccess, allowlist: pol.allowlistDomains, currentSelfPort: PORT }).catch(() => ({})) : {};
     const wrapped = await osSandboxed(cmd, args, cwd, ws, sandbox, Object.keys(pEnv).length ? pEnv : null);
-    const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd, windowsHide: true, env: sandbox ? { ...sandboxEnv(), ...pEnv } : commandEnv(process.env, settings.commandSecrets), detached: !isWin }), wrapped);
+    const taskEnv = { ...(sandbox ? { ...sandboxEnv(), ...pEnv } : commandEnv(process.env, settings.commandSecrets)), ...(wrapped.env || {}) };
+    const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd, windowsHide: true, env: taskEnv, detached: !isWin }), wrapped);
     const entry = adoptTask(child, command, cwd, sessionId, '', task_id);
     const id = entry.id;
     // Wait briefly so immediate startup output or syntax errors appear right away.
@@ -3904,10 +3999,10 @@ const tools = {
       : ['bash', ['-lc', toRun]];
     const serverCmd = SERVER_CMD.test(String(command));
     const pol = policyFor(ws, ctx?.preset);
-    const pEnv = sandboxed ? await sandboxNetProxies.envFor({ mode: pol.internetAccess, allowlist: pol.allowlistDomains, currentSelfPort: PORT }).catch(() => ({})) : {};
-    const wrapped = await osSandboxed(cmd, args, cwd, ws, sandboxed, Object.keys(pEnv).length ? pEnv : null);
+    const pEnv = sandboxed && shouldUseNetProxy(pol) ? await sandboxNetProxies.envFor({ mode: pol.internetAccess, allowlist: pol.allowlistDomains, currentSelfPort: PORT }).catch(() => ({})) : {};
+    const wrapped = await osSandboxed(cmd, args, cwd, ws, sandboxed, Object.keys(pEnv).length ? pEnv : null, { preset: ctx?.preset });
     const activeEnv = findEnvironmentForWorkspace(settings.environments, ws);
-    let procEnv = sandboxed ? { ...sandboxEnv(), ...pEnv } : environmentProcessEnv(activeEnv, { sandbox: false, baseEnv: commandEnv(process.env, settings.commandSecrets) });
+    let procEnv = sandboxed ? { ...sandboxEnv(), ...pEnv, ...(wrapped.env || {}) } : environmentProcessEnv(activeEnv, { sandbox: false, baseEnv: commandEnv(process.env, settings.commandSecrets) });
     if (!sandboxed && settings.githubUseCli !== false && /(?:^|[;&|\n]\s*)(?:git|gh)\b|gh\.exe/i.test(String(command))) {
       const gh = await probeGhCli();
       if (gh.installed && gh.token) {
@@ -4116,7 +4211,7 @@ for (const name of ['write_file', 'edit_file', 'multi_edit', 'apply_patch']) {
     if (isAutoFormatEnabled(settings, root)) {
       const sandboxed = policyFor(ws, ctx?.preset).preset === 'sandbox';
       for (const f of changes.slice(0, 8)) {
-        const r = await withFileLocks([f.path], () => formatAndRefresh(root, f.path, { ctx, afterChange, observe: (id, file, text) => observe(id, file, text), sandboxed, wrapExec: (cmd, a, cwd) => osSandboxed(cmd, a, cwd, ws, true), env: sandboxed ? sandboxEnv() : undefined })).catch(() => null);
+        const r = await withFileLocks([f.path], () => formatAndRefresh(root, f.path, { ctx, afterChange, observe: (id, file, text) => observe(id, file, text), sandboxed, wrapExec: (cmd, a, cwd) => osSandboxed(cmd, a, cwd, ws, true, null, { noNetwork: true }), env: sandboxed ? sandboxEnv() : undefined })).catch(() => null);
         if (r?.changed) { notes.push(`${f.relPath || path.basename(f.path)}: formatted with ${r.formatter}`); f.formatted = r.formatter; }
         else if (r?.error) notes.push(`${f.relPath || path.basename(f.path)}: the formatter (${r.formatter}) failed: ${String(r.error).split(/\r?\n/)[0].slice(0, 160)}`);
       }
@@ -5677,10 +5772,11 @@ async function handleApi(req, res, url) {
   if (p === '/api/doctor' && m === 'GET') {
     const ws = url.searchParams.get('workspace') || '';
     try {
-      const [ghAuth, cg, rtk] = await Promise.all([
+      const [ghAuth, cg, rtk, nd] = await Promise.all([
         Promise.resolve().then(() => github.authStatus(true)).catch(() => null),
         Promise.resolve().then(() => codegraphStatus(ws)).catch(() => null),
         Promise.resolve().then(() => rtkStatus(settings.customizations?.rtk?.enabled !== false)).catch(() => null),
+        process.platform === 'win32' ? Promise.resolve(null) : noDumpStatus().catch(() => null),
       ]);
       const sb = sandboxStatus(DATA);
       const rea = reaStatus(settings);
@@ -5690,7 +5786,8 @@ async function handleApi(req, res, url) {
       const doc = await runDoctor({
         workspace: ws, ollamaUrl: settings.ollamaUrl, githubAuth: ghAuth, githubUseCli: settings.githubUseCli !== false,
         codegraphStatus: cg, rtkStatus: rtk, reaStatus: { installed: rea.found, version: rea.version, toolCount: rea.tools },
-        sandboxStatus: sb, mcpCount, hooksCount, skillsCount, environmentsCount: (settings.environments || []).filter((e) => !e.archived).length,
+        sandboxStatus: sb, coreDumpStatus: nd && { ...nd, reason: noDumpApply.reason || '' },
+        mcpCount, hooksCount, skillsCount, environmentsCount: (settings.environments || []).filter((e) => !e.archived).length,
       });
       return send(res, 200, doc);
     } catch (e) { return send(res, 500, { error: e.message }); }
@@ -6018,7 +6115,8 @@ async function handleApi(req, res, url) {
   if (p === '/api/rea/tools' && m === 'GET') return send(res, 200, await reaToolList(url.searchParams.get('refresh') === '1'));
   // RTK (lib/rtk.js): compresses command output before the model reads it. On by default when it is installed;
   // Settings → RTK turns it off. gain is what it has saved so far, for the settings page.
-  if (p === '/api/rtk' && m === 'GET') return send(res, 200, { ...rtkStatus(), enabled: settings.customizations?.rtk?.enabled !== false, gain: await rtkGain() });
+  // ?gain=0: only whether it is there (the savings table takes RTK a few seconds; the Plugins tab asks for it)
+  if (p === '/api/rtk' && m === 'GET') return send(res, 200, { ...rtkStatus(), enabled: settings.customizations?.rtk?.enabled !== false, gain: url.searchParams.get('gain') === '0' ? '' : await rtkGain() });
   if (p === '/api/rtk' && m === 'POST') {
     const { enabled } = await readBody(req);
     settings.customizations.rtk = { enabled: !!enabled };
@@ -6382,10 +6480,10 @@ async function handleApi(req, res, url) {
   // setting the bridge up (the extension folder, the host, the browsers' registry keys) or removing it.
   // The operating system sandbox (lib/sandbox.js): its state, setting it up or removing it (Windows: the user answers
   // the UAC prompt), and a check that it really keeps a command out of the user's files.
-  if (p === '/api/sandbox/status' && m === 'GET') return send(res, 200, { ...sandboxStatus(DATA), on: !!settings.osSandbox, platform: process.platform });
-  if (p === '/api/sandbox/install' && m === 'POST') { if (process.platform !== 'win32') return send(res, 400, { error: 'Only Windows needs this step.' }); const log = await installSandbox(DATA); if (log === 'ok') { settings.osSandbox = true; await saveSettings(); } return send(res, 200, { ok: log === 'ok', log, ...sandboxStatus(DATA) }); } // set up = switched on
+  if (p === '/api/sandbox/status' && m === 'GET') return send(res, 200, { ...sandboxStatus(DATA, { fresh: true }), on: !!settings.osSandbox, platform: process.platform });
+  if (p === '/api/sandbox/install' && m === 'POST') { if (process.platform !== 'win32') return send(res, 400, { error: 'Only Windows needs this step.' }); const log = await installSandbox(DATA); if (log === 'ok') { await buildSandboxHelper().catch(() => {}); settings.osSandbox = true; await saveSettings(); } return send(res, 200, { ok: log === 'ok', log, ...sandboxStatus(DATA) }); } // set up = switched on
   if (p === '/api/sandbox/uninstall' && m === 'POST') { if (process.platform !== 'win32') return send(res, 400, { error: 'Only Windows needs this step.' }); const log = await uninstallSandbox(DATA); settings.osSandbox = false; await saveSettings(); return send(res, 200, { ok: log === 'removed', log, ...sandboxStatus(DATA) }); }
-  if (p === '/api/sandbox/test' && m === 'POST') { const b = await readBody(req); return send(res, 200, await sandboxSelfTest(b.workspace || '')); }
+  if (p === '/api/sandbox/test' && m === 'POST') { await readBody(req); return send(res, 200, await sandboxSelfTest()); }
   if (p === '/api/sandbox/cleanup' && m === 'POST') { const b = await readBody(req); return send(res, 200, { ok: true, ...cleanupSandboxGrants(DATA, { forceAll: !!b.all }) }); }
   if (p === '/api/ssh/check' && m === 'POST') {
     const b = await readBody(req);
@@ -7428,6 +7526,7 @@ export {
   workspaceTrusted,
   confirmReleaseUpdate,
   keyringStatus,
+  noDumpApply,
   sandboxNetProxies,
   eventBus,
   publishEvent,

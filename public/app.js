@@ -9215,27 +9215,48 @@ function mountIdeSettings(el) {
   };
 }
 
-// Settings → Permissions: the operating system sandbox (lib/sandbox.js): its state, setting up the Windows user (the
-// UAC prompt is the user's), removing it, and a check that a command in it cannot read the home folder.
+// Settings → Permissions: the operating system sandbox (lib/sandbox.js): its state, setting up the Windows users and
+// firewall rule (the UAC prompt is the user's), removing them, and a check that a command in it cannot read the home
+// folder or a protected .env, cannot reach the internet with Internet Off, and leaves no folder access behind.
+// The check's lines are worded here by their key (the server's own wording is English, for the CLI).
+const SBX_CHECKS = {
+  home: () => [T('Could not read a file in your home folder.'), T('Could read a file in your home folder.')],
+  protectedFile: () => [T('Could not read a protected .env file.'), T('Could read a protected .env file.')],
+  network: () => [T('Could not reach the internet with Internet Off.'), T('Could reach the internet with Internet Off.')],
+  aclClean: () => [T('Its folder access was all taken back afterwards.'), T('Some folder access was left behind afterwards.')],
+};
 function mountSandbox(el) {
   const box = el.querySelector('#s-sbx-actions');
   if (!box) return;
+  let lastTest = null; // the newest check's results, shown under the buttons until the section is drawn anew
   const show = async () => {
     const st = await api('/api/sandbox/status').catch(() => null);
     if (!st || !box.isConnected) return;
     const win = st.platform === 'win32';
-    const line = win ? (st.ready ? T('The sandbox user is ready. It does not block the network.') : T('The Windows sandbox user is not set up yet.')) : st.ready ? T('{0} is installed.', st.kind) : T('{0} is not installed on this computer.', st.kind);
+    const line = !win ? (st.ready ? T('{0} is installed.', st.kind) : T('{0} is not installed on this computer.', st.kind))
+      : !st.installed ? T('The Windows sandbox users are not set up yet.')
+        : st.helperReady === false ? T('.NET Framework 4 (csc.exe) was not found, so the sandbox’s helper program cannot be built.')
+          : !st.hasPassword ? T('The sandbox users exist, but this copy of Comedy Harness has no password for them. Set up again to give them new ones.')
+          : st.needsUpgrade ? T('Ready, but set up by an older version: Windows Firewall does not block its network yet. Set up again to add the firewall rule and the Internet On user.')
+            : !st.network ? T('Ready, but Windows Firewall is turned off, so its network is not blocked.')
+              : T('Ready. Windows Firewall blocks its internet when Internet is Off or Allowlisted domains only.');
     // What changes when it is on, said before anyone ticks it.
     const note = el.querySelector('#s-sbx-note');
     const points = win
-      ? [T('Commands run as the ComedySandbox user, so each one takes a little longer to start.'), T('The first command in a project gives that user access to the project folder. It keeps it until you remove the sandbox user.'), T('In PowerShell the project shows as the drive ComedyWork:\\.'), T('It does not block the network: the Internet setting still decides what the AI’s web tools reach.')]
+      ? [T('Commands run as a separate Windows user (ComedySandbox, or ComedySandboxNet when Internet is On), started directly by a small helper program. Stopping a command stops everything it started.'),
+        T('The first command in a project gives that user access to the project folder. Comedy Harness takes it back when it closes.'),
+        T('In PowerShell the project shows as the drive ComedyWork:\\.'),
+        T('Internet Off: every connection is blocked, even from programs that ignore proxy settings. Allowlisted domains only: only the allowed sites, through Comedy Harness’s local proxy. Internet On: not blocked.'),
+        T('Connections to this computer itself (localhost) are not blocked: Windows Firewall does not filter them.')]
       : [T('Commands cannot see your home folder (only toolchains such as nvm or cargo), so caches and settings kept there (npm, git) are not used.'), T('With Internet set to Off, commands have no network either.')];
-    if (note) note.innerHTML = `<b>${esc(T('When it is on, in the Sandbox preset:'))}</b><ul>${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`;
-    box.innerHTML = `<span class="muted" style="font-size:12px;flex:1 1 100%">${esc(line)}</span>${win && !st.ready ? `<button class="btn small" data-sbx="install">${esc(T('Set up (administrator)'))}</button>` : ''}${win && st.installed ? `<button class="btn small" data-sbx="cleanup" title="${esc(T('The sandbox user keeps access to each project folder it worked in. This takes it back from all of them; it is given again the next time a command runs there.'))}">${esc(T('Clean up sandbox folder permissions'))}</button><button class="btn small" data-sbx="uninstall">${esc(T('Remove'))}</button>` : ''}${st.ready ? `<button class="btn small" data-sbx="test">${esc(T('Test'))}</button>` : ''}`;
+    const results = lastTest?.checks ? `<ul class="sbx-checks">${Object.entries(lastTest.checks).filter(([k]) => SBX_CHECKS[k]).map(([k, c]) => `<li class="${c.ok ? 'ok' : 'bad'}">${ic(c.ok ? 'check' : 'x', 'sm')}<span>${esc(SBX_CHECKS[k]()[c.ok ? 0 : 1])}</span></li>`).join('')}</ul>` : '';
+    if (note) note.innerHTML = `${results}<b>${esc(T('When it is on, in the Sandbox preset:'))}</b><ul>${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`;
+    const setupBtn = win && (!st.ready || st.needsUpgrade) && st.helperReady !== false ? `<button class="btn small" data-sbx="install">${esc(st.installed ? T('Set up again (administrator)') : T('Set up (administrator)'))}</button>` : '';
+    box.innerHTML = `<span class="muted" style="font-size:12px;flex:1 1 100%">${esc(line)}</span>${setupBtn}${win && st.installed ? `<button class="btn small" data-sbx="cleanup" title="${esc(T('The sandbox user keeps access to each project folder it worked in. This takes it back from all of them; it is given again the next time a command runs there.'))}">${esc(T('Clean up sandbox folder permissions'))}</button><button class="btn small" data-sbx="uninstall">${esc(T('Remove'))}</button>` : ''}${st.ready ? `<button class="btn small" data-sbx="test">${esc(T('Test'))}</button>` : ''}`;
     box.querySelectorAll('[data-sbx]').forEach((b) => b.onclick = async () => {
       const k = b.dataset.sbx;
-      if (k === 'install' && !(await confirmDialog(T('Set up the Windows sandbox user?'), T('Windows asks once for administrator rights (its UAC prompt) to create a local user, ComedySandbox, with few rights and a random password that only this app can read. Commands in the Sandbox preset then run as that user.'), T('Set up')))) return;
-      if (k === 'uninstall' && !(await confirmDialog(T('Remove the sandbox user?'), T('Windows asks for administrator rights to delete the ComedySandbox user and its files. The OS sandbox is turned off.'), T('Remove')))) return;
+      if (k === 'install' && !(await confirmDialog(T('Set up the Windows sandbox users?'), T('Windows asks once for administrator rights (its UAC prompt) to create two local users with few rights and random passwords that only this app can read (ComedySandbox, and ComedySandboxNet for Internet On), and a Windows Firewall rule that blocks ComedySandbox’s internet. Commands in the Sandbox preset then run as those users.'), T('Set up')))) return;
+      if (k === 'uninstall' && !(await confirmDialog(T('Remove the sandbox users?'), T('Windows asks for administrator rights to delete the ComedySandbox and ComedySandboxNet users, their files and the firewall rule. The OS sandbox is turned off.'), T('Remove')))) return;
       b.disabled = true;
       if (k === 'cleanup') {
         const r = await api('/api/sandbox/cleanup', { method: 'POST', body: JSON.stringify({ all: true }) }).catch((err) => ({ ok: false, errors: [err.message] }));
@@ -9244,8 +9265,11 @@ function mountSandbox(el) {
         show(); return;
       }
       if (k === 'test') {
-        const r = await api('/api/sandbox/test', { method: 'POST', body: JSON.stringify({ workspace: state.current?.workspace || '' }) }).catch((err) => ({ ok: false, output: err.message }));
-        toast(r.ok ? T('The sandbox works: a command in it could not read your home folder.') : T('The sandbox check failed: {0}', String(r.output || '').split('\n').filter(Boolean).pop() || ''), !r.ok);
+        b.textContent = T('Testing…');
+        const r = await api('/api/sandbox/test', { method: 'POST', body: '{}' }).catch((err) => ({ ok: false, output: err.message }));
+        lastTest = r;
+        const failed = Object.entries(r.checks || {}).find(([key, c]) => !c.ok && SBX_CHECKS[key]);
+        toast(r.ok ? T('The sandbox works: every check passed.') : T('The sandbox check failed: {0}', failed ? SBX_CHECKS[failed[0]]()[1] : String(r.output || '').split('\n').filter(Boolean).pop() || ''), !r.ok);
       } else {
         toast(T('Waiting for Windows (answer its administrator prompt)…'));
         const r = await api(`/api/sandbox/${k}`, { method: 'POST', body: '{}' }).catch((err) => ({ ok: false, log: err.message }));
@@ -9873,7 +9897,7 @@ async function openCustomizationsModal(tab = 'skills') {
   state.customizations = cust;
   // RTK (a built-in plugin) counts on every tab: its status is read once and remembered; the Plugins tab reads it
   // fresh, with its savings.
-  const [plugs, modList, rtk] = await Promise.all([api('/api/plugins').catch(() => ({ plugins: [], marketplaces: [] })), api('/api/mods').catch(() => ({ mods: [] })), tab === 'plugins' || state.rtkFound === undefined ? api('/api/rtk').catch(() => null) : null]);
+  const [plugs, modList, rtk] = await Promise.all([api('/api/plugins').catch(() => ({ plugins: [], marketplaces: [] })), api('/api/mods').catch(() => ({ mods: [] })), tab === 'plugins' ? api('/api/rtk').catch(() => null) : state.rtkFound === undefined ? api('/api/rtk?gain=0').catch(() => null) : null]);
   if (rtk) state.rtkFound = !!rtk.found;
   const tabs = [['plugins', T('Plugins ({0})', (plugs?.plugins?.length || 0) + (state.rtkFound ? 1 : 0))], ['skills', `Skills (${cust.skills?.length || 0})`], ['rules', `Rules (${cust.rules?.length || 0})`], ['agents', T('Helper agents ({0})', cust.agents?.length || 0)], ['rea', 'REA'], ['mcp', 'MCP & Local Models'], ['extensions', T('Extensions & sidecars')]];
   let body = '';

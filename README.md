@@ -29,6 +29,15 @@ npm run package
 
 `npm run package` also sets the app's Electron fuses (`scripts/fuses.mjs`: no running as plain Node, no `NODE_OPTIONS` or inspector flags, cookies encrypted, the app only from its `app.asar`). `npm run package:linux` builds the Linux app on any PC. `npm run package:mac` needs a Mac, or Windows with Developer Mode or administrator rights (the macOS app contains symbolic links, which Windows only lets those make).
 
+### Building and using the installers
+
+Each OS has an optional standalone installer script under `scripts/installer/` that uses only tools the OS already ships (no NSIS, WiX, Inno Setup or `appimagetool` download). They take an already-packaged app folder (`--app <dir>`, `--out <dir>`) and never run `electron-packager` themselves.
+
+- **Windows:** `npm run installer` builds `dist/Comedy Harness Setup <version>.exe` with Windows' built-in IExpress. It installs per-user into `%LOCALAPPDATA%\Programs\Comedy Harness` (no administrator prompt), adds a Start Menu shortcut (optional Desktop shortcut) and an **Apps & Features** entry, and writes `uninstall.cmd`. Running setup again over an existing install updates it in place. Uninstalling removes the app, shortcuts and registry entry while keeping your chats and settings (`%APPDATA%\Comedy Harness`) unless you type `YES` interactively. For silent or scripted runs: `"Comedy Harness Setup <version>.exe" /Q` (default folder) or `/Q /C:"cmd /c .\install.cmd /S '/D=<dir>' '/NAME=<name>'"` (also supports `/DESKTOP`, `/NODESKTOP`, `/NOSHORTCUTS`, `/NOREGISTRY`), and `"<dir>\uninstall.cmd" /S`.
+- **macOS:** `npm run installer:mac` (run on macOS) builds `dist/Comedy Harness-<version>-x64.dmg` and `dist/Comedy Harness-<version>-arm64.dmg` with `hdiutil`, containing `Comedy Harness.app` and an `/Applications` link. Open the `.dmg` and drag the app into Applications.
+- **Linux:** `npm run installer:linux` (run on Linux) builds a Debian/Ubuntu `.deb` (`dpkg-deb`: installs to `/opt/comedy-harness/`, `/usr/bin/comedy-harness` launcher with core dumps disabled via `ulimit`, `.desktop` entry, hicolor icon, and a `postinst` script setting `chrome-sandbox` to `root:4755`) and a per-user `.tar.gz` with `install.sh` / `uninstall.sh` (`~/.local/opt/comedy-harness`, `~/.local/bin`, `~/.local/share/applications`, icons — no root needed; on Ubuntu 24.04+ see the `chrome-sandbox` note printed by `install.sh`). AppImage is not built because it needs a downloaded `appimagetool`.
+- **Updates:** GitHub Releases publish both the portable `.zip` archives (which the built-in self-updater prefers) and the installers above, along with `SHA256SUMS`.
+
 ## What it does
 
 | Area | Features |

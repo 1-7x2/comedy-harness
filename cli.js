@@ -9,13 +9,14 @@ import { doctorSkills, fill as fillFinding } from './lib/skills.js';
 import { fetchSource, sourceKind, readMarketplace } from './lib/plugins.js';
 import { startBg, listBg, bgLog, stopBg, removeBg, respawnBg, followBg } from './lib/bgagents.js';
 import { setupBridge, removeBridge, bridgeInfo } from './lib/userbrowser.js';
-import { sandboxStatus, installSandbox, uninstallSandbox } from './lib/sandbox.js';
+import { sandboxStatus, installSandbox, uninstallSandbox, cleanupSandboxGrants, buildSandboxHelper } from './lib/sandbox.js';
 import { runSpecs, reportText as e2eReport, listSpecs } from './lib/e2e.js';
 import { systemNode } from './lib/lsp.js';
 import { rtkStatus } from './lib/rtk.js';
 import { codegraphStatus, codegraphIndex } from './lib/codegraph.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, mediaGenCaps, applyMediaGenDef } from './public/extra-tools.js';
 import { runDoctor, writeClipboard } from './lib/desktoptools.js';
+import { noDumpStatus } from './lib/nodump.js';
 import { studioSlashParse, runStudioSlash, studioPendingAnswer, OFFICE_KINDS } from './lib/clistudio.js';
 import { probeGhCli, ghSetupRequiredError } from './lib/github.js';
 import { discoverEnvironments, testEnvironment } from './lib/environments.js';
@@ -2763,13 +2764,32 @@ async function main() {
       if (process.platform !== 'win32') { console.log('Only Windows needs this step (Linux uses bubblewrap, macOS sandbox-exec).'); process.exit(0); }
       console.log('Windows asks for administrator rights now (its UAC prompt)…');
       const log = sub === 'install' ? await installSandbox(srv.DATA) : await uninstallSandbox(srv.DATA);
+      if (sub === 'install' && log === 'ok') { await buildSandboxHelper().catch(() => {}); }
       if (sub === 'uninstall' || log === 'ok') { srv.settings.osSandbox = sub === 'install'; await srv.saveSettings(); } // set up = switched on
-      console.log(log === 'ok' ? 'The sandbox user is ready, and the OS sandbox is on for the Sandbox preset (Settings → Permissions turns it off). In PowerShell the project shows as the drive ComedyWork:\\; the network is not blocked.' :log === 'removed' ? 'Removed.' : log === 'cancelled' ? 'Cancelled.' : `It did not work: ${log}`);
+      console.log(log === 'ok'
+        ? 'The Windows sandbox is ready and switched on for the Sandbox preset (Settings → Permissions turns it off). Outbound network access is blocked at the Windows Firewall layer when Internet is Off or Allowlist; Internet On runs as ComedySandboxNet. In PowerShell the project shows as the drive ComedyWork:\\.'
+        : log === 'removed' ? 'Removed.' : log === 'cancelled' ? 'Cancelled.' : `It did not work: ${log}`);
       process.exit(log === 'ok' || log === 'removed' ? 0 : 1);
     }
-    if (sub === 'test') { const r = await srv.sandboxSelfTest(path.resolve(opts.dir || process.cwd())); console.log(r.ok ? 'The sandbox works: a command in it could not read your home folder.' : `The check failed:\n${r.output}`); process.exit(r.ok ? 0 : 1); }
+    if (sub === 'cleanup') {
+      const r = cleanupSandboxGrants(srv.DATA, { forceAll: true });
+      if (r.errors.length) { console.error(`Some folders could not be cleaned: ${r.errors.join('; ')}`); process.exit(1); }
+      console.log(r.cleaned.length ? `Removed sandbox ACL grants from ${r.cleaned.length} folder(s).` : 'No tracked sandbox folder grants to remove.');
+      process.exit(0);
+    }
+    if (sub === 'test') {
+      const r = await srv.sandboxSelfTest();
+      if (r.checks) {
+        for (const [k, v] of Object.entries(r.checks)) {
+          console.log(`  ${v.ok ? '✓' : '✗'} ${k}: ${v.detail}`);
+        }
+      }
+      console.log(r.ok ? 'The sandbox works: home folder, .env, and outbound network (Internet Off) are all blocked, and folder ACLs are clean.' : `The check failed:\n${r.output}`);
+      process.exit(r.ok ? 0 : 1);
+    }
     const st = sandboxStatus(srv.DATA);
-    console.log(`OS sandbox: ${srv.settings.osSandbox ? 'on' : 'off'} · ${st.kind}: ${st.ready ? 'ready' : process.platform === 'win32' ? 'not set up (comedy sandbox install)' : 'not installed'}`);
+    const netLabel = st.network ? 'OS network block active' : (process.platform === 'win32' && st.needsUpgrade ? 'OS firewall rule not set up yet (run comedy sandbox install)' : 'proxy-only network filter');
+    console.log(`OS sandbox: ${srv.settings.osSandbox ? 'on' : 'off'} · ${st.kind}: ${st.ready ? `ready (${netLabel})` : process.platform === 'win32' ? 'not set up (comedy sandbox install)' : 'not installed'}${st.trackedGrants ? ` · ${st.trackedGrants} tracked grant(s)` : ''}`);
     process.exit(0);
   }
   if (cmd === 'browser') {
@@ -3798,7 +3818,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     }
     if (line === '/doctor') {
       const ghAuth = await srv.github.authStatus(true).catch(() => null);
-      const doc = await runDoctor({ workspace, ollamaUrl: srv.settings.ollamaUrl, githubAuth: ghAuth, githubUseCli: srv.settings.githubUseCli !== false, rtkStatus: { ...rtkStatus(), enabled: srv.settings.customizations?.rtk?.enabled !== false }, sandboxStatus: sandboxStatus(srv.DATA), environmentsCount: (srv.settings.environments || []).filter((e) => !e.archived).length });
+      const nd = process.platform === 'win32' ? null : { ...(await noDumpStatus()), reason: srv.noDumpApply?.reason || '' };
+      const doc = await runDoctor({ workspace, ollamaUrl: srv.settings.ollamaUrl, githubAuth: ghAuth, githubUseCli: srv.settings.githubUseCli !== false, rtkStatus: { ...rtkStatus(), enabled: srv.settings.customizations?.rtk?.enabled !== false }, sandboxStatus: sandboxStatus(srv.DATA), coreDumpStatus: nd, environmentsCount: (srv.settings.environments || []).filter((e) => !e.archived).length });
       console.log(`${C.bold}${C.accent}Doctor${C.reset} (${doc.summary})`);
       for (const c of doc.checks) {
         console.log(`  ${c.status === 'ok' ? `${C.ok}✓${C.reset}` : c.status === 'warn' ? `${C.warn}!${C.reset}` : `${C.dim}·${C.reset}`} ${c.name}: ${c.detail}`);

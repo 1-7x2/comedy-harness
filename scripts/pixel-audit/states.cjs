@@ -6,7 +6,13 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
   const all = process.env.AU_ALL === '1';
   const S = (name, steps, root = 'body') => ({ name, steps, root });
   const click = (sel, wait = 500) => [`document.querySelector(${JSON.stringify(sel)})?.click()`, wait];
+  // Waits until something is on screen (up to max ms), for dialogs that load slowly (Customizations reads RTK's
+  // savings first, about 4 s). Then the usual short wait for it to settle.
+  const until = (sel, max = 12000, wait = 400) => [`new Promise((done) => { const t0 = Date.now(); const tick = () => (document.querySelector(${JSON.stringify(sel)}) || Date.now() - t0 > ${max} ? done() : setTimeout(tick, 100)); tick(); })`, wait];
   const plan = click('[data-open-id="tplan-0001"]', 700);
+  // A picture pasted into the message box (the test chat's model can't see, so the built-in vision offer shows).
+  const pastePic = [`(() => new Promise((done) => { const c = document.createElement('canvas'); c.width = 320; c.height = 200; const g = c.getContext('2d'); g.fillStyle = '#1f1f1f'; g.fillRect(0, 0, 320, 200); g.fillStyle = '#ed2553'; g.fillRect(110, 80, 100, 40);
+    c.toBlob((b) => { const dt = new DataTransfer(); dt.items.add(new File([b], 'screen.png', { type: 'image/png' })); document.querySelector('#input').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); done(); }, 'image/png'); }))()`, 1500];
   const reveal = [`(() => { const s = document.createElement('style'); s.textContent = '.proj-chat .pc-del{display:grid !important} .proj-chat .age{display:none !important} .proj-actions{opacity:1 !important} .msg .meta{opacity:1 !important}'; document.head.append(s); })()`, 100];
   const states = [
     S('home', [click('#new-chat', 700)]),
@@ -31,6 +37,8 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
     S('settings-tab2', [click('#open-settings', 600), [`document.querySelectorAll('#modal .tabs button')[1]?.click()`, 500]], '#modal'),
     S('settings-tab3', [click('#open-settings', 600), [`document.querySelectorAll('#modal .tabs button')[2]?.click()`, 500]], '#modal'),
     S('settings-tab4', [click('#open-settings', 600), [`document.querySelectorAll('#modal .tabs button')[3]?.click()`, 500]], '#modal'),
+    // Settings -> Permissions, the OS sandbox section, with a Test result list drawn in (the test server's sandbox is not set up).
+    S('sandbox-card', [click('#open-settings', 600), click('#modal [data-tab="permissions"]', 600), until('#s-sbx-actions .btn', 10000), [`(() => { const n = document.querySelector('#s-sbx-note'); const li = (k, i, t) => '<li class="' + k + '"><svg class="ic sm"><use href="#i-' + i + '"/></svg><span>' + t + '</span></li>'; n.insertAdjacentHTML('afterbegin', '<ul class="sbx-checks">' + li('ok', 'check', 'Could not read a file in your home folder.') + li('bad', 'x', 'Could reach the internet with Internet Off.') + '</ul>'); n.scrollIntoView({ block: 'center' }); })()`, 500]], '#modal'),
     S('keys', [click('#open-settings', 600), click('#s-keys', 600)], '#keys-modal'),
     // Edited: a changed row (reset button shown), two actions on Ctrl+K (red), one turned off, one recording.
     // (A click within 400 ms of a recorded key is ignored on purpose, hence the waits.)
@@ -38,13 +46,23 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
       const press = (a, init) => [`(() => { const c = document.querySelector('[data-key="${a}"]'); c.click(); c.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...${JSON.stringify(init)} })); })()`, 600];
       return [S('keys-edited', [click('#open-settings', 600), click('#s-keys', 600), press('findInPage', { key: 'k', ctrlKey: true }), press('rewind', { key: 'Backspace' }), press('fast', { key: 'Control', ctrlKey: true })], '#keys-modal')];
     })(),
-    S('customizations', [click('#open-customizations', 900)], '#modal'),
+    S('customizations', [click('#open-customizations', 100), until('#modal [data-ctab]')], '#modal'),
     S('memory', [click('#open-memory', 700)], '#modal'),
     S('automations', [click('#open-automations', 700)], '#modal'),
     S('models', [click('#open-models', 900)], '#modal'),
     S('transfer', [click('#open-transfer', 700)], '#modal'),
     S('tooltip', [plan, [`(() => { const b = document.querySelector('#nav-search'); b.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); })()`, 900]], '.tip'),
     S('winctl', [plan], '#win-ctl'),
+    // Roadmap Step 12: the screens the earlier sweeps never reached.
+    S('env-modal', [plan, click('#env-btn', 1500)], '#modal'),
+    S('cust-mcp', [click('#open-customizations', 100), until('#modal [data-ctab]'), click('#modal [data-ctab="mcp"]', 100), until('#modal [data-ctab="mcp"].on', 12000, 1500)], '#modal'),
+    S('vision-card', [click('[data-open-id="tvision-0001"]', 900), reveal], '#messages'),
+    // The chip holds the vision note above its row: the row is the one-line box (the chip as a whole is two lines).
+    S('vision-chip', [plan, pastePic, [`document.querySelectorAll('.attach-chip').forEach((c) => { c.dataset.auSkip = '1'; c.querySelectorAll('.attach-row').forEach((r) => { r.dataset.auBox = '1'; }); })`, 200]], '#composer-wrap'),
+    S('image-editor', [plan, pastePic, click('.attach-chip img', 900), click('#img-viewer [data-do="annotate"]', 700)], '#img-viewer'),
+    // The context meter in the top bar with "… until auto-compact": stretched to the bar's height, so "centred in
+    // its box" means centred on the top bar's row, like the buttons beside it.
+    S('compact-meter', [plan, [`(() => { const m = document.querySelector('#token-meter'); m.dataset.auBox = '1'; m.style.alignSelf = 'stretch'; })()`, 300]], '#topbar'),
   ];
   for (const st of states) {
     if (only.length && !only.includes(st.name)) continue;
