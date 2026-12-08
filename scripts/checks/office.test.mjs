@@ -380,4 +380,45 @@ test('PowerPoint tags do not overlap KPI numbers, and all dark themes use consis
   for (const trend of ['▲ 42% YoY', '▲ 0.03%', '▼ 43%', '▲ 8 pts']) {
     assert.ok(statsXml.includes(trend), `stats slide renders trend chip "${trend}"`);
   }
+
+  // 3. Bullet card layouts (two_column, comparison, pros_cons, before_after) keep generous bottom padding and uniform sibling font size.
+  const wrapped = [
+    'Runs inside your existing VPC and IAM perimeter with strict audit logging',
+    'Full control over upgrade cadence and maintenance windows across regions',
+    'Custom hardware profiles for GPU-heavy workloads and dedicated storage',
+    'Requires dedicated platform engineering support for routine patching',
+  ];
+  const cardsDeck = buildPptx({
+    title: 'Card Padding Check',
+    theme: 'comedy_noir',
+    slides: [
+      { layout: 'two_column', title: 'Two Col', left_title: 'Left', left_bullets: wrapped, right_title: 'Right', right_bullets: wrapped },
+      { layout: 'comparison', title: 'VS', columns: [{ title: 'Legacy', points: wrapped }, { title: 'Modern', points: wrapped.slice(0, 3), highlight: true }] },
+      { layout: 'comparison', variant: 'pros_cons', title: 'Pros Cons', pros: wrapped, cons: wrapped },
+      { layout: 'before_after', title: 'Transform', before: { title: 'Before', points: wrapped }, after: { title: 'After', points: wrapped } },
+    ],
+  });
+  const cDir = unpack(cardsDeck.buffer);
+  for (let i = 2; i <= 5; i++) {
+    const xml = read(cDir, `ppt/slides/slide${i}.xml`);
+    const sps = xml.split('<p:sp>').slice(1).map((s) => s.split('</p:sp>')[0]);
+    const cardBoxes = sps.filter((s) => s.includes('prst="roundRect"') && !s.includes('<a:buChar')).map((s) => {
+      const off = s.match(/<a:off x="(\d+)" y="(\d+)"\/>/);
+      const ext = s.match(/<a:ext cx="(\d+)" cy="(\d+)"\/>/);
+      return { y: Number(off[2]) / 914400, h: Number(ext[2]) / 914400 };
+    }).filter((b) => b.h > 2.5);
+    const bulletBoxes = sps.filter((s) => s.includes('<a:buChar')).map((s) => {
+      const off = s.match(/<a:off x="(\d+)" y="(\d+)"\/>/);
+      const ext = s.match(/<a:ext cx="(\d+)" cy="(\d+)"\/>/);
+      const sz = s.match(/sz="(\d+)"/);
+      return { y: Number(off[2]) / 914400, h: Number(ext[2]) / 914400, pt: Number(sz[1]) / 100 };
+    });
+    assert.equal(cardBoxes.length, 2, `slide ${i} has 2 cards`);
+    assert.equal(bulletBoxes.length, 2, `slide ${i} has 2 bullet boxes`);
+    assert.equal(bulletBoxes[0].pt, bulletBoxes[1].pt, `slide ${i} uses uniform sibling bullet size`);
+    for (let k = 0; k < 2; k++) {
+      const botPad = (cardBoxes[k].y + cardBoxes[k].h) - (bulletBoxes[k].y + bulletBoxes[k].h);
+      assert.ok(botPad >= 0.35, `slide ${i} card ${k + 1} reserves >= 0.35" bottom padding (got ${botPad.toFixed(2)}")`);
+    }
+  }
 });
