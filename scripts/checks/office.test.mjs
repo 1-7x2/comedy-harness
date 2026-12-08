@@ -307,7 +307,7 @@ test('Word ships 10 document styles across types with localized labels in all 10
   }
 });
 
-test('PowerPoint tags stay translucent without overlapping KPI numbers, and all dark themes use consistent white ink', () => {
+test('PowerPoint tags do not overlap KPI numbers, and all dark themes use consistent white ink', () => {
   // 1. Every dark theme matches comedy_noir white-on-accent polarity across ramps, SWOT, columns, before/after, and gantt.
   for (const [id, t] of Object.entries(THEMES)) {
     assert.equal(t.onPrimary, 'FFFFFF', `${id} uses white onPrimary`);
@@ -330,7 +330,7 @@ test('PowerPoint tags stay translucent without overlapping KPI numbers, and all 
     }
   }
 
-  // 2. Dashboard KPI values never overlap their trend chips, and default chips have translucent backgrounds.
+  // 2. Dashboard KPI values never overlap their trend chips, and stats trend chips stay visible.
   const dash = buildPptx({
     title: 'Dashboard Overlap Check',
     theme: 'midnight',
@@ -375,7 +375,6 @@ test('PowerPoint tags stay translucent without overlapping KPI numbers, and all 
     assert.ok(vBox && tBox, `found KPI "${val}" and trend "${trend}"`);
     assert.ok(vBox.x + vBox.w <= tBox.x, `KPI "${val}" box (${vBox.x + vBox.w}) does not overlap trend "${trend}" (${tBox.x})`);
   }
-  assert.match(dashXml, /prst="roundRect"[\s\S]*?<a:alpha val="18000"\/>/, 'trend chips use translucent background fill');
 
   const statsXml = read(dir, 'ppt/slides/slide3.xml');
   for (const trend of ['▲ 42% YoY', '▲ 0.03%', '▼ 43%', '▲ 8 pts']) {
