@@ -1,5 +1,5 @@
 // Checks for libraries that had none (2026-11-29): edits (lib/edit.js), the guard (lib/guard.js), folder scans
-// (lib/scan.js), shell fixes (lib/shellfix.js), chat imports (lib/chatimport.js), zip (lib/zip.js), the indexes
+// (lib/scan.js), shell fixes (lib/shellfix.js), zip (lib/zip.js), the indexes
 // (lib/indexes.js); and through the server: the check command for many project kinds, ripgrep, the chat index in
 // recall, @ mentions from the file index, the support bundle and the crash log.
 import test from 'node:test';
@@ -13,7 +13,6 @@ import { planEdit, applyHunks, stripLineNumbers, EditError } from '../../lib/edi
 import { observe, freshness, markCreated, changeProblem, commandProblem, rewriteProblem } from '../../lib/guard.js';
 import { skipDirReason, skipFileReason, gitignoreTest } from '../../lib/scan.js';
 import { toPowerShell, onPath } from '../../lib/shellfix.js';
-import { detectExport, importOtherApp } from '../../lib/chatimport.js';
 import { zip, imageSize } from '../../lib/zip.js';
 import { unzipTo } from '../../lib/plugins.js';
 import { wordsIn, createChatIndex, createFileIndex } from '../../lib/indexes.js';
@@ -70,20 +69,6 @@ test('shell: bash habits in PowerShell, and the PATH lookup', () => {
   assert.match(r.command, /npm install; if \(\$\?\) \{ npm test \}/); assert.equal(r.changed, true);
   assert.equal(onPath('definitely-not-a-program-xyz'), false);
   assert.equal(onPath(process.platform === 'win32' ? 'cmd' : 'sh'), true);
-});
-
-test('chat imports: Claude.ai and ChatGPT exports', () => {
-  let n = 0; const id = () => `id${++n}`;
-  const claude = [{ name: 'Plan', created_at: '2026-01-01T00:00:00Z', chat_messages: [{ sender: 'human', text: 'hi', created_at: '2026-01-01T00:00:00Z' }, { sender: 'assistant', text: 'hello', created_at: '2026-01-01T00:00:01Z', attachments: [{}] }] }];
-  assert.equal(detectExport(claude), 'claude');
-  const c = importOtherApp(claude, id)[0];
-  assert.deepEqual(c.messages.map((m) => [m.role, m.content.split('\n')[0]]), [['user', 'hi'], ['assistant', 'hello']]);
-  assert.match(c.messages[1].content, /1 attachment not included/);
-  const gpt = [{ title: 'Q', create_time: 1, current_node: 'b', mapping: { r: { message: null, children: ['a'] }, a: { parent: 'r', message: { author: { role: 'user' }, content: { parts: ['question'] } }, children: ['b'] }, b: { parent: 'a', message: { author: { role: 'assistant' }, content: { parts: ['answer'] }, metadata: { model_slug: 'gpt-x' } }, children: [] } } }];
-  assert.equal(detectExport(gpt), 'chatgpt');
-  const g = importOtherApp(gpt, id)[0];
-  assert.deepEqual(g.messages.map((m) => m.content), ['question', 'answer']); assert.equal(g.messages[1].model.name, 'gpt-x');
-  assert.equal(importOtherApp([{ foo: 1 }], id), null);
 });
 
 test('zip round trip, and the size of a PNG', () => {

@@ -1,6 +1,6 @@
 ---
 name: preview-dev
-description: Start, stop and visually inspect local dev servers with .comedy/launch.json (or .claude/launch.json) and the preview_* tools (logs, DOM snapshot, screenshots, clicks, console, network, computed styles), including responsive checks at mobile, tablet and desktop sizes.
+description: Start, stop and visually inspect local dev servers with .comedy/launch.json and the preview_* tools (logs, DOM snapshot, screenshots, clicks, console, network, computed styles), including responsive checks at mobile, tablet and desktop sizes.
 autoinvoke: true
 ---
 
@@ -14,7 +14,7 @@ to **see** a UI change instead of guessing from code.
 `preview_list` shows running servers, the launch file in use, and configurations detected from `package.json`
 (`dev`, `start`, `serve`, `preview` scripts) or a static `index.html`.
 
-If nothing fits, create `.comedy/launch.json` (`.claude/launch.json` is also read):
+If nothing fits, create `.comedy/launch.json`:
 
 ```json
 {

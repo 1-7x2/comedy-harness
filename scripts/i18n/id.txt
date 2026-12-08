@@ -788,7 +788,6 @@
 798	Dimatikan
 799	Memakai transport HTTP+SSE lama yang tidak didukung.
 800	.mcp.json proyek ini
-801	pengaturan Antigravity
 802	Tercantum di {0}. Izinkan agar Comedy Harness bisa menjalankannya.
 803	Izinkan dan hubungkan
 804	Muat ulang alat
@@ -1350,9 +1349,6 @@
 1363	Izinkan hook ini?
 1364	Proyek ini ingin Comedy Harness menjalankan perintah-perintah ini saat AI bekerja: {0}. Izinkan hanya jika kamu memercayai proyek ini. Jika file berubah, kamu akan ditanya lagi.
 1365	Tercantum di .mcp.json proyek ini. Izinkan agar Comedy Harness bisa menjalankannya.
-1366	Tercantum di pengaturan Claude Desktop. Izinkan agar Comedy Harness bisa menjalankannya.
-1367	Tercantum di pengaturan Claude Code. Izinkan agar Comedy Harness bisa menjalankannya.
-1368	Tercantum di pengaturan Antigravity. Izinkan agar Comedy Harness bisa menjalankannya.
 1369	Belum ada model yang tersedia.
 1370	Instruksi dasar
 1371	Aturan dan instruksi proyek
@@ -1401,7 +1397,6 @@
 1414	Buka chat
 1415	Prompt terjadwal. Setiap jalannya membuka chat sendiri di bilah samping. Server Comedy Harness yang menjalankannya: tetap berjalan walau halaman ditutup atau dimuat ulang, selama Comedy Harness masih berjalan.
 1416	Agen pembantu ({0})
-1417	Pembantu yang bisa diberi pekerjaan oleh AI dengan delegate_task. Masing-masing adalah file Markdown dengan alat, model, dan instruksinya sendiri: di .comedy/agents, .agents/agents, atau .claude/agents untuk proyek ini, atau di ~/.comedy/agents dan ~/.claude/agents untuk semua proyek. README berisi contohnya.
 1418	semua alat
 1419	model chat ini
 1420	{0} langkah
@@ -2718,9 +2713,7 @@
 2731	Terminal (@terminal)
 2732	Terminal itu belum punya apa pun untuk ditampilkan.
 2733	Tidak ada mode bernama {0} di sini.
-2734	akun cloud
 2735	Server model di PC ini…
-2736	Akun cloud…
 2737	Masuk ke penyedia…
 2738	Harga & pengeluaran…
 2739	Exa: tersimpan ({0})
@@ -2756,8 +2749,6 @@
 2769	Tambah mode
 2770	File Markdown di .comedy/modes (proyek ini) atau ~/.comedy/modes (semua proyek).
 2771	Ekstensi & sidecar
-2772	Server MCP, keahlian, aturan, perintah slash, dan agen pembantu dari Claude Code, Cursor, Windsurf, Codex, OpenCode, Gemini CLI, dan Pi
-2773	Migrasi dari alat AI lain…
 2774	Keluarkan dari arsip
 2775	Arsipkan
 2776	Tag…
@@ -2799,25 +2790,7 @@
 2812	Mengeluarkan…
 2813	{0} dimuat
 2814	{0} dikeluarkan
-2815	kunci API Bedrock
-2816	profil AWS-mu
-2817	variabel lingkungan
-2818	kunci akses
-2819	perintah gcloud
-2820	akun layanan
-2821	Application Default Credentials
-2822	Tersimpan. Tempel yang baru untuk menggantinya.
-2823	Tempel JSON file kunci
 2824	Tersimpan. Ketik untuk mengganti.
-2825	Siap
-2826	menandatangani permintaan dengan {0}
-2827	Belum disiapkan
-2828	ID model lain (dipisahkan koma)
-2829	Model yang bisa diakses akunmu. Beberapa yang umum sudah tercantum.
-2830	Hapus {0}
-2831	Akun cloud
-2832	Kunci tersimpannya dihapus dari komputer ini. Chat yang memakai modelnya tetap ada.
-2833	Itu bukan file kunci akun layanan (perlu client_email dan private_key).
 2834	Sudah masuk
 2835	memperbarui sendiri
 2836	Masukkan kode {0} di
@@ -2849,8 +2822,6 @@
 2862	Batas harian (USD)
 2863	Peringatkan di (%)
 2864	Menjeda agen sebelum panggilan model berikutnya saat batas tercapai. Biaya memakai biaya yang dilaporkan penyedia, atau harga di atas. Model lokal gratis kecuali diberi harga.
-2865	Pemanas cache prompt
-2866	Mengirim keepalive kecil sebelum cache prompt penyedia kedaluwarsa, hanya saat itu menghemat uang. Nyala secara default.
 2867	Memperbarui…
 2868	Detail model diperbarui ({0} model).
 2869	Tidak bisa memperbarui: {0}
@@ -2926,16 +2897,7 @@
 2939	{0} akan bertanya lagi saat chat membukanya berikutnya. Hook, server MCP, dan ekstensinya berhenti sampai saat itu.
 2940	Kepercayaan dicabut
 2941	Server MCP
-2942	Keahlian
-2943	Aturan
-2944	Perintah slash
-2945	Agen pembantu
 2946	Dilewati: {0}
-2947	Migrasi dari alat AI lain
-2948	{0} untuk diimpor, {1} dilewati
-2949	Tidak ada yang ditemukan untuk diimpor.
-2950	Centang setidaknya satu item.
-2951	Beberapa item tidak diimpor: {0}
 2952	Menunggu restart
 2953	Crash
 2954	Memulai
@@ -3029,25 +2991,11 @@
 3042	Jalankan perintah ini?
 3043	Pengguna sandbox tetap punya akses ke setiap folder proyek tempatnya bekerja. Ini mencabutnya dari semuanya; akses diberikan lagi saat perintah berikutnya berjalan di sana.
 3044	ditemukan
-3045	Apa yang ditemukan Comedy Harness di pengaturan alat AI lain di PC ini dan di proyek ini. Tidak ada yang berubah di alat-alat itu; yang kamu centang disalin ke sini.
-3046	Diimpor: {0}. Server MCP berjalan saat dipakai; keahlian, aturan, agen, dan prompt ada di Kustomisasi.
 3047	{0} kali restart
 3048	{0} model
-3049	Pakai model lewat akun AWS atau Google Cloud milikmu sendiri, bukan kunci API. Permintaan ditandatangani di PC ini; kunci dienkripsi di sini dan hanya dikirim ke AWS atau Google.
 3050	Ringkas pesan lama untuk membebaskan konteks. Tambahkan apa yang dipertahankan: /compact <fokus>
 3051	Mulai chat baru dari ringkasan singkat chat ini: /handoff <tujuan berikutnya>
 3052	Ganti mode, termasuk mode milikmu: /mode <nama>
-3053	nama "rea" sudah bawaan
-3054	server dengan nama ini sudah ada di Comedy Harness
-3055	prompt tersimpan dengan nama ini sudah ada
-3056	Comedy Harness sudah memuat file aturan ini
-3057	Comedy Harness sudah membaca agen ini (folder .claude/agents-nya)
-3058	Comedy Harness sudah membaca skill ini (ia memindai folder .claude/skills)
-3059	agen dengan nama ini sudah ada
-3060	Pi: tidak ada konfigurasi di ~/.pi (lokasi konfigurasinya tidak didokumentasikan di sini); dilewati.
-3061	Pi: ~/.pi ada, tetapi tidak ada server MCP di settings.json/config.json; konfigurasi lainnya tidak didokumentasikan di sini.
-3062	teks sama dengan {0}
-3063	36 penyedia cloud, akun AWS dan Google Cloud, masuk ke penyedia, dan model cloud Ollama. Model di PC ini tetap berfungsi.
 3064	Detail model dari models.dev
 3065	Memperbarui harga dan ukuran konteks. Salinan terakhir yang tersimpan tetap berfungsi.
 3066	GitLab, Gitea dan Forgejo
@@ -3139,16 +3087,8 @@
 3152	Mati secara bawaan: komputer kamu sendiri menulis satu balasan singkat lagi setelah setiap jawaban.
 3153	Buka di panel Artefak
 3154	video lebih dari 200 MB
-3155	Cache konteks Gemini
-3156	Menyimpan bagian awal chat yang panjang dan tidak berubah di server Google selama beberapa menit, supaya permintaan berikutnya lebih murah. Hanya jika menghemat biaya. Aktif secara bawaan.
-3157	AI gambar & video…
-3158	AI gambar & video
-3159	Mati secara bawaan. Saat aktif dan kamu online, AI bisa membuat gambar atau video dari deskripsi dengan kunci penyedia milikmu sendiri (create_image, create_video). Gambar yang digambar dengan SVG, HTML, atau Three.js tetap berjalan offline tanpa ini.
 3160	Gambar
 3161	Video
-3162	Penyedia menagih biaya untuk setiap gambar atau video. Video bisa butuh beberapa menit.
-3163	Belum ada kunci tersimpan untuk {0}: tambahkan di Penyedia kamu.
-3164	Gambar dan video yang dibuat penyedia kamu dari deskripsi. Sebagai gantinya, AI menggambarnya sendiri (SVG, HTML, Three.js).
 3165	Core dump
 3166	Tidak bisa membaca file di folder home Anda.
 3167	Bisa membaca file di folder home Anda.
@@ -3174,3 +3114,6 @@
 3187	Windows meminta hak administrator untuk menghapus pengguna ComedySandbox dan ComedySandboxNet, file-file mereka, dan aturan firewall. Sandbox sistem operasi dimatikan.
 3188	Sandbox berfungsi: semua pemeriksaan lolos.
 3189	Pengguna sandbox sudah ada, tetapi salinan Comedy Harness ini tidak punya kata sandinya. Siapkan lagi untuk memberi mereka kata sandi baru.
+3190	tidak ada teks yang bisa dibaca
+3191	Pembantu yang bisa diberi pekerjaan oleh AI dengan delegate_task. Masing-masing adalah file Markdown dengan alat, model, dan instruksinya sendiri: di .comedy/agents atau .agents/agents untuk proyek ini, atau di ~/.comedy/agents untuk semua proyek. README berisi contohnya.
+3192	36 penyedia cloud, masuk ke penyedia, dan model cloud Ollama. Model di PC ini tetap berfungsi.

@@ -1,12 +1,9 @@
 // Settings → Models & keys: the model sources beside API keys (roadmap steps 17-19).
 //   Model servers on this PC  LM Studio, llama.cpp and vLLM found on their usual ports, plus ones added by hand
 //                             (lib/localengines.js; GET /api/local-engines, POST /api/local-engines/load|unload)
-//   Cloud accounts            AWS Bedrock and Google Vertex AI with the user's own account (lib/cloudauth.js)
 //   Sign in to a provider     the user's own OAuth app, device code or browser (lib/provideroauth.js)
-//   Prices & spending         the models.dev catalog, spend caps and the prompt cache warmer
+//   Prices & spending         the models.dev catalog and spend caps
 // ctx: { api, esc, T, toast, confirmDialog, openModal, closeModal, getSettings, putSettings, refreshSettings, reloadModels, back, providers }
-import { CLOUD_ACCOUNT_PROVIDERS, CLOUD_ACCOUNT_FIELDS } from '/cloudproviders.js';
-import { MEDIA_GEN_PROVIDERS, MEDIA_GEN_DEFAULTS, normalizeMediaGen, hasMediaGenKey } from '/extra-tools.js';
 
 const ic = (n) => `<svg class="ic sm" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const ctxK = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1024)}k`);
@@ -74,68 +71,6 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
       } catch (e) { toast(e.message, true); }
       await done(); openLocalEnginesModal(ctx);
     });
-  });
-}
-
-// ---------------------------------------------------------------- cloud accounts
-export function openCloudAccountsModal(ctx) {
-  const { esc, T, toast, openModal, closeModal } = ctx;
-  const st = ctx.getSettings();
-  const status = st.cloudAuthStatus || {};
-  const section = (p) => {
-    const saved = st.cloudAuth?.[p.id] || {};
-    const s = status[p.id] || {};
-    const ready = s.configured;
-    const how = p.id === 'bedrock'
-      ? (s.mode === 'bearer' ? T('a Bedrock API key') : s.source?.startsWith('profile') || s.source?.includes('credentials') ? T('your AWS profile') : s.source?.startsWith('env') ? T('environment variables') : T('access keys'))
-      : (s.source === 'gcloud' ? T('the gcloud command') : s.hasServiceAccount ? T('a service account') : T('Application Default Credentials'));
-    const fields = CLOUD_ACCOUNT_FIELDS[p.id].map((f) => {
-      const id = `ca-${p.id}-${f.key}`;
-      if (f.check) return `<label class="check"><input type="checkbox" id="${id}" ${saved[f.key] ? 'checked' : ''}> <span>${esc(T(f.label))}</span></label>`;
-      const isSaved = (saved.saved || []).includes(f.key);
-      if (f.key === 'serviceAccountJson') return `<div class="field"><label for="${id}">${esc(T(f.label))}</label><textarea id="${id}" class="mono notranslate" rows="3" spellcheck="false" placeholder="${esc(isSaved ? T('Saved. Paste a new one to replace it.') : T('Paste the key file’s JSON'))}"></textarea></div>`;
-      return `<div class="field"><label for="${id}">${esc(T(f.label))}</label><input type="${f.secret ? 'password' : 'text'}" id="${id}" class="${f.secret ? '' : 'mono notranslate'}" autocomplete="off" spellcheck="false" value="${f.secret ? '' : esc(saved[f.key] || '')}" placeholder="${esc(f.secret ? (isSaved ? T('Saved. Type to replace.') : '') : T(f.placeholder || ''))}"></div>`;
-    }).join('');
-    return `<section class="ca-acct" data-acct="${p.id}"><h3 class="ca-h notranslate">${esc(p.name)}</h3>
-      <div class="mr-info" style="margin:-2px 0 8px">${ready ? `<span style="color:var(--ok)">${esc(T('Ready'))}</span> · ${esc(T('signs requests with {0}', how))}${s.region ? ` · ${esc(s.region)}` : s.projectId ? ` · ${esc(s.projectId)}` : ''}` : esc(T('Not set up'))}</div>
-      <div class="ca-fields">${fields}</div>
-      <div class="field"><label for="ca-${p.id}-models">${esc(T('Other model IDs (comma-separated)'))}</label><input type="text" id="ca-${p.id}-models" class="mono notranslate" value="${esc((st.extraModels?.[p.id] || []).join(', '))}" placeholder="${esc(p.models[0].id)}" spellcheck="false">
-        <div class="help">${esc(T('The models your account has access to. A few common ones are listed already.'))}</div></div>
-      ${st.cloudAuth?.[p.id] ? `<button class="btn small danger" data-ca-remove="${p.id}">${esc(T('Remove {0}', p.name))}</button>` : ''}</section>`;
-  };
-  openModal(`<h2>${esc(T('Cloud accounts'))}</h2>
-    <p class="sub">${esc(T('Use models through your own AWS or Google Cloud account instead of an API key. Requests are signed on this PC; keys are encrypted here and only go to AWS or Google.'))}</p>
-    ${CLOUD_ACCOUNT_PROVIDERS.map(section).join('')}
-    <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Cancel'))}</button><button class="btn primary" data-x="save">${esc(T('Save'))}</button></div>`, (el) => {
-    el.querySelector('[data-x=close]').onclick = () => { closeModal(); ctx.back?.(); };
-    el.querySelectorAll('[data-ca-remove]').forEach((b) => b.onclick = async () => {
-      const id = b.dataset.caRemove; const name = CLOUD_ACCOUNT_PROVIDERS.find((p) => p.id === id).name;
-      if (!(await ctx.confirmDialog(T('Remove {0}?', name), T('Its saved keys are deleted from this computer. Chats that used its models stay.'), T('Remove')))) { openCloudAccountsModal(ctx); return; }
-      await ctx.putSettings({ cloudAuth: { [id]: null } });
-      await ctx.reloadModels(); openCloudAccountsModal(ctx);
-    });
-    el.querySelector('[data-x=save]').onclick = async () => {
-      const cloudAuth = {}; const extraModels = { ...(st.extraModels || {}) };
-      for (const p of CLOUD_ACCOUNT_PROVIDERS) {
-        const cfg = {};
-        for (const f of CLOUD_ACCOUNT_FIELDS[p.id]) {
-          const input = el.querySelector(`#ca-${p.id}-${f.key}`);
-          if (f.check) { if (input.checked !== !!st.cloudAuth?.[p.id]?.[f.key]) cfg[f.key] = input.checked; continue; }
-          const val = input.value.trim();
-          if (f.secret) { if (val) cfg[f.key] = val; continue; } // empty: the saved one stays
-          if (val !== (st.cloudAuth?.[p.id]?.[f.key] || '')) cfg[f.key] = val;
-        }
-        if (Object.keys(cfg).length) cloudAuth[p.id] = cfg;
-        const ids = el.querySelector(`#ca-${p.id}-models`).value.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
-        if (ids.length) extraModels[p.id] = ids; else delete extraModels[p.id];
-      }
-      if (cloudAuth.vertex?.serviceAccountJson) {
-        try { const j = JSON.parse(cloudAuth.vertex.serviceAccountJson); if (!j.client_email || !j.private_key) throw new Error(); } catch { toast(T('That is not a service account key file (it needs client_email and private_key).'), true); return; }
-      }
-      await ctx.putSettings({ cloudAuth, extraModels });
-      await ctx.reloadModels();
-      closeModal(); ctx.back?.(); toast(T('Saved'));
-    };
   });
 }
 
@@ -220,44 +155,6 @@ export async function openProviderSignInModal(ctx, { provider = '' } = {}) {
 }
 
 // ---------------------------------------------------------------- prices & spending
-// Picture & video AI (roadmap Step 23): create_image / create_video may make a picture or a video from a description
-// with the user's own provider key (lib/media/aigen.js). Off by default; offline, or without a key, the studio draws.
-const MEDIA_GEN_NAMES = { off: 'Off', openai: 'OpenAI', gemini: 'Google Gemini', openrouter: 'OpenRouter' };
-const MEDIA_GEN_KINDS = { image: { label: 'Pictures' }, video: { label: 'Videos' } };
-export function openMediaGenModal(ctx) {
-  const { esc, T, toast, openModal, closeModal } = ctx;
-  const st = ctx.getSettings();
-  const cfg = normalizeMediaGen(st.mediaGen);
-  const slot = (kind) => {
-    const c = cfg[kind];
-    const opts = MEDIA_GEN_PROVIDERS[kind].map((p) => `<option value="${p}" ${c.provider === p ? 'selected' : ''} class="${p === 'off' ? '' : 'notranslate'}">${esc(p === 'off' ? T('Off') : `${MEDIA_GEN_NAMES[p]}${kind === 'video' ? (p === 'gemini' ? ' (Veo)' : ' (Sora)') : ''}`)}</option>`).join('');
-    return `<div class="field" style="margin-top:14px"><label>${esc(T(MEDIA_GEN_KINDS[kind].label))}</label>
-      <div class="field-row"><div class="field"><label for="mg-${kind}-p">${esc(T('Provider'))}</label><select id="mg-${kind}-p">${opts}</select></div>
-        <div class="field"><label for="mg-${kind}-m">${esc(T('Model'))}</label><input type="text" id="mg-${kind}-m" class="notranslate" value="${esc(c.model)}" spellcheck="false"></div></div>
-      <div class="help" id="mg-${kind}-note"></div></div>`;
-  };
-  openModal(`<h2>${esc(T('Picture & video AI'))}</h2>
-    <p class="help" style="margin-top:0">${esc(T('Off by default. When it is on and you are online, the AI can make a picture or a video from a description with your own provider key (create_image, create_video). Pictures drawn with SVG, HTML or Three.js keep working offline, without it.'))}</p>
-    ${slot('image')}${slot('video')}
-    <div class="help" style="margin-top:12px">${esc(T('The provider charges for every picture or video. A video can take a few minutes.'))}</div>
-    <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Cancel'))}</button><button class="btn primary" data-x="save">${esc(T('Save'))}</button></div>`, (el) => {
-    const sync = (kind) => {
-      const p = el.querySelector(`#mg-${kind}-p`).value;
-      const m = el.querySelector(`#mg-${kind}-m`);
-      m.disabled = p === 'off';
-      m.placeholder = p === 'off' ? '' : MEDIA_GEN_DEFAULTS[kind]?.[p] || '';
-      el.querySelector(`#mg-${kind}-note`).textContent = p !== 'off' && !hasMediaGenKey(st, p) ? T('No key saved for {0} yet: add one under Your providers.', MEDIA_GEN_NAMES[p]) : '';
-    };
-    for (const kind of ['image', 'video']) { el.querySelector(`#mg-${kind}-p`).onchange = () => sync(kind); sync(kind); }
-    el.querySelector('[data-x=close]').onclick = () => { closeModal(); ctx.back?.(); };
-    el.querySelector('[data-x=save]').onclick = async () => {
-      const read = (kind) => ({ provider: el.querySelector(`#mg-${kind}-p`).value, model: el.querySelector(`#mg-${kind}-m`).value.trim() });
-      await ctx.putSettings({ mediaGen: normalizeMediaGen({ image: read('image'), video: read('video') }) });
-      closeModal(); ctx.back?.(); toast(T('Saved'));
-    };
-  });
-}
-
 export async function openPricesModal(ctx) {
   const { api, esc, T, toast, openModal, closeModal } = ctx;
   const st = ctx.getSettings();
@@ -272,8 +169,6 @@ export async function openPricesModal(ctx) {
         <div class="field"><label for="pr-day">${esc(T('Daily cap (USD)'))}</label><input type="number" id="pr-day" min="0" step="0.5" value="${esc(usd(st.spendCapDaily))}" placeholder="${esc(T('Off'))}"></div>
         <div class="field"><label for="pr-warn">${esc(T('Warn at (%)'))}</label><input type="number" id="pr-warn" min="10" max="100" step="5" value="${Math.round((st.spendWarnAt || 0.8) * 100)}"></div></div>
       <div class="help">${esc(T('Pauses the agent before the next model call when a cap is reached. Costs use the provider’s reported cost, or the prices above. Local models are free unless priced.'))}</div></div>
-    <label class="check" style="margin-top:12px"><input type="checkbox" id="pr-warm" ${st.cacheWarmer ? 'checked' : ''}> <span><b>${esc(T('Prompt cache warmer'))}</b> ${esc(T('Send a tiny keepalive before the provider’s prompt cache expires, only when it saves money. On by default.'))}</span></label>
-    <label class="check"><input type="checkbox" id="pr-gcache" ${st.geminiExplicitCache !== false ? 'checked' : ''}> <span><b>${esc(T('Gemini context cache'))}</b> ${esc(T('Keep the long start of a chat that does not change on Google’s servers for a few minutes, so the next requests cost less. Only when it saves money. On by default.'))}</span></label>
     <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Cancel'))}</button><button class="btn primary" data-x="save">${esc(T('Save'))}</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = () => { closeModal(); ctx.back?.(); };
     el.querySelector('#pr-refresh').onclick = async (e) => {
@@ -285,7 +180,7 @@ export async function openPricesModal(ctx) {
     };
     el.querySelector('[data-x=save]').onclick = async () => {
       const num = (id) => Math.max(0, Number(el.querySelector(id).value) || 0);
-      await ctx.putSettings({ modelsCatalogSync: el.querySelector('#pr-sync').checked, spendCapChat: num('#pr-chat'), spendCapDaily: num('#pr-day'), spendWarnAt: Math.min(1, Math.max(0.1, num('#pr-warn') / 100 || 0.8)), cacheWarmer: el.querySelector('#pr-warm').checked, geminiExplicitCache: el.querySelector('#pr-gcache').checked });
+      await ctx.putSettings({ modelsCatalogSync: el.querySelector('#pr-sync').checked, spendCapChat: num('#pr-chat'), spendCapDaily: num('#pr-day'), spendWarnAt: Math.min(1, Math.max(0.1, num('#pr-warn') / 100 || 0.8)) });
       await ctx.reloadModels();
       closeModal(); ctx.back?.(); toast(T('Saved'));
     };

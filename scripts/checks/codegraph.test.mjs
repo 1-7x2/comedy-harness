@@ -61,23 +61,23 @@ test('exposeTools: a built-in strips its own prefix; other servers are unchanged
   assert.equal(exposeTools('pantry', [{ name: 'list_items' }], { stripOwnPrefix: true })[0].exposed, 'mcp_pantry_list_items');
 });
 
-test('the built-in is first and trusted; a same-named Claude Code server is skipped', () => {
+test('the built-in is first and trusted; a same-named server is skipped; other apps settings are not read', () => {
   const ws = newWs('ws-order');
   setup('data-order');
-  // A fake home whose ~/.claude.json lists codegraph, as this PC's real one does.
+  // A fake home whose ~/.claude.json (Claude Code's settings) lists a server: Comedy Harness doesn't read it.
   const home = path.join(tmp, 'fake-home');
   fs.mkdirSync(home, { recursive: true });
-  fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ mcpServers: { codegraph: { type: 'stdio', command: 'codegraph', args: ['serve', '--mcp'] } } }));
+  fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ mcpServers: { 'from-claude-code': { type: 'stdio', command: 'something', args: [] } } }));
   const saveProfile = process.env.USERPROFILE; const saveHome = process.env.HOME;
   process.env.USERPROFILE = home; process.env.HOME = home;
   try {
-    const list = mcpConfigs({}, ws);
+    const list = mcpConfigs({ customizations: { mcpServers: [{ name: 'codegraph', command: 'codegraph', args: ['serve', '--mcp'] }] } }, ws);
     assert.equal(list[0].name, 'codegraph');
     assert.equal(list[0].source, 'built-in');
     assert.equal(list[0].builtIn, 'codegraph');
     assert.equal(list[0].trusted, true);
-    assert.equal(list.filter((c) => c.name.toLowerCase() === 'codegraph').length, 1, 'the Claude Code duplicate is skipped');
-    assert.ok(!list.some((c) => c.source === 'claude-code' && c.name.toLowerCase() === 'codegraph'));
+    assert.equal(list.filter((c) => c.name.toLowerCase() === 'codegraph').length, 1, 'the same-named one added here is skipped');
+    assert.ok(!list.some((c) => c.name === 'from-claude-code'), "Claude Code's settings are not read");
     const st = mcpServers({}, ws).find((x) => x.name === 'codegraph');
     assert.equal(st.builtIn, 'codegraph');
     assert.equal(st.downloads, false);

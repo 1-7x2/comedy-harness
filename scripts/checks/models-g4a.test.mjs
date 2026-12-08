@@ -1,6 +1,5 @@
 // Roadmap steps 17-19 (models and providers): model servers on this PC besides Ollama (lib/localengines.js), the
-// opt-in models.dev catalog (lib/modelcatalog.js), AWS Bedrock and Google Vertex AI through the user's own cloud
-// account (lib/cloudauth.js, public/cloudproviders.js) and sign-in with the user's own OAuth app (lib/provideroauth.js).
+// opt-in models.dev catalog (lib/modelcatalog.js) and sign-in with the user's own OAuth app (lib/provideroauth.js).
 // Every outside service is a stand-in on 127.0.0.1: nothing goes to the internet. Run: node --test scripts/checks.
 import { test, after, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,10 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import net from 'node:net';
-import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { encodeEventStreamFrame } from '../../lib/cloudauth.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-g4a-'));
@@ -30,7 +27,7 @@ const json = (res, status, body) => { res.writeHead(status, { 'content-type': 'a
 const sse = (res, events) => { res.writeHead(200, { 'content-type': 'text/event-stream' }); for (const e of events) res.write(`data: ${typeof e === 'string' ? e : JSON.stringify(e)}\n\n`); res.end(); };
 
 // --- the stand-ins
-const seen = { lmLoad: null, chatAuth: '', vertexAuth: '', bedrockAuth: '', tokenCalls: 0 };
+const seen = { lmLoad: null, chatAuth: '' };
 const lmstudio = await stand((req, res, body) => {
   if (req.url === '/api/v0/models') return json(res, 200, { data: [
     { id: 'qwen3-coder-30b', type: 'llm', state: 'loaded', loaded_context_length: 32768, max_context_length: 262144, quantization: 'Q4_K_M', capabilities: ['tool_use'] },
@@ -60,25 +57,7 @@ const llama = await stand((req, res) => {
 const catalog = await stand((req, res) => json(res, 200, {
   openai: { models: { 'gpt-4.1': { id: 'gpt-4.1', name: 'GPT-4.1', limit: { context: 1047576, output: 32768 }, cost: { input: 2, output: 8, cache_read: 0.5 }, tool_call: true, modalities: { input: ['text', 'image'] } },
     'gpt-new-model': { id: 'gpt-new-model', name: 'GPT New', limit: { context: 400000 }, cost: { input: 1, output: 4 } } } },
-  'amazon-bedrock': { models: { 'us.anthropic.claude-sonnet-4-5-20250929-v1:0': { id: 'us.anthropic.claude-sonnet-4-5-20250929-v1:0', cost: { input: 3, output: 15 } } } },
 }));
-const bedrock = await stand((req, res, body) => {
-  seen.bedrockAuth = req.headers.authorization || '';
-  const p = JSON.parse(body);
-  assert.ok(Array.isArray(p.messages), 'Converse shape');
-  res.writeHead(200, { 'content-type': 'application/vnd.amazon.eventstream' });
-  const ev = (type, payload) => encodeEventStreamFrame({ ':message-type': 'event', ':event-type': type, ':content-type': 'application/json' }, payload);
-  res.write(ev('contentBlockDelta', { contentBlockIndex: 0, delta: { text: 'hello from bedrock' } }));
-  res.write(ev('metadata', { usage: { inputTokens: 7, outputTokens: 4, totalTokens: 11 } }));
-  res.end();
-});
-const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
-const vertex = await stand((req, res) => {
-  if (req.url === '/token') { seen.tokenCalls++; return json(res, 200, { access_token: 'vertex-token', expires_in: 3600 }); }
-  seen.vertexAuth = req.headers.authorization || '';
-  if (/generatecontent/i.test(req.url)) return sse(res, [{ candidates: [{ content: { parts: [{ text: 'hello from vertex' }] } }], usageMetadata: { promptTokenCount: 6, candidatesTokenCount: 3 } }]);
-  json(res, 404, { error: { message: `not here: ${req.url}` } });
-});
 let devicePolls = 0;
 const oauth = await stand((req, res, body) => {
   const f = Object.fromEntries(new URLSearchParams(body));
@@ -104,9 +83,8 @@ before(async () => {
   const port = await freePort();
   const home = path.join(tmp, 'home'); fs.mkdirSync(home, { recursive: true });
   const env = { ...process.env, COMEDY_DATA: dataDir, COMEDY_PORT: String(port), COMEDY_LSP_AUTO: '0', COMEDY_PLAIN_KEYS: '1', COMEDY_NO_OLLAMA_START: '1', USERPROFILE: home, HOME: home,
-    COMEDY_MODELS_CATALOG_URL: `${catalog}/api.json`, COMEDY_BEDROCK_URL: bedrock, COMEDY_VERTEX_URL: vertex, COMEDY_OAUTH_WAIT_MS: '20000' };
+    COMEDY_MODELS_CATALOG_URL: `${catalog}/api.json`, COMEDY_OAUTH_WAIT_MS: '20000' };
   serverEnv = env;
-  for (const k of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_BEARER_TOKEN_BEDROCK', 'AWS_PROFILE', 'GOOGLE_APPLICATION_CREDENTIALS', 'GOOGLE_CLOUD_PROJECT']) delete env[k];
   const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env });
   let errText = ''; child.stderr.on('data', (d) => { errText += d; });
   closers.push(() => child.kill());
@@ -180,42 +158,6 @@ test('models.dev catalog: on by default but never fetched by the server alone, r
   assert.equal(off.body.blocked, true); assert.match(off.body.error, /Internet access is turned off/);
   assert.equal((await get('/api/models-catalog')).synced, true);
   await call('/api/settings', { permissions: { internetAccess: 'on' }, modelsCatalogSync: false, modelPricing: {} }, 'PUT');
-});
-
-test('AWS Bedrock and Google Vertex AI: set up in Settings, secrets kept from the page, answers streamed in the OpenAI shape', { timeout: 30000 }, async () => {
-  let r = await streamText('/api/llm/cloud', { provider: 'bedrock', payload: { model: 'us.anthropic.claude-sonnet-4-5-20250929-v1:0', messages: [] } });
-  assert.equal(r.status, 401); assert.match(r.text, /AWS Bedrock is not set up yet/);
-  const put = await call('/api/settings', { cloudAuth: { bedrock: { region: 'us-west-2', bearerToken: 'bedrock-secret-token' }, nowhere: { x: 1 } } }, 'PUT');
-  assert.equal(put.status, 200);
-  assert.deepEqual(put.body.cloudAuth.bedrock, { saved: ['bearerToken'], region: 'us-west-2' }, 'the page sees which secret is saved, never the secret');
-  assert.equal(put.body.cloudAuthStatus.bedrock.configured, true);
-  assert.ok(!JSON.stringify(put.body).includes('bedrock-secret-token'));
-  assert.equal(put.body.cloudAuth.nowhere, undefined);
-  r = await streamText('/api/llm/cloud', { provider: 'bedrock', payload: { model: 'us.anthropic.claude-sonnet-4-5-20250929-v1:0', stream: true, messages: [{ role: 'user', content: 'hi' }] } });
-  assert.equal(r.status, 200, r.text);
-  assert.match(r.text, /hello from bedrock/); assert.match(r.text, /"prompt_tokens":7/);
-  assert.equal(seen.bedrockAuth, 'Bearer bedrock-secret-token');
-  // a field left out is kept; '' removes it
-  await call('/api/settings', { cloudAuth: { bedrock: { region: 'eu-west-1' } } }, 'PUT');
-  assert.deepEqual((await get('/api/settings')).cloudAuth.bedrock, { saved: ['bearerToken'], region: 'eu-west-1' });
-  // Vertex with a service account: a signed JWT for a token, then Gemini on Vertex
-  const sa = JSON.stringify({ type: 'service_account', project_id: 'proj-1', client_email: 'bot@proj-1.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }), token_uri: `${vertex}/token` });
-  const bad = await call('/api/settings', { cloudAuth: { vertex: { serviceAccountJson: '{"not":"a key"}', location: 'europe-west4' } } }, 'PUT');
-  assert.equal(bad.body.cloudAuth.vertex.saved.length, 0, 'what is not a service account key is not kept');
-  await call('/api/settings', { cloudAuth: { vertex: { serviceAccountJson: sa } } }, 'PUT');
-  const st = await get('/api/settings');
-  assert.equal(st.cloudAuthStatus.vertex.configured, true); assert.equal(st.cloudAuthStatus.vertex.projectId, 'proj-1');
-  assert.ok(!JSON.stringify(st).includes('PRIVATE KEY'));
-  r = await streamText('/api/llm/cloud', { provider: 'vertex', payload: { model: 'gemini-2.5-flash', stream: true, messages: [{ role: 'user', content: 'hi' }] } });
-  assert.equal(r.status, 200, r.text);
-  assert.match(r.text, /hello from vertex/);
-  assert.equal(seen.vertexAuth, 'Bearer vertex-token'); assert.equal(seen.tokenCalls, 1);
-  // settings.json keeps them (plain here: COMEDY_PLAIN_KEYS); the export for another device does not
-  const onDisk = JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8'));
-  assert.equal(onDisk.cloudAuth.bedrock.bearerToken, 'bedrock-secret-token');
-  // removing an account
-  await call('/api/settings', { cloudAuth: { bedrock: null, vertex: null } }, 'PUT');
-  assert.deepEqual((await get('/api/settings')).cloudAuth, {});
 });
 
 test("sign-in with the user's own OAuth app: device code and browser (PKCE), the token used as the key and refreshed, sign-out wipes it", { timeout: 40000 }, async () => {

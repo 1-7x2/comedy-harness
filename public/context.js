@@ -245,13 +245,6 @@ export function usageFrom(wire, u) {
     return { prompt: n(u.input_tokens) + cached + n(u.cache_creation_input_tokens), completion: n(u.output_tokens), cached };
   }
   if (wire === 'responses') return { prompt: n(u.input_tokens), completion: n(u.output_tokens), cached: n(u.input_tokens_details?.cached_tokens ?? u.cached_tokens) };
-  if (wire === 'gemini') {
-    return {
-      prompt: n(u.promptTokenCount ?? u.prompt_token_count),
-      completion: n(u.candidatesTokenCount ?? u.candidates_token_count) + n(u.thoughtsTokenCount ?? u.thoughts_token_count),
-      cached: n(u.cachedContentTokenCount ?? u.cached_content_token_count),
-    };
-  }
   const out = { prompt: n(u.prompt_tokens), completion: n(u.completion_tokens), cached: n(u.prompt_tokens_details?.cached_tokens ?? u.prompt_cache_hit_tokens ?? u.cache_read_input_tokens ?? u.cached_tokens ?? u.cachedContentTokenCount ?? u.cached_content_token_count) };
   if (typeof u.cost === 'number') out.cost = u.cost;
   return out;

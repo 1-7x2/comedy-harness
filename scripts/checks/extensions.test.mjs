@@ -1,5 +1,5 @@
 // Checks for Step 31: Trusted Server Extension API (lib/extensions.js), plugin extensions (lib/plugins.js),
-// Claude Code defineMod compatibility, approvals on extension tools, and /reload hot-reloading.
+// defineMod, approvals on extension tools, and /reload hot-reloading.
 // Run: node --test scripts/checks/extensions.test.mjs
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,7 +45,7 @@ async function waitForServer(baseUrl, timeoutMs = 15000) {
   throw new Error('Test server did not become ready in time');
 }
 
-test('extensions: loads user, plugin and approved project extensions with full API and Claude defineMod shim', async () => {
+test('extensions: loads user, plugin and approved project extensions with full API and defineMod', async () => {
   const home = path.join(tmp, 'home1');
   const ws = path.join(tmp, 'proj1');
   const plugDir = path.join(tmp, 'plugin1');
@@ -79,7 +79,7 @@ test('extensions: loads user, plugin and approved project extensions with full A
         name: 'Smart Local',
         resolve(ctx) { return ctx.prompt.includes('code') ? 'ollama:qwen:7b' : { provider: 'acme', name: 'acme-fast' }; },
       });
-      api.on('PreToolUse', 'Bash', (ev) => {
+      api.on('PreToolUse', 'run_command', (ev) => {
         if (String(ev.tool_input?.command || '').includes('forbidden')) {
           return { decision: 'block', reason: 'blocked by alpha ext' };
         }
@@ -100,7 +100,7 @@ test('extensions: loads user, plugin and approved project extensions with full A
   `);
   assert.ok(fs.existsSync(userExtFile));
 
-  // 2. Claude Code defineMod compatibility shim in a plugin extension
+  // 2. defineMod in a plugin extension
   put(path.join(plugDir, '.comedy-plugin', 'plugin.json'), JSON.stringify({ name: 'claudemod', version: '1.0.0' }));
   put(path.join(plugDir, 'extensions', 'compat.mjs'), `
     export default defineMod({
@@ -116,7 +116,7 @@ test('extensions: loads user, plugin and approved project extensions with full A
       },
       $: {
         'tool:after': {
-          matcher: 'Read',
+          matcher: 'read_file',
           run: () => ({ context: 'after-read-note' }),
         },
       },
@@ -188,9 +188,9 @@ test('extensions: loads user, plugin and approved project extensions with full A
   const vm2 = await mgr.resolveVirtualModel('smart-local', { prompt: 'hello' }, ws);
   assert.equal(vm2.ref, 'acme:acme-fast');
 
-  // Hook matcher normalization: 'Bash' -> 'run_command', 'Read' -> 'read_file'
+  // Hook matchers are the tool names here; another tool's names (Bash) are not translated
   assert.equal(normalizeEventName('tool:before'), 'PreToolUse');
-  assert.equal(normalizeMatcher('Bash'), 'run_command');
+  assert.equal(normalizeMatcher('Bash'), 'Bash');
   const hBlock = await mgr.runHooks('PreToolUse', { tool_name: 'run_command', tool_input: { command: 'forbidden cmd' } }, ws);
   assert.equal(hBlock.decision, 'block');
   assert.match(hBlock.reason, /blocked by alpha ext/);

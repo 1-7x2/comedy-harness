@@ -56,10 +56,10 @@ test('custom helper agents: front matter, other harnesses\' tool names, project 
   assert.deepEqual(a.tools, ['read_file', 'search_files', 'run_command', 'edit_file']);
   assert.equal(parseAgent('---\nmodel: inherit\n---\nHi', 'plain.md', 'user').model, '');
   const home = path.join(tmp, 'home'); const ws = path.join(tmp, 'agentws');
-  fs.mkdirSync(path.join(home, '.comedy', 'agents'), { recursive: true }); fs.mkdirSync(path.join(ws, '.claude', 'agents'), { recursive: true });
+  fs.mkdirSync(path.join(home, '.comedy', 'agents'), { recursive: true }); fs.mkdirSync(path.join(ws, '.agents', 'agents'), { recursive: true }); fs.mkdirSync(path.join(ws, '.claude', 'agents'), { recursive: true });
   fs.writeFileSync(path.join(home, '.comedy', 'agents', 'reviewer.md'), '---\ndescription: mine\n---\nX');
-  fs.writeFileSync(path.join(ws, '.claude', 'agents', 'reviewer.md'), '---\ndescription: the project\'s\n---\nY');
-  fs.writeFileSync(path.join(ws, '.claude', 'agents', 'docs.md'), 'Write docs.');
+  fs.writeFileSync(path.join(ws, '.agents', 'agents', 'reviewer.md'), '---\ndescription: the project\'s\n---\nY');
+  fs.writeFileSync(path.join(ws, '.agents', 'agents', 'docs.md'), 'Write docs.'); fs.writeFileSync(path.join(ws, '.claude', 'agents', 'claude-only.md'), 'Not read.'); // Claude Code's folder
   const found = discoverAgents(ws, { home, aliases: TOOL_ALIASES });
   assert.deepEqual(found.map((x) => [x.name, x.scope]).sort(), [['docs', 'workspace'], ['reviewer', 'workspace']]);
   assert.equal(found.find((x) => x.name === 'reviewer').description, "the project's");

@@ -801,7 +801,6 @@
 798	Turned off
 799	Uses the older HTTP+SSE transport, which is not supported.
 800	this project's .mcp.json
-801	Antigravity's settings
 802	Listed in {0}. Allow it to let Comedy Harness start it.
 803	Allow and connect
 804	Reload tools
@@ -1366,9 +1365,6 @@
 1363	Allow these hooks?
 1364	This project wants Comedy Harness to run these commands while the AI works: {0}. Only allow them if you trust this project. If the file changes, you are asked again.
 1365	Listed in this project’s .mcp.json. Allow it to let Comedy Harness start it.
-1366	Listed in Claude Desktop’s settings. Allow it to let Comedy Harness start it.
-1367	Listed in Claude Code’s settings. Allow it to let Comedy Harness start it.
-1368	Listed in Antigravity’s settings. Allow it to let Comedy Harness start it.
 1369	No model available yet.
 1370	Base instructions
 1371	Project rules and instructions
@@ -1417,7 +1413,6 @@
 1414	Open chat
 1415	Scheduled prompts. Each run opens its own chat in the sidebar. Comedy Harness's server runs them: they keep going while the page is closed or reloaded, as long as Comedy Harness itself runs.
 1416	Helper agents ({0})
-1417	Helpers the AI can hand work to with delegate_task. Each is a Markdown file with its own tools, model and instructions: in .comedy/agents, .agents/agents or .claude/agents for this project, or in ~/.comedy/agents and ~/.claude/agents for every project. The README has an example.
 1418	all tools
 1419	the chat’s model
 1420	{0} steps
@@ -2734,9 +2729,7 @@
 2731	Terminals (@terminal)
 2732	That terminal has nothing to show yet.
 2733	There is no mode called {0} here.
-2734	cloud account
 2735	Model servers on this PC…
-2736	Cloud accounts…
 2737	Sign in to a provider…
 2738	Prices & spending…
 2739	Exa: saved ({0})
@@ -2772,8 +2765,6 @@
 2769	Add modes
 2770	A Markdown file in .comedy/modes (this project) or ~/.comedy/modes (every project).
 2771	Extensions & sidecars
-2772	MCP servers, skills, rules, slash commands and helper agents from Claude Code, Cursor, Windsurf, Codex, OpenCode, Gemini CLI and Pi
-2773	Migrate from other AI tools…
 2774	Unarchive
 2775	Archive
 2776	Tags…
@@ -2815,25 +2806,7 @@
 2812	Unloading…
 2813	Loaded {0}
 2814	Unloaded {0}
-2815	a Bedrock API key
-2816	your AWS profile
-2817	environment variables
-2818	access keys
-2819	the gcloud command
-2820	a service account
-2821	Application Default Credentials
-2822	Saved. Paste a new one to replace it.
-2823	Paste the key file’s JSON
 2824	Saved. Type to replace.
-2825	Ready
-2826	signs requests with {0}
-2827	Not set up
-2828	Other model IDs (comma-separated)
-2829	The models your account has access to. A few common ones are listed already.
-2830	Remove {0}
-2831	Cloud accounts
-2832	Its saved keys are deleted from this computer. Chats that used its models stay.
-2833	That is not a service account key file (it needs client_email and private_key).
 2834	Signed in
 2835	renews itself
 2836	Enter the code {0} at
@@ -2865,8 +2838,6 @@
 2862	Daily cap (USD)
 2863	Warn at (%)
 2864	Pauses the agent before the next model call when a cap is reached. Costs use the provider’s reported cost, or the prices above. Local models are free unless priced.
-2865	Prompt cache warmer
-2866	Send a tiny keepalive before the provider’s prompt cache expires, only when it saves money. On by default.
 2867	Updating…
 2868	Model details updated ({0} models).
 2869	Could not update: {0}
@@ -2942,16 +2913,7 @@
 2939	{0} will ask again the next time a chat opens it. Its hooks, MCP servers and extensions stop until then.
 2940	Trust revoked
 2941	MCP server
-2942	Skill
-2943	Rule
-2944	Slash command
-2945	Helper agent
 2946	Skipped: {0}
-2947	Migrate from other AI tools
-2948	{0} to import, {1} skipped
-2949	Nothing found to import.
-2950	Tick at least one item.
-2951	Some items were not imported: {0}
 2952	Waiting to restart
 2953	Crashed
 2954	Starting
@@ -3045,25 +3007,11 @@
 3042	Run this command?
 3043	The sandbox user keeps access to each project folder it worked in. This takes it back from all of them; it is given again the next time a command runs there.
 3044	found
-3045	What Comedy Harness found in the settings of other AI tools on this PC and in this project. Nothing changes in those tools; what you tick is copied here.
-3046	Imported {0}. MCP servers start when used; skills, rules, agents and prompts are in Customizations.
 3047	{0} restarts
 3048	{0} models
-3049	Use models through your own AWS or Google Cloud account instead of an API key. Requests are signed on this PC; keys are encrypted here and only go to AWS or Google.
 3050	Summarize older messages to free up context. Add what to keep: /compact <focus>
 3051	Start a new chat from a short brief of this one: /handoff <next goal>
 3052	Switch mode, your own ones too: /mode <name>
-3053	the name "rea" is built in
-3054	a server with this name is already in Comedy Harness
-3055	a saved prompt with this name already exists
-3056	Comedy Harness already loads this rules file
-3057	Comedy Harness already reads this agent (its .claude/agents folders)
-3058	Comedy Harness already reads this skill (it scans the .claude/skills folders)
-3059	an agent with this name already exists
-3060	Pi: no config found at ~/.pi (its config location is not documented here); skipped.
-3061	Pi: ~/.pi exists but no MCP servers were found in settings.json/config.json; its other config is not documented here.
-3062	same text as {0}
-3063	The 36 cloud providers, AWS and Google Cloud accounts, provider sign-ins and Ollama’s cloud models. Models on this PC keep working.
 3064	Model details from models.dev
 3065	Refreshing prices and context sizes. The last saved copy keeps working.
 3066	GitLab, Gitea and Forgejo
@@ -3155,16 +3103,8 @@
 3152	Off by default: your own computer writes one more short reply after every answer.
 3153	Open in the Artifacts pane
 3154	video over 200 MB
-3155	Gemini context cache
-3156	Keep the long start of a chat that does not change on Google’s servers for a few minutes, so the next requests cost less. Only when it saves money. On by default.
-3157	Picture & video AI…
-3158	Picture & video AI
-3159	Off by default. When it is on and you are online, the AI can make a picture or a video from a description with your own provider key (create_image, create_video). Pictures drawn with SVG, HTML or Three.js keep working offline, without it.
 3160	Pictures
 3161	Videos
-3162	The provider charges for every picture or video. A video can take a few minutes.
-3163	No key saved for {0} yet: add one under Your providers.
-3164	Pictures and videos made from a description by your provider. The AI draws them itself instead (SVG, HTML, Three.js).
 3165	Core dumps
 3166	Could not read a file in your home folder.
 3167	Could read a file in your home folder.
@@ -3190,3 +3130,6 @@
 3187	Windows asks for administrator rights to delete the ComedySandbox and ComedySandboxNet users, their files and the firewall rule. The OS sandbox is turned off.
 3188	The sandbox works: every check passed.
 3189	The sandbox users exist, but this copy of Comedy Harness has no password for them. Set up again to give them new ones.
+3190	no text to read in it
+3191	Helpers the AI can hand work to with delegate_task. Each is a Markdown file with its own tools, model and instructions: in .comedy/agents or .agents/agents for this project, or in ~/.comedy/agents for every project. The README has an example.
+3192	The 36 cloud providers, provider sign-ins and Ollama’s cloud models. Models on this PC keep working.

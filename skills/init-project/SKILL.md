@@ -1,21 +1,21 @@
 ---
 name: init-project
-description: Study a repository (layout, manifests, build/test/run commands, conventions, entry points) and create or update a short COMEDY.md (or the CLAUDE.md / AGENTS.md it already has) so later agent runs know how to build, test and find their way.
+description: Study a repository (layout, manifests, build/test/run commands, conventions, entry points) and create or update a short COMEDY.md (or the AGENTS.md it already has) so later agent runs know how to build, test and find their way.
 autoinvoke: true
 ---
 
 # Init project
 
 Write the one page a new teammate (or the next agent run) needs on day one. Comedy Harness puts the project's
-`COMEDY.md`, `AGENTS.md` or `CLAUDE.md` into every prompt, so every line costs tokens on every turn: keep it
+`COMEDY.md` or `AGENTS.md` into every prompt, so every line costs tokens on every turn: keep it
 **short, specific and true**.
 
 ## 1. Which file
 
-- `list_dir` the root. If `COMEDY.md`, `AGENTS.md` or `CLAUDE.md` already exists, **update that one** with
+- `list_dir` the root. If `COMEDY.md` or `AGENTS.md` already exists, **update that one** with
   `edit_file` (`write_file` will not overwrite it). Do not create a second file that repeats it.
-- Otherwise create `COMEDY.md`. If the team also uses other agents, a one-line `CLAUDE.md` or `AGENTS.md`
-  containing `@COMEDY.md` shares it without copying.
+- Otherwise create `COMEDY.md`. If the team also uses other agents, a one-line `AGENTS.md` containing
+  `@COMEDY.md` shares it without copying.
 
 ## 2. Gather facts (read, do not guess)
 

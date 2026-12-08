@@ -1,11 +1,10 @@
 // Comedy Harness — browser app.
 import { PROVIDERS, PROVIDER_MAP } from '/providers.js';
-import { CLOUD_ACCOUNT_PROVIDERS } from '/cloudproviders.js';
-import { openLocalEnginesModal, openCloudAccountsModal, openProviderSignInModal, openPricesModal, openMediaGenModal } from '/modelsources.js';
+import { openLocalEnginesModal, openProviderSignInModal, openPricesModal } from '/modelsources.js';
 import { openStorageModal, openWebhooksModal, openTrustModal } from '/settingsmore.js';
 import { parseShellEscape, shellContextNote } from '/shellescape.js';
 import { buildHandoffDraft } from '/handoff.js';
-import { openMigrateModal, extensionsTabHtml, mountExtensionsTab } from '/custmore.js';
+import { extensionsTabHtml, mountExtensionsTab } from '/custmore.js';
 import { deliverablesOf, deliverablesHtml, mountNetChanges, mountScratch, openBranchDiff, mergeBranch } from '/filesmore.js';
 import { usageCostUsd, spendStatus, spendLine } from '/spendcap.js';
 import { fromTree, toTree, treeOf, listBranches, switchTo, summarizeBranch, formatBranchSummaryNote } from '/sessiontree.js';
@@ -35,8 +34,7 @@ import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RU
 import { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine, mcpLinkNote } from '/lookup.js';
 import { compactTools, schemaProfile } from '/schema.js';
 import { nextRun as nextRunAt, cronProblem } from '/schedule.js';
-import { parseArgs, toAnthropic, toResponses, toOpenAI, toGemini, resolveWire, effortParams, isEffortError, fitThinking, anthropicCache, applyPromptCache, isCacheError, stripCache, createCacheWarmer, buildCacheWarmPayload, AUDIO_EXT, audioFormat, audioMime, VIDEO_EXT, VIDEO_INLINE_MAX_BYTES, videoMime, videoFrameTimestamps, fitFrameSize, videoByteSize, supportsNativeVideo, buildAttachmentParts } from '/wire.js';
-import { createGeminiCacheManager, geminiExplicitCacheSpec, isGoogleAiStudioBase, estimateGeminiPrefixTokens, extractGeminiPrefixParts } from '/geminicache.js';
+import { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, VIDEO_EXT, videoMime, videoFrameTimestamps, fitFrameSize, buildAttachmentParts } from '/wire.js';
 import { isVirtualModel, virtualModelsFromSettings, routeTurn, createTurnRouter, formatRoutedLabel } from '/lib/router.js';
 import { matchRule, badRuleLines } from '/permrules.js';
 import { astIsDownload } from '/shellast.js';
@@ -52,7 +50,7 @@ import { NEEDS_INTERNET, WORKS_OFFLINE } from '/offline.js';
 import { mountDownloads } from '/downloads.js';
 import { createNetRetry, waitForNet, resumeMessages, joinResumed } from '/netretry.js';
 import { steerNote, hasSteer, parseDelivery } from '/steering.js';
-import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval, mediaGenCaps, applyMediaGenDef, normalizeMediaGen } from '/extra-tools.js';
+import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
 import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
 import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort } from '/context.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
@@ -365,7 +363,7 @@ function renderInputMirror() {
 
 // ------------------------------------------------------------------ state
 const state = {
-  info: {}, settings: { mediaGen: normalizeMediaGen() }, sessions: [], current: null,
+  info: {}, settings: {}, sessions: [], current: null,
   models: { ollama: [], cloud: [], engines: [], ollamaOk: false, errors: {} },
   loaded: new Map(),     // id -> full session object
   running: new Map(),    // id -> { ac, pending: Map(toolCallId -> resolve) }
@@ -704,13 +702,8 @@ function mountCtxSlider(el) {
 }
 
 // ------------------------------------------------------------------ models
-// Cloud providers with a saved key (or a sign-in, or for the custom endpoint a saved URL), then the cloud accounts
-// that are set up (AWS Bedrock, Google Vertex AI: public/cloudproviders.js).
-for (const p of CLOUD_ACCOUNT_PROVIDERS) PROVIDER_MAP[p.id] ||= p;
-const configuredProviders = () => [
-  ...PROVIDERS.filter((p) => state.settings.keys?.[p.id] || state.settings.oauthStatus?.[p.id]?.signedIn || (p.keyOptional && state.settings.providerUrls?.[p.id])),
-  ...CLOUD_ACCOUNT_PROVIDERS.filter((p) => state.settings.cloudAuthStatus?.[p.id]?.configured),
-];
+// Cloud providers with a saved key (or a sign-in, or for the custom endpoint a saved URL).
+const configuredProviders = () => PROVIDERS.filter((p) => state.settings.keys?.[p.id] || state.settings.oauthStatus?.[p.id]?.signedIn || (p.keyOptional && state.settings.providerUrls?.[p.id]));
 // Runs on this PC: Ollama, or another model server here (LM Studio, llama.cpp, vLLM: lib/localengines.js). Free, and
 // nothing leaves the machine.
 const isLocalModel = (m) => !!m && (m.provider === 'ollama' || !!PROVIDER_MAP[m.provider]?.local);
@@ -2774,7 +2767,7 @@ function toolResult(s, tc) { return s.messages.find((x) => x.role === 'tool' && 
 
 function argPreview(tc) {
   const a = tc.args || {};
-  return a.command || a.command_args || a.dice || a.expression || a.deck?.title || a.document?.title || a.workbook?.title || a.image || a.path || a.title || a.name || a.prompt || a.pattern || a.query || a.url || a.action || a.question || a.text || (a._raw ? String(a._raw).slice(0, 80) : '') || '';
+  return a.command || a.command_args || a.dice || a.expression || a.deck?.title || a.document?.title || a.workbook?.title || a.image || a.path || a.title || a.name || a.pattern || a.query || a.url || a.action || a.question || a.text || (a._raw ? String(a._raw).slice(0, 80) : '') || '';
 }
 
 // The tool calls a run_code script made (server.js run_code, meta.nestedCalls): one line each, under its card.
@@ -3613,9 +3606,6 @@ const mcpServersOf = (s) => mcpByWs.get(wsKey(s.workspace))?.servers || [];
 // The servers with tools, for the notes: { name, tools, prefix }.
 const mcpSummary = (s) => mcpServersOf(s).filter((x) => (x.toolDefs || []).length).map((x) => ({ name: x.name, tools: x.toolDefs.length, prefix: `mcp_${x.slug}_*` }));
 const webOn = () => state.settings.webSearch !== false && effectivePerm(state.current).internetAccess !== 'off';
-const mediaGenOnline = (s = state.current) => navigator.onLine !== false && netState.online !== false && effectivePerm(s).internetAccess !== 'off';
-const mediaGenCapsFor = (s = state.current) => mediaGenCaps(state.settings, { online: mediaGenOnline(s) });
-const toolDefFor = (s, name) => applyMediaGenDef(name, TOOL_DEFS[name], mediaGenCapsFor(s));
 const WEB_TOOLS = ['web_search', 'web_fetch', 'web_interact'];
 // Plain conversation on a local model ("tell me a joke", "what does lowkey mean") does not need 30 tool descriptions
 // in front of it: that is thousands of tokens the PC has to read before the first word comes out. Anything that
@@ -3679,7 +3669,7 @@ function loadedHere(s, model, n) {
 // slotted into its middle made the model (and a provider's prompt cache) read everything after it again.
 function toolsFor(s, model, skip, light, notes) {
   const all = toolCatalog(s, model, skip, light, notes);
-  const def = (name) => ({ type: 'function', function: { name, ...toolDefFor(s, name) } });
+  const def = (name) => ({ type: 'function', function: { name, ...TOOL_DEFS[name] } });
   const lazy = s.mode !== 'chat' && !light && all.includes('find_tool');
   if (!lazy) return all.map(def);
   const extra = (s.activeTools || []).filter((n) => all.includes(n));
@@ -3690,7 +3680,7 @@ function toolsFor(s, model, skip, light, notes) {
 function laterTools(s, model, skip, light, notes) {
   const all = toolCatalog(s, model, skip, light, notes);
   if (s.mode === 'chat' || light || !all.includes('find_tool')) return [];
-  return all.filter((n) => !loadedHere(s, model, n)).map((name) => ({ type: 'function', function: { name, ...toolDefFor(s, name) } }));
+  return all.filter((n) => !loadedHere(s, model, n)).map((name) => ({ type: 'function', function: { name, ...TOOL_DEFS[name] } }));
 }
 // The tools a chat's turn has called so far (runToolCall): never dropped from the loaded extras in that turn.
 const turnUsed = new WeakMap();
@@ -3785,7 +3775,7 @@ function findTool(s, query, run) {
     const stem = (w) => (w.length > 4 ? w.replace(/(ings?|ed|es|s)$/, '') : w);
     const ql = q.toLowerCase();
     picks = all.map((n) => {
-      const text = `${TOOL_HINTS[n] || ''} ${toolDefFor(s, n)?.description || ''}`.toLowerCase();
+      const text = `${TOOL_HINTS[n] || ''} ${TOOL_DEFS[n]?.description || ''}`.toLowerCase();
       const textStems = new Set(text.split(/[^a-z0-9]+/).filter((w) => w.length > 2).map(stem));
       const server = String(MCP_INFO.get(n)?.server || '').toLowerCase();
       let score = (aliasHits.get(n) || 0) + (server.length > 2 && ql.includes(server) ? 3 : 0);
@@ -3803,8 +3793,8 @@ function findTool(s, query, run) {
     return { ok: false, output: `No tool matches "${q}".${elsewhere.length ? ` ${elsewhere.join(', ')} ${elsewhere.length === 1 ? 'is' : 'are'} not available in ${s.mode} mode.` : ''} Tools you can load: ${catalogLine(later) || '(none: everything is loaded)'}.` };
   }
   activateTools(s, picks.filter((n) => !loaded.has(n)));
-  const params = (n) => { const td = toolDefFor(s, n); return Object.entries(td?.parameters?.properties || {}).map(([k, v]) => `${k}${(td.parameters.required || []).includes(k) ? '' : '?'}: ${v.type || 'any'}${v.enum ? ` (${v.enum.join('|')})` : ''}`).join(', '); };
-  return { ok: true, output: `${picks.map((n) => `${n}${loaded.has(n) ? ' (already loaded)' : ' (loaded now)'}: ${toolDefFor(s, n)?.description || ''}\n  Call it with: ${n}({${params(n)}})`).join('\n\n')}${elsewhere.length ? `\n\n(${elsewhere.join(', ')}: not available in ${s.mode} mode.)` : ''}` };
+  const params = (n) => Object.entries(TOOL_DEFS[n]?.parameters?.properties || {}).map(([k, v]) => `${k}${(TOOL_DEFS[n].parameters.required || []).includes(k) ? '' : '?'}: ${v.type || 'any'}${v.enum ? ` (${v.enum.join('|')})` : ''}`).join(', ');
+  return { ok: true, output: `${picks.map((n) => `${n}${loaded.has(n) ? ' (already loaded)' : ' (loaded now)'}: ${TOOL_DEFS[n]?.description || ''}\n  Call it with: ${n}({${params(n)}})`).join('\n\n')}${elsewhere.length ? `\n\n(${elsewhere.join(', ')}: not available in ${s.mode} mode.)` : ''}` };
 }
 
 // ------------------------------------------------------------------ automatic web search (models without tools)
@@ -4398,8 +4388,6 @@ ${CRAFT}`);
 function attachmentText(m, model, recent = true) {
   let text = m.content || '';
   const nativeVision = hasCap(model, 'vision');
-  const wire = PROVIDER_MAP[model?.provider]?.wire || '';
-  const nativeVideoFor = (a) => a.kind === 'video' && supportsNativeVideo(model, wire) && a.data && videoByteSize(a) <= VIDEO_INLINE_MAX_BYTES;
   const skipParts = new Set();
   for (const a of m.attachments || []) {
     if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${a.text}\n</attachment>`;
@@ -4407,7 +4395,7 @@ function attachmentText(m, model, recent = true) {
       if (!nativeVision) text += a.sight ? visionAttachmentText(a, { full: recent, canLook: hasCap(model, 'tools'), native: false }) : noVisionText(a);
       else if (a.sightCompanion || a.sight) text += visionAttachmentText(a, { full: recent, canLook: hasCap(model, 'tools'), native: true });
     }
-    if (a.kind === 'video' && !nativeVision && !nativeVideoFor(a) && a.sight) {
+    if (a.kind === 'video' && !nativeVision && a.sight) {
       skipParts.add(a);
       const dur = Number(a.duration);
       const durAttr = Number.isFinite(dur) && dur > 0 ? ` duration="${dur.toFixed(1)}s"` : '';
@@ -4418,7 +4406,7 @@ function attachmentText(m, model, recent = true) {
     }
     if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${a.text || ''}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir and search_files, using full paths.]`;
   }
-  const { textNotes } = buildAttachmentParts((m.attachments || []).filter((a) => !skipParts.has(a)), model, wire);
+  const { textNotes } = buildAttachmentParts((m.attachments || []).filter((a) => !skipParts.has(a)), model);
   for (const note of textNotes) text += `\n\n${note}`;
   if (recent && m.imageDiff) text += visionDiffText(m.imageDiff, { native: nativeVision });
   if (m.hookNote) text += `\n\n[Note from the user's hooks, for this message:\n${m.hookNote}]`; // (lib/hooks.js: UserPromptSubmit, SessionStart)
@@ -4483,7 +4471,7 @@ function buildMessages(s, model, sys) {
       }
       const msg = { role: 'user', content: text };
       const imgs = hasCap(model, 'vision') ? [...(m.attachments || []).filter((a) => a.kind === 'image'), ...shots.map((x) => ({ kind: 'image', mime: 'image/png', data: String(x.shot).replace(/^data:[^,]*,/, '') }))] : [];
-      const { parts: mediaParts } = buildAttachmentParts(m.attachments || [], model, PROVIDER_MAP[model?.provider]?.wire || '');
+      const { parts: mediaParts } = buildAttachmentParts(m.attachments || [], model);
       if (model.provider === 'ollama') {
         const frameImgs = mediaParts
           .filter((p) => p?.type === 'image_url' && p.image_url?.url)
@@ -4603,57 +4591,13 @@ async function postStream(url, body, signal, extraHeaders = {}) {
   return res;
 }
 
-// Gemini explicit context cache manager (settings.geminiExplicitCache, on by default; public/geminicache.js).
-const geminiCacheMgr = createGeminiCacheManager();
-const geminiAppRequest = (model) => async ({ method, path, body, signal }) => {
-  const res = await fetch('/api/llm/cloud', {
-    method: 'POST',
-    headers: { 'x-comedy': '1', 'content-type': 'application/json' },
-    body: JSON.stringify({ provider: model.provider, path, method, payload: body, wire: 'gemini' }),
-    signal,
-  });
-  const text = await res.text().catch(() => '');
-  let json = null;
-  try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON */ }
-  return { ok: res.ok, status: res.status, json, text };
-};
-async function prepareGeminiExplicitCache(s, model, messages, tools, signal, cacheOpts, wire) {
-  if (state.settings.geminiExplicitCache === false || cacheOpts.noCache || !s?.id || s.subagent) return null;
-  if (!model || model.noGeminiNative || model.noCache) return null;
-  const baseUrl = state.settings.providerUrls?.[model.provider] || PROVIDER_MAP[model.provider]?.baseUrl || '';
-  if (!isGoogleAiStudioBase(baseUrl, wire)) return null;
-  const spec = geminiExplicitCacheSpec(model);
-  if (!spec || geminiCacheMgr.isCoolingDown(model)) return null;
-  const basePayload = toGemini(messages, tools.length ? wireTools(tools, model) : []);
-  applyPromptCache('gemini', basePayload, model, cacheOpts);
-  if (wire !== 'gemini' && !s.geminiCache?.name) {
-    const parts = extractGeminiPrefixParts(basePayload);
-    const est = estimateGeminiPrefixTokens({ systemInstruction: parts.systemInstruction, tools: parts.tools, toolConfig: parts.toolConfig, contents: parts.settled });
-    if (est < spec.minTokens) return null;
-  }
-  const price = await spendPrice(model).catch(() => null);
-  const ensured = await geminiCacheMgr.ensureCache({
-    enabled: true, noCache: false, model, basePayload, session: s, price, baseUrl, wire, signal, request: geminiAppRequest(model),
-  });
-  if (ensured.sessionDirty && s?.id && !s.subagent) touch(s, false, true);
-  return { basePayload, ensured };
-}
-
-// ---- cloud providers. Four wire formats cover every provider in providers.js (OpenAI, Anthropic, Responses, Gemini).
-async function streamCloud(s, m, model, messages, tools, signal, opts = {}) {
-  let wire = resolveWire(model, messages, PROVIDER_MAP[model.provider]?.wire || 'openai');
-  const cacheOpts = { sessionId: s?.id || '', noCache: !!opts.noCache || !s?.id };
-  let geminiPrep = null;
-  if (wire === 'openai' && (model.provider === 'google' || model.provider === 'gemini')) {
-    geminiPrep = await prepareGeminiExplicitCache(s, model, messages, tools, signal, cacheOpts, wire);
-    if (geminiPrep?.ensured?.cache) wire = 'gemini';
-  }
-  if (wire === 'anthropic') await streamAnthropic(s, m, model, messages, tools, signal, cacheOpts);
-  else if (wire === 'responses') await streamResponses(s, m, model, messages, tools, signal, cacheOpts);
-  else if (wire === 'gemini') await streamGemini(s, m, model, messages, tools, signal, cacheOpts, geminiPrep);
-  else await streamOpenAI(s, m, model, messages, tools, signal, cacheOpts);
+// ---- cloud providers. Three wire formats cover every provider in providers.js (OpenAI, Anthropic, Responses).
+async function streamCloud(s, m, model, messages, tools, signal) {
+  const wire = PROVIDER_MAP[model.provider]?.wire || 'openai';
+  if (wire === 'anthropic') await streamAnthropic(s, m, model, messages, tools, signal);
+  else if (wire === 'responses') await streamResponses(s, m, model, messages, tools, signal);
+  else await streamOpenAI(s, m, model, messages, tools, signal);
   noteUsage(s, m, model);
-  return wire;
 }
 // A reply's tokens added to its chat (a helper's count for the chat that sent it) and to the running turn. Titles
 // and summaries (complete(), no chat id) are not counted.
@@ -4666,19 +4610,8 @@ function noteUsage(s, m, model) {
   if (run) run.usage = addUsage(run.usage, m.usage);
   hooks.emit('usage', { chat, usage: m.usage, total: chat.usage, model: { provider: model.provider, name: model.name } });
 }
-const cloudPost = (model, path, payload, signal, wire) => postStream('/api/llm/cloud', { provider: model.provider, path, payload, ...(wire ? { wire } : {}) }, signal, state.current?.id ? telemetryHeaders(state.current) : {});
+const cloudPost = (model, path, payload, signal) => postStream('/api/llm/cloud', { provider: model.provider, path, payload }, signal, state.current?.id ? telemetryHeaders(state.current) : {});
 
-// Prompt Cache Warmer (settings.cacheWarmer, on by default): sends a tiny keepalive before TTL expiry
-// only when expected cache-miss cost exceeds refresh cost (public/wire.js).
-const cacheWarmer = createCacheWarmer({
-  isEnabled: () => !!state.settings.cacheWarmer,
-  onWarm: async (st) => {
-    if (!st?.sessionId || isRunning(st.sessionId) || !state.settings.cacheWarmer || st.geminiExplicitCache) return;
-    const req = buildCacheWarmPayload(st.wire, st.model, st.messages, st.tools, { sessionId: st.sessionId });
-    const res = await cloudPost(st.model, req.path, req.payload, AbortSignal.timeout(15000), req.wire === 'gemini' ? 'gemini' : '');
-    try { await res.text(); } catch { /* ignore */ }
-  },
-});
 // The tools as they go on the wire: schemas compacted for the model (public/schema.js: tiny for local models, lean
 // for cloud ones). Everything else (call repair, find_tool, the prompt's catalog) keeps the full definitions.
 const wireTools = (tools, model) => compactTools(tools, schemaProfile(model, state.settings.schemaProfile));
@@ -4692,15 +4625,14 @@ async function* sseData(res) {
 }
 
 // OpenAI Chat Completions: DeepSeek, OpenAI, Gemini, Groq, OpenRouter, Mistral, xAI and most others.
-async function streamOpenAI(s, m, model, messages, tools, signal, cacheOpts = {}) {
-  const payload = { model: model.name, messages: toOpenAI(messages, model), stream: true };
+async function streamOpenAI(s, m, model, messages, tools, signal) {
+  const payload = { model: model.name, messages, stream: true };
   if (!model.noUsage) payload.stream_options = { include_usage: true };
   if (tools.length) payload.tools = wireTools(tools, model);
-  applyPromptCache('openai', payload, model, cacheOpts);
+  stabilizePayload('openai', payload);
   const post = async (p) => {
     try { return await cloudPost(model, '/chat/completions', p, signal); }
     catch (e) {
-      if (isCacheError(e.message) && !model.noCache) { model.noCache = true; stripCache(p); return cloudPost(model, '/chat/completions', p, signal); }
       // A few endpoints reject stream_options; retry once without it. (An error about the effort setting goes to
       // withEffort instead.)
       if (!p.stream_options || /reasoning|thinking|effort/i.test(e.message) || !/stream_options|include_usage|extra (inputs|fields)|unrecognized|unknown (field|param)|not permitted/i.test(e.message)) throw e;
@@ -4732,19 +4664,17 @@ async function streamOpenAI(s, m, model, messages, tools, signal, cacheOpts = {}
 
 // Anthropic Messages API: Anthropic and MiniMax. Converts the Chat Completions history built above (public/wire.js,
 // shared with the CLI). Effort Low/Medium/High turns thinking on with a budget; its thinking blocks are kept on the
-// reply (thinkingBlocks) and sent back with it, which the API needs when that reply called tools. Anthropic's own
-// models get prompt caching (system prompt, tools, the conversation so far).
-async function streamAnthropic(s, m, model, messages, tools, signal, cacheOpts = {}) {
+// reply (thinkingBlocks) and sent back with it, which the API needs when that reply called tools.
+async function streamAnthropic(s, m, model, messages, tools, signal) {
   const { system, messages: msgs } = toAnthropic(messages);
   const payload = { model: model.name, max_tokens: model.maxOut || 16384, stream: true, messages: msgs };
   if (system) payload.system = system;
   if (tools.length) payload.tools = wireTools(tools, model).map((t) => ({ name: t.function.name, description: t.function.description, input_schema: t.function.parameters }));
-  applyPromptCache('anthropic', payload, model, cacheOpts);
+  stabilizePayload('anthropic', payload);
   const post = async (p) => {
     fitThinking(p);
     try { return await cloudPost(model, '/v1/messages', p, signal); }
     catch (e) {
-      if (isCacheError(e.message) && !model.noCache) { model.noCache = true; stripCache(p); return cloudPost(model, '/v1/messages', p, signal); }
       if (!/max_tokens/i.test(e.message) || p.max_tokens <= 4096 || p.thinking) throw e;
       p.max_tokens = model.maxOut = 4096; // older models allow fewer output tokens
       return cloudPost(model, '/v1/messages', p, signal);
@@ -4775,20 +4705,14 @@ async function streamAnthropic(s, m, model, messages, tools, signal, cacheOpts =
   if (thought.length) m.thinkingBlocks = thought;
 }
 
-// OpenAI Responses API: Meta (Llama API) and OpenAI native PDF requests (input_file).
-async function streamResponses(s, m, model, messages, tools, signal, cacheOpts = {}) {
+// OpenAI Responses API: Meta (Llama API).
+async function streamResponses(s, m, model, messages, tools, signal) {
   const { instructions, input } = toResponses(messages);
   const payload = { model: model.name, input, stream: true };
   if (instructions) payload.instructions = instructions;
   if (tools.length) payload.tools = wireTools(tools, model).map((t) => ({ type: 'function', name: t.function.name, description: t.function.description, parameters: t.function.parameters }));
-  applyPromptCache('responses', payload, model, cacheOpts);
-  const post = async (p) => {
-    try { return await cloudPost(model, '/responses', p, signal); }
-    catch (e) {
-      if (isCacheError(e.message) && !model.noCache) { model.noCache = true; stripCache(p); return cloudPost(model, '/responses', p, signal); }
-      throw e;
-    }
-  };
+  stabilizePayload('responses', payload);
+  const post = (p) => cloudPost(model, '/responses', p, signal);
   const res = await withEffort(model, payload, effortParams('responses', model, effortFor(s)), post);
   const calls = new Map();
   for await (const j of sseData(res)) {
@@ -4811,47 +4735,6 @@ async function streamResponses(s, m, model, messages, tools, signal, cacheOpts =
     scheduleUpdate(s, m);
   }
   m.toolCalls = [...calls.values()].filter((c) => c.name).map((c) => ({ id: c.id || uid(), name: c.name, args: parseArgs(c.args) }));
-}
-
-// Google Gemini GenerateContent wire: native PDF/audio inline_data, implicit prefix layout, and explicit cachedContents.
-async function streamGemini(s, m, model, messages, tools, signal, cacheOpts = {}, prebuilt = null) {
-  let basePayload = prebuilt?.basePayload || null;
-  let ensured = prebuilt?.ensured || null;
-  if (!basePayload) {
-    const prep = await prepareGeminiExplicitCache(s, model, messages, tools, signal, cacheOpts, 'gemini');
-    if (prep) { basePayload = prep.basePayload; ensured = prep.ensured; }
-    else {
-      basePayload = toGemini(messages, tools.length ? wireTools(tools, model) : []);
-      applyPromptCache('gemini', basePayload, model, cacheOpts);
-    }
-  }
-  const subPath = `/models/${encodeURIComponent(model.name)}:streamGenerateContent?alt=sse`;
-  const reqPayload = ensured?.cache ? ensured.payload : basePayload;
-  let res;
-  try {
-    res = await cloudPost(model, subPath, reqPayload, signal, 'gemini');
-  } catch (e) {
-    if (ensured?.cache && geminiCacheMgr.handleGenerateError({ model, session: s, error: e, status: e.status })) {
-      if (s?.id && !s.subagent) touch(s, false, true);
-      res = await cloudPost(model, subPath, basePayload, signal, 'gemini');
-    } else {
-      throw e;
-    }
-  }
-  const calls = [];
-  for await (const j of sseData(res)) {
-    if (j.error) throw new Error(j.error.message || (typeof j.error === 'string' ? j.error : 'API error'));
-    const cand = j.candidates?.[0];
-    if (cand?.finishReason) m.stopReason = cand.finishReason === 'MAX_TOKENS' ? 'length' : cand.finishReason;
-    for (const part of cand?.content?.parts || []) {
-      if (part.thought && typeof part.text === 'string') m.reasoning += part.text;
-      else if (typeof part.text === 'string') m.content += part.text;
-      else if (part.functionCall?.name) calls.push({ id: uid(), name: part.functionCall.name, args: part.functionCall.args || {} });
-    }
-    if (j.usageMetadata) m.usage = usageFrom('gemini', j.usageMetadata);
-    scheduleUpdate(s, m);
-  }
-  m.toolCalls = calls;
 }
 
 const lastUserMsg = (s) => [...(s?.messages || [])].reverse().find((x) => x.role === 'user');
@@ -4934,9 +4817,9 @@ async function complete(model, messages, opts = {}) {
     const r = await api('/api/llm/ollama', { method: 'POST', body: JSON.stringify({ path: '/api/chat', method: 'POST', payload }), signal: opts.signal });
     return r.message?.content || '';
   }
-  // Cloud: reuse the streaming code with a throwaway message (no prompt-cache writes on one-off calls).
+  // Cloud: reuse the streaming code with a throwaway message.
   const m = { content: '', reasoning: '', toolCalls: [], detached: true };
-  await streamCloud({ id: '' }, m, model, messages, [], opts.signal, { noCache: opts.noCache !== false });
+  await streamCloud({ id: '' }, m, model, messages, [], opts.signal);
   return m.content;
 }
 
@@ -4992,7 +4875,6 @@ async function runTurn(s) {
   if (!model) { toast('No model available. Add an API key in Settings or start Ollama.', true); return; }
   const selectedRef = { provider: model.provider, name: model.name };
   s.model = selectedRef;
-  cacheWarmer.cancel(s.id);
   const run = { ac: new AbortController(), pending: new Map(), overflowRetries: 0, telStart: Date.now(), telTurn: s.subagent ? '' : turnFor(s).id || '' };
   if (isVirtualModel(model)) {
     const turnRouter = createTurnRouter();
@@ -5091,10 +4973,7 @@ async function runTurn(s) {
       for (let tries = 0, waited = 0; ; tries++) {
         try {
           if (model.provider === 'ollama') await streamOllama(s, current, model, messages, tools, run.ac.signal);
-          else {
-            const wire = await streamCloud(s, current, model, messages, tools, run.ac.signal);
-            run.lastWireState = { model, wire, messages, tools: tools.length ? wireTools(tools, model) : [], promptTokens: current.usage?.prompt || 0, cachedTokens: current.usage?.cached || 0, geminiExplicitCache: Boolean(!s.subagent && s.geminiCache?.name) };
-          }
+          else await streamCloud(s, current, model, messages, tools, run.ac.signal);
           if (netCut >= 0) { current.content = joinResumed(current.content.slice(0, netCut), current.content.slice(netCut)); messages = netBase; }
           break;
         } catch (e) {
@@ -5363,9 +5242,6 @@ async function runTurn(s) {
     hooks.emit('turn:end', { chat: s, usage: run.usage || null, total: s.usage || null, stopped: run.ac.signal.aborted });
     if (!run.ac.signal.aborted && !s.subagent) notify('done', s, [...s.messages].reverse().find((x) => x.role === 'assistant' && x.content)?.content || '');
     if (!run.ac.signal.aborted && !s.subagent) setTimeout(() => precomputeCompaction(s), 4000); // while the chat is idle
-    if (!run.ac.signal.aborted && !s.subagent && run.lastWireState && model.provider !== 'ollama') {
-      cacheWarmer.schedule(s.id, { ...run.lastWireState, sessionId: s.id, lastAt: Date.now(), warmCount: 0 });
-    }
     if (!run.ac.signal.aborted && !s.subagent) setTimeout(() => suggestNext(s, model), 0); // grey next-message suggestion (public/ghost.js)
     if (s.team && !s.subagentLogs?.some((l) => l.status === 'running')) delete s.team; // the team ends with the turn (not while a background helper works)
     if (!run.ac.signal.aborted && !s.subagent && !run.stopHookRan) runHooksFor(s, 'Stop', { last_message: String([...s.messages].reverse().find((x) => x.role === 'assistant' && x.content)?.content || '').slice(0, 20000) }); // (not waited for)
@@ -5722,7 +5598,7 @@ function listSessionLoops(chatId = '') {
 }
 async function executeToolInner(s, tc, run, asst) {
   const a = tc.args || {};
-  if (a._raw !== undefined) return { ok: false, output: `Invalid call: the arguments were not valid JSON. Expected: ${signature({ name: tc.name, ...toolDefFor(s, tc.name) })}` };
+  if (a._raw !== undefined) return { ok: false, output: `Invalid call: the arguments were not valid JSON. Expected: ${signature({ name: tc.name, ...TOOL_DEFS[tc.name] })}` };
   if (tc.name === 'todo_write') {
     const before = new Map((s.todos || []).map((t) => [t.content, t.status]));
     s.todos = (Array.isArray(a.todos) ? a.todos : []).map((t) => ({ content: String(t.content || ''), status: ['pending', 'in_progress', 'completed'].includes(t.status) ? t.status : 'pending' }));
@@ -5919,7 +5795,7 @@ async function executeToolInner(s, tc, run, asst) {
   }
   scheduleUpdate(s, asst);
   // A command's output shows in its card while it runs (the last few thousand characters).
-  const live = ['run_command', 'manage_mcp', 'create_video'].includes(tc.name) ? (t) => { tc.live = `${tc.live || ''}${t}`.slice(-3000); scheduleUpdate(s, asst); } : null; // (manage_mcp: its sign-in link; create_video: progress)
+  const live = ['run_command', 'manage_mcp'].includes(tc.name) ? (t) => { tc.live = `${tc.live || ''}${t}`.slice(-3000); scheduleUpdate(s, asst); } : null; // (manage_mcp: its sign-in link)
   // run_code: each tool call its script makes, listed under its card as it starts and ends (kept with the chat).
   const nestedLive = tc.name === 'run_code' ? (call) => { const list = (tc.nested ||= []); const i = list.findIndex((x) => x.id === call.id); if (i >= 0) list[i] = call; else if (list.length < 200) list.push(call); scheduleUpdate(s, asst); } : null;
   if (nestedLive) tc.nested = [];
@@ -5928,7 +5804,7 @@ async function executeToolInner(s, tc, run, asst) {
     // The chat's preset and added folders go along: the server holds the Sandbox and the other hard limits whatever
     // was approved here (server.js toolLimits).
     // grants, hook and mode let the server apply the same rules (public/approval.js) as needsApproval did here.
-    const base = { args: a, workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), toolCallId: tc.id, online: mediaGenOnline(s) };
+    const base = { args: a, workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), toolCallId: tc.id };
     let res = await toolPost(tc.name, { ...base, approval }, run.ac.signal, live, nestedLive);
     if (res.needsConfirmation && !approval) { // the server wants an OK the page did not ask for (a download, a rule, the allowlist)
       if (permOf(s) === 'dontask') return { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` };
@@ -6154,9 +6030,8 @@ async function autoStudioQuick(s, model, run) {
   //   - For models WITH native vision: runs SILENTLY in the background ("companion" mode, no visible card) as a
   //     secret double source of pixel-exact telemetry (dimensions, hex colours, OCR + boxes, margins/centering, diffs).
   const nativeVis = hasCap(model, 'vision');
-  const modelWire = PROVIDER_MAP[model?.provider]?.wire || '';
   const seeing = nativeVis ? [] : mine.filter((a) => a.vision && !a.sight);
-  const seeingVideos = nativeVis ? [] : (lastUser.attachments || []).filter((a) => a.kind === 'video' && a.vision && a.frames?.length && !a.sight && !(supportsNativeVideo(model, modelWire) && a.data && videoByteSize(a) <= VIDEO_INLINE_MAX_BYTES));
+  const seeingVideos = nativeVis ? [] : (lastUser.attachments || []).filter((a) => a.kind === 'video' && a.vision && a.frames?.length && !a.sight);
   const looked = mine.some((a) => a.vision) || seeingVideos.length > 0 || (!mine.length && s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sight)));
   const broad = !nativeVis && looked && (VISION_ASK.test(text) || VISION_ASK.test(said));
   const directQuick = (wantPalette || wantRead) && (only || !!run.pendingWas) && !broad && !(VISION_ASK.test(text) || VISION_ASK.test(said));
@@ -6833,7 +6708,6 @@ async function saveReplyAs(m, kind) {
 }
 
 function stopRun(id) {
-  cacheWarmer.cancel(id);
   const run = state.running.get(id);
   if (run) run.ac.abort();
 }
@@ -7243,7 +7117,7 @@ async function send(opts = {}) {
   const skill = viaMcp ? null : findSkill(text);
   if (skill) {
     const extra = text.slice(skill.name.length + 1).trim();
-    // $ARGUMENTS in a command (as Claude Code's commands write it) is what follows the command.
+    // $ARGUMENTS in a command is what follows the command.
     text = /\$ARGUMENTS\b/.test(skill.prompt) ? skill.prompt.replace(/\$ARGUMENTS\b/g, () => extra) : extra ? `${skill.prompt}\n\n${extra}` : skill.prompt;
     memText = extra;
   } else if (text.startsWith('/') && !state.attachments.length) {
@@ -7280,11 +7154,7 @@ async function send(opts = {}) {
     state.editing = null;
   }
   const model = activeModel();
-  const modelWire = PROVIDER_MAP[model?.provider]?.wire || '';
-  const isBlindVisual = (a) => !hasCap(model, 'vision') && (
-    a.kind === 'image'
-    || (a.kind === 'video' && a.frames?.length && !(supportsNativeVideo(model, modelWire) && a.data && videoByteSize(a) <= VIDEO_INLINE_MAX_BYTES))
-  );
+  const isBlindVisual = (a) => !hasCap(model, 'vision') && (a.kind === 'image' || (a.kind === 'video' && a.frames?.length));
   const atts = state.attachments.map(({ loading, ...a }) => (isBlindVisual(a) ? { ...a, vision: visionOn(a, s) } : a));
   if (atts.some(isBlindVisual)) {
     toast(atts.some((a) => isBlindVisual(a) && !a.vision)
@@ -7920,8 +7790,7 @@ function foldTurns(s, msgs, model) {
     : { role: 'assistant', text: m.content || '', tools: (m.toolCalls || []).map((t) => { const r = byId.get(t.id); return { name: t.name, args: t.args || {}, content: String(r?.content || ''), ok: r?.ok }; }) }));
 }
 // A summary written by the model, merged with the one from before; if that fails or comes back useless, the same
-// turns in brief without a model (digestText), so compaction never loses the thread. No prompt-cache writes on
-// one-off summary calls (noCache: true).
+// turns in brief without a model (digestText), so compaction never loses the thread.
 async function summarizeTurns(model, turns, previous, signal, focus = '', notes = null) {
   const text = transcriptText(turns, summaryBudget(contextLimit(model)));
   const kept = notes?.has && !notes.mine ? notesForSummary({ text: fitNotes(notes.text, keepLimits(model?.provider === 'ollama').notes) }) : ''; // the notes the model kept: their goal carries over
@@ -7938,7 +7807,7 @@ async function summarizeTurns(model, turns, previous, signal, focus = '', notes 
     const out = await complete(model, [
       { role: 'system', content: summaryPrompt(focus) },
       { role: 'user', content: `${kept}${previous ? `Summary of what came before (merge it in):\n${previous}\n\n` : ''}The conversation:\n${text}` },
-    ], { signal, noCache: true });
+    ], { signal });
     const clean = cleanSummary(out, text.length + String(previous || '').length + kept.length);
     if (clean) return { text: clean, by: 'model' };
   } catch (e) { if (e.name === 'AbortError') throw e; }
@@ -8194,43 +8063,23 @@ async function addFiles(files) {
       if (file.type.startsWith('image/')) {
         if (file.size > 15e6) throw new Error('image over 15 MB');
         a.kind = 'image'; a.data = await fileToBase64(file);
-      } else if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-        if (file.size > 60e6) throw new Error('document over 60 MB');
-        const b64 = await fileToBase64(file);
-        let text = '';
-        let extractErr = null;
-        try { ({ text } = await api('/api/extract', { method: 'POST', body: JSON.stringify({ name: file.name, data: b64 }) })); }
-        catch (err) { extractErr = err; }
-        if (file.size <= 32e6) {
-          a.kind = 'pdf'; a.mime = 'application/pdf'; a.data = b64;
-          a.text = text ? (text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n…[truncated]` : text) : '';
-        } else if (text) {
-          a.kind = 'text'; a.text = text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n…[truncated]` : text;
-        } else throw extractErr || new Error('PDF over 32 MB with no extractable text');
       } else if (file.type.startsWith('video/') || (!file.type.startsWith('audio/') && VIDEO_EXT.test(file.name))) {
         if (file.size > 200e6) throw new Error('video over 200 MB');
         a.kind = 'video';
         a.mime = videoMime(file.name, file.type);
         a.size = file.size;
         shown();
-        const [meta, b64] = await Promise.all([
-          extractVideoFrames(file).catch(() => ({ frames: [] })),
-          file.size <= VIDEO_INLINE_MAX_BYTES ? fileToBase64(file) : Promise.resolve(''),
-        ]);
+        const meta = await extractVideoFrames(file).catch(() => ({ frames: [] }));
         if (meta.duration > 0) a.duration = meta.duration;
         if (meta.width > 0) a.width = meta.width;
         if (meta.height > 0) a.height = meta.height;
         if (meta.frames?.length) a.frames = meta.frames;
-        if (b64) a.data = b64;
       } else if (file.type.startsWith('audio/') || AUDIO_EXT.test(file.name)) {
-        if (file.size > 25e6) throw new Error('audio over 25 MB');
-        a.kind = 'audio';
-        a.mime = file.type || audioMime(file.name);
-        a.format = audioFormat(a.mime, file.name);
-        a.data = await fileToBase64(file);
-      } else if (DOC_EXT.test(file.name)) {
+        throw new Error('unsupported file type'); // no model here can hear a sound file
+      } else if (DOC_EXT.test(file.name) || file.type === 'application/pdf') {
         if (file.size > 60e6) throw new Error('document over 60 MB');
         const { text } = await api('/api/extract', { method: 'POST', body: JSON.stringify({ name: file.name, data: await fileToBase64(file) }) });
+        if ((file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) && !String(text || '').trim()) throw new Error('no text to read in it'); // a scanned PDF
         a.kind = 'text'; a.text = text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n…[truncated]` : text;
       } else if (file.type.startsWith('text/') || TEXT_EXT.test(file.name) || file.size < 2e6) {
         const text = await file.text();
@@ -8285,8 +8134,6 @@ function attachmentWarning(a, model) {
   if (!model || a.loading) return '';
   if (a.kind === 'image') return hasCap(model, 'vision') ? '' : 'This model does not support images';
   if (a.kind === 'video') {
-    const wire = PROVIDER_MAP[model?.provider]?.wire || '';
-    if (supportsNativeVideo(model, wire) && a.data && videoByteSize(a) <= VIDEO_INLINE_MAX_BYTES) return '';
     if (hasCap(model, 'vision')) return '';
     return a.frames?.length ? 'This model does not support images' : '';
   }
@@ -8508,8 +8355,8 @@ function providerFormHtml(st) {
     const n = state.models.cloud.filter((y) => y.provider === x.id).length;
     const err = state.models.errors[x.id];
     return `<div class="model-row" data-prov="${esc(x.id)}"><div class="grow"><div class="mr-name notranslate">${esc(x.name)}</div>
-      <div class="mr-info">${esc(x.cloudAccount ? T('cloud account') : st.keys?.[x.id] ? `key ${st.keys[x.id]}` : st.oauthStatus?.[x.id]?.signedIn ? T('signed in') : 'no key')} · ${n} model${n === 1 ? '' : 's'}${err ? ` · <span style="color:var(--bad)">${esc(err)}</span>` : ''}</div></div>
-      <button class="btn small" data-pv="edit">Edit</button>${x.cloudAccount ? '' : '<button class="btn small danger" data-pv="remove">Remove</button>'}</div>`;
+      <div class="mr-info">${esc(st.keys?.[x.id] ? `key ${st.keys[x.id]}` : st.oauthStatus?.[x.id]?.signedIn ? T('signed in') : 'no key')} · ${n} model${n === 1 ? '' : 's'}${err ? ` · <span style="color:var(--bad)">${esc(err)}</span>` : ''}</div></div>
+      <button class="btn small" data-pv="edit">Edit</button><button class="btn small danger" data-pv="remove">Remove</button></div>`;
   }).join('');
   return `
     <p class="sub">Add keys for as many providers as you like; their models show up in the model picker. Keys stay in this computer’s data folder, are only sent to that provider, and are never exported.</p>
@@ -8523,7 +8370,7 @@ function providerFormHtml(st) {
     <div class="field"><label>Extra model IDs <span class="muted">(optional, comma-separated)</span></label><input type="text" id="s-extra" value="${esc((st.extraModels?.[p.id] || []).join(', '))}" placeholder="${p.discover === false || p.keyOptional ? 'e.g. the deployment or model names you use' : 'Only if a model is missing from the list'}"></div>
     <div style="display:flex;gap:8px;align-items:center"><button class="btn primary small" id="s-prov-save">${hint ? `Update ${esc(p.name)}` : `Add ${esc(p.name)}`}</button><span class="muted" id="s-prov-status" style="font-size:12.5px"></span></div>
     <div class="field" style="margin-top:18px"><label>Your providers</label>${rows || '<p class="muted" style="margin:4px 0">None yet. Pick one above and paste its key.</p>'}</div>
-    <div class="aux-actions ms-actions"><button type="button" class="btn small" id="s-ms-local">${ic('cpu')} ${esc(T('Model servers on this PC…'))}</button><button type="button" class="btn small" id="s-ms-cloud">${ic('server')} ${esc(T('Cloud accounts…'))}</button><button type="button" class="btn small" id="s-ms-signin">${ic('lock')} ${esc(T('Sign in to a provider…'))}</button><button type="button" class="btn small" id="s-ms-prices">${ic('weight')} ${esc(T('Prices & spending…'))}</button><button type="button" class="btn small" id="s-ms-media">${ic('image')} ${esc(T('Picture & video AI…'))}</button></div>
+    <div class="aux-actions ms-actions"><button type="button" class="btn small" id="s-ms-local">${ic('cpu')} ${esc(T('Model servers on this PC…'))}</button><button type="button" class="btn small" id="s-ms-signin">${ic('lock')} ${esc(T('Sign in to a provider…'))}</button><button type="button" class="btn small" id="s-ms-prices">${ic('weight')} ${esc(T('Prices & spending…'))}</button></div>
     <div class="field" style="margin-top:18px"><label>Web search keys <span class="muted">(optional)</span></label>
       <div class="field-row"><input type="password" id="s-tavily" placeholder="${st.searchKeyHints?.tavily ? `Tavily: saved (${esc(st.searchKeyHints.tavily)})` : 'Tavily API key'}" autocomplete="off"><input type="password" id="s-brave" placeholder="${st.searchKeyHints?.brave ? `Brave Search: saved (${esc(st.searchKeyHints.brave)})` : 'Brave Search API key'}" autocomplete="off">
         <input type="password" id="s-exa" placeholder="${st.searchKeyHints?.exa ? esc(T('Exa: saved ({0})', st.searchKeyHints.exa)) : esc(T('Exa API key'))}" autocomplete="off"><input type="password" id="s-kagi" placeholder="${st.searchKeyHints?.kagi ? esc(T('Kagi: saved ({0})', st.searchKeyHints.kagi)) : esc(T('Kagi API key (Bot token)'))}" autocomplete="off">
@@ -8993,13 +8840,12 @@ function openSettings(tab = 'general') {
       const clearSearch = $('#s-search-clear', el);
       if (clearSearch) clearSearch.onclick = async (e) => { e.preventDefault(); await putSettings({ searchKeys: { tavily: '', brave: '', exa: '', kagi: '', perplexity: '' } }); openSettings('models'); toast('Search keys removed'); };
       // The model sources beside API keys (public/modelsources.js): each dialog comes back here when it closes.
-      for (const [id, open] of [['#s-ms-local', openLocalEnginesModal], ['#s-ms-cloud', openCloudAccountsModal], ['#s-ms-signin', openProviderSignInModal], ['#s-ms-prices', openPricesModal], ['#s-ms-media', openMediaGenModal]]) {
+      for (const [id, open] of [['#s-ms-local', openLocalEnginesModal], ['#s-ms-signin', openProviderSignInModal], ['#s-ms-prices', openPricesModal]]) {
         const b = $(id, el); if (b) b.onclick = async () => { await saveSettingsFrom(el, 'models', true); open(modelSourcesCtx()); };
       }
       mountGitHubSettings(el);
       el.querySelectorAll('[data-prov] [data-pv]').forEach((b) => b.onclick = async () => {
         const id = b.closest('[data-prov]').dataset.prov;
-        if (b.dataset.pv === 'edit' && PROVIDER_MAP[id]?.cloudAccount) { openCloudAccountsModal(modelSourcesCtx()); return; }
         if (b.dataset.pv === 'edit') { settingsProvider = id; openSettings('models'); return; }
         if (!(await confirmDialog(`Remove ${providerName(id)}?`, 'Its saved API key, base URL and extra models are deleted from this computer. Chats that used its models stay.', 'Remove'))) { openSettings('models'); return; }
         await removeProvider(id); openSettings('models');
@@ -9903,7 +9749,7 @@ async function openCustomizationsModal(tab = 'skills') {
   let body = '';
   if (tab === 'agents') {
     // Your own helper agents (lib/agents.js): what each may use, which model, how many steps, its own Git copy.
-    body = `<p class="sub" style="margin:0 0 10px">${esc(T('Helpers the AI can hand work to with delegate_task. Each is a Markdown file with its own tools, model and instructions: in .comedy/agents, .agents/agents or .claude/agents for this project, or in ~/.comedy/agents and ~/.claude/agents for every project. The README has an example.'))}</p>
+    body = `<p class="sub" style="margin:0 0 10px">${esc(T('Helpers the AI can hand work to with delegate_task. Each is a Markdown file with its own tools, model and instructions: in .comedy/agents or .agents/agents for this project, or in ~/.comedy/agents for every project. The README has an example.'))}</p>
     <div class="cust-grid">${(cust.agents || []).map((a) => `<div class="cust-card">
       <div class="cust-card-head"><span class="notranslate">${esc(a.name)}</span><span class="cust-badge">${esc(T(a.scope === 'workspace' ? 'this project' : 'yours, every project'))}</span></div>
       ${a.description ? `<p class="notranslate">${esc(a.description)}</p>` : ''}
@@ -10006,13 +9852,13 @@ async function openCustomizationsModal(tab = 'skills') {
       </div>`;
   } else if (tab === 'mcp') {
     // Each server with what it is doing (lib/mcpservers.js statusOf) and what can be done with it here.
-    const badge = (m) => ({ 'built-in': 'built in', workspace: 'project .mcp.json', antigravity: 'Antigravity', 'claude-code': 'Claude Code', 'claude-desktop': 'Claude Desktop', plugin: 'plugin' }[m.source] ||(m.addedBy === 'ai' ? 'added by an AI' : 'added here'));
+    const badge = (m) => ({ 'built-in': 'built in', workspace: 'project .mcp.json', plugin: 'plugin' }[m.source] ||(m.addedBy === 'ai' ? 'added by an AI' : 'added here'));
     const n = (m) => (m.tools || []).length;
     const stateText = (m) => (m.source === 'built-in' && m.builtIn !== 'codegraph' ? `Built in:${state.reaTools?.length || 'its'} tools as rea_*. See the REA tab.` : {
       running: `Connected · ${n(m)} tools`, ready: `Ready · ${n(m)} tools (starts when an AI uses it)`, starting: 'Starting…',
       'not-started': 'Not started yet. Connect starts it and reads its tools.', 'not-connected': 'Not connected yet. Its first start may download it, so it waits for Connect.',
       failed: `Failed: ${m.error || 'could not start'}`, off: 'Turned off', 'needs-auth': 'This server asks you to sign in. Sign in opens its sign-in page in your browser.',
-      'needs-ok': m.source === 'workspace' ? 'Listed in this project’s .mcp.json. Allow it to let Comedy Harness start it.' : m.source === 'claude-desktop' ? 'Listed in Claude Desktop’s settings. Allow it to let Comedy Harness start it.' : m.source === 'claude-code' ? 'Listed in Claude Code’s settings. Allow it to let Comedy Harness start it.' : 'Listed in Antigravity’s settings. Allow it to let Comedy Harness start it.',
+      'needs-ok': 'Listed in this project’s .mcp.json. Allow it to let Comedy Harness start it.',
     }[m.state] || '');
     const actions = (m) => {
       if (m.source === 'built-in') return '';
@@ -10075,11 +9921,10 @@ async function openCustomizationsModal(tab = 'skills') {
   openModal(`<h2>Customizations</h2>
     <div class="cust-tabs">${tabs.map(([k, l]) => `<button data-ctab="${k}" class="${k === tab ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
     <div class="cust-body">${body}</div>
-    <div class="modal-actions"><button class="btn" data-x="migrate" title="${esc(T('MCP servers, skills, rules, slash commands and helper agents from Claude Code, Cursor, Windsurf, Codex, OpenCode, Gemini CLI and Pi'))}">${esc(T('Migrate from other AI tools…'))}</button><div class="spacer"></div><button class="btn" data-x="close">Close</button></div>`, (el) => {
+    <div class="modal-actions"><div class="spacer"></div><button class="btn" data-x="close">Close</button></div>`, (el) => {
     $('#modal').classList.add('wide');
     el.querySelector('[data-x=close]').onclick = closeModal;
     el.querySelectorAll('[data-ctab]').forEach((b) => b.onclick = () => openCustomizationsModal(b.dataset.ctab));
-    el.querySelector('[data-x=migrate]').onclick = () => openMigrateModal(custMoreCtx(ws, tab));
     if (tab === 'extensions') mountExtensionsTab(el, custMoreCtx(ws, tab));
     if (tab === 'plugins') {
       $('#cu-plugin-install', el).onclick = async () => {

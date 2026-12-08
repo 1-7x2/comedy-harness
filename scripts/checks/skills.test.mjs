@@ -1,5 +1,5 @@
-// Checks for skills (2026-11-28): the front matter other agent apps write too (lib/skills.js), .claude/skills
-// folders, overrides, what find_guide hands the app (fork, tool lists, model, thinking), path hints, a guide's own
+// Checks for skills (2026-11-28): the front matter other agent apps write too (lib/skills.js), .agents/skills
+// folders (not Claude Code's .claude/skills), overrides, what find_guide hands the app (fork, tool lists, model, thinking), path hints, a guide's own
 // hooks, !`command` lines, and the check-up (/skill-doctor).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -50,12 +50,13 @@ test('the check-up names problems, warnings and notes, in templates the app tran
   assert.ok(f.every((x) => !/\{\d\}/.test(fill(x))));
 });
 
-test('the server: .claude/skills, overrides, find_guide meta, path hints, a guide\'s hooks, the check-up', { timeout: 60000 }, async () => {
+test('the server: .agents/skills (not .claude/skills), overrides, find_guide meta, path hints, a guide\'s hooks, the check-up', { timeout: 60000 }, async () => {
   const ws = path.join(tmp, 'ws');
   const home = path.join(tmp, 'home');
   const mk = (dir, text, hooks) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'SKILL.md'), text); if (hooks) fs.writeFileSync(path.join(dir, 'hooks.json'), JSON.stringify(hooks)); };
-  mk(path.join(ws, '.claude', 'skills', 'ts-review'), '---\nname: ts-review\ndescription: Reviews TypeScript files in this project\nallowed-tools: Bash\ndisallowed-tools: WebFetch\ncontext: fork\npaths: src/**/*.ts\n---\nCheck the types.\n', { hooks: { PreToolUse: [{ command: 'echo project-guide-hook' }] } });
-  mk(path.join(home, '.claude', 'skills', 'release'), '---\nname: release\ndescription: How to cut a release of any project\nallowed-tools: Bash, Edit\nmodel: ollama:qwen2.5:3b\neffort: low\n---\nTag it. Status: !`echo from-shell`\n', { hooks: { PreToolUse: [{ command: 'echo user-guide-hook' }] } });
+  mk(path.join(ws, '.claude', 'skills', 'claude-only'), ['---', 'name: claude-only', 'description: Only in Claude Code', '---', 'Not read here.', ''].join('\n'));
+  mk(path.join(ws, '.agents', 'skills', 'ts-review'), '---\nname: ts-review\ndescription: Reviews TypeScript files in this project\nallowed-tools: Bash\ndisallowed-tools: WebFetch\ncontext: fork\npaths: src/**/*.ts\n---\nCheck the types.\n', { hooks: { PreToolUse: [{ command: 'echo project-guide-hook' }] } });
+  mk(path.join(home, '.agents', 'skills', 'release'), '---\nname: release\ndescription: How to cut a release of any project\nallowed-tools: Bash, Edit\nmodel: ollama:qwen2.5:3b\neffort: low\n---\nTag it. Status: !`echo from-shell`\n', { hooks: { PreToolUse: [{ command: 'echo user-guide-hook' }] } });
   fs.mkdirSync(path.join(ws, 'src'), { recursive: true });
   fs.writeFileSync(path.join(ws, 'src', 'a.ts'), 'export const a = 1;\n');
   const port = 7700 + Math.floor(Math.random() * 80);
@@ -70,6 +71,7 @@ test('the server: .claude/skills, overrides, find_guide meta, path hints, a guid
     const cust = await get(`/api/customizations?${q}`);
     const names = cust.skills.map((k) => k.name);
     assert.ok(names.includes('ts-review') && names.includes('release'), names.join(','));
+    assert.ok(!names.includes('claude-only'), "Claude Code's .claude/skills is not read");
     // find_guide: a project's guide cannot allow tools; yours can, and !`command` runs only when commands may run
     let r = await post('/api/tools/find_guide', { args: { query: 'ts-review' }, workspace: ws, sessionId: 's1', preset: 'all' });
     assert.deepEqual(r.meta.skill, { name: 'ts-review', source: 'workspace', fork: true, agent: '', allowedTools: [], disallowedTools: ['web_fetch'], model: '', effort: '' });

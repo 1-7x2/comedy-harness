@@ -63,11 +63,11 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
   else if (m.method === 'tools/call') out({ content: [{ type: 'text', text: 'token=' + process.env.DEMO_TOKEN }] });
   else if (m.id !== undefined) out({}); });`);
 const w = (f, text) => { fs.mkdirSync(path.dirname(path.join(plug, f)), { recursive: true }); fs.writeFileSync(path.join(plug, f), text); };
-w('.claude-plugin/plugin.json', JSON.stringify({ name: 'demo', version: '1.2.0', description: 'A demo plugin', userConfig: { TOKEN: { title: 'Token', sensitive: true, required: true } } }));
-w('commands/hello.md', '---\ndescription: Says hello\n---\nSay hello to $ARGUMENTS from ${CLAUDE_PLUGIN_ROOT}');
+w('.comedy-plugin/plugin.json', JSON.stringify({ name: 'demo', version: '1.2.0', description: 'A demo plugin', userConfig: { TOKEN: { title: 'Token', sensitive: true, required: true } } }));
+w('commands/hello.md', '---\ndescription: Says hello\n---\nSay hello to $ARGUMENTS from ${COMEDY_PLUGIN_ROOT}');
 w('skills/demo-guide/SKILL.md', '---\nname: demo-guide\ndescription: A guide that comes with the demo plugin\n---\nDo the demo.');
 w('agents/demo-agent.md', '---\nname: demo-agent\ndescription: The demo helper\n---\nYou help with demos.');
-w('hooks/hooks.json', JSON.stringify({ hooks: { UserPromptSubmit: [{ command: `node -e "console.log('root:' + process.argv[1])" "\${CLAUDE_PLUGIN_ROOT}"` }] } }));
+w('hooks/hooks.json', JSON.stringify({ hooks: { UserPromptSubmit: [{ command: `node -e "console.log('root:' + process.argv[1])" "\${COMEDY_PLUGIN_ROOT}"` }] } }));
 w('.mcp.json', JSON.stringify({ mcpServers: { server: { command: process.execPath, args: [MOCK], env: { DEMO_TOKEN: '${user_config.TOKEN}' } } } }));
 w('mods/counter.js', "let n = 0; comedy.on('tool:end', () => comedy.status(`${++n} calls`));");
 w('evals/basic.json', JSON.stringify([{ name: 'hello', prompt: 'Say hello', expect: { contains: ['hello'] } }]));
@@ -76,7 +76,11 @@ fs.writeFileSync(path.join(tmp, 'market', 'marketplace.json'), JSON.stringify({ 
 test('a plugin\'s parts and ${…} values', () => {
   const parts = pluginParts(plug, readManifest(plug));
   assert.deepEqual([parts.name, parts.commands.map((c) => c.name), parts.skills, parts.agents, parts.mcpServers.map(([n]) => n), parts.mods.map((m) => m.name), parts.evals.length], ['demo', ['demo:hello'], ['demo-guide'], ['demo-agent.md'], ['server'], ['demo:counter'], 1]);
-  assert.equal(fillPluginVars('a ${CLAUDE_PLUGIN_ROOT} ${user_config.K}', 'D', { K: 'v' }), 'a D v');
+  assert.equal(fillPluginVars('a ${COMEDY_PLUGIN_ROOT} ${user_config.K}', 'D', { K: 'v' }), 'a D v');
+  assert.equal(fillPluginVars('${CLAUDE_PLUGIN_ROOT}', 'D'), '${CLAUDE_PLUGIN_ROOT}', "another tool's variable is left alone");
+  const other = path.join(tmp, 'other-layout'); fs.mkdirSync(path.join(other, '.claude-plugin'), { recursive: true });
+  fs.writeFileSync(path.join(other, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'other' }));
+  assert.ok(!readManifest(other), "Claude Code's .claude-plugin layout is not a plugin here");
   assert.deepEqual(bundleServer('B', { server: { type: 'node', entry_point: 's.mjs', mcp_config: { command: 'node', args: ['${__dirname}/s.mjs'], env: { X: '${user_config.k}' } } } }, { k: 'q' }), { command: 'node', args: ['B/s.mjs'], env: { X: 'q' } });
 });
 

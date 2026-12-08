@@ -43,14 +43,11 @@ import { LAYOUT_GUIDE } from './lib/office/pptx.js';
 import { DOC_GUIDE } from './lib/office/docx.js';
 import { SHEET_GUIDE } from './lib/office/xlsx.js';
 import { PROVIDER_MAP, PROVIDERS } from './public/providers.js';
-import { CLOUD_ACCOUNT_PROVIDERS, CLOUD_ACCOUNT_MAP, CLOUD_ACCOUNT_FIELDS } from './public/cloudproviders.js';
 import { detectLocalEngines, configuredLocalTargets, normalizeEngineUrl, isLocalEngineId, isLoopbackUrl, loadLocalModel, unloadLocalModel } from './lib/localengines.js';
 import { createCatalogStore } from './lib/modelcatalog.js';
 import { createProviderOAuth, normalizeOAuthConfig } from './lib/provideroauth.js';
-import { bedrockRequest, vertexRequest, cloudAuthStatus, clearVertexTokenCache } from './lib/cloudauth.js';
 import { keepRelevant, recallChats, recallTerms, relevance } from './public/textrules.js';
 import { searchSearXNG, searchExa, searchKagi, searchPerplexity } from './lib/searchproviders.js';
-import { migratePlan, migrateApply } from './lib/migrate.js';
 import { createChatIndex, createFileIndex } from './lib/indexes.js';
 import { lspTool, lspStatus, ensureServers, stopLsp, systemNode, postEditDiagnostics, warmLsp } from './lib/lsp.js';
 import { formatAndRefresh, detectFormatters, isAutoFormatEnabled } from './lib/formatter.js';
@@ -83,7 +80,6 @@ import { parseSkill, doctorSkills, expandSkillShell } from './lib/skills.js';
 import { createPlugins, fetchSource, sourceKind, readMarketplace, bundleServer, readBundle, fillPluginVars } from './lib/plugins.js';
 import { configureCheckpoints, beforeChange, afterChange, listCheckpoints, restore as restoreCheckpoint, dropCheckpoints, recordShellChanges, beforeContent } from './lib/checkpoints.js';
 import { mediaTools, MEDIA_TOOLS, MEDIA_MIME } from './lib/media/index.js';
-import { MEDIA_GEN_KEY_ID, normalizeMediaGen } from './public/extra-tools.js';
 import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js';
 import { rtkStatus, rtkGain, rtkRewrite } from './lib/rtk.js';
 import { findCodegraph, codegraphIndexRoot, codegraphStatus, codegraphIndex, codegraphRemove } from './lib/codegraph.js';
@@ -95,7 +91,6 @@ import { TOOL_ALIASES } from './public/toolrepair.js';
 import { nextRun as nextAutomationRun, cronProblem } from './public/schedule.js';
 import { approvalDecision, approvalKey, DONTASK_DENIED, PRESETS as APPROVAL_PRESETS } from './public/approval.js';
 import { createApprovals } from './lib/approvals.js';
-import { importOtherApp } from './lib/chatimport.js';
 import { startBg, listBg, bgLog, stopBg, removeBg, respawnBg } from './lib/bgagents.js';
 import { llmComplete, parseModelRef } from './lib/llm.js';
 import { spawnNodeScript, runCliScript } from './lib/nodeproc.js';
@@ -237,8 +232,6 @@ const DEFAULT_SETTINGS = {
   outputStyle: '',               // how answers are written: '' | concise | explanatory | learning
   fastModel: '',                 // the model /fast switches to ("provider:model")
   fallbackModels: '',            // models tried in turn when the chat's model is busy or down ("provider:model, …")
-  cacheWarmer: true,             // prompt cache keepalive before TTL expiry, only when it saves money (public/wire.js)
-  geminiExplicitCache: true,     // Gemini explicit context caching (cachedContents) when economics favor it (public/geminicache.js)
   virtualModels: {},             // user-configurable virtual router rules (lib/router.js, e.g. router:auto)
   spendCapChat: 0,               // pause a chat's model calls past this many USD (0: off; public/spendcap.js)
   spendCapDaily: 0,              // pause every chat's model calls past this many USD today (0: off)
@@ -255,7 +248,6 @@ const DEFAULT_SETTINGS = {
   localEngines: [],              // more model servers on this PC: [{ name, url }] (loopback only; lib/localengines.js)
   localEngineScan: true,         // look for llama.cpp, LM Studio and vLLM on their usual ports (this PC only)
   modelsCatalogSync: true,       // context windows, prices and new models from models.dev once a day, asked by the page (lib/modelcatalog.js)
-  cloudAuth: {},                 // AWS Bedrock / Google Vertex AI accounts (public/cloudproviders.js); secrets sealed, never sent to the page
   providerOAuth: {},             // the user's own OAuth app per provider, for /login (lib/provideroauth.js); set through /api/provider-oauth/config
   oauthTokens: {},               // what those sign-ins gave (sealed; never sent to the page, never set through PUT)
   commandSecrets: 'pass',        // secrets in commands' environment outside the Sandbox preset: 'pass' | 'mask' | 'remove'
@@ -278,7 +270,6 @@ const DEFAULT_SETTINGS = {
   gitlabUseCli: true,            // use GitLab CLI (`glab`) when present, else REST with Settings token / env
   forges: [],                    // custom self-hosted forge hosts: [{ host, kind: 'github'|'gitlab'|'gitea', baseUrl }]
   webhooks: { enabled: false, host: '127.0.0.1', port: 7789, rules: [] }, // optional separate inbound webhook listener (off by default)
-  mediaGen: normalizeMediaGen(), // optional AI image/video providers (lib/media/aigen.js); off by default
   obsidianVault: '',             // the Obsidian vault folder notes go to (a project can have its own: project.vault)
   customizations: {
     disabledSkills: [],
@@ -352,11 +343,12 @@ function normalizeInternet(v) {
 function loadSettings() {
   let saved = null;
   try { saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); } catch { /* first run */ }
-  const { airplane, deepseekKey, deepseekBaseUrl, ...rest } = saved || {};
+  // cloudAuth, cacheWarmer, geminiExplicitCache, mediaGen: removed features, dropped from old settings files.
+  const { airplane, deepseekKey, deepseekBaseUrl, cloudAuth: _cloudAuth, cacheWarmer: _warmer, geminiExplicitCache: _gcache, mediaGen: _mediaGen, ...rest } = saved || {};
   const s = { ...DEFAULT_SETTINGS, ...rest };
   // Never share the mutable defaults.
   s.apiKeys = { ...(s.apiKeys || {}) }; s.providerUrls = { ...(s.providerUrls || {}) }; s.extraModels = { ...(s.extraModels || {}) }; s.searchKeys = { ...(s.searchKeys || {}) }; s.modelPricing = { ...(s.modelPricing || {}) };
-  s.cloudAuth = Object.fromEntries(Object.entries(s.cloudAuth || {}).filter(([, v]) => v && typeof v === 'object').map(([k, v]) => [k, { ...v }])); s.providerOAuth = { ...(s.providerOAuth || {}) }; s.oauthTokens = { ...(s.oauthTokens || {}) };
+  s.providerOAuth = { ...(s.providerOAuth || {}) }; s.oauthTokens = { ...(s.oauthTokens || {}) };
   s.localEngines = Array.isArray(s.localEngines) ? s.localEngines.filter((e) => e && isLoopbackUrl(e.url)) : [];
   s.permissions = {
     ...DEFAULT_SETTINGS.permissions,
@@ -393,13 +385,12 @@ function loadSettings() {
     port: Number.isInteger(Number(s.webhooks?.port)) ? Number(s.webhooks.port) : 7789,
     rules: Array.isArray(s.webhooks?.rules) ? [...s.webhooks.rules] : [],
   };
-  s.mediaGen = normalizeMediaGen(s.mediaGen);
   s.skills = [...(s.skills || [])];
   let changed = false;
   // 2026-12-07: these features from roadmap round 1 became on by default. Installs that saved them while they were
   // still off get them switched on once; newDefaultsOn marks that, so turning one off afterwards sticks.
   if (saved && !saved.newDefaultsOn) {
-    for (const k of ['memoryConsolidation', 'cacheWarmer', 'autoFormat', 'modelsCatalogSync']) if (s[k] === false) s[k] = true;
+    for (const k of ['memoryConsolidation', 'autoFormat', 'modelsCatalogSync']) if (s[k] === false) s[k] = true;
     changed = true;
   }
   s.newDefaultsOn = 1;
@@ -509,27 +500,14 @@ const keyHints = (obj = {}) => Object.fromEntries(Object.entries(obj).filter(([,
 // MCP servers' variables and headers can hold keys too: the page sees their names only.
 const maskMcp = ({ mcpOauth, pluginConfig, ...c } = {}) => ({ ...c, pluginConfigKeys: Object.fromEntries(Object.entries(pluginConfig || {}).map(([n, v]) => [n, Object.keys(v || {})])), mcpServers: (c.mcpServers || []).map(({ env, headers, ...x }) => ({ ...x, envKeys: Object.keys(env || {}), headerKeys: Object.keys(headers || {}) })), mcpSignedIn: Object.keys(mcpOauth || {}).filter((k) => mcpOauth[k]?.access_token) }); // sign-in tokens never leave the server
 function publicSettings() {
-  const { apiKeys, searchKeys, customizations, cloudAuth, providerOAuth, oauthTokens, ...rest } = settings;
+  const { apiKeys, searchKeys, customizations, providerOAuth, oauthTokens, ...rest } = settings;
   return { ...rest, customizations: maskMcp(customizations), keys: keyHints(apiKeys), searchKeyHints: keyHints(searchKeys), keyring: keyringStatus(),
-    cloudAuth: maskCloudAuth(cloudAuth), cloudAuthStatus: safeCloudStatus(cloudAuth), providerOAuth: maskProviderOAuth(providerOAuth), oauthStatus: oauthStatusAll() };
+    providerOAuth: maskProviderOAuth(providerOAuth), oauthStatus: oauthStatusAll() };
 }
-// Cloud accounts as the page sees them: the plain fields, and which secret ones are saved (saved: ['secretAccessKey']).
-function maskCloudAuth(all = {}) {
-  const out = {};
-  for (const [id, fields] of Object.entries(CLOUD_ACCOUNT_FIELDS)) {
-    const cfg = all?.[id]; if (!cfg) continue;
-    const shown = { saved: fields.filter((f) => f.secret && (cfg[f.key] || unreadableKeys.has(`cloudauth/${id}/${f.key}`))).map((f) => f.key) };
-    for (const f of fields) if (!f.secret && cfg[f.key] !== undefined) shown[f.key] = cfg[f.key];
-    out[id] = shown;
-  }
-  return out;
-}
-// Whether each cloud account can sign its requests (settings, environment, ~/.aws, Google's ADC file): never secrets.
-function safeCloudStatus(cfg) { try { return cloudAuthStatus(cfg || {}); } catch { return {}; } }
 const maskProviderOAuth = (all = {}) => Object.fromEntries(Object.entries(all || {}).map(([id, { clientSecret, ...c } = {}]) => [id, { ...c, hasClientSecret: !!clientSecret }]));
 // Settings that are safe to carry to another device (never API keys, never local paths or endpoints).
 function portableSettings() {
-  const { apiKeys, searchKeys, providerUrls, otlpEndpoint, defaultWorkspace, projects, environments, defaultEnvironmentId, obsidianVault, customizations, cloudAuth, providerOAuth, oauthTokens, localEngines: _engines, ...rest } = settings;
+  const { apiKeys, searchKeys, providerUrls, otlpEndpoint, defaultWorkspace, projects, environments, defaultEnvironmentId, obsidianVault, customizations, providerOAuth, oauthTokens, localEngines: _engines, ...rest } = settings;
   const { mcpTrusted, ...cust } = maskMcp(customizations); // which project servers are allowed is about this PC's folders
   return { ...rest, customizations: { ...cust, mcpServers: cust.mcpServers.map(({ envKeys, headerKeys, ...x }) => x) } };
 }
@@ -690,11 +668,8 @@ function normalizeImported(raw) {
   if (raw && raw.format === EXPORT_FORMAT && Array.isArray(raw.sessions)) return { sessions: raw.sessions, settings: raw.settings };
   if (Array.isArray(raw) && raw.every((x) => Array.isArray(x?.messages))) return { sessions: raw };
   if (raw && Array.isArray(raw.messages)) return { sessions: [raw] };
-  // Another app's data export (lib/chatimport.js): Claude.ai's or ChatGPT's conversations.json.
-  const other = importOtherApp(raw, newId);
-  if (other) return { sessions: other };
   if (Array.isArray(raw)) return { sessions: raw };
-  throw new Error('This file is not a Comedy Harness export, nor a Claude.ai or ChatGPT conversations.json (no chats found).');
+  throw new Error('This file is not a Comedy Harness export (no chats found).');
 }
 function validSession(s) {
   return s && typeof s === 'object' && Array.isArray(s.messages);
@@ -2159,12 +2134,9 @@ function discoverCustomizations(workspace) {
   if (ws) {
     scanSkillDir(path.join(ws, '.agents', 'skills'), 'workspace', mdSkills, seen, shadowed);
     scanSkillDir(path.join(ws, '.comedy', 'skills'), 'workspace', mdSkills, seen, shadowed);
-    scanSkillDir(path.join(ws, '.claude', 'skills'), 'workspace', mdSkills, seen, shadowed); // Claude Code's project skills
   }
   scanSkillDir(path.join(os.homedir(), '.agents', 'skills'), 'user', mdSkills, seen, shadowed);
-  scanSkillDir(path.join(os.homedir(), '.claude', 'skills'), 'user', mdSkills, seen, shadowed); // and the user's
   for (const p of pluginsOn()) if (p.parts.skillsDir) scanSkillDir(p.parts.skillsDir, 'plugin', mdSkills, seen, shadowed);
-  scanSkillDir(path.join(os.homedir(), '.gemini', 'config', 'skills'), 'antigravity', mdSkills, seen, shadowed);
   // Overrides (Customizations → Skills → Adjust, or your organization's policy.json "skillOverrides"): a guide's
   // description, whether the AI may pick it, its model and thinking level, or off. The policy's win.
   const overrides = { ...(settings.customizations?.skillOverrides || {}), ...(readJsonCached(policyFile())?.skillOverrides || {}) };
@@ -2178,18 +2150,14 @@ function discoverCustomizations(workspace) {
     if (o.disabled === true) disabled.add(k.name);
     k.overridden = true;
   }
-  // Antigravity's own built-in skills (~/.gemini/antigravity/builtin/skills: swarm, run-workflow, plugins, MCP apps,
-  // its CLI guide…) drive tools that only exist inside Antigravity, so they are not offered here. The useful ideas
-  // live on as Comedy Harness skills in skills/ (schedule-automation, visual-artifacts, git-github).
-
   const fileSkills = mdSkills.map((k) => ({ ...k, enabled: !disabled.has(k.name) }));
 
   // Rules files (lib/rules.js): yours (~/.comedy), the folders above, the project's own (COMEDY.md, AGENTS.md,
-  // CLAUDE.md, .claude/CLAUDE.md), rule folders (some only for matching paths) and the *.local.md notes.
+  // .comedy/COMEDY.md), rule folders (some only for matching paths) and the *.local.md notes.
   const rules = rulesOf(ws);
   for (const r of settings.customizations?.customRules || []) rules.push({ ...r, isCustom: true });
 
-  // MCP servers (lib/mcpservers.js): the project's .mcp.json, Antigravity's, and the ones added here, each with its
+  // MCP servers (lib/mcpservers.js): the project's .mcp.json and the ones added here, each with its
   // state and tools. Never the values of their variables or headers.
   const mcpServers = listMcpServers(settings, ws);
   // Hooks (lib/hooks.js): yours and the project's, each with whether it may run yet.
@@ -4284,7 +4252,7 @@ const MCP_STATE = { running: 'connected', ready: 'ready (starts when used)', 'no
 function mcpListText(ws) {
   const list = listMcpServers(settings, ws);
   const rea = reaStatus(settings);
-  const lines = list.map((s) => `- ${s.name} (${s.source === 'workspace' ? "this project's .mcp.json" : s.source === 'antigravity' ? "Antigravity's settings" : s.source === 'claude-desktop' ? "Claude Desktop's settings" : s.source === 'claude-code' ? "Claude Code's settings" : s.addedBy === 'ai' ? 'added by an AI' : 'added by the user'}; ${s.kind === 'stdio' ? `command: ${s.command}` : `url: ${s.command}`}): ${MCP_STATE[s.state] || s.state}${s.tools ? `, ${s.tools.length} tools: ${s.tools.slice(0, 12).map((t) => t.name).join(', ')}${s.tools.length > 12 ? ', …' : ''}` : ''}${s.error ? `. Last error: ${s.error.slice(0, 300)}${needsPerson(s.error) ? ` ${needsPerson(s.error)}` : ''}` : ''}`);
+  const lines = list.map((s) => `- ${s.name} (${s.source === 'workspace' ? "this project's .mcp.json" : s.addedBy === 'ai' ? 'added by an AI' : 'added by the user'}; ${s.kind === 'stdio' ? `command: ${s.command}` : `url: ${s.command}`}): ${MCP_STATE[s.state] || s.state}${s.tools ? `, ${s.tools.length} tools: ${s.tools.slice(0, 12).map((t) => t.name).join(', ')}${s.tools.length > 12 ? ', …' : ''}` : ''}${s.error ? `. Last error: ${s.error.slice(0, 300)}${needsPerson(s.error) ? ` ${needsPerson(s.error)}` : ''}` : ''}`);
   return `MCP servers (Model Context Protocol) in Comedy Harness:\n- rea (built in, Reverse Engineer Anything): ${rea.found ? `${rea.tools || 'its'} tools as rea_*` : 'not installed'}\n${lines.join('\n') || '(no other server yet)'}\n\nTools of a connected server are mcp_<server>_<tool>: call one by name, or find it with find_tool. To add a server: manage_mcp with action add and its url (a name is optional, derived from the address) or command (the command line from the server's README). A server that signs in with OAuth opens the user's browser automatically.`;
 }
 function mcpConnectedText(st, ws) {
@@ -4366,28 +4334,6 @@ Object.assign(tools, mediaTools({
   before: (ctx, file) => beforeChange(ctx, file), // a copy of what was there, for rewind
   after: async (ctx, file, created) => { await afterChange(ctx, file); if (created) markCreated(ctx?.sessionId, file); },
   register: registerMedia,
-  mediaGen: {
-    getSettings: () => settings,
-    resolveTarget: (provider) => {
-      const keyId = MEDIA_GEN_KEY_ID[provider];
-      if (!keyId) return { error: `Unknown media generation provider "${provider}".` };
-      const t = cloudTarget(keyId);
-      if (t.error) return { error: t.error };
-      return {
-        provider,
-        keyId,
-        key: t.key,
-        base: provider === 'gemini' ? t.base.replace(/\/openai\/?$/, '') : t.base,
-        fetch: t.fetch || traceFetch,
-      };
-    },
-    isOnline: (ws, ctx) => {
-      if (ctx?.online === false) return false;
-      if (policyFor(ws, ctx?.preset).internetAccess === 'off') return false;
-      if (netWatch.last?.online === false) return false;
-      return true;
-    },
-  },
 }));
 // Computer use (lib/computer): one controller for the whole app (there is one mouse), loaded the first time a model
 // uses the computer. The bar's words follow the app's language.
@@ -4721,22 +4667,6 @@ function cloudTarget(id) {
     const base = normalizeEngineUrl(e.url).apiBase;
     return { p: { id, name: e.name, wire: 'openai', baseUrl: base, keyOptional: true, local: true, models: engineModels(id) }, key: '', base };
   }
-  // AWS Bedrock and Google Vertex AI (public/cloudproviders.js): signed on this PC with the user's own cloud account,
-  // answered in the OpenAI shape (lib/cloudauth.js). t.fetch stands in for the request, wherever it is sent from.
-  const acct = CLOUD_ACCOUNT_MAP[id];
-  if (acct) {
-    if (!safeCloudStatus(settings.cloudAuth)[id]?.configured) return { status: 401, error: `${acct.name} is not set up yet. Add your account in Settings → Models & keys → Cloud accounts.` };
-    const config = settings.cloudAuth?.[id] || {};
-    const via = async (u, init = {}) => {
-      const jsonErr = (status, message) => new Response(JSON.stringify({ error: { message } }), { status, headers: { 'content-type': 'application/json' } });
-      if (!/\/chat\/completions$/.test(new URL(u).pathname)) return jsonErr(400, `${acct.name} answers chat requests only here.`);
-      let payload = {}; try { payload = JSON.parse(init.body || '{}'); } catch { /* sent as it is */ }
-      const baseUrl = process.env[id === 'bedrock' ? 'COMEDY_BEDROCK_URL' : 'COMEDY_VERTEX_URL'] || ''; // (the checks' stand-in)
-      try { return await (id === 'bedrock' ? bedrockRequest : vertexRequest)(payload, { config, baseUrl, signal: init.signal }); }
-      catch (e) { if (init.signal?.aborted) throw e; return jsonErr(400, String(e?.message || e)); }
-    };
-    return { p: { ...acct, models: catalogModels(id) || acct.models }, key: '', base: `https://${id}.cloud-account.invalid/v1`, fetch: via };
-  }
   let p = PROVIDER_MAP[id] || extensions.getProviderSync(id);
   if (!p) return { status: 400, error: `Unknown provider “${id}”.` };
   const synced = catalogModels(id); if (synced) p = { ...p, models: synced }; // models.dev's context windows and prices, when that is on
@@ -4774,7 +4704,7 @@ function localEngines({ force = false } = {}) {
 const engineModels = (id) => (engineCache?.last?.engines || []).find((e) => e.id === id)?.models || [];
 // The models.dev catalog (roadmap step 18; lib/modelcatalog.js): opt-in, cached in DATA/models-catalog.json, merged
 // over the built-in lists, which stay the offline fallback. Prices are $ per 1M tokens, like Settings' modelPricing.
-const catalogStore = createCatalogStore({ dataDir: DATA, bundledProviders: [...PROVIDERS, ...CLOUD_ACCOUNT_PROVIDERS] });
+const catalogStore = createCatalogStore({ dataDir: DATA, bundledProviders: PROVIDERS });
 const catalogModels = (id) => (settings.modelsCatalogSync ? catalogStore.current(true).providerMap[id]?.models || null : null);
 // Prices for cost figures: Settings' own first, then the catalog's (when it is on).
 const effectivePricing = () => (settings.modelsCatalogSync ? { ...catalogStore.current(true).pricing, ...(settings.modelPricing || {}) } : settings.modelPricing || {});
@@ -4883,14 +4813,8 @@ async function modelCatalog({ timeout = 8000 } = {}) {
       return (j.models || []).filter((x) => x?.name).map((x) => ({ provider: 'ollama', providerName: 'Ollama', name: x.name, label: x.name, info: [x.details?.parameter_size, x.details?.quantization_level].filter(Boolean).join(' · ') })).sort((a, b) => a.name.localeCompare(b.name));
     } catch (e) { errors.ollama = String(e.cause?.code || e.message); return []; }
   })();
-  // Model servers on this PC besides Ollama (lib/localengines.js), then cloud accounts that are set up.
+  // Model servers on this PC besides Ollama (lib/localengines.js).
   const engines = within(localEngines(), Math.min(timeout, 3000)).then((r) => (r.models || []).map((x) => ({ provider: x.provider, providerName: x.providerName, name: x.name, label: x.label, info: x.info, local: true })), () => []);
-  const acctState = safeCloudStatus(settings.cloudAuth);
-  const accounts = CLOUD_ACCOUNT_PROVIDERS.filter((a) => acctState[a.id]?.configured).flatMap((a) => {
-    const seen = new Set();
-    return [...(settings.extraModels?.[a.id] || []).map((id) => ({ id })), ...(catalogModels(a.id) || a.models)].filter((x) => x?.id && !seen.has(x.id) && seen.add(x.id))
-      .map((x) => ({ provider: a.id, providerName: a.name, name: x.id, label: x.name || x.id }));
-  });
   const provs = Object.values(PROVIDER_MAP).filter((p) => settings.apiKeys?.[p.id] || settings.oauthTokens?.[p.id]?.access_token || (p.keyOptional && settings.providerUrls?.[p.id]));
   const clouds = await Promise.all(provs.map(async (p) => {
     let found = [];
@@ -4910,7 +4834,7 @@ async function modelCatalog({ timeout = 8000 } = {}) {
     }
     return out;
   }));
-  const physical = [...await local, ...await engines, ...accounts, ...clouds.flat()];
+  const physical = [...await local, ...await engines, ...clouds.flat()];
   const virtuals = physical.length ? virtualModelsFromSettings(settings).map((v) => ({ provider: v.provider, providerName: 'Auto Router', name: v.name, label: v.label, virtual: true })) : [];
   const models = [...virtuals, ...physical];
   const ref = (m) => (m?.provider && m?.name ? `${m.provider}:${m.name}` : '');
@@ -5111,27 +5035,6 @@ async function handleApi(req, res, url) {
       }
       if (k === 'githubUseCli') { settings.githubUseCli = v !== false; clearGhCache(); continue; }
       if (k === 'oauthTokens' || k === 'providerOAuth') continue; // a sign-in writes the tokens; the OAuth app goes through /api/provider-oauth/config
-      if (k === 'cloudAuth') { // { bedrock: { region, secretAccessKey… } | null }: a field left out is kept, '' removes it
-        if (!v || typeof v !== 'object') continue;
-        for (const [id, cfg] of Object.entries(v)) {
-          const fields = CLOUD_ACCOUNT_FIELDS[id];
-          if (!fields) continue;
-          if (cfg === null) { const { [id]: _gone, ...others } = settings.cloudAuth || {}; settings.cloudAuth = others; for (const f of fields) unreadableKeys.delete(`cloudauth/${id}/${f.key}`); continue; }
-          if (typeof cfg !== 'object') continue;
-          const cur = { ...(settings.cloudAuth?.[id] || {}) };
-          for (const f of fields) {
-            if (!(f.key in cfg)) continue;
-            const val = cfg[f.key];
-            if (f.check) { if (val) cur[f.key] = true; else delete cur[f.key]; continue; }
-            if (f.key === 'serviceAccountJson' && typeof val === 'string' && val.trim()) { try { const j = JSON.parse(val); if (!j?.client_email || !j?.private_key) throw new Error('x'); } catch { continue; } } // not a service account key file: not kept
-            if (typeof val === 'string' && val.trim()) cur[f.key] = val.trim().slice(0, 20000); else delete cur[f.key];
-            if (f.secret) unreadableKeys.delete(`cloudauth/${id}/${f.key}`);
-          }
-          settings.cloudAuth = { ...(settings.cloudAuth || {}), [id]: cur };
-        }
-        clearVertexTokenCache();
-        continue;
-      }
       if (k === 'localEngines') {
         if (!Array.isArray(v)) continue;
         settings.localEngines = v.filter((e) => e && typeof e === 'object' && isLoopbackUrl(e.url)).slice(0, 20)
@@ -5168,16 +5071,6 @@ async function handleApi(req, res, url) {
         continue;
       }
       if (k === 'obsidianVault') { settings.obsidianVault = typeof v === 'string' && v.trim() ? path.resolve(v.trim()) : ''; continue; }
-      if (k === 'mediaGen') {
-        if (v && typeof v === 'object') {
-          const cur = normalizeMediaGen(settings.mediaGen);
-          settings.mediaGen = normalizeMediaGen({
-            image: v.image && typeof v.image === 'object' ? { ...cur.image, ...v.image } : cur.image,
-            video: v.video && typeof v.video === 'object' ? { ...cur.video, ...v.video } : cur.video,
-          });
-        }
-        continue;
-      }
       if (k === 'customizations') { // MCP servers (with their keys) change through /api/customizations only
         if (v && typeof v === 'object') settings.customizations = { ...settings.customizations, ...v, mcpServers: settings.customizations.mcpServers, mcpTrusted: settings.customizations.mcpTrusted, mcpOauth: settings.customizations.mcpOauth, pluginConfig: settings.customizations.pluginConfig, modStorage: settings.customizations.modStorage };
         continue;
@@ -5328,22 +5221,6 @@ async function handleApi(req, res, url) {
       return send(res, 200, { ok: true, mode: 'branch', branch: safeBranch, workspace: ws });
     }
     return send(res, 400, { error: `Unknown checkout mode: ${mode}` });
-  }
-
-  // ---- Migration from other AI tools (lib/migrate.js): a read-only plan, and the import the Customizations
-  // button runs. `home` overrides the home folder (fixture homes in tests); the other tools' files are only read.
-  if (p === '/api/migrate/plan' && m === 'GET') {
-    const home = url.searchParams.get('home') || os.homedir();
-    const ws = url.searchParams.get('workspace') || settings.defaultWorkspace;
-    return send(res, 200, migratePlan({ home, workspace: ws, settings, from: url.searchParams.get('from') || '' }));
-  }
-  if (p === '/api/migrate/apply' && m === 'POST') {
-    const body = await readBody(req);
-    const home = body.home || os.homedir();
-    const ws = body.workspace || settings.defaultWorkspace;
-    const plan = migratePlan({ home, workspace: ws, settings, from: body.from || '' });
-    const r = await migrateApply(plan, { settings, saveSettings, home, workspace: ws, only: Array.isArray(body.items) ? body.items.map(String) : null });
-    return send(res, 200, r);
   }
 
   // ---- Customizations (Skills, Rules, MCP, REA)
@@ -6870,7 +6747,7 @@ async function handleApi(req, res, url) {
     // On an SSH project (lib/remote.js) the file and command tools run over ssh.
     let fn = ((REMOTE_TOOLS.has(toolName) || WSL_TOOLS.has(toolName) || DOCKER_TOOLS.has(toolName)) && ((a, w, c) => { const ef = envToolFor(toolName, w, c); return ef ? ef(a, c) : tools[toolName](a, w, c); })) || tools[toolName] || (toolName.startsWith('rea_') ? (a, ws, c) => reaCall(toolName.slice(4), a, ws, settings, undefined, chatOfRea(c?.sessionId))
       : toolName.startsWith('mcp_') ? (a, ws, c) => mcpCall(settings, ws, toolName, a, { signal: c?.signal }) : null);
-    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, toolCallId, online } = await readBody(req);
+    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, toolCallId } = await readBody(req);
     if (!fn) {
       const extTool = await extensions.getTool(toolName, workspace || '').catch(() => null);
       if (extTool) fn = (a, w, c) => extensions.runTool(toolName, a, w, c);
@@ -6904,7 +6781,7 @@ async function handleApi(req, res, url) {
     // process tree).
     const ac = new AbortController();
     res.on('close', () => { if (!res.writableFinished) ac.abort(); });
-    const ctx = { sessionId, turn: cleanTurn(turn), signal: ac.signal, preset: limits.preset, addedFolders: limits.addedFolders, mode: typeof mode === 'string' ? mode : '', grants: Array.isArray(grants) ? grants : [], approved: approved || (Array.isArray(grants) && grants.includes(toolName)), local: local === true, toolCallId: typeof toolCallId === 'string' ? toolCallId.slice(0, 80) : '', online: online !== false };
+    const ctx = { sessionId, turn: cleanTurn(turn), signal: ac.signal, preset: limits.preset, addedFolders: limits.addedFolders, mode: typeof mode === 'string' ? mode : '', grants: Array.isArray(grants) ? grants : [], approved: approved || (Array.isArray(grants) && grants.includes(toolName)), local: local === true, toolCallId: typeof toolCallId === 'string' ? toolCallId.slice(0, 80) : '' };
     // Code mode's privacy (lib/codemode.js): a token like [EMAIL_1] the AI passes on becomes the real value for the tool.
     const priv = toolName !== 'run_code' ? codePrivacy.get(String(sessionId || '')) : null;
     const runArgs = priv ? priv.untokenize(args) : args;
@@ -7001,22 +6878,13 @@ async function handleApi(req, res, url) {
 
   // ---- model proxies (the API key is added here, so it never reaches the page)
   if (p === '/api/llm/cloud' && m === 'POST') {
-    const { provider, path: subPath = '/chat/completions', method = 'POST', payload, wire } = await readBody(req);
+    const { provider, path: subPath = '/chat/completions', method = 'POST', payload } = await readBody(req);
     const t = cloudTarget(provider);
     if (t.error) return send(res, t.status, { error: t.error });
-    if (!/^\/[A-Za-z0-9/_.:-]*(?:\?(?:alt=sse|updateMask=ttl))?$/.test(subPath) || subPath.includes('..')) return send(res, 400, { error: 'bad path' });
-    const httpMethod = ['GET', 'POST', 'PATCH', 'DELETE'].includes(String(method || 'POST').toUpperCase())
-      ? String(method || 'POST').toUpperCase()
-      : 'POST';
-    const hasBody = httpMethod === 'POST' || httpMethod === 'PATCH';
-    const geminiNative = wire === 'gemini' || (provider === 'google' && (subPath.startsWith('/models/') || subPath.startsWith('/cachedContents')));
-    const base = geminiNative ? t.base.replace(/\/openai\/?$/, '') : t.base;
-    const headers = geminiNative
-      ? { ...(hasBody ? { 'content-type': 'application/json' } : {}), ...(t.key ? { 'x-goog-api-key': t.key } : {}) }
-      : providerHeaders(t.p, t.key);
-    return proxy(req, res, base + subPath, {
-      method: httpMethod, headers,
-      body: hasBody ? JSON.stringify(payload || {}) : undefined,
+    if (!/^\/[A-Za-z0-9/_.:-]*$/.test(subPath) || subPath.includes('..')) return send(res, 400, { error: 'bad path' });
+    return proxy(req, res, t.base + subPath, {
+      method: method === 'GET' ? 'GET' : 'POST', headers: providerHeaders(t.p, t.key),
+      body: method === 'GET' ? undefined : JSON.stringify(payload || {}),
       ...(t.fetch ? { fetchImpl: t.fetch } : {}),
     }, { sessionId: String(req.headers['x-comedy-session'] || ''), turnId: String(req.headers['x-comedy-turn'] || ''), provider, model: String(payload?.model || '') });
   }
