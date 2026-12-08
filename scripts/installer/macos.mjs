@@ -1,0 +1,148 @@
+// Builds macOS .dmg disk images ("Comedy Harness-<version>-<arch>.dmg") containing Comedy Harness.app
+// and an /Applications symlink, using macOS's built-in hdiutil and ditto (no downloads).
+// Takes already-packaged folders (never runs electron-packager). Stops clearly on non-macOS systems.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import {
+  REPO_ROOT, PRODUCT_NAME,
+  cleanVersion, resolveVersion, parseInstallerArgs, formatBytes,
+} from './common.mjs';
+
+export const APP_BUNDLE = `${PRODUCT_NAME}.app`;
+export const SUPPORTED_ARCHES = ['x64', 'arm64'];
+
+export function dmgFilename(version, arch) {
+  return `${PRODUCT_NAME}-${cleanVersion(version)}-${arch}.dmg`;
+}
+
+export function inferMacArch(appPath, fallback = '') {
+  const s = String(appPath || '');
+  if (/(?:^|[-_\\/])(arm64|aarch64)(?:$|[-_\\/])/i.test(s)) return 'arm64';
+  if (/(?:^|[-_\\/])(x64|x86_64|amd64)(?:$|[-_\\/])/i.test(s)) return 'x64';
+  return fallback || (process.arch === 'arm64' ? 'arm64' : 'x64');
+}
+
+export function resolveAppBundlePath(dirOrBundle) {
+  const resolved = path.resolve(dirOrBundle);
+  if (/\.app$/i.test(resolved)) return resolved;
+  return path.join(resolved, APP_BUNDLE);
+}
+
+export function buildHdiutilArgs({ stageDir, outPath, volName = PRODUCT_NAME }) {
+  return [
+    'create',
+    '-volname', volName,
+    '-srcfolder', path.resolve(stageDir),
+    '-ov',
+    '-format', 'UDZO',
+    '-imagekey', 'zlib-level=9',
+    path.resolve(outPath),
+  ];
+}
+
+// Resolve which (arch, appBundle, outPath) targets to build.
+export function resolveMacTargets({
+  root = REPO_ROOT,
+  app = '',
+  out = path.join(REPO_ROOT, 'dist'),
+  arch = '',
+  version = '',
+} = {}) {
+  const ver = resolveVersion({ root, versionOverride: version });
+  const outDir = path.resolve(out);
+  if (app) {
+    const chosenArch = arch && arch !== 'all' ? arch : inferMacArch(app);
+    if (!SUPPORTED_ARCHES.includes(chosenArch)) {
+      throw new Error(`Unsupported macOS architecture "${chosenArch}". Expected x64 or arm64.`);
+    }
+    return [{
+      arch: chosenArch,
+      appBundle: resolveAppBundlePath(app),
+      outPath: path.join(outDir, dmgFilename(ver, chosenArch)),
+      version: ver,
+    }];
+  }
+
+  const wanted = arch && arch !== 'all' ? [arch] : SUPPORTED_ARCHES;
+  for (const a of wanted) {
+    if (!SUPPORTED_ARCHES.includes(a)) {
+      throw new Error(`Unsupported macOS architecture "${a}". Expected x64, arm64, or all.`);
+    }
+  }
+  const candidates = wanted.map((a) => ({
+    arch: a,
+    appBundle: path.join(root, 'dist', `${PRODUCT_NAME}-darwin-${a}`, APP_BUNDLE),
+    outPath: path.join(outDir, dmgFilename(ver, a)),
+    version: ver,
+  }));
+  // When building default "all", include whichever packaged slices exist (require at least one).
+  if (!arch || arch === 'all') {
+    const present = candidates.filter((c) => fs.existsSync(c.appBundle));
+    return present.length ? present : candidates;
+  }
+  return candidates;
+}
+
+export function buildMacInstallers({
+  app = '',
+  out = path.join(REPO_ROOT, 'dist'),
+  arch = '',
+  version = '',
+  root = REPO_ROOT,
+} = {}) {
+  if (process.platform !== 'darwin') {
+    throw new Error(`macOS DMG installers require hdiutil, which is only available on macOS (this machine is ${process.platform}). Run "npm run installer:mac" on a Mac or in the macOS CI job.`);
+  }
+  const targets = resolveMacTargets({ root, app, out, arch, version });
+  const missing = targets.filter((t) => !fs.existsSync(t.appBundle));
+  if (missing.length) {
+    throw new Error(`Packaged macOS app not found: ${missing.map((m) => m.appBundle).join(', ')}. Run "npm run package:mac" first or pass --app <dir>.`);
+  }
+
+  const results = [];
+  for (const t of targets) {
+    fs.mkdirSync(path.dirname(t.outPath), { recursive: true });
+    const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), `comedy-dmg-${t.arch}-`));
+    try {
+      const stagedApp = path.join(stageDir, APP_BUNDLE);
+      // ditto preserves .app framework symlinks, extended attributes and ad-hoc code signatures.
+      execFileSync('ditto', [t.appBundle, stagedApp], { stdio: 'inherit' });
+      fs.symlinkSync('/Applications', path.join(stageDir, 'Applications'));
+      if (fs.existsSync(t.outPath)) fs.rmSync(t.outPath, { force: true });
+      execFileSync('hdiutil', buildHdiutilArgs({ stageDir, outPath: t.outPath, volName: PRODUCT_NAME }), { stdio: 'inherit' });
+      if (!fs.existsSync(t.outPath)) throw new Error(`hdiutil finished without creating ${t.outPath}.`);
+      results.push({ arch: t.arch, outPath: t.outPath, version: t.version, size: fs.statSync(t.outPath).size });
+    } finally {
+      fs.rmSync(stageDir, { recursive: true, force: true });
+    }
+  }
+  return results;
+}
+
+function main() {
+  const opts = parseInstallerArgs(process.argv.slice(2));
+  if (opts.help) {
+    console.log([
+      'Build macOS .dmg installers with hdiutil (no downloads; macOS only).',
+      'Usage: node scripts/installer/macos.mjs [--app <dir>] [--out <dir>] [--arch x64|arm64|all] [--version <ver>]',
+      '  --app <dir>      Already-packaged macOS folder or .app bundle (defaults to dist/Comedy Harness-darwin-{x64,arm64})',
+      `  --out <dir>      Output folder (default: ${path.join(REPO_ROOT, 'dist')})`,
+      '  --arch <arch>    x64, arm64, or all (default: all available slices)',
+      '  --version <ver>  Override version string (default: build/version.json or package.json)',
+    ].join('\n'));
+    return;
+  }
+  const t0 = Date.now();
+  const results = buildMacInstallers({ app: opts.app, out: opts.out, arch: opts.arch, version: opts.version });
+  const secs = ((Date.now() - t0) / 1000).toFixed(1);
+  for (const r of results) {
+    console.log(`Built macOS installer (${r.arch}): ${r.outPath} (${formatBytes(r.size)}, ${secs}s)`);
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try { main(); } catch (e) { console.error(e.message || e); process.exit(1); }
+}

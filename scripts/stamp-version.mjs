@@ -12,11 +12,16 @@ const out = path.join(root, 'build', 'version.json');
 if (!/^[0-9a-f]{40}$/.test(commit)) {
   console.log('stamp-version: no Git commit here; the app will check for updates from its source folder instead.');
 } else {
+  const pkg = (() => { try { return JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); } catch { return null; } })();
+  const branch = process.env.GITHUB_REF_NAME || git(['rev-parse', '--abbrev-ref', 'HEAD']);
+  const tagMatch = /^v(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)$/.exec(branch);
+  const version = tagMatch ? tagMatch[1] : String(pkg?.version || '1.0.0');
   const url = git(['remote', 'get-url', 'origin']);
   const m = url.match(/github\.com[/:]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i);
   const data = {
+    version,
     commit,
-    branch: process.env.GITHUB_REF_NAME || git(['rev-parse', '--abbrev-ref', 'HEAD']),
+    branch,
     repo: m ? `${m[1]}/${m[2]}` : 'VROOM-YAY/comedy-harness',
     builtAt: new Date().toISOString(),
   };

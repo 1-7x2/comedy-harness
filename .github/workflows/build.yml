@@ -1,11 +1,12 @@
 # Builds the Comedy Harness desktop app for Windows, Linux and macOS, and attaches the
-# archives to a GitHub release when a tag like v1.0.0 is pushed.
-#   Windows  Comedy Harness-win32-x64.zip    portable app
-#   Linux    Comedy Harness-linux-x64.zip    portable app
-#   macOS    Comedy Harness-darwin-x64.zip and Comedy Harness-darwin-arm64.zip
-# Pull requests and pushes to main only check that the app builds. The zips (about 530 MB
-# for one run) are kept only for tags and manual runs, for 3 days: keeping every run's
-# zips used up the private repo's Actions storage, and then every upload failed.
+# portable archives, installers and SHA256SUMS to a GitHub release when a tag like v1.0.0 is pushed.
+#   Windows  Comedy Harness-win32-x64.zip (portable) and Comedy Harness Setup <version>.exe (IExpress)
+#   Linux    Comedy Harness-linux-x64.zip (portable), comedy-harness_<version>_amd64.deb and comedy-harness-<version>-linux-x64.tar.gz
+#   macOS    Comedy Harness-darwin-{x64,arm64}.zip (portable) and Comedy Harness-<version>-{x64,arm64}.dmg
+#   Release  SHA256SUMS covering every uploaded release file (used by lib/selfupdate.js)
+# Pull requests and pushes to main only check that the app builds. The zips and installers
+# are built and kept only for tags and manual runs, for 3 days: keeping every run's
+# artifacts used up the private repo's Actions storage, and then every upload failed.
 name: Build setups
 
 on:
@@ -26,9 +27,17 @@ jobs:
       - run: npm run package
       - name: Zip the app
         run: Compress-Archive -Path "dist/Comedy Harness-win32-x64/*" -DestinationPath "dist/Comedy Harness-win32-x64.zip"
+      - name: Build Windows installer
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        run: npm run installer
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-        with: { name: Comedy-Harness-windows, path: "dist/Comedy Harness-win32-x64.zip", retention-days: 3 }
+        with:
+          name: Comedy-Harness-windows
+          path: |
+            dist/Comedy Harness-win32-x64.zip
+            dist/Comedy Harness Setup *.exe
+          retention-days: 3
 
   linux:
     runs-on: ubuntu-24.04
@@ -44,9 +53,18 @@ jobs:
       - run: npm run package:linux
       - name: Zip the app
         run: cd dist && zip -r "Comedy Harness-linux-x64.zip" "Comedy Harness-linux-x64"
+      - name: Build Linux installers
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        run: npm run installer:linux
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-        with: { name: Comedy-Harness-linux, path: "dist/Comedy Harness-linux-x64.zip", retention-days: 3 }
+        with:
+          name: Comedy-Harness-linux
+          path: |
+            dist/Comedy Harness-linux-x64.zip
+            dist/comedy-harness_*.deb
+            dist/comedy-harness-*-linux-*.tar.gz
+          retention-days: 3
 
   macos:
     # Intel image on purpose: the arm64 pool queues for a long time, and this one cross-builds both slices.
@@ -63,9 +81,17 @@ jobs:
         run: |
           ditto -c -k --sequesterRsrc --keepParent "dist/Comedy Harness-darwin-x64/Comedy Harness.app" "dist/Comedy Harness-darwin-x64.zip"
           ditto -c -k --sequesterRsrc --keepParent "dist/Comedy Harness-darwin-arm64/Comedy Harness.app" "dist/Comedy Harness-darwin-arm64.zip"
+      - name: Build macOS installers
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        run: npm run installer:mac
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-        with: { name: Comedy-Harness-macos, path: "dist/*.zip", retention-days: 3 }
+        with:
+          name: Comedy-Harness-macos
+          path: |
+            dist/*.zip
+            dist/*.dmg
+          retention-days: 3
 
   release:
     needs: [windows, linux, macos]
@@ -75,9 +101,18 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { path: setups, merge-multiple: true }
+      - name: Generate SHA256SUMS
+        run: |
+          rm -f setups/SHA256SUMS
+          (cd setups && find . -type f -printf '%P\n' | LC_ALL=C sort | while IFS= read -r f; do
+            printf '%s  %s\n' "$(sha256sum -- "$f" | cut -d' ' -f1)" "$(basename -- "$f")"
+          done) > SHA256SUMS.tmp
+          mv SHA256SUMS.tmp setups/SHA256SUMS
+          cat setups/SHA256SUMS
       - name: Check the setups are all there
         run: |
           test -n "$(find setups -type f -print -quit)"
+          test -s setups/SHA256SUMS
           find setups -type f -printf '%P (%s bytes)\n' | sort
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/v')
