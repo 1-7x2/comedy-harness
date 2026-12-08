@@ -306,3 +306,79 @@ test('Word ships 10 document styles across types with localized labels in all 10
     }
   }
 });
+
+test('PowerPoint tags stay translucent without overlapping KPI numbers, and all dark themes use consistent white ink', () => {
+  // 1. Every dark theme matches comedy_noir white-on-accent polarity across ramps, SWOT, columns, before/after, and gantt.
+  for (const [id, t] of Object.entries(THEMES)) {
+    assert.equal(t.onPrimary, 'FFFFFF', `${id} uses white onPrimary`);
+    const out = buildPptx({
+      title: `Consistency ${id}`,
+      theme: id,
+      slides: [
+        { layout: 'cycle', title: 'Cycle', stages: [{ title: 'A', desc: 'a' }, { title: 'B', desc: 'b' }, { title: 'C', desc: 'c' }, { title: 'D', desc: 'd' }, { title: 'E', desc: 'e' }] },
+        { layout: 'swot', title: 'SWOT', swot: { strengths: ['S1'], weaknesses: ['W1'], opportunities: ['O1'], threats: ['T1'] } },
+        { layout: 'two_column', title: 'Compare', left_title: 'Left', left_bullets: ['L1'], right_title: 'Right', right_bullets: ['R1'] },
+        { layout: 'before_after', title: 'Change', before: { title: 'Before', points: ['B1'] }, after: { title: 'After', points: ['A1'] } },
+        { layout: 'gantt', title: 'Plan', periods: ['Jan', 'Feb', 'Mar'], tasks: [{ name: 'T1', start: 'Jan', end: 'Feb', owner: 'Core' }, { name: 'T2', start: 'Feb', end: 'Mar', owner: 'Infra' }] },
+        { layout: 'steps', title: 'Steps', steps: [{ title: 'One' }, { title: 'Two' }, { title: 'Three' }, { title: 'Four' }, { title: 'Five' }] },
+      ],
+    });
+    const dir = unpack(out.buffer);
+    for (let i = 2; i <= 7; i++) {
+      const xml = read(dir, `ppt/slides/slide${i}.xml`);
+      assert.doesNotMatch(xml, /<a:rPr[^>]*><a:solidFill><a:srgbClr val="1A1A1A"/, `${id} slide ${i}: no black ink mixed into dark-theme fills`);
+    }
+  }
+
+  // 2. Dashboard KPI values never overlap their trend chips, and default chips have translucent backgrounds.
+  const dash = buildPptx({
+    title: 'Dashboard Overlap Check',
+    theme: 'midnight',
+    slides: [
+      {
+        layout: 'dashboard',
+        title: 'KPIs',
+        stats: [
+          { value: '$14.8M', label: 'ARR', trend: '+42%' },
+          { value: '124%', label: 'NRR', trend: '+8%' },
+          { value: '99.98%', label: 'Uptime', trend: '+0.03%' },
+          { value: '31 ms', label: 'Latency', trend: '-43%' },
+        ],
+        chart: { type: 'column', categories: ['Q1', 'Q2'], series: [{ name: 'ARR', values: [5, 8] }] },
+        insights: ['First insight'],
+      },
+      {
+        layout: 'stats',
+        variant: 'accent',
+        title: 'Stats With Trends',
+        stats: [
+          { value: '$14.8M', label: 'ARR', desc: 'Net new enterprise expansion', trend: '+42% YoY' },
+          { value: '99.98%', label: 'Uptime', desc: 'Across all 18 edge PoPs', trend: '+0.03%' },
+          { value: '31 ms', label: 'Latency', desc: 'Median global API response', trend: '-43%' },
+          { value: '124%', label: 'NRR', desc: 'Dollar retention rate', trend: '+8 pts' },
+        ],
+        bullets: ['Bottom note'],
+      },
+    ],
+  });
+  const dir = unpack(dash.buffer);
+  const dashXml = read(dir, 'ppt/slides/slide2.xml');
+  const shapes = [...dashXml.matchAll(/<p:sp>([\s\S]*?)<\/p:sp>/g)].map((m) => {
+    const off = m[1].match(/<a:off x="(\d+)" y="(\d+)"\/>/);
+    const ext = m[1].match(/<a:ext cx="(\d+)" cy="(\d+)"\/>/);
+    const texts = [...m[1].matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((t) => t[1]).join('');
+    return { x: Number(off?.[1] || 0), y: Number(off?.[2] || 0), w: Number(ext?.[1] || 0), h: Number(ext?.[2] || 0), text: texts, raw: m[1] };
+  });
+  for (const [val, trend] of [['$14.8M', '▲ 42%'], ['124%', '▲ 8%'], ['99.98%', '▲ 0.03%'], ['31 ms', '▼ 43%']]) {
+    const vBox = shapes.find((s) => s.text === val);
+    const tBox = shapes.find((s) => s.text === trend);
+    assert.ok(vBox && tBox, `found KPI "${val}" and trend "${trend}"`);
+    assert.ok(vBox.x + vBox.w <= tBox.x, `KPI "${val}" box (${vBox.x + vBox.w}) does not overlap trend "${trend}" (${tBox.x})`);
+  }
+  assert.match(dashXml, /prst="roundRect"[\s\S]*?<a:alpha val="18000"\/>/, 'trend chips use translucent background fill');
+
+  const statsXml = read(dir, 'ppt/slides/slide3.xml');
+  for (const trend of ['▲ 42% YoY', '▲ 0.03%', '▼ 43%', '▲ 8 pts']) {
+    assert.ok(statsXml.includes(trend), `stats slide renders trend chip "${trend}"`);
+  }
+});
