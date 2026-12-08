@@ -4825,6 +4825,36 @@ async function readBody(req, limit = 200 * 1024 * 1024) {
   return raw ? JSON.parse(raw) : {};
 }
 
+// The export routes' shared work: the same parameters from a GET query or a POST body. diagrams (POST only) is the
+// map of mermaid source -> SVG the page already drew, so the HTML page holds pictures instead of the mermaid bundle.
+// A single SVG over 2 MB is dropped and the whole set stops at about 10 MB: an export request cannot be unbounded.
+function cleanDiagrams(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = Object.create(null);
+  let total = 0;
+  for (const [key, svg] of Object.entries(raw)) {
+    if (typeof svg !== 'string' || !svg.trim() || !key) continue;
+    const bytes = Buffer.byteLength(svg, 'utf8');
+    if (bytes > 2 * 1024 * 1024) continue;
+    if (total + bytes > 10 * 1024 * 1024) break;
+    total += bytes;
+    out[key] = svg;
+  }
+  return Object.keys(out).length ? out : null;
+}
+async function exportResponse({ ids = [], format = 'json', sanitize = false, settings = false, diagrams = null }) {
+  const idList = (Array.isArray(ids) ? ids : String(ids || '').split(',')).map(String).filter(Boolean);
+  let sessions = await allSessions();
+  if (idList.length) sessions = sessions.filter((s) => idList.includes(s.id));
+  sessions = sessions.sort((a, b) => a.created - b.created);
+  const stamp = new Date().toISOString().slice(0, 10);
+  const base = idList.length === 1 ? `comedy-harness-chat-${stamp}` : `comedy-harness-export-${stamp}`;
+  if (format === 'html') return { body: exportHtml(sessions, { sanitize, diagrams }), headers: { 'content-type': 'text/html; charset=utf-8', 'content-disposition': `attachment; filename="${base}.html"` } };
+  if (format === 'md' || format === 'markdown') return { body: exportMarkdown(sessions, { sanitize }), headers: { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': `attachment; filename="${base}.md"` } };
+  const bundle = exportBundle(sessions, { withSettings: settings });
+  return { body: sanitize ? sanitizeSession(bundle) : bundle, headers: { 'content-disposition': `attachment; filename="${base}.json"` } };
+}
+
 // Blocks other websites from talking to this server (it can run commands!).
 function trusted(req) {
   const host = (req.headers.host || '').toLowerCase();
@@ -5881,21 +5911,32 @@ async function handleApi(req, res, url) {
     return send(res, 200, results.sort((a, b) => b.updated - a.updated).slice(0, 50));
   }
 
-  if (p === '/api/export' && m === 'GET') {
-    const ids = (url.searchParams.get('ids') || '').split(',').filter(Boolean);
-    let sessions = await allSessions();
-    if (ids.length) sessions = sessions.filter((s) => ids.includes(s.id));
-    sessions = sessions.sort((a, b) => a.created - b.created);
+  if (p === '/api/export' && (m === 'GET' || m === 'POST')) {
     // format: json (the importable bundle), html (one self-contained offline page) or markdown. sanitize=1 redacts
-    // secrets and personal paths in any of them (lib/sanitize.js) before the transcript leaves this PC.
-    const format = String(url.searchParams.get('format') || 'json').toLowerCase();
-    const sanitize = url.searchParams.get('sanitize') === '1';
-    const stamp = new Date().toISOString().slice(0, 10);
-    const base = ids.length === 1 ? `comedy-harness-chat-${stamp}` : `comedy-harness-export-${stamp}`;
-    if (format === 'html') return send(res, 200, exportHtml(sessions, { sanitize }), { 'content-type': 'text/html; charset=utf-8', 'content-disposition': `attachment; filename="${base}.html"` });
-    if (format === 'md' || format === 'markdown') return send(res, 200, exportMarkdown(sessions, { sanitize }), { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': `attachment; filename="${base}.md"` });
-    const bundle = exportBundle(sessions, { withSettings: url.searchParams.get('settings') === '1' });
-    return send(res, 200, sanitize ? sanitizeSession(bundle) : bundle, { 'content-disposition': `attachment; filename="${base}.json"` });
+    // secrets and personal paths in any of them (lib/sanitize.js) before the transcript leaves this PC. The page
+    // POSTs the diagrams it has drawn (a GET cannot carry them); the CLI and plain links use the GET.
+    let params;
+    if (m === 'GET') {
+      params = {
+        ids: (url.searchParams.get('ids') || '').split(',').filter(Boolean),
+        format: String(url.searchParams.get('format') || 'json').toLowerCase(),
+        sanitize: url.searchParams.get('sanitize') === '1',
+        settings: url.searchParams.get('settings') === '1',
+        diagrams: null,
+      };
+    } else {
+      let body;
+      try { body = await readBody(req, 24 * 1024 * 1024); } catch { return send(res, 413, { error: 'Request body too large' }); }
+      params = {
+        ids: body.ids,
+        format: String(body.format || 'json').toLowerCase(),
+        sanitize: body.sanitize === true || body.sanitize === '1',
+        settings: !!body.settings,
+        diagrams: cleanDiagrams(body.diagrams),
+      };
+    }
+    const r = await exportResponse(params);
+    return send(res, 200, r.body, r.headers);
   }
   if (p === '/api/import' && m === 'POST') {
     const body = await readBody(req);
