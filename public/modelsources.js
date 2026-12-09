@@ -3,7 +3,10 @@
 //                             (lib/localengines.js; GET /api/local-engines, POST /api/local-engines/load|unload)
 //   Sign in to a provider     the user's own OAuth app, device code or browser (lib/provideroauth.js)
 //   Prices & spending         the models.dev catalog and spend caps
+//   Check providers           one real turn per provider with a key (public/providercheck.js, roadmap Step 20)
 // ctx: { api, esc, T, toast, confirmDialog, openModal, closeModal, getSettings, putSettings, refreshSettings, reloadModels, back, providers }
+
+import { pickCheckModel, CHECK_LABELS } from '/providercheck.js';
 
 const ic = (n) => `<svg class="ic sm" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const ctxK = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1024)}k`);
@@ -186,6 +189,40 @@ export async function openPricesModal(ctx) {
       await ctx.putSettings({ modelsCatalogSync: el.querySelector('#pr-sync').checked, apiCompact400k: el.querySelector('#pr-compact').checked, spendCapChat: num('#pr-chat'), spendCapDaily: num('#pr-day'), spendWarnAt: Math.min(1, Math.max(0.1, num('#pr-warn') / 100 || 0.8)) });
       await ctx.reloadModels();
       closeModal(); ctx.back?.(); toast(T('Saved'));
+    };
+  });
+}
+
+// ---------------------------------------------------------------- check providers (roadmap Step 20)
+// One real two-step turn per provider with a key, through this page's own stream readers (ctx.checkProvider):
+// streaming, a tool call, usage, the answer from the tool's result, cached tokens, thinking and cost.
+export function openProviderCheckModal(ctx) {
+  const { esc, T, openModal, closeModal } = ctx;
+  const keys = ctx.getSettings().keys || {};
+  const list = (ctx.providers || []).filter((p) => keys[p.id] && !p.local);
+  const pick = (p) => pickCheckModel(p.id, p.models || []);
+  const row = (p) => `<div class="pc-item" data-pc="${esc(p.id)}"><div class="model-row"><div class="grow"><div class="mr-name notranslate">${esc(p.name)}</div></div>
+    <input class="pc-model notranslate" value="${esc(pick(p))}" aria-label="${esc(T('Model'))}" spellcheck="false"><span class="pc-state mr-info">${esc(T('Not checked yet'))}</span></div><div class="pc-rows" hidden></div></div>`;
+  openModal(`<h2>${esc(T('Check providers'))}</h2>
+    <div class="help">${esc(T('Sends one real two-step turn to each provider with a key, as a chat would: a tool call, then an answer from the tool’s result. It checks streaming, tool calls, usage, cached tokens and cost, and costs a few thousand tokens per provider.'))}</div>
+    ${list.length ? list.map(row).join('') : `<div class="help">${esc(T('No cloud provider has a key yet: add one in Settings → Models & keys.'))}</div>`}
+    <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Close'))}</button>${list.length ? `<button class="btn primary" data-x="run">${esc(T('Check'))}</button>` : ''}</div>`, (el) => {
+    el.querySelector('[data-x=close]').onclick = () => { closeModal(); ctx.back?.(); };
+    const run = el.querySelector('[data-x=run]');
+    if (!run) return;
+    run.onclick = async () => {
+      run.disabled = true;
+      for (const p of list) {
+        const box = el.querySelector(`[data-pc="${CSS.escape(p.id)}"]`);
+        if (!box) continue;
+        const st = box.querySelector('.pc-state'); const rows = box.querySelector('.pc-rows');
+        st.className = 'pc-state mr-info'; st.textContent = T('Checking…');
+        const r = await ctx.checkProvider(p.id, box.querySelector('.pc-model').value.trim() || pick(p));
+        st.className = `pc-state mr-info ${r.ok ? 'ok' : 'bad'}`; st.textContent = T(r.ok ? 'Passed' : 'Failed');
+        rows.hidden = false;
+        rows.innerHTML = r.rows.map((x) => `<div class="sub-line"><span class="pc-mark ${x.ok === null ? 'info' : x.ok ? 'ok' : 'bad'}">${x.ok === null ? '·' : x.ok ? '✓' : '✗'}</span><span class="pc-label">${esc(T(CHECK_LABELS[x.key] || x.key))}</span><span class="pc-detail${x.tpl === '{0}' ? ' notranslate' : ''}" title="${esc(T(x.tpl, ...x.args))}">${esc(T(x.tpl, ...x.args))}</span></div>`).join('');
+      }
+      run.disabled = false;
     };
   });
 }

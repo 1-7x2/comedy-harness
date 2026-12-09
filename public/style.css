@@ -2269,3 +2269,20 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 /* Skills in the Tasks tab: "In use" (pink-red) only while the job that loaded it runs; "Used" (green) afterwards. */
 .skill-row.inuse .skill-tag { color: var(--accent-2); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .skill-row.inuse .skill-ico { background: var(--accent-soft); color: var(--accent-2); }
+/* Settings → Models & keys → Check providers (public/providercheck.js, roadmap Step 20) */
+.pc-item { border-bottom: 1px solid var(--line); }
+.pc-item .model-row { border-bottom: 0; }
+.pc-model { width: 220px; flex: none; }
+.pc-state { flex: none; min-width: 84px; text-align: right; }
+.pc-state.ok, .pc-mark.ok { color: var(--ok); }
+.pc-state.bad, .pc-mark.bad { color: var(--bad); }
+.pc-rows { padding: 0 0 10px; }
+.pc-mark { width: 14px; flex: none; text-align: center; font-weight: 600; color: var(--muted); }
+.pc-label { flex: none; width: 200px; font-size: 13px; }
+.pc-detail { color: var(--muted); font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Settings → Permissions → Approve from your phone (lib/phone.js, roadmap Later 1). The QR code: 41 modules at 4 px. */
+.phone-pair { display: flex; gap: 16px; align-items: flex-start; margin: 6px 0 8px; }
+.phone-qr svg { display: block; width: 164px; height: 164px; border-radius: 6px; }
+.phone-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.phone-code { font-family: var(--mono); font-size: 22px; font-weight: 600; letter-spacing: 3px; color: var(--text); }
+.phone-devs { margin: 6px 0; }

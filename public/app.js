@@ -1,6 +1,8 @@
 // Comedy Harness — browser app.
 import { PROVIDERS, PROVIDER_MAP } from '/providers.js';
-import { openLocalEnginesModal, openProviderSignInModal, openPricesModal } from '/modelsources.js';
+import { RUNNER, runtimeBegin, runtimeBeat, runtimeEnd, runtimeStop, runtimeDetach, runtimeStatus, runtimeAdoptable, runtimeAdopt, inboxAdd, inboxTake, durableHeaders, runIdFor, replayStream, rememberChat, reloadedChat } from '/ui/turnhost.js';
+import { openLocalEnginesModal, openProviderSignInModal, openPricesModal, openProviderCheckModal } from '/modelsources.js';
+import { CHECK_TOOL, checkMessages, judgeCheck } from '/providercheck.js';
 import { openStorageModal, openWebhooksModal, openTrustModal } from '/settingsmore.js';
 import { parseShellEscape, shellContextNote } from '/shellescape.js';
 import { buildHandoffDraft } from '/handoff.js';
@@ -626,6 +628,9 @@ async function init() {
   // A window opened for one chat (desktop: Open in new window) shows that chat.
   const startChat = new URLSearchParams(location.search).get('chat');
   if (startChat && /^[\w-]{1,80}$/.test(startChat)) openSession(startChat).catch(() => {});
+  else { const back = reloadedChat(); if (back && state.sessions.some((x) => x.id === back)) openSession(back).catch(() => {}); } // reloaded: the chat it was on
+  // Turns another window left running on the server (or this one, before a reload): picked up and driven from here.
+  adoptTurns(); setInterval(adoptTurns, 8000);
   setupDesktopPage();
   // Ollama not up yet: the server starts it with the app (ensureOllama); its models show as soon as it answers.
   if (!state.models.ollamaOk) {
@@ -1074,7 +1079,7 @@ const effortOf = () => { const e = state.current?.think || state.settings.think 
 const canThink = (m) => hasCap(m, 'thinking') && !m.noEffort && m.provider !== 'deepseek';
 // The chat's effort for a cloud request ('on' = Auto; helpers and automations use their chat's).
 const effortFor = (s) => {
-  if (!s?.id) return 'on'; // titles, summaries and other short jobs with no chat: the provider's default
+  if (!s?.id) return EFFORTS.some(([k]) => k === s?.think) ? s.think : 'on'; // titles, summaries and other short jobs with no chat: the provider's default (the provider check: the user's setting)
   const chat = s.subagent ? chatOf(s.id) : s;
   const routedEffort = !chat?.think && !s.think ? state.running.get(chat?.id || s.id)?.routed?.effort : '';
   const e = chat?.think || s.think || routedEffort || state.settings.think || 'on';
@@ -1828,32 +1833,41 @@ function newChat(over = {}) {
   closeSidebarMobile();
   preloadModel();
 }
+// A chat as it came from disk, made ready to draw and to run (openSession, and turns picked up from the server).
+function prepareChat(s) {
+  // Lists that came back as something else (a hand-edited or imported chat file) would stop the chat from being
+  // drawn, and the chat open before it would stay on screen under this one's title.
+  if (!Array.isArray(s.messages)) s.messages = [];
+  fromTree(s); // a chat with branches (the CLI's /tree): the one shown
+  for (const m of s.messages) {
+    delete m.streaming; delete m.checking; delete m.review; // (old answer-check results)
+    if (m.attachments != null && !Array.isArray(m.attachments)) m.attachments = typeof m.attachments === 'object' && m.attachments.kind ? [m.attachments] : [];
+    if (m.toolCalls != null && !Array.isArray(m.toolCalls)) m.toolCalls = [];
+  }
+  for (const k of ['todos', 'artifacts', 'fileChanges', 'subagentLogs', 'allowedTools']) if (!Array.isArray(s[k])) s[k] = [];
+  s.mode ||= 'agent'; s.checkoutMode ||= 'local';
+  // A chat that picked No project before it meant "no folder" worked in Documents\Comedy Harness: now it has none.
+  if (s.noProject && !s.noFolder && state.info.noProjectDir && normWs(s.workspace) === normWs(state.info.noProjectDir)) { s.noFolder = true; s.workspace = ''; }
+  settleStale(s);
+  return s;
+}
 async function openSession(id) {
   clearGhost();
   let s = state.loaded.get(id);
   if (!s) {
     try { s = await api(`/api/sessions/${encodeURIComponent(id)}`); }
     catch (e) { toast(`Couldn’t open chat: ${e.message}`, true); return; }
-    // Lists that came back as something else (a hand-edited or imported chat file) would stop the chat from being
-    // drawn, and the chat open before it would stay on screen under this one's title.
-    if (!Array.isArray(s.messages)) s.messages = [];
-    fromTree(s); // a chat with branches (the CLI's /tree): the one shown
-    for (const m of s.messages) {
-      delete m.streaming; delete m.checking; delete m.review; // (old answer-check results)
-      if (m.attachments != null && !Array.isArray(m.attachments)) m.attachments = typeof m.attachments === 'object' && m.attachments.kind ? [m.attachments] : [];
-      if (m.toolCalls != null && !Array.isArray(m.toolCalls)) m.toolCalls = [];
-    }
-    for (const k of ['todos', 'artifacts', 'fileChanges', 'subagentLogs', 'allowedTools']) if (!Array.isArray(s[k])) s[k] = [];
-    s.mode ||= 'agent'; s.checkoutMode ||= 'local';
+    if (state.loaded.has(id)) s = state.loaded.get(id); // (loaded meanwhile: a turn picked up from the server)
+    else prepareChat(s);
     // Saved while a turn was running (turnState, set by runTurn): the app closed or crashed in the middle of it. The
     // chat says so at its end, once, instead of looking finished.
-    if (s.turnState === 'running' && !state.running.has(id)) {
+    // (Unless the server still holds the turn: another window drives it, or it waits there to be picked up.)
+    const held = s.turnState === 'running' && !state.running.has(id) ? await runtimeStatus(id) : null;
+    if (held && ['running', 'detached', 'stopping'].includes(held.state)) { if (held.runner !== RUNNER) setTimeout(adoptTurns, 0); }
+    else if (s.turnState === 'running' && !state.running.has(id)) {
       s.turnState = 'interrupted';
       if (s.messages.at(-1)?.kind !== 'interrupted') s.messages.push({ id: uid(), role: 'event', kind: 'interrupted', content: 'This reply stopped when Comedy Harness closed. Send “continue” to let it go on.', ts: Date.now() });
     }
-    // A chat that picked No project before it meant "no folder" worked in Documents\Comedy Harness: now it has none.
-    if (s.noProject && !s.noFolder && state.info.noProjectDir && normWs(s.workspace) === normWs(state.info.noProjectDir)) { s.noFolder = true; s.workspace = ''; }
-    settleStale(s);
     state.loaded.set(id, s);
   }
   const switching = state.current?.id !== s.id;
@@ -2108,7 +2122,7 @@ function queueAction(act, i) {
     autosize(); updateComposer(); input.focus();
   } else if (act === 'send') {
     const run = state.running.get(s.id);
-    if (run) { (run.steer ||= []).push({ kind: 'steer', text }); toast('Steering: the AI reads it at its next step.'); updateComposer(); }
+    if (run) { (run.steer ||= []).push({ kind: 'steer', text }); if (run.durable) inboxAdd(s.id, { kind: 'steer', text }); toast('Steering: the AI reads it at its next step.'); updateComposer(); }
     else setTimeout(() => sendQueued(s, text), 0);
   }
   queueChanged(s.id);
@@ -2161,6 +2175,8 @@ function flushSaves() {
 window.__flushSaves = flushSaves; // the desktop shell calls this before the window closes
 addEventListener('pagehide', () => {
   flushSaves();
+  runtimeDetach(); // this window's turns go on on the server; the next window (or this one, reloaded) picks them up
+  rememberChat(state.current?.id || '');
   // The replies this window was writing stop with it (the agent runs in the page): off the running list now, so no
   // other window shows them as "Running in another window" for the next 90 seconds (lib/runningjobs.js).
   for (const id of state.running.keys()) fetch('/api/running', { method: 'POST', keepalive: true, headers: { 'x-comedy': '1', 'content-type': 'application/json' }, body: JSON.stringify({ id, end: true }) }).catch(() => {});
@@ -4571,7 +4587,7 @@ const TOOL_HINTS = {
   schedule_task: 'recurring automation', web_interact: 'click and fill web pages', search_chats: 'earlier chats', read_chat_notes: 'notes other chats kept (goal, decisions, state)', remember: 'save a memory',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', detect_palette: 'colors in an image', read_image_text: 'text in an image', look_at_image: 'see an image: built-in vision', view_chat_image: 'see a picture from earlier in this chat again (Image 3, Shot 2)', pick_color: 'exact colors in an image (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared',
   inspect_frame: 'one frame of an attached video at full size, or a region of it', scrub_clip: 'a short stretch of an attached video, up to 30 frames a second', diff_frames: 'what changed between two frames of an attached video',
-  computer: "use the user's Windows computer: screenshot, click, type, keys, windows; zoom and measure to check UI", create_image: 'make a picture, logo or app icon (.ico) from SVG or HTML', create_sound: 'make a sound effect, alarm or song as .wav, or a sound module for an app', create_video: 'make an animation or video (mp4, webm, gif) with a soundtrack', create_3d: 'make 3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
+  computer: "use the user's computer (Windows, macOS, Linux): screenshot, click, type, keys, windows; zoom and measure to check UI", create_image: 'make a picture, logo or app icon (.ico) from SVG or HTML', create_sound: 'make a sound effect, alarm or song as .wav, or a sound module for an app', create_video: 'make an animation or video (mp4, webm, gif) with a soundtrack', create_3d: 'make 3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
   create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', manage_mcp: 'add or connect MCP servers', user_browser: "the user's own signed-in browser (tabs, read, click, type)", run_e2e: 'end-to-end tests of a web app (plain-language specs)', lsp: 'errors, definitions, references, renames', repo_map: 'outline of an unfamiliar project: main files and what each defines', run_code: 'many steps in one go (JavaScript), workflows', screen_capture: 'see the screen (asks first)',
   github_prs: 'GitHub PRs (list, get, create, merge, auto-merge, review, inline comments, resolve)', github_issues: 'GitHub issues (list, get, create, update, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch PR checks/reviews with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
   manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts, add_dir',
@@ -5752,11 +5768,12 @@ async function postStream(url, body, signal, extraHeaders = {}) {
 }
 
 // ---- cloud providers. Three wire formats cover every provider in providers.js (OpenAI, Anthropic, Responses).
-async function streamCloud(s, m, model, messages, tools, signal) {
+// replay: the id of a reply the server kept (an adopted turn): read again instead of asked for.
+async function streamCloud(s, m, model, messages, tools, signal, replay = '') {
   const wire = PROVIDER_MAP[model.provider]?.wire || 'openai';
-  if (wire === 'anthropic') await streamAnthropic(s, m, model, messages, tools, signal);
-  else if (wire === 'responses') await streamResponses(s, m, model, messages, tools, signal);
-  else await streamOpenAI(s, m, model, messages, tools, signal);
+  if (wire === 'anthropic') await streamAnthropic(s, m, model, messages, tools, signal, replay);
+  else if (wire === 'responses') await streamResponses(s, m, model, messages, tools, signal, replay);
+  else await streamOpenAI(s, m, model, messages, tools, signal, replay);
   noteUsage(s, m, model);
 }
 // A reply's tokens added to its chat (a helper's count for the chat that sent it) and to the running turn. Titles
@@ -5770,7 +5787,19 @@ function noteUsage(s, m, model) {
   if (run) run.usage = addUsage(run.usage, m.usage);
   hooks.emit('usage', { chat, usage: m.usage, total: chat.usage, model: { provider: model.provider, name: model.name } });
 }
-const cloudPost = (model, path, payload, signal) => postStream('/api/llm/cloud', { provider: model.provider, path, payload }, signal, state.current?.id ? telemetryHeaders(state.current) : {});
+// A tool call the provider sent without an id gets one from its reply and its place in it: the same every time the
+// reply is read, so a turn picked up from the server (which reads it again) finds the run it already started.
+const callIdFor = (m, n) => `${m.id}.c${n}`;
+const cloudPost = (model, path, payload, signal, extra = {}) => postStream('/api/llm/cloud', { provider: model.provider, path, payload }, signal, { ...(state.current?.id ? telemetryHeaders(state.current) : {}), ...extra });
+// A turn's model request whose reply the server keeps (public/ui/turnhost.js): its chat, message and stream id.
+function durableFor(s, m) {
+  const run = s?.id && !s.subagent && !m?.detached ? state.running.get(s.id) : null;
+  if (!run?.durable) return {};
+  const d = durableHeaders(s.id, m);
+  if (!d.id) return {};
+  run.streamId = d.id;
+  return { ...telemetryHeaders(s), ...d.headers };
+}
 
 // The tools as they go on the wire: schemas compacted for the model (public/schema.js: tiny for local models, lean
 // for cloud ones). Everything else (call repair, find_tool, the prompt's catalog) keeps the full definitions.
@@ -5785,22 +5814,22 @@ async function* sseData(res) {
 }
 
 // OpenAI Chat Completions: DeepSeek, OpenAI, Gemini, Groq, OpenRouter, Mistral, xAI and most others.
-async function streamOpenAI(s, m, model, messages, tools, signal) {
+async function streamOpenAI(s, m, model, messages, tools, signal, replay = '') {
   const payload = { model: model.name, messages, stream: true };
   if (!model.noUsage) payload.stream_options = { include_usage: true };
   if (tools.length) payload.tools = wireTools(tools, model);
   stabilizePayload('openai', payload);
   const post = async (p) => {
-    try { return await cloudPost(model, '/chat/completions', p, signal); }
+    try { return await cloudPost(model, '/chat/completions', p, signal, durableFor(s, m)); }
     catch (e) {
       // A few endpoints reject stream_options; retry once without it. (An error about the effort setting goes to
       // withEffort instead.)
       if (!p.stream_options || /reasoning|thinking|effort/i.test(e.message) || !/stream_options|include_usage|extra (inputs|fields)|unrecognized|unknown (field|param)|not permitted/i.test(e.message)) throw e;
       delete p.stream_options; model.noUsage = true;
-      return cloudPost(model, '/chat/completions', p, signal);
+      return cloudPost(model, '/chat/completions', p, signal, durableFor(s, m));
     }
   };
-  const res = await withEffort(model, payload, effortParams('openai', model, effortFor(s)), post);
+  const res = replay ? await replayStream(replay, signal) : await withEffort(model, payload, effortParams('openai', model, effortFor(s)), post);
   const calls = [];
   for await (const j of sseData(res)) {
     if (j.error) throw new Error(j.error.message || (typeof j.error === 'string' ? j.error : 'API error'));
@@ -5811,7 +5840,7 @@ async function streamOpenAI(s, m, model, messages, tools, signal) {
     if (typeof d.content === 'string') m.content += d.content;
     for (const tc of d.tool_calls || []) {
       let c = Number.isInteger(tc.index) ? calls[tc.index] : (tc.id ? calls.find((x) => x?.id === tc.id) : calls.at(-1));
-      if (!c) { c = { id: tc.id || uid(), name: '', argsText: '' }; if (Number.isInteger(tc.index)) calls[tc.index] = c; else calls.push(c); }
+      if (!c) { c = { id: tc.id || callIdFor(m, Number.isInteger(tc.index) ? tc.index : calls.length), name: '', argsText: '' }; if (Number.isInteger(tc.index)) calls[tc.index] = c; else calls.push(c); }
       if (tc.id) c.id = tc.id;
       if (tc.function?.name) c.name += tc.function.name;
       if (tc.function?.arguments) c.argsText += typeof tc.function.arguments === 'string' ? tc.function.arguments : JSON.stringify(tc.function.arguments);
@@ -5825,7 +5854,7 @@ async function streamOpenAI(s, m, model, messages, tools, signal) {
 // Anthropic Messages API: Anthropic and MiniMax. Converts the Chat Completions history built above (public/wire.js,
 // shared with the CLI). Effort Low/Medium/High turns thinking on with a budget; its thinking blocks are kept on the
 // reply (thinkingBlocks) and sent back with it, which the API needs when that reply called tools.
-async function streamAnthropic(s, m, model, messages, tools, signal) {
+async function streamAnthropic(s, m, model, messages, tools, signal, replay = '') {
   const { system, messages: msgs } = toAnthropic(messages);
   const payload = { model: model.name, max_tokens: model.maxOut || 16384, stream: true, messages: msgs };
   if (system) payload.system = system;
@@ -5833,14 +5862,14 @@ async function streamAnthropic(s, m, model, messages, tools, signal) {
   stabilizePayload('anthropic', payload);
   const post = async (p) => {
     fitThinking(p);
-    try { return await cloudPost(model, '/v1/messages', p, signal); }
+    try { return await cloudPost(model, '/v1/messages', p, signal, durableFor(s, m)); }
     catch (e) {
       if (!/max_tokens/i.test(e.message) || p.max_tokens <= 4096 || p.thinking) throw e;
       p.max_tokens = model.maxOut = 4096; // older models allow fewer output tokens
-      return cloudPost(model, '/v1/messages', p, signal);
+      return cloudPost(model, '/v1/messages', p, signal, durableFor(s, m));
     }
   };
-  const res = await withEffort(model, payload, effortParams('anthropic', model, effortFor(s)), post);
+  const res = replay ? await replayStream(replay, signal) : await withEffort(model, payload, effortParams('anthropic', model, effortFor(s)), post);
   const blocks = []; let raw = {};
   for await (const j of sseData(res)) {
     if (j.type === 'error') throw new Error(j.error?.message || 'API error');
@@ -5859,21 +5888,21 @@ async function streamAnthropic(s, m, model, messages, tools, signal) {
     m.usage = usageFrom('anthropic', raw);
     scheduleUpdate(s, m);
   }
-  m.toolCalls = blocks.filter((b) => b?.type === 'tool_use').map((b) => ({ id: b.id || uid(), name: b.name, args: parseArgs(b.json) }));
+  m.toolCalls = blocks.filter((b) => b?.type === 'tool_use').map((b, i) => ({ id: b.id || callIdFor(m, i), name: b.name, args: parseArgs(b.json) }));
   const thought = blocks.filter((b) => b?.type === 'thinking' && b.signature).map((b) => ({ type: 'thinking', thinking: b.thinking, signature: b.signature }))
     .concat(blocks.filter((b) => b?.type === 'redacted_thinking' && b.data).map((b) => ({ type: 'redacted_thinking', data: b.data })));
   if (thought.length) m.thinkingBlocks = thought;
 }
 
 // OpenAI Responses API: Meta (Llama API).
-async function streamResponses(s, m, model, messages, tools, signal) {
+async function streamResponses(s, m, model, messages, tools, signal, replay = '') {
   const { instructions, input } = toResponses(messages);
   const payload = { model: model.name, input, stream: true };
   if (instructions) payload.instructions = instructions;
   if (tools.length) payload.tools = wireTools(tools, model).map((t) => ({ type: 'function', name: t.function.name, description: t.function.description, parameters: t.function.parameters }));
   stabilizePayload('responses', payload);
-  const post = (p) => cloudPost(model, '/responses', p, signal);
-  const res = await withEffort(model, payload, effortParams('responses', model, effortFor(s)), post);
+  const post = (p) => cloudPost(model, '/responses', p, signal, durableFor(s, m));
+  const res = replay ? await replayStream(replay, signal) : await withEffort(model, payload, effortParams('responses', model, effortFor(s)), post);
   const calls = new Map();
   for await (const j of sseData(res)) {
     switch (j.type) {
@@ -5894,12 +5923,12 @@ async function streamResponses(s, m, model, messages, tools, signal) {
     }
     scheduleUpdate(s, m);
   }
-  m.toolCalls = [...calls.values()].filter((c) => c.name).map((c) => ({ id: c.id || uid(), name: c.name, args: parseArgs(c.args) }));
+  m.toolCalls = [...calls.values()].filter((c) => c.name).map((c, i) => ({ id: c.id || callIdFor(m, i), name: c.name, args: parseArgs(c.args) }));
 }
 
 const lastUserMsg = (s) => [...(s?.messages || [])].reverse().find((x) => x.role === 'user');
 const quickText = (s) => stripToneTags(userWords(lastUserMsg(s))).replace(/\s+/g, ' ').trim();
-async function streamOllama(s, m, model, messages, tools, signal) {
+async function streamOllama(s, m, model, messages, tools, signal, replay = '') {
   const wire = tools.length ? wireTools(tools, model) : [];
   const loadedBefore = preloading.has(model.name) ? 0 : (ollamaLoaded.get(model.name) || 0); // (refreshed at the turn's start)
   const payload = { model: model.name, messages, stream: true, options: { num_ctx: ollamaCtx(s, model, messages, wire) }, keep_alive: OLLAMA_KEEP };
@@ -5923,11 +5952,14 @@ async function streamOllama(s, m, model, messages, tools, signal) {
   }
   let res;
   const telHeaders = s?.id ? telemetryHeaders(s) : {};
-  try { res = await postStream('/api/llm/ollama', { path: '/api/chat', payload }, signal, telHeaders); }
-  catch (e) {
-    if (!payload.logprobs || !/logprobs/i.test(e.message)) throw e;
-    model.noLogprobs = true; delete payload.logprobs; // retry without the confidence estimate
-    res = await postStream('/api/llm/ollama', { path: '/api/chat', payload }, signal, telHeaders);
+  if (replay) res = await replayStream(replay, signal); // a kept reply, read again (an adopted turn)
+  else {
+    try { res = await postStream('/api/llm/ollama', { path: '/api/chat', payload }, signal, { ...telHeaders, ...durableFor(s, m) }); }
+    catch (e) {
+      if (!payload.logprobs || !/logprobs/i.test(e.message)) throw e;
+      model.noLogprobs = true; delete payload.logprobs; // retry without the confidence estimate
+      res = await postStream('/api/llm/ollama', { path: '/api/chat', payload }, signal, { ...telHeaders, ...durableFor(s, m) });
+    }
   }
   for await (const line of readLines(res)) {
     let j; try { j = JSON.parse(line); } catch { continue; }
@@ -5940,7 +5972,7 @@ async function streamOllama(s, m, model, messages, tools, signal) {
     for (const tc of msg.tool_calls || []) {
       let args = tc.function?.arguments || {};
       if (typeof args === 'string') { const v = parseLooseJson(args); args = v && typeof v === 'object' && !Array.isArray(v) ? v : { _raw: args }; }
-      m.toolCalls.push({ id: tc.id || uid(), name: tc.function?.name || 'unknown', args });
+      m.toolCalls.push({ id: tc.id || callIdFor(m, m.toolCalls.length), name: tc.function?.name || 'unknown', args });
     }
     if (j.done) {
       m.usage = usageFrom('ollama', j); // with the time taken and tokens per second
@@ -5958,7 +5990,8 @@ async function streamOllama(s, m, model, messages, tools, signal) {
 // Tool calls written as text ({"name": ..., "arguments": ...}, or a bare "find_guide good-ui") become real calls
 // (rescueTextCalls in toolrepair.js, shared with the CLI). Other harnesses' names count too.
 function rescueTextToolCalls(m, tools) {
-  const r = rescueTextCalls(m.content, tools.map((t) => t.function), (tools.later || []).map((t) => t.function), uid);
+  let k = m.toolCalls.length;
+  const r = rescueTextCalls(m.content, tools.map((t) => t.function), (tools.later || []).map((t) => t.function), () => callIdFor(m, k++));
   if (!r) return;
   m.toolCalls.push(...r.calls);
   m.content = r.text;
@@ -6029,12 +6062,15 @@ async function spendCapHit(s, model) {
   }
   return false;
 }
-async function runTurn(s) {
+// opts.resume: a turn this window adopted from the server runtime (adoptTurns): the reply that was coming in is read
+// again from the server and the turn goes on from there, without the look-ups and notes the first window already did.
+async function runTurn(s, opts = {}) {
   if (s.mode && !MODES[s.mode]) await loadCustomModes(s.noFolder ? '' : s.workspace); // a custom mode: its tools and instructions
-  let model = modelInfo(s.model) || activeModel(); // (a fallback model can take over below)
+  const resume = opts.resume || null;
+  let model = (resume?.message?.model && modelInfo(resume.message.model)) || modelInfo(s.model) || activeModel(); // (resumed: the model that wrote the reply; a fallback model can take over below)
   if (!model) { toast('No model available. Add an API key in Settings or start Ollama.', true); return; }
   const selectedRef = { provider: model.provider, name: model.name };
-  s.model = selectedRef;
+  if (!resume) s.model = selectedRef;
   const run = { ac: new AbortController(), pending: new Map(), overflowRetries: 0, telStart: Date.now(), telTurn: s.subagent ? '' : turnFor(s).id || '' };
   if (isVirtualModel(model)) {
     const turnRouter = createTurnRouter();
@@ -6057,16 +6093,25 @@ async function runTurn(s) {
   }
   state.running.set(s.id, run);
   turnUsed.set(s, new Set());
+  // The server runtime (public/ui/turnhost.js, roadmap Step 19): this window drives the turn and the server keeps what
+  // it has in flight, so a reload or a crash of the window does not end it. Another window already driving this chat
+  // keeps it.
+  if (!s.subagent) {
+    const lease = resume ? { ok: true } : await runtimeBegin({ sessionId: s.id, turnId: run.telTurn || '', model: { provider: model.provider, name: model.name }, mode: s.mode || '', workspace: s.workspace || '' });
+    if (lease?.conflict) { state.running.delete(s.id); turnUsed.delete(s); toast(T('This chat is running in another window.'), true); updateComposer(); renderSidebar(); return; }
+    run.durable = !!lease?.ok;
+  }
   if (!s.subagent && ['agent', 'goal', 'boost'].includes(s.mode)) run.hb = newHeartbeat(); // "say what you are doing" (public/turnend.js)
   beatRunning(s, run, model); // on the running list from the start (the steps keep it fresh): lib/runningjobs.js
   if (!s.subagent) {
     s.turnState = 'running'; // saved with the chat: one the app closed on mid-turn says so when opened again (openSession)
     const waiting = state.injected?.get(s.id); // /inject while nothing ran: read at this turn's first step
     if (waiting?.length) { state.injected.delete(s.id); run.steer = [...waiting]; }
+    if (resume?.steer?.length) run.steer = [...(run.steer || []), ...resume.steer]; // sent while the turn worked in the window before
     // The whole folder at the turn's start (lib/snapshots.js), so /rewind also undoes what commands change. In parallel
     // with the instructions and the notes; awaited before anything in the turn can change a file.
     run.snapTurn = [...s.messages].reverse().find((x) => x.role === 'user')?.id || '';
-    run.snapStart = s.workspace && run.snapTurn ? api('/api/snapshots/turn', { method: 'POST', body: JSON.stringify({ sessionId: s.id, ws: s.workspace, turn: run.snapTurn, phase: 'start' }) }).catch(() => null) : null;
+    run.snapStart = !resume && s.workspace && run.snapTurn ? api('/api/snapshots/turn', { method: 'POST', body: JSON.stringify({ sessionId: s.id, ws: s.workspace, turn: run.snapTurn, phase: 'start' }) }).catch(() => null) : null;
   }
   updateComposer(); renderSidebar();
   const instr = await loadInstructions(s);
@@ -6076,7 +6121,14 @@ async function runTurn(s) {
   if (model.provider === 'ollama' && state.models.limitsReady) await Promise.race([state.models.limitsReady, new Promise((r) => setTimeout(r, 3000))]);
   if (model.provider === 'ollama') await refreshOllamaLoaded(); // what is loaded now, so a request that fits reuses it (ollamaCtx)
   let current = null;
-  const autosave = setInterval(() => saveNow(s), 2000); // a crash mid-reply loses at most ~2 seconds
+  // A crash mid-reply loses at most ~2 seconds. Every other tick, the beat that keeps this window's lease on the turn:
+  // lost = another window adopted it (this one lets go); stopping = Stop was pressed in another window.
+  let beats = 0;
+  const autosave = setInterval(() => {
+    if (run.lost) return;
+    saveNow(s);
+    if (run.durable && ++beats % 2 === 0) runtimeBeat({ sessionId: s.id, step: run.step || 0, messageId: run.active || '', streamId: run.streamId || '' }).then((r) => { if (r?.lost) { run.lost = true; run.ac.abort(); } else if (r?.stopping && !run.ac.signal.aborted) run.ac.abort(); });
+  }, 2000);
   hooks.emit('turn:start', { chat: s, model: { provider: model.provider, name: model.name } });
   try {
     if (run.snapStart) await run.snapStart;
@@ -6085,8 +6137,8 @@ async function runTurn(s) {
     const wake = !!lastUserMsg(s)?.wake; // the turn Comedy Harness started by itself after the chats it started finished
     run.joke = wake ? null : hiddenTurn(s);
     const quiet = !!run.joke?.quiet;
-    const plain = quiet || wake; // (the started chats' answers are not the user's request: no links, lookups or files from them)
-    const openedLinks = wake ? false : await autoOpenLinks(s, run);
+    const plain = quiet || wake || !!resume; // (the started chats' answers are not the user's request: no links, lookups or files from them; resumed: the first window did them)
+    const openedLinks = wake || resume ? false : await autoOpenLinks(s, run);
     if (!s.subagent) sayLangs.set(s.id, await sayLangFor(quickText(s))); // the harness's own replies follow the user's language
     const quick = plain ? false : await autoStudioQuick(s, model, run); // dice, coin, exact math, palettes, text in images
     if (!openedLinks && !quick && !plain) await autoSearch(s, model, run);
@@ -6103,12 +6155,13 @@ async function runTurn(s) {
       if (want.length) activateTools(s, want);
     }
     // Skills the message is about: a named one is loaded now, a matching one is pointed to (autoGuides).
-    if (!run.final && !quiet && !run.light && s.mode !== 'chat' && hasCap(model, 'tools')) await autoGuides(s, run);
-    if (!run.final && !quiet && s.mode !== 'chat' && hasCap(model, 'tools')) await autoCraftGuide(s, run); // a picture or a video: how to make it look good
+    if (!run.final && !quiet && !resume && !run.light && s.mode !== 'chat' && hasCap(model, 'tools')) await autoGuides(s, run);
+    if (!run.final && !quiet && !resume && s.mode !== 'chat' && hasCap(model, 'tools')) await autoCraftGuide(s, run); // a picture or a video: how to make it look good
     if (run.skillModel && hasCap(run.skillModel, 'tools')) model = run.skillModel; // a guide the user named asks for its own model
     // run.final: the harness already answered (a roll, a sum, a built file, a question back to the user); no model pass needed.
     for (let step = 0; step < 50 && !run.final; step++) {
       if (run.ac.signal.aborted) break;
+      run.step = step;
       if (!s.subagent && await spendCapHit(s, model)) break; // a spend cap reached pauses the chat before the next model call
       // What the user sent while it worked goes in first, so the tools it offers (hand_off_task) are in this step's list.
       if (run.steer?.length && !s.subagent) deliverSteer(s, run.steer.splice(0, run.steer.length)); // /steer, /inject, Ctrl+Enter while it worked
@@ -6127,13 +6180,25 @@ async function runTurn(s) {
       // The heartbeat (public/turnend.js): two minutes or 15 tool calls without a word to the user, and the model is
       // asked for one short status line (shown in the chat; the job goes on in the same reply).
       if (run.hb && step > 0 && !quiet && heartbeatDue(run.hb)) { harnessNudge(s, HEARTBEAT_NOTE); heartbeatAsked(run.hb); run.hbAsked = true; }
+      // Resumed (adopted from the server runtime): the reply that was coming in, and the tool results after it, are
+      // set aside while the request is built, as it was built when first sent; the reply is then read again.
+      const resumeMsg = step === 0 && resume?.message && s.messages.includes(resume.message) ? resume.message : null;
+      const resumeTail = resumeMsg ? s.messages.splice(s.messages.indexOf(resumeMsg)) : [];
       let messages = buildMessages(s, model, systemPrompt(s, model, tools, instr, later));
       // Rolling compaction: a request that would pass 80% of the window folds the oldest part first (public/context.js).
-      if (!quiet && await autoCompact(s, model, run, messages, tools)) messages = buildMessages(s, model, systemPrompt(s, model, tools, instr, later));
+      if (!quiet && !resumeMsg && await autoCompact(s, model, run, messages, tools)) messages = buildMessages(s, model, systemPrompt(s, model, tools, instr, later));
       const prevMsg = current;
       const physModelRef = { provider: model.provider, name: model.name, ...(run.routed ? { routedFrom: run.routed.virtual } : {}) };
-      current = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [], model: physModelRef, ts: Date.now(), streaming: true };
-      s.messages.push(current);
+      if (resumeMsg) {
+        current = resumeMsg;
+        Object.assign(current, { content: '', reasoning: '', toolCalls: [], streaming: true });
+        for (const k of ['usage', 'stopReason', 'error', 'stopped', 'confidence', 'thinkingBlocks', 'loadingModel']) delete current[k];
+        s.messages.push(...resumeTail);
+      } else {
+        current = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [], model: physModelRef, ts: Date.now(), streaming: true };
+        s.messages.push(current);
+        if (run.durable) saveNow(s); // what this request is built from is on disk before the reply starts (for a window that picks it up)
+      }
       run.active = current.id;
       if (prevMsg) scheduleUpdate(s, prevMsg);
       if (state.current?.id === s.id) { if (!document.getElementById(`m-${current.id}`)) appendMessageEl(s, current); }
@@ -6141,13 +6206,16 @@ async function runTurn(s) {
       // one automatic compaction and retries; any other failure before the reply started tries the next fallback model.
       let stepOverflowRetried = false;
       let netBase = null; let netCut = -1; // a reply the network cut off goes on from where it stopped (public/netretry.js)
+      let replay = resumeMsg ? resume.streamId || '' : ''; // the kept reply, read again (the first try only)
       for (let tries = 0, waited = 0; ; tries++) {
         try {
-          if (model.provider === 'ollama') await streamOllama(s, current, model, messages, tools, run.ac.signal);
-          else await streamCloud(s, current, model, messages, tools, run.ac.signal);
+          if (model.provider === 'ollama') await streamOllama(s, current, model, messages, tools, run.ac.signal, replay);
+          else await streamCloud(s, current, model, messages, tools, run.ac.signal, replay);
+          replay = '';
           if (netCut >= 0) { current.content = joinResumed(current.content.slice(0, netCut), current.content.slice(netCut)); messages = netBase; }
           break;
         } catch (e) {
+          replay = '';
           if (run.ac.signal.aborted || e.name === 'AbortError') throw e;
           // Wi-Fi gone, a VPN reconnecting, a reset: up to 10 minutes on their own budget, the wait ending once the
           // computer is online again. No tool call of this step has run yet, so going on from the words already
@@ -6386,6 +6454,7 @@ async function runTurn(s) {
       };
       for (let i = 0; i < calls.length; i++) {
         if (run.ac.signal.aborted) break;
+        if (current === resume?.message && s.messages.some((x) => x.role === 'tool' && x.toolCallId === calls[i].id)) continue; // (answered before the window reloaded)
         const target = WRITES_PATH.has(calls[i].name) && calls[i].args?.path ? normPath(calls[i].args.path) : '';
         const skip = skipAll || (target && failedPaths.has(target) ? `Not run: the change to ${calls[i].args.path} just before this one, in the same reply, failed, so this one was written for a file that is not what you expected. Read ${calls[i].args.path} again, then make the changes again.` : '');
         if (skip) { pushResult(calls[i], { ok: false, output: skip, skipped: true }); continue; }
@@ -6417,8 +6486,10 @@ async function runTurn(s) {
       else current.error = friendlyError(e, model);
     } else if (!run.ac.signal.aborted && e.name !== 'AbortError') toast(e.message, true); // Stop pressed before the reply started: not an error
   } finally {
-    if (current && run.ac.signal.aborted) { current.streaming = false; current.stopped = true; }
     clearInterval(autosave);
+    if (run.lost) return letGo(s); // another window adopted this turn: it drives (and saves) it from here
+    if (current && run.ac.signal.aborted) { current.streaming = false; current.stopped = true; }
+    if (!s.subagent && run.durable) runtimeEnd(s.id, run.ac.signal.aborted ? 'stopped' : current?.error ? 'error' : 'done');
     // The turn's own span: the model and tool spans the server recorded for it (x-comedy-turn) hang under it in /insights.
     if (!s.subagent && run.telTurn) api('/api/telemetry', { method: 'POST', body: JSON.stringify({ sessionId: s.id, span: { name: 'turn', kind: 'turn', turnId: run.telTurn, startMs: run.telStart, endMs: Date.now(), status: current?.error ? 'error' : 'ok', attributes: { model: `${model.provider}:${model.name}`, stopped: run.ac.signal.aborted } } }) }).catch(() => {});
     factRedo.delete(s.id);
@@ -6466,6 +6537,48 @@ async function runTurn(s) {
     } else { state.queued.delete(s.id); (state.queuedLater ||= new Map()).set(s.id, queued); queueChanged(s.id); }
   } else if (!run.ac.signal.aborted && !s.subagent) setTimeout(() => wakeParent(s), 0); // answers of its chats that came while it ran (Step 6)
 }
+// ---- turns picked up from the server runtime (roadmap Step 19, public/ui/turnhost.js)
+// A turn another window left running on the server (it reloaded, crashed or closed, and the server kept the reply and
+// the commands going) is adopted here: the chat is loaded, the reply is read again from the server, the tool calls
+// still running are joined (same run ids), and the rest of the turn runs in this window. Every 8 seconds and at start.
+async function adoptTurns() {
+  if (adoptTurns.busy) return;
+  adoptTurns.busy = true;
+  try {
+    for (const t of await runtimeAdoptable()) {
+      if (isRunning(t.sessionId) || !state.sessions.some((x) => x.id === t.sessionId)) continue;
+      const got = await runtimeAdopt(t.sessionId);
+      if (got?.ok) await resumeTurn(t.sessionId, got).catch((e) => { console.warn('Comedy Harness: could not pick the turn up again', e); runtimeEnd(t.sessionId, 'error'); });
+    }
+  } finally { adoptTurns.busy = false; }
+}
+async function resumeTurn(id, got) {
+  let s = state.loaded.get(id);
+  if (!s) {
+    const fetched = await api(`/api/sessions/${encodeURIComponent(id)}`);
+    s = state.loaded.get(id) || prepareChat(fetched); // (opened meanwhile: the same chat object, so the view shows this turn)
+    state.loaded.set(id, s);
+  }
+  const stream = got.stream && got.stream.sessionId === id && got.stream.kind === 'model' ? got.stream : null;
+  let msg = got.turn?.messageId ? s.messages.find((m) => m.id === got.turn.messageId && m.role === 'assistant') : null;
+  if (stream && (!msg || msg.id !== stream.messageId)) msg = s.messages.find((m) => m.id === stream.messageId && m.role === 'assistant') || null;
+  // The reply's message was not saved yet (the window went away within a second or two): made again from the stream.
+  if (stream && !msg && stream.messageId) { msg = { id: stream.messageId, role: 'assistant', content: '', reasoning: '', toolCalls: [], model: got.turn?.model || s.model, ts: stream.startedAt || Date.now(), streaming: true }; s.messages.push(msg); }
+  const steer = (await inboxTake(id)).map((x) => x.payload).filter((x) => x && typeof x.text === 'string');
+  if (state.current?.id === id) renderMessages();
+  renderSidebar();
+  await runTurn(s, { resume: { message: stream ? msg : null, streamId: stream?.id || '', turn: got.turn, steer } });
+}
+// Another window took this turn over: this one stops driving it, saves nothing more (that window saves it), and
+// shows the chat again from disk.
+function letGo(s) {
+  clearTimeout(saveTimers.get(s.id)); saveTimers.delete(s.id); pendingSave.delete(s.id);
+  state.running.delete(s.id);
+  state.loaded.delete(s.id);
+  if (state.current?.id === s.id) openSession(s.id).catch(() => {});
+  updateComposer(); renderSidebar();
+}
+
 // Waking the parent (roadmap Step 6, public/forks.js wakeDecision): every chat this one started has finished, it is
 // idle, and nothing of the user's waits: it goes on once by itself with their last answers (the answers are used up,
 // so once per finished batch). Settings → General, on by default. You typing in its box, a message you queued or a
@@ -7042,7 +7155,7 @@ async function executeToolInner(s, tc, run, asst) {
     // The chat's preset and added folders go along: the server holds the Sandbox and the other hard limits whatever
     // was approved here (server.js toolLimits).
     // grants, hook and mode let the server apply the same rules (public/approval.js) as needsApproval did here.
-    const base = { args: a, workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), toolCallId: tc.id };
+    const base = { args: a, workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), toolCallId: tc.id, runId: !s.subagent && run?.durable ? runIdFor(s.id, asst?.id, tc.id) : '' }; // (runId: the server keeps the run going when this window goes away)
     let res = await toolPost(tc.name, { ...base, approval }, run.ac.signal, live, nestedLive);
     if (res.needsConfirmation && !approval) { // the server wants an OK the page did not ask for (a download, a rule, the allowlist)
       if (permOf(s) === 'dontask') return { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` };
@@ -7857,7 +7970,8 @@ async function studioClick(e) {
 
 function waitFor(s, tc, run, asst) {
   return new Promise((resolve) => {
-    const done = (v) => { run.pending.delete(tc.id); run.ac.signal.removeEventListener('abort', onAbort); resolve(v); scheduleUpdate(s, asst); };
+    let phoneTimer = null; let phoneId = '';
+    const done = (v) => { clearInterval(phoneTimer); if (phoneId) api(`/api/phone/asks/${encodeURIComponent(phoneId)}`, { method: 'DELETE' }).catch(() => {}); run.pending.delete(tc.id); run.ac.signal.removeEventListener('abort', onAbort); resolve(v); scheduleUpdate(s, asst); };
     const onAbort = () => done(null);
     run.pending.set(tc.id, done);
     run.ac.signal.addEventListener('abort', onAbort);
@@ -7867,7 +7981,56 @@ function waitFor(s, tc, run, asst) {
     if (computerTouched) api('/api/computer/surface', { method: 'POST', body: JSON.stringify({ sessionId: (s.subagent ? chatOf(s.id) || s : s).id }) }).catch(() => {});
     if (document.hidden) document.title = `${T('(!) Needs your OK')} · Comedy Harness`;
     notify('ok', s, tc.name === 'ask_user' ? askSpecs(tc.args || {}).map((x) => x.question).join(' · ').slice(0, 300) : T('Waiting for your OK: {0}', tc.name));
+    // Approve from your phone (lib/phone.js): the same OK waits on a paired phone too; the first answer counts.
+    if (state.settings.phoneApprovals && !PHONE_SKIP.has(tc.name)) {
+      const chat = s.subagent ? chatOf(s.id) || s : s;
+      phoneId = `${chat.id}:${tc.id}`;
+      api('/api/phone/asks', { method: 'POST', body: JSON.stringify({ id: phoneId, sessionId: chat.id, chatTitle: shownTitle(chat.title), tool: tc.name, summary: phoneSummary(tc) }) }).catch(() => {});
+      phoneTimer = setInterval(async () => {
+        const r = await api(`/api/phone/asks/${encodeURIComponent(phoneId)}`).catch(() => null);
+        if (!r?.answer || run.pending.get(tc.id) !== done) return;
+        toast(T(r.answer === 'once' ? 'Allowed on {0}.' : 'Denied on {0}.', r.by || T('Phone')));
+        done(r.answer === 'once' ? 'once' : 'deny');
+      }, 2000);
+    }
   });
+}
+// The cards with their own answers (questions, suggested chats) stay in the app; a tool's OK goes to the phone with
+// what it would do.
+const PHONE_SKIP = new Set(['ask_user', 'start_session', 'hand_off_task']);
+function phoneSummary(tc) {
+  const a = tc.args || {};
+  const main = a.command ?? a.path ?? a.url ?? a.query ?? a.text ?? '';
+  return `${typeof main === 'string' && main ? main : JSON.stringify(a)}`.slice(0, 500) + (tc.mustAskNote ? `\n${tc.mustAskNote}` : '');
+}
+// Settings → Permissions → Approve from your phone: on at once (it opens the page's port), with the QR code, the code,
+// and the paired phones.
+function mountPhone(el) {
+  const sw = $('#s-phone', el); const box = $('#s-phone-box', el);
+  if (!sw || !box) return;
+  let timer = null;
+  const draw = (st) => {
+    clearInterval(timer);
+    if (!st?.on) { box.innerHTML = st?.error ? `<div class="help" style="color:var(--bad)">${esc(T(st.error))}</div>` : ''; return; }
+    const addr = st.addresses?.[0];
+    const pair = st.pairing;
+    const left = pair ? Math.max(0, Math.ceil((pair.expiresAt - Date.now()) / 60000)) : 0;
+    box.innerHTML = `${addr ? (pair ? `<div class="phone-pair"><div class="phone-qr">${pair.qr}</div><div class="phone-side"><div class="muted">${esc(T('Scan it with the phone’s camera, or open {0} on the phone and enter this code:', `http://${addr.ip}:${st.port}/p`))}</div><div class="phone-code notranslate">${esc(pair.code.slice(0, 3))} ${esc(pair.code.slice(3))}</div><div class="muted">${esc(T('It works once and runs out in {0} min.', left))}</div><div class="aux-actions"><button type="button" class="btn small" id="s-phone-new">${esc(T('New code'))}</button></div></div></div>`
+      : `<div class="aux-actions"><button type="button" class="btn small" id="s-phone-new">${esc(T('Pair a phone…'))}</button></div>`)
+      : `<div class="help" style="color:var(--bad)">${esc(T('No network address found: connect this PC to Wi-Fi first.'))}</div>`}
+      ${st.devices?.length ? `<div class="sub-list phone-devs">${st.devices.map((d) => `<div class="sub-line"><span class="t-name notranslate">${esc(d.name)}</span><span class="pc-detail">${esc(T('Last seen {0}', new Date(d.lastSeen || d.created).toLocaleString()))}</span><span class="sg-grow"></span><button type="button" class="btn small danger" data-phone-rm="${esc(d.id)}">${esc(T('Remove'))}</button></div>`).join('')}</div>` : ''}
+      <div class="help">${esc(T('Same Wi-Fi only, unless you use a private network app such as Tailscale (its own sign-in, not a Comedy Harness account). The page is plain HTTP on your network: use it at home, not on public Wi-Fi. Windows may ask once to let Comedy Harness through its firewall: allow it on private networks.'))}</div>`;
+    const nb = $('#s-phone-new', box); if (nb) nb.onclick = async () => draw(await api('/api/phone/pair', { method: 'POST', body: '{}' }).catch((e) => ({ on: true, error: e.message })));
+    box.querySelectorAll('[data-phone-rm]').forEach((b) => b.onclick = async () => draw(await api('/api/phone/devices/remove', { method: 'POST', body: JSON.stringify({ id: b.dataset.phoneRm }) })));
+    if (pair) timer = setInterval(async () => { if (!box.isConnected) { clearInterval(timer); return; } const now = await api('/api/phone').catch(() => null); if (!now?.pairing || now.devices.length !== st.devices.length) draw(now); }, 5000);
+  };
+  api('/api/phone').then(draw).catch(() => {});
+  sw.onchange = async () => {
+    sw.disabled = true;
+    const st = await api('/api/phone', { method: 'POST', body: JSON.stringify({ on: sw.checked }) }).catch((e) => ({ on: false, error: e.message }));
+    state.settings.phoneApprovals = !!st.on; sw.checked = !!st.on; sw.disabled = false;
+    draw(st);
+  };
 }
 // Your hooks (lib/hooks.js) for a chat's folder, asked for at most every 15 seconds, so /api/hooks/run is only called
 // for events that have hooks (and, for tool events, a matcher that fits).
@@ -8142,6 +8305,8 @@ async function saveReplyAs(m, kind) {
 function stopRun(id) {
   const run = state.running.get(id);
   if (run) run.ac.abort();
+  // The server stops the reply and the commands too: they no longer stop when a window lets go of them.
+  if (!run || run.durable) runtimeStop(id);
 }
 
 async function maybeTitle(s, model) {
@@ -8526,6 +8691,7 @@ async function send(opts = {}) {
       if (!d.text) { toast(T('/steer or Ctrl+Enter: the AI reads it at its next step. /inject: context only.')); return; }
       const run = state.running.get(s.id);
       (run.steer ||= []).push(d);
+      if (run.durable) inboxAdd(s.id, d); // (kept on the server too: a window that picks the turn up still has it)
       input.value = ''; hideSlash(); updateComposer(); keepDraft();
       toast(d.kind === 'inject' ? 'Added: the AI reads it as context at its next step.' : 'Steering: the AI reads it at its next step.');
       return;
@@ -9948,7 +10114,7 @@ function providerFormHtml(st) {
     <div class="field"><label>Extra model IDs <span class="muted">(optional, comma-separated)</span></label><input type="text" id="s-extra" value="${esc((st.extraModels?.[p.id] || []).join(', '))}" placeholder="${p.discover === false || p.keyOptional ? 'e.g. the deployment or model names you use' : 'Only if a model is missing from the list'}"></div>
     <div style="display:flex;gap:8px;align-items:center"><button class="btn primary small" id="s-prov-save">${hint ? `Update ${esc(p.name)}` : `Add ${esc(p.name)}`}</button><span class="muted" id="s-prov-status" style="font-size:12.5px"></span></div>
     <div class="field" style="margin-top:18px"><label>Your providers</label>${rows || '<p class="muted" style="margin:4px 0">None yet. Pick one above and paste its key.</p>'}</div>
-    <div class="aux-actions ms-actions"><button type="button" class="btn small" id="s-ms-local">${ic('cpu')} ${esc(T('Model servers on this PC…'))}</button><button type="button" class="btn small" id="s-ms-signin">${ic('lock')} ${esc(T('Sign in to a provider…'))}</button><button type="button" class="btn small" id="s-ms-prices">${ic('weight')} ${esc(T('Prices & spending…'))}</button></div>
+    <div class="aux-actions ms-actions"><button type="button" class="btn small" id="s-ms-local">${ic('cpu')} ${esc(T('Model servers on this PC…'))}</button><button type="button" class="btn small" id="s-ms-signin">${ic('lock')} ${esc(T('Sign in to a provider…'))}</button><button type="button" class="btn small" id="s-ms-prices">${ic('weight')} ${esc(T('Prices & spending…'))}</button><button type="button" class="btn small" id="s-ms-check">${ic('check')} ${esc(T('Check providers…'))}</button></div>
     <div class="field" style="margin-top:18px"><label>Web search keys <span class="muted">(optional)</span></label>
       <div class="field-row"><input type="password" id="s-tavily" placeholder="${st.searchKeyHints?.tavily ? `Tavily: saved (${esc(st.searchKeyHints.tavily)})` : 'Tavily API key'}" autocomplete="off"><input type="password" id="s-brave" placeholder="${st.searchKeyHints?.brave ? `Brave Search: saved (${esc(st.searchKeyHints.brave)})` : 'Brave Search API key'}" autocomplete="off">
         <input type="password" id="s-exa" placeholder="${st.searchKeyHints?.exa ? esc(T('Exa: saved ({0})', st.searchKeyHints.exa)) : esc(T('Exa API key'))}" autocomplete="off"><input type="password" id="s-kagi" placeholder="${st.searchKeyHints?.kagi ? esc(T('Kagi: saved ({0})', st.searchKeyHints.kagi)) : esc(T('Kagi API key (Bot token)'))}" autocomplete="off">
@@ -10375,7 +10541,11 @@ function openSettings(tab = 'general') {
       <label class="check" style="margin-top:12px"><input type="checkbox" id="s-code-privacy" ${st.codePrivacy ? 'checked' : ''}> <span><b>${esc(T('Hide personal data in code mode'))}</b> ${esc(T('Emails, phone numbers, card numbers, IBANs and SSNs that code mode’s tools return reach the AI as tokens like [EMAIL_1]. The tools still get the real values.'))}</span></label>
       <div class="field" style="margin-top:14px"><label>${esc(T('Project folders'))}</label>
         <div class="help" style="margin:0 0 6px">${esc(T('A folder’s own hooks, MCP servers, extensions and settings run only after you trust it.'))}</div>
-        <div class="aux-actions"><button type="button" class="btn small" id="s-trust">${esc(T('Trusted folders…'))}</button></div></div>`,
+        <div class="aux-actions"><button type="button" class="btn small" id="s-trust">${esc(T('Trusted folders…'))}</button></div></div>
+      <div class="field" style="margin-top:14px"><label>${esc(T('Approve from your phone'))}</label>
+        <div class="help" style="margin:0 0 6px">${esc(T('Pair your phone like a TV remote app: it scans a QR code, then it can press Allow or Deny for the AI’s requests and read the chat they come from, on the same Wi-Fi. No account, and nothing goes through the internet.'))}</div>
+        <label class="check"><input type="checkbox" id="s-phone" ${st.phoneApprovals ? 'checked' : ''}> <span><b>${esc(T('Approve from your phone'))}</b> <span class="cust-badge warn">${ic('alert')} ${esc(T('Opens a port on your home network'))}</span></span></label>
+        <div id="s-phone-box"></div></div>`,
     about: `
       <p><b>Comedy Harness ${esc(state.info.version)}</b> — local &amp; cloud AI workspace harness with Projects, Customizations, Near-Chat Permissions, Interactive Browser, Reverse Engineer Anything (REA) &amp; CLI runner.</p>
       <p class="muted">No accounts. Your chats &amp; settings live in plain JSON files on this computer:<br><code>${esc(state.info.dataDir)}</code></p>
@@ -10388,6 +10558,7 @@ function openSettings(tab = 'general') {
     el.querySelectorAll('[data-tab]').forEach((b) => b.onclick = async () => { await saveSettingsFrom(el, tab, true); openSettings(b.dataset.tab); });
     mountCtxSlider(el);
     mountSandbox(el);
+    mountPhone(el);
     mountIdeSettings(el);
     // Storage, webhooks and trusted folders (public/settingsmore.js).
     for (const [id, open] of [['#s-storage', openStorageModal], ['#s-webhooks', openWebhooksModal], ['#s-trust', openTrustModal]]) {
@@ -10421,7 +10592,7 @@ function openSettings(tab = 'general') {
       const clearSearch = $('#s-search-clear', el);
       if (clearSearch) clearSearch.onclick = async (e) => { e.preventDefault(); await putSettings({ searchKeys: { tavily: '', brave: '', exa: '', kagi: '', perplexity: '' } }); openSettings('models'); toast('Search keys removed'); };
       // The model sources beside API keys (public/modelsources.js): each dialog comes back here when it closes.
-      for (const [id, open] of [['#s-ms-local', openLocalEnginesModal], ['#s-ms-signin', openProviderSignInModal], ['#s-ms-prices', openPricesModal]]) {
+      for (const [id, open] of [['#s-ms-local', openLocalEnginesModal], ['#s-ms-signin', openProviderSignInModal], ['#s-ms-prices', openPricesModal], ['#s-ms-check', openProviderCheckModal]]) {
         const b = $(id, el); if (b) b.onclick = async () => { await saveSettingsFrom(el, 'models', true); open(modelSourcesCtx()); };
       }
       mountGitHubSettings(el);
@@ -11782,10 +11953,32 @@ function settingsMoreCtx(tab) {
     back: () => openSettings(tab),
   };
 }
+// The provider check (public/providercheck.js, roadmap Step 20) through this page's own stream readers: the same code
+// every chat's replies go through. Its numbers are not counted in any chat.
+async function checkProvider(provider, name) {
+  const model = { ...((PROVIDER_MAP[provider]?.models || []).find((x) => x.id === name) || {}), ...(modelFromRef(`${provider}:${name}`) || { provider, name }) };
+  const s = { id: '', think: state.settings.think };
+  const step = async (n, call) => {
+    let text = ''; let pieces = 0;
+    const m = { id: uid(), reasoning: '', toolCalls: [], detached: true };
+    Object.defineProperty(m, 'content', { enumerable: true, get: () => text, set: (v) => { if (v !== text) pieces++; text = v; } }); // (each piece that streams in)
+    const t0 = Date.now();
+    try { await streamCloud(s, m, model, checkMessages(n, call, call?.thinking), [{ type: 'function', function: CHECK_TOOL }]); }
+    catch (e) { return { error: e.message, pieces, toolCalls: [], usage: null }; }
+    return { text, pieces: pieces + (m.toolCalls.length ? 1 : 0), reasoning: m.reasoning, toolCalls: m.toolCalls.map((c, i) => (i === 0 && m.thinkingBlocks?.length ? { ...c, thinking: m.thinkingBlocks } : c)), usage: m.usage || null, effortDropped: !!model.noEffort, ms: Date.now() - t0 };
+  };
+  const first = await step(1);
+  if (first.error) return judgeCheck({ provider, model: name, error: first.error });
+  const second = first.toolCalls[0] ? await step(2, first.toolCalls[0]) : null;
+  const price = await spendPrice(model);
+  const costOf = (u) => (!u ? 0 : typeof u.cost === 'number' ? u.cost : price ? usageCostUsd(model, u, { [`${provider}:${name}`]: price }) : 0);
+  return judgeCheck({ provider, model: name, first, second, cost: costOf(first.usage) + costOf(second?.usage) });
+}
 function modelSourcesCtx() {
   return {
     api, esc, T, toast, confirmDialog, openModal, closeModal, putSettings, providers: PROVIDERS,
     getSettings: () => state.settings,
+    checkProvider,
     refreshSettings: async () => { state.settings = await api('/api/settings'); },
     reloadModels: async () => { state.settings = await api('/api/settings'); cloudCache.clear(); await loadModels(true); renderAll(); },
     back: () => openSettings('models'),
@@ -12254,6 +12447,7 @@ async function steerCheck(s, run, current, tools) {
 // What the user sent while the AI worked (/steer, /inject, Ctrl+Enter): shown in the chat where it was read, and read
 // by the model as a harness note in the tool flow (so the turn, its report and its checks stay one turn).
 function deliverSteer(s, items) {
+  if (!s.subagent && state.running.get(s.id)?.durable) inboxTake(s.id); // delivered: off the server's inbox
   for (const x of items) s.messages.push({ id: uid(), role: 'event', kind: 'steer', steer: x.kind === 'inject' ? 'inject' : 'steer', content: x.text, ts: Date.now() });
   if (state.current?.id === s.id) for (const m of s.messages.slice(-items.length)) appendMessageEl(s, m);
   // A message typed while the job runs may be about something else: the job can move to its own chat

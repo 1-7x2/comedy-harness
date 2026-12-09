@@ -3238,3 +3238,65 @@
 3311	Berhenti saat Comedy Harness ditutup.
 3312	lagi gambar sebelumnya
 3313	gambar di obrolan ini
+3314	Obrolan ini sedang berjalan di jendela lain.
+3315	Periksa penyedia…
+3316	Setujui dari ponselmu
+3317	Pasangkan ponselmu seperti aplikasi remote TV: ponsel memindai kode QR, lalu bisa menekan Izinkan atau Tolak untuk permintaan AI dan membaca obrolan asalnya, di Wi-Fi yang sama. Tanpa akun, dan tidak ada yang lewat internet.
+3318	Membuka port di jaringan rumahmu
+3319	Pindai dengan kamera ponsel, atau buka {0} di ponsel dan masukkan kode ini:
+3320	Hanya berlaku sekali dan kedaluwarsa dalam {0} menit.
+3321	Kode baru
+3322	Pasangkan ponsel…
+3323	Alamat jaringan tidak ditemukan: sambungkan PC ini ke Wi-Fi dulu.
+3324	Terakhir terlihat {0}
+3325	Hanya di Wi-Fi yang sama, kecuali kamu memakai aplikasi jaringan pribadi seperti Tailscale (dengan login sendiri, bukan akun Comedy Harness). Halaman ini memakai HTTP biasa di jaringanmu: gunakan di rumah, bukan di Wi-Fi publik. Windows mungkin sekali menanyakan apakah Comedy Harness boleh melewati firewall: izinkan untuk jaringan pribadi.
+3326	Diizinkan dari {0}.
+3327	Ditolak dari {0}.
+3328	Ponsel
+3329	Belum diperiksa
+3330	Periksa penyedia
+3331	Mengirim satu giliran nyata dua langkah ke setiap penyedia yang punya kunci, seperti obrolan biasa: panggilan alat, lalu jawaban dari hasilnya. Ini memeriksa streaming, panggilan alat, penggunaan, token cache, dan biaya, dan memakai beberapa ribu token per penyedia.
+3332	Belum ada penyedia cloud yang punya kunci: tambahkan di Pengaturan → Model & kunci.
+3333	Streaming
+3334	Panggilan alat
+3335	Penggunaan
+3336	Jawaban dari hasil alat
+3337	Token cache
+3338	Penalaran
+3339	Biaya
+3340	Potongan yang diterima: {0}
+3341	Tidak ada panggilan alat
+3342	Token: {0} masuk, {1} keluar
+3343	Penggunaan tidak dilaporkan
+3344	Tidak tercapai
+3345	Token cache pada langkah kedua: {0}
+3346	Tidak dilaporkan
+3347	Pengaturan berpikir ditolak: dikirim ulang tanpanya
+3348	Berpikir: {0} karakter
+3349	Tidak ada teks berpikir
+3350	Harga tidak diketahui
+3351	Comedy Harness di ponselmu
+3352	Pasangkan ponsel ini
+3353	Masukkan kode 6 digit yang ditampilkan di Comedy Harness (Pengaturan → Izin → Setujui dari ponselmu).
+3354	Kode
+3355	Pasangkan
+3356	Nama untuk ponsel ini
+3357	Terpasang. Ponsel ini bisa menjawab permintaan AI selama berada di jaringan yang sama dengan PC-mu.
+3358	Tidak ada yang menunggu persetujuanmu.
+3359	Baca obrolan
+3360	Sembunyikan obrolan
+3361	Diizinkan
+3362	Ditolak
+3363	Ponsel ini tidak terpasang lagi: pasangkan lagi di Comedy Harness.
+3364	Comedy Harness tidak bisa dihubungi. Apakah PC menyala dan di jaringan yang sama?
+3365	Kamu
+3366	AI
+3367	Lupakan pasangan ini
+3368	Terlalu banyak percobaan: tunggu satu menit.
+3369	Kodenya salah atau sudah kedaluwarsa. Buat yang baru di Comedy Harness.
+3370	Permintaan itu sudah dijawab.
+3371	Di sini hanya obrolan yang menunggu persetujuanmu yang bisa dibaca.
+3372	Obrolan tidak ditemukan.
+3373	Setujui dari ponselmu sedang nonaktif.
+3374	Tidak ada port kosong untuk halaman ponsel.
+3375	Setujui dari ponsel di Wi-Fi yang sama

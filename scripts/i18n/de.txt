@@ -3241,3 +3241,65 @@
 3311	Beim Schließen von Comedy Harness gestoppt.
 3312	ein früheres Bild noch einmal an
 3313	die Bilder in diesem Chat an
+3314	Dieser Chat läuft in einem anderen Fenster.
+3315	Anbieter prüfen…
+3316	Vom Handy aus freigeben
+3317	Koppel dein Handy wie eine Fernbedienungs-App: Es scannt einen QR-Code und kann danach im selben WLAN bei den Anfragen der KI auf Erlauben oder Ablehnen tippen und den Chat lesen, aus dem sie kommen. Kein Konto, und nichts läuft über das Internet.
+3318	Öffnet einen Port in deinem Heimnetz
+3319	Scanne ihn mit der Handykamera, oder öffne {0} auf dem Handy und gib diesen Code ein:
+3320	Er gilt einmal und läuft in {0} Min. ab.
+3321	Neuer Code
+3322	Handy koppeln…
+3323	Keine Netzwerkadresse gefunden: Verbinde diesen PC zuerst mit dem WLAN.
+3324	Zuletzt gesehen: {0}
+3325	Nur im selben WLAN, außer du nutzt eine App für private Netze wie Tailscale (mit eigener Anmeldung, kein Comedy-Harness-Konto). Die Seite läuft in deinem Netz über einfaches HTTP: Nutze sie zu Hause, nicht im öffentlichen WLAN. Windows fragt eventuell einmal, ob Comedy Harness durch die Firewall darf: Erlaube es für private Netzwerke.
+3326	Auf {0} erlaubt.
+3327	Auf {0} abgelehnt.
+3328	Handy
+3329	Noch nicht geprüft
+3330	Anbieter prüfen
+3331	Schickt jedem Anbieter mit Schlüssel einen echten Zug in zwei Schritten, wie ein Chat es täte: einen Tool-Aufruf, dann eine Antwort aus dessen Ergebnis. Er prüft Streaming, Tool-Aufrufe, Verbrauch, zwischengespeicherte Tokens und Kosten und kostet pro Anbieter ein paar tausend Tokens.
+3332	Noch kein Cloud-Anbieter hat einen Schlüssel: Füge einen unter Einstellungen → Modelle & Schlüssel hinzu.
+3333	Streaming
+3334	Tool-Aufruf
+3335	Verbrauch
+3336	Antwort aus dem Tool-Ergebnis
+3337	Zwischengespeicherte Tokens
+3338	Nachdenken
+3339	Kosten
+3340	Gestreamte Teile: {0}
+3341	Kein Tool-Aufruf
+3342	Tokens: {0} rein, {1} raus
+3343	Kein Verbrauch gemeldet
+3344	Nicht erreicht
+3345	Zwischengespeicherte Tokens im zweiten Schritt: {0}
+3346	Keine gemeldet
+3347	Die Denk-Einstellung wurde abgelehnt: ohne sie erneut gesendet
+3348	Nachdenken: {0} Zeichen
+3349	Kein Denktext
+3350	Kein Preis bekannt
+3351	Comedy Harness auf deinem Handy
+3352	Dieses Handy koppeln
+3353	Gib den 6-stelligen Code aus Comedy Harness ein (Einstellungen → Berechtigungen → Vom Handy aus freigeben).
+3354	Code
+3355	Koppeln
+3356	Ein Name für dieses Handy
+3357	Gekoppelt. Dieses Handy kann auf die Anfragen der KI antworten, solange es im selben Netz wie dein PC ist.
+3358	Nichts wartet auf dein OK.
+3359	Chat lesen
+3360	Chat ausblenden
+3361	Erlaubt
+3362	Abgelehnt
+3363	Dieses Handy ist nicht mehr gekoppelt: Koppel es in Comedy Harness neu.
+3364	Comedy Harness ist nicht erreichbar. Ist der PC an und im selben Netz?
+3365	Du
+3366	KI
+3367	Diese Kopplung vergessen
+3368	Zu viele Versuche: Warte eine Minute.
+3369	Der Code ist falsch oder abgelaufen. Erstelle in Comedy Harness einen neuen.
+3370	Diese Anfrage wurde schon beantwortet.
+3371	Hier lässt sich nur ein Chat lesen, der auf dein OK wartet.
+3372	Chat nicht gefunden.
+3373	Vom Handy aus freigeben ist aus.
+3374	Kein freier Port für die Handy-Seite.
+3375	Vom Handy aus freigeben im selben WLAN

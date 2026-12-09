@@ -1,0 +1,235 @@
+// Comedy Harness's macOS computer helper (roadmap Later 1). Run by the system's own osascript:
+//   osascript -l JavaScript mac-helper.jxa
+// No install: CoreGraphics posts the mouse and key events, CGWindowList lists the windows, NSScreen gives the screens,
+// and System Events reads and drives the accessibility tree (buttons, fields, menus). It talks one JSON object per
+// line, like the Windows helper: {"id", "cmd", ...} in, {"id", "ok", ...} or {"id", "ok": false, "error"} out.
+// Comedy Harness has to be allowed under System Settings → Privacy & Security → Accessibility (mouse, keys and
+// controls) and Screen Recording (screenshots and window titles); "perms" says which are on.
+ObjC.import('Cocoa');
+ObjC.import('CoreGraphics');
+ObjC.import('ApplicationServices');
+
+var stdinH = $.NSFileHandle.fileHandleWithStandardInput;
+var stdoutH = $.NSFileHandle.fileHandleWithStandardOutput;
+function send(obj) { stdoutH.writeData($(JSON.stringify(obj) + '\n').dataUsingEncoding($.NSUTF8StringEncoding)); }
+var SE = null; // System Events, opened when first needed
+function se() { if (!SE) SE = Application('System Events'); return SE; }
+var refs = {}; var nextRef = 1;
+function num(v, d) { var n = Number(v); return isFinite(n) ? n : (d || 0); }
+function str(v) { try { var s = typeof v === 'function' ? v() : v; return s == null ? '' : String(s); } catch (e) { return ''; } }
+
+// ---- permissions
+function perms() {
+  var ax = false; var screen = false;
+  try { ax = !!$.AXIsProcessTrusted(); } catch (e) {}
+  try { screen = !!$.CGPreflightScreenCaptureAccess(); } catch (e) { screen = true; } // (before macOS 10.15 there is no check)
+  return { accessibility: ax, screen: screen };
+}
+function requestPerms() {
+  try { $.AXIsProcessTrustedWithOptions($({ AXTrustedCheckOptionPrompt: true })); } catch (e) {}
+  try { $.CGRequestScreenCaptureAccess(); } catch (e) {}
+  return perms();
+}
+
+// ---- screens (global coordinates from the top left of the main screen, in points, as CoreGraphics uses them)
+function screens() {
+  var list = $.NSScreen.screens; var n = list.count; var out = [];
+  var ph = list.objectAtIndex(0).frame.size.height;
+  for (var i = 0; i < n; i++) {
+    var sc = list.objectAtIndex(i); var f = sc.frame; var v = sc.visibleFrame; var name = '';
+    try { name = ObjC.unwrap(sc.localizedName) || ''; } catch (e) {}
+    out.push({ index: i, name: name || ('Display ' + (i + 1)), primary: i === 0, x: f.origin.x, y: ph - (f.origin.y + f.size.height), width: f.size.width, height: f.size.height,
+      workArea: { x: v.origin.x, y: ph - (v.origin.y + v.size.height), width: v.size.width, height: v.size.height }, scale: sc.backingScaleFactor });
+  }
+  return { screens: out };
+}
+
+// ---- the pointer, the mouse and the keys
+function cursor() { var p = $.CGEventGetLocation($.CGEventCreate(null)); return { x: Math.round(p.x), y: Math.round(p.y) }; }
+// kind: move | down | up | drag; button: left | right | middle; clicks: 1, 2, 3 (double and triple clicks); flags: modifiers
+function mouseEvent(a) {
+  var b = a.button === 'right' ? 1 : a.button === 'middle' ? 2 : 0;
+  var type = { move: 5, down: [1, 3, 25][b], up: [2, 4, 26][b], drag: [6, 7, 27][b] }[a.kind];
+  if (type == null) throw new Error('Unknown mouse event ' + a.kind);
+  var ev = $.CGEventCreateMouseEvent(null, type, { x: num(a.x), y: num(a.y) }, b);
+  if (a.clicks) $.CGEventSetIntegerValueField(ev, 1, num(a.clicks)); // kCGMouseEventClickState
+  if (a.flags) $.CGEventSetFlags(ev, num(a.flags));
+  $.CGEventPost(0, ev); // kCGHIDEventTap
+  return {};
+}
+function scroll(a) { var ev = $.CGEventCreateScrollWheelEvent2(null, 1, 2, num(a.dy), num(a.dx), 0); $.CGEventPost(0, ev); return {}; } // lines
+function keyEvent(a) { var ev = $.CGEventCreateKeyboardEvent(null, num(a.keycode), !!a.down); $.CGEventSetFlags(ev, num(a.flags)); $.CGEventPost(0, ev); return {}; }
+function typeText(a) {
+  var text = String(a.text || ''); var gap = num(a.delay_ms) / 1000;
+  var lines = text.split('\n');
+  for (var i = 0; i < lines.length; i++) {
+    if (i > 0) { keyEvent({ keycode: 36, down: true }); keyEvent({ keycode: 36, down: false }); }
+    if (!lines[i]) continue;
+    if (gap > 0) { var chars = Array.from(lines[i]); for (var k = 0; k < chars.length; k++) { se().keystroke(chars[k]); delay(gap); } }
+    else se().keystroke(lines[i]);
+  }
+  return {};
+}
+
+// ---- windows (front first)
+function windowList(a) {
+  var opt = a && a.all ? 0 : (1 | 16); // all, or on screen only without the desktop
+  var info = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(opt, 0))) || [];
+  var out = [];
+  for (var i = 0; i < info.length; i++) {
+    var w = info[i]; var b = w.kCGWindowBounds || {};
+    if ((w.kCGWindowLayer || 0) !== 0) continue; // menus, the Dock, the menu bar
+    out.push({ hwnd: w.kCGWindowNumber, title: w.kCGWindowName || '', className: '', process: w.kCGWindowOwnerName || '', pid: w.kCGWindowOwnerPID || 0,
+      x: num(b.X), y: num(b.Y), width: num(b.Width), height: num(b.Height), visible: !!w.kCGWindowIsOnscreen, minimized: !w.kCGWindowIsOnscreen, z: out.length });
+  }
+  return { windows: out };
+}
+function frontmost() { var app = $.NSWorkspace.sharedWorkspace.frontmostApplication; return { pid: app.processIdentifier, name: ObjC.unwrap(app.localizedName) || '' }; }
+function procOf(pid) { var ps = se().processes.whose({ unixId: Number(pid) })(); if (!ps.length) throw new Error('That app is not running: ' + pid); return ps[0]; }
+function winOf(proc, title) {
+  var ws = proc.windows();
+  if (!ws.length) throw new Error('That app has no windows.');
+  if (title) for (var i = 0; i < ws.length; i++) if (str(ws[i].name) === title) return ws[i];
+  return ws[0];
+}
+function windowOp(a) {
+  var proc = procOf(a.pid); var w = winOf(proc, a.title || '');
+  switch (a.op) {
+    case 'focus':
+      $.NSRunningApplication.runningApplicationWithProcessIdentifier(Number(a.pid)).activateWithOptions(2);
+      try { w.attributes.byName('AXMinimized').value = false; } catch (e) {}
+      try { w.actions.byName('AXRaise').perform(); } catch (e) {}
+      break;
+    case 'minimize': w.attributes.byName('AXMinimized').value = true; break;
+    case 'restore': w.attributes.byName('AXMinimized').value = false; break;
+    case 'move': w.position = [num(a.x), num(a.y)]; break;
+    case 'resize': w.size = [num(a.width), num(a.height)]; break;
+    case 'bounds': w.position = [num(a.x), num(a.y)]; w.size = [num(a.width), num(a.height)]; break;
+    case 'close': { var cb = w.buttons.whose({ subrole: 'AXCloseButton' })(); if (!cb.length) throw new Error('This window has no close button.'); cb[0].click(); break; }
+    default: throw new Error('Unknown window op ' + a.op);
+  }
+  return {};
+}
+
+// ---- the accessibility tree (System Events)
+var TYPES = { AXButton: 'Button', AXCheckBox: 'CheckBox', AXRadioButton: 'RadioButton', AXTextField: 'Edit', AXTextArea: 'Edit', AXSecureTextField: 'Edit', AXComboBox: 'ComboBox', AXPopUpButton: 'ComboBox',
+  AXMenuButton: 'MenuItem', AXMenuItem: 'MenuItem', AXMenuBarItem: 'MenuItem', AXLink: 'Hyperlink', AXSlider: 'Slider', AXTabGroup: 'Tab', AXRow: 'ListItem', AXCell: 'DataItem',
+  AXDisclosureTriangle: 'TreeItem', AXIncrementor: 'Spinner', AXStaticText: 'Text', AXImage: 'Image', AXWindow: 'Window', AXGroup: 'Group', AXToolbar: 'ToolBar', AXList: 'List', AXTable: 'Table', AXOutline: 'Tree', AXScrollArea: 'Pane', AXSplitGroup: 'Pane', AXWebArea: 'Document', AXHeading: 'Text' };
+var INTERACTIVE = { AXButton: 1, AXCheckBox: 1, AXRadioButton: 1, AXTextField: 1, AXTextArea: 1, AXSecureTextField: 1, AXComboBox: 1, AXPopUpButton: 1, AXMenuButton: 1, AXMenuItem: 1, AXMenuBarItem: 1, AXLink: 1, AXSlider: 1, AXRow: 1, AXDisclosureTriangle: 1, AXIncrementor: 1, AXTab: 1 };
+function describe(el, withRef) {
+  var role = str(el.role); var sub = str(el.subrole);
+  var pos = []; var size = [];
+  try { pos = el.position() || []; } catch (e) {}
+  try { size = el.size() || []; } catch (e) {}
+  var name = str(el.name) || str(el.title) || str(el.description);
+  var o = { name: name, type: TYPES[role] || role.replace(/^AX/, ''), role: role, x: num(pos[0]), y: num(pos[1]), width: num(size[0]), height: num(size[1]) };
+  var value = null; try { value = el.value(); } catch (e) {}
+  if (sub === 'AXSecureTextField' || role === 'AXSecureTextField') { o.password = true; } else if (value != null && typeof value !== 'object') o.value = String(value).slice(0, 300);
+  try { o.enabled = el.enabled(); } catch (e) {}
+  try { if (el.focused()) o.focused = true; } catch (e) {}
+  try { if (el.selected()) o.selected = true; } catch (e) {}
+  if (role === 'AXCheckBox' || role === 'AXRadioButton') o.toggle = Number(value) === 1 ? 'on' : Number(value) === 2 ? 'mixed' : 'off';
+  if (role === 'AXDisclosureTriangle') o.expanded = Number(value) === 1;
+  if (withRef) { o.ref = nextRef++; refs[o.ref] = el; }
+  return o;
+}
+function walk(root, a, visit) {
+  var depthMax = Math.max(1, Math.min(20, num(a.depth, 14))); var max = Math.max(1, Math.min(600, num(a.max, 150)));
+  var out = []; var truncated = false;
+  function go(el, d) {
+    if (out.length >= max) { truncated = true; return; }
+    var kids = [];
+    try { kids = el.uiElements(); } catch (e) {}
+    for (var i = 0; i < kids.length; i++) {
+      if (out.length >= max) { truncated = true; return; }
+      var role = str(kids[i].role);
+      if (visit(kids[i], role)) out.push(describe(kids[i], true));
+      if (d < depthMax) go(kids[i], d + 1);
+    }
+  }
+  go(root, 1);
+  return { elements: out, truncated: truncated };
+}
+function rootFor(a) {
+  var pid = a.pid || frontmost().pid; var proc = procOf(pid);
+  var w = null; try { w = winOf(proc, a.title || ''); } catch (e) {}
+  return { proc: proc, win: w };
+}
+function tree(a) {
+  var r = rootFor(a);
+  var only = a.interactive_only !== false;
+  var res = walk(r.win || r.proc, a, function (el, role) { return !only || INTERACTIVE[role]; });
+  res.window = { title: r.win ? str(r.win.name) : '' };
+  return res;
+}
+function find(a) {
+  var want = String(a.text || '').toLowerCase(); var type = String(a.type || '').toLowerCase();
+  var r = rootFor(a);
+  var res = walk(r.win || r.proc, { depth: 20, max: 40 }, function (el, role) {
+    var t = (TYPES[role] || role).toLowerCase(); if (type && t !== type && role.toLowerCase() !== type) return false;
+    var name = (str(el.name) || str(el.title) || str(el.description)).toLowerCase(); var v = ''; try { v = String(el.value() || '').toLowerCase(); } catch (e) {}
+    return !!want && (name.indexOf(want) >= 0 || v.indexOf(want) >= 0);
+  });
+  return { elements: res.elements };
+}
+function focused() {
+  var p = se().processes.whose({ frontmost: true })();
+  if (!p.length) return { element: null };
+  var el = null; try { el = p[0].attributes.byName('AXFocusedUIElement').value(); } catch (e) {}
+  return { element: el ? describe(el, false) : null };
+}
+function element(a) {
+  var el = refs[num(a.ref)];
+  if (!el) throw new Error('No element ' + a.ref + ': list them again with elements or find.');
+  var act = String(a.action || 'invoke');
+  var press = function () { el.actions.byName('AXPress').perform(); };
+  if (act === 'invoke' || act === 'toggle' || act === 'select') press();
+  else if (act === 'expand' || act === 'collapse') { try { el.attributes.byName('AXExpanded').value = act === 'expand'; } catch (e) { press(); } }
+  else if (act === 'focus') el.focused = true;
+  else if (act === 'set_value') { try { el.focused = true; } catch (e) {} el.value = String(a.value || ''); }
+  else if (act === 'scroll_into_view') { try { el.actions.byName('AXScrollToVisible').perform(); } catch (e) {} }
+  else throw new Error('Unknown element action ' + act);
+  return { element: describe(el, false) };
+}
+
+function handle(m) {
+  switch (m.cmd) {
+    case 'hello': return { os: 'darwin', pid: $.NSProcessInfo.processInfo.processIdentifier };
+    case 'ping': return {};
+    case 'perms': return perms();
+    case 'request_perms': return requestPerms();
+    case 'screens': return screens();
+    case 'cursor': return cursor();
+    case 'mouse_event': return mouseEvent(m);
+    case 'scroll': return scroll(m);
+    case 'key_event': return keyEvent(m);
+    case 'type': return typeText(m);
+    case 'windows': return windowList(m);
+    case 'frontmost': return frontmost();
+    case 'window_op': return windowOp(m);
+    case 'tree': return tree(m);
+    case 'find': return find(m);
+    case 'focused': return focused();
+    case 'element': return element(m);
+    default: throw new Error('Unknown command: ' + m.cmd);
+  }
+}
+
+function run() {
+  var buf = '';
+  send({ event: 'ready' });
+  for (;;) {
+    var data = stdinH.availableData;
+    if (!data || data.length === 0) return; // the other side closed
+    buf += ObjC.unwrap($.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding));
+    var nl;
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      var line = buf.slice(0, nl); buf = buf.slice(nl + 1);
+      if (!line.trim()) continue;
+      var msg; try { msg = JSON.parse(line); } catch (e) { continue; }
+      if (msg.cmd === 'quit') { send({ id: msg.id, ok: true }); return; }
+      try { var r = handle(msg) || {}; r.id = msg.id; r.ok = true; send(r); }
+      catch (e) { send({ id: msg.id, ok: false, error: String((e && e.message) || e) }); }
+    }
+  }
+}
