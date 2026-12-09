@@ -31,6 +31,7 @@ import { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, we
 import { VISION_TEXT, visionRule, VISION_WORDS, VISION_PRECISION_WORDS, VISION_ASK, visionOn, visionAttachmentText, visionDiffText, shotVisionText, noVisionText, visionFocus } from '/plugins/vision.js';
 import { videoFramesOn, frameTimes, sameFrame, FRAME_SIDE, FRAME_QUALITY, SIG_W, SIG_H, OLD_VIDEO_FRAMES, sheetBudget, sheetPlan, SHEET_SIDE, SHEET_GAP, SHEET_LABEL, tileLabel, tileTime, frameTag, numberedFrames, framesForModel, VIDEO_FRAMES_RULE } from '/plugins/videoframes.js';
 import { numberImages, pictureRefsNote, imagesListNote, IMAGE_TAGS_RULE } from '/plugins/imagetags.js';
+import { VIDEO_TOOLS, VIDEO_TOOL_DEFS, chatVideos, findVideo, momentOf, zoomPlan, boxText, scrubPlan, scrubGrid, scrubLabel, scrubTime, secs, goneText, NO_VIDEO, videoList, videoToolsRule, shotNoteFor, pictureNext, ZOOM_SIDE, DIFF_SIDE, SCRUB_TILE_SIDE } from '/plugins/videotools.js';
 import { intentText, intentLang } from '/plugins/intents.js';
 import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, hasReport, reportFacts, reportText, missingFromReport } from '/report.js';
 import { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine, mcpLinkNote } from '/lookup.js';
@@ -307,7 +308,7 @@ async function revealPath(p) {
 // Pictures in sent messages and Browser-tab screenshots open to look at (no marking up: a sent message is changed
 // with Edit, which puts its pictures back in the message box, where they can be marked up).
 document.addEventListener('click', (e) => {
-  const pic = e.target.closest?.('.attach-thumbs img, .browser-shot');
+  const pic = e.target.closest?.('.attach-thumbs img, .browser-shot, .tool-shot');
   if (!pic || e.button !== 0) return;
   const mime = (pic.src.match(/^data:([^;,]+)/) || [])[1] || 'image/png';
   openImageViewer({ src: pic.src, name: pic.alt && pic.alt !== 'Browser preview' ? pic.alt : (state.browserState?.title || 'Screenshot'), mime, editable: false });
@@ -2791,8 +2792,10 @@ function messageInner(s, m) {
   return h;
 }
 
-const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image']);
-const CLIENT_TOOLS = new Set(['todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup']);
+const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', ...VIDEO_TOOLS]);
+// (The video tools only read the chat's own attachments again: never asked about, like search_chats.)
+const CLIENT_TOOLS = new Set(['todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup', ...VIDEO_TOOLS]);
+const VIDEO_TOOL_SET = new Set(VIDEO_TOOLS); // the hidden video tools (public/plugins/videotools.js, runVideoTool)
 // (Updates download too: npm update, git pull, cargo update… A script that downloads, like an update.bat that runs
 // npm install, is caught by the server, which reads the script, and then asked about the same way.)
 const DOWNLOAD_RE = /\b(Invoke-WebRequest|Invoke-RestMethod|iwr|wget|Start-BitsTransfer|aria2c|axel|youtube-dl|yt-dlp)\b|\bcurl(\.exe)?\b[^\n]*(\s-[oO]\s|\s--output|\s--remote-name|\|\s*(sh|bash|pwsh|powershell|iex))|\b(npm|pnpm|yarn|bun)\s+(install|i|add|dlx|create|update|upgrade|up)\b|\bnpx\s|\bpip3?\s+(install|download)\b|\bpython\s+-m\s+pip\s+install\b|\b(winget|choco|scoop)\s+install\b|\bollama\s+pull\b|\bgit\s+(clone|pull|fetch)\b|\bcargo\s+(install|update|fetch|add)\b|\bdotnet\s+(restore|add\s+package|tool\s+install)\b|\bgo\s+(get|install|mod\s+download)\b|\bflutter\s+pub\s+(get|upgrade)\b|\bcomposer\s+(install|update|require)\b|\bgem\s+install\b|\bconda\s+install\b/i;
@@ -2812,8 +2815,16 @@ function isDownloadToolCall(tc) {
 
 function toolResult(s, tc) { return s.messages.find((x) => x.role === 'tool' && x.toolCallId === tc.id); }
 
+// A video tool's call in a few words: "clip.mp4 #12 top half", "clip.mp4 #10 → #14", "clip.mp4 2.00 s → 3.00 s".
+function videoArgPreview(tc) {
+  const a = tc.args || {};
+  const at = (f, t) => (f != null && String(f).trim() !== '' ? `#${String(f).replace(/^#/, '')}` : t != null && String(t).trim() !== '' ? secs(parseFloat(t) || 0) : '');
+  const when = tc.name === 'inspect_frame' ? at(a.frame, a.time) : [at(a.from_frame, a.from_time), at(a.to_frame, a.to_time)].filter(Boolean).join(' → ');
+  return [a.video, when, a.region].filter((x) => x != null && String(x).trim() !== '').join(' ');
+}
 function argPreview(tc) {
   const a = tc.args || {};
+  if (VIDEO_TOOL_SET.has(tc.name)) return videoArgPreview(tc);
   return a.command || a.command_args || a.dice || a.expression || a.deck?.title || a.document?.title || a.workbook?.title || a.image || a.path || a.title || a.name || a.pattern || a.query || a.url || a.action || a.question || a.text || (a._raw ? String(a._raw).slice(0, 80) : '') || '';
 }
 
@@ -2881,6 +2892,7 @@ function toolCard(s, tc) {
     lsp: 'code', repo_map: 'layers', run_code: 'code', screen_capture: 'eye', computer: 'monitor', create_image: 'image', create_sound: 'music', create_video: 'film', create_3d: 'box', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
     roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
     search_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', search_chats: 'search', read_chat_notes: 'note',
+    inspect_frame: 'eye', scrub_clip: 'film', diff_frames: 'layers',
   }[tc.name] || (tc.name.startsWith('rea_') ? 'cpu' : tc.name.startsWith('mcp_') || tc.name === 'manage_mcp' ? 'layers' : 'sliders');
   const iconHtml = ic(icon, 'inl');
 
@@ -2928,6 +2940,7 @@ function toolCard(s, tc) {
   const appView = res?.mcpApp ? `<div class="mcp-app"><iframe sandbox="allow-scripts allow-forms" data-mcp-app="${esc(tc.id)}" title="${esc(`${res.mcpApp.server}: ${res.mcpApp.tool}`)}" data-keep="title"></iframe></div>` : res?.inlineArt && res.ok !== false ? inlineArtHtml(tc.id, res.inlineArt) : '';
   return `<details class="tool"${live || (nestedHtml && !res) ? ' open' : ''}><summary>${iconHtml} <span class="t-name">${esc(tc.name)}</span><span class="t-arg">${esc(argPreview(tc))}</span>${status}</summary>
     ${shownDetail}${live}${nestedHtml}
+    ${res?.shot && VIDEO_TOOL_SET.has(tc.name) ? `<img class="tool-shot" src="${esc(res.shot)}" alt="${esc(videoArgPreview(tc) || tc.name)}">` : ''}
     ${res ? `<pre>${esc(res.content)}</pre>` : ''}</details>${appView}${presentedFilesHtml(res?.presentedFiles)}${mediaCardsHtml(res?.media)}`;
 }
 // present_files: the files the AI handed over, as cards under its tool block (open the folder they are in).
@@ -3580,6 +3593,7 @@ const TOOL_DEFS = {
 // Studio tools (dice, coin, calculator, palettes, text in images, Office files). The layout guides come from the server.
 let studioGuides = {};
 Object.assign(TOOL_DEFS, studioToolDefs(studioGuides), NOTE_TOOL_DEFS, Object.fromEntries(EXTRA_TOOL_DEFS.map((t) => [t.name, { description: t.description, parameters: t.parameters }])));
+Object.assign(TOOL_DEFS, VIDEO_TOOL_DEFS); // the hidden video tools: in the catalog only while the chat has a video (toolCatalog)
 const EXTRA_TOOL_NAMES = EXTRA_TOOL_DEFS.map((t) => t.name);
 const EXTRA_PLAN_NAMES = [...EXTRA_PLAN_TOOLS];
 async function loadStudioGuides() {
@@ -3666,6 +3680,7 @@ function lightTurn(s, model) {
   if (text.length > 240 || HEAVY_TURN.test(text) || HEAVY_TURN.test(intentText(text))) return false; // (any language: "buatkan aplikasi…", "アプリを作って")
   if (!hasCap(model, 'vision') && VISION_WORDS.test(text) && chatHasImages(s)) return false; // about a picture this model can't see: built-in vision stays within reach
   if (hasCap(model, 'vision') && (VISION_PRECISION_WORDS.test(text) || VISION_PRECISION_WORDS.test(intentText(text))) && chatHasImages(s)) return false; // precision measurement / diff / zoom on a picture: look_at_image stays within reach
+  if (chatVideos(s.messages).length) return false; // a chat with a video is about the video: the video tools stay within reach
   if (MCP_WORDS.test(text) || mcpWanted(text, mcpServersOf(s)).length) return false; // MCP, or a server's name: its tools are the point (gemma4:e4b got only web tools and made one up)
   return !s.messages.slice(-8).some((m) => m.role === 'assistant' && (m.toolCalls || []).length); // not in the middle of a job
 }
@@ -3683,6 +3698,9 @@ function toolCatalog(s, model, skip, light, notes) {
       ? ['list_dir', 'read_file', 'search_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', 'repo_map', ...web, 'search_chats', 'read_chat_notes', ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
       : ['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'repo_map', 'run_code', 'run_e2e', ...(window.comedyDesktop ? ['screen_capture'] : []), ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', 'read_chat_notes', ...STUDIO_READ, ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
 
+  // The hidden video tools, in every mode, while the chat has a video (a chat from before videos were kept too: the
+  // tools then say the original is gone). A sheet of frames is no use to a model that can't see.
+  if (chatVideos(s.messages).length) names.push('inspect_frame', 'diff_frames', ...(hasCap(model, 'vision') ? ['scrub_clip'] : []));
   if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent) names.push('delegate_task'); // teamwork is always on
   if (s.team) names.push('send_message', 'task_board'); // a helper on a team, or the lead while the team exists
   // REA's tools in every agent mode; Plan mode gets the ones that only look (no programs run, no files written).
@@ -3708,6 +3726,7 @@ function toolCatalog(s, model, skip, light, notes) {
 const CORE_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'todo_write', 'ask_user', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'submit_plan', 'delegate_task']);
 const MAX_ACTIVE = 8; // loaded extras kept per chat (oldest dropped first), so a long chat does not regrow the prompt
 function loadedHere(s, model, n) {
+  if (VIDEO_TOOL_SET.has(n)) return true; // only in the catalog while the chat has a video
   if (CORE_TOOLS.has(n) || NOTE_TOOLS.has(n) || (s.activeTools || []).includes(n) || mcpByWs.get(wsKey(s.workspace))?.always?.has(n) || EXT_TOOL_INFO.has(n)) return true;
   return model.provider !== 'ollama' && STUDIO_TOOLS.has(n); // cloud models keep the studio tools they were tuned with
 }
@@ -3759,6 +3778,7 @@ const TOOL_HINTS = {
   package_app: 'update.bat + installer', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide',
   schedule_task: 'recurring automation', web_interact: 'click and fill web pages', search_chats: 'earlier chats', read_chat_notes: 'notes other chats kept (goal, decisions, state)', remember: 'save a memory',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', detect_palette: 'colors in an image', read_image_text: 'text in an image', look_at_image: 'see an image: built-in vision',
+  inspect_frame: 'one frame of an attached video at full size, or a region of it', scrub_clip: 'a short stretch of an attached video, up to 30 frames a second', diff_frames: 'what changed between two frames of an attached video',
   computer: "use the user's Windows computer: screenshot, click, type, keys, windows; zoom and measure to check UI", create_image: 'make a picture, logo or app icon (.ico) from SVG or HTML', create_sound: 'make a sound effect, alarm or song as .wav, or a sound module for an app', create_video: 'make an animation or video (mp4, webm, gif) with a soundtrack', create_3d: 'make 3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
   create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', manage_mcp: 'add or connect MCP servers', user_browser: "the user's own signed-in browser (tabs, read, click, type)", run_e2e: 'end-to-end tests of a web app (plain-language specs)', lsp: 'errors, definitions, references, renames', repo_map: 'outline of an unfamiliar project: main files and what each defines', run_code: 'many steps in one go (JavaScript), workflows', screen_capture: 'see the screen (asks first)',
   github_prs: 'GitHub PRs (list, get, create, merge, auto-merge, review, inline comments, resolve)', github_issues: 'GitHub issues (list, get, create, update, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch PR checks/reviews with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
@@ -4391,6 +4411,7 @@ ${CRAFT}`);
   const sentAtts = s.messages.filter((m) => m.role === 'user').flatMap((m) => m.attachments || []);
   if (sentAtts.some((a) => a.kind === 'image')) p.push(IMAGE_TAGS_RULE);
   if (hasNativeVision && videoFramesOn(state.settings) && sentAtts.some((a) => a.kind === 'video' && a.fps && a.frames?.length)) p.push(VIDEO_FRAMES_RULE);
+  if (tools.some((t) => VIDEO_TOOL_SET.has(t.function.name))) p.push(videoToolsRule({ vision: hasNativeVision })); // the hidden video tools (videotools.js)
   if (!tools.some((t) => STUDIO_MAKE.includes(t.function.name) || ['write_file', 'create_artifact', 'note_create', 'create_image', 'create_sound', 'create_video', 'create_3d'].includes(t.function.name)) && !turnMadeFile(s)) p.push(NO_FILES_RULE);
   // The short prompt keeps only what a tool-using turn needs; the guides come back when the message calls for them
   // (a tone tag, a pun or a joke). The hidden plugins' notes still go next to each message that has one.
@@ -4481,13 +4502,15 @@ async function prepareVideoSheets(s, model) {
 }
 const loadPic = (src) => new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => reject(new Error('frame did not load')); img.src = src; }); // (not img.decode(): it never settles in a hidden window)
 // One sheet: the frames side by side on a dark ground, each with its tag and time on a black strip under it.
-async function drawSheet(a, page, [cols, rows]) {
-  const pics = await Promise.all(page.map((f) => loadPic(`data:image/jpeg;base64,${String(f.data).replace(/^data:[^,]*,/, '')}`)));
+// The video tools (runVideoTool) draw theirs with it too: a tile can bring its own tag (label) and right-hand text
+// (right), and opts can make the sheet bigger (side), set the JPEG quality, and draw over each tile (overlay).
+async function drawSheet(a, page, [cols, rows], { side = SHEET_SIDE, quality = 0.82, overlay = null } = {}) {
+  const pics = await Promise.all(page.map((f) => loadPic(`data:${f.mime || 'image/jpeg'};base64,${String(f.data).replace(/^data:[^,]*,/, '')}`)));
   const fw = pics[0].naturalWidth || 512; const fh = pics[0].naturalHeight || 288;
   const usedRows = Math.min(rows, Math.ceil(page.length / cols));
   const usedCols = page.length < cols ? page.length : cols;
   let tw = fw; let th = fh;
-  const fit = Math.min(1, (SHEET_SIDE - (cols + 1) * SHEET_GAP) / (cols * fw), (SHEET_SIDE - (rows + 1) * SHEET_GAP - rows * SHEET_LABEL) / (rows * fh));
+  const fit = Math.min(1, (side - (cols + 1) * SHEET_GAP) / (cols * fw), (side - (rows + 1) * SHEET_GAP - rows * SHEET_LABEL) / (rows * fh));
   tw = Math.floor(fw * fit); th = Math.floor(fh * fit);
   const canvas = document.createElement('canvas');
   canvas.width = usedCols * tw + (usedCols + 1) * SHEET_GAP;
@@ -4503,16 +4526,177 @@ async function drawSheet(a, page, [cols, rows]) {
     g.drawImage(pics[i], x, y, tw, th);
     g.fillStyle = '#000'; g.fillRect(x, y + th, tw, SHEET_LABEL);
     g.fillStyle = '#fff';
-    const time = tileTime(f.t); const timeW = g.measureText(time).width;
+    const time = f.right ?? tileTime(f.t); const timeW = g.measureText(time).width;
     g.textAlign = 'right'; g.fillText(time, x + tw - 6, y + th + SHEET_LABEL / 2);
     g.textAlign = 'left';
     // The tag keeps its end ("#12 frame"); a long file name gives way first.
-    const tag = tileLabel(a.name || 'video.mp4', f); const room = tw - timeW - 18;
-    const tail = tag.slice(String(a.name || 'video.mp4').length);
-    const label = g.measureText(tag).width <= room ? tag : `${clip(String(a.name || 'video.mp4'), Math.max(24, room - g.measureText(tail).width))}${tail}`;
+    const name = String(a.name || 'video.mp4');
+    const tag = f.label || tileLabel(name, f); const room = tw - timeW - 18;
+    const tail = tag.startsWith(name) ? tag.slice(name.length) : '';
+    const label = g.measureText(tag).width <= room || !tail ? tag : `${clip(name, Math.max(24, room - g.measureText(tail).width))}${tail}`;
     g.fillText(clip(label, room), x + 6, y + th + SHEET_LABEL / 2);
+    if (overlay) { g.save(); overlay(g, i, x, y, tw, th); g.restore(); }
   });
-  return String(canvas.toDataURL('image/jpeg', 0.82)).split(',')[1];
+  return String(canvas.toDataURL('image/jpeg', quality)).split(',')[1];
+}
+
+// ------------------------------------------------------------------ the video tools (public/plugins/videotools.js)
+// inspect_frame, scrub_clip and diff_frames read an attached video again, with the same video element and canvas as
+// when it was attached (extractVideoFrames, drawSheet). The file comes from this page while it is open (videoFiles),
+// else from the copy the app keeps in the chat's scratchpad (lib/videokeep.js), sent there when the message is sent.
+const videoFiles = new Map(); // attachment id -> the File itself (the newest 8), so a tool needn't wait for the server
+const videoKeeps = new Map(); // attachment id -> its upload, while it runs
+const videoBlobs = new Map(); // "chat|file" -> a kept video read back from the server (the newest 2)
+function rememberVideoFile(id, file) {
+  videoFiles.set(id, file);
+  while (videoFiles.size > 8) videoFiles.delete(videoFiles.keys().next().value);
+}
+// The videos of a message just sent go to the server to be kept. Not waited for: the reply starts at once, and a video
+// tool that needs one waits for its upload. a.kept = { chat, file, size } is saved with the chat.
+function keepVideos(s, atts) {
+  for (const a of atts) {
+    const file = a.kind === 'video' && !a.kept ? videoFiles.get(a.id) : null;
+    if (!file) continue;
+    const job = api(`/api/videos/keep?chat=${encodeURIComponent(s.id)}&name=${encodeURIComponent(a.name || file.name || 'video')}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file })
+      .then((r) => { a.kept = { chat: s.id, file: r.file, size: r.size }; delete a.keepError; })
+      .catch((e) => { a.keepError = String(e?.message || e).slice(0, 200); console.warn('Could not keep the video:', e); })
+      .finally(() => { videoKeeps.delete(a.id); if (state.sessions.some((x) => x.id === s.id)) touch(s, false, true); }); // (saved with the chat, unless it was deleted meanwhile)
+    videoKeeps.set(a.id, job);
+  }
+}
+// The video's bytes: { blob } or { why, detail } when the original is gone (videotools.js goneText).
+async function videoSource(a) {
+  const live = videoFiles.get(a.id);
+  if (live) return { blob: live };
+  if (videoKeeps.has(a.id)) await videoKeeps.get(a.id);
+  if (!a.kept?.file) return a.keepError ? { why: 'failed', detail: a.keepError } : { why: 'old' };
+  const key = `${a.kept.chat}|${a.kept.file}`;
+  if (videoBlobs.has(key)) { const b = videoBlobs.get(key); videoBlobs.delete(key); videoBlobs.set(key, b); return { blob: b }; }
+  const r = await fetch(`/api/videos/kept?chat=${encodeURIComponent(a.kept.chat)}&file=${encodeURIComponent(a.kept.file)}`, { headers: { 'x-comedy': '1' } });
+  if (r.status === 404) return { why: 'gone' };
+  if (!r.ok) throw new Error(`the kept copy of ${a.name} could not be read (${r.status})`);
+  const blob = new Blob([await r.blob()], { type: videoMime(a.name, a.mime) });
+  videoBlobs.set(key, blob);
+  while (videoBlobs.size > 2) videoBlobs.delete(videoBlobs.keys().next().value);
+  return { blob };
+}
+async function runVideoTool(s, tc, run) {
+  const args = tc.args || {};
+  const vids = chatVideos(s.messages);
+  if (!vids.length) return { ok: false, output: NO_VIDEO };
+  const hit = findVideo(vids, args.video);
+  if (!hit) return { ok: false, output: `Error: no video "${args.video}" in this chat. The videos here: ${videoList(vids)}.` };
+  const a = hit.a;
+  const sees = hasCap(physicalModelFor(s), 'vision');
+  if (tc.name === 'scrub_clip' && !sees) return { ok: false, output: 'Error: this model can\'t see pictures, so a sheet of frames is no use to it. Use inspect_frame (built-in vision\'s report of one frame) or diff_frames (what changed between two frames) instead.' };
+  // The arguments first (cheap), then the file.
+  const one = tc.name === 'inspect_frame' ? momentOf(a, { frame: args.frame, time: args.time }) : null;
+  const pair = tc.name === 'diff_frames' ? [momentOf(a, { frame: args.from_frame, time: args.from_time }), momentOf(a, { frame: args.to_frame, time: args.to_time })] : null;
+  const plan = tc.name === 'scrub_clip' ? scrubPlan(a, args) : null;
+  const err = one?.error || pair?.find((m) => m.error)?.error || plan?.error;
+  if (err) return { ok: false, output: `Error: ${err}` };
+  if (pair && Math.abs(pair[0].t - pair[1].t) < 0.01) return { ok: false, output: `Error: those are the same moment (${secs(pair[0].t)}): give two different frames.` };
+  try {
+    const src = await videoSource(a);
+    if (!src.blob) return { ok: false, output: goneText(a, src.why, src.detail) };
+    const unread = (what) => ({ ok: false, output: `Error: the browser could not read ${a.name || 'the video'} ${what}.` });
+    if (tc.name === 'inspect_frame') return await inspectFrame(a, src.blob, one, args.region, sees, run, unread);
+    if (tc.name === 'scrub_clip') return await scrubClip(a, src.blob, plan, unread);
+    return await diffFrames(a, src.blob, pair, args.region, sees, run, unread);
+  } catch (e) {
+    if (run?.ac?.signal.aborted || e.name === 'AbortError') throw e;
+    return { ok: false, output: `Error: ${e.message}` };
+  }
+}
+// One frame at full size, or a region enlarged. A model that can't see gets built-in vision's report of it instead.
+async function inspectFrame(a, blob, m, region, sees, run, unread) {
+  let zoom = null;
+  const got = await extractVideoFrames(blob, {
+    quality: 0.92, type: sees ? 'image/jpeg' : 'image/png',
+    pick: (w, h) => {
+      zoom = zoomPlan(w, h, sees ? region : ''); // (built-in vision zooms by itself)
+      return zoom.error ? zoom : { times: [m.t], box: zoom.box, width: zoom.width, height: zoom.height };
+    },
+  });
+  if (got.error) return { ok: false, output: `Error: ${got.error}` };
+  const f = got.frames?.[0];
+  if (!f) return unread(`at ${secs(m.t)}`);
+  const size = `${got.width}×${got.height}`;
+  if (!sees) {
+    // Built-in vision measures the whole frame; the region goes in the video's pixels, scaled like the frame.
+    let zone = null;
+    if (region) {
+      const z = zoomPlan(got.width, got.height, region);
+      if (z.error) return { ok: false, output: `Error: ${z.error}` };
+      const k = zoom.scale;
+      zone = { x: Math.round(z.box.x * k), y: Math.round(z.box.y * k), w: Math.max(1, Math.round(z.box.w * k)), h: Math.max(1, Math.round(z.box.h * k)) };
+    }
+    const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: [{ name: m.tag, mime: 'image/png', data: f.data }], ...(zone ? { region: zone } : {}), show: 'summary', mode: 'full' }), signal: run?.ac?.signal });
+    const scaled = zoom.scale < 1 ? ` Built-in vision measured it at ${zoom.width}×${zoom.height}, so its pixel positions are ${Math.round(1 / zoom.scale * 100) / 100}× smaller than the video's.` : '';
+    return { ok: true, output: `${m.tag}, ${secs(m.t)} (the frame is ${size}).${scaled}\n\n${r.text}` };
+  }
+  const where = region ? `${boxText(zoom.box)} of the ${size} frame${zoom.scale > 1 ? `, enlarged ${zoom.scale}×` : ''}` : `the whole ${size} frame${zoom.scale < 1 ? `, shown at ${zoom.width}×${zoom.height}` : ' at full size'}`;
+  const pic = await drawSheet(a, [{ t: m.t, data: f.data, label: region ? `${m.tag}, ${boxText(zoom.box)}` : m.tag, right: scrubTime(m.t) }], [1, 1], { side: ZOOM_SIDE + 2 * SHEET_GAP, quality: 0.9 });
+  return { ok: true, output: `${m.tag}, ${secs(m.t)}: ${where}. ${pictureNext}`, shot: `data:image/jpeg;base64,${pic}`, shotNote: shotNoteFor('inspect_frame', `${m.tag} at ${secs(m.t)}, ${where}; its tag and time are written under it`) };
+}
+// A short stretch at a higher rate, on one sheet, each tile's tag and time under it.
+async function scrubClip(a, blob, plan, unread) {
+  let grid = plan.grid;
+  const got = await extractVideoFrames(blob, {
+    quality: 0.8,
+    pick: (w, h) => { grid = scrubGrid(plan.times.length, w || a.width, h || a.height); const d = fitFrameSize(w, h, SCRUB_TILE_SIDE); return { times: plan.times, width: d.width, height: d.height }; },
+  });
+  if (got.error) return { ok: false, output: `Error: ${got.error}` };
+  const frames = got.frames || [];
+  if (!frames.length) return unread(`from ${secs(plan.from)}`);
+  const page = frames.map((f) => ({ t: f.t, data: f.data, label: scrubLabel(a, f.t), right: scrubTime(f.t) }));
+  const pic = await drawSheet(a, page, grid);
+  const name = a.name || 'video.mp4';
+  const to = frames.at(-1).t;
+  const text = [
+    `Scrub of ${name} from ${secs(plan.from)} to ${secs(to)}, ${plan.fps} frames a second: ${frames.length} frame${frames.length === 1 ? '' : 's'} on one sheet (${grid[0]}×${grid[1]}), read left to right, then top to bottom.`,
+    a.fps ? `Under each tile: its tag (a tile on one of the frames you were given keeps that frame's tag, "${name} #11 frame"; one between them says which frame it comes after, "${name} after #11") and its time (m:ss.cc).` : 'Under each tile: its time (m:ss.cc).',
+    frames.length < plan.times.length ? `Reading stopped early: the sheet ends at ${secs(to)}.` : plan.cut ? `The stretch was cut to fit one sheet at this rate: scrub again from ${secs(to)} for the rest, or ask for fewer frames a second.` : '',
+    pictureNext,
+  ].filter(Boolean).join(' ');
+  return { ok: true, output: text, shot: `data:image/jpeg;base64,${pic}`, shotNote: shotNoteFor('scrub_clip', `${name} from ${secs(plan.from)} to ${secs(to)} at ${plan.fps} frames a second, ${frames.length} tiles read left to right then top to bottom, each with its tag and time under it`) };
+}
+// What changed between two frames (built-in vision's compare, lib/vision compareFrames); a model that sees also gets
+// the two side by side, the changed areas outlined and numbered like the list.
+async function diffFrames(a, blob, [A, B], region, sees, run, unread) {
+  let zoom = null; let k = 1;
+  const got = await extractVideoFrames(blob, {
+    type: 'image/png',
+    pick: (w, h) => {
+      zoom = zoomPlan(w, h, region);
+      if (zoom.error) return zoom;
+      k = Math.min(1, DIFF_SIDE / Math.max(zoom.box.w, zoom.box.h));
+      return { times: [A.t, B.t], box: zoom.box, width: Math.max(1, Math.round(zoom.box.w * k)), height: Math.max(1, Math.round(zoom.box.h * k)) };
+    },
+  });
+  if (got.error) return { ok: false, output: `Error: ${got.error}` };
+  const [fa, fb] = got.frames || [];
+  if (!fa || !fb) return unread(`at ${secs(fa ? B.t : A.t)}`);
+  const r = await api('/api/videos/compare', { method: 'POST', body: JSON.stringify({ a: { name: A.tag, data: fa.data }, b: { name: B.tag, data: fb.data }, offset: { x: zoom.box.x, y: zoom.box.y }, scale: k }), signal: run?.ac?.signal });
+  const where = region ? ` in ${boxText(zoom.box)} of the ${got.width}×${got.height} frame` : '';
+  const head = `${A.tag} (${secs(A.t)}) → ${B.tag} (${secs(B.t)})${where}. Positions are in the video's own pixels.`;
+  if (!sees) return { ok: true, output: `${head}\n\n${r.text}` };
+  const regions = r.diff?.regions || [];
+  const overlay = (g, i, x, y, tw, th) => {
+    const sx = tw / zoom.box.w; const sy = th / zoom.box.h;
+    g.lineWidth = 3; g.font = 'bold 16px "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif'; g.textBaseline = 'top';
+    regions.forEach((reg, j) => {
+      const bx = x + (reg.box.x - zoom.box.x) * sx; const by = y + (reg.box.y - zoom.box.y) * sy;
+      const bw = Math.max(4, reg.box.w * sx); const bh = Math.max(4, reg.box.h * sy);
+      g.strokeStyle = '#ff2d55'; g.strokeRect(bx, by, bw, bh);
+      const tag = String(j + 1); const lw = g.measureText(tag).width + 8;
+      g.fillStyle = '#ff2d55'; g.fillRect(bx, Math.max(y, by - 20), lw, 20);
+      g.fillStyle = '#fff'; g.fillText(tag, bx + 4, Math.max(y, by - 20) + 2);
+    });
+  };
+  const pic = await drawSheet(a, [{ t: A.t, data: fa.data, mime: 'image/png', label: A.tag, right: scrubTime(A.t) }, { t: B.t, data: fb.data, mime: 'image/png', label: B.tag, right: scrubTime(B.t) }], [2, 1], { overlay, quality: 0.88 });
+  const marks = regions.length ? '; the changed areas are outlined on both and numbered as in its list of changed areas (1 is the largest)' : '';
+  return { ok: true, output: `${head}\n\n${r.text}\n\n${pictureNext}`, shot: `data:image/jpeg;base64,${pic}`, shotNote: shotNoteFor('diff_frames', `${A.tag} (left) and ${B.tag} (right) side by side${where}${marks}`) };
 }
 
 // recent: one of the latest few user messages, which carry the whole built-in vision report of their pictures.
@@ -4652,7 +4836,9 @@ function buildMessages(s, model, sys) {
       }
       const shotMsg = hasCap(model, 'vision') && (m.toolCalls || []).map((t) => msgs.find((x) => x.role === 'tool' && x.toolCallId === t.id && x.shot)).find(Boolean);
       if (shotMsg?.shot) {
-        const note = `[The screenshot ${shotMsg.toolName || 'web_interact'} took just now, from Comedy Harness, not typed by the user. Look at it for what it shows.]${shotMsg.shotSight ? shotVisionText(shotMsg.shotSight, { native: true, source: shotMsg.toolName || 'screenshot' }) : ''}`;
+        // A picture a tool drew (the video tools' frames, sheets and diffs) says what it is; a screenshot says so.
+        const note = shotMsg.shotNote ? `[${shotMsg.shotNote}]`
+          : `[The screenshot ${shotMsg.toolName || 'web_interact'} took just now, from Comedy Harness, not typed by the user. Look at it for what it shows.]${shotMsg.shotSight ? shotVisionText(shotMsg.shotSight, { native: true, source: shotMsg.toolName || 'screenshot' }) : ''}`;
         const b64 = String(shotMsg.shot).replace(/^data:[^,]*,/, '');
         out.push(model.provider === 'ollama' ? { role: 'user', content: note, images: [b64] } : { role: 'user', content: [{ type: 'text', text: note }, { type: 'image_url', image_url: { url: shotMsg.shot } }] });
       }
@@ -5335,15 +5521,15 @@ async function runTurn(s) {
       const pushResult = (tc, result) => {
         const diffs = (result.meta?.fileChanges || []).filter((f) => f.diff).map((f) => f.preview);
         const curModel = model || physicalModelFor(s);
-        if (result.shot) for (const x of s.messages) { delete x.shot; delete x.shotSight; } // only the newest screenshot is kept in the chat
-        if (result.shot) {
+        if (result.shot) for (const x of s.messages) { delete x.shot; delete x.shotSight; delete x.shotNote; } // only the newest screenshot is kept in the chat
+        if (result.shot && !result.shotNote) { // (a picture with its own note, from the video tools, already says it comes next)
           result.output = hasCap(curModel, 'vision')
             ? `${result.output}\n\n(The screenshot itself comes with the next message.)`
             : result.shotSight
               ? `${result.output}${shotVisionText(result.shotSight, { native: false, source: tc.name })}`
               : `${result.output}\n\n(This model cannot see images: answer from the page text above.)`;
         }
-        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
+        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.shot && result.shotNote ? { shotNote: result.shotNote } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
       };
       for (let i = 0; i < calls.length; i++) {
         if (run.ac.signal.aborted) break;
@@ -5879,6 +6065,7 @@ async function executeToolInner(s, tc, run, asst) {
     const answer = await waitFor(s, tc, run, asst);
     return answer == null ? { ok: false, output: 'The user did not answer (stopped).' } : { ok: true, output: answer };
   }
+  if (VIDEO_TOOL_SET.has(tc.name)) return runVideoTool(s, tc, run); // read in this page, in every mode
   if (STUDIO_TOOLS.has(tc.name) && !(s.mode === 'plan' && !READ_TOOLS.has(tc.name))) return runStudioTool(s, tc, run, asst);
   if (NOTE_TOOLS.has(tc.name) && !(s.mode === 'plan' && NOTE_WRITE.includes(tc.name))) return runNoteTool(s, tc, run, asst);
   if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && !['read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'create_image', 'create_sound', 'create_video', 'create_3d'].includes(tc.name))
@@ -7314,6 +7501,7 @@ async function send(opts = {}) {
   s.messages.push({ id: uid(), role: 'user', content: text, attachments: atts, ts: Date.now(), ...(memText !== undefined && memText !== text ? { memText } : {}), ...(hookNote.length ? { hookNote: hookNote.join('\n\n').slice(0, 8000) } : {}), ...(localNote ? { localNote } : {}) });
   s.model ||={ provider: model.provider, name: model.name };
   noteModelUsed(model); // the next new chat starts with it
+  keepVideos(s, atts); // the attached videos go to the chat's scratchpad, for the video tools (not waited for)
   state.attachments = [];
   input.value = ''; autosize(); renderAttachments(); hideSlash();
   if (wasEditing) restoreDraft(s); else dropDraft(s.id); // sent: nothing left to keep (after an edit, your parked draft comes back)
@@ -8127,7 +8315,11 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
 // longer video), 512 px, and a frame that looks the same as the last one kept is stored as { n, t, same } with no
 // picture. Each kept frame has d, how much it changed. The time limit grows with the number of frames (seeking is
 // about 6 ms a frame here); reading that stops early keeps what it has, and readTo says how far it got.
-async function extractVideoFrames(file, { maxFrames = 8, maxSide = 768, quality = 0.8, timeoutMs = 15000, plugin = false, onProgress = null } = {}) {
+// pick: the video tools (runVideoTool): (width, height, duration) => { times, box?, width?, height? } or { error },
+// once the video's size is known: which moments to read, which part of the picture (box, in the video's pixels) and
+// at what size; frames come back { t, data } in that order, as `type` (image/png: built-in vision opens PNG on every
+// system).
+async function extractVideoFrames(file, { maxFrames = 8, maxSide = 768, quality = 0.8, timeoutMs = 15000, plugin = false, onProgress = null, pick = null, type = 'image/jpeg' } = {}) {
   if (typeof document === 'undefined' || typeof URL?.createObjectURL !== 'function') return { frames: [] };
   if (plugin) { maxSide = FRAME_SIDE; quality = FRAME_QUALITY; }
   let deadline = Date.now() + timeoutMs;
@@ -8169,7 +8361,10 @@ async function extractVideoFrames(file, { maxFrames = 8, maxSide = 768, quality 
     const width = video.videoWidth > 0 ? Math.round(video.videoWidth) : undefined;
     const height = video.videoHeight > 0 ? Math.round(video.videoHeight) : undefined;
 
-    const dims = fitFrameSize(width, height, maxSide);
+    const chosen = pick ? pick(width, height, Number.isFinite(rawDur) && rawDur > 0 ? rawDur : 0) : null;
+    if (chosen?.error) return { duration, width, height, frames: [], error: chosen.error };
+    const box = chosen?.box || null;
+    const dims = chosen?.width ? { width: chosen.width, height: chosen.height } : fitFrameSize(box ? box.w : width, box ? box.h : height, maxSide);
     if (!dims.width || !dims.height) return { duration, width, height, frames: [] };
 
     const canvas = document.createElement('canvas');
@@ -8177,10 +8372,11 @@ async function extractVideoFrames(file, { maxFrames = 8, maxSide = 768, quality 
     canvas.height = dims.height;
     const ctx = canvas.getContext('2d');
     if (!ctx) return { duration, width, height, frames: [] };
+    if (chosen) ctx.imageSmoothingQuality = 'high'; // a region enlarged for a closer look
 
     const frames = [];
-    const plan = plugin ? frameTimes(rawDur) : null;
-    const timestamps = plan ? plan.times : videoFrameTimestamps(rawDur, maxFrames);
+    const plan = plugin && !chosen ? frameTimes(rawDur) : null;
+    const timestamps = chosen ? chosen.times : plan ? plan.times : videoFrameTimestamps(rawDur, maxFrames);
     if (plan) deadline = Date.now() + Math.min(120000, timeoutMs + 150 * timestamps.length);
     // The grey copy the duplicate check compares (sameFrame); the last kept frame's copy and number.
     const sig = plan ? Object.assign(document.createElement('canvas'), { width: SIG_W, height: SIG_H }) : null;
@@ -8205,7 +8401,14 @@ async function extractVideoFrames(file, { maxFrames = 8, maxSide = 768, quality 
       }
       if (video.readyState < 2) break;
       try {
-        ctx.drawImage(video, 0, 0, dims.width, dims.height);
+        if (box) ctx.drawImage(video, box.x, box.y, box.w, box.h, 0, 0, dims.width, dims.height);
+        else ctx.drawImage(video, 0, 0, dims.width, dims.height);
+        if (chosen) {
+          const b64 = String(canvas.toDataURL(type, quality) || '').split(',')[1];
+          if (!b64) break;
+          frames.push({ t: Math.round(t * 100) / 100, data: b64 });
+          continue;
+        }
         if (plan) {
           const n = idx + 1;
           const now = grey();
@@ -8256,6 +8459,7 @@ async function addFiles(files) {
         a.kind = 'video';
         a.mime = videoMime(file.name, file.type);
         a.size = file.size;
+        rememberVideoFile(a.id, file); // kept when the message is sent, for the video tools (keepVideos)
         shown();
         // The video frames plugin (Settings → General): a frame every 0.2 s; off, 8 still frames as before.
         let drawn = 0;
@@ -11258,6 +11462,7 @@ function liveStatus(s, m) {
       case 'detect_palette': return ['Scanning', 'colors'];
       case 'read_image_text': return ['Reading', 'text in the image'];
       case 'look_at_image': return ['Looking', a.region ? `closer at ${String(a.region).slice(0, 40)}` : 'at the image'];
+      case 'inspect_frame': case 'scrub_clip': case 'diff_frames': return ['Looking', `closer at ${videoArgPreview(t).slice(0, 60)}`];
       case 'create_presentation': return ['Building', `presentation ${a.deck?.title || ''}`];
       case 'create_document': return ['Writing', `document ${a.document?.title || ''}`];
       case 'create_spreadsheet': return ['Building', `spreadsheet ${a.workbook?.title || ''}`];
