@@ -3241,3 +3241,65 @@
 3311	Arrêté à la fermeture de Comedy Harness.
 3312	d’une image précédente, à nouveau
 3313	des images de cette discussion
+3314	Cette discussion tourne dans une autre fenêtre.
+3315	Vérifier les fournisseurs…
+3316	Approuver depuis votre téléphone
+3317	Associez votre téléphone comme une appli de télécommande : il scanne un QR code, puis il peut appuyer sur Autoriser ou Refuser pour les demandes de l’IA et lire la discussion d’où elles viennent, sur le même Wi-Fi. Pas de compte, et rien ne passe par Internet.
+3318	Ouvre un port sur votre réseau domestique
+3319	Scannez-le avec l’appareil photo du téléphone, ou ouvrez {0} sur le téléphone et saisissez ce code :
+3320	Il ne sert qu’une fois et expire dans {0} min.
+3321	Nouveau code
+3322	Associer un téléphone…
+3323	Aucune adresse réseau trouvée : connectez d’abord ce PC au Wi-Fi.
+3324	Vu pour la dernière fois : {0}
+3325	Même Wi-Fi uniquement, sauf si vous utilisez une appli de réseau privé comme Tailscale (avec sa propre connexion, pas un compte Comedy Harness). La page est en HTTP simple sur votre réseau : utilisez-la chez vous, pas sur un Wi-Fi public. Windows peut demander une fois de laisser passer Comedy Harness par son pare-feu : autorisez-le sur les réseaux privés.
+3326	Autorisé sur {0}.
+3327	Refusé sur {0}.
+3328	Téléphone
+3329	Pas encore vérifié
+3330	Vérifier les fournisseurs
+3331	Envoie à chaque fournisseur qui a une clé un vrai tour en deux étapes, comme le ferait une discussion : un appel d’outil, puis une réponse tirée de son résultat. Il vérifie le streaming, les appels d’outils, l’usage, les tokens en cache et le coût, et coûte quelques milliers de tokens par fournisseur.
+3332	Aucun fournisseur cloud n’a encore de clé : ajoutez-en une dans Paramètres → Modèles et clés.
+3333	Streaming
+3334	Appel d’outil
+3335	Usage
+3336	Réponse tirée du résultat de l’outil
+3337	Tokens en cache
+3338	Raisonnement
+3339	Coût
+3340	Morceaux reçus : {0}
+3341	Aucun appel d’outil
+3342	Tokens : {0} en entrée, {1} en sortie
+3343	Aucun usage indiqué
+3344	Non atteint
+3345	Tokens en cache à la deuxième étape : {0}
+3346	Aucun indiqué
+3347	Le réglage de réflexion a été refusé : renvoyé sans lui
+3348	Réflexion : {0} caractères
+3349	Aucun texte de réflexion
+3350	Prix inconnu
+3351	Comedy Harness sur votre téléphone
+3352	Associer ce téléphone
+3353	Saisissez le code à 6 chiffres affiché dans Comedy Harness (Paramètres → Autorisations → Approuver depuis votre téléphone).
+3354	Code
+3355	Associer
+3356	Un nom pour ce téléphone
+3357	Associé. Ce téléphone peut répondre aux demandes de l’IA tant qu’il est sur le même réseau que votre PC.
+3358	Rien n’attend votre accord.
+3359	Lire la discussion
+3360	Masquer la discussion
+3361	Autorisé
+3362	Refusé
+3363	Ce téléphone n’est plus associé : associez-le à nouveau dans Comedy Harness.
+3364	Impossible de joindre Comedy Harness. Le PC est-il allumé et sur le même réseau ?
+3365	Vous
+3366	IA
+3367	Oublier cette association
+3368	Trop d’essais : attendez une minute.
+3369	Le code est faux ou a expiré. Créez-en un nouveau dans Comedy Harness.
+3370	Cette demande a déjà reçu une réponse.
+3371	Seule une discussion qui attend votre accord peut être lue ici.
+3372	Discussion introuvable.
+3373	Approuver depuis votre téléphone est désactivé.
+3374	Aucun port libre pour la page du téléphone.
+3375	Approuver depuis votre téléphone sur le même Wi-Fi

@@ -3254,3 +3254,65 @@
 3311	Stopped when Comedy Harness closed.
 3312	again at an earlier picture
 3313	at the pictures in this chat
+3314	This chat is running in another window.
+3315	Check providers…
+3316	Approve from your phone
+3317	Pair your phone like a TV remote app: it scans a QR code, then it can press Allow or Deny for the AI’s requests and read the chat they come from, on the same Wi-Fi. No account, and nothing goes through the internet.
+3318	Opens a port on your home network
+3319	Scan it with the phone’s camera, or open {0} on the phone and enter this code:
+3320	It works once and runs out in {0} min.
+3321	New code
+3322	Pair a phone…
+3323	No network address found: connect this PC to Wi-Fi first.
+3324	Last seen {0}
+3325	Same Wi-Fi only, unless you use a private network app such as Tailscale (its own sign-in, not a Comedy Harness account). The page is plain HTTP on your network: use it at home, not on public Wi-Fi. Windows may ask once to let Comedy Harness through its firewall: allow it on private networks.
+3326	Allowed on {0}.
+3327	Denied on {0}.
+3328	Phone
+3329	Not checked yet
+3330	Check providers
+3331	Sends one real two-step turn to each provider with a key, as a chat would: a tool call, then an answer from the tool’s result. It checks streaming, tool calls, usage, cached tokens and cost, and costs a few thousand tokens per provider.
+3332	No cloud provider has a key yet: add one in Settings → Models & keys.
+3333	Streaming
+3334	Tool call
+3335	Usage
+3336	Answer from the tool result
+3337	Cached tokens
+3338	Reasoning
+3339	Cost
+3340	Streamed pieces: {0}
+3341	No tool call
+3342	Tokens: {0} in, {1} out
+3343	No usage reported
+3344	Not reached
+3345	Cached tokens on the second step: {0}
+3346	None reported
+3347	The thinking setting was refused: sent again without it
+3348	Thinking: {0} characters
+3349	No thinking text
+3350	No price known
+3351	Comedy Harness on your phone
+3352	Pair this phone
+3353	Enter the 6-digit code shown in Comedy Harness (Settings → Permissions → Approve from your phone).
+3354	Code
+3355	Pair
+3356	A name for this phone
+3357	Paired. This phone can answer the AI’s requests while it is on the same network as your PC.
+3358	Nothing is waiting for your OK.
+3359	Read the chat
+3360	Hide the chat
+3361	Allowed
+3362	Denied
+3363	This phone is not paired any more: pair it again in Comedy Harness.
+3364	Comedy Harness cannot be reached. Is the PC on and on the same network?
+3365	You
+3366	AI
+3367	Forget this pairing
+3368	Too many tries: wait a minute.
+3369	The code is wrong or has run out. Make a new one in Comedy Harness.
+3370	That request was already answered.
+3371	Only a chat that is waiting for your OK can be read here.
+3372	Chat not found.
+3373	Approve from your phone is off.
+3374	No free port for the phone page.
+3375	Approve from your phone on the same Wi-Fi

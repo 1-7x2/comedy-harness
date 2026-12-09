@@ -3240,3 +3240,65 @@
 3311	Se detuvo cuando Comedy Harness se cerró.
 3312	otra vez una imagen anterior
 3313	las imágenes de este chat
+3314	Este chat se está ejecutando en otra ventana.
+3315	Comprobar proveedores…
+3316	Aprobar desde tu teléfono
+3317	Empareja tu teléfono como una app de mando a distancia de la tele: escanea un código QR y, desde entonces, puede pulsar Permitir o Denegar en las peticiones de la IA y leer el chat del que vienen, en la misma Wi-Fi. Sin cuenta, y nada pasa por internet.
+3318	Abre un puerto en tu red doméstica
+3319	Escanéalo con la cámara del teléfono, o abre {0} en el teléfono e introduce este código:
+3320	Sirve una vez y caduca en {0} min.
+3321	Nuevo código
+3322	Emparejar un teléfono…
+3323	No se encontró ninguna dirección de red: conecta primero este PC a la Wi-Fi.
+3324	Visto por última vez: {0}
+3325	Solo en la misma Wi-Fi, salvo que uses una app de red privada como Tailscale (con su propio inicio de sesión, no una cuenta de Comedy Harness). La página es HTTP simple en tu red: úsala en casa, no en una Wi-Fi pública. Windows puede preguntar una vez si deja pasar Comedy Harness por su firewall: permítelo en redes privadas.
+3326	Permitido desde {0}.
+3327	Denegado desde {0}.
+3328	Teléfono
+3329	Sin comprobar
+3330	Comprobar proveedores
+3331	Envía un turno real de dos pasos a cada proveedor con clave, como lo haría un chat: una llamada a una herramienta y luego una respuesta a partir de su resultado. Comprueba el streaming, las llamadas a herramientas, el uso, los tokens en caché y el coste, y gasta unos pocos miles de tokens por proveedor.
+3332	Ningún proveedor en la nube tiene clave todavía: añade una en Configuración → Modelos y claves.
+3333	Streaming
+3334	Llamada a herramienta
+3335	Uso
+3336	Respuesta a partir del resultado
+3337	Tokens en caché
+3338	Razonamiento
+3339	Coste
+3340	Fragmentos recibidos: {0}
+3341	Ninguna llamada a herramienta
+3342	Tokens: {0} de entrada, {1} de salida
+3343	No se informó del uso
+3344	No se llegó
+3345	Tokens en caché en el segundo paso: {0}
+3346	No se informó de ninguno
+3347	Se rechazó el ajuste de razonamiento: se envió de nuevo sin él
+3348	Razonamiento: {0} caracteres
+3349	Sin texto de razonamiento
+3350	Precio desconocido
+3351	Comedy Harness en tu teléfono
+3352	Emparejar este teléfono
+3353	Introduce el código de 6 cifras que muestra Comedy Harness (Configuración → Permisos → Aprobar desde tu teléfono).
+3354	Código
+3355	Emparejar
+3356	Un nombre para este teléfono
+3357	Emparejado. Este teléfono puede responder a las peticiones de la IA mientras esté en la misma red que tu PC.
+3358	No hay nada esperando tu OK.
+3359	Leer el chat
+3360	Ocultar el chat
+3361	Permitido
+3362	Denegado
+3363	Este teléfono ya no está emparejado: vuelve a emparejarlo en Comedy Harness.
+3364	No se puede contactar con Comedy Harness. ¿Está el PC encendido y en la misma red?
+3365	Tú
+3366	IA
+3367	Olvidar este emparejamiento
+3368	Demasiados intentos: espera un minuto.
+3369	El código es incorrecto o ha caducado. Crea uno nuevo en Comedy Harness.
+3370	Esa petición ya se respondió.
+3371	Aquí solo se puede leer un chat que espera tu OK.
+3372	No se encontró el chat.
+3373	Aprobar desde tu teléfono está desactivado.
+3374	No hay ningún puerto libre para la página del teléfono.
+3375	Aprobar desde tu teléfono en la misma Wi-Fi

@@ -86,8 +86,17 @@ test('built-in win32, darwin, and linux adapters all satisfy the formal backend 
   assert.ok(all.some((b) => b.platform === 'linux'));
 });
 
-test('darwin, linux, and unknown OS stubs clearly report "not supported on this OS yet"', async () => {
-  for (const plat of ['darwin', 'linux', 'freebsd']) {
+// (macOS and Linux have real backends since roadmap Later 1: scripts/checks/computer-mac-linux.test.mjs. On a machine
+// that is not one, they say why they cannot start.)
+test('darwin and linux need their own system; an unknown OS clearly reports "not supported on this OS yet"', async () => {
+  for (const plat of ['darwin', 'linux']) {
+    if (plat === process.platform) continue;
+    const st = backendStatus(plat);
+    assert.equal(st.supported, false);
+    assert.ok(st.reason.length > 10, st.reason);
+    await assert.rejects(() => getBackend(plat).start({ platform: plat, env: {} }), (err) => err?.code === 'COMPUTER_UNSUPPORTED_OS');
+  }
+  for (const plat of ['freebsd']) {
     const adapter = getBackend(plat);
     assert.equal(validateBackendAdapter(adapter).ok, true);
 

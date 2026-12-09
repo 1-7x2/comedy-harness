@@ -64,7 +64,7 @@ import {
 } from './lib/cli-ui.js';
 
 const rawArgs = process.argv.slice(2);
-const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust']);
+const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers']);
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
@@ -452,7 +452,7 @@ const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'repo_map
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
 const CLI_CORE = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'run_e2e', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'todo_write', 'ask_user', 'delegate_task']);
-const CLI_HINTS = { wrap_up: 'the next-step box: a recap, and a question with one or two answers', mark_chapter: 'a divider when the work moves to a new phase', computer: "use the user's Windows computer: screenshot, click, type, keys, windows, zoom, measure", create_image: 'picture, logo or .ico app icon from SVG or HTML', create_sound: 'sound effect, alarm or music (.wav), or a sound module for an app', create_video: 'animation or video (mp4, webm, gif) with a soundtrack', create_3d: '3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
+const CLI_HINTS = { wrap_up: 'the next-step box: a recap, and a question with one or two answers', mark_chapter: 'a divider when the work moves to a new phase', computer: "use the user's computer (Windows, macOS, Linux): screenshot, click, type, keys, windows, zoom, measure", create_image: 'picture, logo or .ico app icon from SVG or HTML', create_sound: 'sound effect, alarm or music (.wav), or a sound module for an app', create_video: 'animation or video (mp4, webm, gif) with a soundtrack', create_3d: '3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
   look_at_image: 'see or measure an image file: built-in vision, zoom, points, diff', pick_color: 'exact colors in an image file (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared', view_chat_image: 'a picture from earlier in this chat again (Image 3, Shot 2)', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
   manage_task: 'background processes', notebook_edit: 'Jupyter notebook cells', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide', remember: 'save a memory', search_chats: 'earlier chats',
   github_prs: 'GitHub pull requests (list, view, create, merge, auto-merge, review, inline comments)', github_issues: 'GitHub issues (list, view, create, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch a PR with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
@@ -547,9 +547,12 @@ const profileTools = (list) => (CLI_PROFILE === 'restricted' ? list.filter((t) =
   : CLI_PROFILE ? list.filter((t) => !t.name.startsWith('mcp_') && t.name !== 'manage_mcp') : list);
 // Your hooks, unless a profile turns them off.
 let CLI_HOOK_EVENTS = false; // --include-hook-events
+// Through the server runtime's session runner (lib/runtime/session-runner.js), like the app's: recorded with the turn
+// and announced as hook.fired, whichever surface fired it.
 const cliHooks = async (...a) => {
   if (CLI_PROFILE) return { decision: '', reason: '', context: [], ran: 0, errors: [] };
-  const r = await srv.runHooks(...a);
+  const [event, input = {}, ws = '', skills = []] = a;
+  const r = await srv.runtimeRunner.fireHook({ event, sessionId: String(input?.session_id || ''), payload: input, workspace: ws || '', skills, source: process.env.COMEDY_ENGINE_SESSION ? 'engine' : 'cli' }).catch((e) => ({ decision: '', reason: '', context: [], ran: 0, errors: [e.message] }));
   if (CLI_HOOK_EVENTS && r?.ran) emit({ type: 'hook', event: a[0], decision: r.decision || '', reason: r.reason || '', notes: r.context?.length || 0, errors: r.errors || [] });
   return r;
 };
@@ -2605,7 +2608,7 @@ async function main() {
   if (opts.version) { console.log(`comedy-harness ${srv.APP_VERSION}`); return; }
   if (opts.help) { showHelp(); return; }
 
-  let workspace = opts.dir || srv.settings.defaultWorkspace || process.cwd();
+  let workspace = opts.dir || srv.settings.defaultWorkspace || process.env.COMEDY_ENGINE_CWD || process.cwd(); // (an engine session's thread cannot chdir: lib/runtime/engine.js)
   if (opts.unknown.length) { console.error(`Unknown option${opts.unknown.length > 1 ? 's' : ''}: ${opts.unknown.join(' ')} (comedy --help lists them).`); process.exit(2); }
 
   if (cmd === 'sessions') { await cliListChats(workspace, null, { archived: !!opts.archived }); return; }
@@ -2877,6 +2880,41 @@ async function main() {
       for (const [p, e] of Object.entries(cat.errors || {})) console.log(`${C.muted}${p}: ${e}${C.reset}`);
     }
     process.exit(0);
+  }
+  // comedy providers check [provider[:model] …] [--effort …] [--json]: one real two-step turn per cloud provider that
+  // has a key (public/providercheck.js, roadmap Step 20), through the CLI's own stream readers. It sends real requests:
+  // a few thousand tokens per provider.
+  if (cmd === 'providers') {
+    const pc = await import('./public/providercheck.js');
+    const [sub = 'check', ...names] = opts.rest;
+    if (sub !== 'check') { console.log('Usage: comedy providers check [provider[:model] …] [--effort off|low|medium|high] [--json]'); process.exit(1); }
+    if (opts.effort) cliEffortSet = opts.effort;
+    const keyed = (id) => { const t = srv.cloudTarget(id); return !t.error && !t.p?.local && !t.p?.keyOptional; };
+    const wanted = names.length
+      ? names.map((n) => { const i = n.indexOf(':'); return { provider: i > 0 ? n.slice(0, i) : n, model: i > 0 ? n.slice(i + 1) : '' }; })
+      : Object.keys(srv.PROVIDER_MAP).filter(keyed).map((provider) => ({ provider, model: '' }));
+    const results = [];
+    for (const w of wanted) {
+      const t = srv.cloudTarget(w.provider);
+      if (t.error) { results.push(pc.judgeCheck({ provider: w.provider, model: w.model || '?', error: t.error })); continue; }
+      const name = w.model || pc.pickCheckModel(w.provider, t.p.models || []);
+      const model = { ...((t.p.models || []).find((x) => x.id === name) || {}), ...modelFromRef(`${w.provider}:${name}`) };
+      if (opts.format !== 'json') process.stdout.write(`${C.dim}Checking ${w.provider}:${name}…${C.reset}\n`);
+      const step = async (n, call) => {
+        let pieces = 0; const t0 = Date.now();
+        try {
+          const r = await callCliModel(model, pc.checkMessages(n, call, call?.thinking), [pc.CHECK_TOOL], { onText: () => { pieces++; } });
+          return { text: r.content || '', pieces: pieces + (r.toolCalls?.length ? 1 : 0), reasoning: r.reasoning || '', toolCalls: (r.toolCalls || []).map((c, i) => (i === 0 && r.thinkingBlocks?.length ? { ...c, thinking: r.thinkingBlocks } : c)), usage: r.usage || null, stopReason: r.stopReason || '', effortDropped: !!model.noEffort, ms: Date.now() - t0 };
+        } catch (e) { return { error: e.message, pieces, toolCalls: [], usage: null, ms: Date.now() - t0 }; }
+      };
+      const first = await step(1);
+      if (first.error) { results.push(pc.judgeCheck({ provider: w.provider, model: name, error: first.error })); continue; }
+      const second = first.toolCalls[0] ? await step(2, first.toolCalls[0]) : null;
+      results.push(pc.judgeCheck({ provider: w.provider, model: name, first, second, cost: replyCost(model, first.usage) + replyCost(model, second?.usage) }));
+    }
+    if (opts.format === 'json') realStdout(`${JSON.stringify({ results })}\n`);
+    else console.log(pc.checkReportText(results));
+    process.exit(results.every((r) => r.ok) ? 0 : 1);
   }
   if (cmd === 'update') {
     const ask = async (q) => { if (opts.yes) return true; if (!process.stdin.isTTY) { console.log(`${q}${C.dim}(no input to read: no)${C.reset}`); return false; } const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); const ok = await askOn(rl)(q); rl.close(); return ok; };

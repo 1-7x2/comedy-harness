@@ -22,6 +22,13 @@ import { createRunning } from './lib/runningjobs.js';
 import { placeOutput, outputRoot, scratchRoot, scratchDir, listScratch, clearScratch, sweepScratch, keepScratch, ensureWorkFolders, tidyWorkFolders, moveOldScratch, WORK_FOLDERS, NOTES_FILE, readChatNotes, writeChatNotes, hasNotes, notesExcerpt } from './lib/workfolders.js';
 import { withFileLocks } from './lib/filelock.js';
 import { eventBus, publish as publishEvent } from './lib/runtime/event-bus.js';
+import { createStreamStore, isStreamId } from './lib/runtime/streams.js';
+import { createToolRuns, isRunId } from './lib/runtime/toolruns.js';
+import { createSessionRunner } from './lib/runtime/session-runner.js';
+import { createRuntimeRoutes } from './lib/routes/runtime.js';
+import { createModelRoutes } from './lib/routes/models.js';
+import { createPhoneBridge } from './lib/phone.js';
+import { createPhoneRoutes } from './lib/routes/phone.js';
 import { createSqliteChatIndex } from './lib/chatindex.js';
 import { watchWorkspace, changesSince, waitForChanges, watcherStatus, stopAllWatchers } from './lib/watcher.js';
 import { configureSnapshots, gitAvailable, recordTurnSnapshot, recordBeforeCommand, recordAfterCommand, turnChanges, listSessionSnapshots, saveSnapshotRecord, removeSnapshotTurns, dropSnapshots, getNetTurnDiff, revertHunk, diffTrees, readTreeFile } from './lib/snapshots.js';
@@ -267,6 +274,8 @@ const DEFAULT_SETTINGS = {
   desktop: {},                   // the desktop app: { tray, closeToTray, hotkey, openAtLogin, links, updateFeed } (electron/desktop.js)
   autoMemory: false,             // let the model decide what to remember after each message
   showConfidence: true,          // confidence estimate under local-model answers
+  phoneApprovals: false,        // Approve from your phone (lib/phone.js, roadmap Later 1): a page on this PC's Wi-Fi address, off by default
+  phonePort: 7780,              // (the port of that page; the next free one is taken when it is busy)
   forkWake: true,               // a chat goes on by itself once when every chat its AI started has finished (public/forks.js wakeDecision, roadmap Step 6)
   videoFrames: true,             // hidden plugin: an attached video goes to the AI as its frames, 5 a second (public/plugins/videoframes.js)
   oldPicsOnRequest: true,        // pictures more than 6 user messages back go as a note; view_chat_image shows one again (public/lookback.js)
@@ -3044,6 +3053,26 @@ const handleExtRoutes = createExtRoutes({
   send,
   readBody,
 });
+// The server runtime (roadmap Step 19, lib/runtime/): every running turn's reply, tool calls and inbox are kept here,
+// whichever window (or engine session) drives it, so a reload or a crash of the window no longer ends the turn.
+// (Kept on disk by the listening server only: a CLI or engine session in another process keeps its own in memory, so it
+// never rewrites or sweeps the app's turns.)
+const RUNTIME_DIR = process.env.COMEDY_NO_LISTEN === '1' ? '' : path.join(DATA, 'runtime');
+const runtimeStreams = createStreamStore({ dir: RUNTIME_DIR && path.join(RUNTIME_DIR, 'streams'), onEvent: (t, d) => publishEvent(t, d) });
+const runtimeTools = createToolRuns({ onEvent: (t, d) => publishEvent(t, d) });
+const runtimeRunner = createSessionRunner({
+  file: RUNTIME_DIR && path.join(RUNTIME_DIR, 'turns.json'), publish: publishEvent, streams: runtimeStreams, toolRuns: runtimeTools,
+  runHooks: ({ event, workspace, sessionId, payload, skills }) => runHooks(String(event || ''), { session_id: sessionId || '', ...(payload && typeof payload === 'object' ? payload : {}) }, workspace || '', Array.isArray(skills) ? skills.map(String).slice(0, 30) : []),
+});
+const handleRuntimeRoutes = createRuntimeRoutes({ runner: runtimeRunner, streams: runtimeStreams, toolRuns: runtimeTools, send, readBody });
+let handleModelRoutes = null; // lib/routes/models.js (made on the first request, once everything it uses exists)
+// Approve from your phone (lib/phone.js): off by default; only the app's own server opens its port (not a CLI).
+const phoneBridge = createPhoneBridge({ dataDir: DATA, t: (s, ...a) => serverT(s, ...a), lang: () => settings.language || 'en', readChat: (id) => (ID_RE.test(id) ? readSession(id) : null), onAnswer: (a) => publishEvent('phone.answer', { id: a.id, sessionId: a.sessionId, answer: a.answer, by: a.by }) });
+async function syncPhone() {
+  if (settings.phoneApprovals && process.env.COMEDY_NO_LISTEN !== '1') await phoneBridge.start(Number(settings.phonePort) || 7780);
+  else await phoneBridge.stop();
+}
+let handlePhoneRoutes = null; // lib/routes/phone.js
 const memoryDream = createMemoryConsolidator({
   store: memoryStore,
   getSettings: () => settings,
@@ -5039,10 +5068,31 @@ function netError(e, url) {
   return `Could not reach ${host} (${why})`;
 }
 
-async function proxy(req, res, target, init, telMeta = null) {
+// The reply of a model call the page marked durable (x-comedy-stream, roadmap Step 19): kept on the server.
+function durableOf(req, provider) {
+  const id = String(req.headers['x-comedy-stream'] || '');
+  if (!isStreamId(id)) return null;
+  return { id, sessionId: String(req.headers['x-comedy-session'] || ''), messageId: String(req.headers['x-comedy-message'] || '').slice(0, 80), turnId: String(req.headers['x-comedy-turn'] || '').slice(0, 80), provider: String(provider || '') };
+}
+// A page that picks a turn up again asks for a tool call that already runs (or ran) under the same run id: it gets
+// that run's output and result instead of a second run (lib/runtime/toolruns.js).
+async function joinToolRun(res, run, stream) {
+  if (!stream) return send(res, 200, await run.promise);
+  res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' });
+  if (run.tail) res.write(`${JSON.stringify({ type: 'chunk', text: run.tail })}\n`);
+  const off = runtimeTools.listen(run.id, { chunk: (t) => { if (!res.writableEnded) res.write(`${JSON.stringify({ type: 'chunk', text: t })}\n`); }, nested: (call) => { if (!res.writableEnded) res.write(`${JSON.stringify({ type: 'nested', call })}\n`); } });
+  const out = await run.promise; off();
+  if (!res.writableEnded) res.end(`${JSON.stringify({ type: 'result', ...out })}\n`);
+}
+
+async function proxy(req, res, target, init, telMeta = null, durable = null) {
   memoryDream.noteActivity();
   const ac = new AbortController();
-  res.on('close', () => ac.abort());
+  // A durable reply is kept on the server as it arrives (lib/runtime/streams.js): the page going away (a reload, a
+  // crash) does not stop it; Stop does (POST /api/runtime/turns/stop).
+  let rec = null;
+  if (durable) { try { rec = runtimeStreams.open({ ...durable, ac }); } catch { rec = null; } }
+  res.on('close', () => { if (!rec) ac.abort(); else if (!res.writableFinished) runtimeStreams.clientGone(rec); });
   const startMs = Date.now();
   let r;
   // fetchImpl: a cloud account or a sign-in that refreshes its token (cloudTarget). watch: { chunk(c), end(err, status) }
@@ -5051,12 +5101,14 @@ async function proxy(req, res, target, init, telMeta = null) {
   try { r = await (fetchImpl || traceFetch)(target, { ...sendInit, signal: ac.signal }); }
   catch (e) {
     watch?.end(ac.signal.aborted ? 'stopped' : e);
+    if (rec) { runtimeStreams.head(rec, 502, 'application/json'); runtimeStreams.write(rec, JSON.stringify({ error: netError(e, target) })); runtimeStreams.finish(rec, ac.signal.aborted ? 'stopped' : 'done'); }
     if (telMeta?.sessionId) {
       telemetry.recordModelTiming(telMeta.sessionId, { ...telMeta, startMs, endMs: Date.now(), status: 'error', error: e.message });
     }
     return send(res, 502, { error: netError(e, target) });
   }
   res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'application/octet-stream', 'cache-control': 'no-store' });
+  if (rec) runtimeStreams.head(rec, r.status, r.headers.get('content-type') || 'application/octet-stream');
   let firstTokenMs = 0;
   let tailText = '';
   let cut = null; // the provider's side broke off mid-reply (Wi-Fi gone, a reset): not the page closing
@@ -5068,15 +5120,17 @@ async function proxy(req, res, target, init, telMeta = null) {
           tailText = (tailText + Buffer.from(chunk).toString('utf8')).slice(-4096);
         }
         watch?.chunk(chunk);
-        res.write(chunk);
+        if (rec) runtimeStreams.write(rec, chunk); // kept first, then passed on
+        if (!res.destroyed && !res.writableEnded) res.write(chunk);
       }
     }
-  } catch (e) { if (!ac.signal.aborted) cut = e; /* else the page went away */ }
+  } catch (e) { if (!ac.signal.aborted) cut = e; /* else the page went away, or Stop */ }
   watch?.end(cut || (ac.signal.aborted ? 'stopped' : null), r.status);
+  if (rec) runtimeStreams.finish(rec, cut ? 'cut' : ac.signal.aborted ? 'stopped' : 'done');
   // A reply cut off upstream must not reach the page as a finished one: the page's read fails like a dropped
   // connection, and its network retry (public/netretry.js) goes on from where the reply stopped.
   if (cut) res.destroy(new Error(netError(cut, target)));
-  else res.end();
+  else if (!res.destroyed) res.end();
   if (telMeta?.sessionId) {
     let ollamaDone = null;
     if (telMeta.provider === 'ollama' && tailText) {
@@ -5115,6 +5169,11 @@ async function handleApi(req, res, url) {
   if (obsHandled !== false) return;
   if (await soundRoutes(req, res, url)) return; // attached sounds (and videos) kept for listen_to_sound and the video tools (lib/hearing.js)
   if (await videoRoutes(req, res, url)) return; // diff_frames' compare (lib/videotools.js)
+  if (await handleRuntimeRoutes(req, res, url) !== false) return; // the server runtime: turns, replies, tool runs (lib/routes/runtime.js)
+  handlePhoneRoutes ||= createPhoneRoutes({ phone: phoneBridge, getSettings: () => settings, saveSettings, sync: syncPhone, send, readBody });
+  if (await handlePhoneRoutes(req, res, url) !== false) return; // Approve from your phone (lib/routes/phone.js)
+  handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, PROVIDER_MAP, catalogStore, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
+  if (await handleModelRoutes(req, res, url) !== false) return; // the model proxies, catalog, sign-in and local engines (lib/routes/models.js)
 
   if (p === '/api/info' && m === 'GET') {
     return send(res, 200, {
@@ -5203,6 +5262,7 @@ async function handleApi(req, res, url) {
       settings[k] = v;
     }
     await saveSettings();
+    if ('phoneApprovals' in body || 'phonePort' in body) await syncPhone().catch(() => {}); // (a reset turns the phone page off too)
     return send(res, 200, publicSettings());
   }
 
@@ -6432,7 +6492,8 @@ async function handleApi(req, res, url) {
   // Hooks for one event (the app calls this only for events that have hooks): { decision, reason, context, errors }.
   if (p === '/api/hooks/run' && m === 'POST') {
     const { event, workspace, sessionId, payload, skills } = await readBody(req);
-    try { return send(res, 200, await runHooks(String(event || ''), { session_id: sessionId || '', ...(payload && typeof payload === 'object' ? payload : {}) }, workspace || '', Array.isArray(skills) ? skills.map(String).slice(0, 30) : [])); }
+    // (through the session runner, like every surface's hooks: recorded with the turn, announced as hook.fired)
+    try { return send(res, 200, await runtimeRunner.fireHook({ event: String(event || ''), workspace: workspace || '', sessionId: sessionId || '', payload, skills, source: 'app' })); }
     catch (e) { return send(res, 200, { decision: '', reason: '', context: [], ran: 0, errors: [e.message] }); }
   }
   // The files a message names that are in the working folder (the app adds the note to the message).
@@ -6924,12 +6985,18 @@ async function handleApi(req, res, url) {
     // On an SSH project (lib/remote.js) the file and command tools run over ssh.
     let fn = ((REMOTE_TOOLS.has(toolName) || WSL_TOOLS.has(toolName) || DOCKER_TOOLS.has(toolName)) && ((a, w, c) => { const ef = envToolFor(toolName, w, c); return ef ? ef(a, c) : tools[toolName](a, w, c); })) || tools[toolName] || (toolName.startsWith('rea_') ? (a, ws, c) => reaCall(toolName.slice(4), a, ws, settings, undefined, chatOfRea(c?.sessionId))
       : toolName.startsWith('mcp_') ? (a, ws, c) => mcpCall(settings, ws, toolName, a, { signal: c?.signal }) : null);
-    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, toolCallId } = await readBody(req);
+    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, toolCallId, runId } = await readBody(req);
     if (!fn) {
       const extTool = await extensions.getTool(toolName, workspace || '').catch(() => null);
       if (extTool) fn = (a, w, c) => extensions.runTool(toolName, a, w, c);
     }
     if (!fn) return send(res, 404, { ok: false, output: `Unknown tool ${toolName}` });
+    // A durable run (runId = "<chat>:<tool call id>", roadmap Step 19): one that already runs or ran is joined, not
+    // started again (it was allowed when it started); it goes on when the page goes away.
+    let durableRun = isRunId(runId) && String(runId).startsWith(`${sessionId}:`) ? String(runId) : '';
+    const joinRun = durableRun ? runtimeTools.get(durableRun) : null;
+    if (joinRun && joinRun.status !== 'stopped' && joinRun.tool === toolName) return joinToolRun(res, joinRun, !!stream);
+    if (joinRun && joinRun.status !== 'stopped') durableRun = ''; // (the same id for another tool: not the same call)
     if (!workspace) { // No project: no working folder (noFolderProblem)
       const why = noFolderProblem(toolName, args);
       if (why) return send(res, 200, { ok: false, output: `Error: ${why}` });
@@ -6957,7 +7024,7 @@ async function handleApi(req, res, url) {
     // The page went away before the answer (Stop): tools that can be stopped get the signal (run_command kills its
     // process tree).
     const ac = new AbortController();
-    res.on('close', () => { if (!res.writableFinished) ac.abort(); });
+    res.on('close', () => { if (!res.writableFinished && !durableRun) ac.abort(); });
     const ctx = { sessionId, turn: cleanTurn(turn), signal: ac.signal, preset: limits.preset, addedFolders: limits.addedFolders, mode: typeof mode === 'string' ? mode : '', grants: Array.isArray(grants) ? grants : [], approved: approved || (Array.isArray(grants) && grants.includes(toolName)), local: local === true, toolCallId: typeof toolCallId === 'string' ? toolCallId.slice(0, 80) : '' };
     // Code mode's privacy (lib/codemode.js): a token like [EMAIL_1] the AI passes on becomes the real value for the tool.
     const priv = toolName !== 'run_code' ? codePrivacy.get(String(sessionId || '')) : null;
@@ -6996,27 +7063,32 @@ async function handleApi(req, res, url) {
     };
     // stream: true answers in NDJSON lines: {"type":"chunk","text"} while the tool prints (run_command), then
     // {"type":"result", ok, output, meta}. Chunks are batched every 120 ms.
+    // One run of the tool. A durable run gets the run's own signal (Stop, from any window) and keeps what it prints.
+    const runOnce = async (c) => {
+      let out;
+      try { out = finishVal(await fn(runArgs, workspace, c)); } catch (e) { out = { ok: false, output: `Error: ${toolError(toolName, args, e, workspace)}`, meta: e?.meta || null }; }
+      recordToolSpan(out.ok);
+      return out;
+    };
+    const runMeta = { sessionId: sessionId || '', turnId: ctx.turn?.id || '', tool: toolName, toolCallId: ctx.toolCallId };
+    const startDurable = () => runtimeTools.start(durableRun, runMeta, (signal, run) => runOnce({ ...ctx, signal, onChunk: (t) => runtimeTools.chunk(run, t), onNested: (call) => runtimeTools.nested(run, call) }));
     if (stream) {
       res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' });
       let buf = ''; let timer = null;
       const flush = () => { timer = null; if (buf && !res.writableEnded) { res.write(`${JSON.stringify({ type: 'chunk', text: buf })}\n`); buf = ''; } };
-      ctx.onChunk = (t) => { buf += t; if (buf.length > 16000) buf = buf.slice(-16000); if (!timer) timer = setTimeout(flush, 120); };
-      ctx.onNested = (call) => { if (!res.writableEnded) res.write(`${JSON.stringify({ type: 'nested', call })}\n`); }; // run_code's own tool calls, as they start and end
+      const onChunk = (t) => { buf += t; if (buf.length > 16000) buf = buf.slice(-16000); if (!timer) timer = setTimeout(flush, 120); };
+      const onNested = (call) => { if (!res.writableEnded) res.write(`${JSON.stringify({ type: 'nested', call })}\n`); }; // run_code's own tool calls, as they start and end
       let out;
-      try { out = finishVal(await fn(runArgs, workspace, ctx)); } catch (e) { out = { ok: false, output: `Error: ${toolError(toolName, args, e, workspace)}`, meta: e?.meta || null }; }
+      if (durableRun) {
+        const { promise } = startDurable();
+        const off = runtimeTools.listen(durableRun, { chunk: onChunk, nested: onNested });
+        out = await promise; off();
+      } else out = await runOnce({ ...ctx, onChunk, onNested });
       clearTimeout(timer); flush();
-      recordToolSpan(out.ok);
       if (!res.writableEnded) res.end(`${JSON.stringify({ type: 'result', ...out })}\n`);
       return;
     }
-    try {
-      const out = finishVal(await fn(runArgs, workspace, ctx));
-      recordToolSpan(out.ok);
-      return send(res, 200, out);
-    } catch (e) {
-      recordToolSpan(false);
-      return send(res, 200, { ok: false, output: `Error: ${toolError(toolName, args, e, workspace)}`, meta: e?.meta || null });
-    }
+    return send(res, 200, durableRun ? await startDurable().promise : await runOnce(ctx));
   }
 
   // !command shell escape (the composer's and the CLI's): the user's own command, through exactly the same guards
@@ -7050,108 +7122,6 @@ async function handleApi(req, res, url) {
     } catch (e) {
       return send(res, 200, { ok: false, error: e.message });
     }
-  }
-
-  // ---- model proxies (the API key is added here, so it never reaches the page)
-  if (p === '/api/llm/cloud' && m === 'POST') {
-    const { provider, path: subPath = '/chat/completions', method = 'POST', payload } = await readBody(req);
-    const t = cloudTarget(provider);
-    if (t.error) return send(res, t.status, { error: t.error });
-    if (!/^\/[A-Za-z0-9/_.:-]*$/.test(subPath) || subPath.includes('..')) return send(res, 400, { error: 'bad path' });
-    return proxy(req, res, t.base + subPath, {
-      method: method === 'GET' ? 'GET' : 'POST', headers: providerHeaders(t.p, t.key),
-      body: method === 'GET' ? undefined : JSON.stringify(payload || {}),
-      ...(t.fetch ? { fetchImpl: t.fetch } : {}),
-    }, { sessionId: String(req.headers['x-comedy-session'] || ''), turnId: String(req.headers['x-comedy-turn'] || ''), provider, model: String(payload?.model || '') });
-  }
-  // Model servers on this PC besides Ollama (lib/localengines.js): what is running, and loading or unloading a model.
-  if (p === '/api/local-engines' && m === 'GET') {
-    const r = await localEngines({ force: url.searchParams.get('force') === '1' });
-    return send(res, 200, { ...r, scan: settings.localEngineScan !== false, configured: engineTargets().map(({ id, name, url: u, kind, custom }) => ({ id, name, url: u, kind, custom: !!custom })) });
-  }
-  if ((p === '/api/local-engines/load' || p === '/api/local-engines/unload') && m === 'POST') {
-    const { engine: id, model, contextLength } = await readBody(req);
-    const eng = ((await localEngines()).engines || []).find((e) => e.id === id);
-    if (!eng) return send(res, 404, { error: `No model server “${id}” is running on this PC.` });
-    try { const r = p.endsWith('/load') ? await loadLocalModel(eng, model, { contextLength }) : await unloadLocalModel(eng, model); engineCache = null; return send(res, 200, { ok: true, engine: r.engine, model: r.model }); }
-    catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  // The models.dev catalog (lib/modelcatalog.js): its state, a refresh (the user's click: works with the sync off too),
-  // and one model's price for /cost.
-  if (p === '/api/models-catalog' && m === 'GET') {
-    const snap = catalogStore.snapshot(!!settings.modelsCatalogSync);
-    if (url.searchParams.get('full') === '1') return send(res, 200, snap);
-    const { providers: provList, pricing, ...rest } = snap;
-    return send(res, 200, { ...rest, providers: provList.length, models: provList.reduce((n, x) => n + (x.models?.length || 0), 0), prices: Object.keys(pricing || {}).length });
-  }
-  if (p === '/api/models-catalog/refresh' && m === 'POST') {
-    // { auto: true }: the app's start-up check (only when the sync is on and the saved copy is a day old)
-    const { auto } = (await readBody(req).catch(() => null)) || {};
-    const r = auto ? await catalogStore.maybeSync({ permissions: settings.permissions, syncEnabled: !!settings.modelsCatalogSync })
-      : await catalogStore.refresh({ permissions: settings.permissions, syncEnabled: !!settings.modelsCatalogSync, force: true });
-    const { catalog, ...rest } = r;
-    return send(res, r.ok ? 200 : 502, { ...rest, syncedAt: catalog?.syncedAt || 0, mergedModels: catalog?.mergedModels || 0 });
-  }
-  if (p === '/api/models-catalog/price' && m === 'GET') {
-    return send(res, 200, { price: pricingFor(url.searchParams.get('provider') || '', url.searchParams.get('model') || '') });
-  }
-  // Provider sign-in with the user's own OAuth app (lib/provideroauth.js): status, the app's settings, start, sign out.
-  if (p === '/api/provider-oauth' && m === 'GET') return send(res, 200, { providers: oauthStatusAll() });
-  if (p === '/api/provider-oauth/config' && m === 'POST') {
-    const { provider, config } = await readBody(req);
-    if (!PROVIDER_MAP[provider]) return send(res, 400, { error: `Unknown provider “${provider}”.` });
-    if (config === null) {
-      await providerOAuth.logout(provider).catch(() => {});
-      const { [provider]: _gone, ...others } = settings.providerOAuth || {}; settings.providerOAuth = others; unreadableKeys.delete(`provoauth/${provider}/clientSecret`);
-      await saveSettings();
-      return send(res, 200, { ok: true, status: providerOAuth.status(provider) });
-    }
-    if (!config || typeof config !== 'object') return send(res, 400, { error: 'config must be an object' });
-    const prev = settings.providerOAuth?.[provider] || {};
-    const next = {};
-    for (const f of ['clientId', 'authorizationEndpoint', 'deviceAuthorizationEndpoint', 'tokenEndpoint', 'revocationEndpoint', 'audience']) if (typeof config[f] === 'string' && config[f].trim()) next[f] = config[f].trim().slice(0, 600);
-    if (config.flow === 'device' || config.flow === 'pkce') next.flow = config.flow;
-    const scopes = (Array.isArray(config.scopes) ? config.scopes : String(config.scopes || config.scope || '').split(/[\s,]+/)).map((x) => String(x).trim()).filter(Boolean).slice(0, 30);
-    if (scopes.length) next.scopes = scopes;
-    if (typeof config.clientSecret === 'string') { if (config.clientSecret.trim()) next.clientSecret = config.clientSecret.trim(); unreadableKeys.delete(`provoauth/${provider}/clientSecret`); }
-    else if (prev.clientSecret) next.clientSecret = prev.clientSecret; // left out: kept (the page never has it)
-    try { normalizeOAuthConfig(next); } catch (e) { return send(res, 400, { error: e.message }); }
-    settings.providerOAuth = { ...(settings.providerOAuth || {}), [provider]: next };
-    await saveSettings();
-    return send(res, 200, { ok: true, status: providerOAuth.status(provider) });
-  }
-  if (p === '/api/provider-oauth/start' && m === 'POST') {
-    const { provider, open } = await readBody(req);
-    try { return send(res, 200, await providerLogin(provider, { wait: false, open: open !== false })); }
-    catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/provider-oauth/logout' && m === 'POST') {
-    const { provider, revoke } = await readBody(req);
-    if (!PROVIDER_MAP[provider]) return send(res, 400, { error: `Unknown provider “${provider}”.` });
-    const r = await providerOAuth.logout(provider, { revoke: !!revoke });
-    signInRuns.delete(provider);
-    return send(res, 200, { ...r, status: providerOAuth.status(provider) });
-  }
-  if (p === '/api/llm/models' && m === 'POST') {
-    const { provider } = await readBody(req);
-    const t = cloudTarget(provider);
-    if (t.error) return send(res, 200, { models: [], error: t.error });
-    try { return send(res, 200, { models: await discoverModels(t) }); }
-    catch (e) { return send(res, 200, { models: [], error: netError(e, t.base) }); }
-  }
-  // Each local model's context window on this PC, from what Ollama reports (lib/ollamactx.js).
-  if (p === '/api/ollama/limits' && m === 'GET') {
-    try { return send(res, 200, await ollamaLimits({ force: url.searchParams.get('force') === '1' })); }
-    catch (e) { return send(res, 200, { error: String(e.cause?.code || e.message), models: {} }); }
-  }
-  if (p === '/api/llm/ollama' && m === 'POST') {
-    const { path: subPath = '/api/chat', method = 'POST', payload } = await readBody(req);
-    if (!/^\/api\/[a-z/_-]+$/i.test(subPath)) return send(res, 400, { error: 'bad path' });
-    return proxy(req, res, settings.ollamaUrl.replace(/\/$/, '') + subPath, {
-      method, headers: { 'content-type': 'application/json' },
-      body: method === 'GET' ? undefined : JSON.stringify(payload || {}),
-      ...(subPath === '/api/pull' ? { watch: watchOllamaPull(payload?.model || payload?.name) } : {}),
-    }, { sessionId: String(req.headers['x-comedy-session'] || ''), turnId: String(req.headers['x-comedy-turn'] || ''), provider: 'ollama', model: String(payload?.model || '') });
   }
 
   if (p === '/api/rea' && m === 'POST') {
@@ -7445,6 +7415,9 @@ let autoTimer = null;
 export const ready = new Promise((res, rej) => { resolveReady = res; rejectReady = rej; });
 
 export {
+  runtimeRunner, // the server runtime (roadmap Step 19): turns, durable replies and tool runs, hooks for every surface
+  runtimeStreams,
+  runtimeTools,
   serverT,
   browserSiteOf, // (the CLI: the site a browser action acts on, public/safety.js)
   codePrivacy,
@@ -7692,7 +7665,7 @@ function checkAutomationsNow() {
 function automationsView() {
   return (settings.automations || []).map((a) => ({ ...a, nextRun: a.enabled ? nextAutomationRun(a) : null, running: autoRuns.has(a.id), cronError: a.every === 'cron' ? cronProblem(a.cron) : '' }));
 }
-process.on('exit', () => { stopRea(); stopMcp(); stopBackgroundTasks(); stopLsp(); codeRunner.stopAll(); terminals.stopAll(); cdpBrowser?.destroy(); prWatcher.stopAll(); previewMgr.stopAll(); sandboxNetProxies.stopAllSync(); if (process.platform === 'win32') { try { cleanupSandboxGrants(DATA, { currentPid: process.pid }); } catch { /* ignore */ } } });
+process.on('exit', () => { runtimeStreams.stopAll(); runtimeTools.stopAll(); phoneBridge.stop().catch(() => {}); stopRea(); stopMcp(); stopBackgroundTasks(); stopLsp(); codeRunner.stopAll(); terminals.stopAll(); cdpBrowser?.destroy(); prWatcher.stopAll(); previewMgr.stopAll(); sandboxNetProxies.stopAllSync(); if (process.platform === 'win32') { try { cleanupSandboxGrants(DATA, { currentPid: process.pid }); } catch { /* ignore */ } } });
 // The browser version (node server.js): Ctrl+C or closing its window ends the process without the 'exit' handlers
 // unless the signal is caught. (Not in the CLI, which handles its own keys, nor in the desktop app.)
 if (!EMBEDDED && process.env.COMEDY_NO_LISTEN !== '1') for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sig, () => process.exit(0));
@@ -7730,6 +7703,7 @@ server.on('listening', () => {
   if (!autoTimer) { autoTimer = setInterval(checkAutomationsNow, 30000); autoTimer.unref?.(); setTimeout(checkAutomationsNow, 5000).unref?.(); }
   // Approved autoStart sidecars and optional webhook listener (off by default).
   if (settings.webhooks?.enabled) webhooks.start().catch((e) => console.error(`[webhooks] ${e.message}`));
+  syncPhone().catch((e) => console.error(`[phone] ${e.message}`)); // Approve from your phone, when it is on (lib/phone.js)
   sidecars.startApprovedAutoStart();
   memoryDream.start();
   retention.start();

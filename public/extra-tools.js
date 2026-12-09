@@ -522,11 +522,12 @@ export const EXTRA_TOOL_DEFS = [
       required: ['code'],
     },
   },
-  // ---- Computer use (lib/computer): the user's Windows desktop, driven like a person would.
+  // ---- Computer use (lib/computer): the user's desktop (Windows, macOS or Linux), driven like a person would.
   {
     name: 'computer',
-    description: "Use the user's Windows computer like a person: see the screen, click, type, press keys, scroll, drag, switch windows. "
-      + 'A bar at the top tells the user you are working (they can pause, take over, or stop you with Esc) and Comedy Harness waits in a small corner window, left out of your screenshots (it moves aside when you click under it), until you call done. '
+    description: "Use the user's computer (Windows, macOS or Linux) like a person: see the screen, click, type, press keys, scroll, drag, switch windows. "
+      + 'On a Mac, cmd is the Command key (cmd+c copies, cmd+v pastes); on Wayland Linux there is no window list, so work from screenshots. '
+      + 'On Windows a bar at the top tells the user you are working (they can pause, take over, or stop you with Esc) and Comedy Harness waits in a small corner window, left out of your screenshots (it moves aside when you click under it), until you call done. '
       + 'Coordinates are screen units: the pixels of your full-screen screenshot. Start with screenshot, or open_app to open an app by name (text: "Discord"; one that is already open comes to the front). '
       + 'Every action reports what changed: a close-up of the changed area, the whole screen when a lot changed or a window opened, or no picture when nothing changed. So you only need a screenshot when you want to look around. '
       + 'zoom looks closer at an area (magnified, with rulers in screen units); measure gives the exact margins of what is inside an area (centring, alignment). '

@@ -3240,3 +3240,65 @@
 3311	Parou quando o Comedy Harness foi fechado.
 3312	de novo uma imagem anterior
 3313	as imagens deste chat
+3314	Este chat está em execução em outra janela.
+3315	Verificar provedores…
+3316	Aprovar pelo seu celular
+3317	Pareie seu celular como um app de controle remoto de TV: ele lê um código QR e, a partir daí, pode tocar em Permitir ou Negar nos pedidos da IA e ler o chat de onde eles vêm, na mesma Wi-Fi. Sem conta, e nada passa pela internet.
+3318	Abre uma porta na sua rede doméstica
+3319	Leia com a câmera do celular, ou abra {0} no celular e digite este código:
+3320	Funciona uma vez e expira em {0} min.
+3321	Novo código
+3322	Parear um celular…
+3323	Nenhum endereço de rede encontrado: conecte este PC ao Wi-Fi primeiro.
+3324	Visto por último: {0}
+3325	Somente na mesma Wi-Fi, a menos que você use um app de rede privada como o Tailscale (com login próprio, não uma conta do Comedy Harness). A página é HTTP simples na sua rede: use em casa, não em Wi-Fi pública. O Windows pode perguntar uma vez se deixa o Comedy Harness passar pelo firewall: permita em redes privadas.
+3326	Permitido no {0}.
+3327	Negado no {0}.
+3328	Celular
+3329	Ainda não verificado
+3330	Verificar provedores
+3331	Envia um turno real de duas etapas a cada provedor com chave, como um chat faria: uma chamada de ferramenta e depois uma resposta a partir do resultado dela. Verifica o streaming, as chamadas de ferramenta, o uso, os tokens em cache e o custo, e gasta alguns milhares de tokens por provedor.
+3332	Nenhum provedor na nuvem tem chave ainda: adicione uma em Configurações → Modelos e chaves.
+3333	Streaming
+3334	Chamada de ferramenta
+3335	Uso
+3336	Resposta a partir do resultado
+3337	Tokens em cache
+3338	Raciocínio
+3339	Custo
+3340	Partes recebidas: {0}
+3341	Nenhuma chamada de ferramenta
+3342	Tokens: {0} de entrada, {1} de saída
+3343	Uso não informado
+3344	Não alcançado
+3345	Tokens em cache na segunda etapa: {0}
+3346	Nenhum informado
+3347	A configuração de raciocínio foi recusada: enviado de novo sem ela
+3348	Raciocínio: {0} caracteres
+3349	Sem texto de raciocínio
+3350	Preço desconhecido
+3351	Comedy Harness no seu celular
+3352	Parear este celular
+3353	Digite o código de 6 dígitos mostrado no Comedy Harness (Configurações → Permissões → Aprovar pelo seu celular).
+3354	Código
+3355	Parear
+3356	Um nome para este celular
+3357	Pareado. Este celular pode responder aos pedidos da IA enquanto estiver na mesma rede que o seu PC.
+3358	Nada está aguardando o seu OK.
+3359	Ler o chat
+3360	Ocultar o chat
+3361	Permitido
+3362	Negado
+3363	Este celular não está mais pareado: pareie de novo no Comedy Harness.
+3364	Não foi possível acessar o Comedy Harness. O PC está ligado e na mesma rede?
+3365	Você
+3366	IA
+3367	Esquecer este pareamento
+3368	Tentativas demais: espere um minuto.
+3369	O código está errado ou expirou. Crie um novo no Comedy Harness.
+3370	Esse pedido já foi respondido.
+3371	Aqui só dá para ler um chat que está aguardando o seu OK.
+3372	Chat não encontrado.
+3373	Aprovar pelo seu celular está desativado.
+3374	Não há porta livre para a página do celular.
+3375	Aprovar pelo celular na mesma Wi-Fi

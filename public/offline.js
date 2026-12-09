@@ -32,6 +32,7 @@ export const WORKS_OFFLINE = [
   'REA, CodeGraph and code intelligence',
   'Computer use, local previews and tests',
   'IDE connection (ACP)',
+  'Approve from your phone on the same Wi-Fi',
 ];
 
 // For the CLI: plain lines, English.
