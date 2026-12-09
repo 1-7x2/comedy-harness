@@ -119,7 +119,7 @@ With a vault connected, every AI that works on a project knows it, a bit like Ja
 
 Works for every AI in Comedy Harness (local and cloud models, every mode, helper agents and the terminal CLI), in two ways:
 
-- **Models without native vision:** attach a picture and the chip says *This model does not support images. Use Comedy Harness's built-in vision instead? It won't be 100% accurate.* Say yes and Comedy Harness measures every picture of that chat from its pixels; the full report (with colour map and ASCII art) rides along with the picture. Browser, preview, e2e and screen screenshots are also measured so blind models can inspect them.
+- **Models without native vision:** attach a picture and the chip says *This model does not support images. Use Comedy Harness's built-in vision instead? It won't be 100% accurate.* Say yes and Comedy Harness measures every picture of that chat from its pixels; the full report (with the colour picture: one letter per spot that names its colour, `R` red, `B` blue, `D` black, `W` white…) rides along with the picture. Browser, preview, e2e and screen screenshots are also measured so blind models can inspect them.
 - **Models with native vision (silent double source):** runs quietly in the background with no warning or visible card, giving the model both the raw image and compact pixel-exact measurements (exact dimensions, exact hex/RGB palette, layout dividers, text padding/centering, WCAG contrast ratios, EXIF/PNG metadata, multi-pass OCR with pixel boxes, reconstructed tables, and exact pixel + text diffs when comparing images). Tool and browser screenshots get silent companion measurements too.
 
 Any model with tools (vision or non-vision, app or CLI) can also call `look_at_image` on attached images or image files to zoom into a `region` (`"x,y,width,height"`, `"x 300-400, y 200-228"`, `"0%,0%,50%,50%"`, `"top half"`, `"top 20%"`), auto-zoom to text with `find_text`, read exact colours at `points`, inspect UI padding (`show: "layout"`), or pixel-diff two images (`compare` / `show: "diff"`).
@@ -131,9 +131,23 @@ The measurements are built from EveryInk's tools ported to JavaScript (`lib/visi
 - structural layout dividers (header/sidebar/footer splits) and areas/shapes (including pills and bordered frames) with exact inner text padding and centering offsets;
 - multi-pass OCR (Standard, Pixel Boost, Colour-Channel Dark Mode, Adaptive Local Contrast, Scribble, Inverted, Binarized) with multilingual CJK/Cyrillic/code-aware scoring, line boxes, fg/bg hex colours, WCAG contrast ratings, and reconstructed multi-column tables;
 - multi-image pixel + text visual diff (similarity %, changed bounding boxes with before→after colours, added/removed/changed text);
-- refined colour palette, letter-coded colour map, ASCII picture with pixel rulers, Sobel outlines, and exact colours at points.
+- refined colour palette, the colour picture (below), an ASCII brightness picture on request (`show: "ascii"`), Sobel outlines, all with pixel rulers, and exact colours at points (the colour picker's, below).
+
+**The colour picture** (2026-12-09, the user's idea): each letter names its spot's colour by itself: `R` red, `O` orange, `Y` yellow, `G` green, `T` teal/cyan, `B` blue, `P` purple, `M` pink/magenta, `C` brown (chocolate, as `B` is blue), `W` white, `S` gray (silver, slate), `D` black (dark). Lowercase is a darker shade of the same colour (`b` navy, `r` dark red, `s` dark gray, `w` light gray). A detail drawn on the background (text, a line) wins its spot when it covers 12% of it, so black text on white reads `WDWDW`. The legend gives each letter's own hex in that picture. The card's *What the model gets as a picture* shows the letters on their colours.
 
 Built-in vision cannot recognise what an object, person or animal is, and blind-model reports say so plainly. Questions about pictures also get focused measurement lines placed right next to the question. Code: `lib/vision/`, `public/plugins/vision.js`.
+
+### Hidden plugin: the colour picker
+
+No model guesses a colour by eye: `pick_color` (every model, app and CLI, `lib/vision/pick.js`) reads colours from the pixels, HEX and RGB first and every other format with `formats: "all"` (RGB %, 0-1, HSL, HSV/HSB, HWB, CMYK, OKLCH, OKLab, CIE Lab/LCH, decimal, 0x, Android/Flutter ARGB, SwiftUI, UIKit, Unity, xterm-256 and true colour, nearest CSS name, WCAG contrast). Give `points` ("x,y; x,y"), `find_text` (a text's colour and what it sits on), a `region`, or nothing for the picture's colour roles: background, surfaces, up to three accents, text, what is drawn on the accent, gradients, and ready CSS variables.
+
+Compression is cleaned out, because a JPEG turns one colour into many:
+- a point is measured over the flat area it sits in (a magic wand from the point, never across an edge), not one pixel; the answer says what it sits on: one exact colour, noise (how many shades, how far apart), a gradient (which way), a thin detail (the stroke, even from a point on its anti-aliased edge) or an edge (the side it belongs to, and the other side);
+- a picture's colours count only flat pixels, each painted area measured on its own (a page and a card two steps apart stay two colours); gradients and thin details are found apart from blends;
+- a JPEG moves a whole flat area by a step or two (measured: 2 at quality 70, 3 at 35); the file's own quantisation tables say how far, and a design colour (Tailwind's palette, the CSS names, pure white and black) is taken only within that distance, with the measured value beside it. On the test picture at quality 70 the background, card, button, yellow and gradient came back as their exact original colours;
+- thin text in a JPEG keeps its lightness but loses tint for good (below the file's own rounding), and the answer says so.
+
+A message that makes something in a picture's colours ("make a UI in this image's colours", "buatkan website pakai warna gambar ini", "この画像の色で作って"; 10 languages) or asks for a colour code gets the colours picked before the model starts, in a hidden note next to it, so models that never call tools use them too. Code: `lib/vision/pick.js`, `public/plugins/colorpick.js`.
 
 ### Hidden plugins: video frames and picture numbers
 
@@ -492,7 +506,7 @@ How the agent loop spends the model's context window and runs its tools, for eve
 - **"18.2k until auto-compact".** Next to the context meter, how many tokens are left before the next request is compacted (the same sum the compaction check makes, so it reaches 0 exactly when it happens). The tooltip has the exact numbers. The CLI prints it after each turn.
 - **`/context`** shows what fills the window, part by part: the base instructions, rules files, your custom instructions, memories, the summary of folded turns, the tools sent now and the ones loaded later, messages, tool results, pictures, the room kept for the reply, what is free and how far it is to auto-compact.
 - **`/btw <question>`** asks a side question about the chat (the model sees its latest messages) and shows the answer in a window. Nothing is added to the chat, so the work in progress is not thrown off. App and CLI.
-- Checks: `npm test` (or `node --test scripts/checks`): schemas, compaction, usage, diffs, reports, lookups, Big Brain, Ollama windows, built-in vision, permission rules, rules files, checkpoints, hooks, wire formats, the Sandbox and other hard limits, notebooks, MCP resources and prompts, the API header and the page's security policy, and Environments, GitHub and the preview tools.
+- Checks: `npm test` (or `node --test scripts/checks`): schemas, compaction, usage, diffs, reports, lookups, Big Brain, Ollama windows, built-in vision, the colour picker, permission rules, rules files, checkpoints, hooks, wire formats, the Sandbox and other hard limits, notebooks, MCP resources and prompts, the API header and the page's security policy, and Environments, GitHub and the preview tools.
 
 ### Language servers, auto-format and a map of the project
 
@@ -820,6 +834,7 @@ These came from the Local AI Studio plugin in create-tools-studio, rewritten for
   - **Color palettes** (`detect_palette`): EveryInk's "Colour palette from picture" (its median cut, refined so no colour is a blend that isn't in the picture, or its most used exact colours), 2 to 32 colours with shares and mood tags, copyable as CSS variables, JSON or a GIMP palette. Code: `lib/vision/colors.js`.
   - **Text in images** (`read_image_text`): EveryInk's "Image to text" engine: Windows' offline text recognition run through a cascade of cleaned-up copies (Standard, Pixel Font Boost, Colour-Channel Dark Mode, Scribble & Cursive, Inverted, Binarization), each scored, plus a line-by-line merge by position. Runs by itself when the model can't see images, or when you ask what an image says. Code: `lib/vision/ocr.js`.
   - **Built-in vision** (`look_at_image`, hidden plugin): see below.
+  - **Colour picker** (`pick_color`, hidden plugin): exact colours at points, a text's colours, or a picture's colour roles, cleaned of compression noise; see below.
   - **PowerPoint** (`create_presentation`): 28 layouts (charts, dashboards, tables, timelines, funnels, roadmaps, SWOT, pricing…) and 14 themes, drawn with native shapes, with speaker notes.
   - **Word** (`create_document`) and **Excel** (`create_spreadsheet`): Markdown to a styled `.docx` (cover, contents, tables, callouts, page numbers); sheets with number formats, live formulas, totals, filters and colored status cells.
   - **Answered directly**: a roll, a flip, a sum, a palette or a built file is reported by the harness itself, with no model pass, so it is instant and can't be misreported. If something is missing (which die, no image attached, no topic) it asks first.

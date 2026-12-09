@@ -3201,3 +3201,13 @@
 3274	Melanjutkan dengan apa yang ditemukan chat-chat itu
 3275	Lanjut sendiri saat chat yang dimulainya selesai
 3276	Saat semua chat yang dimulai AI sudah selesai dan tidak ada milikmu yang menunggu, chat-nya lanjut sekali dengan jawaban mereka. Saat itu tidak memulai chat baru.
+3277	Pemilih warna
+3278	Latar
+3279	Permukaan
+3280	Aksen
+3281	Aksen 2
+3282	Aksen 3
+3283	Teks di atas aksen
+3284	Mengambil
+3285	warna dari gambar
+3286	mengambil warna dari file gambar

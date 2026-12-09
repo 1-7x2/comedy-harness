@@ -13,7 +13,7 @@
 
 import { parseShell, subcommandStrings } from './shellast.js';
 
-const FILE_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'look_at_image', 'read_image_text', 'detect_palette', 'package_app']);
+const FILE_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'package_app']);
 const RULE_RE = /^\s*(deny|ask|allow)\s+([A-Za-z0-9_*]+)\s*(?:\((.*)\))?\s*$/i;
 
 // "deny read_file(**/.env)" -> { decision: 'deny', tool: 'read_file', pattern: '**/.env', rule: 'read_file(**/.env)' }

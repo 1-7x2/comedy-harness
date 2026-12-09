@@ -3204,3 +3204,13 @@
 3274	Macht mit dem weiter, was diese Chats herausgefunden haben
 3275	Von selbst weitermachen, wenn die gestarteten Chats fertig sind
 3276	Wenn jeder Chat, den die KI gestartet hat, fertig ist und nichts von dir wartet, macht ihr Chat einmal mit deren Antworten weiter. Dabei startet sie keine neuen Chats.
+3277	Farbwähler
+3278	Hintergrund
+3279	Fläche
+3280	Akzent
+3281	Akzent 2
+3282	Akzent 3
+3283	Text auf Akzent
+3284	Nimmt
+3285	Farben aus dem Bild auf
+3286	Farben aus einer Bilddatei aufnehmen

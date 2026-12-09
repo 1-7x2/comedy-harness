@@ -45,7 +45,7 @@ export function abilityNote(ctx = {}) {
 - Obsidian notes: create, add to, search and link notes in the user's Obsidian vault${cli ? ' (in the app)' : ''}.
 - Office files: PowerPoint, Word and Excel files${cli ? ' (in the app)' : ''}.
 - Exact tools: dice and coins, an exact calculator, colour palettes, reading text in images${cli ? ' (in the app)' : ''}.
-- Pictures: ${vision ? 'you can see images the user attaches, and inspect exact colours, text, pixel coordinates, margins and visual diffs with look_at_image' : 'this model cannot see images itself, but Comedy Harness\'s built-in vision describes attached pictures in text when the user turns it on (offered on the picture), and look_at_image measures image files'}.
+- Pictures: ${vision ? 'you can see images the user attaches, and inspect exact colours, text, pixel coordinates, margins and visual diffs with look_at_image' : 'this model cannot see images itself, but Comedy Harness\'s built-in vision describes attached pictures in text when the user turns it on (offered on the picture), and look_at_image measures image files'}; pick_color reads exact colours (HEX, RGB and every other format, cleaned of compression noise) and a picture\'s colour roles, for making something in the same colours.
 - REA (Reverse Engineer Anything): look inside apps, programs and files to see how they are built.
 - MCP servers: connect extra tool servers to get more tools (manage_mcp).
 - Helpers: hand parts of a big job to helper agents; a reviewer checks the changed files.

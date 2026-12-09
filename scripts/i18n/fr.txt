@@ -3204,3 +3204,13 @@
 3274	Reprend avec ce que ces chats ont trouvé
 3275	Reprendre tout seul quand les chats qu’il a lancés ont fini
 3276	Quand tous les chats lancés par l’IA ont fini et que rien de ta part n’attend, son chat reprend une fois avec leurs réponses. Il ne lance alors aucun nouveau chat.
+3277	Sélecteur de couleur
+3278	Arrière-plan
+3279	Surface
+3280	Accent
+3281	Accent 2
+3282	Accent 3
+3283	Texte sur l’accent
+3284	Prélèvement
+3285	des couleurs de l’image
+3286	prélever des couleurs d’un fichier image
