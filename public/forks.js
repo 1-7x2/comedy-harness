@@ -40,3 +40,19 @@ export const HERE_TEXT = 'The user wants this done here, in this chat: do it you
 export const DISMISSED_TEXT = 'The user dismissed the suggestion: that chat was not started. Carry on with your own task.';
 export const NO_CHAINS_TEXT = 'Not started: this chat was itself started by another chat, and started chats cannot start more. Do the work here, or tell the user it could run separately.';
 export const CLI_TEXT = 'start_session needs the Comedy Harness app (the terminal runs one chat at a time). Do the task here, or tell the user it could run in its own chat in the app.';
+// Waking the parent (roadmap Step 6, the user's yes on 2026-12-09): when every chat a model started has finished and
+// its own chat is idle, that chat goes on once by itself with their last answers, instead of waiting for the user's
+// next message. Settings → General (forkWake, on by default). Never while one of them or the chat itself runs, never
+// ahead of a message the user queued or is typing, once per finished batch (the answers are used up by it), and a
+// wake-up turn starts no chats (no chains: the 'no big multi-agent system' rule). The spend cap holds as for any turn.
+// 'wake' | 'wait' (later: something runs, or the user is typing or has messages queued) | 'no'
+export function wakeDecision({ on = true, done = 0, started = false, parentRunning = false, childrenRunning = 0, queued = 0, typing = false } = {}) {
+  if (!on || started || !done) return 'no';
+  if (parentRunning || childrenRunning || queued || typing) return 'wait';
+  return 'wake';
+}
+// The wake-up's message to the model (a harness note in the chat, shown as one line to the user).
+export function wakeNote(done = []) {
+  const parts = done.map((f) => `- The chat “${f.title}” finished. Its last answer:\n${String(f.output || '').trim() || '(no answer)'}`);
+  return `[Comedy Harness, not typed by the user: every chat you started has finished, so you go on by yourself now.\n\n${parts.join('\n\n')}\n\nCarry on with the steps of your task that these results unblock, check them, and end with a short report. Do not start new chats now. If nothing is left to do, say in one or two sentences what those chats did.]`;
+}

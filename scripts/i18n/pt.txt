@@ -3200,3 +3200,6 @@
 3271	Este clique cria uma conta, então sempre espera o seu sim.
 3272	Este clique movimenta dinheiro, então sempre espera o seu sim.
 3273	Isto envia um formulário, então sempre espera o seu sim.
+3274	Continuando com o que esses chats encontraram
+3275	Continuar sozinho quando os chats que ele iniciou terminarem
+3276	Quando todos os chats que a IA iniciou terminam e nada seu está esperando, o chat dela continua uma vez com as respostas deles. Nesse momento ela não inicia chats novos.

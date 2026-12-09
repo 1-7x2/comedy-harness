@@ -3201,3 +3201,6 @@
 3271	Dieser Klick legt ein Konto an, deshalb wartet er immer auf dein Ja.
 3272	Dieser Klick bewegt Geld, deshalb wartet er immer auf dein Ja.
 3273	Das sendet ein Formular ab, deshalb wartet es immer auf dein Ja.
+3274	Macht mit dem weiter, was diese Chats herausgefunden haben
+3275	Von selbst weitermachen, wenn die gestarteten Chats fertig sind
+3276	Wenn jeder Chat, den die KI gestartet hat, fertig ist und nichts von dir wartet, macht ihr Chat einmal mit deren Antworten weiter. Dabei startet sie keine neuen Chats.

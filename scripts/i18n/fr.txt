@@ -3201,3 +3201,6 @@
 3271	Ce clic crée un compte, il attend donc toujours ton accord.
 3272	Ce clic déplace de l’argent, il attend donc toujours ton accord.
 3273	Cela envoie un formulaire, il attend donc toujours ton accord.
+3274	Reprend avec ce que ces chats ont trouvé
+3275	Reprendre tout seul quand les chats qu’il a lancés ont fini
+3276	Quand tous les chats lancés par l’IA ont fini et que rien de ta part n’attend, son chat reprend une fois avec leurs réponses. Il ne lance alors aucun nouveau chat.

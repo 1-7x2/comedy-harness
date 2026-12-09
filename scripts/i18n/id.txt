@@ -3198,3 +3198,6 @@
 3271	Klik ini membuat akun, jadi selalu menunggu persetujuanmu.
 3272	Klik ini memindahkan uang, jadi selalu menunggu persetujuanmu.
 3273	Ini mengirim formulir, jadi selalu menunggu persetujuanmu.
+3274	Melanjutkan dengan apa yang ditemukan chat-chat itu
+3275	Lanjut sendiri saat chat yang dimulainya selesai
+3276	Saat semua chat yang dimulai AI sudah selesai dan tidak ada milikmu yang menunggu, chat-nya lanjut sekali dengan jawaban mereka. Saat itu tidak memulai chat baru.

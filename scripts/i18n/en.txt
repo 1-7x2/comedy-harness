@@ -3214,3 +3214,6 @@
 3271	This click creates an account, so it always waits for your yes.
 3272	This click moves money, so it always waits for your yes.
 3273	This submits a form, so it always waits for your yes.
+3274	Carrying on with what those chats found
+3275	Go on by itself when the chats it started finish
+3276	When every chat the AI started has finished and nothing of yours waits, its chat carries on once with their answers. It starts no new chats then.

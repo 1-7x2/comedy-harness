@@ -266,6 +266,7 @@ const DEFAULT_SETTINGS = {
   desktop: {},                   // the desktop app: { tray, closeToTray, hotkey, openAtLogin, links, updateFeed } (electron/desktop.js)
   autoMemory: false,             // let the model decide what to remember after each message
   showConfidence: true,          // confidence estimate under local-model answers
+  forkWake: true,               // a chat goes on by itself once when every chat its AI started has finished (public/forks.js wakeDecision, roadmap Step 6)
   videoFrames: true,             // hidden plugin: an attached video goes to the AI as its frames, 5 a second (public/plugins/videoframes.js)
   notify: true,                  // desktop app: a Windows notification when a reply finishes or needs an OK in the background
   projects: [],                  // first-class Projects, in sidebar order: { id, name, path, startupCommand, checkoutMode, rules, permissions, vault, created, updated }
