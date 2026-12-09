@@ -3168,3 +3168,27 @@
 3238	{0} bestanden
 3239	{0} fehlgeschlagen
 3240	{0} ausstehend
+3241	Diese Aufgabe in einen eigenen Chat verschieben?
+3242	Hier behalten
+3243	Verschieben
+3244	In diesem Chat behalten
+3245	So sieht es jetzt aus
+3246	{0} von {1} erledigt
+3247	Geändert: {0}.
+3248	Hinzugefügt: {0}.
+3249	Gelöscht: {0}.
+3250	Tests: {0} bestanden, {1} fehlgeschlagen, {2} ausstehend.
+3251	Ausgeführte Befehle: {0}. Fehlgeschlagen: {1}.
+3252	Ausgeführte Befehle: {0}, alle erfolgreich.
+3253	Nicht geprüft: Nach der letzten Änderung wurde nichts ausgeführt.
+3254	Läuft im Terminal
+3255	Automatisierung läuft
+3256	Läuft in einem anderen Fenster
+3257	Änderungen ansehen
+3258	Rückgängig
+3259	Keine Dateiänderungen zu zeigen.
+3260	Änderungen in diesem Durchgang
+3261	{0} in Zeile {1} öffnen
+3262	Zeilen {0} bis {1} von {2}
+3263	Im Editor öffnen
+3264	Kein Code-Editor gefunden (VS Code oder Antigravity), daher wird die Datei in ihrem Ordner gezeigt.

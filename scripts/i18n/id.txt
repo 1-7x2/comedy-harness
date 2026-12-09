@@ -3165,3 +3165,27 @@
 3238	{0} lulus
 3239	{0} gagal
 3240	{0} tertunda
+3241	Pindahkan pekerjaan ini ke chat sendiri?
+3242	Tetap di sini
+3243	Pindahkan
+3244	Tetap di chat ini
+3245	Tampilannya sekarang
+3246	{0} dari {1} selesai
+3247	Diubah: {0}.
+3248	Ditambahkan: {0}.
+3249	Dihapus: {0}.
+3250	Tes: {0} lulus, {1} gagal, {2} tertunda.
+3251	Perintah dijalankan: {0}. Gagal: {1}.
+3252	Perintah dijalankan: {0}, semuanya berhasil.
+3253	Belum dicek: tidak ada yang dijalankan setelah perubahan terakhir.
+3254	Berjalan di terminal
+3255	Otomasi berjalan
+3256	Berjalan di jendela lain
+3257	Lihat perubahan
+3258	Urungkan
+3259	Tidak ada perubahan file untuk ditampilkan.
+3260	Perubahan di giliran ini
+3261	Buka {0} di baris {1}
+3262	Baris {0} sampai {1} dari {2}
+3263	Buka di editor
+3264	Editor kode tidak ditemukan (VS Code atau Antigravity), jadi file ditampilkan di foldernya.

@@ -5242,7 +5242,25 @@ async function handleApi(req, res, url) {
 
   // ---- Open IDE / Explorer & Workspace Checkout Mode
   if (p === '/api/open-ide' && m === 'POST') {
-    const { folder, target = 'auto' } = await readBody(req);
+    const { folder, target = 'auto', file, line, col } = await readBody(req);
+    // A file at a line (a file:line link in an answer, "Open in editor"): VS Code or Antigravity with --goto, on every
+    // OS the same; with neither, the file is shown in its folder.
+    if (typeof file === 'string' && file && fs.existsSync(file) && fs.statSync(file).isFile()) {
+      const at = `${path.resolve(file)}${Number(line) > 0 ? `:${Math.floor(Number(line))}${Number(col) > 0 ? `:${Math.floor(Number(col))}` : ''}` : ''}`;
+      const run = (cmd) => new Promise((resolve) => {
+        try {
+          // Windows: the editors are .cmd files, which Node runs only through cmd.exe, so the path is quoted for it
+          // (spaces and all: "Epik Project"); elsewhere it goes as one argument with no shell.
+          const win = process.platform === 'win32';
+          const ch = spawn(cmd, ['--goto', win ? `"${at.replace(/"/g, '')}"` : at], { detached: true, windowsHide: true, stdio: 'ignore', shell: win });
+          ch.on('error', () => resolve(false)); ch.unref(); setTimeout(() => resolve(true), 250);
+        } catch { resolve(false); }
+      });
+      const editors = target === 'vscode' ? ['code'] : target === 'antigravity' ? ['antigravity'] : ['code', 'antigravity'];
+      for (const c of editors) if (await run(c)) return send(res, 200, { ok: true, launched: c, file: at });
+      revealLocal(path.resolve(file));
+      return send(res, 200, { ok: true, launched: 'explorer', file: at });
+    }
     // The Comedy Harness folder (lib/workfolders.js) is made the first time Settings opens it.
     if (target === 'explorer' && typeof folder === 'string' && folder && path.resolve(folder) === path.resolve(outputRoot())) { try { fs.mkdirSync(outputRoot(), { recursive: true }); } catch { /* opens the fallback below */ } }
     const dir = folder && fs.existsSync(folder) ? path.resolve(folder) : resolveIn(settings.defaultWorkspace, '.');
@@ -5264,7 +5282,8 @@ async function handleApi(req, res, url) {
       : target === 'antigravity' ? ['antigravity', 'agy']
       : ['antigravity', 'agy', 'code'];
     for (const c of candidates) {
-      if (await trySpawn(c, [dir])) return send(res, 200, { ok: true, launched: c, folder: dir });
+      // (through cmd.exe on Windows, so a folder with a space, "Epik Project", is quoted to stay one argument)
+      if (await trySpawn(c, [process.platform === 'win32' ? `"${dir.replace(/"/g, '')}"` : dir])) return send(res, 200, { ok: true, launched: c, folder: dir });
     }
     if (process.platform === 'win32') revealLocal(dir);
     return send(res, 200, { ok: true, launched: 'explorer', folder: dir });
@@ -6434,7 +6453,8 @@ async function handleApi(req, res, url) {
     const out = {};
     for (const q of (Array.isArray(paths) ? paths : []).slice(0, 200)) {
       const s = String(q || '');
-      if (!/^[A-Za-z]:[\\/]/.test(s) || s.length > 400) { out[s] = null; continue; } // drive paths only (no network shares)
+      // Drive paths only on Windows (no network shares); full paths on macOS and Linux.
+      if (!(process.platform === 'win32' ? /^[A-Za-z]:[\\/]/.test(s) : /^\/(?!\/)/.test(s)) || s.length > 400) { out[s] = null; continue; }
       try { const st = await fsp.stat(s); out[s] = st.isDirectory() ? 'dir' : st.isFile() ? 'file' : null; } catch { out[s] = null; }
     }
     return send(res, 200, { paths: out });
@@ -7540,7 +7560,7 @@ async function runAutomationNow(id) {
   // The desktop app's own executable runs the CLI as plain Node (ELECTRON_RUN_AS_NODE); the browser version uses node.
   // The desktop app runs it in an Electron utility process (lib/nodeproc.js); the browser version with node.
   let child;
-  try { const [script, ...rest] = automationArgs(a, ws); child = await spawnNodeScript(script, rest, { cwd: ws, env: cliEnv() }); }
+  try { const [script, ...rest] = automationArgs(a, ws); child = await spawnNodeScript(script, rest, { cwd: ws, env: { ...cliEnv(), COMEDY_RUN_BY: 'automation' } }); } // (on the running list as an automation: lib/runningjobs.js)
   catch (e) { a.lastResult = { at: Date.now(), status: 'failed', error: e.message }; await saveSettings().catch(() => {}); return { ok: false, error: e.message }; }
   autoRuns.set(id, child);
   publishEvent('automation.started', { id });

@@ -3181,3 +3181,27 @@
 3238	{0} passing
 3239	{0} failing
 3240	{0} pending
+3241	Move this job to its own chat?
+3242	Keep it here
+3243	Move it
+3244	Kept in this chat
+3245	What it looks like now
+3246	{0} of {1} done
+3247	Changed: {0}.
+3248	Added: {0}.
+3249	Deleted: {0}.
+3250	Tests: {0} passing, {1} failing, {2} pending.
+3251	Commands run: {0}. Failed: {1}.
+3252	Commands run: {0}, all worked.
+3253	Not checked: nothing was run after the last change.
+3254	Running in the terminal
+3255	Automation running
+3256	Running in another window
+3257	View changes
+3258	Undo
+3259	No file changes to show.
+3260	Changes in this turn
+3261	Open {0} at line {1}
+3262	Lines {0} to {1} of {2}
+3263	Open in editor
+3264	No code editor found (VS Code or Antigravity), so the file is shown in its folder.

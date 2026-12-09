@@ -3167,3 +3167,27 @@
 3238	{0} aprovadas
 3239	{0} com falha
 3240	{0} pendentes
+3241	Mover este trabalho para um chat próprio?
+3242	Manter aqui
+3243	Mover
+3244	Mantido neste chat
+3245	Como ficou agora
+3246	{0} de {1} feitas
+3247	Alterado: {0}.
+3248	Adicionado: {0}.
+3249	Excluído: {0}.
+3250	Testes: {0} passando, {1} falhando, {2} pendentes.
+3251	Comandos executados: {0}. Falharam: {1}.
+3252	Comandos executados: {0}, todos funcionaram.
+3253	Não verificado: nada foi executado depois da última mudança.
+3254	Rodando no terminal
+3255	Automação em execução
+3256	Rodando em outra janela
+3257	Ver mudanças
+3258	Desfazer
+3259	Não há mudanças de arquivo para mostrar.
+3260	Mudanças nesta rodada
+3261	Abrir {0} na linha {1}
+3262	Linhas {0} a {1} de {2}
+3263	Abrir no editor
+3264	Nenhum editor de código encontrado (VS Code ou Antigravity), então o arquivo é mostrado na pasta dele.

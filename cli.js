@@ -94,6 +94,10 @@ const { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RUL
 const { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine } = await import('./public/lookup.js');
 const { mapScratch, scratchRule } = await import('./public/scratchpad.js');
 const { othersNote, CLI_TEXT: FORK_CLI_TEXT } = await import('./public/forks.js');
+// The end of a turn (public/turnend.js): the next-step box, the heartbeat, questions with details, chapters.
+const { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askAnswerText, askPicksFrom, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, CHAPTER_DONE, HANDOFF_CLI_TEXT } = await import('./public/turnend.js');
+let cliTurnWrap = null; // this turn's wrap_up (shown when the job ends)
+let cliNextActions = []; // the last box's answers: typing 1 or 2 at the prompt sends that answer
 const { NOTES_RULE_SELF: NOTES_RULE, NOTES_RULE_LEAN, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } = await import('./public/chatnotes.js'); // what compaction keeps
 const { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } = await import('./public/mediaratio.js'); // picture and video shape
 const { SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } = await import('./public/textrules.js');
@@ -410,7 +414,9 @@ const CLI_TOOL_DEFS = [
   { name: 'create_artifact', description: 'Save an artifact in .comedy/artifacts (the app shows it in its Artifacts pane). type: markdown (a report), html (an interactive page), mermaid (a diagram), chart (content is a Chart.js config in JSON: { "type": "bar", "data": { "labels": [...], "datasets": [{ "label": "...", "data": [...] }] } }), table (CSV with a header line, or JSON rows), slides (Markdown, one slide per part between lines with only ---). The same title again saves a new version.', parameters: { type: 'object', properties: { title: { type: 'string' }, type: { type: 'string', enum: ['markdown', 'html', 'mermaid', 'chart', 'table', 'slides'] }, content: { type: 'string' }, summary: { type: 'string' }, placement: { type: 'string', enum: ['pane', 'inline'], description: 'inline: a small widget shown in the app\'s chat (html, chart, table, mermaid; at most 450 px tall)' } }, required: ['title', 'content'] } },
   { name: 'create_skill', description: 'Save a reusable guide (SKILL.md): in the project (.agents/skills, the default) or for every project of this user (scope user).', parameters: { type: 'object', properties: { name: { type: 'string' }, description: { type: 'string' }, content: { type: 'string' }, scope: { type: 'string', enum: ['workspace', 'user'] } }, required: ['name', 'content'] } },
   { name: 'todo_write', description: 'Create or update the task list shown to the user. Send the full list each time.', parameters: { type: 'object', properties: { todos: { type: 'array', items: { type: 'object', properties: { content: { type: 'string' }, status: { type: 'string', enum: ['pending', 'in_progress', 'completed'] } }, required: ['content', 'status'] } } }, required: ['todos'] } },
-  { name: 'ask_user', description: 'Ask the user a question when you truly need their decision. Optionally offer short answer options.', parameters: { type: 'object', properties: { question: { type: 'string' }, options: { type: 'array', items: { type: 'string' } } }, required: ['question'] } },
+  { name: 'ask_user', description: ASK_USER_DESCRIPTION, parameters: ASK_USER_PARAMS },
+  { name: 'wrap_up', description: WRAP_UP_DESCRIPTION, parameters: WRAP_UP_PARAMS },
+  { name: 'mark_chapter', description: MARK_CHAPTER_DESCRIPTION, parameters: MARK_CHAPTER_PARAMS },
   { name: 'monitor', ...{ description: 'Wait until something happens instead of checking by hand: a command\'s output, a file\'s content, or a background task\'s log (task_id) matching "until" (a regular expression). Checks every interval_seconds, for at most timeout_seconds (600).', parameters: { type: 'object', properties: { until: { type: 'string', description: 'A regular expression for what to wait for' }, command: { type: 'string' }, path: { type: 'string' }, task_id: { type: 'string' }, timeout_seconds: { type: 'integer' }, interval_seconds: { type: 'integer' } }, required: ['until'] } } },
   { name: 'schedule_wakeup', ...{ description: 'Continue this chat later by yourself (a build that takes an hour, a deploy to check tomorrow): Comedy Harness runs your note as the next message at that time, in this chat, with no one watching (anything that needs approval is answered no).', parameters: { type: 'object', properties: { minutes: { type: 'integer', description: 'How long from now (1 to 10080)' }, note: { type: 'string', description: 'What to do then, as a message to yourself' } }, required: ['minutes', 'note'] } } },
   { name: 'memory_list', description: 'List the long-term memories this chat sees (for every project, and this project\'s own), with their ids.', parameters: { type: 'object', properties: { scope: { type: 'string', enum: ['all', 'global', 'project'] } } } },
@@ -432,12 +438,12 @@ const CLI_TOOL_DEFS = [
 const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'batch_tools', 'web_search', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'read_image_text', 'detect_palette', 'listen_to_sound', 'search_chats', 'todo_write', 'ask_user', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS]);
 // What only touches Comedy Harness itself (the task list, a question, a memory): never asked about.
 // (The video tools are not offered here; a call by name, from a chat begun in the app, is answered that they need the app.)
-const CLI_HARNESS = new Set(['start_session', 'listen_to_sound', 'todo_write', 'ask_user', 'remember', 'search_chats', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification', ...VIDEO_TOOLS]);
+const CLI_HARNESS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'listen_to_sound', 'todo_write', 'ask_user', 'remember', 'search_chats', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification', ...VIDEO_TOOLS]);
 const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'batch_tools', 'web_search', 'web_fetch', 'find_guide']); // may start together (they only read)
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
 const CLI_CORE = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'run_e2e', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'todo_write', 'ask_user', 'delegate_task']);
-const CLI_HINTS = { computer: "use the user's Windows computer: screenshot, click, type, keys, windows, zoom, measure", create_image: 'picture, logo or .ico app icon from SVG or HTML', create_sound: 'sound effect, alarm or music (.wav), or a sound module for an app', create_video: 'animation or video (mp4, webm, gif) with a soundtrack', create_3d: '3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
+const CLI_HINTS = { wrap_up: 'the next-step box: a recap, and a question with one or two answers', mark_chapter: 'a divider when the work moves to a new phase', computer: "use the user's Windows computer: screenshot, click, type, keys, windows, zoom, measure", create_image: 'picture, logo or .ico app icon from SVG or HTML', create_sound: 'sound effect, alarm or music (.wav), or a sound module for an app', create_video: 'animation or video (mp4, webm, gif) with a soundtrack', create_3d: '3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
   look_at_image: 'see or measure an image file: built-in vision, zoom, points, diff', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
   manage_task: 'background processes', notebook_edit: 'Jupyter notebook cells', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide', remember: 'save a memory', search_chats: 'earlier chats',
   github_prs: 'GitHub pull requests (list, view, create, merge, auto-merge, review, inline comments)', github_issues: 'GitHub issues (list, view, create, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch a PR with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
@@ -1008,7 +1014,7 @@ const cliCompactLimit = (model) => { const m = isVirtualModel(model) && cliLastR
 async function cliBeat(rec, workspace, model, log) {
   const id = rec?.id || `cli-${process.pid}`;
   try {
-    await srv.running.beat({ id, title: rec?.title || 'Terminal chat', workspace, model: model?.name || '', what: log?.length ? `using ${log.at(-1).name}` : '', by: 'cli' });
+    await srv.running.beat({ id, title: rec?.title || 'Terminal chat', workspace, model: model?.name || '', what: log?.length ? `using ${log.at(-1).name}` : '', by: process.env.COMEDY_RUN_BY === 'automation' ? 'automation' : 'cli' }); // (an automation the server runs: COMEDY_RUN_BY)
     if (!cliBeat.hooked) { cliBeat.hooked = true; process.once('exit', () => { try { fs.rmSync(path.join(srv.DATA, 'running', `${id}.json`), { force: true }); } catch { /* gone */ } }); }
     return await srv.running.list({ workspace, exclude: id });
   } catch { return []; }
@@ -1402,11 +1408,35 @@ async function cliChatsIn(workspace, { archived = false } = {}) {
 }
 const cliAgo = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
 
+// The next-step box at the end of a job: the recap, then the question with its answers (1 or 2 at the prompt).
+function cliNextStep(box) {
+  const recap = box.by === 'harness' ? recapSentences(box).join(' ') : box.recap;
+  const width = Math.max(40, Math.min(96, (process.stdout.columns || 80) - 6));
+  const wrap = (t) => { const out = []; let cur = ''; for (const w of String(t).split(/\s+/)) { if ((cur + ' ' + w).trim().length > width) { out.push(cur); cur = w; } else cur = `${cur} ${w}`.trim(); } if (cur) out.push(cur); return out; };
+  const lines = [...(recap ? wrap(recap).map((l) => `${box.by === 'harness' ? C.muted : C.text}${l}${C.reset}`) : [])];
+  if (box.ask) lines.push(...wrap(box.ask).map((l) => `${C.bold}${C.text}${l}${C.reset}`), ...(box.actions || []).map((x, i) => `  ${C.accentSoft}${i + 1}.${C.reset} ${C.text}${x}${C.reset}${i === 0 ? ` ${C.dim}(recommended)${C.reset}` : ''}`));
+  if (!lines.length) return;
+  console.log(`\n${C.rule}\u256d\u2500${C.reset} ${C.dim}Next step${C.reset}\n${lines.map((l) => `${C.rule}\u2502${C.reset} ${l}`).join('\n')}\n${C.rule}\u2570\u2500${C.reset}${box.ask && box.actions?.length ? ` ${C.dim}type 1${box.actions.length > 1 ? ' or 2' : ''} to answer${C.reset}` : ''}`);
+  cliNextActions = box.ask ? [...(box.actions || [])] : [];
+}
 // The harness's own tools in the terminal: the task list, a question, a memory, earlier chats and helpers.
 async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId }) {
   const a = tc.args || {};
   if (VIDEO_TOOLS.includes(tc.name)) return { ok: true, output: VIDEO_TOOLS_NEED_APP }; // (not a failure to retry: the answer is to say so)
   if (tc.name === 'start_session') return { ok: true, output: FORK_CLI_TEXT }; // public/forks.js: the app's
+  if (tc.name === 'hand_off_task') return { ok: true, output: HANDOFF_CLI_TEXT };
+  if (tc.name === 'wrap_up') { // shown under the job's last answer (cliNextStep)
+    const box = normalizeWrapUp(a);
+    if (!box) return { ok: false, output: 'Error: wrap_up needs a recap (two or three short sentences).' };
+    if (!helper) cliTurnWrap = box;
+    return { ok: true, output: WRAP_UP_DONE };
+  }
+  if (tc.name === 'mark_chapter') {
+    const title = chapterTitle(a);
+    if (!title) return { ok: false, output: 'Error: mark_chapter needs a title (a short noun phrase).' };
+    if (!helper) console.log(`\n${C.rule}\u2500\u2500${C.reset} ${C.bold}${C.accentSoft}${title}${C.reset} ${C.rule}${'\u2500'.repeat(Math.max(4, Math.min(60, (process.stdout.columns || 80) - title.length - 8)))}${C.reset}`);
+    return { ok: true, output: CHAPTER_DONE(title) };
+  }
   if (tc.name === 'listen_to_sound') return cliListen(a, rec);
   if (tc.name === 'todo_write') {
     const todos = (Array.isArray(a.todos) ? a.todos : []).filter((t) => t?.content).map((t) => ({ content: String(t.content), status: ['pending', 'in_progress', 'completed'].includes(t.status) ? t.status : 'pending' }));
@@ -1419,14 +1449,16 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     console.log(formatTodoList(todos));
     return { ok: true, output: `Task list updated (${todos.filter((t) => t.status === 'completed').length}/${todos.length} done).` };
   }
-  if (tc.name === 'ask_user') {
-    const opts = Array.isArray(a.options) ? a.options.map(String).filter(Boolean).slice(0, 6) : [];
-    console.log(`\n${C.bold}${C.accent}Question:${C.reset} ${C.text}${a.question || ''}${C.reset}${opts.length ? `\n${opts.map((o, i) => `  ${C.accentSoft}${i + 1}.${C.reset} ${C.text}${o}${C.reset}`).join('\n')}` : ''}`);
-    if (!helper) cliHookBg('Notification', { kind: 'ok', message: String(a.question || '').slice(0, 1000) });
+  if (tc.name === 'ask_user') { // with what each option means, its preview, the recommended one, several picks (public/turnend.js)
+    const spec = askSpec(a);
+    const pre = (t) => t.split('\n').slice(0, 12).map((l) => `       ${C.faint}\u2502${C.reset} ${C.dim}${l.slice(0, 110)}${C.reset}`).join('\n');
+    const rows = spec.options.map((o, i) => `  ${C.accentSoft}${i + 1}.${C.reset} ${C.text}${o.label}${C.reset}${o.recommended ? ` ${C.ok}(recommended)${C.reset}` : ''}${o.description ? `\n     ${C.muted}${o.description}${C.reset}` : ''}${o.preview ? `\n${pre(o.preview)}` : ''}`);
+    console.log(`\n${C.bold}${C.accent}Question:${C.reset} ${C.text}${spec.question}${C.reset}${rows.length ? `\n${rows.join('\n')}` : ''}${spec.multi ? `\n${C.dim}(several can be picked: type their numbers, like 1,3)${C.reset}` : ''}`);
+    if (!helper) cliHookBg('Notification', { kind: 'ok', message: String(spec.question || '').slice(0, 1000) });
     const ans = await cliAskText(`${C.accent}answer\u276f${C.reset} `, signal);
     if (!ans) return { ok: false, output: 'The user did not answer (no one at the terminal, or stopped). Decide yourself if you can, and say what you assumed.' };
-    const pick = /^\d+$/.test(ans) && opts[Number(ans) - 1];
-    return { ok: true, output: pick || ans };
+    const picks = askPicksFrom(spec, ans);
+    return { ok: true, output: picks ? askAnswerText(spec, picks) : ans };
   }
   if (tc.name === 'remember') {
     const lastUser = cliGoals.at(-1) || '';
@@ -1715,6 +1747,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   }
 
   let overflowRetries = 0;
+  const hb = !helper && ['agent', 'goal', 'boost'].includes(mode) ? newHeartbeat() : null; let hbAsked = false;
+  if (!helper) cliTurnWrap = null;
   for (let step = 0; step < maxTurns; step++) {
     if (signal?.aborted) { console.log(`${C.warn}Stopped.${C.reset}`); return; }
     // the everyday tools in their order, then the loaded extras in the order they were loaded (see cliActivate)
@@ -1722,6 +1756,9 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     const later = allowed.filter((t) => !activeTools.includes(t));
     const curSummary = () => (summaryRef ? summaryRef.value : cliSummary);
     const others = helper ? [] : await cliBeat(rec, workspace, model, log); // the other models running in this folder (lib/runningjobs.js)
+    // The heartbeat (public/turnend.js): two minutes or 15 tool calls without a word, and the model is asked for one
+    // short status line.
+    if (hb && step > 0 && heartbeatDue(hb)) { messages.push({ role: 'user', content: HEARTBEAT_NOTE }); heartbeatAsked(hb); hbAsked = true; }
     let view = cliView(messages, model, log, mode === 'plan', curSummary(), summaryRef ? (summaryRef.kept || {}) : null);
     if (await cliCompact(model, messages, view, activeTools, turnUsage, { helper, summaryRef, signal })) view = cliView(messages, model, log, mode === 'plan', curSummary(), summaryRef ? (summaryRef.kept || {}) : null); // past 80% of the window: fold the oldest part
     if (others.length && view.length) { const last = view[view.length - 1]; view[view.length - 1] = { ...last, content: `${typeof last.content === 'string' ? last.content : cliMsgText(last.content)}\n\n${othersNote(others)}` }; }
@@ -1825,6 +1862,13 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     if (reply.thinkingBlocks?.length) assistantMsg.thinking_blocks = reply.thinkingBlocks; // (Anthropic: sent back with the reply)
     messages.push(assistantMsg);
     const recMsg = rec?.assistant(reply, model, routedFrom);
+    // The status line asked for by the heartbeat came alone: not the answer, the job goes on (once per heartbeat).
+    if (hb) {
+      const statusOnly = hbAsked && !reply.toolCalls.length && String(reply.content || '').trim().length < 400 && !signal?.aborted;
+      hbAsked = false;
+      heartbeatAfter(hb, { text: reply.content, calls: reply.toolCalls.length });
+      if (statusOnly) { messages.push({ role: 'user', content: HEARTBEAT_ONWARD }); continue; }
+    }
     if (!reply.toolCalls.length) {
       // Asked to build an app, but the code is only in the chat (or it says it made files) and nothing was written.
       const onlyText = !ship.wrote && allowed.some((t) => t.name === 'write_file') && typed && typed.length < 4000 && BUILD_APP_RE.test(typed)
@@ -1945,6 +1989,9 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         else { const missing = missingFromReport(reply.content, facts); if (missing.length) extra = `Also changed this turn (from the tool log): ${missing.join(', ')}`; }
         if (extra) { console.log(`\n${C.dim}${extra}${C.reset}`); assistantMsg.content = `${assistantMsg.content}\n\n${extra}`; if (recMsg) recMsg.content = assistantMsg.content; }
         if (!helper) await cliJobNotes(facts, assistantMsg.content); // the reply with the report the harness added
+        // The next-step box (public/turnend.js): the model's wrap_up, or the harness's recap from the tool log.
+        const box = !helper ? cliTurnWrap || harnessRecap(facts) : null;
+        if (box) { cliNextStep(box); if (recMsg) { recMsg.nextStep = box; rec?.save?.(); } }
       }
       // A steer typed while this last reply was written: the turn goes on with it instead of ending. Context alone
       // (/inject) waits for the next message.
@@ -2980,7 +3027,7 @@ async function main() {
     const ship = agent ? (building ? (local ? SHIP_RULE_LEAN : SHIP_RULE) : '')
       : building ? (mode === 'plan' ? SHIP_PLAN_RULE : SHIP_CHAT_RULE) : '';
     const work = agent ? `\nDo the work with your tools: create new files with write_file, look with list_dir, read_file and search_files, run things with run_command. Never paste a whole program into the chat for the user to copy: write it to files. Check your work by running it, and never say something works or exists unless a tool result shows it.
-${local ? LIVE_CHECK_RULE_LEAN : LIVE_CHECK_RULE}${previewBase ? `\n${previewRule(previewBase, local)}` : ''}\n${local ? EDIT_RULE_LEAN : EDIT_RULE}\n${local ? TEST_RULE_LEAN : TEST_RULE}\n${local ? OPTIMIZE_RULE_LEAN : OPTIMIZE_RULE}\n${local ? BUGFIX_RULE_LEAN : BUGFIX_RULE}\n${local ? REPORT_RULE_LEAN : REPORT_RULE}\n`
+${local ? LIVE_CHECK_RULE_LEAN : `${LIVE_CHECK_RULE}\n${WRAP_RULE}`}${previewBase ? `\n${previewRule(previewBase, local)}` : ''}\n${local ? EDIT_RULE_LEAN : EDIT_RULE}\n${local ? TEST_RULE_LEAN : TEST_RULE}\n${local ? OPTIMIZE_RULE_LEAN : OPTIMIZE_RULE}\n${local ? BUGFIX_RULE_LEAN : BUGFIX_RULE}\n${local ? REPORT_RULE_LEAN : REPORT_RULE}\n`
       : mode === 'plan' ? `\n${BUGFIX_RULE_PLAN}\n` : `\n${BUGFIX_RULE_CHAT}\n`;
     // Look things up instead of giving up (public/lookup.js), and Big Brain's thinking aid for shallow thinkers.
     const lookup = cliWebOn() ? `${local ? LOOKUP_RULE_LEAN : LOOKUP_RULE}\n` : '';
@@ -3651,8 +3698,11 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     else if (multi) { text = multi + rawLine; multi = ''; }
     finishPromptFrame();
     rl.setPrompt(promptString());
-    const line = text.trim();
+    let line = text.trim();
     if (!line) { promptNext(); continue; }
+    // 1 or 2 right after a next-step box with answers: that answer is the message.
+    if (cliNextActions.length && /^[12]$/.test(line) && cliNextActions[Number(line) - 1]) { line = cliNextActions[Number(line) - 1]; console.log(`${C.dim}\u2192 ${line}${C.reset}`); }
+    cliNextActions = [];
     const delivery = parseDelivery(line);
     if (delivery) { // nothing runs now: /inject is kept for the next message, /steer is an ordinary message
       if (!delivery.text) console.log(`${C.dim}/steer <text>: while the AI works, it reads this at its next step (idle: sent as a message). /inject <text>: context only, read with your next message.${C.reset}`);
