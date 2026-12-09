@@ -3192,3 +3192,15 @@
 3262	Zeilen {0} bis {1} von {2}
 3263	Im Editor öffnen
 3264	Kein Code-Editor gefunden (VS Code oder Antigravity), daher wird die Datei in ihrem Ordner gezeigt.
+3265	Dieses Ergebnis enthält Text, der wie Anweisungen an die KI klingt. Er wurde als Daten behandelt, nicht als deine Worte.
+3266	Was dabei heruntergeladen wird, kommt in einen eigenen neuen Ordner im Notizblock dieses Chats, nicht in dein Projekt.
+3267	Dieser Klick kauft etwas, deshalb wartet er immer auf dein Ja.
+3268	Dieser Klick sendet oder veröffentlicht etwas, deshalb wartet er immer auf dein Ja.
+3269	Dieser Klick löscht etwas endgültig, deshalb wartet er immer auf dein Ja.
+3270	Dieser Klick akzeptiert Bedingungen oder erteilt eine Erlaubnis, deshalb wartet er immer auf dein Ja.
+3271	Dieser Klick legt ein Konto an, deshalb wartet er immer auf dein Ja.
+3272	Dieser Klick bewegt Geld, deshalb wartet er immer auf dein Ja.
+3273	Das sendet ein Formular ab, deshalb wartet es immer auf dein Ja.
+3274	Macht mit dem weiter, was diese Chats herausgefunden haben
+3275	Von selbst weitermachen, wenn die gestarteten Chats fertig sind
+3276	Wenn jeder Chat, den die KI gestartet hat, fertig ist und nichts von dir wartet, macht ihr Chat einmal mit deren Antworten weiter. Dabei startet sie keine neuen Chats.

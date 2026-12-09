@@ -52,7 +52,7 @@ test('start_session: brief, answer, schema, a limit', () => {
   assert.deepEqual(START_SESSION_PARAMS.required, ['title', 'task']);
   assert.ok(MAX_FORKS >= 1);
   const app = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
-  assert.match(app, /!s\.subagent && !s\.startedBy\) names\.push\('start_session'\)/, 'a started chat cannot start more');
+  assert.match(app, /!s\.subagent && !s\.startedBy(?: && !lastUserMsg\(s\)\?\.wake)?\) names\.push\('start_session'\)/, 'a started chat cannot start more (nor a wake-up turn: forkwake.test.mjs)');
   assert.match(app, /if \(answer === 'here'\)/);
   const cli = fs.readFileSync(path.join(root, 'cli.js'), 'utf8');
   assert.match(cli, /tc\.name === 'start_session'\) return \{ ok: true, output: FORK_CLI_TEXT \}/, 'the CLI says it needs the app');

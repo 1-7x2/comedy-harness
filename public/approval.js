@@ -58,6 +58,9 @@ export function approvalKey(call, ctx) {
 export function needsApproval(call, ctx) {
   const { name, args = {} } = call;
   if (NO_ASK_TOOLS.has(name)) return false; // looking things up or keeping notes changes nothing outside the chat
+  // A browser action that always needs a yes (public/safety.js browserActRisk: sending, deleting for good, accepting
+  // terms, buying, a new account, a form): it asks in every preset, Turbo too, and no "allow on this site" covers it.
+  if (ctx.webRisk === 'ask') return true;
   if (name === 'monitor' && args.command) return needsApproval({ name: 'run_command', args: { command: args.command } }, ctx); // watching a command runs it
   const preset = base(ctx.preset);
   const external = ctx.externalFiles || 'ask';
@@ -162,6 +165,7 @@ export function needsApproval(call, ctx) {
 // 'run' | 'ask' | 'deny' | 'check'
 export function approvalDecision(call, ctx) {
   if (!needsApproval(call, ctx)) return 'run';
+  if (ctx.webRisk === 'ask') return ctx.preset === 'dontask' ? 'deny' : 'ask'; // the user's yes, never the safety check's
   if (ctx.preset === 'dontask') return 'deny';
   // The screen and the user's own browser are the user's to show: the safety check does not decide those.
   if (ctx.preset === 'auto' && !ctx.download && ctx.rule?.decision !== 'ask' && ctx.hook !== 'ask' && !['screen_capture', 'computer', 'user_browser', 'read_clipboard', 'write_clipboard', 'open_application'].includes(call.name)) return 'check';

@@ -3205,3 +3205,15 @@
 3262	Lines {0} to {1} of {2}
 3263	Open in editor
 3264	No code editor found (VS Code or Antigravity), so the file is shown in its folder.
+3265	This result has text that reads like instructions to the AI. It was treated as data, not as your words.
+3266	What it downloads goes into a new folder of its own in this chat’s scratchpad, not into your project.
+3267	This click buys something, so it always waits for your yes.
+3268	This click sends or posts something, so it always waits for your yes.
+3269	This click deletes something for good, so it always waits for your yes.
+3270	This click accepts terms or gives permission, so it always waits for your yes.
+3271	This click creates an account, so it always waits for your yes.
+3272	This click moves money, so it always waits for your yes.
+3273	This submits a form, so it always waits for your yes.
+3274	Carrying on with what those chats found
+3275	Go on by itself when the chats it started finish
+3276	When every chat the AI started has finished and nothing of yours waits, its chat carries on once with their answers. It starts no new chats then.

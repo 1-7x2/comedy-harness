@@ -2197,3 +2197,9 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .ask-card .ask-desc { font-size: 12.5px; line-height: 1.45; color: var(--muted); }
 .ask-card .ask-pre { margin: 0; padding: var(--gap-9) 12px; border: var(--dp, 1px) solid var(--line); border-radius: 10px; background: var(--code-bg); color: var(--text); font: 12px/1.5 var(--mono); white-space: pre; overflow: auto; max-height: 320px; min-width: 0; }
 .ask-card .ask-pre:empty::before { content: attr(data-t); color: var(--faint); }
+/* ---- Safety rules (public/safety.js), 2026-12-09, roadmap Round D: a result whose text reads like instructions to the
+   AI (under its card), and why an approval card always asks (a click that sends, deletes, buys…; a download's folder). */
+.data-flag { display: flex; align-items: center; gap: var(--gap-5); margin: -2px 0 8px 4px; font-size: 12.5px; line-height: normal; color: var(--accent-2); }
+.data-flag .ic { width: var(--odd-15); height: var(--odd-15); flex: none; }
+.approval .a-why { display: flex; align-items: flex-start; gap: var(--gap-6); margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; color: var(--text); }
+.approval .a-why .ic { width: var(--odd-15); height: var(--odd-15); flex: none; margin-top: var(--dp, 1px); color: var(--accent-2); }

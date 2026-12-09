@@ -57,7 +57,8 @@ import { createNetRetry, waitForNet, resumeMessages, joinResumed } from '/netret
 import { steerNote, hasSteer, parseDelivery } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
 import { testCounts, prCheckCounts } from '/checks.js';
-import { START_SESSION_DESCRIPTION, START_SESSION_PARAMS, MAX_FORKS, othersNote, startBrief, startedText, HERE_TEXT, DISMISSED_TEXT, NO_CHAINS_TEXT } from '/forks.js';
+import { START_SESSION_DESCRIPTION, START_SESSION_PARAMS, MAX_FORKS, othersNote, startBrief, startedText, HERE_TEXT, DISMISSED_TEXT, NO_CHAINS_TEXT, wakeDecision, wakeNote } from '/forks.js';
+import { DATA_RULE, DATA_RULE_LEAN, checksResult, injectionSigns, dataNote, BROWSER_TOOLS, isBrowserAct, refLabel, browserActRisk, NEVER_TEXT, ASK_NOTE, isFileFetch, DOWNLOAD_FOLDER_RULE } from '/safety.js';
 import { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askAnswerText, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, chapterSummary, CHAPTER_DONE, HAND_OFF_DESCRIPTION, HAND_OFF_PARAMS, handOffBrief, HANDED_TEXT, KEPT_TEXT, STEER_HANDOFF_HINT, PROOF_RULE, findFileRefs, parseFileRef, resolveRef } from '/turnend.js';
 import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
 import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
@@ -1673,7 +1674,7 @@ async function ensureLoaded(id) {
   return s;
 }
 // Sends a prompt into a chat without the composer (PR auto-fix, /loop): queued when that chat is busy.
-function sendPromptTo(s, text) {
+function sendPromptTo(s, text, extra = {}) {
   if (!s || !String(text || '').trim()) return;
   if (isRunning(s.id)) {
     state.autoQueued ||= new Map();
@@ -1682,7 +1683,7 @@ function sendPromptTo(s, text) {
     return;
   }
   if (!s.model?.name) { const m = activeModel(); if (!m) { toast('No model available yet. Add an API key in Settings → Models & keys, or start Ollama.', true); return; } s.model = { provider: m.provider, name: m.name }; }
-  s.messages.push({ id: uid(), role: 'user', content: text, attachments: [], ts: Date.now() });
+  s.messages.push({ id: uid(), role: 'user', content: text, attachments: [], ts: Date.now(), ...extra });
   touch(s, true);
   if (state.current?.id === s.id) { follow.on = true; renderMessages(); updateComposer(); }
   runTurn(s);
@@ -2742,7 +2743,7 @@ function renderMessages() {
   if (!visible.length) { box.innerHTML = emptyState(); $('#starters').innerHTML = startersHtml(); updateComposer(); return; }
   $('#starters').innerHTML = '';
   const keep = box.scrollTop;
-  box.innerHTML = visible.map((m) => `<div class="msg ${m.role}${m.hidden ? ' hidden-msg' : ''}" id="m-${m.id}">${messageInner(s, m)}</div>`).join('');
+  box.innerHTML = visible.map((m) => `<div class="msg ${m.wake ? 'event' : m.role}${m.hidden ? ' hidden-msg' : ''}" id="m-${m.id}">${messageInner(s, m)}</div>`).join('');
   $$('.msg', box).forEach(placeCaret);
   paintLinks(box); paintPaths(box);
   // Another chat opens at its latest message; a redraw of this one stays where you were reading.
@@ -2778,7 +2779,7 @@ function railLabel(m) {
 function railItems() {
   const out = [];
   for (const m of state.current?.messages || []) {
-    if (m.role === 'user' && document.getElementById(`m-${m.id}`)) out.push({ el: `m-${m.id}`, label: railLabel(m), ch: false });
+    if (m.role === 'user' && !m.wake && document.getElementById(`m-${m.id}`)) out.push({ el: `m-${m.id}`, label: railLabel(m), ch: false });
     else if (m.role === 'assistant') for (const tc of m.toolCalls || []) if (tc.name === 'mark_chapter' && document.getElementById(`ch-${tc.id}`)) out.push({ el: `ch-${tc.id}`, label: chapterTitle(tc.args || {}), ch: true, sum: chapterSummary(tc.args || {}) });
   }
   return out;
@@ -2904,6 +2905,7 @@ function messageInner(s, m) {
     return `<details class="think"><summary>${ic(m.kind === 'search' || m.kind === 'recall' ? 'search' : m.kind === 'notes' ? 'note' : 'layers', 'inl')} ${esc(m.content)}</summary>${m.kind === 'compact' ? `<div class="think-body md">${md(m.summary || '')}</div>` : `<div class="think-body">${esc(m.summary || '')}</div>`}</details>`;
   }
   if (m.role === 'user' && m.shell) return shellCardHtml(m.shell);
+  if (m.role === 'user' && m.wake) return `<div class="muted ev-line wake-ev">${ic('git-branch', 'inl')} ${esc(T('Carrying on with what those chats found'))}</div>`;
   if (m.role === 'user') {
     // Each picture with its number under it (Image 1, Image 2… in the order they were attached in this chat: the
     // hidden picture numbers plugin, public/plugins/imagetags.js); a video read frame by frame opens its frames.
@@ -2926,7 +2928,7 @@ function messageInner(s, m) {
   if (m.reasoning) h += `<details class="think" ${thinkingNow ? 'open' : ''}><summary>${ic('sparkles', 'inl')} ${thinkingNow ? 'Thinking…' : 'Thought process'}</summary><div class="think-body md${thinkTyping ? ' typing-live' : ''}">${md(shownThink(m))}</div></details>`;
   if (shown) h += `<div class="md body${typingNow ? ' typing-live' : ''}">${md(typingNow ? holdOpenFence(shown) : shown)}</div>`; // a half-typed closing ``` would show as one more code line
   if (m.quick?.length && s.messages.at(-1)?.id === m.id && !state.running.has(s.id)) h += `<div class="quick-opts">${m.quick.map((o) => `<button class="btn small" data-quick-send="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
-  for (const tc of m.toolCalls || []) h += toolCard(s, tc);
+  for (const tc of m.toolCalls || []) h += toolCard(s, tc) + dataFlagHtml(toolResult(s, tc));
   const live = liveStatus(s, m);
   if (live) h += `<div class="status-line"><span class="spin" style="animation-delay:-${Math.round(performance.now() % 800)}ms"></span><b class="shimmer" style="animation-delay:-${Math.round(performance.now() % 1600)}ms">${esc(live[0])}</b>${live[1] ? `<span class="st-detail">${esc(live[1])}</span>` : ''}</div>`;  if (m.error) h += `<div class="err">${ic('alert', 'inl')} ${esc(m.error)}</div>`;
   if (m.stopped) h += `<div class="muted" style="font-size:13px">${ic('stop', 'inl')} Stopped. Heckled off stage.</div>`;
@@ -3007,6 +3009,7 @@ function forkSetup(s) {
 async function startSessionTool(s, tc, run, asst) {
   const a = tc.args || {};
   if (s.startedBy || s.subagent) return { ok: false, output: NO_CHAINS_TEXT };
+  if (lastUserMsg(s)?.wake) return { ok: false, output: 'Not started: this turn is the one Comedy Harness started by itself after your chats finished, and it starts no chats. Do the work here, or tell the user it could run separately.' };
   const title = String(a.title || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   const task = String(a.task || '').trim();
   if (!title || !task) return { ok: false, output: 'Error: start_session needs a title and a task (the complete brief).' };
@@ -3142,6 +3145,7 @@ function endRunning(s) {
       parent.messages.push(ev);
       if (state.current?.id === parent.id) appendMessageEl(parent, ev);
       touch(parent);
+      setTimeout(() => wakeParent(parent), 0); // every one of them done and the parent idle: it goes on by itself (Step 6)
     }
   }
 }
@@ -3181,6 +3185,21 @@ document.addEventListener('click', (e) => {
   const msg = head.closest('.msg'); const m = msg && s.messages.find((x) => `m-${x.id}` === msg.id);
   if (m) box.outerHTML = turnTasksHtml(s, m);
 });
+// Why a click always waits for a yes (public/safety.js browserActRisk), on its approval card.
+const MUST_ASK_TEXT = {
+  buy: 'This click buys something, so it always waits for your yes.',
+  send: 'This click sends or posts something, so it always waits for your yes.',
+  delete: 'This click deletes something for good, so it always waits for your yes.',
+  terms: 'This click accepts terms or gives permission, so it always waits for your yes.',
+  account: 'This click creates an account, so it always waits for your yes.',
+  money: 'This click moves money, so it always waits for your yes.',
+  form: 'This submits a form, so it always waits for your yes.',
+};
+// A result with text that reads like instructions to the AI (public/safety.js): said under its card, with what it said.
+function dataFlagHtml(res) {
+  if (!res?.flagged?.length) return '';
+  return `<div class="data-flag" title="${esc(res.flagged.join('\n'))}" data-keep="title">${ic('shield', 'inl')}<span>${esc(T('This result has text that reads like instructions to the AI. It was treated as data, not as your words.'))}</span></div>`;
+}
 // ask_user's card (public/turnend.js askSpec). Plain answers are buttons, as before. A real choice (options with a
 // description or a preview, or several picks allowed) is a list: each option with what it means, "Recommended" on the
 // one the AI recommends, and its preview beside the list for the option under the mouse or the keyboard focus. One
@@ -3316,9 +3335,11 @@ function toolCard(s, tc) {
     const always = site ? `Allow on ${siteName} in this chat` : grant === 'rea:external' ? 'Always allow REA outside the folder in this chat' : `Always allow ${tc.name}${outside ? ' outside the folder' : ''} in this chat`;
     return `<div class="approval" data-tc="${esc(tc.id)}"><div class="a-title">${dlWarn ? `${ic('alert', 'inl')} Download / Install Confirmation Required` : `${iconHtml} The agent wants to ${wants}`}</div>
       ${dlWarn ? '<div class="muted" style="font-size:12px;margin-bottom:6px">Download Guard is enabled: external downloads or package installs always require your explicit OK.</div>' : ''}
+      ${dlWarn && isFileFetch(a.command) ? `<div class="a-why">${ic('folder', 'inl')}<span>${esc(T('What it downloads goes into a new folder of its own in this chat’s scratchpad, not into your project.'))}</span></div>` : ''}
+      ${tc.mustAsk ? `<div class="a-why">${ic('alert', 'inl')}<span>${esc(T(MUST_ASK_TEXT[tc.mustAsk] || MUST_ASK_TEXT.form))}</span></div>` : ''}
       ${detail}
       <div class="a-actions"><button class="btn primary small" data-approve="once">Allow once</button>
-      ${dlWarn || site === '?' ? '' : `<button class="btn small" data-approve="always">${esc(always)}</button>`}
+      ${dlWarn || site === '?' || tc.mustAsk ? '' : `<button class="btn small" data-approve="always">${esc(always)}</button>`}
       <button class="btn small danger" data-approve="deny">Deny</button></div></div>`;
   }
   // A command still running shows what it has printed so far; a finished change shows the real diff of the file
@@ -4107,9 +4128,9 @@ function toolCatalog(s, model, skip, light, notes) {
   if (chatVideos(s.messages).length) names.push('inspect_frame', 'diff_frames', ...(hasCap(model, 'vision') ? ['scrub_clip'] : []));
   if (chatSounds(s).length) names.push('listen_to_sound'); // the hidden hearing plugin: a sound in this chat to look closer at
   if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent) names.push('delegate_task'); // teamwork is always on
-  if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.startedBy) names.push('start_session'); // a separate chat at the same time (public/forks.js); none from a started chat
+  if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.startedBy && !lastUserMsg(s)?.wake) names.push('start_session'); // a separate chat at the same time (public/forks.js); none from a started chat, none in a wake-up turn
   if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent) names.push('wrap_up', 'mark_chapter'); // the next-step box and chapters (public/turnend.js)
-  if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.startedBy && s.handOffOffered) names.push('hand_off_task'); // only once the user asked something while it worked (deliverSteer)
+  if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.startedBy && s.handOffOffered && !lastUserMsg(s)?.wake) names.push('hand_off_task'); // only once the user asked something while it worked (deliverSteer)
   if (s.team) names.push('send_message', 'task_board'); // a helper on a team, or the lead while the team exists
   // REA's tools in every agent mode; Plan mode gets the ones that only look (no programs run, no files written).
   if (s.mode !== 'chat') names.push(...(s.mode === 'plan' ? REA_NAMES.filter((n) => !REA_RISKY_SET.has(n)) : REA_NAMES));
@@ -4637,7 +4658,7 @@ function leanAgentPrompt(s, model, tools, win, proj, more) {
   if (has('web_search')) lines.push('- web_search and web_fetch look things up online.', LOOKUP_RULE_LEAN);
   if (has('ask_user')) lines.push('- Ask with ask_user only for a decision only the user can make; otherwise keep going until the job is done.');
   if (has('submit_plan')) lines.push('- When you understand the task, call submit_plan once with a numbered plan.');
-  lines.push(downloadRule(s, true));
+  lines.push(downloadRule(s, true), DATA_RULE_LEAN);
   if (has('run_command', 'write_file')) lines.push('- Check your work: run it and fix what breaks. Never say it works, or that a file exists, unless a tool result shows it.', LIVE_CHECK_RULE_LEAN);
   if (previewOf(s) && has('web_fetch', 'web_interact')) lines.push(previewRule(previewOf(s), true));
   if (has('edit_file', 'write_file')) lines.push(OPTIMIZE_RULE_LEAN, BUGFIX_RULE_LEAN);
@@ -4658,6 +4679,9 @@ ${lines.join('\n')}`;
 // ("Would you like me to install chalk?") instead of running the install the guard asks about: two asks and a stalled
 // turn. With the guard switched off in Settings, the model asks first itself.
 function downloadRule(s, lean) {
+  return `${downloadGuardRule(s, lean)}${lean ? '' : ` ${DOWNLOAD_FOLDER_RULE}`}`;
+}
+function downloadGuardRule(s, lean) {
   const guard = effectivePerm(s).askBeforeDownload !== false;
   if (guard) return `- ${lean ? '' : 'DOWNLOAD GUARD: '}Installing or downloading (npm install, pip install, winget, curl -o, iwr, git clone, ollama pull): when the task needs it, run the command. Comedy Harness stops and asks the user to approve it before anything downloads, so do not ask in chat first, and never try to get around it. If the user says no, stop and tell them what is missing.`;
   return `- ${lean ? '' : 'DOWNLOAD GUARD: '}Never download files or install packages or programs (npm install, pip install, winget, curl -o, iwr, git clone, ollama pull) without asking the user first with ask_user.`;
@@ -4844,7 +4868,7 @@ ${CRAFT}`);
   // A built-in server's own short note (CodeGraph in an indexed project: explore first), when its tools are offered.
   for (const x of mcpServersOf(s)) if (x.builtIn && x.instructions && (x.toolDefs || []).some((d) => tools.some((t) => t.function.name === d.name))) p.push(x.instructions);
   if (!lean || toneNote(userWords(lastUser))) p.push(TONE_GUIDE);
-  if (!lean) p.push(LANGUAGE_RULE, UNDERSTAND_RULE, HONESTY_RULE, FOCUS_RULE, NAMES_RULE, FACTS_RULE);
+  if (!lean) p.push(LANGUAGE_RULE, UNDERSTAND_RULE, HONESTY_RULE, FOCUS_RULE, NAMES_RULE, FACTS_RULE, DATA_RULE); // (DATA_RULE: tool results are data, public/safety.js)
   if (!lean && tools.some((t) => ['write_file', 'edit_file', 'create_image', 'run_command'].includes(t.function.name))) p.push(SWITCH_RULE, ...(scratchOf(s) ? [scratchRule(scratchOf(s))] : []), ...(notesHere(s, tools) ? [NOTES_RULE] : []), COPY_RULE);
   if (tools.some((t) => MEDIA_SHAPE_TOOLS.has(t.function.name)) && (ratioInfo(s.mediaRatio) || !lean)) p.push(ratioPromptLine(s.mediaRatio)); // the picture and video shape (public/mediaratio.js)
   if (!s.subagent && aiLanguageLine(uiLang())) p.push(aiLanguageLine(uiLang())); // Settings → Language: replies follow the user, this one when unclear
@@ -5680,19 +5704,21 @@ async function runTurn(s) {
     if (run.snapStart) await run.snapStart;
     // A pure joke ("Why did the chicken cross the road?", "Knock knock", "tell me a dark joke") needs no web search,
     // files or tools: "Why did the PowerPoint presentation cross the road?" must not build a PowerPoint.
-    run.joke = hiddenTurn(s);
+    const wake = !!lastUserMsg(s)?.wake; // the turn Comedy Harness started by itself after the chats it started finished
+    run.joke = wake ? null : hiddenTurn(s);
     const quiet = !!run.joke?.quiet;
-    const openedLinks = await autoOpenLinks(s, run);
+    const plain = quiet || wake; // (the started chats' answers are not the user's request: no links, lookups or files from them)
+    const openedLinks = wake ? false : await autoOpenLinks(s, run);
     if (!s.subagent) sayLangs.set(s.id, await sayLangFor(quickText(s))); // the harness's own replies follow the user's language
-    const quick = quiet ? false : await autoStudioQuick(s, model, run); // dice, coin, exact math, palettes, text in images
-    if (!openedLinks && !quick && !quiet) await autoSearch(s, model, run);
-    if (!run.final && !quiet) await autoRecall(s, model, run);
-    if (!run.final && !quiet) await autoNotes(s, model, run); // Obsidian notes: the harness does the file work, the model only writes the text
-    if (!run.final && !quiet) await autoStudioOffice(s, model, run); // PowerPoint / Word / Excel for models that won't call the tool themselves
-    if (!run.final && !quiet) await autoProjectFolder(s, model, run); // a build asked for with no folder gets its own, in Comedy Harness's Projects
+    const quick = plain ? false : await autoStudioQuick(s, model, run); // dice, coin, exact math, palettes, text in images
+    if (!openedLinks && !quick && !plain) await autoSearch(s, model, run);
+    if (!run.final && !plain) await autoRecall(s, model, run);
+    if (!run.final && !plain) await autoNotes(s, model, run); // Obsidian notes: the harness does the file work, the model only writes the text
+    if (!run.final && !plain) await autoStudioOffice(s, model, run); // PowerPoint / Word / Excel for models that won't call the tool themselves
+    if (!run.final && !plain) await autoProjectFolder(s, model, run); // a build asked for with no folder gets its own, in Comedy Harness's Projects
     if (!run.final && !quiet && s.mode !== 'chat') await loadPreview(s); // the folder's preview address: pages are checked there, no server needed
     if (!run.final && !quiet && s.mode !== 'chat' && hasCap(model, 'tools')) await ensureMcp(s); // MCP servers' tools for this folder (from the cache on disk)
-    run.light = !run.final && !run.noteTurn && lightTurn(s, model);
+    run.light = !run.final && !run.noteTurn && !wake && lightTurn(s, model);
     if (!run.final && !quiet) { // tools the user's words clearly call for (TOOL_TRIGGERS)
       const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
       const want = triggeredTools(s, model, lastUser ? userWords(lastUser) : '', run);
@@ -5962,6 +5988,10 @@ async function runTurn(s) {
       let skipAll = '';
       const failedPaths = new Set();
       const pushResult = (tc, result) => {
+        // Outside data that reads like instructions to the AI (public/safety.js): the model gets a note with it, the
+        // user sees it on the card.
+        const signs = !result.skipped && checksResult(tc.name, tc.args || {}) ? injectionSigns(result.output) : [];
+        if (signs.length) result.output = `${result.output}\n\n${dataNote(signs, tc.name)}`;
         const diffs = (result.meta?.fileChanges || []).filter((f) => f.diff).map((f) => f.preview);
         const curModel = model || physicalModelFor(s);
         if (result.shot) for (const x of s.messages) { delete x.shot; delete x.shotSight; delete x.shotNote; } // only the newest screenshot is kept in the chat
@@ -5973,7 +6003,7 @@ async function runTurn(s) {
               ? `${result.output}${shotVisionText(result.shotSight, { native: false, source: tc.name })}`
               : `${result.output}\n\n(This model cannot see images: answer from the page text above.)`;
         }
-        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.soundShot ? { soundShot: true } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.shot && result.shotNote ? { shotNote: result.shotNote } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
+        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.soundShot ? { soundShot: true } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.shot && result.shotNote ? { shotNote: result.shotNote } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(signs.length ? { flagged: signs } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
       };
       for (let i = 0; i < calls.length; i++) {
         if (run.ac.signal.aborted) break;
@@ -6053,7 +6083,23 @@ async function runTurn(s) {
       if (!queued.length) state.queued.delete(s.id);
       $('#input').value = next; send();
     } else { state.queued.delete(s.id); (state.queuedLater ||= new Map()).set(s.id, queued); }
-  }
+  } else if (!run.ac.signal.aborted && !s.subagent) setTimeout(() => wakeParent(s), 0); // answers of its chats that came while it ran (Step 6)
+}
+// Waking the parent (roadmap Step 6, public/forks.js wakeDecision): every chat this one started has finished, it is
+// idle, and nothing of the user's waits: it goes on once by itself with their last answers (the answers are used up,
+// so once per finished batch). Settings → General, on by default. You typing in its box, a message you queued or a
+// turn of its own makes it wait: the answers then reach the model at its next step, as before.
+function wakeParent(p) {
+  if (!p || !state.loaded.has(p.id)) return;
+  const typing = state.current?.id === p.id && !!$('#input')?.value.trim();
+  const decision = wakeDecision({
+    on: state.settings.forkWake !== false, done: p.forksDone?.length || 0, started: !!(p.startedBy || p.subagent),
+    parentRunning: isRunning(p.id), childrenRunning: (p.forks || []).filter((id) => isRunning(id)).length,
+    queued: (state.queued?.get(p.id)?.length || 0) + (state.queuedLater?.get(p.id)?.length || 0) + (state.autoQueued?.get(p.id)?.length || 0), typing,
+  });
+  if (decision !== 'wake') return;
+  const done = p.forksDone.splice(0);
+  sendPromptTo(p, wakeNote(done), { wake: true });
 }
 
 function friendlyError(e, model) {
@@ -6073,7 +6119,7 @@ function appendMessageEl(s, m) {
   const box = $('#messages');
   if (box.querySelector('.empty')) { box.innerHTML = ''; $('#main').classList.remove('is-empty'); $('#starters').innerHTML = ''; }
   const el = document.createElement('div');
-  el.className = `msg ${m.role}`; el.id = `m-${m.id}`;
+  el.className = `msg ${m.wake ? 'event' : m.role}`; el.id = `m-${m.id}`;
   el.innerHTML = messageInner(s, m);
   box.append(el);
   paintLinks(el); paintPaths(el);
@@ -6125,6 +6171,7 @@ function approvalContext(s, tc) {
     askBeforeDownload: eff.askBeforeDownload, rule: permRule(s, tc), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode,
     download: isDownloadToolCall(tc), inside: (p) => insideWorkspace(s, p), inAdded: (p) => inAddedFolder(s, p), isMcp: (n) => MCP_INFO.has(n), reaRisky: (n) => REA_RISKY_SET.has(n), reaOutside: (a) => reaOutside(s, a),
     siteOf: (a) => browserSite((s.subagent ? chatOf(s.id) || s : s).id, a),
+    webRisk: tc.mustAsk ? 'ask' : '', // a click that always needs a yes (public/safety.js browserActRisk)
   };
 }
 // The permission rule for this call (public/permrules.js): Settings' rules and the project's.
@@ -6568,13 +6615,25 @@ async function executeToolInner(s, tc, run, asst) {
     if (pr?.decision === 'allow') { approval = await approveCall(s, tc, a, 'hook', 'hook'); return true; }
     if (pr?.decision === 'block') return false;
     const decision = await waitFor(s, tc, run, asst);
-    if (decision === 'always' && !isDownloadToolCall(tc)) { const key = grantKey(s, tc); (s.allowedTools ||= []).includes(key) || s.allowedTools.push(key); }
+    if (decision === 'always' && !isDownloadToolCall(tc) && !tc.mustAsk) { const key = grantKey(s, tc); (s.allowedTools ||= []).includes(key) || s.allowedTools.push(key); }
     if (decision !== 'once' && decision !== 'always') return false;
     approval = await approveCall(s, tc, a, decision);
     return true;
   };
   // Acting on a page asks once per site: which site is the tab's page now (browserpane.js asks the engine).
   if (isWebAct(tc.name, a) && browserEngineOn()) await loadBrowserState((s.subagent ? chatOf(s.id) || s : s).id);
+  // Browser actions judged by what they do (public/safety.js), from the element's label in the page's latest reading:
+  // a password, a card number, trading or a robot check on a real site never happen; sending, deleting for good,
+  // accepting terms, buying, a new account or a form always wait for the user's yes, in every permission.
+  if (isBrowserAct(tc.name, a)) {
+    const owner = s.subagent ? chatOf(s.id) || s : s;
+    const reads = [...(owner !== s ? owner.messages : []), ...s.messages].filter((x) => x.role === 'tool' && BROWSER_TOOLS.has(x.toolName)).slice(-8).map((x) => x.content);
+    let host = '';
+    try { host = tc.name === 'web_interact' ? String(browserSite(owner.id, a) || '') : ''; } catch { /* no page yet */ }
+    const risk = browserActRisk(tc.name, a, refLabel(reads, a), host);
+    if (risk.level === 'never') return { ok: false, denied: true, output: NEVER_TEXT(risk) };
+    if (risk.level === 'ask') { tc.mustAsk = risk.kind; tc.mustAskNote = ASK_NOTE(risk); }
+  }
   if (needsApproval(s, tc)) {
     let decision = approvalDecision({ name: tc.name, args: a }, approvalContext(s, tc));
     if (decision === 'deny') return { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` };
@@ -9694,6 +9753,7 @@ function openSettings(tab = 'general') {
       <label class="check"><input type="checkbox" id="s-title" ${st.autoTitle ? 'checked' : ''}> <span>Auto-name chats with the model</span></label>
       <label class="check"><input type="checkbox" id="s-ghost" ${st.ghostSuggest !== false ? 'checked' : ''}> <span>${esc(T('Suggest my next message'))} <span class="muted">${esc(T('Grey text in the empty box after a reply. Tab puts it in the box. One short extra model call.'))}</span></span></label>
       <label class="check"><input type="checkbox" id="s-ghost-local" ${st.ghostSuggestLocal ? 'checked' : ''}> <span>${esc(T('Also with local models'))} <span class="muted">${esc(T('Off by default: your own computer writes one more short reply after every answer.'))}</span></span></label>
+      <label class="check"><input type="checkbox" id="s-forkwake" ${st.forkWake !== false ? 'checked' : ''}> <span>${esc(T('Go on by itself when the chats it started finish'))} <span class="muted">${esc(T('When every chat the AI started has finished and nothing of yours waits, its chat carries on once with their answers. It starts no new chats then.'))}</span></span></label>
       <label class="check"><input type="checkbox" id="s-vframes" ${st.videoFrames !== false ? 'checked' : ''}> <span>${esc(T('Show videos to the AI frame by frame (5 per second)'))} <span class="muted">${esc(T('Each frame gets a tag like “clip.mp4 #12 frame”. Frames that look the same are sent once, and the rest are packed into a few pictures, so it stays light. Off: 8 still frames.'))}</span></span></label>
       <label class="check"><input type="checkbox" id="s-conf" ${st.showConfidence !== false ? 'checked' : ''}> <span>Show a confidence estimate under answers from local models</span></label>
       <label class="check"><input type="checkbox" id="s-jokes" ${st.jokes ? 'checked' : ''}> <span>Comedy flavor (taglines and loading jokes). Turn off if you’re having a serious day.</span></label>
@@ -9848,7 +9908,7 @@ async function updateEverything() {
 async function saveSettingsFrom(el, tab, quiet = false) {
   const v = (id) => $(`#${id}`, el);
   const patch = {};
-  if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, videoFrames: v('s-vframes')?.checked ?? true, updateCheck: v('s-update-check')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
+  if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, videoFrames: v('s-vframes')?.checked ?? true, forkWake: v('s-forkwake')?.checked ?? true, updateCheck: v('s-update-check')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
   if (tab === 'obsidian' && v('s-vault').value.trim() !== (state.settings.obsidianVault || '')) { patch.obsidianVault = v('s-vault').value.trim(); vaultCache = { ws: null, at: 0, info: null }; }
   if (tab === 'models') {
     const ollamaUrl = v('s-ollama').value.trim() || 'http://127.0.0.1:11434';
