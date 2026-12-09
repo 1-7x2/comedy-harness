@@ -27,7 +27,7 @@ export function othersNote(others, { now = Date.now() } = {}) {
   const list = (others || []).filter(Boolean);
   if (!list.length) return '';
   const n = list.length + 1;
-  const lines = list.slice(0, 6).map((o) => `- “${o.title || 'a chat'}” (${o.model || 'a model'}${o.by === 'cli' ? ', in the terminal' : ''}${o.startedBy ? `, started by the chat “${o.startedBy}”` : ''}, running for ${mins(now - Number(o.since ?? now))}${o.what ? `; now: ${o.what}` : ''})`);
+  const lines = list.slice(0, 6).map((o) => `- “${o.title || 'a chat'}” (${o.model || 'a model'}${o.by === 'cli' ? ', in the terminal' : o.by === 'automation' ? ', an automation run by Comedy Harness' : ''}${o.startedBy ? `, started by the chat “${o.startedBy}”` : ''}, running for ${mins(now - Number(o.since ?? now))}${o.what ? `; now: ${o.what}` : ''})`);
   return `[Comedy Harness, not typed by the user: ${n} models are currently running in this project: you, and\n${lines.join('\n')}${list.length > 6 ? `\n- and ${list.length - 6} more` : ''}\nThey can change files here while you work. Don't edit a file another one is working on, read a file again right before you change it, and tell the user if your work and theirs clash.]`;
 }
 // The first message of a started chat: who started it, and the brief.

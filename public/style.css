@@ -2106,3 +2106,94 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .checks-sum .bad { color: var(--bad); }
 .checks-sum .sep { color: var(--faint); }
 .checks-sum.gh-sum { display: inline-flex; margin: 0 var(--gap-6) 0 var(--gap-6); font-size: 12px; }
+/* ---- The end of a turn and what goes with it (public/turnend.js), 2026-12-09, roadmap Rounds A to C. Cards share
+   the answer column's width (560px like the files card), 12px corners, one-pixel lines (--dp), whole-pixel gaps. */
+/* The next-step box: the recap, then the question with one or two answers (buttons only under the latest answer). */
+.next-box { max-width: 560px; margin: 8px 0; padding: var(--gap-10) 14px; border: var(--dp, 1px) solid var(--line-2); border-radius: 12px; background: var(--panel); }
+.next-box .nb-recap { font-size: 13.5px; line-height: 1.5; color: var(--text); }
+.next-box.by-harness .nb-recap { color: var(--muted); }
+.next-box .nb-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-9); margin-top: var(--gap-10); padding-top: var(--gap-10); border-top: var(--dp, 1px) solid var(--line); }
+.next-box .nb-recap:empty + .nb-ask, .next-box > .nb-ask:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.next-box .nb-q { flex: 1 1 220px; min-width: 0; font-size: 14px; font-weight: 600; line-height: normal; color: var(--text); }
+.next-box .nb-ask.past .nb-q { color: var(--muted); font-weight: 400; }
+.next-box .nb-acts { display: flex; flex: none; gap: var(--gap-6); }
+/* Proof: the newest screenshot the job took of what it built. */
+.proof-card { max-width: 560px; margin: 8px 0; border: var(--dp, 1px) solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
+.proof-card figcaption { display: flex; align-items: center; gap: var(--gap-6); padding: var(--gap-7) 12px; font-size: 12.5px; line-height: normal; color: var(--muted); border-bottom: var(--dp, 1px) solid var(--line); }
+.proof-card figcaption .ic { width: var(--odd-15); height: var(--odd-15); flex: none; }
+.proof-card .pf-where { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); font-size: 12px; }
+.proof-card img { display: block; width: 100%; max-height: 360px; object-fit: contain; background: #000; cursor: zoom-in; }
+/* The task list pinned under the newest answer: the step it is on, or the whole list when opened. */
+.turn-tasks { max-width: 560px; margin: 8px 0; border: var(--dp, 1px) solid var(--line); border-radius: 12px; background: var(--panel); }
+.turn-tasks .tt-head { display: flex; align-items: center; gap: var(--gap-6); width: 100%; padding: var(--gap-7) 12px; border: 0; border-radius: 12px; background: none; color: var(--text); font: 13px/normal var(--font); text-align: left; cursor: pointer; }
+.turn-tasks .tt-head:hover { background: var(--hover); }
+.turn-tasks .tt-head > .ic { width: var(--odd-15); height: var(--odd-15); color: var(--muted); flex: none; }
+.turn-tasks .tt-count { flex: 1; min-width: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.turn-tasks .tt-chev { width: var(--odd-15); height: var(--odd-15); color: var(--faint); transform: rotate(-90deg); transition: transform .12s; flex: none; }
+.turn-tasks.open .tt-chev { transform: none; }
+.turn-tasks .tt-list { display: flex; flex-direction: column; gap: var(--gap-5); padding: var(--gap-3) 12px var(--gap-9); }
+.turn-tasks .tt-row { display: flex; align-items: center; gap: var(--gap-7); font-size: 13px; line-height: normal; color: var(--text); min-width: 0; }
+.turn-tasks .tt-mark { flex: none; display: grid; place-items: center; width: var(--odd-15); height: var(--odd-15); border: var(--dp, 1px) solid var(--faint); border-radius: 50%; box-sizing: border-box; }
+.turn-tasks .tt-mark .ic { width: var(--odd-13); height: var(--odd-13); color: var(--muted); }
+.turn-tasks .st-in_progress .tt-mark { border-color: var(--accent); background: var(--accent-soft); }
+.turn-tasks .st-in_progress .tt-text { font-weight: 600; }
+.turn-tasks .st-completed .tt-mark { border-color: var(--muted); }
+.turn-tasks .st-completed .tt-text { color: var(--faint); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--faint) 70%, transparent); }
+.turn-tasks .tt-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Chapters: a divider in the chat, and a square instead of a dash in the prompt rail (same row height, so the dashes
+   never move). */
+.chapter-div { display: flex; align-items: center; gap: var(--gap-9); margin: var(--gap-14) 0 var(--gap-10); font-size: 12.5px; font-weight: 600; line-height: normal; color: var(--muted); }
+.chapter-div .ch-line { flex: 1; height: var(--dp, 1px); background: var(--line-2); }
+.chapter-div .ch-title { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-row.pr-ch .pr-dash { height: round(4.8px, var(--dp2, 2px)); }
+.pr-row.pr-ch .pr-dash::before, .pr-row.pr-ch.on .pr-dash::before { width: round(4.8px, var(--dp2, 2px)); border-radius: var(--dp, 1px); }
+.pr-row.pr-ch .pr-dash::before { background: var(--muted); }
+.pr-row.pr-ch.on .pr-dash::before { background: var(--accent); }
+.pr-list:is(:hover, :focus-within) .pr-row.pr-ch .pr-text { color: var(--accent-2); font-weight: 600; }
+/* Chats running somewhere else (another window, the terminal, an automation): a ring instead of the filled dot. */
+.session-item .dot.remote { background: none; box-shadow: inset 0 0 0 var(--dp2, 2px) var(--accent); animation: none; }
+.proj-chat .dot { flex: none; width: var(--odd-7); height: var(--odd-7); border-radius: 50%; background: var(--accent); animation: pulse 1s infinite alternate; }
+.proj-chat .dot.remote { background: none; box-shadow: inset 0 0 0 var(--dp2, 2px) var(--accent); animation: none; }
+/* The files card: each row opens its changes; View changes and Undo in the head. */
+.dlv-card button.dlv-row { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.dlv-card button.dlv-row:hover .dlv-name { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.td-list { max-height: 62vh; overflow: auto; display: flex; flex-direction: column; gap: var(--gap-10); margin: 0 0 16px; }
+.td-list .td-file { border: var(--dp, 1px) solid var(--line); border-radius: 10px; overflow: hidden; }
+.td-list .td-file.focus { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.td-list .td-file .g-file-row { padding: var(--gap-6) 10px; }
+/* The file viewer (a file:line link): the file with its line numbers, the line lit and in view. */
+.fv-title .fv-at { color: var(--muted); font-weight: 400; }
+.fv-path { word-break: break-all; }
+.fv-cut { margin: 0 0 var(--gap-6); font-size: 12px; color: var(--faint); }
+.fv-code { max-height: 60vh; overflow: auto; margin: 0 0 16px; padding: var(--gap-6) 0; border: var(--dp, 1px) solid var(--line); border-radius: 10px; background: var(--code-bg); font: 12.5px/1.6 var(--mono); }
+.fv-row { display: flex; width: max-content; min-width: 100%; white-space: pre; color: var(--text); }
+.fv-row .fv-n { position: sticky; left: 0; flex: none; width: 56px; padding-right: 12px; text-align: right; color: var(--faint); background: var(--code-bg); user-select: none; }
+.fv-row .fv-t { padding-right: 16px; }
+.fv-row.hit, .fv-row.hit .fv-n { background: color-mix(in srgb, var(--accent) 16%, var(--code-bg)); }
+.fv-row.hit .fv-n { color: var(--accent-2); }
+/* ask_user: a real choice is a list (what each option means, Recommended, ticks for several picks) with the preview of
+   the option under the mouse beside it; typing an answer of your own always works. */
+.ask-card .ask-q { display: flex; align-items: baseline; gap: var(--gap-6); font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--text); }
+.ask-card .ask-q > .ic { flex: none; align-self: center; }
+.ask-card.done { border-color: var(--line-2); }
+.ask-card .ask-said { margin-top: var(--gap-6); font-size: 13px; color: var(--muted); }
+.ask-card .ask-type { display: flex; gap: var(--gap-6); margin-top: var(--gap-10); }
+.ask-card .ask-input { flex: 1; min-width: 0; height: calc(round(28px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); padding: 0 10px; border: var(--dp, 1px) solid var(--line-2); border-radius: 8px; background: var(--bg); color: var(--text); font: 13px/normal var(--font); }
+.ask-card .ask-input:focus { outline: none; border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.ask-card .ask-body { display: grid; gap: var(--gap-10); margin-top: var(--gap-10); }
+.ask-card .ask-body.with-pre { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+.ask-card .ask-list { display: flex; flex-direction: column; gap: var(--gap-6); min-width: 0; }
+.ask-card .ask-opt { display: flex; align-items: flex-start; gap: var(--gap-7); width: 100%; padding: var(--gap-9) 12px; border: var(--dp, 1px) solid var(--line-2); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .12s, background-color .12s; }
+.ask-card .ask-opt:hover, .ask-card .ask-opt.focus { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.ask-card .ask-opt.on { border-color: var(--accent); background: var(--accent-soft); }
+.ask-card .ask-opt:disabled { cursor: default; opacity: .7; }
+.ask-card .ask-mark { flex: none; display: grid; place-items: center; width: var(--odd-15); height: var(--odd-15); margin-top: var(--dp, 1px); border: var(--dp, 1px) solid var(--muted); border-radius: 50%; box-sizing: border-box; }
+.ask-card .ask-opt.multi .ask-mark { border-radius: 4px; }
+.ask-card .ask-mark .ic { display: none; width: var(--odd-13); height: var(--odd-13); color: var(--accent-ink); }
+.ask-card .ask-opt.on .ask-mark { border-color: var(--accent); background: var(--accent); }
+.ask-card .ask-opt.on .ask-mark .ic { display: block; }
+.ask-card .ask-txt { display: flex; flex-direction: column; gap: var(--gap-3); min-width: 0; }
+.ask-card .ask-label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-6); font-size: 13.5px; font-weight: 600; line-height: normal; }
+.ask-card .ask-desc { font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.ask-card .ask-pre { margin: 0; padding: var(--gap-9) 12px; border: var(--dp, 1px) solid var(--line); border-radius: 10px; background: var(--code-bg); color: var(--text); font: 12px/1.5 var(--mono); white-space: pre; overflow: auto; max-height: 320px; min-width: 0; }
+.ask-card .ask-pre:empty::before { content: attr(data-t); color: var(--faint); }

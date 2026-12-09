@@ -31,12 +31,25 @@ export function deliverablesOf(net, presented = []) {
   return { turn: net.turn || '', files: shown, count: files.length, additions: Number(sum.additions) || 0, deletions: Number(sum.deletions) || 0 };
 }
 const DLV_ROWS = 6;
+// ctx.undo: this is the chat's latest turn and nothing runs, so Undo (everything this turn changed) is offered.
+// A row opens that file's changes; View changes opens them all (openTurnDiff in app.js, turnDiffHtml below).
 export function deliverablesHtml(d, ctx) {
   if (!d?.files?.length) return '';
   const { esc, T, ic } = ctx;
-  const rows = d.files.slice(0, DLV_ROWS).map((f) => `<div class="dlv-row">${statusHtml(ctx, f.status)}<span class="mono notranslate dlv-name" title="${esc(f.path)}" data-keep="title">${esc(f.relPath)}</span>${f.presented ? `<span class="dlv-given">${esc(T('Handed over'))}</span>` : ''}${f.binary ? '' : badge(f)}</div>`).join('');
+  const rows = d.files.slice(0, DLV_ROWS).map((f) => `<button type="button" class="dlv-row" data-dlv-view="${esc(f.relPath)}" title="${esc(T('Show the changes'))}">${statusHtml(ctx, f.status)}<span class="mono notranslate dlv-name">${esc(f.relPath)}</span>${f.presented ? `<span class="dlv-given">${esc(T('Handed over'))}</span>` : ''}${f.binary ? '' : badge(f)}</button>`).join('');
   const more = d.count - Math.min(DLV_ROWS, d.files.length);
-  return `<div class="dlv-card"><div class="dlv-head">${ic('layers', 'inl')}<b>${esc(T('Deliverables'))}</b><span class="dlv-sub">${esc(T('{0} file(s) changed in this turn', d.count))}</span>${badge(d)}<button class="aux-mini" type="button" data-dlv-review>${esc(T('Review'))}</button></div><div class="dlv-list">${rows}${more > 0 ? `<div class="dlv-more">${esc(T('+{0} more', more))}</div>` : ''}</div></div>`;
+  return `<div class="dlv-card" data-dlv-turn="${esc(d.turn || '')}"><div class="dlv-head">${ic('layers', 'inl')}<b>${esc(T('Deliverables'))}</b><span class="dlv-sub">${esc(T('{0} file(s) changed in this turn', d.count))}</span>${badge(d)}<button class="aux-mini" type="button" data-dlv-view="">${esc(T('View changes'))}</button>${ctx.undo ? `<button class="aux-mini" type="button" data-dlv-undo>${esc(T('Undo'))}</button>` : ''}</div><div class="dlv-list">${rows}${more > 0 ? `<div class="dlv-more">${esc(T('+{0} more', more))}</div>` : ''}</div></div>`;
+}
+// Every change one turn made, file by file (the server's net turn diff with its parts), for the View changes window.
+export function turnDiffHtml(net, ctx, focus = '') {
+  const { esc, T } = ctx;
+  const files = net?.files || [];
+  if (!files.length) return `<p class="muted">${esc(T('No file changes to show.'))}</p>`;
+  return files.map((f) => {
+    const parts = f.binary ? `<div class="muted nc-bin">${esc(T('A binary file: no line changes to show.'))}</div>`
+      : (f.hunks || []).map((h) => `<div class="g-hunk"><div class="g-hunk-head"><span class="mono notranslate">${esc(h.header)}</span></div>${partHtml(ctx, h)}</div>`).join('') || `<div class="muted nc-bin">${esc(T('No line changes to show.'))}</div>`;
+    return `<div class="g-file td-file${norm(f.relPath) === norm(focus) ? ' focus' : ''}" data-td-file="${esc(f.relPath)}"><div class="g-file-row"><span class="mono g-path notranslate">${esc(f.relPath)}</span>${statusHtml(ctx, f.status)}${f.binary ? '' : badge(f)}</div>${parts}</div>`;
+  }).join('');
 }
 
 // ---- Changes since your last message, each part revertible

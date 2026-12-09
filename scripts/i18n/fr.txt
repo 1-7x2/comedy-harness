@@ -3168,3 +3168,27 @@
 3238	{0} réussies
 3239	{0} en échec
 3240	{0} en attente
+3241	Déplacer ce travail dans son propre chat ?
+3242	Le garder ici
+3243	Le déplacer
+3244	Gardé dans ce chat
+3245	À quoi ça ressemble maintenant
+3246	{0} sur {1} faites
+3247	Modifié : {0}.
+3248	Ajouté : {0}.
+3249	Supprimé : {0}.
+3250	Tests : {0} réussis, {1} en échec, {2} en attente.
+3251	Commandes lancées : {0}. En échec : {1}.
+3252	Commandes lancées : {0}, toutes ont réussi.
+3253	Non vérifié : rien n’a été lancé après la dernière modification.
+3254	En cours dans le terminal
+3255	Automatisation en cours
+3256	En cours dans une autre fenêtre
+3257	Voir les modifications
+3258	Annuler
+3259	Aucune modification de fichier à afficher.
+3260	Modifications de ce tour
+3261	Ouvrir {0} à la ligne {1}
+3262	Lignes {0} à {1} sur {2}
+3263	Ouvrir dans l’éditeur
+3264	Aucun éditeur de code trouvé (VS Code ou Antigravity) : le fichier est affiché dans son dossier.

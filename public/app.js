@@ -5,7 +5,7 @@ import { openStorageModal, openWebhooksModal, openTrustModal } from '/settingsmo
 import { parseShellEscape, shellContextNote } from '/shellescape.js';
 import { buildHandoffDraft } from '/handoff.js';
 import { extensionsTabHtml, mountExtensionsTab } from '/custmore.js';
-import { deliverablesOf, deliverablesHtml, mountNetChanges, mountScratch, openBranchDiff, mergeBranch } from '/filesmore.js';
+import { deliverablesOf, deliverablesHtml, turnDiffHtml, mountNetChanges, mountScratch, openBranchDiff, mergeBranch } from '/filesmore.js';
 import { usageCostUsd, spendStatus, spendLine } from '/spendcap.js';
 import { fromTree, toTree, treeOf, listBranches, switchTo, summarizeBranch, formatBranchSummaryNote } from '/sessiontree.js';
 import { MEM_CATS, memSimilar, memoryGate, vetMemory, parseMemoryReply, canReplace, canForget, MEMORY_PROMPT, REMEMBER_TOOL_DESCRIPTION, selectMemoriesForPrompt, formatMemoriesPrompt, topicForMemory } from '/memory.js';
@@ -58,6 +58,7 @@ import { steerNote, hasSteer, parseDelivery } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
 import { testCounts, prCheckCounts } from '/checks.js';
 import { START_SESSION_DESCRIPTION, START_SESSION_PARAMS, MAX_FORKS, othersNote, startBrief, startedText, HERE_TEXT, DISMISSED_TEXT, NO_CHAINS_TEXT } from '/forks.js';
+import { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askAnswerText, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, chapterSummary, CHAPTER_DONE, HAND_OFF_DESCRIPTION, HAND_OFF_PARAMS, handOffBrief, HANDED_TEXT, KEPT_TEXT, STEER_HANDOFF_HINT, PROOF_RULE, findFileRefs, parseFileRef, resolveRef } from '/turnend.js';
 import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
 import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
@@ -277,7 +278,8 @@ function checkPaths(paths) {
   }, 200);
 }
 function paintPaths(root = document) {
-  const boxes = [...(root.matches?.('.md, .studio') ? [root] : []), ...$$('.msg.assistant .md:not(.typing-live), .studio', root)];
+  paintFileRefs(root); // file:line references first, so a full path with a line becomes one link
+  const boxes =[...(root.matches?.('.md, .studio') ? [root] : []), ...$$('.msg.assistant .md:not(.typing-live), .studio', root)];
   const want = [];
   for (const box of boxes) {
     const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement?.closest('pre, a, .plink, button, textarea, input') ? NodeFilter.FILTER_REJECT : /[A-Za-z]:[\\/]/.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
@@ -308,6 +310,84 @@ function paintPaths(root = document) {
 async function revealPath(p) {
   try { await api('/api/fs/reveal', { method: 'POST', body: JSON.stringify({ path: p }) }); }
   catch (e) { toast(e.message, true); }
+}
+// ---- File references in answers (public/turnend.js): "src/app.js:42", "app.js:42-50", "C:\x\a.js:7" become links
+// once the server says the file is there (relative ones are in the chat's folder), and a click opens the file at that
+// line, lit, with Open in editor (VS Code or Antigravity at that line) and Show in folder. Markdown links to a
+// file:line ("[the check](src/app.js:42)") open the same way.
+const FREF_QUICK = /\.[A-Za-z][A-Za-z0-9]{0,9}(?::\d|#L\d)/;
+function paintFileRefs(root = document) {
+  const s = state.current; if (!s) return;
+  const ws = s.noFolder ? '' : s.workspace || '';
+  const boxes = [...(root.matches?.('.md') ? [root] : []), ...$$('.msg.assistant .md:not(.typing-live)', root)];
+  const want = [];
+  for (const box of boxes) {
+    const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement?.closest('pre, a, .plink, button, textarea, input') ? NodeFilter.FILTER_REJECT : FREF_QUICK.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
+    const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
+    for (const node of nodes) {
+      const text = node.nodeValue; const parts = []; let at = 0;
+      for (const r of findFileRefs(text)) {
+        const abs = resolveRef(r.path, ws);
+        if (!abs || r.index < at) continue;
+        if (!pathState.has(abs)) { want.push(abs); continue; }
+        if (pathState.get(abs) !== 'file') continue;
+        parts.push(text.slice(at, r.index), { ...r, abs }); at = r.index + r.text.length;
+      }
+      if (!parts.length) continue;
+      parts.push(text.slice(at));
+      const frag = document.createDocumentFragment();
+      for (const p of parts) {
+        if (typeof p === 'string') { if (p) frag.append(p); continue; }
+        const a = document.createElement('a');
+        a.className = 'plink fref'; a.dataset.fref = p.abs; a.dataset.line = String(p.line);
+        if (p.col) a.dataset.col = String(p.col);
+        if (p.end) a.dataset.end = String(p.end);
+        a.textContent = p.text; a.title = T('Open {0} at line {1}', baseName(p.abs), p.line);
+        frag.append(a);
+      }
+      node.replaceWith(frag);
+    }
+  }
+  if (want.length) checkPaths(want);
+}
+document.addEventListener('click', (e) => {
+  if (e.button !== 0) return;
+  const fr = e.target.closest?.('[data-fref]');
+  if (fr) { e.preventDefault(); e.stopPropagation(); openFileAt(fr.dataset.fref, +fr.dataset.line || 0, +fr.dataset.col || 0, +fr.dataset.end || 0); return; }
+  const a = e.target.closest?.('.msg a[href]'); if (!a) return;
+  const href = a.getAttribute('href') || '';
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(href) || /^(?:mailto|data|javascript|blob|about):/i.test(href) || href.startsWith('#')) return;
+  let r = null; try { r = parseFileRef(decodeURI(href)); } catch { /* not a file reference */ }
+  const abs = r && resolveRef(r.path, state.current?.noFolder ? '' : state.current?.workspace || '');
+  if (!abs) return;
+  e.preventDefault(); e.stopPropagation();
+  openFileAt(abs, r.line, r.col, r.end);
+}, true);
+const FV_AROUND = 300; // lines shown on each side of a long file's line
+async function openFileAt(abs, line = 0, col = 0, end = 0) {
+  const s = state.current;
+  let text;
+  try { text = (await api('/api/fs/read', { method: 'POST', body: JSON.stringify({ workspace: s?.noFolder ? '' : s?.workspace || '', path: abs }) })).text; }
+  catch (e) { toast(e.message, true); revealPath(abs); return; }
+  const lines = String(text ?? '').replace(/\r\n/g, '\n').split('\n');
+  const from = Math.max(1, Math.min(line || 1, lines.length));
+  const to = Math.max(from, Math.min(end || from, lines.length));
+  const start = Math.max(1, from - FV_AROUND); const stop = Math.min(lines.length, to + FV_AROUND);
+  const rows = lines.slice(start - 1, stop).map((l, k) => { const n = start + k; return `<div class="fv-row${line && n >= from && n <= to ? ' hit' : ''}"${n === from ? ' id="fv-hit"' : ''}><span class="fv-n">${n}</span><span class="fv-t">${esc(l) || ' '}</span></div>`; }).join('');
+  const cut = start > 1 || stop < lines.length ? `<div class="fv-cut">${esc(T('Lines {0} to {1} of {2}', start, stop, lines.length))}</div>` : '';
+  openModal(`<h2 class="fv-title"><span class="notranslate">${esc(baseName(abs))}</span>${line ? `<span class="fv-at notranslate">:${from}${to > from ? `-${to}` : ''}</span>` : ''}</h2><p class="sub notranslate fv-path">${esc(abs)}</p>${cut}<div class="fv-code notranslate">${rows}</div>
+    <div class="modal-actions"><button class="btn" data-x="reveal">${esc(T('Show in folder'))}</button><button class="btn" data-x="editor">${esc(T('Open in editor'))}</button><button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
+    el.classList.add('wide');
+    el.querySelector('[data-x=close]').onclick = closeModal;
+    el.querySelector('[data-x=reveal]').onclick = () => revealPath(abs);
+    el.querySelector('[data-x=editor]').onclick = async () => {
+      try {
+        const r = await api('/api/open-ide', { method: 'POST', body: JSON.stringify({ file: abs, line: from, col }) });
+        if (r.launched === 'explorer') toast(T('No code editor found (VS Code or Antigravity), so the file is shown in its folder.')); else closeModal();
+      } catch (err) { toast(err.message, true); }
+    };
+    setTimeout(() => { const hit = el.querySelector('#fv-hit'); const box = el.querySelector('.fv-code'); if (hit && box) box.scrollTop = Math.max(0, hit.offsetTop - box.offsetTop - box.clientHeight / 3); }, 0);
+  });
 }
 // Pictures in sent messages and Browser-tab screenshots open to look at (no marking up: a sent message is changed
 // with Edit, which puts its pictures back in the message box, where they can be marked up).
@@ -368,11 +448,29 @@ function openFramesViewer(a) {
     };
   });
 }
-document.addEventListener('click', (e) => {
-  if (!e.target.closest?.('[data-dlv-review]')) return;
+// The files card under an answer: a row or View changes opens what this turn changed; Undo puts back everything the
+// turn changed (the same undo as /rewind, which can undo it again).
+document.addEventListener('click', async (e) => {
+  const view = e.target.closest?.('[data-dlv-view]');
+  const undo = e.target.closest?.('[data-dlv-undo]');
+  if (!view && !undo) return;
   e.preventDefault();
-  state.auxTab = 'files'; $('#side-panel').classList.remove('hidden'); renderAuxPane();
+  const s = state.current; const msg = e.target.closest('.msg');
+  const m = s && msg ? s.messages.find((x) => `m-${x.id}` === msg.id) : null;
+  const d = m?.deliverables; if (!d) return;
+  if (view) { openTurnDiff(s, d, view.dataset.dlvView || ''); return; }
+  if (isRunning(s.id)) { toast(T('Wait for the current run to finish.')); return; }
+  if (await rewindChat(s, d.turn, { turn: d.turn })) { d.undone = true; touch(s); renderMessages(); } // (from this turn's message on, never further back)
 });
+async function openTurnDiff(s, d, focus = '') {
+  let net = d.fromTools ? null : await api(`/api/snapshots/net?sessionId=${encodeURIComponent(s.id)}&turn=${encodeURIComponent(d.turn || '')}`).catch(() => null);
+  if (!net?.files?.length) { state.auxTab = 'files'; $('#side-panel').classList.remove('hidden'); renderAuxPane(); return; } // (no snapshot of this turn: the Files tab has the changes)
+  openModal(`<h2>${esc(T('Changes in this turn'))}</h2><p class="sub">${esc(T('{0} file(s) changed in this turn', net.files.length))}</p><div class="td-list">${turnDiffHtml(net, { esc, T, ic }, focus)}</div><div class="modal-actions"><button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
+    el.classList.add('wide');
+    el.querySelector('[data-x=close]').onclick = closeModal;
+    if (focus) setTimeout(() => el.querySelector('.td-file.focus')?.scrollIntoView({ block: 'start' }), 0);
+  });
+}
 document.addEventListener('click', (e) => {
   const pf = e.target.closest?.('[data-pf-reveal]');
   if (!pf) return;
@@ -2004,7 +2102,7 @@ function renderProjects() {
     const chats = state.sessions.filter((s) => chatProject(s)?.id === p.id && (state.showArchived || !s.archived)).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updated - a.updated);
     const active = state.activeProjectId === p.id || chatProject(state.current)?.id === p.id;
     const children = open ? `<div class="proj-children">${chats.length
-      ? chats.map((c) => `<div class="proj-chat ${state.current?.id === c.id ? 'on' : ''}" draggable="true" data-open-id="${esc(c.id)}" title="${esc(shownTitle(c.title))}" data-keep="title"><span class="t">${esc(shownTitle(c.title))}${c.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${(c.tags || []).slice(0, 2).map((t) => `<span class="s-tag notranslate">#${esc(t)}</span>`).join('')}</span><span class="age">${c.pinned ? ic('star-fill', 'pin') : ''}${rel(c.updated)}</span><button class="icon-btn pc-del" data-chat-del title="Delete chat">${ic('x')}</button></div>`).join('')
+      ? chats.map((c) => `<div class="proj-chat ${state.current?.id === c.id ? 'on' : ''}" draggable="true" data-open-id="${esc(c.id)}" title="${esc(shownTitle(c.title))}" data-keep="title">${runDot(c.id)}<span class="t">${esc(shownTitle(c.title))}${c.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${(c.tags || []).slice(0, 2).map((t) => `<span class="s-tag notranslate">#${esc(t)}</span>`).join('')}</span><span class="age">${c.pinned ? ic('star-fill', 'pin') : ''}${rel(c.updated)}</span><button class="icon-btn pc-del" data-chat-del title="Delete chat">${ic('x')}</button></div>`).join('')
       : '<div class="proj-empty">No conversations yet. Drag one here.</div>'}</div>` : '';
     return `<div class="proj-item ${active ? 'active' : ''} ${open ? 'open' : 'closed'} ${chats.length ? 'has-items' : ''}" data-proj="${esc(p.id)}">
       <div class="proj-head" draggable="true" title="${esc(p.path)} (${open ? 'Click to collapse' : 'Closed — click to expand'}. Drag to reorder.)">
@@ -2062,9 +2160,30 @@ function renderSidebar() {
   list.innerHTML = (h || `<p class="muted" style="padding:8px 10px">${state.sessions.some((s) => chatProject(s)) ? 'Every conversation is in a project. Drag one here to take it out.' : 'No conversations yet.'}</p>`)
     + (archivedCount ? `<button type="button" class="sb-archived" id="toggle-archived">${ic('box', 'inl')} ${esc(state.showArchived ? T('Hide archived') : T('Show archived ({0})', archivedCount))}</button>` : '');
 }
+// Chats running somewhere else right now: another window of the app, the terminal, an automation (lib/runningjobs.js,
+// GET /api/running), looked at every 5 seconds while the window shows. A dot on each in the sidebar, and on the card of
+// a chat a model started (forkState).
+let remoteRuns = new Map(); // chat id -> its running-list entry
+async function pollRunning() {
+  if (document.hidden) return;
+  let list;
+  try { list = (await api('/api/running')).running || []; } catch { return; }
+  const next = new Map(list.filter((e) => e?.id && !state.running.has(e.id)).map((e) => [e.id, e]));
+  const key = (m) => [...m.keys()].sort().join(',');
+  const changed = key(next) !== key(remoteRuns);
+  remoteRuns = next;
+  if (changed) { renderSidebar(); if (next.size) ensureForkTicker(); }
+}
+setInterval(pollRunning, 5000);
+const remoteWhere = (r) => T(r.by === 'cli' ? 'Running in the terminal' : r.by === 'automation' ? 'Automation running' : 'Running in another window');
+function runDot(id) {
+  if (state.running.has(id)) return `<span class="dot" title="${esc(T('Working…'))}"></span>`;
+  const r = remoteRuns.get(id);
+  return r ? `<span class="dot remote" title="${esc(remoteWhere(r))}"></span>` : '';
+}
 function sessionItem(s, snippet) {
   const active = state.current?.id === s.id ? 'active' : '';
-  const running = state.running.has(s.id) ? '<span class="dot" title="Working…"></span>' : '';
+  const running = runDot(s.id);
   const actions = s.draft ? '' : `<span class="s-time">${s.pinned ? ic('star-fill', 'pin') : ''}${rel(s.updated)}</span><span class="s-actions">
       <button class="icon-btn" data-act="pin" title="${s.pinned ? 'Unpin' : 'Pin'}">${ic(s.pinned ? 'star-fill' : 'star')}</button>
       <button class="icon-btn" data-act="rename" title="Rename">${ic('pencil')}</button>
@@ -2654,16 +2773,28 @@ function railLabel(m) {
   if (text) return text.slice(0, 160);
   return (m.attachments || []).map((a) => a.name).filter(Boolean).join(', ').slice(0, 160);
 }
+// Chapters (mark_chapter, public/turnend.js) are rows of their own among your messages: a small square instead of a
+// dash, the chapter's title in the open list. Each row holds the id of the element it jumps to.
+function railItems() {
+  const out = [];
+  for (const m of state.current?.messages || []) {
+    if (m.role === 'user' && document.getElementById(`m-${m.id}`)) out.push({ el: `m-${m.id}`, label: railLabel(m), ch: false });
+    else if (m.role === 'assistant') for (const tc of m.toolCalls || []) if (tc.name === 'mark_chapter' && document.getElementById(`ch-${tc.id}`)) out.push({ el: `ch-${tc.id}`, label: chapterTitle(tc.args || {}), ch: true, sum: chapterSummary(tc.args || {}) });
+  }
+  return out;
+}
 function renderRail() {
   const nav = $('#prompt-rail'); const list = $('#pr-list'); if (!nav || !list) return;
-  const sent = (state.current?.messages || []).filter((m) => m.role === 'user' && document.getElementById(`m-${m.id}`));
-  const key = sent.map((m) => `${m.id}\u0001${railLabel(m)}`).join('\u0002');
+  const items = railItems();
+  const key = items.map((x) => `${x.el}\u0001${x.label}`).join('\u0002');
   if (key !== rail.key) {
     rail.key = key; rail.active = '';
-    list.innerHTML = sent.map((m) => `<button class="pr-row" data-pr="${esc(m.id)}"><span class="pr-text">${esc(railLabel(m))}</span><i class="pr-dash"></i></button>`).join('');
+    list.innerHTML = items.map((x) => `<button class="pr-row${x.ch ? ' pr-ch' : ''}" data-pr="${esc(x.el)}"${x.sum ? ` title="${esc(x.sum)}" data-keep="title"` : ''}><span class="pr-text notranslate">${esc(x.label)}</span><i class="pr-dash"></i></button>`).join('');
   }
-  nav.classList.toggle('hidden', sent.length < 2); // one dash has nowhere to jump
+  nav.classList.toggle('hidden', items.length < 2); // one dash has nowhere to jump
 }
+// Where an element starts inside the scrolled chat (a chapter's divider sits inside its message).
+const topIn = (box, el) => el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
 function updateRail() {
   const nav = $('#prompt-rail'); const box = $('#messages');
   if (!nav || !box || nav.classList.contains('hidden')) return;
@@ -2674,8 +2805,8 @@ function updateRail() {
   const line = box.scrollTop + (atEnd ? box.clientHeight - 24 : box.clientHeight * 0.33);
   let active = rows[0].dataset.pr;
   for (const r of rows) {
-    const el = document.getElementById(`m-${r.dataset.pr}`);
-    if (el && el.offsetTop - box.offsetTop <= line) active = r.dataset.pr; else if (el) break;
+    const el = document.getElementById(r.dataset.pr);
+    if (el && topIn(box, el) <= line) active = r.dataset.pr; else if (el) break;
   }
   if (active !== rail.active) {
     rail.active = active;
@@ -2697,8 +2828,8 @@ function updateRail() {
 }
 // Same feel as the jump buttons: straight to near it, then a short glide, landing with the message near the top.
 function jumpToPrompt(id) {
-  const box = $('#messages'); const el = document.getElementById(`m-${id}`); if (!box || !el) return;
-  const target = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, el.offsetTop - box.offsetTop - 16));
+  const box = $('#messages'); const el = document.getElementById(id); if (!box || !el) return;
+  const target = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, topIn(box, el) - 16));
   const glide = Math.min(600, box.clientHeight);
   follow.on = false;
   if (Math.abs(box.scrollTop - target) > glide * 2) box.scrollTo({ top: target + (target > box.scrollTop ? -glide : glide), behavior: 'instant' });
@@ -2799,7 +2930,9 @@ function messageInner(s, m) {
   const live = liveStatus(s, m);
   if (live) h += `<div class="status-line"><span class="spin" style="animation-delay:-${Math.round(performance.now() % 800)}ms"></span><b class="shimmer" style="animation-delay:-${Math.round(performance.now() % 1600)}ms">${esc(live[0])}</b>${live[1] ? `<span class="st-detail">${esc(live[1])}</span>` : ''}</div>`;  if (m.error) h += `<div class="err">${ic('alert', 'inl')} ${esc(m.error)}</div>`;
   if (m.stopped) h += `<div class="muted" style="font-size:13px">${ic('stop', 'inl')} Stopped. Heckled off stage.</div>`;
-  if (m.deliverables && !m.streaming && !typingNow) h += deliverablesHtml(m.deliverables, { esc, T, ic });
+  h += turnTasksHtml(s, m); // the task list, pinned under the newest answer
+  if (m.deliverables && !m.streaming && !typingNow) h += deliverablesHtml(m.deliverables, { esc, T, ic, undo: !m.deliverables.undone && !state.running.has(s.id) && s.messages.filter((x) => x.deliverables).at(-1)?.id === m.id });
+  if (!m.streaming && !typingNow) h += proofHtml(m) + nextStepHtml(s, m);
   if (!m.streaming && !typingNow) {
     const isLast = s.messages.filter((x) => x.role === 'assistant').at(-1)?.id === m.id;
     const tokens = m.usage ? ` · ${((m.usage.prompt || 0) + (m.usage.completion || 0)).toLocaleString()} tokens${m.usage.tps ? ` · ${m.usage.tps} tok/s` : ''}` : '';
@@ -2812,7 +2945,7 @@ function messageInner(s, m) {
 
 const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'listen_to_sound', ...VIDEO_TOOLS]);
 // (The video tools only read the chat's own attachments again: never asked about, like search_chats.)
-const CLIENT_TOOLS = new Set(['start_session', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup', ...VIDEO_TOOLS]);
+const CLIENT_TOOLS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup', ...VIDEO_TOOLS]);
 const VIDEO_TOOL_SET = new Set(VIDEO_TOOLS); // the hidden video tools (public/plugins/videotools.js, runVideoTool)
 // (Updates download too: npm update, git pull, cargo update… A script that downloads, like an update.bat that runs
 // npm install, is caught by the server, which reads the script, and then asked about the same way.)
@@ -2903,9 +3036,45 @@ async function startSessionTool(s, tc, run, asst) {
   ensureForkTicker();
   return { ok: true, output: startedText(title, fork ? 'fork' : 'fresh') };
 }
+// hand_off_task (public/turnend.js): the user asked something unrelated while the job ran (a steer), so the job moves
+// to its own chat: a fork of this one up to the moment the message came, with the remaining plan and the open tasks.
+// The same OK as start_session (a card, unless Turbo), the same limits (3 at a time, none from a started chat).
+async function handOffTool(s, tc, run, asst) {
+  const a = tc.args || {};
+  if (s.startedBy || s.subagent) return { ok: false, output: NO_CHAINS_TEXT };
+  const title = String(a.title || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const plan = String(a.remaining_plan || a.plan || '').trim();
+  if (!title || !plan) return { ok: false, output: 'Error: hand_off_task needs a title and remaining_plan (what is left of the job).' };
+  const live = (s.forks || []).filter((id) => isRunning(id));
+  if (live.length >= MAX_FORKS) return { ok: false, output: `Not moved: ${live.length} chats you started are still running (at most ${MAX_FORKS} at a time). Answer the new message briefly, then go on with the job here.` };
+  const ctx = approvalContext(s, tc);
+  if (!(ctx.preset === 'all' || (ctx.grants || []).includes('hand_off_task') || ctx.rule?.decision === 'allow')) {
+    if (ctx.preset === 'dontask') return { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` };
+    const answer = await waitFor(s, tc, run, asst);
+    if (answer === 'here') { tc.choice = 'kept'; return { ok: true, output: KEPT_TEXT }; }
+    if (answer !== 'once') { tc.choice = 'kept'; return { ok: true, output: KEPT_TEXT }; }
+  }
+  // Up to the user's new message (the first one this turn read while it worked), so the new chat does not answer it.
+  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
+  const steerAt = s.messages.findIndex((m, i) => i > lastUser && m.role === 'event' && m.kind === 'steer');
+  const upTo = steerAt > 0 ? steerAt : s.messages.lastIndexOf(asst);
+  const open = (s.todos || []).filter((t) => t.status !== 'completed');
+  const child = makeSession({ ...forkSetup(s), todos: JSON.parse(JSON.stringify(open)), mode: ['agent', 'goal', 'boost'].includes(s.mode) ? s.mode : 'agent', title, forkedFrom: s.id, startedBy: { id: s.id, title: shownTitle(s.title) }, handedOver: true });
+  child.messages = JSON.parse(JSON.stringify(s.messages.slice(0, upTo < 0 ? s.messages.length : upTo))).map((m) => { delete m.branch; delete m.streaming; delete m.checking; delete m.nextStep; return m; });
+  state.loaded.set(child.id, child);
+  s.forks = [...(s.forks || []), child.id];
+  tc.forkId = child.id;
+  s.todos = []; // the job's tasks went with it
+  touch(s); renderAuxPane();
+  sendPromptTo(child, handOffBrief({ parentTitle: shownTitle(s.title), plan, todos: open }));
+  ensureForkTicker();
+  return { ok: true, output: HANDED_TEXT(title) };
+}
 // What a started chat is doing: [state, text] for its card.
 function forkState(id) {
   const c = state.loaded.get(id);
+  const away = !state.running.has(id) && remoteRuns.get(id); // running in another window or the terminal
+  if (away) return ['run', remoteWhere(away)];
   if (!c) return state.sessions.some((x) => x.id === id) ? ['done', T('Finished')] : ['gone', T('Not open in this window')]; // after a reload: its saved summary
   const run = state.running.get(id);
   if (run) {
@@ -2926,14 +3095,15 @@ function forkCardInner(id, fallbackTitle = '') {
 }
 function sessionCard(s, tc, res, pending) {
   const a = tc.args || {};
+  const handoff = tc.name === 'hand_off_task';
   if (pending) {
-    const fork = String(a.context || '') === 'fork';
-    return `<div class="suggest-card" data-tc="${esc(tc.id)}"><div class="sg-head">${esc(T('Suggested task'))}<button class="sg-x" data-approve="deny" title="${esc(T('Dismiss'))}">${ic('x')}</button></div>
-      <div class="sg-title notranslate">${esc(String(a.title || ''))}</div><div class="sg-task notranslate">${esc(String(a.task || '').slice(0, 600))}</div>
-      <div class="sg-actions"><span class="sg-kind">${esc(T(fork ? 'Forks this chat' : 'Starts fresh'))}</span><span class="sg-grow"></span><button class="btn small" data-approve="here">${esc(T('Do it here'))}</button><button class="btn primary small" data-approve="once">${esc(T('Start session'))}</button></div></div>`;
+    const fork = handoff || String(a.context || '') === 'fork';
+    return `<div class="suggest-card" data-tc="${esc(tc.id)}"><div class="sg-head">${esc(T(handoff ? 'Move this job to its own chat?' : 'Suggested task'))}${handoff ? '' : `<button class="sg-x" data-approve="deny" title="${esc(T('Dismiss'))}">${ic('x')}</button>`}</div>
+      <div class="sg-title notranslate">${esc(String(a.title || ''))}</div><div class="sg-task notranslate">${esc(String((handoff ? a.remaining_plan : a.task) || '').slice(0, 600))}</div>
+      <div class="sg-actions"><span class="sg-kind">${esc(T(fork ? 'Forks this chat' : 'Starts fresh'))}</span><span class="sg-grow"></span><button class="btn small" data-approve="here">${esc(T(handoff ? 'Keep it here' : 'Do it here'))}</button><button class="btn primary small" data-approve="once">${esc(T(handoff ? 'Move it' : 'Start session'))}</button></div></div>`;
   }
   if (tc.forkId) return `<div class="fork-card" data-fork="${esc(tc.forkId)}" data-fork-title="${esc(String(a.title || ''))}" role="button" tabindex="0" title="${esc(T('Open this chat'))}">${forkCardInner(tc.forkId, String(a.title || ''))}</div>`;
-  const said = tc.choice === 'here' ? T('You chose to do it here') : tc.choice === 'dismissed' ? T('Dismissed') : res?.ok === false ? T('Not started') : '';
+  const said = tc.choice === 'kept' ? T('Kept in this chat') : tc.choice === 'here' ? T('You chose to do it here') : tc.choice === 'dismissed' ? T('Dismissed') : res?.ok === false ? T('Not started') : '';
   return `<div class="sub-line fork-note">${ic('git-branch', 'inl')} <span class="t-name notranslate">${esc(String(a.title || ''))}</span>${said ? `<span class="t-status ${tc.choice === 'here' ? 'ok' : 'bad'}">${esc(said)}</span>` : ''}</div>`;
 }
 // The cards follow their chats while any of them runs.
@@ -2943,7 +3113,7 @@ function ensureForkTicker() {
   forkTicker = setInterval(() => {
     const cards = document.querySelectorAll('.fork-card[data-fork]');
     for (const el of cards) { const html = forkCardInner(el.dataset.fork, el.dataset.forkTitle || ''); if (el.innerHTML !== html) el.innerHTML = html; }
-    if (!cards.length && ![...state.running.keys()].some((id) => state.loaded.get(id)?.startedBy)) { clearInterval(forkTicker); forkTicker = 0; }
+    if (!cards.length && ![...state.running.keys()].some((id) => state.loaded.get(id)?.startedBy) && !remoteRuns.size) { clearInterval(forkTicker); forkTicker = 0; }
   }, 1500);
 }
 // Each step of a turn says what runs where, and gets the others in this project (lib/runningjobs.js).
@@ -2975,25 +3145,108 @@ function endRunning(s) {
     }
   }
 }
+// The task list (todo_write), pinned under the chat's newest answer while the job runs, and under its last answer once
+// the turn that wrote it is done: each step with its state, ticking off as it goes. A long list, or a long answer,
+// shows only the step it is on; a click opens the whole list (remembered per chat until the app restarts).
+const tasksOpen = new Map(); // chat id -> true (opened) / false (closed by you)
+// The answer the turn's cards hang under: while it runs, the newest answer; once it is done, its last answer with the
+// next-step box or with words (the reviewer's card can come after it), so the box, the task list and the files card
+// stay together under the answer you read.
+function cardAnchor(s) {
+  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
+  const turn = s.messages.slice(lastUser + 1).filter((m) => m.role === 'assistant' && !m.nudge);
+  if (state.running.has(s.id)) return turn.at(-1) || null;
+  return [...turn].reverse().find((m) => m.nextStep) || [...turn].reverse().find((m) => String(m.content || '').trim()) || turn.at(-1) || null;
+}
+function turnTasksHtml(s, m) {
+  const todos = (s.todos || []).filter((t) => t?.content);
+  if (!todos.length || s.subagent) return '';
+  if (cardAnchor(s)?.id !== m.id) return '';
+  const lastUser = s.messages.map((x) => x.role).lastIndexOf('user');
+  const wrote = s.messages.slice(lastUser + 1).some((x) => (x.toolCalls || []).some((t) => t.name === 'todo_write'));
+  if (!state.running.has(s.id) && !wrote) return '';
+  const done = todos.filter((t) => t.status === 'completed').length;
+  const cur = todos.find((t) => t.status === 'in_progress') || todos.find((t) => t.status !== 'completed');
+  const auto = todos.length <= 6 && String(m.content || '').length < 1500 && state.running.has(s.id);
+  const open = tasksOpen.has(s.id) ? tasksOpen.get(s.id) : auto;
+  const row = (t) => `<div class="tt-row st-${esc(t.status || 'pending')}"><span class="tt-mark">${t.status === 'completed' ? ic('check') : ''}</span><span class="tt-text notranslate">${esc(t.content)}</span></div>`;
+  const rows = open ? todos.map(row).join('') : cur ? row(cur) : '';
+  return `<div class="turn-tasks${open ? ' open' : ''}"><button type="button" class="tt-head" data-tasks-toggle>${ic('circle-check', 'inl')}<b>${esc(T('Tasks'))}</b><span class="tt-count">${esc(T('{0} of {1} done', done, todos.length))}</span>${ic('chev', 'tt-chev')}</button>${rows ? `<div class="tt-list">${rows}</div>` : ''}</div>`;
+}
+document.addEventListener('click', (e) => {
+  const head = e.target.closest?.('[data-tasks-toggle]'); if (!head || !state.current) return;
+  const s = state.current;
+  const box = head.closest('.turn-tasks');
+  tasksOpen.set(s.id, !box.classList.contains('open'));
+  const msg = head.closest('.msg'); const m = msg && s.messages.find((x) => `m-${x.id}` === msg.id);
+  if (m) box.outerHTML = turnTasksHtml(s, m);
+});
+// ask_user's card (public/turnend.js askSpec). Plain answers are buttons, as before. A real choice (options with a
+// description or a preview, or several picks allowed) is a list: each option with what it means, "Recommended" on the
+// one the AI recommends, and its preview beside the list for the option under the mouse or the keyboard focus. One
+// pick answers at once; several picks are ticked and sent with Send. Typing an answer of your own always works.
+const askPicks = new Map(); // tool call id -> Set of picked labels (kept while the card redraws)
+const askFocus = new Map(); // tool call id -> the option whose preview shows
+function askCard(tc, res, pending) {
+  const spec = askSpec(tc.args || {});
+  const q = `<div class="ask-q">${ic('help', 'inl')}<span class="notranslate">${mdi(spec.question || '')}</span></div>`;
+  if (res) return `<div class="ask-card done">${q}<div class="ask-said notranslate">${esc(T('You answered: {0}', res.content))}</div></div>`;
+  const input = pending ? `<div class="ask-type"><input class="ask-input" type="text" placeholder="${esc(T('Type an answer…'))}">${spec.multi ? `<button class="btn small primary" data-ask-send>${esc(T('Send'))}</button>` : `<button class="btn small primary" data-answer-input>${esc(T('Answer'))}</button>`}</div>` : '';
+  if (!spec.rich) return `<div class="ask-card" data-tc="${esc(tc.id)}">${q}${spec.options.length ? `<div class="opts">${spec.options.map((o) => `<button class="btn small notranslate" data-answer="${esc(o.label)}">${esc(o.label)}</button>`).join('')}</div>` : ''}${input}</div>`;
+  const picks = askPicks.get(tc.id) || new Set();
+  const withPics = spec.options.some((o) => o.preview);
+  const focus = Math.min(askFocus.get(tc.id) ?? Math.max(0, spec.options.findIndex((o) => o.recommended)), spec.options.length - 1);
+  const rows = spec.options.map((o, i) => `<button type="button" class="ask-opt${picks.has(o.label) ? ' on' : ''}${i === focus && withPics ? ' focus' : ''}${spec.multi ? ' multi' : ''}" data-ask-opt="${i}"${pending ? '' : ' disabled'}><span class="ask-mark">${spec.multi ? ic('check') : ''}</span><span class="ask-txt"><span class="ask-label"><span class="notranslate">${esc(o.label)}</span>${o.recommended ? `<span class="pp-rec">${esc(T('Recommended'))}</span>` : ''}</span>${o.description ? `<span class="ask-desc notranslate">${esc(o.description)}</span>` : ''}</span></button>`).join('');
+  const pic = withPics ? `<pre class="ask-pre notranslate">${esc(spec.options[focus]?.preview || '')}</pre>` : '';
+  return `<div class="ask-card rich" data-tc="${esc(tc.id)}">${q}<div class="ask-body${withPics ? ' with-pre' : ''}"><div class="ask-list">${rows}</div>${pic}</div>${input}</div>`;
+}
+// The card's clicks: a row answers (one pick) or is ticked (several); the mouse or the keyboard on a row shows its
+// preview; Send sends the ticked ones and anything typed.
+function askCardClick(e, s, run) {
+  const card = e.target.closest('.ask-card[data-tc]'); if (!card || !run) return false;
+  const tc = s.messages.flatMap((m) => m.toolCalls || []).find((t) => t.id === card.dataset.tc); if (!tc) return false;
+  const spec = askSpec(tc.args || {});
+  const done = run.pending.get(tc.id);
+  const typed = () => $('.ask-input', card)?.value.trim() || '';
+  const row = e.target.closest('[data-ask-opt]');
+  if (row) {
+    const o = spec.options[+row.dataset.askOpt]; if (!o || !done) return true;
+    if (!spec.multi) { done(askAnswerText(spec, [o.label], typed())); return true; }
+    const picks = askPicks.get(tc.id) || new Set();
+    if (picks.has(o.label)) picks.delete(o.label); else picks.add(o.label);
+    askPicks.set(tc.id, picks);
+    row.classList.toggle('on', picks.has(o.label));
+    return true;
+  }
+  if (e.target.closest('[data-ask-send]') && done) {
+    const picks = [...(askPicks.get(tc.id) || [])];
+    const answer = askAnswerText(spec, picks, typed());
+    if (answer) { askPicks.delete(tc.id); done(answer); }
+    return true;
+  }
+  return false;
+}
+document.addEventListener('pointerover', (e) => askPreviewFor(e.target.closest?.('.ask-card.rich [data-ask-opt]')));
+document.addEventListener('focusin', (e) => askPreviewFor(e.target.closest?.('.ask-card.rich [data-ask-opt]')));
+function askPreviewFor(row) {
+  const card = row?.closest('.ask-card[data-tc]'); const pre = card && $('.ask-pre', card); if (!pre) return;
+  const tc = state.current?.messages.flatMap((m) => m.toolCalls || []).find((t) => t.id === card.dataset.tc); if (!tc) return;
+  const i = +row.dataset.askOpt;
+  askFocus.set(tc.id, i);
+  pre.textContent = askSpec(tc.args || {}).options[i]?.preview || '';
+  $$('[data-ask-opt]', card).forEach((b) => b.classList.toggle('focus', b === row));
+}
 function toolCard(s, tc) {
   const res = toolResult(s, tc);
   const run = state.running.get(s.id);
   const pending = run?.pending.get(tc.id);
   const a = tc.args || {};
-  if (tc.name === 'start_session') return sessionCard(s, tc, res, pending);
+  if (tc.name === 'start_session' || tc.name === 'hand_off_task') return sessionCard(s, tc, res, pending);
+  if (tc.name === 'wrap_up') return ''; // drawn as the next-step box under the job's last answer
+  if (tc.name === 'mark_chapter') { const t = chapterTitle(a); return t ? `<div class="chapter-div" id="ch-${esc(tc.id)}"><span class="ch-line"></span><span class="ch-title notranslate">${esc(t)}</span><span class="ch-line"></span></div>` : ''; }
 
-  if (tc.name === 'todo_write') {
-    const todos = Array.isArray(a.todos) ? a.todos : [];
-    const done = todos.filter((t) => t.status === 'completed').length;
-    return `<div class="muted" style="font-size:13px;margin:6px 0">${ic('check', 'inl')} Updated tasks (${done}/${todos.length} done)</div>`;
-  }
-  if (tc.name === 'ask_user') {
-    const opts = Array.isArray(a.options) ? a.options : [];
-    if (res) return `<div class="ask-card"><b>${ic('help', 'inl')} <span class="notranslate">${mdi(a.question || '')}</span></b><div class="muted" style="margin-top:6px">You answered: ${esc(res.content)}</div></div>`;
-    return `<div class="ask-card" data-tc="${esc(tc.id)}"><b>${ic('help', 'inl')} <span class="notranslate">${mdi(a.question || '')}</span></b>
-      <div class="opts">${opts.map((o) => `<button class="btn small" data-answer="${esc(String(o))}">${esc(String(o))}</button>`).join('')}</div>
-      ${pending ? '<div style="display:flex;gap:var(--gap-6);margin-top:8px"><input class="ask-input" type="text" placeholder="Type an answer…" style="flex:1;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg)"><button class="btn small primary" data-answer-input>Answer</button></div>' : ''}</div>`;
-  }
+  if (tc.name === 'todo_write') return ''; // the list itself is pinned under the newest answer (turnTasksHtml) and in the side panel
+  if (tc.name === 'ask_user') return askCard(tc, res, pending);
   if (tc.name === 'remember') {
     return `<div class="muted" style="font-size:13px;margin:6px 0">${ic('bookmark', 'inl')} ${res?.ok === false ? 'Could not save a memory' : `Remembered: ${mdi(String(a.text || '').slice(0, 160))}`}</div>`;
   }
@@ -3527,6 +3780,7 @@ function scheduleUpdate(s, m) {
     const list = rafPending; rafPending = new Set();
     for (const msg of list) updateMessageEl(state.current, msg);
     toBottom(box);
+    if ([...list].some((x) => (x.toolCalls || []).some((t) => t.name === 'mark_chapter'))) renderRail(); // a new chapter's row
     updateJumpButtons();
   });
 }
@@ -3715,7 +3969,7 @@ const TOOL_DEFS = {
   web_fetch: { description: 'Fetch a web page and return readable markdown/text plus top indexed links.', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
   web_interact: { description: 'Built-in web browser the user also sees and can use (Browser tab). Workflow: snapshot reads the page as an accessibility tree with element refs ([ref=e1]); act with click/type/select/check/press using a ref; the result includes a fresh snapshot, so use its new refs next time. tabs/open/focus/close manage tabs (tab targets one, default the active tab); navigate opens a URL. A legacy target ("[3]" index, CSS selector, or visible text) still works. wait waits for text/selector/ms; screenshot returns a JPEG (a model that sees images gets it); extract reads the main text; evaluate runs JS; console/network show logs; dialog answers alert/confirm/prompt. Never bypass CAPTCHAs or anti-bot checks, and never type passwords the user did not give.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'focus', 'close', 'navigate', 'back', 'forward', 'reload', 'snapshot', 'find', 'click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'wait', 'screenshot', 'extract', 'links', 'console', 'network', 'evaluate', 'dialog'] }, url: { type: 'string' }, tab: { type: 'string' }, ref: { type: 'string' }, target: { type: 'string' }, text: { type: 'string' }, value: { type: 'string' }, submit: { type: 'boolean' }, key: { type: 'string' }, direction: { type: 'string', enum: ['down', 'up', 'left', 'right'] }, amount: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, query: { type: 'string' }, selector: { type: 'string' }, ms: { type: 'number' }, timeout_ms: { type: 'number' }, full: { type: 'boolean' }, js: { type: 'string' }, accept: { type: 'boolean' }, checked: { type: 'boolean' }, label: { type: 'string' }, button: { type: 'string', enum: ['left', 'right', 'middle'] }, double: { type: 'boolean' }, maxChars: { type: 'number' } }, required: ['action'] } },
   todo_write: { description: 'Create or update the task list shown to the user. Send the full list each time.', parameters: { type: 'object', properties: { todos: { type: 'array', items: { type: 'object', properties: { content: { type: 'string' }, status: { type: 'string', enum: ['pending', 'in_progress', 'completed'] } }, required: ['content', 'status'] } } }, required: ['todos'] } },
-  ask_user: { description: 'Ask the user a question when you truly need their decision. Optionally offer short answer options.', parameters: { type: 'object', properties: { question: { type: 'string' }, options: { type: 'array', items: { type: 'string' } } }, required: ['question'] } },
+  ask_user: { description: ASK_USER_DESCRIPTION, parameters: ASK_USER_PARAMS }, // public/turnend.js: details, previews, a recommendation, several picks
   web_search: { description: 'Search the web (DuckDuckGo, then Wikipedia). Returns titles, links and snippets. Follow up with web_fetch or web_interact when you need full page interaction.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
   search_chats: { description: SEARCH_CHATS_DESCRIPTION, parameters: { type: 'object', properties: { query: { type: 'string', description: 'Key words of what the user is referring to, e.g. "Lua inventory script"' } }, required: ['query'] } },
   read_chat_notes: { description: READ_NOTES_DESCRIPTION, parameters: { type: 'object', properties: { chat: { type: 'string', description: 'A chat id from search_chats or from this tool\'s list: read that chat\'s notes in full.' }, query: { type: 'string', description: 'Without chat: words to find the right chats (the same project comes first).' } } } },
@@ -3741,6 +3995,10 @@ TOOL_DEFS.listen_to_sound = { description: LISTEN_TOOL_DEF.function.description,
 Object.assign(TOOL_DEFS, VIDEO_TOOL_DEFS); // the hidden video tools: in the catalog only while the chat has a video (toolCatalog)
 const EXTRA_TOOL_NAMES = EXTRA_TOOL_DEFS.map((t) => t.name);
 TOOL_DEFS.start_session = { description: START_SESSION_DESCRIPTION, parameters: START_SESSION_PARAMS }; // public/forks.js
+// The end of a job and what goes with it (public/turnend.js): the next-step box, chapters, handing the job over.
+TOOL_DEFS.wrap_up = { description: WRAP_UP_DESCRIPTION, parameters: WRAP_UP_PARAMS };
+TOOL_DEFS.mark_chapter = { description: MARK_CHAPTER_DESCRIPTION, parameters: MARK_CHAPTER_PARAMS };
+TOOL_DEFS.hand_off_task = { description: HAND_OFF_DESCRIPTION, parameters: HAND_OFF_PARAMS };
 const EXTRA_PLAN_NAMES = [...EXTRA_PLAN_TOOLS];
 async function loadStudioGuides() {
   try { studioGuides = await api('/api/studio/guides'); Object.assign(TOOL_DEFS, studioToolDefs(studioGuides)); } catch { /* the tools still work without the long descriptions */ }
@@ -3850,6 +4108,8 @@ function toolCatalog(s, model, skip, light, notes) {
   if (chatSounds(s).length) names.push('listen_to_sound'); // the hidden hearing plugin: a sound in this chat to look closer at
   if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent) names.push('delegate_task'); // teamwork is always on
   if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.startedBy) names.push('start_session'); // a separate chat at the same time (public/forks.js); none from a started chat
+  if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent) names.push('wrap_up', 'mark_chapter'); // the next-step box and chapters (public/turnend.js)
+  if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.startedBy && s.handOffOffered) names.push('hand_off_task'); // only once the user asked something while it worked (deliverSteer)
   if (s.team) names.push('send_message', 'task_board'); // a helper on a team, or the lead while the team exists
   // REA's tools in every agent mode; Plan mode gets the ones that only look (no programs run, no files written).
   if (s.mode !== 'chat') names.push(...(s.mode === 'plan' ? REA_NAMES.filter((n) => !REA_RISKY_SET.has(n)) : REA_NAMES));
@@ -3876,6 +4136,8 @@ const MAX_ACTIVE = 8; // loaded extras kept per chat (oldest dropped first), so 
 function loadedHere(s, model, n) {
   if (n === 'listen_to_sound') return true; // only in the catalog when the chat has a sound
   if (VIDEO_TOOL_SET.has(n)) return true; // only in the catalog while the chat has a video
+  if (n === 'hand_off_task') return true; // only in the catalog once the user asked something while it worked
+  if (n === 'wrap_up' || n === 'mark_chapter') return !isLocalModel(model) || (s.activeTools || []).includes(n); // small local models: found by name (the harness writes their recap)
   if (CORE_TOOLS.has(n) || NOTE_TOOLS.has(n) || (s.activeTools || []).includes(n) || mcpByWs.get(wsKey(s.workspace))?.always?.has(n) || EXT_TOOL_INFO.has(n)) return true;
   return model.provider !== 'ollama' && STUDIO_TOOLS.has(n); // cloud models keep the studio tools they were tuned with
 }
@@ -3934,12 +4196,18 @@ const TOOL_HINTS = {
   manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts, add_dir',
   test_copy: 'throwaway copy of the project to test risky things in, uncommitted changes included',
   start_session: 'start a separate chat for an independent task, running at the same time as you',
+  wrap_up: 'the next-step box under your final answer: recap, and a question with one or two answers',
+  mark_chapter: 'a divider when the work moves to a new phase (Exploration, Fix, Verification)',
+  hand_off_task: 'move your job to its own chat to answer an unrelated question here',
   preview_list: 'list dev servers & launch.json configs', preview_start: 'start local dev server & open Browser tab', preview_stop: 'stop preview server', preview_logs: 'dev server stdout/stderr logs', preview_inspect: 'inspect DOM element & computed styles', preview_resize: 'emulate mobile/tablet/desktop viewport', preview_snapshot: 'accessibility tree of preview', preview_screenshot: 'screenshot of preview', preview_console_logs: 'browser console logs', preview_network: 'browser network requests', preview_click: 'click in preview', preview_fill: 'fill input in preview', preview_eval: 'run JS in preview',
   read_clipboard: 'read system clipboard', write_clipboard: 'copy to clipboard', list_windows: 'list open desktop windows', open_application: 'open an app by name (one already open comes to the front), a file or a URL', present_files: 'show clickable files in chat', push_notification: 'desktop notification', mcp_resources: 'list/read MCP server resources',
   cron_create: 'recurring session loop (/loop)', cron_list: 'list active session loops', cron_delete: 'stop a session loop', list_agents: 'list running helpers & background agents', enter_plan_mode: 'switch to read-only Plan mode', exit_plan_mode: 'submit plan & leave Plan mode',
 };
 // One line of guidance for each extra tool that is loaded (OpenCode adds guidance only for the tools offered).
 const TOOL_GUIDE = {
+  wrap_up: WRAP_RULE,
+  mark_chapter: '- mark_chapter marks a new phase of a long job (Exploration, the fix, Verification): a divider the user can jump to. A few per long job, never for every step.',
+  hand_off_task: '- hand_off_task: when the user asks about something unrelated while you work, move your job to its own chat (with your remaining plan) and answer them here.',
   run_code: '- run_code runs JavaScript that calls the tools (await tools.read_file({ path }) …, MCP tools as await servers.<server>.<tool>(…)) for jobs with many similar steps or big data: renaming across many files, collecting facts from many files, filtering a large MCP result. Log only what you need to see; find_guide code-mode has the details.',
   repo_map: '- repo_map outlines a project you have not seen: its most-used files and what each defines, with line numbers. Use it first in a big unfamiliar folder (focus: words of the task), then read_file the parts it points to.',
   lsp: '- lsp asks a language server about the code: diagnostics after you change a file, definition and references before you rename or change a function (symbol: its name), rename_preview to see every place a rename touches.',
@@ -4534,6 +4802,7 @@ How to work:
 ${downloadRule(s, false)}
 - After changing code, check your work: run the build, tests or the script when the project has them, and fix what breaks. Never say it works without running it.
 ${LIVE_CHECK_RULE}${previewOf(s) ? `\n${previewRule(previewOf(s))}` : ''}
+${PROOF_RULE}
 - If you need a decision only the user can make, use ask_user. Otherwise keep going until the job is done.
 
 ${CRAFT}`);
@@ -5386,6 +5655,7 @@ async function runTurn(s) {
   }
   state.running.set(s.id, run);
   turnUsed.set(s, new Set());
+  if (!s.subagent && ['agent', 'goal', 'boost'].includes(s.mode)) run.hb = newHeartbeat(); // "say what you are doing" (public/turnend.js)
   beatRunning(s, run, model); // on the running list from the start (the steps keep it fresh): lib/runningjobs.js
   if (!s.subagent) {
     s.turnState = 'running'; // saved with the chat: one the app closed on mid-turn says so when opened again (openSession)
@@ -5436,12 +5706,13 @@ async function runTurn(s) {
     for (let step = 0; step < 50 && !run.final; step++) {
       if (run.ac.signal.aborted) break;
       if (!s.subagent && await spendCapHit(s, model)) break; // a spend cap reached pauses the chat before the next model call
+      // What the user sent while it worked goes in first, so the tools it offers (hand_off_task) are in this step's list.
+      if (run.steer?.length && !s.subagent) deliverSteer(s, run.steer.splice(0, run.steer.length)); // /steer, /inject, Ctrl+Enter while it worked
       const tools = quiet ? [] : toolsFor(s, model, run.skipTools, run.light, run.noteTurn);
       const later = quiet ? [] : laterTools(s, model, run.skipTools, run.light, run.noteTurn); // found with find_tool, or loaded by calling them
       tools.later = later;
       const leadMail = s.team ? teamMail(s, 'lead') : '';
       if (leadMail) harnessNudge(s, leadMail);
-      if (run.steer?.length && !s.subagent) deliverSteer(s, run.steer.splice(0, run.steer.length)); // /steer, /inject, Ctrl+Enter while it worked
       if (s.bgDone?.length) { harnessNudge(s, s.bgDone.map((b) => `[Background helper ${b.name} ${b.ok ? 'finished' : 'failed'}. Its report:\n${b.output}]`).join('\n\n')); s.bgDone = []; }
       if (s.forksDone?.length && step > 0) { harnessNudge(s, s.forksDone.map((f) => `[The chat “${f.title}” that you started finished. Its last answer:\n${f.output}]`).join('\n\n')); s.forksDone = []; }
       await beatRunning(s, run, model); // what runs where (lib/runningjobs.js): the others in this project go in the request
@@ -5449,6 +5720,9 @@ async function runTurn(s) {
       // Channels: what MCP servers set up with "channel": true pushed for this folder's chats since the last step.
       if (!s.subagent && mcpServersOf(s).some((x) => x.channel)) { try { const ch = await api(`/api/mcp/channel?workspace=${encodeURIComponent(s.workspace || '')}`); if (ch.notes?.length) harnessNudge(s, ch.notes.join('\n\n')); } catch { /* none */ } }
       await prepareVideoSheets(s, model); // the video frames plugin's contact sheets for this model (drawn once, then kept)
+      // The heartbeat (public/turnend.js): two minutes or 15 tool calls without a word to the user, and the model is
+      // asked for one short status line (shown in the chat; the job goes on in the same reply).
+      if (run.hb && step > 0 && !quiet && heartbeatDue(run.hb)) { harnessNudge(s, HEARTBEAT_NOTE); heartbeatAsked(run.hb); run.hbAsked = true; }
       let messages = buildMessages(s, model, systemPrompt(s, model, tools, instr, later));
       // Rolling compaction: a request that would pass 80% of the window folds the oldest part first (public/context.js).
       if (!quiet && await autoCompact(s, model, run, messages, tools)) messages = buildMessages(s, model, systemPrompt(s, model, tools, instr, later));
@@ -5527,6 +5801,14 @@ async function runTurn(s) {
       // A steer sent while this reply (the last one, with no tool calls) was written: the turn goes on with it at the
       // next step instead of ending. Context alone (/inject) waits for the step after, or the next message.
       if (!current.toolCalls.length && !s.subagent && hasSteer(run.steer) && !run.ac.signal.aborted) continue;
+      // The status line asked for by the heartbeat came alone, without the job's next step: it is not the answer, so
+      // the job goes on (once per heartbeat).
+      if (run.hb) {
+        const statusOnly = run.hbAsked && !current.toolCalls.length && String(current.content || '').trim().length < 400 && !run.ac.signal.aborted;
+        run.hbAsked = false;
+        heartbeatAfter(run.hb, { text: current.content, calls: current.toolCalls.length });
+        if (statusOnly) { current.heartbeat = true; scheduleUpdate(s, current); harnessNudge(s, HEARTBEAT_ONWARD); continue; }
+      }
       // Calls under another harness's names (bash, read, edit…) or argument names are repaired; one that still
       // cannot run carries an error the model gets back as its result (see toolrepair.js).
       // A tool from the catalog that is not loaded yet, called by its name, is loaded and run (activate).
@@ -5666,7 +5948,7 @@ async function runTurn(s) {
         // The report (public/report.js): a job that changed files or ran commands ends with what was changed, added
         // and run. When the model wrote no report, the harness adds one from the tool log; when its report leaves out
         // a file it changed, that file is named.
-        if (!run.ac.signal.aborted && ['agent', 'goal', 'boost'].includes(s.mode)) { addReport(s, current); addProjectPath(s, current); jobNotes(s, current); } // (jobNotes: not waited for)
+        if (!run.ac.signal.aborted && ['agent', 'goal', 'boost'].includes(s.mode)) { addReport(s, current); addProjectPath(s, current); finishBox(s, run, current); jobNotes(s, current); } // (jobNotes: not waited for)
         break;
       }
 
@@ -5742,6 +6024,7 @@ async function runTurn(s) {
     if (run.thinkSet) { if (run.thinkBefore === undefined) delete s.think; else s.think = run.thinkBefore; } // a guide's thinking level was for this turn
     if (!s.subagent) {
       delete s.turnState;
+      delete s.handOffOffered; // hand_off_task is offered for the turn in which the user wrote while it worked
       if (run.steer?.length) (state.injected ||= new Map()).set(s.id, [...(state.injected.get(s.id) || []), ...run.steer]); // not read in time: goes with the next message
       if (run.snapTurn && s.workspace) { const turn = run.snapTurn; api('/api/snapshots/turn', { method: 'POST', body: JSON.stringify({ sessionId: s.id, ws: s.workspace, turn, phase: 'end' }) }).then(() => noteDeliverables(s, turn)).catch(() => {}); }
     }
@@ -6132,6 +6415,19 @@ async function executeToolInner(s, tc, run, asst) {
     return { ok: true, output: n ? `Stopped ${n} loop(s).` : `No active loop matching "${a.id}".` };
   }
   if (tc.name === 'start_session') return startSessionTool(s, tc, run, asst);
+  if (tc.name === 'hand_off_task') return handOffTool(s, tc, run, asst);
+  // The next-step box (public/turnend.js): kept for the end of the job, drawn under its last answer (endOfJob).
+  if (tc.name === 'wrap_up') {
+    const box = normalizeWrapUp(tc.args || {});
+    if (!box) return { ok: false, output: 'Error: wrap_up needs a recap (two or three short sentences).' };
+    if (run && !s.subagent) run.wrap = box;
+    return { ok: true, output: WRAP_UP_DONE };
+  }
+  if (tc.name === 'mark_chapter') {
+    const title = chapterTitle(tc.args || {});
+    if (!title) return { ok: false, output: 'Error: mark_chapter needs a title (a short noun phrase).' };
+    return { ok: true, output: CHAPTER_DONE(title) };
+  }
   if (tc.name === 'list_agents') {
     const helpers = (s.subagents || []).map((h) => `- helper "${h.name || h.id}" [${h.status || 'running'}]${h.branch ? ` (branch ${h.branch})` : ''}: ${String(h.task || '').slice(0, 100)}`);
     let bg = [];
@@ -7417,14 +7713,31 @@ async function noteDeliverables(s, turn) {
   const i = s.messages.findIndex((x) => x.id === turn);
   if (i < 0) return;
   const after = s.messages.slice(i + 1);
-  const last = [...after].reverse().find((x) => x.role === 'assistant');
+  // (under the answer with the next-step box or with words: the reviewer's card can come after it)
+  const answers = after.filter((x) => x.role === 'assistant' && !x.nudge).reverse();
+  const last = answers.find((x) => x.nextStep) || answers.find((x) => String(x.content || '').trim()) || answers[0];
   if (!last) return;
   const net = await api(`/api/snapshots/net?sessionId=${encodeURIComponent(s.id)}&turn=${encodeURIComponent(turn)}`).catch(() => null);
-  const d = deliverablesOf(net, after.filter((x) => x.role === 'tool').flatMap((x) => x.presentedFiles || []));
+  // Workspace snapshots off (or no Git on this PC): the card comes from what the file tools changed in this turn, so
+  // it still lists them with their +/− counts and Undo (the file tools' own copies).
+  const fromTools = !net?.enabled || !net?.files ? toolDeliverables(s, i) : null;
+  const d = fromTools || deliverablesOf(net, after.filter((x) => x.role === 'tool').flatMap((x) => x.presentedFiles || []));
   if (!d) return;
+  d.turn ||= turn;
   last.deliverables = d;
   touch(s);
   if (state.current?.id === s.id) renderMessages();
+}
+// The files card from the file tools' own log of one turn (the turn's user message at index i).
+function toolDeliverables(s, i) {
+  if (s.messages.map((x) => x.role).lastIndexOf('user') !== i) return null; // only the turn that just ended
+  const f = turnReportFacts(s);
+  const ws = String(s.workspace || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const rel = (p) => { const n = String(p).replace(/\\/g, '/'); return ws && n.toLowerCase().startsWith(`${ws}/`) ? n.slice(ws.length + 1) : n; };
+  const files = [...[...f.added].map(([p, st]) => ({ p, st, status: 'added' })), ...[...f.changed].map(([p, st]) => ({ p, st, status: 'modified' })), ...[...f.removed].map((p) => ({ p, st: null, status: 'deleted' }))]
+    .map((x) => ({ path: x.p, relPath: rel(x.p), status: x.status, additions: x.st?.add || 0, deletions: x.st?.del || 0, binary: false }));
+  if (!files.length) return null;
+  return { turn: s.messages[i].id, files: files.slice(0, 30), count: files.length, additions: files.reduce((a, x) => a + x.additions, 0), deletions: files.reduce((a, x) => a + x.deletions, 0), fromTools: true };
 }
 // The conversation part of a rewind: the chat goes back to just before this message (the rest kept as a branch) and
 // the message waits in the box again, with its attachments.
@@ -11196,6 +11509,41 @@ function addReport(s, current) {
   }
   scheduleUpdate(s, current); touch(s);
 }
+// The end of a job (public/turnend.js): the next-step box under its last answer (the model's wrap_up, or a recap the
+// harness writes from the tool log when it gave none) and, as proof, the newest screenshot the job took of what it
+// built. Only the last few answers keep their screenshot, so long chats stay small.
+const PROOFS_KEPT = 4;
+function finishBox(s, run, current) {
+  if (!current || s.subagent) return;
+  const box = run.wrap || harnessRecap(turnReportFacts(s));
+  if (box) current.nextStep = box;
+  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
+  const shot = s.messages.slice(lastUser + 1).reverse().find((m) => m.role === 'tool' && m.shot && LOOK_TOOLS.has(m.toolName));
+  if (shot) {
+    const call = s.messages.flatMap((m) => m.toolCalls || []).find((t) => t.id === shot.toolCallId);
+    current.proof = { shot: shot.shot, tool: shot.toolName, where: String(call?.args?.url || state.browserState?.url || '').slice(0, 300), ts: Date.now() };
+    const withProof = s.messages.filter((m) => m.proof);
+    for (const m of withProof.slice(0, Math.max(0, withProof.length - PROOFS_KEPT))) delete m.proof;
+  }
+  if (box || shot) { scheduleUpdate(s, current); touch(s); }
+}
+// The box: the recap (the model's words, or the harness's sentences in the app's language), then the question and its
+// answers. The answers are buttons only under the chat's latest answer while nothing runs; a click sends one as your
+// next message.
+function nextStepHtml(s, m) {
+  const b = m.nextStep; if (!b) return '';
+  const recap = b.by === 'harness' ? recapSentences(b, T).join(' ') : b.recap;
+  if (!recap && !b.ask) return '';
+  const latest = cardAnchor(s)?.id === m.id;
+  const live = latest && !state.running.has(s.id);
+  const acts = live && b.ask ? (b.actions || []).map((a, i) => `<button class="btn small${i === 0 ? ' primary' : ''} notranslate" data-quick-send="${esc(a)}">${esc(a)}</button>`).join('') : '';
+  return `<div class="next-box${b.by === 'harness' ? ' by-harness' : ''}">${recap ? `<div class="nb-recap${b.by === 'harness' ? '' : ' notranslate'}">${esc(recap)}</div>` : ''}${b.ask ? `<div class="nb-ask${latest ? '' : ' past'}"><span class="nb-q notranslate">${esc(b.ask)}</span>${acts ? `<span class="nb-acts">${acts}</span>` : ''}</div>` : ''}</div>`;
+}
+// The screenshot under the answer: what the job looked at last, to click open.
+function proofHtml(m) {
+  const p = m.proof; if (!p?.shot) return '';
+  return `<figure class="proof-card"><figcaption>${ic('eye', 'inl')}<span>${esc(T('What it looks like now'))}</span>${p.where ? `<span class="pf-where notranslate">${esc(p.where)}</span>` : ''}</figcaption><img class="tool-shot" src="${esc(p.shot)}" alt="${esc(T('What it looks like now'))}"></figure>`;
+}
 // This turn's tool calls with their results (the harness's own nudges left out).
 function turnCalls(s) {
   const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
@@ -11263,7 +11611,11 @@ async function steerCheck(s, run, current, tools) {
 function deliverSteer(s, items) {
   for (const x of items) s.messages.push({ id: uid(), role: 'event', kind: 'steer', steer: x.kind === 'inject' ? 'inject' : 'steer', content: x.text, ts: Date.now() });
   if (state.current?.id === s.id) for (const m of s.messages.slice(-items.length)) appendMessageEl(s, m);
-  harnessNudge(s, steerNote(items));
+  // A message typed while the job runs may be about something else: the job can move to its own chat
+  // (hand_off_task, public/turnend.js), offered for the rest of this turn.
+  const canHand = items.some((x) => x.kind !== 'inject') && ['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.startedBy && hasCap(physicalModelFor(s) || activeModel(), 'tools');
+  if (canHand) s.handOffOffered = true;
+  harnessNudge(s, canHand ? `${steerNote(items)}\n${STEER_HANDOFF_HINT}` : steerNote(items));
 }
 const userSteerText = (items) => (items || []).map((x) => x.text).join(' · ');
 const shortText = (t) => (String(t).length > 40 ? `${String(t).slice(0, 40)}…` : String(t));
@@ -12570,6 +12922,7 @@ function bindEvents() {
     if (fk && fk.dataset.fork && (state.loaded.has(fk.dataset.fork) || state.sessions.some((x) => x.id === fk.dataset.fork))) { openSession(fk.dataset.fork); return; }
     const approve = e.target.closest('[data-approve]');
     if (approve && run) { const tcId = approve.closest('[data-tc]').dataset.tc; run.pending.get(tcId)?.(approve.dataset.approve); return; }
+    if (askCardClick(e, s, run)) return; // ask_user's list card (askCard)
     const ans = e.target.closest('[data-answer]');
     if (ans && run) { run.pending.get(ans.closest('[data-tc]').dataset.tc)?.(ans.dataset.answer); return; }
     if (e.target.closest('[data-answer-input]') && run) { const card = e.target.closest('[data-tc]'); const v = $('.ask-input', card).value.trim(); if (v) run.pending.get(card.dataset.tc)?.(v); return; }
@@ -12608,7 +12961,7 @@ function bindEvents() {
     }
   };
   $('#messages').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.classList.contains('ask-input')) e.target.closest('[data-tc]').querySelector('[data-answer-input]').click();
+    if (e.key === 'Enter' && e.target.classList.contains('ask-input')) e.target.closest('[data-tc]').querySelector('[data-answer-input], [data-ask-send]')?.click();
   });
 
   // Dropdowns are customizable selects (style.css), so their open list lives in the page. As with the native
