@@ -232,6 +232,7 @@ export const EXTRA_TOOL_DEFS = [
         from: { type: 'string', description: 'The folder to copy (default: the whole working folder).' },
         name: { type: 'string', description: 'A short name for the copy (make), or the copy to remove.' },
         link: { type: 'boolean', description: 'false: copy node_modules and other dependency folders instead of linking them (needed to install packages in the copy).' },
+        git: { type: 'boolean', description: 'true: a Git clone with the project\'s history (on its current branch), the uncommitted changes laid over it, and no remote, for tests that need git log, diff, stash, reset or commits.' },
       },
     },
   },

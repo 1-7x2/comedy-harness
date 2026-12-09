@@ -96,6 +96,9 @@ const { mapScratch, scratchRule } = await import('./public/scratchpad.js');
 const { othersNote, CLI_TEXT: FORK_CLI_TEXT } = await import('./public/forks.js');
 // The end of a turn (public/turnend.js): the next-step box, the heartbeat, questions with details, chapters.
 const { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askAnswerText, askPicksFrom, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, CHAPTER_DONE, HANDOFF_CLI_TEXT } = await import('./public/turnend.js');
+// Safety rules every model gets (public/safety.js): tool results are data, browser actions that always need a yes.
+const { DATA_RULE, DATA_RULE_LEAN, checksResult, injectionSigns, dataNote, BROWSER_TOOLS, isBrowserAct, refLabel, browserActRisk, NEVER_TEXT, ASK_NOTE, DOWNLOAD_FOLDER_RULE } = await import('./public/safety.js');
+const { testCounts } = await import('./public/checks.js'); // "12 passing · 1 failing · 0 pending" under a test run
 let cliTurnWrap = null; // this turn's wrap_up (shown when the job ends)
 let cliNextActions = []; // the last box's answers: typing 1 or 2 at the prompt sends that answer
 const { NOTES_RULE_SELF: NOTES_RULE, NOTES_RULE_LEAN, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } = await import('./public/chatnotes.js'); // what compaction keeps
@@ -2047,6 +2050,9 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       console.log(formatToolCall(tc.name, tc.args || {}));
       emit({ type: 'tool_use', id: tc.id, name: tc.name, input: tc.args || {} });
       const pushTool = (content, ok, meta = null) => { // the result, remembered for pruning and the anchor (public/steer.js)
+        // Outside data that reads like instructions to the AI (public/safety.js): a note for the model, a line for you.
+        const signs = checksResult(tc.name, tc.args || {}) ? injectionSigns(content) : [];
+        if (signs.length) content = `${content}\n\n${dataNote(signs, tc.name)}`;
         const msg = model.provider === 'ollama' ? { role: 'tool', content: String(content), tool_name: tc.name } : { role: 'tool', tool_call_id: tc.id, content: String(content) };
         toolMeta.set(msg, { name: tc.name, args: tc.args || {}, ok, order: log.length });
         log.push({ name: tc.name, args: tc.args || {}, content: String(content), ok });
@@ -2054,6 +2060,10 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         rec?.tool(tc, String(content), ok, meta);
         emit({ type: 'tool_result', id: tc.id, name: tc.name, ok, output: String(content).slice(0, 4000) });
         console.log(formatToolResult(content, ok, meta));
+        if (signs.length) console.log(`  ${C.warn}! Text in this result reads like instructions to the AI: it was treated as data.${C.reset}`);
+        // The checks line under a test run as it finishes (public/checks.js reads what the test runner printed).
+        const checks = ['run_command', 'manage_task'].includes(tc.name) ? testCounts(String(content)) : null;
+        if (checks) console.log(`  ${C.rule}\u2570\u2500${C.reset} ${checks.passed ? C.ok : C.dim}${checks.passed} passing${C.reset} ${C.faint}\u00b7${C.reset} ${checks.failed ? C.bad : C.dim}${checks.failed} failing${C.reset} ${C.faint}\u00b7${C.reset} ${C.dim}${checks.pending} pending${C.reset}`);
       };
       // Loop interception (the same as the app's runGuarded): a call that could not be repaired, an identical call
       // that already failed, or the same attempt failing a third time answers with a SYSTEM note instead of running.
@@ -2096,8 +2106,19 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       const pre = await cliHooks('PreToolUse', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace);
       if (pre.decision === 'block') { pushTool(`Error: The user's hook stopped this call: ${pre.reason}`, false); continue; }
       if (pre.updatedInput && typeof pre.updatedInput === 'object') tc.args = pre.updatedInput; // the hook changed the arguments
+      // Browser actions judged by what they do (public/safety.js), from the element's label in the latest page reading:
+      // some never happen on a real site, some always wait for a yes, Turbo too.
+      if (isBrowserAct(tc.name, tc.args || {})) {
+        const reads = log.filter((c) => BROWSER_TOOLS.has(c.name)).slice(-8).map((c) => c.content);
+        let host = '';
+        try { host = tc.name === 'web_interact' ? String(srv.browserSiteOf(rec?.id || 'cli', tc.args || {}) || '') : ''; } catch { /* no page yet */ }
+        const risk = browserActRisk(tc.name, tc.args || {}, refLabel(reads, tc.args || {}), host);
+        if (risk.level === 'never') { pushTool(NEVER_TEXT(risk), false); continue; }
+        if (risk.level === 'ask') tc.mustAsk = ASK_NOTE(risk);
+      }
       let decision = decide(tc, ['allow', 'ask'].includes(pre.decision) ? pre.decision : '');
       if (lim?.ask && decision === 'run') decision = 'ask';
+      if (tc.mustAsk) decision = perm === 'dontask' ? 'deny' : 'ask'; // the user's yes, never the safety check's
       if (decision === 'deny') { pushTool(`Error: ${DONTASK_DENIED}`, false); continue; }
       if (decision === 'check') { // the Auto preset: the safety check first (public/classify.js)
         const lastAsk = [...messages].reverse().find((m) => m.role === 'user' && typeof m.content === 'string')?.content || '';
@@ -2107,12 +2128,12 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         decision = v.decision === 'allow' ? 'run' : 'ask';
         if (v.decision === 'allow') srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: 'auto', by: 'auto' });
       }
-      const reason = decision === 'ask' ? (cliNeedsConfirm(perm, tc.name, tc.args, workspace) || (lim?.ask || pre.decision === 'ask' ? 'ASKS FIRST' : 'NEEDS YOUR OK')) : '';
+      const reason = decision === 'ask' ? (tc.mustAsk ? 'ALWAYS ASKS' : cliNeedsConfirm(perm, tc.name, tc.args, workspace) || (lim?.ask || pre.decision === 'ask' ? 'ASKS FIRST' : 'NEEDS YOUR OK')) : '';
       // Your PermissionRequest hooks may answer for you.
       const permHook = reason ? await cliHooks('PermissionRequest', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace).catch(() => null) : null;
       if (permHook?.decision === 'allow') srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: 'hook', by: 'hook' });
       if (reason && permHook?.decision !== 'allow') {
-        const box = formatApprovalBox({ reason, tool: tc.name, args: tc.args || {}, note: lim?.ask || '' });
+        const box = formatApprovalBox({ reason, tool: tc.name, args: tc.args || {}, note: lim?.ask || tc.mustAsk || '' });
         if (box.banner && !opts.permTool) console.log(box.banner);
         if (!helper && permHook?.decision !== 'block') cliHookBg('Notification', { kind: 'ok', message: `Waiting for your OK: ${tc.name}` });
         const ok = permHook?.decision === 'block' ? false : await askFn(box.ask, signal, { tool: tc.name, input: tc.args || {}, reason });
@@ -3027,7 +3048,7 @@ async function main() {
     const ship = agent ? (building ? (local ? SHIP_RULE_LEAN : SHIP_RULE) : '')
       : building ? (mode === 'plan' ? SHIP_PLAN_RULE : SHIP_CHAT_RULE) : '';
     const work = agent ? `\nDo the work with your tools: create new files with write_file, look with list_dir, read_file and search_files, run things with run_command. Never paste a whole program into the chat for the user to copy: write it to files. Check your work by running it, and never say something works or exists unless a tool result shows it.
-${local ? LIVE_CHECK_RULE_LEAN : `${LIVE_CHECK_RULE}\n${WRAP_RULE}`}${previewBase ? `\n${previewRule(previewBase, local)}` : ''}\n${local ? EDIT_RULE_LEAN : EDIT_RULE}\n${local ? TEST_RULE_LEAN : TEST_RULE}\n${local ? OPTIMIZE_RULE_LEAN : OPTIMIZE_RULE}\n${local ? BUGFIX_RULE_LEAN : BUGFIX_RULE}\n${local ? REPORT_RULE_LEAN : REPORT_RULE}\n`
+${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${WRAP_RULE}\n${DATA_RULE}`}${previewBase ? `\n${previewRule(previewBase, local)}` : ''}\n${local ? EDIT_RULE_LEAN : EDIT_RULE}\n${local ? TEST_RULE_LEAN : TEST_RULE}\n${local ? OPTIMIZE_RULE_LEAN : OPTIMIZE_RULE}\n${local ? BUGFIX_RULE_LEAN : BUGFIX_RULE}\n${local ? REPORT_RULE_LEAN : REPORT_RULE}\n`
       : mode === 'plan' ? `\n${BUGFIX_RULE_PLAN}\n` : `\n${BUGFIX_RULE_CHAT}\n`;
     // Look things up instead of giving up (public/lookup.js), and Big Brain's thinking aid for shallow thinkers.
     const lookup = cliWebOn() ? `${local ? LOOKUP_RULE_LEAN : LOOKUP_RULE}\n` : '';
@@ -3054,7 +3075,7 @@ ${local ? LIVE_CHECK_RULE_LEAN : `${LIVE_CHECK_RULE}\n${WRAP_RULE}`}${previewBas
     return `You are Comedy Harness CLI, an expert AI coding & research agent.
 Working folder: ${workspace}. Mode: ${mode}.${perm === 'sandbox' ? ' Permission preset: Sandbox (files and commands stay inside the working folder).' : ''}
 ${srv.settings.permissions?.askBeforeDownload !== false
-    ? 'Installing or downloading (npm install, pip install, winget, curl -o, git clone, ollama pull): when the task needs it, run the command. Comedy Harness stops and asks the user to approve it before anything downloads, so do not ask in chat first, and never try to get around it. If the user says no, stop and tell them what is missing.'
+    ? 'Installing or downloading (npm install, pip install, winget, curl -o, git clone, ollama pull): when the task needs it, run the command. Comedy Harness stops and asks the user to approve it before anything downloads, so do not ask in chat first, and never try to get around it. If the user says no, stop and tell them what is missing. ' + DOWNLOAD_FOLDER_RULE
     : 'IMPORTANT: Always ask the user before downloading any file, package, or binary.'} Never attempt to bypass CAPTCHAs.
 ${work}${find}${lookup}${brain}${asksAbout(text) ? `${abilityNote({ mode, tools: true, internet: cliWebOn(), folder: true, cli: true })}\n` : ''}
 ${mcpLine({ canManage: !['chat', 'plan'].includes(mode), servers: cliMcpSummary() })}${cliBuiltInNotes(mode)}

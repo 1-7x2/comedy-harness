@@ -58,6 +58,7 @@ import { steerNote, hasSteer, parseDelivery } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
 import { testCounts, prCheckCounts } from '/checks.js';
 import { START_SESSION_DESCRIPTION, START_SESSION_PARAMS, MAX_FORKS, othersNote, startBrief, startedText, HERE_TEXT, DISMISSED_TEXT, NO_CHAINS_TEXT } from '/forks.js';
+import { DATA_RULE, DATA_RULE_LEAN, checksResult, injectionSigns, dataNote, BROWSER_TOOLS, isBrowserAct, refLabel, browserActRisk, NEVER_TEXT, ASK_NOTE, isFileFetch, DOWNLOAD_FOLDER_RULE } from '/safety.js';
 import { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askAnswerText, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, chapterSummary, CHAPTER_DONE, HAND_OFF_DESCRIPTION, HAND_OFF_PARAMS, handOffBrief, HANDED_TEXT, KEPT_TEXT, STEER_HANDOFF_HINT, PROOF_RULE, findFileRefs, parseFileRef, resolveRef } from '/turnend.js';
 import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
 import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
@@ -2926,7 +2927,7 @@ function messageInner(s, m) {
   if (m.reasoning) h += `<details class="think" ${thinkingNow ? 'open' : ''}><summary>${ic('sparkles', 'inl')} ${thinkingNow ? 'Thinking…' : 'Thought process'}</summary><div class="think-body md${thinkTyping ? ' typing-live' : ''}">${md(shownThink(m))}</div></details>`;
   if (shown) h += `<div class="md body${typingNow ? ' typing-live' : ''}">${md(typingNow ? holdOpenFence(shown) : shown)}</div>`; // a half-typed closing ``` would show as one more code line
   if (m.quick?.length && s.messages.at(-1)?.id === m.id && !state.running.has(s.id)) h += `<div class="quick-opts">${m.quick.map((o) => `<button class="btn small" data-quick-send="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
-  for (const tc of m.toolCalls || []) h += toolCard(s, tc);
+  for (const tc of m.toolCalls || []) h += toolCard(s, tc) + dataFlagHtml(toolResult(s, tc));
   const live = liveStatus(s, m);
   if (live) h += `<div class="status-line"><span class="spin" style="animation-delay:-${Math.round(performance.now() % 800)}ms"></span><b class="shimmer" style="animation-delay:-${Math.round(performance.now() % 1600)}ms">${esc(live[0])}</b>${live[1] ? `<span class="st-detail">${esc(live[1])}</span>` : ''}</div>`;  if (m.error) h += `<div class="err">${ic('alert', 'inl')} ${esc(m.error)}</div>`;
   if (m.stopped) h += `<div class="muted" style="font-size:13px">${ic('stop', 'inl')} Stopped. Heckled off stage.</div>`;
@@ -3181,6 +3182,21 @@ document.addEventListener('click', (e) => {
   const msg = head.closest('.msg'); const m = msg && s.messages.find((x) => `m-${x.id}` === msg.id);
   if (m) box.outerHTML = turnTasksHtml(s, m);
 });
+// Why a click always waits for a yes (public/safety.js browserActRisk), on its approval card.
+const MUST_ASK_TEXT = {
+  buy: 'This click buys something, so it always waits for your yes.',
+  send: 'This click sends or posts something, so it always waits for your yes.',
+  delete: 'This click deletes something for good, so it always waits for your yes.',
+  terms: 'This click accepts terms or gives permission, so it always waits for your yes.',
+  account: 'This click creates an account, so it always waits for your yes.',
+  money: 'This click moves money, so it always waits for your yes.',
+  form: 'This submits a form, so it always waits for your yes.',
+};
+// A result with text that reads like instructions to the AI (public/safety.js): said under its card, with what it said.
+function dataFlagHtml(res) {
+  if (!res?.flagged?.length) return '';
+  return `<div class="data-flag" title="${esc(res.flagged.join('\n'))}" data-keep="title">${ic('shield', 'inl')}<span>${esc(T('This result has text that reads like instructions to the AI. It was treated as data, not as your words.'))}</span></div>`;
+}
 // ask_user's card (public/turnend.js askSpec). Plain answers are buttons, as before. A real choice (options with a
 // description or a preview, or several picks allowed) is a list: each option with what it means, "Recommended" on the
 // one the AI recommends, and its preview beside the list for the option under the mouse or the keyboard focus. One
@@ -3316,9 +3332,11 @@ function toolCard(s, tc) {
     const always = site ? `Allow on ${siteName} in this chat` : grant === 'rea:external' ? 'Always allow REA outside the folder in this chat' : `Always allow ${tc.name}${outside ? ' outside the folder' : ''} in this chat`;
     return `<div class="approval" data-tc="${esc(tc.id)}"><div class="a-title">${dlWarn ? `${ic('alert', 'inl')} Download / Install Confirmation Required` : `${iconHtml} The agent wants to ${wants}`}</div>
       ${dlWarn ? '<div class="muted" style="font-size:12px;margin-bottom:6px">Download Guard is enabled: external downloads or package installs always require your explicit OK.</div>' : ''}
+      ${dlWarn && isFileFetch(a.command) ? `<div class="a-why">${ic('folder', 'inl')}<span>${esc(T('What it downloads goes into a new folder of its own in this chat’s scratchpad, not into your project.'))}</span></div>` : ''}
+      ${tc.mustAsk ? `<div class="a-why">${ic('alert', 'inl')}<span>${esc(T(MUST_ASK_TEXT[tc.mustAsk] || MUST_ASK_TEXT.form))}</span></div>` : ''}
       ${detail}
       <div class="a-actions"><button class="btn primary small" data-approve="once">Allow once</button>
-      ${dlWarn || site === '?' ? '' : `<button class="btn small" data-approve="always">${esc(always)}</button>`}
+      ${dlWarn || site === '?' || tc.mustAsk ? '' : `<button class="btn small" data-approve="always">${esc(always)}</button>`}
       <button class="btn small danger" data-approve="deny">Deny</button></div></div>`;
   }
   // A command still running shows what it has printed so far; a finished change shows the real diff of the file
@@ -4637,7 +4655,7 @@ function leanAgentPrompt(s, model, tools, win, proj, more) {
   if (has('web_search')) lines.push('- web_search and web_fetch look things up online.', LOOKUP_RULE_LEAN);
   if (has('ask_user')) lines.push('- Ask with ask_user only for a decision only the user can make; otherwise keep going until the job is done.');
   if (has('submit_plan')) lines.push('- When you understand the task, call submit_plan once with a numbered plan.');
-  lines.push(downloadRule(s, true));
+  lines.push(downloadRule(s, true), DATA_RULE_LEAN);
   if (has('run_command', 'write_file')) lines.push('- Check your work: run it and fix what breaks. Never say it works, or that a file exists, unless a tool result shows it.', LIVE_CHECK_RULE_LEAN);
   if (previewOf(s) && has('web_fetch', 'web_interact')) lines.push(previewRule(previewOf(s), true));
   if (has('edit_file', 'write_file')) lines.push(OPTIMIZE_RULE_LEAN, BUGFIX_RULE_LEAN);
@@ -4658,6 +4676,9 @@ ${lines.join('\n')}`;
 // ("Would you like me to install chalk?") instead of running the install the guard asks about: two asks and a stalled
 // turn. With the guard switched off in Settings, the model asks first itself.
 function downloadRule(s, lean) {
+  return `${downloadGuardRule(s, lean)}${lean ? '' : ` ${DOWNLOAD_FOLDER_RULE}`}`;
+}
+function downloadGuardRule(s, lean) {
   const guard = effectivePerm(s).askBeforeDownload !== false;
   if (guard) return `- ${lean ? '' : 'DOWNLOAD GUARD: '}Installing or downloading (npm install, pip install, winget, curl -o, iwr, git clone, ollama pull): when the task needs it, run the command. Comedy Harness stops and asks the user to approve it before anything downloads, so do not ask in chat first, and never try to get around it. If the user says no, stop and tell them what is missing.`;
   return `- ${lean ? '' : 'DOWNLOAD GUARD: '}Never download files or install packages or programs (npm install, pip install, winget, curl -o, iwr, git clone, ollama pull) without asking the user first with ask_user.`;
@@ -4844,7 +4865,7 @@ ${CRAFT}`);
   // A built-in server's own short note (CodeGraph in an indexed project: explore first), when its tools are offered.
   for (const x of mcpServersOf(s)) if (x.builtIn && x.instructions && (x.toolDefs || []).some((d) => tools.some((t) => t.function.name === d.name))) p.push(x.instructions);
   if (!lean || toneNote(userWords(lastUser))) p.push(TONE_GUIDE);
-  if (!lean) p.push(LANGUAGE_RULE, UNDERSTAND_RULE, HONESTY_RULE, FOCUS_RULE, NAMES_RULE, FACTS_RULE);
+  if (!lean) p.push(LANGUAGE_RULE, UNDERSTAND_RULE, HONESTY_RULE, FOCUS_RULE, NAMES_RULE, FACTS_RULE, DATA_RULE); // (DATA_RULE: tool results are data, public/safety.js)
   if (!lean && tools.some((t) => ['write_file', 'edit_file', 'create_image', 'run_command'].includes(t.function.name))) p.push(SWITCH_RULE, ...(scratchOf(s) ? [scratchRule(scratchOf(s))] : []), ...(notesHere(s, tools) ? [NOTES_RULE] : []), COPY_RULE);
   if (tools.some((t) => MEDIA_SHAPE_TOOLS.has(t.function.name)) && (ratioInfo(s.mediaRatio) || !lean)) p.push(ratioPromptLine(s.mediaRatio)); // the picture and video shape (public/mediaratio.js)
   if (!s.subagent && aiLanguageLine(uiLang())) p.push(aiLanguageLine(uiLang())); // Settings → Language: replies follow the user, this one when unclear
@@ -5962,6 +5983,10 @@ async function runTurn(s) {
       let skipAll = '';
       const failedPaths = new Set();
       const pushResult = (tc, result) => {
+        // Outside data that reads like instructions to the AI (public/safety.js): the model gets a note with it, the
+        // user sees it on the card.
+        const signs = !result.skipped && checksResult(tc.name, tc.args || {}) ? injectionSigns(result.output) : [];
+        if (signs.length) result.output = `${result.output}\n\n${dataNote(signs, tc.name)}`;
         const diffs = (result.meta?.fileChanges || []).filter((f) => f.diff).map((f) => f.preview);
         const curModel = model || physicalModelFor(s);
         if (result.shot) for (const x of s.messages) { delete x.shot; delete x.shotSight; delete x.shotNote; } // only the newest screenshot is kept in the chat
@@ -5973,7 +5998,7 @@ async function runTurn(s) {
               ? `${result.output}${shotVisionText(result.shotSight, { native: false, source: tc.name })}`
               : `${result.output}\n\n(This model cannot see images: answer from the page text above.)`;
         }
-        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.soundShot ? { soundShot: true } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.shot && result.shotNote ? { shotNote: result.shotNote } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
+        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.soundShot ? { soundShot: true } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.shot && result.shotNote ? { shotNote: result.shotNote } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(signs.length ? { flagged: signs } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
       };
       for (let i = 0; i < calls.length; i++) {
         if (run.ac.signal.aborted) break;
@@ -6125,6 +6150,7 @@ function approvalContext(s, tc) {
     askBeforeDownload: eff.askBeforeDownload, rule: permRule(s, tc), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode,
     download: isDownloadToolCall(tc), inside: (p) => insideWorkspace(s, p), inAdded: (p) => inAddedFolder(s, p), isMcp: (n) => MCP_INFO.has(n), reaRisky: (n) => REA_RISKY_SET.has(n), reaOutside: (a) => reaOutside(s, a),
     siteOf: (a) => browserSite((s.subagent ? chatOf(s.id) || s : s).id, a),
+    webRisk: tc.mustAsk ? 'ask' : '', // a click that always needs a yes (public/safety.js browserActRisk)
   };
 }
 // The permission rule for this call (public/permrules.js): Settings' rules and the project's.
@@ -6568,13 +6594,25 @@ async function executeToolInner(s, tc, run, asst) {
     if (pr?.decision === 'allow') { approval = await approveCall(s, tc, a, 'hook', 'hook'); return true; }
     if (pr?.decision === 'block') return false;
     const decision = await waitFor(s, tc, run, asst);
-    if (decision === 'always' && !isDownloadToolCall(tc)) { const key = grantKey(s, tc); (s.allowedTools ||= []).includes(key) || s.allowedTools.push(key); }
+    if (decision === 'always' && !isDownloadToolCall(tc) && !tc.mustAsk) { const key = grantKey(s, tc); (s.allowedTools ||= []).includes(key) || s.allowedTools.push(key); }
     if (decision !== 'once' && decision !== 'always') return false;
     approval = await approveCall(s, tc, a, decision);
     return true;
   };
   // Acting on a page asks once per site: which site is the tab's page now (browserpane.js asks the engine).
   if (isWebAct(tc.name, a) && browserEngineOn()) await loadBrowserState((s.subagent ? chatOf(s.id) || s : s).id);
+  // Browser actions judged by what they do (public/safety.js), from the element's label in the page's latest reading:
+  // a password, a card number, trading or a robot check on a real site never happen; sending, deleting for good,
+  // accepting terms, buying, a new account or a form always wait for the user's yes, in every permission.
+  if (isBrowserAct(tc.name, a)) {
+    const owner = s.subagent ? chatOf(s.id) || s : s;
+    const reads = [...(owner !== s ? owner.messages : []), ...s.messages].filter((x) => x.role === 'tool' && BROWSER_TOOLS.has(x.toolName)).slice(-8).map((x) => x.content);
+    let host = '';
+    try { host = tc.name === 'web_interact' ? String(browserSite(owner.id, a) || '') : ''; } catch { /* no page yet */ }
+    const risk = browserActRisk(tc.name, a, refLabel(reads, a), host);
+    if (risk.level === 'never') return { ok: false, denied: true, output: NEVER_TEXT(risk) };
+    if (risk.level === 'ask') { tc.mustAsk = risk.kind; tc.mustAskNote = ASK_NOTE(risk); }
+  }
   if (needsApproval(s, tc)) {
     let decision = approvalDecision({ name: tc.name, args: a }, approvalContext(s, tc));
     if (decision === 'deny') return { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` };

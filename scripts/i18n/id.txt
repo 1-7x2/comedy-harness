@@ -3189,3 +3189,12 @@
 3262	Baris {0} sampai {1} dari {2}
 3263	Buka di editor
 3264	Editor kode tidak ditemukan (VS Code atau Antigravity), jadi file ditampilkan di foldernya.
+3265	Hasil ini berisi teks yang terbaca seperti instruksi untuk AI. Teks itu diperlakukan sebagai data, bukan sebagai kata-katamu.
+3266	Yang diunduh masuk ke folder baru tersendiri di papan draf chat ini, bukan ke proyekmu.
+3267	Klik ini membeli sesuatu, jadi selalu menunggu persetujuanmu.
+3268	Klik ini mengirim atau memposting sesuatu, jadi selalu menunggu persetujuanmu.
+3269	Klik ini menghapus sesuatu secara permanen, jadi selalu menunggu persetujuanmu.
+3270	Klik ini menyetujui ketentuan atau memberi izin, jadi selalu menunggu persetujuanmu.
+3271	Klik ini membuat akun, jadi selalu menunggu persetujuanmu.
+3272	Klik ini memindahkan uang, jadi selalu menunggu persetujuanmu.
+3273	Ini mengirim formulir, jadi selalu menunggu persetujuanmu.

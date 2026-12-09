@@ -3192,3 +3192,12 @@
 3262	Lignes {0} à {1} sur {2}
 3263	Ouvrir dans l’éditeur
 3264	Aucun éditeur de code trouvé (VS Code ou Antigravity) : le fichier est affiché dans son dossier.
+3265	Ce résultat contient du texte qui ressemble à des instructions pour l’IA. Il a été traité comme des données, pas comme tes propos.
+3266	Ce qu’il télécharge va dans un nouveau dossier à part dans le brouillon de ce chat, pas dans ton projet.
+3267	Ce clic achète quelque chose, il attend donc toujours ton accord.
+3268	Ce clic envoie ou publie quelque chose, il attend donc toujours ton accord.
+3269	Ce clic supprime quelque chose définitivement, il attend donc toujours ton accord.
+3270	Ce clic accepte des conditions ou accorde une autorisation, il attend donc toujours ton accord.
+3271	Ce clic crée un compte, il attend donc toujours ton accord.
+3272	Ce clic déplace de l’argent, il attend donc toujours ton accord.
+3273	Cela envoie un formulaire, il attend donc toujours ton accord.

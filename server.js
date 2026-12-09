@@ -24,7 +24,7 @@ import { withFileLocks } from './lib/filelock.js';
 import { eventBus, publish as publishEvent } from './lib/runtime/event-bus.js';
 import { createSqliteChatIndex } from './lib/chatindex.js';
 import { watchWorkspace, changesSince, waitForChanges, watcherStatus, stopAllWatchers } from './lib/watcher.js';
-import { configureSnapshots, gitAvailable, recordTurnSnapshot, recordBeforeCommand, recordAfterCommand, turnChanges, listSessionSnapshots, saveSnapshotRecord, removeSnapshotTurns, dropSnapshots, getNetTurnDiff, revertHunk } from './lib/snapshots.js';
+import { configureSnapshots, gitAvailable, recordTurnSnapshot, recordBeforeCommand, recordAfterCommand, turnChanges, listSessionSnapshots, saveSnapshotRecord, removeSnapshotTurns, dropSnapshots, getNetTurnDiff, revertHunk, diffTrees, readTreeFile } from './lib/snapshots.js';
 import { imageSize } from './lib/zip.js';
 import { slowSpots } from './lib/perflint.js';
 import { visionTools, seeImages, detectPalette, readImageText, ocrText } from './lib/vision/index.js';
@@ -95,6 +95,7 @@ import { createHelperWorktree, finishHelperWorktree, listWorktrees, removeWorktr
 import { TOOL_ALIASES } from './public/toolrepair.js';
 import { nextRun as nextAutomationRun, cronProblem } from './public/schedule.js';
 import { approvalDecision, approvalKey, DONTASK_DENIED, PRESETS as APPROVAL_PRESETS } from './public/approval.js';
+import { isFileFetch, downloadFolderName, DOWNLOAD_FOLDER_NOTE } from './public/safety.js';
 import { createApprovals } from './lib/approvals.js';
 import { startBg, listBg, bgLog, stopBg, removeBg, respawnBg } from './lib/bgagents.js';
 import { llmComplete, parseModelRef } from './lib/llm.js';
@@ -3099,8 +3100,10 @@ async function snapshotCommand(when, sessionId, ws, turn, command = '') {
   const k = String(ws).toLowerCase();
   if ((snapSlow.get(k) || 0) > 4000) return; // a folder this slow to snapshot keeps only the turn marks
   const t0 = Date.now();
-  try { await (when === 'before' ? recordBeforeCommand({ sessionId, ws, turn, command }) : recordAfterCommand({ sessionId, ws, turn })); } catch { /* none this time */ }
+  let snap = null;
+  try { snap = await (when === 'before' ? recordBeforeCommand({ sessionId, ws, turn, command }) : recordAfterCommand({ sessionId, ws, turn })); } catch { /* none this time */ }
   snapSlow.set(k, Date.now() - t0);
+  return snap;
 }
 async function foldCommandChanges(sessionId) {
   if (!snapshotsOn() || !ID_RE.test(String(sessionId || ''))) return 0;
@@ -3623,7 +3626,7 @@ const tools = {
     return shot ? { text: `${text}\nA model that can see images gets the first failure's screenshot with this result.`, meta: { image: `data:image/png;base64,${fs.readFileSync(shot).toString('base64')}` } } : text;
   },
   // A throwaway copy of the project for testing, in the chat's scratchpad (lib/testcopy.js).
-  async test_copy({ action = 'make', from = '.', name = '', link = true } = {}, ws, ctx) {
+  async test_copy({ action = 'make', from = '.', name = '', link = true, git = false } = {}, ws, ctx) {
     const scratch = scratchDir(DATA, ctx?.sessionId || 'cli');
     const act = String(action || 'make').toLowerCase();
     if (act === 'list') {
@@ -3635,7 +3638,7 @@ const tools = {
       return gone.length ? `Removed the throwaway cop${gone.length === 1 ? 'y' : 'ies'} ${gone.join(', ')} (links were removed as links: the real project's folders are untouched).` : `No throwaway copy named "${name}". test_copy with action list shows them.`;
     }
     if (!ws || !localWs(ws)) throw new Error('test_copy needs a project folder on this PC.');
-    const r = await makeTestCopy(resolveIn(ws, String(from || '.')), scratch, { name: String(name || ''), link: link !== false });
+    const r = await makeTestCopy(resolveIn(ws, String(from || '.')), scratch, { name: String(name || ''), link: link !== false, git: git === true || git === 'true' }); // git: a clone with its history (roadmap Step 18)
     return testCopyText(r);
   },
   // The user's own browser, where they are signed in (Comedy Harness Bridge, lib/userbrowser.js). Every call asks
@@ -3968,7 +3971,7 @@ const tools = {
     if (refused) throw new Error(refused);
     const sandboxed = policyFor(ws, ctx?.preset).preset === 'sandbox';
     const structured = !!ctx?.structured; // the !command shell escape: raw stdout/stderr/exit code, no model-facing text
-    const cwd = resolveIn(ws, '.');
+    const cwd = ctx?.runIn || resolveIn(ws, '.'); // (runIn: a download's own folder, set by the wrapper below)
     const timeout = Math.min(Math.max(Number(timeout_seconds) || 120, 1), 600) * 1000;
     const isWin = process.platform === 'win32';
     // Windows PowerShell 5.1 has no &&, ls -la, rm -rf, mkdir -p...: bash habits are rewritten (lib/shellfix.js).
@@ -4212,6 +4215,43 @@ for (const [name, filesOf] of Object.entries(LOCKED_FILES)) {
 // preset), with the checkpoint and the read record updated so /rewind sees no false conflict; then the errors a
 // language server that is already running finds (lib/lsp.js), a few lines at the end of the result. The first change
 // to a file starts its language's server when one is on this PC, for the changes after it.
+// run_command, on a folder on this PC (roadmap Steps 15 and 16), for the app and the CLI alike:
+// - A file download (curl -o, wget, Invoke-WebRequest, git clone…: public/safety.js isFileFetch) runs in a new folder
+//   of its own in the chat's scratchpad, Scratchpad\<chat>\downloads\<date-time>, and the result says so: what came
+//   from the internet never lands in the project.
+// - The workspace is snapshotted before and after (lib/snapshots.js, so /rewind undoes what commands change), and a
+//   file with the user's own information that the command changed or deleted (a note a script rewrote, sed -i…) gets
+//   its old copy in Backups too, from the snapshot before it, like the file tools' (lib/oldcopies.js).
+{
+  const run = tools.run_command;
+  tools.run_command = async (args = {}, ws, ctx) => {
+    if (!ws || !localWs(ws) || ctx?.structured) return run.call(tools, args, ws, ctx);
+    const sid = String(ctx?.sessionId || ''); const turnId = String(ctx?.turn?.id || '');
+    let inner = ctx;
+    let dlDir = '';
+    if (isFileFetch(args?.command) && ID_RE.test(sid) && policyFor(ws, ctx?.preset).preset !== 'sandbox') {
+      dlDir = path.join(scratchDirFor(sid), 'downloads', downloadFolderName());
+      try { await fsp.mkdir(dlDir, { recursive: true }); inner = { ...ctx, runIn: dlDir }; } catch { dlDir = ''; }
+    }
+    const before = dlDir ? null : await snapshotCommand('before', sid, ws, turnId, args?.command);
+    let out; let after = null;
+    try { out = await run.call(tools, args, ws, inner); } finally { if (before) after = await snapshotCommand('after', sid, ws, turnId).catch(() => null); }
+    const notes = [];
+    if (dlDir) notes.push(DOWNLOAD_FOLDER_NOTE(dlDir));
+    if (before?.tree && after?.tree && before.tree !== after.tree) {
+      try {
+        const changed = (await diffTrees(ws, before.tree, after.tree)).filter((c) => c.status !== 'added');
+        const kept = await oldCopies.fromSnapshot(changed, (rel) => readTreeFile(ws, before.tree, rel), `${ctx?.turn?.chat || ''}/${turnId}`);
+        for (const k of kept) notes.push(COPY_NOTE(k.copy));
+        if (kept.length && out && typeof out === 'object') out = { ...out, meta: { ...(out.meta || {}), oldCopies: kept } };
+      } catch { /* no copies this time: the snapshot still has the old state for /rewind */ }
+    }
+    if (!notes.length) return out;
+    const note = notes.join('\n');
+    if (out && typeof out === 'object') return { ...out, text: `${out.text ?? ''}\n\n${note}` };
+    return `${out ?? ''}\n\n${note}`;
+  };
+}
 for (const name of ['write_file', 'edit_file', 'multi_edit', 'apply_patch']) {
   const run = tools[name];
   tools[name] = async (args = {}, ws, ctx) => {
@@ -6903,13 +6943,12 @@ async function handleApi(req, res, url) {
     {
       const inner = fn; const turnId = ctx.turn?.id || '';
       fn = async (a, w, c) => {
-        if (toolName === 'run_command') await snapshotCommand('before', sessionId, workspace, turnId, a?.command);
         try {
           const r = await inner(a, w, c);
           const fc = r && typeof r === 'object' ? r.meta?.fileChanges : null;
           if (fc?.length) publishEvent('files.changed', { sessionId: sessionId || '', tool: toolName, workspace: workspace || '', files: fc.slice(0, 50).map((x) => ({ path: x.path, status: x.status })) });
           return r;
-        } finally { if (toolName === 'run_command') snapshotCommand('after', sessionId, workspace, turnId).catch(() => {}); }
+        } finally { /* (run_command's snapshots: its own wrapper, below the old copies) */ }
       };
     }
     const toolStart = Date.now();
@@ -7379,6 +7418,7 @@ export const ready = new Promise((res, rej) => { resolveReady = res; rejectReady
 
 export {
   serverT,
+  browserSiteOf, // (the CLI: the site a browser action acts on, public/safety.js)
   codePrivacy,
   selfUpdateState,
   runSelfUpdate,

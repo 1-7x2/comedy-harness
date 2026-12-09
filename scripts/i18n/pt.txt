@@ -3191,3 +3191,12 @@
 3262	Linhas {0} a {1} de {2}
 3263	Abrir no editor
 3264	Nenhum editor de código encontrado (VS Code ou Antigravity), então o arquivo é mostrado na pasta dele.
+3265	Este resultado tem texto que parece instruções para a IA. Ele foi tratado como dados, não como suas palavras.
+3266	O que for baixado vai para uma pasta nova própria no bloco de rascunhos deste chat, não para o seu projeto.
+3267	Este clique compra algo, então sempre espera o seu sim.
+3268	Este clique envia ou publica algo, então sempre espera o seu sim.
+3269	Este clique apaga algo para sempre, então sempre espera o seu sim.
+3270	Este clique aceita termos ou dá uma permissão, então sempre espera o seu sim.
+3271	Este clique cria uma conta, então sempre espera o seu sim.
+3272	Este clique movimenta dinheiro, então sempre espera o seu sim.
+3273	Isto envia um formulário, então sempre espera o seu sim.
