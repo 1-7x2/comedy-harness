@@ -21,6 +21,36 @@ export const MENU_LABELS = {
 };
 
 const HOST_BOUNDS = { x: 0, y: 0, width: 1280, height: 820 };
+
+// Secure DNS for the pages (2026-12-09). Some internet providers answer the DNS lookup for whole sites with the
+// address of a block page: here duckduckgo.com (with every subdomain, so its pictures too) and vimeo.com came back as
+// 202.3.218.139. The connection then fails its certificate check (ERR_CERT_COMMON_NAME_INVALID), and Electron's error
+// page is an empty white page: "some pages are blank, others load without pictures". Browsers look addresses up over
+// HTTPS instead (DNS over HTTPS), which is what this does, with the servers given by IP address so their own names
+// can't be blocked. "secure" and not "automatic": automatic asks the provider's DNS first until its checks of the
+// secure servers are done (about 15 s in), so the first pages still failed. localhost, 127.0.0.1 and this PC's own
+// name still open (measured). When neither secure server answers (no internet to them, a network that blocks them),
+// it falls back to the provider's DNS (safeDnsFallback). COMEDY_BROWSER_DNS=system keeps the system's DNS.
+export const SECURE_DNS_SERVERS = ops.SECURE_DNS; // Cloudflare's and Google's, by IP address
+let dnsMode = ''; // '' (not set yet) | 'secure' | 'automatic' (secure servers out of reach) | 'system'
+export function useSecureDns() {
+  if (dnsMode) return dnsMode;
+  if (process.env.COMEDY_BROWSER_DNS === 'system') return (dnsMode = 'system');
+  try { app.configureHostResolver({ secureDnsMode: 'secure', secureDnsServers: SECURE_DNS_SERVERS }); dnsMode = 'secure'; } catch { dnsMode = 'system'; }
+  return dnsMode;
+}
+// A page could not be found while only the secure servers are asked: if neither answers from here, the provider's DNS
+// is used again (automatic: secure first, the provider's as the fallback). Returns true when it switched.
+async function safeDnsFallback() {
+  if (dnsMode !== 'secure') return false;
+  for (const u of SECURE_DNS_SERVERS) {
+    try {
+      const r = await fetch(`${u}?name=example.com&type=A`, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(4000) });
+      if (r.ok) return false; // the secure servers answer: the name really doesn't exist
+    } catch { /* try the next one */ }
+  }
+  try { app.configureHostResolver({ secureDnsMode: 'automatic', secureDnsServers: SECURE_DNS_SERVERS }); dnsMode = 'automatic'; return true; } catch { return false; }
+}
 const clip = (s, n) => { const t = String(s ?? ''); return t.length <= n ? t : `${t.slice(0, n)}…`; };
 const keep = (list, item, max = 300) => { list.push(item); if (list.length > max) list.splice(0, list.length - max); };
 const fmtTime = (t) => new Date(t).toISOString().slice(11, 19);
@@ -75,7 +105,9 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
 
   function ensureHost() {
     if (host && !host.isDestroyed()) return host;
+    useSecureDns(); // before the first page: blocked lookups made pages white (see SECURE_DNS_SERVERS)
     ses = session.fromPartition(partitionName);
+    try { ses.setUserAgent(ops.cleanUserAgent(ses.getUserAgent(), app.getName())); } catch { /* keep Electron's */ }
     // No camera, microphone, location or notifications for pages; only fullscreen and sanitized clipboard writes.
     const allowed = (perm) => perm === 'fullscreen' || perm === 'clipboard-sanitized-write';
     ses.setPermissionRequestHandler((_wc, perm, cb) => cb(allowed(perm)));
@@ -121,6 +153,7 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
       canGoForward: destroyed ? false : wc.navigationHistory.canGoForward(),
       driving: !!tab.driving,
       crashed: !!tab.crashed,
+      failed: destroyed ? null : tab.failed || null,
     };
   }
 
@@ -177,7 +210,7 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
     view.setBounds(HOST_BOUNDS);
     const tab = {
       id, chatId, view, wc, refs: new Map(), console: [], network: [], favicon: '', crashed: false,
-      driving: false, driveTimer: null, summary: null, extracted: null, lastShot: null, lastUrl: '', lastTitle: '',
+      driving: false, driveTimer: null, summary: null, extracted: null, lastShot: null, lastUrl: '', lastTitle: '', failed: null,
       attached: false, domains: false,
     };
     tab.dialog = ops.trackDialogs({ send: (m, p) => cdpSend(tab, m, p), on: (ev, fn) => cdpOn(tab, ev, fn) });
@@ -195,8 +228,16 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
     wc.on('did-start-navigation', (e) => {
       if (e.isMainFrame && !e.isSameDocument) {
         tab.console.length = 0; tab.network.length = 0; tab.refs.clear(); tab.dialog.clear();
-        tab.summary = null; tab.extracted = null; tab.lastShot = null;
+        tab.summary = null; tab.extracted = null; tab.lastShot = null; tab.failed = null;
       }
+    });
+    // A page that did not open shows why in the pane (Electron's own error page is empty and white).
+    wc.on('did-fail-load', (_e, code, desc, u, isMainFrame) => {
+      if (!isMainFrame) return;
+      const f = ops.loadFailure(code, desc, u);
+      if (!f) return;
+      tab.failed = f; emit(chatId);
+      if (f.kind === 'notfound') safeDnsFallback().then((switched) => { if (switched && !wc.isDestroyed()) wc.reload(); }).catch(() => {});
     });
     wc.on('did-start-loading', () => { tab.crashed = false; emit(chatId); });
     wc.on('did-stop-loading', () => emit(chatId));
@@ -323,7 +364,7 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
       onStop = () => { clearTimeout(timer); resolve(); };
       wc.once('did-stop-loading', onStop);
     });
-    try { await trigger(); } catch (e) { wc.off('did-stop-loading', onStop); clearTimeout(timer); throw new Error(`Navigation failed: ${e.message}`); }
+    try { await trigger(); } catch (e) { wc.off('did-stop-loading', onStop); clearTimeout(timer); throw new Error(`Navigation failed: ${e.message}${ops.failureHint(e.message)}`); }
     await stopped;
     wc.off('did-stop-loading', onStop);
   }

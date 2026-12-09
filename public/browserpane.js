@@ -132,7 +132,17 @@ async function cmd(op, args = {}, quiet = false) {
 }
 const firstLine = (s) => String(s || '').split('\n').find((l) => l.trim() && !/^Tab t\d+ · /.test(l)) || String(s || '');
 const activeTab = (st) => st?.tabs?.find((t) => t.id === st.active) || null;
-const showsPage = (t) => !!t && !blank(t.url) && !t.crashed;
+const showsPage = (t) => !!t && !blank(t.url) && !t.crashed && !t.failed;
+// Why a page did not open (electron/browser.js and lib/cdpbrowser.js set tab.failed from the browser's error), in
+// plain words: a provider's DNS answering with a block page shows as a certificate that does not match.
+const FAILED_TEXT = {
+  cert: 'The site’s security certificate didn’t match. Your network may be blocking this site.',
+  notfound: 'The address couldn’t be found. Check the spelling.',
+  offline: 'This PC is offline.',
+  refused: 'Nothing answered at this address. If it’s on this PC, start its server first.',
+  timeout: 'The site took too long to answer.',
+  other: 'Something went wrong while loading it.',
+};
 const tabTitle = (t) => (t.title && t.title !== t.url ? t.title : blank(t.url) ? C.T('New tab') : hostOf(t.url) || t.url || C.T('New tab'));
 const favicon = (t) => (/^data:image\//.test(t.favicon || '') ? t.favicon : ''); // the page may only show data: pictures
 
@@ -204,7 +214,7 @@ function paint() {
   root.querySelector('[data-op="forward"]').disabled = !tab?.canGoForward;
   const rl = root.querySelector('[data-op="reload"], [data-op="stop"]');
   rl.dataset.op = tab?.loading ? 'stop' : 'reload';
-  rl.disabled = !showsPage(tab) && !tab?.crashed;
+  rl.disabled = !showsPage(tab) && !tab?.crashed && !tab?.failed;
   rl.innerHTML = ic(tab?.loading ? 'x' : 'refresh');
   rl.title = tab?.loading ? 'Stop loading' : 'Reload (Ctrl+R)';
   delete rl.dataset.tip;
@@ -229,6 +239,8 @@ function paint() {
   start.classList.toggle('hidden', showsPage(tab) || !!read);
   start.innerHTML = tab?.crashed
     ? `${ic('alert', 'big')}<b>This tab stopped working</b><span>The page closed unexpectedly.</span><button class="btn small" data-op="reload">Reload</button>`
+    : tab?.failed
+    ? `${ic('alert', 'big')}<b>This page didn’t open</b><span>${C.esc(FAILED_TEXT[tab.failed.kind] || FAILED_TEXT.other)}</span><code class="br-err notranslate">${C.esc(tab.failed.error || '')}</code><button class="btn small" data-op="reload">Reload</button>`
     : `${ic('globe', 'big')}<b>${has ? 'New tab' : 'No page open'}</b><span>Type an address or a search above, or ask the AI to open a page.</span>`;
   const rd = root.querySelector('.br-read');
   rd.classList.toggle('hidden', !read);

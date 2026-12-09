@@ -111,7 +111,7 @@ const tree = (root) => {
 test('the folders are made in advance, with AGENTS.md for any AI, and an edited AGENTS.md stays', async () => {
   const root = path.join(tmp, 'made');
   const r = await w.ensureWorkFolders(root);
-  assert.deepEqual(w.WORK_FOLDERS, ['Projects', 'Images', 'Spritesheets', 'Sounds', 'Videos', 'Documents', '3D', 'Scratchpad']);
+  assert.deepEqual(w.WORK_FOLDERS, ['Projects', 'Images', 'Spritesheets', 'Sounds', 'Videos', 'Documents', '3D', 'Scratchpad', 'Backups']);
   assert.deepEqual(r.folders, w.WORK_FOLDERS.map((k) => path.join(root, k)));
   assert.deepEqual(tree(root), ['AGENTS.md', ...w.WORK_FOLDERS.map((k) => `${k}/`)].sort());
   const guide = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8');
@@ -130,7 +130,7 @@ test('tidy: what earlier versions left goes where it belongs, nothing replaced o
   assert.ok(moved.length >= 8 && moved.every((m) => !m.error), JSON.stringify(moved));
   await w.ensureWorkFolders(root);
   assert.deepEqual(tree(root), [
-    '3D/', 'AGENTS.md', 'Documents/', 'Documents/A Global Guide to Artisanal Cheeses.docx', 'Documents/Cheese 101.pptx', 'Documents/Cheese Inventory.xlsx', 'Documents/notes.txt',
+    '3D/', 'AGENTS.md', 'Backups/', 'Documents/', 'Documents/A Global Guide to Artisanal Cheeses.docx', 'Documents/Cheese 101.pptx', 'Documents/Cheese Inventory.xlsx', 'Documents/notes.txt',
     'Images/', 'Images/cat.png', 'Images/dog.png', 'Images/icon (2).png', 'Images/icon.png', 'Projects/', 'Projects/cheese-site/', 'Projects/cheese-site/index.html',
     'Scratchpad/', 'Sounds/', 'Sounds/beep.wav', 'Spritesheets/', 'Videos/', 'Videos/car.mp4', 'desktop.ini',
   ].sort());

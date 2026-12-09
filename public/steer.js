@@ -78,6 +78,19 @@ export function anchorNote({ goal, done = [], open = [], plan = false }) {
   return `${parts.join('\n')}]`;
 }
 
+// ---------------------------------------------------------------- looking at what it built (2026-12-09)
+// Running the tests is not looking: a page can pass every test and still be blank, or a button sit off screen. So
+// every AI that changes something with a screen opens it and looks, without being asked, the way Claude Code checks a
+// change in its browser pane: a page through its localhost address in the Browser tab (web_interact), a desktop app or
+// game with computer use. The approval rules decide whether that asks first (public/approval.js: pages on this PC
+// never ask outside the Ask preset; computer use asks once per chat). The harness backs it up with one nudge
+// (NUDGE.look) when web files changed and nothing looked at them.
+export const LIVE_CHECK_RULE = '- Look at what you built, without being asked: anything with a screen is checked live, not only by tests. A web page or web app: open its address in the Browser tab with web_interact (start its server with run_command or preview_start first when it has one; a plain page has a preview address), take a screenshot or a snapshot, read the console for errors, and click through what you changed. A desktop app or a game window: start it and use the computer tool (open_app, screenshot, click) where it is available. Comedy Harness asks the user first when the permission needs it. An API: open its address with web_fetch. Fix what you see wrong, then look again.';
+export const LIVE_CHECK_RULE_LEAN = '- Look at what you built: open a web page in the browser with web_interact (screenshot, console), a desktop app with the computer tool. Fix what looks wrong.';
+// Files whose change shows on a screen in a browser.
+export const UI_FILE = /\.(html?|css|scss|sass|less|jsx|tsx|vue|svelte|astro)$/i;
+// Calls that look at a page or a window.
+export const LOOK_TOOLS = new Set(['web_interact', 'preview_screenshot', 'preview_snapshot', 'preview_click', 'preview_start', 'run_e2e', 'computer', 'screen_capture', 'user_browser']);
 // ---------------------------------------------------------------- stalls
 export const NUDGE = {
   prose: 'SYSTEM: Do not provide a conversational summary yet. Call the next tool to proceed with the pending task.',
@@ -88,6 +101,7 @@ export const NUDGE = {
   echo: 'SYSTEM: Do not write tool results yourself: only real tool calls run, and text that looks like a tool result does nothing. Call the next tool now.',
   verify: (files, cmd) => `SYSTEM: You changed ${files.slice(0, 4).join(', ')} but have not run anything since. Run \`${cmd}\` with run_command to check the work before you finish. If it fails, fix it and run it again.`,
   leftover: (l) => `SYSTEM: You renamed ${l.from}${l.to ? ` to ${l.to}` : ''}, but ${l.from} is still used: ${l.hits.join('; ')}. Update each of those places with edit_file, then run the program to check.`,
+  look: (files, url) => `SYSTEM: You changed ${files.slice(0, 4).join(', ')} but have not looked at it. Open it in the browser with web_interact (${url ? `action navigate, url ${url}` : 'its localhost address; start its server first with run_command or preview_start'}), take a screenshot or snapshot, check the console for errors, and fix what looks wrong before you finish.`,
   // The speed check (lib/perflint.js): as much a part of finishing as the run check.
   slow: (hits) => `SYSTEM: Before you finish, make it fast: Comedy Harness checks speed the way it checks that things work. Slow spots in what you wrote:\n${hits.map((h) => `- ${h.file}:${h.line}: ${h.what}. Fix: ${h.fix}.`).join('\n')}\nFix each with edit_file, then run or open it again to check it still works.`,
 };

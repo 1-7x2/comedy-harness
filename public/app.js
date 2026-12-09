@@ -23,8 +23,8 @@ import { fixNames, RECALL_HINT, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHA
 import { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
 import { openModelView, keepModelViews } from '/modelview.js';
 import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN } from '/integrity.js';
-import { taskGoal, crumb, doneSoFar, anchorNote, failed as resultFailed, stallReason, NUDGE, renamesIn, unfinishedNote, cleanEcho, ECHO_RE } from '/steer.js';
-import { SCRATCH_RULE, SCRATCH_RULE_LEAN, outputLine, mapScratch, scratchDirOf } from '/scratchpad.js';
+import { taskGoal, crumb, doneSoFar, anchorNote, failed as resultFailed, stallReason, NUDGE, renamesIn, unfinishedNote, cleanEcho, ECHO_RE, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN, UI_FILE, LOOK_TOOLS } from '/steer.js';
+import { outputLine, mapScratch, scratchDirOf, scratchRule } from '/scratchpad.js';
 import { NOTES_RULE, NOTES_RULE_LEAN, READ_NOTES_DESCRIPTION, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } from '/chatnotes.js';
 import { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } from '/mediaratio.js';
 import { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, weakModel, brainRule, exactFacts, bugSweepNote } from '/plugins/index.js';
@@ -35,7 +35,7 @@ import { VIDEO_TOOLS, VIDEO_TOOL_DEFS, chatVideos, findVideo, momentOf, zoomPlan
 import { HEARING_RULE, LISTEN_TOOL_DEF, SOUND_QUESTION, findSound, listenWindow, listenHeading, compareText, soundSheet } from '/plugins/hearing.js';
 import { hearFile, hearPcm, hearPair, keptSound, keepSound } from '/hearing/page.js';
 import { intentText, intentLang } from '/plugins/intents.js';
-import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, hasReport, reportFacts, reportText, missingFromReport } from '/report.js';
+import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, hasReport, reportFacts, reportText, missingFromReport, missingCopies, COPY_RULE } from '/report.js';
 import { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine, mcpLinkNote } from '/lookup.js';
 import { compactTools, schemaProfile } from '/schema.js';
 import { nextRun as nextRunAt, cronProblem } from '/schedule.js';
@@ -56,8 +56,10 @@ import { mountDownloads } from '/downloads.js';
 import { createNetRetry, waitForNet, resumeMessages, joinResumed } from '/netretry.js';
 import { steerNote, hasSteer, parseDelivery } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
+import { testCounts, prCheckCounts } from '/checks.js';
+import { START_SESSION_DESCRIPTION, START_SESSION_PARAMS, MAX_FORKS, othersNote, startBrief, startedText, HERE_TEXT, DISMISSED_TEXT, NO_CHAINS_TEXT } from '/forks.js';
 import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
-import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort } from '/context.js';
+import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
 // turn:end. Plugins can listen through window.comedyHooks.
 const hooks = createHooks();
@@ -876,6 +878,9 @@ function contextLimit(m) {
   if (m.provider === 'ollama') return ollamaCap(m);
   return m.ctx || 128000;
 }
+// Where auto-compaction counts from (public/context.js compactWindow): API models stop at 400k unless the user turned
+// that off in Settings → Models & keys → Prices & spending.
+const compactLimit = (m) => compactWindow(contextLimit(m), { api: !!m && !isLocalModel(m), on: state.settings.apiCompact400k !== false });
 // ---- Ollama's context window (num_ctx). Ollama silently drops the start of a prompt that does not fit, and the
 // start is where the instructions and the tool list are: the model then stops using its tools mid-task. With the
 // Settings value alone (8k by default) that happened after a few file writes, since an agent turn already starts
@@ -1434,7 +1439,8 @@ async function refreshPrPill(s, force = false) {
   pill.dataset.number = pr.number;
   pill.className = `pr-pill tone-${tone}${watched ? ' watched' : ''}`;
   pill.innerHTML = `${ic('git-pr')}<span class="pr-num notranslate">#${esc(pr.number)}</span><span class="pr-dot"></span>${watched ? `<span class="pr-watch">${ic(watch.autoFix ? 'zap' : 'eye')}</span>` : ''}`;
-  pill.title = `${T('Pull request #{0}', pr.number)}${pr.title ? ` · ${pr.title}` : ''}\n${statusText}${watched ? `\n${watch.autoFix ? T('Watched: auto-fix is on') : T('Watched')}` : ''}`;
+  const counts = c.pr?.checks?.length ? prCheckCounts(c.pr.checks) : null;
+  pill.title = `${T('Pull request #{0}', pr.number)}${pr.title ? ` · ${pr.title}` : ''}\n${statusText}${counts ? `: ${T('{0} passing', counts.passed)}, ${T('{0} failing', counts.failed)}, ${T('{0} pending', counts.pending)}` : ''}${watched ? `\n${watch.autoFix ? T('Watched: auto-fix is on') : T('Watched')}` : ''}`;
   pill.setAttribute('data-keep', 'title data-tip');
 }
 
@@ -2175,10 +2181,10 @@ function renderTokenMeter() {
   // "18.2k until auto-compact": what the next request would cost against where compaction starts (80% of the window),
   // the same sum autoCompact makes, so it reaches 0 right when the next request is compacted.
   const est = compactEstimate(s, m);
-  const left = est ? untilCompact(est.need, limit) : null;
+  const left = est ? untilCompact(est.need, compactLimit(m)) : null;
   $('#compact-left').textContent = left === null ? '' : countdownText(left);
   const why = m?.provider === 'ollama' && m.ctxWhy ? `\nWindow on this PC: ${m.ctxWhy}` : '';
-  $('#token-meter').title = `Context: ${used.toLocaleString()} / ${limit.toLocaleString()} tokens${left === null ? '' : `\nNext request: about ${est.need.toLocaleString()} tokens. ${left ? `${left.toLocaleString()} more` : 'No room left'} before older messages are compacted automatically (at ${Math.round(COMPACT_AT * 100)}% of the window; /compact does it now)`}${why}${s?.usage?.calls ? `\nThis chat: ${usageLine(s.usage)}` : ''}`;
+  $('#token-meter').title = `Context: ${used.toLocaleString()} / ${limit.toLocaleString()} tokens${left === null ? '' : `\nNext request: about ${est.need.toLocaleString()} tokens. ${left ? `${left.toLocaleString()} more` : 'No room left'} before older messages are compacted automatically (${compactLimit(m) < limit ? `at ${API_COMPACT_TOKENS.toLocaleString()} tokens for API models` : `at ${Math.round(COMPACT_AT * 100)}% of the window`}; /compact does it now)`}${why}${s?.usage?.calls ? `\nThis chat: ${usageLine(s.usage)}` : ''}`;
 }
 // What this chat's next request would cost, built the way the agent loop builds it. Memoized on what changes it
 // (messages, summary, model, mode, loaded tools), so typing or redrawing never rebuilds it.
@@ -2748,6 +2754,7 @@ function shellCardHtml(sh) {
 function messageInner(s, m) {
   if (m.role === 'event') {
     if (m.kind === 'interrupted') return `<div class="muted ev-line">${ic('alert', 'inl')} ${esc(T(m.content))}</div>`;
+    if (m.kind === 'fork') return `<div class="muted ev-line fork-done" data-fork="${esc(m.forkId || '')}">${ic('git-branch', 'inl')} ${esc(T('The chat “{0}” finished', m.content))}</div>`;
     if (m.kind === 'spendcap') return `<div class="ev-line spend-line">${ic('alert', 'inl')} ${esc(T(m.content))}${m.detail ? ` <span class="muted notranslate">${esc(m.detail)}</span>` : ''}</div>`;
     if (m.kind === 'steer') return `<div class="steer-ev">${ic(m.steer === 'inject' ? 'plus' : 'compass', 'inl')}<b>${esc(T(m.steer === 'inject' ? 'Added context' : 'Steered'))}</b><span class="steer-text">${esc(m.content)}</span></div>`;
     if (m.kind === 'studio') {
@@ -2805,7 +2812,7 @@ function messageInner(s, m) {
 
 const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'listen_to_sound', ...VIDEO_TOOLS]);
 // (The video tools only read the chat's own attachments again: never asked about, like search_chats.)
-const CLIENT_TOOLS = new Set(['todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup', ...VIDEO_TOOLS]);
+const CLIENT_TOOLS = new Set(['start_session', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup', ...VIDEO_TOOLS]);
 const VIDEO_TOOL_SET = new Set(VIDEO_TOOLS); // the hidden video tools (public/plugins/videotools.js, runVideoTool)
 // (Updates download too: npm update, git pull, cargo update… A script that downloads, like an update.bat that runs
 // npm install, is caught by the server, which reads the script, and then asked about the same way.)
@@ -2850,11 +2857,130 @@ function nestedCallsHtml(list, running) {
   }).join('');
   return `<div class="sub-list nested-calls"><div class="nested-head">${esc(list.length === 1 ? T('1 tool call inside') : T('{0} tool calls inside', list.length))}</div>${rows}</div>`;
 }
+// ---- Chats a model starts (start_session, public/forks.js) and models running at the same time.
+// The started chat runs in this window like any chat (sendPromptTo); its card in the parent shows its state live.
+function forkSetup(s) {
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+  const setup = {
+    workspace: s.workspace, noFolder: !!s.noFolder, noProject: !!s.noProject,
+    environmentId: s.environmentId, environmentName: s.environmentName, environmentWs: s.environmentWs,
+    checkoutMode: s.checkoutMode, model: s.model ? { ...s.model } : s.model, mode: s.mode, think: s.think, permission: s.permission,
+    addedFolders: clone(s.addedFolders || []), envFolders: clone(s.envFolders || []), summary: s.summary || '', todos: clone(s.todos || []),
+    asked: clone(s.asked || []), keptRules: clone(s.keptRules || []), compactNotes: s.compactNotes ? clone(s.compactNotes) : undefined, notesFiles: s.notesFiles ? [...s.notesFiles] : undefined, mediaRatio: s.mediaRatio || undefined,
+  };
+  for (const k of Object.keys(setup)) if (setup[k] === undefined) delete setup[k];
+  return setup;
+}
+async function startSessionTool(s, tc, run, asst) {
+  const a = tc.args || {};
+  if (s.startedBy || s.subagent) return { ok: false, output: NO_CHAINS_TEXT };
+  const title = String(a.title || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const task = String(a.task || '').trim();
+  if (!title || !task) return { ok: false, output: 'Error: start_session needs a title and a task (the complete brief).' };
+  const fork = String(a.context || '') === 'fork';
+  const live = (s.forks || []).filter((id) => isRunning(id));
+  if (live.length >= MAX_FORKS) return { ok: false, output: `Not started: ${live.length} chats you started are still running (at most ${MAX_FORKS} at a time). Wait for one to finish, or do this here.` };
+  // The user's OK: a "Suggested task" card, unless the chat's permission is Turbo (the same rule as the other tools
+  // that act on their own; "Always allow start_session in this chat" from earlier counts too).
+  const ctx = approvalContext(s, tc);
+  if (!(ctx.preset === 'all' || (ctx.grants || []).includes('start_session') || ctx.rule?.decision === 'allow')) {
+    if (ctx.preset === 'dontask') return { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` };
+    const answer = await waitFor(s, tc, run, asst);
+    if (answer === 'here') { tc.choice = 'here'; return { ok: true, output: HERE_TEXT }; }
+    if (answer !== 'once') { tc.choice = 'dismissed'; return { ok: false, denied: true, output: DISMISSED_TEXT }; }
+  }
+  const child = makeSession({ ...forkSetup(s), mode: ['agent', 'goal', 'boost'].includes(s.mode) ? s.mode : 'agent', title, forkedFrom: fork ? s.id : undefined, startedBy: { id: s.id, title: shownTitle(s.title) } });
+  if (!child.forkedFrom) delete child.forkedFrom;
+  if (fork) {
+    const upTo = s.messages.lastIndexOf(asst); // the conversation up to this reply, without the call that starts it
+    child.messages = JSON.parse(JSON.stringify(s.messages.slice(0, upTo < 0 ? s.messages.length : upTo))).map((m) => { delete m.branch; delete m.streaming; delete m.checking; return m; });
+  } else child.summary = '';
+  state.loaded.set(child.id, child);
+  s.forks = [...(s.forks || []), child.id];
+  tc.forkId = child.id;
+  touch(s);
+  sendPromptTo(child, startBrief({ parentTitle: shownTitle(s.title), task, fork }));
+  ensureForkTicker();
+  return { ok: true, output: startedText(title, fork ? 'fork' : 'fresh') };
+}
+// What a started chat is doing: [state, text] for its card.
+function forkState(id) {
+  const c = state.loaded.get(id);
+  if (!c) return state.sessions.some((x) => x.id === id) ? ['done', T('Finished')] : ['gone', T('Not open in this window')]; // after a reload: its saved summary
+  const run = state.running.get(id);
+  if (run) {
+    const last = [...c.messages].reverse().find((m) => m.role === 'assistant');
+    const st = last ? liveStatus(c, last) : null;
+    if (run.pending.size) return ['wait', T('Waiting for your OK')];
+    return ['run', st ? `${T(st[0])} ${T(st[1] || '')}`.trim() : T('Working')];
+  }
+  const answer = [...c.messages].reverse().find((m) => m.role === 'assistant' && m.content)?.content || '';
+  const first = String(answer).replace(/[#*_`>]/g, '').split('\n').map((l) => l.trim()).find(Boolean) || '';
+  return ['done', first ? first.slice(0, 140) : T('Finished')];
+}
+function forkCardInner(id, fallbackTitle = '') {
+  const c = state.loaded.get(id) || state.sessions.find((x) => x.id === id); // open in this window, or its saved summary
+  const [st, text] = forkState(id);
+  const model = c ? (modelInfo(c.model)?.label || c.model?.name || '') : '';
+  return `<span class="fk-main"><b class="notranslate">${esc(c ? shownTitle(c.title) : fallbackTitle || T('Untitled'))}</b><span class="fk-status${st === 'done' ? ' notranslate' : ''}">${esc(text)}</span></span><span class="fk-model notranslate">${esc(model)}</span><span class="fk-dot ${st}"></span>${ic('chev', 'fk-chev')}`;
+}
+function sessionCard(s, tc, res, pending) {
+  const a = tc.args || {};
+  if (pending) {
+    const fork = String(a.context || '') === 'fork';
+    return `<div class="suggest-card" data-tc="${esc(tc.id)}"><div class="sg-head">${esc(T('Suggested task'))}<button class="sg-x" data-approve="deny" title="${esc(T('Dismiss'))}">${ic('x')}</button></div>
+      <div class="sg-title notranslate">${esc(String(a.title || ''))}</div><div class="sg-task notranslate">${esc(String(a.task || '').slice(0, 600))}</div>
+      <div class="sg-actions"><span class="sg-kind">${esc(T(fork ? 'Forks this chat' : 'Starts fresh'))}</span><span class="sg-grow"></span><button class="btn small" data-approve="here">${esc(T('Do it here'))}</button><button class="btn primary small" data-approve="once">${esc(T('Start session'))}</button></div></div>`;
+  }
+  if (tc.forkId) return `<div class="fork-card" data-fork="${esc(tc.forkId)}" data-fork-title="${esc(String(a.title || ''))}" role="button" tabindex="0" title="${esc(T('Open this chat'))}">${forkCardInner(tc.forkId, String(a.title || ''))}</div>`;
+  const said = tc.choice === 'here' ? T('You chose to do it here') : tc.choice === 'dismissed' ? T('Dismissed') : res?.ok === false ? T('Not started') : '';
+  return `<div class="sub-line fork-note">${ic('git-branch', 'inl')} <span class="t-name notranslate">${esc(String(a.title || ''))}</span>${said ? `<span class="t-status ${tc.choice === 'here' ? 'ok' : 'bad'}">${esc(said)}</span>` : ''}</div>`;
+}
+// The cards follow their chats while any of them runs.
+let forkTicker = 0;
+function ensureForkTicker() {
+  if (forkTicker) return;
+  forkTicker = setInterval(() => {
+    const cards = document.querySelectorAll('.fork-card[data-fork]');
+    for (const el of cards) { const html = forkCardInner(el.dataset.fork, el.dataset.forkTitle || ''); if (el.innerHTML !== html) el.innerHTML = html; }
+    if (!cards.length && ![...state.running.keys()].some((id) => state.loaded.get(id)?.startedBy)) { clearInterval(forkTicker); forkTicker = 0; }
+  }, 1500);
+}
+// Each step of a turn says what runs where, and gets the others in this project (lib/runningjobs.js).
+const othersRunning = new Map(); // chat id -> [entries]
+async function beatRunning(s, run, model) {
+  if (s.subagent) return;
+  const open = (s.todos || []).find((t) => t.status === 'in_progress')?.content;
+  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
+  const what = open || (run.tool ? `using ${run.tool.name}` : '') || (lastUser ? taskGoal([userWords(lastUser).replace(/^\[Started by the AI[^\]]*\]\s*/, '')]) : ''); // a started chat: its task, not the header of its brief
+  try {
+    const r = await api('/api/running', { method: 'POST', body: JSON.stringify({ id: s.id, title: shownTitle(s.title), workspace: s.noFolder ? '' : s.workspace || '', model: model?.label || model?.name || '', what, startedBy: s.startedBy?.title || '' }) });
+    othersRunning.set(s.id, Array.isArray(r?.others) ? r.others : []);
+  } catch { othersRunning.delete(s.id); }
+}
+function endRunning(s) {
+  if (s.subagent) return;
+  othersRunning.delete(s.id);
+  api('/api/running', { method: 'POST', body: JSON.stringify({ id: s.id, end: true }) }).catch(() => {});
+  // A chat a model started: its parent hears that it finished (shown, and read by its model at its next step).
+  if (s.startedBy?.id) {
+    const parent = state.loaded.get(s.startedBy.id);
+    const answer = [...s.messages].reverse().find((m) => m.role === 'assistant' && m.content)?.content || '';
+    if (parent) {
+      (parent.forksDone ||= []).push({ title: shownTitle(s.title), output: String(answer).slice(0, 3000) });
+      const ev = { id: uid(), role: 'event', kind: 'fork', content: shownTitle(s.title), forkId: s.id, ts: Date.now() };
+      parent.messages.push(ev);
+      if (state.current?.id === parent.id) appendMessageEl(parent, ev);
+      touch(parent);
+    }
+  }
+}
 function toolCard(s, tc) {
   const res = toolResult(s, tc);
   const run = state.running.get(s.id);
   const pending = run?.pending.get(tc.id);
   const a = tc.args || {};
+  if (tc.name === 'start_session') return sessionCard(s, tc, res, pending);
 
   if (tc.name === 'todo_write') {
     const todos = Array.isArray(a.todos) ? a.todos : [];
@@ -2903,7 +3029,7 @@ function toolCard(s, tc) {
     lsp: 'code', repo_map: 'layers', run_code: 'code', screen_capture: 'eye', computer: 'monitor', create_image: 'image', create_sound: 'music', create_video: 'film', create_3d: 'box', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
     roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', listen_to_sound: 'music', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
     search_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', search_chats: 'search', read_chat_notes: 'note',
-    inspect_frame: 'eye', scrub_clip: 'film', diff_frames: 'layers',
+    inspect_frame: 'eye', scrub_clip: 'film', diff_frames: 'layers', test_copy: 'layers',
   }[tc.name] || (tc.name.startsWith('rea_') ? 'cpu' : tc.name.startsWith('mcp_') || tc.name === 'manage_mcp' ? 'layers' : 'sliders');
   const iconHtml = ic(icon, 'inl');
 
@@ -2920,7 +3046,7 @@ function toolCard(s, tc) {
     const what = {
       write_file: 'write a file', edit_file: 'edit a file', multi_edit: 'apply multiple edits', apply_patch: 'apply a patch',
       run_command: 'run a command', manage_task: 'manage a background task', web_fetch: 'fetch a web page',
-      web_interact: 'interact with a web page', create_skill: 'create a skill',
+      web_interact: 'interact with a web page', create_skill: 'create a skill', test_copy: 'make a throwaway copy of the project for testing',
       read_file: 'read a file', list_dir: 'list a folder', search_files: 'search files',
       create_presentation: 'save a PowerPoint file', create_document: 'save a Word file', create_spreadsheet: 'save an Excel file', read_image_text: 'read an image file', detect_palette: 'read an image file', look_at_image: 'look at an image file',
     }[tc.name] || (tc.name.startsWith('rea_') ? `run REA's ${tc.name.slice(4)}`
@@ -2952,8 +3078,15 @@ function toolCard(s, tc) {
   return `<details class="tool"${live || (nestedHtml && !res) ? ' open' : ''}><summary>${iconHtml} <span class="t-name">${esc(tc.name)}</span><span class="t-arg">${esc(argPreview(tc))}</span>${status}</summary>
     ${shownDetail}${live}${nestedHtml}
     ${res?.shot && VIDEO_TOOL_SET.has(tc.name) ? `<img class="tool-shot" src="${esc(res.shot)}" alt="${esc(videoArgPreview(tc) || tc.name)}">` : ''}
-    ${res ? `<pre>${esc(res.content)}</pre>` : ''}</details>${appView}${presentedFilesHtml(res?.presentedFiles)}${mediaCardsHtml(res?.media)}`;
+    ${res ? `<pre>${esc(res.content)}</pre>` : ''}</details>${checksHtml(tc, res)}${appView}${presentedFilesHtml(res?.presentedFiles)}${mediaCardsHtml(res?.media)}`;
 }
+// "12 passing · 1 failing · 0 pending" under a test run (public/checks.js reads what the test runner printed).
+function checksHtml(tc, res) {
+  if (!res || !['run_command', 'manage_task', 'monitor'].includes(tc.name)) return '';
+  const c = testCounts(res.content);
+  return c ? checksBadges(c) : '';
+}
+const checksBadges = (c) => `<div class="checks-sum">${ic(c.failed ? 'alert' : 'circle-check', 'inl')}<span class="${c.passed ? 'ok' : ''}">${esc(T('{0} passing', c.passed))}</span><span class="sep">·</span><span class="${c.failed ? 'bad' : ''}">${esc(T('{0} failing', c.failed))}</span><span class="sep">·</span><span>${esc(T('{0} pending', c.pending))}</span></div>`;
 // present_files: the files the AI handed over, as cards under its tool block (open the folder they are in).
 // Pictures, sounds, videos and 3D models the media tools made (lib/media): a picture to open, a player in the app's
 // colours, or a model's four views that turn into the model itself, to drag around (modelview.js).
@@ -3607,6 +3740,7 @@ Object.assign(TOOL_DEFS, studioToolDefs(studioGuides), NOTE_TOOL_DEFS, Object.fr
 TOOL_DEFS.listen_to_sound = { description: LISTEN_TOOL_DEF.function.description, parameters: LISTEN_TOOL_DEF.function.parameters }; // the hidden hearing plugin
 Object.assign(TOOL_DEFS, VIDEO_TOOL_DEFS); // the hidden video tools: in the catalog only while the chat has a video (toolCatalog)
 const EXTRA_TOOL_NAMES = EXTRA_TOOL_DEFS.map((t) => t.name);
+TOOL_DEFS.start_session = { description: START_SESSION_DESCRIPTION, parameters: START_SESSION_PARAMS }; // public/forks.js
 const EXTRA_PLAN_NAMES = [...EXTRA_PLAN_TOOLS];
 async function loadStudioGuides() {
   try { studioGuides = await api('/api/studio/guides'); Object.assign(TOOL_DEFS, studioToolDefs(studioGuides)); } catch { /* the tools still work without the long descriptions */ }
@@ -3698,7 +3832,7 @@ function lightTurn(s, model) {
 }
 // Tools that only make sense in a working folder: a chat in No project is not offered them (the server refuses them
 // too: noFolderProblem in server.js).
-const NEEDS_FOLDER = new Set(['run_command', 'manage_task', 'package_app', 'apply_patch', 'create_artifact', 'batch_tools']);
+const NEEDS_FOLDER = new Set(['run_command', 'manage_task', 'package_app', 'apply_patch', 'create_artifact', 'batch_tools', 'test_copy']);
 // Every tool this chat's mode allows, loaded or not.
 function toolCatalog(s, model, skip, light, notes) {
   if (!hasCap(model, 'tools')) return [];
@@ -3715,6 +3849,7 @@ function toolCatalog(s, model, skip, light, notes) {
   if (chatVideos(s.messages).length) names.push('inspect_frame', 'diff_frames', ...(hasCap(model, 'vision') ? ['scrub_clip'] : []));
   if (chatSounds(s).length) names.push('listen_to_sound'); // the hidden hearing plugin: a sound in this chat to look closer at
   if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent) names.push('delegate_task'); // teamwork is always on
+  if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.startedBy) names.push('start_session'); // a separate chat at the same time (public/forks.js); none from a started chat
   if (s.team) names.push('send_message', 'task_board'); // a helper on a team, or the lead while the team exists
   // REA's tools in every agent mode; Plan mode gets the ones that only look (no programs run, no files written).
   if (s.mode !== 'chat') names.push(...(s.mode === 'plan' ? REA_NAMES.filter((n) => !REA_RISKY_SET.has(n)) : REA_NAMES));
@@ -3797,6 +3932,8 @@ const TOOL_HINTS = {
   create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', manage_mcp: 'add or connect MCP servers', user_browser: "the user's own signed-in browser (tabs, read, click, type)", run_e2e: 'end-to-end tests of a web app (plain-language specs)', lsp: 'errors, definitions, references, renames', repo_map: 'outline of an unfamiliar project: main files and what each defines', run_code: 'many steps in one go (JavaScript), workflows', screen_capture: 'see the screen (asks first)',
   github_prs: 'GitHub PRs (list, get, create, merge, auto-merge, review, inline comments, resolve)', github_issues: 'GitHub issues (list, get, create, update, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch PR checks/reviews with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
   manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts, add_dir',
+  test_copy: 'throwaway copy of the project to test risky things in, uncommitted changes included',
+  start_session: 'start a separate chat for an independent task, running at the same time as you',
   preview_list: 'list dev servers & launch.json configs', preview_start: 'start local dev server & open Browser tab', preview_stop: 'stop preview server', preview_logs: 'dev server stdout/stderr logs', preview_inspect: 'inspect DOM element & computed styles', preview_resize: 'emulate mobile/tablet/desktop viewport', preview_snapshot: 'accessibility tree of preview', preview_screenshot: 'screenshot of preview', preview_console_logs: 'browser console logs', preview_network: 'browser network requests', preview_click: 'click in preview', preview_fill: 'fill input in preview', preview_eval: 'run JS in preview',
   read_clipboard: 'read system clipboard', write_clipboard: 'copy to clipboard', list_windows: 'list open desktop windows', open_application: 'open an app by name (one already open comes to the front), a file or a URL', present_files: 'show clickable files in chat', push_notification: 'desktop notification', mcp_resources: 'list/read MCP server resources',
   cron_create: 'recurring session loop (/loop)', cron_list: 'list active session loops', cron_delete: 'stop a session loop', list_agents: 'list running helpers & background agents', enter_plan_mode: 'switch to read-only Plan mode', exit_plan_mode: 'submit plan & leave Plan mode',
@@ -3806,6 +3943,7 @@ const TOOL_GUIDE = {
   run_code: '- run_code runs JavaScript that calls the tools (await tools.read_file({ path }) …, MCP tools as await servers.<server>.<tool>(…)) for jobs with many similar steps or big data: renaming across many files, collecting facts from many files, filtering a large MCP result. Log only what you need to see; find_guide code-mode has the details.',
   repo_map: '- repo_map outlines a project you have not seen: its most-used files and what each defines, with line numbers. Use it first in a big unfamiliar folder (focus: words of the task), then read_file the parts it points to.',
   lsp: '- lsp asks a language server about the code: diagnostics after you change a file, definition and references before you rename or change a function (symbol: its name), rename_preview to see every place a rename touches.',
+  test_copy: '- test_copy makes a throwaway copy of the project (and a throwaway data folder) in your scratchpad: run anything that could break or delete things there, never in the user\'s project; the result says how.',
   manage_task: '- manage_task runs a program that keeps going (a loop, a watcher, a long job) in the background: action start with the command, then status to read its log, then kill to stop it. run_command waits for a program to finish.',
   apply_patch: '- apply_patch changes several files, or far-apart parts of one file, in one call; each hunk needs context lines copied exactly from the file.',
   multi_edit: '- multi_edit makes several old_string edits to one file in one call (all or nothing).',
@@ -4222,7 +4360,7 @@ function leanAgentPrompt(s, model, tools, win, proj, more) {
   if (has('write_file')) lines.push('- write_file makes NEW files. Put them where the user asked: for "a folder called my-app", write "my-app/index.html".');
   if (has('edit_file')) lines.push(EDIT_RULE_LEAN);
   if (has('edit_file', 'run_command')) lines.push(TEST_RULE_LEAN);
-  if (has('write_file', 'create_image', 'run_command')) lines.push(SWITCH_RULE_LEAN, ...(scratchOf(s) ? [SCRATCH_RULE_LEAN] : []), ...(notesHere(s, tools) ? [NOTES_RULE_LEAN] : [])); // a different way when one keeps failing; drafts in the scratchpad; the chat's notes
+  if (has('write_file', 'create_image', 'run_command')) lines.push(SWITCH_RULE_LEAN, ...(scratchOf(s) ? [scratchRule(scratchOf(s), true)] : []), ...(notesHere(s, tools) ? [NOTES_RULE_LEAN] : [])); // a different way when one keeps failing; drafts in the scratchpad; the chat's notes
   if (has('run_command')) lines.push(`- run_command runs programs, builds and tests (${win ? 'PowerShell' : 'bash'}) and waits for them to finish. A server keeps running in the background and you get its address${has('web_fetch') ? ': open it with web_fetch' : ''}.`);
   lines.push(...loadedGuidance(tools));
   if (has('todo_write')) lines.push('- For a job with several steps, keep a short task list with todo_write.');
@@ -4232,7 +4370,7 @@ function leanAgentPrompt(s, model, tools, win, proj, more) {
   if (has('ask_user')) lines.push('- Ask with ask_user only for a decision only the user can make; otherwise keep going until the job is done.');
   if (has('submit_plan')) lines.push('- When you understand the task, call submit_plan once with a numbered plan.');
   lines.push(downloadRule(s, true));
-  if (has('run_command', 'write_file')) lines.push('- Check your work: run it and fix what breaks. Never say it works, or that a file exists, unless a tool result shows it.');
+  if (has('run_command', 'write_file')) lines.push('- Check your work: run it and fix what breaks. Never say it works, or that a file exists, unless a tool result shows it.', LIVE_CHECK_RULE_LEAN);
   if (previewOf(s) && has('web_fetch', 'web_interact')) lines.push(previewRule(previewOf(s), true));
   if (has('edit_file', 'write_file')) lines.push(OPTIMIZE_RULE_LEAN, BUGFIX_RULE_LEAN);
   else if (has('submit_plan')) lines.push(`- ${BUGFIX_RULE_PLAN}`);
@@ -4394,7 +4532,8 @@ How to work:
 - Look before you leap: list_dir / read_file / search_files before changing files.${has('edit_file') ? `\n${EDIT_RULE}\n${TEST_RULE}` : ''}
 - For multi-step jobs, keep a task list with todo_write and update it as you go.${loadedGuidance(tools).map((g) => `\n${g}`).join('')}${has('find_tool') && later.length ? `\n- Only the everyday tools are loaded. Call any of these by name, or search with find_tool, and it loads for the rest of the chat: ${catalogLine(later)}.` : ''}${guides.length ? `\n${guideLine(more)}` : ''}
 ${downloadRule(s, false)}
-- After changing code, check your work: run the build, tests or the script when the project has them, and fix what breaks. For an app with its own server code, start it with run_command (it moves to the background once it is up and tells you its address), then open the address with web_fetch and check the page or API really shows what you built. Never say it works without running it.${previewOf(s) ? `\n${previewRule(previewOf(s))}` : ''}
+- After changing code, check your work: run the build, tests or the script when the project has them, and fix what breaks. Never say it works without running it.
+${LIVE_CHECK_RULE}${previewOf(s) ? `\n${previewRule(previewOf(s))}` : ''}
 - If you need a decision only the user can make, use ask_user. Otherwise keep going until the job is done.
 
 ${CRAFT}`);
@@ -4437,7 +4576,7 @@ ${CRAFT}`);
   for (const x of mcpServersOf(s)) if (x.builtIn && x.instructions && (x.toolDefs || []).some((d) => tools.some((t) => t.function.name === d.name))) p.push(x.instructions);
   if (!lean || toneNote(userWords(lastUser))) p.push(TONE_GUIDE);
   if (!lean) p.push(LANGUAGE_RULE, UNDERSTAND_RULE, HONESTY_RULE, FOCUS_RULE, NAMES_RULE, FACTS_RULE);
-  if (!lean && tools.some((t) => ['write_file', 'edit_file', 'create_image', 'run_command'].includes(t.function.name))) p.push(SWITCH_RULE, ...(scratchOf(s) ? [SCRATCH_RULE] : []), ...(notesHere(s, tools) ? [NOTES_RULE] : []));
+  if (!lean && tools.some((t) => ['write_file', 'edit_file', 'create_image', 'run_command'].includes(t.function.name))) p.push(SWITCH_RULE, ...(scratchOf(s) ? [scratchRule(scratchOf(s))] : []), ...(notesHere(s, tools) ? [NOTES_RULE] : []), COPY_RULE);
   if (tools.some((t) => MEDIA_SHAPE_TOOLS.has(t.function.name)) && (ratioInfo(s.mediaRatio) || !lean)) p.push(ratioPromptLine(s.mediaRatio)); // the picture and video shape (public/mediaratio.js)
   if (!s.subagent && aiLanguageLine(uiLang())) p.push(aiLanguageLine(uiLang())); // Settings → Language: replies follow the user, this one when unclear
   if (heard?.joking) p.push(...hiddenRules({ joking: true, jokeTurn: !!heard.turn })); // only on a message tagged /j (public/plugins/index.js)
@@ -4857,7 +4996,17 @@ function buildMessages(s, model, sys) {
   // Working memory pinned last: the task, what this turn did, what is still open (public/steer.js).
   const pin = turnAnchor(s, msgs);
   if (pin && out.at(-1)?.role === 'tool') out[out.length - 1] = { ...out.at(-1), content: `${out.at(-1).content}\n\n${pin}` };
+  // Other models running in this project right now (public/forks.js othersNote), last, so the prompt before it stays
+  // the same for the provider's cache.
+  const others = !s.subagent && !s.noFolder ? othersNote(othersRunning.get(s.id)) : '';
+  if (others) out[out.length - 1] = withNote(out.at(-1), others);
   return out;
+}
+// A message with a note added at its end (text, or a list of parts).
+function withNote(msg, note) {
+  if (!msg) return msg;
+  if (Array.isArray(msg.content)) return { ...msg, content: [...msg.content, { type: 'text', text: note }] };
+  return { ...msg, content: `${msg.content || ''}\n\n${note}` };
 }
 
 // Which tool results the model sees in full: the latest few (4 for a local model, 10 for a cloud one) and any
@@ -5237,6 +5386,7 @@ async function runTurn(s) {
   }
   state.running.set(s.id, run);
   turnUsed.set(s, new Set());
+  beatRunning(s, run, model); // on the running list from the start (the steps keep it fresh): lib/runningjobs.js
   if (!s.subagent) {
     s.turnState = 'running'; // saved with the chat: one the app closed on mid-turn says so when opened again (openSession)
     const waiting = state.injected?.get(s.id); // /inject while nothing ran: read at this turn's first step
@@ -5293,6 +5443,8 @@ async function runTurn(s) {
       if (leadMail) harnessNudge(s, leadMail);
       if (run.steer?.length && !s.subagent) deliverSteer(s, run.steer.splice(0, run.steer.length)); // /steer, /inject, Ctrl+Enter while it worked
       if (s.bgDone?.length) { harnessNudge(s, s.bgDone.map((b) => `[Background helper ${b.name} ${b.ok ? 'finished' : 'failed'}. Its report:\n${b.output}]`).join('\n\n')); s.bgDone = []; }
+      if (s.forksDone?.length && step > 0) { harnessNudge(s, s.forksDone.map((f) => `[The chat “${f.title}” that you started finished. Its last answer:\n${f.output}]`).join('\n\n')); s.forksDone = []; }
+      await beatRunning(s, run, model); // what runs where (lib/runningjobs.js): the others in this project go in the request
       if (!s.subagent && state.modNotes?.length) { harnessNudge(s, state.modNotes.join('\n\n')); state.modNotes = []; }
       // Channels: what MCP servers set up with "channel": true pushed for this folder's chats since the last step.
       if (!s.subagent && mcpServersOf(s).some((x) => x.channel)) { try { const ch = await api(`/api/mcp/channel?workspace=${encodeURIComponent(s.workspace || '')}`); if (ch.notes?.length) harnessNudge(s, ch.notes.join('\n\n')); } catch { /* none */ } }
@@ -5594,6 +5746,7 @@ async function runTurn(s) {
       if (run.snapTurn && s.workspace) { const turn = run.snapTurn; api('/api/snapshots/turn', { method: 'POST', body: JSON.stringify({ sessionId: s.id, ws: s.workspace, turn, phase: 'end' }) }).then(() => noteDeliverables(s, turn)).catch(() => {}); }
     }
     state.running.delete(s.id);
+    endRunning(s); // off the running list; a started chat tells its parent
     if (!s.subagent && computerTouched) api('/api/computer/release', { method: 'POST', body: JSON.stringify({ sessionId: s.id }) }).catch(() => {}); // the bar goes, Comedy Harness comes back
     touch(s, true);
     if (state.current?.id === s.id) renderMessages();
@@ -5978,6 +6131,7 @@ async function executeToolInner(s, tc, run, asst) {
     const n = stopSessionLoop(String(a.id || ''), s.id);
     return { ok: true, output: n ? `Stopped ${n} loop(s).` : `No active loop matching "${a.id}".` };
   }
+  if (tc.name === 'start_session') return startSessionTool(s, tc, run, asst);
   if (tc.name === 'list_agents') {
     const helpers = (s.subagents || []).map((h) => `- helper "${h.name || h.id}" [${h.status || 'running'}]${h.branch ? ` (branch ${h.branch})` : ''}: ${String(h.task || '').slice(0, 100)}`);
     let bg = [];
@@ -7348,7 +7502,7 @@ async function contextReport(s) {
     ...rows.map(([label, n]) => `| ${label} | ${fmt(n)} | ${pct(n)} |`),
     `| **${T('Free')}** | **${fmt(free)}** | **${pct(free)}** |`,
     '',
-    T('{0} until auto-compact. Estimates (about 3 characters per token); the provider counts exactly. Older tool results are shortened to one-line notes, and compaction folds the oldest messages into the summary.', tokensShort(untilCompact(used, limit))),
+    T('{0} until auto-compact. Estimates (about 3 characters per token); the provider counts exactly. Older tool results are shortened to one-line notes, and compaction folds the oldest messages into the summary.', tokensShort(untilCompact(used, compactLimit(model)))),
   ].join('\n');
 }
 // /btw: a side question about this chat, answered by its model from what was said, in a window. It is not added to
@@ -8217,7 +8371,7 @@ async function compact(s, focus = '') {
 // Returns true when it folded something (build the request again).
 async function autoCompact(s, model, run, messages, tools, { force = false, logEntry = null } = {}) {
   if (s.automation && !force) return false;
-  const limit = contextLimit(model);
+  const limit = compactLimit(model); // the model's window, or 500k for an API model (compacts at 400k)
   const need = requestNeed(model, messages, tools.length ? wireTools(tools, model) : []); // messages, tools on the wire, room for the reply (the countdown makes the same sum)
   if (!force && need <= limit * COMPACT_AT) return false;
   const vis = s.messages.filter((m) => !m.hidden && m.role !== 'event' && !(m.role === 'assistant' && m.streaming));
@@ -8296,7 +8450,7 @@ async function precomputeCompaction(s) {
   if (earlier.filter((m) => m.role === 'user').length < 2) return;
   const budget = resultBudget(model, contextLimit(model));
   const used = vis.reduce((n, m) => n + estimateTokens(m.role === 'user' ? attachmentText(m, model) : m.role === 'tool' ? String(m.content || '').slice(0, budget) : `${m.content || ''}${JSON.stringify(m.toolCalls || [])}`), 4000);
-  if (used < contextLimit(model) * 0.6) return;
+  if (used < compactLimit(model) * 0.6) return;
   const ids = earlier.map((m) => m.id);
   if (s.precompact && s.precompact.ids.length === ids.length && s.precompact.ids.at(-1) === ids.at(-1)) return; // done already
   precomputing.add(s.id);
@@ -11028,6 +11182,8 @@ function addProjectPath(s, current) {
 function addReport(s, current) {
   if (!current) return;
   const facts = turnReportFacts(s);
+  const copies = missingCopies(current.content, facts); // "A copy of the old file is at …" (lib/oldcopies.js), always
+  if (copies.length) { current.content = `${String(current.content || '').trimEnd()}\n\n${copies.join('\n')}`; scheduleUpdate(s, current); touch(s); }
   const text = String(current.content || '');
   if (!hasReport(text)) {
     const rep = reportText(facts);
@@ -11056,6 +11212,15 @@ function renamesFor(c) {
   else if (c.name === 'apply_patch') for (const l of String(a.patch || '').split('\n')) { if (/^-(?!--)/.test(l)) before += `${l.slice(1)}\n`; else if (/^\+(?!\+\+)/.test(l)) after += `${l.slice(1)}\n`; }
   return renamesIn(before, after).map((r) => ({ ...r, file: a.path || '' }));
 }
+// A page in the chat's folder at its preview address (Comedy Harness serves the folder: public/preview.js), or ''.
+function pageAddress(s, file) {
+  const base = previewOf(s); if (!base) return '';
+  const ws = String(s.workspace || '').replace(/\\/g, '/').replace(/\/+$/, '');
+  let rel = String(file || '').replace(/\\/g, '/');
+  if (ws && rel.toLowerCase().startsWith(`${ws.toLowerCase()}/`)) rel = rel.slice(ws.length + 1);
+  if (/^[A-Za-z]:\//.test(rel) || rel.startsWith('/') || rel.split('/').includes('..')) return ''; // not in the folder
+  return `${base}${rel.replace(/^\.\//, '').split('/').map(encodeURIComponent).join('/')}`;
+}
 async function steerCheck(s, run, current, tools) {
   const calls = turnCalls(s);
   const last = calls.at(-1);
@@ -11068,12 +11233,22 @@ async function steerCheck(s, run, current, tools) {
   }
   // Changed code is checked before the turn ends: leftovers of a rename, then a run of the project's check.
   const writes = calls.filter((c) => ['write_file', 'edit_file', 'multi_edit', 'apply_patch'].includes(c.name) && !resultFailed(c.content, c.ok));
-  if (!writes.length || (run.verifyNudges || 0) >= 2) return null;
+  if (!writes.length) return null;
   const lastWrite = calls.lastIndexOf(writes.at(-1));
-  if (run.checkedAt !== undefined && lastWrite <= run.checkedAt) return null; // nothing new since the last check
+  const files = [...new Set(writes.map((c) => c.args.path).filter(Boolean))];
+  // Web files changed and nothing looked at them since (public/steer.js LIVE_CHECK_RULE): one nudge a turn to open
+  // the page, after the run check has had its say.
+  const look = () => {
+    const ui = files.filter((f) => UI_FILE.test(f));
+    if (!ui.length || run.lookNudged || calls.slice(lastWrite + 1).some((c) => LOOK_TOOLS.has(c.name))) return null;
+    run.lookNudged = true; run.nudges++;
+    const page = ui.find((f) => /\.html?$/i.test(f));
+    return NUDGE.look(ui, page && !s.noFolder ? pageAddress(s, page) : '');
+  };
+  if ((run.verifyNudges || 0) >= 2) return look();
+  if (run.checkedAt !== undefined && lastWrite <= run.checkedAt) return look(); // nothing new since the last check
   run.checkedAt = lastWrite;
   const ranAfter = calls.slice(lastWrite + 1).filter((c) => c.name === 'run_command' || c.name === 'manage_task');
-  const files = [...new Set(writes.map((c) => c.args.path).filter(Boolean))];
   const renames = writes.flatMap(renamesFor);
   let r = null;
   try { r = await api('/api/work/check', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, files, renames }), signal: run.ac.signal }); } catch { return null; }
@@ -11081,7 +11256,7 @@ async function steerCheck(s, run, current, tools) {
   if (r?.verify && !ranAfter.length) { run.verifyNudges = (run.verifyNudges || 0) + 1; run.nudges++; return NUDGE.verify(files.length ? files : ['files'], r.verify); }
   // Slow spots (lib/perflint.js): one nudge a turn, with the lines and what to do instead.
   if (r?.slow?.length && !run.perfNudged) { run.perfNudged = true; run.nudges++; return NUDGE.slow(r.slow); }
-  return null;
+  return look();
 }
 // What the user sent while the AI worked (/steer, /inject, Ctrl+Enter): shown in the chat where it was read, and read
 // by the model as a harness note in the tool flow (so the turn, its report and its checks stay one turn).
@@ -12391,6 +12566,8 @@ function bindEvents() {
     const copyCode = e.target.closest('.copy-code');
     if (copyCode) { navigator.clipboard.writeText(copyCode.closest('.code-wrap').querySelector('code').textContent); copyCode.textContent = 'Copied!'; setTimeout(() => { copyCode.textContent = 'Copy'; }, 1200); return; }
     const run = s && state.running.get(s.id);
+    const fk = e.target.closest('[data-fork]');
+    if (fk && fk.dataset.fork && (state.loaded.has(fk.dataset.fork) || state.sessions.some((x) => x.id === fk.dataset.fork))) { openSession(fk.dataset.fork); return; }
     const approve = e.target.closest('[data-approve]');
     if (approve && run) { const tcId = approve.closest('[data-tc]').dataset.tc; run.pending.get(tcId)?.(approve.dataset.approve); return; }
     const ans = e.target.closest('[data-answer]');

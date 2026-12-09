@@ -3141,3 +3141,30 @@
 3211	ce format de son n’a pas pu être décodé ici
 3212	il n’y a aucun son dedans
 3213	la vidéo n’a pas de piste son lisible
+3214	Cette page ne s’est pas ouverte
+3215	Le certificat de sécurité du site ne correspondait pas. Votre réseau bloque peut-être ce site.
+3216	L’adresse est introuvable. Vérifiez l’orthographe.
+3217	Ce PC est hors ligne.
+3218	Rien n’a répondu à cette adresse. Si elle est sur ce PC, démarrez d’abord son serveur.
+3219	Le site a mis trop de temps à répondre.
+3220	Un problème est survenu pendant le chargement.
+3221	faire une copie jetable du projet pour les tests
+3222	Compacter les chats avec les modèles d’API à 400k jetons
+3223	Les longs chats résument leurs plus anciens messages à 400k jetons au lieu de 80 % de la fenêtre du modèle, si bien que chaque message envoie moins. Les modèles locaux gardent leur propre fenêtre.
+3224	Désactivé : un chat avec un modèle de 1M de jetons grandit jusqu’à environ 800k jetons avant d’être compacté, et chaque message renvoie tout. Votre facture d’API peut être bien plus élevée.
+3225	Tâche suggérée
+3226	Crée une branche de ce chat
+3227	Repart de zéro
+3228	Le faire ici
+3229	Démarrer la session
+3230	Ouvrir ce chat
+3231	Vous avez choisi de le faire ici
+3232	Ignorée
+3233	Non démarré
+3234	Pas ouvert dans cette fenêtre
+3235	En attente de votre accord
+3236	Terminé
+3237	Le chat « {0} » est terminé
+3238	{0} réussies
+3239	{0} en échec
+3240	{0} en attente

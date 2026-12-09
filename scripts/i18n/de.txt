@@ -3141,3 +3141,30 @@
 3211	dieses Tonformat konnte hier nicht dekodiert werden
 3212	es ist kein Ton darin
 3213	das Video hat keine lesbare Tonspur
+3214	Diese Seite wurde nicht geöffnet
+3215	Das Sicherheitszertifikat der Website passte nicht. Dein Netzwerk blockiert diese Website womöglich.
+3216	Die Adresse wurde nicht gefunden. Prüfe die Schreibweise.
+3217	Dieser PC ist offline.
+3218	Unter dieser Adresse hat nichts geantwortet. Wenn sie auf diesem PC liegt, starte zuerst ihren Server.
+3219	Die Website hat zu lange gebraucht, um zu antworten.
+3220	Beim Laden ist etwas schiefgelaufen.
+3221	eine Wegwerfkopie des Projekts zum Testen anlegen
+3222	Chats mit API-Modellen bei 400k Tokens komprimieren
+3223	Lange Chats fassen ihre ältesten Nachrichten bei 400k Tokens zusammen statt bei 80 % des Modellfensters, sodass jede Nachricht weniger sendet. Lokale Modelle behalten ihr eigenes Fenster.
+3224	Aus: Ein Chat mit einem Modell mit 1M Tokens wächst auf etwa 800k Tokens, bevor er komprimiert wird, und jede Nachricht sendet alles erneut. Deine API-Rechnung kann viel höher ausfallen.
+3225	Vorgeschlagene Aufgabe
+3226	Verzweigt diesen Chat
+3227	Startet neu
+3228	Hier erledigen
+3229	Sitzung starten
+3230	Diesen Chat öffnen
+3231	Du wolltest es hier erledigen
+3232	Verworfen
+3233	Nicht gestartet
+3234	In diesem Fenster nicht geöffnet
+3235	Wartet auf dein OK
+3236	Fertig
+3237	Der Chat „{0}“ ist fertig
+3238	{0} bestanden
+3239	{0} fehlgeschlagen
+3240	{0} ausstehend

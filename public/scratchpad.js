@@ -6,6 +6,13 @@
 // Prompt lines (short: small local models pay for every word).
 export const SCRATCH_RULE = 'Scratchpad: put drafts, test renders and temporary scripts in scratchpad/ (a private folder for this chat, e.g. scratchpad/draft.png), never in the user\'s folders. Only the finished file goes to the user.';
 export const SCRATCH_RULE_LEAN = '- Drafts, test renders and temporary scripts go in scratchpad/ (private to this chat), not in the user\'s folders; only the finished file goes to the user.';
+// With the folder's full path (2026-12-09, like Claude Code's own scratchpad rule): models used to tell the user
+// "scratchpad/test.png", which nobody can find, and wrote temporary files into the system's temp folder. The full path
+// also lets a script the model writes refer to the folder (only tool arguments are mapped). Risky tests go in a
+// throwaway copy of the project (test_copy, lib/testcopy.js).
+export const scratchRule = (dir, lean = false) => (!dir ? (lean ? SCRATCH_RULE_LEAN : SCRATCH_RULE) : lean
+  ? `${SCRATCH_RULE_LEAN} Its full path is ${dir}: give the full path when you tell the user about a file there. Test anything risky in a throwaway copy (test_copy), not in the user's project.`
+  : `${SCRATCH_RULE} Its full path is ${dir}: use it instead of the system's temp folder, and when you tell the user about a file in it, write its full path (they cannot find "scratchpad/…"). To try something that could break or delete things (a migration, a reset, deleting data, a test that writes files), make a throwaway copy of the project with test_copy and try it there.`);
 // The folders are lib/workfolders.js's WORK_FOLDERS (and its AGENTS.md says the same to any other AI working there).
 export const outputLine = (root) => `Comedy Harness folder (${root}): every finished file that has no project folder goes in one of its folders: Projects\\<name> (an app, game or site, all its files in it), Images, Spritesheets (sprite sheets, tile sets), Sounds, Videos, Documents (Office, PDF, text) or 3D. Drafts go in scratchpad/. Never make other folders there or leave files loose in it.`;
 

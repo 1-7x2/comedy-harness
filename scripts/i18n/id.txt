@@ -3138,3 +3138,30 @@
 3211	format suara ini tidak bisa didekode di sini
 3212	tidak ada suara di dalamnya
 3213	video ini tidak punya trek suara yang bisa dibaca
+3214	Halaman ini tidak terbuka
+3215	Sertifikat keamanan situs tidak cocok. Jaringanmu mungkin memblokir situs ini.
+3216	Alamat tidak ditemukan. Periksa ejaannya.
+3217	PC ini sedang offline.
+3218	Tidak ada yang menjawab di alamat ini. Kalau ada di PC ini, jalankan servernya dulu.
+3219	Situs terlalu lama menjawab.
+3220	Ada yang salah saat memuatnya.
+3221	membuat salinan sementara proyek untuk pengujian
+3222	Ringkas chat dengan model API di 400k token
+3223	Chat panjang meringkas pesan terlamanya di 400k token, bukan di 80% jendela model, jadi tiap pesan mengirim lebih sedikit. Model lokal tetap memakai jendelanya sendiri.
+3224	Mati: chat dengan model 1M token tumbuh sampai sekitar 800k token sebelum diringkas, dan setiap pesan mengirim semuanya lagi. Tagihan API-mu bisa jauh lebih mahal.
+3225	Tugas yang disarankan
+3226	Mencabangkan chat ini
+3227	Mulai dari awal
+3228	Kerjakan di sini
+3229	Mulai sesi
+3230	Buka chat ini
+3231	Kamu memilih mengerjakannya di sini
+3232	Diabaikan
+3233	Belum dimulai
+3234	Tidak terbuka di jendela ini
+3235	Menunggu OK darimu
+3236	Selesai
+3237	Chat “{0}” selesai
+3238	{0} lulus
+3239	{0} gagal
+3240	{0} tertunda
