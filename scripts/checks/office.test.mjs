@@ -306,3 +306,152 @@ test('Word ships 10 document styles across types with localized labels in all 10
     }
   }
 });
+
+test('PowerPoint tags do not overlap KPI numbers, and all dark themes use consistent white ink', () => {
+  // 1. Every dark theme matches comedy_noir white-on-accent polarity across ramps, SWOT, columns, before/after, and gantt.
+  for (const [id, t] of Object.entries(THEMES)) {
+    assert.equal(t.onPrimary, 'FFFFFF', `${id} uses white onPrimary`);
+    const out = buildPptx({
+      title: `Consistency ${id}`,
+      theme: id,
+      slides: [
+        { layout: 'cycle', title: 'Cycle', stages: [{ title: 'A', desc: 'a' }, { title: 'B', desc: 'b' }, { title: 'C', desc: 'c' }, { title: 'D', desc: 'd' }, { title: 'E', desc: 'e' }] },
+        { layout: 'swot', title: 'SWOT', swot: { strengths: ['S1'], weaknesses: ['W1'], opportunities: ['O1'], threats: ['T1'] } },
+        { layout: 'two_column', title: 'Compare', left_title: 'Left', left_bullets: ['L1'], right_title: 'Right', right_bullets: ['R1'] },
+        { layout: 'before_after', title: 'Change', before: { title: 'Before', points: ['B1'] }, after: { title: 'After', points: ['A1'] } },
+        { layout: 'gantt', title: 'Plan', periods: ['Jan', 'Feb', 'Mar'], tasks: [{ name: 'T1', start: 'Jan', end: 'Feb', owner: 'Core' }, { name: 'T2', start: 'Feb', end: 'Mar', owner: 'Infra' }] },
+        { layout: 'steps', title: 'Steps', steps: [{ title: 'One' }, { title: 'Two' }, { title: 'Three' }, { title: 'Four' }, { title: 'Five' }] },
+      ],
+    });
+    const dir = unpack(out.buffer);
+    for (let i = 2; i <= 7; i++) {
+      const xml = read(dir, `ppt/slides/slide${i}.xml`);
+      assert.doesNotMatch(xml, /<a:rPr[^>]*><a:solidFill><a:srgbClr val="1A1A1A"/, `${id} slide ${i}: no black ink mixed into dark-theme fills`);
+    }
+  }
+
+  // 2. Dashboard KPI values never overlap their trend chips, and stats trend chips stay visible.
+  const dash = buildPptx({
+    title: 'Dashboard Overlap Check',
+    theme: 'midnight',
+    slides: [
+      {
+        layout: 'dashboard',
+        title: 'KPIs',
+        stats: [
+          { value: '$14.8M', label: 'ARR', trend: '+42%' },
+          { value: '124%', label: 'NRR', trend: '+8%' },
+          { value: '99.98%', label: 'Uptime', trend: '+0.03%' },
+          { value: '31 ms', label: 'Latency', trend: '-43%' },
+        ],
+        chart: { type: 'column', categories: ['Q1', 'Q2'], series: [{ name: 'ARR', values: [5, 8] }] },
+        insights: ['First insight'],
+      },
+      {
+        layout: 'stats',
+        variant: 'accent',
+        title: 'Stats With Trends',
+        stats: [
+          { value: '$14.8M', label: 'ARR', desc: 'Net new enterprise expansion', trend: '+42% YoY' },
+          { value: '99.98%', label: 'Uptime', desc: 'Across all 18 edge PoPs', trend: '+0.03%' },
+          { value: '31 ms', label: 'Latency', desc: 'Median global API response', trend: '-43%' },
+          { value: '124%', label: 'NRR', desc: 'Dollar retention rate', trend: '+8 pts' },
+        ],
+        bullets: ['Bottom note'],
+      },
+    ],
+  });
+  const dir = unpack(dash.buffer);
+  const dashXml = read(dir, 'ppt/slides/slide2.xml');
+  const shapes = [...dashXml.matchAll(/<p:sp>([\s\S]*?)<\/p:sp>/g)].map((m) => {
+    const off = m[1].match(/<a:off x="(\d+)" y="(\d+)"\/>/);
+    const ext = m[1].match(/<a:ext cx="(\d+)" cy="(\d+)"\/>/);
+    const texts = [...m[1].matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((t) => t[1]).join('');
+    return { x: Number(off?.[1] || 0), y: Number(off?.[2] || 0), w: Number(ext?.[1] || 0), h: Number(ext?.[2] || 0), text: texts, raw: m[1] };
+  });
+  for (const [val, trend] of [['$14.8M', '▲ 42%'], ['124%', '▲ 8%'], ['99.98%', '▲ 0.03%'], ['31 ms', '▼ 43%']]) {
+    const vBox = shapes.find((s) => s.text === val);
+    const tBox = shapes.find((s) => s.text === trend);
+    assert.ok(vBox && tBox, `found KPI "${val}" and trend "${trend}"`);
+    assert.ok(vBox.x + vBox.w <= tBox.x, `KPI "${val}" box (${vBox.x + vBox.w}) does not overlap trend "${trend}" (${tBox.x})`);
+  }
+
+  const statsXml = read(dir, 'ppt/slides/slide3.xml');
+  for (const trend of ['▲ 42% YoY', '▲ 0.03%', '▼ 43%', '▲ 8 pts']) {
+    assert.ok(statsXml.includes(trend), `stats slide renders trend chip "${trend}"`);
+  }
+  const statShapes = [...statsXml.matchAll(/<p:sp>([\s\S]*?)<\/p:sp>/g)].map((m) => {
+    const off = m[1].match(/<a:off x="(\d+)" y="(\d+)"\/>/);
+    const sz = m[1].match(/sz="(\d+)"/);
+    const text = [...m[1].matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((t) => t[1]).join('');
+    return { y: Number(off?.[2] || 0), pt: Number(sz?.[1] || 0) / 100, text };
+  });
+  const valSizes = new Set(['$14.8M', '99.98%', '31 ms', '124%'].map((v) => statShapes.find((s) => s.text === v)?.pt));
+  const valYs = new Set(['$14.8M', '99.98%', '31 ms', '124%'].map((v) => statShapes.find((s) => s.text === v)?.y));
+  const labSizes = new Set(['ARR', 'Uptime', 'Latency', 'NRR'].map((v) => statShapes.find((s) => s.text === v)?.pt));
+  assert.equal(valSizes.size, 1, 'all sibling stats numbers use one uniform font size');
+  assert.equal(valYs.size, 1, 'all sibling stats numbers align on the same horizontal row');
+  assert.equal(labSizes.size, 1, 'all sibling stats labels use one uniform font size');
+
+  const gridDeck = buildPptx({
+    title: 'Stats Grid Check',
+    theme: 'comedy_noir',
+    slides: [{
+      layout: 'stats',
+      title: 'Six Metrics',
+      stats: [
+        { value: '1.2B', label: 'Events', desc: 'Zero data loss', trend: '+65%' },
+        { value: '18', label: 'PoPs', desc: 'Four continents', trend: '+6 new' },
+        { value: '4.2s', label: 'DB Fork', desc: 'Copy-on-write time', trend: '-78%' },
+        { value: '94%', label: 'Cache Hit', desc: 'Shared base pages', trend: '+5%' },
+        { value: '14,400', label: 'Signups', desc: 'Organic growth', trend: '+29%' },
+        { value: '4.92', label: 'CSAT', desc: 'Across 840 tickets', trend: '+0.14' },
+      ],
+    }],
+  });
+  const gridXml = read(unpack(gridDeck.buffer), 'ppt/slides/slide2.xml');
+  for (const text of ['Zero data loss', 'Across 840 tickets', '▲ 65%', '▲ 29%']) {
+    assert.ok(gridXml.includes(text), `2x3 stats grid keeps both description and trend ("${text}")`);
+  }
+
+  // 3. Bullet card layouts (two_column, comparison, pros_cons, before_after) keep generous bottom padding and uniform sibling font size.
+  const wrapped = [
+    'Runs inside your existing VPC and IAM perimeter with strict audit logging',
+    'Full control over upgrade cadence and maintenance windows across regions',
+    'Custom hardware profiles for GPU-heavy workloads and dedicated storage',
+    'Requires dedicated platform engineering support for routine patching',
+  ];
+  const cardsDeck = buildPptx({
+    title: 'Card Padding Check',
+    theme: 'comedy_noir',
+    slides: [
+      { layout: 'two_column', title: 'Two Col', left_title: 'Left', left_bullets: wrapped, right_title: 'Right', right_bullets: wrapped },
+      { layout: 'comparison', title: 'VS', columns: [{ title: 'Legacy', points: wrapped }, { title: 'Modern', points: wrapped.slice(0, 3), highlight: true }] },
+      { layout: 'comparison', variant: 'pros_cons', title: 'Pros Cons', pros: wrapped, cons: wrapped },
+      { layout: 'before_after', title: 'Transform', before: { title: 'Before', points: wrapped }, after: { title: 'After', points: wrapped } },
+    ],
+  });
+  const cDir = unpack(cardsDeck.buffer);
+  for (let i = 2; i <= 5; i++) {
+    const xml = read(cDir, `ppt/slides/slide${i}.xml`);
+    const sps = xml.split('<p:sp>').slice(1).map((s) => s.split('</p:sp>')[0]);
+    const cardBoxes = sps.filter((s) => s.includes('prst="roundRect"') && !s.includes('<a:buChar')).map((s) => {
+      const off = s.match(/<a:off x="(\d+)" y="(\d+)"\/>/);
+      const ext = s.match(/<a:ext cx="(\d+)" cy="(\d+)"\/>/);
+      return { y: Number(off[2]) / 914400, h: Number(ext[2]) / 914400 };
+    }).filter((b) => b.h > 2.5);
+    const bulletBoxes = sps.filter((s) => s.includes('<a:buChar')).map((s) => {
+      const off = s.match(/<a:off x="(\d+)" y="(\d+)"\/>/);
+      const ext = s.match(/<a:ext cx="(\d+)" cy="(\d+)"\/>/);
+      const sz = s.match(/sz="(\d+)"/);
+      return { y: Number(off[2]) / 914400, h: Number(ext[2]) / 914400, pt: Number(sz[1]) / 100 };
+    });
+    assert.equal(cardBoxes.length, 2, `slide ${i} has 2 cards`);
+    assert.equal(bulletBoxes.length, 2, `slide ${i} has 2 bullet boxes`);
+    assert.equal(bulletBoxes[0].pt, bulletBoxes[1].pt, `slide ${i} uses uniform sibling bullet size`);
+    for (let k = 0; k < 2; k++) {
+      const botPad = (cardBoxes[k].y + cardBoxes[k].h) - (bulletBoxes[k].y + bulletBoxes[k].h);
+      assert.ok(botPad >= 0.35, `slide ${i} card ${k + 1} reserves >= 0.35" bottom padding (got ${botPad.toFixed(2)}")`);
+    }
+  }
+});

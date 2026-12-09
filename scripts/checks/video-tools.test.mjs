@@ -1,7 +1,7 @@
 // The hidden video tools (public/plugins/videotools.js): inspect_frame, scrub_clip and diff_frames. Which video and
-// which moment a call means, the zoom and scrub plans, the "original is gone" answers, the store that keeps attached
-// videos in the chat's scratchpad (lib/videokeep.js: size caps, least-recently-used pruning, safe names, its routes),
-// built-in vision's frame compare (lib/vision compareFrames), the page and CLI wiring, and the CLI saying plainly
+// which moment a call means, the zoom and scrub plans, the "original is gone" answers, the attached videos kept in the
+// hearing plugin's store (lib/hearing.js, /api/sounds: the video tools read them back from there), built-in vision's
+// frame compare (lib/vision compareFrames, /api/videos compare), the page and CLI wiring, and the CLI saying plainly
 // that the tools need the app.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,13 +13,16 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import {
-  VIDEO_TOOLS, VIDEO_TOOL_DEFS, KEPT_FOLDER, KEEP_FILE_MAX, KEEP_ALL_MAX, ZOOM_SIDE, ZOOM_MIN, SCRUB_MIN_FPS, SCRUB_MAX_FPS,
+  VIDEO_TOOLS, VIDEO_TOOL_DEFS, ZOOM_SIDE, ZOOM_MIN, SCRUB_MIN_FPS, SCRUB_MAX_FPS,
   chatVideos, findVideo, parseTime, parseFrame, videoLength, frameBefore, momentOf, zoomPlan, boxText, scrubMax, scrubGrid,
   scrubPlan, scrubLabel, scrubTime, goneText, VIDEO_TOOLS_NEED_APP, videoToolsRule, shotNoteFor,
 } from '../../public/plugins/videotools.js';
 import { parseRegion as sharedRegion } from '../../public/imageregion.js';
+import { failed as stepFailed, stallReason } from '../../public/steer.js';
 import { parseRegion as visionRegion } from '../../lib/vision/see.js';
-import { compareFrames } from '../../lib/vision/index.js';
+import { compareFrames, textThatChanged } from '../../lib/vision/index.js';
+import { hearingRoutes, soundStore, SOUND_FILE_MAX, SOUND_STORE_MAX } from '../../lib/hearing.js';
+import { videoToolRoutes } from '../../lib/videotools.js';
 import { encodePng } from '../../lib/media/png.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -129,6 +132,11 @@ test('scrubPlan: more than 5 a second, one sheet at most, cut short when the str
   assert.equal(long.cut, true);
   assert.equal(long.to, 2.5);
 
+  // At the video's own rate every tile is its own frame: 1.0333 (not 1.03, still the frame that starts at 1.00).
+  const at30 = scrubPlan(a, { from_time: 1, to_time: 1.5, fps: 30 });
+  assert.deepEqual(at30.times.slice(0, 4), [1, 1.0333, 1.0667, 1.1]);
+  assert.equal(scrubTime(at30.times[1]), '0:01.03', 'the label rounds it');
+  assert.equal(scrubLabel(a, at30.times[6]), 'clip.mp4 #7 frame');
   const asked = scrubPlan(a, { from_time: 1, to_time: 1.5, fps: 100 });
   assert.equal(asked.fps, SCRUB_MAX_FPS);
   assert.equal(asked.times.length, 16);
@@ -168,14 +176,19 @@ test('the original gone: every reason names the video and says to attach it agai
   const a = clip();
   for (const why of ['old', 'gone', 'failed']) {
     const t = goneText(a, why, 'disk full');
-    assert.match(t, /^Error: /);
+    assert.match(t, /^The original video file is not here any more: /, 'not "Error:": the loop rules would push for another tool call');
     assert.match(t, /clip\.mp4/);
     assert.match(t, /attach it again/);
     assert.match(t, /say plainly/);
   }
+  // Not a failure for the agent loop: as seen live, an "Error:" here got the honest answer ("the original is gone")
+  // pushed back four times with "call the next tool".
+  for (const why of ['old', 'gone', 'failed']) assert.equal(stepFailed(goneText(a, why), true), false, why);
+  assert.equal(stepFailed(VIDEO_TOOLS_NEED_APP, true), false);
+  assert.equal(stallReason('The original video is gone, so I cannot look closer; from the frames I had, the box turns red at 2 s.', { lastFailed: stepFailed(goneText(a, 'gone'), true), steps: 1 }), null);
   assert.match(goneText(a, 'old'), /attached before Comedy Harness kept/);
   assert.match(goneText(a, 'failed', 'disk full'), /could not be kept.*disk full/);
-  assert.match(goneText(a, 'gone'), /scratchpad was cleared|passed 2 GB/);
+  assert.match(goneText(a, 'gone'), /keeps 2 GB of attached videos and sounds/);
   assert.match(VIDEO_TOOLS_NEED_APP, /need the Comedy Harness app/);
   assert.match(VIDEO_TOOLS_NEED_APP, /no(ne)?\b.*browser|browser page, and the terminal has none/);
 });
@@ -197,80 +210,49 @@ test('the tools as models see them, and the rule that says when to call them', (
   const blind = videoToolsRule({ vision: false });
   assert.ok(blind.includes('inspect_frame') && blind.includes('diff_frames') && !blind.includes('scrub_clip'), 'no sheets for a model that cannot see');
   assert.match(shotNoteFor('scrub_clip', 'x'), /^The picture scrub_clip drew just now, from Comedy Harness, not typed by the user: x\.$/);
-  assert.equal(KEEP_FILE_MAX, 200 * 1024 * 1024, 'the same as the attach limit');
-  assert.equal(KEEP_ALL_MAX, 2 * 1024 * 1024 * 1024);
 });
 
-// ------------------------------------------------------------------ the store (lib/videokeep.js)
+// ------------------------------------------------------------------ where the videos are kept (lib/hearing.js)
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-videotools-'));
-process.env.COMEDY_SCRATCH_DIR = path.join(tmp, 'Scratchpad'); // scratchRoot reads it on each call
-const { keepVideo, keptVideoPath, keptDir, listKeptVideos, pruneKeptVideos, safeName, videoKeepRoutes } = await import('../../lib/videokeep.js');
-const { listScratch, readChatNotes, scratchDir } = await import('../../lib/workfolders.js');
-const DATA = path.join(tmp, 'data');
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const bytes = (n, seed = 1) => Buffer.from(Array.from({ length: n }, (_, i) => (i * 31 + seed) & 255));
+// An http server around one route handler; other paths get 418.
+async function serve(t, handler) {
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    if (!(await handler(req, res, url))) { res.writeHead(418); res.end(); }
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => server.close(r)));
+  return `http://127.0.0.1:${server.address().port}`;
+}
 
-test('keepVideo: into the chat\'s scratchpad under a content name, once per content; too big or empty is refused', async () => {
-  const buf = bytes(5000);
-  const k = await keepVideo(DATA, 'chat-a', 'clip.mp4', buf);
-  assert.match(k.file, /^[a-f0-9]{12}-clip\.mp4$/);
-  assert.equal(k.size, 5000);
-  assert.equal(path.dirname(k.path), path.join(scratchDir(DATA, 'chat-a'), KEPT_FOLDER));
-  assert.deepEqual(fs.readFileSync(k.path), buf);
-  // The same bytes again (even read in chunks) are the same file.
-  async function* chunks() { yield buf.subarray(0, 1000); yield buf.subarray(1000); }
-  const again = await keepVideo(DATA, 'chat-a', 'clip.mp4', chunks());
-  assert.equal(again.file, k.file);
-  assert.equal(fs.readdirSync(keptDir(DATA, 'chat-a')).length, 1, 'no second copy and no part file left');
-  await assert.rejects(keepVideo(DATA, 'chat-a', 'big.mp4', bytes(3000), { fileMax: 2000 }), (e) => e.status === 413 && /over/.test(e.message));
-  await assert.rejects(keepVideo(DATA, 'chat-a', 'empty.mp4', Buffer.alloc(0)), (e) => e.status === 400);
-  await assert.rejects(keepVideo(DATA, '', 'x.mp4', buf), /which chat/);
-  assert.equal(fs.readdirSync(keptDir(DATA, 'chat-a')).filter((n) => n.startsWith('.part')).length, 0, 'refused uploads leave nothing behind');
-});
-
-test('safe names on every system, and only kept files can be read back', async () => {
-  assert.equal(safeName('C:\\videos\\clip.mp4'), 'clip.mp4');
-  assert.equal(safeName('../../etc/passwd'), 'passwd');
-  assert.equal(safeName('a<b>c:d"e|f?g*h.mp4'), 'a_b_c_d_e_f_g_h.mp4');
-  assert.equal(safeName('trailing dots. . '), 'trailing dots');
-  assert.equal(safeName(''), 'video');
-  assert.ok(safeName(`${'x'.repeat(300)}.mp4`).length <= 100);
-  const k = await keepVideo(DATA, 'chat-b', 'b.webm', bytes(100, 7));
-  assert.equal(keptVideoPath(DATA, 'chat-b', k.file), k.path);
-  assert.equal(keptVideoPath(DATA, 'chat-a', k.file), null, 'another chat\'s file is not here');
-  for (const bad of ['../x', `..\\${k.file}`, 'b.webm', `${k.file}/x`, '', 'zzzzzzzzzzzz-x.mp4']) assert.equal(keptVideoPath(DATA, 'chat-b', bad), null, bad);
-  assert.equal(keptVideoPath(DATA, '', k.file), null);
-});
-
-test('the scratchpad\'s drafts and a chat\'s notes leave the kept videos out', async () => {
-  const dir = scratchDir(DATA, 'chat-a');
-  fs.writeFileSync(path.join(dir, 'draft.md'), 'hello');
-  const names = (await listScratch(dir)).map((f) => f.name);
-  assert.deepEqual(names, ['draft.md']);
-  const notes = await readChatNotes(dir);
-  assert.ok(!notes.files.some((f) => f.startsWith(KEPT_FOLDER)), 'not "files the chat made"');
-});
-
-test('pruning: every chat\'s kept videos together stay under the cap, the ones used longest ago go first', async (t) => {
-  const data = path.join(tmp, 'prune-data');
-  // A scratchpad of its own: the cap counts every chat's kept videos, the other tests' too.
-  const before = process.env.COMEDY_SCRATCH_DIR;
-  process.env.COMEDY_SCRATCH_DIR = path.join(tmp, 'PruneScratch');
-  t.after(() => { process.env.COMEDY_SCRATCH_DIR = before; });
+test('a video is kept the way the page keeps it (keepSound: POST /api/sounds) and read back whole by its id', async (t) => {
+  const data = path.join(tmp, 'store-data');
+  const base = await serve(t, hearingRoutes(data));
+  const body = bytes(3000, 9);
+  // keepSound sends the file itself; the name only gives the kept file its extension.
+  const r = await fetch(`${base}/api/sounds?name=${encodeURIComponent('Screen Recording 2026-12-09.webm')}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body });
+  assert.equal(r.status, 200);
+  const { id } = await r.json();
+  assert.match(id, /^[a-f0-9]{40}\.webm$/);
+  assert.equal((await (await fetch(`${base}/api/sounds?name=again.webm`, { method: 'POST', body })).json()).id, id, 'the same file once');
+  const back = await fetch(`${base}/api/sounds/${encodeURIComponent(id)}`);
+  assert.equal(back.status, 200);
+  assert.deepEqual(Buffer.from(await back.arrayBuffer()), body, 'the bytes the video tools read again');
+  assert.equal((await fetch(`${base}/api/sounds/${'0'.repeat(40)}.webm`)).status, 404, 'gone: the tools say so (goneText)');
+  assert.equal((await fetch(`${base}/api/sounds/..%2F..%2Fsettings.json`)).status, 404);
+  assert.equal(SOUND_FILE_MAX, 200 * 1024 * 1024, 'the same as the limit for attaching a video');
+  assert.equal(SOUND_STORE_MAX, 2 * 1024 * 1024 * 1024, 'what goneText says');
+  // Past the cap the ones used longest ago go first.
+  const store = soundStore(path.join(tmp, 'cap-data'), { cap: 900 });
+  const one = await store.put(bytes(400, 1), 'one.mp4');
   const old = Date.now() / 1000 - 3600;
-  const a = await keepVideo(data, 'p1', 'one.mp4', bytes(400, 1));
-  fs.utimesSync(a.path, old, old);
-  const b = await keepVideo(data, 'p2', 'two.mp4', bytes(400, 2));
-  fs.utimesSync(b.path, old + 60, old + 60);
-  // Reading one counts as using it.
-  keptVideoPath(data, 'p1', a.file, { touch: true });
-  await new Promise((r) => setTimeout(r, 50));
-  const c = await keepVideo(data, 'p3', 'three.mp4', bytes(400, 3), { allMax: 900 });
-  assert.ok(fs.existsSync(c.path), 'the new one stays');
-  assert.ok(fs.existsSync(a.path), 'the one just read stays');
-  assert.ok(!fs.existsSync(b.path), 'the one used longest ago went');
-  assert.equal((await listKeptVideos(data)).length, 2);
-  assert.deepEqual(await pruneKeptVideos(data, 10_000), []);
+  fs.utimesSync(store.file(one), old, old);
+  const two = await store.put(bytes(400, 2), 'two.mp4');
+  await store.put(bytes(400, 3), 'three.mp4');
+  assert.equal(store.file(one), null);
+  assert.ok(store.file(two));
 });
 
 // Two test frames: the second has a red square and a moved bar.
@@ -301,39 +283,42 @@ test('compareFrames: changed areas largest first, in the original\'s pixels when
   await assert.rejects(compareFrames({ name: 'a', data: 'bm90IGEgcGljdHVyZQ==' }, { name: 'b', data: frameA }, { ocr: false }), /could not be opened/);
 });
 
-test('the routes: keep, read back, gone, too big, bad names, compare', async (t) => {
-  const data = path.join(tmp, 'route-data');
-  const handler = videoKeepRoutes(data, { fileMax: 4000 });
-  const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://x');
-    if (!(await handler(req, res, url))) { res.writeHead(418); res.end(); }
-  });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  t.after(() => new Promise((r) => server.close(r)));
-  const base = `http://127.0.0.1:${server.address().port}`;
-  const body = bytes(3000, 9);
-  const kept = await (await fetch(`${base}/api/videos/keep?chat=r1&name=${encodeURIComponent('my clip.mp4')}`, { method: 'POST', body })).json();
-  assert.match(kept.file, /^[a-f0-9]{12}-my clip\.mp4$/);
-  assert.equal(kept.size, 3000);
-  const back = await fetch(`${base}/api/videos/kept?chat=r1&file=${encodeURIComponent(kept.file)}`);
-  assert.equal(back.status, 200);
-  assert.deepEqual(Buffer.from(await back.arrayBuffer()), body);
-  const gone = await fetch(`${base}/api/videos/kept?chat=r2&file=${encodeURIComponent(kept.file)}`);
-  assert.equal(gone.status, 404);
-  assert.equal((await gone.json()).gone, true);
-  assert.equal((await fetch(`${base}/api/videos/kept?chat=r1&file=..%2F..%2Fsettings.json`)).status, 404);
-  const big = await fetch(`${base}/api/videos/keep?chat=r1&name=big.mp4`, { method: 'POST', body: bytes(5000) });
-  assert.equal(big.status, 413);
-  assert.equal((await fetch(`${base}/api/videos/keep?name=x.mp4`, { method: 'POST', body })).status, 400, 'which chat?');
-  const cmp = await (await fetch(`${base}/api/videos/compare`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ a: { name: 'A', data: frameA }, b: { name: 'B', data: `data:image/png;base64,${frameB}` }, offset: { x: 10, y: 10 } }) })).json();
+test('text read two ways where no pixel changed is the reader\'s noise: left out; text over changed pixels stays', () => {
+  const W = 200; const H = 60;
+  const pic = (paint) => {
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = (y * W + x) * 4; const c = paint(x, y); data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255; }
+    return { img: { w: W, h: H, data }, origW: W, origH: H };
+  };
+  const a = pic(() => grey);
+  const same = pic(() => grey);
+  const digit = pic((x, y) => (x >= 30 && x < 36 && y >= 10 && y < 20 ? [255, 255, 255] : grey)); // one letter changed
+  // As seen live: the same small line read as "parser.js:sg" and "parser.js:88", and once more a few pixels lower.
+  const noise = { changed: [{ from: 'at parser.js:sg', to: 'at parser.js:88', box: { x: 100, y: 40, w: 90, h: 10, text: 'at parser.js:88' } }], added: [{ x: 100, y: 48, w: 90, h: 10, text: 'at parser.js:88' }], removed: [{ x: 100, y: 30, w: 90, h: 10, text: 'ERRm' }] };
+  assert.deepEqual(textThatChanged(noise, a, same), { changed: [], added: [], removed: [] });
+  const real = { changed: [{ from: 'Total 41', to: 'Total 47', box: { x: 5, y: 8, w: 40, h: 14, text: 'Total 47' } }], added: [], removed: [] };
+  assert.equal(textThatChanged(real, a, digit).changed.length, 1, 'one changed letter is enough');
+  assert.equal(textThatChanged(real, a, pic(() => [44, 44, 52])).changed.length, 0, 'a faint shift of the whole picture is not a change');
+  assert.equal(textThatChanged({ changed: [], added: [{ text: 'no box' }], removed: [] }, a, same).added.length, 1, 'a line without a box is kept');
+  const other = { img: { w: 10, h: 10, data: new Uint8ClampedArray(400) }, origW: 10, origH: 10 };
+  assert.equal(textThatChanged(noise, a, other), noise, 'different sizes: left as they are');
+});
+
+test('the compare route: two frames as PNG, boxes back in the video\'s pixels; anything else is left alone', async (t) => {
+  const base = await serve(t, videoToolRoutes());
+  const post = (body) => fetch(`${base}/api/videos/compare`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+  const cmp = await (await post(JSON.stringify({ a: { name: 'A', data: frameA }, b: { name: 'B', data: `data:image/png;base64,${frameB}` }, offset: { x: 10, y: 10 } }))).json();
   assert.ok(cmp.diff.regions.length >= 1);
   assert.ok(Math.abs(cmp.diff.regions[0].box.x - 160) <= 5);
-  assert.equal((await fetch(`${base}/api/videos/compare`, { method: 'POST', body: '{"a":{}}' })).status, 400);
+  assert.match(cmp.text, /Visual comparison: "A"/);
+  assert.equal((await post('{"a":{}}')).status, 400);
+  assert.equal((await post('not json')).status, 400);
+  assert.equal((await fetch(`${base}/api/videos/compare`)).status, 418, 'only POST');
   assert.equal((await fetch(`${base}/api/other`)).status, 418, 'other routes are left alone');
 });
 
 // ------------------------------------------------------------------ the wiring
-test('the page: the tools are offered while a chat has a video, run in the page and kept files are sent when a message is', () => {
+test('the page: the tools are offered while a chat has a video, run in the page, and the video is kept when it is attached', () => {
   const app = read('public/app.js');
   assert.match(app, /from '\/plugins\/videotools\.js'/);
   assert.match(app, /Object\.assign\(TOOL_DEFS, VIDEO_TOOL_DEFS\)/);
@@ -341,8 +326,24 @@ test('the page: the tools are offered while a chat has a video, run in the page 
   assert.match(app, /if \(VIDEO_TOOL_SET\.has\(n\)\) return true;/, 'loaded at once while offered');
   const dispatch = app.indexOf('if (VIDEO_TOOL_SET.has(tc.name)) return runVideoTool(s, tc, run);');
   assert.ok(dispatch > 0 && dispatch < app.indexOf('if (STUDIO_TOOLS.has(tc.name) && !(s.mode === \'plan\''), 'before the mode checks that would refuse it');
-  assert.match(app, /keepVideos\(s, atts\);/);
   assert.match(app, /rememberVideoFile\(a\.id, file\);/);
+  assert.match(app, /video\.currentTime = chosen \? t \+ 0\.004 : t;/, 'a chosen moment is read 4 ms in, not on the frame before it');
+  // For a model that can't see, built-in vision gets the region enlarged too (its reader garbles small text at 1×),
+  // and the answer says how its positions turn into the video's.
+  const inspect = app.slice(app.indexOf('async function inspectFrame('), app.indexOf('async function scrubClip('));
+  assert.match(inspect, /zoom = zoomPlan\(w, h, region\);/);
+  assert.match(inspect, /the positions in its report are in that picture; in the video's pixels, x = \$\{zoom\.box\.x\} \+ x\$\{by\}/);
+  assert.ok(!/region: zone/.test(inspect), 'not the whole frame with a region');
+  assert.match(app, /if \(!src\.blob\) return \{ ok: true, output: goneText\(a, src\.why, src\.detail\) \};/, 'gone: the answer is to say so');
+  // Kept with its sound (hearFile), else on its own, in the same store; read back from there.
+  const attach = app.slice(app.indexOf("const heard = await hearFile(file, { video: true"), app.indexOf("} else if (file.type.startsWith('audio/')"));
+  assert.match(attach, /if \(heard\.hearing\) Object\.assign\(a, heard\);\s+await keepVideo\(a, file\);/);
+  const keep = app.slice(app.indexOf('async function keepVideo('), app.indexOf('async function runVideoTool('));
+  assert.match(keep, /if \(a\.soundId\) return;\s+const id = await keepSound\(file, file\.name\);/);
+  assert.match(keep, /fetch\(`\/api\/sounds\/\$\{encodeURIComponent\(id\)\}`/);
+  assert.match(keep, /if \(r\.status === 404\) return \{ why: 'gone' \};/);
+  assert.match(keep, /if \(!id\) return a\.keepError \? \{ why: 'failed', detail: a\.keepError \} : \{ why: 'old' \};/);
+  assert.ok(!/api\/videos\/keep|keepVideos/.test(app), 'no second copy');
   assert.match(app, /videoToolsRule\(\{ vision: hasNativeVision \}\)/);
   assert.match(app, /shotMsg\.shotNote \? `\[\$\{shotMsg\.shotNote\}\]`/, 'a tool\'s picture says what it is');
   assert.match(app, /CLIENT_TOOLS = new Set\(\[[^\]]*\.\.\.VIDEO_TOOLS\]\)/, 'never asked about');
@@ -354,13 +355,15 @@ test('the page: the tools are offered while a chat has a video, run in the page 
   assert.match(app.slice(app.indexOf('async function scrubClip('), app.indexOf('async function diffFrames(')), /drawSheet\(a, page, grid\)/);
   assert.match(app, /'\/api\/videos\/compare'/);
   assert.match(read('lib/vision/see.js'), /from '\.\.\/\.\.\/public\/imageregion\.js'/);
-  assert.match(read('server.js'), /if \(await videoRoutes\(req, res, url\)\) return;/);
+  const server = read('server.js');
+  assert.match(server, /const videoRoutes = videoToolRoutes\(\);/);
+  assert.match(server, /if \(await videoRoutes\(req, res, url\)\) return;/);
 });
 
 test('the CLI: no video tools offered, a call by name is answered that they need the app', () => {
   const cli = read('cli.js');
   assert.match(cli, /const CLI_HARNESS = new Set\(\[[^\]]*\.\.\.VIDEO_TOOLS\]\)/);
-  assert.match(cli, /if \(VIDEO_TOOLS\.includes\(tc\.name\)\) return \{ ok: false, output: VIDEO_TOOLS_NEED_APP \};/);
+  assert.match(cli, /if \(VIDEO_TOOLS\.includes\(tc\.name\)\) return \{ ok: true, output: VIDEO_TOOLS_NEED_APP \};/, 'the answer is to say so, not to retry');
   assert.match(cli, /if \(list\.some\(\(a\) => a\.kind === 'video'\)\) text \+= `\\n\\n\[\$\{VIDEO_TOOLS_NEED_APP\}\]`;/);
   const defs = cli.slice(cli.indexOf('const CLI_TOOL_DEFS = ['), cli.indexOf('const CLI_READ_ONLY'));
   for (const n of VIDEO_TOOLS) assert.ok(!defs.includes(`'${n}'`), `${n} is not in the CLI's catalog`);

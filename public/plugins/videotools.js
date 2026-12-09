@@ -4,19 +4,16 @@
 //   inspect_frame  one frame at full size, or a region of it enlarged (small text, a stack trace, a tiny label);
 //   scrub_clip     a short stretch at 6 to 30 frames a second, on one sheet with each tile's tag under it;
 //   diff_frames    what changed between two frames, measured by built-in vision's compare (lib/vision).
-// The frames come from the video file itself, which the app keeps after reading it, in the chat's scratchpad
-// (Scratchpad\<chat id>\attachments, lib/videokeep.js): at most 200 MB a video (the attach limit) and 2 GB in all,
-// the least recently used going first. A chat from before, or one whose file was removed, still has the tools: they
-// say that the original is gone. They are read in the app's page (app.js runVideoTool: the video element and a
+// The frames come from the video file itself, which the app keeps when it is attached, in the same store as the
+// hearing plugin's attached sounds (lib/hearing.js, DATA/sounds): at most 200 MB a file (the attach limit) and 2 GB in
+// all, the ones used longest ago going first. A chat from before, or one whose file was removed, still has the tools:
+// they say that the original is gone. They are read in the app's page (app.js runVideoTool: the video element and a
 // canvas); the CLI has no browser, so there they say plainly that they need the app.
 // No browser or Node APIs here.
 import { FRAME_FPS, numberedFrames, frameTag, gridShape, GRIDS } from './videoframes.js';
 import { parseRegion } from '../imageregion.js';
 
 export const VIDEO_TOOLS = ['inspect_frame', 'scrub_clip', 'diff_frames'];
-export const KEPT_FOLDER = 'attachments'; // in the chat's scratchpad
-export const KEEP_FILE_MAX = 200 * 1024 * 1024; // the same as the app's limit for attaching a video
-export const KEEP_ALL_MAX = 2 * 1024 * 1024 * 1024; // every chat's kept videos together
 export const ZOOM_SIDE = 2048; // the longest side of inspect_frame's picture
 export const ZOOM_MIN = 1024; // a small region is enlarged until its longest side is this…
 export const ZOOM_MAX_SCALE = 4; // …but at most 4 times
@@ -27,6 +24,7 @@ export const SCRUB_TILE_SIDE = 512;
 
 const vName = (a) => a?.name || 'video.mp4';
 const round2 = (v) => Math.round(v * 100) / 100;
+const round4 = (v) => Math.round(v * 10000) / 10000;
 export const secs = (t) => `${round2(Number(t) || 0).toFixed(2)} s`;
 // "0:02.15": a scrub tile's time (the sheets' tileTime has one decimal, too few at 15 frames a second).
 export const scrubTime = (t) => { const s = Math.max(0, Number(t) || 0); return `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`; };
@@ -156,7 +154,9 @@ export function scrubPlan(a, args = {}) {
   let cut = false;
   if (count > max) { count = max; to = from + (max - 1) / fps; cut = true; }
   const times = [];
-  for (let i = 0; i < count; i++) times.push(round2(from + i / fps));
+  // Not rounded to the hundredth: at the video's own rate, 1.03 is still the frame that starts at 1.00 (the next one
+  // starts at 1.0333). The labels round them (scrubTime).
+  for (let i = 0; i < count; i++) times.push(round4(from + i / fps));
   fps = round2(fps);
   return { times, fps, from: round2(from), to: round2(times.at(-1)), cut, grid: scrubGrid(count, a?.width, a?.height) };
 }
@@ -179,8 +179,8 @@ export function goneText(a, why = 'gone', detail = '') {
   const name = vName(a);
   const reason = why === 'old' ? `${name} was attached before Comedy Harness kept the videos it reads`
     : why === 'failed' ? `${name} could not be kept when it was attached${detail ? ` (${detail})` : ''}`
-      : `the kept copy of ${name} was removed since (the chat's scratchpad was cleared, or it was among the oldest when kept videos passed 2 GB)`;
-  return `Error: the original video file is not here any more: ${reason}. Its frames can't be read again at full size, so there is no closer look. Answer from what you were already given (its frames, ${FRAME_FPS} a second, if it was read frame by frame), and say plainly that looking closer needs the video: the user can attach it again.`;
+      : `the kept copy of ${name} was removed since (the app keeps 2 GB of attached videos and sounds, and the ones used longest ago go first)`;
+  return `The original video file is not here any more: ${reason}. Its frames can't be read again at full size, so there is no closer look. Answer from what you were already given (its frames, ${FRAME_FPS} a second, if it was read frame by frame), and say plainly that looking closer needs the video: the user can attach it again.`;
 }
 export const VIDEO_TOOLS_NEED_APP = 'The video tools (inspect_frame, scrub_clip, diff_frames) need the Comedy Harness app: they read the video\'s frames in the app\'s browser page, and the terminal has none. Say so plainly: to look closer at a video, open this chat in the app (or attach the video there).';
 export const NO_VIDEO = 'There is no video in this chat. Ask the user to attach one.';

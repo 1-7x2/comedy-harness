@@ -208,7 +208,7 @@ export function videoFramesNote(a, plan, { perPicture = true } = {}) {
   const repeats = plan.total - plan.unique;
   if (repeats > 0) lines.push(`${repeats} frame${repeats === 1 ? '' : 's'} looked the same as the frame before and ${repeats === 1 ? 'is' : 'are'} not shown again${perPicture && !plan.pages ? ' (the tags say which)' : `: ${repeatsText(shown)}`}.`);
   if (plan.thinned) lines.push(`Only ${shown.length} of its ${plan.unique} different frames fit this model's context window: the first and last, one every 5 seconds and the ones that change most. The tags keep the real frame numbers.`);
-  lines.push('The sound track is not included.');
+  lines.push(a?.hearing ? 'Its sound track is measured in the Sound Sheet that follows (the hearing plugin).' : 'The sound track is not included.');
   return `<attachment name="${name}" kind="video"${durAttr}>${lines.join(' ')}</attachment>`;
 }
 function repeatsText(frames) {
@@ -217,4 +217,4 @@ function repeatsText(frames) {
 }
 
 // For the system prompt, when a chat has pictures or videos (with image tags, public/plugins/imagetags.js).
-export const VIDEO_FRAMES_RULE = 'A video the user attaches is shown to you as its frames, 5 per second, tiled on sheets read left to right then top to bottom, with each frame\'s tag written under it: "<file name> #N frame" and its time (frame #1 is the start). Look at every frame before you answer: say what happens in order, with the frame numbers or times when they help ("#12 frame", "at 2.2 s"). When the user says "frame 12" or "frames 10-20", they mean those tags. You cannot hear the sound.';
+export const VIDEO_FRAMES_RULE = 'A video the user attaches is shown to you as its frames, 5 per second, tiled on sheets read left to right then top to bottom, with each frame\'s tag written under it: "<file name> #N frame" and its time (frame #1 is the start). Look at every frame before you answer: say what happens in order, with the frame numbers or times when they help ("#12 frame", "at 2.2 s"). When the user says "frame 12" or "frames 10-20", they mean those tags. You cannot hear the sound: when it was measured, a Sound Sheet for the sound track follows the frames.';

@@ -3128,3 +3128,15 @@
 3199	{0} se veían igual que el fotograma anterior, así que no se envían de nuevo.
 3200	Mostrar los vídeos a la IA fotograma a fotograma (5 por segundo)
 3201	Cada fotograma lleva una etiqueta como «clip.mp4 fotograma #12». Los fotogramas que se ven iguales se envían una vez y el resto se agrupa en pocas imágenes, para que siga siendo ligero. Desactivado: 8 fotogramas fijos.
+3202	Imagen del sonido
+3203	La imagen del sonido que la IA recibe con su Hoja de sonido: forma de onda, espectrograma con la línea de tono y sonoridad a lo largo del tiempo.
+3204	sonido de más de 200 MB
+3205	No se pudo medir {0}: {1}
+3206	Sin medir ({0}): la IA solo recibe su nombre
+3207	midiendo el sonido…
+3208	Escuchando
+3209	el sonido
+3210	dura más de {0} minutos, demasiado para medirlo aquí
+3211	este formato de sonido no se pudo decodificar aquí
+3212	no tiene sonido
+3213	el vídeo no tiene una pista de sonido que se pueda leer

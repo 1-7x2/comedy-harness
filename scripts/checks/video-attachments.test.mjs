@@ -137,7 +137,7 @@ test('no native video for any provider: Gemini and OpenRouter models get still f
   }
 });
 
-test('sound files are not taken; old chats with a PDF or a sound file get text notes', () => {
+test('old chats with a PDF, or a sound file that was never measured, get text notes', () => {
   assert.equal(AUDIO_EXT.test('voice.mp3'), true);
   assert.equal(AUDIO_EXT.test('clip.wav'), true);
   assert.equal(AUDIO_EXT.test('clip.mp4'), false);

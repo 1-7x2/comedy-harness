@@ -109,7 +109,10 @@ const { numberImages, pictureRefsNote, imagesListNote, IMAGE_TAGS_RULE } = await
 // The hidden video tools (inspect_frame, scrub_clip, diff_frames) read a video in the app's page: the terminal has no browser.
 const { VIDEO_TOOLS, VIDEO_TOOLS_NEED_APP } = await import('./public/plugins/videotools.js');
 const { aiLanguageLine } = await import('./public/i18n.js'); // Settings → Language
-const { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, VIDEO_EXT, videoMime, buildAttachmentParts, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
+const { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, audioMime, VIDEO_EXT, videoMime, buildAttachmentParts, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
+// The hidden hearing plugin: sound files (and a video's sound track) measured into a Sound Sheet and a picture.
+const { HEARING_RULE, LISTEN_TOOL_DEF, findSound, listenWindow, listenHeading, compareText, soundSheet } = await import('./public/plugins/hearing.js');
+const { readSoundFile, hearPcm, pictureDataUrl } = await import('./lib/hearing.js');
 const { isVirtualModel, routeTurn, createTurnRouter, formatRoutedLabel } = await import('./lib/router.js');
 const { extractText } = await import('./lib/extract.js');
 const { matchRule } = await import('./public/permrules.js');
@@ -419,20 +422,22 @@ const CLI_TOOL_DEFS = [
   // Dice, coin, the exact calculator and Office files (lib/studio.js), and Obsidian notes (lib/obsidian.js).
   ...Object.entries(studioToolDefs({})).filter(([n]) => !['look_at_image', 'read_image_text', 'detect_palette'].includes(n)).map(([name, d]) => ({ name, description: d.description, parameters: d.parameters })),
   ...Object.entries(NOTE_TOOL_DEFS).map(([name, d]) => ({ name, description: d.description, parameters: d.parameters })),
+  // Looking closer at an attached sound (the hidden hearing plugin, public/plugins/hearing.js).
+  { name: 'listen_to_sound', description: LISTEN_TOOL_DEF.function.description, parameters: LISTEN_TOOL_DEF.function.parameters },
   // Built-in GitHub, Environment, Preview Dev-Server, Desktop Utility & MCP Resource tools (public/extra-tools.js).
   ...EXTRA_TOOL_DEFS.filter((t) => !['cron_create', 'cron_list', 'cron_delete', 'list_agents', 'enter_plan_mode', 'exit_plan_mode'].includes(t.name)),
 ];
 
-const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'batch_tools', 'web_search', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'read_image_text', 'detect_palette', 'search_chats', 'todo_write', 'ask_user', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS]);
+const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'batch_tools', 'web_search', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'read_image_text', 'detect_palette', 'listen_to_sound', 'search_chats', 'todo_write', 'ask_user', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS]);
 // What only touches Comedy Harness itself (the task list, a question, a memory): never asked about.
 // (The video tools are not offered here; a call by name, from a chat begun in the app, is answered that they need the app.)
-const CLI_HARNESS = new Set(['todo_write', 'ask_user', 'remember', 'search_chats', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification', ...VIDEO_TOOLS]);
+const CLI_HARNESS = new Set(['listen_to_sound', 'todo_write', 'ask_user', 'remember', 'search_chats', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification', ...VIDEO_TOOLS]);
 const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'batch_tools', 'web_search', 'web_fetch', 'find_guide']); // may start together (they only read)
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
 const CLI_CORE = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'run_e2e', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'todo_write', 'ask_user', 'delegate_task']);
 const CLI_HINTS = { computer: "use the user's Windows computer: screenshot, click, type, keys, windows, zoom, measure", create_image: 'picture, logo or .ico app icon from SVG or HTML', create_sound: 'sound effect, alarm or music (.wav), or a sound module for an app', create_video: 'animation or video (mp4, webm, gif) with a soundtrack', create_3d: '3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
-  look_at_image: 'see or measure an image file: built-in vision, zoom, points, diff', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
+  look_at_image: 'see or measure an image file: built-in vision, zoom, points, diff', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
   manage_task: 'background processes', notebook_edit: 'Jupyter notebook cells', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide', remember: 'save a memory', search_chats: 'earlier chats',
   github_prs: 'GitHub pull requests (list, view, create, merge, auto-merge, review, inline comments)', github_issues: 'GitHub issues (list, view, create, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch a PR with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
   manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts', preview_start: 'start dev server from launch.json', preview_stop: 'stop dev server', preview_list: 'list dev servers & configs', preview_logs: 'dev server logs', preview_inspect: 'inspect DOM element & CSS styles', preview_resize: 'emulate mobile/tablet/desktop viewport', preview_snapshot: 'accessibility snapshot', preview_screenshot: 'browser screenshot', preview_console_logs: 'browser console', preview_network: 'browser network', preview_click: 'click in preview', preview_fill: 'fill preview form', preview_eval: 'run JS in preview',
@@ -641,15 +646,16 @@ async function getAvailableCliModel(overrideRef) {
 
 // Whether a local model can think (Ollama's /api/show capabilities), asked once per model.
 const cliCaps = new Map();
-async function cliThinks(model) {
+async function cliOllamaCaps(model) {
   if (!cliCaps.has(model.name)) {
     try {
       const j = await (await traceFetch(`${srv.settings.ollamaUrl.replace(/\/$/, '')}/api/show`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: model.name }), signal: AbortSignal.timeout(8000) })).json();
       cliCaps.set(model.name, j.capabilities || []);
     } catch { cliCaps.set(model.name, []); }
   }
-  return cliCaps.get(model.name).includes('thinking');
+  return cliCaps.get(model.name);
 }
+async function cliThinks(model) { return (await cliOllamaCaps(model)).includes('thinking'); }
 
 // The effort (thinking) setting for this run: --effort, /effort, or the app's (Settings).
 const EFFORTS = ['off', 'on', 'low', 'medium', 'high'];
@@ -1317,7 +1323,7 @@ function cliRecorder({ workspace, model, mode, perm, noSave, from, title, automa
     session: s,
     user(text, attachments = []) {
       const id = cliId();
-      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, size, duration, width, height, frames, text: atext, data, no }) => ({ id: aid, name, mime, kind, ...(no ? { no } : {}), ...(format ? { format } : {}), ...(size != null ? { size } : {}), ...(duration != null ? { duration } : {}), ...(width != null ? { width } : {}), ...(height != null ? { height } : {}), ...(Array.isArray(frames) && frames.length ? { frames } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}) })) } : {};
+      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, size, duration, width, height, frames, text: atext, data, no, path: apath, hearing, soundPic, hearingError }) => ({ id: aid, name, mime, kind, ...(no ? { no } : {}), ...(apath && (hearing || hearingError) ? { path: apath } : {}), ...(hearing ? { hearing } : {}), ...(soundPic ? { soundPic } : {}), ...(hearingError ? { hearingError } : {}), ...(format ? { format } : {}), ...(size != null ? { size } : {}), ...(duration != null ? { duration } : {}), ...(width != null ? { width } : {}), ...(height != null ? { height } : {}), ...(Array.isArray(frames) && frames.length ? { frames } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}) })) } : {};
       appendMessage(s, { id, role: 'user', content: text, ...recAtt, ts: Date.now() }, { idGen: cliId });
       if (s.title === 'New Conversation') s.title = text.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Terminal chat';
       soon();
@@ -1387,7 +1393,8 @@ const cliAgo = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s
 // The harness's own tools in the terminal: the task list, a question, a memory, earlier chats and helpers.
 async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId }) {
   const a = tc.args || {};
-  if (VIDEO_TOOLS.includes(tc.name)) return { ok: false, output: VIDEO_TOOLS_NEED_APP };
+  if (VIDEO_TOOLS.includes(tc.name)) return { ok: true, output: VIDEO_TOOLS_NEED_APP }; // (not a failure to retry: the answer is to say so)
+  if (tc.name === 'listen_to_sound') return cliListen(a, rec);
   if (tc.name === 'todo_write') {
     const todos = (Array.isArray(a.todos) ? a.todos : []).filter((t) => t?.content).map((t) => ({ content: String(t.content), status: ['pending', 'in_progress', 'completed'].includes(t.status) ? t.status : 'pending' }));
     const before = new Map((rec?.session?.todos || []).map((t) => [t.content, t.status]));
@@ -1534,6 +1541,29 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     return { ok: !!last, output: `${last ? `The helper's report:\n${last.content}` : 'The helper finished without a report.'}${note ? `\n\n${note}` : ''}` };
   }
   return { ok: false, output: `Error: ${tc.name} is not available in the terminal.` };
+}
+// listen_to_sound in the terminal: the chat's measured sounds read again from their files, one part or band of one
+// measured, or two side by side (the Sound Sheets only: a tool result can't carry a picture here).
+async function cliListen(a, rec) {
+  const sounds = (rec?.session?.messages || []).filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((x) => x.hearing && x.path && (x.kind === 'audio' || x.kind === 'video')).map((x) => ({ name: x.name, kind: x.kind === 'video' ? 'video' : 'sound', path: x.path })));
+  if (!sounds.length) return { ok: false, output: 'There is no measured sound in this chat. Attach one with /attach <file>.' };
+  const list = () => sounds.map((x, i) => `${i + 1}. ${x.name}`).join('; ');
+  const pick = findSound(sounds, a.sound);
+  if (!pick) return { ok: false, output: `No sound "${a.sound}" in this chat. The sounds here: ${list()}.` };
+  const wantOther = a.compare_with != null && String(a.compare_with).trim();
+  const other = wantOther ? findSound(sounds, a.compare_with) : null;
+  if (wantOther && !other) return { ok: false, output: `No sound "${a.compare_with}" to compare with. The sounds here: ${list()}.` };
+  try {
+    const one = async (x) => {
+      const pcm = await readSoundFile(x.path);
+      const w = listenWindow(a, pcm.channels[0].length / pcm.sampleRate);
+      return { x, w, h: hearPcm(pcm, { ...w, picture: false }).h };
+    };
+    const A = await one(pick);
+    if (!other) return { ok: true, output: `${listenHeading(pick.name, A.w, pick.kind)}\n\n${soundSheet(pick.name, A.h, { kind: pick.kind })}` };
+    const B = await one(other);
+    return { ok: true, output: [listenHeading(pick.name, A.w, pick.kind), listenHeading(other.name, B.w, other.kind), compareText({ name: pick.name, h: A.h }, { name: other.name, h: B.h }), soundSheet(pick.name, A.h, { kind: pick.kind }), soundSheet(other.name, B.h, { kind: other.kind })].join('\n\n') };
+  } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
 }
 let cliAskText = async () => '';
 // MCP servers' questions (elicitation): asked here in the terminal, sent as an elicitation_request event with
@@ -2999,7 +3029,15 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     console.log(`${C.dim}Continuing "${resumed.title || 'Chat'}" (${(resumed.messages || []).filter((m) => m.role === 'user').length} messages, ${cliAgo(resumed.updated || 0)}).${C.reset}`);
   }
   // Multimodal attachments for CLI (--attach <file> and REPL /attach <file>): images, PDFs (their text, through
-  // lib/extract.js), videos (still frames), Office docs and text files. Sound files are refused.
+  // lib/extract.js), videos, sound files (measured into a Sound Sheet and a picture: the hearing plugin; WAV here,
+  // other formats with ffmpeg or macOS's afconvert), Office docs and text files.
+  const hearAttachment = async (full, video) => {
+    try {
+      const pcm = await readSoundFile(full);
+      const r = hearPcm(pcm);
+      return { hearing: r.h, soundPic: pictureDataUrl(r.picture), path: full };
+    } catch (e) { return { hearingError: e.message, path: full }; }
+  };
   const CLI_IMG_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
   const loadCliAttachment = async (rawPath) => {
     const clean = String(rawPath || '').trim().replace(/^["']|["']$/g, '');
@@ -3011,9 +3049,15 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     const ext = (name.split('.').pop() || '').toLowerCase();
     if (VIDEO_EXT.test(name)) {
       if (st.size > 200e6) throw new Error('video over 200 MB');
-      return { id: cliId(), kind: 'video', name, mime: videoMime(name), size: st.size };
+      const heard = await hearAttachment(full, true); // its sound track, when a decoder can read it
+      return { id: cliId(), kind: 'video', name, mime: videoMime(name), size: st.size, ...(heard.hearing ? heard : {}) };
     }
-    if (AUDIO_EXT.test(name)) throw new Error('sound files are not taken: no model here can hear them');
+    if (AUDIO_EXT.test(name)) {
+      if (st.size > 200e6) throw new Error('sound over 200 MB');
+      const heard = await hearAttachment(full, false);
+      if (heard.hearingError) console.error(`${C.warn}Couldn't measure ${name}: ${heard.hearingError}. The AI gets only its name.${C.reset}`);
+      return { id: cliId(), kind: 'audio', name, mime: audioMime(name), size: st.size, ...(heard.hearing?.duration ? { duration: heard.hearing.duration } : {}), ...heard };
+    }
     const buf = fs.readFileSync(full);
     if (CLI_IMG_MIME[ext]) {
       if (st.size > 15e6) throw new Error('image over 15 MB');
@@ -3055,7 +3099,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       : activeModel;
     if (numbers) { const listNote = imagesListNote(list, numbers); if (listNote) text += `\n\n${listNote}`; }
     if (list.some((a) => a.kind === 'video')) text += `\n\n[${VIDEO_TOOLS_NEED_APP}]`; // no frames here, and no closer look
-    const { parts: mediaParts, textNotes } = buildAttachmentParts(list, modelForCaps, { numbers, videoFrames: srv.settings?.videoFrames !== false, perPicture: activeModel?.provider !== 'ollama' });
+    const { parts: mediaParts, textNotes } = buildAttachmentParts(list, modelForCaps, { numbers, videoFrames: srv.settings?.videoFrames !== false, perPicture: activeModel?.provider !== 'ollama', canListen: true });
     for (const note of textNotes) text += `\n\n${note}`;
     const imgs = numbers ? [] : list.filter((a) => a.kind === 'image'); // with numbers, the pictures are in mediaParts
     const msg = { role: 'user', content: text };
@@ -3171,7 +3215,14 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     const picNote = pictureRefsNote(typed, { images: numberImages(chatPics), videos: [] });
     if (picNote) turn.content = `${turn.content}\n\n${picNote}`;
     if (picNos.size) messages[0].content = `${messages[0].content}\n\n${IMAGE_TAGS_RULE}`;
-    messages.push(buildCliUserMessage(turn.content, attachments, turnModel, picNos));
+    if ([...rec.session.messages.filter((m) => m.role === 'user').flatMap((m) => m.attachments || []), ...attachments].some((a) => a.hearing)) { // the hearing plugin
+      messages[0].content = `${messages[0].content}\n\n${HEARING_RULE}`;
+      cliActivate('listen_to_sound');
+    }
+    // A local model named on the command line comes without its capabilities: ask Ollama whether it sees pictures,
+    // so a vision model gets the sound picture with the Sound Sheet.
+    const seeModel = turnModel?.provider === 'ollama' && turnModel.vision === undefined && !turnModel.caps && attachments.some((a) => a.soundPic) ? { ...turnModel, caps: await cliOllamaCaps(turnModel) } : turnModel;
+    messages.push(buildCliUserMessage(turn.content, attachments, seeModel, picNos));
     const turnId = rec.user(typed, attachments);
     cliHookCtx = { sessionId: rec.id, workspace };
     await srv.snapshotTurn(rec.id, workspace, turnId, 'start').catch(() => null); // lib/snapshots.js: /rewind also undoes what commands change
@@ -3795,7 +3846,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         try {
           const att = await loadCliAttachment(arg);
           cliPendingAttachments.push(att);
-          console.log(`Attached ${att.name} (${att.kind}) for the next message.${att.kind === 'video' ? ' The terminal has no browser, so the AI gets no frames of it here and can\'t look closer at it (inspect_frame, scrub_clip, diff_frames): for that, attach it in the Comedy Harness app.' : ''}`);
+          console.log(`Attached ${att.name} (${att.kind}${att.hearing ? `, measured: ${att.hearing.duration.toFixed(1)} s${att.hearing.loud?.integrated != null ? `, ${att.hearing.loud.integrated.toFixed(1)} LUFS` : ''}` : ''}) for the next message.${att.kind === 'video' ? ' The terminal has no browser, so the AI gets no frames of it here and can\'t look closer at it (inspect_frame, scrub_clip, diff_frames): for that, attach it in the Comedy Harness app.' : ''}`);
         } catch (e) { console.error(`${C.bad}Couldn't attach ${arg}:${C.reset} ${e.message}`); }
       }
       promptNext(); continue;

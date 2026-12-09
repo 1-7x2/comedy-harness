@@ -3126,3 +3126,15 @@
 3199	{0} terlihat sama dengan frame sebelumnya, jadi tidak dikirim lagi.
 3200	Tampilkan video ke AI frame demi frame (5 per detik)
 3201	Setiap frame mendapat tag seperti “clip.mp4 frame #12”. Frame yang terlihat sama hanya dikirim sekali, dan sisanya dikemas ke beberapa gambar, jadi tetap ringan. Mati: 8 frame diam.
+3202	Gambar suara
+3203	Gambar suara yang diterima AI bersama Lembar Suaranya: bentuk gelombang, spektrogram dengan garis nada, dan kenyaringan dari waktu ke waktu.
+3204	suara lebih dari 200 MB
+3205	Tidak bisa mengukur {0}: {1}
+3206	Tidak diukur ({0}): AI hanya mendapat namanya
+3207	mengukur suara…
+3208	Mendengarkan
+3209	suaranya
+3210	lebih dari {0} menit, terlalu panjang untuk diukur di sini
+3211	format suara ini tidak bisa didekode di sini
+3212	tidak ada suara di dalamnya
+3213	video ini tidak punya trek suara yang bisa dibaca
