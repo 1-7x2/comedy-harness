@@ -3149,11 +3149,19 @@ function endRunning(s) {
 // the turn that wrote it is done: each step with its state, ticking off as it goes. A long list, or a long answer,
 // shows only the step it is on; a click opens the whole list (remembered per chat until the app restarts).
 const tasksOpen = new Map(); // chat id -> true (opened) / false (closed by you)
+// The answer the turn's cards hang under: while it runs, the newest answer; once it is done, its last answer with the
+// next-step box or with words (the reviewer's card can come after it), so the box, the task list and the files card
+// stay together under the answer you read.
+function cardAnchor(s) {
+  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
+  const turn = s.messages.slice(lastUser + 1).filter((m) => m.role === 'assistant' && !m.nudge);
+  if (state.running.has(s.id)) return turn.at(-1) || null;
+  return [...turn].reverse().find((m) => m.nextStep) || [...turn].reverse().find((m) => String(m.content || '').trim()) || turn.at(-1) || null;
+}
 function turnTasksHtml(s, m) {
   const todos = (s.todos || []).filter((t) => t?.content);
   if (!todos.length || s.subagent) return '';
-  const latest = s.messages.filter((x) => x.role === 'assistant' && !x.nudge).at(-1);
-  if (latest?.id !== m.id) return '';
+  if (cardAnchor(s)?.id !== m.id) return '';
   const lastUser = s.messages.map((x) => x.role).lastIndexOf('user');
   const wrote = s.messages.slice(lastUser + 1).some((x) => (x.toolCalls || []).some((t) => t.name === 'todo_write'));
   if (!state.running.has(s.id) && !wrote) return '';
@@ -5698,12 +5706,13 @@ async function runTurn(s) {
     for (let step = 0; step < 50 && !run.final; step++) {
       if (run.ac.signal.aborted) break;
       if (!s.subagent && await spendCapHit(s, model)) break; // a spend cap reached pauses the chat before the next model call
+      // What the user sent while it worked goes in first, so the tools it offers (hand_off_task) are in this step's list.
+      if (run.steer?.length && !s.subagent) deliverSteer(s, run.steer.splice(0, run.steer.length)); // /steer, /inject, Ctrl+Enter while it worked
       const tools = quiet ? [] : toolsFor(s, model, run.skipTools, run.light, run.noteTurn);
       const later = quiet ? [] : laterTools(s, model, run.skipTools, run.light, run.noteTurn); // found with find_tool, or loaded by calling them
       tools.later = later;
       const leadMail = s.team ? teamMail(s, 'lead') : '';
       if (leadMail) harnessNudge(s, leadMail);
-      if (run.steer?.length && !s.subagent) deliverSteer(s, run.steer.splice(0, run.steer.length)); // /steer, /inject, Ctrl+Enter while it worked
       if (s.bgDone?.length) { harnessNudge(s, s.bgDone.map((b) => `[Background helper ${b.name} ${b.ok ? 'finished' : 'failed'}. Its report:\n${b.output}]`).join('\n\n')); s.bgDone = []; }
       if (s.forksDone?.length && step > 0) { harnessNudge(s, s.forksDone.map((f) => `[The chat “${f.title}” that you started finished. Its last answer:\n${f.output}]`).join('\n\n')); s.forksDone = []; }
       await beatRunning(s, run, model); // what runs where (lib/runningjobs.js): the others in this project go in the request
@@ -7704,7 +7713,9 @@ async function noteDeliverables(s, turn) {
   const i = s.messages.findIndex((x) => x.id === turn);
   if (i < 0) return;
   const after = s.messages.slice(i + 1);
-  const last = [...after].reverse().find((x) => x.role === 'assistant');
+  // (under the answer with the next-step box or with words: the reviewer's card can come after it)
+  const answers = after.filter((x) => x.role === 'assistant' && !x.nudge).reverse();
+  const last = answers.find((x) => x.nextStep) || answers.find((x) => String(x.content || '').trim()) || answers[0];
   if (!last) return;
   const net = await api(`/api/snapshots/net?sessionId=${encodeURIComponent(s.id)}&turn=${encodeURIComponent(turn)}`).catch(() => null);
   // Workspace snapshots off (or no Git on this PC): the card comes from what the file tools changed in this turn, so
@@ -11523,7 +11534,7 @@ function nextStepHtml(s, m) {
   const b = m.nextStep; if (!b) return '';
   const recap = b.by === 'harness' ? recapSentences(b, T).join(' ') : b.recap;
   if (!recap && !b.ask) return '';
-  const latest = s.messages.filter((x) => x.role === 'assistant' && !x.nudge).at(-1)?.id === m.id;
+  const latest = cardAnchor(s)?.id === m.id;
   const live = latest && !state.running.has(s.id);
   const acts = live && b.ask ? (b.actions || []).map((a, i) => `<button class="btn small${i === 0 ? ' primary' : ''} notranslate" data-quick-send="${esc(a)}">${esc(a)}</button>`).join('') : '';
   return `<div class="next-box${b.by === 'harness' ? ' by-harness' : ''}">${recap ? `<div class="nb-recap${b.by === 'harness' ? '' : ' notranslate'}">${esc(recap)}</div>` : ''}${b.ask ? `<div class="nb-ask${latest ? '' : ' past'}"><span class="nb-q notranslate">${esc(b.ask)}</span>${acts ? `<span class="nb-acts">${acts}</span>` : ''}</div>` : ''}</div>`;
