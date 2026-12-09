@@ -164,6 +164,8 @@ export async function openPricesModal(ctx) {
   openModal(`<h2>${esc(T('Prices & spending'))}</h2>
     <label class="check"><input type="checkbox" id="pr-sync" ${st.modelsCatalogSync ? 'checked' : ''}> <span><b>${esc(T('Keep model details fresh from models.dev'))}</b> ${esc(T('Context windows, prices per million tokens and new models, checked once a day. Off: the list built into this version is used.'))}</span></label>
     <div class="aux-actions" style="margin:2px 0 0 26px;align-items:center"><span class="muted" style="font-size:12px;flex:1" id="pr-state">${esc(cat?.synced ? T('Updated {0} · {1} models', when, cat.models) : T('Using the built-in list ({0} models)', cat?.models || 0))}</span><button class="btn small" id="pr-refresh">${esc(T('Update now'))}</button></div>
+    <label class="check" style="margin-top:16px"><input type="checkbox" id="pr-compact" ${st.apiCompact400k !== false ? 'checked' : ''}> <span><b>${esc(T('Compact chats with API models at 400k tokens'))}</b> ${esc(T('Long chats fold their oldest messages into a summary at 400k tokens instead of at 80% of the model’s window, so each message sends less. Local models keep their own window.'))}</span></label>
+    <div class="help pr-compact-warn${st.apiCompact400k !== false ? ' hidden' : ''}" id="pr-compact-warn">${esc(T('Off: a chat with a 1M-token model grows to about 800k tokens before it compacts, and every message sends all of it again. Your API bill can be much higher.'))}</div>
     <div class="field" style="margin-top:16px"><label>${esc(T('Spend caps'))}</label>
       <div class="field-row"><div class="field"><label for="pr-chat">${esc(T('Per-chat cap (USD)'))}</label><input type="number" id="pr-chat" min="0" step="0.5" value="${esc(usd(st.spendCapChat))}" placeholder="${esc(T('Off'))}"></div>
         <div class="field"><label for="pr-day">${esc(T('Daily cap (USD)'))}</label><input type="number" id="pr-day" min="0" step="0.5" value="${esc(usd(st.spendCapDaily))}" placeholder="${esc(T('Off'))}"></div>
@@ -171,6 +173,7 @@ export async function openPricesModal(ctx) {
       <div class="help">${esc(T('Pauses the agent before the next model call when a cap is reached. Costs use the provider’s reported cost, or the prices above. Local models are free unless priced.'))}</div></div>
     <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Cancel'))}</button><button class="btn primary" data-x="save">${esc(T('Save'))}</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = () => { closeModal(); ctx.back?.(); };
+    el.querySelector('#pr-compact').onchange = (e) => el.querySelector('#pr-compact-warn').classList.toggle('hidden', e.currentTarget.checked);
     el.querySelector('#pr-refresh').onclick = async (e) => {
       const b = e.currentTarget; b.disabled = true; el.querySelector('#pr-state').textContent = T('Updating…');
       const r = await api('/api/models-catalog/refresh', { method: 'POST', body: '{}' }).catch((err) => ({ ok: false, error: err.message }));
@@ -180,7 +183,7 @@ export async function openPricesModal(ctx) {
     };
     el.querySelector('[data-x=save]').onclick = async () => {
       const num = (id) => Math.max(0, Number(el.querySelector(id).value) || 0);
-      await ctx.putSettings({ modelsCatalogSync: el.querySelector('#pr-sync').checked, spendCapChat: num('#pr-chat'), spendCapDaily: num('#pr-day'), spendWarnAt: Math.min(1, Math.max(0.1, num('#pr-warn') / 100 || 0.8)) });
+      await ctx.putSettings({ modelsCatalogSync: el.querySelector('#pr-sync').checked, apiCompact400k: el.querySelector('#pr-compact').checked, spendCapChat: num('#pr-chat'), spendCapDaily: num('#pr-day'), spendWarnAt: Math.min(1, Math.max(0.1, num('#pr-warn') / 100 || 0.8)) });
       await ctx.reloadModels();
       closeModal(); ctx.back?.(); toast(T('Saved'));
     };

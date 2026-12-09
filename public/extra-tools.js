@@ -221,6 +221,21 @@ export const EXTRA_TOOL_DEFS = [
     },
   },
 
+  // ---- Throwaway copies for testing (lib/testcopy.js)
+  {
+    name: 'test_copy',
+    description: 'A throwaway copy of the project (or one folder of it) for testing, in this chat\'s scratchpad, with a throwaway data folder next to it: try what could break things (deleting data, a migration, a reset, a risky command, a test that writes files) there instead of in the user\'s real project. It copies the files as they are now, uncommitted changes included; big dependency folders (node_modules, .venv) are linked, caches and .git left out. The result gives both paths and how to use them. action: make (default), list, remove.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['make', 'list', 'remove'], description: 'make (default), list, or remove (name, or "*" for all).' },
+        from: { type: 'string', description: 'The folder to copy (default: the whole working folder).' },
+        name: { type: 'string', description: 'A short name for the copy (make), or the copy to remove.' },
+        link: { type: 'boolean', description: 'false: copy node_modules and other dependency folders instead of linking them (needed to install packages in the copy).' },
+      },
+    },
+  },
+
   // ---- Preview Dev-Server tools (preview_*)
   {
     name: 'preview_list',

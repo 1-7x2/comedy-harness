@@ -6,6 +6,7 @@
 // one from the turn's tool log (reportFacts): it is added under a reply that has no report, and a reply whose report
 // misses a file it changed gets that file named. Both come from what the tools really did, never from the model.
 import { exitCodeOf, failed } from './steer.js';
+import { testCounts, checksLine } from './checks.js';
 
 export const REPORT_RULE = `Your report: when you finish a job in which you used tools (changed files, ran commands, checked something), end your reply with a short report. Use only the headings that have something under them:
 **Changed**: the files you edited, and what changed in each.
@@ -55,8 +56,16 @@ const diffStat = (d) => {
   return add || del ? { add, del } : null;
 };
 // What this turn's tool calls really did. calls: [{ name, args, content, ok, diff? }] in order.
+// Copies of old files a tool kept (lib/oldcopies.js): its result says "A copy of the old file is at <path> in case you
+// want anything back." (the same words as COPY_NOTE there).
+const COPY_LINE = /A copy of the old file is at (.+?) in case you want anything back\./g;
+export const copySentence = (p) => `A copy of the old file is at ${p} in case you want anything back.`;
+// For the models (English, like every prompt line).
+export const COPY_RULE = 'Copies of old files: before a tool changes or deletes a file with the user\'s own information (notes, documents, data, settings) or a file outside Git, Comedy Harness keeps the old version and the tool result says "A copy of the old file is at <path> in case you want anything back." Put that sentence, with its full path, word for word in your reply to the user.';
+export const COPY_RULE_LEAN = '- When a tool result says "A copy of the old file is at <path> in case you want anything back.", put that sentence in your reply.';
 export function reportFacts(calls) {
   const changed = new Map(); // path -> { add, del } | null
+  const copies = [];
   const added = new Map();
   const removed = new Set();
   const ran = [];
@@ -69,6 +78,7 @@ export function reportFacts(calls) {
   for (const c of calls || []) {
     const a = c.args || {};
     const ok = !failed(c.content, c.ok);
+    for (const m of String(c.content || '').matchAll(COPY_LINE)) if (!copies.includes(m[1].trim())) copies.push(m[1].trim());
     if (c.name === 'write_file' && ok) {
       if (/^Created /.test(String(c.content || '')) || !changed.has(a.path)) bump(/^Created /.test(String(c.content || '')) ? added : changed, a.path, null);
     } else if (['edit_file', 'multi_edit'].includes(c.name) && ok) {
@@ -88,14 +98,16 @@ export function reportFacts(calls) {
     } else if (c.name === 'run_command' && a.command) {
       const code = exitCodeOf(c.content);
       const denied = /\bthe user (denied|declined)\b|^Denied by user|^Not run, and not needed:/i.test(String(c.content || '')); // (a web server only to look at a page is answered with the preview address, not run: public/preview.js)
-      if (!denied) ran.push({ command: String(a.command).replace(/\s+/g, ' ').trim().slice(0, 90), ok, code, bg: /\bbackground\b/i.test(String(c.content || '').slice(0, 400)) && code === null });
+      if (!denied) ran.push({ command: String(a.command).replace(/\s+/g, ' ').trim().slice(0, 90), ok, code, bg: /\bbackground\b/i.test(String(c.content || '').slice(0, 400)) && code === null, checks: testCounts(c.content) });
     } else if (['web_fetch', 'web_interact'].includes(c.name) && ok && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/i.test(String(a.url || ''))) {
       if (!checked.includes(a.url)) checked.push(a.url);
     }
   }
   for (const p of added.keys()) changed.delete(p);
-  return { changed, added, removed, ran, checked };
+  return { changed, added, removed, ran, checked, copies };
 }
+// The copy sentences a reply leaves out (by the copy's path), to add under it: the user must be able to find them.
+export const missingCopies = (reply, f) => (f?.copies || []).filter((p) => !String(reply || '').replace(/\\\\/g, '\\').includes(p)).map(copySentence);
 export const hasFacts = (f) => !!f && (f.changed.size || f.added.size || f.removed.size || f.ran.length || f.checked.length) > 0;
 
 const list = (items, n = 8) => (items.length > n ? `${items.slice(0, n).join(', ')} and ${items.length - n} more` : items.join(', '));
@@ -108,7 +120,7 @@ export function reportText(f) {
   if (f.added.size) lines.push(`- Added: ${list([...f.added].map(fileItem))}`);
   if (f.removed.size) lines.push(`- Removed: ${list([...f.removed].map((p) => `\`${p}\``))}`);
   if (f.ran.length) {
-    const runs = f.ran.slice(-6).map((r) => `\`${r.command}\` ${r.bg ? '(left running in the background)' : r.ok ? `(worked${r.code !== null ? `, exit ${r.code}` : ''})` : `(failed${r.code !== null && r.code !== '0' ? `, exit ${r.code}` : ''})`}`);
+    const runs = f.ran.slice(-6).map((r) => `\`${r.command}\` ${r.bg ? '(left running in the background)' : r.checks ? `(${checksLine(r.checks)})` : r.ok ? `(worked${r.code !== null ? `, exit ${r.code}` : ''})` : `(failed${r.code !== null && r.code !== '0' ? `, exit ${r.code}` : ''})`}`);
     lines.push(`- Ran: ${runs.join('; ')}${f.ran.length > 6 ? ` (and ${f.ran.length - 6} earlier)` : ''}`);
   } else if ((f.changed.size || f.added.size) && !f.checked.length) lines.push('- Verified: nothing was run after these changes'); // (a page opened at its preview address is a check: "Opened to check" below)
   if (f.checked.length) lines.push(`- Opened to check: ${list(f.checked.map((u) => `<${u}>`), 4)}`);

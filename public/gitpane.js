@@ -8,6 +8,7 @@
 // Everything that changes GitHub, pushes, or throws work away asks first (ctx.confirmDialog).
 // ctx: { ws, api, esc, T, toast, confirmDialog, formDialog, openModal, closeModal, rerender, attachText, setInput,
 //        putSettings, md, chatId?, onWatchChange?, onProjectAdded? }
+import { prCheckCounts } from './checks.js';
 
 const enc = encodeURIComponent;
 const ui = new Map(); // folder -> { open: Set, sbs, msg, diffs: Map, comments: [{ id, file, view, side, line, code, note }] }
@@ -32,6 +33,8 @@ const badge = (esc, text, tone = '') => `<span class="cust-badge gh-badge${tone 
 const FAIL = new Set(['failure', 'error', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'stale']);
 const PASS = new Set(['success', 'completed', 'neutral', 'skipped']);
 const checkTone = (state) => { const v = String(state || '').toLowerCase(); return FAIL.has(v) ? 'bad' : PASS.has(v) ? 'ok' : 'wait'; };
+// "3 passing · 1 failing · 0 pending" before the checks themselves (public/checks.js counts them the same way).
+const checkSummary = (esc, T, checks) => { const c = prCheckCounts(checks); return `<span class="checks-sum gh-sum"><span class="${c.passed ? 'ok' : ''}">${esc(T('{0} passing', c.passed))}</span><span class="sep">·</span><span class="${c.failed ? 'bad' : ''}">${esc(T('{0} failing', c.failed))}</span><span class="sep">·</span><span>${esc(T('{0} pending', c.pending))}</span></span>`; };
 const UNMERGED = new Set(['DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU']);
 // A translated sentence with HTML put in where {0}, {1}… were: T('Merge {0} into {1}', MARK(0), MARK(1)).
 const MARK = (i) => `⟦${i}⟧`;
@@ -904,7 +907,7 @@ async function ghPr(ctx, s, body, force = false) {
   body.innerHTML = `${backHtml(esc, T('Pull requests'))}<div class="gh-pr">
     <h3 style="margin:2px 0 6px;font-size:17px;line-height:1.3"><span class="muted">#${p.number}</span> <span class="notranslate">${esc(p.title)}</span></h3>
     <div class="gh-meta" style="display:flex;gap:var(--gap-6);flex-wrap:wrap;align-items:center;font-size:12px">${stateBadge}${p.draft ? badge(esc, T('Draft'), 'off') : ''}${decision ? badge(esc, decision[0], decision[1]) : ''}<span class="mono notranslate">${esc(p.head)} → ${esc(p.base)}</span><span class="diff-badge"><span class="diff-add">+${Number(p.additions) || 0}</span><span class="diff-del">−${Number(p.deletions) || 0}</span></span><span class="muted">${fill(esc, T('by {0}', MARK(0)), `<span class="notranslate">${esc(p.author)}</span>`)}</span>${labelsHtml(esc, p.labels)}</div>
-    <div class="g-checks gh-checks" style="align-items:center;margin:10px 0 6px"><span class="muted" style="font-size:12px;font-weight:600">${esc(T('Checks'))}</span>${checks.length ? checks.map((c) => `<button type="button" class="cust-badge gh-check" data-url="${esc(c.url || '')}" title="${esc(`${c.state || ''}${c.details ? ` · ${c.details}` : ''}`)}" style="gap:4px;cursor:pointer">${toneIcon(checkTone(c.state), '', 11)}<span class="notranslate">${esc(c.name)}</span></button>`).join('') : `<span class="muted" style="font-size:12px">${esc(T('No checks reported.'))}</span>`}<button type="button" class="aux-mini" data-pa="refresh" style="gap:var(--gap-5)">${ic('refresh')}${esc(T('Refresh'))}</button></div>
+    <div class="g-checks gh-checks" style="align-items:center;margin:10px 0 6px"><span class="muted" style="font-size:12px;font-weight:600">${esc(T('Checks'))}</span>${checks.length ? checkSummary(esc, T, checks) : ''}${checks.length ? checks.map((c) => `<button type="button" class="cust-badge gh-check" data-url="${esc(c.url || '')}" title="${esc(`${c.state || ''}${c.details ? ` · ${c.details}` : ''}`)}" style="gap:4px;cursor:pointer">${toneIcon(checkTone(c.state), '', 11)}<span class="notranslate">${esc(c.name)}</span></button>`).join('') : `<span class="muted" style="font-size:12px">${esc(T('No checks reported.'))}</span>`}<button type="button" class="aux-mini" data-pa="refresh" style="gap:var(--gap-5)">${ic('refresh')}${esc(T('Refresh'))}</button></div>
     <div class="gh-watch" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:8px 0">
       ${sw('data-w="watch"', !!watch, T('Watch PR'), T('Check this pull request every minute and tell this chat when checks fail, reviews arrive or it is merged.'), !open)}
       ${sw('data-w="autoFix"', !!watch?.autoFix, T('Auto-fix CI'), T('When a check fails, the AI in this chat gets the failing log and fixes it.'), !open)}

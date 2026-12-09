@@ -3154,3 +3154,30 @@
 3211	this sound format could not be decoded here
 3212	there is no sound in it
 3213	the video has no sound track that could be read
+3214	This page didn’t open
+3215	The site’s security certificate didn’t match. Your network may be blocking this site.
+3216	The address couldn’t be found. Check the spelling.
+3217	This PC is offline.
+3218	Nothing answered at this address. If it’s on this PC, start its server first.
+3219	The site took too long to answer.
+3220	Something went wrong while loading it.
+3221	make a throwaway copy of the project for testing
+3222	Compact chats with API models at 400k tokens
+3223	Long chats fold their oldest messages into a summary at 400k tokens instead of at 80% of the model’s window, so each message sends less. Local models keep their own window.
+3224	Off: a chat with a 1M-token model grows to about 800k tokens before it compacts, and every message sends all of it again. Your API bill can be much higher.
+3225	Suggested task
+3226	Forks this chat
+3227	Starts fresh
+3228	Do it here
+3229	Start session
+3230	Open this chat
+3231	You chose to do it here
+3232	Dismissed
+3233	Not started
+3234	Not open in this window
+3235	Waiting for your OK
+3236	Finished
+3237	The chat “{0}” finished
+3238	{0} passing
+3239	{0} failing
+3240	{0} pending

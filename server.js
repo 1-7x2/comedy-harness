@@ -16,6 +16,9 @@ import { extractText } from './lib/extract.js';
 import { studioTools, openMade, imageFile, outputDir } from './lib/studio.js';
 import { hearingRoutes } from './lib/hearing.js';
 import { videoToolRoutes } from './lib/videotools.js';
+import { createOldCopies, sweepOldCopies, BACKUPS_FOLDER, COPY_NOTE } from './lib/oldcopies.js';
+import { makeTestCopy, listTestCopies, removeTestCopy, testCopyText } from './lib/testcopy.js';
+import { createRunning } from './lib/runningjobs.js';
 import { placeOutput, outputRoot, scratchRoot, scratchDir, listScratch, clearScratch, sweepScratch, keepScratch, ensureWorkFolders, tidyWorkFolders, moveOldScratch, WORK_FOLDERS, NOTES_FILE, readChatNotes, writeChatNotes, hasNotes, notesExcerpt } from './lib/workfolders.js';
 import { withFileLocks } from './lib/filelock.js';
 import { eventBus, publish as publishEvent } from './lib/runtime/event-bus.js';
@@ -128,6 +131,7 @@ const DATA = process.env.COMEDY_DATA || path.join(ROOT, 'data');
 setToolsHome(DATA); // Comedy Harness's own copies of the code-intelligence programs (lib/toolhome.js)
 const SESSIONS = path.join(DATA, 'sessions');
 const scratchDirFor = (id) => scratchDir(DATA, id); // a chat's scratchpad (lib/workfolders.js)
+const running = createRunning(path.join(DATA, 'running')); // which models run where right now (lib/runningjobs.js)
 // The folders in Documents\Comedy Harness are shared by every copy of the app on this PC. Only the app's own data
 // folder (the desktop app's, or the project's data\ when started with npm start) makes, tidies and sweeps them: a test
 // or a second copy started on a throwaway data folder (COMEDY_DATA set by hand) leaves them alone, unless it has its
@@ -235,6 +239,7 @@ const DEFAULT_SETTINGS = {
   fastModel: '',                 // the model /fast switches to ("provider:model")
   fallbackModels: '',            // models tried in turn when the chat's model is busy or down ("provider:model, …")
   virtualModels: {},             // user-configurable virtual router rules (lib/router.js, e.g. router:auto)
+  apiCompact400k: true,          // API models compact at 400k tokens (public/context.js compactWindow); off: at 80% of their own window
   spendCapChat: 0,               // pause a chat's model calls past this many USD (0: off; public/spendcap.js)
   spendCapDaily: 0,              // pause every chat's model calls past this many USD today (0: off)
   spendWarnAt: 0.8,              // warn at this share of a spend cap
@@ -3617,6 +3622,22 @@ const tools = {
     const shot = run.results.flatMap((r) => r.tests).find((t) => t.failed?.screenshot)?.failed.screenshot;
     return shot ? { text: `${text}\nA model that can see images gets the first failure's screenshot with this result.`, meta: { image: `data:image/png;base64,${fs.readFileSync(shot).toString('base64')}` } } : text;
   },
+  // A throwaway copy of the project for testing, in the chat's scratchpad (lib/testcopy.js).
+  async test_copy({ action = 'make', from = '.', name = '', link = true } = {}, ws, ctx) {
+    const scratch = scratchDir(DATA, ctx?.sessionId || 'cli');
+    const act = String(action || 'make').toLowerCase();
+    if (act === 'list') {
+      const list = await listTestCopies(scratch);
+      return list.length ? `Throwaway copies of this chat:\n${list.map((c) => `- ${c.name}: ${c.path} (made ${new Date(c.mtime).toLocaleString()})`).join('\n')}` : 'This chat has no throwaway copies. Make one with test_copy.';
+    }
+    if (act === 'remove') {
+      const gone = await removeTestCopy(scratch, String(name || '*'));
+      return gone.length ? `Removed the throwaway cop${gone.length === 1 ? 'y' : 'ies'} ${gone.join(', ')} (links were removed as links: the real project's folders are untouched).` : `No throwaway copy named "${name}". test_copy with action list shows them.`;
+    }
+    if (!ws || !localWs(ws)) throw new Error('test_copy needs a project folder on this PC.');
+    const r = await makeTestCopy(resolveIn(ws, String(from || '.')), scratch, { name: String(name || ''), link: link !== false });
+    return testCopyText(r);
+  },
   // The user's own browser, where they are signed in (Comedy Harness Bridge, lib/userbrowser.js). Every call asks
   // the user (public/approval.js); the extension never types into password fields.
   async user_browser(args = {}) {
@@ -4046,7 +4067,7 @@ const tools = {
       for (let hop = 0; ; hop++) {
         const blocked = blockedAddress(u.href);
         if (blocked) throw Object.assign(new Error(blocked), { blocked: true });
-        r = await fetch(u, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': SEARCH_UA }, redirect: 'manual' });
+        r = await pageFetch(u, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': SEARCH_UA }, redirect: 'manual' }); // Secure DNS when the lookup was blocked
         const loc = [301, 302, 303, 307, 308].includes(r.status) && r.headers.get('location');
         if (!loc || hop >= 8) break;
         u = new URL(loc, u);
@@ -4164,6 +4185,26 @@ for (const [name, filesOf] of Object.entries(LOCKED_FILES)) {
     let files = [];
     try { files = args && ws && localWs(ws) ? filesOf(args, ws) : []; } catch { /* a bad path: the tool says so itself */ }
     return files.length ? withFileLocks(files, () => run.call(tools, args, ws, ctx)) : run.call(tools, args, ws, ctx);
+  };
+}
+// A copy of the old file where the user can find it (lib/oldcopies.js): before a file tool changes or deletes a file
+// with the user's own information (or any file outside Git), the old version goes to Documents\Comedy Harness\Backups
+// and the result ends with "A copy of the old file is at <path> in case you want anything back."
+const oldCopies = createOldCopies({ root: () => outputRoot(), skip: () => [scratchRoot(DATA), DATA, path.join(outputRoot(), BACKUPS_FOLDER)] });
+for (const [name, filesOf] of Object.entries(LOCKED_FILES)) {
+  const run = tools[name];
+  tools[name] = async (args = {}, ws, ctx) => {
+    let files = [];
+    try { files = args && ws && localWs(ws) ? filesOf(args, ws) : []; } catch { /* a bad path: the tool says so itself */ }
+    const turn = ctx?.turn?.id ? `${ctx?.turn?.chat || ''}/${ctx.turn.id}` : '';
+    const pending = files.length ? await oldCopies.before(files, turn) : [];
+    const out = await run.call(tools, args, ws, ctx);
+    if (!pending.length) return out;
+    const kept = await oldCopies.after(pending, turn);
+    if (!kept.length) return out;
+    const note = kept.map((k) => COPY_NOTE(k.copy)).join('\n');
+    if (out && typeof out === 'object') return { ...out, text: `${out.text ?? ''}\n\n${note}`, meta: { ...(out.meta || {}), oldCopies: kept } };
+    return `${out ?? ''}\n\n${note}`;
   };
 }
 // After a change (roadmap steps 13 and 14), on a folder on this PC: the project's own formatter, when autoFormat is on
@@ -4450,6 +4491,39 @@ async function searchFetch(url, { method = 'GET', headers = {}, body, timeout = 
     }
   }
   return requestSecureDns(url, { method, headers, body, timeout: Math.max(timeout, 8000) });
+}
+// web_fetch through Secure DNS (2026-12-09): the same answer fetch gives, as much of it as web_fetch reads (status,
+// headers, text). Used when the provider's DNS sent a public page to a block page (a certificate for another name, no
+// such host): the Browser tab does the same since that day (electron/browser.js SECURE_DNS_SERVERS).
+async function fetchSecureDns(u, { headers = {}, timeout = 20000 } = {}) {
+  const ip = await resolveSecure(u.hostname);
+  return new Promise((resolve, reject) => {
+    const mod = u.protocol === 'http:' ? http : https;
+    const req = mod.request(u, { method: 'GET', headers, timeout, lookup: (_h, o, cb) => (o?.all ? cb(null, [{ address: ip, family: 4 }]) : cb(null, ip, 4)) }, (res) => {
+      const chunks = []; let size = 0;
+      res.on('data', (c) => { size += c.length; if (size > 8e6) req.destroy(new Error('response too large')); else chunks.push(c); });
+      res.on('end', () => {
+        const buf = Buffer.concat(chunks);
+        resolve({ status: res.statusCode, body: null, headers: { get: (k) => { const v = res.headers[String(k).toLowerCase()]; return Array.isArray(v) ? v.join(', ') : v ?? null; } }, text: async () => buf.toString('utf8') });
+      });
+    });
+    req.on('timeout', () => req.destroy(Object.assign(new Error('timed out'), { name: 'TimeoutError' })));
+    req.on('error', reject);
+    req.end();
+  });
+}
+// A name on the internet (not this PC, not the local network, not an address): only those are looked up again.
+const publicHostName = (h) => /\.[a-z]{2,}$/i.test(String(h)) && !/(^|\.)(localhost|local|lan|home|internal|intranet|corp|test|invalid)$/i.test(String(h)) && !/^\d+(\.\d+){3}$|:/.test(String(h));
+async function pageFetch(u, init) {
+  const host = u.hostname;
+  if (secureDnsHosts.has(host)) return fetchSecureDns(u, { headers: init.headers });
+  try { return await fetch(u, init); }
+  catch (e) {
+    const why = `${e?.cause?.code || ''} ${e?.code || ''} ${e?.cause?.message || ''} ${e?.message || ''}`;
+    if (!publicHostName(host) || !/SSL|TLS|CERT|ENOTFOUND|EAI_|ALTNAME/i.test(why)) throw e;
+    try { const r = await fetchSecureDns(u, { headers: init.headers }); secureDnsHosts.add(host); return r; }
+    catch { throw e; } // Secure DNS did not help either: the first error is the one to explain
+  }
 }
 let ddgPausedUntil = 0;
 async function searchDuckDuckGo(q, max = 5) {
@@ -6037,6 +6111,14 @@ async function handleApi(req, res, url) {
     const { workspace, text = '' } = await readBody(req);
     return send(res, 200, { matches: matchGuides(text, workspace) });
   }
+  // Which models are running where (lib/runningjobs.js): each step of a turn says so and gets the others in its folder.
+  if (p === '/api/running' && m === 'POST') {
+    const b = await readBody(req);
+    if (b.end) { await running.end(String(b.id || '')); return send(res, 200, { ok: true }); }
+    await running.beat({ ...b, by: 'app' });
+    return send(res, 200, { others: b.workspace ? await running.list({ workspace: String(b.workspace), exclude: String(b.id || '') }) : [] });
+  }
+  if (p === '/api/running' && m === 'GET') return send(res, 200, { running: await running.list({ workspace: url.searchParams.has('workspace') ? url.searchParams.get('workspace') : null }) });
   if (p === '/api/work/check' && m === 'POST') {
     const { workspace, files = [], renames = [] } = await readBody(req);
     if (!workspace) return send(res, 200, { verify: null, leftovers: [] }); // No project: no project to check
@@ -7361,6 +7443,7 @@ export {
   hooksOf,
   toolLimits,
   scratchDirFor,
+  running,
   serverApproval,
   discoverModes,
   modeToolProblem,
@@ -7552,7 +7635,7 @@ server.on('listening', () => {
   // desktop app, so the browser version and the test suite never write into the IDEs' settings.
   if (EMBEDDED) setTimeout(() => { ideAutoConnect(); }, 8000).unref?.();
   // Scratchpads of deleted chats, left over a week, are removed (lib/workfolders.js).
-  setTimeout(() => { let ids = []; try { ids = fs.readdirSync(SESSIONS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)); } catch { /* none yet */ } if (sharedFoldersMine()) sweepScratch(DATA, ids).catch(() => {}); }, 20000).unref?.();
+  setTimeout(() => { let ids = []; try { ids = fs.readdirSync(SESSIONS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)); } catch { /* none yet */ } if (sharedFoldersMine()) { sweepScratch(DATA, ids).catch(() => {}); sweepOldCopies(outputRoot()).catch(() => {}); } }, 20000).unref?.(); // and the copies of old files older than 30 days (lib/oldcopies.js)
   // Automations are checked every 30 seconds by the server (not the page), first a few seconds after the start.
   if (!autoTimer) { autoTimer = setInterval(checkAutomationsNow, 30000); autoTimer.unref?.(); setTimeout(checkAutomationsNow, 5000).unref?.(); }
   // Approved autoStart sidecars and optional webhook listener (off by default).

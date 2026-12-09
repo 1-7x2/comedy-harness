@@ -42,6 +42,14 @@ export const estimateTokens = (x) => {
 };
 export const COMPACT_AT = 0.8; // compact when a request would use more than this share of the window
 export const COMPACT_TO = 0.55; // and fold until it is about this full
+// API models compact at 400k tokens (2026-12-09), on by default: a model with a 1M window would otherwise grow to 800k
+// before compacting, and every request sends the whole chat again, so each message costs more on an API bill (and
+// answers slow down). Local models are not billed per token: they keep their own window. Settings → Models & keys →
+// Prices & spending turns it off (apiCompact400k: false), with a warning about the bill.
+export const API_COMPACT_TOKENS = 400000;
+// The window compaction counts from: the model's own, or a smaller one whose 80% mark is 400k (so it folds back to
+// about 275k), for an API model with the setting on.
+export const compactWindow = (limit, { api = false, on = true } = {}) => (api && on && (limit || 0) * COMPACT_AT > API_COMPACT_TOKENS ? Math.round(API_COMPACT_TOKENS / COMPACT_AT) : (limit || 0));
 
 // ---------------------------------------------------------------- the countdown ("18.2k until auto-compact")
 // What the next request will cost, the same sum the compaction check makes: the messages, the tools on the wire

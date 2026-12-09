@@ -3140,3 +3140,30 @@
 3211	este formato de sonido no se pudo decodificar aquí
 3212	no tiene sonido
 3213	el vídeo no tiene una pista de sonido que se pueda leer
+3214	Esta página no se abrió
+3215	El certificado de seguridad del sitio no coincidía. Puede que tu red esté bloqueando este sitio.
+3216	No se encontró la dirección. Revisa cómo está escrita.
+3217	Este PC no tiene conexión.
+3218	Nada respondió en esta dirección. Si está en este PC, inicia primero su servidor.
+3219	El sitio tardó demasiado en responder.
+3220	Algo salió mal al cargarla.
+3221	hacer una copia desechable del proyecto para pruebas
+3222	Compactar los chats con modelos de API a los 400k tokens
+3223	Los chats largos resumen sus mensajes más antiguos a los 400k tokens en vez de al 80 % de la ventana del modelo, así cada mensaje envía menos. Los modelos locales mantienen su propia ventana.
+3224	Desactivado: un chat con un modelo de 1M tokens crece hasta unos 800k tokens antes de compactarse, y cada mensaje vuelve a enviarlo todo. Tu factura de la API puede ser mucho más alta.
+3225	Tarea sugerida
+3226	Bifurca este chat
+3227	Empieza de cero
+3228	Hacerlo aquí
+3229	Iniciar sesión
+3230	Abrir este chat
+3231	Elegiste hacerlo aquí
+3232	Descartada
+3233	No iniciado
+3234	No está abierto en esta ventana
+3235	Esperando tu visto bueno
+3236	Terminado
+3237	El chat «{0}» terminó
+3238	{0} superadas
+3239	{0} fallidas
+3240	{0} pendientes

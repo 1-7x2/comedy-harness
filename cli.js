@@ -90,16 +90,17 @@ const srv = await import('./server.js');
 await srv.ready;
 // Hidden plugins (wordplay decoder, joke sense): the same ones every model in the app gets.
 const { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, weakModel, brainRule, bugSweepNote, JOKE_GUIDE } = await import('./public/plugins/index.js');
-const { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, hasReport, reportFacts, reportText, missingFromReport } = await import('./public/report.js');
+const { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, hasReport, reportFacts, reportText, missingFromReport, missingCopies } = await import('./public/report.js');
 const { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine } = await import('./public/lookup.js');
-const { SCRATCH_RULE, SCRATCH_RULE_LEAN, mapScratch } = await import('./public/scratchpad.js');
+const { mapScratch, scratchRule } = await import('./public/scratchpad.js');
+const { othersNote, CLI_TEXT: FORK_CLI_TEXT } = await import('./public/forks.js');
 const { NOTES_RULE_SELF: NOTES_RULE, NOTES_RULE_LEAN, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } = await import('./public/chatnotes.js'); // what compaction keeps
 const { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } = await import('./public/mediaratio.js'); // picture and video shape
 const { SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } = await import('./public/textrules.js');
 const { shipState } = await import('./lib/ship.js');
 const { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, parseLooseJson, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName } = await import('./public/toolrepair.js');
 const { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN } = await import('./public/integrity.js');
-const { taskGoal, crumb, doneSoFar, anchorNote, failed: stepFailed, stallReason, NUDGE, renamesIn, unfinishedNote, cleanEcho, ECHO_RE } = await import('./public/steer.js');
+const { taskGoal, crumb, doneSoFar, anchorNote, failed: stepFailed, stallReason, NUDGE, renamesIn, unfinishedNote, cleanEcho, ECHO_RE, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN } = await import('./public/steer.js');
 const { compactTools, schemaProfile } = await import('./public/schema.js');
 const { quickAsk, quickMath } = await import('./public/quickask.js');
 const { isStaticServer, previewNote, previewRule, previewForFileUrl } = await import('./public/preview.js');
@@ -125,7 +126,7 @@ const { NOTE_TOOL_DEFS, NOTE_READ } = await import('./public/notes.js');
 const { projectNotesBrief, projectNotesLog } = await import('./lib/projectnotes.js'); // the project's notes in Obsidian, as in the app
 const { userRules, plainFacts, logEntry, replyGist, loggable } = await import('./public/projectnotes.js');
 let cliTurnLogs = []; // this message's tool logs (a Stop hook can send the agent back for another run): the project log entry
-const { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, tokensShort } = await import('./public/context.js');
+const { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, tokensShort, compactWindow } = await import('./public/context.js');
 const { discoverModes, modeFor, modeAllowsTool } = await import('./lib/modes.js'); // custom modes (.comedy/modes/*.md)
 const { usageCostUsd, spendStatus, spendLine } = await import('./public/spendcap.js'); // per-chat / daily spend caps
 // This run's tokens (every model call, helpers' included) and the rolling summary of what was compacted.
@@ -431,7 +432,7 @@ const CLI_TOOL_DEFS = [
 const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'batch_tools', 'web_search', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'read_image_text', 'detect_palette', 'listen_to_sound', 'search_chats', 'todo_write', 'ask_user', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS]);
 // What only touches Comedy Harness itself (the task list, a question, a memory): never asked about.
 // (The video tools are not offered here; a call by name, from a chat begun in the app, is answered that they need the app.)
-const CLI_HARNESS = new Set(['listen_to_sound', 'todo_write', 'ask_user', 'remember', 'search_chats', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification', ...VIDEO_TOOLS]);
+const CLI_HARNESS = new Set(['start_session', 'listen_to_sound', 'todo_write', 'ask_user', 'remember', 'search_chats', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification', ...VIDEO_TOOLS]);
 const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'batch_tools', 'web_search', 'web_fetch', 'find_guide']); // may start together (they only read)
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
@@ -440,7 +441,7 @@ const CLI_HINTS = { computer: "use the user's Windows computer: screenshot, clic
   look_at_image: 'see or measure an image file: built-in vision, zoom, points, diff', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
   manage_task: 'background processes', notebook_edit: 'Jupyter notebook cells', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide', remember: 'save a memory', search_chats: 'earlier chats',
   github_prs: 'GitHub pull requests (list, view, create, merge, auto-merge, review, inline comments)', github_issues: 'GitHub issues (list, view, create, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch a PR with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
-  manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts', preview_start: 'start dev server from launch.json', preview_stop: 'stop dev server', preview_list: 'list dev servers & configs', preview_logs: 'dev server logs', preview_inspect: 'inspect DOM element & CSS styles', preview_resize: 'emulate mobile/tablet/desktop viewport', preview_snapshot: 'accessibility snapshot', preview_screenshot: 'browser screenshot', preview_console_logs: 'browser console', preview_network: 'browser network', preview_click: 'click in preview', preview_fill: 'fill preview form', preview_eval: 'run JS in preview',
+  manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts', test_copy: 'throwaway copy of the project to test risky things in', preview_start: 'start dev server from launch.json', preview_stop: 'stop dev server', preview_list: 'list dev servers & configs', preview_logs: 'dev server logs', preview_inspect: 'inspect DOM element & CSS styles', preview_resize: 'emulate mobile/tablet/desktop viewport', preview_snapshot: 'accessibility snapshot', preview_screenshot: 'browser screenshot', preview_console_logs: 'browser console', preview_network: 'browser network', preview_click: 'click in preview', preview_fill: 'fill preview form', preview_eval: 'run JS in preview',
   read_clipboard: 'read clipboard', write_clipboard: 'copy to clipboard', list_windows: 'list open windows', open_application: 'open an app by name (one already open comes to the front), a file or a URL', present_files: 'show clickable files to user', push_notification: 'desktop notification', mcp_resources: 'list/read MCP server resources',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', note_create: 'Obsidian note', note_append: 'add to a note', note_read: 'read a note', note_search: 'search the vault', note_folders: 'vault folders', note_link: 'link notes' };
 const cliActive = new Set(); // in the order they were loaded: a new one goes at the end of the tool list
@@ -1001,6 +1002,17 @@ const cliLimit = (model) => {
   if (!m) return 128000;
   return m.provider === 'ollama' ? cliCap(m) : srv.PROVIDER_MAP[m.provider]?.models?.find((x) => x.id === m.name)?.ctx || m.ctx || 128000;
 };
+// Where auto-compaction counts from (public/context.js compactWindow): API models stop at 400k, as in the app.
+const cliCompactLimit = (model) => { const m = isVirtualModel(model) && cliLastRouted?.model ? cliLastRouted.model : model; return compactWindow(cliLimit(model), { api: !!m && m.provider !== 'ollama' && !isLocalProvider(m.provider), on: srv.settings.apiCompact400k !== false }); };
+// This run on the running list (lib/runningjobs.js), and the others in the same folder.
+async function cliBeat(rec, workspace, model, log) {
+  const id = rec?.id || `cli-${process.pid}`;
+  try {
+    await srv.running.beat({ id, title: rec?.title || 'Terminal chat', workspace, model: model?.name || '', what: log?.length ? `using ${log.at(-1).name}` : '', by: 'cli' });
+    if (!cliBeat.hooked) { cliBeat.hooked = true; process.once('exit', () => { try { fs.rmSync(path.join(srv.DATA, 'running', `${id}.json`), { force: true }); } catch { /* gone */ } }); }
+    return await srv.running.list({ workspace, exclude: id });
+  } catch { return []; }
+}
 // Big Brain (public/plugins/bigbrain.js): a small model, or thinking set to Off or Low, gets the thinking aids.
 const cliWeak = (model) => !!model && weakModel({ name: model.name, paramCount: cliLimits.get(model.name)?.params, caps: [] }, srv.settings.think || 'on');
 // "18.2k until auto-compact" after each turn: the same sum cliCompact makes for the next request.
@@ -1008,7 +1020,7 @@ let cliLastNeed = null;
 function cliCountdown(model, messages) {
   if (!cliLastNeed || !model) return '';
   const need = requestNeed(model, cliView(messages, model, [], false), compactTools(cliLastNeed.tools, schemaProfile(model, srv.settings.schemaProfile)));
-  return countdownText(untilCompact(need, cliLimit(model)));
+  return countdownText(untilCompact(need, cliCompactLimit(model)));
 }
 const cliWebOn = () => srv.settings.webSearch !== false && srv.settings.permissions?.internetAccess !== 'off';
 const HARNESS_NOTE = /^(SYSTEM:|Comedy Harness check:)/;
@@ -1057,7 +1069,7 @@ async function cliJobNotes(facts, reply) {
   await cliDraftNotes(await cliNotesAt(), { after: 'job', state: notesState(reply) });
 }
 async function cliCompact(model, messages, view, toolDefs, turnUsage, { force = false, focus = '', helper = false, summaryRef = null, signal = null } = {}) {
-  const limit = cliLimit(model);
+  const limit = cliCompactLimit(model); // the model's window, or 500k for an API model (compacts at 400k)
   const need = requestNeed(model, view, compactTools(toolDefs, schemaProfile(model, srv.settings.schemaProfile)));
   if (!helper) cliLastNeed = { need, limit, tools: toolDefs };
   if (!force && need <= limit * COMPACT_AT) return false;
@@ -1394,6 +1406,7 @@ const cliAgo = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s
 async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId }) {
   const a = tc.args || {};
   if (VIDEO_TOOLS.includes(tc.name)) return { ok: true, output: VIDEO_TOOLS_NEED_APP }; // (not a failure to retry: the answer is to say so)
+  if (tc.name === 'start_session') return { ok: true, output: FORK_CLI_TEXT }; // public/forks.js: the app's
   if (tc.name === 'listen_to_sound') return cliListen(a, rec);
   if (tc.name === 'todo_write') {
     const todos = (Array.isArray(a.todos) ? a.todos : []).filter((t) => t?.content).map((t) => ({ content: String(t.content), status: ['pending', 'in_progress', 'completed'].includes(t.status) ? t.status : 'pending' }));
@@ -1708,8 +1721,10 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     const activeTools = !lazy ? allowed : [...allowed.filter((t) => (CLI_CORE.has(t.name) || CLI_EXT_TOOLS.has(t.name)) && !cliActive.has(t.name)), ...[...cliActive].map((n) => allowed.find((t) => t.name === n)).filter(Boolean)];
     const later = allowed.filter((t) => !activeTools.includes(t));
     const curSummary = () => (summaryRef ? summaryRef.value : cliSummary);
+    const others = helper ? [] : await cliBeat(rec, workspace, model, log); // the other models running in this folder (lib/runningjobs.js)
     let view = cliView(messages, model, log, mode === 'plan', curSummary(), summaryRef ? (summaryRef.kept || {}) : null);
     if (await cliCompact(model, messages, view, activeTools, turnUsage, { helper, summaryRef, signal })) view = cliView(messages, model, log, mode === 'plan', curSummary(), summaryRef ? (summaryRef.kept || {}) : null); // past 80% of the window: fold the oldest part
+    if (others.length && view.length) { const last = view[view.length - 1]; view[view.length - 1] = { ...last, content: `${typeof last.content === 'string' ? last.content : cliMsgText(last.content)}\n\n${othersNote(others)}` }; }
     let reply; let live; let stepOverflowRetried = false;
     let said = ''; let resumedFrom = ''; let viewBase = null; // a reply the network cut off goes on from where it stopped
     for (;;) {
@@ -1757,7 +1772,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       if (r) { reply.toolCalls = r.calls; reply.content = r.text; }
     }
     // other harnesses' names and arguments, see toolrepair.js; a video tool (the app's) is answered that it needs the app
-    reply.toolCalls = reply.toolCalls.map((tc) => (VIDEO_TOOLS.includes(tc.name) ? tc : repairToolCall(tc, activeTools, later)));
+    reply.toolCalls = reply.toolCalls.map((tc) => (VIDEO_TOOLS.includes(tc.name) || tc.name === 'start_session' ? tc : repairToolCall(tc, activeTools, later)));
     const echoed = !reply.toolCalls.length && (/<\/?tool_(?:response|result|output)>|\[Comedy Harness, not part of the tool output/.test(reply.content || '') || ECHO_RE.test(reply.content || '')); // a made-up tool result (public/steer.js)
     if (reply.content) reply.content = cleanEcho(reply.content.replace(/<\/?tool_(?:response|call|result)>\s*/g, '')); // small models echo the wrapper around a tool result, and the harness's own notes
     for (const tc of reply.toolCalls) if (tc.activate) cliActivate(tc.activate); // a tool called by name loads
@@ -1924,6 +1939,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         // none; a report that leaves out a changed file gets it named. It stays in the history for the next turn.
         const facts = reportFacts(log);
         let extra = '';
+        const copies = missingCopies(reply.content, facts); // "A copy of the old file is at …" (lib/oldcopies.js)
+        if (copies.length) { console.log(`\n${copies.join('\n')}`); assistantMsg.content = `${assistantMsg.content}\n\n${copies.join('\n')}`; if (recMsg) recMsg.content = assistantMsg.content; }
         if (!hasReport(reply.content)) extra = reportText(facts);
         else { const missing = missingFromReport(reply.content, facts); if (missing.length) extra = `Also changed this turn (from the tool log): ${missing.join(', ')}`; }
         if (extra) { console.log(`\n${C.dim}${extra}${C.reset}`); assistantMsg.content = `${assistantMsg.content}\n\n${extra}`; if (recMsg) recMsg.content = assistantMsg.content; }
@@ -2962,7 +2979,8 @@ async function main() {
     const building = isBuildRequest(text);
     const ship = agent ? (building ? (local ? SHIP_RULE_LEAN : SHIP_RULE) : '')
       : building ? (mode === 'plan' ? SHIP_PLAN_RULE : SHIP_CHAT_RULE) : '';
-    const work = agent ? `\nDo the work with your tools: create new files with write_file, look with list_dir, read_file and search_files, run things with run_command. Never paste a whole program into the chat for the user to copy: write it to files. Check your work by running it, and never say something works or exists unless a tool result shows it.${previewBase ? `\n${previewRule(previewBase, local)}` : ''}\n${local ? EDIT_RULE_LEAN : EDIT_RULE}\n${local ? TEST_RULE_LEAN : TEST_RULE}\n${local ? OPTIMIZE_RULE_LEAN : OPTIMIZE_RULE}\n${local ? BUGFIX_RULE_LEAN : BUGFIX_RULE}\n${local ? REPORT_RULE_LEAN : REPORT_RULE}\n`
+    const work = agent ? `\nDo the work with your tools: create new files with write_file, look with list_dir, read_file and search_files, run things with run_command. Never paste a whole program into the chat for the user to copy: write it to files. Check your work by running it, and never say something works or exists unless a tool result shows it.
+${local ? LIVE_CHECK_RULE_LEAN : LIVE_CHECK_RULE}${previewBase ? `\n${previewRule(previewBase, local)}` : ''}\n${local ? EDIT_RULE_LEAN : EDIT_RULE}\n${local ? TEST_RULE_LEAN : TEST_RULE}\n${local ? OPTIMIZE_RULE_LEAN : OPTIMIZE_RULE}\n${local ? BUGFIX_RULE_LEAN : BUGFIX_RULE}\n${local ? REPORT_RULE_LEAN : REPORT_RULE}\n`
       : mode === 'plan' ? `\n${BUGFIX_RULE_PLAN}\n` : `\n${BUGFIX_RULE_CHAT}\n`;
     // Look things up instead of giving up (public/lookup.js), and Big Brain's thinking aid for shallow thinkers.
     const lookup = cliWebOn() ? `${local ? LOOKUP_RULE_LEAN : LOOKUP_RULE}\n` : '';
@@ -2994,7 +3012,7 @@ ${srv.settings.permissions?.askBeforeDownload !== false
 ${work}${find}${lookup}${brain}${asksAbout(text) ? `${abilityNote({ mode, tools: true, internet: cliWebOn(), folder: true, cli: true })}\n` : ''}
 ${mcpLine({ canManage: !['chat', 'plan'].includes(mode), servers: cliMcpSummary() })}${cliBuiltInNotes(mode)}
 ${LANGUAGE_RULE}${aiLanguageLine(srv.settings.language) ? `\n${aiLanguageLine(srv.settings.language)}` : ''}
-${ship ? `\n${ship}\n` : ''}${['chat', 'plan'].includes(mode) ? '' : `${local ? SWITCH_RULE_LEAN : SWITCH_RULE}\n${local ? SCRATCH_RULE_LEAN : SCRATCH_RULE}\n${local ? NOTES_RULE_LEAN : NOTES_RULE}\n`}${ratioInfo(cliRatio) || !local ? `${ratioPromptLine(cliRatio)}\n` : ''}
+${ship ? `\n${ship}\n` : ''}${['chat', 'plan'].includes(mode) ? '' : `${local ? SWITCH_RULE_LEAN : SWITCH_RULE}\n${scratchRule(srv.scratchDirFor(CLI_RUN.chatId || 'cli'), local)}\n${local ? NOTES_RULE_LEAN : NOTES_RULE}\n`}${ratioInfo(cliRatio) || !local ? `${ratioPromptLine(cliRatio)}\n` : ''}
 ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extras}` : ''}`;
   };
   // The hidden plugins read each message with what was said before it (the user's own words, not the notes).
