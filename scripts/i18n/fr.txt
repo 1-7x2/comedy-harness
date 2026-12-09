@@ -3214,3 +3214,30 @@
 3284	Prélèvement
 3285	des couleurs de l’image
 3286	prélever des couleurs d’un fichier image
+3287	Vos pièces jointes sont trop lourdes pour être gardées si l’app se ferme ; le texte, lui, est gardé.
+3288	En file d’attente : envoyé quand cette réponse est terminée
+3289	En file d’attente : pas encore envoyé
+3290	Envoyer maintenant : l’IA le lit à sa prochaine étape
+3291	Messages en file d’attente
+3292	Poser une question là-dessus
+3293	Ce message n’est plus dans cette discussion.
+3294	Montrer d’où ça vient
+3295	Poser une question sur ce message dans le suivant
+3296	Réessayer avec un autre modèle
+3297	Il n’y a pas d’autre modèle pour réessayer.
+3298	Question {0} sur {1}
+3299	Envoyer les réponses
+3300	Sans réponse
+3301	Nouveau coup d’œil à une image
+3302	A listé les images de cette discussion
+3303	A revu
+3304	introuvable
+3305	N’envoyer les anciennes images que quand l’IA les demande
+3306	Les images de plus de 6 de vos messages en arrière partent sous forme d’une note d’une ligne ; l’IA en revoit une quand elle en a besoin. Économise beaucoup de place, surtout avec les modèles locaux. Désactivé : chaque image part avec chaque requête.
+3307	Rechercher dans cette discussion
+3308	Utilisée
+3309	L’IA utilise cette compétence dans ce travail
+3310	L’IA a utilisé cette compétence plus tôt dans cette discussion
+3311	Arrêté à la fermeture de Comedy Harness.
+3312	d’une image précédente, à nouveau
+3313	des images de cette discussion

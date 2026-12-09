@@ -3227,3 +3227,30 @@
 3284	Picking
 3285	colors from the image
 3286	pick colors from an image file
+3287	Your attachments are too big to keep if the app closes; the text is kept.
+3288	Queued: sends when this reply is done
+3289	Queued: not sent yet
+3290	Send now: the AI reads it at its next step
+3291	Queued messages
+3292	Ask about this
+3293	That message is not in this chat any more.
+3294	Show where this is from
+3295	Ask about this message in your next one
+3296	Retry with another model
+3297	There is no other model to retry with.
+3298	Question {0} of {1}
+3299	Send answers
+3300	Not answered
+3301	Looking again at a picture
+3302	Listed the pictures in this chat
+3303	Looked again at
+3304	not found
+3305	Send older pictures only when the AI asks for them
+3306	Pictures more than 6 of your messages back go as a one-line note; the AI looks at one again when it needs it. Saves a lot of room, most of all on local models. Off: every picture goes with every request.
+3307	Find in this chat
+3308	Used
+3309	The AI is using this skill in this job
+3310	The AI used this skill earlier in this chat
+3311	Stopped when Comedy Harness closed.
+3312	again at an earlier picture
+3313	at the pictures in this chat

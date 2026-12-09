@@ -26,6 +26,8 @@ import { createNetRetry, waitForNet, resumeMessages, joinResumed, isNetworkError
 import { steerNote, hasSteer, injectedPrefix, parseDelivery } from './public/steering.js';
 import { isLocalProvider } from './lib/localengines.js';
 import { buildHandoffDraft } from './public/handoff.js';
+import { quotesNote } from './public/messagebox.js'; // what the user quoted in the app goes with their message
+import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText } from './public/lookback.js';
 import { exportHtml } from './lib/exporthtml.js';
 import { writeCiWorkflow } from './lib/forge.js';
 import * as gitx from './lib/git.js';
@@ -95,7 +97,7 @@ const { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote,
 const { mapScratch, scratchRule } = await import('./public/scratchpad.js');
 const { othersNote, CLI_TEXT: FORK_CLI_TEXT } = await import('./public/forks.js');
 // The end of a turn (public/turnend.js): the next-step box, the heartbeat, questions with details, chapters.
-const { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askAnswerText, askPicksFrom, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, CHAPTER_DONE, HANDOFF_CLI_TEXT } = await import('./public/turnend.js');
+const { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askSpecs, askAnswerText, askAnswersText, askPicksFrom, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, CHAPTER_DONE, HANDOFF_CLI_TEXT } = await import('./public/turnend.js');
 // Safety rules every model gets (public/safety.js): tool results are data, browser actions that always need a yes.
 const { DATA_RULE, DATA_RULE_LEAN, checksResult, injectionSigns, dataNote, BROWSER_TOOLS, isBrowserAct, refLabel, browserActRisk, NEVER_TEXT, ASK_NOTE, DOWNLOAD_FOLDER_RULE } = await import('./public/safety.js');
 const { testCounts } = await import('./public/checks.js'); // "12 passing · 1 failing · 0 pending" under a test run
@@ -436,20 +438,22 @@ const CLI_TOOL_DEFS = [
   ...Object.entries(NOTE_TOOL_DEFS).map(([name, d]) => ({ name, description: d.description, parameters: d.parameters })),
   // Looking closer at an attached sound (the hidden hearing plugin, public/plugins/hearing.js).
   { name: 'listen_to_sound', description: LISTEN_TOOL_DEF.function.description, parameters: LISTEN_TOOL_DEF.function.parameters },
+  // A picture from earlier in the chat again (public/lookback.js): here as built-in vision's report of it.
+  { name: VIEW_IMAGE_TOOL, description: VIEW_IMAGE_DESCRIPTION, parameters: VIEW_IMAGE_PARAMS },
   // Built-in GitHub, Environment, Preview Dev-Server, Desktop Utility & MCP Resource tools (public/extra-tools.js).
   ...EXTRA_TOOL_DEFS.filter((t) => !['cron_create', 'cron_list', 'cron_delete', 'list_agents', 'enter_plan_mode', 'exit_plan_mode'].includes(t.name)),
 ];
 
-const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'batch_tools', 'web_search', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'listen_to_sound', 'search_chats', 'todo_write', 'ask_user', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS]);
+const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'batch_tools', 'web_search', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'listen_to_sound', VIEW_IMAGE_TOOL, 'search_chats', 'todo_write', 'ask_user', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS]);
 // What only touches Comedy Harness itself (the task list, a question, a memory): never asked about.
 // (The video tools are not offered here; a call by name, from a chat begun in the app, is answered that they need the app.)
-const CLI_HARNESS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'listen_to_sound', 'todo_write', 'ask_user', 'remember', 'search_chats', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification', ...VIDEO_TOOLS]);
+const CLI_HARNESS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'listen_to_sound', VIEW_IMAGE_TOOL, 'todo_write', 'ask_user', 'remember', 'search_chats', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification', ...VIDEO_TOOLS]);
 const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'batch_tools', 'web_search', 'web_fetch', 'find_guide']); // may start together (they only read)
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
 const CLI_CORE = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'run_e2e', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'todo_write', 'ask_user', 'delegate_task']);
 const CLI_HINTS = { wrap_up: 'the next-step box: a recap, and a question with one or two answers', mark_chapter: 'a divider when the work moves to a new phase', computer: "use the user's Windows computer: screenshot, click, type, keys, windows, zoom, measure", create_image: 'picture, logo or .ico app icon from SVG or HTML', create_sound: 'sound effect, alarm or music (.wav), or a sound module for an app', create_video: 'animation or video (mp4, webm, gif) with a soundtrack', create_3d: '3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
-  look_at_image: 'see or measure an image file: built-in vision, zoom, points, diff', pick_color: 'exact colors in an image file (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
+  look_at_image: 'see or measure an image file: built-in vision, zoom, points, diff', pick_color: 'exact colors in an image file (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared', view_chat_image: 'a picture from earlier in this chat again (Image 3, Shot 2)', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
   manage_task: 'background processes', notebook_edit: 'Jupyter notebook cells', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide', remember: 'save a memory', search_chats: 'earlier chats',
   github_prs: 'GitHub pull requests (list, view, create, merge, auto-merge, review, inline comments)', github_issues: 'GitHub issues (list, view, create, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch a PR with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
   manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts', test_copy: 'throwaway copy of the project to test risky things in', preview_start: 'start dev server from launch.json', preview_stop: 'stop dev server', preview_list: 'list dev servers & configs', preview_logs: 'dev server logs', preview_inspect: 'inspect DOM element & CSS styles', preview_resize: 'emulate mobile/tablet/desktop viewport', preview_snapshot: 'accessibility snapshot', preview_screenshot: 'browser screenshot', preview_console_logs: 'browser console', preview_network: 'browser network', preview_click: 'click in preview', preview_fill: 'fill preview form', preview_eval: 'run JS in preview',
@@ -1386,7 +1390,7 @@ function cliHistory(s, model) {
   const active = pathTo(s);
   const results = new Map(active.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, m]));
   for (const m of active) {
-    if (m.role === 'user' && !m.hidden) out.push({ role: 'user', content: [String(m.content || ''), ...(m.attachments || []).map((a) => `[attached: ${a.name}]`)].filter(Boolean).join('\n') });
+    if (m.role === 'user' && !m.hidden) out.push({ role: 'user', content: [quotesNote(m.quotes), String(m.content || ''), ...(m.attachments || []).map((a) => `[attached: ${a.name}]`)].filter(Boolean).join('\n') });
     else if (m.role === 'assistant' && !m.hidden) {
       const calls = (m.toolCalls || []).filter((t) => t?.name);
       if (!m.content && !calls.length) continue;
@@ -1443,6 +1447,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     return { ok: true, output: CHAPTER_DONE(title) };
   }
   if (tc.name === 'listen_to_sound') return cliListen(a, rec);
+  if (tc.name === VIEW_IMAGE_TOOL) return cliViewImage(a, rec);
   if (tc.name === 'todo_write') {
     const todos = (Array.isArray(a.todos) ? a.todos : []).filter((t) => t?.content).map((t) => ({ content: String(t.content), status: ['pending', 'in_progress', 'completed'].includes(t.status) ? t.status : 'pending' }));
     const before = new Map((rec?.session?.todos || []).map((t) => [t.content, t.status]));
@@ -1454,16 +1459,23 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     console.log(formatTodoList(todos));
     return { ok: true, output: `Task list updated (${todos.filter((t) => t.status === 'completed').length}/${todos.length} done).` };
   }
-  if (tc.name === 'ask_user') { // with what each option means, its preview, the recommended one, several picks (public/turnend.js)
-    const spec = askSpec(a);
+  if (tc.name === 'ask_user') { // with what each option means, its preview, the recommended one, several picks, several questions (public/turnend.js)
+    const specs = askSpecs(a);
+    if (!specs.length) return { ok: false, output: 'Error: ask_user needs a question (or a questions list of 2 to 4, each with its question).' };
     const pre = (t) => t.split('\n').slice(0, 12).map((l) => `       ${C.faint}\u2502${C.reset} ${C.dim}${l.slice(0, 110)}${C.reset}`).join('\n');
-    const rows = spec.options.map((o, i) => `  ${C.accentSoft}${i + 1}.${C.reset} ${C.text}${o.label}${C.reset}${o.recommended ? ` ${C.ok}(recommended)${C.reset}` : ''}${o.description ? `\n     ${C.muted}${o.description}${C.reset}` : ''}${o.preview ? `\n${pre(o.preview)}` : ''}`);
-    console.log(`\n${C.bold}${C.accent}Question:${C.reset} ${C.text}${spec.question}${C.reset}${rows.length ? `\n${rows.join('\n')}` : ''}${spec.multi ? `\n${C.dim}(several can be picked: type their numbers, like 1,3)${C.reset}` : ''}`);
-    if (!helper) cliHookBg('Notification', { kind: 'ok', message: String(spec.question || '').slice(0, 1000) });
-    const ans = await cliAskText(`${C.accent}answer\u276f${C.reset} `, signal);
-    if (!ans) return { ok: false, output: 'The user did not answer (no one at the terminal, or stopped). Decide yourself if you can, and say what you assumed.' };
-    const picks = askPicksFrom(spec, ans);
-    return { ok: true, output: picks ? askAnswerText(spec, picks) : ans };
+    if (!helper) cliHookBg('Notification', { kind: 'ok', message: specs.map((x) => x.question).join(' \u00b7 ').slice(0, 1000) });
+    const answers = [];
+    for (const [i, spec] of specs.entries()) {
+      const rows = spec.options.map((o, j) => `  ${C.accentSoft}${j + 1}.${C.reset} ${C.text}${o.label}${C.reset}${o.recommended ? ` ${C.ok}(recommended)${C.reset}` : ''}${o.description ? `\n     ${C.muted}${o.description}${C.reset}` : ''}${o.preview ? `\n${pre(o.preview)}` : ''}`);
+      const head = specs.length > 1 ? `Question ${i + 1} of ${specs.length}${spec.header ? ` (${spec.header})` : ''}:` : 'Question:';
+      console.log(`\n${C.bold}${C.accent}${head}${C.reset} ${C.text}${spec.question}${C.reset}${rows.length ? `\n${rows.join('\n')}` : ''}${spec.multi ? `\n${C.dim}(several can be picked: type their numbers, like 1,3)${C.reset}` : ''}${specs.length > 1 && i < specs.length - 1 ? `\n${C.dim}(Enter on its own skips this one)${C.reset}` : ''}`);
+      const ans = await cliAskText(`${C.accent}answer\u276f${C.reset} `, signal);
+      if (!ans && (specs.length === 1 || signal?.aborted)) return { ok: false, output: 'The user did not answer (no one at the terminal, or stopped). Decide yourself if you can, and say what you assumed.' };
+      const picks = ans ? askPicksFrom(spec, ans) : null;
+      answers.push(picks ? askAnswerText(spec, picks) : ans || '');
+    }
+    if (!answers.some(Boolean)) return { ok: false, output: 'The user did not answer. Decide yourself if you can, and say what you assumed.' };
+    return { ok: true, output: askAnswersText(specs, answers) };
   }
   if (tc.name === 'remember') {
     const lastUser = cliGoals.at(-1) || '';
@@ -1614,6 +1626,25 @@ async function cliListen(a, rec) {
     const B = await one(other);
     return { ok: true, output: [listenHeading(pick.name, A.w, pick.kind), listenHeading(other.name, B.w, other.kind), compareText({ name: pick.name, h: A.h }, { name: other.name, h: B.h }), soundSheet(pick.name, A.h, { kind: pick.kind }), soundSheet(other.name, B.h, { kind: other.kind })].join('\n\n') };
   } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
+}
+// view_chat_image in the terminal: the chat's pictures (attached ones and the files tools saved), and one of them again
+// as built-in vision's full report (a tool result here can't carry the picture itself).
+async function cliViewImage(a, rec) {
+  const msgs = rec?.session?.messages || [];
+  const list = chatPictures(msgs, numberImages(msgs));
+  if (!String(a.image ?? '').trim()) return { ok: true, output: pictureListText(list) };
+  const p = findPicture(list, a.image);
+  if (!p) return { ok: false, output: `There is no picture "${a.image}" in this chat. ${pictureListText(list)}` };
+  let img = p.data ? { name: p.name, mime: p.mime, data: p.data } : null;
+  if (!img && p.path) {
+    try { img = { name: p.name, ...(await srv.imageFile(p.path)) }; } catch (e) { return { ok: false, output: `${p.ref} (${p.name}) could not be read again: ${e.message}` }; }
+  }
+  if (!img?.data) return { ok: false, output: `${p.ref} (${p.name}) is no longer kept.` };
+  const head = p.kind === 'attached' ? `${p.ref} (${p.name}), attached by the user${p.said ? ` with "${p.said}"` : ''}.` : `${p.ref} (${p.name}), from ${p.tool}.`;
+  try {
+    const vr = await srv.seeImages([img], {});
+    return { ok: true, output: `${head} Here it is as Comedy Harness's built-in vision measured it from its pixels (not 100% accurate):\n\n${vr?.text || vr?.results?.[0]?.report || '(no report)'}` };
+  } catch (e) { return { ok: false, output: `${head} Built-in vision could not read it: ${e.message}` }; }
 }
 let cliAskText = async () => '';
 // MCP servers' questions (elicitation): asked here in the terminal, sent as an elicitation_request event with
@@ -3309,6 +3340,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (picNote) turn.content = `${turn.content}\n\n${picNote}`;
     if (picNos.size) messages[0].content = `${messages[0].content}\n\n${IMAGE_TAGS_RULE}\n\n${colorPickRule({ tool: false })}`;
     if (picNos.size && colorPickIntent(typed, intentText(typed))) cliActivate('pick_color');
+    if (picNos.size || chatPictures(rec.session.messages, numberImages(rec.session.messages)).length) cliActivate(VIEW_IMAGE_TOOL); // earlier pictures, again (public/lookback.js)
     if ([...rec.session.messages.filter((m) => m.role === 'user').flatMap((m) => m.attachments || []), ...attachments].some((a) => a.hearing)) { // the hearing plugin
       messages[0].content = `${messages[0].content}\n\n${HEARING_RULE}`;
       cliActivate('listen_to_sound');

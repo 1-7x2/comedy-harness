@@ -1,7 +1,7 @@
 // Comedy Harness desktop app: runs the local server inside Electron and shows it in a window (or several).
 // electron/desktop.js adds the tray, Quick Entry, comedy:// links, start at login, notifications, the badge,
 // update checks, the screen capture and the comedy-art:// scheme.
-import { app, BrowserWindow, shell, Menu, dialog, nativeTheme, ipcMain, crashReporter } from 'electron';
+import { app, BrowserWindow, shell, Menu, dialog, nativeTheme, ipcMain, crashReporter, powerMonitor } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +39,10 @@ if (!app.requestSingleInstanceLock()) {
   // global.electronBrowser (and the old electronBrowserInteract/Logs/Pick shims) and pushes ch:browser-state here.
   const browser = setupBrowser({ appWindows });
   const quitting = { value: false };
+  // The page writes every unsaved chat and its message boxes' drafts (public/app.js flushSaves), for at most 2.5 s.
+  const flushWindow = (w) => (w && !w.isDestroyed()
+    ? Promise.race([w.webContents.executeJavaScript('window.__flushSaves ? window.__flushSaves() : null', true).catch(() => {}), new Promise((r) => setTimeout(r, 2500))])
+    : Promise.resolve());
   let desk = null;
   let pendingLink = '';
 
@@ -118,6 +122,10 @@ if (!app.requestSingleInstanceLock()) {
         Promise.race([w.webContents.executeJavaScript('window.__flushSaves ? window.__flushSaves() : null', true).catch(() => {}), timeout])
           .finally(() => { flushed = true; if (!w.isDestroyed()) w.close(); setTimeout(() => { flushed = false; }, 1500); }); // reset if closing was cancelled
       });
+      // Windows shutting down, restarting or signing out: no close event comes, so the page writes its chats and
+      // what is in each message box (drafts, lib/drafts.js) now. (macOS and Linux: powerMonitor's shutdown, below.)
+      w.on('query-session-end', () => { flushWindow(w); });
+      w.on('session-end', () => { flushWindow(w); });
       // If the page crashes, reload it; chats were saved as they went.
       w.webContents.on('render-process-gone', (_e, details) => { if (details.reason !== 'clean-exit' && !w.isDestroyed()) w.webContents.reload(); });
       // The page blocks closing while the agent is working; ask instead of silently refusing.
@@ -230,6 +238,14 @@ if (!app.requestSingleInstanceLock()) {
     });
 
     app.on('before-quit', () => { quitting.value = true; });
+    // macOS and Linux shutting down or restarting: hold it a moment while every window writes its chats and drafts.
+    try {
+      powerMonitor.on('shutdown', (e) => {
+        e.preventDefault();
+        quitting.value = true;
+        Promise.all([...appWindows].map(flushWindow)).finally(() => app.quit());
+      });
+    } catch { /* not on this system */ }
   });
 
   // With the tray on, closing the last window keeps the app running there (Quit in its menu ends it).

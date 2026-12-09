@@ -60,7 +60,10 @@ import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-too
 import { testCounts, prCheckCounts } from '/checks.js';
 import { START_SESSION_DESCRIPTION, START_SESSION_PARAMS, MAX_FORKS, othersNote, startBrief, startedText, HERE_TEXT, DISMISSED_TEXT, NO_CHAINS_TEXT, wakeDecision, wakeNote } from '/forks.js';
 import { DATA_RULE, DATA_RULE_LEAN, checksResult, injectionSigns, dataNote, BROWSER_TOOLS, isBrowserAct, refLabel, browserActRisk, NEVER_TEXT, ASK_NOTE, isFileFetch, DOWNLOAD_FOLDER_RULE } from '/safety.js';
-import { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askAnswerText, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, chapterSummary, CHAPTER_DONE, HAND_OFF_DESCRIPTION, HAND_OFF_PARAMS, handOffBrief, HANDED_TEXT, KEPT_TEXT, STEER_HANDOFF_HINT, PROOF_RULE, findFileRefs, parseFileRef, resolveRef } from '/turnend.js';
+import { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askSpecs, askAnswerText, askAnswersText, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, chapterSummary, CHAPTER_DONE, HAND_OFF_DESCRIPTION, HAND_OFF_PARAMS, handOffBrief, HANDED_TEXT, KEPT_TEXT, STEER_HANDOFF_HINT, PROOF_RULE, findFileRefs, parseFileRef, resolveRef } from '/turnend.js';
+import { MAX_QUOTES, cleanQuote, quoteLabel, quotesNote, queueRowsHtml } from '/messagebox.js';
+import { railSpot } from '/railspot.js';
+import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText, viewedNote } from '/lookback.js';
 import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
 import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
@@ -618,8 +621,8 @@ async function init() {
   state.customizations = cust;
   state.tasks = tasksRes?.tasks || [];
   loadPrWatches(); // PRs this app is watching (GitHub checks, reviews, merges): polled while any is active
-  loadDrafts();
-  newChat(); // the app opens on the home page; earlier chats are in the sidebar
+  await loadDrafts();
+  newChat({ anyDraft: true }); // the app opens on the home page (with what you were typing there); earlier chats are in the sidebar
   // A window opened for one chat (desktop: Open in new window) shows that chat.
   const startChat = new URLSearchParams(location.search).get('chat');
   if (startChat && /^[\w-]{1,80}$/.test(startChat)) openSession(startChat).catch(() => {});
@@ -1671,6 +1674,7 @@ async function ensureLoaded(id) {
   }
   for (const k of ['todos', 'artifacts', 'fileChanges', 'subagentLogs', 'allowedTools']) if (!Array.isArray(s[k])) s[k] = [];
   s.mode ||= 'agent'; s.checkoutMode ||= 'local';
+  settleStale(s);
   state.loaded.set(id, s);
   return s;
 }
@@ -1799,12 +1803,19 @@ function newChat(over = {}) {
   // folder it was started for: a project's own + or its right-click menu, or a default folder set in Settings. It
   // no longer takes the folder of the chat you were in: that is how the home folder came back as "Home".
   // It also starts on its own: the model used last, Agent mode and the project's permission, with an empty box.
-  const ws = opts.noFolder ? '' : opts.workspace || startFolder();
+  let ws = opts.noFolder ? '' : opts.workspace || startFolder();
+  // What you had typed in a chat you never sent, in this folder (or, as the app opens, in any folder) comes back:
+  // the same chat, with its folder, model and mode (drafts on disk, lib/drafts.js).
+  const { anyDraft, ...rest } = opts;
+  stashDraft();
+  const orphan = rest.id ? null : orphanDraft(anyDraft ? undefined : ws, !ws);
+  const was = orphan?.d.chat;
+  if (orphan && anyDraft) ws = was.noFolder ? '' : was.workspace || '';
   const s = makeSession({
-    ...opts,
+    ...rest,
+    ...(orphan ? { id: orphan.id, ...(was.model?.name && modelInfo(was.model) ? { model: { provider: was.model.provider, name: was.model.name } } : {}), ...(was.mode ? { mode: was.mode } : {}) } : {}),
     ...(ws ? { workspace: ws } : { noFolder: true, noProject: true, workspace: '' }),
   });
-  stashDraft();
   state.loaded.set(s.id, s);
   state.current = s;
   state.activeProjectId = chatProject(s)?.id || null;
@@ -1842,6 +1853,7 @@ async function openSession(id) {
     }
     // A chat that picked No project before it meant "no folder" worked in Documents\Comedy Harness: now it has none.
     if (s.noProject && !s.noFolder && state.info.noProjectDir && normWs(s.workspace) === normWs(state.info.noProjectDir)) { s.noFolder = true; s.workspace = ''; }
+    settleStale(s);
     state.loaded.set(id, s);
   }
   const switching = state.current?.id !== s.id;
@@ -1855,13 +1867,15 @@ async function openSession(id) {
   if (proj) state.expandedProjects.add(proj.id);
   renderAll();
   closeSidebarMobile();
-  // Queued here, but you were in another chat when the reply finished: the first waits in the box, the rest stay queued.
+  // Queued here, but you were in another chat when the reply finished (or the app closed first): the first waits in
+  // the box when it is empty, the rest stay queued above it.
   const later = state.queuedLater?.get(s.id);
   if (later?.length) {
     state.queuedLater.delete(s.id);
-    $('#input').value = later.shift();
-    if (later.length) (state.queued ||= new Map()).set(s.id, later);
-    toast('Your queued message is in the box: press Enter to send it.');
+    const box = $('#input');
+    if (!box.value.trim()) { box.value = later.shift(); toast('Your queued message is in the box: press Enter to send it.'); }
+    if (later.length) (state.queued ||= new Map()).set(s.id, [...later, ...(state.queued.get(s.id) || [])]);
+    queueChanged(s.id);
   }
   preloadModel();
   api(`/api/browser?sessionId=${encodeURIComponent(s.id)}`).then((st) => {
@@ -1869,44 +1883,236 @@ async function openSession(id) {
   }).catch(() => {});
 }
 
-// ---- drafts: what you type (and attach) in a conversation stays in that conversation. Switching chats puts each
-// chat's own unsent text back in the box, or leaves it empty. The text is also kept in this browser's storage, so it
-// survives a reload; attachments last until the app closes.
+// ---- drafts: what you type, attach, quote and queue in a conversation stays in that conversation, and on disk
+// (server.js /api/drafts, lib/drafts.js), so it survives closing the app, a crash, a restart or the computer
+// shutting down, like Claude's and T3 Code's message boxes. Switching chats puts each chat's own back in the box.
+// The text also goes to this browser's storage right away, so a crash between two saves loses nothing typed. A chat
+// that was never sent (a new one) keeps its folder, model and mode with its draft: the next new chat in the same
+// folder, and the app's next start, open it again as it was.
 const DRAFTS_KEY = 'comedy-drafts';
-function loadDrafts() {
+const draftSent = new Map(); // chat id -> the attachments last written to disk (they are big: sent only when changed)
+const attSig = (atts) => (atts || []).map((a) => `${a.id}:${a.loading ? 1 : 0}:${a.vision ? 1 : 0}:${a.frames?.length || 0}`).join(',');
+const draftEmpty = (d) => !d || (!String(d.text || '').trim() && !d.attachments?.length && !d.quotes?.length && !d.queued?.length);
+async function loadDrafts() {
+  let saved = [];
+  try { saved = (await api('/api/drafts')).drafts || []; } catch { /* server too old or down: this browser's copy below */ }
+  for (const d of saved) {
+    if (!d?.id) continue;
+    state.drafts.set(d.id, { text: d.text || '', attachments: d.attachments || [], quotes: d.quotes || [], queued: d.queued || [], at: d.at || 0, chat: d.chat || null });
+    draftSent.set(d.id, attSig(d.attachments));
+  }
   try {
-    const saved = JSON.parse(localStorage.getItem(DRAFTS_KEY) || '{}');
-    for (const [id, text] of Object.entries(saved)) if (typeof text === 'string' && text) state.drafts.set(id, { text, attachments: [] });
-  } catch { /* no storage here: drafts still work until the app closes */ }
+    const local = JSON.parse(localStorage.getItem(DRAFTS_KEY) || '{}');
+    for (const [id, v] of Object.entries(local)) {
+      const text = typeof v === 'string' ? v : v?.text; const at = typeof v === 'string' ? 0 : Number(v?.at) || 0;
+      if (typeof text !== 'string') continue;
+      const d = state.drafts.get(id);
+      if (!d) { if (text.trim()) state.drafts.set(id, { text, attachments: [], quotes: [], queued: [], at }); } // (older builds kept only the text here)
+      else if (at > (d.at || 0)) { d.text = text; d.at = at; } // typed after the last save reached the disk
+    }
+  } catch { /* no storage here */ }
+  // Messages that were queued when the app closed: they wait for you in their chat (nothing runs after a start).
+  for (const [id, d] of state.drafts) if (d.queued?.length) (state.queuedLater ||= new Map()).set(id, [...d.queued]);
+}
+function writeLocalDrafts() {
+  try {
+    const out = {};
+    for (const [id, d] of [...state.drafts].slice(-100)) if (String(d.text || '').trim()) out[id] = { text: d.text.slice(0, 20000), at: d.at || 0 };
+    localStorage.setItem(DRAFTS_KEY, JSON.stringify(out));
+  } catch { /* storage full or blocked */ }
 }
 let draftsTimer = null;
-function saveDrafts() {
-  clearTimeout(draftsTimer);
-  draftsTimer = setTimeout(() => {
-    try {
-      const out = {};
-      for (const [id, d] of [...state.drafts].slice(-100)) if (d.text?.trim()) out[id] = d.text.slice(0, 20000);
-      localStorage.setItem(DRAFTS_KEY, JSON.stringify(out));
-    } catch { /* storage full or blocked */ }
-  }, 300);
+const draftDirty = new Set();
+function saveDrafts(id) {
+  if (id) draftDirty.add(id);
+  if (!draftsTimer) draftsTimer = setTimeout(() => flushDrafts(), 400);
 }
-// Remembers what is in the box for the current chat (call it whenever the text or the attachments change).
+// Writes the changed drafts now (the window hiding or closing calls it through flushSaves).
+function flushDrafts({ keepalive = false } = {}) {
+  clearTimeout(draftsTimer); draftsTimer = null;
+  writeLocalDrafts();
+  const ids = [...draftDirty]; draftDirty.clear();
+  return Promise.all(ids.map((id) => {
+    const d = state.drafts.get(id);
+    const url = `/api/drafts/${encodeURIComponent(id)}`;
+    if (draftEmpty(d)) { draftSent.delete(id); return api(url, { method: 'DELETE', keepalive }).catch(() => {}); }
+    const sig = attSig(d.attachments);
+    const body = { text: d.text || '', quotes: d.quotes || [], queued: d.queued || [], at: d.at || Date.now(), chat: d.chat || null };
+    if (sig !== draftSent.get(id)) body.attachments = (d.attachments || []).filter((a) => !a.loading).map(({ loading, progress, ...a }) => a);
+    const json = JSON.stringify(body);
+    return api(url, { method: 'PUT', body: json, keepalive: keepalive && json.length < 60000 })
+      .then((r) => { if (body.attachments) draftSent.set(id, sig); if (r?.dropped) toast(T('Your attachments are too big to keep if the app closes; the text is kept.'), true); })
+      .catch(() => { draftDirty.add(id); }); // tried again with the next save
+  }));
+}
+// A chat not sent yet keeps how it was set up, so it can be opened again after a restart.
+const chatSetup = (s) => (s.messages.length ? null : { workspace: s.workspace || '', noFolder: !!s.noFolder, noProject: !!s.noProject, model: s.model || null, mode: s.mode || 'agent' });
+// Remembers what is in the box for the current chat (call it whenever the text, the attachments or the quotes change).
 function keepDraft() {
   const s = state.current;
   if (!s || state.editing) return; // the text of an old message being edited is not a draft
-  const text = $('#input').value;
-  if (text.trim() || state.attachments.length) state.drafts.set(s.id, { text, attachments: state.attachments });
-  else state.drafts.delete(s.id);
-  saveDrafts();
+  putDraftOf(s, { text: $('#input').value, attachments: state.attachments, quotes: state.quotes });
+}
+function putDraftOf(s, { text, attachments, quotes }) {
+  const queued = [...(state.queuedLater?.get(s.id) || []), ...(state.queued?.get(s.id) || [])];
+  const had = state.drafts.has(s.id);
+  const d = { text: text || '', attachments: attachments || [], quotes: quotes || [], queued, at: Date.now(), chat: chatSetup(s) };
+  if (draftEmpty(d)) state.drafts.delete(s.id); else state.drafts.set(s.id, d);
+  saveDrafts(s.id);
+  if (had !== state.drafts.has(s.id)) renderSidebar(); // its Draft tag
+}
+// The queue of a chat changed (queued, sent, edited, removed): kept with its draft, and shown above the box.
+function queueChanged(id) {
+  const s = state.loaded.get(id) || (state.current?.id === id ? state.current : null);
+  if (!s) return;
+  const d = state.drafts.get(id);
+  if (state.current?.id === id && !state.editing) keepDraft();
+  else putDraftOf(s, { text: d?.text || '', attachments: d?.attachments || [], quotes: d?.quotes || [] });
+  if (state.current?.id === id) renderQueue();
 }
 const stashDraft = keepDraft; // before leaving a chat
 function restoreDraft(s) {
   const d = state.drafts.get(s.id);
   state.attachments = d?.attachments || [];
+  state.quotes = d?.quotes || [];
   $('#input').value = d?.text || '';
-  renderAttachments();
+  renderAttachments(); renderQuotes(); renderQueue();
 }
-function dropDraft(id) { if (state.drafts.delete(id)) saveDrafts(); }
+// The chat was sent or deleted: what is left of its box (queued messages stay) is kept.
+function dropDraft(id) {
+  const d = state.drafts.get(id);
+  if (!d) return;
+  const queued = [...(state.queuedLater?.get(id) || []), ...(state.queued?.get(id) || [])];
+  if (queued.length && state.loaded.has(id)) state.drafts.set(id, { text: '', attachments: [], quotes: [], queued, at: Date.now(), chat: null });
+  else state.drafts.delete(id);
+  saveDrafts(id); flushDrafts(); // at once: a sent message must not come back in the box after a crash
+  renderSidebar();
+}
+const hasDraft = (id) => !draftEmpty(state.drafts.get(id));
+// "Draft" in the sidebar: a chat with unsent text, files, quotes or queued messages in its box (not the open one).
+const draftTag = (id) => (id !== state.current?.id && hasDraft(id) ? `<span class="s-draft">${esc(T('Draft'))}</span>` : '');
+// A new chat in the same folder takes back the newest draft of a chat that was never sent (one you left, or the one
+// open when the app closed), instead of starting empty.
+function orphanDraft(ws, noFolder) {
+  const key = (x) => String(x || '').replace(/[\\/]+$/, '').toLowerCase();
+  let best = null;
+  for (const [id, d] of state.drafts) {
+    if (!d.chat || draftEmpty(d) || state.sessions.some((x) => x.id === id) || state.loaded.get(id)?.messages?.length) continue;
+    if (ws !== undefined && (!!d.chat.noFolder !== !!noFolder || (!noFolder && key(d.chat.workspace) !== key(ws)))) continue;
+    if (!best || (d.at || 0) > (best.d.at || 0)) best = { id, d };
+  }
+  return best;
+}
+
+// ---- quotes ("Ask about this", public/messagebox.js): select text in a message and press the button that comes up,
+// or press Quote under a message. The quote waits above the box as a chip, goes with your next message (shown above
+// it, like a reply: click it to see where it came from), and the AI reads it right before your words.
+function renderQuotes() {
+  const box = $('#quotes'); if (!box) return;
+  box.innerHTML = (state.quotes || []).map((q, i) => `<div class="quote-chip">${ic('reply')}<span class="qc-text notranslate" title="${esc(q.text)}" data-keep="title">${esc(quoteLabel(q))}</span><button class="icon-btn" data-quote-x="${i}" title="Remove">${ic('x')}</button></div>`).join('');
+}
+function addQuote(q) {
+  if (!state.current || !String(q?.text || '').trim()) return;
+  state.quotes = [...(state.quotes || []).filter((x) => x.text !== q.text), q].slice(-MAX_QUOTES);
+  renderQuotes(); keepDraft();
+  const input = $('#input'); input.focus(); input.setSelectionRange(input.value.length, input.value.length);
+}
+// The plain text of a whole message, for Quote under it.
+const messageQuoteText = (m) => (m.role === 'user' ? userWords(m) : String(m.content || '')).trim();
+// The button over a selection: only for text inside one message's words (your bubble or an answer's text).
+const selBtn = { el: null, q: null };
+function hideSelQuote() { selBtn.el?.remove(); selBtn.el = null; selBtn.q = null; }
+function selectionQuote() {
+  const sel = getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+  const r = sel.getRangeAt(0);
+  const host = (n) => (n?.nodeType === 1 ? n : n?.parentElement)?.closest?.('.msg.user .bubble, .msg.assistant .md.body');
+  const a = host(r.startContainer); const b = host(r.endContainer);
+  if (!a || a !== b) return null;
+  const msgEl = a.closest('.msg'); const id = msgEl?.id?.replace(/^m-/, '');
+  const text = cleanQuote(sel.toString());
+  if (!id || !text) return null;
+  return { q: { text, msg: id, role: msgEl.classList.contains('user') ? 'user' : 'assistant' }, rect: r.getBoundingClientRect() };
+}
+function showSelQuote() {
+  const got = selectionQuote();
+  if (!got) { hideSelQuote(); return; }
+  if (!selBtn.el) {
+    selBtn.el = document.createElement('button');
+    selBtn.el.type = 'button'; selBtn.el.className = 'sel-quote';
+    selBtn.el.innerHTML = `${ic('reply')}<span>${esc(T('Ask about this'))}</span>`;
+    selBtn.el.addEventListener('mousedown', (e) => e.preventDefault()); // the selection stays while the button is pressed
+    selBtn.el.addEventListener('click', () => { const q = selBtn.q; hideSelQuote(); getSelection()?.removeAllRanges(); addQuote(q); });
+    document.body.append(selBtn.el);
+  }
+  selBtn.q = got.q;
+  const w = selBtn.el.offsetWidth || 140; const h = selBtn.el.offsetHeight || 34;
+  const x = Math.max(8, Math.min(innerWidth - w - 8, got.rect.left));
+  const below = got.rect.bottom + 8 + h < innerHeight - 8;
+  selBtn.el.style.left = `${Math.round(x)}px`;
+  selBtn.el.style.top = `${Math.round(below ? got.rect.bottom + 8 : Math.max(8, got.rect.top - h - 8))}px`;
+}
+let selTimer = 0;
+document.addEventListener('selectionchange', () => { clearTimeout(selTimer); selTimer = setTimeout(() => { if (!document.querySelector('#messages')?.matches(':active')) showSelQuote(); }, 120); });
+document.addEventListener('mouseup', (e) => { if (!e.target.closest?.('.sel-quote')) setTimeout(showSelQuote, 0); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selBtn.el) hideSelQuote(); });
+// A quote above a sent message: back to where it came from, the quoted words lit for a moment.
+function goToQuote(msgId, i) {
+  const m = state.current?.messages.find((x) => x.id === msgId); const q = m?.quotes?.[i]; if (!q) return;
+  const el = q.msg && document.getElementById(`m-${q.msg}`);
+  if (!el) { toast(T('That message is not in this chat any more.')); return; }
+  follow.on = false;
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const range = !q.whole && findTextRange(el.querySelector('.bubble, .md.body') || el, q.text);
+  if (range && window.CSS?.highlights) {
+    CSS.highlights.set('quote-flash', new Highlight(range));
+    setTimeout(() => CSS.highlights.delete('quote-flash'), 2200);
+  } else { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400); }
+}
+// The first place inside root where text (whitespace ignored) shows, as a Range, or null.
+function findTextRange(root, text) {
+  const want = String(text || '').replace(/\s+/g, '').replace(/…$/, '');
+  if (!root || !want) return null;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = []; let flat = ''; const at = [];
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const v = n.nodeValue; nodes.push(n);
+    for (let k = 0; k < v.length; k++) if (!/\s/.test(v[k])) { flat += v[k]; at.push([nodes.length - 1, k]); }
+  }
+  const i = flat.indexOf(want.slice(0, 400));
+  if (i < 0) return null;
+  const [sn, so] = at[i]; const [en, eo] = at[Math.min(at.length - 1, i + Math.min(want.length, 400) - 1)];
+  const r = document.createRange(); r.setStart(nodes[sn], so); r.setEnd(nodes[en], eo + 1);
+  return r;
+}
+
+// ---- the queue (public/messagebox.js queueRowsHtml): what you typed while the AI works, above the box.
+function renderQueue() {
+  const box = $('#queue-list'); if (!box) return;
+  const s = state.current;
+  const list = s ? state.queued?.get(s.id) || [] : [];
+  box.classList.toggle('hidden', !list.length);
+  if (!list.length) { box.innerHTML = ''; return; }
+  const running = isRunning(s.id);
+  box.innerHTML = `<div class="q-head">${esc(running ? T('Queued: sends when this reply is done') : T('Queued: not sent yet'))}</div>${queueRowsHtml(list, { running, esc, ic, T })}`;
+}
+function queueAction(act, i) {
+  const s = state.current; if (!s) return;
+  const list = state.queued?.get(s.id) || [];
+  const text = list[i]; if (text == null) return;
+  list.splice(i, 1);
+  if (!list.length) state.queued.delete(s.id);
+  if (act === 'edit') {
+    const input = $('#input');
+    input.value = input.value.trim() ? `${input.value.replace(/\s+$/, '')}\n\n${text}` : text;
+    autosize(); updateComposer(); input.focus();
+  } else if (act === 'send') {
+    const run = state.running.get(s.id);
+    if (run) { (run.steer ||= []).push({ kind: 'steer', text }); toast('Steering: the AI reads it at its next step.'); updateComposer(); }
+    else setTimeout(() => sendQueued(s, text), 0);
+  }
+  queueChanged(s.id);
+}
 
 const saveTimers = new Map();
 // keepTime: a settings-only change (model, mode, pin, rename…) saves the chat without moving it to the top.
@@ -1949,10 +2155,16 @@ function saveNow(s) {
 // Writes every unsaved chat (including replies still streaming). Called when the window hides or closes.
 function flushSaves() {
   const chats = new Set([...pendingSave.values(), ...[...state.running.keys()].map((id) => state.loaded.get(id)).filter(Boolean)]);
-  return Promise.all([...chats].map(saveNow));
+  keepDraft(); // what is in the box right now, too (lib/drafts.js)
+  return Promise.all([...[...chats].map(saveNow), flushDrafts({ keepalive: true })]);
 }
 window.__flushSaves = flushSaves; // the desktop shell calls this before the window closes
-addEventListener('pagehide', () => { flushSaves(); });
+addEventListener('pagehide', () => {
+  flushSaves();
+  // The replies this window was writing stop with it (the agent runs in the page): off the running list now, so no
+  // other window shows them as "Running in another window" for the next 90 seconds (lib/runningjobs.js).
+  for (const id of state.running.keys()) fetch('/api/running', { method: 'POST', keepalive: true, headers: { 'x-comedy': '1', 'content-type': 'application/json' }, body: JSON.stringify({ id, end: true }) }).catch(() => {});
+});
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushSaves(); });
 
 async function deleteSession(id) {
@@ -1962,7 +2174,8 @@ async function deleteSession(id) {
   if (s?.messages) await runHooksFor(s, 'SessionEnd', { reason: 'deleted' });
   await api(`/api/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
   state.loaded.delete(id);
-  if (state.current?.id === id) { $('#input').value = ''; state.attachments = []; } // its draft goes with it
+  if (state.current?.id === id) { $('#input').value = ''; state.attachments = []; state.quotes = []; } // its draft goes with it
+  state.queued?.delete(id); state.queuedLater?.delete(id);
   dropDraft(id);
   state.sessions = state.sessions.filter((x) => x.id !== id);
   if (state.current?.id === id) { const next = state.sessions[0]; if (next) await openSession(next.id); else newChat(); }
@@ -2031,8 +2244,8 @@ function openChatPicker(preselect = []) {
         if (r.error) { toast(r.error, true); return; }
         const gone = new Set((r.results || []).filter((x) => x.ok).map((x) => x.id));
         const wasCurrent = gone.has(state.current?.id);
-        for (const id of gone) { state.loaded.delete(id); dropDraft(id); }
-        if (wasCurrent) { $('#input').value = ''; state.attachments = []; }
+        for (const id of gone) { state.loaded.delete(id); state.queued?.delete(id); state.queuedLater?.delete(id); dropDraft(id); }
+        if (wasCurrent) { $('#input').value = ''; state.attachments = []; state.quotes = []; }
         state.sessions = state.sessions.filter((x) => !gone.has(x.id));
         closeModal();
         if (wasCurrent) { const next = state.sessions[0]; if (next) await openSession(next.id); else newChat(); }
@@ -2104,7 +2317,7 @@ function renderProjects() {
     const chats = state.sessions.filter((s) => chatProject(s)?.id === p.id && (state.showArchived || !s.archived)).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updated - a.updated);
     const active = state.activeProjectId === p.id || chatProject(state.current)?.id === p.id;
     const children = open ? `<div class="proj-children">${chats.length
-      ? chats.map((c) => `<div class="proj-chat ${state.current?.id === c.id ? 'on' : ''}" draggable="true" data-open-id="${esc(c.id)}" title="${esc(shownTitle(c.title))}" data-keep="title">${runDot(c.id)}<span class="t">${esc(shownTitle(c.title))}${c.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${(c.tags || []).slice(0, 2).map((t) => `<span class="s-tag notranslate">#${esc(t)}</span>`).join('')}</span><span class="age">${c.pinned ? ic('star-fill', 'pin') : ''}${rel(c.updated)}</span><button class="icon-btn pc-del" data-chat-del title="Delete chat">${ic('x')}</button></div>`).join('')
+      ? chats.map((c) => `<div class="proj-chat ${state.current?.id === c.id ? 'on' : ''}" draggable="true" data-open-id="${esc(c.id)}" title="${esc(shownTitle(c.title))}" data-keep="title">${runDot(c.id)}<span class="t">${esc(shownTitle(c.title))}${c.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(c.id)}${(c.tags || []).slice(0, 2).map((t) => `<span class="s-tag notranslate">#${esc(t)}</span>`).join('')}</span><span class="age">${c.pinned ? ic('star-fill', 'pin') : ''}${rel(c.updated)}</span><button class="icon-btn pc-del" data-chat-del title="Delete chat">${ic('x')}</button></div>`).join('')
       : '<div class="proj-empty">No conversations yet. Drag one here.</div>'}</div>` : '';
     return `<div class="proj-item ${active ? 'active' : ''} ${open ? 'open' : 'closed'} ${chats.length ? 'has-items' : ''}" data-proj="${esc(p.id)}">
       <div class="proj-head" draggable="true" title="${esc(p.path)} (${open ? 'Click to collapse' : 'Closed — click to expand'}. Drag to reorder.)">
@@ -2177,6 +2390,18 @@ async function pollRunning() {
   if (changed) { renderSidebar(); if (next.size) ensureForkTicker(); }
 }
 setInterval(pollRunning, 5000);
+// A chat read from disk that runs nowhere now: whatever said "in progress" when it was saved stopped then (the app
+// closed or crashed). Statuses follow: a search or page still "opening", a !command still "running", a helper still
+// "running" in the Agents tab, a compaction that never finished. (Studio steps already hide themselves.)
+function settleStale(s) {
+  if (!s || state.running.has(s.id) || remoteRuns.has(s.id)) return;
+  s.messages = s.messages.filter((m) => !(m.role === 'event' && m.kind === 'compact' && m.pending)); // nothing was folded
+  for (const m of s.messages) {
+    if (m.role === 'event' && m.pending) delete m.pending;
+    if (m.shell?.running) { m.shell.running = false; m.shell.error = 'Stopped when Comedy Harness closed.'; }
+  }
+  for (const l of s.subagentLogs || []) if (l.status === 'running') { l.status = 'stopped'; l.ok = false; }
+}
 const remoteWhere = (r) => T(r.by === 'cli' ? 'Running in the terminal' : r.by === 'automation' ? 'Automation running' : 'Running in another window');
 function runDot(id) {
   if (state.running.has(id)) return `<span class="dot" title="${esc(T('Working…'))}"></span>`;
@@ -2191,7 +2416,7 @@ function sessionItem(s, snippet) {
       <button class="icon-btn" data-act="rename" title="Rename">${ic('pencil')}</button>
       <button class="icon-btn" data-act="export" title="Export this chat">${ic('download')}</button>
       <button class="icon-btn" data-act="delete" title="Delete">${ic('x')}</button></span>`;
-  return `<div class="session-item ${active}" draggable="true" data-id="${esc(s.id)}">${running}<div class="s-title">${esc(shownTitle(s.title))}${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${(s.tags || []).slice(0, 3).map((t) => `<span class="s-tag notranslate">#${esc(t)}</span>`).join('')}${snippet ? `<span class="s-snippet">${esc(snippet)}</span>` : ''}</div>${actions}</div>`;
+  return `<div class="session-item ${active}" draggable="true" data-id="${esc(s.id)}">${running}<div class="s-title">${esc(shownTitle(s.title))}${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(s.id)}${(s.tags || []).slice(0, 3).map((t) => `<span class="s-tag notranslate">#${esc(t)}</span>`).join('')}${snippet ? `<span class="s-snippet">${esc(snippet)}</span>` : ''}</div>${actions}</div>`;
 }
 const MODES = {
   agent: { label: 'Agent', badge: 'Recommended', desc: 'Reads, writes, browses and runs commands with your policy' },
@@ -2332,14 +2557,50 @@ function compactEstimate(s, model) {
 function renderTodos() { renderAuxPane(); }
 
 // ---- Tasks pane: the agent's checklist with progress, then the skills it can use in this chat.
-// Skills the agent loaded (use_skill) or the user attached (@skill:name) in this chat.
+// Skills the agent loaded (use_skill) or the user attached (@skill:name) in this chat. used.now: the ones the job
+// running right now loaded (since your last message): only those are "In use"; the rest were used earlier.
 function skillsUsedIn(s) {
-  const used = new Set();
-  for (const m of s?.messages || []) {
-    for (const tc of m.toolCalls || []) if (['use_skill', 'find_guide'].includes(tc.name) && (tc.args?.name || tc.args?.query)) used.add(String(tc.args.name || tc.args.query));
-    for (const a of m.attachments || []) if (/^skill:/.test(a.name || '')) used.add(a.name.slice(6));
-  }
+  const used = new Set(); const now = new Set();
+  const msgs = s?.messages || [];
+  const from = state.running.has(s?.id) ? msgs.map((m) => m.role).lastIndexOf('user') : Infinity;
+  msgs.forEach((m, i) => {
+    const add = (n) => { used.add(n); if (i >= from) now.add(n); };
+    for (const tc of m.toolCalls || []) if (['use_skill', 'find_guide'].includes(tc.name) && (tc.args?.name || tc.args?.query)) add(String(tc.args.name || tc.args.query));
+    for (const a of m.attachments || []) if (/^skill:/.test(a.name || '')) add(a.name.slice(6));
+  });
+  used.now = now;
   return used;
+}
+// ---- The Tasks button's dot: something new in the side panel since you last had it open (a plan made, changed or
+// all done, an artifact, changed files, a helper or a background task that started or ended). Having the panel open
+// clears it, and it never comes back for what you have already seen. A step ticked off is not "new": the list under
+// the answer shows it. What you saw is kept per chat in this browser's storage.
+const AUX_SEEN_KEY = 'comedy-aux-seen';
+let auxSeenMap = null;
+function auxSeen() {
+  if (!auxSeenMap) { try { auxSeenMap = new Map(Object.entries(JSON.parse(localStorage.getItem(AUX_SEEN_KEY) || '{}'))); } catch { auxSeenMap = new Map(); } }
+  return auxSeenMap;
+}
+const strHash = (t) => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+function auxKey(s) {
+  if (!s) return '';
+  const todos = s.todos || [];
+  const plan = todos.length ? `${strHash(todos.map((t) => t.content).join('\u0001'))}${todos.every((t) => t.status === 'completed') ? '!' : ''}` : '';
+  return [plan, (s.artifacts || []).length, (s.fileChanges || []).length, (s.subagentLogs || []).map((x) => (x.status === 'running' ? 'r' : 'e')).join(''), chatTasks(s).map((t) => `${t.id}:${t.status === 'running' ? 'r' : 'e'}`).join(',')].join('|');
+}
+function auxSaw(s, key) {
+  const m = auxSeen();
+  if (m.get(s.id) === key) return;
+  m.delete(s.id); m.set(s.id, key);
+  while (m.size > 300) m.delete(m.keys().next().value);
+  try { localStorage.setItem(AUX_SEEN_KEY, JSON.stringify(Object.fromEntries(m))); } catch { /* storage full or blocked */ }
+}
+function auxNew(s, key) {
+  if (!s || !key) return false;
+  const seen = auxSeen().get(s.id);
+  if (seen === undefined) { auxSaw(s, key); return false; } // first look at this chat: what it has now counts as seen (a new chat: nothing)
+  if (key === '|0|0||') return false; // nothing there at all
+  return seen !== key;
 }
 let skillsLoading = null;
 async function loadSkillsFor(s, force = false) {
@@ -2382,12 +2643,14 @@ function tasksPaneHtml(s, icon) {
   if (!skills.length) {
     h += `<div class="aux-empty">${ic('zap', 'big')}<b>${state.customizations ? 'No skills found' : 'Loading skills…'}</b><span>Skills are SKILL.md playbooks in <code>skills/</code> or <code>.agents/skills</code>.</span></div>`;
   } else {
-    const sorted = [...skills].sort((a, b) => (used.has(b.name) - used.has(a.name)) || ((b.enabled !== false) - (a.enabled !== false)) || a.name.localeCompare(b.name));
-    // A list, not buttons: the AI loads a skill by itself (find_guide) when a task needs it.
-    h += `<div class="skill-list">${sorted.map((k) => `<div class="skill-row static${used.has(k.name) ? ' used' : ''}${k.enabled === false ? ' off' : ''}" title="${k.enabled === false ? 'Turned off in Customizations' : used.has(k.name) ? 'The AI loaded this skill in this chat' : 'The AI loads this skill by itself when a task needs it'}">
+    const now = used.now || new Set();
+    const sorted = [...skills].sort((a, b) => (now.has(b.name) - now.has(a.name)) || (used.has(b.name) - used.has(a.name)) || ((b.enabled !== false) - (a.enabled !== false)) || a.name.localeCompare(b.name));
+    // A list, not buttons: the AI loads a skill by itself (find_guide) when a task needs it. "In use" only while the
+    // job that loaded it runs; afterwards "Used" (it was used in this chat).
+    h += `<div class="skill-list">${sorted.map((k) => `<div class="skill-row static${used.has(k.name) ? ' used' : ''}${now.has(k.name) ? ' inuse' : ''}${k.enabled === false ? ' off' : ''}" title="${k.enabled === false ? 'Turned off in Customizations' : now.has(k.name) ? 'The AI is using this skill in this job' : used.has(k.name) ? 'The AI used this skill earlier in this chat' : 'The AI loads this skill by itself when a task needs it'}">
       <span class="skill-ico">${ic(used.has(k.name) ? 'circle-check' : 'zap')}</span>
       <span class="skill-text"><b class="notranslate">${esc(k.name)}</b>${k.description ? `<small class="notranslate">${esc(k.description)}</small>` : '<small>No description</small>'}</span>
-      <span class="skill-tag">${used.has(k.name) ? 'In use' : k.enabled === false ? 'Off' : esc(sourceLabel(k.source))}</span>
+      <span class="skill-tag">${now.has(k.name) ? 'In use' : used.has(k.name) ? 'Used' : k.enabled === false ? 'Off' : esc(sourceLabel(k.source))}</span>
     </div>`).join('')}</div>`;
   }
   return h;
@@ -2427,8 +2690,9 @@ async function renderAuxPaneInner() {
   }
   const isOpen = !$('#side-panel')?.classList.contains('hidden');
   $('#toggle-panel')?.classList.toggle('on', isOpen);
-  const hasDot = !!(s?.todos?.some((t) => t.status !== 'completed') || s?.artifacts?.length || s?.fileChanges?.length || s?.subagentLogs?.some((x) => x.status === 'running') || chatTasks(s).some((t) => t.status === 'running'));
-  $('#aux-dot')?.classList.toggle('hidden', !hasDot);
+  const seenKey = auxKey(s);
+  if (isOpen && s) auxSaw(s, seenKey);
+  $('#aux-dot')?.classList.toggle('hidden', isOpen || !auxNew(s, seenKey));
   $$('#aux-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.aux === state.auxTab));
   if (state.auxTab !== 'browser') leaveBrowserPane(); // (the Browser tab's wide panel and its live page go)
   const icon = { completed: 'circle-check', in_progress: 'circle-dot', pending: 'circle' };
@@ -2726,6 +2990,12 @@ function wireFollow() {
   const box = $('#messages'); if (!box) return;
   const letGo = () => { follow.on = false; };
   const nearEnd = () => box.scrollHeight - box.scrollTop - box.clientHeight < 40; // the reply grows a little every frame
+  // Scrolling yourself lets go of the rail row you clicked (railActive): the lit row follows the scroll again.
+  const own = () => { if (rail.pick) { rail.pick = ''; updateRail(); } };
+  box.addEventListener('wheel', own, { passive: true });
+  box.addEventListener('touchmove', own, { passive: true });
+  box.addEventListener('pointerdown', (e) => { if (e.offsetX > box.clientWidth) own(); });
+  document.addEventListener('keydown', (e) => { if (['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End', ' '].includes(e.key) && !e.target.closest?.('textarea, input, select, [contenteditable]')) own(); });
   box.addEventListener('wheel', (e) => { if (e.deltaY < 0) letGo(); else if (nearEnd()) follow.on = true; }, { passive: true });
   box.addEventListener('touchmove', letGo, { passive: true });
   box.addEventListener('pointerdown', (e) => { if (e.offsetX > box.clientWidth) letGo(); }); // grabbing the scrollbar
@@ -2751,6 +3021,7 @@ function renderMessages() {
   if (follow.chat !== s.id) { follow.chat = s.id; toBottom(box, true); } else if (follow.on) toBottom(box); else box.scrollTop = keep;
   renderRail();
   updateJumpButtons();
+  refreshChatFind(); // Find in this chat: its matches again in the redrawn chat
 }
 
 // ------------------------------------------------------------------ jump to the first / latest message
@@ -2769,11 +3040,11 @@ function updateJumpButtons() {
 // One dash per message you sent, down the right edge of the chat; the one you're reading is lit. Hovering the dashes
 // opens the list of your messages beside them, and a click scrolls the chat to that message. Rows are the same
 // height open or closed, so the dashes never move when the list opens.
-const rail = { key: '', active: '' };
+const rail = { key: '', active: '', pick: '' }; // pick: the row you clicked (railActive)
 function railLabel(m) {
   const text = String(m.content || '').replace(/\s+/g, ' ').trim();
   if (text) return text.slice(0, 160);
-  return (m.attachments || []).map((a) => a.name).filter(Boolean).join(', ').slice(0, 160);
+  return [...(m.attachments || []).map((a) => a.name), ...(m.quotes || []).map((q) => `↪ ${quoteLabel(q, 60)}`)].filter(Boolean).join(', ').slice(0, 160);
 }
 // Chapters (mark_chapter, public/turnend.js) are rows of their own among your messages: a small square instead of a
 // dash, the chapter's title in the open list. Each row holds the id of the element it jumps to.
@@ -2790,26 +3061,29 @@ function renderRail() {
   const items = railItems();
   const key = items.map((x) => `${x.el}\u0001${x.label}`).join('\u0002');
   if (key !== rail.key) {
-    rail.key = key; rail.active = '';
+    rail.key = key; rail.active = ''; rail.pick = '';
     list.innerHTML = items.map((x) => `<button class="pr-row${x.ch ? ' pr-ch' : ''}" data-pr="${esc(x.el)}"${x.sum ? ` title="${esc(x.sum)}" data-keep="title"` : ''}><span class="pr-text notranslate">${esc(x.label)}</span><i class="pr-dash"></i></button>`).join('');
   }
   nav.classList.toggle('hidden', items.length < 2); // one dash has nowhere to jump
 }
 // Where an element starts inside the scrolled chat (a chapter's divider sits inside its message).
 const topIn = (box, el) => el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+// Which row is lit. Each message lights once its top passes the upper third of the view. Messages near the end can
+// never get that far (the chat stops scrolling), and short ones used to be skipped or lit wrongly: those light one
+// after another over the last stretch of scrolling instead, so every row is reached and the last one at the very
+// end (public/railspot.js). A row you clicked stays lit until you scroll yourself.
+function railActive(box, rows) {
+  const pickEl = rail.pick && document.getElementById(rail.pick);
+  if (pickEl && rows.some((r) => r.dataset.pr === rail.pick)) return rail.pick;
+  const tops = rows.map((r) => { const el = document.getElementById(r.dataset.pr); return el ? topIn(box, el) : null; });
+  const i = railSpot(tops, { scrollTop: box.scrollTop, view: box.clientHeight, max: box.scrollHeight - box.clientHeight });
+  return rows[Math.max(0, i)].dataset.pr;
+}
 function updateRail() {
   const nav = $('#prompt-rail'); const box = $('#messages');
   if (!nav || !box || nav.classList.contains('hidden')) return;
   const rows = $$('.pr-row', nav); if (!rows.length) return;
-  // Lit: the last message you sent whose top is above the upper third of the view; at the very end, the last one
-  // that shows at all (a short final exchange never reaches the upper third).
-  const atEnd = box.scrollHeight - box.clientHeight - box.scrollTop < 4;
-  const line = box.scrollTop + (atEnd ? box.clientHeight - 24 : box.clientHeight * 0.33);
-  let active = rows[0].dataset.pr;
-  for (const r of rows) {
-    const el = document.getElementById(r.dataset.pr);
-    if (el && topIn(box, el) <= line) active = r.dataset.pr; else if (el) break;
-  }
+  const active = railActive(box, rows);
   if (active !== rail.active) {
     rail.active = active;
     rows.forEach((r) => r.classList.toggle('on', r.dataset.pr === active));
@@ -2834,12 +3108,15 @@ function jumpToPrompt(id) {
   const target = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, topIn(box, el) - 16));
   const glide = Math.min(600, box.clientHeight);
   follow.on = false;
+  rail.pick = id; // lit until you scroll yourself, even when the chat can't bring it to the top
+  updateRail();
   if (Math.abs(box.scrollTop - target) > glide * 2) box.scrollTo({ top: target + (target > box.scrollTop ? -glide : glide), behavior: 'instant' });
   box.scrollTo({ top: target, behavior: 'smooth' });
 }
 // Long chats: jump straight to near the target, then glide the last bit, so it's quick but you can see where you landed.
 function jumpTo(where) {
   const box = $('#messages');
+  rail.pick = '';
   const target = where === 'first' ? 0 : box.scrollHeight - box.clientHeight;
   const glide = Math.min(600, box.clientHeight);
   follow.on = where !== 'first';
@@ -2913,10 +3190,12 @@ function messageInner(s, m) {
     const nums = (m.attachments || []).some((a) => a.kind === 'image') ? numberImages(s.messages) : null;
     const imgs = (m.attachments || []).filter((a) => a.kind === 'image').map((a) => `<figure class="att-fig"><img src="data:${esc(a.mime)};base64,${a.data}" alt="${esc(a.name)}" title="${esc(a.name)}">${nums?.get(a) ? `<figcaption>${esc(T('Image {0}', nums.get(a)))}</figcaption>` : ''}</figure>`).join('');
     const files = (m.attachments || []).filter((a) => a.kind !== 'image').map((a) => `<span class="file-pill">${ic(a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file', 'inl')} <span class="notranslate">${esc(a.name)}</span>${a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : ''}${a.kind === 'audio' ? soundInfo(a) : ''}${a.kind === 'video' && a.fps && a.frames?.length ? ` · <button type="button" class="pill-link" data-frames="${esc(m.id)}|${esc(a.id || '')}">${esc(T('{0} frames', numberedFrames(a).length))}</button>` : ''}${a.soundPic ? ` · <button type="button" class="pill-link" data-soundpic="${esc(m.id)}|${esc(a.id || '')}">${esc(T('Sound picture'))}</button>` : ''}</span>`).join('');
-    return `${imgs || files ? `<div class="attach-thumbs">${imgs}${files}</div>` : ''}
+    // What it quoted (Ask about this / Quote): a line above it, like a reply; a click goes back to where it came from.
+    const quotes = (m.quotes || []).map((q, i) => `<button type="button" class="msg-quote" data-quote-go="${esc(m.id)}|${i}" title="${esc(T('Show where this is from'))}">${ic('reply')}<span class="notranslate">${esc(quoteLabel(q, 90))}</span></button>`).join('');
+    return `${quotes}${imgs || files ? `<div class="attach-thumbs">${imgs}${files}</div>` : ''}
       ${m.content ? `<div class="bubble">${userTextHtml(m.content)}</div>` : ''}
       <div class="meta"><span>${new Date(m.ts).toLocaleTimeString(timeLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
-        <button data-act="copy">Copy</button>${state.running.has(s.id) ? '' : '<button data-act="edit">Edit</button><button data-act="fork" title="New chat with the conversation up to here">Fork</button>'}${branchNav(s, m)}</div>`;
+        <button data-act="copy">Copy</button><button data-act="quote" title="Ask about this message in your next one">Quote</button>${state.running.has(s.id) ? '' : '<button data-act="edit">Edit</button><button data-act="fork" title="New chat with the conversation up to here">Fork</button>'}${branchNav(s, m)}</div>`;
   }
   // assistant
   let h = '';
@@ -2941,14 +3220,14 @@ function messageInner(s, m) {
     const tokens = m.usage ? ` · ${((m.usage.prompt || 0) + (m.usage.completion || 0)).toLocaleString()} tokens${m.usage.tps ? ` · ${m.usage.tps} tok/s` : ''}` : '';
     const at = m.ts;
     const age = at ? `<span class="msg-age" data-ts="${at}" title="${esc(new Date(at).toLocaleString(timeLocale()))}">${agoText(at)}</span>` : '';
-    h += `<div class="meta"><span><span class="notranslate">${esc(!m.model?.provider || m.model.provider === 'studio' ? T(m.model?.name || '') : m.model?.name || '')}</span>${tokens}</span>${confBadge(m)}<button data-act="copy">Copy</button>${m.content && !state.running.has(s.id) ? '<button data-act="saveas">Save as…</button>' : ''}${isLast && !state.running.has(s.id) ? '<button data-act="regen">Retry</button>' : ''}${state.running.has(s.id) ? '' : '<button data-act="fork" title="New chat with the conversation up to here">Fork</button>'}${branchNav(s, m)}${age}</div>`;
+    h += `<div class="meta"><span><span class="notranslate">${esc(!m.model?.provider || m.model.provider === 'studio' ? T(m.model?.name || '') : m.model?.name || '')}</span>${tokens}</span>${confBadge(m)}<button data-act="copy">Copy</button>${m.content ? '<button data-act="quote" title="Ask about this message in your next one">Quote</button>' : ''}${m.content && !state.running.has(s.id) ? '<button data-act="saveas">Save as…</button>' : ''}${isLast && !state.running.has(s.id) ? `<button data-act="regen">Retry</button><button class="meta-chev" data-act="regen-with" title="Retry with another model" aria-label="Retry with another model">${ic('chev')}</button>` : ''}${state.running.has(s.id) ? '' : '<button data-act="fork" title="New chat with the conversation up to here">Fork</button>'}${branchNav(s, m)}${age}</div>`;
   }
   return h;
 }
 
-const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', ...VIDEO_TOOLS]);
+const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
 // (The video tools only read the chat's own attachments again: never asked about, like search_chats.)
-const CLIENT_TOOLS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup', ...VIDEO_TOOLS]);
+const CLIENT_TOOLS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
 const VIDEO_TOOL_SET = new Set(VIDEO_TOOLS); // the hidden video tools (public/plugins/videotools.js, runVideoTool)
 // (Updates download too: npm update, git pull, cargo update… A script that downloads, like an update.bat that runs
 // npm install, is caught by the server, which reads the script, and then asked about the same way.)
@@ -3174,7 +3453,7 @@ function turnTasksHtml(s, m) {
   const cur = todos.find((t) => t.status === 'in_progress') || todos.find((t) => t.status !== 'completed');
   const auto = todos.length <= 6 && String(m.content || '').length < 1500 && state.running.has(s.id);
   const open = tasksOpen.has(s.id) ? tasksOpen.get(s.id) : auto;
-  const row = (t) => `<div class="tt-row st-${esc(t.status || 'pending')}"><span class="tt-mark">${t.status === 'completed' ? ic('check') : ''}</span><span class="tt-text notranslate">${esc(t.content)}</span></div>`;
+  const row = (t) => `<div class="tt-row st-${esc(t.status || 'pending')}"><span class="tt-mark">${t.status === 'completed' ? ic('tick') : ''}</span><span class="tt-text notranslate">${esc(t.content)}</span></div>`;
   const rows = open ? todos.map(row).join('') : cur ? row(cur) : '';
   return `<div class="turn-tasks${open ? ' open' : ''}"><button type="button" class="tt-head" data-tasks-toggle>${ic('circle-check', 'inl')}<b>${esc(T('Tasks'))}</b><span class="tt-count">${esc(T('{0} of {1} done', done, todos.length))}</span>${ic('chev', 'tt-chev')}</button>${rows ? `<div class="tt-list">${rows}</div>` : ''}</div>`;
 }
@@ -3208,7 +3487,9 @@ function dataFlagHtml(res) {
 const askPicks = new Map(); // tool call id -> Set of picked labels (kept while the card redraws)
 const askFocus = new Map(); // tool call id -> the option whose preview shows
 function askCard(tc, res, pending) {
-  const spec = askSpec(tc.args || {});
+  const specs = askSpecs(tc.args || {});
+  if (specs.length > 1) return askManyCard(tc, specs, res, pending);
+  const spec = specs[0] || askSpec(tc.args || {});
   const q = `<div class="ask-q">${ic('help', 'inl')}<span class="notranslate">${mdi(spec.question || '')}</span></div>`;
   if (res) return `<div class="ask-card done">${q}<div class="ask-said notranslate">${esc(T('You answered: {0}', res.content))}</div></div>`;
   const input = pending ? `<div class="ask-type"><input class="ask-input" type="text" placeholder="${esc(T('Type an answer…'))}">${spec.multi ? `<button class="btn small primary" data-ask-send>${esc(T('Send'))}</button>` : `<button class="btn small primary" data-answer-input>${esc(T('Answer'))}</button>`}</div>` : '';
@@ -3216,7 +3497,7 @@ function askCard(tc, res, pending) {
   const picks = askPicks.get(tc.id) || new Set();
   const withPics = spec.options.some((o) => o.preview);
   const focus = Math.min(askFocus.get(tc.id) ?? Math.max(0, spec.options.findIndex((o) => o.recommended)), spec.options.length - 1);
-  const rows = spec.options.map((o, i) => `<button type="button" class="ask-opt${picks.has(o.label) ? ' on' : ''}${i === focus && withPics ? ' focus' : ''}${spec.multi ? ' multi' : ''}" data-ask-opt="${i}"${pending ? '' : ' disabled'}><span class="ask-mark">${spec.multi ? ic('check') : ''}</span><span class="ask-txt"><span class="ask-label"><span class="notranslate">${esc(o.label)}</span>${o.recommended ? `<span class="pp-rec">${esc(T('Recommended'))}</span>` : ''}</span>${o.description ? `<span class="ask-desc notranslate">${esc(o.description)}</span>` : ''}</span></button>`).join('');
+  const rows = spec.options.map((o, i) => `<button type="button" class="ask-opt${picks.has(o.label) ? ' on' : ''}${i === focus && withPics ? ' focus' : ''}${spec.multi ? ' multi' : ''}" data-ask-opt="${i}"${pending ? '' : ' disabled'}><span class="ask-mark">${spec.multi ? ic('tick') : ''}</span><span class="ask-txt"><span class="ask-label"><span class="notranslate">${esc(o.label)}</span>${o.recommended ? `<span class="pp-rec">${esc(T('Recommended'))}</span>` : ''}</span>${o.description ? `<span class="ask-desc notranslate">${esc(o.description)}</span>` : ''}</span></button>`).join('');
   const pic = withPics ? `<pre class="ask-pre notranslate">${esc(spec.options[focus]?.preview || '')}</pre>` : '';
   return `<div class="ask-card rich" data-tc="${esc(tc.id)}">${q}<div class="ask-body${withPics ? ' with-pre' : ''}"><div class="ask-list">${rows}</div>${pic}</div>${input}</div>`;
 }
@@ -3225,7 +3506,8 @@ function askCard(tc, res, pending) {
 function askCardClick(e, s, run) {
   const card = e.target.closest('.ask-card[data-tc]'); if (!card || !run) return false;
   const tc = s.messages.flatMap((m) => m.toolCalls || []).find((t) => t.id === card.dataset.tc); if (!tc) return false;
-  const spec = askSpec(tc.args || {});
+  if (card.classList.contains('many')) return askManyClick(e, s, run, tc, card);
+  const spec = askSpecs(tc.args || {})[0] || askSpec(tc.args || {});
   const done = run.pending.get(tc.id);
   const typed = () => $('.ask-input', card)?.value.trim() || '';
   const row = e.target.closest('[data-ask-opt]');
@@ -3253,8 +3535,80 @@ function askPreviewFor(row) {
   const tc = state.current?.messages.flatMap((m) => m.toolCalls || []).find((t) => t.id === card.dataset.tc); if (!tc) return;
   const i = +row.dataset.askOpt;
   askFocus.set(tc.id, i);
-  pre.textContent = askSpec(tc.args || {}).options[i]?.preview || '';
+  const specs = askSpecs(tc.args || {});
+  pre.textContent = (specs.length > 1 ? specs[askMany.get(tc.id)?.at || 0] : specs[0] || askSpec(tc.args || {}))?.options[i]?.preview || '';
   $$('[data-ask-opt]', card).forEach((b) => b.classList.toggle('focus', b === row));
+}
+// Several questions at once (ask_user's questions, up to 4): a tab per question (its header, ticked once answered),
+// one question shown at a time with its options as above, Back and Next, and Send answers once one is answered (the
+// ones left out go back as not answered). A pick on a one-answer question moves on to the next one by itself.
+const askMany = new Map(); // tool call id -> { at, picks: [Set], typed: [''] } while the card is open
+function askManyState(tc, specs) {
+  let st = askMany.get(tc.id);
+  if (!st || st.picks.length !== specs.length) { st = { at: 0, picks: specs.map(() => new Set()), typed: specs.map(() => '') }; askMany.set(tc.id, st); }
+  return st;
+}
+const askManyAnswer = (sp, st, i) => askAnswerText(sp, [...st.picks[i]], st.typed[i]);
+function askManyCard(tc, specs, res, pending) {
+  if (res) {
+    const answers = Array.isArray(tc.answers) ? tc.answers : [];
+    const rows = specs.map((sp, i) => `<div class="ask-done-row"><span class="ask-chip notranslate">${esc(sp.header)}</span><span class="ask-done-q notranslate">${mdi(sp.question)}</span><span class="ask-said notranslate">${esc(answers[i] ? T('You answered: {0}', answers[i]) : T('Not answered'))}</span></div>`).join('');
+    return `<div class="ask-card done many">${answers.length ? rows : `<div class="ask-said notranslate">${esc(T('You answered: {0}', res.content))}</div>`}</div>`;
+  }
+  const st = askManyState(tc, specs);
+  const at = Math.min(st.at, specs.length - 1);
+  const spec = specs[at];
+  const answered = (i) => !!askManyAnswer(specs[i], st, i);
+  const tabs = `<div class="ask-tabs" role="tablist">${specs.map((sp, i) => `<button type="button" role="tab" class="ask-tab${i === at ? ' on' : ''}${answered(i) ? ' done' : ''}" data-ask-tab="${i}" aria-selected="${i === at}">${answered(i) ? ic('tick') : `<span class="ask-n">${i + 1}</span>`}<span class="notranslate">${esc(sp.header)}</span></button>`).join('')}</div>`;
+  const withPics = spec.options.some((o) => o.preview);
+  const focus = Math.min(askFocus.get(tc.id) ?? Math.max(0, spec.options.findIndex((o) => o.recommended)), Math.max(0, spec.options.length - 1));
+  const rows = spec.options.map((o, i) => `<button type="button" class="ask-opt${st.picks[at].has(o.label) ? ' on' : ''}${i === focus && withPics ? ' focus' : ''}${spec.multi ? ' multi' : ''}" data-ask-opt="${i}"${pending ? '' : ' disabled'}><span class="ask-mark">${spec.multi ? ic('tick') : ''}</span><span class="ask-txt"><span class="ask-label"><span class="notranslate">${esc(o.label)}</span>${o.recommended ? `<span class="pp-rec">${esc(T('Recommended'))}</span>` : ''}</span>${o.description ? `<span class="ask-desc notranslate">${esc(o.description)}</span>` : ''}</span></button>`).join('');
+  const pic = withPics ? `<pre class="ask-pre notranslate">${esc(spec.options[focus]?.preview || '')}</pre>` : '';
+  const anyDone = specs.some((_, i) => answered(i));
+  const last = at === specs.length - 1;
+  const foot = pending ? `<div class="ask-type"><input class="ask-input" type="text" placeholder="${esc(T('Type an answer…'))}" value="${esc(st.typed[at])}"></div>
+    <div class="ask-foot"><span class="ask-step">${esc(T('Question {0} of {1}', at + 1, specs.length))}</span><span class="spacer"></span>${at > 0 ? `<button class="btn small" data-ask-back>${esc(T('Back'))}</button>` : ''}${last ? '' : `<button class="btn small" data-ask-next>${esc(T('Next'))}</button>`}<button class="btn small${last || specs.every((_, i) => answered(i)) ? ' primary' : ''}" data-ask-all${anyDone ? '' : ' disabled'}>${esc(T('Send answers'))}</button></div>` : '';
+  return `<div class="ask-card rich many" data-tc="${esc(tc.id)}">${tabs}<div class="ask-q">${ic('help', 'inl')}<span class="notranslate">${mdi(spec.question)}</span></div>${spec.options.length ? `<div class="ask-body${withPics ? ' with-pre' : ''}"><div class="ask-list">${rows}</div>${pic}</div>` : ''}${foot}</div>`;
+}
+function redrawAsk(s, tc) {
+  const card = document.querySelector(`.ask-card[data-tc="${CSS.escape(tc.id)}"]`); if (!card) return;
+  const run = state.running.get(s.id);
+  card.outerHTML = askCard(tc, toolResult(s, tc), run?.pending.get(tc.id));
+  const input = document.querySelector(`.ask-card[data-tc="${CSS.escape(tc.id)}"] .ask-input`);
+  if (input && document.activeElement === document.body) input.focus({ preventScroll: true });
+}
+function askManyClick(e, s, run, tc, card) {
+  const specs = askSpecs(tc.args || {});
+  const st = askManyState(tc, specs);
+  const done = run.pending.get(tc.id); if (!done) return true;
+  const at = Math.min(st.at, specs.length - 1);
+  const keepTyped = () => { const v = $('.ask-input', card)?.value; if (typeof v === 'string') st.typed[at] = v; };
+  const go = (i) => { keepTyped(); st.at = Math.max(0, Math.min(specs.length - 1, i)); askFocus.delete(tc.id); redrawAsk(s, tc); };
+  const tab = e.target.closest('[data-ask-tab]');
+  if (tab) { go(+tab.dataset.askTab); return true; }
+  const row = e.target.closest('[data-ask-opt]');
+  if (row) {
+    const o = specs[at].options[+row.dataset.askOpt]; if (!o) return true;
+    keepTyped();
+    const picks = st.picks[at];
+    if (specs[at].multi) { if (picks.has(o.label)) picks.delete(o.label); else picks.add(o.label); redrawAsk(s, tc); return true; }
+    picks.clear(); picks.add(o.label);
+    const next = specs.findIndex((_, i) => i > at && !askManyAnswer(specs[i], st, i));
+    if (next >= 0) go(next); else redrawAsk(s, tc);
+    return true;
+  }
+  if (e.target.closest('[data-ask-back]')) { go(at - 1); return true; }
+  if (e.target.closest('[data-ask-next]')) { go(at + 1); return true; }
+  if (e.target.closest('[data-ask-all]')) {
+    keepTyped();
+    const answers = specs.map((sp, i) => askManyAnswer(sp, st, i));
+    if (!answers.some(Boolean)) return true;
+    tc.answers = answers; // kept with the chat, so the card shows each answer under its question afterwards
+    askMany.delete(tc.id);
+    done(askAnswersText(specs, answers));
+    return true;
+  }
+  return false;
 }
 function toolCard(s, tc) {
   const res = toolResult(s, tc);
@@ -3266,6 +3620,7 @@ function toolCard(s, tc) {
   if (tc.name === 'mark_chapter') { const t = chapterTitle(a); return t ? `<div class="chapter-div" id="ch-${esc(tc.id)}"><span class="ch-line"></span><span class="ch-title notranslate">${esc(t)}</span><span class="ch-line"></span></div>` : ''; }
 
   if (tc.name === 'todo_write') return ''; // the list itself is pinned under the newest answer (turnTasksHtml) and in the side panel
+  if (tc.name === VIEW_IMAGE_TOOL) return lookBackCard(s, tc, res);
   if (tc.name === 'ask_user') return askCard(tc, res, pending);
   if (tc.name === 'remember') {
     return `<div class="muted" style="font-size:13px;margin:6px 0">${ic('bookmark', 'inl')} ${res?.ok === false ? 'Could not save a memory' : `Remembered: ${mdi(String(a.text || '').slice(0, 160))}`}</div>`;
@@ -3300,7 +3655,7 @@ function toolCard(s, tc) {
   const icon = {
     list_dir: 'folder', read_file: 'file', write_file: 'file', edit_file: 'pencil', multi_edit: 'pencil', apply_patch: 'code',
     lsp: 'code', repo_map: 'layers', run_code: 'code', screen_capture: 'eye', computer: 'monitor', create_image: 'image', create_sound: 'music', create_video: 'film', create_3d: 'box', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
-    roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', pick_color: 'palette', listen_to_sound: 'music', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
+    roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', pick_color: 'palette', listen_to_sound: 'music', view_chat_image: 'image', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
     search_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', search_chats: 'search', read_chat_notes: 'note',
     inspect_frame: 'eye', scrub_clip: 'film', diff_frames: 'layers', test_copy: 'layers',
   }[tc.name] || (tc.name.startsWith('rea_') ? 'cpu' : tc.name.startsWith('mcp_') || tc.name === 'manage_mcp' ? 'layers' : 'sliders');
@@ -3804,6 +4159,7 @@ function scheduleUpdate(s, m) {
     toBottom(box);
     if ([...list].some((x) => (x.toolCalls || []).some((t) => t.name === 'mark_chapter'))) renderRail(); // a new chapter's row
     updateJumpButtons();
+    refreshChatFind();
   });
 }
 // Plan notes: in the plan the user still has to approve, every heading, bullet, paragraph and code block can carry
@@ -3991,7 +4347,8 @@ const TOOL_DEFS = {
   web_fetch: { description: 'Fetch a web page and return readable markdown/text plus top indexed links.', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
   web_interact: { description: 'Built-in web browser the user also sees and can use (Browser tab). Workflow: snapshot reads the page as an accessibility tree with element refs ([ref=e1]); act with click/type/select/check/press using a ref; the result includes a fresh snapshot, so use its new refs next time. tabs/open/focus/close manage tabs (tab targets one, default the active tab); navigate opens a URL. A legacy target ("[3]" index, CSS selector, or visible text) still works. wait waits for text/selector/ms; screenshot returns a JPEG (a model that sees images gets it); extract reads the main text; evaluate runs JS; console/network show logs; dialog answers alert/confirm/prompt. Never bypass CAPTCHAs or anti-bot checks, and never type passwords the user did not give.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'focus', 'close', 'navigate', 'back', 'forward', 'reload', 'snapshot', 'find', 'click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'wait', 'screenshot', 'extract', 'links', 'console', 'network', 'evaluate', 'dialog'] }, url: { type: 'string' }, tab: { type: 'string' }, ref: { type: 'string' }, target: { type: 'string' }, text: { type: 'string' }, value: { type: 'string' }, submit: { type: 'boolean' }, key: { type: 'string' }, direction: { type: 'string', enum: ['down', 'up', 'left', 'right'] }, amount: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, query: { type: 'string' }, selector: { type: 'string' }, ms: { type: 'number' }, timeout_ms: { type: 'number' }, full: { type: 'boolean' }, js: { type: 'string' }, accept: { type: 'boolean' }, checked: { type: 'boolean' }, label: { type: 'string' }, button: { type: 'string', enum: ['left', 'right', 'middle'] }, double: { type: 'boolean' }, maxChars: { type: 'number' } }, required: ['action'] } },
   todo_write: { description: 'Create or update the task list shown to the user. Send the full list each time.', parameters: { type: 'object', properties: { todos: { type: 'array', items: { type: 'object', properties: { content: { type: 'string' }, status: { type: 'string', enum: ['pending', 'in_progress', 'completed'] } }, required: ['content', 'status'] } } }, required: ['todos'] } },
-  ask_user: { description: ASK_USER_DESCRIPTION, parameters: ASK_USER_PARAMS }, // public/turnend.js: details, previews, a recommendation, several picks
+  ask_user: { description: ASK_USER_DESCRIPTION, parameters: ASK_USER_PARAMS }, // public/turnend.js: details, previews, a recommendation, several picks, several questions
+  [VIEW_IMAGE_TOOL]: { description: VIEW_IMAGE_DESCRIPTION, parameters: VIEW_IMAGE_PARAMS }, // public/lookback.js: a picture from earlier in the chat again
   web_search: { description: 'Search the web (DuckDuckGo, then Wikipedia). Returns titles, links and snippets. Follow up with web_fetch or web_interact when you need full page interaction.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
   search_chats: { description: SEARCH_CHATS_DESCRIPTION, parameters: { type: 'object', properties: { query: { type: 'string', description: 'Key words of what the user is referring to, e.g. "Lua inventory script"' } }, required: ['query'] } },
   read_chat_notes: { description: READ_NOTES_DESCRIPTION, parameters: { type: 'object', properties: { chat: { type: 'string', description: 'A chat id from search_chats or from this tool\'s list: read that chat\'s notes in full.' }, query: { type: 'string', description: 'Without chat: words to find the right chats (the same project comes first).' } } } },
@@ -4129,6 +4486,7 @@ function toolCatalog(s, model, skip, light, notes) {
   // tools then say the original is gone). A sheet of frames is no use to a model that can't see.
   if (chatVideos(s.messages).length) names.push('inspect_frame', 'diff_frames', ...(hasCap(model, 'vision') ? ['scrub_clip'] : []));
   if (chatSounds(s).length) names.push('listen_to_sound'); // the hidden hearing plugin: a sound in this chat to look closer at
+  if (picturesOf(s).length) names.push(VIEW_IMAGE_TOOL); // a picture from earlier in the chat, again (public/lookback.js)
   if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent) names.push('delegate_task'); // teamwork is always on
   if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.startedBy && !lastUserMsg(s)?.wake) names.push('start_session'); // a separate chat at the same time (public/forks.js); none from a started chat, none in a wake-up turn
   if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent) names.push('wrap_up', 'mark_chapter'); // the next-step box and chapters (public/turnend.js)
@@ -4143,7 +4501,7 @@ function toolCatalog(s, model, skip, light, notes) {
   // Local models get Office files built by the harness (autoStudioOffice), so the long file-building tool descriptions stay out of their small context.
   // (The same goes for dice, coins, math, palettes and text in images: autoStudioQuick does them, exactly.)
   if (model.provider === 'ollama') names = names.filter((n) => !STUDIO_TOOLS.has(n));
-  if (light) names = names.filter((n) => WEB_TOOLS.includes(n) || n === 'search_chats' || n === 'remember');
+  if (light) names = names.filter((n) => WEB_TOOLS.includes(n) || n === 'search_chats' || n === 'remember' || n === VIEW_IMAGE_TOOL);
   if (s.noFolder) names = names.filter((n) => !NEEDS_FOLDER.has(n)); // No project: nothing that needs a working folder
   const cmode = customMode(s);
   if (cmode?.tools) names = names.filter((n) => modeAllowsTool(cmode, n)); // a custom mode's own tools list
@@ -4157,7 +4515,7 @@ function toolCatalog(s, model, skip, light, notes) {
 const CORE_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'todo_write', 'ask_user', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'submit_plan', 'delegate_task']);
 const MAX_ACTIVE = 8; // loaded extras kept per chat (oldest dropped first), so a long chat does not regrow the prompt
 function loadedHere(s, model, n) {
-  if (n === 'listen_to_sound') return true; // only in the catalog when the chat has a sound
+  if (n === 'listen_to_sound' || n === VIEW_IMAGE_TOOL) return true; // only in the catalog when the chat has a sound / pictures
   if (VIDEO_TOOL_SET.has(n)) return true; // only in the catalog while the chat has a video
   if (n === 'hand_off_task') return true; // only in the catalog once the user asked something while it worked
   if (n === 'wrap_up' || n === 'mark_chapter') return !isLocalModel(model) || (s.activeTools || []).includes(n); // small local models: found by name (the harness writes their recap)
@@ -4211,7 +4569,7 @@ const TOOL_HINTS = {
   multi_edit: 'many edits, one file', apply_patch: 'patch several files', notebook_edit: 'Jupyter notebook cells', batch_tools: 'parallel reads', manage_task: 'background processes',
   package_app: 'update.bat + installer', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide',
   schedule_task: 'recurring automation', web_interact: 'click and fill web pages', search_chats: 'earlier chats', read_chat_notes: 'notes other chats kept (goal, decisions, state)', remember: 'save a memory',
-  roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', detect_palette: 'colors in an image', read_image_text: 'text in an image', look_at_image: 'see an image: built-in vision', pick_color: 'exact colors in an image (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared',
+  roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', detect_palette: 'colors in an image', read_image_text: 'text in an image', look_at_image: 'see an image: built-in vision', view_chat_image: 'see a picture from earlier in this chat again (Image 3, Shot 2)', pick_color: 'exact colors in an image (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared',
   inspect_frame: 'one frame of an attached video at full size, or a region of it', scrub_clip: 'a short stretch of an attached video, up to 30 frames a second', diff_frames: 'what changed between two frames of an attached video',
   computer: "use the user's Windows computer: screenshot, click, type, keys, windows; zoom and measure to check UI", create_image: 'make a picture, logo or app icon (.ico) from SVG or HTML', create_sound: 'make a sound effect, alarm or song as .wav, or a sound module for an app', create_video: 'make an animation or video (mp4, webm, gif) with a soundtrack', create_3d: 'make 3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
   create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', manage_mcp: 'add or connect MCP servers', user_browser: "the user's own signed-in browser (tabs, read, click, type)", run_e2e: 'end-to-end tests of a web app (plain-language specs)', lsp: 'errors, definitions, references, renames', repo_map: 'outline of an unfamiliar project: main files and what each defines', run_code: 'many steps in one go (JavaScript), workflows', screen_capture: 'see the screen (asks first)',
@@ -4861,6 +5219,7 @@ ${CRAFT}`);
   // Hidden plugins: picture numbers (imagetags.js) and video frames (videoframes.js).
   const sentAtts = s.messages.filter((m) => m.role === 'user').flatMap((m) => m.attachments || []);
   if (sentAtts.some((a) => a.kind === 'image')) p.push(IMAGE_TAGS_RULE, colorPickRule({ tool: tools.some((t) => t.function.name === 'pick_color') })); // + the hidden colour picker
+  if (tools.some((t) => t.function.name === VIEW_IMAGE_TOOL)) p.push('A picture from earlier in this chat that you no longer have in front of you (an older one sent as a note, one from a summarized part, a screenshot a tool took before) can be seen again with view_chat_image. Look again instead of guessing what it showed.');
   if (hasNativeVision && videoFramesOn(state.settings) && sentAtts.some((a) => a.kind === 'video' && a.fps && a.frames?.length)) p.push(VIDEO_FRAMES_RULE);
   if (sentAtts.some((a) => a.hearing)) p.push(HEARING_RULE); // the hidden hearing plugin (public/plugins/hearing.js)
   if (tools.some((t) => VIDEO_TOOL_SET.has(t.function.name))) p.push(videoToolsRule({ vision: hasNativeVision })); // the hidden video tools (videotools.js)
@@ -4919,6 +5278,8 @@ function mediaOpts(model, recent, numbers) {
   const allowed = sheetBudget(contextLimit(model), { recent });
   return {
     numbers,
+    // Settings → General: pictures more than 6 messages back go as a note; view_chat_image shows one again.
+    oldPics: !recent && state.settings.oldPicsOnRequest !== false && hasCap(model, 'tools') && !state.current?.subagent,
     videoFrames: videoFramesOn(state.settings),
     perPicture: model?.provider !== 'ollama', // Ollama's pictures can't have text between them
     sheetsAllowed: allowed,
@@ -5165,7 +5526,7 @@ function attachmentText(m, model, recent = true, media = null) {
     }
     if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${a.text || ''}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir and search_files, using full paths.]`;
   }
-  if (media?.numbers) { const list = imagesListNote(m.attachments, media.numbers); if (list) text += `\n\n${list}`; }
+  if (media?.numbers && !media.oldPics) { const list = imagesListNote(m.attachments, media.numbers); if (list) text += `\n\n${list}`; }
   const { textNotes } = buildAttachmentParts((m.attachments || []).filter((a) => !skipParts.has(a)), model, { ...(media || {}), recent, canListen: hasCap(model, 'tools') });
   for (const note of textNotes) text += `\n\n${note}`;
   if (recent && m.imageDiff) text += visionDiffText(m.imageDiff, { native: nativeVision });
@@ -5202,6 +5563,7 @@ function buildMessages(s, model, sys) {
       const heard = [read?.note, read?.brain].filter(Boolean).join('\n');
       const media = mediaOpts(model, idx >= hiddenFrom, numbers);
       let text = attachmentText(m, model, idx >= hiddenFrom, media) + (note ? `\n\n${note}` : '') + (heard ? `\n\n${heard}` : '');
+      if (m.quotes?.length) text = `${quotesNote(m.quotes)}\n\n${text}`; // what the user quoted, right before their words (public/messagebox.js)
       // "image 2", "images 4-9", "frame 12": which pictures and frames those are, counting only what came before.
       if (idx >= hiddenFrom) {
         const upTo = s.messages.slice(0, s.messages.indexOf(m) + 1).filter((x) => x.role === 'user');
@@ -5277,6 +5639,17 @@ function buildMessages(s, model, sys) {
         const res = msgs.find((x) => x.role === 'tool' && x.toolCallId === t.id);
         const content = res ? fitText(shown.get(t.id) ?? res.content, newest.has(t.id) ? latestBudget : budget) : 'Not run (the user stopped the agent).';
         out.push(model.provider === 'ollama' ? { role: 'tool', content, tool_name: t.name } : { role: 'tool', tool_call_id: t.id, content });
+      }
+      // view_chat_image (public/lookback.js): the picture it looked at again, in this turn only (later, it asks again).
+      if (hasCap(model, 'vision') && idx > lastUser) {
+        for (const t of m.toolCalls || []) {
+          if (t.name !== VIEW_IMAGE_TOOL) continue;
+          const r = msgs.find((x) => x.role === 'tool' && x.toolCallId === t.id && x.viewImage);
+          const pic = r && viewedPicture(s, r);
+          if (!pic) continue;
+          const note = `[${viewedNote(r.viewImage)}. Look at it for what it shows.]`;
+          out.push(model.provider === 'ollama' ? { role: 'user', content: note, images: [pic.data] } : { role: 'user', content: [{ type: 'text', text: note }, { type: 'image_url', image_url: { url: `data:${pic.mime};base64,${pic.data}` } }] });
+        }
       }
       const shotMsg = hasCap(model, 'vision') && (m.toolCalls || []).map((t) => msgs.find((x) => x.role === 'tool' && x.toolCallId === t.id && x.shot)).find(Boolean);
       if (shotMsg?.shot) {
@@ -6008,7 +6381,8 @@ async function runTurn(s) {
               ? `${result.output}${shotVisionText(result.shotSight, { native: false, source: tc.name })}`
               : `${result.output}\n\n(This model cannot see images: answer from the page text above.)`;
         }
-        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.soundShot ? { soundShot: true } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.shot && result.shotNote ? { shotNote: result.shotNote } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(signs.length ? { flagged: signs } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
+        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.soundShot ? { soundShot: true } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.shot && result.shotNote ? { shotNote: result.shotNote } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.viewImage ? { viewImage: result.viewImage } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(signs.length ? { flagged: signs } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
+        if (result.viewData) viewCache.set(s.messages.at(-1).id, result.viewData); // the picture view_chat_image read again (not saved twice in the chat)
       };
       for (let i = 0; i < calls.length; i++) {
         if (run.ac.signal.aborted) break;
@@ -6067,7 +6441,7 @@ async function runTurn(s) {
     endRunning(s); // off the running list; a started chat tells its parent
     if (!s.subagent && computerTouched) api('/api/computer/release', { method: 'POST', body: JSON.stringify({ sessionId: s.id }) }).catch(() => {}); // the bar goes, Comedy Harness comes back
     touch(s, true);
-    if (state.current?.id === s.id) renderMessages();
+    if (state.current?.id === s.id) { renderMessages(); renderAuxPane(); } // (the side panel's "In use", spinners and dot follow the end of the job)
     updateComposer(); renderSidebar(); renderTokenMeter();
   }
   maybeTitle(s, model);
@@ -6082,12 +6456,14 @@ async function runTurn(s) {
     const next = auto.shift();
     if (!auto.length) state.autoQueued.delete(s.id);
     setTimeout(() => sendPromptTo(s, next), 0);
-  } else if (queued?.length) {
+  } else if (queued?.length && !run.ac.signal.aborted) {
+    // (Stopped: the queue waits above the box, so Stop really stops; its rows send it again.)
     if (state.current?.id === s.id) {
       const next = queued.shift();
       if (!queued.length) state.queued.delete(s.id);
-      $('#input').value = next; send();
-    } else { state.queued.delete(s.id); (state.queuedLater ||= new Map()).set(s.id, queued); }
+      queueChanged(s.id);
+      sendQueued(s, next);
+    } else { state.queued.delete(s.id); (state.queuedLater ||= new Map()).set(s.id, queued); queueChanged(s.id); }
   } else if (!run.ac.signal.aborted && !s.subagent) setTimeout(() => wakeParent(s), 0); // answers of its chats that came while it ran (Step 6)
 }
 // Waking the parent (roadmap Step 6, public/forks.js wakeDecision): every chat this one started has finished, it is
@@ -6574,11 +6950,13 @@ async function executeToolInner(s, tc, run, asst) {
     return runSubagent(s, tc, run, asst);
   }
   if (tc.name === 'ask_user') {
+    if (!askSpecs(a).length) return { ok: false, output: 'Error: ask_user needs a question (or a questions list of 2 to 4, each with its question).' };
     const answer = await waitFor(s, tc, run, asst);
     return answer == null ? { ok: false, output: 'The user did not answer (stopped).' } : { ok: true, output: answer };
   }
   if (VIDEO_TOOL_SET.has(tc.name)) return runVideoTool(s, tc, run); // read in this page, in every mode
   if (tc.name === 'listen_to_sound') return listenToSound(s, tc);
+  if (tc.name === VIEW_IMAGE_TOOL) return viewChatImage(s, tc, run);
   // (look_at_image and pick_color read the chat's own pictures here; before 2026-12-09 look_at_image went to the
   // server's file-path tool and could not see an attached picture)
   if ((STUDIO_TOOLS.has(tc.name) || VISION_TOOLS.includes(tc.name)) && !(s.mode === 'plan' && !READ_TOOLS.has(tc.name))) return runStudioTool(s, tc, run, asst);
@@ -6717,6 +7095,52 @@ function chatImages(s, wanted) {
   if (wanted && /[\\/]|\.(png|jpe?g|gif|bmp|webp|tiff?)$/i.test(String(wanted)) && !all.some((a) => a.name.toLowerCase() === name)) return null; // a file on disk
   const last = all.at(-1)?.msg;
   return all.filter((a) => a.msg === last);
+}
+// ---- view_chat_image (public/lookback.js): a picture from earlier in the chat, again. Attached pictures come from the
+// chat itself (also folded or compacted messages); a tool's picture from the file it saved, read once and kept here
+// while the app is open. A model that sees gets the picture right after the result, in that turn only; one that does
+// not gets built-in vision's report of it.
+const viewCache = new Map(); // tool result message id -> { mime, data }
+const picturesOf = (s) => chatPictures(s?.messages || [], numberImages(s?.messages || []));
+function viewedPicture(s, r) {
+  const v = r.viewImage; if (!v) return null;
+  if (viewCache.has(r.id)) return viewCache.get(r.id);
+  const p = v.kind === 'attached' ? picturesOf(s).find((x) => x.kind === 'attached' && x.n === v.n) : null;
+  return p?.data ? { mime: p.mime || 'image/png', data: p.data } : null;
+}
+async function viewChatImage(s, tc, run) {
+  const a = tc.args || {};
+  const list = picturesOf(s);
+  if (!String(a.image ?? '').trim()) return { ok: true, output: pictureListText(list) };
+  const p = findPicture(list, a.image);
+  if (!p) return { ok: false, output: `There is no picture "${a.image}" in this chat. ${pictureListText(list)}` };
+  let pic = p.data ? { mime: p.mime || 'image/png', data: p.data } : null;
+  if (!pic && p.path) {
+    try { const r = await api('/api/studio/image', { method: 'POST', body: JSON.stringify({ path: p.path }), signal: run?.ac?.signal }); pic = { mime: r.mime, data: r.data }; }
+    catch (e) { return { ok: false, output: `${p.ref} (${p.name}) could not be read again: ${e.message}. It may have been moved or deleted.` }; }
+  }
+  if (!pic?.data) return { ok: false, output: `${p.ref} (${p.name}) is no longer kept.` };
+  const model = modelInfo(s.model) || activeModel();
+  const view = { ref: p.ref, kind: p.kind, n: p.n, name: p.name, tool: p.tool || '', said: p.said || '', ...(p.path ? { path: p.path } : {}), msg: p.msg };
+  const head = p.kind === 'attached' ? `${p.ref} (${p.name}), attached by the user${p.said ? ` with "${p.said}"` : ''}.` : `${p.ref} (${p.name}), from ${p.tool}.`;
+  if (hasCap(model, 'vision')) return { ok: true, output: `${head} It is shown to you right after this result.`, viewImage: view, viewData: pic };
+  // A model that can't see: built-in vision's report (measured when it was attached, or now).
+  let sight = p.a?.sight || '';
+  if (!sight) {
+    try { const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: [{ name: p.name, mime: pic.mime, data: pic.data }] }), signal: run?.ac?.signal }); sight = r.text || r.report || ''; } catch { /* no report */ }
+  }
+  return { ok: true, output: `${head} This model can't see pictures, so here is Comedy Harness's built-in vision report of it (not 100% accurate). For a closer look, call look_at_image with image "${p.path || p.name}".\n\n${sight || '(built-in vision could not read it)'}`, viewImage: view };
+}
+// The card: "Looked again at" and the picture as a chip (its thumbnail and name); a click opens it.
+function lookBackCard(s, tc, res) {
+  const v = res?.viewImage;
+  if (!v) {
+    const st = !res ? '<span class="t-status"><span class="spin"></span></span>' : res.ok === false ? `<span class="t-status bad">${esc(T('not found'))}</span>` : '';
+    return `<div class="look-back">${ic('image', 'inl')}<span>${esc(T(tc.args?.image ? 'Looking again at a picture' : 'Listed the pictures in this chat'))}</span>${st}</div>`;
+  }
+  const att = v.kind === 'attached' ? picturesOf(s).find((x) => x.kind === 'attached' && x.n === v.n) : null;
+  const thumb = att?.data ? `<img src="data:${esc(att.mime)};base64,${att.data}" alt="">` : v.path ? `<img alt="" data-md-src="${esc(v.path)}">` : ic('image');
+  return `<div class="look-back">${ic('eye', 'inl')}<span>${esc(T('Looked again at'))}</span><button type="button" class="lb-chip" data-lookback="${esc(v.msg || '')}" title="${esc(v.path || v.name)}" data-keep="title">${thumb}<span class="notranslate">${esc(v.kind === 'attached' ? `${T('Image {0}', v.n)} · ${v.name}` : v.name)}</span></button></div>`;
 }
 function noteFile(s, st) {
   if (st?.kind !== 'file') return;
@@ -7442,7 +7866,7 @@ function waitFor(s, tc, run, asst) {
     // answer, and the user's mouse meanwhile is not a take-over.
     if (computerTouched) api('/api/computer/surface', { method: 'POST', body: JSON.stringify({ sessionId: (s.subagent ? chatOf(s.id) || s : s).id }) }).catch(() => {});
     if (document.hidden) document.title = `${T('(!) Needs your OK')} · Comedy Harness`;
-    notify('ok', s, tc.name === 'ask_user' ? String(tc.args?.question || '') : T('Waiting for your OK: {0}', tc.name));
+    notify('ok', s, tc.name === 'ask_user' ? askSpecs(tc.args || {}).map((x) => x.question).join(' · ').slice(0, 300) : T('Waiting for your OK: {0}', tc.name));
   });
 }
 // Your hooks (lib/hooks.js) for a chat's folder, asked for at most every 15 seconds, so /api/hooks/run is only called
@@ -7514,8 +7938,84 @@ function setupDesktopPage() {
   }, 1500);
   // (The live page in the Browser tab follows the pane by itself: browserpane.js.)
 }
+// ---- Find in this chat (Ctrl+F in a chat): every match in the open chat is lit, the current one brighter, with
+// "3/12"; Enter / Shift+Enter (or the arrows) move between them, opening a folded block when a match is inside it.
+// It follows the chat as it redraws. Anywhere else (no chat open yet, a window, the side panel) Ctrl+F finds in the
+// page as before.
+const chatFind = { q: '', ranges: [], at: -1, timer: 0 };
+function chatFindRun(keepAt = false) {
+  const box = $('#messages'); const q = chatFind.q.trim().toLowerCase();
+  const was = chatFind.ranges[chatFind.at];
+  chatFind.ranges = [];
+  if (q && box) {
+    const skip = '.meta, .copy-code, .jump-btns, svg, script, style';
+    const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement?.closest(skip) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+    for (let n = walk.nextNode(); n && chatFind.ranges.length < 3000; n = walk.nextNode()) {
+      const t = n.nodeValue.toLowerCase();
+      for (let i = t.indexOf(q); i >= 0; i = t.indexOf(q, i + q.length)) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + q.length); chatFind.ranges.push(r); }
+    }
+  }
+  const n = chatFind.ranges.length;
+  if (!n) chatFind.at = -1;
+  else if (keepAt && was) { const i = chatFind.ranges.findIndex((r) => r.compareBoundaryPoints(Range.START_TO_START, was) >= 0); chatFind.at = i >= 0 ? i : n - 1; }
+  else { // the first match from where you are reading
+    const top = box.getBoundingClientRect().top;
+    const i = chatFind.ranges.findIndex((r) => r.getBoundingClientRect().top >= top);
+    chatFind.at = i >= 0 ? i : 0;
+  }
+  paintChatFind();
+}
+function paintChatFind() {
+  const hl = window.CSS?.highlights;
+  if (hl) {
+    hl.set('chat-find', new Highlight(...chatFind.ranges));
+    const on = chatFind.ranges[chatFind.at];
+    if (on) hl.set('chat-find-on', new Highlight(on)); else hl.delete('chat-find-on');
+  }
+  const cnt = $('#find-n');
+  if (cnt) cnt.textContent = !chatFind.q.trim() ? '' : chatFind.ranges.length ? `${chatFind.at + 1}/${chatFind.ranges.length}` : T('No results');
+}
+function chatFindStep(dir) {
+  const n = chatFind.ranges.length; if (!n) return;
+  chatFind.at = (chatFind.at + dir + n) % n;
+  const r = chatFind.ranges[chatFind.at];
+  // a match inside a folded block (thinking, a tool's output): open it first
+  for (let el = r.startContainer.parentElement; el && el.id !== 'messages'; el = el.parentElement) if (el.tagName === 'DETAILS' && !el.open && !r.startContainer.parentElement.closest('summary')) el.open = true;
+  const box = $('#messages'); const rect = r.getBoundingClientRect(); const b = box.getBoundingClientRect();
+  follow.on = false;
+  box.scrollTo({ top: box.scrollTop + rect.top - b.top - box.clientHeight / 2, behavior: 'smooth' });
+  paintChatFind();
+}
+function closeChatFind() {
+  chatFind.q = ''; chatFind.ranges = []; chatFind.at = -1;
+  window.CSS?.highlights?.delete('chat-find'); window.CSS?.highlights?.delete('chat-find-on');
+}
+// After the chat redraws, the matches are found again (the old ones pointed at the old text).
+function refreshChatFind() { if ($('#find-bar.chat') && chatFind.q) { clearTimeout(chatFind.timer); chatFind.timer = setTimeout(() => chatFindRun(true), 120); } }
+function openChatFind() {
+  $('#find-bar:not(.chat)')?.querySelector('[data-find=close]')?.click();
+  let bar = $('#find-bar');
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'find-bar'; bar.className = 'chat';
+    bar.innerHTML = `${ic('search', 'inl')}<input type="text" id="find-q" spellcheck="false" placeholder="${esc(T('Find in this chat'))}"><span class="find-count" id="find-n"></span><button class="aux-mini" data-find="prev" title="${esc(T('Previous (Shift+Enter)'))}">↑</button><button class="aux-mini" data-find="next" title="${esc(T('Next (Enter)'))}">↓</button><button class="aux-mini" data-find="close" title="${esc(T('Close (Esc)'))}">✕</button>`;
+    document.body.appendChild(bar);
+    const q = $('#find-q', bar);
+    const close = () => { closeChatFind(); bar.remove(); };
+    q.addEventListener('input', () => { chatFind.q = q.value; chatFindRun(); if (chatFind.ranges.length) chatFindStep(0); });
+    q.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); chatFindStep(e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey) ? -1 : 1); }
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+    });
+    bar.addEventListener('click', (e) => { const b = e.target.closest('[data-find]'); if (!b) return; if (b.dataset.find === 'close') close(); else chatFindStep(b.dataset.find === 'next' ? 1 : -1); });
+  }
+  const q = $('#find-q', bar); q.focus(); q.select();
+  if (q.value) { chatFind.q = q.value; chatFindRun(true); }
+}
 // ---- find in page (Ctrl+F): the desktop app's own search, or the browser's
 function openFind() {
+  const inChat = !!state.current?.messages?.some((m) => m.role !== 'tool') && !document.activeElement?.closest?.('#side-panel, #modal-backdrop, .modal');
+  if (inChat) { openChatFind(); return; }
+  $('#find-bar.chat')?.querySelector('[data-find=close]')?.click();
   let bar = $('#find-bar');
   if (!bar) {
     bar = document.createElement('div'); bar.id = 'find-bar';
@@ -8011,7 +8511,11 @@ async function send(opts = {}) {
   const s = state.current;
   if (!s) return;
   clearGhost();
-  const input = $('#input');
+  // A queued message (opts.text) goes as it is, with no attachments: the box, with what you are typing now, stays.
+  const fromBox = typeof opts.text !== 'string';
+  const input = fromBox ? $('#input') : { value: opts.text };
+  const boxAtts = fromBox ? state.attachments : [];
+  const boxQuotes = fromBox ? (state.quotes || []) : [];
   if (isRunning(s.id)) {
     if (opts.queue !== true && !opts.steer) { stopRun(s.id); return; }
     const waiting = input.value.trim();
@@ -8029,7 +8533,7 @@ async function send(opts = {}) {
     const list = (state.queued ||= new Map()).get(s.id) || [];
     list.push(waiting);
     state.queued.set(s.id, list);
-    input.value = ''; hideSlash(); updateComposer(); keepDraft();
+    input.value = ''; hideSlash(); updateComposer(); queueChanged(s.id);
     toast(list.length > 1 ? T('Queued ({0} waiting): they send one by one when this reply is done.', list.length) : 'Queued: it sends as soon as this reply is done.');
     return;
   }
@@ -8045,10 +8549,10 @@ async function send(opts = {}) {
     }
     text = idle.text;
   }
-  if (state.attachments.some((a) => a.loading)) { toast('Hold on, still reading your files…'); return; }
-  if (!text && !state.attachments.length) return;
+  if (boxAtts.some((a) => a.loading)) { toast('Hold on, still reading your files…'); return; }
+  if (!text && !boxAtts.length) return;
   const rawInput = text;
-  const bang = state.attachments.length ? null : parseShellEscape(text);
+  const bang = boxAtts.length ? null : parseShellEscape(text);
   if (bang) { input.value = ''; autosize(); hideSlash(); keepDraft(); await runShellEscape(s, bang.command); return; }
   let memText; // what the user wrote themselves, when a skill or slash command expanded it (auto-memory reads only this)
   const viaStudio = studioSlash(text);
@@ -8069,7 +8573,7 @@ async function send(opts = {}) {
     // $ARGUMENTS in a command is what follows the command.
     text = /\$ARGUMENTS\b/.test(skill.prompt) ? skill.prompt.replace(/\$ARGUMENTS\b/g, () => extra) : extra ? `${skill.prompt}\n\n${extra}` : skill.prompt;
     memText = extra;
-  } else if (text.startsWith('/') && !state.attachments.length) {
+  } else if (text.startsWith('/') && !boxAtts.length) {
     const slashRes = await runSlash(text);
     if (slashRes === true) { input.value = ''; autosize(); hideSlash(); keepDraft(); return; }
     if (typeof slashRes === 'string' && slashRes) { text = slashRes; memText = rawInput.replace(/^\/\S*\s*/, ''); }
@@ -8095,8 +8599,8 @@ async function send(opts = {}) {
   if (s.workspace && !s.noFolder && /[\w-]\.[A-Za-z]/.test(text)) {
     try { localNote = (await api('/api/fs/named', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, text }) })).note || ''; } catch { /* no note */ }
   }
-  const wasEditing = !!state.editing;
-  if (state.editing) {
+  const wasEditing = fromBox && !!state.editing;
+  if (wasEditing) {
     const i = s.messages.findIndex((m) => m.id === state.editing);
     if (i >= 0) await rewindChat(s, state.editing, { offer: true }); // the files the old answers changed can go back too
     if (i >= 0) { keepBranch(s, i); s.messages.splice(i); } // the old version stays, as a branch
@@ -8104,7 +8608,7 @@ async function send(opts = {}) {
   }
   const model = activeModel();
   const isBlindVisual = (a) => !hasCap(model, 'vision') && (a.kind === 'image' || (a.kind === 'video' && a.frames?.length));
-  const atts = state.attachments.map(({ loading, progress, ...a }) => (isBlindVisual(a) ? { ...a, vision: visionOn(a, s) } : a));
+  const atts = boxAtts.map(({ loading, progress, ...a }) => (isBlindVisual(a) ? { ...a, vision: visionOn(a, s) } : a));
   // Each picture keeps the number it is sent with (Image 1, Image 2…), whatever happens to earlier messages later.
   const picNos = numberImages(s.messages, atts);
   for (const a of atts) if (a.kind === 'image') a.no = picNos.get(a);
@@ -8113,16 +8617,49 @@ async function send(opts = {}) {
       ? `${model.name} can’t see images. Turn on built-in vision on the attachment, or pick a model with the “vision” badge.`
       : `${model.name} can’t see images, so Comedy Harness’s built-in vision will describe them (not 100% accurate).`);
   }
-  s.messages.push({ id: uid(), role: 'user', content: text, attachments: atts, ts: Date.now(), ...(memText !== undefined && memText !== text ? { memText } : {}), ...(hookNote.length ? { hookNote: hookNote.join('\n\n').slice(0, 8000) } : {}), ...(localNote ? { localNote } : {}) });
+  s.messages.push({ id: uid(), role: 'user', content: text, attachments: atts, ts: Date.now(), ...(memText !== undefined && memText !== text ? { memText } : {}), ...(hookNote.length ? { hookNote: hookNote.join('\n\n').slice(0, 8000) } : {}), ...(localNote ? { localNote } : {}), ...(boxQuotes.length ? { quotes: boxQuotes.map((q) => ({ ...q })) } : {}) });
   s.model ||={ provider: model.provider, name: model.name };
   noteModelUsed(model); // the next new chat starts with it
-  state.attachments = [];
-  input.value = ''; autosize(); renderAttachments(); hideSlash();
-  if (wasEditing) restoreDraft(s); else dropDraft(s.id); // sent: nothing left to keep (after an edit, your parked draft comes back)
+  if (fromBox) {
+    state.attachments = []; state.quotes = [];
+    input.value = ''; autosize(); renderAttachments(); renderQuotes(); hideSlash();
+    if (wasEditing) restoreDraft(s); else dropDraft(s.id); // sent: nothing left to keep (after an edit, your parked draft comes back)
+  }
   touch(s, true);
   follow.on = true; // sending brings you back to the bottom, and the reply is followed from there
   renderMessages();
   await runTurn(s);
+}
+// A queued message goes out by itself, without touching what is in the box now.
+function sendQueued(s, text) { if (state.current?.id === s.id && String(text || '').trim()) send({ text }); }
+// Retry: the last answer again, the old one kept as a branch (< 1/2 >). With a model (Retry with…, the arrow beside
+// Retry), the chat switches to that model first, so the new answer and the ones after it come from it.
+function retryAnswer(s, model = null) {
+  if (!s || isRunning(s.id)) return;
+  if (model) { s.model = { provider: model.provider, name: model.name }; noteModelUsed(model); touch(s, false, true); renderModelButton(); }
+  const lastUser = s.messages.map((x) => x.role).lastIndexOf('user');
+  // The answer being replaced may have changed files: they can go back first, so the new one starts clean.
+  (lastUser >= 0 ? rewindChat(s, s.messages[lastUser].id, { offer: true }) : Promise.resolve()).finally(() => {
+    keepBranch(s, lastUser + 1); // the old answer stays, as a branch
+    s.messages.splice(lastUser + 1);
+    renderMessages(); runTurn(s);
+  });
+}
+// The models to retry with: the recently used ones first, then the rest, without the one that wrote this answer.
+function retryWithMenu(anchor, s, m) {
+  const cur = m.model || s.model;
+  const pool = [...(state.settings.recentModels || []).map((r) => physicalModels().find((x) => x.provider === r?.provider && x.name === r?.name)).filter(Boolean), ...physicalModels()];
+  const seen = new Set(); const items = [];
+  for (const x of pool) {
+    const k = modelKey(x);
+    if (seen.has(k) || (cur && x.provider === cur.provider && x.name === cur.name)) continue;
+    seen.add(k);
+    items.push({ model: x, label: x.label || x.name, desc: x.provider === 'ollama' ? 'Ollama' : providerName(x.provider), nt: true });
+    if (items.length >= 14) break;
+  }
+  if (!items.length) { toast(T('There is no other model to retry with.')); return; }
+  anchor.id ||= `retry-with-${m.id}`; // (the menu knows its button by id: a second click closes it)
+  popMenu(anchor, items, (it) => retryAnswer(s, it.model), { cls: 'retry-pop' });
 }
 
 // Next-message suggestion (public/ghost.js): grey text in the empty box after a reply; Tab puts it in the box.
@@ -8161,6 +8698,7 @@ function updateComposer() {
   btn.title = running ? 'Stop (Esc)' : 'Send (Enter)';
   btn.classList.toggle('stop', !!running);
   if (state.attachments.length) renderAttachments(); // warnings depend on the chosen model
+  renderQueue(); // its rows say whether they send by themselves (a reply is running) or wait
   const queued = s && state.queued?.get(s.id);
   const firstQ = queued?.[0] || '';
   const shortQ = firstQ.length > 40 ? `${firstQ.slice(0, 40)}…` : firstQ;
@@ -9801,6 +10339,7 @@ function openSettings(tab = 'general') {
       <label class="check"><input type="checkbox" id="s-ghost-local" ${st.ghostSuggestLocal ? 'checked' : ''}> <span>${esc(T('Also with local models'))} <span class="muted">${esc(T('Off by default: your own computer writes one more short reply after every answer.'))}</span></span></label>
       <label class="check"><input type="checkbox" id="s-forkwake" ${st.forkWake !== false ? 'checked' : ''}> <span>${esc(T('Go on by itself when the chats it started finish'))} <span class="muted">${esc(T('When every chat the AI started has finished and nothing of yours waits, its chat carries on once with their answers. It starts no new chats then.'))}</span></span></label>
       <label class="check"><input type="checkbox" id="s-vframes" ${st.videoFrames !== false ? 'checked' : ''}> <span>${esc(T('Show videos to the AI frame by frame (5 per second)'))} <span class="muted">${esc(T('Each frame gets a tag like “clip.mp4 #12 frame”. Frames that look the same are sent once, and the rest are packed into a few pictures, so it stays light. Off: 8 still frames.'))}</span></span></label>
+      <label class="check"><input type="checkbox" id="s-oldpics" ${st.oldPicsOnRequest !== false ? 'checked' : ''}> <span>${esc(T('Send older pictures only when the AI asks for them'))} <span class="muted">${esc(T('Pictures more than 6 of your messages back go as a one-line note; the AI looks at one again when it needs it. Saves a lot of room, most of all on local models. Off: every picture goes with every request.'))}</span></span></label>
       <label class="check"><input type="checkbox" id="s-conf" ${st.showConfidence !== false ? 'checked' : ''}> <span>Show a confidence estimate under answers from local models</span></label>
       <label class="check"><input type="checkbox" id="s-jokes" ${st.jokes ? 'checked' : ''}> <span>Comedy flavor (taglines and loading jokes). Turn off if you’re having a serious day.</span></label>
       <label class="check"><input type="checkbox" id="s-update-check" ${st.updateCheck !== false ? 'checked' : ''}> <span>${esc(T('Check GitHub for a newer Comedy Harness. The Update button shows only when every check on it passed.'))}</span></label>
@@ -9954,7 +10493,7 @@ async function updateEverything() {
 async function saveSettingsFrom(el, tab, quiet = false) {
   const v = (id) => $(`#${id}`, el);
   const patch = {};
-  if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, videoFrames: v('s-vframes')?.checked ?? true, forkWake: v('s-forkwake')?.checked ?? true, updateCheck: v('s-update-check')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
+  if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, videoFrames: v('s-vframes')?.checked ?? true, oldPicsOnRequest: v('s-oldpics')?.checked ?? true, forkWake: v('s-forkwake')?.checked ?? true, updateCheck: v('s-update-check')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
   if (tab === 'obsidian' && v('s-vault').value.trim() !== (state.settings.obsidianVault || '')) { patch.obsidianVault = v('s-vault').value.trim(); vaultCache = { ws: null, at: 0, info: null }; }
   if (tab === 'models') {
     const ollamaUrl = v('s-ollama').value.trim() || 'http://127.0.0.1:11434';
@@ -12158,6 +12697,7 @@ function liveStatus(s, m) {
       case 'detect_palette': return ['Scanning', 'colors'];
       case 'read_image_text': return ['Reading', 'text in the image'];
       case 'look_at_image': return ['Looking', a.region ? `closer at ${String(a.region).slice(0, 40)}` : 'at the image'];
+      case 'view_chat_image': return ['Looking', a.image ? 'again at an earlier picture' : 'at the pictures in this chat'];
       case 'pick_color': return ['Picking', 'colors from the image'];
       case 'inspect_frame': case 'scrub_clip': case 'diff_frames': return ['Looking', `closer at ${videoArgPreview(t).slice(0, 60)}`];
       case 'listen_to_sound': return ['Listening', String(a.sound || 'to the sound').slice(0, 50)];
@@ -12915,7 +13455,7 @@ function bindEvents() {
     // ↑ in an empty box takes the last queued message back to change it (or to drop it: clear the box).
     if (!open && e.key === 'ArrowUp' && !input.value && state.current) {
       const q = state.queued?.get(state.current.id);
-      if (q?.length) { e.preventDefault(); input.value = q.pop(); if (!q.length) state.queued.delete(state.current.id); updateComposer(); return; }
+      if (q?.length) { e.preventDefault(); input.value = q.pop(); if (!q.length) state.queued.delete(state.current.id); updateComposer(); queueChanged(state.current.id); return; }
     }
     if (open && items.length && e.key === 'Tab') {
       e.preventDefault();
@@ -12995,6 +13535,16 @@ function bindEvents() {
     if (i >= 0) state.attachments.splice(i, 1); // in place: the chat's draft holds this same list
     renderAttachments(); keepDraft();
   };
+  $('#quotes').onclick = (e) => {
+    const x = e.target.closest('[data-quote-x]'); if (!x) return;
+    state.quotes = (state.quotes || []).filter((_, i) => i !== +x.dataset.quoteX);
+    renderQuotes(); keepDraft(); input.focus();
+  };
+  $('#queue-list').onclick = (e) => {
+    const b = e.target.closest('[data-q-act]'); if (!b) return;
+    queueAction(b.dataset.qAct, +b.closest('[data-q]').dataset.q);
+  };
+  $('#messages').addEventListener('scroll', hideSelQuote, { passive: true });
   input.addEventListener('paste', (e) => {
     const files = [...(e.clipboardData?.files || [])];
     if (files.length) { e.preventDefault(); addFiles(files); }
@@ -13043,11 +13593,21 @@ function bindEvents() {
     if (e.target.closest('[data-plan-revise]')) { input.value = 'Please revise the plan: '; input.focus(); autosize(); return; }
     const bn = e.target.closest('[data-branch]');
     if (bn) { switchBranch(s, bn.dataset.branch, Number(bn.dataset.to)); return; }
+    const qg = e.target.closest('[data-quote-go]');
+    if (qg) { const [mid, qi] = qg.dataset.quoteGo.split('|'); goToQuote(mid, +qi); return; }
+    const lb = e.target.closest('[data-lookback]');
+    if (lb && s) { // the picture view_chat_image looked at again, opened whole
+      const img = lb.querySelector('img'); const src = img?.getAttribute('src');
+      if (src) openImageViewer({ src, name: lb.textContent.trim() });
+      return;
+    }
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act) return;
     const id = e.target.closest('.msg').id.slice(2);
     const m = s.messages.find((x) => x.id === id);
     if (act === 'copy') { navigator.clipboard.writeText(m.content || ''); toast('Copied'); }
+    if (act === 'quote' && m) { const t = messageQuoteText(m); if (t) addQuote({ text: cleanQuote(t, 4000), msg: m.id, role: m.role === 'user' ? 'user' : 'assistant', whole: true }); return; }
+    if (act === 'regen-with' && m) { retryWithMenu(e.target.closest('[data-act]'), s, m); return; }
     if (act === 'fork' && m) { forkChat(s, m.id); return; }
     if (act === 'saveas') {
       openModal(`<h2>${esc(T('Save this reply as'))}</h2><div class="aux-actions" style="margin-top:10px"><button class="btn" data-k="docx">${esc(T('Word document'))}</button><button class="btn" data-k="pdf">PDF</button><button class="btn" data-k="md">Markdown</button></div><div class="modal-actions"><button class="btn" data-x="close">Cancel</button></div>`, (el) => {
@@ -13057,18 +13617,15 @@ function bindEvents() {
     }
     // Editing an old message: your unsent draft waits until the edit is sent or cancelled.
     if (act === 'edit') { keepDraft(); state.editing = m.id; input.value = m.content || ''; state.attachments = (m.attachments || []).map((a) => ({ ...a, id: uid() })); renderAttachments(); autosize(); input.focus(); updateComposer(); }
-    if (act === 'regen') {
-      const lastUser = s.messages.map((x) => x.role).lastIndexOf('user');
-      // The answer being replaced may have changed files: they can go back first, so the new one starts clean.
-      (lastUser >= 0 ? rewindChat(s, s.messages[lastUser].id, { offer: true }) : Promise.resolve()).finally(() => {
-        keepBranch(s, lastUser + 1); // the old answer stays, as a branch
-        s.messages.splice(lastUser + 1);
-        renderMessages(); runTurn(s);
-      });
-    }
+    if (act === 'regen') retryAnswer(s);
   };
   $('#messages').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.classList.contains('ask-input')) e.target.closest('[data-tc]').querySelector('[data-answer-input], [data-ask-send]')?.click();
+    if (e.key === 'Enter' && e.target.classList.contains('ask-input')) e.target.closest('[data-tc]').querySelector('[data-answer-input], [data-ask-send], [data-ask-next], [data-ask-all]')?.click();
+  });
+  // A card of several questions keeps what you type into each one while the chat redraws.
+  $('#messages').addEventListener('input', (e) => {
+    const card = e.target.closest?.('.ask-card.many[data-tc]'); if (!card || !e.target.classList.contains('ask-input')) return;
+    const st = askMany.get(card.dataset.tc); if (st) st.typed[st.at] = e.target.value;
   });
 
   // Dropdowns are customizable selects (style.css), so their open list lives in the page. As with the native

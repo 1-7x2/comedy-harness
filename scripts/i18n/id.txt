@@ -3211,3 +3211,30 @@
 3284	Mengambil
 3285	warna dari gambar
 3286	mengambil warna dari file gambar
+3287	Lampiranmu terlalu besar untuk disimpan jika aplikasi ditutup; teksnya tetap disimpan.
+3288	Antre: terkirim setelah balasan ini selesai
+3289	Antre: belum terkirim
+3290	Kirim sekarang: AI membacanya di langkah berikutnya
+3291	Pesan dalam antrean
+3292	Tanyakan tentang ini
+3293	Pesan itu sudah tidak ada di obrolan ini.
+3294	Tunjukkan asalnya
+3295	Tanyakan tentang pesan ini di pesan berikutnya
+3296	Coba lagi dengan model lain
+3297	Tidak ada model lain untuk mencoba lagi.
+3298	Pertanyaan {0} dari {1}
+3299	Kirim jawaban
+3300	Tidak dijawab
+3301	Melihat lagi sebuah gambar
+3302	Mendaftar gambar di obrolan ini
+3303	Melihat lagi
+3304	tidak ditemukan
+3305	Kirim gambar lama hanya saat AI memintanya
+3306	Gambar yang lebih lama dari 6 pesanmu dikirim sebagai catatan satu baris; AI melihatnya lagi saat perlu. Sangat menghemat ruang, terutama pada model lokal. Mati: setiap gambar ikut di setiap permintaan.
+3307	Cari di obrolan ini
+3308	Dipakai sebelumnya
+3309	AI sedang memakai skill ini dalam tugas ini
+3310	AI memakai skill ini sebelumnya di obrolan ini
+3311	Berhenti saat Comedy Harness ditutup.
+3312	lagi gambar sebelumnya
+3313	gambar di obrolan ini

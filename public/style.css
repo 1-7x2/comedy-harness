@@ -2206,3 +2206,66 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .data-flag .ic { width: var(--odd-15); height: var(--odd-15); flex: none; }
 .approval .a-why { display: flex; align-items: flex-start; gap: var(--gap-6); margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; color: var(--text); }
 .approval .a-why .ic { width: var(--odd-15); height: var(--odd-15); flex: none; margin-top: var(--dp, 1px); color: var(--accent-2); }
+/* ---- Message box round (2026-12-10): the queue above the box, quotes ("Ask about this"), the Draft tag, Retry with
+   another model, and the lit words of Find in this chat and of a quote's source. Whole screen pixels at 125%. */
+.queue-list { max-width: 800px; margin: 0 auto var(--gap-6); padding: var(--gap-5); border: var(--dp, 1px) solid var(--line-2); border-radius: 14px; background: var(--raise); box-shadow: 0 8px 30px rgba(0, 0, 0, .18); }
+.queue-list .q-head { padding: var(--gap-3) var(--gap-9) var(--gap-5); font-size: 11.5px; font-weight: 600; line-height: normal; color: var(--faint); }
+.queue-list .q-row { display: flex; align-items: center; gap: var(--gap-6); min-height: var(--odd-31); padding: 0 var(--gap-3) 0 var(--gap-9); border-radius: 9px; }
+.queue-list .q-row:hover { background: var(--hover); }
+.queue-list .q-ico { display: inline-flex; flex: none; color: var(--muted); }
+.queue-list .q-ico .ic { width: var(--odd-15); height: var(--odd-15); display: block; }
+.queue-list .q-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; line-height: normal; color: var(--text); }
+.queue-list .icon-btn { flex: none; padding: 0; width: calc(round(24px, var(--dp2, 2px))); height: calc(round(24px, var(--dp2, 2px))); justify-content: center; }
+.queue-list .icon-btn .ic { width: var(--odd-15); height: var(--odd-15); display: block; }
+.quote-row { display: flex; flex-direction: column; gap: var(--gap-5); }
+.quote-row:not(:empty) { margin-bottom: var(--gap-6); }
+.quote-chip { display: flex; align-items: center; gap: var(--gap-6); max-width: 100%; min-height: var(--odd-31); padding: 0 var(--gap-3) 0 var(--gap-9); border: var(--dp, 1px) solid var(--line); border-left: var(--dp2, 2px) solid var(--accent); border-radius: 8px; background: var(--hover); font-size: 12.5px; line-height: normal; color: var(--muted); }
+.quote-chip > .ic { flex: none; width: var(--odd-15); height: var(--odd-15); color: var(--accent-2); }
+.quote-chip .qc-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.quote-chip .icon-btn { flex: none; padding: 0; width: 22px; height: 22px; justify-content: center; }
+.quote-chip .icon-btn .ic { width: 13px; height: 13px; display: block; }
+/* The button over a selection in the chat. */
+.sel-quote { position: fixed; z-index: 60; display: inline-flex; align-items: center; gap: var(--gap-6); height: var(--odd-31); padding: 0 12px 0 var(--gap-9); border: var(--dp, 1px) solid var(--line-2); border-radius: 999px; background: var(--raise); color: var(--text); font: 600 12.5px/normal var(--font); box-shadow: var(--shadow); cursor: pointer; animation: pop .12s ease; }
+.sel-quote:hover { background: color-mix(in srgb, var(--accent) 14%, var(--raise)); border-color: color-mix(in srgb, var(--accent) 50%, var(--line-2)); }
+.sel-quote .ic { width: var(--odd-15); height: var(--odd-15); color: var(--accent-2); display: block; }
+/* A sent message's quote: a line above it, like a reply. */
+.msg-quote { display: inline-flex; align-items: center; gap: var(--gap-5); max-width: 85%; margin: 0 var(--gap-6) var(--gap-5) 0; padding: 0; border: 0; background: none; color: var(--muted); font: 12.5px/normal var(--font); cursor: pointer; }
+.msg-quote:hover { color: var(--text); }
+.msg-quote .ic { flex: none; width: var(--odd-15); height: var(--odd-15); color: var(--faint); }
+.msg-quote span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg.flash .bubble, .msg.flash .md.body { animation: quote-flash 1.4s ease; border-radius: 8px; }
+@keyframes quote-flash { 0%, 40% { background: var(--accent-soft); } 100% { background: transparent; } }
+::highlight(quote-flash) { background-color: color-mix(in srgb, var(--accent) 38%, transparent); color: #fff; }
+::highlight(chat-find) { background-color: rgba(255, 214, 10, .28); }
+::highlight(chat-find-on) { background-color: rgba(255, 170, 0, .85); color: #111; }
+.s-draft { font-size: 10.5px; color: var(--accent-2); margin-left: 6px; font-weight: 600; }
+.msg .meta button.meta-chev { padding: 2px 3px; margin-left: calc(-1 * var(--gap-5)); display: inline-flex; align-items: center; }
+.msg .meta button.meta-chev .ic { width: var(--odd-13); height: var(--odd-13); display: block; }
+.retry-pop { min-width: 240px; }
+/* ask_user with several questions: a tab per question (ticked once answered), Back / Next / Send answers. */
+.ask-card.many .ask-tabs { display: flex; flex-wrap: wrap; gap: var(--gap-5); margin: 0 0 var(--gap-10); }
+.ask-card.many .ask-tab { display: inline-flex; align-items: center; gap: var(--gap-5); height: var(--odd-31); padding: 0 12px 0 var(--gap-9); border: var(--dp, 1px) solid var(--line-2); border-radius: 999px; background: var(--bg); color: var(--muted); font: 600 12.5px/normal var(--font); cursor: pointer; }
+.ask-card.many .ask-tab:hover { color: var(--text); border-color: var(--muted); }
+.ask-card.many .ask-tab.on { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
+.ask-card.many .ask-tab .ic { width: var(--odd-13); height: var(--odd-13); color: var(--ok); display: block; }
+.ask-card.many .ask-tab .ask-n { display: inline-grid; place-items: center; width: var(--odd-15); height: var(--odd-15); border-radius: 50%; background: var(--hover); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.ask-card.many .ask-foot { display: flex; align-items: center; gap: var(--gap-6); margin-top: var(--gap-10); }
+.ask-card.many .ask-step { font-size: 12px; color: var(--faint); }
+.ask-card.many .ask-foot .spacer { flex: 1; }
+.ask-card.done.many { display: flex; flex-direction: column; gap: var(--gap-9); }
+.ask-card .ask-done-row { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--gap-9); row-gap: var(--gap-3); align-items: baseline; }
+.ask-card .ask-done-row .ask-said { grid-column: 2; margin-top: 0; }
+.ask-card .ask-chip { font-size: 11px; font-weight: 600; color: var(--accent-2); white-space: nowrap; }
+.ask-card .ask-done-q { font-size: 13.5px; font-weight: 600; color: var(--text); line-height: 1.45; }
+/* view_chat_image: "Looked again at" and the picture as a chip (thumbnail and name). */
+.look-back { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-6); margin: 6px 0; font-size: 13px; line-height: normal; color: var(--muted); }
+.look-back > .ic { flex: none; }
+.look-back .lb-chip { display: inline-flex; align-items: center; gap: var(--gap-6); max-width: 100%; height: var(--odd-31); padding: 0 var(--gap-9) 0 var(--gap-3); border: var(--dp, 1px) solid var(--line-2); border-radius: 8px; background: var(--panel); color: var(--text); font: 12.5px/normal var(--font); cursor: zoom-in; }
+.look-back .lb-chip:hover { border-color: var(--muted); }
+.look-back .lb-chip img { width: var(--odd-23); height: var(--odd-23); object-fit: cover; border-radius: 5px; }
+.look-back .lb-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
+/* Find in this chat: the same bar as Find in page, with a magnifier in front. */
+#find-bar.chat > .ic { width: var(--odd-15); height: var(--odd-15); color: var(--muted); flex: none; margin-left: var(--gap-3); }
+/* Skills in the Tasks tab: "In use" (pink-red) only while the job that loaded it runs; "Used" (green) afterwards. */
+.skill-row.inuse .skill-tag { color: var(--accent-2); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.skill-row.inuse .skill-ico { background: var(--accent-soft); color: var(--accent-2); }

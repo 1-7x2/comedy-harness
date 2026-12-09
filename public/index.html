@@ -89,6 +89,7 @@
     <symbol id="i-shape-ellipse" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="6.5"/></symbol>
     <symbol id="i-shape-step" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M10.6 9.4l1.9-1.4v8.2"/></symbol>
     <symbol id="i-redact" viewBox="0 0 24 24"><rect x="4" y="8.5" width="16" height="7" rx="1.5" fill="currentColor"/><path d="M4 5h9M4 19h12"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 24 24"><path d="M5 4.5v6.5a4 4 0 0 0 4 4h10"/><path d="M15 11l4 4-4 4"/></symbol>
     <symbol id="i-undo" viewBox="0 1 24 24"><path d="M9 6.5L5 10.5l4 4"/><path d="M5 10.5h9.5a4.5 4.5 0 0 1 0 9H11"/></symbol>
     <symbol id="i-redo" viewBox="0 1 24 24"><path d="M15 6.5l4 4-4 4"/><path d="M19 10.5H9.5a4.5 4.5 0 0 0 0 9H13"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l1 12.2h9L17.5 7M10.3 10.5v5.5M13.7 10.5v5.5"/></symbol>
@@ -209,6 +210,8 @@
         <div class="dl-bar hidden" id="downloads-bar" role="status" aria-live="polite" aria-label="Downloads"></div>
         <!-- Only while there's no internet or no Wi-Fi (public/offline.js). -->
         <div class="offline-note hidden" id="offline-note" role="status"><span class="off-dot" aria-hidden="true"></span><span class="off-text">You’re offline. Some things won’t work until you’re back online.</span><button class="off-more" id="offline-more" type="button">What won’t work</button><button class="icon-btn off-x" id="offline-x" type="button" title="Hide until the next time" aria-label="Hide until the next time"><svg class="ic"><use href="#i-x"/></svg></button></div>
+        <!-- Messages queued while the AI works (and ones that waited when the app closed): edit, remove or send each. -->
+        <div class="queue-list hidden" id="queue-list" aria-label="Queued messages"></div>
         <div class="composer">
           <div class="composer-top">
             <button class="ctx-btn" id="workspace-chip" data-pop title="Active Project / Folder"><svg class="ic"><use href="#i-folder"/></svg> <span id="workspace-label">Comedy Harness</span> <svg class="ic sm"><use href="#i-chev"/></svg></button>
@@ -217,6 +220,8 @@
             <button class="ctx-btn" id="env-btn" type="button" title="Environments: folders, worktrees and remote machines"><svg class="ic"><use href="#i-server"/></svg> <span class="env-label">Environments</span><span class="env-more notranslate" hidden></span></button>
           </div>
           <div id="attachments" class="attach-row"></div>
+          <!-- What you quote from the chat (select text and press Ask about this, or Quote under a message). -->
+          <div id="quotes" class="quote-row"></div>
           <div class="input-wrap">
             <div id="input-mirror" aria-hidden="true"></div>
             <textarea id="input" rows="1" placeholder="Ask anything, paste a link, @ to mention, / for actions"></textarea>

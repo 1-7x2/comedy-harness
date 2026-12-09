@@ -242,7 +242,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
         : WEIGHTS.map(([label, w]) => ({ key: w, label, icon: `<span class="iv-line" style="--w:${Math.max(1.6, Math.min(w, 10))}px"></span>`, on: prefs.weight === w }));
     const m = document.createElement('div');
     m.className = 'iv-menu'; m.dataset.kind = kind; m.setAttribute('role', 'menu');
-    m.innerHTML = items.map((it, i) => `<button class="iv-mi${it.on ? ' on' : ''}" role="menuitemradio" aria-checked="${it.on}" data-i="${i}"><span class="iv-mi-ic">${it.icon}</span><span>${esc(it.label)}</span>${it.on ? `<span class="iv-check">${ic('check')}</span>` : ''}</button>`).join('');
+    m.innerHTML = items.map((it, i) => `<button class="iv-mi${it.on ? ' on' : ''}" role="menuitemradio" aria-checked="${it.on}" data-i="${i}"><span class="iv-mi-ic">${it.icon}</span><span>${esc(it.label)}</span>${it.on ? `<span class="iv-check">${ic('tick')}</span>` : ''}</button>`).join('');
     el.append(m);
     const r = btn.getBoundingClientRect();
     m.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - m.offsetWidth / 2, innerWidth - m.offsetWidth - 8))}px`;

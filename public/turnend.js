@@ -95,20 +95,25 @@ export function heartbeatAfter(hb, { text = '', calls = 0 } = {}, now = Date.now
 export function heartbeatAsked(hb, now = Date.now()) { if (hb) { hb.at = now; hb.calls = 0; hb.since = now; } }
 
 // ------------------------------------------------------------------ ask_user with details
-export const ASK_USER_DESCRIPTION = 'Ask the user a question when you truly need their decision (never for something you can find out yourself). options: short answers to pick from. For a real choice between approaches (up to 4 options), add descriptions (what each one means or does, in the same order) and, when it helps to compare, previews (a short code snippet or a plain-text mock-up of each, same order). recommended: the option you recommend. multi_select: true when several options can be picked together. The user can always type an answer of their own.';
-// Flat lists of strings rather than a list of objects: every provider and every small model fills those.
+export const ASK_USER_DESCRIPTION = 'Ask the user a question when you truly need their decision (never for something you can find out yourself). options: short answers to pick from. For a real choice between approaches (up to 4 options), add descriptions (what each one means or does, in the same order) and, when it helps to compare, previews (a short code snippet or a plain-text mock-up of each, same order). recommended: the option you recommend. multi_select: true when several options can be picked together. The user can always type an answer of their own. Several related decisions at once (2 to 4): put them in questions instead, each with its own header (a 1-2 word label), question and options; the user answers them in one card.';
+// Flat lists of strings rather than a list of objects: every provider and every small model fills those. Only the
+// optional questions list holds objects (one per question, the same fields), for models that ask several at once.
+const ASK_ONE = {
+  question: { type: 'string', description: 'The question, complete on its own' },
+  options: { type: 'array', items: { type: 'string' }, description: 'Short answers to pick from (1 to 5 words each)' },
+  descriptions: { type: 'array', items: { type: 'string' }, description: 'Optional: one line per option, same order: what it means or what happens' },
+  previews: { type: 'array', items: { type: 'string' }, description: 'Optional: per option, same order: a short code snippet or text mock-up shown beside it' },
+  recommended: { type: 'string', description: 'Optional: the option you recommend' },
+  multi_select: { type: 'boolean', description: 'Optional: true when several options can be picked together' },
+};
 export const ASK_USER_PARAMS = {
   type: 'object',
   properties: {
-    question: { type: 'string', description: 'The question, complete on its own' },
-    options: { type: 'array', items: { type: 'string' }, description: 'Short answers to pick from (1 to 5 words each)' },
-    descriptions: { type: 'array', items: { type: 'string' }, description: 'Optional: one line per option, same order: what it means or what happens' },
-    previews: { type: 'array', items: { type: 'string' }, description: 'Optional: per option, same order: a short code snippet or text mock-up shown beside it' },
-    recommended: { type: 'string', description: 'Optional: the option you recommend' },
-    multi_select: { type: 'boolean', description: 'Optional: true when several options can be picked together' },
+    ...ASK_ONE,
+    questions: { type: 'array', description: 'Optional, instead of question: 2 to 4 related questions answered together in one card', items: { type: 'object', properties: { header: { type: 'string', description: 'A 1-2 word label for the question (shown as its tab)' }, ...ASK_ONE }, required: ['question'] } },
   },
-  required: ['question'],
 };
+export const MAX_ASK_QUESTIONS = 4;
 // The question as the card and the CLI show it: { question, options: [{ label, description, preview, recommended }],
 // multi, rich }. Plain options keep working (up to 6); options with details are kept to 4. Options sent as objects
 // ({ label, description, preview }, the way some models write them) are read too.
@@ -150,6 +155,26 @@ export function askPicksFrom(spec, text) {
   const picks = nums.map((n) => spec.options[n - 1]?.label).filter(Boolean);
   if (!picks.length || (!spec.multi && picks.length > 1)) return null;
   return picks;
+}
+
+// Several questions in one card (questions: [{ header, question, options… }], up to 4): each as askSpec gives it,
+// with its header (the tab's label: the model's, or the question's first words). One question, or a questions list
+// of one, is a list of one; nothing to ask is an empty list. A questions list sent as a JSON string is read too.
+export function askSpecs(a = {}) {
+  let qs = a?.questions;
+  if (typeof qs === 'string') { try { qs = JSON.parse(qs); } catch { qs = null; } }
+  const list = Array.isArray(qs) && qs.length ? qs.filter((q) => q && typeof q === 'object').slice(0, MAX_ASK_QUESTIONS) : [a];
+  return list.map((q, i) => {
+    const spec = askSpec(q);
+    const words = spec.question.replace(/[?¿!.:]+$/, '').split(/\s+/).filter(Boolean);
+    spec.header = clean(q.header, 24) || (list.length > 1 ? (words.length <= 2 ? words.join(' ') : `${words.slice(0, 2).join(' ')}…`) || `Q${i + 1}` : '');
+    return spec;
+  }).filter((sp) => sp.question);
+}
+// What the model reads back from a card of several: each question with its answer, in order (one unanswered: said so).
+export function askAnswersText(specs, answers = []) {
+  if (specs.length === 1) return answers[0] || '';
+  return specs.map((sp, i) => `${i + 1}. ${sp.question}\n   Answer: ${answers[i] ? answers[i].replace(/\n/g, '\n   ') : '(not answered)'}`).join('\n');
 }
 
 // ------------------------------------------------------------------ chapters

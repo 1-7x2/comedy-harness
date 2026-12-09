@@ -83,6 +83,7 @@ import { matchRule, parseRules } from './public/permrules.js';
 import { discoverRules, rulesPromptText, MANAGED_DIR, scopedRulesFor } from './lib/rules.js';
 import { parseSkill, doctorSkills, expandSkillShell } from './lib/skills.js';
 import { createPlugins, fetchSource, sourceKind, readMarketplace, bundleServer, readBundle, fillPluginVars } from './lib/plugins.js';
+import { configureDrafts, listDrafts, putDraft, dropDraft as dropDraftFile } from './lib/drafts.js';
 import { configureCheckpoints, beforeChange, afterChange, listCheckpoints, restore as restoreCheckpoint, dropCheckpoints, recordShellChanges, beforeContent } from './lib/checkpoints.js';
 import { mediaTools, MEDIA_TOOLS, MEDIA_MIME } from './lib/media/index.js';
 import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js';
@@ -268,6 +269,7 @@ const DEFAULT_SETTINGS = {
   showConfidence: true,          // confidence estimate under local-model answers
   forkWake: true,               // a chat goes on by itself once when every chat its AI started has finished (public/forks.js wakeDecision, roadmap Step 6)
   videoFrames: true,             // hidden plugin: an attached video goes to the AI as its frames, 5 a second (public/plugins/videoframes.js)
+  oldPicsOnRequest: true,        // pictures more than 6 user messages back go as a note; view_chat_image shows one again (public/lookback.js)
   notify: true,                  // desktop app: a Windows notification when a reply finishes or needs an OK in the background
   projects: [],                  // first-class Projects, in sidebar order: { id, name, path, startupCommand, checkoutMode, rules, permissions, vault, created, updated }
   environments: [],              // saved Environments: local, worktree, ssh, wsl, docker, devcontainer (lib/environments.js)
@@ -611,7 +613,7 @@ async function writeSession(s) {
 async function deleteSession(id) {
   await fsp.rm(sessionFile(id), { force: true });
   sessionCache.delete(id);
-  await dropCheckpoints(id); await dropSnapshots(id); await dropShots(id); clearTimeout(sqlPending.get(id)); sqlIndex.remove(id).catch(() => {}); publishEvent('session.deleted', { id }); await telemetry.deleteSession(id).catch(() => {}); await clearScratch(scratchDir(DATA, id)).catch(() => {}); dropGuard(id); stopReaFor(id); prWatcher.unwatch(id); previewMgr.stopChat(id); global.electronBrowser?.dropChat?.(id); browserSessions.delete(id);
+  await dropCheckpoints(id); await dropDraftFile(id); await dropSnapshots(id); await dropShots(id); clearTimeout(sqlPending.get(id)); sqlIndex.remove(id).catch(() => {}); publishEvent('session.deleted', { id }); await telemetry.deleteSession(id).catch(() => {}); await clearScratch(scratchDir(DATA, id)).catch(() => {}); dropGuard(id); stopReaFor(id); prWatcher.unwatch(id); previewMgr.stopChat(id); global.electronBrowser?.dropChat?.(id); browserSessions.delete(id);
 }
 // Tags for the list and Ctrl+K: short lowercase labels, deduped, at most 20.
 function cleanTags(v) {
@@ -3087,6 +3089,7 @@ function serverT(text, ...args) {
   return str.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)] ?? ''));
 }
 configureCheckpoints({ dataDir: DATA });
+configureDrafts({ dataDir: DATA });
 configureSnapshots({ dataDir: DATA });
 // ---- whole-workspace snapshots (lib/snapshots.js): a shadow Git store per project folder in DATA/snapshots, never the
 // project's own .git. The app and the CLI mark each turn's start and end (POST /api/snapshots/turn), and the
@@ -5967,6 +5970,16 @@ async function handleApi(req, res, url) {
     }
     return send(res, 200, { ok: results.every((r) => r.ok), action, results });
   }
+  // ---- Drafts (lib/drafts.js): what is typed, attached, quoted and queued in each chat's message box, kept on disk
+  // so it survives closing the app, a crash or a restart. A PUT without attachments keeps the ones saved before.
+  if (p === '/api/drafts' && m === 'GET') return send(res, 200, { drafts: await listDrafts() });
+  const dm = p.match(/^\/api\/drafts\/([^/]+)$/);
+  if (dm) {
+    const id = decodeURIComponent(dm[1]);
+    if (!ID_RE.test(id)) return send(res, 400, { error: 'bad id' });
+    if (m === 'PUT') { try { return send(res, 200, await putDraft(id, await readBody(req))); } catch (e) { return send(res, 400, { error: e.message }); } }
+    if (m === 'DELETE') { await dropDraftFile(id); return send(res, 200, { ok: true }); }
+  }
   const sm = p.match(/^\/api\/sessions\/([^/]+)$/);
   if (sm) {
     const id = decodeURIComponent(sm[1]);
@@ -7528,6 +7541,7 @@ export {
   takeChannelNotes,
   chatInsights,
   seeImages,
+  imageFile, // (the CLI's view_chat_image: a picture a tool saved, read again)
   pickColors,
   setFlagRules,
   managedPolicy,
