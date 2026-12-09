@@ -336,7 +336,7 @@ async function openBranches(ctx, st) {
   const again = () => openBranches(ctx, st);
   const done = () => { ctx.closeModal(); ctx.rerender?.(); };
   const row = (b) => `<div class="aux-card g-br-row" data-name="${esc(b.name)}" style="flex-direction:row;align-items:center;gap:8px;padding:7px 10px">
-      ${b.current ? toneIcon('ok', ic('check', 14)) : `<span class="muted" style="display:inline-flex">${ICON.branch(14)}</span>`}
+      ${b.current ? toneIcon('ok', ic('tick', 14)) : `<span class="muted" style="display:inline-flex">${ICON.branch(14)}</span>`}
       <div style="flex:1;min-width:0"><div style="display:flex;gap:var(--gap-6);align-items:center;flex-wrap:wrap"><span class="mono notranslate" style="font-size:12px;overflow-wrap:anywhere">${esc(b.name)}</span>${b.current ? badge(esc, T('current')) : ''}${b.name === def ? badge(esc, T('default')) : ''}${b.remote ? badge(esc, T('origin only')) : ''}</div>
       ${b.upstream || b.when ? `<div class="muted" style="font-size:11.5px">${[b.upstream ? `<span class="mono notranslate">${esc(b.upstream)}</span>` : '', b.when ? esc(b.when) : ''].filter(Boolean).join(' · ')}</div>` : ''}</div>
       <button type="button" class="icon-btn" data-bx="copy" title="${esc(T('Copy branch name'))}" aria-label="${esc(T('Copy branch name'))}">${ic('copy', 14)}</button>

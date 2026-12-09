@@ -5,6 +5,7 @@
 import { parseLooseJson } from './toolrepair.js';
 import { OLD_VIDEO_FRAMES, numberedFrames, framesForModel, frameLabel, sheetLabel, numberRanges, videoFramesNote } from './plugins/videoframes.js';
 import { imageTag } from './plugins/imagetags.js';
+import { oldPictureNote } from './lookback.js';
 import { soundSheet, soundSummary, soundUnreadNote, soundPictureLabel } from './plugins/hearing.js';
 
 // A tool call's arguments as an object: broken JSON is repaired (toolrepair.js); what cannot be read is kept as _raw.
@@ -116,11 +117,13 @@ export function supportsVision(model) {
 //                 drawn (yet); then opts.sheetsAllowed key frames go one picture each.
 //   opts.perPicture: a tag can follow each picture (false for Ollama: its pictures ride beside the text, so a note
 //                 says what comes in which order).
+//   opts.oldPics: an older message whose pictures are not sent again (Settings: older pictures on request): each goes
+//                 as a one-line note instead, and the model looks again with view_chat_image (public/lookback.js).
 //   opts.recent: one of the latest few user messages: a sound gets its whole Sound Sheet and its picture (older: a
 //                 line). opts.canListen: the model can call listen_to_sound.
 // Returns { parts, textNotes }: parts are image_url parts, with text parts for the tags between them.
 export function buildAttachmentParts(attachments = [], model = null, opts = {}) {
-  const { numbers = null, videoFrames = false, sheets = null, sheetsAllowed = OLD_VIDEO_FRAMES, perPicture = true, recent = true, canListen = false } = opts;
+  const { numbers = null, videoFrames = false, sheets = null, sheetsAllowed = OLD_VIDEO_FRAMES, perPicture = true, recent = true, canListen = false, oldPics = false } = opts;
   const parts = [];
   const textNotes = [];
   const order = []; // what each picture is, for the note that lists them when tags can't follow them
@@ -139,6 +142,7 @@ export function buildAttachmentParts(attachments = [], model = null, opts = {}) 
     if (!a) continue;
     if (a.kind === 'image') {
       if (!numbers?.has(a) || !visionOk || !a.data) continue;
+      if (oldPics) { textNotes.push(oldPictureNote(numbers.get(a), a.name)); continue; }
       picture(a.data, a.mime || 'image/png');
       tag(`[${imageTag(numbers.get(a))}]`);
       order.push(`${imageTag(numbers.get(a))} (${a.name || 'image'})`);

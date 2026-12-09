@@ -3213,3 +3213,30 @@
 3284	Tomando
 3285	colores de la imagen
 3286	tomar colores de un archivo de imagen
+3287	Tus adjuntos son demasiado grandes para guardarlos si la app se cierra; el texto sí se guarda.
+3288	En cola: se envía cuando termine esta respuesta
+3289	En cola: aún sin enviar
+3290	Enviar ahora: la IA lo lee en su siguiente paso
+3291	Mensajes en cola
+3292	Preguntar sobre esto
+3293	Ese mensaje ya no está en este chat.
+3294	Mostrar de dónde viene
+3295	Pregunta sobre este mensaje en el siguiente
+3296	Reintentar con otro modelo
+3297	No hay otro modelo con el que reintentar.
+3298	Pregunta {0} de {1}
+3299	Enviar respuestas
+3300	Sin responder
+3301	Volviendo a mirar una imagen
+3302	Enumeró las imágenes de este chat
+3303	Volvió a mirar
+3304	no encontrada
+3305	Enviar las imágenes antiguas solo cuando la IA las pida
+3306	Las imágenes de hace más de 6 de tus mensajes se envían como una nota de una línea; la IA vuelve a mirar una cuando la necesita. Ahorra mucho espacio, sobre todo en modelos locales. Desactivado: todas las imágenes van en cada solicitud.
+3307	Buscar en este chat
+3308	Usada
+3309	La IA está usando esta habilidad en este trabajo
+3310	La IA usó esta habilidad antes en este chat
+3311	Se detuvo cuando Comedy Harness se cerró.
+3312	otra vez una imagen anterior
+3313	las imágenes de este chat

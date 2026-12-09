@@ -3214,3 +3214,30 @@
 3284	Nimmt
 3285	Farben aus dem Bild auf
 3286	Farben aus einer Bilddatei aufnehmen
+3287	Deine Anhänge sind zu groß, um sie beim Schließen der App zu behalten; der Text bleibt erhalten.
+3288	In der Warteschlange: wird gesendet, wenn diese Antwort fertig ist
+3289	In der Warteschlange: noch nicht gesendet
+3290	Jetzt senden: Die KI liest es bei ihrem nächsten Schritt
+3291	Wartende Nachrichten
+3292	Dazu fragen
+3293	Diese Nachricht ist nicht mehr in diesem Chat.
+3294	Zeigen, woher das stammt
+3295	In deiner nächsten Nachricht nach dieser fragen
+3296	Mit einem anderen Modell erneut versuchen
+3297	Es gibt kein anderes Modell für einen neuen Versuch.
+3298	Frage {0} von {1}
+3299	Antworten senden
+3300	Nicht beantwortet
+3301	Sieht sich ein Bild noch einmal an
+3302	Hat die Bilder in diesem Chat aufgelistet
+3303	Noch einmal angesehen:
+3304	nicht gefunden
+3305	Ältere Bilder nur senden, wenn die KI danach fragt
+3306	Bilder, die mehr als 6 deiner Nachrichten zurückliegen, gehen als einzeilige Notiz mit; die KI sieht sich eines noch einmal an, wenn sie es braucht. Spart viel Platz, vor allem bei lokalen Modellen. Aus: Jedes Bild geht mit jeder Anfrage mit.
+3307	In diesem Chat suchen
+3308	Verwendet
+3309	Die KI nutzt diesen Skill in diesem Auftrag
+3310	Die KI hat diesen Skill früher in diesem Chat genutzt
+3311	Beim Schließen von Comedy Harness gestoppt.
+3312	ein früheres Bild noch einmal an
+3313	die Bilder in diesem Chat an
