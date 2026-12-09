@@ -111,6 +111,10 @@ test('pages that did not open: why, in plain words, and Secure DNS for the headl
   assert.equal(failureFromText('net::ERR_CERT_COMMON_NAME_INVALID', 'https://vimeo.com/').host, 'vimeo.com');
   assert.match(failureHint('net::ERR_CERT_COMMON_NAME_INVALID'), /network may be blocking/);
   assert.equal(cleanUserAgent('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Comedy Harness/1.4.0 Chrome/156.0 Electron/45.6.2 Safari/537.36', 'Comedy Harness'), 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0 Safari/537.36');
+  const chrome = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.8078.129 Safari/537.36';
+  assert.equal(cleanUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ComedyHarness/1.0.0 Chrome/156.0.8078.129 Electron/45.6.2 Safari/537.36', 'Comedy Harness'), chrome, 'the name without its space, as Electron writes it in the desktop app');
+  assert.equal(cleanUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) comedy-harness/1.0.0 Chrome/156.0.8078.129 Safari/537.36', ''), chrome, 'any other app token before Chrome/');
+  assert.equal(cleanUserAgent(chrome, 'Comedy Harness'), chrome, 'a clean one stays as it is');
   assert.deepEqual(secureDnsLocalState(), { dns_over_https: { mode: 'secure', templates: 'https://1.1.1.1/dns-query https://8.8.8.8/dns-query' } });
   const pane = fs.readFileSync(path.join(root, 'public', 'browserpane.js'), 'utf8');
   assert.match(pane, /!t\.crashed && !t\.failed/, 'a failed page is not shown as a white page');
