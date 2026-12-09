@@ -72,7 +72,39 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          # The PR's merge commit and its parent on main, so the next step can diff them.
+          fetch-depth: 2
+
+      # The review's first step is checking whether Claude already commented. Inside the action,
+      # `gh pr view --comments` fails with a GraphQL permission error, and `gh api` isn't on the
+      # allowed list (and shouldn't be: it can also write). Twice (PRs #36, #37) the review
+      # stopped right there without reviewing. So this step saves what it needs with the job's
+      # read-only token, and the review is told to read these files instead. The diff leaves out
+      # the built translation packs (public/i18n/*.json, one long line each, made from
+      # scripts/i18n/*.txt): a PR that adds a few texts made a 4.5 MB diff.
+      - name: Save the PR for the review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir -p /tmp/pr
+          line='.[] | {user: .user.login, created_at, path, body: (.body // "" | .[0:4000])}'
+          gh api "repos/$REPO/issues/$PR/comments?per_page=100" --paginate --jq "$line" > /tmp/pr/comments.jsonl || echo "::warning::Couldn't save the PR's comments."
+          gh api "repos/$REPO/pulls/$PR/comments?per_page=100" --paginate --jq "$line" > /tmp/pr/review-comments.jsonl || echo "::warning::Couldn't save the PR's review comments."
+          gh api "repos/$REPO/pulls/$PR/files?per_page=100" --paginate \
+            --jq '.[] | "\(.status)\t+\(.additions)\t-\(.deletions)\t\(.filename)"' > /tmp/pr/files.txt || echo "::warning::Couldn't save the PR's file list."
+          # HEAD is the PR merged into main (refs/pull/N/merge), HEAD^1 is main: their diff is the PR.
+          if git rev-parse -q --verify 'HEAD^2' > /dev/null; then
+            git diff HEAD^1 HEAD -- . ':(exclude)public/i18n/*.json' > /tmp/pr/review.diff
+          else
+            gh pr diff "$PR" --repo "$REPO" | awk '/^diff --git /{skip = ($3 ~ /^a\/public\/i18n\/[^ ]*\.json$/)} !skip' > /tmp/pr/review.diff || echo "::warning::Couldn't save the PR's diff."
+          fi
+          {
+            echo "### Saved for the review"
+            echo
+            echo "$(wc -l < /tmp/pr/comments.jsonl) comments, $(wc -l < /tmp/pr/review-comments.jsonl) review comments, $(wc -l < /tmp/pr/files.txt) files, a $(wc -c < /tmp/pr/review.diff)-byte diff (built translation packs left out)."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run Claude Code Review
         id: claude-review
@@ -95,9 +127,12 @@ jobs:
           # read the PR. A big diff is too long to read in one go, so they also save it to /tmp
           # and read it in parts, or fetch the PR and use git: those are allowed too. Files they
           # write stay in this throwaway checkout and /tmp; nothing can be pushed. The "Check the
-          # review really ran" step names anything still blocked.
+          # review really ran" step names anything still blocked. The added system prompt points
+          # them at what "Save the PR for the review" wrote, so they don't get stuck on the
+          # comments check.
           claude_args: >-
             --permission-mode acceptEdits --add-dir /tmp
+            --append-system-prompt "This CI job saved the pull request in /tmp/pr before you started: comments.jsonl (the PR conversation comments, one JSON object per line with user, created_at and body), review-comments.jsonl (its inline review comments, same form, with path), files.txt (every changed file with its added and removed line counts) and review.diff (the whole diff except the built translation packs public/i18n/*.json, which are generated from scripts/i18n/*.txt and are one very long line each). Read these with cat, head, tail, sed -n or grep, and tell every helper agent you start to read review.diff the same way. gh api is not available in this job, and gh pr view with --comments fails here with a GraphQL permission error, so use neither: to see whether Claude has already commented, look for the user claude[bot] in comments.jsonl and review-comments.jsonl."
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr list:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh search:*),Bash(git fetch:*),Bash(git diff:*),Bash(git show:*),Bash(git log:*),Bash(git rev-parse:*),Bash(git ls-files:*),Bash(cd:*),Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(grep:*),Bash(wc:*),Bash(sed -n:*),Bash(echo:*),Bash(node --check:*),Read,Grep,Glob"
           # Everything the review did, only when the job is re-run with debug logging.
           show_full_output: ${{ runner.debug == '1' }}
