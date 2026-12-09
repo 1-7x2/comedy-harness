@@ -106,6 +106,8 @@ const { isStaticServer, previewNote, previewRule, previewForFileUrl } = await im
 const { asksAbout, abilityNote } = await import('./public/abilities.js');
 const { intentText } = await import('./public/plugins/intents.js'); // what a message asks for, in any language
 const { numberImages, pictureRefsNote, imagesListNote, IMAGE_TAGS_RULE } = await import('./public/plugins/imagetags.js'); // Image 1, Image 2…
+// The hidden video tools (inspect_frame, scrub_clip, diff_frames) read a video in the app's page: the terminal has no browser.
+const { VIDEO_TOOLS, VIDEO_TOOLS_NEED_APP } = await import('./public/plugins/videotools.js');
 const { aiLanguageLine } = await import('./public/i18n.js'); // Settings → Language
 const { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, audioMime, VIDEO_EXT, videoMime, buildAttachmentParts, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
 // The hidden hearing plugin: sound files (and a video's sound track) measured into a Sound Sheet and a picture.
@@ -428,7 +430,8 @@ const CLI_TOOL_DEFS = [
 
 const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'batch_tools', 'web_search', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'read_image_text', 'detect_palette', 'listen_to_sound', 'search_chats', 'todo_write', 'ask_user', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS]);
 // What only touches Comedy Harness itself (the task list, a question, a memory): never asked about.
-const CLI_HARNESS = new Set(['listen_to_sound', 'todo_write', 'ask_user', 'remember', 'search_chats', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification']);
+// (The video tools are not offered here; a call by name, from a chat begun in the app, is answered that they need the app.)
+const CLI_HARNESS = new Set(['listen_to_sound', 'todo_write', 'ask_user', 'remember', 'search_chats', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification', ...VIDEO_TOOLS]);
 const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'batch_tools', 'web_search', 'web_fetch', 'find_guide']); // may start together (they only read)
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
@@ -1390,6 +1393,7 @@ const cliAgo = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s
 // The harness's own tools in the terminal: the task list, a question, a memory, earlier chats and helpers.
 async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId }) {
   const a = tc.args || {};
+  if (VIDEO_TOOLS.includes(tc.name)) return { ok: true, output: VIDEO_TOOLS_NEED_APP }; // (not a failure to retry: the answer is to say so)
   if (tc.name === 'listen_to_sound') return cliListen(a, rec);
   if (tc.name === 'todo_write') {
     const todos = (Array.isArray(a.todos) ? a.todos : []).filter((t) => t?.content).map((t) => ({ content: String(t.content), status: ['pending', 'in_progress', 'completed'].includes(t.status) ? t.status : 'pending' }));
@@ -1752,7 +1756,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       const r = rescueTextCalls(reply.content, activeTools, later);
       if (r) { reply.toolCalls = r.calls; reply.content = r.text; }
     }
-    reply.toolCalls = reply.toolCalls.map((tc) => repairToolCall(tc, activeTools, later)); // other harnesses' names and arguments, see toolrepair.js
+    // other harnesses' names and arguments, see toolrepair.js; a video tool (the app's) is answered that it needs the app
+    reply.toolCalls = reply.toolCalls.map((tc) => (VIDEO_TOOLS.includes(tc.name) ? tc : repairToolCall(tc, activeTools, later)));
     const echoed = !reply.toolCalls.length && (/<\/?tool_(?:response|result|output)>|\[Comedy Harness, not part of the tool output/.test(reply.content || '') || ECHO_RE.test(reply.content || '')); // a made-up tool result (public/steer.js)
     if (reply.content) reply.content = cleanEcho(reply.content.replace(/<\/?tool_(?:response|call|result)>\s*/g, '')); // small models echo the wrapper around a tool result, and the harness's own notes
     for (const tc of reply.toolCalls) if (tc.activate) cliActivate(tc.activate); // a tool called by name loads
@@ -3093,6 +3098,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       ? { ...activeModel, ...(modelMeta.vision ? { vision: 1 } : {}) }
       : activeModel;
     if (numbers) { const listNote = imagesListNote(list, numbers); if (listNote) text += `\n\n${listNote}`; }
+    if (list.some((a) => a.kind === 'video')) text += `\n\n[${VIDEO_TOOLS_NEED_APP}]`; // no frames here, and no closer look
     const { parts: mediaParts, textNotes } = buildAttachmentParts(list, modelForCaps, { numbers, videoFrames: srv.settings?.videoFrames !== false, perPicture: activeModel?.provider !== 'ollama', canListen: true });
     for (const note of textNotes) text += `\n\n${note}`;
     const imgs = numbers ? [] : list.filter((a) => a.kind === 'image'); // with numbers, the pictures are in mediaParts
@@ -3840,7 +3846,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         try {
           const att = await loadCliAttachment(arg);
           cliPendingAttachments.push(att);
-          console.log(`Attached ${att.name} (${att.kind}${att.hearing ? `, measured: ${att.hearing.duration.toFixed(1)} s${att.hearing.loud?.integrated != null ? `, ${att.hearing.loud.integrated.toFixed(1)} LUFS` : ''}` : ''}) for the next message.`);
+          console.log(`Attached ${att.name} (${att.kind}${att.hearing ? `, measured: ${att.hearing.duration.toFixed(1)} s${att.hearing.loud?.integrated != null ? `, ${att.hearing.loud.integrated.toFixed(1)} LUFS` : ''}` : ''}) for the next message.${att.kind === 'video' ? ' The terminal has no browser, so the AI gets no frames of it here and can\'t look closer at it (inspect_frame, scrub_clip, diff_frames): for that, attach it in the Comedy Harness app.' : ''}`);
         } catch (e) { console.error(`${C.bad}Couldn't attach ${arg}:${C.reset} ${e.message}`); }
       }
       promptNext(); continue;

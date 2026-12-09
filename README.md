@@ -142,6 +142,16 @@ Built-in vision cannot recognise what an object, person or animal is, and blind-
 
 Both work for every model that sees pictures, local and cloud; Ollama, which can't put text between pictures, gets a note listing them in order. The terminal CLI numbers pictures too but can't read video frames (no browser there). Code: `public/plugins/videoframes.js`, `public/plugins/imagetags.js`.
 
+### Hidden plugin: looking closer at a video
+
+Five frames a second is enough to follow what happens, but not to read a stack trace in a corner or to see what happened between two frames. While a chat has a video, the AI gets three tools that read the video again, in the app's page, from the file itself:
+
+- **`inspect_frame`**: one frame at full size (big videos at most 2048 px), by its tag (`frame: 12`) or a time, or a region of it (`x 900-1280, y 620-720`, `top right quarter`, percentages), enlarged up to 4× so small text can be read.
+- **`scrub_clip`**: a short stretch at 6 to 30 frames a second on one sheet, each tile with its tag (`clip.mp4 #11 frame`, or `clip.mp4 after #11` between them) and its time (`0:02.15`) under it. A stretch too long for the rate is cut short, and the answer says where.
+- **`diff_frames`**: what changed between two frames (or the same region of both), measured by built-in vision's compare: how much changed, the changed areas largest first with their colours before and after, in the video's own pixels, and on Windows the text that changed (only where pixels changed, so a small line read two ways isn't reported as a change). Models that see get the two frames side by side with the changed areas outlined and numbered.
+
+A model that can't see gets built-in vision's measured report instead of pictures (a region is enlarged first, so its text reader gets small text right), and no `scrub_clip`. The video is kept when it is attached, in the hearing plugin's store (`DATA/sounds`, at most 200 MB a file and 2 GB in all, the ones used longest ago go first): with its sound track when that is measured, or on its own when it has none. A chat from before, or a video removed since, still has the tools: they say plainly that the original is gone and the video has to be attached again. The terminal CLI has no browser, so there the tools say they need the app. Code: `public/plugins/videotools.js` (plans, texts, tool definitions), `public/app.js` (`runVideoTool`), `lib/videotools.js` (the compare route), `lib/vision` (`compareFrames`).
+
 ### Hidden plugin: hearing
 
 No model here hears sound, and Comedy Harness doesn't use any provider's own audio input, so every model gets the same thing: sound turned into measurements it can read and a picture it can look at. Attach a sound (MP3, WAV, M4A, OGG, FLAC, AAC, Opus, AIFF and the rest, up to 15 minutes and 200 MB) and the chip shows its length and loudness. A video's sound track is measured the same way, after its frames.
@@ -150,7 +160,7 @@ No model here hears sound, and Comedy Harness doesn't use any provider's own aud
 - **The sound picture** (for models that see pictures): one labelled picture with the waveform with clipping marked in red, a spectrogram on a musical (log) frequency axis with the pitch line drawn on it, and loudness over time against the -14 and -23 LUFS marks. **Sound picture** under a sent sound opens it.
 - **`listen_to_sound`**: listen closer to a part (`start`, `end` in seconds), to a band (`low_hz`, `high_hz`, e.g. only the bass or only the voice range), or put two sounds side by side (`compare_with`). It gets a new sheet of just that part, and in the app a picture of it too. Works in the app and the terminal CLI.
 - **What it can't do**: it doesn't turn speech into text or name what makes a sound (a dog, a guitar, a voice); both would need a model download, and the sheet says so plainly.
-- **Where it decodes**: the app decodes in the page (Web Audio) and measures in a background worker; the original file is kept for `listen_to_sound` (`DATA/sounds`, at most 2 GB, oldest first out). The terminal CLI reads WAV itself and other formats with ffmpeg (`COMEDY_FFMPEG`), or `afconvert` on macOS.
+- **Where it decodes**: the app decodes in the page (Web Audio) and measures in a background worker; the original file is kept for `listen_to_sound` (`DATA/sounds`, at most 2 GB, oldest first out), and an attached video's for the video tools (above). The terminal CLI reads WAV itself and other formats with ffmpeg (`COMEDY_FFMPEG`), or `afconvert` on macOS.
 
 `create_sound` checks its own renders with the same Sound Sheet and picture. Code: `public/hearing/` (measuring, picture, worker, page side), `public/plugins/hearing.js` (sheet, tool and rule), `lib/hearing.js` (Node side: WAV, ffmpeg, the sound store).
 

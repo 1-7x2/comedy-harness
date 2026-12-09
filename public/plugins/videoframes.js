@@ -129,7 +129,7 @@ export const MAX_SHEETS = 30; // per video in one request
 export const SHEET_SIDE = 1536;
 export const SHEET_GAP = 6; // a solid border between tiles, so a picture model doesn't blend neighbours
 export const SHEET_LABEL = 24; // the tag strip under each tile
-const GRIDS = {
+export const GRIDS = {
   landscape: [[2, 2], [3, 3], [4, 4]],
   square: [[2, 2], [3, 3], [4, 4]],
   portrait: [[4, 1], [4, 2], [5, 3]],
