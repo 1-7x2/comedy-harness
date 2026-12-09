@@ -3203,3 +3203,13 @@
 3274	Sigue con lo que encontraron esos chats
 3275	Seguir por sí mismo cuando terminen los chats que inició
 3276	Cuando todos los chats que inició la IA terminan y no hay nada tuyo pendiente, su chat sigue una vez con sus respuestas. En ese momento no inicia chats nuevos.
+3277	Selector de color
+3278	Fondo
+3279	Superficie
+3280	Acento
+3281	Acento 2
+3282	Acento 3
+3283	Texto sobre el acento
+3284	Tomando
+3285	colores de la imagen
+3286	tomar colores de un archivo de imagen

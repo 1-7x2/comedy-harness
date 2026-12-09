@@ -27,7 +27,7 @@ import { watchWorkspace, changesSince, waitForChanges, watcherStatus, stopAllWat
 import { configureSnapshots, gitAvailable, recordTurnSnapshot, recordBeforeCommand, recordAfterCommand, turnChanges, listSessionSnapshots, saveSnapshotRecord, removeSnapshotTurns, dropSnapshots, getNetTurnDiff, revertHunk, diffTrees, readTreeFile } from './lib/snapshots.js';
 import { imageSize } from './lib/zip.js';
 import { slowSpots } from './lib/perflint.js';
-import { visionTools, seeImages, detectPalette, readImageText, ocrText } from './lib/vision/index.js';
+import { visionTools, seeImages, pickColors, detectPalette, readImageText, ocrText } from './lib/vision/index.js';
 import { reaCatalog, reaCall, reaStatus, stopRea, stopReaFor, REA_RISKY, findRea } from './lib/rea.js';
 import { mcpAuthInfo, forgetFailure, mcpPrompts, mcpGetPrompt } from './lib/mcpservers.js';
 import { createOAuth } from './lib/mcpoauth.js';
@@ -1492,7 +1492,7 @@ function commandPolicy(command, ws, ctx = {}) {
 // The path limits for file tools: in Sandbox, nothing outside the working folder is written, and nothing outside it
 // (or the folders the user added to this chat) is read.
 const FILE_WRITE_TOOLS = new Set(['write_file', 'edit_file', 'multi_edit', 'package_app', 'notebook_edit']);
-const FILE_READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'look_at_image', 'read_image_text', 'detect_palette']);
+const FILE_READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette']);
 function pathPolicy(toolName, args, ws, ctx = {}) {
   if (policyFor(ws, ctx.preset).preset !== 'sandbox' || !ws) return '';
   const remote = parseRemote(ws);
@@ -6829,6 +6829,20 @@ async function handleApi(req, res, url) {
       return send(res, 200, await seeImages(list, { region, points, show, mode, ocr: ocr !== false, compare: wantCompare, findText: findText || find_text || '' }));
     } catch (e) { return send(res, 400, { error: e.message }); }
   }
+  // The colour picker (hidden plugin, lib/vision/pick.js): exact colours at points, a text's colours, or a picture's
+  // colour roles, cleaned of compression noise. Attached images or a file.
+  if (p === '/api/studio/pick' && m === 'POST') {
+    const { images, path: file, workspace, points, region, findText, find_text, formats, texts } = await readBody(req);
+    try {
+      let list = pics(images);
+      if (!list.length && file) {
+        if (!workspace && !isFullPath(String(file))) throw new Error(`${NO_FOLDER}: use a full path`);
+        list = [{ name: path.basename(String(file)), path: resolveIn(workspace, String(file)) }];
+      }
+      if (!list.length) throw new Error('No image to pick colours from.');
+      return send(res, 200, await pickColors(list, { points, region, findText: findText || find_text || '', formats, texts: texts === true }));
+    } catch (e) { return send(res, 400, { error: e.message }); }
+  }
   // Colour palettes (EveryInk's palette from a picture, refined): attached images or a file.
   if (p === '/api/studio/palette' && m === 'POST') {
     const { images, path: file, workspace, count, method } = await readBody(req);
@@ -7514,6 +7528,7 @@ export {
   takeChannelNotes,
   chatInsights,
   seeImages,
+  pickColors,
   setFlagRules,
   managedPolicy,
   approvals,

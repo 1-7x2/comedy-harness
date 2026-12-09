@@ -1122,6 +1122,9 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .vis-points span { display: inline-flex; align-items: center; gap: var(--gap-6); font: 12px/16px var(--mono); color: var(--muted); cursor: copy; }
 .vis-points i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--line-2); }
 .studio-more pre.vis-ascii { white-space: pre; font-size: 11px; line-height: 1.25; max-height: 320px; cursor: default; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+/* The colour picture: each letter on the colour it names, one cell per letter, rows touching like a mosaic */
+.studio-more pre.vis-ascii:has(.vis-cell) { line-height: 13.6px; }
+.vis-ascii .vis-cell { font-style: normal; display: inline-block; width: 6.4px; height: 13.6px; line-height: 13.6px; text-align: center; vertical-align: top; overflow: hidden; } /* 8 × 17 device pixels at 125%: no seams between cells */
 /* A picture for a model that can't see: the offer of the built-in vision, a text button inside the warning */
 .attach-warn .attach-act { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .attach-warn .attach-act:hover { color: var(--text); }

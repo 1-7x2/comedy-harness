@@ -325,7 +325,7 @@ test('the page: the tools are offered while a chat has a video, run in the page,
   assert.match(app, /if \(chatVideos\(s\.messages\)\.length\) names\.push\('inspect_frame', 'diff_frames', \.\.\.\(hasCap\(model, 'vision'\) \? \['scrub_clip'\] : \[\]\)\)/);
   assert.match(app, /if \(VIDEO_TOOL_SET\.has\(n\)\) return true;/, 'loaded at once while offered');
   const dispatch = app.indexOf('if (VIDEO_TOOL_SET.has(tc.name)) return runVideoTool(s, tc, run);');
-  assert.ok(dispatch > 0 && dispatch < app.indexOf('if (STUDIO_TOOLS.has(tc.name) && !(s.mode === \'plan\''), 'before the mode checks that would refuse it');
+  assert.ok(dispatch > 0 && dispatch < app.indexOf('if ((STUDIO_TOOLS.has(tc.name) || VISION_TOOLS.includes(tc.name)) && !(s.mode === \'plan\''), 'before the mode checks that would refuse it');
   assert.match(app, /rememberVideoFile\(a\.id, file\);/);
   assert.match(app, /video\.currentTime = chosen \? t \+ 0\.004 : t;/, 'a chosen moment is read 4 ms in, not on the frame before it');
   // For a model that can't see, built-in vision gets the region enlarged too (its reader garbles small text at 1×),

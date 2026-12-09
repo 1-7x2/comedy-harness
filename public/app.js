@@ -30,7 +30,8 @@ import { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } from '/medi
 import { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, weakModel, brainRule, exactFacts, bugSweepNote } from '/plugins/index.js';
 import { VISION_TEXT, visionRule, VISION_WORDS, VISION_PRECISION_WORDS, VISION_ASK, visionOn, visionAttachmentText, visionDiffText, shotVisionText, noVisionText, visionFocus } from '/plugins/vision.js';
 import { videoFramesOn, frameTimes, sameFrame, FRAME_SIDE, FRAME_QUALITY, SIG_W, SIG_H, OLD_VIDEO_FRAMES, sheetBudget, sheetPlan, SHEET_SIDE, SHEET_GAP, SHEET_LABEL, tileLabel, tileTime, frameTag, numberedFrames, framesForModel, VIDEO_FRAMES_RULE } from '/plugins/videoframes.js';
-import { numberImages, pictureRefsNote, imagesListNote, IMAGE_TAGS_RULE } from '/plugins/imagetags.js';
+import { numberImages, pictureRefs, pictureRefsNote, imagesListNote, IMAGE_TAGS_RULE } from '/plugins/imagetags.js';
+import { colorPickIntent, colorPartAsk, colorPickRule, colorPickNote } from '/plugins/colorpick.js'; // the hidden colour picker
 import { VIDEO_TOOLS, VIDEO_TOOL_DEFS, chatVideos, findVideo, momentOf, zoomPlan, boxText, scrubPlan, scrubGrid, scrubLabel, scrubTime, secs, goneText, NO_VIDEO, videoList, videoToolsRule, shotNoteFor, pictureNext, ZOOM_SIDE, DIFF_SIDE, SCRUB_TILE_SIDE } from '/plugins/videotools.js';
 import { HEARING_RULE, LISTEN_TOOL_DEF, SOUND_QUESTION, findSound, listenWindow, listenHeading, compareText, soundSheet } from '/plugins/hearing.js';
 import { hearFile, hearPcm, hearPair, keptSound, keepSound } from '/hearing/page.js';
@@ -2945,7 +2946,7 @@ function messageInner(s, m) {
   return h;
 }
 
-const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'listen_to_sound', ...VIDEO_TOOLS]);
+const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', ...VIDEO_TOOLS]);
 // (The video tools only read the chat's own attachments again: never asked about, like search_chats.)
 const CLIENT_TOOLS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup', ...VIDEO_TOOLS]);
 const VIDEO_TOOL_SET = new Set(VIDEO_TOOLS); // the hidden video tools (public/plugins/videotools.js, runVideoTool)
@@ -3287,7 +3288,7 @@ function toolCard(s, tc) {
     return `<div class="plan-card${actionable ? ' pn-on' : ''}" data-plan="${esc(tc.id)}"><div class="md">${actionable ? planWithNotes(md(a.plan || ''), notes) : md(a.plan || '')}</div>${actionable ? `<div class="pn-hint muted">${esc(T('Click any part of the plan to add a note to it.'))}</div><div class="a-actions" style="display:flex;gap:8px;margin-top:8px"><button class="btn primary small" data-plan-approve="${esc(tc.id)}">${ic('circle-check', 'inl')} Approve & build it</button>${notes.length ? `<button class="btn small" data-plan-notes="${esc(tc.id)}">${ic('note', 'inl')} ${esc(T('Send my notes ({0})', notes.length))}</button>` : ''}<button class="btn small" data-plan-revise>${ic('pencil', 'inl')} Suggest changes</button></div>` : (s.planApproved?.includes(tc.id) ? '<div class="muted" style="font-size:13px">Approved</div>' : '')}</div>`;
   }
 
-  if ((STUDIO_TOOLS.has(tc.name) || NOTE_TOOLS.has(tc.name)) && !pending) return res?.studio ? studioCard(res.studio) : studioToolCard(tc.name, res ? (res.ok === false ? 'bad' : '') : run ? 'run' : 'stop', res ? res.content : '');
+  if ((STUDIO_TOOLS.has(tc.name) || VISION_TOOLS.includes(tc.name) || NOTE_TOOLS.has(tc.name)) && !pending) return res?.studio ? studioCard(res.studio) : studioToolCard(tc.name, res ? (res.ok === false ? 'bad' : '') : run ? 'run' : 'stop', res ? res.content : '');
 
   let status = '<span class="t-status wait">running…</span>';
   if (pending) status = '<span class="t-status wait">needs approval</span>';
@@ -3299,7 +3300,7 @@ function toolCard(s, tc) {
   const icon = {
     list_dir: 'folder', read_file: 'file', write_file: 'file', edit_file: 'pencil', multi_edit: 'pencil', apply_patch: 'code',
     lsp: 'code', repo_map: 'layers', run_code: 'code', screen_capture: 'eye', computer: 'monitor', create_image: 'image', create_sound: 'music', create_video: 'film', create_3d: 'box', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
-    roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', listen_to_sound: 'music', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
+    roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', pick_color: 'palette', listen_to_sound: 'music', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
     search_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', search_chats: 'search', read_chat_notes: 'note',
     inspect_frame: 'eye', scrub_clip: 'film', diff_frames: 'layers', test_copy: 'layers',
   }[tc.name] || (tc.name.startsWith('rea_') ? 'cpu' : tc.name.startsWith('mcp_') || tc.name === 'manage_mcp' ? 'layers' : 'sliders');
@@ -3320,7 +3321,7 @@ function toolCard(s, tc) {
       run_command: 'run a command', manage_task: 'manage a background task', web_fetch: 'fetch a web page',
       web_interact: 'interact with a web page', create_skill: 'create a skill', test_copy: 'make a throwaway copy of the project for testing',
       read_file: 'read a file', list_dir: 'list a folder', search_files: 'search files',
-      create_presentation: 'save a PowerPoint file', create_document: 'save a Word file', create_spreadsheet: 'save an Excel file', read_image_text: 'read an image file', detect_palette: 'read an image file', look_at_image: 'look at an image file',
+      create_presentation: 'save a PowerPoint file', create_document: 'save a Word file', create_spreadsheet: 'save an Excel file', read_image_text: 'read an image file', detect_palette: 'read an image file', look_at_image: 'look at an image file', pick_color: 'pick colors from an image file',
     }[tc.name] || (tc.name.startsWith('rea_') ? `run REA's ${tc.name.slice(4)}`
       : MCP_INFO.has(tc.name) ? `use ${MCP_INFO.get(tc.name).tool} from the MCP server "${MCP_INFO.get(tc.name).server}"`
       : tc.name === 'manage_mcp' ? `${{ add: 'add and start', connect: 'start', remove: 'remove' }[a.action] || a.action} the MCP server "${a.name || ''}"` : `use ${tc.name}`);
@@ -4105,6 +4106,7 @@ function lightTurn(s, model) {
   if (text.length > 240 || HEAVY_TURN.test(text) || HEAVY_TURN.test(intentText(text))) return false; // (any language: "buatkan aplikasi…", "アプリを作って")
   if (!hasCap(model, 'vision') && VISION_WORDS.test(text) && chatHasImages(s)) return false; // about a picture this model can't see: built-in vision stays within reach
   if (hasCap(model, 'vision') && (VISION_PRECISION_WORDS.test(text) || VISION_PRECISION_WORDS.test(intentText(text))) && chatHasImages(s)) return false; // precision measurement / diff / zoom on a picture: look_at_image stays within reach
+  if (colorPickIntent(text, intentText(text)) && chatHasImages(s)) return false; // a picture's colours: the colour picker stays within reach
   if (chatVideos(s.messages).length) return false; // a chat with a video is about the video: the video tools stay within reach
   if (MCP_WORDS.test(text) || mcpWanted(text, mcpServersOf(s)).length) return false; // MCP, or a server's name: its tools are the point (gemma4:e4b got only web tools and made one up)
   return !s.messages.slice(-8).some((m) => m.role === 'assistant' && (m.toolCalls || []).length); // not in the middle of a job
@@ -4209,7 +4211,7 @@ const TOOL_HINTS = {
   multi_edit: 'many edits, one file', apply_patch: 'patch several files', notebook_edit: 'Jupyter notebook cells', batch_tools: 'parallel reads', manage_task: 'background processes',
   package_app: 'update.bat + installer', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide',
   schedule_task: 'recurring automation', web_interact: 'click and fill web pages', search_chats: 'earlier chats', read_chat_notes: 'notes other chats kept (goal, decisions, state)', remember: 'save a memory',
-  roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', detect_palette: 'colors in an image', read_image_text: 'text in an image', look_at_image: 'see an image: built-in vision', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared',
+  roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', detect_palette: 'colors in an image', read_image_text: 'text in an image', look_at_image: 'see an image: built-in vision', pick_color: 'exact colors in an image (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared',
   inspect_frame: 'one frame of an attached video at full size, or a region of it', scrub_clip: 'a short stretch of an attached video, up to 30 frames a second', diff_frames: 'what changed between two frames of an attached video',
   computer: "use the user's Windows computer: screenshot, click, type, keys, windows; zoom and measure to check UI", create_image: 'make a picture, logo or app icon (.ico) from SVG or HTML', create_sound: 'make a sound effect, alarm or song as .wav, or a sound module for an app', create_video: 'make an animation or video (mp4, webm, gif) with a soundtrack', create_3d: 'make 3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
   create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', manage_mcp: 'add or connect MCP servers', user_browser: "the user's own signed-in browser (tabs, read, click, type)", run_e2e: 'end-to-end tests of a web app (plain-language specs)', lsp: 'errors, definitions, references, renames', repo_map: 'outline of an unfamiliar project: main files and what each defines', run_code: 'many steps in one go (JavaScript), workflows', screen_capture: 'see the screen (asks first)',
@@ -4244,6 +4246,7 @@ const TOOL_GUIDE = {
   remember: '- remember saves a lasting fact about the user (only what they said about themselves).',
   listen_to_sound: '- listen_to_sound measures an attached sound again (you can\'t hear it): one part (start/end in seconds), one band (low_hz/high_hz), or side by side with another sound (compare_with). Use it before you claim anything the Sound Sheet doesn\'t show.',
   look_at_image: '- look_at_image is Comedy Harness\'s pixel-exact vision tool: measures exact dimensions, hex/RGB colours, WCAG contrast, layout/margins/centering, tables, OCR text with boxes, and visual diffs (and colour map + ASCII for models without vision). Zoom in with region ("x,y,width,height", "x 300-400, y 200-228", "top half", "top 20%"), auto-zoom to text with find_text, sample exact colours with points ("x,y"), inspect UI padding with show "layout", or diff two images with compare / show "diff".',
+  pick_color: '- pick_color reads exact colours from a picture\'s pixels (never guess a hex by eye): points "x,y; x,y" for the colour at each point (cleaned of JPEG noise: the flat area around it, not one pixel), find_text for a text\'s colour and what it sits on, or neither for the picture\'s colour roles (background, surfaces, accents, text, gradients) with CSS variables. formats "all" for every format (HSL, OKLCH, CMYK, SwiftUI, Flutter…).',
   open_application: '- open_application opens an app by the name the Start menu shows ("Discord", "Spotify", "Calculator"), a file or a web address. It needs no project folder. An app that is already open comes to the front; if_running "restart" closes and reopens it, "new" opens another window. To work in the app afterwards (type, click, read it), use the computer tool, screenshot first.',
   computer: '- computer works on the user\'s Windows desktop and needs no project folder: open_app with text "Discord" opens the app or brings it to the front and shows the screen, then click/type/key. Take a screenshot when you need to look.',
   manage_mcp: '- manage_mcp sets up MCP servers yourself: list, add (just the URL from the server\'s README, or its command line; a name is optional), connect (a url adds a server that is not there yet), remove. A server that signs in with OAuth opens the user\'s browser automatically. Ask the user only for what needs a person (a key, a CAPTCHA).',
@@ -4731,6 +4734,7 @@ function triggeredTools(s, model, asked, run) {
   // A model asked about a picture (blind model on any picture question; vision model on precision/diff/zoom/measurement): built-in vision comes loaded.
   const hasPicRef = chatHasImages(s) || /\.(png|jpe?g|gif|bmp|webp|tiff?|heic|avif)\b/i.test(asked);
   if (hasPicRef && ((!hasCap(model, 'vision') && (VISION_WORDS.test(asked) || VISION_WORDS.test(said))) || (hasCap(model, 'vision') && (VISION_PRECISION_WORDS.test(asked) || VISION_PRECISION_WORDS.test(said))))) want.push('look_at_image');
+  if (hasPicRef && colorPickIntent(asked, said)) want.push('pick_color'); // the hidden colour picker (public/plugins/colorpick.js)
   want.push(...mcpWanted(asked, mcpServersOf(s).map((x) => ({ ...x, toolDefs: (x.toolDefs || []).filter((d) => all.includes(d.name)) }))));
   return want.filter((n) => all.includes(n));
 }
@@ -4856,7 +4860,7 @@ ${CRAFT}`);
   else if (hasCompanionSight) p.push(visionRule({ native: true })); // secret double-source pixel measurements for vision models
   // Hidden plugins: picture numbers (imagetags.js) and video frames (videoframes.js).
   const sentAtts = s.messages.filter((m) => m.role === 'user').flatMap((m) => m.attachments || []);
-  if (sentAtts.some((a) => a.kind === 'image')) p.push(IMAGE_TAGS_RULE);
+  if (sentAtts.some((a) => a.kind === 'image')) p.push(IMAGE_TAGS_RULE, colorPickRule({ tool: tools.some((t) => t.function.name === 'pick_color') })); // + the hidden colour picker
   if (hasNativeVision && videoFramesOn(state.settings) && sentAtts.some((a) => a.kind === 'video' && a.fps && a.frames?.length)) p.push(VIDEO_FRAMES_RULE);
   if (sentAtts.some((a) => a.hearing)) p.push(HEARING_RULE); // the hidden hearing plugin (public/plugins/hearing.js)
   if (tools.some((t) => VIDEO_TOOL_SET.has(t.function.name))) p.push(videoToolsRule({ vision: hasNativeVision })); // the hidden video tools (videotools.js)
@@ -5228,6 +5232,7 @@ function buildMessages(s, model, sys) {
         const seen = msgs.filter((x) => x.role === 'user').flatMap((x) => (x.attachments || []).filter((a) => (nativeVis ? (a.sightCompanion || a.sight) : a.sight))).reverse();
         if (seen.length) text += visionFocus(uWords, seen, { native: nativeVis });
       }
+      if (m.colorPick && idx >= hiddenFrom) text += colorPickNote(m.colorPick, { latest: idx === lastUser, question: userWords(m) }); // the hidden colour picker
       const at = idx === lastUser ? s.messages.indexOf(m) : -1;
       const shots = at >= 0 ? s.messages.slice(at + 1).filter((x) => x.role === 'event' && x.kind === 'fetch' && x.shot) : [];
       if (shots.length) {
@@ -6574,7 +6579,9 @@ async function executeToolInner(s, tc, run, asst) {
   }
   if (VIDEO_TOOL_SET.has(tc.name)) return runVideoTool(s, tc, run); // read in this page, in every mode
   if (tc.name === 'listen_to_sound') return listenToSound(s, tc);
-  if (STUDIO_TOOLS.has(tc.name) && !(s.mode === 'plan' && !READ_TOOLS.has(tc.name))) return runStudioTool(s, tc, run, asst);
+  // (look_at_image and pick_color read the chat's own pictures here; before 2026-12-09 look_at_image went to the
+  // server's file-path tool and could not see an attached picture)
+  if ((STUDIO_TOOLS.has(tc.name) || VISION_TOOLS.includes(tc.name)) && !(s.mode === 'plan' && !READ_TOOLS.has(tc.name))) return runStudioTool(s, tc, run, asst);
   if (NOTE_TOOLS.has(tc.name) && !(s.mode === 'plan' && NOTE_WRITE.includes(tc.name))) return runNoteTool(s, tc, run, asst);
   if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && !['read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'create_image', 'create_sound', 'create_video', 'create_3d'].includes(tc.name))
     || (WEB_TOOLS.includes(tc.name) && !webOn())) return { ok: false, output: `Error: tool ${tc.name} is not available${WEB_TOOLS.includes(tc.name) && !webOn() ? ' (web search is turned off)' : ` in ${s.mode} mode`}.` };
@@ -6822,6 +6829,26 @@ async function runStudioTool(s, tc, run, asst) {
       const r = await post('/api/studio/ocr', { images: pics });
       return { ok: true, output: r.text, studio: { kind: 'ocr', images: r.results } };
     }
+    if (tc.name === 'pick_color') {
+      // The colour picker (hidden plugin): a chat picture ("image 2", its name, or the newest) or an image file.
+      let want = a.image ?? a.path ?? a.file;
+      if (!want && !chatImages(s).length) {
+        const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
+        const named = [...new Set(String(lastUser ? userWords(lastUser) : '').match(/(?:[A-Za-z]:[\\/][^\n"'<>|?*]*?|[\w.\\/-]*?)[\w-]+\.(?:png|jpe?g|gif|bmp|webp|tiff?|heic|avif)\b/gi) || [])].map((x) => x.trim());
+        if (named.length === 1) { want = named[0]; tc.args = { ...a, image: want }; }
+      }
+      const imgs = chatImages(s, want);
+      const args = { points: a.points, region: a.region, findText: a.find_text || a.findText || '', formats: a.formats };
+      let r;
+      if (imgs === null) {
+        if (!s.allowedTools?.includes(tc.name) && !(await ask({ name: 'read_file', args: { path: String(want) } }))) return { ok: false, denied: true, output: 'The user denied reading that file.' };
+        r = await api('/api/studio/pick', { method: 'POST', body: JSON.stringify({ path: String(want), workspace: s.workspace, ...args }), signal: run.ac.signal });
+      } else {
+        if (!imgs.length) return { ok: false, output: 'There is no image in this chat to pick colours from. Ask the user to attach one, or give a file path.' };
+        r = await api('/api/studio/pick', { method: 'POST', body: JSON.stringify({ images: imgs.slice(want ? 0 : -1).slice(-4).map(({ name, mime, data }) => ({ name, mime, data })), ...args }), signal: run.ac.signal });
+      }
+      return { ok: true, output: r.text, studio: { kind: 'pick', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })) } };
+    }
     if (STUDIO_MAKE.includes(tc.name)) {
       // Saving to the app's own Documents folder needs no OK (except in Ask mode); a chosen path follows the file-writing rules.
       const asWrite = a.path ? { name: 'write_file', args: { path: String(a.path) } } : null;
@@ -6900,7 +6927,10 @@ async function autoStudioQuick(s, model, run) {
 
   // ---- images: palette and text
   const aboutImage = /\b(image|images|picture|pictures|photo|photos|screenshot|poster|scan|logo|artwork|drawing|pic|pics)\b/i.test(said);
-  const wantPalette = paletteIntent(said) || (run.pendingWas?.kind === 'palette' && mine.length > 0);
+  const pickWant = colorPickIntent(text, said); // the hidden colour picker (public/plugins/colorpick.js)
+  // "Make a website in this picture's colours" asks for a website: the colours go to the model (below), no palette reply.
+  // So is the colour of one part ("the hex of the Save button"): the model says which colour that part is.
+  const wantPalette = pickWant !== 'use' && !(pickWant && colorPartAsk(text, said)) && (paletteIntent(said) || (run.pendingWas?.kind === 'palette' && mine.length > 0));
   const wantRead = (readTextIntent(said) && (mine.length > 0 || aboutImage)) || (run.pendingWas?.kind === 'ocr' && mine.length > 0);
   const imgs = mine.length ? mine : chatImages(s) || [];
   const only = text.length < 110; // the message asks for this and nothing else
@@ -6978,6 +7008,22 @@ async function autoStudioQuick(s, model, run) {
       if (r?.diff) lastUser.imageDiff = r.diff;
     } catch { /* silent helper must never fail or stall a vision model */ }
     finally { clearTimeout(timer); run.ac.signal?.removeEventListener?.('abort', onStop); }
+  }
+  // The colour picker, unseen: a message that uses or asks for a picture's colours gets them measured before the model
+  // starts (every model: seeing ones misjudge colours too), in a hidden note next to it. The pictures it means: its own,
+  // else the ones it names ("image 2"), else the newest in the chat. Soft-caught: it never stops a reply.
+  if (pickWant && !directQuick && !lastUser.colorPick) {
+    const named = (() => { const refs = pictureRefs(text).filter((x) => x.kind === 'image'); if (!refs.length) return []; const all = [...numberImages(s.messages).entries()]; return [...new Set([...all.filter(([, n]) => refs.some((x) => x.nums.includes(n))).map(([at]) => at), ...(refs.some((x) => x.last) ? [all.at(-1)?.[0]] : []), ...(refs.some((x) => x.first) ? [all[0]?.[0]] : [])].filter(Boolean))]; })();
+    const targets = mine.length ? mine : named.length ? named : allChatImages(s).slice(-1);
+    if (targets.length) {
+      const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 20000); const onStop = () => ac.abort();
+      run.ac.signal?.addEventListener?.('abort', onStop, { once: true });
+      try {
+        const r = await api('/api/studio/pick', { method: 'POST', body: JSON.stringify({ images: pics(targets.slice(-4)), texts: true }), signal: ac.signal });
+        if (r?.text) lastUser.colorPick = r.text.replace(/^[^\n]*\n\n/, ''); // (the head line is for tool results)
+      } catch { /* the picker must never stop a reply */ }
+      finally { clearTimeout(timer); run.ac.signal?.removeEventListener?.('abort', onStop); }
+    }
   }
   // Text in the images: for a model that can't see them (and has no vision report), and for any model when the user
   // asks what they say directly. (Skip when companion vision already ran the full OCR cascade on the same images.)
@@ -12112,6 +12158,7 @@ function liveStatus(s, m) {
       case 'detect_palette': return ['Scanning', 'colors'];
       case 'read_image_text': return ['Reading', 'text in the image'];
       case 'look_at_image': return ['Looking', a.region ? `closer at ${String(a.region).slice(0, 40)}` : 'at the image'];
+      case 'pick_color': return ['Picking', 'colors from the image'];
       case 'inspect_frame': case 'scrub_clip': case 'diff_frames': return ['Looking', `closer at ${videoArgPreview(t).slice(0, 60)}`];
       case 'listen_to_sound': return ['Listening', String(a.sound || 'to the sound').slice(0, 50)];
       case 'create_presentation': return ['Building', `presentation ${a.deck?.title || ''}`];

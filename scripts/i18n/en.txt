@@ -3217,3 +3217,13 @@
 3274	Carrying on with what those chats found
 3275	Go on by itself when the chats it started finish
 3276	When every chat the AI started has finished and nothing of yours waits, its chat carries on once with their answers. It starts no new chats then.
+3277	Color picker
+3278	Background
+3279	Surface
+3280	Accent
+3281	Accent 2
+3282	Accent 3
+3283	Text on accent
+3284	Picking
+3285	colors from the image
+3286	pick colors from an image file

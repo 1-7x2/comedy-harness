@@ -117,9 +117,12 @@ test('the whole look at a synthetic screenshot: background, shapes, subject, map
   const button = r.areas.find((a) => a.text.includes('Save changes'));
   assert.ok(button && /rectangle|bar/.test(button.shape));
   const text = reportText(r);
-  assert.match(text, /Colour map \(40 × \d+ cells/);
-  assert.match(text, /\|B{40}\|/); // the bar across the top, in the colour map
-  assert.match(text, /ASCII picture/);
+  assert.match(text, /Colour picture \(64 × \d+ letters/);
+  assert.match(text, /\|R{64}\|/); // the red bar across the top, in the colour picture
+  assert.match(text, /\|D+Y+D+\|/); // the yellow circle on the dark background
+  assert.match(text, /in this picture: D black #1F1F1F, R red #ED2553, Y yellow #FFD700/);
+  assert.ok(!/ASCII picture/.test(text), 'the brightness picture comes only with show "ascii"');
+  assert.match(reportText(analyze({ name: 'ui.png', ok: true, img, origW: img.w, origH: img.h, format: 'png' }, { show: 'ascii' })), /ASCII picture/);
   assert.match(text, /"Save changes" at x 310–390, y 206–220\n/); // no letters drawn in this box: no text colour claimed
   assert.ok(!/horizontal line or bar/.test(text), 'a blended edge turned into a bar');
 });
