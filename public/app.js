@@ -1,5 +1,6 @@
 // Comedy Harness — browser app.
 import { PROVIDERS, PROVIDER_MAP } from '/providers.js';
+import { turnLog, turnReads, turnReportFacts, turnNotesHint, turnRecallLatest, turnRecall, turnEvidence, searchedThisTurn, turnSearchEmpty, turnSearchResults, turnLinkPages } from '/ui/turnlog.js'; // what this turn did, read from the chat
 import { RUNNER, runtimeBegin, runtimeBeat, runtimeEnd, runtimeStop, runtimeDetach, runtimeStatus, runtimeAdoptable, runtimeAdopt, inboxAdd, inboxTake, durableHeaders, runIdFor, replayStream, rememberChat, reloadedChat } from '/ui/turnhost.js';
 import { openLocalEnginesModal, openProviderSignInModal, openPricesModal, openProviderCheckModal } from '/modelsources.js';
 import { CHECK_TOOL, checkMessages, judgeCheck } from '/providercheck.js';
@@ -21,15 +22,15 @@ import { buildRequest as asksToBuild, projectNameFrom, cleanModelName, fallbackN
 import { userRules, plainFacts, logEntry, replyGist, loggable } from '/projectnotes.js';
 import { NOTE_TOOLS, NOTE_READ, NOTE_WRITE, NOTE_TOOL_DEFS, NOTE_GUIDE, noteIntent, noteTopic, messagePath, notePrompt, appendPrompt, noteReply, NOTE_WORKING, NOTE_ERRORS, NOTE_ASK, EXISTS_CHOICES, existsChoice, asksForNote, vaultLabels } from '/notes.js';
 import { solveAll } from '/calc.js';
-import { fixNames, RECALL_HINT, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, needsFacts, factQuery, FACTS_RULE, NO_RESULTS_RULE, unsupportedNames, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } from '/textrules.js';
-import { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
+import { fixNames, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, needsFacts, FACTS_RULE, NO_RESULTS_RULE, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, UI_REQUEST_RE } from '/textrules.js';
+import { repairToolCall, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
 import { openModelView, keepModelViews } from '/modelview.js';
 import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN } from '/integrity.js';
-import { taskGoal, crumb, doneSoFar, anchorNote, failed as resultFailed, stallReason, NUDGE, renamesIn, unfinishedNote, cleanEcho, ECHO_RE, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN, UI_FILE, LOOK_TOOLS } from '/steer.js';
+import { taskGoal, crumb, doneSoFar, anchorNote, failed as resultFailed, stallReason, NUDGE, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN, LOOK_TOOLS } from '/steer.js';
 import { outputLine, mapScratch, scratchDirOf, scratchRule } from '/scratchpad.js';
 import { NOTES_RULE, NOTES_RULE_LEAN, READ_NOTES_DESCRIPTION, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } from '/chatnotes.js';
 import { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } from '/mediaratio.js';
-import { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, weakModel, brainRule, exactFacts, bugSweepNote } from '/plugins/index.js';
+import { hiddenRules, readMessage, redoNote, weakModel, brainRule } from '/plugins/index.js';
 import { VISION_TEXT, visionRule, VISION_WORDS, VISION_PRECISION_WORDS, VISION_ASK, visionOn, visionAttachmentText, visionDiffText, shotVisionText, noVisionText, visionFocus } from '/plugins/vision.js';
 import { videoFramesOn, frameTimes, sameFrame, FRAME_SIDE, FRAME_QUALITY, SIG_W, SIG_H, OLD_VIDEO_FRAMES, sheetBudget, sheetPlan, SHEET_SIDE, SHEET_GAP, SHEET_LABEL, tileLabel, tileTime, frameTag, numberedFrames, framesForModel, VIDEO_FRAMES_RULE } from '/plugins/videoframes.js';
 import { numberImages, pictureRefs, pictureRefsNote, imagesListNote, IMAGE_TAGS_RULE } from '/plugins/imagetags.js';
@@ -38,7 +39,7 @@ import { VIDEO_TOOLS, VIDEO_TOOL_DEFS, chatVideos, findVideo, momentOf, zoomPlan
 import { HEARING_RULE, LISTEN_TOOL_DEF, SOUND_QUESTION, findSound, listenWindow, listenHeading, compareText, soundSheet } from '/plugins/hearing.js';
 import { hearFile, hearPcm, hearPair, keptSound, keepSound } from '/hearing/page.js';
 import { intentText, intentLang } from '/plugins/intents.js';
-import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, hasReport, reportFacts, reportText, missingFromReport, missingCopies, COPY_RULE } from '/report.js';
+import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, COPY_RULE } from '/report.js';
 import { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine, mcpLinkNote } from '/lookup.js';
 import { compactTools, schemaProfile } from '/schema.js';
 import { nextRun as nextRunAt, cronProblem } from '/schedule.js';
@@ -56,16 +57,16 @@ import { renderGit, openGitHubModal, openGhSetupModal } from '/gitpane.js';
 import { openEnvironmentsModal, openDoctorModal } from '/envpane.js';
 import { NEEDS_INTERNET, WORKS_OFFLINE } from '/offline.js';
 import { mountDownloads } from '/downloads.js';
-import { createNetRetry, waitForNet, resumeMessages, joinResumed } from '/netretry.js';
+import { waitForNet } from '/netretry.js';
 // One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
-import { prepareTurn, findLinks, LINK_RE, MAX_AUTO_LINKS, pagesText, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } from '/turnloop.js';
-import { turnCalls as logCalls, changedFiles, appRequest as sharedAppRequest, shipRequest, buildsInOtherWords, reviewVerdict, withReport, guardedRun, normPath, WRITE_TOOLS, pageAt, runTurnLoop, BUSY_BUDGET_MS, factRedoNote } from '/turnloop.js';
+import { prepareTurn, findLinks, LINK_RE, MAX_AUTO_LINKS, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } from '/turnloop.js';
+import { appRequest as sharedAppRequest, shipRequest, buildsInOtherWords, reviewVerdict, withReport, guardedRun, pageAt, runTurnLoop, BUSY_BUDGET_MS, factRedoNote } from '/turnloop.js';
 import { steerNote, hasSteer, parseDelivery } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
 import { testCounts, prCheckCounts } from '/checks.js';
 import { START_SESSION_DESCRIPTION, START_SESSION_PARAMS, MAX_FORKS, othersNote, startBrief, startedText, HERE_TEXT, DISMISSED_TEXT, NO_CHAINS_TEXT, wakeDecision, wakeNote } from '/forks.js';
-import { DATA_RULE, DATA_RULE_LEAN, checksResult, injectionSigns, dataNote, BROWSER_TOOLS, isBrowserAct, refLabel, browserActRisk, NEVER_TEXT, ASK_NOTE, isFileFetch, DOWNLOAD_FOLDER_RULE } from '/safety.js';
-import { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askSpecs, askAnswerText, askAnswersText, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, chapterSummary, CHAPTER_DONE, HAND_OFF_DESCRIPTION, HAND_OFF_PARAMS, handOffBrief, HANDED_TEXT, KEPT_TEXT, STEER_HANDOFF_HINT, PROOF_RULE, findFileRefs, parseFileRef, resolveRef } from '/turnend.js';
+import { DATA_RULE, DATA_RULE_LEAN, BROWSER_TOOLS, isBrowserAct, refLabel, browserActRisk, NEVER_TEXT, ASK_NOTE, isFileFetch, DOWNLOAD_FOLDER_RULE } from '/safety.js';
+import { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askSpecs, askAnswerText, askAnswersText, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, chapterSummary, CHAPTER_DONE, HAND_OFF_DESCRIPTION, HAND_OFF_PARAMS, handOffBrief, HANDED_TEXT, KEPT_TEXT, STEER_HANDOFF_HINT, PROOF_RULE, findFileRefs, parseFileRef, resolveRef } from '/turnend.js';
 import { MAX_QUOTES, cleanQuote, quoteLabel, quotesNote, queueRowsHtml } from '/messagebox.js';
 import { railSpot } from '/railspot.js';
 import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText, viewedNote } from '/lookback.js';
@@ -4769,35 +4770,8 @@ async function projectNotesHint(s, text, run) {
   s.messages.push(ev);
   if (state.current?.id === s.id) appendMessageEl(s, ev);
 }
-function turnNotesHint(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  return s.messages.slice(lastUser + 1).filter((m) => m.role === 'event' && m.kind === 'notes' && m.ok).map((m) => m.summary).join('\n');
-}
-// This turn's look-up of the latest chats ("what's my previous conversation?"), or null.
-function turnRecallLatest(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  return s.messages.slice(lastUser + 1).find((m) => m.kind === 'recall' && m.ok && m.latest) || null;
-}
-function turnRecall(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  return s.messages.slice(lastUser + 1).filter((m) => m.kind === 'recall' && m.ok).map((m) => m.summary).join('\n\n');
-}
-// Results of this turn's automatic search, for the system prompt.
-// Everything this turn's searches and opened pages said: what a factual answer has to rest on.
-function turnEvidence(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  return s.messages.slice(lastUser + 1).filter((m) => (m.role === 'tool' && ['web_search', 'web_fetch', 'web_interact'].includes(m.toolName) && m.ok !== false) || (m.role === 'event' && m.ok && ['search', 'fetch'].includes(m.kind)))
-    .map((m) => String(m.role === 'tool' ? m.content : m.summary || '')).join('\n\n');
-}
 const factRedo = new Map(); // session id -> names the first draft made up, while that answer is being redone
 const lookupRedo = new Map(); // session id -> the term a reply did not know, while it is answered again from a search
-// Did this turn already search for the term (a web_search call, or a search the harness made)?
-function searchedThisTurn(s, term) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const t = String(term).toLowerCase();
-  return s.messages.slice(lastUser + 1).some((m) => (m.role === 'event' && m.kind === 'search' && String(m.query || '').toLowerCase().includes(t))
-    || (m.toolCalls || []).some((c) => c.name === 'web_search' && String(c.args?.query || '').toLowerCase().includes(t)));
-}
 // The term with words from the user's sentence first (an acronym finds what they mean); when nothing that comes back
 // mentions the term, the term alone once more (the extra words can throw Wikipedia off). At most two queries.
 async function lookupSearch(gap, signal) {
@@ -4837,17 +4811,6 @@ async function lookupGap(s, run, gap, reply) {
   if (ev.ok) lookupRedo.set(s.id, gap.term);
   return ev.ok;
 }
-// True when this turn's automatic search came back empty: the model is told not to guess.
-function turnSearchEmpty(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const evs = s.messages.slice(lastUser + 1).filter((m) => m.kind === 'search' && !m.pending);
-  return evs.length > 0 && !evs.some((m) => m.ok);
-}
-function turnSearchResults(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  return s.messages.slice(lastUser + 1).filter((m) => m.kind === 'search' && m.ok).map((m) => m.summary).join('\n\n');
-}
-
 // ------------------------------------------------------------------ links in the prompt are opened automatically
 // "https://site.org What is this?" just works: the harness opens each link first (any model, tools or not)
 // and hands the page to the model next to the question. Models with tools can then click and dig deeper.
@@ -4931,12 +4894,6 @@ async function autoOpenLinks(s, run) {
     scheduleUpdate(s, ev);
   }
   return opened;
-}
-// This turn's opened links, attached to the user's latest message for the model.
-function turnLinkPages(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const evs = s.messages.slice(lastUser + 1).filter((m) => m.role === 'event' && m.kind === 'fetch' && !m.pending);
-  return pagesText(evs.map((m) => ({ url: m.url, ok: m.ok, text: m.summary })));
 }
 const clipText = (t, n) => (t.length > n ? `${t.slice(0, n)}\n… [page cut short]` : t);
 
@@ -11935,48 +11892,11 @@ async function openAutomations(edit) {
 
 // ------------------------------------------------------------------ teamwork: helper agents
 // ---- teamwork review (see runTurn)
-// ---- the turn's tool calls in the shape every surface shares (public/turnloop.js): the calls since the user's
-// latest message with their results; a call with no result yet (a helper still working) comes as pending, with its
-// helpers' calls.
-function turnLog(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const turn = s.messages.slice(lastUser + 1);
-  const res = new Map(turn.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, m]));
-  const log = [];
-  for (const m of turn) {
-    for (const t of m.toolCalls || []) {
-      const r = res.get(t.id);
-      log.push(r
-        ? { id: t.id, name: t.name, args: t.args || {}, content: r.content, ok: r.ok, harness: !!t.harness, ...(r.media?.length ? { media: r.media.map((x) => x.path) } : {}), sub: t.subCalls, isolated: !!t.isolated }
-        : { id: t.id, name: t.name, args: t.args || {}, content: '', pending: true, harness: !!t.harness, sub: t.subCalls, isolated: !!t.isolated });
-    }
-  }
-  return log;
-}
-// Files the agent (or its helpers) created or changed since the user's latest message.
-const changedThisTurn = (s) => changedFiles(turnLog(s));
 const lastAsk = (s) => userWords([...s.messages].reverse().find((m) => m.role === 'user'));
 // The turn's context for the shared checks (public/turnloop.js).
 const turnCtx = (s, model, tools, run = {}) => ({ mode: s.mode, helper: !!s.subagent, automation: !!s.automation, folder: !isNoProject(s), canTools: hasCap(model, 'tools'), tools: tools.map((t) => t.function.name), weak: weakFor(s, model), light: !!run.light, quiet: !!run.joke?.quiet, final: !!run.final, asked: lastAsk(s) });
 const workCheckFor = (s, run) => (files, renames) => api('/api/work/check', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, files, renames }), signal: run.ac.signal });
 
-// ---- the report at the end of a job (public/report.js)
-// What this turn's calls did, with each edit's diff for its +/− counts; files written by helpers count too.
-function turnReportFacts(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const turn = s.messages.slice(lastUser + 1);
-  const res = new Map(turn.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, m]));
-  const calls = [];
-  for (const m of turn) {
-    for (const t of m.toolCalls || []) {
-      if (t.harness || !res.has(t.id)) continue;
-      const r = res.get(t.id);
-      calls.push({ name: t.name, args: t.args || {}, content: r.content, ok: r.ok, diff: r.diff });
-      for (const c of t.subCalls || []) if (WRITE_TOOLS.includes(c.name) && c.done && c.ok !== false && c.preview) calls.push({ name: 'helper_write', args: { path: String(c.preview).trim() }, content: '', ok: true });
-    }
-  }
-  return reportFacts(calls);
-}
 // ---- a project made where no folder was given (No project): its own folder in Comedy Harness's Projects folder,
 // named with the name the user gave, or the one the model thinks fits (public/projects.js). Before the model starts,
 // so every model, small local ones too, works in a real folder; the job ends with the project's path (a link).
@@ -12032,8 +11952,6 @@ async function loadProjectBrief(s, model) {
     if (r.project) s.vaultProject = { rel: r.project.rel, ws: ws ? normWs(ws) : '' };
   } catch { /* no brief this turn */ }
 }
-// The files this turn looked at (for a job that only read and answered).
-const turnReads = (s) => [...new Set(turnCalls(s).filter((c) => ['read_file', 'list_dir'].includes(c.name) && c.ok !== false).map((c) => String(c.args.path || '').trim()).filter((p) => p && p !== '.'))].slice(0, 12);
 async function autoProjectLog(s, model, run) {
   if (s.subagent || isNoProject(s) || !s.workspace || !vaultOn()) return;
   const at = s.messages.map((m) => m.role).lastIndexOf('user');
@@ -12113,8 +12031,6 @@ function proofHtml(m) {
   const p = m.proof; if (!p?.shot) return '';
   return `<figure class="proof-card"><figcaption>${ic('eye', 'inl')}<span>${esc(T('What it looks like now'))}</span>${p.where ? `<span class="pf-where notranslate">${esc(p.where)}</span>` : ''}</figcaption><img class="tool-shot" src="${esc(p.shot)}" alt="${esc(T('What it looks like now'))}"></figure>`;
 }
-// This turn's tool calls with their results (the harness's own nudges left out).
-const turnCalls = (s) => logCalls(turnLog(s));
 // A page in the chat's folder at its preview address (Comedy Harness serves the folder: public/preview.js), or ''.
 const pageAddress = (s, file) => pageAt(previewOf(s), s.workspace, file);
 

@@ -245,6 +245,8 @@ test('hooks: the app and the CLI fire the same events, every event is fired some
   assert.deepEqual([...appEvents].sort(), [...cliEvents].sort(), 'the app and the CLI fire the same hook events');
   const missing = HOOK_EVENTS.filter((e) => !appEvents.has(e) && !serverEvents.has(e));
   assert.deepEqual(missing, [], 'every hook event is fired by the loops or by the server');
-  assert.match(srv, /'\/api\/hooks\/run'[\s\S]{0,400}runtimeRunner\.fireHook/, "the app's hooks run through the session runner");
+  const turnRoutes = fs.readFileSync(path.join(ROOT, 'lib', 'routes', 'turn.js'), 'utf8');
+  assert.match(turnRoutes, /p === '\/api\/hooks\/run'[\s\S]{0,400}runtimeRunner\.fireHook/, "the app's hooks run through the session runner (lib/routes/turn.js)");
+  assert.match(srv, /createTurnRoutes\(\{[^}]*runtimeRunner/, 'server.js gives the turn routes its session runner');
   assert.match(cli, /const cliHooks = async[\s\S]{0,400}srv\.runtimeRunner\.fireHook/, "the CLI's hooks run through the session runner");
 });

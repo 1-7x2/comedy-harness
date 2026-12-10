@@ -27,6 +27,7 @@ import { createToolRuns, isRunId } from './lib/runtime/toolruns.js';
 import { createSessionRunner } from './lib/runtime/session-runner.js';
 import { createRuntimeRoutes } from './lib/routes/runtime.js';
 import { createModelRoutes } from './lib/routes/models.js';
+import { createTurnRoutes } from './lib/routes/turn.js';
 import { createPhoneBridge } from './lib/phone.js';
 import { createPhoneRoutes } from './lib/routes/phone.js';
 import { createSqliteChatIndex } from './lib/chatindex.js';
@@ -3073,6 +3074,7 @@ async function syncPhone() {
   else await phoneBridge.stop();
 }
 let handlePhoneRoutes = null; // lib/routes/phone.js
+let handleTurnRoutes = null; // lib/routes/turn.js
 const memoryDream = createMemoryConsolidator({
   store: memoryStore,
   getSettings: () => settings,
@@ -5174,6 +5176,8 @@ async function handleApi(req, res, url) {
   if (await handlePhoneRoutes(req, res, url) !== false) return; // Approve from your phone (lib/routes/phone.js)
   handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, PROVIDER_MAP, catalogStore, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
   if (await handleModelRoutes(req, res, url) !== false) return; // the model proxies, catalog, sign-in and local engines (lib/routes/models.js)
+  handleTurnRoutes ||= createTurnRoutes({ send, readBody, ID_RE, resolveIn, detectApp, shipState, workCheck, snapshotTurn, runtimeRunner, recallFromIndex, webSearch });
+  if (await handleTurnRoutes(req, res, url) !== false) return; // what a turn's steps ask for: checks, ship state, snapshots, hooks, recall, search (lib/routes/turn.js)
 
   if (p === '/api/info' && m === 'GET') {
     return send(res, 200, {
@@ -6096,11 +6100,7 @@ async function handleApi(req, res, url) {
     return send(res, 200, await waitForChanges(ws, { since, timeoutMs: wait, signal: ac.signal }));
   }
   // ---- Workspace snapshots (see snapshotTurn): turn marks, a turn's net changes (the Deliverables card), one hunk back.
-  if (p === '/api/snapshots/turn' && m === 'POST') {
-    const { sessionId, ws, turn, phase } = await readBody(req);
-    if (!ID_RE.test(String(sessionId || ''))) return send(res, 400, { error: 'bad id' });
-    return send(res, 200, await snapshotTurn(String(sessionId), String(ws || ''), String(turn || ''), phase === 'end' ? 'end' : 'start'));
-  }
+
   if (p === '/api/snapshots/net' && m === 'GET') {
     const sessionId = url.searchParams.get('sessionId') || '';
     if (!ID_RE.test(sessionId)) return send(res, 400, { error: 'bad id' });
@@ -6183,15 +6183,7 @@ async function handleApi(req, res, url) {
       return send(res, 200, { path: target, parent: path.dirname(target) === target ? null : path.dirname(target), dirs });
     } catch (e) { return send(res, 400, { error: e.message, path: target }); }
   }
-  if (p === '/api/fs/ship' && m === 'POST') {
-    // Is the app the agent just built ready to ship (update.bat and an installer)? And what kind of app is it?
-    const { workspace, folder } = await readBody(req);
-    const dir = resolveIn(workspace, folder || '.');
-    try {
-      const { pkg, ...app } = await detectApp(dir);
-      return send(res, 200, { dir, platform: process.platform, ...(await shipState(dir)), app: { ...app, name: pkg?.productName || pkg?.name || '' } });
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
+
   if (p === '/api/fs/tree' && m === 'POST') {
     // "Add folder" in the + menu: what is in the folder, three levels deep, with generated folders and big files
     // marked rather than listed (lib/scan.js), so a big project does not flood the message.
@@ -6252,11 +6244,7 @@ async function handleApi(req, res, url) {
     return send(res, 200, { others: b.workspace ? await running.list({ workspace: String(b.workspace), exclude: String(b.id || '') }) : [] });
   }
   if (p === '/api/running' && m === 'GET') return send(res, 200, { running: await running.list({ workspace: url.searchParams.has('workspace') ? url.searchParams.get('workspace') : null }) });
-  if (p === '/api/work/check' && m === 'POST') {
-    const { workspace, files = [], renames = [] } = await readBody(req);
-    if (!workspace) return send(res, 200, { verify: null, leftovers: [] }); // No project: no project to check
-    try { return send(res, 200, workCheck(workspace, Array.isArray(files) ? files.map(String) : [], Array.isArray(renames) ? renames : [])); } catch (e) { return send(res, 200, { verify: null, leftovers: [], error: e.message }); }
-  }
+
   if (p === '/api/fs/instructions' && m === 'POST') {
     // Project instructions + Customizations rules read automatically each turn.
     const { workspace } = await readBody(req);
@@ -6490,12 +6478,7 @@ async function handleApi(req, res, url) {
     return send(res, 200, { hooks: all });
   }
   // Hooks for one event (the app calls this only for events that have hooks): { decision, reason, context, errors }.
-  if (p === '/api/hooks/run' && m === 'POST') {
-    const { event, workspace, sessionId, payload, skills } = await readBody(req);
-    // (through the session runner, like every surface's hooks: recorded with the turn, announced as hook.fired)
-    try { return send(res, 200, await runtimeRunner.fireHook({ event: String(event || ''), workspace: workspace || '', sessionId: sessionId || '', payload, skills, source: 'app' })); }
-    catch (e) { return send(res, 200, { decision: '', reason: '', context: [], ran: 0, errors: [e.message] }); }
-  }
+
   // The files a message names that are in the working folder (the app adds the note to the message).
   if (p === '/api/fs/named' && m === 'POST') {
     const { workspace, text } = await readBody(req);
@@ -6744,10 +6727,7 @@ async function handleApi(req, res, url) {
       return send(res, 200, { text: buf.toString('utf8') });
     } catch (e) { return send(res, 400, { error: e.message }); }
   }
-  if (p === '/api/recall' && m === 'POST') { // earlier conversations the user is referring to
-    const { query, exclude, workspace } = await readBody(req);
-    return send(res, 200, { results: await recallFromIndex(String(query || '').slice(0, 500), exclude, String(workspace || '')) });
-  }
+
   // Chat notes: context.md in the chat's scratchpad (lib/workfolders.js), what the chat is about, kept across
   // compaction. The page reads and writes them; the AI reads the other chats' notes when the user refers to earlier work.
   if (p === '/api/chat-notes' && m === 'GET') {
@@ -6768,10 +6748,7 @@ async function handleApi(req, res, url) {
     const { query, workspace, exclude, max } = await readBody(req);
     return send(res, 200, { results: await findChatNotes({ query: String(query || '').slice(0, 500), workspace: String(workspace || ''), exclude: String(exclude || ''), max }) });
   }
-  if (p === '/api/search' && m === 'POST') {
-    const { query } = await readBody(req);
-    return send(res, 200, await webSearch(query));
-  }
+
   if (p === '/api/fs/pick' && m === 'POST') {
     const { start, purpose } = await readBody(req);
     try { return send(res, 200, await pickFolder(start, purpose)); } catch (e) { return send(res, 500, { error: e.message }); }
