@@ -26,7 +26,7 @@ import { fixNames, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTIO
 import { repairToolCall, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
 import { openModelView, keepModelViews } from '/modelview.js';
 import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN } from '/integrity.js';
-import { taskGoal, crumb, doneSoFar, anchorNote, failed as resultFailed, stallReason, NUDGE, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN, LOOK_TOOLS } from '/steer.js';
+import { taskGoal, crumb, doneSoFar, anchorNote, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN, LOOK_TOOLS } from '/steer.js';
 import { outputLine, mapScratch, scratchDirOf, scratchRule } from '/scratchpad.js';
 import { NOTES_RULE, NOTES_RULE_LEAN, READ_NOTES_DESCRIPTION, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } from '/chatnotes.js';
 import { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } from '/mediaratio.js';
@@ -40,7 +40,7 @@ import { HEARING_RULE, LISTEN_TOOL_DEF, SOUND_QUESTION, findSound, listenWindow,
 import { hearFile, hearPcm, hearPair, keptSound, keepSound } from '/hearing/page.js';
 import { intentText, intentLang } from '/plugins/intents.js';
 import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, COPY_RULE } from '/report.js';
-import { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine, mcpLinkNote } from '/lookup.js';
+import { LOOKUP_RULE, LOOKUP_RULE_LEAN, resultsMention, lookupNote, MCP_WORDS, mcpNote, mcpLine, mcpLinkNote } from '/lookup.js';
 import { compactTools, schemaProfile } from '/schema.js';
 import { nextRun as nextRunAt, cronProblem } from '/schedule.js';
 import { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, audioMime, VIDEO_EXT, videoMime, videoFrameTimestamps, fitFrameSize, buildAttachmentParts } from '/wire.js';
@@ -71,7 +71,7 @@ import { MAX_QUOTES, cleanQuote, quoteLabel, quotesNote, queueRowsHtml } from '/
 import { railSpot } from '/railspot.js';
 import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText, viewedNote } from '/lookback.js';
 import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
-import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
+import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
 // turn:end. Plugins can listen through window.comedyHooks.
 const hooks = createHooks();
@@ -6174,16 +6174,13 @@ async function runTurn(s, opts = {}) {
         ? streamOllama(s, reply, model, messages, tools, run.ac.signal, replay)
         : streamCloud(s, reply, model, messages, tools, run.ac.signal, replay)),
       isLocal: () => model.provider === 'ollama' || !!PROVIDER_MAP[model.provider]?.local,
-      notice: (kind, i) => {
-        if (kind === 'net') toast(T(i.said ? 'The connection dropped mid-reply: going on from where it stopped in {0} s.' : 'The connection dropped: trying again in {0} s.', Math.round(i.ms / 1000)));
-        else if (kind === 'busy') toast(T('{0} is busy or rate-limited: trying again in {1} s.', model.name, Math.round(i.ms / 1000)));
-      },
-      waitNet: (ms) => waitForNet(ms, { signal: run.ac.signal, online: async () => (await api('/api/net?force=1').catch(() => null))?.online === true }),
-      pause: (ms) => new Promise((res, rej) => { const tm = setTimeout(res, ms); run.ac.signal.addEventListener('abort', () => { clearTimeout(tm); rej(Object.assign(new Error('Stopped'), { name: 'AbortError' })); }, { once: true }); }),
+      notice: (kind, i) => stepNotice(model, kind, i),
+      waitNet: (ms) => netWaitFor(run, ms),
+      pause: (ms) => pauseFor(run, ms),
       busyBudget: () => BUSY_BUDGET_MS,
       modelKey: () => `${model.provider}:${model.name}`,
       nextModel: (tried) => {
-        const next = String(state.settings.fallbackModels || '').split(',').map((x) => modelFromRef(x.trim())).find((m) => m && !isVirtualModel(m) && !tried.has(`${m.provider}:${m.name}`));
+        const next = nextFallback(tried);
         if (!next) return null;
         toast(T('{0} failed: going on with {1}.', model.name, next.name), true);
         model = next; if (!run.routed) s.model = { provider: next.provider, name: next.name };
@@ -6481,6 +6478,16 @@ const PARALLEL_SAFE = new Set(['list_dir', 'read_file', 'search_files', 'web_fet
 const parallelSafe = (s, tc) => PARALLEL_SAFE.has(tc.name) && !tc.error && tc.args?._raw === undefined && !needsApproval(s, tc);
 // Loop interception for every agent, main and helpers (guardedRun in public/turnloop.js, the CLI's too).
 const runGuarded = (holder, tc, exec) => guardedRun(holder, tc, exec, { readOnly: READ_TOOLS.has(tc.name) && tc.name !== 'find_tool' });
+// A model step's waits and fallbacks, for the one turn loop's hosts (the chat's turn and its helpers'): the wait for
+// the network to come back (public/netretry.js), a pause that Stop ends, the next fallback model not tried yet this
+// turn (Settings' fallback list), and what the user is told while it waits.
+const netWaitFor = (run, ms) => waitForNet(ms, { signal: run.ac.signal, online: async () => (await api('/api/net?force=1').catch(() => null))?.online === true });
+const pauseFor = (run, ms) => new Promise((res, rej) => { const tm = setTimeout(res, ms); run.ac.signal.addEventListener('abort', () => { clearTimeout(tm); rej(Object.assign(new Error('Stopped'), { name: 'AbortError' })); }, { once: true }); });
+const nextFallback = (tried) => String(state.settings.fallbackModels || '').split(',').map((x) => modelFromRef(x.trim())).find((m) => m && !isVirtualModel(m) && !tried.has(`${m.provider}:${m.name}`)) || null;
+function stepNotice(model, kind, i) {
+  if (kind === 'net') toast(T(i.said ? 'The connection dropped mid-reply: going on from where it stopped in {0} s.' : 'The connection dropped: trying again in {0} s.', Math.round(i.ms / 1000)));
+  else if (kind === 'busy') toast(T('{0} is busy or rate-limited: trying again in {1} s.', model.name, Math.round(i.ms / 1000)));
+}
 // What the user's own words allow this turn, and which files this chat made (lib/guard.js on the server).
 // A helper's task is written by the agent, so it counts the chat's real last message, not the task text.
 // The chat and its turn (the last message you sent) on every model call: the server's spans for it carry them.
@@ -12175,106 +12182,138 @@ ${review ? '' : `${model.provider === 'ollama' ? EDIT_RULE_LEAN : EDIT_RULE}\n${
 ${mcpLine({ servers: mcpSummary(s) })}
 ${def?.body ? `\n\nYour own instructions as the "${def.name}" helper:\n${def.body}` : ''}${tc.team ? `\n\nYou are "${tc.team.name}" on a team working at the same time: ${tc.team.mates.map((m) => `"${m.name}" (${m.task})`).join('; ')}. Message a teammate (or "lead", the agent that sent you) with send_message when your work affects theirs, and use task_board for shared to-dos.` : ''}${helperMems.length ? `\n\nWhat is remembered about the user${def.memory === 'project' ? ' and this project' : ''}:\n${helperMems.map((x) => `- ${x.text}`).join('\n')}` : ''}`; // a helper's task comes from the agent, so local models skip the joke guides and keep their prompt short
   tc.subCalls = [];
-  let last = '';
-  let subOverflowRetries = 0;
   const stepSys = () => (sub.summary ? `${sys}\n\nSummary of earlier steps in this helper task (older messages were compacted):\n${sub.summary}` : sys);
-  try {
-    for (let step = 0; step < (def?.steps || 20) && !run.ac.signal.aborted; step++) {
-      const mail = tc.team ? teamMail(s, tc.team.name) : '';
-      if (mail) sub.messages.push({ id: uid(), role: 'user', content: mail, ts: Date.now(), harness: true });
-      const m = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [], detached: true, model: { provider: model.provider, name: model.name } };
-      const tools = pick(toolsFor(sub, model)); // tools the helper loaded (find_tool, or by calling them) join on the next step
+  const live = () => { if (state.current?.id === s.id) renderAuxPane(); };
+  const asModel = () => ({ provider: model.provider, name: model.name });
+  // A note from the harness (a check, a teammate's message, search results) comes as a call of its own on the
+  // helper's messages, as the chat's agent gets them (harnessNudge): the helper's turn still runs from its task.
+  const note = (text) => {
+    const c = { id: uid(), name: 'list_dir', args: { path: '.' }, harness: true };
+    sub.messages.push({ id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [c], detached: true, model: asModel(), nudge: true },
+      { id: uid(), role: 'tool', toolCallId: c.id, toolName: 'list_dir', content: text, ok: true });
+  };
+  // The steps: the same loop as the chat's own turns, the CLI's and the IDE sessions' (public/turnloop.js), on the
+  // helper's own messages. A helper skips what is the user's: messages sent while it works, the build, ship, sweep
+  // and review checks, Stop hooks and the next-step box. Its calls show on its card and in the side panel's log.
+  const t = { maxSteps: def?.steps || 20, helper: true, mode: 'agent', quiet: false, asked: task, askedPlain: task };
+  let said = ''; let final = null; let finalSaid = false; // its last words, its last reply, and whether that one had words
+  const host = {
+    aborted: () => run.ac.signal.aborted,
+    ctx: (tools) => turnCtx(sub, model, tools, t),
+    stepStart: async () => true,
+    takeSteer: () => [],
+    hasSteer: () => false,
+    deliverSteer: () => {},
+    tools: () => { // tools the helper loaded (find_tool, or by calling them) join on the next step
+      const tools = pick(toolsFor(sub, model));
       const later = pick(laterTools(sub, model));
       tools.later = later;
+      return { tools, later };
+    },
+    stepNotes: async () => {
+      const mail = tc.team ? teamMail(s, tc.team.name) : '';
+      if (mail) note(mail);
       await prepareVideoSheets(sub, model);
-      let messages = buildMessages(sub, model, stepSys());
-      // Rolling compaction inside long-running helper agents (public/context.js).
-      if (await autoCompact(sub, model, run, messages, tools, { logEntry })) messages = buildMessages(sub, model, stepSys());
-      let subStepOverflow = false;
-      for (;;) {
-        try {
-          if (model.provider === 'ollama') await streamOllama(sub, m, model, messages, tools, run.ac.signal);
-          else await streamCloud(sub, m, model, messages, tools, run.ac.signal);
-          break;
-        } catch (e) {
-          if (run.ac.signal.aborted || e.name === 'AbortError') throw e;
-          if (!subStepOverflow && subOverflowRetries < 2 && isContextOverflowError(e)) {
-            const compacted = await autoCompact(sub, model, run, messages, tools, { force: true, logEntry });
-            if (compacted) {
-              subStepOverflow = true; subOverflowRetries++;
-              m.content = ''; m.reasoning = ''; m.toolCalls = []; delete m.stopReason; delete m.usage;
-              messages = buildMessages(sub, model, stepSys());
-              continue;
-            }
-          }
-          throw e;
-        }
-      }
-      if (!subStepOverflow && subOverflowRetries < 2 && !run.ac.signal.aborted && isTruncatedResponse(m.stopReason, m.toolCalls)) {
-        const compacted = await autoCompact(sub, model, run, messages, tools, { force: true, logEntry });
-        if (compacted) { subOverflowRetries++; continue; }
-      }
-      if (m.toolCalls.length) m.toolCalls = m.toolCalls.map((c) => repairToolCall(c, tools.map((t) => t.function), later.map((t) => t.function)));
-      const loadNow = m.toolCalls.map((c) => c.activate).filter(Boolean);
-      if (loadNow.length) activateTools(sub, loadNow);
-      sub.messages.push(m);
-      last = m.content.trim() || last;
-      // A helper that gives up for lack of knowledge gets the same one-time lookup as the agent (public/lookup.js).
-      if (!m.toolCalls.length && !sub.lookedUp && webOn() && !run.ac.signal.aborted) {
-        const gap = knowledgeGap(m.content, task);
-        const searched = gap && sub.messages.some((x) => (x.toolCalls || []).some((c) => c.name === 'web_search' && String(c.args?.query || '').toLowerCase().includes(gap.term.toLowerCase())));
-        if (gap && !searched) {
-          sub.lookedUp = true;
-          logEntry.steps.push(`→ didn't know "${gap.term}": web search "${gap.query}"`);
-          if (state.current?.id === s.id) renderAuxPane();
-          let hits = [];
-          try { hits = (await lookupSearch(gap, run.ac.signal)).hits; }
-          catch (e) { if (e.name === 'AbortError') throw e; }
-          if (hits.length) {
-            sub.messages.push({ id: uid(), role: 'user', content: `[Web search results fetched just now by Comedy Harness:\n${hits.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n')}\n]\n\n${lookupNote(gap.term)}` });
-            continue;
-          }
-          m.content = `${m.content}\n\n${lookupEmpty(gap.term)}`; last = m.content.trim();
-        }
-      }
-      // A helper that only described its next step ("I will first list the files…", or a call written as text the
-      // rescue could not read) is nudged on, as the agent is, instead of handing that narration back as its answer:
-      // the teamwork reviewer's "problems" were once exactly that, and the agent went on a pointless extra pass.
-      if (!m.toolCalls.length && (sub.nudges || 0) < 2 && !run.ac.signal.aborted) {
-        const prev = sub.messages.filter((x) => x.role === 'tool').at(-1);
-        const why = stallReason(m.content, { lastFailed: !!prev && resultFailed(prev.content, prev.ok), steps: tc.subCalls.length, names: tools.map((t) => t.function.name) });
-        if (['intent', 'echo', 'apology', 'falseDone'].includes(why)) {
-          sub.nudges = (sub.nudges || 0) + 1;
-          sub.messages.push({ id: uid(), role: 'user', content: NUDGE[why] });
-          continue;
-        }
-      }
-      if (!m.toolCalls.length) {
-        logEntry.status = 'done'; logEntry.ok = true;
-        if (state.current?.id === s.id) renderAuxPane();
-        return { ok: true, output: last || '(the helper returned nothing)' };
-      }
-      for (const c of m.toolCalls) {
-        if (run.ac.signal.aborted) break;
-        c.preview = argPreview(c);
-        logEntry.steps.push(`→ ${c.name} ${c.preview}`.trim());
-        tc.subCalls.push(c); scheduleUpdate(s, asst);
-        if (state.current?.id === s.id) renderAuxPane();
-        const r = await runGuarded(sub, c, () => executeTool(sub, c, run, asst)); // the same loop interception as the main agent
-        sub.messages.push({ id: uid(), role: 'tool', toolCallId: c.id, toolName: c.name, content: r.output, ok: r.ok });
-        c.done = true; c.ok = r.ok; scheduleUpdate(s, asst);
-        if (c.name === 'write_file' && r.ok && /^Created /.test(String(r.output || ''))) c.created = true; // a new file (see createdThisTurn)
-      }
+    },
+    request: () => buildMessages(sub, model, stepSys()),
+    compact: ({ req, tools, force }) => autoCompact(sub, model, run, req, tools, { force: !!force, logEntry }), // rolling compaction inside the helper (public/context.js)
+    newReply: () => ({ id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [], detached: true, model: asModel() }),
+    replayId: () => '',
+    stream: (reply, messages, { tools }) => (model.provider === 'ollama'
+      ? streamOllama(sub, reply, model, messages, tools, run.ac.signal)
+      : streamCloud(sub, reply, model, messages, tools, run.ac.signal)),
+    isLocal: () => model.provider === 'ollama' || !!PROVIDER_MAP[model.provider]?.local,
+    notice: (kind, i) => stepNotice(model, kind, i),
+    waitNet: (ms) => netWaitFor(run, ms),
+    pause: (ms) => pauseFor(run, ms),
+    busyBudget: () => BUSY_BUDGET_MS,
+    modelKey: () => `${model.provider}:${model.name}`,
+    nextModel: (tried) => {
+      const next = nextFallback(tried);
+      if (!next) return null;
+      toast(T('{0} failed: going on with {1}.', model.name, next.name), true);
+      model = next; sub.model = asModel();
+      return next;
+    },
+    replyEnded: () => {},
+    dropReply: (reply) => { const i = sub.messages.indexOf(reply); if (i >= 0) sub.messages.splice(i, 1); },
+    leave: (reply) => dropEmpty(sub, reply),
+    repair: (reply, tools, later) => { if (reply.toolCalls.length) reply.toolCalls = reply.toolCalls.map((c) => repairToolCall(c, tools.map((x) => x.function), later.map((x) => x.function))); },
+    activate: (names) => activateTools(sub, names),
+    fixNames: (text) => fixNames(text, nameSources(sub)),
+    evidence: () => turnEvidence(sub),
+    redo: (kind, v) => note(kind === 'facts' ? factRedoNote(v) : redoNote(v)),
+    recallLatest: () => null,
+    webOn: () => webOn(),
+    localNote: () => '',
+    searched: (term) => searchedThisTurn(sub, term),
+    // A helper that gives up for lack of knowledge gets the same one-time lookup as the agent (public/lookup.js).
+    lookup: async (gap) => {
+      logEntry.steps.push(`→ didn't know "${gap.term}": web search "${gap.query}"`);
+      live();
+      let hits = [];
+      try { hits = (await lookupSearch(gap, run.ac.signal)).hits; } catch (e) { if (e.name === 'AbortError') throw e; }
+      if (!hits.length) return false;
+      sub.messages.push({ id: uid(), role: 'event', kind: 'search', ok: true, query: gap.query, lookup: gap.term, summary: resultsText(hits) }); // for the fact check (events are not sent to the model)
+      note(`[Web search results fetched just now by Comedy Harness:\n${resultsText(hits)}\n]\n\n${lookupNote(gap.term)}`);
+      return true;
+    },
+    commitReply: (reply) => {
+      reply.model = asModel();
+      sub.messages.push(reply);
+      final = reply; finalSaid = !!reply.content.trim();
+      if (finalSaid) said = reply.content.trim();
+    },
+    statusOnly: () => {},
+    nudge: (text) => note(text),
+    appendNote: (reply, text) => { reply.content = `${reply.content ? `${reply.content}\n\n` : ''}${text}`; },
+    log: () => turnLog(sub),
+    workspace: () => sub.workspace,
+    shipInfo: shipInfoFor(sub, run),
+    workCheck: workCheckFor(sub, run),
+    pageAddress: (f) => (s.noFolder || wt ? '' : pageAddress(s, f)), // (a helper's own Git copy is not served)
+    openTodos: () => [],
+    readFile: async () => '',
+    review: async () => null,
+    preview: () => (wt ? '' : previewOf(s)),
+    runHooks: (event, payload) => runHooksFor(sub, event, payload),
+    // What it changed and ran, for the agent that sent it (not on the reviewer's verdict, which is read as LGTM or problems).
+    finishJob: (reply) => { if (!review) reply.content = withReport(reply.content, turnReportFacts(sub)); },
+    answered: () => false,
+    parallelSafe: (c) => parallelSafe(sub, c),
+    formTeam: () => {},
+    readOnly: (name) => READ_TOOLS.has(name) && name !== 'find_tool',
+    runTool: (c) => {
+      c.preview = argPreview(c);
+      logEntry.steps.push(`→ ${c.name} ${c.preview}`.trim());
+      tc.subCalls.push(c); scheduleUpdate(s, asst);
+      live();
+      return executeTool(sub, c, run, asst);
+    },
+    toolResult: (c, r) => {
+      sub.messages.push({ id: uid(), role: 'tool', toolCallId: c.id, toolName: c.name, content: r.output, ok: r.ok });
+      c.done = true; c.ok = r.ok; scheduleUpdate(s, asst);
+      if (c.name === 'write_file' && r.ok && /^Created /.test(String(r.output || ''))) c.created = true; // a new file (see createdThisTurn)
+    },
+    afterGroup: () => {},
+    stepLimit: () => {},
+  };
+  try {
+    const { done } = await runTurnLoop(host, t);
+    if (!done) {
+      logEntry.status = 'stopped'; logEntry.ok = false;
+      return { ok: false, output: `The helper stopped before finishing.${said ? ` Its last note: ${said}` : ''}` };
     }
-    logEntry.status = 'stopped'; logEntry.ok = false;
-    return { ok: false, output: `The helper stopped before finishing.${last ? ` Its last note: ${last}` : ''}` };
+    logEntry.status = 'done'; logEntry.ok = true;
+    const out = String(final?.content || '').trim(); // (an empty last reply: its earlier words, then the note that says so)
+    return { ok: true, output: (finalSaid ? out : [said, out].filter(Boolean).join('\n\n')) || '(the helper returned nothing)' };
   } catch (e) {
     logEntry.status = 'failed'; logEntry.ok = false;
     if (run.ac.signal.aborted || e.name === 'AbortError') throw e;
     return { ok: false, output: `The helper failed: ${e.message}` };
   } finally {
     tc.subCalls = tc.subCalls.map(({ id, name, preview, done, ok }) => ({ id, name, preview, done, ok }));
-    if (state.current?.id === s.id) renderAuxPane();
+    live();
   }
 }
 // ------------------------------------------------------------------ live status (Thinking / Analyzing / Working …)

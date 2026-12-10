@@ -3,6 +3,7 @@
 // them. Run: node --test scripts/checks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
   changedFiles, createdFiles, shipTurn, buildCheckDue, buildCheckText, shipCheckDue, shipGap, shipNudgeText, shipNote,
   steerDue, steerCheck, sweepDue, sweepFiles, reviewDue, reviewVerdict, unfinishedCheck, emptyAnswerNote, withReport,
@@ -249,6 +250,30 @@ test('the loop: a factual answer with made-up names is done again once, then mar
   assert.deepEqual(host.ev.filter((e) => e[0] === 'redo').map((e) => e[1]), ['facts']);
   const last = host.ev.filter((e) => e[0] === 'reply').at(-1);
   assert.match(last[1], /\*Not verified: .*Alice Zorn/);
+});
+
+test('a helper runs the same loop: narration is nudged on, the user\'s steps are left out', async () => {
+  const host = scripted([
+    { content: 'I will first read the file to see what it does.' },
+    { toolCalls: [tcall('edit_file', { path: 'calc.py', old_string: 'def add(', new_string: 'def add_numbers(' })] },
+    { content: 'Renamed add to add_numbers in calc.py.' },
+  ], { steer: [{ kind: 'steer', text: 'for the user, not the helper' }], c: { helper: true, asked: 'rename add in calc.py' } });
+  host.review = async () => { host.ev.push(['review']); return { problems: true }; };
+  const t = { maxSteps: 20, helper: true, mode: 'agent', asked: 'rename add in calc.py', askedPlain: 'rename add in calc.py' };
+  const { done } = await runTurnLoop(host, t);
+  assert.equal(done, true);
+  const nudges = host.ev.filter((e) => e[0] === 'nudge').map((e) => e[1]);
+  assert.equal(nudges.length, 1);
+  assert.match(nudges[0], /^SYSTEM: You described the next step but did not take it/);
+  assert.deepEqual(host.ev.filter((e) => e[0] === 'result').map((e) => e[1]), ['edit_file']);
+  assert.ok(!host.ev.some((e) => e[0] === 'steer' || e[0] === 'review' || (e[0] === 'hook' && e[1] === 'Stop')), 'no steer, review or Stop hook in a helper');
+  assert.equal(host.ev.filter((e) => e[0] === 'finish').length, 1);
+  // The app's helpers (public/app.js runSubagentCore) run on this loop, as the CLI's do (cli.js runCliTurn, helper: true).
+  const app = fs.readFileSync(new URL('../../public/app.js', import.meta.url), 'utf8');
+  const core = app.slice(app.indexOf('async function runSubagentCore('), app.indexOf('function liveStatus('));
+  assert.match(core, /const t = \{ maxSteps: def\?\.steps \|\| 20, helper: true/);
+  assert.match(core, /await runTurnLoop\(host, t\)/);
+  assert.doesNotMatch(core, /for \(let step = 0;/, 'no step loop of its own');
 });
 
 test('before the first step: the same order and gates on every surface', async () => {
