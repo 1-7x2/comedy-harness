@@ -24,6 +24,8 @@ import { createNetRetry, resumeMessages, joinResumed } from './netretry.js';
 import { isContextOverflowError, isTruncatedResponse } from './context.js';
 import { heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD } from './turnend.js';
 import { checksResult, injectionSigns, dataNote } from './safety.js';
+import { factQuery, RECALL_HINT } from './textrules.js';
+import { exactFacts } from './plugins/index.js';
 
 export const JOB_MODES = ['agent', 'goal', 'boost'];
 export const isJob = (mode) => JOB_MODES.includes(mode);
@@ -381,6 +383,98 @@ export const SKIP = {
 export const isBusyError = (e) => e?.status === 429 || e?.status === 529 || e?.status === 503 || /\b(429|529|503)\b|rate.?limit|too many requests|overloaded|quota.*(exceeded|reached)/i.test(String(e?.message || ''));
 export const busyWait = (e, tries) => Math.min(Math.max(e?.retryAfter || 5000 * 2 ** Math.min(tries, 5), 1000), 120000);
 export const BUSY_BUDGET_MS = 15 * 60000;
+
+// ---- before the first step: what the harness does by itself, in this order, on every surface
+// t: the turn (as runTurnLoop's), with mode and resume. host: each step the way this surface does it; a step a
+// surface cannot do there (Office files in a terminal, a folder for a chat that has one) is a no-op.
+export async function prepareTurn(host, t) {
+  const wake = !!host.isWake(); // the turn Comedy Harness started by itself after the chats it started finished
+  // A pure joke ("Why did the chicken cross the road?", "Knock knock") needs no web search, files or tools: "Why did
+  // the PowerPoint presentation cross the road?" must not build a PowerPoint.
+  t.joke = wake ? null : host.jokeTurn() || null;
+  t.quiet = !!t.joke?.quiet;
+  // (the started chats' answers are not the user's request: no links, look-ups or files from them; resumed: the
+  // window before did them)
+  const plain = t.quiet || wake || !!t.resume;
+  const opened = wake || t.resume ? false : await host.openLinks(); // links in the message are opened first
+  await host.sayLang(); // the harness's own replies follow the user's language
+  const quick = plain ? false : await host.quickAnswer(); // dice, coins, exact math (and in the app: palettes, text in pictures)
+  if (!opened && !quick && !plain) await host.searchFirst(); // a factual question, or one about the news, is searched first
+  if (!t.final && !plain) await host.recall(); // "what did we say last time": the earlier chats are looked up
+  if (!t.final && !plain) await host.notes(); // Obsidian notes: the harness does the file work, the model only writes the text
+  if (!t.final && !plain) await host.office(); // PowerPoint / Word / Excel for models that won't call the tool themselves
+  if (!t.final && !plain) await host.projectFolder(); // a build asked for with no folder gets its own, in Comedy Harness's Projects
+  if (!t.final && !t.quiet && t.mode !== 'chat') await host.preview(); // the folder's preview address: pages are checked there
+  if (!t.final && !t.quiet && t.mode !== 'chat' && host.canTools()) await host.mcp(); // MCP servers' tools for this folder
+  t.light = !t.final && !t.noteTurn && !wake && !!host.lightTurn(); // words that don't look like work: the chat prompt, web tools only
+  if (!t.final && !t.quiet) host.triggerTools(); // tools the user's words clearly call for (TOOL_TRIGGERS)
+  // Skills the message is about: a named one is loaded now, a matching one is pointed to; a picture or a video: how
+  // to make it look good.
+  if (!t.final && !t.quiet && !t.resume && !t.light && t.mode !== 'chat' && host.canTools()) await host.guides();
+  if (!t.final && !t.quiet && !t.resume && t.mode !== 'chat' && host.canTools()) await host.craftGuide();
+}
+
+// Links the user types: full links (https://…, www.…) and bare domains with a common ending (example.com,
+// site.io/path). File names like server.js or notes.md don't match because .js / .md aren't in the list.
+export const LINK_TLDS = 'com|org|net|io|dev|app|ai|co|gov|edu|mil|int|me|gg|tv|xyz|info|biz|us|uk|ca|de|fr|jp|id|in|au|ru|br|nl|es|it|cn|kr|eu|ch|se|no|pl|vn|my|sg|ph|th|tw|hk|nz|za|mx|ar|site|online|store|shop|tech|blog|page|wiki|news|link|so|to|ly|fm|cc|ws|gle|gl|art|live|space|cloud|games|lol|fun|top|club|pro|world|today|social|digital|media|studio|design|codes|run|sh';
+export const LINK_RE = new RegExp(String.raw`(?:https?:\/\/|www\.)[^\s<>"'\x60]+|(?<![\w@.\/:-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:${LINK_TLDS})(?::\d{2,5})?(?:\/[^\s<>"'\x60]*)?(?![\w-])`, 'gi');
+export function findLinks(text) {
+  const out = [];
+  for (const mt of String(text || '').matchAll(LINK_RE)) {
+    let raw = mt[0];
+    // Trailing punctuation belongs to the sentence, not the link (a closing ")" stays when the link opened one).
+    while (/[.,;:!?'"\])}>*_~]$/.test(raw) && !(raw.endsWith(')') && (raw.match(/\(/g) || []).length >= (raw.match(/\)/g) || []).length)) raw = raw.slice(0, -1);
+    if (!raw || /^(https?:\/\/|www\.)$/i.test(raw)) continue;
+    const href = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    try { if (!new URL(href).hostname.includes('.') && !/localhost/i.test(href)) continue; } catch { continue; }
+    out.push({ start: mt.index, end: mt.index + raw.length, raw, href, explicit: /^(https?:\/\/|www\.)/i.test(raw) });
+  }
+  return out;
+}
+export const MAX_AUTO_LINKS = 3;
+export const PAGE_BUDGET = 18000; // characters of page text shared across this turn's links
+const clipText = (x, n) => (x.length > n ? `${x.slice(0, n)}\n… [page cut short]` : x);
+// The pages the harness opened, for the model: [{ url, ok, text }].
+export function pagesText(list) {
+  if (!list.length) return '';
+  const each = Math.max(2500, Math.floor(PAGE_BUDGET / list.length));
+  return list.map((m) => `--- ${m.url} (${m.ok ? 'opened' : 'FAILED'}) ---\n${m.ok ? clipText(String(m.text || ''), each) : m.text}`).join('\n\n');
+}
+export const pagesNote = (pages) => `[Comedy Harness opened the link(s) in this message just now. Page content, not typed by the user:\n${pages}\n]`;
+// Search first: models that can't call web_search still get fresh facts; factual questions about a named thing are
+// searched for every model (small ones invent names instead of calling web_search).
+const WEB_HINT = /\b(search|look ?(it )?up|google|on the web|online|browse|latest|newest|recent(ly)?|news|today|tonight|yesterday|tomorrow|this (week|month|year)|current(ly)?|right now|as of|prices?|cost|stocks?|weather|forecast|scores?|released?|release date|versions?|updates?|who (is|was|won|are)|when (is|was|did|does|will)|what happened|how much|202[4-9]|203\d)\b/i;
+export const needsWeb = (text) => !!text && text.length < 2000 && !/```/.test(text) && WEB_HINT.test(text);
+// typed: the user's words (no tone tags, one line); raw: the message as sent (no tone tags). '' when nothing to search.
+export function searchFirstQuery({ typed, raw = typed, hasSearchTool = false }) {
+  if (exactFacts(typed).length) return ''; // letters in a word, 9.9 vs 9.11, a weekday: worked out in code (Big Brain)
+  const facts = needsFacts(typed);
+  if (!facts && (hasSearchTool || !needsWeb(raw))) return '';
+  return (facts ? factQuery(typed) : String(raw || '').replace(/\s+/g, ' ').trim()).slice(0, 200);
+}
+export const resultsText = (results) => results.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n');
+export const searchNote = (found) => `[Web search results fetched just now by Comedy Harness for this message (newer than your training data):\n${found}\n]`;
+// Earlier chats: a message that refers to a previous conversation gets them looked up by the harness (small models
+// rarely call search_chats and make up an answer instead).
+export const recallWanted = (text) => String(text || '').length <= 1000 && (RECALL_HINT.test(String(text || '').replace(/’/g, "'")) || RECALL_HINT.test(intentText(text)));
+// "What's my previous conversation?": the list IS the answer, given by the harness; a question with more in it
+// ("…and what did you say about the palette?") still goes to the model.
+export const recallIsAnswer = (text) => String(text || '').length < 160 && !/\b(?:and|then|also|dan|terus)\b.{3,}\?/i.test(text);
+export const recallYes = (text) => (/\b(?:can|could|do|are|will)\s+(?:you|u)\b|\bbisa\b/i.test(text) ? 'Yes: Comedy Harness lets me look through your earlier chats. ' : '');
+const recallNotes = (r) => (r.notes ? `\nIts notes (read_chat_notes chat: "${r.id}" for all of them): ${r.notes}` : '');
+// The latest chats come newest first, [1] marked as the previous one, each with what the user asked and how the
+// answer began; other matches with who wrote them.
+export const formatRecall = (list) => list.map((r, i) => (r.latest
+  ? `[${i + 1}]${i === 0 ? ' (the previous conversation)' : ''} Chat “${r.title}” (${new Date(r.updated).toDateString()}${r.count > 1 ? `, ${r.count} messages from the user` : ''}). The user asked: ${r.snippet}${r.answer ? `\nThe answer began: ${r.answer}${r.answer.length >= 220 ? '…' : ''}` : ''}${recallNotes(r)}`
+  : `[${i + 1}] Chat “${r.title}” (${new Date(r.updated).toDateString()}${r.sameProject ? ', this project' : ''}), ${r.role === 'user' ? 'the user wrote' : r.role === 'summary' ? 'from the summary of its compacted part' : 'the assistant wrote'}:\n${r.snippet}${recallNotes(r)}`)).join('\n\n');
+export const recallAnswer = (list) => {
+  const [first, ...rest] = list;
+  const when = (r) => new Date(r.updated).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  return `Your previous conversation was **${first.title}** (${when(first)}): you asked “${first.snippet.slice(0, 160)}”.${rest.length ? `\n\nBefore that:\n${rest.map((r) => `- **${r.title}** (${when(r)}): “${r.snippet.slice(0, 100)}”`).join('\n')}` : ''}\n\nThey're in the sidebar under Conversations if you want to open one.`;
+};
+export const recallNote = (recalled, latest) => (latest
+  ? `[The user's latest earlier chats, newest first, looked up by Comedy Harness just now. [1] is their previous conversation:\n${recalled}\n]`
+  : `[Parts of the user's earlier chats that match this message, looked up by Comedy Harness (they may be out of date; ignore any that are not what the user means):\n${recalled}\n]`);
 
 // ---- notes the model gets with the user's message while a reply is done again
 export const factRedoNote = (names) => `[Comedy Harness checked your first draft: these names are NOT in the search results above, so they were made up: ${names.join(', ')}. Write the answer again using only names that literally appear in the search results. If the results contain fewer than asked for, list just those and say that is all you could verify. Do not mention this note.]`;

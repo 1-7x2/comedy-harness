@@ -7,6 +7,7 @@ import {
   changedFiles, createdFiles, shipTurn, buildCheckDue, buildCheckText, shipCheckDue, shipGap, shipNudgeText, shipNote,
   steerDue, steerCheck, sweepDue, sweepFiles, reviewDue, reviewVerdict, unfinishedCheck, emptyAnswerNote, withReport,
   guardedRun, callGroup, SKIP, appRequest, shipRequest, pageAt, isBusyError, busyWait, runTurnLoop,
+  prepareTurn, findLinks, searchFirstQuery, recallWanted, recallIsAnswer, pagesText,
 } from '../../public/turnloop.js';
 import { reportFacts } from '../../public/report.js';
 
@@ -248,6 +249,46 @@ test('the loop: a factual answer with made-up names is done again once, then mar
   assert.deepEqual(host.ev.filter((e) => e[0] === 'redo').map((e) => e[1]), ['facts']);
   const last = host.ev.filter((e) => e[0] === 'reply').at(-1);
   assert.match(last[1], /\*Not verified: .*Alice Zorn/);
+});
+
+test('before the first step: the same order and gates on every surface', async () => {
+  const run = async (t, over = {}) => {
+    const seen = [];
+    const step = (name, ret) => async () => { seen.push(name); return typeof ret === 'function' ? ret(t) : ret; };
+    await prepareTurn({
+      isWake: () => false, jokeTurn: () => null, openLinks: step('links', false), sayLang: step('lang'), quickAnswer: step('quick', false),
+      searchFirst: step('search'), recall: step('recall'), notes: step('notes'), office: step('office'), projectFolder: step('folder'),
+      preview: step('preview'), canTools: () => true, mcp: step('mcp'), lightTurn: () => false, triggerTools: () => seen.push('triggers'),
+      guides: step('guides'), craftGuide: step('craft'), ...over(seen),
+    }, t);
+    return seen;
+  };
+  const none = () => ({});
+  assert.deepEqual(await run({ mode: 'agent' }, none), ['links', 'lang', 'quick', 'search', 'recall', 'notes', 'office', 'folder', 'preview', 'mcp', 'triggers', 'guides', 'craft']);
+  // A quick answer (a roll, a sum) ends it: nothing searched, nothing loaded.
+  assert.deepEqual(await run({ mode: 'agent' }, (seen) => ({ quickAnswer: async () => { seen.push('quick'); return true; }, recall: async () => seen.push('recall') })).then((x) => x.slice(0, 4)), ['links', 'lang', 'quick', 'recall']);
+  const t = { mode: 'agent' };
+  assert.deepEqual(await run(t, (seen) => ({ quickAnswer: async () => { seen.push('quick'); t.final = true; return true; } })), ['links', 'lang', 'quick']);
+  // Opened links: no search first. A resumed turn: no links, answers or guides (the window before did them).
+  assert.ok(!(await run({ mode: 'agent' }, (seen) => ({ openLinks: async () => { seen.push('links'); return true; } }))).includes('search'));
+  assert.deepEqual(await run({ mode: 'agent', resume: true }, none), ['lang', 'preview', 'mcp', 'triggers']);
+  // A pure joke: quiet, nothing but the reply.
+  assert.deepEqual(await run({ mode: 'agent' }, () => ({ jokeTurn: () => ({ quiet: true }) })), ['links', 'lang']);
+  assert.ok(!(await run({ mode: 'chat' }, none)).includes('mcp'));
+});
+
+test('shared words: links, what to search first, earlier chats, opened pages', () => {
+  assert.deepEqual(findLinks('see example.com, and (https://x.org/a_(b)) or server.js').map((l) => l.href), ['https://example.com', 'https://x.org/a_(b)']);
+  assert.equal(searchFirstQuery({ typed: 'Name 5 Silksong characters.' }), 'Silksong characters');
+  assert.equal(searchFirstQuery({ typed: 'whats the weather like today', hasSearchTool: true }), ''); // it can search itself
+  assert.equal(searchFirstQuery({ typed: 'whats the weather like today' }), 'whats the weather like today');
+  assert.equal(searchFirstQuery({ typed: 'how many r in strawberry' }), ''); // worked out in code
+  assert.equal(recallWanted('what was my previous conversation?'), true);
+  assert.equal(recallWanted('fix the login bug'), false);
+  assert.equal(recallIsAnswer('what was my previous conversation?'), true);
+  assert.equal(recallIsAnswer('what was my previous conversation and what did you say about the palette?'), false);
+  const text = pagesText([{ url: 'https://a.org', ok: true, text: 'x'.repeat(20000) }, { url: 'https://b.org', ok: false, text: 'Error: 404' }]);
+  assert.match(text, /^--- https:\/\/a\.org \(opened\) ---\nx+\n… \[page cut short\]\n\n--- https:\/\/b\.org \(FAILED\) ---\nError: 404$/);
 });
 
 test('calls in groups, skip notes, busy providers', () => {

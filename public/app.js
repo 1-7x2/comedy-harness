@@ -58,6 +58,7 @@ import { NEEDS_INTERNET, WORKS_OFFLINE } from '/offline.js';
 import { mountDownloads } from '/downloads.js';
 import { createNetRetry, waitForNet, resumeMessages, joinResumed } from '/netretry.js';
 // One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
+import { prepareTurn, findLinks, LINK_RE, MAX_AUTO_LINKS, pagesText, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } from '/turnloop.js';
 import { turnCalls as logCalls, changedFiles, appRequest as sharedAppRequest, shipRequest, buildsInOtherWords, reviewVerdict, withReport, guardedRun, normPath, WRITE_TOOLS, pageAt, runTurnLoop, BUSY_BUDGET_MS, factRedoNote } from '/turnloop.js';
 import { steerNote, hasSteer, parseDelivery } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
@@ -212,21 +213,7 @@ function toneNote(text) {
 // ------------------------------------------------------------------ links the user types
 // Full links (https://…, www.…) and bare domains with a common ending (example.com, site.io/path).
 // File names like server.js or notes.md don't match because .js / .md aren't in the list.
-const LINK_TLDS = 'com|org|net|io|dev|app|ai|co|gov|edu|mil|int|me|gg|tv|xyz|info|biz|us|uk|ca|de|fr|jp|id|in|au|ru|br|nl|es|it|cn|kr|eu|ch|se|no|pl|vn|my|sg|ph|th|tw|hk|nz|za|mx|ar|site|online|store|shop|tech|blog|page|wiki|news|link|so|to|ly|fm|cc|ws|gle|gl|art|live|space|cloud|games|lol|fun|top|club|pro|world|today|social|digital|media|studio|design|codes|run|sh';
-const LINK_RE = new RegExp(String.raw`(?:https?:\/\/|www\.)[^\s<>"'\x60]+|(?<![\w@.\/:-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:${LINK_TLDS})(?::\d{2,5})?(?:\/[^\s<>"'\x60]*)?(?![\w-])`, 'gi');
-function findLinks(text) {
-  const out = [];
-  for (const mt of String(text || '').matchAll(LINK_RE)) {
-    let raw = mt[0];
-    // Trailing punctuation belongs to the sentence, not the link (a closing ")" stays when the link opened one).
-    while (/[.,;:!?'"\])}>*_~]$/.test(raw) && !(raw.endsWith(')') && (raw.match(/\(/g) || []).length >= (raw.match(/\)/g) || []).length)) raw = raw.slice(0, -1);
-    if (!raw || /^(https?:\/\/|www\.)$/i.test(raw)) continue;
-    const href = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-    try { if (!new URL(href).hostname.includes('.') && !/localhost/i.test(href)) continue; } catch { continue; }
-    out.push({ start: mt.index, end: mt.index + raw.length, raw, href, explicit: /^(https?:\/\/|www\.)/i.test(raw) });
-  }
-  return out;
-}
+// (LINK_RE and findLinks: public/turnloop.js, the CLI opens the same links)
 const linkState = new Map(); // href -> true (real site) | false (doesn't exist) ; missing = not checked yet
 const linkWaiting = new Set();
 let linkTimer = 0;
@@ -4697,8 +4684,6 @@ function findTool(s, query, run) {
 // ------------------------------------------------------------------ automatic web search (models without tools)
 // Models that can't call web_search still get fresh facts: when a message looks like it needs the web,
 // the harness searches first and hands the results to the model.
-const WEB_HINT = /\b(search|look ?(it )?up|google|on the web|online|browse|latest|newest|recent(ly)?|news|today|tonight|yesterday|tomorrow|this (week|month|year)|current(ly)?|right now|as of|prices?|cost|stocks?|weather|forecast|scores?|released?|release date|versions?|updates?|who (is|was|won|are)|when (is|was|did|does|will)|what happened|how much|202[4-9]|203\d)\b/i;
-const needsWeb = (text) => !!text && text.length < 2000 && !/```/.test(text) && WEB_HINT.test(text);
 async function autoSearch(s, model, run) {
   if (!webOn() || s.subagent || s.automation) return;
   const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
@@ -4706,10 +4691,8 @@ async function autoSearch(s, model, run) {
   // Factual questions about a named thing are searched for every model (small ones invent names instead of calling
   // web_search). Other web-looking messages are searched here only when the model has no search tool of its own.
   const typed = stripToneTags(userWords(lastUser)).replace(/\s+/g, ' ').trim();
-  if (exactFacts(typed).length) return; // letters in a word, 9.9 vs 9.11, a weekday: worked out in code (Big Brain), nothing to search
-  const facts = needsFacts(typed);
-  if (!facts && (toolsFor(s, model).some((t) => t.function.name === 'web_search') || !needsWeb(lastUser.content))) return;
-  const query = (facts ? factQuery(typed) : stripToneTags(lastUser.content).replace(/\s+/g, ' ').trim()).slice(0, 200);
+  // What to search, if anything: the same decision as the CLI's (public/turnloop.js).
+  const query = searchFirstQuery({ typed, raw: stripToneTags(lastUser.content), hasSearchTool: toolsFor(s, model).some((t) => t.function.name === 'web_search') });
   if (!query) return;
   const ev = { id: uid(), role: 'event', kind: 'search', pending: true, query, content: `Searched the web for “${query.slice(0, 80)}”`, summary: '', ts: Date.now() };
   s.messages.push(ev);
@@ -4717,7 +4700,7 @@ async function autoSearch(s, model, run) {
   try {
     const r = await api('/api/search', { method: 'POST', body: JSON.stringify({ query }), signal: run.ac.signal });
     const failed = Object.entries(r.errors || {}).map(([k, v]) => `${k}: ${v}`).join(', ');
-    ev.summary = r.results.length ? r.results.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n') : `No results.${failed ? ` (${failed})` : ''}`;
+    ev.summary = r.results.length ? resultsText(r.results) : `No results.${failed ? ` (${failed})` : ''}`;
     ev.ok = r.results.length > 0;
   } catch (e) { ev.summary = `Search failed: ${e.message}`; ev.ok = false; }
   delete ev.pending;
@@ -4735,10 +4718,7 @@ function nameSources(s) {
 // the bare list with "say you could not find it if the parts do not cover it" and said exactly that.
 // Each also gives the chat's id and, when that chat kept notes (scratchpad/context.md), their goal and state, so the
 // model can read them in full with read_chat_notes.
-const recallNotes = (r) => (r.notes ? `\nIts notes (read_chat_notes chat: "${r.id}" for all of them): ${r.notes}` : '');
-const formatRecall = (list) => list.map((r, i) => (r.latest
-  ? `[${i + 1}]${i === 0 ? ' (the previous conversation)' : ''} Chat “${r.title}” (${new Date(r.updated).toDateString()}${r.count > 1 ? `, ${r.count} messages from the user` : ''}). The user asked: ${r.snippet}${r.answer ? `\nThe answer began: ${r.answer}${r.answer.length >= 220 ? '…' : ''}` : ''}${recallNotes(r)}`
-  : `[${i + 1}] Chat “${r.title}” (${new Date(r.updated).toDateString()}${r.sameProject ? ', this project' : ''}), ${r.role === 'user' ? 'the user wrote' : r.role === 'summary' ? 'from the summary of its compacted part' : 'the assistant wrote'}:\n${r.snippet}${recallNotes(r)}`)).join('\n\n');
+// (formatRecall: public/turnloop.js, the CLI gives the same list)
 // The notes other chats kept, as a list: [id] title (date, this project): goal and state.
 const formatNotesList = (list) => list.map((r) => `- [${r.id}] “${r.title}” (${new Date(r.updated).toDateString()}${r.sameProject ? ', this project' : ''}): ${r.excerpt}`).join('\n');
 async function readChatNotesTool(s, a, run) {
@@ -4753,19 +4733,12 @@ async function readChatNotesTool(s, a, run) {
     return { ok: true, output: r.results?.length ? `Chats that kept notes, best match first:\n${formatNotesList(r.results)}\n\nRead one in full with read_chat_notes and its chat id.` : 'No other chat kept notes that match.' };
   } catch (e) { return { ok: false, output: `Error: ${/no such chat/i.test(e.message) ? `there is no chat with id ${a.chat}. Call read_chat_notes without chat to list them.` : e.message}` }; }
 }
-// What Comedy Harness itself says when a model answers "I could not find it" or "I can't see earlier chats" with the
-// latest chats right in front of it.
-const recallAnswer = (list) => {
-  const [first, ...rest] = list;
-  const when = (r) => new Date(r.updated).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-  return `Your previous conversation was **${first.title}** (${when(first)}): you asked “${first.snippet.slice(0, 160)}”.${rest.length ? `\n\nBefore that:\n${rest.map((r) => `- **${r.title}** (${when(r)}): “${r.snippet.slice(0, 100)}”`).join('\n')}` : ''}\n\nThey're in the sidebar under Conversations if you want to open one.`;
-};
 async function autoRecall(s, model, run) {
   if (s.subagent || s.automation) return;
   const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
   const text = userWords(lastUser);
   if (!lastUser || s.messages.at(-1) !== lastUser) return;
-  if (text.length > 1000 || !(RECALL_HINT.test(text.replace(/’/g, "'")) || RECALL_HINT.test(intentText(text)))) { await projectNotesHint(s, text, run); return; }
+  if (!recallWanted(text)) { await projectNotesHint(s, text, run); return; }
   const ev = { id: uid(), role: 'event', kind: 'recall', content: 'Looked through earlier chats', summary: '', ts: Date.now() };
   try {
     const r = await api('/api/recall', { method: 'POST', body: JSON.stringify({ query: text, exclude: s.id, workspace: s.noFolder ? '' : s.workspace }), signal: run.ac.signal });
@@ -4778,8 +4751,8 @@ async function autoRecall(s, model, run) {
   // "What's my previous conversation?", "can you see my earlier chats?": the list IS the answer, so Comedy Harness
   // gives it itself, exact and instant. qwen2.5-coder:7b, handed the list, replied "I need a specific question".
   // A question with more in it ("…and what did you say about the palette?") still goes to the model.
-  if (ev.latest && text.length < 160 && !/\b(?:and|then|also|dan|terus)\b.{3,}\?/i.test(text)) {
-    studioSay(s, `${/\b(?:can|could|do|are|will)\s+(?:you|u)\b|\bbisa\b/i.test(text) ? 'Yes: Comedy Harness lets me look through your earlier chats. ' : ''}${ev.answer}`);
+  if (ev.latest && recallIsAnswer(text)) {
+    studioSay(s, `${recallYes(text)}${ev.answer}`);
     run.final = true;
   }
 }
@@ -4878,8 +4851,6 @@ function turnSearchResults(s) {
 // ------------------------------------------------------------------ links in the prompt are opened automatically
 // "https://site.org What is this?" just works: the harness opens each link first (any model, tools or not)
 // and hands the page to the model next to the question. Models with tools can then click and dig deeper.
-const MAX_AUTO_LINKS = 3;
-const PAGE_BUDGET = 18000; // characters of page text shared across this turn's links
 const hostOf = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return String(u); } };
 function domainAllowed(eff, href) {
   if (eff.internetAccess !== 'allowlist') return true;
@@ -4965,9 +4936,7 @@ async function autoOpenLinks(s, run) {
 function turnLinkPages(s) {
   const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
   const evs = s.messages.slice(lastUser + 1).filter((m) => m.role === 'event' && m.kind === 'fetch' && !m.pending);
-  if (!evs.length) return '';
-  const each = Math.max(2500, Math.floor(PAGE_BUDGET / evs.length));
-  return evs.map((m) => `--- ${m.url} (${m.ok ? 'opened' : 'FAILED'}) ---\n${m.ok ? clipText(m.summary, each) : m.summary}`).join('\n\n');
+  return pagesText(evs.map((m) => ({ url: m.url, ok: m.ok, text: m.summary })));
 }
 const clipText = (t, n) => (t.length > n ? `${t.slice(0, n)}\n… [page cut short]` : t);
 
@@ -5606,11 +5575,10 @@ function buildMessages(s, model, sys) {
       if (idx === lastUser) text += `\n\n[Today: ${new Date().toDateString()}]`;
       if (idx === lastUser && lookupRedo.has(s.id)) text += `\n\n${lookupNote(lookupRedo.get(s.id))}`;
       if (idx === lastUser && jokeRedo.has(s.id)) text += `\n\n${redoNote(jokeRedo.get(s.id))}`;
-      if (pages && idx === lastUser) text += `\n\n[Comedy Harness opened the link(s) in this message just now. Page content, not typed by the user:\n${pages}\n]`;
-      if (found && idx === lastUser) text += `\n\n[Web search results fetched just now by Comedy Harness for this message (newer than your training data):\n${found}\n]`;
+      if (pages && idx === lastUser) text += `\n\n${pagesNote(pages)}`;
+      if (found && idx === lastUser) text += `\n\n${searchNote(found)}`;
       if (idx === lastUser && factRedo.has(s.id)) text += `\n\n${factRedoNote(factRedo.get(s.id))}`;
-      if (recalled && idx === lastUser) text += turnRecallLatest(s) ? `\n\n[The user's latest earlier chats, newest first, looked up by Comedy Harness just now. [1] is their previous conversation:\n${recalled}\n]`
-        : `\n\n[Parts of the user's earlier chats that match this message, looked up by Comedy Harness (they may be out of date; ignore any that are not what the user means):\n${recalled}\n]`;
+      if (recalled && idx === lastUser) text += `\n\n${recallNote(recalled, !!turnRecallLatest(s))}`;
       if (studio && idx === lastUser) text += `\n\n[Comedy Harness ran its built-in tools for this message. These results are real and final:\n${studio}\n]`;
       if (notesHint && idx === lastUser) text += `\n\n[Comedy Harness: earlier chats in this project kept notes, newest first. If this message carries on that work, read the right one with read_chat_notes before you start; if it is about something new, ignore this note.\n${notesHint}\n]`;
       // Built-in vision: the report lines that answer a question about the pictures, right next to the question
@@ -6145,29 +6113,29 @@ async function runTurn(s, opts = {}) {
     if (run.snapStart) await run.snapStart;
     // A pure joke ("Why did the chicken cross the road?", "Knock knock", "tell me a dark joke") needs no web search,
     // files or tools: "Why did the PowerPoint presentation cross the road?" must not build a PowerPoint.
-    const wake = !!lastUserMsg(s)?.wake; // the turn Comedy Harness started by itself after the chats it started finished
-    run.joke = wake ? null : hiddenTurn(s);
-    const quiet = !!run.joke?.quiet;
-    const plain = quiet || wake || !!resume; // (the started chats' answers are not the user's request: no links, lookups or files from them; resumed: the first window did them)
-    const openedLinks = wake || resume ? false : await autoOpenLinks(s, run);
-    if (!s.subagent) sayLangs.set(s.id, await sayLangFor(quickText(s))); // the harness's own replies follow the user's language
-    const quick = plain ? false : await autoStudioQuick(s, model, run); // dice, coin, exact math, palettes, text in images
-    if (!openedLinks && !quick && !plain) await autoSearch(s, model, run);
-    if (!run.final && !plain) await autoRecall(s, model, run);
-    if (!run.final && !plain) await autoNotes(s, model, run); // Obsidian notes: the harness does the file work, the model only writes the text
-    if (!run.final && !plain) await autoStudioOffice(s, model, run); // PowerPoint / Word / Excel for models that won't call the tool themselves
-    if (!run.final && !plain) await autoProjectFolder(s, model, run); // a build asked for with no folder gets its own, in Comedy Harness's Projects
-    if (!run.final && !quiet && s.mode !== 'chat') await loadPreview(s); // the folder's preview address: pages are checked there, no server needed
-    if (!run.final && !quiet && s.mode !== 'chat' && hasCap(model, 'tools')) await ensureMcp(s); // MCP servers' tools for this folder (from the cache on disk)
-    run.light = !run.final && !run.noteTurn && !wake && lightTurn(s, model);
-    if (!run.final && !quiet) { // tools the user's words clearly call for (TOOL_TRIGGERS)
-      const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-      const want = triggeredTools(s, model, lastUser ? userWords(lastUser) : '', run);
-      if (want.length) activateTools(s, want);
-    }
-    // Skills the message is about: a named one is loaded now, a matching one is pointed to (autoGuides).
-    if (!run.final && !quiet && !resume && !run.light && s.mode !== 'chat' && hasCap(model, 'tools')) await autoGuides(s, run);
-    if (!run.final && !quiet && !resume && s.mode !== 'chat' && hasCap(model, 'tools')) await autoCraftGuide(s, run); // a picture or a video: how to make it look good
+    // Before the first step: what the harness does by itself, in the order every surface keeps (prepareTurn in
+    // public/turnloop.js). run.final: the harness already answered (a roll, a sum, a built file, a question back).
+    Object.assign(run, { mode: s.mode, resume: !!resume });
+    await prepareTurn({
+      isWake: () => !!lastUserMsg(s)?.wake,
+      jokeTurn: () => hiddenTurn(s),
+      openLinks: () => autoOpenLinks(s, run),
+      sayLang: async () => { if (!s.subagent) sayLangs.set(s.id, await sayLangFor(quickText(s))); },
+      quickAnswer: () => autoStudioQuick(s, model, run),
+      searchFirst: () => autoSearch(s, model, run),
+      recall: () => autoRecall(s, model, run),
+      notes: () => autoNotes(s, model, run),
+      office: () => autoStudioOffice(s, model, run),
+      projectFolder: () => autoProjectFolder(s, model, run),
+      preview: () => loadPreview(s),
+      canTools: () => hasCap(model, 'tools'),
+      mcp: () => ensureMcp(s), // (from the cache on disk)
+      lightTurn: () => lightTurn(s, model),
+      triggerTools: () => { const lu = lastUserMsg(s); const want = triggeredTools(s, model, lu ? userWords(lu) : '', run); if (want.length) activateTools(s, want); },
+      guides: () => autoGuides(s, run),
+      craftGuide: () => autoCraftGuide(s, run),
+    }, run);
+    const quiet = run.quiet;
     if (run.skillModel && hasCap(run.skillModel, 'tools')) model = run.skillModel; // a guide the user named asks for its own model
     // A call's result in the chat: its card, the newest screenshot (only that one is kept), what the model is told
     // when it cannot see pictures, the diff, the files and media it made.

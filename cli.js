@@ -108,8 +108,11 @@ const { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } = await impo
 const { SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } = await import('./public/textrules.js');
 const { shipState, detectApp } = await import('./lib/ship.js');
 // One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
-const { runTurnLoop, isJob, shipRequest, reviewVerdict, withReport, hooksNote, factRedoNote, pageAt } = await import('./public/turnloop.js');
-const { fixNames } = await import('./public/textrules.js');
+const { runTurnLoop, prepareTurn, isJob, shipRequest, reviewVerdict, withReport, hooksNote, factRedoNote, pageAt, findLinks, MAX_AUTO_LINKS, pagesText, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } = await import('./public/turnloop.js');
+const { fixNames, needsFacts } = await import('./public/textrules.js');
+const { coinIntent, diceIntent, studioReply } = await import('./public/studio.js');
+const { solveAll } = await import('./public/calc.js');
+const { craftGuidesFor } = await import('./public/toolrepair.js');
 // What /api/fs/ship tells the app, for the ship checks (public/turnloop.js shipGap).
 async function cliShipInfo(workspace, folder) {
   const dir = path.resolve(workspace, folder || '.');
@@ -1750,29 +1753,117 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   const turnUsage = { total: null }; // this turn's tokens (public/context.js)
   if (typed) cliGoals.push(typed);
   const said = typed ? intentText(typed) : ''; // the same words in English, for a message in another language
-  if (typed && typed.length < 4000) for (const [n, re] of TOOL_TRIGGERS) if ((re.test(typed) || re.test(said)) && allowed.some((t) => t.name === n)) cliActivate(n); // tools the words call for
-  if (shipRequest(typed) && allowed.some((t) => t.name === 'package_app')) cliActivate('package_app');
-  if (typed) for (const n of mcpWanted(typed, cliMcpServers)) if (allowed.some((t) => t.name === n)) cliActivate(n); // tools of an MCP server the message names
-  // A guide the user named ("grill me", "good-ui", or REA for reverse-engineer-anything) is loaded before the model
-  // starts, as the app does (autoGuides): small models seldom go looking for one. Once per chat.
-  if (typed && typed.length < 4000 && allowed.some((t) => t.name === 'find_guide')) {
-    const name = srv.matchGuides(typed, workspace).find((g) => g.explicit)?.name;
-    const loaded = (n) => messages.some((m) => toolMeta.get(m)?.name === 'find_guide' && toolMeta.get(m)?.args?.query === n);
-    if (name && !loaded(name)) {
-      const tc = { id: `call_guide_${Date.now().toString(36)}`, name: 'find_guide', args: { query: name } };
-      try {
-        const res = await srv.tools.find_guide(tc.args, workspace);
-        const out = String(typeof res === 'string' ? res : res?.text || '');
-        messages.push(model.provider === 'ollama'
-          ? { role: 'assistant', content: '', tool_calls: [{ function: { name: tc.name, arguments: tc.args } }] }
-          : { role: 'assistant', content: '', tool_calls: [{ id: tc.id, type: 'function', function: { name: tc.name, arguments: JSON.stringify(tc.args) } }] });
-        const msg = model.provider === 'ollama' ? { role: 'tool', content: out, tool_name: tc.name } : { role: 'tool', tool_call_id: tc.id, content: out };
-        toolMeta.set(msg, { name: tc.name, args: tc.args, ok: true, order: -1 });
-        messages.push(msg);
-        console.log(`  ${C.accent}●${C.reset} ${C.bold}${C.text}find_guide${C.reset} ${C.accentSoft}${name}${C.reset} ${C.faint}(loaded for this task)${C.reset}`);
-      } catch { /* the model can still load it itself */ }
+  // ---- before the first step (prepareTurn in public/turnloop.js, the app's order). What the harness finds goes with
+  // the user's message (as the app attaches it), what it answers itself is the reply.
+  const noteOnUser = (text) => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.role !== 'user' || m.harness) continue;
+      if (typeof m.content === 'string') m.content = `${m.content}\n\n${text}`;
+      else if (Array.isArray(m.content)) { const p = m.content.find((x) => x?.type === 'text'); if (p) p.text = `${p.text}\n\n${text}`; else m.content.unshift({ type: 'text', text }); }
+      return;
     }
-  }
+  };
+  const harnessSay = (text) => {
+    console.log(`${renderAssistantHeader()}${renderMarkdown(text)}`);
+    emit({ type: 'assistant', text });
+    messages.push({ role: 'assistant', content: text });
+    rec?.assistant({ content: text, toolCalls: [] }, model, routedFrom);
+  };
+  const harnessLine = (name, what, why) => console.log(`  ${C.accent}●${C.reset} ${C.bold}${C.text}${name}${C.reset} ${C.accentSoft}${what}${C.reset} ${C.faint}(${why})${C.reset}`);
+  // Tools the words call for (TOOL_TRIGGERS), package_app for a build, an MCP server's tools when the message names it.
+  const triggerTools = () => {
+    if (typed && typed.length < 4000) for (const [n, re] of TOOL_TRIGGERS) if ((re.test(typed) || re.test(said)) && allowed.some((t) => t.name === n)) cliActivate(n);
+    if (shipRequest(typed) && allowed.some((t) => t.name === 'package_app')) cliActivate('package_app');
+    if (typed) for (const n of mcpWanted(typed, cliMcpServers)) if (allowed.some((t) => t.name === n)) cliActivate(n);
+  };
+  // A guide loaded for the model before it starts, as a find_guide call of the harness's own (once per chat).
+  const loadGuide = async (name, why) => {
+    if (!name || messages.some((m) => toolMeta.get(m)?.name === 'find_guide' && toolMeta.get(m)?.args?.query === name)) return;
+    const tc = { id: `call_guide_${Date.now().toString(36)}`, name: 'find_guide', args: { query: name } };
+    try {
+      const res = await srv.tools.find_guide(tc.args, workspace);
+      const out = String(typeof res === 'string' ? res : res?.text || '');
+      messages.push(model.provider === 'ollama'
+        ? { role: 'assistant', content: '', tool_calls: [{ function: { name: tc.name, arguments: tc.args } }] }
+        : { role: 'assistant', content: '', tool_calls: [{ id: tc.id, type: 'function', function: { name: tc.name, arguments: JSON.stringify(tc.args) } }] });
+      const msg = model.provider === 'ollama' ? { role: 'tool', content: out, tool_name: tc.name } : { role: 'tool', tool_call_id: tc.id, content: out };
+      toolMeta.set(msg, { name: tc.name, args: tc.args, ok: true, order: -1 });
+      messages.push(msg);
+      harnessLine('find_guide', name, why);
+    } catch { /* the model can still load it itself */ }
+  };
+  // A guide the user named ("grill me", "good-ui", or REA for reverse-engineer-anything): small models seldom go
+  // looking for one. A picture, a video or 3D: its craft guide.
+  const canGuide = () => !!typed && typed.length < 4000 && allowed.some((t) => t.name === 'find_guide');
+  const namedGuide = async () => { if (canGuide()) await loadGuide(srv.matchGuides(typed, workspace).find((g) => g.explicit)?.name, 'loaded for this task'); };
+  const craftGuide = async () => { if (canGuide()) for (const g of craftGuidesFor(typed, said)) await loadGuide(g, 'how to make it look good'); };
+  // Links in the message are opened first (any model, tools or not), within the same limits as web_fetch.
+  const openLinks = async () => {
+    const seen = new Set();
+    const links = findLinks(typed).filter((l) => !seen.has(l.href) && seen.add(l.href)).slice(0, MAX_AUTO_LINKS);
+    if (!links.length) return false;
+    const pages = [];
+    for (const l of links) {
+      if (signal?.aborted) break;
+      if (!cliWebOn()) { pages.push({ url: l.href, ok: false, text: 'Internet access is turned off (Settings → Permissions).' }); continue; }
+      const lim = srv.toolLimits('web_fetch', { url: l.href }, workspace, { preset: perm, addedFolders: [scratchHere] });
+      if (lim?.refuse || lim?.ask) { pages.push({ url: l.href, ok: false, text: lim.refuse || lim.ask }); continue; }
+      harnessLine('web_fetch', l.href, 'opened by Comedy Harness');
+      let text = ''; let ok = false;
+      try { const r = await srv.toolFor('web_fetch')({ url: l.href }, workspace, toolCtx()); text = String(typeof r === 'string' ? r : r?.text || ''); ok = !/^Error:/.test(text); }
+      catch (e) { text = `Error: ${e.message}`; }
+      if (!ok && !l.explicit) continue; // a bare "word.com" that doesn't open was probably not meant as a link
+      pages.push({ url: l.href, ok, text });
+    }
+    if (!pages.length) return false;
+    noteOnUser(pagesNote(pagesText(pages)));
+    return true;
+  };
+  // Dice, coins and exact math are answered by the harness itself, exact and instant (lib/studio.js, public/calc.js).
+  const quickAnswer = async () => {
+    if (!typed) return false;
+    const text = typed.replace(/\s+/g, ' ').trim();
+    const coins = coinIntent(said);
+    const dice = coins ? '' : diceIntent(said);
+    try {
+      const r = coins ? await srv.tools.flip_coin({ count: coins }, workspace) : dice && !dice.startsWith('ask:') ? await srv.tools.roll_dice({ dice }, workspace) : null;
+      if (r) { harnessSay(studioReply(r.meta?.studio || {}) || String(r.text || '')); t.final = true; return true; }
+    } catch { return false; }
+    const lastU = [...messages].reverse().find((m) => m.role === 'user' && !m.harness);
+    const pictures = (Array.isArray(lastU?.content) && lastU.content.some((p) => p?.type === 'image_url')) || !!lastU?.images?.length;
+    const solved = pictures ? [] : solveAll(text);
+    if (!solved.length) return false;
+    const rest = solved.reduce((x, r) => x.replace(r.question, ' '), text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    if (rest.length <= 12) { harnessSay(solved.map((r) => studioReply({ kind: 'calc', input: r.input, result: r.result })).join('\n\n')); t.final = true; return true; }
+    return !(needsFacts(rest) || needsWeb(rest)); // (Big Brain's note gives the model the sums)
+  };
+  // A factual question about a named thing, or one about the news, is searched first.
+  const searchFirst = async () => {
+    if (!cliWebOn() || !typed) return;
+    const query = searchFirstQuery({ typed: typed.replace(/\s+/g, ' ').trim(), raw: typed, hasSearchTool: allowed.some((x) => x.name === 'web_search') });
+    if (!query) return;
+    harnessLine('web_search', query, 'searched first by Comedy Harness');
+    try {
+      const r = await srv.webSearch(query);
+      if (!r.results?.length) return;
+      t.found = resultsText(r.results); t.searchedFirst = query;
+      noteOnUser(searchNote(t.found));
+    } catch { /* the model can search itself */ }
+  };
+  // "What did we talk about last time?": the earlier chats are looked up; "what's my previous conversation?" is
+  // answered by the harness from the list.
+  const recall = async () => {
+    if (!typed || !recallWanted(typed)) return;
+    let list = [];
+    try { list = await srv.recallFromIndex(typed.slice(0, 500), rec?.id, workspace); } catch { return; }
+    if (!list?.length) return;
+    harnessLine('search_chats', `${list.length} earlier chat${list.length === 1 ? '' : 's'}`, 'looked through by Comedy Harness');
+    const latest = !!list[0].latest;
+    if (latest && recallIsAnswer(typed)) { harnessSay(`${recallYes(typed)}${recallAnswer(list)}`); t.final = true; return; }
+    noteOnUser(recallNote(formatRecall(list), latest));
+    if (latest) t.recallLatest = { answer: recallAnswer(list) };
+  };
   if (!helper) cliTurnWrap = null;
 
   // ---- one call: the same rules as the app and the server, here in this process
@@ -1931,7 +2022,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   };
 
   // ---- the steps
-  const t = { maxSteps: maxTurns, helper, quiet: !!joke?.quiet, joke, hb: !helper && isJob(mode) ? newHeartbeat() : null, asked: typed || '', askedPlain: typed || '' };
+  const t = { maxSteps: maxTurns, helper, mode, quiet: !!joke?.quiet, joke, hb: !helper && isJob(mode) ? newHeartbeat() : null, asked: typed || '', askedPlain: typed || '' };
   const redo = {}; // what the model gets with the user's message while a reply is done again: facts, joke, lookup
   const curSummary = () => (summaryRef ? summaryRef.value : cliSummary);
   let others = []; let live = null; let committed = null; let assistantMsg = null; let recMsg = null;
@@ -2028,12 +2119,12 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     },
     activate: (names) => { for (const n of names) cliActivate(n); },
     fixNames: (text) => fixNames(text, [...messages.filter((m) => m.role === 'user' && !m.harness).map((m) => cliMsgText(m.content)), ...log.filter((c) => c.name === 'web_search').map((c) => c.content.slice(0, 3000)).slice(-4), redo.lookup || ''].join('\n')),
-    evidence: () => [...log.filter((c) => ['web_search', 'web_fetch', 'web_interact'].includes(c.name) && c.ok !== false).map((c) => c.content), redo.lookup || ''].join('\n\n'),
+    evidence: () => [t.found || '', ...log.filter((c) => ['web_search', 'web_fetch', 'web_interact'].includes(c.name) && c.ok !== false).map((c) => c.content), redo.lookup || ''].join('\n\n'),
     redo: (kind, v) => { redo[kind] = v; },
-    recallLatest: () => null,
+    recallLatest: () => t.recallLatest || null,
     webOn: () => cliWebOn(),
     localNote: () => cliLocalNote, // a file in the folder: read, not searched
-    searched: (term) => log.some((c) => c.name === 'web_search' && String(c.args?.query || '').toLowerCase().includes(term.toLowerCase())),
+    searched: (term) => String(t.searchedFirst || '').toLowerCase().includes(term.toLowerCase()) || log.some((c) => c.name === 'web_search' && String(c.args?.query || '').toLowerCase().includes(term.toLowerCase())),
     // The term with words from the user's sentence first; when nothing that comes back mentions the term, the term
     // alone once more (public/lookup.js). The results go with the user's message for the second try.
     lookup: async (gap) => {
@@ -2120,6 +2211,12 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     stepLimit: (max) => console.log(`${C.warn}Stopped after ${max} steps (the most for one answer; --max-turns changes it). Say "continue" to go on.${C.reset}`),
   };
   try {
+    // A helper's task is not the user's message: its tools and the guide it names, nothing searched or answered for it.
+    // (The app's Obsidian note work and Office files for models that won't call the tool, the folder for a chat with
+    // none, light turns and its language for the harness's own words are the window's: here the model calls the note
+    // and Office tools itself, every chat has a folder, and the terminal speaks English.)
+    if (helper) { triggerTools(); await namedGuide(); }
+    else await prepareTurn({ isWake: () => false, jokeTurn: () => joke || null, openLinks, sayLang: async () => {}, quickAnswer, searchFirst, recall, notes: async () => {}, office: async () => {}, projectFolder: async () => {}, preview: async () => {}, mcp: async () => {}, canTools: () => allowed.length > 0, lightTurn: () => false, triggerTools, guides: namedGuide, craftGuide }, t);
     await runTurnLoop(host, t);
   } catch (e) {
     live?.stop(); live?.end();
