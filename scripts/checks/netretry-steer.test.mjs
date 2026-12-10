@@ -136,8 +136,13 @@ test('hook parity: the app and the terminal fire the same hook events', () => {
   const cli = fs.readFileSync(path.join(ROOT, 'cli.js'), 'utf8');
   const app = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
   const pick = (src, re) => [...new Set([...src.matchAll(re)].map((m) => m[1]))].sort();
-  const fromCli = pick(cli, /cliHook(?:s|Bg)\(\s*'([A-Za-z]+)'/g);
-  const fromApp = pick(app, /runHooksFor\([^,]+,\s*'([A-Za-z]+)'/g);
+  // The steps' own hooks (Stop, PostToolBatch) fire in the one turn loop both run (public/turnloop.js).
+  const loop = fs.readFileSync(path.join(ROOT, 'public', 'turnloop.js'), 'utf8');
+  const fromLoop = pick(loop, /host\.runHooks\(\s*'([A-Za-z]+)'/g);
+  assert.match(cli, /runHooks: \(event, payload\) => cliHooks\(event,/, 'the CLI runs the loop\'s hooks');
+  assert.match(app, /runHooks: \(event, payload\) => runHooksFor\(s, event, payload\)/, 'the app runs the loop\'s hooks');
+  const fromCli = [...new Set([...pick(cli, /cliHook(?:s|Bg)\(\s*'([A-Za-z]+)'/g), ...fromLoop])].sort();
+  const fromApp = [...new Set([...pick(app, /runHooksFor\([^,]+,\s*'([A-Za-z]+)'/g), ...fromLoop])].sort();
   assert.deepEqual(fromCli, fromApp);
   for (const ev of ['SessionEnd', 'PostToolBatch', 'SubagentStart', 'SubagentStop', 'Notification', 'PostCompact', 'CwdChanged', 'Elicitation', 'ElicitationResult']) assert.ok(fromCli.includes(ev), `the CLI fires ${ev}`);
   // SessionStart and UserPromptSubmit are fired from a loop over their names in both
@@ -147,11 +152,17 @@ test('hook parity: the app and the terminal fire the same hook events', () => {
 test('the CLI and the app use the shared steering and network modules', () => {
   const cli = fs.readFileSync(path.join(ROOT, 'cli.js'), 'utf8');
   const app = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
+  // Both run the one turn loop (public/turnloop.js), which keeps the network retry and the resumed reply.
+  const loop = fs.readFileSync(path.join(ROOT, 'public', 'turnloop.js'), 'utf8');
+  assert.match(loop, /from '\.\/netretry\.js'/);
+  assert.match(loop, /createNetRetry\(/);
+  assert.match(loop, /resumeMessages\(/);
   for (const src of [cli, app]) {
+    assert.match(src, /(from|import\()\s*'\.?\/(public\/)?turnloop\.js'/);
+    assert.match(src, /runTurnLoop\(host, /);
     assert.match(src, /from '\.?\/(public\/)?netretry\.js'/);
     assert.match(src, /from '\.?\/(public\/)?steering\.js'/);
-    assert.match(src, /createNetRetry\(/);
-    assert.match(src, /resumeMessages\(/);
+    assert.match(src, /waitForNet\(/);
     assert.match(src, /steerNote\(/);
   }
   assert.match(cli, /'\/steer ', '\/inject '/, 'the terminal completes /steer and /inject');

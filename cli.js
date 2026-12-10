@@ -106,7 +106,19 @@ let cliNextActions = []; // the last box's answers: typing 1 or 2 at the prompt 
 const { NOTES_RULE_SELF: NOTES_RULE, NOTES_RULE_LEAN, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } = await import('./public/chatnotes.js'); // what compaction keeps
 const { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } = await import('./public/mediaratio.js'); // picture and video shape
 const { SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } = await import('./public/textrules.js');
-const { shipState } = await import('./lib/ship.js');
+const { shipState, detectApp } = await import('./lib/ship.js');
+// One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
+const { runTurnLoop, prepareTurn, isJob, shipRequest, reviewVerdict, withReport, hooksNote, factRedoNote, pageAt, findLinks, MAX_AUTO_LINKS, pagesText, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } = await import('./public/turnloop.js');
+const { fixNames, needsFacts } = await import('./public/textrules.js');
+const { coinIntent, diceIntent, studioReply } = await import('./public/studio.js');
+const { solveAll } = await import('./public/calc.js');
+const { craftGuidesFor } = await import('./public/toolrepair.js');
+// What /api/fs/ship tells the app, for the ship checks (public/turnloop.js shipGap).
+async function cliShipInfo(workspace, folder) {
+  const dir = path.resolve(workspace, folder || '.');
+  const { pkg, ...app } = await detectApp(dir).catch(() => ({}));
+  return { dir, platform: process.platform, ...(await shipState(dir)), app: { ...app, name: pkg?.productName || pkg?.name || '' } };
+}
 const { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, parseLooseJson, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName } = await import('./public/toolrepair.js');
 const { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN } = await import('./public/integrity.js');
 const { taskGoal, crumb, doneSoFar, anchorNote, failed: stepFailed, stallReason, NUDGE, renamesIn, unfinishedNote, cleanEcho, ECHO_RE, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN } = await import('./public/steer.js');
@@ -919,7 +931,7 @@ async function cliModelCall(model, messages, toolDefs, turnUsage, opts = {}) {
       if (o.signal?.aborted || e?.name === 'AbortError') throw e;
       // A rate limit or an overloaded provider: wait it out (Retry-After, or 5 s doubling), up to 15 minutes in all.
       const busy = e.status === 429 || e.status === 529 || e.status === 503 || /rate.?limit|too many requests|overloaded|quota.*(exceeded|reached)/i.test(e.message);
-      if (busy && waited < CLI_RUN.resumeMs) {
+      if (busy && !o.loop && waited < CLI_RUN.resumeMs) { // (in a turn, public/turnloop.js waits it out)
         const ms = Math.min(Math.max(e.retryAfter || 5000 * 2 ** Math.min(tries, 5), 1000), 120000);
         tries++; waited += ms;
         console.log(`${C.dim}(${model.provider}:${model.name} is busy or rate-limited: trying again in ${Math.round(ms / 1000)} s)${C.reset}`);
@@ -932,7 +944,7 @@ async function cliModelCall(model, messages, toolDefs, turnUsage, opts = {}) {
       // So does a network outage (public/netretry.js): another model would not get through either.
       if (isNetworkError(e, { local: /^(ollama|lmstudio|llamacpp|vllm|local)/.test(String(model.provider || '')) })) throw e;
       // Any other failure: the next fallback model, if there is one.
-      const next = CLI_RUN.fallback.shift();
+      const next = o.loop ? null : CLI_RUN.fallback.shift(); // (in a turn, public/turnloop.js picks it)
       if (next) {
         const m = await getAvailableCliModel(next).catch(() => null);
         if (m) {
@@ -1300,31 +1312,9 @@ function cliNeedsConfirm(perm, toolName, args, workspace) {
   return 'WRITE/EXEC';
 }
 
-// Every app built here ships with update.bat and an installer (SHIP_RULE). When the agent made a new app this turn
-// and stopped without them, it gets one reminder, the same check the app does.
-const APP_FILE = /\.(html?|css|m?js|cjs|jsx|tsx?|vue|svelte|py|pyw|cs|csproj|go|rs|java|kt|cpp|cc|c|h|rb|php|dart|swift|lua|ps1)$/i;
-const SHIP_NOISE = /^(\.git\w*|\.vscode|\.idea|node_modules|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|readme(\.\w+)?|license(\.\w+)?|\.env.*|__pycache__|\.venv|venv|build|dist|installer|update\.(bat|sh)|.*\.log)$/i;
-const isBuildRequest = (text) => !!text && text.length < 4000 && BUILD_APP_RE.test(text) && !NO_SHIP_RE.test(text);
-// Returns null when the app is fine, or { text: the reminder, missing: what it lacks }.
-async function cliShipNote(workspace, created) {
-  if (process.platform !== 'win32') return null;
-  const rel = created.filter((f) => APP_FILE.test(f)).map((f) => path.relative(path.resolve(workspace), path.resolve(workspace, f)))
-    .filter((f) => f && !f.startsWith('..') && !path.isAbsolute(f)).map((f) => f.split(path.sep));
-  if (!rel.length) return null;
-  const common = [];
-  for (let i = 0; rel.every((p) => i < p.length - 1 && p[i].toLowerCase() === rel[0][i].toLowerCase()); i++) common.push(rel[0][i]);
-  const folder = common.join('/') || '.';
-  const st = await shipState(path.resolve(workspace, folder)).catch(() => null);
-  if (!st || (st.update && st.installer)) return null;
-  // New files added to a folder that already held a project: the agent decides by itself (SHIP_RULE), no reminder.
-  const top = new Set(rel.map((p) => p[common.length].toLowerCase()));
-  if (st.files.filter((f) => !top.has(f.toLowerCase()) && !SHIP_NOISE.test(f)).length > top.size) return null; // most of it was there before
-  const lacks = [!st.update && 'update.bat', !st.installer && 'installer'].filter(Boolean);
-  return {
-    missing: lacks.join(' or '),
-    text: `Comedy Harness check: you built an app in ${folder === '.' ? 'the working folder' : `"${folder}"`}, but it has no ${lacks.join(' and no ')} yet. Every app made in Comedy Harness ships with update.bat (one double-click updates everything) and a setup installer. Call package_app now with name, folder "${folder}" and launch (what the Start menu shortcut opens)${st.update ? '. update.bat is already there: read it, and unless it really does every step, call package_app with overwrite: true' : ''}. Then run "update.bat nopause" in that folder, check that the setup .exe appeared in its installer folder, and finish with a short summary that tells the user about update.bat and the installer.`,
-  };
-}
+// A request to build an app (and not to leave out the installer), read as the app reads it, so the prompt's shipping
+// rule and the checks before "done" agree (public/turnloop.js).
+const isBuildRequest = shipRequest;
 
 // ---- the saved chat: the terminal's chats are saved with the app's (data/sessions), in the app's own format, so
 // they show in the app's sidebar and either one can carry on with them (comedy -c, --resume, or opening it in the
@@ -1364,6 +1354,13 @@ function cliRecorder({ workspace, model, mode, perm, noSave, from, title, automa
         model: m ? { provider: m.provider, name: m.name, ...(routedFrom ? { routedFrom } : {}) } : null, ts: Date.now(), ...(reply.usage ? { usage: reply.usage } : {}), ...(reply.thinkingBlocks?.length ? { thinkingBlocks: reply.thinkingBlocks } : {}) }, { idGen: cliId });
       soon();
       return msg;
+    },
+    drop(msg) { // a reply the harness set aside (public/turnloop.js): out of the saved chat again
+      const i = msg ? s.messages.lastIndexOf(msg) : -1;
+      if (i < 0) return;
+      s.messages.splice(i, 1);
+      if (s.activeLeaf === msg.id) s.activeLeaf = msg.parentId ?? null;
+      soon();
     },
     tool(tc, content, ok, meta) {
       appendMessage(s, { id: cliId(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: String(content).slice(0, 20000), ok, ts: Date.now() }, { idGen: cliId });
@@ -1569,7 +1566,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     const subModel = isVirtualModel(rawSubModel) ? (await cliResolvePhysical(rawSubModel, { text: task, mode: 'agent' })) || model : rawSubModel;
     // Its own Git copy (lib/worktrees.js), so its changes come back as a branch.
     let wt = null;
-    if (a.isolation === 'worktree' || def?.isolation === 'worktree') {
+    if (!a.review && (a.isolation === 'worktree' || def?.isolation === 'worktree')) {
       try { wt = await srv.createHelperWorktree(workspace, def?.name || 'helper', { sparsePaths: def?.sparsePaths || [], symlinkDirectories: def?.symlinkDirectories || [] }); } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
     }
     const where = wt ? `${wt.path} (your own Git copy of the project, on the branch ${wt.branch}, from its last commit; change files only there)` : workspace;
@@ -1583,6 +1580,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     if (def?.disallowedTools?.length || def?.mcpServers?.length) {
       only = (only || cliModeTools('agent', workspace, { helper: true }).map((t) => t.name)).filter((n) => !def.disallowedTools.includes(n) && (!n.startsWith('mcp_') || !def.mcpServers.length || def.mcpServers.some((x) => n.startsWith(`mcp_${slug(x)}_`))));
     }
+    if (a.review) only = (only || cliModeTools('agent', workspace, { helper: true }).map((t) => t.name)).filter((n) => CLI_READ_ONLY.has(n) || ['run_command', 'manage_task'].includes(n)); // the teamwork reviewer looks and runs, it never edits
     const RANK = { ask: 0, reads: 1, sandbox: 2, workspace: 3, auto: 3, dontask: 3, all: 4 };
     const subPerm = def?.permissionMode && (RANK[def.permissionMode] ?? 9) <= (RANK[perm] ?? 0) ? def.permissionMode : perm;
     const effortBefore = cliEffortSet;
@@ -1740,543 +1738,508 @@ let cliLocalNote = ''; // the note about files the latest message names (userTur
 // or knock-knock line is checked before the reply is shown).
 // signal: Ctrl+C stops the turn (the model call, a running command). rec: the saved chat (cliRecorder), turnId: the
 // user message this answers (file checkpoints). helper: a delegate_task helper (no further delegation).
+// One turn in the terminal and the IDE sessions (ACP runs this on engine threads). The steps are the app's: one
+// loop for every surface (public/turnloop.js runTurnLoop). This function says how each thing is done here: the
+// wire-format history in `messages`, the saved chat (rec), the terminal and stream-json, and the tools in this process.
 async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke, typed, signal, rec, turnId, maxTurns = 25, helper = false, only = null, ckChat, summaryRef = null, sessionId = '', routedFrom = '' }) {
-  const cliNet = createNetRetry({ local: /^(ollama|lmstudio|llamacpp|vllm|local)/.test(String(model?.provider || '')) }); // network outages, one budget per turn (public/netretry.js)
   const onlyThese = (list) => (only ? list.filter((t) => only.includes(t.name) || (t.name === 'find_tool' && only.length > 3)) : list); // a custom helper agent's own tool list
   let allowed = joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper }));
   const lazy = mode !== 'chat' && allowed.some((t) => t.name === 'find_tool');
-  const created = []; // files the agent made new this turn
-  const ship = { asked: false, packaged: false, built: false, wrote: false, folder: null, ran: false, failed: false, toldRun: false, toldFix: false, denied: false };
   const turn = { ...turnFlags(typed), created: [], chat: ckChat === undefined ? rec?.id : ckChat, id: turnId }; // what the user's own words allow (public/integrity.js); the server remembers what this run created; chat + id: file checkpoints
-  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: [scratchHere], ...extra });
   const scratchHere = srv.scratchDirFor(rec?.id || 'cli'); // this chat's scratchpad (public/scratchpad.js)
-  let finished = false;
-  const repeats = {};
-  const g = { failed: new Map(), attempts: new Map(), streak: 0 }; // loop interception for this turn
-  const log = []; // this turn's tool calls: { name, args, content, ok }
+  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: [scratchHere], ...extra });
+  const log = []; // this turn's tool calls, the turn log of public/turnloop.js: { id, name, args, content, ok, denied? }
   if (!helper) cliTurnLogs.push(log);
-  const steer ={ nudges: 0, stalls: 0, verify: 0, checkedAt: -1 };
-  let swept = false; // Big Brain's bug sweep, once per turn
-  let lookedUp = false; // one web search per turn for something the model did not know (public/lookup.js)
   const turnUsage = { total: null }; // this turn's tokens (public/context.js)
   if (typed) cliGoals.push(typed);
   const said = typed ? intentText(typed) : ''; // the same words in English, for a message in another language
-  if (typed && typed.length < 4000) for (const [n, re] of TOOL_TRIGGERS) if ((re.test(typed) || re.test(said)) && allowed.some((t) => t.name === n)) cliActivate(n); // tools the words call for
-  if (isBuildRequest(typed) && allowed.some((t) => t.name === 'package_app')) cliActivate('package_app');
-  if (typed) for (const n of mcpWanted(typed, cliMcpServers)) if (allowed.some((t) => t.name === n)) cliActivate(n); // tools of an MCP server the message names
-  // A guide the user named ("grill me", "good-ui", or REA for reverse-engineer-anything) is loaded before the model
-  // starts, as the app does (autoGuides): small models seldom go looking for one. Once per chat.
-  if (typed && typed.length < 4000 && allowed.some((t) => t.name === 'find_guide')) {
-    const name = srv.matchGuides(typed, workspace).find((g) => g.explicit)?.name;
-    const loaded = (n) => messages.some((m) => toolMeta.get(m)?.name === 'find_guide' && toolMeta.get(m)?.args?.query === n);
-    if (name && !loaded(name)) {
-      const tc = { id: `call_guide_${Date.now().toString(36)}`, name: 'find_guide', args: { query: name } };
-      try {
-        const res = await srv.tools.find_guide(tc.args, workspace);
-        const out = String(typeof res === 'string' ? res : res?.text || '');
-        messages.push(model.provider === 'ollama'
-          ? { role: 'assistant', content: '', tool_calls: [{ function: { name: tc.name, arguments: tc.args } }] }
-          : { role: 'assistant', content: '', tool_calls: [{ id: tc.id, type: 'function', function: { name: tc.name, arguments: JSON.stringify(tc.args) } }] });
-        const msg = model.provider === 'ollama' ? { role: 'tool', content: out, tool_name: tc.name } : { role: 'tool', tool_call_id: tc.id, content: out };
-        toolMeta.set(msg, { name: tc.name, args: tc.args, ok: true, order: -1 });
-        messages.push(msg);
-        console.log(`  ${C.accent}\u25cf${C.reset} ${C.bold}${C.text}find_guide${C.reset} ${C.accentSoft}${name}${C.reset} ${C.faint}(loaded for this task)${C.reset}`);
-      } catch { /* the model can still load it itself */ }
+  // ---- before the first step (prepareTurn in public/turnloop.js, the app's order). What the harness finds goes with
+  // the user's message (as the app attaches it), what it answers itself is the reply.
+  const noteOnUser = (text) => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.role !== 'user' || m.harness) continue;
+      if (typeof m.content === 'string') m.content = `${m.content}\n\n${text}`;
+      else if (Array.isArray(m.content)) { const p = m.content.find((x) => x?.type === 'text'); if (p) p.text = `${p.text}\n\n${text}`; else m.content.unshift({ type: 'text', text }); }
+      return;
     }
-  }
-
-  let overflowRetries = 0;
-  const hb = !helper && ['agent', 'goal', 'boost'].includes(mode) ? newHeartbeat() : null; let hbAsked = false;
+  };
+  const harnessSay = (text) => {
+    console.log(`${renderAssistantHeader()}${renderMarkdown(text)}`);
+    emit({ type: 'assistant', text });
+    messages.push({ role: 'assistant', content: text });
+    rec?.assistant({ content: text, toolCalls: [] }, model, routedFrom);
+  };
+  const harnessLine = (name, what, why) => console.log(`  ${C.accent}●${C.reset} ${C.bold}${C.text}${name}${C.reset} ${C.accentSoft}${what}${C.reset} ${C.faint}(${why})${C.reset}`);
+  // Tools the words call for (TOOL_TRIGGERS), package_app for a build, an MCP server's tools when the message names it.
+  const triggerTools = () => {
+    if (typed && typed.length < 4000) for (const [n, re] of TOOL_TRIGGERS) if ((re.test(typed) || re.test(said)) && allowed.some((t) => t.name === n)) cliActivate(n);
+    if (shipRequest(typed) && allowed.some((t) => t.name === 'package_app')) cliActivate('package_app');
+    if (typed) for (const n of mcpWanted(typed, cliMcpServers)) if (allowed.some((t) => t.name === n)) cliActivate(n);
+  };
+  // A guide loaded for the model before it starts, as a find_guide call of the harness's own (once per chat).
+  const loadGuide = async (name, why) => {
+    if (!name || messages.some((m) => toolMeta.get(m)?.name === 'find_guide' && toolMeta.get(m)?.args?.query === name)) return;
+    const tc = { id: `call_guide_${Date.now().toString(36)}`, name: 'find_guide', args: { query: name } };
+    try {
+      const res = await srv.tools.find_guide(tc.args, workspace);
+      const out = String(typeof res === 'string' ? res : res?.text || '');
+      messages.push(model.provider === 'ollama'
+        ? { role: 'assistant', content: '', tool_calls: [{ function: { name: tc.name, arguments: tc.args } }] }
+        : { role: 'assistant', content: '', tool_calls: [{ id: tc.id, type: 'function', function: { name: tc.name, arguments: JSON.stringify(tc.args) } }] });
+      const msg = model.provider === 'ollama' ? { role: 'tool', content: out, tool_name: tc.name } : { role: 'tool', tool_call_id: tc.id, content: out };
+      toolMeta.set(msg, { name: tc.name, args: tc.args, ok: true, order: -1 });
+      messages.push(msg);
+      harnessLine('find_guide', name, why);
+    } catch { /* the model can still load it itself */ }
+  };
+  // A guide the user named ("grill me", "good-ui", or REA for reverse-engineer-anything): small models seldom go
+  // looking for one. A picture, a video or 3D: its craft guide.
+  const canGuide = () => !!typed && typed.length < 4000 && allowed.some((t) => t.name === 'find_guide');
+  const namedGuide = async () => { if (canGuide()) await loadGuide(srv.matchGuides(typed, workspace).find((g) => g.explicit)?.name, 'loaded for this task'); };
+  const craftGuide = async () => { if (canGuide()) for (const g of craftGuidesFor(typed, said)) await loadGuide(g, 'how to make it look good'); };
+  // Links in the message are opened first (any model, tools or not), within the same limits as web_fetch.
+  const openLinks = async () => {
+    const seen = new Set();
+    const links = findLinks(typed).filter((l) => !seen.has(l.href) && seen.add(l.href)).slice(0, MAX_AUTO_LINKS);
+    if (!links.length) return false;
+    const pages = [];
+    for (const l of links) {
+      if (signal?.aborted) break;
+      if (!cliWebOn()) { pages.push({ url: l.href, ok: false, text: 'Internet access is turned off (Settings → Permissions).' }); continue; }
+      const lim = srv.toolLimits('web_fetch', { url: l.href }, workspace, { preset: perm, addedFolders: [scratchHere] });
+      if (lim?.refuse || lim?.ask) { pages.push({ url: l.href, ok: false, text: lim.refuse || lim.ask }); continue; }
+      harnessLine('web_fetch', l.href, 'opened by Comedy Harness');
+      let text = ''; let ok = false;
+      try { const r = await srv.toolFor('web_fetch')({ url: l.href }, workspace, toolCtx()); text = String(typeof r === 'string' ? r : r?.text || ''); ok = !/^Error:/.test(text); }
+      catch (e) { text = `Error: ${e.message}`; }
+      if (!ok && !l.explicit) continue; // a bare "word.com" that doesn't open was probably not meant as a link
+      pages.push({ url: l.href, ok, text });
+    }
+    if (!pages.length) return false;
+    noteOnUser(pagesNote(pagesText(pages)));
+    return true;
+  };
+  // Dice, coins and exact math are answered by the harness itself, exact and instant (lib/studio.js, public/calc.js).
+  const quickAnswer = async () => {
+    if (!typed) return false;
+    const text = typed.replace(/\s+/g, ' ').trim();
+    const coins = coinIntent(said);
+    const dice = coins ? '' : diceIntent(said);
+    try {
+      const r = coins ? await srv.tools.flip_coin({ count: coins }, workspace) : dice && !dice.startsWith('ask:') ? await srv.tools.roll_dice({ dice }, workspace) : null;
+      if (r) { harnessSay(studioReply(r.meta?.studio || {}) || String(r.text || '')); t.final = true; return true; }
+    } catch { return false; }
+    const lastU = [...messages].reverse().find((m) => m.role === 'user' && !m.harness);
+    const pictures = (Array.isArray(lastU?.content) && lastU.content.some((p) => p?.type === 'image_url')) || !!lastU?.images?.length;
+    const solved = pictures ? [] : solveAll(text);
+    if (!solved.length) return false;
+    const rest = solved.reduce((x, r) => x.replace(r.question, ' '), text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    if (rest.length <= 12) { harnessSay(solved.map((r) => studioReply({ kind: 'calc', input: r.input, result: r.result })).join('\n\n')); t.final = true; return true; }
+    return !(needsFacts(rest) || needsWeb(rest)); // (Big Brain's note gives the model the sums)
+  };
+  // A factual question about a named thing, or one about the news, is searched first.
+  const searchFirst = async () => {
+    if (!cliWebOn() || !typed) return;
+    const query = searchFirstQuery({ typed: typed.replace(/\s+/g, ' ').trim(), raw: typed, hasSearchTool: allowed.some((x) => x.name === 'web_search') });
+    if (!query) return;
+    harnessLine('web_search', query, 'searched first by Comedy Harness');
+    try {
+      const r = await srv.webSearch(query);
+      if (!r.results?.length) return;
+      t.found = resultsText(r.results); t.searchedFirst = query;
+      noteOnUser(searchNote(t.found));
+    } catch { /* the model can search itself */ }
+  };
+  // "What did we talk about last time?": the earlier chats are looked up; "what's my previous conversation?" is
+  // answered by the harness from the list.
+  const recall = async () => {
+    if (!typed || !recallWanted(typed)) return;
+    let list = [];
+    try { list = await srv.recallFromIndex(typed.slice(0, 500), rec?.id, workspace); } catch { return; }
+    if (!list?.length) return;
+    harnessLine('search_chats', `${list.length} earlier chat${list.length === 1 ? '' : 's'}`, 'looked through by Comedy Harness');
+    const latest = !!list[0].latest;
+    if (latest && recallIsAnswer(typed)) { harnessSay(`${recallYes(typed)}${recallAnswer(list)}`); t.final = true; return; }
+    noteOnUser(recallNote(formatRecall(list), latest));
+    if (latest) t.recallLatest = { answer: recallAnswer(list) };
+  };
   if (!helper) cliTurnWrap = null;
-  for (let step = 0; step < maxTurns; step++) {
-    if (signal?.aborted) { console.log(`${C.warn}Stopped.${C.reset}`); return; }
-    // the everyday tools in their order, then the loaded extras in the order they were loaded (see cliActivate)
-    const activeTools = !lazy ? allowed : [...allowed.filter((t) => (CLI_CORE.has(t.name) || CLI_EXT_TOOLS.has(t.name)) && !cliActive.has(t.name)), ...[...cliActive].map((n) => allowed.find((t) => t.name === n)).filter(Boolean)];
-    const later = allowed.filter((t) => !activeTools.includes(t));
-    const curSummary = () => (summaryRef ? summaryRef.value : cliSummary);
-    const others = helper ? [] : await cliBeat(rec, workspace, model, log); // the other models running in this folder (lib/runningjobs.js)
-    // The heartbeat (public/turnend.js): two minutes or 15 tool calls without a word, and the model is asked for one
-    // short status line.
-    if (hb && step > 0 && heartbeatDue(hb)) { messages.push({ role: 'user', content: HEARTBEAT_NOTE }); heartbeatAsked(hb); hbAsked = true; }
-    let view = cliView(messages, model, log, mode === 'plan', curSummary(), summaryRef ? (summaryRef.kept || {}) : null);
-    if (await cliCompact(model, messages, view, activeTools, turnUsage, { helper, summaryRef, signal })) view = cliView(messages, model, log, mode === 'plan', curSummary(), summaryRef ? (summaryRef.kept || {}) : null); // past 80% of the window: fold the oldest part
-    if (others.length && view.length) { const last = view[view.length - 1]; view[view.length - 1] = { ...last, content: `${typeof last.content === 'string' ? last.content : cliMsgText(last.content)}\n\n${othersNote(others)}` }; }
-    let reply; let live; let stepOverflowRetried = false;
-    let said = ''; let resumedFrom = ''; let viewBase = null; // a reply the network cut off goes on from where it stopped
-    for (;;) {
-      live = cliLive();
-      try {
-        reply = await cliModelCall(model, view, activeTools, turnUsage, { signal, onText: (t) => { said += t; live.text(t); }, onThink: live.think, sessionId: sessionId || rec?.id || '', turnId });
-        if (resumedFrom) { reply.content = joinResumed(resumedFrom, reply.content || ''); view = viewBase; }
-        break;
-      } catch (e) {
-        live.stop(); live.end();
-        if (signal?.aborted || e?.name === 'AbortError') { console.log(`\n${C.warn}Stopped.${C.reset}`); return; }
-        // A network outage (public/netretry.js): its own budget, and the wait ends once the computer is online again.
-        // No tool call of this step has run yet, so going on from the words already said repeats nothing.
-        const netWait = cliNet.next(e);
-        if (netWait != null) {
-          console.log(`\n${C.dim}(The connection dropped${said ? ' mid-reply' : ''}: trying again in ${Math.round(netWait / 1000)} s${said ? ', going on from where it stopped' : ''}.)${C.reset}`);
-          emit({ type: 'system', subtype: 'network_retry', wait_ms: netWait, resumed: !!said, error: String(e?.message || e).slice(0, 200) });
-          await waitForNet(netWait, { signal, online: async () => (await srv.netWatch.get(true).catch(() => null))?.online === true }).catch(() => {});
-          if (signal?.aborted) { console.log(`\n${C.warn}Stopped.${C.reset}`); return; }
-          if (said) { viewBase ||= view; resumedFrom = said; view = resumeMessages(viewBase, said); }
-          continue;
-        }
-        if (!stepOverflowRetried && overflowRetries < 2 && isContextOverflowError(e)) {
-          const compacted = await cliCompact(model, messages, view, activeTools, turnUsage, { force: true, helper, summaryRef, signal });
-          if (compacted) {
-            stepOverflowRetried = true; overflowRetries++;
-            view = cliView(messages, model, log, mode === 'plan', curSummary(), summaryRef ? (summaryRef.kept || {}) : null);
-            continue;
-          }
-        }
-        throw e;
-      }
-    }
-    live.stop();
-    if (!stepOverflowRetried && overflowRetries < 2 && !signal?.aborted && isTruncatedResponse(reply.stopReason, reply.toolCalls)) {
-      const compacted = await cliCompact(model, messages, view, activeTools, turnUsage, { force: true, helper, summaryRef, signal });
-      if (compacted) {
-        live.end();
-        overflowRetries++;
-        continue;
-      }
-    }
-    if (!reply.toolCalls.length && reply.content && activeTools.length) { // a call written as text (JSON, or "find_guide good-ui")
-      const r = rescueTextCalls(reply.content, activeTools, later);
-      if (r) { reply.toolCalls = r.calls; reply.content = r.text; }
-    }
-    // other harnesses' names and arguments, see toolrepair.js; a video tool (the app's) is answered that it needs the app
-    reply.toolCalls = reply.toolCalls.map((tc) => (VIDEO_TOOLS.includes(tc.name) || tc.name === 'start_session' ? tc : repairToolCall(tc, activeTools, later)));
-    const echoed = !reply.toolCalls.length && (/<\/?tool_(?:response|result|output)>|\[Comedy Harness, not part of the tool output/.test(reply.content || '') || ECHO_RE.test(reply.content || '')); // a made-up tool result (public/steer.js)
-    if (reply.content) reply.content = cleanEcho(reply.content.replace(/<\/?tool_(?:response|call|result)>\s*/g, '')); // small models echo the wrapper around a tool result, and the harness's own notes
-    for (const tc of reply.toolCalls) if (tc.activate) cliActivate(tc.activate); // a tool called by name loads
-    const miss = joke && !reply.toolCalls.length ? checkReply(joke, reply.content) : null;
-    if (miss) {
-      // One more try with a firmer note; if that misses too, the line goes in as it should be.
-      const again = messages.map((m, i) => (i === messages.length - 1 && m.role === 'user' ? { ...m, content: `${m.content}\n\n${redoNote(miss)}` } : m));
-      const second = await cliModelCall(model, again, activeTools, turnUsage, { signal, sessionId: sessionId || rec?.id || '', turnId });
-      const still = checkReply(joke, second.content);
-      reply.content = still && miss.fix ? (miss.mode === 'append' ? `${miss.fix}\n\n${second.content}` : miss.fix) : second.content;
-    }
-    if (typed && reply.content && !reply.toolCalls.length) reply.content = fixReply(typed, reply.content); // pun spelling echoed back -> real name; a wrong count or date gets the exact one (Big Brain)
-    if (joke && reply.content) reply.content = tidyReply(joke, reply.content); // no "/s" after a punchline
-    // Gave up for lack of knowledge ("MCP is not a concept I know"): one web search for the term the user wrote, then
-    // one more try from the results. Once per turn, never for something already searched (public/lookup.js).
-    if (!reply.toolCalls.length && !lookedUp && typed && cliWebOn() && !joke?.quiet) {
-      const gap = knowledgeGap(reply.content, typed);
-      const searched = gap && log.some((c) => c.name === 'web_search' && String(c.args?.query || '').toLowerCase().includes(gap.term.toLowerCase()));
-      if (gap && !searched && !cliLocalNote.toLowerCase().includes(gap.term.toLowerCase())) { // (a file in the folder is read, not searched)
-        lookedUp = true;
-        live.end();
-        process.stdout.write('\r\x1b[K');
-        console.log(`  ${C.accent}\u25cf${C.reset} ${C.bold}${C.text}web_search${C.reset} ${C.accentSoft}${gap.term}${C.reset} ${C.faint}(auto-lookup "${gap.query}")${C.reset}`);
-        let hits = [];
-        try {
-          hits = resultsMention((await srv.webSearch(gap.query)).results, gap.term);
-          // Nothing about the term: the term alone, once (the extra words can throw Wikipedia off). At most two queries.
-          if (!hits.length && gap.query.toLowerCase() !== gap.term.toLowerCase()) hits = resultsMention((await srv.webSearch(gap.term)).results, gap.term);
-        } catch { /* nothing found */ }
-        if (hits.length) {
-          console.log(`  ${C.rule}\u2570\u2500${C.reset} ${C.muted}${hits.length} result${hits.length === 1 ? '' : 's'}: ${hits.map((x) => x.title).join(' | ').slice(0, 110)}${C.reset}`);
-          messages.push({ role: 'assistant', content: reply.content || '' });
-          messages.push({ role: 'user', content: `[Web search results fetched just now by Comedy Harness:\n${hits.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n')}\n]\n\n${lookupNote(gap.term)}` });
-          continue;
-        }
-        reply.content = `${reply.content}\n\n${lookupEmpty(gap.term)}`;
-      }
-    }
-    live.show(reply.content);
-    if (reply.content) emit({ type: 'assistant', text: reply.content });
-    const assistantMsg = {
-      role: 'assistant',
-      content: reply.content || '',
-      ...(reply.toolCalls.length ? {
-        tool_calls: model.provider === 'ollama'
-          ? reply.toolCalls.map((t) => ({ function: { name: t.name, arguments: t.args } }))
-          : reply.toolCalls.map((t) => ({ id: t.id, type: 'function', function: { name: t.name, arguments: JSON.stringify(t.args) } })),
-      } : {}),
-    };
-    if (reply.thinkingBlocks?.length) assistantMsg.thinking_blocks = reply.thinkingBlocks; // (Anthropic: sent back with the reply)
-    messages.push(assistantMsg);
-    const recMsg = rec?.assistant(reply, model, routedFrom);
-    // The status line asked for by the heartbeat came alone: not the answer, the job goes on (once per heartbeat).
-    if (hb) {
-      const statusOnly = hbAsked && !reply.toolCalls.length && String(reply.content || '').trim().length < 400 && !signal?.aborted;
-      hbAsked = false;
-      heartbeatAfter(hb, { text: reply.content, calls: reply.toolCalls.length });
-      if (statusOnly) { messages.push({ role: 'user', content: HEARTBEAT_ONWARD }); continue; }
-    }
-    if (!reply.toolCalls.length) {
-      // Asked to build an app, but the code is only in the chat (or it says it made files) and nothing was written.
-      const onlyText = !ship.wrote && allowed.some((t) => t.name === 'write_file') && typed && typed.length < 4000 && BUILD_APP_RE.test(typed)
-        && (CODE_IN_CHAT_RE.test(reply.content || '') || CLAIMS_BUILT_RE.test(reply.content || ''));
-      if (onlyText && ship.built) console.log(`${C.warn}Nothing was saved: no file was written, so this app, its update.bat and its installer exist only as text above.${C.reset}`);
-      if (onlyText && !ship.built) {
-        ship.built = true;
-        const st = await shipState(path.resolve(workspace)).catch(() => ({ files: [] }));
-        console.log(`${C.dim}(Comedy Harness: nothing was written, asking it to create the files)${C.reset}`);
-        messages.push({ role: 'user', content: `Comedy Harness check: no file was written this turn. Everything in the working folder ${workspace}: ${st.files.join(', ') || '(nothing)'}. Code shown in the chat is not saved anywhere, so the app does not exist yet. Build it for real now: create each file with write_file (you can reuse the code you just wrote), check that it works, then call package_app and run "update.bat nopause". Only say a file or installer exists after a tool result shows it.` });
-        continue;
-      }
-      // A new app with no update.bat or installer: one reminder, then a plain note if it still has none.
-      if (ship.folder === null && !ship.denied && created.length && allowed.some((t) => t.name === 'package_app') && isBuildRequest(typed)) {
-        const note = await cliShipNote(workspace, created);
-        if (note && !ship.asked) {
-          ship.asked = true;
-          cliActivate('package_app'); // the reminder asks for it, so it loads
-          console.log(`${C.dim}(Comedy Harness: asking it to add update.bat and the installer)${C.reset}`);
-          messages.push({ role: 'user', content: note.text });
-          continue;
-        }
-        if (note) console.log(`${C.warn}This app has no ${note.missing} yet.${C.reset}`);
-      }
-      // update.bat ran and failed: one pass to fix it, then a plain note.
-      if (ship.folder !== null && ship.failed && process.platform === 'win32') {
-        if (!ship.toldFix) {
-          ship.toldFix = true;
-          console.log(`${C.dim}(Comedy Harness: update.bat failed, asking it to fix it)${C.reset}`);
-          messages.push({ role: 'user', content: `Comedy Harness check: update.bat in "${ship.folder}" failed (its output is above), so there is no new setup file. Read what went wrong and fix it. If it was not found, the command was run in the wrong folder: run exactly this with run_command, which works from any folder: & "${path.join(path.resolve(workspace, ship.folder), 'update.bat')}" nopause\nIf update.bat itself failed, call package_app again with overwrite: true and real update and build commands (no comments or placeholders; leave update and build out when the app needs none), then run it again. Check that the setup .exe appeared.` });
-          continue;
-        }
-        console.log(`${C.warn}update.bat in ${path.resolve(workspace, ship.folder)} failed, so the setup file was not built. Its output above says why.${C.reset}`);
-      }
-      // package_app wrote update.bat, but it was never run: there is no setup file yet.
-      if (ship.folder !== null && !ship.ran && process.platform === 'win32') {
-        const dir = path.resolve(workspace, ship.folder);
-        const st = await shipState(dir).catch(() => null);
-        if (st?.update && !st.setup.length) {
-          if (!ship.toldRun) {
-            ship.toldRun = true;
-            console.log(`${C.dim}(Comedy Harness: update.bat was never run, asking it to build the setup file)${C.reset}`);
-            messages.push({ role: 'user', content: `Comedy Harness check: package_app wrote update.bat in "${ship.folder}", but update.bat has not been run, so there is no setup file in its installer folder yet. Run exactly this with run_command now (it works from any folder; if it downloads packages, the user is asked first): & "${path.join(dir, 'update.bat')}" nopause\nThen check that the setup .exe appeared and finish with your summary. Do not tell the user about a setup file before it exists.` });
-            continue;
-          }
-          console.log(`${C.warn}The setup file has not been built yet: double-click update.bat in ${dir} to build it.${C.reset}`);
-        }
-      }
-      // Force tool mode and the check before "done" (public/steer.js), the same as the app.
-      if (['agent', 'goal', 'boost'].includes(mode) && activeTools.some((t) => t.name === 'run_command') && steer.nudges < 6 && !joke?.quiet) {
-        const lastCall = log.at(-1);
-        const lastFailed = !!lastCall && stepFailed(lastCall.content, lastCall.ok);
-        const why = steer.stalls < 3 ? stallReason(reply.content, { lastFailed, steps: log.length, names: activeTools.map((t) => t.name), echoed }) : null;
-        let nudge = why ? NUDGE[why] : '';
-        if (why) steer.stalls++;
-        const writes = log.filter((c) => ['write_file', 'edit_file', 'multi_edit', 'apply_patch'].includes(c.name) && !stepFailed(c.content, c.ok));
-        const lastWrite = writes.length ? log.lastIndexOf(writes.at(-1)) : -1;
-        if (!nudge && writes.length && steer.verify < 2 && lastWrite > steer.checkedAt) {
-          steer.checkedAt = lastWrite;
-          const files = [...new Set(writes.map((c) => c.args.path).filter(Boolean))];
-          const renames = writes.flatMap((c) => {
-            const a = c.args || {};
-            const before = c.name === 'edit_file' ? a.old_string : c.name === 'multi_edit' ? (a.edits || []).map((e) => e?.old_string || '').join('\n') : String(a.patch || '').split('\n').filter((l) => /^-(?!--)/.test(l)).join('\n');
-            const after = c.name === 'edit_file' ? a.new_string : c.name === 'multi_edit' ? (a.edits || []).map((e) => e?.new_string || '').join('\n') : String(a.patch || '').split('\n').filter((l) => /^\+(?!\+\+)/.test(l)).join('\n');
-            return renamesIn(before || '', after || '');
-          });
-          const check = srv.workCheck(workspace, files, renames);
-          const ranAfter = log.slice(lastWrite + 1).some((c) => c.name === 'run_command');
-          if (check.leftovers.length) nudge = NUDGE.leftover(check.leftovers[0]);
-          else if (check.verify && !ranAfter) nudge = NUDGE.verify(files, check.verify);
-          else if (check.slow?.length && !steer.perf) { nudge = NUDGE.slow(check.slow); steer.perf = true; } // the speed check (lib/perflint.js)
-          if (nudge) steer.verify++;
-        }
-        if (nudge) {
-          steer.nudges++;
-          console.log(`${C.dim}(Comedy Harness: ${nudge.replace(/^SYSTEM: /, '').slice(0, 110)}…)${C.reset}`);
-          messages.push({ role: 'user', content: nudge });
-          continue;
-        }
-      }
-      // Big Brain's bug sweep (as in the app): a small model, or thinking at Off or Low, gets one focused question with
-      // the code in front of it, once a job that changed code is done and working (public/plugins/bigbrain.js).
-      if (!swept && ['agent', 'goal', 'boost'].includes(mode) && cliWeak(model) && activeTools.some((t) => t.name === 'edit_file') && !joke?.quiet) {
-        swept = true;
-        const ok = (c) => !stepFailed(c.content, c.ok);
-        const code = (c) => APP_FILE.test(String(c.args?.path || ''));
-        const writes = log.filter((c) => ['write_file', 'edit_file', 'multi_edit'].includes(c.name) && code(c) && ok(c));
-        const runs = writes.length ? log.slice(log.lastIndexOf(writes.at(-1)) + 1).filter((c) => c.name === 'run_command') : [];
-        if (writes.length && (!runs.length || ok(runs.at(-1)))) {
-          const paths = [...new Set(log.filter((c) => ['write_file', 'edit_file', 'multi_edit', 'read_file'].includes(c.name) && code(c) && ok(c)).map((c) => String(c.args.path)))].slice(0, 3);
-          const files = paths.map((p) => { try { return { path: p, text: fs.readFileSync(path.resolve(workspace, p), 'utf8') }; } catch { return null; } }).filter(Boolean);
-          const note = bugSweepNote(files);
-          if (note) {
-            console.log(`${C.dim}(Comedy Harness: bug sweep, one more look at ${files.map((f) => f.path).join(', ')})${C.reset}`);
-            messages.push({ role: 'user', content: note });
-            continue;
-          }
-        }
-      }
-      // Still broken when the nudges ran out: say so plainly instead of letting "done" stand.
-      if (['agent', 'goal', 'boost'].includes(mode)) {
-        const writes = log.filter((c) => ['write_file', 'edit_file', 'multi_edit', 'apply_patch'].includes(c.name) && !stepFailed(c.content, c.ok));
-        if (writes.length) {
-          const lastWrite = log.lastIndexOf(writes.at(-1));
-          const runs = log.slice(lastWrite + 1).filter((c) => c.name === 'run_command');
-          const renames = writes.flatMap((c) => (c.name === 'edit_file' ? renamesIn(c.args.old_string || '', c.args.new_string || '') : []));
-          const check = srv.workCheck(workspace, [...new Set(writes.map((c) => c.args.path).filter(Boolean))], renames);
-          const note = unfinishedNote({ leftovers: check.leftovers, lastRunFailed: runs.length > 0 && stepFailed(runs.at(-1).content, runs.at(-1).ok), unverified: !runs.length ? check.verify || '' : '' });
-          if (note) console.log(`${C.warn}${note}${C.reset}`);
-        }
-        // The report (public/report.js): what this job changed, added and ran, from the tool log, when the reply has
-        // none; a report that leaves out a changed file gets it named. It stays in the history for the next turn.
-        const facts = reportFacts(log);
-        let extra = '';
-        const copies = missingCopies(reply.content, facts); // "A copy of the old file is at …" (lib/oldcopies.js)
-        if (copies.length) { console.log(`\n${copies.join('\n')}`); assistantMsg.content = `${assistantMsg.content}\n\n${copies.join('\n')}`; if (recMsg) recMsg.content = assistantMsg.content; }
-        if (!hasReport(reply.content)) extra = reportText(facts);
-        else { const missing = missingFromReport(reply.content, facts); if (missing.length) extra = `Also changed this turn (from the tool log): ${missing.join(', ')}`; }
-        if (extra) { console.log(`\n${C.dim}${extra}${C.reset}`); assistantMsg.content = `${assistantMsg.content}\n\n${extra}`; if (recMsg) recMsg.content = assistantMsg.content; }
-        if (!helper) await cliJobNotes(facts, assistantMsg.content); // the reply with the report the harness added
-        // The next-step box (public/turnend.js): the model's wrap_up, or the harness's recap from the tool log.
-        const box = !helper ? cliTurnWrap || harnessRecap(facts) : null;
-        if (box) { cliNextStep(box); if (recMsg) { recMsg.nextStep = box; rec?.save?.(); } }
-      }
-      // A steer typed while this last reply was written: the turn goes on with it instead of ending. Context alone
-      // (/inject) waits for the next message.
-      if (!helper && hasSteer(cliSteerQueue)) {
-        const items = cliSteerQueue.splice(0, cliSteerQueue.length);
-        messages.push({ role: 'user', content: steerNote(items) });
-        emit({ type: 'system', subtype: 'steer_applied', content: items.map((x) => (typeof x === 'string' ? x : x.text)).join('\n\n') });
-        continue;
-      }
-      if (!helper && cliSteerQueue.length) cliInjected.push(...cliSteerQueue.splice(0, cliSteerQueue.length));
-      finished = true;
-      break;
-    }
 
-    // The same rules as the app's loop: reads in a row that need no OK start together (up to 6; their results are
-    // still handled in order), and the rest of a reply is skipped once the user says no; a change to a file whose
-    // earlier change in this reply failed is skipped too. Every call gets a result.
-    const calls = reply.toolCalls;
-    for (const c of calls) if (c.args && typeof c.args === 'object') c.args = mapScratch(c.args, scratchHere); // scratchpad/... -> this chat's scratchpad
-    // The shape picked with /ratio: every picture and video is made in it, unless the user's message asks for another
-    // size or shape; an svg drawn for another shape goes back to the model (public/mediaratio.js, as in the app).
-    if (ratioInfo(cliRatio)) {
-      for (const c of calls) {
-        if (!CLI_SHAPED.has(c.name) || c.error || !c.args || typeof c.args !== 'object') continue;
-        const sh = chatShape(c.name, c.args, { ratio: cliRatio, userText: cliGoals.at(-1) || '' });
-        if (sh.error) c.error = `Error: ${sh.error}`; else c.args = sh.args;
-      }
+  // ---- one call: the same rules as the app and the server, here in this process
+  const toolFn = (tc) => acpToolFn(tc.name) || srv.toolFor(tc.name) || (tc.name.startsWith('rea_') ? (a, ws) => srv.reaCall(tc.name.slice(4), a, ws, srv.settings)
+    : CLI_MCP.has(tc.name) ? (a, ws) => srv.mcpCall(srv.settings, ws, tc.name, a)
+      : CLI_EXT_TOOLS.has(tc.name) ? (a, ws, c) => srv.extensions.runTool(tc.name, a, ws, c) : null);
+  // Whether a call waits for an OK: the same rules as the app and the server (public/approval.js); studio and note
+  // tools keep the CLI's own rules. 'run' | 'ask' | 'deny' | 'check'.
+  const decide = (c, hook = '') => (srv.pageDecides(c.name) ? (cliNeedsConfirm(perm, c.name, c.args, workspace) && hook !== 'allow' ? 'ask' : 'run')
+    : srv.serverApproval(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: [scratchHere] }));
+  const limited = (c) => srv.toolLimits(c.name, c.args || {}, workspace, { preset: perm, addedFolders: [scratchHere] });
+  const announce = (tc) => { console.log(formatToolCall(tc.name, tc.args || {})); emit({ type: 'tool_use', id: tc.id, name: tc.name, input: tc.args || {} }); };
+  const runOne = async (tc, grouped) => {
+    if (grouped) tc.announceLater = true; else announce(tc); // reads that run together print in order, as each result comes
+    if (tc.name === 'find_tool') return { ok: true, output: cliFindTool(tc.args?.query ?? tc.args?.name, allowed) };
+    // The task list, a question, a memory, earlier chats and helpers are the harness's own (no approval).
+    if (CLI_HARNESS.has(tc.name)) {
+      const r = await cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId });
+      return { ok: r.ok !== false, output: r.output };
     }
-    const started = new Map(); // call -> its promise, for reads started early
-    let skipAll = '';
-    const failedPaths = new Set();
-    const toolFn = (tc) => acpToolFn(tc.name) || srv.toolFor(tc.name) || (tc.name.startsWith('rea_') ? (a, ws) => srv.reaCall(tc.name.slice(4), a, ws, srv.settings)
-      : CLI_MCP.has(tc.name) ? (a, ws) => srv.mcpCall(srv.settings, ws, tc.name, a)
-        : CLI_EXT_TOOLS.has(tc.name) ? (a, ws, c) => srv.extensions.runTool(tc.name, a, ws, c) : null);
-    // Whether a call waits for an OK: the same rules as the app and the server (public/approval.js); studio and note
-    // tools keep the CLI's own rules. 'run' | 'ask' | 'deny' | 'check'.
-    const decide = (c, hook = '') => (srv.pageDecides(c.name) ? (cliNeedsConfirm(perm, c.name, c.args, workspace) && hook !== 'allow' ? 'ask' : 'run')
-      : srv.serverApproval(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: [scratchHere] }));
-    for (let ci = 0; ci < calls.length; ci++) {
-      const tc = calls[ci];
-      const limited = (c) => srv.toolLimits(c.name, c.args || {}, workspace, { preset: perm, addedFolders: [scratchHere] });
-      if (!started.has(tc) && CLI_PARALLEL.has(tc.name) && !tc.error && decide(tc) === 'run' && !limited(tc)) {
-        for (let j = ci; j < calls.length && j < ci + 6; j++) {
-          const c = calls[j];
-          if (!CLI_PARALLEL.has(c.name) || c.error || decide(c) !== 'run' || limited(c)) break;
-          const fn = toolFn(c);
-          if (!fn) break;
-          const p = Promise.resolve().then(() => fn(c.args, workspace, toolCtx()));
-          p.catch(() => {}); // a read that is never used (refused below) must not crash the run
-          started.set(c, p);
-        }
-      }
-      console.log(formatToolCall(tc.name, tc.args || {}));
-      emit({ type: 'tool_use', id: tc.id, name: tc.name, input: tc.args || {} });
-      const pushTool = (content, ok, meta = null) => { // the result, remembered for pruning and the anchor (public/steer.js)
-        // Outside data that reads like instructions to the AI (public/safety.js): a note for the model, a line for you.
-        const signs = checksResult(tc.name, tc.args || {}) ? injectionSigns(content) : [];
-        if (signs.length) content = `${content}\n\n${dataNote(signs, tc.name)}`;
-        const msg = model.provider === 'ollama' ? { role: 'tool', content: String(content), tool_name: tc.name } : { role: 'tool', tool_call_id: tc.id, content: String(content) };
-        toolMeta.set(msg, { name: tc.name, args: tc.args || {}, ok, order: log.length });
-        log.push({ name: tc.name, args: tc.args || {}, content: String(content), ok });
-        messages.push(msg);
-        rec?.tool(tc, String(content), ok, meta);
-        emit({ type: 'tool_result', id: tc.id, name: tc.name, ok, output: String(content).slice(0, 4000) });
-        console.log(formatToolResult(content, ok, meta));
-        if (signs.length) console.log(`  ${C.warn}! Text in this result reads like instructions to the AI: it was treated as data.${C.reset}`);
-        // The checks line under a test run as it finishes (public/checks.js reads what the test runner printed).
-        const checks = ['run_command', 'manage_task'].includes(tc.name) ? testCounts(String(content)) : null;
-        if (checks) console.log(`  ${C.rule}\u2570\u2500${C.reset} ${checks.passed ? C.ok : C.dim}${checks.passed} passing${C.reset} ${C.faint}\u00b7${C.reset} ${checks.failed ? C.bad : C.dim}${checks.failed} failing${C.reset} ${C.faint}\u00b7${C.reset} ${C.dim}${checks.pending} pending${C.reset}`);
-      };
-      // Loop interception (the same as the app's runGuarded): a call that could not be repaired, an identical call
-      // that already failed, or the same attempt failing a third time answers with a SYSTEM note instead of running.
-      const key = callKey(tc);
-      const fk = failKey(tc);
-      const tries = fk ? g.attempts.get(fk) : null;
-      const target = ['write_file', 'edit_file', 'multi_edit'].includes(tc.name) && tc.args?.path ? String(tc.args.path).replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase() : '';
-      const skipped = skipAll || (target && failedPaths.has(target) ? `Not run: the change to ${tc.args.path} just before this one, in the same reply, failed, so this one was written for a file that is not what you expected. Read ${tc.args.path} again, then make the changes again.` : '');
-      if (skipped) { pushTool(skipped, false); continue; }
-      const refusal = tc.error || (g.failed.has(key) ? repeatNote(g.failed.get(key)) : '') || (tries && tries.count >= 2 ? sameAttemptNote(tc, tries.count, tries.output) : '');
-      if (refusal) { g.streak++; pushTool(refusal, false); continue; }
-      if (tc.name === 'find_tool') { pushTool(cliFindTool(tc.args?.query ?? tc.args?.name, allowed), true); continue; }
-      // The task list, a question, a memory, earlier chats and helpers are the harness's own (no approval).
-      if (CLI_HARNESS.has(tc.name)) {
-        const r = await cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId });
-        pushTool(r.output, r.ok !== false);
-        continue;
-      }
-      const again = repeatSeen(repeats, key, CLI_READ_ONLY.has(tc.name)); // the same successful call again (DeepSeek Harness's reminder)
-      if (again?.skip) { pushTool(again.note, true); continue; }
-      if (tc.name === 'package_app') ship.packaged = true;
-      if (tc.name === 'run_command' && /\bupdate\.bat\b/i.test(String(tc.args?.command || ''))) ship.ran = true; // tried, even if refused: no second ask
-      // A web server only to look at a plain page is not needed: the folder is served already (public/preview.js).
-      if ((tc.name === 'run_command' || (tc.name === 'manage_task' && tc.args?.action === 'start')) && isStaticServer(tc.args?.command)) {
-        const base = await srv.previewUrlFor(workspace).catch(() => '');
-        if (base) { pushTool(previewNote(base), true); continue; }
-      }
-      if (['web_fetch', 'web_interact'].includes(tc.name) && /^file:/i.test(String(tc.args?.url || ''))) {
-        const http = previewForFileUrl(tc.args.url, workspace, await srv.previewUrlFor(workspace).catch(() => ''));
-        if (http) tc.args = { ...tc.args, url: http };
-      }
-      // The hard limits (server.js toolLimits): permission rules that deny, the denylist, the Sandbox, the Internet
-      // policy. A rule that says ask, or a site off the allowlist, asks below.
-      const lim = srv.toolLimits(tc.name, tc.args || {}, workspace, { preset: perm, addedFolders: [scratchHere] });
-      if (lim?.refuse) { pushTool(`Error: ${lim.refuse}`, false); continue; }
-      // A custom mode's own limits (lib/modes.js): its tool allow-list and editPaths, the same check the server makes.
-      const modeWhy = srv.modeToolProblem(tc.name, tc.args || {}, workspace, mode);
-      if (modeWhy) { pushTool(`Error: ${modeWhy}`, false); continue; }
-      // Your hooks (lib/hooks.js): one can stop this call, let it run without asking, or always ask.
-      const pre = await cliHooks('PreToolUse', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace);
-      if (pre.decision === 'block') { pushTool(`Error: The user's hook stopped this call: ${pre.reason}`, false); continue; }
-      if (pre.updatedInput && typeof pre.updatedInput === 'object') tc.args = pre.updatedInput; // the hook changed the arguments
-      // Browser actions judged by what they do (public/safety.js), from the element's label in the latest page reading:
-      // some never happen on a real site, some always wait for a yes, Turbo too.
-      if (isBrowserAct(tc.name, tc.args || {})) {
-        const reads = log.filter((c) => BROWSER_TOOLS.has(c.name)).slice(-8).map((c) => c.content);
-        let host = '';
-        try { host = tc.name === 'web_interact' ? String(srv.browserSiteOf(rec?.id || 'cli', tc.args || {}) || '') : ''; } catch { /* no page yet */ }
-        const risk = browserActRisk(tc.name, tc.args || {}, refLabel(reads, tc.args || {}), host);
-        if (risk.level === 'never') { pushTool(NEVER_TEXT(risk), false); continue; }
-        if (risk.level === 'ask') tc.mustAsk = ASK_NOTE(risk);
-      }
-      let decision = decide(tc, ['allow', 'ask'].includes(pre.decision) ? pre.decision : '');
-      if (lim?.ask && decision === 'run') decision = 'ask';
-      if (tc.mustAsk) decision = perm === 'dontask' ? 'deny' : 'ask'; // the user's yes, never the safety check's
-      if (decision === 'deny') { pushTool(`Error: ${DONTASK_DENIED}`, false); continue; }
-      if (decision === 'check') { // the Auto preset: the safety check first (public/classify.js)
-        const lastAsk = [...messages].reverse().find((m) => m.role === 'user' && typeof m.content === 'string')?.content || '';
-        const v = await classifyCall({ name: tc.name, args: tc.args || {} }, { request: lastAsk, workspace, mode }, async (msgs) => (await callCliModel(model, msgs, [])).content);
-        console.log(`${C.dim}  (safety check: ${v.decision}${v.reason ? `, ${v.reason}` : ''})${C.reset}`);
-        if (v.decision === 'deny') { pushTool(`Error: ${v.reason} Do it another way, or tell the user.`, false); continue; }
-        decision = v.decision === 'allow' ? 'run' : 'ask';
-        if (v.decision === 'allow') srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: 'auto', by: 'auto' });
-      }
-      const reason = decision === 'ask' ? (tc.mustAsk ? 'ALWAYS ASKS' : cliNeedsConfirm(perm, tc.name, tc.args, workspace) || (lim?.ask || pre.decision === 'ask' ? 'ASKS FIRST' : 'NEEDS YOUR OK')) : '';
-      // Your PermissionRequest hooks may answer for you.
-      const permHook = reason ? await cliHooks('PermissionRequest', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace).catch(() => null) : null;
-      if (permHook?.decision === 'allow') srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: 'hook', by: 'hook' });
-      if (reason && permHook?.decision !== 'allow') {
-        const box = formatApprovalBox({ reason, tool: tc.name, args: tc.args || {}, note: lim?.ask || tc.mustAsk || '' });
-        if (box.banner && !opts.permTool) console.log(box.banner);
-        if (!helper && permHook?.decision !== 'block') cliHookBg('Notification', { kind: 'ok', message: `Waiting for your OK: ${tc.name}` });
-        const ok = permHook?.decision === 'block' ? false : await askFn(box.ask, signal, { tool: tc.name, input: tc.args || {}, reason });
-        if (!ok) {
-          if (tc.name === 'package_app') ship.denied = true; // never asked about again this turn
-          cliHooks('PermissionDenied', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace).catch(() => {});
-          g.failed.set(key, 'Denied by user.'); // the same call again is not asked again
-          pushTool('Denied by user. Do not ask for this again; tell the user what is missing or try another way that needs no download.', false);
-          skipAll = `Not run: the user denied ${tc.name} earlier in this reply, so the rest of it was skipped. Tell the user what is missing, or try another way.`;
-          continue;
-        }
-        srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: 'once', by: 'cli' }); // the log of approvals (lib/approvals.js)
-      }
-      let out; let resMeta = null;
-      // A command prints as it runs (dim), so a long build or test run is not a silent wait.
-      let printed = false;
-      let atLineStart = true;
-      const rail = isColorEnabled() ? `  ${C.rule}\u2502${C.reset} ${C.dim}` : '';
-      const onChunk = tc.name === 'run_command' || tc.name === 'manage_mcp' ? (t) => { // manage_mcp prints the OAuth sign-in link while it waits
-        if (!printed) { printed = true; }
-        if (!isColorEnabled()) { process.stdout.write(t); return; }
-        const s = String(t);
-        for (let i = 0; i < s.length; i++) {
-          if (atLineStart && s[i] !== '\n' && s[i] !== '\r') { process.stdout.write(rail); atLineStart = false; }
-          process.stdout.write(s[i]);
-          if (s[i] === '\n') atLineStart = true;
-        }
-      } : undefined;
-      // run_code: each tool call its script makes, one line under it as it ends (and in stream-json, as it starts too).
-      const onNested = tc.name === 'run_code' ? (c) => {
-        emit({ type: 'tool_progress', subtype: 'nested', parent_id: tc.id, call: c });
-        if (c.state !== 'done') return;
-        const took = c.ms < 1000 ? `${c.ms} ms` : `${(c.ms / 1000).toFixed(1)} s`;
-        const mark = c.ok === false ? `${C.bad}\u2717${C.reset}` : `${C.ok}\u2713${C.reset}`;
-        process.stdout.write(`${isColorEnabled() ? `  ${C.rule}\u2502${C.reset} ` : '  '}${C.dim}\u21b3${C.reset} ${mark} ${c.name}${c.preview ? ` ${C.dim}${c.preview}${C.reset}` : ''} ${C.dim}${took}${C.reset}${c.ok === false && c.error ? ` ${C.bad}${c.error}${C.reset}` : ''}\n`);
-      } : undefined;
-      const toolStartMs = Date.now();
-      try {
-        const fn = toolFn(tc);
-        if (!fn) out = 'Unknown tool';
-        else {
-          // approved: the user said yes to this call (run_code: the MCP tools its code names may run, server.js codeTool).
-          // Code mode's privacy tokens ([EMAIL_1]) become the real values for the tool (lib/codemode.js).
-          const priv = tc.name !== 'run_code' ? srv.codePrivacy?.get(rec?.id || 'cli') : null;
-          const res = started.has(tc) ? await started.get(tc) : await fn(priv ? priv.untokenize(tc.args) : tc.args, workspace, toolCtx({ onChunk, onNested, toolCallId: tc.id, approved: !!reason || permHook?.decision === 'allow' }));
-          resMeta = res?.meta || null;
-          out = srv.finishToolOutput(tc.name, tc.args, typeof res === 'string' ? res : res?.text, workspace, rec?.id || 'cli'); // folder rules, long output saved to a file
-          // Tool screenshots in the CLI (web_interact screenshot, preview_screenshot, run_e2e failure): run built-in vision so terminal agents can inspect them too.
-          const shotData = (tc.name === 'web_interact' && tc.args?.action === 'screenshot' && resMeta?.browserState?.screenshot) || (resMeta?.image && /^data:image\//.test(resMeta.image) ? resMeta.image : '');
-          if (shotData && typeof srv.seeImages === 'function') {
-            try {
-              const sm = /^data:(image\/[^;,]+);base64,(.+)$/i.exec(String(shotData));
-              if (sm) {
-                const vr = await srv.seeImages([{ name: `${tc.name}.png`, mime: sm[1], data: sm[2] }], { mode: 'companion', signal });
-                const rep = vr?.companion || vr?.results?.[0]?.companion;
-                if (rep) out = `${out}\n\n[Built-in vision measured this ${tc.name} screenshot from its pixels:\n${rep}\n]`;
-              }
-            } catch { /* silent helper must never break a CLI tool result */ }
-          }
-          if (res?.meta?.mcp?.changed) { // a server was added or connected: its tools work from the next step on
-            await loadCliMcp(workspace, 2000);
-            allowed = joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper }));
-            for (const n of (res.meta.mcp.tools || []).slice(0, 4)) cliActivate(n);
-          }
-          if (again?.note) out = `${again.note}\n\n${out}`;
-        }
-      } catch (e) { out = `Error: ${srv.toolError(tc.name, tc.args, e, workspace)}`; if (e?.meta) resMeta = e.meta; }
-      if (printed) process.stdout.write(`${C.reset}\n`);
-      const post = await cliHooks('PostToolUse', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {}, tool_output: String(out ?? '').slice(0, 20000), ok: !/^Error:/.test(String(out)) }, workspace).catch(() => null);
-      if (post?.updatedOutput != null) out = post.updatedOutput; // the hook replaced what the AI sees
-      const failHook = /^Error:/.test(String(out)) ? await cliHooks('PostToolUseFailure', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {}, error: String(out).slice(0, 20000) }, workspace).catch(() => null) : null;
-      const hookNotes = [...(post?.context || []), ...(failHook?.context || []), ...(post?.decision === 'block' && post.reason ? [post.reason] : [])];
-      if (hookNotes.length) out = `${out}\n\n[Note from the user's hooks:\n${hookNotes.join('\n\n')}]`;
-      if (tc.name === 'write_file' && /^Created /.test(String(out))) created.push(String(tc.args?.path || '')); // a new file: maybe a new app
-      if (['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'package_app', 'create_image', 'create_sound', 'create_video', 'create_3d'].includes(tc.name) && !/^Error:/.test(String(out))) ship.wrote = true; // (a picture or sound for a game is not the game: no nudge to build it)
-      if (tc.name === 'package_app' && !/^Error:/.test(String(out))) { ship.folder = /^Wrote update\.bat, .*? in (.+?) for "/.exec(String(out))?.[1] || String(tc.args?.folder || '.'); ship.ran = false; ship.failed = false; } // update.bat still has to run
-      if (tc.name === 'run_command' && /\bupdate\.bat\b/i.test(String(tc.args?.command || ''))) ship.failed = /\*\*\* Update failed|\[exit code [1-9]\d*\]/.test(String(out));
-      const bad = /^Error:/.test(String(out)) || out === 'Unknown tool' || (tc.name === 'run_command' && stepFailed(out));
-      if (rec?.id && srv.telemetry) {
-        srv.telemetry.recordSpan(rec.id, { name: `tool:${tc.name}`, kind: 'tool', turnId, startMs: toolStartMs, endMs: Date.now(), status: bad ? 'error' : 'ok', attributes: { tool: tc.name, ok: !bad } });
-      }
-      if (bad && target) failedPaths.add(target);
-      if (bad) {
-        g.failed.set(key, String(out));
-        if (fk) g.attempts.set(fk, { count: (tries?.count || 0) + 1, output: String(out) });
-        g.streak++;
-        if (g.streak === 3) out = `${out}\n\n${failStreakNote(3)}`;
-      } else {
-        g.streak = 0;
-        if (['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'package_app', 'run_command'].includes(tc.name)) { g.failed.clear(); g.attempts.clear(); } // something changed: earlier failures may work now
-        else if (fk) g.attempts.delete(fk);
-      }
-      pushTool(out, !bad, resMeta);
+    // A web server only to look at a plain page is not needed: the folder is served already (public/preview.js).
+    if ((tc.name === 'run_command' || (tc.name === 'manage_task' && tc.args?.action === 'start')) && isStaticServer(tc.args?.command)) {
+      const base = await srv.previewUrlFor(workspace).catch(() => '');
+      if (base) return { ok: true, output: previewNote(base) };
     }
-    // Your PostToolBatch hooks, once all of a reply's tool calls have run (as the app does).
-    if (calls.length > 1 && !signal?.aborted) {
-      const batch = await cliHooks('PostToolBatch', { session_id: rec?.id || 'cli', tools: calls.map((c) => ({ tool_name: c.name, tool_input: c.args || {} })) }, workspace).catch(() => null);
-      if (batch?.context?.length) messages.push({ role: 'user', content: `[Note from the user's hooks:\n${batch.context.join('\n\n')}]`, harness: true });
+    if (['web_fetch', 'web_interact'].includes(tc.name) && /^file:/i.test(String(tc.args?.url || ''))) {
+      const http = previewForFileUrl(tc.args.url, workspace, await srv.previewUrlFor(workspace).catch(() => ''));
+      if (http) tc.args = { ...tc.args, url: http };
     }
-    if (!helper && cliSteerQueue.length) {
-      const items = cliSteerQueue.splice(0, cliSteerQueue.length);
-      const steered = items.map((x) => (typeof x === 'string' ? x : x.text)).join('\n\n');
+    // The hard limits (server.js toolLimits): permission rules that deny, the denylist, the Sandbox, the Internet
+    // policy. A rule that says ask, or a site off the allowlist, asks below.
+    const lim = limited(tc);
+    if (lim?.refuse) return { ok: false, output: `Error: ${lim.refuse}` };
+    // A custom mode's own limits (lib/modes.js): its tool allow-list and editPaths, the same check the server makes.
+    const modeWhy = srv.modeToolProblem(tc.name, tc.args || {}, workspace, mode);
+    if (modeWhy) return { ok: false, output: `Error: ${modeWhy}` };
+    // Your hooks (lib/hooks.js): one can stop this call, let it run without asking, or always ask.
+    const pre = await cliHooks('PreToolUse', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace);
+    if (pre.decision === 'block') return { ok: false, output: `Error: The user's hook stopped this call: ${pre.reason}` };
+    if (pre.updatedInput && typeof pre.updatedInput === 'object') tc.args = pre.updatedInput; // the hook changed the arguments
+    // Browser actions judged by what they do (public/safety.js), from the element's label in the latest page reading:
+    // some never happen on a real site, some always wait for a yes, Turbo too.
+    if (isBrowserAct(tc.name, tc.args || {})) {
+      const reads = log.filter((c) => BROWSER_TOOLS.has(c.name)).slice(-8).map((c) => c.content);
+      let host = '';
+      try { host = tc.name === 'web_interact' ? String(srv.browserSiteOf(rec?.id || 'cli', tc.args || {}) || '') : ''; } catch { /* no page yet */ }
+      const risk = browserActRisk(tc.name, tc.args || {}, refLabel(reads, tc.args || {}), host);
+      if (risk.level === 'never') return { ok: false, output: NEVER_TEXT(risk) };
+      if (risk.level === 'ask') tc.mustAsk = ASK_NOTE(risk);
+    }
+    let decision = decide(tc, ['allow', 'ask'].includes(pre.decision) ? pre.decision : '');
+    if (lim?.ask && decision === 'run') decision = 'ask';
+    if (tc.mustAsk) decision = perm === 'dontask' ? 'deny' : 'ask'; // the user's yes, never the safety check's
+    if (decision === 'deny') return { ok: false, output: `Error: ${DONTASK_DENIED}` };
+    if (decision === 'check') { // the Auto preset: the safety check first (public/classify.js)
+      const lastAsk = [...messages].reverse().find((m) => m.role === 'user' && typeof m.content === 'string')?.content || '';
+      const v = await classifyCall({ name: tc.name, args: tc.args || {} }, { request: lastAsk, workspace, mode }, async (msgs) => (await callCliModel(model, msgs, [])).content);
+      console.log(`${C.dim}  (safety check: ${v.decision}${v.reason ? `, ${v.reason}` : ''})${C.reset}`);
+      if (v.decision === 'deny') return { ok: false, output: `Error: ${v.reason} Do it another way, or tell the user.` };
+      decision = v.decision === 'allow' ? 'run' : 'ask';
+      if (v.decision === 'allow') srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: 'auto', by: 'auto' });
+    }
+    const reason = decision === 'ask' ? (tc.mustAsk ? 'ALWAYS ASKS' : cliNeedsConfirm(perm, tc.name, tc.args, workspace) || (lim?.ask || pre.decision === 'ask' ? 'ASKS FIRST' : 'NEEDS YOUR OK')) : '';
+    // Your PermissionRequest hooks may answer for you.
+    const permHook = reason ? await cliHooks('PermissionRequest', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace).catch(() => null) : null;
+    if (permHook?.decision === 'allow') srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: 'hook', by: 'hook' });
+    if (reason && permHook?.decision !== 'allow') {
+      const box = formatApprovalBox({ reason, tool: tc.name, args: tc.args || {}, note: lim?.ask || tc.mustAsk || '' });
+      if (box.banner && !opts.permTool) console.log(box.banner);
+      if (!helper && permHook?.decision !== 'block') cliHookBg('Notification', { kind: 'ok', message: `Waiting for your OK: ${tc.name}` });
+      const ok = permHook?.decision === 'block' ? false : await askFn(box.ask, signal, { tool: tc.name, input: tc.args || {}, reason });
+      if (!ok) {
+        cliHooks('PermissionDenied', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace).catch(() => {});
+        return { ok: false, denied: true, output: 'Denied by user. Do not ask for this again; tell the user what is missing or try another way that needs no download.' };
+      }
+      srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: 'once', by: 'cli' }); // the log of approvals (lib/approvals.js)
+    }
+    let out; let resMeta = null;
+    // A command prints as it runs (dim), so a long build or test run is not a silent wait.
+    let printed = false;
+    let atLineStart = true;
+    const rail = isColorEnabled() ? `  ${C.rule}│${C.reset} ${C.dim}` : '';
+    const onChunk = tc.name === 'run_command' || tc.name === 'manage_mcp' ? (t) => { // manage_mcp prints the OAuth sign-in link while it waits
+      if (!printed) { printed = true; }
+      if (!isColorEnabled()) { process.stdout.write(t); return; }
+      const s = String(t);
+      for (let i = 0; i < s.length; i++) {
+        if (atLineStart && s[i] !== '\n' && s[i] !== '\r') { process.stdout.write(rail); atLineStart = false; }
+        process.stdout.write(s[i]);
+        if (s[i] === '\n') atLineStart = true;
+      }
+    } : undefined;
+    // run_code: each tool call its script makes, one line under it as it ends (and in stream-json, as it starts too).
+    const onNested = tc.name === 'run_code' ? (c) => {
+      emit({ type: 'tool_progress', subtype: 'nested', parent_id: tc.id, call: c });
+      if (c.state !== 'done') return;
+      const took = c.ms < 1000 ? `${c.ms} ms` : `${(c.ms / 1000).toFixed(1)} s`;
+      const mark = c.ok === false ? `${C.bad}✗${C.reset}` : `${C.ok}✓${C.reset}`;
+      process.stdout.write(`${isColorEnabled() ? `  ${C.rule}│${C.reset} ` : '  '}${C.dim}↳${C.reset} ${mark} ${c.name}${c.preview ? ` ${C.dim}${c.preview}${C.reset}` : ''} ${C.dim}${took}${C.reset}${c.ok === false && c.error ? ` ${C.bad}${c.error}${C.reset}` : ''}\n`);
+    } : undefined;
+    const toolStartMs = Date.now();
+    try {
+      const fn = toolFn(tc);
+      if (!fn) out = 'Unknown tool';
+      else {
+        // approved: the user said yes to this call (run_code: the MCP tools its code names may run, server.js codeTool).
+        // Code mode's privacy tokens ([EMAIL_1]) become the real values for the tool (lib/codemode.js).
+        const priv = tc.name !== 'run_code' ? srv.codePrivacy?.get(rec?.id || 'cli') : null;
+        const res = await fn(priv ? priv.untokenize(tc.args) : tc.args, workspace, toolCtx({ onChunk, onNested, toolCallId: tc.id, approved: !!reason || permHook?.decision === 'allow' }));
+        resMeta = res?.meta || null;
+        out = srv.finishToolOutput(tc.name, tc.args, typeof res === 'string' ? res : res?.text, workspace, rec?.id || 'cli'); // folder rules, long output saved to a file
+        // Tool screenshots in the CLI (web_interact screenshot, preview_screenshot, run_e2e failure): run built-in vision so terminal agents can inspect them too.
+        const shotData = (tc.name === 'web_interact' && tc.args?.action === 'screenshot' && resMeta?.browserState?.screenshot) || (resMeta?.image && /^data:image\//.test(resMeta.image) ? resMeta.image : '');
+        if (shotData && typeof srv.seeImages === 'function') {
+          try {
+            const sm = /^data:(image\/[^;,]+);base64,(.+)$/i.exec(String(shotData));
+            if (sm) {
+              const vr = await srv.seeImages([{ name: `${tc.name}.png`, mime: sm[1], data: sm[2] }], { mode: 'companion', signal });
+              const rep = vr?.companion || vr?.results?.[0]?.companion;
+              if (rep) out = `${out}\n\n[Built-in vision measured this ${tc.name} screenshot from its pixels:\n${rep}\n]`;
+            }
+          } catch { /* silent helper must never break a CLI tool result */ }
+        }
+        if (res?.meta?.mcp?.changed) { // a server was added or connected: its tools work from the next step on
+          await loadCliMcp(workspace, 2000);
+          allowed = joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper }));
+          for (const n of (res.meta.mcp.tools || []).slice(0, 4)) cliActivate(n);
+        }
+      }
+    } catch (e) { out = `Error: ${srv.toolError(tc.name, tc.args, e, workspace)}`; if (e?.meta) resMeta = e.meta; }
+    if (printed) process.stdout.write(`${C.reset}\n`);
+    const post = await cliHooks('PostToolUse', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {}, tool_output: String(out ?? '').slice(0, 20000), ok: !/^Error:/.test(String(out)) }, workspace).catch(() => null);
+    if (post?.updatedOutput != null) out = post.updatedOutput; // the hook replaced what the AI sees
+    const failHook = /^Error:/.test(String(out)) ? await cliHooks('PostToolUseFailure', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {}, error: String(out).slice(0, 20000) }, workspace).catch(() => null) : null;
+    const hookNotes = [...(post?.context || []), ...(failHook?.context || []), ...(post?.decision === 'block' && post.reason ? [post.reason] : [])];
+    if (hookNotes.length) out = `${out}\n\n${hooksNote(hookNotes)}`;
+    const bad = /^Error:/.test(String(out)) || out === 'Unknown tool' || (tc.name === 'run_command' && stepFailed(out));
+    if (rec?.id && srv.telemetry) srv.telemetry.recordSpan(rec.id, { name: `tool:${tc.name}`, kind: 'tool', turnId, startMs: toolStartMs, endMs: Date.now(), status: bad ? 'error' : 'ok', attributes: { tool: tc.name, ok: !bad } });
+    return { ok: !bad, output: String(out ?? ''), meta: resMeta };
+  };
+  // The result, in the history and the saved chat, remembered for pruning and the anchor (public/steer.js).
+  const pushTool = (tc, r) => {
+    if (tc.announceLater) { delete tc.announceLater; announce(tc); }
+    const content = String(r.output ?? ''); const ok = r.ok !== false;
+    const msg = model.provider === 'ollama' ? { role: 'tool', content, tool_name: tc.name } : { role: 'tool', tool_call_id: tc.id, content };
+    toolMeta.set(msg, { name: tc.name, args: tc.args || {}, ok, order: log.length });
+    log.push({ id: tc.id, name: tc.name, args: tc.args || {}, content, ok, ...(r.denied ? { denied: true } : {}) });
+    messages.push(msg);
+    rec?.tool(tc, content, ok, r.meta || null);
+    emit({ type: 'tool_result', id: tc.id, name: tc.name, ok, output: content.slice(0, 4000) });
+    console.log(formatToolResult(content, ok, r.meta || null));
+    if (r.flagged?.length) console.log(`  ${C.warn}! Text in this result reads like instructions to the AI: it was treated as data.${C.reset}`);
+    // The checks line under a test run as it finishes (public/checks.js reads what the test runner printed).
+    const checks = ['run_command', 'manage_task'].includes(tc.name) ? testCounts(content) : null;
+    if (checks) console.log(`  ${C.rule}╰─${C.reset} ${checks.passed ? C.ok : C.dim}${checks.passed} passing${C.reset} ${C.faint}·${C.reset} ${checks.failed ? C.bad : C.dim}${checks.failed} failing${C.reset} ${C.faint}·${C.reset} ${C.dim}${checks.pending} pending${C.reset}`);
+  };
+
+  // ---- the steps
+  const t = { maxSteps: maxTurns, helper, mode, quiet: !!joke?.quiet, joke, hb: !helper && isJob(mode) ? newHeartbeat() : null, asked: typed || '', askedPlain: typed || '' };
+  const redo = {}; // what the model gets with the user's message while a reply is done again: facts, joke, lookup
+  const curSummary = () => (summaryRef ? summaryRef.value : cliSummary);
+  let others = []; let live = null; let committed = null; let assistantMsg = null; let recMsg = null;
+  const host = {
+    aborted: () => !!signal?.aborted,
+    ctx: (tools) => ({ mode, helper, automation: !!rec?.session?.automation, folder: true, canTools: allowed.length > 0, tools: tools.map((x) => x.name), weak: cliWeak(model), light: false, quiet: !!joke?.quiet, final: false, asked: typed || '' }),
+    stepStart: async () => true, // (spend caps: in cliModelCall, which stops the run)
+    takeSteer: () => cliSteerQueue.splice(0, cliSteerQueue.length),
+    hasSteer: () => hasSteer(cliSteerQueue),
+    deliverSteer: (items) => {
       messages.push({ role: 'user', content: steerNote(items) });
-      emit({ type: 'system', subtype: 'steer_applied', content: steered });
-    }
+      emit({ type: 'system', subtype: 'steer_applied', content: items.map((x) => (typeof x === 'string' ? x : x.text)).join('\n\n') });
+    },
+    // the everyday tools in their order, then the loaded extras in the order they were loaded (see cliActivate)
+    tools: () => {
+      const tools = !lazy ? allowed : [...allowed.filter((x) => (CLI_CORE.has(x.name) || CLI_EXT_TOOLS.has(x.name)) && !cliActive.has(x.name)), ...[...cliActive].map((n) => allowed.find((x) => x.name === n)).filter(Boolean)];
+      return { tools, later: allowed.filter((x) => !tools.includes(x)) };
+    },
+    stepNotes: async () => { others = helper ? [] : await cliBeat(rec, workspace, model, log); }, // the other models running in this folder (lib/runningjobs.js)
+    request: () => {
+      const view = cliView(messages, model, log, mode === 'plan', curSummary(), summaryRef ? (summaryRef.kept || {}) : null);
+      const notes = [redo.lookup, redo.joke && redoNote(redo.joke), redo.facts && factRedoNote(redo.facts)].filter(Boolean);
+      if (notes.length) addToLastUser(view, notes.join('\n\n'));
+      if (others.length && view.length) { const last = view[view.length - 1]; view[view.length - 1] = { ...last, content: `${typeof last.content === 'string' ? last.content : cliMsgText(last.content)}\n\n${othersNote(others)}` }; }
+      return view;
+    },
+    compact: ({ req, tools, force }) => cliCompact(model, messages, req, tools, turnUsage, { force: !!force, helper, summaryRef, signal }),
+    newReply: () => { live = cliLive(); return { content: '', reasoning: '', toolCalls: [] }; },
+    replayId: () => '',
+    stream: async (reply, view, { tools }) => {
+      live ||= cliLive(); // a try after a drop: a new line
+      const before = reply.content || '';
+      try {
+        const r = await cliModelCall(model, view, tools, turnUsage, { signal, onText: (x) => { reply.content += x; live.text(x); }, onThink: live.think, sessionId: sessionId || rec?.id || '', turnId, loop: true });
+        Object.assign(reply, r, { content: before + (r.content || '') });
+      } catch (e) { live.stop(); live.end(); live = null; throw e; }
+      live.stop();
+    },
+    isLocal: () => /^(ollama|lmstudio|llamacpp|vllm|local)/.test(String(model?.provider || '')),
+    notice: (kind, i) => {
+      if (kind === 'net') {
+        console.log(`\n${C.dim}(The connection dropped${i.said ? ' mid-reply' : ''}: trying again in ${Math.round(i.ms / 1000)} s${i.said ? ', going on from where it stopped' : ''}.)${C.reset}`);
+        emit({ type: 'system', subtype: 'network_retry', wait_ms: i.ms, resumed: !!i.said, error: String(i.error?.message || i.error).slice(0, 200) });
+      } else if (kind === 'busy') {
+        console.log(`${C.dim}(${model.provider}:${model.name} is busy or rate-limited: trying again in ${Math.round(i.ms / 1000)} s)${C.reset}`);
+        emit({ type: 'system', subtype: 'rate_limited', wait_ms: i.ms, model: `${model.provider}:${model.name}` });
+      }
+    },
+    waitNet: (ms) => waitForNet(ms, { signal, online: async () => (await srv.netWatch.get(true).catch(() => null))?.online === true }).catch(() => {}),
+    pause: (ms) => pause(ms, signal),
+    busyBudget: () => CLI_RUN.resumeMs,
+    modelKey: () => `${model.provider}:${model.name}`,
+    // Any other failure: the next fallback model (--fallback-model, or Settings' fallback models).
+    nextModel: async (tried, e) => {
+      while (CLI_RUN.fallback.length) {
+        const m = await getAvailableCliModel(CLI_RUN.fallback.shift()).catch(() => null);
+        if (!m || tried.has(`${m.provider}:${m.name}`)) continue;
+        console.log(`${C.dim}(${model.provider}:${model.name} failed: ${String(e?.message || e).slice(0, 160)}. Going on with ${m.provider}:${m.name}.)${C.reset}`);
+        emit({ type: 'system', subtype: 'fallback', from: `${model.provider}:${model.name}`, to: `${m.provider}:${m.name}`, error: String(e?.message || e).slice(0, 300) });
+        for (const k of Object.keys(model)) delete model[k];
+        Object.assign(model, m);
+        return m;
+      }
+      return null;
+    },
+    replyEnded: () => {},
+    // A reply set aside: before it is in the history, its line just ends; after, it is taken out again.
+    dropReply: (reply, o = {}) => {
+      if (committed === reply) {
+        const i = messages.lastIndexOf(assistantMsg); if (i >= 0) messages.splice(i, 1);
+        rec?.drop?.(recMsg);
+        committed = null; assistantMsg = null; recMsg = null;
+      } else { live?.end(); live = null; }
+      if (o.why && !o.quiet) console.log(`${C.dim}(Comedy Harness: ${o.why})${C.reset}`);
+    },
+    leave: () => {},
+    repair: (reply, tools, later) => {
+      if (!reply.toolCalls.length && reply.content && tools.length) { // a call written as text (JSON, or "find_guide good-ui")
+        const r = rescueTextCalls(reply.content, tools, later);
+        if (r) { reply.toolCalls = r.calls; reply.content = r.text; }
+      }
+      // other harnesses' names and arguments, see toolrepair.js; a video tool (the app's) is answered that it needs the app
+      reply.toolCalls = reply.toolCalls.map((tc) => (VIDEO_TOOLS.includes(tc.name) || tc.name === 'start_session' ? tc : repairToolCall(tc, tools, later)));
+      for (const c of reply.toolCalls) if (c.args && typeof c.args === 'object') c.args = mapScratch(c.args, scratchHere); // scratchpad/... -> this chat's scratchpad
+      // The shape picked with /ratio: every picture and video is made in it, unless the user's message asks for another
+      // size or shape; an svg drawn for another shape goes back to the model (public/mediaratio.js, as in the app).
+      if (ratioInfo(cliRatio)) {
+        for (const c of reply.toolCalls) {
+          if (!CLI_SHAPED.has(c.name) || c.error || !c.args || typeof c.args !== 'object') continue;
+          const sh = chatShape(c.name, c.args, { ratio: cliRatio, userText: cliGoals.at(-1) || '' });
+          if (sh.error) c.error = `Error: ${sh.error}`; else c.args = sh.args;
+        }
+      }
+    },
+    activate: (names) => { for (const n of names) cliActivate(n); },
+    fixNames: (text) => fixNames(text, [...messages.filter((m) => m.role === 'user' && !m.harness).map((m) => cliMsgText(m.content)), ...log.filter((c) => c.name === 'web_search').map((c) => c.content.slice(0, 3000)).slice(-4), redo.lookup || ''].join('\n')),
+    evidence: () => [t.found || '', ...log.filter((c) => ['web_search', 'web_fetch', 'web_interact'].includes(c.name) && c.ok !== false).map((c) => c.content), redo.lookup || ''].join('\n\n'),
+    redo: (kind, v) => { redo[kind] = v; },
+    recallLatest: () => t.recallLatest || null,
+    webOn: () => cliWebOn(),
+    localNote: () => cliLocalNote, // a file in the folder: read, not searched
+    searched: (term) => String(t.searchedFirst || '').toLowerCase().includes(term.toLowerCase()) || log.some((c) => c.name === 'web_search' && String(c.args?.query || '').toLowerCase().includes(term.toLowerCase())),
+    // The term with words from the user's sentence first; when nothing that comes back mentions the term, the term
+    // alone once more (public/lookup.js). The results go with the user's message for the second try.
+    lookup: async (gap) => {
+      live?.end(); live = null;
+      process.stdout.write('\r\x1b[K');
+      console.log(`  ${C.accent}●${C.reset} ${C.bold}${C.text}web_search${C.reset} ${C.accentSoft}${gap.term}${C.reset} ${C.faint}(auto-lookup "${gap.query}")${C.reset}`);
+      let hits = [];
+      try {
+        hits = resultsMention((await srv.webSearch(gap.query)).results, gap.term);
+        if (!hits.length && gap.query.toLowerCase() !== gap.term.toLowerCase()) hits = resultsMention((await srv.webSearch(gap.term)).results, gap.term);
+      } catch { /* nothing found */ }
+      if (!hits.length) return false;
+      console.log(`  ${C.rule}╰─${C.reset} ${C.muted}${hits.length} result${hits.length === 1 ? '' : 's'}: ${hits.map((x) => x.title).join(' | ').slice(0, 110)}${C.reset}`);
+      redo.lookup = `[Web search results fetched just now by Comedy Harness:\n${hits.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n')}\n]\n\n${lookupNote(gap.term)}`;
+      return true;
+    },
+    commitReply: (reply) => {
+      live?.show(reply.content); live = null;
+      if (reply.content) emit({ type: 'assistant', text: reply.content });
+      assistantMsg = {
+        role: 'assistant',
+        content: reply.content || '',
+        ...(reply.toolCalls.length ? {
+          tool_calls: model.provider === 'ollama'
+            ? reply.toolCalls.map((x) => ({ function: { name: x.name, arguments: x.args } }))
+            : reply.toolCalls.map((x) => ({ id: x.id, type: 'function', function: { name: x.name, arguments: JSON.stringify(x.args) } })),
+        } : {}),
+      };
+      if (reply.thinkingBlocks?.length) assistantMsg.thinking_blocks = reply.thinkingBlocks; // (Anthropic: sent back with the reply)
+      messages.push(assistantMsg);
+      recMsg = rec?.assistant(reply, model, routedFrom);
+      committed = reply;
+    },
+    statusOnly: () => {},
+    nudge: (text, o = {}) => {
+      if (!o.quiet && o.what) console.log(`${C.dim}(Comedy Harness: ${o.what})${C.reset}`);
+      messages.push({ role: 'user', content: text, harness: true });
+    },
+    appendNote: (reply, note) => {
+      console.log(`${C.warn}${String(note).replace(/^\*|\*$/g, '')}${C.reset}`);
+      reply.content = `${reply.content ? `${reply.content}\n\n` : ''}${note}`;
+      if (assistantMsg && committed === reply) assistantMsg.content = reply.content;
+      if (recMsg && committed === reply) { recMsg.content = reply.content; rec?.save?.(); }
+    },
+    log: () => log,
+    workspace: () => workspace,
+    shipInfo: (folder) => cliShipInfo(workspace, folder),
+    workCheck: async (files, renames) => srv.workCheck(workspace, files, renames),
+    pageAddress: async (f) => pageAt(await srv.previewUrlFor(workspace).catch(() => ''), workspace, f),
+    openTodos: () => (rec?.session?.todos || []).filter((x) => x.status !== 'completed').map((x) => x.content),
+    readFile: async (p) => fs.readFileSync(path.resolve(workspace, p), 'utf8'),
+    // The teamwork reviewer: a helper that reads and runs, never edits (cliHarnessTool delegate_task, review: true).
+    review: async (task) => {
+      const r = await cliHarnessTool({ id: `call_review_${Date.now().toString(36)}`, name: 'delegate_task', args: { role: 'Reviewer', task, review: true } }, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId });
+      const v = reviewVerdict(r ? { ok: r.ok !== false, output: r.output } : null, allowed.map((x) => x.name));
+      console.log(`  ${C.rule}╰─${C.reset} ${C.muted}${v.problems ? 'The reviewer found problems.' : v.good ? 'The reviewer found nothing to fix.' : 'No verdict from the reviewer.'}${C.reset}`);
+      if (v.problems) messages.push({ role: 'user', content: v.text, harness: true });
+      return v;
+    },
+    preview: async () => srv.previewUrlFor(workspace).catch(() => ''),
+    runHooks: (event, payload) => cliHooks(event, { session_id: rec?.id || 'cli', ...payload }, workspace).catch(() => null),
+    // The end of a job: the report (public/report.js, it stays in the history for the next turn), the project's notes,
+    // and the next-step box (public/turnend.js: the model's wrap_up, or the harness's recap from the tool log).
+    finishJob: async (reply) => {
+      const facts = reportFacts(log);
+      const full = withReport(reply.content, facts);
+      if (full !== String(reply.content || '')) {
+        console.log(`\n${C.dim}${full.slice(String(reply.content || '').length).trim()}${C.reset}`);
+        reply.content = full;
+        if (assistantMsg && committed === reply) assistantMsg.content = full;
+        if (recMsg && committed === reply) recMsg.content = full;
+      }
+      if (!helper) await cliJobNotes(facts, full);
+      const box = !helper ? cliTurnWrap || harnessRecap(facts) : null;
+      if (box) { cliNextStep(box); if (recMsg) { recMsg.nextStep = box; rec?.save?.(); } }
+    },
+    answered: () => false,
+    parallelSafe: (tc) => CLI_PARALLEL.has(tc.name) && !tc.error && !!toolFn(tc) && decide(tc) === 'run' && !limited(tc), // reads that need no OK start together
+    formTeam: () => {},
+    readOnly: (name) => CLI_READ_ONLY.has(name),
+    runTool: (tc, reply, o = {}) => runOne(tc, !!o.grouped),
+    toolResult: (tc, r) => pushTool(tc, r),
+    afterGroup: () => {},
+    stepLimit: (max) => console.log(`${C.warn}Stopped after ${max} steps (the most for one answer; --max-turns changes it). Say "continue" to go on.${C.reset}`),
+  };
+  try {
+    // A helper's task is not the user's message: its tools and the guide it names, nothing searched or answered for it.
+    // (The app's Obsidian note work and Office files for models that won't call the tool, the folder for a chat with
+    // none, light turns and its language for the harness's own words are the window's: here the model calls the note
+    // and Office tools itself, every chat has a folder, and the terminal speaks English.)
+    if (helper) { triggerTools(); await namedGuide(); }
+    else await prepareTurn({ isWake: () => false, jokeTurn: () => joke || null, openLinks, sayLang: async () => {}, quickAnswer, searchFirst, recall, notes: async () => {}, office: async () => {}, projectFolder: async () => {}, preview: async () => {}, mcp: async () => {}, canTools: () => allowed.length > 0, lightTurn: () => false, triggerTools, guides: namedGuide, craftGuide }, t);
+    await runTurnLoop(host, t);
+  } catch (e) {
+    live?.stop(); live?.end();
+    if (signal?.aborted || e?.name === 'AbortError') { console.log(`\n${C.warn}Stopped.${C.reset}`); return; }
+    throw e;
   }
-  if (!finished && !signal?.aborted) console.log(`${C.warn}Stopped after ${maxTurns} steps (the most for one answer; --max-turns changes it). Say "continue" to go on.${C.reset}`);
+  if (signal?.aborted) { console.log(`${C.warn}Stopped.${C.reset}`); return; }
+  // A turn that ended another way (a call that ends it, out of steps) still tells your Stop hooks (not waited for).
+  if (!helper && !t.stopHookRan) cliHooks('Stop', { session_id: rec?.id || 'cli', last_message: String([...messages].reverse().find((m) => m.role === 'assistant' && m.content)?.content || '').slice(0, 20000) }, workspace).catch(() => {});
+  if (!helper && cliSteerQueue.length) cliInjected.push(...cliSteerQueue.splice(0, cliSteerQueue.length)); // not read in time: goes with the next message
+}
+// The note for a reply done again goes with the user's latest message (a copy: the history is not changed).
+function addToLastUser(view, text) {
+  for (let i = view.length - 1; i >= 0; i--) {
+    const m = view[i];
+    if (m.role !== 'user') continue;
+    if (typeof m.content === 'string') view[i] = { ...m, content: `${m.content}\n\n${text}` };
+    else if (Array.isArray(m.content)) {
+      const k = m.content.findIndex((p) => p?.type === 'text');
+      view[i] = { ...m, content: k >= 0 ? m.content.map((p, j) => (j === k ? { ...p, text: `${p.text}\n\n${text}` } : p)) : [{ type: 'text', text }, ...m.content] };
+    }
+    return;
+  }
 }
 // `comedy rea <file>` and /rea <file>: REA (Reverse Engineer Anything) says what the file or app folder is; an archive
 // or app package also gets its inventory summary. Without an installed REA, the small built-in header check runs.
@@ -3395,16 +3358,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     turnAc = new AbortController();
     const turnArgs = () => ({ model: turnModel, messages, workspace, mode, perm, askFn, joke: turn.joke, typed, signal: turnAc.signal, rec, turnId, maxTurns: opts.maxTurns || 25, sessionId: rec.id, routedFrom });
     try {
-      await runCliTurn(turnArgs());
-      // Your Stop hooks: "block" sends the agent back to work with the reason (3 times at most).
-      for (let k = 0; k < 3 && !turnAc.signal.aborted; k++) {
-        const lastReply = [...messages].reverse().find((m) => m.role === 'assistant' && m.content)?.content || '';
-        const stop = await cliHooks('Stop', { session_id: rec.id, last_message: String(lastReply).slice(0, 20000), stop_hook_active: k > 0 }, workspace).catch(() => null);
-        if (stop?.decision !== 'block' || !stop.reason) break;
-        console.log(`${C.dim}(a Stop hook sent the agent back: ${stop.reason})${C.reset}`);
-        messages.push({ role: 'user', content: `SYSTEM: The user's Stop hook says the work is not finished: ${stop.reason}\nKeep working on it, then give your final summary.`, harness: true });
-        await runCliTurn(turnArgs());
-      }
+      await runCliTurn(turnArgs()); // (your Stop hooks run inside the turn, public/turnloop.js, as in the app)
       await logNotes(typed, !!turnAc.signal.aborted); // the job goes into the project's log in Obsidian
     } catch (e) {
       turnErr = e;

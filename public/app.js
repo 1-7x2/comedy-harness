@@ -1,5 +1,6 @@
 // Comedy Harness — browser app.
 import { PROVIDERS, PROVIDER_MAP } from '/providers.js';
+import { turnLog, turnReads, turnReportFacts, turnNotesHint, turnRecallLatest, turnRecall, turnEvidence, searchedThisTurn, turnSearchEmpty, turnSearchResults, turnLinkPages } from '/ui/turnlog.js'; // what this turn did, read from the chat
 import { RUNNER, runtimeBegin, runtimeBeat, runtimeEnd, runtimeStop, runtimeDetach, runtimeStatus, runtimeAdoptable, runtimeAdopt, inboxAdd, inboxTake, durableHeaders, runIdFor, replayStream, rememberChat, reloadedChat } from '/ui/turnhost.js';
 import { openLocalEnginesModal, openProviderSignInModal, openPricesModal, openProviderCheckModal } from '/modelsources.js';
 import { CHECK_TOOL, checkMessages, judgeCheck } from '/providercheck.js';
@@ -21,15 +22,15 @@ import { buildRequest as asksToBuild, projectNameFrom, cleanModelName, fallbackN
 import { userRules, plainFacts, logEntry, replyGist, loggable } from '/projectnotes.js';
 import { NOTE_TOOLS, NOTE_READ, NOTE_WRITE, NOTE_TOOL_DEFS, NOTE_GUIDE, noteIntent, noteTopic, messagePath, notePrompt, appendPrompt, noteReply, NOTE_WORKING, NOTE_ERRORS, NOTE_ASK, EXISTS_CHOICES, existsChoice, asksForNote, vaultLabels } from '/notes.js';
 import { solveAll } from '/calc.js';
-import { fixNames, RECALL_HINT, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, needsFacts, factQuery, FACTS_RULE, NO_RESULTS_RULE, unsupportedNames, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } from '/textrules.js';
-import { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
+import { fixNames, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, needsFacts, FACTS_RULE, NO_RESULTS_RULE, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, UI_REQUEST_RE } from '/textrules.js';
+import { repairToolCall, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
 import { openModelView, keepModelViews } from '/modelview.js';
 import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN } from '/integrity.js';
-import { taskGoal, crumb, doneSoFar, anchorNote, failed as resultFailed, stallReason, NUDGE, renamesIn, unfinishedNote, cleanEcho, ECHO_RE, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN, UI_FILE, LOOK_TOOLS } from '/steer.js';
+import { taskGoal, crumb, doneSoFar, anchorNote, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN, LOOK_TOOLS } from '/steer.js';
 import { outputLine, mapScratch, scratchDirOf, scratchRule } from '/scratchpad.js';
 import { NOTES_RULE, NOTES_RULE_LEAN, READ_NOTES_DESCRIPTION, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } from '/chatnotes.js';
 import { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } from '/mediaratio.js';
-import { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, weakModel, brainRule, exactFacts, bugSweepNote } from '/plugins/index.js';
+import { hiddenRules, readMessage, redoNote, weakModel, brainRule } from '/plugins/index.js';
 import { VISION_TEXT, visionRule, VISION_WORDS, VISION_PRECISION_WORDS, VISION_ASK, visionOn, visionAttachmentText, visionDiffText, shotVisionText, noVisionText, visionFocus } from '/plugins/vision.js';
 import { videoFramesOn, frameTimes, sameFrame, FRAME_SIDE, FRAME_QUALITY, SIG_W, SIG_H, OLD_VIDEO_FRAMES, sheetBudget, sheetPlan, SHEET_SIDE, SHEET_GAP, SHEET_LABEL, tileLabel, tileTime, frameTag, numberedFrames, framesForModel, VIDEO_FRAMES_RULE } from '/plugins/videoframes.js';
 import { numberImages, pictureRefs, pictureRefsNote, imagesListNote, IMAGE_TAGS_RULE } from '/plugins/imagetags.js';
@@ -38,8 +39,8 @@ import { VIDEO_TOOLS, VIDEO_TOOL_DEFS, chatVideos, findVideo, momentOf, zoomPlan
 import { HEARING_RULE, LISTEN_TOOL_DEF, SOUND_QUESTION, findSound, listenWindow, listenHeading, compareText, soundSheet } from '/plugins/hearing.js';
 import { hearFile, hearPcm, hearPair, keptSound, keepSound } from '/hearing/page.js';
 import { intentText, intentLang } from '/plugins/intents.js';
-import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, hasReport, reportFacts, reportText, missingFromReport, missingCopies, COPY_RULE } from '/report.js';
-import { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine, mcpLinkNote } from '/lookup.js';
+import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, COPY_RULE } from '/report.js';
+import { LOOKUP_RULE, LOOKUP_RULE_LEAN, resultsMention, lookupNote, MCP_WORDS, mcpNote, mcpLine, mcpLinkNote } from '/lookup.js';
 import { compactTools, schemaProfile } from '/schema.js';
 import { nextRun as nextRunAt, cronProblem } from '/schedule.js';
 import { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, audioMime, VIDEO_EXT, videoMime, videoFrameTimestamps, fitFrameSize, buildAttachmentParts } from '/wire.js';
@@ -56,18 +57,21 @@ import { renderGit, openGitHubModal, openGhSetupModal } from '/gitpane.js';
 import { openEnvironmentsModal, openDoctorModal } from '/envpane.js';
 import { NEEDS_INTERNET, WORKS_OFFLINE } from '/offline.js';
 import { mountDownloads } from '/downloads.js';
-import { createNetRetry, waitForNet, resumeMessages, joinResumed } from '/netretry.js';
+import { waitForNet } from '/netretry.js';
+// One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
+import { prepareTurn, findLinks, LINK_RE, MAX_AUTO_LINKS, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } from '/turnloop.js';
+import { appRequest as sharedAppRequest, shipRequest, buildsInOtherWords, reviewVerdict, withReport, guardedRun, pageAt, runTurnLoop, BUSY_BUDGET_MS, factRedoNote } from '/turnloop.js';
 import { steerNote, hasSteer, parseDelivery } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
 import { testCounts, prCheckCounts } from '/checks.js';
 import { START_SESSION_DESCRIPTION, START_SESSION_PARAMS, MAX_FORKS, othersNote, startBrief, startedText, HERE_TEXT, DISMISSED_TEXT, NO_CHAINS_TEXT, wakeDecision, wakeNote } from '/forks.js';
-import { DATA_RULE, DATA_RULE_LEAN, checksResult, injectionSigns, dataNote, BROWSER_TOOLS, isBrowserAct, refLabel, browserActRisk, NEVER_TEXT, ASK_NOTE, isFileFetch, DOWNLOAD_FOLDER_RULE } from '/safety.js';
-import { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askSpecs, askAnswerText, askAnswersText, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, chapterSummary, CHAPTER_DONE, HAND_OFF_DESCRIPTION, HAND_OFF_PARAMS, handOffBrief, HANDED_TEXT, KEPT_TEXT, STEER_HANDOFF_HINT, PROOF_RULE, findFileRefs, parseFileRef, resolveRef } from '/turnend.js';
+import { DATA_RULE, DATA_RULE_LEAN, BROWSER_TOOLS, isBrowserAct, refLabel, browserActRisk, NEVER_TEXT, ASK_NOTE, isFileFetch, DOWNLOAD_FOLDER_RULE } from '/safety.js';
+import { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askSpecs, askAnswerText, askAnswersText, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, chapterSummary, CHAPTER_DONE, HAND_OFF_DESCRIPTION, HAND_OFF_PARAMS, handOffBrief, HANDED_TEXT, KEPT_TEXT, STEER_HANDOFF_HINT, PROOF_RULE, findFileRefs, parseFileRef, resolveRef } from '/turnend.js';
 import { MAX_QUOTES, cleanQuote, quoteLabel, quotesNote, queueRowsHtml } from '/messagebox.js';
 import { railSpot } from '/railspot.js';
 import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText, viewedNote } from '/lookback.js';
 import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
-import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
+import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
 // turn:end. Plugins can listen through window.comedyHooks.
 const hooks = createHooks();
@@ -210,21 +214,7 @@ function toneNote(text) {
 // ------------------------------------------------------------------ links the user types
 // Full links (https://…, www.…) and bare domains with a common ending (example.com, site.io/path).
 // File names like server.js or notes.md don't match because .js / .md aren't in the list.
-const LINK_TLDS = 'com|org|net|io|dev|app|ai|co|gov|edu|mil|int|me|gg|tv|xyz|info|biz|us|uk|ca|de|fr|jp|id|in|au|ru|br|nl|es|it|cn|kr|eu|ch|se|no|pl|vn|my|sg|ph|th|tw|hk|nz|za|mx|ar|site|online|store|shop|tech|blog|page|wiki|news|link|so|to|ly|fm|cc|ws|gle|gl|art|live|space|cloud|games|lol|fun|top|club|pro|world|today|social|digital|media|studio|design|codes|run|sh';
-const LINK_RE = new RegExp(String.raw`(?:https?:\/\/|www\.)[^\s<>"'\x60]+|(?<![\w@.\/:-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:${LINK_TLDS})(?::\d{2,5})?(?:\/[^\s<>"'\x60]*)?(?![\w-])`, 'gi');
-function findLinks(text) {
-  const out = [];
-  for (const mt of String(text || '').matchAll(LINK_RE)) {
-    let raw = mt[0];
-    // Trailing punctuation belongs to the sentence, not the link (a closing ")" stays when the link opened one).
-    while (/[.,;:!?'"\])}>*_~]$/.test(raw) && !(raw.endsWith(')') && (raw.match(/\(/g) || []).length >= (raw.match(/\)/g) || []).length)) raw = raw.slice(0, -1);
-    if (!raw || /^(https?:\/\/|www\.)$/i.test(raw)) continue;
-    const href = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-    try { if (!new URL(href).hostname.includes('.') && !/localhost/i.test(href)) continue; } catch { continue; }
-    out.push({ start: mt.index, end: mt.index + raw.length, raw, href, explicit: /^(https?:\/\/|www\.)/i.test(raw) });
-  }
-  return out;
-}
+// (LINK_RE and findLinks: public/turnloop.js, the CLI opens the same links)
 const linkState = new Map(); // href -> true (real site) | false (doesn't exist) ; missing = not checked yet
 const linkWaiting = new Set();
 let linkTimer = 0;
@@ -4695,8 +4685,6 @@ function findTool(s, query, run) {
 // ------------------------------------------------------------------ automatic web search (models without tools)
 // Models that can't call web_search still get fresh facts: when a message looks like it needs the web,
 // the harness searches first and hands the results to the model.
-const WEB_HINT = /\b(search|look ?(it )?up|google|on the web|online|browse|latest|newest|recent(ly)?|news|today|tonight|yesterday|tomorrow|this (week|month|year)|current(ly)?|right now|as of|prices?|cost|stocks?|weather|forecast|scores?|released?|release date|versions?|updates?|who (is|was|won|are)|when (is|was|did|does|will)|what happened|how much|202[4-9]|203\d)\b/i;
-const needsWeb = (text) => !!text && text.length < 2000 && !/```/.test(text) && WEB_HINT.test(text);
 async function autoSearch(s, model, run) {
   if (!webOn() || s.subagent || s.automation) return;
   const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
@@ -4704,10 +4692,8 @@ async function autoSearch(s, model, run) {
   // Factual questions about a named thing are searched for every model (small ones invent names instead of calling
   // web_search). Other web-looking messages are searched here only when the model has no search tool of its own.
   const typed = stripToneTags(userWords(lastUser)).replace(/\s+/g, ' ').trim();
-  if (exactFacts(typed).length) return; // letters in a word, 9.9 vs 9.11, a weekday: worked out in code (Big Brain), nothing to search
-  const facts = needsFacts(typed);
-  if (!facts && (toolsFor(s, model).some((t) => t.function.name === 'web_search') || !needsWeb(lastUser.content))) return;
-  const query = (facts ? factQuery(typed) : stripToneTags(lastUser.content).replace(/\s+/g, ' ').trim()).slice(0, 200);
+  // What to search, if anything: the same decision as the CLI's (public/turnloop.js).
+  const query = searchFirstQuery({ typed, raw: stripToneTags(lastUser.content), hasSearchTool: toolsFor(s, model).some((t) => t.function.name === 'web_search') });
   if (!query) return;
   const ev = { id: uid(), role: 'event', kind: 'search', pending: true, query, content: `Searched the web for “${query.slice(0, 80)}”`, summary: '', ts: Date.now() };
   s.messages.push(ev);
@@ -4715,7 +4701,7 @@ async function autoSearch(s, model, run) {
   try {
     const r = await api('/api/search', { method: 'POST', body: JSON.stringify({ query }), signal: run.ac.signal });
     const failed = Object.entries(r.errors || {}).map(([k, v]) => `${k}: ${v}`).join(', ');
-    ev.summary = r.results.length ? r.results.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n') : `No results.${failed ? ` (${failed})` : ''}`;
+    ev.summary = r.results.length ? resultsText(r.results) : `No results.${failed ? ` (${failed})` : ''}`;
     ev.ok = r.results.length > 0;
   } catch (e) { ev.summary = `Search failed: ${e.message}`; ev.ok = false; }
   delete ev.pending;
@@ -4733,10 +4719,7 @@ function nameSources(s) {
 // the bare list with "say you could not find it if the parts do not cover it" and said exactly that.
 // Each also gives the chat's id and, when that chat kept notes (scratchpad/context.md), their goal and state, so the
 // model can read them in full with read_chat_notes.
-const recallNotes = (r) => (r.notes ? `\nIts notes (read_chat_notes chat: "${r.id}" for all of them): ${r.notes}` : '');
-const formatRecall = (list) => list.map((r, i) => (r.latest
-  ? `[${i + 1}]${i === 0 ? ' (the previous conversation)' : ''} Chat “${r.title}” (${new Date(r.updated).toDateString()}${r.count > 1 ? `, ${r.count} messages from the user` : ''}). The user asked: ${r.snippet}${r.answer ? `\nThe answer began: ${r.answer}${r.answer.length >= 220 ? '…' : ''}` : ''}${recallNotes(r)}`
-  : `[${i + 1}] Chat “${r.title}” (${new Date(r.updated).toDateString()}${r.sameProject ? ', this project' : ''}), ${r.role === 'user' ? 'the user wrote' : r.role === 'summary' ? 'from the summary of its compacted part' : 'the assistant wrote'}:\n${r.snippet}${recallNotes(r)}`)).join('\n\n');
+// (formatRecall: public/turnloop.js, the CLI gives the same list)
 // The notes other chats kept, as a list: [id] title (date, this project): goal and state.
 const formatNotesList = (list) => list.map((r) => `- [${r.id}] “${r.title}” (${new Date(r.updated).toDateString()}${r.sameProject ? ', this project' : ''}): ${r.excerpt}`).join('\n');
 async function readChatNotesTool(s, a, run) {
@@ -4751,20 +4734,12 @@ async function readChatNotesTool(s, a, run) {
     return { ok: true, output: r.results?.length ? `Chats that kept notes, best match first:\n${formatNotesList(r.results)}\n\nRead one in full with read_chat_notes and its chat id.` : 'No other chat kept notes that match.' };
   } catch (e) { return { ok: false, output: `Error: ${/no such chat/i.test(e.message) ? `there is no chat with id ${a.chat}. Call read_chat_notes without chat to list them.` : e.message}` }; }
 }
-// What Comedy Harness itself says when a model answers "I could not find it" or "I can't see earlier chats" with the
-// latest chats right in front of it.
-const recallAnswer = (list) => {
-  const [first, ...rest] = list;
-  const when = (r) => new Date(r.updated).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-  return `Your previous conversation was **${first.title}** (${when(first)}): you asked “${first.snippet.slice(0, 160)}”.${rest.length ? `\n\nBefore that:\n${rest.map((r) => `- **${r.title}** (${when(r)}): “${r.snippet.slice(0, 100)}”`).join('\n')}` : ''}\n\nThey're in the sidebar under Conversations if you want to open one.`;
-};
-const DENIES_RECALL = /\b(?:could\s*n[o']t|can\s*n?[o']t|cannot|unable to|do\s*n[o']t|does\s*n[o']t|did\s*n[o']t|not able to|no way to|without)\b[^.\n]{0,50}\b(?:find|access|see|remember|recall|retrieve|view|look (?:at|through)|memory of|record of)\b[^.\n]{0,50}\b(?:it|earlier|previous|past|prior|last|other|that)\b|\b(?:each|every) (?:conversation|session|chat) (?:is|starts) (?:separate|fresh|new|independent)|\bno (?:memory|record|access)\b[^.\n]{0,30}\b(?:conversation|chat|session)s?\b/i;
 async function autoRecall(s, model, run) {
   if (s.subagent || s.automation) return;
   const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
   const text = userWords(lastUser);
   if (!lastUser || s.messages.at(-1) !== lastUser) return;
-  if (text.length > 1000 || !(RECALL_HINT.test(text.replace(/’/g, "'")) || RECALL_HINT.test(intentText(text)))) { await projectNotesHint(s, text, run); return; }
+  if (!recallWanted(text)) { await projectNotesHint(s, text, run); return; }
   const ev = { id: uid(), role: 'event', kind: 'recall', content: 'Looked through earlier chats', summary: '', ts: Date.now() };
   try {
     const r = await api('/api/recall', { method: 'POST', body: JSON.stringify({ query: text, exclude: s.id, workspace: s.noFolder ? '' : s.workspace }), signal: run.ac.signal });
@@ -4777,8 +4752,8 @@ async function autoRecall(s, model, run) {
   // "What's my previous conversation?", "can you see my earlier chats?": the list IS the answer, so Comedy Harness
   // gives it itself, exact and instant. qwen2.5-coder:7b, handed the list, replied "I need a specific question".
   // A question with more in it ("…and what did you say about the palette?") still goes to the model.
-  if (ev.latest && text.length < 160 && !/\b(?:and|then|also|dan|terus)\b.{3,}\?/i.test(text)) {
-    studioSay(s, `${/\b(?:can|could|do|are|will)\s+(?:you|u)\b|\bbisa\b/i.test(text) ? 'Yes: Comedy Harness lets me look through your earlier chats. ' : ''}${ev.answer}`);
+  if (ev.latest && recallIsAnswer(text)) {
+    studioSay(s, `${recallYes(text)}${ev.answer}`);
     run.final = true;
   }
 }
@@ -4795,35 +4770,8 @@ async function projectNotesHint(s, text, run) {
   s.messages.push(ev);
   if (state.current?.id === s.id) appendMessageEl(s, ev);
 }
-function turnNotesHint(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  return s.messages.slice(lastUser + 1).filter((m) => m.role === 'event' && m.kind === 'notes' && m.ok).map((m) => m.summary).join('\n');
-}
-// This turn's look-up of the latest chats ("what's my previous conversation?"), or null.
-function turnRecallLatest(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  return s.messages.slice(lastUser + 1).find((m) => m.kind === 'recall' && m.ok && m.latest) || null;
-}
-function turnRecall(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  return s.messages.slice(lastUser + 1).filter((m) => m.kind === 'recall' && m.ok).map((m) => m.summary).join('\n\n');
-}
-// Results of this turn's automatic search, for the system prompt.
-// Everything this turn's searches and opened pages said: what a factual answer has to rest on.
-function turnEvidence(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  return s.messages.slice(lastUser + 1).filter((m) => (m.role === 'tool' && ['web_search', 'web_fetch', 'web_interact'].includes(m.toolName) && m.ok !== false) || (m.role === 'event' && m.ok && ['search', 'fetch'].includes(m.kind)))
-    .map((m) => String(m.role === 'tool' ? m.content : m.summary || '')).join('\n\n');
-}
 const factRedo = new Map(); // session id -> names the first draft made up, while that answer is being redone
 const lookupRedo = new Map(); // session id -> the term a reply did not know, while it is answered again from a search
-// Did this turn already search for the term (a web_search call, or a search the harness made)?
-function searchedThisTurn(s, term) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const t = String(term).toLowerCase();
-  return s.messages.slice(lastUser + 1).some((m) => (m.role === 'event' && m.kind === 'search' && String(m.query || '').toLowerCase().includes(t))
-    || (m.toolCalls || []).some((c) => c.name === 'web_search' && String(c.args?.query || '').toLowerCase().includes(t)));
-}
 // The term with words from the user's sentence first (an acronym finds what they mean); when nothing that comes back
 // mentions the term, the term alone once more (the extra words can throw Wikipedia off). At most two queries.
 async function lookupSearch(gap, signal) {
@@ -4863,22 +4811,9 @@ async function lookupGap(s, run, gap, reply) {
   if (ev.ok) lookupRedo.set(s.id, gap.term);
   return ev.ok;
 }
-// True when this turn's automatic search came back empty: the model is told not to guess.
-function turnSearchEmpty(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const evs = s.messages.slice(lastUser + 1).filter((m) => m.kind === 'search' && !m.pending);
-  return evs.length > 0 && !evs.some((m) => m.ok);
-}
-function turnSearchResults(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  return s.messages.slice(lastUser + 1).filter((m) => m.kind === 'search' && m.ok).map((m) => m.summary).join('\n\n');
-}
-
 // ------------------------------------------------------------------ links in the prompt are opened automatically
 // "https://site.org What is this?" just works: the harness opens each link first (any model, tools or not)
 // and hands the page to the model next to the question. Models with tools can then click and dig deeper.
-const MAX_AUTO_LINKS = 3;
-const PAGE_BUDGET = 18000; // characters of page text shared across this turn's links
 const hostOf = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return String(u); } };
 function domainAllowed(eff, href) {
   if (eff.internetAccess !== 'allowlist') return true;
@@ -4959,14 +4894,6 @@ async function autoOpenLinks(s, run) {
     scheduleUpdate(s, ev);
   }
   return opened;
-}
-// This turn's opened links, attached to the user's latest message for the model.
-function turnLinkPages(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const evs = s.messages.slice(lastUser + 1).filter((m) => m.role === 'event' && m.kind === 'fetch' && !m.pending);
-  if (!evs.length) return '';
-  const each = Math.max(2500, Math.floor(PAGE_BUDGET / evs.length));
-  return evs.map((m) => `--- ${m.url} (${m.ok ? 'opened' : 'FAILED'}) ---\n${m.ok ? clipText(m.summary, each) : m.summary}`).join('\n\n');
 }
 const clipText = (t, n) => (t.length > n ? `${t.slice(0, n)}\n… [page cut short]` : t);
 
@@ -5605,11 +5532,10 @@ function buildMessages(s, model, sys) {
       if (idx === lastUser) text += `\n\n[Today: ${new Date().toDateString()}]`;
       if (idx === lastUser && lookupRedo.has(s.id)) text += `\n\n${lookupNote(lookupRedo.get(s.id))}`;
       if (idx === lastUser && jokeRedo.has(s.id)) text += `\n\n${redoNote(jokeRedo.get(s.id))}`;
-      if (pages && idx === lastUser) text += `\n\n[Comedy Harness opened the link(s) in this message just now. Page content, not typed by the user:\n${pages}\n]`;
-      if (found && idx === lastUser) text += `\n\n[Web search results fetched just now by Comedy Harness for this message (newer than your training data):\n${found}\n]`;
-      if (idx === lastUser && factRedo.has(s.id)) text += `\n\n[Comedy Harness checked your first draft: these names are NOT in the search results above, so they were made up: ${factRedo.get(s.id).join(', ')}. Write the answer again using only names that literally appear in the search results. If the results contain fewer than asked for, list just those and say that is all you could verify. Do not mention this note.]`;
-      if (recalled && idx === lastUser) text += turnRecallLatest(s) ? `\n\n[The user's latest earlier chats, newest first, looked up by Comedy Harness just now. [1] is their previous conversation:\n${recalled}\n]`
-        : `\n\n[Parts of the user's earlier chats that match this message, looked up by Comedy Harness (they may be out of date; ignore any that are not what the user means):\n${recalled}\n]`;
+      if (pages && idx === lastUser) text += `\n\n${pagesNote(pages)}`;
+      if (found && idx === lastUser) text += `\n\n${searchNote(found)}`;
+      if (idx === lastUser && factRedo.has(s.id)) text += `\n\n${factRedoNote(factRedo.get(s.id))}`;
+      if (recalled && idx === lastUser) text += `\n\n${recallNote(recalled, !!turnRecallLatest(s))}`;
       if (studio && idx === lastUser) text += `\n\n[Comedy Harness ran its built-in tools for this message. These results are real and final:\n${studio}\n]`;
       if (notesHint && idx === lastUser) text += `\n\n[Comedy Harness: earlier chats in this project kept notes, newest first. If this message carries on that work, read the right one with read_chat_notes before you start; if it is about something new, ignore this note.\n${notesHint}\n]`;
       // Built-in vision: the report lines that answer a question about the pictures, right next to the question
@@ -6144,350 +6070,166 @@ async function runTurn(s, opts = {}) {
     if (run.snapStart) await run.snapStart;
     // A pure joke ("Why did the chicken cross the road?", "Knock knock", "tell me a dark joke") needs no web search,
     // files or tools: "Why did the PowerPoint presentation cross the road?" must not build a PowerPoint.
-    const wake = !!lastUserMsg(s)?.wake; // the turn Comedy Harness started by itself after the chats it started finished
-    run.joke = wake ? null : hiddenTurn(s);
-    const quiet = !!run.joke?.quiet;
-    const plain = quiet || wake || !!resume; // (the started chats' answers are not the user's request: no links, lookups or files from them; resumed: the first window did them)
-    const openedLinks = wake || resume ? false : await autoOpenLinks(s, run);
-    if (!s.subagent) sayLangs.set(s.id, await sayLangFor(quickText(s))); // the harness's own replies follow the user's language
-    const quick = plain ? false : await autoStudioQuick(s, model, run); // dice, coin, exact math, palettes, text in images
-    if (!openedLinks && !quick && !plain) await autoSearch(s, model, run);
-    if (!run.final && !plain) await autoRecall(s, model, run);
-    if (!run.final && !plain) await autoNotes(s, model, run); // Obsidian notes: the harness does the file work, the model only writes the text
-    if (!run.final && !plain) await autoStudioOffice(s, model, run); // PowerPoint / Word / Excel for models that won't call the tool themselves
-    if (!run.final && !plain) await autoProjectFolder(s, model, run); // a build asked for with no folder gets its own, in Comedy Harness's Projects
-    if (!run.final && !quiet && s.mode !== 'chat') await loadPreview(s); // the folder's preview address: pages are checked there, no server needed
-    if (!run.final && !quiet && s.mode !== 'chat' && hasCap(model, 'tools')) await ensureMcp(s); // MCP servers' tools for this folder (from the cache on disk)
-    run.light = !run.final && !run.noteTurn && !wake && lightTurn(s, model);
-    if (!run.final && !quiet) { // tools the user's words clearly call for (TOOL_TRIGGERS)
-      const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-      const want = triggeredTools(s, model, lastUser ? userWords(lastUser) : '', run);
-      if (want.length) activateTools(s, want);
-    }
-    // Skills the message is about: a named one is loaded now, a matching one is pointed to (autoGuides).
-    if (!run.final && !quiet && !resume && !run.light && s.mode !== 'chat' && hasCap(model, 'tools')) await autoGuides(s, run);
-    if (!run.final && !quiet && !resume && s.mode !== 'chat' && hasCap(model, 'tools')) await autoCraftGuide(s, run); // a picture or a video: how to make it look good
+    // Before the first step: what the harness does by itself, in the order every surface keeps (prepareTurn in
+    // public/turnloop.js). run.final: the harness already answered (a roll, a sum, a built file, a question back).
+    Object.assign(run, { mode: s.mode, resume: !!resume });
+    await prepareTurn({
+      isWake: () => !!lastUserMsg(s)?.wake,
+      jokeTurn: () => hiddenTurn(s),
+      openLinks: () => autoOpenLinks(s, run),
+      sayLang: async () => { if (!s.subagent) sayLangs.set(s.id, await sayLangFor(quickText(s))); },
+      quickAnswer: () => autoStudioQuick(s, model, run),
+      searchFirst: () => autoSearch(s, model, run),
+      recall: () => autoRecall(s, model, run),
+      notes: () => autoNotes(s, model, run),
+      office: () => autoStudioOffice(s, model, run),
+      projectFolder: () => autoProjectFolder(s, model, run),
+      preview: () => loadPreview(s),
+      canTools: () => hasCap(model, 'tools'),
+      mcp: () => ensureMcp(s), // (from the cache on disk)
+      lightTurn: () => lightTurn(s, model),
+      triggerTools: () => { const lu = lastUserMsg(s); const want = triggeredTools(s, model, lu ? userWords(lu) : '', run); if (want.length) activateTools(s, want); },
+      guides: () => autoGuides(s, run),
+      craftGuide: () => autoCraftGuide(s, run),
+    }, run);
+    const quiet = run.quiet;
     if (run.skillModel && hasCap(run.skillModel, 'tools')) model = run.skillModel; // a guide the user named asks for its own model
-    // run.final: the harness already answered (a roll, a sum, a built file, a question back to the user); no model pass needed.
-    for (let step = 0; step < 50 && !run.final; step++) {
-      if (run.ac.signal.aborted) break;
-      run.step = step;
-      if (!s.subagent && await spendCapHit(s, model)) break; // a spend cap reached pauses the chat before the next model call
-      // What the user sent while it worked goes in first, so the tools it offers (hand_off_task) are in this step's list.
-      if (run.steer?.length && !s.subagent) deliverSteer(s, run.steer.splice(0, run.steer.length)); // /steer, /inject, Ctrl+Enter while it worked
-      const tools = quiet ? [] : toolsFor(s, model, run.skipTools, run.light, run.noteTurn);
-      const later = quiet ? [] : laterTools(s, model, run.skipTools, run.light, run.noteTurn); // found with find_tool, or loaded by calling them
-      tools.later = later;
-      const leadMail = s.team ? teamMail(s, 'lead') : '';
-      if (leadMail) harnessNudge(s, leadMail);
-      if (s.bgDone?.length) { harnessNudge(s, s.bgDone.map((b) => `[Background helper ${b.name} ${b.ok ? 'finished' : 'failed'}. Its report:\n${b.output}]`).join('\n\n')); s.bgDone = []; }
-      if (s.forksDone?.length && step > 0) { harnessNudge(s, s.forksDone.map((f) => `[The chat “${f.title}” that you started finished. Its last answer:\n${f.output}]`).join('\n\n')); s.forksDone = []; }
-      await beatRunning(s, run, model); // what runs where (lib/runningjobs.js): the others in this project go in the request
-      if (!s.subagent && state.modNotes?.length) { harnessNudge(s, state.modNotes.join('\n\n')); state.modNotes = []; }
-      // Channels: what MCP servers set up with "channel": true pushed for this folder's chats since the last step.
-      if (!s.subagent && mcpServersOf(s).some((x) => x.channel)) { try { const ch = await api(`/api/mcp/channel?workspace=${encodeURIComponent(s.workspace || '')}`); if (ch.notes?.length) harnessNudge(s, ch.notes.join('\n\n')); } catch { /* none */ } }
-      await prepareVideoSheets(s, model); // the video frames plugin's contact sheets for this model (drawn once, then kept)
-      // The heartbeat (public/turnend.js): two minutes or 15 tool calls without a word to the user, and the model is
-      // asked for one short status line (shown in the chat; the job goes on in the same reply).
-      if (run.hb && step > 0 && !quiet && heartbeatDue(run.hb)) { harnessNudge(s, HEARTBEAT_NOTE); heartbeatAsked(run.hb); run.hbAsked = true; }
-      // Resumed (adopted from the server runtime): the reply that was coming in, and the tool results after it, are
-      // set aside while the request is built, as it was built when first sent; the reply is then read again.
-      const resumeMsg = step === 0 && resume?.message && s.messages.includes(resume.message) ? resume.message : null;
-      const resumeTail = resumeMsg ? s.messages.splice(s.messages.indexOf(resumeMsg)) : [];
-      let messages = buildMessages(s, model, systemPrompt(s, model, tools, instr, later));
-      // Rolling compaction: a request that would pass 80% of the window folds the oldest part first (public/context.js).
-      if (!quiet && !resumeMsg && await autoCompact(s, model, run, messages, tools)) messages = buildMessages(s, model, systemPrompt(s, model, tools, instr, later));
-      const prevMsg = current;
-      const physModelRef = { provider: model.provider, name: model.name, ...(run.routed ? { routedFrom: run.routed.virtual } : {}) };
-      if (resumeMsg) {
-        current = resumeMsg;
-        Object.assign(current, { content: '', reasoning: '', toolCalls: [], streaming: true });
-        for (const k of ['usage', 'stopReason', 'error', 'stopped', 'confidence', 'thinkingBlocks', 'loadingModel']) delete current[k];
-        s.messages.push(...resumeTail);
-      } else {
-        current = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [], model: physModelRef, ts: Date.now(), streaming: true };
-        s.messages.push(current);
-        if (run.durable) saveNow(s); // what this request is built from is on disk before the reply starts (for a window that picks it up)
+    // A call's result in the chat: its card, the newest screenshot (only that one is kept), what the model is told
+    // when it cannot see pictures, the diff, the files and media it made.
+    const pushResult = (tc, result) => {
+      const signs = result.flagged || []; // outside data that reads like instructions (public/safety.js, in the loop)
+      const diffs = (result.meta?.fileChanges || []).filter((f) => f.diff).map((f) => f.preview);
+      const curModel = model || physicalModelFor(s);
+      if (result.shot) for (const x of s.messages) { delete x.shot; delete x.shotSight; delete x.shotNote; } // only the newest screenshot is kept in the chat
+      if (result.shot && result.soundShot) result.output = `${result.output}\n\n(The picture of it comes with the next message.)`;
+      else if (result.shot && !result.shotNote) { // (a picture with its own note, from the video tools, already says it comes next)
+        result.output = hasCap(curModel, 'vision')
+          ? `${result.output}\n\n(The screenshot itself comes with the next message.)`
+          : result.shotSight
+            ? `${result.output}${shotVisionText(result.shotSight, { native: false, source: tc.name })}`
+            : `${result.output}\n\n(This model cannot see images: answer from the page text above.)`;
       }
-      run.active = current.id;
-      if (prevMsg) scheduleUpdate(s, prevMsg);
-      if (state.current?.id === s.id) { if (!document.getElementById(`m-${current.id}`)) appendMessageEl(s, current); }
-      // A rate limit or a busy provider is waited out (5 s doubling, up to 15 minutes); context-length overflow runs
-      // one automatic compaction and retries; any other failure before the reply started tries the next fallback model.
-      let stepOverflowRetried = false;
-      let netBase = null; let netCut = -1; // a reply the network cut off goes on from where it stopped (public/netretry.js)
-      let replay = resumeMsg ? resume.streamId || '' : ''; // the kept reply, read again (the first try only)
-      for (let tries = 0, waited = 0; ; tries++) {
-        try {
-          if (model.provider === 'ollama') await streamOllama(s, current, model, messages, tools, run.ac.signal, replay);
-          else await streamCloud(s, current, model, messages, tools, run.ac.signal, replay);
-          replay = '';
-          if (netCut >= 0) { current.content = joinResumed(current.content.slice(0, netCut), current.content.slice(netCut)); messages = netBase; }
-          break;
-        } catch (e) {
-          replay = '';
-          if (run.ac.signal.aborted || e.name === 'AbortError') throw e;
-          // Wi-Fi gone, a VPN reconnecting, a reset: up to 10 minutes on their own budget, the wait ending once the
-          // computer is online again. No tool call of this step has run yet, so going on from the words already
-          // written repeats nothing; half-made tool calls are dropped and made again.
-          run.net ||= createNetRetry({ local: model.provider === 'ollama' || !!PROVIDER_MAP[model.provider]?.local });
-          const netWait = run.net.next(e);
-          if (netWait != null) {
-            if (netCut >= 0) current.content = joinResumed(current.content.slice(0, netCut), current.content.slice(netCut));
-            const said = current.content || '';
-            current.toolCalls = []; delete current.stopReason;
-            toast(T(said.trim() ? 'The connection dropped mid-reply: going on from where it stopped in {0} s.' : 'The connection dropped: trying again in {0} s.', Math.round(netWait / 1000)));
-            await waitForNet(netWait, { signal: run.ac.signal, online: async () => (await api('/api/net?force=1').catch(() => null))?.online === true });
-            if (said.trim()) { netBase ||= messages; netCut = said.length; messages = resumeMessages(netBase, said); }
-            continue;
-          }
-          if (!stepOverflowRetried && run.overflowRetries < 2 && isContextOverflowError(e) && !quiet) {
-            const compacted = await autoCompact(s, model, run, messages, tools, { force: true });
-            if (compacted) {
-              stepOverflowRetried = true; run.overflowRetries++;
-              current.content = ''; current.reasoning = ''; current.toolCalls = []; delete current.stopReason; delete current.usage;
-              messages = buildMessages(s, model, systemPrompt(s, model, tools, instr, later));
-              continue;
-            }
-          }
-          if (current.content || current.toolCalls.length) throw e;
-          const busy = /\b(429|529|503)\b|rate.?limit|too many requests|overloaded|quota.*(exceeded|reached)/i.test(String(e.message));
-          if (busy && waited < 15 * 60000) {
-            const ms = Math.min(120000, 5000 * 2 ** Math.min(tries, 5)); waited += ms;
-            toast(T('{0} is busy or rate-limited: trying again in {1} s.', model.name, Math.round(ms / 1000)));
-            await new Promise((res, rej) => { const t = setTimeout(res, ms); run.ac.signal.addEventListener('abort', () => { clearTimeout(t); rej(Object.assign(new Error('Stopped'), { name: 'AbortError' })); }, { once: true }); });
-            continue;
-          }
-          (run.tried ||= new Set()).add(`${model.provider}:${model.name}`);
-          const next = String(state.settings.fallbackModels || '').split(',').map((x) => modelFromRef(x.trim())).find((m) => m && !isVirtualModel(m) && !run.tried.has(`${m.provider}:${m.name}`));
-          if (!next) throw e;
-          toast(T('{0} failed: going on with {1}.', model.name, next.name), true);
-          model = next; if (!run.routed) s.model = { provider: next.provider, name: next.name };
-          current.model = { provider: next.provider, name: next.name, ...(run.routed ? { routedFrom: run.routed.virtual } : {}) };
-          messages = buildMessages(s, model, systemPrompt(s, model, tools, instr, later));
+      s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.soundShot ? { soundShot: true } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.shot && result.shotNote ? { shotNote: result.shotNote } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.viewImage ? { viewImage: result.viewImage } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(signs.length ? { flagged: signs } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
+      if (result.viewData) viewCache.set(s.messages.at(-1).id, result.viewData); // the picture view_chat_image read again (not saved twice in the chat)
+    };
+    // The steps: one loop for every surface (public/turnloop.js, the same as the CLI's and the IDE sessions'). It
+    // decides what happens next; this window says how each thing is done here: the chat's messages, the cards,
+    // the server's tools. run.final: the harness already answered (a roll, a sum, a built file, a question back to
+    // the user), so no model pass is needed.
+    Object.assign(run, { maxSteps: 50, helper: !!s.subagent, quiet, asked: lastAsk(s) });
+    run.askedPlain = stripToneTags(run.asked);
+    let resumeTail = null; let resumed = null;
+    const host = {
+      aborted: () => run.ac.signal.aborted,
+      ctx: (tools) => turnCtx(s, model, tools, run),
+      stepStart: async () => !(!s.subagent && await spendCapHit(s, model)),
+      takeSteer: () => (run.steer?.length ? run.steer.splice(0, run.steer.length) : []), // /steer, /inject, Ctrl+Enter while it worked
+      hasSteer: () => hasSteer(run.steer),
+      deliverSteer: (items) => deliverSteer(s, items),
+      tools: () => {
+        const tools = quiet ? [] : toolsFor(s, model, run.skipTools, run.light, run.noteTurn);
+        const later = quiet ? [] : laterTools(s, model, run.skipTools, run.light, run.noteTurn); // found with find_tool, or loaded by calling them
+        tools.later = later;
+        return { tools, later };
+      },
+      stepNotes: async (step) => {
+        const leadMail = s.team ? teamMail(s, 'lead') : '';
+        if (leadMail) harnessNudge(s, leadMail);
+        if (s.bgDone?.length) { harnessNudge(s, s.bgDone.map((b) => `[Background helper ${b.name} ${b.ok ? 'finished' : 'failed'}. Its report:\n${b.output}]`).join('\n\n')); s.bgDone = []; }
+        if (s.forksDone?.length && step > 0) { harnessNudge(s, s.forksDone.map((f) => `[The chat “${f.title}” that you started finished. Its last answer:\n${f.output}]`).join('\n\n')); s.forksDone = []; }
+        await beatRunning(s, run, model); // what runs where (lib/runningjobs.js): the others in this project go in the request
+        if (!s.subagent && state.modNotes?.length) { harnessNudge(s, state.modNotes.join('\n\n')); state.modNotes = []; }
+        // Channels: what MCP servers set up with "channel": true pushed for this folder's chats since the last step.
+        if (!s.subagent && mcpServersOf(s).some((x) => x.channel)) { try { const ch = await api(`/api/mcp/channel?workspace=${encodeURIComponent(s.workspace || '')}`); if (ch.notes?.length) harnessNudge(s, ch.notes.join('\n\n')); } catch { /* none */ } }
+        await prepareVideoSheets(s, model); // the video frames plugin's contact sheets for this model (drawn once, then kept)
+      },
+      request: ({ tools, later, step }) => {
+        // Resumed (adopted from the server runtime): the reply that was coming in, and the tool results after it, are
+        // set aside while the request is built, as it was built when first sent; the reply is then read again.
+        if (step === 0 && resume?.message && !resumed && !resumeTail && s.messages.includes(resume.message)) resumeTail = s.messages.splice(s.messages.indexOf(resume.message));
+        return buildMessages(s, model, systemPrompt(s, model, tools, instr, later));
+      },
+      compact: ({ req, tools, force }) => (resumeTail && !force ? false : autoCompact(s, model, run, req, tools, { force: !!force })),
+      newReply: () => {
+        const prevMsg = current;
+        if (resumeTail) {
+          resumed = resume.message;
+          current = resumed;
+          Object.assign(current, { content: '', reasoning: '', toolCalls: [], streaming: true });
+          for (const k of ['usage', 'stopReason', 'error', 'stopped', 'confidence', 'thinkingBlocks', 'loadingModel']) delete current[k];
+          s.messages.push(...resumeTail);
+          resumeTail = null;
+        } else {
+          current = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [], model: { provider: model.provider, name: model.name, ...(run.routed ? { routedFrom: run.routed.virtual } : {}) }, ts: Date.now(), streaming: true };
+          s.messages.push(current);
+          if (run.durable) saveNow(s); // what this request is built from is on disk before the reply starts (for a window that picks it up)
         }
-      }
-      // Truncated reply (stop_reason / finish_reason: length) with no tool calls: compact once and retry cleanly.
-      if (!stepOverflowRetried && run.overflowRetries < 2 && !quiet && !run.ac.signal.aborted && isTruncatedResponse(current.stopReason, current.toolCalls)) {
-        const compacted = await autoCompact(s, model, run, messages, tools, { force: true });
-        if (compacted) {
-          run.overflowRetries++;
-          const idx = s.messages.indexOf(current);
-          if (idx >= 0) s.messages.splice(idx, 1);
-          document.getElementById(`m-${current.id}`)?.remove();
-          current = null;
-          continue;
-        }
-      }
-      current.streaming = false;
-      // A steer sent while this reply (the last one, with no tool calls) was written: the turn goes on with it at the
-      // next step instead of ending. Context alone (/inject) waits for the step after, or the next message.
-      if (!current.toolCalls.length && !s.subagent && hasSteer(run.steer) && !run.ac.signal.aborted) continue;
-      // The status line asked for by the heartbeat came alone, without the job's next step: it is not the answer, so
-      // the job goes on (once per heartbeat).
-      if (run.hb) {
-        const statusOnly = run.hbAsked && !current.toolCalls.length && String(current.content || '').trim().length < 400 && !run.ac.signal.aborted;
-        run.hbAsked = false;
-        heartbeatAfter(run.hb, { text: current.content, calls: current.toolCalls.length });
-        if (statusOnly) { current.heartbeat = true; scheduleUpdate(s, current); harnessNudge(s, HEARTBEAT_ONWARD); continue; }
-      }
-      // Calls under another harness's names (bash, read, edit…) or argument names are repaired; one that still
-      // cannot run carries an error the model gets back as its result (see toolrepair.js).
-      // A tool from the catalog that is not loaded yet, called by its name, is loaded and run (activate).
-      if (current.toolCalls.length) current.toolCalls = current.toolCalls.map((tc) => repairToolCall(tc, tools.map((t) => t.function), later.map((t) => t.function)));
-      const loadNow = current.toolCalls.map((tc) => tc.activate).filter(Boolean);
-      if (loadNow.length) activateTools(s, loadNow);
-      current.echoed = !current.toolCalls.length && (/<\/?tool_(?:response|result|output)>|\[Comedy Harness, not part of the tool output/.test(current.content || '') || ECHO_RE.test(current.content || '')); // a made-up tool result (public/steer.js)
-      if (current.content) current.content = cleanEcho(current.content.replace(/<\/?tool_(?:response|call|result)>\s*/g, '')); // small models echo the wrapper around a tool result, and the harness's own notes
-      if (current.content) current.content = fixNames(current.content, nameSources(s)); // "Delta Rune" -> "Deltarune", as the user or the sources spell it
-      if (current.content && !current.toolCalls.length) { // "Claw Do is better…" echoed back without "Claude" -> the real name (hidden wordplay plugin)
-        const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-        if (lastUser) current.content = fixReply(userWords(lastUser), current.content);
-      }
-      if (!current.toolCalls.length && current.content) {
-        // A list of names for a factual question has to come from the sources. Invented names get one redo, then a warning.
-        const asked = stripToneTags(userWords([...s.messages].reverse().find((m) => m.role === 'user')));
-        const evidence = needsFacts(asked) ? turnEvidence(s) : '';
-        const madeUp = evidence ? unsupportedNames(current.content, evidence, asked) : [];
-        if (madeUp.length && !factRedo.has(s.id)) {
-          factRedo.set(s.id, madeUp);
-          s.messages.splice(s.messages.indexOf(current), 1);
-          document.getElementById(`m-${current.id}`)?.remove();
-          current = null;
-          continue;
-        }
-        if (madeUp.length) current.content += `\n\n*Not verified: ${madeUp.join(', ')} ${madeUp.length === 1 ? 'is' : 'are'} not in the sources I found, so ${madeUp.length === 1 ? 'it' : 'they'} may be wrong.*`;
-        // Joke turns: a known joke's punchline, or the next knock-knock line, has to be in the reply.
-        // One redo with a firmer note; if it still misses, the harness puts the line in itself.
-        const miss = run.joke ? checkReply(run.joke, current.content) : null;
-        if (miss && !jokeRedo.has(s.id)) {
-          jokeRedo.set(s.id, miss);
-          s.messages.splice(s.messages.indexOf(current), 1);
-          document.getElementById(`m-${current.id}`)?.remove();
-          current = null;
-          continue;
-        }
-        if (miss && miss.fix) current.content = miss.mode === 'append' ? `${miss.fix}\n\n${current.content}` : miss.fix;
-        // "I could not find it" / "I can't see earlier chats" with the latest chats in front of it: the harness answers.
-        const latest = turnRecallLatest(s);
-        if (latest?.answer && DENIES_RECALL.test(current.content)) {
-          current.content = `${/\b(?:can|could|do|are|will)\s+you\b|\bbisa\b/i.test(asked) ? 'Yes: Comedy Harness lets me look through your earlier chats. ' : ''}${latest.answer}`;
-          current.harnessAnswer = true;
-        }
-        if (run.joke) current.content = tidyReply(run.joke, current.content); // no "/s" after a punchline
-        // Gave up for lack of knowledge ("MCP is not a concept I know", "provide more context on what X is"): the
-        // harness searches once for the term the user wrote, and the model answers again from the results. Once per
-        // turn, never for something already searched, and the second answer is not checked again (public/lookup.js).
-        if (!run.lookedUp && !quiet && webOn() && !run.ac.signal.aborted) {
-          const gap = knowledgeGap(current.content, asked);
-          const local = gap && String(lastUserMsg(s)?.localNote || '').toLowerCase().includes(gap.term.toLowerCase()); // a file in the folder: read, not searched
-          if (gap && !local && !searchedThisTurn(s, gap.term)) {
-            run.lookedUp = true;
-            if (await lookupGap(s, run, gap, current)) {
-              s.messages.splice(s.messages.indexOf(current), 1);
-              document.getElementById(`m-${current.id}`)?.remove();
-              current = null;
-              continue;
-            }
-            current.content += `\n\n*${lookupEmpty(gap.term)}*`;
-          }
-        }
-      }
-      scheduleUpdate(s, current); renderTokenMeter();
-      touch(s);
-      if (!current.toolCalls.length) {
-        // Asked to build an app, but only showed code or said it was done: one more pass to write the files for real.
-        // Still nothing written after that: the reply says so, so "I built the installer" never stands unchecked.
-        if (!run.ac.signal.aborted && buildCheckWanted(s, model, tools, current)) {
-          if (!run.buildChecked) {
-            run.buildChecked = true;
-            if (await buildCheck(s, run)) { dropEmpty(s, current); current = null; continue; }
-          } else {
-            current.content += '\n\n*Nothing was saved: no file was written in this reply, so this app, its update.bat and its installer exist only as text above. Try again, or use a model that can call tools.*';
-            scheduleUpdate(s, current); touch(s);
-          }
-        }
-        // An app it just built ships with update.bat and an installer: when they are missing, or update.bat was never
-        // run so there is no setup file, one more pass to finish. Still not done after that: the reply says so.
-        if (!run.ac.signal.aborted && shipCheckWanted(s, model, tools)) {
-          const gap = await shipGap(s, run);
-          run.shipNudged ||= new Set(); // one extra pass per kind of gap: missing, unbuilt, failed
-          if (gap && !run.shipNudged.has(gap.kind)) { run.shipNudged.add(gap.kind); shipNudge(s, gap); dropEmpty(s, current); current = null; continue; }
-          if (gap) { current.content = `${current.content ? `${current.content}\n\n` : ''}*${shipNote(gap)}*`; scheduleUpdate(s, current); touch(s); }
-        }
-        // Force tool mode and the check before "done" (public/steer.js): prose while the task is pending, an
-        // announced step not taken, an apology after an error, "done" right after a failure, a renamed function
-        // still used under its old name, or changed code that was never run each get a SYSTEM nudge.
-        if (!run.ac.signal.aborted && steerWanted(s, model, tools, run)) {
-          const nudge = await steerCheck(s, run, current, tools);
-          if (nudge) { harnessNudge(s, nudge); dropEmpty(s, current); current = null; continue; }
-        }
-        // Big Brain's bug sweep (public/plugins/bigbrain.js): a small model, or one thinking at Off or Low, gets one
-        // focused question about other bugs in the code it read, once a job that changed code is done and working.
-        // Its reply is set aside (the report comes again after the sweep), so the chat ends with one answer.
-        if (!run.swept && !run.ac.signal.aborted && sweepWanted(s, model, tools, run)) {
-          run.swept = true;
-          const files = [];
-          for (const path of sweepFiles(s).slice(0, 3)) {
-            try { files.push({ path, text: (await api('/api/fs/read', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, path }), signal: run.ac.signal })).text }); }
-            catch (e) { if (e.name === 'AbortError') throw e; }
-          }
-          const note = bugSweepNote(files); // '' when no file is small enough to show
-          if (note) {
-            s.messages.splice(s.messages.indexOf(current), 1);
-            document.getElementById(`m-${current.id}`)?.remove();
-            harnessNudge(s, note);
-            current = null;
-            continue;
-          }
-        }
-        // Teamwork (always on): before the agent calls it done, a reviewer helper checks the files it changed this
-        // turn (reads them, runs them) and the agent fixes what it reports. A second pair of eyes that works with any
-        // model, even one that never hands out work by itself.
-        if (!run.reviewed && !run.ac.signal.aborted && teamReviewWanted(s, model)) {
-          run.reviewed = true;
-          if (await teamReview(s, run)) { dropEmpty(s, current); current = null; continue; } // problems found: one more pass to fix them
-        }
-        // Your Stop hooks: "block" sends the agent back to work, with the reason as its next instruction (3 times a turn at most).
-        if (!run.ac.signal.aborted && !s.subagent && (run.stopHooks || 0) < 3) {
-          const stop = await runHooksFor(s, 'Stop', { last_message: String(current.content || '').slice(0, 20000), stop_hook_active: !!run.stopHooks });
-          run.stopHookRan = true;
-          if (stop?.decision === 'block' && stop.reason) { run.stopHooks = (run.stopHooks || 0) + 1; harnessNudge(s, `SYSTEM: The user's Stop hook says the work is not finished: ${stop.reason}\nKeep working on it, then give your final summary.`); current = null; continue; }
-        }
-        // Last: still broken after the nudges and the review? The reply says so.
-        if (!run.ac.signal.aborted && hasCap(model, 'tools')) {
-          const note = await unfinishedCheck(s, run);
-          if (note) { current.content = `${current.content ? `${current.content}\n\n` : ''}*${note}*`; scheduleUpdate(s, current); touch(s); }
-        }
-        // An empty answer (some local models stop like this, often right after a tool call failed) says so,
-        // instead of leaving a blank reply.
-        if (!String(current.content || '').trim() && !current.error && !run.ac.signal.aborted) {
-          const after = s.messages.slice(s.messages.map((m) => m.role).lastIndexOf('user') + 1).filter((m) => m.role === 'tool');
-          const failed = after.length && after.at(-1).ok === false;
-          current.content = `*No answer: the model stopped without replying${failed ? ', right after a tool call failed (see above)' : ''}. Send "continue" to let it go on, or try another model.*`;
-          scheduleUpdate(s, current); touch(s);
-        }
-        // The report (public/report.js): a job that changed files or ran commands ends with what was changed, added
-        // and run. When the model wrote no report, the harness adds one from the tool log; when its report leaves out
-        // a file it changed, that file is named.
-        if (!run.ac.signal.aborted && ['agent', 'goal', 'boost'].includes(s.mode)) { addReport(s, current); addProjectPath(s, current); finishBox(s, run, current); jobNotes(s, current); } // (jobNotes: not waited for)
-        break;
-      }
-
-      let stopLoop = false;
-      const calls = current.toolCalls;
-      // One reply's calls: helpers handed out together work at the same time (teamwork), and so do reads in a row
-      // that need no OK (public/context.js has none of this; it is the loop's own). Everything else runs in order.
-      // Short-circuit: once the user denies a call, or a call ends the turn, the rest of the reply is not run; a
-      // change to a file whose earlier change in this reply failed is not run either. Each still gets a result, so
-      // every call the model made is answered.
-      let skipAll = '';
-      const failedPaths = new Set();
-      const pushResult = (tc, result) => {
-        // Outside data that reads like instructions to the AI (public/safety.js): the model gets a note with it, the
-        // user sees it on the card.
-        const signs = !result.skipped && checksResult(tc.name, tc.args || {}) ? injectionSigns(result.output) : [];
-        if (signs.length) result.output = `${result.output}\n\n${dataNote(signs, tc.name)}`;
-        const diffs = (result.meta?.fileChanges || []).filter((f) => f.diff).map((f) => f.preview);
-        const curModel = model || physicalModelFor(s);
-        if (result.shot) for (const x of s.messages) { delete x.shot; delete x.shotSight; delete x.shotNote; } // only the newest screenshot is kept in the chat
-        if (result.shot && result.soundShot) result.output = `${result.output}\n\n(The picture of it comes with the next message.)`;
-        else if (result.shot && !result.shotNote) { // (a picture with its own note, from the video tools, already says it comes next)
-          result.output = hasCap(curModel, 'vision')
-            ? `${result.output}\n\n(The screenshot itself comes with the next message.)`
-            : result.shotSight
-              ? `${result.output}${shotVisionText(result.shotSight, { native: false, source: tc.name })}`
-              : `${result.output}\n\n(This model cannot see images: answer from the page text above.)`;
-        }
-        s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.soundShot ? { soundShot: true } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.shot && result.shotNote ? { shotNote: result.shotNote } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.viewImage ? { viewImage: result.viewImage } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(signs.length ? { flagged: signs } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
-        if (result.viewData) viewCache.set(s.messages.at(-1).id, result.viewData); // the picture view_chat_image read again (not saved twice in the chat)
-      };
-      for (let i = 0; i < calls.length; i++) {
-        if (run.ac.signal.aborted) break;
-        if (current === resume?.message && s.messages.some((x) => x.role === 'tool' && x.toolCallId === calls[i].id)) continue; // (answered before the window reloaded)
-        const target = WRITES_PATH.has(calls[i].name) && calls[i].args?.path ? normPath(calls[i].args.path) : '';
-        const skip = skipAll || (target && failedPaths.has(target) ? `Not run: the change to ${calls[i].args.path} just before this one, in the same reply, failed, so this one was written for a file that is not what you expected. Read ${calls[i].args.path} again, then make the changes again.` : '');
-        if (skip) { pushResult(calls[i], { ok: false, output: skip, skipped: true }); continue; }
-        const group = [calls[i]];
-        if (calls[i].name === 'delegate_task') while (calls[i + 1]?.name === 'delegate_task') group.push(calls[++i]);
-        else if (parallelSafe(s, calls[i])) while (group.length < 6 && calls[i + 1] && parallelSafe(s, calls[i + 1])) group.push(calls[++i]);
-        if (group.length > 1 && group[0].name === 'delegate_task') formTeam(s, group); // they can message each other and share a task board
-        const results = await Promise.all(group.map((tc) => runToolCall(s, tc, run, current)));
-        group.forEach((tc, k) => {
-          const result = results[k];
-          pushResult(tc, result);
-          if (result.stop) { stopLoop = true; skipAll ||= `Not run: ${tc.name} ended this turn before this call.`; }
-          if (result.denied) skipAll ||= `Not run: the user denied ${tc.name} earlier in this reply, so the rest of it was skipped. Ask the user what they would like, or try another way.`;
-          if (result.ok === false && WRITES_PATH.has(tc.name) && tc.args?.path) failedPaths.add(normPath(tc.args.path));
-        });
-        scheduleUpdate(s, current); touch(s);
-      }
-      if (calls.length > 1 && !run.ac.signal.aborted) {
-        const batch = await runHooksFor(s, 'PostToolBatch', { tools: calls.map((c) => ({ tool_name: c.name, tool_input: c.args || {} })) });
-        if (batch?.context?.length) harnessNudge(s, `[Note from the user's hooks:\n${batch.context.join('\n\n')}]`);
-      }
-      if (stopLoop || run.ac.signal.aborted) break;
-    }
+        run.active = current.id;
+        if (prevMsg) scheduleUpdate(s, prevMsg);
+        if (state.current?.id === s.id && !document.getElementById(`m-${current.id}`)) appendMessageEl(s, current);
+        return current;
+      },
+      replayId: (reply) => (reply === resumed && run.step === 0 ? resume.streamId || '' : ''), // the kept reply, read again
+      stream: (reply, messages, { tools, replay }) => (model.provider === 'ollama'
+        ? streamOllama(s, reply, model, messages, tools, run.ac.signal, replay)
+        : streamCloud(s, reply, model, messages, tools, run.ac.signal, replay)),
+      isLocal: () => model.provider === 'ollama' || !!PROVIDER_MAP[model.provider]?.local,
+      notice: (kind, i) => stepNotice(model, kind, i),
+      waitNet: (ms) => netWaitFor(run, ms),
+      pause: (ms) => pauseFor(run, ms),
+      busyBudget: () => BUSY_BUDGET_MS,
+      modelKey: () => `${model.provider}:${model.name}`,
+      nextModel: (tried) => {
+        const next = nextFallback(tried);
+        if (!next) return null;
+        toast(T('{0} failed: going on with {1}.', model.name, next.name), true);
+        model = next; if (!run.routed) s.model = { provider: next.provider, name: next.name };
+        if (current) current.model = { provider: next.provider, name: next.name, ...(run.routed ? { routedFrom: run.routed.virtual } : {}) };
+        return next;
+      },
+      replyEnded: (reply) => { reply.streaming = false; },
+      dropReply: (reply) => {
+        const i = s.messages.indexOf(reply);
+        if (i >= 0) s.messages.splice(i, 1);
+        document.getElementById(`m-${reply.id}`)?.remove();
+        if (current === reply) current = null;
+      },
+      leave: (reply) => { dropEmpty(s, reply); if (current === reply) current = null; },
+      repair: (reply, tools, later) => { if (reply.toolCalls.length) reply.toolCalls = reply.toolCalls.map((tc) => repairToolCall(tc, tools.map((x) => x.function), later.map((x) => x.function))); },
+      activate: (names) => activateTools(s, names),
+      fixNames: (text) => fixNames(text, nameSources(s)),
+      evidence: () => turnEvidence(s),
+      redo: (kind, v) => (kind === 'facts' ? factRedo : jokeRedo).set(s.id, v),
+      recallLatest: () => turnRecallLatest(s),
+      webOn: () => webOn(),
+      localNote: () => String(lastUserMsg(s)?.localNote || ''), // a file in the folder: read, not searched
+      searched: (term) => searchedThisTurn(s, term),
+      lookup: (gap, reply) => lookupGap(s, run, gap, reply),
+      commitReply: (reply) => { scheduleUpdate(s, reply); renderTokenMeter(); touch(s); },
+      statusOnly: (reply) => { reply.heartbeat = true; scheduleUpdate(s, reply); },
+      nudge: (text, o = {}) => (o.card === 'ship' ? shipCard(s, o.folder || '.', text) : harnessNudge(s, text)),
+      appendNote: (reply, note) => { reply.content = `${reply.content ? `${reply.content}\n\n` : ''}${note}`; scheduleUpdate(s, reply); touch(s); },
+      log: () => turnLog(s),
+      workspace: () => s.workspace,
+      shipInfo: shipInfoFor(s, run),
+      workCheck: workCheckFor(s, run),
+      pageAddress: (f) => (s.noFolder ? '' : pageAddress(s, f)),
+      openTodos: () => (s.todos || []).filter((x) => x.status !== 'completed').map((x) => x.content),
+      readFile: async (path) => (await api('/api/fs/read', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, path }), signal: run.ac.signal })).text,
+      review: (task) => teamReview(s, run, task),
+      preview: () => previewOf(s),
+      runHooks: (event, payload) => runHooksFor(s, event, payload),
+      finishJob: (reply) => { addReport(s, reply); addProjectPath(s, reply); finishBox(s, run, reply); jobNotes(s, reply); }, // (jobNotes: not waited for)
+      answered: (reply, tc) => reply === resume?.message && s.messages.some((x) => x.role === 'tool' && x.toolCallId === tc.id), // answered before the window reloaded
+      parallelSafe: (tc) => parallelSafe(s, tc),
+      formTeam: (group) => formTeam(s, group),
+      readOnly: (name) => READ_TOOLS.has(name) && name !== 'find_tool',
+      runTool: (tc, reply) => { turnUsed.get(s)?.add(tc.name); return executeTool(s, tc, run, reply); },
+      toolResult: (tc, result) => pushResult(tc, result),
+      afterGroup: (reply) => { scheduleUpdate(s, reply); touch(s); },
+      stepLimit: () => {},
+    };
+    await runTurnLoop(host, run);
   } catch (e) {
     if (!run.ac.signal.aborted && e.name !== 'AbortError' && !s.subagent) runHooksFor(s, 'StopFailure', { error: String(e.message || e).slice(0, 2000) }); // (not waited for)
     if (current) {
@@ -6734,40 +6476,17 @@ async function runToolCall(s, tc, run, asst) {
 // approval cards at once would be confusing). Up to 6 at a time; results go back in the order they were asked for.
 const PARALLEL_SAFE = new Set(['list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'find_guide', 'use_skill', 'search_chats', 'read_chat_notes', 'batch_tools']);
 const parallelSafe = (s, tc) => PARALLEL_SAFE.has(tc.name) && !tc.error && tc.args?._raw === undefined && !needsApproval(s, tc);
-const normPath = (p) => String(p || '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
-// Loop interception for every agent (main and helpers), before a call runs:
-// - an identical call that already failed in this turn is not run again (the SYSTEM note says why);
-// - the same attempt in other words (same old_string in the same file, same command) that failed twice is stopped;
-// - after three failures in a row, the next result says to stop guessing and inspect first;
-// - the same successful call again gets a reminder, and a read-only one is not run a third time.
-async function runGuarded(holder, tc, exec) {
-  if (tc.error) return noteFailure(holder, tc, { ok: false, output: tc.error });
-  const key = callKey(tc);
-  holder.failed ||= new Map(); holder.attempts ||= new Map();
-  if (holder.failed.has(key)) return noteFailure(holder, tc, { ok: false, output: repeatNote(holder.failed.get(key)) }, true);
-  const fk = failKey(tc);
-  const tries = fk ? holder.attempts.get(fk) : null;
-  if (tries && tries.count >= 2) return noteFailure(holder, tc, { ok: false, output: sameAttemptNote(tc, tries.count, tries.output) }, true);
-  const again = repeatSeen(holder, key, READ_TOOLS.has(tc.name) && tc.name !== 'find_tool');
-  if (again?.skip) return { ok: true, output: again.note };
-  const r = await exec();
-  const bad = r.ok === false || (tc.name === 'run_command' && resultFailed(r.output));
-  if (bad) {
-    holder.failed.set(key, String(r.output || ''));
-    if (fk) holder.attempts.set(fk, { count: (tries?.count || 0) + 1, output: String(r.output || '') });
-  } else if (WRITE_TOOLS.includes(tc.name) || ['run_command', 'manage_task', 'delegate_task'].includes(tc.name)) {
-    // Something changed (a file, the installed packages...): earlier failures may work now, so running the tests
-    // again after a fix is never blocked.
-    holder.failed.clear(); holder.attempts.clear();
-  } else if (fk) holder.attempts.delete(fk);
-  if (again?.note && r.ok !== false) r.output = `${again.note}\n\n${r.output}`;
-  return noteFailure(holder, tc, r, false, bad);
-}
-function noteFailure(holder, tc, r, intercepted = false, bad = r.ok === false) {
-  holder.lastFail = bad ? { key: callKey(tc), output: String(r.output || '') } : null;
-  holder.failStreak = bad ? (holder.failStreak || 0) + 1 : 0;
-  if (holder.failStreak === 3 && !intercepted) r.output = `${r.output}\n\n${failStreakNote(3)}`;
-  return r;
+// Loop interception for every agent, main and helpers (guardedRun in public/turnloop.js, the CLI's too).
+const runGuarded = (holder, tc, exec) => guardedRun(holder, tc, exec, { readOnly: READ_TOOLS.has(tc.name) && tc.name !== 'find_tool' });
+// A model step's waits and fallbacks, for the one turn loop's hosts (the chat's turn and its helpers'): the wait for
+// the network to come back (public/netretry.js), a pause that Stop ends, the next fallback model not tried yet this
+// turn (Settings' fallback list), and what the user is told while it waits.
+const netWaitFor = (run, ms) => waitForNet(ms, { signal: run.ac.signal, online: async () => (await api('/api/net?force=1').catch(() => null))?.online === true });
+const pauseFor = (run, ms) => new Promise((res, rej) => { const tm = setTimeout(res, ms); run.ac.signal.addEventListener('abort', () => { clearTimeout(tm); rej(Object.assign(new Error('Stopped'), { name: 'AbortError' })); }, { once: true }); });
+const nextFallback = (tried) => String(state.settings.fallbackModels || '').split(',').map((x) => modelFromRef(x.trim())).find((m) => m && !isVirtualModel(m) && !tried.has(`${m.provider}:${m.name}`)) || null;
+function stepNotice(model, kind, i) {
+  if (kind === 'net') toast(T(i.said ? 'The connection dropped mid-reply: going on from where it stopped in {0} s.' : 'The connection dropped: trying again in {0} s.', Math.round(i.ms / 1000)));
+  else if (kind === 'busy') toast(T('{0} is busy or rate-limited: trying again in {1} s.', model.name, Math.round(i.ms / 1000)));
 }
 // What the user's own words allow this turn, and which files this chat made (lib/guard.js on the server).
 // A helper's task is written by the agent, so it counts the chat's real last message, not the task text.
@@ -12180,73 +11899,11 @@ async function openAutomations(edit) {
 
 // ------------------------------------------------------------------ teamwork: helper agents
 // ---- teamwork review (see runTurn)
-const WRITE_TOOLS = ['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'notebook_edit', 'package_app', 'create_image', 'create_sound', 'create_video', 'create_3d'];
-// Files the agent (or its helpers) created or changed since the user's latest message.
-function changedThisTurn(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const done = new Set(s.messages.slice(lastUser + 1).filter((m) => m.role === 'tool' && m.ok !== false).map((m) => m.toolCallId));
-  const saved = new Map(s.messages.slice(lastUser + 1).filter((m) => m.role === 'tool' && m.media?.length).map((m) => [m.toolCallId, m.media.map((x) => x.path)])); // pictures, sounds, videos
-  const files = new Set();
-  for (const m of s.messages.slice(lastUser + 1)) {
-    for (const tc of m.toolCalls || []) {
-      if (saved.has(tc.id)) for (const f of saved.get(tc.id)) files.add(String(f));
-      else if (WRITE_TOOLS.includes(tc.name) && done.has(tc.id)) files.add(String(tc.args?.path || tc.args?.file || (tc.name === 'package_app' ? `${tc.args?.folder || '.'}/update.bat` : '')).trim() || '(a patch)');
-      if (!tc.isolated) for (const c of tc.subCalls || []) if (WRITE_TOOLS.includes(c.name) && c.ok !== false && c.done) files.add(String(c.preview || '').trim() || '(a file)'); // (a helper in its own Git copy changed its branch, not this folder)
-    }
-  }
-  return [...files].filter(Boolean);
-}
-// ---- staying on task (public/steer.js): nudges when a reply ends the turn too early
-const steerWanted = (s, model, tools, run) => ['agent', 'goal', 'boost'].includes(s.mode) && !s.automation && hasCap(model, 'tools')
-  && tools.some((t) => t.function.name === 'run_command') && !run.light && !run.joke?.quiet && !run.final && (run.nudges || 0) < 6;
-// When the nudges run out and the changed code is still broken (a rename left behind, the last run failed, never
-// run), the reply ends with a plain note instead of standing as "done".
-async function unfinishedCheck(s, run) {
-  if (run.finalChecked || !['agent', 'goal', 'boost'].includes(s.mode) || s.automation) return '';
-  run.finalChecked = true;
-  const calls = turnCalls(s);
-  const writes = calls.filter((c) => ['write_file', 'edit_file', 'multi_edit', 'apply_patch'].includes(c.name) && !resultFailed(c.content, c.ok));
-  if (!writes.length) return '';
-  const lastWrite = calls.lastIndexOf(writes.at(-1));
-  const runs = calls.slice(lastWrite + 1).filter((c) => c.name === 'run_command');
-  let r = null;
-  try { r = await api('/api/work/check', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, files: [...new Set(writes.map((c) => c.args.path).filter(Boolean))], renames: writes.flatMap(renamesFor) }), signal: run.ac.signal }); } catch { return ''; }
-  return unfinishedNote({ leftovers: r?.leftovers || [], lastRunFailed: runs.length > 0 && resultFailed(runs.at(-1).content, runs.at(-1).ok), unverified: !runs.length ? r?.verify || '' : '' });
-}
-// ---- Big Brain's bug sweep (see runTurn): a job that changed code and is working (its last run after the change
-// did not fail), done by a shallow thinker. The files: the code it changed and read this turn.
-const CODE_WRITES = ['write_file', 'edit_file', 'multi_edit'];
-function sweepFiles(s) {
-  const calls = turnCalls(s).filter((c) => !resultFailed(c.content, c.ok));
-  const paths = calls.filter((c) => CODE_WRITES.includes(c.name) || c.name === 'read_file').map((c) => String(c.args.path || '')).filter((p) => APP_FILE.test(p));
-  return [...new Set(paths)];
-}
-function sweepWanted(s, model, tools, run) {
-  if (!['agent', 'goal', 'boost'].includes(s.mode) || s.subagent || s.automation || run.light || run.joke?.quiet || !hasCap(model, 'tools')) return false;
-  if (!tools.some((t) => t.function.name === 'edit_file') || !weakFor(s, model)) return false;
-  const calls = turnCalls(s);
-  const writes = calls.filter((c) => CODE_WRITES.includes(c.name) && APP_FILE.test(String(c.args.path || '')) && !resultFailed(c.content, c.ok));
-  if (!writes.length) return false;
-  const runs = calls.slice(calls.lastIndexOf(writes.at(-1)) + 1).filter((c) => c.name === 'run_command');
-  return !runs.length || !resultFailed(runs.at(-1).content, runs.at(-1).ok);
-}
-// ---- the report at the end of a job (public/report.js)
-// What this turn's calls did, with each edit's diff for its +/− counts; files written by helpers count too.
-function turnReportFacts(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const turn = s.messages.slice(lastUser + 1);
-  const res = new Map(turn.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, m]));
-  const calls = [];
-  for (const m of turn) {
-    for (const t of m.toolCalls || []) {
-      if (t.harness || !res.has(t.id)) continue;
-      const r = res.get(t.id);
-      calls.push({ name: t.name, args: t.args || {}, content: r.content, ok: r.ok, diff: r.diff });
-      for (const c of t.subCalls || []) if (WRITE_TOOLS.includes(c.name) && c.done && c.ok !== false && c.preview) calls.push({ name: 'helper_write', args: { path: String(c.preview).trim() }, content: '', ok: true });
-    }
-  }
-  return reportFacts(calls);
-}
+const lastAsk = (s) => userWords([...s.messages].reverse().find((m) => m.role === 'user'));
+// The turn's context for the shared checks (public/turnloop.js).
+const turnCtx = (s, model, tools, run = {}) => ({ mode: s.mode, helper: !!s.subagent, automation: !!s.automation, folder: !isNoProject(s), canTools: hasCap(model, 'tools'), tools: tools.map((t) => t.function.name), weak: weakFor(s, model), light: !!run.light, quiet: !!run.joke?.quiet, final: !!run.final, asked: lastAsk(s) });
+const workCheckFor = (s, run) => (files, renames) => api('/api/work/check', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, files, renames }), signal: run.ac.signal });
+
 // ---- a project made where no folder was given (No project): its own folder in Comedy Harness's Projects folder,
 // named with the name the user gave, or the one the model thinks fits (public/projects.js). Before the model starts,
 // so every model, small local ones too, works in a real folder; the job ends with the project's path (a link).
@@ -12302,8 +11959,6 @@ async function loadProjectBrief(s, model) {
     if (r.project) s.vaultProject = { rel: r.project.rel, ws: ws ? normWs(ws) : '' };
   } catch { /* no brief this turn */ }
 }
-// The files this turn looked at (for a job that only read and answered).
-const turnReads = (s) => [...new Set(turnCalls(s).filter((c) => ['read_file', 'list_dir'].includes(c.name) && c.ok !== false).map((c) => String(c.args.path || '').trim()).filter((p) => p && p !== '.'))].slice(0, 12);
 async function autoProjectLog(s, model, run) {
   if (s.subagent || isNoProject(s) || !s.workspace || !vaultOn()) return;
   const at = s.messages.map((m) => m.role).lastIndexOf('user');
@@ -12343,19 +11998,9 @@ function addProjectPath(s, current) {
 }
 function addReport(s, current) {
   if (!current) return;
-  const facts = turnReportFacts(s);
-  const copies = missingCopies(current.content, facts); // "A copy of the old file is at …" (lib/oldcopies.js), always
-  if (copies.length) { current.content = `${String(current.content || '').trimEnd()}\n\n${copies.join('\n')}`; scheduleUpdate(s, current); touch(s); }
-  const text = String(current.content || '');
-  if (!hasReport(text)) {
-    const rep = reportText(facts);
-    if (!rep) return;
-    current.content = `${text ? `${text}\n\n` : ''}${rep}`;
-  } else {
-    const missing = missingFromReport(text, facts);
-    if (!missing.length) return;
-    current.content = `${text}\n\n*Also changed this turn (from the tool log): ${missing.map((p) => `\`${p}\``).join(', ')}*`;
-  }
+  const text = withReport(current.content, turnReportFacts(s));
+  if (text === String(current.content || '')) return;
+  current.content = text;
   scheduleUpdate(s, current); touch(s);
 }
 // The end of a job (public/turnend.js): the next-step box under its last answer (the model's wrap_up, or a recap the
@@ -12393,68 +12038,9 @@ function proofHtml(m) {
   const p = m.proof; if (!p?.shot) return '';
   return `<figure class="proof-card"><figcaption>${ic('eye', 'inl')}<span>${esc(T('What it looks like now'))}</span>${p.where ? `<span class="pf-where notranslate">${esc(p.where)}</span>` : ''}</figcaption><img class="tool-shot" src="${esc(p.shot)}" alt="${esc(T('What it looks like now'))}"></figure>`;
 }
-// This turn's tool calls with their results (the harness's own nudges left out).
-function turnCalls(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const turn = s.messages.slice(lastUser + 1);
-  const res = new Map(turn.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, m]));
-  return turn.flatMap((m) => (m.toolCalls || []).filter((t) => res.has(t.id) && !t.harness).map((t) => ({ name: t.name, args: t.args || {}, content: res.get(t.id).content, ok: res.get(t.id).ok })));
-}
-// Renames a change made: one definition gone and a new one in its place (edit_file, multi_edit, apply_patch).
-function renamesFor(c) {
-  const a = c.args || {};
-  let before = ''; let after = '';
-  if (c.name === 'edit_file') { before = a.old_string || ''; after = a.new_string || ''; }
-  else if (c.name === 'multi_edit') { for (const e of a.edits || []) { before += `${e?.old_string || ''}\n`; after += `${e?.new_string || ''}\n`; } }
-  else if (c.name === 'apply_patch') for (const l of String(a.patch || '').split('\n')) { if (/^-(?!--)/.test(l)) before += `${l.slice(1)}\n`; else if (/^\+(?!\+\+)/.test(l)) after += `${l.slice(1)}\n`; }
-  return renamesIn(before, after).map((r) => ({ ...r, file: a.path || '' }));
-}
 // A page in the chat's folder at its preview address (Comedy Harness serves the folder: public/preview.js), or ''.
-function pageAddress(s, file) {
-  const base = previewOf(s); if (!base) return '';
-  const ws = String(s.workspace || '').replace(/\\/g, '/').replace(/\/+$/, '');
-  let rel = String(file || '').replace(/\\/g, '/');
-  if (ws && rel.toLowerCase().startsWith(`${ws.toLowerCase()}/`)) rel = rel.slice(ws.length + 1);
-  if (/^[A-Za-z]:\//.test(rel) || rel.startsWith('/') || rel.split('/').includes('..')) return ''; // not in the folder
-  return `${base}${rel.replace(/^\.\//, '').split('/').map(encodeURIComponent).join('/')}`;
-}
-async function steerCheck(s, run, current, tools) {
-  const calls = turnCalls(s);
-  const last = calls.at(-1);
-  const lastFailed = !!last && resultFailed(last.content, last.ok);
-  const open = (s.todos || []).filter((t) => t.status !== 'completed').map((t) => t.content);
-  run.nudges ||= 0; run.stalls ||= 0;
-  if (run.stalls < 3) {
-    const why = stallReason(current.content, { lastFailed, open, steps: calls.length, names: tools.map((t) => t.function.name), echoed: !!current.echoed });
-    if (why) { run.stalls++; run.nudges++; return why === 'todo' ? NUDGE.todo(open) : NUDGE[why]; }
-  }
-  // Changed code is checked before the turn ends: leftovers of a rename, then a run of the project's check.
-  const writes = calls.filter((c) => ['write_file', 'edit_file', 'multi_edit', 'apply_patch'].includes(c.name) && !resultFailed(c.content, c.ok));
-  if (!writes.length) return null;
-  const lastWrite = calls.lastIndexOf(writes.at(-1));
-  const files = [...new Set(writes.map((c) => c.args.path).filter(Boolean))];
-  // Web files changed and nothing looked at them since (public/steer.js LIVE_CHECK_RULE): one nudge a turn to open
-  // the page, after the run check has had its say.
-  const look = () => {
-    const ui = files.filter((f) => UI_FILE.test(f));
-    if (!ui.length || run.lookNudged || calls.slice(lastWrite + 1).some((c) => LOOK_TOOLS.has(c.name))) return null;
-    run.lookNudged = true; run.nudges++;
-    const page = ui.find((f) => /\.html?$/i.test(f));
-    return NUDGE.look(ui, page && !s.noFolder ? pageAddress(s, page) : '');
-  };
-  if ((run.verifyNudges || 0) >= 2) return look();
-  if (run.checkedAt !== undefined && lastWrite <= run.checkedAt) return look(); // nothing new since the last check
-  run.checkedAt = lastWrite;
-  const ranAfter = calls.slice(lastWrite + 1).filter((c) => c.name === 'run_command' || c.name === 'manage_task');
-  const renames = writes.flatMap(renamesFor);
-  let r = null;
-  try { r = await api('/api/work/check', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, files, renames }), signal: run.ac.signal }); } catch { return null; }
-  if (r?.leftovers?.length) { run.verifyNudges = (run.verifyNudges || 0) + 1; run.nudges++; return NUDGE.leftover(r.leftovers[0]); }
-  if (r?.verify && !ranAfter.length) { run.verifyNudges = (run.verifyNudges || 0) + 1; run.nudges++; return NUDGE.verify(files.length ? files : ['files'], r.verify); }
-  // Slow spots (lib/perflint.js): one nudge a turn, with the lines and what to do instead.
-  if (r?.slow?.length && !run.perfNudged) { run.perfNudged = true; run.nudges++; return NUDGE.slow(r.slow); }
-  return look();
-}
+const pageAddress = (s, file) => pageAt(previewOf(s), s.workspace, file);
+
 // What the user sent while the AI worked (/steer, /inject, Ctrl+Enter): shown in the chat where it was read, and read
 // by the model as a harness note in the tool flow (so the turn, its report and its checks stay one turn).
 function deliverSteer(s, items) {
@@ -12486,193 +12072,33 @@ function dropEmpty(s, m) {
   if (i >= 0) s.messages.splice(i, 1);
   document.getElementById(`m-${m.id}`)?.remove();
 }
-// ---- apps ship ready to use (SHIP_RULE): update.bat and an installer
-// The user asked for an app to be built in their latest message (and didn't say to leave out the installer).
-function appRequest(s) {
-  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-  const text = userWords(lastUser);
-  return !!text && text.length < 4000 && (BUILD_APP_RE.test(text) || buildsInOtherWords(text));
-}
-// "Build me an app" in another language, read in English by the intents plugin. Languages that put the verb last
-// ("電卓アプリを作って", "कैलकुलेटर ऐप बनाओ") read "app … make".
-// A question about what the AI can do ("Was kannst du alles?…") is not one, nor a screenshot of a page ("Kannst du
-// Bildschirmfotos von Webseiten machen?" reads "screenshot von website make"); a polite "Kannst du mir eine App bauen?" is.
-function buildsInOtherWords(text) {
-  const said = intentText(text);
-  if (said === text || /\bwhat can you do\b|\bscreenshot\b/i.test(said)) return false;
-  return BUILD_APP_RE.test(said) || asksToBuild(said) || /\b(?:app|website|project)\b[^.?!\n]{0,40}\bmake\b/i.test(said);
-}
-function buildRequest(s) {
-  if (!appRequest(s)) return false;
-  return !NO_SHIP_RE.test(userWords([...s.messages].reverse().find((m) => m.role === 'user')));
-}
-// ---- "built" without building: small models answer "build me an app" with the code in the chat, or even say they
-// created the files and the installer, without writing anything. That gets one more pass with the folder's real contents.
-const buildCheckWanted = (s, model, tools, reply) => ['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.automation && !isNoProject(s) && hasCap(model, 'tools')
-  && tools.some((t) => t.function.name === 'write_file') && appRequest(s) && !changedThisTurn(s).length
-  && (CODE_IN_CHAT_RE.test(reply.content || '') || CLAIMS_BUILT_RE.test(reply.content || ''));
-async function buildCheck(s, run) {
-  let st;
-  try { st = await api('/api/fs/ship', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, folder: '.' }), signal: run.ac.signal }); } catch { return false; }
-  const tc = { id: uid(), name: 'list_dir', args: { path: '.' } };
-  const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), ship: true };
-  s.messages.push(asst);
-  if (state.current?.id === s.id) appendMessageEl(s, asst);
-  const content = `${(st.files || []).join('\n') || '(empty)'}\n\nComedy Harness check: no file was written this turn. Above is everything in the working folder ${s.workspace}. Code shown in the chat is not saved anywhere, so the app does not exist yet${st.update ? '' : ', and there is no update.bat or installer'}. Build it for real now: create each file with write_file (you can reuse the code you just wrote), check that it works, then call package_app and run "update.bat nopause". Only say a file or installer exists after a tool result shows it.`;
-  s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'list_dir', content, ok: true, ts: Date.now() });
-  scheduleUpdate(s, asst); touch(s);
-  return true;
-}
-const APP_FILE = /\.(html?|css|m?js|cjs|jsx|tsx?|vue|svelte|py|pyw|cs|csproj|go|rs|java|kt|cpp|cc|c|h|rb|php|dart|swift|lua|ps1)$/i;
-// The folder the app was built in: the deepest folder that all the files written this turn share.
-function appFolder(s, files) {
-  const ws = String(s.workspace || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-  const rel = files.map((f) => String(f).replace(/\\/g, '/')).map((f) => (ws && f.toLowerCase().startsWith(`${ws}/`) ? f.slice(ws.length + 1) : f.replace(/^\.\//, '')))
-    .filter((f) => !/^([a-z]:|\/)/i.test(f) && !/(^|\/)\.\.(\/|$)/.test(f)); // only files inside the working folder
-  if (!rel.length) return null;
-  const parts = rel.map((f) => f.split('/').slice(0, -1));
-  const common = [];
-  for (let i = 0; parts.every((p) => i < p.length && p[i].toLowerCase() === parts[0][i].toLowerCase()); i++) common.push(parts[0][i]);
-  return common.join('/') || '.';
-}
-// Files the agent (or its helpers) made new since the user's latest message: an app made just now, not edits to one that was already there.
-function createdThisTurn(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const turn = s.messages.slice(lastUser + 1);
-  const made = new Set(turn.filter((m) => m.role === 'tool' && m.ok !== false && /^Created /.test(String(m.content || ''))).map((m) => m.toolCallId));
-  const files = [];
-  for (const m of turn) {
-    for (const tc of m.toolCalls || []) {
-      if (tc.name === 'write_file' && made.has(tc.id)) files.push(String(tc.args?.path || ''));
-      if (tc.name === 'apply_patch' && turn.some((x) => x.role === 'tool' && x.toolCallId === tc.id && x.ok !== false)) {
-        for (const x of String(tc.args?.patch || '').matchAll(/^\*\*\* Add File: *(.+)$/gm)) files.push(x[1].trim());
-      }
-      if (!tc.isolated) for (const c of tc.subCalls || []) if (c.created) files.push(String(c.args?.path || ''));
-    }
-  }
-  return files.filter(Boolean);
-}
-// What this turn did about shipping: the folder of its last package_app call that worked (null: none), whether
-// update.bat was run after it, and whether package_app was tried at all.
-function shipTurn(s) {
-  const turn = s.messages.slice(s.messages.map((m) => m.role).lastIndexOf('user') + 1);
-  const ok = new Set(turn.filter((m) => m.role === 'tool' && m.ok !== false).map((m) => m.toolCallId));
-  // The user said no to it: never asked about again this turn.
-  const no = new Set(turn.filter((m) => m.role === 'tool' && m.ok === false && /\bthe user (denied|declined)\b/i.test(String(m.content || ''))).map((m) => m.toolCallId));
-  const out = { folder: null, ran: false, failed: false, tried: false, denied: false };
-  for (const m of turn) for (const tc of m.toolCalls || []) if (tc.name === 'package_app' && no.has(tc.id)) out.denied = true;
-  const result = new Map(turn.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, String(m.content || '')]));
-  // The folder package_app really used: its result names it (it finds the app folder itself when none was given).
-  const usedFolder = (args, res) => (res && /^Wrote update\.bat, .*? in (.+?) for "/.exec(res)?.[1]) || String(args?.folder || '.');
-  const see = (name, args, good, res) => {
-    if (name === 'package_app') { out.tried = true; if (good) { out.folder = usedFolder(args, res); out.ran = false; out.failed = false; } }
-    if (name === 'run_command' && /\bupdate\.bat\b/i.test(String(args?.command || ''))) {
-      out.ran = true; // tried, even if the user said no: never asked twice
-      out.failed = !!res && /\*\*\* Update failed|\[exit code [1-9]\d*\]/.test(res) && !/\bthe user (denied|declined)\b/i.test(res);
-    }
-  };
-  for (const m of turn) {
-    for (const tc of m.toolCalls || []) {
-      see(tc.name, tc.args, ok.has(tc.id), result.get(tc.id));
-      if (!tc.isolated) for (const c of tc.subCalls || []) see(c.name, c.args, c.done && c.ok !== false, null);
-    }
-  }
-  return out;
-}
-const shipCheckWanted = (s, model, tools) => {
-  if (!['agent', 'goal', 'boost'].includes(s.mode) || s.subagent || s.automation || !hasCap(model, 'tools') || !tools.some((t) => t.function.name === 'package_app')) return false;
-  const t = shipTurn(s);
-  if (t.folder !== null) return !t.ran || t.failed; // packaged, but update.bat never run or failed: is there a setup file?
-  return !t.denied && buildRequest(s) && createdThisTurn(s).some((f) => APP_FILE.test(f)); // a new app, not packaged (or package_app failed)
-};
-// Not part of the app itself: tells nothing about whether the folder held something else before.
-const SHIP_NOISE = /^(\.git\w*|\.vscode|\.idea|node_modules|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|readme(\.\w+)?|license(\.\w+)?|\.env.*|__pycache__|\.venv|venv|build|dist|installer|update\.(bat|sh)|.*\.log)$/i;
-const SHIP_HINTS = {
-  web: () => 'it is plain HTML, CSS and JavaScript: no update or build commands; launch "index.html"',
-  node: (a) => `it has a package.json: package_app fills in npm install and npm update${a.build?.length ? ', and npm run build' : ''} by itself; launch ${a.launch ? `"${a.launch}"` : 'its main file'} (the PC that installs it needs Node.js)`,
-  electron: () => 'it is an Electron app: build it into an .exe first (for example with @electron/packager, which is a download: ask the user first), then give package_app that build command, the packaged folder as output and the .exe as launch',
-  python: (a) => `it is Python: launch ${a.launch ? `"${a.launch}"` : 'its main .py file'} (the PC that installs it needs Python), or bundle it into an .exe with PyInstaller first (a download: ask the user first)`,
-  dotnet: () => 'it is .NET: build with "dotnet publish -c Release -r win-x64 --self-contained -o publish", then give package_app that command, output "publish" and the .exe as launch',
-  go: () => 'it is Go: build with "go build -o <name>.exe", then files ["<name>.exe"] and that .exe as launch',
-  rust: () => 'it is Rust: build with "cargo build --release", then files ["target/release/<name>.exe"] and that .exe as launch (not the whole target/release folder)',
-};
-// Is the app this turn built ready to ship? null when it is (or when it is not this check's business), otherwise
-// { kind: 'missing' } (no update.bat or installer) or { kind: 'unbuilt' } (package_app ran, update.bat never did, so
-// there is no setup file), with the folder and what /api/fs/ship saw there.
-async function shipGap(s, run) {
-  const t = shipTurn(s);
-  const made = createdThisTurn(s).filter((f) => APP_FILE.test(f));
-  const folder = t.folder ?? appFolder(s, made);
-  if (!folder) return null;
-  let st;
-  try { st = await api('/api/fs/ship', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, folder }), signal: run.ac.signal }); } catch { return null; }
-  if (st.platform !== 'win32') return null;
-  if (t.folder !== null && t.failed) return { kind: 'failed', folder, st };
-  if (t.folder !== null) return st.update && !(st.setup || []).length ? { kind: 'unbuilt', folder, st } : null;
-  if (st.update && st.installer) return null;
-  // A folder that already held a project (or lots of other things) before this turn: the new files were added to
-  // something that was already there, so the agent decides about update.bat by itself (SHIP_RULE), no extra pass.
-  const ws = String(s.workspace || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-  const base = folder === '.' ? '' : `${folder.toLowerCase()}/`;
-  const top = new Set(made.map((f) => String(f).replace(/\\/g, '/').replace(/^\.\//, '')).map((f) => (ws && f.toLowerCase().startsWith(`${ws}/`) ? f.slice(ws.length + 1) : f))
-    .map((f) => f.toLowerCase()).filter((f) => f.startsWith(base)).map((f) => f.slice(base.length).split('/')[0]));
-  const older = (st.files || []).filter((f) => !top.has(String(f).toLowerCase()) && !SHIP_NOISE.test(f));
-  if (older.length > top.size) return null; // most of the folder was there before this turn
-  return { kind: 'missing', folder, st };
-}
-const shipWhere = (folder) => (folder === '.' ? 'the working folder' : `"${folder}"`);
-// What the reply says when the agent still did not finish after its extra pass.
-const shipNote = (gap) => (gap.kind === 'unbuilt'
-  ? `The setup file has not been built yet: double-click update.bat in ${shipWhere(gap.folder)} to build it.`
-  : gap.kind === 'failed' ? `update.bat in ${shipWhere(gap.folder)} failed, so the setup file was not built. Its output above says why.`
-    : `This app has no ${[!gap.st.update && 'update.bat', !gap.st.installer && 'installer'].filter(Boolean).join(' or ')} yet.`);
-// The extra pass, the same way the teamwork reviewer works: a look at the app folder, and what is missing.
-function shipNudge(s, gap) {
-  const { folder, st } = gap;
-  // The exact command, with the full path: models told "run it in that folder" often run it somewhere else.
-  const run = `& "${st.dir ? `${String(st.dir).replace(/[\\/]+$/, '')}\\update.bat` : 'update.bat'}" nopause`;
-  let note;
-  if (gap.kind === 'failed') {
-    note = `Comedy Harness check: update.bat in ${shipWhere(folder)} failed (its output is above), so there is no new setup file. Read what went wrong and fix it. If it was not found, the command was run in the wrong folder: run exactly this with run_command, which works from any folder: ${run}\nIf update.bat itself failed, call package_app again with overwrite: true and real update and build commands (no comments or placeholders; leave update and build out when the app needs none), then run it again. Check that the setup .exe appeared.`;
-  } else if (gap.kind === 'unbuilt') {
-    note = `Comedy Harness check: package_app wrote update.bat in ${shipWhere(folder)}, but update.bat has not been run, so there is no setup file in its installer folder yet. Run exactly this with run_command now (it works from any folder; if it downloads packages, the user is asked first): ${run}\nThen check that the setup .exe appeared and finish with your summary. Do not tell the user about a setup file before it exists.`;
-  } else {
-    const missing = [!st.update && 'update.bat', !st.installer && 'installer'].filter(Boolean).join(' and no ');
-    const hint = (SHIP_HINTS[st.app?.stack] || (() => 'give package_app the commands that update and build it, and what the shortcut should open'))(st.app || {});
-    note = `Comedy Harness check: you built an app in ${shipWhere(folder)}, but it has no ${missing} yet. Every app made in Comedy Harness ships with update.bat (one double-click updates everything) and a setup installer. Call package_app now with name (the app's name), folder "${folder}", and launch (${hint})${st.update ? '. update.bat is already there: read it, and unless it really does every step, call package_app with overwrite: true' : ''}. Then run update.bat with run_command, exactly as package_app's result shows (with its full path), check that the setup .exe appeared in its installer folder, and finish with a short summary that tells the user about update.bat and the installer.`;
-  }
-  if (gap.kind !== 'unbuilt') activateTools(s, ['package_app']); // the nudge asks for package_app: load it (it is not an everyday tool)
+// ---- apps ship ready to use (SHIP_RULE): update.bat and an installer (the checks: public/turnloop.js)
+// The user asked for an app to be built in their latest message (buildRequest: and didn't say to leave out the installer).
+const appRequest = (s) => sharedAppRequest(lastAsk(s));
+const buildRequest = (s) => shipRequest(lastAsk(s));
+// What /api/fs/ship sees in a folder (the build and ship checks in public/turnloop.js).
+const shipInfoFor = (s, run) => (folder) => api('/api/fs/ship', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, folder }), signal: run.ac.signal });
+// The build and ship checks' extra pass, the same way the teamwork reviewer works: a look at the folder, and what is missing.
+function shipCard(s, folder, content) {
   const tc = { id: uid(), name: 'list_dir', args: { path: folder } };
   const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), ship: true };
   s.messages.push(asst);
   if (state.current?.id === s.id) appendMessageEl(s, asst);
-  s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'list_dir', content: `${(st.files || []).join('\n') || '(empty)'}\n\n${note}`, ok: true, ts: Date.now() });
+  s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'list_dir', content, ok: true, ts: Date.now() });
   scheduleUpdate(s, asst); touch(s);
 }
-const teamReviewWanted = (s, model) => ['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.automation && hasCap(model, 'tools') && changedThisTurn(s).some((f) => !/\.(png|jpe?g|webp|gif|ico|wav|mp3|ogg|mp4|webm)$/i.test(f)); // (pictures and sounds alone: nothing for a code review to read)
-async function teamReview(s, run) {
-  const files = changedThisTurn(s);
-  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-  const task = `Review the work another agent just did in ${s.workspace}.
-The user asked: ${userWords(lastUser).slice(0, 1500)}
-Files it created or changed: ${files.join(', ')}
 
-1. Read each of those files with read_file. Look for bugs, missing pieces, and anything that would stop it from running or from doing what the user asked. Also look for other bugs in those files, even ones the user did not ask about (code that does not do what its comment or name says, a typo, a crash waiting to happen), and mark each of those "(outside the task)".
-2. If it can be run (a script, tests, a server), run it with run_command and look at what happens. A server is moved to the background and you get its address: open it with web_fetch, then stop it with manage_task kill. If the agent already left a server running (manage_task list), open its address instead of starting a second copy.${previewOf(s) ? ` A plain web page needs no server: open ${previewOf(s)}index.html (Comedy Harness serves the folder).` : ''}
-3. Check it is fast and light, as you check it works: work repeated on every frame, keystroke or loop pass that could be done once (element look-ups, new images or sounds, added listeners), animation on setInterval instead of requestAnimationFrame, busy-wait loops or synchronous requests, a game loop with no frame cap, needless nested loops over big lists, huge images. Mark each "(speed)".
-4. Do not change any files.
-Reply with LGTM on the first line only if it runs, does what was asked, is not needlessly slow, and you found no other bug. Otherwise reply with a short numbered list of concrete problems: the file, what is wrong, and how to fix it.`;
+// The teamwork reviewer (the task and its verdict: public/turnloop.js), as a helper card in the chat.
+async function teamReview(s, run, task) {
   const tc = { id: uid(), name: 'delegate_task', args: { role: 'Reviewer', task, review: true } };
   const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), team: true };
   s.messages.push(asst);
   if (state.current?.id === s.id) appendMessageEl(s, asst);
   const r = await executeTool(s, tc, run, asst);
-  const good = r.ok && /^\W*(lgtm|looks good|all good|no (problems|issues))/i.test(String(r.output).trim());
-  // Still only narration after its nudges ("I will first list the files…"): no verdict, so no problems to fix.
-  const unfinished = r.ok && !good && stallReason(String(r.output), { names: Object.keys(TOOL_DEFS) }) === 'intent';
-  s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'delegate_task', content: good || !r.ok ? String(r.output) : unfinished ? `The reviewer did not finish its review (it only described its next step), so it reported no problems.\n(Its last note: ${String(r.output).slice(0, 400)})` : `A reviewer checked your changes and found these problems:\n${r.output}\n\nFix them, check the result again, then give your final summary.`, ok: r.ok, ts: Date.now() });
+  const v = reviewVerdict(r, Object.keys(TOOL_DEFS));
+  s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'delegate_task', content: v.text, ok: r.ok, ts: Date.now() });
   scheduleUpdate(s, asst); touch(s);
-  return r.ok && !good && !unfinished;
+  return v;
 }
 // A helper: a general one, or one of the project's custom helper agents (lib/agents.js: its instructions, tools, model
 // and step limit), and optionally in its own Git worktree (lib/worktrees.js) so helpers working at the same time never
@@ -12756,106 +12182,138 @@ ${review ? '' : `${model.provider === 'ollama' ? EDIT_RULE_LEAN : EDIT_RULE}\n${
 ${mcpLine({ servers: mcpSummary(s) })}
 ${def?.body ? `\n\nYour own instructions as the "${def.name}" helper:\n${def.body}` : ''}${tc.team ? `\n\nYou are "${tc.team.name}" on a team working at the same time: ${tc.team.mates.map((m) => `"${m.name}" (${m.task})`).join('; ')}. Message a teammate (or "lead", the agent that sent you) with send_message when your work affects theirs, and use task_board for shared to-dos.` : ''}${helperMems.length ? `\n\nWhat is remembered about the user${def.memory === 'project' ? ' and this project' : ''}:\n${helperMems.map((x) => `- ${x.text}`).join('\n')}` : ''}`; // a helper's task comes from the agent, so local models skip the joke guides and keep their prompt short
   tc.subCalls = [];
-  let last = '';
-  let subOverflowRetries = 0;
   const stepSys = () => (sub.summary ? `${sys}\n\nSummary of earlier steps in this helper task (older messages were compacted):\n${sub.summary}` : sys);
-  try {
-    for (let step = 0; step < (def?.steps || 20) && !run.ac.signal.aborted; step++) {
-      const mail = tc.team ? teamMail(s, tc.team.name) : '';
-      if (mail) sub.messages.push({ id: uid(), role: 'user', content: mail, ts: Date.now(), harness: true });
-      const m = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [], detached: true, model: { provider: model.provider, name: model.name } };
-      const tools = pick(toolsFor(sub, model)); // tools the helper loaded (find_tool, or by calling them) join on the next step
+  const live = () => { if (state.current?.id === s.id) renderAuxPane(); };
+  const asModel = () => ({ provider: model.provider, name: model.name });
+  // A note from the harness (a check, a teammate's message, search results) comes as a call of its own on the
+  // helper's messages, as the chat's agent gets them (harnessNudge): the helper's turn still runs from its task.
+  const note = (text) => {
+    const c = { id: uid(), name: 'list_dir', args: { path: '.' }, harness: true };
+    sub.messages.push({ id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [c], detached: true, model: asModel(), nudge: true },
+      { id: uid(), role: 'tool', toolCallId: c.id, toolName: 'list_dir', content: text, ok: true });
+  };
+  // The steps: the same loop as the chat's own turns, the CLI's and the IDE sessions' (public/turnloop.js), on the
+  // helper's own messages. A helper skips what is the user's: messages sent while it works, the build, ship, sweep
+  // and review checks, Stop hooks and the next-step box. Its calls show on its card and in the side panel's log.
+  const t = { maxSteps: def?.steps || 20, helper: true, mode: 'agent', quiet: false, asked: task, askedPlain: task };
+  let said = ''; let final = null; let finalSaid = false; // its last words, its last reply, and whether that one had words
+  const host = {
+    aborted: () => run.ac.signal.aborted,
+    ctx: (tools) => turnCtx(sub, model, tools, t),
+    stepStart: async () => true,
+    takeSteer: () => [],
+    hasSteer: () => false,
+    deliverSteer: () => {},
+    tools: () => { // tools the helper loaded (find_tool, or by calling them) join on the next step
+      const tools = pick(toolsFor(sub, model));
       const later = pick(laterTools(sub, model));
       tools.later = later;
+      return { tools, later };
+    },
+    stepNotes: async () => {
+      const mail = tc.team ? teamMail(s, tc.team.name) : '';
+      if (mail) note(mail);
       await prepareVideoSheets(sub, model);
-      let messages = buildMessages(sub, model, stepSys());
-      // Rolling compaction inside long-running helper agents (public/context.js).
-      if (await autoCompact(sub, model, run, messages, tools, { logEntry })) messages = buildMessages(sub, model, stepSys());
-      let subStepOverflow = false;
-      for (;;) {
-        try {
-          if (model.provider === 'ollama') await streamOllama(sub, m, model, messages, tools, run.ac.signal);
-          else await streamCloud(sub, m, model, messages, tools, run.ac.signal);
-          break;
-        } catch (e) {
-          if (run.ac.signal.aborted || e.name === 'AbortError') throw e;
-          if (!subStepOverflow && subOverflowRetries < 2 && isContextOverflowError(e)) {
-            const compacted = await autoCompact(sub, model, run, messages, tools, { force: true, logEntry });
-            if (compacted) {
-              subStepOverflow = true; subOverflowRetries++;
-              m.content = ''; m.reasoning = ''; m.toolCalls = []; delete m.stopReason; delete m.usage;
-              messages = buildMessages(sub, model, stepSys());
-              continue;
-            }
-          }
-          throw e;
-        }
-      }
-      if (!subStepOverflow && subOverflowRetries < 2 && !run.ac.signal.aborted && isTruncatedResponse(m.stopReason, m.toolCalls)) {
-        const compacted = await autoCompact(sub, model, run, messages, tools, { force: true, logEntry });
-        if (compacted) { subOverflowRetries++; continue; }
-      }
-      if (m.toolCalls.length) m.toolCalls = m.toolCalls.map((c) => repairToolCall(c, tools.map((t) => t.function), later.map((t) => t.function)));
-      const loadNow = m.toolCalls.map((c) => c.activate).filter(Boolean);
-      if (loadNow.length) activateTools(sub, loadNow);
-      sub.messages.push(m);
-      last = m.content.trim() || last;
-      // A helper that gives up for lack of knowledge gets the same one-time lookup as the agent (public/lookup.js).
-      if (!m.toolCalls.length && !sub.lookedUp && webOn() && !run.ac.signal.aborted) {
-        const gap = knowledgeGap(m.content, task);
-        const searched = gap && sub.messages.some((x) => (x.toolCalls || []).some((c) => c.name === 'web_search' && String(c.args?.query || '').toLowerCase().includes(gap.term.toLowerCase())));
-        if (gap && !searched) {
-          sub.lookedUp = true;
-          logEntry.steps.push(`→ didn't know "${gap.term}": web search "${gap.query}"`);
-          if (state.current?.id === s.id) renderAuxPane();
-          let hits = [];
-          try { hits = (await lookupSearch(gap, run.ac.signal)).hits; }
-          catch (e) { if (e.name === 'AbortError') throw e; }
-          if (hits.length) {
-            sub.messages.push({ id: uid(), role: 'user', content: `[Web search results fetched just now by Comedy Harness:\n${hits.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n')}\n]\n\n${lookupNote(gap.term)}` });
-            continue;
-          }
-          m.content = `${m.content}\n\n${lookupEmpty(gap.term)}`; last = m.content.trim();
-        }
-      }
-      // A helper that only described its next step ("I will first list the files…", or a call written as text the
-      // rescue could not read) is nudged on, as the agent is, instead of handing that narration back as its answer:
-      // the teamwork reviewer's "problems" were once exactly that, and the agent went on a pointless extra pass.
-      if (!m.toolCalls.length && (sub.nudges || 0) < 2 && !run.ac.signal.aborted) {
-        const prev = sub.messages.filter((x) => x.role === 'tool').at(-1);
-        const why = stallReason(m.content, { lastFailed: !!prev && resultFailed(prev.content, prev.ok), steps: tc.subCalls.length, names: tools.map((t) => t.function.name) });
-        if (['intent', 'echo', 'apology', 'falseDone'].includes(why)) {
-          sub.nudges = (sub.nudges || 0) + 1;
-          sub.messages.push({ id: uid(), role: 'user', content: NUDGE[why] });
-          continue;
-        }
-      }
-      if (!m.toolCalls.length) {
-        logEntry.status = 'done'; logEntry.ok = true;
-        if (state.current?.id === s.id) renderAuxPane();
-        return { ok: true, output: last || '(the helper returned nothing)' };
-      }
-      for (const c of m.toolCalls) {
-        if (run.ac.signal.aborted) break;
-        c.preview = argPreview(c);
-        logEntry.steps.push(`→ ${c.name} ${c.preview}`.trim());
-        tc.subCalls.push(c); scheduleUpdate(s, asst);
-        if (state.current?.id === s.id) renderAuxPane();
-        const r = await runGuarded(sub, c, () => executeTool(sub, c, run, asst)); // the same loop interception as the main agent
-        sub.messages.push({ id: uid(), role: 'tool', toolCallId: c.id, toolName: c.name, content: r.output, ok: r.ok });
-        c.done = true; c.ok = r.ok; scheduleUpdate(s, asst);
-        if (c.name === 'write_file' && r.ok && /^Created /.test(String(r.output || ''))) c.created = true; // a new file (see createdThisTurn)
-      }
+    },
+    request: () => buildMessages(sub, model, stepSys()),
+    compact: ({ req, tools, force }) => autoCompact(sub, model, run, req, tools, { force: !!force, logEntry }), // rolling compaction inside the helper (public/context.js)
+    newReply: () => ({ id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [], detached: true, model: asModel() }),
+    replayId: () => '',
+    stream: (reply, messages, { tools }) => (model.provider === 'ollama'
+      ? streamOllama(sub, reply, model, messages, tools, run.ac.signal)
+      : streamCloud(sub, reply, model, messages, tools, run.ac.signal)),
+    isLocal: () => model.provider === 'ollama' || !!PROVIDER_MAP[model.provider]?.local,
+    notice: (kind, i) => stepNotice(model, kind, i),
+    waitNet: (ms) => netWaitFor(run, ms),
+    pause: (ms) => pauseFor(run, ms),
+    busyBudget: () => BUSY_BUDGET_MS,
+    modelKey: () => `${model.provider}:${model.name}`,
+    nextModel: (tried) => {
+      const next = nextFallback(tried);
+      if (!next) return null;
+      toast(T('{0} failed: going on with {1}.', model.name, next.name), true);
+      model = next; sub.model = asModel();
+      return next;
+    },
+    replyEnded: () => {},
+    dropReply: (reply) => { const i = sub.messages.indexOf(reply); if (i >= 0) sub.messages.splice(i, 1); },
+    leave: (reply) => dropEmpty(sub, reply),
+    repair: (reply, tools, later) => { if (reply.toolCalls.length) reply.toolCalls = reply.toolCalls.map((c) => repairToolCall(c, tools.map((x) => x.function), later.map((x) => x.function))); },
+    activate: (names) => activateTools(sub, names),
+    fixNames: (text) => fixNames(text, nameSources(sub)),
+    evidence: () => turnEvidence(sub),
+    redo: (kind, v) => note(kind === 'facts' ? factRedoNote(v) : redoNote(v)),
+    recallLatest: () => null,
+    webOn: () => webOn(),
+    localNote: () => '',
+    searched: (term) => searchedThisTurn(sub, term),
+    // A helper that gives up for lack of knowledge gets the same one-time lookup as the agent (public/lookup.js).
+    lookup: async (gap) => {
+      logEntry.steps.push(`→ didn't know "${gap.term}": web search "${gap.query}"`);
+      live();
+      let hits = [];
+      try { hits = (await lookupSearch(gap, run.ac.signal)).hits; } catch (e) { if (e.name === 'AbortError') throw e; }
+      if (!hits.length) return false;
+      sub.messages.push({ id: uid(), role: 'event', kind: 'search', ok: true, query: gap.query, lookup: gap.term, summary: resultsText(hits) }); // for the fact check (events are not sent to the model)
+      note(`[Web search results fetched just now by Comedy Harness:\n${resultsText(hits)}\n]\n\n${lookupNote(gap.term)}`);
+      return true;
+    },
+    commitReply: (reply) => {
+      reply.model = asModel();
+      sub.messages.push(reply);
+      final = reply; finalSaid = !!reply.content.trim();
+      if (finalSaid) said = reply.content.trim();
+    },
+    statusOnly: () => {},
+    nudge: (text) => note(text),
+    appendNote: (reply, text) => { reply.content = `${reply.content ? `${reply.content}\n\n` : ''}${text}`; },
+    log: () => turnLog(sub),
+    workspace: () => sub.workspace,
+    shipInfo: shipInfoFor(sub, run),
+    workCheck: workCheckFor(sub, run),
+    pageAddress: (f) => (s.noFolder || wt ? '' : pageAddress(s, f)), // (a helper's own Git copy is not served)
+    openTodos: () => [],
+    readFile: async () => '',
+    review: async () => null,
+    preview: () => (wt ? '' : previewOf(s)),
+    runHooks: (event, payload) => runHooksFor(sub, event, payload),
+    // What it changed and ran, for the agent that sent it (not on the reviewer's verdict, which is read as LGTM or problems).
+    finishJob: (reply) => { if (!review) reply.content = withReport(reply.content, turnReportFacts(sub)); },
+    answered: () => false,
+    parallelSafe: (c) => parallelSafe(sub, c),
+    formTeam: () => {},
+    readOnly: (name) => READ_TOOLS.has(name) && name !== 'find_tool',
+    runTool: (c) => {
+      c.preview = argPreview(c);
+      logEntry.steps.push(`→ ${c.name} ${c.preview}`.trim());
+      tc.subCalls.push(c); scheduleUpdate(s, asst);
+      live();
+      return executeTool(sub, c, run, asst);
+    },
+    toolResult: (c, r) => {
+      sub.messages.push({ id: uid(), role: 'tool', toolCallId: c.id, toolName: c.name, content: r.output, ok: r.ok });
+      c.done = true; c.ok = r.ok; scheduleUpdate(s, asst);
+      if (c.name === 'write_file' && r.ok && /^Created /.test(String(r.output || ''))) c.created = true; // a new file (see createdThisTurn)
+    },
+    afterGroup: () => {},
+    stepLimit: () => {},
+  };
+  try {
+    const { done } = await runTurnLoop(host, t);
+    if (!done) {
+      logEntry.status = 'stopped'; logEntry.ok = false;
+      return { ok: false, output: `The helper stopped before finishing.${said ? ` Its last note: ${said}` : ''}` };
     }
-    logEntry.status = 'stopped'; logEntry.ok = false;
-    return { ok: false, output: `The helper stopped before finishing.${last ? ` Its last note: ${last}` : ''}` };
+    logEntry.status = 'done'; logEntry.ok = true;
+    const out = String(final?.content || '').trim(); // (an empty last reply: its earlier words, then the note that says so)
+    return { ok: true, output: (finalSaid ? out : [said, out].filter(Boolean).join('\n\n')) || '(the helper returned nothing)' };
   } catch (e) {
     logEntry.status = 'failed'; logEntry.ok = false;
     if (run.ac.signal.aborted || e.name === 'AbortError') throw e;
     return { ok: false, output: `The helper failed: ${e.message}` };
   } finally {
     tc.subCalls = tc.subCalls.map(({ id, name, preview, done, ok }) => ({ id, name, preview, done, ok }));
-    if (state.current?.id === s.id) renderAuxPane();
+    live();
   }
 }
 // ------------------------------------------------------------------ live status (Thinking / Analyzing / Working …)

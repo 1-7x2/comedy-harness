@@ -1,0 +1,738 @@
+// One agent turn loop for every surface (roadmap Step 19): the app window (runTurn in app.js), the terminal CLI and
+// the IDE sessions (runCliTurn in cli.js; ACP runs it on threads of one process, lib/runtime/engine.js).
+//
+// Every decision about what a turn does next is made here, once: whether a reply that would end the turn is really
+// done (the build, ship, steering, Big Brain, review and finish checks), whether a call runs, is skipped or is
+// answered by the loop guard, and how a failed model call is retried. A surface only says how things are done there:
+// call the model, run a tool, show a note, save the chat. So the app and the terminal cannot drift apart again.
+//
+// A turn's tool calls, the "turn log", have one shape on every surface:
+//   { id, name, args, content, ok, harness?, pending?, denied?, media?: [paths], sub?: [helper calls], isolated? }
+// (app.js builds it from the chat's messages, cli.js keeps it as the tools run). "c", the turn's context:
+//   { mode, helper, automation, folder, canTools, tools: [names], weak, light, quiet, final, asked }
+import { failed as stepFailed, stallReason, NUDGE, unfinishedNote, renamesIn, UI_FILE, LOOK_TOOLS } from './steer.js';
+import { callKey, failKey, repeatNote, repeatSeen, sameAttemptNote, failStreakNote } from './toolrepair.js';
+import { hasReport, reportText, missingFromReport, missingCopies } from './report.js';
+import { BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE } from './textrules.js';
+import { buildRequest as asksToBuild } from './projects.js';
+import { intentText } from './plugins/intents.js';
+import { cleanEcho, ECHO_RE } from './steer.js';
+import { needsFacts, unsupportedNames } from './textrules.js';
+import { checkReply, fixReply, tidyReply, bugSweepNote } from './plugins/index.js';
+import { knowledgeGap, lookupEmpty } from './lookup.js';
+import { createNetRetry, resumeMessages, joinResumed } from './netretry.js';
+import { isContextOverflowError, isTruncatedResponse } from './context.js';
+import { heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD } from './turnend.js';
+import { checksResult, injectionSigns, dataNote } from './safety.js';
+import { factQuery, RECALL_HINT } from './textrules.js';
+import { exactFacts } from './plugins/index.js';
+
+export const JOB_MODES = ['agent', 'goal', 'boost'];
+export const isJob = (mode) => JOB_MODES.includes(mode);
+export const WRITE_TOOLS = ['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'notebook_edit', 'package_app', 'create_image', 'create_sound', 'create_video', 'create_3d'];
+export const EDIT_TOOLS = ['write_file', 'edit_file', 'multi_edit', 'apply_patch'];
+export const CODE_WRITES = ['write_file', 'edit_file', 'multi_edit'];
+export const APP_FILE = /\.(html?|css|m?js|cjs|jsx|tsx?|vue|svelte|py|pyw|cs|csproj|go|rs|java|kt|cpp|cc|c|h|rb|php|dart|swift|lua|ps1)$/i;
+// Not part of the app itself: tells nothing about whether the folder held something else before.
+export const SHIP_NOISE = /^(\.git\w*|\.vscode|\.idea|node_modules|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|readme(\.\w+)?|license(\.\w+)?|\.env.*|__pycache__|\.venv|venv|build|dist|installer|update\.(bat|sh)|.*\.log)$/i;
+const MEDIA_FILE = /\.(png|jpe?g|webp|gif|ico|wav|mp3|ogg|mp4|webm)$/i;
+const DENIED_RE = /\bthe user (denied|declined)\b|^Denied by user\b/i;
+
+// ---- what the user asked for
+// "Build me an app" in another language, read in English by the intents plugin. Languages that put the verb last
+// ("電卓アプリを作って", "कैलकुलेटर ऐप बनाओ") read "app … make". A question about what the AI can do ("Was kannst
+// du alles?…") is not one, nor a screenshot of a page; a polite "Kannst du mir eine App bauen?" is.
+export function buildsInOtherWords(text) {
+  const said = intentText(text);
+  if (said === text || /\bwhat can you do\b|\bscreenshot\b/i.test(said)) return false;
+  return BUILD_APP_RE.test(said) || asksToBuild(said) || /\b(?:app|website|project)\b[^.?!\n]{0,40}\bmake\b/i.test(said);
+}
+// The user asked for an app to be built (and, for shipRequest, didn't say to leave out the installer).
+export const appRequest = (text) => !!text && text.length < 4000 && (BUILD_APP_RE.test(text) || buildsInOtherWords(text));
+export const shipRequest = (text) => appRequest(text) && !NO_SHIP_RE.test(text);
+
+// ---- the turn log
+export const turnCalls = (log) => log.filter((c) => !c.harness && !c.pending);
+const answered = (c) => !c.pending && c.ok !== false;
+// Renames a change made: one definition gone and a new one in its place (edit_file, multi_edit, apply_patch).
+export function renamesOf(c) {
+  const a = c.args || {};
+  let before = ''; let after = '';
+  if (c.name === 'edit_file') { before = a.old_string || ''; after = a.new_string || ''; }
+  else if (c.name === 'multi_edit') { for (const e of a.edits || []) { before += `${e?.old_string || ''}\n`; after += `${e?.new_string || ''}\n`; } }
+  else if (c.name === 'apply_patch') for (const l of String(a.patch || '').split('\n')) { if (/^-(?!--)/.test(l)) before += `${l.slice(1)}\n`; else if (/^\+(?!\+\+)/.test(l)) after += `${l.slice(1)}\n`; }
+  return renamesIn(before, after).map((r) => ({ ...r, file: a.path || '' }));
+}
+// Changes that worked this turn (edits, not pictures).
+export const turnWrites = (log) => turnCalls(log).filter((c) => EDIT_TOOLS.includes(c.name) && !stepFailed(c.content, c.ok));
+// Every file this turn changed: edits, packages, pictures, sounds, videos, and what its helpers wrote.
+export function changedFiles(log) {
+  const files = new Set();
+  for (const c of log) {
+    if (c.media?.length && !c.pending) for (const f of c.media) files.add(String(f));
+    else if (WRITE_TOOLS.includes(c.name) && answered(c)) files.add(String(c.args?.path || c.args?.file || (c.name === 'package_app' ? `${c.args?.folder || '.'}/update.bat` : '')).trim() || '(a patch)');
+    if (!c.isolated) for (const x of c.sub || []) if (WRITE_TOOLS.includes(x.name) && x.ok !== false && x.done) files.add(String(x.preview || '').trim() || '(a file)'); // (a helper in its own Git copy changed its branch, not this folder)
+  }
+  return [...files].filter(Boolean);
+}
+// Files the agent (or its helpers) made new this turn: an app made just now, not edits to one that was already there.
+export function createdFiles(log) {
+  const files = [];
+  for (const c of log) {
+    if (c.name === 'write_file' && answered(c) && /^Created /.test(String(c.content || ''))) files.push(String(c.args?.path || ''));
+    if (c.name === 'apply_patch' && answered(c)) for (const x of String(c.args?.patch || '').matchAll(/^\*\*\* Add File: *(.+)$/gm)) files.push(x[1].trim());
+    if (!c.isolated) for (const x of c.sub || []) if (x.created) files.push(String(x.args?.path || ''));
+  }
+  return files.filter(Boolean);
+}
+// What this turn did about shipping: the folder of its last package_app call that worked (null: none), whether
+// update.bat was run after it (and failed), whether package_app was tried, and whether the user said no to it.
+export function shipTurn(log) {
+  const out = { folder: null, ran: false, failed: false, tried: false, denied: false };
+  // The folder package_app really used: its result names it (it finds the app folder itself when none was given).
+  const usedFolder = (args, res) => (res && /^Wrote update\.bat, .*? in (.+?) for "/.exec(res)?.[1]) || String(args?.folder || '.');
+  const see = (name, args, good, res) => {
+    if (name === 'package_app') { out.tried = true; if (good) { out.folder = usedFolder(args, res); out.ran = false; out.failed = false; } }
+    if (name === 'run_command' && /\bupdate\.bat\b/i.test(String(args?.command || ''))) {
+      out.ran = true; // tried, even if the user said no: never asked twice
+      out.failed = !!res && /\*\*\* Update failed|\[exit code [1-9]\d*\]/.test(res) && !DENIED_RE.test(res);
+    }
+  };
+  for (const c of log) {
+    if (c.name === 'package_app' && !c.pending && c.ok === false && (c.denied || DENIED_RE.test(String(c.content || '')))) out.denied = true;
+    see(c.name, c.args, answered(c), c.pending ? undefined : String(c.content ?? ''));
+    if (!c.isolated) for (const x of c.sub || []) see(x.name, x.args, x.done && x.ok !== false, null);
+  }
+  return out;
+}
+
+// ---- a reply with no tool calls would end the turn: the checks before it may
+// "Built" without building: small models answer "build me an app" with the code in the chat, or even say they made
+// the files and the installer, without writing anything. One more pass with the folder's real contents.
+export const buildCheckDue = (c, log, reply) => isJob(c.mode) && !c.helper && !c.automation && !!c.folder && c.canTools
+  && c.tools.includes('write_file') && appRequest(c.asked) && !changedFiles(log).length
+  && (CODE_IN_CHAT_RE.test(reply.content || '') || CLAIMS_BUILT_RE.test(reply.content || ''));
+export const buildCheckText = (st, workspace) => `${(st?.files || []).join('\n') || '(empty)'}\n\nComedy Harness check: no file was written this turn. Above is everything in the working folder ${workspace}. Code shown in the chat is not saved anywhere, so the app does not exist yet${st?.update ? '' : ', and there is no update.bat or installer'}. Build it for real now: create each file with write_file (you can reuse the code you just wrote), check that it works, then call package_app and run "update.bat nopause". Only say a file or installer exists after a tool result shows it.`;
+export const NOTHING_SAVED = '*Nothing was saved: no file was written in this reply, so this app, its update.bat and its installer exist only as text above. Try again, or use a model that can call tools.*';
+
+// Apps ship ready to use (SHIP_RULE): update.bat and an installer.
+export function shipCheckDue(c, log) {
+  if (!isJob(c.mode) || c.helper || c.automation || !c.canTools || !c.tools.includes('package_app')) return false;
+  const t = shipTurn(log);
+  if (t.folder !== null) return !t.ran || t.failed; // packaged, but update.bat never run or failed: is there a setup file?
+  return !t.denied && shipRequest(c.asked) && createdFiles(log).some((f) => APP_FILE.test(f)); // a new app, not packaged (or package_app failed)
+}
+// The folder the app was built in: the deepest folder that all the files written this turn share.
+export function appFolder(workspace, files) {
+  const ws = String(workspace || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const rel = files.map((f) => String(f).replace(/\\/g, '/')).map((f) => (ws && f.toLowerCase().startsWith(`${ws}/`) ? f.slice(ws.length + 1) : f.replace(/^\.\//, '')))
+    .filter((f) => !/^([a-z]:|\/)/i.test(f) && !/(^|\/)\.\.(\/|$)/.test(f)); // only files inside the working folder
+  if (!rel.length) return null;
+  const parts = rel.map((f) => f.split('/').slice(0, -1));
+  const common = [];
+  for (let i = 0; parts.every((p) => i < p.length && p[i].toLowerCase() === parts[0][i].toLowerCase()); i++) common.push(parts[0][i]);
+  return common.join('/') || '.';
+}
+// Is the app this turn built ready to ship? null when it is (or when it is not this check's business), otherwise
+// { kind: 'missing' } (no update.bat or installer), { kind: 'unbuilt' } (update.bat never ran, so no setup file) or
+// { kind: 'failed' }, with the folder and what shipInfo(folder) saw there ({ dir, platform, files, update, installer,
+// setup, app }: /api/fs/ship in the app, the same from lib/ship.js in the CLI).
+export async function shipGap(log, workspace, shipInfo) {
+  const t = shipTurn(log);
+  const made = createdFiles(log).filter((f) => APP_FILE.test(f));
+  const folder = t.folder ?? appFolder(workspace, made);
+  if (!folder) return null;
+  let st;
+  try { st = await shipInfo(folder); } catch (e) { if (e?.name === 'AbortError') throw e; return null; }
+  if (!st || st.platform !== 'win32') return null;
+  if (t.folder !== null && t.failed) return { kind: 'failed', folder, st };
+  if (t.folder !== null) return st.update && !(st.setup || []).length ? { kind: 'unbuilt', folder, st } : null;
+  if (st.update && st.installer) return null;
+  // A folder that already held a project (or lots of other things) before this turn: the new files were added to
+  // something that was already there, so the agent decides about update.bat by itself (SHIP_RULE), no extra pass.
+  const ws = String(workspace || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const base = folder === '.' ? '' : `${folder.toLowerCase()}/`;
+  const top = new Set(made.map((f) => String(f).replace(/\\/g, '/').replace(/^\.\//, '')).map((f) => (ws && f.toLowerCase().startsWith(`${ws}/`) ? f.slice(ws.length + 1) : f))
+    .map((f) => f.toLowerCase()).filter((f) => f.startsWith(base)).map((f) => f.slice(base.length).split('/')[0]));
+  const older = (st.files || []).filter((f) => !top.has(String(f).toLowerCase()) && !SHIP_NOISE.test(f));
+  if (older.length > top.size) return null; // most of the folder was there before this turn
+  return { kind: 'missing', folder, st };
+}
+const shipWhere = (folder) => (folder === '.' ? 'the working folder' : `"${folder}"`);
+// What the reply says when the agent still did not finish after its extra pass.
+export const shipNote = (gap) => (gap.kind === 'unbuilt'
+  ? `The setup file has not been built yet: double-click update.bat in ${shipWhere(gap.folder)} to build it.`
+  : gap.kind === 'failed' ? `update.bat in ${shipWhere(gap.folder)} failed, so the setup file was not built. Its output above says why.`
+    : `This app has no ${[!gap.st.update && 'update.bat', !gap.st.installer && 'installer'].filter(Boolean).join(' or ')} yet.`);
+const SHIP_HINTS = {
+  web: () => 'it is plain HTML, CSS and JavaScript: no update or build commands; launch "index.html"',
+  node: (a) => `it has a package.json: package_app fills in npm install and npm update${a.build?.length ? ', and npm run build' : ''} by itself; launch ${a.launch ? `"${a.launch}"` : 'its main file'} (the PC that installs it needs Node.js)`,
+  electron: () => 'it is an Electron app: build it into an .exe first (for example with @electron/packager, which is a download: ask the user first), then give package_app that build command, the packaged folder as output and the .exe as launch',
+  python: (a) => `it is Python: launch ${a.launch ? `"${a.launch}"` : 'its main .py file'} (the PC that installs it needs Python), or bundle it into an .exe with PyInstaller first (a download: ask the user first)`,
+  dotnet: () => 'it is .NET: build with "dotnet publish -c Release -r win-x64 --self-contained -o publish", then give package_app that command, output "publish" and the .exe as launch',
+  go: () => 'it is Go: build with "go build -o <name>.exe", then files ["<name>.exe"] and that .exe as launch',
+  rust: () => 'it is Rust: build with "cargo build --release", then files ["target/release/<name>.exe"] and that .exe as launch (not the whole target/release folder)',
+};
+// The extra pass: a look at the app folder (its listing first), and what is missing.
+export function shipNudgeText(gap) {
+  const { folder, st } = gap;
+  // The exact command, with the full path: models told "run it in that folder" often run it somewhere else.
+  const run = `& "${st.dir ? `${String(st.dir).replace(/[\\/]+$/, '')}\\update.bat` : 'update.bat'}" nopause`;
+  let note;
+  if (gap.kind === 'failed') {
+    note = `Comedy Harness check: update.bat in ${shipWhere(folder)} failed (its output is above), so there is no new setup file. Read what went wrong and fix it. If it was not found, the command was run in the wrong folder: run exactly this with run_command, which works from any folder: ${run}\nIf update.bat itself failed, call package_app again with overwrite: true and real update and build commands (no comments or placeholders; leave update and build out when the app needs none), then run it again. Check that the setup .exe appeared.`;
+  } else if (gap.kind === 'unbuilt') {
+    note = `Comedy Harness check: package_app wrote update.bat in ${shipWhere(folder)}, but update.bat has not been run, so there is no setup file in its installer folder yet. Run exactly this with run_command now (it works from any folder; if it downloads packages, the user is asked first): ${run}\nThen check that the setup .exe appeared and finish with your summary. Do not tell the user about a setup file before it exists.`;
+  } else {
+    const missing = [!st.update && 'update.bat', !st.installer && 'installer'].filter(Boolean).join(' and no ');
+    const hint = (SHIP_HINTS[st.app?.stack] || (() => 'give package_app the commands that update and build it, and what the shortcut should open'))(st.app || {});
+    note = `Comedy Harness check: you built an app in ${shipWhere(folder)}, but it has no ${missing} yet. Every app made in Comedy Harness ships with update.bat (one double-click updates everything) and a setup installer. Call package_app now with name (the app's name), folder "${folder}", and launch (${hint})${st.update ? '. update.bat is already there: read it, and unless it really does every step, call package_app with overwrite: true' : ''}. Then run update.bat with run_command, exactly as package_app's result shows (with its full path), check that the setup .exe appeared in its installer folder, and finish with a short summary that tells the user about update.bat and the installer.`;
+  }
+  return `${(st.files || []).join('\n') || '(empty)'}\n\n${note}`;
+}
+
+// A page in the chat's folder at its preview address (Comedy Harness serves the folder: public/preview.js), or ''.
+export function pageAt(base, workspace, file) {
+  if (!base) return '';
+  const ws = String(workspace || '').replace(/\\/g, '/').replace(/\/+$/, '');
+  let rel = String(file || '').replace(/\\/g, '/');
+  if (ws && rel.toLowerCase().startsWith(`${ws.toLowerCase()}/`)) rel = rel.slice(ws.length + 1);
+  if (/^[A-Za-z]:\//.test(rel) || rel.startsWith('/') || rel.split('/').includes('..')) return ''; // not in the folder
+  return `${base}${rel.replace(/^\.\//, '').split('/').map(encodeURIComponent).join('/')}`;
+}
+// Force tool mode and the check before "done" (public/steer.js): prose while the task is pending, an announced step
+// not taken, an apology after an error, "done" right after a failure, open todo items, a renamed function still used
+// under its old name, changed code that was never run, slow spots, and web files nobody looked at each get a nudge.
+// st: the turn's counters (kept by the loop). Returns the nudge, or null.
+export const steerDue = (c, st) => isJob(c.mode) && !c.automation && c.canTools && c.tools.includes('run_command')
+  && !c.light && !c.quiet && !c.final && (st.nudges || 0) < 6;
+export async function steerCheck(c, log, reply, st, { workCheck, pageAddress = () => '', open = [] } = {}) {
+  const calls = turnCalls(log);
+  const last = calls.at(-1);
+  const lastFailed = !!last && stepFailed(last.content, last.ok);
+  st.nudges ||= 0; st.stalls ||= 0;
+  if (st.stalls < 3) {
+    const why = stallReason(reply.content, { lastFailed, open, steps: calls.length, names: c.tools, echoed: !!reply.echoed });
+    if (why) { st.stalls++; st.nudges++; return why === 'todo' ? NUDGE.todo(open) : NUDGE[why]; }
+  }
+  // Changed code is checked before the turn ends: leftovers of a rename, then a run of the project's check.
+  const writes = calls.filter((x) => EDIT_TOOLS.includes(x.name) && !stepFailed(x.content, x.ok));
+  if (!writes.length) return null;
+  const lastWrite = calls.lastIndexOf(writes.at(-1));
+  const files = [...new Set(writes.map((x) => x.args.path).filter(Boolean))];
+  // Web files changed and nothing looked at them since (LIVE_CHECK_RULE): one nudge a turn to open the page, after
+  // the run check has had its say.
+  const look = async () => {
+    const ui = files.filter((f) => UI_FILE.test(f));
+    if (!ui.length || st.lookNudged || calls.slice(lastWrite + 1).some((x) => LOOK_TOOLS.has(x.name))) return null;
+    st.lookNudged = true; st.nudges++;
+    const page = ui.find((f) => /\.html?$/i.test(f));
+    return NUDGE.look(ui, page ? await pageAddress(page) : '');
+  };
+  if ((st.verifyNudges || 0) >= 2) return look();
+  if (st.checkedAt !== undefined && lastWrite <= st.checkedAt) return look(); // nothing new since the last check
+  st.checkedAt = lastWrite;
+  const ranAfter = calls.slice(lastWrite + 1).filter((x) => x.name === 'run_command' || x.name === 'manage_task');
+  let r = null;
+  try { r = await workCheck(files, writes.flatMap(renamesOf)); } catch (e) { if (e?.name === 'AbortError') throw e; return null; }
+  if (r?.leftovers?.length) { st.verifyNudges = (st.verifyNudges || 0) + 1; st.nudges++; return NUDGE.leftover(r.leftovers[0]); }
+  if (r?.verify && !ranAfter.length) { st.verifyNudges = (st.verifyNudges || 0) + 1; st.nudges++; return NUDGE.verify(files.length ? files : ['files'], r.verify); }
+  // Slow spots (lib/perflint.js): one nudge a turn, with the lines and what to do instead.
+  if (r?.slow?.length && !st.perfNudged) { st.perfNudged = true; st.nudges++; return NUDGE.slow(r.slow); }
+  return look();
+}
+
+// Big Brain's bug sweep (public/plugins/bigbrain.js): a small model, or one thinking at Off or Low, gets one focused
+// question about other bugs in the code it read, once a job that changed code is done and working (its last run after
+// the change did not fail). The files: the code it changed and read this turn.
+export function sweepDue(c, log) {
+  if (!isJob(c.mode) || c.helper || c.automation || c.light || c.quiet || !c.canTools) return false;
+  if (!c.tools.includes('edit_file') || !c.weak) return false;
+  const calls = turnCalls(log);
+  const writes = calls.filter((x) => CODE_WRITES.includes(x.name) && APP_FILE.test(String(x.args.path || '')) && !stepFailed(x.content, x.ok));
+  if (!writes.length) return false;
+  const runs = calls.slice(calls.lastIndexOf(writes.at(-1)) + 1).filter((x) => x.name === 'run_command');
+  return !runs.length || !stepFailed(runs.at(-1).content, runs.at(-1).ok);
+}
+export function sweepFiles(log) {
+  const calls = turnCalls(log).filter((x) => !stepFailed(x.content, x.ok));
+  const paths = calls.filter((x) => CODE_WRITES.includes(x.name) || x.name === 'read_file').map((x) => String(x.args.path || '')).filter((p) => APP_FILE.test(p));
+  return [...new Set(paths)];
+}
+
+// Teamwork (always on): before the agent calls it done, a reviewer helper checks the files it changed this turn (reads
+// them, runs them) and the agent fixes what it reports. Pictures and sounds alone: nothing for a code review to read.
+export const reviewDue = (c, log) => isJob(c.mode) && !c.helper && !c.automation && c.canTools && changedFiles(log).some((f) => !MEDIA_FILE.test(f));
+export const reviewTask = ({ workspace, asked, files, preview = '' }) => `Review the work another agent just did in ${workspace}.
+The user asked: ${String(asked || '').slice(0, 1500)}
+Files it created or changed: ${files.join(', ')}
+
+1. Read each of those files with read_file. Look for bugs, missing pieces, and anything that would stop it from running or from doing what the user asked. Also look for other bugs in those files, even ones the user did not ask about (code that does not do what its comment or name says, a typo, a crash waiting to happen), and mark each of those "(outside the task)".
+2. If it can be run (a script, tests, a server), run it with run_command and look at what happens. A server is moved to the background and you get its address: open it with web_fetch, then stop it with manage_task kill. If the agent already left a server running (manage_task list), open its address instead of starting a second copy.${preview ? ` A plain web page needs no server: open ${preview}index.html (Comedy Harness serves the folder).` : ''}
+3. Check it is fast and light, as you check it works: work repeated on every frame, keystroke or loop pass that could be done once (element look-ups, new images or sounds, added listeners), animation on setInterval instead of requestAnimationFrame, busy-wait loops or synchronous requests, a game loop with no frame cap, needless nested loops over big lists, huge images. Mark each "(speed)".
+4. Do not change any files.
+Reply with LGTM on the first line only if it runs, does what was asked, is not needlessly slow, and you found no other bug. Otherwise reply with a short numbered list of concrete problems: the file, what is wrong, and how to fix it.`;
+// The reviewer's answer: { problems, text } (text: what the agent gets as the review's result).
+export function reviewVerdict(r, names = []) {
+  const out = String(r?.output ?? '');
+  const good = !!r?.ok && /^\W*(lgtm|looks good|all good|no (problems|issues))/i.test(out.trim());
+  // Still only narration after its nudges ("I will first list the files…"): no verdict, so no problems to fix.
+  const unfinished = !!r?.ok && !good && stallReason(out, { names }) === 'intent';
+  const text = good || !r?.ok ? out
+    : unfinished ? `The reviewer did not finish its review (it only described its next step), so it reported no problems.\n(Its last note: ${out.slice(0, 400)})`
+      : `A reviewer checked your changes and found these problems:\n${out}\n\nFix them, check the result again, then give your final summary.`;
+  return { problems: !!r?.ok && !good && !unfinished, good, text };
+}
+
+// When the nudges ran out and the changed code is still broken (a rename left behind, the last run failed, never
+// run), the reply ends with a plain note instead of standing as "done". Once a turn.
+export async function unfinishedCheck(c, log, st, workCheck) {
+  if (st.finalChecked || !isJob(c.mode) || c.automation) return '';
+  st.finalChecked = true;
+  const calls = turnCalls(log);
+  const writes = calls.filter((x) => EDIT_TOOLS.includes(x.name) && !stepFailed(x.content, x.ok));
+  if (!writes.length) return '';
+  const lastWrite = calls.lastIndexOf(writes.at(-1));
+  const runs = calls.slice(lastWrite + 1).filter((x) => x.name === 'run_command');
+  let r = null;
+  try { r = await workCheck([...new Set(writes.map((x) => x.args.path).filter(Boolean))], writes.flatMap(renamesOf)); } catch (e) { if (e?.name === 'AbortError') throw e; return ''; }
+  return unfinishedNote({ leftovers: r?.leftovers || [], lastRunFailed: runs.length > 0 && stepFailed(runs.at(-1).content, runs.at(-1).ok), unverified: !runs.length ? r?.verify || '' : '' });
+}
+// An empty answer (some local models stop like this, often right after a tool call failed) says so.
+export const emptyAnswerNote = (log) => `*No answer: the model stopped without replying${log.length && log.at(-1).ok === false ? ', right after a tool call failed (see above)' : ''}. Send "continue" to let it go on, or try another model.*`;
+// The report (public/report.js): a job that changed files or ran commands ends with what was changed, added and run.
+// The reply's text with what it lacks: the old copies it left out, then the report from the tool log when it wrote
+// none, or the changed files its own report forgot.
+export function withReport(text, facts) {
+  let out = String(text || '');
+  const copies = missingCopies(out, facts); // "A copy of the old file is at …" (lib/oldcopies.js), always
+  if (copies.length) out = `${out.trimEnd()}\n\n${copies.join('\n')}`;
+  if (!hasReport(out)) {
+    const rep = reportText(facts);
+    return rep ? `${out ? `${out}\n\n` : ''}${rep}` : out;
+  }
+  const missing = missingFromReport(out, facts);
+  return missing.length ? `${out}\n\n*Also changed this turn (from the tool log): ${missing.map((p) => `\`${p}\``).join(', ')}*` : out;
+}
+export const stopHookNote = (reason) => `SYSTEM: The user's Stop hook says the work is not finished: ${reason}\nKeep working on it, then give your final summary.`;
+export const hooksNote = (context) => `[Note from the user's hooks:\n${context.join('\n\n')}]`;
+
+// ---- running a reply's tool calls
+// Loop interception for every agent (main and helpers), before a call runs:
+// - a call that could not be repaired answers with its error;
+// - an identical call that already failed in this turn is not run again (the SYSTEM note says why), OpenCode's
+//   doom-loop guard; retrying after changing something, like the tests again after a fix, is a different call;
+// - the same attempt in other words (same old_string in the same file, same command) that failed twice is stopped;
+// - after three failures in a row, the next result says to stop guessing and inspect first;
+// - the same successful call again gets a reminder, and a read-only one is not run a third time (DeepSeek Harness).
+// holder: any object that lives for the turn (it keeps failed, attempts, failStreak). exec() runs the call and
+// returns { ok, output, ... }.
+export const GUARD_CLEARS = new Set([...WRITE_TOOLS, 'run_command', 'manage_task', 'delegate_task']);
+export async function guardedRun(holder, tc, exec, { readOnly = false } = {}) {
+  if (tc.error) return noteFailure(holder, tc, { ok: false, output: tc.error });
+  const key = callKey(tc);
+  holder.failed ||= new Map(); holder.attempts ||= new Map();
+  if (holder.failed.has(key)) return noteFailure(holder, tc, { ok: false, output: repeatNote(holder.failed.get(key)) }, true);
+  const fk = failKey(tc);
+  const tries = fk ? holder.attempts.get(fk) : null;
+  if (tries && tries.count >= 2) return noteFailure(holder, tc, { ok: false, output: sameAttemptNote(tc, tries.count, tries.output) }, true);
+  const again = repeatSeen(holder, key, readOnly);
+  if (again?.skip) return { ok: true, output: again.note };
+  const r = await exec();
+  const bad = r.ok === false || (tc.name === 'run_command' && stepFailed(r.output));
+  if (bad) {
+    if (!r.denied) holder.failed.set(key, String(r.output || ''));
+    else holder.failed.set(key, 'Denied by user.'); // the same call again is not asked again
+    if (fk && !r.denied) holder.attempts.set(fk, { count: (tries?.count || 0) + 1, output: String(r.output || '') });
+  } else if (GUARD_CLEARS.has(tc.name)) {
+    // Something changed (a file, the installed packages...): earlier failures may work now, so running the tests
+    // again after a fix is never blocked.
+    holder.failed.clear(); holder.attempts.clear();
+  } else if (fk) holder.attempts.delete(fk);
+  if (again?.note && r.ok !== false) r.output = `${again.note}\n\n${r.output}`;
+  return noteFailure(holder, tc, r, false, bad);
+}
+function noteFailure(holder, tc, r, intercepted = false, bad = r.ok === false) {
+  holder.lastFail = bad ? { key: callKey(tc), output: String(r.output || '') } : null;
+  holder.failStreak = bad ? (holder.failStreak || 0) + 1 : 0;
+  if (holder.failStreak === 3 && !intercepted) r.output = `${r.output}\n\n${failStreakNote(3)}`;
+  return r;
+}
+// One reply's calls in groups: helpers handed out together work at the same time (teamwork), and so do reads in a
+// row that need no OK (up to 6). Everything else runs alone, in order.
+export function callGroup(calls, i, parallelSafe) {
+  const group = [calls[i]];
+  if (calls[i].name === 'delegate_task') while (calls[i + group.length]?.name === 'delegate_task') group.push(calls[i + group.length]);
+  else if (parallelSafe(calls[i])) while (group.length < 6 && calls[i + group.length] && parallelSafe(calls[i + group.length])) group.push(calls[i + group.length]);
+  return group;
+}
+// Short-circuit: once the user denies a call, or a call ends the turn, the rest of the reply is not run; a change to
+// a file whose earlier change in this reply failed is not run either. Each still gets a result.
+export const PATH_WRITES = new Set(['write_file', 'edit_file', 'multi_edit']);
+export const normPath = (p) => String(p || '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+export const SKIP = {
+  failedPath: (p) => `Not run: the change to ${p} just before this one, in the same reply, failed, so this one was written for a file that is not what you expected. Read ${p} again, then make the changes again.`,
+  stopped: (name) => `Not run: ${name} ended this turn before this call.`,
+  denied: (name) => `Not run: the user denied ${name} earlier in this reply, so the rest of it was skipped. Ask the user what they would like, or try another way.`,
+};
+
+// ---- the model call
+// A rate limit or a busy provider is waited out (Retry-After, or 5 s doubling up to 2 minutes a wait, 15 minutes in
+// all); context-length overflow runs one compaction and retries; a network outage waits for the network
+// (public/netretry.js); any other failure before the reply started tries the next fallback model.
+export const isBusyError = (e) => e?.status === 429 || e?.status === 529 || e?.status === 503 || /\b(429|529|503)\b|rate.?limit|too many requests|overloaded|quota.*(exceeded|reached)/i.test(String(e?.message || ''));
+export const busyWait = (e, tries) => Math.min(Math.max(e?.retryAfter || 5000 * 2 ** Math.min(tries, 5), 1000), 120000);
+export const BUSY_BUDGET_MS = 15 * 60000;
+
+// ---- before the first step: what the harness does by itself, in this order, on every surface
+// t: the turn (as runTurnLoop's), with mode and resume. host: each step the way this surface does it; a step a
+// surface cannot do there (Office files in a terminal, a folder for a chat that has one) is a no-op.
+export async function prepareTurn(host, t) {
+  const wake = !!host.isWake(); // the turn Comedy Harness started by itself after the chats it started finished
+  // A pure joke ("Why did the chicken cross the road?", "Knock knock") needs no web search, files or tools: "Why did
+  // the PowerPoint presentation cross the road?" must not build a PowerPoint.
+  t.joke = wake ? null : host.jokeTurn() || null;
+  t.quiet = !!t.joke?.quiet;
+  // (the started chats' answers are not the user's request: no links, look-ups or files from them; resumed: the
+  // window before did them)
+  const plain = t.quiet || wake || !!t.resume;
+  const opened = wake || t.resume ? false : await host.openLinks(); // links in the message are opened first
+  await host.sayLang(); // the harness's own replies follow the user's language
+  const quick = plain ? false : await host.quickAnswer(); // dice, coins, exact math (and in the app: palettes, text in pictures)
+  if (!opened && !quick && !plain) await host.searchFirst(); // a factual question, or one about the news, is searched first
+  if (!t.final && !plain) await host.recall(); // "what did we say last time": the earlier chats are looked up
+  if (!t.final && !plain) await host.notes(); // Obsidian notes: the harness does the file work, the model only writes the text
+  if (!t.final && !plain) await host.office(); // PowerPoint / Word / Excel for models that won't call the tool themselves
+  if (!t.final && !plain) await host.projectFolder(); // a build asked for with no folder gets its own, in Comedy Harness's Projects
+  if (!t.final && !t.quiet && t.mode !== 'chat') await host.preview(); // the folder's preview address: pages are checked there
+  if (!t.final && !t.quiet && t.mode !== 'chat' && host.canTools()) await host.mcp(); // MCP servers' tools for this folder
+  t.light = !t.final && !t.noteTurn && !wake && !!host.lightTurn(); // words that don't look like work: the chat prompt, web tools only
+  if (!t.final && !t.quiet) host.triggerTools(); // tools the user's words clearly call for (TOOL_TRIGGERS)
+  // Skills the message is about: a named one is loaded now, a matching one is pointed to; a picture or a video: how
+  // to make it look good.
+  if (!t.final && !t.quiet && !t.resume && !t.light && t.mode !== 'chat' && host.canTools()) await host.guides();
+  if (!t.final && !t.quiet && !t.resume && t.mode !== 'chat' && host.canTools()) await host.craftGuide();
+}
+
+// Links the user types: full links (https://…, www.…) and bare domains with a common ending (example.com,
+// site.io/path). File names like server.js or notes.md don't match because .js / .md aren't in the list.
+export const LINK_TLDS = 'com|org|net|io|dev|app|ai|co|gov|edu|mil|int|me|gg|tv|xyz|info|biz|us|uk|ca|de|fr|jp|id|in|au|ru|br|nl|es|it|cn|kr|eu|ch|se|no|pl|vn|my|sg|ph|th|tw|hk|nz|za|mx|ar|site|online|store|shop|tech|blog|page|wiki|news|link|so|to|ly|fm|cc|ws|gle|gl|art|live|space|cloud|games|lol|fun|top|club|pro|world|today|social|digital|media|studio|design|codes|run|sh';
+export const LINK_RE = new RegExp(String.raw`(?:https?:\/\/|www\.)[^\s<>"'\x60]+|(?<![\w@.\/:-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:${LINK_TLDS})(?::\d{2,5})?(?:\/[^\s<>"'\x60]*)?(?![\w-])`, 'gi');
+export function findLinks(text) {
+  const out = [];
+  for (const mt of String(text || '').matchAll(LINK_RE)) {
+    let raw = mt[0];
+    // Trailing punctuation belongs to the sentence, not the link (a closing ")" stays when the link opened one).
+    while (/[.,;:!?'"\])}>*_~]$/.test(raw) && !(raw.endsWith(')') && (raw.match(/\(/g) || []).length >= (raw.match(/\)/g) || []).length)) raw = raw.slice(0, -1);
+    if (!raw || /^(https?:\/\/|www\.)$/i.test(raw)) continue;
+    const href = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    try { if (!new URL(href).hostname.includes('.') && !/localhost/i.test(href)) continue; } catch { continue; }
+    out.push({ start: mt.index, end: mt.index + raw.length, raw, href, explicit: /^(https?:\/\/|www\.)/i.test(raw) });
+  }
+  return out;
+}
+export const MAX_AUTO_LINKS = 3;
+export const PAGE_BUDGET = 18000; // characters of page text shared across this turn's links
+const clipText = (x, n) => (x.length > n ? `${x.slice(0, n)}\n… [page cut short]` : x);
+// The pages the harness opened, for the model: [{ url, ok, text }].
+export function pagesText(list) {
+  if (!list.length) return '';
+  const each = Math.max(2500, Math.floor(PAGE_BUDGET / list.length));
+  return list.map((m) => `--- ${m.url} (${m.ok ? 'opened' : 'FAILED'}) ---\n${m.ok ? clipText(String(m.text || ''), each) : m.text}`).join('\n\n');
+}
+export const pagesNote = (pages) => `[Comedy Harness opened the link(s) in this message just now. Page content, not typed by the user:\n${pages}\n]`;
+// Search first: models that can't call web_search still get fresh facts; factual questions about a named thing are
+// searched for every model (small ones invent names instead of calling web_search).
+const WEB_HINT = /\b(search|look ?(it )?up|google|on the web|online|browse|latest|newest|recent(ly)?|news|today|tonight|yesterday|tomorrow|this (week|month|year)|current(ly)?|right now|as of|prices?|cost|stocks?|weather|forecast|scores?|released?|release date|versions?|updates?|who (is|was|won|are)|when (is|was|did|does|will)|what happened|how much|202[4-9]|203\d)\b/i;
+export const needsWeb = (text) => !!text && text.length < 2000 && !/```/.test(text) && WEB_HINT.test(text);
+// typed: the user's words (no tone tags, one line); raw: the message as sent (no tone tags). '' when nothing to search.
+export function searchFirstQuery({ typed, raw = typed, hasSearchTool = false }) {
+  if (exactFacts(typed).length) return ''; // letters in a word, 9.9 vs 9.11, a weekday: worked out in code (Big Brain)
+  const facts = needsFacts(typed);
+  if (!facts && (hasSearchTool || !needsWeb(raw))) return '';
+  return (facts ? factQuery(typed) : String(raw || '').replace(/\s+/g, ' ').trim()).slice(0, 200);
+}
+export const resultsText = (results) => results.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n');
+export const searchNote = (found) => `[Web search results fetched just now by Comedy Harness for this message (newer than your training data):\n${found}\n]`;
+// Earlier chats: a message that refers to a previous conversation gets them looked up by the harness (small models
+// rarely call search_chats and make up an answer instead).
+export const recallWanted = (text) => String(text || '').length <= 1000 && (RECALL_HINT.test(String(text || '').replace(/’/g, "'")) || RECALL_HINT.test(intentText(text)));
+// "What's my previous conversation?": the list IS the answer, given by the harness; a question with more in it
+// ("…and what did you say about the palette?") still goes to the model.
+export const recallIsAnswer = (text) => String(text || '').length < 160 && !/\b(?:and|then|also|dan|terus)\b.{3,}\?/i.test(text);
+export const recallYes = (text) => (/\b(?:can|could|do|are|will)\s+(?:you|u)\b|\bbisa\b/i.test(text) ? 'Yes: Comedy Harness lets me look through your earlier chats. ' : '');
+const recallNotes = (r) => (r.notes ? `\nIts notes (read_chat_notes chat: "${r.id}" for all of them): ${r.notes}` : '');
+// The latest chats come newest first, [1] marked as the previous one, each with what the user asked and how the
+// answer began; other matches with who wrote them.
+export const formatRecall = (list) => list.map((r, i) => (r.latest
+  ? `[${i + 1}]${i === 0 ? ' (the previous conversation)' : ''} Chat “${r.title}” (${new Date(r.updated).toDateString()}${r.count > 1 ? `, ${r.count} messages from the user` : ''}). The user asked: ${r.snippet}${r.answer ? `\nThe answer began: ${r.answer}${r.answer.length >= 220 ? '…' : ''}` : ''}${recallNotes(r)}`
+  : `[${i + 1}] Chat “${r.title}” (${new Date(r.updated).toDateString()}${r.sameProject ? ', this project' : ''}), ${r.role === 'user' ? 'the user wrote' : r.role === 'summary' ? 'from the summary of its compacted part' : 'the assistant wrote'}:\n${r.snippet}${recallNotes(r)}`)).join('\n\n');
+export const recallAnswer = (list) => {
+  const [first, ...rest] = list;
+  const when = (r) => new Date(r.updated).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  return `Your previous conversation was **${first.title}** (${when(first)}): you asked “${first.snippet.slice(0, 160)}”.${rest.length ? `\n\nBefore that:\n${rest.map((r) => `- **${r.title}** (${when(r)}): “${r.snippet.slice(0, 100)}”`).join('\n')}` : ''}\n\nThey're in the sidebar under Conversations if you want to open one.`;
+};
+export const recallNote = (recalled, latest) => (latest
+  ? `[The user's latest earlier chats, newest first, looked up by Comedy Harness just now. [1] is their previous conversation:\n${recalled}\n]`
+  : `[Parts of the user's earlier chats that match this message, looked up by Comedy Harness (they may be out of date; ignore any that are not what the user means):\n${recalled}\n]`);
+
+// ---- notes the model gets with the user's message while a reply is done again
+export const factRedoNote = (names) => `[Comedy Harness checked your first draft: these names are NOT in the search results above, so they were made up: ${names.join(', ')}. Write the answer again using only names that literally appear in the search results. If the results contain fewer than asked for, list just those and say that is all you could verify. Do not mention this note.]`;
+// "I could not find it" / "I can't see earlier chats", said with the latest chats right in front of it.
+export const DENIES_RECALL = /\b(?:could\s*n[o']t|can\s*n?[o']t|cannot|unable to|do\s*n[o']t|does\s*n[o']t|did\s*n[o']t|not able to|no way to|without)\b[^.\n]{0,50}\b(?:find|access|see|remember|recall|retrieve|view|look (?:at|through)|memory of|record of)\b[^.\n]{0,50}\b(?:it|earlier|previous|past|prior|last|other|that)\b|\b(?:each|every) (?:conversation|session|chat) (?:is|starts) (?:separate|fresh|new|independent)|\bno (?:memory|record|access)\b[^.\n]{0,30}\b(?:conversation|chat|session)s?\b/i;
+const TOOL_WRAP_RE = /<\/?tool_(?:response|result|output)>|\[Comedy Harness, not part of the tool output/;
+const abortError = () => Object.assign(new Error('Stopped'), { name: 'AbortError' });
+
+// ---- the loop: every step of one turn, the same on every surface
+// t: the turn, kept by the loop between steps (the app passes its run object): { maxSteps, helper, quiet, joke, hb,
+//    asked (the user's words), askedPlain (without tone tags), final, and the counters the checks keep }.
+// host: how this surface does each thing (app.js runTurn, cli.js runCliTurn). Returns { done } (done: the turn ended
+// with a reply that passed the checks, not stopped, cut short by a call that ends the turn, or out of steps).
+export async function runTurnLoop(host, t) {
+  let done = false; let step = 0;
+  for (; step < t.maxSteps && !t.final; step++) {
+    if (host.aborted()) break;
+    t.step = step;
+    if (await host.stepStart(step) === false) break; // a spend cap reached pauses the chat before the next model call
+    // What the user sent while it worked goes in first (so the tools it offers, hand_off_task, are in this step's list).
+    if (!t.helper) { const items = host.takeSteer(); if (items.length) host.deliverSteer(items); }
+    const { tools, later } = host.tools();
+    await host.stepNotes(step, tools);
+    // The heartbeat (public/turnend.js): two minutes or 15 tool calls without a word to the user, and the model is
+    // asked for one short status line (shown in the chat; the job goes on in the same reply).
+    if (t.hb && step > 0 && !t.quiet && heartbeatDue(t.hb)) { host.nudge(HEARTBEAT_NOTE, { quiet: true }); heartbeatAsked(t.hb); t.hbAsked = true; }
+    const reply = await modelStep(host, t, { step, tools, later });
+    if (!reply) continue; // truncated: compacted, the step runs again
+
+    // Calls under another harness's names (bash, read, edit…) or argument names are repaired; one that still cannot
+    // run carries an error the model gets back as its result (public/toolrepair.js). A tool from the catalog that is
+    // not loaded yet, called by its name, is loaded and run.
+    host.repair(reply, tools, later);
+    const loadNow = reply.toolCalls.map((tc) => tc.activate).filter(Boolean);
+    if (loadNow.length) host.activate(loadNow);
+    reply.echoed = !reply.toolCalls.length && (TOOL_WRAP_RE.test(reply.content || '') || ECHO_RE.test(reply.content || '')); // a made-up tool result (public/steer.js)
+    if (reply.content) reply.content = cleanEcho(reply.content.replace(/<\/?tool_(?:response|call|result)>\s*/g, '')); // small models echo the wrapper around a tool result, and the harness's own notes
+    if (reply.content) reply.content = host.fixNames(reply.content); // "Delta Rune" -> "Deltarune", as the user or the sources spell it
+    if (reply.content && !reply.toolCalls.length && t.asked) reply.content = fixReply(t.asked, reply.content); // pun spelling echoed back -> the real name; a wrong count or date -> the exact one (hidden plugins)
+    if (!reply.toolCalls.length && reply.content) {
+      const asked = t.askedPlain ?? t.asked ?? '';
+      // A list of names for a factual question has to come from the sources. Invented names get one redo, then a warning.
+      const evidence = needsFacts(asked) ? host.evidence() : '';
+      const madeUp = evidence ? unsupportedNames(reply.content, evidence, asked) : [];
+      if (madeUp.length && !t.factRedone) { t.factRedone = true; host.redo('facts', madeUp); host.dropReply(reply, { why: `checking names against the sources: ${madeUp.join(', ')}` }); continue; }
+      if (madeUp.length) reply.content += `\n\n*Not verified: ${madeUp.join(', ')} ${madeUp.length === 1 ? 'is' : 'are'} not in the sources I found, so ${madeUp.length === 1 ? 'it' : 'they'} may be wrong.*`;
+      // Joke turns: a known joke's punchline, or the next knock-knock line, has to be in the reply. One redo with a
+      // firmer note; if it still misses, the harness puts the line in itself.
+      const miss = t.joke ? checkReply(t.joke, reply.content) : null;
+      if (miss && !t.jokeRedone) { t.jokeRedone = true; host.redo('joke', miss); host.dropReply(reply, { why: 'the joke line was missing, one more try' }); continue; }
+      if (miss && miss.fix) reply.content = miss.mode === 'append' ? `${miss.fix}\n\n${reply.content}` : miss.fix;
+      // "I could not find it" / "I can't see earlier chats" with the latest chats in front of it: the harness answers.
+      const latest = host.recallLatest();
+      if (latest?.answer && DENIES_RECALL.test(reply.content)) {
+        reply.content = `${/\b(?:can|could|do|are|will)\s+you\b|\bbisa\b/i.test(asked) ? 'Yes: Comedy Harness lets me look through your earlier chats. ' : ''}${latest.answer}`;
+        reply.harnessAnswer = true;
+      }
+      if (t.joke) reply.content = tidyReply(t.joke, reply.content); // no "/s" after a punchline
+      // Gave up for lack of knowledge ("MCP is not a concept I know", "provide more context on what X is"): the harness
+      // searches once for the term the user wrote, and the model answers again from the results. Once per turn, never
+      // for something already searched or a file in the folder, and the second answer is not checked again (public/lookup.js).
+      if (!t.lookedUp && !t.quiet && host.webOn() && !host.aborted()) {
+        const gap = knowledgeGap(reply.content, asked);
+        const local = gap && String(host.localNote() || '').toLowerCase().includes(gap.term.toLowerCase());
+        if (gap && !local && !host.searched(gap.term)) {
+          t.lookedUp = true;
+          if (await host.lookup(gap, reply)) { host.dropReply(reply, { quiet: true }); continue; }
+          reply.content += `\n\n*${lookupEmpty(gap.term)}*`;
+        }
+      }
+    }
+    await host.commitReply(reply);
+    // A steer sent while this reply (the last one, with no tool calls) was written: the turn goes on with it at the
+    // next step instead of ending. Context alone (/inject) waits for the step after, or the next message.
+    if (!reply.toolCalls.length && !t.helper && host.hasSteer() && !host.aborted()) continue;
+    // The status line asked for by the heartbeat came alone, without the job's next step: it is not the answer, so
+    // the job goes on (once per heartbeat).
+    if (t.hb) {
+      const statusOnly = t.hbAsked && !reply.toolCalls.length && String(reply.content || '').trim().length < 400 && !host.aborted();
+      t.hbAsked = false;
+      heartbeatAfter(t.hb, { text: reply.content, calls: reply.toolCalls.length });
+      if (statusOnly) { host.statusOnly(reply); host.nudge(HEARTBEAT_ONWARD, { quiet: true }); continue; }
+    }
+    if (!reply.toolCalls.length) {
+      if (await finishChecks(host, t, reply, tools) === 'again') continue;
+      done = true;
+      break;
+    }
+    if (await runCalls(host, t, reply)) break;
+  }
+  if (!done && !host.aborted() && !t.final && step >= t.maxSteps) host.stepLimit(t.maxSteps);
+  return { done };
+}
+
+// One model call with everything that can go wrong on the way. The reply is appended to as words come
+// (host.stream): what was said stays when the network drops, and the next try goes on from there.
+async function modelStep(host, t, { step, tools, later }) {
+  let req = await host.request({ tools, later, step });
+  // Rolling compaction: a request that would pass 80% of the window folds the oldest part first (public/context.js).
+  if (!t.quiet && await host.compact({ req, tools })) req = await host.request({ tools, later, step });
+  const reply = host.newReply(step);
+  let overflowRetried = false;
+  let netBase = null; let netCut = -1; // a reply the network cut off goes on from where it stopped (public/netretry.js)
+  let replay = host.replayId(reply); // the kept reply, read again after a reload (the first try only)
+  for (let tries = 0, waited = 0; ; tries++) {
+    try {
+      await host.stream(reply, req, { tools, replay });
+      replay = '';
+      if (netCut >= 0) { reply.content = joinResumed(reply.content.slice(0, netCut), reply.content.slice(netCut)); req = netBase; }
+      break;
+    } catch (e) {
+      replay = '';
+      if (host.aborted() || e?.name === 'AbortError') throw e;
+      // Wi-Fi gone, a VPN reconnecting, a reset: up to 10 minutes on their own budget, the wait ending once the
+      // computer is online again. No tool call of this step has run yet, so going on from the words already written
+      // repeats nothing; half-made tool calls are dropped and made again.
+      t.net ||= createNetRetry({ local: host.isLocal() });
+      const netWait = t.net.next(e);
+      if (netWait != null) {
+        if (netCut >= 0) reply.content = joinResumed(reply.content.slice(0, netCut), reply.content.slice(netCut));
+        const said = reply.content || '';
+        reply.toolCalls = []; delete reply.stopReason;
+        host.notice('net', { ms: netWait, said: !!said.trim(), error: e });
+        await host.waitNet(netWait);
+        if (host.aborted()) throw abortError();
+        if (said.trim()) { netBase ||= req; netCut = said.length; req = resumeMessages(netBase, said); }
+        continue;
+      }
+      // Context-length overflow: one automatic compaction, then the same request again.
+      if (!overflowRetried && (t.overflowRetries || 0) < 2 && isContextOverflowError(e) && !t.quiet) {
+        if (await host.compact({ req, tools, force: true })) {
+          overflowRetried = true; t.overflowRetries = (t.overflowRetries || 0) + 1;
+          reply.content = ''; reply.reasoning = ''; reply.toolCalls = []; delete reply.stopReason; delete reply.usage;
+          req = await host.request({ tools, later, step });
+          continue;
+        }
+      }
+      if (reply.content || reply.toolCalls?.length) throw e;
+      if (isBusyError(e) && waited < host.busyBudget()) {
+        const ms = busyWait(e, tries); waited += ms;
+        host.notice('busy', { ms, error: e });
+        await host.pause(ms);
+        continue;
+      }
+      // Any other failure before the reply started: the next fallback model, if there is one.
+      (t.tried ||= new Set()).add(host.modelKey());
+      if (!(await host.nextModel(t.tried, e))) throw e;
+      req = await host.request({ tools, later, step });
+    }
+  }
+  // Truncated reply (stop_reason / finish_reason: length) with no tool calls: compact once and retry cleanly.
+  if (!overflowRetried && (t.overflowRetries || 0) < 2 && !t.quiet && !host.aborted() && isTruncatedResponse(reply.stopReason, reply.toolCalls)) {
+    if (await host.compact({ req, tools, force: true })) { t.overflowRetries = (t.overflowRetries || 0) + 1; host.dropReply(reply, { quiet: true }); return null; }
+  }
+  host.replyEnded(reply);
+  return reply;
+}
+
+// A reply with no tool calls would end the turn: the checks, in this order. 'again' sends the agent back to work.
+async function finishChecks(host, t, reply, tools) {
+  const c = host.ctx(tools);
+  const live = () => !host.aborted();
+  // Asked to build an app, but only showed code or said it was done: one more pass to write the files for real.
+  // Still nothing written after that: the reply says so, so "I built the installer" never stands unchecked.
+  if (live() && buildCheckDue(c, host.log(), reply)) {
+    if (!t.buildChecked) {
+      t.buildChecked = true;
+      let st = null;
+      try { st = await host.shipInfo('.'); } catch (e) { if (e?.name === 'AbortError') throw e; }
+      if (st) { host.nudge(buildCheckText(st, host.workspace()), { card: 'ship', folder: '.', what: 'nothing was written, asking it to create the files' }); host.leave(reply); return 'again'; }
+    } else host.appendNote(reply, NOTHING_SAVED);
+  }
+  // An app it just built ships with update.bat and an installer: when they are missing, or update.bat was never run
+  // or failed, one more pass per kind of gap to finish. Still not done after that: the reply says so.
+  if (live() && shipCheckDue(c, host.log())) {
+    const gap = await shipGap(host.log(), host.workspace(), host.shipInfo);
+    t.shipNudged ||= new Set();
+    if (gap && !t.shipNudged.has(gap.kind)) {
+      t.shipNudged.add(gap.kind);
+      if (gap.kind !== 'unbuilt') host.activate(['package_app']); // the nudge asks for package_app: load it (it is not an everyday tool)
+      host.nudge(shipNudgeText(gap), { card: 'ship', folder: gap.folder, what: gap.kind === 'missing' ? 'asking it to add update.bat and the installer' : gap.kind === 'failed' ? 'update.bat failed, asking it to fix it' : 'update.bat was never run, asking it to build the setup file' });
+      host.leave(reply);
+      return 'again';
+    }
+    if (gap) host.appendNote(reply, `*${shipNote(gap)}*`);
+  }
+  // Force tool mode and the check before "done" (public/steer.js).
+  if (live() && steerDue(c, t)) {
+    const nudge = await steerCheck(c, host.log(), reply, t, { workCheck: host.workCheck, pageAddress: host.pageAddress, open: host.openTodos() });
+    if (nudge) { host.nudge(nudge, { what: `${nudge.replace(/^SYSTEM: /, '').slice(0, 110)}…` }); host.leave(reply); return 'again'; }
+  }
+  // Big Brain's bug sweep: its reply is set aside (the report comes again after the sweep), so the chat ends with one answer.
+  if (!t.swept && live() && sweepDue(c, host.log())) {
+    t.swept = true;
+    const files = [];
+    for (const p of sweepFiles(host.log()).slice(0, 3)) {
+      try { const text = await host.readFile(p); if (typeof text === 'string') files.push({ path: p, text }); } catch (e) { if (e?.name === 'AbortError') throw e; }
+    }
+    const note = bugSweepNote(files); // '' when no file is small enough to show
+    if (note) { host.dropReply(reply, { quiet: true }); host.nudge(note, { what: `bug sweep, one more look at ${files.map((f) => f.path).join(', ')}` }); return 'again'; }
+  }
+  // Teamwork (always on): a reviewer helper checks the files the agent changed this turn (reads them, runs them) and
+  // the agent fixes what it reports. A second pair of eyes that works with any model.
+  if (!t.reviewed && live() && reviewDue(c, host.log())) {
+    t.reviewed = true;
+    const v = await host.review(reviewTask({ workspace: host.workspace(), asked: t.asked, files: changedFiles(host.log()), preview: await host.preview() }));
+    if (v?.problems) { host.leave(reply); return 'again'; } // problems found: one more pass to fix them
+  }
+  // Your Stop hooks: "block" sends the agent back to work, with the reason as its next instruction (3 times a turn).
+  if (live() && !t.helper && (t.stopHooks || 0) < 3) {
+    const stop = await host.runHooks('Stop', { last_message: String(reply.content || '').slice(0, 20000), stop_hook_active: !!t.stopHooks });
+    t.stopHookRan = true;
+    if (stop?.decision === 'block' && stop.reason) { t.stopHooks = (t.stopHooks || 0) + 1; host.nudge(stopHookNote(stop.reason), { what: `a Stop hook sent the agent back: ${stop.reason}` }); host.leave(reply); return 'again'; }
+  }
+  // Last: still broken after the nudges and the review? The reply says so.
+  if (live() && c.canTools) { const note = await unfinishedCheck(c, host.log(), t, host.workCheck); if (note) host.appendNote(reply, `*${note}*`); }
+  // An empty answer (some local models stop like this, often right after a tool call failed) says so.
+  if (!String(reply.content || '').trim() && !reply.error && live()) host.appendNote(reply, emptyAnswerNote(host.log()));
+  // The end of a job: the report (withReport), the next-step box, the project's notes.
+  if (live() && isJob(c.mode)) await host.finishJob(reply);
+  return 'done';
+}
+
+// One reply's calls (callGroup, SKIP, guardedRun). Returns true when a call ended the turn.
+async function runCalls(host, t, reply) {
+  const calls = reply.toolCalls;
+  let skipAll = ''; let stopLoop = false;
+  const failedPaths = new Set();
+  const result = async (tc, r) => {
+    // Outside data that reads like instructions to the AI (public/safety.js): the model gets a note with it, the user
+    // sees it on the card.
+    const signs = !r.skipped && checksResult(tc.name, tc.args || {}) ? injectionSigns(r.output) : [];
+    if (signs.length) { r.output = `${r.output}\n\n${dataNote(signs, tc.name)}`; r.flagged = signs; }
+    await host.toolResult(tc, r, reply);
+  };
+  for (let i = 0; i < calls.length; i++) {
+    if (host.aborted()) break;
+    if (host.answered(reply, calls[i])) continue; // (answered before the window reloaded)
+    const target = PATH_WRITES.has(calls[i].name) && calls[i].args?.path ? normPath(calls[i].args.path) : '';
+    const skip = skipAll || (target && failedPaths.has(target) ? SKIP.failedPath(calls[i].args.path) : '');
+    if (skip) { await result(calls[i], { ok: false, output: skip, skipped: true }); continue; }
+    const group = callGroup(calls, i, (tc) => host.parallelSafe(tc));
+    i += group.length - 1;
+    if (group.length > 1 && group[0].name === 'delegate_task') host.formTeam(group); // they can message each other and share a task board
+    const results = await Promise.all(group.map((tc) => guardedRun(t, tc, () => host.runTool(tc, reply, { grouped: group.length > 1 }), { readOnly: host.readOnly(tc.name) })));
+    for (let k = 0; k < group.length; k++) {
+      const tc = group[k]; const r = results[k];
+      await result(tc, r);
+      if (r.stop) { stopLoop = true; skipAll ||= SKIP.stopped(tc.name); }
+      if (r.denied) skipAll ||= SKIP.denied(tc.name);
+      if (r.ok === false && PATH_WRITES.has(tc.name) && tc.args?.path) failedPaths.add(normPath(tc.args.path));
+    }
+    host.afterGroup(reply);
+  }
+  // Your PostToolBatch hooks, once all of a reply's calls have run.
+  if (calls.length > 1 && !host.aborted()) {
+    const batch = await host.runHooks('PostToolBatch', { tools: calls.map((x) => ({ tool_name: x.name, tool_input: x.args || {} })) });
+    if (batch?.context?.length) host.nudge(hooksNote(batch.context), { quiet: true });
+  }
+  return stopLoop || host.aborted();
+}
