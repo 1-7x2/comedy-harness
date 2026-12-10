@@ -5184,7 +5184,7 @@ async function handleApi(req, res, url) {
       hostname: os.hostname(),
       dataDir: DATA,
       rootDir: ROOT,
-      noProjectDir: outputDir(), // where No-project chats worked before they had no folder at all (the app moves them over)
+      noProjectDir: outputDir(), // where No-project chats work: the shared Comedy Harness folder (Documents\Comedy Harness on every OS)
       outputDir: outputRoot(), scratchRoot: scratchRoot(DATA), // the Comedy Harness folder and the chats' scratchpads (lib/workfolders.js)
       projectsDir: projectsDir(), // where a build asked for with no folder goes
       electronBrowser: typeof global.electronBrowserInteract === 'function',

@@ -3303,3 +3303,4 @@
 3373	Approuver depuis votre téléphone est désactivé.
 3374	Aucun port libre pour la page du téléphone.
 3375	Approuver depuis votre téléphone sur le même Wi-Fi
+3376	Aucun projet : cette discussion travaille dans le dossier partagé de Comedy Harness ({0}). Les commandes et les fichiers y vont, et une appli reçoit son propre dossier dans Projects. Choisissez un dossier pour travailler sur un projet.

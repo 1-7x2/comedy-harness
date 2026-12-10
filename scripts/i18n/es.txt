@@ -3302,3 +3302,4 @@
 3373	Aprobar desde tu teléfono está desactivado.
 3374	No hay ningún puerto libre para la página del teléfono.
 3375	Aprobar desde tu teléfono en la misma Wi-Fi
+3376	Sin proyecto: este chat trabaja en la carpeta compartida de Comedy Harness ({0}). Los comandos y archivos van ahí, y una app recibe su propia carpeta en Projects. Elige una carpeta para trabajar en un proyecto.

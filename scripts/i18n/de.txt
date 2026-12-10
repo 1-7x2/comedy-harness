@@ -3303,3 +3303,4 @@
 3373	Vom Handy aus freigeben ist aus.
 3374	Kein freier Port für die Handy-Seite.
 3375	Vom Handy aus freigeben im selben WLAN
+3376	Kein Projekt: Dieser Chat arbeitet im gemeinsamen Comedy-Harness-Ordner ({0}). Befehle und Dateien landen dort, und eine App bekommt ihren eigenen Ordner in Projects. Wähle einen Ordner, um an einem Projekt zu arbeiten.
