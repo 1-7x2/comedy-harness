@@ -77,6 +77,8 @@ export const BROWSER_TOOL_ACTIONS = {
   browser_network_requests: () => ({ action: 'network' }),
   browser_handle_dialog: (a) => ({ action: 'dialog', accept: a.accept, text: a.promptText ?? a.text }),
   browser_close: () => ({ action: 'close' }),
+  browser_drag: (a) => ({ action: 'drag', ref: a.startRef ?? a.ref, to_ref: a.endRef ?? a.to_ref, x: a.x, y: a.y, to_x: a.to_x ?? a.endX, to_y: a.to_y ?? a.endY }),
+  browser_resize: (a) => ({ action: 'resize', width: a.width, height: a.height, preset: a.preset }),
 };
 
 const snake = (s) => String(s).replace(/^(functions|tools?)[.:]/i, '').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().replace(/[\s.-]+/g, '_').replace(/_tool$/, '');

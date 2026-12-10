@@ -3303,3 +3303,74 @@
 3374	Não há porta livre para a página do celular.
 3375	Aprovar pelo celular na mesma Wi-Fi
 3376	Sem projeto: este chat trabalha na pasta compartilhada do Comedy Harness ({0}). Comandos e arquivos vão para lá, e um app ganha sua própria pasta em Projects. Escolha uma pasta para trabalhar em um projeto.
+3377	Sem pasta de projeto
+3378	Git worktree: {0}
+3379	Este PC
+3380	Onde este chat é executado
+3381	Abrir no {0}
+3382	Escolher um editor
+3383	Executar {0}
+3384	Ações do script
+3385	Ações do projeto
+3386	Escolher ação do projeto
+3387	Adicionar script do projeto
+3388	Sem branch
+3389	Ações do Git
+3390	…e mais {0}
+3391	Sem mudanças
+3392	Mudanças
+3393	em relação a {0}
+3394	Sem commit
+3395	Escolher o que mostrar
+3396	Mostrar mais {0}
+3397	Commit
+3398	Commit e push
+3399	Commit, push e PR
+3400	Push e criar PR
+3401	Criar PR
+3402	Em dia com o remoto.
+3403	Copiar caminho completo
+3404	De {0}
+3405	Executar em
+3406	Uma cópia separada do projeto num novo branch
+3407	Um novo branch nesta pasta
+3408	Aberto no {0}
+3409	Editar script do projeto
+3410	Um comando que você executa com frequência neste projeto, a um clique. Ele roda num terminal da aba Terminais.
+3411	Ícone
+3412	Executar em cada novo worktree (para prepará-lo)
+3413	O script é removido deste projeto. Nada mais muda.
+3414	Fazer push para {0}?
+3415	Você está no branch padrão: os commits vão direto para {0} no remoto.
+3416	Fazendo push…
+3417	Push de {0} feito.
+3418	Fazendo pull…
+3419	As últimas mudanças foram trazidas.
+3420	Nada para fazer commit: nenhum arquivo mudou.
+3421	No branch {0}.
+3422	É o branch padrão.
+3423	{0} arquivos
+3424	Escolha pelo menos um arquivo para o commit.
+3425	먼저 커밋 메시지를 쓰세요(또는 AI로 작성을 누르세요).
+3426	novo
+3427	Aba Arquivos
+3428	Faça checkout de um branch antes do commit ou push.
+3429	Adicione um remoto “origin” antes do push.
+3430	O branch está em dia. Nada a fazer.
+3431	Ainda não há commits para fazer push.
+3432	Sincronizar branch
+3433	O branch e o remoto mudaram. Faça pull primeiro (merge ou rebase).
+3434	O branch está atrás do remoto. Faça pull primeiro.
+3435	Este projeto não tem um remoto origin do GitHub.
+3436	Este branch já tem um pull request aberto.
+3437	Você está no branch padrão: crie primeiro um branch para o pull request.
+3438	Ainda não há commits para um pull request.
+3439	Abrir no
+3440	Scripts do projeto
+3441	Lint
+3442	Compilar
+3443	Depurar
+3444	Explorador de Arquivos
+3445	Esse editor não foi encontrado neste PC.
+3446	{0} não iniciou.
+3447	Esses arquivos não têm mudanças.

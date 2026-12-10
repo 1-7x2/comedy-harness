@@ -53,7 +53,8 @@ import { classifyCall } from '/classify.js';
 import { quickAsk, quickMath } from '/quickask.js';
 import { createMods, chatView, callView } from '/mods.js';
 import { Term, ansiToHtml } from '/term.js';
-import { renderGit, openGitHubModal, openGhSetupModal } from '/gitpane.js';
+import { renderGit, openGitHubModal, openGhSetupModal, openBranches, openNewPr, unifiedHtml, sideBySideHtml } from '/gitpane.js';
+import { projectPanelBox, renderProjectPanel, forgetProjectPanel, worktreeScripts } from '/projectpanel.js';
 import { openEnvironmentsModal, openDoctorModal } from '/envpane.js';
 import { NEEDS_INTERNET, WORKS_OFFLINE } from '/offline.js';
 import { mountDownloads } from '/downloads.js';
@@ -1406,7 +1407,7 @@ function gitCtx(s) {
   return {
     ws: s?.noFolder ? '' : (s?.workspace || ''), chatId: () => s?.id || state.current?.id || '',
     api, esc, T, toast, confirmDialog, formDialog, openModal, closeModal, putSettings, md,
-    rerender: () => { if (!s || state.current?.id === s.id) { renderAuxPane(); schedulePrPill(); } },
+    rerender: () => { forgetProjectPanel(); if (!s || state.current?.id === s.id) { renderAuxPane(); schedulePrPill(); } },
     attachText: (name, text) => attachTextToComposer(name, text),
     setInput: (text) => setComposerText(text),
     onWatchChange: (w) => syncWatchState(s?.id || state.current?.id, w),
@@ -2635,7 +2636,7 @@ function tasksPaneHtml(s, icon) {
   const now = todos.find((t) => t.status === 'in_progress');
   const pct = todos.length ? Math.round((done / todos.length) * 100) : 0;
   const running = state.running.has(s?.id);
-  let h = '<div class="aux-section"><span class="aux-section-title">Plan</span>';
+  let h = `${projectPanelBox(s)}<div class="aux-section"><span class="aux-section-title">Plan</span>`;
   h += todos.length ? `<span class="aux-section-meta">${done}/${todos.length} done</span></div>` : '</div>';
   if (todos.length) {
     h += `<div class="task-sum${done === todos.length ? ' all-done' : ''}">
@@ -2698,7 +2699,7 @@ async function renderAuxPane() {
 async function renderAuxPaneInner() {
   const body = $('#aux-body'); if (!body) return;
   const s = state.current;
-  if (!s?.messages?.length && !terminalsOpen.size) { // (an open terminal keeps the pane, even in a new chat)
+  if (!s?.messages?.length && !terminalsOpen.size && !(state.auxPinned && state.auxTab === 'todo')) { // (an open terminal keeps the pane, even in a new chat; so does the Tasks tab the person opened, for the project panel)
     $('#side-panel')?.classList.add('hidden');
     $('#toggle-panel')?.classList.remove('on');
     return;
@@ -2714,6 +2715,7 @@ async function renderAuxPaneInner() {
 
   if (state.auxTab === 'todo') {
     body.innerHTML = tasksPaneHtml(s, icon);
+    renderProjectPanel(projectCtx(s)); // (public/projectpanel.js: fills #proj-panel, now from what it knows, then fresh)
     body.querySelector('#skills-refresh')?.addEventListener('click', () => loadSkillsFor(s, true));
     loadSkillsFor(s);
     return;
@@ -4360,11 +4362,11 @@ const TOOL_DEFS = {
   use_skill: { description: 'Older name of find_guide: load a guide by name.', parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } },
   create_skill: { description: 'Save a reusable guide (SKILL.md): in the project (.agents/skills, the default) or for every project of this user (scope user, ~/.agents/skills).', parameters: { type: 'object', properties: { name: { type: 'string' }, description: { type: 'string' }, content: { type: 'string' }, scope: { type: 'string', enum: ['workspace', 'user'] } }, required: ['name', 'content'] } },
   web_fetch: { description: 'Fetch a web page and return readable markdown/text plus top indexed links.', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
-  web_interact: { description: 'Built-in web browser the user also sees and can use (Browser tab). Workflow: snapshot reads the page as an accessibility tree with element refs ([ref=e1]); act with click/type/select/check/press using a ref; the result includes a fresh snapshot, so use its new refs next time. tabs/open/focus/close manage tabs (tab targets one, default the active tab); navigate opens a URL. A legacy target ("[3]" index, CSS selector, or visible text) still works. wait waits for text/selector/ms; screenshot returns a JPEG (a model that sees images gets it); extract reads the main text; evaluate runs JS; console/network show logs; dialog answers alert/confirm/prompt. Never bypass CAPTCHAs or anti-bot checks, and never type passwords the user did not give.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'focus', 'close', 'navigate', 'back', 'forward', 'reload', 'snapshot', 'find', 'click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'wait', 'screenshot', 'extract', 'links', 'console', 'network', 'evaluate', 'dialog'] }, url: { type: 'string' }, tab: { type: 'string' }, ref: { type: 'string' }, target: { type: 'string' }, text: { type: 'string' }, value: { type: 'string' }, submit: { type: 'boolean' }, key: { type: 'string' }, direction: { type: 'string', enum: ['down', 'up', 'left', 'right'] }, amount: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, query: { type: 'string' }, selector: { type: 'string' }, ms: { type: 'number' }, timeout_ms: { type: 'number' }, full: { type: 'boolean' }, js: { type: 'string' }, accept: { type: 'boolean' }, checked: { type: 'boolean' }, label: { type: 'string' }, button: { type: 'string', enum: ['left', 'right', 'middle'] }, double: { type: 'boolean' }, maxChars: { type: 'number' } }, required: ['action'] } },
+  web_interact: { description: 'Built-in web browser the user also sees and can use (Browser tab). Workflow: snapshot reads the page as an accessibility tree with element refs ([ref=e1]); act with click/type/select/check/press using a ref; the result includes a fresh snapshot, so use its new refs next time. tabs/open/focus/close manage tabs (tab targets one, default the active tab); navigate opens a URL. A legacy target ("[3]" index, CSS selector, or visible text) still works. wait waits for text/selector/ms; screenshot returns a JPEG (a model that sees images gets it); zoom photographs region [x0, y0, x1, y1] of the screenshot up close (small text, icons, colours); drag holds the mouse from ref or x/y to to_ref or to_x/to_y (sliders, drag-and-drop); resize sets the page size (preset mobile, tablet or desktop, or width/height) to see a responsive design; extract reads the main text; evaluate runs JS; console/network show logs; dialog answers alert/confirm/prompt. Never bypass CAPTCHAs or anti-bot checks, and never type passwords the user did not give.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'focus', 'close', 'navigate', 'back', 'forward', 'reload', 'snapshot', 'find', 'click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'drag', 'wait', 'screenshot', 'zoom', 'resize', 'extract', 'links', 'console', 'network', 'evaluate', 'dialog'] }, region: { type: 'array', items: { type: 'number' } }, to_ref: { type: 'string' }, to_x: { type: 'number' }, to_y: { type: 'number' }, preset: { type: 'string', enum: ['mobile', 'tablet', 'desktop'] }, width: { type: 'number' }, height: { type: 'number' }, url: { type: 'string' }, tab: { type: 'string' }, ref: { type: 'string' }, target: { type: 'string' }, text: { type: 'string' }, value: { type: 'string' }, submit: { type: 'boolean' }, key: { type: 'string' }, direction: { type: 'string', enum: ['down', 'up', 'left', 'right'] }, amount: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, query: { type: 'string' }, selector: { type: 'string' }, ms: { type: 'number' }, timeout_ms: { type: 'number' }, full: { type: 'boolean' }, js: { type: 'string' }, accept: { type: 'boolean' }, checked: { type: 'boolean' }, label: { type: 'string' }, button: { type: 'string', enum: ['left', 'right', 'middle'] }, double: { type: 'boolean' }, maxChars: { type: 'number' } }, required: ['action'] } },
   todo_write: { description: 'Create or update the task list shown to the user. Send the full list each time.', parameters: { type: 'object', properties: { todos: { type: 'array', items: { type: 'object', properties: { content: { type: 'string' }, status: { type: 'string', enum: ['pending', 'in_progress', 'completed'] } }, required: ['content', 'status'] } } }, required: ['todos'] } },
   ask_user: { description: ASK_USER_DESCRIPTION, parameters: ASK_USER_PARAMS }, // public/turnend.js: details, previews, a recommendation, several picks, several questions
   [VIEW_IMAGE_TOOL]: { description: VIEW_IMAGE_DESCRIPTION, parameters: VIEW_IMAGE_PARAMS }, // public/lookback.js: a picture from earlier in the chat again
-  web_search: { description: 'Search the web (DuckDuckGo, then Wikipedia). Returns titles, links and snippets. Follow up with web_fetch or web_interact when you need full page interaction.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
+  web_search: { description: 'Search the web (DuckDuckGo, then Wikipedia; when those find nothing it searches Bing, DuckDuckGo or Brave in the built-in browser by itself). Returns titles, links and snippets. type "images" searches pictures instead (references: what something looks like, a design or UI style the user means): image and page addresses, plus a picture of the results for a model that can see. Follow up with web_fetch or web_interact when you need full page interaction.', parameters: { type: 'object', properties: { query: { type: 'string' }, type: { type: 'string', enum: ['web', 'images'] } }, required: ['query'] } },
   search_chats: { description: SEARCH_CHATS_DESCRIPTION, parameters: { type: 'object', properties: { query: { type: 'string', description: 'Key words of what the user is referring to, e.g. "Lua inventory script"' } }, required: ['query'] } },
   read_chat_notes: { description: READ_NOTES_DESCRIPTION, parameters: { type: 'object', properties: { chat: { type: 'string', description: 'A chat id from search_chats or from this tool\'s list: read that chat\'s notes in full.' }, query: { type: 'string', description: 'Without chat: words to find the right chats (the same project comes first).' } } } },
   remember: { description: REMEMBER_TOOL_DESCRIPTION, parameters: { type: 'object', properties: { text: { type: 'string', description: 'One short sentence' }, category: { type: 'string', enum: ['preference', 'fact', 'project', 'rule', 'note'] }, scope: { type: 'string', enum: ['global', 'project'], description: 'project: only for chats in this working folder. Default: global (project for category project)' } }, required: ['text'] } },
@@ -4612,7 +4614,7 @@ const TOOL_GUIDE = {
   apply_patch: '- apply_patch changes several files, or far-apart parts of one file, in one call; each hunk needs context lines copied exactly from the file.',
   multi_edit: '- multi_edit makes several old_string edits to one file in one call (all or nothing).',
   package_app: '- package_app writes update.bat and the installer scripts for an app you built; then run update.bat with run_command, as its result shows.',
-  web_interact: '- web_interact drives a real browser tab: snapshot to read the page and get element refs, then click/type/select/check/press by ref (each result returns a fresh snapshot). navigate opens URLs, tabs/open/focus/close manage tabs, wait/screenshot/extract/evaluate/console/network/dialog do the rest. Never bypass CAPTCHAs or type passwords the user did not give.',
+  web_interact: '- web_interact drives a real browser tab: snapshot to read the page and get element refs, then click/type/select/check/press by ref (each result returns a fresh snapshot). navigate opens URLs, tabs/open/focus/close manage tabs, wait/screenshot/zoom/drag/resize/extract/evaluate/console/network/dialog do the rest. Never bypass CAPTCHAs or type passwords the user did not give.',
   create_artifact: '- create_artifact shows an HTML page, a Mermaid diagram, a Markdown report, a chart (Chart.js JSON), a table (CSV or JSON rows) or slides (Markdown with --- between slides) in the Artifacts pane. placement "inline" puts a small widget (at most 450 px tall) right in the chat instead.',
   schedule_task: '- schedule_task sets up a prompt Comedy Harness runs on a schedule.',
   batch_tools: '- batch_tools runs several reads (list_dir, read_file, search_files, web_fetch) at once.',
@@ -5153,7 +5155,7 @@ ${CRAFT}`);
   if (s.mode === 'chat' || !agentTools) p.push(BUGFIX_RULE_CHAT);
   if (hasWebTool && !lean) p.push(LOOKUP_RULE); // the lean prompt has its own line
   if (!lean && weakFor(s, model)) p.push(brainRule()); // Big Brain's thinking aid for small models and low thinking levels
-  if (hasWebTool) p.push(`Web & Interactive Browser: you can search with web_search, fetch links/text with web_fetch, and interactively browse websites (navigate, click links/buttons, fill forms, go back, capture screenshots) using web_interact${tools.some((t) => t.function.name === 'web_interact') ? '' : ' (call it by name and it loads)'}. Never bypass CAPTCHAs or anti-bot checks — report to the user if a URL is gated. Cite sources as Markdown links.`);
+  if (hasWebTool) p.push(`Web & Interactive Browser: you can search with web_search, fetch links/text with web_fetch, and interactively browse websites (navigate, click links/buttons, fill forms, go back, capture screenshots) using web_interact${tools.some((t) => t.function.name === 'web_interact') ? '' : ' (call it by name and it loads)'}. When you need to SEE something rather than read about it (what a thing looks like, a design or UI style the user means, a reference picture), search pictures with web_search type images (you get a picture of the results when you can see), and look at a real site with web_interact screenshot, zoom on details, and resize to mobile or tablet for responsive designs. Never bypass CAPTCHAs or anti-bot checks — report to the user if a URL is gated. Cite sources as Markdown links.`);
   if (turnLinkPages(s)) {
     const canBrowse = tools.some((t) => t.function.name === 'web_interact');
     p.push(`The user's latest message contains link(s). Comedy Harness already opened them and attached what each page says, so you don't need to fetch them again. Answer from that content: explain what the site or page is, in plain words, and what it's for. If a link FAILED to open, say so plainly (for example: the site doesn't exist, the address is mistyped, or it's down) and still help with what you can tell from the address itself; never invent what a page you couldn't open says.${canBrowse ? ' If the user wants you to do something on the page (click, follow a link, fill a form, look further), use web_interact or web_fetch yourself without asking how.' : ''}`);
@@ -6896,7 +6898,7 @@ async function executeToolInner(s, tc, run, asst) {
     const ma = res.meta?.artifact;
     if (ma?.placement === 'inline') res.inlineArt = { title: ma.title, type: ma.type, content: ma.content, slug: ma.slug }; // shown in the chat (Step 29)
     if (res.meta?.skill) res = await useSkill(s, run, asst, res, false);
-    if (tc.name === 'web_interact' && a.action === 'screenshot' && res.meta?.browserState?.screenshot) res.shot = res.meta.browserState.screenshot;
+    if (tc.name === 'web_interact' && (a.action === 'screenshot' || a.action === 'zoom') && res.meta?.browserState?.screenshot) res.shot = res.meta.browserState.screenshot;
     if (res.meta?.image && /^data:image\//.test(res.meta.image)) res.shot = res.meta.image; // a picture a screenshot/e2e/MCP tool answered with
     if (res.shot) {
       const curModel = modelInfo(s.model) || activeModel();
@@ -7928,16 +7930,17 @@ document.addEventListener('keydown', (e) => { if (e.ctrlKey && !e.shiftKey && !e
 
 // ---- terminals (lib/terms.js on the server, public/term.js here)
 const terminalsOpen = new Map(); // id -> { el, term, title, kind, exited, ac }
-async function openTerminal(s) {
+// opts (the project panel's scripts): cwd, the folder; command, typed into the new shell; title, the tab's name.
+async function openTerminal(s, { cwd = '', command = '', title = '' } = {}) {
   const st = await api('/api/terms').catch(() => ({}));
   state.termStatus = st.status || {};
-  const r = await api('/api/terms', { method: 'POST', body: JSON.stringify({ workspace: s?.workspace || '', cols: 100, rows: 30 }) }).catch((e) => ({ error: e.message }));
+  const r = await api('/api/terms', { method: 'POST', body: JSON.stringify({ workspace: cwd || s?.workspace || '', cols: 100, rows: 30 }) }).catch((e) => ({ error: e.message }));
   if (r.error) { toast(r.error, true); return; }
   const el = document.createElement('div');
   const send = (data) => api('/api/terms/input', { method: 'POST', body: JSON.stringify({ id: r.id, data }) }).catch(() => {});
   let resizeTimer = 0;
   const term = new Term(el, { onInput: send, onResize: (cols, rows) => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => api('/api/terms/resize', { method: 'POST', body: JSON.stringify({ id: r.id, cols, rows }) }).catch(() => {}), 150); } });
-  const tm = { el, term, title: `${r.shell} · ${r.cwd.split(/[\\/]/).pop() || r.cwd}`, kind: r.kind, exited: false, ac: new AbortController() };
+  const tm = { el, term, title: title ? `${title} · ${r.cwd.split(/[\\/]/).pop() || r.cwd}` : `${r.shell} · ${r.cwd.split(/[\\/]/).pop() || r.cwd}`, kind: r.kind, exited: false, ac: new AbortController() };
   terminalsOpen.set(r.id, tm);
   $('#main').classList.add('has-term');
   // The output, as long as the terminal lives.
@@ -7962,6 +7965,7 @@ async function openTerminal(s) {
   $('#side-panel')?.classList.remove('hidden');
   await renderAuxPane();
   setTimeout(() => term.focus(), 80); // after the message box is done with the command
+  if (command) setTimeout(() => send(`${command.replace(/\r?\n/g, '\r')}\r`), 600); // once the shell is ready for it
 }
 function closeTerminal(id) { const tm = terminalsOpen.get(id); if (!tm) return; tm.ac.abort(); tm.term.dispose(); tm.el.remove(); terminalsOpen.delete(id); $('#main').classList.toggle('has-term', terminalsOpen.size > 0); }
 
@@ -10780,10 +10784,12 @@ function popMenu(anchor, items, onPick, { cls = '' } = {}) {
   const el = document.createElement('div');
   el.className = `menu pop${cls ? ` ${cls}` : ''}`; el.id = 'pop'; el.dataset.for = anchor.id;
   el.innerHTML = items.map((it, i) => (it.sep ? '<div class="m-sep"></div>'
-    : `<div class="m-item" data-i="${i}">${it.icon ? `<span class="mi-ico">${it.icon}</span>` : ''}<div class="mi-text">${it.badge ? `<span class="mi-title"><b>${esc(it.label)}</b><span class="pp-rec">${esc(it.badge)}</span></span>` : `<b${it.nt ? ' class="notranslate"' : ''}>${esc(it.label)}</b>`}${it.desc ? `<small${it.nt ? ' class="notranslate"' : ''}>${esc(it.desc)}</small>` : ''}</div>${it.sel ? '<span class="mi-check">✓</span>' : ''}</div>`)).join(''); // nt: a name or a command, never translated
+    : it.head ? `<div class="m-head">${esc(it.head)}</div>` // a group's name (the project panel's Run on, Workspace…)
+    : `<div class="m-item${it.disabled ? ' dis' : ''}" data-i="${i}">${it.icon ? `<span class="mi-ico">${it.icon}</span>` : ''}<div class="mi-text">${it.badge ? `<span class="mi-title"><b>${esc(it.label)}</b><span class="pp-rec">${esc(it.badge)}</span></span>` : `<b${it.nt ? ' class="notranslate"' : ''}>${esc(it.label)}</b>`}${it.desc ? `<small${it.nt ? ' class="notranslate"' : ''}>${esc(it.desc)}</small>` : ''}</div>${it.side ? `<button type="button" class="mi-side" data-side title="${esc(it.side.title || '')}" aria-label="${esc(it.side.title || '')}">${it.side.icon}</button>` : ''}${it.sel ? '<span class="mi-check">✓</span>' : ''}</div>`)).join(''); // nt: a name or a command, never translated
   document.body.append(el);
   placePop(el, anchor, 'down', 'left');
-  el.onclick = (e) => { const it = e.target.closest('[data-i]'); if (it) { closePop(); onPick(items[+it.dataset.i]); } };
+  // (side: the small button on the right of an item, like a script's Edit)
+  el.onclick = (e) => { const it = e.target.closest('[data-i]'); if (it && !it.classList.contains('dis')) { const side = !!e.target.closest('[data-side]'); closePop(); onPick(items[+it.dataset.i], side ? 'side' : ''); } };
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(); });
 window.addEventListener('resize', closePop);
@@ -11039,19 +11045,73 @@ function openCheckoutMenu(anchor) {
   ];
   popMenu(anchor, items, async (it) => {
     if (it.env) { openEnvironments(s); return; }
-    if (it.key === 'local') { s.checkoutMode = 'local'; touch(s, false, true); renderHeader(); return; }
-    const branchName = await promptDialog(`Branch name for ${it.label}`, `comedy-${Date.now().toString(36).slice(-4)}`);
-    if (!branchName) return;
-    try {
-      const r = await api('/api/workspace/checkout', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, mode: it.key, branchName }) });
-      s.checkoutMode = r.mode;
-      if (r.workspace) { s.workspace = r.workspace; delete s.noFolder; }
-      touch(s, false, true); renderHeader(); renderSidebar();
-      toast(`Switched to ${it.label}${r.branch ? ` (${r.branch})` : ''}`);
-      // A new worktree starts from the last commit: uncommitted changes in the folder stay behind.
-      if (r.dirty && it.key === 'worktree') setTimeout(() => toast(T('The new copy starts from the last commit: {0} uncommitted changes in the folder are not in it.', r.dirty)), 1800);
-    } catch (e) { toast(e.message, true); }
+    try { await applyCheckout(s, it.key); } catch (e) { toast(e.message, true); }
   });
+}
+// Local Checkout, Git Worktree or New Git Branch for a chat (the checkout menu, and the project panel's Workspace).
+// A new worktree then runs the project scripts marked "Run it in every new worktree", each in a terminal there.
+const CHECKOUT_LABEL = { local: 'Local Checkout', worktree: 'Git Worktree (Isolated)', branch: 'New Git Branch' };
+async function applyCheckout(s, key) {
+  const label = CHECKOUT_LABEL[key] || key;
+  if (key === 'local') { s.checkoutMode = 'local'; touch(s, false, true); renderHeader(); return; }
+  const branchName = await promptDialog(`Branch name for ${label}`, `comedy-${Date.now().toString(36).slice(-4)}`);
+  if (!branchName) return;
+  const before = s.workspace;
+  const r = await api('/api/workspace/checkout', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, mode: key, branchName }) });
+  s.checkoutMode = r.mode;
+  if (r.workspace) { s.workspace = r.workspace; delete s.noFolder; }
+  touch(s, false, true); renderHeader(); renderSidebar();
+  toast(`Switched to ${label}${r.branch ? ` (${r.branch})` : ''}`);
+  // A new worktree starts from the last commit: uncommitted changes in the folder stay behind.
+  if (r.dirty && key === 'worktree') setTimeout(() => toast(T('The new copy starts from the last commit: {0} uncommitted changes in the folder are not in it.', r.dirty)), 1800);
+  if (key === 'worktree' && r.workspace && normWs(r.workspace) !== normWs(before)) {
+    const setup = await worktreeScripts(api, r.workspace).catch(() => []);
+    for (const sc of setup.slice(0, 4)) await openTerminal(s, { cwd: r.workspace, command: sc.command, title: sc.name });
+  }
+}
+// The project panel's context (public/projectpanel.js): what it reads and the app's own actions it uses.
+function projectCtx(s) {
+  return {
+    s, api, esc, T, ic, toast, popMenu, openModal, closeModal, confirmDialog, putSettings, unifiedHtml, sideBySideHtml,
+    settings: () => state.settings || {},
+    host: () => state.info?.host || '',
+    redraw: (force = false) => { if (state.auxTab === 'todo' && state.current?.id === s.id) renderProjectPanel(projectCtx(s), { force }); },
+    prLinks: (repo) => chatPrNumbers(s, repo),
+    openBranches: (st) => openBranches(gitCtx(s), st),
+    openPr: (n) => openGitHubModal(gitCtx(s), 'prs', n),
+    openNewPr: () => openNewPr(gitCtx(s)),
+    openEnvironments: () => openEnvironments(s),
+    applyEnvironment: (env) => applyEnvironmentToChat(s, env),
+    useThisPc: () => useThisPc(s),
+    checkout: (key) => applyCheckout(s, key),
+    runInTerminal: (o) => openTerminal(s, o),
+    openFilesTab: () => { state.auxTab = 'files'; $('#side-panel')?.classList.remove('hidden'); renderAuxPane(); },
+  };
+}
+// The pull requests a chat linked to or opened: their GitHub addresses in its messages and tool results, for this
+// repository ("owner/repo"), the newest first.
+function chatPrNumbers(s, repo) {
+  const re = new RegExp(`github\\.com/${String(repo).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/pull/(\\d+)`, 'gi');
+  const seen = new Set(); const out = [];
+  for (const m of [...(s?.messages || [])].slice(-400).reverse()) {
+    const text = typeof m.content === 'string' ? m.content : '';
+    const found = [...text.matchAll(re)].map((x) => Number(x[1])).reverse();
+    for (const n of found) if (n > 0 && !seen.has(n)) { seen.add(n); out.push(n); }
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+// "This PC" in the project panel's Run on: the chat leaves its saved environment and works on this computer again,
+// in the project's folder (or the default folder when the environment's was on another machine).
+async function useThisPc(s) {
+  if (!s) return;
+  if (isRunning(s.id)) throw new Error(T('Wait for the current run to finish.'));
+  if (!s.environmentId && !/^(ssh|wsl):/i.test(String(s.workspace || ''))) return;
+  delete s.environmentId; delete s.environmentName; delete s.environmentWs;
+  if (/^(ssh|wsl):/i.test(String(s.workspace || ''))) s.workspace = state.settings?.defaultWorkspace || state.info?.home || '';
+  s.checkoutMode = 'local';
+  touch(s, false, true);
+  renderHeader(); renderSidebar(); renderAuxPane(); schedulePrPill(true);
 }
 
 async function launchIde(folder, target = 'auto') {
@@ -12948,16 +13008,18 @@ function bindEvents() {
   });
   $('#toggle-panel').onclick = () => {
     $('#side-panel').classList.toggle('hidden');
+    state.auxPinned = !$('#side-panel').classList.contains('hidden');
     $('#toggle-panel').classList.toggle('on', !$('#side-panel').classList.contains('hidden'));
     if (!$('#side-panel').classList.contains('hidden')) renderAuxPane();
   };
   $('#close-panel').onclick = () => {
+    state.auxPinned = false;
     $('#side-panel').classList.add('hidden');
     $('#toggle-panel').classList.remove('on');
   };
   $('#aux-tabs').onclick = async (e) => {
     const b = e.target.closest('[data-aux]'); if (!b) return;
-    state.auxTab = b.dataset.aux;
+    state.auxTab = b.dataset.aux; state.auxPinned = true;
     $('#side-panel').classList.remove('hidden');
     if (state.auxTab === 'tasks') state.tasks = (await api('/api/tasks').catch(() => ({ tasks: [] }))).tasks || [];
     if (state.auxTab === 'files') state.gitStatus = state.current?.noFolder ? null : await api(`/api/git-status?workspace=${encodeURIComponent(state.current?.workspace || '')}`).catch(() => null);
