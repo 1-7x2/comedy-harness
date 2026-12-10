@@ -1,0 +1,77 @@
+name: Bug report
+description: Something in Comedy Harness doesn't work the way it should
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened
+      description: What went wrong, and what you expected instead.
+      placeholder: When I press Stop while a command runs, the command keeps going…
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps that shows it. A prompt, a small project or a page helps a lot.
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where
+      multiple: true
+      options:
+        - Desktop app
+        - Browser version
+        - Terminal CLI
+        - IDE (over ACP)
+        - Phone approvals
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      multiple: true
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - WSL
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: The release you installed, or the commit you run from source (`git rev-parse --short HEAD`).
+      placeholder: v1.0.0, or 5a41eb2
+    validations:
+      required: false
+
+  - type: input
+    id: model
+    attributes:
+      label: Model and provider
+      description: If it's about what the AI did, which model was it?
+      placeholder: gemma4:e4b on Ollama, or Claude on Anthropic
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots and logs
+      description: A screenshot or recording, and any error text. Remove API keys and anything private first.
+    validations:
+      required: false
