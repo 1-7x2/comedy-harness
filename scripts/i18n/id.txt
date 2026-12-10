@@ -3300,3 +3300,4 @@
 3373	Setujui dari ponselmu sedang nonaktif.
 3374	Tidak ada port kosong untuk halaman ponsel.
 3375	Setujui dari ponsel di Wi-Fi yang sama
+3376	Tanpa proyek: obrolan ini bekerja di folder bersama Comedy Harness ({0}). Perintah dan file masuk ke sana, dan aplikasi mendapat foldernya sendiri di Projects. Pilih folder untuk mengerjakan proyek.

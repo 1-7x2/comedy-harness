@@ -3302,3 +3302,4 @@
 3373	Aprovar pelo seu celular está desativado.
 3374	Não há porta livre para a página do celular.
 3375	Aprovar pelo celular na mesma Wi-Fi
+3376	Sem projeto: este chat trabalha na pasta compartilhada do Comedy Harness ({0}). Comandos e arquivos vão para lá, e um app ganha sua própria pasta em Projects. Escolha uma pasta para trabalhar em um projeto.

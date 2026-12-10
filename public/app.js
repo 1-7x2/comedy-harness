@@ -1211,6 +1211,13 @@ const projectForWs = (ws) => (state.projects || []).find((p) => normWs(p.path) =
 // Projects work like folders: a chat is listed in the project with its working folder, unless it was moved out
 // to Conversations (noProject), and never in two places.
 const chatProject = (s) => (s && !s.noProject ? projectForWs(s.workspace) : null);
+// No project (2026-12-10): the chat works in the shared Comedy Harness folder (Documents\Comedy Harness, the same
+// place on macOS and Linux: lib/workfolders.js outputRoot), so commands and files work there. It still shows as No
+// project, an app it builds still gets its own folder in Projects, and it has no project notes in the vault. (From
+// 2026-11-20 it meant no folder at all, s.noFolder: such a chat moves to the shared folder when it is opened.)
+const noProjectDir = () => state.info?.noProjectDir || '';
+const isNoProjectWs = (ws) => !!ws && !!noProjectDir() && normWs(ws) === normWs(noProjectDir());
+const isNoProject = (s) => !!s?.noFolder || (!!s?.noProject && isNoProjectWs(s.workspace));
 const chatOf = (id) => state.loaded.get(id) || state.sessions.find((x) => x.id === id);
 
 function pushNavHistory(id) {
@@ -1808,18 +1815,18 @@ function newChat(over = {}) {
   // folder it was started for: a project's own + or its right-click menu, or a default folder set in Settings. It
   // no longer takes the folder of the chat you were in: that is how the home folder came back as "Home".
   // It also starts on its own: the model used last, Agent mode and the project's permission, with an empty box.
-  let ws = opts.noFolder ? '' : opts.workspace || startFolder();
+  let ws = opts.noFolder ? noProjectDir() : opts.workspace || startFolder() || noProjectDir(); // No project: the shared Comedy Harness folder
   // What you had typed in a chat you never sent, in this folder (or, as the app opens, in any folder) comes back:
   // the same chat, with its folder, model and mode (drafts on disk, lib/drafts.js).
-  const { anyDraft, ...rest } = opts;
+  const { anyDraft, noFolder: _noFolder, ...rest } = opts; // (noFolder: chosen below, only when there is no shared folder to work in)
   stashDraft();
   const orphan = rest.id ? null : orphanDraft(anyDraft ? undefined : ws, !ws);
   const was = orphan?.d.chat;
-  if (orphan && anyDraft) ws = was.noFolder ? '' : was.workspace || '';
+  if (orphan && anyDraft) ws = was.noFolder ? noProjectDir() : was.workspace || '';
   const s = makeSession({
     ...rest,
     ...(orphan ? { id: orphan.id, ...(was.model?.name && modelInfo(was.model) ? { model: { provider: was.model.provider, name: was.model.name } } : {}), ...(was.mode ? { mode: was.mode } : {}) } : {}),
-    ...(ws ? { workspace: ws } : { noFolder: true, noProject: true, workspace: '' }),
+    ...(ws ? { workspace: ws, ...(isNoProjectWs(ws) ? { noProject: true } : {}) } : { noFolder: true, noProject: true, workspace: '' }),
   });
   state.loaded.set(s.id, s);
   state.current = s;
@@ -1846,8 +1853,9 @@ function prepareChat(s) {
   }
   for (const k of ['todos', 'artifacts', 'fileChanges', 'subagentLogs', 'allowedTools']) if (!Array.isArray(s[k])) s[k] = [];
   s.mode ||= 'agent'; s.checkoutMode ||= 'local';
-  // A chat that picked No project before it meant "no folder" worked in Documents\Comedy Harness: now it has none.
-  if (s.noProject && !s.noFolder && state.info.noProjectDir && normWs(s.workspace) === normWs(state.info.noProjectDir)) { s.noFolder = true; s.workspace = ''; }
+  // No project works in the shared Comedy Harness folder again (2026-12-10): a chat from when it meant no folder at
+  // all moves there.
+  if (s.noFolder && noProjectDir()) { delete s.noFolder; s.noProject = true; s.workspace = noProjectDir(); }
   settleStale(s);
   return s;
 }
@@ -2012,7 +2020,8 @@ function orphanDraft(ws, noFolder) {
   let best = null;
   for (const [id, d] of state.drafts) {
     if (!d.chat || draftEmpty(d) || state.sessions.some((x) => x.id === id) || state.loaded.get(id)?.messages?.length) continue;
-    if (ws !== undefined && (!!d.chat.noFolder !== !!noFolder || (!noFolder && key(d.chat.workspace) !== key(ws)))) continue;
+    const dNone = !!d.chat.noFolder && !noProjectDir(); const dWs = d.chat.noFolder ? noProjectDir() : d.chat.workspace; // (an old no-folder draft belongs to the shared folder now)
+    if (ws !== undefined && (dNone !== !!noFolder || (!noFolder && key(dWs) !== key(ws)))) continue;
     if (!best || (d.at || 0) > (best.d.at || 0)) best = { id, d };
   }
   return best;
@@ -2371,11 +2380,11 @@ function renderSidebar() {
   let h = '';
   if (byFolder) {
     const groups = new Map();
-    for (const s of items) { const k = s.noFolder ? '' : s.workspace || state.info.home; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
+    for (const s of items) { const k = isNoProject(s) ? '' : s.workspace || state.info.home; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
     for (const [ws, g] of groups) {
       g.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updated - a.updated);
       h += ws ? `<div class="group-label" title="${esc(ws)}">${ic('folder')} <span class="notranslate">${esc(wsName(ws) === 'Home' ? T('Home') : wsName(ws))}</span></div>${g.map((s) => sessionItem(s)).join('')}`
-        : `<div class="group-label" title="No working folder">${ic('folder-off')} No project</div>${g.map((s) => sessionItem(s)).join('')}`; // no folder: not "Home"
+        : `<div class="group-label" title="${esc(noProjectDir())}">${ic('folder-off')} ${esc(T('No project'))}</div>${g.map((s) => sessionItem(s)).join('')}`; // no folder: not "Home"
     }
   } else {
     const day = 86400000;
@@ -2497,8 +2506,8 @@ function renderHeader() {
   $('#mode-label').classList.toggle('notranslate', !!cmode);
   $('#mode-btn').dataset.mode = cmode ? 'custom' : mode;
   renderRatioChip();
-  const noFolder = !!s?.noFolder; // No project: no working folder at all
-  const ws = noFolder ? '' : s?.workspace || state.info.home;
+  const noFolder = isNoProject(s); // No project: the shared Comedy Harness folder
+  const ws = s?.noFolder ? '' : s?.workspace || state.info.home;
   const proj = s?.noProject || noFolder ? null : projectForWs(ws);
   const summary = state.sessions.find((x) => x.id === s?.id);
   const missing = !noFolder && summary && summary.workspaceExists === false;
@@ -2507,7 +2516,7 @@ function renderHeader() {
   $('#workspace-label').textContent = missing ? T('{0} (missing)', wsTitle) : wsTitle;
   chip.querySelector('use')?.setAttribute('href', noFolder ? '#i-folder-off' : '#i-folder');
   chip.classList.toggle('warn', !!missing);
-  chip.title = noFolder ? 'No project: this chat has no working folder, so the agent has no project files to read, change or run. Pick a folder to work on one.'
+  chip.title = noFolder ? T('No project: this chat works in the shared Comedy Harness folder ({0}). Commands and files go there, and an app gets its own folder in Projects. Pick a folder to work on a project.', noProjectDir() || ws)
     : missing ? `This folder doesn’t exist on this device: ${ws}. Click to choose another.` : `Working folder: ${ws}`;
   chip.style.display = mode === 'chat' ? 'none' : '';
   const coBtn = $('#checkout-btn');
@@ -3165,7 +3174,7 @@ function startersHtml() {
     ['Inspect link / site', 'Use web_interact to open a webpage, extract its main content and links, and summarize it.'],
     ['Reverse engineer (REA)', 'Use REA (Reverse Engineer Anything) on an app or file: ask me which one, then explain what it is built with and how it works.'],
     ['Switch to /goal', '/goal Look through this project for bugs or improvements and fix them cleanly.'],
-  ].filter(([t]) => !(state.current?.noFolder && ['Tour this project', 'Switch to /goal'].includes(t))); // No project: nothing to tour or fix
+  ].filter(([t]) => !(isNoProject(state.current) && ['Tour this project', 'Switch to /goal'].includes(t))); // No project: nothing to tour or fix
   return starters.map(([t, p]) => `<button class="starter" data-prompt="${esc(p)}">${esc(t)}</button>`).join('');
 }
 // A !command the user ran (runShellEscape): the command, its exit code and its output, open while short.
@@ -5072,9 +5081,10 @@ const scratchOf = (s) => (s && state.info?.scratchRoot ? scratchDirOf(state.info
 // A helper shares its chat's scratchpad, so it reads the notes but never keeps them (it would write over the lead's).
 const notesHere = (s, tools) => !!scratchOf(s) && !s.subagent && !['chat', 'plan'].includes(s.mode) && tools.some((t) => ['write_file', 'edit_file'].includes(t.function.name));
 // No project: where finished files go (the Comedy Harness folder's Images, Documents… folders).
-const outputNote = (s) => (s.noFolder && state.info?.outputDir ? ` ${outputLine(state.info.outputDir)}` : '');
+const outputNote = (s) => (isNoProject(s) && state.info?.outputDir ? ` ${outputLine(state.info.outputDir)}` : '');
 function folderLine(s, proj) {
   if (s.noFolder) return 'No working folder: this chat is in No project, so there are no project files. Answer, search the web and use the tools that need no folder. A file the user names by its full path (C:\\...) can be read or written (the user is asked first). Commands and building apps need a folder: if the task needs one, tell the user to pick a folder in the folder menu instead of trying. Opening apps, files and websites (open_application) and using the computer (computer) need no folder: do those.';
+  if (isNoProject(s)) return `Working folder: ${s.workspace}, the shared Comedy Harness folder (this chat is in No project, so it is not a project). Run commands here. A finished file goes in the folder for its kind (Images, Documents, Sounds, Videos, 3D, Spritesheets), a temporary script in your scratchpad, and an app in its own folder in Projects. Never delete, move or tidy what is already in this folder.`;
   if (s.newProject && normWs(s.newProject.path) === normWs(s.workspace)) return `Working folder: ${s.workspace} (a new folder Comedy Harness made for this project, named "${s.newProject.name}"). When the project is done, tell the user its full path.`;
   return `Working folder: ${s.workspace}${proj ? ` (Project: ${proj.name})` : ''}.`;
 }
@@ -5685,7 +5695,7 @@ function buildMessages(s, model, sys) {
   if (pin && out.at(-1)?.role === 'tool') out[out.length - 1] = { ...out.at(-1), content: `${out.at(-1).content}\n\n${pin}` };
   // Other models running in this project right now (public/forks.js othersNote), last, so the prompt before it stays
   // the same for the provider's cache.
-  const others = !s.subagent && !s.noFolder ? othersNote(othersRunning.get(s.id)) : '';
+  const others = !s.subagent && !isNoProject(s) ? othersNote(othersRunning.get(s.id)) : '';
   if (others) out[out.length - 1] = withNote(out.at(-1), others);
   return out;
 }
@@ -8624,7 +8634,7 @@ async function openBtw(s, question) {
 // The server keeps the answer: permanently, until the app closes, or Restricted (no writes, no commands).
 const trustAsked = new Set();
 async function trustGate(s) {
-  if (s.subagent || s.noFolder || !s.workspace || /^(ssh|wsl):\/\//i.test(s.workspace)) return;
+  if (s.subagent || isNoProject(s) || !s.workspace || /^(ssh|wsl):\/\//i.test(s.workspace)) return; // (the shared Comedy Harness folder is the app's own)
   const k = wsKey(s.workspace);
   if (trustAsked.has(k)) return;
   const st = await api(`/api/trust?workspace=${encodeURIComponent(s.workspace)}`).catch(() => null);
@@ -11238,7 +11248,7 @@ function openWorkspaceMenu(anchor) {
     ...recent.map((w) => ({ ws: w, label: wsName(w), desc: w, icon: ic('folder') })),
     // Last in the list: No project. Really none: no folder, no path. The chat moves to Conversations and the agent has
     // no project files to read or change (the server refuses relative paths and commands for it: noFolderProblem).
-    { none: true, label: 'No project', sel: !!s.noFolder, icon: ic('folder-off') },
+    { none: true, label: 'No project', sel: isNoProject(s), icon: ic('folder-off') }, // (the shared Comedy Harness folder)
     { sep: true },
     { browse: true, label: 'Choose folder…', icon: ic('plus') },
     { ssh: true, label: 'SSH folder…', icon: ic('globe') },
@@ -11254,12 +11264,13 @@ function openWorkspaceMenu(anchor) {
     if (it.ssh) { openSshFolder(s); return; }
     if (it.browse) { chooseFolder(s); return; }
     if (it.none) {
-      s.workspace = ''; s.noFolder = true; s.noProject = true; state.activeProjectId = null;
+      if (noProjectDir()) { s.workspace = noProjectDir(); delete s.noFolder; } else { s.workspace = ''; s.noFolder = true; }
+      s.noProject = true; state.activeProjectId = null;
       touch(s, false, true); renderHeader(); renderSidebar();
       if (!s.messages.length) $('#starters').innerHTML = startersHtml(); // no project to tour
       return;
     }
-    const wasNone = !!s.noFolder;
+    const wasNone = isNoProject(s);
     s.workspace = it.ws; delete s.noFolder;
     const proj = projectForWs(it.ws);
     if (proj) { delete s.noProject; state.activeProjectId = proj.id; state.expandedProjects.add(proj.id); } // picking a project puts the chat in it
@@ -12240,7 +12251,7 @@ function turnReportFacts(s) {
 // named with the name the user gave, or the one the model thinks fits (public/projects.js). Before the model starts,
 // so every model, small local ones too, works in a real folder; the job ends with the project's path (a link).
 async function autoProjectFolder(s, model, run) {
-  if (!s.noFolder || s.subagent || s.automation || !['agent', 'goal', 'boost'].includes(s.mode)) return;
+  if (!isNoProject(s) || s.subagent || s.automation || !['agent', 'goal', 'boost'].includes(s.mode)) return;
   const at = s.messages.map((m) => m.role).lastIndexOf('user');
   if (at < 0 || s.messages.slice(at + 1).some((m) => m.role === 'assistant')) return;
   const text = stripToneTags(userWords(s.messages[at])).replace(/\s+/g, ' ').trim();
@@ -12280,12 +12291,12 @@ const vaultBriefs = new Map(); // chat id -> this turn's brief (not saved with t
 const vaultOn = () => !!(state.settings.obsidianVault || (state.projects || []).some((p) => p.vault));
 const projectHint = (s) => { const users = s.messages.filter((m) => m.role === 'user'); return [...new Set([users[0], users.at(-1)].filter(Boolean))].map((m) => stripToneTags(userWords(m))).join('\n').slice(0, 2000); };
 const projectNames = (s) => [projectForWs(s.workspace)?.name, s.newProject?.name].filter(Boolean);
-const knownProject = (s) => (s.vaultProject && s.vaultProject.ws === (s.noFolder ? '' : normWs(s.workspace)) ? s.vaultProject.rel : '');
+const knownProject = (s) => (s.vaultProject && s.vaultProject.ws === (isNoProject(s) ? '' : normWs(s.workspace)) ? s.vaultProject.rel : '');
 async function loadProjectBrief(s, model) {
   vaultBriefs.delete(s.id);
   if (s.subagent || !vaultOn() || !lastUserMsg(s)) return;
   try {
-    const ws = s.noFolder ? '' : s.workspace || '';
+    const ws = isNoProject(s) ? '' : s.workspace || ''; // (No project: the message says which project, if any)
     const r = await api('/api/obsidian/project', { method: 'POST', body: JSON.stringify({ workspace: ws, hint: projectHint(s), names: projectNames(s), known: knownProject(s), lean: model?.provider === 'ollama' }) });
     if (r.brief) vaultBriefs.set(s.id, r.brief);
     if (r.project) s.vaultProject = { rel: r.project.rel, ws: ws ? normWs(ws) : '' };
@@ -12294,7 +12305,7 @@ async function loadProjectBrief(s, model) {
 // The files this turn looked at (for a job that only read and answered).
 const turnReads = (s) => [...new Set(turnCalls(s).filter((c) => ['read_file', 'list_dir'].includes(c.name) && c.ok !== false).map((c) => String(c.args.path || '').trim()).filter((p) => p && p !== '.'))].slice(0, 12);
 async function autoProjectLog(s, model, run) {
-  if (s.subagent || s.noFolder || !s.workspace || !vaultOn()) return;
+  if (s.subagent || isNoProject(s) || !s.workspace || !vaultOn()) return;
   const at = s.messages.map((m) => m.role).lastIndexOf('user');
   if (at < 0) return;
   const facts = plainFacts(turnReportFacts(s)); const reads = turnReads(s);
@@ -12497,7 +12508,7 @@ function buildRequest(s) {
 }
 // ---- "built" without building: small models answer "build me an app" with the code in the chat, or even say they
 // created the files and the installer, without writing anything. That gets one more pass with the folder's real contents.
-const buildCheckWanted = (s, model, tools, reply) => ['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.automation && !s.noFolder && hasCap(model, 'tools')
+const buildCheckWanted = (s, model, tools, reply) => ['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.automation && !isNoProject(s) && hasCap(model, 'tools')
   && tools.some((t) => t.function.name === 'write_file') && appRequest(s) && !changedThisTurn(s).length
   && (CODE_IN_CHAT_RE.test(reply.content || '') || CLAIMS_BUILT_RE.test(reply.content || ''));
 async function buildCheck(s, run) {
@@ -12702,7 +12713,7 @@ async function runSubagent(s, tc, run, asst) {
   const isolate = !tc.args?.review && (tc.args?.isolation === 'worktree' || def?.isolation === 'worktree');
   let wt = null;
   if (isolate) {
-    if (s.noFolder || !s.workspace) return { ok: false, output: 'Error: this chat has no working folder, so a helper cannot get its own copy of one. Leave isolation out.' };
+    if (isNoProject(s) || !s.workspace) return { ok: false, output: 'Error: this chat is in No project (the shared Comedy Harness folder, not a project), so a helper cannot get its own copy of one. Leave isolation out.' };
     wt = await api('/api/worktree/helper', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, label: def?.name || tc.args?.role || 'helper', sparsePaths: def?.sparsePaths || [], symlinkDirectories: def?.symlinkDirectories || [] }) }).catch((e) => ({ ok: false, error: e.message }));
     if (!wt.ok) return { ok: false, output: `Error: ${wt.error}` };
     tc.isolated = true; // its changes go to a branch: the reviewer and the checks before done do not look for them here

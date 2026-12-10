@@ -3316,3 +3316,4 @@
 3373	Approve from your phone is off.
 3374	No free port for the phone page.
 3375	Approve from your phone on the same Wi-Fi
+3376	No project: this chat works in the shared Comedy Harness folder ({0}). Commands and files go there, and an app gets its own folder in Projects. Pick a folder to work on a project.
