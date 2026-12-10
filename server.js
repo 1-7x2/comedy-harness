@@ -51,6 +51,7 @@ import { toPowerShell, commandAdvice, suggestPaths, pcTools, onPath } from './li
 import { unifiedDiff } from './lib/diff.js';
 import { findBrowser, screenshotUrl } from './lib/shot.js';
 import { createCdpBrowser } from './lib/cdpbrowser.js';
+import { browserSearch, formatWebResults, formatImageResults } from './lib/browsersearch.js';
 import { ollamaLimits as readOllamaLimits, windowWhy } from './lib/ollamactx.js';
 import { LAYOUT_GUIDE } from './lib/office/pptx.js';
 import { DOC_GUIDE } from './lib/office/docx.js';
@@ -70,6 +71,7 @@ import { BUILTIN_CODE_TOOLS, buildCatalog, resolveServerTool, searchCatalog, ser
 import { createTerms, stopPtyHost } from './lib/terms.js';
 import { chartPage, tablePage, slidesPage, documentPage, withRuntime, inlineWidget } from './lib/artifactkit.js';
 import * as gitx from './lib/git.js';
+import { hostLabel, projectRoot, projectKey, normalizeScripts, fileScripts, branchChanges, branchFileDiff, aheadOf, filesDiff } from './lib/projectpanel.js';
 import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
 import { localVersion, checkForUpdate, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, UPDATE_COMMAND } from './lib/selfupdate.js';
 import { createNetWatch } from './lib/netcheck.js';
@@ -207,6 +209,9 @@ const DEFAULT_SETTINGS = {
   providerUrls: {},              // provider id -> base URL override
   extraModels: {},               // provider id -> [model ids typed in by hand]
   searchKeys: {},                // optional web search API keys: { tavily, brave, exa, kagi, perplexity } (never exported)
+  openInEditor: '',              // the project panel's Open in: the editor picked last (lib/projectpanel.js)
+  projectPanelHidden: [],        // the project panel's rows turned off (Choose what to show)
+  projectScripts: {},            // project folder (lower case on Windows/macOS) -> [{ id, name, command, icon, onWorktree }]
   searxngUrl: '',                // a SearXNG instance the user runs (base URL, JSON format); used first when set
   webSearch: true,               // the AI may search the web (tool, or automatic search for models without tools)
   ollamaUrl: 'http://127.0.0.1:11434',
@@ -2440,6 +2445,51 @@ function showFetched(sessionId, finalUrl, status, parsed, raw = '') {
   return { ...browserView(st, 'node'), screenshot: null, loading: typeof global.electronBrowserInteract === 'function' ? !page.captchaBlocked : !!st.shooting };
 }
 
+// web_search in the built-in browser (lib/browsersearch.js): the backup when its own sources found nothing, and
+// picture search. One tab per chat is kept for searches, so the page the chat was on stays as it was.
+const searchTabs = new Map(); // chat id -> its search tab
+async function browserSearchFor(query, ctx, { images = false } = {}) {
+  const eng = global.electronBrowser;
+  if (!eng?.available?.()) return { error: 'there is no Edge or Chrome on this computer for it (the desktop app has its own browser)', tried: [], results: [], images: [] };
+  global.electronBrowserBlocked = blockedAddress;
+  const sid = ctx?.sessionId || 'default';
+  const opts = { by: 'ai', signal: ctx?.signal };
+  let tab = searchTabs.get(sid) || '';
+  if (tab && !eng.state(sid).tabs.some((t) => t.id === tab)) tab = '';
+  if (tab) await eng.op(sid, 'focus', { tab }, opts).catch(() => { tab = ''; });
+  const op = async (name, args = {}) => {
+    if (name === 'navigate' && !tab) { const r = await eng.op(sid, 'open', { url: args.url }, opts); tab = r.tab; searchTabs.set(sid, tab); return r; }
+    return eng.op(sid, name, { ...args, tab }, opts);
+  };
+  const r = await browserSearch(op, query, { images, ...(images ? {} : { keep: (list) => keepRelevant(list, query, 0) }) });
+  const st = getBrowserState(sid);
+  const legacy = await eng.legacyState(sid);
+  Object.assign(st, legacy, { engine: 'electron', updatedAt: Date.now() });
+  if (r.screenshot) st.screenshot = r.screenshot;
+  return { ...r, state: { ...browserView(st, 'electron'), chatId: sid, tab, tabs: legacy.tabs, loading: legacy.loading } };
+}
+// web_fetch's backup: the page's text as the built-in browser shows it, after its scripts ran (showFetched is
+// loading it in the chat's tab already). null on a robot check, which is never worked around.
+const ROBOT_PAGE = /unusual traffic|are you a robot|not a robot|verify you are human|confirm you are human|captcha|checking your browser|just a moment\.\.\./i;
+async function renderedPageText(sessionId, url, signal) {
+  const sid = sessionId || 'default';
+  const eng = global.electronBrowser;
+  const st = getBrowserState(sid);
+  if (st.navJob) await st.navJob.catch(() => {});
+  const opts = { by: 'ai', signal };
+  const cur = eng.state(sid);
+  const tab = cur.tabs.find((t) => t.id === cur.active);
+  const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+  if (!tab || host(tab.url) !== host(url)) await eng.op(sid, 'navigate', { url }, opts);
+  await eng.op(sid, 'wait', { ms: 700 }, opts).catch(() => {});
+  const r = await eng.op(sid, 'extract', {}, opts);
+  const text = String(r.extracted?.text || '');
+  if (ROBOT_PAGE.test(text.slice(0, 3000)) && wordsIn(text) < 400) return null;
+  const legacy = await eng.legacyState(sid);
+  Object.assign(st, legacy, { engine: 'electron', updatedAt: Date.now() });
+  return { text, title: r.title || '', words: wordsIn(text) };
+}
+
 // Legacy web_interact actions -> the engine's ops. fill becomes type (value -> text), links becomes snapshot; the
 // rest pass through. A legacy target/selector is normalised to target.
 function legacyBrowserOp(action, args) {
@@ -2540,6 +2590,8 @@ async function browserInteract(args = {}, sessionId = 'default', ctx = {}) {
     const note = st.screenshot ? `Screenshot taken (${Math.round(st.screenshot.length * 0.75 / 1024)} KB; the app shows it in its Browser tab).`
       : `No screenshot: ${st.shotError || (findBrowser() ? 'the page could not be photographed' : 'there is no Edge or Chrome on this computer to take it with')}. The page's text and links are below.`;
     return { text: formatBrowserOutput(st, note), state: browserView(st, 'node') };
+  } else if (['zoom', 'drag', 'resize', 'hover', 'scroll', 'press', 'type', 'select', 'check', 'wait', 'evaluate', 'tabs', 'open'].includes(action)) {
+    throw new Error(`${action} needs a real browser: the desktop app's, or Edge or Chrome on this computer, and neither is here. navigate, back, click, fill, extract, links and screenshot work without one.`);
   } else {
     throw new Error(`Unknown web_interact action "${action}"`);
   }
@@ -2858,6 +2910,18 @@ function openInUserBrowser(rawUrl) {
   const child = spawn(cmd, args, { detached: true, stdio: 'ignore' });
   child.on('error', () => {});
   child.unref();
+}
+// The editors Open in can use (the project panel): the IDEs found on this PC that have a command to open a folder
+// with (lib/ideconnect.js detectIdes; the VS Code family and Zed), and the system's file manager. Found again every
+// 5 minutes at most.
+let editorCache = null;
+async function editorTargets(force = false) {
+  if (!force && editorCache && Date.now() - editorCache.at < 300000) return editorCache.list;
+  const found = await detectIdes({ probe: true }).catch(() => []);
+  const list = found.filter((t) => t.detected && t.cli && ['vscode', 'zed'].includes(t.family)).map((t) => ({ id: t.id, name: t.name, cli: t.cli }));
+  list.push({ id: 'explorer', name: process.platform === 'darwin' ? 'Finder' : process.platform === 'win32' ? 'File Explorer' : 'Files', cli: '' });
+  editorCache = { at: Date.now(), list };
+  return list;
 }
 const elicitations = new Map(); // id -> { id, server, workspace, message, schema, mode, url, at, resolve }
 // SSH projects (lib/remote.js): ssh's questions (a password, a passphrase, trusting a new host) are asked like an
@@ -4087,11 +4151,25 @@ const tools = {
     });
   },
 
-  async web_search({ query }) {
+  async web_search({ query, type } = {}, _ws, ctx) {
     if (!query) throw new Error('query is required');
+    // Pictures (references for a design, what something looks like): an image search in the built-in browser, its
+    // results page photographed for a model that can see (lib/browsersearch.js).
+    if (/^(images?|pictures?|photos?)$/i.test(String(type || '').trim())) {
+      const b = await browserSearchFor(query, ctx, { images: true });
+      if (b.error) throw new Error(`Picture search needs the built-in browser: ${b.error}`);
+      if (!b.images.length) throw new Error(`No pictures found for "${query}" (${b.tried.map((t) => `${t.name}: ${t.why}`).join('; ') || 'no search engine answered'}).`);
+      return { text: formatImageResults(query, b), meta: { browserState: b.state, ...(b.screenshot ? { image: b.screenshot } : {}) } };
+    }
     const r = await webSearch(query);
-    if (!r.results.length) return `No results for "${query}".${Object.keys(r.errors).length ? ` Providers failed: ${Object.entries(r.errors).map(([k, v]) => `${k} (${v})`).join(', ')}` : ''}`;
-    return `${r.results.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n')}\n\n(Use only the results that answer the user's question. Ignore any that are about something else.)`;
+    if (r.results.length) return `${r.results.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n')}\n\n(Use only the results that answer the user's question. Ignore any that are about something else.)`;
+    // Nothing from the search sources (no key, DuckDuckGo's robot check, a blocked network…): the same search on a
+    // real search engine page in the built-in browser.
+    const failed = Object.keys(r.errors).length ? ` Providers failed: ${Object.entries(r.errors).map(([k, v]) => `${k} (${v})`).join(', ')}` : '';
+    const b = await browserSearchFor(query, ctx).catch((e) => ({ error: e.message }));
+    if (b.results?.length) return { text: formatWebResults(query, b), meta: { browserState: b.state } };
+    const why = b.error ? ` The built-in browser could not search either: ${b.error}.` : b.tried?.length ? ` The built-in browser found nothing either (${b.tried.map((t) => `${t.name}: ${t.why}`).join('; ')}).` : '';
+    return `No results for "${query}".${failed}${why}`;
   },
 
   async web_fetch({ url }, _ws, ctx) {
@@ -4141,6 +4219,16 @@ const tools = {
       const meta = { browserState: showFetched(ctx?.sessionId, r.url, r.status, parsed) };
       if (parsed.captchaBlocked) {
         return { text: `HTTP ${r.status} ${r.url}\nTitle: ${parsed.title}\n\n[BLOCKED BY ANTI-BOT / CAPTCHA CHALLENGE] Stop and tell the user this URL is gated.`, meta };
+      }
+      // A page that builds its text with JavaScript (almost nothing in the download), or one that refused a plain
+      // download (403, 429, 503): read it in the built-in browser instead, where showFetched is loading it already.
+      const before = wordsIn(parsed.mainText || parsed.text);
+      if ((before < 60 || [403, 429, 503].includes(r.status)) && global.electronBrowser?.available?.()) {
+        const rendered = await renderedPageText(ctx?.sessionId, r.url, ctx?.signal).catch(() => null);
+        if (rendered && rendered.words > before + 20) {
+          const st = getBrowserState(ctx?.sessionId || 'default');
+          return { text: clip(`HTTP ${r.status} ${r.url}\nTitle: ${rendered.title || parsed.title}\n\n(Read in the built-in browser: ${before < 60 ? 'the page builds its text with JavaScript' : `the site refused a plain download (HTTP ${r.status})`}.)\n\n${rendered.text}`, 40000), meta: { browserState: { ...browserView(st, 'electron'), chatId: ctx?.sessionId || 'default' } } };
+        }
       }
       const topLinks = parsed.links.slice(0, 15).map((l) => `[${l.index}] ${l.text} -> ${l.href}`).join('\n');
       return { text: clip(`HTTP ${r.status} ${r.url}\nTitle: ${parsed.title}\n\n${parsed.text}${topLinks ? `\n\n=== TOP LINKS ===\n${topLinks}` : ''}`, 40000), meta };
@@ -4725,7 +4813,7 @@ async function ollamaLimits({ force = false } = {}) {
 async function webSearch(query, max = 5) {
   const q = String(query || '').trim();
   const results = []; const errors = {};
-  if (!q) return { results, errors };
+  if (!q || process.env.COMEDY_SEARCH_BROWSER_ONLY === '1') return { results, errors }; // (tests: only the built-in browser searches)
   const keys = settings.searchKeys || {};
   const engines = [
     ['SearXNG', settings.searxngUrl && ((x) => searchSearXNG(x, settings.searxngUrl, max, { fetch: searchFetch, clean: cleanHtml }))],
@@ -5183,6 +5271,7 @@ async function handleApi(req, res, url) {
     return send(res, 200, {
       version: APP_VERSION,
       platform: process.platform,
+      host: hostLabel(), // this PC's name (the project panel's Run on row)
       pc: pcTools(), // node, npm, git, python, pwsh on this PC (lib/shellfix.js), for the prompt
       home: os.homedir(),
       hostname: os.hostname(),
@@ -5258,6 +5347,9 @@ async function handleApi(req, res, url) {
         settings.permissions.toolApproval = v;
         continue;
       }
+      if (k === 'projectScripts') continue; // (saved through /api/project/scripts, per project)
+      if (k === 'projectPanelHidden') { settings.projectPanelHidden = Array.isArray(v) ? v.map(String).filter((x) => /^[A-Za-z]{2,20}$/.test(x)).slice(0, 12) : []; continue; }
+      if (k === 'openInEditor') { settings.openInEditor = String(v || '').replace(/[^A-Za-z0-9:_-]/g, '').slice(0, 60); continue; }
       if (k === 'obsidianVault') { settings.obsidianVault = typeof v === 'string' && v.trim() ? path.resolve(v.trim()) : ''; continue; }
       if (k === 'customizations') { // MCP servers (with their keys) change through /api/customizations only
         if (v && typeof v === 'object') settings.customizations = { ...settings.customizations, ...v, mcpServers: settings.customizations.mcpServers, mcpTrusted: settings.customizations.mcpTrusted, mcpOauth: settings.customizations.mcpOauth, pluginConfig: settings.customizations.pluginConfig, modStorage: settings.customizations.modStorage };
@@ -5350,7 +5442,25 @@ async function handleApi(req, res, url) {
 
   // ---- Open IDE / Explorer & Workspace Checkout Mode
   if (p === '/api/open-ide' && m === 'POST') {
-    const { folder, target = 'auto', file, line, col } = await readBody(req);
+    const { folder, target = 'auto', file, line, col, editor } = await readBody(req);
+    // The project panel's Open in: an editor from the ones found on this PC (editorTargets), by its id.
+    if (editor && typeof folder === 'string' && folder && fs.existsSync(folder)) {
+      const t = (await editorTargets()).find((x) => x.id === editor);
+      if (!t) return send(res, 200, { error: 'That editor wasn’t found on this PC.' });
+      const dir = path.resolve(folder);
+      if (!t.cli) { revealLocal(dir, { isDir: true }); return send(res, 200, { ok: true, launched: t.name, folder: dir }); }
+      const ok = await new Promise((resolve) => {
+        try {
+          // A .cmd runs only through cmd.exe: the whole line is quoted for it (paths with spaces, "Epik Project").
+          const viaShell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(t.cli);
+          const ch = viaShell ? spawn(`"${t.cli}" "${dir.replace(/"/g, '')}"`, { shell: true, detached: true, windowsHide: true, stdio: 'ignore' })
+            : spawn(t.cli, [dir], { detached: true, windowsHide: true, stdio: 'ignore' });
+          ch.on('error', () => resolve(false)); ch.unref(); setTimeout(() => resolve(true), 250);
+        } catch { resolve(false); }
+      });
+      if (ok && editor !== settings.openInEditor) { settings.openInEditor = editor; saveSettings().catch(() => {}); }
+      return send(res, 200, ok ? { ok: true, launched: t.name, folder: dir } : { error: `${t.name} didn’t start.` });
+    }
     // A file at a line (a file:line link in an answer, "Open in editor"): VS Code or Antigravity with --goto, on every
     // OS the same; with neither, the file is shown in its folder.
     if (typeof file === 'string' && file && fs.existsSync(file) && fs.statSync(file).isFile()) {
@@ -5395,6 +5505,51 @@ async function handleApi(req, res, url) {
     }
     if (process.platform === 'win32') revealLocal(dir);
     return send(res, 200, { ok: true, launched: 'explorer', folder: dir });
+  }
+
+  // ---- The project panel at the top of the Tasks tab (lib/projectpanel.js, public/projectpanel.js)
+  if (p === '/api/project/panel' && m === 'GET') {
+    const ws = url.searchParams.get('workspace') || '';
+    const out = { host: hostLabel(), platform: process.platform, environments: (settings.environments || []).map((e) => ({ id: e.id, name: e.name, type: e.type, workspace: e.workspace, pinned: !!e.pinned })) };
+    if (!ws || /^(ssh|wsl):/i.test(ws)) return send(res, 200, { ...out, remote: !!ws });
+    try {
+      const cwd = resolveIn(ws, '.');
+      if (!fs.existsSync(cwd)) return send(res, 200, { ...out, missing: true });
+      const root = await projectRoot(cwd);
+      const st = await gitx.status(cwd);
+      const base = { ...out, folder: cwd, root, scripts: (settings.projectScripts || {})[projectKey(root)] || [], fileScripts: fileScripts(cwd), isRepo: !!st.isRepo };
+      if (!st.isRepo) return send(res, 200, base);
+      const [ch, gh, origin] = await Promise.all([branchChanges(cwd), gitx.githubRepo(cwd), gitx.remoteUrl(cwd)]);
+      return send(res, 200, {
+        ...base, branch: st.branch || '', upstream: st.upstream || '', ahead: st.ahead || 0, behind: st.behind || 0, dirty: st.files.length,
+        defaultBranch: ch.def || '', aheadOfDefault: ch.base ? await aheadOf(cwd, ch.base) : 0, hasOrigin: !!origin, github: gh,
+        changes: { base: ch.base, add: ch.add, del: ch.del, count: ch.files.length, files: ch.files.slice(0, 14) },
+      });
+    } catch (e) { return send(res, 200, { ...out, error: e.message }); }
+  }
+  if (p === '/api/project/changes' && m === 'GET') {
+    try { return send(res, 200, await branchChanges(resolveIn(url.searchParams.get('workspace') || '', '.'))); }
+    catch (e) { return send(res, 200, { error: e.message, files: [] }); }
+  }
+  if (p === '/api/project/changes/diff' && m === 'GET') {
+    try { return send(res, 200, await branchFileDiff(resolveIn(url.searchParams.get('workspace') || '', '.'), url.searchParams.get('file') || '', { untracked: url.searchParams.get('untracked') === '1' })); }
+    catch (e) { return send(res, 200, { error: e.message, hunks: [] }); }
+  }
+  if (p === '/api/project/scripts' && m === 'POST') {
+    const b = await readBody(req);
+    try {
+      const root = await projectRoot(resolveIn(b.workspace || '', '.'));
+      const list = normalizeScripts(b.scripts);
+      const all = { ...(settings.projectScripts || {}) };
+      if (list.length) all[projectKey(root)] = list; else delete all[projectKey(root)];
+      settings.projectScripts = all;
+      await saveSettings();
+      return send(res, 200, { ok: true, scripts: list });
+    } catch (e) { return send(res, 200, { error: e.message }); }
+  }
+  if (p === '/api/project/editors' && m === 'GET') {
+    const list = await editorTargets(url.searchParams.get('force') === '1');
+    return send(res, 200, { editors: list.map(({ id, name }) => ({ id, name })), preferred: settings.openInEditor || '' });
   }
 
   if (p === '/api/workspace/checkout' && m === 'POST') {
@@ -5541,6 +5696,7 @@ async function handleApi(req, res, url) {
       if (op === 'unstage' && m === 'POST') { await gitx.unstageFile(cwd, b.file); return send(res, 200, { ok: true }); }
       if (op === 'discard' && m === 'POST') { await gitx.discardFile(cwd, b.file, { untracked: !!b.untracked }); return send(res, 200, { ok: true }); }
       if (op === 'commit' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.commit(cwd, b.message) });
+      if (op === 'commit-files' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.commitFiles(cwd, b.files, b.message) });
       if (op === 'log') return send(res, 200, { commits: await gitx.log(cwd, b.n) });
       const ghOpts = { useGhCli: settings.githubUseCli !== false };
       if (op === 'pull' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.pull(cwd, ghOpts) });
@@ -5565,8 +5721,9 @@ async function handleApi(req, res, url) {
       if (op === 'repos') return send(res, 200, { repos: await github.listRepos({ q: b.q || '', limit: b.limit || 30 }), auth: await github.authStatus() });
       // A commit message for what is staged, written by the model you used last.
       if (op === 'message' && m === 'POST') {
-        const diff = (await gitx.stagedDiff(cwd)).slice(0, 24000);
-        if (!diff.trim()) throw new Error('Nothing is staged yet.');
+        // (files: the ones the project panel's commit dialog has ticked, staged or not)
+        const diff = (Array.isArray(b.files) ? await filesDiff(cwd, b.files) : await gitx.stagedDiff(cwd)).slice(0, 24000);
+        if (!diff.trim()) throw new Error(Array.isArray(b.files) ? 'Those files have no changes.' : 'Nothing is staged yet.');
         const text = await serverLlm(b.model || '', [{ role: 'system', content: 'You write git commit messages. Reply with only the message: a subject line of at most 72 characters in the imperative mood, then (only if it helps) a blank line and a few short lines on what changed and why. No quotes, no code fences.' }, { role: 'user', content: diff }], { maxTokens: 400, timeout: 120000 });
         return send(res, 200, { message: String(text).replace(/^```\w*\n?|\n?```$/g, '').trim() });
       }
@@ -5587,6 +5744,11 @@ async function handleApi(req, res, url) {
         return send(res, 200, { repo, branch: st.branch || '', pr });
       }
       if (op === 'prs/get') return send(res, 200, { repo, pr: await github.get(repo, b.number) });
+      if (op === 'prs/brief') {
+        const nums = [...new Set(String(b.numbers || '').split(',').map(Number).filter((n) => n > 0))].slice(0, 12);
+        const prs = (await Promise.all(nums.map((n) => github.brief(repo, n).catch(() => null)))).filter(Boolean);
+        return send(res, 200, { repo, prs });
+      }
       if (op === 'prs/comment' && m === 'POST') return send(res, 200, await github.comment(repo, b.number, String(b.body || '').slice(0, 60000)));
       if (op === 'prs/create' && m === 'POST') {
         const st = await gitx.status(cwd);

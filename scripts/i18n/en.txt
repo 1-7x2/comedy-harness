@@ -3317,3 +3317,74 @@
 3374	No free port for the phone page.
 3375	Approve from your phone on the same Wi-Fi
 3376	No project: this chat works in the shared Comedy Harness folder ({0}). Commands and files go there, and an app gets its own folder in Projects. Pick a folder to work on a project.
+3377	No project folder
+3378	Git worktree: {0}
+3379	This PC
+3380	Where this chat runs
+3381	Open in {0}
+3382	Choose an editor
+3383	Run {0}
+3384	Script actions
+3385	Project actions
+3386	Choose project action
+3387	Add project script
+3388	No branch
+3389	Git actions
+3390	…and {0} more
+3391	No changes
+3392	Changes
+3393	vs {0}
+3394	Uncommitted
+3395	Choose what to show
+3396	Show {0} more
+3397	Commit
+3398	Commit & push
+3399	Commit, push & PR
+3400	Push & create PR
+3401	Create PR
+3402	Up to date with its remote.
+3403	Copy full path
+3404	From {0}
+3405	Run on
+3406	A separate copy of the project on a new branch
+3407	A new branch in this folder
+3408	Opened in {0}
+3409	Edit project script
+3410	A command you run often in this project, one click away. It runs in a terminal in the Terms tab.
+3411	Icon
+3412	Run it in every new worktree (to set it up)
+3413	The script is removed from this project. Nothing else changes.
+3414	Push to {0}?
+3415	You are on the default branch: the commits go straight to {0} on the remote.
+3416	Pushing…
+3417	Pushed {0}.
+3418	Pulling…
+3419	Pulled the latest changes.
+3420	Nothing to commit: no files changed.
+3421	On the branch {0}.
+3422	It is the default branch.
+3423	{0} files
+3424	Pick at least one file to commit.
+3425	Write a commit message first (or press Write with AI).
+3426	new
+3427	Files tab
+3428	Check out a branch before you commit or push.
+3429	Add an “origin” remote before you push.
+3430	The branch is up to date. Nothing to do.
+3431	No commits to push yet.
+3432	Sync branch
+3433	The branch and its remote have both changed. Pull (merge or rebase) first.
+3434	The branch is behind its remote. Pull first.
+3435	This project has no GitHub origin remote.
+3436	This branch has an open pull request already.
+3437	You are on the default branch: make a branch for the pull request first.
+3438	No commits to put in a pull request yet.
+3439	Open in
+3440	Project scripts
+3441	Lint
+3442	Build
+3443	Debug
+3444	File Explorer
+3445	That editor wasn’t found on this PC.
+3446	{0} didn’t start.
+3447	Those files have no changes.

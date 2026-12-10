@@ -3304,3 +3304,74 @@
 3374	Kein freier Port für die Handy-Seite.
 3375	Vom Handy aus freigeben im selben WLAN
 3376	Kein Projekt: Dieser Chat arbeitet im gemeinsamen Comedy-Harness-Ordner ({0}). Befehle und Dateien landen dort, und eine App bekommt ihren eigenen Ordner in Projects. Wähle einen Ordner, um an einem Projekt zu arbeiten.
+3377	Kein Projektordner
+3378	Git-Worktree: {0}
+3379	Dieser PC
+3380	Wo dieser Chat läuft
+3381	In {0} öffnen
+3382	Editor wählen
+3383	{0} ausführen
+3384	Skript-Aktionen
+3385	Projektaktionen
+3386	Projektaktion wählen
+3387	Projektskript hinzufügen
+3388	Kein Branch
+3389	Git-Aktionen
+3390	…und {0} weitere
+3391	Keine Änderungen
+3392	Änderungen
+3393	gegenüber {0}
+3394	Nicht committet
+3395	Auswählen, was angezeigt wird
+3396	{0} weitere anzeigen
+3397	Committen
+3398	Committen & pushen
+3399	Committen, pushen & PR
+3400	Pushen & PR erstellen
+3401	PR erstellen
+3402	Auf dem Stand des Remotes.
+3403	Vollständigen Pfad kopieren
+3404	Aus {0}
+3405	Ausführen auf
+3406	Eine eigene Kopie des Projekts auf einem neuen Branch
+3407	Ein neuer Branch in diesem Ordner
+3408	In {0} geöffnet
+3409	Projektskript bearbeiten
+3410	Ein Befehl, den du in diesem Projekt oft ausführst, mit einem Klick. Er läuft in einem Terminal im Tab „Terminals“.
+3411	Symbol
+3412	In jedem neuen Worktree ausführen (zum Einrichten)
+3413	Das Skript wird aus diesem Projekt entfernt. Sonst ändert sich nichts.
+3414	Nach {0} pushen?
+3415	Du bist auf dem Standard-Branch: Die Commits gehen direkt nach {0} auf dem Remote.
+3416	Wird gepusht…
+3417	{0} gepusht.
+3418	Wird gepullt…
+3419	Die neuesten Änderungen wurden gepullt.
+3420	Nichts zu committen: Keine Dateien geändert.
+3421	Auf dem Branch {0}.
+3422	Es ist der Standard-Branch.
+3423	{0} Dateien
+3424	Wähle mindestens eine Datei zum Committen.
+3425	Schreib zuerst eine Commit-Nachricht (oder drück „Mit KI schreiben“).
+3426	neu
+3427	Tab „Dateien“
+3428	Checke einen Branch aus, bevor du committest oder pushst.
+3429	Füge vor dem Pushen ein Remote „origin“ hinzu.
+3430	Der Branch ist auf dem neuesten Stand. Nichts zu tun.
+3431	Noch keine Commits zum Pushen.
+3432	Branch abgleichen
+3433	Der Branch und sein Remote haben sich beide geändert. Erst pullen (mergen oder rebasen).
+3434	Der Branch liegt hinter seinem Remote. Erst pullen.
+3435	Dieses Projekt hat kein GitHub-Remote „origin“.
+3436	Dieser Branch hat schon einen offenen Pull Request.
+3437	Du bist auf dem Standard-Branch: Erstelle zuerst einen Branch für den Pull Request.
+3438	Noch keine Commits für einen Pull Request.
+3439	Öffnen in
+3440	Projektskripte
+3441	Lint
+3442	Build
+3443	Debuggen
+3444	Datei-Explorer
+3445	Dieser Editor wurde auf diesem PC nicht gefunden.
+3446	{0} ist nicht gestartet.
+3447	Diese Dateien haben keine Änderungen.
