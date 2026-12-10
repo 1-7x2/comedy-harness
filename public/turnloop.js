@@ -16,6 +16,14 @@ import { hasReport, reportText, missingFromReport, missingCopies } from './repor
 import { BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE } from './textrules.js';
 import { buildRequest as asksToBuild } from './projects.js';
 import { intentText } from './plugins/intents.js';
+import { cleanEcho, ECHO_RE } from './steer.js';
+import { needsFacts, unsupportedNames } from './textrules.js';
+import { checkReply, fixReply, tidyReply, bugSweepNote } from './plugins/index.js';
+import { knowledgeGap, lookupEmpty } from './lookup.js';
+import { createNetRetry, resumeMessages, joinResumed } from './netretry.js';
+import { isContextOverflowError, isTruncatedResponse } from './context.js';
+import { heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD } from './turnend.js';
+import { checksResult, injectionSigns, dataNote } from './safety.js';
 
 export const JOB_MODES = ['agent', 'goal', 'boost'];
 export const isJob = (mode) => JOB_MODES.includes(mode);
@@ -212,12 +220,12 @@ export async function steerCheck(c, log, reply, st, { workCheck, pageAddress = (
   const files = [...new Set(writes.map((x) => x.args.path).filter(Boolean))];
   // Web files changed and nothing looked at them since (LIVE_CHECK_RULE): one nudge a turn to open the page, after
   // the run check has had its say.
-  const look = () => {
+  const look = async () => {
     const ui = files.filter((f) => UI_FILE.test(f));
     if (!ui.length || st.lookNudged || calls.slice(lastWrite + 1).some((x) => LOOK_TOOLS.has(x.name))) return null;
     st.lookNudged = true; st.nudges++;
     const page = ui.find((f) => /\.html?$/i.test(f));
-    return NUDGE.look(ui, page ? pageAddress(page) : '');
+    return NUDGE.look(ui, page ? await pageAddress(page) : '');
   };
   if ((st.verifyNudges || 0) >= 2) return look();
   if (st.checkedAt !== undefined && lastWrite <= st.checkedAt) return look(); // nothing new since the last check
@@ -373,3 +381,264 @@ export const SKIP = {
 export const isBusyError = (e) => e?.status === 429 || e?.status === 529 || e?.status === 503 || /\b(429|529|503)\b|rate.?limit|too many requests|overloaded|quota.*(exceeded|reached)/i.test(String(e?.message || ''));
 export const busyWait = (e, tries) => Math.min(Math.max(e?.retryAfter || 5000 * 2 ** Math.min(tries, 5), 1000), 120000);
 export const BUSY_BUDGET_MS = 15 * 60000;
+
+// ---- notes the model gets with the user's message while a reply is done again
+export const factRedoNote = (names) => `[Comedy Harness checked your first draft: these names are NOT in the search results above, so they were made up: ${names.join(', ')}. Write the answer again using only names that literally appear in the search results. If the results contain fewer than asked for, list just those and say that is all you could verify. Do not mention this note.]`;
+// "I could not find it" / "I can't see earlier chats", said with the latest chats right in front of it.
+export const DENIES_RECALL = /\b(?:could\s*n[o']t|can\s*n?[o']t|cannot|unable to|do\s*n[o']t|does\s*n[o']t|did\s*n[o']t|not able to|no way to|without)\b[^.\n]{0,50}\b(?:find|access|see|remember|recall|retrieve|view|look (?:at|through)|memory of|record of)\b[^.\n]{0,50}\b(?:it|earlier|previous|past|prior|last|other|that)\b|\b(?:each|every) (?:conversation|session|chat) (?:is|starts) (?:separate|fresh|new|independent)|\bno (?:memory|record|access)\b[^.\n]{0,30}\b(?:conversation|chat|session)s?\b/i;
+const TOOL_WRAP_RE = /<\/?tool_(?:response|result|output)>|\[Comedy Harness, not part of the tool output/;
+const abortError = () => Object.assign(new Error('Stopped'), { name: 'AbortError' });
+
+// ---- the loop: every step of one turn, the same on every surface
+// t: the turn, kept by the loop between steps (the app passes its run object): { maxSteps, helper, quiet, joke, hb,
+//    asked (the user's words), askedPlain (without tone tags), final, and the counters the checks keep }.
+// host: how this surface does each thing (app.js runTurn, cli.js runCliTurn). Returns { done } (done: the turn ended
+// with a reply that passed the checks, not stopped, cut short by a call that ends the turn, or out of steps).
+export async function runTurnLoop(host, t) {
+  let done = false; let step = 0;
+  for (; step < t.maxSteps && !t.final; step++) {
+    if (host.aborted()) break;
+    t.step = step;
+    if (await host.stepStart(step) === false) break; // a spend cap reached pauses the chat before the next model call
+    // What the user sent while it worked goes in first (so the tools it offers, hand_off_task, are in this step's list).
+    if (!t.helper) { const items = host.takeSteer(); if (items.length) host.deliverSteer(items); }
+    const { tools, later } = host.tools();
+    await host.stepNotes(step, tools);
+    // The heartbeat (public/turnend.js): two minutes or 15 tool calls without a word to the user, and the model is
+    // asked for one short status line (shown in the chat; the job goes on in the same reply).
+    if (t.hb && step > 0 && !t.quiet && heartbeatDue(t.hb)) { host.nudge(HEARTBEAT_NOTE, { quiet: true }); heartbeatAsked(t.hb); t.hbAsked = true; }
+    const reply = await modelStep(host, t, { step, tools, later });
+    if (!reply) continue; // truncated: compacted, the step runs again
+
+    // Calls under another harness's names (bash, read, edit…) or argument names are repaired; one that still cannot
+    // run carries an error the model gets back as its result (public/toolrepair.js). A tool from the catalog that is
+    // not loaded yet, called by its name, is loaded and run.
+    host.repair(reply, tools, later);
+    const loadNow = reply.toolCalls.map((tc) => tc.activate).filter(Boolean);
+    if (loadNow.length) host.activate(loadNow);
+    reply.echoed = !reply.toolCalls.length && (TOOL_WRAP_RE.test(reply.content || '') || ECHO_RE.test(reply.content || '')); // a made-up tool result (public/steer.js)
+    if (reply.content) reply.content = cleanEcho(reply.content.replace(/<\/?tool_(?:response|call|result)>\s*/g, '')); // small models echo the wrapper around a tool result, and the harness's own notes
+    if (reply.content) reply.content = host.fixNames(reply.content); // "Delta Rune" -> "Deltarune", as the user or the sources spell it
+    if (reply.content && !reply.toolCalls.length && t.asked) reply.content = fixReply(t.asked, reply.content); // pun spelling echoed back -> the real name; a wrong count or date -> the exact one (hidden plugins)
+    if (!reply.toolCalls.length && reply.content) {
+      const asked = t.askedPlain ?? t.asked ?? '';
+      // A list of names for a factual question has to come from the sources. Invented names get one redo, then a warning.
+      const evidence = needsFacts(asked) ? host.evidence() : '';
+      const madeUp = evidence ? unsupportedNames(reply.content, evidence, asked) : [];
+      if (madeUp.length && !t.factRedone) { t.factRedone = true; host.redo('facts', madeUp); host.dropReply(reply, { why: `checking names against the sources: ${madeUp.join(', ')}` }); continue; }
+      if (madeUp.length) reply.content += `\n\n*Not verified: ${madeUp.join(', ')} ${madeUp.length === 1 ? 'is' : 'are'} not in the sources I found, so ${madeUp.length === 1 ? 'it' : 'they'} may be wrong.*`;
+      // Joke turns: a known joke's punchline, or the next knock-knock line, has to be in the reply. One redo with a
+      // firmer note; if it still misses, the harness puts the line in itself.
+      const miss = t.joke ? checkReply(t.joke, reply.content) : null;
+      if (miss && !t.jokeRedone) { t.jokeRedone = true; host.redo('joke', miss); host.dropReply(reply, { why: 'the joke line was missing, one more try' }); continue; }
+      if (miss && miss.fix) reply.content = miss.mode === 'append' ? `${miss.fix}\n\n${reply.content}` : miss.fix;
+      // "I could not find it" / "I can't see earlier chats" with the latest chats in front of it: the harness answers.
+      const latest = host.recallLatest();
+      if (latest?.answer && DENIES_RECALL.test(reply.content)) {
+        reply.content = `${/\b(?:can|could|do|are|will)\s+you\b|\bbisa\b/i.test(asked) ? 'Yes: Comedy Harness lets me look through your earlier chats. ' : ''}${latest.answer}`;
+        reply.harnessAnswer = true;
+      }
+      if (t.joke) reply.content = tidyReply(t.joke, reply.content); // no "/s" after a punchline
+      // Gave up for lack of knowledge ("MCP is not a concept I know", "provide more context on what X is"): the harness
+      // searches once for the term the user wrote, and the model answers again from the results. Once per turn, never
+      // for something already searched or a file in the folder, and the second answer is not checked again (public/lookup.js).
+      if (!t.lookedUp && !t.quiet && host.webOn() && !host.aborted()) {
+        const gap = knowledgeGap(reply.content, asked);
+        const local = gap && String(host.localNote() || '').toLowerCase().includes(gap.term.toLowerCase());
+        if (gap && !local && !host.searched(gap.term)) {
+          t.lookedUp = true;
+          if (await host.lookup(gap, reply)) { host.dropReply(reply, { quiet: true }); continue; }
+          reply.content += `\n\n*${lookupEmpty(gap.term)}*`;
+        }
+      }
+    }
+    await host.commitReply(reply);
+    // A steer sent while this reply (the last one, with no tool calls) was written: the turn goes on with it at the
+    // next step instead of ending. Context alone (/inject) waits for the step after, or the next message.
+    if (!reply.toolCalls.length && !t.helper && host.hasSteer() && !host.aborted()) continue;
+    // The status line asked for by the heartbeat came alone, without the job's next step: it is not the answer, so
+    // the job goes on (once per heartbeat).
+    if (t.hb) {
+      const statusOnly = t.hbAsked && !reply.toolCalls.length && String(reply.content || '').trim().length < 400 && !host.aborted();
+      t.hbAsked = false;
+      heartbeatAfter(t.hb, { text: reply.content, calls: reply.toolCalls.length });
+      if (statusOnly) { host.statusOnly(reply); host.nudge(HEARTBEAT_ONWARD, { quiet: true }); continue; }
+    }
+    if (!reply.toolCalls.length) {
+      if (await finishChecks(host, t, reply, tools) === 'again') continue;
+      done = true;
+      break;
+    }
+    if (await runCalls(host, t, reply)) break;
+  }
+  if (!done && !host.aborted() && !t.final && step >= t.maxSteps) host.stepLimit(t.maxSteps);
+  return { done };
+}
+
+// One model call with everything that can go wrong on the way. The reply is appended to as words come
+// (host.stream): what was said stays when the network drops, and the next try goes on from there.
+async function modelStep(host, t, { step, tools, later }) {
+  let req = await host.request({ tools, later, step });
+  // Rolling compaction: a request that would pass 80% of the window folds the oldest part first (public/context.js).
+  if (!t.quiet && await host.compact({ req, tools })) req = await host.request({ tools, later, step });
+  const reply = host.newReply(step);
+  let overflowRetried = false;
+  let netBase = null; let netCut = -1; // a reply the network cut off goes on from where it stopped (public/netretry.js)
+  let replay = host.replayId(reply); // the kept reply, read again after a reload (the first try only)
+  for (let tries = 0, waited = 0; ; tries++) {
+    try {
+      await host.stream(reply, req, { tools, replay });
+      replay = '';
+      if (netCut >= 0) { reply.content = joinResumed(reply.content.slice(0, netCut), reply.content.slice(netCut)); req = netBase; }
+      break;
+    } catch (e) {
+      replay = '';
+      if (host.aborted() || e?.name === 'AbortError') throw e;
+      // Wi-Fi gone, a VPN reconnecting, a reset: up to 10 minutes on their own budget, the wait ending once the
+      // computer is online again. No tool call of this step has run yet, so going on from the words already written
+      // repeats nothing; half-made tool calls are dropped and made again.
+      t.net ||= createNetRetry({ local: host.isLocal() });
+      const netWait = t.net.next(e);
+      if (netWait != null) {
+        if (netCut >= 0) reply.content = joinResumed(reply.content.slice(0, netCut), reply.content.slice(netCut));
+        const said = reply.content || '';
+        reply.toolCalls = []; delete reply.stopReason;
+        host.notice('net', { ms: netWait, said: !!said.trim(), error: e });
+        await host.waitNet(netWait);
+        if (host.aborted()) throw abortError();
+        if (said.trim()) { netBase ||= req; netCut = said.length; req = resumeMessages(netBase, said); }
+        continue;
+      }
+      // Context-length overflow: one automatic compaction, then the same request again.
+      if (!overflowRetried && (t.overflowRetries || 0) < 2 && isContextOverflowError(e) && !t.quiet) {
+        if (await host.compact({ req, tools, force: true })) {
+          overflowRetried = true; t.overflowRetries = (t.overflowRetries || 0) + 1;
+          reply.content = ''; reply.reasoning = ''; reply.toolCalls = []; delete reply.stopReason; delete reply.usage;
+          req = await host.request({ tools, later, step });
+          continue;
+        }
+      }
+      if (reply.content || reply.toolCalls?.length) throw e;
+      if (isBusyError(e) && waited < host.busyBudget()) {
+        const ms = busyWait(e, tries); waited += ms;
+        host.notice('busy', { ms, error: e });
+        await host.pause(ms);
+        continue;
+      }
+      // Any other failure before the reply started: the next fallback model, if there is one.
+      (t.tried ||= new Set()).add(host.modelKey());
+      if (!(await host.nextModel(t.tried, e))) throw e;
+      req = await host.request({ tools, later, step });
+    }
+  }
+  // Truncated reply (stop_reason / finish_reason: length) with no tool calls: compact once and retry cleanly.
+  if (!overflowRetried && (t.overflowRetries || 0) < 2 && !t.quiet && !host.aborted() && isTruncatedResponse(reply.stopReason, reply.toolCalls)) {
+    if (await host.compact({ req, tools, force: true })) { t.overflowRetries = (t.overflowRetries || 0) + 1; host.dropReply(reply, { quiet: true }); return null; }
+  }
+  host.replyEnded(reply);
+  return reply;
+}
+
+// A reply with no tool calls would end the turn: the checks, in this order. 'again' sends the agent back to work.
+async function finishChecks(host, t, reply, tools) {
+  const c = host.ctx(tools);
+  const live = () => !host.aborted();
+  // Asked to build an app, but only showed code or said it was done: one more pass to write the files for real.
+  // Still nothing written after that: the reply says so, so "I built the installer" never stands unchecked.
+  if (live() && buildCheckDue(c, host.log(), reply)) {
+    if (!t.buildChecked) {
+      t.buildChecked = true;
+      let st = null;
+      try { st = await host.shipInfo('.'); } catch (e) { if (e?.name === 'AbortError') throw e; }
+      if (st) { host.nudge(buildCheckText(st, host.workspace()), { card: 'ship', folder: '.', what: 'nothing was written, asking it to create the files' }); host.leave(reply); return 'again'; }
+    } else host.appendNote(reply, NOTHING_SAVED);
+  }
+  // An app it just built ships with update.bat and an installer: when they are missing, or update.bat was never run
+  // or failed, one more pass per kind of gap to finish. Still not done after that: the reply says so.
+  if (live() && shipCheckDue(c, host.log())) {
+    const gap = await shipGap(host.log(), host.workspace(), host.shipInfo);
+    t.shipNudged ||= new Set();
+    if (gap && !t.shipNudged.has(gap.kind)) {
+      t.shipNudged.add(gap.kind);
+      if (gap.kind !== 'unbuilt') host.activate(['package_app']); // the nudge asks for package_app: load it (it is not an everyday tool)
+      host.nudge(shipNudgeText(gap), { card: 'ship', folder: gap.folder, what: gap.kind === 'missing' ? 'asking it to add update.bat and the installer' : gap.kind === 'failed' ? 'update.bat failed, asking it to fix it' : 'update.bat was never run, asking it to build the setup file' });
+      host.leave(reply);
+      return 'again';
+    }
+    if (gap) host.appendNote(reply, `*${shipNote(gap)}*`);
+  }
+  // Force tool mode and the check before "done" (public/steer.js).
+  if (live() && steerDue(c, t)) {
+    const nudge = await steerCheck(c, host.log(), reply, t, { workCheck: host.workCheck, pageAddress: host.pageAddress, open: host.openTodos() });
+    if (nudge) { host.nudge(nudge, { what: `${nudge.replace(/^SYSTEM: /, '').slice(0, 110)}…` }); host.leave(reply); return 'again'; }
+  }
+  // Big Brain's bug sweep: its reply is set aside (the report comes again after the sweep), so the chat ends with one answer.
+  if (!t.swept && live() && sweepDue(c, host.log())) {
+    t.swept = true;
+    const files = [];
+    for (const p of sweepFiles(host.log()).slice(0, 3)) {
+      try { const text = await host.readFile(p); if (typeof text === 'string') files.push({ path: p, text }); } catch (e) { if (e?.name === 'AbortError') throw e; }
+    }
+    const note = bugSweepNote(files); // '' when no file is small enough to show
+    if (note) { host.dropReply(reply, { quiet: true }); host.nudge(note, { what: `bug sweep, one more look at ${files.map((f) => f.path).join(', ')}` }); return 'again'; }
+  }
+  // Teamwork (always on): a reviewer helper checks the files the agent changed this turn (reads them, runs them) and
+  // the agent fixes what it reports. A second pair of eyes that works with any model.
+  if (!t.reviewed && live() && reviewDue(c, host.log())) {
+    t.reviewed = true;
+    const v = await host.review(reviewTask({ workspace: host.workspace(), asked: t.asked, files: changedFiles(host.log()), preview: await host.preview() }));
+    if (v?.problems) { host.leave(reply); return 'again'; } // problems found: one more pass to fix them
+  }
+  // Your Stop hooks: "block" sends the agent back to work, with the reason as its next instruction (3 times a turn).
+  if (live() && !t.helper && (t.stopHooks || 0) < 3) {
+    const stop = await host.runHooks('Stop', { last_message: String(reply.content || '').slice(0, 20000), stop_hook_active: !!t.stopHooks });
+    t.stopHookRan = true;
+    if (stop?.decision === 'block' && stop.reason) { t.stopHooks = (t.stopHooks || 0) + 1; host.nudge(stopHookNote(stop.reason), { what: `a Stop hook sent the agent back: ${stop.reason}` }); host.leave(reply); return 'again'; }
+  }
+  // Last: still broken after the nudges and the review? The reply says so.
+  if (live() && c.canTools) { const note = await unfinishedCheck(c, host.log(), t, host.workCheck); if (note) host.appendNote(reply, `*${note}*`); }
+  // An empty answer (some local models stop like this, often right after a tool call failed) says so.
+  if (!String(reply.content || '').trim() && !reply.error && live()) host.appendNote(reply, emptyAnswerNote(host.log()));
+  // The end of a job: the report (withReport), the next-step box, the project's notes.
+  if (live() && isJob(c.mode)) await host.finishJob(reply);
+  return 'done';
+}
+
+// One reply's calls (callGroup, SKIP, guardedRun). Returns true when a call ended the turn.
+async function runCalls(host, t, reply) {
+  const calls = reply.toolCalls;
+  let skipAll = ''; let stopLoop = false;
+  const failedPaths = new Set();
+  const result = async (tc, r) => {
+    // Outside data that reads like instructions to the AI (public/safety.js): the model gets a note with it, the user
+    // sees it on the card.
+    const signs = !r.skipped && checksResult(tc.name, tc.args || {}) ? injectionSigns(r.output) : [];
+    if (signs.length) { r.output = `${r.output}\n\n${dataNote(signs, tc.name)}`; r.flagged = signs; }
+    await host.toolResult(tc, r, reply);
+  };
+  for (let i = 0; i < calls.length; i++) {
+    if (host.aborted()) break;
+    if (host.answered(reply, calls[i])) continue; // (answered before the window reloaded)
+    const target = PATH_WRITES.has(calls[i].name) && calls[i].args?.path ? normPath(calls[i].args.path) : '';
+    const skip = skipAll || (target && failedPaths.has(target) ? SKIP.failedPath(calls[i].args.path) : '');
+    if (skip) { await result(calls[i], { ok: false, output: skip, skipped: true }); continue; }
+    const group = callGroup(calls, i, (tc) => host.parallelSafe(tc));
+    i += group.length - 1;
+    if (group.length > 1 && group[0].name === 'delegate_task') host.formTeam(group); // they can message each other and share a task board
+    const results = await Promise.all(group.map((tc) => guardedRun(t, tc, () => host.runTool(tc, reply, { grouped: group.length > 1 }), { readOnly: host.readOnly(tc.name) })));
+    for (let k = 0; k < group.length; k++) {
+      const tc = group[k]; const r = results[k];
+      await result(tc, r);
+      if (r.stop) { stopLoop = true; skipAll ||= SKIP.stopped(tc.name); }
+      if (r.denied) skipAll ||= SKIP.denied(tc.name);
+      if (r.ok === false && PATH_WRITES.has(tc.name) && tc.args?.path) failedPaths.add(normPath(tc.args.path));
+    }
+    host.afterGroup(reply);
+  }
+  // Your PostToolBatch hooks, once all of a reply's calls have run.
+  if (calls.length > 1 && !host.aborted()) {
+    const batch = await host.runHooks('PostToolBatch', { tools: calls.map((x) => ({ tool_name: x.name, tool_input: x.args || {} })) });
+    if (batch?.context?.length) host.nudge(hooksNote(batch.context), { quiet: true });
+  }
+  return stopLoop || host.aborted();
+}

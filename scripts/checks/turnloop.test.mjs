@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {
   changedFiles, createdFiles, shipTurn, buildCheckDue, buildCheckText, shipCheckDue, shipGap, shipNudgeText, shipNote,
   steerDue, steerCheck, sweepDue, sweepFiles, reviewDue, reviewVerdict, unfinishedCheck, emptyAnswerNote, withReport,
-  guardedRun, callGroup, SKIP, appRequest, shipRequest, pageAt, isBusyError, busyWait,
+  guardedRun, callGroup, SKIP, appRequest, shipRequest, pageAt, isBusyError, busyWait, runTurnLoop,
 } from '../../public/turnloop.js';
 import { reportFacts } from '../../public/report.js';
 
@@ -127,6 +127,127 @@ test('loop guard: a failed call is not repeated, the same attempt stops after tw
   const h4 = {};
   await guardedRun(h4, tc, async () => ({ ok: false, denied: true, output: 'Denied by user.' }));
   assert.equal((await guardedRun(h4, tc, async () => { throw new Error('must not ask again'); })).ok, false);
+});
+
+// A surface for the loop alone: replies come from a script, tools from a table, and every host call is written down.
+function scripted(replies, { tools = ['read_file', 'write_file', 'edit_file', 'run_command'], results = {}, hooks = {}, workCheck = async () => ({ leftovers: [], verify: null }), steer = [], c = {} } = {}) {
+  const ev = []; const log = []; let n = 0; const queue = [...steer];
+  const defs = tools.map((name) => ({ name }));
+  const host = {
+    ev, log,
+    aborted: () => false,
+    ctx: (ts) => ({ ...job({ weak: false, asked: 'fix the bug' }), tools: ts.map((x) => x.name), ...c }),
+    stepStart: async () => true,
+    takeSteer: () => queue.splice(0, queue.length),
+    hasSteer: () => queue.some((x) => x.kind !== 'inject'),
+    deliverSteer: (items) => ev.push(['steer', items.map((x) => x.text).join()]),
+    tools: () => ({ tools: defs, later: [] }),
+    stepNotes: async () => {},
+    request: () => [],
+    compact: async () => false,
+    newReply: () => ({ content: '', toolCalls: [] }),
+    replayId: () => '',
+    stream: async (reply) => {
+      const next = replies[n++];
+      if (next instanceof Error) throw next;
+      if (typeof next === 'function') return next(reply);
+      Object.assign(reply, { content: '', toolCalls: [], ...next });
+    },
+    isLocal: () => true,
+    notice: (kind, i) => ev.push(['notice', kind, i.ms]),
+    waitNet: async () => {},
+    pause: async (ms) => ev.push(['pause', ms]),
+    busyBudget: () => 60000,
+    modelKey: () => 'ollama:m',
+    nextModel: async () => null,
+    replyEnded: () => {},
+    dropReply: (r) => ev.push(['drop', r.content]),
+    leave: () => {},
+    repair: () => {},
+    activate: (names) => ev.push(['activate', names.join()]),
+    fixNames: (x) => x,
+    evidence: () => '',
+    redo: (kind) => ev.push(['redo', kind]),
+    recallLatest: () => null,
+    webOn: () => false,
+    localNote: () => '',
+    searched: () => false,
+    lookup: async () => false,
+    commitReply: (r) => ev.push(['reply', r.content, r.toolCalls.map((x) => x.name).join()]),
+    statusOnly: () => ev.push(['status']),
+    nudge: (text) => ev.push(['nudge', text.slice(0, 60)]),
+    appendNote: (r, note) => { r.content = `${r.content}\n\n${note}`; ev.push(['note', note.slice(0, 40)]); },
+    log: () => log,
+    workspace: () => 'C:/w',
+    shipInfo: async () => ({ platform: 'win32', files: [] }),
+    workCheck,
+    pageAddress: () => '',
+    openTodos: () => [],
+    readFile: async () => '',
+    review: async () => ({ problems: false }),
+    preview: async () => '',
+    runHooks: async (event) => { ev.push(['hook', event]); return hooks[event]?.shift?.() || null; },
+    finishJob: async () => ev.push(['finish']),
+    answered: () => false,
+    parallelSafe: (tc) => tc.name === 'read_file',
+    formTeam: () => {},
+    readOnly: (name) => name === 'read_file',
+    runTool: async (tc) => (results[tc.name] ? results[tc.name](tc) : { ok: true, output: `${tc.name} ok` }),
+    toolResult: (tc, r) => { log.push({ id: tc.id, name: tc.name, args: tc.args || {}, content: r.output, ok: r.ok !== false, ...(r.denied ? { denied: true } : {}) }); ev.push(['result', tc.name, r.ok !== false, String(r.output).slice(0, 30)]); },
+    afterGroup: () => {},
+    stepLimit: (max) => ev.push(['limit', max]),
+  };
+  return host;
+}
+const tcall = (name, args = {}) => ({ id: `${name}${Math.random()}`, name, args });
+
+test('the loop: tools run, a deny skips the rest of the reply, the Stop hook sends it back once', async () => {
+  const host = scripted([
+    { toolCalls: [tcall('read_file', { path: 'a.js' }), tcall('read_file', { path: 'b.js' }), tcall('run_command', { command: 'rm -rf x' }), tcall('edit_file', { path: 'a.js', old_string: 'a', new_string: 'b' })] },
+    { content: 'Here is what I found: nothing to change.' },
+    { content: 'Checked again, all good.' },
+  ], {
+    results: { run_command: () => ({ ok: false, denied: true, output: 'Denied by user.' }) },
+    hooks: { Stop: [{ decision: 'block', reason: 'run the tests' }] },
+  });
+  const t = { maxSteps: 10, asked: 'fix the bug', askedPlain: 'fix the bug', nudges: 6 }; // (steering's nudges used up: only the hook speaks)
+  const { done } = await runTurnLoop(host, t);
+  assert.equal(done, true);
+  const results = host.ev.filter((e) => e[0] === 'result');
+  assert.deepEqual(results.map((e) => [e[1], e[2]]), [['read_file', true], ['read_file', true], ['run_command', false], ['edit_file', false]]);
+  assert.match(results[3][3], /^Not run: the user denied/);
+  assert.ok(host.ev.some((e) => e[0] === 'nudge' && /Stop hook says the work is not finished/.test(e[1])));
+  assert.equal(host.ev.filter((e) => e[0] === 'hook' && e[1] === 'Stop').length, 2);
+  assert.equal(host.ev.filter((e) => e[0] === 'finish').length, 1);
+  assert.deepEqual(host.ev.find((e) => e[0] === 'hook' && e[1] === 'PostToolBatch'), ['hook', 'PostToolBatch']);
+});
+
+test('the loop: a busy provider is waited out, a steer sent during the last reply goes on, the step limit says so', async () => {
+  const busy = Object.assign(new Error('429 Too Many Requests'), { status: 429 });
+  const host = scripted([busy, { content: 'Done.' }, { content: 'Done with the steer too.' }], { steer: [] });
+  let sent = false;
+  host.commitReply = (r) => { host.ev.push(['reply', r.content]); if (!sent) { sent = true; host.takeSteer = () => [{ kind: 'steer', text: 'also add tests' }]; host.hasSteer = () => true; } else host.hasSteer = () => false; };
+  const t = { maxSteps: 10, asked: 'fix it', askedPlain: 'fix it' };
+  await runTurnLoop(host, t);
+  assert.deepEqual(host.ev.filter((e) => e[0] === 'notice').map((e) => e[1]), ['busy']);
+  assert.ok(host.ev.some((e) => e[0] === 'steer' && e[1] === 'also add tests'));
+  assert.deepEqual(host.ev.filter((e) => e[0] === 'reply').map((e) => e[1]), ['Done.', 'Done with the steer too.']);
+  const loop = scripted(Array.from({ length: 3 }, () => ({ toolCalls: [tcall('read_file', { path: `${Math.random()}` })] })));
+  await runTurnLoop(loop, { maxSteps: 3, asked: 'x', askedPlain: 'x' });
+  assert.deepEqual(loop.ev.at(-1), ['limit', 3]);
+});
+
+test('the loop: a factual answer with made-up names is done again once, then marked', async () => {
+  const host = scripted([
+    { content: '1. **Alice Zorn**\n2. **Bob Quill**' },
+    { content: '1. **Alice Zorn**\n2. **Bob Quill**' },
+  ]);
+  host.evidence = () => 'Search results: the band members are Carol Vance and Dan Reed.';
+  const t = { maxSteps: 5, asked: 'Name 2 members of the band Vance Reed.', askedPlain: 'Name 2 members of the band Vance Reed.' };
+  await runTurnLoop(host, t);
+  assert.deepEqual(host.ev.filter((e) => e[0] === 'redo').map((e) => e[1]), ['facts']);
+  const last = host.ev.filter((e) => e[0] === 'reply').at(-1);
+  assert.match(last[1], /\*Not verified: .*Alice Zorn/);
 });
 
 test('calls in groups, skip notes, busy providers', () => {

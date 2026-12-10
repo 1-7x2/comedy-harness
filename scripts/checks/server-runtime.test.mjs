@@ -236,8 +236,11 @@ test('hooks: the app and the CLI fire the same events, every event is fired some
     for (const m of src.matchAll(/for \(const ev of ([^\n]*)\n[^\n]*(?:runHooksFor|cliHooks)\(/g)) for (const e of m[1].matchAll(/'([A-Za-z]+)'/g)) if (HOOK_EVENTS.includes(e[1])) out.add(e[1]);
     return out;
   };
-  const appEvents = fired(app, ['runHooksFor']);
-  const cliEvents = fired(cli, ['cliHooks', 'cliHookBg']);
+  // The steps' own hooks (Stop, PostToolBatch) fire in the one turn loop both surfaces run (public/turnloop.js).
+  const loopEvents = fired(fs.readFileSync(path.join(ROOT, 'public', 'turnloop.js'), 'utf8'), ['host\\.runHooks']);
+  assert.ok(loopEvents.has('Stop') && loopEvents.has('PostToolBatch'), 'the loop fires Stop and PostToolBatch');
+  const appEvents = new Set([...fired(app, ['runHooksFor']), ...loopEvents]);
+  const cliEvents = new Set([...fired(cli, ['cliHooks', 'cliHookBg']), ...loopEvents]);
   const serverEvents = fired(srv, ['runHooks']);
   assert.deepEqual([...appEvents].sort(), [...cliEvents].sort(), 'the app and the CLI fire the same hook events');
   const missing = HOOK_EVENTS.filter((e) => !appEvents.has(e) && !serverEvents.has(e));
