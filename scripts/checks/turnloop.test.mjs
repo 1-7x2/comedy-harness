@@ -1,0 +1,145 @@
+// Roadmap Step 19, one turn loop for every surface: the decisions the app (public/app.js runTurn) and the terminal
+// (cli.js runCliTurn, also ACP) share from public/turnloop.js, checked on a turn log alone, with no surface around
+// them. Run: node --test scripts/checks.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  changedFiles, createdFiles, shipTurn, buildCheckDue, buildCheckText, shipCheckDue, shipGap, shipNudgeText, shipNote,
+  steerDue, steerCheck, sweepDue, sweepFiles, reviewDue, reviewVerdict, unfinishedCheck, emptyAnswerNote, withReport,
+  guardedRun, callGroup, SKIP, appRequest, shipRequest, pageAt, isBusyError, busyWait,
+} from '../../public/turnloop.js';
+import { reportFacts } from '../../public/report.js';
+
+const job = (over = {}) => ({ mode: 'agent', helper: false, automation: false, folder: true, canTools: true, tools: ['write_file', 'edit_file', 'run_command', 'package_app'], weak: false, light: false, quiet: false, final: false, asked: 'build me a calculator app', ...over });
+const call = (name, args, content = 'ok', ok = true) => ({ id: `${name}-${Math.random()}`, name, args, content, ok });
+
+test('the turn log: files changed and created, pictures, helpers, shipping', () => {
+  const log = [
+    call('write_file', { path: 'calc/index.html' }, 'Created calc/index.html'),
+    call('edit_file', { path: 'calc/app.js' }, 'Edited calc/app.js: 1 change'),
+    call('write_file', { path: 'bad.js' }, 'Error: denied', false),
+    { ...call('create_image', { prompt: 'x' }, 'Saved'), media: ['art/cat.png'] },
+    { ...call('delegate_task', { task: 'x' }, '', undefined), pending: true, sub: [{ name: 'write_file', args: { path: 'h.js' }, ok: true, done: true, preview: 'h.js', created: true }] },
+  ];
+  assert.deepEqual(changedFiles(log).sort(), ['art/cat.png', 'calc/app.js', 'calc/index.html', 'h.js'].sort());
+  assert.deepEqual(createdFiles(log), ['calc/index.html', 'h.js']);
+  const shipped = shipTurn([call('package_app', { folder: 'calc' }, 'Wrote update.bat, installer in calc for "Calc"'), call('run_command', { command: '& "calc\\update.bat" nopause' }, '*** Update failed [exit code 1]')]);
+  assert.deepEqual(shipped, { folder: 'calc', ran: true, failed: true, tried: true, denied: false });
+  assert.equal(shipTurn([{ ...call('package_app', { folder: '.' }, 'Denied by user. Do not ask for this again', false) }]).denied, true);
+});
+
+test('build check: code shown in the chat for a build request, nothing written', () => {
+  const reply = { content: `Here is your app:\n\`\`\`html\n<html><body>${'<button>1</button>'.repeat(12)}</body></html>\n\`\`\`` };
+  assert.equal(buildCheckDue(job(), [], reply), true);
+  assert.equal(buildCheckDue(job({ helper: true }), [], reply), false);
+  assert.equal(buildCheckDue(job({ folder: false }), [], reply), false);
+  assert.equal(buildCheckDue(job(), [call('write_file', { path: 'a.html' }, 'Created a.html')], reply), false);
+  assert.match(buildCheckText({ files: ['README.md'] }, 'C:/w'), /^README\.md\n\nComedy Harness check: no file was written/);
+  assert.equal(appRequest('make me a todo app'), true);
+  assert.equal(shipRequest('make me a todo app without an installer'), false);
+});
+
+test('ship check: a new app with no update.bat gets one nudge, a folder that held a project does not', async () => {
+  const log = [call('write_file', { path: 'calc/index.html' }, 'Created calc/index.html'), call('write_file', { path: 'calc/app.js' }, 'Created calc/app.js')];
+  assert.equal(shipCheckDue(job(), log), true);
+  assert.equal(shipCheckDue(job({ asked: 'fix the bug in app.js' }), log), false);
+  const info = (files) => async (folder) => ({ dir: `C:\\w\\${folder}`, platform: 'win32', files, update: false, installer: false, setup: [], app: { stack: 'web' } });
+  const gap = await shipGap(log, 'C:/w', info(['index.html', 'app.js']));
+  assert.equal(gap.kind, 'missing');
+  assert.equal(gap.folder, 'calc');
+  assert.match(shipNudgeText(gap), /^index\.html\napp\.js\n\nComedy Harness check: you built an app in "calc", but it has no update\.bat and no installer yet\./);
+  assert.match(shipNudgeText(gap), /plain HTML/);
+  assert.equal(shipNote(gap), 'This app has no update.bat or installer yet.');
+  assert.equal(await shipGap(log, 'C:/w', info(['index.html', 'app.js', 'old1.py', 'old2.py', 'old3.py'])), null); // most of it was there before
+  assert.equal(await shipGap(log, 'C:/w', async () => ({ platform: 'linux', files: [] })), null);
+});
+
+test('steering: a stall, a rename left behind, a run that never came, a page nobody looked at', async () => {
+  const st = {};
+  assert.equal(steerDue(job(), st), true);
+  assert.equal(steerDue(job({ light: true }), st), false);
+  assert.equal(steerDue(job(), { nudges: 6 }), false);
+  const writes = [call('write_file', { path: 'site/index.html' }, 'Created site/index.html'), call('edit_file', { path: 'site/app.js', old_string: 'function add(', new_string: 'function sum(' }, 'Edited site/app.js')];
+  const seen = [];
+  const workCheck = async (files, renames) => { seen.push({ files, renames }); return { leftovers: [{ from: 'add', to: 'sum', hits: ['site/main.js:3'] }], verify: 'npm test' }; };
+  const n1 = await steerCheck(job(), writes, { content: 'Done! Everything works.' }, st, { workCheck, pageAddress: (f) => `http://127.0.0.1:7777/${f}` });
+  assert.match(n1, /You renamed add to sum, but add is still used: site\/main\.js:3/);
+  assert.deepEqual(seen[0].files, ['site/index.html', 'site/app.js']);
+  assert.equal(seen[0].renames[0].file, 'site/app.js');
+  // Nothing new since the last check: the page is opened next.
+  const n2 = await steerCheck(job(), writes, { content: 'Done! Everything works.' }, st, { workCheck, pageAddress: (f) => `http://127.0.0.1:7777/${f}` });
+  assert.match(n2, /have not looked at it\. Open it in the browser with web_interact \(action navigate, url http:\/\/127\.0\.0\.1:7777\/site\/index\.html\)/);
+  assert.equal(await steerCheck(job(), writes, { content: 'Done! Everything works.' }, st, { workCheck }), null); // once each
+  // Open todo items: the todo nudge.
+  const todo = await steerCheck(job(), [call('read_file', { path: 'a' })], { content: 'Here is what I have so far.' }, {}, { workCheck, open: ['write the tests'] });
+  assert.match(todo || '', /write the tests/);
+  assert.equal(pageAt('http://h/', 'C:/w', 'C:/w/a b/x.html'), 'http://h/a%20b/x.html');
+  assert.equal(pageAt('http://h/', 'C:/w', '../x.html'), '');
+});
+
+test('Big Brain sweep, review, unfinished, empty answer, report', async () => {
+  const log = [call('read_file', { path: 'lib.js' }, 'text'), call('edit_file', { path: 'app.js' }, 'Edited app.js'), call('run_command', { command: 'node app.js' }, 'ok [exit code 0]')];
+  assert.equal(sweepDue(job({ weak: true }), log), true);
+  assert.equal(sweepDue(job({ weak: false }), log), false);
+  assert.equal(sweepDue(job({ weak: true }), [...log, call('run_command', { command: 'node app.js' }, 'boom [exit code 1]')]), false); // not working yet
+  assert.deepEqual(sweepFiles(log), ['lib.js', 'app.js']);
+  assert.equal(reviewDue(job(), log), true);
+  assert.equal(reviewDue(job(), [{ ...call('create_image', {}, 'Saved'), media: ['a.png'] }]), false); // a picture alone: nothing to read
+  assert.deepEqual(reviewVerdict({ ok: true, output: 'LGTM' }).problems, false);
+  const bad = reviewVerdict({ ok: true, output: '1. app.js: divide by zero' });
+  assert.equal(bad.problems, true);
+  assert.match(bad.text, /^A reviewer checked your changes and found these problems:\n1\. app\.js/);
+  const st = {};
+  const note = await unfinishedCheck(job(), [call('edit_file', { path: 'app.js', old_string: 'a', new_string: 'b' }, 'Edited app.js')], st, async () => ({ leftovers: [], verify: 'node app.js' }));
+  assert.match(note, /node app\.js/);
+  assert.equal(await unfinishedCheck(job(), [], st, async () => ({})), ''); // once a turn
+  assert.match(emptyAnswerNote([call('run_command', {}, 'Error', false)]), /right after a tool call failed/);
+  assert.doesNotMatch(emptyAnswerNote([]), /failed/);
+  const text = withReport('All done.', reportFacts(log));
+  assert.ok(text.startsWith('All done.\n\n'));
+  assert.match(text, /app\.js/);
+  assert.equal(withReport(text, reportFacts(log)), text); // a reply that has its report gets nothing more
+});
+
+test('loop guard: a failed call is not repeated, the same attempt stops after two, three failures in a row say so', async () => {
+  const holder = {};
+  const tc = { name: 'run_command', args: { command: 'npm test' } };
+  const fail = async () => ({ ok: false, output: 'Error: boom' });
+  assert.equal((await guardedRun(holder, tc, fail)).output, 'Error: boom');
+  const again = await guardedRun(holder, tc, async () => { throw new Error('must not run'); });
+  assert.equal(again.ok, false);
+  assert.match(again.output, /boom/);
+  // A write clears it: the same command may run again.
+  await guardedRun(holder, { name: 'edit_file', args: { path: 'a.js', old_string: 'x', new_string: 'y' } }, async () => ({ ok: true, output: 'Edited' }));
+  assert.equal((await guardedRun(holder, tc, async () => ({ ok: true, output: 'passing' }))).output, 'passing');
+  // Three failures in a row.
+  const h2 = {};
+  for (const c of ['a', 'b']) await guardedRun(h2, { name: 'read_file', args: { path: c } }, fail);
+  const third = await guardedRun(h2, { name: 'read_file', args: { path: 'c' } }, fail);
+  assert.notEqual(third.output, 'Error: boom'); // the streak note is added
+  // A read made a third time in a row is not run.
+  const h3 = {};
+  const read = { name: 'read_file', args: { path: 'a' } };
+  for (let i = 0; i < 2; i++) await guardedRun(h3, read, async () => ({ ok: true, output: 'text' }), { readOnly: true });
+  const skipped = await guardedRun(h3, read, async () => { throw new Error('must not run'); }, { readOnly: true });
+  assert.match(skipped.output, /Repeated tool call/);
+  // A denied call is not asked again.
+  const h4 = {};
+  await guardedRun(h4, tc, async () => ({ ok: false, denied: true, output: 'Denied by user.' }));
+  assert.equal((await guardedRun(h4, tc, async () => { throw new Error('must not ask again'); })).ok, false);
+});
+
+test('calls in groups, skip notes, busy providers', () => {
+  const calls = [{ name: 'read_file' }, { name: 'read_file' }, { name: 'write_file' }, { name: 'delegate_task' }, { name: 'delegate_task' }, { name: 'read_file' }];
+  const safe = (c) => c.name === 'read_file';
+  assert.equal(callGroup(calls, 0, safe).length, 2);
+  assert.equal(callGroup(calls, 2, safe).length, 1);
+  assert.equal(callGroup(calls, 3, safe).length, 2);
+  assert.match(SKIP.denied('run_command'), /the user denied run_command earlier in this reply/);
+  assert.equal(isBusyError({ status: 429, message: '' }), true);
+  assert.equal(isBusyError({ message: 'model is overloaded' }), true);
+  assert.equal(isBusyError({ message: 'ECONNRESET' }), false);
+  assert.equal(busyWait({ retryAfter: 30000 }, 0), 30000);
+  assert.equal(busyWait({}, 1), 10000);
+  assert.equal(busyWait({}, 9), 120000);
+});

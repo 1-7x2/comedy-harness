@@ -106,7 +106,15 @@ let cliNextActions = []; // the last box's answers: typing 1 or 2 at the prompt 
 const { NOTES_RULE_SELF: NOTES_RULE, NOTES_RULE_LEAN, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } = await import('./public/chatnotes.js'); // what compaction keeps
 const { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } = await import('./public/mediaratio.js'); // picture and video shape
 const { SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } = await import('./public/textrules.js');
-const { shipState } = await import('./lib/ship.js');
+const { shipState, detectApp } = await import('./lib/ship.js');
+// One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
+const { isJob, buildCheckDue, buildCheckText, NOTHING_SAVED, shipCheckDue, shipGap: sharedShipGap, shipNote, shipNudgeText, steerDue, steerCheck: sharedSteerCheck, sweepDue, sweepFiles: sharedSweepFiles, reviewDue, reviewTask, reviewVerdict, unfinishedCheck: sharedUnfinished, emptyAnswerNote, withReport, changedFiles, pageAt } = await import('./public/turnloop.js');
+// What /api/fs/ship tells the app, for the ship checks (public/turnloop.js shipGap).
+async function cliShipInfo(workspace, folder) {
+  const dir = path.resolve(workspace, folder || '.');
+  const { pkg, ...app } = await detectApp(dir).catch(() => ({}));
+  return { dir, platform: process.platform, ...(await shipState(dir)), app: { ...app, name: pkg?.productName || pkg?.name || '' } };
+}
 const { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, parseLooseJson, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted, mcpName } = await import('./public/toolrepair.js');
 const { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN } = await import('./public/integrity.js');
 const { taskGoal, crumb, doneSoFar, anchorNote, failed: stepFailed, stallReason, NUDGE, renamesIn, unfinishedNote, cleanEcho, ECHO_RE, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN } = await import('./public/steer.js');
@@ -1569,7 +1577,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     const subModel = isVirtualModel(rawSubModel) ? (await cliResolvePhysical(rawSubModel, { text: task, mode: 'agent' })) || model : rawSubModel;
     // Its own Git copy (lib/worktrees.js), so its changes come back as a branch.
     let wt = null;
-    if (a.isolation === 'worktree' || def?.isolation === 'worktree') {
+    if (!a.review && (a.isolation === 'worktree' || def?.isolation === 'worktree')) {
       try { wt = await srv.createHelperWorktree(workspace, def?.name || 'helper', { sparsePaths: def?.sparsePaths || [], symlinkDirectories: def?.symlinkDirectories || [] }); } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
     }
     const where = wt ? `${wt.path} (your own Git copy of the project, on the branch ${wt.branch}, from its last commit; change files only there)` : workspace;
@@ -1583,6 +1591,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     if (def?.disallowedTools?.length || def?.mcpServers?.length) {
       only = (only || cliModeTools('agent', workspace, { helper: true }).map((t) => t.name)).filter((n) => !def.disallowedTools.includes(n) && (!n.startsWith('mcp_') || !def.mcpServers.length || def.mcpServers.some((x) => n.startsWith(`mcp_${slug(x)}_`))));
     }
+    if (a.review) only = (only || cliModeTools('agent', workspace, { helper: true }).map((t) => t.name)).filter((n) => CLI_READ_ONLY.has(n) || ['run_command', 'manage_task'].includes(n)); // the teamwork reviewer looks and runs, it never edits
     const RANK = { ask: 0, reads: 1, sandbox: 2, workspace: 3, auto: 3, dontask: 3, all: 4 };
     const subPerm = def?.permissionMode && (RANK[def.permissionMode] ?? 9) <= (RANK[perm] ?? 0) ? def.permissionMode : perm;
     const effortBefore = cliEffortSet;
@@ -1756,7 +1765,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   const log = []; // this turn's tool calls: { name, args, content, ok }
   if (!helper) cliTurnLogs.push(log);
   const steer ={ nudges: 0, stalls: 0, verify: 0, checkedAt: -1 };
-  let swept = false; // Big Brain's bug sweep, once per turn
+  const checks = { shipNudged: new Set() }; // the checks before a reply may end the turn (public/turnloop.js), once each
   let lookedUp = false; // one web search per turn for something the model did not know (public/lookup.js)
   const turnUsage = { total: null }; // this turn's tokens (public/context.js)
   if (typed) cliGoals.push(typed);
@@ -1850,6 +1859,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     // other harnesses' names and arguments, see toolrepair.js; a video tool (the app's) is answered that it needs the app
     reply.toolCalls = reply.toolCalls.map((tc) => (VIDEO_TOOLS.includes(tc.name) || tc.name === 'start_session' ? tc : repairToolCall(tc, activeTools, later)));
     const echoed = !reply.toolCalls.length && (/<\/?tool_(?:response|result|output)>|\[Comedy Harness, not part of the tool output/.test(reply.content || '') || ECHO_RE.test(reply.content || '')); // a made-up tool result (public/steer.js)
+    reply.echoed = echoed;
     if (reply.content) reply.content = cleanEcho(reply.content.replace(/<\/?tool_(?:response|call|result)>\s*/g, '')); // small models echo the wrapper around a tool result, and the harness's own notes
     for (const tc of reply.toolCalls) if (tc.activate) cliActivate(tc.activate); // a tool called by name loads
     const miss = joke && !reply.toolCalls.length ? checkReply(joke, reply.content) : null;
@@ -1909,124 +1919,65 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       if (statusOnly) { messages.push({ role: 'user', content: HEARTBEAT_ONWARD }); continue; }
     }
     if (!reply.toolCalls.length) {
+      // The checks before a reply may end the turn: the app's, in the same order (public/turnloop.js).
+      const c = { mode, helper, automation: !!rec?.session?.automation, folder: true, canTools: activeTools.length > 0, tools: activeTools.map((t) => t.name), weak: cliWeak(model), light: false, quiet: !!joke?.quiet, final: false, asked: typed || '' };
+      const tell = (what, text) => { console.log(`${C.dim}(Comedy Harness: ${what})${C.reset}`); messages.push({ role: 'user', content: text }); };
+      const addNote = (text) => { console.log(`${C.warn}${String(text).replace(/^\*|\*$/g, '')}${C.reset}`); assistantMsg.content = `${assistantMsg.content ? `${assistantMsg.content}\n\n` : ''}${text}`; if (recMsg) recMsg.content = assistantMsg.content; };
+      const workCheck = async (files, renames) => srv.workCheck(workspace, files, renames);
       // Asked to build an app, but the code is only in the chat (or it says it made files) and nothing was written.
-      const onlyText = !ship.wrote && allowed.some((t) => t.name === 'write_file') && typed && typed.length < 4000 && BUILD_APP_RE.test(typed)
-        && (CODE_IN_CHAT_RE.test(reply.content || '') || CLAIMS_BUILT_RE.test(reply.content || ''));
-      if (onlyText && ship.built) console.log(`${C.warn}Nothing was saved: no file was written, so this app, its update.bat and its installer exist only as text above.${C.reset}`);
-      if (onlyText && !ship.built) {
-        ship.built = true;
-        const st = await shipState(path.resolve(workspace)).catch(() => ({ files: [] }));
-        console.log(`${C.dim}(Comedy Harness: nothing was written, asking it to create the files)${C.reset}`);
-        messages.push({ role: 'user', content: `Comedy Harness check: no file was written this turn. Everything in the working folder ${workspace}: ${st.files.join(', ') || '(nothing)'}. Code shown in the chat is not saved anywhere, so the app does not exist yet. Build it for real now: create each file with write_file (you can reuse the code you just wrote), check that it works, then call package_app and run "update.bat nopause". Only say a file or installer exists after a tool result shows it.` });
-        continue;
+      if (buildCheckDue(c, log, reply)) {
+        if (!checks.buildChecked) {
+          checks.buildChecked = true;
+          const st = await cliShipInfo(workspace, '.').catch(() => null);
+          if (st) { tell('nothing was written, asking it to create the files', buildCheckText(st, workspace)); continue; }
+        } else addNote(NOTHING_SAVED);
       }
-      // A new app with no update.bat or installer: one reminder, then a plain note if it still has none.
-      if (ship.folder === null && !ship.denied && created.length && allowed.some((t) => t.name === 'package_app') && isBuildRequest(typed)) {
-        const note = await cliShipNote(workspace, created);
-        if (note && !ship.asked) {
-          ship.asked = true;
-          cliActivate('package_app'); // the reminder asks for it, so it loads
-          console.log(`${C.dim}(Comedy Harness: asking it to add update.bat and the installer)${C.reset}`);
-          messages.push({ role: 'user', content: note.text });
+      // An app it just built ships with update.bat and an installer: one more pass per kind of gap, then a plain note.
+      if (shipCheckDue(c, log)) {
+        const gap = await sharedShipGap(log, workspace, (folder) => cliShipInfo(workspace, folder));
+        if (gap && !checks.shipNudged.has(gap.kind)) {
+          checks.shipNudged.add(gap.kind);
+          if (gap.kind !== 'unbuilt') cliActivate('package_app'); // the nudge asks for it, so it loads
+          tell(gap.kind === 'missing' ? 'asking it to add update.bat and the installer' : gap.kind === 'failed' ? 'update.bat failed, asking it to fix it' : 'update.bat was never run, asking it to build the setup file', shipNudgeText(gap));
           continue;
         }
-        if (note) console.log(`${C.warn}This app has no ${note.missing} yet.${C.reset}`);
+        if (gap) addNote(`*${shipNote(gap)}*`);
       }
-      // update.bat ran and failed: one pass to fix it, then a plain note.
-      if (ship.folder !== null && ship.failed && process.platform === 'win32') {
-        if (!ship.toldFix) {
-          ship.toldFix = true;
-          console.log(`${C.dim}(Comedy Harness: update.bat failed, asking it to fix it)${C.reset}`);
-          messages.push({ role: 'user', content: `Comedy Harness check: update.bat in "${ship.folder}" failed (its output is above), so there is no new setup file. Read what went wrong and fix it. If it was not found, the command was run in the wrong folder: run exactly this with run_command, which works from any folder: & "${path.join(path.resolve(workspace, ship.folder), 'update.bat')}" nopause\nIf update.bat itself failed, call package_app again with overwrite: true and real update and build commands (no comments or placeholders; leave update and build out when the app needs none), then run it again. Check that the setup .exe appeared.` });
-          continue;
-        }
-        console.log(`${C.warn}update.bat in ${path.resolve(workspace, ship.folder)} failed, so the setup file was not built. Its output above says why.${C.reset}`);
+      // Force tool mode and the check before "done" (public/steer.js).
+      if (steerDue(c, steer)) {
+        const base = await srv.previewUrlFor(workspace).catch(() => '');
+        const nudge = await sharedSteerCheck(c, log, reply, steer, { workCheck, pageAddress: (f) => pageAt(base, workspace, f), open: (rec?.session?.todos || []).filter((t) => t.status !== 'completed').map((t) => t.content) });
+        if (nudge) { tell(`${nudge.replace(/^SYSTEM: /, '').slice(0, 110)}…`, nudge); continue; }
       }
-      // package_app wrote update.bat, but it was never run: there is no setup file yet.
-      if (ship.folder !== null && !ship.ran && process.platform === 'win32') {
-        const dir = path.resolve(workspace, ship.folder);
-        const st = await shipState(dir).catch(() => null);
-        if (st?.update && !st.setup.length) {
-          if (!ship.toldRun) {
-            ship.toldRun = true;
-            console.log(`${C.dim}(Comedy Harness: update.bat was never run, asking it to build the setup file)${C.reset}`);
-            messages.push({ role: 'user', content: `Comedy Harness check: package_app wrote update.bat in "${ship.folder}", but update.bat has not been run, so there is no setup file in its installer folder yet. Run exactly this with run_command now (it works from any folder; if it downloads packages, the user is asked first): & "${path.join(dir, 'update.bat')}" nopause\nThen check that the setup .exe appeared and finish with your summary. Do not tell the user about a setup file before it exists.` });
-            continue;
-          }
-          console.log(`${C.warn}The setup file has not been built yet: double-click update.bat in ${dir} to build it.${C.reset}`);
-        }
+      // Big Brain's bug sweep (public/plugins/bigbrain.js): a small model, or thinking at Off or Low, gets one focused
+      // question with the code in front of it, once a job that changed code is done and working.
+      if (!checks.swept && sweepDue(c, log)) {
+        checks.swept = true;
+        const files = sharedSweepFiles(log).slice(0, 3).map((p) => { try { return { path: p, text: fs.readFileSync(path.resolve(workspace, p), 'utf8') }; } catch { return null; } }).filter(Boolean);
+        const note = bugSweepNote(files);
+        if (note) { tell(`bug sweep, one more look at ${files.map((f) => f.path).join(', ')}`, note); continue; }
       }
-      // Force tool mode and the check before "done" (public/steer.js), the same as the app.
-      if (['agent', 'goal', 'boost'].includes(mode) && activeTools.some((t) => t.name === 'run_command') && steer.nudges < 6 && !joke?.quiet) {
-        const lastCall = log.at(-1);
-        const lastFailed = !!lastCall && stepFailed(lastCall.content, lastCall.ok);
-        const why = steer.stalls < 3 ? stallReason(reply.content, { lastFailed, steps: log.length, names: activeTools.map((t) => t.name), echoed }) : null;
-        let nudge = why ? NUDGE[why] : '';
-        if (why) steer.stalls++;
-        const writes = log.filter((c) => ['write_file', 'edit_file', 'multi_edit', 'apply_patch'].includes(c.name) && !stepFailed(c.content, c.ok));
-        const lastWrite = writes.length ? log.lastIndexOf(writes.at(-1)) : -1;
-        if (!nudge && writes.length && steer.verify < 2 && lastWrite > steer.checkedAt) {
-          steer.checkedAt = lastWrite;
-          const files = [...new Set(writes.map((c) => c.args.path).filter(Boolean))];
-          const renames = writes.flatMap((c) => {
-            const a = c.args || {};
-            const before = c.name === 'edit_file' ? a.old_string : c.name === 'multi_edit' ? (a.edits || []).map((e) => e?.old_string || '').join('\n') : String(a.patch || '').split('\n').filter((l) => /^-(?!--)/.test(l)).join('\n');
-            const after = c.name === 'edit_file' ? a.new_string : c.name === 'multi_edit' ? (a.edits || []).map((e) => e?.new_string || '').join('\n') : String(a.patch || '').split('\n').filter((l) => /^\+(?!\+\+)/.test(l)).join('\n');
-            return renamesIn(before || '', after || '');
-          });
-          const check = srv.workCheck(workspace, files, renames);
-          const ranAfter = log.slice(lastWrite + 1).some((c) => c.name === 'run_command');
-          if (check.leftovers.length) nudge = NUDGE.leftover(check.leftovers[0]);
-          else if (check.verify && !ranAfter) nudge = NUDGE.verify(files, check.verify);
-          else if (check.slow?.length && !steer.perf) { nudge = NUDGE.slow(check.slow); steer.perf = true; } // the speed check (lib/perflint.js)
-          if (nudge) steer.verify++;
-        }
-        if (nudge) {
-          steer.nudges++;
-          console.log(`${C.dim}(Comedy Harness: ${nudge.replace(/^SYSTEM: /, '').slice(0, 110)}…)${C.reset}`);
-          messages.push({ role: 'user', content: nudge });
-          continue;
-        }
+      // Teamwork (always on): a reviewer helper checks the files this turn changed (reads them, runs them), and the
+      // agent fixes what it reports.
+      if (!checks.reviewed && reviewDue(c, log)) {
+        checks.reviewed = true;
+        const base = await srv.previewUrlFor(workspace).catch(() => '');
+        const task = reviewTask({ workspace, asked: typed, files: changedFiles(log), preview: base });
+        const r = await cliHarnessTool({ id: `call_review_${Date.now().toString(36)}`, name: 'delegate_task', args: { role: 'Reviewer', task, review: true } }, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId });
+        const v = reviewVerdict(r ? { ok: r.ok !== false, output: r.output } : null, activeTools.map((t) => t.name));
+        console.log(`  ${C.rule}╰─${C.reset} ${C.muted}${v.problems ? 'The reviewer found problems.' : v.good ? 'The reviewer found nothing to fix.' : 'No verdict from the reviewer.'}${C.reset}`);
+        if (v.problems) { messages.push({ role: 'user', content: v.text }); continue; }
       }
-      // Big Brain's bug sweep (as in the app): a small model, or thinking at Off or Low, gets one focused question with
-      // the code in front of it, once a job that changed code is done and working (public/plugins/bigbrain.js).
-      if (!swept && ['agent', 'goal', 'boost'].includes(mode) && cliWeak(model) && activeTools.some((t) => t.name === 'edit_file') && !joke?.quiet) {
-        swept = true;
-        const ok = (c) => !stepFailed(c.content, c.ok);
-        const code = (c) => APP_FILE.test(String(c.args?.path || ''));
-        const writes = log.filter((c) => ['write_file', 'edit_file', 'multi_edit'].includes(c.name) && code(c) && ok(c));
-        const runs = writes.length ? log.slice(log.lastIndexOf(writes.at(-1)) + 1).filter((c) => c.name === 'run_command') : [];
-        if (writes.length && (!runs.length || ok(runs.at(-1)))) {
-          const paths = [...new Set(log.filter((c) => ['write_file', 'edit_file', 'multi_edit', 'read_file'].includes(c.name) && code(c) && ok(c)).map((c) => String(c.args.path)))].slice(0, 3);
-          const files = paths.map((p) => { try { return { path: p, text: fs.readFileSync(path.resolve(workspace, p), 'utf8') }; } catch { return null; } }).filter(Boolean);
-          const note = bugSweepNote(files);
-          if (note) {
-            console.log(`${C.dim}(Comedy Harness: bug sweep, one more look at ${files.map((f) => f.path).join(', ')})${C.reset}`);
-            messages.push({ role: 'user', content: note });
-            continue;
-          }
-        }
-      }
-      // Still broken when the nudges ran out: say so plainly instead of letting "done" stand.
-      if (['agent', 'goal', 'boost'].includes(mode)) {
-        const writes = log.filter((c) => ['write_file', 'edit_file', 'multi_edit', 'apply_patch'].includes(c.name) && !stepFailed(c.content, c.ok));
-        if (writes.length) {
-          const lastWrite = log.lastIndexOf(writes.at(-1));
-          const runs = log.slice(lastWrite + 1).filter((c) => c.name === 'run_command');
-          const renames = writes.flatMap((c) => (c.name === 'edit_file' ? renamesIn(c.args.old_string || '', c.args.new_string || '') : []));
-          const check = srv.workCheck(workspace, [...new Set(writes.map((c) => c.args.path).filter(Boolean))], renames);
-          const note = unfinishedNote({ leftovers: check.leftovers, lastRunFailed: runs.length > 0 && stepFailed(runs.at(-1).content, runs.at(-1).ok), unverified: !runs.length ? check.verify || '' : '' });
-          if (note) console.log(`${C.warn}${note}${C.reset}`);
-        }
+      // Still broken when the nudges ran out: the reply says so instead of letting "done" stand.
+      if (isJob(mode)) { const left = await sharedUnfinished(c, log, checks, workCheck); if (left) addNote(`*${left}*`); }
+      // An empty answer (some local models stop like this, often right after a tool call failed) says so.
+      if (!String(assistantMsg.content || '').trim() && !signal?.aborted) addNote(emptyAnswerNote(log));
+      if (isJob(mode)) {
         // The report (public/report.js): what this job changed, added and ran, from the tool log, when the reply has
         // none; a report that leaves out a changed file gets it named. It stays in the history for the next turn.
         const facts = reportFacts(log);
-        let extra = '';
-        const copies = missingCopies(reply.content, facts); // "A copy of the old file is at …" (lib/oldcopies.js)
-        if (copies.length) { console.log(`\n${copies.join('\n')}`); assistantMsg.content = `${assistantMsg.content}\n\n${copies.join('\n')}`; if (recMsg) recMsg.content = assistantMsg.content; }
-        if (!hasReport(reply.content)) extra = reportText(facts);
-        else { const missing = missingFromReport(reply.content, facts); if (missing.length) extra = `Also changed this turn (from the tool log): ${missing.join(', ')}`; }
-        if (extra) { console.log(`\n${C.dim}${extra}${C.reset}`); assistantMsg.content = `${assistantMsg.content}\n\n${extra}`; if (recMsg) recMsg.content = assistantMsg.content; }
+        const full = withReport(assistantMsg.content, facts);
+        if (full !== assistantMsg.content) { console.log(`\n${C.dim}${full.slice(String(assistantMsg.content || '').length).trim()}${C.reset}`); assistantMsg.content = full; if (recMsg) recMsg.content = full; }
         if (!helper) await cliJobNotes(facts, assistantMsg.content); // the reply with the report the harness added
         // The next-step box (public/turnend.js): the model's wrap_up, or the harness's recap from the tool log.
         const box = !helper ? cliTurnWrap || harnessRecap(facts) : null;

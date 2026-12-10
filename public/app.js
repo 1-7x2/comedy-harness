@@ -57,6 +57,8 @@ import { openEnvironmentsModal, openDoctorModal } from '/envpane.js';
 import { NEEDS_INTERNET, WORKS_OFFLINE } from '/offline.js';
 import { mountDownloads } from '/downloads.js';
 import { createNetRetry, waitForNet, resumeMessages, joinResumed } from '/netretry.js';
+// One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
+import { turnCalls as logCalls, changedFiles, steerDue, steerCheck as sharedSteerCheck, unfinishedCheck as sharedUnfinished, sweepDue, sweepFiles as sharedSweepFiles, appRequest as sharedAppRequest, shipRequest, buildsInOtherWords, buildCheckDue, buildCheckText, shipCheckDue, shipGap as sharedShipGap, shipNote, shipNudgeText, reviewDue, reviewTask, reviewVerdict, withReport, guardedRun, normPath, WRITE_TOOLS, pageAt } from '/turnloop.js';
 import { steerNote, hasSteer, parseDelivery } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
 import { testCounts, prCheckCounts } from '/checks.js';
@@ -6734,41 +6736,8 @@ async function runToolCall(s, tc, run, asst) {
 // approval cards at once would be confusing). Up to 6 at a time; results go back in the order they were asked for.
 const PARALLEL_SAFE = new Set(['list_dir', 'read_file', 'search_files', 'web_fetch', 'web_search', 'find_guide', 'use_skill', 'search_chats', 'read_chat_notes', 'batch_tools']);
 const parallelSafe = (s, tc) => PARALLEL_SAFE.has(tc.name) && !tc.error && tc.args?._raw === undefined && !needsApproval(s, tc);
-const normPath = (p) => String(p || '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
-// Loop interception for every agent (main and helpers), before a call runs:
-// - an identical call that already failed in this turn is not run again (the SYSTEM note says why);
-// - the same attempt in other words (same old_string in the same file, same command) that failed twice is stopped;
-// - after three failures in a row, the next result says to stop guessing and inspect first;
-// - the same successful call again gets a reminder, and a read-only one is not run a third time.
-async function runGuarded(holder, tc, exec) {
-  if (tc.error) return noteFailure(holder, tc, { ok: false, output: tc.error });
-  const key = callKey(tc);
-  holder.failed ||= new Map(); holder.attempts ||= new Map();
-  if (holder.failed.has(key)) return noteFailure(holder, tc, { ok: false, output: repeatNote(holder.failed.get(key)) }, true);
-  const fk = failKey(tc);
-  const tries = fk ? holder.attempts.get(fk) : null;
-  if (tries && tries.count >= 2) return noteFailure(holder, tc, { ok: false, output: sameAttemptNote(tc, tries.count, tries.output) }, true);
-  const again = repeatSeen(holder, key, READ_TOOLS.has(tc.name) && tc.name !== 'find_tool');
-  if (again?.skip) return { ok: true, output: again.note };
-  const r = await exec();
-  const bad = r.ok === false || (tc.name === 'run_command' && resultFailed(r.output));
-  if (bad) {
-    holder.failed.set(key, String(r.output || ''));
-    if (fk) holder.attempts.set(fk, { count: (tries?.count || 0) + 1, output: String(r.output || '') });
-  } else if (WRITE_TOOLS.includes(tc.name) || ['run_command', 'manage_task', 'delegate_task'].includes(tc.name)) {
-    // Something changed (a file, the installed packages...): earlier failures may work now, so running the tests
-    // again after a fix is never blocked.
-    holder.failed.clear(); holder.attempts.clear();
-  } else if (fk) holder.attempts.delete(fk);
-  if (again?.note && r.ok !== false) r.output = `${again.note}\n\n${r.output}`;
-  return noteFailure(holder, tc, r, false, bad);
-}
-function noteFailure(holder, tc, r, intercepted = false, bad = r.ok === false) {
-  holder.lastFail = bad ? { key: callKey(tc), output: String(r.output || '') } : null;
-  holder.failStreak = bad ? (holder.failStreak || 0) + 1 : 0;
-  if (holder.failStreak === 3 && !intercepted) r.output = `${r.output}\n\n${failStreakNote(3)}`;
-  return r;
-}
+// Loop interception for every agent, main and helpers (guardedRun in public/turnloop.js, the CLI's too).
+const runGuarded = (holder, tc, exec) => guardedRun(holder, tc, exec, { readOnly: READ_TOOLS.has(tc.name) && tc.name !== 'find_tool' });
 // What the user's own words allow this turn, and which files this chat made (lib/guard.js on the server).
 // A helper's task is written by the agent, so it counts the chat's real last message, not the task text.
 // The chat and its turn (the last message you sent) on every model call: the server's spans for it carry them.
@@ -12180,56 +12149,38 @@ async function openAutomations(edit) {
 
 // ------------------------------------------------------------------ teamwork: helper agents
 // ---- teamwork review (see runTurn)
-const WRITE_TOOLS = ['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'notebook_edit', 'package_app', 'create_image', 'create_sound', 'create_video', 'create_3d'];
-// Files the agent (or its helpers) created or changed since the user's latest message.
-function changedThisTurn(s) {
+// ---- the turn's tool calls in the shape every surface shares (public/turnloop.js): the calls since the user's
+// latest message with their results; a call with no result yet (a helper still working) comes as pending, with its
+// helpers' calls.
+function turnLog(s) {
   const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const done = new Set(s.messages.slice(lastUser + 1).filter((m) => m.role === 'tool' && m.ok !== false).map((m) => m.toolCallId));
-  const saved = new Map(s.messages.slice(lastUser + 1).filter((m) => m.role === 'tool' && m.media?.length).map((m) => [m.toolCallId, m.media.map((x) => x.path)])); // pictures, sounds, videos
-  const files = new Set();
-  for (const m of s.messages.slice(lastUser + 1)) {
-    for (const tc of m.toolCalls || []) {
-      if (saved.has(tc.id)) for (const f of saved.get(tc.id)) files.add(String(f));
-      else if (WRITE_TOOLS.includes(tc.name) && done.has(tc.id)) files.add(String(tc.args?.path || tc.args?.file || (tc.name === 'package_app' ? `${tc.args?.folder || '.'}/update.bat` : '')).trim() || '(a patch)');
-      if (!tc.isolated) for (const c of tc.subCalls || []) if (WRITE_TOOLS.includes(c.name) && c.ok !== false && c.done) files.add(String(c.preview || '').trim() || '(a file)'); // (a helper in its own Git copy changed its branch, not this folder)
+  const turn = s.messages.slice(lastUser + 1);
+  const res = new Map(turn.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, m]));
+  const log = [];
+  for (const m of turn) {
+    for (const t of m.toolCalls || []) {
+      const r = res.get(t.id);
+      log.push(r
+        ? { id: t.id, name: t.name, args: t.args || {}, content: r.content, ok: r.ok, harness: !!t.harness, ...(r.media?.length ? { media: r.media.map((x) => x.path) } : {}), sub: t.subCalls, isolated: !!t.isolated }
+        : { id: t.id, name: t.name, args: t.args || {}, content: '', pending: true, harness: !!t.harness, sub: t.subCalls, isolated: !!t.isolated });
     }
   }
-  return [...files].filter(Boolean);
+  return log;
 }
-// ---- staying on task (public/steer.js): nudges when a reply ends the turn too early
-const steerWanted = (s, model, tools, run) => ['agent', 'goal', 'boost'].includes(s.mode) && !s.automation && hasCap(model, 'tools')
-  && tools.some((t) => t.function.name === 'run_command') && !run.light && !run.joke?.quiet && !run.final && (run.nudges || 0) < 6;
+// Files the agent (or its helpers) created or changed since the user's latest message.
+const changedThisTurn = (s) => changedFiles(turnLog(s));
+const lastAsk = (s) => userWords([...s.messages].reverse().find((m) => m.role === 'user'));
+// The turn's context for the shared checks (public/turnloop.js).
+const turnCtx = (s, model, tools, run = {}) => ({ mode: s.mode, helper: !!s.subagent, automation: !!s.automation, folder: !isNoProject(s), canTools: hasCap(model, 'tools'), tools: tools.map((t) => t.function.name), weak: weakFor(s, model), light: !!run.light, quiet: !!run.joke?.quiet, final: !!run.final, asked: lastAsk(s) });
+const workCheckFor = (s, run) => (files, renames) => api('/api/work/check', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, files, renames }), signal: run.ac.signal });
+// ---- staying on task (public/steer.js; the checks are in public/turnloop.js): nudges when a reply ends the turn too early
+const steerWanted = (s, model, tools, run) => steerDue(turnCtx(s, model, tools, run), run);
 // When the nudges run out and the changed code is still broken (a rename left behind, the last run failed, never
 // run), the reply ends with a plain note instead of standing as "done".
-async function unfinishedCheck(s, run) {
-  if (run.finalChecked || !['agent', 'goal', 'boost'].includes(s.mode) || s.automation) return '';
-  run.finalChecked = true;
-  const calls = turnCalls(s);
-  const writes = calls.filter((c) => ['write_file', 'edit_file', 'multi_edit', 'apply_patch'].includes(c.name) && !resultFailed(c.content, c.ok));
-  if (!writes.length) return '';
-  const lastWrite = calls.lastIndexOf(writes.at(-1));
-  const runs = calls.slice(lastWrite + 1).filter((c) => c.name === 'run_command');
-  let r = null;
-  try { r = await api('/api/work/check', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, files: [...new Set(writes.map((c) => c.args.path).filter(Boolean))], renames: writes.flatMap(renamesFor) }), signal: run.ac.signal }); } catch { return ''; }
-  return unfinishedNote({ leftovers: r?.leftovers || [], lastRunFailed: runs.length > 0 && resultFailed(runs.at(-1).content, runs.at(-1).ok), unverified: !runs.length ? r?.verify || '' : '' });
-}
-// ---- Big Brain's bug sweep (see runTurn): a job that changed code and is working (its last run after the change
-// did not fail), done by a shallow thinker. The files: the code it changed and read this turn.
-const CODE_WRITES = ['write_file', 'edit_file', 'multi_edit'];
-function sweepFiles(s) {
-  const calls = turnCalls(s).filter((c) => !resultFailed(c.content, c.ok));
-  const paths = calls.filter((c) => CODE_WRITES.includes(c.name) || c.name === 'read_file').map((c) => String(c.args.path || '')).filter((p) => APP_FILE.test(p));
-  return [...new Set(paths)];
-}
-function sweepWanted(s, model, tools, run) {
-  if (!['agent', 'goal', 'boost'].includes(s.mode) || s.subagent || s.automation || run.light || run.joke?.quiet || !hasCap(model, 'tools')) return false;
-  if (!tools.some((t) => t.function.name === 'edit_file') || !weakFor(s, model)) return false;
-  const calls = turnCalls(s);
-  const writes = calls.filter((c) => CODE_WRITES.includes(c.name) && APP_FILE.test(String(c.args.path || '')) && !resultFailed(c.content, c.ok));
-  if (!writes.length) return false;
-  const runs = calls.slice(calls.lastIndexOf(writes.at(-1)) + 1).filter((c) => c.name === 'run_command');
-  return !runs.length || !resultFailed(runs.at(-1).content, runs.at(-1).ok);
-}
+const unfinishedCheck = (s, run) => sharedUnfinished({ mode: s.mode, automation: !!s.automation }, turnLog(s), run, workCheckFor(s, run));
+// ---- Big Brain's bug sweep (see runTurn): a job that changed code and is working, done by a shallow thinker.
+const sweepFiles = (s) => sharedSweepFiles(turnLog(s));
+const sweepWanted = (s, model, tools, run) => sweepDue(turnCtx(s, model, tools, run), turnLog(s));
 // ---- the report at the end of a job (public/report.js)
 // What this turn's calls did, with each edit's diff for its +/− counts; files written by helpers count too.
 function turnReportFacts(s) {
@@ -12343,19 +12294,9 @@ function addProjectPath(s, current) {
 }
 function addReport(s, current) {
   if (!current) return;
-  const facts = turnReportFacts(s);
-  const copies = missingCopies(current.content, facts); // "A copy of the old file is at …" (lib/oldcopies.js), always
-  if (copies.length) { current.content = `${String(current.content || '').trimEnd()}\n\n${copies.join('\n')}`; scheduleUpdate(s, current); touch(s); }
-  const text = String(current.content || '');
-  if (!hasReport(text)) {
-    const rep = reportText(facts);
-    if (!rep) return;
-    current.content = `${text ? `${text}\n\n` : ''}${rep}`;
-  } else {
-    const missing = missingFromReport(text, facts);
-    if (!missing.length) return;
-    current.content = `${text}\n\n*Also changed this turn (from the tool log): ${missing.map((p) => `\`${p}\``).join(', ')}*`;
-  }
+  const text = withReport(current.content, turnReportFacts(s));
+  if (text === String(current.content || '')) return;
+  current.content = text;
   scheduleUpdate(s, current); touch(s);
 }
 // The end of a job (public/turnend.js): the next-step box under its last answer (the model's wrap_up, or a recap the
@@ -12394,67 +12335,14 @@ function proofHtml(m) {
   return `<figure class="proof-card"><figcaption>${ic('eye', 'inl')}<span>${esc(T('What it looks like now'))}</span>${p.where ? `<span class="pf-where notranslate">${esc(p.where)}</span>` : ''}</figcaption><img class="tool-shot" src="${esc(p.shot)}" alt="${esc(T('What it looks like now'))}"></figure>`;
 }
 // This turn's tool calls with their results (the harness's own nudges left out).
-function turnCalls(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const turn = s.messages.slice(lastUser + 1);
-  const res = new Map(turn.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, m]));
-  return turn.flatMap((m) => (m.toolCalls || []).filter((t) => res.has(t.id) && !t.harness).map((t) => ({ name: t.name, args: t.args || {}, content: res.get(t.id).content, ok: res.get(t.id).ok })));
-}
-// Renames a change made: one definition gone and a new one in its place (edit_file, multi_edit, apply_patch).
-function renamesFor(c) {
-  const a = c.args || {};
-  let before = ''; let after = '';
-  if (c.name === 'edit_file') { before = a.old_string || ''; after = a.new_string || ''; }
-  else if (c.name === 'multi_edit') { for (const e of a.edits || []) { before += `${e?.old_string || ''}\n`; after += `${e?.new_string || ''}\n`; } }
-  else if (c.name === 'apply_patch') for (const l of String(a.patch || '').split('\n')) { if (/^-(?!--)/.test(l)) before += `${l.slice(1)}\n`; else if (/^\+(?!\+\+)/.test(l)) after += `${l.slice(1)}\n`; }
-  return renamesIn(before, after).map((r) => ({ ...r, file: a.path || '' }));
-}
+const turnCalls = (s) => logCalls(turnLog(s));
 // A page in the chat's folder at its preview address (Comedy Harness serves the folder: public/preview.js), or ''.
-function pageAddress(s, file) {
-  const base = previewOf(s); if (!base) return '';
-  const ws = String(s.workspace || '').replace(/\\/g, '/').replace(/\/+$/, '');
-  let rel = String(file || '').replace(/\\/g, '/');
-  if (ws && rel.toLowerCase().startsWith(`${ws.toLowerCase()}/`)) rel = rel.slice(ws.length + 1);
-  if (/^[A-Za-z]:\//.test(rel) || rel.startsWith('/') || rel.split('/').includes('..')) return ''; // not in the folder
-  return `${base}${rel.replace(/^\.\//, '').split('/').map(encodeURIComponent).join('/')}`;
-}
-async function steerCheck(s, run, current, tools) {
-  const calls = turnCalls(s);
-  const last = calls.at(-1);
-  const lastFailed = !!last && resultFailed(last.content, last.ok);
-  const open = (s.todos || []).filter((t) => t.status !== 'completed').map((t) => t.content);
-  run.nudges ||= 0; run.stalls ||= 0;
-  if (run.stalls < 3) {
-    const why = stallReason(current.content, { lastFailed, open, steps: calls.length, names: tools.map((t) => t.function.name), echoed: !!current.echoed });
-    if (why) { run.stalls++; run.nudges++; return why === 'todo' ? NUDGE.todo(open) : NUDGE[why]; }
-  }
-  // Changed code is checked before the turn ends: leftovers of a rename, then a run of the project's check.
-  const writes = calls.filter((c) => ['write_file', 'edit_file', 'multi_edit', 'apply_patch'].includes(c.name) && !resultFailed(c.content, c.ok));
-  if (!writes.length) return null;
-  const lastWrite = calls.lastIndexOf(writes.at(-1));
-  const files = [...new Set(writes.map((c) => c.args.path).filter(Boolean))];
-  // Web files changed and nothing looked at them since (public/steer.js LIVE_CHECK_RULE): one nudge a turn to open
-  // the page, after the run check has had its say.
-  const look = () => {
-    const ui = files.filter((f) => UI_FILE.test(f));
-    if (!ui.length || run.lookNudged || calls.slice(lastWrite + 1).some((c) => LOOK_TOOLS.has(c.name))) return null;
-    run.lookNudged = true; run.nudges++;
-    const page = ui.find((f) => /\.html?$/i.test(f));
-    return NUDGE.look(ui, page && !s.noFolder ? pageAddress(s, page) : '');
-  };
-  if ((run.verifyNudges || 0) >= 2) return look();
-  if (run.checkedAt !== undefined && lastWrite <= run.checkedAt) return look(); // nothing new since the last check
-  run.checkedAt = lastWrite;
-  const ranAfter = calls.slice(lastWrite + 1).filter((c) => c.name === 'run_command' || c.name === 'manage_task');
-  const renames = writes.flatMap(renamesFor);
-  let r = null;
-  try { r = await api('/api/work/check', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, files, renames }), signal: run.ac.signal }); } catch { return null; }
-  if (r?.leftovers?.length) { run.verifyNudges = (run.verifyNudges || 0) + 1; run.nudges++; return NUDGE.leftover(r.leftovers[0]); }
-  if (r?.verify && !ranAfter.length) { run.verifyNudges = (run.verifyNudges || 0) + 1; run.nudges++; return NUDGE.verify(files.length ? files : ['files'], r.verify); }
-  // Slow spots (lib/perflint.js): one nudge a turn, with the lines and what to do instead.
-  if (r?.slow?.length && !run.perfNudged) { run.perfNudged = true; run.nudges++; return NUDGE.slow(r.slow); }
-  return look();
-}
+const pageAddress = (s, file) => pageAt(previewOf(s), s.workspace, file);
+const steerCheck = (s, run, current, tools) => sharedSteerCheck({ tools: tools.map((t) => t.function.name) }, turnLog(s), current, run, {
+  workCheck: workCheckFor(s, run),
+  pageAddress: (f) => (s.noFolder ? '' : pageAddress(s, f)),
+  open: (s.todos || []).filter((t) => t.status !== 'completed').map((t) => t.content),
+});
 // What the user sent while the AI worked (/steer, /inject, Ctrl+Enter): shown in the chat where it was read, and read
 // by the model as a harness note in the tool flow (so the turn, its report and its checks stay one turn).
 function deliverSteer(s, items) {
@@ -12486,193 +12374,47 @@ function dropEmpty(s, m) {
   if (i >= 0) s.messages.splice(i, 1);
   document.getElementById(`m-${m.id}`)?.remove();
 }
-// ---- apps ship ready to use (SHIP_RULE): update.bat and an installer
-// The user asked for an app to be built in their latest message (and didn't say to leave out the installer).
-function appRequest(s) {
-  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-  const text = userWords(lastUser);
-  return !!text && text.length < 4000 && (BUILD_APP_RE.test(text) || buildsInOtherWords(text));
-}
-// "Build me an app" in another language, read in English by the intents plugin. Languages that put the verb last
-// ("電卓アプリを作って", "कैलकुलेटर ऐप बनाओ") read "app … make".
-// A question about what the AI can do ("Was kannst du alles?…") is not one, nor a screenshot of a page ("Kannst du
-// Bildschirmfotos von Webseiten machen?" reads "screenshot von website make"); a polite "Kannst du mir eine App bauen?" is.
-function buildsInOtherWords(text) {
-  const said = intentText(text);
-  if (said === text || /\bwhat can you do\b|\bscreenshot\b/i.test(said)) return false;
-  return BUILD_APP_RE.test(said) || asksToBuild(said) || /\b(?:app|website|project)\b[^.?!\n]{0,40}\bmake\b/i.test(said);
-}
-function buildRequest(s) {
-  if (!appRequest(s)) return false;
-  return !NO_SHIP_RE.test(userWords([...s.messages].reverse().find((m) => m.role === 'user')));
-}
+// ---- apps ship ready to use (SHIP_RULE): update.bat and an installer (the checks: public/turnloop.js)
+// The user asked for an app to be built in their latest message (buildRequest: and didn't say to leave out the installer).
+const appRequest = (s) => sharedAppRequest(lastAsk(s));
+const buildRequest = (s) => shipRequest(lastAsk(s));
 // ---- "built" without building: small models answer "build me an app" with the code in the chat, or even say they
 // created the files and the installer, without writing anything. That gets one more pass with the folder's real contents.
-const buildCheckWanted = (s, model, tools, reply) => ['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.automation && !isNoProject(s) && hasCap(model, 'tools')
-  && tools.some((t) => t.function.name === 'write_file') && appRequest(s) && !changedThisTurn(s).length
-  && (CODE_IN_CHAT_RE.test(reply.content || '') || CLAIMS_BUILT_RE.test(reply.content || ''));
+const buildCheckWanted = (s, model, tools, reply) => buildCheckDue(turnCtx(s, model, tools), turnLog(s), reply);
+const shipInfoFor = (s, run) => (folder) => api('/api/fs/ship', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, folder }), signal: run.ac.signal });
 async function buildCheck(s, run) {
   let st;
-  try { st = await api('/api/fs/ship', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, folder: '.' }), signal: run.ac.signal }); } catch { return false; }
-  const tc = { id: uid(), name: 'list_dir', args: { path: '.' } };
-  const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), ship: true };
-  s.messages.push(asst);
-  if (state.current?.id === s.id) appendMessageEl(s, asst);
-  const content = `${(st.files || []).join('\n') || '(empty)'}\n\nComedy Harness check: no file was written this turn. Above is everything in the working folder ${s.workspace}. Code shown in the chat is not saved anywhere, so the app does not exist yet${st.update ? '' : ', and there is no update.bat or installer'}. Build it for real now: create each file with write_file (you can reuse the code you just wrote), check that it works, then call package_app and run "update.bat nopause". Only say a file or installer exists after a tool result shows it.`;
-  s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'list_dir', content, ok: true, ts: Date.now() });
-  scheduleUpdate(s, asst); touch(s);
+  try { st = await shipInfoFor(s, run)('.'); } catch { return false; }
+  shipCard(s, '.', buildCheckText(st, s.workspace));
   return true;
 }
-const APP_FILE = /\.(html?|css|m?js|cjs|jsx|tsx?|vue|svelte|py|pyw|cs|csproj|go|rs|java|kt|cpp|cc|c|h|rb|php|dart|swift|lua|ps1)$/i;
-// The folder the app was built in: the deepest folder that all the files written this turn share.
-function appFolder(s, files) {
-  const ws = String(s.workspace || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-  const rel = files.map((f) => String(f).replace(/\\/g, '/')).map((f) => (ws && f.toLowerCase().startsWith(`${ws}/`) ? f.slice(ws.length + 1) : f.replace(/^\.\//, '')))
-    .filter((f) => !/^([a-z]:|\/)/i.test(f) && !/(^|\/)\.\.(\/|$)/.test(f)); // only files inside the working folder
-  if (!rel.length) return null;
-  const parts = rel.map((f) => f.split('/').slice(0, -1));
-  const common = [];
-  for (let i = 0; parts.every((p) => i < p.length && p[i].toLowerCase() === parts[0][i].toLowerCase()); i++) common.push(parts[0][i]);
-  return common.join('/') || '.';
-}
-// Files the agent (or its helpers) made new since the user's latest message: an app made just now, not edits to one that was already there.
-function createdThisTurn(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const turn = s.messages.slice(lastUser + 1);
-  const made = new Set(turn.filter((m) => m.role === 'tool' && m.ok !== false && /^Created /.test(String(m.content || ''))).map((m) => m.toolCallId));
-  const files = [];
-  for (const m of turn) {
-    for (const tc of m.toolCalls || []) {
-      if (tc.name === 'write_file' && made.has(tc.id)) files.push(String(tc.args?.path || ''));
-      if (tc.name === 'apply_patch' && turn.some((x) => x.role === 'tool' && x.toolCallId === tc.id && x.ok !== false)) {
-        for (const x of String(tc.args?.patch || '').matchAll(/^\*\*\* Add File: *(.+)$/gm)) files.push(x[1].trim());
-      }
-      if (!tc.isolated) for (const c of tc.subCalls || []) if (c.created) files.push(String(c.args?.path || ''));
-    }
-  }
-  return files.filter(Boolean);
-}
-// What this turn did about shipping: the folder of its last package_app call that worked (null: none), whether
-// update.bat was run after it, and whether package_app was tried at all.
-function shipTurn(s) {
-  const turn = s.messages.slice(s.messages.map((m) => m.role).lastIndexOf('user') + 1);
-  const ok = new Set(turn.filter((m) => m.role === 'tool' && m.ok !== false).map((m) => m.toolCallId));
-  // The user said no to it: never asked about again this turn.
-  const no = new Set(turn.filter((m) => m.role === 'tool' && m.ok === false && /\bthe user (denied|declined)\b/i.test(String(m.content || ''))).map((m) => m.toolCallId));
-  const out = { folder: null, ran: false, failed: false, tried: false, denied: false };
-  for (const m of turn) for (const tc of m.toolCalls || []) if (tc.name === 'package_app' && no.has(tc.id)) out.denied = true;
-  const result = new Map(turn.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, String(m.content || '')]));
-  // The folder package_app really used: its result names it (it finds the app folder itself when none was given).
-  const usedFolder = (args, res) => (res && /^Wrote update\.bat, .*? in (.+?) for "/.exec(res)?.[1]) || String(args?.folder || '.');
-  const see = (name, args, good, res) => {
-    if (name === 'package_app') { out.tried = true; if (good) { out.folder = usedFolder(args, res); out.ran = false; out.failed = false; } }
-    if (name === 'run_command' && /\bupdate\.bat\b/i.test(String(args?.command || ''))) {
-      out.ran = true; // tried, even if the user said no: never asked twice
-      out.failed = !!res && /\*\*\* Update failed|\[exit code [1-9]\d*\]/.test(res) && !/\bthe user (denied|declined)\b/i.test(res);
-    }
-  };
-  for (const m of turn) {
-    for (const tc of m.toolCalls || []) {
-      see(tc.name, tc.args, ok.has(tc.id), result.get(tc.id));
-      if (!tc.isolated) for (const c of tc.subCalls || []) see(c.name, c.args, c.done && c.ok !== false, null);
-    }
-  }
-  return out;
-}
-const shipCheckWanted = (s, model, tools) => {
-  if (!['agent', 'goal', 'boost'].includes(s.mode) || s.subagent || s.automation || !hasCap(model, 'tools') || !tools.some((t) => t.function.name === 'package_app')) return false;
-  const t = shipTurn(s);
-  if (t.folder !== null) return !t.ran || t.failed; // packaged, but update.bat never run or failed: is there a setup file?
-  return !t.denied && buildRequest(s) && createdThisTurn(s).some((f) => APP_FILE.test(f)); // a new app, not packaged (or package_app failed)
-};
-// Not part of the app itself: tells nothing about whether the folder held something else before.
-const SHIP_NOISE = /^(\.git\w*|\.vscode|\.idea|node_modules|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|readme(\.\w+)?|license(\.\w+)?|\.env.*|__pycache__|\.venv|venv|build|dist|installer|update\.(bat|sh)|.*\.log)$/i;
-const SHIP_HINTS = {
-  web: () => 'it is plain HTML, CSS and JavaScript: no update or build commands; launch "index.html"',
-  node: (a) => `it has a package.json: package_app fills in npm install and npm update${a.build?.length ? ', and npm run build' : ''} by itself; launch ${a.launch ? `"${a.launch}"` : 'its main file'} (the PC that installs it needs Node.js)`,
-  electron: () => 'it is an Electron app: build it into an .exe first (for example with @electron/packager, which is a download: ask the user first), then give package_app that build command, the packaged folder as output and the .exe as launch',
-  python: (a) => `it is Python: launch ${a.launch ? `"${a.launch}"` : 'its main .py file'} (the PC that installs it needs Python), or bundle it into an .exe with PyInstaller first (a download: ask the user first)`,
-  dotnet: () => 'it is .NET: build with "dotnet publish -c Release -r win-x64 --self-contained -o publish", then give package_app that command, output "publish" and the .exe as launch',
-  go: () => 'it is Go: build with "go build -o <name>.exe", then files ["<name>.exe"] and that .exe as launch',
-  rust: () => 'it is Rust: build with "cargo build --release", then files ["target/release/<name>.exe"] and that .exe as launch (not the whole target/release folder)',
-};
-// Is the app this turn built ready to ship? null when it is (or when it is not this check's business), otherwise
-// { kind: 'missing' } (no update.bat or installer) or { kind: 'unbuilt' } (package_app ran, update.bat never did, so
-// there is no setup file), with the folder and what /api/fs/ship saw there.
-async function shipGap(s, run) {
-  const t = shipTurn(s);
-  const made = createdThisTurn(s).filter((f) => APP_FILE.test(f));
-  const folder = t.folder ?? appFolder(s, made);
-  if (!folder) return null;
-  let st;
-  try { st = await api('/api/fs/ship', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, folder }), signal: run.ac.signal }); } catch { return null; }
-  if (st.platform !== 'win32') return null;
-  if (t.folder !== null && t.failed) return { kind: 'failed', folder, st };
-  if (t.folder !== null) return st.update && !(st.setup || []).length ? { kind: 'unbuilt', folder, st } : null;
-  if (st.update && st.installer) return null;
-  // A folder that already held a project (or lots of other things) before this turn: the new files were added to
-  // something that was already there, so the agent decides about update.bat by itself (SHIP_RULE), no extra pass.
-  const ws = String(s.workspace || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-  const base = folder === '.' ? '' : `${folder.toLowerCase()}/`;
-  const top = new Set(made.map((f) => String(f).replace(/\\/g, '/').replace(/^\.\//, '')).map((f) => (ws && f.toLowerCase().startsWith(`${ws}/`) ? f.slice(ws.length + 1) : f))
-    .map((f) => f.toLowerCase()).filter((f) => f.startsWith(base)).map((f) => f.slice(base.length).split('/')[0]));
-  const older = (st.files || []).filter((f) => !top.has(String(f).toLowerCase()) && !SHIP_NOISE.test(f));
-  if (older.length > top.size) return null; // most of the folder was there before this turn
-  return { kind: 'missing', folder, st };
-}
-const shipWhere = (folder) => (folder === '.' ? 'the working folder' : `"${folder}"`);
-// What the reply says when the agent still did not finish after its extra pass.
-const shipNote = (gap) => (gap.kind === 'unbuilt'
-  ? `The setup file has not been built yet: double-click update.bat in ${shipWhere(gap.folder)} to build it.`
-  : gap.kind === 'failed' ? `update.bat in ${shipWhere(gap.folder)} failed, so the setup file was not built. Its output above says why.`
-    : `This app has no ${[!gap.st.update && 'update.bat', !gap.st.installer && 'installer'].filter(Boolean).join(' or ')} yet.`);
-// The extra pass, the same way the teamwork reviewer works: a look at the app folder, and what is missing.
-function shipNudge(s, gap) {
-  const { folder, st } = gap;
-  // The exact command, with the full path: models told "run it in that folder" often run it somewhere else.
-  const run = `& "${st.dir ? `${String(st.dir).replace(/[\\/]+$/, '')}\\update.bat` : 'update.bat'}" nopause`;
-  let note;
-  if (gap.kind === 'failed') {
-    note = `Comedy Harness check: update.bat in ${shipWhere(folder)} failed (its output is above), so there is no new setup file. Read what went wrong and fix it. If it was not found, the command was run in the wrong folder: run exactly this with run_command, which works from any folder: ${run}\nIf update.bat itself failed, call package_app again with overwrite: true and real update and build commands (no comments or placeholders; leave update and build out when the app needs none), then run it again. Check that the setup .exe appeared.`;
-  } else if (gap.kind === 'unbuilt') {
-    note = `Comedy Harness check: package_app wrote update.bat in ${shipWhere(folder)}, but update.bat has not been run, so there is no setup file in its installer folder yet. Run exactly this with run_command now (it works from any folder; if it downloads packages, the user is asked first): ${run}\nThen check that the setup .exe appeared and finish with your summary. Do not tell the user about a setup file before it exists.`;
-  } else {
-    const missing = [!st.update && 'update.bat', !st.installer && 'installer'].filter(Boolean).join(' and no ');
-    const hint = (SHIP_HINTS[st.app?.stack] || (() => 'give package_app the commands that update and build it, and what the shortcut should open'))(st.app || {});
-    note = `Comedy Harness check: you built an app in ${shipWhere(folder)}, but it has no ${missing} yet. Every app made in Comedy Harness ships with update.bat (one double-click updates everything) and a setup installer. Call package_app now with name (the app's name), folder "${folder}", and launch (${hint})${st.update ? '. update.bat is already there: read it, and unless it really does every step, call package_app with overwrite: true' : ''}. Then run update.bat with run_command, exactly as package_app's result shows (with its full path), check that the setup .exe appeared in its installer folder, and finish with a short summary that tells the user about update.bat and the installer.`;
-  }
-  if (gap.kind !== 'unbuilt') activateTools(s, ['package_app']); // the nudge asks for package_app: load it (it is not an everyday tool)
+// The extra pass, the same way the teamwork reviewer works: a look at the folder, and what is missing.
+function shipCard(s, folder, content) {
   const tc = { id: uid(), name: 'list_dir', args: { path: folder } };
   const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), ship: true };
   s.messages.push(asst);
   if (state.current?.id === s.id) appendMessageEl(s, asst);
-  s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'list_dir', content: `${(st.files || []).join('\n') || '(empty)'}\n\n${note}`, ok: true, ts: Date.now() });
+  s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'list_dir', content, ok: true, ts: Date.now() });
   scheduleUpdate(s, asst); touch(s);
 }
-const teamReviewWanted = (s, model) => ['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.automation && hasCap(model, 'tools') && changedThisTurn(s).some((f) => !/\.(png|jpe?g|webp|gif|ico|wav|mp3|ogg|mp4|webm)$/i.test(f)); // (pictures and sounds alone: nothing for a code review to read)
+const shipCheckWanted = (s, model, tools) => shipCheckDue(turnCtx(s, model, tools), turnLog(s));
+const shipGap = (s, run) => sharedShipGap(turnLog(s), s.workspace, shipInfoFor(s, run));
+function shipNudge(s, gap) {
+  if (gap.kind !== 'unbuilt') activateTools(s, ['package_app']); // the nudge asks for package_app: load it (it is not an everyday tool)
+  shipCard(s, gap.folder, shipNudgeText(gap));
+}
+const teamReviewWanted = (s, model) => reviewDue({ mode: s.mode, helper: !!s.subagent, automation: !!s.automation, canTools: hasCap(model, 'tools') }, turnLog(s));
 async function teamReview(s, run) {
-  const files = changedThisTurn(s);
-  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-  const task = `Review the work another agent just did in ${s.workspace}.
-The user asked: ${userWords(lastUser).slice(0, 1500)}
-Files it created or changed: ${files.join(', ')}
-
-1. Read each of those files with read_file. Look for bugs, missing pieces, and anything that would stop it from running or from doing what the user asked. Also look for other bugs in those files, even ones the user did not ask about (code that does not do what its comment or name says, a typo, a crash waiting to happen), and mark each of those "(outside the task)".
-2. If it can be run (a script, tests, a server), run it with run_command and look at what happens. A server is moved to the background and you get its address: open it with web_fetch, then stop it with manage_task kill. If the agent already left a server running (manage_task list), open its address instead of starting a second copy.${previewOf(s) ? ` A plain web page needs no server: open ${previewOf(s)}index.html (Comedy Harness serves the folder).` : ''}
-3. Check it is fast and light, as you check it works: work repeated on every frame, keystroke or loop pass that could be done once (element look-ups, new images or sounds, added listeners), animation on setInterval instead of requestAnimationFrame, busy-wait loops or synchronous requests, a game loop with no frame cap, needless nested loops over big lists, huge images. Mark each "(speed)".
-4. Do not change any files.
-Reply with LGTM on the first line only if it runs, does what was asked, is not needlessly slow, and you found no other bug. Otherwise reply with a short numbered list of concrete problems: the file, what is wrong, and how to fix it.`;
+  const task = reviewTask({ workspace: s.workspace, asked: lastAsk(s), files: changedThisTurn(s), preview: previewOf(s) });
   const tc = { id: uid(), name: 'delegate_task', args: { role: 'Reviewer', task, review: true } };
   const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), team: true };
   s.messages.push(asst);
   if (state.current?.id === s.id) appendMessageEl(s, asst);
   const r = await executeTool(s, tc, run, asst);
-  const good = r.ok && /^\W*(lgtm|looks good|all good|no (problems|issues))/i.test(String(r.output).trim());
-  // Still only narration after its nudges ("I will first list the files…"): no verdict, so no problems to fix.
-  const unfinished = r.ok && !good && stallReason(String(r.output), { names: Object.keys(TOOL_DEFS) }) === 'intent';
-  s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'delegate_task', content: good || !r.ok ? String(r.output) : unfinished ? `The reviewer did not finish its review (it only described its next step), so it reported no problems.\n(Its last note: ${String(r.output).slice(0, 400)})` : `A reviewer checked your changes and found these problems:\n${r.output}\n\nFix them, check the result again, then give your final summary.`, ok: r.ok, ts: Date.now() });
+  const v = reviewVerdict(r, Object.keys(TOOL_DEFS));
+  s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'delegate_task', content: v.text, ok: r.ok, ts: Date.now() });
   scheduleUpdate(s, asst); touch(s);
-  return r.ok && !good && !unfinished;
+  return v.problems;
 }
 // A helper: a general one, or one of the project's custom helper agents (lib/agents.js: its instructions, tools, model
 // and step limit), and optionally in its own Git worktree (lib/worktrees.js) so helpers working at the same time never
