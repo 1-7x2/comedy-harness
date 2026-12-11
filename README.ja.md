@@ -1,0 +1,99 @@
+<p align="center">
+  <img src="build/icon.png" width="112" alt="Comedy Harness のロゴ">
+</p>
+<h1 align="center">Comedy Harness</h1>
+<p align="center">Ollama と 36 のクラウドモデルプロバイダーに対応した、ローカルファーストの AI エージェントハーネスです。<br>サインインもアカウントもクラウド同期も不要。チャットはエクスポートもインポートもできる普通のファイルです。</p>
+<p align="center">
+  <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="最新リリース" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
+  <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="ビルドの状態" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
+  <a href="LICENSE"><img alt="MIT ライセンス" src="https://img.shields.io/github/license/1-7x2/comedy-harness?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> |
+  <a href="README.zh-CN.md">中文（简体）</a> |
+  <a href="README.fr.md">Français</a> |
+  <a href="README.de.md">Deutsch</a> |
+  <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.ko.md">한국어</a> |
+  <a href="README.pt.md">Português</a> |
+  <a href="README.ru.md">Русский</a> |
+  <a href="README.es.md">Español</a>
+</p>
+
+---
+
+### インストール
+
+[リリース](https://github.com/1-7x2/comedy-harness/releases/latest)から最新のセットアップをダウンロードしてください：
+
+| プラットフォーム | ダウンロード |
+| --- | --- |
+| Windows | `Comedy Harness Setup <version>.exe`（インストーラー）または `Comedy Harness-win32-x64.zip`（ポータブル版） |
+| macOS（Apple Silicon） | `Comedy Harness-<version>-arm64.dmg` または `Comedy Harness-darwin-arm64.zip` |
+| macOS（Intel） | `Comedy Harness-<version>-x64.dmg` または `Comedy Harness-darwin-x64.zip` |
+| Linux | `comedy-harness_<version>_amd64.deb`、`comedy-harness-<version>-linux-x64.tar.gz` または `Comedy Harness-linux-x64.zip` |
+
+セットアップはまだコード署名されていないため、初めて開くときに Windows や macOS が警告を出すことがあります。各リリースの `SHA256SUMS` に全ファイルのチェックサムが載っています。
+
+または、[Node.js](https://nodejs.org) 20 以降があればソースから実行できます：
+
+```bash
+git clone https://github.com/1-7x2/comedy-harness.git
+cd comedy-harness
+node server.js                 # the browser version, on http://127.0.0.1:7777
+npm install && npm run app     # the desktop app, from source
+```
+
+Windows では `Comedy Harness.cmd` をダブルクリックします。デスクトップアプリがビルド済みならそれが開き、まだならブラウザー版が開きます。ターミナル CLI も付いています（`"Comedy Harness.cmd" cli`）。詳しくは[インストールと起動](docs/ja/install.md)をご覧ください。
+
+### モデル
+
+[Ollama](https://ollama.com)（およびこの PC 上の LM Studio、llama.cpp、vLLM）によるローカルモデル、または DeepSeek、OpenAI、Anthropic、Google Gemini、OpenRouter、Groq、Mistral、xAI など 36 のクラウドプロバイダーを使えます。キーはこの PC から出ません（Windows では Windows アカウントで封印されます）。詳しくは[モデルとプロバイダー](docs/ja/models.md)をご覧ください。
+
+### エージェント
+
+Comedy Harness には、メッセージ欄の横で切り替えられる 5 つのモードがあります：
+
+- **エージェント** - 既定のモード。ファイルの読み取り・書き込み・編集、コマンドの実行、ブラウザーの操作を行い、作業をヘルパーエージェントに任せます
+- **プラン** - 読み取り専用。周りを調べたうえで、承認してもらうためのプランを出して終わります
+- **ゴール** - `/goal`：目標を達成するまで作業と確認を続けます
+- **Boost** - `/boost`：大きな変更や難しい変更のための、設計レベルの徹底した厳密さ
+- **チャット** - 会話とウェブツールのみ
+
+チームワークは常にオンです。ヘルパーのサブエージェントが同時に作業し、自分のヘルパーエージェントを Markdown で書くことができ、ヘルパーは専用の Git コピーで作業でき、エージェントが終える前にレビュー担当のヘルパーが変更されたファイルを確認します。詳しくは[エージェント](docs/ja/agents.md)をご覧ください。
+
+### できること
+
+- **組み込みツール**：[REA](docs/ja/tools.md#rea-reverse-engineer-anything-built-in)（Reverse Engineer Anything）、[CodeGraph](docs/ja/tools.md#codegraph-built-in-a-map-of-the-projects-code)、[MCP サーバー](docs/ja/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects)、AI と共有する[ブラウザータブ](docs/ja/tools.md#the-browser-tab-shared-with-the-ai)、[コンピューター操作](docs/ja/tools.md#computer-use-the-ai-works-on-your-windows-desktop)、そして画像・サウンド・動画・3D のための[メディアスタジオ](docs/ja/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code)
+- **隠しプラグイン**（すべてのモデルで動作）：[内蔵ビジョン](docs/ja/plugins.md#hidden-plugin-built-in-vision)、[カラーピッカー](docs/ja/plugins.md#hidden-plugin-the-colour-picker)、[動画フレーム](docs/ja/plugins.md#hidden-plugins-video-frames-and-picture-numbers)、[聴覚](docs/ja/plugins.md#hidden-plugin-hearing)、[言葉遊びとジョーク](docs/ja/plugins.md#hidden-plugins-wordplay-and-jokes)
+- **プロジェクト**：[ローカル、Git Worktree、SSH、WSL の環境](docs/ja/git.md#environments-local-git-worktree-ssh-and-wsl)、プルリクエスト・イシュー・Actions・PR 監視を備えた [Git と GitHub](docs/ja/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)、そして [Obsidian ノート](docs/ja/features.md#obsidian-notes)
+- **安全性**：[権限プリセット、ハードリミット、Sandbox](docs/ja/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules)、[誠実な作業ルール](docs/ja/agents.md#honest-work-no-cheating-on-tests-no-rewrites)（テストでのごまかし禁止）、[AI によるファイル変更の取り消し](docs/ja/agents.md#undo-the-ais-file-changes)
+- **どこでも**：デスクトップアプリ、ブラウザー版、[ターミナル CLI](docs/ja/cli.md#terminal-cli) で、10 の言語に対応し、Windows・macOS・Linux で動きます
+
+[すべての機能](docs/ja/features.md#what-it-does)をご覧ください。
+
+### ドキュメント
+
+| ページ | 内容 |
+| --- | --- |
+| [インストールと起動](docs/ja/install.md) | アプリの起動、ビルド、インストーラー、別のデバイスへの移行 |
+| [機能](docs/ja/features.md) | 全機能の概要、チャット、ドキュメント、Obsidian ノート、ショートカット |
+| [エージェントとモード](docs/ja/agents.md) | モード、ヘルパーエージェント、オートメーション、必要なときに読み込むツールとガイド、誠実な作業ルール |
+| [モデルとプロバイダー](docs/ja/models.md) | プロバイダー、ローカルのモデルサーバー、料金、小さなモデルでのツール呼び出し |
+| [組み込みツール](docs/ja/tools.md) | REA、CodeGraph、MCP、ブラウザータブ、コンピューター操作、メディアスタジオなど |
+| [隠しプラグイン](docs/ja/plugins.md) | ビジョン、カラーピッカー、動画フレーム、聴覚、言葉遊びとジョーク |
+| [環境、Git と GitHub](docs/ja/git.md) | ローカル、Git Worktree、SSH、WSL、プルリクエスト、イシュー、Actions、PR 監視 |
+| [権限と安全](docs/ja/permissions.md) | プリセット、ハードリミット、Sandbox、フォルダーの信頼 |
+| [ターミナル CLI とコマンド](docs/ja/cli.md) | CLI、スラッシュコマンド、`!command`、引き継ぎとエクスポート |
+| [フック、拡張機能、ストレージ](docs/ja/extend.md) | フック、拡張機能、Webhook、チャンネル、ストレージとトレース |
+| [新機能と開発の歴史](docs/ja/changelog.md) | 最新のラウンド、開発の経緯 |
+
+### コントリビュート
+
+バグ報告やアイデアは [Issues](https://github.com/1-7x2/comedy-harness/issues) で歓迎しています。プルリクエストを開く前に[コントリビューションガイド](CONTRIBUTING.md)をお読みください。セキュリティの問題を報告するには[セキュリティポリシー](SECURITY.md)をご覧ください。
+
+### ライセンス
+
+Comedy Harness は [MIT ライセンス](LICENSE)です。`public/vendor/` に同梱しているライブラリはそれぞれ独自のライセンスのままで、その一覧は [LICENSES.txt](public/vendor/LICENSES.txt) にあります。

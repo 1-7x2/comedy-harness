@@ -1,0 +1,99 @@
+<p align="center">
+  <img src="build/icon.png" width="112" alt="Comedy Harness logo">
+</p>
+<h1 align="center">Comedy Harness</h1>
+<p align="center">Harness agen AI yang mengutamakan lokal untuk Ollama dan 36 penyedia model cloud.<br>Tanpa login, tanpa akun, tanpa sinkronisasi cloud: obrolanmu adalah file biasa yang bisa kamu ekspor dan impor.</p>
+<p align="center">
+  <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
+  <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/1-7x2/comedy-harness?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> |
+  <a href="README.zh-CN.md">中文（简体）</a> |
+  <a href="README.fr.md">Français</a> |
+  <a href="README.de.md">Deutsch</a> |
+  <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.ko.md">한국어</a> |
+  <a href="README.pt.md">Português</a> |
+  <a href="README.ru.md">Русский</a> |
+  <a href="README.es.md">Español</a>
+</p>
+
+---
+
+### Pemasangan
+
+Unduh setup terbaru dari [Releases](https://github.com/1-7x2/comedy-harness/releases/latest):
+
+| Platform | Unduhan |
+| --- | --- |
+| Windows | `Comedy Harness Setup <version>.exe` (installer) atau `Comedy Harness-win32-x64.zip` (portabel) |
+| macOS (Apple Silicon) | `Comedy Harness-<version>-arm64.dmg` atau `Comedy Harness-darwin-arm64.zip` |
+| macOS (Intel) | `Comedy Harness-<version>-x64.dmg` atau `Comedy Harness-darwin-x64.zip` |
+| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` atau `Comedy Harness-linux-x64.zip` |
+
+Setup ini belum ditandatangani kode, jadi Windows atau macOS mungkin memberi peringatan saat kamu membukanya pertama kali. `SHA256SUMS` di setiap rilis mencantumkan checksum tiap file.
+
+Atau jalankan dari kode sumber dengan [Node.js](https://nodejs.org) 20 atau lebih baru:
+
+```bash
+git clone https://github.com/1-7x2/comedy-harness.git
+cd comedy-harness
+node server.js                 # the browser version, on http://127.0.0.1:7777
+npm install && npm run app     # the desktop app, from source
+```
+
+Di Windows, klik dua kali `Comedy Harness.cmd`: peluncur ini membuka aplikasi desktop jika sudah dibangun, dan jika belum, membuka versi browser. CLI terminal ikut disertakan (`"Comedy Harness.cmd" cli`). Selengkapnya di [Memasang dan memulai](docs/id/install.md).
+
+### Model
+
+Model lokal lewat [Ollama](https://ollama.com) (serta LM Studio, llama.cpp, atau vLLM di PC ini), atau 36 penyedia cloud seperti DeepSeek, OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Mistral, dan xAI. Kunci tetap di PC ini (di Windows, dienkripsi dengan akun Windows-mu). Pelajari lebih lanjut tentang [model dan penyedia](docs/id/models.md).
+
+### Agen
+
+Comedy Harness punya lima mode yang bisa kamu ganti di sebelah kotak pesan:
+
+- **Agen** - bawaan: membaca, menulis, dan mengedit file, menjalankan perintah, memakai browser, dan menyerahkan pekerjaan ke agen pembantu
+- **Rencana** - hanya-baca: melihat-lihat dulu dan diakhiri dengan rencana untuk kamu setujui
+- **Goal** - `/goal`: terus bekerja dan memeriksa sampai tujuannya tercapai
+- **Boost** - `/boost`: ketelitian arsitektural yang mendalam untuk perubahan besar atau rumit
+- **Obrolan** - hanya percakapan dan alat web
+
+Kerja tim selalu aktif: subagen pembantu bekerja pada saat yang sama, kamu bisa menulis agen pembantumu sendiri dalam Markdown, pembantu bisa bekerja di salinan Git-nya sendiri, dan pembantu peninjau memeriksa file yang diubah sebelum agen selesai. Pelajari lebih lanjut tentang [agen](docs/id/agents.md).
+
+### Apa yang dilakukannya
+
+- **Alat bawaan**: [REA](docs/id/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/id/tools.md#codegraph-built-in-a-map-of-the-projects-code), [server MCP](docs/id/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), [tab Browser](docs/id/tools.md#the-browser-tab-shared-with-the-ai) yang kamu pakai bersama AI, [computer use](docs/id/tools.md#computer-use-the-ai-works-on-your-windows-desktop) dan [studio media](docs/id/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) untuk gambar, suara, video, dan 3D
+- **Plugin tersembunyi** untuk setiap model: [penglihatan bawaan](docs/id/plugins.md#hidden-plugin-built-in-vision), [pemilih warna](docs/id/plugins.md#hidden-plugin-the-colour-picker), [frame video](docs/id/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [pendengaran](docs/id/plugins.md#hidden-plugin-hearing) dan [permainan kata dan lelucon](docs/id/plugins.md#hidden-plugins-wordplay-and-jokes)
+- **Proyek**: [lingkungan Local, Git Worktree, SSH, dan WSL](docs/id/git.md#environments-local-git-worktree-ssh-and-wsl), [Git dan GitHub](docs/id/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) dengan pull request, isu, Actions, dan PR Watch, serta [catatan Obsidian](docs/id/features.md#obsidian-notes)
+- **Keamanan**: [preset izin, batas keras, dan Sandbox](docs/id/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [aturan kerja jujur](docs/id/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (tidak curang di tes) dan [urung untuk perubahan file oleh AI](docs/id/agents.md#undo-the-ais-file-changes)
+- **Di mana saja**: aplikasi desktop, versi browser, dan [CLI terminal](docs/id/cli.md#terminal-cli), dalam 10 bahasa, di Windows, macOS, dan Linux
+
+Lihat [semua fitur](docs/id/features.md#what-it-does).
+
+### Dokumentasi
+
+| Halaman | Isinya |
+| --- | --- |
+| [Memasang dan memulai](docs/id/install.md) | Memulai aplikasi, membangunnya, installer, pindah ke perangkat lain |
+| [Fitur](docs/id/features.md) | Semuanya sekilas, obrolan, dokumen, catatan Obsidian, pintasan |
+| [Agen dan mode](docs/id/agents.md) | Mode, agen pembantu, otomatisasi, alat dan panduan sesuai kebutuhan, aturan kerja jujur |
+| [Model dan penyedia](docs/id/models.md) | Penyedia, server model lokal, harga, pemanggilan alat dengan model kecil |
+| [Alat bawaan](docs/id/tools.md) | REA, CodeGraph, MCP, tab Browser, computer use, studio media, dan lainnya |
+| [Plugin tersembunyi](docs/id/plugins.md) | Penglihatan, pemilih warna, frame video, pendengaran, permainan kata dan lelucon |
+| [Lingkungan, Git, dan GitHub](docs/id/git.md) | Local, Git Worktree, SSH, WSL, pull request, isu, Actions, PR Watch |
+| [Izin dan keamanan](docs/id/permissions.md) | Preset, batas keras, Sandbox, memercayai sebuah folder |
+| [CLI terminal dan perintah](docs/id/cli.md) | CLI, perintah slash, `!command`, handoff dan ekspor |
+| [Hook, ekstensi, dan penyimpanan](docs/id/extend.md) | Hook, ekstensi, webhook, channel, penyimpanan dan jejak |
+| [Yang baru dan riwayat](docs/id/changelog.md) | Putaran terbaru, bagaimana ini dibangun |
+
+### Berkontribusi
+
+Laporan bug dan ide disambut di [Issues](https://github.com/1-7x2/comedy-harness/issues). Sebelum membuka pull request, baca [panduan kontribusi](CONTRIBUTING.md). Untuk melaporkan masalah keamanan, lihat [kebijakan keamanan](SECURITY.md).
+
+### Lisensi
+
+Comedy Harness berlisensi [MIT](LICENSE). Pustaka yang disertakan di `public/vendor/` tetap memakai lisensinya masing-masing, yang tercantum di [LICENSES.txt](public/vendor/LICENSES.txt).

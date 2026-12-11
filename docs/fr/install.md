@@ -1,0 +1,92 @@
+<p align="center">
+  <a href="../en/install.md">English</a> |
+  <a href="../zh-CN/install.md">中文（简体）</a> |
+  <a href="../fr/install.md">Français</a> |
+  <a href="../de/install.md">Deutsch</a> |
+  <a href="../id/install.md">Bahasa Indonesia</a> |
+  <a href="../ja/install.md">日本語</a> |
+  <a href="../ko/install.md">한국어</a> |
+  <a href="../pt/install.md">Português</a> |
+  <a href="../ru/install.md">Русский</a> |
+  <a href="../es/install.md">Español</a>
+</p>
+
+[← Comedy Harness](../../README.fr.md) · [Toutes les pages](README.md)
+
+# Installer et démarrer
+
+Comment démarrer Comedy Harness (application de bureau, version navigateur ou terminal), le compiler vous-même, utiliser les programmes d’installation et transférer vos discussions sur un autre appareil.
+
+**Sur cette page :** [Le démarrer](#start-it) · [Recompiler l’application de bureau](#rebuilding-the-desktop-app) · [Compiler et utiliser les programmes d’installation](#building-and-using-the-installers) · [Passer à un autre appareil](#moving-to-another-device) · [Où se trouvent les choses](#where-things-live)
+
+<a id="start-it"></a>
+
+## Le démarrer
+
+**Application de bureau (Windows) :** ouvrez `dist/Comedy Harness-win32-x64/Comedy Harness.exe`. Tout le dossier `Comedy Harness-win32-x64` est portable : copiez-le n’importe où, ou sur une clé USB, et épinglez le `.exe` au menu Démarrer ou à la barre des tâches. Il n’a pas besoin de Node.js.
+
+**Un seul lanceur :** double-cliquez sur **`Comedy Harness.cmd`**. Il ouvre l’application de bureau si elle est compilée, sinon la version navigateur (`node server.js` sur http://127.0.0.1:7777, qui ne demande que Node.js 20+).
+
+**CLI du terminal (intégrée) :** cliquez sur le bouton `>_` en bas de la barre latérale ou tapez `/cli` pour l’ouvrir dans sa propre fenêtre ; elle travaille sur les mêmes discussions et les mêmes paramètres que l’application. Depuis un terminal : `"Comedy Harness.cmd" cli` pour la discussion interactive, ou n’importe quelle commande de la CLI comme `"Comedy Harness.cmd" run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help`.
+
+**Liens dans les prompts :** collez un lien avec votre question (`https://site.org What is this?`) et l’agent l’ouvre d’abord, puis répond à partir de la page, avec n’importe quel modèle. Les liens que vous tapez deviennent rouges, comme les liens dans les réponses, une fois confirmé qu’ils pointent vers un vrai site.
+
+**Mises à jour :** quand la branche `main` de GitHub contient quelque chose de plus récent et que toutes ses vérifications sont au vert, un bouton **Mettre à jour** apparaît à gauche du mode concentration (et la bannière de la CLI affiche `Update Now (run 'comedy upgrade' to update version)`). Il récupère `main`, recompile l’application de bureau et la rouvre. `update.bat` seul actualise les paquets et recompile sans récupérer ; `update.bat pull` récupère d’abord.
+
+L’application de bureau et la version navigateur gardent des dossiers de discussions séparés (voir plus bas). Au démarrage, l’application de bureau intègre les discussions du dossier `data/` de la version navigateur (les copies les plus récentes l’emportent), si bien que les discussions créées dans l’une ou l’autre apparaissent dans l’application. Les discussions sont enregistrées pendant qu’une réponse s’affiche encore, puis à nouveau à la fermeture de la fenêtre : un plantage ou une fermeture brutale fait perdre au plus quelques secondes. Une discussion fermée au milieu d’une réponse le signale quand vous la rouvrez (« Cette réponse s’est arrêtée quand Comedy Harness s’est fermé. Envoyez « continue » pour la laisser reprendre. »).
+
+<a id="rebuilding-the-desktop-app"></a>
+
+## Recompiler l’application de bureau
+
+```bash
+npm install
+npm run icon
+npm run package
+```
+
+`npm install` télécharge Electron (environ 110 MB) et Electron Packager. La version navigateur n’a besoin ni de l’un ni de l’autre. Lancez `npm run app` pour démarrer l’application de bureau depuis les sources sans l’empaqueter.
+
+`npm run package` règle aussi les fusibles Electron de l’application (`scripts/fuses.mjs` : pas d’exécution comme simple Node, pas de `NODE_OPTIONS` ni d’options d’inspecteur, cookies chiffrés, l’application uniquement depuis son `app.asar`). `npm run package:linux` compile l’application Linux sur n’importe quel PC. `npm run package:mac` demande un Mac, ou Windows avec le mode développeur ou des droits d’administrateur (l’application macOS contient des liens symboliques, que Windows ne laisse créer qu’à ceux-là).
+
+<a id="building-and-using-the-installers"></a>
+
+## Compiler et utiliser les programmes d’installation
+
+Chaque OS dispose d’un script facultatif de programme d’installation autonome sous `scripts/installer/`, qui n’utilise que des outils déjà fournis avec l’OS (pas de téléchargement de NSIS, WiX, Inno Setup ou `appimagetool`). Ils prennent un dossier d’application déjà empaqueté (`--app <dir>`, `--out <dir>`) et ne lancent jamais `electron-packager` eux-mêmes.
+
+- **Windows :** `npm run installer` compile `dist/Comedy Harness Setup <version>.exe` avec IExpress, intégré à Windows. Il s’installe pour l’utilisateur courant dans `%LOCALAPPDATA%\Programs\Comedy Harness` (pas de demande d’administrateur), ajoute un raccourci au menu Démarrer (raccourci sur le Bureau en option) et une entrée dans **Applications et fonctionnalités**, et écrit `uninstall.cmd`. Relancer le programme d’installation sur une installation existante la met à jour sur place. La désinstallation supprime l’application, les raccourcis et l’entrée de registre, mais conserve vos discussions et vos paramètres (`%APPDATA%\Comedy Harness`), sauf si vous tapez `YES` en mode interactif. Pour une exécution silencieuse ou scriptée : `"Comedy Harness Setup <version>.exe" /Q` (dossier par défaut) ou `/Q /C:"cmd /c .\install.cmd /S '/D=<dir>' '/NAME=<name>'"` (accepte aussi `/DESKTOP`, `/NODESKTOP`, `/NOSHORTCUTS`, `/NOREGISTRY`), et `"<dir>\uninstall.cmd" /S`.
+- **macOS :** `npm run installer:mac` (à lancer sous macOS) compile `dist/Comedy Harness-<version>-x64.dmg` et `dist/Comedy Harness-<version>-arm64.dmg` avec `hdiutil` ; ils contiennent `Comedy Harness.app` et un lien vers `/Applications`. Ouvrez le `.dmg` et faites glisser l’application dans Applications.
+- **Linux :** `npm run installer:linux` (à lancer sous Linux) compile un `.deb` pour Debian/Ubuntu (`dpkg-deb` : s’installe dans `/opt/comedy-harness/`, lanceur `/usr/bin/comedy-harness` avec les core dumps désactivés via `ulimit`, entrée `.desktop`, icône hicolor, et un script `postinst` qui règle `chrome-sandbox` sur `root:4755`) et un `.tar.gz` par utilisateur avec `install.sh` / `uninstall.sh` (`~/.local/opt/comedy-harness`, `~/.local/bin`, `~/.local/share/applications`, icônes — pas besoin de root ; sous Ubuntu 24.04+, voir la note sur `chrome-sandbox` affichée par `install.sh`). Aucune AppImage n’est compilée, car il faudrait télécharger `appimagetool`.
+- **Mises à jour :** les GitHub Releases publient à la fois les archives `.zip` portables (que le système de mise à jour intégré préfère) et les programmes d’installation ci-dessus, accompagnés de `SHA256SUMS`.
+
+<a id="moving-to-another-device"></a>
+
+## Passer à un autre appareil
+
+1. **⇅ Importer / Exporter → Exporter → Toutes les discussions** enregistre `comedy-harness-export-YYYY-MM-DD.json`.
+2. Copiez ce fichier sur l’autre appareil (clé USB, e-mail, stockage cloud…).
+3. Sur l’autre appareil : **⇅ Importer / Exporter → Importer**, puis déposez-y le fichier.
+
+L’importation ne supprime jamais rien. Si une discussion existe sur les deux appareils, la copie la plus récente l’emporte. Si le dossier de travail d’une discussion n’existe pas sur le nouvel appareil, la pastille du dossier devient jaune ; cliquez dessus pour choisir un autre dossier.
+
+<a id="where-things-live"></a>
+
+## Où se trouvent les choses
+
+- **Application de bureau :** `%APPDATA%\Comedy Harness\data\`
+- **Version navigateur :** `data/` à côté de `server.js`
+
+Chaque dossier de données contient :
+
+- `sessions/*.json` : un fichier par discussion (celles de l’application et celles de la CLI du terminal)
+- `checkpoints/<chat>/` : des copies des fichiers avant que l’IA ne les modifie (pour Rétablir et `/rewind`)
+- `settings.json` : les paramètres, y compris vos clés API (elles restent sur cet ordinateur, chiffrées avec votre compte Windows). Les anciennes clés DeepSeek uniques sont déplacées automatiquement dans la nouvelle liste de clés
+
+La fenêtre de l’application de bureau continue de fonctionner sur un autre port si le 7778 est occupé. Ses outils de développement s’ouvrent avec F12, et Ctrl+R la recharge.
+
+Définissez `COMEDY_DATA` pour stocker les données ailleurs, ou `COMEDY_PORT` pour changer de port.
+
+---
+
+[Toutes les pages](README.md) · [Fonctionnalités](features.md) →

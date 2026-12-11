@@ -1,0 +1,92 @@
+<p align="center">
+  <a href="../en/install.md">English</a> |
+  <a href="../zh-CN/install.md">中文（简体）</a> |
+  <a href="../fr/install.md">Français</a> |
+  <a href="../de/install.md">Deutsch</a> |
+  <a href="../id/install.md">Bahasa Indonesia</a> |
+  <a href="../ja/install.md">日本語</a> |
+  <a href="../ko/install.md">한국어</a> |
+  <a href="../pt/install.md">Português</a> |
+  <a href="../ru/install.md">Русский</a> |
+  <a href="../es/install.md">Español</a>
+</p>
+
+[← Comedy Harness](../../README.id.md) · [Semua halaman](README.md)
+
+# Memasang dan memulai
+
+Cara memulai Comedy Harness (aplikasi desktop, versi browser, atau terminal), membangunnya sendiri, memakai installer, dan memindahkan obrolanmu ke perangkat lain.
+
+**Di halaman ini:** [Memulai](#start-it) · [Membangun ulang aplikasi desktop](#rebuilding-the-desktop-app) · [Membangun dan memakai installer](#building-and-using-the-installers) · [Pindah ke perangkat lain](#moving-to-another-device) · [Letak semua data](#where-things-live)
+
+<a id="start-it"></a>
+
+## Memulai
+
+**Aplikasi desktop (Windows):** buka `dist/Comedy Harness-win32-x64/Comedy Harness.exe`. Seluruh folder `Comedy Harness-win32-x64` bersifat portabel: salin ke mana saja, atau ke USB stick, lalu sematkan `.exe` ke Start atau taskbar. Aplikasi ini tidak butuh Node.js.
+
+**Satu peluncur:** klik dua kali **`Comedy Harness.cmd`**. Peluncur ini membuka aplikasi desktop jika sudah dibangun, dan jika belum, membuka versi browser (`node server.js` di http://127.0.0.1:7777, hanya butuh Node.js 20+).
+
+**CLI terminal (bawaan):** klik tombol `>_` di bagian bawah bilah samping atau ketik `/cli` untuk membukanya di jendelanya sendiri, dengan obrolan dan pengaturan yang sama seperti aplikasi. Dari terminal: `"Comedy Harness.cmd" cli` untuk obrolan interaktif, atau perintah CLI apa pun seperti `"Comedy Harness.cmd" run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help`.
+
+**Tautan di prompt:** tempel tautan bersama pertanyaanmu (`https://site.org What is this?`) dan agen membukanya dulu lalu menjawab berdasarkan halaman itu, dengan model apa pun. Tautan yang kamu ketik berubah merah, seperti tautan di jawaban, begitu dipastikan mengarah ke situs sungguhan.
+
+**Memperbarui:** saat cabang `main` di GitHub punya sesuatu yang lebih baru dan semua pemeriksaannya hijau, tombol **Perbarui** muncul di sebelah kiri mode fokus (dan banner CLI menampilkan `Update Now (run 'comedy upgrade' to update version)`). Tombol itu menarik `main`, membangun ulang aplikasi desktop, lalu membukanya lagi. `update.bat` saja menyegarkan paket dan membangun ulang tanpa menarik; `update.bat pull` menarik lebih dulu.
+
+Aplikasi desktop dan versi browser menyimpan obrolan di folder yang terpisah (lihat di bawah). Saat aplikasi desktop dimulai, aplikasi itu menggabungkan obrolan dari folder `data/` milik versi browser (salinan yang lebih baru menang), sehingga obrolan yang dibuat di salah satunya muncul di aplikasi. Obrolan disimpan selagi balasan masih mengalir dan sekali lagi saat jendela ditutup, jadi crash atau penutupan mendadak paling banyak menghilangkan beberapa detik. Obrolan yang ditutup di tengah balasan akan memberi tahu saat kamu membukanya lagi ("Balasan ini berhenti saat Comedy Harness ditutup. Kirim “continue” agar dilanjutkan.").
+
+<a id="rebuilding-the-desktop-app"></a>
+
+## Membangun ulang aplikasi desktop
+
+```bash
+npm install
+npm run icon
+npm run package
+```
+
+`npm install` mengunduh Electron (sekitar 110 MB) dan Electron Packager. Versi browser tidak butuh keduanya. Jalankan `npm run app` untuk memulai aplikasi desktop dari kode sumber tanpa mengemasnya.
+
+`npm run package` juga mengatur Electron fuses aplikasi (`scripts/fuses.mjs`: tidak bisa dijalankan sebagai Node biasa, tanpa `NODE_OPTIONS` atau flag inspector, cookie terenkripsi, aplikasi hanya dari `app.asar` miliknya). `npm run package:linux` membangun aplikasi Linux di PC mana pun. `npm run package:mac` butuh Mac, atau Windows dengan Developer Mode atau hak administrator (aplikasi macOS berisi symbolic link, dan Windows hanya mengizinkan keduanya membuatnya).
+
+<a id="building-and-using-the-installers"></a>
+
+## Membangun dan memakai installer
+
+Setiap OS punya skrip installer mandiri opsional di `scripts/installer/` yang hanya memakai alat bawaan OS itu (tanpa mengunduh NSIS, WiX, Inno Setup, atau `appimagetool`). Skrip ini mengambil folder aplikasi yang sudah dikemas (`--app <dir>`, `--out <dir>`) dan tidak pernah menjalankan `electron-packager` sendiri.
+
+- **Windows:** `npm run installer` membangun `dist/Comedy Harness Setup <version>.exe` dengan IExpress bawaan Windows. Installer ini memasang per pengguna ke `%LOCALAPPDATA%\Programs\Comedy Harness` (tanpa permintaan administrator), menambahkan pintasan Start Menu (pintasan Desktop opsional) dan entri **Apps & Features**, serta menulis `uninstall.cmd`. Menjalankan setup lagi di atas pemasangan yang sudah ada akan memperbaruinya di tempat. Mencopot pemasangan menghapus aplikasi, pintasan, dan entri registry, tetapi tetap menyimpan obrolan dan pengaturanmu (`%APPDATA%\Comedy Harness`) kecuali kamu mengetik `YES` secara interaktif. Untuk menjalankan tanpa tampilan atau lewat skrip: `"Comedy Harness Setup <version>.exe" /Q` (folder bawaan) atau `/Q /C:"cmd /c .\install.cmd /S '/D=<dir>' '/NAME=<name>'"` (juga mendukung `/DESKTOP`, `/NODESKTOP`, `/NOSHORTCUTS`, `/NOREGISTRY`), dan `"<dir>\uninstall.cmd" /S`.
+- **macOS:** `npm run installer:mac` (dijalankan di macOS) membangun `dist/Comedy Harness-<version>-x64.dmg` dan `dist/Comedy Harness-<version>-arm64.dmg` dengan `hdiutil`, berisi `Comedy Harness.app` dan tautan `/Applications`. Buka `.dmg` lalu seret aplikasinya ke Applications.
+- **Linux:** `npm run installer:linux` (dijalankan di Linux) membangun `.deb` untuk Debian/Ubuntu (`dpkg-deb`: memasang ke `/opt/comedy-harness/`, peluncur `/usr/bin/comedy-harness` dengan core dump dimatikan lewat `ulimit`, entri `.desktop`, ikon hicolor, dan skrip `postinst` yang mengatur `chrome-sandbox` ke `root:4755`) serta `.tar.gz` per pengguna dengan `install.sh` / `uninstall.sh` (`~/.local/opt/comedy-harness`, `~/.local/bin`, `~/.local/share/applications`, ikon — tanpa perlu root; di Ubuntu 24.04+ lihat catatan `chrome-sandbox` yang dicetak oleh `install.sh`). AppImage tidak dibangun karena butuh `appimagetool` yang harus diunduh.
+- **Pembaruan:** GitHub Releases menerbitkan arsip `.zip` portabel (yang diutamakan oleh pembaru otomatis bawaan) sekaligus installer di atas, beserta `SHA256SUMS`.
+
+<a id="moving-to-another-device"></a>
+
+## Pindah ke perangkat lain
+
+1. **⇅ Impor / Ekspor → Ekspor → Semua obrolan** menyimpan `comedy-harness-export-YYYY-MM-DD.json`.
+2. Salin file itu ke perangkat lain (USB, email, cloud drive…).
+3. Di perangkat lain: **⇅ Impor / Ekspor → Impor**, lalu jatuhkan file itu ke sana.
+
+Mengimpor tidak pernah menghapus apa pun. Jika sebuah obrolan ada di kedua perangkat, salinan yang lebih baru yang menang. Jika folder kerja sebuah obrolan tidak ada di perangkat baru, chip folder berubah kuning; klik untuk memilih folder lain.
+
+<a id="where-things-live"></a>
+
+## Letak semua data
+
+- **Aplikasi desktop:** `%APPDATA%\Comedy Harness\data\`
+- **Versi browser:** `data/` di sebelah `server.js`
+
+Setiap folder data berisi:
+
+- `sessions/*.json`: satu file per obrolan (milik aplikasi dan milik CLI terminal)
+- `checkpoints/<chat>/`: salinan file sebelum AI mengubahnya (untuk Kembalikan dan `/rewind`)
+- `settings.json`: pengaturan, termasuk kunci API-mu (kunci tetap di komputer ini, dienkripsi dengan akun Windows-mu). Kunci DeepSeek tunggal yang lama dipindahkan ke daftar kunci baru secara otomatis
+
+Jendela aplikasi desktop tetap berjalan di port lain jika 7778 sedang dipakai. Developer tools-nya terbuka dengan F12, dan Ctrl+R memuat ulang aplikasi.
+
+Atur `COMEDY_DATA` untuk menyimpan data di tempat lain, atau `COMEDY_PORT` untuk mengganti port.
+
+---
+
+[Semua halaman](README.md) · [Fitur](features.md) →

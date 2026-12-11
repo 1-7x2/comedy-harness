@@ -1,0 +1,99 @@
+<p align="center">
+  <img src="build/icon.png" width="112" alt="Logo de Comedy Harness">
+</p>
+<h1 align="center">Comedy Harness</h1>
+<p align="center">Un harnais d’agents IA pensé d’abord pour le local, pour Ollama et 36 fournisseurs de modèles cloud.<br>Pas de connexion, pas de compte, pas de synchronisation cloud : vos discussions sont de simples fichiers que vous pouvez exporter et importer.</p>
+<p align="center">
+  <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Dernière version" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
+  <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="État de la compilation" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
+  <a href="LICENSE"><img alt="Licence MIT" src="https://img.shields.io/github/license/1-7x2/comedy-harness?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> |
+  <a href="README.zh-CN.md">中文（简体）</a> |
+  <a href="README.fr.md">Français</a> |
+  <a href="README.de.md">Deutsch</a> |
+  <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.ko.md">한국어</a> |
+  <a href="README.pt.md">Português</a> |
+  <a href="README.ru.md">Русский</a> |
+  <a href="README.es.md">Español</a>
+</p>
+
+---
+
+### Installation
+
+Téléchargez le programme d’installation le plus récent depuis les [Releases](https://github.com/1-7x2/comedy-harness/releases/latest) :
+
+| Plateforme | Téléchargement |
+| --- | --- |
+| Windows | `Comedy Harness Setup <version>.exe` (programme d’installation) ou `Comedy Harness-win32-x64.zip` (portable) |
+| macOS (Apple Silicon) | `Comedy Harness-<version>-arm64.dmg` ou `Comedy Harness-darwin-arm64.zip` |
+| macOS (Intel) | `Comedy Harness-<version>-x64.dmg` ou `Comedy Harness-darwin-x64.zip` |
+| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` ou `Comedy Harness-linux-x64.zip` |
+
+Les programmes d’installation ne sont pas encore signés, Windows ou macOS peuvent donc vous avertir la première fois que vous en ouvrez un. Le fichier `SHA256SUMS` de chaque release donne la somme de contrôle de chaque fichier.
+
+Ou lancez-le depuis les sources avec [Node.js](https://nodejs.org) 20 ou plus récent :
+
+```bash
+git clone https://github.com/1-7x2/comedy-harness.git
+cd comedy-harness
+node server.js                 # the browser version, on http://127.0.0.1:7777
+npm install && npm run app     # the desktop app, from source
+```
+
+Sous Windows, double-cliquez sur `Comedy Harness.cmd` : il ouvre l’application de bureau si elle est compilée, sinon la version navigateur. La CLI du terminal est fournie avec (`"Comedy Harness.cmd" cli`). Plus de détails dans [Installer et démarrer](docs/fr/install.md).
+
+### Modèles
+
+Des modèles locaux via [Ollama](https://ollama.com) (ainsi que LM Studio, llama.cpp ou vLLM sur ce PC), ou 36 fournisseurs cloud comme DeepSeek, OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Mistral et xAI. Les clés restent sur ce PC (sous Windows, scellées avec votre compte Windows). En savoir plus sur les [modèles et fournisseurs](docs/fr/models.md).
+
+### Agents
+
+Comedy Harness propose cinq modes, que vous choisissez à côté de la zone de message :
+
+- **Agent** - le mode par défaut : lit, écrit et modifie des fichiers, lance des commandes, utilise le navigateur et confie du travail à des agents assistants
+- **Plan** - lecture seule : explore, puis termine par un plan que vous validez
+- **Objectif** - `/goal` : continue de travailler et de vérifier jusqu’à ce que l’objectif soit atteint
+- **Boost** - `/boost` : une rigueur architecturale approfondie pour les changements importants ou délicats
+- **Discussion** - conversation et outils web uniquement
+
+Le travail d’équipe est toujours actif : des sous-agents assistants travaillent en même temps, vous pouvez écrire vos propres agents assistants en Markdown, un assistant peut travailler dans sa propre copie Git, et un assistant relecteur vérifie les fichiers modifiés avant que l’agent ne termine. En savoir plus sur les [agents](docs/fr/agents.md).
+
+### Ce qu’il fait
+
+- **Outils intégrés** : [REA](docs/fr/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/fr/tools.md#codegraph-built-in-a-map-of-the-projects-code), les [serveurs MCP](docs/fr/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), un [onglet Navigateur](docs/fr/tools.md#the-browser-tab-shared-with-the-ai) que vous partagez avec l’IA, l’[utilisation de l’ordinateur](docs/fr/tools.md#computer-use-the-ai-works-on-your-windows-desktop) et un [studio multimédia](docs/fr/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) pour les images, les sons, les vidéos et la 3D
+- **Plugins cachés** pour tous les modèles : [la vision intégrée](docs/fr/plugins.md#hidden-plugin-built-in-vision), [le sélecteur de couleur](docs/fr/plugins.md#hidden-plugin-the-colour-picker), [les images de vidéo](docs/fr/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [l’ouïe](docs/fr/plugins.md#hidden-plugin-hearing) et [les jeux de mots et les blagues](docs/fr/plugins.md#hidden-plugins-wordplay-and-jokes)
+- **Projets** : [environnements Local, Git Worktree, SSH et WSL](docs/fr/git.md#environments-local-git-worktree-ssh-and-wsl), [Git et GitHub](docs/fr/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) avec les pull requests, les tickets, Actions et le suivi de PR, et les [notes Obsidian](docs/fr/features.md#obsidian-notes)
+- **Sécurité** : [préréglages d’autorisation, limites strictes et le Sandbox](docs/fr/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [règles de travail honnête](docs/fr/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (pas de triche sur les tests) et l’[annulation des modifications de fichiers faites par l’IA](docs/fr/agents.md#undo-the-ais-file-changes)
+- **Partout** : l’application de bureau, la version navigateur et la [CLI du terminal](docs/fr/cli.md#terminal-cli), en 10 langues, sous Windows, macOS et Linux
+
+Voir [toutes les fonctionnalités](docs/fr/features.md#what-it-does).
+
+### Documentation
+
+| Page | Contenu |
+| --- | --- |
+| [Installer et démarrer](docs/fr/install.md) | Démarrer l’application, la compiler, les programmes d’installation, passer à un autre appareil |
+| [Fonctionnalités](docs/fr/features.md) | Tout en un coup d’œil, les discussions, les documents, les notes Obsidian, les raccourcis |
+| [Agents et modes](docs/fr/agents.md) | Les modes, les agents assistants, les automatisations, les outils et guides à la demande, les règles de travail honnête |
+| [Modèles et fournisseurs](docs/fr/models.md) | Les fournisseurs, les serveurs de modèles locaux, les prix, l’appel d’outils avec les petits modèles |
+| [Outils intégrés](docs/fr/tools.md) | REA, CodeGraph, MCP, l’onglet Navigateur, l’utilisation de l’ordinateur, le studio multimédia et plus encore |
+| [Plugins cachés](docs/fr/plugins.md) | Vision, sélecteur de couleur, images de vidéo, ouïe, jeux de mots et blagues |
+| [Environnements, Git et GitHub](docs/fr/git.md) | Local, Git Worktree, SSH, WSL, pull requests, tickets, Actions, suivi de PR |
+| [Autorisations et sécurité](docs/fr/permissions.md) | Préréglages, limites strictes, le Sandbox, faire confiance à un dossier |
+| [CLI du terminal et commandes](docs/fr/cli.md) | La CLI, les commandes slash, `!command`, la passation et l’export |
+| [Hooks, extensions et stockage](docs/fr/extend.md) | Hooks, extensions, webhooks, canaux, stockage et traces |
+| [Nouveautés et historique](docs/fr/changelog.md) | Les dernières vagues de fonctionnalités, comment il a été construit |
+
+### Contribuer
+
+Les rapports de bugs et les idées sont les bienvenus dans les [Issues](https://github.com/1-7x2/comedy-harness/issues). Avant d’ouvrir une pull request, lisez le [guide de contribution](CONTRIBUTING.md). Pour signaler un problème de sécurité, consultez la [politique de sécurité](SECURITY.md).
+
+### Licence
+
+Comedy Harness est sous [licence MIT](LICENSE). Les bibliothèques fournies dans `public/vendor/` conservent leurs propres licences, listées dans [LICENSES.txt](public/vendor/LICENSES.txt).
