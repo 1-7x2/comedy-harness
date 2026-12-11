@@ -1,0 +1,90 @@
+<p align="center">
+  <a href="../en/changelog.md">English</a> |
+  <a href="../zh-CN/changelog.md">中文（简体）</a> |
+  <a href="../fr/changelog.md">Français</a> |
+  <a href="../de/changelog.md">Deutsch</a> |
+  <a href="../id/changelog.md">Bahasa Indonesia</a> |
+  <a href="../ja/changelog.md">日本語</a> |
+  <a href="../ko/changelog.md">한국어</a> |
+  <a href="../pt/changelog.md">Português</a> |
+  <a href="../ru/changelog.md">Русский</a> |
+  <a href="../es/changelog.md">Español</a>
+</p>
+
+[← Comedy Harness](../../README.zh-CN.md) · [所有页面](README.md)
+
+# 新功能与历史
+
+最新几轮的功能、Comedy Harness 是如何构建的，以及从 Local AI Studio 继承过来的内容。
+
+**本页内容：** [2026 年 12 月的新功能：代码模式、通过 ACP 连接 IDE、离线提示、更新按钮、环境置顶](#new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins) · [本轮的新功能](#new-in-this-round) · [它是如何构建的](#how-it-was-built) · [来自 Local AI Studio](#from-local-ai-studio)
+
+<a id="new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins"></a>
+
+## 2026 年 12 月的新功能：代码模式、通过 ACP 连接 IDE、离线提示、更新按钮、环境置顶
+
+- **代码模式，Anthropic 的做法**（`lib/codemode.js`、`lib/coderun.js`、`lib/coderun-host.mjs`、`code-mode` 指南）。它遵循 Anthropic 的 [Code execution with MCP](https://www.anthropic.com/research/code-execution-with-mcp) 和 Pi 的 codemode。在 `run_code` 中，每个工具都是只读目录树 `servers/<server>/<tool>.js` 里的一个函数（MCP 服务器、REA，以及应用自己的工具放在 `builtin` 下）。代码列出服务器，用 `searchTools(query, detail)` 查找工具，只读取它需要的定义，而不是预先加载每一个模式。MCP 和 REA 的回答以对象的形式返回，所以代码可以对它们进行筛选，只有它记录或返回的内容才会到达模型。`workspace/` 在多次运行之间保存文件，`skills/<name>/` 保存可复用的函数（`importSkill`），每个项目一套，位于 Comedy Harness 的数据文件夹中。**在代码模式中隐藏个人数据**（设置 → 权限，默认关闭）：电子邮件、电话号码、银行卡号、IBAN 和社会安全号码会以 `[EMAIL_1]` 这样的令牌形式送达模型，之后某次工具调用中的令牌会变回真实的值，所以数据可以在工具之间流动，而模型看不到它们。
+- **IDE 通过 ACP 连接**（`lib/acp.js`、`lib/ideconnect.js`、设置 → 通用 → IDE 连接、`comedy setup-ide`）。Comedy Harness 是一个 [Agent Client Protocol](https://agentclientprotocol.com) 代理（`comedy acp`，基于 stdio 的 JSON-RPC，协议版本 1）：IDE 启动它，就得到同样的代理、模型、聊天、模式（代理、计划、聊天、目标、Boost）、计划和批准，编辑还带有差异。在 IDE 中创建的聊天会显示在应用的侧边栏中，`session/load` 会重新打开它们。IDE 的模型选择器会列出 Comedy Harness 拥有的每个模型（最近使用的在前，然后是 Ollama，再是各个提供商的），旁边是思考级别和模式，更改其中任何一项，聊天都会继续；T3 Code 保留前 256 个，其他任何模型都可以在那里作为自定义模型输入（`openrouter:…`、`ollama:…`）。桌面应用在启动时会向它找到的每个 IDE 注册自己：Zed、JetBrains 系列 IDE、Windsurf、T3 Code（几秒内就会发现，无需重启）、每个 Obsidian 仓库（没有 **Agent Client** 插件的仓库会得到 **安装插件…**：它从 GitHub 下载插件，约 1 MB，每次都会询问，在那个仓库中启用它并连接；之后请重启 Obsidian，当它询问是否信任仓库作者时，请选择信任，插件才会运行），以及 VS Code 系列（VS Code、Cursor、Antigravity、Kiro、Trae、VSCodium；它们需要 **ACP Client** 扩展，那是一次下载，所以每次都会询问）。每个 IDE 的设置文件都会先得到一份 `.comedy-backup` 副本，其中的其他设置保持不动，**断开连接** 会再把条目取出来。设置 → 通用 中的 **让 Comedy Harness 与这台电脑上的 IDE 保持连接** 可以关闭启动时的检查。目前还不支持通过 ACP 传递：提示中的图片，以及 IDE 传入的 MCP 服务器。代理使用这台电脑上的 Node.js 和源码文件夹里的 `cli.js` 运行。
+- **哪些功能离线时不能用**（`public/offline.js`、`lib/netcheck.js`）。没有互联网或没有 Wi-Fi 时，消息框上方会显示一条简短的提示：“你已离线。在重新联网之前，有些功能无法使用。”**哪些功能不能用** 会列出它们（云端模型、网页搜索和页面、GitHub、网站上的你的浏览器、在线 MCP 服务器、下载和安装、SSH 文件夹、使用云端模型的自动化），以及哪些仍然可用。它只在离线时显示，互联网恢复后会自动消失。CLI 在它的横幅中显示“offline”，`/offline` 会列出同样的内容。`public/offline.js` 是唯一的清单；Obsidian 的完成清单在“Needs internet vs works offline”下与它保持一致。
+- **更新按钮**（`lib/selfupdate.js`、`GET /api/self-update`、设置 → 通用 → 检查更新）。位于专注模式左边，用强调色显示。只有当 GitHub 的 `main` 分支领先于这份副本，**并且** 那次提交上的每项检查都通过时才会显示；有检查在等待或有一项失败时，就没有这个按钮。点击它会说明有多少项更改，然后在它自己的窗口里运行 `update.bat pull relaunch`：Comedy Harness 关闭，拉取 `main`，重新构建并再次打开。打包后的应用会在它旁边找到它的源码文件夹（`build/version.json` 记录了它由哪次提交构建，由 `scripts/stamp-version.mjs` 写入）。它不会在另一个分支上或有未提交更改时运行，并会说明原因。
+- **环境置顶和更多文件夹**：见上文的环境。
+- **顺手修复**：用 `/add-dir` 添加的文件夹有时会缺失于聊天的文件夹列表（`addedFolders` 辅助函数跳过了聊天自己的列表）。
+
+<a id="new-in-this-round"></a>
+
+## 本轮的新功能
+
+- **你自己的浏览器**（设置 → 你的浏览器…；`extension/`、`lib/userbrowser.js`、`lib/bridgehost.mjs`）。Comedy Harness Bridge 扩展（在 Chrome、Edge、Brave 或 Vivaldi 中以未打包方式加载）让 AI 能通过 `user_browser` 工具使用你已登录的那个浏览器：列出标签页、打开、读取（文本和带编号的元素）、点击、输入、滚动、截图、在页面中运行 JavaScript。每次调用都会询问你，即使在 Turbo 中也一样，除非你为这个聊天允许它；它绝不会在密码框中输入，工具栏按钮可以让它暂停。**设置** 会写出一个小型辅助程序（由 Node.js 运行），并且只为这台电脑上有的浏览器注册它（你的用户注册表项，不需要管理员权限）；**移除** 会把这一切收回。`comedy browser setup|status|remove`。
+- **用大白话写的端到端测试**（`lib/e2e.js`、`run_e2e` 工具、`/e2e`、`comedy test`、e2e-tests 指南）。测试规格是 `.comedy/tests/<name>.test.md`，其中的步骤类似 `- open /login`、`- type "ada@example.com" into "Email"`、`- click "Sign in"`、`- see "Welcome"`。它们在无头的 Chrome 或 Edge 中运行，使用一次性的配置文件，每个测试一个全新的上下文，网络被限制在这台电脑上（其他任何地址都会被拒绝并列出）；失败的步骤会给出原因和一张截图。
+- **SSH 文件夹**（文件夹菜单 → SSH 文件夹…；`lib/remote.js`）。项目可以是另一台电脑上的 `user@host:/path`：列出、读取、写入、编辑、搜索和运行命令都能通过这台电脑自己的 ssh 和你的密钥在那里工作，适用同样的批准规则（Sandbox 会拒绝在那里运行命令，因为它无法把命令限制住）。当 ssh 需要密码、口令短语，或者对新主机回答“是”时，问题会在应用中弹出（或者在 CLI 中，隐藏输入），答案不会被保存。终端面板会在该文件夹中打开一个 ssh 会话。`comedy run --dir ssh://user@host/path …` 也可以用。
+- **操作系统沙箱和命令中的机密**：见上文的权限。
+- **产物**：图表（Chart.js）、可排序的表格（Grid.js）、带演讲者视图的幻灯片、每个产物的版本（‹ v2 of 3 ›）、HTML 产物的小型运行时（`window.comedy.store`、经你同意后询问 AI、给 AI 的评论）、在单独窗口中 **作为应用打开** / **演示**、**另存为 PDF**、回复中的图片，以及对任意回复 **另存为…** Word / PDF / Markdown。
+- **终端与 Git**：终端面板中的真实终端（node-pty，在你要求时安装）、命令输出中的颜色；文件面板的 Git 区域，带统一和并排的差异、按文件和按补丁块暂存、由 AI 写提交信息的提交、拉取/推送，以及 GitHub 拉取请求（列出、带检查和评论的详情、评论、创建、检出）。
+- **桌面**：托盘、全局快捷键呼出的快速输入框、`comedy://` 链接、开机启动、带“打开”的通知、任务栏徽章、从你自己的源检查更新、在单独窗口中的聊天、页内查找（Ctrl+F）、与 AI 共享的浏览器标签页的实时标签（元素选取器、控制台和网络日志），以及 `screen_capture`（每次都询问；Comedy Harness 会为此把自己最小化）。
+- **技能、插件和 mod**：带允许的工具、模型、分叉运行、路径提示、钩子和 `!command` 行的技能（`/skill-doctor`）；来自文件夹、zip、git、npm 或市场的插件（命令、技能、代理、钩子、MCP 服务器、`.mcpb` 包、评测）；添加状态栏、面板、命令和工具检查的 mod，每个都在被锁定的 worker 中运行。
+- **工具**：`lsp` 工具（TypeScript 和 Python 语言服务器：错误、定义、引用、重命名）、代码模式（`run_code` 和已保存的工作流）、有 ripgrep 时就用它、聊天索引和文件索引、支持包和崩溃日志。
+
+<a id="how-it-was-built"></a>
+
+## 它是如何构建的
+
+这套功能是通过用 REA 对已安装的 **DeepSeek Harness 0.2.2-rc.3** 和 **Ollama app 0.40.16** 做逆向工程（仅静态分析）绘制出来的。这里所有的代码都是原创的。没有从任何一个应用中复制代码、品牌或资源。
+
+`public/memory.js` 中的记忆规则，遵循了 Google 的 Gemini 代理处理记忆的方式，这是用 REA 从已安装的 **Antigravity** 语言服务器中绘制出来的（仅静态字符串）：记忆记录的是你是谁、你希望得到怎样的帮助，而不是你问了什么；它们保留来源，被更新而不是重复；它们被当作起点，而不是事实依据。代码和提示都是 Comedy Harness 自己的。
+
+`public/providers.js` 中的提供商列表（提供商 ID、端点、认证方式、模型 ID 和能力标志）是用 REA 从 DeepSeek Harness 内置的提供商目录中绘制出来的。只沿用了这些事实；请求、流式传输和发现的代码都是 Comedy Harness 自己的。
+
+<a id="from-local-ai-studio"></a>
+
+## 来自 Local AI Studio
+
+这些来自 create-tools-studio 中的 Local AI Studio 插件，并为 Comedy Harness 重写过：
+
+- **记忆**：跨聊天记住的关于你的事情。你可以自己添加，对代理说“remember that…”，或者打开自动记忆。记忆是你设置导出的一部分。只保留持久的内容：你陈述的关于自己的事实、偏好、长期规则（“always…”“from now on…”）和更正。问题、搜索和一次性的任务绝不会被保存。自动记忆会在询问模型之前，先用代码把这些过滤掉，然后检查模型建议的每条记忆是否与你实际说过的相符（`public/memory.js`）。
+  记忆面板有自己的 **导入** 和 **导出** 按钮：一个小小的 `comedy-harness-memory-YYYY-MM-DD.json` 文件，里面只有你的记忆。导入是合并（不会移除任何东西，重复的会被跳过，机密会被拒绝），也接受完整的导出文件或每行一条记忆的纯文本列表。
+- **较早的聊天**：当你提到之前的对话（“what did we talk about last time?”“the script we made the other day”）时，Comedy Harness 会翻查你较早的聊天，并把匹配的部分交给模型。带工具的模型也可以自己调用 `search_chats`，并在你要求时用 `remember` 保存它们找到的内容。
+- **网页搜索**：代理可以在获取页面之前先搜索网页（先 DuckDuckGo，然后 Wikipedia，再是粉丝维基）。结果会与你的问题对照，只与问题共享一个词的结果会被丢弃（问狗为什么可爱，不会再带回一部叫“2 Stupid Dogs”的动画片）。有些网络服务商会把 DuckDuckGo 的地址重定向到一个拦截页面（搜索随后会因 SSL 错误而失败，尽管在你的浏览器里 DuckDuckGo 能正常打开，因为浏览器使用了安全 DNS）。Comedy Harness 会注意到这一点，并同样通过安全 DNS（DNS over HTTPS）查找这个地址。每个搜索来源都是如此：Wikipedia、粉丝维基，以及用你的密钥访问的 Tavily 和 Brave API，所以在 API 地址被拦截的地方，密钥仍然有效。每个被拦截的地址都会被记住，所以之后的搜索会立刻通过安全 DNS。如果 DuckDuckGo 在连续很多次搜索之后用机器人检查来应答，它会被暂停 10 分钟，期间由 Wikipedia 和粉丝维基来回答；在设置里添加一个免费的 Tavily 或 Brave 密钥可以避免这种情况。
+- **事实是查出来的，不是猜出来的**：对于关于某个具名事物的事实性问题（“Name 5 Silksong characters”“Who made Undertale?”），Comedy Harness 会先搜索，任何模型都一样，并读取最佳文章中匹配的章节（剧情和角色、发行……）。答案中的名字列表随后会与找到的内容核对：编造的名字会让答案重做一次，仍然无法验证的内容会在答案下面标记出来。
+- **每个模型都会得到的规则**（`public/textrules.js`）：尽管有错别字、糟糕的语法或缺失的上下文，也要读懂用户的意图；绝不撒谎或编造（笑话和虚构作品只在被要求或显而易见时才可以）；真相就是不知道时，就说“I don't know”；只回答被问到的。
+- **附件警告**：当所选模型无法完全使用某个文件时，文件标签会变红并给出原因：没有视觉能力的模型上的图片，或者比模型上下文还长的文本文件。
+- **书写效果**：思考的文字像回复一样逐字打出来，而你在消息中高亮选中的文字，在这条消息还在书写时会一直保持高亮。
+- **名称**：每个模型都被告知，要按你和来源的拼写方式来拼写名称，被拆开的名称会在回复之后被拼回去（你写的是 Deltarune 时，“Delta Rune”会变成“Deltarune”）。
+- **工作室工具**（AI 自己的工具：没有按钮，没有侧边栏入口；结果在聊天中显示为卡片）。代码：`lib/studio.js`、`lib/office/`、`public/studio.js`、`public/calc.js`。
+  - **骰子和硬币**（`roll_dice`、`flip_coin`）：来自操作系统的真正随机数。`d20`、`2d6+3`、`4d6kh3`、优势 / 劣势、`d100`。
+  - **智能计算器**（`calculate`，仅限英语）：精确的分数、百分比、乘方、根、阶乘、单位换算、平均数、质数、一次和二次方程。消息中的数学会在模型回答之前先算出来。
+  - **调色板**（`detect_palette`）：EveryInk 的“从图片取调色板”（它的中位切分，经过改进，不会出现图片里没有的混合色，或者取它最常用的精确颜色），2 到 32 种颜色，带占比和情绪标签，可以复制为 CSS 变量、JSON 或 GIMP 调色板。代码：`lib/vision/colors.js`。
+  - **图片中的文字**（`read_image_text`）：EveryInk 的“图片转文字”引擎：把 Windows 的离线文字识别，对一连串清理过的副本（Standard、Pixel Font Boost、Colour-Channel Dark Mode、Scribble & Cursive、Inverted、Binarization）逐一运行并打分，再按位置逐行合并。当模型看不了图片，或者你问一张图片上写了什么时，它会自己运行。代码：`lib/vision/ocr.js`。
+  - **内置视觉**（`look_at_image`，隐藏插件）：见下文。
+  - **取色器**（`pick_color`，隐藏插件）：指定点的精确颜色、文字的颜色，或者图片的颜色角色，已清理掉压缩噪点；见下文。
+  - **PowerPoint**（`create_presentation`）：28 种版式（图表、仪表板、表格、时间线、漏斗、路线图、SWOT、定价……）和 14 种主题，用原生形状绘制，带演讲者备注。
+  - **Word**（`create_document`）和 **Excel**（`create_spreadsheet`）：把 Markdown 变成带样式的 `.docx`（封面、目录、表格、提示框、页码）；带数字格式、实时公式、合计、筛选器和彩色状态单元格的工作表。
+  - **直接回答**：一次掷骰、一次抛硬币、一个算式、一份调色板或一个构建好的文件，由框架自己报告，不经过模型，所以是即时的，也不会被错误地转述。如果缺少什么（哪种骰子、没有附加图片、没有主题），它会先询问。
+  - **斜杠命令** 作为第二种入口：`/roll d20`、`/flip`、`/calc 15% of 240`、`/palette`、`/ocr`、`/ppt topic`、`/doc topic`、`/sheet topic`。
+  - 文件会保存到 `Documents\Comedy Harness`，除非给出了路径，并列在产物面板中。本地模型不必调用这些工具：框架会发现这个请求，让模型写出内容，再构建文件。像“add a slide about pricing”这样的后续请求会重新构建它。
+- **可信度**：本地模型的回答会显示模型有多大把握的估计。它不是正确性的保证。
+
+“选择其他文件夹…”会打开 Windows 的文件夹选择器。
+
+---
+
+← [钩子、扩展与存储](extend.md) · [所有页面](README.md)

@@ -1,0 +1,99 @@
+<p align="center">
+  <img src="build/icon.png" width="112" alt="Логотип Comedy Harness">
+</p>
+<h1 align="center">Comedy Harness</h1>
+<p align="center">Среда для ИИ-агентов, которая в первую очередь работает локально, — для Ollama и 36 облачных провайдеров моделей.<br>Без входа, без аккаунта, без облачной синхронизации: ваши чаты — обычные файлы, которые можно экспортировать и импортировать.</p>
+<p align="center">
+  <a href="https://github.com/VROOM-YAY/comedy-harness/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/VROOM-YAY/comedy-harness?style=flat-square&label=release"></a>
+  <a href="https://github.com/VROOM-YAY/comedy-harness/actions/workflows/build.yml"><img alt="Статус сборки" src="https://img.shields.io/github/actions/workflow/status/VROOM-YAY/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
+  <a href="LICENSE"><img alt="Лицензия MIT" src="https://img.shields.io/github/license/VROOM-YAY/comedy-harness?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> |
+  <a href="README.zh-CN.md">中文（简体）</a> |
+  <a href="README.fr.md">Français</a> |
+  <a href="README.de.md">Deutsch</a> |
+  <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.ko.md">한국어</a> |
+  <a href="README.pt.md">Português</a> |
+  <a href="README.ru.md">Русский</a> |
+  <a href="README.es.md">Español</a>
+</p>
+
+---
+
+### Установка
+
+Скачайте самый новый установщик из [Releases](https://github.com/VROOM-YAY/comedy-harness/releases/latest):
+
+| Платформа | Что скачать |
+| --- | --- |
+| Windows | `Comedy Harness Setup <version>.exe` (установщик) или `Comedy Harness-win32-x64.zip` (портативная версия) |
+| macOS (Apple Silicon) | `Comedy Harness-<version>-arm64.dmg` или `Comedy Harness-darwin-arm64.zip` |
+| macOS (Intel) | `Comedy Harness-<version>-x64.dmg` или `Comedy Harness-darwin-x64.zip` |
+| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` или `Comedy Harness-linux-x64.zip` |
+
+Установщики пока не подписаны, поэтому при первом запуске Windows или macOS может показать предупреждение. Файл `SHA256SUMS` в каждом релизе содержит контрольные суммы всех файлов.
+
+Или запустите из исходников с [Node.js](https://nodejs.org) версии 20 или новее:
+
+```bash
+git clone https://github.com/VROOM-YAY/comedy-harness.git
+cd comedy-harness
+node server.js                 # the browser version, on http://127.0.0.1:7777
+npm install && npm run app     # the desktop app, from source
+```
+
+В Windows дважды щёлкните `Comedy Harness.cmd`: он откроет настольное приложение, если оно собрано, а иначе — браузерную версию. Терминальный CLI идёт в комплекте (`"Comedy Harness.cmd" cli`). Подробнее — в разделе [Установка и запуск](docs/ru/install.md).
+
+### Модели
+
+Локальные модели через [Ollama](https://ollama.com) (а также LM Studio, llama.cpp или vLLM на этом ПК) или 36 облачных провайдеров, например DeepSeek, OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Mistral и xAI. Ключи остаются на этом ПК (в Windows они зашифрованы привязкой к вашей учётной записи Windows). Подробнее о [моделях и провайдерах](docs/ru/models.md).
+
+### Агенты
+
+В Comedy Harness пять режимов, которые переключаются рядом с полем сообщения:
+
+- **Агент** — режим по умолчанию: читает, пишет и правит файлы, запускает команды, пользуется браузером и передаёт работу агентам-помощникам
+- **План** — только чтение: изучает обстановку и в конце предлагает план на ваше одобрение
+- **Цель** — `/goal`: продолжает работать и проверять, пока цель не достигнута
+- **Boost** — `/boost`: глубокая архитектурная строгость для больших или сложных изменений
+- **Чат** — только разговор и веб-инструменты
+
+Командная работа включена всегда: субагенты-помощники работают одновременно, вы можете писать собственных агентов-помощников в Markdown, помощник может работать в своей копии Git, а агент-рецензент проверяет изменённые файлы, прежде чем агент закончит. Подробнее об [агентах](docs/ru/agents.md).
+
+### Что он умеет
+
+- **Встроенные инструменты**: [REA](docs/ru/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/ru/tools.md#codegraph-built-in-a-map-of-the-projects-code), [MCP-серверы](docs/ru/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), [вкладка «Браузер»](docs/ru/tools.md#the-browser-tab-shared-with-the-ai), общая с ИИ, [управление компьютером](docs/ru/tools.md#computer-use-the-ai-works-on-your-windows-desktop) и [медиастудия](docs/ru/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) для картинок, звуков, видео и 3D
+- **Скрытые плагины** для любой модели: [встроенное зрение](docs/ru/plugins.md#hidden-plugin-built-in-vision), [пипетка цвета](docs/ru/plugins.md#hidden-plugin-the-colour-picker), [кадры видео](docs/ru/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [слух](docs/ru/plugins.md#hidden-plugin-hearing) и [игра слов и шутки](docs/ru/plugins.md#hidden-plugins-wordplay-and-jokes)
+- **Проекты**: [окружения Local, Git Worktree, SSH и WSL](docs/ru/git.md#environments-local-git-worktree-ssh-and-wsl), [Git и GitHub](docs/ru/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) с пул-реквестами, задачами, Actions и отслеживанием PR, а также [заметки Obsidian](docs/ru/features.md#obsidian-notes)
+- **Безопасность**: [пресеты разрешений, жёсткие ограничения и Sandbox](docs/ru/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [правила честной работы](docs/ru/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (никакого жульничества с тестами) и [отмена изменений файлов, сделанных ИИ](docs/ru/agents.md#undo-the-ais-file-changes)
+- **Везде**: настольное приложение, браузерная версия и [терминальный CLI](docs/ru/cli.md#terminal-cli), на 10 языках, в Windows, macOS и Linux
+
+Смотрите [все возможности](docs/ru/features.md#what-it-does).
+
+### Документация
+
+| Страница | Что на ней |
+| --- | --- |
+| [Установка и запуск](docs/ru/install.md) | Запуск приложения, сборка, установщики, переезд на другое устройство |
+| [Возможности](docs/ru/features.md) | Всё с первого взгляда, чаты, документы, заметки Obsidian, сочетания клавиш |
+| [Агенты и режимы](docs/ru/agents.md) | Режимы, агенты-помощники, автоматизации, инструменты и руководства по требованию, правила честной работы |
+| [Модели и провайдеры](docs/ru/models.md) | Провайдеры, локальные серверы моделей, цены, вызов инструментов маленькими моделями |
+| [Встроенные инструменты](docs/ru/tools.md) | REA, CodeGraph, MCP, вкладка «Браузер», управление компьютером, медиастудия и многое другое |
+| [Скрытые плагины](docs/ru/plugins.md) | Зрение, пипетка цвета, кадры видео, слух, игра слов и шутки |
+| [Окружения, Git и GitHub](docs/ru/git.md) | Local, Git Worktree, SSH, WSL, пул-реквесты, задачи, Actions, отслеживание PR |
+| [Разрешения и безопасность](docs/ru/permissions.md) | Пресеты, жёсткие ограничения, Sandbox, доверие к папке |
+| [Терминальный CLI и команды](docs/ru/cli.md) | CLI, слэш-команды, `!command`, передача и экспорт |
+| [Хуки, расширения и хранилище](docs/ru/extend.md) | Хуки, расширения, вебхуки, каналы, хранилище и трассы |
+| [Что нового и история](docs/ru/changelog.md) | Самые новые раунды, как всё создавалось |
+
+### Участие в разработке
+
+Сообщения об ошибках и идеи приветствуются в [Issues](https://github.com/VROOM-YAY/comedy-harness/issues). Прежде чем открывать пул-реквест, прочитайте [руководство для участников](CONTRIBUTING.md). Чтобы сообщить о проблеме безопасности, смотрите [политику безопасности](SECURITY.md).
+
+### Лицензия
+
+Comedy Harness распространяется по [лицензии MIT](LICENSE). Библиотеки в `public/vendor/` сохраняют собственные лицензии, перечисленные в [LICENSES.txt](public/vendor/LICENSES.txt).

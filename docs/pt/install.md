@@ -1,0 +1,92 @@
+<p align="center">
+  <a href="../en/install.md">English</a> |
+  <a href="../zh-CN/install.md">中文（简体）</a> |
+  <a href="../fr/install.md">Français</a> |
+  <a href="../de/install.md">Deutsch</a> |
+  <a href="../id/install.md">Bahasa Indonesia</a> |
+  <a href="../ja/install.md">日本語</a> |
+  <a href="../ko/install.md">한국어</a> |
+  <a href="../pt/install.md">Português</a> |
+  <a href="../ru/install.md">Русский</a> |
+  <a href="../es/install.md">Español</a>
+</p>
+
+[← Comedy Harness](../../README.pt.md) · [Todas as páginas](README.md)
+
+# Instalar e iniciar
+
+Como iniciar o Comedy Harness (app desktop, versão para navegador ou terminal), compilá-lo você mesmo, usar os instaladores e levar suas conversas para outro dispositivo.
+
+**Nesta página:** [Iniciar](#start-it) · [Recompilar o app desktop](#rebuilding-the-desktop-app) · [Gerar e usar os instaladores](#building-and-using-the-installers) · [Mudar para outro dispositivo](#moving-to-another-device) · [Onde as coisas ficam](#where-things-live)
+
+<a id="start-it"></a>
+
+## Iniciar
+
+**App desktop (Windows):** abra `dist/Comedy Harness-win32-x64/Comedy Harness.exe`. A pasta `Comedy Harness-win32-x64` inteira é portátil: copie-a para qualquer lugar, ou para um pen drive, e fixe o `.exe` no menu Iniciar ou na barra de tarefas. Ela não precisa do Node.js.
+
+**Um único inicializador:** clique duas vezes em **`Comedy Harness.cmd`**. Ele abre o app desktop quando ele já está compilado; caso contrário, abre a versão para navegador (`node server.js` em http://127.0.0.1:7777, que só precisa do Node.js 20+).
+
+**CLI de terminal (integrada):** clique no botão `>_` na parte de baixo da barra lateral ou digite `/cli` para abri-la em uma janela própria, trabalhando com as mesmas conversas e configurações do app. A partir de um terminal: `"Comedy Harness.cmd" cli` para o chat interativo, ou qualquer comando da CLI, como `"Comedy Harness.cmd" run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help`.
+
+**Links nos prompts:** cole um link junto com a sua pergunta (`https://site.org What is this?`) e o agente abre o link primeiro e responde com base na página, com qualquer modelo. Os links que você digita ficam vermelhos, como os links nas respostas, assim que se confirma que eles apontam para um site real.
+
+**Atualização:** quando o branch `main` do GitHub tem algo mais novo e todas as verificações nele estão verdes, aparece um botão **Atualizar** à esquerda do modo foco (e o banner da CLI mostra `Update Now (run 'comedy upgrade' to update version)`). Ele faz o pull do `main`, recompila o app desktop e o abre de novo. O `update.bat` sozinho atualiza os pacotes e recompila sem fazer pull; `update.bat pull` faz o pull primeiro.
+
+O app desktop e o app para navegador mantêm pastas de conversas separadas (veja abaixo). Quando o app desktop inicia, ele incorpora as conversas da pasta `data/` da versão para navegador (as cópias mais novas prevalecem), então as conversas criadas em qualquer um dos dois aparecem no app. As conversas são salvas enquanto uma resposta ainda está chegando e de novo quando a janela fecha, então uma falha ou um fechamento repentino perde no máximo alguns segundos. Uma conversa que foi fechada no meio de uma resposta avisa isso quando você a abre de novo (“Esta resposta parou quando o Comedy Harness fechou. Envie “continue” para ela seguir.”).
+
+<a id="rebuilding-the-desktop-app"></a>
+
+## Recompilar o app desktop
+
+```bash
+npm install
+npm run icon
+npm run package
+```
+
+O `npm install` baixa o Electron (cerca de 110 MB) e o Electron Packager. A versão para navegador não precisa de nenhum dos dois. Rode `npm run app` para iniciar o app desktop a partir do código-fonte sem empacotá-lo.
+
+O `npm run package` também define os fuses do Electron do app (`scripts/fuses.mjs`: nada de rodar como Node puro, nada de `NODE_OPTIONS` nem flags de inspector, cookies criptografados, o app só a partir do seu `app.asar`). O `npm run package:linux` gera o app para Linux em qualquer PC. O `npm run package:mac` precisa de um Mac, ou de um Windows com o Modo de Desenvolvedor ou direitos de administrador (o app para macOS contém links simbólicos, que o Windows só deixa esses criarem).
+
+<a id="building-and-using-the-installers"></a>
+
+## Gerar e usar os instaladores
+
+Cada sistema operacional tem um script de instalador independente e opcional em `scripts/installer/` que usa só ferramentas que já vêm com o sistema (sem baixar NSIS, WiX, Inno Setup ou `appimagetool`). Eles recebem uma pasta de app já empacotada (`--app <dir>`, `--out <dir>`) e nunca rodam o `electron-packager` por conta própria.
+
+- **Windows:** `npm run installer` gera `dist/Comedy Harness Setup <version>.exe` com o IExpress que já vem no Windows. Ele instala por usuário em `%LOCALAPPDATA%\Programs\Comedy Harness` (sem pedido de administrador), adiciona um atalho no menu Iniciar (atalho na Área de Trabalho opcional) e uma entrada em **Aplicativos e recursos**, e grava o `uninstall.cmd`. Rodar o instalador de novo sobre uma instalação existente a atualiza no lugar. Desinstalar remove o app, os atalhos e a entrada do registro, mas mantém suas conversas e configurações (`%APPDATA%\Comedy Harness`), a menos que você digite `YES` de forma interativa. Para execuções silenciosas ou por script: `"Comedy Harness Setup <version>.exe" /Q` (pasta padrão) ou `/Q /C:"cmd /c .\install.cmd /S '/D=<dir>' '/NAME=<name>'"` (também aceita `/DESKTOP`, `/NODESKTOP`, `/NOSHORTCUTS`, `/NOREGISTRY`), e `"<dir>\uninstall.cmd" /S`.
+- **macOS:** `npm run installer:mac` (rodado no macOS) gera `dist/Comedy Harness-<version>-x64.dmg` e `dist/Comedy Harness-<version>-arm64.dmg` com o `hdiutil`, contendo o `Comedy Harness.app` e um link para `/Applications`. Abra o `.dmg` e arraste o app para Aplicativos.
+- **Linux:** `npm run installer:linux` (rodado no Linux) gera um `.deb` para Debian/Ubuntu (`dpkg-deb`: instala em `/opt/comedy-harness/`, inicializador `/usr/bin/comedy-harness` com core dumps desativados via `ulimit`, entrada `.desktop`, ícone hicolor e um script `postinst` que define o `chrome-sandbox` como `root:4755`) e um `.tar.gz` por usuário com `install.sh` / `uninstall.sh` (`~/.local/opt/comedy-harness`, `~/.local/bin`, `~/.local/share/applications`, ícones — sem precisar de root; no Ubuntu 24.04+ veja a observação sobre o `chrome-sandbox` que o `install.sh` mostra). Não é gerado um AppImage porque ele precisa baixar o `appimagetool`.
+- **Atualizações:** as Releases do GitHub publicam tanto os arquivos `.zip` portáteis (que o atualizador automático integrado prefere) quanto os instaladores acima, junto com o `SHA256SUMS`.
+
+<a id="moving-to-another-device"></a>
+
+## Mudar para outro dispositivo
+
+1. **⇅ Importar / Exportar → Exportar → Todas as conversas** salva `comedy-harness-export-YYYY-MM-DD.json`.
+2. Copie esse arquivo para o outro dispositivo (USB, e-mail, armazenamento na nuvem…).
+3. No outro dispositivo: **⇅ Importar / Exportar → Importar**, depois solte o arquivo ali.
+
+Importar nunca apaga nada. Se uma conversa existe nos dois dispositivos, a cópia mais nova prevalece. Se a pasta de trabalho de uma conversa não existe no novo dispositivo, o chip da pasta fica amarelo; clique nele para escolher outra pasta.
+
+<a id="where-things-live"></a>
+
+## Onde as coisas ficam
+
+- **App desktop:** `%APPDATA%\Comedy Harness\data\`
+- **Versão para navegador:** `data/` ao lado do `server.js`
+
+Cada pasta de dados contém:
+
+- `sessions/*.json`: um arquivo por conversa (as do app e as da CLI de terminal)
+- `checkpoints/<chat>/`: cópias dos arquivos antes de a IA alterá-los (para o Reverter e o `/rewind`)
+- `settings.json`: configurações, incluindo suas chaves de API (elas ficam neste computador, criptografadas com a sua conta do Windows). Chaves únicas antigas do DeepSeek são movidas automaticamente para a nova lista de chaves
+
+A janela do app desktop continua funcionando em outra porta se a 7778 estiver ocupada. As ferramentas de desenvolvedor dele abrem com F12, e Ctrl+R o recarrega.
+
+Defina `COMEDY_DATA` para guardar os dados em outro lugar, ou `COMEDY_PORT` para mudar a porta.
+
+---
+
+[Todas as páginas](README.md) · [Recursos](features.md) →

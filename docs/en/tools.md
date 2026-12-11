@@ -1,0 +1,224 @@
+<p align="center">
+  <a href="../en/tools.md">English</a> |
+  <a href="../zh-CN/tools.md">中文（简体）</a> |
+  <a href="../fr/tools.md">Français</a> |
+  <a href="../de/tools.md">Deutsch</a> |
+  <a href="../id/tools.md">Bahasa Indonesia</a> |
+  <a href="../ja/tools.md">日本語</a> |
+  <a href="../ko/tools.md">한국어</a> |
+  <a href="../pt/tools.md">Português</a> |
+  <a href="../ru/tools.md">Русский</a> |
+  <a href="../es/tools.md">Español</a>
+</p>
+
+[← Comedy Harness](../../README.md) · [All pages](README.md)
+
+# Built-in tools
+
+The bigger tools every AI in Comedy Harness can use: REA, CodeGraph, MCP servers, the shared Browser tab, computer use, the media studio, dev-server previews, language servers, web search and RTK.
+
+**On this page:** [REA (Reverse Engineer Anything), built in](#rea-reverse-engineer-anything-built-in) · [CodeGraph, built in: a map of the project's code](#codegraph-built-in-a-map-of-the-projects-code) · [MCP servers: yours, your project's, and the ones an AI connects](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [The Browser tab, shared with the AI](#the-browser-tab-shared-with-the-ai) · [Computer use: the AI works on your Windows desktop](#computer-use-the-ai-works-on-your-windows-desktop) · [Media studio: pictures, icons, sounds, videos and 3D made with code](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Dev-server preview, desktop helpers, session loops and new guides](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Language servers, auto-format and a map of the project](#language-servers-auto-format-and-a-map-of-the-project) · [Web search: more providers](#web-search-more-providers) · [RTK: shorter command output for the AI](#rtk-shorter-command-output-for-the-ai)
+
+<a id="rea-reverse-engineer-anything-built-in"></a>
+
+## REA (Reverse Engineer Anything), built in
+
+**REA** means **Reverse Engineer Anything** to every AI in Comedy Harness: say "use REA on …" or "reverse engineer this app" and it knows what you mean. REA is the `rea-agents` package (MIT, by morluto); Comedy Harness talks to it over MCP (`lib/mcp.js`, `lib/rea.js`).
+
+- **All of its tools, for every model.** The installed REA's 255 tools join the tool catalog as `rea_<name>` (`rea_open_binary`, `rea_inspect_desktop_application`, `rea_analyze_javascript_application`, `rea_inspect_pe_imports`…). The prompt names them in one line; `find_tool` finds the right ones, and a message about REA or reverse engineering loads the usual first steps before the model starts. REA's own names (`open_binary`) work too.
+- **The `reverse-engineer-anything` guide** (replaces the old one) says which tool to start with for each kind of target, how to work summary-first on big apps, and how to report what was observed, inferred and unknown. It ends with the installed REA's own instructions.
+- **Safe by default.** Looking at files, apps and pages runs without asking. Tools that run or attach to programs, debug, touch Android devices or write files outside REA's own state ask first (unless the preset is Turbo). Plan mode gets only the looking tools. Text that comes from the analysed target is marked as data, never instructions. Relative paths are made absolute from the working folder.
+- **Uses the REA on this computer.** Comedy Harness finds the global npm install (`npm install -g rea-agents`, or a path in settings) and starts it with the system's Node (REA needs Node 22.23.4+, 24.22.1+ or 26.12.1+), only when a tool is first used; it stops after 20 quiet minutes. Its tool list is cached in the data folder. Nothing is downloaded: without REA the tools are simply not offered. **Customizations → REA** shows the version and reloads the tool list.
+- **Terminal CLI:** the same tools in `run` and the REPL, plus `comedy rea <file or folder>` and `/rea <file>` for a quick first look.
+
+<a id="codegraph-built-in-a-map-of-the-projects-code"></a>
+
+## CodeGraph, built in: a map of the project's code
+
+**CodeGraph** (the `@colbymchenry/codegraph` program) keeps a map of a project's code in a `.codegraph/` folder: its functions, classes and what calls what. Comedy Harness runs it as a built-in MCP server (`lib/codegraph.js`, `lib/mcpservers.js`), so any AI can ask it where something is and get the relevant code with line numbers and its call paths in one step, instead of a search-and-read loop through the files.
+
+- **One tool, `mcp_codegraph_explore`.** In a project with an index it is loaded from the first turn, and a short note in the prompt says to use it first (CodeGraph's own 6.7k-character instructions are too long for a small local model, so a 400-character one stands in). It only reads, so it runs without asking (except in "Ask every time"). It always works on the chat's own folder: a path that points elsewhere is set back to the project. In a project without an index it answers that there is none and starts nothing.
+- **Indexing is your decision.** Nothing is indexed by itself. **Customizations → MCP → CodeGraph** shows the project's index (files, symbols, languages, when it was last updated, how many files changed since) with **Index this project**, **Update index** (CodeGraph's `sync`: only what changed), **Rebuild index** (from scratch; the card says when an older CodeGraph made it) and **Remove index** (asks first; your code is not touched). A chat in a sub-folder uses the project's index above it, and the buttons work on that one. It never indexes your home folder, a drive root or an SSH folder, and the home folder's `.codegraph/` (CodeGraph's own settings) does not count as an index.
+- **Uses the CodeGraph on this computer, or its own.** Yours is found on the PATH or in CodeGraph's own per-user install folder. Without one, Comedy Harness installs its own copy (CodeGraph's latest GitHub release) into its data folder, like the other code-intelligence programs (see below). It takes the place of a `codegraph` server listed in Claude Code's settings, which would otherwise wait for your Allow.
+- **Terminal CLI:** the same tool in `run` and the REPL; `comedy codegraph` shows the folder's index, `comedy codegraph index` builds or updates it and `comedy codegraph rebuild` starts it over.
+
+<a id="mcp-servers-yours-your-projects-and-the-ones-an-ai-connects"></a>
+
+## MCP servers: yours, your project's, and the ones an AI connects
+
+**MCP** is the **Model Context Protocol**, the open standard (introduced by Anthropic in 2024) that connects AI apps to outside tools and data through "MCP servers". Every AI in Comedy Harness knows that: one line in every prompt says what MCP stands for and which servers are connected, and a message that mentions MCP gets a longer note. REA and CodeGraph are MCP servers too (built in, above); any other one works the same way (`lib/mcpservers.js`, `lib/mcp.js`).
+
+- **Where servers come from.** **Customizations → MCP** (+ Add MCP Server: one form with a name, the command line from the server's README such as `npx -y @modelcontextprotocol/server-memory` or `node C:\path\server.js`, or a URL; variables like `API_KEY=…` or headers like `Authorization: Bearer …`), a project's **`.mcp.json`** (`{"mcpServers": {"name": {"command", "args", "env"}}}` or `{"type": "http", "url", "headers"}`). Other AI apps' settings files (Claude Desktop, Claude Code, Antigravity) are not read. `${VAR}`, `${VAR:-default}` and `${workspaceFolder}` are filled in; `\"` inside a quoted argument is a quote. Two names that come out as the same tool prefix both work (the second gets `_2`).
+- **Resources, prompts and pictures.** A server that offers resources (files, records, pages) or prompts gets two more tools, `mcp_<server>_resources` (list, or read one by its uri; templates are listed too) and `mcp_<server>_prompts` (list, or get one filled in with its arguments). A picture in a tool's answer goes to a model that can see, like a screenshot.
+- **Every transport, and sign-in.** Servers started with a command (stdio; `npx`, `uvx` and other `.cmd` launchers work on Windows), servers reached by a URL (Streamable HTTP, with its listening stream), the older HTTP+SSE transport, and WebSocket (`ws://`, `wss://`). A server that needs an OAuth sign-in shows **Sign in** on its card (OAuth 2.1 with PKCE in your browser); its tokens are sealed with Windows' DPAPI and never reach the page.
+- **The rest of the protocol.** Roots (the folder of the chat that used the server), sampling (a server may ask the AI for an answer; Settings turns it off), elicitation (a server's question as a form in the app, a prompt in the CLI), channels (a server's notes go into the next turn), prompts as `/mcp__server__prompt` commands, and **MCP Apps**: a tool's own page under its card, in a frame with a strict policy, talking to the app only through a checked message bridge. `alwaysLoad` keeps a server's tools loaded. `comedy mcp serve` offers Comedy Harness's own file, search and command tools to another app over stdio, under the same approval rules.
+- **Any AI can connect one itself, from just a link.** `manage_mcp` lists servers (with their tools and state), adds one (a URL, or the command line from the server's README; without a name, the name comes from the address or the package), connects one (given a `url`, it adds a server that isn't there yet; it starts it, or allows a project's `.mcp.json` server) and removes one.
+  - **A server's address in your message** (`https://mcp.context7.com/mcp`, `…/sse`, an `mcp.` host) is checked as an MCP server instead of being opened as a web page, which only ever gave an error page (405, 401 or 410) that made the AI think the link was broken. The chat shows "MCP server link: host" and the AI is told to connect it.
+  - **The transport is found by itself**: Streamable HTTP first, then the older HTTP+SSE; a retired `/sse` address falls back to the same server's `/mcp`, and what worked is remembered. A `npx mcp-remote <url>` line becomes the URL itself (Comedy Harness speaks HTTP, SSE and OAuth on its own, so nothing is downloaded).
+  - **Sign-in happens by itself.** A server that answers with an OAuth sign-in opens its sign-in page in your browser; the tool card says it is waiting for you (up to 5 minutes; Stop ends it) and the server connects as soon as you come back. A sign-in you refuse ends only that server's wait.
+  - You approve before a server starts; a command that would download it (`npx -y …`) is a Download Guard ask, with no "always". When a server needs something only you have (an API key, a CAPTCHA), the AI asks you for that and nothing else, and the server stays saved so it can be connected once that is done. A message that says "MCP", or holds an MCP address, loads `manage_mcp` before the model starts.
+- **Their tools, for every model.** Each tool is `mcp_<server>_<tool>` (`mcp_github_create_issue`), letters, digits and `_`, at most 64 characters. The prompt names each server in one line with a few of its tools; `find_tool` finds them, the server's own names work too (`list_items`, `mcp__pantry__list_items`), and a message that names a server loads its tools before the model starts. Results are marked as data from outside Comedy Harness, never instructions; long ones are saved to `.comedy/outputs/`.
+- **Asks first.** Comedy Harness cannot tell what another server's tool does, so each one asks before it runs ("Always allow" covers that tool in that chat); Turbo never asks. Plan mode gets only the tools their server marks read-only. Stop cancels a running call.
+- **Safe to open a project.** A project's `.mcp.json` never starts anything by itself: the server waits until you click **Allow and connect** (or an AI asks with `manage_mcp` and you approve). Change its command and it asks again. Variable and header values stay on the server side: the page only sees their names, and exports leave them out.
+- **Started on demand.** A server is started to read its tool list once (cached in `mcp-catalog.json` in the data folder), and after that only when one of its tools is called; it stops after 20 quiet minutes and when the app closes. A server whose first start would download it waits for **Connect**. Customizations → MCP shows each server's state (connected, ready, not connected yet, failed with the reason, waiting for your OK) with Connect / Reload tools, Edit, Turn off and Remove.
+- **Terminal CLI:** the same tools and asks in `run` and the REPL; `comedy mcp` lists the servers and `comedy mcp connect <name>` starts one (or allows a project's).
+
+<a id="the-browser-tab-shared-with-the-ai"></a>
+
+## The Browser tab, shared with the AI
+
+Approach after OpenCode's browser plugin (MIT) and Claude's browser: one browser that you and the AI both use, instead of a hidden window the AI drives and you only see photos of (`electron/browser.js`, `lib/browserops.js`, `public/browserpane.js`).
+
+- **Real tabs, per chat.** Each chat has its own tabs (a new chat starts with none); a helper agent uses its chat's tabs. Tabs open, switch, close (middle click too) and scroll sideways when there are many. Popups and `target=_blank` links open as a new tab. Deleting a chat closes its tabs.
+- **The live page, right in the pane** (desktop app): you can scroll, click and type in it like any browser, with a right-click menu (back, forward, reload, copy, paste, copy link, open link in a new tab, inspect). The address bar takes an address or words to search for (Google); `localhost:3000` or just `3000` opens your local server. Back, forward, reload/stop, a loading bar, the site's icon, and Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+R/F5, Alt+←/→. The pane is wider for the browser and can be resized by its left edge (double-click resets). While a menu or dialog of the app is open over the page, the page shows as a still picture under it.
+- **Sign-ins are kept** (the `persist:comedy-browser` partition), so a site you signed in to stays signed in after a restart. ⋯ → **Clear sign-ins and site data** wipes them.
+- **You can see when the AI is working in a tab**: a pink frame around the page, a dot on the tab and a bar saying "The AI is using this tab" with **Stop**. The AI's clicks and typing don't take the keyboard from your message box. When the AI starts using the browser, the pane opens by itself.
+- **Asks once per site, like Claude's browser.** Reading a page (snapshot, text, screenshot, scrolling) never asks. Clicking and typing ask once per site in each chat ("Allow on github.com in this chat"), and the page running the AI's own JavaScript asks separately. Pages on this PC don't ask (except with **Ask every time**); Turbo never asks; a page whose site can't be told always asks. The site icon in the address bar shows the connection and what the AI may do there, with **Ask again**. The server checks the same rule before it runs anything (`public/approval.js`).
+- **How the AI uses it** (`web_interact`): `snapshot` reads the page as an accessibility tree with refs (`[ref=e3]`); `click`, `type`, `select`, `check`, `press`, `hover` act on a ref (a CSS selector, visible text or the old `[3]` number still work) with real mouse and keyboard input, and the result brings a fresh snapshot. Also `tabs`/`open`/`focus`/`close`, `navigate`, `back`/`forward`/`reload`, `find`, `wait`, `scroll`, `screenshot`, `extract`, `evaluate`, `console`, `network` and `dialog` (alert/confirm/prompt). A stale ref fails instead of clicking the wrong thing. Playwright-style names that models know (`browser_click`, `browser_navigate`…) are mapped to it.
+- **⋯ menu:** open the page in your own browser, copy the address, read the page's text (its main text in a reader view, to copy or add to the chat), add a screenshot to your message, developer tools, clear sign-ins, close all tabs. The crosshair picks an element on the page and puts it in your message.
+- **Dev Server & Viewport strip**, a slim bar under the address bar:
+  - **Dev server** (folders on this PC; not SSH or WSL folders): pick one of the folder's servers from `.comedy/launch.json` (or the scripts found in `package.json`, see [Dev-server preview](#dev-server-preview-desktop-helpers-session-loops-and-new-guides)), start it (its page opens in the chat's tab) or stop it. A running server shows a dot with its name and port.
+  - **Logs** (with the number of errors) opens the server's output in a window that follows it live: **All**, **Errors** or **Warnings**, a search box, and Copy.
+  - **Viewport** (desktop app only): **Desktop** 1280×800, **Tablet** 768×1024, **Mobile** 375×812 and **Reset**, the same sizes as `preview_resize`.
+- **Every page the AI reads shows there too**: links in your message (opened before the AI answers) and `web_fetch` pages load in the chat's tab. The browser version (no desktop app) keeps the one-page view: text, links and a screenshot from the Edge (or Chrome) already on this PC, headless with a throwaway profile (`lib/shot.js`), so nothing is downloaded.
+- **"Take a screenshot", "what does the site look like"** (also in Indonesian, Spanish, German, French, Japanese and Chinese): the harness takes the screenshot itself, since small models seldom call the tool, and a model that can see images gets the picture with your message. A model that can't is told so, and answers from the page text instead of pretending. `web_interact` with `action: "screenshot"` does the same when an AI asks for one; only the newest screenshot is kept in a chat.
+- Pages behind a CAPTCHA or robot check are not photographed or worked around: the AI tells you the page needs a person.
+
+<a id="computer-use-the-ai-works-on-your-windows-desktop"></a>
+
+## Computer use: the AI works on your Windows desktop
+
+Every AI in Comedy Harness (cloud and local, every mode with tools, helper agents and the terminal CLI) can use your computer through one tool, `computer`: see the screen, click, type, press keys, scroll, drag, and move between windows and screens (`lib/computer/`). The hands are a small helper built once with Windows' own C# compiler (`csc.exe`, already on every Windows PC: nothing is downloaded) and kept in `%LOCALAPPDATA%\Comedy Harness\bin`.
+
+- **You always know, and you are always in charge.** A bar at the top of the screen says the AI is working and what it is doing ("Clicking", "Typing"), with **Pause**, **Take over** and **Stop**; a pink frame marks the screen it works on, and a ripple shows each click just before it happens. **Esc** stops it for the rest of the turn. Touch the mouse or keyboard and it pauses on the spot, and a card in the middle of the screen says so and why ("You moved the mouse while the AI was working"), with how to avoid it next time: **Done** lets it carry on, **Keep control** hides the card while you work, **Stop** ends it. When you hand back, it looks at the screen again before doing anything.
+- **Comedy Harness waits in the corner.** While the AI works, Comedy Harness becomes a small window in the bottom-right corner of that screen, on top of everything, so you can follow the chat and answer its questions and approvals right there. The AI's screenshots leave it out, so it sees what is behind it, and if it is about to click under it, the window moves to another corner first. Clicking or typing in it doesn't count as taking over. When the AI is done, Comedy Harness comes back as it was, maximised too. `screen_capture` does the same. Other Comedy Harness windows on that screen are minimised.
+- **You see what it saw.** A screenshot or close-up the AI asks for shows in the chat as a picture card, like a picture it made (open it full size, or Show in folder). They are kept in Comedy Harness's own data folder (the newest 300), never in your project, and go when you delete the chat.
+- **Asks first.** The first use in each chat asks, in every permission preset, Turbo included. Plan mode can only look (screenshot, zoom, measure, find); Sandbox can't use it.
+- **Looks like a person, not like a camera.** After each action the AI gets only what changed: a close-up of the area that changed, the whole screen when a window opened or most of it changed, or no picture when nothing did. It takes a full screenshot when it wants to look around. Coordinates are the pixels of its screenshot (at most 1280×800), mapped exactly to your display.
+- **Checks UI to the pixel.** `zoom` magnifies any area by whole numbers with no smoothing, with rulers; `measure` gives the exact margins of what is inside a button or card and says whether it is centred and by how many pixels it is off. Good for icons it just made, a page it just changed, or a UI bug you asked about.
+- **Opens apps by name.** `open_app` ("Discord") starts an app from the Start menu, or brings it to the front when it is already open, and waits for its window; `op: "restart"` reopens a stuck app. Asking "open my Discord and write test" works with no project folder.
+- **Works for models that see badly, too.** `find` turns words into positions (Windows UI Automation, then Windows' own text recognition) and `elements` lists a window's controls; clicks can aim at those instead of guessing.
+- **Never your passwords.** It won't type into password boxes or solve CAPTCHAs: `ask_help` puts a short request on the bar ("Please sign in, then click Done") and waits for you.
+- Guide for the AI: `skills/computer-use`.
+
+<a id="media-studio-pictures-icons-sounds-videos-and-3d-made-with-code"></a>
+
+## Media studio: pictures, icons, sounds, videos and 3D made with code
+
+Four tools make media from code, with nothing downloaded, recorded or generated by another AI (`lib/media/`):
+
+- **`create_image`**: an SVG, or HTML with CSS (Chart.js, Mermaid and KaTeX included), rendered to PNG, JPEG or WebP by the Edge (or Chrome) already on this PC, headless and offline. `icon: true` saves a Windows `.ico` with every size from 16 to 256 px, plus its 256 px PNG: app icons, favicons, shortcuts.
+- **`create_sound`**: a sound engine in plain JavaScript (started from 4P Studio's) where every sound is built from code, nothing recorded. 48 ready-made effects (timer, alarm, click, notification, coin, jump, laser, gunshot, explosion, rain, applause…), drum patterns, sequences in time, and effects (reverb, delay, EQ, compressor, chorus, bitcrush…). Also:
+  - **About 190 instruments** for music written as notes and chords: 18 quick synth patches and 176 modelled from how the real one makes sound (`lib/media/sound/models.js`, `instruments.js`). There are plucked, bowed and struck strings with their bodies, reeds and bores, brass, pianos and organs, mallets, bells, hand drums, choirs and solo voices, throat singing and classic synths. A mandolin is not a pitched-up guitar.
+  - **Playing styles:** legato and portamento glides, staccato, mute, pizzicato, tremolo, flutter, harmonics and rolls, per track or per note. Soft notes sound darker and hard ones brighter. Tunings include just, Pythagorean, pelog, slendro and maqam quarter tones.
+  - **Physical sound effects** (`materials.js`): footsteps (surface, shoe, pace, weight, wetness), impacts on 32 materials (metal, wood, glass, gravel, snow…), liquids (drips, splashes, rain, bubbles) and friction (door creaks, scrapes, squeaks). Each take varies naturally.
+  - **Characters** such as `wet`, `underwater`, `distant`, `telephone`, `giant` and `robotic`, and 25 ready recipes.
+  - **Spaces** (`space.js`): FFT convolution with impulse responses generated in code (rooms, halls, a cathedral, caves, guitar and violin bodies, amp cabinets, telephone and radio speakers). There is also a Leslie rotary speaker, a pitch shift that keeps a voice's formants, and a formant shift.
+  - **Output:** a WAV, or one small `.js` module that plays the sounds inside an app or game with no audio files. The module carries only the engines its sounds use.
+- **`create_video`**: a canvas scene drawn frame by frame, or an animated HTML page, encoded to MP4 (H.264 + AAC), WebM (VP9 + Opus) or GIF, with a soundtrack made by the sound engine or from a WAV.
+- **`create_3d`**: a Three.js scene (r187, bundled in `public/vendor/three.min.js` by `scripts/vendor/three.mjs`, with its add-ons) rendered with WebGL in the same headless browser (software WebGL when there is no GPU). The format decides what comes out: a picture (drawn at twice the size and scaled down, for clean edges), a video on the same encoder as `create_video`, or a model file: `.glb` (shapes, materials, textures and animations, for Blender, game engines and web pages), `.stl` (3D printing) or `.obj`, with a picture of it from four sides. The scene gets a kit (`lib/media/page/three-kit.js`) for what a first try gets wrong: a photo studio with a curved backdrop, three lights and soft shadows, framing the camera on the subject, 3D text in any installed TrueType font (`page/ttf.js` reads the outlines, so Chinese, Japanese and Korean work offline), rounded boxes, the user's models, textures and HDR lighting, a model's animation in time with the video, bloom and depth of field. The guide `skills/3d-craft` teaches light, materials, camera, motion and model files, with a worked example.
+- **Films: shots, transitions, effects and a camera** (`lib/media/page/film/`, for both `create_video` and `create_3d`). The code lists `scenes`, each a 2D canvas drawing or a 3D Three.js scene with its length and the transition that brings it in, so one video can cut between 2D and 3D shots.
+  - **75 transitions** (405 names with their presets) in the 16 families of how films change shots: blends and dips; wipes in 12 shapes (clock, iris, star, heart, barn doors, blinds…); camera moves (push, slide, whip pan, crash zoom, spin, a shake cut); 3D cubes, card flips, page curls, doors and folds; light leaks, flares and defocus; liquid, twirl and ripple warps; glitch, tape and datamosh; content-aware cuts that use the subject or depth (match cut, morph, subject reveal, pop-out, parallax, background swap); stingers that cover the cut (ink, brush, paper burn, paint drip, paper tear, film leader, Polaroid, VHS, a logo bumper); shatter, flipping tiles, dust and cloth; time (slit-scan, echo, Droste zoom, strobe); simulations (fluid, reaction-diffusion, pixel sorting, cellular automata); drawn looks (sketch, halftone, dither, ASCII); layouts and type (split screens, zooming through a letter, film strip, camera shutter, app windows, browser tabs); and frequency blends.
+  - **24 effects** for the whole video or one scene, for a moment or all the way through: flash, fades, grain, vignette, letterbox, colour grade, bloom, chromatic aberration, VHS, scanlines, a glitch hit, echo trails, posterize and more. Any transition can also be used as an effect.
+  - **A camera rig that works the same in 2D and 3D:** moves along keyframes with easing, shake on a hit, handheld drift, punch-in zooms, following a subject (critically damped, so it never overshoots), motion blur, and in 3D an orbit by angle, distance and height. In 2D, shake and roll zoom in just enough that the frame's edges never show.
+  - The check sheet the AI gets back labels each transition's midpoint, each effect and each camera hit, and `check_at` adds moments. `scripts/film-probe.mjs` checks every transition (it starts on the outgoing shot, ends on the incoming one, changes in between and never breaks a pixel) and draws them on a sheet. `scripts/film-catalog.mjs` writes the full list for the AI into `skills/film-transitions` from the code, and `skills/film-craft` teaches how to cut a film. Diffusion morphs (one thing turning into another by AI) and photo-real 3D capture (Gaussian splats) are not there: everything is drawn by code on this PC.
+- **The AI checks its own work.** A picture comes back to it as a picture, a sound as the same Sound Sheet and sound picture an attached sound gets (below, *Hidden plugin: hearing*), a video as 9 frames from start to end, and a 3D model from four sides, so it can fix what is off before saying it is done.
+- **In the chat**, each file gets a card: pictures open full size, sounds play with their waveform, videos play in place (full screen too), 3D models show their four views and **View in 3D** turns the model itself (drag to turn it, scroll to zoom), with **Show in folder**.
+- Files go where you ask (`assets/logo.png`, `build/icon.ico`), or in `media/` in the working folder (`Documents\Comedy Harness` without one). A file named by the tool never replaces one that is there; a rewind undoes them like any other change.
+- **Made to look finished, not like a first try.** Asking for a picture, a video or 3D loads a craft guide first (`skills/picture-craft`, `skills/video-craft`, `skills/3d-craft`): a plan with the parts as numbers, a palette, one light, layers from back to front, shading and detail for pictures; beats, easing, depth, text, an ending that holds and sound on the beat for videos; studio light, materials with rounded edges, a framed camera and motion with weight for 3D, each with a worked example. On gemma4:e4b, "Generate image of a cat" went from flat shapes on a white page to a lit, shaded scene.
+- Guides for the AI: `skills/media-studio` (how the tools work), `skills/picture-craft`, `skills/video-craft`, `skills/3d-craft`, `skills/film-craft` (shots, transitions and the camera, loaded with a video or 3D guide when the request mentions them) and `skills/film-transitions` (every transition and effect with its options).
+
+<a id="dev-server-preview-desktop-helpers-session-loops-and-new-guides"></a>
+
+## Dev-server preview, desktop helpers, session loops and new guides
+
+**Dev servers** (`lib/previewmcp.js`), from the project's `.comedy/launch.json`:
+
+```json
+{ "version": "0.0.1", "configurations": [
+  { "name": "web", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173 },
+  { "name": "api", "runtimeExecutable": "node", "runtimeArgs": ["server.js"], "autoPort": true, "cwd": "api", "env": { "DEBUG": "1" } }
+] }
+```
+
+- Without the file, the `dev`, `start`, `serve` and `preview` scripts in `package.json` are offered (Vite on 5173, Next and Nuxt on 3000, Astro on 4321), or a small static server for an `index.html`.
+- `preview_start` starts one by name (or a `command` the AI gives, kept in `.comedy/launch.json` with `save: true`). It waits up to 25 seconds for the port, reuses a server that is already running, and opens it in the chat's Browser tab. `autoPort` picks a free port and passes it as `PORT`; the environment's variables go along.
+- `preview_logs` reads the server's output (the last 800 lines are kept; `level: "error"` or `search` to filter). `preview_list` shows running servers and configurations; `preview_stop` stops one.
+- **In the Browser tab:** `preview_snapshot`, `preview_click`, `preview_fill`, `preview_eval`, `preview_screenshot`, `preview_console_logs`, `preview_network`, `preview_inspect` (an element's box and computed styles), and `preview_resize` (desktop app only): `mobile` 375×812, `tablet` 768×1024, `desktop` 1280×800, a custom size, or `reset`.
+- Reading tools never ask. Clicking, filling and running JavaScript on the preview ask only in Ask every time.
+- Servers stop when their chat is deleted or Comedy Harness closes. The `preview-dev` guide has the workflow.
+- **By hand:** the strip under the Browser tab's address bar starts and stops these servers, shows their logs and sets the viewport (see [the Browser tab](#the-browser-tab-shared-with-the-ai)).
+
+**Desktop helpers** (`lib/desktoptools.js`, `lib/builtintools.js`):
+
+- `read_clipboard` and `write_clipboard` (ask first).
+- `list_windows`: the visible windows, with process, title, size and position.
+- `open_application`: an app by the name the Start menu shows ("Discord", "Spotify"), a file, a folder or an address (asks first). An app that is already open comes to the front instead of starting twice; `if_running: "restart"` closes and reopens it, `"new"` opens another window. It needs no project folder.
+- `present_files`: a card under its tool call for each file the AI hands over (its name and size, or *Not found*), with **Show in folder**.
+- `push_notification`: a desktop notification when a long job finishes.
+- `mcp_resources`: list or read the resources of every connected MCP server at once.
+- `list_agents`: the helpers and background agents running for the chat.
+- `enter_plan_mode` / `exit_plan_mode`: the AI switches the chat to Plan mode to look around, then shows its plan for your OK.
+- The clipboard, window, app and notification tools work in Chat mode too. The terminal CLI has all of these tools except session loops, `list_agents` and the Plan mode switches.
+
+**Session loops** (`/loop`, and the AI's `cron_create`, `cron_list`, `cron_delete`). `/loop 5m check the build`, or asking the AI to "check the build every 5 minutes", makes a loop in this chat:
+
+- `/loop 5m prompt` sends the prompt now and again every 5 minutes; `/loop list` lists the chat's loops; `/loop stop <id>` stops one, `/loop stop` or `/loop stop all` all of them.
+- The prompt is sent again every 15 seconds to 24 hours (5 minutes by default), up to 20 runs (200 at most).
+- It keeps going while another chat is on screen, skips a turn while a reply is still running, and ends when the app reloads or the chat is gone.
+- For runs with the window closed, use Automations. App only.
+
+**Setup check** (`/doctor` or **Setup check…** in the folder menu and the title menu in the app; `comedy doctor`, or `/doctor` in the CLI REPL): Node.js, Git, GitHub sign-in (token or `gh`), Ollama, the hosts in `~/.ssh/config`, WSL distributions, CodeGraph, RTK and the OS sandbox, each with the fix when something is missing.
+
+**Eight new guides** (`skills/`, loaded with `find_guide` or by naming them, like the others):
+
+- `code-review`: real bugs in the diff, a branch or a pull request, each with file, line, severity and a fix; edits nothing.
+- `security-review`: only exploitable findings in the branch or a pull request, with the fix.
+- `simplify`: small, safe cleanups of changed code, then the tests again.
+- `verify`: proves a change works end to end and reports the evidence.
+- `init-project`: writes or updates `COMEDY.md` (or the `AGENTS.md` already there) with how to build, test and find things.
+- `preview-dev`: the `preview_*` tools and checks at mobile, tablet and desktop sizes.
+- `autofix-pr`: gets a pull request green: failing checks from their logs, conflicts and review comments, fixed and checked locally.
+- `deep-research`: a question across several sources, cross-checked, with citations.
+
+`git-github` now covers the built-in GitHub tools and `manage_environment`. In the CLI REPL each new guide has a command (see Slash commands).
+
+<a id="language-servers-auto-format-and-a-map-of-the-project"></a>
+
+## Language servers, auto-format and a map of the project
+
+What the AI uses to understand and tidy code, for every model, app and CLI.
+
+- **Built in** (`lib/codetools.js`, Settings → General → **Code intelligence…**). Every language server, formatter, CodeGraph and RTK listed there is installed when the PC is missing it, a few seconds after the app's window opens (`"codeToolsAuto"`, on by default), or with **Install missing** (`comedy lsp install` in a terminal). The window asks for it, so a server started on its own, like the test suite's, never downloads anything. A program you installed yourself is used as it is. Comedy Harness's own copies go into the data folder: the npm ones (TypeScript, pyright, the HTML/CSS/JSON servers, Prettier, Biome, oxfmt) into `data/lsp`, and rust-analyzer, clangd, Ruff, CodeGraph and RTK (their latest GitHub release, checked against its SHA-256 when GitHub lists one), clang-format (its PyPI wheel) and jdtls (Eclipse's build) into `data/tools/<name>`. gopls is built with `go install` and csharp-ls with `dotnet tool install`. **What they run on:** when a language server needs Go, the .NET SDK or Java 21+ and the PC has none, that comes too, into `data/tools/go`, `data/tools/dotnet` and `data/tools/java`: Go's newest stable release from go.dev, the .NET SDK that csharp-ls's newest release is built for (from Microsoft's builds, checked against its SHA-512) and a Java runtime of the newest long-term release from Eclipse Temurin. They are large (Go about 80 MB to download, the .NET SDK about 340 MB, Java about 60 MB) and are used only by Comedy Harness: nothing is added to your PATH. A language server turned off needs nothing, so its toolchain is not downloaded. gopls finds our Go after yours on its PATH, csharp-ls gets `DOTNET_ROOT`, jdtls runs on your Java when it is 21 or newer. With our Go, the module and build caches gopls's build fills stay in the data folder and are removed afterwards. While they run, what they keep stays in `data/tools` too: with no Go of yours, the module, build and gopls caches go to `data/tools/go-cache`. Our .NET SDK's first-run files go to `data/tools/dotnet-home`, and its first run is told not to add `~/.dotnet/tools` to your PATH and not to make an HTTPS development certificate (`DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=0`, `DOTNET_GENERATE_ASPNET_CERTIFICATE=false`). With no SDK of yours, NuGet's caches go to `data/tools/dotnet-cache`. What still lands in your user folders is what every Go and .NET install writes there: Go's usage counters (in local mode they stay on the PC and are never sent), gopls's small import index, and NuGet's default `NuGet.Config`. gofmt and `dotnet format` come with that Go and .NET SDK; rustfmt comes with Rust. A failed install is tried again after 6 hours. The **Update** button in the top bar (the round arrows) brings them all up to date, with your MCP servers and plugins: newer releases for Comedy Harness's own copies (Go, the .NET SDK and Java first; gopls and csharp-ls are built again only when the Go module proxy or NuGet has a newer one), `codegraph upgrade` for your CodeGraph and `winget upgrade` for a winget RTK. `comedy lsp` lists them, `comedy lsp install` installs the missing ones.
+
+- **Language servers** (`lib/lsp.js`, the `lsp` tool). A built-in registry covers TypeScript/JavaScript, Python, Rust, Go, C/C++, C#, Java, HTML, CSS and JSON. A server that is already on the PATH (`typescript-language-server`, `pyright`, `rust-analyzer`, `gopls`, `clangd`, `csharp-ls`, `jdtls`, the `vscode-*-language-server` family…) is found and used; otherwise Comedy Harness's own copy is. rustup's stand-in for `rust-analyzer` (in `~/.cargo/bin` even when that part of Rust is not installed) only counts when it really runs.
+  - **More servers:** the `lspServers` setting, or a project's `.comedy/lsp.json`, add your own or change a built-in one (the project's entry wins). Each entry has a `command`, its `args` and the file `extensions` it serves; `false` (or `"disabled": true`) turns a server off:
+    ```json
+    { "servers": { "lua": { "command": "lua-language-server", "args": [], "extensions": [".lua"], "languageId": "lua" },
+                   "css": false } }
+    ```
+  - **Errors after a change.** After a file is changed, the errors and warnings a running language server reports for it are added to the tool result (`[LSP diagnostics: …]`), so the AI sees a broken import at once. The first change to a file whose server is on this PC starts that server in the background, so the changes after it come back with its errors. `"editDiagnostics": false` in `settings.json` turns this off.
+- **Auto-format** (`lib/formatter.js`). A changed file is formatted by the project's own formatter (`"autoFormat"` in `settings.json`, on by default): Prettier, Biome or oxfmt installed in the project's `node_modules`, or `gofmt`, `rustfmt`, Ruff, `clang-format` or `dotnet format` on this PC, else Comedy Harness's own Prettier, Biome, oxfmt, Ruff or clang-format. A formatter is used only when the project has its config (`biome.json`, a Prettier config, `go.mod`, `Cargo.toml`, `.clang-format`, `ruff.toml`…), and it is never run through `npx`. A project can say its own, which wins: `.comedy/settings.local.json` with `{ "autoFormat": true }` (or `false`). The tool result says what was formatted, and `/rewind` still works after formatting. In the Sandbox preset the formatter runs inside the project folder with the same limits as commands.
+- **`repo_map`** outlines a project the AI hasn't seen: the most-used files (ranked by how many other files use the names they define) with the functions, classes and types each defines and their line numbers, in a few thousand characters (`lib/repomap.js`, no parser, no download). `focus` takes words from the task to lift the files about them. It is for folders CodeGraph hasn't indexed; use it first in a big unfamiliar folder, then `read_file` the parts it points to. It works on a folder on this PC, not an SSH or WSL one.
+- **Structural search**: `search_files` with `mode: "ast"` matches code shapes with ast-grep (`sg`) when it is installed: `$NAME` stands for one node and `$$$` for any number, as in `console.log($$$)`. Without `sg` the pattern is matched as text, line by line, and the result says so. ast-grep is never downloaded.
+
+<a id="web-search-more-providers"></a>
+
+## Web search: more providers
+
+`web_search` tries your own sources first, then the free ones: **SearXNG** (`searxngUrl` in `settings.json`: your own instance's address, with JSON output turned on), then Tavily, Brave, **Exa**, **Kagi** (a Bot token) and **Perplexity**, then DuckDuckGo, with Wikipedia and fan wikis after that. Keys for the paid ones go in `searchKeys` (`exa`, `kagi`, `perplexity`, like `tavily` and `brave`), are sealed like other keys and are never exported. The first source that answers is used. Code in `lib/searchproviders.js`.
+
+<a id="rtk-shorter-command-output-for-the-ai"></a>
+
+## RTK: shorter command output for the AI
+
+RTK (Rust Token Killer) is a program that runs a command and hands back its output compressed (`git status`, test runs, builds, long listings), so the AI reads fewer tokens. It is not an MCP server, so here it is a **built-in plugin** (`lib/rtk.js`): **Customizations → Plugins** lists it with an on/off switch and what it has saved so far (`rtk gain`).
+
+- When RTK is on this PC (winget's and cargo's folders count too), `run_command` asks `rtk rewrite` about each command. A command it knows runs as `rtk …`, and the result says so: `(Ran through RTK: rtk git status)`. Your approval and the safety checks judge the command as the AI wrote it.
+- Only real programs are rewritten: PowerShell's own aliases and cmdlets (`ls`, `cat`, `curl`…) are not programs, and RTK can't run them. Other shells (Git Bash, cmd, WSL) and the Sandbox preset run commands as typed.
+- Without RTK, Comedy Harness installs its own copy (RTK's latest GitHub release) with the other code-intelligence programs. When anything goes wrong (a timeout, an error), the command runs unchanged.
+- `comedy rtk` shows its state, `comedy rtk on|off` turns it on or off.
+
+---
+
+← [Models and providers](models.md) · [All pages](README.md) · [Hidden plugins](plugins.md) →

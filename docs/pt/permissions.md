@@ -1,0 +1,62 @@
+<p align="center">
+  <a href="../en/permissions.md">English</a> |
+  <a href="../zh-CN/permissions.md">中文（简体）</a> |
+  <a href="../fr/permissions.md">Français</a> |
+  <a href="../de/permissions.md">Deutsch</a> |
+  <a href="../id/permissions.md">Bahasa Indonesia</a> |
+  <a href="../ja/permissions.md">日本語</a> |
+  <a href="../ko/permissions.md">한국어</a> |
+  <a href="../pt/permissions.md">Português</a> |
+  <a href="../ru/permissions.md">Русский</a> |
+  <a href="../es/permissions.md">Español</a>
+</p>
+
+[← Comedy Harness](../../README.pt.md) · [Todas as páginas](README.md)
+
+# Permissões e segurança
+
+O que a IA pode fazer sem perguntar, os limites rígidos do servidor, o Sandbox, suas próprias regras, confiar em uma pasta de projeto e a segurança própria do app desktop.
+
+**Nesta página:** [Permissões: limites rígidos, o Sandbox e suas próprias regras](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Confiar em uma pasta de projeto](#trusting-a-project-folder) · [Segurança do app desktop](#desktop-app)
+
+<a id="permissions-hard-limits-the-sandbox-and-your-own-rules"></a>
+
+## Permissões: limites rígidos, o Sandbox e suas próprias regras
+
+Os cartões de aprovação perguntam antes de uma ferramenta rodar; estes limites valem seja qual for o pedido ou a aprovação, no servidor, tanto para o app quanto para os auxiliares, as automações, a aba Terminais e a CLI (`server.js` `toolLimits`, `public/permrules.js`):
+
+- **Regras de permissão** (botão Permissões → Listas de permitidos e bloqueados, para tudo ou por projeto), uma por linha: `deny read_file(**/.env)`, `deny edit_file(src/legacy/**)`, `ask run_command(git push*)` (pergunta mesmo no Turbo), `allow run_command(npm test)` (roda sem perguntar), `deny web_fetch(domain:example.com)`, `ask mcp_github_*`. O padrão é comparado com o comando, o caminho do arquivo (relativo ao projeto, ou completo), o endereço ou a pesquisa, conforme a ferramenta. Deny vence ask, e ask vence allow; os downloads ainda perguntam, e um allow nunca suspende o Sandbox nem a lista de bloqueio.
+- **A lista de bloqueio de comandos sempre bloqueia**, aprovado ou não, e compara frases inteiras: `format` bloqueia `format D:`, mas não `git log --format` nem `Format-Table`.
+- **O Sandbox agora é de verdade** (antes ele se comportava exatamente como o Workspace). Arquivos fora da pasta de trabalho não são lidos nem gravados (as pastas que você adicionou à conversa ainda podem ser lidas); os comandos não podem citar caminhos fora dela (o Windows e os programas instalados não contam), sair dela com `..`, alcançar a pasta pessoal, rodar como administrador, nem alterar o registro, os serviços, as tarefas agendadas, o firewall ou o Windows Defender; e rodam sem as chaves de API, tokens e senhas do ambiente do Comedy Harness. Arquivos que parecem segredos (`.env`, `*.pem`, `*.key`, `id_rsa`, `credentials.json`…; `.env.example` e chaves públicas não contam) não são lidos nem gravados pela IA neste preset. A Guarda de downloads continua perguntando.
+- **O próprio sandbox do sistema operacional, por cima** (Configurações → Permissões → Sandbox do sistema operacional; `lib/sandbox.js`). No Windows, os comandos do preset Sandbox rodam como um usuário local separado, o `ComedySandbox`, com poucos direitos: ele só alcança as pastas de projeto que recebeu, tem acesso negado aos arquivos secretos do projeto e não consegue ler os seus próprios arquivos. Criá-lo exige direitos de administrador uma vez (**Configurar (administrador)**: você responde ao aviso do UAC do Windows; a senha aleatória dele é selada com o DPAPI), o que também liga o sandbox do SO (Remover o desliga); um aviso sob a configuração diz o que muda quando ele está ligado, e **Testar** confere que um comando dentro dele não consegue ler a sua pasta pessoal. No PowerShell, o projeto aparece como a unidade `ComedyWork:\` (o PowerShell, como esse usuário, não pode olhar as pastas acima do projeto, que são suas). Ele não bloqueia a rede no Windows. No Linux é o bubblewrap (o sistema somente leitura, a pasta pessoal oculta, exceto ferramentas como nvm ou cargo, só o projeto gravável, arquivos secretos ocultos, sem rede quando a Internet está desligada); no macOS, o sandbox-exec com o mesmo perfil. `comedy sandbox install|uninstall|test` faz o mesmo no terminal.
+- **Segredos em comandos** fora do preset Sandbox (Configurações → Permissões): repassados (o padrão), mascarados (a variável existe, mas o valor é um marcador) ou removidos. Um proxy que troca de volta os valores mascarados em sites escolhidos ficou de fora de propósito: para HTTPS ele precisaria de um certificado raiz confiável para todos os programas (uma mudança no sistema) e deixaria o Comedy Harness ler todo o tráfego deles.
+- **Internet desligada é desligada de verdade** para as ferramentas da web da IA (o servidor também as recusa), e a lista de permitidos pergunta sobre qualquer outro site.
+- **As ferramentas da web da IA nunca abrem o próprio Comedy Harness** (a API dele executa comandos e guarda as suas conversas), nem endereços link-local ou de metadados de nuvem, também por redirecionamentos. Os servidores locais que a IA iniciou (`localhost:3000`) ainda abrem. Toda chamada à API precisa do cabeçalho próprio do app, inclusive as de leitura, então uma página ou programa que só conhece o endereço não consegue ler as conversas.
+- **Mais downloads são detectados**: `irm`/`Invoke-RestMethod`, `WebClient.DownloadFile`, `certutil -urlcache`, qualquer coisa enviada por pipe para um shell (`curl … | sh`, `irm … | iex`), `uvx`/`pipx`/`Install-Module`, e um script `.js`/`.py`/`.sh` que instala pacotes ou salva algo que baixou.
+
+<a id="trusting-a-project-folder"></a>
+
+## Confiar em uma pasta de projeto
+
+A configuração própria de uma pasta (servidores do `.mcp.json`, `.comedy/hooks.json`, extensões do projeto, linhas `!command` de uma habilidade, `.comedy/launch.json`, regras do projeto) pode executar comandos neste PC, então ela não é carregada até você confiar na pasta (`lib/trust.js`). Uma pasta da sua lista de Projetos, ou uma cujos itens você já aprovou, conta como confiável.
+
+- **Quatro estados:** confiável (guardado no `trust.json` na pasta de dados), de sessão (até reiniciar), restrita (somente leitura: sem configuração do projeto, sem gravação de arquivos nem comandos nessa pasta) e não confiável (ainda não decidido).
+- **CLI de terminal:** na primeira vez que você abre uma pasta desconhecida, ela lista o que a pasta contém e pergunta `[y]es permanently / [s]ession only / [r]estricted read-only`. `--trust` já diz sim de antemão. `comedy trust [path]` confia em uma pasta, e `comedy trust list`, `status`, `session`, `restrict` e `revoke` (cada um com um caminho opcional) administram a lista.
+- **Servidor:** `GET /api/trust?workspace=<folder>` diz se a pasta `needsPrompt`, e `POST /api/trust` (`workspace`, `state` ou `action: "revoke"`) a define.
+- **App:** a primeira mensagem em uma pasta assim pergunta: **Confiar permanentemente**, **Confiar nesta sessão** ou **Restrita (somente leitura)**. Configurações → Permissões → **Pastas confiáveis…** as lista com **Revogar confiança**.
+- **Chaves salvas.** `GET /api/keyring/status` diz se as chaves podem ser seladas neste sistema; se não, traz um `warning` (por exemplo, com `COMEDY_PLAIN_KEYS=1` as chaves ficam em texto simples no `settings.json`), que Configurações → Modelos e chaves mostra.
+
+<a id="desktop-app"></a>
+
+## Segurança do app desktop
+
+- A página conversa com a janela por uma pequena ponte de preload (`electron/preload.cjs`: botões da janela, o seletor de pastas), verificada para vir da própria página do app; antes, ela enviava mensagens de console em que qualquer frame da página também podia escrever.
+- Uma Content-Security-Policy: scripts só do próprio Comedy Harness, nada buscado de outros sites nem enviado a eles, sem plugins. Os artefatos HTML e os MCP Apps abrem a partir do esquema `comedy-art://` do próprio app no app desktop (o endereço de prévia em um navegador), outra origem com a sua própria política rígida.
+- A janela oculta que abre páginas para a IA tem a sua própria sessão em memória (nada do armazenamento do app, cookies apagados ao fechar), não pode abrir o endereço do Comedy Harness e não recebe câmera, microfone nem localização.
+- **O seletor de pastas do próprio Windows** no app desktop.
+- **Notificações**: quando uma resposta termina ou precisa do seu OK enquanto a janela está em segundo plano (Configurações → Geral desliga isso).
+- As tarefas em segundo plano que a IA iniciou (servidores de desenvolvimento, watchers) são encerradas quando o Comedy Harness fecha; antes, elas continuavam rodando e prendendo as portas.
+
+---
+
+← [Ambientes, Git e GitHub](git.md) · [Todas as páginas](README.md) · [CLI de terminal e comandos](cli.md) →

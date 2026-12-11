@@ -1,0 +1,73 @@
+<p align="center">
+  <a href="../en/git.md">English</a> |
+  <a href="../zh-CN/git.md">中文（简体）</a> |
+  <a href="../fr/git.md">Français</a> |
+  <a href="../de/git.md">Deutsch</a> |
+  <a href="../id/git.md">Bahasa Indonesia</a> |
+  <a href="../ja/git.md">日本語</a> |
+  <a href="../ko/git.md">한국어</a> |
+  <a href="../pt/git.md">Português</a> |
+  <a href="../ru/git.md">Русский</a> |
+  <a href="../es/git.md">Español</a>
+</p>
+
+[← Comedy Harness](../../README.es.md) · [Todas las páginas](README.md)
+
+# Entornos, Git y GitHub
+
+Dónde trabaja un chat (esta PC, un worktree de Git, SSH o WSL) y las herramientas de Git y GitHub: ramas, pull requests, incidencias, Acciones y PR Watch.
+
+**En esta página:** [Entornos: Local, Git Worktree, SSH y WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git y GitHub: ramas, pull requests, incidencias, Acciones y PR Watch](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)
+
+<a id="environments-local-git-worktree-ssh-and-wsl"></a>
+
+## Entornos: Local, Git Worktree, SSH y WSL
+
+Lugares con nombre en los que trabaja la IA, cada uno con sus propias variables y su script de configuración (`lib/environments.js`, `lib/wsl.js`). Se guardan en `settings.json`.
+
+- **Cuatro tipos.** **Local** (una carpeta de esta PC), **Git Worktree** (un repositorio de Git, con una rama base y un prefijo de rama, `comedy/` de forma predeterminada), **SSH** (host, usuario, puerto, archivo de clave y carpeta remota, igual que una carpeta SSH: `ssh://user@host/path`) y **WSL** (una distribución y una carpeta de Linux: `wsl://<distro>/path`). En una carpeta de WSL, `list_dir`, `read_file`, `write_file`, `edit_file`, `multi_edit`, `search_files` y `run_command` se ejecutan dentro de la distribución mediante `wsl.exe`; las demás herramientas necesitan una carpeta en Windows.
+- **Se encuentran por ti.** `discover` enumera los alias de host de `~/.ssh/config` (y de los archivos que incluye con `Include`; solo se leen, nunca se cambian), las distribuciones de WSL instaladas (`wsl --list --verbose`) y la rama de Git de la carpeta, su rama predeterminada y su remoto.
+- **Variables.** Los pares `KEY=value` de un entorno se aplican cuando la carpeta del chat es la de ese entorno: a `run_command` en esta PC, en WSL y por SSH (allí como líneas `export` delante de cada comando), a los servidores de vista previa y a su script de configuración. Los nombres deben ser letras, dígitos y `_`. Los comandos en sandbox nunca las reciben.
+- **Scripts de configuración.** Cada entorno puede tener uno; se ejecuta dentro del entorno (PowerShell en Windows, el shell por SSH y en WSL) y se detiene a los 5 minutos. Si no hay ninguno, se usa `.comedy/setup.ps1`, `.comedy/setup.cmd` o `.comedy/setup.sh` de la carpeta.
+- **Probar** comprueba que todo está listo: que la carpeta existe (en un worktree, un repositorio con al menos un commit), o que `uname` y `pwd` responden por SSH o en WSL.
+- Cada entorno guarda además un ajuste de internet y un permiso predeterminado (ambos «Igual que en Configuración» mientras no los cambies). Se guardan con él; el permiso predeterminado pasa a ser el permiso del chat cuando eliges el entorno con **Usar aquí** (más abajo), y en los demás casos deciden lo que puede hacer la IA el permiso propio del chat y la Configuración.
+- **Seguro de forma predeterminada.** Enumerar, descubrir y probar no preguntan (salvo en Preguntar siempre); crear, cambiar o eliminar un entorno, ejecutar su script de configuración o agregar una carpeta pregunta antes, salvo en Turbo. En el ajuste predefinido Sandbox los comandos no se ejecutan en carpetas SSH ni WSL, porque allí no se pueden mantener dentro de la carpeta.
+- **Carpetas adicionales.** `manage_environment` con `add_dir` agrega una carpeta al chat, como **+ → Agregar carpeta**: la IA puede leerla sin preguntar cada vez (escribir allí sigue preguntando).
+- **Más carpetas en un entorno.** Un entorno Local o Git Worktree puede guardar hasta 20 carpetas más además de la principal (**Más carpetas → Agregar carpeta** al editarlo, o `folders` en `manage_environment`). **Usar aquí** las agrega todas al chat, igual que **+ → Agregar carpeta**.
+- **Fijados.** **Fijar** en la tarjeta de un entorno lo mantiene arriba del todo en la lista de Entornos (y en `manage_environment list`), marcado con una chincheta. Al editarlo se conserva; **Desfijar** lo quita.
+- **En la app:** el botón **Entornos** de la barra lateral, el chip **Entornos** del cuadro de mensaje (muestra el entorno del chat y `+n` si hay carpetas adicionales), **Entornos…** en el menú de carpeta, en el menú de checkout y en el menú del título (clic derecho en el título del chat o en el chip de carpeta), o `/env`. **Usar aquí** aplica uno al chat: su carpeta pasa a ser la carpeta de trabajo del chat, un entorno Git Worktree activa el modo de checkout Git Worktree (los demás, Checkout local), y un permiso predeterminado distinto de «Igual que en Configuración» pasa a ser el permiso del chat.
+- **También:** pídeselo a la IA («agrega un entorno WSL para Ubuntu en ~/app»), que usa `manage_environment` (`list`, `get`, `discover`, `create`, `update`, `delete`, `test`, `run_setup`, `set_default`, `add_dir`). CLI de terminal: `comedy env` los enumera, `comedy env discover`, `comedy env test <name or id>`, y `/env` (`/env discover`) en el REPL.
+
+<a id="git-and-github-branches-pull-requests-issues-actions-and-pr-watch"></a>
+
+## Git y GitHub: ramas, pull requests, incidencias, Acciones y PR Watch
+
+El recuadro Git del panel Archivos y la ventana de GitHub (`public/gitpane.js`, `lib/git.js`, `lib/github.js`, `lib/prwatch.js`). Todo lo que cambia GitHub, hace un push o tira trabajo a la basura pregunta antes.
+
+- **GitHub CLI (`gh`) de forma predeterminada, opcional en Configuración.** De forma predeterminada (`Use GitHub CLI (gh) by default` en **Configuración → Modelos y claves**), Comedy Harness autentica las herramientas de GitHub (`gh auth token`, que se guarda en memoria y nunca se expone a la página) y los `git push` / `git pull` / `git clone` HTTPS de GitHub (mediante `gh auth git-credential`, incluidos los comandos que ejecuta la IA en `run_command`) a través de GitHub CLI. Detecta `gh` incluso en las carpetas de instalación estándar de Windows antes de reiniciar el shell. Si `gh` todavía no está instalado o no has iniciado sesión, Comedy Harness muestra un tutorial de configuración copiable, específico de tu sistema operativo (en Windows: `winget install --id GitHub.cli`, `& "C:\Program Files\GitHub CLI\gh.exe" auth login`, `auth setup-git` y `auth status`). GitHub CLI es opcional: desactívalo en **Configuración → Modelos y claves** o en la ventana de GitHub para usar en su lugar un token de acceso personal (sellado en esta PC), `GITHUB_TOKEN` / `GH_TOKEN` o las credenciales propias de Git.
+- **Ramas.** El selector de ramas cambia de rama (una rama que solo está en `origin` se descarga para seguirla), crea, elimina (forzar la eliminación de trabajo sin fusionar vuelve a preguntar) e incorpora a la rama actual la última rama predeterminada de `origin` mediante una fusión.
+- **Stashes**: guardar (también los archivos sin seguimiento), recuperar (pop) y descartar (drop).
+- **Conflictos de fusión**: una barra enumera los archivos en conflicto, con **Pedir a la IA que los resuelva** (conservar lo que quería cada lado, quitar los marcadores y preparar los archivos con stage) y **Abortar fusión**.
+- **Notas de revisión en el diff.** Deja una nota en cualquier línea del diff de un archivo («¿Qué debería cambiar la IA en esta línea?»); **Enviar a la IA** las envía todas juntas como una sola revisión de tus cambios sin confirmar.
+- **La ventana de GitHub, cuatro pestañas:**
+  - **Pull requests**: enumerar, buscar y filtrar (los míos, revisión solicitada), crear, descargar con checkout; detalles con comprobaciones, comentarios, revisiones e hilos de revisión (resolverlos); fusionar (squash, merge o rebase), fusión automática, borrador ↔ listo, aprobar, solicitar cambios o comentar, comentarios en líneas concretas.
+  - **Incidencias**: enumerar, leer, crear, comentar, cerrar y reabrir.
+  - **Acciones**: ejecuciones de flujos de trabajo con sus trabajos y los pasos fallidos, el registro del trabajo (o **Pedir a la IA que lo arregle** con el registro adjunto), **Volver a ejecutar trabajos fallidos**.
+  - **Repos**: tus repositorios, con búsqueda, y **Clonar** (opcionalmente añadido como proyecto).
+- **La píldora de PR.** Cuando la rama del chat tiene un pull request, la barra superior muestra una píldora en vivo: `#number`, un punto de estado (comprobaciones correctas, fallidas o en curso, fusionado, cerrado) y, cuando el pull request está en seguimiento, un ojo (o un rayo si la autocorrección de CI está activada). Pasa el cursor para ver su título y su estado; haz clic para abrir ese pull request en la ventana de GitHub. Sigue los cambios de rama, y no se muestra en carpetas SSH o WSL ni en ventanas estrechas.
+- **PR Watch.** En los detalles de un pull request, **Seguir PR** lo comprueba cada minuto mientras Comedy Harness está en marcha (un pull request en seguimiento por chat); `/autofix-pr [number]` inicia uno con Autocorregir CI activado. Cuando fallan las comprobaciones, llegan comentarios de revisión nuevos, la rama tiene conflictos de fusión, todas las comprobaciones pasan, o el pull request se fusiona o se cierra, el seguimiento lo registra y la app de escritorio muestra una notificación. Mientras hay un seguimiento activo, la app recoge estos eventos cada 15 segundos. Un pull request fusionado o cerrado termina el seguimiento, igual que eliminar el chat.
+  - **Autocorregir CI**: cuando fallan las comprobaciones, llegan comentarios de revisión o aparecen conflictos, la app envía por sí sola un prompt de corrección al chat en seguimiento (en cola si todavía hay una respuesta en curso): las comprobaciones fallidas con el final del registro del trabajo que falló, los comentarios de revisión sin resolver con archivo y línea, o el conflicto que hay que resolver, y la IA corrige, prueba, hace commit y push. Sin Autocorregir, el evento es solo un aviso. La IA también puede leer el seguimiento con `github_watch_pr` (`status`) y seguir la guía `autofix-pr`.
+  - **Autoarchivar**: cuando el pull request se fusiona o se cierra, el chat se desfija y se marca como archivado (por ahora sigue en la barra lateral; todavía no hay una vista de archivados).
+- **Las herramientas de la IA**, para cualquier modelo:
+  - `github_prs`: `status`, `list`, `for_branch`, `get`, `create`, `update`, `merge`, `auto_merge`, `comment`, `review`, `inline_comment`, `resolve_thread`, `checkout`.
+  - `github_issues`: `list`, `get`, `create`, `update`, `comment`.
+  - `github_checks`: `pr_checks`, `workflows`, `runs`, `jobs`, `job_logs`, `rerun_failed`, `trigger`.
+  - `github_watch_pr`: `watch`, `unwatch`, `status`, `check_now`, con `auto_fix` y `auto_archive`.
+  - `github_repos`: `list`, `search`, `clone`.
+
+  El repositorio es el `origin` de la carpeta (o `repository: "owner/repo"`). Leer nunca pregunta (salvo en Preguntar siempre). Todo lo que cambia GitHub, un clon o un seguimiento con `auto_fix` pregunta antes, salvo en Turbo. La guía `git-github` los explica.
+- **CLI de terminal:** `comedy pr` (pull requests abiertos; `comedy pr closed` o `all`), `comedy pr status`, `comedy pr <number>`; en el REPL, `/pr`, `/branch` (enumera, o `/branch <name>` para cambiar) y `/autofix-pr [number]`.
+
+---
+
+← [Plugins ocultos](plugins.md) · [Todas las páginas](README.md) · [Permisos y seguridad](permissions.md) →

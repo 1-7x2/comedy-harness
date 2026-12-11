@@ -1,0 +1,69 @@
+<p align="center">
+  <a href="../en/cli.md">English</a> |
+  <a href="../zh-CN/cli.md">中文（简体）</a> |
+  <a href="../fr/cli.md">Français</a> |
+  <a href="../de/cli.md">Deutsch</a> |
+  <a href="../id/cli.md">Bahasa Indonesia</a> |
+  <a href="../ja/cli.md">日本語</a> |
+  <a href="../ko/cli.md">한국어</a> |
+  <a href="../pt/cli.md">Português</a> |
+  <a href="../ru/cli.md">Русский</a> |
+  <a href="../es/cli.md">Español</a>
+</p>
+
+[← Comedy Harness](../../README.es.md) · [Todas las páginas](README.md)
+
+# CLI de terminal y comandos
+
+La CLI de terminal, todos los comandos de barra de la app y del chat de terminal, y `!command`, etiquetas, ramas, traspaso y exportación.
+
+**En esta página:** [CLI de terminal](#terminal-cli) · [Comandos de barra](#slash-commands) · [`!command`, etiquetas, ramas, traspaso y exportación](#command-tags-branches-handoff-and-export)
+
+<a id="terminal-cli"></a>
+
+## CLI de terminal
+
+`comedy` (o `Comedy Harness.cmd cli`) es el mismo agente en una terminal, y ahora mucho más cercano a la app:
+
+- **Muestra la respuesta en streaming** mientras se escribe (primero «Pensando… 1,2k tokens»), y **Ctrl+C detiene** la respuesta y cualquier comando en ejecución; si no hay nada en ejecución, Ctrl+C dos veces sale.
+- **Los chats se guardan junto con los de la app** (`sessions/`), así que aparecen en la barra lateral de la app y cualquiera de las dos puede continuarlos: `comedy -c` continúa el chat más reciente de la carpeta, `comedy --resume [id]` elige uno, `comedy sessions` los enumera, `/resume <id>` cambia de uno a otro.
+- Las **mismas reglas, memorias, instrucciones personalizadas, reglas de permisos, hooks, Sandbox y puntos de control** que la app, y las herramientas de la app: `manage_task`, `notebook_edit`, `create_artifact`, `create_skill`, `todo_write`, `ask_user`, `remember`, `search_chats`, `delegate_task` (los ayudantes trabajan de uno en uno), dados, moneda, la calculadora, archivos de Office y notas de Obsidian.
+- `comedy "why do the tests fail?"` pregunta y se queda en el chat; `-p "<prompt>"` (o `run`) responde y sale; `echo "…" | comedy run -` lee el prompt de una tubería; `--output-format json` (un objeto de resultado) o `stream-json` (un evento por línea) para scripts; `--max-turns`, `--effort`, `--yes` (como Turbo; las descargas siguen preguntando), `--perm sandbox`, `--no-save`. Las opciones desconocidas son un error en vez de ignorarse.
+- Tus prompts de barra guardados funcionan en el REPL (`/review the parser`), y también `/effort`, `/rewind`, `/sessions`, `/context`, `/btw <question>`.
+- Novedades en el REPL: `/doctor`, `/env`, `/pr`, `/branch`, `/copy`, y los comandos de guía `/code-review`, `/security-review`, `/simplify`, `/verify`, `/init`, `/autofix-pr`, `/deep-research`. Desde el shell: `comedy doctor`, `comedy env [list|discover|test <name>]`, `comedy pr [list|status|<number>]`. Las herramientas de GitHub, Entornos, vista previa y escritorio funcionan también en `run` y en el REPL.
+- Más comandos desde el shell: `comedy trust [list|status|session|restrict|revoke] [path]` (qué carpetas pueden cargar su propia configuración), `comedy ci-init` (un flujo de trabajo de GitHub para `/comedy` en incidencias y pull requests), `comedy sessions --archived`.
+- Tus propios agentes ayudantes y `isolation: "worktree"` funcionan también en el `delegate_task` de la CLI. `--title "<name>"` pone nombre a un chat nuevo.
+- Anthropic y la API Responses ahora funcionan en la CLI (los resultados de herramientas de una respuesta antes volvían como mensajes separados, algo que Anthropic rechaza).
+- `comedy upgrade` actualiza el propio Comedy Harness (solo cuando `main` en GitHub es más reciente y todo está en verde; la carpeta del código fuente debe estar en `main` sin nada sin confirmar). `comedy acp` lo ejecuta como un agente ACP para un IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` conecta los IDE de esta PC. `/offline` enumera lo que no funcionará sin internet; el banner dice «offline» cuando no hay conexión.
+
+<a id="slash-commands"></a>
+
+## Comandos de barra
+
+`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, y `!command` (ver [`!command`, etiquetas, ramas, traspaso y exportación](#command-tags-branches-handoff-and-export))
+
+También en la app:
+
+- **Entornos y configuración**: `/env` (Entornos), `/doctor` (Comprobación de configuración), `/add-dir [path]` (otra carpeta en la que este chat puede trabajar; sin ruta, eliges una).
+- **Git y GitHub**: `/pr` (la ventana de GitHub; `/pr 12` abre el pull request n.º 12, `/pr issues|actions|repos` otra pestaña), `/autofix-pr [number]` (sigue el pull request de esta rama, o el n.º number, con Autocorregir CI activado), `/branch` (el recuadro Git de la pestaña Archivos; `/branch <name>` cambia de rama), `/diff` (la pestaña Archivos).
+- **El chat**: `/fork` (este chat en uno nuevo), `/focus` (activa o desactiva el modo concentración), `/loop 5m prompt`, `/loop list`, `/loop stop [id|all]` (bucles de sesión), `/copy` (la última respuesta al portapapeles), `/status` (modelo, modo y permiso, carpeta y entorno, rama, seguimiento de PR, bucles), `/rename …` (como `/title`), `/clear` (una conversación nueva, como `/new`), `/reload-skills` (vuelve a leer las habilidades y las personalizaciones).
+- **Guías**: `/code-review [what]` `/security-review [what]` `/simplify [what]` `/verify [what]` `/init` `/deep-research <topic>` cargan esa guía y empiezan el trabajo. Nombrar una guía en tu mensaje (o `@skill:code-review`) sigue cargándola por sí solo.
+
+En el chat de la CLI de terminal (REPL) también: `/doctor` `/env [discover]` `/pr [status|<number>]` `/branch [name]` `/diff` `/copy` (la última respuesta al portapapeles) `/clear`, y un comando por cada guía nueva: `/code-review [what]` `/security-review [what]` `/simplify [what]` `/verify [what]` `/init` `/autofix-pr [number]` `/deep-research <topic>`. Más en el chat de terminal: `!command`, `/tag`, `/archive`, `/unarchive`, `/tree`, `/edit`, `/retry`, `/handoff <goal>`, `/export-html`, `/compact <focus>`, `/steer`, `/inject`, `/mode` (ver [`!command`, etiquetas, ramas, traspaso y exportación](#command-tags-branches-handoff-and-export)).
+
+<a id="command-tags-branches-handoff-and-export"></a>
+
+## `!command`, etiquetas, ramas, traspaso y exportación
+
+En la app y en el chat de terminal (el REPL); se nombran las rutas del servidor. Nada de esto cambia cómo se guarda un chat: siguen siendo los mismos archivos en `sessions/`.
+
+- **`!command`** ejecuta tú mismo un comando de shell, sin llamar a ningún modelo: `!git status`. Pasa por las mismas protecciones que el `run_command` de la IA (ajuste de permisos, lista de bloqueo; la Guardia de descargas pregunta primero), muestra la salida y el código de salida, y agrega al chat una breve nota `[Shell] $ …` (salida cortada a 4000 caracteres) para que la siguiente respuesta de la IA sepa lo que viste. En la app, escribe `!git status` en el cuadro de mensaje: la salida aparece como una tarjeta **Shell** en el chat (código de salida, tiempo), y un comando por el que tu permiso pregunta recibe primero la aprobación habitual (`POST /api/shell-escape`: `sessionId`, `ws`, `command`).
+- **`/tag <name>`** etiqueta el chat (`/tag -<name>` quita una). **`/archive`** lo oculta de las listas de chats sin eliminarlo, **`/unarchive`** lo devuelve, y `comedy sessions --archived` enumera los ocultos. `POST /api/sessions/tag`, `POST /api/sessions/archive` y `POST /api/sessions/bulk` (`ids`, `action`: `archive`, `unarchive`, `delete`, `export` o `tag`) hacen lo mismo para la app; `GET /api/sessions?archived=1|0` filtra la lista. En la app: clic derecho en un chat → **Archivar** o **Etiquetas…** (las etiquetas aparecen como `#tag` en la lista), **Mostrar archivados** debajo de la lista de chats, y **Seleccionar varios chats…** (filtra por título o `#tag`) para archivar, etiquetar, exportar o eliminar varios a la vez.
+- **Ramas.** `/edit <prompt>` reemplaza tu último mensaje y `/retry` vuelve a pedir la última respuesta; la versión anterior se conserva como una rama en vez de tirarse. `/tree` enumera las ramas, `/tree <n>` cambia a una, y `/tree summarize <n>` hace que el modelo resuma una rama y lleva el resumen a la rama en la que estás (`public/sessiontree.js`). En la app, `/tree` abre las ramas con **Cambiar a la rama** y **Resumir en esta rama**, y Editar y Reintentar conservan las versiones anteriores como ramas (‹ › en el mensaje). Un chat con ramas creadas en la terminal se abre en su rama actual y conserva las demás.
+- **`/handoff <next goal>`** inicia un chat nuevo a partir de este: se muestra un borrador centrado (lo que se pidió, las decisiones clave, los archivos tocados, los comandos ejecutados, los pasos fallidos, dónde se quedó, y un breve resumen del modelo cuando hay un modelo activo) y, si dices que sí, se convierte en el primer mensaje de un chat nuevo enlazado con el anterior (`handoffFrom`). En la app el borrador se abre en una ventana para editarlo, con un resumen del modelo (activado de forma predeterminada; desmárcalo para omitir la llamada al modelo), y **Iniciar chat nuevo** lo envía.
+- **`/compact <focus>`** condensa la conversación e indica qué conservar: `/compact keep the API decisions`. En la app y en la CLI.
+- **Exportar.** `GET /api/export?format=json|html|md` (agrega `&ids=<chat>,<chat>` para algunos chats, y `&sanitize=1` para ocultar antes los secretos y las rutas personales) da el JSON importable, una página HTML sin conexión o Markdown. En la terminal, `/export-html [file] [--sanitize]` guarda el chat actual como esa página HTML (`lib/exporthtml.js`). En la app, **⇅ Importar / Exportar → Exportar** tiene un **Formato** (JSON, HTML o Markdown) y **Ocultar secretos y rutas personales** (marcado de forma predeterminada), y `/export html redact` (o `md`, `json`) lo hace con el chat abierto.
+
+---
+
+← [Permisos y seguridad](permissions.md) · [Todas las páginas](README.md) · [Hooks, extensiones y almacenamiento](extend.md) →

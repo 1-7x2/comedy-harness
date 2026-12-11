@@ -1,0 +1,99 @@
+<p align="center">
+  <img src="build/icon.png" width="112" alt="Comedy Harness logo">
+</p>
+<h1 align="center">Comedy Harness</h1>
+<p align="center">一个本地优先的 AI 代理框架，支持 Ollama 和 36 个云端模型提供商。<br>无需登录，无需账号，没有云同步：你的聊天就是普通文件，可以导出和导入。</p>
+<p align="center">
+  <a href="https://github.com/VROOM-YAY/comedy-harness/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/VROOM-YAY/comedy-harness?style=flat-square&label=release"></a>
+  <a href="https://github.com/VROOM-YAY/comedy-harness/actions/workflows/build.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/VROOM-YAY/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/VROOM-YAY/comedy-harness?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> |
+  <a href="README.zh-CN.md">中文（简体）</a> |
+  <a href="README.fr.md">Français</a> |
+  <a href="README.de.md">Deutsch</a> |
+  <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.ko.md">한국어</a> |
+  <a href="README.pt.md">Português</a> |
+  <a href="README.ru.md">Русский</a> |
+  <a href="README.es.md">Español</a>
+</p>
+
+---
+
+### 安装
+
+从 [Releases](https://github.com/VROOM-YAY/comedy-harness/releases/latest) 下载最新的安装包：
+
+| 平台 | 下载 |
+| --- | --- |
+| Windows | `Comedy Harness Setup <version>.exe`（安装程序）或 `Comedy Harness-win32-x64.zip`（便携版） |
+| macOS（Apple 芯片） | `Comedy Harness-<version>-arm64.dmg` 或 `Comedy Harness-darwin-arm64.zip` |
+| macOS（Intel） | `Comedy Harness-<version>-x64.dmg` 或 `Comedy Harness-darwin-x64.zip` |
+| Linux | `comedy-harness_<version>_amd64.deb`、`comedy-harness-<version>-linux-x64.tar.gz` 或 `Comedy Harness-linux-x64.zip` |
+
+这些安装包还没有代码签名，所以第一次打开时，Windows 或 macOS 可能会给出警告。每个版本中的 `SHA256SUMS` 列出了所有文件的校验和。
+
+也可以用 [Node.js](https://nodejs.org) 20 或更高版本从源码运行：
+
+```bash
+git clone https://github.com/VROOM-YAY/comedy-harness.git
+cd comedy-harness
+node server.js                 # the browser version, on http://127.0.0.1:7777
+npm install && npm run app     # the desktop app, from source
+```
+
+在 Windows 上，双击 `Comedy Harness.cmd`：如果桌面应用已经构建好，它会打开桌面应用，否则打开浏览器版。终端 CLI 也包含在内（`"Comedy Harness.cmd" cli`）。更多内容见 [安装与启动](docs/zh-CN/install.md)。
+
+### 模型
+
+通过 [Ollama](https://ollama.com) 使用本地模型（也可以使用这台电脑上的 LM Studio、llama.cpp 或 vLLM），或者使用 36 个云端提供商，例如 DeepSeek、OpenAI、Anthropic、Google Gemini、OpenRouter、Groq、Mistral 和 xAI。密钥只保存在这台电脑上（在 Windows 上，用你的 Windows 账户加密保存）。详见 [模型与提供商](docs/zh-CN/models.md)。
+
+### 代理
+
+Comedy Harness 有五种模式，可以在消息框旁边切换：
+
+- **代理**：默认模式，会读取、写入和编辑文件，运行命令，使用浏览器，并把工作交给助手代理
+- **计划**：只读，先四处查看，最后给出一份计划供你批准
+- **目标**：`/goal`，持续工作并检查，直到目标达成
+- **Boost**：`/boost`，为大型或棘手的改动提供深度的架构严谨性
+- **聊天**：只有对话和网页工具
+
+团队协作始终开启：助手子代理会同时工作，你可以用 Markdown 编写自己的助手代理，助手可以在自己的 Git 副本中工作，审查助手会在代理完成之前检查已更改的文件。详见 [代理](docs/zh-CN/agents.md)。
+
+### 它能做什么
+
+- **内置工具**：[REA](docs/zh-CN/tools.md#rea-reverse-engineer-anything-built-in)（Reverse Engineer Anything）、[CodeGraph](docs/zh-CN/tools.md#codegraph-built-in-a-map-of-the-projects-code)、[MCP 服务器](docs/zh-CN/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects)、与 AI 共享的 [浏览器标签页](docs/zh-CN/tools.md#the-browser-tab-shared-with-the-ai)、[电脑操作](docs/zh-CN/tools.md#computer-use-the-ai-works-on-your-windows-desktop)，以及用于图片、声音、视频和 3D 的 [媒体工作室](docs/zh-CN/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code)
+- **隐藏插件**，对每个模型都有效：[内置视觉](docs/zh-CN/plugins.md#hidden-plugin-built-in-vision)、[取色器](docs/zh-CN/plugins.md#hidden-plugin-the-colour-picker)、[视频帧](docs/zh-CN/plugins.md#hidden-plugins-video-frames-and-picture-numbers)、[听觉](docs/zh-CN/plugins.md#hidden-plugin-hearing)，以及 [文字游戏和笑话](docs/zh-CN/plugins.md#hidden-plugins-wordplay-and-jokes)
+- **项目**：[Local、Git Worktree、SSH 和 WSL 环境](docs/zh-CN/git.md#environments-local-git-worktree-ssh-and-wsl)、带有拉取请求、议题、Actions 和 PR Watch 的 [Git 与 GitHub](docs/zh-CN/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)，以及 [Obsidian 笔记](docs/zh-CN/features.md#obsidian-notes)
+- **安全**：[权限预设、硬性限制和 Sandbox](docs/zh-CN/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules)、[诚实工作规则](docs/zh-CN/agents.md#honest-work-no-cheating-on-tests-no-rewrites)（不在测试上作弊），以及 [撤销 AI 对文件的更改](docs/zh-CN/agents.md#undo-the-ais-file-changes)
+- **随处可用**：桌面应用、浏览器版和 [终端 CLI](docs/zh-CN/cli.md#terminal-cli)，支持 10 种语言，可在 Windows、macOS 和 Linux 上使用
+
+查看 [所有功能](docs/zh-CN/features.md#what-it-does)。
+
+### 文档
+
+| 页面 | 内容 |
+| --- | --- |
+| [安装与启动](docs/zh-CN/install.md) | 启动应用、自己构建、安装程序、迁移到另一台设备 |
+| [功能](docs/zh-CN/features.md) | 一览所有功能、聊天、文档、Obsidian 笔记、快捷键 |
+| [代理与模式](docs/zh-CN/agents.md) | 模式、助手代理、自动化、按需加载的工具和指南、诚实工作规则 |
+| [模型与提供商](docs/zh-CN/models.md) | 提供商、本地模型服务器、价格、小型模型的工具调用 |
+| [内置工具](docs/zh-CN/tools.md) | REA、CodeGraph、MCP、浏览器标签页、电脑操作、媒体工作室等 |
+| [隐藏插件](docs/zh-CN/plugins.md) | 视觉、取色器、视频帧、听觉、文字游戏和笑话 |
+| [环境、Git 与 GitHub](docs/zh-CN/git.md) | Local、Git Worktree、SSH、WSL、拉取请求、议题、Actions、PR Watch |
+| [权限与安全](docs/zh-CN/permissions.md) | 预设、硬性限制、Sandbox、信任文件夹 |
+| [终端 CLI 与命令](docs/zh-CN/cli.md) | CLI、斜杠命令、`!command`、交接和导出 |
+| [钩子、扩展与存储](docs/zh-CN/extend.md) | 钩子、扩展、Webhook、频道、存储和追踪 |
+| [新功能与历史](docs/zh-CN/changelog.md) | 最新几轮更新，以及它是如何构建的 |
+
+### 参与贡献
+
+欢迎在 [Issues](https://github.com/VROOM-YAY/comedy-harness/issues) 中提交错误报告和想法。提交拉取请求之前，请先阅读 [贡献指南](CONTRIBUTING.md)。如需报告安全问题，请参阅 [安全政策](SECURITY.md)。
+
+### 许可证
+
+Comedy Harness 采用 [MIT 许可证](LICENSE)。`public/vendor/` 中捆绑的库保留各自的许可证，列在 [LICENSES.txt](public/vendor/LICENSES.txt) 中。

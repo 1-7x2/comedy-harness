@@ -1,0 +1,73 @@
+<p align="center">
+  <a href="../en/git.md">English</a> |
+  <a href="../zh-CN/git.md">中文（简体）</a> |
+  <a href="../fr/git.md">Français</a> |
+  <a href="../de/git.md">Deutsch</a> |
+  <a href="../id/git.md">Bahasa Indonesia</a> |
+  <a href="../ja/git.md">日本語</a> |
+  <a href="../ko/git.md">한국어</a> |
+  <a href="../pt/git.md">Português</a> |
+  <a href="../ru/git.md">Русский</a> |
+  <a href="../es/git.md">Español</a>
+</p>
+
+[← Comedy Harness](../../README.id.md) · [Semua halaman](README.md)
+
+# Lingkungan, Git, dan GitHub
+
+Di mana sebuah obrolan bekerja (PC ini, Git worktree, SSH, atau WSL), dan alat Git dan GitHub: cabang, pull request, isu, Actions, dan PR Watch.
+
+**Di halaman ini:** [Lingkungan: Local, Git Worktree, SSH, dan WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git dan GitHub: cabang, pull request, isu, Actions, dan PR Watch](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)
+
+<a id="environments-local-git-worktree-ssh-and-wsl"></a>
+
+## Lingkungan: Local, Git Worktree, SSH, dan WSL
+
+Tempat bernama tempat AI bekerja, masing-masing dengan variabel dan skrip penyiapannya sendiri (`lib/environments.js`, `lib/wsl.js`). Semuanya disimpan di `settings.json`.
+
+- **Empat jenis.** **Local** (folder di PC ini), **Git Worktree** (repositori Git, dengan cabang dasar dan awalan cabang, secara bawaan `comedy/`), **SSH** (host, pengguna, port, file kunci, dan folder jarak jauh, sama seperti folder SSH: `ssh://user@host/path`) dan **WSL** (sebuah distribusi dan folder Linux: `wsl://<distro>/path`). Di folder WSL, `list_dir`, `read_file`, `write_file`, `edit_file`, `multi_edit`, `search_files`, dan `run_command` berjalan di dalam distribusi lewat `wsl.exe`; alat lain butuh folder di Windows.
+- **Ditemukan untukmu.** `discover` mendaftar alias host di `~/.ssh/config` (dan file yang di-`Include`-nya; hanya dibaca, tidak pernah diubah), distribusi WSL yang terpasang (`wsl --list --verbose`), serta cabang Git folder itu, cabang bawaan, dan remote-nya.
+- **Variabel.** Pasangan `KEY=value` untuk sebuah lingkungan ikut serta saat folder obrolan adalah folder lingkungan itu: ke `run_command` di PC ini, di WSL dan lewat SSH (di sana sebagai baris `export` di depan setiap perintah), ke server pratinjau, dan ke skrip penyiapannya. Nama harus berupa huruf, angka, dan `_`. Perintah di Sandbox tidak pernah menerimanya.
+- **Skrip penyiapan.** Setiap lingkungan bisa punya satu; ia berjalan di lingkungan itu (PowerShell di Windows, shell lewat SSH dan di WSL) dan berhenti setelah 5 menit. Tanpa skrip itu, `.comedy/setup.ps1`, `.comedy/setup.cmd`, atau `.comedy/setup.sh` di folder itulah yang dipakai.
+- **Uji** memeriksa bahwa ia siap: folder ada (untuk worktree, repositori dengan setidaknya satu commit), atau `uname` dan `pwd` menjawab lewat SSH atau di WSL.
+- Setiap lingkungan juga menyimpan pengaturan internet dan izin bawaan (keduanya "Sama seperti Pengaturan" kecuali diubah). Keduanya disimpan bersamanya; izin bawaan menjadi izin obrolan saat kamu memilih lingkungan itu dengan **Pakai di sini** (di bawah), dan jika tidak, izin obrolan itu sendiri dan Pengaturan yang menentukan apa yang boleh dilakukan AI.
+- **Aman secara bawaan.** Mendaftar, menemukan, dan menguji tidak bertanya (kecuali di Selalu tanya); membuat, mengubah, atau menghapus lingkungan, menjalankan skrip penyiapannya, atau menambah folder bertanya lebih dulu, kecuali di Turbo. Pada preset Sandbox perintah tidak berjalan di folder SSH atau WSL, karena di sana perintah tidak bisa ditahan di dalam folder.
+- **Folder tambahan.** `manage_environment` dengan `add_dir` menambahkan folder ke obrolan, seperti **+ → Tambah folder**: AI boleh membacanya tanpa bertanya setiap kali (menulis di sana tetap bertanya).
+- **Lebih banyak folder dalam satu lingkungan.** Lingkungan Local atau Git Worktree bisa menyimpan hingga 20 folder lagi selain folder utamanya (**Folder lainnya → Tambah folder** saat mengeditnya, atau `folders` di `manage_environment`). **Pakai di sini** menambahkan semuanya ke obrolan, sama seperti **+ → Tambah folder**.
+- **Sematan.** **Sematkan** pada kartu sebuah lingkungan menahannya di paling atas daftar Lingkungan (dan `manage_environment list`), ditandai dengan pin. Mengeditnya mempertahankan sematan; **Lepas sematan** menghapusnya.
+- **Di aplikasi:** tombol **Lingkungan** di bilah samping, chip **Lingkungan** di kotak pesan (menampilkan lingkungan obrolan, dan `+n` untuk folder tambahan), **Lingkungan…** di menu folder, menu checkout, dan menu judul (klik kanan judul obrolan atau chip folder), atau `/env`. **Pakai di sini** menerapkan satu lingkungan ke obrolan: foldernya menjadi folder kerja obrolan, lingkungan Git Worktree mengatur mode checkout Git Worktree (yang lain Local Checkout), dan izin bawaan selain "Sama seperti Pengaturan" menjadi izin obrolan.
+- **Juga:** minta AI ("tambahkan lingkungan WSL untuk Ubuntu di ~/app"), yang memakai `manage_environment` (`list`, `get`, `discover`, `create`, `update`, `delete`, `test`, `run_setup`, `set_default`, `add_dir`). CLI terminal: `comedy env` mendaftarkannya, `comedy env discover`, `comedy env test <name or id>`, dan `/env` (`/env discover`) di REPL.
+
+<a id="git-and-github-branches-pull-requests-issues-actions-and-pr-watch"></a>
+
+## Git dan GitHub: cabang, pull request, isu, Actions, dan PR Watch
+
+Kotak Git di panel File dan jendela GitHub (`public/gitpane.js`, `lib/git.js`, `lib/github.js`, `lib/prwatch.js`). Apa pun yang mengubah GitHub, melakukan push, atau membuang pekerjaan akan bertanya lebih dulu.
+
+- **GitHub CLI (`gh`) secara bawaan, opsional di Pengaturan.** Secara bawaan (`Use GitHub CLI (gh) by default` di **Pengaturan → Model & kunci**), Comedy Harness mengautentikasi alat GitHub (`gh auth token`, disimpan di memori dan tidak pernah diperlihatkan ke halaman) serta `git push` / `git pull` / `git clone` HTTPS GitHub (lewat `gh auth git-credential`, termasuk perintah yang dijalankan AI di `run_command`) melalui GitHub CLI. Ia mendeteksi `gh` bahkan di folder pemasangan standar Windows sebelum shell dimulai ulang. Jika `gh` belum terpasang atau belum masuk, Comedy Harness menampilkan tutorial penyiapan khusus OS yang bisa disalin (di Windows: `winget install --id GitHub.cli`, `& "C:\Program Files\GitHub CLI\gh.exe" auth login`, `auth setup-git`, dan `auth status`). GitHub CLI bersifat opsional: matikan di **Pengaturan → Model & kunci** atau di jendela GitHub untuk memakai Personal Access Token (dienkripsi di PC ini), `GITHUB_TOKEN` / `GH_TOKEN`, atau kredensial Git sendiri.
+- **Cabang.** Pengalih cabang beralih (cabang yang hanya ada di `origin` di-checkout untuk mengikutinya), membuat, menghapus (menghapus paksa pekerjaan yang belum digabung bertanya lagi), dan menggabungkan cabang bawaan terbaru dari `origin` ke cabang saat ini.
+- **Stash**: simpan (termasuk file yang belum dilacak), pop, dan drop.
+- **Konflik merge**: sebuah bilah mendaftar file yang berkonflik, dengan **Minta AI menyelesaikan** (pertahankan maksud kedua sisi, hapus penanda, stage file-nya) dan **Batalkan penggabungan**.
+- **Catatan tinjauan di diff.** Tinggalkan catatan di baris mana pun pada diff sebuah file ("Apa yang harus AI ubah di baris ini?"); **Kirim ke AI** mengirim semuanya sebagai satu tinjauan atas perubahanmu yang belum di-commit.
+- **Jendela GitHub, empat tab:**
+  - **Pull request**: daftar, cari, dan saring (milikku, diminta meninjau), buat, checkout; detail dengan pemeriksaan, komentar, tinjauan, dan utas tinjauan (selesaikan); merge (squash, merge, atau rebase), auto-merge, draf ↔ siap, setujui, minta perubahan atau beri komentar, komentar pada baris tunggal.
+  - **Isu**: daftar, baca, buat, beri komentar, tutup, dan buka kembali.
+  - **Aksi**: workflow run beserta job dan langkah yang gagal, log job (atau **Minta AI perbaiki** dengan log terlampir), **Jalankan ulang tugas gagal**.
+  - **Repositori**: repositorimu, bisa dicari, dan **Kloning** (opsional ditambahkan sebagai proyek).
+- **Pil PR.** Saat cabang obrolan punya pull request, bilah atas menampilkan pil langsung: `#number`, titik status (pemeriksaan lolos, gagal, atau berjalan, merged, ditutup) dan, saat pull request dipantau, sebuah mata (atau petir saat Perbaikan otomatis CI aktif). Arahkan kursor untuk judul dan statusnya; klik untuk membuka pull request itu di jendela GitHub. Pil ini mengikuti perpindahan cabang, dan tidak ditampilkan untuk folder SSH atau WSL atau di jendela sempit.
+- **PR Watch.** Di detail sebuah pull request, **Pantau PR** memeriksanya setiap menit selama Comedy Harness berjalan (satu pull request yang dipantau per obrolan); `/autofix-pr [number]` memulainya dengan Perbaikan otomatis CI aktif. Saat pemeriksaan gagal, komentar tinjauan baru masuk, cabang mendapat konflik merge, semua pemeriksaan lolos, atau pull request di-merge atau ditutup, pemantauan mencatatnya dan aplikasi desktop menampilkan notifikasi. Selama pemantauan aktif, aplikasi mengambil peristiwa ini setiap 15 detik. Pull request yang di-merge atau ditutup mengakhiri pemantauan, begitu juga menghapus obrolan.
+  - **Perbaikan otomatis CI**: saat pemeriksaan gagal, komentar tinjauan masuk, atau konflik muncul, aplikasi mengirim prompt perbaikan ke obrolan yang dipantau dengan sendirinya (diantrekan jika balasan masih berjalan): pemeriksaan yang gagal beserta bagian akhir log job yang gagal, komentar tinjauan yang belum selesai beserta file dan barisnya, atau konflik yang harus diselesaikan, dan AI memperbaiki, menguji, commit, dan push. Tanpa Perbaikan otomatis, peristiwa itu hanya pemberitahuan. AI juga bisa membaca pemantauan dengan `github_watch_pr` (`status`) dan mengikuti panduan `autofix-pr`.
+  - **Arsip otomatis**: saat pull request di-merge atau ditutup, sematan obrolan dilepas dan obrolan ditandai terarsip (untuk sekarang ia tetap ada di bilah samping; belum ada tampilan arsip).
+- **Alat AI**, untuk setiap model:
+  - `github_prs`: `status`, `list`, `for_branch`, `get`, `create`, `update`, `merge`, `auto_merge`, `comment`, `review`, `inline_comment`, `resolve_thread`, `checkout`.
+  - `github_issues`: `list`, `get`, `create`, `update`, `comment`.
+  - `github_checks`: `pr_checks`, `workflows`, `runs`, `jobs`, `job_logs`, `rerun_failed`, `trigger`.
+  - `github_watch_pr`: `watch`, `unwatch`, `status`, `check_now`, dengan `auto_fix` dan `auto_archive`.
+  - `github_repos`: `list`, `search`, `clone`.
+
+  Repositorinya adalah `origin` milik folder itu (atau `repository: "owner/repo"`). Membaca tidak pernah bertanya (kecuali di Selalu tanya). Apa pun yang mengubah GitHub, kloning, atau pemantauan dengan `auto_fix` bertanya lebih dulu, kecuali di Turbo. Panduan `git-github` menjelaskannya.
+- **CLI terminal:** `comedy pr` (pull request terbuka; `comedy pr closed` atau `all`), `comedy pr status`, `comedy pr <number>`; di REPL `/pr`, `/branch` (daftar, atau `/branch <name>` untuk berpindah) dan `/autofix-pr [number]`.
+
+---
+
+← [Plugin tersembunyi](plugins.md) · [Semua halaman](README.md) · [Izin dan keamanan](permissions.md) →

@@ -1,0 +1,92 @@
+<p align="center">
+  <a href="../en/install.md">English</a> |
+  <a href="../zh-CN/install.md">中文（简体）</a> |
+  <a href="../fr/install.md">Français</a> |
+  <a href="../de/install.md">Deutsch</a> |
+  <a href="../id/install.md">Bahasa Indonesia</a> |
+  <a href="../ja/install.md">日本語</a> |
+  <a href="../ko/install.md">한국어</a> |
+  <a href="../pt/install.md">Português</a> |
+  <a href="../ru/install.md">Русский</a> |
+  <a href="../es/install.md">Español</a>
+</p>
+
+[← Comedy Harness](../../README.zh-CN.md) · [所有页面](README.md)
+
+# 安装与启动
+
+如何启动 Comedy Harness（桌面应用、浏览器版或终端），如何自己构建、使用安装程序，以及如何把聊天迁移到另一台设备。
+
+**本页内容：** [启动](#start-it) · [重新构建桌面应用](#rebuilding-the-desktop-app) · [构建和使用安装程序](#building-and-using-the-installers) · [迁移到另一台设备](#moving-to-another-device) · [文件存放位置](#where-things-live)
+
+<a id="start-it"></a>
+
+## 启动
+
+**桌面应用（Windows）：** 打开 `dist/Comedy Harness-win32-x64/Comedy Harness.exe`。整个 `Comedy Harness-win32-x64` 文件夹都是便携的：可以复制到任何地方，或拷到 U 盘上，再把 `.exe` 固定到“开始”菜单或任务栏。它不需要 Node.js。
+
+**一个启动器：** 双击 **`Comedy Harness.cmd`**。如果桌面应用已经构建好，它会打开桌面应用，否则打开浏览器版（`node server.js`，地址为 http://127.0.0.1:7777，只需要 Node.js 20+）。
+
+**终端 CLI（内置）：** 点击侧边栏底部的 `>_` 按钮或输入 `/cli`，即可在单独的窗口中打开它，它和应用使用同样的聊天与设置。在终端里：`"Comedy Harness.cmd" cli` 打开交互式聊天，也可以运行任意 CLI 命令，例如 `"Comedy Harness.cmd" run "prompt"`、`projects`、`skills`、`fetch <url>`、`rea <file>`、`serve`、`--help`。
+
+**提示中的链接：** 把链接和问题一起粘贴（`https://site.org What is this?`），代理会先打开链接，再根据页面内容回答，任何模型都适用。你输入的链接一旦确认指向真实存在的网站，就会和回答里的链接一样变成红色。
+
+**更新：** 当 GitHub 的 `main` 分支上有更新的版本，而且上面的每项检查都通过时，专注模式左侧会出现 **更新** 按钮（CLI 的横幅也会显示 `Update Now (run 'comedy upgrade' to update version)`）。它会拉取 `main`，重新构建桌面应用，然后重新打开。单独运行 `update.bat` 会刷新软件包并重新构建，但不拉取；`update.bat pull` 会先拉取。
+
+桌面应用和浏览器版各自使用独立的聊天文件夹（见下文）。桌面应用启动时，会把浏览器版 `data/` 文件夹中的聊天合并进来（较新的副本优先），所以在任意一边创建的聊天都会出现在应用中。回复仍在流式输出时聊天就会保存，窗口关闭时还会再保存一次，所以即使崩溃或突然关闭，最多也只会丢失几秒钟的内容。如果某个聊天是在回复中途被关闭的，再次打开时会有提示（“Comedy Harness 关闭时，这条回复中断了。发送‘继续’可让它接着往下说。”）。
+
+<a id="rebuilding-the-desktop-app"></a>
+
+## 重新构建桌面应用
+
+```bash
+npm install
+npm run icon
+npm run package
+```
+
+`npm install` 会下载 Electron（约 110 MB）和 Electron Packager。浏览器版两者都不需要。运行 `npm run app` 可以直接从源码启动桌面应用，无需打包。
+
+`npm run package` 还会设置应用的 Electron fuses（`scripts/fuses.mjs`：不能作为普通 Node 运行，不接受 `NODE_OPTIONS` 或调试器（inspector）参数，Cookie 加密，应用只能从自己的 `app.asar` 加载）。`npm run package:linux` 可以在任何电脑上构建 Linux 应用。`npm run package:mac` 需要 Mac，或者开启了开发者模式或拥有管理员权限的 Windows（macOS 应用包含符号链接，而 Windows 只允许这两种情况创建符号链接）。
+
+<a id="building-and-using-the-installers"></a>
+
+## 构建和使用安装程序
+
+每个操作系统在 `scripts/installer/` 下都有一个可选的独立安装程序脚本，只使用操作系统自带的工具（不需要下载 NSIS、WiX、Inno Setup 或 `appimagetool`）。它们接收一个已经打包好的应用文件夹（`--app <dir>`、`--out <dir>`），自己从不运行 `electron-packager`。
+
+- **Windows：** `npm run installer` 使用 Windows 内置的 IExpress 构建 `dist/Comedy Harness Setup <version>.exe`。它按用户安装到 `%LOCALAPPDATA%\Programs\Comedy Harness`（不会弹出管理员权限提示），添加“开始”菜单快捷方式（桌面快捷方式可选）和 **应用和功能** 中的条目，并写入 `uninstall.cmd`。在已有安装上再次运行安装程序会就地更新。卸载会删除应用、快捷方式和注册表条目，但会保留你的聊天和设置（`%APPDATA%\Comedy Harness`），除非你在交互过程中输入 `YES`。静默或脚本化运行：`"Comedy Harness Setup <version>.exe" /Q`（默认文件夹）或 `/Q /C:"cmd /c .\install.cmd /S '/D=<dir>' '/NAME=<name>'"`（还支持 `/DESKTOP`、`/NODESKTOP`、`/NOSHORTCUTS`、`/NOREGISTRY`），卸载用 `"<dir>\uninstall.cmd" /S`。
+- **macOS：** `npm run installer:mac`（在 macOS 上运行）使用 `hdiutil` 构建 `dist/Comedy Harness-<version>-x64.dmg` 和 `dist/Comedy Harness-<version>-arm64.dmg`，其中包含 `Comedy Harness.app` 和一个指向 `/Applications` 的链接。打开 `.dmg`，把应用拖进“应用程序”文件夹即可。
+- **Linux：** `npm run installer:linux`（在 Linux 上运行）会构建一个 Debian/Ubuntu 的 `.deb`（`dpkg-deb`：安装到 `/opt/comedy-harness/`，`/usr/bin/comedy-harness` 启动器通过 `ulimit` 禁用核心转储，包含 `.desktop` 条目、hicolor 图标，以及一个把 `chrome-sandbox` 设为 `root:4755` 的 `postinst` 脚本），以及一个按用户安装的 `.tar.gz`，附带 `install.sh` / `uninstall.sh`（`~/.local/opt/comedy-harness`、`~/.local/bin`、`~/.local/share/applications`、图标——无需 root；在 Ubuntu 24.04+ 上请查看 `install.sh` 打印的 `chrome-sandbox` 说明）。不构建 AppImage，因为它需要下载 `appimagetool`。
+- **更新：** GitHub Releases 会同时发布便携的 `.zip` 压缩包（内置的自动更新程序优先使用它们）和上面这些安装程序，并附带 `SHA256SUMS`。
+
+<a id="moving-to-another-device"></a>
+
+## 迁移到另一台设备
+
+1. **⇅ 导入 / 导出 → 导出 → 所有聊天** 会保存 `comedy-harness-export-YYYY-MM-DD.json`。
+2. 把这个文件复制到另一台设备（U 盘、电子邮件、云盘……）。
+3. 在另一台设备上：**⇅ 导入 / 导出 → 导入**，然后把文件拖进去。
+
+导入从不删除任何内容。如果某个聊天在两台设备上都有，较新的副本优先。如果某个聊天的工作文件夹在新设备上不存在，文件夹标签会变成黄色；点击它即可选择另一个文件夹。
+
+<a id="where-things-live"></a>
+
+## 文件存放位置
+
+- **桌面应用：** `%APPDATA%\Comedy Harness\data\`
+- **浏览器版：** `server.js` 旁边的 `data/`
+
+每个数据文件夹包含：
+
+- `sessions/*.json`：每个聊天一个文件（包括应用和终端 CLI 的聊天）
+- `checkpoints/<chat>/`：AI 修改文件之前的副本（用于还原和 `/rewind`）
+- `settings.json`：设置，包括你的 API 密钥（它们只保存在这台电脑上，并用你的 Windows 账户加密）。旧版单独保存的 DeepSeek 密钥会自动移入新的密钥列表
+
+如果 7778 端口被占用，桌面应用的窗口会换到另一个端口继续工作。按 F12 打开它的开发者工具，按 Ctrl+R 重新加载。
+
+设置 `COMEDY_DATA` 可以把数据保存在别处，设置 `COMEDY_PORT` 可以更改端口。
+
+---
+
+[所有页面](README.md) · [功能](features.md) →

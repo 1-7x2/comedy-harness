@@ -1,0 +1,90 @@
+<p align="center">
+  <a href="../en/changelog.md">English</a> |
+  <a href="../zh-CN/changelog.md">中文（简体）</a> |
+  <a href="../fr/changelog.md">Français</a> |
+  <a href="../de/changelog.md">Deutsch</a> |
+  <a href="../id/changelog.md">Bahasa Indonesia</a> |
+  <a href="../ja/changelog.md">日本語</a> |
+  <a href="../ko/changelog.md">한국어</a> |
+  <a href="../pt/changelog.md">Português</a> |
+  <a href="../ru/changelog.md">Русский</a> |
+  <a href="../es/changelog.md">Español</a>
+</p>
+
+[← Comedy Harness](../../README.ko.md) · [전체 페이지](README.md)
+
+# 새로운 기능과 역사
+
+최신 기능 라운드, Comedy Harness가 만들어진 과정, 그리고 Local AI Studio에서 가져온 것들을 정리했습니다.
+
+**이 페이지의 내용:** [2026년 12월의 새 기능: 코드 모드, ACP로 연결하는 IDE, 오프라인 안내, 업데이트 버튼, 환경 고정](#new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins) · [이번 라운드의 새 기능](#new-in-this-round) · [만들어진 과정](#how-it-was-built) · [Local AI Studio에서](#from-local-ai-studio)
+
+<a id="new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins"></a>
+
+## 2026년 12월의 새 기능: 코드 모드, ACP로 연결하는 IDE, 오프라인 안내, 업데이트 버튼, 환경 고정
+
+- **Anthropic 방식의 코드 모드**(`lib/codemode.js`, `lib/coderun.js`, `lib/coderun-host.mjs`, `code-mode` 가이드). Anthropic의 [Code execution with MCP](https://www.anthropic.com/research/code-execution-with-mcp)와 Pi의 codemode를 따릅니다. `run_code`에서는 모든 도구가 읽기 전용 트리 `servers/<server>/<tool>.js`의 함수입니다(MCP 서버, REA, 그리고 `builtin` 아래의 앱 자체 도구). 코드는 서버를 나열하고, `searchTools(query, detail)`로 도구를 찾고, 모든 스키마를 미리 불러오는 대신 필요한 정의만 읽습니다. MCP와 REA의 답은 객체로 돌아오므로 코드가 걸러 낼 수 있고, 로그로 남기거나 반환한 것만 모델에 전달됩니다. `workspace/`는 실행 사이에 파일을 보관하고, `skills/<name>/`는 재사용할 함수를 보관하며(`importSkill`), 둘 다 Comedy Harness의 데이터 폴더에 프로젝트마다 하나씩 있습니다. **코드 모드에서 개인 정보 숨기기**(설정 → 권한, 기본으로 꺼짐): 이메일, 전화번호, 카드 번호, IBAN, SSN이 `[EMAIL_1]` 같은 토큰으로 모델에 전달되고, 이후 도구 호출에 들어간 토큰은 다시 실제 값으로 바뀌므로, 모델이 데이터를 보지 못한 채 도구 사이에서 데이터가 오갑니다.
+- **ACP로 IDE에 연결**(`lib/acp.js`, `lib/ideconnect.js`, 설정 → 일반 → IDE 연결, `comedy setup-ide`). Comedy Harness는 [Agent Client Protocol](https://agentclientprotocol.com) 에이전트입니다(`comedy acp`, stdio 위의 JSON-RPC, 프로토콜 버전 1). IDE가 이를 시작하면 같은 에이전트, 모델, 채팅, 모드(에이전트, 계획, 채팅, 목표, Boost), 계획과 승인을 쓰며, 편집에는 diff가 붙습니다. IDE에서 만든 채팅은 앱의 사이드바에도 나타나고, `session/load`로 다시 열 수 있습니다. IDE의 모델 선택기에는 Comedy Harness에 있는 모든 모델(최근 사용한 것 먼저, 그다음 Ollama, 그다음 각 제공업체의 모델)이 생각 수준과 모드 옆에 나열되며, 어느 것을 바꿔도 채팅은 이어집니다. T3 Code는 처음 256개만 보여 주며, 나머지는 사용자 지정 모델로 직접 입력할 수 있습니다(`openrouter:…`, `ollama:…`). 데스크톱 앱은 시작할 때 찾아낸 모든 IDE에 자신을 등록합니다: Zed, JetBrains IDE, Windsurf, T3 Code(몇 초 안에 알아차리며 다시 시작할 필요가 없습니다), 모든 Obsidian 보관함(**Agent Client** 플러그인이 없는 보관함에는 **플러그인 설치…**가 표시됩니다. GitHub에서 플러그인(약 1MB)을 다운로드하며 매번 묻고, 그 보관함에서 켜고 연결합니다. 그 뒤에 Obsidian을 다시 시작하고, 보관함 제작자를 신뢰하는지 물으면 플러그인이 실행되도록 신뢰하세요), 그리고 VS Code 계열(VS Code, Cursor, Antigravity, Kiro, Trae, VSCodium. **ACP Client** 확장이 필요한데 이는 다운로드이므로 매번 묻습니다). 각 IDE의 설정 파일은 먼저 `.comedy-backup` 사본을 만들고, 그 안의 다른 설정은 건드리지 않으며, **연결 해제**를 누르면 항목을 다시 뺍니다. 설정 → 일반의 **이 PC의 IDE와 Comedy Harness를 계속 연결해 두기**는 시작 시 점검을 끕니다. 아직 ACP로 되지 않는 것: 프롬프트 속 그림, 그리고 IDE가 넘겨주는 MCP 서버. 에이전트는 이 PC의 Node.js와 소스 폴더의 `cli.js`로 실행됩니다.
+- **오프라인에서 작동하지 않는 것**(`public/offline.js`, `lib/netcheck.js`). 인터넷이나 Wi-Fi가 없으면 메시지 상자 위에 짧은 안내가 나타납니다: "오프라인 상태입니다. 다시 온라인이 될 때까지 일부 기능이 작동하지 않습니다." **작동하지 않는 기능**은 그 목록(클라우드 모델, 웹 검색과 페이지, GitHub, 웹사이트에서의 내 브라우저, 온라인 MCP 서버, 다운로드와 설치, SSH 폴더, 클라우드 모델을 쓰는 자동화)과 여전히 되는 것을 보여 줍니다. 오프라인일 때만 나타나고, 인터넷이 돌아오면 저절로 사라집니다. CLI는 배너에 "offline"을 표시하고, `/offline`이 같은 목록을 보여 줍니다. 목록은 `public/offline.js` 하나뿐이며, Obsidian의 완료 목록이 "Needs internet vs works offline" 아래에 이를 그대로 반영합니다.
+- **업데이트 버튼**(`lib/selfupdate.js`, `GET /api/self-update`, 설정 → 일반 → 업데이트 확인). 집중 모드 왼쪽에 강조색으로 표시됩니다. GitHub의 `main` 브랜치가 이 사본보다 앞서 있고 **그리고** 그 커밋의 모든 검사가 통과했을 때만 나타나며, 검사가 진행 중이거나 하나라도 실패했으면 버튼이 없습니다. 누르면 변경이 몇 건인지 알려 준 뒤 별도 창에서 `update.bat pull relaunch`를 실행합니다: Comedy Harness가 닫히고, `main`을 가져오고, 다시 빌드한 뒤 다시 열립니다. 패키지로 설치한 앱은 옆에 있는 소스 폴더를 찾습니다(`build/version.json`이 빌드한 커밋을 기록하며, `scripts/stamp-version.mjs`가 씁니다). 다른 브랜치에서나 커밋하지 않은 변경이 있으면 실행되지 않으며 그 이유를 알려 줍니다.
+- **환경 고정과 추가 폴더**: 위의 환경을 참고하세요.
+- **그러는 김에 고친 것**: `/add-dir`로 추가한 폴더가 채팅의 폴더 목록에서 가끔 빠지던 문제(`addedFolders` 도우미가 채팅 자체의 목록을 건너뛰었습니다).
+
+<a id="new-in-this-round"></a>
+
+## 이번 라운드의 새 기능
+
+- **내 브라우저**(설정 → 내 브라우저…, `extension/`, `lib/userbrowser.js`, `lib/bridgehost.mjs`). Comedy Harness Bridge 확장(Chrome, Edge, Brave, Vivaldi에서 압축 해제된 확장으로 불러옵니다)을 쓰면 AI가 `user_browser` 도구로 내가 로그인해 둔 브라우저를 쓸 수 있습니다: 탭 나열, 열기, 읽기(텍스트와 번호가 붙은 요소), 클릭, 입력, 스크롤, 스크린숏, 페이지에서 JavaScript 실행. 모든 호출은 매번 나에게 묻고, Turbo에서도 그 채팅에 대해 허용하지 않으면 묻습니다. 비밀번호 필드에는 절대 입력하지 않으며, 도구 모음 버튼으로 일시 중지할 수 있습니다. **설정**은 작은 도우미(Node.js로 실행)를 쓰고 이 PC에 있는 브라우저에만 등록합니다(내 사용자의 레지스트리 키이며 관리자 권한 없음). **제거**는 모두 되돌립니다. `comedy browser setup|status|remove`.
+- **쉬운 말로 쓰는 엔드투엔드 테스트**(`lib/e2e.js`, `run_e2e` 도구, `/e2e`, `comedy test`, e2e-tests 가이드). 명세는 `.comedy/tests/<name>.test.md`이며 `- open /login`, `- type "ada@example.com" into "Email"`, `- click "Sign in"`, `- see "Welcome"` 같은 단계로 이루어집니다. 임시 프로필의 헤드리스 Chrome이나 Edge에서 실행하고, 테스트마다 새 컨텍스트를 쓰며, 네트워크는 이 PC 안으로 제한됩니다(그 밖의 것은 거부되고 목록으로 나옵니다). 실패한 단계는 이유와 스크린숏을 줍니다.
+- **SSH 폴더**(폴더 메뉴 → SSH 폴더…, `lib/remote.js`). 프로젝트는 다른 컴퓨터의 `user@host:/path`일 수 있습니다. 이 PC의 ssh와 내 키로 목록, 읽기, 쓰기, 편집, 검색, 명령 실행이 그곳에서 작동하며, 같은 승인 규칙을 따릅니다(Sandbox는 그곳에서 명령을 가둘 수 없으므로 거부합니다). ssh가 비밀번호, 암호 문구, 새 호스트에 대한 예를 요구하면 앱(또는 CLI. 입력이 숨겨집니다)에서 질문이 나오고, 답은 저장되지 않습니다. 터미널 창은 그 폴더에서 ssh 세션을 엽니다. `comedy run --dir ssh://user@host/path …`도 작동합니다.
+- **운영 체제 샌드박스와 명령 안의 비밀 정보**: 위의 권한을 참고하세요.
+- **결과물**: 차트(Chart.js), 정렬할 수 있는 표(Grid.js), 발표자 모드가 있는 슬라이드 덱, 결과물마다의 버전(‹ v2 of 3 ›), HTML 결과물용 작은 런타임(`window.comedy.store`, 내가 확인한 뒤 AI에게 묻기, AI에게 남기는 댓글), 별도 창에서의 **앱으로 열기** / **발표**, **PDF로 저장**, 답변 속 그림, 그리고 모든 답변을 Word / PDF / Markdown으로 저장하는 **다른 형식으로 저장…**.
+- **터미널과 Git**: 터미널 창의 진짜 터미널(node-pty, 요청하면 설치), 명령 출력의 색상. 파일 창의 Git 상자에는 통합 및 좌우 나란히 diff, 파일별과 hunk별 스테이징, AI가 메시지를 쓰는 커밋, pull/push, GitHub 풀 리퀘스트(목록, 검사와 댓글이 있는 상세 보기, 댓글, 만들기, 체크아웃)가 있습니다.
+- **데스크톱**: 트레이, 전역 단축키로 여는 빠른 입력 상자, `comedy://` 링크, 로그인 시 시작, 열기가 있는 알림, 작업 표시줄 배지, 내 피드를 통한 업데이트 확인, 별도 창의 채팅, 페이지 내 찾기(Ctrl+F), AI와 함께 쓰는 브라우저 탭의 실시간 탭(요소 선택기, 콘솔 및 네트워크 로그), 그리고 `screen_capture`(매번 묻고, 이때 Comedy Harness는 스스로 최소화됩니다).
+- **스킬, 플러그인, 모드**: 허용 도구, 모델, 포크 실행, 경로 힌트, 훅, `!command` 줄이 있는 스킬(`/skill-doctor`). 폴더, zip, git, npm, 마켓플레이스에서 가져오는 플러그인(명령, 스킬, 에이전트, 훅, MCP 서버, `.mcpb` 번들, 평가). 상태 표시줄, 창, 명령, 도구 점검을 더하는 모드로, 각각 잠긴 워커에서 실행됩니다.
+- **도구**: `lsp` 도구(TypeScript와 Python 언어 서버: 오류, 정의, 참조, 이름 바꾸기), 코드 모드(`run_code`와 저장된 워크플로), 있으면 ripgrep, 채팅 색인과 파일 색인, 지원 번들과 충돌 로그.
+
+<a id="how-it-was-built"></a>
+
+## 만들어진 과정
+
+기능 목록은 설치된 **DeepSeek Harness 0.2.2-rc.3**과 **Ollama 앱 0.40.16**을 REA로 리버스 엔지니어링해서 파악했습니다(정적 분석만). 여기 있는 코드는 모두 직접 만든 것입니다. 어느 앱에서도 코드, 브랜드, 에셋을 가져오지 않았습니다.
+
+`public/memory.js`의 메모리 규칙은 Google의 Gemini 에이전트가 메모리를 다루는 방식을 따릅니다. 설치된 **Antigravity** 언어 서버에서 REA로 파악했습니다(정적 문자열만). 메모리는 내가 무엇을 물었는지가 아니라 내가 누구이고 어떤 도움을 원하는지를 기록하고, 출처를 보관하며, 중복되는 대신 갱신되고, 확정된 사실이 아니라 출발점으로 다뤄집니다. 코드와 프롬프트는 Comedy Harness 자체의 것입니다.
+
+`public/providers.js`의 제공업체 목록(제공업체 ID, 엔드포인트, 인증 방식, 모델 ID, 기능 플래그)은 DeepSeek Harness에 번들된 제공업체 카탈로그에서 REA로 파악했습니다. 그 사실만 가져왔으며, 요청, 스트리밍, 탐색 코드는 Comedy Harness 자체의 것입니다.
+
+<a id="from-local-ai-studio"></a>
+
+## Local AI Studio에서
+
+create-tools-studio의 Local AI Studio 플러그인에서 가져와 Comedy Harness에 맞게 다시 쓴 것들입니다:
+
+- **메모리**: 채팅을 넘나들며 나에 대해 기억해 두는 것입니다. 직접 추가하거나, 에이전트에게 "…를 기억해 줘"라고 하거나, 자동 메모리를 켤 수 있습니다. 메모리는 설정 내보내기에 포함됩니다. 오래 가는 것만 보관합니다: 내가 말한 나 자신에 대한 사실, 선호, 상시 규칙("항상…", "지금부터…"), 정정. 질문, 검색, 일회성 작업은 절대 저장하지 않습니다. 자동 메모리는 모델에 무언가 묻기 전에 코드에서 먼저 그런 것들을 걸러 내고, 모델이 제안한 메모리가 내가 실제로 한 말과 맞는지 확인합니다(`public/memory.js`).
+  메모리 패널에는 자체 **가져오기**와 **내보내기** 버튼이 있습니다: 메모리만 담은 작은 `comedy-harness-memory-YYYY-MM-DD.json` 파일입니다. 가져오기는 병합합니다(아무것도 지우지 않고, 중복은 건너뛰고, 비밀 정보는 거부합니다). 전체 내보내기 파일이나 한 줄에 메모리 하나인 일반 텍스트 목록도 받아들입니다.
+- **이전 채팅**: 이전 대화를 언급하면("지난번에 무슨 얘기 했지?", "며칠 전에 만든 스크립트") Comedy Harness가 이전 채팅을 훑어서 맞는 부분을 모델에 넘깁니다. 도구를 쓸 수 있는 모델은 `search_chats`를 직접 호출할 수도 있고, 내가 요청하면 찾은 것을 `remember`로 저장할 수 있습니다.
+- **웹 검색**: 에이전트는 페이지를 가져오기 전에 웹을 검색할 수 있습니다(DuckDuckGo, 그다음 Wikipedia, 그다음 팬 위키). 결과는 내 질문과 대조해서, 단어 하나만 겹치는 것은 버립니다(개가 왜 귀여운지 물었는데 "2 Stupid Dogs"라는 만화가 나오는 일은 더 이상 없습니다). 일부 인터넷 제공업체는 DuckDuckGo의 주소를 차단 페이지로 돌립니다(그러면 브라우저는 Secure DNS를 쓰므로 DuckDuckGo가 잘 열리는데도 검색은 SSL 오류로 실패합니다). Comedy Harness는 이를 알아차리고 그 주소를 Secure DNS(DNS over HTTPS)로도 조회합니다. 모든 검색 소스가 마찬가지입니다: Wikipedia, 팬 위키, 내 키를 쓰는 Tavily와 Brave API도 그래서, API 주소가 막힌 곳에서도 키가 계속 작동합니다. 막힌 주소는 각각 기억해 두므로 이후 검색은 곧바로 Secure DNS로 갑니다. DuckDuckGo가 연속 검색이 많아 로봇 확인으로 답하면 10분간 중단되고, 그동안은 Wikipedia와 팬 위키가 답합니다. 설정에서 무료 Tavily나 Brave 키를 쓰면 이를 피할 수 있습니다.
+- **사실은 추측하지 않고 찾아봅니다**: 이름이 있는 대상에 대한 사실 질문("Silksong 캐릭터 5명 알려 줘", "Undertale 누가 만들었어?")에는 어떤 모델이든 Comedy Harness가 먼저 검색하고, 가장 좋은 글에서 맞는 부분(줄거리와 등장인물, 출시 등)을 읽습니다. 답변 속 이름 목록은 찾아낸 것과 대조하며, 지어낸 이름이 있으면 답변을 한 번 다시 만들고, 그래도 확인되지 않은 것은 답변 아래에 표시합니다.
+- **모든 모델이 받는 규칙**(`public/textrules.js`): 오타, 잘못된 문법, 빠진 맥락이 있어도 사용자의 의도를 읽는다. 절대 거짓말하거나 지어내지 않는다(농담과 허구는 요청했거나 뻔할 때만). 사실이 그렇다면 "모르겠습니다"라고 말한다. 물어본 것에만 답한다.
+- **첨부 경고**: 고른 모델이 파일을 온전히 쓸 수 없을 때 파일 칩이 이유와 함께 빨갛게 바뀝니다: 비전이 없는 모델에 이미지, 또는 모델의 컨텍스트보다 긴 텍스트 파일.
+- **글쓰기 효과**: 생각 텍스트도 답변처럼 한 글자씩 타이핑되고, 메시지에서 강조 표시한 텍스트는 그 메시지가 아직 쓰이는 동안에도 강조된 채 유지됩니다.
+- **이름**: 모든 모델은 이름을 내가 쓴 방식과 출처의 표기대로 적도록 안내받으며, 나뉜 이름은 답변 뒤에 다시 붙여 줍니다(내가 Deltarune이라고 썼으면 "Delta Rune"이 "Deltarune"이 됩니다).
+- **스튜디오 도구**(AI 자신의 도구: 버튼도, 사이드바 항목도 없고, 결과는 채팅에 카드로 나타납니다). 코드: `lib/studio.js`, `lib/office/`, `public/studio.js`, `public/calc.js`.
+  - **주사위와 동전**(`roll_dice`, `flip_coin`): 운영 체제의 진짜 난수. `d20`, `2d6+3`, `4d6kh3`, 이점 / 불이점, `d100`.
+  - **스마트 계산기**(`calculate`, 영어만): 정확한 분수, 백분율, 거듭제곱, 제곱근, 팩토리얼, 단위 변환, 평균, 소수, 일차 및 이차 방정식. 메시지 속 수식은 모델이 답하기 전에 풀어 둡니다.
+  - **색상 팔레트**(`detect_palette`): EveryInk의 "그림에서 색상 팔레트"(미디언 컷을 다듬어, 그림에 없는 섞인 색이 나오지 않게 하거나, 가장 많이 쓰인 정확한 색), 2~32가지 색과 비율, 분위기 태그가 나오며, CSS 변수, JSON, GIMP 팔레트로 복사할 수 있습니다. 코드: `lib/vision/colors.js`.
+  - **이미지 속 글자**(`read_image_text`): EveryInk의 "이미지를 텍스트로" 엔진: Windows의 오프라인 텍스트 인식을 정리된 여러 사본(Standard, Pixel Font Boost, Colour-Channel Dark Mode, Scribble & Cursive, Inverted, Binarization)에 연쇄적으로 돌려 각각 점수를 매기고, 위치에 따라 줄 단위로 병합합니다. 모델이 이미지를 볼 수 없을 때나 이미지에 뭐라고 쓰여 있는지 물을 때 저절로 실행됩니다. 코드: `lib/vision/ocr.js`.
+  - **내장 비전**(`look_at_image`, 숨은 플러그인): 아래를 참고하세요.
+  - **색 선택기**(`pick_color`, 숨은 플러그인): 지점의 정확한 색, 글자의 색, 또는 그림의 색 역할을 압축 노이즈를 걷어 내고 알려 줍니다. 아래를 참고하세요.
+  - **PowerPoint**(`create_presentation`): 레이아웃 28가지(차트, 대시보드, 표, 타임라인, 깔때기, 로드맵, SWOT, 가격표…)와 테마 14가지, 네이티브 도형으로 그리고, 발표자 노트가 있습니다.
+  - **Word**(`create_document`)와 **Excel**(`create_spreadsheet`): Markdown을 스타일이 있는 `.docx`로(표지, 목차, 표, 콜아웃, 쪽 번호). 숫자 서식, 실시간 수식, 합계, 필터, 색이 있는 상태 셀이 있는 시트.
+  - **바로 답하기**: 주사위, 동전, 계산, 팔레트, 만든 파일은 모델을 거치지 않고 하네스가 직접 보고하므로 즉시 나오고 잘못 전달될 수 없습니다. 빠진 것(어느 주사위인지, 첨부한 이미지가 없음, 주제가 없음)이 있으면 먼저 묻습니다.
+  - **슬래시 명령**이라는 두 번째 입구: `/roll d20`, `/flip`, `/calc 15% of 240`, `/palette`, `/ocr`, `/ppt topic`, `/doc topic`, `/sheet topic`.
+  - 경로를 주지 않으면 파일은 `Documents\Comedy Harness`에 저장되고 결과물 창에 나열됩니다. 로컬 모델이 도구를 호출할 필요는 없습니다. 하네스가 요청을 알아보고, 모델이 내용을 쓰게 하고, 파일을 만듭니다. "가격 슬라이드 추가해 줘" 같은 후속 요청은 파일을 다시 만듭니다.
+- **확신도**: 로컬 모델의 답변에는 모델이 얼마나 확신했는지 추정치가 표시됩니다. 정확성을 보장하는 것은 아닙니다.
+
+"다른 폴더 고르기…"는 Windows 폴더 선택기를 엽니다.
+
+---
+
+← [훅, 확장, 저장 공간](extend.md) · [전체 페이지](README.md)

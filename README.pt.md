@@ -1,0 +1,99 @@
+<p align="center">
+  <img src="build/icon.png" width="112" alt="Logo do Comedy Harness">
+</p>
+<h1 align="center">Comedy Harness</h1>
+<p align="center">Um harness de agentes de IA local em primeiro lugar, para o Ollama e 36 provedores de modelos na nuvem.<br>Sem login, sem conta, sem sincronização na nuvem: suas conversas são arquivos simples que você pode exportar e importar.</p>
+<p align="center">
+  <a href="https://github.com/VROOM-YAY/comedy-harness/releases/latest"><img alt="Versão mais recente" src="https://img.shields.io/github/v/release/VROOM-YAY/comedy-harness?style=flat-square&label=release"></a>
+  <a href="https://github.com/VROOM-YAY/comedy-harness/actions/workflows/build.yml"><img alt="Status do build" src="https://img.shields.io/github/actions/workflow/status/VROOM-YAY/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
+  <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/github/license/VROOM-YAY/comedy-harness?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> |
+  <a href="README.zh-CN.md">中文（简体）</a> |
+  <a href="README.fr.md">Français</a> |
+  <a href="README.de.md">Deutsch</a> |
+  <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.ko.md">한국어</a> |
+  <a href="README.pt.md">Português</a> |
+  <a href="README.ru.md">Русский</a> |
+  <a href="README.es.md">Español</a>
+</p>
+
+---
+
+### Instalação
+
+Baixe o instalador mais recente em [Releases](https://github.com/VROOM-YAY/comedy-harness/releases/latest):
+
+| Plataforma | Download |
+| --- | --- |
+| Windows | `Comedy Harness Setup <version>.exe` (instalador) ou `Comedy Harness-win32-x64.zip` (portátil) |
+| macOS (Apple Silicon) | `Comedy Harness-<version>-arm64.dmg` ou `Comedy Harness-darwin-arm64.zip` |
+| macOS (Intel) | `Comedy Harness-<version>-x64.dmg` ou `Comedy Harness-darwin-x64.zip` |
+| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` ou `Comedy Harness-linux-x64.zip` |
+
+Os instaladores ainda não têm assinatura de código, então o Windows ou o macOS podem mostrar um aviso na primeira vez que você abrir um deles. O `SHA256SUMS` de cada release lista o checksum de todos os arquivos.
+
+Ou rode a partir do código-fonte com o [Node.js](https://nodejs.org) 20 ou mais recente:
+
+```bash
+git clone https://github.com/VROOM-YAY/comedy-harness.git
+cd comedy-harness
+node server.js                 # the browser version, on http://127.0.0.1:7777
+npm install && npm run app     # the desktop app, from source
+```
+
+No Windows, clique duas vezes em `Comedy Harness.cmd`: ele abre o app desktop quando ele já está compilado; caso contrário, abre a versão para navegador. A CLI de terminal vem junto (`"Comedy Harness.cmd" cli`). Mais detalhes em [Instalar e iniciar](docs/pt/install.md).
+
+### Modelos
+
+Modelos locais pelo [Ollama](https://ollama.com) (e pelo LM Studio, llama.cpp ou vLLM neste PC), ou 36 provedores na nuvem, como DeepSeek, OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Mistral e xAI. As chaves ficam neste PC (no Windows, protegidas com a sua conta do Windows). Saiba mais sobre [modelos e provedores](docs/pt/models.md).
+
+### Agentes
+
+O Comedy Harness tem cinco modos, que você alterna ao lado da caixa de mensagem:
+
+- **Agente** - o padrão: lê, escreve e edita arquivos, executa comandos, usa o navegador e passa trabalho para agentes auxiliares
+- **Plano** - somente leitura: explora o projeto e termina com um plano para você aprovar
+- **Meta** - `/goal`: continua trabalhando e verificando até a meta ser alcançada
+- **Boost** - `/boost`: rigor arquitetural profundo para mudanças grandes ou complicadas
+- **Chat** - só conversa e ferramentas da web
+
+O trabalho em equipe está sempre ativo: subagentes auxiliares trabalham ao mesmo tempo, você pode escrever seus próprios agentes auxiliares em Markdown, um auxiliar pode trabalhar na sua própria cópia do Git, e um auxiliar revisor verifica os arquivos alterados antes de o agente terminar. Saiba mais sobre [agentes](docs/pt/agents.md).
+
+### O que ele faz
+
+- **Ferramentas integradas**: [REA](docs/pt/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/pt/tools.md#codegraph-built-in-a-map-of-the-projects-code), [servidores MCP](docs/pt/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), uma [aba Navegador](docs/pt/tools.md#the-browser-tab-shared-with-the-ai) que você compartilha com a IA, [uso do computador](docs/pt/tools.md#computer-use-the-ai-works-on-your-windows-desktop) e um [estúdio de mídia](docs/pt/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) para imagens, sons, vídeos e 3D
+- **Plugins ocultos** para todos os modelos: [visão integrada](docs/pt/plugins.md#hidden-plugin-built-in-vision), [o seletor de cores](docs/pt/plugins.md#hidden-plugin-the-colour-picker), [quadros de vídeo](docs/pt/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [audição](docs/pt/plugins.md#hidden-plugin-hearing) e [trocadilhos e piadas](docs/pt/plugins.md#hidden-plugins-wordplay-and-jokes)
+- **Projetos**: [ambientes Local, Git Worktree, SSH e WSL](docs/pt/git.md#environments-local-git-worktree-ssh-and-wsl), [Git e GitHub](docs/pt/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) com pull requests, issues, Actions e Acompanhamento de PR, e [notas do Obsidian](docs/pt/features.md#obsidian-notes)
+- **Segurança**: [presets de permissão, limites rígidos e o Sandbox](docs/pt/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [regras de trabalho honesto](docs/pt/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (sem trapacear nos testes) e [desfazer as alterações de arquivos da IA](docs/pt/agents.md#undo-the-ais-file-changes)
+- **Em todo lugar**: o app desktop, a versão para navegador e a [CLI de terminal](docs/pt/cli.md#terminal-cli), em 10 idiomas, no Windows, macOS e Linux
+
+Veja [todos os recursos](docs/pt/features.md#what-it-does).
+
+### Documentação
+
+| Página | O que tem nela |
+| --- | --- |
+| [Instalar e iniciar](docs/pt/install.md) | Iniciar o app, compilá-lo, os instaladores, mudar para outro dispositivo |
+| [Recursos](docs/pt/features.md) | Tudo num relance, conversas, documentos, notas do Obsidian, atalhos |
+| [Agentes e modos](docs/pt/agents.md) | Modos, agentes auxiliares, automações, ferramentas e guias sob demanda, regras de trabalho honesto |
+| [Modelos e provedores](docs/pt/models.md) | Provedores, servidores de modelos locais, preços, chamada de ferramentas com modelos pequenos |
+| [Ferramentas integradas](docs/pt/tools.md) | REA, CodeGraph, MCP, a aba Navegador, uso do computador, o estúdio de mídia e mais |
+| [Plugins ocultos](docs/pt/plugins.md) | Visão, seletor de cores, quadros de vídeo, audição, trocadilhos e piadas |
+| [Ambientes, Git e GitHub](docs/pt/git.md) | Local, Git Worktree, SSH, WSL, pull requests, issues, Actions, Acompanhamento de PR |
+| [Permissões e segurança](docs/pt/permissions.md) | Presets, limites rígidos, o Sandbox, confiar em uma pasta |
+| [CLI de terminal e comandos](docs/pt/cli.md) | A CLI, comandos de barra, `!command`, handoff e exportação |
+| [Hooks, extensões e armazenamento](docs/pt/extend.md) | Hooks, extensões, webhooks, canais, armazenamento e traces |
+| [Novidades e histórico](docs/pt/changelog.md) | As rodadas mais recentes, como ele foi construído |
+
+### Contribuindo
+
+Relatos de bugs e ideias são bem-vindos em [Issues](https://github.com/VROOM-YAY/comedy-harness/issues). Antes de abrir um pull request, leia o [guia de contribuição](CONTRIBUTING.md). Para relatar um problema de segurança, veja a [política de segurança](SECURITY.md).
+
+### Licença
+
+O Comedy Harness tem [licença MIT](LICENSE). As bibliotecas incluídas em `public/vendor/` mantêm suas próprias licenças, listadas em [LICENSES.txt](public/vendor/LICENSES.txt).

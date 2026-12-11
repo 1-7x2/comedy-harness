@@ -1,0 +1,101 @@
+<p align="center">
+  <a href="../en/features.md">English</a> |
+  <a href="../zh-CN/features.md">中文（简体）</a> |
+  <a href="../fr/features.md">Français</a> |
+  <a href="../de/features.md">Deutsch</a> |
+  <a href="../id/features.md">Bahasa Indonesia</a> |
+  <a href="../ja/features.md">日本語</a> |
+  <a href="../ko/features.md">한국어</a> |
+  <a href="../pt/features.md">Português</a> |
+  <a href="../ru/features.md">Русский</a> |
+  <a href="../es/features.md">Español</a>
+</p>
+
+[← Comedy Harness](../../README.id.md) · [Semua halaman](README.md)
+
+# Fitur
+
+Semua yang dilakukan Comedy Harness, sekilas, ditambah cara kerja obrolan, draf, dokumen, dan catatan Obsidian. Halaman lain berisi detailnya.
+
+**Di halaman ini:** [Apa yang dilakukannya](#what-it-does) · [Setiap percakapan berdiri sendiri](#every-conversation-is-its-own) · [Mencabangkan obrolan, dan mode fokus](#fork-a-chat-and-focus-mode) · [Membaca dokumen dan notebook](#reading-documents-and-notebooks) · [Catatan Obsidian](#obsidian-notes) · [Pintasan](#shortcuts)
+
+<a id="what-it-does"></a>
+
+## Apa yang dilakukannya
+
+| Area | Fitur |
+|---|---|
+| Proyek & Ruang Kerja | Pohon **Proyek** dengan percakapan bertingkat, tambah/filter cepat, **Tanpa proyek** di bagian bawah menu folder (benar-benar tanpa apa pun: tanpa folder, tanpa path, ikon folder bercoret; obrolannya ada di bawah Percakapan, agen tidak punya file proyek dan tidak bisa menjalankan perintah, dan hanya membaca atau menulis file yang kamu sebut dengan path lengkapnya, sambil bertanya dulu), aturan & izin per proyek, navigasi riwayat percakapan Kembali/Maju, **Mode Checkout** (`Local Checkout`, `Git Worktree`, `Git Branch`), **Buka IDE** sekali klik (`Antigravity`, `VS Code`, `Explorer`), **Cabangkan chat** (`/fork`, tombol **Cabangkan** di pesanmu, klik kanan sebuah pesan → **Cabangkan chat dari sini**, atau menu judul: salinan sampai titik itu, obrolan aslinya tetap seperti semula), **Mode fokus** (`/focus`, tombol di bilah atas, atau `Alt+Shift+F`), **Lingkungan** (`Local`, `Git Worktree`, `SSH`, `WSL`; host dari `~/.ssh/config` dan distribusi WSL yang terpasang ditemukan untukmu; masing-masing dengan variabel dan skrip penyiapannya sendiri; dibuka dari tombol **Lingkungan** di bilah samping, chip Lingkungan di kotak pesan, menu folder, checkout, dan judul, atau `/env`; lihat [Lingkungan](git.md#environments-local-git-worktree-ssh-and-wsl)), dan **folder tambahan** untuk sebuah obrolan (**+ → Tambah folder**, `/add-dir`, atau `add_dir` dari `manage_environment` milik AI) |
+| Git & GitHub | Kotak Git di panel File: **pengalih cabang** (beralih, membuat, menghapus, menggabungkan cabang bawaan ke dalamnya), **stash**, **bilah konflik merge** (Minta AI menyelesaikan, Batalkan penggabungan), **catatan tinjauan di baris diff** yang dikirim ke AI sebagai satu tinjauan. **Jendela GitHub, 4 tab**: Pull request (pemeriksaan, tinjauan, utas tinjauan, merge, auto-merge, draf/siap), Isu, Aksi (log job, jalankan ulang job yang gagal), Repositori (cari, clone). Memakai **GitHub CLI (`gh`) secara bawaan** untuk alat GitHub maupun `git push`/`pull` (dengan tutorial penyiapan langkah demi langkah bawaan saat `gh` belum disiapkan; opsional di **Pengaturan → Model & kunci** untuk beralih ke token di Pengaturan, `GITHUB_TOKEN`, atau kredensial Git sendiri). **Pil PR** langsung di bilah atas (pull request cabang ini dengan titik status dan tanda pantau / perbaikan otomatis; klik untuk membuka PR itu di jendela GitHub). **Pemantauan PR** dengan sakelar **Perbaikan otomatis CI** (prompt perbaikan beserta log yang gagal masuk ke obrolan dengan sendirinya) dan **Arsip otomatis** (lihat [Git dan GitHub](git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)) |
+| Izin di dekat obrolan | **Popover perisai 🛡️ langsung di bilah kotak pesan** (tidak perlu menggali Pengaturan): ganti preset (`Turbo`, `Workspace`, `Auto-Read`, `Ask`, `Sandbox`), nyalakan/matikan **Penjaga Unduhan (selalu bertanya sebelum mengunduh)**, kebijakan file eksternal, daftar izin domain internet/browser, dan pengecualian per proyek |
+| Kustomisasi & REA | Modal **Kustomisasi** terpadu dengan **Keahlian Markdown** (`SKILL.md` di `skills/`, `.agents/skills`, `.comedy/skills`, dan `~/.agents/skills`), **Keahlian Prompt Slash**, **Aturan Ruang Kerja & Kustom**, **Server MCP** (dijalankan dan terhubung: ditambahkan di sini, oleh AI dengan persetujuanmu, atau dari `.mcp.json` sebuah proyek setelah kamu mengizinkannya; lihat di bawah), **REA** (Reverse Engineer Anything) bawaan: semua alatnya, untuk setiap AI, dan **CodeGraph** bawaan: peta kode proyek yang bisa dicari AI dalam satu langkah, diindeks saat kamu memintanya (lihat di bawah) |
+| Panel Bantu (6 Tab) | **Tugas** (rencana agen dengan cincin progres dan linimasa langkah, plus setiap panduan yang bisa dipakai AI dan mana yang sedang dipakainya; AI memuatnya sendiri), **Artefak** (Markdown / pratinjau sandbox HTML / Mermaid), **Agen** (aktivitas subagen pembantu secara langsung), **Terminal** (sesi proses latar belakang interaktif dengan stdin/kill), **File** (perubahan terlacak `+add/-del` + `git status` langsung), dan **Browser** (browser sungguhan dengan tab yang kamu pakai bersama AI, tampil langsung di panel pada aplikasi desktop: bilah alamat, kembali/maju/muat ulang, izin AI per situs, tampilan baca, serta strip dev-server dan viewport di bawah bilah alamat; lihat [tab Browser](tools.md#the-browser-tab-shared-with-the-ai)) |
+| Alat Agen & Browser | `list_dir`, `read_file`, `search_files`, `write_file`, `edit_file`, `multi_edit`, `apply_patch`, `batch_tools`, `run_command` (server atau aplikasi yang terus berjalan dipindahkan ke latar belakang begitu aktif, beserta alamatnya, supaya agen bisa membuka dan memeriksanya), `manage_task`, `package_app` (`update.bat` dan installer setup untuk aplikasi yang dibangunnya, lihat di bawah), `create_artifact`, `find_tool` dan `find_guide` (memuat lebih banyak alat dan panduan saat dibutuhkan; `use_skill` adalah nama lamanya), `create_skill`, alat `rea_*` milik REA, `mcp_codegraph_explore` milik CodeGraph, alat `mcp_<server>_*` milik server MCP lain dan `manage_mcp` (menambah dan menghubungkan server MCP), `schedule_task`, `web_search`, `web_fetch`, **`web_interact`** (tab, snapshot halaman dengan ref elemen, klik/ketik/pilih/centang/tekan berdasarkan ref, tunggu, tangkapan layar, teks halaman, log konsol dan jaringan, dialog: di tab Browser yang kamu lihat, dan tangkapan layar dikirim ke model yang bisa melihat gambar), `github_prs`, `github_issues`, `github_checks`, `github_watch_pr`, `github_repos` milik GitHub, `manage_environment`, alat dev-server dan viewport `preview_list`, `preview_start`, `preview_stop`, `preview_logs`, `preview_snapshot`, `preview_click`, `preview_fill`, `preview_eval`, `preview_screenshot`, `preview_console_logs`, `preview_network`, `preview_inspect`, `preview_resize`, loop sesi `cron_create` / `cron_list` / `cron_delete`, serta `read_clipboard`, `write_clipboard`, `list_windows`, `open_application`, `present_files`, `push_notification`, `mcp_resources`, `list_agents`, `enter_plan_mode` / `exit_plan_mode` (lihat [Pratinjau dev-server](tools.md#dev-server-preview-desktop-helpers-session-loops-and-new-guides)) |
+| Computer use & Media | **Computer use** untuk setiap AI: `computer` melihat layar Windows-mu, mengklik, mengetik, dan berpindah jendela di bawah bilah dengan **Jeda**, **Ambil alih**, dan **Hentikan** (Esc), memeriksa UI dengan `zoom` dan `measure` yang presisi hingga piksel, dan memintamu memasukkan kata sandi dan CAPTCHA. **Studio media**: `create_image` (SVG atau HTML ke PNG, atau `.ico` Windows), `create_sound` (48 efek, sekitar 190 instrumen yang dimodelkan dari fisikanya, langkah kaki dan benturan di 32 material, ruangan dan speaker sungguhan, lagu, atau modul suara untuk aplikasi) dan `create_video` (canvas atau HTML ke MP4, WebM, atau GIF dengan soundtrack; film dari bidikan 2D dan 3D dengan 75 transisi, 24 efek, dan kamera yang bisa berguncang, mengorbit, dan mengikuti), plus `create_3d` (adegan Three.js sebagai gambar, video, atau model `.glb`/`.stl`/`.obj`), ditampilkan, diputar, dan bisa diputar-putar di obrolan. Lihat [Computer use](tools.md#computer-use-the-ai-works-on-your-windows-desktop) dan [Studio media](tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code). |
+| Mode | **Agen**, **Mode Goal** (`/goal`, loop verifikasi otomatis), **Mode Boost** (`/boost`, ketelitian arsitektural yang mendalam), **Mode Rencana** (hanya-baca + `submit_plan`), dan **Mode Obrolan** (hanya percakapan + alat web) |
+| Sebutan | **Sebutan `@`** yang ditingkatkan untuk `@file`, `@folder/`, `@skill:<name>`, `@rule:<name>`, dan `@chat:<name>` |
+| CLI terminal | Tertanam di aplikasi (tombol `>_` atau `/cli`) dan di peluncur (`Comedy Harness.cmd cli`): REPL interaktif + perintah non-interaktif `run`, `projects`, `skills`, `fetch`, `rea <file or app folder>` (tinjauan pertama dengan REA), `mcp` (server MCP; `mcp connect <name>`), `codegraph [index|rebuild]` (indeks kode folder), `doctor` (pemeriksaan penyiapan), `env [list|discover|test <name>]` (Lingkungan), `pr [list|status|<number>]` (pull request), dan `serve` — dengan aturan konfirmasi Penjaga Unduhan yang sama |
+| Nada internet | Memahami tag nada seperti `/s` (sarkasme), `/j` (bercanda), `/hj`, `/srs`, `/lh`, `/gen`, `/nm` dan slang umum (ngl, fr, lowkey, no cap, 💀). Tag tampil sebagai petunjuk di pesanmu; switch shell seperti `del /s /q` dibiarkan apa adanya. `/j` dan `/hj` juga menyalakan pembantu lelucon dan plesetan (lihat [Plugin tersembunyi](plugins.md#hidden-plugins-wordplay-and-jokes)) |
+| Dari Ollama & Cloud | Model lokal, slider panjang konteks (`num_ctx`), upaya berpikir, lampiran gambar, lampiran suara yang diukur untuk setiap model, ekstraksi PDF / Word / PowerPoint / Excel / teks, seret-dan-lepas & tempel, pengelolaan model lokal, plus 36 penyedia cloud |
+| Kerja Tim & Otomatisasi | Kerja tim selalu aktif di mode Agen, Goal, dan Boost: subagen pembantu (`delegate_task`; pembantu yang dibagikan bersamaan bekerja pada saat yang sama), **agen pembantu buatanmu sendiri** (file Markdown dengan alat, model, dan instruksinya sendiri), pembantu bisa bekerja di **salinan Git-nya sendiri** pada sebuah cabang, dan pembantu peninjau membaca serta menjalankan file yang diubah sebelum agen selesai. Tidak ada yang perlu dinyalakan. **Otomatisasi** (`Automations` + `schedule_task`): setiap beberapa menit, harian, sekali pada tanggal dan jam tertentu, atau jadwal cron, dijalankan oleh server Comedy Harness sehingga tetap berjalan walau halamannya ditutup (lihat di bawah). **Loop sesi** (`/loop` atau `cron_create`): prompt yang sama lagi di obrolan ini setiap beberapa menit selama aplikasi terbuka. Memori jangka panjang, dan lencana Keyakinan |
+| Catatan Obsidian | Hubungkan vault-mu sekali (**Pengaturan → Obsidian**, atau per proyek). Lalu minta dengan kata-kata biasa atau dengan `/note`: membuat, menambah, membaca, mencari, menampilkan daftar folder, dan menghubungkan catatan, dalam Markdown Obsidian asli. Berfungsi juga dengan model lokal kecil (lihat di bawah) |
+| Tanpa login | **⇅ Impor / Ekspor**: satu/semua obrolan ke `.json` (kunci API tidak pernah diekspor), digabungkan saat impor, ekspor Markdown untuk satu obrolan |
+
+<a id="every-conversation-is-its-own"></a>
+
+## Setiap percakapan berdiri sendiri
+
+- **Model**: memilih model hanya mengubah obrolan yang sedang kamu buka. Obrolan lain tetap memakai modelnya sendiri, dan obrolan baru dimulai dengan model bawaan. Untuk mengganti model bawaan, buka menu model dan tekan **Pakai yang ini** di bawah *Obrolan baru*.
+- **Yang kamu ketik**: setiap obrolan menyimpan teks dan lampirannya sendiri yang belum terkirim. Pindah obrolan dan kotak pesan menampilkan draf obrolan itu, atau kosong. Draf tetap ada setelah dimuat ulang; lampiran bertahan sampai aplikasi ditutup. Mengedit pesan lama menyimpan drafmu sementara dan mengembalikannya sesudahnya.
+- **Obrolan baru** dimulai dari awal: model bawaan, mode Agen, dan izin proyek. Hanya folder proyek yang diambil dari obrolan yang sedang kamu buka.
+- **Tombol +** membuka menu: **Tambah file atau foto** (pemilih file, seperti sebelumnya) dan **Tambah folder**. Folder ikut terkirim bersama pesanmu sebagai daftar isinya, sedalam tiga tingkat, dengan folder hasil generate dan file besar ditandai alih-alih dicantumkan. AI boleh membaca file di folder yang kamu tambahkan tanpa bertanya setiap kali (menulis di sana tetap bertanya).
+
+<a id="fork-a-chat-and-focus-mode"></a>
+
+## Mencabangkan obrolan, dan mode fokus
+
+- **Cabangkan chat**: `/fork` (seluruh obrolan), tombol **Cabangkan** di pesanmu, klik kanan sebuah pesan → **Cabangkan chat dari sini**, atau **Cabangkan chat** di menu judul (klik kanan judul obrolan atau chip folder). Obrolan baru yang dinamai seperti obrolan lama dengan tambahan "(cabang)" akan terbuka, berisi pesan sampai titik itu (dari sebuah pesan: sampai akhir gilirannya) dan pengaturan obrolan: folder, lingkungan, mode checkout, model, mode, berpikir, izin, dan folder tambahan. Obrolan aslinya tetap seperti semula.
+- **Mode fokus**: `/focus`, tombol di bilah atas, atau `Alt+Shift+F`. Hanya percakapan dan kotak pesan: bilah samping, panel samping, tombol kembali, maju, cari, dan panel, pengukur konteks, dan pil PR menyingkir; judul obrolan dan tombol Fokus tetap ada. Aplikasi mengingat pilihan ini setelah dimulai ulang.
+
+<a id="reading-documents-and-notebooks"></a>
+
+## Membaca dokumen dan notebook
+
+`read_file` membaca file PDF, Word, PowerPoint, dan Excel sebagai teksnya, dan notebook Jupyter sebagai sel bernomor beserta output-nya; `notebook_edit` mengganti, menyisipkan, atau menghapus satu sel.
+
+<a id="obsidian-notes"></a>
+
+## Catatan Obsidian
+
+Pilih folder vault-mu sekali di **Pengaturan → Obsidian** (folder yang kamu buka di Obsidian; vault yang sudah dikenal Obsidian ditawarkan dengan satu klik). Sebuah proyek bisa punya vault sendiri di Pengaturan Proyek-nya. Jika belum ada vault yang diatur, permintaan catatan pertama akan menanyakannya, dan path folder yang ditulis di pesan langsung dipakai.
+
+Lalu minta dengan kata-katamu sendiri, misalnya *Buat catatan tentang biang roti sourdough*, *Tambahkan "beli patok 2 meter" ke catatan Rencana Kebun-ku*, *Hubungkan Perawatan Tomat dan Rencana Kebun*, *Cari catatanku tentang kemangi*, *Ringkas catatan Rencana Kebun-ku*, *Simpan jawaban itu sebagai catatan Obsidian*. Atau pakai `/note topic`, `/note add "text" to Note`, `/note link A and B`, `/note search word`. Catatan harian hari ini juga bisa.
+
+- **Markdown Obsidian asli**: frontmatter YAML (`tags`, `created`), sebuah `# Title`, bagian `##`, callout, `[[wikilinks]]` di bawah `## Related` (dua arah saat menghubungkan). Tautan hanya dibuat ke catatan yang memang ada.
+- **Aman**: setiap path diperiksa agar tetap di dalam vault (tanpa `..`, tanpa `.obsidian`, tanpa tautan yang mengarah keluar), nama dibersihkan dari karakter yang tidak bisa diterima Windows atau tautan Obsidian, dan catatan yang sudah ada (nama yang sama di mana pun dalam vault) tidak pernah diganti: kamu akan ditanya apakah ingin menambahkannya, menyimpan keduanya (`Name 2`), atau menggantinya.
+- **Setiap model**: model lokal kecil tidak perlu memanggil alat. Harness mengenali permintaannya, model hanya menulis teksnya (satu balasan JSON), dan aplikasi membangun serta menyimpan catatannya. Menghubungkan, mencari, dan menampilkan daftar folder sama sekali tidak butuh model. Model cloud yang punya alat mendapat alat `note_*` plus panduan singkat, hanya untuk pesan tentang catatan.
+- **Kartu**: setiap hasil menampilkan kartu dengan **Buka di Obsidian** (tautan `obsidian://`) dan **Tampilkan di folder**.
+- Kode: `lib/obsidian.js` (server), `public/notes.js` (aturan maksud, panduan, kartu), `autoNotes` di `public/app.js`, `skills/obsidian-notes/SKILL.md`.
+- **Folder pribadi**: folder vault bernama **DO NOT READ** (atau *Don't read*, *Never open*, *Do not touch*…) tidak pernah ditampilkan, dicari, dibaca, atau ditulis oleh AI mana pun.
+
+<a id="project-notes-automatic"></a>
+
+### Catatan proyek (otomatis)
+
+Dengan vault terhubung, setiap AI yang mengerjakan sebuah proyek mengenalnya, mirip Jarvis yang mengenal baju zirahnya. Tidak ada yang perlu dinyalakan:
+
+- **Sebelum mulai**, Comedy Harness mencari folder proyek itu di vault. Pencarian berpatokan pada folder kerja (atau folder tempat proyek itu berada menurut catatannya), dan pada nama yang kamu berikan (*"aplikasiku yang bernama Calcy"*). Tanpa folder, atau di folder home-mu, ia juga memeriksa proyek yang disebut di pesan (*"perbaiki sidebar comedy harness"*) atau yang digambarkan (*"aplikasi alat FastAPI itu"*). Model mendapat ringkasan singkat: apa proyek itu, aturan di catatan **Working With Me**-nya, dan pekerjaan terbaru.
+- **Setelah setiap pekerjaan** yang memakai alat pada proyek itu, harness menulis entri di catatan **Log YYYY-MM-DD** hari itu: apa yang kamu minta, apa yang dikerjakan, file yang diubah atau ditambahkan, perintah yang dijalankan, dan halaman yang diperiksa, semuanya diambil dari log alat. Aturan yang kamu sebutkan selama bekerja (*"UI-nya harus selalu gelap"*, *"jangan pakai emoji"*, *"jangan pernah sentuh tes"*) masuk ke **Working With Me** beserta tanggalnya, masing-masing hanya sekali, bersama model yang mengerjakannya.
+- **Belum ada folder?** Folder dibuat di akhir pekerjaan pertama, di sebelah folder proyek lain yang sudah ada di vault (jika tidak ada, di tingkat teratas). Namanya diambil dari nama yang kamu berikan, nama proyek di Comedy Harness atau foldernya, atau nama paling sederhana untuk apa yang diminta (*Calculator Project* untuk aplikasi kalkulator, *Timer Project* untuk aplikasi timer). Folder itu mendapat **`<Name> - Project Context`** (apa proyek itu, dari README dan permintaan pertamamu; di mana letaknya; tautan ke log) dan **Working With Me**.
+- Catatan yang sudah ada (ditulis olehmu atau AI lain) hanya ditambahi, tidak pernah ditulis ulang. Berfungsi di aplikasi, untuk setiap model dan mode, dan di CLI terminal.
+- Kode: `lib/projectnotes.js` (sisi vault), `public/projectnotes.js` (aturan, nama, entri log), `loadProjectBrief` / `autoProjectLog` di `public/app.js`.
+
+<a id="shortcuts"></a>
+
+## Pintasan
+
+Ctrl+N obrolan baru · Ctrl+K cari · Enter kirim · Shift+Enter baris baru · Esc hentikan / batal · Enter saat AI sedang menjawab memasukkan pesan ke antrean (beberapa pesan diantrekan berurutan) · ↑ di kotak kosong mengambil kembali pesan terakhir di antrean · Alt+Shift+F mode fokus · Alt+Shift+Z putar mundur · klik kanan judul obrolan atau chip folder: buka di VS Code / Antigravity / Explorer, salin path
+
+---
+
+← [Memasang dan memulai](install.md) · [Semua halaman](README.md) · [Agen dan mode](agents.md) →
