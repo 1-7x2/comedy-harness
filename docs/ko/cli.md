@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="../en/cli.md">English</a> |
   <a href="../zh-CN/cli.md">中文（简体）</a> |
+  <a href="../en/cli.md">English</a> |
   <a href="../fr/cli.md">Français</a> |
   <a href="../de/cli.md">Deutsch</a> |
   <a href="../id/cli.md">Bahasa Indonesia</a> |

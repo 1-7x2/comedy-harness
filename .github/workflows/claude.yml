@@ -5,13 +5,13 @@ name: Claude Code
 #   @claude    in an issue, a comment, a review or a review comment: Claude answers, or makes the change. On an open
 #              pull request it pushes to that pull request's branch.
 #   claude/implement   the label on an issue (the "Claude task" issue form adds it, or add it to any issue): Claude
-#              makes the change on a new claude/issue-<number>-<title words> branch and runs the checks, and the
-#              "Open the pull request" step below opens a pull request that closes the issue. Build setups and
+#              makes the change on a new issue-<number>-<title words> branch, runs the checks and opens a pull
+#              request that closes the issue (the last step below checks that it did). Build setups and
 #              Claude Code Review then run on it like on any other pull request; comment @claude on it to ask for
 #              changes.
 #
-# Claude follows CLAUDE.md and CONTRIBUTING.md. The pull request is opened with the Claude app's own token (not this
-# job's), because a pull request opened with the job's token wouldn't start the builds or the review.
+# Claude follows CLAUDE.md and CONTRIBUTING.md. Claude opens the pull request itself, with the Claude app's own
+# token: one opened with the job's token wouldn't start the builds or the review.
 
 on:
   issue_comment:
@@ -23,11 +23,6 @@ on:
   pull_request_review:
     types: [submitted]
 
-# One run at a time per issue or pull request; a newer one waits instead of cancelling the one that is working.
-concurrency:
-  group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
-  cancel-in-progress: false
-
 jobs:
   claude:
     # Opening an issue that already has the label also sends a "labeled" event, so the "opened" one is skipped for it.
@@ -38,6 +33,12 @@ jobs:
       (github.event_name == 'issues' && github.event.action == 'labeled' && github.event.label.name == 'claude/implement') ||
       (github.event_name == 'issues' && github.event.action != 'labeled' && !contains(github.event.issue.labels.*.name, 'claude/implement') &&
         (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+    # One run at a time per issue or pull request; a newer one waits instead of cancelling the one that is working.
+    # On the job, not the workflow: only one run can wait, and a comment that isn't for Claude (its own progress
+    # comment, for one) would otherwise take that place from yours.
+    concurrency:
+      group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -89,7 +90,8 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           label_trigger: 'claude/implement'
-          branch_name_template: '{{prefix}}{{entityType}}-{{entityNumber}}-{{description}}'
+          # Plain kebab-case like the repository's other branches: issue-52-docs-check-also-check-the
+          branch_name_template: '{{entityType}}-{{entityNumber}}-{{description}}'
           settings: '{"env": {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1", "CLAUDE_CODE_FORK_SUBAGENT": "0"}}'
 
           # This is an optional setting that allows Claude to read CI results on PRs
@@ -103,45 +105,30 @@ jobs:
           restrict_untrusted_prs: 'false'
 
           # The checks below always run without asking; other commands go through the action's safety review.
-          # The added system prompt tells Claude the repository's rules and, for a claude/implement issue, that the
-          # workflow opens the pull request from its final message.
+          # The added system prompt tells Claude the repository's rules and, for a claude/implement issue, to open
+          # the pull request itself.
           claude_args: >-
-            --allowedTools "Bash(node --test:*),Bash(node --check:*),Bash(node scripts/i18n/build.mjs:*),Bash(node scripts/i18n/extract.mjs:*),Bash(npm test:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh run list:*),Bash(gh run view:*)"
-            --append-system-prompt "Follow CLAUDE.md and CONTRIBUTING.md. Before you commit, run the checks that cover what you changed (node --test scripts/checks/<name>.test.mjs), node scripts/i18n/build.mjs --check and node --check on changed .js files, then the whole suite (node --test scripts/checks, about 8 minutes), and fix what fails because of your change. This runner is Linux: a timing test (named speed: ...) or one that needs Windows can fail here for reasons that have nothing to do with your change, and a check can already fail before your change; say so in your final message instead of touching that test. Every new on-screen text needs all 10 languages in the same commit, and a README or docs change is made in every language. When you were started by the claude/implement label on an issue: do what the issue asks and stay inside the scope it names, commit and push your work to your branch, and do not open the pull request yourself, because the workflow opens it when you finish and puts your final message in its description. So end with a short final message in Markdown: what changed (the files and why), how you checked it (the commands and what they printed), and anything left undone or worth a closer look."
+            --allowedTools "Bash(node --test:*),Bash(node --check:*),Bash(node scripts/i18n/build.mjs:*),Bash(node scripts/i18n/extract.mjs:*),Bash(npm test:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr create:*),Bash(gh run list:*),Bash(gh run view:*)"
+            --append-system-prompt "Follow CLAUDE.md and CONTRIBUTING.md. Before you commit, run the checks that cover what you changed (node --test scripts/checks/<name>.test.mjs), node scripts/i18n/build.mjs --check and node --check on changed .js files, then the whole suite (node --test scripts/checks, about 8 minutes), and fix what fails because of your change. This runner is Linux: a timing test (named speed: ...) or one that needs Windows can fail here for reasons that have nothing to do with your change, and a check can already fail before your change; say so in your final message instead of touching that test. Every new on-screen text needs all 10 languages in the same commit, and a README or docs change is made in every language. When you were started by the claude/implement label on an issue: do what the issue asks and stay inside the scope it names, commit and push your work to your branch (it already has a name in the repository's style, so do not rename it), then open the pull request yourself with gh pr create --base main --head <your branch> --title <a short title> --body <the description>; the job fails when it is missing. Start the description with Closes #<issue number> on a line of its own, then say in Markdown what changed (the files and why), how you checked it (the commands and what they printed), and anything left undone or worth a closer look. Put the link to the pull request in your comment on the issue."
 
-      # After a claude/implement run: open the pull request from Claude's branch, unless Claude made no commits or
-      # one is already open. Claude's final message becomes its description.
-      - name: Open the pull request
+      # After a claude/implement run: Claude opened the pull request itself, or this goes red and says how to do it
+      # by hand. (This step can't open it: the action cancels Claude's token when it ends, and a pull request opened
+      # with the job's own token wouldn't start the builds or the review.)
+      - name: Check the pull request is open
         if: steps.who.outputs.ok == 'true' && github.event_name == 'issues' && github.event.action == 'labeled' && steps.claude.outputs.branch_name != ''
         env:
-          GH_TOKEN: ${{ steps.claude.outputs.github_token }}
+          GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BASE: ${{ github.event.repository.default_branch }}
           BRANCH: ${{ steps.claude.outputs.branch_name }}
-          ISSUE: ${{ github.event.issue.number }}
-          TITLE: ${{ github.event.issue.title }}
-          LOG: ${{ steps.claude.outputs.execution_file }}
         run: |
-          ahead=$(gh api "repos/$REPO/compare/$BASE...$BRANCH" --jq .ahead_by 2>/dev/null || echo 0)
-          if [ "${ahead:-0}" -eq 0 ]; then
-            echo "::notice::Claude made no commits on $BRANCH, so there is no pull request to open. Its comment on the issue says why."
+          if ! ahead=$(gh api "repos/$REPO/compare/$BASE...$BRANCH" --jq .ahead_by 2>/dev/null) || [ "$ahead" = 0 ]; then
+            echo "::notice::Claude pushed no commits to $BRANCH, so there is no pull request. Its comment on the issue says why."
             exit 0
           fi
-          open=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json url --jq '.[0].url // ""')
-          if [ -n "$open" ]; then
-            echo "A pull request for $BRANCH is already open: $open" | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
+          url=$(gh pr list --repo "$REPO" --head "$BRANCH" --state all --json url --jq '.[0].url // ""')
+          if [ -z "$url" ]; then
+            echo "::error::Claude pushed its work to $BRANCH but didn't open the pull request. Open it here: https://github.com/$REPO/compare/$BASE...$BRANCH?expand=1"
+            exit 1
           fi
-          said=""
-          [ -s "$LOG" ] && said=$(jq -r '[.[] | select(.type == "result") | .result // ""] | last // ""' "$LOG")
-          {
-            echo "Closes #$ISSUE"
-            echo
-            if [ -n "$said" ]; then echo "$said"; else echo "Claude's changes for #$ISSUE. Its comment on the issue has the details."; fi
-            echo
-            echo "---"
-            echo "Opened by the Claude Code workflow from issue #$ISSUE. Build setups and Claude Code Review run next. To ask for changes, comment on this pull request and mention Claude."
-          } > /tmp/pr-body.md
-          url=$(gh pr create --repo "$REPO" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-file /tmp/pr-body.md)
-          echo "Opened $url" | tee -a "$GITHUB_STEP_SUMMARY"
-          gh issue comment "$ISSUE" --repo "$REPO" --body "Pull request: $url"
+          echo "Pull request: $url" | tee -a "$GITHUB_STEP_SUMMARY"

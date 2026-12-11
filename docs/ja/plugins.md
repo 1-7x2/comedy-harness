@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="../en/plugins.md">English</a> |
   <a href="../zh-CN/plugins.md">中文（简体）</a> |
+  <a href="../en/plugins.md">English</a> |
   <a href="../fr/plugins.md">Français</a> |
   <a href="../de/plugins.md">Deutsch</a> |
   <a href="../id/plugins.md">Bahasa Indonesia</a> |

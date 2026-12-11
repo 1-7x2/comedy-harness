@@ -31,7 +31,7 @@ node --check server.js              # a quick syntax check (any changed .js file
 
 ### Rules that always apply
 
-- **Every on-screen text is translated in the same change.** The app is in 10 languages: English, Chinese (Simplified), French, German, Indonesian, Japanese, Korean, Portuguese, Russian and Spanish. A new button, label, tooltip, toast or error goes at the end of `scripts/i18n/en.txt` with the next free number, with the same number in all nine other files in `scripts/i18n/`. Text written only for the models (prompts, tool descriptions) stays English.
+- **Every on-screen text is translated in the same change.** The app is in 10 languages: Chinese (Simplified), English, French, German, Indonesian, Japanese, Korean, Portuguese, Russian and Spanish. A new button, label, tooltip, toast or error goes at the end of `scripts/i18n/en.txt` with the next free number, with the same number in all nine other files in `scripts/i18n/`. Text written only for the models (prompts, tool descriptions) stays English.
 - **The README and docs come in the same 10 languages.** `README.md` and `docs/en/` are the English; `README.<code>.md` and `docs/<code>/` are the translations. Change them together. `node --test scripts/checks/docs.test.mjs` checks that every language has the same pages, anchors, links and code.
 - **Existing tests only grow.** Add new test cases; don't change, skip or delete existing ones to make something pass.
 - **Edit files, don't rewrite them.** Small, surgical changes are easier to review.
@@ -41,7 +41,7 @@ node --check server.js              # a quick syntax check (any changed .js file
 
 The repository runs Claude Code in GitHub Actions (`.github/workflows/claude.yml`). Only people with write access to the repository can start it.
 
-- **Turn an issue into a pull request**: open a **Claude task** issue, or add the `claude/implement` label to any issue. Claude reads the issue, makes the change on a `claude/issue-<number>-...` branch, runs the checks, and the workflow opens a pull request that closes the issue. The builds and the review then run on it like on any other pull request.
+- **Turn an issue into a pull request**: open a **Claude task** issue, or add the `claude/implement` label to any issue. Claude reads the issue, makes the change on an `issue-<number>-...` branch, runs the checks, and opens a pull request that closes the issue. The builds and the review then run on it like on any other pull request.
 - **Ask for changes**: comment `@claude` and what you want on the pull request (or on a line of its diff). Claude pushes the fix to the same branch.
 - **Ask a question**: comment `@claude` on an issue or pull request.
 

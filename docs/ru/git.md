@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="../en/git.md">English</a> |
   <a href="../zh-CN/git.md">中文（简体）</a> |
+  <a href="../en/git.md">English</a> |
   <a href="../fr/git.md">Français</a> |
   <a href="../de/git.md">Deutsch</a> |
   <a href="../id/git.md">Bahasa Indonesia</a> |
