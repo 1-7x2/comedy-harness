@@ -17,3 +17,5 @@ desktop.ini
 __pycache__/
 *.pyc
 scripts/pixel-audit/state-*.png
+# The description Claude writes for a pull request in GitHub Actions (claude.yml)
+/pr-body.md
