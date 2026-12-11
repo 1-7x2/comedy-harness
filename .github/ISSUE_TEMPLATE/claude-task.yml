@@ -1,0 +1,65 @@
+name: Claude task
+description: A small, well-scoped change that Claude turns into a pull request (maintainers only)
+labels: ["claude/implement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The `claude/implement` label on this issue starts Claude Code in GitHub Actions, but only when someone with write access to the repository opens it or adds the label. Claude makes the change on a `claude/issue-<number>-...` branch, runs the checks, and the workflow opens a pull request that closes this issue. Build setups and Claude Code Review then run on that pull request.
+
+        The tighter the scope, the better the result. Claude reads everything written here, so keep it to the task.
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: One or two sentences. What exact behavior should change or be fixed?
+      placeholder: Pressing Stop while run_command is running ends the command and its child processes on Windows, macOS and Linux.
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Where to work
+      description: The files or folders the change belongs in, and anything that must not be touched.
+      placeholder: |
+        Work in: lib/runtime/, server.js (the tools route)
+        Don't touch: the CLI, the translation packs, other workflows
+    validations:
+      required: true
+
+  - type: textarea
+    id: invariants
+    attributes:
+      label: Must keep working
+      description: Behavior that must not break.
+      value: |
+        - Windows, macOS and Linux behave the same (closest equivalent where an OS can't do the exact thing)
+        - Every new on-screen text is translated into all 10 languages in the same change
+        - Existing tests stay as they are; new ones are added for the change
+    validations:
+      required: false
+
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: How to tell the change works. Each item should be something a test or a check can show.
+      value: |
+        - [ ]
+        - [ ] A test covers it
+    validations:
+      required: true
+
+  - type: textarea
+    id: checks
+    attributes:
+      label: Checks to run
+      description: The commands that must pass before Claude commits. The usual ones are already filled in.
+      render: bash
+      value: |
+        node --test scripts/checks
+        node scripts/i18n/build.mjs --check
+    validations:
+      required: false
