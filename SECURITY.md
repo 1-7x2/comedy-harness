@@ -4,7 +4,7 @@
 
 Please don't report security problems in a public issue, pull request or discussion.
 
-Report them privately instead: open the repository's **Security** tab and press **Report a vulnerability**, or go straight to [the private report form](https://github.com/VROOM-YAY/comedy-harness/security/advisories/new). Only the maintainer sees the report.
+Report them privately instead: open the repository's **Security** tab and press **Report a vulnerability**, or go straight to [the private report form](https://github.com/1-7x2/comedy-harness/security/advisories/new). Only the maintainer sees the report.
 
 Please include:
 

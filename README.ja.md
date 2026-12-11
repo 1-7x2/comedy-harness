@@ -4,9 +4,9 @@
 <h1 align="center">Comedy Harness</h1>
 <p align="center">Ollama と 36 のクラウドモデルプロバイダーに対応した、ローカルファーストの AI エージェントハーネスです。<br>サインインもアカウントもクラウド同期も不要。チャットはエクスポートもインポートもできる普通のファイルです。</p>
 <p align="center">
-  <a href="https://github.com/VROOM-YAY/comedy-harness/releases/latest"><img alt="最新リリース" src="https://img.shields.io/github/v/release/VROOM-YAY/comedy-harness?style=flat-square&label=release"></a>
-  <a href="https://github.com/VROOM-YAY/comedy-harness/actions/workflows/build.yml"><img alt="ビルドの状態" src="https://img.shields.io/github/actions/workflow/status/VROOM-YAY/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
-  <a href="LICENSE"><img alt="MIT ライセンス" src="https://img.shields.io/github/license/VROOM-YAY/comedy-harness?style=flat-square"></a>
+  <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="最新リリース" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
+  <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="ビルドの状態" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
+  <a href="LICENSE"><img alt="MIT ライセンス" src="https://img.shields.io/github/license/1-7x2/comedy-harness?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 
 ### インストール
 
-[リリース](https://github.com/VROOM-YAY/comedy-harness/releases/latest)から最新のセットアップをダウンロードしてください：
+[リリース](https://github.com/1-7x2/comedy-harness/releases/latest)から最新のセットアップをダウンロードしてください：
 
 | プラットフォーム | ダウンロード |
 | --- | --- |
@@ -40,7 +40,7 @@
 または、[Node.js](https://nodejs.org) 20 以降があればソースから実行できます：
 
 ```bash
-git clone https://github.com/VROOM-YAY/comedy-harness.git
+git clone https://github.com/1-7x2/comedy-harness.git
 cd comedy-harness
 node server.js                 # the browser version, on http://127.0.0.1:7777
 npm install && npm run app     # the desktop app, from source
@@ -92,7 +92,7 @@ Comedy Harness には、メッセージ欄の横で切り替えられる 5 つ�
 
 ### コントリビュート
 
-バグ報告やアイデアは [Issues](https://github.com/VROOM-YAY/comedy-harness/issues) で歓迎しています。プルリクエストを開く前に[コントリビューションガイド](CONTRIBUTING.md)をお読みください。セキュリティの問題を報告するには[セキュリティポリシー](SECURITY.md)をご覧ください。
+バグ報告やアイデアは [Issues](https://github.com/1-7x2/comedy-harness/issues) で歓迎しています。プルリクエストを開く前に[コントリビューションガイド](CONTRIBUTING.md)をお読みください。セキュリティの問題を報告するには[セキュリティポリシー](SECURITY.md)をご覧ください。
 
 ### ライセンス
 

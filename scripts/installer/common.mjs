@@ -8,7 +8,7 @@ export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url
 export const PRODUCT_NAME = 'Comedy Harness';
 export const PKG_NAME = 'comedy-harness';
 export const PUBLISHER = 'Comedy Harness';
-export const HOMEPAGE = 'https://github.com/VROOM-YAY/comedy-harness';
+export const HOMEPAGE = 'https://github.com/1-7x2/comedy-harness';
 
 export const toCRLF = (s) => String(s).replace(/\r?\n/g, '\r\n');
 export const toLF = (s) => String(s).replace(/\r\n/g, '\n');

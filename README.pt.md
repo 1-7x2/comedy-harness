@@ -4,9 +4,9 @@
 <h1 align="center">Comedy Harness</h1>
 <p align="center">Um harness de agentes de IA local em primeiro lugar, para o Ollama e 36 provedores de modelos na nuvem.<br>Sem login, sem conta, sem sincronização na nuvem: suas conversas são arquivos simples que você pode exportar e importar.</p>
 <p align="center">
-  <a href="https://github.com/VROOM-YAY/comedy-harness/releases/latest"><img alt="Versão mais recente" src="https://img.shields.io/github/v/release/VROOM-YAY/comedy-harness?style=flat-square&label=release"></a>
-  <a href="https://github.com/VROOM-YAY/comedy-harness/actions/workflows/build.yml"><img alt="Status do build" src="https://img.shields.io/github/actions/workflow/status/VROOM-YAY/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
-  <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/github/license/VROOM-YAY/comedy-harness?style=flat-square"></a>
+  <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Versão mais recente" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
+  <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Status do build" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
+  <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/github/license/1-7x2/comedy-harness?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 
 ### Instalação
 
-Baixe o instalador mais recente em [Releases](https://github.com/VROOM-YAY/comedy-harness/releases/latest):
+Baixe o instalador mais recente em [Releases](https://github.com/1-7x2/comedy-harness/releases/latest):
 
 | Plataforma | Download |
 | --- | --- |
@@ -40,7 +40,7 @@ Os instaladores ainda não têm assinatura de código, então o Windows ou o mac
 Ou rode a partir do código-fonte com o [Node.js](https://nodejs.org) 20 ou mais recente:
 
 ```bash
-git clone https://github.com/VROOM-YAY/comedy-harness.git
+git clone https://github.com/1-7x2/comedy-harness.git
 cd comedy-harness
 node server.js                 # the browser version, on http://127.0.0.1:7777
 npm install && npm run app     # the desktop app, from source
@@ -92,7 +92,7 @@ Veja [todos os recursos](docs/pt/features.md#what-it-does).
 
 ### Contribuindo
 
-Relatos de bugs e ideias são bem-vindos em [Issues](https://github.com/VROOM-YAY/comedy-harness/issues). Antes de abrir um pull request, leia o [guia de contribuição](CONTRIBUTING.md). Para relatar um problema de segurança, veja a [política de segurança](SECURITY.md).
+Relatos de bugs e ideias são bem-vindos em [Issues](https://github.com/1-7x2/comedy-harness/issues). Antes de abrir um pull request, leia o [guia de contribuição](CONTRIBUTING.md). Para relatar um problema de segurança, veja a [política de segurança](SECURITY.md).
 
 ### Licença
 

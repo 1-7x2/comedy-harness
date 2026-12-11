@@ -4,9 +4,9 @@
 <h1 align="center">Comedy Harness</h1>
 <p align="center">Ollama와 36개 클라우드 모델 제공업체를 위한 로컬 우선 AI 에이전트 하네스입니다.<br>로그인도, 계정도, 클라우드 동기화도 없습니다. 채팅은 내보내고 가져올 수 있는 일반 파일입니다.</p>
 <p align="center">
-  <a href="https://github.com/VROOM-YAY/comedy-harness/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/VROOM-YAY/comedy-harness?style=flat-square&label=release"></a>
-  <a href="https://github.com/VROOM-YAY/comedy-harness/actions/workflows/build.yml"><img alt="빌드 상태" src="https://img.shields.io/github/actions/workflow/status/VROOM-YAY/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
-  <a href="LICENSE"><img alt="MIT 라이선스" src="https://img.shields.io/github/license/VROOM-YAY/comedy-harness?style=flat-square"></a>
+  <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
+  <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="빌드 상태" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
+  <a href="LICENSE"><img alt="MIT 라이선스" src="https://img.shields.io/github/license/1-7x2/comedy-harness?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 
 ### 설치
 
-[Releases](https://github.com/VROOM-YAY/comedy-harness/releases/latest)에서 최신 설치 파일을 받으세요:
+[Releases](https://github.com/1-7x2/comedy-harness/releases/latest)에서 최신 설치 파일을 받으세요:
 
 | 플랫폼 | 다운로드 |
 | --- | --- |
@@ -40,7 +40,7 @@
 또는 [Node.js](https://nodejs.org) 20 이상으로 소스에서 바로 실행할 수 있습니다:
 
 ```bash
-git clone https://github.com/VROOM-YAY/comedy-harness.git
+git clone https://github.com/1-7x2/comedy-harness.git
 cd comedy-harness
 node server.js                 # the browser version, on http://127.0.0.1:7777
 npm install && npm run app     # the desktop app, from source
@@ -92,7 +92,7 @@ Comedy Harness에는 메시지 입력란 옆에서 전환하는 다섯 가지 �
 
 ### 기여하기
 
-버그 보고와 아이디어는 [Issues](https://github.com/VROOM-YAY/comedy-harness/issues)에서 환영합니다. 풀 리퀘스트를 열기 전에 [기여 가이드](CONTRIBUTING.md)를 읽어 주세요. 보안 문제를 보고하려면 [보안 정책](SECURITY.md)을 보세요.
+버그 보고와 아이디어는 [Issues](https://github.com/1-7x2/comedy-harness/issues)에서 환영합니다. 풀 리퀘스트를 열기 전에 [기여 가이드](CONTRIBUTING.md)를 읽어 주세요. 보안 문제를 보고하려면 [보안 정책](SECURITY.md)을 보세요.
 
 ### 라이선스
 

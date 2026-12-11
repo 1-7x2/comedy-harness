@@ -4,9 +4,9 @@
 <h1 align="center">Comedy Harness</h1>
 <p align="center">一个本地优先的 AI 代理框架，支持 Ollama 和 36 个云端模型提供商。<br>无需登录，无需账号，没有云同步：你的聊天就是普通文件，可以导出和导入。</p>
 <p align="center">
-  <a href="https://github.com/VROOM-YAY/comedy-harness/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/VROOM-YAY/comedy-harness?style=flat-square&label=release"></a>
-  <a href="https://github.com/VROOM-YAY/comedy-harness/actions/workflows/build.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/VROOM-YAY/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/VROOM-YAY/comedy-harness?style=flat-square"></a>
+  <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
+  <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/1-7x2/comedy-harness?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 
 ### 安装
 
-从 [Releases](https://github.com/VROOM-YAY/comedy-harness/releases/latest) 下载最新的安装包：
+从 [Releases](https://github.com/1-7x2/comedy-harness/releases/latest) 下载最新的安装包：
 
 | 平台 | 下载 |
 | --- | --- |
@@ -40,7 +40,7 @@
 也可以用 [Node.js](https://nodejs.org) 20 或更高版本从源码运行：
 
 ```bash
-git clone https://github.com/VROOM-YAY/comedy-harness.git
+git clone https://github.com/1-7x2/comedy-harness.git
 cd comedy-harness
 node server.js                 # the browser version, on http://127.0.0.1:7777
 npm install && npm run app     # the desktop app, from source
@@ -92,7 +92,7 @@ Comedy Harness 有五种模式，可以在消息框旁边切换：
 
 ### 参与贡献
 
-欢迎在 [Issues](https://github.com/VROOM-YAY/comedy-harness/issues) 中提交错误报告和想法。提交拉取请求之前，请先阅读 [贡献指南](CONTRIBUTING.md)。如需报告安全问题，请参阅 [安全政策](SECURITY.md)。
+欢迎在 [Issues](https://github.com/1-7x2/comedy-harness/issues) 中提交错误报告和想法。提交拉取请求之前，请先阅读 [贡献指南](CONTRIBUTING.md)。如需报告安全问题，请参阅 [安全政策](SECURITY.md)。
 
 ### 许可证
 

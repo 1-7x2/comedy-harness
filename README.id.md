@@ -4,9 +4,9 @@
 <h1 align="center">Comedy Harness</h1>
 <p align="center">Harness agen AI yang mengutamakan lokal untuk Ollama dan 36 penyedia model cloud.<br>Tanpa login, tanpa akun, tanpa sinkronisasi cloud: obrolanmu adalah file biasa yang bisa kamu ekspor dan impor.</p>
 <p align="center">
-  <a href="https://github.com/VROOM-YAY/comedy-harness/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/VROOM-YAY/comedy-harness?style=flat-square&label=release"></a>
-  <a href="https://github.com/VROOM-YAY/comedy-harness/actions/workflows/build.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/VROOM-YAY/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/VROOM-YAY/comedy-harness?style=flat-square"></a>
+  <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
+  <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/1-7x2/comedy-harness?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 
 ### Pemasangan
 
-Unduh setup terbaru dari [Releases](https://github.com/VROOM-YAY/comedy-harness/releases/latest):
+Unduh setup terbaru dari [Releases](https://github.com/1-7x2/comedy-harness/releases/latest):
 
 | Platform | Unduhan |
 | --- | --- |
@@ -40,7 +40,7 @@ Setup ini belum ditandatangani kode, jadi Windows atau macOS mungkin memberi per
 Atau jalankan dari kode sumber dengan [Node.js](https://nodejs.org) 20 atau lebih baru:
 
 ```bash
-git clone https://github.com/VROOM-YAY/comedy-harness.git
+git clone https://github.com/1-7x2/comedy-harness.git
 cd comedy-harness
 node server.js                 # the browser version, on http://127.0.0.1:7777
 npm install && npm run app     # the desktop app, from source
@@ -92,7 +92,7 @@ Lihat [semua fitur](docs/id/features.md#what-it-does).
 
 ### Berkontribusi
 
-Laporan bug dan ide disambut di [Issues](https://github.com/VROOM-YAY/comedy-harness/issues). Sebelum membuka pull request, baca [panduan kontribusi](CONTRIBUTING.md). Untuk melaporkan masalah keamanan, lihat [kebijakan keamanan](SECURITY.md).
+Laporan bug dan ide disambut di [Issues](https://github.com/1-7x2/comedy-harness/issues). Sebelum membuka pull request, baca [panduan kontribusi](CONTRIBUTING.md). Untuk melaporkan masalah keamanan, lihat [kebijakan keamanan](SECURITY.md).
 
 ### Lisensi
 

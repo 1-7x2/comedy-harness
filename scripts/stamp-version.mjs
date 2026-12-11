@@ -22,7 +22,7 @@ if (!/^[0-9a-f]{40}$/.test(commit)) {
     version,
     commit,
     branch,
-    repo: m ? `${m[1]}/${m[2]}` : 'VROOM-YAY/comedy-harness',
+    repo: m ? `${m[1]}/${m[2]}` : '1-7x2/comedy-harness',
     builtAt: new Date().toISOString(),
   };
   fs.mkdirSync(path.dirname(out), { recursive: true });
