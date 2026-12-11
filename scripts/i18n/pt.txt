@@ -3411,3 +3411,5 @@
 3482	Notificações ativadas
 3483	Sem notificações
 3484	Para receber uma notificação no celular quando a IA precisar do seu OK, abra {0} nele e siga os dois passos (Android, com o app gratuito ntfy). Sem ele, os pedidos só aparecem enquanto essa página está aberta.
+3485	Funciona uma vez e expira em {0}.
+3486	O código expirou.

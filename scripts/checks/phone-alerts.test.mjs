@@ -167,6 +167,41 @@ test('a test notification, a restart, and switching the feature off with a phone
   assert.equal((await fetch(`http://127.0.0.1:${next.port}/${ch}/auth`)).status, 200);
 });
 
+test('an answered notification also leaves the app\'s list, after the app saved the button that worked', async () => {
+  const { phone, base, pair, page } = await bridge('list');
+  const token = await pair('A'); await page(token); const ch = channelOf(token);
+  const app = listen(base, ch);
+  await until(() => app.got.length, 'the open line');
+  phone.addAsk(ask(1));
+  const m = await until(() => app.got.find((x) => x.event === 'message'), 'the notification');
+  assert.equal((await press(m.actions[0])).status, 200); const t0 = Date.now();
+  const del = await until(() => app.got.find((x) => x.event === 'message_delete'), 'the message to be deleted');
+  assert.equal(del.sequence_id, m.id); assert.equal(del.topic, ch);
+  assert.ok(Date.now() - t0 > 1000, 'not at once: the app saves the message again when its button worked');
+  // Answered while the phone was away: both at once when it is back, since no button is being pressed there.
+  phone.addAsk(ask(2)); const m2 = await until(() => app.got.find((x) => x.event === 'message' && x.id !== m.id), 'the next one');
+  app.stop(); await app.done; await until(() => !phone.status().devices[0].alerts, 'the phone to be gone');
+  phone.removeAsk('chat1:call_2');
+  const again = listen(base, ch);
+  const gone = await until(() => { const l = again.got.filter((x) => x.sequence_id === m2.id); return l.length === 2 && l; }, 'both messages');
+  assert.deepEqual(gone.map((x) => x.event), ['message_clear', 'message_delete']);
+});
+
+test('the same button pressed again is fine; the other one is refused', async () => {
+  const { phone, base, answers, pair, page } = await bridge('again');
+  const token = await pair('A'); await page(token);
+  const app = listen(base, channelOf(token));
+  await until(() => app.got.length, 'the open line');
+  phone.addAsk(ask(1));
+  const m = await until(() => app.got.find((x) => x.event === 'message'), 'the notification');
+  assert.equal((await press(m.actions[0])).status, 200); assert.equal((await press(m.actions[0])).status, 200);
+  phone.removeAsk('chat1:call_1'); // the app took the answer
+  assert.equal((await press(m.actions[0])).status, 200, 'also later'); assert.equal((await press(m.actions[1])).status, 409);
+  assert.equal(answers.length, 1, 'it counts once');
+  phone.removeDevice(phone.status().devices[0].id);
+  assert.equal((await press(m.actions[0])).status, 409, 'not from a phone that was removed');
+});
+
 test('the same over a WebSocket, with the app\'s pings answered', async () => {
   const { phone, base, pair, page } = await bridge('seven');
   const token = await pair('A'); await page(token); const ch = channelOf(token);

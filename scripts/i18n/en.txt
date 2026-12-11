@@ -3425,3 +3425,5 @@
 3482	Notifications on
 3483	No notifications
 3484	To get a notification on the phone when the AI needs your OK, open {0} on it and follow the two steps there (Android, with the free ntfy app). Without it, requests only show while that page is open.
+3485	It works once and runs out in {0}.
+3486	The code has run out.

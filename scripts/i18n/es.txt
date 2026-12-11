@@ -3411,3 +3411,5 @@
 3482	Notificaciones activadas
 3483	Sin notificaciones
 3484	Para recibir una notificación en el teléfono cuando la IA necesite tu visto bueno, abre {0} en él y sigue los dos pasos (Android, con la app gratuita ntfy). Sin ella, las peticiones solo se ven mientras esa página está abierta.
+3485	Sirve una vez y caduca en {0}.
+3486	El código ha caducado.

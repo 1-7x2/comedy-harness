@@ -3246,7 +3246,7 @@ function messageInner(s, m) {
     const tokens = m.usage ? ` · ${((m.usage.prompt || 0) + (m.usage.completion || 0)).toLocaleString()} tokens${m.usage.tps ? ` · ${m.usage.tps} tok/s` : ''}` : '';
     const at = m.ts;
     const age = at ? `<span class="msg-age" data-ts="${at}" title="${esc(new Date(at).toLocaleString(timeLocale()))}">${agoText(at)}</span>` : '';
-    h += `<div class="meta"><span><span class="notranslate">${esc(!m.model?.provider || m.model.provider === 'studio' ? T(m.model?.name || '') : m.model?.name || '')}</span>${tokens}</span>${confBadge(m)}<button data-act="copy">Copy</button>${m.content ? '<button data-act="quote" title="Ask about this message in your next one">Quote</button>' : ''}${m.content && !state.running.has(s.id) ? '<button data-act="saveas">Save as…</button>' : ''}${isLast && !state.running.has(s.id) ? `<button data-act="regen">Retry</button><button class="meta-chev" data-act="regen-with" title="Retry with another model" aria-label="Retry with another model">${ic('chev')}</button>` : ''}${state.running.has(s.id) ? '' : '<button data-act="fork" title="New chat with the conversation up to here">Fork</button>'}${branchNav(s, m)}${age}</div>`;
+    h += `<div class="meta"><span><span class="notranslate">${esc(!m.model?.provider || m.model.provider === 'studio' ? T(m.model?.name || '') : m.model?.name || '')}</span>${tokens}</span>${confBadge(m)}<button data-act="copy">Copy</button>${m.content ? '<button data-act="quote" title="Ask about this message in your next one">Quote</button>' : ''}${m.content && !state.running.has(s.id) ? '<button data-act="saveas">Save as…</button>' : ''}${isLast && !state.running.has(s.id) ? `<button data-act="regen">Retry</button><button class="meta-chev" data-act="regen-with" data-pop title="Retry with another model" aria-label="Retry with another model">${ic('chev')}</button>` : ''}${state.running.has(s.id) ? '' : '<button data-act="fork" title="New chat with the conversation up to here">Fork</button>'}${branchNav(s, m)}${age}</div>`;
   }
   return h;
 }
@@ -7832,21 +7832,29 @@ function phoneSummary(tc) {
 function mountPhone(el) {
   const sw = $('#s-phone', el); const box = $('#s-phone-box', el);
   if (!sw || !box) return;
-  let timer = null;
-  const draw = (st) => {
-    clearInterval(timer);
+  let timer = null; let tick = null;
+  const draw = (st, ranOut = false) => {
+    clearInterval(timer); clearInterval(tick);
     if (!st?.on) { box.innerHTML = st?.error ? `<div class="help" style="color:var(--bad)">${esc(T(st.error))}</div>` : ''; return; }
     const addr = st.addresses?.[0];
     const pair = st.pairing;
-    const left = pair ? Math.max(0, Math.ceil((pair.expiresAt - Date.now()) / 60000)) : 0;
-    box.innerHTML = `${addr ? (pair ? `<div class="phone-pair"><div class="phone-qr">${pair.qr}</div><div class="phone-side"><div class="muted">${esc(T('Scan it with the phone’s camera, or open {0} on the phone and enter this code:', `http://${addr.ip}:${st.port}/p`))}</div><div class="phone-code notranslate">${esc(pair.code.slice(0, 3))} ${esc(pair.code.slice(3))}</div><div class="muted">${esc(T('It works once and runs out in {0} min.', left))}</div><div class="aux-actions"><button type="button" class="btn small" id="s-phone-new">${esc(T('New code'))}</button></div></div></div>`
-      : `<div class="aux-actions"><button type="button" class="btn small" id="s-phone-new">${esc(T('Pair a phone…'))}</button></div>`)
+    const left = () => { const s = Math.max(0, Math.ceil((pair.expiresAt - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    const runsOut = () => esc(T('It works once and runs out in {0}.', '\u0001')).replace('\u0001', `<b class="phone-left notranslate">${left()}</b>`);
+    box.innerHTML = `${addr ? (pair ? `<div class="phone-pair"><div class="phone-qr">${pair.qr}</div><div class="phone-side"><div class="muted">${esc(T('Scan it with the phone’s camera, or open {0} on the phone and enter this code:', `http://${addr.ip}:${st.port}/p`))}</div><div class="phone-code notranslate">${esc(pair.code.slice(0, 3))} ${esc(pair.code.slice(3))}</div><div class="muted">${runsOut()}</div><div class="aux-actions"><button type="button" class="btn small" id="s-phone-new">${esc(T('New code'))}</button></div></div></div>`
+      : `${ranOut ? `<div class="muted">${esc(T('The code has run out.'))}</div>` : ''}<div class="aux-actions"><button type="button" class="btn small" id="s-phone-new">${esc(T(ranOut ? 'New code' : 'Pair a phone…'))}</button></div>`)
       : `<div class="help" style="color:var(--bad)">${esc(T('No network address found: connect this PC to Wi-Fi first.'))}</div>`}
       ${st.devices?.length ? `<div class="sub-list phone-devs">${st.devices.map((d) => `<div class="sub-line"><span class="t-name notranslate">${esc(d.name)}</span><span class="pc-detail">${esc(T('Last seen {0}', new Date(d.lastSeen || d.created).toLocaleString()))} · ${esc(T(d.alerts ? 'Notifications on' : 'No notifications'))}</span><span class="sg-grow"></span><button type="button" class="btn small danger" data-phone-rm="${esc(d.id)}">${esc(T('Remove'))}</button></div>`).join('')}</div>` : ''}
       ${addr && st.devices?.some((d) => !d.alerts) ? `<div class="help">${esc(T('To get a notification on the phone when the AI needs your OK, open {0} on it and follow the two steps there (Android, with the free ntfy app). Without it, requests only show while that page is open.', `http://${addr.ip}:${st.port}/p`))}</div>` : ''}
       <div class="help">${esc(T('Same Wi-Fi only, unless you use a private network app such as Tailscale (its own sign-in, not a Comedy Harness account). The page is plain HTTP on your network: use it at home, not on public Wi-Fi. Windows may ask once to let Comedy Harness through its firewall: allow it on private networks.'))}</div>`;
     const nb = $('#s-phone-new', box); if (nb) nb.onclick = async () => draw(await api('/api/phone/pair', { method: 'POST', body: '{}' }).catch((e) => ({ on: true, error: e.message })));
     box.querySelectorAll('[data-phone-rm]').forEach((b) => b.onclick = async () => draw(await api('/api/phone/devices/remove', { method: 'POST', body: JSON.stringify({ id: b.dataset.phoneRm }) })));
+    // Counts down next to the QR code; when the time is up, the code goes away at once.
+    if (pair) tick = setInterval(() => {
+      const el = $('.phone-left', box);
+      if (!el) { clearInterval(tick); return; }
+      if (Date.now() >= pair.expiresAt) { draw({ ...st, pairing: null }, true); return; }
+      el.textContent = left(); el.classList.toggle('soon', pair.expiresAt - Date.now() <= 60000);
+    }, 500);
     const shown = (x) => JSON.stringify([!!x?.pairing, (x?.devices || []).map((d) => [d.id, d.alerts])]);
     if (pair || st.devices?.length) timer = setInterval(async () => { if (!box.isConnected) { clearInterval(timer); return; } const now = await api('/api/phone').catch(() => null); if (!now || shown(now) !== shown(st)) draw(now); }, 5000);
   };
@@ -8653,6 +8661,7 @@ function retryWithMenu(anchor, s, m) {
     if (items.length >= 14) break;
   }
   if (!items.length) { toast(T('There is no other model to retry with.')); return; }
+  items.unshift({ head: T('Retry with another model') });
   anchor.id ||= `retry-with-${m.id}`; // (the menu knows its button by id: a second click closes it)
   popMenu(anchor, items, (it) => retryAnswer(s, it.model), { cls: 'retry-pop' });
 }

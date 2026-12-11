@@ -3412,3 +3412,5 @@
 3482	Notifications activées
 3483	Pas de notifications
 3484	Pour recevoir une notification sur le téléphone quand l’IA a besoin de votre accord, ouvrez-y {0} et suivez les deux étapes (Android, avec l’appli gratuite ntfy). Sans elle, les demandes ne s’affichent que tant que cette page est ouverte.
+3485	Il ne sert qu’une fois et expire dans {0}.
+3486	Le code a expiré.
