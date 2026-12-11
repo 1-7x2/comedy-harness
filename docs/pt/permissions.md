@@ -17,7 +17,7 @@
 
 O que a IA pode fazer sem perguntar, os limites rígidos do servidor, o Sandbox, suas próprias regras, confiar em uma pasta de projeto e a segurança própria do app desktop.
 
-**Nesta página:** [Permissões: limites rígidos, o Sandbox e suas próprias regras](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Confiar em uma pasta de projeto](#trusting-a-project-folder) · [Segurança do app desktop](#desktop-app)
+**Nesta página:** [Permissões: limites rígidos, o Sandbox e suas próprias regras](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Confiar em uma pasta de projeto](#trusting-a-project-folder) · [Aprovar pelo seu celular](#approve-from-your-phone) · [Segurança do app desktop](#desktop-app)
 
 <a id="permissions-hard-limits-the-sandbox-and-your-own-rules"></a>
 
@@ -45,6 +45,18 @@ A configuração própria de uma pasta (servidores do `.mcp.json`, `.comedy/hook
 - **Servidor:** `GET /api/trust?workspace=<folder>` diz se a pasta `needsPrompt`, e `POST /api/trust` (`workspace`, `state` ou `action: "revoke"`) a define.
 - **App:** a primeira mensagem em uma pasta assim pergunta: **Confiar permanentemente**, **Confiar nesta sessão** ou **Restrita (somente leitura)**. Configurações → Permissões → **Pastas confiáveis…** as lista com **Revogar confiança**.
 - **Chaves salvas.** `GET /api/keyring/status` diz se as chaves podem ser seladas neste sistema; se não, traz um `warning` (por exemplo, com `COMEDY_PLAIN_KEYS=1` as chaves ficam em texto simples no `settings.json`), que Configurações → Modelos e chaves mostra.
+
+<a id="approve-from-your-phone"></a>
+
+## Aprovar pelo seu celular
+
+Desativado por padrão (Configurações → Permissões → **Aprovar pelo seu celular**); ativá-lo abre uma porta na sua rede doméstica (`lib/phone.js`, `lib/phonealerts.js`). Sem conta, e nada passa pela internet.
+
+- **Pareie uma vez:** leia o código QR, ou abra o endereço no celular e digite o código de 6 dígitos. Enquanto está aberta, a página mostra os pedidos da IA com **Permitir** e **Negar**, e o chat de onde eles vêm. As perguntas que a IA faz a você ficam no app.
+- **Notificações (Android):** um navegador não consegue mostrar notificações de uma rede doméstica, então o app gratuito e de código aberto [ntfy](https://ntfy.sh) faz isso, sem conta. A página do celular traz os dois passos: instale-o e toque em **Conectar o ntfy**. A partir daí, cada pedido é uma notificação com **Permitir** e **Negar**, enviada direto deste PC para o celular, e some assim que é respondida em qualquer lugar.
+- **Se nenhuma chegar:** as Configurações mostram, para cada celular, se as notificações estão ativadas, e a página do celular pode enviar uma de teste. Deixe o ntfy rodar em segundo plano (alguns celulares colocam apps para dormir) e toque em **Conectar o ntfy** de novo se este PC ganhou um endereço novo.
+- **No iPhone e no iPad**, o ntfy não consegue receber notificações direto de um PC, então os pedidos só aparecem enquanto a página está aberta.
+- **Só na mesma Wi-Fi**, a menos que você use um app de rede privada como o Tailscale. A conexão é HTTP simples: use em casa, não em Wi-Fi pública.
 
 <a id="desktop-app"></a>
 

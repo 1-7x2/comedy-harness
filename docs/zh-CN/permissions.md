@@ -17,7 +17,7 @@
 
 AI 无需询问就能做什么、服务器的硬性限制、Sandbox、你自己的规则、信任项目文件夹，以及桌面应用自身的安全措施。
 
-**本页内容：** [权限：硬性限制、Sandbox 和你自己的规则](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [信任项目文件夹](#trusting-a-project-folder) · [桌面应用的安全](#desktop-app)
+**本页内容：** [权限：硬性限制、Sandbox 和你自己的规则](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [信任项目文件夹](#trusting-a-project-folder) · [用手机批准](#approve-from-your-phone) · [桌面应用的安全](#desktop-app)
 
 <a id="permissions-hard-limits-the-sandbox-and-your-own-rules"></a>
 
@@ -45,6 +45,18 @@ AI 无需询问就能做什么、服务器的硬性限制、Sandbox、你自己�
 - **服务器：** `GET /api/trust?workspace=<folder>` 会说明文件夹是否 `needsPrompt`，`POST /api/trust`（`workspace`、`state` 或 `action: "revoke"`）用来设置它。
 - **应用：** 这样的文件夹中的第一条消息会询问：**永久信任**、**本次会话内信任** 或 **受限（只读）**。设置 → 权限 → **受信任的文件夹…** 会列出它们，带有 **撤销信任**。
 - **保存的密钥。** `GET /api/keyring/status` 会说明这个系统上能否加密保存密钥；如果不能，它会带一个 `warning`（例如使用 `COMEDY_PLAIN_KEYS=1` 时，密钥会以明文保存在 `settings.json` 中），设置 → 模型和密钥 会把它显示出来。
+
+<a id="approve-from-your-phone"></a>
+
+## 用手机批准
+
+默认关闭（设置 → 权限 → **用手机批准**）；开启后会在你的家庭网络上打开一个端口（`lib/phone.js`、`lib/phonealerts.js`）。无需账号，也不经过互联网。
+
+- **只需配对一次**：扫描二维码，或在手机上打开该地址并输入 6 位代码。页面打开时会显示 AI 的请求以及**允许**和**拒绝**，还能阅读请求所在的聊天。AI 向你提出的问题仍留在应用里。
+- **通知（Android）**：浏览器无法显示来自家庭网络的通知，所以由免费的开源应用 [ntfy](https://ntfy.sh) 来完成，无需账号。手机页面上有两个步骤：安装它，然后点**连接 ntfy**。此后每个请求都会变成带有**允许**和**拒绝**的通知，从这台电脑直接发到手机，并在任何一处回答后消失。
+- **如果收不到**：设置里会显示每部手机的通知是否开启，手机页面也能发送测试通知。请允许 ntfy 在后台运行（有些手机会让应用休眠）；如果这台电脑的地址变了，请再点一次**连接 ntfy**。
+- **在 iPhone 和 iPad 上**，ntfy 无法直接接收来自电脑的通知，所以只有在页面打开时才能看到请求。
+- **仅限同一 Wi-Fi**，除非你使用 Tailscale 之类的私有网络应用。连接是普通 HTTP：请在家中使用，不要在公共 Wi-Fi 上使用。
 
 <a id="desktop-app"></a>
 

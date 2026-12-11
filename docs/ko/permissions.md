@@ -17,7 +17,7 @@
 
 AI가 묻지 않고 할 수 있는 일, 서버의 하드 제한, Sandbox, 나만의 규칙, 프로젝트 폴더 신뢰하기, 그리고 데스크톱 앱 자체의 안전 장치를 설명합니다.
 
-**이 페이지의 내용:** [권한: 하드 제한, Sandbox, 나만의 규칙](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [프로젝트 폴더 신뢰하기](#trusting-a-project-folder) · [데스크톱 앱 안전](#desktop-app)
+**이 페이지의 내용:** [권한: 하드 제한, Sandbox, 나만의 규칙](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [프로젝트 폴더 신뢰하기](#trusting-a-project-folder) · [휴대폰에서 승인](#approve-from-your-phone) · [데스크톱 앱 안전](#desktop-app)
 
 <a id="permissions-hard-limits-the-sandbox-and-your-own-rules"></a>
 
@@ -45,6 +45,18 @@ AI가 묻지 않고 할 수 있는 일, 서버의 하드 제한, Sandbox, 나만
 - **서버:** `GET /api/trust?workspace=<folder>`는 그 폴더가 `needsPrompt`인지 알려 주고, `POST /api/trust`(`workspace`, `state` 또는 `action: "revoke"`)는 상태를 정합니다.
 - **앱:** 이런 폴더에서 첫 메시지를 보내면 **영구적으로 신뢰**, **이 세션 동안 신뢰**, **제한됨(읽기 전용)** 중에서 묻습니다. 설정 → 권한 → **신뢰한 폴더…**에 목록이 있고 **신뢰 취소**를 할 수 있습니다.
 - **저장된 키.** `GET /api/keyring/status`는 이 시스템에서 키를 봉인할 수 있는지 알려 주며, 그렇지 않으면 `warning`이 들어 있습니다(예를 들어 `COMEDY_PLAIN_KEYS=1`이면 키가 `settings.json`에 평문으로 남습니다). 설정 → 모델 및 키에도 이 경고가 표시됩니다.
+
+<a id="approve-from-your-phone"></a>
+
+## 휴대폰에서 승인
+
+기본값은 꺼짐입니다(설정 → 권한 → **휴대폰에서 승인**). 켜면 집 네트워크에 포트가 열립니다(`lib/phone.js`, `lib/phonealerts.js`). 계정이 필요 없고 인터넷을 거치지 않습니다.
+
+- **한 번만 페어링:** QR 코드를 스캔하거나, 휴대폰에서 주소를 열고 6자리 코드를 입력하세요. 페이지가 열려 있는 동안 AI의 요청이 **허용**과 **거부** 버튼과 함께 표시되고, 요청이 온 채팅도 읽을 수 있습니다. AI가 묻는 질문은 앱에 남습니다.
+- **알림(Android):** 브라우저는 집 네트워크에서 오는 알림을 표시할 수 없으므로, 무료 오픈 소스 앱 [ntfy](https://ntfy.sh)가 계정 없이 대신합니다. 휴대폰의 페이지에 두 단계가 있습니다. 앱을 설치한 다음 **ntfy 연결**을 누르세요. 그 뒤로 모든 요청은 **허용**과 **거부**가 있는 알림으로 이 PC에서 휴대폰으로 바로 오고, 어디서든 응답하면 사라집니다.
+- **알림이 오지 않으면:** 설정에서 휴대폰마다 알림이 켜져 있는지 볼 수 있고, 휴대폰의 페이지에서 테스트 알림을 보낼 수 있습니다. ntfy가 백그라운드에서 실행되도록 허용하고(일부 휴대폰은 앱을 절전 상태로 만듭니다), 이 PC의 주소가 바뀌었다면 **ntfy 연결**을 다시 누르세요.
+- **iPhone과 iPad**에서는 ntfy가 PC에서 바로 알림을 받을 수 없으므로, 페이지가 열려 있는 동안에만 요청이 보입니다.
+- **같은 Wi-Fi에서만** 됩니다(Tailscale 같은 사설 네트워크 앱을 쓰는 경우는 예외). 연결은 일반 HTTP이므로 공용 Wi-Fi가 아닌 집에서 사용하세요.
 
 <a id="desktop-app"></a>
 

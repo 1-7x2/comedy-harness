@@ -3393,3 +3393,19 @@
 3466	Belum ada pembaruan yang siap: rilis yang lebih baru di GitHub harus lolos semua pemeriksaan dulu.
 3467	Cek GitHub untuk rilis Comedy Harness yang lebih baru. Tombol Perbarui hanya muncul kalau semua pemeriksaan rilis itu lolos.
 3468	Pencarian web, mencari gambar di web, membaca halaman, tab Browser di situs web, dan mencari fakta sebelum menjawab.
+3469	Comedy Harness butuh persetujuanmu
+3470	Notifikasi berfungsi
+3471	Permintaan AI muncul seperti ini, dengan Izinkan dan Tolak.
+3472	Dapatkan notifikasi saat AI butuh persetujuanmu
+3473	Browser tidak bisa menampilkan notifikasi dari jaringan rumahmu, jadi aplikasi gratis yang melakukannya: ntfy (sumber terbuka, tanpa akun). Notifikasinya langsung dari PC-mu, lengkap dengan Izinkan dan Tolak.
+3474	1. Pasang ntfy, buka sekali, dan izinkan aplikasi itu mengirim notifikasi.
+3475	2. Kembali ke halaman ini dan hubungkan ke PC-mu.
+3476	Hubungkan ntfy
+3477	Notifikasi aktif: ntfy terhubung ke PC-mu.
+3478	Kirim notifikasi uji coba
+3479	Terkirim. Lihat notifikasi di ponselmu.
+3480	ntfy sedang tidak terhubung, jadi notifikasi tidak masuk. Buka aplikasi ntfy, atau hubungkan lagi jika alamat PC-mu berubah.
+3481	Di iPhone dan iPad, ntfy tidak bisa menerima notifikasi langsung dari PC-mu. Biarkan halaman ini terbuka untuk melihat permintaannya.
+3482	Notifikasi aktif
+3483	Tanpa notifikasi
+3484	Agar ponsel menampilkan notifikasi saat AI butuh persetujuanmu, buka {0} di ponsel dan ikuti dua langkah di sana (Android, dengan aplikasi gratis ntfy). Tanpa itu, permintaan hanya terlihat selama halaman itu terbuka.

@@ -17,7 +17,7 @@
 
 Ce que l’IA peut faire sans demander, les limites strictes du serveur, le Sandbox, vos propres règles, la confiance accordée à un dossier de projet et la sécurité propre à l’application de bureau.
 
-**Sur cette page :** [Autorisations : limites strictes, Sandbox et vos propres règles](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Faire confiance à un dossier de projet](#trusting-a-project-folder) · [Sécurité de l’application de bureau](#desktop-app)
+**Sur cette page :** [Autorisations : limites strictes, Sandbox et vos propres règles](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Faire confiance à un dossier de projet](#trusting-a-project-folder) · [Approuver depuis votre téléphone](#approve-from-your-phone) · [Sécurité de l’application de bureau](#desktop-app)
 
 <a id="permissions-hard-limits-the-sandbox-and-your-own-rules"></a>
 
@@ -45,6 +45,18 @@ La configuration propre à un dossier (serveurs `.mcp.json`, `.comedy/hooks.json
 - **Serveur :** `GET /api/trust?workspace=<folder>` indique si le dossier a `needsPrompt`, et `POST /api/trust` (`workspace`, `state` ou `action: "revoke"`) le définit.
 - **Application :** le premier message dans un tel dossier pose la question : **Faire confiance définitivement**, **Faire confiance pour cette session** ou **Restreint (lecture seule)**. Paramètres → Autorisations → **Dossiers de confiance…** les liste avec **Révoquer la confiance**.
 - **Clés enregistrées.** `GET /api/keyring/status` indique si les clés peuvent être scellées sur ce système ; sinon, la réponse contient un `warning` (par exemple, avec `COMEDY_PLAIN_KEYS=1`, les clés restent en clair dans `settings.json`), que Paramètres → Modèles et clés affiche.
+
+<a id="approve-from-your-phone"></a>
+
+## Approuver depuis votre téléphone
+
+Désactivé par défaut (Paramètres → Autorisations → **Approuver depuis votre téléphone**) ; l’activer ouvre un port sur votre réseau domestique (`lib/phone.js`, `lib/phonealerts.js`). Pas de compte, et rien ne passe par Internet.
+
+- **Associez une fois :** scannez le QR code, ou ouvrez l’adresse sur le téléphone et saisissez le code à 6 chiffres. Tant qu’elle est ouverte, la page montre les demandes de l’IA avec **Autoriser** et **Refuser**, et la discussion d’où elles viennent. Les questions que l’IA vous pose restent dans l’application.
+- **Notifications (Android) :** un navigateur ne peut pas afficher de notifications depuis un réseau domestique ; l’appli gratuite et open source [ntfy](https://ntfy.sh) s’en charge, sans compte. La page du téléphone indique les deux étapes : installez-la, puis appuyez sur **Connecter ntfy**. Dès lors, chaque demande est une notification avec **Autoriser** et **Refuser**, envoyée directement de ce PC au téléphone, et elle disparaît dès qu’on y a répondu, où que ce soit.
+- **Si aucune n’arrive :** les Paramètres indiquent pour chaque téléphone si les notifications sont activées, et la page du téléphone peut en envoyer une de test. Laissez ntfy fonctionner en arrière-plan (certains téléphones mettent les applis en veille), et appuyez de nouveau sur **Connecter ntfy** si ce PC a changé d’adresse.
+- **Sur iPhone et iPad**, ntfy ne peut pas recevoir de notifications directement d’un PC : les demandes ne s’affichent que tant que la page est ouverte.
+- **Même Wi-Fi uniquement**, sauf avec une appli de réseau privé comme Tailscale. La connexion est en simple HTTP : utilisez-la chez vous, pas sur un Wi-Fi public.
 
 <a id="desktop-app"></a>
 

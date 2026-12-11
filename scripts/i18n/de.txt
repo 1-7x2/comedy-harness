@@ -3396,3 +3396,19 @@
 3466	Kein Update bereit: Für eine neuere Version auf GitHub müssen erst alle Prüfungen grün sein.
 3467	Auf GitHub nach einer neueren Version von Comedy Harness suchen. Die Schaltfläche „Aktualisieren“ erscheint nur, wenn alle Prüfungen dieser Version bestanden sind.
 3468	Websuche, Bilder im Web finden, Seiten lesen, der Browser-Tab auf Websites und das Nachschlagen von Fakten vor dem Antworten.
+3469	Comedy Harness braucht dein OK
+3470	Benachrichtigungen funktionieren
+3471	So kommen die Anfragen der KI an, mit Erlauben und Ablehnen.
+3472	Benachrichtigung erhalten, wenn die KI dein OK braucht
+3473	Ein Browser kann keine Benachrichtigungen aus deinem Heimnetz anzeigen, deshalb übernimmt das eine kostenlose App: ntfy (Open Source, ohne Konto). Sie kommen direkt von deinem PC, mit Erlauben und Ablehnen.
+3474	1. Installiere ntfy, öffne es einmal und erlaube ihm, Benachrichtigungen zu senden.
+3475	2. Komm auf diese Seite zurück und verbinde es mit deinem PC.
+3476	ntfy verbinden
+3477	Benachrichtigungen sind an: ntfy ist mit deinem PC verbunden.
+3478	Testbenachrichtigung senden
+3479	Gesendet. Sieh in den Benachrichtigungen deines Handys nach.
+3480	ntfy ist gerade nicht verbunden, deshalb kommen keine Benachrichtigungen. Öffne die ntfy-App oder verbinde sie neu, wenn sich die Adresse deines PCs geändert hat.
+3481	Auf iPhone und iPad kann ntfy keine Benachrichtigungen direkt von deinem PC empfangen. Lass diese Seite offen, um die Anfragen zu sehen.
+3482	Benachrichtigungen an
+3483	Keine Benachrichtigungen
+3484	Damit das Handy dich benachrichtigt, wenn die KI dein OK braucht, öffne {0} darauf und folge den zwei Schritten dort (Android, mit der kostenlosen App ntfy). Ohne sie erscheinen Anfragen nur, solange diese Seite offen ist.

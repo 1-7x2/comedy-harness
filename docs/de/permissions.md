@@ -17,7 +17,7 @@
 
 Was die KI ohne Nachfrage tun darf, die harten Grenzen des Servers, die Sandbox, deine eigenen Regeln, einem Projektordner vertrauen und die eigene Sicherheit der Desktop-App.
 
-**Auf dieser Seite:** [Berechtigungen: harte Grenzen, die Sandbox und deine eigenen Regeln](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Einem Projektordner vertrauen](#trusting-a-project-folder) · [Sicherheit der Desktop-App](#desktop-app)
+**Auf dieser Seite:** [Berechtigungen: harte Grenzen, die Sandbox und deine eigenen Regeln](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Einem Projektordner vertrauen](#trusting-a-project-folder) · [Vom Handy aus freigeben](#approve-from-your-phone) · [Sicherheit der Desktop-App](#desktop-app)
 
 <a id="permissions-hard-limits-the-sandbox-and-your-own-rules"></a>
 
@@ -45,6 +45,18 @@ Die eigene Einrichtung eines Ordners (`.mcp.json`-Server, `.comedy/hooks.json`, 
 - **Server:** `GET /api/trust?workspace=<folder>` sagt, ob der Ordner `needsPrompt`, und `POST /api/trust` (`workspace`, `state` oder `action: "revoke"`) setzt es.
 - **App:** Die erste Nachricht in einem solchen Ordner fragt: **Dauerhaft vertrauen**, **Für diese Sitzung vertrauen** oder **Eingeschränkt (nur lesen)**. Einstellungen → Berechtigungen → **Vertrauenswürdige Ordner…** listet sie mit **Vertrauen widerrufen** auf.
 - **Gespeicherte Schlüssel.** `GET /api/keyring/status` sagt, ob Schlüssel auf diesem System versiegelt werden können; falls nicht, enthält es eine `warning` (zum Beispiel bleiben Schlüssel mit `COMEDY_PLAIN_KEYS=1` im Klartext in `settings.json`), die Einstellungen → Modelle & Schlüssel anzeigt.
+
+<a id="approve-from-your-phone"></a>
+
+## Vom Handy aus freigeben
+
+Standardmäßig aus (Einstellungen → Berechtigungen → **Vom Handy aus freigeben**); beim Einschalten wird ein Port in deinem Heimnetz geöffnet (`lib/phone.js`, `lib/phonealerts.js`). Kein Konto, und nichts läuft über das Internet.
+
+- **Einmal koppeln:** Scanne den QR-Code oder öffne die Adresse auf dem Handy und gib den 6-stelligen Code ein. Solange die Seite offen ist, zeigt sie die Anfragen der KI mit **Erlauben** und **Ablehnen** und den Chat, aus dem sie kommen. Fragen der KI an dich bleiben in der App.
+- **Benachrichtigungen (Android):** Ein Browser kann keine Benachrichtigungen aus einem Heimnetz anzeigen, deshalb übernimmt das die kostenlose Open-Source-App [ntfy](https://ntfy.sh), ohne Konto. Die Seite auf dem Handy zeigt die zwei Schritte: App installieren, dann **ntfy verbinden** antippen. Ab dann ist jede Anfrage eine Benachrichtigung mit **Erlauben** und **Ablehnen**, direkt von diesem PC an das Handy, und sie verschwindet, sobald sie irgendwo beantwortet ist.
+- **Wenn keine kommt:** Die Einstellungen zeigen für jedes Handy, ob Benachrichtigungen an sind, und die Seite auf dem Handy kann eine Testbenachrichtigung senden. Lass ntfy im Hintergrund laufen (manche Handys legen Apps schlafen) und tippe erneut auf **ntfy verbinden**, wenn dieser PC eine neue Adresse bekommen hat.
+- **Auf iPhone und iPad** kann ntfy keine Benachrichtigungen direkt von einem PC empfangen, deshalb erscheinen Anfragen nur, solange die Seite offen ist.
+- **Nur im selben WLAN**, außer du nutzt eine App für private Netze wie Tailscale. Die Verbindung ist einfaches HTTP: Nutze sie zu Hause, nicht im öffentlichen WLAN.
 
 <a id="desktop-app"></a>
 
