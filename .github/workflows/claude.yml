@@ -104,12 +104,27 @@ jobs:
           # only lets Claude test its own work.
           restrict_untrusted_prs: 'false'
 
-          # The checks below always run without asking; other commands go through the action's safety review.
+          # Only the commands below run, besides reading, editing and Git on its own branch (acceptEdits, as in the
+          # review workflow). In the action's default auto mode a safety check decides the rest, and on issue #52 it
+          # refused the pull request.
           # The added system prompt tells Claude the repository's rules and, for a claude/implement issue, to open
           # the pull request itself.
           claude_args: >-
+            --permission-mode acceptEdits
             --allowedTools "Bash(node --test:*),Bash(node --check:*),Bash(node scripts/i18n/build.mjs:*),Bash(node scripts/i18n/extract.mjs:*),Bash(npm test:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr create:*),Bash(gh run list:*),Bash(gh run view:*)"
-            --append-system-prompt "Follow CLAUDE.md and CONTRIBUTING.md. Before you commit, run the checks that cover what you changed (node --test scripts/checks/<name>.test.mjs), node scripts/i18n/build.mjs --check and node --check on changed .js files, then the whole suite (node --test scripts/checks, about 8 minutes), and fix what fails because of your change. This runner is Linux: a timing test (named speed: ...) or one that needs Windows can fail here for reasons that have nothing to do with your change, and a check can already fail before your change; say so in your final message instead of touching that test. Every new on-screen text needs all 10 languages in the same commit, and a README or docs change is made in every language. When you were started by the claude/implement label on an issue: do what the issue asks and stay inside the scope it names, commit and push your work to your branch (it already has a name in the repository's style, so do not rename it), then open the pull request yourself with gh pr create --base main --head <your branch> --title <a short title> --body <the description>; the job fails when it is missing. Start the description with Closes #<issue number> on a line of its own, then say in Markdown what changed (the files and why), how you checked it (the commands and what they printed), and anything left undone or worth a closer look. Put the link to the pull request in your comment on the issue."
+            --append-system-prompt "Follow CLAUDE.md and CONTRIBUTING.md. Before you commit, run the checks that cover what you changed (node --test scripts/checks/<name>.test.mjs), node scripts/i18n/build.mjs --check and node --check on changed .js files, then the whole suite (node --test scripts/checks, about 8 minutes), and fix what fails because of your change. This runner is Linux: a timing test (named speed: ...) or one that needs Windows can fail here for reasons that have nothing to do with your change, and a check can already fail before your change; say so in your final message instead of touching that test. Every new on-screen text needs all 10 languages in the same commit, and a README or docs change is made in every language. When you were started by the claude/implement label on an issue: do what the issue asks and stay inside the scope it names, commit and push your work to your branch (it already has a name in the repository's style, so do not rename it), then open the pull request yourself in two steps; the job fails when it is missing. First write its description to pr-body.md in the repository's root with the Write tool (Git ignores that file). Then run this as one plain command, with no variables, heredocs, pipes or other commands around it, because only that form is allowed: gh pr create --base main --head <your branch> --title '<a short title>' --body-file pr-body.md. Start the description with Closes #<issue number> on a line of its own, then say in Markdown what changed (the files and why), how you checked it (the commands and what they printed), and anything left undone or worth a closer look. Put the link to the pull request in your comment on the issue."
+
+      # A refused command only shows as a count in the action's own log, so this names them.
+      - name: Show blocked commands
+        if: ${{ !cancelled() && steps.claude.outputs.execution_file != '' }}
+        env:
+          LOG: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          denied=$(jq -r '[.[] | select(.type == "result") | .permission_denials[]? | "\(.tool_name) \(.tool_input.command // "" | .[0:300])"] | unique | join("; ")' "$LOG" | tr '\r\n' '  ' | sed 's/^ *//; s/ *$//')
+          if [ -n "$denied" ]; then
+            echo "::warning::Claude was blocked from using: $denied. If it needs one of these, add it to --allowedTools in this file."
+            { echo "### Blocked commands"; echo; echo "$denied"; } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       # After a claude/implement run: Claude opened the pull request itself, or this goes red and says how to do it
       # by hand. (This step can't open it: the action cancels Claude's token when it ends, and a pull request opened
