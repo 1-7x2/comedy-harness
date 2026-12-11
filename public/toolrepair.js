@@ -316,7 +316,11 @@ export const TOOL_TRIGGERS = [
   ['computer', /\b(computer use|use my (computer|pc|laptop|mouse|keyboard)|control my (computer|pc|laptop|mouse)|on my (screen|desktop|pc|computer|laptop)|(look at|check|see) my screen|what'?s on my screen|click (on )?(the )?(start menu|taskbar|desktop))\b/i],
   ['create_image', /\b(logo|app icon|favicon|\.ico|icon (set|pack|for)|(make|create|generate|draw|design|render) (me )?(an? |the |some )?([a-z]+ )?(image|picture|logo|icon|banner|poster|wallpaper|thumbnail|illustration|sticker)(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
   ['create_image', DRAW_WORDS],
+  ['create_image', /\b(make|create|draw|design|generate|export|save)\b[^.!?\n]{0,60}\bsvgs?\b(?![ -]?(parser|loader|component|sprite|upload|uploader|viewer|editor|library|support|export)s?\b)/i], // a drawing as a real .svg file
+  ['create_image', /\b(change|recolou?r|redraw|resize|rotate|animate|tweak|touch up|convert|turn|show)\b[^.!?\n]{0,80}[\w-]\.svg\b/i], // a part of one changed, or one shown or saved as a PNG
   ['create_sound', /\b(sound effects?|sfx|gunshot|beep|alarm sound|timer sound|chime|jingle|soundtrack|background music|(make|create|compose|generate|write) (me )?(an? |the |some )?([a-z]+ )?(sound|music|song|melody|tune|beat|audio|ringtone)(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
+  // A line to speak with the computer's own voice (not an app's speech feature, nor "say it in French").
+  ['create_sound', /\b(voice[- ]?overs?|voice lines?|narrat(e|ion)|spoken (line|lines|words?|message|audio)|(say|read|speak) (it|this|that|[^.!?\n]{1,80}?) (out loud|aloud)|(text[- ]to[- ]speech|tts) (file|audio|clip|wav|of|for this))\b/i],
   ['create_video', /\b(animated gif|\.mp4|\.webm|video with (sound|music)|(make|create|render|generate|animate) (me )?(an? |the |some )?([a-z]+ )?(video|animation|gif|mp4|clip|intro|outro|trailer)(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
   // 3D: a model file, or a picture or video that is 3D (not a 3D-looking button in an app's CSS, nor a 3D game).
   ['create_3d', /(\.glb|\.gltf|\.stl)\b|\b(three\.?js scene|(3d|three[ -]dimensional)[ -]?(model|render|rendering|printable|print|scene|logo|title|text|animation|character|creature|object|asset|mesh|sculpture|figure|shot|video|picture|image)s?(?![ -]?(upload|uploader|picker|gallery|viewer|loader|component|field|input|element|editor|button|page|library|engine)s?\b)|(make|create|render|generate|model|build|design|sculpt) (me )?(an? |the |some )?([a-z]+ )?(3d|three[ -]dimensional)\b(?![ -]?(button|card|effect|css|transform|hover|shadow|flip|carousel|looking|style|game|engine|website|site|app)s?\b)|(model|file) (for|to) (3d[ -]?print|my 3d printer|blender|unity|godot|unreal))\b/i],
@@ -324,6 +328,12 @@ export const TOOL_TRIGGERS = [
   // REA (Reverse Engineer Anything): its documentation search and the usual first steps for an app or a file.
   ...['rea_search_guidance', 'rea_inspect_desktop_application', 'rea_open_binary', 'rea_analyze_javascript_application'].map((n) => [n, REA_WORDS]),
 ];
+
+// Short small talk on a local model gets only the web tools, so its first word comes fast (app.js lightTurn). Words that
+// clearly call for another tool keep the full set: "draw a red balloon" got no create_image, and the model pasted the
+// svg into the chat instead. said is the text in English (intentText).
+const LIGHT_HAS = new Set(['web_search', 'web_fetch', 'web_interact', 'search_chats', 'remember']);
+export const wordsNeedTool = (text, said = '') => TOOL_TRIGGERS.some(([n, re]) => !LIGHT_HAS.has(n) && (re.test(text) || (!!said && re.test(said))));
 
 // A picture, a video or 3D asked for: the guides that teach how to make it look good (skills/picture-craft,
 // skills/video-craft, skills/3d-craft). 3D has its own light, camera and motion, so "a 3D logo" reads only 3d-craft.
