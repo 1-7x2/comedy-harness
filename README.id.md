@@ -30,10 +30,10 @@ Unduh setup terbaru dari [Releases](https://github.com/1-7x2/comedy-harness/rele
 
 | Platform | Unduhan |
 | --- | --- |
-| Windows | `Comedy Harness Setup <version>.exe` (installer) atau `Comedy Harness-win32-x64.zip` (portabel) |
-| macOS (Apple Silicon) | `Comedy Harness-<version>-arm64.dmg` atau `Comedy Harness-darwin-arm64.zip` |
-| macOS (Intel) | `Comedy Harness-<version>-x64.dmg` atau `Comedy Harness-darwin-x64.zip` |
-| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` atau `Comedy Harness-linux-x64.zip` |
+| Windows | `Comedy.Harness.Setup.<version>.exe` (installer) atau `Comedy.Harness-win32-x64.zip` (portabel) |
+| macOS (Apple Silicon) | `Comedy.Harness-<version>-arm64.dmg` atau `Comedy.Harness-darwin-arm64.zip` |
+| macOS (Intel) | `Comedy.Harness-<version>-x64.dmg` atau `Comedy.Harness-darwin-x64.zip` |
+| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` atau `Comedy.Harness-linux-x64.zip` |
 
 Setup ini belum ditandatangani kode, jadi Windows atau macOS mungkin memberi peringatan saat kamu membukanya pertama kali. `SHA256SUMS` di setiap rilis mencantumkan checksum tiap file.
 

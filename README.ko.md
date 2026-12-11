@@ -30,10 +30,10 @@
 
 | 플랫폼 | 다운로드 |
 | --- | --- |
-| Windows | `Comedy Harness Setup <version>.exe`(설치 프로그램) 또는 `Comedy Harness-win32-x64.zip`(포터블) |
-| macOS (Apple Silicon) | `Comedy Harness-<version>-arm64.dmg` 또는 `Comedy Harness-darwin-arm64.zip` |
-| macOS (Intel) | `Comedy Harness-<version>-x64.dmg` 또는 `Comedy Harness-darwin-x64.zip` |
-| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` 또는 `Comedy Harness-linux-x64.zip` |
+| Windows | `Comedy.Harness.Setup.<version>.exe`(설치 프로그램) 또는 `Comedy.Harness-win32-x64.zip`(포터블) |
+| macOS (Apple Silicon) | `Comedy.Harness-<version>-arm64.dmg` 또는 `Comedy.Harness-darwin-arm64.zip` |
+| macOS (Intel) | `Comedy.Harness-<version>-x64.dmg` 또는 `Comedy.Harness-darwin-x64.zip` |
+| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` 또는 `Comedy.Harness-linux-x64.zip` |
 
 설치 파일에는 아직 코드 서명이 없어서, 처음 열 때 Windows나 macOS가 경고를 표시할 수 있습니다. 각 릴리스의 `SHA256SUMS`에 모든 파일의 체크섬이 나와 있습니다.
 

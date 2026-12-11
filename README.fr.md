@@ -30,10 +30,10 @@ Téléchargez le programme d’installation le plus récent depuis les [Releases
 
 | Plateforme | Téléchargement |
 | --- | --- |
-| Windows | `Comedy Harness Setup <version>.exe` (programme d’installation) ou `Comedy Harness-win32-x64.zip` (portable) |
-| macOS (Apple Silicon) | `Comedy Harness-<version>-arm64.dmg` ou `Comedy Harness-darwin-arm64.zip` |
-| macOS (Intel) | `Comedy Harness-<version>-x64.dmg` ou `Comedy Harness-darwin-x64.zip` |
-| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` ou `Comedy Harness-linux-x64.zip` |
+| Windows | `Comedy.Harness.Setup.<version>.exe` (programme d’installation) ou `Comedy.Harness-win32-x64.zip` (portable) |
+| macOS (Apple Silicon) | `Comedy.Harness-<version>-arm64.dmg` ou `Comedy.Harness-darwin-arm64.zip` |
+| macOS (Intel) | `Comedy.Harness-<version>-x64.dmg` ou `Comedy.Harness-darwin-x64.zip` |
+| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` ou `Comedy.Harness-linux-x64.zip` |
 
 Les programmes d’installation ne sont pas encore signés, Windows ou macOS peuvent donc vous avertir la première fois que vous en ouvrez un. Le fichier `SHA256SUMS` de chaque release donne la somme de contrôle de chaque fichier.
 

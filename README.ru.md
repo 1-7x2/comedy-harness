@@ -30,10 +30,10 @@
 
 | Платформа | Что скачать |
 | --- | --- |
-| Windows | `Comedy Harness Setup <version>.exe` (установщик) или `Comedy Harness-win32-x64.zip` (портативная версия) |
-| macOS (Apple Silicon) | `Comedy Harness-<version>-arm64.dmg` или `Comedy Harness-darwin-arm64.zip` |
-| macOS (Intel) | `Comedy Harness-<version>-x64.dmg` или `Comedy Harness-darwin-x64.zip` |
-| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` или `Comedy Harness-linux-x64.zip` |
+| Windows | `Comedy.Harness.Setup.<version>.exe` (установщик) или `Comedy.Harness-win32-x64.zip` (портативная версия) |
+| macOS (Apple Silicon) | `Comedy.Harness-<version>-arm64.dmg` или `Comedy.Harness-darwin-arm64.zip` |
+| macOS (Intel) | `Comedy.Harness-<version>-x64.dmg` или `Comedy.Harness-darwin-x64.zip` |
+| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` или `Comedy.Harness-linux-x64.zip` |
 
 Установщики пока не подписаны, поэтому при первом запуске Windows или macOS может показать предупреждение. Файл `SHA256SUMS` в каждом релизе содержит контрольные суммы всех файлов.
 
