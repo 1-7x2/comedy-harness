@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="../en/changelog.md">English</a> |
   <a href="../zh-CN/changelog.md">中文（简体）</a> |
+  <a href="../en/changelog.md">English</a> |
   <a href="../fr/changelog.md">Français</a> |
   <a href="../de/changelog.md">Deutsch</a> |
   <a href="../id/changelog.md">Bahasa Indonesia</a> |

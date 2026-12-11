@@ -6,12 +6,12 @@
 <p align="center">
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Статус сборки" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
-  <a href="LICENSE"><img alt="Лицензия MIT" src="https://img.shields.io/github/license/1-7x2/comedy-harness?style=flat-square"></a>
+  <a href="LICENSE"><img alt="Лицензия MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> |
   <a href="README.zh-CN.md">中文（简体）</a> |
+  <a href="README.md">English</a> |
   <a href="README.fr.md">Français</a> |
   <a href="README.de.md">Deutsch</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |

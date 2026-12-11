@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="../en/tools.md">English</a> |
   <a href="../zh-CN/tools.md">中文（简体）</a> |
+  <a href="../en/tools.md">English</a> |
   <a href="../fr/tools.md">Français</a> |
   <a href="../de/tools.md">Deutsch</a> |
   <a href="../id/tools.md">Bahasa Indonesia</a> |

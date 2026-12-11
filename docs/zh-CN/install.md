@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="../en/install.md">English</a> |
   <a href="../zh-CN/install.md">中文（简体）</a> |
+  <a href="../en/install.md">English</a> |
   <a href="../fr/install.md">Français</a> |
   <a href="../de/install.md">Deutsch</a> |
   <a href="../id/install.md">Bahasa Indonesia</a> |

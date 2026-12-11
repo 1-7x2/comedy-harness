@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="../en/models.md">English</a> |
   <a href="../zh-CN/models.md">中文（简体）</a> |
+  <a href="../en/models.md">English</a> |
   <a href="../fr/models.md">Français</a> |
   <a href="../de/models.md">Deutsch</a> |
   <a href="../id/models.md">Bahasa Indonesia</a> |

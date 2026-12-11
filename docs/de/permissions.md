@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="../en/permissions.md">English</a> |
   <a href="../zh-CN/permissions.md">中文（简体）</a> |
+  <a href="../en/permissions.md">English</a> |
   <a href="../fr/permissions.md">Français</a> |
   <a href="../de/permissions.md">Deutsch</a> |
   <a href="../id/permissions.md">Bahasa Indonesia</a> |

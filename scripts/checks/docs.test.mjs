@@ -9,8 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { LANGS } from '../../public/i18n.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-// The order of the language links at the top of every page: English first, then the app's list.
-const ORDER = ['en', 'zh-CN', 'fr', 'de', 'id', 'ja', 'ko', 'pt', 'ru', 'es'];
+// The order of the language links at the top of every page, as in the app's own list.
+const ORDER = ['zh-CN', 'en', 'fr', 'de', 'id', 'ja', 'ko', 'pt', 'ru', 'es'];
+const TRANSLATED = ORDER.filter((c) => c !== 'en');
 const readme = (c) => (c === 'en' ? 'README.md' : `README.${c}.md`);
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n');
 const pages = fs.readdirSync(path.join(ROOT, 'docs', 'en')).filter((f) => f.endsWith('.md')).sort();
@@ -50,7 +51,7 @@ test('every page links to its own page in all ten languages, in the same order',
 test('translated pages keep the English page\'s anchors, inline code and code blocks', () => {
   for (const p of pages) {
     const en = read(`docs/en/${p}`);
-    for (const c of ORDER.slice(1)) {
+    for (const c of TRANSLATED) {
       const tr = read(`docs/${c}/${p}`);
       assert.deepEqual(ids(tr), ids(en), `docs/${c}/${p}: the <a id> anchors, in order`);
       assert.deepEqual(fences(tr), fences(en), `docs/${c}/${p}: code blocks are copied exactly`);
@@ -58,7 +59,7 @@ test('translated pages keep the English page\'s anchors, inline code and code bl
     }
   }
   const enReadme = read('README.md');
-  for (const c of ORDER.slice(1)) {
+  for (const c of TRANSLATED) {
     assert.deepEqual(fences(read(readme(c))), fences(enReadme), `${readme(c)}: code blocks are copied exactly`);
     assert.deepEqual(spans(read(readme(c))), spans(enReadme), `${readme(c)}: inline code is copied exactly`);
   }

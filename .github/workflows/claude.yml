@@ -5,7 +5,7 @@ name: Claude Code
 #   @claude    in an issue, a comment, a review or a review comment: Claude answers, or makes the change. On an open
 #              pull request it pushes to that pull request's branch.
 #   claude/implement   the label on an issue (the "Claude task" issue form adds it, or add it to any issue): Claude
-#              makes the change on a new claude/issue-<number>-<title words> branch and runs the checks, and the
+#              makes the change on a new issue-<number>-<title words> branch and runs the checks, and the
 #              "Open the pull request" step below opens a pull request that closes the issue. Build setups and
 #              Claude Code Review then run on it like on any other pull request; comment @claude on it to ask for
 #              changes.
@@ -23,11 +23,6 @@ on:
   pull_request_review:
     types: [submitted]
 
-# One run at a time per issue or pull request; a newer one waits instead of cancelling the one that is working.
-concurrency:
-  group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
-  cancel-in-progress: false
-
 jobs:
   claude:
     # Opening an issue that already has the label also sends a "labeled" event, so the "opened" one is skipped for it.
@@ -38,6 +33,12 @@ jobs:
       (github.event_name == 'issues' && github.event.action == 'labeled' && github.event.label.name == 'claude/implement') ||
       (github.event_name == 'issues' && github.event.action != 'labeled' && !contains(github.event.issue.labels.*.name, 'claude/implement') &&
         (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+    # One run at a time per issue or pull request; a newer one waits instead of cancelling the one that is working.
+    # On the job, not the workflow: only one run can wait, and a comment that isn't for Claude (its own progress
+    # comment, for one) would otherwise take that place from yours.
+    concurrency:
+      group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -89,7 +90,8 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           label_trigger: 'claude/implement'
-          branch_name_template: '{{prefix}}{{entityType}}-{{entityNumber}}-{{description}}'
+          # Plain kebab-case like the repository's other branches: issue-52-docs-check-also-check-the
+          branch_name_template: '{{entityType}}-{{entityNumber}}-{{description}}'
           settings: '{"env": {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1", "CLAUDE_CODE_FORK_SUBAGENT": "0"}}'
 
           # This is an optional setting that allows Claude to read CI results on PRs
@@ -107,7 +109,7 @@ jobs:
           # workflow opens the pull request from its final message.
           claude_args: >-
             --allowedTools "Bash(node --test:*),Bash(node --check:*),Bash(node scripts/i18n/build.mjs:*),Bash(node scripts/i18n/extract.mjs:*),Bash(npm test:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh run list:*),Bash(gh run view:*)"
-            --append-system-prompt "Follow CLAUDE.md and CONTRIBUTING.md. Before you commit, run the checks that cover what you changed (node --test scripts/checks/<name>.test.mjs), node scripts/i18n/build.mjs --check and node --check on changed .js files, then the whole suite (node --test scripts/checks, about 8 minutes), and fix what fails because of your change. This runner is Linux: a timing test (named speed: ...) or one that needs Windows can fail here for reasons that have nothing to do with your change, and a check can already fail before your change; say so in your final message instead of touching that test. Every new on-screen text needs all 10 languages in the same commit, and a README or docs change is made in every language. When you were started by the claude/implement label on an issue: do what the issue asks and stay inside the scope it names, commit and push your work to your branch, and do not open the pull request yourself, because the workflow opens it when you finish and puts your final message in its description. So end with a short final message in Markdown: what changed (the files and why), how you checked it (the commands and what they printed), and anything left undone or worth a closer look."
+            --append-system-prompt "Follow CLAUDE.md and CONTRIBUTING.md. Before you commit, run the checks that cover what you changed (node --test scripts/checks/<name>.test.mjs), node scripts/i18n/build.mjs --check and node --check on changed .js files, then the whole suite (node --test scripts/checks, about 8 minutes), and fix what fails because of your change. This runner is Linux: a timing test (named speed: ...) or one that needs Windows can fail here for reasons that have nothing to do with your change, and a check can already fail before your change; say so in your final message instead of touching that test. Every new on-screen text needs all 10 languages in the same commit, and a README or docs change is made in every language. When you were started by the claude/implement label on an issue: do what the issue asks and stay inside the scope it names, commit and push your work to your branch (it already has a name in the repository's style, so do not rename it), and do not open the pull request yourself, because the workflow opens it when you finish and puts your final message in its description. So end with a short final message in Markdown: what changed (the files and why), how you checked it (the commands and what they printed), and anything left undone or worth a closer look."
 
       # After a claude/implement run: open the pull request from Claude's branch, unless Claude made no commits or
       # one is already open. Claude's final message becomes its description.

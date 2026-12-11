@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="../en/README.md">English</a> |
   <a href="../zh-CN/README.md">中文（简体）</a> |
+  <a href="../en/README.md">English</a> |
   <a href="../fr/README.md">Français</a> |
   <a href="../de/README.md">Deutsch</a> |
   <a href="../id/README.md">Bahasa Indonesia</a> |

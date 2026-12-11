@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="../en/extend.md">English</a> |
   <a href="../zh-CN/extend.md">中文（简体）</a> |
+  <a href="../en/extend.md">English</a> |
   <a href="../fr/extend.md">Français</a> |
   <a href="../de/extend.md">Deutsch</a> |
   <a href="../id/extend.md">Bahasa Indonesia</a> |

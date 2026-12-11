@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        The `claude/implement` label on this issue starts Claude Code in GitHub Actions, but only when someone with write access to the repository opens it or adds the label. Claude makes the change on a `claude/issue-<number>-...` branch, runs the checks, and the workflow opens a pull request that closes this issue. Build setups and Claude Code Review then run on that pull request.
+        The `claude/implement` label on this issue starts Claude Code in GitHub Actions, but only when someone with write access to the repository opens it or adds the label. Claude makes the change on an `issue-<number>-...` branch, runs the checks, and the workflow opens a pull request that closes this issue. Build setups and Claude Code Review then run on that pull request.
 
         The tighter the scope, the better the result. Claude reads everything written here, so keep it to the task.
 

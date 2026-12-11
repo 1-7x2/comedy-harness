@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="../en/agents.md">English</a> |
   <a href="../zh-CN/agents.md">中文（简体）</a> |
+  <a href="../en/agents.md">English</a> |
   <a href="../fr/agents.md">Français</a> |
   <a href="../de/agents.md">Deutsch</a> |
   <a href="../id/agents.md">Bahasa Indonesia</a> |
