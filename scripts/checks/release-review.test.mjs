@@ -196,7 +196,7 @@ test('the release job runs on pull requests and merges too, after the tests and 
   assert.doesNotMatch(release.split('\n    steps:')[0], /^ {4}if:/m, 'no condition that could skip the whole job');
   assert.match(release, /if \[ "\$PUBLISH" != true \]/);
   assert.match(yml, /node --test --test-concurrency=4 scripts\/checks/);
-  assert.match(yml, /"ubuntu-24\.04", "windows-latest", "macos-15"/);
+  assert.match(yml, /'\["windows-latest"\]' \|\| '\["windows-latest", "ubuntu-24\.04", "macos-15"\]'/, 'every pull request on Windows; merges on all three');
 });
 
 test('the review workflow runs four reviewers and insists on every answer', () => {
@@ -210,4 +210,18 @@ test('the review workflow runs four reviewers and insists on every answer', () =
     assert.ok(!text.includes("'"), 'it is passed in single quotes');
   }
   assert.equal((yml.match(/LAST: 'true'/g) || []).length, 2);
+});
+
+test('every label that makes the automation act is guarded: only people who can push may set it', () => {
+  const triage = workflow('triage.yml');
+  const guarded = /GUARDED: \|\n((?: {4}.+\n)+)/.exec(triage)[1].split('\n').map((l) => l.trim()).filter(Boolean);
+  const acted = ['claude/implement', 'no-auto-fix', 'release/minor', 'release/major', 'spam', 'needs info', 'contributor'];
+  for (const label of acted) assert.ok(guarded.includes(label), `${label} is guarded`);
+  assert.match(workflow('claude.yml'), /label_trigger: 'claude\/implement'/);
+  assert.match(workflow('claude-code-review.yml'), /grep -qx 'no-auto-fix'/);
+  assert.match(workflow('build.yml'), /select\(\.event == "labeled" and \(\.label\.name \| startswith\("release\/"\)\)\)/, 'a release label counts only when a maintainer set it');
+  const guard = triage.slice(triage.indexOf('  label-guard:'), triage.indexOf('  spam:'));
+  assert.match(guard, /collaborators\/\$SENDER\/permission/);
+  assert.match(guard, /admin\|maintain\|write\) exit 0/);
+  assert.doesNotMatch(triage, /actions\/checkout/, 'nothing from an issue or a pull request is ever checked out here');
 });

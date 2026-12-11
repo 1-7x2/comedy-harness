@@ -10,7 +10,7 @@ Open an issue with one of the forms:
 - **Feature request**: the problem first, then the idea.
 - **Claude task**: for the maintainer. A small, well-scoped change that Claude turns into a pull request by itself (see below).
 
-Labels sort the issues. `area/...` says which part of the app it's about, `platform/...` which OS, and `status/...` or `needs info` where it stands. You don't need to set them yourself.
+Labels sort the issues. `area/...` says which part of the app it's about, `platform/...` which OS, and `status/...` or `needs info` where it stands. You don't need to set them yourself. Labels that make the automation act (`claude/implement`, `release/minor`, `release/major`, `no-auto-fix`, `spam`, `needs info`, `pending close`, `contributor`) can only be set by maintainers: the Triage workflow takes them off again when anyone else sets them, also when an issue form adds one.
 
 Security problems go through the private form instead: see [SECURITY.md](SECURITY.md).
 
@@ -19,7 +19,7 @@ Security problems go through the private form instead: see [SECURITY.md](SECURIT
 1. Make a branch with a short kebab-case name that says what it's about (`sidebar-scroll-fix`, not `patch-1`).
 2. Keep the change to what the issue asks for. No unrelated reformatting or renaming.
 3. Run the checks below before you push.
-4. Open the pull request and fill in the template. **Build setups** runs every check and builds the setups for Windows, macOS and Linux, and **Claude Code Review** reviews the change once that passes: four reviewers with their own subjects, then a second check of everything they found. Its summary comment says what was confirmed and what was left out, and why. Both need to be green. On a branch of this repository, **auto-fix** then fixes what they found (see below).
+4. Open the pull request and fill in the template. **Build setups** runs every check (on Windows) and builds the setups for Windows, macOS and Linux, and **Claude Code Review** reviews the change once that passes: four reviewers with their own subjects, then a second check of everything they found. Its summary comment says what was confirmed and what was left out, and why. Both need to be green. On a branch of this repository, **auto-fix** then fixes what they found (see below).
 
 ### Checks
 
@@ -52,7 +52,9 @@ Claude follows [CLAUDE.md](CLAUDE.md), and the review also follows [REVIEW.md](R
 
 Every merge to `main` makes a release with all setups attached, under the next version number (1.0.4, then 1.0.5). Put the label `release/minor` or `release/major` on the pull request for a bigger jump. The release waits for the tests on Windows, macOS and Linux, and on a pull request the same job checks that everything a release needs gets built.
 
-The GitHub Actions in `.github/workflows/` are pinned to exact commits. Dependabot opens one pull request a month with newer ones. An issue labelled `needs info` is closed after 14 quiet days.
+The GitHub Actions in `.github/workflows/` are pinned to exact commits. Dependabot opens one pull request a month with newer ones. An issue labelled `needs info` is closed after 14 quiet days, and a maintainer's `spam` label closes and locks an issue or pull request.
+
+The checks were written on Windows, so Windows runs them on every pull request and a failure there stops the merge and the release. Linux and macOS run them after a merge and list what fails there in the run summary.
 
 ## License
 

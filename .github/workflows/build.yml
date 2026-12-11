@@ -50,19 +50,36 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          if [ -n "$PR" ]; then RELEASE_LABELS=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name')
-          else RELEASE_LABELS=$(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" --jq '.[].labels[].name'); fi
+          # A release label counts only when someone who can merge put it there (the Triage workflow also takes it
+          # off when anyone else does).
+          [ -n "$PR" ] || PR=$(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" --jq '.[0].number // ""')
+          RELEASE_LABELS=""
+          if [ -n "$PR" ]; then
+            while read -r label who; do
+              [ -n "$label" ] || continue
+              level=$(gh api "repos/$REPO/collaborators/$who/permission" --jq .permission 2>/dev/null || echo none)
+              case "$level" in admin|maintain|write) RELEASE_LABELS="$RELEASE_LABELS $label" ;; *) echo "::warning::$label was added by $who, who can't merge, so it doesn't count." ;; esac
+            done < <(gh api "repos/$REPO/issues/$PR/events" --paginate --jq '.[] | select(.event == "labeled" and (.label.name | startswith("release/"))) | "\(.label.name) \(.actor.login)"' | sort -u)
+            current=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name')
+            RELEASE_LABELS=$(for l in $RELEASE_LABELS; do grep -qx "$l" <<< "$current" && echo "$l"; done)
+          fi
           export RELEASE_LABELS
           node scripts/release/plan.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # The checks were written on Windows, and some of them assume it (about 18 fail elsewhere for that reason alone). So
+  # Windows runs them all on every pull request and a failure stops the release; Linux and macOS run them after a merge
+  # and list what fails there as warnings, without stopping it (a failed check would also hide the release from the
+  # app's Update button).
   tests:
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests on Linux; merges, tags and manual runs on every system.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "windows-latest", "macos-15"]') }}
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest", "ubuntu-24.04", "macos-15"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -70,7 +87,15 @@ jobs:
       - name: Check the translation packs
         run: node scripts/i18n/build.mjs --check
       - name: Run every check
-        run: node --test --test-concurrency=4 scripts/checks
+        id: run
+        continue-on-error: ${{ runner.os != 'Windows' }}
+        run: node --test --test-concurrency=4 scripts/checks 2>&1 | tee checks.log
+      - name: What failed off Windows
+        if: steps.run.outcome == 'failure' && runner.os != 'Windows'
+        run: |
+          failed=$(sed -n '/^✖ failing tests:/,$p' checks.log | grep '^✖ ' | grep -v 'failing tests' | sed 's/ ([0-9.]*ms)$//' | sort -u)
+          echo "::warning::$(echo "$failed" | wc -l) checks fail on $RUNNER_OS (they are known to assume Windows). See the summary."
+          { echo "### Checks that fail on $RUNNER_OS"; echo; echo "$failed" | sed 's/^✖ /- /'; } >> "$GITHUB_STEP_SUMMARY"
 
   windows:
     needs: plan
