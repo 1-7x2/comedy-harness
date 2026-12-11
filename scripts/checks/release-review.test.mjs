@@ -12,7 +12,7 @@ import { planRelease, nextVersion, bumpFrom, readTags } from '../release/plan.mj
 import { releaseFiles, checkFiles, sumsText, releaseNotes } from '../release/files.mjs';
 import { splitDiff, filesToReview, isGenerated, noteLines, noteLine, readReviewer, mergeFindings, readVerdicts, renderSummary, renderNote, lastReviewed, quiet, MARK } from '../review/review.mjs';
 import { appVersion, checkReleaseUpdate } from '../../lib/selfupdate.js';
-import { failedChecks, knownFor, judge } from '../ci-checks.mjs';
+import { failedChecks, failedFiles, knownFor, judge } from '../ci-checks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const workflow = (name) => fs.readFileSync(path.join(ROOT, '.github', 'workflows', name), 'utf8').replace(/\r\n/g, '\n');
@@ -231,6 +231,7 @@ test('GitHub\'s check run stops on a new failure, lets the known ones by, and sa
   const out = 'ok 1\n✖ a flaky one (12.5ms)\n✔ fine (1ms)\n\n✖ failing tests:\n\ntest at a.test.mjs:1:1\n✖ a flaky one (12.5ms)\n  AssertionError\n\ntest at b.test.mjs:2:1\n✖ a new bug (3ms)\n';
   assert.deepEqual(failedChecks(out), ['a flaky one', 'a new bug']);
   assert.deepEqual(failedChecks('✔ all good'), []);
+  assert.deepEqual([...failedFiles(out)], [['a flaky one', 'a.test.mjs'], ['a new bug', 'b.test.mjs']], 'each failure\'s file, to run it once more on its own');
   const known = knownFor('# comment\nwindows: a flaky one\nlinux: a new bug\nwindows: fixed since\n', 'windows');
   assert.deepEqual(known, ['a flaky one', 'fixed since']);
   assert.deepEqual(judge(failedChecks(out), known), { unknown: ['a new bug'], fixed: ['fixed since'] });

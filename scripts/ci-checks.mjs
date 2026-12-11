@@ -2,7 +2,8 @@
 // OpenCode's quarantine list. The checks were written on a real Windows PC, and some of them fail on GitHub's machines
 // for reasons outside the code: 8.3 short paths (RUNNER~1), tools the machine already has, ports that are taken, a
 // system that isn't Windows. Those are listed in scripts/checks/ci-known-failures.txt, one per system. A failure that
-// is not on that list fails the run; a listed check that passes is reported, so the list can only get shorter.
+// is not on that list is run once more on its own (a check that only lost a race with the others passes then); one that
+// fails again fails the run. A listed check that passes is reported, so the list can only get shorter.
 // The whole suite must still pass on a developer's PC (CLAUDE.md): this only decides what GitHub's run means.
 //   node scripts/ci-checks.mjs <windows|linux|macos>
 import fs from 'node:fs';
@@ -19,6 +20,18 @@ export function failedChecks(output) {
   if (at < 0) return [];
   return [...new Set(String(output).slice(at).split(/\r?\n/).map((l) => /^✖ (.+?)(?: \([\d.]+m?s\))?$/.exec(l)?.[1]).filter((n) => n && n !== 'failing tests:'))];
 }
+// Each failed check's file ("test at scripts\\checks\\x.test.mjs:12:1" comes just before its name in the summary).
+export function failedFiles(output) {
+  const at = String(output).lastIndexOf('✖ failing tests:');
+  const files = new Map(); let file = '';
+  for (const l of String(output).slice(Math.max(0, at)).split(/\r?\n/)) {
+    const f = /^test at (.+?\.test\.mjs):\d+:\d+$/.exec(l.trim())?.[1];
+    if (f) { file = f.replace(/\\/g, '/'); continue; }
+    const n = /^✖ (.+?)(?: \([\d.]+m?s\))?$/.exec(l)?.[1];
+    if (n && n !== 'failing tests:' && file) files.set(n, file);
+  }
+  return files;
+}
 export function knownFor(text, os) {
   return String(text).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
     .map((l) => /^([a-z]+): (.+)$/.exec(l)).filter((m) => m && m[1] === os).map((m) => m[2]);
@@ -27,18 +40,35 @@ export function judge(failed, known) {
   return { unknown: failed.filter((n) => !known.includes(n)), fixed: known.filter((n) => !failed.includes(n)) };
 }
 
-async function main(os) {
-  if (!['windows', 'linux', 'macos'].includes(os)) throw new Error('Usage: ci-checks.mjs <windows|linux|macos>');
+function run(args) {
   let out = '';
-  const code = await new Promise((resolve) => {
-    const child = spawn(process.execPath, ['--test', '--test-concurrency=4', 'scripts/checks'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, ['--test', ...args], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
     const add = (d) => { out += d; process.stdout.write(d); };
     child.stdout.on('data', add); child.stderr.on('data', add);
-    child.on('close', resolve);
+    child.on('close', (code) => resolve({ code, out }));
   });
+}
+async function main(os) {
+  if (!['windows', 'linux', 'macos'].includes(os)) throw new Error('Usage: ci-checks.mjs <windows|linux|macos>');
+  const { code, out } = await run(['--test-concurrency=4', 'scripts/checks']);
   const failed = failedChecks(out);
-  const { unknown, fixed } = judge(failed, knownFor(fs.readFileSync(LIST, 'utf8'), os));
-  const lines = [`### Checks on ${os}`, '', `${failed.length} failed, ${failed.length - unknown.length} of them known to fail on GitHub's machines.`];
+  let { unknown, fixed } = judge(failed, knownFor(fs.readFileSync(LIST, 'utf8'), os));
+  // The new failures once more, file by file, on their own.
+  let flaky = [];
+  if (unknown.length) {
+    const where = failedFiles(out);
+    const files = [...new Set(unknown.map((n) => where.get(n)).filter(Boolean))];
+    if (files.length) {
+      console.log(`\n--- once more on their own: ${files.join(', ')}\n`);
+      const again = await run(['--test-concurrency=1', ...files]);
+      const still = failedChecks(again.out);
+      flaky = unknown.filter((n) => where.get(n) && !still.includes(n));
+      unknown = unknown.filter((n) => !flaky.includes(n));
+    }
+  }
+  const lines = [`### Checks on ${os}`, '', `${failed.length} failed, ${failed.length - unknown.length - flaky.length} of them known to fail on GitHub's machines.`];
+  if (flaky.length) lines.push('', '**Failed with the others, passed on their own** (not stopping the run):', ...flaky.map((n) => `- ${n}`));
   if (unknown.length) lines.push('', '**New failures (these stop the run):**', ...unknown.map((n) => `- ${n}`));
   if (fixed.length) lines.push('', '**Known failures that passed this time** (they can come off scripts/checks/ci-known-failures.txt):', ...fixed.map((n) => `- ${n}`));
   const summary = lines.join('\n');

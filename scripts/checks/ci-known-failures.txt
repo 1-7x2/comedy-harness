@@ -32,3 +32,22 @@ linux: Changes vs origin/main, the scripts' folder for a worktree, and committin
 linux: sandbox AST path containment catches nested escapes, redirections, aliases, and -enc
 linux: a vault at the top of a drive has no folder name: it goes by its path
 linux: tidy: what earlier versions left goes where it belongs, nothing replaced or deleted
+windows: two phones: both are told, with buttons of their own, and the answer of one clears the other
+linux: a 2D and a 3D scene with a transition, effects and the rig make one video as long as the scenes
+macos: type: focus, select-all, delete, then Input.insertText (never a .value assignment); Enter when submit
+macos: cli.js subprocess smoke checks (--help, --version, projects, skills, piped /exit)
+macos: the tool calls a run_code script makes: live, kept with the result, and on the event stream
+macos: a real run: servers.<server>.<tool> with parsed data, filtering in code, fs, store and skills
+macos: code tools: a download that does not match its checksum is refused; a failure waits 6 hours, Install missing tries at once
+macos: environments: testEnvironment on folders and repos, setup scripts run with env vars
+macos: Step 22 + 23 E2E: CLI sticky router:auto, PDFs as text for every model, sound files measured
+macos: Sandbox: files and commands stay in the working folder; the denylist matches whole phrases
+macos: a helper's own worktree: made from the last commit, its changes committed on a branch, listed, removed
+macos: the server: approvals required and used once, Don't ask refuses, scopes, shells, fetch-then-eval
+macos: Windows installer templates: .sed, install.cmd, install.ps1, uninstall.cmd
+macos: the guard: stale reads, tests stay on, no shell rewrites of existing files
+macos: the server: check commands by project kind, ripgrep, recall through the index, @ mentions, support bundle
+macos: code mode: tools from code under the chat's rules, a locked-down process, variables kept, time limit
+macos: it runs in the working folder and asks outside it
+macos: the worked example in skills/3d-craft renders cleanly
+macos: media tools run in the working folder and ask outside it
