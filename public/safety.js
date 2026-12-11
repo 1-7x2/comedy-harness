@@ -57,7 +57,7 @@ export function injectionSigns(text) {
   return out;
 }
 const SOURCE = {
-  web_fetch: 'a web page', web_interact: 'a web page', web_search: 'web search results', user_browser: 'a page in the user\'s browser',
+  web_fetch: 'a web page', web_interact: 'a web page', web_search: 'web search results', find_images: 'picture search results', user_browser: 'a page in the user\'s browser',
   run_command: 'a command\'s output', manage_task: 'a program\'s output', read_file: 'a file', search_files: 'files in the folder',
   github_prs: 'GitHub', github_issues: 'GitHub', github_checks: 'GitHub', forge_prs: 'a code host', forge_issues: 'a code host',
 };

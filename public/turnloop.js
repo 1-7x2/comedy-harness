@@ -13,6 +13,7 @@
 import { failed as stepFailed, stallReason, NUDGE, unfinishedNote, renamesIn, UI_FILE, LOOK_TOOLS } from './steer.js';
 import { callKey, failKey, repeatNote, repeatSeen, sameAttemptNote, failStreakNote } from './toolrepair.js';
 import { hasReport, reportText, missingFromReport, missingCopies } from './report.js';
+import { asksForUi, hasUi } from './genui.js';
 import { BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE } from './textrules.js';
 import { buildRequest as asksToBuild } from './projects.js';
 import { intentText } from './plugins/intents.js';
@@ -48,7 +49,7 @@ export function buildsInOtherWords(text) {
   return BUILD_APP_RE.test(said) || asksToBuild(said) || /\b(?:app|website|project)\b[^.?!\n]{0,40}\bmake\b/i.test(said);
 }
 // The user asked for an app to be built (and, for shipRequest, didn't say to leave out the installer).
-export const appRequest = (text) => !!text && text.length < 4000 && (BUILD_APP_RE.test(text) || buildsInOtherWords(text));
+export const appRequest = (text) => !!text && text.length < 4000 && !asksForUi(text) && (BUILD_APP_RE.test(text) || buildsInOtherWords(text)); // ("a calculator right here in the chat" is a ui block, not an app)
 export const shipRequest = (text) => appRequest(text) && !NO_SHIP_RE.test(text);
 
 // ---- the turn log
@@ -111,7 +112,7 @@ export function shipTurn(log) {
 // the files and the installer, without writing anything. One more pass with the folder's real contents.
 export const buildCheckDue = (c, log, reply) => isJob(c.mode) && !c.helper && !c.automation && !!c.folder && c.canTools
   && c.tools.includes('write_file') && appRequest(c.asked) && !changedFiles(log).length
-  && (CODE_IN_CHAT_RE.test(reply.content || '') || CLAIMS_BUILT_RE.test(reply.content || ''));
+  && !hasUi(reply.content) && (CODE_IN_CHAT_RE.test(reply.content || '') || CLAIMS_BUILT_RE.test(reply.content || ''));
 export const buildCheckText = (st, workspace) => `${(st?.files || []).join('\n') || '(empty)'}\n\nComedy Harness check: no file was written this turn. Above is everything in the working folder ${workspace}. Code shown in the chat is not saved anywhere, so the app does not exist yet${st?.update ? '' : ', and there is no update.bat or installer'}. Build it for real now: create each file with write_file (you can reuse the code you just wrote), check that it works, then call package_app and run "update.bat nopause". Only say a file or installer exists after a tool result shows it.`;
 export const NOTHING_SAVED = '*Nothing was saved: no file was written in this reply, so this app, its update.bat and its installer exist only as text above. Try again, or use a model that can call tools.*';
 

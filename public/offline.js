@@ -8,7 +8,7 @@
 
 export const NEEDS_INTERNET = [
   { id: 'cloud-models', name: 'Cloud models', note: 'The 36 cloud providers, provider sign-ins and Ollama’s cloud models. Models on this PC keep working.' },
-  { id: 'web', name: 'Web search and web pages', note: 'Web search, reading pages, the Browser tab on websites, and looking facts up before answering.' },
+  { id: 'web', name: 'Web search and web pages', note: 'Web search, finding pictures on the web, reading pages, the Browser tab on websites, and looking facts up before answering.' },
   { id: 'github', name: 'GitHub', note: 'Pull requests, issues, checks, PR watch, git push and pull, and the update check.' },
   { id: 'git-hosts', name: 'GitLab, Gitea and Forgejo', note: 'Pull requests, issues and checks there, unless the server is on your local network.' },
   { id: 'user-browser', name: 'Your browser on websites', note: 'The extension still connects, but websites won’t load.' },

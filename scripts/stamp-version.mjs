@@ -1,5 +1,5 @@
 // Writes build/version.json (the commit this build comes from) just before `npm run package`, so the packaged app,
-// which has no .git folder, can tell whether GitHub's main branch is newer (lib/selfupdate.js). Never fails a build.
+// which has no .git folder, can tell whether GitHub has a newer release (lib/selfupdate.js). Never fails a build.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';

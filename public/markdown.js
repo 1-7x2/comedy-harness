@@ -7,6 +7,8 @@
 //   - code blocks coloured by highlight.js (62 languages), with the Copy button
 //   - Obsidian callouts (> [!warning] Title, foldable with + / -), ==highlight==, task lists, tables, footnote-free GFM
 //   - ```mermaid diagrams, drawn once the block is complete (mermaid loads only when a reply has one)
+//   - ```ui blocks: interactive parts (tabs, cards, sliders, choices…), drawn by public/genuiview.js
+//   - ![caption](web:name): a picture find_images found, with its source (public/genuiview.js)
 //   - a few HTML tags models use for formatting (<br>, <sub>, <sup>, <kbd>, <mark>, <details>…). Any other HTML is
 //     shown as text, as before, so "use the <div> tag" still reads right and nothing can run.
 // Links open only for http(s) and mailto. If the bundle is missing, the small built-in renderer below is used.
@@ -287,6 +289,8 @@
         const closed = /(?:^|\n)[ \t]*(?:`{3,}|~{3,})[ \t]*\n?$/.test(String(raw || '').replace(/\n+$/, '\n')) && /\n/.test(String(raw || '').trim());
         if (['math', 'latex', 'tex', 'katex'].includes(language) && closed && !/\\documentclass|\\begin\{document\}/.test(text)) return tex(text, true);
         if (language === 'mermaid' && closed && text.trim()) return diagramHtml(text.trim());
+        const ui = window.renderUi?.(text, lang, closed);
+        if (ui != null) return ui;
         return codeBlock(text, language);
       },
       blockquote({ tokens }) {
@@ -302,6 +306,12 @@
         if (m[2]) return `<details class="callout" data-tone="${def[1]}"${m[2] === '+' ? ' open' : ''}><summary class="callout-title">${head}<span class="callout-fold">${ICON('<path d="m6 9 6 6 6-6"/>')}</span></summary>${body ? `<div class="callout-body">${body}</div>` : ''}</details>`;
         return `<div class="callout" data-tone="${def[1]}"><div class="callout-title">${head}</div>${body ? `<div class="callout-body">${body}</div>` : ''}</div>`;
       },
+      // A line of found pictures is a row (or one large picture), not a paragraph of text.
+      paragraph({ tokens }) {
+        const pics = tokens.filter((t) => t.type === 'image' && /^web:/i.test(t.href));
+        if (pics.length && window.webPictureRow && tokens.every((t) => pics.includes(t) || t.type === 'br' || (t.type === 'text' && !t.text.trim()))) return window.webPictureRow(pics.map((t) => ({ id: t.href, alt: t.text || '' })));
+        return `<p>${this.parser.parseInline(tokens)}</p>\n`;
+      },
       checkbox({ checked }) { return `<span class="md-box${checked ? ' on' : ''}"></span>`; },
       html({ text }) { return safeHtml(text); },
       link({ href, title, tokens }) {
@@ -315,6 +325,7 @@
       image({ href, text }) {
         const raw = String(href || '').trim();
         if (/^data:image\/(png|jpe?g|gif|webp|bmp|svg\+xml);base64,[a-z0-9+/=\s]+$/i.test(raw)) return `<img class="md-img" src="${esc(raw)}" alt="${esc(text || '')}" loading="lazy">`;
+        if (/^web:/i.test(raw)) return window.webPicture?.(raw, text || '') || esc(text || ''); // a name no search gave: its words
         if (!raw || /^(javascript|vbscript|file):/i.test(raw)) return esc(text || '');
         return `<span class="md-img-wait" data-img="${esc(raw)}" data-alt="${esc(text || '')}">${esc(text || raw)}</span>`;
       },

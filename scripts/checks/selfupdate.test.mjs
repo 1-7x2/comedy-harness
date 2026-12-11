@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkForUpdate, judgeChecks, repoFromUrl, readStamp, updateBlocker, localVersion, dirtyConflicts, blockerText } from '../../lib/selfupdate.js';
+import { spawnSync } from 'node:child_process';
+import { checkForUpdate, judgeChecks, repoFromUrl, readStamp, updateBlocker, localVersion, dirtyConflicts, blockerText, checkSourceRelease, checkReleaseUpdate, compareVersions, releaseEnv, releasePullCommand } from '../../lib/selfupdate.js';
 
 const LOCAL = 'a'.repeat(40);
 const HEAD = 'b'.repeat(40);
@@ -148,4 +149,116 @@ test('what a pull would bring in, when the folder is at another commit than the 
   assert.equal(updateBlocker(built, behind.incoming), 'dirty');
   const same = await checkForUpdate({ local: { ...built, sourceCommit: LOCAL }, request: ask(null) });
   assert.deepEqual(same.incoming, { pull: true, files: ['a.js'] }, 'folder at the built commit: the first comparison says it');
+});
+
+// ---------------------------------------------------------------- 2026-12-11: updates follow releases
+// The button used to show for every change on main. Now only a published release that is newer than this copy counts.
+const REL = 'd'.repeat(40);
+function releaseHub({ releases, commits = {}, compares = {}, checks = {}, seen = [] } = {}) {
+  return async (p) => {
+    seen.push(p);
+    if (p.includes('/releases')) return releases;
+    const tag = /\/commits\/([^/?]+)$/.exec(p)?.[1];
+    if (tag) { if (commits[tag]) return { sha: commits[tag] }; throw new Error('Not Found'); }
+    const cmp = /\/compare\/(\w+)\.\.\.(\w+)$/.exec(p);
+    if (cmp) { const c = compares[`${cmp[1][0]}${cmp[2][0]}`]; if (!c) throw new Error('Not Found'); return c; }
+    if (p.includes('/check-runs')) return { check_runs: checks[/\/commits\/(\w+)\//.exec(p)[1][0]] || [done('windows')] };
+    if (p.includes('/actions/runs')) return { workflow_runs: [] };
+    return { state: 'success', statuses: [] };
+  };
+}
+const rel = (tag, over = {}) => ({ tag_name: tag, name: `Comedy Harness ${tag}`, draft: false, prerelease: false, target_commitish: 'main', html_url: `https://github.com/x/y/releases/tag/${tag}`, assets: [], ...over });
+
+test('a source copy follows releases: a newer green one is ready, main alone is never asked', async () => {
+  const seen = [];
+  const request = releaseHub({ seen, releases: [rel('v1.1.0')], commits: { 'v1.1.0': REL }, compares: { ad: { status: 'ahead', ahead_by: 12, files: [{ filename: 'a.js' }] } } });
+  const r = await checkSourceRelease({ local: { ...local, source: 'x', sourceCommit: LOCAL }, request });
+  assert.equal(r.state, 'available');
+  assert.equal(r.mode, 'source');
+  assert.equal(r.remote.tag, 'v1.1.0');
+  assert.equal(r.remote.version, '1.1.0');
+  assert.equal(r.remote.commit, REL);
+  assert.equal(r.remote.behind, 12);
+  assert.deepEqual(r.incoming, { pull: true, files: ['a.js'] });
+  assert.ok(!seen.some((p) => /\/commits\/main$/.test(p)), 'the main branch is not looked at');
+});
+
+test('changes on main that no release has yet show nothing', async () => {
+  // Built from main after v1.0.0 came out: the release is behind this copy, however far main has moved since.
+  const request = releaseHub({ releases: [rel('v1.0.0')], commits: { 'v1.0.0': REL }, compares: { ad: { status: 'behind', ahead_by: 0, behind_by: 9 } } });
+  const r = await checkSourceRelease({ local, request });
+  assert.equal(r.state, 'current');
+  assert.equal((await checkSourceRelease({ local: { ...local, commit: REL }, request })).state, 'current', 'exactly the release');
+  assert.equal((await checkSourceRelease({ local, request: releaseHub({ releases: [] }) })).state, 'current', 'no release at all');
+  const hidden = releaseHub({ releases: [rel('v2.0.0', { draft: true }), rel('v1.9.0-beta', { prerelease: true })], commits: {} });
+  assert.equal((await checkSourceRelease({ local, request: hidden })).state, 'current', 'drafts and prereleases are not offered');
+});
+
+test('a release whose checks are red or running is not offered; an older green one in between is', async () => {
+  const MID = 'e'.repeat(40);
+  const base = { releases: [rel('v1.2.0'), rel('v1.1.0')], commits: { 'v1.2.0': REL, 'v1.1.0': MID }, compares: { ad: { status: 'ahead', ahead_by: 9, files: [{ filename: 'a' }] }, ae: { status: 'ahead', ahead_by: 4, files: [{ filename: 'b' }] } } };
+  const red = await checkSourceRelease({ local, request: releaseHub({ ...base, checks: { d: [done('windows', 'failure')] } }) });
+  assert.equal(red.state, 'available');
+  assert.equal(red.remote.tag, 'v1.1.0');
+  const onMid = await checkSourceRelease({ local: { ...local, commit: MID }, request: releaseHub({ ...base, compares: { ed: base.compares.ad }, checks: { d: [{ name: 'macos', status: 'in_progress', conclusion: null }] } }) });
+  assert.equal(onMid.state, 'pending', 'only the unfinished one is newer than this copy');
+  assert.equal(onMid.remote.tag, 'v1.2.0');
+});
+
+test('the highest version wins, whatever came out last; same files, diverged and unpushed copies are not updated', async () => {
+  const OLD = 'e'.repeat(40);
+  const request = releaseHub({ releases: [rel('v1.0.5'), rel('v2.0.0')], commits: { 'v1.0.5': OLD, 'v2.0.0': REL }, compares: { ad: { status: 'ahead', ahead_by: 30, files: [{ filename: 'a' }] }, ae: { status: 'ahead', ahead_by: 1, files: [{ filename: 'a' }] } } });
+  assert.equal((await checkSourceRelease({ local, request })).remote.tag, 'v2.0.0');
+  assert.equal(compareVersions('v1.10.0', 'v1.9.9'), 1);
+  assert.equal(compareVersions('1.0', '1.0.0'), 0);
+  const tree = 't'.repeat(40);
+  const squashed = { status: 'diverged', ahead_by: 1, behind_by: 3, base_commit: { commit: { tree: { sha: tree } } }, commits: [{ sha: REL, commit: { tree: { sha: tree } } }], files: [{ filename: 'a' }] };
+  assert.equal((await checkSourceRelease({ local, request: releaseHub({ releases: [rel('v1.1.0')], commits: { 'v1.1.0': REL }, compares: { ad: squashed } }) })).state, 'current', 'the pull request this copy was built from, squashed and released');
+  assert.equal((await checkSourceRelease({ local, request: releaseHub({ releases: [rel('v1.1.0')], commits: { 'v1.1.0': REL }, compares: { ad: { status: 'diverged', ahead_by: 2, behind_by: 1 } } }) })).state, 'diverged');
+  assert.equal((await checkSourceRelease({ local, request: releaseHub({ releases: [rel('v1.1.0')], commits: { 'v1.1.0': REL } }) })).reason, 'local-commit-unknown');
+  assert.equal((await checkSourceRelease({ local, request: async () => { throw new Error('fetch failed'); } })).reason, 'offline-or-no-access');
+});
+
+test('a copy without its source folder is never offered a release older than itself', async () => {
+  const assets = [{ name: 'Comedy.Harness-win32-x64.zip', size: 5, browser_download_url: 'https://x/z.zip' }, { name: 'SHA256SUMS', size: 5, browser_download_url: 'https://x/s' }];
+  const ask = (compares, currentVersion = '') => checkReleaseUpdate({ local: { ...local, source: '' }, platform: 'win32', arch: 'x64', currentVersion, request: releaseHub({ releases: [rel('v1.0.0', { assets })], commits: { 'v1.0.0': REL }, compares }) });
+  assert.equal((await ask({ ad: { status: 'behind', ahead_by: 0, behind_by: 9 } })).state, 'current', 'built from main after that release');
+  assert.equal((await ask({ ad: { status: 'ahead', ahead_by: 2, files: [{ filename: 'a' }] } })).state, 'available');
+  assert.equal((await ask({}, '1.0.0')).state, 'current', 'its commit is unknown to GitHub: the version number decides');
+  assert.equal((await ask({}, '0.9.0')).state, 'available');
+});
+
+test('the release an update goes to is checked before any command line sees it', () => {
+  assert.deepEqual(releaseEnv({ tag: 'v1.1.0', commit: REL }), { CH_UPDATE_TAG: 'v1.1.0', CH_UPDATE_COMMIT: REL });
+  assert.equal(releasePullCommand({ tag: 'v1.1.0', commit: REL }), `git fetch origin refs/tags/v1.1.0 && git merge --ff-only ${REL} && npm install --no-fund --no-audit`);
+  for (const tag of ['', 'v1&calc', 'v1 && rm -rf ~', '$(id)', '%PATH%', '--upload-pack=x', 'a..b', 'v1"']) assert.throws(() => releaseEnv({ tag, commit: REL }), /not a release tag/, tag);
+  assert.throws(() => releaseEnv({ tag: 'v1.1.0', commit: 'main' }), /no commit/);
+});
+
+// update.bat's own "pull" part, run for real against a throwaway repository (only that part: the whole file closes the
+// running app and rebuilds it). The folder has a space in its name, like the user's.
+const hasGit = spawnSync('git', ['--version'], { windowsHide: true }).status === 0;
+test('update.bat pull brings the folder to the release, not to the end of main', { skip: process.platform !== 'win32' || !hasGit ? 'needs Windows and Git' : false }, () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy update '));
+  const run = (cwd, ...args) => { const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8', windowsHide: true }); assert.equal(r.status, 0, `${args.join(' ')}: ${r.stderr}`); return r.stdout.trim(); };
+  try {
+    const hub = path.join(tmp, 'hub'); const copy = path.join(tmp, 'my copy');
+    fs.mkdirSync(hub); run(hub, 'init', '-b', 'main');
+    const commit = (text) => { fs.writeFileSync(path.join(hub, 'a.txt'), text); fs.writeFileSync(path.join(hub, 'package-lock.json'), '{}'); run(hub, 'add', '.'); run(hub, 'commit', '-m', text); return run(hub, 'rev-parse', 'HEAD'); };
+    commit('one'); run(tmp, 'clone', hub, copy);
+    const released = commit('two'); run(hub, 'tag', 'v1.1.0'); const ahead = commit('three');
+    const bat = fs.readFileSync(new URL('../../update.bat', import.meta.url), 'utf8');
+    const part = /\r?\n(:pull\r?\n[\s\S]*?)\r?\n:fail/.exec(bat)[1];
+    fs.writeFileSync(path.join(copy, '..', 'pull.bat'), `@echo off\r\nset "N=0"\r\nset "STEPS=5"\r\ncall :pull\r\nexit /b %errorlevel%\r\n${part}\r\n`);
+    const pull = (env) => spawnSync('cmd.exe', ['/d', '/c', '..\\pull.bat'], { cwd: copy, encoding: 'utf8', windowsHide: true, env: { ...process.env, CH_UPDATE_TAG: '', CH_UPDATE_COMMIT: '', ...env } });
+    const r = pull(releaseEnv({ tag: 'v1.1.0', commit: released }));
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /release v1\.1\.0/);
+    assert.equal(run(copy, 'rev-parse', 'HEAD'), released, 'the release');
+    assert.equal(run(copy, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main', 'still on main');
+    assert.equal(pull(releaseEnv({ tag: 'v1.1.0', commit: released })).status, 0, 'again: nothing to do, and that is fine');
+    assert.notEqual(pull(releaseEnv({ tag: 'v9.9.9', commit: released })).status, 0, 'a tag that is not there');
+    assert.equal(pull({}).status, 0);
+    assert.equal(run(copy, 'rev-parse', 'HEAD'), ahead, 'typed by hand without a release, it still gets main');
+  } finally { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }); }
 });

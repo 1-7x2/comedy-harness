@@ -17,7 +17,7 @@
 
 Comedy Harness のすべての AI が使える大きめのツール：REA、CodeGraph、MCP サーバー、共有のブラウザータブ、コンピューター操作、メディアスタジオ、開発サーバーのプレビュー、言語サーバー、ウェブ検索、RTK です。
 
-**このページの内容：** [REA（Reverse Engineer Anything）、組み込み](#rea-reverse-engineer-anything-built-in) · [CodeGraph、組み込み：プロジェクトのコードの地図](#codegraph-built-in-a-map-of-the-projects-code) · [MCP サーバー：あなたの、プロジェクトの、そして AI が接続するもの](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI と共有するブラウザータブ](#the-browser-tab-shared-with-the-ai) · [コンピューター操作：AI があなたの Windows デスクトップで作業する](#computer-use-the-ai-works-on-your-windows-desktop) · [メディアスタジオ：コードで作る画像、アイコン、サウンド、動画、3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [開発サーバーのプレビュー、デスクトップのヘルパー、セッションループ、新しいガイド](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [言語サーバー、自動フォーマット、プロジェクトの地図](#language-servers-auto-format-and-a-map-of-the-project) · [ウェブ検索：さらに多くのプロバイダー](#web-search-more-providers) · [RTK：AI 向けに短くしたコマンド出力](#rtk-shorter-command-output-for-the-ai)
+**このページの内容：** [REA（Reverse Engineer Anything）、組み込み](#rea-reverse-engineer-anything-built-in) · [CodeGraph、組み込み：プロジェクトのコードの地図](#codegraph-built-in-a-map-of-the-projects-code) · [MCP サーバー：あなたの、プロジェクトの、そして AI が接続するもの](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI と共有するブラウザータブ](#the-browser-tab-shared-with-the-ai) · [コンピューター操作：AI があなたの Windows デスクトップで作業する](#computer-use-the-ai-works-on-your-windows-desktop) · [メディアスタジオ：コードで作る画像、アイコン、サウンド、動画、3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [開発サーバーのプレビュー、デスクトップのヘルパー、セッションループ、新しいガイド](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [言語サーバー、自動フォーマット、プロジェクトの地図](#language-servers-auto-format-and-a-map-of-the-project) · [ウェブ検索：さらに多くのプロバイダー](#web-search-more-providers) · [インターフェース付きの返信とウェブの画像](#replies-with-interface-and-web-pictures) · [RTK：AI 向けに短くしたコマンド出力](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -208,6 +208,23 @@ AI がコードを理解し、整えるために使うもので、すべての�
 ## ウェブ検索：さらに多くのプロバイダー
 
 `web_search` は、まずあなた自身の情報源を試し、次に無料のものを試します：**SearXNG**（`settings.json` の `searxngUrl`：JSON 出力をオンにした自分のインスタンスのアドレス）、次に Tavily、Brave、**Exa**、**Kagi**（Bot トークン）、**Perplexity**、そして DuckDuckGo、その後に Wikipedia とファンの wiki です。有料のもののキーは `searchKeys`（`tavily` や `brave` と同じく、`exa`、`kagi`、`perplexity`）に入れ、ほかのキーと同じく封印され、エクスポートされることはありません。最初に応答した情報源が使われます。コードは `lib/searchproviders.js` にあります。
+
+<a id="replies-with-interface-and-web-pictures"></a>
+
+## インターフェース付きの返信とウェブの画像
+
+**メッセージの中のインターフェース**（`public/genui.js`、`public/genuiview.js`、ガイド `interactive-replies`）。ローカルモデルを含むどのモデルも、返信に `ui` のフェンスブロックを入れられます。小さな JSON の説明を、Comedy Harness が自分の見た目で描きます。ツールの呼び出しは不要で、モデルが書いたものは何も実行されません。ブロックに HTML やスクリプトはなく、使えるのは次の部品だけです。
+
+- **読むもの：** ランキング、表（見出しをクリックすると並べ替え。普通の Markdown の表でも可能）、列、グリッド、カード、タブ、アコーディオン、カルーセル、手順、年表、数値、進捗バー、棒グラフと折れ線グラフ。
+- **試すもの：** 数式で結果がその場で変わるスライダー、数値、メニュー、スイッチ（ローン計算、スライダーに追従するグラフ）と、その場で答え合わせするクイズ。
+- **答えるもの：** 選択肢、ボタン、フォーム。選んだ内容は次のメッセージとして見える形で送られ、返信の作成中は順番を待ちます。ボタンが送る内容は、ポインターを合わせると表示されます。
+- 設定した内容はチャットと一緒に保存されます。ターミナル、IDE、コピー、Word・PDF・Markdown・HTML の書き出しには、同じ内容が普通のテキストで渡ります。小さなモデルの崩れた JSON は修復され、誰にも読めないブロックは書かれたまま表示されます。
+
+**ウェブの画像**（`find_images`、`lib/webimages.js`）。AI が画像に写るべきものを説明すると、Comedy Harness はまずあなたの検索元（SearXNG、Brave）、次に内蔵ブラウザーの Bing 画像検索（厳格なセーフサーチ）、次に Openverse と Wikimedia Commons に尋ね、タイトル、ページ、ファイル名が説明に合う結果だけを残します。見ることができるモデルは、候補を見てから選びます。合うものがなければ、無関係な画像を出さずにそう伝えます。
+
+- どの画像にもサイト名が表示され、元のページにリンクします。自由に使える画像には作者とライセンスが付きます。
+- 画像は Comedy Harness がダウンロードし、この PC から表示するので、回答がアプリに好きなアドレスを呼び出させることはできません。この PC やネットワーク内のアドレスは拒否され、本物の画像ファイルだけが保存されます。
+- 小さなローカルモデルやツールのないモデルには、何かを見たいと頼まれたとき、見つけた画像が渡されます。アプリのどの言語でも動きます。
 
 <a id="rtk-shorter-command-output-for-the-ai"></a>
 

@@ -17,7 +17,7 @@
 
 Alat-alat besar yang bisa dipakai setiap AI di Comedy Harness: REA, CodeGraph, server MCP, tab Browser bersama, computer use, studio media, pratinjau dev-server, language server, pencarian web, dan RTK.
 
-**Di halaman ini:** [REA (Reverse Engineer Anything), bawaan](#rea-reverse-engineer-anything-built-in) · [CodeGraph, bawaan: peta kode proyek](#codegraph-built-in-a-map-of-the-projects-code) · [Server MCP: milikmu, milik proyekmu, dan yang dihubungkan AI](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [Tab Browser, dibagikan dengan AI](#the-browser-tab-shared-with-the-ai) · [Computer use: AI bekerja di desktop Windows-mu](#computer-use-the-ai-works-on-your-windows-desktop) · [Studio media: gambar, ikon, suara, video, dan 3D yang dibuat dengan kode](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Pratinjau dev-server, helper desktop, loop sesi, dan panduan baru](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Language server, format otomatis, dan peta proyek](#language-servers-auto-format-and-a-map-of-the-project) · [Pencarian web: lebih banyak penyedia](#web-search-more-providers) · [RTK: output perintah yang lebih pendek untuk AI](#rtk-shorter-command-output-for-the-ai)
+**Di halaman ini:** [REA (Reverse Engineer Anything), bawaan](#rea-reverse-engineer-anything-built-in) · [CodeGraph, bawaan: peta kode proyek](#codegraph-built-in-a-map-of-the-projects-code) · [Server MCP: milikmu, milik proyekmu, dan yang dihubungkan AI](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [Tab Browser, dibagikan dengan AI](#the-browser-tab-shared-with-the-ai) · [Computer use: AI bekerja di desktop Windows-mu](#computer-use-the-ai-works-on-your-windows-desktop) · [Studio media: gambar, ikon, suara, video, dan 3D yang dibuat dengan kode](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Pratinjau dev-server, helper desktop, loop sesi, dan panduan baru](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Language server, format otomatis, dan peta proyek](#language-servers-auto-format-and-a-map-of-the-project) · [Pencarian web: lebih banyak penyedia](#web-search-more-providers) · [Balasan dengan antarmuka dan gambar dari web](#replies-with-interface-and-web-pictures) · [RTK: output perintah yang lebih pendek untuk AI](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -208,6 +208,23 @@ Apa yang dipakai AI untuk memahami dan merapikan kode, untuk setiap model, aplik
 ## Pencarian web: lebih banyak penyedia
 
 `web_search` mencoba sumbermu sendiri lebih dulu, lalu yang gratis: **SearXNG** (`searxngUrl` di `settings.json`: alamat instansmu sendiri, dengan output JSON dinyalakan), lalu Tavily, Brave, **Exa**, **Kagi** (token Bot) dan **Perplexity**, lalu DuckDuckGo, dengan Wikipedia dan wiki penggemar sesudahnya. Kunci untuk yang berbayar masuk ke `searchKeys` (`exa`, `kagi`, `perplexity`, seperti `tavily` dan `brave`), dienkripsi seperti kunci lain dan tidak pernah diekspor. Sumber pertama yang menjawab dipakai. Kode di `lib/searchproviders.js`.
+
+<a id="replies-with-interface-and-web-pictures"></a>
+
+## Balasan dengan antarmuka dan gambar dari web
+
+**Antarmuka di dalam pesan** (`public/genui.js`, `public/genuiview.js`, panduan `interactive-replies`). Model apa pun, termasuk yang lokal, bisa menaruh blok berpagar `ui` di balasannya: deskripsi JSON kecil yang digambar Comedy Harness dengan gayanya sendiri. Tidak perlu panggilan alat, dan tidak ada tulisan model yang dijalankan: di dalam blok tidak ada HTML dan tidak ada skrip, hanya bagian-bagian di bawah ini.
+
+- **Untuk dibaca:** peringkat, tabel (klik judul kolom untuk mengurutkan, juga di tabel Markdown biasa), kolom, kisi, kartu, tab, akordeon, karusel, langkah, lini masa, angka, bilah kemajuan, grafik batang dan garis.
+- **Untuk dicoba:** slider, angka, menu, dan sakelar yang menggerakkan hasil langsung lewat rumus (kalkulator pinjaman, grafik yang mengikuti slider), dan kuis yang langsung diperiksa.
+- **Untuk menjawab:** pilihan, tombol, dan formulir. Yang kamu pilih terkirim sebagai pesanmu berikutnya, secara terbuka, dan menunggu giliran selama balasan masih ditulis. Yang dikirim sebuah tombol terlihat saat kamu mengarahkan penunjuk ke sana.
+- Yang kamu atur disimpan bersama obrolan. Terminal, IDE, Salin, serta ekspor Word, PDF, Markdown, dan HTML mendapat isi yang sama sebagai teks biasa. JSON berantakan dari model kecil diperbaiki; blok yang tidak bisa dibaca ditampilkan apa adanya.
+
+**Gambar dari web** (`find_images`, `lib/webimages.js`). AI menjelaskan apa yang harus terlihat di gambar; Comedy Harness bertanya ke sumber pencarianmu sendiri (SearXNG, Brave), lalu Bing Images di browser bawaan dengan pencarian aman ketat, lalu Openverse dan Wikimedia Commons, dan hanya menyimpan hasil yang judul, halaman, atau nama berkasnya sesuai dengan deskripsi. Model yang bisa melihat memeriksa kandidatnya sebelum memilih. Kalau tidak ada yang cocok, ia mengatakannya, bukan menampilkan gambar sembarangan.
+
+- Setiap gambar menampilkan situsnya dan menautkan ke halaman asalnya; gambar bebas menyebut pembuat dan lisensinya.
+- Gambar diunduh oleh Comedy Harness dan ditampilkan dari PC ini, jadi sebuah jawaban tidak bisa membuat aplikasi memanggil alamat pilihannya sendiri. Alamat di PC ini atau jaringanmu ditolak, dan hanya berkas yang benar-benar gambar yang disimpan.
+- Model lokal kecil dan model tanpa alat mendapat gambar yang sudah dicarikan saat kamu minta melihat sesuatu, dalam semua bahasa aplikasi.
 
 <a id="rtk-shorter-command-output-for-the-ai"></a>
 

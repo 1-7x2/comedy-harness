@@ -17,7 +17,7 @@
 
 Les outils plus conséquents que toute IA de Comedy Harness peut utiliser : REA, CodeGraph, les serveurs MCP, l’onglet Navigateur partagé, l’utilisation de l’ordinateur, le studio multimédia, les aperçus de serveur de développement, les serveurs de langage, la recherche web et RTK.
 
-**Sur cette page :** [REA (Reverse Engineer Anything), intégré](#rea-reverse-engineer-anything-built-in) · [CodeGraph, intégré : une carte du code du projet](#codegraph-built-in-a-map-of-the-projects-code) · [Serveurs MCP : les vôtres, ceux de votre projet, et ceux qu’une IA connecte](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [L’onglet Navigateur, partagé avec l’IA](#the-browser-tab-shared-with-the-ai) · [Utilisation de l’ordinateur : l’IA travaille sur votre bureau Windows](#computer-use-the-ai-works-on-your-windows-desktop) · [Studio multimédia : images, icônes, sons, vidéos et 3D créés avec du code](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Aperçu du serveur de développement, assistants de bureau, boucles de session et nouveaux guides](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Serveurs de langage, mise en forme automatique et carte du projet](#language-servers-auto-format-and-a-map-of-the-project) · [Recherche web : plus de fournisseurs](#web-search-more-providers) · [RTK : une sortie de commande plus courte pour l’IA](#rtk-shorter-command-output-for-the-ai)
+**Sur cette page :** [REA (Reverse Engineer Anything), intégré](#rea-reverse-engineer-anything-built-in) · [CodeGraph, intégré : une carte du code du projet](#codegraph-built-in-a-map-of-the-projects-code) · [Serveurs MCP : les vôtres, ceux de votre projet, et ceux qu’une IA connecte](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [L’onglet Navigateur, partagé avec l’IA](#the-browser-tab-shared-with-the-ai) · [Utilisation de l’ordinateur : l’IA travaille sur votre bureau Windows](#computer-use-the-ai-works-on-your-windows-desktop) · [Studio multimédia : images, icônes, sons, vidéos et 3D créés avec du code](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Aperçu du serveur de développement, assistants de bureau, boucles de session et nouveaux guides](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Serveurs de langage, mise en forme automatique et carte du projet](#language-servers-auto-format-and-a-map-of-the-project) · [Recherche web : plus de fournisseurs](#web-search-more-providers) · [Réponses avec interface et images du Web](#replies-with-interface-and-web-pictures) · [RTK : une sortie de commande plus courte pour l’IA](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -208,6 +208,23 @@ Ce que l’IA utilise pour comprendre et ranger le code, pour tous les modèles,
 ## Recherche web : plus de fournisseurs
 
 `web_search` essaie d’abord vos propres sources, puis les gratuites : **SearXNG** (`searxngUrl` dans `settings.json` : l’adresse de votre propre instance, avec la sortie JSON activée), puis Tavily, Brave, **Exa**, **Kagi** (un jeton Bot) et **Perplexity**, puis DuckDuckGo, avec Wikipedia et les wikis de fans ensuite. Les clés des sources payantes vont dans `searchKeys` (`exa`, `kagi`, `perplexity`, comme `tavily` et `brave`), sont scellées comme les autres clés et ne sont jamais exportées. La première source qui répond est utilisée. Code dans `lib/searchproviders.js`.
+
+<a id="replies-with-interface-and-web-pictures"></a>
+
+## Réponses avec interface et images du Web
+
+**Une interface dans un message** (`public/genui.js`, `public/genuiview.js`, le guide `interactive-replies`). Tout modèle, y compris local, peut mettre un bloc délimité `ui` dans sa réponse : une petite description en JSON que Comedy Harness dessine dans son propre style. Aucun appel d’outil n’est nécessaire, et rien de ce qu’un modèle écrit n’est exécuté : un bloc ne contient ni HTML ni script, seulement les éléments ci-dessous.
+
+- **À lire :** classements, tableaux (cliquez sur un en-tête pour trier, y compris dans les tableaux Markdown ordinaires), colonnes, grilles, cartes, onglets, accordéons, carrousels, étapes, chronologies, chiffres clés, barres de progression, graphiques en barres et en courbes.
+- **À essayer :** curseurs, nombres, menus et interrupteurs qui pilotent des résultats en direct par des formules (un calculateur de prêt, un graphique qui suit un curseur), et des quiz corrigés sur-le-champ.
+- **Pour répondre :** choix, boutons et formulaires. Ce que vous choisissez part comme votre prochain message, au grand jour, et attend son tour pendant qu’une réponse s’écrit. Ce qu’un bouton envoie s’affiche quand vous le survolez.
+- Vos réglages sont gardés avec la discussion. Le terminal, les IDE, Copier et les exports Word, PDF, Markdown et HTML reçoivent le même contenu en texte simple. Le JSON approximatif des petits modèles est réparé ; un bloc illisible s’affiche tel qu’il a été écrit.
+
+**Images du Web** (`find_images`, `lib/webimages.js`). L’IA décrit ce que l’image doit montrer ; Comedy Harness interroge vos propres sources de recherche (SearXNG, Brave), puis Bing Images dans le navigateur intégré avec filtrage strict, puis Openverse et Wikimedia Commons, et ne garde que les résultats dont le titre, la page ou le nom de fichier correspond à la description. Un modèle qui peut voir regarde les candidates avant de choisir. Si rien ne convient, il le dit au lieu de montrer une image au hasard.
+
+- Chaque image affiche son site et renvoie à la page d’où elle vient ; les images libres indiquent leur auteur et leur licence.
+- Les images sont téléchargées par Comedy Harness et affichées depuis ce PC : une réponse ne peut donc pas faire appeler à l’application une adresse de son choix. Les adresses de ce PC ou de votre réseau sont refusées, et seuls de vrais fichiers image sont gardés.
+- Les petits modèles locaux et les modèles sans outils reçoivent les images déjà trouvées quand vous demandez à voir quelque chose, dans toutes les langues de l’application.
 
 <a id="rtk-shorter-command-output-for-the-ai"></a>
 

@@ -17,7 +17,7 @@
 
 Die größeren Werkzeuge, die jede KI in Comedy Harness nutzen kann: REA, CodeGraph, MCP-Server, der geteilte Browser-Tab, Computersteuerung, das Medienstudio, Vorschauen von Entwicklungsservern, Sprachserver, Websuche und RTK.
 
-**Auf dieser Seite:** [REA (Reverse Engineer Anything), eingebaut](#rea-reverse-engineer-anything-built-in) · [CodeGraph, eingebaut: eine Karte des Projektcodes](#codegraph-built-in-a-map-of-the-projects-code) · [MCP-Server: deine, die deines Projekts und die, die eine KI verbindet](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [Der Browser-Tab, mit der KI geteilt](#the-browser-tab-shared-with-the-ai) · [Computersteuerung: die KI arbeitet auf deinem Windows-Desktop](#computer-use-the-ai-works-on-your-windows-desktop) · [Medienstudio: Bilder, Icons, Klänge, Videos und 3D, mit Code gemacht](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Vorschau des Entwicklungsservers, Desktop-Helfer, Sitzungsschleifen und neue Anleitungen](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Sprachserver, automatisches Formatieren und eine Karte des Projekts](#language-servers-auto-format-and-a-map-of-the-project) · [Websuche: mehr Anbieter](#web-search-more-providers) · [RTK: kürzere Befehlsausgabe für die KI](#rtk-shorter-command-output-for-the-ai)
+**Auf dieser Seite:** [REA (Reverse Engineer Anything), eingebaut](#rea-reverse-engineer-anything-built-in) · [CodeGraph, eingebaut: eine Karte des Projektcodes](#codegraph-built-in-a-map-of-the-projects-code) · [MCP-Server: deine, die deines Projekts und die, die eine KI verbindet](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [Der Browser-Tab, mit der KI geteilt](#the-browser-tab-shared-with-the-ai) · [Computersteuerung: die KI arbeitet auf deinem Windows-Desktop](#computer-use-the-ai-works-on-your-windows-desktop) · [Medienstudio: Bilder, Icons, Klänge, Videos und 3D, mit Code gemacht](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Vorschau des Entwicklungsservers, Desktop-Helfer, Sitzungsschleifen und neue Anleitungen](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Sprachserver, automatisches Formatieren und eine Karte des Projekts](#language-servers-auto-format-and-a-map-of-the-project) · [Websuche: mehr Anbieter](#web-search-more-providers) · [Antworten mit Bedienelementen und Bildern aus dem Web](#replies-with-interface-and-web-pictures) · [RTK: kürzere Befehlsausgabe für die KI](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -208,6 +208,23 @@ Was die KI nutzt, um Code zu verstehen und aufzuräumen, für jedes Modell, App 
 ## Websuche: mehr Anbieter
 
 `web_search` probiert zuerst deine eigenen Quellen, dann die kostenlosen: **SearXNG** (`searxngUrl` in `settings.json`: die Adresse deiner eigenen Instanz, mit eingeschalteter JSON-Ausgabe), dann Tavily, Brave, **Exa**, **Kagi** (ein Bot-Token) und **Perplexity**, dann DuckDuckGo, danach Wikipedia und Fan-Wikis. Schlüssel für die kostenpflichtigen kommen in `searchKeys` (`exa`, `kagi`, `perplexity`, wie `tavily` und `brave`), werden wie andere Schlüssel versiegelt und nie exportiert. Die erste Quelle, die antwortet, wird genutzt. Code in `lib/searchproviders.js`.
+
+<a id="replies-with-interface-and-web-pictures"></a>
+
+## Antworten mit Bedienelementen und Bildern aus dem Web
+
+**Bedienelemente in einer Nachricht** (`public/genui.js`, `public/genuiview.js`, der Leitfaden `interactive-replies`). Jedes Modell, auch lokale, kann einen abgegrenzten `ui`-Block in seine Antwort setzen: eine kleine JSON-Beschreibung, die Comedy Harness in seinem eigenen Stil zeichnet. Dafür ist kein Werkzeugaufruf nötig, und nichts, was ein Modell schreibt, wird ausgeführt: In einem Block gibt es kein HTML und kein Skript, nur die folgenden Teile.
+
+- **Zum Lesen:** Ranglisten, Tabellen (zum Sortieren auf eine Überschrift klicken, auch in einfachen Markdown-Tabellen), Spalten, Raster, Karten, Tabs, Akkordeons, Karussells, Schritte, Zeitleisten, Kennzahlen, Fortschrittsbalken, Balken- und Liniendiagramme.
+- **Zum Ausprobieren:** Schieberegler, Zahlen, Menüs und Schalter, die über Formeln Live-Ergebnisse steuern (ein Kreditrechner, ein Diagramm, das einem Regler folgt), und Quizfragen, die sofort geprüft werden.
+- **Zum Antworten:** Auswahlen, Schaltflächen und Formulare. Was du auswählst, geht sichtbar als deine nächste Nachricht raus und wartet, solange noch eine Antwort geschrieben wird. Was eine Schaltfläche sendet, siehst du, wenn du darauf zeigst.
+- Was du einstellst, bleibt im Chat gespeichert. Das Terminal, IDEs, Kopieren sowie die Exporte als Word, PDF, Markdown und HTML bekommen denselben Inhalt als einfachen Text. Unsauberes JSON kleiner Modelle wird repariert; ein Block, den niemand lesen kann, erscheint so, wie er geschrieben wurde.
+
+**Bilder aus dem Web** (`find_images`, `lib/webimages.js`). Die KI beschreibt, was das Bild zeigen soll; Comedy Harness fragt deine eigenen Suchquellen (SearXNG, Brave), dann die Bing-Bildersuche im eingebauten Browser mit strengem SafeSearch, dann Openverse und Wikimedia Commons, und behält nur Ergebnisse, deren Titel, Seite oder Dateiname zur Beschreibung passt. Ein Modell, das sehen kann, schaut sich die Kandidaten an, bevor es auswählt. Passt nichts, sagt es das, statt irgendein Bild zu zeigen.
+
+- Jedes Bild zeigt seine Website und verlinkt die Seite, von der es stammt; freie Bilder nennen Urheber und Lizenz.
+- Bilder werden von Comedy Harness heruntergeladen und von diesem PC angezeigt, sodass eine Antwort die App keine beliebige Adresse aufrufen lassen kann. Adressen auf diesem PC oder in deinem Netzwerk werden abgelehnt, und nur echte Bilddateien werden behalten.
+- Kleine lokale Modelle und Modelle ohne Werkzeuge bekommen die Bilder für sie gesucht, wenn du etwas sehen möchtest, in jeder Sprache der App.
 
 <a id="rtk-shorter-command-output-for-the-ai"></a>
 

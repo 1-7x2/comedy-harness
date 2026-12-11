@@ -3388,3 +3388,24 @@
 3445	That editor wasn’t found on this PC.
 3446	{0} didn’t start.
 3447	Those files have no changes.
+3448	Building…
+3449	Change
+3450	Filter…
+3451	Not quite.
+3452	Pick at least one first.
+3453	Previous
+3454	Results from the web
+3455	Right!
+3456	Sent
+3457	Show as a table
+3458	Show the chart
+3459	Source:
+3460	Try again
+3461	{0} of {1} right
+3462	Looking for pictures
+3463	Looked for pictures of “{0}”
+3464	The newest release on GitHub has 1 change you don’t have yet, and every check on it passed.
+3465	The newest release on GitHub has {0} changes you don’t have yet, and every check on it passed.
+3466	No update is ready: a newer release on GitHub needs every check green first.
+3467	Check GitHub for a newer release of Comedy Harness. The Update button shows only when every check on that release passed.
+3468	Web search, finding pictures on the web, reading pages, the Browser tab on websites, and looking facts up before answering.

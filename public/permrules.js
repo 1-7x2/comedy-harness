@@ -55,7 +55,7 @@ const norm = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
 function subjects(toolName, args = {}, ws = '') {
   if (toolName === 'run_command' || toolName === 'manage_task') return [String(args.command || '')];
   if (toolName === 'web_fetch' || toolName === 'web_interact') return [String(args.url || '')];
-  if (toolName === 'web_search') return [String(args.query || '')];
+  if (toolName === 'web_search' || toolName === 'find_images') return [String(args.query || '')];
   const rel = (p) => {
     const full = norm(p);
     const root = norm(ws).toLowerCase();
@@ -87,7 +87,7 @@ function patternHits(toolName, pattern, value) {
     if (d) { const want = d[1].trim().toLowerCase().replace(/^\*\./, ''); return !!host && (host === want || host.endsWith(`.${want}`)); }
     return new RegExp(`^${escRe(pattern).replace(/\*/g, '.*')}$`, 'i').test(value);
   }
-  if (toolName === 'web_search') return new RegExp(escRe(pattern).replace(/\*/g, '.*'), 'i').test(value);
+  if (toolName === 'web_search' || toolName === 'find_images') return new RegExp(escRe(pattern).replace(/\*/g, '.*'), 'i').test(value);
   return globRe(pattern).test(norm(value));
 }
 const RANK = { deny: 3, ask: 2, allow: 1 };

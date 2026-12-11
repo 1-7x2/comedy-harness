@@ -7,6 +7,8 @@
 // models trained on other harnesses call tools by those names (bash, read, write, edit, grep, ls) and with their
 // argument names (filePath, oldString, cmd), and small models send numbers or booleans as text.
 
+import { wantsPictures } from './webpics.js';
+
 // Other harnesses' tool names -> Comedy Harness's tools.
 export const TOOL_ALIASES = {
   bash: 'run_command', shell: 'run_command', sh: 'run_command', zsh: 'run_command', powershell: 'run_command', pwsh: 'run_command',
@@ -22,6 +24,7 @@ export const TOOL_ALIASES = {
   todo: 'todo_write', todowrite: 'todo_write', todo_list: 'todo_write', todos: 'todo_write', update_todos: 'todo_write', write_todos: 'todo_write', update_plan: 'todo_write',
   question: 'ask_user', ask: 'ask_user', ask_question: 'ask_user', ask_followup_question: 'ask_user',
   webfetch: 'web_fetch', fetch: 'web_fetch', fetch_url: 'web_fetch', browse: 'web_fetch', open_url: 'web_fetch',
+  image_search: 'find_images', search_images: 'find_images', search_image: 'find_images', find_image: 'find_images', picture_search: 'find_images', find_pictures: 'find_images', web_images: 'find_images',
   websearch: 'web_search', google: 'web_search', search_web: 'web_search', internet_search: 'web_search',
   skill: 'find_guide', use_skill: 'find_guide', load_skill: 'find_guide', guide: 'find_guide', get_guide: 'find_guide', load_guide: 'find_guide', search_guides: 'find_guide', find_skill: 'find_guide', read_skill: 'find_guide',
   tool_search: 'find_tool', search_tools: 'find_tool', load_tool: 'find_tool', get_tool: 'find_tool', find_tools: 'find_tool', list_tools: 'find_tool',
@@ -299,6 +302,7 @@ export const TOOL_TRIGGERS = [
   ['remember', /\bremember (that|this|me|my)\b/i],
   ['manage_mcp', MCP_ASKED], // add, connect or list MCP servers: the words, or an MCP-looking link
   ['web_interact', SHOT_WORDS], // take a screenshot of a page
+  ['find_images', { test: wantsPictures }], // "show me a frog wearing a hat" (public/webpics.js, in every app language)
   ['github_prs', /\b(pull request|pr\s*#?\d+|open a pr|create a pr|merge (the )?pr|auto[- ]?merge|review comment|github pr)\b/i],
   ['github_checks', /\b(ci checks?|github actions?|workflow runs?|failing checks?|check runs?|job logs?|auto[- ]?fix)\b/i],
   ['github_issues', /\b(github issues?|issue\s*#?\d+|file an issue|create an issue|open issues?)\b/i],
@@ -332,7 +336,7 @@ export const TOOL_TRIGGERS = [
 // Short small talk on a local model gets only the web tools, so its first word comes fast (app.js lightTurn). Words that
 // clearly call for another tool keep the full set: "draw a red balloon" got no create_image, and the model pasted the
 // svg into the chat instead. said is the text in English (intentText).
-const LIGHT_HAS = new Set(['web_search', 'web_fetch', 'web_interact', 'search_chats', 'remember']);
+const LIGHT_HAS = new Set(['web_search', 'web_fetch', 'web_interact', 'find_images', 'search_chats', 'remember']);
 export const wordsNeedTool = (text, said = '') => TOOL_TRIGGERS.some(([n, re]) => !LIGHT_HAS.has(n) && (re.test(text) || (!!said && re.test(said))));
 
 // A picture, a video or 3D asked for: the guides that teach how to make it look good (skills/picture-craft,

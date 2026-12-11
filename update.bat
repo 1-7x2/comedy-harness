@@ -5,7 +5,7 @@ title Comedy Harness - Update
 cd /d "%~dp0"
 
 rem Words after update.bat:
-rem   pull      first get the newest version of the main branch from GitHub (the app's Update button and `comedy upgrade`)
+rem   pull      first get the newest version from GitHub: a release (Update button or `comedy upgrade`) or the main branch
 rem   relaunch  open the new app when it's done
 rem   keep      keep the window open when something fails (pull does this too)
 rem Any word also skips the "press a key" at the end.
@@ -125,7 +125,11 @@ if defined RELAUNCH set "NEXT=keep relaunch"
 "%~dp0update.bat" %NEXT%
 :pull
 set /a N+=1
-echo [%N%/%STEPS%] Getting the newest version from GitHub (main)...
+rem The app's Update button and `comedy upgrade` name the release to get (lib/selfupdate.js checks both values first):
+rem CH_UPDATE_TAG is its tag, CH_UPDATE_COMMIT the commit whose checks were green. Without them it is main's newest commit.
+set "WHAT=main"
+if defined CH_UPDATE_TAG set "WHAT=release %CH_UPDATE_TAG%"
+echo [%N%/%STEPS%] Getting the newest version from GitHub (%WHAT%)...
 where git >nul 2>nul
 if errorlevel 1 (
   echo Git was not found. Install it from git-scm.com, then run this again.
@@ -144,9 +148,10 @@ if errorlevel 1 (
   echo       Putting back the committed package-lock.json first. npm writes it again below.
   git checkout HEAD -- package-lock.json
 )
-git pull --ff-only origin main
+if not defined CH_UPDATE_TAG git pull --ff-only origin main
+if defined CH_UPDATE_TAG git fetch origin "refs/tags/%CH_UPDATE_TAG%" && git merge --ff-only %CH_UPDATE_COMMIT%
 if errorlevel 1 (
-  echo Could not get main from GitHub. Uncommitted changes or a local commit can block it: see the messages above.
+  echo Could not get %WHAT% from GitHub. Uncommitted changes or a local commit can block it: see the messages above.
   exit /b 1
 )
 echo.

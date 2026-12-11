@@ -3372,3 +3372,24 @@
 3445	Editor itu tidak ditemukan di PC ini.
 3446	{0} tidak mau mulai.
 3447	File itu tidak punya perubahan.
+3448	Menyusun…
+3449	Ubah
+3450	Saring…
+3451	Kurang tepat.
+3452	Pilih minimal satu dulu.
+3453	Sebelumnya
+3454	Hasil dari web
+3455	Benar!
+3456	Terkirim
+3457	Tampilkan sebagai tabel
+3458	Tampilkan grafik
+3459	Sumber:
+3460	Coba lagi
+3461	{0} dari {1} benar
+3462	Mencari gambar
+3463	Mencari gambar “{0}”
+3464	Rilis terbaru di GitHub punya 1 perubahan yang belum kamu punya, dan semua pemeriksaannya lolos.
+3465	Rilis terbaru di GitHub punya {0} perubahan yang belum kamu punya, dan semua pemeriksaannya lolos.
+3466	Belum ada pembaruan yang siap: rilis yang lebih baru di GitHub harus lolos semua pemeriksaan dulu.
+3467	Cek GitHub untuk rilis Comedy Harness yang lebih baru. Tombol Perbarui hanya muncul kalau semua pemeriksaan rilis itu lolos.
+3468	Pencarian web, mencari gambar di web, membaca halaman, tab Browser di situs web, dan mencari fakta sebelum menjawab.

@@ -52,6 +52,7 @@ export function crumb(name, args = {}, content = '', ok, stale = false) {
     }
     case 'web_fetch': return `[web_fetch ${short(a.url, 70)}: ${bad ? 'failed' : `page shown earlier (${short((/^Title: (.+)$/m.exec(content) || [])[1] || '', 60)})`}]`;
     case 'web_search': return `[web_search "${short(a.query, 60)}": results shown earlier.]`;
+    case 'find_images': return `[find_images "${short(a.query, 60)}": pictures found earlier; the ones shown are in the reply.]`;
     case 'find_guide': case 'use_skill': return `[${name} ${short(a.query || a.name, 40)}: guide shown earlier. Load it again if you need its steps.]`;
     default: return `[${name}: ${bad ? 'failed' : 'done'}: ${short(firstLine(content), 140)}]`;
   }
