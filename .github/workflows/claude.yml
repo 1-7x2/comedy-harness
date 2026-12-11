@@ -67,21 +67,21 @@ jobs:
 
       - name: Checkout repository
         if: steps.who.outputs.ok == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 1
 
       # For the checks Claude runs before it commits (node --test scripts/checks needs no npm install).
       - name: Set up Node.js
         if: steps.who.outputs.ok == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
       - name: Run Claude Code
         id: claude
         if: steps.who.outputs.ok == 'true'
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         # Claude Code would run helper agents in the background and end its turn, and the action stops at the end of
         # that first turn. These keep every agent in the foreground (the same as in the review workflow).
         env:

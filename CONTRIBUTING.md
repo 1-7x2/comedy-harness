@@ -19,7 +19,7 @@ Security problems go through the private form instead: see [SECURITY.md](SECURIT
 1. Make a branch with a short kebab-case name that says what it's about (`sidebar-scroll-fix`, not `patch-1`).
 2. Keep the change to what the issue asks for. No unrelated reformatting or renaming.
 3. Run the checks below before you push.
-4. Open the pull request and fill in the template. **Build setups** builds the app on Windows, macOS and Linux, and **Claude Code Review** reviews the change once the builds pass. Both need to be green. On a branch of this repository, **auto-fix** then fixes what they found (see below).
+4. Open the pull request and fill in the template. **Build setups** runs every check and builds the setups for Windows, macOS and Linux, and **Claude Code Review** reviews the change once that passes: four reviewers with their own subjects, then a second check of everything they found. Its summary comment says what was confirmed and what was left out, and why. Both need to be green. On a branch of this repository, **auto-fix** then fixes what they found (see below).
 
 ### Checks
 
@@ -44,9 +44,15 @@ The repository runs Claude Code in GitHub Actions (`.github/workflows/claude.yml
 - **Turn an issue into a pull request**: open a **Claude task** issue, or add the `claude/implement` label to any issue. Claude reads the issue, makes the change on an `issue-<number>-...` branch, runs the checks, and opens a pull request that closes the issue. The builds and the review then run on it like on any other pull request.
 - **Ask for changes**: comment `@claude` and what you want on the pull request (or on a line of its diff). Claude pushes the fix to the same branch.
 - **Ask a question**: comment `@claude` on an issue or pull request.
-- **Auto-fix** (on by default, in `.github/workflows/claude-code-review.yml`): when a build fails or the review leaves notes, Claude fixes it on the pull request's branch and pushes, and the builds run again. A comment says what it did, or why it changed nothing. It stops after three pushes in a row. Add the label `no-auto-fix` to turn it off for a pull request. Pull requests from forks are not touched.
+- **Auto-fix** (on by default, in `.github/workflows/claude-code-review.yml`): when a build or a check fails, or the review confirms a problem, Claude fixes it on the pull request's branch and pushes, and the builds run again. A comment says what it did, or why it changed nothing. It stops after three pushes in a row. Add the label `no-auto-fix` to turn it off for a pull request. Pull requests from forks are not touched.
 
 Claude follows [CLAUDE.md](CLAUDE.md), and the review also follows [REVIEW.md](REVIEW.md), both as they are on `main`, so a pull request can't loosen its own review. A good Claude task names the files or area to work in, what must not change, and how to tell it's done.
+
+## Releases
+
+Every merge to `main` makes a release with all setups attached, under the next version number (1.0.4, then 1.0.5). Put the label `release/minor` or `release/major` on the pull request for a bigger jump. The release waits for the tests on Windows, macOS and Linux, and on a pull request the same job checks that everything a release needs gets built.
+
+The GitHub Actions in `.github/workflows/` are pinned to exact commits. Dependabot opens one pull request a month with newer ones. An issue labelled `needs info` is closed after 14 quiet days.
 
 ## License
 

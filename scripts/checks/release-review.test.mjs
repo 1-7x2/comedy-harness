@@ -1,0 +1,213 @@
+// Checks for the GitHub workflows' own scripts: which version a run releases (scripts/release/plan.mjs), whether a
+// release is complete (files.mjs), and the parts of Claude Code Review that don't depend on Claude
+// (scripts/review/review.mjs): what has to be read, that every step really happened, and what is written on GitHub.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { planRelease, nextVersion, bumpFrom, readTags } from '../release/plan.mjs';
+import { releaseFiles, checkFiles, sumsText, releaseNotes } from '../release/files.mjs';
+import { splitDiff, filesToReview, isGenerated, noteLines, noteLine, readReviewer, mergeFindings, readVerdicts, renderSummary, renderNote, lastReviewed, quiet, MARK } from '../review/review.mjs';
+import { appVersion, checkReleaseUpdate } from '../../lib/selfupdate.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const workflow = (name) => fs.readFileSync(path.join(ROOT, '.github', 'workflows', name), 'utf8').replace(/\r\n/g, '\n');
+
+test('a merge to main publishes the next version; a pull request and a manual run publish nothing', () => {
+  const tags = ['v1.0.0', 'v1.0.10', 'v1.0.9'];
+  assert.deepEqual(planRelease({ event: 'push', ref: 'refs/heads/main', tags }), { version: '1.0.11', tag: 'v1.0.11', publish: true });
+  assert.deepEqual(planRelease({ event: 'pull_request', ref: 'refs/pull/61/merge', tags }), { version: '1.0.11', tag: 'v1.0.11', publish: false });
+  assert.equal(planRelease({ event: 'workflow_dispatch', ref: 'refs/heads/main', tags }).publish, false);
+  assert.equal(planRelease({ event: 'push', ref: 'refs/heads/some-branch', tags }).publish, false);
+  assert.deepEqual(planRelease({ event: 'push', ref: 'refs/tags/v2.0.0', tags }), { version: '2.0.0', tag: 'v2.0.0', publish: true });
+  assert.throws(() => planRelease({ event: 'push', ref: 'refs/tags/vNext', tags }), /not a version tag/);
+  assert.equal(planRelease({ event: 'push', ref: 'refs/heads/main', tags, tagsHere: ['v1.0.10'] }).version, '1.0.10', 'the same commit again keeps its version');
+});
+
+test('labels and package.json can make a bigger jump', () => {
+  assert.equal(bumpFrom(['bug', 'release/minor']), 'minor');
+  assert.equal(bumpFrom(['release/minor', 'Release/Major']), 'major');
+  assert.equal(nextVersion({ tags: ['v1.4.7'], bump: 'minor' }), '1.5.0');
+  assert.equal(nextVersion({ tags: ['v1.4.7'], bump: 'major' }), '2.0.0');
+  assert.equal(nextVersion({ tags: ['v1.4.7'], pkgVersion: '1.0.0' }), '1.4.8');
+  assert.equal(nextVersion({ tags: ['v1.4.7'], pkgVersion: '3.0.0' }), '3.0.0');
+  assert.equal(nextVersion({ tags: [], pkgVersion: '1.0.0' }), '1.0.0');
+});
+
+test('tags are read from git ls-remote, with the commit an annotated tag points at', () => {
+  const a = 'a'.repeat(40); const b = 'b'.repeat(40); const c = 'c'.repeat(40);
+  const text = `${a}\trefs/tags/v1.0.0\n${b}\trefs/tags/v1.1.0\n${c}\trefs/tags/v1.1.0^{}\n${c}\trefs/tags/very-old\n${c}\trefs/tags/v1.2.0-rc1\n`;
+  assert.deepEqual(readTags(text, c), { tags: ['v1.0.0', 'v1.1.0'], tagsHere: ['v1.1.0'] });
+});
+
+test('a release needs every file, big enough, with a checksum', () => {
+  const version = '1.0.5';
+  const files = Object.values(releaseFiles(version)).flat().map((name) => ({ name, size: 120e6, sha256: 'a'.repeat(64) }));
+  assert.equal(files.length, 9);
+  assert.deepEqual(checkFiles(version, files), []);
+  assert.match(checkFiles(version, files.slice(1)).join(), /win32-x64\.zip is missing/);
+  assert.match(checkFiles('1.0.6', files).join(), /Setup 1\.0\.6\.exe is missing.*Setup 1\.0\.5\.exe isn't one of/);
+  assert.match(checkFiles(version, files.map((f, i) => (i ? f : { ...f, size: 2000 }))).join(), /too small/);
+  assert.equal(sumsText(files).split('\n').length, 10);
+  assert.match(sumsText(files), /^a{64} {2}Comedy Harness Setup 1\.0\.5\.exe$/m);
+  const notes = releaseNotes(version);
+  for (const f of files) assert.ok(notes.includes(f.name.replace(/ /g, '.')), `the notes name ${f.name} as GitHub does`);
+});
+
+test('the version a copy shows comes from its build', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-version-'));
+  try {
+    assert.equal(appVersion(tmp), '1.0.0');
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ version: '1.0.0' }));
+    fs.mkdirSync(path.join(tmp, 'build'));
+    const stamp = (version) => fs.writeFileSync(path.join(tmp, 'build', 'version.json'), JSON.stringify({ version, commit: 'a'.repeat(40) }));
+    stamp('1.0.12');
+    assert.equal(appVersion(tmp), '1.0.12');
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ version: '1.1.0' }));
+    assert.equal(appVersion(tmp), '1.1.0', 'an older stamp next to newer source');
+    stamp('nonsense');
+    assert.equal(appVersion(tmp), '1.1.0');
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8'), /const APP_VERSION = '/, 'never a fixed number: every release would look newer forever');
+});
+
+test('a failed run that is not about the release commit does not hide the release', async () => {
+  const sha = 'b'.repeat(40);
+  const check = (name, conclusion, suite) => ({ name, status: 'completed', conclusion, check_suite: { id: suite } });
+  const request = (runs, checkRuns) => async (p) => {
+    if (p.includes('/releases')) return [{ tag_name: 'v1.0.1', assets: [{ name: 'Comedy.Harness-win32-x64.zip', size: 1, browser_download_url: 'https://x/z' }, { name: 'SHA256SUMS', size: 1, browser_download_url: 'https://x/s' }] }];
+    if (p.includes('/compare/')) return { status: 'ahead', files: [{ filename: 'a' }] };
+    if (p.includes('/actions/runs')) return { workflow_runs: runs };
+    if (p.includes('/check-runs')) return { check_runs: checkRuns };
+    if (p.endsWith('/status')) return { statuses: [] };
+    return { sha };
+  };
+  const ask = (runs, checkRuns) => checkReleaseUpdate({ local: { commit: 'a'.repeat(40), repo: 'x/y' }, request: request(runs, checkRuns), platform: 'win32', arch: 'x64', currentVersion: '1.0.0' });
+  const build = { name: 'Build setups', event: 'push', status: 'completed', conclusion: 'success', check_suite_id: 1 };
+  const triage = { name: 'Triage', event: 'schedule', status: 'completed', conclusion: 'failure', check_suite_id: 2 };
+  assert.equal((await ask([build, triage], [check('windows', 'success', 1), check('close-quiet', 'failure', 2)])).state, 'available');
+  assert.equal((await ask([{ ...build, conclusion: 'failure' }], [check('windows', 'failure', 1)])).state, 'failed', 'its own builds still count');
+});
+
+// ------------------------------------------------------------------------------------------------ the review
+const patch = (file, hunk = '@@ -10,3 +10,4 @@ function x() {\n a\n-b\n+c\n+d\n e\n', index = '1111111..2222222') => `diff --git a/${file} b/${file}\nindex ${index} 100644\n--- a/${file}\n+++ b/${file}\n${hunk}`;
+
+test('review: one patch per file, without generated files and translations', () => {
+  const diff = patch('lib/a.js') + patch('docs/de/install.md') + patch('docs/en/install.md') + patch('scripts/i18n/de.txt') + patch('scripts/i18n/en.txt') + patch('public/i18n/de.json')
+    + 'diff --git a/old.js b/old.js\ndeleted file mode 100644\nindex 1..0\n--- a/old.js\n+++ /dev/null\n@@ -1,2 +0,0 @@\n-a\n-b\n'
+    + 'diff --git a/a.js b/b.js\nsimilarity index 100%\nrename from a.js\nrename to b.js\n';
+  const files = splitDiff(diff);
+  assert.deepEqual(files.map((f) => f.path), ['lib/a.js', 'docs/de/install.md', 'docs/en/install.md', 'scripts/i18n/de.txt', 'scripts/i18n/en.txt', 'public/i18n/de.json', 'old.js', 'b.js']);
+  assert.deepEqual([files[0].added, files[0].removed, files[6].added, files[6].removed], [2, 1, 0, 2]);
+  assert.deepEqual(filesToReview(files).map((f) => f.path), ['lib/a.js', 'docs/en/install.md', 'scripts/i18n/en.txt', 'old.js', 'b.js']);
+  for (const f of ['public/vendor/katex.js', 'README.zh-CN.md', 'build/icon.ico', 'package-lock.json']) assert.ok(isGenerated(f), f);
+  for (const f of ['README.md', 'scripts/i18n/build.mjs', 'public/i18n.js', '.github/workflows/build.yml']) assert.ok(!isGenerated(f), f);
+});
+
+test('review: a later push only reviews files whose own change is different, also after merging main', () => {
+  const before = splitDiff(patch('a.js') + patch('b.js'));
+  const moved = splitDiff(patch('a.js', '@@ -110,3 +110,4 @@ function y() {\n a\n-b\n+c\n+d\n e\n', '3333333..4444444') + patch('b.js', '@@ -10,3 +10,4 @@\n a\n-b\n+c\n+different\n e\n') + patch('new.js'));
+  assert.deepEqual(filesToReview(moved, before).map((f) => f.path), ['b.js', 'new.js']);
+  assert.deepEqual(filesToReview(before, before), []);
+});
+
+test('review: a note only goes on a line GitHub accepts', () => {
+  const p = patch('a.js');
+  assert.deepEqual([...noteLines(p)], [10, 11, 12, 13]);
+  assert.equal(noteLine(p, 12), 12);
+  assert.equal(noteLine(p, 16), 13, 'the nearest line of the diff');
+  assert.equal(noteLine(p, 300), 0, 'too far away: it goes in the summary');
+  assert.equal(noteLine('', 3), 0);
+});
+
+test('review: an unread file, no answer and a missing verdict are all noticed', () => {
+  const find = { path: './lib/a.js', line: 12, title: 'Wrong sign', why: 'x is negative', severity: 'high' };
+  const one = JSON.stringify({ files_read: ['lib/a.js'], findings: [find, { title: '', why: 'nothing' }] });
+  const r = readReviewer([one], ['lib/a.js', 'lib/b.js']);
+  assert.deepEqual([r.answered, r.missing, r.findings.length, r.findings[0].path], [true, ['lib/b.js'], 1, 'lib/a.js']);
+  assert.deepEqual(readReviewer([one, JSON.stringify({ files_read: ['lib/b.js'], findings: [] })], ['lib/a.js', 'lib/b.js']).missing, [], 'the second pass adds to the first');
+  assert.deepEqual([readReviewer(['', 'not json'], ['a']).answered, readReviewer([], ['a']).missing], [false, ['a']]);
+
+  const list = mergeFindings([{ reviewer: 'bugs', findings: r.findings }, { reviewer: 'fit', findings: [{ ...r.findings[0], line: 13, title: 'Sign is wrong', why: 'callers' }, { path: 'lib/b.js', line: 1, title: 'Leak', why: 'timer', severity: 'low' }] }]);
+  assert.deepEqual(list.map((f) => [f.id, f.by.join('+')]), [[1, 'bugs+fit'], [2, 'fit']]);
+  assert.match(list[0].why, /Also: Sign is wrong/);
+
+  const v = readVerdicts([JSON.stringify({ verdicts: [{ id: 1, verdict: 'confirmed', reason: 'seen' }, { id: 2, verdict: 'maybe', reason: 'hm' }] })], list);
+  assert.deepEqual([v.confirmed.length, v.leftOut.length, v.missing], [1, 0, [2]]);
+  assert.deepEqual(readVerdicts([], list).missing, [1, 2]);
+});
+
+test('review: the summary says what was left out and why, and never pings anyone', () => {
+  const f = { path: 'a.js', line: 3, title: 'Wrong | sign', why: 'ask @someone', severity: 'high', by: ['bugs'] };
+  const body = renderSummary({ sha: 'a'.repeat(40), files: [1, 2], reviewers: [1, 2, 3, 4], confirmed: [f], leftOut: [{ ...f, title: 'Race', verdict: 'wrong', reason: 'the lock holds' }] });
+  assert.match(body, /4 reviewers read 2 changed files/);
+  assert.match(body, /\*\*1 confirmed\*\*, 1 left out/);
+  assert.match(body, /Race.*not a problem\. the lock holds/);
+  assert.match(body, /Wrong \\\| sign/);
+  assert.ok(!/@someone/.test(renderNote(f)) && /@​someone/.test(renderNote(f)));
+  assert.equal(quiet('a <!-- x'), 'a &lt;!-- x');
+  const bot = { login: 'github-actions[bot]' };
+  assert.equal(lastReviewed([{ user: bot, body }, { user: { login: 'someone' }, body: `${MARK} sha=${'b'.repeat(40)} -->` }]), 'a'.repeat(40));
+  const unfinished = renderSummary({ sha: 'c'.repeat(40), problems: ['The bugs reviewer gave no answer.'] });
+  assert.equal(lastReviewed([{ user: bot, body: unfinished }]), '', 'an incomplete review is done again in full');
+});
+
+test('review: the command line fails when a reviewer or a verdict is missing', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-review-'));
+  try {
+    const script = path.join(ROOT, 'scripts', 'review', 'review.mjs');
+    const output = path.join(tmp, 'out');
+    const run = (args, env) => { fs.writeFileSync(output, ''); const r = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: '', FIRST: '', SECOND: '', LAST: '', ...env } }); return { code: r.status, text: r.stdout + r.stderr, out: fs.readFileSync(output, 'utf8') }; };
+    fs.writeFileSync(path.join(tmp, 'files.json'), JSON.stringify([{ file: 'a.js', patch: 'patches/0001.diff' }, { file: 'b.js', patch: 'patches/0002.diff' }]));
+    const half = JSON.stringify({ files_read: ['a.js'], findings: [{ path: 'a.js', line: 1, title: 'T', why: 'W', severity: 'low' }] });
+    const first = run(['reviewer', tmp, path.join(tmp, 'bugs.json')], { REVIEWER: 'bugs', FIRST: half });
+    assert.deepEqual([first.code, /missing=1/.test(first.out)], [0, true], first.text);
+    assert.equal(fs.readFileSync(path.join(tmp, 'missed.txt'), 'utf8'), 'patches/0002.diff\tb.js\n');
+    const last = run(['reviewer', tmp, path.join(tmp, 'bugs.json')], { REVIEWER: 'bugs', FIRST: half, LAST: 'true' });
+    assert.equal(last.code, 1); assert.match(last.text, /::error::The bugs reviewer didn't read b\.js/);
+    assert.equal(run(['reviewer', tmp, path.join(tmp, 'bugs.json')], { REVIEWER: 'bugs', LAST: 'true' }).code, 1);
+
+    fs.mkdirSync(path.join(tmp, 'reviewers'));
+    fs.renameSync(path.join(tmp, 'bugs.json'), path.join(tmp, 'reviewers', 'bugs.json'));
+    run(['reviewer', tmp, path.join(tmp, 'reviewers', 'bugs.json')], { REVIEWER: 'bugs', FIRST: half });
+    const found = run(['candidates', path.join(tmp, 'reviewers'), path.join(tmp, 'candidates.json')], {});
+    assert.match(found.out, /count=1/);
+    const none = run(['verdicts', path.join(tmp, 'candidates.json'), path.join(tmp, 'verdicts.json')], { LAST: 'true' });
+    assert.equal(none.code, 1); assert.match(none.out, /missing=1/);
+    const good = run(['verdicts', path.join(tmp, 'candidates.json'), path.join(tmp, 'verdicts.json')], { LAST: 'true', FIRST: JSON.stringify({ verdicts: [{ id: 1, verdict: 'wrong', reason: 'no' }] }) });
+    assert.equal(good.code, 0, good.text);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+// ------------------------------------------------------------------------------------------------ the workflow files
+test('every GitHub Action is pinned to one exact commit', () => {
+  for (const name of fs.readdirSync(path.join(ROOT, '.github', 'workflows'))) {
+    for (const line of workflow(name).split('\n').filter((l) => /^\s*(- )?uses:/.test(l))) assert.match(line, /uses: [\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)*$/, `${name}: ${line.trim()}`);
+  }
+});
+
+test('the release job runs on pull requests and merges too, after the tests and all three builds', () => {
+  const yml = workflow('build.yml');
+  const release = yml.slice(yml.indexOf('\n  release:'));
+  assert.match(release, /needs: \[plan, tests, windows, linux, macos\]/);
+  assert.doesNotMatch(release.split('\n    steps:')[0], /^ {4}if:/m, 'no condition that could skip the whole job');
+  assert.match(release, /if \[ "\$PUBLISH" != true \]/);
+  assert.match(yml, /node --test --test-concurrency=4 scripts\/checks/);
+  assert.match(yml, /"ubuntu-24\.04", "windows-latest", "macos-15"/);
+});
+
+test('the review workflow runs four reviewers and insists on every answer', () => {
+  const yml = workflow('claude-code-review.yml');
+  const ids = [...yml.matchAll(/^ {10}- id: (\w+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(ids, ['rules', 'bugs', 'safety', 'fit']);
+  assert.match(yml, new RegExp(`REVIEWERS: ${ids.join(' ')}\n`));
+  for (const schema of ['FINDINGS_SCHEMA', 'VERDICTS_SCHEMA']) {
+    const text = new RegExp(`${schema}: >-\\n {4}(\\{.*\\})\\n`).exec(yml)[1];
+    assert.equal(JSON.parse(text).type, 'object');
+    assert.ok(!text.includes("'"), 'it is passed in single quotes');
+  }
+  assert.equal((yml.match(/LAST: 'true'/g) || []).length, 2);
+});

@@ -1,12 +1,18 @@
-# Builds the Comedy Harness desktop app for Windows, Linux and macOS, and attaches the
-# portable archives, installers and SHA256SUMS to a GitHub release when a tag like v1.0.0 is pushed.
+# Tests and builds Comedy Harness on Windows, Linux and macOS, and makes the releases.
 #   Windows  Comedy Harness-win32-x64.zip (portable) and Comedy Harness Setup <version>.exe (IExpress)
 #   Linux    Comedy Harness-linux-x64.zip (portable), comedy-harness_<version>_amd64.deb and comedy-harness-<version>-linux-x64.tar.gz
 #   macOS    Comedy Harness-darwin-{x64,arm64}.zip (portable) and Comedy Harness-<version>-{x64,arm64}.dmg
 #   Release  SHA256SUMS covering every uploaded release file (used by lib/selfupdate.js)
-# Pull requests and pushes to main only check that the app builds. The zips and installers
-# are built and kept only for tags and manual runs, for 3 days: keeping every run's
-# artifacts used up the private repo's Actions storage, and then every upload failed.
+#
+# Every merge to main is a release: the tests run on all three systems, the setups are built, and the release job
+# publishes them under the next version number (scripts/release/plan.mjs: 1.0.4 -> 1.0.5; the labels release/minor and
+# release/major on the merged pull request make a bigger jump). The app's Update button offers it once every check on
+# that commit is green. Two merges close together can become one release: a waiting run makes room for a newer one.
+# Pushing a tag like v1.2.0 releases that version.
+# A pull request does the same without publishing: the tests (on Linux), every setup, and the release job checks that
+# the whole set is there. Only a list of the files travels between its jobs, because keeping every run's setups once
+# used up the Actions storage, and then every upload failed. The setups themselves are kept for releases and manual
+# runs, for 3 days.
 name: Build setups
 
 on:
@@ -16,22 +22,79 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# A newer push to a pull request stops the older run. On main the runs wait for each other, so every release gets its
+# own number.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  windows:
-    runs-on: windows-latest
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # the merged pull request's labels
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      publish: ${{ steps.plan.outputs.publish }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Decide the version
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -n "$PR" ]; then RELEASE_LABELS=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name')
+          else RELEASE_LABELS=$(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" --jq '.[].labels[].name'); fi
+          export RELEASE_LABELS
+          node scripts/release/plan.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Pull requests on Linux; merges, tags and manual runs on every system.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "windows-latest", "macos-15"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22 }
+      - name: Check the translation packs
+        run: node scripts/i18n/build.mjs --check
+      - name: Run every check
+        run: node --test --test-concurrency=4 scripts/checks
+
+  windows:
+    needs: plan
+    runs-on: windows-latest
+    env:
+      COMEDY_VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run package
       - name: Zip the app
         run: Compress-Archive -Path "dist/Comedy Harness-win32-x64/*" -DestinationPath "dist/Comedy Harness-win32-x64.zip"
       - name: Build Windows installer
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'pull_request'
         run: npm run installer
-      - uses: actions/upload-artifact@v4
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+      - name: List what was built
+        run: node scripts/release/files.mjs list windows "$env:COMEDY_VERSION" files-windows.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: github.event_name == 'pull_request'
+        with: { name: files-windows, path: files-windows.json, retention-days: 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: github.event_name != 'pull_request'
         with:
           name: Comedy-Harness-windows
           path: |
@@ -40,10 +103,13 @@ jobs:
           retention-days: 3
 
   linux:
+    needs: plan
     runs-on: ubuntu-24.04
+    env:
+      COMEDY_VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - name: Test core-dump protection
@@ -54,10 +120,15 @@ jobs:
       - name: Zip the app
         run: cd dist && zip -r "Comedy Harness-linux-x64.zip" "Comedy Harness-linux-x64"
       - name: Build Linux installers
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'pull_request'
         run: npm run installer:linux
-      - uses: actions/upload-artifact@v4
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+      - name: List what was built
+        run: node scripts/release/files.mjs list linux "$COMEDY_VERSION" files-linux.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: github.event_name == 'pull_request'
+        with: { name: files-linux, path: files-linux.json, retention-days: 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: github.event_name != 'pull_request'
         with:
           name: Comedy-Harness-linux
           path: |
@@ -67,11 +138,14 @@ jobs:
           retention-days: 3
 
   macos:
+    needs: plan
     # Intel image on purpose: the arm64 pool queues for a long time, and this one cross-builds both slices.
     runs-on: macos-15-intel
+    env:
+      COMEDY_VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - name: Test core-dump protection
@@ -82,10 +156,15 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent "dist/Comedy Harness-darwin-x64/Comedy Harness.app" "dist/Comedy Harness-darwin-x64.zip"
           ditto -c -k --sequesterRsrc --keepParent "dist/Comedy Harness-darwin-arm64/Comedy Harness.app" "dist/Comedy Harness-darwin-arm64.zip"
       - name: Build macOS installers
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'pull_request'
         run: npm run installer:mac
-      - uses: actions/upload-artifact@v4
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+      - name: List what was built
+        run: node scripts/release/files.mjs list macos "$COMEDY_VERSION" files-macos.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: github.event_name == 'pull_request'
+        with: { name: files-macos, path: files-macos.json, retention-days: 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: github.event_name != 'pull_request'
         with:
           name: Comedy-Harness-macos
           path: |
@@ -93,27 +172,44 @@ jobs:
             dist/*.dmg
           retention-days: 3
 
+  # Runs on every pull request and merge. Only a merge to main or a version tag publishes; a pull request stops after
+  # the checks (and one from a fork gets a token that can't write anyway).
   release:
-    needs: [windows, linux, macos]
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: [plan, tests, windows, linux, macos]
     runs-on: ubuntu-latest
     permissions: { contents: write }
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      PUBLISH: ${{ needs.plan.outputs.publish }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { path: setups, merge-multiple: true }
       - name: Generate SHA256SUMS
         run: |
-          rm -f setups/SHA256SUMS
-          (cd setups && find . -type f -printf '%P\n' | LC_ALL=C sort | while IFS= read -r f; do
-            printf '%s  %s\n' "$(sha256sum -- "$f" | cut -d' ' -f1)" "$(basename -- "$f")"
-          done) > SHA256SUMS.tmp
+          node scripts/release/files.mjs check "$VERSION" setups SHA256SUMS.tmp | tee -a "$GITHUB_STEP_SUMMARY"
           mv SHA256SUMS.tmp setups/SHA256SUMS
           cat setups/SHA256SUMS
-      - name: Check the setups are all there
+        shell: bash # with pipefail, so a missing file stops the release
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          test -n "$(find setups -type f -print -quit)"
-          test -s setups/SHA256SUMS
-          find setups -type f -printf '%P (%s bytes)\n' | sort
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/v')
-        with: { files: setups/**/* }
+          if [ "$PUBLISH" != true ]; then
+            echo "Everything a release needs is here. Merging this makes the release (the next number now is $VERSION)." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node scripts/release/files.mjs notes "$VERSION" > notes.md
+          mapfile -d '' files < <(find setups -type f -print0 | sort -z)
+          # gh keeps it a draft until every file is uploaded, so nobody sees half a release. Started again after a
+          # half-finished run, it replaces that draft.
+          if [ "$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
+            echo "$TAG is already released; its files are replaced."
+            gh release upload "$TAG" "${files[@]}" --repo "$REPO" --clobber
+            exit 0
+          fi
+          gh release delete "$TAG" --repo "$REPO" --yes 2>/dev/null || true
+          gh release create "$TAG" "${files[@]}" --repo "$REPO" --target "$GITHUB_SHA" --title "Comedy Harness $VERSION" --notes-file notes.md --generate-notes --latest
+          echo "Released $TAG: https://github.com/$REPO/releases/tag/$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
