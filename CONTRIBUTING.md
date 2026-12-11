@@ -41,7 +41,7 @@ node --check server.js              # a quick syntax check (any changed .js file
 
 The repository runs Claude Code in GitHub Actions (`.github/workflows/claude.yml`). Only people with write access to the repository can start it.
 
-- **Turn an issue into a pull request**: open a **Claude task** issue, or add the `claude/implement` label to any issue. Claude reads the issue, makes the change on an `issue-<number>-...` branch, runs the checks, and the workflow opens a pull request that closes the issue. The builds and the review then run on it like on any other pull request.
+- **Turn an issue into a pull request**: open a **Claude task** issue, or add the `claude/implement` label to any issue. Claude reads the issue, makes the change on an `issue-<number>-...` branch, runs the checks, and opens a pull request that closes the issue. The builds and the review then run on it like on any other pull request.
 - **Ask for changes**: comment `@claude` and what you want on the pull request (or on a line of its diff). Claude pushes the fix to the same branch.
 - **Ask a question**: comment `@claude` on an issue or pull request.
 
