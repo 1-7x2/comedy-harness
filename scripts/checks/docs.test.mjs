@@ -78,3 +78,16 @@ test('every link in the README and docs goes to a file and anchor that exist', (
   }
   assert.deepEqual(bad, []);
 });
+
+test('every link in CONTRIBUTING, SECURITY and REVIEW goes to a file and anchor that exist', () => {
+  const bad = [];
+  for (const rel of ['CONTRIBUTING.md', 'SECURITY.md', 'REVIEW.md']) {
+    for (const l of links(read(rel))) {
+      const [file, anchor] = l.split('#');
+      const target = file ? path.posix.normalize(path.posix.join(path.posix.dirname(rel), file)) : rel;
+      if (!fs.existsSync(path.join(ROOT, target))) { bad.push(`${rel}: ${l} (no file)`); continue; }
+      if (anchor && target.endsWith('.md') && !anchorsOf(read(target)).has(anchor)) bad.push(`${rel}: ${l} (no anchor)`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
