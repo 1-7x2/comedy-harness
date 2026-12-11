@@ -37,6 +37,8 @@
 
 설치 파일에는 아직 코드 서명이 없어서, 처음 열 때 Windows나 macOS가 경고를 표시할 수 있습니다. 각 릴리스의 `SHA256SUMS`에 모든 파일의 체크섬이 나와 있습니다.
 
+설치 프로그램은 Ollama, Obsidian, Git, GitHub CLI도 제공하고, REA, CodeGraph, RTK를 갖추며, 사용 방법도 보여 줍니다. 자세한 내용은 [설치 프로그램과 제거 프로그램](docs/ko/install.md#the-setup-and-the-uninstaller).
+
 또는 [Node.js](https://nodejs.org) 20 이상으로 소스에서 바로 실행할 수 있습니다:
 
 ```bash

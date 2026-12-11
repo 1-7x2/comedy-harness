@@ -37,6 +37,8 @@ Unduh setup terbaru dari [Releases](https://github.com/1-7x2/comedy-harness/rele
 
 Setup ini belum ditandatangani kode, jadi Windows atau macOS mungkin memberi peringatan saat kamu membukanya pertama kali. `SHA256SUMS` di setiap rilis mencantumkan checksum tiap file.
 
+Penyiapan juga menawarkan Ollama, Obsidian, Git, dan GitHub CLI, memasang REA, CodeGraph, dan RTK, serta menunjukkan cara memakainya. Selengkapnya di [Penyiapan dan pencopot pemasangan](docs/id/install.md#the-setup-and-the-uninstaller).
+
 Atau jalankan dari kode sumber dengan [Node.js](https://nodejs.org) 20 atau lebih baru:
 
 ```bash

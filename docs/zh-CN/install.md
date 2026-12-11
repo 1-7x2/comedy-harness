@@ -17,7 +17,7 @@
 
 如何启动 Comedy Harness（桌面应用、浏览器版或终端），如何自己构建、使用安装程序，以及如何把聊天迁移到另一台设备。
 
-**本页内容：** [启动](#start-it) · [重新构建桌面应用](#rebuilding-the-desktop-app) · [构建和使用安装程序](#building-and-using-the-installers) · [迁移到另一台设备](#moving-to-another-device) · [文件存放位置](#where-things-live)
+**本页内容：** [启动](#start-it) · [安装程序和卸载程序](#the-setup-and-the-uninstaller) · [重新构建桌面应用](#rebuilding-the-desktop-app) · [构建和使用安装程序](#building-and-using-the-installers) · [迁移到另一台设备](#moving-to-another-device) · [文件存放位置](#where-things-live)
 
 <a id="start-it"></a>
 
@@ -34,6 +34,16 @@
 **更新：** 当 GitHub 上有比您的副本更新的发布版本，而且它的每项检查都通过时，专注模式左侧会出现 **更新** 按钮（CLI 的横幅也会显示 `Update Now (run 'comedy upgrade' to update version)`）。`main` 分支上尚未发布的更改不会显示任何内容。这个按钮会把源码文件夹更新到该发布版本，重新构建桌面应用，然后重新打开。单独运行 `update.bat` 会刷新软件包并重新构建，但不拉取；`update.bat pull` 会先获取 `main` 的最新状态。
 
 桌面应用和浏览器版各自使用独立的聊天文件夹（见下文）。桌面应用启动时，会把浏览器版 `data/` 文件夹中的聊天合并进来（较新的副本优先），所以在任意一边创建的聊天都会出现在应用中。回复仍在流式输出时聊天就会保存，窗口关闭时还会再保存一次，所以即使崩溃或突然关闭，最多也只会丢失几秒钟的内容。如果某个聊天是在回复中途被关闭的，再次打开时会有提示（“Comedy Harness 关闭时，这条回复中断了。发送‘继续’可让它接着往下说。”）。
+
+<a id="the-setup-and-the-uninstaller"></a>
+
+## 安装程序和卸载程序
+
+Windows 安装程序、从磁盘映像打开的 macOS 应用，以及 Linux 的 `install.sh`，都会打开同一个安装窗口（`electron/setupmode.js`、`lib/setup/`）。它先询问语言和安装文件夹，然后显示一个清单：**Ollama**、**Obsidian**、**Git** 和 **GitHub CLI**。每一项都来自其制作者的官方发布，并在运行前与 GitHub 列出的 SHA-256 核对（在 Windows 上还会核对发布者的签名）；电脑上已有的会标明。Comedy Harness 自己的工具也总会一起装进它的数据文件夹，以后不会缺东西：电脑上没有足够新的 Node.js 时会装 Node.js，还有 REA、CodeGraph、RTK，以及语言服务器和格式化工具。
+
+接着是指南：Ollama（启动、下载模型、在终端里和它对话）、Obsidian（库、文件夹、笔记、Markdown）和 GitHub（账户、`gh auth login`、`gh auth setup-git`、你的名字和邮箱），分别给出 Windows、macOS 和 Linux 的步骤。**设置 → 通用 → 设置指南…** 可以再次打开它们。没有经过安装程序的副本（便携 zip、`.deb`）会在第一次启动时显示同样的指南。安装程序还可以把 `comedy` 和 `gh` 命令加入终端，安装好的应用会在数据文件夹里保留一份普通的代码副本，所以没有源代码文件夹时终端 CLI 和 IDE 连接也能用。
+
+**卸载**（“已安装的应用”，或 **设置 → 通用 → 卸载 Comedy Harness…**）会打开卸载窗口。它会移除 Comedy Harness 放到电脑上的一切：应用文件夹、安装它用的安装文件、它下载的程序、缓存、快捷方式和“已安装的应用”条目、开机启动、`comedy://` 链接、它在 IDE 和浏览器中的连接，以及 `comedy` 命令。删除后无法找回的内容会保留，除非你取消勾选：你的聊天、设置和密钥、AI 为你做的文件、`~/.comedy` 里你自己的技能和规则，以及 Git 工作树副本中未完成的工作。安装程序安装的程序（Ollama 及其模型、Obsidian、Git）只有在你勾选时才会删除；你的 Obsidian 库和项目永远不会被动。应用自己的文件夹会在窗口关闭后片刻删除。静默卸载仍然可用：`"<dir>\uninstall.cmd" /S`。
 
 <a id="rebuilding-the-desktop-app"></a>
 
@@ -55,7 +65,7 @@ npm run package
 
 每个操作系统在 `scripts/installer/` 下都有一个可选的独立安装程序脚本，只使用操作系统自带的工具（不需要下载 NSIS、WiX、Inno Setup 或 `appimagetool`）。它们接收一个已经打包好的应用文件夹（`--app <dir>`、`--out <dir>`），自己从不运行 `electron-packager`。
 
-- **Windows：** `npm run installer` 使用 Windows 内置的 IExpress 构建 `dist/Comedy Harness Setup <version>.exe`。它按用户安装到 `%LOCALAPPDATA%\Programs\Comedy Harness`（不会弹出管理员权限提示），添加“开始”菜单快捷方式（桌面快捷方式可选）和 **应用和功能** 中的条目，并写入 `uninstall.cmd`。在已有安装上再次运行安装程序会就地更新。卸载会删除应用、快捷方式和注册表条目，但会保留你的聊天和设置（`%APPDATA%\Comedy Harness`），除非你在交互过程中输入 `YES`。静默或脚本化运行：`"Comedy Harness Setup <version>.exe" /Q`（默认文件夹）或 `/Q /C:"cmd /c .\install.cmd /S '/D=<dir>' '/NAME=<name>'"`（还支持 `/DESKTOP`、`/NODESKTOP`、`/NOSHORTCUTS`、`/NOREGISTRY`），卸载用 `"<dir>\uninstall.cmd" /S`。
+- **Windows：** `npm run installer` 使用 Windows 内置的 IExpress 构建 `dist/Comedy Harness Setup <version>.exe`。它按用户安装到 `%LOCALAPPDATA%\Programs\Comedy Harness`（不会弹出管理员权限提示），添加“开始”菜单快捷方式（桌面快捷方式可选）和 **应用和功能** 中的条目，并写入 `uninstall.cmd`。在已有安装上再次运行安装程序会就地更新。卸载会删除应用、快捷方式和注册表条目，但会保留你的聊天和设置（`%APPDATA%\Comedy Harness`），除非你在交互过程中输入 `YES`。静默或脚本化运行：`"Comedy Harness Setup <version>.exe" /Q`（默认文件夹）或 `/Q /C:"cmd /c .\install.cmd /S '/D=<dir>' '/NAME=<name>'"`（还支持 `/DESKTOP`、`/NODESKTOP`、`/NOSHORTCUTS`、`/NOREGISTRY`），卸载用 `"<dir>\uninstall.cmd" /S`。 正常打开时会显示安装窗口；它在“已安装的应用”中的条目会打开卸载窗口（见下文）。
 - **macOS：** `npm run installer:mac`（在 macOS 上运行）使用 `hdiutil` 构建 `dist/Comedy Harness-<version>-x64.dmg` 和 `dist/Comedy Harness-<version>-arm64.dmg`，其中包含 `Comedy Harness.app` 和一个指向 `/Applications` 的链接。打开 `.dmg`，把应用拖进“应用程序”文件夹即可。
 - **Linux：** `npm run installer:linux`（在 Linux 上运行）会构建一个 Debian/Ubuntu 的 `.deb`（`dpkg-deb`：安装到 `/opt/comedy-harness/`，`/usr/bin/comedy-harness` 启动器通过 `ulimit` 禁用核心转储，包含 `.desktop` 条目、hicolor 图标，以及一个把 `chrome-sandbox` 设为 `root:4755` 的 `postinst` 脚本），以及一个按用户安装的 `.tar.gz`，附带 `install.sh` / `uninstall.sh`（`~/.local/opt/comedy-harness`、`~/.local/bin`、`~/.local/share/applications`、图标——无需 root；在 Ubuntu 24.04+ 上请查看 `install.sh` 打印的 `chrome-sandbox` 说明）。不构建 AppImage，因为它需要下载 `appimagetool`。
 - **更新：** GitHub Releases 会同时发布便携的 `.zip` 压缩包（内置的自动更新程序优先使用它们）和上面这些安装程序，并附带 `SHA256SUMS`。

@@ -17,7 +17,7 @@
 
 Comedy Harness の起動方法（デスクトップアプリ、ブラウザー版、ターミナル）、自分でのビルド、インストーラーの使い方、チャットを別のデバイスに移す方法です。
 
-**このページの内容：** [起動する](#start-it) · [デスクトップアプリをビルドし直す](#rebuilding-the-desktop-app) · [インストーラーのビルドと使い方](#building-and-using-the-installers) · [別のデバイスへ移る](#moving-to-another-device) · [データの置き場所](#where-things-live)
+**このページの内容：** [起動する](#start-it) · [セットアップとアンインストーラー](#the-setup-and-the-uninstaller) · [デスクトップアプリをビルドし直す](#rebuilding-the-desktop-app) · [インストーラーのビルドと使い方](#building-and-using-the-installers) · [別のデバイスへ移る](#moving-to-another-device) · [データの置き場所](#where-things-live)
 
 <a id="start-it"></a>
 
@@ -34,6 +34,16 @@ Comedy Harness の起動方法（デスクトップアプリ、ブラウザー�
 **更新：** GitHub にお使いのコピーより新しいリリースがあり、そのチェックがすべて成功していると、集中モードの左に **更新** ボタンが表示されます（CLI のバナーには `Update Now (run 'comedy upgrade' to update version)` と表示されます）。まだリリースに入っていない `main` ブランチの変更では、何も表示されません。このボタンはソースフォルダーをそのリリースに合わせ、デスクトップアプリをビルドし直して、もう一度開きます。`update.bat` 単体では pull せずにパッケージの更新とビルドのやり直しだけを行い、`update.bat pull` は先に `main` の最新を取得します。
 
 デスクトップアプリとブラウザー版はチャットのフォルダーが別々です（下記参照）。デスクトップアプリは起動時にブラウザー版の `data/` フォルダーからチャットを取り込む（新しいほうが優先されます）ので、どちらで作ったチャットもアプリに表示されます。チャットは返答のストリーミング中にも、ウィンドウを閉じるときにも保存されるので、クラッシュや突然の終了で失われるのはせいぜい数秒分です。返答の途中で閉じられたチャットは、もう一度開いたときにそのことを伝えます（「Comedy Harness が閉じたため、この返答は止まりました。「続けて」と送ると再開します。」）。
+
+<a id="the-setup-and-the-uninstaller"></a>
+
+## セットアップとアンインストーラー
+
+Windows のセットアップ、ディスクイメージから開いた macOS アプリ、Linux の `install.sh` は、同じセットアップのウィンドウを開きます（`electron/setupmode.js`、`lib/setup/`）。言語とフォルダーを聞いたあと、チェックリストを表示します：**Ollama**、**Obsidian**、**Git**、**GitHub CLI**。どれも作者の公式リリースから取得し、実行前に GitHub が示す SHA-256 で確認します（Windows では発行元の署名も）。PC にすでにあるものはそう表示します。Comedy Harness 自身のツールも必ずデータフォルダーに入れるので、あとで足りなくなりません：十分新しい Node.js がない PC には Node.js、それに REA、CodeGraph、RTK、言語サーバーとフォーマッター。
+
+続いて、Ollama（起動、モデルのダウンロード、ターミナルでの会話）、Obsidian（保管庫、フォルダー、ノート、Markdown）、GitHub（アカウント、`gh auth login`、`gh auth setup-git`、名前とメール）のガイドがあり、Windows、macOS、Linux それぞれの手順を示します。**設定 → 一般 → セットアップガイド…** でもう一度開けます。セットアップを通さなかったコピー（ポータブルの zip、`.deb`）は、初回起動時に同じガイドを表示します。セットアップは `comedy` と `gh` のコマンドをターミナルに追加することもでき、インストールしたアプリはデータフォルダーにコードのコピーを持つので、ソースフォルダーがなくてもターミナルの CLI と IDE との接続が使えます。
+
+**アンインストール**（「インストールされているアプリ」、または **設定 → 一般 → Comedy Harness をアンインストール…**）でアンインストーラーのウィンドウが開きます。Comedy Harness が PC に置いたものをすべて削除します：アプリのフォルダー、インストールに使ったセットアップファイル、ダウンロードしたプログラム、キャッシュ、ショートカットと「インストールされているアプリ」の項目、ログイン時の起動、`comedy://` リンク、IDE とブラウザーでの接続、`comedy` コマンド。削除すると取り戻せないものは、チェックを外さない限り残します：チャット、設定とキー、AI が作ったファイル、`~/.comedy` にある自分のスキルとルール、Git ワークツリーのコピーにある未完成の作業。セットアップがインストールしたプログラム（Ollama とそのモデル、Obsidian、Git）は、チェックしたときだけ削除します。Obsidian の保管庫とプロジェクトには決して触れません。アプリ自身のフォルダーはウィンドウを閉じた少しあとに消えます。ウィンドウなしのアンインストールも引き続き使えます：`"<dir>\uninstall.cmd" /S`。
 
 <a id="rebuilding-the-desktop-app"></a>
 
@@ -55,7 +65,7 @@ npm run package
 
 各 OS には `scripts/installer/` の下に任意で使える単体のインストーラースクリプトがあり、OS に最初から入っているツールだけを使います（NSIS、WiX、Inno Setup、`appimagetool` のダウンロードは不要）。スクリプトはパッケージ化済みのアプリフォルダーを受け取り（`--app <dir>`、`--out <dir>`）、自分で `electron-packager` を実行することはありません。
 
-- **Windows：** `npm run installer` は Windows 標準の IExpress で `dist/Comedy Harness Setup <version>.exe` をビルドします。このセットアップはユーザーごとに `%LOCALAPPDATA%\Programs\Comedy Harness` へインストールし（管理者の確認は出ません）、スタートメニューのショートカット（デスクトップのショートカットは任意）と **アプリと機能** の項目を追加し、`uninstall.cmd` を書き出します。既存のインストールの上からもう一度セットアップを実行すると、その場で更新されます。アンインストールではアプリ、ショートカット、レジストリ項目が削除されますが、対話的に `YES` と入力しない限りチャットと設定（`%APPDATA%\Comedy Harness`）は残ります。サイレント実行やスクリプトからの実行には、`"Comedy Harness Setup <version>.exe" /Q`（既定のフォルダー）または `/Q /C:"cmd /c .\install.cmd /S '/D=<dir>' '/NAME=<name>'"`（`/DESKTOP`、`/NODESKTOP`、`/NOSHORTCUTS`、`/NOREGISTRY` にも対応）、そして `"<dir>\uninstall.cmd" /S` を使います。
+- **Windows：** `npm run installer` は Windows 標準の IExpress で `dist/Comedy Harness Setup <version>.exe` をビルドします。このセットアップはユーザーごとに `%LOCALAPPDATA%\Programs\Comedy Harness` へインストールし（管理者の確認は出ません）、スタートメニューのショートカット（デスクトップのショートカットは任意）と **アプリと機能** の項目を追加し、`uninstall.cmd` を書き出します。既存のインストールの上からもう一度セットアップを実行すると、その場で更新されます。アンインストールではアプリ、ショートカット、レジストリ項目が削除されますが、対話的に `YES` と入力しない限りチャットと設定（`%APPDATA%\Comedy Harness`）は残ります。サイレント実行やスクリプトからの実行には、`"Comedy Harness Setup <version>.exe" /Q`（既定のフォルダー）または `/Q /C:"cmd /c .\install.cmd /S '/D=<dir>' '/NAME=<name>'"`（`/DESKTOP`、`/NODESKTOP`、`/NOSHORTCUTS`、`/NOREGISTRY` にも対応）、そして `"<dir>\uninstall.cmd" /S` を使います。 普通に開くとセットアップのウィンドウが表示され、「インストールされているアプリ」の項目からはアンインストーラーのウィンドウが開きます（どちらも下記）。
 - **macOS：** `npm run installer:mac`（macOS 上で実行）は `hdiutil` で `dist/Comedy Harness-<version>-x64.dmg` と `dist/Comedy Harness-<version>-arm64.dmg` をビルドします。中身は `Comedy Harness.app` と `/Applications` へのリンクです。`.dmg` を開き、アプリをアプリケーションフォルダーにドラッグしてください。
 - **Linux：** `npm run installer:linux`（Linux 上で実行）は、Debian/Ubuntu 用の `.deb`（`dpkg-deb`：`/opt/comedy-harness/` へのインストール、`ulimit` でコアダンプを無効にした `/usr/bin/comedy-harness` ランチャー、`.desktop` 項目、hicolor アイコン、`chrome-sandbox` を `root:4755` に設定する `postinst` スクリプト）と、`install.sh` / `uninstall.sh` 付きのユーザー単位の `.tar.gz`（`~/.local/opt/comedy-harness`、`~/.local/bin`、`~/.local/share/applications`、アイコン — root 不要。Ubuntu 24.04 以降では `install.sh` が表示する `chrome-sandbox` の注意を参照）をビルドします。AppImage は `appimagetool` のダウンロードが必要なためビルドしません。
 - **更新：** GitHub のリリースでは、ポータブル版の `.zip` アーカイブ（組み込みの自動アップデーターはこちらを優先します）と上記のインストーラーの両方を、`SHA256SUMS` と一緒に公開しています。

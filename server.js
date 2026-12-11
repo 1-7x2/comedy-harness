@@ -74,7 +74,7 @@ import { chartPage, tablePage, slidesPage, documentPage, withRuntime, inlineWidg
 import * as gitx from './lib/git.js';
 import { hostLabel, projectRoot, projectKey, normalizeScripts, fileScripts, branchChanges, branchFileDiff, aheadOf, filesDiff } from './lib/projectpanel.js';
 import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
-import { appVersion, localVersion, checkSourceRelease, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, UPDATE_COMMAND } from './lib/selfupdate.js';
+import { readStamp, appVersion, localVersion, checkSourceRelease, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, UPDATE_COMMAND } from './lib/selfupdate.js';
 import { createNetWatch } from './lib/netcheck.js';
 import { sourceRoot } from './lib/selfupdate.js';
 import { agentSpec as ideAgentBase, detectIdes, registerIde, unregisterIde, connectAll as ideConnectAll, extensionInstallCommand, installObsidianPlugin } from './lib/ideconnect.js';
@@ -133,7 +133,10 @@ import { createMemoryStore, migrateMemoryStore, createMemoryConsolidator } from 
 import { createTelemetryStore, traceFetch, flushTraceRecorders } from './lib/telemetry.js';
 import { createRetentionManager, DEFAULT_RETENTION_DAYS } from './lib/retention.js';
 import { createObsRoutes } from './lib/obsroutes.js';
-import { setToolsHome, codeToolsStatus, ensureCodeTools, codeToolsUpdatePlan, updateCodeTools } from './lib/codetools.js';
+import { setToolsHome, codeToolsStatus, ensureCodeTools, codeToolsUpdatePlan, updateCodeTools, useReaPath } from './lib/codetools.js';
+import { offerOwnNode } from './lib/toolhome.js';
+import { createSetup, readRecord as setupRecord } from './lib/setup/index.js';
+import { ensurePlainCopy, writeCommands, plainCli } from './lib/setup/commands.js';
 import { mcpUpdateKind, downloadsToUpdate, prepareMcpUpdate, finishMcpUpdate, globalPackageOf } from './lib/mcpupdate.js';
 import { initDownloads, watchStalls, downloadsState, waitDownloads, dismissDownload, withDownload, beginDownload, watchOllamaPull } from './lib/downloads.js';
 import { pathTo, listBranches } from './public/sessiontree.js';
@@ -142,6 +145,8 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
 const DATA = process.env.COMEDY_DATA || path.join(ROOT, 'data');
 setToolsHome(DATA); // Comedy Harness's own copies of the code-intelligence programs (lib/toolhome.js)
+offerOwnNode(); // its own Node.js, npm and npx for what it starts, on a PC that has none
+useReaPath(() => settings?.reaPath || '');
 const SESSIONS = path.join(DATA, 'sessions');
 const scratchDirFor = (id) => scratchDir(DATA, id); // a chat's scratchpad (lib/workfolders.js)
 const running = createRunning(path.join(DATA, 'running')); // which models run where right now (lib/runningjobs.js)
@@ -151,6 +156,9 @@ const running = createRunning(path.join(DATA, 'running')); // which models run w
 // own Comedy Harness folder too (COMEDY_OUTPUT_DIR).
 const sharedFoldersMine = () => !process.env.COMEDY_DATA || process.env.COMEDY_DATA_DEFAULT === '1' || !!process.env.COMEDY_OUTPUT_DIR;
 const SETTINGS_FILE = path.join(DATA, 'settings.json');
+// A first start of the app's own copy that had no setup (a portable zip, the .deb, from source): the page opens the
+// setup guide once (public/setup.js). Never for a test's or a second copy's data folder.
+const FIRST_RUN = !fs.existsSync(SETTINGS_FILE) && !fs.existsSync(path.join(DATA, 'setup.json')) && (process.env.COMEDY_DATA_DEFAULT === '1' || !process.env.COMEDY_DATA) && process.env.COMEDY_SETUP_FIRST !== '0';
 let PORT = Number(process.env.COMEDY_PORT || 7777);
 const HOST = '127.0.0.1';
 // When embedded in the desktop app, a busy port means "pick another", not "exit".
@@ -814,7 +822,8 @@ async function selfUpdateState({ force = false, quick = false } = {}) {
 // IDE's chats, settings and keys are this app's.
 function ideAgentSpec() {
   const src = sourceRoot(ROOT) || (!ROOT.includes('app.asar') ? ROOT : '');
-  const cli = src ? path.join(src, 'cli.js') : '';
+  // An installed app has no source folder: its plain copy of the code (lib/setup/commands.js) does the same.
+  const cli = src ? path.join(src, 'cli.js') : plainCli(DATA);
   if (!cli || !fs.existsSync(cli)) return { error: 'Connecting IDEs needs Comedy Harness’s source folder (with cli.js) on this PC.' };
   const node = systemNode();
   if (!node) return { error: 'Connecting IDEs needs Node.js on this PC (nodejs.org).' };
@@ -3292,11 +3301,12 @@ function updatePlan(ws) {
     const how = mcpUpdateKind(x).how;
     return { name: x.name, label: mcpLabel(x), builtIn: x.builtIn || '', source: x.source, how, download: !!x.downloads && x.state === 'not-connected', looksUp: downloadsToUpdate(how) };
   });
-  // REA (rea-agents): a global npm install is updated like one; one elsewhere only starts again.
-  const reaSt = reaStatus(settings);
-  const rea = reaSt.found ? { how: reaSt.dir && globalPackageOf(path.join(reaSt.dir, 'package.json')) === 'rea-agents' ? 'npm-global' : 'local', version: reaSt.version || '' } : null;
   // Code intelligence (lib/codetools.js): Comedy Harness's own copies, the user's CodeGraph and a winget RTK. Each is a download.
   const codeTools = codeToolsUpdatePlan(DATA);
+  // REA (rea-agents): a global npm install is updated like one; one elsewhere only starts again. (Comedy Harness's own
+  // copy is one of the code tools.)
+  const reaSt = reaStatus(settings);
+  const rea = reaSt.found && !codeTools.some((t) => t.id === 'rea') ? { how: reaSt.dir && globalPackageOf(path.join(reaSt.dir, 'package.json')) === 'rea-agents' ? 'npm-global' : 'local', version: reaSt.version || '' } : null;
   return {
     plugins, mcp, rea: !!rea, reaHow: rea?.how || '', codeTools,
     downloads: [...plugins.filter((p) => p.download).map((p) => p.name), ...mcp.filter((x) => x.download && !x.looksUp).map((x) => x.label)],
@@ -3356,6 +3366,7 @@ async function updateAll(ws, { downloads = false } = {}) {
     const codeTools = !plan.codeTools.length ? [] : downloads ? await updateCodeTools(DATA).catch((e) => plan.codeTools.map((t) => ({ name: t.name, ok: false, error: e.message })))
       : plan.codeTools.map((t) => ({ id: t.id, name: t.name, ok: false, skipped: true, error: 'needs a download' }));
     let rea = null;
+    if (codeTools.some((t) => t.id === 'rea' && t.ok && !t.upToDate)) await reaToolList(true).catch(() => null); // its new tools
     if (plan.rea) {
       stopRea();
       const prep = plan.reaHow === 'npm-global' && downloads ? await withDownload({ name: 'REA', kind: 'mcp', from: 'npm', step: 'update' }, async (d) => {
@@ -5299,7 +5310,14 @@ async function proxy(req, res, target, init, telMeta = null, durable = null) {
 // ---------------------------------------------------------------- routes
 const soundRoutes = hearingRoutes(DATA); // also keeps attached videos, for the hidden video tools
 const videoRoutes = videoToolRoutes(); // the hidden video tools' frame compare (lib/videotools.js)
+// The setup guide and the uninstaller's start (lib/setup/index.js), inside the app.
+let handleSetup = null;
 async function handleApi(req, res, url) {
+  if (url.pathname.startsWith('/api/setup/')) {
+    if (url.pathname === '/api/setup/first' && req.method === 'GET') return send(res, 200, { show: FIRST_RUN && !setupRecord(DATA).seen, desktop: !!process.env.COMEDY_EMBEDDED, packaged: /\.asar([\\/]|$)/i.test(ROOT) });
+    handleSetup ||= createSetup({ dataDir: DATA, mode: 'app', root: ROOT, version: APP_VERSION, uninstallWindow: async () => (global.electronStartUninstall ? global.electronStartUninstall() : { error: 'The uninstaller runs from the desktop app.' }) });
+    if (await handleSetup(req, res, url) !== false) return;
+  }
   const p = url.pathname;
   const m = req.method;
 
@@ -6998,7 +7016,7 @@ async function handleApi(req, res, url) {
     // From source the CLI sits next to server.js. The packaged app keeps its code in app.asar, which plain Node
     // can't read, so it uses the project folder's copy (the folder that holds dist\ and data\).
     const legacy = process.env.COMEDY_LEGACY_DATA;
-    const cliFile = [path.join(ROOT, 'cli.js'), legacy && path.join(path.dirname(legacy), 'cli.js')]
+    const cliFile = [path.join(ROOT, 'cli.js'), legacy && path.join(path.dirname(legacy), 'cli.js'), plainCli(DATA)]
       .find((f) => f && !/\.asar([\\/]|$)/i.test(f) && fs.existsSync(f));
     if (!cliFile) return send(res, 400, { error: 'cli.js was not found next to the app. Run "Comedy Harness.cmd cli" from the project folder instead.' });
     if (process.platform !== 'win32') return send(res, 400, { error: `Open a terminal and run: node "${cliFile}"` });
@@ -8042,5 +8060,10 @@ export async function startOllama(opts = {}) {
     }
   }
   return { started: true, how, ready: false };
+}
+// An installed app keeps a plain copy of its code for the terminal CLI and the IDE connections, made again after an
+// update, and the comedy command next to it (lib/setup/commands.js).
+if (/\.asar([\\/]|$)/i.test(ROOT) && process.env.COMEDY_DATA_DEFAULT === '1') {
+  setTimeout(() => ensurePlainCopy({ root: ROOT, dataDir: DATA, stamp: readStamp(ROOT) || {} }).then(() => writeCommands(DATA)).catch((e) => logLine('errors.log', `plain copy: ${e.message}`)), 8000).unref?.();
 }
 ensureOllama().then((r) => { if (r.started) console.log(`     Ollama was not running: started it (${r.how}${r.secs ? `, ready in ${r.secs}s` : ''}).`); }).catch(() => {});

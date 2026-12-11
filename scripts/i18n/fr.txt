@@ -3414,3 +3414,174 @@
 3484	Pour recevoir une notification sur le téléphone quand l’IA a besoin de votre accord, ouvrez-y {0} et suivez les deux étapes (Android, avec l’appli gratuite ntfy). Sans elle, les demandes ne s’affichent que tant que cette page est ouverte.
 3485	Il ne sert qu’une fois et expire dans {0}.
 3486	Le code a expiré.
+3487	Emplacement
+3488	Quoi ajouter
+3489	Comment s’en servir
+3490	Ce qui se passe
+3491	Suppression
+3492	Bienvenue dans Comedy Harness
+3493	Un raccourci sur le bureau
+3494	Le menu Démarrer en reçoit toujours un.
+3495	Où installer Comedy Harness ?
+3496	Il s’installe pour vous seul, sans droits d’administrateur.
+3497	Un dossier qui contient déjà d’autres fichiers reçoit un dossier Comedy Harness à l’intérieur : rien de ce qui est à vous n’est remplacé.
+3498	Les commandes comedy et gh dans le terminal
+3499	Pour pouvoir taper comedy (la version terminal de Comedy Harness) et gh dans tout nouveau terminal. Les guides s’en servent.
+3500	Fait tourner des modèles d’IA sur ce PC, gratuitement et en privé. Comedy Harness s’en sert pour chaque modèle local.
+3501	Des notes en simples fichiers Markdown dans un dossier à vous. Chaque IA de Comedy Harness peut y écrire des notes.
+3502	Garde l’historique de vos projets. Comedy Harness s’en sert pour annuler, pour les worktrees et pour l’onglet Git.
+3503	GitHub dans le terminal : connectez-vous une fois, et Comedy Harness peut travailler avec vos pull requests, issues et vérifications.
+3504	Ce sur quoi tournent REA, les serveurs de langage et beaucoup de serveurs MCP, quand ce PC n’en a pas d’assez récent.
+3505	Reverse Engineer Anything : les outils qui décortiquent applications, fichiers et pages.
+3506	Une carte du code d’un projet, pour que l’IA trouve le bon endroit du premier coup.
+3507	Raccourcit les longues sorties de commandes avant que l’IA les lise, ce qui économise des tokens.
+3508	Serveurs de langage et formateurs
+3509	Erreurs, définitions et renommages pour TypeScript, Python, Rust, Go, C et d’autres, et un formatage propre.
+3510	Déjà sur ce PC
+3511	À télécharger vous-même
+3512	Demande votre mot de passe
+3513	Que voulez-vous d’autre ?
+3514	Cochez ce que ce PC doit recevoir. Chaque élément vient du téléchargement officiel de son éditeur et est vérifié avant d’être installé.
+3515	Toujours inclus
+3516	Les copies propres à Comedy Harness, dans son dossier de données, pour que rien ne manque plus tard. Les programmes que vous avez déjà sont utilisés tels quels.
+3517	Ses outils intégrés
+3518	La commande comedy et la copie du code pour le terminal
+3519	Raccourcis, liens et connexions
+3520	Les programmes cochés
+3521	Le dossier de l’application, une fois cette fenêtre fermée
+3522	N’a pas marché
+3523	L’obtenir sur {0}
+3524	Mise en place
+3525	Presque tout est en place
+3526	Tout est prêt
+3527	Cela prend quelques minutes, plus pour les gros téléchargements comme Ollama. Vous pouvez lire les guides en attendant.
+3528	Ce qui n’a pas marché dit pourquoi, avec un lien pour l’obtenir vous-même.
+3529	Tout est installé.
+3530	Lire les guides
+3531	Sur ce PC
+3532	Ollama est lancé
+3533	Ollama n’est pas encore lancé
+3534	Les commandes n’ont pas été ajoutées au terminal : tapez gh avec son chemin complet : {0}
+3535	Comment utiliser {0}
+3536	Suivant : {0}
+3537	Quelques téléchargements sont encore en cours. Si vous ouvrez Comedy Harness maintenant, il les termine lui-même.
+3538	Ouvrez-le quand vous voulez depuis le menu Démarrer, le bureau ou vos applications.
+3539	Vous pouvez rouvrir ces guides depuis Paramètres → Général → Guide de configuration.
+3540	Comedy Harness est prêt
+3541	Comedy Harness lui-même
+3542	Le dossier de l’application.
+3543	Les programmes et listes qu’il a téléchargés
+3544	Node.js, REA, CodeGraph, les serveurs de langage, etc., dans son dossier de données. Ils reviennent d’eux-mêmes si vous le réinstallez.
+3545	Caches et journaux
+3546	Ce que l’application garde pour démarrer plus vite, et ses journaux.
+3547	Le fichier d’installation
+3548	Le fichier avec lequel vous l’avez installé.
+3549	Vos conversations
+3550	Chaque conversation, avec ses brouillons, ses points de contrôle et sa mémoire.
+3551	Vos paramètres et clés
+3552	Les clés API de vos fournisseurs, les modèles, les autorisations et tout ce que vous avez réglé.
+3553	Les fichiers que l’IA a créés pour vous
+3554	Images, documents, projets, et les copies de vos fichiers d’avant les modifications de l’IA.
+3555	Vos propres compétences, règles et extensions
+3556	Ce que vous avez écrit pour Comedy Harness dans votre dossier personnel.
+3557	Travail inachevé dans des copies worktree de Git
+3558	Des copies de vos projets où un assistant a travaillé, avec des changements qui ne sont peut-être pas encore dans votre projet.
+3559	Ollama et ses modèles
+3560	Les modèles téléchargés sont supprimés aussi.
+3561	Vos coffres et vos notes restent.
+3562	Vos projets et leur historique restent.
+3563	Recherche de ce que Comedy Harness a laissé sur ce PC…
+3564	Comedy Harness est encore ouvert ({0} fenêtres ou assistants). Fermez-le d’abord, ou laissez le désinstalleur le faire.
+3565	Le fermer
+3566	Cette copie tourne depuis un dossier source avec Git : ce dossier reste.
+3567	Les comptes du bac à sable Windows
+3568	Les deux utilisateurs Windows et la règle de pare-feu créés par le bac à sable. Windows demande les droits d’administrateur.
+3569	Tout supprimer aussi
+3570	Tout garder
+3571	Programmes installés par la configuration
+3572	Ceci supprime définitivement : {0}. Appuyez à nouveau sur Désinstaller pour continuer.
+3573	Désinstaller Comedy Harness
+3574	Tout ce que Comedy Harness a mis sur ce PC est supprimé. Ce qui ne peut pas être récupéré une fois supprimé est gardé, sauf si vous le décochez.
+3575	Supprimé
+3576	Ses raccourcis et son entrée dans Applications installées, le démarrage à l’ouverture de session, les liens comedy://, ses connexions dans vos IDE et navigateurs, et la commande comedy.
+3577	Désinstaller
+3578	Suppression de Comedy Harness
+3579	Cela prend un instant.
+3580	Ce que vous avez gardé est toujours là, prêt si vous le réinstallez :
+3581	Il n’en reste rien. Son propre dossier disparaît dès que cette fenêtre se ferme.
+3582	Ce qui a été fait
+3583	Comedy Harness est désinstallé
+3584	La configuration n’a pas pu démarrer
+3585	Ollama fait tourner des modèles d’IA sur ce PC, gratuitement et sans envoyer vos conversations où que ce soit. Comedy Harness s’en sert pour chaque modèle local.
+3586	Lancer Ollama
+3587	Ollama se lance tout seul après son installation et attend dans la zone de notification, en bas à droite près de l’horloge. S’il n’y est pas, ouvrez le menu Démarrer, tapez Ollama et appuyez sur Entrée.
+3588	Comedy Harness lance aussi Ollama lui-même quand il ne tourne pas : la plupart du temps, il n’y a rien à faire.
+3589	Ouvrez Ollama depuis Applications. Un petit lama apparaît dans la barre des menus en haut de l’écran. La première fois, Ollama propose d’installer son outil en ligne de commande : acceptez, pour que les commandes ci-dessous marchent dans Terminal.
+3590	L’installation a fait d’Ollama un service qui démarre avec le PC. Pour voir s’il tourne, ou pour le lancer à la main quand ce n’est pas le cas :
+3591	Ouvrir un terminal
+3592	Appuyez sur la touche Windows, tapez Terminal et appuyez sur Entrée. (Windows 10 : tapez PowerShell à la place.)
+3593	Appuyez sur ⌘ Espace, tapez Terminal et appuyez sur Retour.
+3594	Appuyez sur Ctrl+Alt+T, ou cherchez Terminal parmi vos applications.
+3595	Vérifier qu’Ollama répond
+3596	Tapez ceci et appuyez sur Entrée. La version s’affiche quand Ollama est prêt.
+3597	Télécharger un modèle
+3598	Un modèle, c’est l’IA elle-même. gemma4:e4b est un bon premier choix : il utilise bien les outils en mode Agent et demande environ 6 Go. Les plus petits conviennent à un PC avec moins de mémoire.
+3599	Téléchargez-en un ici, ou tapez la commande dans le terminal :
+3600	Lui parler dans le terminal
+3601	Tapez un message et appuyez sur Entrée. /bye termine la conversation.
+3602	Voir et supprimer des modèles
+3603	les modèles sur ce PC
+3604	ceux chargés en ce moment
+3605	supprimer celui dont vous n’avez plus besoin
+3606	L’utiliser dans Comedy Harness
+3607	Choisissez le modèle dans le menu des modèles à côté de la zone de message. Les modèles téléchargés dans Comedy Harness lui-même y apparaissent aussi.
+3608	Obsidian garde vos notes en simples fichiers Markdown dans un dossier de votre PC, appelé coffre (vault). Une fois connecté, chaque IA de Comedy Harness peut y écrire des notes pour vous.
+3609	La première fois, il affiche un écran d’accueil avec quelques façons de commencer.
+3610	Créer un coffre
+3611	À côté de « Create new vault », appuyez sur « Create ». Donnez un nom au coffre, choisissez où va son dossier (Documents est un bon endroit), puis appuyez de nouveau sur « Create ».
+3612	Créer un dossier
+3613	Dans la liste des fichiers à gauche, appuyez sur le bouton Nouveau dossier en haut (ou faites un clic droit sur la liste et choisissez Nouveau dossier), puis tapez son nom et appuyez sur Entrée.
+3614	Appuyez sur le bouton Nouvelle note juste à côté, ou sur {0}. Tapez un nom en haut, puis écrivez dessous. Obsidian enregistre au fur et à mesure.
+3615	Écrire en Markdown
+3616	Quelques signes suffisent pour commencer :
+3617	un titre
+3618	une liste
+3619	une case à cocher
+3620	gras et italique
+3621	un lien vers une note (elle est créée quand vous l’ouvrez)
+3622	un tag, pour retrouver les notes qui vont ensemble
+3623	Se repérer
+3624	ouvrir une note par son nom
+3625	chercher dans toutes les notes
+3626	toutes les commandes d’Obsidian
+3627	ouvrir un lien dans un nouvel onglet
+3628	Le connecter à Comedy Harness
+3629	Dans Comedy Harness, ouvrez Paramètres → Obsidian et choisissez le dossier du coffre (Comedy Harness liste les coffres qu’Obsidian connaît). Ensuite, demandez à n’importe quelle IA de « faire une note sur… » et elle arrive dans votre coffre. Un dossier nommé DO NOT READ n’est jamais ouvert.
+3630	Avec Git et GitHub CLI, Comedy Harness et vous pouvez garder l’historique d’un projet, le partager sur GitHub et travailler avec les pull requests, issues et vérifications.
+3631	Créer un compte GitHub
+3632	C’est gratuit. Passez cette étape si vous en avez un.
+3633	Ouvrir github.com/signup
+3634	Appuyez sur la touche Windows, tapez Terminal et appuyez sur Entrée. Un terminal déjà ouvert avant la configuration ne connaît pas encore les nouvelles commandes : ouvrez-en un nouveau.
+3635	Se connecter à GitHub
+3636	Tapez ceci et appuyez sur Entrée, puis répondez à ses questions avec les flèches et Entrée :
+3637	Il affiche un code à usage unique. Appuyez sur Entrée, puis collez le code sur la page GitHub qui s’ouvre. Appuyez ensuite sur Authorize.
+3638	Laisser Git utiliser la connexion
+3639	Dire à Git qui vous êtes
+3640	Git inscrit ce nom et cet e-mail dans chaque modification enregistrée. Utilisez l’e-mail de votre compte GitHub, ou l’adresse privée que GitHub vous donne dans ses paramètres d’e-mail.
+3641	Vérifier
+3642	Il affiche votre compte quand vous êtes connecté.
+3643	Quelques essais
+3644	un nouveau dépôt privé, copié sur ce PC
+3645	une copie d’un dépôt existant
+3646	une pull request depuis la branche actuelle
+3647	les issues ouvertes
+3648	L’onglet Git, les pull requests et PR Watch utilisent cette connexion : il n’y a rien d’autre à configurer.
+3649	Guide de configuration
+3650	Désinstaller Comedy Harness…
+3651	Désinstaller Comedy Harness ?
+3652	Comedy Harness se ferme et le désinstalleur s’ouvre. Il montre ce qu’il supprime et ce que vous gardez avant de faire quoi que ce soit.
+3653	Ouvrir le désinstalleur
+3654	CodeGraph, RTK et REA
+3655	Téléchargé seulement quand un élément ci-dessus en a besoin et que ce PC n’en a pas.
+3656	REA donne à chaque IA ses outils de rétro-ingénierie. Comedy Harness l’installe tout seul en arrière-plan ; s’il manque encore, ouvrez Paramètres → Général → Intelligence du code et appuyez sur Installer les manquants.
+3657	Créer une note

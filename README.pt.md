@@ -37,6 +37,8 @@ Baixe o instalador mais recente em [Releases](https://github.com/1-7x2/comedy-ha
 
 Os instaladores ainda não têm assinatura de código, então o Windows ou o macOS podem mostrar um aviso na primeira vez que você abrir um deles. O `SHA256SUMS` de cada release lista o checksum de todos os arquivos.
 
+A instalação também oferece Ollama, Obsidian, Git e GitHub CLI, deixa REA, CodeGraph e RTK prontos e mostra como usá-los. Mais em [A instalação e o desinstalador](docs/pt/install.md#the-setup-and-the-uninstaller).
+
 Ou rode a partir do código-fonte com o [Node.js](https://nodejs.org) 20 ou mais recente:
 
 ```bash
