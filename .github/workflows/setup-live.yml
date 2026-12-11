@@ -46,5 +46,5 @@ jobs:
       - name: Install the checklist's programs (as root, like pkexec)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get remove -y git >/dev/null 2>&1 || true
+          sudo apt-get remove -y git git-man >/dev/null 2>&1 || true
           sudo -E env "PATH=$PATH" node scripts/setup-live.mjs ${{ matrix.apps }}
