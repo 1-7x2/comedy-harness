@@ -17,7 +17,7 @@
 
 Apa yang boleh dilakukan AI tanpa bertanya, batas keras server, Sandbox, aturanmu sendiri, memercayai folder proyek, dan keamanan aplikasi desktop itu sendiri.
 
-**Di halaman ini:** [Izin: batas keras, Sandbox, dan aturanmu sendiri](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Memercayai folder proyek](#trusting-a-project-folder) · [Keamanan aplikasi desktop](#desktop-app)
+**Di halaman ini:** [Izin: batas keras, Sandbox, dan aturanmu sendiri](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Memercayai folder proyek](#trusting-a-project-folder) · [Setujui dari ponselmu](#approve-from-your-phone) · [Keamanan aplikasi desktop](#desktop-app)
 
 <a id="permissions-hard-limits-the-sandbox-and-your-own-rules"></a>
 
@@ -45,6 +45,18 @@ Penyiapan milik sebuah folder (server `.mcp.json`, `.comedy/hooks.json`, ekstens
 - **Server:** `GET /api/trust?workspace=<folder>` memberi tahu apakah folder itu `needsPrompt`, dan `POST /api/trust` (`workspace`, `state` atau `action: "revoke"`) mengaturnya.
 - **Aplikasi:** pesan pertama di folder seperti itu akan bertanya: **Percayai selamanya**, **Percayai untuk sesi ini**, atau **Dibatasi (hanya-baca)**. Pengaturan → Izin → **Folder tepercaya…** mendaftarkannya dengan **Cabut kepercayaan**.
 - **Kunci tersimpan.** `GET /api/keyring/status` memberi tahu apakah kunci bisa dienkripsi di sistem ini; jika tidak, ada `warning` (misalnya dengan `COMEDY_PLAIN_KEYS=1` kunci tetap berupa teks biasa di `settings.json`), yang ditampilkan Pengaturan → Model & kunci.
+
+<a id="approve-from-your-phone"></a>
+
+## Setujui dari ponselmu
+
+Mati secara bawaan (Pengaturan → Izin → **Setujui dari ponselmu**); menyalakannya membuka sebuah port di jaringan rumahmu (`lib/phone.js`, `lib/phonealerts.js`). Tanpa akun, dan tidak ada yang lewat internet.
+
+- **Pasangkan sekali:** pindai kode QR, atau buka alamatnya di ponsel dan ketik kode 6 digit. Halaman itu menampilkan permintaan AI dengan **Izinkan** dan **Tolak** selama terbuka, beserta obrolan asalnya. Pertanyaan AI kepadamu tetap di aplikasi.
+- **Notifikasi (Android):** browser tidak bisa menampilkan notifikasi dari jaringan rumah, jadi aplikasi gratis dan sumber terbuka [ntfy](https://ntfy.sh) yang melakukannya, tanpa akun. Halaman di ponsel memuat dua langkahnya: pasang aplikasinya, lalu tekan **Hubungkan ntfy**. Sejak itu setiap permintaan menjadi notifikasi dengan **Izinkan** dan **Tolak**, dikirim langsung dari PC ini ke ponsel, dan hilang begitu dijawab di mana pun.
+- **Jika tidak ada yang masuk:** Pengaturan menunjukkan untuk setiap ponsel apakah notifikasinya aktif, dan halaman di ponsel bisa mengirim uji coba. Biarkan ntfy berjalan di latar belakang (beberapa ponsel menidurkan aplikasi), dan tekan **Hubungkan ntfy** lagi jika PC ini mendapat alamat baru.
+- **Di iPhone dan iPad** ntfy tidak bisa menerima notifikasi langsung dari PC, jadi permintaan hanya terlihat selama halaman itu terbuka.
+- **Hanya di Wi-Fi yang sama**, kecuali kamu memakai aplikasi jaringan pribadi seperti Tailscale. Koneksinya HTTP biasa: pakai di rumah, bukan di Wi-Fi umum.
 
 <a id="desktop-app"></a>
 

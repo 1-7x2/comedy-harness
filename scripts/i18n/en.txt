@@ -3409,3 +3409,19 @@
 3466	No update is ready: a newer release on GitHub needs every check green first.
 3467	Check GitHub for a newer release of Comedy Harness. The Update button shows only when every check on that release passed.
 3468	Web search, finding pictures on the web, reading pages, the Browser tab on websites, and looking facts up before answering.
+3469	Comedy Harness needs your OK
+3470	Notifications work
+3471	The AI’s requests come like this, with Allow and Deny.
+3472	Get a notification when the AI needs your OK
+3473	A browser can’t show notifications from your home network, so a free app does it: ntfy (open source, no account). They come straight from your PC, with Allow and Deny on them.
+3474	1. Install ntfy, open it once and let it send notifications.
+3475	2. Come back to this page and connect it to your PC.
+3476	Connect ntfy
+3477	Notifications are on: ntfy is connected to your PC.
+3478	Send a test notification
+3479	Sent. Look at your phone’s notifications.
+3480	ntfy isn’t connected right now, so no notifications come. Open the ntfy app, or connect it again if your PC’s address has changed.
+3481	On iPhone and iPad, ntfy can’t get notifications straight from your PC. Keep this page open to see the requests.
+3482	Notifications on
+3483	No notifications
+3484	To get a notification on the phone when the AI needs your OK, open {0} on it and follow the two steps there (Android, with the free ntfy app). Without it, requests only show while that page is open.

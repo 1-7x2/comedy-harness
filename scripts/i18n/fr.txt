@@ -3396,3 +3396,19 @@
 3466	Aucune mise à jour n’est prête : toutes les vérifications d’une nouvelle version sur GitHub doivent d’abord être au vert.
 3467	Chercher sur GitHub une version plus récente de Comedy Harness. Le bouton Mettre à jour n’apparaît que lorsque toutes les vérifications de cette version ont réussi.
 3468	Recherche web, recherche d’images sur le Web, lecture de pages, onglet Navigateur sur les sites web et vérification des faits avant de répondre.
+3469	Comedy Harness a besoin de votre accord
+3470	Les notifications fonctionnent
+3471	Les demandes de l’IA arrivent comme ceci, avec Autoriser et Refuser.
+3472	Recevoir une notification quand l’IA a besoin de votre accord
+3473	Un navigateur ne peut pas afficher de notifications depuis votre réseau domestique ; une appli gratuite s’en charge : ntfy (open source, sans compte). Elles viennent directement de votre PC, avec Autoriser et Refuser.
+3474	1. Installez ntfy, ouvrez-la une fois et laissez-la envoyer des notifications.
+3475	2. Revenez sur cette page et connectez-la à votre PC.
+3476	Connecter ntfy
+3477	Les notifications sont activées : ntfy est connectée à votre PC.
+3478	Envoyer une notification de test
+3479	Envoyée. Regardez les notifications de votre téléphone.
+3480	ntfy n’est pas connectée pour le moment : aucune notification n’arrive. Ouvrez l’appli ntfy, ou reconnectez-la si l’adresse de votre PC a changé.
+3481	Sur iPhone et iPad, ntfy ne peut pas recevoir de notifications directement depuis votre PC. Gardez cette page ouverte pour voir les demandes.
+3482	Notifications activées
+3483	Pas de notifications
+3484	Pour recevoir une notification sur le téléphone quand l’IA a besoin de votre accord, ouvrez-y {0} et suivez les deux étapes (Android, avec l’appli gratuite ntfy). Sans elle, les demandes ne s’affichent que tant que cette page est ouverte.

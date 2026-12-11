@@ -17,7 +17,7 @@
 
 Lo que la IA puede hacer sin preguntar, los límites estrictos del servidor, el Sandbox, tus propias reglas, confiar en una carpeta de proyecto y la seguridad propia de la app de escritorio.
 
-**En esta página:** [Permisos: límites estrictos, el Sandbox y tus propias reglas](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Confiar en una carpeta de proyecto](#trusting-a-project-folder) · [Seguridad de la app de escritorio](#desktop-app)
+**En esta página:** [Permisos: límites estrictos, el Sandbox y tus propias reglas](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Confiar en una carpeta de proyecto](#trusting-a-project-folder) · [Aprobar desde tu teléfono](#approve-from-your-phone) · [Seguridad de la app de escritorio](#desktop-app)
 
 <a id="permissions-hard-limits-the-sandbox-and-your-own-rules"></a>
 
@@ -45,6 +45,18 @@ La configuración propia de una carpeta (servidores de `.mcp.json`, `.comedy/hoo
 - **Servidor:** `GET /api/trust?workspace=<folder>` dice si la carpeta tiene `needsPrompt`, y `POST /api/trust` (`workspace`, `state` o `action: "revoke"`) lo establece.
 - **App:** el primer mensaje en una carpeta así pregunta: **Confiar de forma permanente**, **Confiar durante esta sesión** o **Restringida (solo lectura)**. Configuración → Permisos → **Carpetas de confianza…** las enumera con **Revocar la confianza**.
 - **Claves guardadas.** `GET /api/keyring/status` dice si las claves se pueden sellar en este sistema; si no, trae un `warning` (por ejemplo, con `COMEDY_PLAIN_KEYS=1` las claves quedan en texto plano en `settings.json`), que Configuración → Modelos y claves muestra.
+
+<a id="approve-from-your-phone"></a>
+
+## Aprobar desde tu teléfono
+
+Desactivado por defecto (Configuración → Permisos → **Aprobar desde tu teléfono**); al activarlo se abre un puerto en tu red doméstica (`lib/phone.js`, `lib/phonealerts.js`). Sin cuenta, y nada pasa por internet.
+
+- **Empareja una vez:** escanea el código QR, o abre la dirección en el teléfono y escribe el código de 6 dígitos. Mientras está abierta, la página muestra las peticiones de la IA con **Permitir** y **Denegar**, y el chat del que vienen. Las preguntas que te hace la IA se quedan en la app.
+- **Notificaciones (Android):** un navegador no puede mostrar notificaciones desde una red doméstica, así que lo hace la app gratuita y de código abierto [ntfy](https://ntfy.sh), sin cuenta. La página del teléfono tiene los dos pasos: instálala y pulsa **Conectar ntfy**. Desde entonces, cada petición es una notificación con **Permitir** y **Denegar**, enviada directamente de este PC al teléfono, y desaparece en cuanto se responde en cualquier sitio.
+- **Si no llega ninguna:** Configuración muestra para cada teléfono si las notificaciones están activadas, y la página del teléfono puede enviar una de prueba. Deja que ntfy funcione en segundo plano (algunos teléfonos duermen las apps) y pulsa **Conectar ntfy** otra vez si este PC tiene una dirección nueva.
+- **En iPhone y iPad**, ntfy no puede recibir notificaciones directamente de un PC, así que las peticiones solo se ven mientras la página está abierta.
+- **Solo en la misma Wi-Fi**, salvo que uses una app de red privada como Tailscale. La conexión es HTTP sin cifrar: úsala en casa, no en una Wi-Fi pública.
 
 <a id="desktop-app"></a>
 
