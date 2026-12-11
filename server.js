@@ -51,7 +51,8 @@ import { toPowerShell, commandAdvice, suggestPaths, pcTools, onPath } from './li
 import { unifiedDiff } from './lib/diff.js';
 import { findBrowser, screenshotUrl } from './lib/shot.js';
 import { createCdpBrowser } from './lib/cdpbrowser.js';
-import { browserSearch, formatWebResults, formatImageResults } from './lib/browsersearch.js';
+import { browserSearch, formatWebResults, formatImageResults, IMAGE_ENGINES, strictImages } from './lib/browsersearch.js';
+import { createWebImages, formatFoundImages, aboutIt, searchOpenverse, searchCommons, searchBraveImages, searchSearxngImages } from './lib/webimages.js';
 import { ollamaLimits as readOllamaLimits, windowWhy } from './lib/ollamactx.js';
 import { LAYOUT_GUIDE } from './lib/office/pptx.js';
 import { DOC_GUIDE } from './lib/office/docx.js';
@@ -61,7 +62,7 @@ import { detectLocalEngines, configuredLocalTargets, normalizeEngineUrl, isLocal
 import { createCatalogStore } from './lib/modelcatalog.js';
 import { createProviderOAuth, normalizeOAuthConfig } from './lib/provideroauth.js';
 import { keepRelevant, recallChats, recallTerms, relevance } from './public/textrules.js';
-import { searchSearXNG, searchExa, searchKagi, searchPerplexity } from './lib/searchproviders.js';
+import { searchSearXNG, searchExa, searchKagi, searchPerplexity, searxngSearchUrl } from './lib/searchproviders.js';
 import { createChatIndex, createFileIndex } from './lib/indexes.js';
 import { lspTool, lspStatus, ensureServers, stopLsp, systemNode, postEditDiagnostics, warmLsp } from './lib/lsp.js';
 import { formatAndRefresh, detectFormatters, isAutoFormatEnabled } from './lib/formatter.js';
@@ -73,7 +74,7 @@ import { chartPage, tablePage, slidesPage, documentPage, withRuntime, inlineWidg
 import * as gitx from './lib/git.js';
 import { hostLabel, projectRoot, projectKey, normalizeScripts, fileScripts, branchChanges, branchFileDiff, aheadOf, filesDiff } from './lib/projectpanel.js';
 import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
-import { localVersion, checkForUpdate, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, UPDATE_COMMAND } from './lib/selfupdate.js';
+import { localVersion, checkSourceRelease, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, UPDATE_COMMAND } from './lib/selfupdate.js';
 import { createNetWatch } from './lib/netcheck.js';
 import { sourceRoot } from './lib/selfupdate.js';
 import { agentSpec as ideAgentBase, detectIdes, registerIde, unregisterIde, connectAll as ideConnectAll, extensionInstallCommand, installObsidianPlugin } from './lib/ideconnect.js';
@@ -275,7 +276,7 @@ const DEFAULT_SETTINGS = {
   commandSecrets: 'pass',        // secrets in commands' environment outside the Sandbox preset: 'pass' | 'mask' | 'remove'
   codePrivacy: false,            // code mode: personal data in what run_code shows the AI becomes [EMAIL_1]-style tokens (lib/codemode.js)
   ideAutoConnect: true,          // keep Comedy Harness registered as an ACP agent in the IDEs on this PC (lib/ideconnect.js), checked when the desktop app starts
-  updateCheck: true,             // look for a newer, fully green Comedy Harness on GitHub's main branch (lib/selfupdate.js)
+  updateCheck: true,             // look for a newer, fully green Comedy Harness release on GitHub (lib/selfupdate.js)
   protectedFiles: [],            // more file patterns (besides lib/sandbox.js PROTECTED_DEFAULT) kept from the Sandbox preset
   desktop: {},                   // the desktop app: { tray, closeToTray, hotkey, openAtLogin, links, updateFeed } (electron/desktop.js)
   autoMemory: false,             // let the model decide what to remember after each message
@@ -764,8 +765,9 @@ const github = createGitHub(
 const forge = createForgeManager({ github, getSettings: () => settings });
 
 // ---- Update check (lib/selfupdate.js): the Update button left of Focus mode, and "Update Now" in the CLI's status
-// line, only when GitHub's main branch is ahead of this copy and every check on its newest commit is green. The
-// internet check (lib/netcheck.js) also drives the offline notice (public/offline.js).
+// line, only when GitHub has a newer release than this copy and every check on that release is green (changes on the
+// main branch that aren't released yet show nothing). The internet check (lib/netcheck.js) also drives the offline
+// notice (public/offline.js).
 const netWatch = createNetWatch();
 const selfUpdate = { last: null, inflight: null };
 const SELF_UPDATE_FILE = path.join(DATA, 'self-update.json');
@@ -779,7 +781,8 @@ async function selfUpdateState({ force = false, quick = false } = {}) {
   if (settings.updateCheck === false) return { state: 'off', command: UPDATE_COMMAND };
   const local = await localVersion({ root: ROOT, packaged: ROOT.includes('app.asar') });
   const last = selfUpdateCached();
-  const same = last?.local?.commit && last.local.commit === local?.commit && (last.local.sourceCommit || '') === (local?.sourceCommit || '');
+  // (follows: an answer saved before 2026-12-11 was about the main branch, so it is asked again)
+  const same = last?.follows === 'releases' && last?.local?.commit && last.local.commit === local?.commit && (last.local.sourceCommit || '') === (local?.sourceCommit || '');
   // A cached answer is about the same commits, but the folder's uncommitted changes can differ since: judge those now.
   const fresh = (r) => {
     if (r.mode === 'release' && r.state === 'available' && r.plan) return r;
@@ -795,10 +798,10 @@ async function selfUpdateState({ force = false, quick = false } = {}) {
       const r = net.online
         ? (useRelease
           ? await checkReleaseUpdate({ local, request: (p) => github.api(p, { timeout: 15000 }), currentVersion: APP_VERSION })
-          : await checkForUpdate({ local, request: (p) => github.api(p, { timeout: 15000 }) }))
+          : await checkSourceRelease({ local, request: (p) => github.api(p, { timeout: 15000 }) }))
         : { state: 'unknown', mode: useRelease ? 'release' : 'source', reason: 'offline', local, checkedAt: Date.now() };
       const blocker = r.mode === 'release' && r.state === 'available' && r.plan ? '' : updateBlocker(local, r.incoming);
-      Object.assign(r, { command: UPDATE_COMMAND, blocker, blockerText: blockerText(blocker, local, r.incoming), blockerFiles: blocker === 'dirty' ? dirtyConflicts(local, r.incoming) : [], ...(r.mode === 'release' && r.plan ? { canReleaseUpdate: true } : {}) });
+      Object.assign(r, { follows: 'releases', command: UPDATE_COMMAND, blocker, blockerText: blockerText(blocker, local, r.incoming), blockerFiles: blocker === 'dirty' ? dirtyConflicts(local, r.incoming) : [], ...(r.mode === 'release' && r.plan ? { canReleaseUpdate: true } : {}) });
       selfUpdate.last = r;
       try { fs.writeFileSync(SELF_UPDATE_FILE, JSON.stringify(r)); } catch { /* the data folder is read-only */ }
       return r;
@@ -861,14 +864,14 @@ async function ideAutoConnect() {
   } catch (e) { console.error(`IDE connection: ${e.message}`); }
 }
 
-// Checks once more (main may have moved), then starts update.bat in its own window. It closes this app.
+// Checks once more (a newer release may be out), then starts update.bat in its own window. It closes this app.
 async function runSelfUpdate({ relaunch = !!process.versions.electron } = {}) {
   const st = await selfUpdateState({ force: true });
-  if (st.state !== 'available') throw new Error(st.state === 'current' ? 'This is already the newest version.' : 'No update is ready: every check on GitHub’s main branch must be green first.');
+  if (st.state !== 'available') throw new Error(st.state === 'current' ? 'This is already the newest version.' : 'No update is ready: a newer release on GitHub needs every check green first.');
   if (st.mode === 'release' && st.plan) return { requiresConfirm: true, mode: 'release', plan: st.plan, state: st };
   if (st.blocker) throw new Error(st.blockerText);
   // update.bat closes this app: the download log keeps a line that the update was handed to it (and when).
-  const started = await withDownload({ name: `Comedy Harness ${st.remote?.commit?.slice(0, 7) || ''}`.trim(), kind: 'update', from: 'git pull', step: 'update' }, async () => startUpdate(st.local.source, { relaunch }));
+  const started = await withDownload({ name: `Comedy Harness ${st.remote?.version || ''}`.trim(), kind: 'update', from: 'git fetch', step: 'update' }, async () => startUpdate(st.local.source, { relaunch, tag: st.remote?.tag, commit: st.remote?.commit }));
   return { ...started, state: st };
 }
 
@@ -1572,9 +1575,10 @@ function pathPolicy(toolName, args, ws, ctx = {}) {
 // The Internet policy for the AI's web tools: Off refuses them; Allowlist lets the listed sites through and asks
 // about the rest (the page asks; a call that was not approved is answered with needsConfirmation).
 function webPolicy(toolName, args, ws, ctx = {}) {
-  if (!['web_fetch', 'web_interact', 'web_search'].includes(toolName)) return null;
+  if (!['web_fetch', 'web_interact', 'web_search', 'find_images'].includes(toolName)) return null;
   const pol = policyFor(ws, ctx.preset);
-  if (pol.internetAccess === 'off' || (settings.webSearch === false && toolName === 'web_search')) return { refuse: 'The internet is turned off for this chat (Settings → Permissions → Internet / Browser policy), so web tools do not run. Tell the user.' };
+  if (toolName === 'find_images' && pol.internetAccess === 'allowlist' && !ctx.confirmed) return { ask: 'Pictures are downloaded from the sites they are on, which are not on the allowlisted domains.' };
+  if (pol.internetAccess === 'off' || (settings.webSearch === false && ['web_search', 'find_images'].includes(toolName))) return { refuse: 'The internet is turned off for this chat (Settings → Permissions → Internet / Browser policy), so web tools do not run. Tell the user.' };
   const url = toolName === 'web_interact' ? (args?.action === 'navigate' ? args?.url : '') : toolName === 'web_fetch' ? args?.url : '';
   if (pol.internetAccess === 'allowlist' && url && !ctx.confirmed) {
     let host = '';
@@ -2451,7 +2455,17 @@ function showFetched(sessionId, finalUrl, status, parsed, raw = '') {
 // web_search in the built-in browser (lib/browsersearch.js): the backup when its own sources found nothing, and
 // picture search. One tab per chat is kept for searches, so the page the chat was on stays as it was.
 const searchTabs = new Map(); // chat id -> its search tab
-async function browserSearchFor(query, ctx, { images = false } = {}) {
+// One search at a time in a chat: they share its tab, and three picture searches started together (a photo of each of
+// three animals) read each other's results.
+const searchTurn = new Map(); // chat id -> the search it waits for
+async function browserSearchFor(query, ctx, opts = {}) {
+  const sid = ctx?.sessionId || 'default';
+  const before = searchTurn.get(sid);
+  const mine = (async () => { await before?.catch(() => {}); if (ctx?.signal?.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' }); return browserSearchNow(query, ctx, opts); })();
+  searchTurn.set(sid, mine);
+  try { return await mine; } finally { if (searchTurn.get(sid) === mine) searchTurn.delete(sid); }
+}
+async function browserSearchNow(query, ctx, { images = false, ...more } = {}) {
   const eng = global.electronBrowser;
   if (!eng?.available?.()) return { error: 'there is no Edge or Chrome on this computer for it (the desktop app has its own browser)', tried: [], results: [], images: [] };
   global.electronBrowserBlocked = blockedAddress;
@@ -2464,12 +2478,41 @@ async function browserSearchFor(query, ctx, { images = false } = {}) {
     if (name === 'navigate' && !tab) { const r = await eng.op(sid, 'open', { url: args.url }, opts); tab = r.tab; searchTabs.set(sid, tab); return r; }
     return eng.op(sid, name, { ...args, tab }, opts);
   };
-  const r = await browserSearch(op, query, { images, ...(images ? {} : { keep: (list) => keepRelevant(list, query, 0) }) });
+  const r = await browserSearch(op, query, { images, ...(images ? {} : { keep: (list) => keepRelevant(list, query, 0) }), ...more });
   const st = getBrowserState(sid);
   const legacy = await eng.legacyState(sid);
   Object.assign(st, legacy, { engine: 'electron', updatedAt: Date.now() });
   if (r.screenshot) st.screenshot = r.screenshot;
   return { ...r, state: { ...browserView(st, 'electron'), chatId: sid, tab, tabs: legacy.tabs, loading: legacy.loading } };
+}
+// Pictures from the web by description (find_images, lib/webimages.js): the user's own search sources first, then a
+// picture search in the built-in browser (strict safe search), then two libraries of openly licensed pictures.
+// COMEDY_IMAGE_SOURCES (tests): "off", or the address of a stand-in for the libraries.
+const webImages = createWebImages({
+  dir: path.join(DATA, 'web-images'), userAgent: SEARCH_UA, blocked: blockedAddress,
+  sources: () => {
+    const test = process.env.COMEDY_IMAGE_SOURCES || ''; const keys = settings.searchKeys || {};
+    if (test === 'off') return [];
+    const base = /^https?:/.test(test) ? { base: test.replace(/\/+$/, '') } : {};
+    return [
+      ...(test ? [] : [
+        { name: 'SearXNG', trusted: true, run: settings.searxngUrl ? (q, o) => searchSearxngImages(q, o.max, { fetch: searchFetch, clean: cleanHtml, searchUrl: searxngSearchUrl(settings.searxngUrl, q) }) : null },
+        { name: 'Brave', trusted: true, run: keys.brave ? (q, o) => searchBraveImages(q, o.max, { fetch: searchFetch, clean: cleanHtml, key: keys.brave }) : null },
+        { name: 'Bing Images', trusted: true, run: async (q, o) => {
+          const b = await browserSearchFor(q, { ...o.ctx, signal: o.signal }, { images: true, shot: false, max: o.max, engines: IMAGE_ENGINES.map(strictImages), keep: (list) => (list.some((x) => aboutIt(q, x) >= 0.34) ? list : []) }); // (made-up results: the next engine)
+          if (b.error || !b.images.length) throw new Error(b.error || b.tried.map((t) => `${t.name}: ${t.why}`).join('; ') || 'no pictures');
+          return b.images;
+        } },
+      ]),
+      { name: 'Openverse', run: (q, o) => searchOpenverse(q, o.max, { fetch: searchFetch, ...base }) },
+      { name: 'Wikimedia Commons', run: (q, o) => searchCommons(q, o.max, { fetch: searchFetch, clean: cleanHtml, ...base }) },
+    ];
+  },
+});
+async function findImages({ query, count } = {}, ctx) {
+  const r = await webImages.find(query, { count, signal: ctx?.signal, ctx: { sessionId: ctx?.sessionId } });
+  if (!r.images.length) throw new Error(`No pictures found for "${r.query}" (${r.tried.map((t) => `${t.name}: ${t.why}`).join('; ') || 'no source answered'}). Try other words for what it shows, or say you found none.`);
+  return r;
 }
 // web_fetch's backup: the page's text as the built-in browser shows it, after its scripts ran (showFetched is
 // loading it in the chat's tab already). null on a robot check, which is never worked around.
@@ -4159,7 +4202,7 @@ const tools = {
     // Pictures (references for a design, what something looks like): an image search in the built-in browser, its
     // results page photographed for a model that can see (lib/browsersearch.js).
     if (/^(images?|pictures?|photos?)$/i.test(String(type || '').trim())) {
-      const b = await browserSearchFor(query, ctx, { images: true });
+      const b = await browserSearchFor(query, ctx, { images: true, keep: (list) => (list.some((x) => aboutIt(query, x) >= 0.34) ? list : []) }); // (an engine's made-up results: the next engine)
       if (b.error) throw new Error(`Picture search needs the built-in browser: ${b.error}`);
       if (!b.images.length) throw new Error(`No pictures found for "${query}" (${b.tried.map((t) => `${t.name}: ${t.why}`).join('; ') || 'no search engine answered'}).`);
       return { text: formatImageResults(query, b), meta: { browserState: b.state, ...(b.screenshot ? { image: b.screenshot } : {}) } };
@@ -4173,6 +4216,12 @@ const tools = {
     if (b.results?.length) return { text: formatWebResults(query, b), meta: { browserState: b.state } };
     const why = b.error ? ` The built-in browser could not search either: ${b.error}.` : b.tried?.length ? ` The built-in browser found nothing either (${b.tried.map((t) => `${t.name}: ${t.why}`).join('; ')}).` : '';
     return `No results for "${query}".${failed}${why}`;
+  },
+
+  // Real pictures that fit a description, for the answer (lib/webimages.js). The page shows them by their names.
+  async find_images(args = {}, _ws, ctx) {
+    const r = await findImages(args, ctx);
+    return { text: formatFoundImages(r), meta: { webImages: { query: r.query, count: r.count, images: r.images } } };
   },
 
   async web_fetch({ url }, _ws, ctx) {
@@ -6811,6 +6860,16 @@ async function handleApi(req, res, url) {
     ensureCodeTools(DATA, { auto: !!auto, only: Array.isArray(only) ? only.map(String) : null, settingsLsp: settings.lspServers }).catch(() => {});
     return send(res, 200, { started: true, tools: codeToolsStatus(DATA, { settingsLsp: settings.lspServers }) });
   }
+  // Pictures found for a message before the model answers it (public/app.js autoPictures), under the same Internet
+  // policy as the tool.
+  if (p === '/api/web-images' && m === 'POST') {
+    const { query, count, sessionId, workspace } = await readBody(req);
+    const no = webPolicy('find_images', { query }, workspace || '', {});
+    if (no) return send(res, 200, { images: [], error: no.refuse || no.ask });
+    const ac = new AbortController(); res.on('close', () => ac.abort());
+    try { const r = await findImages({ query, count }, { sessionId: String(sessionId || ''), signal: ac.signal }); return send(res, 200, { ...r, text: formatFoundImages(r) }); }
+    catch (e) { return send(res, 200, { images: [], error: e.message }); }
+  }
   // Pictures in answers (public/markdown.js): a file of the working folder, or a web picture the user clicked to load.
   // Pictures only, at most 10 MB; web addresses that point into this PC or the local network are refused.
   if (p === '/api/media/image' && m === 'POST') {
@@ -7534,6 +7593,15 @@ const server = http.createServer(async (req, res) => {
       const body = `<!doctype html><meta charset="utf-8"><title>Comedy Harness</title><body style="font:16px system-ui;background:#141414;color:#e2e2e2;display:grid;place-items:center;height:90vh"><div style="max-width:520px;text-align:center"><h2>${ok ? escHtml(serverT('Signed in.')) : escHtml(serverT('Could not sign in.'))}</h2><p>${ok ? escHtml(serverT('You can close this tab and go back to Comedy Harness: the server connects with your sign-in now.')) : escHtml(detail)}</p></div></body>`;
       res.writeHead(ok ? 200 : 400, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
       return res.end(body);
+    }
+    // A web picture an answer shows (lib/webimages.js): an <img> cannot send the app's header, so it has its own
+    // address outside /api, with a random name. Only pictures, and never for another site's page.
+    const wim = url.pathname.match(/^\/web-image\/([a-z0-9]{16})$/);
+    if (wim && req.method === 'GET') {
+      const pic = /^(?:same-origin|none)$/.test(req.headers['sec-fetch-site'] || 'none') ? await webImages.file(wim[1]) : null;
+      if (!pic) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'content-type': pic.type, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'cross-origin-resource-policy': 'same-origin' });
+      return fs.createReadStream(pic.path).on('error', () => res.end()).pipe(res);
     }
     if (url.pathname.startsWith('/api/')) {
       // Every API call carries the app's header, reads too: a page or program that only knows the address (a

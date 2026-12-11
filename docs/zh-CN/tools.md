@@ -17,7 +17,7 @@
 
 Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 服务器、共享的浏览器标签页、电脑操控、媒体工作室、开发服务器预览、语言服务器、网页搜索和 RTK。
 
-**本页内容：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [电脑操控：AI 在你的 Windows 桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [网页搜索：更多提供商](#web-search-more-providers) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
+**本页内容：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [电脑操控：AI 在你的 Windows 桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [网页搜索：更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -208,6 +208,23 @@ AI 用来理解和整理代码的东西，对每个模型、应用和 CLI 都适
 ## 网页搜索：更多提供商
 
 `web_search` 先试你自己的来源，再试免费的：**SearXNG**（`settings.json` 中的 `searxngUrl`：你自己实例的地址，需要开启 JSON 输出），然后是 Tavily、Brave、**Exa**、**Kagi**（一个 Bot 令牌）和 **Perplexity**，再是 DuckDuckGo，之后是 Wikipedia 和各种粉丝维基。付费来源的密钥放在 `searchKeys` 中（`exa`、`kagi`、`perplexity`，和 `tavily`、`brave` 一样），像其他密钥一样被加密保存，而且绝不会被导出。使用第一个给出答案的来源。代码在 `lib/searchproviders.js`。
+
+<a id="replies-with-interface-and-web-pictures"></a>
+
+## 带界面的回复和网络图片
+
+**消息里的界面**（`public/genui.js`、`public/genuiview.js`、`interactive-replies` 指南）。任何模型，包括本地模型，都可以在回复中放入一个 `ui` 围栏代码块：一小段 JSON 描述，由 Comedy Harness 用自己的风格绘制。不需要调用工具，模型写的任何内容都不会被执行：代码块里没有 HTML，也没有脚本，只有下面这些部件。
+
+- **用来阅读：** 排名、表格（点击表头即可排序，普通 Markdown 表格也可以）、分栏、网格、卡片、标签页、折叠面板、轮播、步骤、时间线、数字、进度条、柱状图和折线图。
+- **用来尝试：** 通过公式实时改变结果的滑块、数字、菜单和开关（贷款计算器、跟随滑块变化的图表），以及当场判分的测验。
+- **用来回答：** 选项、按钮和表单。您选择的内容会作为您的下一条消息公开发送；如果正在写回复，就排队等待。把指针移到按钮上，就能看到它会发送什么。
+- 您的设置会随聊天一起保存。终端、IDE、复制，以及导出为 Word、PDF、Markdown 和 HTML 时，得到的是同样内容的纯文本。小模型写得不规范的 JSON 会被修复；谁都读不懂的代码块会按原样显示。
+
+**网络图片**（`find_images`、`lib/webimages.js`）。AI 描述图片应该展示什么；Comedy Harness 先询问您自己的搜索来源（SearXNG、Brave），再用内置浏览器的必应图片搜索（严格的安全搜索），然后是 Openverse 和 Wikimedia Commons，只保留标题、页面或文件名与描述相符的结果。能看图的模型会先看过候选图片再选择。如果没有合适的，它会直接说明，而不是随便放一张图。
+
+- 每张图片都显示所属网站，并链接到来源页面；自由许可的图片会注明作者和许可证。
+- 图片由 Comedy Harness 下载并从这台电脑显示，因此回复无法让应用访问它自己选定的地址。这台电脑或您网络中的地址会被拒绝，只保留真正的图片文件。
+- 当您想看某样东西时，小型本地模型和没有工具的模型会直接拿到已经找好的图片，应用的所有语言都适用。
 
 <a id="rtk-shorter-command-output-for-the-ai"></a>
 

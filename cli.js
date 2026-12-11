@@ -19,6 +19,9 @@ import { runDoctor, writeClipboard } from './lib/desktoptools.js';
 import { noDumpStatus } from './lib/nodump.js';
 import { studioSlashParse, runStudioSlash, studioPendingAnswer, OFFICE_KINDS } from './lib/clistudio.js';
 import { probeGhCli, ghSetupRequiredError } from './lib/github.js';
+import { releaseEnv, releasePullCommand } from './lib/selfupdate.js';
+import { formatFoundImages } from './lib/webimages.js';
+import { FIND_IMAGES_PARAMS } from './public/webpics.js';
 import { discoverEnvironments, testEnvironment } from './lib/environments.js';
 import { offlineLines, WORKS_OFFLINE } from './public/offline.js';
 import { parseShellEscape, shellContextNote } from './public/shellescape.js';
@@ -410,6 +413,7 @@ const CLI_TOOL_DEFS = [
   { name: 'batch_tools', description: 'Run read-only tools in parallel', parameters: { type: 'object', properties: { calls: { type: 'array', items: { type: 'object' } } }, required: ['calls'] } },
   { name: 'schedule_task', description: 'Schedule an automation: a prompt Comedy Harness runs by itself, in a fresh chat with no one watching (anything that needs approval is answered no).', parameters: { type: 'object', properties: { name: { type: 'string' }, prompt: { type: 'string' }, every: { type: 'string', description: 'Minutes (15, 30, 60, 360), daily, once, or cron' }, time: { type: 'string', description: 'HH:MM when every=daily' }, cron: { type: 'string', description: 'every=cron: 5 fields, minute hour day month weekday, like "0 9 * * MON-FRI"' }, at: { type: 'string', description: 'every=once: the date and time, like 2026-12-01T09:00' } }, required: ['name', 'prompt'] } },
   { name: 'run_command', description: 'Run a shell command in the working folder (PowerShell on Windows unless shell says otherwise)', parameters: { type: 'object', properties: { command: { type: 'string' }, timeout_seconds: { type: 'integer', description: 'Default 120, max 600' }, shell: { type: 'string', enum: ['powershell', 'bash', 'cmd', 'wsl'], description: 'Leave out for the default. bash = Git Bash, wsl = Linux (when installed)' } }, required: ['command'] } },
+  { name: 'find_images', description: 'Find real pictures on the web that match a description (a photo, a meme, what something looks like). A terminal cannot show them: you get their titles and the pages they are on, to give the user as links.', parameters: FIND_IMAGES_PARAMS },
   { name: 'web_search', description: 'Search web via DuckDuckGo/Wikipedia (when they find nothing, Bing/DuckDuckGo/Brave in the built-in browser). type images searches pictures (references: how something looks, a design or UI style) and returns their addresses plus a picture of the results.', parameters: { type: 'object', properties: { query: { type: 'string' }, type: { type: 'string', enum: ['web', 'images'] } }, required: ['query'] } },
   { name: 'web_fetch', description: 'Fetch URL as Markdown and links', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
   { name: 'web_interact', description: 'Built-in browser: snapshot reads the page with element refs ([ref=e1]); click/type/select/check/press act by ref and return a fresh snapshot. navigate/open/tabs/focus/close, back/forward/reload, wait, screenshot, zoom (region [x0, y0, x1, y1] up close), drag (ref or x/y to to_ref or to_x/to_y), resize (preset mobile/tablet/desktop, or width/height), extract, evaluate, console, network, dialog. Legacy target ("[3]", CSS selector, visible text) still works. Never bypass CAPTCHAs or type passwords the user did not give.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'focus', 'close', 'navigate', 'back', 'forward', 'reload', 'snapshot', 'find', 'click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'drag', 'wait', 'screenshot', 'zoom', 'resize', 'extract', 'links', 'console', 'network', 'evaluate', 'dialog'] }, region: { type: 'array', items: { type: 'number' } }, to_ref: { type: 'string' }, to_x: { type: 'number' }, to_y: { type: 'number' }, preset: { type: 'string' }, width: { type: 'number' }, height: { type: 'number' }, url: { type: 'string' }, tab: { type: 'string' }, ref: { type: 'string' }, target: { type: 'string' }, text: { type: 'string' }, value: { type: 'string' }, submit: { type: 'boolean' }, key: { type: 'string' }, direction: { type: 'string' }, amount: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, query: { type: 'string' }, selector: { type: 'string' }, ms: { type: 'number' }, timeout_ms: { type: 'number' }, full: { type: 'boolean' }, js: { type: 'string' }, accept: { type: 'boolean' }, checked: { type: 'boolean' }, label: { type: 'string' } }, required: ['action'] } },
@@ -456,11 +460,11 @@ const CLI_TOOL_DEFS = [
   ...EXTRA_TOOL_DEFS.filter((t) => !['cron_create', 'cron_list', 'cron_delete', 'list_agents', 'enter_plan_mode', 'exit_plan_mode'].includes(t.name)),
 ];
 
-const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'batch_tools', 'web_search', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'listen_to_sound', VIEW_IMAGE_TOOL, 'search_chats', 'todo_write', 'ask_user', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS]);
+const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'listen_to_sound', VIEW_IMAGE_TOOL, 'search_chats', 'todo_write', 'ask_user', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS]);
 // What only touches Comedy Harness itself (the task list, a question, a memory): never asked about.
 // (The video tools are not offered here; a call by name, from a chat begun in the app, is answered that they need the app.)
 const CLI_HARNESS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'listen_to_sound', VIEW_IMAGE_TOOL, 'todo_write', 'ask_user', 'remember', 'search_chats', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification', ...VIDEO_TOOLS]);
-const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'batch_tools', 'web_search', 'web_fetch', 'find_guide']); // may start together (they only read)
+const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'find_guide']); // may start together (they only read)
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
 const CLI_CORE = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'run_e2e', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'todo_write', 'ask_user', 'delegate_task']);
@@ -554,7 +558,7 @@ async function loadCliExtensions(workspace) {
 const cliHasVault = (ws) => !!(srv.settings.obsidianVault || (srv.settings.projects || []).some((p) => p.vault && ws && path.resolve(ws).toLowerCase().startsWith(path.resolve(p.path).toLowerCase())));
 // --bare / --safe-mode / --restricted (set once at start).
 let CLI_PROFILE = '';
-const RESTRICTED_OFF = new Set(['run_command', 'manage_task', 'package_app', 'web_fetch', 'web_interact', 'web_search', 'delegate_task', 'manage_mcp', 'schedule_task', 'lsp']);
+const RESTRICTED_OFF = new Set(['run_command', 'manage_task', 'package_app', 'web_fetch', 'web_interact', 'web_search', 'find_images', 'delegate_task', 'manage_mcp', 'schedule_task', 'lsp']);
 const profileTools = (list) => (CLI_PROFILE === 'restricted' ? list.filter((t) => !RESTRICTED_OFF.has(t.name) && !t.name.startsWith('rea_') && !t.name.startsWith('mcp_'))
   : CLI_PROFILE ? list.filter((t) => !t.name.startsWith('mcp_') && t.name !== 'manage_mcp') : list);
 // Your hooks, unless a profile turns them off.
@@ -574,8 +578,8 @@ let cliHookCtx = { sessionId: 'cli', workspace: '' };
 const cliHookBg = (event, input = {}) => cliHooks(event, { session_id: cliHookCtx.sessionId, ...input }, cliHookCtx.workspace).catch(() => null);
 const cliModeTools = (mode, ws, { helper = false } = {}) => {
   const custom = modeFor(ws, mode); // a custom mode's tools allow-list (lib/modes.js); built-in modes: null
-  const usable = profileTools(CLI_TOOL_DEFS).filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)));
-  return mode === 'chat' ? usable.filter((t) => ['web_search', 'web_fetch', 'web_interact', 'search_chats', 'remember', 'roll_dice', 'flip_coin', 'calculate'].includes(t.name))
+  const usable = profileTools(CLI_TOOL_DEFS).filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)));
+  return mode === 'chat' ? usable.filter((t) => ['web_search', 'web_fetch', 'web_interact', 'find_images', 'search_chats', 'remember', 'roll_dice', 'flip_coin', 'calculate'].includes(t.name))
     : mode === 'plan' ? usable.filter((t) => CLI_READ_ONLY.has(t.name) || t.name === 'web_interact' || (t.name.startsWith('rea_') && !CLI_REA_RISKY.has(t.name)) || CLI_MCP.get(t.name)?.readOnly || CLI_EXT_TOOLS.get(t.name)?.readOnly)
       : usable;
 };
@@ -1867,7 +1871,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   if (!helper) cliTurnWrap = null;
 
   // ---- one call: the same rules as the app and the server, here in this process
-  const toolFn = (tc) => acpToolFn(tc.name) || srv.toolFor(tc.name) || (tc.name.startsWith('rea_') ? (a, ws) => srv.reaCall(tc.name.slice(4), a, ws, srv.settings)
+  const toolFn = (tc) => acpToolFn(tc.name) || (tc.name === 'find_images' ? async (a, ws, c) => { const r = await srv.tools.find_images(a, ws, c); return { text: formatFoundImages(r.meta.webImages, { canShow: false }) }; } : null) || srv.toolFor(tc.name) || (tc.name.startsWith('rea_') ? (a, ws) => srv.reaCall(tc.name.slice(4), a, ws, srv.settings)
     : CLI_MCP.has(tc.name) ? (a, ws) => srv.mcpCall(srv.settings, ws, tc.name, a)
       : CLI_EXT_TOOLS.has(tc.name) ? (a, ws, c) => srv.extensions.runTool(tc.name, a, ws, c) : null);
   // Whether a call waits for an OK: the same rules as the app and the server (public/approval.js); studio and note
@@ -2243,19 +2247,20 @@ function addToLastUser(view, text) {
 }
 // `comedy rea <file>` and /rea <file>: REA (Reverse Engineer Anything) says what the file or app folder is; an archive
 // or app package also gets its inventory summary. Without an installed REA, the small built-in header check runs.
-// comedy upgrade: the terminal's Update button. Says why when there's nothing to do (up to date, checks still
-// running or failed, offline, not on main), else asks, then runs update.bat pull in this window (Windows) or git pull
-// and npm install (macOS, Linux). Returns the exit code.
+// comedy upgrade: the terminal's Update button. Says why when there's nothing to do (no newer release, its checks still
+// running or failed, offline, not on main), else asks, then brings the source folder to that release: update.bat pull in
+// this window (Windows), Git and npm install (macOS, Linux). Returns the exit code.
 async function cliUpgrade(opts) {
   const st = await srv.selfUpdateState({ force: true });
   const short = (c) => String(c || '').slice(0, 7);
   const n = st.remote?.behind || 0;
-  const commits = `${n} new commit${n === 1 ? '' : 's'}`;
+  const commits = n ? ` (${n} new commit${n === 1 ? '' : 's'})` : '';
+  const name = st.remote?.tag || 'A newer release';
   if (st.state === 'off') { console.log('The update check is off (Settings → General → Check for updates).'); return 0; }
-  if (st.state === 'current') { console.log(`${C.ok}Up to date${C.reset} ${C.muted}(${short(st.local?.commit)}, GitHub's main branch has nothing newer)${C.reset}`); return 0; }
-  if (st.state === 'pending') { console.log(`main has ${commits}, but its checks haven't all finished${st.checks?.waiting?.length ? ` (${st.checks.waiting.join(', ')})` : ''}. Try again in a few minutes.`); return 0; }
-  if (st.state === 'failed') { console.log(`${C.bad}Not updating:${C.reset} main has ${commits}, but a check failed (${(st.checks?.failed || []).join(', ')}).`); return 1; }
-  if (st.state === 'diverged') { console.log('This copy has commits that main doesn’t, and main has new ones too. Merge or rebase by hand.'); return 1; }
+  if (st.state === 'current') { console.log(`${C.ok}Up to date${C.reset} ${C.muted}(${short(st.local?.commit)}, GitHub has no newer release)${C.reset}`); return 0; }
+  if (st.state === 'pending') { console.log(`${name} is out${commits}, but its checks haven't all finished${st.checks?.waiting?.length ? ` (${st.checks.waiting.join(', ')})` : ''}. Try again in a few minutes.`); return 0; }
+  if (st.state === 'failed') { console.log(`${C.bad}Not updating:${C.reset} ${name} is out${commits}, but a check failed (${(st.checks?.failed || []).join(', ')}).`); return 1; }
+  if (st.state === 'diverged') { console.log(`This copy has commits that ${name} doesn’t, and ${name} has new ones too. Merge or rebase by hand.`); return 1; }
   if (st.state !== 'available') { console.log(`Couldn't check for updates${st.reason === 'offline' ? ': there is no internet connection' : st.error ? `: ${st.error}` : ''}.`); return 1; }
   if (st.mode === 'release' && st.plan) {
     const { tag, asset, sumsAsset } = st.plan;
@@ -2277,20 +2282,20 @@ async function cliUpgrade(opts) {
       return 0;
     } catch (e) { console.error(`${C.bad}Release update failed:${C.reset} ${e.message}`); return 1; }
   }
-  console.log(`${C.bold}${C.accent}Update ready:${C.reset} ${commits} on main, every check green. Newest: ${st.remote.message}`);
+  console.log(`${C.bold}${C.accent}Update ready:${C.reset} ${name}${commits}, every check green.${st.remote.url ? ` What's new: ${st.remote.url}` : ''}`);
   if (st.blocker) { console.error(`${C.bad}Can't update here:${C.reset} ${st.blockerText}`); return 1; }
   let ok = !!opts.yes;
   if (!ok) {
     if (!process.stdin.isTTY) { console.log('Run it with --yes to update without asking.'); return 1; }
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    ok = await askOn(rl)(`Update now? It closes the desktop app, gets main, installs and rebuilds. [y/N] `);
+    ok = await askOn(rl)(`Update now? It closes the desktop app, gets ${name}, installs and rebuilds. [y/N] `);
     rl.close();
   }
   if (!ok) { console.log('Not updated.'); return 0; }
   const src = st.local.source;
   const r = process.platform === 'win32'
-    ? spawnSync('cmd.exe', ['/d', '/c', 'update.bat', 'pull'], { cwd: src, stdio: 'inherit' })
-    : spawnSync('sh', ['-c', 'git pull --ff-only origin main && npm install --no-fund --no-audit'], { cwd: src, stdio: 'inherit' });
+    ? spawnSync('cmd.exe', ['/d', '/c', 'update.bat', 'pull'], { cwd: src, stdio: 'inherit', env: { ...process.env, ...releaseEnv(st.remote) } })
+    : spawnSync('sh', ['-c', releasePullCommand(st.remote)], { cwd: src, stdio: 'inherit' });
   if (r.status !== 0) return r.status || 1;
   if (process.platform !== 'win32') console.log(`Updated. Rebuild the desktop app with npm run package:${process.platform === 'darwin' ? 'mac' : 'linux'}.`);
   else console.log('Updated. Start the CLI again to use the new version.');
@@ -2787,8 +2792,8 @@ async function main() {
   }
   if (cmd === 'support-bundle') { const r = await srv.supportBundle(); console.log(`Saved ${r.file} (${Math.round(r.size / 1024)} KB): ${r.parts.join(', ')}. Nothing was sent anywhere.`); process.exit(0); }
   if (cmd === 'plugin' || cmd === 'plugins') { await cliPlugin(opts, workspace); srv.stopMcp(); srv.stopRea(); process.exit(process.exitCode || 0); }
-  // comedy upgrade: Comedy Harness itself, from GitHub's main branch, only when every check on it is green
-  // (lib/selfupdate.js). Runs update.bat pull here (Windows): get main, install, rebuild the desktop app.
+  // comedy upgrade: Comedy Harness itself, from the newest release on GitHub, only when every check on it is green
+  // (lib/selfupdate.js). Runs update.bat pull here (Windows): get the release, install, rebuild the desktop app.
   if (cmd === 'upgrade') { process.exit(await cliUpgrade(opts)); }
   if (cmd === 'trust') {
     const [sub = '', ...rest] = opts.rest;

@@ -3375,3 +3375,24 @@
 3445	Cet éditeur est introuvable sur ce PC.
 3446	{0} n’a pas démarré.
 3447	Ces fichiers n’ont aucune modification.
+3448	Création…
+3449	Modifier
+3450	Filtrer…
+3451	Pas tout à fait.
+3452	Choisissez d’abord au moins une option.
+3453	Précédent
+3454	Résultats du Web
+3455	Exact !
+3456	Envoyé
+3457	Afficher en tableau
+3458	Afficher le graphique
+3459	Source :
+3460	Réessayer
+3461	{0} bonnes réponses sur {1}
+3462	Recherche d’images
+3463	Recherche d’images de « {0} »
+3464	La dernière version sur GitHub contient 1 changement que vous n’avez pas encore, et toutes ses vérifications ont réussi.
+3465	La dernière version sur GitHub contient {0} changements que vous n’avez pas encore, et toutes ses vérifications ont réussi.
+3466	Aucune mise à jour n’est prête : toutes les vérifications d’une nouvelle version sur GitHub doivent d’abord être au vert.
+3467	Chercher sur GitHub une version plus récente de Comedy Harness. Le bouton Mettre à jour n’apparaît que lorsque toutes les vérifications de cette version ont réussi.
+3468	Recherche web, recherche d’images sur le Web, lecture de pages, onglet Navigateur sur les sites web et vérification des faits avant de répondre.

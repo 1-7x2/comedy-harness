@@ -17,7 +17,7 @@
 
 Comedy Harness의 모든 AI가 쓸 수 있는 큰 도구들입니다: REA, CodeGraph, MCP 서버, 함께 쓰는 브라우저 탭, 컴퓨터 사용, 미디어 스튜디오, 개발 서버 미리 보기, 언어 서버, 웹 검색, RTK.
 
-**이 페이지의 내용:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [컴퓨터 사용: AI가 내 Windows 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 그림, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [웹 검색: 더 많은 제공업체](#web-search-more-providers) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
+**이 페이지의 내용:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [컴퓨터 사용: AI가 내 Windows 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 그림, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [웹 검색: 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 사진](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -208,6 +208,23 @@ AI가 코드를 이해하고 다듬는 데 쓰는 것들로, 모든 모델과 �
 ## 웹 검색: 더 많은 제공업체
 
 `web_search`는 내 소스를 먼저, 그다음 무료 소스를 시도합니다: **SearXNG**(`settings.json`의 `searxngUrl`: JSON 출력을 켠 내 인스턴스의 주소), 그다음 Tavily, Brave, **Exa**, **Kagi**(Bot 토큰), **Perplexity**, 그다음 DuckDuckGo, 그 뒤에 Wikipedia와 팬 위키. 유료 소스의 키는 `searchKeys`(`tavily`, `brave`처럼 `exa`, `kagi`, `perplexity`)에 넣으며, 다른 키처럼 봉인되고 내보내지 않습니다. 답하는 첫 소스를 씁니다. 코드는 `lib/searchproviders.js`에 있습니다.
+
+<a id="replies-with-interface-and-web-pictures"></a>
+
+## 인터페이스가 있는 답변과 웹 사진
+
+**메시지 안의 인터페이스**(`public/genui.js`, `public/genuiview.js`, `interactive-replies` 가이드). 로컬 모델을 포함해 어떤 모델이든 답변에 `ui` 펜스 블록을 넣을 수 있습니다. 작은 JSON 설명을 Comedy Harness가 자체 스타일로 그립니다. 도구 호출이 필요 없고, 모델이 쓴 것은 아무것도 실행되지 않습니다. 블록에는 HTML도 스크립트도 없고 아래 부품만 있습니다.
+
+- **읽는 것:** 순위, 표(머리글을 클릭하면 정렬되며 일반 Markdown 표에서도 됩니다), 열, 격자, 카드, 탭, 아코디언, 캐러셀, 단계, 연표, 수치, 진행률 막대, 막대 차트와 꺾은선 차트.
+- **해 보는 것:** 수식으로 결과를 바로 바꾸는 슬라이더, 숫자, 메뉴, 스위치(대출 계산기, 슬라이더를 따라가는 차트)와 바로 채점되는 퀴즈.
+- **답하는 것:** 선택지, 버튼, 양식. 고른 내용은 다음 메시지로 보이게 전송되고, 답변을 쓰는 중이면 차례를 기다립니다. 버튼이 보내는 내용은 포인터를 올리면 표시됩니다.
+- 설정한 값은 대화와 함께 저장됩니다. 터미널, IDE, 복사, Word·PDF·Markdown·HTML 내보내기에는 같은 내용이 일반 텍스트로 들어갑니다. 작은 모델의 어설픈 JSON은 고쳐지고, 아무도 읽을 수 없는 블록은 쓰인 그대로 표시됩니다.
+
+**웹 사진**(`find_images`, `lib/webimages.js`). AI가 사진에 무엇이 보여야 하는지 설명하면, Comedy Harness가 먼저 사용자의 검색 소스(SearXNG, Brave), 다음으로 내장 브라우저의 Bing 이미지(엄격한 세이프서치), 그다음 Openverse와 Wikimedia Commons에 묻고, 제목, 페이지, 파일 이름이 설명과 맞는 결과만 남깁니다. 볼 수 있는 모델은 후보를 본 뒤 고릅니다. 맞는 것이 없으면 아무 사진이나 보여 주지 않고 없다고 말합니다.
+
+- 모든 사진에 사이트가 표시되고 원래 페이지로 연결됩니다. 자유 이용 사진에는 작가와 라이선스가 표시됩니다.
+- 사진은 Comedy Harness가 내려받아 이 PC에서 보여 주므로, 답변이 앱에게 마음대로 고른 주소를 부르게 할 수 없습니다. 이 PC나 네트워크의 주소는 거부되고, 진짜 사진 파일만 보관됩니다.
+- 작은 로컬 모델과 도구가 없는 모델은 무언가를 보여 달라고 할 때 미리 찾은 사진을 받습니다. 앱의 모든 언어에서 됩니다.
 
 <a id="rtk-shorter-command-output-for-the-ai"></a>
 

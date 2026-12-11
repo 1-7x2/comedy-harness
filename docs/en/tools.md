@@ -17,7 +17,7 @@
 
 The bigger tools every AI in Comedy Harness can use: REA, CodeGraph, MCP servers, the shared Browser tab, computer use, the media studio, dev-server previews, language servers, web search and RTK.
 
-**On this page:** [REA (Reverse Engineer Anything), built in](#rea-reverse-engineer-anything-built-in) · [CodeGraph, built in: a map of the project's code](#codegraph-built-in-a-map-of-the-projects-code) · [MCP servers: yours, your project's, and the ones an AI connects](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [The Browser tab, shared with the AI](#the-browser-tab-shared-with-the-ai) · [Computer use: the AI works on your Windows desktop](#computer-use-the-ai-works-on-your-windows-desktop) · [Media studio: pictures, icons, sounds, videos and 3D made with code](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Dev-server preview, desktop helpers, session loops and new guides](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Language servers, auto-format and a map of the project](#language-servers-auto-format-and-a-map-of-the-project) · [Web search: more providers](#web-search-more-providers) · [RTK: shorter command output for the AI](#rtk-shorter-command-output-for-the-ai)
+**On this page:** [REA (Reverse Engineer Anything), built in](#rea-reverse-engineer-anything-built-in) · [CodeGraph, built in: a map of the project's code](#codegraph-built-in-a-map-of-the-projects-code) · [MCP servers: yours, your project's, and the ones an AI connects](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [The Browser tab, shared with the AI](#the-browser-tab-shared-with-the-ai) · [Computer use: the AI works on your Windows desktop](#computer-use-the-ai-works-on-your-windows-desktop) · [Media studio: pictures, icons, sounds, videos and 3D made with code](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Dev-server preview, desktop helpers, session loops and new guides](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Language servers, auto-format and a map of the project](#language-servers-auto-format-and-a-map-of-the-project) · [Web search: more providers](#web-search-more-providers) · [Replies with interface and web pictures](#replies-with-interface-and-web-pictures) · [RTK: shorter command output for the AI](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -208,6 +208,23 @@ What the AI uses to understand and tidy code, for every model, app and CLI.
 ## Web search: more providers
 
 `web_search` tries your own sources first, then the free ones: **SearXNG** (`searxngUrl` in `settings.json`: your own instance's address, with JSON output turned on), then Tavily, Brave, **Exa**, **Kagi** (a Bot token) and **Perplexity**, then DuckDuckGo, with Wikipedia and fan wikis after that. Keys for the paid ones go in `searchKeys` (`exa`, `kagi`, `perplexity`, like `tavily` and `brave`), are sealed like other keys and are never exported. The first source that answers is used. Code in `lib/searchproviders.js`.
+
+<a id="replies-with-interface-and-web-pictures"></a>
+
+## Replies with interface and web pictures
+
+**Interface in a message** (`public/genui.js`, `public/genuiview.js`, the `interactive-replies` guide). Any model, local ones too, can put a fenced `ui` block in its reply: a small JSON description that Comedy Harness draws in its own look. No tool call is needed, and nothing a model writes runs: there is no HTML and no script in a block, only the parts below.
+
+- **To read:** rankings, tables (click a heading to sort, also in plain Markdown tables), columns, grids, cards, tabs, accordions, carousels, steps, timelines, numbers, progress bars, bar and line charts.
+- **To try:** sliders, numbers, menus and switches that drive live results through formulas (a loan calculator, a chart that follows a slider) and quizzes checked on the spot.
+- **To answer:** choices, buttons and forms. What you pick goes out as your next message, in the open, and waits its turn while a reply is being written. What a button sends is shown when you point at it.
+- What you set is kept with the chat. The terminal, IDEs, Copy, and the Word, PDF, Markdown and HTML exports get the same content as plain text. Sloppy JSON from small models is repaired; a block nobody can read shows as it was written.
+
+**Pictures from the web** (`find_images`, `lib/webimages.js`). The AI describes what the picture should show; Comedy Harness asks your own search sources (SearXNG, Brave), then Bing Images in the built-in browser with strict safe search, then Openverse and Wikimedia Commons, and keeps only results whose title, page or file name is about the description. A model that can see looks at the candidates before it chooses. If nothing fits, it says so instead of showing a random picture.
+
+- Every picture shows its site and links to the page it is from; free pictures name their author and license.
+- Pictures are downloaded by Comedy Harness and shown from this PC, so an answer can't make the app call an address of its choosing. Addresses on this PC or your network are refused, and only real picture files are kept.
+- Small local models and models without tools get the pictures found for them when you ask to see something, in any of the app's languages.
 
 <a id="rtk-shorter-command-output-for-the-ai"></a>
 

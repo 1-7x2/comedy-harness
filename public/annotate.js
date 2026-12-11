@@ -89,7 +89,7 @@ export function closeImageViewer() { open?.close(true); }
 // src: a data: or http(s) address. editable: the picture is in the message box. onSave({ data, mime }) gets the
 // marked-up picture (base64, no data: prefix). size: [width, height] for an SVG, which has no pixels of its own (a
 // browser calls it 150 × 150 when the file gives no size).
-export async function openImageViewer({ src, name = 'Picture', mime = 'image/png', editable = false, onSave, size = null, hint = 'Sent pictures can only be looked at. To change one, press Edit on your message.' }) {
+export async function openImageViewer({ src, name = 'Picture', mime = 'image/png', editable = false, onSave, size = null, hint = 'Sent pictures can only be looked at. To change one, press Edit on your message.', source = null }) { // source: { url, text }, the page a web picture is from
   closeImageViewer();
   const img = new Image();
   // The load event, not img.decode(): decode waits for the page to be drawn, and never settles in a window that is
@@ -106,7 +106,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
   el.innerHTML = `<div class="iv-top"><span class="iv-cap" title="${esc(name)}">${esc(name)}<small>${W0} × ${H0}</small></span>
       <span class="iv-top-acts">${editable ? `<button class="iv-btn" data-do="annotate" title="Mark up the picture">${ic('pencil')}</button>` : ''}<button class="iv-btn" data-do="close" title="Close (Esc)">${ic('x')}</button></span></div>
     <div class="iv-stage"><img class="iv-img" alt="${esc(name)}" draggable="false"></div>
-    ${editable || !hint ? '' : `<div class="iv-hint">${esc(hint)}</div>`}`;
+    ${/^https?:\/\//i.test(source?.url || '') ? `<div class="iv-hint"><a class="notranslate" href="${esc(source.url)}" target="_blank" rel="noopener" title="${esc(source.url)}">${esc(source.text || source.url)}</a></div>` : editable || !hint ? '' : `<div class="iv-hint">${esc(hint)}</div>`}`;
   document.body.append(el);
   const stage = el.querySelector('.iv-stage'); const view = el.querySelector('.iv-img');
   view.src = src;
