@@ -30,10 +30,10 @@
 
 | 平台 | 下载 |
 | --- | --- |
-| Windows | `Comedy Harness Setup <version>.exe`（安装程序）或 `Comedy Harness-win32-x64.zip`（便携版） |
-| macOS（Apple 芯片） | `Comedy Harness-<version>-arm64.dmg` 或 `Comedy Harness-darwin-arm64.zip` |
-| macOS（Intel） | `Comedy Harness-<version>-x64.dmg` 或 `Comedy Harness-darwin-x64.zip` |
-| Linux | `comedy-harness_<version>_amd64.deb`、`comedy-harness-<version>-linux-x64.tar.gz` 或 `Comedy Harness-linux-x64.zip` |
+| Windows | `Comedy.Harness.Setup.<version>.exe`（安装程序）或 `Comedy.Harness-win32-x64.zip`（便携版） |
+| macOS（Apple 芯片） | `Comedy.Harness-<version>-arm64.dmg` 或 `Comedy.Harness-darwin-arm64.zip` |
+| macOS（Intel） | `Comedy.Harness-<version>-x64.dmg` 或 `Comedy.Harness-darwin-x64.zip` |
+| Linux | `comedy-harness_<version>_amd64.deb`、`comedy-harness-<version>-linux-x64.tar.gz` 或 `Comedy.Harness-linux-x64.zip` |
 
 这些安装包还没有代码签名，所以第一次打开时，Windows 或 macOS 可能会给出警告。每个版本中的 `SHA256SUMS` 列出了所有文件的校验和。
 

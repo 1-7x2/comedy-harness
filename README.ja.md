@@ -30,10 +30,10 @@
 
 | プラットフォーム | ダウンロード |
 | --- | --- |
-| Windows | `Comedy Harness Setup <version>.exe`（インストーラー）または `Comedy Harness-win32-x64.zip`（ポータブル版） |
-| macOS（Apple Silicon） | `Comedy Harness-<version>-arm64.dmg` または `Comedy Harness-darwin-arm64.zip` |
-| macOS（Intel） | `Comedy Harness-<version>-x64.dmg` または `Comedy Harness-darwin-x64.zip` |
-| Linux | `comedy-harness_<version>_amd64.deb`、`comedy-harness-<version>-linux-x64.tar.gz` または `Comedy Harness-linux-x64.zip` |
+| Windows | `Comedy.Harness.Setup.<version>.exe`（インストーラー）または `Comedy.Harness-win32-x64.zip`（ポータブル版） |
+| macOS（Apple Silicon） | `Comedy.Harness-<version>-arm64.dmg` または `Comedy.Harness-darwin-arm64.zip` |
+| macOS（Intel） | `Comedy.Harness-<version>-x64.dmg` または `Comedy.Harness-darwin-x64.zip` |
+| Linux | `comedy-harness_<version>_amd64.deb`、`comedy-harness-<version>-linux-x64.tar.gz` または `Comedy.Harness-linux-x64.zip` |
 
 セットアップはまだコード署名されていないため、初めて開くときに Windows や macOS が警告を出すことがあります。各リリースの `SHA256SUMS` に全ファイルのチェックサムが載っています。
 

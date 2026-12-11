@@ -30,10 +30,10 @@ Baixe o instalador mais recente em [Releases](https://github.com/1-7x2/comedy-ha
 
 | Plataforma | Download |
 | --- | --- |
-| Windows | `Comedy Harness Setup <version>.exe` (instalador) ou `Comedy Harness-win32-x64.zip` (portátil) |
-| macOS (Apple Silicon) | `Comedy Harness-<version>-arm64.dmg` ou `Comedy Harness-darwin-arm64.zip` |
-| macOS (Intel) | `Comedy Harness-<version>-x64.dmg` ou `Comedy Harness-darwin-x64.zip` |
-| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` ou `Comedy Harness-linux-x64.zip` |
+| Windows | `Comedy.Harness.Setup.<version>.exe` (instalador) ou `Comedy.Harness-win32-x64.zip` (portátil) |
+| macOS (Apple Silicon) | `Comedy.Harness-<version>-arm64.dmg` ou `Comedy.Harness-darwin-arm64.zip` |
+| macOS (Intel) | `Comedy.Harness-<version>-x64.dmg` ou `Comedy.Harness-darwin-x64.zip` |
+| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` ou `Comedy.Harness-linux-x64.zip` |
 
 Os instaladores ainda não têm assinatura de código, então o Windows ou o macOS podem mostrar um aviso na primeira vez que você abrir um deles. O `SHA256SUMS` de cada release lista o checksum de todos os arquivos.
 
