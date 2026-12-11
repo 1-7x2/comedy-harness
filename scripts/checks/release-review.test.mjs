@@ -12,6 +12,7 @@ import { planRelease, nextVersion, bumpFrom, readTags } from '../release/plan.mj
 import { releaseFiles, checkFiles, sumsText, releaseNotes } from '../release/files.mjs';
 import { splitDiff, filesToReview, isGenerated, noteLines, noteLine, readReviewer, mergeFindings, readVerdicts, renderSummary, renderNote, lastReviewed, quiet, MARK } from '../review/review.mjs';
 import { appVersion, checkReleaseUpdate } from '../../lib/selfupdate.js';
+import { failedChecks, knownFor, judge } from '../ci-checks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const workflow = (name) => fs.readFileSync(path.join(ROOT, '.github', 'workflows', name), 'utf8').replace(/\r\n/g, '\n');
@@ -195,7 +196,7 @@ test('the release job runs on pull requests and merges too, after the tests and 
   assert.match(release, /needs: \[plan, tests, windows, linux, macos\]/);
   assert.doesNotMatch(release.split('\n    steps:')[0], /^ {4}if:/m, 'no condition that could skip the whole job');
   assert.match(release, /if \[ "\$PUBLISH" != true \]/);
-  assert.match(yml, /node --test --test-concurrency=4 scripts\/checks/);
+  assert.match(yml, /run: node scripts\/ci-checks\.mjs /);
   assert.match(yml, /'\["windows-latest"\]' \|\| '\["windows-latest", "ubuntu-24\.04", "macos-15"\]'/, 'every pull request on Windows; merges on all three');
 });
 
@@ -224,4 +225,15 @@ test('every label that makes the automation act is guarded: only people who can 
   assert.match(guard, /collaborators\/\$SENDER\/permission/);
   assert.match(guard, /admin\|maintain\|write\) exit 0/);
   assert.doesNotMatch(triage, /actions\/checkout/, 'nothing from an issue or a pull request is ever checked out here');
+});
+
+test('GitHub\'s check run stops on a new failure, lets the known ones by, and says which known ones pass again', () => {
+  const out = 'ok 1\n✖ a flaky one (12.5ms)\n✔ fine (1ms)\n\n✖ failing tests:\n\ntest at a.test.mjs:1:1\n✖ a flaky one (12.5ms)\n  AssertionError\n\ntest at b.test.mjs:2:1\n✖ a new bug (3ms)\n';
+  assert.deepEqual(failedChecks(out), ['a flaky one', 'a new bug']);
+  assert.deepEqual(failedChecks('✔ all good'), []);
+  const known = knownFor('# comment\nwindows: a flaky one\nlinux: a new bug\nwindows: fixed since\n', 'windows');
+  assert.deepEqual(known, ['a flaky one', 'fixed since']);
+  assert.deepEqual(judge(failedChecks(out), known), { unknown: ['a new bug'], fixed: ['fixed since'] });
+  const list = fs.readFileSync(path.join(ROOT, 'scripts', 'checks', 'ci-known-failures.txt'), 'utf8');
+  for (const line of list.split(/\r?\n/).filter((l) => l && !l.startsWith('#'))) assert.match(line, /^(windows|linux|macos): \S/, line);
 });

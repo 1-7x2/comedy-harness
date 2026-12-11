@@ -66,10 +66,10 @@ jobs:
           export RELEASE_LABELS
           node scripts/release/plan.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # The checks were written on Windows, and some of them assume it (about 18 fail elsewhere for that reason alone). So
-  # Windows runs them all on every pull request and a failure stops the release; Linux and macOS run them after a merge
-  # and list what fails there as warnings, without stopping it (a failed check would also hide the release from the
-  # app's Update button).
+  # Every check, on Windows for each pull request and on all three systems for a merge. Some checks fail on GitHub's
+  # machines for reasons outside the code (8.3 short paths, preinstalled tools, taken ports, a system that isn't
+  # Windows): scripts/checks/ci-known-failures.txt lists them, and scripts/ci-checks.mjs fails the run on any other
+  # failure, which also stops the release.
   tests:
     strategy:
       fail-fast: false
@@ -87,15 +87,7 @@ jobs:
       - name: Check the translation packs
         run: node scripts/i18n/build.mjs --check
       - name: Run every check
-        id: run
-        continue-on-error: ${{ runner.os != 'Windows' }}
-        run: node --test --test-concurrency=4 scripts/checks 2>&1 | tee checks.log
-      - name: What failed off Windows
-        if: steps.run.outcome == 'failure' && runner.os != 'Windows'
-        run: |
-          failed=$(sed -n '/^✖ failing tests:/,$p' checks.log | grep '^✖ ' | grep -v 'failing tests' | sed 's/ ([0-9.]*ms)$//' | sort -u)
-          echo "::warning::$(echo "$failed" | wc -l) checks fail on $RUNNER_OS (they are known to assume Windows). See the summary."
-          { echo "### Checks that fail on $RUNNER_OS"; echo; echo "$failed" | sed 's/^✖ /- /'; } >> "$GITHUB_STEP_SUMMARY"
+        run: node scripts/ci-checks.mjs ${{ runner.os == 'macOS' && 'macos' || runner.os == 'Linux' && 'linux' || 'windows' }}
 
   windows:
     needs: plan
