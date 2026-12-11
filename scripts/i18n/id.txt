@@ -3409,3 +3409,5 @@
 3482	Notifikasi aktif
 3483	Tanpa notifikasi
 3484	Agar ponsel menampilkan notifikasi saat AI butuh persetujuanmu, buka {0} di ponsel dan ikuti dua langkah di sana (Android, dengan aplikasi gratis ntfy). Tanpa itu, permintaan hanya terlihat selama halaman itu terbuka.
+3485	Hanya berlaku sekali dan kedaluwarsa dalam {0}.
+3486	Kode sudah kedaluwarsa.

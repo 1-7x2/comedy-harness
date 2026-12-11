@@ -3412,3 +3412,5 @@
 3482	Benachrichtigungen an
 3483	Keine Benachrichtigungen
 3484	Damit das Handy dich benachrichtigt, wenn die KI dein OK braucht, öffne {0} darauf und folge den zwei Schritten dort (Android, mit der kostenlosen App ntfy). Ohne sie erscheinen Anfragen nur, solange diese Seite offen ist.
+3485	Er gilt einmal und läuft in {0} ab.
+3486	Der Code ist abgelaufen.

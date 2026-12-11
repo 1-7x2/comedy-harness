@@ -2285,6 +2285,8 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .phone-qr svg { display: block; width: 164px; height: 164px; border-radius: 6px; }
 .phone-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .phone-code { font-family: var(--mono); font-size: 22px; font-weight: 600; letter-spacing: 3px; color: var(--text); }
+.phone-left { font-family: var(--mono); font-weight: 600; color: var(--text); }
+.phone-left.soon { color: var(--bad); }
 .phone-devs { margin: 6px 0; }
 
 /* ---- The project panel at the top of the Tasks tab (public/projectpanel.js), after T3 Code's details panel:
