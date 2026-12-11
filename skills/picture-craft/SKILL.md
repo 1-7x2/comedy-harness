@@ -27,7 +27,7 @@ A first try is a few flat shapes in pure colours on an empty background. A finis
 1. **Background:** a gradient or a simple setting (sky, wall, floor, window), never one flat colour behind an illustration.
 2. **Far things:** paler and closer to the background colour, soft or blurred (`feGaussianBlur`): this is what makes distance.
 3. **The ground and contact shadows:** a soft dark ellipse under whatever stands on something, darkest where it touches. Without it, things float.
-4. **The subject:** base shapes, then shading, then highlights, then details.
+4. **The subject,** each part with an `id`: base shapes, then shading, then highlights, then details.
 5. **Finish:** light effects, a fine grain (`feTurbulence`, opacity under 0.1) and a vignette (a radial gradient darkening the edges) tie it together.
 
 ## 4. Light makes shapes round
@@ -65,7 +65,7 @@ Flat (two flat tones per colour, light on one side), soft 3D (gradients, soft sh
 
 ## 9. Worked example: every layer above, in order
 
-A robin on a branch (`create_image` with this `svg`, `width` 1024). Read it for the technique (gradients toward the light, clip path for the core shadow, contact shadow, texture strokes, catchlights, grain and vignette), not to copy the bird.
+A robin on a branch (`create_image` with this `svg`, `width` 1024). Read it for the technique (its comments name each one), not to copy the bird.
 
 ```svg
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
@@ -136,7 +136,7 @@ A robin on a branch (`create_image` with this `svg`, `width` 1024). Read it for 
       <path d="M430 620 q14 10 28 0"/><path d="M480 590 q14 10 28 0"/><path d="M470 650 q14 10 28 0"/>
     </g>
   </g>
-  <path d="M560 420 C660 420 730 500 720 590 C700 660 640 690 590 680 C640 610 620 500 560 420 Z" fill="#5a3f31"/>
+  <path id="wing" d="M560 420 C660 420 730 500 720 590 C700 660 640 690 590 680 C640 610 620 500 560 420 Z" fill="#5a3f31"/>
   <g fill="none" stroke="#2f1f18" stroke-width="5" stroke-linecap="round" opacity="0.55">
     <path d="M600 520 C650 540 680 580 690 620"/><path d="M590 570 C630 590 650 620 660 655"/>
   </g>
@@ -175,7 +175,7 @@ The picture comes back to you. Look at it before you answer, and ask:
 
 The result also lists what Comedy Harness found (a missing `url(#id)`, another shape's viewBox, cut-off text, a missing font, an empty picture): fix those first.
 
-Fix the biggest problem and make it again; one or two rounds is normal. Save tries in your scratchpad (`path: "scratchpad/robin-1.png"`) and only the finished picture where the user will find it. Then tell the user in a line what you made and where it is.
+Fix the biggest problem (`source` + `changes`); one or two rounds is normal. Save tries in your scratchpad (`path: "scratchpad/robin-1.png"`) and only the finished picture where the user will find it. Then tell the user in a line what you made and where it is.
 
 ## 11. Still wrong after two rounds: switch how you draw it
 

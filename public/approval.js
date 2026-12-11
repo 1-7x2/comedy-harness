@@ -40,6 +40,8 @@ export const isLocalSite = (host) => !!host && LOCAL_HOST.test(host);
 const base = (p) => (p === 'dontask' || p === 'auto' ? 'workspace' : PRESETS.includes(p) ? p : 'reads');
 const has = (ctx, k) => (ctx.grants || []).includes(k);
 const outside = (ctx, p) => !!p && !ctx.inside(p);
+// The files a call writes to or reads its drawing from: create_image with source and no path changes the source itself.
+const editTargets = (name, args) => [args.path || args.folder || (name === 'create_image' && args.source) || '.', ...(name === 'create_image' && args.source ? [args.source] : [])];
 const patchFiles = (patch) => [...String(patch || '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$|^\+\+\+ (?:b\/)?(.+)$/gm)].map((m) => (m[1] || m[2] || m[3]).trim());
 
 // What "Always allow in this chat" remembers: the tool, or the tool reaching outside the working folder (when the OK
@@ -155,7 +157,7 @@ export function needsApproval(call, ctx) {
   if (ctx.mode === 'chat' && ['web_search', 'web_fetch', 'web_interact'].includes(name)) return false;
   if (preset === 'all') return false;
   if (READ_TOOLS.has(name)) return preset === 'ask';
-  if ((preset === 'workspace' || preset === 'sandbox') && EDIT_IN_FOLDER.includes(name)) return outside(ctx, args.path || args.folder || '.');
+  if ((preset === 'workspace' || preset === 'sandbox') && EDIT_IN_FOLDER.includes(name)) return editTargets(name, args).some((p) => outside(ctx, p));
   // A patch inside the working folder is an edit like any other there.
   if ((preset === 'workspace' || preset === 'sandbox') && name === 'apply_patch') { const files = patchFiles(args.patch); return !files.length || files.some((f) => outside(ctx, f)); }
   if (name === 'manage_task' && ['list', 'status', 'logs', 'read'].includes(String(args.action || 'list'))) return preset === 'ask';

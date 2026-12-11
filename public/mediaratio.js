@@ -85,6 +85,7 @@ const MODEL_FILES = /\.(glb|gltf|stl|obj)$/i;
 export function chatShape(tool, args = {}, { ratio = '', userText = '' } = {}) {
   if (!MEDIA.has(tool) || !ratio || userSetsShape(userText)) return { args };
   if (tool === 'create_image' && (args.icon === true || /\.ico$/i.test(String(args.path || '')))) return { args }; // icons are square
+  if (tool === 'create_image' && args.source) return { args }; // a picture changed or converted keeps its own shape
   const fmt = String(args.format || '').toLowerCase();
   if (tool === 'create_3d' && (['glb', 'gltf', 'stl', 'obj'].includes(fmt) || MODEL_FILES.test(String(args.path || '')))) return { args }; // a model file has no frame
   const kind = tool === 'create_video' || (tool === 'create_3d' && (['mp4', 'webm', 'gif'].includes(fmt) || Number(args.duration) > 0)) ? 'video' : 'image';

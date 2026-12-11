@@ -1508,6 +1508,8 @@ function commandPolicy(command, ws, ctx = {}) {
 }
 // The path limits for file tools: in Sandbox, nothing outside the working folder is written, and nothing outside it
 // (or the folders the user added to this chat) is read.
+// A drawing edited as text: how the model can look at what it changed (it said "nothing to check" of a logo it had not seen).
+const svgLook = (p, text) => (/\.svg$/i.test(String(p)) && /<svg[\s>]/i.test(text) ? `\nThis is a drawing, so look at it: create_image with source "${p}" and path "scratchpad/look.png". (create_image with source and changes edits it and shows it in one step.)` : '');
 const FILE_WRITE_TOOLS = new Set(['write_file', 'edit_file', 'multi_edit', 'package_app', 'notebook_edit']);
 const FILE_READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette']);
 function pathPolicy(toolName, args, ws, ctx = {}) {
@@ -1557,6 +1559,7 @@ function pathPolicy(toolName, args, ws, ctx = {}) {
   };
   if (FILE_WRITE_TOOLS.has(toolName)) return check(args?.path || args?.folder || '.', true);
   if (FILE_READ_TOOLS.has(toolName)) return check(args?.path || args?.image || '.', false);
+  if (toolName === 'create_image' && args?.source) return check(args.source, !args.path); // the drawing it changes or reads
   if (toolName === 'apply_patch') {
     for (const m of String(args?.patch || '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$|^\+\+\+ (?:b\/)?(.+)$/gm)) {
       const why = check((m[1] || m[2] || m[3]).trim(), true);
@@ -3548,7 +3551,7 @@ const tools = {
     observe(ctx?.sessionId, file, content);
     if (!existed) markCreated(ctx?.sessionId, file);
     const fileChange = makeFileChange(file, ws, existed ? 'modified' : 'added', before, content, content.slice(0, 1200));
-    return { text: `${existed ? 'Overwrote' : 'Created'} ${file} (${Buffer.byteLength(content)} bytes, ${content.split(/\r?\n/).length} lines)`, meta: { fileChanges: [fileChange] } };
+    return { text: `${existed ? 'Overwrote' : 'Created'} ${file} (${Buffer.byteLength(content)} bytes, ${content.split(/\r?\n/).length} lines)${svgLook(p, content)}`, meta: { fileChanges: [fileChange] } };
   },
 
   // Surgical edits (lib/edit.js): exact match first, then forgiving passes that must still find exactly one place;
@@ -3581,7 +3584,7 @@ const tools = {
       : `${String(args.old_string).split('\n').map((l) => `- ${l}`).join('\n')}\n${String(args.new_string ?? '').split('\n').map((l) => `+ ${l}`).join('\n')}`;
     const fileChange = makeFileChange(file, ws, 'modified', text, next, preview);
     const how = r.how === 'exact' ? '' : ` (${r.how})`;
-    return { text: `Edited ${file}: ${r.count} change${r.count === 1 ? '' : 's'}${how}. Now around line ${r.line}:\n${editedSnippet(next, r.line, r.endLine)}${droppedNote(droppedUses(text, next))}${outside}`, meta: { fileChanges: [fileChange] } };
+    return { text: `Edited ${file}: ${r.count} change${r.count === 1 ? '' : 's'}${how}. Now around line ${r.line}:\n${editedSnippet(next, r.line, r.endLine)}${droppedNote(droppedUses(text, next))}${outside}${svgLook(p, next)}`, meta: { fileChanges: [fileChange] } };
   },
 
   async multi_edit({ path: p, edits = [] }, ws, ctx) {
@@ -3612,7 +3615,7 @@ const tools = {
     await afterChange(ctx, file);
     observe(ctx?.sessionId, file, cur);
     const fileChange = makeFileChange(file, ws, 'modified', orig, cur, previews.join('\n\n'));
-    return { text: `Applied ${edits.length} edit${edits.length === 1 ? '' : 's'} (${total} change${total === 1 ? '' : 's'}) to ${file}, near line${lines.length === 1 ? '' : 's'} ${[...new Set(lines)].join(', ')}.${droppedNote(droppedUses(orig, cur))}`, meta: { fileChanges: [fileChange] } };
+    return { text: `Applied ${edits.length} edit${edits.length === 1 ? '' : 's'} (${total} change${total === 1 ? '' : 's'}) to ${file}, near line${lines.length === 1 ? '' : 's'} ${[...new Set(lines)].join(', ')}.${droppedNote(droppedUses(orig, cur))}${svgLook(p, cur)}`, meta: { fileChanges: [fileChange] } };
   },
 
   // Every file in the patch is worked out first (lib/edit.js applyHunks, with forgiving matching), and the integrity

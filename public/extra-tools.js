@@ -398,7 +398,8 @@ export const EXTRA_TOOL_DEFS = [
     name: 'create_image',
     description: 'Make a picture with code: an app icon or logo, a banner, an illustration, a chart or a diagram. '
       + 'svg: a whole <svg> document (best for icons and logos), or html with css: a page (layout, text, gradients; libs adds chart, mermaid, katex, gridjs). '
-      + 'Saves a PNG (or jpeg, webp); icon: true saves a Windows .ico with every size plus its 256 px PNG. '
+      + 'Saves a PNG (or jpeg, webp); a path ending in .svg (or format svg) saves the drawing itself as a real .svg file, sharp at any size and animated if it has animation; icon: true saves a Windows .ico with every size plus its 256 px PNG. '
+      + 'To change a part of a picture made from svg, never send the whole svg again: source (the .svg file, or the picture) and changes: [{part: "wing", svg: "<g id=\\"wing\\">...</g>"}], [{part: "wing", set: {fill: "#c33"}}] or [{find: "old text", replace: "new text"}]. So give each main part an id. '
       + 'ratio sets the shape (1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3, 4:5, 21:9); an svg\'s viewBox must have the same shape. '
       + 'The picture comes back to you, with what Comedy Harness found wrong in it (broken references, cut-off text, a missing font, an empty or flat picture): look at it and fix what is off before you call it done. '
       + 'When the same thing fails twice, switch method instead of trying it again: svg filters, masks, blur or text layout that break → html with css (layered gradients, box-shadow, filter: blur(), real text layout); an html layout that overflows or will not line up → svg with exact positions; a real object with depth and light → create_3d. '
@@ -407,7 +408,9 @@ export const EXTRA_TOOL_DEFS = [
     parameters: {
       type: 'object',
       properties: {
-        svg: { type: 'string', description: 'A whole <svg> document (with viewBox).' },
+        svg: { type: 'string', description: 'A whole <svg> document (with viewBox), each main part in a <g id="...">.' },
+        source: { type: 'string', description: 'Instead of svg: the .svg file, or a picture made from svg, to change (with changes) or to save in another format (with path).' },
+        changes: { type: 'array', items: { type: 'object' }, description: 'With source, in order: {part: "id", svg: "the part drawn again"}, {part, set: {attribute: value}}, {part, add: "before"|"after"|"inside", svg: "a new element"}, {part, remove: true}, {find, replace, all}.' },
         html: { type: 'string', description: 'A page to render (instead of svg).' },
         css: { type: 'string', description: 'Styles for html.' },
         ratio: RATIO_PARAM,
@@ -415,12 +418,12 @@ export const EXTRA_TOOL_DEFS = [
         height: { type: 'integer', description: 'Pixels (default: from ratio, else as wide as it is for svg, 1024 for html).' },
         scale: { type: 'number', description: 'Pixel density: 2 for a sharp @2x picture (default 1).' },
         background: { type: 'string', description: 'A CSS colour behind it (default transparent; white for jpeg).' },
-        format: { type: 'string', enum: ['png', 'jpeg', 'webp'] },
+        format: { type: 'string', enum: ['png', 'jpeg', 'webp', 'svg'] },
         quality: { type: 'number', description: 'jpeg/webp quality, 0 to 1.' },
         icon: { type: 'boolean', description: 'Save a .ico icon set (16 to 256 px) and its 256 px PNG.' },
         sizes: { type: 'array', items: { type: 'integer' }, description: 'icon: the sizes (default 16, 24, 32, 48, 64, 128, 256).' },
         libs: { type: 'array', items: { type: 'string', enum: ['chart', 'mermaid', 'katex', 'gridjs', 'richmd'] }, description: 'Libraries for html (Chart.js, Mermaid, KaTeX, Grid.js, Markdown).' },
-        path: { type: 'string', description: 'Where to save it, like "assets/logo.png" or "build/icon.ico".' },
+        path: { type: 'string', description: 'Where to save it, like "assets/logo.png", "assets/logo.svg" or "build/icon.ico".' },
         name: { type: 'string', description: 'A name for the file when there is no path.' },
       },
     },
@@ -436,6 +439,7 @@ export const EXTRA_TOOL_DEFS = [
       + 'In time: {sequence: [{at: 0.5, sound: "coin"}]}. Effects anywhere: effects: [{type: "reverb"|"delay"|"eq"|"compressor"|"filter"|"saturator"|"chorus"|"bitcrush", mix}], '
       + 'a real space {type: "space", kind: "cathedral"|"bathroom"|"cave"|"amp_4x12"|"telephone"|"guitar_body"...}, {type: "rotary"} (Leslie), {type: "pitch_shift", semitones} (keeps a voice natural), {type: "formant_shift", semitones} (bigger or smaller). '
       + 'character: "wet"|"underwater"|"distant"|"telephone"|"giant"|"robotic"... on the spec, a track or a layer adds the effects for it. list_presets: "recipes" gives ready specs for common effects. '
+      + 'Speech, with the computer\'s own voices: say: "Welcome back" (or a list of lines, one after another), with voice ("female", "male" or a name) and lang (the text\'s language, like "id"); in a spec, a layer {type: "speech", text, voice, lang, start} that takes effects and character like any other. '
       + 'Saves a .wav. For an app or game, sounds: {"shot": spec, "coin": spec} saves one small .js module that plays them (no audio files). '
       + 'You get back a description and a picture of the sound to check it. Guide: find_guide media-studio.',
     parameters: {
@@ -443,6 +447,10 @@ export const EXTRA_TOOL_DEFS = [
       properties: {
         preset: { type: 'string', description: 'A ready-made effect by name.' },
         spec: { type: 'object', description: 'The sound as data (layers, tracks, sequence, effects, duration, tempo, seed).' },
+        say: { type: 'string', description: 'A line to speak (a spoken line, a voice-over). A list of strings: several lines.' },
+        voice: { type: 'string', description: 'say: "female", "male", or a voice\'s name (list_presets: "voices").' },
+        lang: { type: 'string', description: 'say: the language of the text, like "en", "id" or "ja".' },
+        speed: { type: 'number', description: 'say: 0.5 (slow) to 2 (fast), default 1.' },
         sounds: { type: 'object', description: 'Several named specs saved as one .js module for an app: {"name": spec}.' },
         format: { type: 'string', enum: ['wav', 'module'], description: 'wav (default) or module (a .js file for an app).' },
         module_format: { type: 'string', enum: ['esm', 'global'], description: 'module: esm (import it, default) or global (a <script> tag that sets window.ComedySound).' },
@@ -450,7 +458,7 @@ export const EXTRA_TOOL_DEFS = [
         pitch: { type: 'number', description: 'preset: semitones up or down.' },
         seed: { type: 'integer', description: 'Another number gives another take of the same sound.' },
         bits: { type: 'integer', enum: [16, 24, 32] },
-        list_presets: { type: 'string', description: 'List instead of making a sound: "all" for every name, or one topic in full: "instruments", "sfx", "recipes", "materials", "spaces", "characters".' },
+        list_presets: { type: 'string', description: 'List instead of making a sound: "all" for every name, or one topic in full: "instruments", "sfx", "recipes", "materials", "spaces", "characters", "voices".' },
         path: { type: 'string', description: 'Where to save it, like "assets/sfx/shot.wav" or "src/sounds.js".' },
         name: { type: 'string', description: 'A name for the file when there is no path.' },
       },

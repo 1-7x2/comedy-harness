@@ -87,8 +87,9 @@ export const viewerOpen = () => !!open;
 export function closeImageViewer() { open?.close(true); }
 
 // src: a data: or http(s) address. editable: the picture is in the message box. onSave({ data, mime }) gets the
-// marked-up picture (base64, no data: prefix).
-export async function openImageViewer({ src, name = 'Picture', mime = 'image/png', editable = false, onSave, hint = 'Sent pictures can only be looked at. To change one, press Edit on your message.' }) {
+// marked-up picture (base64, no data: prefix). size: [width, height] for an SVG, which has no pixels of its own (a
+// browser calls it 150 × 150 when the file gives no size).
+export async function openImageViewer({ src, name = 'Picture', mime = 'image/png', editable = false, onSave, size = null, hint = 'Sent pictures can only be looked at. To change one, press Edit on your message.' }) {
   closeImageViewer();
   const img = new Image();
   // The load event, not img.decode(): decode waits for the page to be drawn, and never settles in a window that is
@@ -97,7 +98,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
   img.src = src;
   try { if (!(img.complete && img.naturalWidth)) await loaded; } catch { return false; }
   if (!img.naturalWidth) return false;
-  const W0 = img.naturalWidth; const H0 = img.naturalHeight;
+  const W0 = size?.[0] || img.naturalWidth; const H0 = size?.[1] || img.naturalHeight;
   const k = Math.min(1, MAX_SIDE / Math.max(W0, H0));
   const W = Math.max(1, Math.round(W0 * k)); const H = Math.max(1, Math.round(H0 * k));
   const el = document.createElement('div');
