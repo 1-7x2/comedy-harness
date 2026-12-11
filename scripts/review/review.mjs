@@ -171,7 +171,9 @@ const prDiff = (sha, main) => splitDiff(git('-c', 'core.quotePath=false', 'diff'
 
 function prepare(dir) {
   const { REPO, PR, SHA, MAIN } = env;
-  const base = `origin/${MAIN}`;
+  // What the pull request is compared with: its own base (a stacked pull request's is another branch). The rules
+  // (CLAUDE.md, REVIEW.md) always come from main.
+  const base = `origin/${env.BASE || MAIN}`;
   const comments = ghList(`repos/${REPO}/issues/${PR}/comments?per_page=100`);
   let since = lastReviewed(comments); let before = null;
   if (since) {
@@ -190,7 +192,7 @@ function prepare(dir) {
   fs.writeFileSync(path.join(dir, 'earlier-notes.txt'), notes.map((c) => `${c.path}:${c.line || c.original_line || '?'}  ${String(c.body).split('\n')[0]}`).join('\n') + '\n');
   const pr = JSON.parse(gh([`repos/${REPO}/pulls/${PR}`]));
   fs.writeFileSync(path.join(dir, 'about.md'), `# ${pr.title}\n\n${pr.body || ''}\n`);
-  for (const f of ['REVIEW.md', 'CLAUDE.md']) { try { fs.writeFileSync(path.join(dir, f), git('show', `${base}:${f}`)); } catch { /* main has none */ } }
+  for (const f of ['REVIEW.md', 'CLAUDE.md']) { try { fs.writeFileSync(path.join(dir, f), git('show', `origin/${MAIN}:${f}`)); } catch { /* main has none */ } }
   fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({ sha: SHA, since }));
   out('count', files.length); out('since', since);
   summary(files.length ? `${files.length} files to review${since ? `, changed since ${since.slice(0, 7)}` : ''} (${all.length} in the pull request; generated files and translations are left to the checks).`
