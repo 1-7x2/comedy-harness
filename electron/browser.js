@@ -431,7 +431,7 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
     if (name === 'navigate' && !args.tab && !chat.active) createTab(cid, 'about:blank');
     const tab = mustTab(chat, args);
     if (by === 'ai') startDrive(tab);
-    if (['click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'screenshot'].includes(name)) {
+    if (['click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'screenshot', 'zoom', 'drag'].includes(name)) {
       // Key, wheel and capture route to the front page. A tab shown in the app is already in front, and bringToFront
       // would also give it the keyboard.
       if (!wake(tab)) await tab.cdp.send('Page.bringToFront').catch(() => {});
@@ -568,7 +568,17 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
         }
         case 'evaluate': {
           const value = await ops.evaluate(tab.cdp, { js: args.js });
-          return opResult(tab, 'Evaluated JavaScript on the page.', { content: clip(JSON.stringify(value ?? null), 8000) });
+          return { ...opResult(tab, 'Evaluated JavaScript on the page.', { content: clip(JSON.stringify(value ?? null), 8000) }), value };
+        }
+        case 'zoom': {
+          const z = await ops.zoom(tab.cdp, { region: args.region ?? [args.x0, args.y0, args.x1, args.y1], scale: args.scale });
+          tab.lastShot = z.shot;
+          return opResult(tab, `Zoomed in on [${z.region.join(', ')}] at ${z.scale}x (${Math.round(z.shot.length * 0.75 / 1024)} KB).`, { screenshot: z.shot });
+        }
+        case 'drag': {
+          const d = await ops.drag(tab.cdp, args, tab.refs);
+          const snap = await autoSnapshot(tab);
+          return opResult(tab, `Dragged from ${d.from.x},${d.from.y} to ${d.to.x},${d.to.y}.`, { snapshot: snap });
         }
         case 'dialog': {
           const d = await tab.dialog.answer({ accept: args.accept !== false, text: args.text });
@@ -583,6 +593,7 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
           return opResult(tab, 'Opened DevTools for this tab.');
         }
         case 'resize': {
+          args = ops.resizeArgs(args); // preset: mobile, tablet or desktop
           const w = Number(args.width) || 0;
           const h = Number(args.height) || 0;
           if (!w || !h || args.reset) {

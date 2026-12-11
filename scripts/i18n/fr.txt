@@ -3304,3 +3304,74 @@
 3374	Aucun port libre pour la page du téléphone.
 3375	Approuver depuis votre téléphone sur le même Wi-Fi
 3376	Aucun projet : cette discussion travaille dans le dossier partagé de Comedy Harness ({0}). Les commandes et les fichiers y vont, et une appli reçoit son propre dossier dans Projects. Choisissez un dossier pour travailler sur un projet.
+3377	Aucun dossier de projet
+3378	Git worktree : {0}
+3379	Ce PC
+3380	Où ce chat s’exécute
+3381	Ouvrir dans {0}
+3382	Choisir un éditeur
+3383	Exécuter {0}
+3384	Actions du script
+3385	Actions du projet
+3386	Choisir une action du projet
+3387	Ajouter un script de projet
+3388	Aucune branche
+3389	Actions Git
+3390	…et {0} de plus
+3391	Aucune modification
+3392	Modifications
+3393	par rapport à {0}
+3394	Non commité
+3395	Choisir ce qui s’affiche
+3396	Afficher {0} de plus
+3397	Commiter
+3398	Commiter et pousser
+3399	Commiter, pousser et PR
+3400	Pousser et créer une PR
+3401	Créer une PR
+3402	À jour avec son dépôt distant.
+3403	Copier le chemin complet
+3404	Depuis {0}
+3405	Exécuter sur
+3406	Une copie séparée du projet sur une nouvelle branche
+3407	Une nouvelle branche dans ce dossier
+3408	Ouvert dans {0}
+3409	Modifier le script de projet
+3410	Une commande que vous lancez souvent dans ce projet, à un clic. Elle s’exécute dans un terminal de l’onglet Terminaux.
+3411	Icône
+3412	L’exécuter dans chaque nouveau worktree (pour le préparer)
+3413	Le script est retiré de ce projet. Rien d’autre ne change.
+3414	Pousser vers {0} ?
+3415	Vous êtes sur la branche par défaut : les commits vont directement dans {0} sur le dépôt distant.
+3416	Envoi…
+3417	{0} poussé.
+3418	Récupération…
+3419	Les dernières modifications ont été récupérées.
+3420	Rien à commiter : aucun fichier modifié.
+3421	Sur la branche {0}.
+3422	C’est la branche par défaut.
+3423	{0} fichiers
+3424	Choisissez au moins un fichier à commiter.
+3425	Écrivez d’abord un message de commit (ou appuyez sur Écrire avec l’IA).
+3426	nouveau
+3427	Onglet Fichiers
+3428	Basculez sur une branche avant de commiter ou de pousser.
+3429	Ajoutez un dépôt distant « origin » avant de pousser.
+3430	La branche est à jour. Rien à faire.
+3431	Pas encore de commits à pousser.
+3432	Synchroniser la branche
+3433	La branche et son dépôt distant ont tous deux changé. Récupérez d’abord (merge ou rebase).
+3434	La branche est en retard sur son dépôt distant. Récupérez d’abord.
+3435	Ce projet n’a pas de dépôt distant origin sur GitHub.
+3436	Cette branche a déjà une pull request ouverte.
+3437	Vous êtes sur la branche par défaut : créez d’abord une branche pour la pull request.
+3438	Pas encore de commits pour une pull request.
+3439	Ouvrir dans
+3440	Scripts du projet
+3441	Lint
+3442	Compiler
+3443	Déboguer
+3444	Explorateur de fichiers
+3445	Cet éditeur est introuvable sur ce PC.
+3446	{0} n’a pas démarré.
+3447	Ces fichiers n’ont aucune modification.

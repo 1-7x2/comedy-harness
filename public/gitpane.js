@@ -324,7 +324,8 @@ export async function renderGit(box, ctx) {
 }
 
 // ---- branches
-async function openBranches(ctx, st) {
+// (also the project panel's branch row, public/projectpanel.js)
+export async function openBranches(ctx, st) {
   const { esc, T } = ctx;
   const r = await gget(ctx, 'branches');
   const cur = r.current || st.branch || '';
@@ -509,6 +510,13 @@ export async function openGitHubModal(ctx, initialTab = 'prs', initialPrNumber =
   s.view = n ? { kind: 'pr', number: n } : null;
   s.panel = null; s.panelText = ''; s.keepScroll = null;
   if (n) drop(s, `pr:${n}`);
+  ghMount(ctx, s);
+}
+
+// The New pull request form on its own (the project panel's Create PR): the branch as it is now.
+export function openNewPr(ctx) {
+  const s = ghOf(ctx.ws);
+  s.tab = 'prs'; s.view = { kind: 'newpr' }; s.newPr = null; s.panel = null; s.panelText = ''; s.keepScroll = null;
   ghMount(ctx, s);
 }
 

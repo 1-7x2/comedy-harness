@@ -2286,3 +2286,54 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .phone-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .phone-code { font-family: var(--mono); font-size: 22px; font-weight: 600; letter-spacing: 3px; color: var(--text); }
 .phone-devs { margin: 6px 0; }
+
+/* ---- The project panel at the top of the Tasks tab (public/projectpanel.js), after T3 Code's details panel:
+   32 px rows (40 screen pixels at 125%), 16 px icons, 8 px corners and gaps, so every edge lands on a whole pixel. */
+.pp-card { display: flex; flex-direction: column; flex: none; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 4px; }
+.pp-card:empty { display: none; }
+.pp-block { display: flex; flex-direction: column; }
+.pp-block + .pp-block { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+.pp-row { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: color-mix(in srgb, var(--text) 86%, transparent); font: inherit; font-size: 13px; font-weight: 500; line-height: 16px; text-align: left; cursor: pointer; }
+.pp-row:hover { background: var(--hover); color: var(--text); }
+.pp-row:focus-visible { outline: 1px solid var(--line-2); outline-offset: -1px; }
+.pp-row > .ic, .pp-trail .ic, .pp-chev .ic { width: 16px; height: 16px; color: var(--muted); opacity: 1; vertical-align: 0; }
+.pp-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-trail, .pp-chev { margin-left: auto; display: inline-flex; flex: none; }
+.pp-split { display: flex; align-items: center; border-radius: 8px; }
+.pp-split:hover { background: var(--hover); }
+.pp-split .pp-row:hover { background: var(--hover); }
+.pp-split .pp-primary { flex: 1; border-radius: 8px 0 0 8px; }
+.pp-split .pp-secondary { width: 32px; flex: none; justify-content: center; padding: 0; border-radius: 0 8px 8px 0; }
+.pp-sep { width: 1px; height: 16px; flex: none; background: transparent; }
+.pp-split:hover .pp-sep { background: var(--line-2); }
+.pp-row.pp-off { color: var(--faint); }
+.pp-multi { height: auto; min-height: 32px; padding-top: 8px; padding-bottom: 8px; align-items: flex-start; }
+.pp-pr-text { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.pp-pr-meta { align-self: flex-end; display: inline-flex; align-items: center; gap: 4px; flex: none; white-space: nowrap; }
+.pp-pr-num { color: var(--muted); font-variant-numeric: tabular-nums; }
+.pp-tone { display: inline-flex; }
+.pp-tone .ic { width: 16px; height: 16px; opacity: 1; vertical-align: 0; }
+.pp-tone-ok { color: var(--ok); } .pp-tone-bad { color: var(--bad); } .pp-tone-wait { color: var(--muted); } .pp-tone-muted { color: var(--faint); } .pp-tone-accent { color: var(--accent); }
+.pp-more { color: var(--muted); }
+.pp-row .ic.pp-up { transform: rotate(180deg); }
+.pp-ch { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; }
+.pp-ch-name { flex: none; }
+.pp-ch-base { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-weight: 400; }
+.pp-ch-n { margin-left: auto; padding-left: 8px; display: inline-flex; gap: 8px; flex: none; font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--faint); font-variant-numeric: tabular-nums; }
+.pp-add { color: var(--ok); } .pp-del { color: var(--bad); }
+.menu .m-head { padding: 6px 10px 2px; font-size: 11.5px; font-weight: 600; color: var(--faint); }
+.menu .m-item.dis { opacity: .5; cursor: default; }
+.menu .m-item.dis:hover { background: none; }
+.menu .mi-side { margin-left: auto; width: 24px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.menu .mi-side:hover { background: var(--hover); color: var(--text); }
+.menu .mi-side .ic { width: 14px; height: 14px; vertical-align: 0; }
+.menu.pp-pop { min-width: 240px; max-width: 380px; }
+.pp-icons { display: flex; gap: 8px; }
+.pp-icon-pick { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line-2); border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.pp-icon-pick:hover { background: var(--hover); color: var(--text); }
+.pp-icon-pick.on { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.pp-files-head { margin-top: 10px; }
+.pp-files { max-height: 34vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
+.pp-file { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.pp-file-path { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pp-cfiles { max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }

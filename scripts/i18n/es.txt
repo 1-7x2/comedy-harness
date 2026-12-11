@@ -3303,3 +3303,74 @@
 3374	No hay ningún puerto libre para la página del teléfono.
 3375	Aprobar desde tu teléfono en la misma Wi-Fi
 3376	Sin proyecto: este chat trabaja en la carpeta compartida de Comedy Harness ({0}). Los comandos y archivos van ahí, y una app recibe su propia carpeta en Projects. Elige una carpeta para trabajar en un proyecto.
+3377	Sin carpeta de proyecto
+3378	Git worktree: {0}
+3379	Este PC
+3380	Dónde se ejecuta este chat
+3381	Abrir en {0}
+3382	Elegir un editor
+3383	Ejecutar {0}
+3384	Acciones del script
+3385	Acciones del proyecto
+3386	Elegir acción del proyecto
+3387	Añadir script del proyecto
+3388	Sin rama
+3389	Acciones de Git
+3390	…y {0} más
+3391	Sin cambios
+3392	Cambios
+3393	frente a {0}
+3394	Sin commit
+3395	Elegir qué mostrar
+3396	Mostrar {0} más
+3397	Commit
+3398	Commit y push
+3399	Commit, push y PR
+3400	Push y crear PR
+3401	Crear PR
+3402	Al día con su remoto.
+3403	Copiar ruta completa
+3404	De {0}
+3405	Ejecutar en
+3406	Una copia aparte del proyecto en una rama nueva
+3407	Una rama nueva en esta carpeta
+3408	Abierto en {0}
+3409	Editar script del proyecto
+3410	Un comando que ejecutas a menudo en este proyecto, a un clic. Se ejecuta en una terminal de la pestaña Terminales.
+3411	Icono
+3412	Ejecutarlo en cada worktree nuevo (para prepararlo)
+3413	El script se quita de este proyecto. Nada más cambia.
+3414	¿Hacer push a {0}?
+3415	Estás en la rama predeterminada: los commits van directo a {0} en el remoto.
+3416	Haciendo push…
+3417	Push de {0} hecho.
+3418	Haciendo pull…
+3419	Se trajeron los últimos cambios.
+3420	Nada que hacer commit: no cambió ningún archivo.
+3421	En la rama {0}.
+3422	Es la rama predeterminada.
+3423	{0} archivos
+3424	Elige al menos un archivo para el commit.
+3425	Escribe primero un mensaje de commit (o pulsa Escribir con IA).
+3426	nuevo
+3427	Pestaña Archivos
+3428	Haz checkout de una rama antes de hacer commit o push.
+3429	Añade un remoto “origin” antes de hacer push.
+3430	La rama está al día. No hay nada que hacer.
+3431	Aún no hay commits para hacer push.
+3432	Sincronizar rama
+3433	La rama y su remoto cambiaron los dos. Haz pull primero (merge o rebase).
+3434	La rama va por detrás de su remoto. Haz pull primero.
+3435	Este proyecto no tiene un remoto origin de GitHub.
+3436	Esta rama ya tiene un pull request abierto.
+3437	Estás en la rama predeterminada: crea primero una rama para el pull request.
+3438	Aún no hay commits para un pull request.
+3439	Abrir en
+3440	Scripts del proyecto
+3441	Lint
+3442	Compilar
+3443	Depurar
+3444	Explorador de archivos
+3445	Ese editor no se encontró en este PC.
+3446	{0} no se inició.
+3447	Esos archivos no tienen cambios.

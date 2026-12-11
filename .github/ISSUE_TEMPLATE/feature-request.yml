@@ -1,0 +1,40 @@
+name: Feature request
+description: An idea, a new feature or an improvement
+labels: ["enhancement"]
+body:
+  - type: checkboxes
+    id: verified
+    attributes:
+      label: Not asked for before
+      options:
+        - label: I searched the open and closed issues and this hasn't been suggested yet.
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What you'd like Comedy Harness to do. Other apps that already do it well are useful to name.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating systems it matters on
+      multiple: true
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - All of them
+    validations:
+      required: false
