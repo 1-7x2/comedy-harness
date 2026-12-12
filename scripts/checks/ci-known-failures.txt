@@ -1,0 +1,53 @@
+# Checks that fail on GitHub's machines for reasons outside the code (8.3 short paths like RUNNER~1, tools the machine
+# already has, ports that are taken, a system that isn't Windows). scripts/ci-checks.mjs lets these fail there and stops
+# on any other. One per line, "<windows|linux|macos>: <the check's name>". The whole suite still has to pass on a
+# developer's PC. A check that passes again on GitHub is reported in the run's summary: take it off this list then.
+windows: code tools: a PC without them lists each as missing, needed or coming with its language
+windows: code tools: Go, the .NET SDK and Java download when a server needs them; gofmt and dotnet format come with them
+windows: environments: testEnvironment on folders and repos, setup scripts run with env vars
+windows: a 2D and a 3D scene with a transition, effects and the rig make one video as long as the scenes
+windows: a helper's own worktree: made from the last commit, its changes committed on a branch, listed, removed
+windows: the server: check commands by project kind, ripgrep, recall through the index, @ mentions, support bundle
+windows: a phone that comes back gets what still waits, and what was answered meanwhile is taken away
+windows: only a paired phone listens: unknown names, removed phones and guessed keys get nothing
+windows: a test notification, a restart, and switching the feature off with a phone still listening
+windows: an answered notification also leaves the app's list, after the app saved the button that worked
+windows: the same button pressed again is fine; the other one is refused
+windows: the same over a WebSocket, with the app's pings answered
+windows: Changes vs origin/main, the scripts' folder for a worktree, and committing only chosen files
+windows: a throwaway copy with its Git history: uncommitted changes over it, no remote
+linux: a page is photographed with the browser on this PC (headless, own profile)
+linux: cli.js subprocess smoke checks (--help, --version, projects, skills, piped /exit)
+linux: structural search: ast-grep when it is on this PC, the pattern as text when it is not
+linux: Sandbox: files and commands stay in the working folder; the denylist matches whole phrases
+linux: the server: approvals required and used once, Don't ask refuses, scopes, shells, fetch-then-eval
+linux: Windows installer templates: .sed, install.cmd, install.ps1, uninstall.cmd
+linux: the guard: stale reads, tests stay on, no shell rewrites of existing files
+linux: the server: check commands by project kind, ripgrep, recall through the index, @ mentions, support bundle
+linux: it runs in the working folder and asks outside it
+linux: the worked example in skills/3d-craft renders cleanly
+linux: renderVideo canvas mode produces MP4 with avc1 + mp4a, poster, and contact sheet
+linux: media tools run in the working folder and ask outside it
+linux: Changes vs origin/main, the scripts' folder for a worktree, and committing only chosen files
+linux: sandbox AST path containment catches nested escapes, redirections, aliases, and -enc
+linux: a vault at the top of a drive has no folder name: it goes by its path
+linux: tidy: what earlier versions left goes where it belongs, nothing replaced or deleted
+windows: two phones: both are told, with buttons of their own, and the answer of one clears the other
+linux: a 2D and a 3D scene with a transition, effects and the rig make one video as long as the scenes
+macos: type: focus, select-all, delete, then Input.insertText (never a .value assignment); Enter when submit
+macos: cli.js subprocess smoke checks (--help, --version, projects, skills, piped /exit)
+macos: the tool calls a run_code script makes: live, kept with the result, and on the event stream
+macos: a real run: servers.<server>.<tool> with parsed data, filtering in code, fs, store and skills
+macos: code tools: a download that does not match its checksum is refused; a failure waits 6 hours, Install missing tries at once
+macos: environments: testEnvironment on folders and repos, setup scripts run with env vars
+macos: Step 22 + 23 E2E: CLI sticky router:auto, PDFs as text for every model, sound files measured
+macos: Sandbox: files and commands stay in the working folder; the denylist matches whole phrases
+macos: a helper's own worktree: made from the last commit, its changes committed on a branch, listed, removed
+macos: the server: approvals required and used once, Don't ask refuses, scopes, shells, fetch-then-eval
+macos: Windows installer templates: .sed, install.cmd, install.ps1, uninstall.cmd
+macos: the guard: stale reads, tests stay on, no shell rewrites of existing files
+macos: the server: check commands by project kind, ripgrep, recall through the index, @ mentions, support bundle
+macos: code mode: tools from code under the chat's rules, a locked-down process, variables kept, time limit
+macos: it runs in the working folder and asks outside it
+macos: the worked example in skills/3d-craft renders cleanly
+macos: media tools run in the working folder and ask outside it
