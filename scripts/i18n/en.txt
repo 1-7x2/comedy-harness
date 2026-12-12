@@ -3605,3 +3605,49 @@
 3662	Keep waiting
 3663	A few downloads are still running. Wait for them to finish before you close the setup.
 3664	An AI agent that works on your PC, with models on this PC or from the cloud. First pick your language; the app uses it too, and you can change it later in Settings.
+3665	Comedy Harness is still being removed. This window can close once that is done.
+3666	The uninstaller could not start: {0}
+3667	{0} answered {1}
+3668	{0} answered {1} (too many requests for now; try again later)
+3669	{0}'s newest release ({1}) has no file for this PC
+3670	GitHub lists no checksum for {0}, so it is not installed
+3671	this needs administrator rights, and pkexec (the password window) is not on this PC
+3672	there is no way to install it here by itself
+3673	it did not come
+3674	{0} did not finish
+3675	Apple's developer tools were not installed (the window was closed, or it takes longer)
+3676	the password window was closed
+3677	{0} is not signed by {1}'s publisher, so it was not run (Windows says: {2})
+3678	its setup ended with code {0}
+3679	Ollama's install script did not finish
+3680	the zip could not be unpacked
+3681	the disk image could not be opened
+3682	{0} has no {1}.app in it
+3683	{0}.app did not pass Apple's signature check, so it was not installed
+3684	{0}.app could not be copied
+3685	the files could not be copied
+3686	the app could not be copied
+3687	the PATH could not be changed
+3688	No terminal program was found
+3689	{0} is not installed
+3690	Only Ollama, Obsidian and a terminal can be opened from here
+3691	settings.json could not be read, so the language was not saved there
+3692	already running
+3693	The uninstaller runs from the desktop app.
+3694	deleted {0}
+3695	skipped {0}
+3696	could not delete {0}: {1}
+3697	removed {0}
+3698	removed the comedy:// handler
+3699	took {0} off PATH
+3700	took {0} off PATH in {1}
+3701	{0}: no uninstaller found
+3702	{0}: uninstalled
+3703	{0}: uninstaller ended with code {1}
+3704	{0}: not uninstalled
+3705	IDE connections removed
+3706	IDE connections: {0}
+3707	sandbox: {0}
+3708	stopped: {0}
+3709	removed the comedy-harness package
+3710	the comedy-harness package was not removed: {0}

@@ -3591,3 +3591,49 @@
 3662	Continuar esperando
 3663	Alguns downloads ainda estão em andamento. Espere que terminem antes de fechar a instalação.
 3664	Um agente de IA que trabalha no seu PC, com modelos neste PC ou na nuvem. Primeiro escolha seu idioma; o app também o usa, e você pode mudá-lo depois em Configurações.
+3665	O Comedy Harness ainda está sendo removido. Esta janela pode fechar quando isso terminar.
+3666	O desinstalador não pôde iniciar: {0}
+3667	{0} respondeu {1}
+3668	{0} respondeu {1} (pedidos demais no momento; tente de novo mais tarde)
+3669	A versão mais recente de {0} ({1}) não tem um arquivo para este PC
+3670	O GitHub não lista uma soma de verificação para {0}, por isso ele não é instalado
+3671	isto precisa de direitos de administrador, e o pkexec (a janela de senha) não está neste PC
+3672	não há como instalá-lo aqui sozinho
+3673	não chegou
+3674	{0} não terminou
+3675	As ferramentas de desenvolvedor da Apple não foram instaladas (a janela foi fechada, ou leva mais tempo)
+3676	a janela de senha foi fechada
+3677	{0} não é assinado pelo editor de {1}, por isso não foi executado (o Windows diz: {2})
+3678	o instalador terminou com o código {0}
+3679	O script de instalação do Ollama não terminou
+3680	não foi possível descompactar o zip
+3681	não foi possível abrir a imagem de disco
+3682	{0} não contém nenhum {1}.app
+3683	{0}.app não passou na verificação de assinatura da Apple, por isso não foi instalado
+3684	não foi possível copiar {0}.app
+3685	não foi possível copiar os arquivos
+3686	não foi possível copiar o app
+3687	não foi possível alterar o PATH
+3688	Nenhum programa de terminal foi encontrado
+3689	{0} não está instalado
+3690	Daqui só é possível abrir o Ollama, o Obsidian e um terminal
+3691	não foi possível ler o settings.json, por isso o idioma não foi salvo lá
+3692	já está em execução
+3693	O desinstalador é executado pelo app de desktop.
+3694	excluído: {0}
+3695	ignorado: {0}
+3696	não foi possível excluir {0}: {1}
+3697	removido: {0}
+3698	o manipulador de comedy:// foi removido
+3699	{0} foi tirado do PATH
+3700	{0} foi tirado do PATH em {1}
+3701	{0}: nenhum desinstalador encontrado
+3702	{0}: desinstalado
+3703	{0}: o desinstalador terminou com o código {1}
+3704	{0}: não foi desinstalado
+3705	conexões com IDEs removidas
+3706	conexões com IDEs: {0}
+3707	sandbox: {0}
+3708	parou: {0}
+3709	o pacote comedy-harness foi removido
+3710	o pacote comedy-harness não foi removido: {0}

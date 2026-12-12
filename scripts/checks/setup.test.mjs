@@ -628,3 +628,122 @@ test('the clean-up script really runs once it is started, and deletes only what 
     assert.ok(fs.existsSync(kept), 'the folder next to it is still there');
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); fs.rmSync(script, { force: true }); }
 });
+
+// ---------------------------------------------------------------- the third review's fixes (2026-12-12)
+test('the caches never take a folder that holds a kept one, and on Windows a comedy-harness folder is yours', async () => {
+  const { appParts } = await import('../../lib/setup/uninstall.js');
+  // The data folder one level further down in the app's own folder (COMEDY_DATA=<userData>\work\data), and the shared
+  // files in it too.
+  const pc = fakePc('nested-data');
+  const work = path.join(pc.userData, 'work'); const data = path.join(work, 'data');
+  fs.mkdirSync(work); fs.renameSync(pc.data, data);
+  const shared = path.join(pc.userData, 'shared'); const outputDir = path.join(shared, 'files'); mk(path.join(outputDir, 'a.txt'));
+  const plan = await uninstallPlan({ dataDir: data, installDir: pc.app, record: {}, home: pc.home, userData: pc.userData, outputDir, worktrees: path.join(pc.base, 'worktrees') });
+  const caches = plan.remove.find((g) => g.id === 'caches').paths.map((p) => path.resolve(p));
+  assert.ok(caches.includes(path.resolve(pc.userData, 'Cache')), 'Electron\'s own caches still go');
+  assert.ok(!caches.includes(path.resolve(work)), 'not the folder the kept chats are in');
+  assert.ok(!caches.includes(path.resolve(shared)), 'not the folder the kept files are in');
+  assert.ok(plan.keep.find((g) => g.id === 'chats').paths.length);
+
+  // comedy-harness is the Linux program's name. On Windows a folder of that name (a copy of the source) is yours.
+  const mine = path.join(tmp, 'pick-with-source'); mk(path.join(mine, 'comedy-harness', 'package.json'), '{}');
+  if (WIN) {
+    assert.equal(installTarget(mine), path.join(mine, 'Comedy Harness'), 'the app gets a folder of its own beside it');
+    assert.equal(appParts(mine), null, 'without Comedy Harness.exe it is not the app\'s folder');
+    mk(path.join(mine, 'Comedy Harness.exe'));
+    const got = appParts(mine);
+    assert.equal(got.whole, false);
+    assert.ok(!got.parts.some((p) => path.basename(p) === 'comedy-harness'), 'the comedy-harness folder stays');
+  } else assert.equal(installTarget(mine), mine, 'off Windows it is the Linux program: an older install');
+});
+
+test('the uninstaller can\'t be closed half-way, and an uninstaller that can\'t start is said, not swallowed', async () => {
+  const page = fs.readFileSync(path.join(ROOT, 'public', 'setup.js'), 'utf8');
+  assert.match(page, /if \(where === 'uninstall'\) \{ e\.preventDefault\(\); e\.returnValue = ''; holding = true;/);
+  assert.ok(page.indexOf("where === 'uninstall') { e.preventDefault()") < page.indexOf("if (where !== 'setup') return;"), 'before the setup-only part');
+  assert.match(page, /holding \? '<div class="note-box">Comedy Harness is still being removed\. This window can close once that is done\.<\/div>'/);
+  const main = fs.readFileSync(path.join(ROOT, 'electron', 'main.js'), 'utf8').replace(/\r\n/g, '\n');
+  const start = main.slice(main.indexOf('global.electronStartUninstall'), main.indexOf("app.on('before-quit'"));
+  assert.match(start, /c\.once\('error', \(e\) => resolve\(\{ ok: false, error: `The uninstaller could not start: \$\{e\.message\}` \}\)\)/);
+  assert.match(start, /c\.once\('spawn', \(\) => \{ c\.unref\(\); setTimeout\(\(\) => \{ quitting\.value = true; app\.quit\(\); \}, 500\); resolve\(\{ ok: true \}\); \}\)/);
+  assert.equal((start.match(/app\.quit\(\)/g) || []).length, 1, 'the app quits only once the uninstaller has started');
+  // The route turns a failed start into an error the app shows.
+  const { createSetup } = await import('../../lib/setup/index.js');
+  let answer = { ok: false, error: 'The uninstaller could not start: spawn ENOENT' };
+  const handle = createSetup({ dataDir: path.join(tmp, 'uw-data'), mode: 'app', uninstallWindow: async () => answer });
+  const call = async () => {
+    const req = Object.assign((async function* () { yield Buffer.from('{}'); })(), { method: 'POST', url: '/api/setup/uninstall-window' });
+    let status = 0; let out = '';
+    await handle(req, { writeHead: (s) => { status = s; }, end: (t) => { out = t; } }, new URL('/api/setup/uninstall-window', 'http://127.0.0.1'));
+    return { status, body: JSON.parse(out) };
+  };
+  assert.deepEqual(await call(), { status: 500, body: answer });
+  answer = { ok: true };
+  assert.deepEqual(await call(), { status: 200, body: { ok: true } });
+});
+
+test('install.sh hands its --prefix to the setup window, which installs there and starts the app from there', async () => {
+  const { renderUserInstallSh } = await import('../installer/linux.mjs');
+  const text = renderUserInstallSh({ version: '1.0.4' });
+  assert.match(text, /CH_SETUP_PREFIX="\$\{PREFIX\}" CH_SETUP_SH="\$\{SCRIPT_DIR\}\/install\.sh" "\$\{SCRIPT_DIR\}\/app\/comedy-harness" --setup/);
+  const idx = fs.readFileSync(path.join(ROOT, 'lib', 'setup', 'index.js'), 'utf8');
+  assert.match(idx, /\[inst\.sh, '--silent', \.\.\.\(inst\.prefix \? \['--prefix', inst\.prefix\] : \[\]\)\]/);
+  assert.match(idx, /return defaultInstallDir\(inst\.prefix\);/);
+  const mode = fs.readFileSync(path.join(ROOT, 'electron', 'setupmode.js'), 'utf8');
+  assert.match(mode, /prefix: env\.CH_SETUP_SH && env\.CH_SETUP_PREFIX \? path\.resolve\(env\.CH_SETUP_PREFIX\) : ''/);
+  assert.match(mode, /path\.join\(record\.installDir, '\.\.', '\.\.', 'bin', 'comedy-harness'\)/, 'the launcher install.sh wrote, beside the app');
+  if (!WIN && process.platform !== 'darwin') {
+    const { defaultInstallDir } = await import('../../lib/setup/index.js');
+    assert.equal(defaultInstallDir('/srv/apps'), '/srv/apps/opt/comedy-harness');
+    assert.equal(defaultInstallDir(), path.join(os.homedir(), '.local', 'opt', 'comedy-harness'));
+  }
+  // The script itself, run with a stand-in for the app: what the window gets.
+  // sh: on Windows the one Git for Windows brings (not always on PATH).
+  const shell = ['sh', ...(WIN ? [path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Git', 'bin', 'sh.exe')] : [])].find((s) => spawnSync(s, ['-c', 'exit 0']).status === 0);
+  if (!shell) return; // no sh here
+  const dir = path.join(tmp, 'install-sh'); const pfx = path.join(tmp, 'install-sh-prefix'); const out = path.join(tmp, 'install-sh-window.txt');
+  mk(path.join(dir, 'install.sh'), text);
+  mk(path.join(dir, 'app', 'comedy-harness'), '#!/bin/sh\nprintf \'%s\\n%s\\n%s\\n\' "$CH_SETUP_PREFIX" "$CH_SETUP_SH" "$*" > "$CH_TEST_OUT"\nexit 0\n');
+  fs.chmodSync(path.join(dir, 'app', 'comedy-harness'), 0o755);
+  const env = { ...process.env, DISPLAY: ':0', CH_TEST_OUT: out.replace(/\\/g, '/') };
+  delete env.CH_SETUP_CONSOLE; delete env.WAYLAND_DISPLAY;
+  const r = spawnSync(shell, [path.join(dir, 'install.sh').replace(/\\/g, '/'), '--prefix', pfx.replace(/\\/g, '/')], { env, encoding: 'utf8', timeout: 60000 });
+  assert.equal(r.status, 0, r.stderr);
+  const [prefix, sh, args] = fs.readFileSync(out, 'utf8').split('\n');
+  assert.equal(prefix, pfx.replace(/\\/g, '/'), 'the window gets the prefix');
+  assert.match(sh, /install\.sh$/); assert.equal(args, '--setup');
+  assert.ok(!fs.existsSync(pfx), 'the window installs, not the script');
+});
+
+test('what the setup writes itself (errors, the uninstaller\'s log) is shown in the page\'s language', async () => {
+  const { usePack, tr } = await import('../../public/i18n.js');
+  const pack = (c) => JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'i18n', `${c}.json`), 'utf8')).strings;
+  usePack('de', pack('de'));
+  try {
+    assert.equal(tr('deleted C:\\Users\\a\\AppData\\Roaming\\Comedy Harness'), 'gelöscht: C:\\Users\\a\\AppData\\Roaming\\Comedy Harness');
+    assert.equal(tr('could not delete /x: EBUSY'), 'konnte /x nicht löschen: EBUSY');
+    assert.equal(tr('the password window was closed'), 'das Passwortfenster wurde geschlossen');
+    assert.equal(tr('GitHub answered 403 (too many requests for now; try again later)'), 'GitHub antwortete 403 (gerade zu viele Anfragen; versuche es später noch einmal)');
+    assert.equal(tr('GitHub lists no checksum for OllamaSetup.exe, so it is not installed'), 'GitHub nennt keine Prüfsumme für OllamaSetup.exe, darum wird es nicht installiert');
+    assert.equal(tr('Ollama: uninstalled'), 'Ollama: deinstalliert');
+    assert.equal(tr('stopped: EPERM'), 'abgebrochen: EPERM');
+    assert.equal(tr('npm ERR! code ENOTFOUND'), 'npm ERR! code ENOTFOUND', 'a program\'s own words stay as they are');
+  } finally { usePack('en'); }
+  const page = fs.readFileSync(path.join(ROOT, 'public', 'setup.js'), 'utf8');
+  assert.match(page, /<span class="notranslate">\$\{esc\(said\(s\.error\)\)\}<\/span>/, 'a step\'s error');
+  assert.match(page, /S\.job\.log\.map\(\(l\) => esc\(said\(l\)\)\)/, 'the uninstaller\'s log');
+  assert.match(page, /n\.textContent = said\(text\);/, 'an error from the server');
+  // Every fixed wording the setup can show is in the list to translate.
+  const en = fs.readFileSync(path.join(ROOT, 'scripts', 'i18n', 'en.txt'), 'utf8');
+  for (const s of ['{0} answered {1}', '{0}\'s newest release ({1}) has no file for this PC', 'this needs administrator rights, and pkexec (the password window) is not on this PC',
+    'there is no way to install it here by itself', 'it did not come', '{0} did not finish', 'Apple\'s developer tools were not installed (the window was closed, or it takes longer)',
+    '{0} is not signed by {1}\'s publisher, so it was not run (Windows says: {2})', 'its setup ended with code {0}', 'Ollama\'s install script did not finish', 'the zip could not be unpacked',
+    'the disk image could not be opened', '{0} has no {1}.app in it', '{0}.app did not pass Apple\'s signature check, so it was not installed', '{0}.app could not be copied',
+    'the files could not be copied', 'the app could not be copied', 'the PATH could not be changed', 'No terminal program was found', '{0} is not installed',
+    'Only Ollama, Obsidian and a terminal can be opened from here', 'settings.json could not be read, so the language was not saved there', 'already running',
+    'The uninstaller runs from the desktop app.', 'The uninstaller could not start: {0}', 'skipped {0}', 'removed {0}', 'removed the comedy:// handler', 'took {0} off PATH', 'took {0} off PATH in {1}',
+    '{0}: no uninstaller found', '{0}: uninstaller ended with code {1}', '{0}: not uninstalled', 'IDE connections removed', 'IDE connections: {0}', 'sandbox: {0}',
+    'removed the comedy-harness package', 'the comedy-harness package was not removed: {0}', 'Comedy Harness is still being removed. This window can close once that is done.']) {
+    assert.ok(en.split(/\r?\n/).some((l) => l.split('\t')[1] === s), s);
+  }
+});

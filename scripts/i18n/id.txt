@@ -3589,3 +3589,49 @@
 3662	Tetap menunggu
 3663	Beberapa unduhan masih berjalan. Tunggu sampai selesai sebelum menutup penyiapan.
 3664	Agen AI yang bekerja di PC Anda, dengan model di PC ini atau dari cloud. Pilih bahasa Anda dulu; aplikasi juga memakainya, dan Anda bisa mengubahnya nanti di Pengaturan.
+3665	Comedy Harness masih sedang dihapus. Jendela ini bisa ditutup setelah selesai.
+3666	Penghapus instalasi tidak bisa dimulai: {0}
+3667	{0} menjawab {1}
+3668	{0} menjawab {1} (terlalu banyak permintaan saat ini; coba lagi nanti)
+3669	Rilis terbaru {0} ({1}) tidak punya berkas untuk PC ini
+3670	GitHub tidak mencantumkan checksum untuk {0}, jadi tidak dipasang
+3671	ini memerlukan hak administrator, dan pkexec (jendela kata sandi) tidak ada di PC ini
+3672	tidak ada cara untuk memasangnya sendiri di sini
+3673	tidak kunjung datang
+3674	{0} tidak selesai
+3675	Alat pengembang Apple tidak terpasang (jendelanya ditutup, atau butuh waktu lebih lama)
+3676	jendela kata sandi ditutup
+3677	{0} tidak ditandatangani oleh penerbit {1}, jadi tidak dijalankan (kata Windows: {2})
+3678	penginstalnya berakhir dengan kode {0}
+3679	Skrip instalasi Ollama tidak selesai
+3680	zip tidak bisa diekstrak
+3681	image disk tidak bisa dibuka
+3682	{0} tidak berisi {1}.app
+3683	{0}.app tidak lolos pemeriksaan tanda tangan Apple, jadi tidak dipasang
+3684	{0}.app tidak bisa disalin
+3685	berkas tidak bisa disalin
+3686	aplikasi tidak bisa disalin
+3687	PATH tidak bisa diubah
+3688	Tidak ada program terminal yang ditemukan
+3689	{0} tidak terpasang
+3690	Hanya Ollama, Obsidian, dan terminal yang bisa dibuka dari sini
+3691	settings.json tidak bisa dibaca, jadi bahasa tidak disimpan di sana
+3692	sudah berjalan
+3693	Penghapus instalasi berjalan dari aplikasi desktop.
+3694	dihapus: {0}
+3695	dilewati: {0}
+3696	tidak bisa menghapus {0}: {1}
+3697	dilepas: {0}
+3698	penangan comedy:// dilepas
+3699	{0} dikeluarkan dari PATH
+3700	{0} dikeluarkan dari PATH di {1}
+3701	{0}: penghapus instalasi tidak ditemukan
+3702	{0}: dihapus instalasinya
+3703	{0}: penghapus instalasi berakhir dengan kode {1}
+3704	{0}: tidak dihapus instalasinya
+3705	koneksi IDE dilepas
+3706	koneksi IDE: {0}
+3707	sandbox: {0}
+3708	berhenti: {0}
+3709	paket comedy-harness dilepas
+3710	paket comedy-harness tidak dilepas: {0}

@@ -434,3 +434,36 @@ test('Node.js for REA: our copy goes at the end of PATH, only when the PC has no
     assert.equal(env2.PATH, yours);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('REA installs without any package\'s install script but frida\'s, which is named in the code', { timeout: 60000 }, async () => {
+  const { toolDir } = await import('../../lib/toolhome.js');
+  ct.codeToolsStatus(data); // the tools folder is this file's own
+  assert.ok(toolDir('rea') && path.resolve(toolDir('rea')).startsWith(path.resolve(data) + path.sep));
+  const calls = path.join(tmp, 'npm-rea-calls.txt'); const how = path.join(tmp, 'npm-rea-how.txt');
+  const npm = standIn('npm-rea-scripts', `import fs from 'node:fs'; import path from 'node:path';
+fs.appendFileSync(${JSON.stringify(calls)}, process.argv.slice(2).join(' ') + '\\n');
+const how = fs.readFileSync(${JSON.stringify(how)}, 'utf8').trim();
+if (process.argv[2] === 'rebuild') { if (how === 'frida-fails') { console.error('frida: the download failed'); process.exit(1); } process.exit(0); }
+if (process.argv[2] !== 'install') process.exit(0);
+const dir = path.join('node_modules', 'rea-agents');
+fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
+fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'rea-agents', version: how === 'no-frida' ? '4.0.0' : '4.1.0', bin: { rea: 'scripts/rea.mjs' } }));
+fs.writeFileSync(path.join(dir, 'scripts', 'rea.mjs'), '');
+if (how !== 'no-frida') fs.mkdirSync(path.join(dir, 'node_modules', 'frida'), { recursive: true });
+`);
+  const was = process.env.COMEDY_NPM;
+  process.env.COMEDY_NPM = npm;
+  const run = async (mode) => { fs.writeFileSync(how, mode); fs.writeFileSync(calls, ''); try { return await ct.installRea(); } finally { /* calls stay to read */ } };
+  const lines = () => fs.readFileSync(calls, 'utf8').trim().split('\n');
+  try {
+    assert.equal(await run('no-frida'), '4.0.0');
+    assert.equal(lines().length, 1);
+    assert.match(lines()[0], /^install .*--ignore-scripts/, 'no install script runs');
+    assert.equal(await run('ok'), '4.1.0');
+    assert.deepEqual(lines().map((l) => l.split(' ').slice(0, 2).join(' ')), ['install --no-audit', 'rebuild frida'], 'only frida\'s script, by name');
+    assert.equal(ownTool('rea').version, '4.1.0');
+    await assert.rejects(run('frida-fails'), /the download failed/);
+    assert.equal(ownTool('rea').version, '4.1.0', 'a REA without its Frida part doesn\'t take the working copy\'s place');
+    assert.ok(!fs.existsSync(`${toolDir('rea')}.new`));
+  } finally { process.env.COMEDY_NPM = was; }
+});

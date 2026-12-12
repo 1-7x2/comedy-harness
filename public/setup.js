@@ -3,7 +3,7 @@
 //   ?in=app         inside the app (its first start, or Settings → Setup guide): the same without the folder
 //   ?in=uninstall   the uninstaller: what goes, what you keep, removing, done
 // Text is English here and translated on screen by public/i18n.js like the rest of the app.
-import { setLanguage, t, LANGS } from '/i18n.js';
+import { setLanguage, t, tr, LANGS } from '/i18n.js';
 import { GUIDES } from '/setupguides.js';
 
 const where = new URLSearchParams(location.search).get('in') || 'setup';
@@ -65,6 +65,10 @@ function setTitle() { document.title = t(where === 'uninstall' ? 'Uninstall Come
 // leaving is set once it may close.
 let leaving = false;
 let asking = null;
+let holding = false; // the uninstaller's window was asked to close while it was removing
+// What the setup writes itself (an error, the uninstaller's log) in the page's language: the known wordings are in the
+// language packs as patterns ("deleted {0}"); a program's own output stays as it wrote it.
+const said = (s) => { const x = tr(String(s || '')); return x.charAt(0).toUpperCase() + x.slice(1); };
 async function finishSetup(launch, anyway = false) {
   try { await api('/api/setup/finish', { launch, anyway }); leaving = true; } catch (e) {
     if (e.message !== 'busy') throw e;
@@ -74,7 +78,10 @@ async function finishSetup(launch, anyway = false) {
   }
 }
 addEventListener('beforeunload', (e) => {
-  if (where !== 'setup' || leaving || !S?.job || S.job.done) return;
+  if (leaving || !S?.job || S.job.done) return;
+  // Closing the uninstaller half-way would leave half of it deleted: the window stays until it is done.
+  if (where === 'uninstall') { e.preventDefault(); e.returnValue = ''; holding = true; at = pages().indexOf('removing'); render(); return; }
+  if (where !== 'setup') return;
   e.preventDefault(); e.returnValue = '';
   asking = { launch: false }; at = pages().indexOf('done'); render();
 });
@@ -153,7 +160,7 @@ async function start() {
     next();
   } catch (e) { alertBox(e.message); }
 }
-function alertBox(text) { const n = document.createElement('div'); n.className = 'note-box'; n.textContent = text; $('#page').prepend(n); }
+function alertBox(text) { const n = document.createElement('div'); n.className = 'note-box notranslate'; n.textContent = said(text); $('#page').prepend(n); }
 
 // ---------------------------------------------------------------- installing
 const STEP_NAME = { files: 'Comedy Harness', tools: 'Its built-in tools', commands: 'The comedy command and the code copy for the terminal', 'app:ollama': 'Ollama', 'app:obsidian': 'Obsidian', 'app:git': 'Git', 'app:gh': 'GitHub CLI',
@@ -166,7 +173,7 @@ function rowHtml(s, job) {
   return `<div class="p-row"><div class="p-head">${s.state === 'running' ? '<span class="spin"></span>' : ''}<b>${esc(STEP_NAME[s.id] || s.id)}</b>
       <span class="p-state ${s.state === 'done' ? 'ok' : s.state === 'failed' ? 'bad' : ''}">${s.state === 'running' && s.total ? esc(t('{0} of {1}', size(s.got), size(s.total))) : esc(STATE[s.state] || '')}</span></div>
     ${s.state === 'running' && s.id.startsWith('app:') ? `<div class="meter ${s.total && s.phase !== 'install' ? '' : 'wait'}"><i style="width:${s.total && s.phase !== 'install' ? pct : 30}%"></i></div>` : ''}${dls}${tools}
-    ${s.error ? `<div class="p-err"><span class="notranslate">${esc(s.error.charAt(0).toUpperCase() + s.error.slice(1))}</span>${s.page ? ` <a href="${esc(s.page)}" target="_blank" rel="noopener">${esc(t('Get it from {0}', new URL(s.page).host))}</a>` : ''}</div>` : ''}</div>`;
+    ${s.error ? `<div class="p-err"><span class="notranslate">${esc(said(s.error))}</span>${s.page ? ` <a href="${esc(s.page)}" target="_blank" rel="noopener">${esc(t('Get it from {0}', new URL(s.page).host))}</a>` : ''}</div>` : ''}</div>`;
 }
 function renderInstall(el) {
   const job = S.job || {};
@@ -325,7 +332,8 @@ function renderWhat(el) {
 }
 function renderRemoving(el) {
   const job = S.job || {};
-  el.innerHTML = `<h1>Removing Comedy Harness</h1><p class="lead">This takes a moment.</p><div class="prog">${(job.steps || []).map((s) => rowHtml(s, job)).join('')}</div>`;
+  if (job.done) holding = false;
+  el.innerHTML = `<h1>Removing Comedy Harness</h1><p class="lead">This takes a moment.</p>${holding ? '<div class="note-box">Comedy Harness is still being removed. This window can close once that is done.</div>' : ''}<div class="prog">${(job.steps || []).map((s) => rowHtml(s, job)).join('')}</div>`;
   bar([{ id: 'next', label: 'Next', kind: 'primary', off: !job.done, on: next }]);
   follow();
 }
@@ -334,7 +342,7 @@ function renderGone(el) {
   el.innerHTML = `<div class="done-mark">${ic('check')}</div><h1>Comedy Harness is uninstalled</h1>
     <p class="lead">${kept.length ? 'What you kept is still here, ready if you install it again:' : 'Nothing of it is left. Its own folder goes as soon as this window closes.'}</p>
     ${kept.length ? `<div class="list">${kept.map((g) => `<div class="item"><span style="width:17px;flex:none">${ic('check')}</span><span class="what"><b>${esc(GROUP[g.id][0])}</b><div class="paths notranslate">${g.paths.slice(0, 4).map(esc).join('<br>')}</div></span></div>`).join('')}</div>` : ''}
-    ${S.job?.log?.length ? `<details><summary class="help">What was done</summary><div class="log notranslate">${S.job.log.map(esc).join('\n')}</div></details>` : ''}`;
+    ${S.job?.log?.length ? `<details><summary class="help">What was done</summary><div class="log notranslate">${S.job.log.map((l) => esc(said(l))).join('\n')}</div></details>` : ''}`;
   bar([{ id: 'close', label: 'Close', kind: 'primary', on: () => window.close() }]);
 }
 

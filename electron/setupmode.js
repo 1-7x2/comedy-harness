@@ -50,14 +50,15 @@ export async function runSetupMode(mode) {
   const handle = createSetup({
     dataDir, mode: mode === 'uninstall' ? 'uninstall' : (env.CH_SETUP_PS1 || env.CH_SETUP_SH || (process.platform === 'darwin' && /^\/Volumes\//.test(appDir)) ? 'install' : 'app'),
     root: ROOT, version: stamp.version || pkg.version, appDir: mode === 'uninstall' ? appDir : '', userData: path.join(app.getPath('appData'), 'Comedy Harness'),
-    installer: { ps1: env.CH_SETUP_PS1 || '', zip: env.CH_SETUP_ZIP || '', sh: env.CH_SETUP_SH || '', setupFile: env.CH_SETUP_FILE || '' },
+    installer: { ps1: env.CH_SETUP_PS1 || '', zip: env.CH_SETUP_ZIP || '', sh: env.CH_SETUP_SH || '', prefix: env.CH_SETUP_SH && env.CH_SETUP_PREFIX ? path.resolve(env.CH_SETUP_PREFIX) : '', setupFile: env.CH_SETUP_FILE || '' },
     alsoDelete: [profile],
     startFinish: (paths, o) => { finishing = true; return startFinish(paths, o); },
     pickFolder: async (start) => { const r = await dialog.showOpenDialog(win, { defaultPath: start || undefined, properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0] || ''; },
     sandbox: async (data) => (await import('../lib/sandbox.js')).uninstallSandbox(data),
     finish: ({ launch, record }) => {
       if (launch && record?.installDir) {
-        const exe = process.platform === 'win32' ? path.join(record.installDir, 'Comedy Harness.exe') : process.platform === 'darwin' ? record.installDir : path.join(os.homedir(), '.local', 'bin', 'comedy-harness');
+        // Linux: the launcher install.sh wrote, in <prefix>/bin beside <prefix>/opt/comedy-harness.
+        const exe = process.platform === 'win32' ? path.join(record.installDir, 'Comedy Harness.exe') : process.platform === 'darwin' ? record.installDir : path.join(record.installDir, '..', '..', 'bin', 'comedy-harness');
         const c = process.platform === 'darwin' ? spawn('open', ['-n', exe], { detached: true, stdio: 'ignore' }) : spawn(exe, [], { detached: true, stdio: 'ignore', cwd: path.dirname(exe) });
         c.on('error', () => {}); c.unref();
       }

@@ -252,13 +252,13 @@ if (setupMode) {
     });
 
     // Settings → Uninstall: the uninstaller in its own window, and this app closes (writing its chats first) so its
-    // files can go.
-    global.electronStartUninstall = () => {
-      const c = spawn(process.execPath, app.isPackaged ? ['--uninstall'] : [path.resolve(process.argv[1] || '.'), '--uninstall'], { detached: true, stdio: 'ignore' });
-      c.on('error', () => {}); c.unref();
-      setTimeout(() => { quitting.value = true; app.quit(); }, 500);
-      return { ok: true };
-    };
+    // files can go. Only once the uninstaller has really started: if it can't, the app stays and says why.
+    global.electronStartUninstall = () => new Promise((resolve) => {
+      let c;
+      try { c = spawn(process.execPath, app.isPackaged ? ['--uninstall'] : [path.resolve(process.argv[1] || '.'), '--uninstall'], { detached: true, stdio: 'ignore' }); } catch (e) { resolve({ ok: false, error: `The uninstaller could not start: ${e.message}` }); return; }
+      c.once('error', (e) => resolve({ ok: false, error: `The uninstaller could not start: ${e.message}` }));
+      c.once('spawn', () => { c.unref(); setTimeout(() => { quitting.value = true; app.quit(); }, 500); resolve({ ok: true }); });
+    });
     app.on('before-quit', () => { quitting.value = true; });
     // macOS and Linux shutting down or restarting: hold it a moment while every window writes its chats and drafts.
     try {
