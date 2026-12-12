@@ -76,15 +76,17 @@ export function noteLine(patch, line) {
 const str = (v, max = 4000) => String(v ?? '').trim().slice(0, max);
 const cleanPath = (p) => str(p, 500).replace(/^\.?\//, '').replace(/^b\//, '');
 
-// One reviewer's answer(s): Claude's structured output, parsed. A second pass adds to the first.
-export function readReviewer(outputs, expected) {
+// One reviewer's answer(s): Claude's structured output, parsed. A second pass adds to the first. A file may be named by
+// its patch (patches/0001.diff, as files.txt lists it next to the path): patches maps those names to the files.
+export function readReviewer(outputs, expected, patches = {}) {
   const read = new Set(); const findings = []; let answers = 0;
+  const fileOf = (p) => { const m = /(?:^|\/)(patches\/\d+\.diff)$/.exec(p); return (m && Object.hasOwn(patches, m[1]) && patches[m[1]]) || p; };
   for (const raw of outputs) {
     let j = null;
     try { j = JSON.parse(raw); } catch { continue; }
     if (!j || !Array.isArray(j.files_read) || !Array.isArray(j.findings)) continue;
     answers++;
-    for (const f of j.files_read) read.add(cleanPath(f));
+    for (const f of j.files_read) read.add(fileOf(cleanPath(f)));
     for (const f of j.findings) {
       if (!str(f?.title) || !str(f?.why)) continue;
       findings.push({ path: cleanPath(f.path), line: Number(f.line) || 0, title: str(f.title, 200), why: str(f.why), severity: ['high', 'medium', 'low'].includes(f.severity) ? f.severity : 'medium' });
@@ -171,7 +173,9 @@ const prDiff = (sha, main) => splitDiff(git('-c', 'core.quotePath=false', 'diff'
 
 function prepare(dir) {
   const { REPO, PR, SHA, MAIN } = env;
-  const base = `origin/${MAIN}`;
+  // What the pull request is compared with: its own base (a stacked pull request's is another branch). The rules
+  // (CLAUDE.md, REVIEW.md) always come from main.
+  const base = `origin/${env.BASE || MAIN}`;
   const comments = ghList(`repos/${REPO}/issues/${PR}/comments?per_page=100`);
   let since = lastReviewed(comments); let before = null;
   if (since) {
@@ -190,7 +194,7 @@ function prepare(dir) {
   fs.writeFileSync(path.join(dir, 'earlier-notes.txt'), notes.map((c) => `${c.path}:${c.line || c.original_line || '?'}  ${String(c.body).split('\n')[0]}`).join('\n') + '\n');
   const pr = JSON.parse(gh([`repos/${REPO}/pulls/${PR}`]));
   fs.writeFileSync(path.join(dir, 'about.md'), `# ${pr.title}\n\n${pr.body || ''}\n`);
-  for (const f of ['REVIEW.md', 'CLAUDE.md']) { try { fs.writeFileSync(path.join(dir, f), git('show', `${base}:${f}`)); } catch { /* main has none */ } }
+  for (const f of ['REVIEW.md', 'CLAUDE.md']) { try { fs.writeFileSync(path.join(dir, f), git('show', `origin/${MAIN}:${f}`)); } catch { /* main has none */ } }
   fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({ sha: SHA, since }));
   out('count', files.length); out('since', since);
   summary(files.length ? `${files.length} files to review${since ? `, changed since ${since.slice(0, 7)}` : ''} (${all.length} in the pull request; generated files and translations are left to the checks).`
@@ -199,8 +203,9 @@ function prepare(dir) {
 
 // argv: the folder with the pull request, where to write the result. FIRST and SECOND hold the two passes' answers.
 function reviewer(dir, file) {
-  const expected = readJson(path.join(dir, 'files.json'), []).map((f) => f.file);
-  const r = readReviewer([env.FIRST, env.SECOND].filter(Boolean), expected);
+  const files = readJson(path.join(dir, 'files.json'), []);
+  const expected = files.map((f) => f.file);
+  const r = readReviewer([env.FIRST, env.SECOND].filter(Boolean), expected, Object.fromEntries(files.map((f) => [f.patch, f.file])));
   fs.writeFileSync(file, JSON.stringify({ reviewer: env.REVIEWER, ...r }, null, 1));
   out('missing', r.missing.length); out('answered', r.answered);
   if (r.missing.length) fs.writeFileSync(path.join(dir, 'missed.txt'), r.missing.map((m) => `${readJson(path.join(dir, 'files.json'), []).find((f) => f.file === m).patch}\t${m}`).join('\n') + '\n');

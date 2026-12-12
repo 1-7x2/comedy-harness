@@ -238,3 +238,12 @@ test('GitHub\'s check run stops on a new failure, lets the known ones by, and sa
   const list = fs.readFileSync(path.join(ROOT, 'scripts', 'checks', 'ci-known-failures.txt'), 'utf8');
   for (const line of list.split(/\r?\n/).filter((l) => l && !l.startsWith('#'))) assert.match(line, /^(windows|linux|macos): \S/, line);
 });
+
+test('review: a reviewer that names a file by its patch (patches/0001.diff) has read that file, and no other', () => {
+  const patches = { 'patches/0001.diff': 'lib/a.js', 'patches/0002.diff': 'lib/b.js' };
+  const said = (...files) => JSON.stringify({ files_read: files, findings: [] });
+  assert.deepEqual(readReviewer([said('patches/0001.diff', '/tmp/pr/patches/0002.diff')], ['lib/a.js', 'lib/b.js'], patches).missing, []);
+  assert.deepEqual(readReviewer([said('patches/0001.diff'), said('lib/b.js')], ['lib/a.js', 'lib/b.js'], patches).missing, [], 'the two ways of naming mix');
+  assert.deepEqual(readReviewer([said('patches/0003.diff', 'patches/x.diff', 'constructor', 'toString')], ['lib/a.js'], patches).missing, ['lib/a.js'], 'an unknown patch counts for nothing');
+  assert.deepEqual(readReviewer([said('patches/0001.diff')], ['lib/a.js']).missing, ['lib/a.js'], 'without the list a patch name is just a name');
+});
