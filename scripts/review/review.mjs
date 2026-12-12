@@ -100,12 +100,13 @@ export function readReviewer(outputs, expected, patches = {}) {
   return { answered: answers > 0, missing: expected.filter((p) => !read.has(p)), findings };
 }
 
-// Everything found, numbered. Two reviewers on the same line (or the same title in one file) are one finding.
+// Everything found, numbered. Two reviewers on the same line (or the same title in one file) are one finding. A finding
+// without a line (0) is near no line: only its title can make it a twin.
 export function mergeFindings(reviews) {
   const out = [];
   for (const { reviewer, findings } of reviews) {
     for (const f of findings) {
-      const twin = out.find((o) => o.path === f.path && ((f.line && Math.abs(o.line - f.line) <= 2) || o.title.toLowerCase() === f.title.toLowerCase()));
+      const twin = out.find((o) => o.path === f.path && ((f.line && o.line && Math.abs(o.line - f.line) <= 2) || o.title.toLowerCase() === f.title.toLowerCase()));
       if (twin) { if (!twin.by.includes(reviewer)) twin.by.push(reviewer); twin.why = twin.why === f.why ? twin.why : `${twin.why}\n\nAlso: ${f.title}. ${f.why}`; continue; }
       out.push({ ...f, by: [reviewer] });
     }
