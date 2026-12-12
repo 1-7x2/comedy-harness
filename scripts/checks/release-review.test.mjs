@@ -471,3 +471,21 @@ save();
     assert.equal(lastReviewed(s.issueComments), '');
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
+
+test('review: a finding without a line is not merged with one near the top of the file', async () => {
+  const { mergeFindings } = await import('../review/review.mjs');
+  const f = (line, title) => ({ path: 'lib/a.js', line, title, why: title + ' because', severity: 'medium' });
+  // Without a line, and on line 1 or 2, in either order and from either reviewer: two findings.
+  for (const line of [1, 2]) {
+    for (const pair of [[f(0, 'The file has no licence header'), f(line, 'An import is unused')], [f(line, 'An import is unused'), f(0, 'The file has no licence header')]]) {
+      for (const list of [mergeFindings([{ reviewer: 'bugs', findings: pair }]), mergeFindings([{ reviewer: 'bugs', findings: [pair[0]] }, { reviewer: 'fit', findings: [pair[1]] }])]) {
+        assert.equal(list.length, 2, JSON.stringify(list.map((x) => [x.line, x.title])));
+        assert.ok(list.every((x) => !x.why.includes('Also:') && x.by.length === 1));
+      }
+    }
+  }
+  // Two without a line and the same title are still one; lines 1 and 2 are still one.
+  assert.equal(mergeFindings([{ reviewer: 'bugs', findings: [f(0, 'No header')] }, { reviewer: 'fit', findings: [f(0, 'no header')] }]).length, 1);
+  const near = mergeFindings([{ reviewer: 'bugs', findings: [f(1, 'Unused import')] }, { reviewer: 'fit', findings: [f(2, 'The import is never used')] }]);
+  assert.equal(near.length, 1); assert.deepEqual(near[0].by, ['bugs', 'fit']);
+});
