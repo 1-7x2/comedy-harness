@@ -3637,3 +3637,5 @@
 3708	parou: {0}
 3709	o pacote comedy-harness foi removido
 3710	o pacote comedy-harness não foi removido: {0}
+3711	"Iniciar ao entrar" foi removido
+3712	Iniciar ao entrar: {0}

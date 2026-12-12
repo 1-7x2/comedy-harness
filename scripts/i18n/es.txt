@@ -3637,3 +3637,5 @@
 3708	se detuvo: {0}
 3709	se quitó el paquete comedy-harness
 3710	no se quitó el paquete comedy-harness: {0}
+3711	se quitó «Iniciar al iniciar sesión»
+3712	Iniciar al iniciar sesión: {0}

@@ -17,6 +17,7 @@ import {
   REPO_ROOT, PRODUCT_NAME, PUBLISHER, HOMEPAGE,
   toCRLF, cleanVersion, resolveVersion, parseInstallerArgs, formatBytes,
 } from './common.mjs';
+import { APP_FILES } from '../../lib/setup/appfiles.js';
 
 export const EXE_NAME = 'Comedy Harness.exe';
 export const DEFAULT_WIN_APP_DIR = path.join(REPO_ROOT, 'dist', 'Comedy Harness-win32-x64');
@@ -299,6 +300,8 @@ export function renderInstallPs1({
     `\$Version = ${psSingle(safeVer)}`,
     `\$Publisher = ${psSingle(safePub)}`,
     `\$ExeName = ${psSingle(safeExe)}`,
+    // The names of the app's own files (lib/setup/appfiles.js): a folder with anything else in it is not replaced.
+    `\$AppFiles = @(${[safeExe, ...APP_FILES].map(psSingle).join(', ')})`,
     `\$Homepage = ${psSingle(homepage)}`,
     `\$UninstallBodyB64 = ${psSingle(uninstallBodyB64)}`,
     '',
@@ -382,8 +385,11 @@ export function renderInstallPs1({
     '  $rootPath = [System.IO.Path]::GetPathRoot($full).TrimEnd("\\")',
     '  $blocked = @($rootPath, $env:SystemRoot, $env:USERPROFILE, $env:LOCALAPPDATA, $env:APPDATA, (Join-Path $env:LOCALAPPDATA "Programs"), $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ } | ForEach-Object { [System.IO.Path]::GetFullPath($_).TrimEnd("\\") }',
     '  if ($blocked -contains $full) { throw "Refusing to install directly into protected folder: $full" }',
-    '  # Its folder is replaced on install: never one that holds other things (a folder of yours picked by mistake).',
+    '  # Its folder is replaced on install: only an empty one or one that holds nothing but the app (an older install). One',
+    '  # that holds anything else (a folder of yours picked by mistake, or one a portable copy was unpacked into) gets a',
+    '  # folder of its own for the app inside.',
     '  if ((Test-Path -LiteralPath $full) -and @(Get-ChildItem -LiteralPath $full -Force).Count -gt 0 -and -not (Test-Path -LiteralPath (Join-Path $full $ExeName))) { $full = Join-Path $full $DefaultAppName }',
+    '  elseif ((Test-Path -LiteralPath $full) -and @(Get-ChildItem -LiteralPath $full -Force | Where-Object { $AppFiles -notcontains $_.Name }).Count -gt 0) { $full = Join-Path $full $DefaultAppName }',
     '  return $full',
     '}',
     '',

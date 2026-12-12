@@ -3651,3 +3651,5 @@
 3708	stopped: {0}
 3709	removed the comedy-harness package
 3710	the comedy-harness package was not removed: {0}
+3711	removed start at login
+3712	start at login: {0}

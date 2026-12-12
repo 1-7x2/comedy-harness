@@ -3638,3 +3638,5 @@
 3708	arrêté : {0}
 3709	le paquet comedy-harness a été retiré
 3710	le paquet comedy-harness n’a pas été retiré : {0}
+3711	« Démarrer à l’ouverture de session » a été retiré
+3712	Démarrer à l’ouverture de session : {0}

@@ -3638,3 +3638,5 @@
 3708	abgebrochen: {0}
 3709	das Paket comedy-harness entfernt
 3710	das Paket comedy-harness wurde nicht entfernt: {0}
+3711	„Beim Anmelden starten“ entfernt
+3712	Beim Anmelden starten: {0}

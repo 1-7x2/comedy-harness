@@ -325,8 +325,10 @@ function renderWhat(el) {
   if ($('#close-others')) $('#close-others').onclick = async () => { await api('/api/setup/close-others', {}).catch(() => {}); plan = await api('/api/setup/uninstall'); render(); };
   bar([{ id: 'cancel', label: 'Cancel', on: () => window.close() }, { id: 'go', label: 'Uninstall', kind: 'danger', off: !!plan.others, on: async () => {
     if (losing.length && !choice.confirm) { choice.confirm = true; render(); return; }
-    await api('/api/setup/uninstall', { keep: [...choice.keep], apps: [...choice.remove], sandbox: choice.sandbox });
-    S.job = null; // its own job from now on: follow() stops when that one is done
+    // Its own job from now on (follow() stops when that one is done), running from the moment the server has the request:
+    // the window is held from now, not only once the first answer comes.
+    S.job = { kind: 'uninstall', running: true, done: false, steps: [], log: [] };
+    try { await api('/api/setup/uninstall', { keep: [...choice.keep], apps: [...choice.remove], sandbox: choice.sandbox }); } catch (e) { S.job = null; throw e; }
     next();
   } }]);
 }

@@ -747,3 +747,145 @@ test('what the setup writes itself (errors, the uninstaller\'s log) is shown in 
     assert.ok(en.split(/\r?\n/).some((l) => l.split('\t')[1] === s), s);
   }
 });
+
+// ---------------------------------------------------------------- the fourth review's fixes (2026-12-13)
+test('a folder with the app and things of yours in it is never replaced: the app gets a folder of its own inside', { timeout: 180000 }, async () => {
+  const { APP_FILES, appPrograms } = await import('../../lib/setup/appfiles.js');
+  const program = WIN ? 'Comedy Harness.exe' : 'comedy-harness';
+  const mixed = path.join(tmp, 'pick-app-and-yours');
+  mk(path.join(mixed, program), 'the old one'); mk(path.join(mixed, 'resources', 'app.asar')); mk(path.join(mixed, 'my-thesis.docx'), 'precious');
+  assert.equal(installTarget(mixed), path.join(mixed, 'Comedy Harness'));
+  const alone = path.join(tmp, 'pick-app-alone');
+  mk(path.join(alone, program), 'the old one'); mk(path.join(alone, 'resources', 'app.asar')); mk(path.join(alone, WIN ? 'uninstall.cmd' : 'uninstall.sh'));
+  assert.equal(installTarget(alone), alone, 'an older install is still updated in place');
+  // install.ps1 knows the same names as the uninstaller.
+  const { renderInstallPs1 } = await import('../installer/windows.mjs');
+  const ps1 = renderInstallPs1({ version: '1.0.4' });
+  assert.deepEqual(/\$AppFiles = @\(([^)]*)\)/.exec(ps1)[1].split(', ').map((s) => s.slice(1, -1)), [...appPrograms(true), ...APP_FILES]);
+  if (!WIN) return;
+  // The real script, silently, into each folder.
+  const src = path.join(tmp, 'zipsrc-mixed'); const stage = path.join(tmp, 'stage-mixed');
+  mk(path.join(src, 'Comedy Harness.exe'), 'the new one'); mk(path.join(src, 'resources', 'app.asar'), 'asar');
+  fs.mkdirSync(stage, { recursive: true });
+  const zip = spawnSync('powershell.exe', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::CreateFromDirectory('${src}', '${path.join(stage, 'app.zip')}')`], { windowsHide: true, timeout: 60000 });
+  assert.equal(zip.status, 0);
+  fs.writeFileSync(path.join(stage, 'install.ps1'), ps1, 'latin1');
+  const run = (dir) => spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(stage, 'install.ps1'), '--', '/S', `/D=${dir}`, '/NOSHORTCUTS', '/NOREGISTRY'], { encoding: 'utf8', windowsHide: true, timeout: 120000, env: { ...process.env, CH_STAGE: stage } });
+  let r = run(mixed);
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  assert.equal(fs.readFileSync(path.join(mixed, 'my-thesis.docx'), 'utf8'), 'precious', 'the file of yours is still there');
+  assert.equal(fs.readFileSync(path.join(mixed, 'Comedy Harness', 'Comedy Harness.exe'), 'utf8'), 'the new one', 'the app went into a folder of its own');
+  assert.equal(fs.readFileSync(path.join(mixed, 'Comedy Harness.exe'), 'utf8'), 'the old one', 'the copy that was there is left as it was');
+  r = run(alone);
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  assert.equal(fs.readFileSync(path.join(alone, 'Comedy Harness.exe'), 'utf8'), 'the new one', 'an older install is updated in place');
+  assert.ok(!fs.existsSync(path.join(alone, 'Comedy Harness')));
+});
+
+test('"Close it" and the clean-up wait for and close the app\'s own programs only, never one of yours in the same folder', { timeout: 180000 }, async () => {
+  const { otherProcesses } = await import('../../lib/setup/index.js');
+  const dir = '/home/u/stuff';
+  const ps = [
+    '  100     1 /home/u/stuff/comedy-harness --uninstall',
+    '  200     1 /home/u/stuff/comedy-harness',
+    '  201   200 /home/u/stuff/comedy-harness --type=gpu-process',
+    '  202   200 /home/u/stuff/chrome_crashpad_handler --database=/tmp/x',
+    '  203   200 /home/u/stuff/resources/app.asar.unpacked/bin/rg --files',
+    '  300     1 /home/u/stuff/my-server --port 8080',
+    '  301     1 /home/u/stuff/tools/editor',
+    '  302     1 /home/u/stuff/comedy-harness-old/comedy-harness',
+  ].join('\n');
+  assert.deepEqual(otherProcesses(ps, ['comedy-harness', 'chrome_crashpad_handler', 'resources'].map((n) => `${dir}/${n}`), 100), [200, 201, 202, 203]);
+  assert.deepEqual(otherProcesses(ps, dir, 100), [200, 201, 202, 203, 300, 301, 302], 'a folder that is wholly the app\'s: everything in it');
+  if (!WIN) return;
+  // For real: copies of node in a folder of yours that a portable copy was unpacked into, one as the app, one as yours.
+  const { appParts } = await import('../../lib/setup/uninstall.js');
+  const { createSetup } = await import('../../lib/setup/index.js');
+  const pc = fakePc('others-mixed');
+  fs.copyFileSync(process.execPath, path.join(pc.app, 'Comedy Harness.exe'));
+  const tool = path.join(pc.app, 'my-tool.exe'); fs.copyFileSync(process.execPath, tool);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Started by a PowerShell that ends at once, as if you had started them: not by this process, whose own children the
+  // uninstaller leaves alone.
+  const startAway = (exe) => Number(spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "(Start-Process -FilePath $env:CH_EXE -ArgumentList '-e', 'setTimeout(Object,120000)' -WindowStyle Hidden -PassThru).Id"], { encoding: 'utf8', windowsHide: true, timeout: 60000, env: { ...process.env, CH_EXE: exe } }).stdout.trim());
+  const alive = (pid) => { try { return process.kill(pid, 0); } catch { return false; } };
+  const handle = createSetup({ dataDir: pc.data, mode: 'uninstall', appDir: pc.app, userData: pc.userData, system: false, startFinish: () => {} });
+  const call = async (p, body) => {
+    const req = Object.assign((async function* () { if (body) yield Buffer.from(JSON.stringify(body)); })(), { method: body ? 'POST' : 'GET', url: p });
+    let out = '';
+    await handle(req, { writeHead: () => {}, end: (t) => { out = t; } }, new URL(p, 'http://127.0.0.1'));
+    return JSON.parse(out);
+  };
+  const yours = startAway(tool);
+  let copy = 0;
+  try {
+    await sleep(800);
+    assert.equal((await call('/api/setup/uninstall')).others, 0, 'a program of yours there is not a copy of the app');
+    assert.ok(yours && alive(yours));
+    copy = startAway(path.join(pc.app, 'Comedy Harness.exe'));
+    assert.ok(copy && alive(copy));
+    await sleep(800);
+    assert.equal((await call('/api/setup/uninstall')).others, 1);
+    assert.deepEqual(await call('/api/setup/close-others', {}), { ok: true });
+    assert.equal(alive(copy), false, 'the copy of the app was closed');
+    assert.equal(alive(yours), true, 'yours still runs');
+    // The clean-up script doesn't wait for yours either: it deletes and ends at once.
+    const gone = path.dirname(mk(path.join(tmp, 'others-gone', 'a.txt')));
+    const script = path.join(tmp, 'others-finish.ps1');
+    fs.writeFileSync(script, `﻿${finishScript([gone], { appDir: appParts(pc.app).parts, pid: spawnSync(process.execPath, ['-e', '']).pid })}`);
+    const started = Date.now();
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], { encoding: 'utf8', windowsHide: true, timeout: 90000 });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(Date.now() - started < 30000, `it did not wait for my-tool.exe (${Date.now() - started} ms)`);
+    assert.ok(!fs.existsSync(gone));
+  } finally {
+    for (const pid of [yours, copy]) { try { if (pid) process.kill(pid); } catch { /* gone */ } }
+    await sleep(500);
+  }
+});
+
+test('the uninstaller runs its programs without blocking its window, and starts its clean-up the same way', async () => {
+  const src = fs.readFileSync(path.join(ROOT, 'lib', 'setup', 'uninstall.js'), 'utf8').replace(/\r\n/g, '\n');
+  const from = src.indexOf('export function startFinish('); const to = src.indexOf('\n}\n', from);
+  assert.ok(from > 0 && to > from);
+  assert.equal(((src.slice(0, from) + src.slice(to)).match(/spawnSync\(/g) || []).length, 0, 'spawnSync only in startFinish, for a process that is ending');
+  for (const f of ['removeWindowsLinks', 'removeFromPath', 'removeApp']) assert.match(src, new RegExp(`export async function ${f}\\(`), f);
+  assert.match(src, /await removeWindowsLinks\(plan\.appDir, \{ log \}\);\n {4}await removeUnixLinks\(\{ home, binDir: pathDir, log \}\);\n {4}await removeFromPath\(pathDir, \{ log \}\);/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'lib', 'setup', 'index.js'), 'utf8'), /await \(opts\.startFinish \|\| startFinishSoon\)\(later, /);
+  assert.match(fs.readFileSync(path.join(ROOT, 'electron', 'setupmode.js'), 'utf8'), /startFinish: \(paths, o\) => \{ finishing = true; return startFinishSoon\(paths, o\); \}/);
+  // For real: the script runs, and this process keeps going while the launcher starts it.
+  const { startFinishSoon } = await import('../../lib/setup/uninstall.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-finish-soon-'));
+  const gone = path.dirname(mk(path.join(dir, 'gone', 'a.txt')));
+  let ticks = 0; const timer = setInterval(() => { ticks++; }, 10);
+  let script = '';
+  try {
+    script = await startFinishSoon([gone], { appDir: '', pid: spawnSync(process.execPath, ['-e', '']).pid });
+    clearInterval(timer);
+    if (WIN) assert.ok(ticks >= 3, `this process went on while PowerShell started (${ticks} ticks)`);
+    for (let i = 0; i < 120 && (fs.existsSync(gone) || fs.existsSync(script)); i++) await new Promise((r) => setTimeout(r, 250));
+    assert.ok(!fs.existsSync(gone), 'the folder it was given is gone');
+    assert.ok(!fs.existsSync(script), 'the script deleted itself');
+  } finally { clearInterval(timer); fs.rmSync(dir, { recursive: true, force: true }); if (script) fs.rmSync(script, { force: true }); }
+});
+
+test('the uninstaller window is held from the moment Uninstall is pressed, and macOS start at login goes too', async () => {
+  const page = fs.readFileSync(path.join(ROOT, 'public', 'setup.js'), 'utf8');
+  const held = page.indexOf("S.job = { kind: 'uninstall', running: true, done: false, steps: [], log: [] };");
+  const sent = page.indexOf("await api('/api/setup/uninstall', {");
+  assert.ok(held > 0 && sent > held, 'the job is there before the request is sent, so beforeunload holds the window');
+  assert.match(page.slice(sent, sent + 200), /\} catch \(e\) \{ S\.job = null; throw e; \}/, 'a request that fails lets the window close again');
+  assert.match(page, /if \(leaving \|\| !S\?\.job \|\| S\.job\.done\) return;/);
+  const src = fs.readFileSync(path.join(ROOT, 'lib', 'setup', 'uninstall.js'), 'utf8');
+  assert.match(src, /if \(MAC && loginItem\) \{ try \{ if \(await loginItem\(\)\) log\('removed start at login'\); \} catch \(e\) \{ log\(`start at login: \$\{e\.message\}`\); \} \}/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'lib', 'setup', 'index.js'), 'utf8'), /loginItem: opts\.loginItem \|\| null/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'electron', 'setupmode.js'), 'utf8'), /loginItem: \(\) => \{ const on = !!app\.getLoginItemSettings\(\)\.openAtLogin; if \(on\) app\.setLoginItemSettings\(\{ openAtLogin: false \}\); return on; \}/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'electron', 'desktop.js'), 'utf8'), /app\.setLoginItemSettings\(\{ openAtLogin: !!conf\(\)\.openAtLogin/, 'the setting the app turns on');
+  // The uninstaller's log is shown in the page's language.
+  const { usePack, tr } = await import('../../public/i18n.js');
+  usePack('de', JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'i18n', 'de.json'), 'utf8')).strings);
+  try {
+    assert.equal(tr('removed start at login'), '„Beim Anmelden starten“ entfernt');
+    assert.equal(tr('start at login: not allowed'), 'Beim Anmelden starten: not allowed');
+  } finally { usePack('en'); }
+});

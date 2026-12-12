@@ -3635,3 +3635,5 @@
 3708	berhenti: {0}
 3709	paket comedy-harness dilepas
 3710	paket comedy-harness tidak dilepas: {0}
+3711	“Mulai saat masuk” dilepas
+3712	Mulai saat masuk: {0}
