@@ -30,8 +30,10 @@ svg.ic { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none
 #rail { background: var(--side); padding: 22px 14px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 18px; font-weight: 700; font-size: 16px; letter-spacing: -.01em; }
 .brand img { width: 28px; height: 28px; border-radius: 8px; }
-.rail-step { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; color: var(--muted); font-size: 13.5px; }
+.rail-step { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; border-radius: 9px; color: var(--muted); font-size: 13.5px; }
 .rail-step .dot { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line-2); display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
+/* The number's box trimmed to the digits (cap height to baseline), so they sit in the middle of the circle with any font. */
+.rail-step .dot > b { display: block; font: inherit; line-height: 1; font-variant-numeric: proportional-nums; text-box: trim-both cap alphabetic; }
 .rail-step.on { background: var(--accent-soft); color: var(--text); font-weight: 600; }
 .rail-step.on .dot { border-color: var(--accent); background: var(--accent); color: #fff; }
 .rail-step.past { color: var(--text); }
@@ -161,8 +163,8 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--line-2); border-bottom-w
 .device { padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 10px; color: #ddd; }
 .device .code { font: 700 20px var(--mono); letter-spacing: .18em; padding: 6px 14px; border-radius: 8px; background: #1b1b1b; border: 1px solid #333; }
 .note-box { max-width: 760px; padding: 10px 14px; border-radius: 10px; background: var(--panel); border-left: 3px solid var(--accent); color: var(--muted); font-size: 13px; margin: 0 0 18px; }
-.done-mark { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: rgba(60, 207, 130, .14); color: var(--ok); margin-bottom: 16px; }
-.done-mark svg { width: 28px; height: 28px; stroke-width: 2.4; }
+.done-mark { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: rgba(60, 207, 130, .14); border: 2px solid rgba(60, 207, 130, .6); color: var(--ok); margin-bottom: 16px; }
+.done-mark svg { width: 36px; height: 36px; stroke-width: 2.2; }
 .close-x { position: fixed; top: 14px; right: 16px; width: 30px; height: 30px; border-radius: 8px; border: 0; background: none; color: var(--muted); display: grid; place-items: center; }
 .close-x:hover { background: var(--hover); color: var(--text); }
 .log { max-width: 760px; max-height: 180px; overflow: auto; font: 11.5px var(--mono); color: var(--faint); background: var(--code); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; white-space: pre-wrap; margin-top: 14px; }

@@ -18,8 +18,8 @@ async function api(p, body) {
 }
 const size = (n) => (!n ? '' : n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 const ICONS = {
-  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', folder: '<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-  note: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>', newfolder: '<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/>',
+  check: '<path d="M5 12.25l4.5 4.5L19 7.25"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', folder: '<path d="M3 7.25a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  note: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>', newfolder: '<path d="M3 7.25a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.75v5M9.5 13.25h5"/>',
   newnote: '<path d="M6 3h8l4 4v14H6z"/><path d="M12 11v6M9 14h6"/>', ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   sort: '<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>',
 };
@@ -48,7 +48,7 @@ const page = () => pages()[at];
 
 // ---------------------------------------------------------------- the frame
 function rail() {
-  $('#rail-steps').innerHTML = pages().map((p, i) => `<div class="rail-step ${i === at ? 'on' : i < at ? 'past' : ''}"><span class="dot">${i < at ? ic('check') : i + 1}</span><span>${esc(RAIL[p])}</span></div>`).join('');
+  $('#rail-steps').innerHTML = pages().map((p, i) => `<div class="rail-step ${i === at ? 'on' : i < at ? 'past' : ''}"><span class="dot">${i < at ? ic('check') : `<b>${i + 1}</b>`}</span><span>${esc(RAIL[p])}</span></div>`).join('');
   $('#version').textContent = S?.version ? `Comedy Harness ${S.version}` : '';
 }
 function bar(buttons) {

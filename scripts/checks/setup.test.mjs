@@ -889,3 +889,81 @@ test('the uninstaller window is held from the moment Uninstall is pressed, and m
     assert.equal(tr('start at login: not allowed'), 'Beim Anmelden starten: not allowed');
   } finally { usePack('en'); }
 });
+
+// ---------------------------------------------------------------- the fifth review's fixes (2026-12-13)
+test('the Comedy Harness folder the app gets inside a folder of yours is checked too: one of yours is never replaced', { timeout: 180000 }, async () => {
+  const { appBundleIn } = await import('../../lib/setup/index.js');
+  // Documents: things of yours, and Documents\Comedy Harness is where the AI puts its finished files.
+  const docs = path.join(tmp, 'pick-documents');
+  mk(path.join(docs, 'notes.txt'), 'mine'); mk(path.join(docs, 'Comedy Harness', 'Images', 'cat.png'), 'a cat');
+  assert.equal(installTarget(docs), path.join(docs, 'Comedy Harness (2)'), 'the next free name');
+  fs.mkdirSync(path.join(docs, 'Comedy Harness (2)'));
+  assert.equal(installTarget(docs), path.join(docs, 'Comedy Harness (2)'), 'an empty one is free');
+  mk(path.join(docs, 'Comedy Harness (2)', 'todo.txt'), 'mine too');
+  assert.equal(installTarget(docs), path.join(docs, 'Comedy Harness (3)'));
+  const empty = path.join(tmp, 'pick-with-empty-sub'); mk(path.join(empty, 'notes.txt')); fs.mkdirSync(path.join(empty, 'Comedy Harness'));
+  assert.equal(installTarget(empty), path.join(empty, 'Comedy Harness'), 'an empty Comedy Harness folder is the app\'s');
+  // macOS: a Comedy Harness.app that is not ours stays, the app takes the next name; ours is installed over.
+  const apps = path.join(tmp, 'mac-apps');
+  assert.equal(appBundleIn(apps), path.join(apps, 'Comedy Harness.app'));
+  mk(path.join(apps, 'Comedy Harness.app', 'notes.txt'), 'not an app');
+  assert.equal(appBundleIn(apps), path.join(apps, 'Comedy Harness 2.app'));
+  mk(path.join(apps, 'Comedy Harness 2.app', 'Contents', 'MacOS', 'Comedy Harness'));
+  assert.equal(appBundleIn(apps), path.join(apps, 'Comedy Harness 2.app'), 'ours, from an earlier install: installed over');
+  const { renderInstallPs1 } = await import('../installer/windows.mjs');
+  const ps1 = renderInstallPs1({ version: '1.0.4' });
+  assert.match(ps1, /function Test-FreeTarget/);
+  if (!WIN) return;
+  // The real install.ps1, silently: into Documents, then again (an update stays in the same folder).
+  const pick = path.join(tmp, 'pick-documents-ps1');
+  mk(path.join(pick, 'notes.txt'), 'mine'); mk(path.join(pick, 'Comedy Harness', 'Images', 'cat.png'), 'a cat');
+  const src = path.join(tmp, 'zipsrc-docs'); const stage = path.join(tmp, 'stage-docs');
+  mk(path.join(src, 'Comedy Harness.exe'), 'the new one'); mk(path.join(src, 'resources', 'app.asar'), 'asar');
+  fs.mkdirSync(stage, { recursive: true });
+  const zip = spawnSync('powershell.exe', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::CreateFromDirectory('${src}', '${path.join(stage, 'app.zip')}')`], { windowsHide: true, timeout: 60000 });
+  assert.equal(zip.status, 0);
+  fs.writeFileSync(path.join(stage, 'install.ps1'), ps1, 'latin1');
+  const run = (dir) => spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(stage, 'install.ps1'), '--', '/S', `/D=${dir}`, '/NOSHORTCUTS', '/NOREGISTRY'], { encoding: 'utf8', windowsHide: true, timeout: 120000, env: { ...process.env, CH_STAGE: stage } });
+  for (const time of ['first', 'again']) {
+    const r = run(pick);
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+    assert.equal(fs.readFileSync(path.join(pick, 'Comedy Harness', 'Images', 'cat.png'), 'utf8'), 'a cat', `${time}: the AI's files are still there`);
+    assert.deepEqual(fs.readdirSync(path.join(pick, 'Comedy Harness')), ['Images'], `${time}: and nothing was put among them`);
+    assert.equal(fs.readFileSync(path.join(pick, 'Comedy Harness (2)', 'Comedy Harness.exe'), 'utf8'), 'the new one', `${time}: the app is in Comedy Harness (2)`);
+    assert.ok(!fs.existsSync(path.join(pick, 'Comedy Harness (3)')), `${time}: and nowhere else`);
+  }
+  assert.equal(installTarget(pick), path.join(pick, 'Comedy Harness (2)'), 'the setup window picks the same folder');
+});
+
+test('Linux: Ollama is removed by its files, not looked up on the PATH pkexec trims, and only "uninstalled" once gone', async () => {
+  const u = await import('../../lib/setup/uninstall.js');
+  assert.equal(u.OLLAMA_BINS[0], '/usr/local/bin/ollama', 'where Ollama\'s install.sh puts it first');
+  const script = u.linuxRemoveScript('ollama');
+  for (const p of u.OLLAMA_BINS) assert.ok(script.includes(` ${p}`), p);
+  assert.ok(!/command -v/.test(script), 'nothing is looked up on the PATH');
+  assert.equal(u.linuxRemoveScript('obsidian'), 'apt-get remove -y obsidian');
+  const src = fs.readFileSync(new URL('../../lib/setup/uninstall.js', import.meta.url), 'utf8');
+  const linux = src.slice(src.indexOf('// Linux: as administrator'), src.indexOf('// Everything that can go while the app still runs'));
+  assert.match(linux, /linuxRemoveScript\(id\)/);
+  assert.match(linux, /const ok = res\.ok && !\(id === 'ollama' && OLLAMA_BINS\.some\(\(p\) => fs\.existsSync\(p\)\)\)/, 'still there: not uninstalled');
+  assert.match(linux, /log\(`\$\{id\}: \$\{ok \? 'uninstalled' : 'not uninstalled'\}`\);\s+return ok;/);
+});
+
+test('the clean-up script takes paths with typographic quotes in them as they are, and runs nothing in them', { timeout: 120000 }, async () => {
+  const { finishScript, writeFinish } = await import('../../lib/setup/uninstall.js');
+  const ps = finishScript(['C:\\Dan\u2019s Apps', 'C:\\a\u2018b\u201Ac\u201Bd\'e'], { pid: 1, platform: 'win32' });
+  assert.ok(ps.includes("'C:\\Dan\u2019\u2019s Apps'"), 'doubled, like \'');
+  assert.ok(ps.includes("'C:\\a\u2018\u2018b\u201A\u201Ac\u201B\u201Bd''e'"));
+  if (!WIN) return;
+  // For real: a folder of the app whose name holds the quotes, and one whose name would end the string and run a command.
+  const base = path.join(tmp, 'quotes'); fs.mkdirSync(base, { recursive: true });
+  const named = path.join(base, 'Dan\u2019s \u2018Apps\u201B \u201Aold\''); mk(path.join(named, 'Comedy Harness.exe'));
+  const sly = path.join(base, 'x\u2019; ni -ItemType File -Path chmarker.txt; \u2019y'); mk(path.join(sly, 'Comedy Harness.exe'));
+  const script = writeFinish([named, sly], { pid: 999999 }, base);
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], { cwd: base, encoding: 'utf8', windowsHide: true, timeout: 90000 });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  assert.ok(!fs.existsSync(path.join(base, 'chmarker.txt')), 'nothing in a name runs');
+  assert.ok(!fs.existsSync(named), 'the folder with quotes in its name is deleted');
+  assert.ok(!fs.existsSync(sly), 'and so is the other');
+  assert.ok(!fs.existsSync(script), 'and then the script itself');
+});
