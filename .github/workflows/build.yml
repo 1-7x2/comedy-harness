@@ -86,6 +86,22 @@ jobs:
         with: { node-version: 26 }
       - name: Check the translation packs
         run: node scripts/i18n/build.mjs --check
+      # Windows keeps its dynamic ports (49152 and up) for outgoing connections, and GitHub's machines reserve blocks of
+      # 100 of them for Hyper-V. Checks that take a port near there (the phone page's, 48900 to 49899) then find none
+      # free now and then. As on a developer's PC: the dynamic range moves above 50000, and Windows NAT makes its
+      # reservations again there. The ranges before and after are in the log.
+      - name: Free the ports the checks use
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          netsh int ipv4 show dynamicport tcp
+          netsh int ipv4 show excludedportrange protocol=tcp
+          netsh int ipv4 set dynamicport tcp start=50000 num=15536
+          netsh int ipv6 set dynamicport tcp start=50000 num=15536
+          if (Get-Service winnat -ErrorAction SilentlyContinue) { Restart-Service winnat -Force }
+          netsh int ipv4 show excludedportrange protocol=tcp
+          exit 0
       - name: Run every check
         run: node scripts/ci-checks.mjs ${{ runner.os == 'macOS' && 'macos' || runner.os == 'Linux' && 'linux' || 'windows' }}
 

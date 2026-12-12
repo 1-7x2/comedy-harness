@@ -307,3 +307,23 @@ test('release: a withdrawn release label doesn\'t stop the plan, and a manual ru
   assert.match(yml, /RELEASE_LABELS=\$\(for l in \$RELEASE_LABELS; do .*; done; true\)/);
   assert.match(yml, /group: build-\$\{\{ github\.event\.pull_request\.number \|\| \(github\.event_name == 'push' && github\.ref\) \|\| github\.run_id \}\}/);
 });
+
+test('checks on GitHub: Windows frees the ports the checks take before they run, and only there', () => {
+  const yml = fs.readFileSync(new URL('../../.github/workflows/build.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const tests = yml.slice(yml.indexOf('\n  tests:'), yml.indexOf('\n  windows:'));
+  const step = /- name: Free the ports the checks use\n([\s\S]*?)\n      - name: Run every check/.exec(tests)?.[1] || '';
+  assert.match(step, /if: runner\.os == 'Windows'/);
+  assert.match(step, /set dynamicport tcp start=50000/);
+  assert.match(step, /show excludedportrange/, 'the log shows the reserved ranges');
+  assert.match(step, /exit 0/, 'it never stops the checks itself');
+});
+
+test('auto-fix: a pull request that changes the review workflow ends with a note, not a failure', () => {
+  const yml = fs.readFileSync(new URL('../../.github/workflows/claude-code-review.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const job = yml.slice(yml.indexOf('\n  auto-fix:'));
+  const go = job.slice(job.indexOf('- name: Check it may fix this'), job.indexOf('- name: Checkout the pull request'));
+  assert.match(go, /contents\/\$file\?ref=\$SHA/);
+  assert.match(go, /contents\/\$file\?ref=\$MAIN/);
+  assert.match(go, /\[ "\$mine" = "\$theirs" \] \|\| stop /);
+  assert.match(go, /stop\(\) \{[^}]*exit 0; \}/, 'stop ends the job without a failure');
+});
