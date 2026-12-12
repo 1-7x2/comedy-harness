@@ -489,3 +489,48 @@ test('review: a finding without a line is not merged with one near the top of th
   const near = mergeFindings([{ reviewer: 'bugs', findings: [f(1, 'Unused import')] }, { reviewer: 'fit', findings: [f(2, 'The import is never used')] }]);
   assert.equal(near.length, 1); assert.deepEqual(near[0].by, ['bugs', 'fit']);
 });
+
+// ------------------------------------------------------------------------------- the fifth review's fixes (2026-12-13)
+import { writeBefore } from '../review/review.mjs';
+
+test('review: a folder named b in the pull request keeps its name; the b/ of a diff in front of a path still goes', () => {
+  const said = (...files) => JSON.stringify({ files_read: files, findings: [{ path: files[0], line: 3, title: 'T', why: 'W' }] });
+  const own = readReviewer([said('b/x.js', 'lib/a.js')], ['b/x.js', 'lib/a.js']);
+  assert.deepEqual(own.missing, [], 'b/x.js is a file of the pull request: read');
+  assert.equal(own.findings[0].path, 'b/x.js', 'and its finding stays on it');
+  const diffy = readReviewer([said('b/lib/a.js', './b/b/x.js')], ['b/x.js', 'lib/a.js']);
+  assert.deepEqual(diffy.missing, []);
+  assert.equal(diffy.findings[0].path, 'lib/a.js');
+});
+
+test('review: a renamed file gets its copy from before the rename in before/', () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-review-rename-'));
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-review-before-'));
+  try {
+    const git = (...a) => spawnSync('git', a, { cwd: repo, encoding: 'utf8' }).stdout;
+    git('init', '-b', 'main');
+    for (const [k, v] of [['user.email', 'test@example.com'], ['user.name', 'Test'], ['core.autocrlf', 'false'], ['commit.gpgsign', 'false']]) git('config', k, v);
+    const old = Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n') + '\n';
+    fs.mkdirSync(path.join(repo, 'lib'));
+    fs.writeFileSync(path.join(repo, 'lib', 'a.js'), old);
+    fs.writeFileSync(path.join(repo, 'c.js'), 'same\nas\nbefore\n');
+    fs.writeFileSync(path.join(repo, 'kept.js'), 'one\n');
+    git('add', '-A'); git('commit', '-m', 'first');
+    const from = git('rev-parse', 'HEAD').trim();
+    git('mv', 'lib/a.js', 'lib/b.js'); git('mv', 'c.js', 'd.js');
+    fs.writeFileSync(path.join(repo, 'lib', 'b.js'), old + 'one more line\n');
+    fs.writeFileSync(path.join(repo, 'kept.js'), 'one\ntwo\n');
+    fs.writeFileSync(path.join(repo, 'new.js'), 'new\n');
+    git('add', '-A'); git('commit', '-m', 'second');
+    const files = splitDiff(git('-c', 'core.quotePath=false', 'diff', '--no-color', '--find-renames', from, 'HEAD'));
+    const by = Object.fromEntries(files.map((f) => [f.path, f.oldPath || '']));
+    assert.deepEqual(by, { 'kept.js': '', 'lib/b.js': 'lib/a.js', 'd.js': 'c.js', 'new.js': '' }, 'a renamed file names its old path, others none');
+    writeBefore(out, from, files, repo);
+    assert.equal(fs.readFileSync(path.join(out, 'before', 'lib', 'b.js'), 'utf8'), old, 'renamed and changed: as it was');
+    assert.equal(fs.readFileSync(path.join(out, 'before', 'd.js'), 'utf8'), 'same\nas\nbefore\n', 'only renamed');
+    assert.equal(fs.readFileSync(path.join(out, 'before', 'kept.js'), 'utf8'), 'one\n');
+    assert.ok(!fs.existsSync(path.join(out, 'before', 'new.js')), 'a new file has no copy');
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true }); fs.rmSync(out, { recursive: true, force: true });
+  }
+});

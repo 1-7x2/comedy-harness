@@ -31,7 +31,7 @@ export const isGenerated = (file) => GENERATED.some((re) => re.test(file));
 const UNCHECKED = [/^public\/vendor\//, /(^|\/)package-lock\.json$/, /\.(exe|wasm|zip)$/i];
 export const uncheckedFiles = (paths) => paths.filter((p) => UNCHECKED.some((re) => re.test(p)));
 
-// "diff --git" blocks of a unified diff -> [{ path, patch, added, removed }]
+// "diff --git" blocks of a unified diff -> [{ path, patch, added, removed }], and oldPath for a renamed (or copied) file
 export function splitDiff(text) {
   const out = [];
   for (const block of String(text || '').split(/^(?=diff --git )/m)) {
@@ -41,8 +41,9 @@ export function splitDiff(text) {
     const head = /^diff --git "?a\/(.+?)"? "?b\/(.+?)"?$/m.exec(block);
     const file = to || from || head?.[2];
     if (!file) continue;
+    const old = /^(?:rename|copy) from "?(.+?)"?$/m.exec(block)?.[1] || from;
     const body = block.slice(block.indexOf('\n@@') + 1 || block.length).split('\n');
-    out.push({ path: file, patch: block, added: body.filter((l) => l.startsWith('+')).length, removed: body.filter((l) => l.startsWith('-')).length });
+    out.push({ path: file, ...(old && old !== file ? { oldPath: old } : {}), patch: block, added: body.filter((l) => l.startsWith('+')).length, removed: body.filter((l) => l.startsWith('-')).length });
   }
   return out;
 }
@@ -79,12 +80,15 @@ export function noteLine(patch, line) {
 }
 
 const str = (v, max = 4000) => String(v ?? '').trim().slice(0, max);
-const cleanPath = (p) => str(p, 500).replace(/^\.?\//, '').replace(/^b\//, '');
 
 // One reviewer's answer(s): Claude's structured output, parsed. A second pass adds to the first. A file may be named by
 // its patch (patches/0001.diff, as files.txt lists it next to the path): patches maps those names to the files.
 export function readReviewer(outputs, expected, patches = {}) {
   const read = new Set(); const findings = []; let answers = 0;
+  // A path as a reviewer wrote it: without "./" or "/" in front, and without a diff's "b/" unless that is a folder of the
+  // pull request's own (b/x.js).
+  const known = new Set(expected);
+  const cleanPath = (p) => { const s = str(p, 500).replace(/^\.?\//, ''); return known.has(s) ? s : s.replace(/^b\//, ''); };
   const fileOf = (p) => { const m = /(?:^|\/)(patches\/\d+\.diff)$/.exec(p); return (m && Object.hasOwn(patches, m[1]) && patches[m[1]]) || p; };
   for (const raw of outputs) {
     let j = null;
@@ -185,6 +189,16 @@ const ghList = (url) => gh([url, '--paginate', '--jq', '.[]']).split('\n').filte
 const readJson = (f, or) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return or; } };
 const prDiff = (sha, main) => splitDiff(git('-c', 'core.quotePath=false', 'diff', '--no-color', '--find-renames', `${git('merge-base', main, sha).trim()}`, sha));
 
+// Each changed file as it was at commit `from`, in before/ under its path now. A renamed file is looked up by its old path.
+export function writeBefore(dir, from, files, cwd = process.cwd()) {
+  for (const f of files) {
+    const to = path.resolve(dir, 'before', f.path);
+    if (!to.startsWith(path.resolve(dir, 'before') + path.sep)) continue;
+    let text = null; try { text = execFileSync('git', ['show', `${from}:${f.oldPath || f.path}`], { cwd, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* new in this pull request */ }
+    if (text !== null) { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text); }
+  }
+}
+
 function prepare(dir) {
   const { REPO, PR, SHA, MAIN } = env;
   // What the pull request is compared with: its own base (a stacked pull request's is another branch). The rules
@@ -209,12 +223,7 @@ function prepare(dir) {
   fs.writeFileSync(path.join(dir, 'all-files.txt'), all.map((f) => `+${f.added}\t-${f.removed}\t${f.path}`).join('\n') + '\n');
   // What the reviewers would otherwise ask git for (they get no shell): each changed file as it was, and the commits.
   const from = git('merge-base', base, SHA).trim();
-  for (const f of files) {
-    const to = path.resolve(dir, 'before', f.path);
-    if (!to.startsWith(path.resolve(dir, 'before') + path.sep)) continue;
-    let text = null; try { text = execFileSync('git', ['show', `${from}:${f.path}`], { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* new in this pull request */ }
-    if (text !== null) { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text); }
-  }
+  writeBefore(dir, from, files);
   fs.writeFileSync(path.join(dir, 'commits.txt'), git('log', '--no-color', '--format=%h %an: %s', `${from}..${SHA}`));
   const notes = earlierNotes(ghList(`repos/${REPO}/pulls/${PR}/comments?per_page=100`));
   fs.writeFileSync(path.join(dir, 'earlier-notes.txt'), notes.join('\n') + '\n');
