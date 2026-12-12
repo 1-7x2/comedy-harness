@@ -37,6 +37,8 @@ Lade das neueste Setup unter [Releases](https://github.com/1-7x2/comedy-harness/
 
 Die Setups sind noch nicht codesigniert, deshalb warnen Windows oder macOS dich beim ersten Öffnen eventuell. `SHA256SUMS` in jedem Release listet die Prüfsumme jeder Datei.
 
+Das Setup bietet auch Ollama, Obsidian, Git und GitHub CLI an, richtet REA, CodeGraph und RTK ein und zeigt, wie man sie benutzt. Mehr unter [Setup und Deinstallation](docs/de/install.md#the-setup-and-the-uninstaller).
+
 Oder starte es aus dem Quellcode mit [Node.js](https://nodejs.org) 20 oder neuer:
 
 ```bash

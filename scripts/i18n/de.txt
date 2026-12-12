@@ -3414,3 +3414,181 @@
 3484	Damit das Handy dich benachrichtigt, wenn die KI dein OK braucht, öffne {0} darauf und folge den zwei Schritten dort (Android, mit der kostenlosen App ntfy). Ohne sie erscheinen Anfragen nur, solange diese Seite offen ist.
 3485	Er gilt einmal und läuft in {0} ab.
 3486	Der Code ist abgelaufen.
+3487	Speicherort
+3488	Was dazukommt
+3489	So geht’s
+3490	Was passiert
+3491	Entfernen
+3492	Willkommen bei Comedy Harness
+3493	Eine Verknüpfung auf dem Desktop
+3494	Das Startmenü bekommt immer eine.
+3495	Wo soll Comedy Harness hin?
+3496	Es wird nur für dich installiert und braucht deshalb keine Administratorrechte.
+3497	Ein Ordner, in dem schon andere Dateien liegen, bekommt einen Ordner Comedy Harness darin, damit nichts von dir ersetzt wird.
+3498	Die Befehle comedy und gh im Terminal
+3499	Damit du comedy (die Terminal-Version von Comedy Harness) und gh in jedem neuen Terminal eingeben kannst. Die Anleitungen nutzen sie.
+3500	Führt KI-Modelle auf diesem PC aus, kostenlos und privat. Comedy Harness nutzt es für jedes lokale Modell.
+3501	Notizen als einfache Markdown-Dateien in einem Ordner von dir. Jede KI in Comedy Harness kann dort Notizen schreiben.
+3502	Bewahrt den Verlauf deiner Projekte auf. Comedy Harness nutzt es zum Rückgängigmachen, für Worktrees und für den Git-Tab.
+3503	GitHub im Terminal: einmal anmelden, und Comedy Harness kann mit deinen Pull Requests, Issues und Prüfungen arbeiten.
+3504	Worauf REA, die Sprachserver und viele MCP-Server laufen, wenn dieser PC keine ausreichend neue Version hat.
+3505	Reverse Engineer Anything: die Werkzeuge, die Apps, Dateien und Seiten zerlegen.
+3506	Eine Karte des Codes eines Projekts, damit die KI die richtige Stelle auf Anhieb findet.
+3507	Kürzt lange Befehlsausgaben, bevor die KI sie liest, und spart so Tokens.
+3508	Sprachserver und Formatierer
+3509	Fehler, Definitionen und Umbenennungen für TypeScript, Python, Rust, Go, C und mehr, und ordentliche Formatierung.
+3510	Schon auf diesem PC
+3511	Selbst herunterladen
+3512	Fragt nach deinem Passwort
+3513	Was möchtest du noch?
+3514	Hake an, was dieser PC bekommen soll. Alles kommt aus dem offiziellen Download des jeweiligen Herstellers und wird vor der Installation geprüft.
+3515	Immer dabei
+3516	Comedy Harness’ eigene Kopien in seinem Datenordner, damit später nichts fehlt. Programme, die du schon hast, werden so genutzt, wie sie sind.
+3517	Seine eingebauten Werkzeuge
+3518	Der Befehl comedy und die Code-Kopie für das Terminal
+3519	Verknüpfungen, Links und Verbindungen
+3520	Die angehakten Programme
+3521	Der eigene Ordner der App, sobald dieses Fenster zu ist
+3522	Hat nicht geklappt
+3523	Bei {0} herunterladen
+3524	Wird eingerichtet
+3525	Fast alles ist bereit
+3526	Alles eingerichtet
+3527	Das dauert ein paar Minuten, bei großen Downloads wie Ollama länger. Du kannst in der Zwischenzeit die Anleitungen lesen.
+3528	Was nicht geklappt hat, sagt warum, mit einem Link, um es selbst zu holen.
+3529	Alles ist installiert.
+3530	Anleitungen lesen
+3531	Auf diesem PC
+3532	Ollama läuft
+3533	Ollama läuft noch nicht
+3534	Die Befehle wurden nicht zum Terminal hinzugefügt, gib gh deshalb mit seinem vollständigen Pfad ein: {0}
+3535	So benutzt du {0}
+3536	Weiter: {0}
+3537	Ein paar Downloads laufen noch. Wenn du Comedy Harness jetzt öffnest, beendet es sie selbst.
+3538	Öffne es jederzeit über das Startmenü, den Desktop oder deine Apps.
+3539	Diese Anleitungen findest du wieder unter Einstellungen → Allgemein → Einrichtungsanleitung.
+3540	Comedy Harness ist bereit
+3541	Comedy Harness selbst
+3542	Der eigene Ordner der App.
+3543	Die Programme und Listen, die es heruntergeladen hat
+3544	Node.js, REA, CodeGraph, Sprachserver und Ähnliches, in seinem Datenordner. Sie kommen von selbst wieder, wenn du es neu installierst.
+3545	Caches und Protokolle
+3546	Was die App aufbewahrt, um schneller zu starten, und ihre Protokolle.
+3547	Die Setup-Datei
+3548	Die Datei, mit der du es installiert hast.
+3549	Deine Chats
+3550	Jedes Gespräch, mit seinen Entwürfen, Checkpoints und seinem Gedächtnis.
+3551	Deine Einstellungen und Schlüssel
+3552	Die API-Schlüssel deiner Anbieter, Modelle, Berechtigungen und alles, was du eingestellt hast.
+3553	Dateien, die die KI für dich gemacht hat
+3554	Bilder, Dokumente, Projekte und die Kopien deiner Dateien von vor den Änderungen der KI.
+3555	Deine eigenen Skills, Regeln und Erweiterungen
+3556	Was du in deinem Benutzerordner für Comedy Harness geschrieben hast.
+3557	Unfertige Arbeit in Git-Worktree-Kopien
+3558	Kopien deiner Projekte, in denen ein Helfer gearbeitet hat, mit Änderungen, die vielleicht noch nicht in deinem Projekt sind.
+3559	Ollama und seine Modelle
+3560	Die heruntergeladenen Modelle werden mit gelöscht.
+3561	Deine Tresore und Notizen bleiben.
+3562	Deine Projekte und ihr Verlauf bleiben.
+3563	Es wird nachgesehen, was Comedy Harness auf diesem PC hinterlassen hat…
+3564	Comedy Harness ist noch geöffnet ({0} Fenster oder Helfer). Schließe es zuerst, oder lass das Deinstallationsprogramm das machen.
+3565	Schließen
+3566	Diese Kopie läuft aus einem Quellordner mit Git, deshalb bleibt dieser Ordner.
+3567	Die Konten der Windows-Sandbox
+3568	Die zwei Windows-Benutzer und die Firewall-Regel, die die Sandbox angelegt hat. Windows fragt nach Administratorrechten.
+3569	Auch alles davon entfernen
+3570	Alles davon behalten
+3571	Vom Setup installierte Programme
+3572	Das löscht endgültig: {0}. Drücke noch einmal auf Deinstallieren, um fortzufahren.
+3573	Comedy Harness deinstallieren
+3574	Alles, was Comedy Harness auf diesen PC gebracht hat, wird entfernt. Was sich nach dem Löschen nicht wiederherstellen lässt, bleibt, außer du nimmst den Haken weg.
+3575	Wird entfernt
+3576	Seine Verknüpfungen und sein Eintrag in Installierte Apps, Start bei der Anmeldung, comedy://-Links, seine Verbindungen in deinen IDEs und Browsern und der Befehl comedy.
+3577	Deinstallieren
+3578	Comedy Harness wird entfernt
+3579	Das dauert einen Moment.
+3580	Was du behalten hast, ist noch da, bereit für eine neue Installation:
+3581	Nichts davon ist übrig. Sein eigener Ordner verschwindet, sobald dieses Fenster zu ist.
+3582	Was gemacht wurde
+3583	Comedy Harness ist deinstalliert
+3584	Das Setup konnte nicht starten
+3585	Ollama führt KI-Modelle auf diesem PC aus, kostenlos und ohne deine Chats irgendwohin zu schicken. Comedy Harness nutzt es für jedes lokale Modell.
+3586	Ollama starten
+3587	Ollama startet nach der Installation von selbst und wartet im Infobereich, unten rechts neben der Uhr. Wenn es dort nicht ist, öffne das Startmenü, gib Ollama ein und drücke die Eingabetaste.
+3588	Comedy Harness startet Ollama auch selbst, wenn es nicht läuft, deshalb ist meistens nichts zu tun.
+3589	Öffne Ollama aus dem Ordner Programme. Oben in der Menüleiste erscheint ein kleines Lama. Beim ersten Mal fragt Ollama, ob es sein Befehlszeilenwerkzeug installieren soll: Sag ja, damit die Befehle unten im Terminal funktionieren.
+3590	Das Installationsprogramm hat Ollama als Dienst eingerichtet, der mit dem PC startet. So siehst du, ob er läuft, oder startest ihn von Hand, wenn nicht:
+3591	Ein Terminal öffnen
+3592	Drücke die Windows-Taste, gib Terminal ein und drücke die Eingabetaste. (Windows 10: gib stattdessen PowerShell ein.)
+3593	Drücke ⌘ Leertaste, gib Terminal ein und drücke den Zeilenschalter.
+3594	Drücke Strg+Alt+T, oder suche Terminal unter deinen Apps.
+3595	Prüfen, ob Ollama antwortet
+3596	Gib das ein und drücke die Eingabetaste. Es zeigt die Version, wenn Ollama bereit ist.
+3597	Ein Modell herunterladen
+3598	Ein Modell ist die KI selbst. gemma4:e4b ist ein guter Anfang: Es nutzt Werkzeuge im Agent-Modus gut und braucht etwa 6 GB. Die kleineren passen zu einem PC mit weniger Speicher.
+3599	Lade hier eines herunter oder gib den Befehl im Terminal ein:
+3600	Im Terminal mit ihm reden
+3601	Gib eine Nachricht ein und drücke die Eingabetaste. /bye beendet den Chat.
+3602	Modelle ansehen und entfernen
+3603	die Modelle auf diesem PC
+3604	die gerade geladenen
+3605	eines entfernen, das du nicht mehr brauchst
+3606	In Comedy Harness benutzen
+3607	Wähle das Modell im Modellmenü neben dem Nachrichtenfeld. Modelle, die du in Comedy Harness selbst herunterlädst, erscheinen dort auch.
+3608	Obsidian bewahrt deine Notizen als einfache Markdown-Dateien in einem Ordner auf deinem PC auf, dem sogenannten Tresor (Vault). Wenn du ihn verbindest, kann jede KI in Comedy Harness dort Notizen für dich schreiben.
+3609	Beim ersten Mal zeigt es einen Startbildschirm mit ein paar Möglichkeiten zum Anfangen.
+3610	Einen Tresor anlegen
+3611	Drücke neben „Create new vault“ auf „Create“. Gib dem Tresor einen Namen, wähle, wohin sein Ordner kommt (Dokumente ist ein guter Ort), und drücke noch einmal auf „Create“.
+3612	Einen Ordner anlegen
+3613	Drücke in der Dateiliste links oben auf die Schaltfläche Neuer Ordner (oder klicke mit der rechten Maustaste in die Liste und wähle Neuer Ordner), gib dann seinen Namen ein und drücke die Eingabetaste.
+3614	Drücke daneben auf die Schaltfläche Neue Notiz oder auf {0}. Gib oben einen Namen ein und schreibe darunter. Obsidian speichert beim Tippen.
+3615	In Markdown schreiben
+3616	Ein paar Zeichen reichen für den Anfang:
+3617	eine Überschrift
+3618	eine Liste
+3619	ein Kontrollkästchen
+3620	fett und kursiv
+3621	ein Link zu einer Notiz (sie entsteht, wenn du sie öffnest)
+3622	ein Tag, um zusammengehörige Notizen zu finden
+3623	Zurechtfinden
+3624	eine Notiz über ihren Namen öffnen
+3625	in allen Notizen suchen
+3626	alle Befehle von Obsidian
+3627	einen Link in einem neuen Tab öffnen
+3628	Mit Comedy Harness verbinden
+3629	Öffne in Comedy Harness Einstellungen → Obsidian und wähle den Ordner des Tresors (Comedy Harness listet die Tresore, die Obsidian kennt). Bitte dann irgendeine KI, „eine Notiz über … zu machen“, und sie landet in deinem Tresor. Ein Ordner namens DO NOT READ wird nie geöffnet.
+3630	Mit Git und GitHub CLI können du und Comedy Harness den Verlauf eines Projekts aufbewahren, es auf GitHub teilen und mit Pull Requests, Issues und Prüfungen arbeiten.
+3631	Ein GitHub-Konto anlegen
+3632	Es ist kostenlos. Überspringe das, wenn du schon eines hast.
+3633	github.com/signup öffnen
+3634	Drücke die Windows-Taste, gib Terminal ein und drücke die Eingabetaste. Ein Terminal, das schon vor dem Setup offen war, kennt die neuen Befehle noch nicht: Öffne ein neues.
+3635	Bei GitHub anmelden
+3636	Gib das ein und drücke die Eingabetaste, und beantworte dann seine Fragen mit den Pfeiltasten und der Eingabetaste:
+3637	Es zeigt einen einmaligen Code. Drücke die Eingabetaste und füge den Code auf der GitHub-Seite ein, die sich öffnet. Drücke dann auf Authorize.
+3638	Git die Anmeldung nutzen lassen
+3639	Git sagen, wer du bist
+3640	Git schreibt diesen Namen und diese E-Mail in jede Änderung, die du speicherst. Nimm die E-Mail deines GitHub-Kontos oder die private Adresse, die GitHub dir in seinen E-Mail-Einstellungen gibt.
+3641	Prüfen
+3642	Es nennt dein Konto, wenn du angemeldet bist.
+3643	Ein paar Dinge zum Ausprobieren
+3644	ein neues privates Repository, auf diesen PC kopiert
+3645	eine Kopie eines bestehenden
+3646	ein Pull Request aus dem aktuellen Branch
+3647	die offenen Issues
+3648	Der Git-Tab, Pull Requests und PR Watch nutzen diese Anmeldung, sonst ist nichts einzurichten.
+3649	Einrichtungsanleitung
+3650	Comedy Harness deinstallieren…
+3651	Comedy Harness deinstallieren?
+3652	Comedy Harness wird geschlossen und das Deinstallationsprogramm geöffnet. Es zeigt, was es entfernt und was du behältst, bevor es irgendetwas tut.
+3653	Deinstallationsprogramm öffnen
+3654	CodeGraph, RTK und REA
+3655	Wird nur heruntergeladen, wenn etwas oben es braucht und dieser PC es nicht hat.
+3656	REA gibt jeder KI ihre Reverse-Engineering-Werkzeuge. Comedy Harness installiert es von selbst im Hintergrund; wenn es noch fehlt, öffne Einstellungen → Allgemein → Code-Intelligenz und drücke auf Fehlende installieren.
+3657	Eine Notiz anlegen
+3658	Comedy Harness einrichten
+3659	Schritte
+3660	Starte zuerst Ollama
+3661	Einige Downloads laufen noch. Wenn du die Einrichtung jetzt schließt, brechen sie ab.
+3662	Weiter warten
+3663	Einige Downloads laufen noch. Warte, bis sie fertig sind, bevor du die Einrichtung schließt.
+3664	Ein KI-Agent, der auf deinem PC arbeitet, mit Modellen auf diesem PC oder aus der Cloud. Wähle zuerst deine Sprache; die App nutzt sie auch, und du kannst sie später in den Einstellungen ändern.

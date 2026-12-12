@@ -112,7 +112,16 @@ export function buildMacInstallers({
       execFileSync('ditto', [t.appBundle, stagedApp], { stdio: 'inherit' });
       fs.symlinkSync('/Applications', path.join(stageDir, 'Applications'));
       if (fs.existsSync(t.outPath)) fs.rmSync(t.outPath, { force: true });
-      execFileSync('hdiutil', buildHdiutilArgs({ stageDir, outPath: t.outPath, volName: PRODUCT_NAME }), { stdio: 'inherit' });
+      // hdiutil sometimes answers "Resource busy" while macOS still holds the last image (often on GitHub's machines):
+      // a short wait and up to two more tries.
+      for (let n = 1; ; n++) {
+        try { execFileSync('hdiutil', buildHdiutilArgs({ stageDir, outPath: t.outPath, volName: PRODUCT_NAME }), { stdio: 'inherit' }); break; } catch (e) {
+          if (n >= 3) throw e;
+          console.warn(`hdiutil failed (try ${n} of 3); trying again in ${n * 10} s`);
+          fs.rmSync(t.outPath, { force: true });
+          execFileSync('sleep', [String(n * 10)]);
+        }
+      }
       if (!fs.existsSync(t.outPath)) throw new Error(`hdiutil finished without creating ${t.outPath}.`);
       results.push({ arch: t.arch, outPath: t.outPath, version: t.version, size: fs.statSync(t.outPath).size });
     } finally {

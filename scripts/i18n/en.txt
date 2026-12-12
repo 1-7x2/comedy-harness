@@ -3427,3 +3427,181 @@
 3484	To get a notification on the phone when the AI needs your OK, open {0} on it and follow the two steps there (Android, with the free ntfy app). Without it, requests only show while that page is open.
 3485	It works once and runs out in {0}.
 3486	The code has run out.
+3487	Where it goes
+3488	What to add
+3489	How to use them
+3490	What happens
+3491	Removing
+3492	Welcome to Comedy Harness
+3493	A shortcut on the desktop
+3494	The Start menu always gets one.
+3495	Where should Comedy Harness go?
+3496	It installs for you only, so it needs no administrator rights.
+3497	A folder that already holds other files gets a Comedy Harness folder inside it, so nothing of yours is replaced.
+3498	The comedy and gh commands in the terminal
+3499	So you can type comedy (the terminal version of Comedy Harness) and gh in any new terminal. The guides use them.
+3500	Runs AI models on this PC, free and private. Comedy Harness uses it for every local model.
+3501	Notes as plain Markdown files in a folder of yours. Every AI in Comedy Harness can write notes there.
+3502	Keeps the history of your projects. Comedy Harness uses it for undo, worktrees and the Git tab.
+3503	GitHub from the terminal: sign in once, and Comedy Harness can work with your pull requests, issues and checks.
+3504	What REA, the language servers and many MCP servers run on, when this PC has none that is new enough.
+3505	Reverse Engineer Anything: the tools that take apps, files and pages apart.
+3506	A map of a project's code, so the AI finds the right place in one go.
+3507	Makes long command output shorter before the AI reads it, which saves tokens.
+3508	Language servers and formatters
+3509	Errors, definitions and renames for TypeScript, Python, Rust, Go, C and more, and tidy formatting.
+3510	Already on this PC
+3511	Download it yourself
+3512	Asks for your password
+3513	What else do you want?
+3514	Tick what this PC should get. Each one comes from its maker's own download and is checked before it is installed.
+3515	Always included
+3516	Comedy Harness's own copies, in its data folder, so nothing is missing later. Programs you already have are used as they are.
+3517	Its built-in tools
+3518	The comedy command and the code copy for the terminal
+3519	Shortcuts, links and connections
+3520	The programs you ticked
+3521	The app's own folder, once this window closes
+3522	Didn't work
+3523	Get it from {0}
+3524	Setting things up
+3525	Almost everything is in place
+3526	All set up
+3527	This takes a few minutes, longer for big downloads like Ollama. You can read the guides in the meantime.
+3528	What didn't work says why, with a link to get it yourself.
+3529	Everything is installed.
+3530	Read the guides
+3531	On this PC
+3532	Ollama is running
+3533	Ollama isn't running yet
+3534	The commands weren't added to the terminal, so type gh with its full path: {0}
+3535	How to use {0}
+3536	Next: {0}
+3537	A few downloads are still running. If you open Comedy Harness now, it finishes them by itself.
+3538	Open it from the Start menu, the desktop or your apps any time.
+3539	You can open these guides again from Settings → General → Setup guide.
+3540	Comedy Harness is ready
+3541	Comedy Harness itself
+3542	The app's own folder.
+3543	The programs and lists it downloaded
+3544	Node.js, REA, CodeGraph, language servers and the like, in its data folder. They come back by themselves if you install it again.
+3545	Caches and logs
+3546	What the app keeps to start faster, and its logs.
+3547	The setup file
+3548	The file you installed it from.
+3549	Your chats
+3550	Every conversation, with its drafts, checkpoints and memory.
+3551	Your settings and keys
+3552	Your providers' API keys, models, permissions and everything you set.
+3553	Files the AI made for you
+3554	Pictures, documents, projects and the copies of your files from before the AI changed them.
+3555	Your own skills, rules and add-ons
+3556	What you wrote for Comedy Harness in your home folder.
+3557	Unfinished work in Git worktree copies
+3558	Copies of your projects where a helper worked, with changes that may not be in your project yet.
+3559	Ollama and its models
+3560	The models you downloaded are deleted too.
+3561	Your vaults and notes stay.
+3562	Your projects and their history stay.
+3563	Looking at what Comedy Harness left on this PC…
+3564	Comedy Harness is still open ({0} windows or helpers). Close it first, or let the uninstaller do it.
+3565	Close it
+3566	This copy runs from a source folder with Git, so that folder stays.
+3567	The Windows sandbox accounts
+3568	The two Windows users and the firewall rule the Sandbox made. Windows asks for administrator rights.
+3569	Remove all of it too
+3570	Keep all of it
+3571	Programs the setup installed
+3572	This deletes for good: {0}. Press Uninstall again to go ahead.
+3573	Uninstall Comedy Harness
+3574	Everything Comedy Harness put on this PC is removed. What you can't get back once it is deleted is kept, unless you untick it.
+3575	Goes
+3576	Its shortcuts and entry in Installed apps, start at login, comedy:// links, its connections in your IDEs and browsers, and the comedy command.
+3577	Uninstall
+3578	Removing Comedy Harness
+3579	This takes a moment.
+3580	What you kept is still here, ready if you install it again:
+3581	Nothing of it is left. Its own folder goes as soon as this window closes.
+3582	What was done
+3583	Comedy Harness is uninstalled
+3584	The setup couldn't start
+3585	Ollama runs AI models on this PC, free and without sending your chats anywhere. Comedy Harness uses it for every local model.
+3586	Start Ollama
+3587	Ollama starts by itself after it is installed and waits in the tray, at the bottom right next to the clock. If it isn't there, open the Start menu, type Ollama and press Enter.
+3588	Comedy Harness also starts Ollama by itself whenever it isn't running, so most of the time there is nothing to do.
+3589	Open Ollama from Applications. A small llama appears in the menu bar at the top of the screen. The first time, Ollama asks to install its command line tool: say yes, so the commands below work in Terminal.
+3590	The installer set Ollama up as a service that starts with the PC. To see whether it runs, or to start it by hand when it doesn't:
+3591	Open a terminal
+3592	Press the Windows key, type Terminal and press Enter. (Windows 10: type PowerShell instead.)
+3593	Press ⌘ Space, type Terminal and press Return.
+3594	Press Ctrl+Alt+T, or find Terminal among your apps.
+3595	Check that Ollama answers
+3596	Type this and press Enter. It prints the version when Ollama is ready.
+3597	Download a model
+3598	A model is the AI itself. gemma4:e4b is a good first one: it uses tools well in Agent mode and needs about 6 GB. The smaller ones suit a PC with less memory.
+3599	Download one here, or type the command in the terminal:
+3600	Talk to it in the terminal
+3601	Type a message and press Enter. /bye ends the chat.
+3602	See and remove models
+3603	the models on this PC
+3604	the ones loaded right now
+3605	remove one you no longer need
+3606	Use it in Comedy Harness
+3607	Pick the model in the model menu next to the message box. Models you download in Comedy Harness itself show up there too.
+3608	Obsidian keeps your notes as plain Markdown files in a folder on your PC, called a vault. When you connect it, every AI in Comedy Harness can write notes there for you.
+3609	The first time, it shows a start screen with a few ways to begin.
+3610	Make a vault
+3611	Next to Create new vault, press Create. Give the vault a name, pick where its folder goes (Documents is a good place), and press Create again.
+3612	Make a folder
+3613	In the file list on the left, press the New folder button at the top (or right-click the list and choose New folder), then type its name and press Enter.
+3614	Press the New note button next to it, or {0}. Type a name at the top, then write below it. Obsidian saves as you type.
+3615	Write in Markdown
+3616	A few signs are enough to start:
+3617	a heading
+3618	a list
+3619	a check box
+3620	bold and italic
+3621	a link to a note (it is made when you open it)
+3622	a tag, to find notes that belong together
+3623	Find your way
+3624	open a note by its name
+3625	search in every note
+3626	every command Obsidian has
+3627	open a link in a new tab
+3628	Connect it to Comedy Harness
+3629	In Comedy Harness, open Settings → Obsidian and pick the vault's folder (Comedy Harness lists the vaults Obsidian knows). Then ask any AI to "make a note about…" and it lands in your vault. A folder named DO NOT READ is never opened.
+3630	With Git and GitHub CLI, Comedy Harness and you can keep the history of a project, share it on GitHub, and work with pull requests, issues and checks.
+3631	Make a GitHub account
+3632	It is free. Skip this when you have one.
+3633	Open github.com/signup
+3634	Press the Windows key, type Terminal and press Enter. A terminal that was already open before the setup doesn't know the new commands yet: open a new one.
+3635	Sign in to GitHub
+3636	Type this and press Enter, then answer its questions with the arrow keys and Enter:
+3637	It shows a one-time code. Press Enter, and paste the code on the GitHub page that opens. Then press Authorize.
+3638	Let Git use the sign-in
+3639	Tell Git who you are
+3640	Git writes this name and email into every change you save. Use the email of your GitHub account, or the private one GitHub gives you in its email settings.
+3641	Check it
+3642	It names your account when you are signed in.
+3643	A few things to try
+3644	a new private repository, copied to this PC
+3645	a copy of an existing one
+3646	a pull request from the branch you are on
+3647	the open issues
+3648	The Git tab, pull requests and PR Watch use this sign-in, so there is nothing else to set up.
+3649	Setup guide
+3650	Uninstall Comedy Harness…
+3651	Uninstall Comedy Harness?
+3652	Comedy Harness closes and the uninstaller opens. It shows what it removes and what you keep before it does anything.
+3653	Open the uninstaller
+3654	CodeGraph, RTK and REA
+3655	Downloaded only when something above needs it and this PC has none.
+3656	REA gives every AI its reverse-engineering tools. Comedy Harness installs it by itself in the background; if it is still missing, open Settings → General → Code intelligence and press Install missing.
+3657	Make a note
+3658	Comedy Harness Setup
+3659	Steps
+3660	Start Ollama first
+3661	Some downloads are still running. Closing the setup now stops them.
+3662	Keep waiting
+3663	A few downloads are still running. Wait for them to finish before you close the setup.
+3664	An AI agent that works on your PC, with models on this PC or from the cloud. First pick your language; the app uses it too, and you can change it later in Settings.

@@ -587,8 +587,10 @@ async function init() {
   setTimeout(() => api('/api/workfolders/ensure', { method: 'POST', body: '{}' }).catch(() => {}), 2500);
   // Code intelligence: the missing language servers, formatters, CodeGraph and RTK come by themselves (lib/codetools.js).
   // The page asks rather than the server at its start, so the servers the tests start stay offline.
-  setTimeout(() => { if (state.settings.codeToolsAuto !== false) api('/api/codetools/install', { method: 'POST', body: JSON.stringify({ auto: true }) }).then(() => downloadsBar.poke()).catch(() => {}); }, 4000);
+  setTimeout(() => { if (state.settings.codeToolsAuto !== false) api('/api/codetools/install', { method: 'POST', body: JSON.stringify({ auto: true }) }).then(() => { downloadsBar.poke(); if (!REA_NAMES.length) waitForRea(); }).catch(() => {}); }, 4000);
   setInterval(() => refreshUpdateButton(), 10 * 60000);
+  // The setup guide once, on the first start of a copy that had no setup (lib/setup/index.js: a portable zip, the .deb).
+  setTimeout(() => api('/api/setup/first').then((r) => { if (r.show) openSetupGuide(); }).catch(() => {}), 1500);
   bindEvents();
   // The Browser tab (public/browserpane.js): this chat's tabs, the live page and its controls.
   initBrowserPane({
@@ -4441,6 +4443,36 @@ async function loadReaTools(refresh = false) {
     state.reaTools = REA_NAMES;
     return r;
   } catch { return null; }
+}
+// The setup guide (public/setup.html in a frame over the app, below its top bar): what to install, and how to use
+// Ollama, Obsidian and GitHub. page 'guides' opens straight at the guides when the setup already ran.
+function openSetupGuide(page = '') {
+  if (document.getElementById('setup-overlay')) return;
+  const box = document.createElement('div');
+  box.id = 'setup-overlay';
+  box.innerHTML = `<iframe title="${esc(T('Setup guide'))}" src="/setup.html?in=app${page ? `&page=${page}` : ''}"></iframe>`;
+  document.body.append(box);
+  const onMsg = async (e) => {
+    if (e.origin !== location.origin) return;
+    if (e.data?.type === 'ch-setup-close') { box.remove(); removeEventListener('message', onMsg); }
+    // The guide saved it in the settings (lib/setup/index.js, setLanguage): the app shows it too.
+    if (e.data?.type === 'ch-setup-language' && typeof e.data.language === 'string') { state.settings.language = await setLanguage(e.data.language); renderAll(); renderStatus(); }
+  };
+  addEventListener('message', onMsg);
+}
+document.addEventListener('click', async (e) => {
+  if (e.target.closest?.('#s-setup')) { closeModal(); openSetupGuide('guides'); return; }
+  if (!e.target.closest?.('#s-uninstall')) return;
+  if (!await confirmDialog(T('Uninstall Comedy Harness?'), T('Comedy Harness closes and the uninstaller opens. It shows what it removes and what you keep before it does anything.'), T('Open the uninstaller'), T('Cancel'))) return;
+  api('/api/setup/uninstall-window', { method: 'POST', body: '{}' }).catch((err) => toast(err.message, true));
+});
+// REA still installs in the background on a PC that had none: its tools join as soon as it is there.
+function waitForRea(tries = 90) {
+  setTimeout(async () => {
+    const st = await api('/api/rea/status').catch(() => null);
+    if (st?.found) await loadReaTools(true);
+    else if (tries > 1 && !REA_NAMES.length) waitForRea(tries - 1);
+  }, 20000);
 }
 // Other MCP servers (lib/mcpservers.js): the ones added in Customizations → MCP or by an AI with manage_mcp, and a
 // project's .mcp.json once the user allowed it. Their tools join the catalog as mcp_<server>_<tool>, per working
@@ -10358,7 +10390,7 @@ function openSettings(tab = 'general') {
         <div class="field"><label>Fallback models</label><input type="text" id="s-fallback" class="mono notranslate" value="${esc(st.fallbackModels || '')}" placeholder="openrouter:deepseek/deepseek-chat, ollama:qwen2.5:3b"></div>
         <div class="field"><label>Fast model (for /fast)</label><input type="text" id="s-fast" class="mono notranslate" value="${esc(st.fastModel || '')}" placeholder="ollama:qwen2.5:3b"></div></div>
       <div class="help">How every AI writes its answers: Concise keeps them short; Explanatory explains its choices as it works; Learning leaves small parts for you to write, marked TODO(user). /fast switches to the fast model (or turns thinking off when there is none) and back. Fallback models (comma-separated) take over, in order, when the chat's model fails before it answers.</div>
-      <div class="aux-actions" style="margin:6px 0 10px"><button class="btn small" id="s-keys">Keyboard shortcuts…</button>${window.comedyDesktop?.applyDesktop ? '<button class="btn small" id="s-desktop">Desktop…</button>' : ''}<button class="btn small" id="s-lsp">Code intelligence…</button><button class="btn small" id="s-ubrowser">Your browser…</button><button class="btn small" id="s-storage">${esc(T('Storage & traces…'))}</button><button class="btn small" id="s-webhooks">${esc(T('Webhooks…'))}</button><button class="btn small" id="s-support" title="A zip with versions, settings without personal parts and the error logs, to share if you want help. Nothing is sent.">Save a support bundle</button></div>
+      <div class="aux-actions" style="margin:6px 0 10px"><button class="btn small" id="s-keys">Keyboard shortcuts…</button>${window.comedyDesktop?.applyDesktop ? '<button class="btn small" id="s-desktop">Desktop…</button>' : ''}<button class="btn small" id="s-lsp">Code intelligence…</button><button class="btn small" id="s-ubrowser">Your browser…</button><button class="btn small" id="s-storage">${esc(T('Storage & traces…'))}</button><button class="btn small" id="s-webhooks">${esc(T('Webhooks…'))}</button><button class="btn small" id="s-support" title="A zip with versions, settings without personal parts and the error logs, to share if you want help. Nothing is sent.">Save a support bundle</button><button class="btn small" id="s-setup">${esc(T('Setup guide…'))}</button>${window.comedyDesktop ? `<button class="btn small" id="s-uninstall">${esc(T('Uninstall Comedy Harness…'))}</button>` : ''}</div>
       ${/Electron/.test(navigator.userAgent) ? `<label class="check"><input type="checkbox" id="s-notify" ${st.notify !== false ? 'checked' : ''}> <span>Notify me when a reply finishes or needs my OK while Comedy Harness is in the background</span></label>` : ''}`,
     models: tab === 'models' ? providerFormHtml(st) : '',
     obsidian: obsidianTabHtml(st),
@@ -11492,7 +11524,7 @@ async function openCustomizationsModal(tab = 'skills') {
     const count = state.reaTools?.length || rea.tools || 0;
     body = `<div class="cust-card">
         <div class="cust-card-head"><span>Reverse Engineer Anything (REA)</span><span class="cust-badge">${rea.found ? `Installed · ${esc(rea.version)}` : 'Not installed'}</span></div>
-        <p>${rea.found ? `Built in. Every AI finds REA's ${count || ''} tools by itself when a task needs them (they are named rea_…), and the reverse-engineer-anything guide shows how to use them. Mention REA, or ask to reverse engineer an app, file or page.` : 'Install REA to give every AI its reverse-engineering tools: run <code>npm install -g rea-agents</code> in a terminal, then reload its tools here.'}</p>
+        <p>${rea.found ? `Built in. Every AI finds REA's ${count || ''} tools by itself when a task needs them (they are named rea_…), and the reverse-engineer-anything guide shows how to use them. Mention REA, or ask to reverse engineer an app, file or page.` : esc(T('REA gives every AI its reverse-engineering tools. Comedy Harness installs it by itself in the background; if it is still missing, open Settings → General → Code intelligence and press Install missing.'))}</p>
         ${rea.found ? `<p class="mono">${esc(rea.dir)}</p>` : ''}
         <div class="aux-actions"><button class="btn small" id="rea-refresh">Reload REA’s tools</button></div>
         <div id="rea-out" class="rea-box hidden" style="margin-top:6px"></div>
@@ -12993,8 +13025,8 @@ function bindEvents() {
     if (!e.target.closest?.('#s-lsp')) return;
     const ws = state.current && !state.current.noFolder ? state.current.workspace || '' : '';
     const load = () => api(`/api/lsp/status${ws ? `?workspace=${encodeURIComponent(ws)}` : ''}`).catch(() => ({ servers: {}, tools: { tools: [] } }));
-    // Go, the .NET SDK and Java last: gopls, csharp-ls and jdtls run on them (and gofmt and dotnet format come with them).
-    const GROUPS = [['server', 'Language servers'], ['formatter', 'Formatters'], ['other', 'CodeGraph and RTK'], ['toolchain', 'What they run on', 'Downloaded only for a language server above that needs it, when this PC has none.']];
+    // Node.js, Go, the .NET SDK and Java last: the npm tools and REA, gopls, csharp-ls and jdtls run on them (and gofmt and dotnet format come with them).
+    const GROUPS = [['server', 'Language servers'], ['formatter', 'Formatters'], ['other', 'CodeGraph, RTK and REA'], ['toolchain', 'What they run on', 'Downloaded only when something above needs it and this PC has none.']];
     const stateText = (t) => {
       if (t.state === 'ready') return T('{0} ({1})', [t.program, t.version].filter(Boolean).join(' ') || T('found'), T(t.where));
       if (t.state === 'installing') return T('Installing');
@@ -13003,6 +13035,7 @@ function bindEvents() {
       if (t.state === 'comes-with') return T('Comes with {0}', T(t.comesWith));
       if (t.state === 'off') return T('off');
       if (t.state === 'not-needed') return T('Not needed');
+      if (t.state === 'optional') return T('not on this PC');
       if (t.state === 'failed') return T('Installing failed: {0}', t.error);
       return T('not on this PC');
     };

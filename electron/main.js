@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { registerSchemes, setupDesktop } from './desktop.js';
 import { setupBrowser } from './browser.js';
+import { spawn } from 'node:child_process';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -18,7 +19,20 @@ registerSchemes();
 global.electronOpenExternal = (u) => shell.openExternal(u);
 
 app.setAppUserModelId('Comedy Harness'); // Windows shows the app's notifications under this name
-if (!app.requestSingleInstanceLock()) {
+// The setup and the uninstaller (electron/setupmode.js): --setup / --uninstall, and the macOS app's first start from its
+// disk image (it has no setup program of its own: the window puts it in Applications).
+const firstFromDisk = process.platform === 'darwin' && app.isPackaged && /^\/Volumes\//.test(process.execPath)
+  && !fs.existsSync(path.join(app.getPath('appData'), 'Comedy Harness', 'data', 'setup.json'));
+const setupMode = process.argv.includes('--uninstall') ? 'uninstall' : process.argv.includes('--setup') || firstFromDisk ? 'setup' : '';
+if (setupMode) {
+  import('./setupmode.js').then((m) => m.runSetupMode(setupMode)).catch(async (e) => {
+    // In the language the setup was set to; code 1 tells the setup that started it (install.sh, install.ps1) it failed.
+    let lead = 'The setup couldn\'t start';
+    try { lead = (await import('../lib/setup/index.js')).uiText(process.env.COMEDY_DATA || path.join(app.getPath('appData'), 'Comedy Harness', 'data'), lead); } catch { /* English */ }
+    dialog.showErrorBox('Comedy Harness', `${lead}\n\n${String(e?.stack || e)}`);
+    app.exit(1);
+  });
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   // Configure the embedded server before loading it.
@@ -237,6 +251,14 @@ if (!app.requestSingleInstanceLock()) {
       } finally { w.destroy(); }
     });
 
+    // Settings → Uninstall: the uninstaller in its own window, and this app closes (writing its chats first) so its
+    // files can go.
+    global.electronStartUninstall = () => {
+      const c = spawn(process.execPath, app.isPackaged ? ['--uninstall'] : [path.resolve(process.argv[1] || '.'), '--uninstall'], { detached: true, stdio: 'ignore' });
+      c.on('error', () => {}); c.unref();
+      setTimeout(() => { quitting.value = true; app.quit(); }, 500);
+      return { ok: true };
+    };
     app.on('before-quit', () => { quitting.value = true; });
     // macOS and Linux shutting down or restarting: hold it a moment while every window writes its chats and drafts.
     try {

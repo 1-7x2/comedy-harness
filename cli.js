@@ -2517,7 +2517,7 @@ function cliSkillDoctor(workspace) {
 async function cliReaLook(file, workspace) {
   const target = path.resolve(workspace, file);
   if (!srv.reaStatus(srv.settings).found) {
-    return `${JSON.stringify(await srv.inspectArtifactQuick(target), null, 2)}\n(REA is not installed, so this is only Comedy Harness's small header check. REA can be installed with: npm install -g rea-agents)`;
+    return `${JSON.stringify(await srv.inspectArtifactQuick(target), null, 2)}\n(REA is not installed, so this is only Comedy Harness's small header check. Comedy Harness installs it with: comedy lsp install)`;
   }
   const clipOut = (t) => (t.length > 20000 ? `${t.slice(0, 20000)}\n…[${t.length - 20000} more characters]` : t);
   if (fs.existsSync(target) && fs.statSync(target).isDirectory()) return clipOut(await srv.reaCall('inspect_desktop_application', { path: target }, workspace, srv.settings));

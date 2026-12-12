@@ -37,6 +37,8 @@ Téléchargez le programme d’installation le plus récent depuis les [Releases
 
 Les programmes d’installation ne sont pas encore signés, Windows ou macOS peuvent donc vous avertir la première fois que vous en ouvrez un. Le fichier `SHA256SUMS` de chaque release donne la somme de contrôle de chaque fichier.
 
+La configuration propose aussi Ollama, Obsidian, Git et GitHub CLI, met REA, CodeGraph et RTK en place et montre comment s’en servir. Plus dans [La configuration et le désinstalleur](docs/fr/install.md#the-setup-and-the-uninstaller).
+
 Ou lancez-le depuis les sources avec [Node.js](https://nodejs.org) 20 ou plus récent :
 
 ```bash

@@ -2476,3 +2476,7 @@ textarea.gu-input { resize: vertical; min-height: 72px; } .gu-input.num { width:
 .gu-xaxis { grid-column: 2; position: relative; height: 20px; margin-top: 6px; } .gu-xaxis span { position: absolute; transform: translateX(-50%); font-size: 12px; line-height: normal; color: var(--muted); white-space: nowrap; } .gu-xaxis span:first-child { transform: none; } .gu-xaxis span:last-child:not(:first-child) { transform: translateX(-100%); } .gu-xname { grid-column: 2; text-align: center; font-size: 12.5px; color: var(--muted); }
 @media (max-width: 640px) { .gu-cols { grid-template-columns: minmax(0, 1fr) !important; } .md .wp.tile { --h: 190px; } }
 @media (prefers-reduced-motion: reduce) { .gu-mark > i, .gu-acc summary .gu-ic { transition: none; } }
+
+/* The setup guide (public/setup.html) over the app, below its top bar so the window can still be moved and closed. */
+#setup-overlay { position: fixed; left: 0; right: 0; top: 49px; bottom: 0; z-index: 290; background: var(--bg); }
+#setup-overlay iframe { display: block; width: 100%; height: 100%; border: 0; }
