@@ -51,3 +51,7 @@ macos: code mode: tools from code under the chat's rules, a locked-down process,
 macos: it runs in the working folder and asks outside it
 macos: the worked example in skills/3d-craft renders cleanly
 macos: media tools run in the working folder and ask outside it
+macos: Changes vs origin/main, the scripts' folder for a worktree, and committing only chosen files
+macos: sandbox AST path containment catches nested escapes, redirections, aliases, and -enc
+macos: a throwaway copy with its Git history: uncommitted changes over it, no remote
+macos: a vault at the top of a drive has no folder name: it goes by its path
