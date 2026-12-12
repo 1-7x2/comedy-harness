@@ -429,6 +429,11 @@ jobs:
           esac
           now=$(gh api "repos/$REPO/pulls/$PR" --jq '"\(.state) \(.head.sha)"')
           [ "$now" = "open $SHA" ] || stop "The pull request is closed or has newer commits: nothing to fix on this one."
+          # The Claude app runs only with main's copy of this file, so a pull request that changes it can't be fixed here.
+          file=.github/workflows/claude-code-review.yml
+          mine=$(gh api "repos/$REPO/contents/$file?ref=$SHA" --jq .sha 2>/dev/null || true)
+          theirs=$(gh api "repos/$REPO/contents/$file?ref=$MAIN" --jq .sha 2>/dev/null || true)
+          [ "$mine" = "$theirs" ] || stop "This pull request changes $file, and Claude runs here only with main's copy of it, so auto-fix leaves this one to you."
           if gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name' | grep -qx 'no-auto-fix'; then
             stop "This pull request has the label no-auto-fix."
           fi
