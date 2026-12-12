@@ -199,6 +199,18 @@ test('a program downloads from its release, checked against its SHA-256, and its
   }
 });
 
+test('a GitHub token from COMEDY_GITHUB_TOKEN goes to api.github.com and nowhere else', async () => {
+  const { githubAuth } = await import('../../lib/codetools.js');
+  const was = process.env.COMEDY_GITHUB_TOKEN;
+  try {
+    delete process.env.COMEDY_GITHUB_TOKEN;
+    assert.deepEqual(githubAuth('https://api.github.com/repos/cli/cli/releases/latest'), {});
+    process.env.COMEDY_GITHUB_TOKEN = 'ghs_test';
+    assert.deepEqual(githubAuth('https://api.github.com/repos/cli/cli/releases/latest'), { authorization: 'Bearer ghs_test' });
+    for (const url of ['https://github.com/cli/cli/releases/download/v2/gh.zip', 'https://objects.githubusercontent.com/x', 'http://127.0.0.1:9/repos/a/b/releases/latest', 'https://api.github.com.example.com/x', 'not a url']) assert.deepEqual(githubAuth(url), {}, url);
+  } finally { if (was === undefined) delete process.env.COMEDY_GITHUB_TOKEN; else process.env.COMEDY_GITHUB_TOKEN = was; }
+});
+
 test('the setup\'s routes: the language goes into settings.json without touching the rest, and a job reports each step', async () => {
   const { createSetup } = await import('../../lib/setup/index.js');
   const data = path.join(tmp, 'routes-data');
