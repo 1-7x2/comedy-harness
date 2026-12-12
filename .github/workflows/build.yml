@@ -25,10 +25,10 @@ on:
 permissions:
   contents: read
 
-# A newer push to a pull request stops the older run. On main the runs wait for each other, so every release gets its
-# own number.
+# A newer push to a pull request stops the older run. On main the merges' runs wait for each other, so every release
+# gets its own number; a manual run waits on its own, so it never takes a waiting merge's place.
 concurrency:
-  group: build-${{ github.event.pull_request.number || github.ref }}
+  group: build-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -61,7 +61,7 @@ jobs:
               case "$level" in admin|maintain|write) RELEASE_LABELS="$RELEASE_LABELS $label" ;; *) echo "::warning::$label was added by $who, who can't merge, so it doesn't count." ;; esac
             done < <(gh api "repos/$REPO/issues/$PR/events" --paginate --jq '.[] | select(.event == "labeled" and (.label.name | startswith("release/"))) | "\(.label.name) \(.actor.login)"' | sort -u)
             current=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name')
-            RELEASE_LABELS=$(for l in $RELEASE_LABELS; do grep -qx "$l" <<< "$current" && echo "$l"; done)
+            RELEASE_LABELS=$(for l in $RELEASE_LABELS; do grep -qx "$l" <<< "$current" && echo "$l"; done; true)
           fi
           export RELEASE_LABELS
           node scripts/release/plan.mjs | tee -a "$GITHUB_STEP_SUMMARY"

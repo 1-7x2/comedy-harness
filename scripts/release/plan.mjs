@@ -54,6 +54,13 @@ export function planRelease({ event = '', ref = '', tags = [], tagsHere = [], pk
 }
 
 // "<sha>\trefs/tags/v1.0.0" lines (git ls-remote --tags); an annotated tag also has a ^{} line with its commit.
+// The version build/version.json gets (scripts/stamp-version.mjs): what the release build was told (COMEDY_VERSION),
+// the tag it is built from, the release an update goes to (CH_UPDATE_TAG), else the newest release this commit comes
+// after or package.json's, whichever is higher.
+export function stampVersion({ told = '', branch = '', updateTag = '', described = '', pkgVersion = '' } = {}) {
+  const named = (v) => /^v?(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)$/.exec(String(v || '').trim())?.[1] || '';
+  return named(told) || named(branch) || named(updateTag) || [named(described), named(pkgVersion)].filter(Boolean).sort(compareVersions).at(-1) || '1.0.0';
+}
 export function readTags(text, sha = '') {
   const tags = new Set(); const here = new Set();
   for (const line of String(text || '').split(/\r?\n/)) {

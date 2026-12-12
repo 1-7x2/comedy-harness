@@ -26,11 +26,19 @@ export function failedFiles(output) {
   const files = new Map(); let file = '';
   for (const l of String(output).slice(Math.max(0, at)).split(/\r?\n/)) {
     const f = /^test at (.+?\.test\.mjs):\d+:\d+$/.exec(l.trim())?.[1];
-    if (f) { file = f.replace(/\\/g, '/'); continue; }
+    if (f) { file = (/^file:\/\//.test(f) ? path.relative(ROOT, fileURLToPath(f)) : f).replace(/\\/g, '/'); continue; }
     const n = /^✖ (.+?)(?: \([\d.]+m?s\))?$/.exec(l)?.[1];
     if (n && n !== 'failing tests:' && file) files.set(n, file);
   }
   return files;
+}
+// After the new failures ran once more on their own: those that passed then are flaky, the rest still fail. A rerun
+// that ended badly without its summary (a crash, a file that didn't load) proves nothing, so all of them still fail.
+export function afterRerun(unknown, where, again) {
+  const still = failedChecks(again.out);
+  if (again.code !== 0 && !still.length) return { flaky: [], unknown };
+  const flaky = unknown.filter((n) => where.get(n) && !still.includes(n));
+  return { flaky, unknown: unknown.filter((n) => !flaky.includes(n)) };
 }
 export function knownFor(text, os) {
   return String(text).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
@@ -62,9 +70,7 @@ async function main(os) {
     if (files.length) {
       console.log(`\n--- once more on their own: ${files.join(', ')}\n`);
       const again = await run(['--test-concurrency=1', ...files]);
-      const still = failedChecks(again.out);
-      flaky = unknown.filter((n) => where.get(n) && !still.includes(n));
-      unknown = unknown.filter((n) => !flaky.includes(n));
+      ({ flaky, unknown } = afterRerun(unknown, where, again));
     }
   }
   const lines = [`### Checks on ${os}`, '', `${failed.length} failed, ${failed.length - unknown.length - flaky.length} of them known to fail on GitHub's machines.`];
