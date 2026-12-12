@@ -242,6 +242,139 @@ test('the setup\'s routes: the language goes into settings.json without touching
   assert.equal((await call('GET', '/api/setup/uninstall')).handled, false, 'the uninstaller\'s routes are not in the app');
 });
 
+test('a data folder somewhere else never takes the folder around it along', async () => {
+  const pc = fakePc('custom-data');
+  // COMEDY_DATA in a folder of the user's own, next to their other files.
+  const work = path.join(pc.base, 'work');
+  const data = path.join(work, 'ch-data');
+  mk(path.join(work, 'notes.txt'), 'mine');
+  mk(path.join(work, 'project', 'main.c'), 'int main;');
+  mk(path.join(data, 'sessions', 'a.json'), '{}');
+  mk(path.join(data, 'settings.json'), '{}');
+  const plan = await uninstallPlan({ dataDir: data, installDir: pc.app, record: { installDir: pc.app }, home: pc.home, userData: pc.userData, outputDir: pc.output, worktrees: path.join(pc.base, 'worktrees') });
+  assert.equal(plan.ownParent, false);
+  const r = await runUninstall(plan, { keep: [] }, { home: pc.home, system: false });
+  assert.ok(!fs.existsSync(data), 'the data folder goes');
+  assert.ok(!r.later.some((p) => path.resolve(p) === path.resolve(work)), 'the folder around it is not deleted later');
+  assert.equal(fs.readFileSync(path.join(work, 'notes.txt'), 'utf8'), 'mine');
+  assert.ok(fs.existsSync(path.join(work, 'project', 'main.c')));
+  // The default place: the desktop app's own folder may go with it.
+  const own = await uninstallPlan({ dataDir: pc.data, installDir: pc.app, record: { installDir: pc.app }, home: pc.home, userData: pc.userData, outputDir: pc.output, worktrees: path.join(pc.base, 'worktrees') });
+  assert.equal(own.ownParent, true);
+});
+
+test('Windows uninstalls a program by its whole name and publisher, never one whose name only starts the same', async () => {
+  const { UNINSTALL_ENTRIES } = await import('../../lib/setup/uninstall.js');
+  const pick = (id, entries) => entries.find(([n, p]) => UNINSTALL_ENTRIES[id].name.test(n) && UNINSTALL_ENTRIES[id].pub.test(p))?.[0] || null;
+  // This order is a real PC's: GitHub Desktop comes first under HKCU.
+  const pc = [['GitHub Desktop', 'GitHub, Inc.'], ['Git LFS version 3.8.0', 'GitHub, Inc.'], ['GitHub CLI', 'GitHub, Inc.'], ['GitKraken', 'Axosoft, LLC'],
+    ['Git Extensions 5.2.1', 'Git Extensions'], ['Ollama version 0.40.22', 'Ollama'], ['Obsidian', 'Obsidian'], ['Git', 'The Git Development Community']];
+  assert.equal(pick('git', pc), 'Git');
+  assert.equal(pick('git', [['Git version 2.45.1', 'The Git Development Community']]), 'Git version 2.45.1');
+  assert.equal(pick('git', pc.slice(0, 5)), null, 'without Git itself, nothing');
+  assert.equal(pick('git', [['Git', 'Someone Else']]), null, 'the publisher counts too');
+  assert.equal(pick('ollama', pc), 'Ollama version 0.40.22');
+  assert.equal(pick('ollama', [['Ollama Helper', 'Ollama']]), null);
+  assert.equal(pick('obsidian', pc), 'Obsidian');
+  assert.equal(pick('obsidian', [['Obsidian 1.5.3', 'Dynalist Inc.']]), 'Obsidian 1.5.3');
+  assert.equal(pick('obsidian', [['Obsidian Web Clipper', 'Obsidian']]), null);
+});
+
+test('only the launchers Comedy Harness made are taken out of ~/.local/bin', async () => {
+  const { ourLauncher } = await import('../../lib/setup/uninstall.js');
+  const { renderLauncher } = await import('../installer/linux.mjs');
+  const bin = path.join(tmp, 'launchers', 'data', 'tools', 'bin');
+  const local = path.join(tmp, 'launchers', 'home', '.local', 'bin');
+  mk(path.join(bin, 'comedy'), '#!/bin/sh');
+  assert.equal(ourLauncher(mk(path.join(local, 'comedy-harness'), renderLauncher(path.join(os.homedir(), '.local/opt/comedy-harness/comedy-harness'))), bin), true, 'the Linux setup\'s launcher');
+  assert.equal(ourLauncher(mk(path.join(local, 'gh'), '#!/bin/sh\nexec /opt/my-gh/gh "$@"\n'), bin), false, 'a gh of yours');
+  assert.equal(ourLauncher(mk(path.join(local, 'comedy'), '#!/bin/sh\necho my own comedy\n'), bin), false, 'a comedy of yours');
+  assert.equal(ourLauncher(path.join(local, 'missing'), bin), false);
+  if (WIN) return; // links need extra rights on Windows; the launchers there are in the user's Path, not ~/.local/bin
+  const linkOurs = path.join(local, 'ours'); fs.symlinkSync(path.join(bin, 'comedy'), linkOurs);
+  const linkYours = path.join(local, 'yours'); fs.symlinkSync('/usr/bin/env', linkYours);
+  assert.equal(ourLauncher(linkOurs, bin), true);
+  assert.equal(ourLauncher(linkYours, bin), false);
+  assert.equal(ourLauncher(linkOurs, ''), false, 'without the bin folder a link is not known to be ours');
+});
+
+test('the comedy command never replaces a file of yours in ~/.local/bin', { skip: WIN && 'Windows puts the folder on the user\'s Path instead' }, async () => {
+  const { addToPath } = await import('../../lib/setup/commands.js');
+  const home = path.join(tmp, 'addpath', 'home');
+  const data = path.join(tmp, 'addpath', 'data');
+  const bin = path.join(data, 'tools', 'bin');
+  mk(path.join(bin, 'comedy'), '#!/bin/sh');
+  mk(path.join(bin, 'gh'), '#!/bin/sh');
+  const mine = mk(path.join(home, '.local', 'bin', 'gh'), '#!/bin/sh\necho my gh\n');
+  const pathWas = process.env.PATH;
+  process.env.PATH = `${path.join(home, '.local', 'bin')}:${pathWas}`; // so no profile line is written
+  try {
+    const r = addToPath(data, { home });
+    assert.deepEqual(r.skipped, ['gh']);
+    assert.equal(fs.readFileSync(mine, 'utf8'), '#!/bin/sh\necho my gh\n', 'yours stays');
+    assert.equal(path.resolve(path.dirname(mine), fs.readlinkSync(path.join(home, '.local', 'bin', 'comedy'))), path.join(bin, 'comedy'));
+    assert.deepEqual(addToPath(data, { home }).skipped, ['gh'], 'a second run replaces its own link and still leaves yours');
+  } finally { process.env.PATH = pathWas; }
+});
+
+test('the uninstaller does nothing when it isn\'t told what to keep', async () => {
+  const { createSetup } = await import('../../lib/setup/index.js');
+  const pc = fakePc('no-keep');
+  let started = 0;
+  const handle = createSetup({ dataDir: pc.data, mode: 'uninstall', appDir: pc.app, userData: pc.userData, system: false, startFinish: () => { started++; } });
+  const call = async (method, p, raw) => {
+    const req = Object.assign((async function* () { if (raw !== undefined) yield Buffer.from(raw); })(), { method, url: p });
+    let status = 0;
+    const res = { writeHead: (st) => { status = st; }, end: () => {} };
+    await handle(req, res, new URL(p, 'http://127.0.0.1'));
+    return status;
+  };
+  for (const raw of ['{}', 'not json', JSON.stringify({ keep: 'chats' }), JSON.stringify({ apps: ['ollama'] })]) assert.equal(await call('POST', '/api/setup/uninstall', raw), 400, raw);
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(started, 0);
+  for (const kept of [path.join(pc.data, 'sessions', 'a.json'), path.join(pc.data, 'settings.json'), pc.app]) assert.ok(fs.existsSync(kept), `${kept} is still there`);
+});
+
+test('a macOS app bundle of ours is installed over, never into', async () => {
+  const dir = path.join(tmp, 'mac-target', 'Comedy Harness.app');
+  mk(path.join(dir, 'Contents', 'MacOS', 'Comedy Harness'));
+  assert.equal(installTarget(dir), path.resolve(dir));
+  const other = path.join(tmp, 'mac-target', 'Other.app');
+  mk(path.join(other, 'Contents', 'MacOS', 'Other'));
+  assert.equal(installTarget(other), path.join(path.resolve(other), 'Comedy Harness'), 'someone else\'s bundle is not ours');
+});
+
+test('closing other copies never touches the uninstaller\'s own processes or a folder that only starts the same', async () => {
+  const { otherProcesses } = await import('../../lib/setup/index.js');
+  const dir = '/home/u/.local/opt/comedy-harness';
+  const ps = [
+    '  100     1 /home/u/.local/opt/comedy-harness/comedy-harness --uninstall',
+    '  101   100 /home/u/.local/opt/comedy-harness/comedy-harness --type=zygote',
+    '  102   101 /home/u/.local/opt/comedy-harness/comedy-harness --type=renderer',
+    '  103   102 /home/u/.local/opt/comedy-harness/chrome_crashpad_handler',
+    '  200     1 /home/u/.local/opt/comedy-harness/comedy-harness',
+    '  201   200 /home/u/.local/opt/comedy-harness/comedy-harness --type=gpu-process',
+    '  300     1 /home/u/.local/opt/comedy-harness-old/comedy-harness',
+    '  301     1 /home/u/.local/opt/comedy-harness2/run',
+    '  400     1 /usr/bin/bash',
+  ].join('\n');
+  assert.deepEqual(otherProcesses(ps, dir, 100), [200, 201]);
+  assert.deepEqual(otherProcesses(ps, `${dir}/`, 100), [200, 201], 'a / at the end changes nothing');
+  assert.deepEqual(otherProcesses(ps, dir, 200), [100, 101, 102, 103]);
+});
+
+test('a download whose file can\'t be written fails, instead of crashing the app or waiting forever', async () => {
+  const { saveBody } = await import('../../lib/downloads.js');
+  const res = { headers: new Headers({ 'content-length': '6' }), body: (async function* () { yield Buffer.from('abc'); yield Buffer.from('def'); })() };
+  const file = path.join(tmp, 'no-such-folder', 'deeper', 'file.bin');
+  const r = await Promise.race([saveBody(res, file, null).then(() => 'saved', (e) => `failed: ${e.code || e.message}`), new Promise((ok) => setTimeout(() => ok('waited'), 5000))]);
+  assert.match(r, /^failed: ENOENT/);
+  const good = path.join(tmp, 'saved.bin');
+  const done = await saveBody({ headers: new Headers(), body: (async function* () { yield Buffer.from('abc'); })() }, good, null);
+  assert.equal(fs.readFileSync(good, 'utf8'), 'abc');
+  assert.equal(done.sha256, crypto.createHash('sha256').update('abc').digest('hex'));
+});
+
 // ---------------------------------------------------------------- the installers
 test('the Windows setup opens the setup window, and its uninstall entry opens the uninstaller', async () => {
   const { renderInstallPs1, renderSed } = await import('../installer/windows.mjs');

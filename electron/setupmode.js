@@ -36,6 +36,8 @@ export async function runSetupMode(mode) {
   const { setToolsHome, offerOwnNode } = await import('../lib/toolhome.js');
   setToolsHome(dataDir);
   offerOwnNode();
+  const { startFinish } = await import('../lib/setup/uninstall.js');
+  let finishing = false; // the uninstaller's clean-up script, which deletes the profile folder too, has been started
   let win = null;
   const token = crypto.randomBytes(18).toString('hex');
   const env = process.env;
@@ -44,6 +46,7 @@ export async function runSetupMode(mode) {
     root: ROOT, version: stamp.version || pkg.version, appDir: mode === 'uninstall' ? appDir : '', userData: path.join(app.getPath('appData'), 'Comedy Harness'),
     installer: { ps1: env.CH_SETUP_PS1 || '', zip: env.CH_SETUP_ZIP || '', sh: env.CH_SETUP_SH || '', setupFile: env.CH_SETUP_FILE || '' },
     alsoDelete: [profile],
+    startFinish: (paths, o) => { finishing = true; return startFinish(paths, o); },
     pickFolder: async (start) => { const r = await dialog.showOpenDialog(win, { defaultPath: start || undefined, properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0] || ''; },
     sandbox: async (data) => (await import('../lib/sandbox.js')).uninstallSandbox(data),
     finish: ({ launch, record }) => {
@@ -84,5 +87,11 @@ export async function runSetupMode(mode) {
   win.on('closed', () => { win = null; app.quit(); });
   await win.loadURL(`${base}/setup.html?in=${mode === 'uninstall' ? 'uninstall' : 'setup'}#${token}`);
   app.on('window-all-closed', () => app.quit());
-  app.on('will-quit', () => { server.close(); if (mode !== 'uninstall') { try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* in use: the temp folder */ } } });
+  // The profile folder: deleted now, or, while Electron still holds its files, by a small script once this has ended.
+  app.on('will-quit', () => {
+    server.close();
+    if (finishing) return;
+    try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* in use */ }
+    if (fs.existsSync(profile)) { try { startFinish([profile], { appDir: '' }); } catch { /* the temp folder */ } }
+  });
 }
