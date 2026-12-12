@@ -178,7 +178,8 @@ const env = process.env;
 const out = (k, v) => { if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `${k}=${String(v).replace(/[\r\n]+/g, ' ')}\n`); };
 const summary = (t) => { console.log(t); if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, `${t}\n`); };
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 });
-const gh = (args, input) => execFileSync('gh', ['api', ...args, ...(input ? ['--input', '-'] : [])], { encoding: 'utf8', input: input ? JSON.stringify(input) : undefined, maxBuffer: 256 * 1024 * 1024 });
+// REVIEW_GH: a stand-in for gh (a script node runs), for the checks in scripts/checks.
+const gh = (args, input) => execFileSync(env.REVIEW_GH ? process.execPath : 'gh', [...(env.REVIEW_GH ? [env.REVIEW_GH] : []), 'api', ...args, ...(input ? ['--input', '-'] : [])], { encoding: 'utf8', input: input ? JSON.stringify(input) : undefined, maxBuffer: 256 * 1024 * 1024 });
 const ghList = (url) => gh([url, '--paginate', '--jq', '.[]']).split('\n').filter(Boolean).map((l) => JSON.parse(l));
 const readJson = (f, or) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return or; } };
 const prDiff = (sha, main) => splitDiff(git('-c', 'core.quotePath=false', 'diff', '--no-color', '--find-renames', `${git('merge-base', main, sha).trim()}`, sha));
@@ -190,6 +191,9 @@ function prepare(dir) {
   const base = `origin/${env.BASE || MAIN}`;
   const comments = ghList(`repos/${REPO}/issues/${PR}/comments?per_page=100`);
   let since = lastReviewed(comments); let before = null;
+  // A rerun on the commit that was reviewed last is a review of it again, in full: compared with itself nothing would be
+  // left to read, and its summary would be replaced by "nothing new".
+  if (since === SHA) since = '';
   if (since) {
     // A force push can leave the last reviewed commit outside the branch; GitHub still has it for a while.
     try { git('cat-file', '-e', `${since}^{commit}`); } catch { try { git('fetch', '-q', 'origin', since); } catch { since = ''; } }
