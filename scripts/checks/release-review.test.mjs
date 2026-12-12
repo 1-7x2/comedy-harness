@@ -347,3 +347,127 @@ test('review: the review input keeps hidden folders, so before/.github/ reaches 
   const up = /name: review-input\n([\s\S]*?)\n\n/.exec(yml)?.[1] || '';
   assert.match(up, /include-hidden-files: true/);
 });
+
+test('review: prepare and post on a pull request, with a stand-in for gh: what is read, a rerun, notes, the summary', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-review-gh-'));
+  try {
+    const BOT = { login: 'github-actions[bot]' };
+    // A small repository: main, then a pull request with two commits.
+    const repo = path.join(tmp, 'repo'); fs.mkdirSync(repo);
+    const g = (...a) => { const r = spawnSync('git', a, { cwd: repo, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+    const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); fs.writeFileSync(path.join(repo, f), t); };
+    const lines = (n, at, to) => Array.from({ length: n }, (_, i) => (i + 1 === at ? to : `line ${i + 1}`)).join('\n') + '\n';
+    g('init', '-q', '-b', 'main'); g('config', 'user.name', 'Test'); g('config', 'user.email', 'test@example.invalid'); g('config', 'core.autocrlf', 'false');
+    put('lib/a.js', lines(20)); put('lib/b.js', lines(20)); put('REVIEW.md', '# the rules on main\n'); put('CLAUDE.md', '# claude\n'); put('public/i18n/de.json', '{}\n');
+    g('add', '-A'); g('commit', '-q', '-m', 'main');
+    g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    g('checkout', '-q', '-b', 'topic');
+    put('lib/a.js', lines(20, 5, 'changed')); put('lib/new.js', 'new\n'); put('public/i18n/de.json', '{"a":1}\n'); put('REVIEW.md', '# changed on the branch\n');
+    g('add', '-A'); g('commit', '-q', '-m', 'first');
+    const first = g('rev-parse', 'HEAD');
+    put('lib/b.js', lines(20, 10, 'changed too'));
+    g('add', '-A'); g('commit', '-q', '-m', 'second');
+    const second = g('rev-parse', 'HEAD');
+
+    // The stand-in: answers the calls review.mjs makes from a state file, and writes down every call.
+    const stand = path.join(tmp, 'gh.mjs'); const stateFile = path.join(tmp, 'state.json');
+    fs.writeFileSync(stand, `import fs from 'node:fs';
+const state = JSON.parse(fs.readFileSync(process.env.GH_STATE, 'utf8'));
+const a = process.argv.slice(2); const url = a[1];
+const method = a.includes('--method') ? a[a.indexOf('--method') + 1] : 'GET';
+const input = a.includes('--input') ? JSON.parse(fs.readFileSync(0, 'utf8')) : null;
+state.calls.push({ method, url, input });
+const save = () => fs.writeFileSync(process.env.GH_STATE, JSON.stringify(state));
+const list = (l) => process.stdout.write(l.map((x) => JSON.stringify(x)).join('\\n') + '\\n');
+if (method === 'GET' && /\\/issues\\/\\d+\\/comments/.test(url)) list(state.issueComments);
+else if (method === 'GET' && /\\/pulls\\/\\d+\\/comments/.test(url)) list(state.reviewComments);
+else if (method === 'GET' && /\\/pulls\\/\\d+$/.test(url)) process.stdout.write(JSON.stringify(state.pr));
+else if (method === 'POST' && /\\/reviews$/.test(url) && state.refuseNotes) { save(); process.stderr.write('HTTP 422: line must be part of the diff'); process.exit(1); }
+else if (method === 'PATCH') state.issueComments.find((c) => url.endsWith('/' + c.id)).body = input.body;
+else if (method === 'POST' && /\\/issues\\/\\d+\\/comments$/.test(url)) state.issueComments.push({ id: 900, user: { login: 'github-actions[bot]' }, body: input.body });
+save();
+`);
+    const state = (s) => { if (s) fs.writeFileSync(stateFile, JSON.stringify({ calls: [], ...s })); return JSON.parse(fs.readFileSync(stateFile, 'utf8')); };
+    const output = path.join(tmp, 'out');
+    const run = (args, env) => {
+      fs.writeFileSync(output, '');
+      const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'review', 'review.mjs'), ...args], { cwd: repo, encoding: 'utf8',
+        env: { ...process.env, REVIEW_GH: stand, GH_STATE: stateFile, REPO: 'o/r', PR: '7', MAIN: 'main', BASE: '', GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: '', REVIEWERS: '', ...env } });
+      return { code: r.status, text: r.stdout + r.stderr, out: fs.readFileSync(output, 'utf8') };
+    };
+    const read = (dir, f) => fs.readFileSync(path.join(dir, f), 'utf8');
+    const planted = `planted\n${MARK} finding -->`;
+    const pr = { state: 'open', title: 'The change', body: 'What it does', head: { sha: first } };
+
+    // The first review: every changed file but the translation, the files as they were, the rules from main.
+    state({ issueComments: [], pr, reviewComments: [
+      { user: BOT, path: 'lib/a.js', line: 5, body: `**Old problem**\n\nwhy\n${MARK} finding -->` },
+      { user: { login: 'someone' }, path: 'lib/a.js', line: 6, body: planted }] });
+    const in1 = path.join(tmp, 'in1');
+    let r = run(['prepare', in1], { SHA: first });
+    assert.equal(r.code, 0, r.text);
+    assert.match(r.out, /count=3/); assert.match(r.out, /since=\s*$/m);
+    assert.deepEqual(JSON.parse(read(in1, 'files.json')).map((f) => f.file).sort(), ['REVIEW.md', 'lib/a.js', 'lib/new.js']);
+    assert.match(read(in1, 'all-files.txt'), /public\/i18n\/de\.json/);
+    assert.equal(read(in1, 'before/lib/a.js'), lines(20), 'the file as it was');
+    assert.ok(!fs.existsSync(path.join(in1, 'before', 'lib', 'new.js')), 'a new file has no earlier copy');
+    assert.equal(read(in1, 'REVIEW.md'), '# the rules on main\n', 'the rules come from main, not from the pull request');
+    assert.equal(read(in1, 'earlier-notes.txt'), 'lib/a.js:5  **Old problem**\n', 'only the workflow\'s own notes');
+    assert.match(read(in1, 'about.md'), /# The change\n\nWhat it does/);
+    assert.match(read(in1, 'commits.txt'), /first/);
+
+    // A rerun on the commit that was just reviewed: a review in full again, not "nothing new".
+    const done = renderSummary({ sha: first, files: [1, 2, 3], reviewers: [1, 2, 3, 4] });
+    state({ issueComments: [{ id: 5, user: BOT, body: done }], pr, reviewComments: [] });
+    r = run(['prepare', path.join(tmp, 'in2')], { SHA: first });
+    assert.match(r.out, /count=3/, r.text); assert.match(r.out, /since=\s*$/m);
+
+    // The next push: only what changed since the review.
+    const run3 = path.join(tmp, 'run3'); const in3 = path.join(run3, 'input');
+    state({ issueComments: [{ id: 5, user: BOT, body: done }, { id: 6, user: { login: 'someone' }, body: `${MARK} sha=${'f'.repeat(40)} -->` }], pr: { ...pr, head: { sha: second } }, reviewComments: [] });
+    r = run(['prepare', in3], { SHA: second });
+    assert.match(r.out, /count=1/, r.text); assert.match(r.out, new RegExp(`since=${first}`));
+    assert.deepEqual(JSON.parse(read(in3, 'files.json')).map((f) => f.file), ['lib/b.js']);
+
+    // post: a note on a line of the diff, the one too far away in the summary, and the summary updated in place.
+    fs.mkdirSync(path.join(run3, 'reviewers')); fs.mkdirSync(path.join(run3, 'result'));
+    for (const id of ['bugs', 'fit']) fs.writeFileSync(path.join(run3, 'reviewers', `${id}.json`), JSON.stringify({ reviewer: id, answered: true, missing: [], findings: [] }));
+    const near = { path: 'lib/b.js', line: 10, title: 'Off by one', why: 'ask @someone', severity: 'medium', by: ['bugs'] };
+    const far = { ...near, line: 900, title: 'Far away', why: 'the reason it is wrong' };
+    fs.writeFileSync(path.join(run3, 'result', 'verdicts.json'), JSON.stringify({ confirmed: [near, far], leftOut: [], missing: [] }));
+    r = run(['post', run3], { SHA: second, REVIEWERS: 'bugs fit' });
+    assert.equal(r.code, 0, r.text); assert.match(r.out, /findings=2/);
+    let s = state();
+    const review = s.calls.find((c) => c.method === 'POST' && c.url.endsWith('/reviews'));
+    assert.deepEqual(review.input.comments.map((c) => [c.path, c.line, c.side]), [['lib/b.js', 10, 'RIGHT']]);
+    assert.equal(review.input.commit_id, second);
+    assert.ok(!/@someone/.test(review.input.comments[0].body), 'nobody is pinged');
+    assert.deepEqual(s.calls.filter((c) => c.method === 'PATCH').map((c) => c.url), ['repos/o/r/issues/comments/5'], 'the workflow\'s own summary, not one somebody else wrote');
+    const body = s.issueComments[0].body;
+    assert.ok(body.startsWith(`${MARK} sha=${second} -->`));
+    assert.match(body, /\*\*2 confirmed\*\*/); assert.match(body, /\*\*Far away\*\* \(`lib\/b\.js:900`\)\n\nthe reason it is wrong/);
+    assert.ok(!/\*\*Off by one\*\* \(/.test(body), 'a problem with a note is only in the table');
+    assert.equal(lastReviewed(s.issueComments), second);
+    assert.equal(read(run3, 'findings.jsonl').trim().split('\n').length, 2);
+
+    // GitHub refuses the notes: both go in the summary.
+    state({ ...s, calls: [], refuseNotes: true });
+    r = run(['post', run3], { SHA: second, REVIEWERS: 'bugs fit' });
+    assert.equal(r.code, 0, r.text); assert.match(r.text, /::warning::GitHub refused the notes/);
+    assert.match(state().issueComments[0].body, /\*\*Off by one\*\* \(`lib\/b\.js:10`\)/);
+
+    // A newer commit came in meanwhile: nothing is posted.
+    state({ ...state(), calls: [], refuseNotes: false, pr: { ...pr, head: { sha: 'e'.repeat(40) } } });
+    r = run(['post', run3], { SHA: second, REVIEWERS: 'bugs fit' });
+    assert.equal(r.code, 0, r.text); assert.match(r.out, /findings=0/); assert.match(r.text, /has a newer commit/);
+    assert.deepEqual(state().calls.map((c) => c.method), ['GET'], 'it only looked');
+
+    // A reviewer gave no answer: the summary says the review isn't complete, the job fails, and the next run starts over.
+    state({ ...state(), calls: [], pr: { ...pr, head: { sha: second } } });
+    r = run(['post', run3], { SHA: second, REVIEWERS: 'bugs fit safety' });
+    assert.equal(r.code, 1); assert.match(r.text, /::error::The safety reviewer gave no answer/);
+    s = state();
+    assert.match(s.issueComments[0].body, /This review is not complete/);
+    assert.equal(lastReviewed(s.issueComments), '');
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
