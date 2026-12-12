@@ -258,3 +258,52 @@ test('release: only a draft is ever deleted, and a release GitHub can\'t look up
   assert.match(before, /if \[ "\$draft" != true \]; then[\s\S]*exit 0\n\s*fi\n\s*$/, 'a published release is never deleted');
   assert.match(yml.slice(at), /elif ! grep -qi 'release not found'[\s\S]*?exit 1/, 'any other answer stops the job');
 });
+
+test('review: the reviewers can read and search, and run nothing', () => {
+  const yml = fs.readFileSync(new URL('../../.github/workflows/claude-code-review.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const ro = /\n  READ_ONLY: >-\n([\s\S]*?)\n  \S/.exec(yml)?.[1] || '';
+  assert.match(ro, /--allowedTools "Read,Grep,Glob"/);
+  assert.match(ro, /--disallowedTools "Bash,/);
+  assert.doesNotMatch(ro, /\bsed\b|git grep|Bash\(/, 'no shell command at all (sed\'s e, git grep -O and git\'s --output run or write)');
+  assert.doesNotMatch(yml, /\(sed -n\)/, 'the prompt doesn\'t send them to sed');
+});
+
+test('review: a finding without a line goes in the summary; unread dependency files are named there', async () => {
+  const { uncheckedFiles } = await import('../../scripts/review/review.mjs');
+  const patch = 'diff --git a/x.js b/x.js\n--- /dev/null\n+++ b/x.js\n@@ -0,0 +1,3 @@\n+a\n+b\n+c\n';
+  assert.equal(noteLine(patch, 2), 2);
+  assert.equal(noteLine(patch, 0), 0, 'no line: no note near the top');
+  assert.equal(noteLine(patch, undefined), 0);
+  assert.deepEqual(uncheckedFiles(['package-lock.json', 'public/vendor/lib.js', 'tools/x.exe', 'lib/a.js', 'public/i18n/de.json', 'sdk/package-lock.json']), ['package-lock.json', 'public/vendor/lib.js', 'tools/x.exe', 'sdk/package-lock.json']);
+  const body = renderSummary({ sha: 'a'.repeat(40), files: ['lib/a.js'], reviewers: [1, 2, 3, 4], unchecked: ['package-lock.json'] });
+  assert.match(body, /Not read by the reviewers[^\n]*`package-lock\.json`/);
+  assert.doesNotMatch(renderSummary({ sha: 'a'.repeat(40), files: ['lib/a.js'], reviewers: [1] }), /Not read by the reviewers/);
+});
+
+test('checks on GitHub: a rerun that broke off proves nothing, and a file URL still finds its file', async () => {
+  const { afterRerun } = await import('../../scripts/ci-checks.mjs');
+  const where = new Map([['a', 'scripts/checks/a.test.mjs'], ['b', 'scripts/checks/b.test.mjs']]);
+  assert.deepEqual(afterRerun(['a', 'b'], where, { code: 1, out: 'SyntaxError: Unexpected token' }), { flaky: [], unknown: ['a', 'b'] }, 'a crash');
+  assert.deepEqual(afterRerun(['a', 'b'], where, { code: 1, out: '' }), { flaky: [], unknown: ['a', 'b'] }, 'killed');
+  assert.deepEqual(afterRerun(['a', 'b'], where, { code: 1, out: '\u2716 failing tests:\n\ntest at scripts/checks/b.test.mjs:3:1\n\u2716 b (1ms)\n' }), { flaky: ['a'], unknown: ['b'] });
+  assert.deepEqual(afterRerun(['a', 'b'], where, { code: 0, out: 'all passed' }), { flaky: ['a', 'b'], unknown: [] });
+  const url = new URL('../../scripts/checks/x.test.mjs', import.meta.url).href;
+  assert.equal(failedFiles(`\u2716 failing tests:\n\ntest at ${url}:3:1\n\u2716 x (1ms)\n`).get('x'), 'scripts/checks/x.test.mjs');
+});
+
+test('release: the version a build is stamped with, in its order', async () => {
+  const { stampVersion } = await import('../../scripts/release/plan.mjs');
+  const all = { told: '1.4.0', branch: 'v1.3.0', updateTag: 'v1.2.0', described: 'v1.1.0', pkgVersion: '1.0.0' };
+  assert.equal(stampVersion(all), '1.4.0', 'what the release build was told');
+  assert.equal(stampVersion({ ...all, told: '' }), '1.3.0', 'the tag it is built from');
+  assert.equal(stampVersion({ ...all, told: '', branch: 'main' }), '1.2.0', 'the release an update goes to');
+  assert.equal(stampVersion({ described: 'v1.1.0', pkgVersion: '1.0.0', branch: 'main' }), '1.1.0', 'the newest release before it');
+  assert.equal(stampVersion({ described: 'v1.1.0', pkgVersion: '1.5.0' }), '1.5.0', 'or package.json, when that is higher');
+  assert.equal(stampVersion({ told: 'not a version', branch: 'feature/x' }), '1.0.0');
+});
+
+test('release: a withdrawn release label doesn\'t stop the plan, and a manual run never takes a merge\'s place', () => {
+  const yml = fs.readFileSync(new URL('../../.github/workflows/build.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(yml, /RELEASE_LABELS=\$\(for l in \$RELEASE_LABELS; do .*; done; true\)/);
+  assert.match(yml, /group: build-\$\{\{ github\.event\.pull_request\.number \|\| \(github\.event_name == 'push' && github\.ref\) \|\| github\.run_id \}\}/);
+});

@@ -26,6 +26,10 @@ const GENERATED = [
   /\.(png|ico|icns|jpe?g|gif|webp|woff2?|ttf|exe|wasm|zip)$/i,
 ];
 export const isGenerated = (file) => GENERATED.some((re) => re.test(file));
+// Of those, the ones no check compares either (dependency locks, bundled libraries, programs, archives): the summary
+// names them, for the maintainer to look at.
+const UNCHECKED = [/^public\/vendor\//, /(^|\/)package-lock\.json$/, /\.(exe|wasm|zip)$/i];
+export const uncheckedFiles = (paths) => paths.filter((p) => UNCHECKED.some((re) => re.test(p)));
 
 // "diff --git" blocks of a unified diff -> [{ path, patch, added, removed }]
 export function splitDiff(text) {
@@ -68,6 +72,7 @@ export function noteLines(patch) {
 // The finding's line when a note fits there, else the nearest one within a few lines, else 0 (it goes in the summary).
 export function noteLine(patch, line) {
   const lines = noteLines(patch || ''); const want = Number(line) || 0;
+  if (want <= 0) return 0;
   if (lines.has(want)) return want;
   const near = [...lines].filter((n) => Math.abs(n - want) <= 5).sort((a, b) => Math.abs(a - want) - Math.abs(b - want));
   return near[0] || 0;
@@ -134,7 +139,7 @@ export function renderNote(f) {
 }
 
 const WHY_LEFT = { wrong: 'not a problem', minor: 'too small to fix', 'already-reported': 'already noted on this pull request' };
-export function renderSummary({ sha, files = [], reviewers = [], confirmed = [], leftOut = [], problems = [], since = '', skipped = '' }) {
+export function renderSummary({ sha, files = [], reviewers = [], confirmed = [], leftOut = [], problems = [], since = '', skipped = '', unchecked = [] }) {
   const n = (c, one, many) => `${c} ${c === 1 ? one : many}`;
   const lines = [`${MARK} sha=${sha} -->`, '### Claude Code Review', ''];
   if (skipped) lines.push(skipped);
@@ -144,6 +149,7 @@ export function renderSummary({ sha, files = [], reviewers = [], confirmed = [],
       : 'Nothing to report.'}`);
   }
   if (problems.length) lines.push('', '**This review is not complete:**', ...problems.map((p) => `- ${quiet(p)}`));
+  if (unchecked.length) lines.push('', `**Not read by the reviewers, and no check compares them** (dependencies and bundled files; look at these yourself): ${unchecked.map((p) => `\`${quiet(p)}\``).join(', ')}`);
   if (confirmed.length) {
     lines.push('', '| Problem | Where | How bad |', '| --- | --- | --- |');
     for (const f of confirmed) lines.push(`| ${quiet(f.title).replace(/\|/g, '\\|').replace(/\s+/g, ' ')} | \`${f.path}${f.line ? `:${f.line}` : ''}\` | ${f.severity} |`);
@@ -190,6 +196,15 @@ function prepare(dir) {
   fs.writeFileSync(path.join(dir, 'files.json'), JSON.stringify(index, null, 1));
   fs.writeFileSync(path.join(dir, 'files.txt'), index.map((f) => `${f.patch}\t+${f.added}\t-${f.removed}\t${f.file}`).join('\n') + '\n');
   fs.writeFileSync(path.join(dir, 'all-files.txt'), all.map((f) => `+${f.added}\t-${f.removed}\t${f.path}`).join('\n') + '\n');
+  // What the reviewers would otherwise ask git for (they get no shell): each changed file as it was, and the commits.
+  const from = git('merge-base', base, SHA).trim();
+  for (const f of files) {
+    const to = path.resolve(dir, 'before', f.path);
+    if (!to.startsWith(path.resolve(dir, 'before') + path.sep)) continue;
+    let text = null; try { text = execFileSync('git', ['show', `${from}:${f.path}`], { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* new in this pull request */ }
+    if (text !== null) { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text); }
+  }
+  fs.writeFileSync(path.join(dir, 'commits.txt'), git('log', '--no-color', '--format=%h %an: %s', `${from}..${SHA}`));
   const notes = ghList(`repos/${REPO}/pulls/${PR}/comments?per_page=100`).filter((c) => String(c.body || '').includes(MARK));
   fs.writeFileSync(path.join(dir, 'earlier-notes.txt'), notes.map((c) => `${c.path}:${c.line || c.original_line || '?'}  ${String(c.body).split('\n')[0]}`).join('\n') + '\n');
   const pr = JSON.parse(gh([`repos/${REPO}/pulls/${PR}`]));
@@ -262,7 +277,8 @@ function post(dir) {
       for (const f of notes) f.noNote = true;
     }
   }
-  const body = renderSummary({ sha: SHA, files, reviewers: reviews.filter(({ r }) => r?.answered), confirmed, leftOut: judged?.leftOut || [], problems, since: meta.since,
+  let changed = []; try { changed = fs.readFileSync(path.join(dir, 'input', 'all-files.txt'), 'utf8').split('\n').map((l) => l.split('\t')[2]).filter(Boolean); } catch { /* none */ }
+  const body = renderSummary({ sha: SHA, files, reviewers: reviews.filter(({ r }) => r?.answered), confirmed, leftOut: judged?.leftOut || [], problems, since: meta.since, unchecked: uncheckedFiles(changed),
     skipped: files.length ? '' : `Nothing new to review${meta.since ? ` since ${meta.since.slice(0, 7)}: the pull request's own changes are the same` : ': only generated files and translations changed'}.` });
   const mine = ghList(`repos/${REPO}/issues/${PR}/comments?per_page=100`).filter((c) => c.user?.login === BOT && String(c.body || '').startsWith(MARK)).at(-1);
   if (mine) gh([`repos/${REPO}/issues/comments/${mine.id}`, '--method', 'PATCH'], { body });
