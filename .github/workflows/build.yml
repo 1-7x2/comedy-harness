@@ -222,11 +222,17 @@ jobs:
           mapfile -d '' files < <(find setups -type f -print0 | sort -z)
           # gh keeps it a draft until every file is uploaded, so nobody sees half a release. Started again after a
           # half-finished run, it replaces that draft.
-          if [ "$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
-            echo "$TAG is already released; its files are replaced."
-            gh release upload "$TAG" "${files[@]}" --repo "$REPO" --clobber
-            exit 0
+          # Only a draft is deleted. When GitHub can't say (a limit, a network error), nothing is touched and the step fails.
+          if draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft 2>view-error.txt); then
+            if [ "$draft" != true ]; then
+              echo "$TAG is already released; its files are replaced."
+              gh release upload "$TAG" "${files[@]}" --repo "$REPO" --clobber
+              exit 0
+            fi
+            gh release delete "$TAG" --repo "$REPO" --yes
+          elif ! grep -qi 'release not found' view-error.txt; then
+            echo "::error::Could not tell whether $TAG is already released: $(head -c 300 view-error.txt)"
+            exit 1
           fi
-          gh release delete "$TAG" --repo "$REPO" --yes 2>/dev/null || true
           gh release create "$TAG" "${files[@]}" --repo "$REPO" --target "$GITHUB_SHA" --title "Comedy Harness $VERSION" --notes-file notes.md --generate-notes --latest
           echo "Released $TAG: https://github.com/$REPO/releases/tag/$TAG" | tee -a "$GITHUB_STEP_SUMMARY"

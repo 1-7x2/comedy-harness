@@ -247,3 +247,14 @@ test('review: a reviewer that names a file by its patch (patches/0001.diff) has 
   assert.deepEqual(readReviewer([said('patches/0003.diff', 'patches/x.diff', 'constructor', 'toString')], ['lib/a.js'], patches).missing, ['lib/a.js'], 'an unknown patch counts for nothing');
   assert.deepEqual(readReviewer([said('patches/0001.diff')], ['lib/a.js']).missing, ['lib/a.js'], 'without the list a patch name is just a name');
 });
+
+test('release: only a draft is ever deleted, and a release GitHub can\'t look up stops the job', () => {
+  const yml = fs.readFileSync(new URL('../../.github/workflows/build.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const deletes = yml.split('\n').filter((l) => /gh release delete/.test(l));
+  assert.equal(deletes.length, 1, 'one delete');
+  assert.ok(!/\|\|\s*true/.test(deletes[0]) && !/2>\/dev\/null/.test(deletes[0]), 'its failure is not hidden');
+  const at = yml.indexOf(deletes[0]);
+  const before = yml.slice(yml.lastIndexOf('gh release view', at), at);
+  assert.match(before, /if \[ "\$draft" != true \]; then[\s\S]*exit 0\n\s*fi\n\s*$/, 'a published release is never deleted');
+  assert.match(yml.slice(at), /elif ! grep -qi 'release not found'[\s\S]*?exit 1/, 'any other answer stops the job');
+});
