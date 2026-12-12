@@ -164,6 +164,12 @@ export function renderSummary({ sha, files = [], reviewers = [], confirmed = [],
   return lines.join('\n');
 }
 // The commit our last complete review was about, from the summary comment ('' when there is none).
+// The inline notes this workflow posted before: only the bot's own, ending in its marker, one short line each. Anybody can
+// comment on a public pull request, and a note on this list keeps the reviewers from raising the same problem again.
+export const earlierNotes = (comments) => comments
+  .filter((c) => c.user?.login === BOT && String(c.body || '').trimEnd().endsWith(`${MARK} finding -->`))
+  .map((c) => `${c.path}:${c.line || c.original_line || '?'}  ${String(c.body).split('\n')[0].slice(0, 300)}`);
+
 export const lastReviewed = (comments) => comments.filter((c) => c.user?.login === BOT && String(c.body || '').startsWith(MARK) && !/This review is not complete/.test(c.body))
   .map((c) => /sha=([0-9a-f]{40})/.exec(c.body)?.[1] || '').filter(Boolean).at(-1) || '';
 
@@ -205,8 +211,8 @@ function prepare(dir) {
     if (text !== null) { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text); }
   }
   fs.writeFileSync(path.join(dir, 'commits.txt'), git('log', '--no-color', '--format=%h %an: %s', `${from}..${SHA}`));
-  const notes = ghList(`repos/${REPO}/pulls/${PR}/comments?per_page=100`).filter((c) => String(c.body || '').includes(MARK));
-  fs.writeFileSync(path.join(dir, 'earlier-notes.txt'), notes.map((c) => `${c.path}:${c.line || c.original_line || '?'}  ${String(c.body).split('\n')[0]}`).join('\n') + '\n');
+  const notes = earlierNotes(ghList(`repos/${REPO}/pulls/${PR}/comments?per_page=100`));
+  fs.writeFileSync(path.join(dir, 'earlier-notes.txt'), notes.join('\n') + '\n');
   const pr = JSON.parse(gh([`repos/${REPO}/pulls/${PR}`]));
   fs.writeFileSync(path.join(dir, 'about.md'), `# ${pr.title}\n\n${pr.body || ''}\n`);
   for (const f of ['REVIEW.md', 'CLAUDE.md']) { try { fs.writeFileSync(path.join(dir, f), git('show', `origin/${MAIN}:${f}`)); } catch { /* main has none */ } }

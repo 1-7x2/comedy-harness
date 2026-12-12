@@ -135,6 +135,7 @@ jobs:
         with:
           name: review-input
           path: /tmp/pr
+          include-hidden-files: true # before/.github/... : the old copies of changed workflows
           retention-days: 3
 
   reviewer:

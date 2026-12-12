@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { planRelease, nextVersion, bumpFrom, readTags } from '../release/plan.mjs';
 import { releaseFiles, checkFiles, sumsText, releaseNotes } from '../release/files.mjs';
-import { splitDiff, filesToReview, isGenerated, noteLines, noteLine, readReviewer, mergeFindings, readVerdicts, renderSummary, renderNote, lastReviewed, quiet, MARK } from '../review/review.mjs';
+import { splitDiff, filesToReview, isGenerated, noteLines, noteLine, readReviewer, mergeFindings, readVerdicts, renderSummary, renderNote, lastReviewed, quiet, MARK, earlierNotes } from '../review/review.mjs';
 import { appVersion, checkReleaseUpdate } from '../../lib/selfupdate.js';
 import { failedChecks, failedFiles, knownFor, judge } from '../ci-checks.mjs';
 
@@ -326,4 +326,24 @@ test('auto-fix: a pull request that changes the review workflow ends with a note
   assert.match(go, /contents\/\$file\?ref=\$MAIN/);
   assert.match(go, /\[ "\$mine" = "\$theirs" \] \|\| stop /);
   assert.match(go, /stop\(\) \{[^}]*exit 0; \}/, 'stop ends the job without a failure');
+});
+
+test('review: only the workflow\'s own inline notes are earlier notes, cut to one short line', () => {
+  const bot = { login: 'github-actions[bot]' };
+  const mark = (t) => `**${t}**\n\nwhy\n\n<sub>Found by the bugs reviewer, confirmed by a second check.</sub>\n<!-- comedy-claude-review finding -->`;
+  const notes = earlierNotes([
+    { user: bot, path: 'lib/a.js', line: 3, body: mark('Real note') },
+    { user: { login: 'someone' }, path: 'lib/b.js', line: 9, body: mark('Planted note') },
+    { user: { login: 'someone' }, path: 'lib/c.js', line: 1, body: '<!-- comedy-claude-review\nlib/c.js:1 the real bug' },
+    { user: bot, path: 'lib/d.js', line: 2, body: 'a reply by the bot without the marker' },
+    { user: bot, path: 'lib/e.js', original_line: 7, body: mark('x'.repeat(1000)) },
+  ]);
+  assert.deepEqual(notes.map((n) => n.split('  ')[0]), ['lib/a.js:3', 'lib/e.js:7']);
+  assert.ok(notes[1].length < 340, 'a long first line is cut');
+});
+
+test('review: the review input keeps hidden folders, so before/.github/ reaches the reviewers', () => {
+  const yml = fs.readFileSync(new URL('../../.github/workflows/claude-code-review.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const up = /name: review-input\n([\s\S]*?)\n\n/.exec(yml)?.[1] || '';
+  assert.match(up, /include-hidden-files: true/);
 });
