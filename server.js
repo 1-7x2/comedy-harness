@@ -74,7 +74,7 @@ import { chartPage, tablePage, slidesPage, documentPage, withRuntime, inlineWidg
 import * as gitx from './lib/git.js';
 import { hostLabel, projectRoot, projectKey, normalizeScripts, fileScripts, branchChanges, branchFileDiff, aheadOf, filesDiff } from './lib/projectpanel.js';
 import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
-import { localVersion, checkSourceRelease, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, UPDATE_COMMAND } from './lib/selfupdate.js';
+import { appVersion, localVersion, checkSourceRelease, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, UPDATE_COMMAND } from './lib/selfupdate.js';
 import { createNetWatch } from './lib/netcheck.js';
 import { sourceRoot } from './lib/selfupdate.js';
 import { agentSpec as ideAgentBase, detectIdes, registerIde, unregisterIde, connectAll as ideConnectAll, extensionInstallCommand, installObsidianPlugin } from './lib/ideconnect.js';
@@ -155,7 +155,7 @@ let PORT = Number(process.env.COMEDY_PORT || 7777);
 const HOST = '127.0.0.1';
 // When embedded in the desktop app, a busy port means "pick another", not "exit".
 const EMBEDDED = process.env.COMEDY_EMBEDDED === '1';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = appVersion(ROOT); // the number its build was stamped with (lib/selfupdate.js)
 const EXPORT_FORMAT = 'comedy-harness-export';
 
 fs.mkdirSync(SESSIONS, { recursive: true });

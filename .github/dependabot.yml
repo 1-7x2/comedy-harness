@@ -1,0 +1,12 @@
+# The GitHub Actions in .github/workflows/ are pinned to one exact commit each, so a changed or hacked version can't slip
+# in. Once a month Dependabot opens one pull request with the newer ones, to look at and merge.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+    labels: [dependencies]

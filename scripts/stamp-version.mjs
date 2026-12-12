@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { stampVersion } from './release/plan.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const git = (args) => { try { return execFileSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true }).trim(); } catch { return ''; } };
@@ -14,8 +15,10 @@ if (!/^[0-9a-f]{40}$/.test(commit)) {
 } else {
   const pkg = (() => { try { return JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); } catch { return null; } })();
   const branch = process.env.GITHUB_REF_NAME || git(['rev-parse', '--abbrev-ref', 'HEAD']);
-  const tagMatch = /^v(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)$/.exec(branch);
-  const version = tagMatch ? tagMatch[1] : String(pkg?.version || '1.0.0');
+  // The version: what the release build was told (build.yml), the tag it is built from, the release an update goes to
+  // (update.bat), or the newest release this commit comes after.
+  const version = stampVersion({ told: process.env.COMEDY_VERSION, branch, updateTag: process.env.CH_UPDATE_TAG,
+    described: git(['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*']), pkgVersion: pkg?.version });
   const url = git(['remote', 'get-url', 'origin']);
   const m = url.match(/github\.com[/:]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i);
   const data = {
@@ -27,5 +30,5 @@ if (!/^[0-9a-f]{40}$/.test(commit)) {
   };
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, `${JSON.stringify(data, null, 2)}\n`);
-  console.log(`stamp-version: ${commit.slice(0, 7)} (${data.branch})`);
+  console.log(`stamp-version: ${version}, ${commit.slice(0, 7)} (${data.branch})`);
 }
