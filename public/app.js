@@ -4452,7 +4452,12 @@ function openSetupGuide(page = '') {
   box.id = 'setup-overlay';
   box.innerHTML = `<iframe title="${esc(T('Setup guide'))}" src="/setup.html?in=app${page ? `&page=${page}` : ''}"></iframe>`;
   document.body.append(box);
-  const onMsg = (e) => { if (e.origin === location.origin && e.data?.type === 'ch-setup-close') { box.remove(); removeEventListener('message', onMsg); } };
+  const onMsg = async (e) => {
+    if (e.origin !== location.origin) return;
+    if (e.data?.type === 'ch-setup-close') { box.remove(); removeEventListener('message', onMsg); }
+    // The guide saved it in the settings (lib/setup/index.js, setLanguage): the app shows it too.
+    if (e.data?.type === 'ch-setup-language' && typeof e.data.language === 'string') { state.settings.language = await setLanguage(e.data.language); renderAll(); renderStatus(); }
+  };
   addEventListener('message', onMsg);
 }
 document.addEventListener('click', async (e) => {

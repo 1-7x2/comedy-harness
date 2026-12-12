@@ -359,3 +359,78 @@ if (a[0] === 'pull' && fs.existsSync(${JSON.stringify(newer)})) fs.writeFileSync
   const pulled = await mu.prepareMcpUpdate(cmd);
   assert.deepEqual([pulled.upToDate, pulled.from, pulled.version], [false, 'aaaaaaaaaaaa', 'bbbbbbbbbbbb']);
 });
+
+// ---------------------------------------------------------------- Node.js and REA (the second review, 2026-12-12)
+test('Node.js for REA: the versions REA runs on', async () => {
+  const { nodeFitsRea } = await import('../../lib/toolhome.js');
+  for (const v of ['v22.23.4', '22.24.0', 'v24.22.1', 'v24.23.0', 'v26.12.1', 'v26.13.0', 'v27.0.0']) assert.equal(nodeFitsRea(v), true, v);
+  for (const v of ['v22.23.3', 'v23.11.0', 'v24.22.0', 'v25.9.0', 'v26.12.0', 'v20.18.0', '', 'node', null]) assert.equal(nodeFitsRea(v), false, String(v));
+});
+
+test('Node.js for REA: the newest long-term release it runs on, only with nodejs.org\'s checksum', async () => {
+  const FILE = { 'win32-x64': 'win-x64.zip', 'win32-arm64': 'win-arm64.zip', 'linux-x64': 'linux-x64.tar.gz', 'linux-arm64': 'linux-arm64.tar.gz', 'darwin-x64': 'darwin-x64.tar.gz', 'darwin-arm64': 'darwin-arm64.tar.gz' }[`${process.platform}-${process.arch}`];
+  process.env.COMEDY_NODE_DL = `${BASE}/node`;
+  try {
+    site.json['/node/index.json'] = [{ version: 'v27.1.0', lts: false }, { version: 'v26.20.0', lts: 'Kraken' }, { version: 'v24.22.0', lts: 'Iron' }];
+    await assert.rejects(ct.latestNode(), /has no checksum/);
+    const name = `node-v26.20.0-${FILE}`;
+    site.files['/node/v26.20.0/SHASUMS256.txt'] = Buffer.from(`${"b".repeat(64)}  node-v26.20.0-other.zip
+${"a".repeat(64)}  ${name}
+`);
+    assert.deepEqual(await ct.latestNode(), { tag: '26.20.0', asset: { name, url: `${BASE}/node/v26.20.0/${name}`, sha256: 'a'.repeat(64) } });
+    site.json['/node/index.json'] = [{ version: 'v27.1.0', lts: false }, { version: 'v24.22.0', lts: 'Iron' }];
+    await assert.rejects(ct.latestNode(), /no release REA runs on/);
+  } finally { delete process.env.COMEDY_NODE_DL; }
+});
+
+test('REA: a new version takes the old one\'s place only once it is complete', { timeout: 60000 }, async () => {
+  const { toolDir } = await import('../../lib/toolhome.js');
+  ct.codeToolsStatus(data); // the tools folder is this file's own
+  assert.ok(toolDir('rea') && path.resolve(toolDir('rea')).startsWith(path.resolve(data) + path.sep));
+  const want = path.join(tmp, 'rea-version.txt');
+  const npm = standIn('npm-rea', `import fs from 'node:fs'; import path from 'node:path';
+const v = fs.readFileSync(${JSON.stringify(want)}, 'utf8').trim();
+if (process.argv[2] !== 'install') process.exit(0);
+if (v === 'broken') { console.error('npm ERR! network went away'); process.exit(1); }
+const dir = path.join('node_modules', 'rea-agents');
+fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
+fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'rea-agents', version: v, bin: { rea: 'scripts/rea.mjs' } }));
+fs.writeFileSync(path.join(dir, 'scripts', 'rea.mjs'), '');
+`);
+  const was = process.env.COMEDY_NPM;
+  process.env.COMEDY_NPM = npm;
+  try {
+    fs.writeFileSync(want, '3.1.0');
+    assert.equal(await ct.installRea(), '3.1.0');
+    assert.equal(ownTool('rea').version, '3.1.0');
+    assert.ok(fs.existsSync(ownTool('rea').bin));
+    assert.ok(!fs.existsSync(`${toolDir("rea")}.new`));
+    fs.writeFileSync(want, 'broken');
+    await assert.rejects(ct.installRea(), /network went away/);
+    assert.equal(ownTool('rea').version, '3.1.0', 'a failed update leaves the working copy');
+    assert.ok(!fs.existsSync(`${toolDir("rea")}.new`));
+  } finally { process.env.COMEDY_NPM = was; }
+});
+
+test('Node.js for REA: our copy goes at the end of PATH, only when the PC has none, and only once', async () => {
+  const { offerOwnNode, toolDir } = await import('../../lib/toolhome.js');
+  ct.codeToolsStatus(data); // the tools folder is this file's own
+  const dir = toolDir('node');
+  assert.ok(dir && path.resolve(dir).startsWith(path.resolve(data) + path.sep), `${dir} is not in the test's data folder`);
+  const exe = WIN ? 'node.exe' : 'node';
+  const bin = path.join(dir, 'v-26.99.0', WIN ? 'node-v26.99.0-win-x64' : path.join('node-v26.99.0-linux-x64', 'bin'), exe); // as the download unpacks
+  fs.mkdirSync(path.dirname(bin), { recursive: true }); fs.writeFileSync(bin, '');
+  fs.writeFileSync(path.join(dir, 'tool.json'), JSON.stringify({ version: '26.99.0', bin: path.relative(dir, bin) }));
+  try {
+    const empty = path.join(tmp, 'path-empty'); fs.mkdirSync(empty, { recursive: true });
+    const env = { PATH: empty };
+    assert.equal(offerOwnNode(env), path.dirname(bin));
+    assert.equal(env.PATH, [empty, path.dirname(bin)].join(path.delimiter));
+    assert.equal(offerOwnNode(env), '', 'not twice');
+    assert.equal(env.PATH, [empty, path.dirname(bin)].join(path.delimiter));
+    const yours = path.join(tmp, 'path-yours'); fs.mkdirSync(yours, { recursive: true }); fs.writeFileSync(path.join(yours, exe), '');
+    const env2 = { PATH: yours };
+    assert.equal(offerOwnNode(env2), '', 'a Node.js of yours comes first, and alone');
+    assert.equal(env2.PATH, yours);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

@@ -5315,7 +5315,8 @@ let handleSetup = null;
 async function handleApi(req, res, url) {
   if (url.pathname.startsWith('/api/setup/')) {
     if (url.pathname === '/api/setup/first' && req.method === 'GET') return send(res, 200, { show: FIRST_RUN && !setupRecord(DATA).seen, desktop: !!process.env.COMEDY_EMBEDDED, packaged: /\.asar([\\/]|$)/i.test(ROOT) });
-    handleSetup ||= createSetup({ dataDir: DATA, mode: 'app', root: ROOT, version: APP_VERSION, uninstallWindow: async () => (global.electronStartUninstall ? global.electronStartUninstall() : { error: 'The uninstaller runs from the desktop app.' }) });
+    // The guide's language goes through the app's own settings (saveSettings writes the whole file, so a write of its own would be lost).
+    handleSetup ||= createSetup({ dataDir: DATA, mode: 'app', root: ROOT, version: APP_VERSION, setLanguage: async (l) => { settings.language = l; await saveSettings(); }, uninstallWindow: async () => (global.electronStartUninstall ? global.electronStartUninstall() : { error: 'The uninstaller runs from the desktop app.' }) });
     if (await handleSetup(req, res, url) !== false) return;
   }
   const p = url.pathname;

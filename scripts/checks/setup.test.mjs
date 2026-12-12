@@ -434,3 +434,180 @@ test('every text of the setup page and its guides is in the catalog, in all ten 
     assert.deepEqual(untranslated, [], code);
   }
 });
+
+// ---------------------------------------------------------------- the second review's fixes (2026-12-12)
+test('the uninstaller deletes a folder only when it holds nothing but the app; in a folder of yours only the app\'s files go', async () => {
+  const { appParts } = await import('../../lib/setup/uninstall.js');
+  const runtime = ['resources/app.asar', 'locales/en-US.pak', 'LICENSE', 'ffmpeg.dll', 'icudtl.dat', 'uninstall.cmd'];
+  const alone = path.join(tmp, 'parts-alone');
+  for (const f of [WIN ? 'Comedy Harness.exe' : 'comedy-harness', ...runtime]) mk(path.join(alone, f));
+  assert.deepEqual(appParts(alone), { whole: true, parts: [alone] });
+  const mixed = path.join(tmp, 'parts-mixed');
+  for (const f of [WIN ? 'Comedy Harness.exe' : 'comedy-harness', ...runtime, 'holiday.jpg', 'notes/todo.md', 'other.dll']) mk(path.join(mixed, f));
+  const got = appParts(mixed);
+  assert.equal(got.whole, false);
+  const names = got.parts.map((p) => path.basename(p)).sort();
+  assert.ok(!names.includes('holiday.jpg') && !names.includes('notes') && !names.includes('other.dll'), names.join(','));
+  assert.ok(names.includes('resources') && names.includes('LICENSE'));
+  assert.equal(appParts(path.join(tmp, 'parts-none')), null, 'not there');
+  const yours = path.join(tmp, 'parts-yours'); mk(path.join(yours, 'resources', 'x')); mk(path.join(yours, 'LICENSE'));
+  assert.equal(appParts(yours), null, 'without the app\'s program it isn\'t the app\'s folder');
+  const bundle = path.join(tmp, 'parts-mac', 'Comedy Harness.app'); mk(path.join(bundle, 'Contents', 'MacOS', 'Comedy Harness'));
+  assert.deepEqual(appParts(bundle), { whole: true, parts: [bundle] });
+
+  // The plan: the app's files go after the window closes, the folder only if it is empty then, your files never.
+  const pc = fakePc('mixed-app');
+  mk(path.join(pc.app, 'holiday.jpg'));
+  const plan = await uninstallPlan({ dataDir: pc.data, installDir: pc.app, record: { installDir: pc.app }, home: pc.home, userData: pc.userData, outputDir: pc.output, worktrees: path.join(pc.base, 'worktrees') });
+  assert.equal(plan.appDir, pc.app);
+  assert.equal(plan.appWhole, false);
+  const app = plan.remove.find((g) => g.id === 'app').paths;
+  assert.ok(app.length && !app.includes(pc.app) && !app.some((p) => p.endsWith('holiday.jpg')), app.join(','));
+  const started = [];
+  const { createSetup } = await import('../../lib/setup/index.js');
+  const handle = createSetup({ dataDir: pc.data, mode: 'uninstall', appDir: pc.app, userData: pc.userData, system: false, startFinish: (paths, o) => { started.push({ paths, o }); } });
+  const req = Object.assign((async function* () { yield Buffer.from(JSON.stringify({ keep: ['chats'] })); })(), { method: 'POST', url: '/api/setup/uninstall' });
+  await handle(req, { writeHead: () => {}, end: () => {} }, new URL('/api/setup/uninstall', 'http://127.0.0.1'));
+  for (let i = 0; i < 100 && !started.length; i++) await new Promise((r) => setTimeout(r, 30));
+  assert.equal(started.length, 1);
+  assert.ok(!started[0].paths.includes(pc.app) && !started[0].paths.some((p) => p.endsWith('holiday.jpg')));
+  assert.deepEqual(started[0].o.ifEmpty, [pc.app], 'the folder goes only once it is empty');
+  assert.ok(fs.existsSync(path.join(pc.app, 'holiday.jpg')));
+});
+
+test('the clean-up script removes a folder that is empty by then, and leaves one that still holds something', () => {
+  const sh = finishScript(['/home/u/x/comedy-harness'], { pid: 1, platform: 'linux', ifEmpty: ['/home/u/x', "/home/u/it's"] });
+  assert.match(sh, /rmdir -- '\/home\/u\/x' 2>\/dev\/null/);
+  assert.match(sh, /rmdir -- '\/home\/u\/it'\\''s' 2>\/dev\/null/);
+  assert.ok(sh.indexOf('rm -rf') < sh.indexOf('rmdir'), 'after the files');
+  const ps = finishScript(['C:\\x\\a'], { pid: 1, platform: 'win32', ifEmpty: ['C:\\x'] });
+  assert.match(ps, /foreach \(\$d in @\('C:\\x'\)\)/);
+});
+
+test('the clean-up script finds paths with letters outside the PC\'s code page', { skip: !WIN && 'Windows PowerShell 5.1 reads a file without a BOM in the old code page' }, async () => {
+  const { writeFinish } = await import('../../lib/setup/uninstall.js');
+  const dir = path.join(tmp, 'finish-ünï José 日本');
+  const app = path.join(dir, 'app'); mk(path.join(app, 'Comedy Harness.exe'));
+  const mine = mk(path.join(dir, 'mine.txt'));
+  const script = writeFinish([path.join(app, 'Comedy Harness.exe')], { appDir: app, pid: 999999, ifEmpty: [app, dir] }, tmp);
+  assert.equal(fs.readFileSync(script)[0], 0xef, 'written with a byte order mark');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], { encoding: 'utf8', windowsHide: true, timeout: 60000 });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!fs.existsSync(app), 'the app and then its empty folder are gone');
+  assert.ok(fs.existsSync(mine) && fs.existsSync(dir), 'a folder that still holds a file of yours stays');
+  assert.ok(!fs.existsSync(script));
+});
+
+test('the language: written with the app\'s private mode, never over a settings file that can\'t be read, and through the app when it runs', async () => {
+  const { createSetup, uiText } = await import('../../lib/setup/index.js');
+  const data = path.join(tmp, 'lang-data');
+  const post = async (handle, body) => {
+    const req = Object.assign((async function* () { yield Buffer.from(JSON.stringify(body)); })(), { method: 'POST', url: '/api/setup/language' });
+    let status = 0;
+    await handle(req, { writeHead: (s) => { status = s; }, end: () => {} }, new URL('/api/setup/language', 'http://127.0.0.1'));
+    return status;
+  };
+  const plain = createSetup({ dataDir: data, mode: 'install' });
+  assert.equal(await post(plain, { language: 'de' }), 200, 'no settings.json yet: a new one');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')), { language: 'de' });
+  if (!WIN) assert.equal(fs.statSync(path.join(data, 'settings.json')).mode & 0o777, 0o600);
+  assert.equal(uiText(data, 'Steps'), 'Schritte', 'the windows\' own texts in that language');
+  assert.equal(uiText(data, 'not a text of the app'), 'not a text of the app');
+  fs.writeFileSync(path.join(data, 'settings.json'), '{"apiKeys": {"openai": "sk-half-writ');
+  assert.equal(await post(plain, { language: 'fr' }), 409);
+  assert.equal(fs.readFileSync(path.join(data, 'settings.json'), 'utf8'), '{"apiKeys": {"openai": "sk-half-writ', 'left alone');
+  const saved = [];
+  const inApp = createSetup({ dataDir: data, mode: 'app', setLanguage: async (l) => { saved.push(l); } });
+  assert.equal(await post(inApp, { language: 'ja' }), 200);
+  assert.deepEqual(saved, ['ja'], 'the app saves it with its own settings');
+  assert.equal(fs.readFileSync(path.join(data, 'settings.json'), 'utf8'), '{"apiKeys": {"openai": "sk-half-writ', 'not written behind the app\'s back');
+});
+
+test('the setup window doesn\'t close while something is still being installed, unless the page says so', async () => {
+  const { createSetup } = await import('../../lib/setup/index.js');
+  const data = path.join(tmp, 'busy-data');
+  let release; const wait = new Promise((r) => { release = r; });
+  let finished = 0;
+  const handle = createSetup({ dataDir: data, mode: 'app', finish: () => { finished++; }, ensureTools: async () => ({ ok: true, results: [] }), installApp: async () => { await wait; return { ok: true, how: 'download' }; } });
+  const call = async (p, body) => {
+    const req = Object.assign((async function* () { yield Buffer.from(JSON.stringify(body)); })(), { method: 'POST', url: p });
+    let status = 0; let out = '';
+    await handle(req, { writeHead: (s) => { status = s; }, end: (t) => { out = t; } }, new URL(p, 'http://127.0.0.1'));
+    return { status, body: out ? JSON.parse(out) : null };
+  };
+  assert.equal((await call('/api/setup/start', { apps: ['ollama'] })).status, 200);
+  assert.equal(handle.running(), true);
+  assert.deepEqual(await call('/api/setup/finish', { launch: true }), { status: 409, body: { error: 'busy' } });
+  assert.equal(finished, 0);
+  assert.equal((await call('/api/setup/finish', { launch: false, anyway: true })).status, 200, 'Close anyway');
+  assert.equal(finished, 1);
+  release();
+  for (let i = 0; i < 100 && handle.running(); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(handle.running(), false);
+  assert.equal(handle.filesDone(), false, 'the app mode has no files step');
+  assert.equal((await call('/api/setup/finish', { launch: false })).status, 200);
+});
+
+test('a download that fails its check is deleted with its folder', { skip: !WIN && 'the stand-in setup is the Windows path' }, async () => {
+  const file = Buffer.from('pretend OllamaSetup.exe');
+  const server = http.createServer((req, res) => {
+    if (req.url === '/repos/ollama/ollama/releases/latest') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ tag_name: 'v0.40.21', assets: [{ name: 'OllamaSetup.exe', size: file.length, digest: `sha256:${"0".repeat(64)}`, browser_download_url: `http://127.0.0.1:${server.address().port}/dl/OllamaSetup.exe` }] })); }
+    if (req.url === '/dl/OllamaSetup.exe') { res.writeHead(200, { 'content-length': file.length }); return res.end(file); }
+    res.writeHead(404); res.end();
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const runner = mk(path.join(tmp, 'runner-bad.mjs'), 'process.exit(0);');
+  const env = { COMEDY_SETUP_GITHUB: `http://127.0.0.1:${server.address().port}`, COMEDY_SETUP_RUN: runner };
+  const before = { ...process.env };
+  Object.assign(process.env, env);
+  const ours = () => fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('comedy-setup-') && n !== path.basename(tmp)).sort();
+  const was = ours();
+  try {
+    const bad = await apps.installApp('ollama', { dataDir: path.join(tmp, 'apps-data') });
+    assert.equal(bad.ok, false);
+    assert.match(bad.error, /checksum/);
+    assert.deepEqual(ours().filter((n) => !was.includes(n)), [], 'no comedy-setup-* folder is left');
+    assert.equal(apps.setupTemps.size, 0);
+  } finally {
+    for (const k of Object.keys(env)) { if (before[k] === undefined) delete process.env[k]; else process.env[k] = before[k]; }
+    server.close();
+  }
+});
+
+test('install.sh: a setup window closed before the files are in place says nothing was installed', async () => {
+  const { renderUserInstallSh } = await import('../installer/linux.mjs');
+  const sh = renderUserInstallSh({ version: '1.0.4' });
+  assert.match(sh, /--setup \|\| ch_code=\$\?/, 'set -eu does not end the script on a failed window');
+  assert.match(sh, /if \[ "\$ch_code" -eq 0 \]; then exit 0; fi/);
+  assert.match(sh, /if \[ "\$ch_code" -eq 3 \]; then echo "[^"]+"; exit 1; fi/);
+  assert.ok(sh.indexOf('-eq 3') < sh.indexOf('installing here instead'), 'a closed window is not installed in the terminal instead');
+  const mode = fs.readFileSync(path.join(ROOT, 'electron', 'setupmode.js'), 'utf8');
+  assert.match(mode, /fromInstallSh && !handle\.filesDone\(\)\) \{ cleanup\(\); app\.exit\(3\); \}/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'electron', 'main.js'), 'utf8'), /showErrorBox\([^\n]*\n\s*app\.exit\(1\);/, 'a setup that fails to start says so to what started it');
+});
+
+test('the setup runs programs without blocking the window\'s own server', async () => {
+  const started = Date.now();
+  let ticks = 0;
+  const timer = setInterval(() => { ticks++; }, 20);
+  const r = await apps.spawnQuiet(process.execPath, ['-e', 'setTimeout(() => { process.stdout.write("out"); process.stderr.write("err"); process.exit(4); }, 400)']);
+  clearInterval(timer);
+  assert.deepEqual([r.status, r.stdout, r.stderr, r.error], [4, 'out', 'err', null]);
+  assert.ok(ticks >= 5, `the timers ran meanwhile (${ticks} in ${Date.now() - started} ms)`);
+  const none = await apps.spawnQuiet(path.join(tmp, 'not-a-program'), []);
+  assert.equal(none.status, null);
+  assert.ok(none.error);
+  const src = fs.readFileSync(path.join(ROOT, 'lib', 'setup', 'index.js'), 'utf8');
+  assert.ok(!/spawnSync/.test(src), 'no spawnSync left in the setup server');
+  assert.ok(!/spawnSync\(/.test(fs.readFileSync(path.join(ROOT, 'lib', 'setup', 'apps.js'), 'utf8')));
+});
+
+test('the setup page: its title and its texts are translated, and the uninstaller\'s page stops asking once it is done', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'public', 'setup.js'), 'utf8');
+  assert.match(js, /document\.title = t\(/);
+  assert.match(js, /function follow\(\) \{\s*clearTimeout\(poll\);\s*if \(S\.job\?\.done\) return;/);
+  const en = fs.readFileSync(path.join(ROOT, 'scripts', 'i18n', 'en.txt'), 'utf8').split(/\r?\n/).map((l) => l.split('\t')[1]);
+  for (const s of ['Comedy Harness Setup', 'Uninstall Comedy Harness', 'Steps', 'Start Ollama first', 'Keep waiting', 'Close anyway', 'The setup couldn\'t start',
+    'Some downloads are still running. Closing the setup now stops them.', 'A few downloads are still running. Wait for them to finish before you close the setup.',
+    'An AI agent that works on your PC, with models on this PC or from the cloud. First pick your language; the app uses it too, and you can change it later in Settings.']) assert.ok(en.includes(s), s);
+});

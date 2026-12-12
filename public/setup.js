@@ -60,6 +60,24 @@ function go(i) { at = Math.max(0, Math.min(pages().length - 1, i)); render(); $(
 const next = () => go(at + 1);
 const back = () => go(at - 1);
 function closeInApp() { api('/api/setup/finish', { launch: false }).catch(() => {}); parent.postMessage({ type: 'ch-setup-close' }, location.origin); }
+function setTitle() { document.title = t(where === 'uninstall' ? 'Uninstall Comedy Harness' : 'Comedy Harness Setup'); }
+// The setup window ends when it is closed, and so does whatever it is still installing: it asks first (asking), and
+// leaving is set once it may close.
+let leaving = false;
+let asking = null;
+async function finishSetup(launch, anyway = false) {
+  try { await api('/api/setup/finish', { launch, anyway }); leaving = true; } catch (e) {
+    if (e.message !== 'busy') throw e;
+    asking = { launch };
+    if (page() !== 'done') at = pages().indexOf('done');
+    render();
+  }
+}
+addEventListener('beforeunload', (e) => {
+  if (where !== 'setup' || leaving || !S?.job || S.job.done) return;
+  e.preventDefault(); e.returnValue = '';
+  asking = { launch: false }; at = pages().indexOf('done'); render();
+});
 
 function render() {
   rail();
@@ -69,7 +87,13 @@ function render() {
     el.innerHTML = `<h1>Welcome to Comedy Harness</h1>
       <p class="lead">An AI agent that works on your PC, with models on this PC or from the cloud. First pick your language; the app uses it too, and you can change it later in Settings.</p>
       <div class="langs">${LANGS.map((l) => `<button class="lang notranslate ${S.language === l.code ? 'on' : ''}" data-lang="${l.code}"><b>${esc(l.native)}</b><span>${esc(l.english)}</span></button>`).join('')}</div>`;
-    el.querySelectorAll('[data-lang]').forEach((b) => { b.onclick = async () => { S.language = b.dataset.lang; await api('/api/setup/language', { language: S.language }).catch(() => {}); await setLanguage(S.language); render(); }; });
+    el.querySelectorAll('[data-lang]').forEach((b) => { b.onclick = async () => {
+      S.language = b.dataset.lang;
+      const saved = await api('/api/setup/language', { language: S.language }).then(() => true, () => false);
+      await setLanguage(S.language); setTitle();
+      if (saved && where === 'app') parent.postMessage({ type: 'ch-setup-language', language: S.language }, location.origin); // the app switches too
+      render();
+    }; });
     bar([{ id: 'next', label: 'Next', kind: 'primary', on: next }]);
   } else if (p === 'where') {
     el.innerHTML = `<h1>Where should Comedy Harness go?</h1>
@@ -156,11 +180,11 @@ function renderInstall(el) {
 }
 function follow() {
   clearTimeout(poll);
-  if (S.job?.done && S.kind !== 'uninstall') return;
+  if (S.job?.done) return;
   poll = setTimeout(async () => {
     const j = await api('/api/setup/job').catch(() => null);
     if (j) S.job = j;
-    if (['install', 'removing'].includes(page())) render();
+    if (['install', 'removing'].includes(page()) || (page() === 'done' && S.job?.done)) render();
     else if (!S.job?.done) follow();
   }, 900);
 }
@@ -241,12 +265,17 @@ function watchPulls() { clearTimeout(pullTimer); pullTimer = setTimeout(async ()
 function renderDone(el) {
   const failed = (S.job?.steps || []).filter((s) => s.state === 'failed');
   const running = S.job && !S.job.done;
+  if (!running) asking = null;
   el.innerHTML = `<div class="done-mark">${ic('check')}</div><h1>Comedy Harness is ready</h1>
-    <p class="lead">${running ? 'A few downloads are still running. If you open Comedy Harness now, it finishes them by itself.' : where === 'setup' ? 'Open it from the Start menu, the desktop or your apps any time.' : 'You can open these guides again from Settings → General → Setup guide.'}</p>
+    ${asking ? `<div class="note-box">Some downloads are still running. Closing the setup now stops them. <button class="btn small" id="keep-waiting">Keep waiting</button> <button class="btn small" id="close-anyway">Close anyway</button></div>` : ''}
+    <p class="lead">${running && where !== 'app' ? 'A few downloads are still running. Wait for them to finish before you close the setup.' : running ? 'A few downloads are still running. If you open Comedy Harness now, it finishes them by itself.' : where === 'setup' ? 'Open it from the Start menu, the desktop or your apps any time.' : 'You can open these guides again from Settings → General → Setup guide.'}</p>
     ${failed.length ? `<h2>Didn't work</h2><div class="prog">${failed.map((s) => rowHtml(s, S.job)).join('')}</div>` : ''}`;
-  bar(flow() === 'setup' ? [{ id: 'close', label: 'Close', on: () => api('/api/setup/finish', { launch: false }) }, { id: 'open', label: 'Open Comedy Harness', kind: 'primary', on: () => api('/api/setup/finish', { launch: true }) }]
-    : flow() === 'standalone' ? [{ id: 'close', label: 'Close', kind: 'primary', on: () => api('/api/setup/finish', { launch: false }) }]
+  bar(flow() === 'setup' ? [{ id: 'close', label: 'Close', on: () => finishSetup(false) }, { id: 'open', label: 'Open Comedy Harness', kind: 'primary', on: () => finishSetup(true) }]
+    : flow() === 'standalone' ? [{ id: 'close', label: 'Close', kind: 'primary', on: () => finishSetup(false) }]
     : [{ id: 'close', label: 'Close', kind: 'primary', on: closeInApp }]);
+  if ($('#keep-waiting')) $('#keep-waiting').onclick = () => { asking = null; render(); };
+  if ($('#close-anyway')) $('#close-anyway').onclick = () => { const { launch } = asking; asking = null; finishSetup(launch, true); };
+  if (running) follow(); // the page changes once the downloads are done
 }
 
 // ---------------------------------------------------------------- the uninstaller
@@ -290,6 +319,7 @@ function renderWhat(el) {
   bar([{ id: 'cancel', label: 'Cancel', on: () => window.close() }, { id: 'go', label: 'Uninstall', kind: 'danger', off: !!plan.others, on: async () => {
     if (losing.length && !choice.confirm) { choice.confirm = true; render(); return; }
     await api('/api/setup/uninstall', { keep: [...choice.keep], apps: [...choice.remove], sandbox: choice.sandbox });
+    S.job = null; // its own job from now on: follow() stops when that one is done
     next();
   } }]);
 }
@@ -318,6 +348,7 @@ function renderGone(el) {
     choice.path = S.pathOn;
     for (const a of S.apps) if (!a.found && a.how !== 'page') choice.apps.add(a.id);
     await setLanguage(S.language || 'en');
+    setTitle();
     if (where === 'app') { const x = document.createElement('button'); x.className = 'close-x'; x.title = 'Close'; x.innerHTML = ic('x'); x.onclick = closeInApp; document.body.append(x); }
     // A setup that already ran (the guide, opened again): straight to the guides.
     if (where === 'app' && S.record.done && new URLSearchParams(location.search).get('page') === 'guides') at = pages().indexOf('guides');

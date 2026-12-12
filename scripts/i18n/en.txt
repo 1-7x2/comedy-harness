@@ -3598,3 +3598,10 @@
 3655	Downloaded only when something above needs it and this PC has none.
 3656	REA gives every AI its reverse-engineering tools. Comedy Harness installs it by itself in the background; if it is still missing, open Settings → General → Code intelligence and press Install missing.
 3657	Make a note
+3658	Comedy Harness Setup
+3659	Steps
+3660	Start Ollama first
+3661	Some downloads are still running. Closing the setup now stops them.
+3662	Keep waiting
+3663	A few downloads are still running. Wait for them to finish before you close the setup.
+3664	An AI agent that works on your PC, with models on this PC or from the cloud. First pick your language; the app uses it too, and you can change it later in Settings.

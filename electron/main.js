@@ -25,7 +25,13 @@ const firstFromDisk = process.platform === 'darwin' && app.isPackaged && /^\/Vol
   && !fs.existsSync(path.join(app.getPath('appData'), 'Comedy Harness', 'data', 'setup.json'));
 const setupMode = process.argv.includes('--uninstall') ? 'uninstall' : process.argv.includes('--setup') || firstFromDisk ? 'setup' : '';
 if (setupMode) {
-  import('./setupmode.js').then((m) => m.runSetupMode(setupMode)).catch((e) => { dialog.showErrorBox('Comedy Harness', String(e?.stack || e)); app.quit(); });
+  import('./setupmode.js').then((m) => m.runSetupMode(setupMode)).catch(async (e) => {
+    // In the language the setup was set to; code 1 tells the setup that started it (install.sh, install.ps1) it failed.
+    let lead = 'The setup couldn\'t start';
+    try { lead = (await import('../lib/setup/index.js')).uiText(process.env.COMEDY_DATA || path.join(app.getPath('appData'), 'Comedy Harness', 'data'), lead); } catch { /* English */ }
+    dialog.showErrorBox('Comedy Harness', `${lead}\n\n${String(e?.stack || e)}`);
+    app.exit(1);
+  });
 } else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {

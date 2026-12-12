@@ -3582,3 +3582,10 @@
 3655	Diunduh hanya bila sesuatu di atas membutuhkannya dan PC ini belum punya.
 3656	REA memberi setiap AI alat rekayasa baliknya. Comedy Harness memasangnya sendiri di latar belakang; kalau masih belum ada, buka Pengaturan → Umum → Kecerdasan kode lalu tekan Pasang yang belum ada.
 3657	Buat catatan
+3658	Penyiapan Comedy Harness
+3659	Langkah
+3660	Jalankan Ollama dulu
+3661	Beberapa unduhan masih berjalan. Menutup penyiapan sekarang akan menghentikannya.
+3662	Tetap menunggu
+3663	Beberapa unduhan masih berjalan. Tunggu sampai selesai sebelum menutup penyiapan.
+3664	Agen AI yang bekerja di PC Anda, dengan model di PC ini atau dari cloud. Pilih bahasa Anda dulu; aplikasi juga memakainya, dan Anda bisa mengubahnya nanti di Pengaturan.

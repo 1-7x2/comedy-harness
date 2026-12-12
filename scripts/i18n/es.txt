@@ -3584,3 +3584,10 @@
 3655	Solo se descarga cuando algo de arriba lo necesita y este PC no lo tiene.
 3656	REA da a cada IA sus herramientas de ingeniería inversa. Comedy Harness lo instala solo en segundo plano; si aún falta, abre Configuración → General → Inteligencia de código y pulsa Instalar los que faltan.
 3657	Crear una nota
+3658	Instalación de Comedy Harness
+3659	Pasos
+3660	Inicia Ollama primero
+3661	Algunas descargas siguen en curso. Si cierras la instalación ahora, se detienen.
+3662	Seguir esperando
+3663	Algunas descargas siguen en curso. Espera a que terminen antes de cerrar la instalación.
+3664	Un agente de IA que trabaja en tu PC, con modelos en este PC o en la nube. Primero elige tu idioma; la app también lo usa, y puedes cambiarlo más tarde en Ajustes.

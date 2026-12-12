@@ -3585,3 +3585,10 @@
 3655	Wird nur heruntergeladen, wenn etwas oben es braucht und dieser PC es nicht hat.
 3656	REA gibt jeder KI ihre Reverse-Engineering-Werkzeuge. Comedy Harness installiert es von selbst im Hintergrund; wenn es noch fehlt, öffne Einstellungen → Allgemein → Code-Intelligenz und drücke auf Fehlende installieren.
 3657	Eine Notiz anlegen
+3658	Comedy Harness einrichten
+3659	Schritte
+3660	Starte zuerst Ollama
+3661	Einige Downloads laufen noch. Wenn du die Einrichtung jetzt schließt, brechen sie ab.
+3662	Weiter warten
+3663	Einige Downloads laufen noch. Warte, bis sie fertig sind, bevor du die Einrichtung schließt.
+3664	Ein KI-Agent, der auf deinem PC arbeitet, mit Modellen auf diesem PC oder aus der Cloud. Wähle zuerst deine Sprache; die App nutzt sie auch, und du kannst sie später in den Einstellungen ändern.
