@@ -37,6 +37,8 @@
 
 セットアップはまだコード署名されていないため、初めて開くときに Windows や macOS が警告を出すことがあります。各リリースの `SHA256SUMS` に全ファイルのチェックサムが載っています。
 
+セットアップでは Ollama、Obsidian、Git、GitHub CLI も選べ、REA、CodeGraph、RTK を入れ、使い方も説明します。詳しくは [セットアップとアンインストーラー](docs/ja/install.md#the-setup-and-the-uninstaller).
+
 または、[Node.js](https://nodejs.org) 20 以降があればソースから実行できます：
 
 ```bash

@@ -37,6 +37,8 @@ Descarga el instalador más reciente desde [Releases](https://github.com/1-7x2/c
 
 Los instaladores todavía no tienen firma de código, así que Windows o macOS pueden mostrarte una advertencia la primera vez que abras uno. `SHA256SUMS` en cada versión lista la suma de comprobación de cada archivo.
 
+La instalación también ofrece Ollama, Obsidian, Git y GitHub CLI, deja listos REA, CodeGraph y RTK y explica cómo usarlos. Más en [La instalación y el desinstalador](docs/es/install.md#the-setup-and-the-uninstaller).
+
 O ejecútalo desde el código fuente con [Node.js](https://nodejs.org) 20 o posterior:
 
 ```bash

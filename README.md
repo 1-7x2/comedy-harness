@@ -37,6 +37,8 @@ Download the newest setup from [Releases](https://github.com/1-7x2/comedy-harnes
 
 The setups aren't code-signed yet, so Windows or macOS may warn you the first time you open one. `SHA256SUMS` in each release lists every file's checksum.
 
+The setup also offers Ollama, Obsidian, Git and GitHub CLI, puts REA, CodeGraph and RTK in place, and shows how to use them. More in [The setup and the uninstaller](docs/en/install.md#the-setup-and-the-uninstaller).
+
 Or run it from source with [Node.js](https://nodejs.org) 20 or newer:
 
 ```bash

@@ -17,7 +17,7 @@
 
 Comedy Harness를 시작하는 방법(데스크톱 앱, 브라우저 버전, 터미널), 직접 빌드하기, 설치 프로그램 사용하기, 다른 기기로 채팅 옮기기를 설명합니다.
 
-**이 페이지의 내용:** [시작하기](#start-it) · [데스크톱 앱 다시 빌드하기](#rebuilding-the-desktop-app) · [설치 프로그램 빌드와 사용](#building-and-using-the-installers) · [다른 기기로 옮기기](#moving-to-another-device) · [파일이 저장되는 곳](#where-things-live)
+**이 페이지의 내용:** [시작하기](#start-it) · [설치 프로그램과 제거 프로그램](#the-setup-and-the-uninstaller) · [데스크톱 앱 다시 빌드하기](#rebuilding-the-desktop-app) · [설치 프로그램 빌드와 사용](#building-and-using-the-installers) · [다른 기기로 옮기기](#moving-to-another-device) · [파일이 저장되는 곳](#where-things-live)
 
 <a id="start-it"></a>
 
@@ -34,6 +34,16 @@ Comedy Harness를 시작하는 방법(데스크톱 앱, 브라우저 버전, 터
 **업데이트:** GitHub에 지금 쓰는 사본보다 새로운 릴리스가 있고 그 릴리스의 검사가 모두 통과하면, 집중 모드 왼쪽에 **업데이트** 버튼이 나타납니다(CLI의 배너에는 `Update Now (run 'comedy upgrade' to update version)`가 표시됩니다). 아직 릴리스에 들어가지 않은 `main` 브랜치의 변경은 아무것도 표시하지 않습니다. 이 버튼은 소스 폴더를 그 릴리스로 맞추고, 데스크톱 앱을 다시 빌드한 뒤 다시 엽니다. `update.bat`만 실행하면 가져오기 없이 패키지를 새로 고치고 다시 빌드하며, `update.bat pull`은 먼저 `main`의 최신 상태를 가져옵니다.
 
 데스크톱 앱과 브라우저 앱은 채팅 폴더를 따로 씁니다(아래 참고). 데스크톱 앱이 시작될 때 브라우저 버전의 `data/` 폴더에 있는 채팅을 합쳐 오므로(더 새로운 사본이 우선), 어느 쪽에서 만든 채팅이든 앱에 나타납니다. 채팅은 답변이 아직 스트리밍되는 동안에도 저장되고 창이 닫힐 때 한 번 더 저장되므로, 충돌이나 갑작스러운 종료로 잃는 내용은 길어야 몇 초 분량입니다. 답변 도중에 닫힌 채팅은 다시 열 때 그 사실을 알려 줍니다("Comedy Harness가 닫히면서 이 답변이 중단되었습니다. “계속”이라고 보내면 이어서 진행합니다.").
+
+<a id="the-setup-and-the-uninstaller"></a>
+
+## 설치 프로그램과 제거 프로그램
+
+Windows 설치 프로그램, 디스크 이미지에서 연 macOS 앱, Linux의 `install.sh`는 같은 설치 창을 엽니다(`electron/setupmode.js`, `lib/setup/`). 언어와 폴더를 물은 뒤 체크리스트를 보여 줍니다: **Ollama**, **Obsidian**, **Git**, **GitHub CLI**. 모두 제작자의 공식 릴리스에서 받고, 실행하기 전에 GitHub가 알려 주는 SHA-256으로 확인합니다(Windows에서는 게시자의 서명도). 이미 PC에 있는 것은 그렇게 표시합니다. Comedy Harness 자체 도구도 항상 데이터 폴더에 함께 설치되어 나중에 빠지는 것이 없습니다: 충분히 새로운 Node.js가 없는 PC에는 Node.js, 그리고 REA, CodeGraph, RTK, 언어 서버와 포매터.
+
+이어서 Ollama(시작, 모델 다운로드, 터미널에서 대화), Obsidian(보관함, 폴더, 노트, Markdown), GitHub(계정, `gh auth login`, `gh auth setup-git`, 이름과 이메일) 가이드가 Windows, macOS, Linux별 단계와 함께 나옵니다. **설정 → 일반 → 설정 가이드…**에서 다시 열 수 있습니다. 설치 프로그램을 거치지 않은 사본(포터블 zip, `.deb`)은 처음 시작할 때 같은 가이드를 보여 줍니다. 설치 프로그램은 `comedy`와 `gh` 명령을 터미널에 추가할 수도 있으며, 설치된 앱은 데이터 폴더에 코드 사본을 두어 소스 폴더 없이도 터미널 CLI와 IDE 연결이 작동합니다.
+
+**제거**(설치된 앱, 또는 **설정 → 일반 → Comedy Harness 제거…**)하면 제거 창이 열립니다. Comedy Harness가 PC에 둔 모든 것을 지웁니다: 앱 폴더, 설치에 쓴 설치 파일, 다운로드한 프로그램, 캐시, 바로 가기와 설치된 앱 항목, 로그인 시 시작, `comedy://` 링크, IDE와 브라우저의 연결, `comedy` 명령. 삭제하면 되돌릴 수 없는 것은 선택을 해제하지 않는 한 남깁니다: 채팅, 설정과 키, AI가 만들어 준 파일, `~/.comedy`에 있는 내 스킬과 규칙, Git 워크트리 사본에 있는 끝나지 않은 작업. 설치 프로그램이 설치한 프로그램(Ollama와 모델, Obsidian, Git)은 선택했을 때만 지웁니다. Obsidian 보관함과 프로젝트는 절대 건드리지 않습니다. 앱 자체 폴더는 창을 닫고 잠시 뒤에 사라집니다. 창 없는 제거도 여전히 됩니다: `"<dir>\uninstall.cmd" /S`.
 
 <a id="rebuilding-the-desktop-app"></a>
 
@@ -55,7 +65,7 @@ npm run package
 
 운영 체제마다 `scripts/installer/` 아래에 선택 사항인 독립 설치 프로그램 스크립트가 있으며, 운영 체제에 기본으로 들어 있는 도구만 씁니다(NSIS, WiX, Inno Setup, `appimagetool`을 내려받지 않음). 이 스크립트는 이미 패키징된 앱 폴더를 받아서(`--app <dir>`, `--out <dir>`) 작업하며, `electron-packager`를 직접 실행하지는 않습니다.
 
-- **Windows:** `npm run installer`는 Windows에 내장된 IExpress로 `dist/Comedy Harness Setup <version>.exe`를 빌드합니다. 사용자별로 `%LOCALAPPDATA%\Programs\Comedy Harness`에 설치되고(관리자 확인 창 없음), 시작 메뉴 바로 가기(바탕 화면 바로 가기는 선택)와 **앱 및 기능** 항목을 추가하며, `uninstall.cmd`를 만듭니다. 이미 설치된 곳에 설치 프로그램을 다시 실행하면 그 자리에서 업데이트됩니다. 제거하면 앱, 바로 가기, 레지스트리 항목은 지워지지만, 대화형으로 `YES`를 입력하지 않는 한 채팅과 설정(`%APPDATA%\Comedy Harness`)은 남습니다. 자동 또는 스크립트 실행에는 `"Comedy Harness Setup <version>.exe" /Q`(기본 폴더) 또는 `/Q /C:"cmd /c .\install.cmd /S '/D=<dir>' '/NAME=<name>'"`(`/DESKTOP`, `/NODESKTOP`, `/NOSHORTCUTS`, `/NOREGISTRY`도 지원), 그리고 `"<dir>\uninstall.cmd" /S`를 쓰세요.
+- **Windows:** `npm run installer`는 Windows에 내장된 IExpress로 `dist/Comedy Harness Setup <version>.exe`를 빌드합니다. 사용자별로 `%LOCALAPPDATA%\Programs\Comedy Harness`에 설치되고(관리자 확인 창 없음), 시작 메뉴 바로 가기(바탕 화면 바로 가기는 선택)와 **앱 및 기능** 항목을 추가하며, `uninstall.cmd`를 만듭니다. 이미 설치된 곳에 설치 프로그램을 다시 실행하면 그 자리에서 업데이트됩니다. 제거하면 앱, 바로 가기, 레지스트리 항목은 지워지지만, 대화형으로 `YES`를 입력하지 않는 한 채팅과 설정(`%APPDATA%\Comedy Harness`)은 남습니다. 자동 또는 스크립트 실행에는 `"Comedy Harness Setup <version>.exe" /Q`(기본 폴더) 또는 `/Q /C:"cmd /c .\install.cmd /S '/D=<dir>' '/NAME=<name>'"`(`/DESKTOP`, `/NODESKTOP`, `/NOSHORTCUTS`, `/NOREGISTRY`도 지원), 그리고 `"<dir>\uninstall.cmd" /S`를 쓰세요. 그냥 열면 설치 창이 나오고, 설치된 앱의 항목에서는 제거 창이 열립니다(둘 다 아래 참고).
 - **macOS:** `npm run installer:mac`(macOS에서 실행)은 `hdiutil`로 `dist/Comedy Harness-<version>-x64.dmg`와 `dist/Comedy Harness-<version>-arm64.dmg`를 빌드하며, 여기에는 `Comedy Harness.app`과 `/Applications` 링크가 들어 있습니다. `.dmg`를 열고 앱을 응용 프로그램(Applications) 폴더로 끌어다 놓으세요.
 - **Linux:** `npm run installer:linux`(Linux에서 실행)는 Debian/Ubuntu용 `.deb`(`dpkg-deb`: `/opt/comedy-harness/`에 설치, `ulimit`로 코어 덤프를 끈 `/usr/bin/comedy-harness` 런처, `.desktop` 항목, hicolor 아이콘, `chrome-sandbox`를 `root:4755`로 설정하는 `postinst` 스크립트)와 `install.sh` / `uninstall.sh`가 든 사용자별 `.tar.gz`(`~/.local/opt/comedy-harness`, `~/.local/bin`, `~/.local/share/applications`, 아이콘 — root 권한 불필요; Ubuntu 24.04 이상에서는 `install.sh`가 출력하는 `chrome-sandbox` 안내를 보세요)를 빌드합니다. AppImage는 `appimagetool`을 내려받아야 하므로 빌드하지 않습니다.
 - **업데이트:** GitHub Releases에는 포터블 `.zip` 압축 파일(내장 자동 업데이트 기능이 우선 사용)과 위의 설치 프로그램이 `SHA256SUMS`와 함께 올라갑니다.

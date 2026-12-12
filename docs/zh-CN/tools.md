@@ -28,7 +28,7 @@ Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 
 - **它的全部工具，对每个模型都可用。** 已安装的 REA 的 255 个工具以 `rea_<name>` 的形式加入工具目录（`rea_open_binary`、`rea_inspect_desktop_application`、`rea_analyze_javascript_application`、`rea_inspect_pe_imports`……）。提示用一行点出它们的名字；`find_tool` 能找到合适的，而关于 REA 或逆向工程的消息会在模型开始之前就加载常用的前几步。REA 自己的名称（`open_binary`）也可以用。
 - **`reverse-engineer-anything` 指南**（取代旧的那份）说明了针对每一类目标应该从哪个工具开始，对大型应用如何先看摘要再深入，以及如何报告哪些是观察到的、哪些是推断的、哪些是未知的。它以已安装的 REA 自己的说明结尾。
 - **默认安全。** 查看文件、应用和页面无需询问。运行或附加到程序、调试、操作 Android 设备，或在 REA 自己的状态之外写文件的工具，会先询问（预设为 Turbo 时除外）。计划模式只会得到查看类的工具。来自被分析目标的文本会被标记为数据，绝不当作指令。相对路径会以工作文件夹为基准变成绝对路径。
-- **使用这台电脑上的 REA。** Comedy Harness 会找到全局的 npm 安装（`npm install -g rea-agents`，或设置中的路径），只在第一次用到某个工具时，用系统的 Node 启动它（REA 需要 Node 22.23.4+、24.22.1+ 或 26.12.1+）；安静 20 分钟后它会停止。它的工具列表缓存在数据文件夹中。不会下载任何东西：没有 REA 时，这些工具就是不提供。**自定义 → REA** 会显示版本并重新加载工具列表。
+- **使用这台电脑上的 REA。** Comedy Harness 会找到全局的 npm 安装（`npm install -g rea-agents`，或设置中的路径），只在第一次用到某个工具时，用系统的 Node 启动它（REA 需要 Node 22.23.4+、24.22.1+ 或 26.12.1+）；安静 20 分钟后它会停止。它的工具列表缓存在数据文件夹中。没有的话，Comedy Harness 会像其他代码智能程序一样，把自己的一份装进数据文件夹（电脑上没有足够新的 Node.js 时也带上自己的 Node.js）；在那之前这些工具就是不提供。**自定义 → REA** 会显示版本并重新加载工具列表。
 - **终端 CLI：** `run` 和 REPL 中有同样的工具，另外还有 `comedy rea <file or folder>` 和 `/rea <file>`，用来快速先看一眼。
 
 <a id="codegraph-built-in-a-map-of-the-projects-code"></a>
