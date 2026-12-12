@@ -76,15 +76,17 @@ export function noteLine(patch, line) {
 const str = (v, max = 4000) => String(v ?? '').trim().slice(0, max);
 const cleanPath = (p) => str(p, 500).replace(/^\.?\//, '').replace(/^b\//, '');
 
-// One reviewer's answer(s): Claude's structured output, parsed. A second pass adds to the first.
-export function readReviewer(outputs, expected) {
+// One reviewer's answer(s): Claude's structured output, parsed. A second pass adds to the first. A file may be named by
+// its patch (patches/0001.diff, as files.txt lists it next to the path): patches maps those names to the files.
+export function readReviewer(outputs, expected, patches = {}) {
   const read = new Set(); const findings = []; let answers = 0;
+  const fileOf = (p) => { const m = /(?:^|\/)(patches\/\d+\.diff)$/.exec(p); return (m && Object.hasOwn(patches, m[1]) && patches[m[1]]) || p; };
   for (const raw of outputs) {
     let j = null;
     try { j = JSON.parse(raw); } catch { continue; }
     if (!j || !Array.isArray(j.files_read) || !Array.isArray(j.findings)) continue;
     answers++;
-    for (const f of j.files_read) read.add(cleanPath(f));
+    for (const f of j.files_read) read.add(fileOf(cleanPath(f)));
     for (const f of j.findings) {
       if (!str(f?.title) || !str(f?.why)) continue;
       findings.push({ path: cleanPath(f.path), line: Number(f.line) || 0, title: str(f.title, 200), why: str(f.why), severity: ['high', 'medium', 'low'].includes(f.severity) ? f.severity : 'medium' });
@@ -201,8 +203,9 @@ function prepare(dir) {
 
 // argv: the folder with the pull request, where to write the result. FIRST and SECOND hold the two passes' answers.
 function reviewer(dir, file) {
-  const expected = readJson(path.join(dir, 'files.json'), []).map((f) => f.file);
-  const r = readReviewer([env.FIRST, env.SECOND].filter(Boolean), expected);
+  const files = readJson(path.join(dir, 'files.json'), []);
+  const expected = files.map((f) => f.file);
+  const r = readReviewer([env.FIRST, env.SECOND].filter(Boolean), expected, Object.fromEntries(files.map((f) => [f.patch, f.file])));
   fs.writeFileSync(file, JSON.stringify({ reviewer: env.REVIEWER, ...r }, null, 1));
   out('missing', r.missing.length); out('answered', r.answered);
   if (r.missing.length) fs.writeFileSync(path.join(dir, 'missed.txt'), r.missing.map((m) => `${readJson(path.join(dir, 'files.json'), []).find((f) => f.file === m).patch}\t${m}`).join('\n') + '\n');
