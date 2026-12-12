@@ -611,3 +611,20 @@ test('the setup page: its title and its texts are translated, and the uninstalle
     'Some downloads are still running. Closing the setup now stops them.', 'A few downloads are still running. Wait for them to finish before you close the setup.',
     'An AI agent that works on your PC, with models on this PC or from the cloud. First pick your language; the app uses it too, and you can change it later in Settings.']) assert.ok(en.includes(s), s);
 });
+
+test('the clean-up script really runs once it is started, and deletes only what it was given', async () => {
+  // Windows PowerShell started with no console (detached) ends without running its script on newer Windows builds, so
+  // the clean-up after an uninstall, and of the setup window's own folder, never happened there.
+  const { startFinish } = await import('../../lib/setup/uninstall.js');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-finish-José '));
+  const gone = path.join(tmp, 'gone'); const kept = path.join(tmp, 'kept');
+  fs.mkdirSync(gone); fs.writeFileSync(path.join(gone, 'a.txt'), 'x'); fs.mkdirSync(kept);
+  const ended = spawnSync(process.execPath, ['-e', '']).pid; // a process that has ended: the script doesn't wait for it
+  const script = startFinish([gone], { appDir: '', pid: ended });
+  try {
+    for (let i = 0; i < 120 && (fs.existsSync(gone) || fs.existsSync(script)); i++) await new Promise((r) => setTimeout(r, 250));
+    assert.ok(!fs.existsSync(gone), 'the folder it was given is gone');
+    assert.ok(!fs.existsSync(script), 'the script deleted itself');
+    assert.ok(fs.existsSync(kept), 'the folder next to it is still there');
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); fs.rmSync(script, { force: true }); }
+});
