@@ -194,7 +194,7 @@ jobs:
           path: ${{ runner.temp }}/comedy-agent-work
 
       - name: Run automated checks and local Ollama review
-        shell: bash
+        shell: node {0}
         env:
           REPO: ${{ github.repository }}
           PR: ${{ needs.input.outputs.pr }}
@@ -204,7 +204,10 @@ jobs:
           COMEDY_AGENT_REVIEW_MODE: ${{ inputs.review_mode || vars.COMEDY_AGENT_REVIEW_MODE || '' }}
           COMEDY_AGENT_OLLAMA_URL: ${{ vars.COMEDY_AGENT_OLLAMA_URL || '' }}
         run: |
-          node "$WORK/scripts/review-engine.mjs" review "$WORK/pr"
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          const work = process.env.WORK;
+          execFileSync(process.execPath, [path.join(work, 'scripts', 'review-engine.mjs'), 'review', path.join(work, 'pr')], { stdio: 'inherit' });
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -305,38 +308,36 @@ jobs:
           fetch-depth: 0
 
       - name: Load trusted ComedyAgent scripts from main
-        shell: bash
+        shell: node {0}
         env:
           MAIN: ${{ github.event.repository.default_branch }}
           WORK: ${{ runner.temp }}/comedy-agent-fix-scripts
         run: |
-          git fetch -q origin "$MAIN"
-          node -e '
-            const fs = require("node:fs");
-            const path = require("node:path");
-            const { execFileSync } = require("node:child_process");
-            const outDir = path.join(process.env.WORK, "scripts");
-            fs.mkdirSync(outDir, { recursive: true });
-            const ref = `origin/${process.env.MAIN}`;
-            let entries = [];
-            try {
-              entries = execFileSync("git", ["ls-tree", "-r", "--name-only", ref, "--", "scripts/comedy-agent"], { encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
-            } catch {}
-            if (entries.length) {
-              for (const p of entries) {
-                const rel = p.replace(/^scripts\/comedy-agent\//, "");
-                const dest = path.join(outDir, rel);
-                fs.mkdirSync(path.dirname(dest), { recursive: true });
-                fs.writeFileSync(dest, execFileSync("git", ["show", `${ref}:${p}`]));
-              }
-            } else {
-              fs.cpSync("scripts/comedy-agent", outDir, { recursive: true });
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          execFileSync('git', ['fetch', '-q', 'origin', process.env.MAIN], { stdio: 'inherit' });
+          const outDir = path.join(process.env.WORK, 'scripts');
+          fs.mkdirSync(outDir, { recursive: true });
+          const ref = `origin/${process.env.MAIN}`;
+          let entries = [];
+          try {
+            entries = execFileSync('git', ['ls-tree', '-r', '--name-only', ref, '--', 'scripts/comedy-agent'], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
+          } catch { /* main does not have scripts/comedy-agent yet */ }
+          if (entries.length) {
+            for (const p of entries) {
+              const rel = p.replace(/^scripts\/comedy-agent\//, '');
+              const dest = path.join(outDir, rel);
+              fs.mkdirSync(path.dirname(dest), { recursive: true });
+              fs.writeFileSync(dest, execFileSync('git', ['show', `${ref}:${p}`]));
             }
-          '
+          } else {
+            fs.cpSync('scripts/comedy-agent', outDir, { recursive: true });
+          }
 
       - name: Resolve bot authentication
         id: auth
-        shell: bash
+        shell: node {0}
         env:
           REPO: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -344,11 +345,14 @@ jobs:
           COMEDY_AGENT_APP_ID: ${{ secrets.COMEDY_AGENT_APP_ID }}
           COMEDY_AGENT_PRIVATE_KEY: ${{ secrets.COMEDY_AGENT_PRIVATE_KEY }}
           WORK: ${{ runner.temp }}/comedy-agent-fix-scripts
-        run: node "$WORK/scripts/github-app-token.mjs"
+        run: |
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          execFileSync(process.execPath, [path.join(process.env.WORK, 'scripts', 'github-app-token.mjs')], { stdio: 'inherit' });
 
       - name: Check auto-fix guardrails
         id: go
-        shell: bash
+        shell: node {0}
         env:
           GH_TOKEN: ${{ steps.auth.outputs.token }}
           REPO: ${{ github.repository }}
@@ -359,12 +363,15 @@ jobs:
           IS_FORK: ${{ needs.input.outputs.is_fork }}
           COMEDY_AGENT_BOT_LOGIN: ${{ steps.auth.outputs.bot_login }}
           WORK: ${{ runner.temp }}/comedy-agent-fix-scripts
-        run: node "$WORK/scripts/fix-agent.mjs" check-auto-fix
+        run: |
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          execFileSync(process.execPath, [path.join(process.env.WORK, 'scripts', 'fix-agent.mjs'), 'check-auto-fix'], { stdio: 'inherit' });
 
       - name: Save failed build logs or confirmed findings
         id: gather
         if: steps.go.outputs.ok == 'true'
-        shell: bash
+        shell: node {0}
         env:
           GH_TOKEN: ${{ steps.auth.outputs.token }}
           REPO: ${{ github.repository }}
@@ -374,29 +381,33 @@ jobs:
           RUN_ID: ${{ needs.input.outputs.run_id }}
           FIX_DIR: ${{ runner.temp }}/comedy-agent-fix
         run: |
-          git switch -C "$BRANCH"
-          mkdir -p "$FIX_DIR"
-          node -e '
-            const fs = require("node:fs");
-            const path = require("node:path");
-            const { execFileSync } = require("node:child_process");
-            const pr = JSON.parse(execFileSync("gh", ["api", `repos/${process.env.REPO}/pulls/${process.env.PR}`], { encoding: "utf8" }));
-            fs.writeFileSync(path.join(process.env.FIX_DIR, "about.md"), `# ${pr.title || ""}\n\n${pr.body || ""}\n`);
-            const login = pr?.user?.login || "";
-            const id = pr?.user?.id || "";
-            if (login && id && process.env.GITHUB_OUTPUT) {
-              fs.appendFileSync(process.env.GITHUB_OUTPUT, `requester_name=${login}\nrequester_email=${id}+${login}@users.noreply.github.com\n`);
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          const { REPO, PR, BRANCH, BROKEN, RUN_ID, FIX_DIR, GITHUB_RUN_ID, GITHUB_OUTPUT } = process.env;
+          execFileSync('git', ['switch', '-C', BRANCH], { stdio: 'inherit' });
+          fs.mkdirSync(FIX_DIR, { recursive: true });
+          const pr = JSON.parse(execFileSync('gh', ['api', `repos/${REPO}/pulls/${PR}`], { encoding: 'utf8' }));
+          fs.writeFileSync(path.join(FIX_DIR, 'about.md'), `# ${pr.title || ''}\n\n${pr.body || ''}\n`);
+          const login = pr?.user?.login || '';
+          const id = pr?.user?.id || '';
+          if (login && id && GITHUB_OUTPUT) {
+            fs.appendFileSync(GITHUB_OUTPUT, `requester_name=${login}\nrequester_email=${id}+${login}@users.noreply.github.com\n`);
+          }
+          if (BROKEN) {
+            try {
+              const log = execFileSync('gh', ['run', 'view', RUN_ID, '--repo', REPO, '--log-failed'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+              fs.writeFileSync(path.join(FIX_DIR, 'builds.log'), log);
+            } catch {
+              console.log('::warning::Could not save failed build logs.');
             }
-          '
-          if [ -n "$BROKEN" ]; then
-            gh run view "$RUN_ID" --repo "$REPO" --log-failed > "$FIX_DIR/builds.log" || echo "::warning::Could not save failed build logs."
-          else
-            gh run download "$GITHUB_RUN_ID" --repo "$REPO" --name comedy-agent-findings --dir "$FIX_DIR"
-          fi
+          } else {
+            execFileSync('gh', ['run', 'download', GITHUB_RUN_ID, '--repo', REPO, '--name', 'comedy-agent-findings', '--dir', FIX_DIR], { stdio: 'inherit' });
+          }
 
       - name: Run local Ollama auto-fix
         if: steps.go.outputs.ok == 'true'
-        shell: bash
+        shell: node {0}
         env:
           GH_TOKEN: ${{ steps.auth.outputs.token }}
           REPO: ${{ github.repository }}
@@ -415,5 +426,8 @@ jobs:
           FIX_DIR: ${{ runner.temp }}/comedy-agent-fix
           WORK: ${{ runner.temp }}/comedy-agent-fix-scripts
         run: |
-          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
-          node "$WORK/scripts/fix-agent.mjs" auto-fix "$FIX_DIR"
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          const { GH_TOKEN, REPO, WORK, FIX_DIR } = process.env;
+          execFileSync('git', ['remote', 'set-url', 'origin', `https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git`], { stdio: 'inherit' });
+          execFileSync(process.execPath, [path.join(WORK, 'scripts', 'fix-agent.mjs'), 'auto-fix', FIX_DIR], { stdio: 'inherit' });

@@ -52,28 +52,32 @@ jobs:
 
       - name: Resolve bot authentication
         id: auth
-        shell: bash
+        shell: node {0}
         env:
           REPO: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}
           COMEDY_AGENT_TOKEN: ${{ secrets.COMEDY_AGENT_TOKEN }}
           COMEDY_AGENT_APP_ID: ${{ secrets.COMEDY_AGENT_APP_ID }}
           COMEDY_AGENT_PRIVATE_KEY: ${{ secrets.COMEDY_AGENT_PRIVATE_KEY }}
-        run: node scripts/comedy-agent/github-app-token.mjs
+        run: |
+          const { execFileSync } = require('node:child_process');
+          execFileSync(process.execPath, ['scripts/comedy-agent/github-app-token.mjs'], { stdio: 'inherit' });
 
       - name: Check who asked
         id: who
-        shell: bash
+        shell: node {0}
         env:
           GH_TOKEN: ${{ steps.auth.outputs.token }}
           REPO: ${{ github.repository }}
           ACTOR: ${{ github.actor }}
           AUTHOR: ${{ github.event.issue.user.login || github.event.pull_request.user.login }}
-        run: node scripts/comedy-agent/fix-agent.mjs check-mention
+        run: |
+          const { execFileSync } = require('node:child_process');
+          execFileSync(process.execPath, ['scripts/comedy-agent/fix-agent.mjs', 'check-mention'], { stdio: 'inherit' });
 
       - name: Run ComedyAgent on local Ollama
         if: steps.who.outputs.ok == 'true'
-        shell: bash
+        shell: node {0}
         env:
           GH_TOKEN: ${{ steps.auth.outputs.token }}
           REPO: ${{ github.repository }}
@@ -89,5 +93,7 @@ jobs:
           COMEDY_AGENT_MODEL: ${{ vars.COMEDY_AGENT_MODEL || '' }}
           COMEDY_AGENT_OLLAMA_URL: ${{ vars.COMEDY_AGENT_OLLAMA_URL || '' }}
         run: |
-          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
-          node scripts/comedy-agent/fix-agent.mjs respond
+          const { execFileSync } = require('node:child_process');
+          const { GH_TOKEN, REPO } = process.env;
+          execFileSync('git', ['remote', 'set-url', 'origin', `https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git`], { stdio: 'inherit' });
+          execFileSync(process.execPath, ['scripts/comedy-agent/fix-agent.mjs', 'respond'], { stdio: 'inherit' });
