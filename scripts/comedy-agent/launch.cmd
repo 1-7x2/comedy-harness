@@ -15,6 +15,7 @@ set "CODE=%errorlevel%"
 if not "%CODE%"=="0" (
   echo.
   echo ComedyAgent exited with code %CODE%. Read the message above.
-  pause
+  rem Pause only when double-clicked (no arguments), so CLI calls do not hang waiting for Enter.
+  if "%~1"=="" pause
 )
 exit /b %CODE%

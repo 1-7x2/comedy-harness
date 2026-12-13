@@ -283,17 +283,25 @@ jobs:
         with:
           ref: ${{ needs.input.outputs.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Load trusted ComedyAgent scripts from main
         shell: node {0}
         env:
           MAIN: ${{ github.event.repository.default_branch }}
           WORK: ${{ runner.temp }}/comedy-agent-fix-scripts
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           const fs = require('node:fs');
           const path = require('node:path');
           const { execFileSync } = require('node:child_process');
-          execFileSync('git', ['fetch', '-q', 'origin', process.env.MAIN], { stdio: 'inherit' });
+          const fetchEnv = { ...process.env };
+          if (process.env.GITHUB_TOKEN) {
+            fetchEnv.GIT_CONFIG_COUNT = '1';
+            fetchEnv.GIT_CONFIG_KEY_0 = 'http.https://github.com/.extraheader';
+            fetchEnv.GIT_CONFIG_VALUE_0 = `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${process.env.GITHUB_TOKEN}`).toString('base64')}`;
+          }
+          execFileSync('git', ['fetch', '-q', 'origin', process.env.MAIN], { stdio: 'inherit', env: fetchEnv });
           const outDir = path.join(process.env.WORK, 'scripts');
           fs.mkdirSync(outDir, { recursive: true });
           const ref = `origin/${process.env.MAIN}`;
