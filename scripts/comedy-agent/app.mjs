@@ -572,36 +572,84 @@ export function createAppServer({
 }
 
 export function openAppWindow(url) {
-  const trySpawn = (cmd, args) => {
+  const trySpawn = (cmd, args, { hideWindow = false } = {}) => {
     try {
-      const child = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true });
+      const child = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: hideWindow });
+      child.on('error', () => {});
       child.unref();
       return true;
     } catch {
       return false;
     }
   };
+  const appFlags = [`--app=${url}`, '--new-window', '--window-size=1140,760'];
   if (process.platform === 'win32') {
-    const edgePaths = [
-      path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Microsoft\\Edge\\Application\\msedge.exe'),
-      path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Microsoft\\Edge\\Application\\msedge.exe'),
+    const pf86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+    const pf = process.env.ProgramFiles || 'C:\\Program Files';
+    const localAppData = process.env.LOCALAPPDATA || '';
+    const browserPaths = [
+      path.join(pf86, 'Microsoft\\Edge\\Application\\msedge.exe'),
+      path.join(pf, 'Microsoft\\Edge\\Application\\msedge.exe'),
+      ...(localAppData ? [path.join(localAppData, 'Microsoft\\Edge\\Application\\msedge.exe')] : []),
+      path.join(pf, 'Google\\Chrome\\Application\\chrome.exe'),
+      path.join(pf86, 'Google\\Chrome\\Application\\chrome.exe'),
+      ...(localAppData ? [path.join(localAppData, 'Google\\Chrome\\Application\\chrome.exe')] : []),
     ];
-    for (const p of edgePaths) {
-      if (fs.existsSync(p) && trySpawn(p, [`--app=${url}`, '--window-size=1140,760'])) return true;
+    // Never set windowsHide: true on GUI browsers — Windows passes SW_HIDE on cold start and hides the first window.
+    for (const p of browserPaths) {
+      if (fs.existsSync(p) && trySpawn(p, appFlags, { hideWindow: false })) return true;
     }
-    return trySpawn('cmd.exe', ['/c', 'start', '', url]);
+    return trySpawn('cmd.exe', ['/d', '/c', 'start', '', url], { hideWindow: true });
   }
   if (process.platform === 'darwin') {
     const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
     const edge = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge';
-    if (fs.existsSync(edge) && trySpawn(edge, [`--app=${url}`, '--window-size=1140,760'])) return true;
-    if (fs.existsSync(chrome) && trySpawn(chrome, [`--app=${url}`, '--window-size=1140,760'])) return true;
+    if (fs.existsSync(edge) && trySpawn(edge, appFlags)) return true;
+    if (fs.existsSync(chrome) && trySpawn(chrome, appFlags)) return true;
     return trySpawn('open', [url]);
   }
   for (const bin of ['microsoft-edge', 'google-chrome', 'chromium', 'chromium-browser']) {
-    if (trySpawn(bin, [`--app=${url}`, '--window-size=1140,760'])) return true;
+    if (trySpawn(bin, appFlags)) return true;
   }
   return trySpawn('xdg-open', [url]);
+}
+
+async function probeExistingApp(port, fetchImpl = fetch) {
+  try {
+    const res = await fetchImpl(`http://127.0.0.1:${port}/api/state`, { signal: AbortSignal.timeout(1500) });
+    if (!res.ok) return false;
+    const data = await res.json().catch(() => null);
+    return Boolean(data && data.ok === true && typeof data.configPath === 'string');
+  } catch {
+    return false;
+  }
+}
+
+async function waitForLoopbackReady(port, fetchImpl = fetch) {
+  for (let i = 0; i < 6; i++) {
+    try {
+      const res = await fetchImpl(`http://127.0.0.1:${port}/`, { method: 'HEAD', signal: AbortSignal.timeout(800) });
+      if (res.ok) return true;
+    } catch { /* retry briefly */ }
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  return false;
+}
+
+function listenOnPort(server, port) {
+  return new Promise((resolve, reject) => {
+    const onErr = (err) => {
+      server.removeListener('listening', onListen);
+      reject(err);
+    };
+    const onListen = () => {
+      server.removeListener('error', onErr);
+      resolve();
+    };
+    server.once('error', onErr);
+    server.once('listening', onListen);
+    server.listen(port, '127.0.0.1');
+  });
 }
 
 export async function startApp({
@@ -610,32 +658,59 @@ export async function startApp({
   configPath,
   repoDir = process.cwd(),
   env = process.env,
+  fetchImpl = fetch,
+  probeFetchImpl = fetch,
+  openWindowImpl = openAppWindow,
 } = {}) {
   const cfg = loadConfig({ configPath, env });
-  const targetPort = port !== undefined ? Number(port) : (cfg.port || DEFAULT_PORT);
-  const { server } = createAppServer({ configPath, repoDir, env });
+  const explicitPort = port !== undefined;
+  const targetPort = explicitPort ? Number(port) : (cfg.port || DEFAULT_PORT);
+  const { server } = createAppServer({ configPath, repoDir, env, fetchImpl });
 
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(targetPort, '127.0.0.1', () => {
-      server.removeListener('error', reject);
-      resolve();
-    });
-  });
+  try {
+    await listenOnPort(server, targetPort);
+  } catch (err) {
+    if (err?.code !== 'EADDRINUSE' || targetPort === 0) throw err;
+    // If ComedyAgent is already running on this port, open a window to the existing instance cleanly.
+    if (await probeExistingApp(targetPort, probeFetchImpl)) {
+      const url = `http://127.0.0.1:${targetPort}`;
+      console.log(`ComedyAgent Model Switcher is already running at ${url}`);
+      if (openBrowser) openWindowImpl(url);
+      return { server: null, url, port: targetPort, reused: true };
+    }
+    // Otherwise another process owns the default port: fall back to a nearby free port (unless caller pinned --port).
+    if (explicitPort) throw err;
+    let bound = false;
+    for (let offset = 1; offset <= 10; offset++) {
+      try {
+        await listenOnPort(server, targetPort + offset);
+        bound = true;
+        break;
+      } catch (e) {
+        if (e?.code !== 'EADDRINUSE') throw e;
+      }
+    }
+    if (!bound) await listenOnPort(server, 0);
+  }
 
   const addr = server.address();
   const actualPort = typeof addr === 'object' && addr ? addr.port : targetPort;
   const url = `http://127.0.0.1:${actualPort}`;
+  await waitForLoopbackReady(actualPort, probeFetchImpl);
   console.log(`ComedyAgent Model Switcher running at ${url}`);
   console.log(`Config: ${configPath ? path.resolve(configPath) : defaultConfigPath(env)}`);
-  if (openBrowser) openAppWindow(url);
+  if (openBrowser) openWindowImpl(url);
 
   const shutdown = () => {
     server.close(() => process.exit(0));
   };
   process.once('SIGINT', shutdown);
   process.once('SIGTERM', shutdown);
-  return { server, url, port: actualPort };
+  server.once('close', () => {
+    process.removeListener('SIGINT', shutdown);
+    process.removeListener('SIGTERM', shutdown);
+  });
+  return { server, url, port: actualPort, reused: false };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

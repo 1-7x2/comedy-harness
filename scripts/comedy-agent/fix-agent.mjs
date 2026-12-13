@@ -946,6 +946,7 @@ function fixerSystemPrompt(root, { repo = '', extra = '' } = {}) {
     `You are ComedyAgent, a careful software engineer working in a checkout of ${repo || 'a repository'} on ${process.platform}. You read, search, change and check files only with your tools.`,
     'Rules (from CLAUDE.md and CONTRIBUTING.md):',
     '- Make the smallest change that fixes the cause. Don\'t reformat or rename unrelated code.',
+    '- Never create summary, scratch, or PR-description files (such as about.md) unless the task explicitly asks for one.',
     '- Never change, skip or delete an existing test to make something pass. New tests are welcome.',
     '- New text a person sees on screen goes at the end of scripts/i18n/en.txt with the next free number, and the same number goes in the nine other scripts/i18n/*.txt files. Text only models read stays English.',
     '- A README.md or docs/en/ change is made in every language too (README.<code>.md, docs/<code>/).',
@@ -1039,7 +1040,7 @@ function commitFiles(root, files, message, conf) {
 }
 // A plain push, never forced. No password prompt can block it (Git Credential Manager included).
 function pushBranch(root, branch, env) {
-  const r = spawnSync('git', ['push', 'origin', branch], { cwd: root, encoding: 'utf8', windowsHide: true, timeout: 180000, env: { ...process.env, ...env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' } });
+  const r = spawnSync('git', ['-c', 'credential.helper=', 'push', 'origin', branch], { cwd: root, encoding: 'utf8', windowsHide: true, timeout: 180000, env: { ...process.env, ...env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' } });
   if (r.status === 0) return { pushed: true, reason: '' };
   const err = `${r.stderr || ''}${r.error ? r.error.message : ''}`;
   if (/non-fast-forward|fetch first|\[rejected\]|stale info|updates were rejected/i.test(err)) return { pushed: false, moved: true, reason: 'The branch has newer commits, so the fix was not pushed: somebody is working on it, and the checks run again for their commit.' };
@@ -1216,7 +1217,7 @@ export async function runAutoFix({ repoDir = process.cwd(), workDir, repo, pr, s
   const log = buildsLog.length > 30000 ? `[... the start is cut; ${buildsLog.length} characters in all]\n${buildsLog.slice(-30000)}` : buildsLog;
   const task = [
     `Fix what the checks found on pull request #${pr} of ${repo}. You are on its branch, ${branch}, at the commit that was checked; ${main} is what it will be merged into.`,
-    '', '## The pull request (about.md, written by its author)', about.slice(0, 4000) || '(no description)',
+    '', '## Pull request description (context only, written by its author — not a file in the repository)', about.slice(0, 4000) || '(no description)',
     ...(buildsLog.trim() ? ['', `## Failed builds (${broken || 'see the log'}): the output of the failed steps`, log] : []),
     ...(findings.length ? ['', '## Problems the review found and confirmed', ...findings.map((f, i) => `${i + 1}. ${f.path}${f.line ? `:${f.line}` : ''} [${f.severity || 'medium'}] ${str(f.title, 200)}\n   ${str(f.body || f.why, 1500).replace(/\n/g, '\n   ')}`)] : []),
     '', 'Steps:',

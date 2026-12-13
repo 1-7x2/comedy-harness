@@ -77,7 +77,7 @@ import {
   runAutoFix,
   runRespond,
 } from '../comedy-agent/fix-agent.mjs';
-import { createAppServer } from '../comedy-agent/app.mjs';
+import { createAppServer, startApp } from '../comedy-agent/app.mjs';
 import { runnerGuide, githubAppGuide } from '../comedy-agent/setup-runner.mjs';
 import {
   buildManifest,
@@ -826,6 +826,44 @@ test('comedy-agent app: loopback-only CSRF/Origin/Host guards, model switching, 
     assert.match(await appStart.text(), /name="manifest"/);
     const badCb = await fetch(`${base}/github-app/callback?code=x&state=invalid`);
     assert.equal(badCb.status, 400);
+
+    // startApp reuses an already-running ComedyAgent instance on EADDRINUSE and falls back if another server owns the port
+    const openedUrls = [];
+    const reused = await startApp({
+      port,
+      openBrowser: true,
+      configPath: cfgPath,
+      repoDir: ROOT,
+      env: {},
+      fetchImpl: fakeFetch,
+      openWindowImpl: (u) => openedUrls.push(u),
+    });
+    assert.equal(reused.reused, true);
+    assert.equal(reused.url, base);
+    assert.deepEqual(openedUrls, [base]);
+
+    const blocker = http.createServer((_req, res) => { res.writeHead(200); res.end('other'); });
+    await new Promise((r) => blocker.listen(0, '127.0.0.1', r));
+    const blockerPort = blocker.address().port;
+    const fallbackCfgPath = path.join(tmp, 'fallback-cfg.json');
+    saveConfig({ port: blockerPort }, { configPath: fallbackCfgPath });
+    let fallbackApp = null;
+    try {
+      fallbackApp = await startApp({
+        openBrowser: true,
+        configPath: fallbackCfgPath,
+        repoDir: ROOT,
+        env: {},
+        fetchImpl: fakeFetch,
+        openWindowImpl: (u) => openedUrls.push(u),
+      });
+      assert.equal(fallbackApp.reused, false);
+      assert.notEqual(fallbackApp.port, blockerPort);
+      assert.equal(openedUrls.at(-1), fallbackApp.url);
+    } finally {
+      if (fallbackApp?.server) await new Promise((r) => fallbackApp.server.close(r));
+      await new Promise((r) => blocker.close(r));
+    }
   } finally {
     await new Promise((r) => server.close(r));
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -1281,6 +1319,71 @@ test('comedy-agent 4B small-model tuning: tier detection, array/tool rescue, noi
     assert.equal(insRes.prUrl, 'https://github.com/o/r/pull/101');
     assert.deepEqual(insGhCalls.filter((c) => c.url.includes('/reactions')).map((c) => c.input?.content), ['eyes', 'rocket']);
     assert.match(gitRun(origin, ['show', `refs/heads/${insRes.branch}:lib/greet.js`]), /export const GREET_OK = true;/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('comedy-agent post & workflows: skip auto-fix on low LLM notes, disable checkout persist-credentials, and avoid about.md prompt confusion', () => {
+  const tmp = mkTmp('ca-autofix-hygiene-');
+  try {
+    // 1. post() keeps low LLM notes in the PR summary without writing them to findings.jsonl or triggering auto-fix.
+    const dir = path.join(tmp, 'run');
+    fs.mkdirSync(path.join(dir, 'reviewers'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'patches'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({ sha: 'a'.repeat(40), since: '' }));
+    fs.writeFileSync(path.join(dir, 'files.json'), JSON.stringify([{ file: 'scripts/comedy-agent/launch.cmd', patch: 'patches/0.patch' }]));
+    fs.writeFileSync(path.join(dir, 'patches', '0.patch'), '@@ -15,3 +15,4 @@\n if not "%CODE%"=="0" (\n+  if "%~1"=="" pause\n )\n');
+    fs.writeFileSync(path.join(dir, 'reviewers', 'model.json'), JSON.stringify({ reviewer: 'model', answered: true, missing: [], findings: [] }));
+    fs.writeFileSync(path.join(dir, 'verdicts.json'), JSON.stringify({
+      confirmed: [
+        { path: 'scripts/comedy-agent/launch.cmd', line: 16, title: 'low nitpick', why: 'style only', severity: 'low', by: ['model'], source: 'model' },
+      ],
+      leftOut: [],
+      missing: [],
+    }));
+    const ghOut = path.join(tmp, 'gh-out-low.txt');
+    const rLow = post(dir, {
+      dryRun: true,
+      env: { REPO: 'o/r', PR: '70', SHA: 'a'.repeat(40), REVIEWERS: 'model', GITHUB_OUTPUT: ghOut },
+    });
+    assert.equal(rLow.confirmed.length, 1);
+    assert.equal(rLow.fixable.length, 0);
+    assert.match(rLow.summaryBody, /low nitpick/);
+    assert.equal(fs.readFileSync(path.join(dir, 'findings.jsonl'), 'utf8'), '');
+    assert.match(fs.readFileSync(ghOut, 'utf8'), /^findings=0$/m);
+
+    // High/medium findings on editable files ARE written for auto-fix; low notes and forbidden maintainer paths are not.
+    fs.writeFileSync(path.join(dir, 'verdicts.json'), JSON.stringify({
+      confirmed: [
+        { path: 'scripts/comedy-agent/launch.cmd', line: 16, title: 'low nitpick', why: 'style only', severity: 'low', by: ['model'], source: 'model' },
+        { path: '.github/workflows/build.yml', line: 10, title: 'workflow notice', why: 'maintainer review', severity: 'high', by: ['automated'], source: 'automated' },
+        { path: 'scripts/comedy-agent/launch.cmd', line: 16, title: 'real bug', why: 'breaks launch', severity: 'medium', by: ['model'], source: 'model' },
+        { path: 'scripts/comedy-agent/app.mjs', line: 5, title: 'syntax error', why: 'invalid js', severity: 'high', by: ['automated'], source: 'automated' },
+      ],
+      leftOut: [],
+      missing: [],
+    }));
+    const ghOutMix = path.join(tmp, 'gh-out-mix.txt');
+    const rMix = post(dir, {
+      dryRun: true,
+      env: { REPO: 'o/r', PR: '70', SHA: 'a'.repeat(40), REVIEWERS: 'model', GITHUB_OUTPUT: ghOutMix },
+    });
+    assert.equal(rMix.confirmed.length, 4);
+    assert.equal(rMix.fixable.length, 2);
+    assert.deepEqual(rMix.fixable.map((f) => f.title), ['real bug', 'syntax error']);
+    assert.match(fs.readFileSync(ghOutMix, 'utf8'), /^findings=2$/m);
+
+    // 2. Both push-capable workflows disable actions/checkout persist-credentials so git push authenticates as the App.
+    const reviewWf = fs.readFileSync(path.join(ROOT, '.github/workflows/comedy-agent-review.yml'), 'utf8');
+    const autoFixSection = reviewWf.slice(reviewWf.indexOf('\n  auto-fix:'));
+    assert.match(autoFixSection, /persist-credentials:\s*false/);
+    const agentWf = fs.readFileSync(path.join(ROOT, '.github/workflows/comedy-agent.yml'), 'utf8');
+    assert.match(agentWf, /persist-credentials:\s*false/);
+
+    // 3. Auto-fix prompt must not name "about.md" in the PR description heading (models otherwise create repo-root about.md).
+    const fixAgentSrc = fs.readFileSync(path.join(ROOT, 'scripts/comedy-agent/fix-agent.mjs'), 'utf8');
+    assert.doesNotMatch(fixAgentSrc, /## The pull request \(about\.md/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
