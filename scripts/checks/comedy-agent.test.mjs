@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   DEFAULT_OLLAMA_URL,
+  DEFAULT_PORT,
   normalizeOllamaUrl,
   loadConfig,
   saveConfig,
@@ -180,6 +181,8 @@ test('comedy-agent config: URL normalization, env overrides, and atomic persiste
     assert.equal(bad.reviewMode, 'hybrid');
     assert.equal(bad.thinking, 'auto');
     assert.equal(bad.port, 1024);
+
+    assert.equal(DEFAULT_PORT, 17420);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
