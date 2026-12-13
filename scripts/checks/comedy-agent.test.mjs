@@ -1353,12 +1353,13 @@ test('comedy-agent post & workflows: skip auto-fix on low LLM notes, disable che
     assert.equal(fs.readFileSync(path.join(dir, 'findings.jsonl'), 'utf8'), '');
     assert.match(fs.readFileSync(ghOut, 'utf8'), /^findings=0$/m);
 
-    // Certain automated checks (even low) and medium/high LLM notes ARE still written for auto-fix.
+    // High/medium findings on editable files ARE written for auto-fix; low notes and forbidden maintainer paths are not.
     fs.writeFileSync(path.join(dir, 'verdicts.json'), JSON.stringify({
       confirmed: [
         { path: 'scripts/comedy-agent/launch.cmd', line: 16, title: 'low nitpick', why: 'style only', severity: 'low', by: ['model'], source: 'model' },
-        { path: 'scripts/comedy-agent/launch.cmd', line: 16, title: 'automated rule', why: 'certain check', severity: 'low', by: ['automated'], source: 'automated' },
+        { path: '.github/workflows/build.yml', line: 10, title: 'workflow notice', why: 'maintainer review', severity: 'high', by: ['automated'], source: 'automated' },
         { path: 'scripts/comedy-agent/launch.cmd', line: 16, title: 'real bug', why: 'breaks launch', severity: 'medium', by: ['model'], source: 'model' },
+        { path: 'scripts/comedy-agent/app.mjs', line: 5, title: 'syntax error', why: 'invalid js', severity: 'high', by: ['automated'], source: 'automated' },
       ],
       leftOut: [],
       missing: [],
@@ -1368,9 +1369,9 @@ test('comedy-agent post & workflows: skip auto-fix on low LLM notes, disable che
       dryRun: true,
       env: { REPO: 'o/r', PR: '70', SHA: 'a'.repeat(40), REVIEWERS: 'model', GITHUB_OUTPUT: ghOutMix },
     });
-    assert.equal(rMix.confirmed.length, 3);
+    assert.equal(rMix.confirmed.length, 4);
     assert.equal(rMix.fixable.length, 2);
-    assert.deepEqual(rMix.fixable.map((f) => f.title), ['automated rule', 'real bug']);
+    assert.deepEqual(rMix.fixable.map((f) => f.title), ['real bug', 'syntax error']);
     assert.match(fs.readFileSync(ghOutMix, 'utf8'), /^findings=2$/m);
 
     // 2. Both push-capable workflows disable actions/checkout persist-credentials so git push authenticates as the App.

@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig, sanitizeConfig } from './config.mjs';
 import { chat, extractJson, detectModelTier } from './ollama.mjs';
 import { runDeterministicAnalyzers, extractContext } from './analyzers.mjs';
-import { createToolbox, runToolLoop, resolveRoleModel, ctxLimit, numCtxFor, promptBudget, flattenToolMessages, supportsTools } from './fix-agent.mjs';
+import { createToolbox, runToolLoop, resolveRoleModel, ctxLimit, numCtxFor, promptBudget, flattenToolMessages, supportsTools, FORBIDDEN_PATHS } from './fix-agent.mjs';
 
 export const MARK = '<!-- comedy-agent-review';
 export const REVIEW_SUBJECTS = ['rules', 'bugs', 'safety', 'fit'];
@@ -1051,9 +1051,13 @@ export function post(dir, { env = process.env, cwd = process.cwd(), dryRun = fal
     else gh([`repos/${REPO}/issues/${PR}/comments`, '--method', 'POST'], { body: summaryBody });
   }
   say('summary', summaryBody.replace(/^<!--.*-->\n/, ''));
-  // For auto-fix: only actionable confirmed findings (high/medium, or certain automated checks). Low-severity LLM
-  // notes stay in the PR review comment for humans without pushing automatic commits.
-  const fixable = confirmed.filter((f) => f.source === 'automated' || String(f.severity || 'medium').toLowerCase() !== 'low');
+  // For auto-fix: only actionable confirmed findings (high/medium) on files auto-fix is allowed to edit. Low-severity
+  // notes and maintainer-only paths (.github/, CLAUDE.md, REVIEW.md, etc.) stay in the PR review comment for humans.
+  const fixable = confirmed.filter((f) => {
+    if (String(f.severity || 'medium').toLowerCase() === 'low') return false;
+    const p = toPosix(f.path).replace(/^\.?\//, '');
+    return !FORBIDDEN_PATHS.some((re) => re.test(p));
+  });
   fs.writeFileSync(path.join(dir, 'findings.jsonl'), fixable.map((f) => JSON.stringify({ path: f.path, line: f.line, title: f.title, body: f.why, severity: f.severity })).join('\n') + (fixable.length ? '\n' : ''));
   out(env, 'findings', fixable.length);
   return { summaryBody, inlineNotes, confirmed, fixable, leftOut: judged?.leftOut || [], problems, posted: !dry };
