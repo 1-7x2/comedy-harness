@@ -15,6 +15,6 @@ set "CODE=%errorlevel%"
 if not "%CODE%"=="0" (
   echo.
   echo ComedyAgent exited with code %CODE%. Read the message above.
-  if "%~1"=="" pause
+  pause
 )
 exit /b %CODE%
