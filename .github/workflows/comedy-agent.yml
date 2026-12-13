@@ -76,7 +76,7 @@ jobs:
           const { execFileSync } = require('node:child_process');
           execFileSync(process.execPath, ['scripts/comedy-agent/fix-agent.mjs', 'check-mention'], { stdio: 'inherit' });
 
-      - name: Run ComedyAgent on local Ollama
+      - name: Run ComedyAgent via Ollama
         if: steps.who.outputs.ok == 'true'
         shell: node {0}
         env:
