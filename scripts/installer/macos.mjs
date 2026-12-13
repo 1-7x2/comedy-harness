@@ -43,6 +43,50 @@ export function buildHdiutilArgs({ stageDir, outPath, volName = PRODUCT_NAME }) 
   ];
 }
 
+const TRANSIENT_HDIUTIL_RE = /Resource busy|temporarily unavailable|couldn't unmount|Device busy|Operation timed out/i;
+
+function sleepSync(ms) {
+  if (ms <= 0) return;
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+export function isTransientHdiutilError(err) {
+  const combined = [err?.message, err?.stderr, err?.stdout].filter(Boolean).join('\n');
+  return TRANSIENT_HDIUTIL_RE.test(combined);
+}
+
+// macOS runners (Spotlight / diskimages-helper) intermittently return "hdiutil: create failed - Resource busy"
+// when creating back-to-back DMGs with the same volume name. Retry transient busy errors with linear backoff.
+export function runHdiutilWithRetry(args, {
+  outPath = '',
+  maxAttempts = 5,
+  baseDelayMs = 3000,
+  execImpl = (cmd, argv) => execFileSync(cmd, argv, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }),
+  sleepImpl = sleepSync,
+  logImpl = (msg) => console.warn(msg),
+  outImpl = (s) => process.stdout.write(s),
+  errImpl = (s) => process.stderr.write(s),
+} = {}) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const stdout = execImpl('hdiutil', args);
+      if (stdout) outImpl(String(stdout));
+      return { attempts: attempt };
+    } catch (err) {
+      if (err?.stdout) outImpl(String(err.stdout));
+      if (err?.stderr) errImpl(String(err.stderr));
+      if (!isTransientHdiutilError(err) || attempt >= maxAttempts) throw err;
+      if (outPath && fs.existsSync(outPath)) {
+        try { fs.rmSync(outPath, { force: true }); } catch { /* best-effort cleanup */ }
+      }
+      const delayMs = baseDelayMs * attempt;
+      logImpl(`hdiutil hit transient Resource busy (attempt ${attempt}/${maxAttempts}); retrying in ${Math.round(delayMs / 1000)}s...`);
+      sleepImpl(delayMs);
+    }
+  }
+  return { attempts: maxAttempts };
+}
+
 // Resolve which (arch, appBundle, outPath) targets to build.
 export function resolveMacTargets({
   root = REPO_ROOT,
@@ -103,7 +147,9 @@ export function buildMacInstallers({
   }
 
   const results = [];
-  for (const t of targets) {
+  for (let i = 0; i < targets.length; i++) {
+    const t = targets[i];
+    if (i > 0) sleepSync(2000);
     fs.mkdirSync(path.dirname(t.outPath), { recursive: true });
     const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), `comedy-dmg-${t.arch}-`));
     try {
@@ -112,7 +158,7 @@ export function buildMacInstallers({
       execFileSync('ditto', [t.appBundle, stagedApp], { stdio: 'inherit' });
       fs.symlinkSync('/Applications', path.join(stageDir, 'Applications'));
       if (fs.existsSync(t.outPath)) fs.rmSync(t.outPath, { force: true });
-      execFileSync('hdiutil', buildHdiutilArgs({ stageDir, outPath: t.outPath, volName: PRODUCT_NAME }), { stdio: 'inherit' });
+      runHdiutilWithRetry(buildHdiutilArgs({ stageDir, outPath: t.outPath, volName: PRODUCT_NAME }), { outPath: t.outPath });
       if (!fs.existsSync(t.outPath)) throw new Error(`hdiutil finished without creating ${t.outPath}.`);
       results.push({ arch: t.arch, outPath: t.outPath, version: t.version, size: fs.statSync(t.outPath).size });
     } finally {

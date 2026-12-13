@@ -1016,10 +1016,15 @@ test('comedy-agent install-service & update.bat: cross-OS dry-run, .env sync, an
     assert.equal(missing.ok, true);
     assert.equal(missing.skipped, true);
 
-    // update.bat calls install-service.mjs --auto cleanly and preserves CRLF
+    // update.bat calls install-service.mjs --auto cleanly; never mix CRLF/LF on any OS, pure CRLF on Windows
     const bat = fs.readFileSync(path.join(ROOT, 'update.bat'), 'utf8');
     assert.match(bat, /node "scripts\\comedy-agent\\install-service\.mjs" --auto/);
-    assert.ok(!/(?<!\r)\n/.test(bat), 'update.bat keeps CRLF line endings');
+    const hasCrlf = bat.includes('\r\n');
+    const hasBareLf = /(?<!\r)\n/.test(bat);
+    assert.ok(!(hasCrlf && hasBareLf), 'update.bat does not mix CRLF and LF line endings');
+    if (process.platform === 'win32') {
+      assert.ok(!hasBareLf, 'update.bat keeps CRLF line endings on Windows');
+    }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

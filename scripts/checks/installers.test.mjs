@@ -25,6 +25,8 @@ import {
   inferMacArch,
   resolveAppBundlePath,
   buildHdiutilArgs,
+  isTransientHdiutilError,
+  runHdiutilWithRetry,
   resolveMacTargets,
   buildMacInstallers,
 } from '../installer/macos.mjs';
@@ -214,6 +216,54 @@ test('macOS installer helpers: filenames, hdiutil args, targets, and non-macOS s
 
   if (process.platform !== 'darwin') {
     assert.throws(() => buildMacInstallers(), /hdiutil.*only available on macOS/i);
+  }
+
+  // Transient hdiutil "Resource busy" errors retry with backoff; non-transient errors fail immediately
+  assert.equal(isTransientHdiutilError({ stderr: 'hdiutil: create failed - Resource busy' }), true);
+  assert.equal(isTransientHdiutilError({ message: 'No space left on device' }), false);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-hdi-'));
+  try {
+    const partialDmg = path.join(tmp, 'out.dmg');
+    const sleeps = [];
+    let calls = 0;
+    const res = runHdiutilWithRetry(['create', partialDmg], {
+      outPath: partialDmg,
+      maxAttempts: 4,
+      baseDelayMs: 1000,
+      sleepImpl: (ms) => sleeps.push(ms),
+      logImpl: () => {},
+      outImpl: () => {},
+      errImpl: () => {},
+      execImpl: () => {
+        calls++;
+        if (calls < 3) {
+          fs.writeFileSync(partialDmg, 'partial');
+          throw Object.assign(new Error('Command failed'), { stderr: 'hdiutil: create failed - Resource busy\n' });
+        }
+        return 'created: out.dmg\n';
+      },
+    });
+    assert.equal(calls, 3);
+    assert.equal(res.attempts, 3);
+    assert.deepEqual(sleeps, [1000, 2000]);
+    assert.equal(fs.existsSync(partialDmg), false, 'partial dmg removed before retry');
+
+    let nonTransientCalls = 0;
+    assert.throws(() => runHdiutilWithRetry(['create'], {
+      maxAttempts: 4,
+      sleepImpl: () => {},
+      logImpl: () => {},
+      outImpl: () => {},
+      errImpl: () => {},
+      execImpl: () => {
+        nonTransientCalls++;
+        throw Object.assign(new Error('Invalid option'), { stderr: 'hdiutil: unknown option\n' });
+      },
+    }), /Invalid option/);
+    assert.equal(nonTransientCalls, 1, 'non-transient error fails fast without retrying');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
