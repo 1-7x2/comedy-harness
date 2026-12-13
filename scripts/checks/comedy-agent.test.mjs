@@ -817,3 +817,19 @@ test('comedy-agent workflows, cross-OS launchers, runner guides, and CLI help', 
   assert.equal(help.status, 0, help.stderr);
   assert.match(help.stdout, /ComedyAgent/);
 });
+
+test('comedy-agent repo integration: triage guard, issue form, CONTRIBUTING.md, and REVIEW.md', () => {
+  const triage = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'triage.yml'), 'utf8');
+  assert.match(triage, /comedy-agent\/implement/);
+  const taskForm = fs.readFileSync(path.join(ROOT, '.github', 'ISSUE_TEMPLATE', 'comedy-agent-task.yml'), 'utf8');
+  assert.match(taskForm, /name:\s*ComedyAgent task/);
+  assert.match(taskForm, /labels:\s*\["comedy-agent\/implement"\]/);
+  assert.equal(fs.existsSync(path.join(ROOT, '.github', 'ISSUE_TEMPLATE', 'claude-task.yml')), false);
+  const contrib = fs.readFileSync(path.join(ROOT, 'CONTRIBUTING.md'), 'utf8');
+  assert.match(contrib, /ComedyAgent Review/);
+  assert.match(contrib, /comedy-agent\/implement/);
+  assert.match(contrib, /@ComedyAgent/);
+  const reviewDoc = fs.readFileSync(path.join(ROOT, 'REVIEW.md'), 'utf8');
+  assert.match(reviewDoc, /ComedyAgent Review/);
+  assert.match(reviewDoc, /\.github\/workflows\/comedy-agent-review\.yml/);
+});

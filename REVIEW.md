@@ -1,6 +1,6 @@
 # Review rules
 
-Claude Code Review (`.github/workflows/claude-code-review.yml`) reads this file and `CLAUDE.md` as they are on `main`, so a pull request can't loosen the rules it is reviewed by. Change them in their own small pull request.
+ComedyAgent Review (`.github/workflows/comedy-agent-review.yml`) reads this file and `CLAUDE.md` as they are on `main`, so a pull request can't loosen the rules it is reviewed by. Change them in their own small pull request.
 
 These rules count like `CLAUDE.md` rules for every changed file. Flag a finding only when the diff clearly breaks one of them.
 
