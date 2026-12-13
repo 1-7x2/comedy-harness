@@ -311,7 +311,7 @@ export function sanitizedEnv(env = process.env) {
 function killTree(child) {
   if (!child?.pid) return;
   if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
-  else { try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch { /* already gone */ } } }
+  else { try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch { /* already gone (macOS/Linux) */ } } } // darwin & linux process group
 }
 // One command, no shell, its output kept (the end of it when long). On a timeout or abort the whole tree stops: node
 // --test runs each file in a process of its own. On macOS and Linux the command gets its own process group, so what it
@@ -673,8 +673,9 @@ export function createToolbox({ repoDir, beforeDir = '', allowWrite = false, pro
 // ------------------------------------------------------------------------------------------------ the model loop
 export const supportsTools = (info) => !info?.capabilities?.length || info.capabilities.includes('tools');
 export function ctxLimit(modelInfo, conf) {
-  const max = Number(modelInfo?.contextLength) || 32768;
-  return Number(conf?.numCtx) > 0 ? Math.min(max, Math.max(2048, Number(conf.numCtx))) : Math.min(max, 32768);
+  const max = Number(modelInfo?.contextLength) || 16384;
+  // Auto mode caps at 16k so 4B-12B local models stay completely in VRAM on 6-8 GB GPUs (explicit numCtx overrides).
+  return Number(conf?.numCtx) > 0 ? Math.min(max, Math.max(2048, Number(conf.numCtx))) : Math.min(max, 16384);
 }
 // The context a request needs: code is about 2.6 characters a token, plus room for the answer. Passed to Ollama
 // explicitly, so a prompt is never cut at the front (where the instructions are).

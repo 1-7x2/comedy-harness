@@ -508,6 +508,7 @@ function securityStatic(ctx) {
       if (isComment(l.text)) continue;
       const t = l.text;
 
+      const code = stripStrings(t);
       if (/\.listen\s*\([^)]*['"](?:0\.0\.0\.0|::)['"]/.test(t)) {
         out.push(finding({
           path: f.path, line: l.line, severity: 'high', subject: 'safety', confidence: 'certain', ruleId: 'security-static',
@@ -516,7 +517,7 @@ function securityStatic(ctx) {
         }));
       }
       for (const [re, label] of [[/\bnodeIntegration\s*:\s*true\b/, 'nodeIntegration: true'], [/\bcontextIsolation\s*:\s*false\b/, 'contextIsolation: false'], [/\bwebSecurity\s*:\s*false\b/, 'webSecurity: false']]) {
-        if (re.test(t)) out.push(finding({
+        if (re.test(code)) out.push(finding({
           path: f.path, line: l.line, severity: 'high', subject: 'safety', confidence: 'certain', ruleId: 'security-static',
           title: `Unsafe Electron webPreferences (${label})`,
           why: `REVIEW.md Rule 5: ${label} in webPreferences lets page content reach Node / bypass the same-origin policy. Keep nodeIntegration off, contextIsolation and webSecurity on.`,
@@ -530,29 +531,29 @@ function securityStatic(ctx) {
         }));
       }
 
-      // Injection heuristics (a model should confirm intent).
-      if ((/\b(?:exec|execSync)\s*\(/.test(t) || /\bshell\s*:\s*true\b/.test(t)) && hasInterpolation(t)) {
+      // Injection heuristics (a model should confirm intent). Ignore RegExp.prototype.exec (.exec()).
+      if (((/(?<![.\w$])(?:exec|execSync)\s*\(/.test(code) || /\bchild_process\s*\.\s*(?:exec|execSync)\s*\(/.test(code)) || /\bshell\s*:\s*true\b/.test(code)) && hasInterpolation(t)) {
         out.push(finding({
           path: f.path, line: l.line, severity: 'high', subject: 'safety', confidence: 'heuristic', ruleId: 'security-static',
           title: 'Possible command injection',
           why: 'REVIEW.md Rule 5: a shell command is built with interpolation/concatenation. If any part comes from a user, file, page or tool result it can inject commands. Use execFile with an argument array, or validate/escape the input.',
         }));
       }
-      if (/\beval\s*\(/.test(t) || /\bnew\s+Function\s*\(/.test(t)) {
+      if (/\beval\s*\(/.test(code) || /\bnew\s+Function\s*\(/.test(code)) {
         out.push(finding({
           path: f.path, line: l.line, severity: 'high', subject: 'safety', confidence: 'heuristic', ruleId: 'security-static',
           title: 'Dynamic code evaluation (eval / new Function)',
           why: 'REVIEW.md Rule 5: eval/new Function executes a string as code. If that string can be influenced by untrusted input it is remote code execution. Parse data instead of evaluating it.',
         }));
       }
-      if ((/\.innerHTML\s*=/.test(t) || /\binsertAdjacentHTML\s*\(/.test(t)) && /\$\{/.test(t)) {
+      if ((/\.innerHTML\s*=/.test(code) || /\binsertAdjacentHTML\s*\(/.test(code)) && /\$\{/.test(t)) {
         out.push(finding({
           path: f.path, line: l.line, severity: 'high', subject: 'safety', confidence: 'heuristic', ruleId: 'security-static',
           title: 'Possible DOM XSS',
           why: 'REVIEW.md Rule 5: HTML is built with interpolation and assigned via innerHTML/insertAdjacentHTML. Untrusted values become markup/script. Use textContent, or sanitize before inserting.',
         }));
       }
-      if (/Access-Control-Allow-Origin.*\*/i.test(t)) {
+      if (/Access-Control-Allow-Origin['"]?\s*[:=,]\s*['"]\*/i.test(t)) {
         out.push(finding({
           path: f.path, line: l.line, severity: 'medium', subject: 'safety', confidence: 'heuristic', ruleId: 'security-static',
           title: 'CORS allows any origin',
@@ -626,8 +627,9 @@ function determinism(ctx) {
     for (let i = 0; i < added.length; i++) {
       const l = added[i];
       if (isComment(l.text)) continue;
-      if (/\breaddir(?:Sync)?\s*\(/.test(l.text)) {
-        const window = added.slice(i, i + 3).map((x) => x.text).join('\n');
+      const code = stripStrings(l.text);
+      if (/\breaddir(?:Sync)?\s*\(/.test(code)) {
+        const window = added.slice(i, i + 3).map((x) => stripStrings(x.text)).join('\n');
         if (!/\.sort\s*\(/.test(window)) {
           out.push(finding({
             path: f.path, line: l.line, severity: 'low', subject: 'bugs', confidence: 'heuristic', ruleId: 'determinism',
@@ -636,7 +638,7 @@ function determinism(ctx) {
           }));
         }
       }
-      if (/^scripts\/checks\//.test(f.path) && /\.test\./.test(f.path) && /\bMath\.random\s*\(/.test(l.text)) {
+      if (/^scripts\/checks\//.test(f.path) && /\.test\./.test(f.path) && /\bMath\.random\s*\(/.test(code)) {
         out.push(finding({
           path: f.path, line: l.line, severity: 'low', subject: 'bugs', confidence: 'heuristic', ruleId: 'determinism',
           title: 'Unseeded randomness in a check',

@@ -3,13 +3,22 @@
 // Node built-ins only (no external packages).
 import { DEFAULT_OLLAMA_URL, normalizeOllamaUrl, isExplicitOpenAICompatUrl } from './config.mjs';
 
+const DEFAULT_AUTO_CTX_CAP = 16384;
+
 function makeTimeoutSignal(timeoutMs, externalSignal) {
   const ac = new AbortController();
   let timedOut = false;
-  const timer = setTimeout(() => {
+  let timer = setTimeout(() => {
     timedOut = true;
     ac.abort(new Error(`Ollama request timed out after ${Math.round(timeoutMs / 1000)}s`));
   }, timeoutMs);
+  const bump = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timedOut = true;
+      ac.abort(new Error(`Ollama request timed out after ${Math.round(timeoutMs / 1000)}s`));
+    }, timeoutMs);
+  };
   const onAbort = () => ac.abort(externalSignal.reason || new Error('Aborted'));
   if (externalSignal) {
     if (externalSignal.aborted) onAbort();
@@ -19,7 +28,73 @@ function makeTimeoutSignal(timeoutMs, externalSignal) {
     clearTimeout(timer);
     if (externalSignal) externalSignal.removeEventListener('abort', onAbort);
   };
-  return { signal: ac.signal, isTimedOut: () => timedOut, cleanup };
+  return { signal: ac.signal, isTimedOut: () => timedOut, bump, cleanup };
+}
+
+async function fetchOllamaChat(url, { body, timeoutMs = 300000, signal, fetchImpl = fetch } = {}) {
+  const { signal: combined, bump, cleanup } = makeTimeoutSignal(timeoutMs, signal);
+  try {
+    const res = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: combined,
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      let json = null;
+      try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON body */ }
+      const detail = json?.error || text.slice(0, 400) || `HTTP ${res.status}`;
+      const err = new Error(`HTTP ${res.status} from ${url}: ${detail}`);
+      err.status = res.status;
+      err.body = text;
+      err.json = json;
+      throw err;
+    }
+    // Streaming NDJSON (real Ollama with stream: true) avoids silent headersTimeout and bumps inactivity timer per chunk.
+    if (body?.stream && res.body && typeof res.body.getReader === 'function') {
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      let content = '';
+      let thinking = '';
+      const toolCalls = [];
+      let lastChunk = null;
+      const consume = (line) => {
+        const trimmed = line.trim();
+        if (!trimmed) return;
+        let obj;
+        try { obj = JSON.parse(trimmed); } catch { return; }
+        lastChunk = obj;
+        if (obj?.error) throw new Error(`Ollama stream error: ${obj.error}`);
+        const msg = obj?.message || {};
+        if (typeof msg.content === 'string') content += msg.content;
+        if (typeof msg.thinking === 'string') thinking += msg.thinking;
+        if (Array.isArray(msg.tool_calls) && msg.tool_calls.length) toolCalls.push(...msg.tool_calls);
+      };
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        bump();
+        buf += dec.decode(value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf('\n')) !== -1) {
+          consume(buf.slice(0, nl));
+          buf = buf.slice(nl + 1);
+        }
+      }
+      buf += dec.decode();
+      if (buf.trim()) consume(buf);
+      return {
+        ...(lastChunk || {}),
+        message: { role: 'assistant', content, thinking, ...(toolCalls.length ? { tool_calls: toolCalls } : {}) },
+      };
+    }
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+  } finally {
+    cleanup();
+  }
 }
 
 async function fetchJson(url, { method = 'GET', body, headers = {}, timeoutMs = 10000, signal, fetchImpl = fetch } = {}) {
@@ -259,12 +334,12 @@ export function rescueTextToolCalls(text, allowedNames = []) {
 }
 
 export function computeNumCtx({ modelInfo, configNumCtx = 0, promptChars = 0 } = {}) {
-  const maxModel = Number(modelInfo?.contextLength) || 32768;
+  const maxModel = Number(modelInfo?.contextLength) || DEFAULT_AUTO_CTX_CAP;
   if (Number(configNumCtx) > 0) {
     return Math.min(maxModel, Math.max(2048, Math.round(Number(configNumCtx))));
   }
-  const estTokens = Math.ceil((promptChars || 0) / 3.4) + 3072;
-  const target = Math.max(8192, Math.min(32768, Math.ceil(estTokens / 2048) * 2048));
+  const estTokens = Math.ceil((promptChars || 0) / 3.0) + 3072;
+  const target = Math.max(8192, Math.min(DEFAULT_AUTO_CTX_CAP, Math.ceil(estTokens / 2048) * 2048));
   return Math.min(maxModel, target);
 }
 
@@ -344,7 +419,7 @@ export async function chat({
     const payload = {
       model,
       messages,
-      stream: false,
+      stream: true,
       options: {
         temperature,
         num_ctx: ctx,
@@ -374,7 +449,7 @@ export async function chat({
   for (let attempt = 0; attempt < 3; attempt++) {
     const payload = buildPayload({ includeThink, includeTools, includeFormat });
     try {
-      res = await fetchJson(`${clean}/api/chat`, { method: 'POST', body: payload, timeoutMs, signal, fetchImpl });
+      res = await fetchOllamaChat(`${clean}/api/chat`, { body: payload, timeoutMs, signal, fetchImpl });
       break;
     } catch (err) {
       const msg = String(err?.message || '').toLowerCase();

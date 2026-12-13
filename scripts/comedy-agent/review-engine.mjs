@@ -799,11 +799,12 @@ export async function review(dir, { config, cwd = process.cwd(), env = process.e
       run.rawBaseUrl = r.rawBaseUrl;
       meta.models = { reviewer: r.model, verifier: v.model };
       meta.warnings.push(...uniq([...r.warnings, ...v.warnings]));
-      run.room = Math.min(60000, promptBudget(ctxLimit(r.modelInfo, conf)));
-      run.verifyRoom = Math.min(60000, promptBudget(ctxLimit(v.modelInfo, conf)));
+      run.room = Math.min(28000, promptBudget(ctxLimit(r.modelInfo, conf)));
+      run.verifyRoom = Math.min(28000, promptBudget(ctxLimit(v.modelInfo, conf)));
       const toolsWanted = String(env.COMEDY_AGENT_REVIEW_TOOLS ?? '').trim();
-      const patchChars = files.reduce((a, f) => a + readText(path.join(dir, f.patch)).length, 0);
-      run.useTools = toolsWanted === '0' ? false : supportsTools(r.modelInfo) && (toolsWanted === '1' || mode === 'deep' || files.length >= 4 || patchChars > run.room * 0.6);
+      // Hybrid mode uses pre-extracted hunk context + callers + grammar-enforced JSON (fast on local GPUs);
+      // deep mode (or explicit COMEDY_AGENT_REVIEW_TOOLS=1) enables interactive read-only tool calls.
+      run.useTools = toolsWanted === '0' ? false : supportsTools(r.modelInfo) && (toolsWanted === '1' || mode === 'deep');
       run.maxToolTurns = mode === 'deep' ? 6 : 4;
       run.toolbox = createToolbox({ repoDir: cwd, beforeDir: path.join(dir, 'before'), allowWrite: false, env, signal });
       say('model', `reviewer ${r.model}, verifier ${v.model}${run.useTools ? ' (reviewers may read more of the code)' : ''}`);
