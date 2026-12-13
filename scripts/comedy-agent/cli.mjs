@@ -1,0 +1,725 @@
+#!/usr/bin/env node
+// ComedyAgent terminal CLI: app, models, use, mode, review, status, runner-guide, app-guide.
+// Node built-ins only (no packages). The Model Switcher app (./app.mjs) and the review engine
+// (./review-engine.mjs) are loaded lazily so `--help` and the config commands work on their own.
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { DEFAULT_PORT, VALID_REVIEW_MODES, defaultConfigPath, loadConfig, saveConfig } from './config.mjs';
+import { checkHealth, listModels, matchInstalledModel, pickModel } from './ollama.mjs';
+import { detectRepo, githubAppGuide, listRunners, runnerGuide } from './setup-runner.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(HERE, '..', '..');
+const CLI = 'node scripts/comedy-agent/cli.mjs';
+const ROLES = ['default', 'reviewer', 'verifier', 'fixer'];
+const BOOLEAN_FLAGS = new Set(['help', 'json', 'local', 'post', 'no-open', 'token']);
+const ROLE_ENV = {
+  default: ['COMEDY_AGENT_MODEL', 'LLM_MODEL'],
+  reviewer: ['COMEDY_AGENT_REVIEWER_MODEL'],
+  verifier: ['COMEDY_AGENT_VERIFIER_MODEL'],
+  fixer: ['COMEDY_AGENT_FIXER_MODEL'],
+};
+
+// ANSI colors only when a person is looking at a real terminal, so piped output stays clean.
+const COLOR = !process.env.NO_COLOR && process.env.TERM !== 'dumb' && Boolean(process.stdout.isTTY);
+function style(code) {
+  return (text) => (COLOR ? `\x1b[${code}m${text}\x1b[0m` : String(text));
+}
+const bold = style('1');
+const dim = style('2');
+const red = style('31');
+const green = style('32');
+const yellow = style('33');
+const cyan = style('36');
+
+const out = (line = '') => process.stdout.write(`${line}\n`);
+const ewrite = (line = '') => process.stderr.write(`${line}\n`);
+
+const COMMANDS = [
+  {
+    name: 'app',
+    summary: 'Start the ComedyAgent Model Switcher app in your browser.',
+    usage: 'app [--port <n>] [--no-open] [--config <path>]',
+    options: [
+      ['--port <n>', `Port for the app UI (default ${DEFAULT_PORT}).`],
+      ['--no-open', 'Do not open a browser window.'],
+      ['--config <path>', 'Use a different config file for this run.'],
+    ],
+    examples: [`${CLI} app`, `${CLI} app --port 17500 --no-open`],
+  },
+  {
+    name: 'models',
+    summary: 'List installed Ollama models and the roles that use them.',
+    usage: 'models [--json]',
+    options: [
+      ['--json', 'Print machine-readable JSON instead of a table.'],
+    ],
+    examples: [`${CLI} models`, `${CLI} models --json`],
+  },
+  {
+    name: 'use',
+    summary: 'Switch the Ollama model used by a role.',
+    usage: 'use <model> [--role default|reviewer|verifier|fixer]',
+    options: [
+      ['--role <role>', `Role to update (default: default). One of: ${ROLES.join(', ')}.`],
+    ],
+    examples: [
+      `${CLI} use qwen2.5-coder:7b --role reviewer`,
+      `${CLI} use gemma4:e4b`,
+    ],
+  },
+  {
+    name: 'mode',
+    summary: 'Set how reviews run: hybrid, deep, or automated.',
+    usage: 'mode <hybrid|deep|automated>',
+    options: [],
+    examples: [`${CLI} mode deep`, `${CLI} mode hybrid`],
+  },
+  {
+    name: 'review',
+    summary: 'Review a pull request, or your local changes, and print Markdown.',
+    usage: 'review [--pr <number>] [--local] [--post] [--model <name>] [--mode <hybrid|deep|automated>]',
+    options: [
+      ['--pr <number>', 'Review this pull request.'],
+      ['--local', 'Review the current branch and uncommitted changes against main (default when --pr is omitted).'],
+      ['--post', 'Publish the review to the pull request. Without it the review is a dry run.'],
+      ['--model <name>', 'Use this installed Ollama model for the review.'],
+      ['--mode <mode>', 'Review mode for this run only: hybrid, deep, or automated.'],
+    ],
+    examples: [
+      `${CLI} review --local`,
+      `${CLI} review --pr 42`,
+      `${CLI} review --pr 42 --post --mode deep`,
+    ],
+  },
+  {
+    name: 'status',
+    summary: 'Check Ollama, the saved config, models, the repo, and runners.',
+    usage: 'status',
+    options: [],
+    examples: [`${CLI} status`],
+  },
+  {
+    name: 'runner-guide',
+    summary: 'Print the self-hosted GitHub Actions runner setup guide.',
+    usage: 'runner-guide [--os windows|macos|linux] [--token]',
+    options: [
+      ['--os <os>', 'Guide for another OS (default: this machine).'],
+      ['--token', 'Mint a fresh registration token with the GitHub CLI (needs `gh` and a detected repo).'],
+    ],
+    examples: [
+      `${CLI} runner-guide`,
+      `${CLI} runner-guide --os windows --token`,
+    ],
+  },
+  {
+    name: 'app-guide',
+    summary: 'Print the optional ComedyAgent[bot] GitHub App guide.',
+    usage: 'app-guide',
+    options: [],
+    examples: [`${CLI} app-guide`],
+  },
+];
+
+function findCommand(name) {
+  return COMMANDS.find((c) => c.name === name) || null;
+}
+
+function printHelp(name = '') {
+  const command = name ? findCommand(name) : null;
+  if (!command) {
+    out(`${bold('ComedyAgent')} - local Ollama PR reviewer, auto-fixer, and Model Switcher app.`);
+    out();
+    out(`${bold('Usage')}  ${CLI} <command> [options]`);
+    out();
+    out(bold('Commands'));
+    const width = Math.max(...COMMANDS.map((c) => c.name.length));
+    for (const c of COMMANDS) out(`  ${green(c.name.padEnd(width))}  ${c.summary}`);
+    out();
+    out(bold('Options'));
+    out(`  ${cyan('-h, --help'.padEnd(12))}  Show this help, or the help for one command.`);
+    out();
+    out(bold('Examples'));
+    for (const example of [
+      `${CLI} models`,
+      `${CLI} use qwen2.5-coder:7b --role reviewer`,
+      `${CLI} review --local`,
+      `${CLI} review --pr 42 --post`,
+    ]) out(`  ${dim(example)}`);
+    out();
+    out(`${dim('Config file:')} ${defaultConfigPath()}`);
+    out(`${dim('More help:')} ${CLI} <command> --help`);
+    return;
+  }
+
+  out(`${bold(`ComedyAgent ${command.name}`)} - ${command.summary}`);
+  out();
+  out(`${bold('Usage')}  ${CLI} ${command.usage}`);
+  if (command.options.length) {
+    out();
+    out(bold('Options'));
+    const width = Math.max(...command.options.map(([flag]) => flag.length));
+    for (const [flag, text] of command.options) out(`  ${cyan(flag.padEnd(width))}  ${text}`);
+  }
+  if (command.examples.length) {
+    out();
+    out(bold('Examples'));
+    for (const example of command.examples) out(`  ${dim(example)}`);
+  }
+}
+
+function parseArgs(argv) {
+  const flags = new Map();
+  const positionals = [];
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--') {
+      positionals.push(...argv.slice(i + 1));
+      break;
+    }
+    if (!arg.startsWith('--')) {
+      positionals.push(arg);
+      continue;
+    }
+    const eq = arg.indexOf('=');
+    const key = (eq === -1 ? arg.slice(2) : arg.slice(2, eq)).toLowerCase();
+    if (eq !== -1) {
+      flags.set(key, arg.slice(eq + 1));
+      continue;
+    }
+    const next = argv[i + 1];
+    if (!BOOLEAN_FLAGS.has(key) && next !== undefined && !next.startsWith('-')) {
+      flags.set(key, next);
+      i++;
+    } else {
+      flags.set(key, true);
+    }
+  }
+  return { flags, positionals };
+}
+
+const on = (flags, name) => flags.has(name) && flags.get(name) !== 'false';
+
+function valueOf(flags, name) {
+  const value = flags.get(name);
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function usageError(commandName, message) {
+  ewrite(`${red('Error:')} ${message}`);
+  const command = findCommand(commandName);
+  if (command) ewrite(`${dim('Usage:')} ${CLI} ${command.usage}`);
+  return 1;
+}
+
+function shorten(text, max = 300) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  return clean.length > max ? `${clean.slice(0, max - 1)}...` : clean;
+}
+
+function formatGb(bytes) {
+  const gb = Number(bytes) / (1024 ** 3);
+  if (!Number.isFinite(gb) || gb <= 0) return '0';
+  if (gb < 0.01) return '<0.01';
+  return gb.toFixed(gb >= 10 ? 1 : 2);
+}
+
+function memoryStatus(model) {
+  if (!model.loaded) return 'not loaded';
+  if (model.sizeVram > 0) return `GPU ${formatGb(model.sizeVram)} GB`;
+  return 'in memory';
+}
+
+// Which model each role really uses right now: the saved pick, or the auto-picked fallback.
+function activeRolesByModel(config, models) {
+  const roles = new Map();
+  for (const role of ROLES) {
+    const picked = pickModel({ config, role, models });
+    if (!picked.model) continue;
+    const list = roles.get(picked.model) || [];
+    list.push(role);
+    roles.set(picked.model, list);
+  }
+  return roles;
+}
+
+function missingRoleModels(config, models) {
+  return ROLES
+    .map((role) => ({ role, wanted: String(config.models?.[role] || '').trim() }))
+    .filter(({ wanted }) => wanted && !matchInstalledModel(wanted, models));
+}
+
+function modelSummary(model) {
+  const bits = [
+    model.parameterSize,
+    model.quantization,
+    model.size ? `${formatGb(model.size)} GB` : '',
+    model.capabilities.join('/'),
+  ].filter(Boolean);
+  return bits.length ? ` (${bits.join(', ')})` : '';
+}
+
+function ollamaDown(config, err) {
+  ewrite(`${red('Error:')} Ollama is not reachable at ${config.ollamaUrl}.`);
+  ewrite(`  ${shorten(err?.message || err)}`);
+  ewrite('  Start it with: ollama serve');
+  ewrite('  Or point ComedyAgent elsewhere: COMEDY_AGENT_OLLAMA_URL=http://host:11434');
+  return 1;
+}
+
+async function loadSibling(file, label) {
+  const full = path.join(HERE, file);
+  if (!fs.existsSync(full)) {
+    throw new Error(`${label} is missing (${path.relative(REPO_ROOT, full)}). Use a full checkout of the repository.`);
+  }
+  return import(pathToFileURL(full).href);
+}
+
+function gitOut(args) {
+  try {
+    return execFileSync('git', args, {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 15000,
+    }).trim();
+  } catch {
+    return '';
+  }
+}
+
+function detectMainBranch() {
+  const ref = gitOut(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
+  const name = ref.replace(/^origin\//, '').trim();
+  return name || 'main';
+}
+
+function progressText(event) {
+  if (typeof event === 'string') return event.trim();
+  if (!event || typeof event !== 'object') return '';
+  const text = String(event.message || event.msg || event.text || event.detail || '').trim();
+  const stage = String(event.stage || event.step || event.phase || '').trim();
+  if (text && stage) return `${stage}: ${text}`;
+  return text || stage;
+}
+
+function renderMarkdown(result) {
+  if (result == null) return '';
+  if (typeof result === 'string') return result;
+  if (typeof result !== 'object') return '';
+  for (const key of ['summaryBody', 'markdown', 'summary', 'body', 'comment', 'review']) {
+    if (typeof result[key] === 'string' && result[key].trim()) return result[key];
+  }
+  if (result.post && typeof result.post.summaryBody === 'string' && result.post.summaryBody.trim()) return result.post.summaryBody;
+  if (result.report && typeof result.report.markdown === 'string') return result.report.markdown;
+  return '';
+}
+
+function printModelTable(models, rolesByModel) {
+  const header = ['MODEL', 'ROLES', 'PARAMS', 'QUANT', 'DISK GB', 'MEMORY', 'CAPABILITIES'];
+  const rows = models.map((model) => {
+    const roles = rolesByModel.get(model.name) || [];
+    return {
+      used: roles.length > 0,
+      cells: [
+        model.name,
+        roles.length ? roles.join(', ') : '-',
+        model.parameterSize || '-',
+        model.quantization || '-',
+        model.size ? formatGb(model.size) : '-',
+        memoryStatus(model),
+        model.capabilities.length ? model.capabilities.join(', ') : '-',
+      ],
+    };
+  });
+  const widths = header.map((title, i) => Math.max(title.length, ...rows.map((row) => row.cells[i].length)));
+  const render = (cells, strongFirst = false) => cells
+    .map((cell, i) => {
+      const padded = i === cells.length - 1 ? cell : cell.padEnd(widths[i]);
+      return strongFirst && i === 0 ? bold(padded) : padded;
+    })
+    .join('  ');
+  out(bold(render(header)));
+  for (const row of rows) out(render(row.cells, row.used));
+}
+
+async function commandApp(flags) {
+  const config = loadConfig();
+  let port = config.port;
+  if (flags.has('port')) {
+    const raw = valueOf(flags, 'port');
+    port = Number(raw);
+    if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+      return usageError('app', `--port needs a number between 1024 and 65535 (got "${raw || 'nothing'}").`);
+    }
+  }
+  const configPath = valueOf(flags, 'config') ? path.resolve(valueOf(flags, 'config')) : defaultConfigPath();
+  const { startApp } = await loadSibling('app.mjs', 'The ComedyAgent app');
+  // startApp prints its own URL/config banner; the CLI only adds the arguments.
+  await startApp({
+    port,
+    openBrowser: !on(flags, 'no-open'),
+    configPath,
+    repoDir: REPO_ROOT,
+  });
+  return 0;
+}
+
+async function commandModels(flags) {
+  const config = loadConfig();
+  let models;
+  try {
+    models = await listModels(config.ollamaUrl);
+  } catch (err) {
+    return ollamaDown(config, err);
+  }
+
+  if (on(flags, 'json')) {
+    const rolesByModel = activeRolesByModel(config, models);
+    const payload = {
+      configPath: defaultConfigPath(),
+      ollamaUrl: config.ollamaUrl,
+      reviewMode: config.reviewMode,
+      roles: { ...config.models },
+      models: models.map((model) => ({ ...model, roles: rolesByModel.get(model.name) || [] })),
+    };
+    out(JSON.stringify(payload, null, 2));
+    return 0;
+  }
+
+  out(`${bold('Ollama models')} ${dim(`at ${config.ollamaUrl}`)}`);
+  out(`  ${dim('Review mode:')} ${config.reviewMode}   ${dim('Installed:')} ${models.length}`);
+
+  if (!models.length) {
+    out();
+    out(yellow('No models are installed on Ollama yet.'));
+    out(`  Pull one with: ${cyan('ollama pull gemma4:e4b')}`);
+    out(`  Then pick it:  ${CLI} use gemma4:e4b --role reviewer`);
+    return 0;
+  }
+
+  out();
+  printModelTable(models, activeRolesByModel(config, models));
+
+  const missing = missingRoleModels(config, models);
+  if (missing.length) {
+    out();
+    out(yellow('Roles pointing at models Ollama does not list:'));
+    for (const { role, wanted } of missing) {
+      out(`  ${role} is set to "${wanted}". Install it with: ollama pull ${wanted}`);
+    }
+  }
+
+  out();
+  out(`${dim('Roles are saved in')} ${defaultConfigPath()}`);
+  out(`${dim('Switch one with')} ${CLI} use <model> --role <${ROLES.join('|')}>`);
+  return 0;
+}
+
+async function commandUse(flags, positionals) {
+  const wanted = String(positionals[1] || '').trim();
+  if (!wanted) return usageError('use', 'Which model? Pass a model name, e.g. "use gemma4:e4b --role reviewer".');
+  const role = (valueOf(flags, 'role') || 'default').toLowerCase();
+  if (!ROLES.includes(role)) {
+    return usageError('use', `Unknown role "${role}". Use one of: ${ROLES.join(', ')}.`);
+  }
+
+  const config = loadConfig();
+  let models;
+  try {
+    models = await listModels(config.ollamaUrl);
+  } catch (err) {
+    return ollamaDown(config, err);
+  }
+
+  const match = matchInstalledModel(wanted, models);
+  if (!match) {
+    ewrite(`${red('Error:')} "${wanted}" is not installed on Ollama at ${config.ollamaUrl}.`);
+    if (models.length) {
+      ewrite(`  ${bold('Installed models')}`);
+      for (const model of models) ewrite(`    ${model.name}${modelSummary(model)}`);
+      ewrite(`  Pull "${wanted}" with: ollama pull ${wanted}`);
+    } else {
+      ewrite('  No models are installed yet. Pull one with: ollama pull gemma4:e4b');
+    }
+    return 1;
+  }
+
+  const previous = String(config.models[role] || '').trim();
+  const saved = saveConfig({ models: { [role]: match.name } });
+  out(`${green('Updated')} ${role} model -> ${bold(match.name)}${modelSummary(match)}${previous && previous !== match.name ? dim(` (was ${previous})`) : ''}`);
+  out(`  ${dim('Saved to')} ${saved.path}`);
+  out(`  ${dim('Roles:')} ${ROLES.map((r) => `${r} ${saved.config.models[r] || 'auto'}`).join('  ·  ')}`);
+
+  const overriding = ROLE_ENV[role].filter((name) => String(process.env[name] || '').trim());
+  if (overriding.length) {
+    out(yellow(`  Note: ${overriding[0]} is set in this shell and overrides the saved value until you unset it.`));
+  }
+  return 0;
+}
+
+async function commandMode(flags, positionals) {
+  const mode = String(positionals[1] || '').trim().toLowerCase();
+  if (!mode) return usageError('mode', `Which mode? Use one of: ${VALID_REVIEW_MODES.join(', ')}.`);
+  if (!VALID_REVIEW_MODES.includes(mode)) {
+    return usageError('mode', `Unknown review mode "${mode}". Use one of: ${VALID_REVIEW_MODES.join(', ')}.`);
+  }
+
+  const config = loadConfig();
+  if (config.reviewMode === mode) {
+    out(`Review mode is already ${bold(mode)}.`);
+    out(`  ${dim('Config:')} ${defaultConfigPath()}`);
+    return 0;
+  }
+
+  const saved = saveConfig({ reviewMode: mode });
+  out(`${green('Review mode')} -> ${bold(mode)} ${dim(`(was ${config.reviewMode})`)}`);
+  out(`  ${dim('Saved to')} ${saved.path}`);
+  if (String(process.env.COMEDY_AGENT_REVIEW_MODE || '').trim()) {
+    out(yellow('  Note: COMEDY_AGENT_REVIEW_MODE is set in this shell and overrides the saved mode until you unset it.'));
+  }
+  return 0;
+}
+
+async function commandReview(flags) {
+  const config = loadConfig();
+  const hasPr = flags.has('pr');
+  const wantsLocal = on(flags, 'local');
+  if (hasPr && wantsLocal) return usageError('review', 'Use either --pr <number> or --local, not both.');
+  const localOnly = !hasPr;
+
+  let pr;
+  if (hasPr) {
+    const raw = valueOf(flags, 'pr');
+    pr = Number(raw);
+    if (!Number.isInteger(pr) || pr <= 0) return usageError('review', `--pr needs a pull request number (got "${raw || 'nothing'}").`);
+  }
+
+  if (flags.has('mode')) {
+    const mode = valueOf(flags, 'mode').toLowerCase();
+    if (!VALID_REVIEW_MODES.includes(mode)) {
+      return usageError('review', `Unknown review mode "${mode || 'nothing'}". Use one of: ${VALID_REVIEW_MODES.join(', ')}.`);
+    }
+    config.reviewMode = mode;
+  }
+
+  if (flags.has('model')) {
+    const model = valueOf(flags, 'model');
+    if (!model) return usageError('review', '--model needs an Ollama model name.');
+    config.models.default = model;
+    config.models.reviewer = model;
+    config.models.verifier = model;
+    config.models.fixer = model;
+  }
+
+  if (localOnly && on(flags, 'post')) {
+    return usageError('review', '--post needs --pr <number>; a local review has no pull request to publish to.');
+  }
+
+  const repo = detectRepo(REPO_ROOT);
+  if (!localOnly && !repo) {
+    return usageError('review', 'Could not detect a GitHub repository. Run inside the repo with `gh` installed or an origin remote.');
+  }
+
+  const dryRun = !on(flags, 'post');
+  const main = detectMainBranch();
+  const sha = localOnly ? gitOut(['rev-parse', 'HEAD']) : '';
+  const { runPr } = await loadSibling('review-engine.mjs', 'The review engine');
+
+  const model = config.models.reviewer || config.models.default || 'auto';
+  ewrite(`${bold(localOnly ? 'Reviewing local changes' : `Reviewing PR #${pr}`)}${repo ? dim(` in ${repo}`) : ''}`);
+  ewrite(`  ${dim(`model ${model} · mode ${config.reviewMode} · main ${main} · ${dryRun ? 'dry run (add --post to publish)' : 'will publish'}`)}`);
+  ewrite('');
+
+  const result = await runPr({
+    repo,
+    pr,
+    sha,
+    base: '',
+    main,
+    cwd: REPO_ROOT,
+    config,
+    dryRun,
+    localOnly,
+    onProgress: (event) => {
+      const line = progressText(event);
+      if (line) ewrite(`${dim('->')} ${line}`);
+    },
+  });
+
+  const markdown = renderMarkdown(result);
+  if (markdown) process.stdout.write(markdown.endsWith('\n') ? markdown : `${markdown}\n`);
+  if (dryRun && markdown) ewrite(`\n${dim('Dry run: nothing was posted. Add --post to publish this review.')}`);
+  if (result && typeof result === 'object' && result.ok === false) return 1;
+  return 0;
+}
+
+async function commandStatus() {
+  const config = loadConfig();
+  const configPath = defaultConfigPath();
+
+  out(bold('ComedyAgent status'));
+  out();
+  out(bold('Config'));
+  out(`  ${dim('File')}      ${configPath}`);
+  out(`  ${dim('Review')}    ${config.reviewMode}`);
+  out(`  ${dim('Thinking')}  ${config.thinking}   ${dim('Auto-fix')} ${config.autoFix ? 'on' : 'off'}   ${dim('Port')} ${config.port}`);
+  out(`  ${dim('Models')}    ${ROLES.map((role) => `${role} ${config.models[role] || 'auto'}`).join('  ·  ')}`);
+
+  out();
+  out(bold('Ollama'));
+  out(`  ${dim('URL')}       ${config.ollamaUrl}`);
+  const health = await checkHealth(config.ollamaUrl);
+  if (!health.ok) {
+    out(`  ${dim('Status')}    ${red('not reachable')} ${dim(`(${shorten(health.error, 200)})`)}`);
+    out(`  ${dim('Start it with: ollama serve')}`);
+  } else {
+    out(`  ${dim('Status')}    ${green('running')}${health.version ? dim(` (version ${health.version})`) : ''}`);
+    let models = [];
+    let modelError = null;
+    try {
+      models = await listModels(config.ollamaUrl);
+    } catch (err) {
+      modelError = err;
+    }
+    if (modelError) {
+      out(`  ${dim('Models')}    ${yellow('could not be listed')} ${dim(shorten(modelError.message || modelError, 200))}`);
+    } else if (!models.length) {
+      out(`  ${dim('Models')}    none installed - pull one with: ollama pull gemma4:e4b`);
+    } else {
+      out(`  ${dim('Models')}    ${models.length} installed: ${models.map((model) => model.name).join(', ')}`);
+      for (const role of ROLES) {
+        const picked = pickModel({ config, role, models });
+        const note = picked.warning ? dim(` (${picked.warning})`) : '';
+        out(`  ${dim(role.padEnd(9))}${picked.model || 'none'}${note}`);
+      }
+    }
+  }
+
+  out();
+  out(bold('GitHub'));
+  const repo = detectRepo(REPO_ROOT);
+  if (!repo) {
+    out(`  ${dim('Repository')}  ${yellow('not detected')} ${dim('(install `gh`, or add an origin remote)')}`);
+    out(`  ${dim('Runners')}     skipped ${dim('(see "runner-guide" for optional self-hosted runners)')}`);
+    return 0;
+  }
+  out(`  ${dim('Repository')}  ${repo}`);
+  const runners = listRunners(repo, REPO_ROOT);
+  if (!runners.ok) {
+    out(`  ${dim('Runners')}     ${yellow('unavailable')} ${dim(shorten(runners.error, 240))}`);
+  } else if (!runners.runners.length) {
+    out(`  ${dim('Runners')}     none ${dim('(optional: see "runner-guide")')}`);
+  } else {
+    out(`  ${dim('Runners')}     ${runners.runners.length}`);
+    for (const runner of runners.runners) {
+      const state = [runner.status, runner.busy ? 'busy' : 'idle'].filter(Boolean).join(', ');
+      out(`    ${runner.name}  ${state}  ${dim(runner.labels.join(', '))}`);
+    }
+  }
+  return 0;
+}
+
+async function commandRunnerGuide(flags) {
+  const platform = (valueOf(flags, 'os') || process.platform).toLowerCase();
+  if (!['windows', 'win32', 'macos', 'darwin', 'linux'].includes(platform)) {
+    return usageError('runner-guide', `Unknown OS "${platform}". Use windows, macos, or linux.`);
+  }
+
+  const repo = detectRepo(REPO_ROOT);
+  let token = '';
+  let note = '';
+  if (on(flags, 'token')) {
+    if (!repo) {
+      note = 'Could not detect a repository; printing the guide with a placeholder token.';
+    } else {
+      try {
+        token = execFileSync('gh', ['api', '-X', 'POST', `repos/${repo}/actions/runners/registration-token`, '--jq', '.token'], {
+          cwd: REPO_ROOT,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+          timeout: 20000,
+        }).trim();
+      } catch (err) {
+        note = `Could not mint a registration token with gh: ${shorten(err.stderr || err.message || err)}`;
+      }
+    }
+  }
+
+  const guide = runnerGuide({ repo: repo || 'OWNER/REPO', platform, token: token || '<REGISTRATION_TOKEN>' });
+  out(bold(guide.title));
+  out();
+  for (const step of guide.steps) out(step);
+  if (note) {
+    out();
+    out(yellow(`Note: ${note}`));
+  }
+  return 0;
+}
+
+async function commandAppGuide() {
+  const repo = detectRepo(REPO_ROOT);
+  const guide = githubAppGuide({ repo: repo || 'OWNER/REPO' });
+  out(bold(guide.title));
+  out();
+  out(guide.summary);
+  out();
+  for (const step of guide.steps) out(step);
+  return 0;
+}
+
+export async function main(argv = process.argv.slice(2)) {
+  const { flags, positionals } = parseArgs(argv);
+  const wantsHelp = argv.includes('-h') || on(flags, 'help');
+  const command = (positionals[0] || '').toLowerCase();
+
+  if (command === 'help') {
+    const target = (positionals[1] || '').toLowerCase();
+    if (target && !findCommand(target)) {
+      ewrite(`${red('Error:')} Unknown command "${target}".`);
+      printHelp();
+      return 1;
+    }
+    printHelp(target);
+    return 0;
+  }
+
+  if (!command) {
+    printHelp();
+    return 0;
+  }
+
+  if (!findCommand(command)) {
+    ewrite(`${red('Error:')} Unknown command "${command}".`);
+    printHelp();
+    return 1;
+  }
+
+  if (wantsHelp) {
+    printHelp(command);
+    return 0;
+  }
+
+  switch (command) {
+    case 'app': return commandApp(flags);
+    case 'models': return commandModels(flags);
+    case 'use': return commandUse(flags, positionals);
+    case 'mode': return commandMode(flags, positionals);
+    case 'review': return commandReview(flags);
+    case 'status': return commandStatus();
+    case 'runner-guide': return commandRunnerGuide(flags);
+    case 'app-guide': return commandAppGuide();
+    default: return 1;
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().then((code) => {
+    process.exitCode = code || 0;
+  }).catch((err) => {
+    ewrite(`${red('Error:')} ${err?.message || err}`);
+    process.exitCode = 1;
+  });
+}

@@ -21,7 +21,10 @@
     "installer": "node scripts/installer/windows.mjs",
     "installer:mac": "node scripts/installer/macos.mjs",
     "installer:linux": "node scripts/installer/linux.mjs",
-    "fuses": "node scripts/fuses.mjs"
+    "fuses": "node scripts/fuses.mjs",
+    "agent:app": "node scripts/comedy-agent/app.mjs",
+    "agent:review": "node scripts/comedy-agent/cli.mjs review",
+    "agent:models": "node scripts/comedy-agent/cli.mjs models"
   },
   "engines": {
     "node": ">=20"
