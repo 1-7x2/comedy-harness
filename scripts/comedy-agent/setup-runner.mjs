@@ -66,7 +66,7 @@ export function runnerGuide({ repo = 'OWNER/REPO', platform = process.platform, 
         '2. Create a clean runner directory (outside the repo), e.g. `mkdir C:\\actions-runner; cd C:\\actions-runner` and download + verify the latest actions-runner-win-x64 zip from GitHub\'s runner page.',
         '3. Configure with the `comedy-agent` label so only ComedyAgent jobs run on your PC:',
         `   .\\config.cmd --url ${url} --token ${token} --labels comedy-agent --name comedy-agent-win`,
-        '4. Run interactively to test (`.\\run.cmd`), OR configure as a Windows Service during `config.cmd` (run PowerShell as Administrator and answer Y to "run runner as service", using your user account so it reads `%USERPROFILE%\\.comedy-agent\\config.json`).',
+        '4. Run `npm run agent:service` (or run `update.bat`) to install and start the Windows Service automatically and sync `COMEDY_AGENT_CONFIG` into `.env`, OR test interactively with `.\\run.cmd`.',
         '5. Make sure Ollama is running (`http://127.0.0.1:11434`), Node.js 20+ and GitHub CLI (`gh`) are on PATH.',
       ],
     };
@@ -105,8 +105,8 @@ export function runnerGuide({ repo = 'OWNER/REPO', platform = process.platform, 
 
 export function githubAppGuide({ repo = 'OWNER/REPO' } = {}) {
   return {
-    title: 'Optional: Give the bot its own ComedyAgent[bot] GitHub identity',
-    summary: 'Out of the box, workflows work immediately with GITHUB_TOKEN (comments show as github-actions[bot] with a ComedyAgent header). To make comments, inline PR reviews, and auto-fix pushes appear natively as ComedyAgent[bot] (and automatically re-trigger Build setups on auto-fix pushes), register a free personal GitHub App:',
+    title: 'ComedyAgent[bot] GitHub App (2-click automated setup or manual steps)',
+    summary: 'Recommended: click "Create GitHub App" above (or run `npm run agent:create-app`) to register ComedyAgent[bot] via GitHub App Manifest and auto-save COMEDY_AGENT_APP_ID & COMEDY_AGENT_PRIVATE_KEY secrets. Or register manually:',
     steps: [
       '1. Open https://github.com/settings/apps/new',
       '2. GitHub App name: `ComedyAgent` (if taken globally, pick e.g. `ComedyAgent-1-7x2` — GitHub assigns `<slug>[bot]` automatically).',

@@ -4,16 +4,15 @@ name: ComedyAgent Review
 # Switch which installed Ollama model reviews PRs at any time via the ComedyAgent Model Switcher app
 # (npm run agent:app) or ~/.comedy-agent/config.json — no workflow edits required.
 #
-#   input                (ubuntu-latest) waits for "Build setups" on the same commit, prepares one patch per changed
-#                        file (skipping generated/translation files; incremental since last complete ComedyAgent review),
-#                        and loads CLAUDE.md, REVIEW.md and scripts/comedy-agent/ from main so a PR cannot loosen its
-#                        own review rules.
+#   input                (ubuntu-latest) starts immediately without waiting for Build setups / tests (windows-latest),
+#                        runs fast i18n + JS syntax checks, prepares one patch per changed file (incremental since last
+#                        complete ComedyAgent review), and loads CLAUDE.md, REVIEW.md and scripts/comedy-agent/ from main.
 #   review               (self-hosted, comedy-agent) runs the deterministic static analyzers (rules, CI, i18n/docs,
 #                        test integrity, security, syntax, determinism) + local Ollama semantic review & second-check.
 #   comedy-agent-review  (ubuntu-latest) posts confirmed inline notes via POST /pulls/{pr}/reviews and maintains one
 #                        updated summary comment marked <!-- comedy-agent-review sha=... -->.
-#   auto-fix             (self-hosted, comedy-agent) when builds failed or review confirmed problems, fixes them on the
-#                        PR branch using local Ollama + repo checks, commits with Co-authored-by trailers, and pushes
+#   auto-fix             (self-hosted, comedy-agent) when fast checks failed or review confirmed problems, fixes them on
+#                        the PR branch using local Ollama + repo checks, commits with Co-authored-by trailers, and pushes
 #                        (up to 3 bot pushes in a row; skipped on forks and with label no-auto-fix).
 
 on:
@@ -63,9 +62,9 @@ jobs:
       base: ${{ steps.meta.outputs.base }}
       branch: ${{ steps.meta.outputs.branch }}
       is_fork: ${{ steps.meta.outputs.is_fork }}
-      failed: ${{ steps.builds.outputs.failed }}
-      broken: ${{ steps.builds.outputs.broken }}
-      run_id: ${{ steps.builds.outputs.run_id }}
+      failed: ${{ steps.quick.outputs.failed }}
+      broken: ${{ steps.quick.outputs.broken }}
+      run_id: ${{ steps.quick.outputs.run_id }}
       count: ${{ steps.prepare.outputs.count }}
     steps:
       - name: Resolve pull request metadata
@@ -96,54 +95,31 @@ jobs:
             echo "is_fork=$is_fork"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Wait for the build checks
-        id: builds
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ steps.meta.outputs.sha }}
-        run: |
-          run_id=""; status=""
-          for i in $(seq 1 120); do
-            read -r run_id status < <(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=pull_request&per_page=50" \
-              --jq '[.workflow_runs[] | select(.name == "Build setups")] | sort_by(.created_at) | last | "\(.id // "") \(.status // "")"') || true
-            [ -n "$run_id" ] && [ "$status" = "completed" ] && break
-            if [ -z "$run_id" ] && [ "$i" -ge 9 ]; then
-              echo "::warning::No Build setups run was found for $SHA after 3 minutes; reviewing without it."
-              exit 0
-            fi
-            sleep 20
-          done
-          if [ "$status" != "completed" ]; then
-            echo "failed=still running after 40 minutes" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          gh api "repos/$REPO/actions/runs/$run_id/jobs?per_page=50" \
-            --jq '.jobs[] | "\(.name): \(.conclusion)"' | tee -a "$GITHUB_STEP_SUMMARY"
-          failed=$(gh api "repos/$REPO/actions/runs/$run_id/jobs?per_page=50" \
-            --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .name] | join(", ")')
-          echo "failed=$failed" >> "$GITHUB_OUTPUT"
-          broken=$(gh api "repos/$REPO/actions/runs/$run_id/jobs?per_page=50" \
-            --jq '[.jobs[] | select(.conclusion == "failure") | .name] | join(", ")')
-          { echo "broken=$broken"; echo "run_id=$run_id"; } >> "$GITHUB_OUTPUT"
-
       - name: Checkout the pull request
-        if: steps.builds.outputs.failed == ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.meta.outputs.sha }}
           fetch-depth: 0
 
       - name: Set up Node.js
-        if: steps.builds.outputs.failed == ''
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
+      - name: Fast translation check
+        id: quick
+        run: |
+          if [ -f scripts/i18n/build.mjs ] && ! node scripts/i18n/build.mjs --check; then
+            {
+              echo "failed=translation packs out of sync (run node scripts/i18n/build.mjs)"
+              echo "broken=i18n check"
+              echo "run_id=$GITHUB_RUN_ID"
+            } >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Save trusted scripts and review input
         id: prepare
-        if: steps.builds.outputs.failed == ''
+        if: steps.quick.outputs.failed == ''
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -151,6 +127,7 @@ jobs:
           SHA: ${{ steps.meta.outputs.sha }}
           MAIN: ${{ github.event.repository.default_branch }}
           BASE: ${{ steps.meta.outputs.base }}
+          COMEDY_AGENT_BOT_LOGIN: ${{ vars.COMEDY_AGENT_BOT_LOGIN || '' }}
           WORK: ${{ runner.temp }}/comedy-agent-input
         run: |
           git fetch -q origin "$BASE" "$MAIN"
@@ -164,7 +141,7 @@ jobs:
           node "$WORK/scripts/review-engine.mjs" prepare "$WORK/pr"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.builds.outputs.failed == ''
+        if: steps.quick.outputs.failed == ''
         with:
           name: comedy-agent-input
           path: ${{ runner.temp }}/comedy-agent-input

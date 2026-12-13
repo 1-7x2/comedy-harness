@@ -18,8 +18,8 @@ for %%A in (%*) do (
   if /i "%%~A"=="keep" set "KEEP=1"
 )
 if defined PULL set "KEEP=1"
-set "STEPS=4"
-if defined PULL set "STEPS=5"
+set "STEPS=5"
+if defined PULL set "STEPS=6"
 
 rem The pull can change this very file, and cmd.exe reads a batch file line by line at byte offsets while it runs it:
 rem after a pull that changed update.bat it would go on in the middle of the new file (garbage commands, the build
@@ -106,6 +106,16 @@ set /a N+=1
 echo [%N%/%STEPS%] Rebuilding the desktop app...
 call npm run package
 if errorlevel 1 goto :fail
+
+echo.
+set /a N+=1
+echo [%N%/%STEPS%] Checking ComedyAgent runner service...
+if exist "scripts\comedy-agent\install-service.mjs" (
+  call node "scripts\comedy-agent\install-service.mjs" --auto
+  if errorlevel 1 echo       Note: ComedyAgent runner service setup did not complete. Run "npm run agent:service" as Administrator if needed.
+) else (
+  echo       ComedyAgent runner service script not found; skipping.
+)
 
 echo.
 echo ==============================================

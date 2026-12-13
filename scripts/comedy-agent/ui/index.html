@@ -232,9 +232,34 @@
         <div class="settings-scroll">
           <div class="card form-card">
             <div class="card-head">
+              <h2>ComedyAgent[bot] GitHub App</h2>
+              <span class="badge" id="app-secret-badge">Checking...</span>
+            </div>
+            <p class="muted" id="app-secret-detail">Register a private GitHub App in 2 clicks so PR reviews, inline notes, commits, and issue-to-PRs post natively as ComedyAgent[bot] and re-trigger CI checks automatically.</p>
+            <div class="form-row">
+              <div class="field grow">
+                <label for="setup-app-name">GitHub App name</label>
+                <input type="text" id="setup-app-name" value="ComedyAgent" placeholder="ComedyAgent">
+              </div>
+              <button class="btn primary" id="btn-create-gh-app">Create GitHub App</button>
+            </div>
+          </div>
+
+          <div class="card form-card">
+            <div class="card-head">
               <h2>Self-Hosted Runners (<span id="setup-repo">...</span>)</h2>
             </div>
             <div id="runner-list" class="runner-list"></div>
+            <div class="runner-row" id="service-status-row">
+              <div class="status-row">
+                <span class="dot" id="service-dot"></span>
+                <strong id="service-status-title">Local runner service</strong>
+              </div>
+              <div class="btn-row">
+                <span class="muted" id="service-status-detail">Checking...</span>
+                <button class="btn sm" id="btn-install-service">Install / Start Service</button>
+              </div>
+            </div>
           </div>
 
           <div class="card form-card">
@@ -250,7 +275,7 @@
           </div>
 
           <div class="card form-card">
-            <h2 id="app-guide-title">Optional: ComedyAgent[bot] GitHub App</h2>
+            <h2 id="app-guide-title">Manual GitHub App Steps</h2>
             <p class="muted" id="app-guide-summary"></p>
             <div id="app-guide-steps" class="guide-steps"></div>
           </div>
