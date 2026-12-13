@@ -24,7 +24,9 @@
     "fuses": "node scripts/fuses.mjs",
     "agent:app": "node scripts/comedy-agent/app.mjs",
     "agent:review": "node scripts/comedy-agent/cli.mjs review",
-    "agent:models": "node scripts/comedy-agent/cli.mjs models"
+    "agent:models": "node scripts/comedy-agent/cli.mjs models",
+    "agent:create-app": "node scripts/comedy-agent/cli.mjs create-app",
+    "agent:service": "node scripts/comedy-agent/cli.mjs install-service"
   },
   "engines": {
     "node": ">=20"

@@ -2,6 +2,7 @@
 // Opens as a native-feeling dark desktop window (Edge/Chrome --app mode on Windows/macOS/Linux) with zero downloads.
 // Lets you scroll installed Ollama models, click to switch Reviewer/Verifier/Fixer models, run live dry-run or PR reviews,
 // sync repo variables, and inspect self-hosted runner readiness.
+import crypto from 'node:crypto';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,6 +19,19 @@ import {
 } from './config.mjs';
 import { checkHealth, listModels, pickModel, matchInstalledModel } from './ollama.mjs';
 import { detectRepo, listRunners, runnerGuide, githubAppGuide } from './setup-runner.mjs';
+import {
+  DEFAULT_APP_NAME,
+  buildManifest,
+  manifestTargetUrl,
+  renderManifestFormHtml,
+  renderResultHtml,
+  exchangeManifestCode,
+  configureAppSecretsAndConfig,
+  checkGitHubAppSecrets,
+  createManifestFlowStore,
+  sanitizeAppName,
+} from './create-github-app.mjs';
+import { getServiceStatus, installService } from './install-service.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI_DIR = path.join(HERE, 'ui');
@@ -129,9 +143,16 @@ export function createAppServer({
   listPrsImpl = null,
   listRunnersImpl = null,
   syncVarsImpl = null,
+  checkAppSecretsImpl = null,
+  getServiceStatusImpl = null,
+  installServiceImpl = null,
+  ghExec = undefined,
+  apiBase = 'https://api.github.com',
+  githubBase = 'https://github.com',
 } = {}) {
   let boundPort = 0;
   let activeJob = null;
+  const manifestStore = createManifestFlowStore();
 
   const getRepo = () => detectRepo(repoDir);
 
@@ -156,6 +177,79 @@ export function createAppServer({
       if (pathname.startsWith('/api/') && method !== 'GET' && method !== 'HEAD') {
         if (req.headers['x-comedy-agent'] !== '1') {
           return sendJson(res, 403, { ok: false, error: 'Missing X-Comedy-Agent header' });
+        }
+      }
+
+      // ---- 1-Click GitHub App Manifest flow routes
+      if (method === 'GET' && pathname === '/github-app/start') {
+        const repo = getRepo();
+        const appName = sanitizeAppName(url.searchParams.get('name') || DEFAULT_APP_NAME);
+        const org = String(url.searchParams.get('org') || '').trim();
+        const state = manifestStore.issue({ repo, appName, org });
+        const redirectUrl = `http://127.0.0.1:${boundPort}/github-app/callback`;
+        const manifest = buildManifest({ name: appName, repo, redirectUrl });
+        const targetUrl = manifestTargetUrl({ org, state, githubBase });
+        const nonce = crypto.randomBytes(16).toString('base64');
+        const html = renderManifestFormHtml({ manifest, targetUrl, repo, nonce });
+        res.writeHead(200, {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-store',
+          'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; form-action ${githubBase}; frame-ancestors 'none'`,
+          'x-content-type-options': 'nosniff',
+        });
+        return res.end(html);
+      }
+
+      if (method === 'GET' && pathname === '/github-app/callback') {
+        const state = url.searchParams.get('state') || '';
+        const code = url.searchParams.get('code') || '';
+        const entry = manifestStore.consume(state);
+        if (!entry) {
+          res.writeHead(400, {
+            'content-type': 'text/html; charset=utf-8',
+            'cache-control': 'no-store',
+            'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+          });
+          return res.end(renderResultHtml({
+            ok: false,
+            title: 'Invalid or expired setup session',
+            message: 'The GitHub callback state did not match an active setup request. Start the setup again from the GitHub Setup tab.',
+          }));
+        }
+        try {
+          const appData = await exchangeManifestCode({ code, apiBase, fetchImpl });
+          const result = await configureAppSecretsAndConfig({
+            appData,
+            repo: entry.repo,
+            configPath,
+            env,
+            cwd: repoDir,
+            apiBase,
+            ghExec,
+            fetchImpl,
+          });
+          res.writeHead(200, {
+            'content-type': 'text/html; charset=utf-8',
+            'cache-control': 'no-store',
+            'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+          });
+          return res.end(renderResultHtml({
+            ok: true,
+            title: `${result.appName} is registered!`,
+            message: `Repository secrets saved for ${result.repo || 'your repository'}. Click below to install ${result.botLogin}.`,
+            result,
+          }));
+        } catch (err) {
+          res.writeHead(500, {
+            'content-type': 'text/html; charset=utf-8',
+            'cache-control': 'no-store',
+            'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+          });
+          return res.end(renderResultHtml({
+            ok: false,
+            title: 'Could not finish GitHub App registration',
+            message: err?.message || String(err),
+          }));
         }
       }
 
@@ -282,10 +376,16 @@ export function createAppServer({
       if (method === 'GET' && pathname === '/api/setup') {
         const repo = getRepo() || 'OWNER/REPO';
         const runners = listRunnersImpl ? await listRunnersImpl(repo) : listRunners(repo, repoDir);
+        const appSecrets = checkAppSecretsImpl
+          ? await checkAppSecretsImpl(repo)
+          : checkGitHubAppSecrets({ repo: repo === 'OWNER/REPO' ? '' : repo, cwd: repoDir, ghExec });
+        const service = getServiceStatusImpl ? await getServiceStatusImpl() : getServiceStatus({ env });
         return sendJson(res, 200, {
           ok: true,
           repo,
           runners,
+          appSecrets,
+          service,
           guides: {
             windows: runnerGuide({ repo, platform: 'windows' }),
             macos: runnerGuide({ repo, platform: 'macos' }),
@@ -293,6 +393,25 @@ export function createAppServer({
           },
           appGuide: githubAppGuide({ repo }),
         });
+      }
+
+      if (method === 'GET' && pathname === '/api/service/status') {
+        const service = getServiceStatusImpl ? await getServiceStatusImpl() : getServiceStatus({ env });
+        return sendJson(res, 200, { ok: true, service });
+      }
+
+      if (method === 'POST' && pathname === '/api/service/install') {
+        const body = await readJsonBody(req);
+        const runnerDir = typeof body.runnerDir === 'string' ? body.runnerDir.trim() : '';
+        const resSvc = installServiceImpl
+          ? await installServiceImpl({ runnerDir, configPath: configPath ? path.resolve(configPath) : defaultConfigPath(env) })
+          : installService({
+              runnerDir,
+              configPath: configPath ? path.resolve(configPath) : defaultConfigPath(env),
+              env,
+              auto: false,
+            });
+        return sendJson(res, resSvc.ok ? 200 : 500, { ...resSvc, ok: Boolean(resSvc.ok) });
       }
 
       if (method === 'POST' && pathname === '/api/sync-github-vars') {

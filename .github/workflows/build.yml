@@ -4,15 +4,14 @@
 #   macOS    Comedy Harness-darwin-{x64,arm64}.zip (portable) and Comedy Harness-<version>-{x64,arm64}.dmg
 #   Release  SHA256SUMS covering every uploaded release file (used by lib/selfupdate.js)
 #
-# Every merge to main is a release: the tests run on all three systems, the setups are built, and the release job
-# publishes them under the next version number (scripts/release/plan.mjs: 1.0.4 -> 1.0.5; the labels release/minor and
-# release/major on the merged pull request make a bigger jump). The app's Update button offers it once every check on
-# that commit is green. Two merges close together can become one release: a waiting run makes room for a newer one.
-# Pushing a tag like v1.2.0 releases that version.
-# A pull request does the same without publishing: the tests (on Linux), every setup, and the release job checks that
-# the whole set is there. Only a list of the files travels between its jobs, because keeping every run's setups once
-# used up the Actions storage, and then every upload failed. The setups themselves are kept for releases and manual
-# runs, for 3 days.
+# Every merge to main is a release: the full test suite runs on all three systems (Windows, Linux, macOS), the setups
+# are built, and the release job publishes them under the next version number (scripts/release/plan.mjs: 1.0.4 -> 1.0.5;
+# the labels release/minor and release/major on the merged pull request make a bigger jump). The app's Update button
+# offers it once every check on that commit is green. Two merges close together can become one release: a waiting run
+# makes room for a newer one. Pushing a tag like v1.2.0 releases that version.
+# On pull requests: skips the slow full-suite tests job (main checks all three systems on merge; ComedyAgent Review runs
+# fast targeted checks immediately), builds every setup, and verifies the release set without publishing. Only a list of
+# the files travels between its jobs, because keeping every run's setups once used up the Actions storage.
 name: Build setups
 
 on:
@@ -55,26 +54,32 @@ jobs:
           [ -n "$PR" ] || PR=$(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" --jq '.[0].number // ""')
           RELEASE_LABELS=""
           if [ -n "$PR" ]; then
-            while read -r label who; do
-              [ -n "$label" ] || continue
-              level=$(gh api "repos/$REPO/collaborators/$who/permission" --jq .permission 2>/dev/null || echo none)
-              case "$level" in admin|maintain|write) RELEASE_LABELS="$RELEASE_LABELS $label" ;; *) echo "::warning::$label was added by $who, who can't merge, so it doesn't count." ;; esac
-            done < <(gh api "repos/$REPO/issues/$PR/events" --paginate --jq '.[] | select(.event == "labeled" and (.label.name | startswith("release/"))) | "\(.label.name) \(.actor.login)"' | sort -u)
-            current=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name')
-            RELEASE_LABELS=$(for l in $RELEASE_LABELS; do grep -qx "$l" <<< "$current" && echo "$l"; done; true)
+            current=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name' || true)
+            # Fast path: only fetch events and verify collaborator permissions when a release/* label is actually on the PR.
+            if grep -q '^release/' <<< "$current"; then
+              declare -A perm_cache=()
+              while read -r label who; do
+                [ -n "$label" ] && [ -n "$who" ] || continue
+                if [ -z "${perm_cache[$who]+x}" ]; then
+                  perm_cache[$who]=$(gh api "repos/$REPO/collaborators/$who/permission" --jq .permission 2>/dev/null || echo none)
+                fi
+                case "${perm_cache[$who]}" in admin|maintain|write) RELEASE_LABELS="$RELEASE_LABELS $label" ;; *) echo "::warning::$label was added by $who, who can't merge, so it doesn't count." ;; esac
+              done < <(gh api "repos/$REPO/issues/$PR/events" --paginate --jq '.[] | select(.event == "labeled" and (.label.name | startswith("release/"))) | "\(.label.name) \(.actor.login // "")"' | sort -u)
+              RELEASE_LABELS=$(for l in $RELEASE_LABELS; do grep -qx "$l" <<< "$current" && echo "$l"; done; true)
+            fi
           fi
           export RELEASE_LABELS
           node scripts/release/plan.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # Every check, on Windows for each pull request and on all three systems for a merge. Some checks fail on GitHub's
-  # machines for reasons outside the code (8.3 short paths, preinstalled tools, taken ports, a system that isn't
-  # Windows): scripts/checks/ci-known-failures.txt lists them, and scripts/ci-checks.mjs fails the run on any other
-  # failure, which also stops the release.
+  # Full test suite across Windows, Linux and macOS on merges to main, version tags, and manual runs.
+  # Pull requests skip this slow job because main checks all three systems before publishing any release (and ComedyAgent
+  # Review runs fast targeted checks immediately). scripts/checks/ci-known-failures.txt quarantines runner-only failures.
   tests:
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest", "ubuntu-24.04", "macos-15"]') }}
+        os: ["windows-latest", "ubuntu-24.04", "macos-15"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -205,10 +210,17 @@ jobs:
             dist/*.dmg
           retention-days: 3
 
-  # Runs on every pull request and merge. Only a merge to main or a version tag publishes; a pull request stops after
-  # the checks (and one from a fork gets a token that can't write anyway).
+  # Runs on every pull request and merge. On main/tags/manual runs, tests on all three systems MUST pass before
+  # publishing; on pull requests, tests are skipped and this verifies every built setup without publishing.
   release:
     needs: [plan, tests, windows, linux, macos]
+    if: >-
+      ${{ !cancelled()
+      && needs.plan.result == 'success'
+      && needs.windows.result == 'success'
+      && needs.linux.result == 'success'
+      && needs.macos.result == 'success'
+      && (github.event_name == 'pull_request' || needs.tests.result == 'success') }}
     runs-on: ubuntu-latest
     permissions: { contents: write }
     env:

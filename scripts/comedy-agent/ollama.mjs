@@ -267,6 +267,44 @@ export function stripThinking(text) {
   return String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
 }
 
+// How big a model is, from Ollama's parameter_size ("4.2B", "500M") or else its name's tag (":4b", ":e4b", "-3B-").
+// small (up to ~5.5B, and any :1.5b/:2b/:3b/:4b/:e2b/:e4b tag) gets the tighter prompts and batches; unknown is medium.
+const sizeToB = (num, unit) => {
+  const n = Number(num);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  const u = String(unit || 'b').toLowerCase();
+  return u === 'k' ? n / 1e6 : u === 'm' ? n / 1000 : u === 't' ? n * 1000 : n;
+};
+export function detectModelTier(modelInfo, modelName = '') {
+  const name = String(modelName || modelInfo?.name || '').trim().toLowerCase();
+  const ps = /(\d+(?:\.\d+)?)\s*([kmbt])\b/i.exec(String(modelInfo?.parameterSize ?? modelInfo?.parameter_size ?? ''));
+  const fromInfo = ps ? sizeToB(ps[1], ps[2]) : 0;
+  const tag = name.includes(':') ? name.slice(name.lastIndexOf(':') + 1) : '';
+  const t = /^e?(\d+(?:\.\d+)?)([mb])(?![a-z0-9])/i.exec(tag) || /(?:^|[^a-z0-9.])e?(\d+(?:\.\d+)?)([mb])(?![a-z0-9])/i.exec(name);
+  const fromName = t ? sizeToB(t[1], t[2]) : 0;
+  const paramsB = Math.round((fromInfo || fromName) * 100) / 100;
+  const isSmall = (paramsB > 0 && paramsB <= 5.5) || (fromName > 0 && fromName <= 5.5);
+  return { paramsB, tier: isSmall ? 'small' : paramsB <= 14 ? 'medium' : 'large', isSmall };
+}
+
+// The index of the bracket that closes the one at `start` (strings skipped), or -1.
+function balancedEnd(s, start, open, close) {
+  let depth = 0; let inStr = false; let esc = false;
+  for (let i = start; i < s.length; i++) {
+    const ch = s[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') inStr = true;
+    else if (ch === open) depth++;
+    else if (ch === close) { depth--; if (depth === 0) return i; }
+  }
+  return -1;
+}
+
 export function extractJson(text) {
   const cleaned = stripThinking(text);
   if (!cleaned) return null;
@@ -276,31 +314,123 @@ export function extractJson(text) {
     try { return JSON.parse(m[1].trim()); } catch { /* keep searching */ }
   }
   // Balanced brace scan for first valid JSON object
+  let obj = null;
   for (let start = cleaned.indexOf('{'); start !== -1; start = cleaned.indexOf('{', start + 1)) {
-    let depth = 0;
-    let inStr = false;
-    let esc = false;
-    for (let i = start; i < cleaned.length; i++) {
-      const ch = cleaned[i];
-      if (inStr) {
-        if (esc) esc = false;
-        else if (ch === '\\') esc = true;
-        else if (ch === '"') inStr = false;
-        continue;
+    const end = balancedEnd(cleaned, start, '{', '}');
+    if (end === -1) continue;
+    try { obj = { value: JSON.parse(cleaned.slice(start, end + 1)), start, end }; break; } catch { /* try the next one */ }
+  }
+  // A bare array a small model wrote instead of an object ("Here: [{...}, {...}]"): only when it holds that first object
+  // (the object is one of its items), or when there is no object at all. An object of its own still wins.
+  let tries = 0;
+  for (let start = cleaned.indexOf('['); start !== -1 && (!obj || start < obj.start) && tries < 200; start = cleaned.indexOf('[', start + 1)) {
+    tries++;
+    const end = balancedEnd(cleaned, start, '[', ']');
+    if (end === -1 || (obj && end < obj.end)) continue;
+    try {
+      const arr = JSON.parse(cleaned.slice(start, end + 1));
+      if (Array.isArray(arr) && arr.length) return arr;
+    } catch { /* not JSON: keep looking */ }
+  }
+  return obj ? obj.value : null;
+}
+
+// A forgiving reader for the call syntaxes small models write instead of JSON: Gemma's call:name{key:<escape>v<escape>},
+// Python-ish name(key="v", n=3) and JS-ish {key: 'v'}. Returns { value, end } or null; never evaluates anything.
+const QUOTE_TOKENS = ['<escape>', '<|"|>'];
+const skipWs = (s, i) => { while (i < s.length && /\s/.test(s[i])) i++; return i; };
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+function parseLooseValue(s, i, stops = ',}', depth = 0) {
+  if (depth > 20) return null;
+  i = skipWs(s, i);
+  if (i >= s.length) return null;
+  for (const q of QUOTE_TOKENS) {
+    if (s.startsWith(q, i)) { const end = s.indexOf(q, i + q.length); return end === -1 ? null : { value: s.slice(i + q.length, end), end: end + q.length }; }
+  }
+  for (const q of ['"""', "'''"]) {
+    if (s.startsWith(q, i)) { const end = s.indexOf(q, i + 3); return end === -1 ? null : { value: s.slice(i + 3, end).replace(/^\r?\n/, ''), end: end + 3 }; }
+  }
+  const c = s[i];
+  if (c === '"' || c === "'" || c === '`') {
+    const map = { n: '\n', t: '\t', r: '\r', b: '\b', f: '\f', 0: '\0' };
+    let j = i + 1; let out = '';
+    while (j < s.length && s[j] !== c) {
+      if (s[j] === '\\' && j + 1 < s.length) {
+        const n = s[j + 1];
+        if (n === 'u' && /^[0-9a-fA-F]{4}$/.test(s.slice(j + 2, j + 6))) { out += String.fromCharCode(parseInt(s.slice(j + 2, j + 6), 16)); j += 6; continue; }
+        out += Object.hasOwn(map, n) ? map[n] : n; j += 2; continue;
       }
-      if (ch === '"') inStr = true;
-      else if (ch === '{') depth++;
-      else if (ch === '}') {
-        depth--;
-        if (depth === 0) {
-          const slice = cleaned.slice(start, i + 1);
-          try { return JSON.parse(slice); } catch { break; }
-        }
+      out += s[j]; j++;
+    }
+    return j >= s.length ? null : { value: out, end: j + 1 };
+  }
+  if (c === '{' || c === '[') {
+    const isObj = c === '{'; const close = isObj ? '}' : ']';
+    const value = isObj ? {} : [];
+    let j = skipWs(s, i + 1);
+    if (s[j] === close) return { value, end: j + 1 };
+    for (;;) {
+      j = skipWs(s, j);
+      if (isObj) {
+        let key;
+        if (s[j] === '"' || s[j] === "'" || QUOTE_TOKENS.some((q) => s.startsWith(q, j))) { const k = parseLooseValue(s, j, ':', depth + 1); if (!k) return null; key = String(k.value); j = k.end; }
+        else { const m = /^[A-Za-z_$][\w$.-]*/.exec(s.slice(j, j + 200)); if (!m) return null; key = m[0]; j += m[0].length; }
+        j = skipWs(s, j);
+        if (s[j] !== ':' && s[j] !== '=') return null;
+        const v = parseLooseValue(s, j + 1, `,${close}`, depth + 1);
+        if (!v) return null;
+        if (!UNSAFE_KEYS.has(key)) value[key] = v.value;
+        j = v.end;
+      } else {
+        const v = parseLooseValue(s, j, `,${close}`, depth + 1);
+        if (!v) return null;
+        value.push(v.value); j = v.end;
       }
+      j = skipWs(s, j);
+      if (s[j] === ',') { j = skipWs(s, j + 1); if (s[j] === close) return { value, end: j + 1 }; continue; }
+      if (s[j] === close) return { value, end: j + 1 };
+      return null;
     }
   }
-  return null;
+  const num = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?(?![\w.])/.exec(s.slice(i, i + 40));
+  if (num) return { value: Number(num[0]), end: i + num[0].length };
+  for (const [w, v] of [['true', true], ['false', false], ['null', null], ['True', true], ['False', false], ['None', null]]) {
+    if (s.startsWith(w, i) && !/[\w$]/.test(s[i + w.length] || '')) return { value: v, end: i + w.length };
+  }
+  // A bare word (a path without quotes): up to the next stop character or the end of the line.
+  let j = i;
+  while (j < s.length && !stops.includes(s[j]) && s[j] !== '\n') j++;
+  const word = s.slice(i, j).trim();
+  return word ? { value: word, end: j } : null;
 }
+// name(key="v", n=3) or name({"key": "v"}) from just after the "(": { value, end } or null.
+function parseCallArgs(s, i) {
+  let j = skipWs(s, i);
+  if (s[j] === ')') return { value: {}, end: j + 1 };
+  if (s[j] === '{') {
+    const v = parseLooseValue(s, j, ',)');
+    if (!v || !v.value || typeof v.value !== 'object' || Array.isArray(v.value)) return null;
+    const k = skipWs(s, v.end);
+    return s[k] === ')' ? { value: v.value, end: k + 1 } : null;
+  }
+  const value = {};
+  for (;;) {
+    j = skipWs(s, j);
+    const m = /^[A-Za-z_$][\w$]*/.exec(s.slice(j, j + 200));
+    if (!m) return null;
+    j = skipWs(s, j + m[0].length);
+    if (s[j] !== '=' && s[j] !== ':') return null;
+    const v = parseLooseValue(s, j + 1, ',)');
+    if (!v) return null;
+    if (!UNSAFE_KEYS.has(m[0])) value[m[0]] = v.value;
+    j = skipWs(s, v.end);
+    if (s[j] === ',') { j++; continue; }
+    if (s[j] === ')') return { value, end: j + 1 };
+    return null;
+  }
+}
+const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+const isPlainObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 
 export function rescueTextToolCalls(text, allowedNames = []) {
   const cleaned = stripThinking(text);
@@ -312,9 +442,9 @@ export function rescueTextToolCalls(text, allowedNames = []) {
     const list = Array.isArray(obj) ? obj : Array.isArray(obj.tool_calls) ? obj.tool_calls : [obj];
     for (const item of list) {
       const fn = item?.function && typeof item.function === 'object' ? item.function : item;
-      const name = String(fn?.name || fn?.tool || '').trim();
+      const name = String(fn?.name || fn?.tool || fn?.tool_name || fn?.function_name || (typeof fn?.function === 'string' ? fn.function : '') || '').trim();
       if (!name || (allow.size && !allow.has(name))) continue;
-      let args = fn?.arguments ?? fn?.args ?? fn?.parameters ?? {};
+      let args = fn?.arguments ?? fn?.args ?? fn?.parameters ?? fn?.input ?? fn?.tool_input ?? fn?.params ?? {};
       if (typeof args === 'string') {
         try { args = JSON.parse(args); } catch { args = {}; }
       }
@@ -330,7 +460,32 @@ export function rescueTextToolCalls(text, allowedNames = []) {
     const parsed = extractJson(cleaned);
     if (parsed) accept(parsed);
   }
-  return found;
+  // Text that is a JSON answer (a review's findings, say) is never read as a call: only plain text gets the looser forms.
+  if (found.length || /^(?:```[\w-]*\s*)?[{[]/.test(cleaned)) return found;
+  const calls = [];
+  const seen = new Set();
+  const push = (at, name, args) => {
+    const key = `${name}:${JSON.stringify(args)}`;
+    if (seen.has(key)) return;
+    seen.add(key); calls.push({ at, name, arguments: args });
+  };
+  // Gemma's call:edit_file{path:<escape>lib/a.js<escape>, ...} (also inside <start_function_call> or a tool_code block).
+  for (const m of cleaned.matchAll(/\bcall:\s*([A-Za-z_][\w.-]*)\s*(?=\{)/g)) {
+    const name = m[1].replace(/^(?:default_api|functions|tools)\./, '');
+    if (allow.size && !allow.has(name)) continue;
+    const v = parseLooseValue(cleaned, m.index + m[0].length, ',}');
+    if (v && isPlainObject(v.value)) push(m.index, name, v.value);
+  }
+  // edit_file({"path": "..."}) or read_file(path="...") at the start of a line, also as print(default_api.read_file(...)).
+  if (allow.size) {
+    const names = [...allow].map(escapeRe).join('|');
+    const re = new RegExp(`^[ \\t>*-]*(?:print\\s*\\(\\s*)?(?:(?:default_api|functions|tools)\\.)?(${names})\\s*\\(`, 'gm');
+    for (const m of cleaned.matchAll(re)) {
+      const a = parseCallArgs(cleaned, m.index + m[0].length);
+      if (a && Object.keys(a.value).length) push(m.index, m[1], a.value);
+    }
+  }
+  return calls.sort((x, y) => x.at - y.at).map(({ name, arguments: args }) => ({ name, arguments: args }));
 }
 
 export function computeNumCtx({ modelInfo, configNumCtx = 0, promptChars = 0 } = {}) {

@@ -287,6 +287,35 @@
     const s = state.setup;
     if (!s) return;
     $('setup-repo').textContent = s.repo;
+
+    // GitHub App [bot] status
+    const badge = $('app-secret-badge');
+    const appDetail = $('app-secret-detail');
+    if (s.appSecrets?.configured) {
+      badge.className = 'badge loaded';
+      badge.textContent = s.appSecrets.botLogin ? `Active (${s.appSecrets.botLogin})` : 'Configured';
+      appDetail.textContent = 'COMEDY_AGENT_APP_ID and COMEDY_AGENT_PRIVATE_KEY are saved on this repository. Workflows mint installation tokens automatically.';
+    } else if (s.appSecrets && !s.appSecrets.ok && s.appSecrets.error) {
+      badge.className = 'badge';
+      badge.textContent = 'Unavailable';
+      appDetail.textContent = s.appSecrets.error;
+    } else {
+      badge.className = 'badge';
+      badge.textContent = 'Using GITHUB_TOKEN';
+      appDetail.textContent = 'Click "Create GitHub App" to register ComedyAgent[bot] in 2 browser clicks. Secrets are saved to this repo automatically (private key never touches disk).';
+    }
+
+    // Local runner service status
+    const svc = s.service || {};
+    const svcDot = $('service-dot');
+    svcDot.className = `dot ${svc.running ? 'ok' : (svc.runnerFound ? 'bad' : '')}`;
+    $('service-status-title').textContent = svc.serviceName ? `Service: ${svc.serviceName}` : 'Local runner service';
+    $('service-status-detail').textContent = svc.runnerFound
+      ? `${svc.status || 'Not installed'} • ${svc.runnerDir}`
+      : 'No local actions-runner folder detected';
+    $('btn-install-service').disabled = !svc.runnerFound;
+    $('btn-install-service').textContent = svc.installed && svc.running ? 'Sync & Verify Service' : 'Install / Start Service';
+
     const list = $('runner-list');
     list.textContent = '';
 
@@ -557,6 +586,25 @@
   };
 
   $('btn-refresh-setup').onclick = () => refreshSetup();
+  $('btn-create-gh-app').onclick = () => {
+    const name = ($('setup-app-name').value || 'ComedyAgent').trim();
+    const target = `/github-app/start?name=${encodeURIComponent(name)}`;
+    window.open(target, '_blank', 'noopener');
+    toast('Opened GitHub App registration in your browser. Click Refresh once done.');
+  };
+  $('btn-install-service').onclick = async () => {
+    const btn = $('btn-install-service');
+    btn.disabled = true;
+    btn.textContent = 'Working...';
+    try {
+      const res = await api('/api/service/install', { method: 'POST', body: {} });
+      toast(res.message || 'Runner service updated');
+      await refreshSetup();
+    } catch (err) {
+      toast(err.message, true);
+      await refreshSetup();
+    }
+  };
   document.querySelectorAll('#os-guide-tabs .seg').forEach((btn) => {
     btn.onclick = () => {
       state.osGuide = btn.dataset.os;

@@ -14,7 +14,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '..', '..');
 const CLI = 'node scripts/comedy-agent/cli.mjs';
 const ROLES = ['default', 'reviewer', 'verifier', 'fixer'];
-const BOOLEAN_FLAGS = new Set(['help', 'json', 'local', 'post', 'no-open', 'token']);
+const BOOLEAN_FLAGS = new Set(['help', 'json', 'local', 'post', 'no-open', 'token', 'status', 'auto', 'dry-run']);
 const ROLE_ENV = {
   default: ['COMEDY_AGENT_MODEL', 'LLM_MODEL'],
   reviewer: ['COMEDY_AGENT_REVIEWER_MODEL'],
@@ -120,6 +120,30 @@ const COMMANDS = [
     usage: 'app-guide',
     options: [],
     examples: [`${CLI} app-guide`],
+  },
+  {
+    name: 'create-app',
+    summary: '1-click GitHub App registration to activate ComedyAgent[bot] identity.',
+    usage: 'create-app [--name <name>] [--org <org>] [--no-open] [--status]',
+    options: [
+      ['--name <name>', 'GitHub App name (default: ComedyAgent).'],
+      ['--org <org>', 'Register under a GitHub organization instead of your personal account.'],
+      ['--no-open', 'Print the local registration URL instead of opening the browser.'],
+      ['--status', 'Check whether COMEDY_AGENT_APP_ID and COMEDY_AGENT_PRIVATE_KEY are set.'],
+    ],
+    examples: [`${CLI} create-app`, `${CLI} create-app --status`],
+  },
+  {
+    name: 'install-service',
+    summary: 'Install or start the self-hosted runner background service (Windows/macOS/Linux).',
+    usage: 'install-service [--auto] [--status] [--dry-run] [--runner-dir <path>]',
+    options: [
+      ['--auto', 'Silent/non-fatal mode used by update.bat when no runner is present.'],
+      ['--status', 'Show local runner service status as JSON.'],
+      ['--dry-run', 'Show what would be installed without modifying services.'],
+      ['--runner-dir <path>', 'Custom actions-runner directory (defaults to C:\\actions-runner or ~/actions-runner).'],
+    ],
+    examples: [`${CLI} install-service`, `${CLI} install-service --status`],
   },
 ];
 
@@ -619,6 +643,23 @@ async function commandStatus() {
       out(`    ${runner.name}  ${state}  ${dim(runner.labels.join(', '))}`);
     }
   }
+  try {
+    const { checkGitHubAppSecrets } = await loadSibling('create-github-app.mjs', 'GitHub App setup');
+    const appStatus = checkGitHubAppSecrets({ repo, cwd: REPO_ROOT });
+    if (appStatus.configured) {
+      out(`  ${dim('GitHub App')}  ${green('configured')}${appStatus.botLogin ? ` (${appStatus.botLogin})` : ''}`);
+    } else if (appStatus.ok) {
+      out(`  ${dim('GitHub App')}  not set ${dim('(run `create-app` to enable ComedyAgent[bot])')}`);
+    }
+  } catch { /* ignore */ }
+  try {
+    const { getServiceStatus } = await loadSibling('install-service.mjs', 'Runner service installer');
+    const svc = getServiceStatus();
+    if (svc.runnerFound) {
+      const color = svc.running ? green : yellow;
+      out(`  ${dim('Service')}     ${color(svc.status)} ${dim(`(${svc.runnerDir})`)}`);
+    }
+  } catch { /* ignore */ }
   return 0;
 }
 
@@ -670,6 +711,50 @@ async function commandAppGuide() {
   return 0;
 }
 
+async function commandCreateApp(flags) {
+  const repo = detectRepo(REPO_ROOT);
+  const { checkGitHubAppSecrets, runCreateAppServer, DEFAULT_APP_NAME } = await loadSibling('create-github-app.mjs', 'GitHub App setup');
+  if (on(flags, 'status')) {
+    const st = checkGitHubAppSecrets({ repo, cwd: REPO_ROOT });
+    out(JSON.stringify({ repo, ...st }, null, 2));
+    return st.ok ? 0 : 1;
+  }
+  const appName = valueOf(flags, 'name') || DEFAULT_APP_NAME;
+  const org = valueOf(flags, 'org');
+  out(`${bold('Registering GitHub App')} ${appName} ${dim(repo ? `for ${repo}` : '')}`);
+  const result = await runCreateAppServer({
+    repo,
+    appName,
+    org,
+    openBrowser: !on(flags, 'no-open'),
+    cwd: REPO_ROOT,
+    onReady: ({ startUrl }) => {
+      out(`  ${dim('Browser URL:')} ${startUrl}`);
+      out(`  ${dim('Click "Create GitHub App" in your browser to finish automatically.')}`);
+    },
+  });
+  out();
+  out(`${green('Registered')} ${bold(result.appName)} (${result.botLogin}, App ID ${result.appId})`);
+  out(`  ${dim('Secrets:')}  ${result.secretsSaved ? 'COMEDY_AGENT_APP_ID & COMEDY_AGENT_PRIVATE_KEY saved' : 'not saved (see warnings)'}`);
+  for (const w of result.warnings || []) out(yellow(`  Warning: ${w}`));
+  out(`  ${bold('Step 2 (Install):')} ${cyan(result.installUrl)}`);
+  return 0;
+}
+
+async function commandInstallService(flags) {
+  const { getServiceStatus, installService } = await loadSibling('install-service.mjs', 'Runner service installer');
+  const runnerDir = valueOf(flags, 'runner-dir');
+  if (on(flags, 'status')) {
+    out(JSON.stringify(getServiceStatus({ runnerDir }), null, 2));
+    return 0;
+  }
+  const auto = on(flags, 'auto');
+  const dryRun = on(flags, 'dry-run');
+  const res = installService({ runnerDir, auto, dryRun });
+  out(res.ok ? green(res.message) : red(res.message));
+  return res.ok || auto ? 0 : 1;
+}
+
 export async function main(argv = process.argv.slice(2)) {
   const { flags, positionals } = parseArgs(argv);
   const wantsHelp = argv.includes('-h') || on(flags, 'help');
@@ -711,6 +796,8 @@ export async function main(argv = process.argv.slice(2)) {
     case 'status': return commandStatus();
     case 'runner-guide': return commandRunnerGuide(flags);
     case 'app-guide': return commandAppGuide();
+    case 'create-app': return commandCreateApp(flags);
+    case 'install-service': return commandInstallService(flags);
     default: return 1;
   }
 }

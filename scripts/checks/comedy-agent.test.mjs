@@ -24,6 +24,7 @@ import {
   listModels,
   showModel,
   pickModel,
+  detectModelTier,
   extractJson,
   rescueTextToolCalls,
   chat,
@@ -52,6 +53,7 @@ import {
   lastReviewed,
   earlierNotes,
   isBotAuthor,
+  filterNoiseFindings,
   prepare,
   analyze,
   review,
@@ -68,11 +70,33 @@ import {
   checkCollaboratorPermission,
   checkTestTampering,
   parseEvent,
+  repairToolArgs,
+  scoutRelevantFiles,
+  addReaction,
+  EDIT_NUDGE,
   runAutoFix,
   runRespond,
 } from '../comedy-agent/fix-agent.mjs';
 import { createAppServer } from '../comedy-agent/app.mjs';
 import { runnerGuide, githubAppGuide } from '../comedy-agent/setup-runner.mjs';
+import {
+  buildManifest,
+  manifestTargetUrl,
+  renderManifestFormHtml,
+  exchangeManifestCode,
+  configureAppSecretsAndConfig,
+  checkGitHubAppSecrets,
+  createManifestFlowStore,
+  runCreateAppServer,
+} from '../comedy-agent/create-github-app.mjs';
+import {
+  findRunnerDir,
+  readRunnerMetadata,
+  windowsServiceName,
+  syncRunnerEnv,
+  buildWindowsServiceInstallScript,
+  installService,
+} from '../comedy-agent/install-service.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -699,6 +723,9 @@ test('comedy-agent app: loopback-only CSRF/Origin/Host guards, model switching, 
     fetchImpl: fakeFetch,
     listPrsImpl: async () => ({ ok: true, prs: [{ number: 64, title: 'Watcher fix', state: 'MERGED' }], error: '' }),
     listRunnersImpl: async () => ({ ok: true, runners: [], error: '' }),
+    checkAppSecretsImpl: async () => ({ ok: true, configured: false, hasAppId: false, hasPrivateKey: false, botLogin: '', error: '' }),
+    getServiceStatusImpl: async () => ({ platform: 'win32', runnerFound: true, runnerDir: 'C:\\actions-runner', installed: true, running: true, status: 'Running', serviceName: 'actions.runner.test' }),
+    installServiceImpl: async () => ({ ok: true, installed: true, running: true, message: 'Service started' }),
     runPrImpl: async ({ onProgress }) => {
       onProgress?.({ phase: 'analyze', message: 'Checked 1 file' });
       return { ok: true, summaryBody: '### ComedyAgent Review\n\nNothing to report.' };
@@ -778,6 +805,27 @@ test('comedy-agent app: loopback-only CSRF/Origin/Host guards, model switching, 
     const sseText = await (await fetch(`${base}/api/review/stream`)).text();
     assert.match(sseText, /Checked 1 file/);
     assert.match(sseText, /### ComedyAgent Review/);
+
+    // Setup endpoint reports appSecrets & service status; service install requires CSRF header
+    const setupJson = await (await fetch(`${base}/api/setup`)).json();
+    assert.equal(setupJson.ok, true);
+    assert.equal(setupJson.appSecrets.configured, false);
+    assert.equal(setupJson.service.running, true);
+    assert.equal((await fetch(`${base}/api/service/install`, { method: 'POST' })).status, 403);
+    const svcInstall = await (await fetch(`${base}/api/service/install`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-comedy-agent': '1' },
+      body: '{}',
+    })).json();
+    assert.equal(svcInstall.ok, true);
+    assert.equal(svcInstall.message, 'Service started');
+
+    // 1-click GitHub App start page & invalid callback state handling
+    const appStart = await fetch(`${base}/github-app/start?name=ComedyAgent`);
+    assert.equal(appStart.status, 200);
+    assert.match(await appStart.text(), /name="manifest"/);
+    const badCb = await fetch(`${base}/github-app/callback?code=x&state=invalid`);
+    assert.equal(badCb.status, 400);
   } finally {
     await new Promise((r) => server.close(r));
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -812,10 +860,169 @@ test('comedy-agent workflows, cross-OS launchers, runner guides, and CLI help', 
   }
   assert.match(githubAppGuide({ repo: '1-7x2/comedy-harness' }).steps.join('\n'), /COMEDY_AGENT_APP_ID/);
 
-  // CLI help exits cleanly
+  // CLI help exits cleanly (including create-app and install-service)
   const help = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'comedy-agent', 'cli.mjs'), '--help'], { encoding: 'utf8' });
   assert.equal(help.status, 0, help.stderr);
   assert.match(help.stdout, /ComedyAgent/);
+  assert.match(help.stdout, /create-app/);
+  assert.match(help.stdout, /install-service/);
+});
+
+test('comedy-agent create-github-app: manifest, CSRF state, conversion, secret upload, and app routes', async () => {
+  const tmp = mkTmp('ca-ghapp-');
+  try {
+    const manifest = buildManifest({
+      name: 'ComedyAgent',
+      repo: '1-7x2/comedy-harness',
+      redirectUrl: 'http://127.0.0.1:17420/github-app/callback',
+    });
+    assert.equal(manifest.name, 'ComedyAgent');
+    assert.equal(manifest.public, false);
+    assert.equal(manifest.hook_attributes.active, false);
+    assert.equal(manifest.default_permissions.contents, 'write');
+    assert.equal(manifest.default_permissions.pull_requests, 'write');
+    assert.equal(manifest.default_permissions.issues, 'write');
+    assert.equal(manifest.default_permissions.checks, 'write');
+
+    assert.equal(manifestTargetUrl({ state: 'abc' }), 'https://github.com/settings/apps/new?state=abc');
+    assert.equal(manifestTargetUrl({ org: 'my-org', state: 'xyz' }), 'https://github.com/organizations/my-org/settings/apps/new?state=xyz');
+    const formHtml = renderManifestFormHtml({ manifest, targetUrl: 'https://github.com/settings/apps/new?state=abc', repo: '1-7x2/comedy-harness', nonce: 'n123' });
+    assert.match(formHtml, /name="manifest"/);
+    assert.match(formHtml, /nonce="n123"/);
+
+    // CSRF store single-use consumption
+    const store = createManifestFlowStore();
+    const st = store.issue({ repo: '1-7x2/comedy-harness', appName: 'ComedyAgent' });
+    assert.equal(store.consume('wrong-state'), null);
+    assert.equal(store.consume(st).repo, '1-7x2/comedy-harness');
+    assert.equal(store.consume(st), null, 'state is single-use');
+
+    const ghCalls = [];
+    const mockGh = (args, opts = {}) => {
+      ghCalls.push({ args, input: opts.input });
+      if (args[0] === 'secret' && args[1] === 'list') {
+        return JSON.stringify([{ name: 'COMEDY_AGENT_APP_ID' }, { name: 'COMEDY_AGENT_PRIVATE_KEY' }]);
+      }
+      if (args[0] === 'variable' && args[1] === 'get') return 'comedyagent[bot]\n';
+      return '';
+    };
+    const fakeFetch = makeFakeOllamaFetch(({ method, path: p }) => {
+      if (method === 'POST' && p === '/app-manifests/code123/conversions') {
+        return { json: { id: 987654, slug: 'comedyagent', name: 'ComedyAgent', pem: '-----BEGIN RSA PRIVATE KEY-----\nFAKE\n-----END RSA PRIVATE KEY-----\n', html_url: 'https://github.com/apps/comedyagent' } };
+      }
+      if (p === '/users/comedyagent%5Bbot%5D') {
+        return { json: { id: 222333, login: 'comedyagent[bot]' } };
+      }
+      return { status: 404, json: { message: 'not found' } };
+    });
+
+    const appData = await exchangeManifestCode({ code: 'code123', fetchImpl: fakeFetch });
+    const cfgPath = path.join(tmp, 'config.json');
+    const configured = await configureAppSecretsAndConfig({
+      appData,
+      repo: '1-7x2/comedy-harness',
+      configPath: cfgPath,
+      ghExec: mockGh,
+      fetchImpl: fakeFetch,
+    });
+    assert.equal(configured.secretsSaved, true);
+    assert.equal(configured.botLogin, 'comedyagent[bot]');
+    assert.equal(configured.botEmail, '222333+comedyagent[bot]@users.noreply.github.com');
+    assert.equal(configured.installUrl, 'https://github.com/apps/comedyagent/installations/new');
+    assert.ok(ghCalls.some((c) => c.args.includes('COMEDY_AGENT_APP_ID') && c.args.includes('987654')));
+    assert.ok(ghCalls.some((c) => c.args.includes('COMEDY_AGENT_PRIVATE_KEY') && /BEGIN RSA PRIVATE KEY/.test(c.input)));
+    assert.ok(ghCalls.some((c) => c.args.includes('COMEDY_AGENT_BOT_LOGIN') && c.args.includes('comedyagent[bot]')));
+    const savedCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+    assert.equal(savedCfg.botName, 'comedyagent[bot]');
+    assert.equal(savedCfg.botEmail, '222333+comedyagent[bot]@users.noreply.github.com');
+
+    const status = checkGitHubAppSecrets({ repo: '1-7x2/comedy-harness', ghExec: mockGh });
+    assert.equal(status.configured, true);
+    assert.equal(status.botLogin, 'comedyagent[bot]');
+
+    // End-to-end 1-click loopback server roundtrip
+    let readyUrl = '';
+    const flowPromise = runCreateAppServer({
+      repo: '1-7x2/comedy-harness',
+      appName: 'ComedyAgent',
+      openBrowser: false,
+      configPath: path.join(tmp, 'config2.json'),
+      fetchImpl: fakeFetch,
+      ghExec: mockGh,
+      onReady: ({ startUrl }) => { readyUrl = startUrl; },
+    });
+    while (!readyUrl) await new Promise((r) => setTimeout(r, 15));
+    const startHtml = await (await fetch(readyUrl)).text();
+    const stateMatch = /state=([0-9a-f]+)/.exec(startHtml);
+    assert.ok(stateMatch, 'start page embeds CSRF state');
+    const cbUrl = new URL(`/callback?code=code123&state=${stateMatch[1]}`, readyUrl).toString();
+    const cbResp = await fetch(cbUrl);
+    assert.equal(cbResp.status, 200);
+    const cbHtml = await cbResp.text();
+    assert.match(cbHtml, /Step 2: Install ComedyAgent/);
+    const flowResult = await flowPromise;
+    assert.equal(flowResult.botLogin, 'comedyagent[bot]');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('comedy-agent install-service & update.bat: cross-OS dry-run, .env sync, and Windows update wiring', () => {
+  const tmp = mkTmp('ca-svc-');
+  try {
+    const runnerDir = path.join(tmp, 'actions-runner');
+    fs.mkdirSync(path.join(runnerDir, 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(runnerDir, '.runner'), '\uFEFF' + JSON.stringify({
+      agentId: 21,
+      agentName: 'comedy-agent-win',
+      gitHubUrl: 'https://github.com/1-7x2/comedy-harness',
+    }));
+    fs.writeFileSync(path.join(runnerDir, 'bin', 'RunnerService.exe'), '');
+    fs.writeFileSync(path.join(runnerDir, 'svc.sh'), '#!/bin/sh\n');
+
+    assert.equal(findRunnerDir({ runnerDir }), runnerDir);
+    const meta = readRunnerMetadata(runnerDir);
+    assert.equal(meta.agentName, 'comedy-agent-win');
+    assert.equal(meta.repo, '1-7x2/comedy-harness');
+    assert.equal(windowsServiceName(meta), 'actions.runner.1-7x2-comedy-harness.comedy-agent-win');
+
+    const cfgPath = path.join(tmp, 'cfg', 'config.json');
+    const sync1 = syncRunnerEnv({ runnerDir, configPath: cfgPath });
+    assert.equal(sync1.updated, true);
+    assert.match(fs.readFileSync(path.join(runnerDir, '.env'), 'utf8'), new RegExp(`COMEDY_AGENT_CONFIG=${path.resolve(cfgPath).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+    assert.equal(syncRunnerEnv({ runnerDir, configPath: cfgPath }).updated, false, 'idempotent second sync');
+
+    const ps = buildWindowsServiceInstallScript({ serviceName: windowsServiceName(meta), displayName: 'GitHub Actions Runner', runnerDir });
+    assert.match(ps, /New-Service/);
+    assert.match(ps, /RunnerService\.exe/);
+    assert.match(ps, /delayed-auto/);
+
+    const noopExec = () => '{"exists":false,"name":"","status":"","startType":""}';
+    const winDry = installService({ runnerDir, configPath: cfgPath, platform: 'win32', dryRun: true, exec: noopExec });
+    assert.equal(winDry.ok, true);
+    assert.equal(winDry.dryRun, true);
+    assert.match(winDry.message, /actions\.runner\.1-7x2-comedy-harness\.comedy-agent-win/);
+
+    const macDry = installService({ runnerDir, configPath: cfgPath, platform: 'darwin', dryRun: true, exec: () => '' });
+    assert.equal(macDry.ok, true);
+    assert.match(macDry.message, /svc\.sh install/);
+
+    const linDry = installService({ runnerDir, configPath: cfgPath, platform: 'linux', dryRun: true, exec: () => '' });
+    assert.equal(linDry.ok, true);
+    assert.match(linDry.message, /svc\.sh install/);
+
+    // Non-existent runner dir skips cleanly in --auto mode
+    const missing = installService({ runnerDir: path.join(tmp, 'missing'), auto: true });
+    assert.equal(missing.ok, true);
+    assert.equal(missing.skipped, true);
+
+    // update.bat calls install-service.mjs --auto cleanly and preserves CRLF
+    const bat = fs.readFileSync(path.join(ROOT, 'update.bat'), 'utf8');
+    assert.match(bat, /node "scripts\\comedy-agent\\install-service\.mjs" --auto/);
+    assert.ok(!/(?<!\r)\n/.test(bat), 'update.bat keeps CRLF line endings');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test('comedy-agent repo integration: triage guard, issue form, CONTRIBUTING.md, and REVIEW.md', () => {
@@ -832,4 +1039,141 @@ test('comedy-agent repo integration: triage guard, issue form, CONTRIBUTING.md, 
   const reviewDoc = fs.readFileSync(path.join(ROOT, 'REVIEW.md'), 'utf8');
   assert.match(reviewDoc, /ComedyAgent Review/);
   assert.match(reviewDoc, /\.github\/workflows\/comedy-agent-review\.yml/);
+});
+
+test('comedy-agent 4B small-model tuning: tier detection, array/tool rescue, noise filter, forgiving edit_file, and scouting', async () => {
+  const tmp = mkTmp('ca-4b-');
+  try {
+    // 1. Model tier detection (including gemma4:e4b small override)
+    assert.equal(detectModelTier({ parameterSize: '4.2B' }, 'qwen3.5:4b').tier, 'small');
+    assert.equal(detectModelTier({ parameterSize: '7.5B' }, 'gemma4:e4b').tier, 'small');
+    assert.equal(detectModelTier({}, 'qwen2.5:3b').tier, 'small');
+    assert.equal(detectModelTier({ parameterSize: '7.6B' }, 'qwen2.5-coder:7b').tier, 'medium');
+    assert.equal(detectModelTier({ parameterSize: '26B' }, 'gemma4:26b').tier, 'large');
+    assert.equal(detectModelTier({}, 'custom-model').tier, 'medium');
+
+    // 2. Bare array extraction & expanded tool call rescue
+    assert.deepEqual(extractJson('Here:\n[{"id":1,"verdict":"confirmed"}]'), [{ id: 1, verdict: 'confirmed' }]);
+    assert.deepEqual(
+      rescueTextToolCalls('call:edit_file{path:<escape>lib/a.js<escape>,old_string:<escape>foo<escape>,new_string:<escape>bar<escape>}', ['edit_file']),
+      [{ name: 'edit_file', arguments: { path: 'lib/a.js', old_string: 'foo', new_string: 'bar' } }],
+    );
+    assert.deepEqual(
+      rescueTextToolCalls('read_file(path="lib/a.js", start_line=1)', ['read_file']),
+      [{ name: 'read_file', arguments: { path: 'lib/a.js', start_line: 1 } }],
+    );
+    assert.deepEqual(
+      rescueTextToolCalls('{"tool_name":"grep","args":{"pattern":"foo"}}', ['grep']),
+      [{ name: 'grep', arguments: { pattern: 'foo' } }],
+    );
+    assert.deepEqual(rescueTextToolCalls('{"files_read":["a.js"],"findings":[]}', ['read_file']), []);
+
+    // 3. Noise filter drops non-PR files, past-EOF lines, bogus skip claims, and style nits while keeping real bugs
+    putFile(tmp, 'lib/real.js', 'export function x() {\n  return 1;\n}\n');
+    putFile(tmp, 'scripts/checks/real.test.mjs', 'import test from "node:test";\ntest("real", () => {});\n');
+    const kept = filterNoiseFindings([
+      { path: 'lib/nonexistent.js', line: 1, title: 'Hallucinated file', why: 'bad', severity: 'high' },
+      { path: 'lib/real.js', line: 99, title: 'Past EOF', why: 'out of range', severity: 'high' },
+      { path: 'scripts/checks/real.test.mjs', line: 2, title: 'Test was skipped', why: 'uses test.skip', severity: 'high' },
+      { path: 'lib/real.js', line: 2, title: 'Consider renaming variable', why: 'nit: naming style readability', severity: 'low' },
+      { path: 'lib/real.js', line: 2, title: 'Returns wrong status code', why: 'breaks caller contract on 404', severity: 'high' },
+    ], { files: ['lib/real.js', 'scripts/checks/real.test.mjs'], cwd: tmp, deterministic: [] });
+    assert.equal(kept.length, 1);
+    assert.equal(kept[0].title, 'Returns wrong status code');
+
+    // 4. repairToolArgs & scoutRelevantFiles
+    assert.deepEqual(repairToolArgs('edit_file', { file_path: 'lib/real.js', old: 'a', new: 'b', start: '2', end: '3' }), {
+      path: 'lib/real.js', old_string: 'a', new_string: 'b', start_line: 2, end_line: 3,
+    });
+    putFile(tmp, '.env', 'SECRET=123\n');
+    const scouted = scoutRelevantFiles(tmp, 'Fix bug in lib/real.js and never read .env or CLAUDE.md');
+    assert.match(scouted, /lib\/real\.js/);
+    assert.match(scouted, /scripts\/checks\/real\.test\.mjs/);
+    assert.doesNotMatch(scouted, /SECRET=123/);
+    assert.ok(EDIT_NUDGE.includes('edit_file'));
+
+    // 5. Reaction helper never throws even when gh errors
+    const reactionCalls = [];
+    const rOk = addReaction({ repo: 'o/r', issueNumber: 5, content: 'eyes', ghExec: (args, opts) => { reactionCalls.push({ args, input: opts?.input }); return '{}'; } });
+    assert.equal(rOk.ok, true);
+    assert.equal(reactionCalls.length, 1);
+    assert.match(reactionCalls[0].args[1], /issues\/5\/reactions$/);
+    const rErr = addReaction({ repo: 'o/r', issueNumber: 5, content: 'rocket', ghExec: () => { throw new Error('network'); } });
+    assert.equal(rErr.ok, false);
+
+    // 6. Forgiving edit_file (whitespace mismatch + line-range fallback) via runAutoFix
+    const origin = path.join(tmp, 'origin.git');
+    const repo = path.join(tmp, 'repo');
+    fs.mkdirSync(origin);
+    fs.mkdirSync(repo);
+    initGitRepo(repo, { bareOrigin: origin });
+    putFile(repo, 'lib/greet.js', 'export function greet(name) {\r\n    return "hi " + name;\r\n}\r\n');
+    gitRun(repo, ['add', '-A']);
+    gitRun(repo, ['commit', '-q', '-m', 'main']);
+    gitRun(repo, ['push', '-q', '-u', 'origin', 'main']);
+    gitRun(repo, ['checkout', '-q', '-b', 'fix-greet']);
+    putFile(repo, 'lib/greet.js', 'export function greet(name) {\r\n    return "bye " + name;\r\n}\r\n');
+    gitRun(repo, ['add', '-A']);
+    gitRun(repo, ['commit', '-q', '-m', 'broken greet']);
+    gitRun(repo, ['push', '-q', '-u', 'origin', 'fix-greet']);
+    const headSha = gitRun(repo, ['rev-parse', 'HEAD']);
+
+    const fixDir = path.join(tmp, 'fix-in');
+    fs.mkdirSync(fixDir);
+    fs.writeFileSync(path.join(fixDir, 'about.md'), '# Fix greet\n');
+    fs.writeFileSync(path.join(fixDir, 'findings.jsonl'), JSON.stringify({ path: 'lib/greet.js', line: 2, title: 'wrong greeting', body: 'return "hello " + name', severity: 'high' }) + '\n');
+
+    let turn = 0;
+    const fake4bFetch = makeFakeOllamaFetch(({ path: p }) => {
+      if (p === '/api/version') return { json: { version: '0.40.22' } };
+      if (p === '/api/tags') return { json: { models: [{ name: 'qwen3.5:4b', size: 3.3e9, details: { parameter_size: '4.2B', context_length: 32768 }, capabilities: ['completion', 'tools'] }] } };
+      if (p === '/api/ps') return { json: { models: [] } };
+      if (p === '/api/show') return { json: { model_info: { 'qwen3.context_length': 32768 }, capabilities: ['completion', 'tools'] } };
+      if (p === '/api/chat') {
+        turn++;
+        // Turn 1: small model plans without calling a tool -> triggers EDIT_NUDGE
+        if (turn === 1) return { json: { model: 'qwen3.5:4b', message: { content: 'I will edit lib/greet.js to return hello.' } } };
+        // Turn 2: small model uses aliased args & wrong indentation (2 spaces instead of 4)
+        if (turn === 2) {
+          return {
+            json: {
+              model: 'qwen3.5:4b',
+              message: {
+                content: '',
+                tool_calls: [{ id: 'c1', function: { name: 'edit_file', arguments: { file_path: 'lib/greet.js', old: '  return "bye " + name;', new: '  return "hello " + name;' } } }],
+              },
+            },
+          };
+        }
+        return { json: { model: 'qwen3.5:4b', message: { content: 'Fixed greeting in lib/greet.js.' } } };
+      }
+      return { status: 404, json: {} };
+    });
+
+    const fakeGh = (args) => {
+      const url = args[1] || '';
+      if (url.includes('/git/ref/heads/fix-greet')) return gitRun(origin, ['rev-parse', 'refs/heads/fix-greet']);
+      return '{}';
+    };
+
+    const res = await runAutoFix({
+      repoDir: repo,
+      workDir: fixDir,
+      repo: 'o/r',
+      pr: 15,
+      sha: headSha,
+      branch: 'fix-greet',
+      main: 'main',
+      config: { models: { default: 'qwen3.5:4b' } },
+      fetchImpl: fake4bFetch,
+      ghExec: fakeGh,
+    });
+    assert.equal(res.ok, true, res.reason);
+    assert.equal(res.pushed, true);
+    assert.equal(turn, 3, 'nudge prompted edit on turn 2 and finished on turn 3');
+    const updated = fs.readFileSync(path.join(repo, 'lib', 'greet.js'), 'utf8');
+    assert.equal(updated, 'export function greet(name) {\r\n    return "hello " + name;\r\n}\r\n', 'CRLF preserved after fuzzy indentation edit');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

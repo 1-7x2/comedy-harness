@@ -19,7 +19,7 @@ Security problems go through the private form instead: see [SECURITY.md](SECURIT
 1. Make a branch with a short kebab-case name that says what it's about (`sidebar-scroll-fix`, not `patch-1`).
 2. Keep the change to what the issue asks for. No unrelated reformatting or renaming.
 3. Run the checks below before you push.
-4. Open the pull request and fill in the template. **Build setups** runs every check (on Windows) and builds the setups for Windows, macOS and Linux, and **ComedyAgent Review** reviews the change once that passes: deterministic automated rule/safety checks plus local Ollama review and a second check of everything found. Its summary comment says what was confirmed and what was left out, and why. Both need to be green. On a branch of this repository, **auto-fix** then fixes what they found (see below).
+4. Open the pull request and fill in the template. **Build setups** builds the setups for Windows, macOS and Linux (and runs the full test suite across all three systems on merges to `main`), while **ComedyAgent Review** starts immediately with fast deterministic checks plus local Ollama review and a second check of everything found. Its summary comment says what was confirmed and what was left out, and why. Both need to be green. On a branch of this repository, **auto-fix** then fixes what they found (see below).
 
 ### Checks
 
@@ -49,13 +49,15 @@ The repository runs **ComedyAgent** in GitHub Actions (`.github/workflows/comedy
 
 ComedyAgent follows [CLAUDE.md](CLAUDE.md), and the review also follows [REVIEW.md](REVIEW.md), both as they are on `main`, so a pull request can't loosen its own review. A good ComedyAgent task names the files or area to work in, what must not change, and how to tell it's done.
 
+**Claude Code** (`.github/workflows/claude.yml`) also remains available for maintainers via `@claude` mentions and the `claude/implement` label (only **Claude Code Review** was replaced by **ComedyAgent Review**).
+
 ## Releases
 
 Every merge to `main` makes a release with all setups attached, under the next version number (1.0.4, then 1.0.5). Put the label `release/minor` or `release/major` on the pull request for a bigger jump. The release waits for the tests on Windows, macOS and Linux, and on a pull request the same job checks that everything a release needs gets built.
 
 The GitHub Actions in `.github/workflows/` are pinned to exact commits. Dependabot opens one pull request a month with newer ones. An issue labelled `needs info` is closed after 14 quiet days, and a maintainer's `spam` label closes and locks an issue or pull request.
 
-The checks were written on Windows, so Windows runs them on every pull request and a failure there stops the merge and the release. Linux and macOS run them after a merge and list what fails there in the run summary.
+The full test suite runs across Windows, Linux and macOS on merges to `main`, tags, and manual runs (blocking any release if a new failure appears). Pull requests run fast translation/syntax checks and **ComedyAgent Review** immediately without waiting on the full Windows test matrix.
 
 ## License
 

@@ -1,6 +1,6 @@
 // Checks for the GitHub workflows' own scripts: which version a run releases (scripts/release/plan.mjs), whether a
-// release is complete (files.mjs), and the parts of Claude Code Review that don't depend on Claude
-// (scripts/review/review.mjs): what has to be read, that every step really happened, and what is written on GitHub.
+// release is complete (files.mjs), and the deterministic core of ComedyAgent Review
+// (scripts/comedy-agent/review-engine.mjs): what has to be read, that every step really happened, and what is written on GitHub.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,9 +8,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { planRelease, nextVersion, bumpFrom, readTags } from '../release/plan.mjs';
+import { planRelease, nextVersion, bumpFrom, parseLabels, readTags, renderPlanSummary } from '../release/plan.mjs';
 import { releaseFiles, checkFiles, sumsText, releaseNotes } from '../release/files.mjs';
-import { splitDiff, filesToReview, isGenerated, noteLines, noteLine, readReviewer, mergeFindings, readVerdicts, renderSummary, renderNote, lastReviewed, quiet, MARK, earlierNotes } from '../review/review.mjs';
+import { splitDiff, filesToReview, isGenerated, noteLines, noteLine, readReviewer, mergeFindings, readVerdicts, renderSummary, renderNote, lastReviewed, quiet, MARK, earlierNotes, uncheckedFiles, writeBefore } from '../comedy-agent/review-engine.mjs';
 import { appVersion, checkReleaseUpdate } from '../../lib/selfupdate.js';
 import { failedChecks, failedFiles, knownFor, judge } from '../ci-checks.mjs';
 
@@ -31,11 +31,17 @@ test('a merge to main publishes the next version; a pull request and a manual ru
 test('labels and package.json can make a bigger jump', () => {
   assert.equal(bumpFrom(['bug', 'release/minor']), 'minor');
   assert.equal(bumpFrom(['release/minor', 'Release/Major']), 'major');
+  assert.deepEqual(parseLabels('release/minor release/major\nbug,extra'), ['release/minor', 'release/major', 'bug', 'extra']);
+  assert.equal(bumpFrom('release/minor release/major'), 'major', 'space-separated RELEASE_LABELS work');
   assert.equal(nextVersion({ tags: ['v1.4.7'], bump: 'minor' }), '1.5.0');
   assert.equal(nextVersion({ tags: ['v1.4.7'], bump: 'major' }), '2.0.0');
   assert.equal(nextVersion({ tags: ['v1.4.7'], pkgVersion: '1.0.0' }), '1.4.8');
   assert.equal(nextVersion({ tags: ['v1.4.7'], pkgVersion: '3.0.0' }), '3.0.0');
   assert.equal(nextVersion({ tags: [], pkgVersion: '1.0.0' }), '1.0.0');
+  const summary = renderPlanSummary({ plan: { version: '1.5.0', tag: 'v1.5.0', publish: true }, lastTag: 'v1.4.7', bump: 'minor', labels: 'release/minor', event: 'push', ref: 'refs/heads/main' });
+  assert.match(summary, /### Release Plan/);
+  assert.match(summary, /`1\.5\.0` \(`v1\.5\.0`\)/);
+  assert.match(summary, /`release\/minor`/);
 });
 
 test('tags are read from git ls-remote, with the commit an annotated tag points at', () => {
@@ -150,37 +156,10 @@ test('review: the summary says what was left out and why, and never pings anyone
   assert.match(body, /Wrong \\\| sign/);
   assert.ok(!/@someone/.test(renderNote(f)) && /@​someone/.test(renderNote(f)));
   assert.equal(quiet('a <!-- x'), 'a &lt;!-- x');
-  const bot = { login: 'github-actions[bot]' };
+  const bot = { login: 'comedyagent[bot]' };
   assert.equal(lastReviewed([{ user: bot, body }, { user: { login: 'someone' }, body: `${MARK} sha=${'b'.repeat(40)} -->` }]), 'a'.repeat(40));
   const unfinished = renderSummary({ sha: 'c'.repeat(40), problems: ['The bugs reviewer gave no answer.'] });
   assert.equal(lastReviewed([{ user: bot, body: unfinished }]), '', 'an incomplete review is done again in full');
-});
-
-test('review: the command line fails when a reviewer or a verdict is missing', () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-review-'));
-  try {
-    const script = path.join(ROOT, 'scripts', 'review', 'review.mjs');
-    const output = path.join(tmp, 'out');
-    const run = (args, env) => { fs.writeFileSync(output, ''); const r = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: '', FIRST: '', SECOND: '', LAST: '', ...env } }); return { code: r.status, text: r.stdout + r.stderr, out: fs.readFileSync(output, 'utf8') }; };
-    fs.writeFileSync(path.join(tmp, 'files.json'), JSON.stringify([{ file: 'a.js', patch: 'patches/0001.diff' }, { file: 'b.js', patch: 'patches/0002.diff' }]));
-    const half = JSON.stringify({ files_read: ['a.js'], findings: [{ path: 'a.js', line: 1, title: 'T', why: 'W', severity: 'low' }] });
-    const first = run(['reviewer', tmp, path.join(tmp, 'bugs.json')], { REVIEWER: 'bugs', FIRST: half });
-    assert.deepEqual([first.code, /missing=1/.test(first.out)], [0, true], first.text);
-    assert.equal(fs.readFileSync(path.join(tmp, 'missed.txt'), 'utf8'), 'patches/0002.diff\tb.js\n');
-    const last = run(['reviewer', tmp, path.join(tmp, 'bugs.json')], { REVIEWER: 'bugs', FIRST: half, LAST: 'true' });
-    assert.equal(last.code, 1); assert.match(last.text, /::error::The bugs reviewer didn't read b\.js/);
-    assert.equal(run(['reviewer', tmp, path.join(tmp, 'bugs.json')], { REVIEWER: 'bugs', LAST: 'true' }).code, 1);
-
-    fs.mkdirSync(path.join(tmp, 'reviewers'));
-    fs.renameSync(path.join(tmp, 'bugs.json'), path.join(tmp, 'reviewers', 'bugs.json'));
-    run(['reviewer', tmp, path.join(tmp, 'reviewers', 'bugs.json')], { REVIEWER: 'bugs', FIRST: half });
-    const found = run(['candidates', path.join(tmp, 'reviewers'), path.join(tmp, 'candidates.json')], {});
-    assert.match(found.out, /count=1/);
-    const none = run(['verdicts', path.join(tmp, 'candidates.json'), path.join(tmp, 'verdicts.json')], { LAST: 'true' });
-    assert.equal(none.code, 1); assert.match(none.out, /missing=1/);
-    const good = run(['verdicts', path.join(tmp, 'candidates.json'), path.join(tmp, 'verdicts.json')], { LAST: 'true', FIRST: JSON.stringify({ verdicts: [{ id: 1, verdict: 'wrong', reason: 'no' }] }) });
-    assert.equal(good.code, 0, good.text);
-  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
 
 // ------------------------------------------------------------------------------------------------ the workflow files
@@ -190,36 +169,36 @@ test('every GitHub Action is pinned to one exact commit', () => {
   }
 });
 
-test('the release job runs on pull requests and merges too, after the tests and all three builds', () => {
+test('the release job runs on pull requests and merges; pull requests skip the slow test matrix while main checks all three systems', () => {
   const yml = workflow('build.yml');
+  const tests = yml.slice(yml.indexOf('\n  tests:'), yml.indexOf('\n  windows:'));
+  assert.match(tests, /if: github\.event_name != 'pull_request'/);
+  assert.match(tests, /os: \["windows-latest", "ubuntu-24\.04", "macos-15"\]/);
   const release = yml.slice(yml.indexOf('\n  release:'));
   assert.match(release, /needs: \[plan, tests, windows, linux, macos\]/);
-  assert.doesNotMatch(release.split('\n    steps:')[0], /^ {4}if:/m, 'no condition that could skip the whole job');
+  assert.match(release, /github\.event_name == 'pull_request' \|\| needs\.tests\.result == 'success'/);
   assert.match(release, /if \[ "\$PUBLISH" != true \]/);
   assert.match(yml, /run: node scripts\/ci-checks\.mjs /);
-  assert.match(yml, /'\["windows-latest"\]' \|\| '\["windows-latest", "ubuntu-24\.04", "macos-15"\]'/, 'every pull request on Windows; merges on all three');
 });
 
-test('the review workflow runs four reviewers and insists on every answer', () => {
-  const yml = workflow('claude-code-review.yml');
-  const ids = [...yml.matchAll(/^ {10}- id: (\w+)$/gm)].map((m) => m[1]);
-  assert.deepEqual(ids, ['rules', 'bugs', 'safety', 'fit']);
-  assert.match(yml, new RegExp(`REVIEWERS: ${ids.join(' ')}\n`));
-  for (const schema of ['FINDINGS_SCHEMA', 'VERDICTS_SCHEMA']) {
-    const text = new RegExp(`${schema}: >-\\n {4}(\\{.*\\})\\n`).exec(yml)[1];
-    assert.equal(JSON.parse(text).type, 'object');
-    assert.ok(!text.includes("'"), 'it is passed in single quotes');
-  }
-  assert.equal((yml.match(/LAST: 'true'/g) || []).length, 2);
+test('Claude Code Review is removed while Claude Code and ComedyAgent Review remain active', () => {
+  assert.equal(fs.existsSync(path.join(ROOT, '.github', 'workflows', 'claude-code-review.yml')), false);
+  assert.equal(fs.existsSync(path.join(ROOT, 'scripts', 'review', 'review.mjs')), false);
+  assert.equal(fs.existsSync(path.join(ROOT, '.github', 'workflows', 'claude.yml')), true);
+  const yml = workflow('comedy-agent-review.yml');
+  assert.match(yml, /review-engine\.mjs" prepare/);
+  assert.match(yml, /review-engine\.mjs'?\)\s*,\s*'review'/);
+  assert.match(yml, /review-engine\.mjs" post/);
+  assert.match(yml, /fix-agent\.mjs'?\)\s*,\s*'check-auto-fix'/);
 });
 
 test('every label that makes the automation act is guarded: only people who can push may set it', () => {
   const triage = workflow('triage.yml');
   const guarded = /GUARDED: \|\n((?: {4}.+\n)+)/.exec(triage)[1].split('\n').map((l) => l.trim()).filter(Boolean);
-  const acted = ['claude/implement', 'no-auto-fix', 'release/minor', 'release/major', 'spam', 'needs info', 'contributor'];
+  const acted = ['comedy-agent/implement', 'claude/implement', 'no-auto-fix', 'release/minor', 'release/major', 'spam', 'needs info', 'contributor'];
   for (const label of acted) assert.ok(guarded.includes(label), `${label} is guarded`);
   assert.match(workflow('claude.yml'), /label_trigger: 'claude\/implement'/);
-  assert.match(workflow('claude-code-review.yml'), /grep -qx 'no-auto-fix'/);
+  assert.match(workflow('comedy-agent.yml'), /github\.event\.label\.name == 'comedy-agent\/implement'/);
   assert.match(workflow('build.yml'), /select\(\.event == "labeled" and \(\.label\.name \| startswith\("release\/"\)\)\)/, 'a release label counts only when a maintainer set it');
   const guard = triage.slice(triage.indexOf('  label-guard:'), triage.indexOf('  spam:'));
   assert.match(guard, /collaborators\/\$SENDER\/permission/);
@@ -259,17 +238,14 @@ test('release: only a draft is ever deleted, and a release GitHub can\'t look up
   assert.match(yml.slice(at), /elif ! grep -qi 'release not found'[\s\S]*?exit 1/, 'any other answer stops the job');
 });
 
-test('review: the reviewers can read and search, and run nothing', () => {
-  const yml = fs.readFileSync(new URL('../../.github/workflows/claude-code-review.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  const ro = /\n  READ_ONLY: >-\n([\s\S]*?)\n  \S/.exec(yml)?.[1] || '';
-  assert.match(ro, /--allowedTools "Read,Grep,Glob"/);
-  assert.match(ro, /--disallowedTools "Bash,/);
-  assert.doesNotMatch(ro, /\bsed\b|git grep|Bash\(/, 'no shell command at all (sed\'s e, git grep -O and git\'s --output run or write)');
-  assert.doesNotMatch(yml, /\(sed -n\)/, 'the prompt doesn\'t send them to sed');
+test('review: ComedyAgent review job is read-only and never pushes commits', () => {
+  const yml = workflow('comedy-agent-review.yml');
+  const reviewJob = yml.slice(yml.indexOf('\n  review:'), yml.indexOf('\n  comedy-agent-review:'));
+  assert.match(reviewJob, /contents: read/);
+  assert.doesNotMatch(reviewJob, /contents: write/);
 });
 
-test('review: a finding without a line goes in the summary; unread dependency files are named there', async () => {
-  const { uncheckedFiles } = await import('../../scripts/review/review.mjs');
+test('review: a finding without a line goes in the summary; unread dependency files are named there', () => {
   const patch = 'diff --git a/x.js b/x.js\n--- /dev/null\n+++ b/x.js\n@@ -0,0 +1,3 @@\n+a\n+b\n+c\n';
   assert.equal(noteLine(patch, 2), 2);
   assert.equal(noteLine(patch, 0), 0, 'no line: no note near the top');
@@ -318,23 +294,21 @@ test('checks on GitHub: Windows frees the ports the checks take before they run,
   assert.match(step, /exit 0/, 'it never stops the checks itself');
 });
 
-test('auto-fix: a pull request that changes the review workflow ends with a note, not a failure', () => {
-  const yml = fs.readFileSync(new URL('../../.github/workflows/claude-code-review.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+test('auto-fix: ComedyAgent auto-fix runs check-auto-fix guardrails before touching a pull request', () => {
+  const yml = workflow('comedy-agent-review.yml');
   const job = yml.slice(yml.indexOf('\n  auto-fix:'));
-  const go = job.slice(job.indexOf('- name: Check it may fix this'), job.indexOf('- name: Checkout the pull request'));
-  assert.match(go, /contents\/\$file\?ref=\$SHA/);
-  assert.match(go, /contents\/\$file\?ref=\$MAIN/);
-  assert.match(go, /\[ "\$mine" = "\$theirs" \] \|\| stop /);
-  assert.match(go, /stop\(\) \{[^}]*exit 0; \}/, 'stop ends the job without a failure');
+  assert.match(job, /Check auto-fix guardrails/);
+  assert.match(job, /fix-agent\.mjs'?\)\s*,\s*'check-auto-fix'/);
+  assert.match(job, /if: steps\.go\.outputs\.ok == 'true'/);
 });
 
 test('review: only the workflow\'s own inline notes are earlier notes, cut to one short line', () => {
-  const bot = { login: 'github-actions[bot]' };
-  const mark = (t) => `**${t}**\n\nwhy\n\n<sub>Found by the bugs reviewer, confirmed by a second check.</sub>\n<!-- comedy-claude-review finding -->`;
+  const bot = { login: 'comedyagent[bot]' };
+  const mark = (t) => `**${t}**\n\nwhy\n\n<sub>Found by the bugs reviewer, confirmed by a second check.</sub>\n${MARK} finding -->`;
   const notes = earlierNotes([
     { user: bot, path: 'lib/a.js', line: 3, body: mark('Real note') },
     { user: { login: 'someone' }, path: 'lib/b.js', line: 9, body: mark('Planted note') },
-    { user: { login: 'someone' }, path: 'lib/c.js', line: 1, body: '<!-- comedy-claude-review\nlib/c.js:1 the real bug' },
+    { user: { login: 'someone' }, path: 'lib/c.js', line: 1, body: `${MARK}\nlib/c.js:1 the real bug` },
     { user: bot, path: 'lib/d.js', line: 2, body: 'a reply by the bot without the marker' },
     { user: bot, path: 'lib/e.js', original_line: 7, body: mark('x'.repeat(1000)) },
   ]);
@@ -343,8 +317,8 @@ test('review: only the workflow\'s own inline notes are earlier notes, cut to on
 });
 
 test('review: the review input keeps hidden folders, so before/.github/ reaches the reviewers', () => {
-  const yml = fs.readFileSync(new URL('../../.github/workflows/claude-code-review.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  const up = /name: review-input\n([\s\S]*?)\n\n/.exec(yml)?.[1] || '';
+  const yml = workflow('comedy-agent-review.yml');
+  const up = /name: comedy-agent-input\n([\s\S]*?)\n\n/.exec(yml)?.[1] || '';
   assert.match(up, /include-hidden-files: true/);
 });
 
@@ -391,7 +365,7 @@ save();
     const output = path.join(tmp, 'out');
     const run = (args, env) => {
       fs.writeFileSync(output, '');
-      const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'review', 'review.mjs'), ...args], { cwd: repo, encoding: 'utf8',
+      const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'comedy-agent', 'review-engine.mjs'), ...args], { cwd: repo, encoding: 'utf8',
         env: { ...process.env, REVIEW_GH: stand, GH_STATE: stateFile, REPO: 'o/r', PR: '7', MAIN: 'main', BASE: '', GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: '', REVIEWERS: '', ...env } });
       return { code: r.status, text: r.stdout + r.stderr, out: fs.readFileSync(output, 'utf8') };
     };
@@ -435,6 +409,7 @@ save();
     const near = { path: 'lib/b.js', line: 10, title: 'Off by one', why: 'ask @someone', severity: 'medium', by: ['bugs'] };
     const far = { ...near, line: 900, title: 'Far away', why: 'the reason it is wrong' };
     fs.writeFileSync(path.join(run3, 'result', 'verdicts.json'), JSON.stringify({ confirmed: [near, far], leftOut: [], missing: [] }));
+    fs.writeFileSync(path.join(run3, 'result', 'meta.json'), JSON.stringify({ reviewers: ['bugs', 'fit'], mode: 'deep' }));
     r = run(['post', run3], { SHA: second, REVIEWERS: 'bugs fit' });
     assert.equal(r.code, 0, r.text); assert.match(r.out, /findings=2/);
     let s = state();
@@ -472,8 +447,7 @@ save();
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
 
-test('review: a finding without a line is not merged with one near the top of the file', async () => {
-  const { mergeFindings } = await import('../review/review.mjs');
+test('review: a finding without a line is not merged with one near the top of the file', () => {
   const f = (line, title) => ({ path: 'lib/a.js', line, title, why: title + ' because', severity: 'medium' });
   // Without a line, and on line 1 or 2, in either order and from either reviewer: two findings.
   for (const line of [1, 2]) {
@@ -491,7 +465,6 @@ test('review: a finding without a line is not merged with one near the top of th
 });
 
 // ------------------------------------------------------------------------------- the fifth review's fixes (2026-12-13)
-import { writeBefore } from '../review/review.mjs';
 
 test('review: a folder named b in the pull request keeps its name; the b/ of a diff in front of a path still goes', () => {
   const said = (...files) => JSON.stringify({ files_read: files, findings: [{ path: files[0], line: 3, title: 'T', why: 'W' }] });

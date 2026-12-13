@@ -1,10 +1,10 @@
 // Decides what a run of .github/workflows/build.yml is for: which version the setups get, and whether they are
 // published. Node built-ins only; build.yml's first job runs it.
 //
-//   push to main        the next version, published as a GitHub release (a merged pull request = a release)
+//   push to main          the next version, published as a GitHub release (a merged pull request = a release)
 //   push of a tag v1.2.3  that version, published
-//   pull request        the next version, built and checked the same way, never published
-//   manual run          the next version, kept as downloads on the run for 3 days, never published
+//   pull request          the next version, built and checked the same way, never published
+//   manual run            the next version, kept as downloads on the run for 3 days, never published
 //
 // The next version is the newest release plus one patch (1.0.4 -> 1.0.5). The label release/minor on the merged pull
 // request makes it 1.1.0, release/major 2.0.0. A higher version in package.json wins, so a jump can also be made there.
@@ -27,9 +27,15 @@ export function compareVersions(a, b) {
 }
 export const highest = (versions) => versions.filter((v) => parseVersion(v)).sort(compareVersions).at(-1) || '';
 
+// Split label strings cleanly whether newline-, comma-, or space-separated.
+export function parseLabels(raw) {
+  if (Array.isArray(raw)) return raw.map((l) => String(l || '').trim()).filter(Boolean);
+  return String(raw || '').split(/[\r\n,\s]+/).map((l) => l.trim()).filter(Boolean);
+}
+
 // How big the jump is, from the merged pull request's labels.
 export function bumpFrom(labels = []) {
-  const set = new Set(labels.map((l) => String(l).toLowerCase()));
+  const set = new Set(parseLabels(labels).map((l) => l.toLowerCase()));
   return set.has('release/major') ? 'major' : set.has('release/minor') ? 'minor' : 'patch';
 }
 
@@ -72,15 +78,48 @@ export function readTags(text, sha = '') {
   return { tags: [...tags], tagsHere: [...here] };
 }
 
+export function renderPlanSummary({ plan, lastTag = '', bump = 'patch', labels = [], event = '', ref = '' } = {}) {
+  const cleanLabels = parseLabels(labels);
+  const lines = [
+    '### Release Plan',
+    '',
+    '| Field | Value |',
+    '| --- | --- |',
+    `| Latest release | \`${lastTag || 'none yet'}\` |`,
+    `| Planned version | \`${plan.version}\` (\`${plan.tag}\`) |`,
+    `| Bump | \`${bump}\`${cleanLabels.length ? ` (labels: ${cleanLabels.map((l) => `\`${l}\``).join(', ')})` : ''} |`,
+    `| Publish | ${plan.publish ? '**Yes** (merge to `main` or version tag)' : 'No (dry-run check)'} |`,
+  ];
+  if (event || ref) lines.push(`| Trigger | \`${event || '?'}\` on \`${ref || '?'}\` |`);
+  return lines.join('\n');
+}
+
+function lsRemoteTags(git) {
+  let lastErr;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return git('ls-remote', '--tags', 'origin', 'v*');
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr;
+}
+
 function main() {
   const env = process.env;
-  const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
-  const { tags, tagsHere } = readTags(git('ls-remote', '--tags', 'origin', 'v*'), env.GITHUB_SHA);
+  const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', timeout: 30000 });
+  const { tags, tagsHere } = readTags(lsRemoteTags(git), env.GITHUB_SHA);
   const pkgVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
-  const labels = String(env.RELEASE_LABELS || '').split(/[\n,]/).map((l) => l.trim()).filter(Boolean);
+  const labels = parseLabels(env.RELEASE_LABELS);
+  const bump = bumpFrom(labels);
   const plan = planRelease({ event: env.GITHUB_EVENT_NAME, ref: env.GITHUB_REF, tags, tagsHere, pkgVersion, labels });
-  console.log(`Newest release: ${highest(tags) || 'none yet'}. This run builds ${plan.version} and ${plan.publish ? 'publishes it' : 'publishes nothing'}.`);
-  if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `version=${plan.version}\ntag=${plan.tag}\npublish=${plan.publish}\n`);
+  const lastTag = highest(tags);
+  const md = renderPlanSummary({ plan, lastTag, bump, labels, event: env.GITHUB_EVENT_NAME, ref: env.GITHUB_REF });
+  console.log(`Newest release: ${lastTag || 'none yet'}. This run builds ${plan.version} and ${plan.publish ? 'publishes it' : 'publishes nothing'}.`);
+  console.log('');
+  console.log(md);
+  if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `version=${plan.version}\ntag=${plan.tag}\npublish=${plan.publish}\nbump=${bump}\n`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
