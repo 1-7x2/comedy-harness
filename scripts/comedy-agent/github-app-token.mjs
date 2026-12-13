@@ -78,12 +78,12 @@ export async function mintInstallationToken({
 
   const slug = String(appInfo?.slug || 'comedyagent').trim();
   const botLogin = `${slug}[bot]`;
-  let botEmail = DEFAULT_BOT_EMAIL;
+  let botEmail = `${botLogin}@users.noreply.github.com`;
   try {
     const botUser = await ghJson(`${base}/users/${encodeURIComponent(botLogin)}`, { token: tokenResp.token, fetchImpl });
     if (botUser?.id) botEmail = `${botUser.id}+${botLogin}@users.noreply.github.com`;
   } catch {
-    // Fallback to configured/default email if bot lookup fails
+    // Keep the app bot's own noreply address so commits still attribute to the bot instead of github-actions[bot].
   }
 
   return {

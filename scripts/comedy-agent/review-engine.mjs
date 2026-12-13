@@ -281,7 +281,7 @@ export function renderSummary({ sha = '', files = [], reviewers = [], confirmed 
   }
   lines.push('', local
     ? `<sub>A local preview of commit ${sha.slice(0, 7)} (with this checkout's uncommitted changes, when there are any). Nothing was posted.</sub>`
-    : `<sub>Commit ${sha.slice(0, 7)}. Each push reviews only what changed since the last review. Reviewed by ComedyAgent with Ollama and automated checks.</sub>`);
+    : `<sub>Commit ${sha.slice(0, 7)}. Each push reviews only what changed since the last review. Reviewed by ComedyAgent via Ollama and automated checks.</sub>`);
   return lines.join('\n');
 }
 

@@ -170,7 +170,7 @@ jobs:
           name: comedy-agent-input
           path: ${{ runner.temp }}/comedy-agent-work
 
-      - name: Run automated checks and local Ollama review
+      - name: Run automated checks and Ollama review
         shell: node {0}
         env:
           REPO: ${{ github.repository }}
@@ -392,7 +392,7 @@ jobs:
             execFileSync('gh', ['run', 'download', GITHUB_RUN_ID, '--repo', REPO, '--name', 'comedy-agent-findings', '--dir', FIX_DIR], { stdio: 'inherit' });
           }
 
-      - name: Run local Ollama auto-fix
+      - name: Run Ollama auto-fix
         if: steps.go.outputs.ok == 'true'
         shell: node {0}
         env:

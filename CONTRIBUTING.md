@@ -8,7 +8,7 @@ Open an issue with one of the forms:
 
 - **Bug report**: what happened, what you expected, the steps, your OS, and the app's version or commit.
 - **Feature request**: the problem first, then the idea.
-- **ComedyAgent task**: for the maintainer. A small, well-scoped change that ComedyAgent turns into a pull request using local Ollama (see below).
+- **ComedyAgent task**: for the maintainer. A small, well-scoped change that ComedyAgent turns into a pull request via Ollama (see below).
 
 Labels sort the issues. `area/...` says which part of the app it's about, `platform/...` which OS, and `status/...` or `needs info` where it stands. You don't need to set them yourself. Labels that make the automation act (`comedy-agent/implement`, `claude/implement`, `release/minor`, `release/major`, `no-auto-fix`, `spam`, `needs info`, `pending close`, `contributor`) can only be set by maintainers: the Triage workflow takes them off again when anyone else sets them, also when an issue form adds one.
 
@@ -19,7 +19,7 @@ Security problems go through the private form instead: see [SECURITY.md](SECURIT
 1. Make a branch with a short kebab-case name that says what it's about (`sidebar-scroll-fix`, not `patch-1`).
 2. Keep the change to what the issue asks for. No unrelated reformatting or renaming.
 3. Run the checks below before you push.
-4. Open the pull request and fill in the template. **Build setups** builds the setups for Windows, macOS and Linux (and runs the full test suite across all three systems on merges to `main`), while **ComedyAgent Review** starts immediately with fast deterministic checks plus local Ollama review and a second check of everything found. Its summary comment says what was confirmed and what was left out, and why. Both need to be green. On a branch of this repository, **auto-fix** then fixes what they found (see below).
+4. Open the pull request and fill in the template. **Build setups** builds the setups for Windows, macOS and Linux (and runs the full test suite across all three systems on merges to `main`), while **ComedyAgent Review** starts immediately with fast deterministic checks plus Ollama-powered review and a second check of everything found. Its summary comment says what was confirmed and what was left out, and why. Both need to be green. On a branch of this repository, **auto-fix** then fixes what they found (see below).
 
 ### Checks
 
@@ -39,7 +39,7 @@ node --check server.js              # a quick syntax check (any changed .js file
 
 ## ComedyAgent tasks: from an issue to a pull request
 
-The repository runs **ComedyAgent** in GitHub Actions (`.github/workflows/comedy-agent.yml` and `.github/workflows/comedy-agent-review.yml`) backed by deterministic static checks and your local Ollama models via a self-hosted runner (`comedy-agent`). Only people with write access to the repository can start it.
+The repository runs **ComedyAgent** in GitHub Actions (`.github/workflows/comedy-agent.yml` and `.github/workflows/comedy-agent-review.yml`) backed by deterministic static checks and Ollama models on a self-hosted runner (`comedy-agent`). Only people with write access to the repository can start it.
 
 - **Switch which Ollama model reviews or fixes**: open the Model Switcher app (`scripts/comedy-agent/launch.cmd` on Windows, `launch.command` on macOS, `launch.sh` on Linux, or `npm run agent:app` from the repo root) and click any installed Ollama model. Your selection is saved to `~/.comedy-agent/config.json` and picked up automatically by the next run.
 - **Turn an issue into a pull request**: open a **ComedyAgent task** issue, or add the `comedy-agent/implement` label to any issue. ComedyAgent reads the issue, makes the change on an `issue-<number>-...` branch, runs the checks, and opens a pull request that closes the issue. The builds and the review then run on it like on any other pull request.
