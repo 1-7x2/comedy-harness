@@ -1091,9 +1091,13 @@ test('comedy-agent 4B small-model tuning: tier detection, array/tool rescue, noi
       path: 'lib/real.js', old_string: 'a', new_string: 'b', start_line: 2, end_line: 3,
     });
     putFile(tmp, '.env', 'SECRET=123\n');
-    const scouted = scoutRelevantFiles(tmp, 'Fix bug in lib/real.js and never read .env or CLAUDE.md');
+    const longFile = 'import { a } from "./a.js";\n' + Array.from({ length: 60 }, (_, i) => `// pad ${i + 1}`).join('\n') + '\nexport function targetNeedle() { return 42; }\n';
+    putFile(tmp, 'lib/long.js', longFile);
+    const scouted = scoutRelevantFiles(tmp, 'Fix bug in lib/real.js and update `targetNeedle()` in lib/long.js, never read .env or CLAUDE.md');
     assert.match(scouted, /lib\/real\.js/);
     assert.match(scouted, /scripts\/checks\/real\.test\.mjs/);
+    assert.match(scouted, /import \{ a \} from "\.\/a\.js"/, 'long scouted file keeps top imports');
+    assert.match(scouted, /export function targetNeedle\(\)/, 'long scouted file jumps to mentioned symbol');
     assert.doesNotMatch(scouted, /SECRET=123/);
     assert.ok(EDIT_NUDGE.includes('edit_file'));
 
@@ -1178,6 +1182,105 @@ test('comedy-agent 4B small-model tuning: tier detection, array/tool rescue, noi
     assert.equal(turn, 3, 'nudge prompted edit on turn 2 and finished on turn 3');
     const updated = fs.readFileSync(path.join(repo, 'lib', 'greet.js'), 'utf8');
     assert.equal(updated, 'export function greet(name) {\r\n    return "hello " + name;\r\n}\r\n', 'CRLF preserved after fuzzy indentation edit');
+
+    // 7. insert_after_line alias repair & implement-mode confused reaction when no change is made
+    assert.deepEqual(repairToolArgs('edit_file', { file_path: 'lib/greet.js', old: '', new: '// hi', insert_after: '-1' }), {
+      path: 'lib/greet.js', old_string: '', new_string: '// hi', insert_after_line: -1,
+    });
+    gitRun(repo, ['checkout', '-q', 'main']);
+    const noopReactions = [];
+    const noopGh = (args, opts = {}) => {
+      const url = args[1] || '';
+      const input = opts.input ? JSON.parse(opts.input) : null;
+      if (url.includes('/reactions')) noopReactions.push(input?.content);
+      if (url.includes('/collaborators/')) return JSON.stringify({ permission: 'write' });
+      if (url.includes('/users/')) return JSON.stringify({ id: 1, login: 'maintainer', name: 'Maintainer' });
+      return '{}';
+    };
+    const noopFetch = makeFakeOllamaFetch(({ path: p }) => {
+      if (p === '/api/version') return { json: { version: '0.40.22' } };
+      if (p === '/api/tags') return { json: { models: [{ name: 'qwen3.5:4b', size: 3.3e9, details: { parameter_size: '4.2B', context_length: 32768 }, capabilities: ['completion', 'tools'] }] } };
+      if (p === '/api/ps') return { json: { models: [] } };
+      if (p === '/api/show') return { json: { model_info: { 'qwen3.context_length': 32768 }, capabilities: ['completion', 'tools'] } };
+      if (p === '/api/chat') return { json: { model: 'qwen3.5:4b', message: { content: 'No change needed: already handled.' } } };
+      return { status: 404, json: {} };
+    });
+    const noopImpl = await runRespond({
+      repoDir: repo,
+      eventName: 'issues',
+      action: 'labeled',
+      repo: 'o/r',
+      number: 88,
+      isPr: false,
+      title: 'Already done',
+      body: 'Nothing to edit',
+      actor: 'maintainer',
+      author: 'maintainer',
+      main: 'main',
+      isImplementLabel: true,
+      config: { models: { default: 'qwen3.5:4b' } },
+      fetchImpl: noopFetch,
+      ghExec: noopGh,
+    });
+    assert.equal(noopImpl.prUrl, '');
+    assert.deepEqual(noopReactions, ['eyes', 'confused'], 'implement mode without a PR reacts confused instead of rocket');
+
+    // 8. insert_after_line works end-to-end inside runRespond
+    let insTurn = 0;
+    const insGhCalls = [];
+    const insGh = (args, opts = {}) => {
+      const url = args[1] || '';
+      const method = args.includes('--method') ? args[args.indexOf('--method') + 1] : 'GET';
+      const input = opts.input ? JSON.parse(opts.input) : null;
+      insGhCalls.push({ method, url, input });
+      if (url.includes('/collaborators/')) return JSON.stringify({ permission: 'write' });
+      if (url.includes('/users/')) return JSON.stringify({ id: 1, login: 'maintainer', name: 'Maintainer' });
+      if (method === 'POST' && url.endsWith('/pulls')) return JSON.stringify({ html_url: 'https://github.com/o/r/pull/101' });
+      return '{}';
+    };
+    const insFetch = makeFakeOllamaFetch(({ path: p }) => {
+      if (p === '/api/version') return { json: { version: '0.40.22' } };
+      if (p === '/api/tags') return { json: { models: [{ name: 'qwen3.5:4b', size: 3.3e9, details: { parameter_size: '4.2B', context_length: 32768 }, capabilities: ['completion', 'tools'] }] } };
+      if (p === '/api/ps') return { json: { models: [] } };
+      if (p === '/api/show') return { json: { model_info: { 'qwen3.context_length': 32768 }, capabilities: ['completion', 'tools'] } };
+      if (p === '/api/chat') {
+        insTurn++;
+        if (insTurn === 1) {
+          return {
+            json: {
+              model: 'qwen3.5:4b',
+              message: {
+                content: '',
+                tool_calls: [{ id: 'ins1', function: { name: 'edit_file', arguments: { path: 'lib/greet.js', old_string: '', insert_after_line: -1, new_string: 'export const GREET_OK = true;' } } }],
+              },
+            },
+          };
+        }
+        return { json: { model: 'qwen3.5:4b', message: { content: 'Appended GREET_OK.' } } };
+      }
+      return { status: 404, json: {} };
+    });
+    const insRes = await runRespond({
+      repoDir: repo,
+      eventName: 'issues',
+      action: 'labeled',
+      repo: 'o/r',
+      number: 89,
+      isPr: false,
+      title: 'Export GREET_OK',
+      body: 'Append GREET_OK in lib/greet.js',
+      actor: 'maintainer',
+      author: 'maintainer',
+      main: 'main',
+      isImplementLabel: true,
+      config: { models: { default: 'qwen3.5:4b' } },
+      fetchImpl: insFetch,
+      ghExec: insGh,
+    });
+    assert.equal(insRes.ok, true, insRes.reason);
+    assert.equal(insRes.prUrl, 'https://github.com/o/r/pull/101');
+    assert.deepEqual(insGhCalls.filter((c) => c.url.includes('/reactions')).map((c) => c.input?.content), ['eyes', 'rocket']);
+    assert.match(gitRun(origin, ['show', `refs/heads/${insRes.branch}:lib/greet.js`]), /export const GREET_OK = true;/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
