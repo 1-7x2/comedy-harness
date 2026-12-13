@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ComedyAgent</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="shell">
+    <aside id="sidebar">
+      <div class="brand">
+        <svg class="brand-ic" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="6" width="16" height="12" rx="3"></rect>
+          <path d="M9 11h.01M15 11h.01M9 15h6M12 3v3"></path>
+        </svg>
+        <div class="brand-name">ComedyAgent <span class="tag">LOCAL</span></div>
+      </div>
+
+      <nav class="nav" aria-label="Sections">
+        <button class="nav-btn active" data-view="models">
+          <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"></rect><rect x="3" y="14" width="18" height="6" rx="2"></rect><path d="M7 7h.01M7 17h.01"></path></svg>
+          <span>Models</span>
+          <span class="pill-count" id="nav-model-count">0</span>
+        </button>
+        <button class="nav-btn" data-view="review">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9"></path></svg>
+          <span>Review PR</span>
+        </button>
+        <button class="nav-btn" data-view="settings">
+          <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span>Settings</span>
+        </button>
+        <button class="nav-btn" data-view="setup">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"></path></svg>
+          <span>GitHub Setup</span>
+        </button>
+      </nav>
+
+      <div class="spacer"></div>
+
+      <div class="status-box" id="ollama-box">
+        <div class="status-row">
+          <span class="dot" id="ollama-dot"></span>
+          <span class="status-title" id="ollama-status">Checking Ollama...</span>
+        </div>
+        <div class="status-sub" id="ollama-url-label">127.0.0.1:11434</div>
+        <div class="status-active">
+          <span class="muted">Active reviewer</span>
+          <strong id="sidebar-active-model">None</strong>
+        </div>
+      </div>
+    </aside>
+
+    <main id="main">
+      <!-- MODELS VIEW -->
+      <section class="view active" id="view-models">
+        <header class="view-head">
+          <div>
+            <h1>Ollama Reviewer Models</h1>
+            <p class="muted">Only models currently installed on your local Ollama server appear here. Click any model to switch immediately.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn" id="btn-refresh-models">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+              <span>Refresh</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="toolbar">
+          <div class="role-tabs" id="role-tabs">
+            <button class="seg active" data-role="default">All Roles</button>
+            <button class="seg" data-role="reviewer">Reviewer</button>
+            <button class="seg" data-role="verifier">Verifier</button>
+            <button class="seg" data-role="fixer">Auto-Fix</button>
+          </div>
+          <div class="search-box">
+            <svg class="ic sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.35-4.35"></path></svg>
+            <input type="text" id="model-search" placeholder="Filter installed models..." autocomplete="off">
+          </div>
+        </div>
+
+        <div class="role-banner" id="role-banner">
+          <div id="role-banner-text"></div>
+          <button class="btn ghost hidden" id="btn-clear-role">Use Default</button>
+        </div>
+
+        <div class="quick-bar">
+          <div class="quick-group">
+            <span class="quick-label">Review mode</span>
+            <div class="seg-group" id="quick-mode-group">
+              <button class="seg" data-mode="hybrid">Hybrid (Auto + Ollama)</button>
+              <button class="seg" data-mode="deep">Deep (4 Reviewers)</button>
+              <button class="seg" data-mode="automated">Automated Only</button>
+            </div>
+          </div>
+          <div class="quick-group">
+            <span class="quick-label">Auto-fix</span>
+            <button class="toggle-btn" id="quick-autofix" aria-pressed="true">On</button>
+          </div>
+        </div>
+
+        <div class="model-scroll" id="model-list" role="listbox" aria-label="Installed Ollama models"></div>
+      </section>
+
+      <!-- REVIEW VIEW -->
+      <section class="view" id="view-review">
+        <header class="view-head">
+          <div>
+            <h1>Run Review</h1>
+            <p class="muted">Test ComedyAgent locally with a dry-run preview, or post inline notes and a summary directly to a pull request.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn" id="btn-refresh-prs">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+              <span>Reload PRs</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="card review-controls">
+          <div class="field">
+            <label for="pr-select">Target</label>
+            <select id="pr-select">
+              <option value="local">Local Git Diff (current branch / uncommitted vs main)</option>
+            </select>
+          </div>
+          <div class="review-meta" id="review-active-meta"></div>
+          <div class="btn-row">
+            <button class="btn primary" id="btn-run-dry">Dry-Run Preview</button>
+            <button class="btn" id="btn-run-post" disabled>Post Review to GitHub PR</button>
+            <button class="btn danger hidden" id="btn-stop-review">Stop</button>
+          </div>
+        </div>
+
+        <div class="split-output">
+          <div class="card log-card">
+            <div class="card-head">
+              <h2>Progress</h2>
+              <span class="muted" id="review-job-state">Idle</span>
+            </div>
+            <pre class="log-pre" id="review-log">Press "Dry-Run Preview" to run deterministic checks and your picked Ollama model without modifying GitHub.</pre>
+          </div>
+          <div class="card preview-card">
+            <div class="card-head">
+              <h2>Rendered Review</h2>
+              <button class="btn ghost sm" id="btn-copy-summary">Copy Markdown</button>
+            </div>
+            <pre class="log-pre" id="review-markdown">No output yet.</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- SETTINGS VIEW -->
+      <section class="view" id="view-settings">
+        <header class="view-head">
+          <div>
+            <h1>Settings</h1>
+            <p class="muted">Saved to <code id="settings-config-path">~/.comedy-agent/config.json</code>. Self-hosted runner jobs on this PC read it automatically.</p>
+          </div>
+        </header>
+
+        <div class="settings-scroll">
+          <div class="card form-card">
+            <h2>Ollama Server</h2>
+            <div class="form-row">
+              <div class="field grow">
+                <label for="cfg-ollama-url">Server URL &amp; port</label>
+                <input type="text" id="cfg-ollama-url" placeholder="http://127.0.0.1:11434">
+              </div>
+              <button class="btn" id="btn-test-ollama">Test</button>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="cfg-thinking">Thinking mode</label>
+                <select id="cfg-thinking">
+                  <option value="auto">Auto (off for JSON schemas, on for agent)</option>
+                  <option value="on">On (for thinking-capable models)</option>
+                  <option value="off">Off (fastest)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfg-num-ctx">Context window</label>
+                <select id="cfg-num-ctx">
+                  <option value="0">Auto (sized to diff &amp; model)</option>
+                  <option value="8192">8,192 tokens</option>
+                  <option value="16384">16,384 tokens</option>
+                  <option value="32768">32,768 tokens</option>
+                  <option value="65536">65,536 tokens</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="card form-card">
+            <h2>Bot Identity</h2>
+            <div class="form-grid">
+              <div class="field">
+                <label for="cfg-bot-name">Git commit author / bot name</label>
+                <input type="text" id="cfg-bot-name" placeholder="ComedyAgent[bot]">
+              </div>
+              <div class="field">
+                <label for="cfg-mention">Mention handle</label>
+                <input type="text" id="cfg-mention" placeholder="@ComedyAgent">
+              </div>
+            </div>
+            <div class="field">
+              <label for="cfg-bot-email">Commit email (for GitHub Contributors attribution)</label>
+              <input type="text" id="cfg-bot-email" placeholder="41898282+github-actions[bot]@users.noreply.github.com">
+            </div>
+            <div class="btn-row">
+              <button class="btn primary" id="btn-save-settings">Save Settings</button>
+              <button class="btn" id="btn-sync-gh-vars">Sync Model to GitHub Repo Variable</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- GITHUB SETUP VIEW -->
+      <section class="view" id="view-setup">
+        <header class="view-head">
+          <div>
+            <h1>GitHub Runner &amp; Bot Identity</h1>
+            <p class="muted">Connect this PC as a self-hosted runner so GitHub pull requests and <code id="setup-mention">@ComedyAgent</code> comments run locally on Ollama.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn" id="btn-refresh-setup">Refresh</button>
+          </div>
+        </header>
+
+        <div class="settings-scroll">
+          <div class="card form-card">
+            <div class="card-head">
+              <h2>Self-Hosted Runners (<span id="setup-repo">...</span>)</h2>
+            </div>
+            <div id="runner-list" class="runner-list"></div>
+          </div>
+
+          <div class="card form-card">
+            <div class="card-head">
+              <h2>Runner Setup Guide</h2>
+              <div class="seg-group" id="os-guide-tabs">
+                <button class="seg active" data-os="windows">Windows</button>
+                <button class="seg" data-os="macos">macOS</button>
+                <button class="seg" data-os="linux">Linux</button>
+              </div>
+            </div>
+            <div id="runner-guide-steps" class="guide-steps"></div>
+          </div>
+
+          <div class="card form-card">
+            <h2 id="app-guide-title">Optional: ComedyAgent[bot] GitHub App</h2>
+            <p class="muted" id="app-guide-summary"></p>
+            <div id="app-guide-steps" class="guide-steps"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Confirmation modal (no system browser confirm) -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2 id="modal-title">Confirm</h2>
+      <p class="muted" id="modal-body"></p>
+      <div class="btn-row end">
+        <button class="btn" id="modal-cancel">Cancel</button>
+        <button class="btn primary" id="modal-confirm">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-root" aria-live="polite"></div>
+  <script src="/client.js"></script>
+</body>
+</html>

@@ -1,8 +1,8 @@
 # Keeps the issues tidy and the labels honest, like OpenCode's triage workflows. No model runs here and nothing from an
 # issue or a pull request is executed: only labels, fixed comments, closing and locking.
-#   label guard   some labels make the automation act: start Claude, make a bigger release, turn auto-fix off, close
+#   label guard   some labels make the automation act: start ComedyAgent, make a bigger release, turn auto-fix off, close
 #                 or lock. Only people who can push here may set them. Anyone else's is taken off again, also one that
-#                 an issue form adds for whoever opens it (the "Claude task" form does)
+#                 an issue form adds for whoever opens it (the "ComedyAgent task" form does)
 #   needs info    an issue with this label that nobody wrote in for 14 days is closed with a comment; an answer from
 #                 the person who opened it takes the label off
 #   spam          a maintainer's spam label closes the issue or pull request and locks it
@@ -23,9 +23,10 @@ on:
 permissions: {}
 
 env:
-  # The labels that make something happen, one per line. Keep in step with claude.yml, build.yml and
-  # claude-code-review.yml (and scripts/checks/release-review.test.mjs).
+  # The labels that make something happen, one per line. Keep in step with comedy-agent.yml, comedy-agent-review.yml,
+  # build.yml, and scripts/checks/release-review.test.mjs.
   GUARDED: |
+    comedy-agent/implement
     claude/implement
     release/minor
     release/major
@@ -59,7 +60,7 @@ jobs:
           grep -qxF -- "$ADDED" <<< "$GUARDED" || exit 0
           gh api --method DELETE "repos/$REPO/issues/$NUMBER/labels/$(jq -rn --arg l "$ADDED" '$l|@uri')" > /dev/null
           echo "Took off $ADDED (set by $SENDER, $level)." | tee -a "$GITHUB_STEP_SUMMARY"
-          gh api "repos/$REPO/issues/$NUMBER/comments" -f body="Only a maintainer can set the label $ADDED, because it makes the automation act (start Claude, change a release, turn checks off, or close). A maintainer will look at this and add it if it fits." > /dev/null
+          gh api "repos/$REPO/issues/$NUMBER/comments" -f body="Only a maintainer can set the label $ADDED, because it makes the automation act (start ComedyAgent, change a release, turn checks off, or close). A maintainer will look at this and add it if it fits." > /dev/null
 
   spam:
     if: >-

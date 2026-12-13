@@ -1,0 +1,531 @@
+// ComedyAgent Model Switcher & Control App — local-only HTTP server (127.0.0.1) with zero external dependencies.
+// Opens as a native-feeling dark desktop window (Edge/Chrome --app mode on Windows/macOS/Linux) with zero downloads.
+// Lets you scroll installed Ollama models, click to switch Reviewer/Verifier/Fixer models, run live dry-run or PR reviews,
+// sync repo variables, and inspect self-hosted runner readiness.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import {
+  DEFAULT_PORT,
+  loadConfig,
+  saveConfig,
+  defaultConfigPath,
+  normalizeOllamaUrl,
+  VALID_REVIEW_MODES,
+  VALID_THINKING_MODES,
+} from './config.mjs';
+import { checkHealth, listModels, pickModel, matchInstalledModel } from './ollama.mjs';
+import { detectRepo, listRunners, runnerGuide, githubAppGuide } from './setup-runner.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const UI_DIR = path.join(HERE, 'ui');
+const MAX_BODY_BYTES = 128 * 1024;
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json; charset=utf-8',
+};
+
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+
+function isAllowedLoopbackHost(hostHeader, boundPort) {
+  const h = String(hostHeader || '').trim().toLowerCase();
+  if (!h) return false;
+  return h === `127.0.0.1:${boundPort}` || h === `localhost:${boundPort}` || h === `[::1]:${boundPort}`;
+}
+
+function isAllowedOrigin(originHeader, boundPort) {
+  if (!originHeader) return true;
+  try {
+    const u = new URL(originHeader);
+    if (u.protocol !== 'http:') return false;
+    const hostOk = u.hostname === '127.0.0.1' || u.hostname === 'localhost' || u.hostname === '::1';
+    return hostOk && String(u.port || '80') === String(boundPort);
+  } catch {
+    return false;
+  }
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let total = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > MAX_BODY_BYTES) {
+        req.destroy();
+        reject(Object.assign(new Error('Request body too large'), { status: 413 }));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8').trim();
+      if (!raw) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(Object.assign(new Error('Invalid JSON payload'), { status: 400 }));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function sendJson(res, status, data) {
+  const payload = JSON.stringify(data);
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'content-security-policy': CSP,
+    'x-content-type-options': 'nosniff',
+  });
+  res.end(payload);
+}
+
+function listRecentPrs(repo, cwd) {
+  if (!repo) return { ok: false, prs: [], error: 'No GitHub repository detected.' };
+  try {
+    const raw = execFileSync('gh', [
+      'pr', 'list', '--repo', repo, '--state', 'all', '--limit', '20',
+      '--json', 'number,title,state,headRefName,headRefOid,baseRefName,updatedAt,isDraft,url',
+    ], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const list = JSON.parse(raw || '[]');
+    return { ok: true, prs: Array.isArray(list) ? list : [], error: '' };
+  } catch (err) {
+    return { ok: false, prs: [], error: String(err.stderr || err.message || err).trim() };
+  }
+}
+
+function syncRepoVariables({ repo, model, reviewMode, cwd }) {
+  if (!repo) throw new Error('No GitHub repository detected.');
+  const updated = [];
+  if (model) {
+    execFileSync('gh', ['variable', 'set', 'COMEDY_AGENT_MODEL', '--repo', repo, '--body', model], {
+      cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    updated.push(`COMEDY_AGENT_MODEL=${model}`);
+  }
+  if (reviewMode && VALID_REVIEW_MODES.includes(reviewMode)) {
+    execFileSync('gh', ['variable', 'set', 'COMEDY_AGENT_REVIEW_MODE', '--repo', repo, '--body', reviewMode], {
+      cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    updated.push(`COMEDY_AGENT_REVIEW_MODE=${reviewMode}`);
+  }
+  return updated;
+}
+
+export function createAppServer({
+  configPath,
+  repoDir = process.cwd(),
+  env = process.env,
+  fetchImpl = fetch,
+  runPrImpl = null,
+  listPrsImpl = null,
+  listRunnersImpl = null,
+  syncVarsImpl = null,
+} = {}) {
+  let boundPort = 0;
+  let activeJob = null;
+
+  const getRepo = () => detectRepo(repoDir);
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      if (!boundPort) {
+        const addr = server.address();
+        boundPort = typeof addr === 'object' && addr ? addr.port : 0;
+      }
+      if (!isAllowedLoopbackHost(req.headers.host, boundPort)) {
+        return sendJson(res, 403, { ok: false, error: 'Forbidden host header' });
+      }
+      if (!isAllowedOrigin(req.headers.origin, boundPort)) {
+        return sendJson(res, 403, { ok: false, error: 'Cross-origin requests are blocked' });
+      }
+
+      const url = new URL(req.url || '/', `http://127.0.0.1:${boundPort}`);
+      const pathname = url.pathname;
+      const method = (req.method || 'GET').toUpperCase();
+
+      // Require custom header on state-changing API requests (CSRF defense)
+      if (pathname.startsWith('/api/') && method !== 'GET' && method !== 'HEAD') {
+        if (req.headers['x-comedy-agent'] !== '1') {
+          return sendJson(res, 403, { ok: false, error: 'Missing X-Comedy-Agent header' });
+        }
+      }
+
+      // ---- Static UI files
+      if (!pathname.startsWith('/api/')) {
+        if (method !== 'GET' && method !== 'HEAD') {
+          return sendJson(res, 405, { ok: false, error: 'Method not allowed' });
+        }
+        const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+        const resolved = path.resolve(UI_DIR, rel);
+        if (!resolved.startsWith(UI_DIR + path.sep) && resolved !== UI_DIR) {
+          res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
+          return res.end('Forbidden');
+        }
+        if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+          res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+          return res.end('Not found');
+        }
+        const ext = path.extname(resolved).toLowerCase();
+        const body = fs.readFileSync(resolved);
+        res.writeHead(200, {
+          'content-type': MIME[ext] || 'application/octet-stream',
+          'cache-control': 'no-store',
+          'content-security-policy': CSP,
+          'x-content-type-options': 'nosniff',
+        });
+        return res.end(method === 'HEAD' ? undefined : body);
+      }
+
+      // ---- API routes
+      if (method === 'GET' && pathname === '/api/state') {
+        const config = loadConfig({ configPath, env });
+        const health = await checkHealth(config.ollamaUrl, { fetchImpl });
+        const models = health.ok ? await listModels(config.ollamaUrl, { fetchImpl }).catch(() => []) : [];
+        const resolved = {
+          reviewer: pickModel({ config, role: 'reviewer', models }),
+          verifier: pickModel({ config, role: 'verifier', models }),
+          fixer: pickModel({ config, role: 'fixer', models, preferTools: true }),
+        };
+        return sendJson(res, 200, {
+          ok: true,
+          config,
+          configPath: configPath ? path.resolve(configPath) : defaultConfigPath(env),
+          ollama: health,
+          models,
+          resolved,
+          repo: getRepo(),
+          platform: process.platform,
+          jobRunning: Boolean(activeJob && !activeJob.done),
+        });
+      }
+
+      if (method === 'GET' && pathname === '/api/models') {
+        const config = loadConfig({ configPath, env });
+        const targetUrl = url.searchParams.get('ollamaUrl') ? normalizeOllamaUrl(url.searchParams.get('ollamaUrl')) : config.ollamaUrl;
+        const health = await checkHealth(targetUrl, { fetchImpl });
+        const models = health.ok ? await listModels(targetUrl, { fetchImpl }).catch(() => []) : [];
+        return sendJson(res, 200, { ok: true, ollama: health, models });
+      }
+
+      if (method === 'POST' && pathname === '/api/select-model') {
+        const body = await readJsonBody(req);
+        const role = String(body.role || 'default');
+        if (!['default', 'reviewer', 'verifier', 'fixer'].includes(role)) {
+          return sendJson(res, 400, { ok: false, error: `Invalid role "${role}"` });
+        }
+        const model = String(body.model ?? '').trim();
+        const config = loadConfig({ configPath, env });
+        // Non-empty model selection must exist on Ollama (unless role override is being cleared back to default)
+        if (model) {
+          const health = await checkHealth(config.ollamaUrl, { fetchImpl });
+          if (!health.ok) {
+            return sendJson(res, 503, { ok: false, error: `Ollama is offline at ${config.ollamaUrl}: ${health.error}` });
+          }
+          const installed = await listModels(config.ollamaUrl, { fetchImpl });
+          const matched = matchInstalledModel(model, installed);
+          if (!matched) {
+            return sendJson(res, 400, {
+              ok: false,
+              error: `Model "${model}" is not installed on Ollama. Available: ${installed.map((m) => m.name).join(', ') || 'none'}`,
+            });
+          }
+          const saved = saveConfig({ models: { [role]: matched.name } }, { configPath, env });
+          return sendJson(res, 200, { ok: true, role, model: matched.name, config: saved.config, configPath: saved.path });
+        }
+        const saved = saveConfig({ models: { [role]: '' } }, { configPath, env });
+        return sendJson(res, 200, { ok: true, role, model: '', config: saved.config, configPath: saved.path });
+      }
+
+      if (method === 'POST' && pathname === '/api/config') {
+        const body = await readJsonBody(req);
+        const patch = {};
+        if (body.ollamaUrl !== undefined) patch.ollamaUrl = normalizeOllamaUrl(body.ollamaUrl);
+        if (body.reviewMode !== undefined) {
+          if (!VALID_REVIEW_MODES.includes(body.reviewMode)) {
+            return sendJson(res, 400, { ok: false, error: `Invalid reviewMode "${body.reviewMode}"` });
+          }
+          patch.reviewMode = body.reviewMode;
+        }
+        if (body.thinking !== undefined) {
+          if (!VALID_THINKING_MODES.includes(body.thinking)) {
+            return sendJson(res, 400, { ok: false, error: `Invalid thinking mode "${body.thinking}"` });
+          }
+          patch.thinking = body.thinking;
+        }
+        if (body.autoFix !== undefined) patch.autoFix = Boolean(body.autoFix);
+        if (body.numCtx !== undefined) patch.numCtx = Number(body.numCtx) || 0;
+        if (body.temperature !== undefined) patch.temperature = Number(body.temperature);
+        if (body.timeoutMs !== undefined) patch.timeoutMs = Number(body.timeoutMs);
+        if (body.botName !== undefined) patch.botName = String(body.botName);
+        if (body.botEmail !== undefined) patch.botEmail = String(body.botEmail);
+        if (body.mentionHandle !== undefined) patch.mentionHandle = String(body.mentionHandle);
+        if (body.models && typeof body.models === 'object') patch.models = body.models;
+        const saved = saveConfig(patch, { configPath, env });
+        return sendJson(res, 200, { ok: true, config: saved.config, configPath: saved.path });
+      }
+
+      if (method === 'GET' && pathname === '/api/prs') {
+        const repo = getRepo();
+        const resPrs = listPrsImpl ? await listPrsImpl(repo) : listRecentPrs(repo, repoDir);
+        return sendJson(res, 200, { ok: true, repo, ...resPrs });
+      }
+
+      if (method === 'GET' && pathname === '/api/setup') {
+        const repo = getRepo() || 'OWNER/REPO';
+        const runners = listRunnersImpl ? await listRunnersImpl(repo) : listRunners(repo, repoDir);
+        return sendJson(res, 200, {
+          ok: true,
+          repo,
+          runners,
+          guides: {
+            windows: runnerGuide({ repo, platform: 'windows' }),
+            macos: runnerGuide({ repo, platform: 'macos' }),
+            linux: runnerGuide({ repo, platform: 'linux' }),
+          },
+          appGuide: githubAppGuide({ repo }),
+        });
+      }
+
+      if (method === 'POST' && pathname === '/api/sync-github-vars') {
+        const config = loadConfig({ configPath, env });
+        const repo = getRepo();
+        const health = await checkHealth(config.ollamaUrl, { fetchImpl });
+        const models = health.ok ? await listModels(config.ollamaUrl, { fetchImpl }).catch(() => []) : [];
+        const picked = pickModel({ config, role: 'reviewer', models });
+        const modelToSync = picked.model || config.models.default || config.models.reviewer;
+        if (!modelToSync) {
+          return sendJson(res, 400, { ok: false, error: 'Pick an Ollama model first before syncing to GitHub Variables.' });
+        }
+        const updated = syncVarsImpl
+          ? await syncVarsImpl({ repo, model: modelToSync, reviewMode: config.reviewMode })
+          : syncRepoVariables({ repo, model: modelToSync, reviewMode: config.reviewMode, cwd: repoDir });
+        return sendJson(res, 200, { ok: true, repo, updated });
+      }
+
+      if (method === 'POST' && pathname === '/api/review/run') {
+        if (activeJob && !activeJob.done) {
+          return sendJson(res, 409, { ok: false, error: 'A review run is already in progress.' });
+        }
+        const body = await readJsonBody(req);
+        const pr = body.pr ? Number(body.pr) : 0;
+        const localOnly = !pr || Boolean(body.localOnly);
+        const dryRun = body.postToGithub === true ? false : true;
+        if (!dryRun && localOnly) {
+          return sendJson(res, 400, { ok: false, error: 'Cannot post to GitHub in local diff mode; select a PR first.' });
+        }
+        const config = loadConfig({ configPath, env });
+        const ac = new AbortController();
+        const job = {
+          id: `rev_${Date.now()}`,
+          pr: localOnly ? null : pr,
+          localOnly,
+          dryRun,
+          done: false,
+          aborted: false,
+          error: '',
+          events: [],
+          result: null,
+          ac,
+          listeners: new Set(),
+        };
+        activeJob = job;
+
+        const emit = (evt) => {
+          const entry = { ts: new Date().toISOString(), ...evt };
+          job.events.push(entry);
+          for (const listener of job.listeners) listener(entry);
+        };
+
+        (async () => {
+          try {
+            let runner = runPrImpl;
+            if (!runner) {
+              const mod = await import('./review-engine.mjs');
+              runner = mod.runPr;
+            }
+            const repo = getRepo();
+            emit({ phase: 'start', message: localOnly ? 'Starting local diff review...' : `Starting review for PR #${pr}...` });
+            const result = await runner({
+              repo,
+              pr: localOnly ? undefined : pr,
+              cwd: repoDir,
+              config,
+              dryRun,
+              localOnly,
+              env,
+              fetchImpl,
+              signal: ac.signal,
+              onProgress: (p) => emit(p),
+            });
+            job.result = result;
+            job.done = true;
+            emit({ phase: 'done', message: 'Review complete.', result });
+          } catch (err) {
+            job.error = err?.message || String(err);
+            job.done = true;
+            emit({ phase: 'error', message: job.error });
+          } finally {
+            for (const listener of job.listeners) listener(null);
+            job.listeners.clear();
+          }
+        })();
+
+        return sendJson(res, 202, { ok: true, jobId: job.id });
+      }
+
+      if (method === 'POST' && pathname === '/api/review/stop') {
+        if (activeJob && !activeJob.done) {
+          activeJob.aborted = true;
+          activeJob.ac.abort(new Error('Stopped by user'));
+        }
+        return sendJson(res, 200, { ok: true });
+      }
+
+      if (method === 'GET' && pathname === '/api/review/stream') {
+        if (!activeJob) {
+          return sendJson(res, 404, { ok: false, error: 'No review job found.' });
+        }
+        res.writeHead(200, {
+          'content-type': 'text/event-stream; charset=utf-8',
+          'cache-control': 'no-cache, no-transform',
+          connection: 'keep-alive',
+          'content-security-policy': CSP,
+        });
+        const writeEvt = (entry) => {
+          if (!entry) {
+            res.end();
+            return;
+          }
+          res.write(`data: ${JSON.stringify(entry)}\n\n`);
+        };
+        for (const e of activeJob.events) writeEvt(e);
+        if (activeJob.done) {
+          res.end();
+          return;
+        }
+        activeJob.listeners.add(writeEvt);
+        req.on('close', () => {
+          activeJob?.listeners.delete(writeEvt);
+        });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/review/status') {
+        if (!activeJob) return sendJson(res, 200, { ok: true, active: false });
+        return sendJson(res, 200, {
+          ok: true,
+          active: true,
+          id: activeJob.id,
+          done: activeJob.done,
+          error: activeJob.error,
+          events: activeJob.events,
+          result: activeJob.result,
+        });
+      }
+
+      return sendJson(res, 404, { ok: false, error: 'Unknown API route' });
+    } catch (err) {
+      const status = Number(err?.status) || 500;
+      if (!res.headersSent) {
+        sendJson(res, status, { ok: false, error: err?.message || String(err) });
+      } else {
+        res.end();
+      }
+    }
+  });
+
+  const abortActive = () => {
+    if (activeJob && !activeJob.done) {
+      activeJob.ac.abort(new Error('Server closing'));
+    }
+  };
+  server.on('close', abortActive);
+  return { server, abortActive };
+}
+
+export function openAppWindow(url) {
+  const trySpawn = (cmd, args) => {
+    try {
+      const child = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true });
+      child.unref();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (process.platform === 'win32') {
+    const edgePaths = [
+      path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Microsoft\\Edge\\Application\\msedge.exe'),
+      path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Microsoft\\Edge\\Application\\msedge.exe'),
+    ];
+    for (const p of edgePaths) {
+      if (fs.existsSync(p) && trySpawn(p, [`--app=${url}`, '--window-size=1140,760'])) return true;
+    }
+    return trySpawn('cmd.exe', ['/c', 'start', '', url]);
+  }
+  if (process.platform === 'darwin') {
+    const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+    const edge = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge';
+    if (fs.existsSync(edge) && trySpawn(edge, [`--app=${url}`, '--window-size=1140,760'])) return true;
+    if (fs.existsSync(chrome) && trySpawn(chrome, [`--app=${url}`, '--window-size=1140,760'])) return true;
+    return trySpawn('open', [url]);
+  }
+  for (const bin of ['microsoft-edge', 'google-chrome', 'chromium', 'chromium-browser']) {
+    if (trySpawn(bin, [`--app=${url}`, '--window-size=1140,760'])) return true;
+  }
+  return trySpawn('xdg-open', [url]);
+}
+
+export async function startApp({
+  port,
+  openBrowser = true,
+  configPath,
+  repoDir = process.cwd(),
+  env = process.env,
+} = {}) {
+  const cfg = loadConfig({ configPath, env });
+  const targetPort = port !== undefined ? Number(port) : (cfg.port || DEFAULT_PORT);
+  const { server } = createAppServer({ configPath, repoDir, env });
+
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(targetPort, '127.0.0.1', () => {
+      server.removeListener('error', reject);
+      resolve();
+    });
+  });
+
+  const addr = server.address();
+  const actualPort = typeof addr === 'object' && addr ? addr.port : targetPort;
+  const url = `http://127.0.0.1:${actualPort}`;
+  console.log(`ComedyAgent Model Switcher running at ${url}`);
+  console.log(`Config: ${configPath ? path.resolve(configPath) : defaultConfigPath(env)}`);
+  if (openBrowser) openAppWindow(url);
+
+  const shutdown = () => {
+    server.close(() => process.exit(0));
+  };
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+  return { server, url, port: actualPort };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  const noOpen = args.includes('--no-open');
+  const portIdx = args.indexOf('--port');
+  const port = portIdx >= 0 ? Number(args[portIdx + 1]) : undefined;
+  startApp({ port, openBrowser: !noOpen }).catch((err) => {
+    console.error(`Failed to start ComedyAgent app: ${err.message || err}`);
+    process.exit(1);
+  });
+}

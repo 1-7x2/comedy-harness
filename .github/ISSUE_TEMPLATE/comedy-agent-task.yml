@@ -1,13 +1,13 @@
-name: Claude task
-description: A small, well-scoped change that Claude turns into a pull request (maintainers only)
-labels: ["claude/implement"]
+name: ComedyAgent task
+description: A small, well-scoped change that ComedyAgent turns into a pull request using local Ollama (maintainers only)
+labels: ["comedy-agent/implement"]
 body:
   - type: markdown
     attributes:
       value: |
-        The `claude/implement` label on this issue starts Claude Code in GitHub Actions, but only when someone with write access to the repository opens it or adds the label. Claude makes the change on an `issue-<number>-...` branch, runs the checks, and opens a pull request that closes this issue. Build setups and Claude Code Review then run on that pull request.
+        The `comedy-agent/implement` label on this issue starts ComedyAgent in GitHub Actions (running on your self-hosted Ollama runner), but only when someone with write access to the repository opens it or adds the label. ComedyAgent makes the change on an `issue-<number>-...` branch, runs the checks, and opens a pull request that closes this issue. Build setups and ComedyAgent Review then run on that pull request.
 
-        The tighter the scope, the better the result. Claude reads everything written here, so keep it to the task.
+        The tighter the scope, the better the result. ComedyAgent reads everything written here, so keep it to the task.
 
   - type: textarea
     id: goal
@@ -56,7 +56,7 @@ body:
     id: checks
     attributes:
       label: Checks to run
-      description: The commands that must pass before Claude commits. The usual ones are already filled in.
+      description: The commands that must pass before ComedyAgent commits. The usual ones are already filled in.
       render: bash
       value: |
         node --test scripts/checks

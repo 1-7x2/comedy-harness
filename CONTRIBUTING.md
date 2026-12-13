@@ -8,9 +8,9 @@ Open an issue with one of the forms:
 
 - **Bug report**: what happened, what you expected, the steps, your OS, and the app's version or commit.
 - **Feature request**: the problem first, then the idea.
-- **Claude task**: for the maintainer. A small, well-scoped change that Claude turns into a pull request by itself (see below).
+- **ComedyAgent task**: for the maintainer. A small, well-scoped change that ComedyAgent turns into a pull request using local Ollama (see below).
 
-Labels sort the issues. `area/...` says which part of the app it's about, `platform/...` which OS, and `status/...` or `needs info` where it stands. You don't need to set them yourself. Labels that make the automation act (`claude/implement`, `release/minor`, `release/major`, `no-auto-fix`, `spam`, `needs info`, `pending close`, `contributor`) can only be set by maintainers: the Triage workflow takes them off again when anyone else sets them, also when an issue form adds one.
+Labels sort the issues. `area/...` says which part of the app it's about, `platform/...` which OS, and `status/...` or `needs info` where it stands. You don't need to set them yourself. Labels that make the automation act (`comedy-agent/implement`, `claude/implement`, `release/minor`, `release/major`, `no-auto-fix`, `spam`, `needs info`, `pending close`, `contributor`) can only be set by maintainers: the Triage workflow takes them off again when anyone else sets them, also when an issue form adds one.
 
 Security problems go through the private form instead: see [SECURITY.md](SECURITY.md).
 
@@ -19,7 +19,7 @@ Security problems go through the private form instead: see [SECURITY.md](SECURIT
 1. Make a branch with a short kebab-case name that says what it's about (`sidebar-scroll-fix`, not `patch-1`).
 2. Keep the change to what the issue asks for. No unrelated reformatting or renaming.
 3. Run the checks below before you push.
-4. Open the pull request and fill in the template. **Build setups** runs every check (on Windows) and builds the setups for Windows, macOS and Linux, and **Claude Code Review** reviews the change once that passes: four reviewers with their own subjects, then a second check of everything they found. Its summary comment says what was confirmed and what was left out, and why. Both need to be green. On a branch of this repository, **auto-fix** then fixes what they found (see below).
+4. Open the pull request and fill in the template. **Build setups** runs every check (on Windows) and builds the setups for Windows, macOS and Linux, and **ComedyAgent Review** reviews the change once that passes: deterministic automated rule/safety checks plus local Ollama review and a second check of everything found. Its summary comment says what was confirmed and what was left out, and why. Both need to be green. On a branch of this repository, **auto-fix** then fixes what they found (see below).
 
 ### Checks
 
@@ -37,16 +37,17 @@ node --check server.js              # a quick syntax check (any changed .js file
 - **Edit files, don't rewrite them.** Small, surgical changes are easier to review.
 - **Windows, macOS and Linux.** Something new on one OS needs its closest equivalent on the other two.
 
-## Claude tasks: from an issue to a pull request
+## ComedyAgent tasks: from an issue to a pull request
 
-The repository runs Claude Code in GitHub Actions (`.github/workflows/claude.yml`). Only people with write access to the repository can start it.
+The repository runs **ComedyAgent** in GitHub Actions (`.github/workflows/comedy-agent.yml` and `.github/workflows/comedy-agent-review.yml`) backed by deterministic static checks and your local Ollama models via a self-hosted runner (`comedy-agent`). Only people with write access to the repository can start it.
 
-- **Turn an issue into a pull request**: open a **Claude task** issue, or add the `claude/implement` label to any issue. Claude reads the issue, makes the change on an `issue-<number>-...` branch, runs the checks, and opens a pull request that closes the issue. The builds and the review then run on it like on any other pull request.
-- **Ask for changes**: comment `@claude` and what you want on the pull request (or on a line of its diff). Claude pushes the fix to the same branch.
-- **Ask a question**: comment `@claude` on an issue or pull request.
-- **Auto-fix** (on by default, in `.github/workflows/claude-code-review.yml`): when a build or a check fails, or the review confirms a problem, Claude fixes it on the pull request's branch and pushes, and the builds run again. A comment says what it did, or why it changed nothing. It stops after three pushes in a row. Add the label `no-auto-fix` to turn it off for a pull request. Pull requests from forks are not touched.
+- **Switch which Ollama model reviews or fixes**: open the Model Switcher app (`scripts/comedy-agent/launch.cmd` on Windows, `launch.command` on macOS, `launch.sh` on Linux, or `npm run agent:app` from the repo root) and click any installed Ollama model. Your selection is saved to `~/.comedy-agent/config.json` and picked up automatically by the next run.
+- **Turn an issue into a pull request**: open a **ComedyAgent task** issue, or add the `comedy-agent/implement` label to any issue. ComedyAgent reads the issue, makes the change on an `issue-<number>-...` branch, runs the checks, and opens a pull request that closes the issue. The builds and the review then run on it like on any other pull request.
+- **Ask for changes**: comment `@ComedyAgent` (or `@comedy-agent`) and what you want on the pull request (or on a line of its diff). ComedyAgent pushes the fix to the same branch with `Co-authored-by` attribution.
+- **Ask a question**: comment `@ComedyAgent` on an issue or pull request.
+- **Auto-fix** (on by default, in `.github/workflows/comedy-agent-review.yml`): when a build or a check fails, or the review confirms a problem, ComedyAgent fixes it on the pull request's branch and pushes, and the builds run again. A comment says what it did, or why it changed nothing. It stops after three pushes in a row. Add the label `no-auto-fix` to turn it off for a pull request. Pull requests from forks are not touched.
 
-Claude follows [CLAUDE.md](CLAUDE.md), and the review also follows [REVIEW.md](REVIEW.md), both as they are on `main`, so a pull request can't loosen its own review. A good Claude task names the files or area to work in, what must not change, and how to tell it's done.
+ComedyAgent follows [CLAUDE.md](CLAUDE.md), and the review also follows [REVIEW.md](REVIEW.md), both as they are on `main`, so a pull request can't loosen its own review. A good ComedyAgent task names the files or area to work in, what must not change, and how to tell it's done.
 
 ## Releases
 

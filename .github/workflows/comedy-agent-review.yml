@@ -1,0 +1,433 @@
+name: ComedyAgent Review
+
+# Local-first replacement for Claude Code Review, powered by deterministic static checks + local Ollama models.
+# Switch which installed Ollama model reviews PRs at any time via the ComedyAgent Model Switcher app
+# (npm run agent:app) or ~/.comedy-agent/config.json — no workflow edits required.
+#
+#   input                (ubuntu-latest) waits for "Build setups" on the same commit, prepares one patch per changed
+#                        file (skipping generated/translation files; incremental since last complete ComedyAgent review),
+#                        and loads CLAUDE.md, REVIEW.md and scripts/comedy-agent/ from main so a PR cannot loosen its
+#                        own review rules.
+#   review               (self-hosted, comedy-agent) runs the deterministic static analyzers (rules, CI, i18n/docs,
+#                        test integrity, security, syntax, determinism) + local Ollama semantic review & second-check.
+#   comedy-agent-review  (ubuntu-latest) posts confirmed inline notes via POST /pulls/{pr}/reviews and maintains one
+#                        updated summary comment marked <!-- comedy-agent-review sha=... -->.
+#   auto-fix             (self-hosted, comedy-agent) when builds failed or review confirmed problems, fixes them on the
+#                        PR branch using local Ollama + repo checks, commits with Co-authored-by trailers, and pushes
+#                        (up to 3 bot pushes in a row; skipped on forks and with label no-auto-fix).
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Pull request number to review'
+        required: true
+        type: string
+      model:
+        description: 'Optional Ollama model override (leave blank to use your ComedyAgent app selection)'
+        required: false
+        default: ''
+        type: string
+      review_mode:
+        description: 'Review mode override (leave blank to use app config: hybrid, deep, or automated)'
+        required: false
+        default: ''
+        type: string
+      dry_run:
+        description: 'Preview in job summary only without posting comments to GitHub'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  input:
+    if: ${{ github.event_name == 'workflow_dispatch' || (!github.event.pull_request.draft && github.actor != 'dependabot[bot]') }}
+    concurrency:
+      group: comedy-agent-input-${{ github.event.pull_request.number || inputs.pr_number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      actions: read
+    outputs:
+      pr: ${{ steps.meta.outputs.pr }}
+      sha: ${{ steps.meta.outputs.sha }}
+      base: ${{ steps.meta.outputs.base }}
+      branch: ${{ steps.meta.outputs.branch }}
+      is_fork: ${{ steps.meta.outputs.is_fork }}
+      failed: ${{ steps.builds.outputs.failed }}
+      broken: ${{ steps.builds.outputs.broken }}
+      run_id: ${{ steps.builds.outputs.run_id }}
+      count: ${{ steps.prepare.outputs.count }}
+    steps:
+      - name: Resolve pull request metadata
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_PR: ${{ github.event.pull_request.number }}
+          INPUT_PR: ${{ inputs.pr_number }}
+        run: |
+          PR="${EVENT_PR:-$INPUT_PR}"
+          if ! [[ "$PR" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid pull request number: $PR"
+            exit 1
+          fi
+          json=$(gh api "repos/$REPO/pulls/$PR")
+          sha=$(jq -r '.head.sha' <<< "$json")
+          base=$(jq -r '.base.ref' <<< "$json")
+          branch=$(jq -r '.head.ref' <<< "$json")
+          head_repo=$(jq -r '.head.repo.full_name // ""' <<< "$json")
+          is_fork="true"
+          if [ "$head_repo" = "$REPO" ]; then is_fork="false"; fi
+          {
+            echo "pr=$PR"
+            echo "sha=$sha"
+            echo "base=$base"
+            echo "branch=$branch"
+            echo "is_fork=$is_fork"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Wait for the build checks
+        id: builds
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ steps.meta.outputs.sha }}
+        run: |
+          run_id=""; status=""
+          for i in $(seq 1 120); do
+            read -r run_id status < <(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=pull_request&per_page=50" \
+              --jq '[.workflow_runs[] | select(.name == "Build setups")] | sort_by(.created_at) | last | "\(.id // "") \(.status // "")"') || true
+            [ -n "$run_id" ] && [ "$status" = "completed" ] && break
+            if [ -z "$run_id" ] && [ "$i" -ge 9 ]; then
+              echo "::warning::No Build setups run was found for $SHA after 3 minutes; reviewing without it."
+              exit 0
+            fi
+            sleep 20
+          done
+          if [ "$status" != "completed" ]; then
+            echo "failed=still running after 40 minutes" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh api "repos/$REPO/actions/runs/$run_id/jobs?per_page=50" \
+            --jq '.jobs[] | "\(.name): \(.conclusion)"' | tee -a "$GITHUB_STEP_SUMMARY"
+          failed=$(gh api "repos/$REPO/actions/runs/$run_id/jobs?per_page=50" \
+            --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .name] | join(", ")')
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+          broken=$(gh api "repos/$REPO/actions/runs/$run_id/jobs?per_page=50" \
+            --jq '[.jobs[] | select(.conclusion == "failure") | .name] | join(", ")')
+          { echo "broken=$broken"; echo "run_id=$run_id"; } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout the pull request
+        if: steps.builds.outputs.failed == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.meta.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        if: steps.builds.outputs.failed == ''
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: Save trusted scripts and review input
+        id: prepare
+        if: steps.builds.outputs.failed == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ steps.meta.outputs.pr }}
+          SHA: ${{ steps.meta.outputs.sha }}
+          MAIN: ${{ github.event.repository.default_branch }}
+          BASE: ${{ steps.meta.outputs.base }}
+          WORK: ${{ runner.temp }}/comedy-agent-input
+        run: |
+          git fetch -q origin "$BASE" "$MAIN"
+          mkdir -p "$WORK/scripts" "$WORK/pr"
+          # Load scripts/comedy-agent/ from origin/main when present so a PR cannot alter its own review engine.
+          if git cat-file -e "origin/$MAIN:scripts/comedy-agent/review-engine.mjs" 2>/dev/null; then
+            git archive "origin/$MAIN" scripts/comedy-agent | tar -x -C "$WORK/scripts" --strip-components=2
+          else
+            cp -R scripts/comedy-agent/. "$WORK/scripts/"
+          fi
+          node "$WORK/scripts/review-engine.mjs" prepare "$WORK/pr"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.builds.outputs.failed == ''
+        with:
+          name: comedy-agent-input
+          path: ${{ runner.temp }}/comedy-agent-input
+          include-hidden-files: true
+          retention-days: 3
+
+  review:
+    needs: input
+    if: ${{ needs.input.outputs.failed == '' && needs.input.outputs.count != '0' }}
+    concurrency:
+      group: comedy-agent-review-${{ needs.input.outputs.pr }}
+      cancel-in-progress: true
+    runs-on: [self-hosted, comedy-agent]
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.input.outputs.sha }}
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: comedy-agent-input
+          path: ${{ runner.temp }}/comedy-agent-work
+
+      - name: Run automated checks and local Ollama review
+        shell: node {0}
+        env:
+          REPO: ${{ github.repository }}
+          PR: ${{ needs.input.outputs.pr }}
+          SHA: ${{ needs.input.outputs.sha }}
+          WORK: ${{ runner.temp }}/comedy-agent-work
+          COMEDY_AGENT_MODEL: ${{ inputs.model || vars.COMEDY_AGENT_MODEL || '' }}
+          COMEDY_AGENT_REVIEW_MODE: ${{ inputs.review_mode || vars.COMEDY_AGENT_REVIEW_MODE || '' }}
+          COMEDY_AGENT_OLLAMA_URL: ${{ vars.COMEDY_AGENT_OLLAMA_URL || '' }}
+        run: |
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          const work = process.env.WORK;
+          execFileSync(process.execPath, [path.join(work, 'scripts', 'review-engine.mjs'), 'review', path.join(work, 'pr')], { stdio: 'inherit' });
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: comedy-agent-result
+          path: ${{ runner.temp }}/comedy-agent-work/pr
+          include-hidden-files: true
+          retention-days: 3
+
+  comedy-agent-review:
+    needs: [input, review]
+    if: ${{ !cancelled() && needs.input.result != 'skipped' && needs.input.result != 'cancelled' }}
+    concurrency:
+      group: comedy-agent-post-${{ needs.input.outputs.pr }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      actions: read
+    outputs:
+      findings: ${{ steps.post.outputs.findings }}
+    steps:
+      - name: Fail when a build failed
+        if: needs.input.result != 'success' || needs.input.outputs.failed != ''
+        env:
+          FAILED: ${{ needs.input.outputs.failed }}
+        run: |
+          if [ -n "$FAILED" ]; then echo "::error::Build setups didn't pass: $FAILED. This check is green only when the builds are too."
+          else echo "::error::The pull request couldn't be prepared for ComedyAgent review. See the input job."; fi
+          exit 1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: comedy-agent-input
+          path: ${{ runner.temp }}/comedy-agent-post
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.input.outputs.count != '0'
+        continue-on-error: true
+        with:
+          name: comedy-agent-result
+          path: ${{ runner.temp }}/comedy-agent-post/pr
+
+      - name: Resolve bot authentication
+        id: auth
+        env:
+          REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+          COMEDY_AGENT_TOKEN: ${{ secrets.COMEDY_AGENT_TOKEN }}
+          COMEDY_AGENT_APP_ID: ${{ secrets.COMEDY_AGENT_APP_ID }}
+          COMEDY_AGENT_PRIVATE_KEY: ${{ secrets.COMEDY_AGENT_PRIVATE_KEY }}
+          WORK: ${{ runner.temp }}/comedy-agent-post
+        run: node "$WORK/scripts/github-app-token.mjs"
+
+      - name: Post review notes and summary
+        id: post
+        env:
+          GH_TOKEN: ${{ steps.auth.outputs.token }}
+          COMEDY_AGENT_BOT_LOGIN: ${{ steps.auth.outputs.bot_login }}
+          REPO: ${{ github.repository }}
+          PR: ${{ needs.input.outputs.pr }}
+          SHA: ${{ needs.input.outputs.sha }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || '' }}
+          WORK: ${{ runner.temp }}/comedy-agent-post
+        run: node "$WORK/scripts/review-engine.mjs" post "$WORK/pr"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.post.outputs.findings != '' && steps.post.outputs.findings != '0' }}
+        with:
+          name: comedy-agent-findings
+          path: ${{ runner.temp }}/comedy-agent-post/pr/findings.jsonl
+          retention-days: 3
+
+  auto-fix:
+    needs: [input, comedy-agent-review]
+    if: >-
+      ${{ !cancelled() && !inputs.dry_run
+      && needs.comedy-agent-review.result != 'cancelled' && needs.comedy-agent-review.result != 'skipped'
+      && (needs.input.outputs.broken != '' || (needs.comedy-agent-review.outputs.findings || '0') != '0')
+      && needs.input.outputs.is_fork == 'false' }}
+    concurrency:
+      group: comedy-agent-auto-fix-${{ needs.input.outputs.pr }}
+      cancel-in-progress: true
+    runs-on: [self-hosted, comedy-agent]
+    timeout-minutes: 45
+    permissions:
+      contents: write # auto-fix pushes commits to the PR branch
+      pull-requests: write
+      issues: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.input.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Load trusted ComedyAgent scripts from main
+        shell: node {0}
+        env:
+          MAIN: ${{ github.event.repository.default_branch }}
+          WORK: ${{ runner.temp }}/comedy-agent-fix-scripts
+        run: |
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          execFileSync('git', ['fetch', '-q', 'origin', process.env.MAIN], { stdio: 'inherit' });
+          const outDir = path.join(process.env.WORK, 'scripts');
+          fs.mkdirSync(outDir, { recursive: true });
+          const ref = `origin/${process.env.MAIN}`;
+          let entries = [];
+          try {
+            entries = execFileSync('git', ['ls-tree', '-r', '--name-only', ref, '--', 'scripts/comedy-agent'], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
+          } catch { /* main does not have scripts/comedy-agent yet */ }
+          if (entries.length) {
+            for (const p of entries) {
+              const rel = p.replace(/^scripts\/comedy-agent\//, '');
+              const dest = path.join(outDir, rel);
+              fs.mkdirSync(path.dirname(dest), { recursive: true });
+              fs.writeFileSync(dest, execFileSync('git', ['show', `${ref}:${p}`]));
+            }
+          } else {
+            fs.cpSync('scripts/comedy-agent', outDir, { recursive: true });
+          }
+
+      - name: Resolve bot authentication
+        id: auth
+        shell: node {0}
+        env:
+          REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+          COMEDY_AGENT_TOKEN: ${{ secrets.COMEDY_AGENT_TOKEN }}
+          COMEDY_AGENT_APP_ID: ${{ secrets.COMEDY_AGENT_APP_ID }}
+          COMEDY_AGENT_PRIVATE_KEY: ${{ secrets.COMEDY_AGENT_PRIVATE_KEY }}
+          WORK: ${{ runner.temp }}/comedy-agent-fix-scripts
+        run: |
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          execFileSync(process.execPath, [path.join(process.env.WORK, 'scripts', 'github-app-token.mjs')], { stdio: 'inherit' });
+
+      - name: Check auto-fix guardrails
+        id: go
+        shell: node {0}
+        env:
+          GH_TOKEN: ${{ steps.auth.outputs.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ needs.input.outputs.pr }}
+          SHA: ${{ needs.input.outputs.sha }}
+          BRANCH: ${{ needs.input.outputs.branch }}
+          MAIN: ${{ github.event.repository.default_branch }}
+          IS_FORK: ${{ needs.input.outputs.is_fork }}
+          COMEDY_AGENT_BOT_LOGIN: ${{ steps.auth.outputs.bot_login }}
+          WORK: ${{ runner.temp }}/comedy-agent-fix-scripts
+        run: |
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          execFileSync(process.execPath, [path.join(process.env.WORK, 'scripts', 'fix-agent.mjs'), 'check-auto-fix'], { stdio: 'inherit' });
+
+      - name: Save failed build logs or confirmed findings
+        id: gather
+        if: steps.go.outputs.ok == 'true'
+        shell: node {0}
+        env:
+          GH_TOKEN: ${{ steps.auth.outputs.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ needs.input.outputs.pr }}
+          BRANCH: ${{ needs.input.outputs.branch }}
+          BROKEN: ${{ needs.input.outputs.broken }}
+          RUN_ID: ${{ needs.input.outputs.run_id }}
+          FIX_DIR: ${{ runner.temp }}/comedy-agent-fix
+        run: |
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          const { REPO, PR, BRANCH, BROKEN, RUN_ID, FIX_DIR, GITHUB_RUN_ID, GITHUB_OUTPUT } = process.env;
+          execFileSync('git', ['switch', '-C', BRANCH], { stdio: 'inherit' });
+          fs.mkdirSync(FIX_DIR, { recursive: true });
+          const pr = JSON.parse(execFileSync('gh', ['api', `repos/${REPO}/pulls/${PR}`], { encoding: 'utf8' }));
+          fs.writeFileSync(path.join(FIX_DIR, 'about.md'), `# ${pr.title || ''}\n\n${pr.body || ''}\n`);
+          const login = pr?.user?.login || '';
+          const id = pr?.user?.id || '';
+          if (login && id && GITHUB_OUTPUT) {
+            fs.appendFileSync(GITHUB_OUTPUT, `requester_name=${login}\nrequester_email=${id}+${login}@users.noreply.github.com\n`);
+          }
+          if (BROKEN) {
+            try {
+              const log = execFileSync('gh', ['run', 'view', RUN_ID, '--repo', REPO, '--log-failed'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+              fs.writeFileSync(path.join(FIX_DIR, 'builds.log'), log);
+            } catch {
+              console.log('::warning::Could not save failed build logs.');
+            }
+          } else {
+            execFileSync('gh', ['run', 'download', GITHUB_RUN_ID, '--repo', REPO, '--name', 'comedy-agent-findings', '--dir', FIX_DIR], { stdio: 'inherit' });
+          }
+
+      - name: Run local Ollama auto-fix
+        if: steps.go.outputs.ok == 'true'
+        shell: node {0}
+        env:
+          GH_TOKEN: ${{ steps.auth.outputs.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ needs.input.outputs.pr }}
+          SHA: ${{ needs.input.outputs.sha }}
+          BRANCH: ${{ needs.input.outputs.branch }}
+          MAIN: ${{ github.event.repository.default_branch }}
+          BROKEN: ${{ needs.input.outputs.broken }}
+          REQUESTER_NAME: ${{ steps.gather.outputs.requester_name }}
+          REQUESTER_EMAIL: ${{ steps.gather.outputs.requester_email }}
+          BOT_NAME: ${{ steps.auth.outputs.bot_name }}
+          BOT_EMAIL: ${{ steps.auth.outputs.bot_email }}
+          COMEDY_AGENT_BOT_LOGIN: ${{ steps.auth.outputs.bot_login }}
+          COMEDY_AGENT_MODEL: ${{ inputs.model || vars.COMEDY_AGENT_MODEL || '' }}
+          COMEDY_AGENT_OLLAMA_URL: ${{ vars.COMEDY_AGENT_OLLAMA_URL || '' }}
+          FIX_DIR: ${{ runner.temp }}/comedy-agent-fix
+          WORK: ${{ runner.temp }}/comedy-agent-fix-scripts
+        run: |
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          const { GH_TOKEN, REPO, WORK, FIX_DIR } = process.env;
+          execFileSync('git', ['remote', 'set-url', 'origin', `https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git`], { stdio: 'inherit' });
+          execFileSync(process.execPath, [path.join(WORK, 'scripts', 'fix-agent.mjs'), 'auto-fix', FIX_DIR], { stdio: 'inherit' });
