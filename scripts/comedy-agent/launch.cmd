@@ -11,4 +11,10 @@ if errorlevel 1 (
   exit /b 1
 )
 node "%~dp0app.mjs" %*
-exit /b %errorlevel%
+set "CODE=%errorlevel%"
+if not "%CODE%"=="0" (
+  echo.
+  echo ComedyAgent exited with code %CODE%. Read the message above.
+  if "%~1"=="" pause
+)
+exit /b %CODE%

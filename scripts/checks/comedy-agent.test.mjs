@@ -77,7 +77,7 @@ import {
   runAutoFix,
   runRespond,
 } from '../comedy-agent/fix-agent.mjs';
-import { createAppServer } from '../comedy-agent/app.mjs';
+import { createAppServer, startApp } from '../comedy-agent/app.mjs';
 import { runnerGuide, githubAppGuide } from '../comedy-agent/setup-runner.mjs';
 import {
   buildManifest,
@@ -826,6 +826,44 @@ test('comedy-agent app: loopback-only CSRF/Origin/Host guards, model switching, 
     assert.match(await appStart.text(), /name="manifest"/);
     const badCb = await fetch(`${base}/github-app/callback?code=x&state=invalid`);
     assert.equal(badCb.status, 400);
+
+    // startApp reuses an already-running ComedyAgent instance on EADDRINUSE and falls back if another server owns the port
+    const openedUrls = [];
+    const reused = await startApp({
+      port,
+      openBrowser: true,
+      configPath: cfgPath,
+      repoDir: ROOT,
+      env: {},
+      fetchImpl: fakeFetch,
+      openWindowImpl: (u) => openedUrls.push(u),
+    });
+    assert.equal(reused.reused, true);
+    assert.equal(reused.url, base);
+    assert.deepEqual(openedUrls, [base]);
+
+    const blocker = http.createServer((_req, res) => { res.writeHead(200); res.end('other'); });
+    await new Promise((r) => blocker.listen(0, '127.0.0.1', r));
+    const blockerPort = blocker.address().port;
+    const fallbackCfgPath = path.join(tmp, 'fallback-cfg.json');
+    saveConfig({ port: blockerPort }, { configPath: fallbackCfgPath });
+    let fallbackApp = null;
+    try {
+      fallbackApp = await startApp({
+        openBrowser: true,
+        configPath: fallbackCfgPath,
+        repoDir: ROOT,
+        env: {},
+        fetchImpl: fakeFetch,
+        openWindowImpl: (u) => openedUrls.push(u),
+      });
+      assert.equal(fallbackApp.reused, false);
+      assert.notEqual(fallbackApp.port, blockerPort);
+      assert.equal(openedUrls.at(-1), fallbackApp.url);
+    } finally {
+      if (fallbackApp?.server) await new Promise((r) => fallbackApp.server.close(r));
+      await new Promise((r) => blocker.close(r));
+    }
   } finally {
     await new Promise((r) => server.close(r));
     fs.rmSync(tmp, { recursive: true, force: true });
