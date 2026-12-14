@@ -1105,8 +1105,10 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .cb-av.big .cp { width: 48px; height: 48px; }
 .cb-name { font-size: 13.5px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
 .cp-taken { display: flex; align-items: center; min-width: 0; overflow: hidden; }
+/* The taken pieces overlap a little; the last one keeps its full width, or the strip's overflow cut its right side off. */
 .cp-taken .cp.mini { width: 16px; height: 16px; margin-right: -5px; }
-.cp-taken b { margin-left: 9px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.cp-taken .cp.mini:last-of-type { margin-right: 0; }
+.cp-taken b { margin-left: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
 .cb-clock { margin-left: auto; min-width: 88px; height: 32px; padding: 0 10px; border-radius: 6px; background: #2b2b2b; color: var(--muted); font: 600 17px/32px var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
 .cb-clock.on { background: #e8e8e8; color: #1f1f1f; }
 .cb-clock.on.low { background: var(--bad); color: #fff; }
@@ -1202,11 +1204,13 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 @media (max-width: 820px) { .chess-side { width: 448px; } }
 /* The review's move classes: a round mark each (a star for the best move, ?? for a blunder) in a chess site's colours. */
 .cr-ic { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; color: #fff; font: 800 10.5px/1 var(--font); letter-spacing: -.04em; }
-.cr-ic svg { width: 12px; height: 12px; }
+/* A mark is one SVG (circle and shape together, so they can't round to different pixels): it fills the box, and the
+   class sets the circle's colour. */
+.cr-ic svg { display: block; width: 100%; height: 100%; }
+.cr-ic .cr-bg { fill: var(--cr, #3a3a3a); }
 .cr-ic.sm { width: 15px; height: 15px; font-size: 8.5px; }
-.cr-ic.sm svg { width: 9px; height: 9px; }
-.cr-book { background: #a88764; } .cr-forced { background: #8e9f84; } .cr-best { background: #81b64c; } .cr-excellent { background: #5fa35a; }
-.cr-good { background: #77a07a; } .cr-inaccuracy { background: #e6b93c; } .cr-mistake { background: #e58f2a; } .cr-blunder { background: #ca3431; }
+.cr-book { --cr: #a88764; } .cr-forced { --cr: #8e9f84; } .cr-best { --cr: #81b64c; } .cr-excellent { --cr: #5fa35a; }
+.cr-good { --cr: #77a07a; } .cr-inaccuracy { --cr: #e6b93c; } .cr-mistake { --cr: #e58f2a; } .cr-blunder { --cr: #ca3431; }
 .cr-wait { background: #3a3a3a; }
 .cr-t-book { color: #c9a37a; } .cr-t-forced { color: #a9b99f; } .cr-t-best { color: #95c95f; } .cr-t-excellent { color: #79bd73; }
 .cr-t-good { color: #93bb95; } .cr-t-inaccuracy { color: #f0c65a; } .cr-t-mistake { color: #f0a04a; } .cr-t-blunder { color: #ee5a56; }

@@ -281,3 +281,37 @@ test('chess review pop-up: each move is listed once, two to a row, and the worke
   assert.ok(url.startsWith('/'), `the review worker's address should start at the site root: ${url}`);
   assert.ok(fs.existsSync(new URL(`../../public${url}`, import.meta.url)), `no file for the review worker at ${url}`);
 });
+
+test('chess board: both sides show what they took and its points, the last taken piece isn\'t cut, and ?, ?? and ?! are drawn', async () => {
+  const R = await import('../../public/chess/rules.js');
+  const view = fs.readFileSync(new URL('../../public/chessview.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../../public/style.css', import.meta.url), 'utf8');
+  // capturedOf() on its own, with the real rules and a stand-in for the piece pictures.
+  const src = view.match(/const TAKEN_ORDER = [^\n]*\n[\s\S]*?function capturedOf\([\s\S]*?\n\}/)[0];
+  const capturedOf = new Function('colorOf', 'PIECE_VALUES', 'pieceSvg', `${src}\nreturn capturedOf;`)(R.colorOf, R.PIECE_VALUES, (p) => `[${p}]`);
+  const strip = (moves, side) => capturedOf(moves, side).replace(/<[^>]+>/g, '');
+  // White took a pawn and two knights (+7), Black a pawn and a knight (+4): both show a number, not only the one ahead.
+  const { moves } = R.replay(R.START_FEN, ['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4', 'Nxd4', 'Nxd4', 'Qxd4', 'Nf6', 'e5', 'Nd5', 'Qxd5']);
+  assert.equal(strip(moves, 'w'), '[p][n][n]+7');
+  assert.equal(strip(moves, 'b'), '[P][N]+4');
+  assert.equal(strip(moves.slice(0, 4), 'w'), '');
+  // Level material still shows each side's captures.
+  const level = R.replay(R.START_FEN, ['e4', 'd5', 'exd5', 'Qxd5']).moves;
+  assert.equal(strip(level, 'w'), '[p]+1');
+  assert.equal(strip(level, 'b'), '[P]+1');
+  // A pawn that promoted wasn't taken by anyone.
+  const promo = R.replay('4k3/P7/8/8/8/8/8/4K3 w - - 0 1', ['a8=Q']).moves;
+  assert.equal(strip(promo, 'b'), '');
+  // The taken pieces overlap by a negative margin; the last one has none, or the strip's overflow crops it.
+  assert.match(css, /\.cp-taken \.cp\.mini:last-of-type \{ margin-right: 0; \}/);
+  assert.match(css, /\.cp-taken \{[^}]*overflow: hidden/);
+  // ?, ?? and ?! are shapes, not text (a font's ? sat off the middle of the small circle), and every mark is one SVG,
+  // circle and shape together, so the two aren't rounded to different screen pixels (125% display scaling).
+  assert.doesNotMatch(view, /'<b>\?\?<\/b>'|'<b>\?<\/b>'|'<b>\?!<\/b>'/);
+  assert.match(view, /inaccuracy: qMark\(/);
+  assert.match(view, /mistake: qMark\(/);
+  assert.match(view, /blunder: qMark\(/);
+  assert.ok(view.includes('<svg viewBox="0 0 20 20" aria-hidden="true"><circle class="cr-bg" cx="10" cy="10" r="10"/>${GLYPH[c]}</svg>'));
+  assert.match(css, /\.cr-ic \.cr-bg \{ fill: var\(--cr/);
+  for (const c of ['inaccuracy', 'mistake', 'blunder']) assert.doesNotMatch(css, new RegExp(`\\.cr-${c} \\{ background`));
+});
