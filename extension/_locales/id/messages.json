@@ -25,76 +25,10 @@
       }
     }
   },
-  "openChat": {
-    "message": "Buka chat"
-  },
-  "newChat": {
-    "message": "Chat baru"
-  },
-  "thisChat": {
-    "message": "Chat ini"
-  },
-  "emptyChat": {
-    "message": "Tanyakan apa saja. Model Anda di Comedy Harness menjawab di sini. Centang “Sertakan halaman ini” untuk mengirim halaman yang sedang Anda buka."
-  },
-  "appClosed": {
-    "message": "Comedy Harness berjalan, tetapi jendelanya tertutup. Buka untuk mengobrol: chat Anda berjalan di sana."
-  },
   "openApp": {
-    "message": "Buka Comedy Harness"
+    "message": "Buka aplikasi"
   },
   "appNotRunning": {
-    "message": "Comedy Harness tidak berjalan. Jalankan, lalu tulis di sini lagi."
-  },
-  "includePage": {
-    "message": "Sertakan halaman ini"
-  },
-  "placeholder": {
-    "message": "Pesan untuk Comedy Harness"
-  },
-  "send": {
-    "message": "Kirim"
-  },
-  "thinking": {
-    "message": "Berpikir"
-  },
-  "waiting": {
-    "message": "Menunggu Comedy Harness"
-  },
-  "used": {
-    "message": "Dipakai: $WHAT$",
-    "placeholders": {
-      "what": {
-        "content": "$1"
-      }
-    }
-  },
-  "pageChip": {
-    "message": "Halaman: $WHAT$",
-    "placeholders": {
-      "what": {
-        "content": "$1"
-      }
-    }
-  },
-  "askUse": {
-    "message": "Comedy Harness ingin memakai $WHAT$",
-    "placeholders": {
-      "what": {
-        "content": "$1"
-      }
-    }
-  },
-  "allow": {
-    "message": "Izinkan"
-  },
-  "deny": {
-    "message": "Tolak"
-  },
-  "answerInApp": {
-    "message": "Jawab ini di Comedy Harness."
-  },
-  "cantRead": {
-    "message": "Halaman ini tidak bisa dibaca (hanya halaman web dan file). Hapus centang “Sertakan halaman ini” untuk mengirim tanpanya."
+    "message": "Comedy Harness tidak berjalan dan tidak bisa dijalankan dari sini. Jalankan sendiri."
   }
 }

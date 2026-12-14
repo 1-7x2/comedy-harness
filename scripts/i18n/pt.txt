@@ -3414,14 +3414,12 @@
 3485	Funciona uma vez e expira em {0}.
 3486	O código expirou.
 3487	Já há uma partida em andamento neste chat. Termine-a ou clique primeiro em “Encerrar partida”.
-3488	Há uma partida de xadrez neste chat. Jogue-a no Comedy Harness.
 3489	Configure em poucos cliques
 3490	Configurar no {0}
 3491	Configura a ponte, copia a pasta abaixo e abre a página de extensões desse navegador.
 3492	Nessa página, ative o Modo do desenvolvedor.
 3493	Clique em “Carregar sem compactação”, cole a pasta (ela já está copiada) e escolha-a:
 3494	Isto fica verde sozinho quando a extensão se conecta. Se não ficar em um minuto, reinicie o navegador.
-3495	Converse pelo navegador: clique no botão Comedy Harness Bridge na barra de ferramentas e depois em “Abrir chat”.
 3496	Pasta copiada.
 3497	O navegador está conectado.
 3498	Sem relógio
@@ -3473,8 +3471,6 @@
 3544	O tempo acabou.
 3545	Esse lance não é legal.
 3546	Não é a vez desse lado.
-3547	Permitido no seu navegador.
-3548	Negado no seu navegador.
 3549	{0} aberto. A pasta está copiada: ative lá o Modo do desenvolvedor e depois “Carregar sem compactação”.
 3550	{0} aberto. Ative lá o Modo do desenvolvedor e depois “Carregar sem compactação”.
 3551	Jogue xadrez contra o modelo deste chat: /chess, /chess black 5, /chess 3+2, /chess no timer

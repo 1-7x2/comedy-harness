@@ -1,4 +1,4 @@
-// The toolbar popup: whether the app is connected, the last request, Open chat (the side panel) and Pause / Resume.
+// The toolbar popup: whether the app is connected, the last request, Open app and Pause / Resume.
 const t = (k, ...s) => chrome.i18n.getMessage(k, s) || k;
 async function show() {
   const st = await chrome.runtime.sendMessage({ type: 'status' });
@@ -10,15 +10,15 @@ async function show() {
   b.textContent = st.paused ? t('resume') : t('pause');
   b.onclick = async () => { await chrome.runtime.sendMessage({ type: 'pause', paused: !st.paused }); show(); };
 }
-// The side panel opens only straight from a click, so the window is known before it. A browser without side panels
-// (or an older one) opens the chat in a tab.
-let win = null;
-chrome.windows.getCurrent().then((w) => { win = w.id; });
-const chat = document.getElementById('chat');
-chat.textContent = t('openChat');
-chat.onclick = () => {
-  const tab = () => chrome.tabs.create({ url: chrome.runtime.getURL('panel.html') }).then(() => window.close());
-  if (!chrome.sidePanel?.open || win == null) { tab(); return; }
-  chrome.sidePanel.open({ windowId: win }).then(() => window.close(), tab);
+// Open app: brings Comedy Harness to the front, starts it where it last ran, or opens the browser version's page
+// (extension/background.js openApp). Without the bridge it cannot: the line above already says how to set it up.
+const open = document.getElementById('open');
+open.textContent = t('openApp');
+open.onclick = async () => {
+  open.disabled = true;
+  const r = await chrome.runtime.sendMessage({ type: 'open' });
+  if (r?.ok) { window.close(); return; }
+  open.disabled = false;
+  document.getElementById('last').textContent = r?.error === 'offline' ? t('notConnected') : t('appNotRunning');
 };
 show();

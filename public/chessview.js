@@ -58,11 +58,9 @@ function boardColumn(g, u, name) {
     const p = pos.board[sq];
     const t = targets.find((mv) => mv.to === sq);
     const cls = ['cb-sq', light ? 'l' : 'd', last && (last.from === sq || last.to === sq) ? 'last' : '', u.sel === sq ? 'sel' : '', u.hint && (u.hint.from === sq || u.hint.to === sq) ? 'hint' : '', sq === checkSq ? 'check' : ''].filter(Boolean).join(' ');
-    const col = i % 8; const row = Math.floor(i / 8);
-    const coords = `${col === 0 ? `<span class="cb-rank">${(sq >> 3) + 1}</span>` : ''}${row === 7 ? `<span class="cb-file">${'abcdefgh'[sq & 7]}</span>` : ''}`;
     const dot = t ? `<span class="${p || t.flags === 'e' ? 'cb-ring' : 'cb-dot'}"></span>` : '';
     const mov = p && mine && colorOf(p) === g.user ? ' data-mine="1"' : '';
-    return `<div class="${cls}" data-sq="${sq}"${mov}>${coords}${p ? pieceSvg(p) : ''}${dot}</div>`;
+    return `<div class="${cls}" data-sq="${sq}"${mov}>${p ? pieceSvg(p) : ''}${dot}</div>`;
   }).join('');
   const promo = u.promo ? promoHtml(u.promo, g.user, flipped) : '';
   const shade = g.phase === 'setup' ? '<div class="cb-veil"></div>' : g.phase === 'play' && g.paused ? `<div class="cb-veil"><button class="btn primary" data-chess="resume">${esc(T('Resume'))}</button></div>` : '';
@@ -70,7 +68,13 @@ function boardColumn(g, u, name) {
   const bottom = other(top);
   const you = g.user || (g.pick.color === 'b' ? 'b' : 'w');
   const player = (side) => playerBar(g, side, side === you ? T('You') : name, side !== you, pos);
-  return `<div class="chess-left">${player(top)}<div class="cb-board${flipped ? ' flipped' : ''}">${squares}${promo}${shade}</div>${player(bottom)}</div>`;
+  // The frame: the files above and below, the ranks on both sides, as they lie from the user's side.
+  const files = order.slice(0, 8).map((sq) => `<span>${'ABCDEFGH'[sq & 7]}</span>`).join('');
+  const ranks = [0, 1, 2, 3, 4, 5, 6, 7].map((row) => `<span>${(order[row * 8] >> 3) + 1}</span>`).join('');
+  const frame = `<i class="cb-gem" style="grid-area:1/1"></i><div class="cb-files" style="grid-area:1/2">${files}</div><i class="cb-gem" style="grid-area:1/3"></i>`
+    + `<div class="cb-ranks" style="grid-area:2/1">${ranks}</div><div class="cb-ranks" style="grid-area:2/3">${ranks}</div>`
+    + `<i class="cb-gem" style="grid-area:3/1"></i><div class="cb-files" style="grid-area:3/2">${files}</div><i class="cb-gem" style="grid-area:3/3"></i>`;
+  return `<div class="chess-left">${player(top)}<div class="cb-frame">${frame}<div class="cb-board${flipped ? ' flipped' : ''}" style="grid-area:2/2">${squares}${promo}${shade}</div></div>${player(bottom)}</div>`;
 }
 function capturedOf(board, side) {
   // The other side's pieces that are gone (as a chess site shows them next to the name), and the material lead.

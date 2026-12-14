@@ -79,8 +79,6 @@ import { createNetWatch } from './lib/netcheck.js';
 import { sourceRoot } from './lib/selfupdate.js';
 import { agentSpec as ideAgentBase, detectIdes, registerIde, unregisterIde, connectAll as ideConnectAll, extensionInstallCommand, installObsidianPlugin } from './lib/ideconnect.js';
 import { createUserBrowser, setupBridge, removeBridge, bridgeInfo, writeBridgePort, findBrowsers, openExtensionsPage } from './lib/userbrowser.js';
-import { createBrowserChat } from './lib/browserchat.js';
-import { createBrowserChatRoutes } from './lib/routes/browserchat.js';
 import { revealLocal, revealExisting } from './lib/reveal.js';
 import { runSpecs, reportText as e2eReport, listSpecs, findBrowser as e2eBrowser } from './lib/e2e.js';
 import { isRemote, parseRemote, remoteInside, remoteTools, REMOTE_TOOLS, sshRun, createAskpass, toRemoteUrl, defaultSshPool } from './lib/remote.js';
@@ -923,8 +921,9 @@ const terminals = createTerms(DATA, { persistentHost: settings.persistentTermina
 // ---- code mode (lib/coderun.js): one locked-down Node per chat, and the tools its code may call.
 const codeRunner = createCodeRunner({ nodeBin: () => systemNode(), hostDir: path.join(DATA, 'coderun') });
 const userBrowser = createUserBrowser();
-const browserChat = createBrowserChat(); // chat from the extension's side panel (lib/browserchat.js)
-let handleBrowserChatRoutes = null; // lib/routes/browserchat.js
+// How the extension's Open app starts the desktop app while it is closed (lib/bridgehost.mjs): this program (an AppImage
+// by its own file), and from source its main script too. Only the desktop app: the browser version opens as a page.
+const APP_LAUNCH = EMBEDDED && process.versions.electron ? { exe: process.env.APPIMAGE || process.execPath, args: process.defaultApp ? [path.resolve(process.argv[1] || '.')] : [] } : null;
 // The app's own tools code may call (lib/codemode.js BUILTIN_SIGS), plus every REA (rea_*) and MCP (mcp_*) tool.
 const CODE_TOOLS = new Set(BUILTIN_CODE_TOOLS);
 const codeToolOk = (n) => (CODE_TOOLS.has(n) && !!tools[n]) || n.startsWith('rea_') || (n.startsWith('mcp_') && n !== 'mcp_resources');
@@ -5318,8 +5317,6 @@ async function handleApi(req, res, url) {
   if (await handleRuntimeRoutes(req, res, url) !== false) return; // the server runtime: turns, replies, tool runs (lib/routes/runtime.js)
   handlePhoneRoutes ||= createPhoneRoutes({ phone: phoneBridge, getSettings: () => settings, saveSettings, sync: syncPhone, send, readBody });
   if (await handlePhoneRoutes(req, res, url) !== false) return; // Approve from your phone (lib/routes/phone.js)
-  handleBrowserChatRoutes ||= createBrowserChatRoutes({ chat: browserChat, send, readBody, port: () => PORT });
-  if (await handleBrowserChatRoutes(req, res, url) !== false) return; // chat from the browser extension's side panel
   handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, PROVIDER_MAP, catalogStore, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
   if (await handleModelRoutes(req, res, url) !== false) return; // the model proxies, catalog, sign-in and local engines (lib/routes/models.js)
   handleTurnRoutes ||= createTurnRoutes({ send, readBody, ID_RE, resolveIn, detectApp, shipState, workCheck, snapshotTurn, runtimeRunner, recallFromIndex, webSearch });
@@ -6806,11 +6803,14 @@ async function handleApi(req, res, url) {
   if (p === '/api/userbrowser/result' && m === 'POST') { userBrowser.result(await readBody(req, 64 * 1024 * 1024)); return send(res, 200, { ok: true }); }
   if (p === '/api/userbrowser/status' && m === 'GET') return send(res, 200, { ...userBrowser.status(), ...bridgeInfo({ data: DATA }), node: !!systemNode() });
   if (p === '/api/userbrowser/setup' && m === 'POST') {
-    try { const r = setupBridge({ data: DATA, root: ROOT, node: systemNode() }); writeBridgePort(DATA, PORT); settings.userBrowser = true; await saveSettings(); return send(res, 200, r); } catch (e) { return send(res, 400, { error: e.message }); }
+    try { const r = setupBridge({ data: DATA, root: ROOT, node: systemNode() }); writeBridgePort(DATA, PORT, APP_LAUNCH); settings.userBrowser = true; await saveSettings(); return send(res, 200, r); } catch (e) { return send(res, 400, { error: e.message }); }
   }
   // The setup's "Set up in Chrome": the browsers found on this PC, and one of them opened on its extensions page.
   if (p === '/api/userbrowser/browsers' && m === 'GET') return send(res, 200, { browsers: findBrowsers().map(({ name, page }) => ({ name, page })) });
   if (p === '/api/userbrowser/open' && m === 'POST') { try { return send(res, 200, openExtensionsPage(String((await readBody(req)).browser || ''))); } catch (e) { return send(res, 400, { error: e.message }); } }
+  // The extension's Open app (through its host, lib/bridgehost.mjs): the desktop app brings its window to the front; the
+  // browser version answers shown: false and the host opens its page in a tab.
+  if (p === '/api/userbrowser/show' && m === 'POST') { const desk = typeof global.electronShowApp === 'function'; return send(res, 200, { desktop: desk, shown: desk ? !!global.electronShowApp() : false }); }
   if (p === '/api/userbrowser/remove' && m === 'POST') {
     try { removeBridge({ data: DATA }); settings.userBrowser = false; await saveSettings(); return send(res, 200, { ok: true }); } catch (e) { return send(res, 400, { error: e.message }); }
   }
@@ -7900,7 +7900,7 @@ server.on('error', (e) => {
 });
 server.on('listening', () => {
   PORT = server.address().port;
-  writeBridgePort(DATA, PORT); // the browser bridge's host finds the app here
+  writeBridgePort(DATA, PORT, APP_LAUNCH); // the browser bridge's host finds the app here (and starts it again from there)
   // Browser bridge: keep what was set up working after an app update. Older builds wrote a host.bat, which Chrome
   // and Edge cannot start (they launch a native host with CreateProcess, and that cannot run a .bat), so the
   // extension never connected. Setup again writes the real launcher and refreshes the extension folder; the
@@ -7909,7 +7909,7 @@ server.on('listening', () => {
     try {
       if (settings.userBrowser || fs.existsSync(path.join(DATA, 'browser-bridge', 'com.comedy.harness.json'))) {
         setupBridge({ data: DATA, root: ROOT, node: systemNode() });
-        writeBridgePort(DATA, PORT);
+        writeBridgePort(DATA, PORT, APP_LAUNCH);
       }
     } catch { /* no browser found, or no Node: Settings says what is missing */ }
   }, 2500).unref?.();

@@ -3428,14 +3428,12 @@
 3485	It works once and runs out in {0}.
 3486	The code has run out.
 3487	A game is already going on in this chat. Finish it or press End match first.
-3488	A chess game is in this chat. Play it in Comedy Harness.
 3489	Set it up in a few clicks
 3490	Set up in {0}
 3491	It sets the bridge up, copies the folder below and opens that browser’s extensions page.
 3492	In that page, turn on Developer mode.
 3493	Click “Load unpacked”, paste the folder (it is copied already) and choose it:
 3494	This turns green by itself when the extension connects. If it does not within a minute, restart the browser.
-3495	Chat from your browser: click the Comedy Harness Bridge button in the toolbar, then Open chat.
 3496	Copied the folder.
 3497	The browser is connected.
 3498	No timer
@@ -3487,8 +3485,6 @@
 3544	Time ran out.
 3545	That move is not legal.
 3546	It is not that side’s turn.
-3547	Allowed in your browser.
-3548	Denied in your browser.
 3549	Opened {0}. The folder is copied: turn on Developer mode there, then Load unpacked.
 3550	Opened {0}. Turn on Developer mode there, then Load unpacked.
 3551	Play chess against this chat’s model: /chess, /chess black 5, /chess 3+2, /chess no timer

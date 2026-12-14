@@ -3415,14 +3415,12 @@
 3485	Il ne sert qu’une fois et expire dans {0}.
 3486	Le code a expiré.
 3487	Une partie est déjà en cours dans ce chat. Terminez-la ou appuyez d’abord sur « Terminer la partie ».
-3488	Une partie d’échecs est dans ce chat. Jouez-la dans Comedy Harness.
 3489	Configurer en quelques clics
 3490	Configurer dans {0}
 3491	Configure le pont, copie le dossier ci-dessous et ouvre la page des extensions de ce navigateur.
 3492	Sur cette page, activez le mode développeur.
 3493	Cliquez sur « Charger l’extension non empaquetée », collez le dossier (il est déjà copié) et choisissez-le :
 3494	Ceci devient vert tout seul quand l’extension se connecte. Sinon, au bout d’une minute, redémarrez le navigateur.
-3495	Discuter depuis votre navigateur : cliquez sur le bouton Comedy Harness Bridge dans la barre d’outils, puis sur « Ouvrir le chat ».
 3496	Dossier copié.
 3497	Le navigateur est connecté.
 3498	Sans pendule
@@ -3474,8 +3472,6 @@
 3544	Le temps est écoulé.
 3545	Ce coup n’est pas légal.
 3546	Ce n’est pas au tour de ce camp.
-3547	Autorisé dans votre navigateur.
-3548	Refusé dans votre navigateur.
 3549	{0} est ouvert. Le dossier est copié : activez-y le mode développeur, puis « Charger l’extension non empaquetée ».
 3550	{0} est ouvert. Activez-y le mode développeur, puis « Charger l’extension non empaquetée ».
 3551	Jouer aux échecs contre le modèle de ce chat : /chess, /chess black 5, /chess 3+2, /chess no timer

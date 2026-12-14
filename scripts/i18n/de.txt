@@ -3415,14 +3415,12 @@
 3485	Er gilt einmal und läuft in {0} ab.
 3486	Der Code ist abgelaufen.
 3487	In diesem Chat läuft schon eine Partie. Spiele sie zu Ende oder drücke zuerst „Partie beenden“.
-3488	In diesem Chat läuft eine Schachpartie. Spiele sie in Comedy Harness.
 3489	In ein paar Klicks einrichten
 3490	In {0} einrichten
 3491	Richtet die Bridge ein, kopiert den Ordner unten und öffnet die Erweiterungsseite dieses Browsers.
 3492	Schalte dort den Entwicklermodus ein.
 3493	Klicke auf „Entpackte Erweiterung laden“, füge den Ordner ein (er ist schon kopiert) und wähle ihn:
 3494	Das wird von selbst grün, sobald sich die Erweiterung verbindet. Wenn nicht innerhalb einer Minute, starte den Browser neu.
-3495	Aus dem Browser chatten: Klicke in der Symbolleiste auf Comedy Harness Bridge und dann auf „Chat öffnen“.
 3496	Ordner kopiert.
 3497	Der Browser ist verbunden.
 3498	Ohne Zeit
@@ -3474,8 +3472,6 @@
 3544	Die Zeit ist abgelaufen.
 3545	Dieser Zug ist nicht erlaubt.
 3546	Diese Seite ist nicht am Zug.
-3547	In deinem Browser erlaubt.
-3548	In deinem Browser abgelehnt.
 3549	{0} geöffnet. Der Ordner ist kopiert: Schalte dort den Entwicklermodus ein und klicke dann auf „Entpackte Erweiterung laden“.
 3550	{0} geöffnet. Schalte dort den Entwicklermodus ein und klicke dann auf „Entpackte Erweiterung laden“.
 3551	Schach gegen das Modell dieses Chats: /chess, /chess black 5, /chess 3+2, /chess no timer
