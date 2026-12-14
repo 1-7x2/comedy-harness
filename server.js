@@ -59,6 +59,8 @@ import { DOC_GUIDE } from './lib/office/docx.js';
 import { SHEET_GUIDE } from './lib/office/xlsx.js';
 import { PROVIDER_MAP, PROVIDERS } from './public/providers.js';
 import { detectLocalEngines, configuredLocalTargets, normalizeEngineUrl, isLocalEngineId, isLoopbackUrl, loadLocalModel, unloadLocalModel } from './lib/localengines.js';
+import { startSavedServers, cleanStart, findStart, launch as launchServer, listening, startLine, strataCli, strataProfiles } from './lib/serverstart.js';
+import { nameEngines } from './lib/serverapps.js';
 import { createCatalogStore } from './lib/modelcatalog.js';
 import { createProviderOAuth, normalizeOAuthConfig } from './lib/provideroauth.js';
 import { keepRelevant, recallChats, recallTerms, relevance } from './public/textrules.js';
@@ -268,7 +270,7 @@ const DEFAULT_SETTINGS = {
   editDiagnostics: true,         // after a file change, a language server adds its errors to the result (lib/lsp.js)
   codeToolsAuto: true,           // install the missing code-intelligence programs by themselves (lib/codetools.js)
   lspServers: {},                // more language servers, or settings for the built-in ones: { id: { command, args, extensions } }
-  localEngines: [],              // more model servers on this PC: [{ name, url }] (loopback only; lib/localengines.js)
+  localEngines: [],              // more model servers on this PC: [{ name, url, id?, kind?, start?, autoStart? }] (loopback only; lib/localengines.js, lib/serverstart.js)
   localEngineScan: true,         // look for llama.cpp, LM Studio and vLLM on their usual ports (this PC only)
   modelsCatalogSync: true,       // context windows, prices and new models from models.dev once a day, asked by the page (lib/modelcatalog.js)
   providerOAuth: {},             // the user's own OAuth app per provider, for /login (lib/provideroauth.js); set through /api/provider-oauth/config
@@ -377,7 +379,7 @@ function loadSettings() {
   // Never share the mutable defaults.
   s.apiKeys = { ...(s.apiKeys || {}) }; s.providerUrls = { ...(s.providerUrls || {}) }; s.extraModels = { ...(s.extraModels || {}) }; s.searchKeys = { ...(s.searchKeys || {}) }; s.modelPricing = { ...(s.modelPricing || {}) };
   s.providerOAuth = { ...(s.providerOAuth || {}) }; s.oauthTokens = { ...(s.oauthTokens || {}) };
-  s.localEngines = Array.isArray(s.localEngines) ? s.localEngines.filter((e) => e && isLoopbackUrl(e.url)) : [];
+  s.localEngines = Array.isArray(s.localEngines) ? s.localEngines.filter((e) => e && typeof e === 'object' && isLoopbackUrl(e.url)).map(cleanEngineEntry) : [];
   s.permissions = {
     ...DEFAULT_SETTINGS.permissions,
     ...(s.permissions || {}),
@@ -4985,11 +4987,26 @@ function cloudTarget(id) {
 // their usual ports (unless Settings turn that off) and the ones added in Settings. Loopback only; asked at most every
 // 20 seconds, with a short timeout, so a closed port costs nothing.
 let engineCache = null; // { at, promise, last }
+// A saved server as settings keep it: its name and address, the id it was found under (so chats that use its models
+// keep working once it is saved), its kind, and how it starts with Comedy Harness (lib/serverstart.js).
+function cleanEngineEntry(e) {
+  const start = cleanStart(e.start);
+  return {
+    name: String(e.name || '').trim().slice(0, 60) || 'Model server',
+    url: String(e.url).trim().slice(0, 300),
+    ...(typeof e.id === 'string' && /^[a-z0-9][a-z0-9_-]{0,40}$/i.test(e.id) ? { id: e.id.toLowerCase() } : {}),
+    ...(['llamacpp', 'lmstudio', 'vllm', 'strata'].includes(e.kind) ? { kind: e.kind } : {}),
+    ...(start ? { start, autoStart: e.autoStart !== false } : {}),
+  };
+}
 const engineScanList = () => (settings.localEngineScan === false ? [] : undefined);
 const engineTargets = () => configuredLocalTargets({ localEngines: settings.localEngines, ollamaUrl: settings.ollamaUrl, builtIns: engineScanList() });
 function localEngines({ force = false } = {}) {
   if (!force && engineCache && Date.now() - engineCache.at < 20000) return engineCache.promise;
   const promise = detectLocalEngines({ localEngines: settings.localEngines, ollamaUrl: settings.ollamaUrl, builtIns: engineScanList(), timeoutMs: Number(process.env.COMEDY_ENGINE_PROBE_MS) || 600 })
+    // Each server named after the app that runs it (Strata, Jan…), not only its engine (lib/serverapps.js). A forced
+    // scan (the dialog) waits for that; the others use what is known and look up the rest in the background.
+    .then((r) => (process.env.COMEDY_ENGINE_APPS === '0' ? r : nameEngines(r, { force })))
     .catch((e) => ({ engines: [], models: [], errors: { scan: e.message } }));
   const entry = { at: Date.now(), promise, last: engineCache?.last || null };
   engineCache = entry;
@@ -5317,7 +5334,7 @@ async function handleApi(req, res, url) {
   if (await handleRuntimeRoutes(req, res, url) !== false) return; // the server runtime: turns, replies, tool runs (lib/routes/runtime.js)
   handlePhoneRoutes ||= createPhoneRoutes({ phone: phoneBridge, getSettings: () => settings, saveSettings, sync: syncPhone, send, readBody });
   if (await handlePhoneRoutes(req, res, url) !== false) return; // Approve from your phone (lib/routes/phone.js)
-  handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, PROVIDER_MAP, catalogStore, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
+  handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, cleanEngineEntry, serverStart: { findStart, launch: launchServer, listening, startLine, strataCli, strataProfiles }, PROVIDER_MAP, catalogStore, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
   if (await handleModelRoutes(req, res, url) !== false) return; // the model proxies, catalog, sign-in and local engines (lib/routes/models.js)
   handleTurnRoutes ||= createTurnRoutes({ send, readBody, ID_RE, resolveIn, detectApp, shipState, workCheck, snapshotTurn, runtimeRunner, recallFromIndex, webSearch });
   if (await handleTurnRoutes(req, res, url) !== false) return; // what a turn's steps ask for: checks, ship state, snapshots, hooks, recall, search (lib/routes/turn.js)
@@ -5369,8 +5386,7 @@ async function handleApi(req, res, url) {
       if (k === 'oauthTokens' || k === 'providerOAuth') continue; // a sign-in writes the tokens; the OAuth app goes through /api/provider-oauth/config
       if (k === 'localEngines') {
         if (!Array.isArray(v)) continue;
-        settings.localEngines = v.filter((e) => e && typeof e === 'object' && isLoopbackUrl(e.url)).slice(0, 20)
-          .map((e) => ({ name: String(e.name || '').trim().slice(0, 60) || 'Model server', url: String(e.url).trim().slice(0, 300), ...(['llamacpp', 'lmstudio', 'vllm'].includes(e.kind) ? { kind: e.kind } : {}) }));
+        settings.localEngines = v.filter((e) => e && typeof e === 'object' && isLoopbackUrl(e.url)).slice(0, 20).map(cleanEngineEntry);
         engineCache = null;
         continue;
       }
@@ -8053,3 +8069,15 @@ export async function startOllama(opts = {}) {
   return { started: true, how, ready: false };
 }
 ensureOllama().then((r) => { if (r.started) console.log(`     Ollama was not running: started it (${r.how}${r.secs ? `, ready in ${r.secs}s` : ''}).`); }).catch(() => {});
+
+// ---------------------------------------------------------------- saved model servers started with Comedy Harness
+// Like Ollama: every server saved in Settings → Models & keys → Model servers on this PC with "Start it when Comedy
+// Harness opens" (Strata through its own strata runtime start, others by the command that started them) is started
+// when nothing listens on its port, and keeps running when Comedy Harness closes (lib/serverstart.js). Off with
+// COMEDY_ENGINE_AUTO=0 or COMEDY_NO_OLLAMA_START=1 (checks and throwaway servers: never the user's own servers).
+export function startModelServers() {
+  if (process.env.COMEDY_ENGINE_AUTO === '0' || process.env.COMEDY_NO_OLLAMA_START === '1') return Promise.resolve([]);
+  return startSavedServers(settings.localEngines, { log: (line) => console.log(`     ${line}`) })
+    .then((r) => { if (r.some((x) => !x.error)) engineCache = null; return r; });
+}
+startModelServers().catch(() => {});

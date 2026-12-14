@@ -3523,3 +3523,11 @@
 3600	Mari lihat apa yang kamu lakukan sekarang.
 3601	Posisi yang menarik.
 3602	Giliranmu. Santai saja.
+3603	Jalankan saat Comedy Harness dibuka
+3604	Server yang disimpan berjalan sendiri saat Comedy Harness dibuka, seperti Ollama.
+3605	Perintah mulai (opsional)
+3606	Strata di PC ini
+3607	Baris perintah Strata (strata) tidak ditemukan di PC ini.
+3608	Tidak ada profil Strata tersimpan yang memakai port ini. Simpan dulu satu di Strata.
+3609	Tidak bisa mengetahui program mana yang melayani port ini. Tambahkan lagi servernya dengan perintah mulainya.
+3610	Server ini tidak punya perintah mulai.

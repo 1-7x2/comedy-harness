@@ -45,6 +45,10 @@
           <span class="status-title" id="ollama-status">Checking Ollama...</span>
         </div>
         <div class="status-sub" id="ollama-url-label">127.0.0.1:11434</div>
+        <div class="status-row">
+          <span class="dot" id="strata-dot"></span>
+          <span class="status-sub" id="strata-status">Strata</span>
+        </div>
         <div class="status-active">
           <span class="muted">Active reviewer</span>
           <strong id="sidebar-active-model">None</strong>
@@ -57,8 +61,8 @@
       <section class="view active" id="view-models">
         <header class="view-head">
           <div>
-            <h1>Ollama Reviewer Models</h1>
-            <p class="muted">Only models currently installed on your local Ollama server appear here. Click any model to switch immediately.</p>
+            <h1>Reviewer Models</h1>
+            <p class="muted">Models installed on your local Ollama server, and Strata's while it runs, appear here. Click any model to switch immediately. A username is what GitHub shows instead of the model's full name.</p>
           </div>
           <div class="head-actions">
             <button class="btn" id="btn-refresh-models">
@@ -77,7 +81,7 @@
           </div>
           <div class="search-box">
             <svg class="ic sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.35-4.35"></path></svg>
-            <input type="text" id="model-search" placeholder="Filter installed models..." autocomplete="off">
+            <input type="text" id="model-search" placeholder="Filter models or usernames..." autocomplete="off">
           </div>
         </div>
 
@@ -101,7 +105,7 @@
           </div>
         </div>
 
-        <div class="model-scroll" id="model-list" role="listbox" aria-label="Installed Ollama models"></div>
+        <div class="model-scroll" id="model-list" role="listbox" aria-label="Installed models"></div>
       </section>
 
       <!-- REVIEW VIEW -->
@@ -171,6 +175,17 @@
               </div>
               <button class="btn" id="btn-test-ollama">Test</button>
             </div>
+            <div class="form-row">
+              <div class="field grow">
+                <label for="cfg-strata-url">Strata server (its models show as strata/&lt;model&gt;; leave empty to not look for it)</label>
+                <input type="text" id="cfg-strata-url" placeholder="http://127.0.0.1:8080">
+              </div>
+              <div class="field">
+                <label for="cfg-strata-start">Start Strata when a review needs it</label>
+                <button class="toggle-btn" id="cfg-strata-start" aria-pressed="true">On</button>
+              </div>
+            </div>
+            <p class="muted strata-start-note" id="strata-start-note"></p>
             <div class="form-grid">
               <div class="field">
                 <label for="cfg-thinking">Thinking mode</label>

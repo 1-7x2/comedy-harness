@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DEFAULT_PORT, VALID_REVIEW_MODES, defaultConfigPath, loadConfig, saveConfig } from './config.mjs';
 import { checkHealth, listModels, matchInstalledModel, pickModel } from './ollama.mjs';
+import { prepareStrataStart, STRATA_TASK } from './strata.mjs';
 import { detectRepo, githubAppGuide, listRunners, runnerGuide } from './setup-runner.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -69,6 +70,13 @@ const COMMANDS = [
       `${CLI} use qwen2.5-coder:7b --role reviewer`,
       `${CLI} use gemma4:e4b`,
     ],
+  },
+  {
+    name: 'username',
+    summary: 'Give a model a username: what GitHub shows instead of its full name (no two models share one).',
+    usage: 'username <model> [<name>]',
+    options: [],
+    examples: [`${CLI} username qwen3.5:4b comedy-4b`, `${CLI} username qwen3.5:4b   (takes it away)`],
   },
   {
     name: 'mode',
@@ -395,7 +403,7 @@ async function commandModels(flags) {
   const config = loadConfig();
   let models;
   try {
-    models = await listModels(config.ollamaUrl);
+    models = await listModels(config.ollamaUrl, { strataUrl: config.strataUrl });
   } catch (err) {
     return ollamaDown(config, err);
   }
@@ -453,7 +461,7 @@ async function commandUse(flags, positionals) {
   const config = loadConfig();
   let models;
   try {
-    models = await listModels(config.ollamaUrl);
+    models = await listModels(config.ollamaUrl, { strataUrl: config.strataUrl });
   } catch (err) {
     return ollamaDown(config, err);
   }
@@ -474,6 +482,13 @@ async function commandUse(flags, positionals) {
   const previous = String(config.models[role] || '').trim();
   const saved = saveConfig({ models: { [role]: match.name } });
   out(`${green('Updated')} ${role} model -> ${bold(match.name)}${modelSummary(match)}${previous && previous !== match.name ? dim(` (was ${previous})`) : ''}`);
+  // A Strata model: how a review starts Strata when it isn't running (strata.mjs).
+  if (match.server === 'strata' && saved.config.strataAutoStart !== false) {
+    const prep = await prepareStrataStart(saved.config);
+    if (prep.profile && prep.profile !== saved.config.strataProfile) saveConfig({ strataProfile: prep.profile });
+    if (prep.ok) out(`  ${dim('Strata')}    a review starts profile ${prep.profile} when Strata isn't running${prep.task ? ` (as the runner service, through the Scheduled Task "${STRATA_TASK}")` : ''}`);
+    else out(yellow(`  Strata: ${prep.error}`));
+  }
   out(`  ${dim('Saved to')} ${saved.path}`);
   out(`  ${dim('Roles:')} ${ROLES.map((r) => `${r} ${saved.config.models[r] || 'auto'}`).join('  ·  ')}`);
 
@@ -481,6 +496,18 @@ async function commandUse(flags, positionals) {
   if (overriding.length) {
     out(yellow(`  Note: ${overriding[0]} is set in this shell and overrides the saved value until you unset it.`));
   }
+  return 0;
+}
+
+async function commandUsername(positionals) {
+  const model = String(positionals[1] || '').trim();
+  if (!model) return usageError('username', 'Which model? e.g. "username qwen3.5:4b comedy-4b".');
+  const name = String(positionals[2] || '').trim();
+  let saved;
+  try { saved = saveConfig({ usernames: { [model]: name } }); } catch (err) { ewrite(`${red('Error:')} ${err.message}`); return 1; }
+  const now = saved.config.usernames[model] || '';
+  out(now ? `${green('Username')} ${bold(now)} for ${model}: GitHub shows it instead of the model's name.` : `${model} has no username now: GitHub shows its full name.`);
+  out(`  ${dim('Saved to')} ${saved.path}`);
   return 0;
 }
 
@@ -604,7 +631,7 @@ async function commandStatus() {
     let models = [];
     let modelError = null;
     try {
-      models = await listModels(config.ollamaUrl);
+      models = await listModels(config.ollamaUrl, { strataUrl: config.strataUrl });
     } catch (err) {
       modelError = err;
     }
@@ -791,6 +818,7 @@ export async function main(argv = process.argv.slice(2)) {
     case 'app': return commandApp(flags);
     case 'models': return commandModels(flags);
     case 'use': return commandUse(flags, positionals);
+    case 'username': return commandUsername(positionals);
     case 'mode': return commandMode(flags, positionals);
     case 'review': return commandReview(flags);
     case 'status': return commandStatus();

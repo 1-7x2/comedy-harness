@@ -17,7 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadConfig, sanitizeConfig } from './config.mjs';
+import { loadConfig, sanitizeConfig, displayModel, modelServer, hideModelNames } from './config.mjs';
 import { chat, extractJson, detectModelTier } from './ollama.mjs';
 import { runDeterministicAnalyzers, extractContext } from './analyzers.mjs';
 import { createToolbox, runToolLoop, resolveRoleModel, ctxLimit, numCtxFor, promptBudget, flattenToolMessages, supportsTools, FORBIDDEN_PATHS } from './fix-agent.mjs';
@@ -249,7 +249,8 @@ export function renderNote(f) {
 }
 
 const WHY_LEFT = { wrong: 'not a problem', minor: 'too small to fix', 'already-reported': 'already noted on this pull request' };
-export function renderSummary({ sha = '', files = [], reviewers = [], confirmed = [], leftOut = [], problems = [], since = '', skipped = '', unchecked = [], mode = '', models = {}, counts = null, local = false } = {}) {
+// models: what GitHub shows for each role's model (its username, if it has one); via: the server(s) that ran them.
+export function renderSummary({ sha = '', files = [], reviewers = [], confirmed = [], leftOut = [], problems = [], since = '', skipped = '', unchecked = [], mode = '', models = {}, counts = null, local = false, via = 'Ollama' } = {}) {
   const n = (c, one, many) => `${c} ${c === 1 ? one : many}`;
   const lines = [`${MARK} sha=${sha} -->`, '### ComedyAgent Review', ''];
   if (skipped) lines.push(skipped);
@@ -281,7 +282,7 @@ export function renderSummary({ sha = '', files = [], reviewers = [], confirmed 
   }
   lines.push('', local
     ? `<sub>A local preview of commit ${sha.slice(0, 7)} (with this checkout's uncommitted changes, when there are any). Nothing was posted.</sub>`
-    : `<sub>Commit ${sha.slice(0, 7)}. Each push reviews only what changed since the last review. Reviewed by ComedyAgent via Ollama and automated checks.</sub>`);
+    : `<sub>Commit ${sha.slice(0, 7)}. Each push reviews only what changed since the last review. Reviewed by ComedyAgent via Ollama and automated checks.</sub>`.replace('via Ollama', `via ${quiet(via) || 'Ollama'}`));
   return lines.join('\n');
 }
 
@@ -622,7 +623,7 @@ async function askJson(run, role, messages, schema, valid, normalize = (j) => j)
   for (let attempt = 0; attempt < 2; attempt++) {
     if (run.signal?.aborted) throw run.signal.reason || new Error('Stopped.');
     const list = attempt ? [...messages, { role: 'user', content: 'That wasn\'t the JSON object the schema asks for. Answer again with only that JSON object.' }] : messages;
-    const res = await chat({ baseUrl: run.conf.ollamaUrl, rawBaseUrl: run.rawBaseUrl, model, messages: list, schema, think: run.conf.thinking, modelInfo, numCtx: numCtxFor(messageChars(list), limit), temperature: temperature ?? run.conf.temperature, timeoutMs: run.conf.timeoutMs, signal: run.signal, fetchImpl: run.fetchImpl });
+    const res = await chat({ baseUrl: run.conf.ollamaUrl, strataUrl: run.conf.strataUrl, rawBaseUrl: run.rawBaseUrl, model, messages: list, schema, think: run.conf.thinking, modelInfo, numCtx: numCtxFor(messageChars(list), limit), temperature: temperature ?? run.conf.temperature, timeoutMs: run.conf.timeoutMs, signal: run.signal, fetchImpl: run.fetchImpl });
     run.stats.llmCalls++; run.stats.prompt += res.promptTokens || 0; run.stats.completion += res.completionTokens || 0;
     let j = extractJson(res.content) || (res.thinking ? extractJson(res.thinking) : null);
     if (j) j = normalize(j);
@@ -908,7 +909,7 @@ export async function review(dir, { config, cwd = process.cwd(), env = process.e
     if (mode !== 'automated') {
       // The models, and how much each can read at once.
       const tm = Date.now();
-      const r = await resolveRoleModel(conf, 'reviewer', { fetchImpl, env, preferTools: true });
+      const r = await resolveRoleModel(conf, 'reviewer', { fetchImpl, env, preferTools: true, log: (m) => say('model', m) });
       const v = await resolveRoleModel(conf, 'verifier', { fetchImpl, env, models: r.models });
       run.tier = detectModelTier(r.modelInfo, r.model);
       run.verifyTier = detectModelTier(v.modelInfo, v.model);
@@ -917,9 +918,11 @@ export async function review(dir, { config, cwd = process.cwd(), env = process.e
         verifier: { model: v.model, modelInfo: v.modelInfo, temperature: tunedTemperature(run.verifyTier, conf) },
       };
       run.rawBaseUrl = r.rawBaseUrl;
-      meta.models = { reviewer: r.model, verifier: v.model };
+      // What GitHub sees: each model's username when it has one, and the server(s) that ran them.
+      meta.models = { reviewer: displayModel(conf, r.model), verifier: displayModel(conf, v.model) };
+      meta.via = [...new Set([modelServer(r.model), modelServer(v.model)])].join(' and ');
       meta.tiers = { reviewer: run.tier.tier, verifier: run.verifyTier.tier };
-      meta.warnings.push(...uniq([...r.warnings, ...v.warnings]));
+      meta.warnings.push(...uniq([...r.warnings, ...v.warnings]).map((w) => hideModelNames(conf, w)));
       run.room = Math.min(28000, promptBudget(ctxLimit(r.modelInfo, conf)));
       run.verifyRoom = Math.min(28000, promptBudget(ctxLimit(v.modelInfo, conf)));
       const toolsWanted = String(env.COMEDY_AGENT_REVIEW_TOOLS ?? '').trim();
@@ -928,7 +931,7 @@ export async function review(dir, { config, cwd = process.cwd(), env = process.e
       run.useTools = toolsWanted === '0' ? false : supportsTools(r.modelInfo) && (toolsWanted === '1' || mode === 'deep');
       run.maxToolTurns = mode === 'deep' ? 6 : 4;
       run.toolbox = createToolbox({ repoDir: cwd, beforeDir: path.join(dir, 'before'), allowWrite: false, env, signal });
-      say('model', `reviewer ${r.model}, verifier ${v.model}${run.useTools ? ' (reviewers may read more of the code)' : ''}${run.tier.isSmall ? ' (small model: short batches, greedy decoding)' : ''}`);
+      say('model', `reviewer ${displayModel(conf, r.model)}, verifier ${displayModel(conf, v.model)}${run.useTools ? ' (reviewers may read more of the code)' : ''}${run.tier.isSmall ? ' (small model: short batches, greedy decoding)' : ''}`);
       meta.timings.modelsMs = Date.now() - tm;
 
       const tr = Date.now();
@@ -993,7 +996,8 @@ export function post(dir, { env = process.env, cwd = process.cwd(), dryRun = fal
   const SHA = env.SHA || meta.sha || '';
   const dry = dryRun || local;
   const gh = dry ? null : makeGh({ env, cwd });
-  const bots = botLogins || botLoginsFor(env, loadConfig({ env }));
+  const conf = loadConfig({ env });
+  const bots = botLogins || botLoginsFor(env, conf);
   if (!dry) {
     const now = JSON.parse(gh([`repos/${REPO}/pulls/${PR}`]));
     if (now.state !== 'open' || now.head?.sha !== SHA) {
@@ -1041,8 +1045,8 @@ export function post(dir, { env = process.env, cwd = process.cwd(), dryRun = fal
   }
   let changed = []; try { changed = fs.readFileSync(path.join(input, 'all-files.txt'), 'utf8').split('\n').map((l) => l.split('\t')[2]).filter(Boolean); } catch { /* none */ }
   const summaryBody = renderSummary({
-    sha: SHA, files, reviewers: reviews.filter(({ r }) => r?.answered), confirmed, leftOut: judged?.leftOut || [], problems, since: meta.since, unchecked: uncheckedFiles(changed),
-    mode: reviewMeta?.mode || '', models: reviewMeta?.models || {}, counts: reviewMeta ? { ...reviewMeta.counts, llmCalls: reviewMeta.llmCalls } : null, local,
+    sha: SHA, files, reviewers: reviews.filter(({ r }) => r?.answered), confirmed, leftOut: judged?.leftOut || [], problems: problems.map((p) => hideModelNames(conf, p)), since: meta.since, unchecked: uncheckedFiles(changed),
+    mode: reviewMeta?.mode || '', models: reviewMeta?.models || {}, via: reviewMeta?.via || 'Ollama', counts: reviewMeta ? { ...reviewMeta.counts, llmCalls: reviewMeta.llmCalls } : null, local,
     skipped: files.length ? '' : `Nothing new to review${meta.since ? ` since ${meta.since.slice(0, 7)}: the pull request's own changes are the same` : ': only generated files and translations changed'}.`,
   });
   if (!dry) {
