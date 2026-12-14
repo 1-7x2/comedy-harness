@@ -87,6 +87,14 @@ export function bestMove(pos, { depth = 3, nodes = 60000, ms = 1500, now = () =>
   return best;
 }
 
+// The score of one given move for the side to move (centipawns), searched to the same depth as bestMove: the game
+// review compares the move that was played with the best one (public/chess/review.js).
+export function moveScore(pos, mv, { depth = 3, nodes = 60000 } = {}) {
+  const ctx = { nodes: 0, limit: nodes };
+  return -negamax(makeMove(pos, mv), depth - 1, -Infinity, Infinity, ctx, 1);
+}
+export const MATE_SCORE = MATE;
+
 // Which pieces of colour by attack square sq (their squares).
 export function attackersOf(board, sq, by) {
   const out = [];

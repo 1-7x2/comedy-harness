@@ -3,7 +3,7 @@
 // rules (rules.js) decide what is legal. The model never moves on the user's turn, and only a legal move counts:
 // anything else is refused and asked again, and after three misses the harness plays a move for it (engine.js) so
 // the game always goes on to its real end. Only the user ends a game early (End match), or the rules do.
-import { START_FEN, replay, status, legalMoves, toSan, parseMove, boardText, toPgn, toFen, other, canEverMate } from './rules.js';
+import { START_FEN, replay, status, legalMoves, toSan, parseMove, boardText, toPgn, toFen, other, canEverMate, colorOf, sqName, inCheck, PIECE_NAMES } from './rules.js';
 import { positionFacts, material } from './engine.js';
 
 // Like chess.com's list. [id, minutes, increment seconds]; '0' is no timer.
@@ -149,6 +149,7 @@ export const CHESS_SYSTEM = (side, mercy, langLine = '') => [
     : 'Play to win: give every move 100% of your effort and play the strongest move you can find. Never lose on purpose, never resign, never offer a draw, and never stop before the game is over.',
   'Comedy Harness keeps the board and checks every move against the official rules of chess (FIDE). Only a move from the list of legal moves counts; anything else is refused and you are asked again. Think about what the position needs (threats against you, pieces you can win, checks and checkmates) before you choose.',
   'Answer in exactly this form and nothing else:\nMOVE: <one move from the legal list, written exactly as it is listed>\nSAY: <optional: one short, friendly line to the user about the game, like a chess bot\'s chat bubble>',
+  'The SAY line must be true on this board: talk about your move, the user\'s last move or the position as the notes describe them. Name only pieces that are really there ("Pieces on the board") or were just taken, and checks or captures only when the notes say so. The game is still going until Comedy Harness ends it, so never say "good game", "that was a game" or that someone won. Keep SAY to light chat (a reaction, a friendly taunt, encouragement), not an explanation: never claim what a move blocks, defends, protects, pins or forks, because that is easy to get wrong. When unsure, write a short general line or leave SAY out.',
   langLine,
 ].filter(Boolean).join('\n\n');
 // The messages for the model's move. g: the game; tries: the answers it gave before that were not legal.
@@ -159,14 +160,17 @@ export function movePrompt(g, { langLine = '', tries = [], now = Date.now() } = 
   const sans = legal.map((m) => toSan(r.pos, m, legal));
   const mat = material(r.pos.board);
   const c = clocks(g, now);
-  const last = g.sans.length ? `The user just played ${g.sans.at(-1)}.` : 'The game starts: you make the first move.';
+  const lastMv = r.moves.at(-1);
+  const last = lastMv ? `The user just played ${g.sans.at(-1)}: ${moveWords(lastMv, 'their', 'your')}.` : 'The game starts: you make the first move.';
+  const lead = mat[me] - mat[other(me)];
   const lines = [
     last,
     `The board (you are ${me === 'w' ? 'White, uppercase letters' : 'Black, lowercase letters'}; your side is at the bottom):\n${boardText(r.pos, me)}`,
     `FEN: ${toFen(r.pos)}`,
     `Moves so far: ${moveList(g.sans) || '(none)'}`,
     c ? `Clock: you ${mmss(c[me])}, the user ${mmss(c[other(me)])}${g.clock.inc ? ` (+${g.clock.inc / 1000}s a move)` : ''}.` : 'No clock.',
-    `Material: you ${mat[me]}, the user ${mat[other(me)]}.`,
+    `Pieces on the board: you have ${piecesWords(r.pos.board, me)}; the user has ${piecesWords(r.pos.board, other(me))}.`,
+    `Material: you ${mat[me]}, the user ${mat[other(me)]} (${lead > 0 ? `you are ahead by ${lead}` : lead < 0 ? `you are behind by ${-lead}` : 'level'}). The game is still going (move ${r.pos.full}).`,
     ...positionFacts(r.pos, legal).map((x) => `Fact: ${x}`),
     `Legal moves (${sans.length}): ${sans.join(', ')}`,
   ];
@@ -203,6 +207,94 @@ export function readAnswer(g, text) {
 }
 export const MAX_MODEL_TRIES = MAX_TRIES;
 
+// ---------------------------------------------------------------- the bot's line (its chat bubble)
+const ORDER = ['k', 'q', 'r', 'b', 'n', 'p'];
+// "king, queen, 2 rooks, bishop, 5 pawns"
+export function piecesWords(board, side) {
+  const n = { k: 0, q: 0, r: 0, b: 0, n: 0, p: 0 };
+  for (const p of board) if (p && colorOf(p) === side) n[p.toLowerCase()]++;
+  return ORDER.filter((t) => n[t]).map((t) => (n[t] === 1 ? PIECE_NAMES[t] : `${n[t]} ${PIECE_NAMES[t]}s`)).join(', ');
+}
+// A move in words: "their pawn from c5 to c6, taking your knight, giving check". mover/victim: whose pieces.
+export function moveWords(mv, mover = 'their', victim = 'your') {
+  if (mv.flags === 'k' || mv.flags === 'q') return `${mover} king castled ${mv.flags === 'k' ? 'king' : 'queen'} side${/\+$/.test(mv.san || '') ? ', giving check' : ''}`;
+  const parts = [`${mover} ${PIECE_NAMES[mv.piece.toLowerCase()]} from ${sqName(mv.from)} to ${sqName(mv.to)}`];
+  if (mv.captured) parts.push(`taking ${victim} ${PIECE_NAMES[mv.captured.toLowerCase()]}${mv.flags === 'e' ? ' en passant' : ''}`);
+  if (mv.promo) parts.push(`becoming a ${PIECE_NAMES[mv.promo.toLowerCase()]}`);
+  if (/#$/.test(mv.san || '')) parts.push('checkmate'); else if (/\+$/.test(mv.san || '')) parts.push('giving check');
+  return parts.join(', ');
+}
+const PIECE_WORD = { king: 'k', queen: 'q', rook: 'r', bishop: 'b', knight: 'n', pawn: 'p' };
+// Why the model's SAY line can't stand after its move (the move is already played): '' when it is fine. Small models
+// write things the board shows are false ("You have so many queens!" with none on the board, "That was a messy
+// game!" in the middle of one). Only English is checked; a line in another language passes.
+export function sayProblem(g, say) {
+  const t = String(say || '').toLowerCase().replace(/[’‘]/g, "'");
+  if (!t.trim()) return 'empty';
+  const r = replay(g.fen0, g.sans);
+  const over = g.phase === 'over';
+  const mv = r.moves.at(-1); const prev = r.moves.at(-2);
+  if (!over && /\b(good game|gg|ggs|well played|game over|what a game|(that|this) (was|has been) (a|an|one|quite a|such a|some)\b[^.!?]{0,24}\bgame|you (win|won)|i (win|won)|i resign|i give up)\b/.test(t)) return 'over';
+  const mated = over && g.result?.reason === 'checkmate';
+  if (!mated && /\bcheck ?mate\b|\bmate in \d|\b(that'?s|it'?s|is|queen'?s) mate\b/.test(t) && !/\b(going for|look(ing)? for|hunt|soon|threat|plan|try|trying|will|gonna|want|close|near|coming)\b/.test(t)) return 'mate';
+  // A capture claimed that the last moves don't have ("You took my queen!" after a quiet move).
+  if (/\byou (just )?(took|take|captured|capture|grabbed|snatched|ate)\b/.test(t) && !prev?.captured) return 'capture';
+  if (/\bi (just )?(took|captured|grabbed|snatched|ate)\b/.test(t) && !mv?.captured) return 'capture';
+  // Claims about what a move does (small models get them wrong: "d5 stops the attack on my e5 pawn").
+  if (/\b(block|blocks|blocking|blocked|defend|defends|defending|protect|protects|protecting|pin|pins|pinned|pinning|fork|forks|forking|skewer|skewers|stop(s|ping)? (the|your|their) (attack|threat|plan))\b/.test(t)) return 'claim';
+  const checks = inCheck(r.pos) || /[+#]$/.test(prev?.san || '');
+  if (!checks && /\bcheck\b(?!\s*(this|it|out|that|the|my|your|on))/.test(t.replace(/check ?mate/g, ''))) return 'check';
+  // A piece named has to be on the board, or have just moved, been taken or been promoted to.
+  const recent = new Set();
+  for (const m of [mv, prev]) if (m) { recent.add(m.piece.toLowerCase()); if (m.captured) recent.add(m.captured.toLowerCase()); if (m.promo) recent.add(m.promo.toLowerCase()); }
+  const count = (side, tp) => r.pos.board.filter((p) => p && p.toLowerCase() === tp && (!side || colorOf(p) === side)).length;
+  for (const m of t.matchAll(/\b(?:(your|my)\s+(?:[a-z]+\s+)?|(so many|many|lots of|all those|all these|plenty of)\s+(?:[a-z]+\s+)?)?(king|queen|rook|bishop|knight|pawn)(s)?\b/g)) {
+    const tp = PIECE_WORD[m[3]];
+    if (recent.has(tp) && !m[2]) continue;
+    // ("you have so many queens": the user's; "I have…": the model's)
+    const side = m[1] === 'your' || (m[2] && /\byou(\s+have|'ve| got)\b/.test(t)) ? g.user : m[1] === 'my' || (m[2] && /\bi(\s+have|'ve| got)\b/.test(t)) ? modelSide(g) : '';
+    const n = count(side, tp);
+    if (!n || (m[4] && n < (m[2] ? 3 : 2))) return 'piece';
+  }
+  return '';
+}
+// The bot's reaction to something that just happened on the board (a check, a capture, a promotion, castling, getting
+// out of check), like a chess site's bot. Always true, so it is shown instead of the model's own line, which small
+// models get wrong exactly there. English; the page translates it. '' after a quiet move.
+export function botReaction(g) {
+  const r = replay(g.fen0, g.sans);
+  const mv = r.moves.at(-1); const prev = r.moves.at(-2);
+  if (!mv) return '';
+  if (/#$/.test(mv.san)) return 'Checkmate!';
+  if (mv.promo) return mv.promo.toLowerCase() === 'q' ? 'A new queen for me!' : 'Promotion!';
+  if (/\+$/.test(mv.san)) return 'Check!';
+  if (mv.captured && mv.captured.toLowerCase() === 'q') return 'I’ll take your queen, thank you!';
+  if (mv.captured) return 'I’ll take that, thank you.';
+  if (prev?.captured && prev.captured.toLowerCase() === 'q') return 'Ouch, my queen!';
+  if (prev?.captured) return 'Ouch, nice capture.';
+  if (/\+$/.test(prev?.san || '')) return 'Out of check. Phew.';
+  if (mv.flags === 'k' || mv.flags === 'q') return 'Time to tuck my king away.';
+  return '';
+}
+// A line for a quiet move when the model said nothing that holds: how the game stands, or one that is always true.
+export function quietLine(g) {
+  const r = replay(g.fen0, g.sans);
+  const mat = material(r.pos.board); const me = modelSide(g);
+  const lead = mat[me] - mat[other(me)];
+  if (lead >= 5) return 'Things are looking good for me.';
+  if (lead <= -5) return 'You’re ahead, but I’m not done yet.';
+  return QUIET[g.sans.length % QUIET.length];
+}
+// Lines that are true after any move, for when nothing stands out.
+const QUIET = ['Your move.', 'Let’s see what you do now.', 'Interesting position.', 'Your turn. Take your time.'];
+// The bubble's line when the game is over (English; the page translates it).
+export function overLine(g) {
+  const r = g.result; if (!r) return 'Good game!';
+  if (r.reason === 'resign') return 'Good game! Want a rematch?';
+  if (!r.winner) return 'A draw. Well fought!';
+  return r.winner === g.user ? 'Well played, you got me!' : 'Good game! Want a rematch?';
+}
+
 // What the chat's model is told while a game is on (it can talk about it, but moves are only made on the board).
 export function chatNote(g, modelName) {
   if (!g) return '';
@@ -212,6 +304,7 @@ export function chatNote(g, modelName) {
   return [
     `A chess game is going on in this chat: you (${modelName}) play ${modelSide(g) === 'w' ? 'White' : 'Black'}, the user plays ${g.user === 'w' ? 'White' : 'Black'}.`,
     `Moves so far: ${moveList(g.sans) || '(none)'}.${openingName(g.sans) ? ` Opening: ${openingName(g.sans)}.` : ''} It is ${r.pos.turn === g.user ? "the user's" : 'your'} move.`,
+    `Pieces on the board now: you have ${piecesWords(r.pos.board, modelSide(g))}; the user has ${piecesWords(r.pos.board, g.user)}.${inCheck(r.pos) ? ` ${r.pos.turn === g.user ? 'The user is' : 'You are'} in check.` : ''} The game is still going: never call it over or say who won.`,
     'Moves are only made on the board: never write moves for either side in the chat, never claim a move, a capture, check or mate that is not on the board, and never end, resign or abandon the game. You must finish it. Only the user can end it (End match). If the user writes a move in the chat, tell them to make it on the board.',
     g.mercy ? 'The user asked you to go easy on them.' : 'You are playing to win, with full effort.',
   ].join(' ');
@@ -237,6 +330,12 @@ const OPENINGS = [
   ['d4 Nf6 c4 e6 Nc3 Bb4', 'Nimzo-Indian Defense'], ['d4 Nf6 c4 e6 Nf3 b6', "Queen's Indian Defense"], ['d4 Nf6 c4 c5', 'Benoni Defense'], ['d4 Nf6 c4 e6 g3', 'Catalan Opening'],
   ['d4 f5', 'Dutch Defense'], ['c4', 'English Opening'], ['Nf3', 'Réti Opening'], ['g3', "King's Fianchetto Opening"], ['b3', 'Nimzo-Larsen Attack'], ['f4', "Bird's Opening"],
 ].map(([line, name]) => [line.split(' '), name]);
+// How many of the first moves are in a known opening line (Book moves in the game review).
+export function bookPlies(sans = []) {
+  let best = 0;
+  for (const [line] of OPENINGS) if (line.length <= sans.length && line.length > best && line.every((m, i) => sans[i].replace(/[+#]$/, '') === m)) best = line.length;
+  return best;
+}
 export function openingName(sans = []) {
   let best = null;
   for (const [line, name] of OPENINGS) if (line.length <= sans.length && line.every((m, i) => sans[i].replace(/[+#]$/, '') === m) && (!best || line.length > best[0].length)) best = [line, name];

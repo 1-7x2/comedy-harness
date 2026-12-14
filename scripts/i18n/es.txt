@@ -3475,3 +3475,53 @@
 3550	{0} abierto. Activa allí el modo de desarrollador y luego «Cargar descomprimida».
 3551	Juega al ajedrez contra el modelo de este chat: /chess, /chess black 5, /chess 3+2, /chess no timer
 3552	Empezar partida
+3553	Desactivar los sonidos
+3554	Activar los sonidos
+3555	Revisión de la partida
+3556	Apertura
+3557	Evaluación
+3558	La posición inicial. Recorre la partida con las flechas o pulsa Reproducir.
+3559	Analizando esta jugada…
+3560	{0} es una jugada de libro.
+3561	{0} era la única jugada legal.
+3562	{0} es la mejor jugada.
+3563	{0} es excelente.
+3564	{0} es buena.
+3565	{0} es una imprecisión.
+3566	{0} es un error.
+3567	{0} es un error grave.
+3568	La mejor jugada era {0}.
+3569	Analizando las jugadas… {0} de {1}
+3570	Precisión
+3571	Primera jugada
+3572	Jugada anterior
+3573	Jugada siguiente
+3574	Última jugada
+3575	Valorado por el pequeño motor integrado de Comedy Harness, que mira unas pocas jugadas por delante.
+3576	Libro
+3577	Forzada
+3578	Mejor
+3579	Excelente
+3580	Buena
+3581	Imprecisión
+3582	Error
+3583	Error grave
+3584	¡Buena partida! ¿La revancha?
+3585	Tablas. ¡Bien luchado!
+3586	¡Bien jugado, me ganaste!
+3587	¡Jaque mate!
+3588	¡Una dama nueva para mí!
+3589	¡Coronación!
+3590	¡Jaque!
+3591	¡Me quedo con tu dama, gracias!
+3592	Me lo quedo, gracias.
+3593	¡Ay, mi dama!
+3594	Ay, buena captura.
+3595	Fuera del jaque. Uf.
+3596	Hora de poner a salvo a mi rey.
+3597	Las cosas pintan bien para mí.
+3598	Vas ganando, pero aún no he terminado.
+3599	Te toca.
+3600	A ver qué haces ahora.
+3601	Posición interesante.
+3602	Tu turno. Tómate tu tiempo.

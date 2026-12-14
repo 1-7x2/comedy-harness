@@ -1124,7 +1124,17 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .cb-sq.last.d { background: #b81a42; }
 .cb-sq.sel { box-shadow: inset 0 0 0 3px #1f1f1f; }
 .cb-sq.hint { box-shadow: inset 0 0 0 3px #3ccf82; }
-.cb-sq.check { background: #6e0f29 !important; }
+/* Check: a glow under the king, like a chess site's, in colours that stand out on both square colours (a flat dark
+   square hid a black king). Not "check": that is the Settings checkbox row (.check), whose margins squashed the square. */
+.cb-sq.cb-check.l { background: radial-gradient(circle, #ff3d5e 0%, #f2183f 30%, rgba(242, 24, 63, .55) 50%, rgba(242, 24, 63, 0) 72%), #dbd1e1; }
+.cb-sq.cb-check.d { background: radial-gradient(circle, #ffd76a 0%, #ff9f2e 28%, rgba(255, 120, 40, .6) 50%, rgba(255, 120, 40, 0) 74%), #ed2553; }
+.cb-sq.cb-moving { z-index: 3; } /* a sliding piece passes over the squares on its way */
+.cb-taken { position: absolute; inset: 5%; display: grid; pointer-events: none; }
+.cb-taken .cp { width: 100%; height: 100%; }
+.cb-arrow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.cb-arrow polygon { fill: rgba(60, 207, 130, .78); }
+.cb-arrow.best polygon { fill: rgba(129, 182, 76, .85); }
+.cb-mark { position: absolute; top: -7px; right: -7px; z-index: 4; box-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
 .cb-sq[data-mine] { cursor: grab; }
 .cb-sq .cp { width: 90%; height: 90%; pointer-events: none; }
 .cb-dot { position: absolute; width: 30%; height: 30%; border-radius: 50%; background: rgba(0, 0, 0, .22); pointer-events: none; }
@@ -1174,7 +1184,13 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .cs-result { margin: 0 12px; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--text); font-size: 13.5px; font-weight: 700; text-align: center; }
 .cs-note { margin: 0 12px; font-size: 12.5px; color: var(--muted); text-align: center; }
 .cs-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 12px; }
-.cs-acts.two { grid-template-columns: repeat(2, 1fr); }
+.cs-acts.two, .cs-acts.over { grid-template-columns: repeat(2, 1fr); }
+.cs-review { grid-column: 1 / -1; height: 44px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font: 700 15px var(--font); display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.cs-review:hover { background: #f23d67; }
+.cs-review .ic { width: 18px; height: 18px; }
+.cs-opening { margin: -4px 12px 0; font-size: 12px; font-weight: 600; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-moves.over .cs-mv { cursor: pointer; }
+.cs-moves.over .cs-mv:hover { background: #3a3a3a; }
 .cs-act { height: 40px; border: 0; border-radius: 8px; background: #353535; color: var(--text); display: grid; place-items: center; cursor: pointer; font: 600 13px var(--font); }
 .cs-act:hover:not([disabled]) { background: #404040; }
 .cs-act[disabled] { opacity: .4; cursor: default; }
@@ -1184,6 +1200,74 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .cs-tool:hover { background: var(--hover); color: var(--text); }
 .cs-tool .ic { width: 16px; height: 16px; }
 @media (max-width: 820px) { .chess-side { width: 448px; } }
+/* The review's move classes: a round mark each (a star for the best move, ?? for a blunder) in a chess site's colours. */
+.cr-ic { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; color: #fff; font: 800 10.5px/1 var(--font); letter-spacing: -.04em; }
+.cr-ic svg { width: 12px; height: 12px; }
+.cr-ic.sm { width: 15px; height: 15px; font-size: 8.5px; }
+.cr-ic.sm svg { width: 9px; height: 9px; }
+.cr-book { background: #a88764; } .cr-forced { background: #8e9f84; } .cr-best { background: #81b64c; } .cr-excellent { background: #5fa35a; }
+.cr-good { background: #77a07a; } .cr-inaccuracy { background: #e6b93c; } .cr-mistake { background: #e58f2a; } .cr-blunder { background: #ca3431; }
+.cr-wait { background: #3a3a3a; }
+.cr-t-book { color: #c9a37a; } .cr-t-forced { color: #a9b99f; } .cr-t-best { color: #95c95f; } .cr-t-excellent { color: #79bd73; }
+.cr-t-good { color: #93bb95; } .cr-t-inaccuracy { color: #f0c65a; } .cr-t-mistake { color: #f0a04a; } .cr-t-blunder { color: #ee5a56; }
+/* The game review pop-up (public/chessview.js openReview): the replay board with its evaluation bar on the left; the
+   accuracy, the classes, the move's comment, the moves and the replay buttons on the right. */
+.crv-back { position: fixed; inset: 0; z-index: 120; background: rgba(8, 6, 4, .55); backdrop-filter: blur(3px); display: grid; place-items: center; padding: 16px; }
+.crv { background: var(--raise); border: 1px solid var(--line-2); border-radius: 18px; box-shadow: var(--shadow); width: min(924px, 100%); max-height: 94vh; overflow: auto; animation: pop .15s ease; outline: none; user-select: none; -webkit-user-select: none; }
+.crv-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 20px; border-bottom: 1px solid var(--line); }
+.crv-head > .ic { width: 20px; height: 20px; color: var(--accent); flex: none; }
+.crv-title { font-size: 17px; font-weight: 700; color: var(--text); white-space: nowrap; }
+.crv-result { flex: 1; min-width: 0; color: var(--muted); font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crv-x { width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; flex: none; }
+.crv-x:hover { background: var(--hover); color: var(--text); }
+.crv-x .ic { width: 18px; height: 18px; }
+.crv-body { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px 20px 18px; align-items: flex-start; }
+.crv-left { display: flex; flex-direction: column; gap: 6px; width: 476px; max-width: 100%; }
+.crv-boardrow { display: flex; gap: 6px; }
+.crv-boardrow .cb-frame { flex: none; width: 448px; max-width: calc(100% - 28px); }
+.crv-eval { position: relative; flex: none; width: 22px; border-radius: 6px; background: #403d3f; overflow: hidden; }
+.crv-eval > i { position: absolute; left: 0; right: 0; bottom: 0; background: #ececec; transition: height .35s ease; }
+.crv-eval.flipped > i { bottom: auto; top: 0; }
+.crv-eval > span { position: absolute; left: 0; right: 0; text-align: center; font: 700 9px/1 var(--font); letter-spacing: -.03em; }
+.crv-eval > span.for-w { bottom: 5px; color: #2b2b2b; }
+.crv-eval > span.for-b { top: 5px; color: #ececec; }
+.crv-eval.flipped > span.for-w { bottom: auto; top: 5px; }
+.crv-eval.flipped > span.for-b { top: auto; bottom: 5px; }
+.crv-side { flex: 1; min-width: 300px; display: flex; flex-direction: column; gap: 10px; }
+.crv-opening { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.crv-players { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 8px; }
+.crv-player { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+.crv-pname { max-width: 100%; font-size: 12.5px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crv-acc { min-width: 72px; padding: 5px 12px; border-radius: 8px; background: #2b2b2b; color: var(--text); font-size: 22px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+.crv-acc-label { padding-bottom: 12px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.crv-prog { position: relative; height: 22px; border-radius: 6px; background: #2b2b2b; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 11.5px; color: var(--muted); }
+.crv-prog > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent-soft); transition: width .25s ease; }
+.crv-prog > span { position: relative; }
+.crv-rows { display: flex; flex-direction: column; }
+.crv-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px 20px 44px; align-items: center; height: 23px; font-size: 12.5px; }
+.crv-rname { color: var(--muted); font-weight: 600; }
+.crv-n { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.crv-comment { display: flex; align-items: flex-start; gap: 8px; min-height: 40px; padding: 9px 12px; border-radius: 10px; background: #2b2b2b; color: var(--text); font-size: 13px; line-height: 1.45; }
+.crv-comment .cr-ic { margin-top: 0; }
+.crv-c-who { font-weight: 700; }
+.crv-c-text.muted { color: var(--muted); }
+.crv-moves { max-height: 156px; overflow-y: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4px 0; }
+.crv-moverow { display: grid; grid-template-columns: 34px 1fr 1fr; align-items: center; height: 26px; }
+.crv-moverow:nth-child(even) { background: rgba(255, 255, 255, .03); }
+.crv-mv { justify-self: start; display: flex; align-items: center; gap: 5px; padding: 2px 6px; border: 0; border-radius: 4px; background: none; color: var(--text); font: 600 13px var(--font); cursor: pointer; }
+.crv-mv:hover { background: #353535; }
+.crv-mv.now { background: #474747; }
+.crv-nav { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.crv-nav button { height: 38px; border: 0; border-radius: 8px; background: #353535; color: var(--text); display: grid; place-items: center; cursor: pointer; }
+.crv-nav button:hover:not([disabled]) { background: #404040; }
+.crv-nav button[disabled] { opacity: .4; cursor: default; }
+.crv-nav .ic { width: 18px; height: 18px; }
+.crv-nav .crv-playbtn { background: var(--accent); color: var(--accent-ink); }
+.crv-nav .crv-playbtn:hover:not([disabled]) { background: #f23d67; }
+.crv-note { font-size: 11.5px; color: var(--faint); }
+.crv-acts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+@media (max-width: 860px) { .crv-side { min-width: 0; flex-basis: 100%; } .crv-left { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .crv-eval > i, .crv-prog > i { transition: none; } }
 .studio-more[open] summary::before { content: "− "; }
 .studio-more ol { margin: 4px 0 0; padding-left: 24px; }
 .studio-more pre { margin: 8px 0 0; max-height: 240px; overflow: auto; white-space: pre-wrap; font: 12.5px/1.5 var(--mono); background: var(--code-bg); border: 0; border-radius: 8px; padding: 8px 12px; color: var(--text); cursor: copy; }
