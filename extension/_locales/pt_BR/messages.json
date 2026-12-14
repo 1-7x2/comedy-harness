@@ -24,5 +24,77 @@
         "content": "$1"
       }
     }
+  },
+  "openChat": {
+    "message": "Abrir chat"
+  },
+  "newChat": {
+    "message": "Novo chat"
+  },
+  "thisChat": {
+    "message": "Este chat"
+  },
+  "emptyChat": {
+    "message": "Pergunte o que quiser. Seu modelo no Comedy Harness responde aqui. Marque “Incluir esta página” para enviar a página em que você está."
+  },
+  "appClosed": {
+    "message": "O Comedy Harness está rodando, mas a janela dele está fechada. Abra para conversar: seus chats rodam lá."
+  },
+  "openApp": {
+    "message": "Abrir o Comedy Harness"
+  },
+  "appNotRunning": {
+    "message": "O Comedy Harness não está rodando. Abra-o e escreva aqui de novo."
+  },
+  "includePage": {
+    "message": "Incluir esta página"
+  },
+  "placeholder": {
+    "message": "Mensagem para o Comedy Harness"
+  },
+  "send": {
+    "message": "Enviar"
+  },
+  "thinking": {
+    "message": "Pensando"
+  },
+  "waiting": {
+    "message": "Esperando o Comedy Harness"
+  },
+  "used": {
+    "message": "Usou: $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "pageChip": {
+    "message": "Página: $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "askUse": {
+    "message": "O Comedy Harness quer usar $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "allow": {
+    "message": "Permitir"
+  },
+  "deny": {
+    "message": "Negar"
+  },
+  "answerInApp": {
+    "message": "Responda isto no Comedy Harness."
+  },
+  "cantRead": {
+    "message": "Esta página não pode ser lida (só páginas da web e arquivos). Desmarque “Incluir esta página” para enviar sem ela."
   }
 }

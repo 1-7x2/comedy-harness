@@ -3411,3 +3411,69 @@
 3484	Agar ponsel menampilkan notifikasi saat AI butuh persetujuanmu, buka {0} di ponsel dan ikuti dua langkah di sana (Android, dengan aplikasi gratis ntfy). Tanpa itu, permintaan hanya terlihat selama halaman itu terbuka.
 3485	Hanya berlaku sekali dan kedaluwarsa dalam {0}.
 3486	Kode sudah kedaluwarsa.
+3487	Sudah ada permainan di chat ini. Selesaikan dulu atau tekan “Akhiri pertandingan”.
+3488	Ada permainan catur di chat ini. Mainkan di Comedy Harness.
+3489	Siapkan dalam beberapa klik
+3490	Siapkan di {0}
+3491	Menyiapkan jembatan, menyalin folder di bawah, dan membuka halaman ekstensi browser itu.
+3492	Di halaman itu, aktifkan Mode pengembang.
+3493	Klik “Muat yang belum dikemas”, tempel foldernya (sudah disalin), lalu pilih:
+3494	Ini akan hijau sendiri saat ekstensinya terhubung. Jika tidak dalam semenit, mulai ulang browser.
+3495	Chat dari browser Anda: klik tombol Comedy Harness Bridge di bilah alat, lalu “Buka chat”.
+3496	Folder disalin.
+3497	Browser sudah terhubung.
+3498	Tanpa waktu
+3499	{0} mnt
+3500	Main catur
+3501	Halo, saya {0}. Pilih waktu dan warna Anda, lalu tekan “Mulai permainan”.
+3502	Warna Anda
+3503	Acak
+3504	Permainan yang bagus!
+3505	Comedy Harness memainkan langkah ini karena modelnya tidak memberi langkah yang sah.
+3506	Santai saja, sesuai permintaan Anda.
+3507	Akhiri pertandingan
+3508	Batalkan langkah
+3509	Petunjuk
+3510	Tanding ulang
+3511	Permainan baru
+3512	Belum ada langkah.
+3513	Salin permainan (PGN)
+3514	Unduh permainan (PGN)
+3515	Balik papan
+3516	Tidak bisa mendapat langkah dari model: {0}
+3517	Tunggu balasannya selesai, lalu tekan “Mulai permainan”.
+3518	Akhiri pertandingan?
+3519	Permainan berakhir di sini dan dihitung sebagai kemenangan {0}.
+3520	Permainan disalin (PGN).
+3521	Ratu
+3522	Benteng
+3523	Gajah
+3524	Kuda
+3525	Bullet
+3526	Blitz
+3527	Rapid
+3528	Giliran Anda. Semoga beruntung!
+3529	Mari main santai.
+3530	Saya main untuk menang.
+3531	Anda menang dengan skakmat
+3532	Anda menang karena lawan menyerah
+3533	Anda menang karena waktu
+3534	{0} menang dengan skakmat
+3535	{0} menang karena Anda menyerah
+3536	{0} menang karena waktu
+3537	Remis karena pat
+3538	Remis karena pengulangan tiga kali
+3539	Remis karena aturan 50 langkah
+3540	Remis: bidak yang tersisa tidak cukup untuk skakmat
+3541	Remis: waktu habis, tetapi tidak ada yang tersisa untuk skakmat
+3542	Remis
+3543	Permainan tidak sedang berjalan.
+3544	Waktu habis.
+3545	Langkah itu tidak sah.
+3546	Bukan giliran pihak itu.
+3547	Diizinkan di browser Anda.
+3548	Ditolak di browser Anda.
+3549	{0} dibuka. Foldernya sudah disalin: aktifkan Mode pengembang di sana, lalu “Muat yang belum dikemas”.
+3550	{0} dibuka. Aktifkan Mode pengembang di sana, lalu “Muat yang belum dikemas”.
+3551	Main catur melawan model chat ini: /chess, /chess black 5, /chess 3+2, /chess no timer
+3552	Mulai permainan

@@ -3427,3 +3427,69 @@
 3484	To get a notification on the phone when the AI needs your OK, open {0} on it and follow the two steps there (Android, with the free ntfy app). Without it, requests only show while that page is open.
 3485	It works once and runs out in {0}.
 3486	The code has run out.
+3487	A game is already going on in this chat. Finish it or press End match first.
+3488	A chess game is in this chat. Play it in Comedy Harness.
+3489	Set it up in a few clicks
+3490	Set up in {0}
+3491	It sets the bridge up, copies the folder below and opens that browser’s extensions page.
+3492	In that page, turn on Developer mode.
+3493	Click “Load unpacked”, paste the folder (it is copied already) and choose it:
+3494	This turns green by itself when the extension connects. If it does not within a minute, restart the browser.
+3495	Chat from your browser: click the Comedy Harness Bridge button in the toolbar, then Open chat.
+3496	Copied the folder.
+3497	The browser is connected.
+3498	No timer
+3499	{0} min
+3500	Play chess
+3501	Hi, I’m {0}. Pick a time and your colour, then press Start game.
+3502	Your colour
+3503	Random
+3504	Good game!
+3505	Comedy Harness played this move because the model did not give a legal one.
+3506	Going easy on you, as you asked.
+3507	End match
+3508	Take back
+3509	Hint
+3510	Rematch
+3511	New game
+3512	No moves yet.
+3513	Copy the game (PGN)
+3514	Download the game (PGN)
+3515	Flip the board
+3516	Could not get a move from the model: {0}
+3517	Wait for the reply to finish, then press Start game.
+3518	End the match?
+3519	The game ends here and counts as a win for {0}.
+3520	Copied the game (PGN).
+3521	Queen
+3522	Rook
+3523	Bishop
+3524	Knight
+3525	Bullet
+3526	Blitz
+3527	Rapid
+3528	Your move. Good luck!
+3529	Let’s have a relaxed game.
+3530	I’m playing to win.
+3531	You won by checkmate
+3532	You won by resignation
+3533	You won on time
+3534	{0} won by checkmate
+3535	{0} won by resignation
+3536	{0} won on time
+3537	Draw by stalemate
+3538	Draw by threefold repetition
+3539	Draw by the 50-move rule
+3540	Draw: not enough pieces left to checkmate
+3541	Draw: time ran out, but nothing is left that could checkmate
+3542	Draw
+3543	The game is not on.
+3544	Time ran out.
+3545	That move is not legal.
+3546	It is not that side’s turn.
+3547	Allowed in your browser.
+3548	Denied in your browser.
+3549	Opened {0}. The folder is copied: turn on Developer mode there, then Load unpacked.
+3550	Opened {0}. Turn on Developer mode there, then Load unpacked.
+3551	Play chess against this chat’s model: /chess, /chess black 5, /chess 3+2, /chess no timer
+3552	Start game

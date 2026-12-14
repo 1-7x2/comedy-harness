@@ -1413,3 +1413,69 @@ test('comedy-agent public wording & bot contributor fallback email', async () =>
   const reviewSrc = fs.readFileSync(path.join(ROOT, 'scripts/comedy-agent/review-engine.mjs'), 'utf8');
   assert.match(reviewSrc, /Reviewed by ComedyAgent via Ollama and automated checks\./);
 });
+
+// ------------------------------------------------------------------------------------------------ runner under another account
+test('comedy-agent: self-hosted jobs trust their own checkout when the runner runs as another account (dubious ownership)', () => {
+  const yml = (f) => fs.readFileSync(path.join(ROOT, '.github', 'workflows', f), 'utf8').replace(/\r\n/g, '\n');
+  const job = (text, name) => {
+    const at = text.indexOf(`\n  ${name}:\n`);
+    assert.ok(at >= 0, `job ${name}`);
+    const rest = text.slice(at + 1);
+    const end = rest.slice(1).search(/\n  [a-z][\w-]*:\n/);
+    return end < 0 ? rest : rest.slice(0, end + 2);
+  };
+  const jobEnv = (text) => {
+    const m = /\n {4}env:\n((?: {6}.*\n)+)/.exec(text);
+    assert.ok(m, 'a job-level env');
+    const env = {};
+    for (const l of m[1].split('\n')) { const kv = /^ {6}([A-Z0-9_]+): (.*)$/.exec(l); if (kv) env[kv[1]] = kv[2].replace(/^'(.*)'$/, '$1'); }
+    return env;
+  };
+  const autoFix = job(yml('comedy-agent-review.yml'), 'auto-fix');
+  const agent = job(yml('comedy-agent.yml'), 'agent');
+  for (const j of [autoFix, agent]) {
+    assert.deepEqual(jobEnv(j), { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'safe.directory', GIT_CONFIG_VALUE_0: '${{ github.workspace }}' });
+  }
+
+  // The real step that loads the trusted scripts from main, run the way the Windows service (LocalSystem) runs it on a
+  // work folder made by the user's account: git's own switch makes every repository look owned by somebody else.
+  const block = /- name: Load trusted ComedyAgent scripts from main\n[\s\S]*?\n {8}run: \|\n((?: {10}.*\n|\n)+)/.exec(autoFix)?.[1];
+  assert.ok(block, 'the load step');
+  const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-agent-owner-')));
+  try {
+    const git = (cwd, ...a) => { const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
+    const seed = path.join(tmp, 'seed');
+    fs.mkdirSync(path.join(seed, 'scripts', 'comedy-agent'), { recursive: true });
+    fs.writeFileSync(path.join(seed, 'scripts', 'comedy-agent', 'trusted.mjs'), 'export default 1;\n');
+    git(seed, 'init', '-q', '-b', 'main');
+    git(seed, 'add', '.');
+    git(seed, 'commit', '-q', '-m', 'main');
+    const origin = path.join(tmp, 'origin.git');
+    const work = path.join(tmp, 'checkout');
+    git(tmp, 'clone', '-q', '--bare', seed, origin);
+    git(tmp, 'clone', '-q', origin, work);
+    const script = path.join(tmp, 'load.cjs');
+    fs.writeFileSync(script, block.split('\n').map((l) => l.slice(10)).join('\n'));
+    // On GitHub the origin is https; here it is a folder, trusted on its own so only the checkout is in question.
+    const globalCfg = path.join(tmp, 'gitconfig');
+    fs.writeFileSync(globalCfg, `[safe]\n\tdirectory = ${origin.replace(/\\/g, '/')}\n`);
+    const base = { ...process.env, GIT_TEST_ASSUME_DIFFERENT_OWNER: '1', GIT_CONFIG_GLOBAL: globalCfg, GIT_CONFIG_NOSYSTEM: '1', MAIN: 'main', WORK: path.join(tmp, 'work'), GITHUB_TOKEN: 'not-a-real-token' };
+    for (const k of Object.keys(base)) if (/^GIT_CONFIG_(COUNT|KEY_|VALUE_)/.test(k)) delete base[k];
+    const run = (env) => spawnSync(process.execPath, [script], { cwd: work, env, encoding: 'utf8' });
+
+    const refused = run(base);
+    assert.notEqual(refused.status, 0, 'without the job setting git refuses the checkout, as it did on the runner');
+    assert.match(refused.stderr, /dubious ownership/);
+
+    const jobVars = Object.fromEntries(Object.entries(jobEnv(autoFix)).map(([k, v]) => [k, v.replace('${{ github.workspace }}', work)]));
+    const env = { ...base, ...jobVars };
+    const loaded = run(env);
+    assert.equal(loaded.status, 0, loaded.stderr);
+    assert.equal(fs.readFileSync(path.join(tmp, 'work', 'scripts', 'trusted.mjs'), 'utf8'), 'export default 1;\n');
+    // The later git commands of the job (the fix's branch, commit and push) are trusted the same way.
+    const status = spawnSync('git', ['status', '--short'], { cwd: work, env, encoding: 'utf8' });
+    assert.equal(status.status, 0, status.stderr);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
