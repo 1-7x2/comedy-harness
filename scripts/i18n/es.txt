@@ -3525,3 +3525,11 @@
 3600	A ver qué haces ahora.
 3601	Posición interesante.
 3602	Tu turno. Tómate tu tiempo.
+3603	Iniciarlo al abrir Comedy Harness
+3604	Los servidores guardados se inician solos al abrir Comedy Harness, como Ollama.
+3605	Comando de inicio (opcional)
+3606	Strata en este PC
+3607	No se encontró la línea de comandos de Strata (strata) en este PC.
+3608	Ningún perfil guardado de Strata usa este puerto. Guarda uno en Strata primero.
+3609	No se pudo saber qué programa atiende este puerto. Vuelve a añadir el servidor con su comando de inicio.
+3610	Este servidor no tiene comando de inicio.

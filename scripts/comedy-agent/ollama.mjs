@@ -1,7 +1,8 @@
 // Local Ollama client for ComedyAgent: model discovery (/api/tags, /api/ps, /api/show), smart context sizing,
 // structured JSON schema outputs, tool calling with small-model text-call rescue, and clean abort/timeout handling.
+// Strata's models are listed beside Ollama's as "strata/<model>" and asked through Strata's OpenAI-style API.
 // Node built-ins only (no external packages).
-import { DEFAULT_OLLAMA_URL, normalizeOllamaUrl, isExplicitOpenAICompatUrl } from './config.mjs';
+import { DEFAULT_OLLAMA_URL, DEFAULT_STRATA_URL, STRATA_PREFIX, normalizeOllamaUrl, isExplicitOpenAICompatUrl, isStrataModel, modelForName } from './config.mjs';
 
 const DEFAULT_AUTO_CTX_CAP = 16384;
 
@@ -137,7 +138,46 @@ export async function checkHealth(baseUrl = DEFAULT_OLLAMA_URL, { timeoutMs = 40
   }
 }
 
-export async function listModels(baseUrl = DEFAULT_OLLAMA_URL, { timeoutMs = 8000, fetchImpl = fetch } = {}) {
+// Strata's models (a model server of its own, OpenAI-style), as "strata/<model>". Only a server that says it is Strata
+// (its models are owned_by "strata", or /health says service "strata"); [] when it isn't running.
+export async function listStrataModels(strataUrl = DEFAULT_STRATA_URL, { timeoutMs = 2500, fetchImpl = fetch } = {}) {
+  if (!strataUrl) return [];
+  let clean;
+  try { clean = normalizeOllamaUrl(strataUrl); } catch { return []; }
+  let data;
+  try { data = await fetchJson(`${clean}/v1/models`, { timeoutMs, fetchImpl }); } catch { return []; }
+  const rows = Array.isArray(data?.data) ? data.data : [];
+  let strata = rows.some((m) => m?.owned_by === 'strata');
+  if (!strata && rows.length) {
+    try { strata = (await fetchJson(`${clean}/health`, { timeoutMs, fetchImpl }))?.service === 'strata'; } catch { /* not Strata */ }
+  }
+  if (!strata) return [];
+  return rows.map((m) => {
+    const id = String(m?.id || '').trim();
+    if (!id) return null;
+    const mods = Array.isArray(m?.architecture?.input_modalities) ? m.architecture.input_modalities : [];
+    const status = m?.status && typeof m.status === 'object' ? m.status.value : m?.status;
+    return {
+      name: `${STRATA_PREFIX}${id}`, server: 'strata', serverUrl: clean, remoteName: id,
+      size: 0, modifiedAt: '', digest: '', family: '', families: [], parameterSize: '', quantization: '',
+      contextLength: Number(m?.max_model_len || m?.context_length || m?.meta?.n_ctx) || 0,
+      capabilities: ['completion', 'tools', ...(mods.includes('image') ? ['vision'] : [])].sort(),
+      loaded: !status || status === 'loaded', sizeVram: 0, expiresAt: '',
+    };
+  }).filter(Boolean);
+}
+
+// Ollama's models, and Strata's after them when strataUrl is given. With Ollama down, Strata's alone (Ollama's error
+// when there are none).
+export async function listModels(baseUrl = DEFAULT_OLLAMA_URL, { timeoutMs = 8000, fetchImpl = fetch, strataUrl = '' } = {}) {
+  if (strataUrl) {
+    const [own, strata] = await Promise.all([
+      listModels(baseUrl, { timeoutMs, fetchImpl }).then((list) => ({ list }), (err) => ({ err })),
+      listStrataModels(strataUrl, { fetchImpl }),
+    ]);
+    if (own.err) { if (strata.length) return strata; throw own.err; }
+    return [...own.list, ...strata];
+  }
   const clean = normalizeOllamaUrl(baseUrl);
   const [tags, ps] = await Promise.all([
     fetchJson(`${clean}/api/tags`, { timeoutMs, fetchImpl }),
@@ -235,7 +275,7 @@ function scoreModel(m, { preferTools = false } = {}) {
 export function pickModel({ config, role = 'reviewer', models = [], preferTools = false } = {}) {
   const roleModel = String(config?.models?.[role] || '').trim();
   const defaultModel = String(config?.models?.default || '').trim();
-  const requested = roleModel || defaultModel;
+  const requested = modelForName(config, roleModel || defaultModel); // a model's username stands for the model
 
   if (requested) {
     const matched = matchInstalledModel(requested, models);
@@ -518,6 +558,125 @@ function normalizeToolCalls(rawCalls) {
   return out;
 }
 
+// Ollama-style messages for an OpenAI-style server: tool calls get ids (arguments as JSON text) and each tool result
+// names the call it answers, in order.
+export function toOpenAiMessages(messages = []) {
+  let n = 0;
+  const pending = [];
+  return messages.map((m) => {
+    if (m?.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length) {
+      const calls = m.tool_calls.map((c) => {
+        const fn = c?.function || c || {};
+        const id = String(c?.id || `call_${++n}`);
+        pending.push(id);
+        const args = fn.arguments ?? {};
+        return { id, type: 'function', function: { name: String(fn.name || ''), arguments: typeof args === 'string' ? args : JSON.stringify(args) } };
+      });
+      return { role: 'assistant', content: String(m.content || ''), tool_calls: calls };
+    }
+    if (m?.role === 'tool') return { role: 'tool', tool_call_id: String(m.tool_call_id || pending.shift() || `call_${++n}`), content: String(m.content ?? '') };
+    return { role: m?.role || 'user', content: m?.content ?? '' };
+  });
+}
+
+// One streamed answer from an OpenAI-style /v1/chat/completions (server-sent events; a plain JSON answer works too).
+// The wait restarts with each piece, so a slow model on a long answer isn't cut off.
+async function fetchOpenAIStream(url, { body, timeoutMs = 300000, signal, fetchImpl = fetch } = {}) {
+  const { signal: combined, bump, cleanup } = makeTimeoutSignal(timeoutMs, signal);
+  try {
+    const res = await fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'text/event-stream' }, body: JSON.stringify(body), signal: combined });
+    if (!res.ok) {
+      const text = await res.text();
+      let json = null;
+      try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON body */ }
+      const err = new Error(`HTTP ${res.status} from ${url}: ${json?.error?.message || json?.error || text.slice(0, 400) || res.status}`);
+      err.status = res.status; err.body = text; err.json = json;
+      throw err;
+    }
+    const out = { content: '', thinking: '', toolCalls: [], usage: null, model: '' };
+    const take = (obj) => {
+      if (!obj || typeof obj !== 'object') return;
+      if (obj.error) throw new Error(`Strata stream error: ${obj.error.message || obj.error}`);
+      if (obj.usage) out.usage = obj.usage;
+      if (obj.model) out.model = String(obj.model);
+      const ch = obj.choices?.[0];
+      const d = ch?.delta || ch?.message || {};
+      if (typeof d.content === 'string') out.content += d.content;
+      const think = d.reasoning_content ?? d.reasoning;
+      if (typeof think === 'string') out.thinking += think;
+      for (const tc of Array.isArray(d.tool_calls) ? d.tool_calls : []) {
+        const i = Number.isInteger(tc.index) ? tc.index : out.toolCalls.length;
+        const cur = out.toolCalls[i] || (out.toolCalls[i] = { id: '', function: { name: '', arguments: '' } });
+        if (tc.id) cur.id = tc.id;
+        if (tc.function?.name) cur.function.name += tc.function.name;
+        const a = tc.function?.arguments;
+        if (typeof a === 'string') cur.function.arguments += a;
+        else if (a && typeof a === 'object') cur.function.arguments = JSON.stringify(a);
+      }
+    };
+    if (!/event-stream/i.test(res.headers?.get?.('content-type') || '') || !res.body?.getReader) {
+      const text = await res.text();
+      try { take(JSON.parse(text)); } catch { for (const l of text.split(/\r?\n/)) if (l.startsWith('data:') && l.slice(5).trim() !== '[DONE]') { try { take(JSON.parse(l.slice(5))); } catch { /* not JSON */ } } }
+      return out;
+    }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    const line = (l) => { const t = l.trim(); if (!t.startsWith('data:')) return; const d = t.slice(5).trim(); if (!d || d === '[DONE]') return; let obj; try { obj = JSON.parse(d); } catch { return; } take(obj); };
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      bump();
+      buf += dec.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf('\n')) !== -1) { line(buf.slice(0, nl)); buf = buf.slice(nl + 1); }
+    }
+    buf += dec.decode();
+    if (buf.trim()) line(buf);
+    out.toolCalls = out.toolCalls.filter(Boolean);
+    return out;
+  } finally {
+    cleanup();
+  }
+}
+
+// A chat with an OpenAI-style server (Strata). A JSON answer is asked for with response_format; a server that
+// refuses it is asked again without.
+async function chatOpenAI({ baseUrl, model, label, messages, schema, tools, temperature, timeoutMs, signal, fetchImpl }) {
+  const endpoint = `${normalizeOllamaUrl(baseUrl)}/v1/chat/completions`;
+  const hasTools = Array.isArray(tools) && tools.length > 0;
+  const body = {
+    model, messages: toOpenAiMessages(messages), temperature, stream: true,
+    ...(hasTools ? { tools } : {}),
+    ...(schema && !hasTools ? { response_format: { type: 'json_object' } } : {}),
+  };
+  const t0 = Date.now();
+  let res;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try { res = await fetchOpenAIStream(endpoint, { body, timeoutMs, signal, fetchImpl }); break; }
+    catch (err) {
+      if (err?.status === 400 && body.response_format) { delete body.response_format; continue; }
+      throw err;
+    }
+  }
+  let toolCalls = normalizeToolCalls(res.toolCalls);
+  if (!toolCalls.length && hasTools && res.content) {
+    const names = tools.map((t) => t?.function?.name).filter(Boolean);
+    toolCalls = rescueTextToolCalls(res.content, names).map((tc, i) => ({ id: `rescued_${i + 1}`, name: tc.name, arguments: tc.arguments }));
+  }
+  return {
+    content: res.content,
+    thinking: res.thinking,
+    toolCalls,
+    promptTokens: Number(res.usage?.prompt_tokens) || 0,
+    completionTokens: Number(res.usage?.completion_tokens) || 0,
+    durationMs: Date.now() - t0,
+    model: label || model,
+    toolsUnsupported: false,
+    raw: res,
+  };
+}
+
 export async function chat({
   baseUrl = DEFAULT_OLLAMA_URL,
   rawBaseUrl = '',
@@ -532,8 +691,13 @@ export async function chat({
   timeoutMs = 300000,
   signal,
   fetchImpl = fetch,
+  strataUrl = '',
 } = {}) {
   if (!model) throw new Error('Ollama chat requires a model name');
+  // A Strata model: Strata's OpenAI-style API, streamed.
+  if (isStrataModel(model)) {
+    return chatOpenAI({ baseUrl: modelInfo?.serverUrl || strataUrl || DEFAULT_STRATA_URL, model: model.slice(STRATA_PREFIX.length), label: model, messages, schema, tools, temperature, timeoutMs, signal, fetchImpl });
+  }
   const promptChars = (messages || []).reduce((acc, m) => acc + String(m?.content || '').length, 0);
   const ctx = computeNumCtx({ modelInfo, configNumCtx: numCtx, promptChars });
 
