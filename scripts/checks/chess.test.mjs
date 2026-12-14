@@ -6,6 +6,9 @@ import assert from 'node:assert/strict';
 import { START_FEN, parseFen, toFen, legalMoves, makeMove, perft, toSan, parseMove, replay, status, insufficientMaterial, toPgn } from '../../public/chess/rules.js';
 import { bestMove } from '../../public/chess/engine.js';
 import * as G from '../../public/chess/game.js';
+import { reviewMove, gamePositions, classify, winChance, moveAccuracy, accuracy, classCounts } from '../../public/chess/review.js';
+import { moveSound } from '../../public/chess/sound.js';
+import fs from 'node:fs';
 
 test('chess rules: move counts match the standard perft positions', () => {
   const cases = [
@@ -175,4 +178,91 @@ test('chess words: talk, asks to play, mercy, and tasks that only mention chess'
   assert.equal(G.gameTalk('The build fails on Windows with an error about a missing module in the server folder, can you look?'), false);
   assert.match(G.CHESS_OFFER_RULE, /only this once/);
   assert.match(G.CHESS_TEXT_RULE, /\/chess/);
+});
+
+test('chess review: winning chances, accuracy and the move classes', () => {
+  assert.equal(Math.round(winChance(0)), 50);
+  assert.ok(winChance(300) > 70 && winChance(-300) < 30);
+  assert.equal(Math.round(winChance(99990)), Math.round(winChance(5000)), 'a mate counts as a won position');
+  assert.ok(moveAccuracy(0) > 99.9 && moveAccuracy(30) < 30);
+  assert.equal(classify({ drop: 40, best: false }), 'blunder');
+  assert.equal(classify({ drop: 12, best: false }), 'mistake');
+  assert.equal(classify({ drop: 6, best: false }), 'inaccuracy');
+  assert.equal(classify({ drop: 1, best: false }), 'excellent');
+  assert.equal(classify({ drop: 40, best: false, book: true }), 'book');
+  assert.equal(classify({ drop: 0, best: false, forced: true }), 'forced');
+  // Hanging the queen is a blunder, and the review names the move that was better; taking it was forced.
+  const { steps } = gamePositions(START_FEN, ['e4', 'e5', 'Qh5', 'Nc6', 'Qxf7+', 'Kxf7']);
+  const hang = reviewMove(steps[4].pos, steps[4].move, { legal: steps[4].legal });
+  assert.equal(hang.c, 'blunder');
+  assert.ok(hang.b && hang.b !== 'Qxf7+', 'a better move is named');
+  assert.ok(hang.a < 30);
+  const take = reviewMove(steps[5].pos, steps[5].move, { legal: steps[5].legal });
+  assert.equal(take.c, 'forced', 'Kxf7 is the only legal move there');
+  assert.ok(take.e.cp < -300, 'Black is far ahead after taking the queen (the bar is from White\'s side)');
+  // A mate on the board: the bar says who won; the only legal move is Forced.
+  const mate = gamePositions(START_FEN, ['f3', 'e5', 'g4', 'Qh4#']).steps[3];
+  assert.deepEqual(reviewMove(mate.pos, mate.move, { legal: mate.legal }).e, { mate: 0, won: 'b' });
+  const only = gamePositions('k7/8/1Q6/8/8/8/8/7K b - - 0 1', ['Ka7'])?.steps;
+  assert.equal(only.length, 0, 'the replay stops at a move that is not legal (b6 guards a7)');
+  const forced = gamePositions('R6k/6p1/8/8/8/8/8/7K b - - 0 1', ['Kh7']).steps[0];
+  assert.equal(forced.legal.length, 1);
+  assert.equal(reviewMove(forced.pos, forced.move, { legal: forced.legal }).c, 'forced');
+  // Each side's accuracy and counts, in the order the moves were made.
+  const plies = [{ c: 'best', a: 100 }, { c: 'blunder', a: 10 }, { c: 'good', a: 80 }];
+  assert.deepEqual(accuracy(plies, 'w'), { w: 90, b: 10 });
+  assert.equal(classCounts(plies, 'b', 'w').blunder, 1);
+  assert.equal(G.bookPlies(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3']), 6);
+  assert.equal(G.bookPlies(['a3']), 0);
+});
+
+test('chess bubble: the model is told the position in words, and lines the board shows are false are not shown', () => {
+  const g = G.startGame(G.newGame({ color: 'w', time: '0' }));
+  for (const [m, w] of [['e4', 'user'], ['e5', 'model'], ['Nf3', 'user'], ['d5', 'model'], ['exd5', 'user']]) G.play(g, m, w);
+  const asked = G.movePrompt(g)[1].content;
+  assert.match(asked, /The user just played exd5: their pawn from e4 to d5, taking your pawn\./);
+  assert.match(asked, /Pieces on the board: you have king, queen, 2 rooks, 2 bishops, 2 knights, 7 pawns; the user has king, queen, 2 rooks, 2 bishops, 2 knights, 8 pawns\./);
+  assert.match(asked, /The game is still going/);
+  assert.match(G.movePrompt(g)[0].content, /must be true on this board/);
+  G.play(g, 'Qxd5', 'model');
+  assert.equal(G.sayProblem(g, 'That was a messy game! You have so many queens you\'re a bit dangerous too, mate?'), 'over');
+  assert.equal(G.sayProblem(g, 'You have so many queens!'), 'piece', 'one queen each is not many');
+  assert.equal(G.sayProblem(g, 'Check!'), 'check');
+  assert.equal(G.sayProblem(g, 'You took the queen\'s mate!'), 'mate');
+  assert.equal(G.sayProblem(g, 'Your rook is mine next, you just captured nothing.'), '');
+  assert.equal(G.sayProblem(g, 'Blocking the knight stops the attack on my pawn.'), 'claim');
+  assert.equal(G.sayProblem(g, 'I took your pawn back!'), '');
+  assert.equal(G.sayProblem(g, 'Time to bring the queen in and swap that pawn for some action!'), '');
+  assert.equal(G.sayProblem(g, '¡Mi dama entra al juego!'), '', 'another language passes');
+  assert.equal(G.botReaction(g), 'I’ll take that, thank you.');
+  G.play(g, 'Nc3', 'user');
+  G.play(g, 'Qe6', 'model');
+  assert.equal(G.sayProblem(g, 'You took my pawn!'), 'capture', 'Nc3 took nothing');
+  assert.equal(G.botReaction(g), '', 'a quiet move');
+  assert.ok(G.quietLine(g));
+  G.play(g, 'Bb5+', 'user'); G.play(g, 'c6', 'model');
+  assert.equal(G.botReaction(g), 'Out of check. Phew.');
+  assert.equal(G.sayProblem(g, 'You put me in check, but I blocked it.'), 'claim');
+  assert.equal(G.sayProblem(g, 'You put me in check!'), '');
+  assert.equal(G.overLine({ ...g, result: { winner: g.user, reason: 'checkmate' } }), 'Well played, you got me!');
+  assert.equal(G.overLine({ ...g, result: { winner: null, reason: 'stalemate' } }), 'A draw. Well fought!');
+  assert.equal(G.piecesWords(['K', 'Q', 'P', 'P', 'k'], 'w'), 'king, queen, 2 pawns');
+  const note = G.chatNote(g, 'qwen');
+  assert.match(note, /Pieces on the board now: you have king, queen/);
+  assert.match(note, /never call it over/);
+});
+
+test('chess board: move sounds, and the check square keeps clear of the Settings checkbox class', () => {
+  assert.equal(moveSound({ captured: '' }, false), 'move');
+  assert.equal(moveSound({ captured: 'p' }, false), 'capture');
+  assert.equal(moveSound({ flags: 'k' }, false), 'castle');
+  assert.equal(moveSound({ promo: 'Q', captured: 'r' }, false), 'promote');
+  assert.equal(moveSound({ captured: 'p' }, true), 'check');
+  // .check is the app's checkbox row (display flex, margins): on a square it squashed it to a band (the "weird" check).
+  const view = fs.readFileSync(new URL('../../public/chessview.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../../public/style.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(view, /\? 'check' :/);
+  assert.match(view, /'cb-check'/);
+  assert.doesNotMatch(css, /\.cb-sq\.check\b/);
+  assert.match(css, /\.cb-sq\.cb-check\.l/);
 });

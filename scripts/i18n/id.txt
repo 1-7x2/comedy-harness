@@ -3473,3 +3473,53 @@
 3550	{0} dibuka. Aktifkan Mode pengembang di sana, lalu “Muat yang belum dikemas”.
 3551	Main catur melawan model chat ini: /chess, /chess black 5, /chess 3+2, /chess no timer
 3552	Mulai permainan
+3553	Matikan suara
+3554	Nyalakan suara
+3555	Ulasan permainan
+3556	Pembukaan catur
+3557	Evaluasi
+3558	Posisi awal. Telusuri permainan dengan tombol panah atau tekan Putar.
+3559	Mengulas langkah ini…
+3560	{0} adalah langkah buku.
+3561	{0} adalah satu-satunya langkah yang sah.
+3562	{0} adalah langkah terbaik.
+3563	{0} sangat bagus.
+3564	{0} bagus.
+3565	{0} kurang tepat.
+3566	{0} adalah kesalahan.
+3567	{0} adalah blunder.
+3568	Langkah terbaik adalah {0}.
+3569	Mengulas langkah… {0} dari {1}
+3570	Akurasi
+3571	Langkah pertama
+3572	Langkah sebelumnya
+3573	Langkah berikutnya
+3574	Langkah terakhir
+3575	Dinilai oleh mesin kecil bawaan Comedy Harness, yang melihat beberapa langkah ke depan.
+3576	Buku
+3577	Terpaksa
+3578	Terbaik
+3579	Sangat bagus
+3580	Bagus
+3581	Kurang tepat
+3582	Kesalahan
+3583	Blunder
+3584	Permainan yang bagus! Mau tanding ulang?
+3585	Remis. Pertarungan yang bagus!
+3586	Main bagus, kamu mengalahkanku!
+3587	Skakmat!
+3588	Ratu baru untukku!
+3589	Promosi!
+3590	Skak!
+3591	Ratumu aku ambil, terima kasih!
+3592	Itu aku ambil, terima kasih.
+3593	Aduh, ratuku!
+3594	Aduh, tangkapan bagus.
+3595	Lepas dari skak. Fiuh.
+3596	Saatnya mengamankan rajaku.
+3597	Keadaan terlihat bagus untukku.
+3598	Kamu unggul, tapi aku belum selesai.
+3599	Giliranmu.
+3600	Mari lihat apa yang kamu lakukan sekarang.
+3601	Posisi yang menarik.
+3602	Giliranmu. Santai saja.

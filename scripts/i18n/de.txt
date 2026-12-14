@@ -3476,3 +3476,53 @@
 3550	{0} geöffnet. Schalte dort den Entwicklermodus ein und klicke dann auf „Entpackte Erweiterung laden“.
 3551	Schach gegen das Modell dieses Chats: /chess, /chess black 5, /chess 3+2, /chess no timer
 3552	Partie starten
+3553	Töne ausschalten
+3554	Töne einschalten
+3555	Partieanalyse
+3556	Schacheröffnung
+3557	Bewertung
+3558	Die Ausgangsstellung. Geh mit den Pfeiltasten durch die Partie oder drücke „Abspielen“.
+3559	Dieser Zug wird analysiert …
+3560	{0} ist ein Buchzug.
+3561	{0} war der einzige legale Zug.
+3562	{0} ist der beste Zug.
+3563	{0} ist ausgezeichnet.
+3564	{0} ist gut.
+3565	{0} ist eine Ungenauigkeit.
+3566	{0} ist ein Fehler.
+3567	{0} ist ein grober Fehler.
+3568	Der beste Zug war {0}.
+3569	Die Züge werden analysiert … {0} von {1}
+3570	Genauigkeit
+3571	Erster Zug
+3572	Vorheriger Zug
+3573	Nächster Zug
+3574	Letzter Zug
+3575	Bewertet von der kleinen eingebauten Engine von Comedy Harness, die ein paar Züge vorausschaut.
+3576	Buch
+3577	Erzwungen
+3578	Bester
+3579	Ausgezeichnet
+3580	Gut
+3581	Ungenauigkeit
+3582	Fehler
+3583	Grober Fehler
+3584	Gutes Spiel! Revanche?
+3585	Remis. Gut gekämpft!
+3586	Gut gespielt, du hast mich erwischt!
+3587	Schachmatt!
+3588	Eine neue Dame für mich!
+3589	Umwandlung!
+3590	Schach!
+3591	Deine Dame nehme ich gern, danke!
+3592	Das nehme ich, danke.
+3593	Autsch, meine Dame!
+3594	Autsch, schön geschlagen.
+3595	Raus aus dem Schach. Puh.
+3596	Zeit, meinen König in Sicherheit zu bringen.
+3597	Es sieht gut für mich aus.
+3598	Du liegst vorn, aber ich bin noch nicht fertig.
+3599	Du bist am Zug.
+3600	Mal sehen, was du jetzt machst.
+3601	Interessante Stellung.
+3602	Du bist dran. Lass dir Zeit.

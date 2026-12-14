@@ -3489,3 +3489,53 @@
 3550	Opened {0}. Turn on Developer mode there, then Load unpacked.
 3551	Play chess against this chat’s model: /chess, /chess black 5, /chess 3+2, /chess no timer
 3552	Start game
+3553	Turn the sounds off
+3554	Turn the sounds on
+3555	Game review
+3556	Chess opening
+3557	Evaluation
+3558	The starting position. Step through the game with the arrows or press Play.
+3559	Reviewing this move…
+3560	{0} is a book move.
+3561	{0} was the only legal move.
+3562	{0} is the best move.
+3563	{0} is excellent.
+3564	{0} is good.
+3565	{0} is an inaccuracy.
+3566	{0} is a mistake.
+3567	{0} is a blunder.
+3568	The best move was {0}.
+3569	Reviewing the moves… {0} of {1}
+3570	Accuracy
+3571	First move
+3572	Previous move
+3573	Next move
+3574	Last move
+3575	Graded by Comedy Harness’s small built-in engine, which looks a few moves ahead.
+3576	Book
+3577	Forced
+3578	Best
+3579	Excellent
+3580	Good
+3581	Inaccuracy
+3582	Mistake
+3583	Blunder
+3584	Good game! Want a rematch?
+3585	A draw. Well fought!
+3586	Well played, you got me!
+3587	Checkmate!
+3588	A new queen for me!
+3589	Promotion!
+3590	Check!
+3591	I’ll take your queen, thank you!
+3592	I’ll take that, thank you.
+3593	Ouch, my queen!
+3594	Ouch, nice capture.
+3595	Out of check. Phew.
+3596	Time to tuck my king away.
+3597	Things are looking good for me.
+3598	You’re ahead, but I’m not done yet.
+3599	Your move.
+3600	Let’s see what you do now.
+3601	Interesting position.
+3602	Your turn. Take your time.

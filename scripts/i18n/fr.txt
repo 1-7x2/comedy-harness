@@ -3476,3 +3476,53 @@
 3550	{0} est ouvert. Activez-y le mode développeur, puis « Charger l’extension non empaquetée ».
 3551	Jouer aux échecs contre le modèle de ce chat : /chess, /chess black 5, /chess 3+2, /chess no timer
 3552	Lancer la partie
+3553	Couper les sons
+3554	Activer les sons
+3555	Analyse de la partie
+3556	Ouverture
+3557	Évaluation
+3558	La position de départ. Parcourez la partie avec les flèches ou appuyez sur Lecture.
+3559	Analyse de ce coup…
+3560	{0} est un coup théorique.
+3561	{0} était le seul coup légal.
+3562	{0} est le meilleur coup.
+3563	{0} est excellent.
+3564	{0} est un bon coup.
+3565	{0} est une imprécision.
+3566	{0} est une erreur.
+3567	{0} est une gaffe.
+3568	Le meilleur coup était {0}.
+3569	Analyse des coups… {0} sur {1}
+3570	Précision
+3571	Premier coup
+3572	Coup précédent
+3573	Coup suivant
+3574	Dernier coup
+3575	Évalué par le petit moteur intégré de Comedy Harness, qui regarde quelques coups à l’avance.
+3576	Théorie
+3577	Forcé
+3578	Meilleur
+3579	Excellent
+3580	Bon
+3581	Imprécision
+3582	Erreur
+3583	Gaffe
+3584	Bien joué ! Une revanche ?
+3585	Nulle. Bien battu !
+3586	Bien joué, vous m’avez eu !
+3587	Échec et mat !
+3588	Une nouvelle dame pour moi !
+3589	Promotion !
+3590	Échec !
+3591	Je prends votre dame, merci !
+3592	Je prends ça, merci.
+3593	Aïe, ma dame !
+3594	Aïe, belle prise.
+3595	Sorti de l’échec. Ouf.
+3596	Il est temps de mettre mon roi à l’abri.
+3597	Ça se présente bien pour moi.
+3598	Vous êtes devant, mais je n’ai pas dit mon dernier mot.
+3599	À vous de jouer.
+3600	Voyons ce que vous allez faire.
+3601	Position intéressante.
+3602	À vous. Prenez votre temps.

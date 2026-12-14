@@ -3475,3 +3475,53 @@
 3550	{0} aberto. Ative lá o Modo do desenvolvedor e depois “Carregar sem compactação”.
 3551	Jogue xadrez contra o modelo deste chat: /chess, /chess black 5, /chess 3+2, /chess no timer
 3552	Começar partida
+3553	Desligar os sons
+3554	Ligar os sons
+3555	Revisão da partida
+3556	Abertura
+3557	Avaliação
+3558	A posição inicial. Percorra a partida com as setas ou clique em Reproduzir.
+3559	Analisando este lance…
+3560	{0} é um lance de livro.
+3561	{0} era o único lance legal.
+3562	{0} é o melhor lance.
+3563	{0} é excelente.
+3564	{0} é bom.
+3565	{0} é uma imprecisão.
+3566	{0} é um erro.
+3567	{0} é uma capivarada.
+3568	O melhor lance era {0}.
+3569	Analisando os lances… {0} de {1}
+3570	Precisão
+3571	Primeiro lance
+3572	Lance anterior
+3573	Próximo lance
+3574	Último lance
+3575	Avaliado pelo pequeno motor embutido do Comedy Harness, que olha alguns lances à frente.
+3576	Livro
+3577	Forçado
+3578	Melhor
+3579	Excelente
+3580	Bom
+3581	Imprecisão
+3582	Erro
+3583	Capivarada
+3584	Boa partida! Quer revanche?
+3585	Empate. Bem disputado!
+3586	Bem jogado, você me pegou!
+3587	Xeque-mate!
+3588	Uma nova dama para mim!
+3589	Promoção!
+3590	Xeque!
+3591	Vou ficar com a sua dama, obrigado!
+3592	Vou ficar com isso, obrigado.
+3593	Ai, minha dama!
+3594	Ai, boa captura.
+3595	Saí do xeque. Ufa.
+3596	Hora de proteger o meu rei.
+3597	As coisas estão boas para mim.
+3598	Você está na frente, mas eu ainda não terminei.
+3599	Sua vez.
+3600	Vamos ver o que você faz agora.
+3601	Posição interessante.
+3602	Sua vez. Sem pressa.
