@@ -133,10 +133,13 @@ jobs:
           git fetch -q origin "$BASE" "$MAIN"
           mkdir -p "$WORK/scripts" "$WORK/pr"
           # Load scripts/comedy-agent/ from origin/main when present so a PR cannot alter its own review engine.
+          # The app code they share (lib/serverstart.js, to start Strata) goes next to them, as strata.mjs looks for it.
           if git cat-file -e "origin/$MAIN:scripts/comedy-agent/review-engine.mjs" 2>/dev/null; then
             git archive "origin/$MAIN" scripts/comedy-agent | tar -x -C "$WORK/scripts" --strip-components=2
+            if git cat-file -e "origin/$MAIN:lib/serverstart.js" 2>/dev/null; then git show "origin/$MAIN:lib/serverstart.js" > "$WORK/scripts/serverstart.js"; fi
           else
             cp -R scripts/comedy-agent/. "$WORK/scripts/"
+            if [ -f lib/serverstart.js ]; then cp lib/serverstart.js "$WORK/scripts/"; fi
           fi
           node "$WORK/scripts/review-engine.mjs" prepare "$WORK/pr"
 
@@ -330,6 +333,11 @@ jobs:
           } else {
             fs.cpSync('scripts/comedy-agent', outDir, { recursive: true });
           }
+          // The app code they share (lib/serverstart.js, to start Strata) goes next to them, as strata.mjs looks for it.
+          let shared = null;
+          try { shared = execFileSync('git', ['show', `${ref}:lib/serverstart.js`], { stdio: ['ignore', 'pipe', 'ignore'] }); }
+          catch { if (!entries.length && fs.existsSync('lib/serverstart.js')) shared = fs.readFileSync('lib/serverstart.js'); }
+          if (shared) fs.writeFileSync(path.join(outDir, 'serverstart.js'), shared);
 
       - name: Resolve bot authentication
         id: auth
