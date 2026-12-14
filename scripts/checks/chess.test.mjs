@@ -266,3 +266,18 @@ test('chess board: move sounds, and the check square keeps clear of the Settings
   assert.doesNotMatch(css, /\.cb-sq\.check\b/);
   assert.match(css, /\.cb-sq\.cb-check\.l/);
 });
+
+test('chess review pop-up: each move is listed once, two to a row, and the worker loads from a file that exists', () => {
+  const view = fs.readFileSync(new URL('../../public/chessview.js', import.meta.url), 'utf8');
+  // movesHtml() on its own, with stand-ins for what it uses from the module.
+  const src = view.match(/function movesHtml\(\) \{[\s\S]*?\n\}/)[0];
+  const movesHtml = new Function('rv', 'esc', 'classMark', 'T', `${src}\nreturn movesHtml();`);
+  const rv = { steps: ['e4', 'e5', 'Nf3'].map((san) => ({ san })), plies: [null, null, null], at: 0 };
+  const html = movesHtml(rv, String, () => '', (s) => s);
+  assert.deepEqual([...html.matchAll(/data-crv-at="(\d+)"/g)].map((m) => m[1]), ['1', '2', '3']);
+  assert.deepEqual([...html.matchAll(/class="cs-no">(\d+)\./g)].map((m) => m[1]), ['1', '2']);
+  // public/ is served at the site root; a relative worker address resolves against the page (/), not public/chess/.
+  const url = view.match(/new Worker\('([^']+)'/)[1];
+  assert.ok(url.startsWith('/'), `the review worker's address should start at the site root: ${url}`);
+  assert.ok(fs.existsSync(new URL(`../../public${url}`, import.meta.url)), `no file for the review worker at ${url}`);
+});
