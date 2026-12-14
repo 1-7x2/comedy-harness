@@ -11,9 +11,22 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { strataCli, strataProfiles, launch } from '../../lib/serverstart.js';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { listStrataModels } from './ollama.mjs';
 import { isStrataModel, modelForName } from './config.mjs';
+
+// lib/serverstart.js (shared with the app) is loaded when Strata has to be started, not when this file is imported, so
+// a review that doesn't start Strata never needs it. It is two folders up in the repository, and next to these scripts
+// where the review workflow copies them from main into one folder (so a pull request can't change its own review).
+let shared = null;
+async function serverstart() {
+  if (shared) return shared;
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const file = [path.join(here, 'serverstart.js'), path.join(here, '..', '..', 'lib', 'serverstart.js')].find((f) => fs.existsSync(f));
+  if (!file) throw new Error(`lib/serverstart.js is neither next to ${here} nor in the repository's lib folder`);
+  shared = await import(pathToFileURL(file).href);
+  return shared;
+}
 
 export const STRATA_TASK = 'ComedyAgent Strata';
 const DEFAULT_WAIT_MS = 10 * 60 * 1000; // a 35B model loads in about a minute here; a cold disk takes longer
@@ -48,13 +61,13 @@ async function profileFor(conf, cli, platform) {
   if (conf.strataProfile) return conf.strataProfile;
   if (!cli) return '';
   const port = portOf(conf.strataUrl);
-  return (await strataProfiles({ cli, platform })).find((p) => portOf(p.url) === port)?.id || '';
+  return (await (await serverstart()).strataProfiles({ cli, platform })).find((p) => portOf(p.url) === port)?.id || '';
 }
 
 // Starts Strata when the role's model is Strata's and Strata isn't ready, and waits for it.
 // Gives { needed, ready, started, how, waitedMs, error }. Never throws: the caller decides what an error means.
 export async function ensureStrata(conf, {
-  role = 'reviewer', env = process.env, platform = process.platform, fetchImpl = fetch, exec = defaultExec, launchImpl = launch,
+  role = 'reviewer', env = process.env, platform = process.platform, fetchImpl = fetch, exec = defaultExec, launchImpl,
   waitMs = Number(env.COMEDY_AGENT_STRATA_WAIT_MS) || DEFAULT_WAIT_MS, pollMs = 2000, log = () => {},
 } = {}) {
   const model = neededStrataModel(conf, role);
@@ -62,12 +75,14 @@ export async function ensureStrata(conf, {
   if (await strataReady(conf.strataUrl, { fetchImpl })) return { needed: true, ready: true, started: false };
   const where = conf.strataUrl;
   if (conf.strataAutoStart === false) return { needed: true, ready: false, started: false, error: `Strata isn't running at ${where}, and starting it is turned off in the ComedyAgent app's Settings.` };
+  let ss;
+  try { ss = await serverstart(); } catch (e) { return { needed: true, ready: false, started: false, error: `Strata isn't running at ${where}, and ComedyAgent can't start it: ${e.message}.` }; }
   // As you: Strata's own command line. As the Windows service: the task that runs it as you.
-  const cli = strataCli({ env, platform });
+  const cli = ss.strataCli({ env, platform });
   const profile = await profileFor(conf, cli, platform);
   let how = '';
   try {
-    if (cli && profile) { launchImpl({ strata: profile }, { env, platform }); how = `strata runtime start --profile ${profile}`; }
+    if (cli && profile) { (launchImpl || ss.launch)({ strata: profile }, { env, platform }); how = `strata runtime start --profile ${profile}`; }
     else if (platform === 'win32' && strataTaskExists({ exec })) { exec('schtasks.exe', ['/Run', '/TN', STRATA_TASK]); how = `the Scheduled Task "${STRATA_TASK}"`; }
     else {
       return { needed: true, ready: false, started: false, error: cli
@@ -97,7 +112,9 @@ export async function ensureStrata(conf, {
 export async function prepareStrataStart(conf, {
   env = process.env, platform = process.platform, exec = defaultExec, dir = path.join(os.homedir(), '.comedy-agent'), task = STRATA_TASK,
 } = {}) {
-  const cli = strataCli({ env, platform });
+  let ss;
+  try { ss = await serverstart(); } catch (e) { return { ok: false, error: `ComedyAgent can't start Strata: ${e.message}.` }; }
+  const cli = ss.strataCli({ env, platform });
   if (!cli) return { ok: false, error: 'Strata’s command line (strata) was not found on this PC, so reviews can’t start Strata. Start it yourself before a review.' };
   const profile = await profileFor({ ...conf, strataProfile: '' }, cli, platform) || conf.strataProfile;
   if (!profile) return { ok: false, error: `No saved Strata profile serves ${conf.strataUrl}. Save one in Strata, then pick the model again.` };

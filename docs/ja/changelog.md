@@ -33,6 +33,7 @@
 - **サイコロ・コイン・チェスがツールに**（`roll_dice`、`flip_coin`、`start_chess`）。呼ぶかどうかはモデルが決めるので、振ったあとに「もう一回」と言えば同じサイコロをもう一度振ります。小さなモデルでは harness 自身が行います。
 - **ブラウザーからアプリを開く**（`extension/popup.js`、`lib/bridgehost.mjs`）。Comedy Harness Bridge 拡張機能のボタン → **アプリを開く** で Comedy Harness が前面に出ます。閉じていれば前回動いていた場所から起動し、ブラウザー版ならそのページを開きます。設定 → あなたのブラウザー… なら数クリックでセットアップできます。**Chrome でセットアップ**（または Edge、Brave、Vivaldi）がフォルダーをコピーしてそのブラウザーの拡張機能ページを開き、拡張機能がつながるとダイアログが緑になります。アプリを更新すると、拡張機能は自動で再読み込みされます。
 - **アプリと一緒に起動するモデルサーバーと Strata**（`lib/serverstart.js`）。**この PC のモデルサーバー** で **Comedy Harness を開いたときに起動する** にチェックすると、保存したサーバーは Ollama と同じようにアプリを開いたときに自動で起動します。Strata は `strata runtime start --profile <profile>`、ほかのサーバーは起動したときのコマンドで起動します。Strata は Strata として見つかり、保存済みプロファイルを追加できます。ComedyAgent では Strata のモデルが Ollama のモデルの隣に `strata/<model>` として表示され、モデルにはユーザー名（`comedy-4b` など）を付けられます。GitHub にはフルネームの代わりにそのユーザー名が表示されます。各サーバーは実行元のアプリ名（Strata、Jan、KoboldCpp など）で表示され、エンジン（llama.cpp）は名前の下に表示されます。レビューに Strata のモデルが必要で Strata が動いていなければ、ComedyAgent が起動してモデルの読み込みを待ちます（`scripts/comedy-agent/strata.mjs`）。
+- **この PC のすべてのモデルサーバーで書き出し速度**（`public/context.js` の `speedMeter`）。返信の下の tok/s は、この PC のどのサーバーでも同じ数値になりました。プロンプトを読む時間を含めず、モデルが 1 秒あたりに書き出すトークン数で、Ollama の返信が示すものと同じです。Strata と llama.cpp は自分でこの値を返します（`predicted_per_second`。`prompt_per_second` は使いません）。LM Studio、vLLM などのサーバーは最初の語から最後の語までを計測します。以前は Ollama の返信だけが速度を表示していました。
 - **途中で直したこと**：`/add-dir` で追加したフォルダーが、チャットのフォルダー一覧から抜けることがありました（`addedFolders` ヘルパーが、チャット自身のリストをスキップしていました）。
 
 <a id="new-in-this-round"></a>

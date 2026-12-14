@@ -10,7 +10,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   DEFAULT_OLLAMA_URL,
@@ -1678,6 +1678,61 @@ fs.writeFileSync(process.env.GH_STATE, JSON.stringify(s));
     const afterThird = state.issueComments.find((c) => c.id === 701).body;
     assert.match(afterThird, /Earlier reviews on this pull request \(2\); auto-fix pushed 1 commit/);
     assert.ok(afterThird.indexOf('- Commit `aaaaaaa`: 1 confirmed') < afterThird.indexOf('- Commit `c8d82c7`: 2 confirmed'), 'newest first');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// ------------------------------------------------------------------------------------------------ the workflow's script folder
+// PR #78 made strata.mjs import ../../lib/serverstart.js. The review workflow copies scripts/comedy-agent/ from main into
+// one folder, where that path leads nowhere, so ComedyAgent Review stopped in its input job on every pull request (#79).
+test('comedy-agent scripts load from the one folder the review workflow copies them into, with or without lib/serverstart.js', async () => {
+  const tmp = mkTmp('ca-flat-');
+  try {
+    const flat = (name, withShared) => {
+      const dir = path.join(tmp, name, 'scripts');
+      fs.cpSync(path.join(ROOT, 'scripts', 'comedy-agent'), dir, { recursive: true, filter: (p) => !/[\\/]node_modules([\\/]|$)/.test(p) });
+      if (withShared) fs.copyFileSync(path.join(ROOT, 'lib', 'serverstart.js'), path.join(dir, 'serverstart.js'));
+      return dir;
+    };
+
+    // 1. The scripts the jobs run import there, also without serverstart.js (a child process: its own module cache).
+    const bare = flat('bare', false);
+    const run = ['review-engine.mjs', 'fix-agent.mjs', 'github-app-token.mjs', 'strata.mjs'];
+    const imported = spawnSync(process.execPath, ['--input-type=module', '-e', `for (const f of ${JSON.stringify(run)}) await import(new URL(f, ${JSON.stringify(pathToFileURL(bare + path.sep).href)}));`], { encoding: 'utf8', windowsHide: true });
+    assert.equal(imported.status, 0, imported.stderr);
+
+    // 2. Without serverstart.js, starting Strata says why it can't, instead of throwing. Nothing real is found or run:
+    // COMEDY_STRATA_CLI points at nothing, and exec and launch throw.
+    const conf = { models: { default: 'strata/test-model' }, strataUrl: 'http://127.0.0.1:9', strataAutoStart: true };
+    const env = { COMEDY_STRATA_CLI: path.join(tmp, 'no-strata-here') };
+    const offline = async () => ({ ok: false, status: 503, json: async () => ({}), text: async () => '' });
+    const never = () => { throw new Error('nothing may run in this check'); };
+    const opts = { env, platform: 'linux', fetchImpl: offline, exec: never, launchImpl: never, waitMs: 0, pollMs: 0 };
+    const bareStrata = await import(pathToFileURL(path.join(bare, 'strata.mjs')).href);
+    const missing = await bareStrata.ensureStrata(conf, opts);
+    assert.equal(missing.needed, true);
+    assert.equal(missing.started, false);
+    assert.match(missing.error, /can't start it: lib\/serverstart\.js is neither next to .* nor in the repository's lib folder\.$/);
+    assert.match((await bareStrata.prepareStrataStart(conf, { env, platform: 'linux', exec: never })).error, /lib\/serverstart\.js is neither next to/);
+
+    // 3. With serverstart.js next to them, as the workflow puts it, the same calls get as far as looking for Strata.
+    const withShared = flat('with', true);
+    const sharedStrata = await import(pathToFileURL(path.join(withShared, 'strata.mjs')).href);
+    const noCli = await sharedStrata.ensureStrata(conf, opts);
+    assert.doesNotMatch(String(noCli.error), /serverstart/);
+    assert.match(noCli.error, /can't start it\. Pick strata\/test-model again/);
+    assert.match((await sharedStrata.prepareStrataStart(conf, { env, platform: 'linux', exec: never })).error, /command line \(strata\) was not found/);
+
+    // 4. The workflow puts it there: the input job (which the review and post jobs take their scripts from) and the
+    // auto-fix job both copy lib/serverstart.js from main next to the scripts.
+    const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/comedy-agent-review.yml'), 'utf8');
+    const inputJob = wf.slice(wf.indexOf('\n  input:'), wf.indexOf('\n  review:'));
+    assert.match(inputJob, /git show "origin\/\$MAIN:lib\/serverstart\.js" > "\$WORK\/scripts\/serverstart\.js"/);
+    assert.match(inputJob, /cp lib\/serverstart\.js "\$WORK\/scripts\/"/);
+    const autoFixJob = wf.slice(wf.indexOf('\n  auto-fix:'));
+    assert.match(autoFixJob, /`\$\{ref\}:lib\/serverstart\.js`/);
+    assert.match(autoFixJob, /fs\.writeFileSync\(path\.join\(outDir, 'serverstart\.js'\), shared\)/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
