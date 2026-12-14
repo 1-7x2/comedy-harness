@@ -105,7 +105,7 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
         await startNow({ url: p.url }, p.model || p.id);
         await done(); openLocalEnginesModal(ctx);
       });
-    }).catch(() => {});
+    }).catch(() => {}); // (an extra: no Strata section when its command line doesn't answer)
     el.querySelectorAll('[data-le-remove]').forEach((b) => b.onclick = async () => {
       const i = Number(b.dataset.leRemove);
       await ctx.putSettings({ localEngines: custom.filter((_, k) => k !== i) });
