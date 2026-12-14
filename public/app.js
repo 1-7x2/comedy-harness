@@ -77,7 +77,7 @@ import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPicture
 import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
 import { setupChess, chessCardHtml, wakeChess, chessRefresh } from '/chessview.js'; // a chess board in a chat, against the chat's model
 import * as CG from '/chess/game.js';
-import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
+import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
 // turn:end. Plugins can listen through window.comedyHooks.
 const hooks = createHooks();
@@ -5883,8 +5883,12 @@ async function streamOpenAI(s, m, model, messages, tools, signal, replay = '') {
   };
   const res = replay ? await replayStream(replay, signal) : await withEffort(model, payload, effortParams('openai', model, effortFor(s)), post);
   const calls = [];
+  // A server on this PC (Strata, llama.cpp, LM Studio, vLLM…): the reply shows its writing speed, as Ollama's replies
+  // do, never the prompt's reading speed (speedMeter in public/context.js).
+  const meter = isLocalModel(model) ? speedMeter({ measure: !replay }) : null;
   for await (const j of sseData(res)) {
     if (j.error) throw new Error(j.error.message || (typeof j.error === 'string' ? j.error : 'API error'));
+    meter?.chunk(j);
     const ch = j.choices?.[0];
     const d = ch?.delta || {};
     if (ch?.finish_reason) m.stopReason = ch.finish_reason;
@@ -5900,6 +5904,8 @@ async function streamOpenAI(s, m, model, messages, tools, signal, replay = '') {
     if (j.usage) m.usage = usageFrom('openai', j.usage); // with cached tokens, and the cost when the provider reports it
     scheduleUpdate(s, m);
   }
+  const tps = meter?.tps(m.usage?.completion);
+  if (tps && m.usage) m.usage.tps = tps;
   m.toolCalls = calls.filter((c) => c?.name).map((c) => ({ id: c.id, name: c.name, args: parseArgs(c.argsText) }));
 }
 

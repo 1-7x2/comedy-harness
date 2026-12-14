@@ -10,7 +10,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   DEFAULT_OLLAMA_URL,
@@ -60,6 +60,9 @@ import {
   review,
   post,
   runPr,
+  codeQuotes,
+  lineIsShown,
+  earlierReviews,
 } from '../comedy-agent/review-engine.mjs';
 import {
   isSafeBranchName,
@@ -1475,6 +1478,261 @@ test('comedy-agent: self-hosted jobs trust their own checkout when the runner ru
     // The later git commands of the job (the fix's branch, commit and push) are trusted the same way.
     const status = spawnSync('git', ['status', '--short'], { cwd: work, env, encoding: 'utf8' });
     assert.equal(status.status, 0, status.stderr);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// ------------------------------------------------------------------------------------------------ small-model second look
+// PR #78: a 4B verifier confirmed that `seen.at` should be `seen.info`, auto-fix pushed it (NaN, the cache never hit),
+// and the next run with the same model called the same claim wrong. A small model's "confirmed" now needs a second look
+// at the exact line before auto-fix acts on it, and the summary keeps what the reviews before it confirmed.
+test('comedy-agent small-model second look: auto-fix acts only on claims confirmed twice against their exact line, and earlier summaries stay', async () => {
+  const tmp = mkTmp('ca-recheck-');
+  try {
+    // 1. The pure helpers: the code a claim quotes, and whether a copied line is really one of the shown lines.
+    assert.deepEqual(codeQuotes('Uses `seen.at` but should use `seen.info`; `x` and `seen.at` again'), ['seen.at', 'seen.info']);
+    const shownLines = [{ n: 1, text: 'export function fresh(seen) {' }, { n: 2, text: '  return Date.now() - seen.at < 60000;' }];
+    assert.equal(lineIsShown('return Date.now() - seen.at < 60000;', shownLines), true);
+    assert.equal(lineIsShown('    2 >>>   return Date.now() - seen.at < 60000;', shownLines), true, 'the number and marker in front are fine');
+    assert.equal(lineIsShown('Date.now() - seen.at', shownLines), true, 'a long enough part of the line is fine');
+    assert.equal(lineIsShown('return Date.now() - seen.info < 60000;', shownLines), false, 'a line that is not there');
+    assert.equal(lineIsShown('', shownLines), false);
+    assert.equal(lineIsShown('at', shownLines), false, 'too short to show the model looked');
+
+    // 2. A hybrid review with qwen3.5:4b: three claims, all confirmed by the first check.
+    const repo = path.join(tmp, 'repo');
+    fs.mkdirSync(repo);
+    initGitRepo(repo);
+    putFile(repo, 'CLAUDE.md', '# Rules\n');
+    putFile(repo, 'REVIEW.md', '# Review rules\n');
+    putFile(repo, 'lib/cache.js', 'export const fresh = () => true;\n');
+    putFile(repo, 'lib/math.js', 'export const add = (a, b) => a + b;\n');
+    putFile(repo, 'lib/greet.js', 'export const greet = (n) => n;\n');
+    gitRun(repo, ['add', '-A']);
+    gitRun(repo, ['commit', '-q', '-m', 'init']);
+    gitRun(repo, ['checkout', '-q', '-b', 'cache-change']);
+    putFile(repo, 'lib/cache.js', 'export function fresh(seen) {\n  return Date.now() - seen.at < 60000;\n}\n');
+    putFile(repo, 'lib/math.js', 'export function add(a, b) {\n  return a - b;\n}\n');
+    putFile(repo, 'lib/greet.js', 'export function greet(name) {\n  return "bye " + name;\n}\n');
+    gitRun(repo, ['add', '-A']);
+    gitRun(repo, ['commit', '-q', '-m', 'change']);
+
+    const wrongClaim = 'fresh() should read `seen.info`, not `seen.at`';
+    const realBug = 'add() subtracts instead of adding';
+    const unsure = 'greet() says bye';
+    const rechecks = [];
+    let firstChecks = 0;
+    const reply = (o) => ({ json: { model: 'qwen3.5:4b', message: { content: JSON.stringify(o) } } });
+    const fetchImpl = makeFakeOllamaFetch(({ path: p, body }) => {
+      if (p === '/api/version') return { json: { version: '0.40.22' } };
+      if (p === '/api/tags') return { json: { models: [{ name: 'qwen3.5:4b', size: 3.3e9, details: { parameter_size: '4.2B', context_length: 32768 }, capabilities: ['completion', 'tools'] }] } };
+      if (p === '/api/ps') return { json: { models: [] } };
+      if (p === '/api/show') return { json: { model_info: { 'qwen3.context_length': 32768 }, capabilities: ['completion', 'tools'] } };
+      if (p !== '/api/chat') return { status: 404, json: {} };
+      const last = String(body.messages.at(-1).content);
+      const numbers = [...last.matchAll(/## Number (\d+): (.*)/g)].map((m) => ({ id: Number(m[1]), title: m[2] }));
+      if (body.format?.properties?.verdicts?.items?.required?.includes('line_text')) {
+        // The second look: one claim at a time.
+        assert.equal(numbers.length, 1, 'one claim per second look');
+        const { id, title } = numbers[0];
+        rechecks.push({ id, title, prompt: last });
+        if (title === wrongClaim) return reply({ verdicts: [{ id, line_text: 'return Date.now() - seen.at < 60000;', verdict: 'wrong', reason: 'seen.at is when it was seen; seen.info is an object, so subtracting it gives NaN.' }] });
+        if (title === realBug) return reply({ verdicts: [{ id, line_text: '  return a - b;', verdict: 'confirmed', reason: 'Line 2 returns a - b.' }] });
+        // Confirmed, but the "copied" line is not in the file: the model didn't look, so it doesn't count.
+        return reply({ verdicts: [{ id, line_text: 'return "hello " + name;', verdict: 'confirmed', reason: 'Looks wrong to me.' }] });
+      }
+      if (body.format?.required?.includes('verdicts')) {
+        firstChecks++;
+        return reply({ verdicts: numbers.map(({ id, title }) => ({ id, verdict: [wrongClaim, realBug, unsure].includes(title) ? 'confirmed' : 'minor', reason: 'The first check agrees.' })) });
+      }
+      return reply({
+        files_read: ['lib/cache.js', 'lib/math.js', 'lib/greet.js'],
+        findings: [
+          { path: 'lib/cache.js', line: 2, title: wrongClaim, why: '`seen.at` is undefined; use `Date.now() - seen.info`.', severity: 'high' },
+          { path: 'lib/math.js', line: 2, title: realBug, why: 'Line 2 returns `a - b`, so add(2, 3) is -1. Fix: `a + b`.', severity: 'high' },
+          { path: 'lib/greet.js', line: 2, title: unsure, why: 'Line 2 returns "bye " + name; it should greet.', severity: 'medium' },
+        ],
+      });
+    });
+    const dir = path.join(tmp, 'work');
+    prepare(dir, { localOnly: true, cwd: repo, main: 'main', env: {} });
+    const res = await review(dir, { config: { reviewMode: 'hybrid', models: { default: 'qwen3.5:4b' } }, cwd: repo, env: {}, fetchImpl });
+    assert.ok(firstChecks >= 1);
+    assert.equal(res.meta.tiers.verifier, 'small');
+    assert.deepEqual(rechecks.map((r) => r.title).sort(), [realBug, unsure, wrongClaim].sort(), 'every claim the small model confirmed got a second look, and only those');
+    // The second look shows the exact line, and what the claim quotes looked up in the lines by the program.
+    const cachePrompt = rechecks.find((r) => r.title === wrongClaim).prompt;
+    assert.match(cachePrompt, />>>\s+return Date\.now\(\) - seen\.at < 60000;/);
+    assert.match(cachePrompt, /- `seen\.at`: on line 2/);
+    assert.match(cachePrompt, /- `seen\.info`: not in lines 1-3/);
+
+    const model = (list) => list.filter((f) => !f.certain);
+    const byTitle = (list, t) => list.find((f) => f.title === t);
+    assert.equal(byTitle(res.verdicts.confirmed, realBug)?.rechecked, true, 'confirmed twice, the second time with its line copied');
+    assert.equal(byTitle(res.verdicts.confirmed, unsure)?.rechecked, false, 'stays confirmed once: the copied line is not in the file');
+    assert.match(byTitle(res.verdicts.confirmed, unsure).recheck, /didn't copy line 2/);
+    assert.equal(byTitle(res.verdicts.confirmed, wrongClaim), undefined, 'the claim the second look disproved is not confirmed');
+    const disputed = byTitle(res.verdicts.leftOut, wrongClaim);
+    assert.equal(disputed?.verdict, 'disputed');
+    assert.match(disputed.reason, /^The first check confirmed it \(The first check agrees\)\. The second look at line 2: seen\.at is when it was seen/);
+    assert.deepEqual([res.meta.counts.rechecked, res.meta.counts.onceOnly, res.meta.counts.disputed], [1, 1, 1]);
+
+    // 3. post(): only the claim confirmed twice goes to auto-fix; the other one is named in the summary for people.
+    const ghOut = path.join(tmp, 'gh-out.txt');
+    const posted = post(dir, { dryRun: true, botLogins: [], env: { GITHUB_OUTPUT: ghOut } });
+    assert.deepEqual(model(posted.fixable).map((f) => f.title), [realBug]);
+    assert.deepEqual(posted.heldBack.map((f) => f.title), [unsure]);
+    const jsonl = fs.readFileSync(path.join(dir, 'findings.jsonl'), 'utf8');
+    assert.match(jsonl, /add\(\) subtracts instead of adding/);
+    assert.match(jsonl, /"checked":"twice"/);
+    assert.doesNotMatch(jsonl, /seen\.info|says bye/);
+    assert.match(fs.readFileSync(ghOut, 'utf8'), new RegExp(`^findings=${posted.fixable.length}$`, 'm'));
+    assert.match(posted.summaryBody, /\*\*Auto-fix leaves out 1 of these:\*\* a small model confirmed it once/);
+    assert.match(posted.summaryBody, /greet\(\) says bye/);
+    assert.match(posted.summaryBody, /a second look at its line didn't confirm it/);
+
+    // 4. The gate holds on its own: a small verifier's confirmed finding without a second look is never handed to
+    // auto-fix, and auto-fix then has nothing to push (no model, no git, no GitHub needed to say so).
+    const gate = path.join(tmp, 'gate');
+    fs.mkdirSync(path.join(gate, 'reviewers'), { recursive: true });
+    fs.mkdirSync(path.join(gate, 'patches'), { recursive: true });
+    fs.writeFileSync(path.join(gate, 'meta.json'), JSON.stringify({ sha: 'a'.repeat(40), since: '' }));
+    fs.writeFileSync(path.join(gate, 'files.json'), JSON.stringify([{ file: 'lib/routes/models.js', patch: 'patches/0.patch' }]));
+    fs.writeFileSync(path.join(gate, 'patches', '0.patch'), '@@ -40,3 +40,3 @@\n const strataSeen = {};\n-  return Date.now() - strataSeen.when < 5000;\n+  return Date.now() - strataSeen.at < 5000;\n }\n');
+    fs.writeFileSync(path.join(gate, 'reviewers', 'model.json'), JSON.stringify({ reviewer: 'model', answered: true, missing: [], findings: [] }));
+    const onceConfirmed = { path: 'lib/routes/models.js', line: 41, title: 'strataSeen.at should be strataSeen.info', why: 'at is undefined', severity: 'high', by: ['model'], source: 'model', verdict: 'confirmed', reason: 'Looks right.' };
+    fs.writeFileSync(path.join(gate, 'verdicts.json'), JSON.stringify({ confirmed: [onceConfirmed], leftOut: [], missing: [] }));
+    const writeTier = (verifier) => fs.writeFileSync(path.join(gate, 'review-meta.json'), JSON.stringify({ mode: 'hybrid', models: { reviewer: 'm', verifier: 'm' }, tiers: { reviewer: verifier, verifier }, reviewers: ['model'], counts: {} }));
+    writeTier('small');
+    const held = post(gate, { dryRun: true, botLogins: [], env: { REPO: 'o/r', PR: '78', SHA: 'a'.repeat(40) } });
+    assert.equal(held.fixable.length, 0, 'confirmed once by a small model: not for auto-fix');
+    assert.equal(held.heldBack.length, 1);
+    assert.equal(fs.readFileSync(path.join(gate, 'findings.jsonl'), 'utf8'), '');
+    const noModel = () => { throw new Error('auto-fix must not ask a model when nothing was confirmed twice'); };
+    const fix = await runAutoFix({ repoDir: repo, workDir: gate, repo: 'o/r', pr: 78, sha: 'a'.repeat(40), branch: 'model-servers', config: { models: { default: 'qwen3.5:4b' } }, fetchImpl: noModel, ghExec: noModel });
+    assert.equal(fix.pushed, false);
+    assert.match(fix.reason, /Nothing to fix/);
+    // A bigger verifier's one verdict is enough, as before; a finding marked "not rechecked" never is.
+    writeTier('large');
+    assert.equal(post(gate, { dryRun: true, botLogins: [], env: { REPO: 'o/r', PR: '78', SHA: 'a'.repeat(40) } }).fixable.length, 1);
+    fs.writeFileSync(path.join(gate, 'verdicts.json'), JSON.stringify({ confirmed: [{ ...onceConfirmed, rechecked: false }], leftOut: [], missing: [] }));
+    assert.equal(post(gate, { dryRun: true, botLogins: [], env: { REPO: 'o/r', PR: '78', SHA: 'a'.repeat(40) } }).fixable.length, 0);
+    fs.writeFileSync(path.join(gate, 'verdicts.json'), JSON.stringify({ confirmed: [{ ...onceConfirmed, rechecked: true }], leftOut: [], missing: [] }));
+    writeTier('small');
+    assert.equal(post(gate, { dryRun: true, botLogins: [], env: { REPO: 'o/r', PR: '78', SHA: 'a'.repeat(40) } }).fixable.length, 1, 'confirmed twice: auto-fix may act on it');
+
+    // 5. Earlier summaries stay: what the last review confirmed and what auto-fix pushed are kept in the new summary,
+    // from ComedyAgent's own comments only.
+    const firstSha = `c8d82c7${'0'.repeat(33)}`;
+    const fixSha = `39e72e4${'1'.repeat(33)}`;
+    const oldSummary = renderSummary({ sha: firstSha, files: [{ file: 'lib/routes/models.js' }], reviewers: [{ id: 'model' }], confirmed: [onceConfirmed, { ...onceConfirmed, path: 'public/modelsources.js', line: 12, title: 'Strata profiles fail silently' }] });
+    const bot = { login: 'comedyagent[bot]' };
+    const comments = [
+      { id: 701, user: bot, body: oldSummary },
+      { id: 702, user: bot, body: `### Auto-fix\n\nChanged things.\n\nPushed ${fixSha}. The builds run again on it.` },
+      { id: 703, user: { login: 'someone' }, body: `${MARK} sha=${'d'.repeat(40)} -->\n| Fake | \`x.js:1\` | high | x |\n### Auto-fix\nPushed ${'e'.repeat(40)}.` },
+    ];
+    const kept = earlierReviews(comments, { sha: 'a'.repeat(40) });
+    assert.match(kept, /^<details><summary>Earlier reviews on this pull request \(1\); auto-fix pushed 1 commit<\/summary>/);
+    assert.match(kept, /- Commit `c8d82c7`: 2 confirmed: \*\*strataSeen\.at should be strataSeen\.info\*\* \(`lib\/routes\/models\.js:41`\); \*\*Strata profiles fail silently\*\* \(`public\/modelsources\.js:12`\)\./);
+    assert.match(kept, /Auto-fix pushed `39e72e4`/);
+    assert.doesNotMatch(kept, /Fake|ddddddd|eeeeeee/, 'only ComedyAgent\'s own comments count');
+    assert.doesNotMatch(kept, /sha=|This review is not complete/, 'nothing that lastReviewed() would read');
+    assert.equal(earlierReviews([{ id: 1, user: bot, body: renderSummary({ sha: 'a'.repeat(40) }) }], { sha: 'a'.repeat(40) }), '', 'a rerun on the same commit with nothing before it keeps nothing');
+    assert.equal(earlierReviews([]), '');
+
+    // post() on GitHub (a gh stand-in): the new summary replaces the old one and keeps it; a later one keeps both.
+    const stand = path.join(tmp, 'gh.mjs');
+    const stateFile = path.join(tmp, 'gh-state.json');
+    fs.writeFileSync(stand, `import fs from 'node:fs';
+const s = JSON.parse(fs.readFileSync(process.env.GH_STATE, 'utf8'));
+const a = process.argv.slice(2); const url = a[1];
+const method = a.includes('--method') ? a[a.indexOf('--method') + 1] : 'GET';
+const input = a.includes('--input') ? JSON.parse(fs.readFileSync(0, 'utf8')) : null;
+s.calls.push({ method, url, input });
+const list = (l) => process.stdout.write(l.map((x) => JSON.stringify(x)).join('\\n') + '\\n');
+if (method === 'GET' && /\\/issues\\/\\d+\\/comments/.test(url)) list(s.issueComments);
+else if (method === 'GET' && /\\/pulls\\/\\d+$/.test(url)) process.stdout.write(JSON.stringify(s.pr));
+else if (method === 'PATCH') s.issueComments.find((c) => url.endsWith('/' + c.id)).body = input.body;
+else if (method === 'POST' && /\\/issues\\/\\d+\\/comments$/.test(url)) s.issueComments.push({ id: 900, user: { login: 'comedyagent[bot]' }, body: input.body });
+fs.writeFileSync(process.env.GH_STATE, JSON.stringify(s));
+`);
+    const secondSha = 'a'.repeat(40);
+    fs.writeFileSync(stateFile, JSON.stringify({ calls: [], issueComments: comments, pr: { state: 'open', head: { sha: secondSha } } }));
+    const ghEnv = { REVIEW_GH: stand, GH_STATE: stateFile, REPO: 'o/r', PR: '78', SHA: secondSha };
+    const second = post(gate, { botLogins: [], env: ghEnv });
+    assert.equal(second.posted, true);
+    let state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    assert.ok(state.calls.some((c) => c.method === 'PATCH' && c.url.endsWith('/issues/comments/701')), 'the bot\'s own summary is updated, not the look-alike');
+    const afterSecond = state.issueComments.find((c) => c.id === 701).body;
+    assert.match(afterSecond, new RegExp(`^${MARK} sha=${secondSha} -->`));
+    assert.match(afterSecond, /- Commit `c8d82c7`: 2 confirmed/);
+    assert.equal(lastReviewed(state.issueComments), secondSha, 'the kept section doesn\'t confuse which commit was reviewed last');
+
+    const thirdSha = 'b'.repeat(40);
+    state.pr.head.sha = thirdSha;
+    fs.writeFileSync(stateFile, JSON.stringify(state));
+    post(gate, { botLogins: [], env: { ...ghEnv, SHA: thirdSha } });
+    state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    const afterThird = state.issueComments.find((c) => c.id === 701).body;
+    assert.match(afterThird, /Earlier reviews on this pull request \(2\); auto-fix pushed 1 commit/);
+    assert.ok(afterThird.indexOf('- Commit `aaaaaaa`: 1 confirmed') < afterThird.indexOf('- Commit `c8d82c7`: 2 confirmed'), 'newest first');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// ------------------------------------------------------------------------------------------------ the workflow's script folder
+// PR #78 made strata.mjs import ../../lib/serverstart.js. The review workflow copies scripts/comedy-agent/ from main into
+// one folder, where that path leads nowhere, so ComedyAgent Review stopped in its input job on every pull request (#79).
+test('comedy-agent scripts load from the one folder the review workflow copies them into, with or without lib/serverstart.js', async () => {
+  const tmp = mkTmp('ca-flat-');
+  try {
+    const flat = (name, withShared) => {
+      const dir = path.join(tmp, name, 'scripts');
+      fs.cpSync(path.join(ROOT, 'scripts', 'comedy-agent'), dir, { recursive: true, filter: (p) => !/[\\/]node_modules([\\/]|$)/.test(p) });
+      if (withShared) fs.copyFileSync(path.join(ROOT, 'lib', 'serverstart.js'), path.join(dir, 'serverstart.js'));
+      return dir;
+    };
+
+    // 1. The scripts the jobs run import there, also without serverstart.js (a child process: its own module cache).
+    const bare = flat('bare', false);
+    const run = ['review-engine.mjs', 'fix-agent.mjs', 'github-app-token.mjs', 'strata.mjs'];
+    const imported = spawnSync(process.execPath, ['--input-type=module', '-e', `for (const f of ${JSON.stringify(run)}) await import(new URL(f, ${JSON.stringify(pathToFileURL(bare + path.sep).href)}));`], { encoding: 'utf8', windowsHide: true });
+    assert.equal(imported.status, 0, imported.stderr);
+
+    // 2. Without serverstart.js, starting Strata says why it can't, instead of throwing. Nothing real is found or run:
+    // COMEDY_STRATA_CLI points at nothing, and exec and launch throw.
+    const conf = { models: { default: 'strata/test-model' }, strataUrl: 'http://127.0.0.1:9', strataAutoStart: true };
+    const env = { COMEDY_STRATA_CLI: path.join(tmp, 'no-strata-here') };
+    const offline = async () => ({ ok: false, status: 503, json: async () => ({}), text: async () => '' });
+    const never = () => { throw new Error('nothing may run in this check'); };
+    const opts = { env, platform: 'linux', fetchImpl: offline, exec: never, launchImpl: never, waitMs: 0, pollMs: 0 };
+    const bareStrata = await import(pathToFileURL(path.join(bare, 'strata.mjs')).href);
+    const missing = await bareStrata.ensureStrata(conf, opts);
+    assert.equal(missing.needed, true);
+    assert.equal(missing.started, false);
+    assert.match(missing.error, /can't start it: lib\/serverstart\.js is neither next to .* nor in the repository's lib folder\.$/);
+    assert.match((await bareStrata.prepareStrataStart(conf, { env, platform: 'linux', exec: never })).error, /lib\/serverstart\.js is neither next to/);
+
+    // 3. With serverstart.js next to them, as the workflow puts it, the same calls get as far as looking for Strata.
+    const withShared = flat('with', true);
+    const sharedStrata = await import(pathToFileURL(path.join(withShared, 'strata.mjs')).href);
+    const noCli = await sharedStrata.ensureStrata(conf, opts);
+    assert.doesNotMatch(String(noCli.error), /serverstart/);
+    assert.match(noCli.error, /can't start it\. Pick strata\/test-model again/);
+    assert.match((await sharedStrata.prepareStrataStart(conf, { env, platform: 'linux', exec: never })).error, /command line \(strata\) was not found/);
+
+    // 4. The workflow puts it there: the input job (which the review and post jobs take their scripts from) and the
+    // auto-fix job both copy lib/serverstart.js from main next to the scripts.
+    const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/comedy-agent-review.yml'), 'utf8');
+    const inputJob = wf.slice(wf.indexOf('\n  input:'), wf.indexOf('\n  review:'));
+    assert.match(inputJob, /git show "origin\/\$MAIN:lib\/serverstart\.js" > "\$WORK\/scripts\/serverstart\.js"/);
+    assert.match(inputJob, /cp lib\/serverstart\.js "\$WORK\/scripts\/"/);
+    const autoFixJob = wf.slice(wf.indexOf('\n  auto-fix:'));
+    assert.match(autoFixJob, /`\$\{ref\}:lib\/serverstart\.js`/);
+    assert.match(autoFixJob, /fs\.writeFileSync\(path\.join\(outDir, 'serverstart\.js'\), shared\)/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
