@@ -273,6 +273,13 @@ jobs:
       cancel-in-progress: true
     runs-on: [self-hosted, comedy-agent]
     timeout-minutes: 45
+    env:
+      # The runner can run as another account than the one that owns its work folder (the Windows service runs as
+      # LocalSystem): after actions/checkout, which trusts the folder only inside its own steps, git then refuses the
+      # checkout as "dubious ownership". Trust this job's own checkout, and nothing else, for every git command in it.
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: ${{ github.workspace }}
     permissions:
       contents: write # auto-fix pushes commits to the PR branch
       pull-requests: write
@@ -299,9 +306,11 @@ jobs:
           if (process.env.GITHUB_TOKEN) {
             const basic = Buffer.from(`x-access-token:${process.env.GITHUB_TOKEN}`).toString('base64');
             console.log(`::add-mask::${basic}`);
-            fetchEnv.GIT_CONFIG_COUNT = '1';
-            fetchEnv.GIT_CONFIG_KEY_0 = 'http.https://github.com/.extraheader';
-            fetchEnv.GIT_CONFIG_VALUE_0 = `AUTHORIZATION: basic ${basic}`;
+            // After the job's own git settings (safe.directory above), never in their place.
+            const n = Number(process.env.GIT_CONFIG_COUNT) || 0;
+            fetchEnv.GIT_CONFIG_COUNT = String(n + 1);
+            fetchEnv[`GIT_CONFIG_KEY_${n}`] = 'http.https://github.com/.extraheader';
+            fetchEnv[`GIT_CONFIG_VALUE_${n}`] = `AUTHORIZATION: basic ${basic}`;
           }
           execFileSync('git', ['fetch', '-q', 'origin', process.env.MAIN], { stdio: 'inherit', env: fetchEnv });
           const outDir = path.join(process.env.WORK, 'scripts');

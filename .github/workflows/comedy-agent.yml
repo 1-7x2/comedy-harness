@@ -39,6 +39,13 @@ jobs:
       cancel-in-progress: false
     runs-on: [self-hosted, comedy-agent]
     timeout-minutes: 45
+    env:
+      # The runner can run as another account than the one that owns its work folder (the Windows service runs as
+      # LocalSystem): after actions/checkout, which trusts the folder only inside its own steps, git then refuses the
+      # checkout as "dubious ownership". Trust this job's own checkout, and nothing else, for every git command in it.
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: ${{ github.workspace }}
     permissions:
       contents: write # pushes requested fixes or creates issue-to-PR branches
       pull-requests: write
