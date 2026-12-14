@@ -314,4 +314,6 @@ test('chess board: both sides show what they took and its points, the last taken
   assert.ok(view.includes('<svg viewBox="0 0 20 20" aria-hidden="true"><circle class="cr-bg" cx="10" cy="10" r="10"/>${GLYPH[c]}</svg>'));
   assert.match(css, /\.cr-ic \.cr-bg \{ fill: var\(--cr/);
   for (const c of ['inaccuracy', 'mistake', 'blunder']) assert.doesNotMatch(css, new RegExp(`\\.cr-${c} \\{ background`));
+  // The circle fills the SVG's box: the SVG must not crop it (its box is rounded to screen pixels; the sides came out flat).
+  assert.match(css, /\.cr-ic svg \{[^}]*overflow: visible/);
 });
