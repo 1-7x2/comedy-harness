@@ -9,7 +9,7 @@ export function soundOn() { try { return localStorage.getItem(KEY) !== '0'; } ca
 export function setSoundOn(on) { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* storage blocked */ } }
 
 function ctx() {
-  if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return ac; }
+  if (ac) { if (ac.state === 'suspended') ac.resume().catch(e => { console.error('AudioContext resume failed:', e); return null; }); return ac; }
   const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
   if (!AC) return null;
   ac = new AC();

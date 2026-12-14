@@ -507,7 +507,7 @@ function startAnalysis() {
   const from = Math.max(0, rv.plies.findIndex((p) => !p));
   const msg = { id: (rv.id = ++reviewSeq), fen0: g.fen0, sans: g.sans, book: G.bookPlies(g.sans), from };
   try {
-    worker ||= new Worker('/chess/review-worker.js', { type: 'module' });
+    worker ||= new Worker('review-worker.js', { type: 'module' });
     worker.onmessage = (ev) => reviewResult(ev.data);
     worker.onerror = () => { worker?.terminate(); worker = null; reviewHere(msg); };
     worker.postMessage(msg);
@@ -578,7 +578,7 @@ function statsHtml() {
 }
 function movesHtml() {
   const rows = [];
-  for (let k = 0; k < rv.steps.length; k += 2) {
+  for (let k = 0; k < rv.steps.length; k++) {
     const cell = (j) => (rv.steps[j] ? `<button class="crv-mv${rv.at === j + 1 ? ' now' : ''}" data-crv-at="${j + 1}">${rv.plies[j] ? classMark(rv.plies[j].c, 'sm') : '<span class="cr-ic sm cr-wait"></span>'}<span>${esc(rv.steps[j].san)}</span></button>` : '<span></span>');
     rows.push(`<div class="crv-moverow"><span class="cs-no">${Math.floor(k / 2) + 1}.</span>${cell(k)}${cell(k + 1)}</div>`);
   }
