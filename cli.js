@@ -610,14 +610,15 @@ function cliFindTool(query, allowed) {
   return picks.map((n) => { const t = allowed.find((x) => x.name === n); return `${n} (loaded): ${t.description}\n  Call it with: ${n}({${Object.keys(t.parameters?.properties || {}).join(', ')}})`; }).join('\n\n');
 }
 
-// "provider:name" (or a bare local model name such as qwen2.5-coder:7b) as a model, or null.
+// "provider:name" (or a bare local model name such as qwen2.5-coder:7b) as a model, or null. A model server on this
+// PC is a provider too, by the id `comedy models` lists (local-<name>, llamacpp, lmstudio, vllm…).
 function modelFromRef(ref) {
   const r = String(ref || '').trim();
   if (!r) return null;
   const idx = r.indexOf(':');
   const prov = idx > 0 ? r.slice(0, idx) : '';
   if (prov === 'router') return { provider: 'router', name: r.slice(idx + 1) || 'auto', virtual: true };
-  if (prov === 'ollama' || prov === 'virtual' || srv.PROVIDER_MAP[prov] || srv.extensions.getProviderSync(prov)) return r.slice(idx + 1) ? { provider: prov, name: r.slice(idx + 1) } : null;
+  if (prov === 'ollama' || prov === 'virtual' || srv.PROVIDER_MAP[prov] || srv.extensions.getProviderSync(prov) || isLocalProvider(prov)) return r.slice(idx + 1) ? { provider: prov, name: r.slice(idx + 1) } : null;
   return { provider: 'ollama', name: r };
 }
 let cliCandidateCache = null;
