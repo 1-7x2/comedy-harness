@@ -8,8 +8,8 @@
 // modelName(s, game), model(s), langLine(s), toast(text, bad), confirm(title, body, ok), busy(s), newBoard(s, game) }.
 import { t as T } from '/i18n.js';
 import { pieceSvg } from '/chess/pieces.js';
-import { replay, legalMoves, colorOf, other, inCheck, kingSquare, parseMove } from '/chess/rules.js';
-import { bestMove, material } from '/chess/engine.js';
+import { replay, legalMoves, colorOf, other, inCheck, kingSquare, parseMove, PIECE_VALUES } from '/chess/rules.js';
+import { bestMove } from '/chess/engine.js';
 import * as G from '/chess/game.js';
 import { playSound, moveSound, soundOn, setSoundOn } from '/chess/sound.js';
 import { CLASSES, CLASS_NAMES, gamePositions, reviewMove, startEval, accuracy, classCounts, winChance } from '/chess/review.js';
@@ -29,15 +29,24 @@ const NEXT = svgIc('<path d="M9 6l6 6-6 6"/>');
 const LAST = svgIc('<path d="M18 5v14M6 6l7 6-7 6"/>');
 const RANDOM = '<svg class="cc-q" viewBox="0 0 45 45" aria-hidden="true"><rect x="4" y="4" width="37" height="37" rx="6" class="cc-q-b"/><text x="22.5" y="31" text-anchor="middle">?</text></svg>';
 // The marks of the review's move classes (like a chess site's: a star for the best move, ?? for a blunder).
+// Each mark is one SVG, the coloured circle and the shape together: drawn as a CSS round box with the shape on top,
+// the two were rounded to screen pixels apart (at 125% display scaling 15 px is 18.75 pixels) and the shape could sit
+// half a pixel to a pixel off the middle; as text (?, ??, ?!) the font's line height put it even further off.
+// The 20 x 20 box: the circle fills it; the icons are drawn on 16 x 16 at 75% from (4, 4); ?, ?? and ?! are centred on
+// (0, 0), drawn at 87.5% from the middle, two side by side at 80% of that.
+const QUESTION = '<path d="M-2.4 -2.3C-2.4 -3.8 -1.3 -4.8 0 -4.8C1.4 -4.8 2.4 -3.9 2.4 -2.6C2.4 -1.5 1.7 -.9 1 -.4C.4 0 0 .5 0 1.3V1.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><circle cy="4.5" r="1.3" fill="currentColor"/>';
+const BANG = '<path d="M0 -4.8V1.6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><circle cy="4.5" r="1.3" fill="currentColor"/>';
+const qMark = (parts) => `<g transform="translate(10 10) scale(.875)">${parts.map(([shape, x, k = 0.8]) => `<g transform="translate(${x} 0) scale(${k})">${shape}</g>`).join('')}</g>`;
+const icon16 = (d) => `<g transform="translate(4 4) scale(.75)">${d}</g>`;
 const GLYPH = {
-  book: '<svg viewBox="0 0 16 16"><path d="M2.5 3.4C4.6 2.8 6.4 3.1 7.6 4.2v9.1c-1.2-1-3-1.3-5.1-.8zM13.5 3.4c-2.1-.6-3.9-.3-5.1.8v9.1c1.2-1 3-1.3 5.1-.8z" fill="currentColor"/></svg>',
-  forced: '<svg viewBox="0 0 16 16"><path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  best: '<svg viewBox="0 0 16 16"><path d="M8 1.8l1.9 4 4.4.5-3.3 3 .9 4.4L8 11.4l-3.9 2.3.9-4.4-3.3-3 4.4-.5z" fill="currentColor"/></svg>',
-  excellent: '<svg viewBox="0 0 16 16"><path d="M2 7.2h2.4V14H2zM5.6 14V7.3l2.5-4.5c.4-.6 1.7-.4 1.7.8V6h3c.8 0 1.4.8 1.2 1.6L12.8 13c-.2.6-.8 1-1.4 1z" fill="currentColor"/></svg>',
-  good: '<svg viewBox="0 0 16 16"><path d="M3.4 8.4l3 3 6.2-6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  inaccuracy: '<b>?!</b>', mistake: '<b>?</b>', blunder: '<b>??</b>',
+  book: icon16('<path d="M2.5 3.4C4.6 2.8 6.4 3.1 7.6 4.2v9.1c-1.2-1-3-1.3-5.1-.8zM13.5 3.4c-2.1-.6-3.9-.3-5.1.8v9.1c1.2-1 3-1.3 5.1-.8z" fill="currentColor"/>'),
+  forced: icon16('<path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  best: icon16('<path d="M8 1.8l1.9 4 4.4.5-3.3 3 .9 4.4L8 11.4l-3.9 2.3.9-4.4-3.3-3 4.4-.5z" fill="currentColor"/>'),
+  excellent: icon16('<path d="M2 7.2h2.4V14H2zM5.6 14V7.3l2.5-4.5c.4-.6 1.7-.4 1.7.8V6h3c.8 0 1.4.8 1.2 1.6L12.8 13c-.2.6-.8 1-1.4 1z" fill="currentColor"/>'),
+  good: icon16('<path d="M3.4 8.4l3 3 6.2-6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'),
+  inaccuracy: qMark([[QUESTION, -1.75], [BANG, 3.45]]), mistake: qMark([[QUESTION, 0, 1]]), blunder: qMark([[QUESTION, -3.3], [QUESTION, 3.3]]),
 };
-const classMark = (c, cls = '') => (c ? `<span class="cr-ic cr-${c} ${cls}" title="${esc(T(CLASS_NAMES[c]))}">${GLYPH[c]}</span>` : '');
+const classMark = (c, cls = '') => (c ? `<span class="cr-ic cr-${c} ${cls}" title="${esc(T(CLASS_NAMES[c]))}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="cr-bg" cx="10" cy="10" r="10"/>${GLYPH[c]}</svg></span>` : '');
 
 let host = null;
 // Per game, only in this window: the square picked, a hint, a promotion waiting for its piece, the model's request,
@@ -118,26 +127,23 @@ function boardColumn(g, u, name) {
   const top = flipped ? 'w' : 'b';
   const bottom = other(top);
   const you = g.user || (g.pick.color === 'b' ? 'b' : 'w');
-  const player = (side) => playerBar(g, side, side === you ? T('You') : name, side !== you, pos);
+  const player = (side) => playerBar(g, side, side === you ? T('You') : name, side !== you, r.moves);
   return `<div class="chess-left">${player(top)}<div class="cb-frame">${frameHtml(order)}<div class="cb-board${flipped ? ' flipped' : ''}" style="grid-area:2/2">${squares}${hint}${promo}${shade}</div></div>${player(bottom)}</div>`;
 }
-function capturedOf(board, side) {
-  // The other side's pieces that are gone (as a chess site shows them next to the name), and the material lead.
-  const full = { p: 8, n: 2, b: 2, r: 2, q: 1 };
-  const enemy = other(side);
-  const have = { p: 0, n: 0, b: 0, r: 0, q: 0 };
-  for (const p of board) if (p && colorOf(p) === enemy && have[p.toLowerCase()] !== undefined) have[p.toLowerCase()]++;
-  const gone = [];
-  for (const t of ['p', 'n', 'b', 'r', 'q']) for (let i = have[t]; i < full[t]; i++) gone.push(enemy === 'w' ? t.toUpperCase() : t);
-  const mat = material(board);
-  const lead = mat[side] - mat[enemy];
-  return `<span class="cp-taken">${gone.map((p) => pieceSvg(p, 'mini')).join('')}${lead > 0 ? `<b>+${lead}</b>` : ''}</span>`;
+// The pieces one side has taken (next to its name, cheapest first) and what they are worth: "+4" for a knight and a
+// pawn. Both sides show theirs. Counted from the moves, so a pawn that promoted isn't counted as taken.
+const TAKEN_ORDER = 'pnbrq';
+function capturedOf(moves, side) {
+  const taken = moves.filter((mv) => mv.captured && colorOf(mv.piece) === side).map((mv) => mv.captured);
+  taken.sort((a, b) => TAKEN_ORDER.indexOf(a.toLowerCase()) - TAKEN_ORDER.indexOf(b.toLowerCase()));
+  const points = taken.reduce((n, p) => n + (PIECE_VALUES[p.toLowerCase()] || 0), 0);
+  return `<span class="cp-taken">${taken.map((p) => pieceSvg(p, 'mini')).join('')}${points > 0 ? `<b>+${points}</b>` : ''}</span>`;
 }
-function playerBar(g, side, label, isBot, pos, clocks = true) {
+function playerBar(g, side, label, isBot, moves, clocks = true) {
   const c = clocks ? G.clocks(g) : null;
   const clock = c ? `<span class="cb-clock${c.side === side ? ' on' : ''}${c[side] < 20000 ? ' low' : ''}" data-clock="${side}">${fmtClock(c[side])}</span>` : '';
   const avatar = `<span class="cb-av">${pieceSvg(isBot ? (side === 'w' ? 'N' : 'n') : (side === 'w' ? 'P' : 'p'))}</span>`;
-  return `<div class="cb-player">${avatar}<span class="cb-name${isBot ? ' notranslate' : ''}">${esc(label)}</span>${g.phase !== 'setup' ? capturedOf(pos.board, side) : ''}${clock}</div>`;
+  return `<div class="cb-player">${avatar}<span class="cb-name${isBot ? ' notranslate' : ''}">${esc(label)}</span>${g.phase !== 'setup' ? capturedOf(moves, side) : ''}${clock}</div>`;
 }
 function promoHtml(pr, side, flipped) {
   const col = flipped ? 7 - (pr.to & 7) : pr.to & 7;
@@ -563,7 +569,8 @@ function reviewBoard() {
   let arrow = '';
   if (p?.b && step) { const bm = parseMove(step.pos, p.b); if (bm) arrow = arrowSvg(bm.from, bm.to, flipped, 'best'); }
   const g = rv.g; const top = flipped ? 'w' : 'b';
-  const bar = (side) => playerBar({ ...g, phase: 'over' }, side, side === g.user ? T('You') : rv.name, side !== g.user, pos, false);
+  const moves = rv.steps.slice(0, i).map((s) => s.move);
+  const bar = (side) => playerBar({ ...g, phase: 'over' }, side, side === g.user ? T('You') : rv.name, side !== g.user, moves, false);
   return `${bar(top)}<div class="crv-boardrow">${evalBar(evalOf(i), flipped)}<div class="cb-frame">${frameHtml(order)}<div class="cb-board" style="grid-area:2/2">${squares}${arrow}</div></div></div>${bar(other(top))}`;
 }
 function statsHtml() {
