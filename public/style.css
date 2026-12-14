@@ -1205,8 +1205,9 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 /* The review's move classes: a round mark each (a star for the best move, ?? for a blunder) in a chess site's colours. */
 .cr-ic { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; color: #fff; font: 800 10.5px/1 var(--font); letter-spacing: -.04em; }
 /* A mark is one SVG (circle and shape together, so they can't round to different pixels): it fills the box, and the
-   class sets the circle's colour. */
-.cr-ic svg { display: block; width: 100%; height: 100%; }
+   class sets the circle's colour. The circle touches the SVG's edges, and an SVG crops at its box, which is rounded to
+   whole screen pixels (15 px is 18.75 at 125%): the circle's sides came out flat. overflow: visible keeps it round. */
+.cr-ic svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .cr-ic .cr-bg { fill: var(--cr, #3a3a3a); }
 .cr-ic.sm { width: 15px; height: 15px; font-size: 8.5px; }
 .cr-book { --cr: #a88764; } .cr-forced { --cr: #8e9f84; } .cr-best { --cr: #81b64c; } .cr-excellent { --cr: #5fa35a; }
