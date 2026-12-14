@@ -257,6 +257,51 @@ export function usageFrom(wire, u) {
   if (typeof u.cost === 'number') out.cost = u.cost;
   return out;
 }
+// A reply's speed (tps) is its writing speed: the tokens the model wrote per second, not counting the time it spent
+// reading the prompt. Ollama says so itself (eval_count / eval_duration, above). The other servers on this PC speak
+// the OpenAI wire, and speedMeter() works the same number out from their streamed chunks:
+// - their own timing first: llama.cpp, and the apps that run it (Strata, llamafile, Jan…), send timings with
+//   predicted_per_second (or predicted_n and predicted_ms) next to prompt_per_second, which is the prompt's reading
+//   speed and never the one shown; LM Studio's own API sends stats.tokens_per_second.
+// - else timed here: the tokens written after the first one, over the time from the first token to the last. The
+//   wait before the first token is the prompt being read, so it is left out.
+// measure: false (a reply read again from where the server kept it, so its chunks come all at once) uses only the
+// server's own timing.
+const SPEED_MIN_MS = 100; // a shorter run of tokens (or a reply that came in one piece) gives no number
+const round1 = (x) => Math.round(x * 10) / 10;
+export function serverDecodeRate(j) {
+  const t = j?.timings;
+  if (t && typeof t === 'object') {
+    const pps = Number(t.predicted_per_second);
+    if (Number.isFinite(pps) && pps > 0) return pps;
+    const n = Number(t.predicted_n); const ms = Number(t.predicted_ms);
+    if (Number.isFinite(n) && Number.isFinite(ms) && n > 0 && ms > 0) return n / (ms / 1000);
+  }
+  const s = Number(j?.stats?.tokens_per_second);
+  return Number.isFinite(s) && s > 0 ? s : 0;
+}
+const wroteSomething = (d) => !!d && (['content', 'reasoning_content', 'reasoning', 'reasoning_text'].some((f) => typeof d[f] === 'string' && d[f] !== '')
+  || (Array.isArray(d.tool_calls) && d.tool_calls.length > 0));
+export function speedMeter({ now = () => performance.now(), measure = true } = {}) {
+  let first = 0; let last = 0; let pieces = 0; let own = 0;
+  return {
+    // Every streamed chunk, as it comes.
+    chunk(j) {
+      const r = serverDecodeRate(j);
+      if (r) own = r;
+      if (measure && wroteSomething(j?.choices?.[0]?.delta)) { const at = now(); if (!pieces) first = at; last = at; pieces += 1; }
+    },
+    // The speed in tokens per second (one decimal), or 0 when there is none to show. completion: the reply's token
+    // count from the server's usage; without it, each chunk with words in it counts as one token.
+    tps(completion = 0) {
+      if (own) return round1(own);
+      const n = Number(completion) > 0 ? Number(completion) : pieces;
+      const ms = last - first;
+      if (pieces < 2 || n < 2 || ms < SPEED_MIN_MS) return 0;
+      return round1((n - 1) / (ms / 1000));
+    },
+  };
+}
 // Running totals: { prompt, completion, cached, calls, cost? }.
 export function addUsage(total, u) {
   const t = { prompt: 0, completion: 0, cached: 0, calls: 0, ...(total || {}) };

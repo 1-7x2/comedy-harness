@@ -151,7 +151,7 @@ const { NOTE_TOOL_DEFS, NOTE_READ } = await import('./public/notes.js');
 const { projectNotesBrief, projectNotesLog } = await import('./lib/projectnotes.js'); // the project's notes in Obsidian, as in the app
 const { userRules, plainFacts, logEntry, replyGist, loggable } = await import('./public/projectnotes.js');
 let cliTurnLogs = []; // this message's tool logs (a Stop hook can send the agent back for another run): the project log entry
-const { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, tokensShort, compactWindow } = await import('./public/context.js');
+const { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, tokensShort, compactWindow } = await import('./public/context.js');
 const { discoverModes, modeFor, modeAllowsTool } = await import('./lib/modes.js'); // custom modes (.comedy/modes/*.md)
 const { usageCostUsd, spendStatus, spendLine } = await import('./public/spendcap.js'); // per-chat / daily spend caps
 // This run's tokens (every model call, helpers' included) and the rolling summary of what was compacted.
@@ -868,8 +868,11 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
   const r = await send('/chat/completions', payload, effortParams('openai', model, effort));
   let content = ''; let reasoning = ''; let usage = null; let stopReason = '';
   const calls = [];
+  // A server on this PC: the reply keeps its writing speed, as Ollama's replies do (speedMeter in public/context.js).
+  const meter = isLocalProvider(model.provider) ? speedMeter() : null;
   for await (const j of sseJson(r)) {
     if (j.error) throw new Error(j.error.message || (typeof j.error === 'string' ? j.error : 'API error'));
+    meter?.chunk(j);
     const ch = j.choices?.[0];
     const d = ch?.delta || {};
     if (ch?.finish_reason) stopReason = ch.finish_reason;
@@ -884,6 +887,8 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
     }
     if (j.usage) usage = usageFrom('openai', j.usage);
   }
+  const tps = meter?.tps(usage?.completion);
+  if (tps && usage) usage.tps = tps;
   recordModelSpan({ promptTokens: Number(usage?.prompt) || 0, completionTokens: Number(usage?.completion) || 0, status: 'ok' });
   return { content, reasoning, toolCalls: calls.filter((c) => c?.name).map((c) => ({ id: c.id, name: c.name, args: parseArgs(c.argsText) })), usage, stopReason, wire: 'openai' };
 }
