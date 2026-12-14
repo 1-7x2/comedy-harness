@@ -25,76 +25,10 @@
       }
     }
   },
-  "openChat": {
-    "message": "Open chat"
-  },
-  "newChat": {
-    "message": "New chat"
-  },
-  "thisChat": {
-    "message": "This chat"
-  },
-  "emptyChat": {
-    "message": "Ask anything. Your model in Comedy Harness answers here. Tick “Include this page” to send it the page you are on."
-  },
-  "appClosed": {
-    "message": "Comedy Harness is running, but its window is closed. Open it to chat: your chats run there."
-  },
   "openApp": {
-    "message": "Open Comedy Harness"
+    "message": "Open app"
   },
   "appNotRunning": {
-    "message": "Comedy Harness is not running. Start it, then write here again."
-  },
-  "includePage": {
-    "message": "Include this page"
-  },
-  "placeholder": {
-    "message": "Message Comedy Harness"
-  },
-  "send": {
-    "message": "Send"
-  },
-  "thinking": {
-    "message": "Thinking"
-  },
-  "waiting": {
-    "message": "Waiting for Comedy Harness"
-  },
-  "used": {
-    "message": "Used: $WHAT$",
-    "placeholders": {
-      "what": {
-        "content": "$1"
-      }
-    }
-  },
-  "pageChip": {
-    "message": "Page: $WHAT$",
-    "placeholders": {
-      "what": {
-        "content": "$1"
-      }
-    }
-  },
-  "askUse": {
-    "message": "Comedy Harness wants to use $WHAT$",
-    "placeholders": {
-      "what": {
-        "content": "$1"
-      }
-    }
-  },
-  "allow": {
-    "message": "Allow"
-  },
-  "deny": {
-    "message": "Deny"
-  },
-  "answerInApp": {
-    "message": "Answer this in Comedy Harness."
-  },
-  "cantRead": {
-    "message": "This page cannot be read (only web pages and files can). Untick “Include this page” to send without it."
+    "message": "Comedy Harness is not running and could not be started from here. Start it yourself."
   }
 }

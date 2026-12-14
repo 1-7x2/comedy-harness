@@ -25,76 +25,10 @@
       }
     }
   },
-  "openChat": {
-    "message": "Открыть чат"
-  },
-  "newChat": {
-    "message": "Новый чат"
-  },
-  "thisChat": {
-    "message": "Этот чат"
-  },
-  "emptyChat": {
-    "message": "Спросите что угодно. Ваша модель в Comedy Harness ответит здесь. Отметьте «Добавить эту страницу», чтобы отправить страницу, на которой вы сейчас."
-  },
-  "appClosed": {
-    "message": "Comedy Harness работает, но его окно закрыто. Откройте его, чтобы общаться: ваши чаты идут там."
-  },
   "openApp": {
-    "message": "Открыть Comedy Harness"
+    "message": "Открыть приложение"
   },
   "appNotRunning": {
-    "message": "Comedy Harness не запущен. Запустите его и напишите здесь снова."
-  },
-  "includePage": {
-    "message": "Добавить эту страницу"
-  },
-  "placeholder": {
-    "message": "Сообщение для Comedy Harness"
-  },
-  "send": {
-    "message": "Отправить"
-  },
-  "thinking": {
-    "message": "Думает"
-  },
-  "waiting": {
-    "message": "Ждём Comedy Harness"
-  },
-  "used": {
-    "message": "Использовано: $WHAT$",
-    "placeholders": {
-      "what": {
-        "content": "$1"
-      }
-    }
-  },
-  "pageChip": {
-    "message": "Страница: $WHAT$",
-    "placeholders": {
-      "what": {
-        "content": "$1"
-      }
-    }
-  },
-  "askUse": {
-    "message": "Comedy Harness хочет использовать $WHAT$",
-    "placeholders": {
-      "what": {
-        "content": "$1"
-      }
-    }
-  },
-  "allow": {
-    "message": "Разрешить"
-  },
-  "deny": {
-    "message": "Отклонить"
-  },
-  "answerInApp": {
-    "message": "Ответьте на это в Comedy Harness."
-  },
-  "cantRead": {
-    "message": "Эту страницу нельзя прочитать (только веб-страницы и файлы). Снимите отметку «Добавить эту страницу», чтобы отправить без неё."
+    "message": "Comedy Harness не запущен, и отсюда его запустить не удалось. Запустите его сами."
   }
 }

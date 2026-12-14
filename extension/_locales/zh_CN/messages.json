@@ -25,76 +25,10 @@
       }
     }
   },
-  "openChat": {
-    "message": "打开聊天"
-  },
-  "newChat": {
-    "message": "新聊天"
-  },
-  "thisChat": {
-    "message": "此聊天"
-  },
-  "emptyChat": {
-    "message": "随便问。Comedy Harness 里的模型会在这里回答。勾选“附上此页面”即可把你正在看的页面发给它。"
-  },
-  "appClosed": {
-    "message": "Comedy Harness 正在运行，但窗口已关闭。打开它即可聊天：你的聊天在那里运行。"
-  },
   "openApp": {
-    "message": "打开 Comedy Harness"
+    "message": "打开应用"
   },
   "appNotRunning": {
-    "message": "Comedy Harness 没有运行。请先启动它，然后在这里再写一次。"
-  },
-  "includePage": {
-    "message": "附上此页面"
-  },
-  "placeholder": {
-    "message": "发给 Comedy Harness 的消息"
-  },
-  "send": {
-    "message": "发送"
-  },
-  "thinking": {
-    "message": "思考中"
-  },
-  "waiting": {
-    "message": "正在等待 Comedy Harness"
-  },
-  "used": {
-    "message": "已使用：$WHAT$",
-    "placeholders": {
-      "what": {
-        "content": "$1"
-      }
-    }
-  },
-  "pageChip": {
-    "message": "页面：$WHAT$",
-    "placeholders": {
-      "what": {
-        "content": "$1"
-      }
-    }
-  },
-  "askUse": {
-    "message": "Comedy Harness 想使用 $WHAT$",
-    "placeholders": {
-      "what": {
-        "content": "$1"
-      }
-    }
-  },
-  "allow": {
-    "message": "允许"
-  },
-  "deny": {
-    "message": "拒绝"
-  },
-  "answerInApp": {
-    "message": "请在 Comedy Harness 中回答。"
-  },
-  "cantRead": {
-    "message": "无法读取此页面（只能读取网页和文件）。取消勾选“附上此页面”即可不带页面发送。"
+    "message": "Comedy Harness 没有运行，也无法从这里启动。请自行启动。"
   }
 }

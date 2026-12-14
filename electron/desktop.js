@@ -23,6 +23,16 @@ export function setupDesktop({ here, base, server, makeWindow, mainWindow, appWi
   const icon = nativeImage.createFromPath(path.join(here, '..', 'build', 'icon.png'));
   const sendTo = (w, ch, data) => { if (w && !w.isDestroyed()) w.webContents.send(ch, data); };
   const showMain = () => { const w = mainWindow(); if (!w) return null; if (w.isMinimized()) w.restore(); if (!w.isVisible()) w.show(); w.focus(); return w; };
+  // The browser extension's Open app (server.js /api/userbrowser/show): the request comes from the background, so the
+  // window is lifted above the browser on purpose: macOS by taking the focus, Windows by putting it on top for a moment
+  // (Windows lets only the app in front take the focus), Linux as it is.
+  global.electronShowApp = () => {
+    if (process.platform === 'darwin') app.focus({ steal: true });
+    const w = showMain();
+    if (!w) return false;
+    if (process.platform === 'win32') { w.setAlwaysOnTop(true); w.moveTop(); w.focus(); w.setAlwaysOnTop(false); }
+    return true;
+  };
 
   // ---- comedy-art://<key>/: an artifact or tool page from the server's store, with its own policy
   protocol.handle('comedy-art', (req) => {

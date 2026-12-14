@@ -12,6 +12,7 @@
   p { margin: 6px 0; color: #bbb; }
   button { margin-top: 8px; background: #2a2a2a; color: #e6e6e6; border: 1px solid #3a3a3a; border-radius: 6px; padding: 5px 12px; font: inherit; cursor: pointer; }
   button:hover { background: #333; }
+  button:disabled { opacity: .5; cursor: default; }
   .muted { color: #888; font-size: 12px; }
   .row { display: flex; gap: 8px; }
   button.primary { background: #ed2553; border-color: #ed2553; color: #fff; }
@@ -23,7 +24,7 @@
   <h1>Comedy Harness Bridge</h1>
   <div id="state"><span class="dot"></span><span id="text"></span></div>
   <p id="last" class="muted"></p>
-  <div class="row"><button id="chat" class="primary"></button><button id="pause"></button></div>
+  <div class="row"><button id="open" class="primary"></button><button id="pause"></button></div>
 </div>
 <script src="popup.js"></script>
 </body>

@@ -3412,14 +3412,12 @@
 3485	Hanya berlaku sekali dan kedaluwarsa dalam {0}.
 3486	Kode sudah kedaluwarsa.
 3487	Sudah ada permainan di chat ini. Selesaikan dulu atau tekan “Akhiri pertandingan”.
-3488	Ada permainan catur di chat ini. Mainkan di Comedy Harness.
 3489	Siapkan dalam beberapa klik
 3490	Siapkan di {0}
 3491	Menyiapkan jembatan, menyalin folder di bawah, dan membuka halaman ekstensi browser itu.
 3492	Di halaman itu, aktifkan Mode pengembang.
 3493	Klik “Muat yang belum dikemas”, tempel foldernya (sudah disalin), lalu pilih:
 3494	Ini akan hijau sendiri saat ekstensinya terhubung. Jika tidak dalam semenit, mulai ulang browser.
-3495	Chat dari browser Anda: klik tombol Comedy Harness Bridge di bilah alat, lalu “Buka chat”.
 3496	Folder disalin.
 3497	Browser sudah terhubung.
 3498	Tanpa waktu
@@ -3471,8 +3469,6 @@
 3544	Waktu habis.
 3545	Langkah itu tidak sah.
 3546	Bukan giliran pihak itu.
-3547	Diizinkan di browser Anda.
-3548	Ditolak di browser Anda.
 3549	{0} dibuka. Foldernya sudah disalin: aktifkan Mode pengembang di sana, lalu “Muat yang belum dikemas”.
 3550	{0} dibuka. Aktifkan Mode pengembang di sana, lalu “Muat yang belum dikemas”.
 3551	Main catur melawan model chat ini: /chess, /chess black 5, /chess 3+2, /chess no timer

@@ -2,8 +2,8 @@
 // (com.comedy.harness, set up from the app's Settings → Desktop), which passes the app's requests on; the app asks
 // the user before each one. Pausing in the toolbar popup refuses every request until resumed.
 // Requests: { id, action, args }; answers: { id, ok, value } or { id, ok: false, error }.
-// The side panel (panel.html) is a chat with the app; its requests go through the same host ({ type: 'api' }), which
-// passes only the chat's own routes on. Pausing does not stop the chat: the user writes it themselves.
+// The popup's Open app goes through the same host ({ type: 'open' }), which brings the app up. Pausing does not stop
+// it: the user clicks it themselves.
 const HOST = 'com.comedy.harness';
 let port = null;
 let retry = 1000;
@@ -18,7 +18,7 @@ function connect() {
   try { p = chrome.runtime.connectNative(HOST); } catch { port = null; later(); return; }
   port = p;
   p.onMessage.addListener((m) => {
-    if (m?.type === 'api') { const w = calls.get(m.rid); if (w) { calls.delete(m.rid); w(m); } return; }
+    if (m?.type === 'open') { const w = calls.get(m.rid); if (w) { calls.delete(m.rid); w(m); } return; }
     // A newer copy of this extension is on disk (the app was updated): reload into it, once per version.
     if (m?.type === 'reload') { chrome.storage.local.get('reloadedFor').then((x) => { if (x.reloadedFor === m.version) return; chrome.storage.local.set({ reloadedFor: m.version }).then(() => chrome.runtime.reload()); }); return; }
     handle(m).then((r) => { try { p.postMessage(r); } catch { /* the host went away */ } });
@@ -41,20 +41,27 @@ chrome.runtime.onStartup.addListener(connect);
 chrome.runtime.onInstalled.addListener(connect);
 chrome.alarms.create('bridge', { periodInMinutes: 1 });
 chrome.alarms.onAlarm.addListener(() => connect());
-// The side panel's requests to the app, through the host: { type: 'api', rid, method, path, body } and its answer.
+// The popup's Open app, through the host (lib/bridgehost.mjs openApp): { type: 'open', rid } and its answer. The
+// browser version of the app has no window of its own: its page opens here, in its own tab when one is open already.
 const calls = new Map();
 let rid = 0;
-function api(method, path, body) {
-  return new Promise((resolve, reject) => {
-    if (!port) { reject(new Error('offline')); return; }
-    const id = `r${++rid}`;
-    const timer = setTimeout(() => { calls.delete(id); reject(new Error('timeout')); }, 35000);
+function openApp() {
+  return new Promise((resolve) => {
+    if (!port) { resolve({ ok: false, error: 'offline' }); return; }
+    const id = `o${++rid}`;
+    const timer = setTimeout(() => { calls.delete(id); resolve({ ok: false, error: 'timeout' }); }, 15000);
     calls.set(id, (m) => { clearTimeout(timer); resolve(m); });
-    try { port.postMessage({ type: 'api', rid: id, method, path, body }); } catch (e) { clearTimeout(timer); calls.delete(id); reject(e); }
+    try { port.postMessage({ type: 'open', rid: id }); } catch (e) { clearTimeout(timer); calls.delete(id); resolve({ ok: false, error: String(e?.message || e) }); }
+  }).then(async (r) => {
+    if (r.ok && /^http:\/\/127\.0\.0\.1:\d+\/$/.test(r.url || '')) {
+      const [t] = await chrome.tabs.query({ url: `${r.url}*` });
+      if (t) { await chrome.tabs.update(t.id, { active: true }); await chrome.windows.update(t.windowId, { focused: true }); } else await chrome.tabs.create({ url: r.url });
+    }
+    return { ok: !!r.ok, error: r.error || '' };
   });
 }
 chrome.runtime.onMessage.addListener((m, _s, reply) => {
-  if (m?.type === 'chat') { if (!port) connect(); api(m.method === 'POST' ? 'POST' : 'GET', String(m.path || ''), m.body).then(reply, (e) => reply({ ok: false, status: 0, body: { error: String(e?.message || e) } })); return true; }
+  if (m?.type === 'open') { if (!port) connect(); openApp().then(reply); return true; }
   if (m?.type === 'status') { chrome.storage.local.get('paused').then((p) => reply({ connected: !!port, paused: !!p.paused, lastAction })); return true; }
   if (m?.type === 'pause') { chrome.storage.local.set({ paused: !!m.paused }).then(() => reply(true)); return true; }
   return false;

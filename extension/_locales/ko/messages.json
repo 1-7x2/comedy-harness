@@ -25,76 +25,10 @@
       }
     }
   },
-  "openChat": {
-    "message": "채팅 열기"
-  },
-  "newChat": {
-    "message": "새 채팅"
-  },
-  "thisChat": {
-    "message": "이 채팅"
-  },
-  "emptyChat": {
-    "message": "무엇이든 물어보세요. Comedy Harness의 모델이 여기서 답합니다. “이 페이지 포함”을 체크하면 지금 보고 있는 페이지를 보냅니다."
-  },
-  "appClosed": {
-    "message": "Comedy Harness가 실행 중이지만 창이 닫혀 있습니다. 채팅하려면 여세요. 채팅은 그곳에서 실행됩니다."
-  },
   "openApp": {
-    "message": "Comedy Harness 열기"
+    "message": "앱 열기"
   },
   "appNotRunning": {
-    "message": "Comedy Harness가 실행 중이 아닙니다. 실행한 뒤 여기에 다시 쓰세요."
-  },
-  "includePage": {
-    "message": "이 페이지 포함"
-  },
-  "placeholder": {
-    "message": "Comedy Harness에 메시지"
-  },
-  "send": {
-    "message": "보내기"
-  },
-  "thinking": {
-    "message": "생각 중"
-  },
-  "waiting": {
-    "message": "Comedy Harness를 기다리는 중"
-  },
-  "used": {
-    "message": "사용함: $WHAT$",
-    "placeholders": {
-      "what": {
-        "content": "$1"
-      }
-    }
-  },
-  "pageChip": {
-    "message": "페이지: $WHAT$",
-    "placeholders": {
-      "what": {
-        "content": "$1"
-      }
-    }
-  },
-  "askUse": {
-    "message": "Comedy Harness가 $WHAT$을(를) 사용하려고 합니다",
-    "placeholders": {
-      "what": {
-        "content": "$1"
-      }
-    }
-  },
-  "allow": {
-    "message": "허용"
-  },
-  "deny": {
-    "message": "거부"
-  },
-  "answerInApp": {
-    "message": "Comedy Harness에서 답하세요."
-  },
-  "cantRead": {
-    "message": "이 페이지는 읽을 수 없습니다(웹 페이지와 파일만 가능). 페이지 없이 보내려면 “이 페이지 포함” 체크를 해제하세요."
+    "message": "Comedy Harness가 실행 중이 아니며 여기서 시작할 수 없었습니다. 직접 실행하세요."
   }
 }

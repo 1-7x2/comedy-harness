@@ -646,7 +646,6 @@ async function init() {
   else { const back = reloadedChat(); if (back && state.sessions.some((x) => x.id === back)) openSession(back).catch(() => {}); } // reloaded: the chat it was on
   // Turns another window left running on the server (or this one, before a reload): picked up and driven from here.
   adoptTurns(); setInterval(adoptTurns, 8000);
-  if (!startChat) browserChatLoop(); // chat from the browser extension's side panel (one window takes it: the main one)
   setupDesktopPage();
   // Ollama not up yet: the server starts it with the app (ensureOllama); its models show as soon as it answers.
   if (!state.models.ollamaOk) {
@@ -7378,7 +7377,7 @@ function startChessTool(s, tc) {
   postChessBoard(s, chessPick(`${w} ${en}`, tc.args || {}), CG.mercyWords(w, en) === 'mercy');
   return { ok: true, stop: true, output: 'The chess board is in the chat now. The user picks the time and their colour on it and presses Play; then you are asked for each of your moves there. Never write moves in the chat.' };
 }
-// "/chess" and "/chessboard" (optional: colour, minutes, 3+2, no timer). One game at a time: a game going on is shown.
+// "/chess" (optional: colour, minutes, 3+2, no timer). One game at a time: a game going on is shown.
 function chessSlash(s, arg) {
   const live = chessLive(s);
   if (live?.chess.phase === 'play') { toast(T('A game is already going on in this chat. Finish it or press End match first.')); showChessBoard(live); return; }
@@ -7939,8 +7938,8 @@ async function studioClick(e) {
 
 function waitFor(s, tc, run, asst) {
   return new Promise((resolve) => {
-    let phoneTimer = null; let phoneId = ''; let bcTimerAsk = null; let bcId = '';
-    const done = (v) => { clearInterval(phoneTimer); clearInterval(bcTimerAsk); if (bcId) { bcAsks.delete(bcId); bcTick(); } if (phoneId) api(`/api/phone/asks/${encodeURIComponent(phoneId)}`, { method: 'DELETE' }).catch(() => {}); run.pending.delete(tc.id); run.ac.signal.removeEventListener('abort', onAbort); resolve(v); scheduleUpdate(s, asst); };
+    let phoneTimer = null; let phoneId = '';
+    const done = (v) => { clearInterval(phoneTimer); if (phoneId) api(`/api/phone/asks/${encodeURIComponent(phoneId)}`, { method: 'DELETE' }).catch(() => {}); run.pending.delete(tc.id); run.ac.signal.removeEventListener('abort', onAbort); resolve(v); scheduleUpdate(s, asst); };
     const onAbort = () => done(null);
     run.pending.set(tc.id, done);
     run.ac.signal.addEventListener('abort', onAbort);
@@ -7962,96 +7961,7 @@ function waitFor(s, tc, run, asst) {
         done(r.answer === 'once' ? 'once' : 'deny');
       }, 2000);
     }
-    // Chat from the browser (the extension's side panel): the same OK shows there while the panel follows this chat.
-    {
-      const chat = s.subagent ? chatOf(s.id) || s : s;
-      const inApp = PHONE_SKIP.has(tc.name);
-      bcId = `${chat.id}:${tc.id}`;
-      bcAsks.set(bcId, { chatId: chat.id, tool: tc.name, summary: inApp ? '' : phoneSummary(tc), inApp });
-      bcTick();
-      if (!inApp) bcTimerAsk = setInterval(async () => {
-        if (!bcFollow.has(chat.id)) return;
-        const r = await api(`/api/browserchat/answer/${encodeURIComponent(bcId)}`).catch(() => null);
-        if (!r?.answer || run.pending.get(tc.id) !== done) return;
-        toast(T(r.answer === 'once' ? 'Allowed in your browser.' : 'Denied in your browser.'));
-        done(r.answer === 'once' ? 'once' : 'deny');
-      }, 1500);
-    }
   });
-}
-// ---- Chat from the browser (lib/browserchat.js): the Comedy Harness Bridge extension's side panel. Its messages come
-// here (a long request) and run in their chat like any other turn, without changing the chat on screen. The panel
-// sees the chats it follows as this page posts them (while they change) and answers their approvals (waitFor). It
-// runs whether or not the bridge is set up here (an extension loaded by hand works too): one quiet request at a time.
-const bcFollow = new Map(); // chat id -> until when the panel follows it
-const bcSent = new Map(); // chat id -> { sig, at }: what was posted last
-const bcAsks = new Map(); // ask id -> { chatId, tool, summary, inApp }
-let bcLoopOn = false; let bcTimer = 0;
-const bcSleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function browserChatLoop() {
-  if (bcLoopOn) return;
-  bcLoopOn = true;
-  let listAt = 0;
-  for (;;) {
-    let r = null;
-    try { r = await api('/api/browserchat/inbox'); } catch { await bcSleep(5000); continue; }
-    const now = Date.now();
-    for (const id of r?.wanted || []) bcFollow.set(id, now + 25000);
-    for (const it of r?.items || []) await browserChatRun(it).catch((e) => toast(e.message, true));
-    if (r?.items?.length || now - listAt > 15000) { listAt = now; bcPostList(); }
-    bcTick();
-  }
-}
-async function browserChatRun(it) {
-  let s = it.fresh ? null : await ensureLoaded(it.chatId);
-  if (!s) {
-    const ws = noProjectDir(); // a chat from the browser starts in No project
-    s = makeSession({ id: it.chatId, ...(ws ? { workspace: ws, noProject: true } : { noFolder: true, noProject: true, workspace: '' }) });
-    state.loaded.set(s.id, s);
-  }
-  const p = it.page;
-  const attachments = p ? [{ id: uid(), name: String(p.title || p.url).slice(0, 120), mime: 'text/plain', kind: 'text', text: `${p.url}\n\n${p.text.length > MAX_TEXT ? `${p.text.slice(0, MAX_TEXT)}\n…[truncated]` : p.text}` }] : [];
-  bcFollow.set(s.id, Date.now() + 25000);
-  sendPromptTo(s, it.text, { attachments });
-}
-// What the panel shows of a chat: the words, the tools used, the pages sent along, and the approvals waiting.
-function bcView(s) {
-  const messages = [];
-  for (const m of s.messages) {
-    if (m.hidden) continue;
-    if (m.role === 'user') messages.push({ id: m.id, role: 'user', text: userWords(m), pages: (m.attachments || []).filter((a) => a.kind === 'text').map((a) => a.name) });
-    else if (m.role === 'assistant') {
-      const text = plainReply(m);
-      const tools = (m.toolCalls || []).map((t) => t.name).filter((n) => n && n !== 'start_chess');
-      if (!text && !tools.length && !m.streaming && !m.error) continue;
-      messages.push({ id: m.id, role: 'assistant', text, tools, streaming: !!m.streaming, error: m.error ? String(m.error.message || m.error) : '' });
-    } else if (m.kind === 'chess') messages.push({ id: m.id, role: 'note', text: T('A chess game is in this chat. Play it in Comedy Harness.') });
-  }
-  const asks = [...bcAsks].filter(([, a]) => a.chatId === s.id).map(([id, a]) => ({ id, tool: a.tool, summary: a.summary, inApp: a.inApp }));
-  return { chatId: s.id, title: shownTitle(s.title), running: isRunning(s.id), model: s.model?.name || '', messages: messages.slice(-40), asks };
-}
-async function bcPostView(id) {
-  const s = state.loaded.get(id) || await ensureLoaded(id);
-  if (!s) { bcFollow.delete(id); return; }
-  const sig = JSON.stringify(bcView(s));
-  const was = bcSent.get(id);
-  if (was?.sig === sig && Date.now() - was.at < 10000) return; // (again now and then: the server may have restarted)
-  bcSent.set(id, { sig, at: Date.now() });
-  api('/api/browserchat/view', { method: 'POST', body: sig }).catch(() => bcSent.delete(id));
-}
-function bcPostList() {
-  const chats = state.sessions.filter((x) => !x.archived && !x.subagent).sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, 30)
-    .map((x) => ({ id: x.id, title: shownTitle(x.title), updated: x.updated }));
-  api('/api/browserchat/list', { method: 'POST', body: JSON.stringify({ chats }) }).catch(() => {});
-}
-// Every 0.7 s while the panel follows a chat (or one it started still runs): the chats that changed go to it.
-function bcTick() {
-  clearTimeout(bcTimer);
-  const now = Date.now();
-  for (const [id, until] of bcFollow) if (until < now && !isRunning(id)) { bcFollow.delete(id); bcSent.delete(id); }
-  if (!bcFollow.size) return;
-  for (const id of bcFollow.keys()) bcPostView(id);
-  bcTimer = setTimeout(bcTick, 700);
 }
 // The cards with their own answers (questions, suggested chats) stay in the app; a tool's OK goes to the phone with
 // what it would do.
@@ -8964,7 +8874,7 @@ const SLASH = [
   ['/folder', 'Change the working folder'], ['/models', 'Manage local Ollama models'],
   ['/cli', 'Open the terminal CLI in a new window (same chats)'],
   ['/roll', 'Roll dice: /roll d20, /roll 2d6+3 (no type = asks which die)'], ['/flip', 'Flip a coin: /flip, /flip 5'],
-  ['/chess', 'Play chess against this chat’s model: /chess, /chess black 5, /chess 3+2, /chess no timer'], ['/chessboard', 'Play chess against this chat’s model: /chess, /chess black 5, /chess 3+2, /chess no timer'],
+  ['/chess', 'Play chess against this chat’s model: /chess, /chess black 5, /chess 3+2, /chess no timer'],
   ['/ratio', 'Picture and video shape for this chat: /ratio 16:9, /ratio 9:16, /ratio default'], ['/calc', 'Exact calculator: /calc 15% of 240'], ['/palette', 'Color palette of the attached images'], ['/ocr', 'Read the text in the attached images'],
   ['/ppt', 'Build a PowerPoint: /ppt topic'], ['/doc', 'Build a Word document: /doc topic'], ['/sheet', 'Build an Excel spreadsheet: /sheet what it tracks'],
   ['/note', 'Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word'], ['/vault', 'Choose your Obsidian vault (Settings → Obsidian)'],
@@ -9004,7 +8914,7 @@ async function runSlash(text) {
   const s = state.current;
   switch (cmd) {
     case '/new': case '/clear': newChat(); return true;
-    case '/chess': case '/chessboard': chessSlash(s, arg); return true;
+    case '/chess': chessSlash(s, arg); return true;
     case '/cli': openCli(); return true;
     case '/env': case '/environments': openEnvironments(s); return true;
     case '/doctor': openDoctor(s); return true;
@@ -13326,7 +13236,6 @@ function bindEvents() {
       openModal(`<h2 data-ub="1">${esc(T('Your browser'))}</h2>
         <p class="sub">${esc(T('With the Comedy Harness Bridge extension the AI can use your own Chrome, Edge, Brave or Vivaldi, where you are signed in: read a tab, click, type, take a screenshot. You are asked before every action, and it never types passwords. You can pause it any time from the extension’s button.'))}</p>
         <p style="margin:8px 0"><span class="dot ${st.connected ? 'ok' : ''}"></span> ${esc(line)}</p>
-        ${st.connected ? `<p class="help">${esc(T('Chat from your browser: click the Comedy Harness Bridge button in the toolbar, then Open chat.'))}</p>` : ''}
         ${steps}
         ${st.node ? '' : `<p class="muted" style="font-size:12px">${esc(T('The bridge needs Node.js on this PC (nodejs.org) to run its small helper.'))}</p>`}
         <div class="modal-actions"><button class="btn" data-x="close">Close</button>${st.setup ? `<button class="btn" data-x="remove">${esc(T('Remove'))}</button><button class="btn" data-x="folder">${esc(T('Show folder'))}</button>` : ''}${st.node && st.setup ? `<button class="btn" data-x="setup">${esc(T('Set up again'))}</button>` : ''}</div>`, (el) => {
