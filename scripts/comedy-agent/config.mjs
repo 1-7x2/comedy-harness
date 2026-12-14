@@ -1,4 +1,4 @@
-// Shared configuration for ComedyAgent (local Ollama PR reviewer, auto-fixer, mention bot, and Model Switcher app).
+// Shared configuration for ComedyAgent (local Ollama/Strata PR reviewer, auto-fixer, mention bot, and Model Switcher app).
 // Stored per-machine at ~/.comedy-agent/config.json (override with COMEDY_AGENT_CONFIG) so switching a model in the
 // Control App immediately applies to local CLI runs and self-hosted GitHub Actions runs on the same PC without editing
 // repository files. Node built-ins only.
@@ -7,6 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 export const DEFAULT_OLLAMA_URL = 'http://127.0.0.1:11434';
+// Strata (a model server of its own, OpenAI-style): its models are listed beside Ollama's as "strata/<model>".
+export const DEFAULT_STRATA_URL = 'http://127.0.0.1:8080';
+export const STRATA_PREFIX = 'strata/';
 export const DEFAULT_BOT_NAME = 'ComedyAgent[bot]';
 export const DEFAULT_BOT_EMAIL = '41898282+github-actions[bot]@users.noreply.github.com';
 export const DEFAULT_MENTION = '@ComedyAgent';
@@ -17,6 +20,10 @@ export const VALID_THINKING_MODES = ['auto', 'on', 'off'];
 
 export const DEFAULT_CONFIG = Object.freeze({
   ollamaUrl: DEFAULT_OLLAMA_URL,
+  strataUrl: DEFAULT_STRATA_URL,
+  // A username per model ({ "qwen3.5:4b": "comedy-4b" }): what GitHub shows instead of the model's full name. Two
+  // models never share one.
+  usernames: Object.freeze({}),
   models: Object.freeze({
     default: '',
     reviewer: '',
@@ -94,6 +101,59 @@ function cleanModelName(v) {
   return String(v ?? '').trim().slice(0, 200);
 }
 
+// ------------------------------------------------------------------------------------------------ model usernames
+// A username: letters, digits, ".", "_" and "-", starting with a letter or digit, up to 39 characters (like
+// "comedy-4b" or "comedymini"). An "@" in front is dropped.
+export const USERNAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,38}$/;
+export function cleanUsername(v) {
+  const s = String(v ?? '').trim().replace(/^@/, '');
+  return USERNAME_RE.test(s) ? s : '';
+}
+// The usernames kept: valid ones only, and the first model to have a name keeps it (case doesn't matter).
+export function cleanUsernames(raw) {
+  const out = {};
+  const taken = new Set();
+  for (const [model, name] of Object.entries(raw && typeof raw === 'object' ? raw : {}).slice(0, 200)) {
+    const m = cleanModelName(model); const u = cleanUsername(name);
+    if (!m || !u || taken.has(u.toLowerCase())) continue;
+    taken.add(u.toLowerCase()); out[m] = u;
+  }
+  return out;
+}
+// The other model that already has this username ('' when it is free).
+export function usernameOwner(usernames, model, name) {
+  const want = String(name || '').toLowerCase();
+  if (!want) return '';
+  return Object.entries(usernames || {}).find(([m, u]) => m !== model && String(u).toLowerCase() === want)?.[0] || '';
+}
+// What GitHub shows for a model: its username, else its full name.
+export function displayModel(config, model) {
+  const m = String(model || '');
+  return (m && config?.usernames?.[m]) || m;
+}
+// The model a username (or a model name) stands for: lets COMEDY_AGENT_MODEL=comedy-4b pick qwen3.5:4b.
+export function modelForName(config, name) {
+  const want = String(name || '').trim();
+  if (!want) return '';
+  const hit = Object.entries(config?.usernames || {}).find(([, u]) => u.toLowerCase() === want.replace(/^@/, '').toLowerCase());
+  return hit ? hit[0] : want;
+}
+// Which server runs a model ("Strata" or "Ollama"), for "via ..." on GitHub.
+export const isStrataModel = (model) => String(model || '').startsWith(STRATA_PREFIX);
+export const modelServer = (model) => (isStrataModel(model) ? 'Strata' : 'Ollama');
+// Every model name in a text (a warning, a progress line) replaced by its username, longest names first.
+export function hideModelNames(config, text) {
+  let t = String(text ?? '');
+  for (const [m, u] of Object.entries(config?.usernames || {}).sort((a, b) => b[0].length - a[0].length)) if (m && u) t = t.split(m).join(u);
+  return t;
+}
+
+function cleanServerUrl(raw, fallback) {
+  if (raw === '' || raw === null) return '';
+  if (raw === undefined) return fallback;
+  try { return normalizeOllamaUrl(raw); } catch { return fallback; }
+}
+
 export function sanitizeConfig(raw = {}) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const m = src.models && typeof src.models === 'object' ? src.models : {};
@@ -109,6 +169,8 @@ export function sanitizeConfig(raw = {}) {
   const mentionHandle = mentionRaw ? (mentionRaw.startsWith('@') ? mentionRaw : `@${mentionRaw}`) : DEFAULT_MENTION;
   return {
     ollamaUrl,
+    strataUrl: cleanServerUrl(src.strataUrl, DEFAULT_STRATA_URL),
+    usernames: cleanUsernames(src.usernames),
     models: {
       default: cleanModelName(m.default),
       reviewer: cleanModelName(m.reviewer),
@@ -144,6 +206,7 @@ export function loadConfig({ configPath, env = process.env } = {}) {
   if (envUrl.trim()) {
     try { base.ollamaUrl = normalizeOllamaUrl(envUrl); } catch { /* keep saved URL */ }
   }
+  if (env.COMEDY_AGENT_STRATA_URL !== undefined) base.strataUrl = cleanServerUrl(env.COMEDY_AGENT_STRATA_URL.trim(), base.strataUrl);
   const envDefaultModel = env.COMEDY_AGENT_MODEL || env.LLM_MODEL || '';
   if (envDefaultModel.trim()) base.models.default = cleanModelName(envDefaultModel);
   if (env.COMEDY_AGENT_REVIEWER_MODEL?.trim()) base.models.reviewer = cleanModelName(env.COMEDY_AGENT_REVIEWER_MODEL);
@@ -177,9 +240,26 @@ export function loadConfig({ configPath, env = process.env } = {}) {
 export function saveConfig(patch = {}, { configPath, env = process.env } = {}) {
   const file = configPath ? path.resolve(configPath) : defaultConfigPath(env);
   const prev = readFileConfig({ configPath: file, env });
+  // Usernames: { model: 'name' } sets one, { model: '' } takes it away. A name that isn't valid, or that another model
+  // already has, is refused in words (nothing is saved).
+  const usernames = { ...prev.usernames };
+  if (patch.usernames && typeof patch.usernames === 'object') {
+    for (const [model, raw] of Object.entries(patch.usernames)) {
+      const m = cleanModelName(model);
+      if (!m) continue;
+      const wanted = String(raw ?? '').trim().replace(/^@/, '');
+      if (!wanted) { delete usernames[m]; continue; }
+      const name = cleanUsername(wanted);
+      if (!name) throw new Error(`"${wanted.slice(0, 60)}" can't be a username: use letters, digits, ".", "_" or "-" (up to 39, starting with a letter or digit).`);
+      const owner = usernameOwner(usernames, m, name);
+      if (owner) throw new Error(`"${name}" is already the username of ${owner}. Two models can't share a username.`);
+      usernames[m] = name;
+    }
+  }
   const merged = sanitizeConfig({
     ...prev,
     ...patch,
+    usernames,
     models: {
       ...prev.models,
       ...(patch.models && typeof patch.models === 'object' ? patch.models : {}),
@@ -189,6 +269,7 @@ export function saveConfig(patch = {}, { configPath, env = process.env } = {}) {
   if (patch.ollamaUrl !== undefined) {
     merged.ollamaUrl = normalizeOllamaUrl(patch.ollamaUrl);
   }
+  if (patch.strataUrl !== undefined && String(patch.strataUrl).trim()) merged.strataUrl = normalizeOllamaUrl(patch.strataUrl);
   const dir = path.dirname(file);
   fs.mkdirSync(dir, { recursive: true });
   const tmp = `${file}.${process.pid}.${++tmpCounter}.tmp`;

@@ -41,7 +41,7 @@ Cloudflare 和 Azure 的基础 URL 中有一个需要填写的 `{PLACEHOLDER}`�
 
 全都在 设置 → 模型和密钥 中。这里没有任何东西会自行下载。
 
-- **这台电脑上的模型服务器**（`lib/localengines.js`，**这台电脑上的模型服务器…**）。除了 Ollama，LM Studio（端口 1234）、llama.cpp 的 `llama-server` 和 `llama serve` 路由器（8080、9931）以及 vLLM（8000）都能在它们常用的端口上被找到，**添加服务器** 则可以按地址添加这台电脑上任何其他兼容 OpenAI 的服务器。只会尝试这台电脑自己的地址（127.0.0.1、localhost、::1）；不会扫描网络上的任何东西。它们的模型会连同上下文窗口和能力显示在模型菜单中，服务器支持时，**加载** / **卸载** 可用。`GET /api/local-engines`、`POST /api/local-engines/load` 和 `/unload`。
+- **这台电脑上的模型服务器**（`lib/localengines.js`，**这台电脑上的模型服务器…**）。除了 Ollama，LM Studio（端口 1234）、llama.cpp 的 `llama-server` 和 `llama serve` 路由器（8080、9931）以及 vLLM（8000）都能在它们常用的端口上被找到，**添加服务器** 则可以按地址添加这台电脑上任何其他兼容 OpenAI 的服务器。只会尝试这台电脑自己的地址（127.0.0.1、localhost、::1）；不会扫描网络上的任何东西。它们的模型会连同上下文窗口和能力显示在模型菜单中，服务器支持时，**加载** / **卸载** 可用。`GET /api/local-engines`、`POST /api/local-engines/load` 和 `/unload`。也会找到 Strata，**这台电脑上的 Strata** 会列出可添加的已保存配置。勾选了 **打开 Comedy Harness 时启动** 的服务器，会像 Ollama 一样在应用打开且其端口无人应答时自动启动，并在应用关闭后继续运行：Strata 通过 `strata runtime start --profile <profile>`，LM Studio 通过 `lms server start`，其他服务器则用启动它的命令（或添加时输入的启动命令）（`lib/serverstart.js`）。
 - **登录提供商**（`lib/provideroauth.js`，**登录提供商…**；终端聊天中是 `/login` 和 `/logout`）。适用于提供 OAuth 登录（代替 API 密钥，或与之并存）的提供商。Comedy Harness 没有自己的 OAuth 应用：你需要在提供商那里注册一个，并填入它的客户端 ID、地址和作用域。登录在你的浏览器中完成（PKCE），或者用一个你在提供商页面上输入的代码完成；令牌会加密保存在 `settings.json` 中，并自动续期。
 - **价格与支出…**（`lib/modelcatalog.js`）。**从 models.dev 保持模型信息最新**（默认开启；应用在启动时会请求它，所以单独的服务器绝不会为此联网）最多每天一次，从 models.dev 读取上下文窗口、每百万令牌的价格和新模型，并保存在 `models-catalog.json` 中；这个版本内置的列表是后备，离线时也一样，而你自己的 `modelPricing` 优先。当提供商不报告费用时，`/cost` 会用这些价格做估算。支出上限也在同一个窗口里。
 

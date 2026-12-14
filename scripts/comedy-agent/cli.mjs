@@ -71,6 +71,13 @@ const COMMANDS = [
     ],
   },
   {
+    name: 'username',
+    summary: 'Give a model a username: what GitHub shows instead of its full name (no two models share one).',
+    usage: 'username <model> [<name>]',
+    options: [],
+    examples: [`${CLI} username qwen3.5:4b comedy-4b`, `${CLI} username qwen3.5:4b   (takes it away)`],
+  },
+  {
     name: 'mode',
     summary: 'Set how reviews run: hybrid, deep, or automated.',
     usage: 'mode <hybrid|deep|automated>',
@@ -395,7 +402,7 @@ async function commandModels(flags) {
   const config = loadConfig();
   let models;
   try {
-    models = await listModels(config.ollamaUrl);
+    models = await listModels(config.ollamaUrl, { strataUrl: config.strataUrl });
   } catch (err) {
     return ollamaDown(config, err);
   }
@@ -453,7 +460,7 @@ async function commandUse(flags, positionals) {
   const config = loadConfig();
   let models;
   try {
-    models = await listModels(config.ollamaUrl);
+    models = await listModels(config.ollamaUrl, { strataUrl: config.strataUrl });
   } catch (err) {
     return ollamaDown(config, err);
   }
@@ -481,6 +488,18 @@ async function commandUse(flags, positionals) {
   if (overriding.length) {
     out(yellow(`  Note: ${overriding[0]} is set in this shell and overrides the saved value until you unset it.`));
   }
+  return 0;
+}
+
+async function commandUsername(positionals) {
+  const model = String(positionals[1] || '').trim();
+  if (!model) return usageError('username', 'Which model? e.g. "username qwen3.5:4b comedy-4b".');
+  const name = String(positionals[2] || '').trim();
+  let saved;
+  try { saved = saveConfig({ usernames: { [model]: name } }); } catch (err) { ewrite(`${red('Error:')} ${err.message}`); return 1; }
+  const now = saved.config.usernames[model] || '';
+  out(now ? `${green('Username')} ${bold(now)} for ${model}: GitHub shows it instead of the model's name.` : `${model} has no username now: GitHub shows its full name.`);
+  out(`  ${dim('Saved to')} ${saved.path}`);
   return 0;
 }
 
@@ -604,7 +623,7 @@ async function commandStatus() {
     let models = [];
     let modelError = null;
     try {
-      models = await listModels(config.ollamaUrl);
+      models = await listModels(config.ollamaUrl, { strataUrl: config.strataUrl });
     } catch (err) {
       modelError = err;
     }
@@ -791,6 +810,7 @@ export async function main(argv = process.argv.slice(2)) {
     case 'app': return commandApp(flags);
     case 'models': return commandModels(flags);
     case 'use': return commandUse(flags, positionals);
+    case 'username': return commandUsername(positionals);
     case 'mode': return commandMode(flags, positionals);
     case 'review': return commandReview(flags);
     case 'status': return commandStatus();

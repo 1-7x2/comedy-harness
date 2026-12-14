@@ -374,6 +374,11 @@ select option { background: #1f1f1f; color: var(--text); }
 .badge.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .badge.loaded { background: var(--ok-soft); color: var(--ok); border-color: rgba(60, 207, 130, .3); }
 .badge.cap { background: var(--side); color: var(--muted); }
+.badge.server { background: var(--side); color: var(--text); border-color: var(--line-2); }
+.badge.user { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.username-form { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.username-form input[type="text"] { height: 28px; max-width: 260px; font: 12.5px var(--mono); }
 
 .empty-card {
   background: var(--panel-2);

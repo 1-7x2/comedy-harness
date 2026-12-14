@@ -1,7 +1,8 @@
 // ComedyAgent Model Switcher & Control App — local-only HTTP server (127.0.0.1) with zero external dependencies.
 // Opens as a native-feeling dark desktop window (Edge/Chrome --app mode on Windows/macOS/Linux) with zero downloads.
-// Lets you scroll installed Ollama models, click to switch Reviewer/Verifier/Fixer models, run live dry-run or PR reviews,
-// sync repo variables, and inspect self-hosted runner readiness.
+// Lets you scroll installed Ollama models (and Strata's, as strata/<model>), click to switch Reviewer/Verifier/Fixer
+// models, give a model a username (what GitHub shows instead of its full name; never two models with one name), run live
+// dry-run or PR reviews, sync repo variables, and inspect self-hosted runner readiness.
 import crypto from 'node:crypto';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -17,7 +18,7 @@ import {
   VALID_REVIEW_MODES,
   VALID_THINKING_MODES,
 } from './config.mjs';
-import { checkHealth, listModels, pickModel, matchInstalledModel } from './ollama.mjs';
+import { checkHealth, listModels, listStrataModels, pickModel, matchInstalledModel } from './ollama.mjs';
 import { detectRepo, listRunners, runnerGuide, githubAppGuide } from './setup-runner.mjs';
 import {
   DEFAULT_APP_NAME,
@@ -280,10 +281,15 @@ export function createAppServer({
       }
 
       // ---- API routes
+      // Ollama's models, then Strata's (strata/<model>) when a Strata server answers at its address.
+      const allModels = async (config, ollamaUrl = config.ollamaUrl) => {
+        const [health, strata] = await Promise.all([checkHealth(ollamaUrl, { fetchImpl }), listStrataModels(config.strataUrl, { fetchImpl })]);
+        const own = health.ok ? await listModels(ollamaUrl, { fetchImpl }).catch(() => []) : [];
+        return { health, strata: { ok: strata.length > 0, url: config.strataUrl, count: strata.length }, models: [...own, ...strata] };
+      };
       if (method === 'GET' && pathname === '/api/state') {
         const config = loadConfig({ configPath, env });
-        const health = await checkHealth(config.ollamaUrl, { fetchImpl });
-        const models = health.ok ? await listModels(config.ollamaUrl, { fetchImpl }).catch(() => []) : [];
+        const { health, strata, models } = await allModels(config);
         const resolved = {
           reviewer: pickModel({ config, role: 'reviewer', models }),
           verifier: pickModel({ config, role: 'verifier', models }),
@@ -294,6 +300,7 @@ export function createAppServer({
           config,
           configPath: configPath ? path.resolve(configPath) : defaultConfigPath(env),
           ollama: health,
+          strata,
           models,
           resolved,
           repo: getRepo(),
@@ -305,9 +312,8 @@ export function createAppServer({
       if (method === 'GET' && pathname === '/api/models') {
         const config = loadConfig({ configPath, env });
         const targetUrl = url.searchParams.get('ollamaUrl') ? normalizeOllamaUrl(url.searchParams.get('ollamaUrl')) : config.ollamaUrl;
-        const health = await checkHealth(targetUrl, { fetchImpl });
-        const models = health.ok ? await listModels(targetUrl, { fetchImpl }).catch(() => []) : [];
-        return sendJson(res, 200, { ok: true, ollama: health, models });
+        const { health, strata, models } = await allModels(config, targetUrl);
+        return sendJson(res, 200, { ok: true, ollama: health, strata, models });
       }
 
       if (method === 'POST' && pathname === '/api/select-model') {
@@ -318,18 +324,17 @@ export function createAppServer({
         }
         const model = String(body.model ?? '').trim();
         const config = loadConfig({ configPath, env });
-        // Non-empty model selection must exist on Ollama (unless role override is being cleared back to default)
+        // Non-empty model selection must exist on Ollama or Strata (unless role override is being cleared back to default)
         if (model) {
-          const health = await checkHealth(config.ollamaUrl, { fetchImpl });
-          if (!health.ok) {
+          const { health, models: installed } = await allModels(config);
+          if (!health.ok && !installed.length) {
             return sendJson(res, 503, { ok: false, error: `Ollama is offline at ${config.ollamaUrl}: ${health.error}` });
           }
-          const installed = await listModels(config.ollamaUrl, { fetchImpl });
           const matched = matchInstalledModel(model, installed);
           if (!matched) {
             return sendJson(res, 400, {
               ok: false,
-              error: `Model "${model}" is not installed on Ollama. Available: ${installed.map((m) => m.name).join(', ') || 'none'}`,
+              error: `Model "${model}" is not installed on Ollama${config.strataUrl ? ' or Strata' : ''}. Available: ${installed.map((m) => m.name).join(', ') || 'none'}`,
             });
           }
           const saved = saveConfig({ models: { [role]: matched.name } }, { configPath, env });
@@ -343,6 +348,7 @@ export function createAppServer({
         const body = await readJsonBody(req);
         const patch = {};
         if (body.ollamaUrl !== undefined) patch.ollamaUrl = normalizeOllamaUrl(body.ollamaUrl);
+        if (body.strataUrl !== undefined) patch.strataUrl = String(body.strataUrl).trim() ? normalizeOllamaUrl(body.strataUrl) : '';
         if (body.reviewMode !== undefined) {
           if (!VALID_REVIEW_MODES.includes(body.reviewMode)) {
             return sendJson(res, 400, { ok: false, error: `Invalid reviewMode "${body.reviewMode}"` });
@@ -363,8 +369,20 @@ export function createAppServer({
         if (body.botEmail !== undefined) patch.botEmail = String(body.botEmail);
         if (body.mentionHandle !== undefined) patch.mentionHandle = String(body.mentionHandle);
         if (body.models && typeof body.models === 'object') patch.models = body.models;
-        const saved = saveConfig(patch, { configPath, env });
+        if (body.usernames && typeof body.usernames === 'object') patch.usernames = body.usernames;
+        let saved;
+        try { saved = saveConfig(patch, { configPath, env }); } catch (e) { return sendJson(res, 400, { ok: false, error: e.message }); }
         return sendJson(res, 200, { ok: true, config: saved.config, configPath: saved.path });
+      }
+
+      // A model's username: what GitHub shows instead of its full name. '' takes it away. Two models never share one.
+      if (method === 'POST' && pathname === '/api/username') {
+        const body = await readJsonBody(req);
+        const model = String(body.model ?? '').trim();
+        if (!model) return sendJson(res, 400, { ok: false, error: 'Which model? (model is missing)' });
+        let saved;
+        try { saved = saveConfig({ usernames: { [model]: String(body.username ?? '') } }, { configPath, env }); } catch (e) { return sendJson(res, 400, { ok: false, error: e.message }); }
+        return sendJson(res, 200, { ok: true, model, username: saved.config.usernames[model] || '', config: saved.config, configPath: saved.path });
       }
 
       if (method === 'GET' && pathname === '/api/prs') {
@@ -417,8 +435,7 @@ export function createAppServer({
       if (method === 'POST' && pathname === '/api/sync-github-vars') {
         const config = loadConfig({ configPath, env });
         const repo = getRepo();
-        const health = await checkHealth(config.ollamaUrl, { fetchImpl });
-        const models = health.ok ? await listModels(config.ollamaUrl, { fetchImpl }).catch(() => []) : [];
+        const { models } = await allModels(config);
         const picked = pickModel({ config, role: 'reviewer', models });
         const modelToSync = picked.model || config.models.default || config.models.reviewer;
         if (!modelToSync) {

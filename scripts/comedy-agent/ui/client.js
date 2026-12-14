@@ -107,6 +107,10 @@
       ? `Ollama ${d.ollama.version ? `v${d.ollama.version}` : 'Online'}`
       : 'Ollama Offline';
     $('ollama-url-label').textContent = d.config.ollamaUrl.replace(/^https?:\/\//, '');
+    const st = d.strata || {};
+    $('strata-dot').className = `dot ${st.ok ? 'ok' : ''}`;
+    $('strata-status').textContent = !d.config.strataUrl ? 'Strata: off' : st.ok ? `Strata · ${st.count} model${st.count === 1 ? '' : 's'}` : 'Strata: not running';
+    $('strata-status').title = d.config.strataUrl ? `Strata at ${d.config.strataUrl}` : 'No Strata address in Settings';
     $('sidebar-active-model').textContent = effectiveModelForRole('reviewer') || 'None installed';
   }
 
@@ -154,14 +158,14 @@
     const d = state.data;
     if (!d) return;
 
-    if (!d.ollama.ok) {
+    if (!d.ollama.ok && !d.models.length) {
       const empty = document.createElement('div');
       empty.className = 'empty-card';
       const h = document.createElement('strong');
       h.textContent = `Cannot reach Ollama at ${d.config.ollamaUrl}`;
       const p = document.createElement('div');
       p.className = 'muted';
-      p.textContent = d.ollama.error || 'Start Ollama on your PC, then press Refresh.';
+      p.textContent = d.ollama.error || 'Start Ollama (or Strata) on your PC, then press Refresh.';
       const retry = document.createElement('button');
       retry.className = 'btn primary';
       retry.textContent = 'Retry Connection';
@@ -175,6 +179,7 @@
     const filtered = d.models.filter((m) => {
       if (!q) return true;
       return m.name.toLowerCase().includes(q)
+        || String(d.config.usernames?.[m.name] || '').toLowerCase().includes(q)
         || (m.family || '').toLowerCase().includes(q)
         || (m.capabilities || []).some((c) => c.toLowerCase().includes(q));
     });
@@ -238,6 +243,20 @@
         b.textContent = cap;
         titleRow.appendChild(b);
       }
+      if (m.server === 'strata') {
+        const b = document.createElement('span');
+        b.className = 'badge server';
+        b.textContent = 'Strata';
+        titleRow.appendChild(b);
+      }
+      const uname = d.config.usernames?.[m.name] || '';
+      if (uname) {
+        const b = document.createElement('span');
+        b.className = 'badge user';
+        b.textContent = `@${uname}`;
+        b.title = 'GitHub shows this username instead of the model name';
+        titleRow.appendChild(b);
+      }
 
       const meta = document.createElement('div');
       meta.className = 'model-meta';
@@ -254,7 +273,19 @@
         selectModel(m.name);
       };
 
-      card.append(main, btn);
+      const nameBtn = document.createElement('button');
+      nameBtn.className = 'btn sm ghost';
+      nameBtn.textContent = uname ? 'Rename' : 'Username';
+      nameBtn.title = 'Give this model a username: GitHub shows it instead of the model name';
+      nameBtn.onclick = (e) => {
+        e.stopPropagation();
+        editUsername(main, meta, m.name, uname);
+      };
+
+      const actions = document.createElement('div');
+      actions.className = 'card-actions';
+      actions.append(nameBtn, btn);
+      card.append(main, actions);
       list.appendChild(card);
     }
   }
@@ -275,6 +306,7 @@
     if (!d) return;
     $('settings-config-path').textContent = d.configPath;
     $('cfg-ollama-url').value = d.config.ollamaUrl;
+    $('cfg-strata-url').value = d.config.strataUrl || '';
     $('cfg-thinking').value = d.config.thinking;
     $('cfg-num-ctx').value = String(d.config.numCtx || 0);
     $('cfg-bot-name').value = d.config.botName;
@@ -423,6 +455,52 @@
     }
   }
 
+  // A model's username, typed in the card: Enter or Save keeps it, Escape leaves it as it was, an empty box takes it
+  // away. The server refuses a name another model already has.
+  function editUsername(main, meta, model, current) {
+    if (main.querySelector('.username-form')) return;
+    const form = document.createElement('div');
+    form.className = 'username-form';
+    form.onclick = (e) => e.stopPropagation();
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = current;
+    input.placeholder = 'Username on GitHub, e.g. comedy-4b';
+    input.maxLength = 39;
+    input.spellcheck = false;
+    input.setAttribute('aria-label', `Username for ${model}`);
+    const save = document.createElement('button');
+    save.className = 'btn sm primary';
+    save.textContent = 'Save';
+    const cancel = document.createElement('button');
+    cancel.className = 'btn sm ghost';
+    cancel.textContent = 'Cancel';
+    const close = () => { form.remove(); meta.classList.remove('hidden'); };
+    const submit = async () => {
+      save.disabled = true;
+      try {
+        const res = await api('/api/username', { method: 'POST', body: { model, username: input.value.trim() } });
+        await refreshState();
+        toast(res.username ? `${model} shows as @${res.username} on GitHub` : `${model} shows its full name on GitHub again`);
+      } catch (err) {
+        save.disabled = false;
+        toast(err.message, true);
+        input.focus();
+      }
+    };
+    save.onclick = submit;
+    cancel.onclick = close;
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); submit(); }
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+    };
+    form.append(input, save, cancel);
+    meta.classList.add('hidden');
+    main.appendChild(form);
+    input.focus();
+    input.select();
+  }
+
   async function selectModel(modelName) {
     try {
       await api('/api/select-model', { method: 'POST', body: { role: state.role, model: modelName } });
@@ -569,6 +647,7 @@
 
   $('btn-save-settings').onclick = () => updateConfig({
     ollamaUrl: $('cfg-ollama-url').value.trim(),
+    strataUrl: $('cfg-strata-url').value.trim(),
     thinking: $('cfg-thinking').value,
     numCtx: Number($('cfg-num-ctx').value) || 0,
     botName: $('cfg-bot-name').value.trim(),
