@@ -232,3 +232,17 @@ test('extension: Open app in the popup, every message in every language, and no 
     if (loc !== 'en') assert.notEqual(m.openApp.message, en.openApp.message, `${loc} translates Open app`);
   }
 });
+
+test('bridge host: Open app says so when what last ran cannot be started (not a program)', async () => {
+  const data = tmp();
+  const notApp = path.join(data, 'Comedy Harness.txt');
+  fs.writeFileSync(notApp, 'not a program');
+  fs.writeFileSync(path.join(data, 'browser-bridge.json'), JSON.stringify({ app: { exe: notApp, args: [] } }));
+  const h = startHost(data);
+  try {
+    h.send({ type: 'open', rid: 'x1' });
+    const r = await h.until((m) => m.rid === 'x1');
+    assert.equal(r.ok, false, 'not "started"');
+    assert.match(r.error, /spawn/);
+  } finally { h.host.kill(); }
+});
