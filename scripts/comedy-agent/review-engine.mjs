@@ -909,7 +909,7 @@ export async function review(dir, { config, cwd = process.cwd(), env = process.e
     if (mode !== 'automated') {
       // The models, and how much each can read at once.
       const tm = Date.now();
-      const r = await resolveRoleModel(conf, 'reviewer', { fetchImpl, env, preferTools: true });
+      const r = await resolveRoleModel(conf, 'reviewer', { fetchImpl, env, preferTools: true, log: (m) => say('model', m) });
       const v = await resolveRoleModel(conf, 'verifier', { fetchImpl, env, models: r.models });
       run.tier = detectModelTier(r.modelInfo, r.model);
       run.verifyTier = detectModelTier(v.modelInfo, v.model);

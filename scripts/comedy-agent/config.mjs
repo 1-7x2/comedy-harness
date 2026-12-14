@@ -21,6 +21,10 @@ export const VALID_THINKING_MODES = ['auto', 'on', 'off'];
 export const DEFAULT_CONFIG = Object.freeze({
   ollamaUrl: DEFAULT_OLLAMA_URL,
   strataUrl: DEFAULT_STRATA_URL,
+  // Start Strata when a review needs a Strata model and it isn't running (strata.mjs), with this saved profile
+  // ('' = the profile that serves strataUrl's port).
+  strataAutoStart: true,
+  strataProfile: '',
   // A username per model ({ "qwen3.5:4b": "comedy-4b" }): what GitHub shows instead of the model's full name. Two
   // models never share one.
   usernames: Object.freeze({}),
@@ -170,6 +174,8 @@ export function sanitizeConfig(raw = {}) {
   return {
     ollamaUrl,
     strataUrl: cleanServerUrl(src.strataUrl, DEFAULT_STRATA_URL),
+    strataAutoStart: parseBool(src.strataAutoStart, DEFAULT_CONFIG.strataAutoStart),
+    strataProfile: /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(String(src.strataProfile || '').trim()) ? String(src.strataProfile).trim() : '',
     usernames: cleanUsernames(src.usernames),
     models: {
       default: cleanModelName(m.default),

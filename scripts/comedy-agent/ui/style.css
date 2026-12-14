@@ -379,6 +379,7 @@ select option { background: #1f1f1f; color: var(--text); }
 .card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .username-form { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
 .username-form input[type="text"] { height: 28px; max-width: 260px; font: 12.5px var(--mono); }
+.strata-start-note { margin: 2px 0 0; font-size: 12px; }
 
 .empty-card {
   background: var(--panel-2);

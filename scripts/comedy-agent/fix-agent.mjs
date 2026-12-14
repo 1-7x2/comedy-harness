@@ -21,6 +21,7 @@ import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, sanitizeConfig, isExplicitOpenAICompatUrl, isStrataModel, displayModel, modelServer, hideModelNames, DEFAULT_BOT_NAME, DEFAULT_BOT_EMAIL, DEFAULT_MENTION } from './config.mjs';
 import { chat, listModels, pickModel, showModel, stripThinking, detectModelTier } from './ollama.mjs';
+import { ensureStrata, neededStrataModel } from './strata.mjs';
 
 export const IMPLEMENT_LABEL = 'comedy-agent/implement';
 export const NO_AUTO_FIX_LABEL = 'no-auto-fix';
@@ -905,9 +906,18 @@ export async function runToolLoop({ conf, model, modelInfo, messages, toolbox, m
 const rawUrlOf = (env) => String(env?.COMEDY_AGENT_OLLAMA_URL || env?.LLM_BASE_URL || '').trim();
 // The model for a role (reviewer, verifier, fixer) and what Ollama (or Strata) knows about it. Fails in plain words when
 // neither can be reached or neither has a model. Strata's models are listed beside Ollama's as strata/<model>.
-export async function resolveRoleModel(conf, role, { fetchImpl = globalThis.fetch, env = process.env, preferTools = false, models: given } = {}) {
+// A role set to a Strata model that Strata isn't serving yet: Strata is started first and waited for (strata.mjs);
+// log gets a line when that happens.
+export async function resolveRoleModel(conf, role, { fetchImpl = globalThis.fetch, env = process.env, preferTools = false, models: given, log } = {}) {
   const raw = rawUrlOf(env); const openAi = isExplicitOpenAICompatUrl(raw);
-  let models = given;
+  const early = [];
+  // (a list from the reviewer's turn without this role's Strata model is looked at again once Strata is up)
+  const strataModel = neededStrataModel(conf, role);
+  let models = given && !(strataModel && !given.some((m) => m.name === strataModel)) ? given : undefined;
+  if (!models) {
+    const s = await ensureStrata(conf, { role, env, fetchImpl, log: (m) => { try { log?.(m); } catch { /* progress is only shown */ } } });
+    if (s.error) early.push(s.error);
+  }
   if (!models) {
     try { models = await listModels(conf.ollamaUrl, { fetchImpl, strataUrl: conf.strataUrl }); }
     catch (e) {
@@ -918,7 +928,7 @@ export async function resolveRoleModel(conf, role, { fetchImpl = globalThis.fetc
   if (!openAi && !models.length) throw new Error('No models are installed on Ollama. Pull one (for example ollama pull qwen2.5-coder:7b) or pick one in the ComedyAgent app.');
   const pick = pickModel({ config: conf, role, models, preferTools });
   if (!pick.model) throw new Error(pick.warning || 'There is no Ollama model to use.');
-  const warnings = pick.warning ? [pick.warning] : [];
+  const warnings = [...early, ...(pick.warning ? [pick.warning] : [])];
   let modelInfo = pick.info ? { contextLength: pick.info.contextLength || 0, capabilities: pick.info.capabilities || [], parameterSize: pick.info.parameterSize || '', ...(pick.info.serverUrl ? { serverUrl: pick.info.serverUrl } : {}) } : null;
   if (!openAi && !isStrataModel(pick.model)) { // (Strata's list already says what it knows)
     try {
@@ -931,7 +941,7 @@ export async function resolveRoleModel(conf, role, { fetchImpl = globalThis.fetc
 
 export async function runAgentLoop({ repoDir, systemPrompt, userPrompt, config, role = 'fixer', allowWrite = true, maxTurns = 12, fetchImpl = globalThis.fetch, signal, onProgress, beforeDir = '', protectedFiles = [], env = process.env, requireEdit = false } = {}) {
   const conf = config ? sanitizeConfig(config) : loadConfig({ env });
-  const { model, modelInfo, warnings, rawBaseUrl } = await resolveRoleModel(conf, role, { fetchImpl, env, preferTools: true });
+  const { model, modelInfo, warnings, rawBaseUrl } = await resolveRoleModel(conf, role, { fetchImpl, env, preferTools: true, log: (m) => onProgress?.({ stage: 'model', phase: 'model', message: m }) });
   try { onProgress?.({ stage: 'model', phase: 'model', message: `${role}: ${displayModel(conf, model)}` }); } catch { /* progress is only shown */ }
   const toolbox = createToolbox({ repoDir, beforeDir, allowWrite, protectedFiles, env, signal });
   const loop = await runToolLoop({

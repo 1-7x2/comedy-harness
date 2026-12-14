@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DEFAULT_PORT, VALID_REVIEW_MODES, defaultConfigPath, loadConfig, saveConfig } from './config.mjs';
 import { checkHealth, listModels, matchInstalledModel, pickModel } from './ollama.mjs';
+import { prepareStrataStart, STRATA_TASK } from './strata.mjs';
 import { detectRepo, githubAppGuide, listRunners, runnerGuide } from './setup-runner.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -481,6 +482,13 @@ async function commandUse(flags, positionals) {
   const previous = String(config.models[role] || '').trim();
   const saved = saveConfig({ models: { [role]: match.name } });
   out(`${green('Updated')} ${role} model -> ${bold(match.name)}${modelSummary(match)}${previous && previous !== match.name ? dim(` (was ${previous})`) : ''}`);
+  // A Strata model: how a review starts Strata when it isn't running (strata.mjs).
+  if (match.server === 'strata' && saved.config.strataAutoStart !== false) {
+    const prep = await prepareStrataStart(saved.config);
+    if (prep.profile && prep.profile !== saved.config.strataProfile) saveConfig({ strataProfile: prep.profile });
+    if (prep.ok) out(`  ${dim('Strata')}    a review starts profile ${prep.profile} when Strata isn't running${prep.task ? ` (as the runner service, through the Scheduled Task "${STRATA_TASK}")` : ''}`);
+    else out(yellow(`  Strata: ${prep.error}`));
+  }
   out(`  ${dim('Saved to')} ${saved.path}`);
   out(`  ${dim('Roles:')} ${ROLES.map((r) => `${r} ${saved.config.models[r] || 'auto'}`).join('  ·  ')}`);
 

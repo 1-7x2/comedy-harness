@@ -307,6 +307,15 @@
     $('settings-config-path').textContent = d.configPath;
     $('cfg-ollama-url').value = d.config.ollamaUrl;
     $('cfg-strata-url').value = d.config.strataUrl || '';
+    const ss = $('cfg-strata-start');
+    ss.textContent = d.config.strataAutoStart ? 'On' : 'Off';
+    ss.classList.toggle('on', Boolean(d.config.strataAutoStart));
+    ss.setAttribute('aria-pressed', String(Boolean(d.config.strataAutoStart)));
+    // How a review starts Strata (only said when a role uses a Strata model).
+    const start = d.strata?.start;
+    $('strata-start-note').textContent = !start ? 'When a role uses a Strata model and Strata isn\'t running, a review starts it and waits for the model to load.'
+      : !start.autoStart ? 'A role uses a Strata model, but reviews won\'t start Strata: start it yourself before a review.'
+        : `A review starts Strata profile ${start.profile || '(the one serving this address)'} when it isn't running${start.task === true ? '. The runner service starts it as you through the Scheduled Task "ComedyAgent Strata" (only while you\'re signed in to Windows).' : start.task === false ? '. The Scheduled Task "ComedyAgent Strata" is missing, so the runner service can\'t start it: pick the Strata model again to set it up.' : '.'}`;
     $('cfg-thinking').value = d.config.thinking;
     $('cfg-num-ctx').value = String(d.config.numCtx || 0);
     $('cfg-bot-name').value = d.config.botName;
@@ -503,10 +512,16 @@
 
   async function selectModel(modelName) {
     try {
-      await api('/api/select-model', { method: 'POST', body: { role: state.role, model: modelName } });
+      const res = await api('/api/select-model', { method: 'POST', body: { role: state.role, model: modelName } });
       await refreshState();
       const label = state.role === 'default' ? 'All roles' : state.role;
       toast(modelName ? `${label} set to ${modelName}` : `${label} reset to default`);
+      // A Strata model: what was set up so a review can start Strata (or why it couldn't be).
+      if (res.strataStart) {
+        const s = res.strataStart;
+        if (s.ok) toast(`Reviews start Strata (profile ${s.profile}) when it isn't running${s.task ? ', also from the runner service' : ''}.`);
+        else toast(s.error, true);
+      }
     } catch (err) {
       toast(err.message, true);
     }
@@ -615,6 +630,11 @@
     updateConfig({ autoFix: next }, `Auto-fix ${next ? 'enabled' : 'disabled'}`);
   };
 
+  $('cfg-strata-start').onclick = () => {
+    const next = !state.data?.config?.strataAutoStart;
+    updateConfig({ strataAutoStart: next }, next ? 'Reviews start Strata when they need it' : 'Reviews no longer start Strata');
+  };
+
   $('pr-select').onchange = () => renderReviewMeta();
   $('btn-refresh-prs').onclick = () => refreshPrs();
   $('btn-run-dry').onclick = () => startReview(false);
@@ -648,6 +668,7 @@
   $('btn-save-settings').onclick = () => updateConfig({
     ollamaUrl: $('cfg-ollama-url').value.trim(),
     strataUrl: $('cfg-strata-url').value.trim(),
+    strataAutoStart: $('cfg-strata-start').getAttribute('aria-pressed') === 'true',
     thinking: $('cfg-thinking').value,
     numCtx: Number($('cfg-num-ctx').value) || 0,
     botName: $('cfg-bot-name').value.trim(),

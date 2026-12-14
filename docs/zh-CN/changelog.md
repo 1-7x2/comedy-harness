@@ -32,7 +32,7 @@
 - **国际象棋音效、滑动的棋子和对局复盘**（`public/chess/sound.js`、`public/chess/review.js`）。每一步都有音效（走子、吃子、王车易位、将军、升变、对局开始和结束、时间不多），即时生成，不用音频文件；点扬声器按钮可关闭。棋子会滑到目标格，而不是瞬间跳过去。对局结束时会打开**对局复盘**：逐步重放整局（方向键或“播放”），内置引擎为每步打分（最佳、极佳、好棋、定式、不精确、失误、严重失误），用箭头标出更好的着法，并显示双方准确度和局面评估条。机器人的对话气泡只说棋盘上属实的内容：将军和吃子由它自己回应，与棋盘不符的模型发言会被丢弃。将军时王的下方会发光。
 - **骰子、硬币和国际象棋都成了工具**（`roll_dice`、`flip_coin`、`start_chess`）。由模型决定何时调用，所以掷骰后说“再来”或“再来一次”会用同样的骰子再掷一次；小模型则由 harness 自己完成。
 - **从浏览器打开应用**（`extension/popup.js`、`lib/bridgehost.mjs`）。点击 Comedy Harness Bridge 扩展的按钮 → **打开应用**，会把 Comedy Harness 带到前台；它关着时会从上次运行的位置启动它，浏览器版则打开它的页面。设置 → 你的浏览器… 几下点击即可完成设置：**在 Chrome 中设置**（或 Edge、Brave、Vivaldi）会复制文件夹并打开该浏览器的扩展页面，扩展连接后对话框会变绿。应用更新后，扩展会自动重新加载。
-- **随应用启动的模型服务器，以及 Strata**（`lib/serverstart.js`）。在 **这台电脑上的模型服务器** 中勾选 **打开 Comedy Harness 时启动**，已保存的服务器就会像 Ollama 一样在应用打开时自动启动：Strata 通过 `strata runtime start --profile <profile>`，其他服务器用启动它们的命令。Strata 会被识别为 Strata，其已保存的配置可以添加。在 ComedyAgent 中，Strata 的模型以 `strata/<model>` 显示在 Ollama 模型旁边，模型还可以有一个用户名（如 `comedy-4b`），GitHub 会显示该用户名而不是完整名称。
+- **随应用启动的模型服务器，以及 Strata**（`lib/serverstart.js`）。在 **这台电脑上的模型服务器** 中勾选 **打开 Comedy Harness 时启动**，已保存的服务器就会像 Ollama 一样在应用打开时自动启动：Strata 通过 `strata runtime start --profile <profile>`，其他服务器用启动它们的命令。Strata 会被识别为 Strata，其已保存的配置可以添加。在 ComedyAgent 中，Strata 的模型以 `strata/<model>` 显示在 Ollama 模型旁边，模型还可以有一个用户名（如 `comedy-4b`），GitHub 会显示该用户名而不是完整名称。每个服务器以运行它的应用命名（Strata、Jan、KoboldCpp 等），其引擎（llama.cpp）显示在名称下方。当审查需要 Strata 模型而 Strata 未运行时，ComedyAgent 会启动它并等待模型加载（`scripts/comedy-agent/strata.mjs`）。
 - **顺手修复**：用 `/add-dir` 添加的文件夹有时会缺失于聊天的文件夹列表（`addedFolders` 辅助函数跳过了聊天自己的列表）。
 
 <a id="new-in-this-round"></a>

@@ -34,7 +34,9 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
     return `<div class="sub-line le-model"><span class="t-name notranslate">${esc(m.name || m.id)}</span> ${caps}<span class="t-arg">${esc(info)}</span>${act}</div>`;
   };
   const engineRow = (eng, idx) => {
-    const where = `${KIND[eng.kind] || eng.kind} · ${hostOf(eng.url)}`;
+    // The app that runs it (when it isn't already the name), the engine inside it, and where: "llama.cpp · 127.0.0.1:8080".
+    const core = KIND[eng.core] || KIND[eng.kind] || eng.kind;
+    const where = [eng.app && eng.app !== eng.name ? eng.app : '', core !== eng.name ? core : '', hostOf(eng.url)].filter(Boolean).join(' · ');
     const n = (eng.models || []).length;
     const remove = idx >= 0 ? `<button class="btn small danger" data-le-remove="${idx}">${esc(T('Remove'))}</button>` : '';
     return `<div class="model-row le-engine"><div class="grow"><div class="mr-name notranslate">${esc(eng.name)}</div>

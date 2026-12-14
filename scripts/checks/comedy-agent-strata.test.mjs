@@ -172,3 +172,128 @@ test('the ComedyAgent app lists Strata models and saves usernames, refusing one 
   assert.notEqual(noHeader.status, 200, "only the app's own page can change it");
   assert.deepEqual(readFileConfig({ configPath: cfgPath }).usernames, { 'strata/qwen4-35b-a3b': 'comedy-35b' });
 });
+
+// ------------------------------------------------------------------------------------------------ starting Strata
+// A Strata that isn't running yet: a stand-in server comes up on its port once something "starts" it.
+const { ensureStrata, prepareStrataStart, neededStrataModel, STRATA_TASK } = await import('../comedy-agent/strata.mjs');
+const { resolveRoleModel } = await import('../comedy-agent/fix-agent.mjs');
+const freePort = () => new Promise((resolve) => { const s = http.createServer(); s.listen(0, '127.0.0.1', () => { const q = s.address().port; s.close(() => resolve(q)); }); });
+async function lateStrata(port) {
+  const srv = http.createServer((req, res) => {
+    if (req.url === '/v1/models') return json(res, 200, { object: 'list', data: [{ id: 'qwen4-35b-a3b', object: 'model', owned_by: 'strata', status: { value: 'loaded' }, max_model_len: 262144 }] });
+    if (req.url === '/health') return json(res, 200, { status: 'ok', service: 'strata', loaded: true });
+    return json(res, 404, {});
+  });
+  await new Promise((r) => srv.listen(port, '127.0.0.1', r));
+  closers.push(() => srv.close());
+}
+// A stand-in for Strata's command line (profile list/show), and its "runtime start" brings the stand-in server up.
+const strataBin = path.join(tmp, 'strata-bin'); fs.mkdirSync(strataBin, { recursive: true });
+const strataJs = path.join(strataBin, 'strata-cli.mjs');
+const strataCmd = path.join(strataBin, process.platform === 'win32' ? 'strata.cmd' : 'strata');
+function standInStrataCli(port) {
+  fs.writeFileSync(strataJs, `const a = process.argv.slice(2); const out = (o) => process.stdout.write(JSON.stringify(o));
+if (a[0] === 'profile' && a[1] === 'list') out({ ok: true, profiles: [{ id: 'launch-qwen4' }] });
+else if (a[0] === 'profile' && a[1] === 'show') out({ ok: true, plan: { model_name: 'qwen4-35b-a3b', effective: { host: '127.0.0.1', port: ${port} } } });
+`);
+  if (process.platform === 'win32') fs.writeFileSync(strataCmd, `@"${process.execPath}" "${strataJs}" %*\r\n`);
+  else { fs.writeFileSync(strataCmd, `#!/bin/sh\nexec "${process.execPath}" "${strataJs}" "$@"\n`); fs.chmodSync(strataCmd, 0o755); }
+  return { COMEDY_STRATA_CLI: strataCmd };
+}
+const strataConf = (url, extra = {}) => sanitizeConfig({ ollamaUrl: down, strataUrl: url, models: { default: 'strata/qwen4-35b-a3b' }, ...extra });
+
+test('a review that needs Strata starts it (as you: strata runtime start) and waits for the model', { timeout: 20000 }, async () => {
+  const port = await freePort(); const url = `http://127.0.0.1:${port}`;
+  const env = standInStrataCli(port);
+  assert.equal(neededStrataModel(strataConf(url), 'reviewer'), 'strata/qwen4-35b-a3b');
+  assert.equal(neededStrataModel(sanitizeConfig({ models: { default: 'qwen3.5:4b' } }), 'reviewer'), '', 'an Ollama model needs no Strata');
+  assert.deepEqual(await ensureStrata(sanitizeConfig({ models: { default: 'qwen3.5:4b' } }), { env }), { needed: false, ready: false, started: false });
+  const started = [];
+  const lines = [];
+  const r = await ensureStrata(strataConf(url), { env, pollMs: 100, log: (m) => lines.push(m), launchImpl: (start) => { started.push(start); lateStrata(port); return { line: 'x' }; } });
+  assert.deepEqual(started, [{ strata: 'launch-qwen4' }], 'the profile that serves its port');
+  assert.equal(r.ready, true); assert.equal(r.started, true); assert.match(r.how, /strata runtime start --profile launch-qwen4/);
+  assert.match(lines.join('\n'), /isn't running .*starting it/); assert.match(lines.join('\n'), /ready after/);
+  // already running: nothing is started
+  const again = await ensureStrata(strataConf(url), { env, launchImpl: () => { throw new Error('must not start'); } });
+  assert.deepEqual(again, { needed: true, ready: true, started: false });
+});
+
+test('the Windows runner service (no Strata of its own) starts it through the Scheduled Task; off, missing or stuck says why', { timeout: 20000 }, async () => {
+  const port = await freePort(); const url = `http://127.0.0.1:${port}`;
+  const none = { COMEDY_STRATA_CLI: path.join(tmp, 'no-strata-here') };
+  const calls = [];
+  const exec = (file, args) => { calls.push([file, ...args].join(' ')); if (args[0] === '/Run') lateStrata(port); return ''; };
+  const r = await ensureStrata(strataConf(url, { strataProfile: 'launch-qwen4' }), { env: none, platform: 'win32', exec, pollMs: 100 });
+  assert.equal(r.ready, true); assert.match(r.how, /Scheduled Task "ComedyAgent Strata"/);
+  assert.deepEqual(calls, [`schtasks.exe /Query /TN ${STRATA_TASK}`, `schtasks.exe /Run /TN ${STRATA_TASK}`]);
+  // off in Settings: never started
+  const port2 = await freePort();
+  const off = await ensureStrata(strataConf(`http://127.0.0.1:${port2}`, { strataAutoStart: false }), { env: none, exec: () => { throw new Error('must not run'); } });
+  assert.equal(off.ready, false); assert.match(off.error, /turned off/);
+  // no Strata command line and no task: says how to set it up, at once
+  const t0 = Date.now();
+  const missing = await ensureStrata(strataConf(`http://127.0.0.1:${port2}`), { env: none, platform: 'win32', exec: () => { throw new Error('no task'); } });
+  assert.equal(missing.started, false); assert.match(missing.error, /can't start it\. Pick strata\/qwen4-35b-a3b again/); assert.ok(Date.now() - t0 < 5000);
+  // started but never ready: gives up after the wait
+  const stuck = await ensureStrata(strataConf(`http://127.0.0.1:${port2}`, { strataProfile: 'p' }), { env: none, platform: 'win32', exec: () => '', waitMs: 300, pollMs: 100 });
+  assert.equal(stuck.ready, false); assert.equal(stuck.started, true); assert.match(stuck.error, /wasn't ready after .*signed in to Windows/);
+});
+
+test('resolveRoleModel starts Strata for a review whose model is Strata, then lists its model', { timeout: 30000 }, async () => {
+  const port = await freePort(); const url = `http://127.0.0.1:${port}`;
+  const env = { ...standInStrataCli(port), COMEDY_AGENT_STRATA_WAIT_MS: '15000' };
+  // (its "runtime start" brings the stand-in up: the stand-in command line is changed to do that here)
+  fs.appendFileSync(strataJs, `if (a[0] === 'runtime' && a[1] === 'start') { const { spawn } = await import('node:child_process'); spawn(${JSON.stringify(process.execPath)}, ['-e', ${JSON.stringify(`require('http').createServer((q, s) => { s.setHeader('content-type', 'application/json'); s.end(q.url === '/health' ? '{"service":"strata","loaded":true}' : '{"data":[{"id":"qwen4-35b-a3b","owned_by":"strata","status":{"value":"loaded"}}]}'); }).listen(${port}, '127.0.0.1'); setTimeout(() => process.exit(0), 20000);`)}], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); }\n`);
+  const lines = [];
+  const r = await resolveRoleModel(strataConf(url), 'reviewer', { env, log: (m) => lines.push(m) });
+  assert.equal(r.model, 'strata/qwen4-35b-a3b');
+  assert.match(lines.join('\n'), /starting it \(strata runtime start --profile launch-qwen4\)/);
+  assert.deepEqual(r.warnings.filter((w) => /Strata/.test(w)), [], 'no warning once it is up');
+});
+
+test('picking a Strata model sets up its start: the profile, and on Windows the Scheduled Task that runs it as you', async () => {
+  const port = await freePort();
+  const env = standInStrataCli(port);
+  const conf = sanitizeConfig({ strataUrl: `http://127.0.0.1:${port}` });
+  const linux = await prepareStrataStart(conf, { env, platform: 'linux', exec: () => { throw new Error('nothing to make'); } });
+  assert.deepEqual(linux, { ok: true, profile: 'launch-qwen4' }, 'the runner runs as you there');
+  const ps = [];
+  const dir = path.join(tmp, 'agent-home');
+  const win = await prepareStrataStart(conf, { env, platform: 'win32', dir, exec: (file, args) => { ps.push([file, args.at(-1)]); return ''; } });
+  assert.equal(win.ok, true); assert.equal(win.task, STRATA_TASK);
+  const js = fs.readFileSync(win.script, 'utf8');
+  assert.doesNotThrow(() => new Function(js), 'the script is valid JScript/JavaScript');
+  assert.match(js, /runtime start --profile launch-qwen4 --quiet/); assert.match(js, /, 0, false\)/, 'hidden, not waited for');
+  assert.equal(ps[0][0], 'powershell.exe');
+  assert.match(ps[0][1], /Register-ScheduledTask -TaskName 'ComedyAgent Strata'/); assert.match(ps[0][1], /-Execute 'wscript\.exe'/); assert.doesNotMatch(ps[0][1], /-User|-Password|Highest/, 'it runs as you, no password, no admin');
+  const noCli = await prepareStrataStart(conf, { env: { COMEDY_STRATA_CLI: path.join(tmp, 'nothing') }, platform: 'win32' });
+  assert.equal(noCli.ok, false); assert.match(noCli.error, /not found on this PC/);
+});
+
+test('the ComedyAgent app sets up the Strata start when a Strata model is picked, and says how a review would start it', async () => {
+  const cfgPath = path.join(tmp, 'app-start.json');
+  fs.writeFileSync(cfgPath, JSON.stringify({ ollamaUrl: ollama, strataUrl: strata }));
+  const prepared = [];
+  const { server } = createAppServer({
+    configPath: cfgPath, repoDir: tmp, env: {},
+    listPrsImpl: async () => ({ ok: true, prs: [], error: '' }), listRunnersImpl: async () => ({ ok: true, runners: [], error: '' }),
+    checkAppSecretsImpl: async () => ({ ok: true, configured: false }), getServiceStatusImpl: async () => ({ runnerFound: false }),
+    prepareStrataImpl: async (c) => { prepared.push(c.strataUrl); return { ok: true, profile: 'launch-qwen4', task: STRATA_TASK }; },
+    strataTaskImpl: () => true,
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  closers.push(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const H = { 'content-type': 'application/json', 'x-comedy-agent': '1' };
+  const ollamaPick = await (await fetch(`${base}/api/select-model`, { method: 'POST', headers: H, body: JSON.stringify({ role: 'default', model: 'qwen3.5:4b' }) })).json();
+  assert.equal(ollamaPick.strataStart, undefined, 'an Ollama model needs nothing');
+  const pick = await (await fetch(`${base}/api/select-model`, { method: 'POST', headers: H, body: JSON.stringify({ role: 'reviewer', model: 'strata/qwen4-35b-a3b' }) })).json();
+  assert.deepEqual(pick.strataStart, { ok: true, profile: 'launch-qwen4', task: STRATA_TASK });
+  assert.deepEqual(prepared, [strata]);
+  assert.equal(readFileConfig({ configPath: cfgPath }).strataProfile, 'launch-qwen4', 'the profile is saved for the runner');
+  const st = await (await fetch(`${base}/api/state`)).json();
+  assert.deepEqual(st.strata.start, { autoStart: true, profile: 'launch-qwen4', task: process.platform === 'win32' ? true : null });
+  const off = await (await fetch(`${base}/api/config`, { method: 'POST', headers: H, body: JSON.stringify({ strataAutoStart: false }) })).json();
+  assert.equal(off.config.strataAutoStart, false);
+});

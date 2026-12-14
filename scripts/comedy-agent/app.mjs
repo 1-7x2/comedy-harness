@@ -19,6 +19,7 @@ import {
   VALID_THINKING_MODES,
 } from './config.mjs';
 import { checkHealth, listModels, listStrataModels, pickModel, matchInstalledModel } from './ollama.mjs';
+import { prepareStrataStart, strataTaskExists, neededStrataModel } from './strata.mjs';
 import { detectRepo, listRunners, runnerGuide, githubAppGuide } from './setup-runner.mjs';
 import {
   DEFAULT_APP_NAME,
@@ -147,6 +148,8 @@ export function createAppServer({
   checkAppSecretsImpl = null,
   getServiceStatusImpl = null,
   installServiceImpl = null,
+  prepareStrataImpl = null, // (checks: a stand-in for setting up Strata's start, strata.mjs)
+  strataTaskImpl = null,
   ghExec = undefined,
   apiBase = 'https://api.github.com',
   githubBase = 'https://github.com',
@@ -290,6 +293,10 @@ export function createAppServer({
       if (method === 'GET' && pathname === '/api/state') {
         const config = loadConfig({ configPath, env });
         const { health, strata, models } = await allModels(config);
+        // How a review would start Strata, when a role uses a Strata model (strata.mjs).
+        if (['reviewer', 'verifier', 'fixer'].some((r) => neededStrataModel(config, r))) {
+          strata.start = { autoStart: config.strataAutoStart, profile: config.strataProfile, task: process.platform === 'win32' ? (strataTaskImpl ? strataTaskImpl() : strataTaskExists()) : null };
+        }
         const resolved = {
           reviewer: pickModel({ config, role: 'reviewer', models }),
           verifier: pickModel({ config, role: 'verifier', models }),
@@ -337,8 +344,15 @@ export function createAppServer({
               error: `Model "${model}" is not installed on Ollama${config.strataUrl ? ' or Strata' : ''}. Available: ${installed.map((m) => m.name).join(', ') || 'none'}`,
             });
           }
-          const saved = saveConfig({ models: { [role]: matched.name } }, { configPath, env });
-          return sendJson(res, 200, { ok: true, role, model: matched.name, config: saved.config, configPath: saved.path });
+          let saved = saveConfig({ models: { [role]: matched.name } }, { configPath, env });
+          // A Strata model: set up how a review starts Strata when it isn't running (the profile, and on Windows the
+          // Scheduled Task the runner service uses to start it as you).
+          let strataStart;
+          if (matched.server === 'strata' && saved.config.strataAutoStart !== false) {
+            strataStart = await (prepareStrataImpl ? prepareStrataImpl(saved.config) : prepareStrataStart(saved.config, { env: { ...process.env, ...env } }));
+            if (strataStart?.profile && strataStart.profile !== saved.config.strataProfile) saved = saveConfig({ strataProfile: strataStart.profile }, { configPath, env });
+          }
+          return sendJson(res, 200, { ok: true, role, model: matched.name, config: saved.config, configPath: saved.path, ...(strataStart ? { strataStart } : {}) });
         }
         const saved = saveConfig({ models: { [role]: '' } }, { configPath, env });
         return sendJson(res, 200, { ok: true, role, model: '', config: saved.config, configPath: saved.path });
@@ -349,6 +363,7 @@ export function createAppServer({
         const patch = {};
         if (body.ollamaUrl !== undefined) patch.ollamaUrl = normalizeOllamaUrl(body.ollamaUrl);
         if (body.strataUrl !== undefined) patch.strataUrl = String(body.strataUrl).trim() ? normalizeOllamaUrl(body.strataUrl) : '';
+        if (body.strataAutoStart !== undefined) patch.strataAutoStart = Boolean(body.strataAutoStart);
         if (body.reviewMode !== undefined) {
           if (!VALID_REVIEW_MODES.includes(body.reviewMode)) {
             return sendJson(res, 400, { ok: false, error: `Invalid reviewMode "${body.reviewMode}"` });

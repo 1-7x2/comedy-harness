@@ -60,6 +60,7 @@ import { SHEET_GUIDE } from './lib/office/xlsx.js';
 import { PROVIDER_MAP, PROVIDERS } from './public/providers.js';
 import { detectLocalEngines, configuredLocalTargets, normalizeEngineUrl, isLocalEngineId, isLoopbackUrl, loadLocalModel, unloadLocalModel } from './lib/localengines.js';
 import { startSavedServers, cleanStart, findStart, launch as launchServer, listening, startLine, strataCli, strataProfiles } from './lib/serverstart.js';
+import { nameEngines } from './lib/serverapps.js';
 import { createCatalogStore } from './lib/modelcatalog.js';
 import { createProviderOAuth, normalizeOAuthConfig } from './lib/provideroauth.js';
 import { keepRelevant, recallChats, recallTerms, relevance } from './public/textrules.js';
@@ -5003,6 +5004,9 @@ const engineTargets = () => configuredLocalTargets({ localEngines: settings.loca
 function localEngines({ force = false } = {}) {
   if (!force && engineCache && Date.now() - engineCache.at < 20000) return engineCache.promise;
   const promise = detectLocalEngines({ localEngines: settings.localEngines, ollamaUrl: settings.ollamaUrl, builtIns: engineScanList(), timeoutMs: Number(process.env.COMEDY_ENGINE_PROBE_MS) || 600 })
+    // Each server named after the app that runs it (Strata, Jan…), not only its engine (lib/serverapps.js). A forced
+    // scan (the dialog) waits for that; the others use what is known and look up the rest in the background.
+    .then((r) => (process.env.COMEDY_ENGINE_APPS === '0' ? r : nameEngines(r, { force })))
     .catch((e) => ({ engines: [], models: [], errors: { scan: e.message } }));
   const entry = { at: Date.now(), promise, last: engineCache?.last || null };
   engineCache = entry;
