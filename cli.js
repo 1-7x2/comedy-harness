@@ -449,8 +449,9 @@ const CLI_TOOL_DEFS = [
   { name: 'remember', description: REMEMBER_TOOL_DESCRIPTION, parameters: { type: 'object', properties: { text: { type: 'string', description: 'One short sentence' }, category: { type: 'string', enum: ['preference', 'fact', 'project', 'rule', 'note'] } }, required: ['text'] } },
   { name: 'search_chats', description: SEARCH_CHATS_DESCRIPTION, parameters: { type: 'object', properties: { query: { type: 'string', description: 'Key words of what the user is referring to' } }, required: ['query'] } },
   { name: 'delegate_task', description: 'Hand a self-contained sub-task to a helper agent with its own fresh context. Give it complete instructions in the task text. agent: one of the project\'s custom helper agents, when one fits. isolation "worktree": the helper works in its own Git copy of the project (on a branch); its changes come back as a branch to merge.', parameters: { type: 'object', properties: { task: { type: 'string', description: 'Complete instructions for the helper' }, agent: { type: 'string', description: 'Optional: the name of a custom helper agent' }, isolation: { type: 'string', enum: ['none', 'worktree'] } }, required: ['task'] } },
-  // Dice, coin, the exact calculator and Office files (lib/studio.js), and Obsidian notes (lib/obsidian.js).
-  ...Object.entries(studioToolDefs({})).filter(([n]) => !['look_at_image', 'pick_color', 'read_image_text', 'detect_palette'].includes(n)).map(([name, d]) => ({ name, description: d.description, parameters: d.parameters })),
+  // Dice, coin, the exact calculator and Office files (lib/studio.js), and Obsidian notes (lib/obsidian.js). (The chess
+  // board is the app's: a terminal has no board to play on.)
+  ...Object.entries(studioToolDefs({})).filter(([n]) => !['look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'start_chess'].includes(n)).map(([name, d]) => ({ name, description: d.description, parameters: d.parameters })),
   ...Object.entries(NOTE_TOOL_DEFS).map(([name, d]) => ({ name, description: d.description, parameters: d.parameters })),
   // Looking closer at an attached sound (the hidden hearing plugin, public/plugins/hearing.js).
   { name: 'listen_to_sound', description: LISTEN_TOOL_DEF.function.description, parameters: LISTEN_TOOL_DEF.function.parameters },

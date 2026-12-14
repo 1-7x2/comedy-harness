@@ -12,7 +12,7 @@ import { deliverablesOf, deliverablesHtml, turnDiffHtml, mountNetChanges, mountS
 import { usageCostUsd, spendStatus, spendLine } from '/spendcap.js';
 import { fromTree, toTree, treeOf, listBranches, switchTo, summarizeBranch, formatBranchSummaryNote } from '/sessiontree.js';
 import { MEM_CATS, memSimilar, memoryGate, vetMemory, parseMemoryReply, canReplace, canForget, MEMORY_PROMPT, REMEMBER_TOOL_DESCRIPTION, selectMemoriesForPrompt, formatMemoriesPrompt, topicForMemory } from '/memory.js';
-import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioReply, studioToolCard, docLanguage, askedLanguage, langName as docLangName } from '/studio.js';
+import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioReply, studioToolCard, docLanguage, askedLanguage, langName as docLangName, HARNESS_ACTIONS, HARNESS_RULE_LEAN } from '/studio.js';
 import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/preview.js';
 import { asksAbout, abilityNote } from '/abilities.js';
 import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tr as trUi, ago, shortTime, htmlLang, ensureLang, localize } from '/i18n.js';
@@ -75,6 +75,8 @@ import { MAX_QUOTES, cleanQuote, quoteLabel, quotesNote, queueRowsHtml } from '/
 import { railSpot } from '/railspot.js';
 import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText, viewedNote } from '/lookback.js';
 import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
+import { setupChess, chessCardHtml, wakeChess, chessRefresh } from '/chessview.js'; // a chess board in a chat, against the chat's model
+import * as CG from '/chess/game.js';
 import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
 // turn:end. Plugins can listen through window.comedyHooks.
@@ -400,6 +402,19 @@ document.addEventListener('click', (e) => {
 });
 // Interactive replies and web pictures (public/genuiview.js): an answer picked there goes out as your next message,
 // and waits its turn while a reply is being written. What you were typing in the box stays.
+// Chess boards in chats (public/chessview.js): where a board's chat is, saving it, and asking the model for its move
+// (a request of its own, outside the chat's turns: public/chess/game.js says what it is asked).
+setupChess({
+  chatOf: (mid) => { for (const c of [state.current, ...state.loaded.values()]) { const m = c?.messages?.find((x) => x.id === mid && x.kind === 'chess'); if (m) return { s: c, m }; } return null; },
+  save: (s) => touch(s),
+  askModel: (s, messages, o = {}) => complete(chessModel(s, o.game), messages, { signal: o.signal }),
+  modelName: (s, g) => chessName(s, g || chessMsgOf(s)?.chess),
+  model: (s) => { const m = physicalModelFor(s); return m ? { provider: m.provider, name: m.name } : null; },
+  langLine: (s) => aiLanguageLine(sayLangs.get(s.id) || uiLang()),
+  toast, confirm: (title, body, ok) => confirmDialog(title, body, ok, T('Cancel')),
+  busy: (s) => isRunning(s.id),
+  newBoard: (s, game) => { const m = postChessBoard(s); m.chess = game; touch(s, true); if (state.current?.id === s.id) { renderMessages(); showChessBoard(m); } return m; },
+});
 setupUiView({
   md, inline: window.renderInline, T, lang: htmlLang, paintRange, toast, viewer: openImageViewer, save: (s) => touch(s, false, true),
   send: (s, text) => { if (!s || state.current?.id !== s.id) return false; send({ text, queue: true }); return true; },
@@ -631,6 +646,7 @@ async function init() {
   else { const back = reloadedChat(); if (back && state.sessions.some((x) => x.id === back)) openSession(back).catch(() => {}); } // reloaded: the chat it was on
   // Turns another window left running on the server (or this one, before a reload): picked up and driven from here.
   adoptTurns(); setInterval(adoptTurns, 8000);
+  if (!startChat) browserChatLoop(); // chat from the browser extension's side panel (one window takes it: the main one)
   setupDesktopPage();
   // Ollama not up yet: the server starts it with the app (ensureOllama); its models show as soon as it answers.
   if (!state.models.ollamaOk) {
@@ -3042,6 +3058,7 @@ function renderMessages() {
   box.innerHTML = visible.map((m) => `<div class="msg ${m.wake ? 'event' : m.role}${m.hidden ? ' hidden-msg' : ''}" id="m-${m.id}">${messageInner(s, m)}</div>`).join('');
   $$('.msg', box).forEach(placeCaret);
   paintLinks(box); paintPaths(box); paintCarousels(box);
+  for (const m of visible) if (m.kind === 'chess') wakeChess(m.id);
   // Another chat opens at its latest message; a redraw of this one stays where you were reading.
   if (follow.chat !== s.id) { follow.chat = s.id; toBottom(box, true); } else if (follow.on) toBottom(box); else box.scrollTop = keep;
   renderRail();
@@ -3188,6 +3205,7 @@ function shellCardHtml(sh) {
 }
 function messageInner(s, m) {
   if (m.role === 'event') {
+    if (m.kind === 'chess') return chessCardHtml(m, s);
     if (m.kind === 'interrupted') return `<div class="muted ev-line">${ic('alert', 'inl')} ${esc(T(m.content))}</div>`;
     if (m.kind === 'fork') return `<div class="muted ev-line fork-done" data-fork="${esc(m.forkId || '')}">${ic('git-branch', 'inl')} ${esc(T('The chat “{0}” finished', m.content))}</div>`;
     if (m.kind === 'spendcap') return `<div class="ev-line spend-line">${ic('alert', 'inl')} ${esc(T(m.content))}${m.detail ? ` <span class="muted notranslate">${esc(m.detail)}</span>` : ''}</div>`;
@@ -3643,6 +3661,7 @@ function toolCard(s, tc) {
   const a = tc.args || {};
   if (tc.name === 'start_session' || tc.name === 'hand_off_task') return sessionCard(s, tc, res, pending);
   if (tc.name === 'wrap_up') return ''; // drawn as the next-step box under the job's last answer
+  if (tc.name === 'start_chess') return ''; // the board itself is the card
   if (tc.name === 'mark_chapter') { const t = chapterTitle(a); return t ? `<div class="chapter-div" id="ch-${esc(tc.id)}"><span class="ch-line"></span><span class="ch-title notranslate">${esc(t)}</span><span class="ch-line"></span></div>` : ''; }
 
   if (tc.name === 'todo_write') return ''; // the list itself is pinned under the newest answer (turnTasksHtml) and in the side panel
@@ -4498,6 +4517,9 @@ const WEB_TOOLS = ['web_search', 'web_fetch', 'web_interact', FIND_IMAGES_TOOL];
 // smells like work on files, code, the web or the PC keeps the full agent.
 const HEAVY_TURN = /```|[\\/][\w.-]+[\\/]|\b[\w-]+\.[a-z]{1,5}\b|@\w|\b(files?|folders?|directory|projects?|repo|code|scripts?|functions?|bugs?|errors?|fix|edit|refactor|implement|build|compile|run|install|commands?|terminal|tests?|commit|git|npm|deploy|read|open|write|create|make|generate|save|delete|rename|move|copy|search|find|look|check|scan|analy[sz]e|review|browse|website|url|link|download|tasks?|todo|plan|schedule|remember|skills?|agents?|continue|proceed|go ahead|do it|yes|yeah|yep|ok|okay|sure|again|retry)\b/i;
 function lightTurn(s, model) {
+  // Talk while a chess game is on the board ("go easy on me", "nice move!"): a chat, not a job, for every model (no
+  // job nudges: "I'll play fair" is not a step it forgot to take).
+  if (s.mode === 'agent' && !s.subagent && !s.automation && chessLive(s)) { const lu = lastUserMsg(s); const w = lu ? userWords(lu) : ''; if (lu && !(lu.attachments || []).length && w.length <= 240 && CG.gameTalk(w, intentText(w))) return true; }
   if (model.provider !== 'ollama' || s.mode !== 'agent' || s.subagent || s.automation) return false;
   const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
   if (!lastUser || (lastUser.attachments || []).length) return false;
@@ -4520,10 +4542,10 @@ function toolCatalog(s, model, skip, light, notes) {
   const web = webOn() ? WEB_TOOLS : [];
   // Obsidian note tools only for a message about notes (run.noteTurn), and never for local models: the harness does those steps (autoNotes).
   const noteNames = notes && model.provider !== 'ollama' && s.mode !== 'plan' ? [...NOTE_READ, ...NOTE_WRITE] : notes && s.mode === 'plan' && model.provider !== 'ollama' ? NOTE_READ : [];
-  let names = s.mode === 'chat' ? [...web, 'search_chats', 'read_chat_notes', 'remember', ...STUDIO_READ, ...STUDIO_MAKE, ...(chatHasImages(s) ? VISION_TOOLS : []), 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'create_image', 'create_sound', 'create_video', 'create_3d']
+  let names = s.mode === 'chat' ? [...web, 'search_chats', 'read_chat_notes', 'remember', ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, ...(chatHasImages(s) ? VISION_TOOLS : []), 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'create_image', 'create_sound', 'create_video', 'create_3d']
     : s.mode === 'plan'
       ? ['list_dir', 'read_file', 'search_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', 'repo_map', ...web, 'search_chats', 'read_chat_notes', ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
-      : ['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'repo_map', 'run_code', 'run_e2e', ...(window.comedyDesktop ? ['screen_capture'] : []), ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', 'read_chat_notes', ...STUDIO_READ, ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
+      : ['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'repo_map', 'run_code', 'run_e2e', ...(window.comedyDesktop ? ['screen_capture'] : []), ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', 'read_chat_notes', ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
 
   // The hidden video tools, in every mode, while the chat has a video (a chat from before videos were kept too: the
   // tools then say the original is gone). A sheet of frames is no use to a model that can't see.
@@ -4542,9 +4564,11 @@ function toolCatalog(s, model, skip, light, notes) {
   if (s.mode !== 'chat') names.push(...(s.mode === 'plan' ? extToolNames(s).filter((n) => EXT_TOOL_INFO.get(n)?.readOnly) : extToolNames(s)));
   if (!['chat', 'plan'].includes(s.mode)) names.push('manage_mcp');
   // Local models get Office files built by the harness (autoStudioOffice), so the long file-building tool descriptions stay out of their small context.
-  // (The same goes for dice, coins, math, palettes and text in images: autoStudioQuick does them, exactly.)
-  if (model.provider === 'ollama') names = names.filter((n) => !STUDIO_TOOLS.has(n));
-  if (light) names = names.filter((n) => (WEB_TOOLS.includes(n) && (n !== FIND_IMAGES_TOOL || wantsPictures(userWords(lastUserMsg(s))))) || n === 'search_chats' || n === 'remember' || n === VIEW_IMAGE_TOOL);
+  // (The same goes for dice, coins, math, palettes and text in images: autoStudioQuick does them, exactly.) Dice, the
+  // coin and the chess board stay within reach when the chat is about them ("again" after a roll: harnessWanted).
+  if (model.provider === 'ollama') names = names.filter((n) => (!STUDIO_TOOLS.has(n) && n !== 'start_chess') || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
+  if (chessLive(s)?.chess.phase === 'play') names = names.filter((n) => n !== 'start_chess'); // one game at a time
+  if (light) names = names.filter((n) => (WEB_TOOLS.includes(n) && (n !== FIND_IMAGES_TOOL || wantsPictures(userWords(lastUserMsg(s))))) || n === 'search_chats' || n === 'remember' || n === VIEW_IMAGE_TOOL || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
   if (s.noFolder) names = names.filter((n) => !NEEDS_FOLDER.has(n)); // No project: nothing that needs a working folder
   const cmode = customMode(s);
   if (cmode?.tools) names = names.filter((n) => modeAllowsTool(cmode, n)); // a custom mode's own tools list
@@ -4564,6 +4588,7 @@ function loadedHere(s, model, n) {
   if (n === FIND_IMAGES_TOOL) return !isLocalModel(model) || (s.activeTools || []).includes(n); // local models: when the message asks to see something (TOOL_TRIGGERS)
   if (n === 'wrap_up' || n === 'mark_chapter') return !isLocalModel(model) || (s.activeTools || []).includes(n); // small local models: found by name (the harness writes their recap)
   if (CORE_TOOLS.has(n) || NOTE_TOOLS.has(n) || (s.activeTools || []).includes(n) || mcpByWs.get(wsKey(s.workspace))?.always?.has(n) || EXT_TOOL_INFO.has(n)) return true;
+  if (HARNESS_ACTIONS.includes(n)) return true; // (a local model has them only when the chat is about them: toolCatalog)
   return model.provider !== 'ollama' && STUDIO_TOOLS.has(n); // cloud models keep the studio tools they were tuned with
 }
 // The order stays put from one request to the next: the everyday tools in catalog order, then the loaded extras in
@@ -5239,7 +5264,13 @@ ${CRAFT}`);
   }
   if (turnSearchResults(s)) p.push('Fresh web search results are attached to the user\'s latest message. Base your answer on them over your own memory (they are newer), and cite the sources you use as Markdown links. If they don\'t answer the question, say so.');
   else if (!webOn()) p.push('Web search/internet access is turned off, so answer from your own knowledge and say when something may be out of date.');
-  if (tools.some((t) => t.function.name === 'roll_dice')) p.push(STUDIO_PROMPT);
+  if (tools.some((t) => t.function.name === 'roll_dice')) p.push(model?.provider === 'ollama' ? HARNESS_RULE_LEAN : STUDIO_PROMPT);
+  // Chess (public/chess/game.js): the game on the board, so the model never makes moves up in the chat; the one-time
+  // offer of a game (autoChess); and no chess played in plain text by a model that can't start a board.
+  const chessM = s.subagent ? null : chessMsgOf(s);
+  if (chessM && s.messages.length - s.messages.indexOf(chessM) <= 40) p.push(CG.chatNote(chessM.chess, chessName(s, chessM.chess)));
+  if (!s.subagent && state.running.get(s.id)?.chessOffer) p.push(CG.CHESS_OFFER_RULE);
+  else if (!s.subagent && !chessM && CG.chessTalk(asked, intentText(asked)) && !tools.some((t) => t.function.name === 'start_chess')) p.push(CG.CHESS_TEXT_RULE);
   if (tools.some((t) => t.function.name === 'create_presentation')) p.push(STUDIO_MAKE_PROMPT);
   if (tools.some((t) => t.function.name === 'note_search')) p.push(NOTE_GUIDE); // only offered for a message about notes
   if (turnStudio(s)) p.push(STUDIO_RESULT_RULE);
@@ -6314,6 +6345,7 @@ async function runTurn(s, opts = {}) {
       stepLimit: () => {},
     };
     await runTurnLoop(host, run);
+    if (!run.ac.signal.aborted && !s.subagent) afterHarnessTurn(s, run);
   } catch (e) {
     if (!run.ac.signal.aborted && e.name !== 'AbortError' && !s.subagent) runHooksFor(s, 'StopFailure', { error: String(e.message || e).slice(0, 2000) }); // (not waited for)
     if (current) {
@@ -6889,6 +6921,7 @@ async function executeToolInner(s, tc, run, asst) {
   if (tc.name === VIEW_IMAGE_TOOL) return viewChatImage(s, tc, run);
   // (look_at_image and pick_color read the chat's own pictures here; before 2026-12-09 look_at_image went to the
   // server's file-path tool and could not see an attached picture)
+  if (tc.name === 'start_chess') return startChessTool(s, tc);
   if ((STUDIO_TOOLS.has(tc.name) || VISION_TOOLS.includes(tc.name)) && !(s.mode === 'plan' && !READ_TOOLS.has(tc.name))) return runStudioTool(s, tc, run, asst);
   if (NOTE_TOOLS.has(tc.name) && !(s.mode === 'plan' && NOTE_WRITE.includes(tc.name))) return runNoteTool(s, tc, run, asst);
   if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && !['read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'create_image', 'create_sound', 'create_video', 'create_3d'].includes(tc.name))
@@ -7218,6 +7251,9 @@ async function runStudioTool(s, tc, run, asst) {
     scheduleUpdate(s, asst);
     const res = await api(`/api/tools/${tc.name}`, { method: 'POST', body: JSON.stringify({ args: a, workspace: s.workspace, sessionId: s.id, confirmed: true }), signal: run.ac.signal });
     if (res.meta?.studio) noteFile(s, res.meta.studio);
+    // A roll or a flip a small model asked for ("again"): the harness says the result itself, exactly, and the
+    // model's turn ends there (small models misread them: "Heads" under a card showing Tails).
+    if (['roll_dice', 'flip_coin'].includes(tc.name) && res.ok !== false && res.meta?.studio && weakFor(s, physicalModelFor(s))) { run.sayAfter = studioReply(res.meta.studio); return { ...res, studio: res.meta.studio, stop: true }; }
     return { ...res, studio: res.meta?.studio };
   } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
 }
@@ -7263,6 +7299,110 @@ async function sayLangFor(text) {
   else if (l) want = l;
   return want === 'en' || (await ensureLang(want)) ? want : ui;
 }
+// ---- the harness's own actions a model calls itself (public/studio.js HARNESS_ACTIONS: dice, coin, chess board)
+// A local model's prompt is kept small, so it gets one only when the chat is about it: a roll or a flip in the last
+// few messages ("again", "one more", "the same with two dice"), or chess in the message (or "yes" to the offer).
+function harnessWanted(s, n) {
+  if (n === 'start_chess') { const lu = lastUserMsg(s); const w = lu ? userWords(lu) : ''; return CG.chessTalk(w, intentText(w)) || chessOfferedLast(s); }
+  const kind = n === 'roll_dice' ? 'dice' : 'coin';
+  return s.messages.slice(-10).some((m) => (m.role === 'event' && m.kind === 'studio' && m.what === kind && !m.pending) || (m.role === 'tool' && m.toolName === n));
+}
+// "Again" right after a roll or a flip, for a model that can't call roll_dice / flip_coin (or a small one): the same roll or flip.
+const AGAIN = /^\s*(again|one more( time)?|once more|do it again|(roll|flip|throw|toss)( it| them| that)? again|another( one| roll| flip)?|re-?roll|re-?flip|same again|lagi|sekali lagi|ulangi?|encore( une fois)?|otra vez|de nuevo|nochmal|noch einmal|de novo|outra vez|ещё( раз)?|еще( раз)?|もう一回|もう一度|다시|한 번 더|再来一次|再来|再一次)(?=$|[\s,.!?！。、~])/i;
+function againStudio(s, text, said) {
+  if (text.length > 40 || !(AGAIN.test(text) || AGAIN.test(said))) return null;
+  const at = s.messages.findLastIndex((m) => m.role === 'user');
+  for (let i = at - 1; i >= Math.max(0, at - 8); i--) {
+    const m = s.messages[i];
+    if (m.role === 'user') break;
+    const st = (m.role === 'event' && m.kind === 'studio') || (m.role === 'tool' && ['roll_dice', 'flip_coin'].includes(m.toolName)) ? m.studio : null;
+    if (st?.kind === 'dice' && st.expression) return { dice: st.expression };
+    if (st?.kind === 'coin' && st.flips?.length) return { coins: st.flips.length };
+  }
+  return null;
+}
+// What the harness adds after the model's steps: the result of a roll or flip a small model asked for (said exactly),
+// and under the reply that offered a chess game (once per chat), a /chess button.
+function afterHarnessTurn(s, run) {
+  if (run.sayAfter) studioSay(s, run.sayAfter);
+  if (run.chessOffer && !chessLive(s)) {
+    const reply = s.messages.at(-1);
+    if (reply?.role === 'assistant' && reply.content) { reply.chessOffer = true; reply.quick = [...(reply.quick || []), '/chess']; }
+  }
+}
+
+// ---- chess (the board: public/chessview.js; the rules, the game and what the model is asked: public/chess/)
+// A board is a message of its own ({ role: 'event', kind: 'chess', chess: game }). The newest is the chat's game; one
+// that is not over yet is the one going on (only one at a time, like a chess site).
+const chessMsgOf = (s) => [...(s?.messages || [])].reverse().find((m) => m.kind === 'chess' && m.chess) || null;
+const chessLive = (s) => { const m = chessMsgOf(s); return m && m.chess.phase !== 'over' ? m : null; };
+const chessOfferedLast = (s) => { const at = s.messages.findLastIndex((m) => m.role === 'user'); return !!s.messages.slice(0, Math.max(0, at)).reverse().find((m) => m.role === 'assistant')?.chessOffer; };
+// The model the board plays: the one the chat had when Play was pressed (the chat's own model before that).
+function chessModel(s, g) { return (g?.opponent && modelInfo(g.opponent)) || physicalModelFor(s); }
+function chessName(s, g) { const m = chessModel(s, g); return m?.label || m?.name || g?.opponent?.name || 'AI'; }
+// The time and colour asked for ("/chess black 5", "3+2", "no timer"; start_chess { color, minutes }), when said.
+// loose: a bare number is the minutes (the slash command); in a sentence only "5 min" is.
+function chessPick(words = '', args = {}, loose = false) {
+  const t = String(words || '').toLowerCase();
+  const pick = {};
+  const color = String(args.color || (/\bblack\b/.test(t) ? 'black' : /\bwhite\b/.test(t) ? 'white' : /\brandom\b/.test(t) ? 'random' : '')).toLowerCase();
+  if (['white', 'w'].includes(color)) pick.color = 'w'; else if (['black', 'b'].includes(color)) pick.color = 'b'; else if (color === 'random') pick.color = 'random';
+  const inc = t.match(/\b(\d{1,2})\s*[+|]\s*(\d{1,2})\b/);
+  const given = args.minutes != null && args.minutes !== '' && Number.isFinite(Number(args.minutes));
+  const min = given ? Number(args.minutes) : Number((t.match(loose ? /(?:^|\s)(\d{1,3})(?:\s*(?:m|mins?|minutes?))?(?=\s|$)/ : /\b(\d{1,3})\s*-?\s*(?:m|mins?|minutes?)\b/) || [])[1] ?? NaN);
+  if (/\b(no|without)\s+(timer|clock|time limit)\b|\b(untimed|unlimited)\b/.test(t) || min === 0) pick.time = '0';
+  else if (inc && CG.timeOf(`${Number(inc[1])}|${Number(inc[2])}`)) pick.time = `${Number(inc[1])}|${Number(inc[2])}`;
+  else if (min > 0) pick.time = Object.values(CG.TIME_CONTROLS).flat().filter((x) => x[1] && !x[2]).sort((a, b) => Math.abs(a[1] - min) - Math.abs(b[1] - min))[0][0];
+  return pick;
+}
+// A new board at the end of the chat, waiting for the user's time and colour (and Play).
+function postChessBoard(s, pick = {}, mercy = false) {
+  const g = CG.newGame(pick);
+  if (mercy) g.mercy = true;
+  const m = { id: uid(), role: 'event', kind: 'chess', content: 'Chess game', chess: g, ts: Date.now() };
+  s.messages.push(m);
+  s.chessOffered = true; // (a board is here: no offer needed any more)
+  if (state.current?.id === s.id) appendMessageEl(s, m);
+  touch(s, true);
+  return m;
+}
+const showChessBoard = (m) => document.getElementById(`m-${m.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+// start_chess: the model puts a board in the chat, and its turn ends there. The game is played on the board, where the
+// model is asked for each of its moves; nothing it writes in the chat moves a piece.
+function startChessTool(s, tc) {
+  if (s.mode === 'plan' || s.subagent) return { ok: false, output: 'Error: start_chess is not available here.' };
+  const live = chessLive(s);
+  if (live?.chess.phase === 'play') return { ok: false, output: 'A chess game is already going on in this chat (the board above), so no new board was started. It goes on until it ends by the rules or the user presses End match. Tell the user that in one short line.' };
+  if (live) { showChessBoard(live); return { ok: true, stop: true, output: 'A chess board is already waiting in the chat: the user picks the time and their colour on it and presses Play.' }; }
+  const lu = lastUserMsg(s); const w = lu ? userWords(lu) : ''; const en = intentText(w);
+  postChessBoard(s, chessPick(`${w} ${en}`, tc.args || {}), CG.mercyWords(w, en) === 'mercy');
+  return { ok: true, stop: true, output: 'The chess board is in the chat now. The user picks the time and their colour on it and presses Play; then you are asked for each of your moves there. Never write moves in the chat.' };
+}
+// "/chess" and "/chessboard" (optional: colour, minutes, 3+2, no timer). One game at a time: a game going on is shown.
+function chessSlash(s, arg) {
+  const live = chessLive(s);
+  if (live?.chess.phase === 'play') { toast(T('A game is already going on in this chat. Finish it or press End match first.')); showChessBoard(live); return; }
+  if (live) { const p = chessPick(arg, {}, true); Object.assign(live.chess.pick, p); chessRefresh(live.id); touch(s); showChessBoard(live); return; }
+  postChessBoard(s, chessPick(arg, {}, true));
+}
+// Chess words in the user's message, before the model (what the harness does itself):
+//  - during a game, "go easy on me" / "play for real now" sets how hard the model plays (and the board says so);
+//  - a clear ask to play (or "yes" to the offer) for a model that can't start a board itself: the board, no model;
+//  - the first time the chat talks about chess, the model offers a game once (CG.CHESS_OFFER_RULE, afterHarnessTurn).
+const CHESS_YES = /^\s*(yes|yeah|yep|yup|sure|ok(ay)?|alright|let'?s (go|do it|play)|go|do it|please|ya|iya|yuk|ayo|boleh|oke|gas|mau|sí|si|claro|vamos|sim|bora|oui|carrément|ja|klar|gerne|да|давай|はい|うん|いいよ|네|응|좋아|好的|好|可以|行)(?=$|[\s,.!?！。、~])/i;
+function autoChess(s, model, run, text, said) {
+  const live = chessLive(s);
+  if (live) {
+    const w = CG.mercyWords(text, said);
+    if (w && !!live.chess.mercy !== (w === 'mercy')) { live.chess.mercy = w === 'mercy'; chessRefresh(live.id); touch(s); }
+    return false; // the model answers: its prompt says what is on the board (CG.chatNote)
+  }
+  const asks = CG.playAsk(text, said) || (chessOfferedLast(s) && text.length < 40 && CHESS_YES.test(text));
+  if (asks && (!hasCap(model, 'tools') || weakFor(s, model))) { postChessBoard(s, chessPick(`${text} ${said}`), CG.mercyWords(text, said) === 'mercy'); run.final = true; return true; }
+  if (!asks && CG.chessTalk(text, said) && !s.chessOffered && !s.messages.some((m) => m.kind === 'chess' || m.chessOffer)) { s.chessOffered = true; run.chessOffer = true; }
+  return false;
+}
+
 // Dice, coins, exact math, palettes and text in images: done by the harness, and answered by it too when that is all
 // the message asked for. A model in between only adds waiting time and mistakes (it said "Heads" under a card
 // showing Tails). When something needed is missing (which die? no image attached?) the user is asked.
@@ -7278,9 +7418,14 @@ async function autoStudioQuick(s, model, run) {
   run.pendingWas = pending && !CANCEL.test(text) ? pending : null;
   const done = (reply, extra) => { studioSay(s, reply, extra); run.final = true; return true; };
 
-  // ---- dice and coins
-  let dice = run.pendingWas?.kind === 'dice' ? diceAnswer(text, run.pendingWas.count) : '';
-  const coins = dice ? 0 : coinIntent(said);
+  // ---- chess: how hard the model plays, a board for a model that can't start one, the one-time offer
+  if (autoChess(s, model, run, text, said)) return true;
+
+  // ---- dice and coins ("again" after one: a model with tools decides itself; for the others, and for small models,
+  // which wrote "You rolled **15**" without rolling (gemma4:e4b), the harness rolls again)
+  const again = hasCap(model, 'tools') && !weakFor(s, model) ? null : againStudio(s, text, said);
+  let dice = again?.dice || (run.pendingWas?.kind === 'dice' ? diceAnswer(text, run.pendingWas.count) : '');
+  const coins = dice ? 0 : again?.coins || coinIntent(said);
   if (!dice && !coins) dice = diceIntent(said);
   if (coins) { const ev = await studioStep(s, run, 'coin', '', async () => { const r = await studioTool('flip_coin', { count: coins }, s, run); return { studio: r.meta?.studio, note: r.output }; }); return done(studioReply(ev.studio)); }
   if (dice.startsWith('ask:')) { s.pendingStudio = { kind: 'dice', count: Number(dice.slice(4)) || 1 }; return done('Which die should I roll? Pick one, or type your own like `2d6+3`.', { quick: DICE_TYPES }); }
@@ -7794,8 +7939,8 @@ async function studioClick(e) {
 
 function waitFor(s, tc, run, asst) {
   return new Promise((resolve) => {
-    let phoneTimer = null; let phoneId = '';
-    const done = (v) => { clearInterval(phoneTimer); if (phoneId) api(`/api/phone/asks/${encodeURIComponent(phoneId)}`, { method: 'DELETE' }).catch(() => {}); run.pending.delete(tc.id); run.ac.signal.removeEventListener('abort', onAbort); resolve(v); scheduleUpdate(s, asst); };
+    let phoneTimer = null; let phoneId = ''; let bcTimerAsk = null; let bcId = '';
+    const done = (v) => { clearInterval(phoneTimer); clearInterval(bcTimerAsk); if (bcId) { bcAsks.delete(bcId); bcTick(); } if (phoneId) api(`/api/phone/asks/${encodeURIComponent(phoneId)}`, { method: 'DELETE' }).catch(() => {}); run.pending.delete(tc.id); run.ac.signal.removeEventListener('abort', onAbort); resolve(v); scheduleUpdate(s, asst); };
     const onAbort = () => done(null);
     run.pending.set(tc.id, done);
     run.ac.signal.addEventListener('abort', onAbort);
@@ -7817,7 +7962,96 @@ function waitFor(s, tc, run, asst) {
         done(r.answer === 'once' ? 'once' : 'deny');
       }, 2000);
     }
+    // Chat from the browser (the extension's side panel): the same OK shows there while the panel follows this chat.
+    {
+      const chat = s.subagent ? chatOf(s.id) || s : s;
+      const inApp = PHONE_SKIP.has(tc.name);
+      bcId = `${chat.id}:${tc.id}`;
+      bcAsks.set(bcId, { chatId: chat.id, tool: tc.name, summary: inApp ? '' : phoneSummary(tc), inApp });
+      bcTick();
+      if (!inApp) bcTimerAsk = setInterval(async () => {
+        if (!bcFollow.has(chat.id)) return;
+        const r = await api(`/api/browserchat/answer/${encodeURIComponent(bcId)}`).catch(() => null);
+        if (!r?.answer || run.pending.get(tc.id) !== done) return;
+        toast(T(r.answer === 'once' ? 'Allowed in your browser.' : 'Denied in your browser.'));
+        done(r.answer === 'once' ? 'once' : 'deny');
+      }, 1500);
+    }
   });
+}
+// ---- Chat from the browser (lib/browserchat.js): the Comedy Harness Bridge extension's side panel. Its messages come
+// here (a long request) and run in their chat like any other turn, without changing the chat on screen. The panel
+// sees the chats it follows as this page posts them (while they change) and answers their approvals (waitFor). It
+// runs whether or not the bridge is set up here (an extension loaded by hand works too): one quiet request at a time.
+const bcFollow = new Map(); // chat id -> until when the panel follows it
+const bcSent = new Map(); // chat id -> { sig, at }: what was posted last
+const bcAsks = new Map(); // ask id -> { chatId, tool, summary, inApp }
+let bcLoopOn = false; let bcTimer = 0;
+const bcSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function browserChatLoop() {
+  if (bcLoopOn) return;
+  bcLoopOn = true;
+  let listAt = 0;
+  for (;;) {
+    let r = null;
+    try { r = await api('/api/browserchat/inbox'); } catch { await bcSleep(5000); continue; }
+    const now = Date.now();
+    for (const id of r?.wanted || []) bcFollow.set(id, now + 25000);
+    for (const it of r?.items || []) await browserChatRun(it).catch((e) => toast(e.message, true));
+    if (r?.items?.length || now - listAt > 15000) { listAt = now; bcPostList(); }
+    bcTick();
+  }
+}
+async function browserChatRun(it) {
+  let s = it.fresh ? null : await ensureLoaded(it.chatId);
+  if (!s) {
+    const ws = noProjectDir(); // a chat from the browser starts in No project
+    s = makeSession({ id: it.chatId, ...(ws ? { workspace: ws, noProject: true } : { noFolder: true, noProject: true, workspace: '' }) });
+    state.loaded.set(s.id, s);
+  }
+  const p = it.page;
+  const attachments = p ? [{ id: uid(), name: String(p.title || p.url).slice(0, 120), mime: 'text/plain', kind: 'text', text: `${p.url}\n\n${p.text.length > MAX_TEXT ? `${p.text.slice(0, MAX_TEXT)}\n…[truncated]` : p.text}` }] : [];
+  bcFollow.set(s.id, Date.now() + 25000);
+  sendPromptTo(s, it.text, { attachments });
+}
+// What the panel shows of a chat: the words, the tools used, the pages sent along, and the approvals waiting.
+function bcView(s) {
+  const messages = [];
+  for (const m of s.messages) {
+    if (m.hidden) continue;
+    if (m.role === 'user') messages.push({ id: m.id, role: 'user', text: userWords(m), pages: (m.attachments || []).filter((a) => a.kind === 'text').map((a) => a.name) });
+    else if (m.role === 'assistant') {
+      const text = plainReply(m);
+      const tools = (m.toolCalls || []).map((t) => t.name).filter((n) => n && n !== 'start_chess');
+      if (!text && !tools.length && !m.streaming && !m.error) continue;
+      messages.push({ id: m.id, role: 'assistant', text, tools, streaming: !!m.streaming, error: m.error ? String(m.error.message || m.error) : '' });
+    } else if (m.kind === 'chess') messages.push({ id: m.id, role: 'note', text: T('A chess game is in this chat. Play it in Comedy Harness.') });
+  }
+  const asks = [...bcAsks].filter(([, a]) => a.chatId === s.id).map(([id, a]) => ({ id, tool: a.tool, summary: a.summary, inApp: a.inApp }));
+  return { chatId: s.id, title: shownTitle(s.title), running: isRunning(s.id), model: s.model?.name || '', messages: messages.slice(-40), asks };
+}
+async function bcPostView(id) {
+  const s = state.loaded.get(id) || await ensureLoaded(id);
+  if (!s) { bcFollow.delete(id); return; }
+  const sig = JSON.stringify(bcView(s));
+  const was = bcSent.get(id);
+  if (was?.sig === sig && Date.now() - was.at < 10000) return; // (again now and then: the server may have restarted)
+  bcSent.set(id, { sig, at: Date.now() });
+  api('/api/browserchat/view', { method: 'POST', body: sig }).catch(() => bcSent.delete(id));
+}
+function bcPostList() {
+  const chats = state.sessions.filter((x) => !x.archived && !x.subagent).sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, 30)
+    .map((x) => ({ id: x.id, title: shownTitle(x.title), updated: x.updated }));
+  api('/api/browserchat/list', { method: 'POST', body: JSON.stringify({ chats }) }).catch(() => {});
+}
+// Every 0.7 s while the panel follows a chat (or one it started still runs): the chats that changed go to it.
+function bcTick() {
+  clearTimeout(bcTimer);
+  const now = Date.now();
+  for (const [id, until] of bcFollow) if (until < now && !isRunning(id)) { bcFollow.delete(id); bcSent.delete(id); }
+  if (!bcFollow.size) return;
+  for (const id of bcFollow.keys()) bcPostView(id);
+  bcTimer = setTimeout(bcTick, 700);
 }
 // The cards with their own answers (questions, suggested chats) stay in the app; a tool's OK goes to the phone with
 // what it would do.
@@ -8730,6 +8964,7 @@ const SLASH = [
   ['/folder', 'Change the working folder'], ['/models', 'Manage local Ollama models'],
   ['/cli', 'Open the terminal CLI in a new window (same chats)'],
   ['/roll', 'Roll dice: /roll d20, /roll 2d6+3 (no type = asks which die)'], ['/flip', 'Flip a coin: /flip, /flip 5'],
+  ['/chess', 'Play chess against this chat’s model: /chess, /chess black 5, /chess 3+2, /chess no timer'], ['/chessboard', 'Play chess against this chat’s model: /chess, /chess black 5, /chess 3+2, /chess no timer'],
   ['/ratio', 'Picture and video shape for this chat: /ratio 16:9, /ratio 9:16, /ratio default'], ['/calc', 'Exact calculator: /calc 15% of 240'], ['/palette', 'Color palette of the attached images'], ['/ocr', 'Read the text in the attached images'],
   ['/ppt', 'Build a PowerPoint: /ppt topic'], ['/doc', 'Build a Word document: /doc topic'], ['/sheet', 'Build an Excel spreadsheet: /sheet what it tracks'],
   ['/note', 'Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word'], ['/vault', 'Choose your Obsidian vault (Settings → Obsidian)'],
@@ -8769,6 +9004,7 @@ async function runSlash(text) {
   const s = state.current;
   switch (cmd) {
     case '/new': case '/clear': newChat(); return true;
+    case '/chess': case '/chessboard': chessSlash(s, arg); return true;
     case '/cli': openCli(); return true;
     case '/env': case '/environments': openEnvironments(s); return true;
     case '/doctor': openDoctor(s); return true;
@@ -9825,7 +10061,8 @@ function exportMarkdown(s) {
         const r = s.messages.find((x) => x.role === 'tool' && x.toolCallId === t.id);
         lines.push(`<details><summary>Tool: ${t.name} ${argPreview(t)}</summary>`, '', '```', (r?.content || '(no result)').slice(0, 3000), '```', '</details>', '');
       }
-    } else if (m.role === 'event') lines.push(`> ${m.content}`, '');
+    } else if (m.role === 'event' && m.kind === 'chess' && m.chess) lines.push('```pgn', CG.pgn(m.chess, chessName(s, m.chess)), '```', '');
+    else if (m.role === 'event') lines.push(`> ${m.content}`, '');
   }
   download(new Blob([lines.join('\n')], { type: 'text/markdown' }), `${s.title.replace(/[^\w\- ]+/g, '').trim() || 'chat'}.md`);
 }
@@ -13067,36 +13304,74 @@ function bindEvents() {
   // data folder and registers the helper with the browsers (the user's registry keys; no admin).
   document.addEventListener('click', async (e) => {
     if (!e.target.closest?.('#s-ubrowser')) return;
+    // The few clicks: "Set up in Chrome" sets the bridge up, copies the extension's folder and opens that browser on its
+    // extensions page (lib/userbrowser.js findBrowsers, openExtensionsPage); the dialog turns green by itself when the
+    // extension connects (the status every 2 seconds, only while this dialog is open).
+    let browsers = null; let gen = 0;
     const show = async () => {
-      const st = await api('/api/userbrowser/status').catch(() => ({}));
+      const mine = ++gen;
+      const [st, br] = await Promise.all([api('/api/userbrowser/status').catch(() => ({})), browsers || api('/api/userbrowser/browsers').catch(() => ({}))]);
+      browsers = br;
+      const found = br?.browsers || [];
       const needsRepair = !!st.manifest && !st.setup;
       const line = st.connected ? T('Connected: {0}', st.browsers.map((b) => `${b.browser}${b.version ? ` ${b.version}` : ''}`).join(', ')) : st.setup ? T('Set up, but no browser is connected yet.') : needsRepair ? T('The setup is out of date. Set up again to repair it.') : T('Not set up.');
-      openModal(`<h2>${esc(T('Your browser'))}</h2>
+      const dir = `<div style="display:flex;align-items:center;gap:8px;margin:2px 0"><code class="notranslate" style="word-break:break-all;flex:1">${esc(st.extensionDir || '')}</code><button class="btn small" data-x="copy">${esc(T('Copy'))}</button></div>`;
+      const steps = st.connected || !st.node ? '' : `<p style="margin:12px 0 4px"><b>${esc(T('Set it up in a few clicks'))}</b></p>
+        <ol style="font-size:13px;line-height:1.7;margin:0 0 0 18px;padding:0">
+          <li>${found.length ? found.map((b) => `<button class="btn small${found.length === 1 ? ' primary' : ''}" data-open="${esc(b.name)}">${esc(T('Set up in {0}', b.name))}</button>`).join(' ') : `<button class="btn small primary" data-x="setup">${esc(st.setup ? T('Set up again') : T('Set up'))}</button>`}
+            <div class="help">${esc(found.length ? T('It sets the bridge up, copies the folder below and opens that browser’s extensions page.') : T('Open the browser’s extensions page (chrome://extensions, edge://extensions) and turn on Developer mode.'))}</div></li>
+          ${found.length ? `<li>${esc(T('In that page, turn on Developer mode.'))}</li>` : ''}
+          <li>${esc(T('Click “Load unpacked”, paste the folder (it is copied already) and choose it:'))} ${dir}</li></ol>
+        <p class="muted" style="font-size:12px;margin:8px 0 0">${esc(T('This turns green by itself when the extension connects. If it does not within a minute, restart the browser.'))}</p>`;
+      openModal(`<h2 data-ub="1">${esc(T('Your browser'))}</h2>
         <p class="sub">${esc(T('With the Comedy Harness Bridge extension the AI can use your own Chrome, Edge, Brave or Vivaldi, where you are signed in: read a tab, click, type, take a screenshot. You are asked before every action, and it never types passwords. You can pause it any time from the extension’s button.'))}</p>
         <p style="margin:8px 0"><span class="dot ${st.connected ? 'ok' : ''}"></span> ${esc(line)}</p>
-        ${st.setup ? `<ol style="font-size:13px;line-height:1.7;margin:6px 0 0 18px;padding:0">
-          <li>${esc(T('Open the browser’s extensions page (chrome://extensions, edge://extensions) and turn on Developer mode.'))}</li>
-          <li>${esc(T('Click “Load unpacked” and choose this folder:'))} <code class="notranslate" style="word-break:break-all">${esc(st.extensionDir)}</code></li>
-          <li>${esc(T('Restart the browser.'))}</li></ol>` : ''}
+        ${st.connected ? `<p class="help">${esc(T('Chat from your browser: click the Comedy Harness Bridge button in the toolbar, then Open chat.'))}</p>` : ''}
+        ${steps}
         ${st.node ? '' : `<p class="muted" style="font-size:12px">${esc(T('The bridge needs Node.js on this PC (nodejs.org) to run its small helper.'))}</p>`}
-        <div class="modal-actions"><button class="btn" data-x="close">Close</button>${st.setup ? `<button class="btn" data-x="remove">${esc(T('Remove'))}</button><button class="btn" data-x="folder">${esc(T('Show folder'))}</button>` : ''}${st.node ? `<button class="btn primary" data-x="setup">${esc(st.setup ? T('Set up again') : T('Set up'))}</button>` : ''}</div>`, (el) => {
+        <div class="modal-actions"><button class="btn" data-x="close">Close</button>${st.setup ? `<button class="btn" data-x="remove">${esc(T('Remove'))}</button><button class="btn" data-x="folder">${esc(T('Show folder'))}</button>` : ''}${st.node && st.setup ? `<button class="btn" data-x="setup">${esc(T('Set up again'))}</button>` : ''}</div>`, (el) => {
         el.querySelector('[data-x=close]').onclick = closeModal;
-        const on = (k, fn) => { const b = el.querySelector(`[data-x=${k}]`); if (b) b.onclick = fn; };
+        const on = (k, fn) => { el.querySelectorAll(`[data-x=${k}]`).forEach((b) => { b.onclick = fn; }); };
+        const copyDir = () => navigator.clipboard.writeText(st.extensionDir || '').then(() => true, () => false);
+        const setUp = async (again) => {
+          if (st.setup && !again) return true;
+          if (!st.setup && !(await confirmDialog(T('Set up the browser bridge?'), T('This copies the extension and a small helper into Comedy Harness’s data folder and registers the helper with the browsers on this PC that can use it (Chrome, Edge, Brave, Chromium, Vivaldi), in your own user settings; no admin.'), T('Set up')))) { show(); return false; }
+          const r = await api('/api/userbrowser/setup', { method: 'POST', body: '{}' }).catch((err) => ({ error: err.message }));
+          if (r.error) { toast(r.error, true); show(); return false; }
+          state.settings.userBrowser = true;
+          return true;
+        };
+        on('copy', async () => { if (await copyDir()) toast(T('Copied the folder.')); });
         on('folder', () => api('/api/fs/reveal', { method: 'POST', body: JSON.stringify({ path: st.extensionDir }) }).catch(() => {}));
         on('setup', async () => {
-          if (!st.setup && !(await confirmDialog(T('Set up the browser bridge?'), T('This copies the extension and a small helper into Comedy Harness’s data folder and registers the helper with the browsers on this PC that can use it (Chrome, Edge, Brave, Chromium, Vivaldi), in your own user settings; no admin.'), T('Set up')))) { show(); return; }
-          const r = await api('/api/userbrowser/setup', { method: 'POST', body: '{}' }).catch((err) => ({ error: err.message }));
-          if (r.error) { toast(r.error, true); return; }
-          state.settings.userBrowser = true;
+          if (!(await setUp(true))) return;
           toast(T('Set up. Now load the extension in your browser.'));
           show();
         });
+        el.querySelectorAll('[data-open]').forEach((b) => { b.onclick = async () => {
+          const copied = copyDir(); // (while the click still counts as one)
+          if (!(await setUp(false))) return;
+          const r = await api('/api/userbrowser/open', { method: 'POST', body: JSON.stringify({ browser: b.dataset.open }) }).catch((err) => ({ error: err.message }));
+          if (r.error) toast(r.error, true);
+          else toast(T((await copied) ? 'Opened {0}. The folder is copied: turn on Developer mode there, then Load unpacked.' : 'Opened {0}. Turn on Developer mode there, then Load unpacked.', b.dataset.open));
+          show();
+        }; });
         on('remove', async () => {
           if (!(await confirmDialog(T('Remove the browser bridge?'), T('The AI can no longer use your browser. Remove the extension in the browser too.'), T('Remove')))) { show(); return; }
           await api('/api/userbrowser/remove', { method: 'POST', body: '{}' }).catch(() => {});
           state.settings.userBrowser = false;
           show();
         });
+        if (!st.connected && st.setup) {
+          const watch = async () => {
+            await new Promise((r) => setTimeout(r, 2000));
+            if (mine !== gen || !el.isConnected || $('#modal h2')?.dataset.ub !== '1') return;
+            const now = await api('/api/userbrowser/status').catch(() => null);
+            if (mine !== gen) return;
+            if (now?.connected) { toast(T('The browser is connected.')); show(); } else watch();
+          };
+          watch();
+        }
       });
     };
     show();

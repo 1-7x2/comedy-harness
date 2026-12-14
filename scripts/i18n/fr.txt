@@ -3414,3 +3414,69 @@
 3484	Pour recevoir une notification sur le téléphone quand l’IA a besoin de votre accord, ouvrez-y {0} et suivez les deux étapes (Android, avec l’appli gratuite ntfy). Sans elle, les demandes ne s’affichent que tant que cette page est ouverte.
 3485	Il ne sert qu’une fois et expire dans {0}.
 3486	Le code a expiré.
+3487	Une partie est déjà en cours dans ce chat. Terminez-la ou appuyez d’abord sur « Terminer la partie ».
+3488	Une partie d’échecs est dans ce chat. Jouez-la dans Comedy Harness.
+3489	Configurer en quelques clics
+3490	Configurer dans {0}
+3491	Configure le pont, copie le dossier ci-dessous et ouvre la page des extensions de ce navigateur.
+3492	Sur cette page, activez le mode développeur.
+3493	Cliquez sur « Charger l’extension non empaquetée », collez le dossier (il est déjà copié) et choisissez-le :
+3494	Ceci devient vert tout seul quand l’extension se connecte. Sinon, au bout d’une minute, redémarrez le navigateur.
+3495	Discuter depuis votre navigateur : cliquez sur le bouton Comedy Harness Bridge dans la barre d’outils, puis sur « Ouvrir le chat ».
+3496	Dossier copié.
+3497	Le navigateur est connecté.
+3498	Sans pendule
+3499	{0} min
+3500	Jouer aux échecs
+3501	Bonjour, je suis {0}. Choisissez une cadence et votre couleur, puis appuyez sur « Lancer la partie ».
+3502	Votre couleur
+3503	Au hasard
+3504	Bien joué !
+3505	Comedy Harness a joué ce coup car le modèle n’en a pas donné de légal.
+3506	Je vais doucement, comme vous l’avez demandé.
+3507	Terminer la partie
+3508	Reprendre le coup
+3509	Indice
+3510	Revanche
+3511	Nouvelle partie
+3512	Aucun coup pour l’instant.
+3513	Copier la partie (PGN)
+3514	Télécharger la partie (PGN)
+3515	Retourner l’échiquier
+3516	Impossible d’obtenir un coup du modèle : {0}
+3517	Attendez la fin de la réponse, puis appuyez sur « Lancer la partie ».
+3518	Terminer la partie ?
+3519	La partie s’arrête ici et compte comme une victoire pour {0}.
+3520	Partie copiée (PGN).
+3521	Dame
+3522	Tour
+3523	Fou
+3524	Cavalier
+3525	Bullet
+3526	Blitz
+3527	Rapide
+3528	À vous de jouer. Bonne chance !
+3529	Faisons une partie détendue.
+3530	Je joue pour gagner.
+3531	Vous avez gagné par échec et mat
+3532	Vous avez gagné par abandon
+3533	Vous avez gagné au temps
+3534	{0} a gagné par échec et mat
+3535	{0} a gagné par abandon
+3536	{0} a gagné au temps
+3537	Nulle par pat
+3538	Nulle par triple répétition
+3539	Nulle par la règle des 50 coups
+3540	Nulle : il ne reste pas assez de pièces pour mater
+3541	Nulle : le temps est écoulé, mais il ne reste rien qui puisse mater
+3542	Nulle
+3543	La partie n’est pas en cours.
+3544	Le temps est écoulé.
+3545	Ce coup n’est pas légal.
+3546	Ce n’est pas au tour de ce camp.
+3547	Autorisé dans votre navigateur.
+3548	Refusé dans votre navigateur.
+3549	{0} est ouvert. Le dossier est copié : activez-y le mode développeur, puis « Charger l’extension non empaquetée ».
+3550	{0} est ouvert. Activez-y le mode développeur, puis « Charger l’extension non empaquetée ».
+3551	Jouer aux échecs contre le modèle de ce chat : /chess, /chess black 5, /chess 3+2, /chess no timer
+3552	Lancer la partie

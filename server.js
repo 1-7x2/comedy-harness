@@ -78,7 +78,9 @@ import { appVersion, localVersion, checkSourceRelease, checkReleaseUpdate, downl
 import { createNetWatch } from './lib/netcheck.js';
 import { sourceRoot } from './lib/selfupdate.js';
 import { agentSpec as ideAgentBase, detectIdes, registerIde, unregisterIde, connectAll as ideConnectAll, extensionInstallCommand, installObsidianPlugin } from './lib/ideconnect.js';
-import { createUserBrowser, setupBridge, removeBridge, bridgeInfo, writeBridgePort } from './lib/userbrowser.js';
+import { createUserBrowser, setupBridge, removeBridge, bridgeInfo, writeBridgePort, findBrowsers, openExtensionsPage } from './lib/userbrowser.js';
+import { createBrowserChat } from './lib/browserchat.js';
+import { createBrowserChatRoutes } from './lib/routes/browserchat.js';
 import { revealLocal, revealExisting } from './lib/reveal.js';
 import { runSpecs, reportText as e2eReport, listSpecs, findBrowser as e2eBrowser } from './lib/e2e.js';
 import { isRemote, parseRemote, remoteInside, remoteTools, REMOTE_TOOLS, sshRun, createAskpass, toRemoteUrl, defaultSshPool } from './lib/remote.js';
@@ -921,6 +923,8 @@ const terminals = createTerms(DATA, { persistentHost: settings.persistentTermina
 // ---- code mode (lib/coderun.js): one locked-down Node per chat, and the tools its code may call.
 const codeRunner = createCodeRunner({ nodeBin: () => systemNode(), hostDir: path.join(DATA, 'coderun') });
 const userBrowser = createUserBrowser();
+const browserChat = createBrowserChat(); // chat from the extension's side panel (lib/browserchat.js)
+let handleBrowserChatRoutes = null; // lib/routes/browserchat.js
 // The app's own tools code may call (lib/codemode.js BUILTIN_SIGS), plus every REA (rea_*) and MCP (mcp_*) tool.
 const CODE_TOOLS = new Set(BUILTIN_CODE_TOOLS);
 const codeToolOk = (n) => (CODE_TOOLS.has(n) && !!tools[n]) || n.startsWith('rea_') || (n.startsWith('mcp_') && n !== 'mcp_resources');
@@ -5314,6 +5318,8 @@ async function handleApi(req, res, url) {
   if (await handleRuntimeRoutes(req, res, url) !== false) return; // the server runtime: turns, replies, tool runs (lib/routes/runtime.js)
   handlePhoneRoutes ||= createPhoneRoutes({ phone: phoneBridge, getSettings: () => settings, saveSettings, sync: syncPhone, send, readBody });
   if (await handlePhoneRoutes(req, res, url) !== false) return; // Approve from your phone (lib/routes/phone.js)
+  handleBrowserChatRoutes ||= createBrowserChatRoutes({ chat: browserChat, send, readBody, port: () => PORT });
+  if (await handleBrowserChatRoutes(req, res, url) !== false) return; // chat from the browser extension's side panel
   handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, PROVIDER_MAP, catalogStore, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
   if (await handleModelRoutes(req, res, url) !== false) return; // the model proxies, catalog, sign-in and local engines (lib/routes/models.js)
   handleTurnRoutes ||= createTurnRoutes({ send, readBody, ID_RE, resolveIn, detectApp, shipState, workCheck, snapshotTurn, runtimeRunner, recallFromIndex, webSearch });
@@ -6802,6 +6808,9 @@ async function handleApi(req, res, url) {
   if (p === '/api/userbrowser/setup' && m === 'POST') {
     try { const r = setupBridge({ data: DATA, root: ROOT, node: systemNode() }); writeBridgePort(DATA, PORT); settings.userBrowser = true; await saveSettings(); return send(res, 200, r); } catch (e) { return send(res, 400, { error: e.message }); }
   }
+  // The setup's "Set up in Chrome": the browsers found on this PC, and one of them opened on its extensions page.
+  if (p === '/api/userbrowser/browsers' && m === 'GET') return send(res, 200, { browsers: findBrowsers().map(({ name, page }) => ({ name, page })) });
+  if (p === '/api/userbrowser/open' && m === 'POST') { try { return send(res, 200, openExtensionsPage(String((await readBody(req)).browser || ''))); } catch (e) { return send(res, 400, { error: e.message }); } }
   if (p === '/api/userbrowser/remove' && m === 'POST') {
     try { removeBridge({ data: DATA }); settings.userBrowser = false; await saveSettings(); return send(res, 200, { ok: true }); } catch (e) { return send(res, 400, { error: e.message }); }
   }

@@ -3414,3 +3414,69 @@
 3484	Damit das Handy dich benachrichtigt, wenn die KI dein OK braucht, öffne {0} darauf und folge den zwei Schritten dort (Android, mit der kostenlosen App ntfy). Ohne sie erscheinen Anfragen nur, solange diese Seite offen ist.
 3485	Er gilt einmal und läuft in {0} ab.
 3486	Der Code ist abgelaufen.
+3487	In diesem Chat läuft schon eine Partie. Spiele sie zu Ende oder drücke zuerst „Partie beenden“.
+3488	In diesem Chat läuft eine Schachpartie. Spiele sie in Comedy Harness.
+3489	In ein paar Klicks einrichten
+3490	In {0} einrichten
+3491	Richtet die Bridge ein, kopiert den Ordner unten und öffnet die Erweiterungsseite dieses Browsers.
+3492	Schalte dort den Entwicklermodus ein.
+3493	Klicke auf „Entpackte Erweiterung laden“, füge den Ordner ein (er ist schon kopiert) und wähle ihn:
+3494	Das wird von selbst grün, sobald sich die Erweiterung verbindet. Wenn nicht innerhalb einer Minute, starte den Browser neu.
+3495	Aus dem Browser chatten: Klicke in der Symbolleiste auf Comedy Harness Bridge und dann auf „Chat öffnen“.
+3496	Ordner kopiert.
+3497	Der Browser ist verbunden.
+3498	Ohne Zeit
+3499	{0} Min.
+3500	Schach spielen
+3501	Hallo, ich bin {0}. Wähle eine Bedenkzeit und deine Farbe und drücke dann „Partie starten“.
+3502	Deine Farbe
+3503	Zufällig
+3504	Gutes Spiel!
+3505	Comedy Harness hat diesen Zug gemacht, weil das Modell keinen legalen Zug genannt hat.
+3506	Ich mache es dir leicht, wie gewünscht.
+3507	Partie beenden
+3508	Zurücknehmen
+3509	Tipp
+3510	Revanche
+3511	Neue Partie
+3512	Noch keine Züge.
+3513	Partie kopieren (PGN)
+3514	Partie herunterladen (PGN)
+3515	Brett drehen
+3516	Vom Modell kam kein Zug: {0}
+3517	Warte, bis die Antwort fertig ist, und drücke dann „Partie starten“.
+3518	Partie beenden?
+3519	Die Partie endet hier und zählt als Sieg für {0}.
+3520	Partie kopiert (PGN).
+3521	Dame
+3522	Turm
+3523	Läufer
+3524	Springer
+3525	Bullet
+3526	Blitz
+3527	Schnellschach
+3528	Du bist am Zug. Viel Glück!
+3529	Lass uns locker spielen.
+3530	Ich spiele auf Sieg.
+3531	Du hast durch Schachmatt gewonnen
+3532	Du hast durch Aufgabe gewonnen
+3533	Du hast auf Zeit gewonnen
+3534	{0} hat durch Schachmatt gewonnen
+3535	{0} hat durch Aufgabe gewonnen
+3536	{0} hat auf Zeit gewonnen
+3537	Remis durch Patt
+3538	Remis durch dreifache Stellungswiederholung
+3539	Remis durch die 50-Züge-Regel
+3540	Remis: Es sind nicht genug Figuren für ein Matt übrig
+3541	Remis: Die Zeit ist abgelaufen, aber es ist nichts mehr übrig, was mattsetzen könnte
+3542	Remis
+3543	Die Partie läuft nicht.
+3544	Die Zeit ist abgelaufen.
+3545	Dieser Zug ist nicht erlaubt.
+3546	Diese Seite ist nicht am Zug.
+3547	In deinem Browser erlaubt.
+3548	In deinem Browser abgelehnt.
+3549	{0} geöffnet. Der Ordner ist kopiert: Schalte dort den Entwicklermodus ein und klicke dann auf „Entpackte Erweiterung laden“.
+3550	{0} geöffnet. Schalte dort den Entwicklermodus ein und klicke dann auf „Entpackte Erweiterung laden“.
+3551	Schach gegen das Modell dieses Chats: /chess, /chess black 5, /chess 3+2, /chess no timer
+3552	Partie starten

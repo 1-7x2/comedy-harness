@@ -3413,3 +3413,69 @@
 3484	Para receber uma notificação no celular quando a IA precisar do seu OK, abra {0} nele e siga os dois passos (Android, com o app gratuito ntfy). Sem ele, os pedidos só aparecem enquanto essa página está aberta.
 3485	Funciona uma vez e expira em {0}.
 3486	O código expirou.
+3487	Já há uma partida em andamento neste chat. Termine-a ou clique primeiro em “Encerrar partida”.
+3488	Há uma partida de xadrez neste chat. Jogue-a no Comedy Harness.
+3489	Configure em poucos cliques
+3490	Configurar no {0}
+3491	Configura a ponte, copia a pasta abaixo e abre a página de extensões desse navegador.
+3492	Nessa página, ative o Modo do desenvolvedor.
+3493	Clique em “Carregar sem compactação”, cole a pasta (ela já está copiada) e escolha-a:
+3494	Isto fica verde sozinho quando a extensão se conecta. Se não ficar em um minuto, reinicie o navegador.
+3495	Converse pelo navegador: clique no botão Comedy Harness Bridge na barra de ferramentas e depois em “Abrir chat”.
+3496	Pasta copiada.
+3497	O navegador está conectado.
+3498	Sem relógio
+3499	{0} min
+3500	Jogar xadrez
+3501	Olá, eu sou {0}. Escolha um tempo e sua cor e clique em “Começar partida”.
+3502	Sua cor
+3503	Aleatória
+3504	Boa partida!
+3505	O Comedy Harness fez este lance porque o modelo não deu um lance legal.
+3506	Pegando leve com você, como pediu.
+3507	Encerrar partida
+3508	Voltar lance
+3509	Dica
+3510	Revanche
+3511	Nova partida
+3512	Nenhum lance ainda.
+3513	Copiar a partida (PGN)
+3514	Baixar a partida (PGN)
+3515	Virar o tabuleiro
+3516	Não foi possível obter um lance do modelo: {0}
+3517	Espere a resposta terminar e clique em “Começar partida”.
+3518	Encerrar a partida?
+3519	A partida termina aqui e conta como vitória de {0}.
+3520	Partida copiada (PGN).
+3521	Dama
+3522	Torre
+3523	Bispo
+3524	Cavalo
+3525	Bullet
+3526	Blitz
+3527	Rápida
+3528	Sua vez. Boa sorte!
+3529	Vamos jogar uma partida tranquila.
+3530	Estou jogando para vencer.
+3531	Você venceu por xeque-mate
+3532	Você venceu por abandono
+3533	Você venceu no tempo
+3534	{0} venceu por xeque-mate
+3535	{0} venceu por abandono
+3536	{0} venceu no tempo
+3537	Empate por afogamento
+3538	Empate por repetição tripla
+3539	Empate pela regra dos 50 lances
+3540	Empate: não há peças suficientes para dar mate
+3541	Empate: o tempo acabou, mas não resta nada que possa dar mate
+3542	Empate
+3543	A partida não está em andamento.
+3544	O tempo acabou.
+3545	Esse lance não é legal.
+3546	Não é a vez desse lado.
+3547	Permitido no seu navegador.
+3548	Negado no seu navegador.
+3549	{0} aberto. A pasta está copiada: ative lá o Modo do desenvolvedor e depois “Carregar sem compactação”.
+3550	{0} aberto. Ative lá o Modo do desenvolvedor e depois “Carregar sem compactação”.
+3551	Jogue xadrez contra o modelo deste chat: /chess, /chess black 5, /chess 3+2, /chess no timer
+3552	Começar partida

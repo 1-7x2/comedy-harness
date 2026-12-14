@@ -24,5 +24,77 @@
         "content": "$1"
       }
     }
+  },
+  "openChat": {
+    "message": "チャットを開く"
+  },
+  "newChat": {
+    "message": "新しいチャット"
+  },
+  "thisChat": {
+    "message": "このチャット"
+  },
+  "emptyChat": {
+    "message": "何でも聞いてください。Comedy Harness のモデルがここで答えます。「このページを含める」にチェックすると、今見ているページを送れます。"
+  },
+  "appClosed": {
+    "message": "Comedy Harness は動いていますが、ウィンドウが閉じています。チャットするには開いてください（チャットはそこで動きます）。"
+  },
+  "openApp": {
+    "message": "Comedy Harness を開く"
+  },
+  "appNotRunning": {
+    "message": "Comedy Harness が動いていません。起動してから、もう一度ここに書いてください。"
+  },
+  "includePage": {
+    "message": "このページを含める"
+  },
+  "placeholder": {
+    "message": "Comedy Harness へのメッセージ"
+  },
+  "send": {
+    "message": "送信"
+  },
+  "thinking": {
+    "message": "考え中"
+  },
+  "waiting": {
+    "message": "Comedy Harness を待っています"
+  },
+  "used": {
+    "message": "使用: $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "pageChip": {
+    "message": "ページ: $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "askUse": {
+    "message": "Comedy Harness が $WHAT$ を使おうとしています",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "allow": {
+    "message": "許可"
+  },
+  "deny": {
+    "message": "拒否"
+  },
+  "answerInApp": {
+    "message": "これには Comedy Harness で答えてください。"
+  },
+  "cantRead": {
+    "message": "このページは読めません（読めるのはウェブページとファイルだけです）。ページなしで送るには「このページを含める」のチェックを外してください。"
   }
 }

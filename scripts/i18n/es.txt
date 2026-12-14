@@ -3413,3 +3413,69 @@
 3484	Para recibir una notificación en el teléfono cuando la IA necesite tu visto bueno, abre {0} en él y sigue los dos pasos (Android, con la app gratuita ntfy). Sin ella, las peticiones solo se ven mientras esa página está abierta.
 3485	Sirve una vez y caduca en {0}.
 3486	El código ha caducado.
+3487	Ya hay una partida en marcha en este chat. Termínala o pulsa primero «Terminar partida».
+3488	Hay una partida de ajedrez en este chat. Juégala en Comedy Harness.
+3489	Configúralo en pocos clics
+3490	Configurar en {0}
+3491	Configura el puente, copia la carpeta de abajo y abre la página de extensiones de ese navegador.
+3492	En esa página, activa el modo de desarrollador.
+3493	Pulsa «Cargar descomprimida», pega la carpeta (ya está copiada) y elígela:
+3494	Esto se pone verde solo cuando la extensión se conecta. Si no lo hace en un minuto, reinicia el navegador.
+3495	Chatea desde tu navegador: pulsa el botón Comedy Harness Bridge en la barra de herramientas y luego «Abrir chat».
+3496	Carpeta copiada.
+3497	El navegador está conectado.
+3498	Sin reloj
+3499	{0} min
+3500	Jugar al ajedrez
+3501	Hola, soy {0}. Elige un tiempo y tu color, y pulsa «Empezar partida».
+3502	Tu color
+3503	Al azar
+3504	¡Buena partida!
+3505	Comedy Harness hizo esta jugada porque el modelo no dio una legal.
+3506	Voy con calma, como pediste.
+3507	Terminar partida
+3508	Deshacer jugada
+3509	Pista
+3510	Revancha
+3511	Nueva partida
+3512	Aún no hay jugadas.
+3513	Copiar la partida (PGN)
+3514	Descargar la partida (PGN)
+3515	Girar el tablero
+3516	No se pudo obtener una jugada del modelo: {0}
+3517	Espera a que termine la respuesta y pulsa «Empezar partida».
+3518	¿Terminar la partida?
+3519	La partida termina aquí y cuenta como victoria para {0}.
+3520	Partida copiada (PGN).
+3521	Dama
+3522	Torre
+3523	Alfil
+3524	Caballo
+3525	Bala
+3526	Blitz
+3527	Rápida
+3528	Te toca. ¡Suerte!
+3529	Juguemos una partida tranquila.
+3530	Juego para ganar.
+3531	Ganaste por jaque mate
+3532	Ganaste por abandono
+3533	Ganaste por tiempo
+3534	{0} ganó por jaque mate
+3535	{0} ganó por abandono
+3536	{0} ganó por tiempo
+3537	Tablas por ahogado
+3538	Tablas por triple repetición
+3539	Tablas por la regla de los 50 movimientos
+3540	Tablas: no quedan piezas suficientes para dar mate
+3541	Tablas: se acabó el tiempo, pero no queda nada que pueda dar mate
+3542	Tablas
+3543	La partida no está en marcha.
+3544	Se acabó el tiempo.
+3545	Esa jugada no es legal.
+3546	No es el turno de ese bando.
+3547	Permitido en tu navegador.
+3548	Denegado en tu navegador.
+3549	{0} abierto. La carpeta está copiada: activa allí el modo de desarrollador y luego «Cargar descomprimida».
+3550	{0} abierto. Activa allí el modo de desarrollador y luego «Cargar descomprimida».
+3551	Juega al ajedrez contra el modelo de este chat: /chess, /chess black 5, /chess 3+2, /chess no timer
+3552	Empezar partida
