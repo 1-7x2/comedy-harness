@@ -10,7 +10,7 @@
 //   applyDesktop()                 apply Settings → Desktop now (tray, shortcut, start at login, links)
 //   checkUpdates()                 the update feed's answer
 //   browserView(bounds | null, chatId)   that chat's active browser tab shown live in the Browser pane at bounds,
-//                                  or hidden again (chatId defaults to 'default')
+//                                  or hidden again (chatId defaults to 'default'); answers where in bounds it is drawn
 //   onBrowserState(fn)             fn(state) on any change of a chat's tabs: { chatId, active, tabs: TabInfo[] }
 //   onBrowserKey(fn)               fn({ key, chatId }) for Ctrl+L / Ctrl+T / Ctrl+W pressed inside a browser tab
 //                                  ('focus-address' | 'new-tab' | 'close-tab'), for the page to handle

@@ -5,7 +5,8 @@
 // Where the page comes from (scratchpad contract: GET /api/browser/state, POST /api/browser/cmd, GET /api/browser/frame,
 // POST /api/browser/input):
 //   desktop app   electron/browser.js puts the real page (a WebContentsView) over the pane's surface: the live page
-//                 you click, scroll and type in yourself.
+//                 you click, scroll and type in yourself. A tab the AI works in keeps the AI's own page size
+//                 (1280 × 820) and is drawn smaller to fit, so the AI sees the same page with the pane open or not.
 //   browser app   with an engine on the server, pictures of the page (about one a second, faster while it loads or
 //                 the AI drives), and your clicks, wheel and keys are sent to it.
 //   neither       app.js keeps the old one-page view (a picture and the page's text).
@@ -17,7 +18,10 @@
 // and in the desktop app the page's viewport size (desktop, tablet, mobile) on the right.
 //
 // ctx: { api, esc, ic, T, toast, popMenu, confirmDialog, openModal, closeModal, chat(), shown(), openPane(), stop(chatId),
+//        searchEngine(), setSearchEngine(id) (what words in the address field search with),
 //        putInMessage(text), attachText(name, text), attachImage(name, dataUrl), grants(chat), dropGrants(chat, keys) }
+
+import { BROWSER_SEARCH, searchAddress, searchEngine } from './searchengines.js';
 
 let C = null;
 const desk = () => window.comedyDesktop;
@@ -38,11 +42,12 @@ const LOCAL = /^(localhost|127(?:\.\d{1,3}){3}|\[::1\]|::1|0\.0\.0\.0)$|\.localh
 
 // What the address field means: an address, or words to search for (the rules a browser's address bar uses).
 //   "github.com/x" → https://github.com/x   "localhost:5173" or "127.0.0.1:8080/a" → http://…   "3000" → http://localhost:3000
-//   "about:blank", "https://…", "file:///…" stay as they are; anything with a space, or no dot, is a Google search.
-export function toAddress(text) {
+//   "about:blank", "https://…", "file:///…" stay as they are; anything with a space, or no dot, is a search with the
+//   engine you use (public/searchengines.js; DuckDuckGo when none was picked).
+export function toAddress(text, engine = C?.searchEngine?.()) {
   const s = String(text || '').trim();
   if (!s) return '';
-  const search = () => `https://www.google.com/search?q=${encodeURIComponent(s)}`;
+  const search = () => searchAddress(s, engine);
   if (/\s/.test(s)) return search();
   if (/^\d{2,5}$/.test(s)) return `http://localhost:${s}`;
   if (/^(localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[[0-9a-f:]+\])(:\d{1,5})?([/?#]|$)/i.test(s)) return `http://${s}`;
@@ -377,6 +382,7 @@ function moreMenu(anchor) {
     page && { key: 'shot', label: 'Add a screenshot to your message', icon: ic('camera') },
     page && desk() && { key: 'devtools', label: 'Developer tools', icon: ic('code') },
     page && { sep: true },
+    { key: 'engine', label: 'Search engine…', desc: searchEngine(C.searchEngine?.()).name, icon: ic('search') },
     { key: 'clear', label: 'Clear sign-ins and site data…', icon: ic('trash') },
     st?.tabs?.length && { key: 'closeAll', label: 'Close all tabs', icon: ic('x') },
   ].filter(Boolean);
@@ -384,6 +390,7 @@ function moreMenu(anchor) {
     if (it.key === 'external') window.open(tab.url, '_blank', 'noopener');
     else if (it.key === 'copy') { try { await navigator.clipboard.writeText(tab.url); C.toast(C.T('Address copied')); } catch { C.toast(C.T('Couldn’t copy here'), true); } }
     else if (it.key === 'read') readPage(tab);
+    else if (it.key === 'engine') setTimeout(() => engineMenu(anchor), 0); // (once this menu is gone)
     else if (it.key === 'shot') {
       const r = await cmd('screenshot', { tab: tab.id });
       if (r?.screenshot) { C.attachImage(`${String(tab.title || hostOf(tab.url) || 'page').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'page'}.jpg`, r.screenshot); C.toast(C.T('Screenshot added to your message')); }
@@ -393,6 +400,14 @@ function moreMenu(anchor) {
         const r = await cmd('clearData'); if (r?.ok !== false) C.toast(C.T('Sign-ins and site data cleared'));
       }
     } else if (it.key === 'closeAll') { for (const t of [...(st?.tabs || [])]) await cmd('close', { tab: t.id }, true); }
+  });
+}
+
+// What words typed in the address field search with.
+function engineMenu(anchor) {
+  const now = searchEngine(C.searchEngine?.()).id;
+  C.popMenu(anchor, BROWSER_SEARCH.map((e) => ({ key: e.id, label: e.name, nt: true, desc: e.id === 'duckduckgo' ? C.T('Without AI answers above the results') : '', icon: C.ic('search'), sel: e.id === now })), (it) => {
+    C.setSearchEngine(it.key); C.toast(C.T('The Browser tab searches with {0} now', searchEngine(it.key).name));
   });
 }
 
@@ -639,7 +654,14 @@ function place(b, chatId = '', tabId = '') {
   if (key === placed) return;
   placed = key;
   document.body.classList.toggle('br-live', !!b);
-  try { desk()?.browserView?.(b, chatId); } catch { /* the window is closing */ }
+  // (where in the pane the page is drawn comes back: the picture that stands in for it goes in the same place)
+  try { Promise.resolve(desk()?.browserView?.(b, chatId)).then((at) => { if (at?.width && key === placed) frameAt({ ...at, x: b.x + at.x, y: b.y + at.y }); }, () => {}); } catch { /* the window is closing */ }
+}
+function frameAt(at) { // at: where the page is in the window
+  const surf = $('#br-surface'); const img = surf?.querySelector('.br-frame'); if (!img) return;
+  const r = surf.getBoundingClientRect();
+  img.style.left = `${at.x - r.left - surf.clientLeft}px`; img.style.top = `${at.y - r.top - surf.clientTop}px`;
+  for (const k of ['width', 'height']) img.style[k] = `${at[k]}px`;
 }
 function loadFrame(chatId, tabId) {
   if (frame.loading) return;

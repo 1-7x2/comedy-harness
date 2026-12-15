@@ -185,6 +185,7 @@ You write small, focused tests with the project's own test runner. Run them befo
 AI 自己的两个地方，都在你的项目之外（`lib/workfolders.js`、`public/scratchpad.js`）：
 
 - **Comedy Harness 文件夹**（`Documents\Comedy Harness`，或者 `COMEDY_OUTPUT_DIR` 中的文件夹）是聊天没有项目文件夹时，成品文件存放的地方。每种文件有一个子文件夹：`Images`、`Documents`、`Videos`、`Sounds`、`3D`，整个应用则放在 `Projects\<name>`。每个 AI 都被告知这一点。直接写在该文件夹里的散落文件，会按类型移到正确的子文件夹（`.png` 到 `Images`，`.docx` 到 `Documents`……），名为 `images` 或 `media\images` 的文件夹会并入 `Images`，AI 在那里自己起名的文件夹（`cheese-guide\index.html`）会放到 `Projects` 下，这样文件夹里就不会堆满零散的文件。
+- **截图**：AI 拍下的每张屏幕或网页图片都会保存到 `Documents\Comedy Harness\Screenshots`，文件名包含所用工具、时间和网站。即使聊天被删除，它们也会保留，直到你自己删除。
 - **草稿区** 是每个聊天各自的私有文件夹（数据文件夹中的 `scratch\<chat id>`），用来放草稿、测试渲染和临时脚本。AI 写下 `scratchpad/draft.png`，应用和 CLI 会在调用运行之前把它转成真实路径。这个文件夹对该聊天来说是允许的文件夹，所以不需要批准，只有成品文件才会交给你。`GET /api/scratch?sessionId=…` 列出一个聊天的草稿区里有什么，`POST /api/scratch/keep`（`sessionId`、`path`，可选 `workspace`）把一个文件复制到项目文件夹或 Comedy Harness 文件夹（绝不覆盖已有的文件），`POST /api/scratch/clear` 清空它。文件标签页会列出聊天的草稿区，带有 **保留**、**打开文件夹** 和 **清空草稿区**。已删除聊天的草稿区在满一周后，会在启动时被删除。
 
 <a id="the-reasoning-loop-and-its-trace"></a>
@@ -193,6 +194,7 @@ AI 自己的两个地方，都在你的项目之外（`lib/workfolders.js`、`pu
 
 所有模型都按同一个循环工作：思考、行动、查看结果，反复进行，最后作答（`public/react.js`、`public/turnloop.js`）。
 
+- **思考与搜索** 是聊天中的一个整块：连续的思考、网络搜索和读过的页面，每一步都有标题和用到的网站。AI 处理时它是展开的，回答开始时会收起；点击可以再次展开。
 - 回答下方的 **轨迹** 会逐步展示整个过程：AI 想了什么、做了什么、得到了什么，以及每一步花了多长时间。**复制** 得到文本，**保存** 得到 `.jsonl` 文件。它直接从聊天中读取，所以旧聊天也有轨迹。
 - **不能调用工具的模型** 也能在 Agent、Goal 和 Boost 模式下工作：它们每次写出一个决定，由 Comedy Harness 在同样的权限和检查下执行。
 - **步数用完了？** AI 会得到最后一次回复的机会，说明已有的结果和尚未完成的部分，而不是悄悄停下。如果它只是重复没有任何效果的调用，也会这样处理。如果对某个文件的每次修改都失败了，无论模型怎么说，回答都会写明这一点。

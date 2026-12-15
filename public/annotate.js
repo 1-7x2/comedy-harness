@@ -1,4 +1,5 @@
 // Seeing and marking up pictures. Click a picture to see it whole (fit to the window; click it again for full size).
+// The arrow keys, the arrows at the sides and a swipe go to the next and the previous picture of the chat.
 // A picture in a sent message can only be looked at. One in the message box (before sending, or after Edit on a
 // message, which puts its pictures back in the box) can also be marked up: pen, line, arrow, rectangle, ellipse,
 // numbered steps, redact (a solid box over something private), text, colours, line weights, undo / redo, clear,
@@ -83,14 +84,27 @@ function inkOn(hex) {
 }
 
 let open = null;
+let turning = 0; // counts the turns to another picture, so a slow one never replaces a later one
 export const viewerOpen = () => !!open;
-export function closeImageViewer() { open?.close(true); }
+export function closeImageViewer() { turning++; open?.close(true); }
+// Only for pictures in a message the user sent: the AI's own pictures have no message to edit.
+export const SENT_HINT = 'Sent pictures can only be looked at. To change one, press Edit on your message.';
+const loadPicture = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im.naturalWidth ? im : null); im.onerror = () => ok(null); im.src = src; });
+// The picture `step` places on from `from` (round from the last to the first); one that cannot be shown is passed over.
+export async function turnTo(list, from, step, load = loadPicture) {
+  const n = list.length;
+  for (let i = 1; i <= n; i++) { const at = (((from + step * i) % n) + n) % n; if (await load(list[at].src)) return at; }
+  return from;
+}
 
 // src: a data: or http(s) address. editable: the picture is in the message box. onSave({ data, mime }) gets the
 // marked-up picture (base64, no data: prefix). size: [width, height] for an SVG, which has no pixels of its own (a
-// browser calls it 150 × 150 when the file gives no size).
-export async function openImageViewer({ src, name = 'Picture', mime = 'image/png', editable = false, onSave, size = null, hint = 'Sent pictures can only be looked at. To change one, press Edit on your message.', source = null }) { // source: { url, text }, the page a web picture is from
-  closeImageViewer();
+// browser calls it 150 × 150 when the file gives no size). hint: a line under it (SENT_HINT). source: { url, text }, the
+// page a web picture is from. list, at: the pictures to go through ([{ src, name, … }], the same fields) and this one's
+// place among them.
+export async function openImageViewer({ src, name = 'Picture', mime = 'image/png', editable = false, onSave, size = null, hint = '', source = null, list = null, at: place = 0, focus = '' }) {
+  const turned = !!focus && !!open; // from the picture next to it: that one stays until this one is there
+  if (!turned) closeImageViewer();
   const img = new Image();
   // The load event, not img.decode(): decode waits for the page to be drawn, and never settles in a window that is
   // hidden or minimised.
@@ -98,13 +112,16 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
   img.src = src;
   try { if (!(img.complete && img.naturalWidth)) await loaded; } catch { return false; }
   if (!img.naturalWidth) return false;
+  if (turned) open?.close(true);
+  const many = (list?.length || 0) > 1;
   const W0 = size?.[0] || img.naturalWidth; const H0 = size?.[1] || img.naturalHeight;
   const k = Math.min(1, MAX_SIDE / Math.max(W0, H0));
   const W = Math.max(1, Math.round(W0 * k)); const H = Math.max(1, Math.round(H0 * k));
   const el = document.createElement('div');
-  el.id = 'img-viewer'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', `Picture: ${name}`);
+  el.id = 'img-viewer'; if (turned) el.className = 'turned'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', `Picture: ${name}`);
   el.innerHTML = `<div class="iv-top"><span class="iv-cap" title="${esc(name)}">${esc(name)}<small>${W0} × ${H0}</small></span>
       <span class="iv-top-acts">${editable ? `<button class="iv-btn" data-do="annotate" title="Mark up the picture">${ic('pencil')}</button>` : ''}<button class="iv-btn" data-do="close" title="Close (Esc)">${ic('x')}</button></span></div>
+    ${many ? `<button class="iv-btn iv-turn prev" data-do="prev" title="Previous picture (←)">${ic('arrow-left')}</button><button class="iv-btn iv-turn next" data-do="next" title="Next picture (→)">${ic('arrow-right')}</button><span class="iv-count notranslate">${place + 1} / ${list.length}</span>` : ''}
     <div class="iv-stage"><img class="iv-img" alt="${esc(name)}" draggable="false"></div>
     ${/^https?:\/\//i.test(source?.url || '') ? `<div class="iv-hint"><a class="notranslate" href="${esc(source.url)}" target="_blank" rel="noopener" title="${esc(source.url)}">${esc(source.text || source.url)}</a></div>` : editable || !hint ? '' : `<div class="iv-hint">${esc(hint)}</div>`}`;
   document.body.append(el);
@@ -115,7 +132,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
   // ---- sizes: fit inside the window, leaving room for the bar
   const fit = () => {
     const room = el.querySelector('.iv-bar') ? 132 : 104;
-    const disp = Math.min(1, (innerWidth - 96) / W, (innerHeight - room - 64) / H);
+    const disp = Math.min(1, (innerWidth - (many && innerWidth > 700 ? 144 : 96)) / W, (innerHeight - room - 64) / H); // (beside the arrows)
     st.disp = disp;
     const target = st.editing ? st.canvas : view;
     if (!st.full || st.editing) { target.style.width = `${Math.round(W * disp)}px`; target.style.height = `${Math.round(H * disp)}px`; stage.classList.remove('full'); }
@@ -142,7 +159,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
 
   const startEditing = () => {
     if (st.editing) return;
-    st.editing = true; st.full = false;
+    st.editing = true; st.full = false; el.classList.add('editing'); // (no turning while there are marks to keep)
     const canvas = document.createElement('canvas');
     canvas.width = W; canvas.height = H; canvas.className = 'iv-canvas';
     stage.replaceChildren(canvas);
@@ -321,7 +338,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
     st.onSave?.({ data: url.slice(url.indexOf(',') + 1), mime: type });
   };
   const discard = () => {
-    const leave = () => { st.ops = []; st.past = []; st.future = []; st.dirty = false; st.editing = false; st.canvas = null; st.ctx = null; dropText(); closeMenu(); el.querySelector('.iv-bar')?.remove(); stage.replaceChildren(view); if (editable) el.querySelector('.iv-top-acts').insertAdjacentHTML('afterbegin', `<button class="iv-btn" data-do="annotate" title="Mark up the picture">${ic('pencil')}</button>`); fit(); };
+    const leave = () => { st.ops = []; st.past = []; st.future = []; st.dirty = false; st.editing = false; el.classList.remove('editing'); st.canvas = null; st.ctx = null; dropText(); closeMenu(); el.querySelector('.iv-bar')?.remove(); stage.replaceChildren(view); if (editable) el.querySelector('.iv-top-acts').insertAdjacentHTML('afterbegin', `<button class="iv-btn" data-do="annotate" title="Mark up the picture">${ic('pencil')}</button>`); fit(); };
     if (st.dirty && st.ops.length) ask('Throw away your marks?', 'Throw away', leave); else leave();
   };
   function close(force) {
@@ -330,6 +347,22 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
     el.remove(); if (open === st) open = null;
   }
   st.close = close;
+
+  // ---- to the next or the previous picture
+  async function turn(step) {
+    if (!many || st.editing) return;
+    const mine = ++turning; st.at = st.at ?? place;
+    st.at = await turnTo(list, st.at, step);
+    if (mine !== turning || open !== st || st.at === place) return;
+    await openImageViewer({ ...list[st.at], list, at: st.at, focus: step > 0 ? 'next' : 'prev' });
+  }
+  let finger = null;
+  stage.addEventListener('pointerdown', (e) => { finger = e.pointerType === 'mouse' || st.full ? null : [e.clientX, e.clientY]; });
+  stage.addEventListener('pointerup', (e) => {
+    if (!finger) return;
+    const dx = e.clientX - finger[0]; const dy = e.clientY - finger[1]; finger = null;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) turn(dx < 0 ? 1 : -1);
+  });
 
   // ---- clicks and keys
   el.addEventListener('click', (e) => {
@@ -340,6 +373,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
     closeMenu();
     if (tool) { prefs.tool = tool; syncBar(); return; }
     if (what === 'close') close();
+    else if (what === 'next' || what === 'prev') turn(what === 'next' ? 1 : -1);
     else if (what === 'annotate') startEditing();
     else if (what === 'undo') undo();
     else if (what === 'redo') redo();
@@ -359,6 +393,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
     if (st.editing && mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.stopPropagation(); if (e.shiftKey) redo(); else undo(); return; }
     if (st.editing && mod && e.key.toLowerCase() === 'y') { e.preventDefault(); e.stopPropagation(); redo(); return; }
     if (st.editing && mod && e.key.toLowerCase() === 's') { e.preventDefault(); e.stopPropagation(); save(); return; }
+    if (!st.editing && many && !mod && !e.altKey && ['ArrowRight', 'ArrowLeft'].includes(e.key)) { e.preventDefault(); turn(e.key === 'ArrowRight' ? 1 : -1); }
     if (e.key === 'Tab') return; // moving between the buttons
     e.stopPropagation(); // the app's own shortcuts wait until the picture is closed
   }
@@ -366,6 +401,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
   addEventListener('resize', fit);
   open = st;
   fit();
-  el.querySelector('[data-do="close"]').focus();
+  el.querySelector(`[data-do="${focus || 'close'}"]`)?.focus({ focusVisible: false });
+  if (many) for (const i of [place + 1, place - 1]) loadPicture(list[(i + list.length) % list.length].src); // the two beside it are ready then
   return true;
 }

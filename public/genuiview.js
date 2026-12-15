@@ -234,9 +234,10 @@ function partPicture(src, alt, kind) {
   if (/^(?:https?:|data:image\/)|\.(?:png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(src)) return `<span class="gu-pic ${kind}">${api.inline(`![${String(alt || '').replace(/[[\]]/g, '')}](<${src.replace(/[<>\n]/g, '')}>)`)}</span>`;
   return kind === 'thumb' && [...src].length <= 3 ? `<span class="gu-emoji">${esc(src)}</span>` : ''; // an emoji as a logo
 }
-function openPicture(id) {
-  const x = pictureInfo(id); if (!x) return;
-  api.viewer({ src: srcOf(x), name: x.title || x.site, mime: 'image/*', editable: false, hint: '', source: { url: x.page, text: [`${api.T('Source:')} ${x.site}`, credit(x)].filter(Boolean).join(' · ') } });
+// A web picture as the viewer shows it (public/annotate.js): with the page it is from under it.
+export function webPictureItem(id) {
+  const x = pictureInfo(id); if (!x) return null;
+  return { src: srcOf(x), name: x.title || x.site, mime: 'image/*', source: { url: x.page, text: [`${api.T('Source:')} ${x.site}`, credit(x)].filter(Boolean).join(' · ') } };
 }
 // The numbered sheet a model looks at before it chooses: up to 8 pictures, each with its number and a label.
 export async function pictureSheet(images) {
@@ -260,7 +261,7 @@ function wire() {
   document.addEventListener('click', (e) => {
     if (e.button !== 0 || !e.target.closest) return;
     const nav = e.target.closest('[data-wp-nav]'); if (nav) { const t = nav.parentElement.querySelector('.gu-track'); t.scrollBy({ left: +nav.dataset.wpNav * Math.max(160, t.clientWidth * 0.8), behavior: 'smooth' }); return; }
-    const pic = e.target.closest('[data-wp]'); if (pic && !pic.closest('[data-gu-pick]')) { e.preventDefault(); openPicture(pic.dataset.wp); return; } // (a choice's picture picks it)
+    const pic = e.target.closest('[data-wp]'); if (pic && !pic.closest('[data-gu-pick]')) { e.preventDefault(); api.view(pic); return; } // (a choice's picture picks it)
     const th = e.target.closest('.md th'); if (th && !e.target.closest('a, button') && !String(getSelection?.() || '').trim()) { sortTable(th); return; }
     click(e);
   });

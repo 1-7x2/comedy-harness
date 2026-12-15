@@ -3859,3 +3859,17 @@
 3933	« Démarrer à l’ouverture de session » a été retiré
 3934	Démarrer à l’ouverture de session : {0}
 3935	Téléchargé et vérifié : {0}. Installez-le vous-même : le dossier de Comedy Harness contient aussi d’autres fichiers, et une mise à jour remplace tout le dossier.
+3936	Réflexion et recherche
+3937	Recherche sur le Web
+3938	Recherche « {0} » sur le Web
+3939	Sources lues
+3940	{0} sites
+3941	1 site
+3942	Ce qui a été lu
+3943	Ce qui a été trouvé
+3944	Afficher tous les sites
+3945	Image précédente (←)
+3946	Image suivante (→)
+3947	Moteur de recherche…
+3948	Sans réponses d’IA au-dessus des résultats
+3949	L’onglet Navigateur cherche maintenant avec {0}

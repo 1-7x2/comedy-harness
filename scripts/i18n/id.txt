@@ -3856,3 +3856,17 @@
 3933	“Mulai saat masuk” dilepas
 3934	Mulai saat masuk: {0}
 3935	Sudah diunduh dan diperiksa: {0}. Pasang sendiri: folder tempat Comedy Harness berada juga berisi file lain, dan pembaruan mengganti seluruh folder itu.
+3936	Berpikir dan mencari
+3937	Mencari di web
+3938	Sedang mencari “{0}” di web
+3939	Sumber yang dibaca
+3940	{0} situs
+3941	1 situs
+3942	Yang dibaca
+3943	Yang ditemukan
+3944	Tampilkan semua situs
+3945	Gambar sebelumnya (←)
+3946	Gambar berikutnya (→)
+3947	Mesin pencari…
+3948	Tanpa jawaban AI di atas hasil pencarian
+3949	Tab Browser sekarang mencari dengan {0}

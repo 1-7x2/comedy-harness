@@ -112,6 +112,8 @@ const { SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN,
 const { shipState, detectApp } = await import('./lib/ship.js');
 // One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
 const { runTurnLoop, prepareTurn, isJob, shipRequest, reviewVerdict, withReport, hooksNote, factRedoNote, pageAt, findLinks, MAX_AUTO_LINKS, pagesText, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } = await import('./public/turnloop.js');
+const { cleanLeaks } = await import('./public/leaks.js');
+const { searchRule } = await import('./public/searchengines.js');
 const { fixNames, needsFacts } = await import('./public/textrules.js');
 const { coinIntent, diceIntent, studioReply } = await import('./public/studio.js');
 const { solveAll } = await import('./public/calc.js');
@@ -422,7 +424,7 @@ const CLI_TOOL_DEFS = [
   { name: 'find_images', description: 'Find real pictures on the web that match a description (a photo, a meme, what something looks like). A terminal cannot show them: you get their titles and the pages they are on, to give the user as links.', parameters: FIND_IMAGES_PARAMS },
   { name: 'web_search', description: 'Search web via DuckDuckGo/Wikipedia (when they find nothing, Bing/DuckDuckGo/Brave in the built-in browser). type images searches pictures (references: how something looks, a design or UI style) and returns their addresses plus a picture of the results.', parameters: { type: 'object', properties: { query: { type: 'string' }, type: { type: 'string', enum: ['web', 'images'] } }, required: ['query'] } },
   { name: 'web_fetch', description: 'Fetch URL as Markdown and links', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
-  { name: 'web_interact', description: 'Built-in browser: snapshot reads the page with element refs ([ref=e1]); click/type/select/check/press act by ref and return a fresh snapshot. navigate/open/tabs/focus/close, back/forward/reload, wait, screenshot, zoom (region [x0, y0, x1, y1] up close), drag (ref or x/y to to_ref or to_x/to_y), resize (preset mobile/tablet/desktop, or width/height), extract, evaluate, console, network, dialog. Legacy target ("[3]", CSS selector, visible text) still works. Never bypass CAPTCHAs or type passwords the user did not give.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'focus', 'close', 'navigate', 'back', 'forward', 'reload', 'snapshot', 'find', 'click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'drag', 'wait', 'screenshot', 'zoom', 'resize', 'extract', 'links', 'console', 'network', 'evaluate', 'dialog'] }, region: { type: 'array', items: { type: 'number' } }, to_ref: { type: 'string' }, to_x: { type: 'number' }, to_y: { type: 'number' }, preset: { type: 'string' }, width: { type: 'number' }, height: { type: 'number' }, url: { type: 'string' }, tab: { type: 'string' }, ref: { type: 'string' }, target: { type: 'string' }, text: { type: 'string' }, value: { type: 'string' }, submit: { type: 'boolean' }, key: { type: 'string' }, direction: { type: 'string' }, amount: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, query: { type: 'string' }, selector: { type: 'string' }, ms: { type: 'number' }, timeout_ms: { type: 'number' }, full: { type: 'boolean' }, js: { type: 'string' }, accept: { type: 'boolean' }, checked: { type: 'boolean' }, label: { type: 'string' } }, required: ['action'] } },
+  { name: 'web_interact', description: 'Built-in browser: snapshot reads the page with element refs ([ref=e1]); click/type/select/check/press act by ref and return a fresh snapshot. navigate/open/tabs/focus/close, back/forward/reload, wait, screenshot, zoom (region [x0, y0, x1, y1] up close), drag (ref or x/y to to_ref or to_x/to_y), resize (preset mobile/tablet/desktop, or width/height), extract, evaluate, console, network, dialog. Legacy target ("[3]", CSS selector, visible text) still works. Never bypass CAPTCHAs or type passwords the user did not give. ' + searchRule(srv.settings.browserSearch), parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'focus', 'close', 'navigate', 'back', 'forward', 'reload', 'snapshot', 'find', 'click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'drag', 'wait', 'screenshot', 'zoom', 'resize', 'extract', 'links', 'console', 'network', 'evaluate', 'dialog'] }, region: { type: 'array', items: { type: 'number' } }, to_ref: { type: 'string' }, to_x: { type: 'number' }, to_y: { type: 'number' }, preset: { type: 'string' }, width: { type: 'number' }, height: { type: 'number' }, url: { type: 'string' }, tab: { type: 'string' }, ref: { type: 'string' }, target: { type: 'string' }, text: { type: 'string' }, value: { type: 'string' }, submit: { type: 'boolean' }, key: { type: 'string' }, direction: { type: 'string' }, amount: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, query: { type: 'string' }, selector: { type: 'string' }, ms: { type: 'number' }, timeout_ms: { type: 'number' }, full: { type: 'boolean' }, js: { type: 'string' }, accept: { type: 'boolean' }, checked: { type: 'boolean' }, label: { type: 'string' } }, required: ['action'] } },
   { name: 'package_app', description: 'Make an app you built ready to ship: writes update.bat in the app folder (one double-click updates everything: closes the app, git pull in a git repository, updates dependencies, rebuilds the app and the installer; "update.bat nopause" skips the pause at the end) and installer scripts that update.bat packs into installer\\<name>-Setup-<version>.exe with Windows\' own IExpress. Call it when you finish building an app, then run "update.bat nopause".', parameters: { type: 'object', properties: {
     name: { type: 'string', description: 'The app\'s name as the user sees it' },
     folder: { type: 'string', description: 'The app\'s folder, relative to the working folder (default: the working folder)' },
@@ -996,7 +998,7 @@ function cliLive() {
   const colored = tty && isColorEnabled();
   const spinner = createSpinner('Thinking\u2026', { tty: colored });
   const mdStream = createMarkdownStream((s) => process.stdout.write(s), { color: colored });
-  let buf = ''; let printed = ''; let streaming = false; let shown = false; let thinkChars = 0; let timer = null;
+  let buf = ''; let printed = ''; let all = ''; let held = false; let streaming = false; let shown = false; let thinkChars = 0; let timer = null;
   if (tty && !colored) process.stdout.write('Thinking\u2026');
   const maybeCall = (t) => /^\s*(?:[{[<]|```|[A-Za-z_][\w.]*\s*[({])/.test(t);
   return {
@@ -1011,7 +1013,14 @@ function cliLive() {
     },
     text(t) {
       if (!tty) return;
-      if (streaming) { mdStream.push(t); printed += t; return; }
+      if (streaming) {
+        all += t;
+        if (!held && !/[<[(]/.test(t)) { mdStream.push(t); printed += t; return; }
+        const vis = cleanLeaks(all, Object.keys(srv.tools), { hold: true }); // half a made-up tag waits until it is whole (public/leaks.js)
+        held = vis !== all;
+        if (vis.length > printed.length && vis.startsWith(printed)) { mdStream.push(vis.slice(printed.length)); printed = vis; }
+        return;
+      }
       buf += t;
       if (!buf.trim()) return;
       if (maybeCall(buf) && buf.length < 700) { spinner.set('Writing\u2026'); return; }
@@ -1019,7 +1028,8 @@ function cliLive() {
       clearTimeout(timer); timer = null;
       spinner.stop();
       if (!colored) process.stdout.write('\r\x1b[K');
-      const lead = buf.replace(/^\s+/, '');
+      all = buf.replace(/^\s+/, '');
+      const lead = cleanLeaks(all, Object.keys(srv.tools), { hold: true }); held = lead !== all;
       process.stdout.write(renderAssistantHeader());
       mdStream.push(lead);
       printed = lead; buf = '';

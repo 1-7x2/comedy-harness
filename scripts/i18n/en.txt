@@ -3872,3 +3872,17 @@
 3933	removed start at login
 3934	start at login: {0}
 3935	Downloaded and checked: {0}. Install it yourself: the folder Comedy Harness is in also holds other files, and an update replaces the whole folder.
+3936	Thinking and search
+3937	Searched the web
+3938	Searching the web for “{0}”
+3939	Sources read
+3940	{0} sites
+3941	1 site
+3942	What it read
+3943	What it found
+3944	Show every site
+3945	Previous picture (←)
+3946	Next picture (→)
+3947	Search engine…
+3948	Without AI answers above the results
+3949	The Browser tab searches with {0} now

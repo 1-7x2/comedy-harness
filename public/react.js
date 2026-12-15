@@ -13,6 +13,7 @@
 // Pure: no browser or Node APIs, so the page and the terminal share it.
 import { parseLooseJson, TOOL_ALIASES } from './toolrepair.js';
 import { intentText } from './plugins/intents.js';
+import { LINE_TOOLS, sitesIn, pageRead } from './thoughtline.js';
 
 // The small everyday set a model without native tool calling gets (the JSON protocol is one action per reply, so a
 // long catalog only confuses it). The hosts filter their own tool list by these names.
@@ -116,8 +117,16 @@ export function wireToApp(messages, metaOf = () => null) {
   return out;
 }
 
+// The sites a web call used, for the trace (nothing for any other tool).
+const webSites = (name, args, text) => {
+  if (!LINE_TOOLS.has(name)) return {};
+  const sites = name === 'web_search' ? sitesIn(text) : pageRead(args?.url, text);
+  return sites.length ? { sites } : {};
+};
 const obsText = (r) => clip(String(r.content ?? '').trim().split('\n')[0], 600);
 
+// A thought's event -> all of it, with its lines: the events keep it short and on one line (they are copied and saved).
+export const wholeThought = new WeakMap();
 export function traceOf(messages, { from, to, task } = {}) {
   const msgs = isWire(messages) ? wireToApp(messages) : (messages || []);
   let start = 0;
@@ -131,7 +140,8 @@ export function traceOf(messages, { from, to, task } = {}) {
   const results = new Map(turn.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, m]));
   const events = [];
   let seq = 0; let step = 0;
-  const push = (e) => events.push({ seq: ++seq, step, ...e });
+  const push = (e, whole = '') => { events.push({ seq: ++seq, step, ...e }); if (whole) wholeThought.set(events.at(-1), whole); };
+  const all = (...t) => t.map((x) => String(x || '').trim()).filter(Boolean).join('\n\n');
   for (const m of turn) {
     if (m.role === 'assistant') {
       const harness = m.nudge || m.ship || m.team || (m.toolCalls || []).some((c) => c.harness);
@@ -146,20 +156,20 @@ export function traceOf(messages, { from, to, task } = {}) {
       if (m.error) { push(withMs({ kind: 'error', text: String(m.error), ok: false, at: m.ts }, m.ms)); continue; }
       if (m.toolCalls?.length) {
         const thought = [reason, String(m.content || '').trim()].filter(Boolean).join('\n');
-        if (thought) push(withMs({ kind: 'thought', text: clip(thought, 600), at: m.ts }, m.ms));
+        if (thought) push(withMs({ kind: 'thought', text: clip(thought, 600), at: m.ts }, m.ms), all(m.reasoning, m.content));
         for (const c of m.toolCalls) {
           push({ kind: 'action', tool: c.name, args: c.args || {}, text: '', at: m.ts });
           const r = results.get(c.id);
-          if (r) push(withMs({ kind: 'observation', tool: c.name, text: obsText(r), ok: r.ok !== false, at: r.ts, ...(r.skipped ? { skipped: true } : {}) }, r.ms));
+          if (r) push(withMs({ kind: 'observation', tool: c.name, text: obsText(r), ok: r.ok !== false, at: r.ts, ...(r.skipped ? { skipped: true } : {}), ...webSites(c.name, c.args, r.content) }, r.ms));
         }
       } else {
-        if (reason) push({ kind: 'thought', text: clip(reason, 600), at: m.ts });
+        if (reason) push({ kind: 'thought', text: clip(reason, 600), at: m.ts }, all(m.reasoning));
         if (String(m.content || '').trim() || m.forcedFinal) push(withMs({ kind: 'final', text: String(m.content || ''), at: m.ts, ...(m.forcedFinal ? { forced: true } : {}) }, m.ms));
       }
     } else if (m.role === 'event') {
       const text = m.content || m.summary || '';
       if (text && m.kind === 'steer') push({ kind: 'user', text: clip(oneLine(text), 600), at: m.ts });
-      else if (text) push({ kind: 'note', text: clip(oneLine(text), 600), auto: true, at: m.ts, ...(m.kind ? { event: m.kind } : {}) });
+      else if (text) push({ kind: 'note', text: clip(oneLine(text), 600), auto: true, at: m.ts, ...(m.kind ? { event: m.kind } : {}), ...(m.ok === false ? { ok: false } : {}), ...(m.kind === 'search' ? webSites('web_search', {}, m.summary) : m.kind === 'fetch' ? webSites('web_fetch', { url: m.url }, m.summary) : {}) });
     } else if (m.role === 'tool' && !turn.some((a) => (a.toolCalls || []).some((c) => c.id === m.toolCallId))) {
       push(withMs({ kind: 'observation', tool: m.toolName, text: obsText(m), ok: m.ok !== false, at: m.ts }, m.ms)); // an orphan result
     }

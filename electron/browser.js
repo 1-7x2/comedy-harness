@@ -20,7 +20,7 @@ export const MENU_LABELS = {
   inspect: 'Inspect',
 };
 
-const HOST_BOUNDS = { x: 0, y: 0, width: 1280, height: 820 };
+const HOST_BOUNDS = { x: 0, y: 0, ...ops.AI_VIEW };
 
 // Secure DNS for the pages (2026-12-09). Some internet providers answer the DNS lookup for whole sites with the
 // address of a block page: here duckduckgo.com (with every subdomain, so its pictures too) and vimeo.com came back as
@@ -169,10 +169,34 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
     for (const w of appWindows) { if (!w.isDestroyed()) w.webContents.send('ch:browser-state', st); }
   }
 
+  // The page's own size: the one chosen for it (resize), else the AI's once the AI works in the tab, else its pane's.
+  // A page with a size of its own is drawn smaller to fit the pane, so what the AI sees never changes when you open,
+  // resize or close the Browser tab.
+  const viewOf = (tab) => tab.viewport || (tab.ai ? ops.AI_VIEW : null);
+  function applyView(tab, scale = 1) {
+    const v = viewOf(tab);
+    tab.scale = v ? scale : 1;
+    const key = v ? `${v.width}x${v.height}${v.mobile ? 'm' : ''}@${scale}` : '';
+    if (key === tab.viewKey) return tab.viewJob || Promise.resolve();
+    tab.viewKey = key;
+    const job = (tab.viewJob || Promise.resolve()).then(() => (tab.wc.isDestroyed() ? null : ops.setView(tab.cdp, v, scale))).catch(() => { if (tab.viewKey === key) tab.viewKey = ''; }); // (DevTools has the page: set again with the next step)
+    tab.viewJob = job;
+    return job;
+  }
+  // Puts a tab's page over a pane (bounds), and gives back where it is drawn.
+  function layTab(tab, bounds) {
+    const fit = ops.fitView(viewOf(tab), bounds || HOST_BOUNDS);
+    const { scale, ...at } = fit;
+    tab.view.setBounds(at);
+    applyView(tab, scale);
+    return at;
+  }
+  const boundsOf = (tab) => { for (const p of placements.values()) if (p.chatId === tab.chatId && p.tabId === tab.id) return p.bounds; return null; };
+
   function returnToHost(tab) {
     if (tab.view && !tab.view.webContents.isDestroyed() && host && !host.isDestroyed()) {
       host.contentView.addChildView(tab.view);
-      tab.view.setBounds(HOST_BOUNDS);
+      layTab(tab, HOST_BOUNDS);
     }
   }
 
@@ -196,11 +220,11 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
         w.contentView.addChildView(tab.view);
         p.tabId = tab.id;
       }
-      tab.view.setBounds(placements.get(w).bounds || HOST_BOUNDS);
+      layTab(tab, placements.get(w).bounds);
     }
   }
 
-  function createTab(chatId, url, { focus = true } = {}) {
+  function createTab(chatId, url, { focus = true, ai = false } = {}) {
     ensureHost();
     const chat = ensureChat(chatId);
     const id = `t${chat.nextId++}`;
@@ -212,9 +236,12 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
       id, chatId, view, wc, refs: new Map(), console: [], network: [], favicon: '', crashed: false,
       driving: false, driveTimer: null, summary: null, extracted: null, lastShot: null, lastUrl: '', lastTitle: '', failed: null,
       attached: false, domains: false,
+      ai: false, viewport: null, viewKey: '', scale: 1, // the AI works in it (its size is fixed then), a size chosen for it, what is set now
     };
     tab.dialog = ops.trackDialogs({ send: (m, p) => cdpSend(tab, m, p), on: (ev, fn) => cdpOn(tab, ev, fn) });
     tab.cdp = { send: (m, p) => cdpSend(tab, m, p), on: (ev, fn) => cdpOn(tab, ev, fn) };
+    tab.ai = ai;
+    wc.debugger.on('detach', () => { tab.domains = false; tab.viewKey = ''; }); // (what was set on the page went with it)
     chat.tabs.set(id, tab);
     byWcId.set(wc.id, tab);
     if (focus || !chat.active) chat.active = id;
@@ -222,7 +249,7 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
     // Security: only web pages, never the app's own address or a blocked one, on every navigation and redirect.
     for (const ev of ['will-navigate', 'will-redirect']) wc.on(ev, (e, u) => { if (refused(u)) e.preventDefault(); });
     // Popups become a new tab in the same chat, never a native window.
-    wc.setWindowOpenHandler(({ url: u }) => { if (!refused(u)) createTab(chatId, u); return { action: 'deny' }; });
+    wc.setWindowOpenHandler(({ url: u }) => { if (!refused(u)) createTab(chatId, u, { ai: tab.ai }); return { action: 'deny' }; });
 
     wc.on('console-message', (e) => keep(tab.console, { at: Date.now(), level: e.level ?? 'info', text: String(e.message ?? '').slice(0, 2000), source: `${e.sourceId || ''}:${e.lineNumber || ''}` }));
     wc.on('did-start-navigation', (e) => {
@@ -297,7 +324,15 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
       else if (input.control && !input.shift && low === 'w') { e.preventDefault(); sendKey('close-tab'); }
     });
 
-    if (url && url !== 'about:blank') wc.loadURL(url).catch(() => {});
+    const go = url && url !== 'about:blank';
+    // The AI's size is set on an empty page first: scroll bars only go from the next page on, and a first page laid
+    // out with one was 15 pixels narrower than every page after it.
+    tab.start = ai ? wc.loadURL('about:blank').catch(() => {}).then(() => applyView(tab)).then(() => {
+      if (!go || wc.isDestroyed()) return null;
+      wc.once('did-navigate', () => { try { wc.navigationHistory.clear(); } catch { /* Back then goes to the empty page */ } });
+      return wc.loadURL(url);
+    }) : go ? wc.loadURL(url) : Promise.resolve();
+    tab.start.catch(() => {}); // (did-fail-load says why in the pane)
     emit(chatId);
     syncPlacements(chatId);
     return tab;
@@ -318,6 +353,8 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
       await wc.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
       tab.domains = true;
     }
+    // A page drawn smaller in the pane takes mouse events where it is drawn, not in its own pixels.
+    if (method === 'Input.dispatchMouseEvent' && tab.scale !== 1) params = { ...params, x: params.x * tab.scale, y: params.y * tab.scale };
     return wc.debugger.sendCommand(method, params);
   }
   function cdpOn(tab, event, fn) {
@@ -329,6 +366,7 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
   function startDrive(tab) {
     if (tab.driveTimer) { clearTimeout(tab.driveTimer); tab.driveTimer = null; }
     if (!tab.driving) { tab.driving = true; emit(tab.chatId); }
+    tab.ai = true;
   }
   function endDrive(tab) {
     if (tab.driveTimer) clearTimeout(tab.driveTimer);
@@ -415,8 +453,8 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
       const url = args.url ? String(args.url).trim() : 'about:blank';
       const why = refused(url);
       if (why) throw new Error(why);
-      const tab = createTab(cid, url, { focus: args.focus !== false });
-      if (url !== 'about:blank') { await waitLoad(tab.wc, async () => {}).catch(() => {}); await ops.settle(tab.cdp, {}, signal).catch(() => {}); }
+      const tab = createTab(cid, url, { focus: args.focus !== false, ai: by === 'ai' });
+      if (url !== 'about:blank') { await waitLoad(tab.wc, () => Promise.race([tab.start, new Promise((r) => { setTimeout(r, 15000); })])).catch(() => {}); await ops.settle(tab.cdp, {}, signal).catch(() => {}); }
       const snap = await autoSnapshot(tab);
       return opResult(tab, `Opened a new tab${url !== 'about:blank' ? ` at ${url}` : ''}.`, { snapshot: snap });
     }
@@ -428,9 +466,9 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
     }
 
     // navigate opens the chat's first tab when it has none (web_fetch's page, and the legacy navigate, both land here).
-    if (name === 'navigate' && !args.tab && !chat.active) createTab(cid, 'about:blank');
+    if (name === 'navigate' && !args.tab && !chat.active) await createTab(cid, 'about:blank', { ai: by === 'ai' }).start.catch(() => {});
     const tab = mustTab(chat, args);
-    if (by === 'ai') startDrive(tab);
+    if (by === 'ai') { startDrive(tab); layTab(tab, boundsOf(tab)); await tab.viewJob; } // at the AI's size before it looks or clicks
     if (['click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'screenshot', 'zoom', 'drag'].includes(name)) {
       // Key, wheel and capture route to the front page. A tab shown in the app is already in front, and bringToFront
       // would also give it the keyboard.
@@ -547,7 +585,7 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
           return opResult(tab, r.met ? `Waited for ${what}: found.` : `Waited for ${what}: not found within ${args.timeout_ms || 10000} ms.`);
         }
         case 'screenshot': {
-          let shot = await ops.screenshot(tab.cdp, { full: !!args.full });
+          let shot = await ops.screenshot(tab.cdp, { full: !!args.full, view: viewOf(tab) });
           // The clip scale is in CSS pixels; a hi-DPI screen renders a wider bitmap, so bound the real pixels here.
           try {
             const img = nativeImage.createFromDataURL(shot);
@@ -597,16 +635,14 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
           const w = Number(args.width) || 0;
           const h = Number(args.height) || 0;
           if (!w || !h || args.reset) {
-            await tab.cdp.send('Emulation.clearDeviceMetricsOverride').catch(() => {});
             tab.viewport = null;
+            layTab(tab, boundsOf(tab)); await tab.viewJob;
             return opResult(tab, 'Reset viewport to window size.');
           }
           const cw = Math.min(Math.max(Math.round(w), 240), 3840);
           const ch = Math.min(Math.max(Math.round(h), 240), 2160);
-          await tab.cdp.send('Emulation.setDeviceMetricsOverride', {
-            width: cw, height: ch, deviceScaleFactor: args.mobile ? 2 : 1, mobile: !!args.mobile,
-          });
-          tab.viewport = { width: cw, height: ch, mobile: !!args.mobile };
+          tab.viewport = { width: cw, height: ch, mobile: !!args.mobile, dpr: 1 };
+          layTab(tab, boundsOf(tab)); await tab.viewJob;
           return opResult(tab, `Viewport set to ${cw}×${ch}${args.mobile ? ' (mobile)' : ''}.`);
         }
         default:
@@ -691,9 +727,9 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
     }
     const b = { x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.round(bounds.width), height: Math.round(bounds.height) };
     win.contentView.addChildView(tab.view);
-    tab.view.setBounds(b);
     placements.set(win, { chatId: cid, tabId: tab.id, bounds: b });
-    return true;
+    const at = layTab(tab, b);
+    return { x: at.x - b.x, y: at.y - b.y, width: at.width, height: at.height }; // where in the pane the page is drawn
   }
 
   function releaseWindow(win) {

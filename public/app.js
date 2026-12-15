@@ -16,6 +16,9 @@ import { mountSleepBar, wake } from '/sleepbar.js';
 import { prAskDue, prQuestion } from '/prflow.js';
 import { traceOf, traceSummary, renderTrace, traceJsonl } from '/react.js';
 import { traceHtml, traceTime } from '/traceview.js';
+import { cleanLeaks, splitThink } from '/leaks.js';
+import { searchRule } from '/searchengines.js';
+import { LINE_TOOLS, LINE_EVENTS, messageSteps, joinReads, lineHtml } from '/thoughtline.js';
 import { fromTree, toTree, treeOf, listBranches, switchTo, summarizeBranch, formatBranchSummaryNote } from '/sessiontree.js';
 import { MEM_CATS, memSimilar, memoryGate, vetMemory, parseMemoryReply, canReplace, canForget, MEMORY_PROMPT, REMEMBER_TOOL_DESCRIPTION, selectMemoriesForPrompt, formatMemoriesPrompt, topicForMemory } from '/memory.js';
 import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioReply, studioToolCard, docLanguage, askedLanguage, langName as docLangName, HARNESS_ACTIONS, HARNESS_RULE_LEAN } from '/studio.js';
@@ -23,9 +26,9 @@ import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/pr
 import { asksAbout, abilityNote } from '/abilities.js';
 import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tr as trUi, ago, shortTime, htmlLang, ensureLang, localize } from '/i18n.js';
 import { detectLang, isStopword } from '/plugins/lang.js';
-import { openImageViewer } from '/annotate.js';
+import { openImageViewer, SENT_HINT } from '/annotate.js';
 import { UI_RULE, UI_RULE_LEAN, UI_NOTE, asksForUi, withoutUi } from '/genui.js'; // interactive replies: ```ui blocks
-import { setupUiView, withMessage, paintCarousels, learnPictures, learnFromChat, pictureInfo, pictureSheet } from '/genuiview.js';
+import { setupUiView, withMessage, paintCarousels, learnPictures, learnFromChat, pictureInfo, webPictureItem, pictureSheet } from '/genuiview.js';
 import { FIND_IMAGES_TOOL, FIND_IMAGES_DESCRIPTION, FIND_IMAGES_PARAMS, PICTURES_RULE, PICTURES_RULE_LEAN, WITH_PICTURES_NOTE, picturesForEach, wantsPictures, pictureQuery, finishPictures, pictureNames, plainPictures, picturesNote } from '/webpics.js';
 import { buildRequest as asksToBuild, projectNameFrom, cleanModelName, fallbackName, NAME_PROMPT } from '/projects.js';
 import { userRules, plainFacts, logEntry, replyGist, loggable } from '/projectnotes.js';
@@ -402,11 +405,31 @@ async function openFileAt(abs, line = 0, col = 0, end = 0) {
 }
 // Pictures in sent messages and Browser-tab screenshots open to look at (no marking up: a sent message is changed
 // with Edit, which puts its pictures back in the message box, where they can be marked up).
+const CHAT_PICTURES = '.attach-thumbs img, .tool-shot, [data-md-view] img, [data-wp]'; // sent, taken by the AI, made by it, found on the web
+function pictureItem(el) {
+  if (el.dataset.wp) return webPictureItem(el.dataset.wp);
+  if (!el.src) return null;
+  const card = el.closest('[data-md-view]');
+  const mime = (el.src.match(/^data:([^;,]+)/) || [])[1] || 'image/png';
+  if (card) return { src: el.src, name: card.dataset.mdName || '', size: card.dataset.mdSize?.split('x').map(Number), mime };
+  return { src: el.src, name: el.alt && el.alt !== 'Browser preview' ? el.alt : (state.browserState?.title || 'Screenshot'), mime, hint: el.closest('.attach-thumbs') ? SENT_HINT : '' };
+}
+// Opens a picture of the chat, with the chat's other pictures before and after it (those on screen now: not the ones in
+// a folded block). The same picture shown twice, under a step and under the answer, is gone through once.
+function viewPicture(el) {
+  const open = pictureItem(el); if (!open) return;
+  const list = [];
+  for (const x of $$(CHAT_PICTURES, el.closest('#messages') || undefined)) {
+    if (x !== el && !x.getClientRects().length) continue;
+    const it = x === el ? open : pictureItem(x);
+    if (it && (x === el || !list.some((y) => y.src === it.src))) { const same = list.findIndex((y) => y.src === it.src); if (same >= 0) list[same] = it; else list.push(it); }
+  }
+  if (!el.closest('#messages')) { openImageViewer(open); return; }
+  openImageViewer({ ...open, list, at: list.indexOf(open) });
+}
 document.addEventListener('click', (e) => {
   const pic = e.target.closest?.('.attach-thumbs img, .browser-shot, .tool-shot');
-  if (!pic || e.button !== 0) return;
-  const mime = (pic.src.match(/^data:([^;,]+)/) || [])[1] || 'image/png';
-  openImageViewer({ src: pic.src, name: pic.alt && pic.alt !== 'Browser preview' ? pic.alt : (state.browserState?.title || 'Screenshot'), mime, editable: false });
+  if (pic && e.button === 0) viewPicture(pic);
 });
 // Interactive replies and web pictures (public/genuiview.js): an answer picked there goes out as your next message,
 // and waits its turn while a reply is being written. What you were typing in the box stays.
@@ -424,7 +447,7 @@ setupChess({
   newBoard: (s, game) => { const m = postChessBoard(s); m.chess = game; touch(s, true); if (state.current?.id === s.id) { renderMessages(); showChessBoard(m); } return m; },
 });
 setupUiView({
-  md, inline: window.renderInline, T, lang: htmlLang, paintRange, toast, viewer: openImageViewer, save: (s) => touch(s, false, true),
+  md, inline: window.renderInline, T, lang: htmlLang, paintRange, toast, view: viewPicture, save: (s) => touch(s, false, true),
   send: (s, text) => { if (!s || state.current?.id !== s.id) return false; send({ text, queue: true }); return true; },
 });
 // "62 frames" on a sent video: every frame the AI was given, each with its tag under it ("clip.mp4 #12 frame"), like
@@ -474,7 +497,9 @@ function openFramesViewer(a) {
       const b = ev.target.closest('[data-vf]'); if (!b) return;
       const f = all.find((x) => x.n === Number(b.dataset.vf));
       const img = b.querySelector('img'); if (!f || !img?.src) return;
-      openImageViewer({ src: img.src, name: frameTag(a.name, f.n), mime: 'image/jpeg', editable: false, hint: '' });
+      const list = all.map((x) => ({ src: $(`[data-vf="${x.n}"] img`, el)?.src, name: frameTag(a.name, x.n), mime: 'image/jpeg' })).filter((x) => x.src);
+      const at = list.findIndex((x) => x.name === frameTag(a.name, f.n));
+      openImageViewer({ ...list[at], list, at });
     };
   });
 }
@@ -632,6 +657,8 @@ async function init() {
     shown: () => state.auxTab === 'browser' && !!state.current && !$('#side-panel')?.classList.contains('hidden'),
     openPane: () => { state.auxTab = 'browser'; $('#side-panel')?.classList.remove('hidden'); renderAuxPane(); },
     stop: (id) => { stopRun(id); if (state.current) stopRun(state.current.id); },
+    searchEngine: () => state.settings.browserSearch,
+    setSearchEngine: (id) => { state.settings.browserSearch = id; api('/api/settings', { method: 'PUT', body: JSON.stringify({ browserSearch: id }) }).catch((e) => toast(e.message, true)); },
     putInMessage: (text) => { const input = $('#input'); input.value = `${input.value ? `${input.value}\n` : ''}${text}`; autosize(); updateComposer(); input.focus(); },
     attachText: (name, text) => {
       state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n…[truncated]` : text });
@@ -3271,10 +3298,107 @@ function turnTrace(s, m) {
   const { from, to, ask } = turnRange(s, m);
   const task = ask ? userWords(ask) : '';
   const events = traceOf(s.messages, { from, to, task });
-  return { task, events, get html() { return traceHtml(events, traceSummary(events), { esc, T, ic }); } };
+  return { task, events, get html() { return traceHtml(events, traceSummary(events), { esc, T, ic, md: lineMd, iconOf: toolIcon, more: (id) => lineMore.has(id), clean: (t) => cleanLeaks(t, leakNames()) }); } };
 }
+// ---- Thinking and search (public/thoughtline.js): thoughts and web look-ups that follow each other are one block, drawn
+// by the last message they are in; the messages before it that hold nothing else draw nothing (an empty .msg is not
+// shown). A thought, its search, the pages read and the next thought so read as one line, while they come in too.
+const lineOpen = new Map(); // a block (the id of its first message) -> opened or closed by you
+const lineMore = new Set(); // searches whose sites are all listed
+const lineMds = new Map(); // a thought's text -> its HTML: the block is drawn again many times a second
+function lineMd(text) {
+  if (!lineMds.has(text)) { if (lineMds.size > 300) lineMds.clear(); lineMds.set(text, md(text)); }
+  return lineMds.get(text);
+}
+const leakNames = () => [...Object.keys(TOOL_DEFS), ...MCP_INFO.keys()];
+// An answer as it is shown: the thinking a server left inside it apart, made-up tags out (public/leaks.js).
+function answerParts(m) {
+  const typing = isTyping(m) || (!!m.streaming && typed.has(m));
+  const { think, text } = splitThink(shownText(m));
+  return { think, text: cleanLeaks(text, leakNames(), { hold: typing }) };
+}
+const spinNow = () => `<span class="spin" style="animation-delay:-${Math.round(performance.now() % 800)}ms"></span>`;
+// A web call that is a step of the line: not one that waits for your OK, or that brought files or a page of its own.
+function inLine(s, tc) {
+  if (!LINE_TOOLS.has(tc.name) || tc.harness || state.running.get(s.id)?.pending.has(tc.id)) return false;
+  const r = toolResult(s, tc);
+  return !(r?.media?.length || r?.presentedFiles?.length || r?.mcpApp || r?.inlineArt);
+}
+// What a message adds to the line: head (before its answer), tail (look-ups after an answer), whole (nothing else in it).
+// Kept while nothing in the message changes, so the steps of earlier messages are worked out once.
+const lineOwns = new WeakMap(); const stepHtmls = new WeakMap();
+function lineOwn(s, m) {
+  if (m.role === 'event' ? !LINE_EVENTS.has(m.kind) : m.role !== 'assistant' || m.nudge) return null;
+  const calls = (m.toolCalls || []).map((tc) => { const r = toolResult(s, tc); return `${tc.id}:${inLine(s, tc)}:${r ? `${r.ok}${String(r.content || '').length}` : ''}`; });
+  const stamp = [state.running.has(s.id), m.pending, m.ok, m.content, String(m.summary || '').length, shownThink(m).length, (m.reasoning || '').length, typed.get(m), m.streaming, m.error, m.stopped, !!m.nextStep, !!m.deliverables, !!m.proof, m.quick?.length, traceOpen.has(m.id), uiLang(), ...calls].join('|');
+  const was = lineOwns.get(m);
+  if (was?.stamp === stamp) return was.own;
+  const own = lineOwnNow(s, m); lineOwns.set(m, { stamp, own });
+  return own;
+}
+function lineOwnNow(s, m) {
+  const running = state.running.has(s.id);
+  if (m.role === 'event') return LINE_EVENTS.has(m.kind) ? { head: messageSteps(m, { running }), tail: [], whole: true } : null;
+  if (m.role !== 'assistant' || m.nudge) return null;
+  const calls = m.toolCalls || []; const web = calls.length > 0 && calls.every((tc) => inLine(s, tc));
+  const { think, text } = answerParts(m);
+  // The sentence a model writes before it searches says what the search is for: a thought, not an answer.
+  const told = web && !!text && text.length <= 280 && !/\n\s*\n|```|^\s*(?:[-*#|]|\d+\.)\s/m.test(text) && !m.heartbeat && !m.harnessAnswer;
+  const thought = [shownThink(m), think, told ? text : ''].filter((x) => String(x || '').trim()).join('\n\n');
+  const o = { running, result: (tc) => toolResult(s, tc), thought };
+  const flagged = (tc, steps) => { const f = dataFlagHtml(toolResult(s, tc)); if (f && steps.length) steps[steps.length - 1].flag = f; return steps; };
+  const thoughts = messageSteps({ ...m, toolCalls: [] }, o);
+  const looks = calls.filter((tc) => inLine(s, tc)).flatMap((tc) => flagged(tc, messageSteps({ role: 'assistant', toolCalls: [tc] }, { ...o, thought: '' })));
+  const answer = !!text && !told;
+  return {
+    head: answer ? thoughts : [...thoughts, ...looks], tail: answer ? looks : [], answer,
+    whole: web && !answer && !m.error && !m.stopped && !m.nextStep && !m.deliverables && !m.proof && !m.quick?.length && !traceOpen.has(m.id),
+  };
+}
+// The block a message draws: { hidden } when the next message draws its steps, { steps, key } otherwise.
+function lineOf(s, m) {
+  const own = lineOwn(s, m); if (!own) return null;
+  const list = s.messages; const i = list.indexOf(m);
+  if (own.whole && i >= 0) {
+    const next = list.slice(i + 1).find((x) => x.role !== 'tool');
+    if (next && !!next.hidden === !!m.hidden && lineOwn(s, next)) return { ...own, hidden: true };
+  }
+  let key = m.id; let steps = own.head;
+  for (let j = i - 1; j >= 0; j--) {
+    const p = list[j]; if (p.role === 'tool') continue;
+    const o = !!p.hidden === !!m.hidden ? lineOwn(s, p) : null;
+    if (!o?.whole) break;
+    steps = [...o.head, ...steps]; key = p.id;
+  }
+  return { ...own, key, steps: joinReads(steps) };
+}
+function lineBlock(steps, key, { live = false, typing = false } = {}) {
+  if (!steps.length) return '';
+  if (live && typing && steps.at(-1).kind === 'thought') steps = [...steps.slice(0, -1), { ...steps.at(-1), typing: true, state: 'run' }];
+  return lineHtml(steps, { key, live, cache: stepHtmls, open: lineOpen.get(key) ?? live, esc, T, ic, md: lineMd, time: traceTime, more: (id) => lineMore.has(id), spin: spinNow });
+}
+// After a message came or went: the ones before it draw their steps, or leave them to it.
+function syncLine(s) {
+  if (!s || state.current?.id !== s.id) return;
+  for (const m of s.messages.slice(-16)) {
+    if (m.role === 'tool' || m.role === 'user') continue;
+    const el = document.getElementById(`m-${m.id}`); if (!el) continue;
+    if (!!lineOf(s, m)?.hidden !== !el.childElementCount) updateMessageEl(s, m);
+  }
+}
+function dropMessageEl(id) { document.getElementById(`m-${id}`)?.remove(); syncLine(state.current); }
+document.addEventListener('click', (e) => {
+  const head = e.target.closest?.('.tl > summary');
+  if (head) { const d = head.parentElement; lineOpen.set(d.dataset.tl, !d.open); return; }
+  const more = e.target.closest?.('[data-tl-more]'); if (!more) return;
+  e.preventDefault(); lineMore.add(more.dataset.tlMore);
+  const s = state.current; const m = s?.messages.find((x) => `m-${x.id}` === more.closest('.msg')?.id);
+  if (m) updateMessageEl(s, m);
+});
 function messageInner(s, m) {
   if (m.role === 'event') {
+    const line = lineOf(s, m);
+    if (line) return line.hidden ? '' : lineBlock(line.steps, line.key, { live: !!m.pending && state.running.has(s.id) });
     if (m.kind === 'chess') return chessCardHtml(m, s);
     if (m.kind === 'interrupted') return `<div class="muted ev-line">${ic('alert', 'inl')} ${esc(T(m.content))}</div>`;
     if (m.kind === 'fork') return `<div class="muted ev-line fork-done" data-fork="${esc(m.forkId || '')}">${ic('git-branch', 'inl')} ${esc(T('The chat “{0}” finished', m.content))}</div>`;
@@ -3285,16 +3409,9 @@ function messageInner(s, m) {
       if (m.pending) { const w = STUDIO_WORKING[m.what] || NOTE_WORKING[m.what] || ['Working', '']; return `<div class="status-line"><span class="spin"></span><b class="shimmer">${esc(w[0])}</b><span class="st-detail">${esc(m.detail || w[1])}</span></div>`; }
       return studioCard(m.studio);
     }
-    if (m.kind === 'pictures' && m.pending) return `<div class="status-line"><span class="spin"></span><b class="shimmer">${esc(T('Looking for pictures'))}</b><span class="st-detail notranslate">“${esc(m.query || '')}”</span></div>`;
-    if (m.kind === 'search' && m.pending) return `<div class="status-line"><span class="spin"></span><b class="shimmer">Searching</b><span class="st-detail">the web for “${esc(m.query || '')}”</span></div>`;
-    if (m.kind === 'fetch' && m.pending) return `<div class="status-line"><span class="spin"></span><b class="shimmer">Opening</b><span class="st-detail">${esc(m.url || m.host || '')}</span></div>`;
     if (m.kind === 'compact' && m.pending) return '<div class="status-line"><span class="spin"></span><b class="shimmer">Compacting</b><span class="st-detail">folding older messages into a summary to free context</span></div>';
-    if (m.kind === 'fetch') {
-      return `<details class="think link-ev ${m.ok ? 'ok' : 'bad'}"><summary>${ic(m.ok ? 'globe' : 'x')}<span class="ev-text">${esc(m.content)}</span><a class="ev-open" href="${esc(m.url)}" target="_blank" rel="noopener" title="Open in your browser">${esc(m.host || '')}</a></summary><div class="think-body">${esc(clipText(m.summary || '', 6000))}</div></details>`;
-    }
-    // (search results and earlier chats are other people's and the user's words, shown as they are; a summary of
-    // folded messages is the AI's own, shown as Markdown)
-    return `<details class="think"><summary>${ic(m.kind === 'search' || m.kind === 'recall' ? 'search' : m.kind === 'pictures' ? 'image' : m.kind === 'notes' ? 'note' : 'layers', 'inl')} ${esc(m.content)}</summary>${m.kind === 'compact' ? `<div class="think-body md">${md(m.summary || '')}</div>` : `<div class="think-body">${esc(m.summary || '')}</div>`}</details>`;
+    // (a summary of folded messages is the AI's own words, shown as Markdown; anything else as it is)
+    return `<details class="think"><summary>${ic('layers', 'inl')} ${esc(m.content)}</summary>${m.kind === 'compact' ? `<div class="think-body md">${md(m.summary || '')}</div>` : `<div class="think-body">${esc(m.summary || '')}</div>`}</details>`;
   }
   if (m.role === 'user' && m.shell) return shellCardHtml(m.shell);
   if (m.role === 'user' && m.wake) return `<div class="muted ev-line wake-ev">${ic('git-branch', 'inl')} ${esc(T('Carrying on with what those chats found'))}</div>`;
@@ -3317,12 +3434,16 @@ function messageInner(s, m) {
   // in and out of it between bursts made the caret, the height and the optical fixes flicker many times a second.
   const thinkTyping = isThinkTyping(m) || (!!m.streaming && !m.content && typedThink.has(m) && !!m.reasoning);
   const thinkingNow = (m.streaming && !m.content && !(m.toolCalls || []).length) || thinkTyping;
-  const shown = thinkTyping ? '' : shownText(m);
+  const line = lineOf(s, m);
+  if (line?.hidden) return '';
+  const shown = thinkTyping || (line && !line.answer) ? '' : answerParts(m).text;
   const typingNow = isTyping(m) || (!!m.streaming && typed.has(m) && !!shown);
-  if (m.reasoning) h += `<details class="think" ${thinkingNow ? 'open' : ''}><summary>${ic('sparkles', 'inl')} ${thinkingNow ? 'Thinking…' : 'Thought process'}</summary><div class="think-body md${thinkTyping ? ' typing-live' : ''}">${md(shownThink(m))}</div></details>`;
+  const lineLive = state.running.has(s.id) && !shown && !m.error && !m.stopped && s.messages.findLast((x) => x.role !== 'tool') === m;
+  if (line) h += lineBlock(line.steps, line.key, { live: lineLive, typing: thinkingNow });
   if (shown) h += `<div class="md body${typingNow ? ' typing-live' : ''}">${withMessage(s, m, typingNow, () => md(typingNow ? holdOpenFence(shown) : shown))}</div>`; // a half-typed closing ``` would show as one more code line
   if (m.quick?.length && s.messages.at(-1)?.id === m.id && !state.running.has(s.id)) h += `<div class="quick-opts">${m.quick.map((o) => `<button class="btn small" data-quick-send="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
-  for (const tc of m.toolCalls || []) h += toolCard(s, tc) + dataFlagHtml(toolResult(s, tc));
+  if (line?.tail.length) h += lineBlock(joinReads(line.tail), `${m.id}-after`, { live: false });
+  for (const tc of m.toolCalls || []) if (!line || !inLine(s, tc)) h += toolCard(s, tc) + dataFlagHtml(toolResult(s, tc));
   const live = liveStatus(s, m);
   if (live) h += `<div class="status-line"><span class="spin" style="animation-delay:-${Math.round(performance.now() % 800)}ms"></span><b class="shimmer" style="animation-delay:-${Math.round(performance.now() % 1600)}ms">${esc(live[0])}</b>${live[1] ? `<span class="st-detail">${esc(live[1])}</span>` : ''}</div>`;  if (m.error) h += `<div class="err">${ic('alert', 'inl')} ${esc(m.error)}</div>`;
   if (m.stopped) h += `<div class="muted" style="font-size:13px">${ic('stop', 'inl')} Stopped. Heckled off stage.</div>`;
@@ -3731,8 +3852,17 @@ function sleepCard(tc, res) {
   if (!res) return '';
   const z = res.sleep;
   const text = res.ok === false ? T('The timer did not start') : z ? T('Waited {0}: {1}', traceTime(z.sleptMs) || '0 s', T(SLEEP_WHY[z.why] || SLEEP_WHY.timer)) : T('Waited');
-  return `<div class="muted sl-line">${ic('clock', 'inl')} <span>${esc(text)}</span>${tc.args?.reason ? ` <span class="notranslate">· ${esc(String(tc.args.reason).slice(0, 120))}</span>` : ''}</div>`;
+  return `<div class="tool-line">${ic('clock', 'inl')}<span>${esc(text)}</span>${tc.args?.reason ? `<span class="tl-args-plain notranslate">· ${esc(String(tc.args.reason).slice(0, 120))}</span>` : ''}</div>`;
 }
+// The icon of a tool, on its card and in the trace.
+const TOOL_ICONS = {
+  list_dir: 'folder', read_file: 'file', write_file: 'file', edit_file: 'pencil', multi_edit: 'pencil', apply_patch: 'code',
+  lsp: 'code', repo_map: 'layers', run_code: 'code', screen_capture: 'eye', computer: 'monitor', create_image: 'image', create_sound: 'music', create_video: 'film', create_3d: 'box', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
+  roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', pick_color: 'palette', listen_to_sound: 'music', view_chat_image: 'image', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
+  search_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', find_images: 'image', search_chats: 'search', read_chat_notes: 'note',
+  inspect_frame: 'eye', scrub_clip: 'film', diff_frames: 'layers', test_copy: 'layers', rename_branch: 'git-branch', undo_changes: 'undo', sleep_timer: 'clock',
+};
+const toolIcon = (name) => TOOL_ICONS[name] || (name.startsWith('rea_') ? 'cpu' : name.startsWith('mcp_') || name === 'manage_mcp' ? 'layers' : 'sliders');
 function toolCard(s, tc) {
   const res = toolResult(s, tc);
   const run = state.running.get(s.id);
@@ -3747,11 +3877,11 @@ function toolCard(s, tc) {
   if (tc.name === VIEW_IMAGE_TOOL) return lookBackCard(s, tc, res);
   if (tc.name === 'ask_user') return askCard(tc, res, pending);
   if (tc.name === 'remember') {
-    return `<div class="muted" style="font-size:13px;margin:6px 0">${ic('bookmark', 'inl')} ${res?.ok === false ? 'Could not save a memory' : `Remembered: ${mdi(String(a.text || '').slice(0, 160))}`}</div>`;
+    return `<div class="tool-line">${ic('bookmark', 'inl')}<span>${res?.ok === false ? 'Could not save a memory' : `Remembered: ${mdi(String(a.text || '').slice(0, 160))}`}</span></div>`;
   }
   if (tc.name === 'sleep_timer' && !pending) return sleepCard(tc, res);
   if (tc.name === 'schedule_task') {
-    return `<div class="muted" style="font-size:13px;margin:6px 0">${ic('clock', 'inl')} ${res?.ok === false ? 'Could not schedule task' : `Scheduled automation: ${esc(String(a.name || ''))}`}</div>`;
+    return `<div class="tool-line">${ic('clock', 'inl')}<span>${res?.ok === false ? 'Could not schedule task' : `Scheduled automation: ${esc(String(a.name || ''))}`}</span></div>`;
   }
   if (tc.name === 'delegate_task') {
     const subs = tc.subCalls || [];
@@ -3777,13 +3907,7 @@ function toolCard(s, tc) {
   // manage_mcp waiting for an OAuth sign-in in the user's browser (server.js mcpOAuthConnect streams the link).
   const signIn = !res && run && tc.name === 'manage_mcp' ? /^Sign in to "([^"]+)" in your browser[^:]*: (https?:\/\/\S+)/m.exec(tc.live || '') : null;
   if (signIn) status = `<span class="t-status wait">${esc(T('Waiting for you to sign in to {0} in your browser', signIn[1]))}</span>`;
-  const icon = {
-    list_dir: 'folder', read_file: 'file', write_file: 'file', edit_file: 'pencil', multi_edit: 'pencil', apply_patch: 'code',
-    lsp: 'code', repo_map: 'layers', run_code: 'code', screen_capture: 'eye', computer: 'monitor', create_image: 'image', create_sound: 'music', create_video: 'film', create_3d: 'box', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
-    roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', pick_color: 'palette', listen_to_sound: 'music', view_chat_image: 'image', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
-    search_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', find_images: 'image', search_chats: 'search', read_chat_notes: 'note',
-    inspect_frame: 'eye', scrub_clip: 'film', diff_frames: 'layers', test_copy: 'layers', rename_branch: 'git-branch', undo_changes: 'undo', sleep_timer: 'clock',
-  }[tc.name] || (tc.name.startsWith('rea_') ? 'cpu' : tc.name.startsWith('mcp_') || tc.name === 'manage_mcp' ? 'layers' : 'sliders');
+  const icon = toolIcon(tc.name);
   const iconHtml = ic(icon, 'inl');
 
   let detail = '';
@@ -3962,7 +4086,7 @@ document.addEventListener('click', (e) => {
   const turn = e.target.closest?.('[data-md-turn]');
   if (turn) { turnModel(turn); return; }
   const pic = e.target.closest?.('[data-md-view]');
-  if (pic) { const img = pic.querySelector('img'); if (img?.src) openImageViewer({ src: img.src, name: pic.dataset.mdName || '', size: pic.dataset.mdSize?.split('x').map(Number), editable: false, hint: '' /* made by the AI: no message to edit */ }); }
+  if (pic) { const img = pic.querySelector('img'); if (img?.src) viewPicture(img); }
 });
 // "View in 3D" on a model's card: its four views become the model, to drag around.
 async function turnModel(btn) {
@@ -4282,6 +4406,7 @@ function scheduleUpdate(s, m) {
     const box = $('#messages');
     const list = rafPending; rafPending = new Set();
     for (const msg of list) updateMessageEl(state.current, msg);
+    syncLine(state.current);
     toBottom(box);
     if ([...list].some((x) => (x.toolCalls || []).some((t) => t.name === 'mark_chapter'))) renderRail(); // a new chapter's row
     updateJumpButtons();
@@ -4361,7 +4486,7 @@ function updateMessageEl(s, m) {
   const el = document.getElementById(`m-${m.id}`);
   if (!el) { renderMessages(); return; }
   const openDetails = $$('details', el).map((d) => d.open);
-  const thinkBody = $('.think-body', el);
+  const thinkBody = $('.tl-list', el) || $('.think-body', el);
   const thinkScroll = thinkBody?.scrollTop;
   const thinkPinned = thinkBody ? thinkBody.scrollHeight - thinkBody.scrollTop - thinkBody.clientHeight < 24 : false;
   const picked = saveSelection(el);
@@ -4377,9 +4502,9 @@ function updateMessageEl(s, m) {
     if (active?.isConnected && active !== document.activeElement) active.focus({ preventScroll: true });
   }
   paintCarousels(el);
-  $$('details', el).forEach((d, i) => { if (openDetails[i] && !d.classList.contains('think')) d.open = true; });
-  const tb = $('.think-body', el);
-  if (tb && thinkPinned && tb.classList.contains('typing-live')) tb.scrollTop = tb.scrollHeight; // follow the thinking as it is written
+  $$('details', el).forEach((d, i) => { if (openDetails[i] && !d.matches('.think, .tl')) d.open = true; });
+  const tb = $('.tl-list', el) || $('.think-body', el);
+  if (tb && thinkPinned && tb.closest('.tl.live')) tb.scrollTop = tb.scrollHeight; // follow the thinking as it is written
   else if (tb && thinkScroll) tb.scrollTop = thinkScroll;
   placeCaret(el);
   restoreSelection(el, picked);
@@ -4425,7 +4550,7 @@ function restoreSelection(el, p) {
 }
 // The caret goes right after the last character written, inside whatever block it is in (paragraph, list, code).
 function placeCaret(el) {
-  const body = $('.md.body.typing-live', el) || $('.think-body.typing-live', el);
+  const body = $('.md.body.typing-live', el) || $('.tl .typing-live', el);
   if (!body) return;
   // After a picture or an interactive part the caret stands on its own line: inside, it would stay there when the part
   // is kept from one redraw to the next.
@@ -5029,7 +5154,7 @@ async function lookupGap(s, run, gap, reply) {
     if (r.query !== gap.query) ev.content = `Didn’t know “${gap.term.slice(0, 60)}”, so searched the web for it`;
     ev.summary = hits.length ? hits.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n') : `Nothing that mentions “${gap.term}”.${Object.keys(r.errors || {}).length ? ` (${Object.entries(r.errors).map(([k, v]) => `${k}: ${v}`).join(', ')})` : ''}`;
   } catch (e) {
-    if (e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); document.getElementById(`m-${ev.id}`)?.remove(); throw e; }
+    if (e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); throw e; }
     ev.summary = `Search failed: ${e.message}`;
   }
   ev.ok = hits.length > 0;
@@ -5107,11 +5232,11 @@ async function autoOpenLinks(s, run) {
         }
         linkState.set(l.href, ev.ok || !/does not exist|DNS/i.test(ev.summary));
       } catch (e) {
-        if (e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); document.getElementById(`m-${ev.id}`)?.remove(); throw e; }
+        if (e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); throw e; }
         ev.ok = false; ev.summary = `Error: ${e.message}`;
       }
       // A bare "word.com" that doesn't resolve was probably not meant as a link: drop it quietly.
-      if (!ev.ok && !l.explicit) { s.messages.splice(s.messages.indexOf(ev), 1); document.getElementById(`m-${ev.id}`)?.remove(); continue; }
+      if (!ev.ok && !l.explicit) { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); continue; }
       const title = ev.ok ? (ev.summary.match(/^Title: (.+)$/m)?.[1] || '').trim() : '';
       ev.content = ev.ok ? `Read ${host}${title && title !== l.href ? ` · ${title.slice(0, 70)}` : ''}${ev.shot ? ' · screenshot in the Browser tab' : ''}` : `Couldn’t open ${host}`;
       delete ev.pending;
@@ -5386,7 +5511,7 @@ ${CRAFT}`);
   if (!lean && tools.some((t) => t.function.name === FIND_IMAGES_TOOL)) p.push(PICTURES_RULE);
   if (hasWebTool && !lean) p.push(LOOKUP_RULE); // the lean prompt has its own line
   if (!lean && weakFor(s, model)) p.push(brainRule()); // Big Brain's thinking aid for small models and low thinking levels
-  if (hasWebTool) p.push(`Web & Interactive Browser: you can search with web_search, fetch links/text with web_fetch, and interactively browse websites (navigate, click links/buttons, fill forms, go back, capture screenshots) using web_interact${tools.some((t) => t.function.name === 'web_interact') ? '' : ' (call it by name and it loads)'}. When you need to SEE something rather than read about it (what a thing looks like, a design or UI style the user means, a reference picture), search pictures with web_search type images (you get a picture of the results when you can see), and look at a real site with web_interact screenshot, zoom on details, and resize to mobile or tablet for responsive designs. Never bypass CAPTCHAs or anti-bot checks — report to the user if a URL is gated. Cite sources as Markdown links.`);
+  if (hasWebTool) p.push(`Web & Interactive Browser: you can search with web_search, fetch links/text with web_fetch, and interactively browse websites (navigate, click links/buttons, fill forms, go back, capture screenshots) using web_interact${tools.some((t) => t.function.name === 'web_interact') ? '' : ' (call it by name and it loads)'}. When you need to SEE something rather than read about it (what a thing looks like, a design or UI style the user means, a reference picture), search pictures with web_search type images (you get a picture of the results when you can see), and look at a real site with web_interact screenshot, zoom on details, and resize to mobile or tablet for responsive designs. ${searchRule(state.settings.browserSearch)} Never bypass CAPTCHAs or anti-bot checks — report to the user if a URL is gated. Cite sources as Markdown links.`);
   if (turnLinkPages(s)) {
     const canBrowse = tools.some((t) => t.function.name === 'web_interact');
     p.push(`The user's latest message contains link(s). Comedy Harness already opened them and attached what each page says, so you don't need to fetch them again. Answer from that content: explain what the site or page is, in plain words, and what it's for. If a link FAILED to open, say so plainly (for example: the site doesn't exist, the address is mistyped, or it's down) and still help with what you can tell from the address itself; never invent what a page you couldn't open says.${canBrowse ? ' If the user wants you to do something on the page (click, follow a link, fill a form, look further), use web_interact or web_fetch yourself without asking how.' : ''}`);
@@ -5856,7 +5981,7 @@ function buildMessages(s, model, sys) {
         const note = shotMsg.shotNote ? `[${shotMsg.shotNote}]`
           : shotMsg.soundShot
           ? '[The picture of the sound that listen_to_sound drew just now, from Comedy Harness, not typed by the user: waveform, spectrogram with the pitch line, loudness over time, times along the bottom.]'
-          : `[The screenshot ${shotMsg.toolName || 'web_interact'} took just now, from Comedy Harness, not typed by the user. Look at it for what it shows.]${shotMsg.shotSight ? shotVisionText(shotMsg.shotSight, { native: true, source: shotMsg.toolName || 'screenshot' }) : ''}`;
+          : `[The screenshot ${shotMsg.toolName || 'web_interact'} took just now, from Comedy Harness, not typed by the user. Look at it for what it shows. The user sees it under your answer by itself: write no tag, file name or placeholder for it.]${shotMsg.shotSight ? shotVisionText(shotMsg.shotSight, { native: true, source: shotMsg.toolName || 'screenshot' }) : ''}`;
         const b64 = String(shotMsg.shot).replace(/^data:[^,]*,/, '');
         out.push(model.provider === 'ollama' ? { role: 'user', content: note, images: [b64] } : { role: 'user', content: [{ type: 'text', text: note }, { type: 'image_url', image_url: { url: shotMsg.shot } }] });
       }
@@ -6482,7 +6607,7 @@ async function runTurn(s, opts = {}) {
       dropReply: (reply) => {
         const i = s.messages.indexOf(reply);
         if (i >= 0) s.messages.splice(i, 1);
-        document.getElementById(`m-${reply.id}`)?.remove();
+        dropMessageEl(reply.id);
         if (current === reply) current = null;
       },
       leave: (reply) => { dropEmpty(s, reply); if (current === reply) current = null; },
@@ -6665,6 +6790,7 @@ function appendMessageEl(s, m) {
   el.innerHTML = messageInner(s, m);
   box.append(el);
   paintLinks(el); paintPaths(el);
+  syncLine(s);
   toBottom(box, m.role === 'user'); // your own message always brings you back down
 }
 
@@ -6810,7 +6936,8 @@ async function executeTool(s, tc, run, asst) {
   // it wants is find_images, whose pictures it can show.
   if (tc.name === 'web_search' && /^(?:images?|pictures?|photos?)$/i.test(String(tc.args?.type || '')) && tc.args?.query && TOOL_TRIGGERS.some(([n, re]) => n === FIND_IMAGES_TOOL && re.test(lastAsk(s)))) Object.assign(tc, { name: FIND_IMAGES_TOOL, args: { query: tc.args.query } });
   if (tc.name === 'computer' || tc.name === 'screen_capture') computerTouched = true;
-  const prev = run.tool;
+  // (calls can run side by side: the one shown is the last that is still going, not the one before it in line)
+  (run.tools ||= []).push(tc);
   run.tool = tc;
   scheduleUpdate(s, asst);
   const t0 = Date.now();
@@ -6834,7 +6961,8 @@ async function executeTool(s, tc, run, asst) {
     if (r && notes.length) r.output = `${r.output}\n\n[Note from the user's hooks:\n${notes.join('\n\n')}]`;
     return r;
   } finally {
-    run.tool = prev;
+    run.tools = run.tools.filter((x) => x !== tc);
+    run.tool = run.tools.at(-1) || null;
     hooks.emit('tool:end', { chat: s, call: tc, ok: r?.ok !== false, ms: Date.now() - t0 });
   }
 }
@@ -7278,7 +7406,8 @@ async function viewChatImage(s, tc, run) {
   if (!p) return { ok: false, output: `There is no picture "${a.image}" in this chat. ${pictureListText(list)}` };
   let pic = p.data ? { mime: p.mime || 'image/png', data: p.data } : null;
   if (!pic && p.path) {
-    try { const r = await api('/api/studio/image', { method: 'POST', body: JSON.stringify({ path: p.path }), signal: run?.ac?.signal }); pic = { mime: r.mime, data: r.data }; }
+    const read = async (file) => { const r = await api('/api/studio/image', { method: 'POST', body: JSON.stringify({ path: file }), signal: run?.ac?.signal }); return { mime: r.mime, data: r.data }; };
+    try { pic = await read(p.path).catch((e) => { if (p.copy) return read(p.copy); throw e; }); } // (moved or deleted by the user: the chat's own copy)
     catch (e) { return { ok: false, output: `${p.ref} (${p.name}) could not be read again: ${e.message}. It may have been moved or deleted.` }; }
   }
   if (!pic?.data) return { ok: false, output: `${p.ref} (${p.name}) is no longer kept.` };
@@ -7460,7 +7589,7 @@ async function studioStep(s, run, what, detail, work) {
     if (r.spec) ev.spec = r.spec;
     noteFile(s, r.studio);
   } catch (e) {
-    if (run.ac.signal.aborted || e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); document.getElementById(`m-${ev.id}`)?.remove(); throw e; }
+    if (run.ac.signal.aborted || e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); throw e; }
     ev.ok = false;
     ev.studio = { kind: 'error', title: { pptx: 'Could not build the presentation', docx: 'Could not build the document', xlsx: 'Could not build the spreadsheet', ocr: 'Could not read the image', palette: 'Could not scan the colors', vision: 'Built-in vision could not look at the image', ...NOTE_ERRORS }[what] || 'That did not work', message: e.message };
     ev.note = `${ev.studio.title}: ${e.message}. Tell the user plainly that it failed and why; do not pretend it worked.`;
@@ -7871,7 +8000,7 @@ async function findVaultFor(s, run, { request, intent, fresh, broken, ask }) {
     ev.pending = true; ev.what = 'vault-hunt'; scheduleUpdate(s, ev);
     let hunted = null;
     try { hunted = await api('/api/obsidian/hunt', { method: 'POST', body: JSON.stringify({ fresh: !!fresh }), signal }); }
-    catch (e) { if (signal.aborted || e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); document.getElementById(`m-${ev.id}`)?.remove(); throw e; } }
+    catch (e) { if (signal.aborted || e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); throw e; } }
     delete ev.pending;
     found = hunted?.vaults || [];
     ev.studio = { ...ev.studio, found, hunted: true, usedRea: !!hunted?.usedRea };
@@ -7986,7 +8115,7 @@ async function autoNotes(s, model, run) {
       return { studio: r.meta?.studio, note: r.output };
     });
     if (ev.ok) return say(noteReply(ev.studio));
-    if (intent.soft && /No note called/.test(fail || '')) { s.messages.splice(s.messages.indexOf(ev), 1); document.getElementById(`m-${ev.id}`)?.remove(); return; }
+    if (intent.soft && /No note called/.test(fail || '')) { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); return; }
     const which = String(fail || '').match(/by "([^"]+)": (.+?)\. Ask/); // more than one note could be meant
     if (which) { const slot = pair.findIndex((x) => x.toLowerCase() === which[1].toLowerCase()); return ask(`Which **${which[1]}** do you mean?`, { kind: 'note-which', intent: { kind: 'link', pair }, slot: Math.max(0, slot), request: text }, { quick: which[2].split(', ').map((x) => x.replace(/\.md$/i, '')).slice(0, 6) }); }
     return say(`${ev.studio.message}.`);
@@ -9784,7 +9913,7 @@ async function autoCompact(s, model, run, messages, tools, { force = false, logE
       summary = mergeSummary(summary, `Earlier steps of the task in progress (their output was folded to free the context window; they ran as listed):\n${stepCrumbs(calls).join('\n')}`);
     }
   } catch (e) {
-    if (ev) { s.messages.splice(s.messages.indexOf(ev), 1); document.getElementById(`m-${ev.id}`)?.remove(); }
+    if (ev) { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); }
     throw e; // stopped by the user
   }
   keepFromFolded(s, folded, model, notes); // the user's own words, rules handed over in tool results, the notes
@@ -12663,7 +12792,7 @@ function dropEmpty(s, m) {
   if (!m || String(m.content || '').trim() || m.toolCalls?.length || String(m.reasoning || '').trim() || m.error) return;
   const i = s.messages.indexOf(m);
   if (i >= 0) s.messages.splice(i, 1);
-  document.getElementById(`m-${m.id}`)?.remove();
+  dropMessageEl(m.id);
 }
 // ---- apps ship ready to use (SHIP_RULE): update.bat and an installer (the checks: public/turnloop.js)
 // The user asked for an app to be built in their latest message (buildRequest: and didn't say to leave out the installer).
@@ -13863,10 +13992,12 @@ function bindEvents() {
     if (pic) {
       const a = state.attachments.find((x) => x.id === pic.closest('.attach-chip')?.dataset.id);
       if (a?.kind === 'image' && !a.loading) {
-        openImageViewer({ src: `data:${a.mime};base64,${a.data}`, name: a.name, mime: a.mime, editable: true, onSave: ({ data, mime }) => {
-          Object.assign(a, { data, mime, edited: true }); delete a.sight; delete a.sightCompanion; delete a.sightSummary; // built-in vision looks again at the new picture
+        const boxed = state.attachments.filter((x) => x.kind === 'image' && !x.loading);
+        const list = boxed.map((x) => ({ src: `data:${x.mime};base64,${x.data}`, name: x.name, mime: x.mime, editable: true, onSave: ({ data, mime }) => {
+          Object.assign(x, { data, mime, edited: true }); delete x.sight; delete x.sightCompanion; delete x.sightSummary; // built-in vision looks again at the new picture
           renderAttachments(); keepDraft(); toast('Saved your marks on the picture');
-        } });
+        } }));
+        openImageViewer({ ...list[boxed.indexOf(a)], list, at: boxed.indexOf(a) });
       }
       return;
     }

@@ -3858,3 +3858,17 @@
 3933	se quitó «Iniciar al iniciar sesión»
 3934	Iniciar al iniciar sesión: {0}
 3935	Descargado y comprobado: {0}. Instálalo tú: la carpeta de Comedy Harness también contiene otros archivos, y una actualización sustituye la carpeta entera.
+3936	Razonamiento y búsqueda
+3937	Buscó en la web
+3938	Buscando en la web «{0}»
+3939	Fuentes leídas
+3940	{0} sitios
+3941	1 sitio
+3942	Lo que leyó
+3943	Lo que encontró
+3944	Mostrar todos los sitios
+3945	Imagen anterior (←)
+3946	Imagen siguiente (→)
+3947	Motor de búsqueda…
+3948	Sin respuestas de IA encima de los resultados
+3949	La pestaña Navegador ahora busca con {0}

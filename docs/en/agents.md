@@ -185,6 +185,7 @@ For every AI in Comedy Harness (cloud and local models, every mode, helper agent
 Two places of the AI's own, both outside your projects (`lib/workfolders.js`, `public/scratchpad.js`):
 
 - **The Comedy Harness folder** (`Documents\Comedy Harness`, or the folder in `COMEDY_OUTPUT_DIR`) is where finished files go when a chat has no project folder. It has one subfolder per kind of file: `Images`, `Documents`, `Videos`, `Sounds`, `3D`, and `Projects\<name>` for a whole app. Every AI is told this. A file written loose in the folder is moved into the right subfolder by its type (`.png` into `Images`, `.docx` into `Documents`…), a folder named `images` or `media\images` is folded into `Images`, and a folder the AI made up there (`cheese-guide\index.html`) goes under `Projects`, so the folder doesn't fill up with strays.
+- **Screenshots**: every picture the AI takes of the screen or of a web page is saved in `Documents\Comedy Harness\Screenshots`, named by what took it, when, and the site. They stay until you delete them, also when their chat is deleted.
 - **The scratchpad** is a private folder for each chat (`scratch\<chat id>` in the data folder) for drafts, test renders and temporary scripts. The AI writes `scratchpad/draft.png`, and the app and the CLI turn that into the real path before the call runs. The folder is an allowed folder for that chat, so it needs no approval, and only the finished file goes to you. `GET /api/scratch?sessionId=…` lists what is in a chat's scratchpad, `POST /api/scratch/keep` (`sessionId`, `path`, optionally `workspace`) copies a file to the project folder or the Comedy Harness folder (never over an existing file), and `POST /api/scratch/clear` empties it. The Files tab lists a chat's scratchpad with **Keep**, **Open folder** and **Clear scratchpad**. The scratchpad of a deleted chat is removed at start-up once it is a week old.
 
 <a id="the-reasoning-loop-and-its-trace"></a>
@@ -193,6 +194,7 @@ Two places of the AI's own, both outside your projects (`lib/workfolders.js`, `p
 
 Every model works in the same loop: think, act, look at the result, repeat, then answer (`public/react.js`, `public/turnloop.js`).
 
+- **Thinking and search** is one block in the chat: thoughts, web searches and the pages read that follow each other, each step with its title and the sites it used. It is open while the AI works on it and closes when the answer begins; click it to open it again.
 - **Trace** under an answer shows the whole way there, step by step: what the AI thought, what it did, what came back, and how long each part took. **Copy** gives it as text, **Save** as a `.jsonl` file. It is read from the chat itself, so older chats have traces too.
 - **Models that can't call tools** work in Agent, Goal and Boost mode as well: they write one decision at a time, and Comedy Harness runs it under the same permissions and checks.
 - **Out of steps?** The AI gets one last reply to say what it has and what is not done, instead of stopping silently. The same happens when it only repeats calls that change nothing. If every change to a file failed, the answer says so, whatever the model claims.

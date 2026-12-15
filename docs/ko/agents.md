@@ -185,6 +185,7 @@ Comedy Harness의 모든 AI(클라우드와 로컬 모델, 모든 모드, 도우
 AI 자신의 장소 두 곳으로, 둘 다 내 프로젝트 밖에 있습니다(`lib/workfolders.js`, `public/scratchpad.js`):
 
 - **Comedy Harness 폴더**(`Documents\Comedy Harness`, 또는 `COMEDY_OUTPUT_DIR`의 폴더)는 채팅에 프로젝트 폴더가 없을 때 완성된 파일이 가는 곳입니다. 파일 종류마다 하위 폴더가 있습니다: `Images`, `Documents`, `Videos`, `Sounds`, `3D`, 그리고 앱 전체를 위한 `Projects\<name>`. 모든 AI가 이를 안내받습니다. 폴더에 그냥 쓴 파일은 종류에 따라 알맞은 하위 폴더로 옮겨지고(`.png`는 `Images`로, `.docx`는 `Documents`로…), `images`나 `media\images`라는 폴더는 `Images`에 합쳐지며, AI가 거기에 지어낸 폴더(`cheese-guide\index.html`)는 `Projects` 아래로 가므로 폴더에 떠도는 파일이 쌓이지 않습니다.
+- **스크린샷**: AI가 찍은 화면이나 웹 페이지 그림은 모두 `Documents\Comedy Harness\Screenshots`에 도구, 시간, 사이트 이름으로 저장됩니다. 채팅을 삭제해도 직접 지울 때까지 남습니다.
 - **메모장(scratchpad)**은 초안, 테스트 렌더, 임시 스크립트를 위한 채팅별 비공개 폴더입니다(데이터 폴더의 `scratch\<chat id>`). AI가 `scratchpad/draft.png`라고 쓰면 앱과 CLI가 호출이 실행되기 전에 이를 실제 경로로 바꿉니다. 이 폴더는 그 채팅의 허용된 폴더이므로 승인이 필요 없고, 완성된 파일만 나에게 전달됩니다. `GET /api/scratch?sessionId=…`는 채팅의 메모장에 있는 것을 나열하고, `POST /api/scratch/keep`(`sessionId`, `path`, 선택 사항 `workspace`)은 파일을 프로젝트 폴더나 Comedy Harness 폴더로 복사하며(이미 있는 파일 위에는 절대 덮어쓰지 않음), `POST /api/scratch/clear`는 비웁니다. 파일 탭에는 채팅의 메모장이 **유지**, **폴더 열기**, **스크래치패드 비우기**와 함께 나열됩니다. 삭제된 채팅의 메모장은 일주일이 지나면 시작할 때 제거됩니다.
 
 <a id="the-reasoning-loop-and-its-trace"></a>
@@ -193,6 +194,7 @@ AI 자신의 장소 두 곳으로, 둘 다 내 프로젝트 밖에 있습니다(
 
 모든 모델은 같은 루프로 일합니다. 생각하고, 실행하고, 결과를 보고, 반복한 뒤 답합니다(`public/react.js`, `public/turnloop.js`).
 
+- **생각과 검색**은 채팅 안의 한 블록입니다. 이어지는 생각, 웹 검색, 읽은 페이지가 단계별로 제목과 사용한 사이트와 함께 나옵니다. AI가 작업하는 동안 열려 있고 답변이 시작되면 닫힙니다. 클릭하면 다시 열립니다.
 - 답변 아래의 **추적**은 거기까지의 과정을 단계별로 보여 줍니다. AI가 생각한 것, 한 일, 돌아온 결과, 각 부분에 걸린 시간입니다. **복사**하면 텍스트로, **저장**하면 `.jsonl` 파일로 얻습니다. 채팅 자체에서 읽으므로 예전 채팅에도 추적이 있습니다.
 - **도구를 호출하지 못하는 모델**도 Agent, Goal, Boost 모드에서 일합니다. 한 번에 하나씩 결정을 쓰면 Comedy Harness가 같은 권한과 검사 아래에서 실행합니다.
 - **단계를 다 썼다면?** 조용히 멈추는 대신, AI가 마지막으로 한 번 답하며 얻은 것과 끝내지 못한 것을 말합니다. 아무것도 바꾸지 못하는 호출만 되풀이할 때도 마찬가지입니다. 어떤 파일에 대한 변경이 모두 실패했다면, 모델이 뭐라고 하든 답변에 그 사실이 적힙니다.
