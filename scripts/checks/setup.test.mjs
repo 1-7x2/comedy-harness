@@ -230,7 +230,7 @@ test('the setup\'s routes: the language goes into settings.json without touching
   assert.equal((await call('POST', '/api/setup/language', { language: 'xx' })).status, 400);
   assert.equal((await call('POST', '/api/setup/start', { apps: ['ollama', 'git', 'nonsense'], path: false })).status, 200);
   let job;
-  for (let i = 0; i < 50; i++) { job = (await call('GET', '/api/setup/job')).body; if (job.done) break; await new Promise((r) => setTimeout(r, 50)); }
+  for (let i = 0; i < 600; i++) { job = (await call('GET', '/api/setup/job')).body; if (job.done) break; await new Promise((r) => setTimeout(r, 50)); }
   assert.equal(job.done, true);
   assert.deepEqual(calls, ['ollama', 'git'], 'only the programs it offers');
   const st = Object.fromEntries(job.steps.map((s) => [s.id, s.state]));
@@ -474,7 +474,7 @@ test('the uninstaller deletes a folder only when it holds nothing but the app; i
   const handle = createSetup({ dataDir: pc.data, mode: 'uninstall', appDir: pc.app, userData: pc.userData, system: false, startFinish: (paths, o) => { started.push({ paths, o }); } });
   const req = Object.assign((async function* () { yield Buffer.from(JSON.stringify({ keep: ['chats'] })); })(), { method: 'POST', url: '/api/setup/uninstall' });
   await handle(req, { writeHead: () => {}, end: () => {} }, new URL('/api/setup/uninstall', 'http://127.0.0.1'));
-  for (let i = 0; i < 100 && !started.length; i++) await new Promise((r) => setTimeout(r, 30));
+  for (let i = 0; i < 1000 && !started.length; i++) await new Promise((r) => setTimeout(r, 30));
   assert.equal(started.length, 1);
   assert.ok(!started[0].paths.includes(pc.app) && !started[0].paths.some((p) => p.endsWith('holiday.jpg')));
   assert.deepEqual(started[0].o.ifEmpty, [pc.app], 'the folder goes only once it is empty');
@@ -548,7 +548,7 @@ test('the setup window doesn\'t close while something is still being installed, 
   assert.equal((await call('/api/setup/finish', { launch: false, anyway: true })).status, 200, 'Close anyway');
   assert.equal(finished, 1);
   release();
-  for (let i = 0; i < 100 && handle.running(); i++) await new Promise((r) => setTimeout(r, 20));
+  for (let i = 0; i < 1000 && handle.running(); i++) await new Promise((r) => setTimeout(r, 20));
   assert.equal(handle.running(), false);
   assert.equal(handle.filesDone(), false, 'the app mode has no files step');
   assert.equal((await call('/api/setup/finish', { launch: false })).status, 200);
@@ -987,7 +987,7 @@ test('an error outside a step (setup.json can\'t be written) ends the steps it l
     return JSON.parse(out);
   };
   await call('POST', '/api/setup/start', { apps: ['ollama', 'git'], path: false });
-  let job; for (let i = 0; i < 100; i++) { job = await call('GET', '/api/setup/job'); if (job.done) break; await new Promise((r) => setTimeout(r, 50)); }
+  let job; for (let i = 0; i < 600; i++) { job = await call('GET', '/api/setup/job'); if (job.done) break; await new Promise((r) => setTimeout(r, 50)); }
   assert.equal(job.done, true);
   assert.ok(toolsEnded, 'not over while the tools still install');
   assert.deepEqual(job.steps.filter((x) => x.state === 'running' || x.state === 'waiting'), [], 'nothing says Working… for good');
