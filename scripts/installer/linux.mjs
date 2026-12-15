@@ -14,6 +14,7 @@ import {
   REPO_ROOT, PRODUCT_NAME, PKG_NAME, HOMEPAGE,
   toLF, cleanVersion, debianVersion, resolveVersion, parseInstallerArgs, dirSizeBytes, formatBytes,
 } from './common.mjs';
+import { unknownFiles } from '../../lib/setup/appfiles.js';
 
 export const LINUX_BIN = 'comedy-harness';
 export const DEFAULT_LINUX_APP_DIR = path.join(REPO_ROOT, 'dist', 'Comedy Harness-linux-x64');
@@ -189,6 +190,19 @@ export function renderUserInstallSh({ version } = {}) {
     'if [ ! -x "${SCRIPT_DIR}/app/comedy-harness" ]; then',
     '  echo "Error: ${SCRIPT_DIR}/app/comedy-harness was not found. Run install.sh from the extracted archive." >&2',
     '  exit 1',
+    'fi',
+    '',
+    '# On a desktop, the setup window (electron/setupmode.js) shows the checklist, the progress and the guides, and runs',
+    '# this script again with --silent to put the files in place. When it cannot open (a sandbox that needs root, for one),',
+    '# the install goes on here in the terminal.',
+    'if [ "$SILENT" -eq 0 ] && [ -z "${CH_SETUP_CONSOLE:-}" ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; }; then',
+    '  ch_code=0',
+    '  # CH_SETUP_PREFIX: the window installs where --prefix said, with this script again.',
+    '  CH_SETUP_PREFIX="${PREFIX}" CH_SETUP_SH="${SCRIPT_DIR}/install.sh" "${SCRIPT_DIR}/app/comedy-harness" --setup || ch_code=$?',
+    '  if [ "$ch_code" -eq 0 ]; then exit 0; fi',
+    '  # 3: the window was closed before the files were in place.',
+    '  if [ "$ch_code" -eq 3 ]; then echo "The setup was closed before Comedy Harness was installed, so nothing was installed."; exit 1; fi',
+    '  echo "The setup window could not open; installing here instead."',
     'fi',
     '',
     '# Detect running instances from INSTALL_DIR only (never kill processes by name alone).',
@@ -444,6 +458,10 @@ export function buildLinuxInstallers({
   if (!fs.existsSync(path.join(resolvedApp, LINUX_BIN))) {
     throw new Error(`Expected executable "${LINUX_BIN}" inside ${resolvedApp}. Pass the already-packaged Linux app folder with --app <dir>.`);
   }
+  // A new Electron can bring new files. Without their names in the list, the setup, Update now and the uninstaller would
+  // take an installed copy for a folder that also holds files of yours.
+  const extra = unknownFiles(fs.readdirSync(resolvedApp), false);
+  if (extra.length) throw new Error(`The packaged app has files that lib/setup/appfiles.js doesn't list: ${extra.join(', ')}. Add them to APP_FILES.`);
   const resolvedIcon = path.resolve(iconPath);
   if (!fs.existsSync(resolvedIcon)) {
     throw new Error(`App icon not found at ${resolvedIcon}.`);

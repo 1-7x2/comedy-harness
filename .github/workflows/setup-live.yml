@@ -1,0 +1,56 @@
+# The setup's checklist (lib/setup/apps.js) for real, on GitHub's throwaway machines: Ollama, Obsidian, Git and GitHub
+# CLI are downloaded, checked and installed the way the setup window does it, and must be found afterwards. Only when
+# the setup's code changes (and by hand), because it downloads a few hundred MB.
+#   Windows  Obsidian (its setup, checked against its signature), GitHub CLI (Comedy Harness's own copy). Ollama's
+#            Windows setup is 2 GB, so it is left out here; the path is the same as Obsidian's.
+#   macOS    Ollama and Obsidian into ~/Applications, after Apple's signature check, and GitHub CLI
+#   Linux    Obsidian's .deb and Git with the package manager (as root, which is what pkexec gives), and GitHub CLI
+name: Setup checklist
+
+on:
+  pull_request:
+    paths: ['lib/setup/**', 'scripts/setup-live.mjs', '.github/workflows/setup-live.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: setup-live-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            apps: obsidian gh
+          - os: macos-15
+            apps: ollama obsidian gh
+          - os: ubuntu-24.04
+            apps: obsidian git gh
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      # GitHub's runners share addresses, and without a token its API soon answers 403
+      COMEDY_GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26 }
+      # The setup's own checks on this system too (pull requests run the others on Windows only)
+      - name: The setup's checks
+        run: node --test scripts/checks/setup.test.mjs
+      - name: Install the checklist's programs
+        if: runner.os != 'Linux'
+        env:
+          # macOS: into ~/Applications, as for a user who can't write /Applications
+          COMEDY_SETUP_HOME: ${{ runner.os == 'macOS' && runner.temp || '' }}
+        run: node scripts/setup-live.mjs ${{ matrix.apps }}
+      - name: Install the checklist's programs (as root, like pkexec)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get remove -y git git-man >/dev/null 2>&1 || true
+          sudo -E env "PATH=$PATH" node scripts/setup-live.mjs ${{ matrix.apps }}

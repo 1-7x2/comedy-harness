@@ -3629,3 +3629,230 @@
 3706	Membiarkan perubahan apa adanya; tidak ada commit atau push.
 3707	Di proyek Git, AI bekerja di branch baru, bukan di main. Sebelum pull request, AI memberinya nama yang cocok, dan kamu bisa mengganti namanya di kotak pesan.
 3708	Belum selesai: semua perubahan pada {0} gagal, jadi isinya masih seperti sebelumnya.
+3709	Lokasi
+3710	Yang ditambahkan
+3711	Cara memakainya
+3712	Apa yang terjadi
+3713	Menghapus
+3714	Selamat datang di Comedy Harness
+3715	Pintasan di desktop
+3716	Menu Start selalu mendapat satu.
+3717	Comedy Harness dipasang di mana?
+3718	Dipasang hanya untukmu, jadi tidak perlu hak administrator.
+3719	Folder yang sudah berisi file lain akan mendapat folder Comedy Harness di dalamnya, jadi tidak ada milikmu yang tertimpa.
+3720	Perintah comedy dan gh di terminal
+3721	Supaya kamu bisa mengetik comedy (versi terminal Comedy Harness) dan gh di terminal baru mana pun. Panduannya memakai keduanya.
+3722	Menjalankan model AI di PC ini, gratis dan pribadi. Comedy Harness memakainya untuk setiap model lokal.
+3723	Catatan sebagai file Markdown biasa di folder milikmu. Setiap AI di Comedy Harness bisa menulis catatan di sana.
+3724	Menyimpan riwayat proyekmu. Comedy Harness memakainya untuk membatalkan perubahan, worktree, dan tab Git.
+3725	GitHub dari terminal: masuk sekali, dan Comedy Harness bisa bekerja dengan pull request, issue, dan pemeriksaanmu.
+3726	Tempat REA, server bahasa, dan banyak server MCP berjalan, bila PC ini belum punya versi yang cukup baru.
+3727	Reverse Engineer Anything: alat untuk membongkar aplikasi, file, dan halaman.
+3728	Peta kode sebuah proyek, supaya AI menemukan tempat yang tepat sekali jalan.
+3729	Memendekkan keluaran perintah yang panjang sebelum dibaca AI, sehingga menghemat token.
+3730	Server bahasa dan pemformat
+3731	Galat, definisi, dan penggantian nama untuk TypeScript, Python, Rust, Go, C, dan lainnya, serta format yang rapi.
+3732	Sudah ada di PC ini
+3733	Unduh sendiri
+3734	Meminta kata sandimu
+3735	Mau tambah apa lagi?
+3736	Centang yang perlu dipasang di PC ini. Semuanya berasal dari unduhan resmi pembuatnya dan diperiksa sebelum dipasang.
+3737	Selalu disertakan
+3738	Salinan milik Comedy Harness sendiri, di folder datanya, supaya nanti tidak ada yang kurang. Program yang sudah kamu punya dipakai apa adanya.
+3739	Alat bawaannya
+3740	Perintah comedy dan salinan kode untuk terminal
+3741	Pintasan, tautan, dan koneksi
+3742	Program yang kamu centang
+3743	Folder aplikasi itu sendiri, setelah jendela ini ditutup
+3744	Tidak berhasil
+3745	Dapatkan dari {0}
+3746	Sedang menyiapkan
+3747	Hampir semuanya siap
+3748	Semua sudah siap
+3749	Ini butuh beberapa menit, lebih lama untuk unduhan besar seperti Ollama. Sambil menunggu, kamu bisa membaca panduannya.
+3750	Yang tidak berhasil menjelaskan alasannya, dengan tautan untuk mendapatkannya sendiri.
+3751	Semuanya sudah terpasang.
+3752	Baca panduannya
+3753	Ada di PC ini
+3754	Ollama sedang berjalan
+3755	Ollama belum berjalan
+3756	Perintahnya tidak ditambahkan ke terminal, jadi ketik gh dengan path lengkapnya: {0}
+3757	Cara memakai {0}
+3758	Berikutnya: {0}
+3759	Beberapa unduhan masih berjalan. Kalau kamu membuka Comedy Harness sekarang, ia akan menyelesaikannya sendiri.
+3760	Buka kapan saja dari menu Start, desktop, atau daftar aplikasimu.
+3761	Panduan ini bisa dibuka lagi dari Pengaturan → Umum → Panduan penyiapan.
+3762	Comedy Harness sudah siap
+3763	Comedy Harness itu sendiri
+3764	Folder aplikasi itu sendiri.
+3765	Program dan daftar yang diunduhnya
+3766	Node.js, REA, CodeGraph, server bahasa, dan sejenisnya, di folder datanya. Semuanya kembali sendiri kalau kamu memasangnya lagi.
+3767	Cache dan log
+3768	Yang disimpan aplikasi supaya lebih cepat dibuka, dan log-nya.
+3769	File pemasang
+3770	File yang kamu pakai untuk memasangnya.
+3771	Obrolanmu
+3772	Setiap percakapan, beserta draf, titik simpan, dan memorinya.
+3773	Pengaturan dan kuncimu
+3774	Kunci API penyediamu, model, izin, dan semua yang kamu atur.
+3775	File yang dibuat AI untukmu
+3776	Gambar, dokumen, proyek, dan salinan file-mu dari sebelum AI mengubahnya.
+3777	Skill, aturan, dan tambahanmu sendiri
+3778	Yang kamu tulis untuk Comedy Harness di folder home-mu.
+3779	Pekerjaan yang belum selesai di salinan worktree Git
+3780	Salinan proyekmu tempat seorang pembantu bekerja, dengan perubahan yang mungkin belum masuk ke proyekmu.
+3781	Ollama dan modelnya
+3782	Model yang kamu unduh juga ikut dihapus.
+3783	Vault dan catatanmu tetap ada.
+3784	Proyekmu dan riwayatnya tetap ada.
+3785	Melihat apa saja yang ditinggalkan Comedy Harness di PC ini…
+3786	Comedy Harness masih terbuka ({0} jendela atau pembantu). Tutup dulu, atau biarkan pencopot pemasangan yang menutupnya.
+3787	Tutup
+3788	Salinan ini berjalan dari folder sumber dengan Git, jadi folder itu tetap ada.
+3789	Akun sandbox Windows
+3790	Dua pengguna Windows dan aturan firewall yang dibuat Sandbox. Windows meminta hak administrator.
+3791	Hapus semuanya juga
+3792	Simpan semuanya
+3793	Program yang dipasang oleh penyiapan
+3794	Ini menghapus untuk selamanya: {0}. Tekan Copot pemasangan sekali lagi untuk melanjutkan.
+3795	Copot pemasangan Comedy Harness
+3796	Semua yang dipasang Comedy Harness di PC ini dihapus. Yang tidak bisa dikembalikan setelah dihapus tetap disimpan, kecuali kamu menghapus centangnya.
+3797	Dihapus
+3798	Pintasannya dan entrinya di Aplikasi terpasang, mulai saat masuk, tautan comedy://, koneksinya di IDE dan browsermu, serta perintah comedy.
+3799	Copot pemasangan
+3800	Menghapus Comedy Harness
+3801	Ini butuh sebentar.
+3802	Yang kamu simpan masih ada di sini, siap kalau kamu memasangnya lagi:
+3803	Tidak ada yang tersisa. Foldernya sendiri hilang begitu jendela ini ditutup.
+3804	Apa yang dilakukan
+3805	Comedy Harness sudah dicopot
+3806	Penyiapan tidak bisa dimulai
+3807	Ollama menjalankan model AI di PC ini, gratis dan tanpa mengirim obrolanmu ke mana pun. Comedy Harness memakainya untuk setiap model lokal.
+3808	Jalankan Ollama
+3809	Ollama berjalan sendiri setelah dipasang dan menunggu di tray, di kanan bawah dekat jam. Kalau tidak ada di sana, buka menu Start, ketik Ollama, lalu tekan Enter.
+3810	Comedy Harness juga menjalankan Ollama sendiri setiap kali ia tidak berjalan, jadi biasanya tidak ada yang perlu dilakukan.
+3811	Buka Ollama dari Applications. Seekor llama kecil muncul di bilah menu di atas layar. Pertama kali, Ollama meminta izin memasang alat baris perintahnya: jawab ya, supaya perintah di bawah bisa dipakai di Terminal.
+3812	Pemasangnya sudah menjadikan Ollama layanan yang berjalan bersama PC. Untuk melihat apakah ia berjalan, atau menjalankannya secara manual bila tidak:
+3813	Buka terminal
+3814	Tekan tombol Windows, ketik Terminal, lalu tekan Enter. (Windows 10: ketik PowerShell sebagai gantinya.)
+3815	Tekan ⌘ Spasi, ketik Terminal, lalu tekan Return.
+3816	Tekan Ctrl+Alt+T, atau cari Terminal di antara aplikasimu.
+3817	Cek apakah Ollama menjawab
+3818	Ketik ini lalu tekan Enter. Versinya muncul saat Ollama sudah siap.
+3819	Unduh model
+3820	Model adalah AI-nya sendiri. gemma4:e4b bagus untuk yang pertama: ia pandai memakai alat dalam mode Agen dan butuh sekitar 6 GB. Yang lebih kecil cocok untuk PC dengan memori lebih sedikit.
+3821	Unduh salah satunya di sini, atau ketik perintahnya di terminal:
+3822	Mengobrol dengannya di terminal
+3823	Ketik pesan lalu tekan Enter. /bye mengakhiri obrolan.
+3824	Lihat dan hapus model
+3825	model yang ada di PC ini
+3826	yang sedang dimuat sekarang
+3827	hapus yang sudah tidak kamu perlukan
+3828	Pakai di Comedy Harness
+3829	Pilih model di menu model di samping kotak pesan. Model yang kamu unduh di Comedy Harness sendiri juga muncul di sana.
+3830	Obsidian menyimpan catatanmu sebagai file Markdown biasa di sebuah folder di PC-mu, yang disebut vault. Setelah terhubung, setiap AI di Comedy Harness bisa menulis catatan di sana untukmu.
+3831	Pertama kali, ia menampilkan layar awal dengan beberapa cara untuk mulai.
+3832	Buat vault
+3833	Di samping “Create new vault”, tekan “Create”. Beri nama vault-nya, pilih di mana foldernya disimpan (Documents adalah tempat yang bagus), lalu tekan “Create” lagi.
+3834	Buat folder
+3835	Di daftar file di kiri, tekan tombol Folder baru di bagian atas (atau klik kanan daftarnya dan pilih Folder baru), lalu ketik namanya dan tekan Enter.
+3836	Tekan tombol Catatan baru di sebelahnya, atau {0}. Ketik nama di atas, lalu tulis di bawahnya. Obsidian menyimpan selagi kamu mengetik.
+3837	Menulis dengan Markdown
+3838	Beberapa tanda sudah cukup untuk mulai:
+3839	judul
+3840	daftar
+3841	kotak centang
+3842	tebal dan miring
+3843	tautan ke catatan (dibuat saat kamu membukanya)
+3844	tag, untuk menemukan catatan yang saling terkait
+3845	Menemukan jalan
+3846	buka catatan lewat namanya
+3847	cari di semua catatan
+3848	semua perintah Obsidian
+3849	buka tautan di tab baru
+3850	Hubungkan ke Comedy Harness
+3851	Di Comedy Harness, buka Pengaturan → Obsidian lalu pilih folder vault-nya (Comedy Harness menampilkan vault yang dikenal Obsidian). Setelah itu minta AI mana pun untuk “membuat catatan tentang…” dan catatannya masuk ke vault-mu. Folder bernama DO NOT READ tidak pernah dibuka.
+3852	Dengan Git dan GitHub CLI, kamu dan Comedy Harness bisa menyimpan riwayat proyek, membagikannya di GitHub, dan bekerja dengan pull request, issue, dan pemeriksaan.
+3853	Buat akun GitHub
+3854	Gratis. Lewati ini kalau kamu sudah punya.
+3855	Buka github.com/signup
+3856	Tekan tombol Windows, ketik Terminal, lalu tekan Enter. Terminal yang sudah terbuka sebelum penyiapan belum mengenal perintah barunya: buka yang baru.
+3857	Masuk ke GitHub
+3858	Ketik ini lalu tekan Enter, kemudian jawab pertanyaannya dengan tombol panah dan Enter:
+3859	Ia menampilkan kode sekali pakai. Tekan Enter, lalu tempel kodenya di halaman GitHub yang terbuka. Setelah itu tekan Authorize.
+3860	Biarkan Git memakai login ini
+3861	Beri tahu Git siapa kamu
+3862	Git menulis nama dan email ini di setiap perubahan yang kamu simpan. Pakai email akun GitHub-mu, atau email privat yang diberikan GitHub di pengaturan emailnya.
+3863	Periksa
+3864	Nama akunmu muncul kalau kamu sudah masuk.
+3865	Beberapa hal untuk dicoba
+3866	repositori privat baru, disalin ke PC ini
+3867	salinan dari repositori yang sudah ada
+3868	pull request dari branch yang sedang kamu pakai
+3869	issue yang masih terbuka
+3870	Tab Git, pull request, dan PR Watch memakai login ini, jadi tidak ada lagi yang perlu diatur.
+3871	Panduan penyiapan
+3872	Copot pemasangan Comedy Harness…
+3873	Copot pemasangan Comedy Harness?
+3874	Comedy Harness ditutup dan pencopot pemasangan dibuka. Ia menunjukkan apa yang dihapus dan apa yang kamu simpan sebelum melakukan apa pun.
+3875	Buka pencopot pemasangan
+3876	CodeGraph, RTK, dan REA
+3877	Diunduh hanya bila sesuatu di atas membutuhkannya dan PC ini belum punya.
+3878	REA memberi setiap AI alat rekayasa baliknya. Comedy Harness memasangnya sendiri di latar belakang; kalau masih belum ada, buka Pengaturan → Umum → Kecerdasan kode lalu tekan Pasang yang belum ada.
+3879	Buat catatan
+3880	Penyiapan Comedy Harness
+3881	Langkah
+3882	Jalankan Ollama dulu
+3883	Beberapa unduhan masih berjalan. Menutup penyiapan sekarang akan menghentikannya.
+3884	Tetap menunggu
+3885	Beberapa unduhan masih berjalan. Tunggu sampai selesai sebelum menutup penyiapan.
+3886	Agen AI yang bekerja di PC Anda, dengan model di PC ini atau dari cloud. Pilih bahasa Anda dulu; aplikasi juga memakainya, dan Anda bisa mengubahnya nanti di Pengaturan.
+3887	Comedy Harness masih sedang dihapus. Jendela ini bisa ditutup setelah selesai.
+3888	Penghapus instalasi tidak bisa dimulai: {0}
+3889	{0} menjawab {1}
+3890	{0} menjawab {1} (terlalu banyak permintaan saat ini; coba lagi nanti)
+3891	Rilis terbaru {0} ({1}) tidak punya berkas untuk PC ini
+3892	GitHub tidak mencantumkan checksum untuk {0}, jadi tidak dipasang
+3893	ini memerlukan hak administrator, dan pkexec (jendela kata sandi) tidak ada di PC ini
+3894	tidak ada cara untuk memasangnya sendiri di sini
+3895	tidak kunjung datang
+3896	{0} tidak selesai
+3897	Alat pengembang Apple tidak terpasang (jendelanya ditutup, atau butuh waktu lebih lama)
+3898	jendela kata sandi ditutup
+3899	{0} tidak ditandatangani oleh penerbit {1}, jadi tidak dijalankan (kata Windows: {2})
+3900	penginstalnya berakhir dengan kode {0}
+3901	Skrip instalasi Ollama tidak selesai
+3902	zip tidak bisa diekstrak
+3903	image disk tidak bisa dibuka
+3904	{0} tidak berisi {1}.app
+3905	{0}.app tidak lolos pemeriksaan tanda tangan Apple, jadi tidak dipasang
+3906	{0}.app tidak bisa disalin
+3907	berkas tidak bisa disalin
+3908	aplikasi tidak bisa disalin
+3909	PATH tidak bisa diubah
+3910	Tidak ada program terminal yang ditemukan
+3911	{0} tidak terpasang
+3912	Hanya Ollama, Obsidian, dan terminal yang bisa dibuka dari sini
+3913	settings.json tidak bisa dibaca, jadi bahasa tidak disimpan di sana
+3914	sudah berjalan
+3915	Penghapus instalasi berjalan dari aplikasi desktop.
+3916	dihapus: {0}
+3917	dilewati: {0}
+3918	tidak bisa menghapus {0}: {1}
+3919	dilepas: {0}
+3920	penangan comedy:// dilepas
+3921	{0} dikeluarkan dari PATH
+3922	{0} dikeluarkan dari PATH di {1}
+3923	{0}: penghapus instalasi tidak ditemukan
+3924	{0}: dihapus instalasinya
+3925	{0}: penghapus instalasi berakhir dengan kode {1}
+3926	{0}: tidak dihapus instalasinya
+3927	koneksi IDE dilepas
+3928	koneksi IDE: {0}
+3929	sandbox: {0}
+3930	berhenti: {0}
+3931	paket comedy-harness dilepas
+3932	paket comedy-harness tidak dilepas: {0}
+3933	“Mulai saat masuk” dilepas
+3934	Mulai saat masuk: {0}
+3935	Sudah diunduh dan diperiksa: {0}. Pasang sendiri: folder tempat Comedy Harness berada juga berisi file lain, dan pembaruan mengganti seluruh folder itu.
