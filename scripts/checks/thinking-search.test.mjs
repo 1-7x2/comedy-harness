@@ -151,6 +151,11 @@ test('pictures the AI takes are kept in Screenshots, named by what, when and whe
   assert.equal(path.basename(b), 'Browser 2026-12-16 09.05.07 example.com (2).png');
   assert.equal(path.dirname(await w.keepScreenshot(png, { label: 'Browser', where: '../../evil\\x', at, root })), path.join(root, 'Screenshots'));
   assert.equal(await w.keepScreenshot('data:text/html;base64,PGI+', { root }), '');
+  // A broken link has the name already: it looks free (nothing is there to read) and is not.
+  const taken = path.join(root, 'Screenshots', 'Linked 2026-12-16 09.05.07.png'); let linked = true;
+  try { fs.symlinkSync(path.join(root, 'nowhere.png'), taken); } catch { linked = false; } // (Windows may not let a user make links)
+  if (linked) assert.equal(path.basename(await w.keepScreenshot(png, { label: 'Linked', at, root })), 'Linked 2026-12-16 09.05.07 (2).png');
+  assert.equal((await Promise.all([1, 2, 3, 4].map(() => w.keepScreenshot(png, { label: 'Same', at, root })))).length, new Set(fs.readdirSync(path.join(root, 'Screenshots')).filter((f) => f.startsWith('Same'))).size, 'four at once are four files');
   await w.tidyWorkFolders(root);
   assert.ok(fs.existsSync(a), 'the tidy-up leaves the folder where it is');
   assert.equal(w.placeOutput(path.join(w.outputRoot(), 'screenshots', 'x.png')), path.join(w.outputRoot(), 'Screenshots', 'x.png'));

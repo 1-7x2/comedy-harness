@@ -8345,7 +8345,7 @@ function checkAutomationsNow() {
 function automationsView() {
   return (settings.automations || []).map((a) => ({ ...a, nextRun: a.enabled ? nextAutomationRun(a) : null, running: autoRuns.has(a.id), cronError: a.every === 'cron' ? cronProblem(a.cron) : '' }));
 }
-process.on('exit', () => { try { engineKeeper.leave(); } catch { /* the rest still goes */ } runtimeStreams.stopAll(); runtimeTools.stopAll(); phoneBridge.stop().catch(() => {}); stopRea(); stopMcp(); stopBackgroundTasks(); stopLsp(); codeRunner.stopAll(); terminals.stopAll(); cdpBrowser?.destroy(); prWatcher.stopAll(); previewMgr.stopAll(); sandboxNetProxies.stopAllSync(); if (process.platform === 'win32') { try { cleanupSandboxGrants(DATA, { currentPid: process.pid }); } catch { /* ignore */ } } });
+process.on('exit', () => { try { engineKeeper.leave(); } catch (e) { console.error(`[engines] not stopped: ${e.message}`); } runtimeStreams.stopAll(); runtimeTools.stopAll(); phoneBridge.stop().catch(() => {}); stopRea(); stopMcp(); stopBackgroundTasks(); stopLsp(); codeRunner.stopAll(); terminals.stopAll(); cdpBrowser?.destroy(); prWatcher.stopAll(); previewMgr.stopAll(); sandboxNetProxies.stopAllSync(); if (process.platform === 'win32') { try { cleanupSandboxGrants(DATA, { currentPid: process.pid }); } catch { /* ignore */ } } });
 // The browser version (node server.js): Ctrl+C or closing its window ends the process without the 'exit' handlers
 // unless the signal is caught. (Not in the CLI, which handles its own keys, nor in the desktop app.)
 if (!EMBEDDED && process.env.COMEDY_NO_LISTEN !== '1') for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sig, () => process.exit(0));

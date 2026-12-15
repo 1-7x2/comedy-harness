@@ -14,7 +14,7 @@ import { listening } from '../../lib/serverstart.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-enginestop-'));
 const kids = [];
-test.after(() => { for (const f of fs.readdirSync(tmp)) if (/^[\w-]+\.json$/.test(f)) for (const p of JSON.parse(fs.readFileSync(path.join(tmp, f), 'utf8'))) { try { process.kill(p, 'SIGKILL'); } catch { /* stopped, as it should be */ } } for (const k of kids) { try { k.kill('SIGKILL'); } catch { /* gone */ } } fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }); });
+test.after(() => { for (const f of fs.readdirSync(tmp).sort()) if (/^[\w-]+\.json$/.test(f)) for (const p of JSON.parse(fs.readFileSync(path.join(tmp, f), 'utf8'))) { try { process.kill(p, 'SIGKILL'); } catch { /* stopped, as it should be */ } } for (const k of kids) { try { k.kill('SIGKILL'); } catch { /* gone */ } } fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }); });
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const freePort = () => new Promise((ok, no) => { const s = net.createServer(); s.on('error', no); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
 const until = async (fn, ms = 20000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await fn()) return true; await wait(100); } return false; };
@@ -137,6 +137,18 @@ test('macOS and Linux: the model runners go with their server, one that ended bu
   const t = Date.now(); keeper.leave({ within: 1800 });
   assert.deepEqual(sent, [[55, 'SIGTERM'], [56, 'SIGTERM'], [57, 'SIGTERM'], [57, 'SIGKILL']], 'all of them, and only the stubborn one by force');
   assert.ok(Date.now() - t < 1800, 'within the time');
+});
+test('the list is written again when it is refused for a moment; a list that cannot be written is said', () => {
+  const data = path.join(tmp, 's5'); fs.mkdirSync(data, { recursive: true });
+  const said = []; const keeper = createEngineKeeper({ dataDir: data, self: 100, isAlive: () => false, log: (l) => said.push(l) });
+  const rename = fs.renameSync; let refused = 3;
+  fs.renameSync = (...a) => { if (refused-- > 0) throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); return rename(...a); };
+  try {
+    keeper.started({ url: 'http://127.0.0.1:8080', name: 'Kept' });
+    assert.deepEqual([keeper.list().map((e) => e.name), said], [['Kept'], []]);
+    refused = 99; keeper.started({ url: 'http://127.0.0.1:8081', name: 'Refused' });
+    assert.match(said.join(), /could not be written: EPERM/);
+  } finally { fs.renameSync = rename; }
 });
 test('Strata is asked to stop its profile first, then what still answers is ended with its model runners', async () => {
   const cli = path.join(tmp, process.platform === 'win32' ? 'strata.cmd' : 'strata'); fs.writeFileSync(cli, '');
