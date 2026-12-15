@@ -12,15 +12,15 @@
 // ctx: { preset, externalFiles ('ask'|'allow'), internetAccess, allowlistDomains, allowlistCommands, askBeforeDownload,
 //        rule (permrules.js matchRule result or null), grants (the chat's "always allow" keys), hook ('allow'|'ask'|''),
 //        mode, download (is it a download), inside(path), inAdded(path), isMcp(name), reaRisky(name), reaOutside(args) }
-export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'web_fetch', 'web_search', 'find_images', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', 'view_chat_image', 'lsp', 'monitor', 'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot', 'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'mcp_resources']);
-export const NO_ASK_TOOLS = new Set(['listen_to_sound', 'view_chat_image', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'find_tool', 'find_guide', 'use_skill', 'memory_list', 'memory_read', 'task_board', 'send_message', 'schedule_wakeup', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', 'cron_create', 'cron_list', 'cron_delete', 'present_files', 'push_notification', 'wrap_up', 'mark_chapter']);
+export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'web_fetch', 'web_search', 'find_images', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', 'view_chat_image', 'lsp', 'monitor', 'sleep_timer', 'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot', 'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'mcp_resources']);
+export const NO_ASK_TOOLS = new Set(['listen_to_sound', 'view_chat_image', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'find_tool', 'find_guide', 'use_skill', 'memory_list', 'memory_read', 'task_board', 'send_message', 'schedule_wakeup', 'sleep_timer', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', 'cron_create', 'cron_list', 'cron_delete', 'present_files', 'push_notification', 'wrap_up', 'mark_chapter']);
 export const PRESETS = ['ask', 'reads', 'workspace', 'sandbox', 'all', 'dontask', 'auto'];
 const PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'repo_map', 'write_file', 'edit_file', 'multi_edit', 'notebook_edit'];
 const READ_PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'repo_map'];
 // (run_code: its own code can reach nothing; each tool it calls is checked by these same rules on the server.)
 // (run_e2e: opens the project's own pages in a throwaway headless browser whose network is fenced to this PC, and
 // saves screenshots in .comedy/tests/results.)
-const EDIT_IN_FOLDER = ['write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'create_artifact', 'package_app', 'memory_write', 'enter_worktree', 'exit_worktree', 'run_code', 'run_e2e', 'create_image', 'create_sound', 'create_video', 'create_3d'];
+const EDIT_IN_FOLDER = ['write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'create_artifact', 'package_app', 'memory_write', 'enter_worktree', 'exit_worktree', 'run_code', 'run_e2e', 'create_image', 'create_sound', 'create_video', 'create_3d', 'undo_changes'];
 const WEB = ['web_fetch', 'web_interact'];
 // The Browser tab (web_interact): reading pages, opening them and moving between them runs like web_fetch. Acting on
 // a page (clicking, typing, keys, choices, answering its dialogs, uploading) asks once per site in each chat, and
@@ -40,8 +40,9 @@ export const isLocalSite = (host) => !!host && LOCAL_HOST.test(host);
 const base = (p) => (p === 'dontask' || p === 'auto' ? 'workspace' : PRESETS.includes(p) ? p : 'reads');
 const has = (ctx, k) => (ctx.grants || []).includes(k);
 const outside = (ctx, p) => !!p && !ctx.inside(p);
-// The files a call writes to or reads its drawing from: create_image with source and no path changes the source itself.
-const editTargets = (name, args) => [args.path || args.folder || (name === 'create_image' && args.source) || '.', ...(name === 'create_image' && args.source ? [args.source] : [])];
+// The files a call writes to or reads its drawing from: create_image with source and no path changes the source itself;
+// undo_changes with a file writes only that file.
+const editTargets = (name, args) => [args.path || args.folder || (name === 'undo_changes' && args.file) || (name === 'create_image' && args.source) || '.', ...(name === 'create_image' && args.source ? [args.source] : [])];
 const patchFiles = (patch) => [...String(patch || '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$|^\+\+\+ (?:b\/)?(.+)$/gm)].map((m) => (m[1] || m[2] || m[3]).trim());
 
 // What "Always allow in this chat" remembers: the tool, or the tool reaching outside the working folder (when the OK
@@ -89,6 +90,9 @@ export function needsApproval(call, ctx) {
   if (name === 'user_browser') return preset !== 'all' || !has(ctx, name);
   if (['read_clipboard', 'write_clipboard', 'open_application'].includes(name)) return preset !== 'all' && !has(ctx, name);
   if (name === 'manage_mcp') return String(args.action || 'list') !== 'list' && preset !== 'all' && !has(ctx, name);
+  // Renaming a local branch changes nothing outside the repo and runs freely; a pushed one needs the user's OK
+  // (ctx.renamePushed, set by the server's approvalCtx from the origin remote).
+  if (name === 'rename_branch') return !!ctx.renamePushed && preset !== 'all' && !has(ctx, name);
   // Built-in GitHub, Multi-Forge & Environment tools: read actions follow READ_TOOLS; writes ask unless granted or Turbo.
   if (name === 'github_prs' || name === 'forge_prs') {
     const a = String(args.action || 'list').toLowerCase();
@@ -153,6 +157,15 @@ export function needsApproval(call, ctx) {
   // Code mode: code that calls MCP servers' tools (servers.<server>.<tool> or tools.mcp_…/rea_…) asks once for the
   // whole run, so the user sees which tools it names; that OK lets this run call them (server.js codeTool).
   if (name === 'run_code' && preset !== 'all' && /\bservers\s*[.[]|\btools\s*(?:\.\s*|\[\s*['"`])(?:mcp_(?!codegraph_explore\b)|rea_)/.test(String(args.code || ''))) return !has(ctx, name);
+  // undo_changes follows edit_file's rules (it writes the files back), except that the user's own latest message
+  // asking for the undo is already a yes: it runs without asking. Listing the turns changes nothing, so it is a read.
+  if (name === 'undo_changes') {
+    const act = String(args.action || 'undo').toLowerCase();
+    if (act === 'list') return preset === 'ask' && !has(ctx, name);
+    // force writes over what someone else changed since: that is their work, so it is asked about every time.
+    if (args.force === true || args.force === 'true') return preset !== 'all';
+    if (act !== 'redo' && ctx.wantsUndo) return false;
+  }
   if (has(ctx, name)) return false;
   if (ctx.mode === 'chat' && ['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(name)) return false;
   if (preset === 'all') return false;

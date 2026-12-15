@@ -3534,3 +3534,101 @@
 3608	Kein gespeichertes Strata-Profil nutzt diesen Port. Speichere zuerst eins in Strata.
 3609	Es ließ sich nicht erkennen, welches Programm diesen Port bedient. Füge den Server mit seinem Startbefehl erneut hinzu.
 3610	Dieser Server hat keinen Startbefehl.
+3611	Version {0}
+3612	Was die KI gedacht, getan und gesehen hat, Schritt für Schritt
+3613	Verlauf
+3614	Denkverlauf
+3615	Gedanke
+3616	Aktion
+3617	Ergebnis
+3618	Fehler
+3619	1 Schritt
+3620	1 Aktion
+3621	{0} Aktionen
+3622	{0} fehlgeschlagen
+3623	die Zeit war um
+3624	die Aufgabe war fertig
+3625	das Erwartete ist erschienen
+3626	du hast etwas geschrieben
+3627	du hast sie geweckt
+3628	Der Timer ist nicht gestartet
+3629	{0} gewartet: {1}
+3630	Gewartet
+3631	Neuer Branch {0}: {1} bleibt, wie er war. Klick auf den Branch im Nachrichtenfeld, um ihn umzubenennen.
+3632	Die KI ist wach: Sie liest jetzt deine Nachricht.
+3633	Beim Öffnen von Comedy Harness den Ladebildschirm zeigen: Er prüft, ob alles geladen ist und funktioniert, und lässt sich überspringen.
+3634	Wartet auf den {0}-Timer
+3635	{0}-Timer
+3636	Noch {0}
+3637	wacht auf…
+3638	{0} % fertig
+3639	Jetzt wecken
+3640	benennt den Branch
+3641	macht Änderungen rückgängig
+3642	auf einen Timer
+3643	den Branch umbenennen
+3644	ihre Änderungen rückgängig machen
+3645	Auf diesem PC gespeichert
+3646	In den Datenordner kann nicht geschrieben werden
+3647	Nur {0} MB frei auf der Festplatte
+3648	Erster Start: Standardeinstellungen
+3649	Die Einstellungsdatei war beschädigt: Es gelten die Standardwerte
+3650	1 Chat
+3651	{0} Chats
+3652	Noch keine Chats
+3653	1 Chat ist nicht lesbar
+3654	{0} Chats sind nicht lesbar
+3655	{0} auf diesem PC
+3656	1 Cloud-Anbieter
+3657	Der Modellserver startet gerade
+3658	Noch kein Modell: in den Einstellungen hinzufügen
+3659	Git und 1 MCP-Server
+3660	Git und {0} MCP-Server
+3661	Git gefunden
+3662	Git wurde nicht gefunden
+3663	Online
+3664	Offline: Lokale Modelle funktionieren weiter
+3665	Dauert länger als sonst
+3666	Fertig
+3667	Fertig. Siehe Hinweis oben.
+3668	Etwas braucht deine Aufmerksamkeit
+3669	Trotzdem weiter
+3670	App
+3671	Einstellungen und Daten
+3672	Modelle
+3673	Werkzeuge
+3674	Internet
+3675	Prüft, ob alles funktioniert…
+3676	Überspringen
+3677	Timer
+3678	Branch {0}, von {1} für die Änderungen der KI erstellt. Zum Umbenennen klicken.
+3679	Branch {0}. Zum Umbenennen oder Wechseln klicken.
+3680	Wechseln zu
+3681	Wird gesucht…
+3682	Das ist der Haupt-Branch: Die KI legt einen neuen an, bevor sie hier etwas ändert.
+3683	Von {0} erstellt. Die KI gibt ihm vor einem Pull Request einen passenden Namen, oder du machst es hier.
+3684	Von {0} erstellt.
+3685	Dieser Name geht nicht: Er ist vergeben oder Git erlaubt ihn nicht.
+3686	Die anderen Branches hier heißen etwa {0}. Du kannst diesen Namen trotzdem nehmen.
+3687	Diesen Branch umbenennen?
+3688	Für „{1}“ ist Pull Request #{0} offen. GitHub schließt ihn, wenn sein Branch umbenannt wird, er müsste also neu geöffnet werden.
+3689	In {0} umbenannt. Der alte Name bleibt auf dem Remote, bis du diesen pushst und den alten dort löschst.
+3690	In {0} umbenannt
+3691	Keine anderen Branches.
+3692	Heruntergeladen und geprüft. Comedy Harness schließt sich jetzt, installiert es und öffnet sich wieder.
+3693	Heruntergeladen und geprüft: {0}. Ersetze damit deine AppImage-Datei.
+3694	Heruntergeladen und geprüft: {0}. Installiere es selbst: Comedy Harness darf nicht in seinen eigenen Ordner schreiben.
+3695	Aktualisierung in eigenem Fenster… Starte Comedy Harness danach neu.
+3696	Aktualisierung im Hintergrund… Starte Comedy Harness danach neu.
+3697	Comedy Harness schließt sich dann, installiert es und öffnet sich wieder. Deine Chats bleiben.
+3698	Für diese Änderungen einen Pull Request öffnen?
+3699	Diese Änderungen zu Pull Request #{0} pushen?
+3700	Pull Request öffnen
+3701	Diese Änderungen pushen
+3702	Nur committen
+3703	Benennt den Branch, falls nötig, führt alle Tests aus, committet, pusht und öffnet den Pull Request.
+3704	Führt alle Tests aus, committet und pusht zum bestehenden Pull Request.
+3705	Führt alle Tests aus und committet auf diesem Branch; nichts wird gepusht.
+3706	Lässt die Änderungen, wie sie sind; nichts wird committet oder gepusht.
+3707	In einem Git-Projekt arbeitet die KI auf einem neuen Branch statt auf main. Vor einem Pull Request gibt sie ihm einen passenden Namen, und du kannst ihn im Nachrichtenfeld umbenennen.
+3708	Nicht fertig: Jede Änderung an {0} ist fehlgeschlagen, daher ist alles wie vorher.

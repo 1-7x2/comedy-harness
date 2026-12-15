@@ -29,7 +29,7 @@ AI の働き方は、メッセージ欄の横にあるモードスイッチか�
 
 チームワークは、エージェント、ゴール、Boost の各モードで常にオンで、切り替える必要はありません。AI は仕事の一部をヘルパーサブエージェントに任せ（`delegate_task`。まとめて渡したヘルパーは同時に動きます）、**独自のヘルパーエージェント**（専用のツール、モデル、指示を持つ Markdown ファイル）を書くことができ、ヘルパーはブランチ上の**自分専用の Git コピー**で作業でき、エージェントが終わる前に、レビュアーヘルパーが変更されたファイルを読んで実行します。独自のカスタムモードと支出の上限は、以下にあります。
 
-**このページの内容：** [カスタムモードと支出の上限](#custom-modes-and-spend-caps) · [独自のヘルパーエージェントと、専用の Git コピー](#helper-agents-of-your-own-and-their-own-git-copy) · [オートメーション](#automations) · [必要に応じて読み込むツールとガイド](#tools-and-guides-on-demand) · [外科的な編集](#surgical-edits) · [誠実な作業：テストでのごまかしなし、書き直しなし](#honest-work-no-cheating-on-tests-no-rewrites) · [ルールファイル](#rules-files) · [コンテキスト、トークン、ツールの実行](#context-tokens-and-tool-execution) · [レポート、途中で見つけたバグ、調べること、小さなモデルへの手助け](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [良い UI と大きなプロジェクト](#good-ui-and-big-projects) · [AI が新しいファイルを置く場所：Comedy Harness フォルダーとそのスクラッチパッド](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [AI のファイル変更を取り消す](#undo-the-ais-file-changes) · [アプリはすぐ使える状態で届く：update.bat とインストーラー](#apps-ship-ready-to-use-updatebat-and-an-installer) · [ライブイベントとチャットのインデックス](#live-events-and-the-chat-index)
+**このページの内容：** [カスタムモードと支出の上限](#custom-modes-and-spend-caps) · [独自のヘルパーエージェントと、専用の Git コピー](#helper-agents-of-your-own-and-their-own-git-copy) · [オートメーション](#automations) · [必要に応じて読み込むツールとガイド](#tools-and-guides-on-demand) · [外科的な編集](#surgical-edits) · [誠実な作業：テストでのごまかしなし、書き直しなし](#honest-work-no-cheating-on-tests-no-rewrites) · [ルールファイル](#rules-files) · [コンテキスト、トークン、ツールの実行](#context-tokens-and-tool-execution) · [レポート、途中で見つけたバグ、調べること、小さなモデルへの手助け](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [良い UI と大きなプロジェクト](#good-ui-and-big-projects) · [AI が新しいファイルを置く場所：Comedy Harness フォルダーとそのスクラッチパッド](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [推論ループとそのトレース](#the-reasoning-loop-and-its-trace) · [タイマーで待つ](#waiting-with-a-timer) · [AI のファイル変更を取り消す](#undo-the-ais-file-changes) · [アプリはすぐ使える状態で届く：update.bat とインストーラー](#apps-ship-ready-to-use-updatebat-and-an-installer) · [ライブイベントとチャットのインデックス](#live-events-and-the-chat-index)
 
 <a id="custom-modes-and-spend-caps"></a>
 
@@ -187,12 +187,34 @@ AI 専用の 2 つの場所があり、どちらもあなたのプロジェク�
 - **Comedy Harness フォルダー**（`Documents\Comedy Harness`、または `COMEDY_OUTPUT_DIR` のフォルダー）は、チャットにプロジェクトフォルダーがないときに、完成したファイルが置かれる場所です。ファイルの種類ごとにサブフォルダーがひとつあります：`Images`、`Documents`、`Videos`、`Sounds`、`3D`、そしてアプリ全体用の `Projects\<name>`。すべての AI にこれが伝えられます。フォルダーの直下に書かれたファイルは、種類に応じて適切なサブフォルダーへ移されます（`.png` は `Images` へ、`.docx` は `Documents` へ…）。`images` や `media\images` という名前のフォルダーは `Images` に統合され、AI がそこに作ったフォルダー（`cheese-guide\index.html`）は `Projects` の下に入るので、フォルダーが迷子のファイルであふれません。
 - **スクラッチパッド**は、チャットごとの非公開フォルダー（データフォルダーの `scratch\<chat id>`）で、下書き、テスト用のレンダリング、一時的なスクリプトのためのものです。AI は `scratchpad/draft.png` と書き、アプリと CLI が、呼び出しが実行される前にそれを実際のパスに変換します。このフォルダーはそのチャットの許可されたフォルダーなので承認は不要で、完成したファイルだけがあなたに渡されます。`GET /api/scratch?sessionId=…` はチャットのスクラッチパッドの内容を一覧し、`POST /api/scratch/keep`（`sessionId`、`path`、任意で `workspace`）はファイルをプロジェクトフォルダーか Comedy Harness フォルダーにコピーし（既存のファイルは決して上書きしません）、`POST /api/scratch/clear` は空にします。ファイルタブには、チャットのスクラッチパッドが **残す**、**フォルダーを開く**、**スクラッチパッドを空にする** とともに一覧されます。削除されたチャットのスクラッチパッドは、1 週間たつと、起動時に削除されます。
 
+<a id="the-reasoning-loop-and-its-trace"></a>
+
+## 推論ループとそのトレース
+
+どのモデルも同じループで動きます。考え、行動し、結果を見て、繰り返し、最後に答えます（`public/react.js`、`public/turnloop.js`）。
+
+- 回答の下の **トレース** は、そこまでの道のりを順に表示します。AI が考えたこと、したこと、返ってきたもの、それぞれにかかった時間です。**コピー** でテキスト、**保存** で `.jsonl` ファイルになります。チャットそのものから読み取るので、古いチャットにもトレースがあります。
+- **ツールを呼び出せないモデル** も Agent、Goal、Boost モードで動きます。モデルは一度に 1 つの決定を書き、Comedy Harness が同じ権限とチェックのもとで実行します。
+- **ステップを使い切ったら？** 黙って止まる代わりに、AI は最後に 1 回だけ返信し、できたことと残っていることを伝えます。何も変わらない呼び出しを繰り返すだけのときも同じです。あるファイルへの変更がすべて失敗した場合は、モデルが何と言っても、回答にそう書かれます。
+- CLI: `/trace`、`/trace save [file]`、`comedy run "…" --trace run.jsonl`。
+
+<a id="waiting-with-a-timer"></a>
+
+## タイマーで待つ
+
+時間のかかるもの（ビルド、テスト一式、ダウンロード）を待つとき、AI は何度も確認する代わりにタイマーをセットして眠ります（`sleep_timer`、`lib/sleeper.js`、`public/waitplan.js`）。
+
+- **時間を見積もります。** 最初のタイマーは、同じコマンドが以前かかった時間か 1 分です。その後はプログラムが表示する進み具合に合わせます。予想より速ければ短く、遅ければ長く、最長 30 分です。
+- **早めに起きます。** タスクが終わったとき、待っている文字が現れたとき、あなたがメッセージを送ったときです。
+- メッセージ欄の上の行に、タイマー、残り時間、進み具合と **今すぐ起こす** が表示されます。
+
 <a id="undo-the-ais-file-changes"></a>
 
 ## AI のファイル変更を取り消す
 
 `write_file`、`edit_file`、`multi_edit`、`apply_patch`、`notebook_edit`、`package_app` がファイルを変更する前に、チャットごと、メッセージごとにコピーが保存されます（`lib/checkpoints.js`。チャットの隣の `checkpoints/` にあり、チャットとともに削除されます）。全ワークスペースのスナップショット（下記）があれば、コマンドによる変更も対象になります。この PC に Git がない場合は対象外です。
 
+- **頼むだけ**: AI に作業を取り消すよう伝えると（「元に戻して」「前の状態に戻して」）、取り消します（`undo_changes`）。直前のターン、チャット全体、または 1 つのファイルが対象で、コマンドによる変更も含みます。取り消しの取り消しもできます。あなたがその後に変えたものを上書きする場合は、先に確認します（Turbo は確認しません）。
 - **ファイルタブ**：ファイルの**元に戻す**は、このチャットが変更する前の状態にそのファイルを戻します（チャットが作ったファイルは削除されます）。**ファイルの変更をすべて元に戻す**は、すべてのファイルに対して行います。
 - **最後のメッセージ以降の変更**（ファイルタブ。全ワークスペースのスナップショットがオンのとき）：直前のターンがプロジェクトフォルダーで変更したすべてのファイル（コマンドによるものも含む）が、パーツごとの差分とともに表示されます。**この部分を元に戻す**は、ひとつのパーツだけを戻し、残りはそのままにします。`/rewind` でも、これを取り消せます。
 - **成果物**：ターンがプロジェクトフォルダーのファイルを変更した場合、その最後の返信の下のカードに、それらが一覧されます（追加、変更、削除、追加された行数と削除された行数。AI が渡したファイルには印が付きます）。**レビュー**はファイルタブを開きます。

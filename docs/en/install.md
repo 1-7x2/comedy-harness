@@ -33,6 +33,10 @@ How to start Comedy Harness (desktop app, browser version or terminal), build it
 
 **Updating:** when GitHub has a newer release than your copy and every check on it is green, an **Update** button shows left of Focus mode (and the CLI's banner says `Update Now (run 'comedy upgrade' to update version)`). Changes on the `main` branch that aren't in a release yet show nothing. The button brings the source folder to that release, rebuilds the desktop app and opens it again. `update.bat` alone refreshes packages and rebuilds without pulling; `update.bat pull` gets the end of `main` first.
 
+**After an update** Comedy Harness opens again by itself, on Windows, macOS and Linux. If the update fails, the version you had opens instead. An installed copy downloads the new release, checks it, puts it in place and opens again; a copy it can't write to (a system package, an AppImage) tells you where the file is.
+
+**Loading screen:** while the app opens, it checks that your settings, chats, models, tools and internet connection are there and work. **Skip** (or Esc) closes it at once; turn it off in **Settings → General**.
+
 The desktop and browser apps keep separate chat folders (see below). When the desktop app starts, it merges in chats from the browser version's `data/` folder (newer copies win), so chats made in either one show up in the app. Chats are saved while a reply is still streaming and again when the window closes, so a crash or sudden close loses at most a couple of seconds. A chat that was closed in the middle of a reply says so when you open it again ("This reply stopped when Comedy Harness closed. Send “continue” to let it go on.").
 
 <a id="rebuilding-the-desktop-app"></a>

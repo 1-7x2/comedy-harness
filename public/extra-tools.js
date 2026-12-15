@@ -113,6 +113,17 @@ export const EXTRA_TOOL_DEFS = [
       required: ['action'],
     },
   },
+  {
+    name: 'rename_branch',
+    description: 'Rename the current git branch (or the one given in branch) to name, in the style of the repo\'s other branches. Without name: shows the current branch, the repo\'s branch style with examples, and a suggested name. A branch Comedy Harness made must be renamed before it is pushed or turned into a pull request. Renaming a branch that was pushed needs the user\'s OK (the old name stays on the remote, and an open pull request for it closes on GitHub).',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'The new branch name, in the repo\'s style (leave out to see the current branch, the style and a suggestion).' },
+        branch: { type: 'string', description: 'The branch to rename (default: the current one).' },
+      },
+    },
+  },
   // ---- Multi-Forge tools (auto-matched GitHub, GitLab, Gitea/Forgejo; github_* tools remain aliases)
   {
     name: 'forge_prs',
@@ -626,6 +637,19 @@ export const EXTRA_TOOL_DEFS = [
     },
   },
   {
+    name: 'sleep_timer',
+    description: 'Go to sleep while something finishes, instead of polling or running a sleep command. Use it for any wait: it wakes on the FIRST of the timer being up, the watched task ending, "until" (a regular expression) matching that task\'s output, or the user sending a message. For anything that can take longer than about two minutes, start it with manage_task start, then sleep_timer with its task_id. Leave seconds out to let Comedy Harness estimate from the task\'s progress and past runs of the same command; when it wakes and the work is not done, call it again with the suggested time. reason: what you wait for, short, shown to the user.',
+    parameters: {
+      type: 'object',
+      properties: {
+        seconds: { type: 'number', description: 'How long to sleep (optional: Comedy Harness estimates from progress and history when a task_id is given).' },
+        reason: { type: 'string', description: 'What you wait for, short (shown to the user).' },
+        task_id: { type: 'string', description: 'A background task from manage_task start / run_command to wait for.' },
+        until: { type: 'string', description: 'A regular expression looked for in that task\'s output: wake as soon as it matches.' },
+      },
+    },
+  },
+  {
     name: 'cron_create',
     description: 'Create a recurring session loop in this chat (like /loop 5m <prompt>). Fires while this chat stays open until stopped with cron_delete.',
     parameters: {
@@ -675,6 +699,19 @@ export const EXTRA_TOOL_DEFS = [
         plan: { type: 'string', description: 'Markdown implementation plan.' },
       },
       required: ['plan'],
+    },
+  },
+  {
+    name: 'undo_changes',
+    description: 'Undo what this chat changed in the working folder, or bring it back. Uses the same per-turn copies as /rewind, including what commands changed when workspace snapshots are on. The result names every file put back, deleted, skipped or left alone. Git history is never rewritten (a commit made since the turn started is named instead).',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'undo', 'redo'], description: 'list shows the turns and files this chat changed; undo (default) puts them back; redo brings back what the last undo removed.' },
+        scope: { type: 'string', description: 'For undo: "last" (default; the turn running now if it already changed files, else the one before), "all", or a turn id from action "list" (that turn and the turns after it).' },
+        file: { type: 'string', description: 'Only this file: relative to the working folder or a full path.' },
+        force: { type: 'boolean', description: 'Also put back files someone else changed since the AI wrote them. Only after asking the user.' },
+      },
     },
   },
 ];

@@ -3533,3 +3533,101 @@
 3608	Ningún perfil guardado de Strata usa este puerto. Guarda uno en Strata primero.
 3609	No se pudo saber qué programa atiende este puerto. Vuelve a añadir el servidor con su comando de inicio.
 3610	Este servidor no tiene comando de inicio.
+3611	Versión {0}
+3612	Lo que la IA pensó, hizo y vio, paso a paso
+3613	Traza
+3614	Traza de razonamiento
+3615	Idea
+3616	Acción
+3617	Resultado
+3618	Error
+3619	1 paso
+3620	1 acción
+3621	{0} acciones
+3622	Fallidas: {0}
+3623	se acabó el tiempo
+3624	la tarea había terminado
+3625	apareció lo que esperaba
+3626	escribiste algo
+3627	la despertaste
+3628	El temporizador no arrancó
+3629	Esperó {0}: {1}
+3630	Esperó
+3631	Rama nueva {0}: {1} queda como estaba. Haz clic en la rama del cuadro de mensaje para cambiarle el nombre.
+3632	La IA despertó: ya está leyendo tu mensaje.
+3633	Mostrar la pantalla de carga al abrir Comedy Harness: comprueba que todo esté cargado y funcione, y puedes omitirla.
+3634	Esperando el temporizador de {0}
+3635	Temporizador de {0}
+3636	Quedan {0}
+3637	despertando…
+3638	{0} % hecho
+3639	Despertar ahora
+3640	poniendo nombre a la rama
+3641	deshaciendo cambios
+3642	un temporizador
+3643	cambiar el nombre de la rama
+3644	deshacer sus cambios
+3645	Guardado en este PC
+3646	No se puede escribir en la carpeta de datos
+3647	Solo quedan {0} MB libres en el disco
+3648	Primer inicio: configuración predeterminada
+3649	El archivo de configuración estaba dañado: se usan los valores predeterminados
+3650	1 chat
+3651	{0} chats
+3652	Aún no hay chats
+3653	1 chat no se puede leer
+3654	{0} chats no se pueden leer
+3655	{0} en este PC
+3656	1 proveedor en la nube
+3657	El servidor de modelos está arrancando
+3658	Aún no hay modelos: añade uno en Configuración
+3659	Git y 1 servidor MCP
+3660	Git y {0} servidores MCP
+3661	Git encontrado
+3662	No se encontró Git
+3663	En línea
+3664	Sin conexión: los modelos locales siguen funcionando
+3665	Tarda más de lo normal
+3666	Listo
+3667	Listo. Mira la nota de arriba.
+3668	Algo necesita tu atención
+3669	Continuar de todos modos
+3670	Aplicación
+3671	Configuración y datos
+3672	Modelos
+3673	Herramientas
+3674	Internet
+3675	Comprobando que todo funcione…
+3676	Omitir
+3677	Temporizador
+3678	Rama {0}, creada desde {1} para los cambios de la IA. Haz clic para cambiarle el nombre.
+3679	Rama {0}. Haz clic para cambiarle el nombre o cambiar de rama.
+3680	Cambiar a
+3681	Buscando…
+3682	Esta es la rama principal: la IA crea una nueva antes de cambiar algo aquí.
+3683	Creada desde {0}. La IA le pondrá un nombre adecuado antes de un pull request, o puedes hacerlo tú aquí.
+3684	Creada desde {0}.
+3685	Ese nombre no se puede usar: ya existe o Git no lo permite.
+3686	Las otras ramas de aquí son como {0}. Aun así puedes usar este nombre.
+3687	¿Cambiar el nombre de esta rama?
+3688	El pull request #{0} está abierto para «{1}». GitHub lo cierra cuando su rama cambia de nombre, así que habría que abrirlo de nuevo.
+3689	Ahora se llama {0}. El nombre anterior sigue en el remoto hasta que subas esta rama y lo borres allí.
+3690	Ahora se llama {0}
+3691	No hay otras ramas.
+3692	Descargado y comprobado. Comedy Harness se cierra ahora, lo instala y se vuelve a abrir.
+3693	Descargado y comprobado: {0}. Ponlo en lugar de tu archivo AppImage.
+3694	Descargado y comprobado: {0}. Instálalo tú: Comedy Harness no puede escribir en la carpeta en la que está.
+3695	Actualizando en su propia ventana… Inicia Comedy Harness de nuevo cuando termine.
+3696	Actualizando en segundo plano… Inicia Comedy Harness de nuevo cuando termine.
+3697	Después, Comedy Harness se cierra, lo instala y se vuelve a abrir. Tus chats se conservan.
+3698	¿Abrir un pull request con estos cambios?
+3699	¿Subir estos cambios al pull request #{0}?
+3700	Abrir un pull request
+3701	Subir estos cambios
+3702	Solo hacer commit
+3703	Pone nombre a la rama si hace falta, ejecuta todas las pruebas, hace commit, sube los cambios y abre el pull request.
+3704	Ejecuta todas las pruebas, hace commit y sube los cambios al pull request existente.
+3705	Ejecuta todas las pruebas y hace commit en esta rama; no se sube nada.
+3706	Deja los cambios como están; no se hace commit ni se sube nada.
+3707	En un proyecto Git, la IA trabaja en una rama nueva en lugar de main. Le pone un nombre adecuado antes de un pull request, y puedes cambiarlo en el cuadro de mensaje.
+3708	Sin terminar: todos los cambios en {0} fallaron, así que está como antes.

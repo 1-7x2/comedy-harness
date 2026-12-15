@@ -35,6 +35,7 @@ O `comedy` (ou `Comedy Harness.cmd cli`) é o mesmo agente em um terminal, e ago
 - Seus próprios agentes auxiliares e o `isolation: "worktree"` também funcionam no `delegate_task` da CLI. `--title "<name>"` dá um nome a uma nova conversa.
 - A Anthropic e a API Responses agora funcionam na CLI (antes, os resultados das ferramentas de uma resposta voltavam como mensagens separadas, o que a Anthropic recusa).
 - `comedy upgrade` atualiza o próprio Comedy Harness (só quando o `main` no GitHub é mais novo e está todo verde; a pasta do código-fonte precisa estar no `main` sem nada pendente de commit). `comedy acp` o executa como um agente ACP para uma IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` conecta as IDEs deste PC. `/offline` lista o que não funciona sem internet; o banner diz “offline” quando não há conexão.
+- **Rastro de raciocínio**: `/trace` mostra o que a IA pensou, fez e viu no último turno; `/trace save [file]` e `comedy run "…" --trace run.jsonl` gravam como JSON Lines.
 
 <a id="slash-commands"></a>
 

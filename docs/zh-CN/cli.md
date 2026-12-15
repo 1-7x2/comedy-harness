@@ -35,6 +35,7 @@
 - 你自己的助手代理和 `isolation: "worktree"` 在 CLI 的 `delegate_task` 中也能用。`--title "<name>"` 给新聊天命名。
 - Anthropic 和 Responses API 现在可以在 CLI 中使用了（以前，一条回复中的工具结果会作为单独的消息送回去，而 Anthropic 会拒绝这样做）。
 - `comedy upgrade` 更新 Comedy Harness 本身（只有当 GitHub 上的 `main` 更新、并且全部通过检查时；源码文件夹必须在 `main` 上，并且没有未提交的内容）。`comedy acp` 把它作为 ACP 代理运行，供 IDE 使用；`comedy setup-ide [--dry-run|--uninstall|--doctor]` 连接这台电脑上的 IDE。`/offline` 会列出没有互联网就无法使用的内容；没有互联网时，横幅会显示“offline”。
+- **推理轨迹**：`/trace` 显示 AI 在上一轮想了什么、做了什么、看到了什么；`/trace save [file]` 和 `comedy run "…" --trace run.jsonl` 将其写成 JSON Lines。
 
 <a id="slash-commands"></a>
 

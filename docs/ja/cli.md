@@ -35,6 +35,7 @@
 - 独自のヘルパーエージェントと `isolation: "worktree"` は、CLI の `delegate_task` でも動作します。`--title "<name>"` は、新しいチャットに名前を付けます。
 - Anthropic と Responses API が CLI で動作するようになりました（以前は、ひとつの返信からのツール結果が別々のメッセージとして返され、Anthropic はそれを拒否していました）。
 - `comedy upgrade` は Comedy Harness 自体を更新します（GitHub の `main` が新しく、かつすべてのチェックが成功しているときだけ。ソースフォルダーは `main` にあり、コミットされていないものがない必要があります）。`comedy acp` は、IDE 向けの ACP エージェントとして実行します。`comedy setup-ide [--dry-run|--uninstall|--doctor]` は、この PC の IDE を接続します。`/offline` は、インターネットがないと動かないものを一覧し、ネットがないときは、バナーに「offline」と表示されます。
+- **推論トレース**: `/trace` は直前のターンで AI が考え、行い、見たことを表示します。`/trace save [file]` と `comedy run "…" --trace run.jsonl` は JSON Lines として書き出します。
 
 <a id="slash-commands"></a>
 

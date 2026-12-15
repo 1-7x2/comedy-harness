@@ -69,6 +69,14 @@ edit that adds or removes lines, the numbers below it move: read again before th
 Lines starting with a space are context (unchanged), `-` removes, `+` adds. `@@ some line` says where to look.
 Context lines must copy the file. A patch that does not fit changes nothing.
 
+## Undoing your work
+
+When the user says to undo or revert your changes, call `undo_changes` instead of retyping the old text by hand.
+It puts the files back from the same per-turn copies `/rewind` uses (and what commands changed, when workspace
+snapshots are on), leaves alone any file someone changed since, and can bring the changes back with `redo`. Never use
+`git checkout`, `git reset` or `git stash` for this: the tool only reads Git, and names commits made since the turn
+started.
+
 ## Style
 
 - Keep the file's own style: indentation (tabs or spaces), quotes, semicolons, naming, line endings.

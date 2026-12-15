@@ -29,7 +29,7 @@ Comedy Harness에서 AI가 일하는 방식을 설명합니다: 모드, 도우�
 
 에이전트, 목표, Boost 모드에서는 팀워크가 항상 켜져 있고 켤 것이 없습니다. AI가 작업의 일부를 도우미 하위 에이전트에게 맡기고(`delegate_task`. 함께 맡긴 도우미들은 동시에 일합니다), 내가 **나만의 도우미 에이전트**(자체 도구, 모델, 지침이 담긴 Markdown 파일)를 쓸 수 있고, 도우미가 브랜치 위의 **자기만의 Git 사본**에서 일할 수 있으며, 에이전트가 끝나기 전에 검토자 도우미가 바뀐 파일을 읽고 실행해 봅니다. 나만의 사용자 지정 모드와 지출 한도는 아래에 있습니다.
 
-**이 페이지의 내용:** [사용자 지정 모드와 지출 한도](#custom-modes-and-spend-caps) · [나만의 도우미 에이전트와 자기만의 Git 사본](#helper-agents-of-your-own-and-their-own-git-copy) · [자동화](#automations) · [필요할 때 불러오는 도구와 가이드](#tools-and-guides-on-demand) · [정밀한 편집](#surgical-edits) · [정직한 작업: 테스트를 속이지 않고, 다시 쓰지 않기](#honest-work-no-cheating-on-tests-no-rewrites) · [규칙 파일](#rules-files) · [컨텍스트, 토큰, 도구 실행](#context-tokens-and-tool-execution) · [보고, 일하다 발견한 버그, 찾아보기, 작은 모델을 위한 도움](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [좋은 UI와 큰 프로젝트](#good-ui-and-big-projects) · [AI가 새 파일을 두는 곳: Comedy Harness 폴더와 메모장](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [AI의 파일 변경 되돌리기](#undo-the-ais-file-changes) · [바로 쓸 수 있게 나오는 앱: update.bat과 설치 프로그램](#apps-ship-ready-to-use-updatebat-and-an-installer) · [실시간 이벤트와 채팅 색인](#live-events-and-the-chat-index)
+**이 페이지의 내용:** [사용자 지정 모드와 지출 한도](#custom-modes-and-spend-caps) · [나만의 도우미 에이전트와 자기만의 Git 사본](#helper-agents-of-your-own-and-their-own-git-copy) · [자동화](#automations) · [필요할 때 불러오는 도구와 가이드](#tools-and-guides-on-demand) · [정밀한 편집](#surgical-edits) · [정직한 작업: 테스트를 속이지 않고, 다시 쓰지 않기](#honest-work-no-cheating-on-tests-no-rewrites) · [규칙 파일](#rules-files) · [컨텍스트, 토큰, 도구 실행](#context-tokens-and-tool-execution) · [보고, 일하다 발견한 버그, 찾아보기, 작은 모델을 위한 도움](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [좋은 UI와 큰 프로젝트](#good-ui-and-big-projects) · [AI가 새 파일을 두는 곳: Comedy Harness 폴더와 메모장](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [추론 루프와 추적](#the-reasoning-loop-and-its-trace) · [타이머로 기다리기](#waiting-with-a-timer) · [AI의 파일 변경 되돌리기](#undo-the-ais-file-changes) · [바로 쓸 수 있게 나오는 앱: update.bat과 설치 프로그램](#apps-ship-ready-to-use-updatebat-and-an-installer) · [실시간 이벤트와 채팅 색인](#live-events-and-the-chat-index)
 
 <a id="custom-modes-and-spend-caps"></a>
 
@@ -187,12 +187,34 @@ AI 자신의 장소 두 곳으로, 둘 다 내 프로젝트 밖에 있습니다(
 - **Comedy Harness 폴더**(`Documents\Comedy Harness`, 또는 `COMEDY_OUTPUT_DIR`의 폴더)는 채팅에 프로젝트 폴더가 없을 때 완성된 파일이 가는 곳입니다. 파일 종류마다 하위 폴더가 있습니다: `Images`, `Documents`, `Videos`, `Sounds`, `3D`, 그리고 앱 전체를 위한 `Projects\<name>`. 모든 AI가 이를 안내받습니다. 폴더에 그냥 쓴 파일은 종류에 따라 알맞은 하위 폴더로 옮겨지고(`.png`는 `Images`로, `.docx`는 `Documents`로…), `images`나 `media\images`라는 폴더는 `Images`에 합쳐지며, AI가 거기에 지어낸 폴더(`cheese-guide\index.html`)는 `Projects` 아래로 가므로 폴더에 떠도는 파일이 쌓이지 않습니다.
 - **메모장(scratchpad)**은 초안, 테스트 렌더, 임시 스크립트를 위한 채팅별 비공개 폴더입니다(데이터 폴더의 `scratch\<chat id>`). AI가 `scratchpad/draft.png`라고 쓰면 앱과 CLI가 호출이 실행되기 전에 이를 실제 경로로 바꿉니다. 이 폴더는 그 채팅의 허용된 폴더이므로 승인이 필요 없고, 완성된 파일만 나에게 전달됩니다. `GET /api/scratch?sessionId=…`는 채팅의 메모장에 있는 것을 나열하고, `POST /api/scratch/keep`(`sessionId`, `path`, 선택 사항 `workspace`)은 파일을 프로젝트 폴더나 Comedy Harness 폴더로 복사하며(이미 있는 파일 위에는 절대 덮어쓰지 않음), `POST /api/scratch/clear`는 비웁니다. 파일 탭에는 채팅의 메모장이 **유지**, **폴더 열기**, **스크래치패드 비우기**와 함께 나열됩니다. 삭제된 채팅의 메모장은 일주일이 지나면 시작할 때 제거됩니다.
 
+<a id="the-reasoning-loop-and-its-trace"></a>
+
+## 추론 루프와 추적
+
+모든 모델은 같은 루프로 일합니다. 생각하고, 실행하고, 결과를 보고, 반복한 뒤 답합니다(`public/react.js`, `public/turnloop.js`).
+
+- 답변 아래의 **추적**은 거기까지의 과정을 단계별로 보여 줍니다. AI가 생각한 것, 한 일, 돌아온 결과, 각 부분에 걸린 시간입니다. **복사**하면 텍스트로, **저장**하면 `.jsonl` 파일로 얻습니다. 채팅 자체에서 읽으므로 예전 채팅에도 추적이 있습니다.
+- **도구를 호출하지 못하는 모델**도 Agent, Goal, Boost 모드에서 일합니다. 한 번에 하나씩 결정을 쓰면 Comedy Harness가 같은 권한과 검사 아래에서 실행합니다.
+- **단계를 다 썼다면?** 조용히 멈추는 대신, AI가 마지막으로 한 번 답하며 얻은 것과 끝내지 못한 것을 말합니다. 아무것도 바꾸지 못하는 호출만 되풀이할 때도 마찬가지입니다. 어떤 파일에 대한 변경이 모두 실패했다면, 모델이 뭐라고 하든 답변에 그 사실이 적힙니다.
+- CLI: `/trace`, `/trace save [file]`, `comedy run "…" --trace run.jsonl`.
+
+<a id="waiting-with-a-timer"></a>
+
+## 타이머로 기다리기
+
+오래 걸리는 일(빌드, 전체 테스트, 다운로드)을 기다릴 때 AI는 계속 확인하는 대신 타이머를 맞추고 잠듭니다(`sleep_timer`, `lib/sleeper.js`, `public/waitplan.js`).
+
+- **시간을 추정합니다.** 첫 타이머는 같은 명령이 전에 걸린 시간이거나 1분입니다. 그다음에는 프로그램이 출력하는 진행률을 따라갑니다. 예상보다 빠르면 짧게, 느리면 길게, 최대 30분입니다.
+- **일찍 깨어납니다.** 작업이 끝나거나, 기다리던 텍스트가 나타나거나, 메시지를 보내면 깨어납니다.
+- 메시지 상자 위의 줄에 타이머, 남은 시간, 진행률과 **지금 깨우기**가 표시됩니다.
+
 <a id="undo-the-ais-file-changes"></a>
 
 ## AI의 파일 변경 되돌리기
 
 `write_file`, `edit_file`, `multi_edit`, `apply_patch`, `notebook_edit`, `package_app`이 파일을 바꾸기 전에 채팅별, 메시지별로 사본이 보관됩니다(`lib/checkpoints.js`, 채팅 옆의 `checkpoints/`에 있으며 채팅과 함께 삭제됨). 전체 작업 공간 스냅숏(아래)이 있으면 명령이 한 변경도 포함되고, 이 PC에 Git이 없으면 포함되지 않습니다.
 
+- **말만 하면 됩니다**: AI에게 작업을 되돌리라고 하면("그거 되돌려줘", "원래대로 해줘") 되돌립니다(`undo_changes`). 마지막 차례, 채팅 전체 또는 파일 하나이며, 명령이 바꾼 것도 포함합니다. 되돌린 것을 다시 되돌릴 수도 있습니다. 그 뒤에 직접 바꾼 내용을 덮어쓰게 되면 먼저 묻습니다(Turbo는 묻지 않습니다).
 - **파일 탭**: 파일의 **되돌리기**는 이 채팅이 바꾸기 전의 모습으로 되돌리고(채팅이 만든 파일은 삭제), **모든 파일 변경 취소**는 모든 파일에 적용합니다.
 - **마지막 메시지 이후의 변경**(파일 탭, 전체 작업 공간 스냅숏이 켜져 있을 때): 마지막 턴이 프로젝트 폴더에서 바꾼 모든 파일(명령 포함)이 부분별 diff와 함께 나옵니다. **부분 되돌리기**는 한 부분을 되돌리고 나머지는 둡니다. `/rewind`로도 이를 되돌릴 수 있습니다.
 - **결과물**: 턴이 프로젝트 폴더의 파일을 바꿨으면 마지막 답변 아래의 카드가 그 파일들(추가, 변경, 삭제, 추가되고 삭제된 줄. AI가 넘겨준 파일은 표시됨)을 나열하며 **검토**를 누르면 파일 탭이 열립니다.

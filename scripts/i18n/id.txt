@@ -3531,3 +3531,101 @@
 3608	Tidak ada profil Strata tersimpan yang memakai port ini. Simpan dulu satu di Strata.
 3609	Tidak bisa mengetahui program mana yang melayani port ini. Tambahkan lagi servernya dengan perintah mulainya.
 3610	Server ini tidak punya perintah mulai.
+3611	Versi {0}
+3612	Apa yang dipikirkan, dilakukan, dan dilihat AI, langkah demi langkah
+3613	Jejak
+3614	Jejak penalaran
+3615	Pikiran
+3616	Tindakan
+3617	Hasil
+3618	Kesalahan
+3619	1 langkah
+3620	1 tindakan
+3621	{0} tindakan
+3622	{0} gagal
+3623	waktunya habis
+3624	tugasnya selesai
+3625	yang ditunggu sudah muncul
+3626	kamu menulis sesuatu
+3627	kamu membangunkannya
+3628	Pengatur waktu tidak berjalan
+3629	Menunggu {0}: {1}
+3630	Sudah menunggu
+3631	Branch baru {0}: {1} tetap seperti semula. Klik branch di kotak pesan untuk mengganti namanya.
+3632	AI sudah bangun: sekarang membaca pesanmu.
+3633	Tampilkan layar pemuatan saat Comedy Harness dibuka: memeriksa apakah semuanya sudah dimuat dan berfungsi, dan bisa kamu lewati.
+3634	Menunggu pengatur waktu {0}
+3635	Pengatur waktu {0}
+3636	Sisa {0}
+3637	sedang bangun…
+3638	{0}% selesai
+3639	Bangunkan sekarang
+3640	menamai branch
+3641	membatalkan perubahan
+3642	pengatur waktu
+3643	mengganti nama branch
+3644	membatalkan perubahannya
+3645	Tersimpan di PC ini
+3646	Folder data tidak bisa ditulisi
+3647	Hanya {0} MB kosong di disk
+3648	Pertama kali dibuka: pengaturan bawaan
+3649	Berkas pengaturan rusak: memakai bawaan
+3650	1 chat
+3651	{0} chat
+3652	Belum ada chat
+3653	1 chat tidak bisa dibaca
+3654	{0} chat tidak bisa dibaca
+3655	{0} di PC ini
+3656	1 penyedia cloud
+3657	Server model sedang dimulai
+3658	Belum ada model: tambahkan di Pengaturan
+3659	Git dan 1 server MCP
+3660	Git dan {0} server MCP
+3661	Git ditemukan
+3662	Git tidak ditemukan
+3663	Daring
+3664	Luring: model lokal tetap berfungsi
+3665	Lebih lama dari biasanya
+3666	Siap
+3667	Siap. Lihat catatan di atas.
+3668	Ada yang perlu kamu periksa
+3669	Tetap lanjutkan
+3670	Aplikasi
+3671	Pengaturan dan data
+3672	Model
+3673	Alat
+3674	Internet
+3675	Memeriksa apakah semuanya berfungsi…
+3676	Lewati
+3677	Pengatur waktu
+3678	Branch {0}, dibuat dari {1} untuk perubahan AI. Klik untuk mengganti namanya.
+3679	Branch {0}. Klik untuk mengganti nama atau berpindah.
+3680	Pindah ke
+3681	Mencari…
+3682	Ini branch utama: AI membuat branch baru sebelum mengubah apa pun di sini.
+3683	Dibuat dari {0}. AI memberinya nama yang cocok sebelum pull request, atau kamu bisa melakukannya di sini.
+3684	Dibuat dari {0}.
+3685	Nama itu tidak bisa dipakai: sudah ada atau tidak diizinkan Git.
+3686	Branch lain di sini seperti {0}. Kamu tetap bisa memakai nama ini.
+3687	Ganti nama branch ini?
+3688	Pull request #{0} terbuka untuk “{1}”. GitHub menutupnya saat nama branch-nya berubah, jadi harus dibuka lagi.
+3689	Diganti menjadi {0}. Nama lama masih ada di remote sampai kamu mendorong yang ini dan menghapus yang lama di sana.
+3690	Diganti menjadi {0}
+3691	Tidak ada branch lain.
+3692	Sudah diunduh dan diperiksa. Comedy Harness sekarang menutup, memasangnya, lalu terbuka lagi.
+3693	Sudah diunduh dan diperiksa: {0}. Gantikan berkas AppImage-mu dengan ini.
+3694	Sudah diunduh dan diperiksa: {0}. Pasang sendiri: Comedy Harness tidak boleh menulis ke foldernya sendiri.
+3695	Memperbarui di jendela tersendiri… Jalankan lagi Comedy Harness setelah selesai.
+3696	Memperbarui di latar belakang… Jalankan lagi Comedy Harness setelah selesai.
+3697	Comedy Harness lalu menutup, memasangnya, dan terbuka lagi. Chat-mu tetap ada.
+3698	Buka pull request untuk perubahan ini?
+3699	Dorong perubahan ini ke pull request #{0}?
+3700	Buka pull request
+3701	Dorong perubahan ini
+3702	Commit saja
+3703	Menamai branch bila perlu, menjalankan semua tes, commit, push, lalu membuka pull request.
+3704	Menjalankan semua tes, commit, lalu push ke pull request yang ada.
+3705	Menjalankan semua tes dan commit di branch ini; tidak ada yang di-push.
+3706	Membiarkan perubahan apa adanya; tidak ada commit atau push.
+3707	Di proyek Git, AI bekerja di branch baru, bukan di main. Sebelum pull request, AI memberinya nama yang cocok, dan kamu bisa mengganti namanya di kotak pesan.
+3708	Belum selesai: semua perubahan pada {0} gagal, jadi isinya masih seperti sebelumnya.

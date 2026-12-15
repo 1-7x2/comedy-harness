@@ -29,7 +29,7 @@ Pilih cara kerja AI dengan sakelar mode di sebelah kotak pesan, atau dengan peri
 
 Kerja tim selalu aktif di mode Agen, Goal, dan Boost, tanpa perlu menyalakan apa pun: AI menyerahkan sebagian pekerjaan ke subagen pembantu (`delegate_task`; pembantu yang dibagikan bersamaan bekerja pada saat yang sama), kamu bisa menulis **agen pembantumu sendiri** (file Markdown dengan alat, model, dan instruksinya sendiri), pembantu bisa bekerja di **salinan Git-nya sendiri** pada sebuah cabang, dan pembantu peninjau membaca serta menjalankan file yang diubah sebelum agen selesai. Mode kustom dan batas pengeluaranmu sendiri ada di bawah.
 
-**Di halaman ini:** [Mode kustom dan batas pengeluaran](#custom-modes-and-spend-caps) · [Agen pembantu buatanmu sendiri, dan salinan Git-nya](#helper-agents-of-your-own-and-their-own-git-copy) · [Otomatisasi](#automations) · [Alat dan panduan sesuai kebutuhan](#tools-and-guides-on-demand) · [Edit presisi](#surgical-edits) · [Kerja jujur: tidak curang di tes, tidak menulis ulang](#honest-work-no-cheating-on-tests-no-rewrites) · [File aturan](#rules-files) · [Konteks, token, dan eksekusi alat](#context-tokens-and-tool-execution) · [Laporan, bug di sepanjang jalan, mencari tahu, dan bantuan untuk model kecil](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [UI yang bagus dan proyek besar](#good-ui-and-big-projects) · [Di mana AI menaruh file baru: folder Comedy Harness dan papan drafnya](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [Urungkan perubahan file oleh AI](#undo-the-ais-file-changes) · [Aplikasi dikirim siap pakai: update.bat dan installer](#apps-ship-ready-to-use-updatebat-and-an-installer) · [Peristiwa langsung dan indeks obrolan](#live-events-and-the-chat-index)
+**Di halaman ini:** [Mode kustom dan batas pengeluaran](#custom-modes-and-spend-caps) · [Agen pembantu buatanmu sendiri, dan salinan Git-nya](#helper-agents-of-your-own-and-their-own-git-copy) · [Otomatisasi](#automations) · [Alat dan panduan sesuai kebutuhan](#tools-and-guides-on-demand) · [Edit presisi](#surgical-edits) · [Kerja jujur: tidak curang di tes, tidak menulis ulang](#honest-work-no-cheating-on-tests-no-rewrites) · [File aturan](#rules-files) · [Konteks, token, dan eksekusi alat](#context-tokens-and-tool-execution) · [Laporan, bug di sepanjang jalan, mencari tahu, dan bantuan untuk model kecil](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [UI yang bagus dan proyek besar](#good-ui-and-big-projects) · [Di mana AI menaruh file baru: folder Comedy Harness dan papan drafnya](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [Siklus penalaran dan jejaknya](#the-reasoning-loop-and-its-trace) · [Menunggu dengan pengatur waktu](#waiting-with-a-timer) · [Urungkan perubahan file oleh AI](#undo-the-ais-file-changes) · [Aplikasi dikirim siap pakai: update.bat dan installer](#apps-ship-ready-to-use-updatebat-and-an-installer) · [Peristiwa langsung dan indeks obrolan](#live-events-and-the-chat-index)
 
 <a id="custom-modes-and-spend-caps"></a>
 
@@ -187,12 +187,34 @@ Dua tempat milik AI sendiri, keduanya di luar proyekmu (`lib/workfolders.js`, `p
 - **Folder Comedy Harness** (`Documents\Comedy Harness`, atau folder di `COMEDY_OUTPUT_DIR`) adalah tempat file jadi disimpan saat obrolan tidak punya folder proyek. Ia punya satu subfolder per jenis file: `Images`, `Documents`, `Videos`, `Sounds`, `3D`, dan `Projects\<name>` untuk seluruh aplikasi. Setiap AI diberi tahu hal ini. File yang ditulis lepas di folder itu dipindahkan ke subfolder yang tepat menurut jenisnya (`.png` ke `Images`, `.docx` ke `Documents`…), folder bernama `images` atau `media\images` dilebur ke `Images`, dan folder yang dikarang AI di sana (`cheese-guide\index.html`) masuk ke `Projects`, sehingga folder itu tidak dipenuhi file nyasar.
 - **Papan draf** adalah folder pribadi untuk setiap obrolan (`scratch\<chat id>` di folder data) untuk draf, render uji, dan skrip sementara. AI menulis `scratchpad/draft.png`, dan aplikasi serta CLI mengubahnya menjadi path sebenarnya sebelum panggilan berjalan. Folder itu adalah folder yang diizinkan untuk obrolan itu, jadi tidak butuh persetujuan, dan hanya file jadi yang sampai kepadamu. `GET /api/scratch?sessionId=…` mendaftar isi papan draf sebuah obrolan, `POST /api/scratch/keep` (`sessionId`, `path`, opsional `workspace`) menyalin file ke folder proyek atau folder Comedy Harness (tidak pernah menimpa file yang sudah ada), dan `POST /api/scratch/clear` mengosongkannya. Tab File mendaftar papan draf sebuah obrolan dengan **Pertahankan**, **Buka folder**, dan **Kosongkan papan draf**. Papan draf obrolan yang dihapus dibuang saat mulai begitu berumur sepekan.
 
+<a id="the-reasoning-loop-and-its-trace"></a>
+
+## Siklus penalaran dan jejaknya
+
+Setiap model bekerja dalam siklus yang sama: berpikir, bertindak, melihat hasilnya, mengulang, lalu menjawab (`public/react.js`, `public/turnloop.js`).
+
+- **Jejak** di bawah jawaban menunjukkan seluruh jalannya, langkah demi langkah: apa yang dipikirkan AI, apa yang dilakukannya, apa hasilnya, dan berapa lama tiap bagiannya. **Salin** memberikannya sebagai teks, **Simpan** sebagai berkas `.jsonl`. Jejak dibaca dari chat itu sendiri, jadi chat lama juga punya.
+- **Model yang tidak bisa memanggil alat** juga bekerja di mode Agent, Goal, dan Boost: model menulis satu keputusan setiap kali, dan Comedy Harness menjalankannya dengan izin dan pemeriksaan yang sama.
+- **Langkahnya habis?** AI mendapat satu balasan terakhir untuk mengatakan apa yang sudah dan belum selesai, bukan berhenti diam-diam. Hal yang sama terjadi saat AI hanya mengulang panggilan yang tidak mengubah apa pun. Jika semua perubahan pada sebuah file gagal, jawabannya mengatakan itu, apa pun klaim modelnya.
+- CLI: `/trace`, `/trace save [file]`, dan `comedy run "…" --trace run.jsonl`.
+
+<a id="waiting-with-a-timer"></a>
+
+## Menunggu dengan pengatur waktu
+
+Saat AI menunggu sesuatu yang lama (build, rangkaian tes, unduhan), AI memasang pengatur waktu dan tidur, bukan memeriksa berulang kali (`sleep_timer`, `lib/sleeper.js`, `public/waitplan.js`).
+
+- **AI memperkirakan waktunya.** Pengatur waktu pertama adalah lama perintah yang sama sebelumnya, atau satu menit. Setelah itu AI mengikuti kemajuan yang ditampilkan program: lebih pendek jika lebih cepat dari perkiraan, lebih panjang jika lebih lambat, paling lama 30 menit.
+- **AI bangun lebih awal** saat tugas selesai, saat teks yang ditunggu muncul, atau saat kamu mengirim pesan.
+- Baris di atas kotak pesan menampilkan pengatur waktu, sisa waktu, dan kemajuannya, dengan **Bangunkan sekarang**.
+
 <a id="undo-the-ais-file-changes"></a>
 
 ## Urungkan perubahan file oleh AI
 
 Sebelum `write_file`, `edit_file`, `multi_edit`, `apply_patch`, `notebook_edit`, atau `package_app` mengubah file, salinan disimpan, per obrolan dan per pesan (`lib/checkpoints.js`, di `checkpoints/` di sebelah obrolan; dihapus bersama obrolan). Dengan snapshot seluruh ruang kerja (di bawah), perubahan yang dibuat perintah juga tercakup; tanpa Git di PC ini tidak.
 
+- **Tinggal minta**: suruh AI membatalkan pekerjaannya (“batalkan itu”, “kembalikan seperti semula”) dan AI melakukannya (`undo_changes`): giliran terakhir, seluruh chat, atau satu berkas, termasuk yang diubah oleh perintah. Pembatalan juga bisa dibatalkan. AI bertanya dulu jika itu akan menimpa sesuatu yang kamu ubah setelahnya (Turbo tidak pernah bertanya).
 - **Tab File**: **Kembalikan** pada sebuah file mengembalikannya seperti sebelum obrolan ini mengubahnya (file yang dibuat obrolan dihapus); **Batalkan semua perubahan file** melakukannya untuk setiap file.
 - **Perubahan sejak pesan terakhirmu** (tab File, dengan snapshot seluruh ruang kerja aktif): setiap file yang diubah giliran terakhir di folder proyek, termasuk oleh perintah, masing-masing dengan diff-nya per bagian. **Kembalikan bagian** mengembalikan satu bagian dan membiarkan sisanya; `/rewind` juga bisa membatalkannya.
 - **Hasil kerja**: saat sebuah giliran mengubah file di folder proyek, kartu di bawah balasan terakhirnya mendaftarkannya (ditambah, diubah, atau dihapus, baris yang ditambah dan dihapus; file yang diserahkan AI ditandai) dengan **Tinjau**, yang membuka tab File.

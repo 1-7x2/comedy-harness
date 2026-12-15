@@ -29,7 +29,7 @@ Escolha como a IA trabalha com o seletor de modo ao lado da caixa de mensagem, o
 
 O trabalho em equipe está sempre ativo nos modos Agente, Meta e Boost, sem nada para ligar: a IA passa partes de um trabalho a subagentes auxiliares (`delegate_task`; auxiliares distribuídos juntos trabalham ao mesmo tempo), você pode escrever **seus próprios agentes auxiliares** (arquivos Markdown com suas próprias ferramentas, modelo e instruções), um auxiliar pode trabalhar em **sua própria cópia do Git** em um branch, e um auxiliar revisor lê e executa os arquivos alterados antes de o agente terminar. Seus modos personalizados e limites de gasto estão abaixo.
 
-**Nesta página:** [Modos personalizados e limites de gasto](#custom-modes-and-spend-caps) · [Seus próprios agentes auxiliares e a cópia própria deles do Git](#helper-agents-of-your-own-and-their-own-git-copy) · [Automações](#automations) · [Ferramentas e guias sob demanda](#tools-and-guides-on-demand) · [Edições cirúrgicas](#surgical-edits) · [Trabalho honesto: sem trapacear nos testes, sem reescritas](#honest-work-no-cheating-on-tests-no-rewrites) · [Arquivos de regras](#rules-files) · [Contexto, tokens e execução de ferramentas](#context-tokens-and-tool-execution) · [Relatórios, bugs pelo caminho, consultas e ajuda para modelos pequenos](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [Boa interface e projetos grandes](#good-ui-and-big-projects) · [Onde a IA coloca arquivos novos: a pasta Comedy Harness e o seu bloco de rascunhos](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [Desfazer as alterações de arquivos da IA](#undo-the-ais-file-changes) · [Apps já saem prontos para usar: update.bat e um instalador](#apps-ship-ready-to-use-updatebat-and-an-installer) · [Eventos ao vivo e o índice de conversas](#live-events-and-the-chat-index)
+**Nesta página:** [Modos personalizados e limites de gasto](#custom-modes-and-spend-caps) · [Seus próprios agentes auxiliares e a cópia própria deles do Git](#helper-agents-of-your-own-and-their-own-git-copy) · [Automações](#automations) · [Ferramentas e guias sob demanda](#tools-and-guides-on-demand) · [Edições cirúrgicas](#surgical-edits) · [Trabalho honesto: sem trapacear nos testes, sem reescritas](#honest-work-no-cheating-on-tests-no-rewrites) · [Arquivos de regras](#rules-files) · [Contexto, tokens e execução de ferramentas](#context-tokens-and-tool-execution) · [Relatórios, bugs pelo caminho, consultas e ajuda para modelos pequenos](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [Boa interface e projetos grandes](#good-ui-and-big-projects) · [Onde a IA coloca arquivos novos: a pasta Comedy Harness e o seu bloco de rascunhos](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [O ciclo de raciocínio e seu rastro](#the-reasoning-loop-and-its-trace) · [Esperar com um temporizador](#waiting-with-a-timer) · [Desfazer as alterações de arquivos da IA](#undo-the-ais-file-changes) · [Apps já saem prontos para usar: update.bat e um instalador](#apps-ship-ready-to-use-updatebat-and-an-installer) · [Eventos ao vivo e o índice de conversas](#live-events-and-the-chat-index)
 
 <a id="custom-modes-and-spend-caps"></a>
 
@@ -187,12 +187,34 @@ Dois lugares próprios da IA, ambos fora dos seus projetos (`lib/workfolders.js`
 - **A pasta Comedy Harness** (`Documents\Comedy Harness`, ou a pasta em `COMEDY_OUTPUT_DIR`) é para onde vão os arquivos prontos quando uma conversa não tem pasta de projeto. Ela tem uma subpasta para cada tipo de arquivo: `Images`, `Documents`, `Videos`, `Sounds`, `3D` e `Projects\<name>` para um app inteiro. Toda IA é informada disso. Um arquivo gravado solto na pasta é movido para a subpasta certa pelo seu tipo (`.png` para `Images`, `.docx` para `Documents`…), uma pasta chamada `images` ou `media\images` é incorporada a `Images`, e uma pasta que a IA inventou ali (`cheese-guide\index.html`) vai para `Projects`, para que a pasta não se encha de arquivos perdidos.
 - **O bloco de rascunhos** é uma pasta privada para cada conversa (`scratch\<chat id>` na pasta de dados) para rascunhos, renderizações de teste e scripts temporários. A IA grava `scratchpad/draft.png`, e o app e a CLI transformam isso no caminho real antes de a chamada rodar. A pasta é uma pasta permitida para essa conversa, então não precisa de aprovação, e só o arquivo final chega até você. `GET /api/scratch?sessionId=…` lista o que há no bloco de rascunhos de uma conversa, `POST /api/scratch/keep` (`sessionId`, `path`, opcionalmente `workspace`) copia um arquivo para a pasta do projeto ou para a pasta Comedy Harness (nunca por cima de um arquivo existente), e `POST /api/scratch/clear` o esvazia. A aba Arquivos lista o bloco de rascunhos de uma conversa com **Manter**, **Abrir pasta** e **Limpar bloco de rascunhos**. O bloco de rascunhos de uma conversa excluída é removido na inicialização quando tem uma semana.
 
+<a id="the-reasoning-loop-and-its-trace"></a>
+
+## O ciclo de raciocínio e seu rastro
+
+Todos os modelos trabalham no mesmo ciclo: pensar, agir, olhar o resultado, repetir e responder (`public/react.js`, `public/turnloop.js`).
+
+- **Rastro**, abaixo de uma resposta, mostra todo o caminho passo a passo: o que a IA pensou, o que fez, o que voltou e quanto tempo cada parte levou. **Copiar** dá o texto e **Salvar** um arquivo `.jsonl`. Ele é lido do próprio chat, então chats antigos também têm rastro.
+- **Modelos que não conseguem chamar ferramentas** também funcionam nos modos Agent, Goal e Boost: escrevem uma decisão por vez, e o Comedy Harness a executa com as mesmas permissões e verificações.
+- **Acabaram os passos?** A IA ganha uma última resposta para dizer o que tem e o que falta, em vez de parar em silêncio. O mesmo acontece quando ela só repete chamadas que não mudam nada. Se todas as alterações em um arquivo falharam, a resposta diz isso, não importa o que o modelo afirme.
+- CLI: `/trace`, `/trace save [file]` e `comedy run "…" --trace run.jsonl`.
+
+<a id="waiting-with-a-timer"></a>
+
+## Esperar com um temporizador
+
+Quando a IA espera algo demorado (uma compilação, os testes, um download), ela define um temporizador e dorme em vez de verificar várias vezes (`sleep_timer`, `lib/sleeper.js`, `public/waitplan.js`).
+
+- **Ela estima o tempo.** O primeiro temporizador é quanto o mesmo comando levou antes, ou um minuto. Depois ela segue o progresso que o programa mostra: mais curto se for mais rápido que o esperado, mais longo se for mais lento, no máximo 30 minutos.
+- **Ela acorda antes** quando a tarefa termina, quando aparece o texto que espera ou quando você envia uma mensagem.
+- Uma linha acima da caixa de mensagem mostra o temporizador, o tempo restante e o progresso, com **Acordar agora**.
+
 <a id="undo-the-ais-file-changes"></a>
 
 ## Desfazer as alterações de arquivos da IA
 
 Antes de o `write_file`, `edit_file`, `multi_edit`, `apply_patch`, `notebook_edit` ou `package_app` alterarem um arquivo, uma cópia é guardada, por conversa e por mensagem (`lib/checkpoints.js`, em `checkpoints/` ao lado das conversas; excluída junto com a conversa). Com os snapshots do espaço de trabalho inteiro (abaixo), as alterações feitas por comandos também são cobertas; sem o Git neste PC, não são.
 
+- **É só pedir**: diga à IA para desfazer o trabalho dela (“desfaça isso”, “volte como estava”) e ela desfaz (`undo_changes`): o último turno, o chat inteiro ou um arquivo, incluindo o que os comandos mudaram. Dá para desfazer o desfazer também. Ela pergunta antes se isso sobrescrever algo que você mudou depois (o Turbo nunca pergunta).
 - **Aba Arquivos**: **Reverter** em um arquivo o devolve ao que era antes de esta conversa alterá-lo (um arquivo que a conversa criou é excluído); **Desfazer todas as alterações de arquivos** faz isso com todos os arquivos.
 - **Alterações desde a sua última mensagem** (aba Arquivos, com os snapshots do espaço de trabalho inteiro ligados): todos os arquivos que o último turno alterou na pasta do projeto, comandos incluídos, cada um com o seu diff em partes. **Reverter parte** devolve uma parte e deixa o resto; o `/rewind` também pode desfazer isso.
 - **Entregas**: quando um turno alterou arquivos na pasta do projeto, um cartão sob a sua última resposta os lista (adicionados, alterados ou excluídos, linhas adicionadas e removidas; os arquivos que a IA entregou são marcados) com **Revisar**, que abre a aba Arquivos.

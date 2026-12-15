@@ -29,7 +29,7 @@ Wähle mit dem Modusschalter neben dem Nachrichtenfeld oder mit einem Slash-Befe
 
 Teamarbeit ist im Agent-, Goal- und Boost-Modus immer an, nichts ist einzuschalten: Die KI gibt Teile einer Aufgabe an Helfer-Subagenten ab (`delegate_task`; gemeinsam verteilte Helfer arbeiten gleichzeitig), du kannst **deine eigenen Helfer-Agenten** schreiben (Markdown-Dateien mit eigenen Werkzeugen, Modell und Anweisungen), ein Helfer kann in **seiner eigenen Git-Kopie** auf einem Branch arbeiten, und ein Prüfer-Helfer liest und startet die geänderten Dateien, bevor der Agent fertig ist. Deine eigenen Modi und die Ausgabenlimits stehen weiter unten.
 
-**Auf dieser Seite:** [Eigene Modi und Ausgabenlimits](#custom-modes-and-spend-caps) · [Eigene Helfer-Agenten und ihre eigene Git-Kopie](#helper-agents-of-your-own-and-their-own-git-copy) · [Automatisierungen](#automations) · [Werkzeuge und Anleitungen bei Bedarf](#tools-and-guides-on-demand) · [Chirurgische Änderungen](#surgical-edits) · [Ehrliche Arbeit: kein Schummeln bei Tests, kein Umschreiben](#honest-work-no-cheating-on-tests-no-rewrites) · [Regeldateien](#rules-files) · [Kontext, Tokens und Werkzeugausführung](#context-tokens-and-tool-execution) · [Berichte, Fehler am Wegesrand, Nachschlagen und Hilfe für kleine Modelle](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [Gute Oberflächen und große Projekte](#good-ui-and-big-projects) · [Wohin die KI neue Dateien legt: der Comedy-Harness-Ordner und sein Notizblock](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [Dateiänderungen der KI rückgängig machen](#undo-the-ais-file-changes) · [Apps kommen gebrauchsfertig: update.bat und ein Installationsprogramm](#apps-ship-ready-to-use-updatebat-and-an-installer) · [Live-Ereignisse und der Chat-Index](#live-events-and-the-chat-index)
+**Auf dieser Seite:** [Eigene Modi und Ausgabenlimits](#custom-modes-and-spend-caps) · [Eigene Helfer-Agenten und ihre eigene Git-Kopie](#helper-agents-of-your-own-and-their-own-git-copy) · [Automatisierungen](#automations) · [Werkzeuge und Anleitungen bei Bedarf](#tools-and-guides-on-demand) · [Chirurgische Änderungen](#surgical-edits) · [Ehrliche Arbeit: kein Schummeln bei Tests, kein Umschreiben](#honest-work-no-cheating-on-tests-no-rewrites) · [Regeldateien](#rules-files) · [Kontext, Tokens und Werkzeugausführung](#context-tokens-and-tool-execution) · [Berichte, Fehler am Wegesrand, Nachschlagen und Hilfe für kleine Modelle](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [Gute Oberflächen und große Projekte](#good-ui-and-big-projects) · [Wohin die KI neue Dateien legt: der Comedy-Harness-Ordner und sein Notizblock](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [Die Denkschleife und ihr Verlauf](#the-reasoning-loop-and-its-trace) · [Warten mit einem Timer](#waiting-with-a-timer) · [Dateiänderungen der KI rückgängig machen](#undo-the-ais-file-changes) · [Apps kommen gebrauchsfertig: update.bat und ein Installationsprogramm](#apps-ship-ready-to-use-updatebat-and-an-installer) · [Live-Ereignisse und der Chat-Index](#live-events-and-the-chat-index)
 
 <a id="custom-modes-and-spend-caps"></a>
 
@@ -187,12 +187,34 @@ Zwei eigene Orte der KI, beide außerhalb deiner Projekte (`lib/workfolders.js`,
 - **Der Comedy-Harness-Ordner** (`Documents\Comedy Harness` oder der Ordner in `COMEDY_OUTPUT_DIR`) ist der Ort, wohin fertige Dateien gehen, wenn ein Chat keinen Projektordner hat. Er hat einen Unterordner pro Dateiart: `Images`, `Documents`, `Videos`, `Sounds`, `3D` und `Projects\<name>` für eine ganze App. Jede KI weiß das. Eine lose im Ordner abgelegte Datei wird nach ihrem Typ in den passenden Unterordner verschoben (`.png` nach `Images`, `.docx` nach `Documents` …), ein Ordner namens `images` oder `media\images` wird in `Images` eingefaltet, und ein Ordner, den die KI dort erfunden hat (`cheese-guide\index.html`), kommt unter `Projects`, damit sich der Ordner nicht mit Streuner-Dateien füllt.
 - **Der Notizblock** ist ein privater Ordner für jeden Chat (`scratch\<chat id>` im Datenordner) für Entwürfe, Testrenderings und temporäre Skripte. Die KI schreibt `scratchpad/draft.png`, und die App und die CLI machen daraus den echten Pfad, bevor der Aufruf läuft. Der Ordner ist für diesen Chat ein erlaubter Ordner, braucht also keine Freigabe, und nur die fertige Datei geht an dich. `GET /api/scratch?sessionId=…` listet, was im Notizblock eines Chats liegt, `POST /api/scratch/keep` (`sessionId`, `path`, optional `workspace`) kopiert eine Datei in den Projektordner oder den Comedy-Harness-Ordner (nie über eine vorhandene Datei), und `POST /api/scratch/clear` leert ihn. Der Tab „Dateien“ listet den Notizblock eines Chats mit **Behalten**, **Ordner öffnen** und **Notizblock leeren**. Der Notizblock eines gelöschten Chats wird beim Start entfernt, sobald er eine Woche alt ist.
 
+<a id="the-reasoning-loop-and-its-trace"></a>
+
+## Die Denkschleife und ihr Verlauf
+
+Jedes Modell arbeitet in derselben Schleife: denken, handeln, das Ergebnis ansehen, wiederholen, dann antworten (`public/react.js`, `public/turnloop.js`).
+
+- **Verlauf** unter einer Antwort zeigt den ganzen Weg dorthin, Schritt für Schritt: was die KI gedacht und getan hat, was zurückkam und wie lange jeder Teil gedauert hat. **Kopieren** gibt ihn als Text, **Speichern** als `.jsonl`-Datei. Er wird aus dem Chat selbst gelesen, also haben ihn auch ältere Chats.
+- **Modelle, die keine Werkzeuge aufrufen können,** arbeiten ebenfalls in den Modi Agent, Goal und Boost: Sie schreiben eine Entscheidung nach der anderen, und Comedy Harness führt sie mit denselben Berechtigungen und Prüfungen aus.
+- **Keine Schritte mehr?** Die KI bekommt eine letzte Antwort, um zu sagen, was sie hat und was nicht erledigt ist, statt stumm aufzuhören. Dasselbe passiert, wenn sie nur Aufrufe wiederholt, die nichts ändern. Ist jede Änderung an einer Datei fehlgeschlagen, steht das in der Antwort, egal was das Modell behauptet.
+- CLI: `/trace`, `/trace save [file]` und `comedy run "…" --trace run.jsonl`.
+
+<a id="waiting-with-a-timer"></a>
+
+## Warten mit einem Timer
+
+Wenn die KI auf etwas Langes wartet (einen Build, eine Testsuite, einen Download), stellt sie einen Timer und schläft, statt immer wieder nachzusehen (`sleep_timer`, `lib/sleeper.js`, `public/waitplan.js`).
+
+- **Sie schätzt die Zeit.** Der erste Timer ist so lang, wie derselbe Befehl früher gebraucht hat, oder eine Minute. Danach folgt sie dem Fortschritt, den das Programm ausgibt: kürzer, wenn es schneller geht als erwartet, länger, wenn es langsamer geht, höchstens 30 Minuten.
+- **Sie wacht früher auf,** wenn die Aufgabe endet, wenn der erwartete Text erscheint oder wenn du eine Nachricht schickst.
+- Eine Zeile über dem Nachrichtenfeld zeigt den Timer, die Restzeit und den Fortschritt, mit **Jetzt wecken**.
+
 <a id="undo-the-ais-file-changes"></a>
 
 ## Dateiänderungen der KI rückgängig machen
 
 Bevor `write_file`, `edit_file`, `multi_edit`, `apply_patch`, `notebook_edit` oder `package_app` eine Datei ändern, wird eine Kopie aufgehoben, nach Chat und nach Nachricht (`lib/checkpoints.js`, in `checkpoints/` neben den Chats; wird mit dem Chat gelöscht). Mit Schnappschüssen des ganzen Arbeitsbereichs (unten) sind auch die Änderungen durch Befehle abgedeckt; ohne Git auf diesem PC nicht.
 
+- **Einfach sagen**: Sag der KI, sie soll ihre Arbeit rückgängig machen („mach das rückgängig“, „stell es wieder her, wie es war“), und sie tut es (`undo_changes`): den letzten Zug, den ganzen Chat oder eine Datei, auch was Befehle geändert haben. Auch das lässt sich rückgängig machen. Sie fragt vorher, wenn dabei etwas überschrieben würde, das du seitdem geändert hast (Turbo fragt nie).
 - **Tab „Dateien“**: **Zurücksetzen** bei einer Datei stellt sie so wieder her, wie sie war, bevor dieser Chat sie geändert hat (eine vom Chat angelegte Datei wird gelöscht); **Alle Dateiänderungen rückgängig machen** erledigt jede Datei.
 - **Änderungen seit deiner letzten Nachricht** (Tab „Dateien“, bei eingeschalteten Schnappschüssen des ganzen Arbeitsbereichs): jede Datei, die der letzte Durchgang im Projektordner geändert hat, Befehle eingeschlossen, jeweils mit ihrem Diff in Teilen. **Teil zurücksetzen** stellt einen Teil wieder her und lässt den Rest; auch `/rewind` kann das rückgängig machen.
 - **Ergebnisse**: Hat ein Durchgang Dateien im Projektordner geändert, listet eine Karte unter seiner letzten Antwort sie auf (hinzugefügt, geändert oder gelöscht, Zeilen hinzugefügt und entfernt; die Dateien, die die KI übergeben hat, sind markiert) mit **Prüfen**, das den Tab „Dateien“ öffnet.

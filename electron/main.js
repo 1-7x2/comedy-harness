@@ -45,6 +45,12 @@ if (!app.requestSingleInstanceLock()) {
     : Promise.resolve());
   let desk = null;
   let pendingLink = '';
+  // Self-update asks the desktop app to quit cleanly (flushing chats & drafts, even when Close-to-tray is on).
+  global.electronQuit = ({ delayMs = 0 } = {}) => {
+    quitting.value = true;
+    if (delayMs > 0) setTimeout(() => app.quit(), delayMs);
+    else app.quit();
+  };
 
   app.on('second-instance', (_e, argv) => {
     const link = desk?.linkIn(argv) || argv.find((a) => /^comedy:\/\//i.test(String(a)));
@@ -57,18 +63,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('open-url', (e, url) => { e.preventDefault(); if (desk) desk.openLink(url); else pendingLink = url; }); // macOS
 
   app.whenReady().then(async () => {
-    let port;
     let server;
-    try {
-      server = await import('../server.js');
-      port = await server.ready;
-    } catch (e) {
-      dialog.showErrorBox('Comedy Harness could not start', String(e?.stack || e));
-      app.quit();
-      return;
-    }
-    const base = `http://127.0.0.1:${port}`;
-    browser.setAppBase(base); // the browser never opens Comedy Harness's own address
+    let base = ''; // the app's own address, once its server answers
 
     Menu.setApplicationMenu(null);
     // The page's own top bar doubles as the title bar, and the page also draws the three window buttons
@@ -78,10 +74,11 @@ if (!app.requestSingleInstanceLock()) {
     // The page talks to the window through electron/preload.cjs (window.comedyDesktop). Each call is checked: it
     // must come from one of the app's own windows, in its top frame (not an artifact or a page inside it).
     const senderWin = (e) => BrowserWindow.fromWebContents(e.sender);
-    const fromApp = (e) => { const w = senderWin(e); return !!w && appWindows.has(w) && !w.isDestroyed() && e.senderFrame === e.sender.mainFrame && String(e.senderFrame?.url || '').startsWith(base); };
+    const fromApp = (e) => { const w = senderWin(e); return !!base && !!w && appWindows.has(w) && !w.isDestroyed() && e.senderFrame === e.sender.mainFrame && String(e.senderFrame?.url || '').startsWith(base); };
 
     // One app window: the main one, or a chat on its own (query: "?chat=<id>").
-    const makeWindow = ({ query = '', main = false } = {}) => {
+    // loading: it opens on loading.html, before there is a server (the main window at the start).
+    const makeWindow = ({ query = '', main = false, loading = false } = {}) => {
       const w = new BrowserWindow({
         width: main ? 1280 : 1100, height: main ? 840 : 780, minWidth: 420, minHeight: 520,
         title: 'Comedy Harness',
@@ -93,7 +90,8 @@ if (!app.requestSingleInstanceLock()) {
       });
       appWindows.add(w);
       // The main window opens maximized (unless it starts hidden in the tray); others open next to it.
-      w.once('ready-to-show', () => { if (main && desk?.hiddenStart) return; if (main) w.maximize(); w.show(); });
+      // (Before the settings are read, --hidden-start alone decides; it is shown below when there is no tray to start in.)
+      w.once('ready-to-show', () => { if (main && (desk ? desk.hiddenStart : process.argv.includes('--hidden-start'))) return; if (main) w.maximize(); w.show(); });
       // The window buttons show restore or maximize depending on the window state.
       const sendWinState = () => { if (!w.isDestroyed()) w.webContents.send('ch:win-state', w.isMaximized()); };
       for (const ev of ['maximize', 'unmaximize', 'restore', 'enter-full-screen', 'leave-full-screen']) w.on(ev, sendWinState);
@@ -104,7 +102,7 @@ if (!app.requestSingleInstanceLock()) {
         return { action: 'deny' };
       });
       w.webContents.on('will-navigate', (e, url) => {
-        if (url.startsWith(base)) return;
+        if (base && url.startsWith(base)) return;
         e.preventDefault();
         if (/^https?:\/\//i.test(url)) shell.openExternal(url);
       });
@@ -150,11 +148,25 @@ if (!app.requestSingleInstanceLock()) {
           if (!desk?.keepInTray?.()) app.quit(); // a hidden Quick Entry window must not keep the app running
         }
       });
-      w.loadURL(`${base}/${query}`);
+      if (loading) w.loadFile(path.join(here, 'loading.html')).catch(() => {}); // (replaced by the page before it was drawn)
+      else w.loadURL(`${base}/${query}`);
       return w;
     };
 
-    win = makeWindow({ main: true });
+    win = makeWindow({ main: true, loading: true });
+    // Reading server.js keeps this process busy for a moment, so the window gets on screen first.
+    await new Promise((r) => { win.once('ready-to-show', () => setTimeout(r, 30)); setTimeout(r, 1500); });
+    try {
+      server = await import('../server.js');
+      base = `http://127.0.0.1:${await server.ready}`;
+    } catch (e) {
+      dialog.showErrorBox('Comedy Harness could not start', String(e?.stack || e));
+      app.quit();
+      return;
+    }
+    browser.setAppBase(base); // the browser never opens Comedy Harness's own address
+    if (!win) return; // closed while it was loading: the app is quitting
+    win.loadURL(`${base}/`);
     // The app's own page may show notifications (a reply done while it is in the background) and use the clipboard
     // (Copy and Paste in its right-click menu); nothing else is granted (no camera, microphone or location).
     const APP_PERMS = new Set(['notifications', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen']);
@@ -162,6 +174,7 @@ if (!app.requestSingleInstanceLock()) {
     win.webContents.session.setPermissionCheckHandler((wc, perm) => APP_PERMS.has(perm) && !!wc && appWindows.has(BrowserWindow.fromWebContents(wc)));
 
     desk = setupDesktop({ here, base, server, makeWindow, mainWindow: () => win, appWindows, quitting });
+    if (process.argv.includes('--hidden-start') && !desk.hiddenStart) { win.maximize(); win.show(); } // (the tray is off: nowhere to hide)
     if (pendingLink || desk.linkIn(process.argv)) setTimeout(() => desk.openLink(pendingLink || desk.linkIn(process.argv)), 1500);
 
     ipcMain.handle('ch:win', (e, action) => {
@@ -249,7 +262,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   // With the tray on, closing the last window keeps the app running there (Quit in its menu ends it).
-  app.on('window-all-closed', () => { if (!desk?.keepInTray?.()) app.quit(); });
+  // (quitting: saving the chats first cancelled that quit, so it goes on here, also when the tray would keep the app)
+  app.on('window-all-closed', () => { if (quitting.value || !desk?.keepInTray?.()) app.quit(); });
   // (An Ollama that Comedy Harness started keeps running after it closes, so the next start finds the model loaded:
   // server.js startOllama.)
 }

@@ -17,7 +17,7 @@
 
 Où travaille une discussion (ce PC, un worktree Git, SSH ou WSL), et les outils Git et GitHub : branches, pull requests, tickets, Actions et suivi de PR.
 
-**Sur cette page :** [Environnements : Local, Git Worktree, SSH et WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git et GitHub : branches, pull requests, tickets, Actions et suivi de PR](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)
+**Sur cette page :** [Environnements : Local, Git Worktree, SSH et WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git et GitHub : branches, pull requests, tickets, Actions et suivi de PR](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) · [La branche de l’IA, les tests et les pull requests](#the-ais-own-branch-tests-and-pull-requests)
 
 <a id="environments-local-git-worktree-ssh-and-wsl"></a>
 
@@ -67,6 +67,19 @@ L’encadré Git du panneau Fichiers et la fenêtre GitHub (`public/gitpane.js`,
 
   Le dépôt est l’`origin` du dossier (ou `repository: "owner/repo"`). Lire ne demande jamais (sauf en Toujours demander). Tout ce qui modifie GitHub, un clonage, ou un suivi avec `auto_fix` demande d’abord, sauf en Turbo. Le guide `git-github` les explique.
 - **CLI du terminal :** `comedy pr` (pull requests ouvertes ; `comedy pr closed` ou `all`), `comedy pr status`, `comedy pr <number>` ; dans le REPL `/pr`, `/branch` (liste, ou `/branch <name>` pour changer) et `/autofix-pr [number]`.
+
+<a id="the-ais-own-branch-tests-and-pull-requests"></a>
+
+## La branche de l’IA, les tests et les pull requests
+
+Comedy Harness impose ces règles à tous les modèles dans le code, dans l’app et la CLI (`lib/gitflow.js`, `lib/testgate.js`) :
+
+- **Jamais sur main.** Avant la première modification de l’IA dans un dépôt qui est sur sa branche principale, elle reçoit une nouvelle branche, nommée d’après votre demande et dans le style de vos autres branches. Les modifications non commitées suivent. Si une autre branche est active, elle y reste. Dites « travaille directement sur main » pour l’autoriser le temps d’un message, ou désactivez la règle dans **Paramètres → Général**.
+- **Renommez-la quand vous voulez.** La branche s’affiche dans la zone de message : cliquez dessus pour la renommer ou passer à une autre. Avant un push ou une pull request, l’IA doit elle-même lui donner un nom adapté (`rename_branch`).
+- **Toute la suite de tests d’abord.** `git commit` et les pull requests attendent que toute la suite (`npm test`, `pytest`, `cargo test`…) soit passée sur exactement ce contenu. Un seul fichier de test, ou une exécution d’avant la dernière modification, ne compte pas. Si elle échoue pour une autre raison, l’IA vous demande, et « commit quand même » laisse passer.
+- **Ensuite elle vous demande.** Après un travail qui a modifié un dépôt avec un distant : ouvrir une pull request, commiter seulement, ou pas maintenant.
+
+Vos propres commits et pushs ne sont jamais retenus.
 
 ---
 

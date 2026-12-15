@@ -8,6 +8,7 @@
 // argument names (filePath, oldString, cmd), and small models send numbers or booleans as text.
 
 import { wantsPictures } from './webpics.js';
+import { undoAsked } from './undo.js';
 
 // Other harnesses' tool names -> Comedy Harness's tools.
 export const TOOL_ALIASES = {
@@ -37,6 +38,7 @@ export const TOOL_ALIASES = {
   cron_create: 'cron_create', croncreate: 'cron_create', cron_list: 'cron_list', cronlist: 'cron_list', cron_delete: 'cron_delete', crondelete: 'cron_delete',
   list_agents: 'list_agents', listagents: 'list_agents', list_peers: 'list_agents', listpeers: 'list_agents',
   schedule_wakeup: 'schedule_wakeup', schedulewakeup: 'schedule_wakeup',
+  sleep: 'sleep_timer', wait: 'sleep_timer', timer: 'sleep_timer', set_timer: 'sleep_timer', settimer: 'sleep_timer', sleeptimer: 'sleep_timer', sleep_timer: 'sleep_timer', go_to_sleep: 'sleep_timer',
   list_mcp_resources: 'mcp_resources', read_mcp_resource: 'mcp_resources', list_mcp_resources_tool: 'mcp_resources', read_mcp_resource_tool: 'mcp_resources',
   send_user_file: 'present_files', senduserfile: 'present_files',
   push_notification: 'push_notification', pushnotification: 'push_notification',
@@ -45,6 +47,7 @@ export const TOOL_ALIASES = {
   github_issue: 'github_issues', github_ci: 'github_checks', github_actions: 'github_checks',
   watch_pr: 'github_watch_pr', watch_pull_request: 'github_watch_pr',
   environment: 'manage_environment', environments: 'manage_environment',
+  undo: 'undo_changes', revert: 'undo_changes', revert_changes: 'undo_changes', rollback: 'undo_changes', roll_back: 'undo_changes', rewind: 'undo_changes',
 };
 // Other harnesses' argument names -> ours. Used only when the tool has the target and not the alias itself.
 export const ARG_ALIASES = {
@@ -293,6 +296,7 @@ export const REA_WORDS = /\b(rea|reverse[- ]?engineer\w*|decompil\w*|disassembl\
 export const DRAW_WORDS = /\b(draw|paint|sketch|illustrate)\s+(me\s+|us\s+)?(an?\s+|the\s+|some\s+|my\s+)?(?!(diagram|chart|graph|flowchart|table|line|border|box|attention|conclusion|blood|card|lot|straw|breath|near|back|up|out|on|from|upon)s?\b)[a-z]{3,}/i;
 export const TOOL_TRIGGERS = [
   ['manage_task', /\b(background (task|process|job)s?|in the background|long[- ]running|keep (it|them) running|watch mode|daemon)\b/i],
+  ['sleep_timer', /\b(wait|timer|sleep)\b/i], // "wait for the build", "set a timer", "go to sleep while it runs"
   ['apply_patch', /\b(patch|unified diff|\.diff|\.patch)\b/i],
   ['multi_edit', /\b(rename|replace)\b[^.!?\n]{0,40}\b(everywhere|every (place|occurrence)|all (places|occurrences|uses))\b/i],
   ['package_app', /\b(installer|setup\.exe|update\.bat|package (it|the app)|ship it)\b/i],
@@ -300,6 +304,7 @@ export const TOOL_TRIGGERS = [
   ['create_artifact', /\b(artifact|mermaid|flowchart|diagram|html (page|prototype|report|mockup))\b/i],
   ['schedule_task', /\b(every (day|morning|evening|hour|week|\d+ ?min(ute)?s?)|on a schedule|recurring|daily at)\b/i],
   ['remember', /\bremember (that|this|me|my)\b/i],
+  ['undo_changes', { test: undoAsked }], // "undo that", "put it back the way it was" (public/undo.js, every language)
   ['manage_mcp', MCP_ASKED], // add, connect or list MCP servers: the words, or an MCP-looking link
   ['web_interact', SHOT_WORDS], // take a screenshot of a page
   ['find_images', { test: wantsPictures }], // "show me a frog wearing a hat" (public/webpics.js, in every app language)

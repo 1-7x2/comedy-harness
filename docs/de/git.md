@@ -17,7 +17,7 @@
 
 Wo ein Chat arbeitet (dieser PC, ein Git-Worktree, SSH oder WSL), und die Git- und GitHub-Werkzeuge: Branches, Pull Requests, Issues, Actions und PR-Beobachtung.
 
-**Auf dieser Seite:** [Umgebungen: Local, Git Worktree, SSH und WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git und GitHub: Branches, Pull Requests, Issues, Actions und PR-Beobachtung](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)
+**Auf dieser Seite:** [Umgebungen: Local, Git Worktree, SSH und WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git und GitHub: Branches, Pull Requests, Issues, Actions und PR-Beobachtung](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) · [Der eigene Branch der KI, Tests und Pull Requests](#the-ais-own-branch-tests-and-pull-requests)
 
 <a id="environments-local-git-worktree-ssh-and-wsl"></a>
 
@@ -67,6 +67,19 @@ Die Git-Box im Dateibereich und das GitHub-Fenster (`public/gitpane.js`, `lib/gi
 
   Das Repository ist das `origin` des Ordners (oder `repository: "owner/repo"`). Lesen fragt nie (außer bei „Immer fragen“). Alles, was GitHub verändert, ein Klon oder eine Beobachtung mit `auto_fix` fragt vorher, außer im Turbo-Modus. Die Anleitung `git-github` erklärt sie.
 - **Terminal-CLI:** `comedy pr` (offene Pull Requests; `comedy pr closed` oder `all`), `comedy pr status`, `comedy pr <number>`; in der REPL `/pr`, `/branch` (auflisten oder `/branch <name>` zum Wechseln) und `/autofix-pr [number]`.
+
+<a id="the-ais-own-branch-tests-and-pull-requests"></a>
+
+## Der eigene Branch der KI, Tests und Pull Requests
+
+Comedy Harness setzt diese Regeln für jedes Modell im Code durch, in der App und in der CLI (`lib/gitflow.js`, `lib/testgate.js`):
+
+- **Nie auf main.** Vor der ersten Änderung der KI in einem Repository, das auf seinem Haupt-Branch steht, bekommt sie einen neuen Branch, benannt nach deiner Anfrage und im Stil deiner anderen Branches. Nicht committete Änderungen kommen mit. Ist ein anderer Branch aktiv, bleibt sie dort. Sag „arbeite direkt auf main“, um es für eine Nachricht zu erlauben, oder schalte die Regel unter **Einstellungen → Allgemein** aus.
+- **Jederzeit umbenennen.** Der Branch steht im Nachrichtenfeld: Klick darauf, um ihn umzubenennen oder zu einem anderen zu wechseln. Vor einem Push oder Pull Request muss die KI ihm selbst einen passenden Namen geben (`rename_branch`).
+- **Erst die ganze Testsuite.** `git commit` und Pull Requests warten, bis die gesamte Suite (`npm test`, `pytest`, `cargo test`…) mit genau diesem Inhalt bestanden hat. Eine einzelne Testdatei oder ein Lauf vor der letzten Änderung zählt nicht. Schlägt sie aus einem anderen Grund fehl, fragt die KI dich, und „trotzdem committen“ lässt es durch.
+- **Dann fragt sie dich.** Nach einer Arbeit, die ein Repository mit Remote geändert hat: Pull Request öffnen, nur committen oder nicht jetzt.
+
+Deine eigenen Commits und Pushes werden nie aufgehalten.
 
 ---
 

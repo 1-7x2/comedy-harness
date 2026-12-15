@@ -33,6 +33,10 @@ Wie du Comedy Harness startest (Desktop-App, Browserversion oder Terminal), es s
 
 **Aktualisieren:** Wenn es auf GitHub eine neuere Version (Release) als deine Kopie gibt und jede Prüfung daran grün ist, erscheint links neben dem Fokusmodus eine Schaltfläche **Aktualisieren** (und das Banner der CLI zeigt `Update Now (run 'comedy upgrade' to update version)`). Änderungen im Branch `main`, die noch in keinem Release stecken, zeigen nichts an. Die Schaltfläche bringt den Quellordner auf dieses Release, baut die Desktop-App neu und öffnet sie wieder. `update.bat` allein aktualisiert die Pakete und baut neu, ohne zu pullen; `update.bat pull` holt vorher den neuesten Stand von `main`.
 
+**Nach einem Update** öffnet sich Comedy Harness von selbst wieder, unter Windows, macOS und Linux. Schlägt das Update fehl, öffnet sich stattdessen die bisherige Version. Eine installierte Kopie lädt die neue Version, prüft sie, setzt sie ein und öffnet sich wieder; eine Kopie, in die sie nicht schreiben darf (ein Systempaket, ein AppImage), sagt dir, wo die Datei liegt.
+
+**Ladebildschirm:** Beim Öffnen prüft die App, ob deine Einstellungen, Chats, Modelle, Werkzeuge und die Internetverbindung da sind und funktionieren. **Überspringen** (oder Esc) schließt ihn sofort; ausschalten kannst du ihn unter **Einstellungen → Allgemein**.
+
 Desktop-App und Browserversion haben getrennte Chat-Ordner (siehe unten). Beim Start übernimmt die Desktop-App die Chats aus dem Ordner `data/` der Browserversion (neuere Kopien gewinnen), sodass in beiden erstellte Chats in der App erscheinen. Chats werden gespeichert, während eine Antwort noch gestreamt wird, und noch einmal beim Schließen des Fensters, sodass ein Absturz oder plötzliches Schließen höchstens ein paar Sekunden kostet. Ein Chat, der mitten in einer Antwort geschlossen wurde, sagt das, wenn du ihn wieder öffnest („Diese Antwort wurde unterbrochen, als Comedy Harness geschlossen wurde. Sende ‚weiter‘, damit sie fortgesetzt wird.“).
 
 <a id="rebuilding-the-desktop-app"></a>

@@ -33,6 +33,10 @@ Cómo iniciar Comedy Harness (app de escritorio, versión para navegador o termi
 
 **Actualizar:** cuando GitHub tiene una versión publicada más nueva que tu copia y todas sus comprobaciones están en verde, aparece un botón **Actualizar** a la izquierda del modo concentración (y el banner de la CLI dice `Update Now (run 'comedy upgrade' to update version)`). Los cambios de la rama `main` que aún no están en una versión publicada no muestran nada. El botón lleva la carpeta de código fuente a esa versión, recompila la app de escritorio y la vuelve a abrir. `update.bat` por sí solo actualiza los paquetes y recompila sin descargar cambios; `update.bat pull` descarga primero lo último de `main`.
 
+**Después de actualizar**, Comedy Harness se vuelve a abrir solo, en Windows, macOS y Linux. Si la actualización falla, se abre la versión que tenías. Una copia instalada descarga la nueva versión, la comprueba, la pone en su sitio y se vuelve a abrir; una copia en la que no puede escribir (un paquete del sistema, un AppImage) te dice dónde está el archivo.
+
+**Pantalla de carga:** mientras la app se abre, comprueba que tu configuración, chats, modelos, herramientas y conexión a internet estén y funcionen. **Omitir** (o Esc) la cierra al momento; desactívala en **Configuración → General**.
+
 La app de escritorio y la versión para navegador guardan los chats en carpetas separadas (ver más abajo). Cuando la app de escritorio se inicia, incorpora los chats de la carpeta `data/` de la versión para navegador (gana la copia más reciente), así que los chats creados en cualquiera de las dos aparecen en la app. Los chats se guardan mientras una respuesta todavía se está transmitiendo y otra vez al cerrar la ventana, así que un fallo o un cierre repentino pierde como mucho un par de segundos. Un chat que se cerró en medio de una respuesta lo indica cuando lo vuelves a abrir («Esta respuesta se detuvo al cerrarse Comedy Harness. Envía “continúa” para que siga.»).
 
 <a id="rebuilding-the-desktop-app"></a>

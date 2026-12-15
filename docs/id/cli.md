@@ -35,6 +35,7 @@ CLI terminal, setiap perintah slash di aplikasi dan obrolan terminal, serta `!co
 - Agen pembantu buatanmu sendiri dan `isolation: "worktree"` juga berfungsi di `delegate_task` milik CLI. `--title "<name>"` memberi nama obrolan baru.
 - Anthropic dan Responses API kini berfungsi di CLI (hasil alat dari satu balasan dulu dikirim kembali sebagai pesan terpisah, yang ditolak Anthropic).
 - `comedy upgrade` memperbarui Comedy Harness sendiri (hanya jika `main` di GitHub lebih baru dan semuanya hijau; folder sumber harus berada di `main` tanpa perubahan yang belum di-commit). `comedy acp` menjalankannya sebagai agen ACP untuk sebuah IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` menghubungkan IDE di PC ini. `/offline` mendaftar apa yang tidak akan berfungsi tanpa internet; banner menampilkan "offline" saat tidak ada internet.
+- **Jejak penalaran**: `/trace` menampilkan apa yang dipikirkan, dilakukan, dan dilihat AI di giliran terakhir; `/trace save [file]` dan `comedy run "…" --trace run.jsonl` menulisnya sebagai JSON Lines.
 
 <a id="slash-commands"></a>
 

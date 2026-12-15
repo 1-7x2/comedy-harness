@@ -33,6 +33,10 @@ Cara memulai Comedy Harness (aplikasi desktop, versi browser, atau terminal), me
 
 **Memperbarui:** saat GitHub punya rilis yang lebih baru dari salinanmu dan semua pemeriksaannya hijau, tombol **Perbarui** muncul di sebelah kiri mode fokus (dan banner CLI menampilkan `Update Now (run 'comedy upgrade' to update version)`). Perubahan di cabang `main` yang belum masuk rilis tidak menampilkan apa-apa. Tombol itu membawa folder sumber ke rilis tersebut, membangun ulang aplikasi desktop, lalu membukanya lagi. `update.bat` saja menyegarkan paket dan membangun ulang tanpa menarik; `update.bat pull` mengambil dulu ujung `main`.
 
+**Setelah pembaruan**, Comedy Harness terbuka lagi sendiri, di Windows, macOS, dan Linux. Jika pembaruan gagal, versi yang kamu punya yang dibuka. Salinan yang terpasang mengunduh rilis baru, memeriksanya, memasangnya, lalu terbuka lagi; salinan yang tidak bisa ditulisi (paket sistem, AppImage) memberi tahu di mana berkasnya.
+
+**Layar pemuatan:** saat aplikasi dibuka, aplikasi memeriksa apakah pengaturan, chat, model, alat, dan koneksi internetmu ada dan berfungsi. **Lewati** (atau Esc) langsung menutupnya; matikan di **Pengaturan → Umum**.
+
 Aplikasi desktop dan versi browser menyimpan obrolan di folder yang terpisah (lihat di bawah). Saat aplikasi desktop dimulai, aplikasi itu menggabungkan obrolan dari folder `data/` milik versi browser (salinan yang lebih baru menang), sehingga obrolan yang dibuat di salah satunya muncul di aplikasi. Obrolan disimpan selagi balasan masih mengalir dan sekali lagi saat jendela ditutup, jadi crash atau penutupan mendadak paling banyak menghilangkan beberapa detik. Obrolan yang ditutup di tengah balasan akan memberi tahu saat kamu membukanya lagi ("Balasan ini berhenti saat Comedy Harness ditutup. Kirim “continue” agar dilanjutkan.").
 
 <a id="rebuilding-the-desktop-app"></a>

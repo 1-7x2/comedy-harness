@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- The window's first picture, while electron/main.js still starts the server: the same box as the page's loading
+     screen (#boot in public/index.html, styles in public/style.css), without words, because the language is not known
+     yet. The page then takes over in the same place. Keep the sizes here and there the same. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="content-security-policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'">
+  <title>Comedy Harness</title>
+  <style>
+    /* One and two pixels of the screen at the usual display scales: the page sets these with a script (index.html), so
+       the box lands on the same pixels there. */
+    :root { --dp: 1px; --dp2: 2px; }
+    @media (min-resolution: 1.24dppx) and (max-resolution: 1.26dppx) { :root { --dp: calc(1px / 1.25); --dp2: calc(2px / 1.25); } }
+    @media (min-resolution: 1.49dppx) and (max-resolution: 1.51dppx) { :root { --dp: calc(1px / 1.5); --dp2: calc(2px / 1.5); } }
+    @media (min-resolution: 1.74dppx) and (max-resolution: 1.76dppx) { :root { --dp: calc(1px / 1.75); --dp2: calc(2px / 1.75); } }
+    @media (min-resolution: 1.99dppx) and (max-resolution: 2.01dppx) { :root { --dp: calc(1px / 2); --dp2: calc(2px / 2); } }
+    @media (min-resolution: 2.24dppx) and (max-resolution: 2.26dppx) { :root { --dp: calc(1px / 2.25); --dp2: calc(2px / 2.25); } }
+    @media (min-resolution: 2.49dppx) and (max-resolution: 2.51dppx) { :root { --dp: calc(1px / 2.5); --dp2: calc(2px / 2.5); } }
+    @media (min-resolution: 2.99dppx) and (max-resolution: 3.01dppx) { :root { --dp: calc(1px / 3); --dp2: calc(2px / 3); } }
+    html, body { margin: 0; height: 100%; background: #1f1f1f; color: #e2e2e2; overflow: hidden; -webkit-app-region: drag; user-select: none; }
+    body { font: 14.5px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; }
+    .box { width: 344px; max-width: calc(100vw - 48px); margin: round(max(24px, 50vh - 193px), var(--dp)) auto 24px; display: flex; flex-direction: column; align-items: center; }
+    .icon { width: 72px; height: 72px; border-radius: 20px; animation: nod 2.4s ease-in-out infinite; }
+    @keyframes nod { 0%, 100% { transform: none; } 50% { transform: translateY(-4px); } }
+    .name { display: flex; align-items: center; height: round(30px, var(--dp2)); gap: round(7px, var(--dp)); margin-top: 16px; font-weight: 700; font-size: 22px; line-height: normal; letter-spacing: -.02em; }
+    .tag { display: inline-flex; align-items: center; height: round(19.2px, var(--dp2)); padding: 0 4.8px 0 6.4px; border-radius: 5px; background: #ed2553; color: #fff; font-size: 11.5px; line-height: normal; letter-spacing: .09em; }
+    .bar { width: 100%; height: 4px; margin: 24px 0 20px; border-radius: 4px; background: rgba(255, 255, 255, .15); overflow: hidden; }
+    .bar span { display: block; width: 28%; height: 100%; border-radius: inherit; background: #ed2553; animation: run 1.3s ease-in-out infinite alternate; }
+    @keyframes run { from { transform: translateX(0); } to { transform: translateX(257%); } }
+    /* The page's list and its Skip row: six rows of 20px, five gaps of 10px, 24px, a 28px button. */
+    .rest { width: 100%; height: 222px; }
+    @media (prefers-reduced-motion: reduce) { .icon, .bar span { animation: none; } }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <img class="icon" src="../build/icon.png" alt="">
+    <div class="name">comedy <span class="tag">HARNESS</span></div>
+    <div class="bar"><span></span></div>
+    <div class="rest"></div>
+  </div>
+</body>
+</html>

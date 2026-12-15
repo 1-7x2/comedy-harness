@@ -29,7 +29,7 @@ AI 在 Comedy Harness 中如何工作：它的模式、助手代理、自动化�
 
 在代理、目标和 Boost 模式中，团队协作始终开启，无需打开任何开关：AI 会把工作的一部分交给助手子代理（`delegate_task`；一起分派出去的助手会同时工作），你可以编写 **自己的助手代理**（带有自己的工具、模型和说明的 Markdown 文件），助手可以在分支上的 **自己的 Git 副本** 中工作，审查助手会在代理完成之前阅读并运行已更改的文件。你自己的自定义模式和支出上限见下文。
 
-**本页内容：** [自定义模式与支出上限](#custom-modes-and-spend-caps) · [你自己的助手代理，以及它们自己的 Git 副本](#helper-agents-of-your-own-and-their-own-git-copy) · [自动化](#automations) · [按需加载的工具和指南](#tools-and-guides-on-demand) · [精准编辑](#surgical-edits) · [诚实工作：不在测试上作弊，不整体重写](#honest-work-no-cheating-on-tests-no-rewrites) · [规则文件](#rules-files) · [上下文、令牌与工具执行](#context-tokens-and-tool-execution) · [报告、顺手修复的错误、查资料，以及对小型模型的帮助](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [好的界面与大型项目](#good-ui-and-big-projects) · [AI 把新文件放在哪里：Comedy Harness 文件夹及其草稿区](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [撤销 AI 对文件的更改](#undo-the-ais-file-changes) · [应用开箱即用：update.bat 和安装程序](#apps-ship-ready-to-use-updatebat-and-an-installer) · [实时事件与对话索引](#live-events-and-the-chat-index)
+**本页内容：** [自定义模式与支出上限](#custom-modes-and-spend-caps) · [你自己的助手代理，以及它们自己的 Git 副本](#helper-agents-of-your-own-and-their-own-git-copy) · [自动化](#automations) · [按需加载的工具和指南](#tools-and-guides-on-demand) · [精准编辑](#surgical-edits) · [诚实工作：不在测试上作弊，不整体重写](#honest-work-no-cheating-on-tests-no-rewrites) · [规则文件](#rules-files) · [上下文、令牌与工具执行](#context-tokens-and-tool-execution) · [报告、顺手修复的错误、查资料，以及对小型模型的帮助](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [好的界面与大型项目](#good-ui-and-big-projects) · [AI 把新文件放在哪里：Comedy Harness 文件夹及其草稿区](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [推理循环及其轨迹](#the-reasoning-loop-and-its-trace) · [用计时器等待](#waiting-with-a-timer) · [撤销 AI 对文件的更改](#undo-the-ais-file-changes) · [应用开箱即用：update.bat 和安装程序](#apps-ship-ready-to-use-updatebat-and-an-installer) · [实时事件与对话索引](#live-events-and-the-chat-index)
 
 <a id="custom-modes-and-spend-caps"></a>
 
@@ -187,12 +187,34 @@ AI 自己的两个地方，都在你的项目之外（`lib/workfolders.js`、`pu
 - **Comedy Harness 文件夹**（`Documents\Comedy Harness`，或者 `COMEDY_OUTPUT_DIR` 中的文件夹）是聊天没有项目文件夹时，成品文件存放的地方。每种文件有一个子文件夹：`Images`、`Documents`、`Videos`、`Sounds`、`3D`，整个应用则放在 `Projects\<name>`。每个 AI 都被告知这一点。直接写在该文件夹里的散落文件，会按类型移到正确的子文件夹（`.png` 到 `Images`，`.docx` 到 `Documents`……），名为 `images` 或 `media\images` 的文件夹会并入 `Images`，AI 在那里自己起名的文件夹（`cheese-guide\index.html`）会放到 `Projects` 下，这样文件夹里就不会堆满零散的文件。
 - **草稿区** 是每个聊天各自的私有文件夹（数据文件夹中的 `scratch\<chat id>`），用来放草稿、测试渲染和临时脚本。AI 写下 `scratchpad/draft.png`，应用和 CLI 会在调用运行之前把它转成真实路径。这个文件夹对该聊天来说是允许的文件夹，所以不需要批准，只有成品文件才会交给你。`GET /api/scratch?sessionId=…` 列出一个聊天的草稿区里有什么，`POST /api/scratch/keep`（`sessionId`、`path`，可选 `workspace`）把一个文件复制到项目文件夹或 Comedy Harness 文件夹（绝不覆盖已有的文件），`POST /api/scratch/clear` 清空它。文件标签页会列出聊天的草稿区，带有 **保留**、**打开文件夹** 和 **清空草稿区**。已删除聊天的草稿区在满一周后，会在启动时被删除。
 
+<a id="the-reasoning-loop-and-its-trace"></a>
+
+## 推理循环及其轨迹
+
+所有模型都按同一个循环工作：思考、行动、查看结果，反复进行，最后作答（`public/react.js`、`public/turnloop.js`）。
+
+- 回答下方的 **轨迹** 会逐步展示整个过程：AI 想了什么、做了什么、得到了什么，以及每一步花了多长时间。**复制** 得到文本，**保存** 得到 `.jsonl` 文件。它直接从聊天中读取，所以旧聊天也有轨迹。
+- **不能调用工具的模型** 也能在 Agent、Goal 和 Boost 模式下工作：它们每次写出一个决定，由 Comedy Harness 在同样的权限和检查下执行。
+- **步数用完了？** AI 会得到最后一次回复的机会，说明已有的结果和尚未完成的部分，而不是悄悄停下。如果它只是重复没有任何效果的调用，也会这样处理。如果对某个文件的每次修改都失败了，无论模型怎么说，回答都会写明这一点。
+- CLI：`/trace`、`/trace save [file]` 和 `comedy run "…" --trace run.jsonl`。
+
+<a id="waiting-with-a-timer"></a>
+
+## 用计时器等待
+
+当 AI 要等待耗时较长的事情（构建、测试套件、下载）时，它会设置计时器并休眠，而不是反复检查（`sleep_timer`、`lib/sleeper.js`、`public/waitplan.js`）。
+
+- **它会估算时间。** 第一个计时器是同一命令以前花费的时间，或者一分钟。之后它会跟随程序输出的进度：比预期快就缩短，比预期慢就延长，最长 30 分钟。
+- **它会提前醒来**：任务结束时、等待的文字出现时，或者你发送消息时。
+- 消息框上方的一行会显示计时器、剩余时间和进度，并带有 **立即唤醒**。
+
 <a id="undo-the-ais-file-changes"></a>
 
 ## 撤销 AI 对文件的更改
 
 在 `write_file`、`edit_file`、`multi_edit`、`apply_patch`、`notebook_edit` 或 `package_app` 更改文件之前，会按聊天和按消息保留一份副本（`lib/checkpoints.js`，位于聊天旁边的 `checkpoints/` 中；随聊天一起删除）。有了整个工作区的快照（见下文），命令所做的更改也在涵盖范围内；这台电脑上没有 Git 时则不在。
 
+- **直接说就行**：让 AI 撤销它的工作（“撤销刚才的更改”“恢复原样”），它就会照做（`undo_changes`）：上一轮、整个聊天或单个文件，包括命令所做的更改。撤销本身也可以再撤销。如果会覆盖你之后的改动，它会先询问（Turbo 从不询问）。
 - **文件标签页**：对一个文件点 **还原**，会把它恢复成这次聊天更改它之前的样子（聊天创建的文件会被删除）；**撤销所有文件更改** 会处理每一个文件。
 - **自你上一条消息以来的更改**（文件标签页，需要开启整个工作区的快照）：上一轮在项目文件夹中更改的每个文件，包括命令所做的，每个文件的差异都分成若干部分。**还原此部分** 会把其中一部分恢复，其余保持不变；`/rewind` 也可以撤销它。
 - **交付物**：当一轮更改了项目文件夹中的文件时，它最后一条回复下面会有一张卡片，列出这些文件（添加、更改或删除，增加和删除的行数；AI 交给你的文件有标记），带有 **审查**，点击后会打开文件标签页。

@@ -29,7 +29,7 @@ Pick how the AI works with the mode switch next to the message box, or with a sl
 
 Teamwork is always on in Agent, Goal and Boost mode, with nothing to switch on: the AI hands parts of a job to helper subagents (`delegate_task`; helpers handed out together work at the same time), you can write **your own helper agents** (Markdown files with their own tools, model and instructions), a helper can work in **its own Git copy** on a branch, and a reviewer helper reads and runs the changed files before the agent finishes. Your own custom modes and spend caps are below.
 
-**On this page:** [Custom modes and spend caps](#custom-modes-and-spend-caps) · [Helper agents of your own, and their own Git copy](#helper-agents-of-your-own-and-their-own-git-copy) · [Automations](#automations) · [Tools and guides on demand](#tools-and-guides-on-demand) · [Surgical edits](#surgical-edits) · [Honest work: no cheating on tests, no rewrites](#honest-work-no-cheating-on-tests-no-rewrites) · [Rules files](#rules-files) · [Context, tokens and tool execution](#context-tokens-and-tool-execution) · [Reports, bugs along the way, looking things up, and help for small models](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [Good UI and big projects](#good-ui-and-big-projects) · [Where the AI puts new files: the Comedy Harness folder and its scratchpad](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [Undo the AI's file changes](#undo-the-ais-file-changes) · [Apps ship ready to use: update.bat and an installer](#apps-ship-ready-to-use-updatebat-and-an-installer) · [Live events and the chat index](#live-events-and-the-chat-index)
+**On this page:** [Custom modes and spend caps](#custom-modes-and-spend-caps) · [Helper agents of your own, and their own Git copy](#helper-agents-of-your-own-and-their-own-git-copy) · [Automations](#automations) · [Tools and guides on demand](#tools-and-guides-on-demand) · [Surgical edits](#surgical-edits) · [Honest work: no cheating on tests, no rewrites](#honest-work-no-cheating-on-tests-no-rewrites) · [Rules files](#rules-files) · [Context, tokens and tool execution](#context-tokens-and-tool-execution) · [Reports, bugs along the way, looking things up, and help for small models](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [Good UI and big projects](#good-ui-and-big-projects) · [Where the AI puts new files: the Comedy Harness folder and its scratchpad](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [The reasoning loop and its trace](#the-reasoning-loop-and-its-trace) · [Waiting with a timer](#waiting-with-a-timer) · [Undo the AI's file changes](#undo-the-ais-file-changes) · [Apps ship ready to use: update.bat and an installer](#apps-ship-ready-to-use-updatebat-and-an-installer) · [Live events and the chat index](#live-events-and-the-chat-index)
 
 <a id="custom-modes-and-spend-caps"></a>
 
@@ -187,12 +187,34 @@ Two places of the AI's own, both outside your projects (`lib/workfolders.js`, `p
 - **The Comedy Harness folder** (`Documents\Comedy Harness`, or the folder in `COMEDY_OUTPUT_DIR`) is where finished files go when a chat has no project folder. It has one subfolder per kind of file: `Images`, `Documents`, `Videos`, `Sounds`, `3D`, and `Projects\<name>` for a whole app. Every AI is told this. A file written loose in the folder is moved into the right subfolder by its type (`.png` into `Images`, `.docx` into `Documents`…), a folder named `images` or `media\images` is folded into `Images`, and a folder the AI made up there (`cheese-guide\index.html`) goes under `Projects`, so the folder doesn't fill up with strays.
 - **The scratchpad** is a private folder for each chat (`scratch\<chat id>` in the data folder) for drafts, test renders and temporary scripts. The AI writes `scratchpad/draft.png`, and the app and the CLI turn that into the real path before the call runs. The folder is an allowed folder for that chat, so it needs no approval, and only the finished file goes to you. `GET /api/scratch?sessionId=…` lists what is in a chat's scratchpad, `POST /api/scratch/keep` (`sessionId`, `path`, optionally `workspace`) copies a file to the project folder or the Comedy Harness folder (never over an existing file), and `POST /api/scratch/clear` empties it. The Files tab lists a chat's scratchpad with **Keep**, **Open folder** and **Clear scratchpad**. The scratchpad of a deleted chat is removed at start-up once it is a week old.
 
+<a id="the-reasoning-loop-and-its-trace"></a>
+
+## The reasoning loop and its trace
+
+Every model works in the same loop: think, act, look at the result, repeat, then answer (`public/react.js`, `public/turnloop.js`).
+
+- **Trace** under an answer shows the whole way there, step by step: what the AI thought, what it did, what came back, and how long each part took. **Copy** gives it as text, **Save** as a `.jsonl` file. It is read from the chat itself, so older chats have traces too.
+- **Models that can't call tools** work in Agent, Goal and Boost mode as well: they write one decision at a time, and Comedy Harness runs it under the same permissions and checks.
+- **Out of steps?** The AI gets one last reply to say what it has and what is not done, instead of stopping silently. The same happens when it only repeats calls that change nothing. If every change to a file failed, the answer says so, whatever the model claims.
+- CLI: `/trace`, `/trace save [file]`, and `comedy run "…" --trace run.jsonl`.
+
+<a id="waiting-with-a-timer"></a>
+
+## Waiting with a timer
+
+When the AI waits for something long (a build, a test suite, a download), it sets a timer and sleeps instead of checking again and again (`sleep_timer`, `lib/sleeper.js`, `public/waitplan.js`).
+
+- **It estimates the time.** The first timer is how long the same command took before, or one minute. After that it follows the progress the program prints: shorter when it goes faster than expected, longer when it goes slower, at most 30 minutes.
+- **It wakes up early** when the task ends, when the text it waits for appears, or when you send a message.
+- A row above the message box shows the timer, the time left and the progress, with **Wake now**.
+
 <a id="undo-the-ais-file-changes"></a>
 
 ## Undo the AI's file changes
 
 Before `write_file`, `edit_file`, `multi_edit`, `apply_patch`, `notebook_edit` or `package_app` change a file, a copy is kept, by chat and by message (`lib/checkpoints.js`, in `checkpoints/` next to the chats; deleted with the chat). With whole-workspace snapshots (below) the changes made by commands are covered too; without Git on this PC they are not.
 
+- **Just ask**: tell the AI to undo its work ("undo that", "put it back the way it was") and it does (`undo_changes`): the last turn, everything in this chat or one file, what commands changed included. An undo can be undone too. It asks first when that would overwrite something you changed since (Turbo never asks).
 - **Files tab**: **Revert** on a file puts it back as it was before this chat changed it (a file the chat made is deleted); **Undo all file changes** does every file.
 - **Changes since your last message** (Files tab, with whole-workspace snapshots on): every file the last turn changed in the project folder, commands included, each with its diff in parts. **Revert part** puts one part back and leaves the rest; `/rewind` can undo that too.
 - **Deliverables**: when a turn changed files in the project folder, a card under its last reply lists them (added, changed or deleted, lines added and removed; the files the AI handed over are marked) with **Review**, which opens the Files tab.

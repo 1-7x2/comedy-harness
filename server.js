@@ -24,6 +24,7 @@ import { withFileLocks } from './lib/filelock.js';
 import { eventBus, publish as publishEvent } from './lib/runtime/event-bus.js';
 import { createStreamStore, isStreamId } from './lib/runtime/streams.js';
 import { createToolRuns, isRunId } from './lib/runtime/toolruns.js';
+import { createSleeper, sleepOnlySeconds, sleepPointer } from './lib/sleeper.js';
 import { createSessionRunner } from './lib/runtime/session-runner.js';
 import { createRuntimeRoutes } from './lib/routes/runtime.js';
 import { createModelRoutes } from './lib/routes/models.js';
@@ -33,6 +34,8 @@ import { createPhoneRoutes } from './lib/routes/phone.js';
 import { createSqliteChatIndex } from './lib/chatindex.js';
 import { watchWorkspace, changesSince, waitForChanges, watcherStatus, stopAllWatchers } from './lib/watcher.js';
 import { configureSnapshots, gitAvailable, recordTurnSnapshot, recordBeforeCommand, recordAfterCommand, turnChanges, listSessionSnapshots, saveSnapshotRecord, removeSnapshotTurns, dropSnapshots, getNetTurnDiff, revertHunk, diffTrees, readTreeFile } from './lib/snapshots.js';
+import { configureGitflow, ensureWorkBranch, noteAiBranch, branchInfo, renameBranch, repoRootOf, gitCommandActs, currentBranchSync, pushedSync } from './lib/gitflow.js';
+import { configureTestgate, suiteOf, suiteDirOf, isFullSuite, recordRun, gateProblem } from './lib/testgate.js';
 import { imageSize } from './lib/zip.js';
 import { slowSpots } from './lib/perflint.js';
 import { visionTools, seeImages, pickColors, detectPalette, readImageText, ocrText } from './lib/vision/index.js';
@@ -76,8 +79,9 @@ import { chartPage, tablePage, slidesPage, documentPage, withRuntime, inlineWidg
 import * as gitx from './lib/git.js';
 import { hostLabel, projectRoot, projectKey, normalizeScripts, fileScripts, branchChanges, branchFileDiff, aheadOf, filesDiff } from './lib/projectpanel.js';
 import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
-import { appVersion, localVersion, checkSourceRelease, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, UPDATE_COMMAND } from './lib/selfupdate.js';
+import { appVersion, localVersion, checkSourceRelease, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, detectReleaseApplyTarget, launchReleaseApplyHelper, UPDATE_COMMAND } from './lib/selfupdate.js';
 import { createNetWatch } from './lib/netcheck.js';
+import { createStartupChecks } from './lib/startup.js';
 import { sourceRoot } from './lib/selfupdate.js';
 import { agentSpec as ideAgentBase, detectIdes, registerIde, unregisterIde, connectAll as ideConnectAll, extensionInstallCommand, installObsidianPlugin } from './lib/ideconnect.js';
 import { createUserBrowser, setupBridge, removeBridge, bridgeInfo, writeBridgePort, findBrowsers, openExtensionsPage } from './lib/userbrowser.js';
@@ -99,6 +103,7 @@ import { parseSkill, doctorSkills, expandSkillShell } from './lib/skills.js';
 import { createPlugins, fetchSource, sourceKind, readMarketplace, bundleServer, readBundle, fillPluginVars } from './lib/plugins.js';
 import { configureDrafts, listDrafts, putDraft, dropDraft as dropDraftFile } from './lib/drafts.js';
 import { configureCheckpoints, beforeChange, afterChange, listCheckpoints, restore as restoreCheckpoint, dropCheckpoints, recordShellChanges, beforeContent } from './lib/checkpoints.js';
+import { undoList, undoChanges, redoChanges } from './lib/undochanges.js';
 import { mediaTools, MEDIA_TOOLS, MEDIA_MIME } from './lib/media/index.js';
 import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js';
 import { rtkStatus, rtkGain, rtkRewrite } from './lib/rtk.js';
@@ -148,6 +153,9 @@ setToolsHome(DATA); // Comedy Harness's own copies of the code-intelligence prog
 const SESSIONS = path.join(DATA, 'sessions');
 const scratchDirFor = (id) => scratchDir(DATA, id); // a chat's scratchpad (lib/workfolders.js)
 const running = createRunning(path.join(DATA, 'running')); // which models run where right now (lib/runningjobs.js)
+// sleep_timer (lib/sleeper.js): the model sleeps while a background task finishes; how long each command usually
+// takes is remembered in <data>/waits.json, so the next first timer is about right.
+const sleeper = createSleeper({ getTask: (id) => backgroundTasks.get(id), publish: publishEvent, dataDir: DATA });
 // The folders in Documents\Comedy Harness are shared by every copy of the app on this PC. Only the app's own data
 // folder (the desktop app's, or the project's data\ when started with npm start) makes, tidies and sweeps them: a test
 // or a second copy started on a throwaway data folder (COMEDY_DATA set by hand) leaves them alone, unless it has its
@@ -279,7 +287,9 @@ const DEFAULT_SETTINGS = {
   commandSecrets: 'pass',        // secrets in commands' environment outside the Sandbox preset: 'pass' | 'mask' | 'remove'
   codePrivacy: false,            // code mode: personal data in what run_code shows the AI becomes [EMAIL_1]-style tokens (lib/codemode.js)
   ideAutoConnect: true,          // keep Comedy Harness registered as an ACP agent in the IDEs on this PC (lib/ideconnect.js), checked when the desktop app starts
+  loadingScreen: true,           // the screen that checks everything while the app opens (public/boot.js)
   updateCheck: true,             // look for a newer, fully green Comedy Harness release on GitHub (lib/selfupdate.js)
+  aiBranches: true,              // the AI's work in a repo on its default branch goes on a new branch (lib/gitflow.js); rename_branch names it before a PR
   protectedFiles: [],            // more file patterns (besides lib/sandbox.js PROTECTED_DEFAULT) kept from the Sandbox preset
   desktop: {},                   // the desktop app: { tray, closeToTray, hotkey, openAtLogin, links, updateFeed } (electron/desktop.js)
   autoMemory: false,             // let the model decide what to remember after each message
@@ -867,20 +877,57 @@ async function ideAutoConnect() {
   } catch (e) { console.error(`IDE connection: ${e.message}`); }
 }
 
-// Checks once more (a newer release may be out), then starts update.bat in its own window. It closes this app.
+// Checks once more (a newer release may be out), then starts update.bat (Windows) or the macOS/Linux rebuild helper.
 async function runSelfUpdate({ relaunch = !!process.versions.electron } = {}) {
   const st = await selfUpdateState({ force: true });
   if (st.state !== 'available') throw new Error(st.state === 'current' ? 'This is already the newest version.' : 'No update is ready: a newer release on GitHub needs every check green first.');
   if (st.mode === 'release' && st.plan) return { requiresConfirm: true, mode: 'release', plan: st.plan, state: st };
   if (st.blocker) throw new Error(st.blockerText);
-  // update.bat closes this app: the download log keeps a line that the update was handed to it (and when).
-  const started = await withDownload({ name: `Comedy Harness ${st.remote?.version || ''}`.trim(), kind: 'update', from: 'git fetch', step: 'update' }, async () => startUpdate(st.local.source, { relaunch, tag: st.remote?.tag, commit: st.remote?.commit }));
-  return { ...started, state: st };
+  const isElectron = !!process.versions.electron;
+  const appPath = isElectron && !process.defaultApp ? (process.env.APPIMAGE || process.execPath) : ''; // (from source: node_modules' own Electron, not the app)
+  const startCmd = isElectron && process.defaultApp ? process.execPath : '';
+  const startArgs = isElectron && process.defaultApp ? [path.resolve(process.argv[1] || '.')] : [];
+  // update.bat / the macOS/Linux helper closes this app when relaunch is on: the download log keeps a line that the update was handed to it.
+  const started = await withDownload(
+    { name: `Comedy Harness ${st.remote?.version || ''}`.trim(), kind: 'update', from: 'git fetch', step: 'update' },
+    async () => startUpdate(st.local.source, {
+      relaunch,
+      tag: st.remote?.tag,
+      commit: st.remote?.commit,
+      dataDir: DATA,
+      pid: isElectron && relaunch ? process.pid : 0,
+      appPath,
+      startCmd,
+      startArgs,
+    }),
+  );
+  if (isElectron && relaunch && typeof global.electronQuit === 'function') {
+    global.electronQuit({ delayMs: 250 });
+  }
+  return { ...started, closing: Boolean(isElectron && relaunch), state: st };
 }
 
 // Explicit confirmation step for GitHub Releases updates (Step 39): never downloads without confirm === true,
 // always verifies SHA-256 against SHA256SUMS before staging/swapping, and rejects on any mismatch.
-async function confirmReleaseUpdate({ confirm = false, tag = '', installDir = '', fetchImpl = fetch } = {}) {
+async function confirmReleaseUpdate({
+  confirm = false,
+  tag = '',
+  installDir = '',
+  fetchImpl = fetch,
+  apply = true,
+  relaunch = !!process.versions.electron,
+  platform = process.platform,
+  arch = process.arch,
+  execPath = process.execPath,
+  isElectron = !!process.versions.electron,
+  isPackaged = Boolean(process.versions.electron && !process.defaultApp),
+  appImage = process.env.APPIMAGE || '',
+  pid = process.pid,
+  startCmd = '',
+  startArgs = [],
+  pauseOnFail = true,
+  spawnImpl,
+} = {}) {
   if (confirm !== true) throw new Error('Explicit confirmation (confirm: true) is required before downloading a release update.');
   const st = await selfUpdateState({ force: false });
   if (st.state !== 'available' || !st.plan) throw new Error('No verified GitHub Release update plan is available.');
@@ -892,7 +939,65 @@ async function confirmReleaseUpdate({ confirm = false, tag = '', installDir = ''
     const swapped = await swapReleaseAsset({ verifiedFile: verified.file, installDir });
     return { ok: true, mode: 'release', ...verified, ...swapped, plan: st.plan };
   }
-  return { ok: true, mode: 'release', staged: true, ...verified, plan: st.plan };
+  const target = detectReleaseApplyTarget({
+    platform,
+    arch,
+    isElectron,
+    isPackaged,
+    execPath,
+    sourceDir: st.local?.source || '',
+    appImage,
+    assetName: verified.assetName || verified.file,
+    dataDir: DATA,
+  });
+  if (!apply || !target.canApply) {
+    return {
+      ok: true,
+      mode: 'release',
+      staged: true,
+      applied: false,
+      canApply: false,
+      applyReason: !apply ? 'apply-disabled' : target.reason,
+      applyNote: !apply ? 'Automatic install was disabled; install the downloaded file manually.' : target.note,
+      relaunch: false,
+      restart: !isElectron,
+      ...verified,
+      plan: st.plan,
+    };
+  }
+  const helper = launchReleaseApplyHelper({
+    platform,
+    dataDir: DATA,
+    tag: safeTag,
+    verifiedFile: verified.file,
+    installDir: target.installDir,
+    launchPath: target.launchPath,
+    pid: relaunch ? pid : 0,
+    assetKind: target.assetKind,
+    startCmd,
+    startArgs,
+    pauseOnFail,
+    ...(spawnImpl ? { spawnImpl } : {}),
+  });
+  if (isElectron && relaunch && typeof global.electronQuit === 'function') {
+    global.electronQuit({ delayMs: 250 });
+  }
+  return {
+    ok: true,
+    mode: 'release',
+    staged: true,
+    applied: true,
+    canApply: true,
+    relaunch: !!relaunch,
+    closing: Boolean(isElectron && relaunch),
+    restart: !isElectron,
+    installDir: target.installDir,
+    launchPath: target.launchPath,
+    assetKind: target.assetKind,
+    ...helper,
+    ...verified,
+    plan: st.plan,
+  };
 }
 
 // Detect whether a shell command invokes GitHub remote git operations or `gh` CLI subcommands that require sign-in.
@@ -1642,7 +1747,7 @@ const approvals = createApprovals(DATA);
 const PAGE_DECIDES = new Set([...STUDIO_TOOLS, ...NOTE_TOOLS]);
 const pageDecides = (name) => PAGE_DECIDES.has(name);
 const REA_PATH_KEY = /(^|_)(path|paths|directory|dir|file|folder|input|output|snapshot|bundle|database|archive|apk|binary)$/i;
-function approvalCtx(toolName, args, ws, { preset, addedFolders, grants, hook, mode, sessionId } = {}) {
+function approvalCtx(toolName, args, ws, { preset, addedFolders, grants, hook, mode, sessionId, wantsUndo } = {}) {
   const gp = settings.permissions || {};
   const pp = projectOf(ws)?.permissions || {};
   const pol = policyFor(ws, preset);
@@ -1670,7 +1775,9 @@ function approvalCtx(toolName, args, ws, { preset, addedFolders, grants, hook, m
     rule: ruleFor(toolName, args, ws), grants: Array.isArray(grants) ? grants.map(String) : [], hook: ['allow', 'ask'].includes(hook) ? hook : '', mode: mode || 'agent',
     download: (isCommand && isDownloadCommand(args?.command, (remote || wsl || docker) ? os.homedir() : args?.cwd ? resolveIn(ws, args.cwd) : ws)) || (toolName === 'manage_mcp' && mcpWouldDownload(args, ws)),
     inside, inAdded, isMcp: (n) => n.startsWith('mcp_') && n !== 'mcp_resources', reaRisky: (n) => REA_RISKY.test(n.replace(/^rea_/, '')), reaOutside: (a) => reaOut(a),
-    siteOf: (a) => browserSiteOf(sessionId, a),
+    siteOf: (a) => browserSiteOf(sessionId, a), wantsUndo: wantsUndo === true,
+    // rename_branch: a pushed branch needs the user's OK (public/approval.js); a local one runs freely.
+    ...(toolName === 'rename_branch' && root ? { renamePushed: pushedSync(root, String(args?.branch || '') || currentBranchSync(root)) } : {}),
   };
 }
 // 'run' | 'ask' | 'deny' | 'check' for one call (the CLI and the tool route).
@@ -1791,6 +1898,10 @@ function adoptTask(child, command, cwd, sessionId, initial = '', id) {
     entry.exitCode = code;
     entry.completedAt = Date.now();
     publishEvent('task.stopped', { sessionId: entry.sessionId || '', id: entry.id, status: entry.status, exitCode: code });
+    sleeper.recordTask(entry); // its duration feeds the next sleep_timer's first estimate for this command
+    // A full test suite can run longer than run_command's 600 s limit: its background run counts for the test gate
+    // too (lib/testgate.js), with the tree at its end.
+    noteSuiteRun(entry.command, entry.cwd, code, entry.createdAt, 'task').catch(() => {});
   });
   return entry;
 }
@@ -2768,7 +2879,9 @@ function cleanTurn(turn) {
   if (!turn || typeof turn !== 'object') return {};
   const id = (v) => (typeof v === 'string' && ID_RE.test(v) ? v : undefined);
   // chat and id: the chat and the user message this turn answers, for file checkpoints (lib/checkpoints.js).
-  return { allowTests: turn.allowTests === true, allowRewrite: turn.allowRewrite === true, created: Array.isArray(turn.created) ? turn.created.slice(0, 2000).map(String) : [], chat: id(turn.chat), id: id(turn.id) };
+  // allowMain / allowUntested / asked: the branch and test gates (lib/gitflow.js, lib/testgate.js); asked is the
+  // user's own words (first 300 characters), which name the new branch.
+  return { allowTests: turn.allowTests === true, allowRewrite: turn.allowRewrite === true, wantsUndo: turn.wantsUndo === true, allowMain: turn.allowMain === true, allowUntested: turn.allowUntested === true, asked: typeof turn.asked === 'string' ? turn.asked.slice(0, 300) : '', created: Array.isArray(turn.created) ? turn.created.slice(0, 2000).map(String) : [], chat: id(turn.chat), id: id(turn.id) };
 }
 // Every tool result passes through here (the app's route and the CLI): a sub-folder's own rules are added the first
 // time a file tool touches it, and a very long output is saved to a file the model can read in parts, instead of
@@ -3238,6 +3351,8 @@ function serverT(text, ...args) {
 configureCheckpoints({ dataDir: DATA });
 configureDrafts({ dataDir: DATA });
 configureSnapshots({ dataDir: DATA });
+configureGitflow({ dataDir: DATA });
+configureTestgate({ dataDir: DATA });
 // ---- whole-workspace snapshots (lib/snapshots.js): a shadow Git store per project folder in DATA/snapshots, never the
 // project's own .git. The app and the CLI mark each turn's start and end (POST /api/snapshots/turn), and the
 // workspace is snapshotted before and after each run_command. What commands changed in a turn then joins that turn's
@@ -3941,6 +4056,32 @@ const tools = {
     return clip(results.join('\n\n---\n\n'), 50000);
   },
 
+  // Undo or redo what this chat changed (lib/undochanges.js): the same per-turn file checkpoints /rewind uses, plus
+  // what commands changed when workspace snapshots are on. Only this chat's own record is touched (ctx.turn.chat), so
+  // a helper's call undoes the chat that started it.
+  async undo_changes({ action = 'undo', scope = 'last', file, force } = {}, ws, ctx) {
+    const chat = ctx?.turn?.chat;
+    const act = String(action || 'undo').toLowerCase();
+    if (!chat) return { text: 'This chat does not keep file changes, so there is nothing to undo.', meta: null };
+    if (ws && !localWs(ws)) throw new Error('undo_changes works in a folder on this computer; this project is remote, in WSL or in Docker, where its files are not in this chat\'s checkpoints.');
+    const fold = () => foldCommandChanges(chat);
+    const makeChange = (p, status, before, after) => makeFileChange(p, ws, status, before, after);
+    if (act === 'list') {
+      const r = await undoList({ chat, turn: ctx?.turn?.id, ws, fold, commandsCovered: snapshotsOn() });
+      return { text: r.text, meta: null };
+    }
+    const turnStart = async (id) => (await listSessionSnapshots(chat).catch(() => [])).find((r) => r.turn === id && r.startTree)?.at;
+    if (act === 'redo') {
+      const r = await redoChanges({ chat, ws, force: force === true, fold, makeChange });
+      return { text: r.text, meta: r.meta };
+    }
+    const r = await undoChanges({
+      chat, turn: ctx?.turn?.id, ws, scope: typeof scope === 'string' && scope ? scope : 'last', file, force: force === true,
+      fold, removeSnapshots: (turns) => removeSnapshotTurns(chat, turns), makeChange, turnStart,
+    });
+    return { text: r.text, meta: r.meta };
+  },
+
   // Waits until something happens, instead of polling by hand: a command's output, a file's content, or a background
   // task's log matching "until" (a regular expression), checked every interval_seconds, for at most timeout_seconds
   // (600). The command runs under the same limits as run_command.
@@ -3974,6 +4115,13 @@ const tools = {
       if (refused) throw new Error(refused);
     }
     return runManageTask(args || {}, ws, ctx?.sessionId, { sandbox: ctx?.preset === 'sandbox' });
+  },
+
+  // Go to sleep while something finishes, instead of polling or running a sleep command: wakes on the timer, the
+  // task's end, "until" matching its output, the user's message (/api/sleep/wake) or Stop. The estimate comes from
+  // the task's progress and past runs of the same command (lib/sleeper.js, public/waitplan.js).
+  async sleep_timer(args, ws, ctx) {
+    return sleeper.sleep(args || {}, ctx || {});
   },
 
   // Kinds: markdown, html, mermaid, chart (a Chart.js config), table (CSV or JSON rows), slides (Markdown, --- between
@@ -4116,6 +4264,11 @@ const tools = {
     if (!command) throw new Error('command is required');
     const sh = String(shell || '').toLowerCase().replace(/^git[- ]?bash$/, 'bash').replace(/^(pwsh|ps)$/, 'powershell');
     if (sh && !['powershell', 'bash', 'cmd', 'wsl'].includes(sh)) throw new Error('shell is one of: powershell (the default on Windows), bash, cmd, wsl.');
+    // A command that only sleeps is sleep_timer's job: it waits without blocking the turn, wakes when a watched task
+    // finishes or the user writes, and estimates the time (lib/sleeper.js). The !command escape wants raw output, so
+    // it still runs.
+    const sleepOnly = sleepOnlySeconds(command);
+    if (sleepOnly !== null && sleepOnly > 5 && !ctx?.structured) return { text: sleepPointer(sleepOnly), meta: { sleepPointer: true } };
     // The same honesty rules as the file tools: no deleting or overwriting existing tests, no rewriting existing
     // code files through a shell redirect (lib/guard.js).
     const refused = commandPolicy(command, ws, ctx) || commandProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, command });
@@ -4192,9 +4345,11 @@ const tools = {
         if (ctx.signal.aborted) stop(); else ctx.signal.addEventListener('abort', stop, { once: true });
       }
       if (serverCmd && !structured) timers.push(setTimeout(toBackground, 10000));
-      timers.push(setTimeout(() => { killedByTimeout = true; if (!structured) out += `\n[timed out after ${timeout / 1000}s, process stopped]`; killProcessTree(child); setTimeout(() => finish(structured ? structuredResult(null, true) : `${clip(out.trim())}\n[exit code timeout]`), 1500); }, timeout));
+      timers.push(setTimeout(() => { killedByTimeout = true; if (!structured) out += `\n[timed out after ${timeout / 1000}s, process stopped]\n(Something that takes this long: start it with manage_task start, then wait for it with sleep_timer and its task_id.)`; killProcessTree(child); setTimeout(() => finish(structured ? structuredResult(null, true) : `${clip(out.trim())}\n[exit code timeout]`), 1500); }, timeout));
       child.on('error', (e) => finish(structured ? { stdout: '', stderr: `Failed to start: ${e.message}`, code: null, ms: Date.now() - startedAt } : `Failed to start: ${e.message}`));
       child.on('close', (code) => {
+        // How long it took, for the first timer when the same command runs in the background next time (lib/sleeper.js).
+        if (!settled && !killedByTimeout && !ctx?.signal?.aborted && Date.now() - startedAt > 5000) sleeper.recordTask({ id: `run-${startedAt}-${child.pid}`, command, cwd, createdAt: startedAt, completedAt: Date.now(), exitCode: code });
         if (structured) return finish(structuredResult(code));
         const busy = /EADDRINUSE|address already in use/i.test(out) ? '\n(The port is already taken, most likely by an earlier run that is still going: manage_task {"action": "list"} shows background tasks; kill the old one, or use another port.)' : '';
         const advice = code !== 0 ? commandAdvice(out, cwd) : ''; // missing package, missing file, no Python, not a PowerShell command
@@ -4642,7 +4797,153 @@ Object.assign(tools, builtinTools({
   mcpCall,
   notifyDesktop: (title, body) => { if (typeof global.electronNotify === 'function') try { global.electronNotify(title, body); } catch { /* ignore */ } },
   appHelper: process.platform === 'win32' ? async () => (await computerUse()).c.helperCall : null, // open_application finds and focuses app windows with it
+  branchGate: (o) => prGateFor(o.ws, o.turn), // github_prs/forge_prs create: the rename, default-branch and test gates
 }));
+// ---------------------------------------------------------------- the branch and test gates (lib/gitflow.js, lib/testgate.js)
+// The user's rules, enforced in code for every model (the page's tool route and the CLI's srv.tools share these
+// wrappers): work in a repo on its default branch goes on a new branch named from the user's words; a branch the
+// harness made must be renamed before a push or a PR; the full test suite runs before a commit or a PR. The user's
+// own actions (the Git pane's routes, the !command shell escape with ctx.structured) are never gated.
+const aiBranchesOn = () => settings.aiBranches !== false;
+// A finished command that was the project's full suite, for the test gate. Files the AI changed while it ran (a long
+// suite in the background) make it a test of neither version.
+const aiWrites = []; // { file, at }: the AI's newest file changes
+async function noteSuiteRun(command, cwd, code, startedAt, via) {
+  if (!cwd || !localWs(cwd)) return;
+  const root = await repoRootOf(cwd) || cwd;
+  const dir = await suiteDirOf(cwd, root);
+  if (!dir || !isFullSuite(command, await suiteOf(dir))) return;
+  await recordRun({ root: dir, treeRoot: root, command, code, via, changed: aiWrites.some((w) => w.at > startedAt && insideDir(root, w.file)) });
+}
+const BRANCH_NOTE = (b) => `[Comedy Harness: this repo was on ${b.from}, so the work goes on the new branch ${b.name}. Rename it with rename_branch before a pull request.]`;
+const renameFirstMsg = (info) => `This branch (${info.branch}) was made by Comedy Harness and has no proper name yet. Call rename_branch first${info.style?.count ? ` — this repo's other branches look like: ${info.style.examples.join(', ')}` : ''}.${info.suggestion ? ` Suggested name: ${info.suggestion}.` : ''} Then push and open the pull request.`;
+const defaultPrMsg = (info) => `Opening a pull request from the default branch (${info.branch}) is not allowed: the work goes on a branch of its own. Make a branch for the changes, or ask the user to allow working on ${info.branch} directly.`;
+const defaultPushMsg = (info) => `Pushing the default branch (${info.branch}) directly is not allowed unless the user asked for it (their own words, like "commit it to main"). Work on a branch of its own, or ask the user.`;
+async function prGateFor(ws, turn) {
+  if (!ws || !localWs(ws)) return '';
+  const root = await repoRootOf(resolveIn(ws, '.'));
+  if (!root) return '';
+  const info = await branchInfo(root);
+  if (info.auto && !info.named) return renameFirstMsg(info);
+  if (info.onDefault && !turn?.allowMain) return defaultPrMsg(info);
+  return gateProblem({ root, cwd: resolveIn(ws, '.'), turn });
+}
+// The git acts in a run_command / manage_task start line: make the branch before a commit, and hold commits, pushes
+// and PR creations to the gates. Returns { note, branch } for a branch made here (note '' when none was).
+async function commandBranchGates(command, cwd, turn, chat) {
+  const acts = gitCommandActs(command);
+  if (!acts.length) return { note: '', branch: null };
+  let made = null;
+  for (const a of acts) {
+    const dir = a.dir ? path.resolve(cwd, a.dir) : cwd;
+    const root = await repoRootOf(dir);
+    if (!root) continue;
+    if (a.kind === 'commit' && !a.dry) {
+      const why = await gateProblem({ root, cwd: dir, turn });
+      if (why) throw new Error(why);
+      if (aiBranchesOn()) {
+        const b = await ensureWorkBranch({ cwd: dir, chat, asked: turn?.asked || '', turn }).catch(() => null);
+        if (b) made = b;
+      }
+    }
+    if (a.kind === 'push' || a.kind === 'pr' || a.kind === 'mr') {
+      const info = await branchInfo(root);
+      if (info.auto && !info.named) throw new Error(renameFirstMsg(info));
+      if (info.onDefault && !turn?.allowMain) throw new Error(a.kind === 'push' ? defaultPushMsg(info) : defaultPrMsg(info));
+      if (a.refs?.includes(info.base) && !turn?.allowMain) throw new Error(defaultPushMsg({ ...info, branch: info.base })); // git push origin HEAD:main
+      if (a.kind !== 'push') { const why = await gateProblem({ root, cwd: dir, turn }); if (why) throw new Error(why); }
+    }
+  }
+  return made ? { note: BRANCH_NOTE(made), branch: { name: made.name, from: made.from, created: true } } : { note: '', branch: null };
+}
+// Before the first real write into a repo (the file's own repo, not only the chat's folder, which can be a parent
+// of several): a new branch when the default one is checked out. A failure here never breaks the write.
+const BRANCH_TARGET = {
+  write_file: (a) => a.path || '.',
+  edit_file: (a) => a.path || '.',
+  multi_edit: (a) => a.path || '.',
+  notebook_edit: (a) => a.path || '.',
+  apply_patch: (a) => [...String(a.patch || '').matchAll(PATCH_FILES)].map((x) => x[1].trim()).filter((r) => r && r !== '/dev/null')[0] || '.',
+  package_app: (a) => a.folder || '.',
+  create_skill: (a) => (a.scope === 'user' ? '' : path.join('.agents', 'skills')),
+  // (Pictures, sounds and videos only when a path in the project was given. An artifact is the chat's, not the project's.)
+  create_image: (a) => a.path || '',
+  create_sound: (a) => a.path || '',
+  create_video: (a) => a.path || '',
+  create_3d: (a) => a.path || '',
+};
+for (const [name, targetOf] of Object.entries(BRANCH_TARGET)) {
+  if (!tools[name]) continue;
+  const run = tools[name];
+  tools[name] = async (args = {}, ws, ctx) => {
+    let made = null;
+    if (ws && localWs(ws) && aiBranchesOn() && !ctx?.structured) {
+      try {
+        const rel = targetOf(args || {});
+        if (rel) made = await ensureWorkBranch({ file: resolveIn(ws, rel), chat: ctx?.turn?.chat || ctx?.sessionId || '', asked: ctx?.turn?.asked || '', turn: ctx?.turn });
+      } catch { made = null; } // the branch is a help, never a blocker
+    }
+    const out = await run.call(tools, args, ws, ctx);
+    for (const f of (out && typeof out === 'object' ? out.meta?.fileChanges : null) || []) aiWrites.push({ file: path.resolve(String(f.path)), at: Date.now() });
+    if (aiWrites.length > 400) aiWrites.splice(0, aiWrites.length - 400);
+    if (!made) return out;
+    const meta = { ...(out && typeof out === 'object' ? out.meta || {} : {}), branch: { name: made.name, from: made.from, created: true } };
+    if (out && typeof out === 'object') return { ...out, text: `${out.text ?? ''}\n${BRANCH_NOTE(made)}`, meta };
+    return `${out ?? ''}\n${BRANCH_NOTE(made)}`;
+  };
+}
+{
+  const run = tools.run_command;
+  tools.run_command = async (args = {}, ws, ctx) => {
+    if (!ws || !localWs(ws) || ctx?.structured) return run.call(tools, args, ws, ctx);
+    const command = String(args?.command || '');
+    const cwd = ctx?.runIn || resolveIn(ws, '.');
+    const { note, branch } = await commandBranchGates(command, cwd, ctx?.turn, ctx?.turn?.chat || ctx?.sessionId || '');
+    const startedAt = Date.now();
+    const out = await run.call(tools, args, ws, ctx);
+    for (const a of gitCommandActs(command)) if (a.kind === 'branch' && aiBranchesOn()) await noteAiBranch(a.dir ? path.resolve(cwd, a.dir) : cwd, a.name, ctx?.turn?.chat || '').catch(() => {});
+    // A full suite that finished here counts for the test gate (a run moved to the background is recorded at its
+    // close, adoptTask above: suites can be longer than the 600 s limit).
+    const text = out && typeof out === 'object' ? String(out.text ?? '') : String(out ?? '');
+    const m = [...text.matchAll(/^\[exit code (\d+)\]/gm)].at(-1); // (the last one: a test's own output may print such a line)
+    if (m && !(out && typeof out === 'object' && out.meta?.task)) await noteSuiteRun(command, cwd, Number(m[1]), startedAt, 'command').catch(() => {}); // the gate's memory never breaks a command
+    if (!note) return out;
+    if (out && typeof out === 'object') return { ...out, text: `${out.text ?? ''}\n${note}`, meta: { ...(out.meta || {}), branch } };
+    return `${out ?? ''}\n${note}`;
+  };
+}
+{
+  const run = tools.manage_task;
+  tools.manage_task = async (args = {}, ws, ctx) => {
+    if (args?.action !== 'start' || !args.command || !ws || !localWs(ws) || ctx?.structured) return run.call(tools, args, ws, ctx);
+    const cwd = resolveIn(ws, args.cwd || '.');
+    const { note, branch } = await commandBranchGates(String(args.command), cwd, ctx?.turn, ctx?.turn?.chat || ctx?.sessionId || '');
+    const out = await run.call(tools, args, ws, ctx);
+    if (!note) return out;
+    if (out && typeof out === 'object') return { ...out, text: `${out.text ?? ''}\n${note}`, meta: { ...(out.meta || {}), branch } };
+    return `${out ?? ''}\n${note}`;
+  };
+}
+// rename_branch: the model names the branch the harness made (or any local branch). Without name it shows the
+// current branch, the repo's style with examples and a suggestion. A pushed branch needs the user's OK first
+// (public/approval.js ctx.renamePushed asks; this is the backstop for calls that skipped the ask, e.g. run_code).
+tools.rename_branch = async ({ name, branch } = {}, ws, ctx) => {
+  const info = await branchInfo(resolveIn(ws, '.'));
+  if (!info.isRepo) throw new Error('This folder is not a Git repository.');
+  const from = String(branch || info.branch || '').trim();
+  if (!name) {
+    const s = info.style;
+    const styleText = s.count >= 3 && (s.words || s.prefix !== null)
+      ? `This repo's branches use ${[s.words && `${s.words} names`, s.prefix === true && `prefixes like ${s.prefixes[0]}/`, s.prefix === false && 'no prefix'].filter(Boolean).join(' with ')}${s.examples.length ? ` (examples: ${s.examples.join(', ')})` : ''}.`
+      : 'This repo has no clear branch naming style yet: name it whatever fits the change.';
+    return `Current branch: ${info.branch || '(detached HEAD)'}${info.onDefault ? ' (the default branch)' : ''}${info.auto && !info.named ? ' — made by Comedy Harness, not named yet: rename it before a push or pull request' : ''}.\n${styleText}\nSuggested name: ${info.suggestion || '(none)'}.\nCall rename_branch with name to rename${info.pushed ? ' (this branch was pushed: the call asks the user first)' : ''}.`;
+  }
+  if (!from || from === 'HEAD') throw new Error('No branch to rename (detached HEAD?).');
+  const isPushed = from === info.branch ? info.pushed : pushedSync(info.root, from);
+  if (isPushed && !ctx?.approved) throw new Error(`The branch "${from}" was pushed to the remote, so renaming it needs the user's OK: call rename_branch directly (not inside run_code) so the user is asked. The old name stays on the remote, and an open pull request for it closes on GitHub.`);
+  const r = await renameBranch(info.root, { from, to: String(name).trim(), force: false });
+  return { text: `Renamed ${r.from} to ${r.branch}.${r.note ? `\n${r.note}` : ''}`, meta: { branch: { name: r.branch, from: r.from, renamed: true } } };
+};
 // The emergency vault search asks REA about the installed Obsidian (static unpacking only, nothing runs).
 useRea((name, args) => (findRea(settings) ? reaCall(name, args, '', settings, 180000) : Promise.reject(new Error('REA is not installed'))));
 
@@ -5015,6 +5316,38 @@ function localEngines({ force = false, fast = false } = {}) {
   return promise;
 }
 const engineModels = (id) => (engineCache?.last?.engines || []).find((e) => e.id === id)?.models || [];
+// ---------------------------------------------------------------- the loading screen's checks
+// /api/startup (lib/startup.js): is this install ready to work? Every check reads what the app already knows or has
+// cached; none of them starts Ollama, a saved model server or a model (COMEDY_ENGINE_AUTO / COMEDY_NO_OLLAMA_START
+// still decide that), and no cloud provider is called.
+const startupChecks = createStartupChecks({
+  dataDir: DATA,
+  sessionsDir: SESSIONS,
+  knownChats: sessionCache, // chats the sidebar already parsed: their files were read before
+  readSettings: () => {
+    // What loadSettings did: a file it could not parse counts as "no settings yet" and is left on disk untouched.
+    let text;
+    try { text = fs.readFileSync(SETTINGS_FILE, 'utf8'); } catch { return { exists: false }; }
+    try { JSON.parse(text); return { exists: true, parsed: true }; } catch { return { exists: true, parsed: false }; }
+  },
+  ollamaModels: async () => {
+    // Only the list, with a short timeout: Ollama is never started from here (the app starts it by itself when that is on).
+    const r = await fetch(`${String(settings.ollamaUrl || '').replace(/\/$/, '')}/api/tags`, { signal: AbortSignal.timeout(3000) });
+    const j = await r.json();
+    return Array.isArray(j?.models) ? j.models.length : 0;
+  },
+  localModels: async () => {
+    const r = await localEngines();
+    return { models: (r.models || []).length, starting: engineTargets().some((t) => startStatus(t.url)?.starting) || Object.keys(r.loading || {}).length > 0 };
+  },
+  cloudProviders: () => Object.values(PROVIDER_MAP).filter((p) => settings.apiKeys?.[p.id] || settings.oauthTokens?.[p.id]?.access_token).length,
+  git: () => gitAvailable(),
+  mcpCount: () => listMcpServers(settings, '').length,
+  internetPolicy: () => settings.permissions?.internetAccess || 'on',
+  checkInternet: () => netWatch.get(),
+  updateState: () => (settings.updateCheck === false ? null : selfUpdateCached()),
+});
+let startupRun = null; // the run every window within 5 s shares: { at, done, listeners, result, promise }
 // The models.dev catalog (roadmap step 18; lib/modelcatalog.js): opt-in, cached in DATA/models-catalog.json, merged
 // over the built-in lists, which stay the offline fallback. Prices are $ per 1M tokens, like Settings' modelPricing.
 const catalogStore = createCatalogStore({ dataDir: DATA, bundledProviders: PROVIDERS });
@@ -5242,6 +5575,7 @@ function durableOf(req, provider) {
 async function joinToolRun(res, run, stream) {
   if (!stream) return send(res, 200, await run.promise);
   res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' });
+  res.flushHeaders(); // (a run that prints nothing, like sleep_timer: the page is answered at once)
   if (run.tail) res.write(`${JSON.stringify({ type: 'chunk', text: run.tail })}\n`);
   const off = runtimeTools.listen(run.id, { chunk: (t) => { if (!res.writableEnded) res.write(`${JSON.stringify({ type: 'chunk', text: t })}\n`); }, nested: (call) => { if (!res.writableEnded) res.write(`${JSON.stringify({ type: 'nested', call })}\n`); } });
   const out = await run.promise; off();
@@ -5356,6 +5690,31 @@ async function handleApi(req, res, url) {
       electronBrowser: typeof global.electronBrowserInteract === 'function',
       screenCapture: !!screenCaptureWhere().how, // screen_capture can see this PC's screen (lib/computer/look.js): the page offers it
     });
+  }
+
+  // ---- The loading screen (lib/startup.js): every check runs at once, and ?stream=1 sends each as it ends (NDJSON).
+  // One run answers every window that opens within 5 seconds, so two windows opening together do not run it twice.
+  if (p === '/api/startup' && m === 'GET') {
+    const now = Date.now();
+    if (!startupRun || (startupRun.result && now - startupRun.at > 5000)) {
+      const run = { at: now, done: [], listeners: new Set(), result: null, promise: null };
+      run.promise = startupChecks.run({ onCheck: (c) => { run.done.push(c); for (const f of run.listeners) f(c); } })
+        .then((r) => { run.result = r; run.at = Date.now(); return r; });
+      startupRun = run;
+    }
+    const run = startupRun;
+    if (url.searchParams.get('stream') !== '1') return send(res, 200, await run.promise);
+    res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' });
+    const write = (c) => { if (!res.writableEnded && !res.destroyed) res.write(`${JSON.stringify({ type: 'check', ...c })}\n`); };
+    for (const c of run.done) write(c); // a window that came in late gets what already finished
+    const onCheck = (c) => write(c);
+    run.listeners.add(onCheck);
+    res.on('close', () => run.listeners.delete(onCheck)); // this window went away: the run itself still finishes
+    try {
+      const r = await run.promise;
+      if (!res.writableEnded && !res.destroyed) res.end(`${JSON.stringify({ type: 'done', ok: r.ok, ms: r.ms })}\n`);
+    } finally { run.listeners.delete(onCheck); }
+    return;
   }
 
   if (p === '/api/settings' && m === 'GET') return send(res, 200, publicSettings());
@@ -5779,6 +6138,10 @@ async function handleApi(req, res, url) {
       if (op === 'checkout-pr' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.checkoutPr(cwd, b.number, ghOpts) });
       // Branch, merge-base, conflict & stash operations
       if (op === 'branches') return send(res, 200, await gitx.branches(cwd));
+      // The branch the AI's work is on (lib/gitflow.js): its style, whether the harness made it, and the suite command.
+      if (op === 'branch-info') return send(res, 200, { ...(await branchInfo(cwd)), suite: await suiteOf(cwd).catch(() => null) });
+      // The user's own rename: a name that only misses the STYLE is allowed with force; invalid or existing never is.
+      if (op === 'rename-branch' && m === 'POST') return send(res, 200, { ok: true, ...(await renameBranch(cwd, { from: b.from || '', to: b.to || '', force: b.force === true })) });
       if (op === 'switch-branch' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.switchBranch(cwd, b.branch) });
       if (op === 'create-branch' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.createBranch(cwd, b.branch, b.base || '') });
       if (op === 'delete-branch' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.deleteBranch(cwd, b.branch, { force: !!b.force }) });
@@ -6153,6 +6516,17 @@ async function handleApi(req, res, url) {
     } catch (e) {
       return send(res, 400, { error: e.message });
     }
+  }
+
+  // ---- Sleep timers (sleep_timer, lib/sleeper.js): the sleeping timers of a chat, so the page can draw a countdown
+  // also after a reload; wake when the user sends a message or presses Wake now.
+  if (p === '/api/sleep' && m === 'GET') {
+    return send(res, 200, { timers: sleeper.list(url.searchParams.get('sessionId') || '') });
+  }
+  if (p === '/api/sleep/wake' && m === 'POST') {
+    const body = await readBody(req);
+    if (!body.sessionId) return send(res, 400, { error: 'sessionId is required' });
+    return send(res, 200, { ok: true, woken: sleeper.wake(String(body.sessionId), body.id ? String(body.id) : '', String(body.why || 'user')) });
   }
 
   // ---- Interactive Browser API
@@ -7243,7 +7617,9 @@ async function handleApi(req, res, url) {
     const modeWhy = modeToolProblem(toolName, args, workspace, mode);
     if (modeWhy) return send(res, 200, { ok: false, output: `Error: ${modeWhy}` });
     // Whether this call needs the user's OK, decided here from the same rules the page uses (public/approval.js).
-    const decision = serverApproval(toolName, args, workspace, { preset: limits.preset, addedFolders, grants, hook, mode, sessionId });
+    // wantsUndo: the user's own latest message asks for an undo, so undo_changes runs without asking again.
+    const clean = cleanTurn(turn);
+    const decision = serverApproval(toolName, args, workspace, { preset: limits.preset, addedFolders, grants, hook, mode, sessionId, wantsUndo: clean.wantsUndo });
     if (decision === 'deny') return send(res, 200, { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` });
     if ((decision === 'ask' || decision === 'check') && !approved) {
       // The AI is using the computer: Comedy Harness comes back on screen so the user sees what to approve.
@@ -7255,7 +7631,7 @@ async function handleApi(req, res, url) {
     // process tree).
     const ac = new AbortController();
     res.on('close', () => { if (!res.writableFinished && !durableRun) ac.abort(); });
-    const ctx = { sessionId, turn: cleanTurn(turn), signal: ac.signal, preset: limits.preset, addedFolders: limits.addedFolders, mode: typeof mode === 'string' ? mode : '', grants: Array.isArray(grants) ? grants : [], approved: approved || (Array.isArray(grants) && grants.includes(toolName)), local: local === true, toolCallId: typeof toolCallId === 'string' ? toolCallId.slice(0, 80) : '' };
+    const ctx = { sessionId, turn: clean, signal: ac.signal, preset: limits.preset, addedFolders: limits.addedFolders, mode: typeof mode === 'string' ? mode : '', grants: Array.isArray(grants) ? grants : [], approved: approved || (Array.isArray(grants) && grants.includes(toolName)), local: local === true, toolCallId: typeof toolCallId === 'string' ? toolCallId.slice(0, 80) : '' };
     // Code mode's privacy (lib/codemode.js): a token like [EMAIL_1] the AI passes on becomes the real value for the tool.
     const priv = toolName !== 'run_code' ? codePrivacy.get(String(sessionId || '')) : null;
     const runArgs = priv ? priv.untokenize(args) : args;
@@ -7304,6 +7680,7 @@ async function handleApi(req, res, url) {
     const startDurable = () => runtimeTools.start(durableRun, runMeta, (signal, run) => runOnce({ ...ctx, signal, onChunk: (t) => runtimeTools.chunk(run, t), onNested: (call) => runtimeTools.nested(run, call) }));
     if (stream) {
       res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' });
+      res.flushHeaders(); // a tool that prints nothing while it works (sleep_timer) still answers at once, not only at its result
       let buf = ''; let timer = null;
       const flush = () => { timer = null; if (buf && !res.writableEnded) { res.write(`${JSON.stringify({ type: 'chunk', text: buf })}\n`); buf = ''; } };
       const onChunk = (t) => { buf += t; if (buf.length > 16000) buf = buf.slice(-16000); if (!timer) timer = setTimeout(flush, 120); };
@@ -7707,6 +8084,7 @@ export {
   inspectArtifactQuick,
   browserInteract,
   runManageTask,
+  sleeper, // sleep_timer's timers: the CLI wakes them when the user types mid-turn (srv.sleeper.wake)
   isDownloadCommand,
   resolveIn,
   cloudTarget,
@@ -7813,6 +8191,7 @@ export function stopBackgroundTasks() {
   memoryDream.stop();
   retention.stop();
   stopAllWatchers();
+  sleeper.stopAll();
   eventBus.closeAll();
   for (const t of backgroundTasks.values()) if (t.status === 'running' && t.process) { t.status = 'killed'; killProcessTree(t.process, { wait: true }); }
   for (const child of autoRuns.values()) killProcessTree(child, { wait: true }); // automations still running

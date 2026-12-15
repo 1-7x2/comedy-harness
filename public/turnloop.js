@@ -23,10 +23,12 @@ import { checkReply, fixReply, tidyReply, bugSweepNote } from './plugins/index.j
 import { knowledgeGap, lookupEmpty } from './lookup.js';
 import { createNetRetry, resumeMessages, joinResumed } from './netretry.js';
 import { isContextOverflowError, isTruncatedResponse } from './context.js';
-import { heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD } from './turnend.js';
+import { heartbeatDue, heartbeatAfter, heartbeatAsked, heartbeatSlept, HEARTBEAT_NOTE, HEARTBEAT_ONWARD } from './turnend.js';
 import { checksResult, injectionSigns, dataNote } from './safety.js';
+import { prFollowUp } from './prflow.js';
 import { factQuery, RECALL_HINT } from './textrules.js';
 import { exactFacts } from './plugins/index.js';
+import { reflectNote, logEvents, refusedSinceChange, FORCED_FINAL_NOTE, STUCK_AFTER, STUCK_FINAL_NOTE, REACT_FINAL_FORM, finalFacts, fileOutcome } from './react.js';
 
 export const JOB_MODES = ['agent', 'goal', 'boost'];
 export const isJob = (mode) => JOB_MODES.includes(mode);
@@ -328,9 +330,13 @@ export const hooksNote = (context) => `[Note from the user's hooks:\n${context.j
 // - the same successful call again gets a reminder, and a read-only one is not run a third time (DeepSeek Harness).
 // holder: any object that lives for the turn (it keeps failed, attempts, failStreak). exec() runs the call and
 // returns { ok, output, ... }.
-export const GUARD_CLEARS = new Set([...WRITE_TOOLS, 'run_command', 'manage_task', 'delegate_task']);
+// (a new branch name, the user's answer and an undo unlock what was refused before: a push, a commit without tests)
+export const GUARD_CLEARS = new Set([...WRITE_TOOLS, 'run_command', 'manage_task', 'delegate_task', 'rename_branch', 'ask_user', 'undo_changes']);
 export async function guardedRun(holder, tc, exec, { readOnly = false } = {}) {
   if (tc.error) return noteFailure(holder, tc, { ok: false, output: tc.error });
+  // sleep_timer is called again and again with the same arguments while a task runs: that is its normal wait loop,
+  // not a doom loop, so the repeat guards (same call twice, failed attempts, the DeepSeek reminder) skip it.
+  if (tc.name === 'sleep_timer') return noteFailure(holder, tc, await exec(), false);
   const key = callKey(tc);
   holder.failed ||= new Map(); holder.attempts ||= new Map();
   if (holder.failed.has(key)) return noteFailure(holder, tc, { ok: false, output: repeatNote(holder.failed.get(key)) }, true);
@@ -490,7 +496,7 @@ const abortError = () => Object.assign(new Error('Stopped'), { name: 'AbortError
 // host: how this surface does each thing (app.js runTurn, cli.js runCliTurn). Returns { done } (done: the turn ended
 // with a reply that passed the checks, not stopped, cut short by a call that ends the turn, or out of steps).
 export async function runTurnLoop(host, t) {
-  let done = false; let step = 0;
+  let done = false; let step = 0; let stuck = false;
   for (; step < t.maxSteps && !t.final; step++) {
     if (host.aborted()) break;
     t.step = step;
@@ -565,9 +571,51 @@ export async function runTurnLoop(host, t) {
       break;
     }
     if (await runCalls(host, t, reply)) break;
+    // The cheap critic (public/react.js): a quiet nudge when the turn is going in circles, at most 3 times a turn
+    // and 6 steps apart, covering what the steering check and the loop guard do not.
+    if (refusedSinceChange(host.log(), GUARD_CLEARS) >= STUCK_AFTER) { stuck = true; break; } // (more steps would only repeat it)
+    const reflect = reflectNote(logEvents(host.log()), t);
+    if (reflect && !host.aborted()) host.nudge(reflect, { quiet: true, what: 'a quiet check on the steps so far' });
   }
-  if (!done && !host.aborted() && !t.final && step >= t.maxSteps) host.stepLimit(t.maxSteps);
+  if (!done && !host.aborted() && !t.final && (stuck || step >= t.maxSteps)) {
+    // The step budget is used up, or the model only repeats itself: one last call without tools, so the turn ends with
+    // an answer that says plainly what is not done instead of stopping silently. Not when aborted.
+    const last = await forcedFinalStep(host, t, stuck);
+    if (last) {
+      // Small models call it done all the same: the harness says itself what never went through.
+      const { never } = fileOutcome(host.log());
+      const say = host.say || ((text, x) => text.replace('{0}', x));
+      const note = never.length ? say('Not finished: every change to {0} failed, so it is as it was before.', never.join(', ')) : await unfinishedCheck(host.ctx([]), host.log(), t, host.workCheck);
+      if (note) host.appendNote(last, `*${note}*`);
+      await host.commitReply(last);
+      if (isJob(host.ctx([]).mode)) await host.finishJob(last);
+      done = true;
+    }
+    if (!stuck || !last) host.stepLimit(stuck ? step + 1 : t.maxSteps); // (never a turn that ends without a word)
+  }
   return { done };
+}
+
+// The forced final answer: one model call with no tools offered, from the request as it stands plus the budget note.
+// A call written as text is not run now (the budget is up); its thought, if any, stands as the answer. null when the
+// call failed or came back empty: the turn still ends, and stepLimit says so.
+async function forcedFinalStep(host, t, stuck = false) {
+  let reply = null;
+  try {
+    const req = await host.request({ tools: [], later: [], step: t.maxSteps });
+    req.push({ role: 'user', content: `${stuck ? STUCK_FINAL_NOTE : FORCED_FINAL_NOTE}${finalFacts(host.log())}${host.react?.() ? REACT_FINAL_FORM : ''}` });
+    reply = host.newReply(t.maxSteps);
+    await host.stream(reply, req, { tools: [], replay: '' });
+    host.replyEnded(reply);
+    if (!stuck) reply.forcedFinal = true;
+    if (reply.toolCalls?.length) { reply.content = reply.content || reply.reasoning || ''; reply.toolCalls = []; }
+    if (!String(reply.content || '').trim()) { host.leave(reply); return null; }
+    return reply;
+  } catch (e) {
+    if (host.aborted() || e?.name === 'AbortError') throw e;
+    if (reply) host.leave(reply);
+    return null;
+  }
 }
 
 // One model call with everything that can go wrong on the way. The reply is appended to as words come
@@ -690,6 +738,21 @@ async function finishChecks(host, t, reply, tools) {
     t.stopHookRan = true;
     if (stop?.decision === 'block' && stop.reason) { t.stopHooks = (t.stopHooks || 0) + 1; host.nudge(stopHookNote(stop.reason), { what: `a Stop hook sent the agent back: ${stop.reason}` }); host.leave(reply); return 'again'; }
   }
+  // The work sits on a branch of its own in a repo with a remote: ask once whether it should become a pull request
+  // (public/prflow.js). host.askPr({ log }) answers null when it is not due or nobody can answer, else
+  // { choice, info }: the picked option's index and the branchInfo the question was about. A non-empty follow-up
+  // sends the agent back to work with the user's choice as its next instruction.
+  if (live() && host.askPr && !t.prAsked) {
+    t.prAsked = true;
+    const ask = await host.askPr({ log: host.log() });
+    if (ask && (ask.choice != null || ask.note)) {
+      // note: what the user typed beside a pick, or instead of one.
+      const pick = ask.choice >= 0 ? prFollowUp(ask.choice, ask.info || {}) : '';
+      if (ask.choice === 0 && pick) host.activate(['rename_branch', 'github_prs', 'manage_task', 'sleep_timer']);
+      const nudge = [pick, ask.note && (pick ? `The user added: ${ask.note}` : `SYSTEM: Comedy Harness asked whether to open a pull request for the changes on the branch ${ask.info?.branch || ''}. The user answered: "${ask.note}". Do what they say.`)].filter(Boolean).join('\n');
+      if (nudge) { host.nudge(nudge, { what: 'the user chose what happens to the branch' }); host.leave(reply); return 'again'; }
+    }
+  }
   // Last: still broken after the nudges and the review? The reply says so.
   if (live() && c.canTools) { const note = await unfinishedCheck(c, host.log(), t, host.workCheck); if (note) host.appendNote(reply, `*${note}*`); }
   // An empty answer (some local models stop like this, often right after a tool call failed) says so.
@@ -724,6 +787,7 @@ async function runCalls(host, t, reply) {
     for (let k = 0; k < group.length; k++) {
       const tc = group[k]; const r = results[k];
       await result(tc, r);
+      if (tc.name === 'sleep_timer' && r.meta?.sleep?.sleptMs) heartbeatSlept(t.hb, r.meta.sleep.sleptMs); // asleep is not silent
       if (r.stop) { stopLoop = true; skipAll ||= SKIP.stopped(tc.name); }
       if (r.denied) skipAll ||= SKIP.denied(tc.name);
       if (r.ok === false && PATH_WRITES.has(tc.name) && tc.args?.path) failedPaths.add(normPath(tc.args.path));

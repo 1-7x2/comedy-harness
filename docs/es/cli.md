@@ -35,6 +35,7 @@ La CLI de terminal, todos los comandos de barra de la app y del chat de terminal
 - Tus propios agentes ayudantes y `isolation: "worktree"` funcionan también en el `delegate_task` de la CLI. `--title "<name>"` pone nombre a un chat nuevo.
 - Anthropic y la API Responses ahora funcionan en la CLI (los resultados de herramientas de una respuesta antes volvían como mensajes separados, algo que Anthropic rechaza).
 - `comedy upgrade` actualiza el propio Comedy Harness (solo cuando `main` en GitHub es más reciente y todo está en verde; la carpeta del código fuente debe estar en `main` sin nada sin confirmar). `comedy acp` lo ejecuta como un agente ACP para un IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` conecta los IDE de esta PC. `/offline` enumera lo que no funcionará sin internet; el banner dice «offline» cuando no hay conexión.
+- **Traza de razonamiento**: `/trace` muestra lo que la IA pensó, hizo y vio en el último turno; `/trace save [file]` y `comedy run "…" --trace run.jsonl` la escriben como JSON Lines.
 
 <a id="slash-commands"></a>
 
