@@ -20,7 +20,7 @@ import { createOldCopies, sweepOldCopies, BACKUPS_FOLDER, COPY_NOTE } from './li
 import { makeTestCopy, listTestCopies, removeTestCopy, testCopyText } from './lib/testcopy.js';
 import { createRunning } from './lib/runningjobs.js';
 import { placeOutput, outputRoot, scratchRoot, scratchDir, listScratch, clearScratch, sweepScratch, keepScratch, ensureWorkFolders, tidyWorkFolders, moveOldScratch, WORK_FOLDERS, NOTES_FILE, readChatNotes, writeChatNotes, hasNotes, notesExcerpt } from './lib/workfolders.js';
-import { withFileLocks } from './lib/filelock.js';
+import { withFileLocks, canonicalPath } from './lib/filelock.js';
 import { eventBus, publish as publishEvent } from './lib/runtime/event-bus.js';
 import { createStreamStore, isStreamId } from './lib/runtime/streams.js';
 import { createToolRuns, isRunId } from './lib/runtime/toolruns.js';
@@ -4813,7 +4813,7 @@ async function noteSuiteRun(command, cwd, code, startedAt, via) {
   const root = await repoRootOf(cwd) || cwd;
   const dir = await suiteDirOf(cwd, root);
   if (!dir || !isFullSuite(command, await suiteOf(dir))) return;
-  await recordRun({ root: dir, treeRoot: root, command, code, via, changed: aiWrites.some((w) => w.at > startedAt && insideDir(root, w.file)) });
+  await recordRun({ root: dir, treeRoot: root, command, code, via, changed: aiWrites.some((w) => w.at > startedAt && insideDir(canonicalPath(root), canonicalPath(w.file))) });
 }
 const BRANCH_NOTE = (b) => `[Comedy Harness: this repo was on ${b.from}, so the work goes on the new branch ${b.name}. Rename it with rename_branch before a pull request.]`;
 const renameFirstMsg = (info) => `This branch (${info.branch}) was made by Comedy Harness and has no proper name yet. Call rename_branch first${info.style?.count ? ` — this repo's other branches look like: ${info.style.examples.join(', ')}` : ''}.${info.suggestion ? ` Suggested name: ${info.suggestion}.` : ''} Then push and open the pull request.`;

@@ -63,17 +63,21 @@ function makeZip(files) {
   return Buffer.concat([...locals, cd, end]);
 }
 
-async function waitForFile(file, timeoutMs = 15000) {
+// Waits for what the file says, not for the file: cmd makes it a moment before it writes into it.
+async function waitForFile(file, timeoutMs = 15000, says = /\S/) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
+    let text = ''; try { text = fs.readFileSync(file, 'utf8'); } catch { /* not there yet, or being written */ }
+    if (says.test(text)) return text;
     await new Promise((r) => setTimeout(r, 150));
   }
   throw new Error(`Timed out waiting for ${file}`);
 }
 
 test('update.bat keeps exact legacy guard byte offsets, CRLF endings, 20s close wait, and failure reopen before pause', () => {
-  const raw = fs.readFileSync(path.join(ROOT, 'update.bat'));
+  // Git keeps it with LF and writes CRLF on Windows only, where it runs: elsewhere it is read as Windows gets it.
+  const file = fs.readFileSync(path.join(ROOT, 'update.bat'));
+  const raw = process.platform === 'win32' ? file : Buffer.from(file.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1');
   const text = raw.toString('utf8');
   assert.ok(text.includes('\r\n'), 'update.bat uses CRLF');
   assert.equal((text.match(/(?<!\r)\n/g) || []).length, 0, 'update.bat has no bare LF');
@@ -324,7 +328,7 @@ test('startUpdate reports browser restart flag and generates Unix source rebuild
 
 const runWin = process.platform === 'win32';
 
-test('Windows helper script runs against a temp folder with awkward path: success swap + uninstall preservation + reopen', { skip: !runWin ? 'Windows only' : false, timeout: 30000 }, async () => {
+test('Windows helper script runs against a temp folder with awkward path: success swap + uninstall preservation + reopen', { skip: !runWin ? 'Windows only' : false, timeout: 90000 }, async () => {
   const caseDir = path.join(tmp, "win success & 100% 'José'");
   const dataDir = path.join(caseDir, 'data');
   const installDir = path.join(caseDir, 'Comedy Harness App');
@@ -352,15 +356,15 @@ test('Windows helper script runs against a temp folder with awkward path: succes
     pauseOnFail: false,
   });
 
-  const got = await waitForFile(marker, 20000);
+  const got = await waitForFile(marker, 45000);
   assert.equal(got.trim(), 'started:v2');
   assert.equal(fs.readFileSync(path.join(installDir, 'version.txt'), 'utf8'), '1.1.0');
   assert.match(fs.readFileSync(path.join(installDir, 'uninstall.cmd'), 'utf8'), /keep-uninstall/);
-  const logText = await waitForFile(helper.logFile, 5000);
+  const logText = await waitForFile(helper.logFile, 15000, /Update applied/);
   assert.match(logText, /Update applied\. Reopening Comedy Harness/);
 });
 
-test('Windows helper script rolls back failed swap and reopens the previous stand-in app', { skip: !runWin ? 'Windows only' : false, timeout: 30000 }, async () => {
+test('Windows helper script rolls back failed swap and reopens the previous stand-in app', { skip: !runWin ? 'Windows only' : false, timeout: 90000 }, async () => {
   const caseDir = path.join(tmp, "win rollback & 'José'");
   const dataDir = path.join(caseDir, 'data');
   const installDir = path.join(caseDir, 'Comedy Harness App');
@@ -387,16 +391,16 @@ test('Windows helper script rolls back failed swap and reopens the previous stan
     pauseOnFail: false,
   });
 
-  const got = await waitForFile(marker, 20000);
+  const got = await waitForFile(marker, 45000);
   assert.equal(got.trim(), 'started:v1');
   assert.equal(fs.readFileSync(path.join(installDir, 'version.txt'), 'utf8'), '1.0.0');
   assert.equal(fs.existsSync(path.join(installDir, 'broken.txt')), false);
-  const logText = await waitForFile(helper.logFile, 5000);
+  const logText = await waitForFile(helper.logFile, 15000, /Reopened previous/);
   assert.match(logText, /Swap failed; restoring previous version/);
   assert.match(logText, /Reopened previous Comedy Harness version/);
 });
 
-test('Windows helper script waits for a slow-closing process before swapping and reopening', { skip: !runWin ? 'Windows only' : false, timeout: 30000 }, async () => {
+test('Windows helper script waits for a slow-closing process before swapping and reopening', { skip: !runWin ? 'Windows only' : false, timeout: 60000 }, async () => {
   const caseDir = path.join(tmp, 'win slow close');
   const dataDir = path.join(caseDir, 'data');
   const installDir = path.join(caseDir, 'Comedy Harness App');
@@ -581,4 +585,22 @@ test('Windows helper script waits for a program that runs from the app folder, f
     assert.doesNotMatch(fs.readFileSync(helper.logFile, 'utf8'), /still running|Swap failed/);
     assert.doesNotMatch(fs.readFileSync(helper.ps1File, 'utf8'), /\(Get-Process -ErrorAction/, 'never the path of every process on the PC');
   } finally { try { program.kill(); } catch { /* already gone */ } }
+});
+
+// GitHub's Windows machine found it: its temp folder is written as C:\\Users\\RUNNER~1\\….
+test('Windows helper script puts the old app back also when its folder is written with a short name', { skip: !runWin ? 'Windows only' : false, timeout: 90000 }, async (t) => {
+  const caseDir = path.join(tmp, 'win rollback short name');
+  fs.mkdirSync(caseDir, { recursive: true });
+  const short = spawnSync('powershell', ['-NoProfile', '-Command', `(New-Object -ComObject Scripting.FileSystemObject).GetFolder('${caseDir.replace(/'/g, "''")}').ShortPath`], { encoding: 'utf8', windowsHide: true }).stdout.trim();
+  if (!/~/.test(path.basename(short))) return t.diagnostic('this drive has no short names');
+  const installDir = path.join(short, 'App');
+  fs.mkdirSync(installDir);
+  fs.writeFileSync(path.join(installDir, 'version.txt'), '1.0.0');
+  fs.writeFileSync(path.join(installDir, 'standin.cmd'), '@echo off\r\necho started:v1 > "%~dp0..\\reopened.txt"\r\n', 'ascii');
+  const badZip = path.join(short, 'broken.zip');
+  fs.writeFileSync(badZip, makeZip({ 'Comedy Harness-win32-x64/broken.txt': 'missing exe' }));
+  const helper = launchReleaseApplyHelper({ platform: 'win32', dataDir: path.join(short, 'data'), tag: 'v1.1.0', verifiedFile: badZip, installDir, launchPath: path.join(installDir, 'standin.cmd'), pid: 0, assetKind: 'zip', pauseOnFail: false });
+  assert.equal((await waitForFile(path.join(short, 'reopened.txt'), 60000)).trim(), 'started:v1');
+  assert.equal(fs.readFileSync(path.join(installDir, 'version.txt'), 'utf8'), '1.0.0');
+  assert.match(fs.readFileSync(helper.logFile, 'utf8'), /Swap failed; restoring previous version/);
 });

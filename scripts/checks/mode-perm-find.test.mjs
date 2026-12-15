@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { findBrowser, osArgs } from '../../lib/shot.js';
+import { findBrowser } from '../../lib/shot.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -124,7 +124,6 @@ test('live browser: mode colors, permission colors, and Ctrl+F typing without fo
       '--disable-sync',
       '--disable-default-apps',
       '--mute-audio',
-      ...(process.platform === 'linux' ? osArgs() : []), // (Edge on Ubuntu ended before its DevTools port without these: lib/shot.js)
       '--window-size=1280,820',
       'about:blank',
     ], { stdio: 'ignore', windowsHide: true });

@@ -805,3 +805,23 @@ test('a push or commit that was refused runs again, word for word, after the ren
     assert.equal((await go()).ok, true, unlock);
   }
 });
+
+// GitHub's Windows and macOS machines found it: their temp folder has a second name (RUNNER~1, /var for /private/var),
+// and Git answers with the real one.
+test('the same repository under another name (a link, a short Windows name): files changed during a suite still count', { skip: !hasGit && 'no git' }, async () => {
+  const real = path.join(tmp, 'srv-linked-real'); const repo = path.join(tmp, 'srv-linked'); initRepo(real);
+  put(real, 'package.json', JSON.stringify({ name: 'linked', scripts: { test: 'node test.mjs' } }));
+  put(real, 'test.mjs', 'setTimeout(() => process.exit(0), 1500);'); commitAll(real, 'first'); gitRun(real, ['switch', '-qc', 'own-branch']);
+  fs.symlinkSync(real, repo, process.platform === 'win32' ? 'junction' : 'dir');
+  const run = srv.tools.run_command({ command: 'npm test' }, repo, turnCtx());
+  await new Promise((r) => setTimeout(r, 400));
+  await srv.tools.write_file({ path: 'b.txt', content: 'written while it ran' }, repo, turnCtx());
+  await run;
+  const noted = JSON.parse(fs.readFileSync(path.join(process.env.COMEDY_DATA, 'testgate.json'), 'utf8')).filter((r) => /srv-linked/i.test(r.root));
+  assert.equal(noted.length, 1, 'the run was written down'); assert.equal(noted[0].tree, '', 'as a test of neither version');
+  await assert.rejects(srv.tools.run_command({ command: 'git add -A; git commit -m "x"' }, repo, turnCtx()), /has not run since the last change/);
+  // Run under one name, it counts under the other.
+  await srv.tools.run_command({ command: 'npm test' }, repo, turnCtx());
+  assert.equal(await gateProblem({ root: real }), '');
+  assert.equal(await gateProblem({ root: real, cwd: repo }), '');
+});

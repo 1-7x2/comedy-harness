@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { configureCheckpoints, beforeChange, afterChange, recordShellChanges } from '../../lib/checkpoints.js';
 import { undoList, undoChanges, redoChanges, commitsSince } from '../../lib/undochanges.js';
 import { undoAsked, UNDO_RULE } from '../../public/undo.js';
@@ -191,8 +191,8 @@ test('undo_changes: nothing to undo, and an unknown turn id names action "list"'
   assert.match(list.text, /Nothing to undo/);
 });
 
-test('undo_changes: a commit made since the turn started is named and Git history is untouched', async (t) => {
-  try { execFileSync('git', ['--version'], { stdio: 'ignore' }); } catch { t.skip('git is not installed'); return; }
+const hasGit = spawnSync('git', ['--version'], { stdio: 'ignore' }).status === 0;
+test('undo_changes: a commit made since the turn started is named and Git history is untouched', { skip: !hasGit && 'no git' }, async () => {
   const ws = path.join(tmp, 'ws-git');
   fs.mkdirSync(ws, { recursive: true });
   const git = (...args) => execFileSync('git', args, { cwd: ws, encoding: 'utf8' });
