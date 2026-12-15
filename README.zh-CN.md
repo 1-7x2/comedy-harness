@@ -37,6 +37,8 @@
 
 这些安装包还没有代码签名，所以第一次打开时，Windows 或 macOS 可能会给出警告。每个版本中的 `SHA256SUMS` 列出了所有文件的校验和。
 
+安装程序还提供 Ollama、Obsidian、Git 和 GitHub CLI，装好 REA、CodeGraph 和 RTK，并说明如何使用它们。详见[安装程序和卸载程序](docs/zh-CN/install.md#the-setup-and-the-uninstaller).
+
 也可以用 [Node.js](https://nodejs.org) 20 或更高版本从源码运行：
 
 ```bash
