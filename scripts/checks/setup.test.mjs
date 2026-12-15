@@ -1038,4 +1038,6 @@ test('the first-start guide waits for the loading screen, and a failed Uninstall
   const page = fs.readFileSync(path.join(ROOT, 'public', 'setup.js'), 'utf8');
   assert.match(page, /const tell = \(work\) => async \(\) => \{ try \{ await work\(\); \} catch \(e\) \{ alertBox\(e\.message\); \} \};/);
   assert.match(page, /if \(el && b\.on\) el\.onclick = tell\(b\.on\);/);
+  // A model download that can't start says why, and its button works again.
+  assert.match(page, /b\.onclick = tell\(async \(\) => \{ b\.disabled = true; try \{ await api\('\/api\/setup\/ollama\/pull', \{ model: b\.dataset\.pull \}\); \} catch \(e\) \{ b\.disabled = false; throw e; \} watchPulls\(\); \}\);/);
 });

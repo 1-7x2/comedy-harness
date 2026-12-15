@@ -422,7 +422,7 @@ export function renderInstallPs1({
     "      if ($exe0 -and (Split-Path $exe0 -Leaf) -like \"*Setup*.exe\") { $setupFile = $exe0; break }",
     "      $id = $proc.ParentProcessId",
     "    }",
-    "  } catch {}",
+    "  } catch { <# not found: the uninstaller then leaves the setup file where it is #> }",
     "  $gui = Join-Path ([System.IO.Path]::GetTempPath()) (\"comedy-setup-\" + [guid]::NewGuid().ToString(\"N\").Substring(0, 8))",
     "  $splash = $null",
     "  try {",

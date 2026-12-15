@@ -261,7 +261,7 @@ async function renderGuides(el) {
   el.querySelectorAll('[data-os]').forEach((b) => { b.onclick = () => { guideOs = b.dataset.os; render(); }; });
   el.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = t('Copied'); setTimeout(() => { b.textContent = t('Copy'); }, 1500); } catch { /* no clipboard */ } }; });
   el.querySelectorAll('[data-open]').forEach((b) => { b.onclick = async () => { b.disabled = true; try { await api('/api/setup/open', { what: b.dataset.open }); } catch (e) { alertBox(e.message); } setTimeout(() => { b.disabled = false; if (guideTab === 'ollama') render(); }, 2500); }; });
-  el.querySelectorAll('[data-pull]').forEach((b) => { b.onclick = async () => { b.disabled = true; await api('/api/setup/ollama/pull', { model: b.dataset.pull }).catch(() => {}); watchPulls(); }; });
+  el.querySelectorAll('[data-pull]').forEach((b) => { b.onclick = tell(async () => { b.disabled = true; try { await api('/api/setup/ollama/pull', { model: b.dataset.pull }); } catch (e) { b.disabled = false; throw e; } watchPulls(); }); });
   if (guideTab === 'ollama' && ollamaInfo && Object.values(ollamaInfo.pulls || {}).some((p) => p.running)) watchPulls();
   const tabs = Object.keys(GUIDES);
   const i = tabs.indexOf(guideTab);
