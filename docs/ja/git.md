@@ -17,7 +17,7 @@
 
 チャットがどこで作業するか（この PC、Git ワークツリー、SSH、WSL）と、Git と GitHub のツールです：ブランチ、プルリクエスト、イシュー、Actions、PR 監視。
 
-**このページの内容：** [環境：ローカル、Git Worktree、SSH、WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git と GitHub：ブランチ、プルリクエスト、イシュー、Actions、PR 監視](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)
+**このページの内容：** [環境：ローカル、Git Worktree、SSH、WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git と GitHub：ブランチ、プルリクエスト、イシュー、Actions、PR 監視](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) · [AI 専用のブランチ、テスト、プルリクエスト](#the-ais-own-branch-tests-and-pull-requests)
 
 <a id="environments-local-git-worktree-ssh-and-wsl"></a>
 
@@ -67,6 +67,19 @@ AI が作業する名前付きの場所で、それぞれに専用の変数と�
 
   リポジトリは、フォルダーの `origin`（または `repository: "owner/repo"`）です。読み取りは確認しません（「毎回確認」の場合を除く）。GitHub を変更するもの、クローン、`auto_fix` 付きの監視は、Turbo を除き、先に確認します。`git-github` ガイドがそれらを説明しています。
 - **ターミナル CLI：**`comedy pr`（オープンなプルリクエスト。`comedy pr closed` または `all`）、`comedy pr status`、`comedy pr <number>`。REPL では `/pr`、`/branch`（一覧、または `/branch <name>` で切り替え）、`/autofix-pr [number]`。
+
+<a id="the-ais-own-branch-tests-and-pull-requests"></a>
+
+## AI 専用のブランチ、テスト、プルリクエスト
+
+Comedy Harness は、アプリでも CLI でも、すべてのモデルにこれらのルールをコードで守らせます（`lib/gitflow.js`、`lib/testgate.js`）。
+
+- **main では作業しません。** リポジトリがメインブランチにあるとき、AI は最初の変更の前に新しいブランチを受け取ります。名前は依頼の内容から、ほかのブランチのスタイルに合わせて付けられます。コミットしていない変更も一緒に移ります。別のブランチにいる場合はそのままです。「main で直接作業して」と言えばそのメッセージだけ許可され、**設定 → 一般** でルールをオフにもできます。
+- **いつでも名前を変えられます。** ブランチはメッセージ欄に表示され、クリックすると名前の変更や切り替えができます。プッシュやプルリクエストの前には、AI が自分でふさわしい名前を付けなければなりません（`rename_branch`）。
+- **まずテスト一式。** `git commit` とプルリクエストは、テスト一式（`npm test`、`pytest`、`cargo test`…）がちょうど今の内容で合格するまで待ちます。1 つのテストファイルだけの実行や、最後の変更より前の実行は数えません。別の理由で失敗したときは AI が尋ね、「それでもコミットして」で通ります。
+- **そのあと尋ねます。** リモートのあるリポジトリを変更した作業のあとに、プルリクエストを作成するか、コミットだけにするか、今はしないかを聞きます。
+
+あなた自身のコミットやプッシュが止められることはありません。
 
 ---
 

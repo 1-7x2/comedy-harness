@@ -17,7 +17,7 @@
 
 聊天在哪里工作（这台电脑、Git worktree、SSH 或 WSL），以及 Git 和 GitHub 工具：分支、拉取请求、议题、Actions 和 PR Watch。
 
-**本页内容：** [环境：Local、Git Worktree、SSH 和 WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git 与 GitHub：分支、拉取请求、议题、Actions 和 PR Watch](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)
+**本页内容：** [环境：Local、Git Worktree、SSH 和 WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git 与 GitHub：分支、拉取请求、议题、Actions 和 PR Watch](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) · [AI 自己的分支、测试和拉取请求](#the-ais-own-branch-tests-and-pull-requests)
 
 <a id="environments-local-git-worktree-ssh-and-wsl"></a>
 
@@ -67,6 +67,19 @@ AI 工作的命名场所，每个都有自己的变量和初始化脚本（`lib/
 
   仓库就是文件夹的 `origin`（或者 `repository: "owner/repo"`）。读取从不询问（“每次都询问”除外）。任何会更改 GitHub 的操作、克隆，或者带 `auto_fix` 的监视，都会先询问，Turbo 除外。`git-github` 指南对它们有说明。
 - **终端 CLI：** `comedy pr`（打开的拉取请求；`comedy pr closed` 或 `all`）、`comedy pr status`、`comedy pr <number>`；REPL 中有 `/pr`、`/branch`（列出，或 `/branch <name>` 切换）和 `/autofix-pr [number]`。
+
+<a id="the-ais-own-branch-tests-and-pull-requests"></a>
+
+## AI 自己的分支、测试和拉取请求
+
+Comedy Harness 在应用和 CLI 中用代码约束所有模型遵守这些规则（`lib/gitflow.js`、`lib/testgate.js`）：
+
+- **绝不直接改 main。** 当仓库处于主分支时，AI 在第一次更改之前会得到一个新分支，名称取自你的请求，并沿用你其他分支的风格。未提交的更改会一起带过去。如果检出的是其他分支，则留在那里。说“直接在 main 上工作”可对一条消息放行，也可以在 **设置 → 通用** 中关闭此规则。
+- **随时可以重命名。** 分支显示在消息框中：点击即可重命名或切换到其他分支。在推送或发起拉取请求之前，AI 必须自己给它起一个合适的名字（`rename_branch`）。
+- **先跑完整测试。** `git commit` 和拉取请求会等到整个测试套件（`npm test`、`pytest`、`cargo test`…）在当前内容上全部通过。只跑一个测试文件，或在最后一次更改之前跑的，都不算。如果因其他原因失败，AI 会询问你，“仍然提交”即可放行。
+- **然后询问你。** 在更改了带远程仓库的项目之后：发起拉取请求、仅提交，或暂不处理。
+
+你自己的提交和推送从不受限制。
 
 ---
 

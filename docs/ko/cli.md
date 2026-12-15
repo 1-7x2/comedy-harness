@@ -35,6 +35,7 @@
 - 나만의 도우미 에이전트와 `isolation: "worktree"`는 CLI의 `delegate_task`에서도 작동합니다. `--title "<name>"`은 새 채팅의 이름을 정합니다.
 - Anthropic과 Responses API가 이제 CLI에서도 작동합니다(한 답변의 도구 결과가 예전에는 별도 메시지로 돌아갔는데, Anthropic은 이를 거부합니다).
 - `comedy upgrade`는 Comedy Harness 자체를 업데이트합니다(GitHub의 `main`이 더 새롭고 모두 통과일 때만이며, 소스 폴더는 `main`에 있고 커밋하지 않은 변경이 없어야 합니다). `comedy acp`는 IDE용 ACP 에이전트로 실행하고, `comedy setup-ide [--dry-run|--uninstall|--doctor]`는 이 PC의 IDE를 연결합니다. `/offline`은 인터넷이 없으면 작동하지 않는 것을 나열하며, 인터넷이 없으면 배너에 "offline"이라고 표시됩니다.
+- **추론 추적**: `/trace`는 마지막 차례에 AI가 생각하고, 실행하고, 확인한 내용을 보여 줍니다. `/trace save [file]`와 `comedy run "…" --trace run.jsonl`은 이를 JSON Lines로 저장합니다.
 
 <a id="slash-commands"></a>
 

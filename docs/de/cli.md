@@ -35,6 +35,7 @@ Die Terminal-CLI, jeder Slash-Befehl in der App und im Terminal-Chat sowie `!com
 - Deine eigenen Helfer-Agenten und `isolation: "worktree"` funktionieren auch im `delegate_task` der CLI. `--title "<name>"` benennt einen neuen Chat.
 - Anthropic und die Responses-API funktionieren jetzt in der CLI (Werkzeugergebnisse einer Antwort gingen früher als einzelne Nachrichten zurück, was Anthropic ablehnt).
 - `comedy upgrade` aktualisiert Comedy Harness selbst (nur wenn `main` auf GitHub neuer und komplett grün ist; der Quellordner muss auf `main` stehen und nichts Uncommittetes haben). `comedy acp` führt es als ACP-Agent für eine IDE aus; `comedy setup-ide [--dry-run|--uninstall|--doctor]` verbindet die IDEs auf diesem PC. `/offline` listet auf, was ohne Internet nicht funktioniert; das Banner sagt „offline“, wenn es keins gibt.
+- **Denkverlauf**: `/trace` zeigt, was die KI im letzten Zug gedacht, getan und gesehen hat; `/trace save [file]` und `comedy run "…" --trace run.jsonl` schreiben ihn als JSON Lines.
 
 <a id="slash-commands"></a>
 

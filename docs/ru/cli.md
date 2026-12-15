@@ -35,6 +35,7 @@
 - Ваши собственные агенты-помощники и `isolation: "worktree"` работают и в `delegate_task` CLI. `--title "<name>"` называет новый чат.
 - Anthropic и Responses API теперь работают в CLI (результаты инструментов из одного ответа раньше возвращались отдельными сообщениями, что Anthropic отвергает).
 - `comedy upgrade` обновляет сам Comedy Harness (только когда `main` на GitHub новее и всё зелёное; папка с исходниками должна быть на `main` без незафиксированных изменений). `comedy acp` запускает его как агента ACP для IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` подключает IDE на этом ПК. `/offline` перечисляет то, что не будет работать без интернета; баннер пишет «offline», когда его нет.
+- **Ход рассуждений**: `/trace` показывает, что ИИ думал, делал и видел в последнем ходе; `/trace save [file]` и `comedy run "…" --trace run.jsonl` записывают его в формате JSON Lines.
 
 <a id="slash-commands"></a>
 

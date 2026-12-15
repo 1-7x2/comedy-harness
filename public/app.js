@@ -10,6 +10,12 @@ import { buildHandoffDraft } from '/handoff.js';
 import { extensionsTabHtml, mountExtensionsTab } from '/custmore.js';
 import { deliverablesOf, deliverablesHtml, turnDiffHtml, mountNetChanges, mountScratch, openBranchDiff, mergeBranch } from '/filesmore.js';
 import { usageCostUsd, spendStatus, spendLine } from '/spendcap.js';
+import { bootPart } from '/boot.js';
+import { branchOf, refreshBranch, forgetBranch, chipTitle, openBranchMenu } from '/branchchip.js';
+import { mountSleepBar, wake } from '/sleepbar.js';
+import { prAskDue, prQuestion } from '/prflow.js';
+import { traceOf, traceSummary, renderTrace, traceJsonl } from '/react.js';
+import { traceHtml, traceTime } from '/traceview.js';
 import { fromTree, toTree, treeOf, listBranches, switchTo, summarizeBranch, formatBranchSummaryNote } from '/sessiontree.js';
 import { MEM_CATS, memSimilar, memoryGate, vetMemory, parseMemoryReply, canReplace, canForget, MEMORY_PROMPT, REMEMBER_TOOL_DESCRIPTION, selectMemoriesForPrompt, formatMemoriesPrompt, topicForMemory } from '/memory.js';
 import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioReply, studioToolCard, docLanguage, askedLanguage, langName as docLangName, HARNESS_ACTIONS, HARNESS_RULE_LEAN } from '/studio.js';
@@ -28,7 +34,8 @@ import { solveAll } from '/calc.js';
 import { fixNames, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, needsFacts, FACTS_RULE, NO_RESULTS_RULE, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, UI_REQUEST_RE } from '/textrules.js';
 import { repairToolCall, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, reaDefs, wordsNeedTool, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
 import { openModelView, keepModelViews } from '/modelview.js';
-import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN } from '/integrity.js';
+import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN, GIT_RULE, GIT_RULE_LEAN } from '/integrity.js';
+import { UNDO_RULE } from '/undo.js';
 import { taskGoal, crumb, doneSoFar, anchorNote, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN, LOOK_TOOLS } from '/steer.js';
 import { outputLine, mapScratch, scratchDirOf, scratchRule } from '/scratchpad.js';
 import { NOTES_RULE, NOTES_RULE_LEAN, READ_NOTES_DESCRIPTION, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } from '/chatnotes.js';
@@ -65,6 +72,7 @@ import { waitForNet } from '/netretry.js';
 // One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
 import { WRITE_TOOLS, prepareTurn, findLinks, LINK_RE, MAX_AUTO_LINKS, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } from '/turnloop.js';
 import { appRequest as sharedAppRequest, shipRequest, buildsInOtherWords, reviewVerdict, withReport, guardedRun, pageAt, runTurnLoop, BUSY_BUDGET_MS, factRedoNote } from '/turnloop.js';
+import { reactTools, REACT_MORE, REACT_RULE, REACT_RULE_LEAN, REACT_REPAIR_NOTE, reactSystem, reactMessages, parseReact, reactStreamView } from '/react.js'; // ReAct: the JSON protocol for models without native tools, and thinking out loud
 import { steerNote, hasSteer, parseDelivery } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
 import { testCounts, prCheckCounts } from '/checks.js';
@@ -579,10 +587,14 @@ function toast(text, bad = false) {
 
 // ------------------------------------------------------------------ boot
 let downloadsBar = { poke() {} }; // the download bar, once it is on the page (public/downloads.js)
+let sleepBar = { label: () => '', draw() {} }; // the timer row (public/sleepbar.js)
+const isAsleep = (id) => state.running.get(id)?.tool?.name === 'sleep_timer';
 async function init() {
   [state.info, state.settings] = await Promise.all([api('/api/info'), api('/api/settings')]);
   state.projects = state.settings.projects || [];
+  keepBootChoice();
   await setLanguage(state.settings.language || 'en'); // the app's language (Settings → General); English unless changed
+  bootPart('app', 'ok', state.info.version ? T('Version {0}', state.info.version) : '');
   if (state.projects[0]) state.expandedProjects.add(state.projects[0].id);
   applyTheme();
   if (localStorage.getItem('ch-side') === '1') $('#app').classList.add('side-collapsed');
@@ -597,6 +609,11 @@ async function init() {
   setTimeout(() => { if (state.settings.modelsCatalogSync !== false) api('/api/models-catalog/refresh', { method: 'POST', body: JSON.stringify({ auto: true }) }).catch(() => {}); }, 8000);
   // The download bar (public/downloads.js): what downloads, unpacks or installs now, and what didn't finish last time.
   downloadsBar = mountDownloads($('#downloads-bar'), { api, onError: (m) => toast(m, true) });
+  // The timer the AI sleeps on (public/sleepbar.js, lib/sleeper.js).
+  sleepBar = mountSleepBar($('#sleep-bar'), {
+    api, T, esc, ic, chat: () => state.current?.id || '', asleep: () => isAsleep(state.current?.id),
+    redraw: () => { const s = state.current; const m = s && s.messages.find((x) => x.id === state.running.get(s.id)?.active); if (m) scheduleUpdate(s, m); },
+  });
   // The AI's folder (Documents\Comedy Harness, lib/workfolders.js): its folders made, and what is loose in it tidied once.
   // The page asks rather than the server at its start, so the servers the tests start leave Documents alone.
   setTimeout(() => api('/api/workfolders/ensure', { method: 'POST', body: '{}' }).catch(() => {}), 2500);
@@ -626,8 +643,8 @@ async function init() {
     dropGrants: (s, keys) => { if (!s) return; s.allowedTools = (s.allowedTools || []).filter((k) => !keys.includes(k)); touch(s); },
   });
   const [, , cust, tasksRes] = await Promise.all([
-    refreshSessions(),
-    loadModels(),
+    refreshSessions().finally(() => bootPart('chats')), // (each row of the loading screen, public/boot.js)
+    loadModels().finally(() => bootPart('models')),
     api('/api/customizations').catch(() => null),
     api('/api/tasks').catch(() => ({ tasks: [] })),
     loadStudioGuides(),
@@ -637,6 +654,7 @@ async function init() {
   mods.start(); // your mods and the plugins' (public/mods.js)
   state.customizations = cust;
   state.tasks = tasksRes?.tasks || [];
+  bootPart('tools');
   loadPrWatches(); // PRs this app is watching (GitHub checks, reviews, merges): polled while any is active
   await loadDrafts();
   newChat({ anyDraft: true }); // the app opens on the home page (with what you were typing there); earlier chats are in the sidebar
@@ -657,6 +675,10 @@ async function init() {
   }
   preloadModel(); // the model used last starts loading now, so the first question does not wait for it
 }
+
+// The loading screen is decided before the settings are read (the small script in index.html), so the choice is kept
+// in the window's own storage too.
+function keepBootChoice() { try { if (state.settings.loadingScreen === false) localStorage.setItem('ch-boot', '0'); else localStorage.removeItem('ch-boot'); } catch { /* storage blocked */ } }
 
 // The app is dark only (there is no theme setting).
 function applyTheme() {
@@ -1766,13 +1788,20 @@ async function startSelfUpdate() {
   if (st.mode === 'release' && st.plan) {
     const a = st.plan.asset || {};
     const mb = a.size ? (a.size / 1048576).toFixed(1) : '?';
-    if (!await confirmDialog(T('Update to {0}?', st.plan.version || st.plan.tag), T('Download {0} ({1} MB) from GitHub Releases and verify its SHA-256 checksum before installing.', a.name || '', mb), T('Download and install'), T('Cancel'))) return;
+    if (!await confirmDialog(T('Update to {0}?', st.plan.version || st.plan.tag), `${T('Download {0} ({1} MB) from GitHub Releases and verify its SHA-256 checksum before installing.', a.name || '', mb)}${window.comedyDesktop ? ` ${T('Comedy Harness then closes, installs it and opens again. Your chats stay.')}` : ''}`, T('Download and install'), T('Cancel'))) return;
     toast(T('Downloading {0}…', a.name || ''));
     const r = await api('/api/self-update/confirm', { method: 'POST', body: JSON.stringify({ confirm: true, tag: st.plan.tag }) }).catch((e) => ({ error: e.message }));
     if (r?.error || r?.ok === false) { toast(r.error || T('It did not work.'), true); refreshUpdateButton(true); return; }
+    if (r.applied) {
+      toast(T('Downloaded and checked. Comedy Harness closes now, installs it and opens again.'));
+      return;
+    }
     if (r.file) {
       const dir = String(r.file).replace(/[\\/][^\\/]*$/, '');
-      toast(T('Downloaded and checked: {0}. Run it to install the new version.', r.file));
+      // Not put in place by itself: the folder belongs to the system or can't be written to, or it is one AppImage file.
+      toast(r.applyReason === 'appimage' ? T('Downloaded and checked: {0}. Put it in place of your AppImage file.', r.file)
+        : ['system-package', 'read-only', 'deb-package', 'protected-dir'].includes(r.applyReason) ? T('Downloaded and checked: {0}. Install it yourself: Comedy Harness may not write to the folder it is in.', r.file)
+          : T('Downloaded and checked: {0}. Run it to install the new version.', r.file));
       api('/api/open-ide', { method: 'POST', body: JSON.stringify({ folder: dir, target: 'explorer' }) }).catch(() => {});
     } else toast(T('Updated.'));
     return;
@@ -1790,7 +1819,11 @@ async function startSelfUpdate() {
   if (!await confirmDialog(T('Update to {0}?', releaseName(st)), body, T('Update now'), T('Not now'))) return;
   const r = await api('/api/self-update/run', { method: 'POST' }).catch((e) => ({ error: e.message }));
   if (r?.error) { toast(r.error, true); refreshUpdateButton(); return; }
-  toast(window.comedyDesktop ? T('Updating… Comedy Harness will close and open again.') : T('Updating in its own window…'));
+  if (r?.restart) {
+    toast(r.window ? T('Updating in its own window… Start Comedy Harness again when it is done.') : T('Updating in the background… Start Comedy Harness again when it is done.'));
+  } else {
+    toast(window.comedyDesktop ? T('Updating… Comedy Harness will close and open again.') : T('Updating in its own window…'));
+  }
 }
 
 // ---- Offline notice (public/offline.js): only while there's no internet connection or no Wi-Fi. The browser's
@@ -1854,7 +1887,9 @@ function newChat(over = {}) {
   state.auxTab = 'todo'; // a new chat starts on its own (empty) plan, not on the last chat's tab
   pushNavHistory(s.id);
   renderAll();
-  $('#input').focus();
+  // The app opening (anyDraft) never takes the cursor from where you already are: Find, a field of the Settings.
+  const at = document.activeElement;
+  if (!anyDraft || !at || at === document.body || at.closest?.('#boot')) $('#input').focus();
   closeSidebarMobile();
   preloadModel();
 }
@@ -2149,7 +2184,7 @@ function queueAction(act, i) {
     autosize(); updateComposer(); input.focus();
   } else if (act === 'send') {
     const run = state.running.get(s.id);
-    if (run) { (run.steer ||= []).push({ kind: 'steer', text }); if (run.durable) inboxAdd(s.id, { kind: 'steer', text }); toast('Steering: the AI reads it at its next step.'); updateComposer(); }
+    if (run) { (run.steer ||= []).push({ kind: 'steer', text }); if (isAsleep(s.id)) wake(api, s.id, 'message'); if (run.durable) inboxAdd(s.id, { kind: 'steer', text }); toast('Steering: the AI reads it at its next step.'); updateComposer(); }
     else setTimeout(() => sendQueued(s, text), 0);
   }
   queueChanged(s.id);
@@ -2541,7 +2576,13 @@ function renderHeader() {
   if (coBtn) {
     const co = s?.checkoutMode || proj?.checkoutMode || 'local';
     coBtn.style.display = mode === 'chat' || noFolder ? 'none' : ''; // nothing to check out without a folder
-    $('#checkout-label').textContent = CHECKOUT_MODES[co] || 'Local Checkout';
+    const br = mode === 'chat' || noFolder ? null : branchOf(ws);
+    const label = $('#checkout-label');
+    label.textContent = br ? br.branch : CHECKOUT_MODES[co] || 'Local Checkout';
+    label.classList.toggle('notranslate', !!br);
+    coBtn.title = chipTitle(br, T);
+    coBtn.querySelector('use')?.setAttribute('href', br ? '#i-git-branch' : '#i-laptop');
+    if (mode !== 'chat' && !noFolder) refreshBranch(ws, api, { onNew: () => { if (state.current?.id === s?.id) { renderHeader(); notePrBranch(ws, branchOf(ws)?.branch || ''); } } });
   }
   const eff = effectivePerm(s);
   const permBtn = $('#perm-btn');
@@ -3207,6 +3248,27 @@ function shellCardHtml(sh) {
   const open = sh.running || sh.error || out.length < 2000 ? 'open' : '';
   return `<details class="tool shell-card" ${open}><summary>${ic('terminal', 'inl')}<span class="t-name">${esc(T('Shell'))}</span><span class="t-arg notranslate">$ ${esc(sh.command)}</span>${status}</summary>${sh.error ? `<div class="sub-list">${esc(sh.error)}</div>` : out ? `<pre class="notranslate">${esc(out)}</pre>` : ''}</details>`;
 }
+// The reasoning trace (public/react.js): the turn an answer ends, from the message before it that you sent.
+const traceOpen = new Set(); // answers whose trace is open
+function turnRange(s, m) {
+  const to = s.messages.indexOf(m);
+  let from = to; while (from > 0 && s.messages[from].role !== 'user') from--;
+  return { from: from + 1, to: to + 1, ask: s.messages[from]?.role === 'user' ? s.messages[from] : null };
+}
+// Offered on a turn's last answer once it is over, when there was something on the way to it.
+function hasTrace(s, m) {
+  const i = s.messages.indexOf(m);
+  const next = s.messages.slice(i + 1).find((x) => x.role === 'user' || (x.role === 'assistant' && !x.nudge));
+  if (next?.role === 'assistant' || (!next && state.running.has(s.id))) return false;
+  const { from, to } = turnRange(s, m);
+  return s.messages.slice(from, to).some((x) => x.role === 'assistant' && (x.reasoning || x.toolCalls?.some((t) => !t.harness)));
+}
+function turnTrace(s, m) {
+  const { from, to, ask } = turnRange(s, m);
+  const task = ask ? userWords(ask) : '';
+  const events = traceOf(s.messages, { from, to, task });
+  return { task, events, get html() { return traceHtml(events, traceSummary(events), { esc, T, ic }); } };
+}
 function messageInner(s, m) {
   if (m.role === 'event') {
     if (m.kind === 'chess') return chessCardHtml(m, s);
@@ -3263,12 +3325,13 @@ function messageInner(s, m) {
   h += turnTasksHtml(s, m); // the task list, pinned under the newest answer
   if (m.deliverables && !m.streaming && !typingNow) h += deliverablesHtml(m.deliverables, { esc, T, ic, undo: !m.deliverables.undone && !state.running.has(s.id) && s.messages.filter((x) => x.deliverables).at(-1)?.id === m.id });
   if (!m.streaming && !typingNow) h += proofHtml(m) + nextStepHtml(s, m);
+  if (!m.streaming && !typingNow && traceOpen.has(m.id)) h += turnTrace(s, m).html;
   if (!m.streaming && !typingNow) {
     const isLast = s.messages.filter((x) => x.role === 'assistant').at(-1)?.id === m.id;
     const tokens = m.usage ? ` · ${((m.usage.prompt || 0) + (m.usage.completion || 0)).toLocaleString()} tokens${m.usage.tps ? ` · ${m.usage.tps} tok/s` : ''}` : '';
     const at = m.ts;
     const age = at ? `<span class="msg-age" data-ts="${at}" title="${esc(new Date(at).toLocaleString(timeLocale()))}">${agoText(at)}</span>` : '';
-    h += `<div class="meta"><span><span class="notranslate">${esc(!m.model?.provider || m.model.provider === 'studio' ? T(m.model?.name || '') : m.model?.name || '')}</span>${tokens}</span>${confBadge(m)}<button data-act="copy">Copy</button>${m.content ? '<button data-act="quote" title="Ask about this message in your next one">Quote</button>' : ''}${m.content && !state.running.has(s.id) ? '<button data-act="saveas">Save as…</button>' : ''}${isLast && !state.running.has(s.id) ? `<button data-act="regen">Retry</button><button class="meta-chev" data-act="regen-with" data-pop title="Retry with another model" aria-label="Retry with another model">${ic('chev')}</button>` : ''}${state.running.has(s.id) ? '' : '<button data-act="fork" title="New chat with the conversation up to here">Fork</button>'}${branchNav(s, m)}${age}</div>`;
+    h += `<div class="meta"><span><span class="notranslate">${esc(!m.model?.provider || m.model.provider === 'studio' ? T(m.model?.name || '') : m.model?.name || '')}</span>${tokens}</span>${confBadge(m)}<button data-act="copy">Copy</button>${m.content ? '<button data-act="quote" title="Ask about this message in your next one">Quote</button>' : ''}${m.content && !state.running.has(s.id) ? '<button data-act="saveas">Save as…</button>' : ''}${hasTrace(s, m) ? `<button data-act="trace" aria-expanded="${traceOpen.has(m.id)}" title="${esc(T('What the AI thought, did and saw, step by step'))}">${esc(T('Trace'))}</button>` : ''}${isLast && !state.running.has(s.id) ? `<button data-act="regen">Retry</button><button class="meta-chev" data-act="regen-with" data-pop title="Retry with another model" aria-label="Retry with another model">${ic('chev')}</button>` : ''}${state.running.has(s.id) ? '' : '<button data-act="fork" title="New chat with the conversation up to here">Fork</button>'}${branchNav(s, m)}${age}</div>`;
   }
   return h;
 }
@@ -3503,7 +3566,7 @@ function turnTasksHtml(s, m) {
   const open = tasksOpen.has(s.id) ? tasksOpen.get(s.id) : auto;
   const row = (t) => `<div class="tt-row st-${esc(t.status || 'pending')}"><span class="tt-mark">${t.status === 'completed' ? ic('tick') : ''}</span><span class="tt-text notranslate">${esc(t.content)}</span></div>`;
   const rows = open ? todos.map(row).join('') : cur ? row(cur) : '';
-  return `<div class="turn-tasks${open ? ' open' : ''}"><button type="button" class="tt-head" data-tasks-toggle>${ic('circle-check', 'inl')}<b>${esc(T('Tasks'))}</b><span class="tt-count">${esc(T('{0} of {1} done', done, todos.length))}</span>${ic('chev', 'tt-chev')}</button>${rows ? `<div class="tt-list">${rows}</div>` : ''}</div>`;
+  return `<div class="turn-tasks${open ? ' open' : ''}"><button type="button" class="tt-head" data-tasks-toggle><b>${esc(T('Tasks'))}</b><span class="tt-count">${esc(T('{0} of {1} done', done, todos.length))}</span>${ic('chev', 'tt-chev')}</button>${rows ? `<div class="tt-list">${rows}</div>` : ''}</div>`;
 }
 document.addEventListener('click', (e) => {
   const head = e.target.closest?.('[data-tasks-toggle]'); if (!head || !state.current) return;
@@ -3658,6 +3721,14 @@ function askManyClick(e, s, run, tc, card) {
   }
   return false;
 }
+// A timer that is over, in one line: how long the AI slept and what woke it. (While it runs: the row above the box.)
+const SLEEP_WHY = { timer: 'the time was up', task: 'the task had ended', matched: 'what it waited for appeared', message: 'you wrote something', user: 'you woke it', stop: 'stopped' };
+function sleepCard(tc, res) {
+  if (!res) return '';
+  const z = res.sleep;
+  const text = res.ok === false ? T('The timer did not start') : z ? T('Waited {0}: {1}', traceTime(z.sleptMs) || '0 s', T(SLEEP_WHY[z.why] || SLEEP_WHY.timer)) : T('Waited');
+  return `<div class="muted sl-line">${ic('clock', 'inl')} <span>${esc(text)}</span>${tc.args?.reason ? ` <span class="notranslate">· ${esc(String(tc.args.reason).slice(0, 120))}</span>` : ''}</div>`;
+}
 function toolCard(s, tc) {
   const res = toolResult(s, tc);
   const run = state.running.get(s.id);
@@ -3674,6 +3745,7 @@ function toolCard(s, tc) {
   if (tc.name === 'remember') {
     return `<div class="muted" style="font-size:13px;margin:6px 0">${ic('bookmark', 'inl')} ${res?.ok === false ? 'Could not save a memory' : `Remembered: ${mdi(String(a.text || '').slice(0, 160))}`}</div>`;
   }
+  if (tc.name === 'sleep_timer' && !pending) return sleepCard(tc, res);
   if (tc.name === 'schedule_task') {
     return `<div class="muted" style="font-size:13px;margin:6px 0">${ic('clock', 'inl')} ${res?.ok === false ? 'Could not schedule task' : `Scheduled automation: ${esc(String(a.name || ''))}`}</div>`;
   }
@@ -3706,7 +3778,7 @@ function toolCard(s, tc) {
     lsp: 'code', repo_map: 'layers', run_code: 'code', screen_capture: 'eye', computer: 'monitor', create_image: 'image', create_sound: 'music', create_video: 'film', create_3d: 'box', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
     roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', pick_color: 'palette', listen_to_sound: 'music', view_chat_image: 'image', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
     search_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', find_images: 'image', search_chats: 'search', read_chat_notes: 'note',
-    inspect_frame: 'eye', scrub_clip: 'film', diff_frames: 'layers', test_copy: 'layers',
+    inspect_frame: 'eye', scrub_clip: 'film', diff_frames: 'layers', test_copy: 'layers', rename_branch: 'git-branch', undo_changes: 'undo', sleep_timer: 'clock',
   }[tc.name] || (tc.name.startsWith('rea_') ? 'cpu' : tc.name.startsWith('mcp_') || tc.name === 'manage_mcp' ? 'layers' : 'sliders');
   const iconHtml = ic(icon, 'inl');
 
@@ -3723,7 +3795,7 @@ function toolCard(s, tc) {
     const what = {
       write_file: 'write a file', edit_file: 'edit a file', multi_edit: 'apply multiple edits', apply_patch: 'apply a patch',
       run_command: 'run a command', manage_task: 'manage a background task', web_fetch: 'fetch a web page',
-      web_interact: 'interact with a web page', create_skill: 'create a skill', test_copy: 'make a throwaway copy of the project for testing',
+      web_interact: 'interact with a web page', create_skill: 'create a skill', test_copy: 'make a throwaway copy of the project for testing', rename_branch: 'rename the branch', undo_changes: 'undo its changes',
       read_file: 'read a file', list_dir: 'list a folder', search_files: 'search files',
       create_presentation: 'save a PowerPoint file', create_document: 'save a Word file', create_spreadsheet: 'save an Excel file', read_image_text: 'read an image file', detect_palette: 'read an image file', look_at_image: 'look at an image file', pick_color: 'pick colors from an image file',
     }[tc.name] || (tc.name.startsWith('rea_') ? `run REA's ${tc.name.slice(4)}`
@@ -4544,7 +4616,18 @@ const screenVisible = () => !!window.comedyDesktop || !!state.info?.screenCaptur
 const NEEDS_FOLDER = new Set(['run_command', 'manage_task', 'package_app', 'apply_patch', 'create_artifact', 'batch_tools', 'test_copy']);
 // Every tool this chat's mode allows, loaded or not.
 function toolCatalog(s, model, skip, light, notes) {
-  if (!hasCap(model, 'tools')) return [];
+  if (!hasCap(model, 'tools')) {
+    // ReAct (public/react.js): a model that cannot call tools natively still works in the agent modes, with the small
+    // everyday set driven by one JSON decision per reply (the request builders send no tools array; streamReact parses).
+    if (!['agent', 'goal', 'boost'].includes(s.mode) || light) return []; // (a "hello" is answered in plain words)
+    let names = [...reactTools(s.mode), ...REACT_MORE.filter((n) => (s.activeTools || []).includes(n))].filter((n) => TOOL_DEFS[n]);
+    if (!webOn()) names = names.filter((n) => !WEB_TOOLS.includes(n));
+    if (s.noFolder) names = names.filter((n) => !NEEDS_FOLDER.has(n));
+    const cmode = customMode(s);
+    if (cmode?.tools) names = names.filter((n) => modeAllowsTool(cmode, n));
+    if (skip?.size) names = names.filter((n) => !skip.has(n));
+    return names;
+  }
   const web = webOn() ? WEB_TOOLS : [];
   // Obsidian note tools only for a message about notes (run.noteTurn), and never for local models: the harness does those steps (autoNotes).
   const noteNames = notes && model.provider !== 'ollama' && s.mode !== 'plan' ? [...NOTE_READ, ...NOTE_WRITE] : notes && s.mode === 'plan' && model.provider !== 'ollama' ? NOTE_READ : [];
@@ -4592,6 +4675,7 @@ function loadedHere(s, model, n) {
   if (n === 'listen_to_sound' || n === VIEW_IMAGE_TOOL) return true; // only in the catalog when the chat has a sound / pictures
   if (VIDEO_TOOL_SET.has(n)) return true; // only in the catalog while the chat has a video
   if (n === 'hand_off_task') return true; // only in the catalog once the user asked something while it worked
+  if (n === 'sleep_timer' && (state.tasks || []).some((t) => t.sessionId === s.id && t.status === 'running')) return true; // a background task runs here: waiting is everyday
   if (n === FIND_IMAGES_TOOL) return !isLocalModel(model) || (s.activeTools || []).includes(n); // local models: when the message asks to see something (TOOL_TRIGGERS)
   if (n === 'wrap_up' || n === 'mark_chapter') return !isLocalModel(model) || (s.activeTools || []).includes(n); // small local models: found by name (the harness writes their recap)
   if (CORE_TOOLS.has(n) || NOTE_TOOLS.has(n) || (s.activeTools || []).includes(n) || mcpByWs.get(wsKey(s.workspace))?.always?.has(n) || EXT_TOOL_INFO.has(n)) return true;
@@ -4643,6 +4727,7 @@ function activateTools(s, names) {
 // A few words per tool for the catalog line in the prompt.
 const TOOL_HINTS = {
   multi_edit: 'many edits, one file', apply_patch: 'patch several files', notebook_edit: 'Jupyter notebook cells', batch_tools: 'parallel reads', manage_task: 'background processes',
+  undo_changes: 'undo or redo what this chat changed (put files back)',
   package_app: 'update.bat + installer', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide',
   schedule_task: 'recurring automation', web_interact: 'click and fill web pages', find_images: 'real pictures from the web, shown in your answer with their source', search_chats: 'earlier chats', read_chat_notes: 'notes other chats kept (goal, decisions, state)', remember: 'save a memory',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', detect_palette: 'colors in an image', read_image_text: 'text in an image', look_at_image: 'see an image: built-in vision', view_chat_image: 'see a picture from earlier in this chat again (Image 3, Shot 2)', pick_color: 'exact colors in an image (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared',
@@ -4659,10 +4744,12 @@ const TOOL_HINTS = {
   preview_list: 'list dev servers & launch.json configs', preview_start: 'start local dev server & open Browser tab', preview_stop: 'stop preview server', preview_logs: 'dev server stdout/stderr logs', preview_inspect: 'inspect DOM element & computed styles', preview_resize: 'emulate mobile/tablet/desktop viewport', preview_snapshot: 'accessibility tree of preview', preview_screenshot: 'screenshot of preview', preview_console_logs: 'browser console logs', preview_network: 'browser network requests', preview_click: 'click in preview', preview_fill: 'fill input in preview', preview_eval: 'run JS in preview',
   read_clipboard: 'read system clipboard', write_clipboard: 'copy to clipboard', list_windows: 'list open desktop windows', open_application: 'open an app by name (one already open comes to the front), a file or a URL', present_files: 'show clickable files in chat', push_notification: 'desktop notification', mcp_resources: 'list/read MCP server resources',
   cron_create: 'recurring session loop (/loop)', cron_list: 'list active session loops', cron_delete: 'stop a session loop', list_agents: 'list running helpers & background agents', enter_plan_mode: 'switch to read-only Plan mode', exit_plan_mode: 'submit plan & leave Plan mode',
+  sleep_timer: 'wait for a task or a timer; wakes when it finishes, matches, or the user writes',
 };
 // One line of guidance for each extra tool that is loaded (OpenCode adds guidance only for the tools offered).
 const TOOL_GUIDE = {
   wrap_up: WRAP_RULE,
+  undo_changes: UNDO_RULE,
   mark_chapter: '- mark_chapter marks a new phase of a long job (Exploration, the fix, Verification): a divider the user can jump to. A few per long job, never for every step.',
   hand_off_task: '- hand_off_task: when the user asks about something unrelated while you work, move your job to its own chat (with your remaining plan) and answer them here.',
   run_code: '- run_code runs JavaScript that calls the tools (await tools.read_file({ path }) …, MCP tools as await servers.<server>.<tool>(…)) for jobs with many similar steps or big data: renaming across many files, collecting facts from many files, filtering a large MCP result. Log only what you need to see; find_guide code-mode has the details.',
@@ -5070,6 +5157,7 @@ function leanAgentPrompt(s, model, tools, win, proj, more) {
   if (has('write_file')) lines.push('- write_file makes NEW files. Put them where the user asked: for "a folder called my-app", write "my-app/index.html".');
   if (has('edit_file')) lines.push(EDIT_RULE_LEAN);
   if (has('edit_file', 'run_command')) lines.push(TEST_RULE_LEAN);
+  if (has('run_command') && branchOf(s.workspace)) lines.push(GIT_RULE_LEAN); // (only in a Git folder)
   if (has('write_file', 'create_image', 'run_command')) lines.push(SWITCH_RULE_LEAN, ...(scratchOf(s) ? [scratchRule(scratchOf(s), true)] : []), ...(notesHere(s, tools) ? [NOTES_RULE_LEAN] : [])); // a different way when one keeps failing; drafts in the scratchpad; the chat's notes
   if (has('run_command')) lines.push(`- run_command runs programs, builds and tests (${win ? 'PowerShell' : 'bash'}) and waits for them to finish. A server keeps running in the background and you get its address${has('web_fetch') ? ': open it with web_fetch' : ''}.`);
   lines.push(...loadedGuidance(tools));
@@ -5147,7 +5235,7 @@ function modeNotes(s) {
 // Tools the user's words clearly call for (TOOL_TRIGGERS in toolrepair.js) are loaded before the model starts.
 function triggeredTools(s, model, asked, run) {
   if (!asked || asked.length > 4000 || s.mode === 'chat') return [];
-  const all = toolCatalog(s, model, run?.skipTools, run?.light, run?.noteTurn);
+  const all = [...toolCatalog(s, model, run?.skipTools, run?.light, run?.noteTurn), ...(hasCap(model, 'tools') ? [] : REACT_MORE)];
   const said = intentText(asked); // the same words in English, for a message in another language
   const want = TOOL_TRIGGERS.filter(([, re]) => re.test(asked) || re.test(said)).map(([n]) => n);
   if (buildRequest(s)) want.push('package_app');
@@ -5245,7 +5333,7 @@ function systemPrompt(s, model, tools, instr, later = []) {
 Environment: ${envLine(win)}. ${folderLine(s, proj)}${outputNote(s)} Checkout mode: ${s.checkoutMode || 'local'}.
 
 How to work:
-- Look before you leap: list_dir / read_file / search_files before changing files.${has('edit_file') ? `\n${EDIT_RULE}\n${TEST_RULE}` : ''}
+- Look before you leap: list_dir / read_file / search_files before changing files.${has('edit_file') ? `\n${EDIT_RULE}\n${TEST_RULE}` : ''}${has('edit_file') && branchOf(s.workspace) ? `\n${GIT_RULE}` : ''}
 - For multi-step jobs, keep a task list with todo_write and update it as you go.${loadedGuidance(tools).map((g) => `\n${g}`).join('')}${has('find_tool') && later.length ? `\n- Only the everyday tools are loaded. Call any of these by name, or search with find_tool, and it loads for the rest of the chat: ${catalogLine(later)}.` : ''}${guides.length ? `\n${guideLine(more)}` : ''}
 ${downloadRule(s, false)}
 - After changing code, check your work: run the build, tests or the script when the project has them, and fix what breaks. Never say it works without running it.
@@ -5334,6 +5422,10 @@ ${CRAFT}`);
   // notes (public/chatnotes.js). Only a compaction changes them, so the prompt stays the same between compactions.
   const kept = compactExtras({ asked: s.asked || [], rules: s.keptRules || [], notes: s.compactNotes || null });
   if (kept) p.push(kept);
+  // ReAct (public/react.js): a model without native tool calling gets the JSON decision protocol for its everyday
+  // set; a tool-calling model with no thinking mode turned on gets one line to think out loud before each call.
+  if (!hasCap(model, 'tools') && ['agent', 'goal', 'boost'].includes(s.mode) && tools.length) p.push(reactSystem(tools));
+  else if (tools.length && hasCap(model, 'tools') && ['agent', 'goal', 'boost'].includes(s.mode) && !(canThink(model) && effortFor(s) !== 'off')) p.push(lean ? REACT_RULE_LEAN : REACT_RULE);
   return p.join('\n\n');
 }
 
@@ -5826,11 +5918,11 @@ async function postStream(url, body, signal, extraHeaders = {}) {
 
 // ---- cloud providers. Three wire formats cover every provider in providers.js (OpenAI, Anthropic, Responses).
 // replay: the id of a reply the server kept (an adopted turn): read again instead of asked for.
-async function streamCloud(s, m, model, messages, tools, signal, replay = '') {
+async function streamCloud(s, m, model, messages, tools, signal, replay = '', opts = {}) {
   const wire = PROVIDER_MAP[model.provider]?.wire || 'openai';
-  if (wire === 'anthropic') await streamAnthropic(s, m, model, messages, tools, signal, replay);
-  else if (wire === 'responses') await streamResponses(s, m, model, messages, tools, signal, replay);
-  else await streamOpenAI(s, m, model, messages, tools, signal, replay);
+  if (wire === 'anthropic') await streamAnthropic(s, m, model, messages, tools, signal, replay, opts);
+  else if (wire === 'responses') await streamResponses(s, m, model, messages, tools, signal, replay, opts);
+  else await streamOpenAI(s, m, model, messages, tools, signal, replay, opts);
   noteUsage(s, m, model);
 }
 // A reply's tokens added to its chat (a helper's count for the chat that sent it) and to the running turn. Titles
@@ -5871,7 +5963,8 @@ async function* sseData(res) {
 }
 
 // OpenAI Chat Completions: DeepSeek, OpenAI, Gemini, Groq, OpenRouter, Mistral, xAI and most others.
-async function streamOpenAI(s, m, model, messages, tools, signal, replay = '') {
+async function streamOpenAI(s, m, model, messages, tools, signal, replay = '', opts = {}) {
+  let raw = ''; const put = (t) => { if (opts.reactView) { raw += t; opts.reactView(raw); } else m.content += t; }; // ReAct: show the thought/final, not the raw JSON
   const payload = { model: model.name, messages, stream: true };
   if (!model.noUsage) payload.stream_options = { include_usage: true };
   if (tools.length) payload.tools = wireTools(tools, model);
@@ -5898,7 +5991,7 @@ async function streamOpenAI(s, m, model, messages, tools, signal, replay = '') {
     const d = ch?.delta || {};
     if (ch?.finish_reason) m.stopReason = ch.finish_reason;
     for (const f of ['reasoning_content', 'reasoning', 'reasoning_text']) if (typeof d[f] === 'string') { m.reasoning += d[f]; break; }
-    if (typeof d.content === 'string') m.content += d.content;
+    if (typeof d.content === 'string') put(d.content);
     for (const tc of d.tool_calls || []) {
       let c = Number.isInteger(tc.index) ? calls[tc.index] : (tc.id ? calls.find((x) => x?.id === tc.id) : calls.at(-1));
       if (!c) { c = { id: tc.id || callIdFor(m, Number.isInteger(tc.index) ? tc.index : calls.length), name: '', argsText: '' }; if (Number.isInteger(tc.index)) calls[tc.index] = c; else calls.push(c); }
@@ -5917,7 +6010,8 @@ async function streamOpenAI(s, m, model, messages, tools, signal, replay = '') {
 // Anthropic Messages API: Anthropic and MiniMax. Converts the Chat Completions history built above (public/wire.js,
 // shared with the CLI). Effort Low/Medium/High turns thinking on with a budget; its thinking blocks are kept on the
 // reply (thinkingBlocks) and sent back with it, which the API needs when that reply called tools.
-async function streamAnthropic(s, m, model, messages, tools, signal, replay = '') {
+async function streamAnthropic(s, m, model, messages, tools, signal, replay = '', opts = {}) {
+  let rawText = ''; const put = (t) => { if (opts.reactView) { rawText += t; opts.reactView(rawText); } else m.content += t; }; // ReAct: show the thought/final, not the raw JSON
   const { system, messages: msgs } = toAnthropic(messages);
   const payload = { model: model.name, max_tokens: model.maxOut || 16384, stream: true, messages: msgs };
   if (system) payload.system = system;
@@ -5937,10 +6031,10 @@ async function streamAnthropic(s, m, model, messages, tools, signal, replay = ''
   for await (const j of sseData(res)) {
     if (j.type === 'error') throw new Error(j.error?.message || 'API error');
     if (j.type === 'message_start') raw = { ...(j.message?.usage || {}) };
-    else if (j.type === 'content_block_start') { const b = j.content_block || {}; blocks[j.index] = { type: b.type, id: b.id, name: b.name, json: '', thinking: '', signature: '', data: b.data }; if (b.type === 'text' && b.text) m.content += b.text; }
+    else if (j.type === 'content_block_start') { const b = j.content_block || {}; blocks[j.index] = { type: b.type, id: b.id, name: b.name, json: '', thinking: '', signature: '', data: b.data }; if (b.type === 'text' && b.text) put(b.text); }
     else if (j.type === 'content_block_delta') {
       const d = j.delta || {};
-      if (d.type === 'text_delta') m.content += d.text || '';
+      if (d.type === 'text_delta') put(d.text || '');
       else if (d.type === 'thinking_delta') { m.reasoning += d.thinking || ''; if (blocks[j.index]) blocks[j.index].thinking += d.thinking || ''; }
       else if (d.type === 'signature_delta' && blocks[j.index]) blocks[j.index].signature += d.signature || '';
       else if (d.type === 'input_json_delta' && blocks[j.index]) blocks[j.index].json += d.partial_json || '';
@@ -5958,7 +6052,8 @@ async function streamAnthropic(s, m, model, messages, tools, signal, replay = ''
 }
 
 // OpenAI Responses API: Meta (Llama API).
-async function streamResponses(s, m, model, messages, tools, signal, replay = '') {
+async function streamResponses(s, m, model, messages, tools, signal, replay = '', opts = {}) {
+  let raw = ''; const put = (t) => { if (opts.reactView) { raw += t; opts.reactView(raw); } else m.content += t; }; // ReAct: show the thought/final, not the raw JSON
   const { instructions, input } = toResponses(messages);
   const payload = { model: model.name, input, stream: true };
   if (instructions) payload.instructions = instructions;
@@ -5969,7 +6064,7 @@ async function streamResponses(s, m, model, messages, tools, signal, replay = ''
   const calls = new Map();
   for await (const j of sseData(res)) {
     switch (j.type) {
-      case 'response.output_text.delta': m.content += j.delta || ''; break;
+      case 'response.output_text.delta': put(j.delta || ''); break;
       case 'response.reasoning_summary_text.delta': case 'response.reasoning_text.delta': m.reasoning += j.delta || ''; break;
       case 'response.output_item.added': case 'response.output_item.done':
         if (j.item?.type === 'function_call') { const c = calls.get(j.item.id) || { args: '' }; calls.set(j.item.id, { id: j.item.call_id || j.item.id, name: j.item.name || c.name, args: j.item.arguments || c.args }); }
@@ -5991,7 +6086,8 @@ async function streamResponses(s, m, model, messages, tools, signal, replay = ''
 
 const lastUserMsg = (s) => [...(s?.messages || [])].reverse().find((x) => x.role === 'user');
 const quickText = (s) => stripToneTags(userWords(lastUserMsg(s))).replace(/\s+/g, ' ').trim();
-async function streamOllama(s, m, model, messages, tools, signal, replay = '') {
+async function streamOllama(s, m, model, messages, tools, signal, replay = '', opts = {}) {
+  let raw = ''; const put = (t) => { if (opts.reactView) { raw += t; opts.reactView(raw); } else m.content += t; }; // ReAct: show the thought/final, not the raw JSON
   const wire = tools.length ? wireTools(tools, model) : [];
   const loadedBefore = preloading.has(model.name) ? 0 : (ollamaLoaded.get(model.name) || 0); // (refreshed at the turn's start)
   const payload = { model: model.name, messages, stream: true, options: { num_ctx: ollamaCtx(s, model, messages, wire) }, keep_alive: OLLAMA_KEEP };
@@ -6030,7 +6126,7 @@ async function streamOllama(s, m, model, messages, tools, signal, replay = '') {
     if (m.loadingModel) { m.loadingModel = ''; redrawStatus(); } // loaded: from here on it is thinking or writing
     const msg = j.message || {};
     if (msg.thinking) m.reasoning += msg.thinking;
-    if (msg.content) m.content += msg.content;
+    if (msg.content) put(msg.content);
     if (Array.isArray(j.logprobs)) for (const x of j.logprobs) if (typeof x?.logprob === 'number') lps.push(x.logprob);
     for (const tc of msg.tool_calls || []) {
       let args = tc.function?.arguments || {};
@@ -6058,6 +6154,32 @@ function rescueTextToolCalls(m, tools) {
   if (!r) return;
   m.toolCalls.push(...r.calls);
   m.content = r.text;
+}
+
+// ReAct (public/react.js): a model without the tools capability writes one JSON decision per reply. The stream shows
+// only its thought or final words (reactStreamView), never the raw JSON; when the reply ends the decision becomes a
+// normal reply (reasoning = thought, toolCalls, or content = final), so approvals, guards, cards and checks all work
+// unchanged. One repair request for an unreadable reply, then the text is taken as the answer.
+async function streamReact(s, reply, model, messages, tools, signal, replay = '') {
+  const names = tools.map((t) => t.function.name);
+  let raw = '';
+  // The thought goes where a thinking model's goes, the answer where an answer goes, so nothing jumps when it ends.
+  const view = (text) => { raw = text; const v = reactStreamView(text); reply.reasoning = v.thought || ''; reply.content = v.final || ''; scheduleUpdate(s, reply); };
+  const stream = model.provider === 'ollama' ? streamOllama : streamCloud;
+  const opts = { reactView: view };
+  // Cut off on the way: half a decision is no start for the rest of one, so the next try begins again.
+  try { await stream(s, reply, model, messages, [], signal, replay, opts); } catch (e) { reply.reasoning = ''; reply.content = ''; throw e; }
+  let d = parseReact(raw, names);
+  if (d.problem) {
+    const first = raw; raw = '';
+    await stream(s, reply, model, [...messages, { role: 'assistant', content: first }, { role: 'user', content: REACT_REPAIR_NOTE }], [], signal, '', opts);
+    d = parseReact(raw, names);
+  }
+  reply.reasoning = d.thought || '';
+  if (d.problem && !d.calls?.length) { reply.content = raw.trim(); reply.toolCalls = []; return; } // unreadable twice: the text is the answer
+  if (d.final != null) { reply.content = d.final; reply.toolCalls = []; return; }
+  reply.content = '';
+  reply.toolCalls = d.calls.map((c, i) => ({ id: callIdFor(reply, i), name: c.name, args: c.args || {} }));
 }
 
 async function complete(model, messages, opts = {}) {
@@ -6212,7 +6334,7 @@ async function runTurn(s, opts = {}) {
       office: () => autoStudioOffice(s, model, run),
       projectFolder: () => autoProjectFolder(s, model, run),
       preview: () => loadPreview(s),
-      canTools: () => hasCap(model, 'tools'),
+      canTools: () => hasCap(model, 'tools') || (['agent', 'goal', 'boost'].includes(s.mode) && !isVirtualModel(model)), // (a model without native tools works in the agent modes through JSON decisions)
       mcp: () => ensureMcp(s), // (from the cache on disk)
       lightTurn: () => lightTurn(s, model),
       triggerTools: () => { const lu = lastUserMsg(s); const want = triggeredTools(s, model, lu ? userWords(lu) : '', run); if (want.length) activateTools(s, want); },
@@ -6237,7 +6359,7 @@ async function runTurn(s, opts = {}) {
             ? `${result.output}${shotVisionText(result.shotSight, { native: false, source: tc.name })}`
             : `${result.output}\n\n(This model cannot see images: answer from the page text above.)`;
       }
-      s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.soundShot ? { soundShot: true } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.shot && result.shotNote ? { shotNote: result.shotNote } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.webImages ? { webImages: result.webImages } : {}), ...(result.viewImage ? { viewImage: result.viewImage } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(signs.length ? { flagged: signs } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
+      s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(typeof result.ms === 'number' ? { ms: result.ms } : {}), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.soundShot ? { soundShot: true } : {}), ...(result.sleep ? { sleep: result.sleep } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.shot && result.shotNote ? { shotNote: result.shotNote } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.webImages ? { webImages: result.webImages } : {}), ...(result.viewImage ? { viewImage: result.viewImage } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(signs.length ? { flagged: signs } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
       if (result.viewData) viewCache.set(s.messages.at(-1).id, result.viewData); // the picture view_chat_image read again (not saved twice in the chat)
     };
     // The steps: one loop for every surface (public/turnloop.js, the same as the CLI's and the IDE sessions'). It
@@ -6247,6 +6369,8 @@ async function runTurn(s, opts = {}) {
     Object.assign(run, { maxSteps: 50, helper: !!s.subagent, quiet, asked: lastAsk(s) });
     run.askedPlain = stripToneTags(run.asked);
     let resumeTail = null; let resumed = null;
+    // ReAct (public/react.js): this model cannot call tools natively, so the agent modes drive it with JSON decisions.
+    const reactNow = () => ['agent', 'goal', 'boost'].includes(s.mode) && !hasCap(model, 'tools') && !run.light && !run.joke?.quiet;
     const host = {
       aborted: () => run.ac.signal.aborted,
       ctx: (tools) => turnCtx(s, model, tools, run),
@@ -6275,7 +6399,8 @@ async function runTurn(s, opts = {}) {
         // Resumed (adopted from the server runtime): the reply that was coming in, and the tool results after it, are
         // set aside while the request is built, as it was built when first sent; the reply is then read again.
         if (step === 0 && resume?.message && !resumed && !resumeTail && s.messages.includes(resume.message)) resumeTail = s.messages.splice(s.messages.indexOf(resume.message));
-        return buildMessages(s, model, systemPrompt(s, model, tools, instr, later));
+        const req = buildMessages(s, model, systemPrompt(s, model, tools, instr, later));
+        return reactNow() ? reactMessages(req) : req; // no role "tool" messages and no tools array for a ReAct model
       },
       compact: ({ req, tools, force }) => (resumeTail && !force ? false : autoCompact(s, model, run, req, tools, { force: !!force })),
       newReply: () => {
@@ -6298,9 +6423,13 @@ async function runTurn(s, opts = {}) {
         return current;
       },
       replayId: (reply) => (reply === resumed && run.step === 0 ? resume.streamId || '' : ''), // the kept reply, read again
-      stream: (reply, messages, { tools, replay }) => (model.provider === 'ollama'
-        ? streamOllama(s, reply, model, messages, tools, run.ac.signal, replay)
-        : streamCloud(s, reply, model, messages, tools, run.ac.signal, replay)),
+      stream: async (reply, messages, { tools, replay }) => {
+        const t0 = Date.now();
+        if (reactNow()) await streamReact(s, reply, model, messages, tools, run.ac.signal, replay);
+        else if (model.provider === 'ollama') await streamOllama(s, reply, model, messages, tools, run.ac.signal, replay);
+        else await streamCloud(s, reply, model, messages, tools, run.ac.signal, replay);
+        reply.ms = (reply.ms || 0) + (Date.now() - t0); // how long this reply took (the trace reads it; retries add up)
+      },
       isLocal: () => model.provider === 'ollama' || !!PROVIDER_MAP[model.provider]?.local,
       notice: (kind, i) => stepNotice(model, kind, i),
       waitNet: (ms) => netWaitFor(run, ms),
@@ -6345,6 +6474,7 @@ async function runTurn(s, opts = {}) {
       openTodos: () => (s.todos || []).filter((x) => x.status !== 'completed').map((x) => x.content),
       readFile: async (path) => (await api('/api/fs/read', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, path }), signal: run.ac.signal })).text,
       review: (task) => teamReview(s, run, task),
+      askPr: ({ log }) => askAboutPr(s, run, log),
       preview: () => previewOf(s),
       runHooks: (event, payload) => runHooksFor(s, event, payload),
       finishJob: (reply) => { addReport(s, reply); addProjectPath(s, reply); finishBox(s, run, reply); jobNotes(s, reply); }, // (jobNotes: not waited for)
@@ -6352,9 +6482,11 @@ async function runTurn(s, opts = {}) {
       parallelSafe: (tc) => parallelSafe(s, tc),
       formTeam: (group) => formTeam(s, group),
       readOnly: (name) => READ_TOOLS.has(name) && name !== 'find_tool',
-      runTool: (tc, reply) => { turnUsed.get(s)?.add(tc.name); return executeTool(s, tc, run, reply); },
+      runTool: async (tc, reply) => { turnUsed.get(s)?.add(tc.name); const t0 = Date.now(); const r = await executeTool(s, tc, run, reply); if (r && typeof r === 'object') r.ms = Date.now() - t0; return r; }, // how long the call took (the trace reads it)
       toolResult: (tc, result) => pushResult(tc, result),
       afterGroup: (reply) => { scheduleUpdate(s, reply); touch(s); },
+      react: reactNow, // on the JSON protocol (public/react.js)
+      say: T, // a line of the harness's own in the answer, in the app's language
       stepLimit: () => {},
     };
     await runTurnLoop(host, run);
@@ -6548,6 +6680,8 @@ function approvalContext(s, tc) {
     download: isDownloadToolCall(tc), inside: (p) => insideWorkspace(s, p), inAdded: (p) => inAddedFolder(s, p), isMcp: (n) => MCP_INFO.has(n), reaRisky: (n) => REA_RISKY_SET.has(n), reaOutside: (a) => reaOutside(s, a),
     siteOf: (a) => browserSite((s.subagent ? chatOf(s.id) || s : s).id, a),
     webRisk: tc.mustAsk ? 'ask' : '', // a click that always needs a yes (public/safety.js browserActRisk)
+    // The user's own latest message asking for an undo is already a yes for undo_changes (public/approval.js).
+    wantsUndo: turnFor(s).wantsUndo,
   };
 }
 // The permission rule for this call (public/permrules.js): Settings' rules and the project's.
@@ -6630,7 +6764,11 @@ function turnFor(s) {
   const lastUser = [...(real.messages || [])].reverse().find((m) => m.role === 'user');
   const created = [...new Set([...(real.fileChanges || []), ...(s.fileChanges || [])].filter((f) => f.status === 'added').map((f) => f.path || f.relPath))];
   // chat + id: the server keeps a copy of each file before the AI changes it, by chat and message (rewind).
-  return { ...turnFlags(lastUser ? userWords(lastUser) : ''), created, ...(s.noCheckpoints ? {} : { chat: real.id, id: lastUser?.id }) };
+  // (What you answered to its questions this turn counts as your words too: "Commit anyway", "Work on main".)
+  const from = lastUser ? real.messages.indexOf(lastUser) + 1 : 0;
+  const answers = real.messages.slice(from).filter((m) => m.role === 'tool' && m.toolName === 'ask_user' && m.ok !== false).map((m) => String(m.content || '').slice(0, 500));
+  const typed = lastUser ? userWords(lastUser) : '';
+  return { ...turnFlags([typed, ...answers].join('\n')), asked: typed.slice(0, 300), created, ...(s.noCheckpoints ? {} : { chat: real.id, id: lastUser?.id }) };
 }
 let computerTouched = false; // a model used the computer: turns end by giving the screen back (helpers use their chat's)
 async function executeTool(s, tc, run, asst) {
@@ -6712,9 +6850,15 @@ function recordToolMeta(s, meta) {
     if (browserEngineOn()) loadBrowserState(s.id);
     else { state.browserState = meta.browserState; if (meta.browserState.loading) waitForShot(s); }
   }
+  if (Array.isArray(meta.tasks)) state.tasks = meta.tasks; // manage_task's whole list: statuses stay fresh (sleep_timer's everyday-set check reads them)
   if (meta.task) {
     const idx = (state.tasks || []).findIndex((t) => t.id === meta.task.id);
     if (idx >= 0) state.tasks[idx] = meta.task; else state.tasks.unshift(meta.task);
+  }
+  if (meta.branch?.name) { // the AI's first change in a folder on its main branch made a new one (lib/gitflow.js)
+    const chat = s.subagent ? chatOf(s.id) || s : s;
+    if (meta.branch.created && state.current?.id === chat.id) toast(T('New branch {0}: {1} stays as it was. Click the branch in the message box to rename it.', meta.branch.name, meta.branch.from || 'main'));
+    branchChanged(chat).catch(() => {});
   }
   if (meta.addDir) {
     s.addedFolders = [...new Set([...(s.addedFolders || []), meta.addDir])];
@@ -7031,6 +7175,7 @@ async function executeToolInner(s, tc, run, asst) {
     if (ma?.placement === 'inline') res.inlineArt = { title: ma.title, type: ma.type, content: ma.content, slug: ma.slug }; // shown in the chat (Step 29)
     if (res.meta?.skill) res = await useSkill(s, run, asst, res, false);
     if (tc.name === 'web_interact' && (a.action === 'screenshot' || a.action === 'zoom') && res.meta?.browserState?.screenshot) res.shot = res.meta.browserState.screenshot;
+    if (res.meta?.sleep) res.sleep = { why: res.meta.sleep.why, sleptMs: res.meta.sleep.sleptMs }; // the timer's line in the chat (sleepCard)
     if (res.meta?.image && /^data:image\//.test(res.meta.image)) res.shot = res.meta.image; // a picture a screenshot/e2e/MCP tool answered with
     if (res.meta?.webImages?.images?.length) { // find_images: what it found, and a numbered sheet of it to choose from
       res.webImages = res.meta.webImages; learnPictures(res.webImages.images);
@@ -8100,7 +8245,7 @@ function setupDesktopPage() {
 // opening a folded <details> block when a match is inside it.
 const chatFind = { scope: 'chat', q: '', ranges: [], at: -1, timer: 0 };
 const CHAT_FIND_SKIP = '.meta, .copy-code, .jump-btns, svg, script, style';
-const PAGE_FIND_SKIP = '#find-bar, svg, script, style, noscript, template, textarea, input, select, option, [hidden], .hidden';
+const PAGE_FIND_SKIP = '#find-bar, #boot, svg, script, style, noscript, template, textarea, input, select, option, [hidden], .hidden';
 function findRootFor(scope) {
   if (scope === 'chat') return $('#messages');
   const modalOpen = !$('#modal-backdrop')?.classList.contains('hidden');
@@ -8737,6 +8882,19 @@ async function send(opts = {}) {
     if (opts.queue !== true && !opts.steer) { stopRun(s.id); return; }
     const waiting = input.value.trim();
     if (!waiting) return;
+    // The pull request question waits under the answer: going on with something else is "Not now".
+    for (const [id, answer] of state.running.get(s.id)?.pending || []) if (s.messages.some((m) => m.prAsk && m.toolCalls?.[0]?.id === id)) answer('');
+    // The AI sleeps on a timer: a message wakes it and reaches it at once, instead of waiting for the reply to end
+    // (what it waits for may be done already).
+    if (isAsleep(s.id) && !opts.steer && !/^\//.test(waiting)) {
+      const run = state.running.get(s.id); const d = { kind: 'steer', text: waiting };
+      (run.steer ||= []).push(d);
+      if (run.durable) inboxAdd(s.id, d);
+      input.value = ''; hideSlash(); updateComposer(); keepDraft();
+      wake(api, s.id, 'message');
+      toast('Woke the AI up: it reads your message now.');
+      return;
+    }
     // Ctrl+Enter, "/steer …" or "/inject …" reach the running turn at its next step (public/steering.js): no Stop.
     const d = parseDelivery(waiting) || (opts.steer ? { kind: 'steer', text: waiting } : null);
     if (d) {
@@ -8745,6 +8903,7 @@ async function send(opts = {}) {
       (run.steer ||= []).push(d);
       if (run.durable) inboxAdd(s.id, d); // (kept on the server too: a window that picks the turn up still has it)
       input.value = ''; hideSlash(); updateComposer(); keepDraft();
+      if (isAsleep(s.id)) wake(api, s.id, 'message');
       toast(d.kind === 'inject' ? 'Added: the AI reads it as context at its next step.' : 'Steering: the AI reads it at its next step.');
       return;
     }
@@ -10139,7 +10298,7 @@ function formDialog(title, fields, okText = 'Save') {
 
 // Settings each tab's "Reset to defaults" puts back. Saved API keys are kept; "Remove" clears one.
 const RESETTABLE = {
-  general: ['defaultWorkspace', 'instructions', 'autoTitle', 'ghostSuggest', 'ghostSuggestLocal', 'showConfidence', 'jokes', 'webSearch', 'notify', 'updateCheck'],
+  general: ['defaultWorkspace', 'instructions', 'autoTitle', 'ghostSuggest', 'ghostSuggestLocal', 'showConfidence', 'jokes', 'webSearch', 'notify', 'updateCheck', 'loadingScreen', 'aiBranches'],
   models: ['providerUrls', 'extraModels', 'ollamaUrl', 'contextLength', 'githubUseCli'],
 };
 let settingsProvider = null; // provider shown in the Models & keys form
@@ -10564,6 +10723,8 @@ function openSettings(tab = 'general') {
       <label class="check"><input type="checkbox" id="s-oldpics" ${st.oldPicsOnRequest !== false ? 'checked' : ''}> <span>${esc(T('Send older pictures only when the AI asks for them'))} <span class="muted">${esc(T('Pictures more than 6 of your messages back go as a one-line note; the AI looks at one again when it needs it. Saves a lot of room, most of all on local models. Off: every picture goes with every request.'))}</span></span></label>
       <label class="check"><input type="checkbox" id="s-conf" ${st.showConfidence !== false ? 'checked' : ''}> <span>Show a confidence estimate under answers from local models</span></label>
       <label class="check"><input type="checkbox" id="s-jokes" ${st.jokes ? 'checked' : ''}> <span>Comedy flavor (taglines and loading jokes). Turn off if you’re having a serious day.</span></label>
+      <label class="check"><input type="checkbox" id="s-boot" ${st.loadingScreen !== false ? 'checked' : ''}> <span>${esc(T('Show the loading screen when Comedy Harness opens: it checks that everything is loaded and works, and you can skip it.'))}</span></label>
+      <label class="check"><input type="checkbox" id="s-ai-branches" ${st.aiBranches !== false ? 'checked' : ''}> <span>${esc(T('In a Git project, the AI works on a new branch instead of main. It gives the branch a fitting name before a pull request, and you can rename it in the message box.'))}</span></label>
       <label class="check"><input type="checkbox" id="s-update-check" ${st.updateCheck !== false ? 'checked' : ''}> <span>${esc(T('Check GitHub for a newer release of Comedy Harness. The Update button shows only when every check on that release passed.'))}</span></label>
       <label class="check"><input type="checkbox" id="s-pty" ${st.persistentTerminals ? 'checked' : ''}> <span>${esc(T('Keep terminals running when the app reloads'))} <span class="muted">${esc(T('The Terms pane’s shells and what they printed live in a small background program, so they survive a restart. Turning it off closes them.'))}</span></span></label>
       <div class="field" style="margin-top:14px"><label>${esc(T('IDE connection (ACP)'))}</label>
@@ -10720,7 +10881,7 @@ async function updateEverything() {
 async function saveSettingsFrom(el, tab, quiet = false) {
   const v = (id) => $(`#${id}`, el);
   const patch = {};
-  if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, videoFrames: v('s-vframes')?.checked ?? true, oldPicsOnRequest: v('s-oldpics')?.checked ?? true, forkWake: v('s-forkwake')?.checked ?? true, updateCheck: v('s-update-check')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
+  if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, videoFrames: v('s-vframes')?.checked ?? true, oldPicsOnRequest: v('s-oldpics')?.checked ?? true, forkWake: v('s-forkwake')?.checked ?? true, updateCheck: v('s-update-check')?.checked ?? true, loadingScreen: v('s-boot')?.checked ?? true, aiBranches: v('s-ai-branches')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
   if (tab === 'obsidian' && v('s-vault').value.trim() !== (state.settings.obsidianVault || '')) { patch.obsidianVault = v('s-vault').value.trim(); vaultCache = { ws: null, at: 0, info: null }; }
   if (tab === 'models') {
     const ollamaUrl = v('s-ollama').value.trim() || 'http://127.0.0.1:11434';
@@ -10748,6 +10909,7 @@ async function saveSettingsFrom(el, tab, quiet = false) {
   if (!Object.keys(patch).length) { if (tab === 'models') renderAll(); return; }
   state.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify(patch) });
   if ('updateCheck' in patch) refreshUpdateButton();
+  if ('loadingScreen' in patch) keepBootChoice();
   applyTheme();
   if (tab === 'models') await loadModels();
   renderAll();
@@ -11357,6 +11519,14 @@ function openSshFolder(s) {
   });
 }
 
+// The folder's branch changed (the AI made one, a rename, a switch): the chip, the Files tab and the PR pill follow.
+async function branchChanged(s) {
+  if (!s?.workspace) return;
+  await refreshBranch(s.workspace, api, { force: true });
+  if (state.current?.id !== s.id) return;
+  if (state.auxTab === 'files') state.gitStatus = await api(`/api/git-status?workspace=${encodeURIComponent(s.workspace)}`).catch(() => state.gitStatus);
+  renderHeader(); schedulePrPill(true);
+}
 function openCheckoutMenu(anchor) {
   const s = state.current; if (!s) return;
   const items = [
@@ -11366,9 +11536,15 @@ function openCheckoutMenu(anchor) {
     { sep: true },
     { env: true, label: 'Environments…', desc: 'Saved setups: local folder, worktree, SSH or WSL' },
   ];
-  popMenu(anchor, items, async (it) => {
+  const pick = async (it) => {
     if (it.env) { openEnvironments(s); return; }
-    try { await applyCheckout(s, it.key); } catch (e) { toast(e.message, true); }
+    try { await applyCheckout(s, it.key); await branchChanged(s); } catch (e) { toast(e.message, true); }
+  };
+  const br = s.noFolder ? null : branchOf(s.workspace);
+  if (!br) { popMenu(anchor, items, pick); return; }
+  openBranchMenu(anchor, br, {
+    ws: s.workspace, api, T, esc, ic, toast, confirmDialog, closePop, placePop, ago: agoText, items, onItem: pick, changed: () => branchChanged(s),
+    prOf: async () => (await api(`/api/git/prs/branch?workspace=${encodeURIComponent(s.workspace)}`))?.pr || null,
   });
 }
 // Local Checkout, Git Worktree or New Git Branch for a chat (the checkout menu, and the project panel's Workspace).
@@ -12284,7 +12460,7 @@ async function openAutomations(edit) {
 // ---- teamwork review (see runTurn)
 const lastAsk = (s) => userWords([...s.messages].reverse().find((m) => m.role === 'user'));
 // The turn's context for the shared checks (public/turnloop.js).
-const turnCtx = (s, model, tools, run = {}) => ({ mode: s.mode, helper: !!s.subagent, automation: !!s.automation, folder: !isNoProject(s), canTools: hasCap(model, 'tools'), tools: tools.map((t) => t.function.name), weak: weakFor(s, model), light: !!run.light, quiet: !!run.joke?.quiet, final: !!run.final, asked: lastAsk(s) });
+const turnCtx = (s, model, tools, run = {}) => ({ mode: s.mode, helper: !!s.subagent, automation: !!s.automation, folder: !isNoProject(s), canTools: hasCap(model, 'tools') || tools.length > 0, tools: tools.map((t) => t.function.name), weak: weakFor(s, model), light: !!run.light, quiet: !!run.joke?.quiet, final: !!run.final, asked: lastAsk(s) }); // (tools.length: a ReAct model without native tools still has its everyday set)
 const workCheckFor = (s, run) => (files, renames) => api('/api/work/check', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, files, renames }), signal: run.ac.signal });
 
 // ---- a project made where no folder was given (No project): its own folder in Comedy Harness's Projects folder,
@@ -12471,6 +12647,35 @@ function shipCard(s, folder, content) {
   scheduleUpdate(s, asst); touch(s);
 }
 
+// The question at the end of a job that changed a repository: a pull request, only a commit, or nothing for now
+// (public/prflow.js says when and what). The harness asks it itself, so it comes with every model, as the same card
+// ask_user draws. Returns null when it is not due, else { choice, info, note }: the picked option's index (-1: the
+// user typed something else, in note). A message sent meanwhile answers "Not now" and goes out as usual (send).
+async function askAboutPr(s, run, log) {
+  if (s.noFolder || !s.workspace) return null;
+  const lu = lastUserMsg(s); const asked = lu ? `${userWords(lu)}\n${intentText(userWords(lu))}` : '';
+  const c = { mode: s.mode, helper: !!s.subagent, automation: !!s.automation, canTools: true, asked };
+  const info = await refreshBranch(s.workspace, api, { force: true });
+  if (!prAskDue(c, log, info, asked) || run.ac.signal.aborted) return null;
+  const pr = info.pushed ? (await api(`/api/git/prs/branch?workspace=${encodeURIComponent(s.workspace)}`).catch(() => null))?.pr || null : null;
+  const about = { ...info, pr: pr && !pr.merged && pr.state !== 'closed' ? pr : null };
+  const q = prQuestion(about);
+  const labels = q.options.map((o) => T(o.label));
+  const tc = { id: uid(), name: 'ask_user', harness: 'pr', args: { question: about.pr ? T('Push these changes to pull request #{0}?', about.pr.number) : T(q.question), options: labels, descriptions: q.options.map((o) => T(o.description)), recommended: labels[0] } };
+  const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), prAsk: true };
+  s.messages.push(asst);
+  if (state.current?.id === s.id) appendMessageEl(s, asst);
+  const was = run.tool; run.tool = tc; run.active = asst.id;
+  const answer = await waitFor(s, tc, run, asst);
+  run.tool = was;
+  const said = answer == null ? '' : String(answer);
+  s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'ask_user', content: said || T(q.options[2].label), ok: true, ts: Date.now() });
+  scheduleUpdate(s, asst); touch(s);
+  const [first, ...more] = said.split('\nAlso: ');
+  const choice = said ? labels.indexOf(first) : 2;
+  return { choice, info: about, note: (choice < 0 ? said : more.join('\n')).trim() };
+}
+
 // The teamwork reviewer (the task and its verdict: public/turnloop.js), as a helper card in the chat.
 async function teamReview(s, run, task) {
   const tc = { id: uid(), name: 'delegate_task', args: { role: 'Reviewer', task, review: true } };
@@ -12598,13 +12803,22 @@ ${def?.body ? `\n\nYour own instructions as the "${def.name}" helper:\n${def.bod
       if (mail) note(mail);
       await prepareVideoSheets(sub, model);
     },
-    request: () => buildMessages(sub, model, stepSys()),
+    request: () => {
+      const react = !hasCap(model, 'tools'); // a helper on a ReAct model: the JSON protocol, its everyday set
+      const sys = react ? `${stepSys()}\n\n${reactSystem(pick(toolsFor(sub, model)))}` : stepSys();
+      const req = buildMessages(sub, model, sys);
+      return react ? reactMessages(req) : req;
+    },
     compact: ({ req, tools, force }) => autoCompact(sub, model, run, req, tools, { force: !!force, logEntry }), // rolling compaction inside the helper (public/context.js)
     newReply: () => ({ id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [], detached: true, model: asModel() }),
     replayId: () => '',
-    stream: (reply, messages, { tools }) => (model.provider === 'ollama'
-      ? streamOllama(sub, reply, model, messages, tools, run.ac.signal)
-      : streamCloud(sub, reply, model, messages, tools, run.ac.signal)),
+    stream: async (reply, messages, { tools }) => {
+      const t0 = Date.now();
+      if (!hasCap(model, 'tools')) await streamReact(sub, reply, model, messages, tools, run.ac.signal);
+      else if (model.provider === 'ollama') await streamOllama(sub, reply, model, messages, tools, run.ac.signal);
+      else await streamCloud(sub, reply, model, messages, tools, run.ac.signal);
+      reply.ms = (reply.ms || 0) + (Date.now() - t0);
+    },
     isLocal: () => model.provider === 'ollama' || !!PROVIDER_MAP[model.provider]?.local,
     notice: (kind, i) => stepNotice(model, kind, i),
     waitNet: (ms) => netWaitFor(run, ms),
@@ -12666,19 +12880,21 @@ ${def?.body ? `\n\nYour own instructions as the "${def.name}" helper:\n${def.bod
     parallelSafe: (c) => parallelSafe(sub, c),
     formTeam: () => {},
     readOnly: (name) => READ_TOOLS.has(name) && name !== 'find_tool',
-    runTool: (c) => {
+    runTool: async (c) => {
       c.preview = argPreview(c);
       logEntry.steps.push(`→ ${c.name} ${c.preview}`.trim());
       tc.subCalls.push(c); scheduleUpdate(s, asst);
       live();
-      return executeTool(sub, c, run, asst);
+      const t0 = Date.now(); const r = await executeTool(sub, c, run, asst); if (r && typeof r === 'object') r.ms = Date.now() - t0; return r;
     },
     toolResult: (c, r) => {
-      sub.messages.push({ id: uid(), role: 'tool', toolCallId: c.id, toolName: c.name, content: r.output, ok: r.ok });
+      sub.messages.push({ id: uid(), role: 'tool', toolCallId: c.id, toolName: c.name, content: r.output, ok: r.ok, ...(typeof r.ms === 'number' ? { ms: r.ms } : {}) });
       c.done = true; c.ok = r.ok; scheduleUpdate(s, asst);
       if (c.name === 'write_file' && r.ok && /^Created /.test(String(r.output || ''))) c.created = true; // a new file (see createdThisTurn)
     },
     afterGroup: () => {},
+    react: () => !hasCap(model, 'tools'),
+    say: T,
     stepLimit: () => {},
   };
   try {
@@ -12736,6 +12952,9 @@ function liveStatus(s, m) {
 
       case 'manage_task': return ['Terminal', `${a.action || 'task'} ${a.task_id || a.command || ''}`.slice(0, 55)];
       case 'run_command': return ['Running', String(a.command || '').split('\n')[0].slice(0, 70)];
+      case 'sleep_timer': { const l = sleepBar.label(); return l ? [T('Waiting for {0} timer', l), ''] : ['Waiting', 'for a timer']; }
+      case 'rename_branch': return ['Working', 'naming the branch'];
+      case 'undo_changes': return ['Working', 'undoing changes'];
       case 'todo_write': case 'submit_plan': return ['Planning', ''];
       case 'delegate_task': return ['Delegating', 'a helper agent is on it'];
       case 'roll_dice': return ['Rolling', String(a.dice || 'dice')];
@@ -13687,6 +13906,14 @@ function bindEvents() {
       if (src) openImageViewer({ src, name: lb.textContent.trim() });
       return;
     }
+    const traceDo = e.target.closest('[data-trace-do]')?.dataset.traceDo; // Copy and Save on a reasoning trace
+    if (traceDo) {
+      const tm = s.messages.find((x) => `m-${x.id}` === e.target.closest('.msg')?.id); if (!tm) return;
+      const { task, events } = turnTrace(s, tm);
+      if (traceDo === 'copy') { navigator.clipboard.writeText(renderTrace(events, {})); toast('Copied'); }
+      else download(new Blob([traceJsonl(task, events, { chat: s.id, model: tm.model || null, ...traceSummary(events) })], { type: 'application/x-ndjson' }), `trace-${new Date(tm.ts || Date.now()).toISOString().slice(0, 16).replace(/[T:]/g, '-')}.jsonl`);
+      return;
+    }
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act) return;
     const id = e.target.closest('.msg').id.slice(2);
@@ -13695,6 +13922,7 @@ function bindEvents() {
     if (act === 'quote' && m) { const t = messageQuoteText(m); if (t) addQuote({ text: cleanQuote(t, 4000), msg: m.id, role: m.role === 'user' ? 'user' : 'assistant', whole: true }); return; }
     if (act === 'regen-with' && m) { retryWithMenu(e.target.closest('[data-act]'), s, m); return; }
     if (act === 'fork' && m) { forkChat(s, m.id); return; }
+    if (act === 'trace' && m) { if (!traceOpen.delete(m.id)) traceOpen.add(m.id); updateMessageEl(s, m); return; }
     if (act === 'saveas') {
       openModal(`<h2>${esc(T('Save this reply as'))}</h2><div class="aux-actions" style="margin-top:10px"><button class="btn" data-k="docx">${esc(T('Word document'))}</button><button class="btn" data-k="pdf">PDF</button><button class="btn" data-k="md">Markdown</button></div><div class="modal-actions"><button class="btn" data-x="close">Cancel</button></div>`, (el) => {
         el.querySelector('[data-x=close]').onclick = closeModal;

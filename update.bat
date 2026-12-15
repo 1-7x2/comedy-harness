@@ -59,13 +59,13 @@ if errorlevel 1 (
 rem The packager overwrites dist\, which fails while the app is open.
 rem Chats are stored in AppData, so closing and rebuilding does not touch them.
 rem Windows' own find and timeout: Git's Unix tools of the same names can come first on PATH.
-tasklist /fi "imagename eq Comedy Harness.exe" 2>nul | "%SystemRoot%\System32\find.exe" /i "Comedy Harness.exe" >nul
-if not errorlevel 1 (
-  echo [0/%STEPS%] Closing the running Comedy Harness app...
-  taskkill /im "Comedy Harness.exe" >nul 2>nul
-  "%SystemRoot%\System32\timeout.exe" /t 3 /nobreak >nul
-  taskkill /f /im "Comedy Harness.exe" >nul 2>nul
-)
+call :close_app
+rem Closing the running app and waiting up to 20s lives in :close_app
+rem below so the legacy guard offsets at lines 42-43 and 82-83 stay
+rem byte-exact for older update.bat copies.-----------------------
+rem ------------------------------------------------------------
+rem -----------------------------------------------------------
+rem .
 
 set "N=0"
 if not defined PULL goto :install
@@ -122,7 +122,19 @@ echo ==============================================
 echo   Done. Everything is up to date.
 echo   App: dist\Comedy Harness-win32-x64\Comedy Harness.exe
 echo ==============================================
-if defined RELAUNCH start "" "dist\Comedy Harness-win32-x64\Comedy Harness.exe"
+if not defined RELAUNCH goto :done_pause
+set "SRC_DIR=%~dp0"
+if defined CH_UPDATE_SRC set "SRC_DIR=%CH_UPDATE_SRC%"
+set "APP_EXE=%SRC_DIR%dist\Comedy Harness-win32-x64\Comedy Harness.exe"
+if not exist "%APP_EXE%" if defined CH_APP_EXE set "APP_EXE=%CH_APP_EXE%"
+if exist "%APP_EXE%" (
+  call :wait_closed
+  echo   Reopening Comedy Harness...
+  call :launch_app "%APP_EXE%"
+) else (
+  echo   Comedy Harness executable was not found in dist\.
+)
+:done_pause
 if "%~1"=="" pause
 exit /b 0
 
@@ -170,6 +182,59 @@ exit /b 0
 :fail
 echo.
 echo *** Update failed. Read the messages above. ***
+set "REOPEN="
+if defined RELAUNCH set "REOPEN=1"
+if defined CH_UPDATE_CLOSED set "REOPEN=1"
+if not defined REOPEN goto :fail_pause
+set "SRC_DIR=%~dp0"
+if defined CH_UPDATE_SRC set "SRC_DIR=%CH_UPDATE_SRC%"
+set "APP_EXE=%SRC_DIR%dist\Comedy Harness-win32-x64\Comedy Harness.exe"
+if not exist "%APP_EXE%" if defined CH_APP_EXE set "APP_EXE=%CH_APP_EXE%"
+if exist "%APP_EXE%" (
+  call :wait_closed
+  echo Reopening the previous Comedy Harness app...
+  call :launch_app "%APP_EXE%"
+) else (
+  echo The previous Comedy Harness app could not be reopened because its executable is missing.
+)
+:fail_pause
 if "%~1"=="" pause
 if not "%~1"=="" if defined KEEP pause
 exit /b 1
+
+:close_app
+tasklist /fi "imagename eq Comedy Harness.exe" 2>nul | "%SystemRoot%\System32\find.exe" /i "Comedy Harness.exe" >nul
+if errorlevel 1 exit /b 0
+set "CH_UPDATE_CLOSED=1"
+echo [0/%STEPS%] Closing the running Comedy Harness app...
+taskkill /im "Comedy Harness.exe" >nul 2>nul
+for /l %%I in (1,1,20) do (
+  tasklist /fi "imagename eq Comedy Harness.exe" 2>nul | "%SystemRoot%\System32\find.exe" /i "Comedy Harness.exe" >nul
+  if errorlevel 1 exit /b 0
+  "%SystemRoot%\System32\timeout.exe" /t 1 /nobreak >nul 2>nul || "%SystemRoot%\System32\ping.exe" -n 2 127.0.0.1 >nul
+)
+taskkill /f /im "Comedy Harness.exe" >nul 2>nul
+call :wait_closed
+exit /b 0
+
+:wait_closed
+for /l %%I in (1,1,10) do (
+  tasklist /fi "imagename eq Comedy Harness.exe" 2>nul | "%SystemRoot%\System32\find.exe" /i "Comedy Harness.exe" >nul
+  if errorlevel 1 exit /b 0
+  "%SystemRoot%\System32\timeout.exe" /t 1 /nobreak >nul 2>nul || "%SystemRoot%\System32\ping.exe" -n 2 127.0.0.1 >nul
+)
+exit /b 0
+
+:launch_app
+setlocal
+set "TARGET=%~1"
+if not exist "%TARGET%" exit /b 1
+for %%D in ("%TARGET%") do set "APP_DIR=%%~dpD"
+set "CH_UPDATE_TAG="
+set "CH_UPDATE_COMMIT="
+set "CH_UPDATE_COPY="
+set "CH_UPDATE_SRC="
+set "CH_UPDATE_CLOSED="
+set "CH_APP_EXE="
+start "" /d "%APP_DIR%" "%TARGET%"
+exit /b %errorlevel%

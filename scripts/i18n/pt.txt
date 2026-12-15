@@ -3533,3 +3533,101 @@
 3608	Nenhum perfil salvo do Strata usa esta porta. Salve um no Strata primeiro.
 3609	Não foi possível saber qual programa atende esta porta. Adicione o servidor de novo com o comando de início.
 3610	Este servidor não tem comando de início.
+3611	Versão {0}
+3612	O que a IA pensou, fez e viu, passo a passo
+3613	Rastro
+3614	Rastro de raciocínio
+3615	Ideia
+3616	Ação
+3617	Resultado
+3618	Erro
+3619	1 passo
+3620	1 ação
+3621	{0} ações
+3622	Falharam: {0}
+3623	o tempo acabou
+3624	a tarefa tinha terminado
+3625	apareceu o que ela esperava
+3626	você escreveu algo
+3627	você a acordou
+3628	O temporizador não iniciou
+3629	Esperou {0}: {1}
+3630	Esperou
+3631	Nova branch {0}: {1} fica como estava. Clique na branch na caixa de mensagem para renomeá-la.
+3632	A IA acordou: está lendo sua mensagem agora.
+3633	Mostrar a tela de carregamento ao abrir o Comedy Harness: ela verifica se tudo foi carregado e funciona, e você pode pulá-la.
+3634	Aguardando o temporizador de {0}
+3635	Temporizador de {0}
+3636	Faltam {0}
+3637	acordando…
+3638	{0}% concluído
+3639	Acordar agora
+3640	dando nome à branch
+3641	desfazendo alterações
+3642	um temporizador
+3643	renomear a branch
+3644	desfazer suas alterações
+3645	Salvo neste PC
+3646	Não é possível gravar na pasta de dados
+3647	Só {0} MB livres no disco
+3648	Primeiro início: configurações padrão
+3649	O arquivo de configurações estava danificado: usando os padrões
+3650	1 chat
+3651	{0} chats
+3652	Ainda não há chats
+3653	1 chat não pode ser lido
+3654	{0} chats não podem ser lidos
+3655	{0} neste PC
+3656	1 provedor na nuvem
+3657	O servidor de modelos está iniciando
+3658	Ainda não há modelo: adicione um em Configurações
+3659	Git e 1 servidor MCP
+3660	Git e {0} servidores MCP
+3661	Git encontrado
+3662	Git não foi encontrado
+3663	Online
+3664	Offline: os modelos locais continuam funcionando
+3665	Demorando mais que o normal
+3666	Pronto
+3667	Pronto. Veja a nota acima.
+3668	Algo precisa da sua atenção
+3669	Continuar mesmo assim
+3670	Aplicativo
+3671	Configurações e dados
+3672	Modelos
+3673	Ferramentas
+3674	Internet
+3675	Verificando se tudo funciona…
+3676	Pular
+3677	Temporizador
+3678	Branch {0}, criada a partir de {1} para as alterações da IA. Clique para renomear.
+3679	Branch {0}. Clique para renomear ou trocar.
+3680	Trocar para
+3681	Procurando…
+3682	Esta é a branch principal: a IA cria uma nova antes de mudar algo aqui.
+3683	Criada a partir de {0}. A IA dá um nome adequado antes de um pull request, ou você faz isso aqui.
+3684	Criada a partir de {0}.
+3685	Esse nome não pode ser usado: já existe ou o Git não permite.
+3686	As outras branches daqui são como {0}. Mesmo assim, você pode usar este nome.
+3687	Renomear esta branch?
+3688	O pull request #{0} está aberto para “{1}”. O GitHub o fecha quando a branch muda de nome, então seria preciso abri-lo de novo.
+3689	Renomeada para {0}. O nome antigo continua no remoto até você enviar esta e apagá-lo lá.
+3690	Renomeada para {0}
+3691	Não há outras branches.
+3692	Baixado e verificado. O Comedy Harness fecha agora, instala e abre de novo.
+3693	Baixado e verificado: {0}. Coloque-o no lugar do seu arquivo AppImage.
+3694	Baixado e verificado: {0}. Instale você mesmo: o Comedy Harness não pode gravar na pasta em que está.
+3695	Atualizando em uma janela própria… Inicie o Comedy Harness de novo quando terminar.
+3696	Atualizando em segundo plano… Inicie o Comedy Harness de novo quando terminar.
+3697	Depois, o Comedy Harness fecha, instala e abre de novo. Seus chats ficam.
+3698	Abrir um pull request com estas alterações?
+3699	Enviar estas alterações para o pull request #{0}?
+3700	Abrir um pull request
+3701	Enviar estas alterações
+3702	Só fazer commit
+3703	Dá nome à branch se precisar, roda todos os testes, faz commit, envia e abre o pull request.
+3704	Roda todos os testes, faz commit e envia para o pull request existente.
+3705	Roda todos os testes e faz commit nesta branch; nada é enviado.
+3706	Deixa as alterações como estão; nada vai para commit nem é enviado.
+3707	Em um projeto Git, a IA trabalha em uma nova branch em vez da main. Ela dá um nome adequado antes de um pull request, e você pode renomeá-la na caixa de mensagem.
+3708	Não terminado: todas as alterações em {0} falharam, então está como antes.

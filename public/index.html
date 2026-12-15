@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="/style.css">
   <!-- A language other than English: the page stays hidden until it is translated (public/i18n.js), at most 2.5 s. -->
   <script>(function () { try { var l = localStorage.getItem('ch-lang'); if (l && l !== 'en') { var d = document.documentElement; d.classList.add('i18n-wait'); setTimeout(function () { d.classList.remove('i18n-wait'); }, 2500); } } catch (e) { /* storage off */ } })();</script>
+  <!-- The loading screen (public/boot.js) is only for the app opening: not a reload, not a window for one chat, not when it is off. -->
+  <script>(function () { var no = false; try { no = localStorage.getItem('ch-boot') === '0'; } catch (e) { /* storage off */ } try { no = no || performance.getEntriesByType('navigation')[0].type !== 'navigate' || /[?&](chat|new)=/.test(location.search); } catch (e) { /* not told */ } if (no) document.documentElement.classList.add('no-boot'); })();</script>
   <!-- One and two screen pixels in CSS px (125%: 0.8px, 1.6px), set before the first paint; app.js keeps them current. -->
   <script>(function () { var d = window.devicePixelRatio || 1, s = document.documentElement.style; s.setProperty('--dp', 1 / d + 'px'); s.setProperty('--dp2', 2 / d + 'px'); s.setProperty('--g2', Math.max(1, Math.floor(2 * d + 0.001)) / d + 'px'); })();</script>
 </head>
@@ -130,6 +132,24 @@
     <symbol id="i-square" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></symbol>
   </svg>
 
+  <!-- Loading screen: what is loaded and whether it works, with Skip (public/boot.js, GET /api/startup). -->
+  <div id="boot" role="status" aria-live="polite">
+    <div class="boot-box">
+      <img src="/icon.png" alt="" class="boot-icon">
+      <div class="boot-name">comedy <span class="tag">HARNESS</span></div>
+      <div class="boot-bar" aria-hidden="true"><span id="boot-fill"></span></div>
+      <ul class="boot-list">
+        <li data-boot="app" data-state="wait"><span class="boot-mark"></span><span class="boot-label">App</span><span class="boot-info"></span></li>
+        <li data-boot="data" data-state="wait"><span class="boot-mark"></span><span class="boot-label">Settings and data</span><span class="boot-info"></span></li>
+        <li data-boot="chats" data-state="wait"><span class="boot-mark"></span><span class="boot-label">Conversations</span><span class="boot-info"></span></li>
+        <li data-boot="models" data-state="wait"><span class="boot-mark"></span><span class="boot-label">Models</span><span class="boot-info"></span></li>
+        <li data-boot="tools" data-state="wait"><span class="boot-mark"></span><span class="boot-label">Tools</span><span class="boot-info"></span></li>
+        <li data-boot="internet" data-state="wait"><span class="boot-mark"></span><span class="boot-label">Internet</span><span class="boot-info"></span></li>
+      </ul>
+      <div class="boot-foot"><span id="boot-say">Checking that everything works…</span><button type="button" class="btn small" id="boot-skip">Skip</button></div>
+    </div>
+  </div>
+
   <div id="app">
     <aside id="sidebar">
       <div class="brand">
@@ -219,6 +239,8 @@
         <div id="slash-menu" class="menu slash hidden"></div>
         <!-- While something downloads, unpacks or installs, and after one that failed or didn't finish (public/downloads.js). -->
         <div class="dl-bar hidden" id="downloads-bar" role="status" aria-live="polite" aria-label="Downloads"></div>
+        <!-- While the AI sleeps on a timer: what it waits for, how long still, and Wake now (public/sleepbar.js). -->
+        <div class="sleep-bar hidden" id="sleep-bar" role="status" aria-label="Timer"></div>
         <!-- Only while there's no internet or no Wi-Fi (public/offline.js). -->
         <div class="offline-note hidden" id="offline-note" role="status"><span class="off-dot" aria-hidden="true"></span><span class="off-text">You’re offline. Some things won’t work until you’re back online.</span><button class="off-more" id="offline-more" type="button">What won’t work</button><button class="icon-btn off-x" id="offline-x" type="button" title="Hide until the next time" aria-label="Hide until the next time"><svg class="ic"><use href="#i-x"/></svg></button></div>
         <!-- Messages queued while the AI works (and ones that waited when the app closed): edit, remove or send each. -->
@@ -296,6 +318,7 @@
 
   <script src="/vendor/richmd.js"></script>
   <script src="/markdown.js"></script>
+  <script src="/boot.js" type="module"></script>
   <script src="/app.js" type="module"></script>
 </body>
 </html>

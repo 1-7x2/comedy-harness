@@ -3534,3 +3534,101 @@
 3608	Aucun profil Strata enregistré n’utilise ce port. Enregistrez-en un dans Strata d’abord.
 3609	Impossible de savoir quel programme sert ce port. Ajoutez de nouveau le serveur avec sa commande de démarrage.
 3610	Ce serveur n’a pas de commande de démarrage.
+3611	Version {0}
+3612	Ce que l’IA a pensé, fait et vu, étape par étape
+3613	Trace
+3614	Trace du raisonnement
+3615	Pensée
+3616	Action
+3617	Résultat
+3618	Erreur
+3619	1 étape
+3620	1 action
+3621	{0} actions
+3622	Échecs : {0}
+3623	le temps était écoulé
+3624	la tâche était terminée
+3625	ce qu’elle attendait est apparu
+3626	vous avez écrit quelque chose
+3627	vous l’avez réveillée
+3628	Le minuteur n’a pas démarré
+3629	Attente de {0} : {1}
+3630	Attente terminée
+3631	Nouvelle branche {0} : {1} reste telle quelle. Cliquez sur la branche dans la zone de message pour la renommer.
+3632	L’IA est réveillée : elle lit votre message.
+3633	Afficher l’écran de chargement à l’ouverture de Comedy Harness : il vérifie que tout est chargé et fonctionne, et vous pouvez le passer.
+3634	En attente du minuteur de {0}
+3635	Minuteur de {0}
+3636	Reste {0}
+3637	réveil…
+3638	{0} % terminé
+3639	Réveiller maintenant
+3640	nommage de la branche
+3641	annulation des modifications
+3642	d’un minuteur
+3643	renommer la branche
+3644	annuler ses modifications
+3645	Enregistré sur ce PC
+3646	Impossible d’écrire dans le dossier de données
+3647	Seulement {0} Mo libres sur le disque
+3648	Premier démarrage : paramètres par défaut
+3649	Le fichier de paramètres était endommagé : valeurs par défaut utilisées
+3650	1 discussion
+3651	{0} discussions
+3652	Aucune discussion pour l’instant
+3653	1 discussion est illisible
+3654	{0} discussions sont illisibles
+3655	{0} sur ce PC
+3656	1 fournisseur cloud
+3657	Le serveur de modèles démarre
+3658	Aucun modèle : ajoutez-en un dans les Paramètres
+3659	Git et 1 serveur MCP
+3660	Git et {0} serveurs MCP
+3661	Git trouvé
+3662	Git est introuvable
+3663	En ligne
+3664	Hors ligne : les modèles locaux fonctionnent
+3665	Plus long que d’habitude
+3666	Prêt
+3667	Prêt. Voir la note ci-dessus.
+3668	Quelque chose demande votre attention
+3669	Continuer quand même
+3670	Application
+3671	Paramètres et données
+3672	Modèles
+3673	Outils
+3674	Internet
+3675	Vérification que tout fonctionne…
+3676	Passer
+3677	Minuteur
+3678	Branche {0}, créée depuis {1} pour les modifications de l’IA. Cliquez pour la renommer.
+3679	Branche {0}. Cliquez pour la renommer ou en changer.
+3680	Passer à
+3681	Recherche…
+3682	C’est la branche principale : l’IA en crée une nouvelle avant de modifier quoi que ce soit ici.
+3683	Créée depuis {0}. L’IA lui donne un nom adapté avant une pull request, ou vous le faites ici.
+3684	Créée depuis {0}.
+3685	Ce nom est inutilisable : il est déjà pris ou Git ne l’accepte pas.
+3686	Les autres branches ici ressemblent à {0}. Vous pouvez quand même utiliser ce nom.
+3687	Renommer cette branche ?
+3688	La pull request #{0} est ouverte pour « {1} ». GitHub la ferme quand sa branche change de nom : il faudrait la rouvrir.
+3689	Renommée en {0}. L’ancien nom reste sur le dépôt distant jusqu’à ce que vous poussiez celle-ci et l’y supprimiez.
+3690	Renommée en {0}
+3691	Aucune autre branche.
+3692	Téléchargé et vérifié. Comedy Harness se ferme maintenant, l’installe et se rouvre.
+3693	Téléchargé et vérifié : {0}. Remplacez votre fichier AppImage par celui-ci.
+3694	Téléchargé et vérifié : {0}. Installez-le vous-même : Comedy Harness ne peut pas écrire dans son propre dossier.
+3695	Mise à jour dans sa propre fenêtre… Redémarrez Comedy Harness quand c’est terminé.
+3696	Mise à jour en arrière-plan… Redémarrez Comedy Harness quand c’est terminé.
+3697	Comedy Harness se ferme ensuite, l’installe et se rouvre. Vos discussions restent.
+3698	Ouvrir une pull request pour ces modifications ?
+3699	Pousser ces modifications vers la pull request #{0} ?
+3700	Ouvrir une pull request
+3701	Pousser ces modifications
+3702	Commit seulement
+3703	Renomme la branche si besoin, lance toute la suite de tests, fait le commit, pousse et ouvre la pull request.
+3704	Lance toute la suite de tests, fait le commit et pousse vers la pull request existante.
+3705	Lance toute la suite de tests et fait le commit sur cette branche ; rien n’est poussé.
+3706	Laisse les modifications telles quelles ; aucun commit, rien n’est poussé.
+3707	Dans un projet Git, l’IA travaille sur une nouvelle branche au lieu de main. Elle lui donne un nom adapté avant une pull request, et vous pouvez la renommer dans la zone de message.
+3708	Pas terminé : toutes les modifications de {0} ont échoué, il est donc resté comme avant.

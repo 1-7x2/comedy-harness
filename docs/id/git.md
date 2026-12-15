@@ -17,7 +17,7 @@
 
 Di mana sebuah obrolan bekerja (PC ini, Git worktree, SSH, atau WSL), dan alat Git dan GitHub: cabang, pull request, isu, Actions, dan PR Watch.
 
-**Di halaman ini:** [Lingkungan: Local, Git Worktree, SSH, dan WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git dan GitHub: cabang, pull request, isu, Actions, dan PR Watch](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)
+**Di halaman ini:** [Lingkungan: Local, Git Worktree, SSH, dan WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git dan GitHub: cabang, pull request, isu, Actions, dan PR Watch](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) · [Branch AI sendiri, tes, dan pull request](#the-ais-own-branch-tests-and-pull-requests)
 
 <a id="environments-local-git-worktree-ssh-and-wsl"></a>
 
@@ -67,6 +67,19 @@ Kotak Git di panel File dan jendela GitHub (`public/gitpane.js`, `lib/git.js`, `
 
   Repositorinya adalah `origin` milik folder itu (atau `repository: "owner/repo"`). Membaca tidak pernah bertanya (kecuali di Selalu tanya). Apa pun yang mengubah GitHub, kloning, atau pemantauan dengan `auto_fix` bertanya lebih dulu, kecuali di Turbo. Panduan `git-github` menjelaskannya.
 - **CLI terminal:** `comedy pr` (pull request terbuka; `comedy pr closed` atau `all`), `comedy pr status`, `comedy pr <number>`; di REPL `/pr`, `/branch` (daftar, atau `/branch <name>` untuk berpindah) dan `/autofix-pr [number]`.
+
+<a id="the-ais-own-branch-tests-and-pull-requests"></a>
+
+## Branch AI sendiri, tes, dan pull request
+
+Comedy Harness menegakkan aturan ini untuk setiap model lewat kode, di aplikasi dan CLI (`lib/gitflow.js`, `lib/testgate.js`):
+
+- **Tidak pernah di main.** Sebelum perubahan pertama AI di repositori yang sedang di branch utamanya, AI mendapat branch baru, dinamai dari permintaanmu dengan gaya branch-mu yang lain. Perubahan yang belum di-commit ikut terbawa. Jika branch lain sedang aktif, AI tetap di situ. Katakan “kerjakan langsung di main” untuk mengizinkannya pada satu pesan, atau matikan aturannya di **Pengaturan → Umum**.
+- **Ganti namanya kapan saja.** Branch terlihat di kotak pesan: klik untuk mengganti namanya atau berpindah ke branch lain. Sebelum push atau pull request, AI sendiri harus memberinya nama yang cocok (`rename_branch`).
+- **Semua tes dulu.** `git commit` dan pull request menunggu sampai seluruh rangkaian tes (`npm test`, `pytest`, `cargo test`…) lulus dengan isi yang persis ini. Satu berkas tes saja, atau tes yang dijalankan sebelum perubahan terakhir, tidak dihitung. Jika gagal karena sebab lain, AI bertanya kepadamu, dan “tetap commit” meloloskannya.
+- **Lalu AI bertanya.** Setelah pekerjaan yang mengubah repositori dengan remote: buka pull request, commit saja, atau nanti.
+
+Commit dan push milikmu sendiri tidak pernah ditahan.
 
 ---
 

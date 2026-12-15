@@ -93,6 +93,13 @@ export function heartbeatAfter(hb, { text = '', calls = 0 } = {}, now = Date.now
   if (String(text || '').trim()) { hb.since = now; hb.calls = 0; } else hb.calls += calls;
 }
 export function heartbeatAsked(hb, now = Date.now()) { if (hb) { hb.at = now; hb.calls = 0; hb.since = now; } }
+// Time asleep in sleep_timer is waiting, not silence: the heartbeat's clock moves past it, so a long sleep does not
+// trigger the "say what you are doing" nudge.
+export function heartbeatSlept(hb, ms, now = Date.now()) {
+  if (!hb || !(ms > 0)) return;
+  hb.since = Math.min(now, (hb.since || now) + ms);
+  if (hb.at) hb.at = Math.min(now, hb.at + ms);
+}
 
 // ------------------------------------------------------------------ ask_user with details
 export const ASK_USER_DESCRIPTION = 'Ask the user a question when you truly need their decision (never for something you can find out yourself). options: short answers to pick from. For a real choice between approaches (up to 4 options), add descriptions (what each one means or does, in the same order) and, when it helps to compare, previews (a short code snippet or a plain-text mock-up of each, same order). recommended: the option you recommend. multi_select: true when several options can be picked together. The user can always type an answer of their own. Several related decisions at once (2 to 4): put them in questions instead, each with its own header (a 1-2 word label), question and options; the user answers them in one card.';

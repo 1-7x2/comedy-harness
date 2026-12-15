@@ -3547,3 +3547,101 @@
 3608	No saved Strata profile serves this port. Save one in Strata first.
 3609	Couldn’t tell which program serves this port. Add the server again with its start command.
 3610	This server has no start command.
+3611	Version {0}
+3612	What the AI thought, did and saw, step by step
+3613	Trace
+3614	Reasoning trace
+3615	Thought
+3616	Action
+3617	Result
+3618	Error
+3619	1 step
+3620	1 action
+3621	{0} actions
+3622	{0} failed
+3623	the time was up
+3624	the task had ended
+3625	what it waited for appeared
+3626	you wrote something
+3627	you woke it
+3628	The timer did not start
+3629	Waited {0}: {1:t}
+3630	Waited
+3631	New branch {0}: {1} stays as it was. Click the branch in the message box to rename it.
+3632	Woke the AI up: it reads your message now.
+3633	Show the loading screen when Comedy Harness opens: it checks that everything is loaded and works, and you can skip it.
+3634	Waiting for {0} timer
+3635	{0} timer
+3636	{0} left
+3637	waking up…
+3638	{0}% done
+3639	Wake now
+3640	naming the branch
+3641	undoing changes
+3642	for a timer
+3643	rename the branch
+3644	undo its changes
+3645	Saved on this PC
+3646	The data folder can’t be written to
+3647	Only {0} MB free on the disk
+3648	First start: default settings
+3649	The settings file was damaged: defaults are used
+3650	1 chat
+3651	{0} chats
+3652	No chats yet
+3653	1 chat can’t be read
+3654	{0} chats can’t be read
+3655	{0} on this PC
+3656	1 cloud provider
+3657	The model server is starting
+3658	No model yet: add one in Settings
+3659	Git and 1 MCP server
+3660	Git and {0} MCP servers
+3661	Git found
+3662	Git was not found
+3663	Online
+3664	Offline: local models still work
+3665	Taking longer than usual
+3666	Ready
+3667	Ready. See the note above.
+3668	Something needs your attention
+3669	Continue anyway
+3670	App
+3671	Settings and data
+3672	Models
+3673	Tools
+3674	Internet
+3675	Checking that everything works…
+3676	Skip
+3677	Timer
+3678	Branch {0}, made from {1} for the AI’s changes. Click to rename it.
+3679	Branch {0}. Click to rename or switch it.
+3680	Switch to
+3681	Looking…
+3682	This is the main branch: the AI makes a new one before it changes anything here.
+3683	Made from {0}. The AI gives it a fitting name before a pull request, or you do it here.
+3684	Made from {0}.
+3685	That name can’t be used: it is taken, or Git doesn’t allow it.
+3686	The other branches here look like {0}. You can still use this name.
+3687	Rename this branch?
+3688	Pull request #{0} is open for “{1}”. GitHub closes it when its branch gets another name, so it would have to be opened again.
+3689	Renamed to {0}. The old name is still on the remote until you push this one and delete it there.
+3690	Renamed to {0}
+3691	No other branches.
+3692	Downloaded and checked. Comedy Harness closes now, installs it and opens again.
+3693	Downloaded and checked: {0}. Put it in place of your AppImage file.
+3694	Downloaded and checked: {0}. Install it yourself: Comedy Harness may not write to the folder it is in.
+3695	Updating in its own window… Start Comedy Harness again when it is done.
+3696	Updating in the background… Start Comedy Harness again when it is done.
+3697	Comedy Harness then closes, installs it and opens again. Your chats stay.
+3698	Open a pull request for these changes?
+3699	Push these changes to pull request #{0}?
+3700	Open a pull request
+3701	Push these changes
+3702	Only commit
+3703	Rename the branch if it needs a name, run the full test suite, commit, push and open the pull request.
+3704	Run the full test suite, commit and push to the existing pull request.
+3705	Run the full test suite and commit on this branch; nothing is pushed.
+3706	Leave the changes as they are; nothing is committed or pushed.
+3707	In a Git project, the AI works on a new branch instead of main. It gives the branch a fitting name before a pull request, and you can rename it in the message box.
+3708	Not finished: every change to {0} failed, so it is as it was before.

@@ -35,6 +35,7 @@ The terminal CLI, every slash command in the app and the terminal chat, and `!co
 - Your own helper agents and `isolation: "worktree"` work in the CLI's `delegate_task` too. `--title "<name>"` names a new chat.
 - Anthropic and the Responses API now work in the CLI (tool results from one reply used to go back as separate messages, which Anthropic refuses).
 - `comedy upgrade` updates Comedy Harness itself (only when `main` on GitHub is newer and all green; the source folder must be on `main` with nothing uncommitted). `comedy acp` runs it as an ACP agent for an IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` connects the IDEs on this PC. `/offline` lists what won't work without the internet; the banner says "offline" when there is none.
+- **Reasoning trace**: `/trace` shows what the AI thought, did and saw in the last turn; `/trace save [file]` and `comedy run "…" --trace run.jsonl` write it as JSON Lines.
 
 <a id="slash-commands"></a>
 

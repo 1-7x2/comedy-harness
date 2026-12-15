@@ -17,7 +17,7 @@
 
 Where a chat works (this PC, a Git worktree, SSH or WSL), and the Git and GitHub tools: branches, pull requests, issues, Actions and PR Watch.
 
-**On this page:** [Environments: Local, Git Worktree, SSH and WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git and GitHub: branches, pull requests, issues, Actions and PR Watch](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)
+**On this page:** [Environments: Local, Git Worktree, SSH and WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git and GitHub: branches, pull requests, issues, Actions and PR Watch](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) · [The AI's own branch, tests and pull requests](#the-ais-own-branch-tests-and-pull-requests)
 
 <a id="environments-local-git-worktree-ssh-and-wsl"></a>
 
@@ -67,6 +67,19 @@ The Files pane's Git box and the GitHub window (`public/gitpane.js`, `lib/git.js
 
   The repository is the folder's `origin` (or `repository: "owner/repo"`). Reading never asks (except in Ask every time). Anything that changes GitHub, a clone, or a watch with `auto_fix` asks first, except in Turbo. The `git-github` guide explains them.
 - **Terminal CLI:** `comedy pr` (open pull requests; `comedy pr closed` or `all`), `comedy pr status`, `comedy pr <number>`; in the REPL `/pr`, `/branch` (list, or `/branch <name>` to switch) and `/autofix-pr [number]`.
+
+<a id="the-ais-own-branch-tests-and-pull-requests"></a>
+
+## The AI's own branch, tests and pull requests
+
+Comedy Harness holds every model to these rules in code, in the app and the CLI (`lib/gitflow.js`, `lib/testgate.js`):
+
+- **Never on main.** Before the AI's first change in a repository that is on its main branch, it gets a new branch, named from your request in the style of your other branches. Uncommitted changes come along. If another branch is checked out, it stays there. Say "work directly on main" to allow it for one message, or turn the rule off in **Settings → General**.
+- **Rename it any time.** The branch shows in the message box: click it to rename it or to switch to another one. Before a push or a pull request, the AI has to give it a fitting name itself (`rename_branch`).
+- **The full test suite first.** `git commit` and pull requests wait until the whole suite (`npm test`, `pytest`, `cargo test`…) has passed on exactly this content. A single test file, or a run from before the last change, doesn't count. When it fails for another reason, the AI asks you, and "commit anyway" lets it through.
+- **Then it asks you.** After a job that changed a repository with a remote: open a pull request, only commit, or not now.
+
+Your own commits and pushes are never held back.
 
 ---
 

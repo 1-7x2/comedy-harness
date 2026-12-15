@@ -1,6 +1,6 @@
 ---
 name: git-github
-description: Work with git and GitHub safely (git through run_command; the built-in github_prs, github_issues, github_checks, github_watch_pr and github_repos tools, or the gh CLI, for pull requests, issues and CI; manage_environment for worktrees), asking before anything that changes a remote.
+description: Work with git and GitHub safely (git through run_command; the built-in github_prs, github_issues, github_checks, github_watch_pr and github_repos tools, or the gh CLI, for pull requests, issues and CI; rename_branch to name the branch the harness made; manage_environment for worktrees), asking before anything that changes a remote.
 autoinvoke: true
 ---
 
@@ -50,9 +50,28 @@ Do these freely: status, diff, log, show, blame, branch listing, reading PRs, is
 
 `git clone`, `git pull` and `git fetch` download code, so Download Guard asks the user first: that is expected.
 
+## Branches (the harness enforces this in code)
+
+- When you change files in a repository that is on its default branch (main/master…), Comedy Harness makes a new
+  branch for you before the first write, named from the user's words in the repo's own branch style. The tool result
+  says so (`meta.branch`). You do not need to make the branch yourself; uncommitted changes come along.
+- Before a push or a pull request, a branch the harness made must be renamed with `rename_branch` to a proper name
+  in the repo's style. Call `rename_branch` without `name` to see the current branch, the repo's style with
+  examples, and a suggestion. `git push`, `gh pr create`, `glab mr create` and `github_prs`/`forge_prs` create are
+  refused until it is named. Renaming a pushed branch needs the user's OK (the old name stays on the remote, and an
+  open PR for it closes on GitHub).
+- Opening a PR from the default branch, and pushing the default branch, are refused unless the user's own words
+  allowed it ("commit it to main", "no new branch").
+- At the end of a job that changed a repo with a remote, the user is asked whether to open a pull request; their
+  choice comes back as the next instruction. Follow it exactly.
+
 ## Commits
 
 - Commit only when the user asked for it. Stage only the files that belong to the change (`git add path/to/file`), not `git add -A` blindly.
+- Run the FULL test suite first and make it pass (`npm test`, `pytest`, `cargo test`… whatever the project uses).
+  Comedy Harness refuses `git commit` and PR creation until a full green run covers the current tree; a narrowed run
+  (one file, `-k`, `--grep`) does not count. A long suite: start it with `manage_task` and wait with `sleep_timer`.
+  If failures are not from your work, ask the user with `ask_user` whether to commit anyway.
 - Message: a summary line under 72 characters in the repository's style, a blank line, then what changed and why.
 - Never commit secrets (`.env`, keys, tokens). If one is in the diff, stop and tell the user.
 

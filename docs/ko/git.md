@@ -17,7 +17,7 @@
 
 채팅이 작업하는 곳(이 PC, Git 워크트리, SSH, WSL)과 Git·GitHub 도구(브랜치, 풀 리퀘스트, 이슈, Actions, PR 지켜보기)를 설명합니다.
 
-**이 페이지의 내용:** [환경: Local, Git Worktree, SSH, WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git과 GitHub: 브랜치, 풀 리퀘스트, 이슈, Actions, PR 지켜보기](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)
+**이 페이지의 내용:** [환경: Local, Git Worktree, SSH, WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git과 GitHub: 브랜치, 풀 리퀘스트, 이슈, Actions, PR 지켜보기](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) · [AI 전용 브랜치, 테스트, 풀 리퀘스트](#the-ais-own-branch-tests-and-pull-requests)
 
 <a id="environments-local-git-worktree-ssh-and-wsl"></a>
 
@@ -67,6 +67,19 @@ AI가 일하는 이름 붙은 장소로, 각각 자체 변수와 설정 스크�
 
   저장소는 폴더의 `origin`입니다(또는 `repository: "owner/repo"`). 읽기는 묻지 않습니다(매번 묻기일 때는 제외). GitHub를 바꾸는 일, 복제, `auto_fix`가 있는 지켜보기는 Turbo가 아니면 먼저 묻습니다. 자세한 사용법은 `git-github` 가이드가 설명합니다.
 - **터미널 CLI:** `comedy pr`(열린 풀 리퀘스트. `comedy pr closed` 또는 `all`), `comedy pr status`, `comedy pr <number>`. REPL에서는 `/pr`, `/branch`(목록, 또는 `/branch <name>`으로 전환), `/autofix-pr [number]`가 있습니다.
+
+<a id="the-ais-own-branch-tests-and-pull-requests"></a>
+
+## AI 전용 브랜치, 테스트, 풀 리퀘스트
+
+Comedy Harness는 앱과 CLI에서 모든 모델이 이 규칙을 지키도록 코드로 강제합니다(`lib/gitflow.js`, `lib/testgate.js`):
+
+- **main에서는 작업하지 않습니다.** 저장소가 메인 브랜치에 있으면 AI는 첫 변경 전에 새 브랜치를 받습니다. 이름은 요청에서 따오며 다른 브랜치의 스타일을 따릅니다. 커밋하지 않은 변경도 함께 옮겨집니다. 다른 브랜치에 있다면 그대로 머뭅니다. "main에서 바로 작업해"라고 하면 그 메시지에 한해 허용되며, **설정 → 일반**에서 규칙을 끌 수 있습니다.
+- **언제든 이름을 바꾸세요.** 브랜치는 메시지 상자에 표시됩니다. 클릭하면 이름을 바꾸거나 다른 브랜치로 전환할 수 있습니다. 푸시나 풀 리퀘스트 전에는 AI가 직접 알맞은 이름을 붙여야 합니다(`rename_branch`).
+- **전체 테스트가 먼저입니다.** `git commit`과 풀 리퀘스트는 전체 테스트(`npm test`, `pytest`, `cargo test`…)가 정확히 이 내용으로 통과할 때까지 기다립니다. 테스트 파일 하나만 실행했거나 마지막 변경 전에 실행한 것은 인정되지 않습니다. 다른 이유로 실패하면 AI가 물어보며, "그래도 커밋해"라고 하면 통과됩니다.
+- **그다음 물어봅니다.** 원격이 있는 저장소를 바꾼 작업이 끝나면 풀 리퀘스트를 열지, 커밋만 할지, 나중에 할지 묻습니다.
+
+직접 하는 커밋과 푸시는 절대 막지 않습니다.
 
 ---
 

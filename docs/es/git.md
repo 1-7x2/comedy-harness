@@ -17,7 +17,7 @@
 
 Dónde trabaja un chat (esta PC, un worktree de Git, SSH o WSL) y las herramientas de Git y GitHub: ramas, pull requests, incidencias, Acciones y PR Watch.
 
-**En esta página:** [Entornos: Local, Git Worktree, SSH y WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git y GitHub: ramas, pull requests, incidencias, Acciones y PR Watch](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)
+**En esta página:** [Entornos: Local, Git Worktree, SSH y WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git y GitHub: ramas, pull requests, incidencias, Acciones y PR Watch](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) · [La rama propia de la IA, las pruebas y los pull requests](#the-ais-own-branch-tests-and-pull-requests)
 
 <a id="environments-local-git-worktree-ssh-and-wsl"></a>
 
@@ -67,6 +67,19 @@ El recuadro Git del panel Archivos y la ventana de GitHub (`public/gitpane.js`, 
 
   El repositorio es el `origin` de la carpeta (o `repository: "owner/repo"`). Leer nunca pregunta (salvo en Preguntar siempre). Todo lo que cambia GitHub, un clon o un seguimiento con `auto_fix` pregunta antes, salvo en Turbo. La guía `git-github` los explica.
 - **CLI de terminal:** `comedy pr` (pull requests abiertos; `comedy pr closed` o `all`), `comedy pr status`, `comedy pr <number>`; en el REPL, `/pr`, `/branch` (enumera, o `/branch <name>` para cambiar) y `/autofix-pr [number]`.
+
+<a id="the-ais-own-branch-tests-and-pull-requests"></a>
+
+## La rama propia de la IA, las pruebas y los pull requests
+
+Comedy Harness hace cumplir estas reglas a todos los modelos por código, en la app y en la CLI (`lib/gitflow.js`, `lib/testgate.js`):
+
+- **Nunca en main.** Antes del primer cambio de la IA en un repositorio que está en su rama principal, recibe una rama nueva, con un nombre sacado de tu petición y al estilo de tus otras ramas. Los cambios sin commit van con ella. Si hay otra rama activa, se queda en ella. Di «trabaja directamente en main» para permitirlo en un mensaje, o desactiva la regla en **Configuración → General**.
+- **Cámbiale el nombre cuando quieras.** La rama aparece en el cuadro de mensaje: haz clic para cambiarle el nombre o pasar a otra. Antes de un push o un pull request, la IA tiene que ponerle ella misma un nombre adecuado (`rename_branch`).
+- **Primero todas las pruebas.** `git commit` y los pull requests esperan hasta que toda la suite (`npm test`, `pytest`, `cargo test`…) haya pasado con exactamente este contenido. Un solo archivo de pruebas, o una ejecución anterior al último cambio, no cuenta. Si falla por otro motivo, la IA te pregunta, y «haz commit de todos modos» lo deja pasar.
+- **Después te pregunta.** Tras un trabajo que cambió un repositorio con remoto: abrir un pull request, solo hacer commit o ahora no.
+
+Tus propios commits y pushes nunca se retienen.
 
 ---
 
