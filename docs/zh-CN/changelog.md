@@ -34,6 +34,7 @@
 - **从浏览器打开应用**（`extension/popup.js`、`lib/bridgehost.mjs`）。点击 Comedy Harness Bridge 扩展的按钮 → **打开应用**，会把 Comedy Harness 带到前台；它关着时会从上次运行的位置启动它，浏览器版则打开它的页面。设置 → 你的浏览器… 几下点击即可完成设置：**在 Chrome 中设置**（或 Edge、Brave、Vivaldi）会复制文件夹并打开该浏览器的扩展页面，扩展连接后对话框会变绿。应用更新后，扩展会自动重新加载。
 - **随应用启动的模型服务器，以及 Strata**（`lib/serverstart.js`）。在 **这台电脑上的模型服务器** 中勾选 **打开 Comedy Harness 时启动**，已保存的服务器就会像 Ollama 一样在应用打开时自动启动：Strata 通过 `strata runtime start --profile <profile>`，其他服务器用启动它们的命令。Strata 会被识别为 Strata，其已保存的配置可以添加。在 ComedyAgent 中，Strata 的模型以 `strata/<model>` 显示在 Ollama 模型旁边，模型还可以有一个用户名（如 `comedy-4b`），GitHub 会显示该用户名而不是完整名称。每个服务器以运行它的应用命名（Strata、Jan、KoboldCpp 等），其引擎（llama.cpp）显示在名称下方。当审查需要 Strata 模型而 Strata 未运行时，ComedyAgent 会启动它并等待模型加载（`scripts/comedy-agent/strata.mjs`）。
 - **这台电脑上每个模型服务器的写入速度**（`public/context.js` 中的 `speedMeter`）。回复下方的 tok/s 现在在这台电脑上的每个服务器上都是同一个数：模型每秒写出的 token 数，不计读取提示词的时间，和 Ollama 的回复显示的一样。Strata 和 llama.cpp 自己给出这个数（`predicted_per_second`，绝不用 `prompt_per_second`）；LM Studio、vLLM 和其他服务器从第一个词到最后一个词计时。以前只有 Ollama 的回复会显示速度。
+- **在每种模式下、随处看屏幕**（`lib/computer/look.js`）。AI 需要看东西时，随时可以用 `screen_capture` 截一张普通的截图，而不启动计算机操作：聊天模式和计划模式也可以，而且除了桌面应用，浏览器版、终端和 IDE 会话中也能用。每次截图前都会先询问（Turbo 下每个聊天问一次），IDE 也不会为它提供“始终允许”。没有桌面应用时，macOS 只需要屏幕录制权限，Linux 使用 X11 或 Wayland 的截图门户。
 - **顺手修复**：用 `/add-dir` 添加的文件夹有时会缺失于聊天的文件夹列表（`addedFolders` 辅助函数跳过了聊天自己的列表）。
 
 <a id="new-in-this-round"></a>

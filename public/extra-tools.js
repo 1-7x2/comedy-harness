@@ -567,6 +567,15 @@ export const EXTRA_TOOL_DEFS = [
       required: ['action'],
     },
   },
+  // A plain look at the screen (server.js screen_capture, lib/computer/look.js): every mode, the desktop app, the
+  // browser version, the terminal and IDE sessions, wherever this PC's screen can be seen.
+  {
+    name: 'screen_capture',
+    description: 'See the screen: one screenshot of the whole screen, for a model that can see images, whenever you need to look (what the user is looking at, an error on screen, how an app you started looks). '
+      + 'It only looks: no clicks, no computer-use session. The user is asked every time. In the desktop app, Comedy Harness steps aside first (a small window in a corner, left out of the picture), so the picture shows what is behind it; it comes back when your turn ends. '
+      + 'display: which screen (0 = the first). To click or type there, use the computer tool.',
+    parameters: { type: 'object', properties: { display: { type: 'number', description: 'Which screen (0 = the first)' } } },
+  },
   {
     name: 'open_application',
     description: 'Open an app by name (as the Start menu shows it: "Discord", "Google Chrome", "Calculator"), a file, a folder, or a web address (asks approval first). '
@@ -674,7 +683,7 @@ export const EXTRA_TOOL_DEFS = [
 export const EXTRA_PLAN_TOOLS = new Set([
   'github_prs', 'github_issues', 'github_checks', 'github_repos', 'forge_prs', 'forge_issues', 'forge_checks', 'forge_repos', 'manage_environment',
   'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot',
-  'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'mcp_resources', 'computer',
+  'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'mcp_resources', 'computer', 'screen_capture',
   'list_agents', 'cron_list', 'exit_plan_mode',
 ]);
 

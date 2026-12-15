@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Comedy Harness CLI: the same agent as the app, in a terminal (zero dependencies).
 import readline from 'node:readline';
-import { DONTASK_DENIED } from './public/approval.js';
+import { DONTASK_DENIED, asksEachTime } from './public/approval.js';
 import { classifyCall } from './public/classify.js';
 import { nextRun, cronProblem } from './public/schedule.js';
 import { checkJson, jsonIn } from './public/jsonschema.js';
@@ -469,7 +469,7 @@ const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'repo_map
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
 const CLI_CORE = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'run_e2e', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'todo_write', 'ask_user', 'delegate_task']);
-const CLI_HINTS = { wrap_up: 'the next-step box: a recap, and a question with one or two answers', mark_chapter: 'a divider when the work moves to a new phase', computer: "use the user's computer (Windows, macOS, Linux): screenshot, click, type, keys, windows, zoom, measure", create_image: 'picture, logo, .svg file or .ico app icon from SVG or HTML, or change a part of one', create_sound: 'sound effect, alarm, music or a spoken line (.wav), or a sound module for an app', create_video: 'animation or video (mp4, webm, gif) with a soundtrack', create_3d: '3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
+const CLI_HINTS = { wrap_up: 'the next-step box: a recap, and a question with one or two answers', mark_chapter: 'a divider when the work moves to a new phase', computer: "use the user's computer (Windows, macOS, Linux): screenshot, click, type, keys, windows, zoom, measure", screen_capture: 'see the screen: one screenshot (asks every time)', create_image: 'picture, logo, .svg file or .ico app icon from SVG or HTML, or change a part of one', create_sound: 'sound effect, alarm, music or a spoken line (.wav), or a sound module for an app', create_video: 'animation or video (mp4, webm, gif) with a soundtrack', create_3d: '3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
   look_at_image: 'see or measure an image file: built-in vision, zoom, points, diff', pick_color: 'exact colors in an image file (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared', view_chat_image: 'a picture from earlier in this chat again (Image 3, Shot 2)', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
   manage_task: 'background processes', notebook_edit: 'Jupyter notebook cells', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide', remember: 'save a memory', search_chats: 'earlier chats',
   github_prs: 'GitHub pull requests (list, view, create, merge, auto-merge, review, inline comments)', github_issues: 'GitHub issues (list, view, create, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch a PR with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
@@ -579,8 +579,8 @@ let cliHookCtx = { sessionId: 'cli', workspace: '' };
 const cliHookBg = (event, input = {}) => cliHooks(event, { session_id: cliHookCtx.sessionId, ...input }, cliHookCtx.workspace).catch(() => null);
 const cliModeTools = (mode, ws, { helper = false } = {}) => {
   const custom = modeFor(ws, mode); // a custom mode's tools allow-list (lib/modes.js); built-in modes: null
-  const usable = profileTools(CLI_TOOL_DEFS).filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)));
-  return mode === 'chat' ? usable.filter((t) => ['web_search', 'web_fetch', 'web_interact', 'find_images', 'search_chats', 'remember', 'roll_dice', 'flip_coin', 'calculate'].includes(t.name))
+  const usable = profileTools(CLI_TOOL_DEFS).filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && (t.name !== 'screen_capture' || srv.screenCaptureOk()) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)));
+  return mode === 'chat' ? usable.filter((t) => ['web_search', 'web_fetch', 'web_interact', 'find_images', 'search_chats', 'remember', 'roll_dice', 'flip_coin', 'calculate', 'screen_capture'].includes(t.name))
     : mode === 'plan' ? usable.filter((t) => CLI_READ_ONLY.has(t.name) || t.name === 'web_interact' || (t.name.startsWith('rea_') && !CLI_REA_RISKY.has(t.name)) || CLI_MCP.get(t.name)?.readOnly || CLI_EXT_TOOLS.get(t.name)?.readOnly)
       : usable;
 };
@@ -1295,6 +1295,7 @@ function cliNeedsConfirm(perm, toolName, args, workspace) {
     return 'DOWNLOAD DETECTED';
   }
   if (CLI_HARNESS.has(toolName)) return false;
+  if (toolName === 'screen_capture') return 'SEES YOUR SCREEN'; // (asked before every capture: public/approval.js)
   const rule = cliRule(toolName, args, workspace);
   if (rule?.decision === 'ask') return `RULE ${rule.rule}`;
   if (rule?.decision === 'allow') return false;
@@ -1945,7 +1946,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       const box = formatApprovalBox({ reason, tool: tc.name, args: tc.args || {}, note: lim?.ask || tc.mustAsk || '' });
       if (box.banner && !opts.permTool) console.log(box.banner);
       if (!helper && permHook?.decision !== 'block') cliHookBg('Notification', { kind: 'ok', message: `Waiting for your OK: ${tc.name}` });
-      const ok = permHook?.decision === 'block' ? false : await askFn(box.ask, signal, { tool: tc.name, input: tc.args || {}, reason });
+      const ok = permHook?.decision === 'block' ? false : await askFn(box.ask, signal, { tool: tc.name, input: tc.args || {}, reason, eachTime: asksEachTime(tc.name, perm) });
       if (!ok) {
         cliHooks('PermissionDenied', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace).catch(() => {});
         return { ok: false, denied: true, output: 'Denied by user. Do not ask for this again; tell the user what is missing or try another way that needs no download.' };
@@ -3433,7 +3434,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   const permAsk = opts.permTool ? async (q, signal, info = {}) => {
     if (opts.permTool === 'stdio') {
       const id = `perm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-      emit({ type: 'permission_request', id, tool_name: info.tool || '', input: info.input || {}, reason: info.reason || '' });
+      emit({ type: 'permission_request', id, tool_name: info.tool || '', input: info.input || {}, reason: info.reason || '', ...(info.eachTime ? { each_time: true } : {}) }); // each_time: the yes covers this call only
       return new Promise((resolve) => { pendingPerms.set(id, resolve); signal?.addEventListener('abort', () => { pendingPerms.delete(id); resolve(false); }, { once: true }); });
     }
     try {

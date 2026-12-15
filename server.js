@@ -90,6 +90,7 @@ import { normalizeEnvironment, discoverEnvironments, testEnvironment, environmen
 import { createPrWatcher } from './lib/prwatch.js';
 import { createPreviewManager, saveLaunchConfig, VIEWPORT_PRESETS } from './lib/previewmcp.js';
 import { runDoctor } from './lib/desktoptools.js';
+import { screenCaptureWhere, takeScreenCapture } from './lib/computer/look.js';
 import { builtinTools } from './lib/builtintools.js';
 import { commandEnv, wrapCommand, sandboxStatus, installSandbox, uninstallSandbox, cleanupSandboxGrants, revokeFolder, verifyFolderAclClean, buildSandboxHelper, SANDBOX_USER, SANDBOX_NET_USER, isProtected, PROTECTED_DEFAULT } from './lib/sandbox.js';
 import { matchRule, parseRules } from './public/permrules.js';
@@ -3744,19 +3745,19 @@ const tools = {
 
   // One cell of a Jupyter notebook: replace it, insert a new one after it (cell 0 = at the start), or delete it. The
   // rest of the notebook (outputs, metadata) is kept as it is; a changed code cell loses its old outputs.
-  // The screen: the user is asked before every capture (public/approval.js). On Windows the computer-use helper takes
-  // it after Comedy Harness steps aside on that screen (the small corner window, left out of the picture; it comes back
-  // as it was when the turn ends); elsewhere the desktop app hides its windows for the moment of the capture
-  // (electron/desktop.js).
+  // The screen, whenever the model wants a look (every mode; the desktop app, the browser version, the terminal and IDE
+  // sessions): the user is asked before every capture (public/approval.js). Where it is taken: lib/computer/look.js (on
+  // Windows the computer-use helper, after Comedy Harness steps aside on that screen and until the turn ends; the
+  // desktop app's own capture elsewhere; without the desktop app, screencapture on macOS, X11 or the Wayland portal on
+  // Linux).
   async screen_capture(args = {}, ws, ctx = {}) {
-    let r = null;
-    if (process.platform === 'win32') {
-      try { r = await (await computerUse()).c.screenshotOnly({ display: args.display, chatId: ctx.sessionId }); }
-      catch (e) { if (typeof global.electronScreenCapture !== 'function') throw e; }
-    } else if (typeof global.electronScreenCapture !== 'function') throw new Error('screen_capture works only in the desktop app.');
-    r ||= await global.electronScreenCapture({ display: args.display, hideApp: true });
+    const r = await takeScreenCapture({ display: args.display, chatId: ctx.sessionId, helper: async () => (await computerUse()).c });
     const card = saveShot(r.image, ctx.sessionId);
-    return { text: `Screenshot of the screen (${r.width}×${r.height}${r.displays > 1 ? `, screen ${(Number(args.display) || 0) + 1} of ${r.displays}` : ''}). Comedy Harness got out of the way first, so it is not in the picture. A model that can see images gets it with this result. It may show private things: describe only what the task needs.`, meta: { image: r.image, ...(card ? { media: [card] } : {}) } };
+    const which = r.whole ? ', the whole desktop: Wayland gives every screen as one picture' : r.displays > 1 ? `, screen ${(Number(args.display) || 0) + 1} of ${r.displays}` : '';
+    const away = r.how === 'electron' || (r.how === 'helper' && (typeof global.electronScreenCapture === 'function' || !!global.electronDock))
+      ? 'Comedy Harness got out of the way first, so it is not in the picture.'
+      : 'Comedy Harness runs in a browser or a terminal here, so its page or window may be in the picture.';
+    return { text: `Screenshot of the screen (${r.width}×${r.height}${which}). ${away} A model that can see images gets it with this result. It may show private things: describe only what the task needs.`, meta: { image: r.image, ...(card ? { media: [card] } : {}) } };
   },
   // End-to-end tests (lib/e2e.js): the project's .comedy/tests/*.test.md specs in a headless browser with the
   // network fenced to this PC. spec: one spec (its name or file); base: where relative addresses go.
@@ -5353,6 +5354,7 @@ async function handleApi(req, res, url) {
       outputDir: outputRoot(), scratchRoot: scratchRoot(DATA), // the Comedy Harness folder and the chats' scratchpads (lib/workfolders.js)
       projectsDir: projectsDir(), // where a build asked for with no folder goes
       electronBrowser: typeof global.electronBrowserInteract === 'function',
+      screenCapture: !!screenCaptureWhere().how, // screen_capture can see this PC's screen (lib/computer/look.js): the page offers it
     });
   }
 
@@ -7796,6 +7798,8 @@ setTimeout(() => { try { pcTools(); } catch { /* the prompt just says less */ } 
 // REA, the other MCP servers and the background tasks the AI started (dev servers, watchers) run as their own
 // processes: they go when Comedy Harness does (Ollama stays, see startOllama). Before, background tasks were left
 // running, still holding their ports.
+// Whether screen_capture can see the screen from this process: the CLI and IDE sessions offer it only then.
+export const screenCaptureOk = () => !!screenCaptureWhere().how;
 // The turn that used the computer ended (the CLI; the app's page calls /api/computer/release).
 export function releaseComputer(chatId) { if (computerP) computerP.then(({ c }) => c.release(chatId)).catch(() => {}); }
 export function stopBackgroundTasks() {

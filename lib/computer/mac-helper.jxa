@@ -30,6 +30,11 @@ function requestPerms() {
   try { $.CGRequestScreenCaptureAccess(); } catch (e) {}
   return perms();
 }
+// A plain screenshot (screen_capture without the desktop app, lib/computer/look.js) needs Screen Recording only.
+function requestScreen() {
+  try { $.CGRequestScreenCaptureAccess(); } catch (e) {}
+  return perms();
+}
 
 // ---- screens (global coordinates from the top left of the main screen, in points, as CoreGraphics uses them)
 function screens() {
@@ -198,6 +203,7 @@ function handle(m) {
     case 'ping': return {};
     case 'perms': return perms();
     case 'request_perms': return requestPerms();
+    case 'request_screen': return requestScreen();
     case 'screens': return screens();
     case 'cursor': return cursor();
     case 'mouse_event': return mouseEvent(m);
