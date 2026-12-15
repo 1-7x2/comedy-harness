@@ -10,8 +10,8 @@ import http from 'node:http';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { strataCli, strataProfiles, findStart, cleanStart, startLine, launch, listening, startSavedServers, commandOnPort } from '../../lib/serverstart.js';
-import { detectLocalEngines, configuredLocalTargets } from '../../lib/localengines.js';
+import { strataCli, strataProfiles, findStart, cleanStart, startLine, launch, listening, startSavedServers, startServer, startStatus, clearStartStatus, commandOnPort } from '../../lib/serverstart.js';
+import { detectLocalEngines, probeEngine, configuredLocalTargets } from '../../lib/localengines.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const WIN = process.platform === 'win32';
@@ -196,4 +196,183 @@ test('Comedy Harness starts a saved server when it opens, and the dialog can sav
   // Strata's profiles for the dialog
   const sp = await (await fetch(`${base}/api/local-engines/strata`, { headers: H })).json();
   assert.equal(sp.installed, true); assert.deepEqual(sp.profiles.map((p) => p.id), ['launch-test']);
+});
+
+test('startServer tracks slow-starting engines, deduplicates clicks, captures stderr errors, and supports compound commands', { timeout: 30000 }, async () => {
+  const slowPort = await freePort();
+  const failPort = await freePort();
+  const compPort = await freePort();
+  ports.push(slowPort, compPort);
+
+  const countFile = path.join(tmp, 'slow-count.txt');
+  const slowScript = path.join(tmp, 'slow-srv.mjs');
+  fs.writeFileSync(slowScript, `import http from 'node:http'; import fs from 'node:fs';
+fs.appendFileSync(${JSON.stringify(countFile)}, '1\\n');
+setTimeout(() => {
+  const s = http.createServer((req, res) => {
+    if (req.url === '/quit') { res.end('bye'); setTimeout(() => process.exit(0), 50); return; }
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ object: 'list', data: [{ id: 'slow-model', object: 'model' }] }));
+  });
+  s.listen(${slowPort}, '127.0.0.1');
+}, 1200);
+setTimeout(() => process.exit(0), 60000).unref?.();
+`);
+
+  let readyCount = 0;
+  const slowUrl = `http://127.0.0.1:${slowPort}`;
+  const slowCmd = `${q(node)} ${q(slowScript)}`;
+  const r1 = await startServer({ name: 'Slow', url: slowUrl, start: { command: slowCmd } }, {
+    pollMs: 120,
+    readyProbe: (u) => probeEngine({ id: 'slow', name: 'Slow', url: u, custom: true }, { timeoutMs: 800 }).then((x) => Boolean(x.ok)),
+    onReady: () => { readyCount += 1; },
+  });
+  assert.equal(r1.ok, true);
+  assert.equal(r1.starting, true);
+  assert.equal(r1.already, false);
+  assert.equal(startStatus(slowUrl)?.starting, true, 'status reports starting while weights load');
+
+  // Repeated click (even with localhost instead of 127.0.0.1) must not double-spawn.
+  const r2 = await startServer({ name: 'Slow', url: `http://localhost:${slowPort}`, start: { command: slowCmd } }, { pollMs: 120 });
+  assert.equal(r2.ok, true);
+  assert.equal(r2.starting, true);
+  assert.equal(r2.already, true);
+
+  assert.ok(await waitFor(() => readyCount === 1 && startStatus(slowUrl) === null, 15000), 'ready callback fires and starting state clears');
+  assert.equal(fs.readFileSync(countFile, 'utf8').trim().split(/\r?\n/).length, 1, 'spawned exactly once');
+
+  // Failing launch command: non-zero exit captures the real stderr message.
+  const failScript = path.join(tmp, 'fail-srv.mjs');
+  fs.writeFileSync(failScript, `console.error('CUDA error: out of memory while loading model'); process.exit(6);\n`);
+  const failUrl = `http://127.0.0.1:${failPort}`;
+  let capturedErr = '';
+  await startServer({ name: 'Fail', url: failUrl, start: { command: `${q(node)} ${q(failScript)}` } }, {
+    pollMs: 100,
+    onError: (msg) => { capturedErr = msg; },
+  });
+  assert.ok(await waitFor(() => Boolean(capturedErr) && startStatus(failUrl)?.starting === false, 10000), 'exit error is captured');
+  assert.match(capturedErr, /out of memory/i);
+  assert.match(startStatus(failUrl)?.error || '', /out of memory/i);
+  clearStartStatus(failUrl);
+
+  // Compound shell command works on Windows (cmd.exe /d /s /c) and POSIX (/bin/sh -c).
+  launch({ command: `echo boot && ${srvLine(compPort)}` });
+  assert.ok(await waitFor(() => listening(`http://127.0.0.1:${compPort}`), 15000), 'compound start command brings server up');
+});
+
+test('probeEngine and detectLocalEngines mark HTTP 503 as loading and report ready once 200', { timeout: 15000 }, async () => {
+  const port = await freePort();
+  let loading = true;
+  const srv = http.createServer((req, res) => {
+    if (req.url === '/api/v0/models') { res.writeHead(404); res.end('not lmstudio'); return; }
+    if (loading) {
+      res.writeHead(503, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: { message: 'Loading model', code: 503 } }));
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ object: 'list', data: [{ id: 'llama-loading-test', object: 'model' }] }));
+  });
+  await new Promise((r) => srv.listen(port, '127.0.0.1', r));
+  closers.push(() => srv.close());
+
+  const url = `http://127.0.0.1:${port}`;
+  const p1 = await probeEngine({ id: 'local-load', name: 'LoadTest', url, custom: true }, { timeoutMs: 1500 });
+  assert.equal(p1.ok, false);
+  assert.equal(p1.loading, true);
+
+  const d1 = await detectLocalEngines({ localEngines: [{ name: 'LoadTest', url }], builtIns: [], timeoutMs: 1500 });
+  assert.equal(d1.engines.length, 0);
+  assert.equal(d1.loading?.['local-loadtest'], true);
+
+  loading = false;
+  const d2 = await detectLocalEngines({ localEngines: [{ name: 'LoadTest', url }], builtIns: [], timeoutMs: 1500 });
+  assert.equal(d2.engines.length, 1);
+  assert.equal(d2.models[0].name, 'llama-loading-test');
+  assert.equal(d2.loading, undefined);
+});
+
+test('HTTP /api/local-engines/start exposes live starting state, deduplicates localhost, and surfaces start errors', { timeout: 60000 }, async () => {
+  const [pSlow, pFail, pLoad] = [await freePort(), await freePort(), await freePort()];
+  ports.push(pSlow);
+
+  const slowScript = path.join(tmp, 'http-slow.mjs');
+  fs.writeFileSync(slowScript, `import http from 'node:http';
+setTimeout(() => {
+  const s = http.createServer((req, res) => {
+    if (req.url === '/quit') { res.end('bye'); setTimeout(() => process.exit(0), 50); return; }
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ object: 'list', data: [{ id: 'delayed-model', object: 'model' }] }));
+  });
+  s.listen(${pSlow}, '127.0.0.1');
+}, 1800);
+setTimeout(() => process.exit(0), 60000).unref?.();
+`);
+  const failScript = path.join(tmp, 'http-fail.mjs');
+  fs.writeFileSync(failScript, `console.error('Error: failed to open model weights'); process.exit(2);\n`);
+
+  let is503 = true;
+  const loadSrv = http.createServer((req, res) => {
+    if (is503) { res.writeHead(503); res.end('{"error":"Loading model"}'); return; }
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ object: 'list', data: [{ id: 'ready-after-503', object: 'model' }] }));
+  });
+  await new Promise((r) => loadSrv.listen(pLoad, '127.0.0.1', r));
+  closers.push(() => loadSrv.close());
+
+  const data = path.join(tmp, 'data-start-flow'); fs.mkdirSync(data, { recursive: true });
+  const home = path.join(tmp, 'home-start-flow'); fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({
+    projectsSeeded: true, localEngineScan: false, ollamaUrl: `http://127.0.0.1:${await freePort()}`,
+    localEngines: [
+      { name: 'SlowSrv', url: `http://127.0.0.1:${pSlow}`, start: { command: `${q(node)} ${q(slowScript)}` }, autoStart: false },
+      { name: 'FailSrv', url: `http://127.0.0.1:${pFail}`, start: { command: `${q(node)} ${q(failScript)}` }, autoStart: false },
+      { name: 'LoadingSrv', url: `http://127.0.0.1:${pLoad}`, start: { command: 'echo noop' }, autoStart: false },
+    ],
+  }));
+
+  const port = await freePort();
+  const env = { ...process.env, COMEDY_DATA: data, COMEDY_PORT: String(port), COMEDY_LSP_AUTO: '0', COMEDY_CODETOOLS_AUTO: '0', COMEDY_PLAIN_KEYS: '1', COMEDY_NO_REVEAL: '1',
+    COMEDY_OBSIDIAN_DATA_BASE: path.join(tmp, 'obs2'), COMEDY_IDE_AUTO: '0', COMEDY_ENGINE_AUTO: '0', COMEDY_NO_OLLAMA_START: '1', USERPROFILE: home, HOME: home };
+  const child = spawn(node, [path.join(ROOT, 'server.js')], { cwd: ROOT, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env });
+  let errText = ''; child.stderr.on('data', (d) => { errText += d; });
+  closers.push(() => child.kill());
+  const base = `http://127.0.0.1:${port}`;
+  const H = { 'x-comedy': '1', 'content-type': 'application/json' };
+  assert.ok(await waitFor(async () => { try { return (await fetch(`${base}/api/info`, { headers: H })).ok; } catch { return false; } }), `server did not start: ${errText.slice(-600)}`);
+
+  // 1. Slow server: pressing Start returns starting:true, GET reports starting:true, second click via localhost deduplicates.
+  const s1 = await (await fetch(`${base}/api/local-engines/start`, { method: 'POST', headers: H, body: JSON.stringify({ url: `http://localhost:${pSlow}` }) })).json();
+  assert.equal(s1.ok, true);
+  assert.equal(s1.starting, true);
+  assert.equal(s1.already, false);
+
+  const s2 = await (await fetch(`${base}/api/local-engines/start`, { method: 'POST', headers: H, body: JSON.stringify({ url: `http://127.0.0.1:${pSlow}` }) })).json();
+  assert.equal(s2.ok, true);
+  assert.equal(s2.starting, true);
+  assert.equal(s2.already, true);
+
+  const mid = await (await fetch(`${base}/api/local-engines?force=1&fast=1`, { headers: H })).json();
+  assert.equal(mid.configured.find((t) => t.name === 'SlowSrv')?.starting, true);
+  assert.equal(mid.configured.find((t) => t.name === 'LoadingSrv')?.starting, true, 'HTTP 503 server shows as starting');
+
+  assert.ok(await waitFor(async () => {
+    const j = await (await fetch(`${base}/api/local-engines?force=1&fast=1`, { headers: H })).json();
+    return j.engines.some((e) => e.name === 'SlowSrv' && e.models.some((m) => m.id === 'delayed-model'));
+  }, 15000), 'slow server appears in engines once booted');
+
+  // 2. Failing server: pressing Start surfaces the stderr error in GET /api/local-engines.
+  await fetch(`${base}/api/local-engines/start`, { method: 'POST', headers: H, body: JSON.stringify({ url: `http://127.0.0.1:${pFail}` }) });
+  let failRow = null;
+  assert.ok(await waitFor(async () => {
+    const j = await (await fetch(`${base}/api/local-engines?force=1&fast=1`, { headers: H })).json();
+    failRow = j.configured.find((t) => t.name === 'FailSrv');
+    return Boolean(failRow?.startError);
+  }, 10000), 'failing server surfaces startError');
+  assert.match(failRow.startError, /failed to open model weights/i);
+
+  // 3. Loading server flips from 503 -> 200 and appears in engines.
+  is503 = false;
+  const done = await (await fetch(`${base}/api/local-engines?force=1&fast=1`, { headers: H })).json();
+  assert.ok(done.engines.some((e) => e.name === 'LoadingSrv' && e.models.some((m) => m.id === 'ready-after-503')));
 });

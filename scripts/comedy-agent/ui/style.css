@@ -149,6 +149,7 @@ code { font: 12.5px var(--mono); background: var(--code-bg); padding: 1px 6px; b
   gap: 4px;
 }
 .status-row { display: flex; align-items: center; gap: 8px; }
+.strata-side-row .grow { flex: 1; min-width: 0; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
 .dot.ok { background: var(--ok); }
 .dot.bad { background: var(--bad); }
@@ -226,10 +227,11 @@ code { font: 12.5px var(--mono); background: var(--code-bg); padding: 1px 6px; b
 .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
 .btn.ghost:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .btn.sm { height: 28px; padding: 0 10px; font-size: 12px; }
+.btn.xs { height: 22px; padding: 0 8px; font-size: 11px; border-radius: 6px; }
 .btn-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .btn-row.end { justify-content: flex-end; }
 
-input[type="text"], select {
+input[type="text"], input[type="number"], select {
   height: 36px;
   background: var(--code-bg);
   border: 1px solid var(--line-2);
@@ -239,7 +241,7 @@ input[type="text"], select {
   outline: none;
   width: 100%;
 }
-input[type="text"]:focus, select:focus { border-color: var(--accent); }
+input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: var(--accent); }
 select option { background: #1f1f1f; color: var(--text); }
 
 /* Toolbar, role tabs, segmented controls */
@@ -375,11 +377,58 @@ select option { background: #1f1f1f; color: var(--text); }
 .badge.loaded { background: var(--ok-soft); color: var(--ok); border-color: rgba(60, 207, 130, .3); }
 .badge.cap { background: var(--side); color: var(--muted); }
 .badge.server { background: var(--side); color: var(--text); border-color: var(--line-2); }
-.badge.user { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.badge.stopped { background: var(--side); color: var(--muted); border-color: var(--line); }
+.badge.user { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); cursor: pointer; }
+.badge.user:hover { background: var(--accent); color: var(--accent-ink); }
 .card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.username-form { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
-.username-form input[type="text"] { height: 28px; max-width: 260px; font: 12.5px var(--mono); }
+.username-form { display: flex; align-items: center; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
+.username-form input[type="text"] { height: 28px; max-width: 240px; font: 12.5px var(--mono); }
 .strata-start-note { margin: 2px 0 0; font-size: 12px; }
+.small-note { font-size: 12px; margin-top: 2px; }
+.wrap-row { flex-wrap: wrap; }
+.uname-input-field { min-width: 190px; flex: 0 1 240px; }
+.usernames-list { display: flex; flex-direction: column; gap: 6px; }
+.username-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.username-row-main { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; flex: 1; }
+.username-model { font: 600 12.5px var(--mono); color: var(--text); word-break: break-all; }
+.toggle-grid { display: flex; flex-direction: column; gap: 8px; }
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 12px;
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.toggle-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.toggle-info strong { font-size: 13px; }
+.toggle-info .muted { font-size: 12px; }
+.roles-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.role-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.role-chip-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.role-chip-label { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.role-chip-val { font: 600 12px var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .empty-card {
   background: var(--panel-2);

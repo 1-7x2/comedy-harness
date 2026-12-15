@@ -14,17 +14,26 @@ import { pickCheckModel, CHECK_LABELS } from '/providercheck.js';
 const ic = (n) => `<svg class="ic sm" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const ctxK = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1024)}k`);
 const hostOf = (u) => { try { return new URL(u).host; } catch { return u; } };
+const sameHost = (a, b) => {
+  try {
+    const x = new URL(a); const y = new URL(b);
+    const h = (u) => (['localhost', '[::1]', '::1'].includes(u.hostname.toLowerCase()) ? '127.0.0.1' : u.hostname.toLowerCase());
+    const p = (u) => u.port || (u.protocol === 'https:' ? '443' : '80');
+    return h(x) === h(y) && p(x) === p(y);
+  } catch { return hostOf(a) === hostOf(b); }
+};
 const KIND = { lmstudio: 'LM Studio', llamacpp: 'llama.cpp', vllm: 'vLLM', strata: 'Strata', 'openai-compat': 'OpenAI-compatible' };
 
 // ---------------------------------------------------------------- model servers on this PC
+let localEnginePollTimer = 0;
 export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
+  clearTimeout(localEnginePollTimer);
   const { api, esc, T, toast, openModal, closeModal } = ctx;
   const st = ctx.getSettings();
   let r;
   try { r = await api(`/api/local-engines${fresh ? '?force=1' : ''}`); } catch (e) { r = { engines: [], models: [], errors: { scan: e.message }, configured: [], scan: st.localEngineScan !== false }; }
-  const running = new Map((r.engines || []).map((e) => [e.id, e]));
   const custom = (st.localEngines || []);
-  const confOf = (u) => (r.configured || []).find((t) => t.custom && hostOf(t.url) === hostOf(u));
+  const confOf = (u) => (r.configured || []).find((t) => t.custom && sameHost(t.url, u));
   // "Start it when Comedy Harness opens", and the command it starts with once that is known.
   const autoLine = (id, conf) => `<label class="check le-auto"><input type="checkbox" data-le-auto="${esc(id)}" ${conf?.line && conf.autoStart ? 'checked' : ''}> <span>${esc(T('Start it when Comedy Harness opens'))}</span></label>${conf?.line ? `<div class="help mono notranslate le-line">${esc(conf.line)}</div>` : ''}`;
   const modelLine = (eng, m) => {
@@ -44,13 +53,22 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
       ${n ? `<div class="sub-list le-models">${eng.models.map((m) => modelLine(eng, m)).join('')}</div>` : ''}${autoLine(eng.id, confOf(eng.url))}</div>${remove}</div>`;
   };
   const rows = [];
-  for (const eng of r.engines || []) rows.push(engineRow(eng, custom.findIndex((c) => hostOf(c.url) === hostOf(eng.url))));
+  for (const eng of r.engines || []) rows.push(engineRow(eng, custom.findIndex((c) => sameHost(c.url, eng.url))));
   custom.forEach((c, i) => {
-    if ((r.engines || []).some((e) => hostOf(e.url) === hostOf(c.url))) return;
-    const err = Object.entries(r.errors || {}).find(([id]) => (r.configured || []).some((t) => t.id === id && hostOf(t.url) === hostOf(c.url)))?.[1];
+    if ((r.engines || []).some((e) => sameHost(e.url, c.url))) return;
+    const err = Object.entries(r.errors || {}).find(([id]) => (r.configured || []).some((t) => t.id === id && sameHost(t.url, c.url)))?.[1];
     const conf = confOf(c.url);
-    const start = conf?.line ? `<button class="btn small" data-le-start="${esc(conf.id)}">${esc(T('Start'))}</button>` : '';
-    rows.push(`<div class="model-row"><div class="grow"><div class="mr-name notranslate">${esc(c.name)}</div><div class="mr-info">${esc(hostOf(c.url))} · <span style="color:var(--bad)">${esc(T('not running'))}${err ? ` (${esc(err)})` : ''}</span></div>${conf ? autoLine(conf.id, conf) : ''}</div>${start}<button class="btn small danger" data-le-remove="${i}">${esc(T('Remove'))}</button></div>`);
+    const isStarting = Boolean(conf?.starting);
+    const reason = conf?.startError || err || '';
+    const stateHtml = isStarting
+      ? `<span class="muted" data-le-starting="${esc(conf.id)}">${esc(T('Starting…'))}${conf.startingSecs ? ` (${conf.startingSecs}s)` : ''}</span>`
+      : `<span style="color:var(--bad)">${esc(T('not running'))}${reason ? ` (${esc(reason)})` : ''}</span>`;
+    const start = conf?.line
+      ? (isStarting
+        ? `<button class="btn small" disabled>${esc(T('Starting…'))}</button>`
+        : `<button class="btn small" data-le-start="${esc(conf.id)}" data-le-url="${esc(c.url)}">${esc(T('Start'))}</button>`)
+      : '';
+    rows.push(`<div class="model-row"><div class="grow"><div class="mr-name notranslate">${esc(c.name)}</div><div class="mr-info">${esc(hostOf(c.url))} · ${stateHtml}</div>${conf ? autoLine(conf.id, conf) : ''}</div>${start}<button class="btn small danger" data-le-remove="${i}">${esc(T('Remove'))}</button></div>`);
   });
   openModal(`<h2>${esc(T('Model servers on this PC'))}</h2>
     <p class="sub">${esc(T('Besides Ollama: LM Studio, llama.cpp and vLLM are found on their usual ports. Their models show up in the model picker and never leave this PC.'))} ${esc(T('Saved servers start by themselves when Comedy Harness opens, like Ollama.'))}</p>
@@ -63,13 +81,22 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
       <div class="help">${esc(T('Any server on this PC that speaks the OpenAI API. Addresses outside this PC are not used.'))}</div></div>
     <div class="modal-actions"><button class="btn" data-x="again">${ic('refresh')} ${esc(T('Look again'))}</button><div class="spacer"></div><button class="btn" data-x="close">${esc(T('Close'))}</button><button class="btn primary" data-x="add">${esc(T('Add'))}</button></div>`, (el) => {
     const done = async () => { await ctx.reloadModels(); };
-    el.querySelector('[data-x=close]').onclick = () => { closeModal(); ctx.back?.(); };
+    const startingIds = (r.configured || []).filter((t) => t.starting).map((t) => t.id);
+    el.querySelector('[data-x=close]').onclick = () => {
+      clearTimeout(localEnginePollTimer);
+      closeModal();
+      ctx.back?.();
+      if (startingIds.length) ctx.reloadModels().catch(() => {});
+    };
     el.querySelector('[data-x=again]').onclick = () => openLocalEnginesModal(ctx);
     el.querySelector('#le-scan').onchange = async (e) => { await ctx.putSettings({ localEngineScan: e.target.checked }); await done(); openLocalEnginesModal(ctx); };
     // Starts a saved server that isn't running (the Start button, and right after one is added with a start).
     const startNow = async (body, name) => {
-      try { const s = await api('/api/local-engines/start', { method: 'POST', body: JSON.stringify(body) }); if (!s.already) toast(T('Starting {0}…', name)); }
-      catch (e) { toast(T(e.message), true); }
+      try {
+        const s = await api('/api/local-engines/start', { method: 'POST', body: JSON.stringify(body) });
+        if (s.starting || !s.already) toast(T('Starting {0}…', name));
+        return s;
+      } catch (e) { toast(T(e.message), true); return null; }
     };
     el.querySelector('[data-x=add]').onclick = async () => {
       const name = el.querySelector('#le-name').value.trim(); const url = el.querySelector('#le-url').value.trim();
@@ -77,7 +104,7 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
       if (!/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i.test(url)) { toast(T('Use an address on this PC, like http://127.0.0.1:5000.'), true); return; }
       await ctx.putSettings({ localEngines: [...custom, { name: name || hostOf(url), url, ...(command ? { start: { command }, autoStart: true } : {}) }] });
       if (command) await startNow({ url }, name || hostOf(url));
-      await done(); openLocalEnginesModal(ctx);
+      await done(); openLocalEnginesModal(ctx, { fresh: !command });
     };
     el.querySelectorAll('[data-le-auto]').forEach((b) => b.onchange = async () => {
       b.disabled = true;
@@ -86,15 +113,16 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
       await done(); openLocalEnginesModal(ctx, { fresh: false });
     });
     el.querySelectorAll('[data-le-start]').forEach((b) => b.onclick = async () => {
-      b.disabled = true;
-      await startNow({ engine: b.dataset.leStart }, (r.configured || []).find((t) => t.id === b.dataset.leStart)?.name || '');
-      await done(); openLocalEnginesModal(ctx);
+      b.disabled = true; b.textContent = T('Starting…');
+      const s = await startNow({ engine: b.dataset.leStart, url: b.dataset.leUrl }, (r.configured || []).find((t) => t.id === b.dataset.leStart)?.name || '');
+      if (s?.already && !s.starting) await done();
+      openLocalEnginesModal(ctx, { fresh: false });
     });
     // Strata's saved profiles (its command line answers in a second or more, so they come in after the dialog opens).
     api('/api/local-engines/strata').then((sp) => {
       const box = el.querySelector('#le-strata'); if (!box?.isConnected) return;
       // (one that is saved, or running now: its row above has "Start it when Comedy Harness opens")
-      const todo = (sp.profiles || []).filter((p) => ![...custom, ...(r.engines || [])].some((c) => hostOf(c.url) === hostOf(p.url)));
+      const todo = (sp.profiles || []).filter((p) => ![...custom, ...(r.engines || [])].some((c) => sameHost(c.url, p.url)));
       if (!todo.length) return;
       box.hidden = false;
       el.querySelector('#le-strata-rows').innerHTML = todo.map((p, i) => `<div class="model-row"><div class="grow"><div class="mr-name notranslate">${esc(p.id)}</div><div class="mr-info notranslate">${esc([p.model, hostOf(p.url)].filter(Boolean).join(' · '))}</div></div><button class="btn small" data-le-strata="${i}">${esc(T('Add'))}</button></div>`).join('');
@@ -103,9 +131,32 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
         b.disabled = true;
         await ctx.putSettings({ localEngines: [...custom, { name: `Strata · ${p.model || p.id}`, url: p.url, kind: 'strata', start: { strata: p.id }, autoStart: true }] });
         await startNow({ url: p.url }, p.model || p.id);
-        await done(); openLocalEnginesModal(ctx);
+        openLocalEnginesModal(ctx, { fresh: false });
       });
     }).catch(() => {}); // (an extra: no Strata section when its command line doesn't answer)
+    // While any local server is still starting (Strata, llama.cpp, vLLM, LM Studio…), poll until it comes up or reports an error.
+    if (startingIds.length) {
+      const isOpen = () => Boolean(el.querySelector('#le-scan')?.isConnected);
+      const poll = async () => {
+        if (!isOpen()) return;
+        const now = await api('/api/local-engines?force=1&fast=1').catch(() => null);
+        if (!isOpen()) return;
+        if (!now) { localEnginePollTimer = setTimeout(poll, 2500); return; }
+        const stillStarting = (now.configured || []).filter((t) => t.starting);
+        const finished = startingIds.some((id) => !stillStarting.some((t) => t.id === id));
+        if (finished || (now.engines || []).length !== (r.engines || []).length) {
+          await done();
+          if (isOpen()) openLocalEnginesModal(ctx, { fresh: true });
+          return;
+        }
+        for (const t of stillStarting) {
+          const span = el.querySelector(`[data-le-starting="${CSS.escape(t.id)}"]`);
+          if (span) span.textContent = `${T('Starting…')}${t.startingSecs ? ` (${t.startingSecs}s)` : ''}`;
+        }
+        localEnginePollTimer = setTimeout(poll, 2000);
+      };
+      localEnginePollTimer = setTimeout(poll, 2000);
+    }
     el.querySelectorAll('[data-le-remove]').forEach((b) => b.onclick = async () => {
       const i = Number(b.dataset.leRemove);
       await ctx.putSettings({ localEngines: custom.filter((_, k) => k !== i) });

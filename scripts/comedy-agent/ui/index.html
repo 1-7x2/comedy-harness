@@ -45,9 +45,10 @@
           <span class="status-title" id="ollama-status">Checking Ollama...</span>
         </div>
         <div class="status-sub" id="ollama-url-label">127.0.0.1:11434</div>
-        <div class="status-row">
+        <div class="status-row strata-side-row">
           <span class="dot" id="strata-dot"></span>
-          <span class="status-sub" id="strata-status">Strata</span>
+          <span class="status-sub grow" id="strata-status">Strata</span>
+          <button class="btn xs hidden" id="btn-sidebar-wake-strata" title="Start Strata in the background">Wake</button>
         </div>
         <div class="status-active">
           <span class="muted">Active reviewer</span>
@@ -62,9 +63,10 @@
         <header class="view-head">
           <div>
             <h1>Reviewer Models</h1>
-            <p class="muted">Models installed on your local Ollama server, and Strata's while it runs, appear here. Click any model to switch immediately. A username is what GitHub shows instead of the model's full name.</p>
+            <p class="muted">Ollama models and Strata models (including saved profiles) appear here. Click any model to switch immediately, or click <strong>@ Username</strong> on any card to set what GitHub displays instead of its raw name.</p>
           </div>
           <div class="head-actions">
+            <button class="btn hidden" id="btn-models-wake-strata">Wake Strata</button>
             <button class="btn" id="btn-refresh-models">
               <svg class="ic" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
               <span>Refresh</span>
@@ -81,7 +83,7 @@
           </div>
           <div class="search-box">
             <svg class="ic sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.35-4.35"></path></svg>
-            <input type="text" id="model-search" placeholder="Filter models or usernames..." autocomplete="off">
+            <input type="text" id="model-search" placeholder="Filter models or @usernames..." autocomplete="off">
           </div>
         </div>
 
@@ -94,7 +96,7 @@
           <div class="quick-group">
             <span class="quick-label">Review mode</span>
             <div class="seg-group" id="quick-mode-group">
-              <button class="seg" data-mode="hybrid">Hybrid (Auto + Ollama)</button>
+              <button class="seg" data-mode="hybrid">Hybrid (Auto + Local)</button>
               <button class="seg" data-mode="deep">Deep (4 Reviewers)</button>
               <button class="seg" data-mode="automated">Automated Only</button>
             </div>
@@ -144,7 +146,7 @@
               <h2>Progress</h2>
               <span class="muted" id="review-job-state">Idle</span>
             </div>
-            <pre class="log-pre" id="review-log">Press "Dry-Run Preview" to run deterministic checks and your picked Ollama model without modifying GitHub.</pre>
+            <pre class="log-pre" id="review-log">Press "Dry-Run Preview" to run deterministic checks and your picked local model without modifying GitHub.</pre>
           </div>
           <div class="card preview-card">
             <div class="card-head">
@@ -161,31 +163,135 @@
         <header class="view-head">
           <div>
             <h1>Settings</h1>
-            <p class="muted">Saved to <code id="settings-config-path">~/.comedy-agent/config.json</code>. Self-hosted runner jobs on this PC read it automatically.</p>
+            <p class="muted">Every ComedyAgent setting lives here and saves to <code id="settings-config-path">~/.comedy-agent/config.json</code>. Self-hosted runner jobs read it automatically.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn primary" id="btn-save-settings-top">Save Settings</button>
           </div>
         </header>
 
         <div class="settings-scroll">
+          <!-- MODEL USERNAMES -->
           <div class="card form-card">
-            <h2>Ollama Server</h2>
-            <div class="form-row">
+            <div class="card-head">
+              <h2>Model Usernames (GitHub Display Names)</h2>
+              <span class="badge" id="usernames-count-badge">0 saved</span>
+            </div>
+            <p class="muted">Assign a short username (e.g. <code>comedy-4b</code> or <code>comedy-35b</code>) to any Ollama or Strata model. GitHub reviews, comments, and commits show the username instead of the raw model name. Works even while Strata is stopped.</p>
+            <div class="form-row wrap-row">
               <div class="field grow">
-                <label for="cfg-ollama-url">Server URL &amp; port</label>
-                <input type="text" id="cfg-ollama-url" placeholder="http://127.0.0.1:11434">
+                <label for="uname-add-model">Model (pick from list or type any model name)</label>
+                <input type="text" id="uname-add-model" list="known-models-datalist" placeholder="e.g. qwen3.5:4b or strata/qwen4-35b-a3b-gsq-rco-iq3_xxs" autocomplete="off" spellcheck="false">
+                <datalist id="known-models-datalist"></datalist>
               </div>
-              <button class="btn" id="btn-test-ollama">Test</button>
+              <div class="field uname-input-field">
+                <label for="uname-add-value">Username on GitHub</label>
+                <input type="text" id="uname-add-value" placeholder="e.g. comedy-4b" maxlength="39" autocomplete="off" spellcheck="false">
+              </div>
+              <button class="btn primary" id="btn-add-username">Set Username</button>
+            </div>
+            <div id="usernames-list" class="usernames-list"></div>
+          </div>
+
+          <!-- LOCAL MODEL SERVERS & STRATA BACKGROUND SERVICE -->
+          <div class="card form-card">
+            <div class="card-head">
+              <h2>Local Servers &amp; Strata Background Process</h2>
+              <button class="btn sm" id="btn-refresh-strata-status">Refresh Strata</button>
             </div>
             <div class="form-row">
               <div class="field grow">
-                <label for="cfg-strata-url">Strata server (its models show as strata/&lt;model&gt;; leave empty to not look for it)</label>
+                <label for="cfg-ollama-url">Ollama server URL &amp; port</label>
+                <input type="text" id="cfg-ollama-url" placeholder="http://127.0.0.1:11434">
+              </div>
+              <button class="btn" id="btn-test-ollama">Test Ollama</button>
+            </div>
+            <div class="form-row">
+              <div class="field grow">
+                <label for="cfg-strata-url">Strata server URL &amp; port (leave empty to disable Strata)</label>
                 <input type="text" id="cfg-strata-url" placeholder="http://127.0.0.1:8080">
               </div>
+              <button class="btn" id="btn-test-strata">Test Strata</button>
+            </div>
+
+            <div class="form-grid">
               <div class="field">
-                <label for="cfg-strata-start">Start Strata when a review needs it</label>
+                <label for="cfg-strata-profile">Strata profile to run in background</label>
+                <select id="cfg-strata-profile">
+                  <option value="">Auto-detect profile matching port</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfg-strata-wait">Strata startup wait timeout (seconds)</label>
+                <input type="number" id="cfg-strata-wait" min="10" max="3600" step="10" placeholder="600">
+              </div>
+            </div>
+
+            <div class="toggle-grid">
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <strong>Auto-start Strata in background after reboot (like Ollama)</strong>
+                  <span class="muted">Registers a hidden background sign-in task (Windows Scheduled Task, macOS LaunchAgent, Linux systemd user unit) so Strata wakes automatically after every reboot.</span>
+                </div>
+                <button class="toggle-btn" id="cfg-strata-boot" aria-pressed="true">On</button>
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <strong>Wake Strata automatically when a review or fix needs it</strong>
+                  <span class="muted">If Strata stopped or crashed, the ComedyAgent runner service wakes it on demand and waits for the model to load.</span>
+                </div>
                 <button class="toggle-btn" id="cfg-strata-start" aria-pressed="true">On</button>
               </div>
             </div>
+
+            <div class="runner-row" id="settings-strata-bg-row">
+              <div class="status-row">
+                <span class="dot" id="settings-strata-bg-dot"></span>
+                <div>
+                  <strong id="settings-strata-bg-title">Strata background service</strong>
+                  <div class="muted small-note" id="settings-strata-bg-detail">Checking Strata status...</div>
+                </div>
+              </div>
+              <div class="btn-row">
+                <button class="btn sm primary" id="btn-strata-bg-install">Setup / Sync Auto-Start</button>
+                <button class="btn sm" id="btn-strata-wake">Wake Now</button>
+                <button class="btn sm danger hidden" id="btn-strata-stop">Stop Strata</button>
+                <button class="btn sm ghost hidden" id="btn-strata-bg-remove">Remove Task</button>
+              </div>
+            </div>
             <p class="muted strata-start-note" id="strata-start-note"></p>
+          </div>
+
+          <!-- REVIEW, AUTO-FIX & INFERENCE PARAMETERS -->
+          <div class="card form-card">
+            <h2>Review, Auto-Fix &amp; Model Parameters</h2>
+            <div class="form-grid">
+              <div class="field">
+                <label for="cfg-review-mode">Review mode</label>
+                <select id="cfg-review-mode">
+                  <option value="hybrid">Hybrid (Automated + Local Model)</option>
+                  <option value="deep">Deep (4 Subject Reviewers + Tools)</option>
+                  <option value="automated">Automated Only (Zero-Token Static Checks)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfg-review-tools">Reviewer repo tools</label>
+                <select id="cfg-review-tools">
+                  <option value="auto">Auto (On in Deep mode, Off in Hybrid)</option>
+                  <option value="on">Always On (when model supports tools)</option>
+                  <option value="off">Off (fastest, diff + extracted context only)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <strong>Auto-fix confirmed issues</strong>
+                <span class="muted">Automatically fix confirmed findings and failed checks on PR branches (small models require a second-look confirmation first).</span>
+              </div>
+              <button class="toggle-btn" id="cfg-autofix" aria-pressed="true">On</button>
+            </div>
+
             <div class="form-grid">
               <div class="field">
                 <label for="cfg-thinking">Thinking mode</label>
@@ -203,13 +309,32 @@
                   <option value="16384">16,384 tokens</option>
                   <option value="32768">32,768 tokens</option>
                   <option value="65536">65,536 tokens</option>
+                  <option value="131072">131,072 tokens</option>
+                  <option value="262144">262,144 tokens</option>
                 </select>
               </div>
             </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="cfg-temperature">Temperature (0.0 – 2.0)</label>
+                <input type="number" id="cfg-temperature" min="0" max="2" step="0.05" placeholder="0.1">
+              </div>
+              <div class="field">
+                <label for="cfg-timeout">Model request timeout (seconds)</label>
+                <input type="number" id="cfg-timeout" min="5" max="3600" step="5" placeholder="300">
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Role model overrides</label>
+              <div id="settings-roles-summary" class="roles-summary"></div>
+            </div>
           </div>
 
+          <!-- BOT IDENTITY & GITHUB SYNC -->
           <div class="card form-card">
-            <h2>Bot Identity</h2>
+            <h2>Bot Identity &amp; GitHub Variables</h2>
             <div class="form-grid">
               <div class="field">
                 <label for="cfg-bot-name">Git commit author / bot name</label>
@@ -225,8 +350,27 @@
               <input type="text" id="cfg-bot-email" placeholder="41898282+github-actions[bot]@users.noreply.github.com">
             </div>
             <div class="btn-row">
-              <button class="btn primary" id="btn-save-settings">Save Settings</button>
-              <button class="btn" id="btn-sync-gh-vars">Sync Model to GitHub Repo Variable</button>
+              <button class="btn" id="btn-sync-gh-vars">Sync Model &amp; Mode to GitHub Variables</button>
+              <button class="btn ghost" id="btn-clear-gh-vars">Clear GitHub Variable Overrides</button>
+            </div>
+          </div>
+
+          <!-- CONTROL APP & RUNNER SERVICE -->
+          <div class="card form-card">
+            <h2>Control App &amp; Self-Hosted Runner</h2>
+            <div class="form-grid">
+              <div class="field">
+                <label for="cfg-port">Control App port (applies next launch)</label>
+                <input type="number" id="cfg-port" min="1024" max="65535" step="1" placeholder="17420">
+              </div>
+              <div class="field">
+                <label for="cfg-runner-dir">Self-hosted runner folder (optional; blank = auto-detect)</label>
+                <input type="text" id="cfg-runner-dir" placeholder="C:\actions-runner or ~/actions-runner">
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn primary" id="btn-save-settings">Save All Settings</button>
+              <button class="btn danger" id="btn-reset-settings">Reset to Defaults</button>
             </div>
           </div>
         </div>
@@ -237,7 +381,7 @@
         <header class="view-head">
           <div>
             <h1>GitHub Runner &amp; Bot Identity</h1>
-            <p class="muted">Connect this PC as a self-hosted runner so GitHub pull requests and <code id="setup-mention">@ComedyAgent</code> comments run locally on Ollama.</p>
+            <p class="muted">Connect this PC as a self-hosted runner so GitHub pull requests and <code id="setup-mention">@ComedyAgent</code> comments run locally on Ollama or Strata.</p>
           </div>
           <div class="head-actions">
             <button class="btn" id="btn-refresh-setup">Refresh</button>
@@ -262,7 +406,7 @@
 
           <div class="card form-card">
             <div class="card-head">
-              <h2>Self-Hosted Runners (<span id="setup-repo">...</span>)</h2>
+              <h2>Self-Hosted Runners &amp; Background Services (<span id="setup-repo">...</span>)</h2>
             </div>
             <div id="runner-list" class="runner-list"></div>
             <div class="runner-row" id="service-status-row">
@@ -273,6 +417,17 @@
               <div class="btn-row">
                 <span class="muted" id="service-status-detail">Checking...</span>
                 <button class="btn sm" id="btn-install-service">Install / Start Service</button>
+              </div>
+            </div>
+            <div class="runner-row" id="setup-strata-row">
+              <div class="status-row">
+                <span class="dot" id="setup-strata-dot"></span>
+                <strong id="setup-strata-title">Strata background auto-start</strong>
+              </div>
+              <div class="btn-row">
+                <span class="muted" id="setup-strata-detail">Checking...</span>
+                <button class="btn sm" id="btn-setup-strata-install">Setup Auto-Start</button>
+                <button class="btn sm" id="btn-setup-strata-wake">Wake Now</button>
               </div>
             </div>
           </div>

@@ -6,16 +6,25 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DEFAULT_PORT, VALID_REVIEW_MODES, defaultConfigPath, loadConfig, saveConfig } from './config.mjs';
-import { checkHealth, listModels, matchInstalledModel, pickModel } from './ollama.mjs';
-import { prepareStrataStart, STRATA_TASK } from './strata.mjs';
+import { DEFAULT_PORT, VALID_REVIEW_MODES, VALID_REVIEW_TOOLS, VALID_THINKING_MODES, defaultConfigPath, loadConfig, saveConfig, resetConfig } from './config.mjs';
+import { checkHealth, listModels, listStrataModels, matchInstalledModel, pickModel } from './ollama.mjs';
+import {
+  prepareStrataStart,
+  STRATA_TASK,
+  listStrataProfiles,
+  getStrataBackgroundStatus,
+  installStrataBackgroundService,
+  removeStrataBackgroundService,
+  wakeStrata,
+  stopStrata,
+} from './strata.mjs';
 import { detectRepo, githubAppGuide, listRunners, runnerGuide } from './setup-runner.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '..', '..');
 const CLI = 'node scripts/comedy-agent/cli.mjs';
 const ROLES = ['default', 'reviewer', 'verifier', 'fixer'];
-const BOOLEAN_FLAGS = new Set(['help', 'json', 'local', 'post', 'no-open', 'token', 'status', 'auto', 'dry-run']);
+const BOOLEAN_FLAGS = new Set(['help', 'json', 'local', 'post', 'no-open', 'token', 'status', 'auto', 'dry-run', 'start-now', 'no-boot']);
 const ROLE_ENV = {
   default: ['COMEDY_AGENT_MODEL', 'LLM_MODEL'],
   reviewer: ['COMEDY_AGENT_REVIEWER_MODEL'],
@@ -143,15 +152,47 @@ const COMMANDS = [
   },
   {
     name: 'install-service',
-    summary: 'Install or start the self-hosted runner background service (Windows/macOS/Linux).',
+    summary: 'Install or start the self-hosted runner background service and Strata auto-start (Windows/macOS/Linux).',
     usage: 'install-service [--auto] [--status] [--dry-run] [--runner-dir <path>]',
     options: [
       ['--auto', 'Silent/non-fatal mode used by update.bat when no runner is present.'],
-      ['--status', 'Show local runner service status as JSON.'],
+      ['--status', 'Show local runner service and Strata background status as JSON.'],
       ['--dry-run', 'Show what would be installed without modifying services.'],
       ['--runner-dir <path>', 'Custom actions-runner directory (defaults to C:\\actions-runner or ~/actions-runner).'],
     ],
     examples: [`${CLI} install-service`, `${CLI} install-service --status`],
+  },
+  {
+    name: 'strata',
+    summary: 'Manage Strata background auto-start (like Ollama), wake/stop Strata, or inspect profiles.',
+    usage: 'strata <status|wake|stop|install-service|remove-service> [--profile <id>] [--start-now] [--no-boot] [--dry-run] [--json]',
+    options: [
+      ['--profile <id>', 'Saved Strata profile ID to start/register (default: auto-detect by port).'],
+      ['--start-now', 'Also wake Strata in the background right after installing auto-start.'],
+      ['--no-boot', 'Register on-demand wake only without starting at boot/sign-in.'],
+      ['--dry-run', 'Preview what would be installed without changing OS startup tasks.'],
+      ['--json', 'Print JSON output.'],
+    ],
+    examples: [
+      `${CLI} strata status`,
+      `${CLI} strata install-service --start-now`,
+      `${CLI} strata wake`,
+      `${CLI} strata stop`,
+    ],
+  },
+  {
+    name: 'config',
+    summary: 'Show, update, or reset any ComedyAgent setting.',
+    usage: 'config [--json] | config set <key> <value> | config reset',
+    options: [
+      ['--json', 'Print saved config as JSON.'],
+    ],
+    examples: [
+      `${CLI} config`,
+      `${CLI} config set temperature 0.1`,
+      `${CLI} config set strataStartOnBoot true`,
+      `${CLI} config reset`,
+    ],
   },
 ];
 
@@ -349,14 +390,17 @@ function renderMarkdown(result) {
   return '';
 }
 
-function printModelTable(models, rolesByModel) {
-  const header = ['MODEL', 'ROLES', 'PARAMS', 'QUANT', 'DISK GB', 'MEMORY', 'CAPABILITIES'];
+function printModelTable(models, rolesByModel, usernames = {}) {
+  const hasNames = Object.keys(usernames || {}).length > 0;
+  const header = ['MODEL', ...(hasNames ? ['USERNAME'] : []), 'ROLES', 'PARAMS', 'QUANT', 'DISK GB', 'MEMORY', 'CAPABILITIES'];
   const rows = models.map((model) => {
     const roles = rolesByModel.get(model.name) || [];
+    const uname = usernames?.[model.name] ? `@${usernames[model.name]}` : '-';
     return {
       used: roles.length > 0,
       cells: [
         model.name,
+        ...(hasNames ? [uname] : []),
         roles.length ? roles.join(', ') : '-',
         model.parameterSize || '-',
         model.quantization || '-',
@@ -393,6 +437,7 @@ async function commandApp(flags) {
   await startApp({
     port,
     openBrowser: !on(flags, 'no-open'),
+    autoWakeStrata: true,
     configPath,
     repoDir: REPO_ROOT,
   });
@@ -433,7 +478,7 @@ async function commandModels(flags) {
   }
 
   out();
-  printModelTable(models, activeRolesByModel(config, models));
+  printModelTable(models, activeRolesByModel(config, models), config.usernames);
 
   const missing = missingRoleModels(config, models);
   if (missing.length) {
@@ -650,6 +695,23 @@ async function commandStatus() {
   }
 
   out();
+  out(bold('Strata'));
+  out(`  ${dim('URL')}       ${config.strataUrl || 'disabled'}`);
+  if (config.strataUrl) {
+    const sModels = await listStrataModels(config.strataUrl).catch(() => []);
+    out(`  ${dim('Status')}    ${sModels.length ? green(`running (${sModels.length} model${sModels.length === 1 ? '' : 's'})`) : yellow('not running')}`);
+    const bg = getStrataBackgroundStatus(config);
+    out(`  ${dim('Auto-boot')} ${config.strataStartOnBoot ? green('on') : yellow('off')}   ${dim('Wake on review')} ${config.strataAutoStart ? green('on') : yellow('off')}`);
+    out(`  ${dim('Bg task')}   ${bg.installed ? green(`${bg.name} (${bg.atLogon ? 'at sign-in + wake' : bg.state})`) : yellow('not installed')}${bg.profile ? dim(` · profile ${bg.profile}`) : ''}`);
+  }
+  const unameEntries = Object.entries(config.usernames || {});
+  if (unameEntries.length) {
+    out();
+    out(bold('Model Usernames'));
+    for (const [m, u] of unameEntries) out(`  ${m}  ->  ${cyan(`@${u}`)}`);
+  }
+
+  out();
   out(bold('GitHub'));
   const repo = detectRepo(REPO_ROOT);
   if (!repo) {
@@ -782,6 +844,142 @@ async function commandInstallService(flags) {
   return res.ok || auto ? 0 : 1;
 }
 
+async function commandStrata(flags, positionals) {
+  const sub = String(positionals[1] || 'status').trim().toLowerCase();
+  const profile = valueOf(flags, 'profile');
+  if (profile && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(profile)) {
+    return usageError('strata', `Invalid Strata profile name "${profile}".`);
+  }
+  const dryRun = on(flags, 'dry-run');
+  const jsonOut = on(flags, 'json');
+  const config = loadConfig();
+
+  if (sub === 'status') {
+    const [live, profInfo] = await Promise.all([
+      listStrataModels(config.strataUrl),
+      listStrataProfiles(),
+    ]);
+    const background = getStrataBackgroundStatus(config);
+    const payload = {
+      url: config.strataUrl,
+      running: live.length > 0,
+      models: live.map((m) => m.name),
+      cliFound: profInfo.cliFound,
+      profiles: profInfo.profiles,
+      autoStart: config.strataAutoStart,
+      startOnBoot: config.strataStartOnBoot,
+      savedProfile: config.strataProfile,
+      background,
+    };
+    if (jsonOut) { out(JSON.stringify(payload, null, 2)); return 0; }
+    out(bold('Strata background status'));
+    out(`  ${dim('URL')}         ${payload.url || 'disabled'}`);
+    out(`  ${dim('Server')}      ${payload.running ? green(`running (${payload.models.join(', ')})`) : yellow('stopped')}`);
+    out(`  ${dim('CLI')}         ${payload.cliFound ? green('found') : yellow('not found')}`);
+    out(`  ${dim('Profiles')}    ${payload.profiles.length ? payload.profiles.map((p) => `${p.id} (${p.model || '?'} @ ${p.url})`).join(', ') : 'none'}`);
+    out(`  ${dim('Background')}  ${background.installed ? green(`${background.name} — ${background.atLogon ? 'starts at sign-in + wake' : background.state}`) : yellow('not installed')}`);
+    return 0;
+  }
+
+  if (sub === 'wake' || sub === 'start') {
+    const eff = profile ? saveConfig({ strataProfile: profile }).config : config;
+    const res = await wakeStrata(eff);
+    if (jsonOut) { out(JSON.stringify(res, null, 2)); return res.ok ? 0 : 1; }
+    if (!res.ok) { ewrite(`${red('Error:')} ${res.error}`); return 1; }
+    if (res.alreadyReady) out(green('Strata is already running and ready.'));
+    else if (res.loading) out(yellow('Strata is already starting and loading its model.'));
+    else out(green(`Started Strata in the background (${res.how}).`));
+    return 0;
+  }
+
+  if (sub === 'stop') {
+    const eff = profile ? { ...config, strataProfile: profile } : config;
+    const res = await stopStrata(eff);
+    if (jsonOut) { out(JSON.stringify(res, null, 2)); return res.ok ? 0 : 1; }
+    if (!res.ok) { ewrite(`${red('Error:')} ${res.error}`); return 1; }
+    out(green(`Stopped Strata profile ${res.profile}.`));
+    return 0;
+  }
+
+  if (sub === 'install-service' || sub === 'install') {
+    const patch = {};
+    if (profile) patch.strataProfile = profile;
+    if (on(flags, 'no-boot')) patch.strataStartOnBoot = false;
+    else patch.strataStartOnBoot = true;
+    patch.strataAutoStart = true;
+    const eff = dryRun ? { ...config, ...patch } : saveConfig(patch).config;
+    const res = await installStrataBackgroundService(eff, { dryRun, startNow: on(flags, 'start-now') });
+    if (res.ok && !dryRun && res.profile && res.profile !== eff.strataProfile) {
+      saveConfig({ strataProfile: res.profile });
+    }
+    if (jsonOut) { out(JSON.stringify(res, null, 2)); return res.ok ? 0 : 1; }
+    if (!res.ok) { ewrite(`${red('Error:')} ${res.error || res.message}`); return 1; }
+    out(green(res.message));
+    if (res.woke?.started) out(`  ${dim('Woke Strata:')} ${res.woke.how}`);
+    return 0;
+  }
+
+  if (sub === 'remove-service' || sub === 'remove') {
+    const res = removeStrataBackgroundService();
+    saveConfig({ strataStartOnBoot: false });
+    if (jsonOut) { out(JSON.stringify(res, null, 2)); return 0; }
+    out(green(res.message));
+    return 0;
+  }
+
+  return usageError('strata', `Unknown strata action "${sub}". Use: status, wake, stop, install-service, or remove-service.`);
+}
+
+async function commandConfig(flags, positionals) {
+  const action = String(positionals[1] || '').trim().toLowerCase();
+  if (!action || action === 'show') {
+    const conf = loadConfig();
+    if (on(flags, 'json')) { out(JSON.stringify({ path: defaultConfigPath(), config: conf }, null, 2)); return 0; }
+    out(`${bold('ComedyAgent config')} ${dim(`(${defaultConfigPath()})`)}`);
+    out(JSON.stringify(conf, null, 2));
+    return 0;
+  }
+  if (action === 'reset') {
+    const res = resetConfig();
+    out(`${green('Reset')} config to defaults at ${res.path}`);
+    return 0;
+  }
+  if (action === 'set') {
+    const key = String(positionals[2] || '').trim();
+    const rawVal = positionals[3];
+    if (!key || rawVal === undefined) return usageError('config', 'Usage: config set <key> <value>');
+    const patch = {};
+    const boolKeys = new Set(['strataAutoStart', 'strataStartOnBoot', 'autoFix']);
+    const numKeys = new Set(['numCtx', 'temperature', 'timeoutMs', 'strataWaitMs', 'port']);
+    const strKeys = new Set(['ollamaUrl', 'strataUrl', 'strataProfile', 'reviewMode', 'reviewTools', 'thinking', 'botName', 'botEmail', 'mentionHandle', 'runnerDir']);
+    if (boolKeys.has(key)) {
+      if (!/^(true|false|1|0|yes|no|on|off)$/i.test(rawVal)) return usageError('config', `${key} must be true/false or on/off`);
+      patch[key] = /^(true|1|yes|on)$/i.test(rawVal);
+    } else if (numKeys.has(key)) {
+      const n = Number(rawVal);
+      if (!Number.isFinite(n)) return usageError('config', `${key} must be a number`);
+      patch[key] = n;
+    } else if (strKeys.has(key)) {
+      if (key === 'reviewMode' && !VALID_REVIEW_MODES.includes(rawVal)) return usageError('config', `reviewMode must be one of: ${VALID_REVIEW_MODES.join(', ')}`);
+      if (key === 'reviewTools' && !VALID_REVIEW_TOOLS.includes(rawVal)) return usageError('config', `reviewTools must be one of: ${VALID_REVIEW_TOOLS.join(', ')}`);
+      if (key === 'thinking' && !VALID_THINKING_MODES.includes(rawVal)) return usageError('config', `thinking must be one of: ${VALID_THINKING_MODES.join(', ')}`);
+      patch[key] = rawVal;
+    } else {
+      return usageError('config', `Unknown setting "${key}".`);
+    }
+    try {
+      const saved = saveConfig(patch);
+      out(`${green('Updated')} ${key} = ${JSON.stringify(saved.config[key])}`);
+      out(`  ${dim('Saved to')} ${saved.path}`);
+      return 0;
+    } catch (err) {
+      ewrite(`${red('Error:')} ${err.message}`);
+      return 1;
+    }
+  }
+  return usageError('config', `Unknown config action "${action}". Use: show, set, or reset.`);
+}
+
 export async function main(argv = process.argv.slice(2)) {
   const { flags, positionals } = parseArgs(argv);
   const wantsHelp = argv.includes('-h') || on(flags, 'help');
@@ -826,6 +1024,8 @@ export async function main(argv = process.argv.slice(2)) {
     case 'app-guide': return commandAppGuide();
     case 'create-app': return commandCreateApp(flags);
     case 'install-service': return commandInstallService(flags);
+    case 'strata': return commandStrata(flags, positionals);
+    case 'config': return commandConfig(flags, positionals);
     default: return 1;
   }
 }

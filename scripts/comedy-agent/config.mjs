@@ -17,6 +17,8 @@ export const DEFAULT_PORT = 17420;
 
 export const VALID_REVIEW_MODES = ['hybrid', 'deep', 'automated'];
 export const VALID_THINKING_MODES = ['auto', 'on', 'off'];
+export const VALID_REVIEW_TOOLS = ['auto', 'on', 'off'];
+export const DEFAULT_STRATA_WAIT_MS = 10 * 60 * 1000;
 
 export const DEFAULT_CONFIG = Object.freeze({
   ollamaUrl: DEFAULT_OLLAMA_URL,
@@ -24,7 +26,11 @@ export const DEFAULT_CONFIG = Object.freeze({
   // Start Strata when a review needs a Strata model and it isn't running (strata.mjs), with this saved profile
   // ('' = the profile that serves strataUrl's port).
   strataAutoStart: true,
+  // Also start Strata automatically in the background at sign-in after reboot (like Ollama), configured by the
+  // ComedyAgent service installer (Windows Scheduled Task AtLogOn, macOS LaunchAgent, Linux systemd --user).
+  strataStartOnBoot: true,
   strataProfile: '',
+  strataWaitMs: DEFAULT_STRATA_WAIT_MS,
   // A username per model ({ "qwen3.5:4b": "comedy-4b" }): what GitHub shows instead of the model's full name. Two
   // models never share one.
   usernames: Object.freeze({}),
@@ -35,6 +41,7 @@ export const DEFAULT_CONFIG = Object.freeze({
     fixer: '',
   }),
   reviewMode: 'hybrid',
+  reviewTools: 'auto',
   thinking: 'auto',
   autoFix: true,
   numCtx: 0,
@@ -44,6 +51,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   botEmail: DEFAULT_BOT_EMAIL,
   mentionHandle: DEFAULT_MENTION,
   port: DEFAULT_PORT,
+  runnerDir: '',
 });
 
 let tmpCounter = 0;
@@ -158,6 +166,19 @@ function cleanServerUrl(raw, fallback) {
   try { return normalizeOllamaUrl(raw); } catch { return fallback; }
 }
 
+function parseReviewTools(v, fallback = DEFAULT_CONFIG.reviewTools) {
+  if (typeof v === 'boolean') return v ? 'on' : 'off';
+  const s = String(v ?? '').trim().toLowerCase();
+  if (VALID_REVIEW_TOOLS.includes(s)) return s;
+  if (['1', 'true', 'yes'].includes(s)) return 'on';
+  if (['0', 'false', 'no'].includes(s)) return 'off';
+  return fallback;
+}
+
+function cleanRunnerDir(v) {
+  return String(v ?? '').replace(/[\r\n\0]+/g, '').trim().slice(0, 500);
+}
+
 export function sanitizeConfig(raw = {}) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const m = src.models && typeof src.models === 'object' ? src.models : {};
@@ -168,6 +189,7 @@ export function sanitizeConfig(raw = {}) {
     ollamaUrl = DEFAULT_OLLAMA_URL;
   }
   const reviewMode = VALID_REVIEW_MODES.includes(src.reviewMode) ? src.reviewMode : DEFAULT_CONFIG.reviewMode;
+  const reviewTools = parseReviewTools(src.reviewTools, DEFAULT_CONFIG.reviewTools);
   const thinking = VALID_THINKING_MODES.includes(src.thinking) ? src.thinking : DEFAULT_CONFIG.thinking;
   const mentionRaw = String(src.mentionHandle || DEFAULT_MENTION).trim();
   const mentionHandle = mentionRaw ? (mentionRaw.startsWith('@') ? mentionRaw : `@${mentionRaw}`) : DEFAULT_MENTION;
@@ -175,7 +197,9 @@ export function sanitizeConfig(raw = {}) {
     ollamaUrl,
     strataUrl: cleanServerUrl(src.strataUrl, DEFAULT_STRATA_URL),
     strataAutoStart: parseBool(src.strataAutoStart, DEFAULT_CONFIG.strataAutoStart),
+    strataStartOnBoot: parseBool(src.strataStartOnBoot, DEFAULT_CONFIG.strataStartOnBoot),
     strataProfile: /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(String(src.strataProfile || '').trim()) ? String(src.strataProfile).trim() : '',
+    strataWaitMs: Math.round(parseNum(src.strataWaitMs, DEFAULT_CONFIG.strataWaitMs, 10000, 3600000)),
     usernames: cleanUsernames(src.usernames),
     models: {
       default: cleanModelName(m.default),
@@ -184,6 +208,7 @@ export function sanitizeConfig(raw = {}) {
       fixer: cleanModelName(m.fixer),
     },
     reviewMode,
+    reviewTools,
     thinking,
     autoFix: parseBool(src.autoFix, DEFAULT_CONFIG.autoFix),
     numCtx: Math.round(parseNum(src.numCtx, DEFAULT_CONFIG.numCtx, 0, 1048576)),
@@ -193,6 +218,7 @@ export function sanitizeConfig(raw = {}) {
     botEmail: String(src.botEmail || DEFAULT_BOT_EMAIL).trim().slice(0, 200) || DEFAULT_BOT_EMAIL,
     mentionHandle: mentionHandle.slice(0, 80),
     port: Math.round(parseNum(src.port, DEFAULT_PORT, 1024, 65535)),
+    runnerDir: cleanRunnerDir(src.runnerDir),
   };
 }
 
@@ -213,18 +239,36 @@ export function loadConfig({ configPath, env = process.env } = {}) {
     try { base.ollamaUrl = normalizeOllamaUrl(envUrl); } catch { /* keep saved URL */ }
   }
   if (env.COMEDY_AGENT_STRATA_URL !== undefined) base.strataUrl = cleanServerUrl(env.COMEDY_AGENT_STRATA_URL.trim(), base.strataUrl);
+  if (env.COMEDY_AGENT_STRATA_AUTO_START !== undefined && env.COMEDY_AGENT_STRATA_AUTO_START !== '') {
+    base.strataAutoStart = parseBool(env.COMEDY_AGENT_STRATA_AUTO_START, base.strataAutoStart);
+  }
+  if (env.COMEDY_AGENT_STRATA_START_ON_BOOT !== undefined && env.COMEDY_AGENT_STRATA_START_ON_BOOT !== '') {
+    base.strataStartOnBoot = parseBool(env.COMEDY_AGENT_STRATA_START_ON_BOOT, base.strataStartOnBoot);
+  }
+  if (env.COMEDY_AGENT_STRATA_PROFILE?.trim() && /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(env.COMEDY_AGENT_STRATA_PROFILE.trim())) {
+    base.strataProfile = env.COMEDY_AGENT_STRATA_PROFILE.trim();
+  }
+  if (env.COMEDY_AGENT_STRATA_WAIT_MS !== undefined && env.COMEDY_AGENT_STRATA_WAIT_MS !== '') {
+    base.strataWaitMs = Math.round(parseNum(env.COMEDY_AGENT_STRATA_WAIT_MS, base.strataWaitMs, 10000, 3600000));
+  }
   const envDefaultModel = env.COMEDY_AGENT_MODEL || env.LLM_MODEL || '';
   if (envDefaultModel.trim()) base.models.default = cleanModelName(envDefaultModel);
   if (env.COMEDY_AGENT_REVIEWER_MODEL?.trim()) base.models.reviewer = cleanModelName(env.COMEDY_AGENT_REVIEWER_MODEL);
   if (env.COMEDY_AGENT_VERIFIER_MODEL?.trim()) base.models.verifier = cleanModelName(env.COMEDY_AGENT_VERIFIER_MODEL);
   if (env.COMEDY_AGENT_FIXER_MODEL?.trim()) base.models.fixer = cleanModelName(env.COMEDY_AGENT_FIXER_MODEL);
   if (VALID_REVIEW_MODES.includes(env.COMEDY_AGENT_REVIEW_MODE)) base.reviewMode = env.COMEDY_AGENT_REVIEW_MODE;
+  if (env.COMEDY_AGENT_REVIEW_TOOLS !== undefined && env.COMEDY_AGENT_REVIEW_TOOLS !== '') {
+    base.reviewTools = parseReviewTools(env.COMEDY_AGENT_REVIEW_TOOLS, base.reviewTools);
+  }
   if (VALID_THINKING_MODES.includes(env.COMEDY_AGENT_THINKING)) base.thinking = env.COMEDY_AGENT_THINKING;
   if (env.COMEDY_AGENT_AUTO_FIX !== undefined && env.COMEDY_AGENT_AUTO_FIX !== '') {
     base.autoFix = parseBool(env.COMEDY_AGENT_AUTO_FIX, base.autoFix);
   }
   if (env.COMEDY_AGENT_NUM_CTX !== undefined && env.COMEDY_AGENT_NUM_CTX !== '') {
     base.numCtx = Math.round(parseNum(env.COMEDY_AGENT_NUM_CTX, base.numCtx, 0, 1048576));
+  }
+  if (env.COMEDY_AGENT_TEMPERATURE !== undefined && env.COMEDY_AGENT_TEMPERATURE !== '') {
+    base.temperature = parseNum(env.COMEDY_AGENT_TEMPERATURE, base.temperature, 0, 2);
   }
   if (env.COMEDY_AGENT_TIMEOUT_MS !== undefined && env.COMEDY_AGENT_TIMEOUT_MS !== '') {
     base.timeoutMs = Math.round(parseNum(env.COMEDY_AGENT_TIMEOUT_MS, base.timeoutMs, 5000, 3600000));
@@ -239,6 +283,9 @@ export function loadConfig({ configPath, env = process.env } = {}) {
   }
   if (env.COMEDY_AGENT_PORT !== undefined && env.COMEDY_AGENT_PORT !== '') {
     base.port = Math.round(parseNum(env.COMEDY_AGENT_PORT, base.port, 1024, 65535));
+  }
+  if (env.COMEDY_AGENT_RUNNER_DIR !== undefined && env.COMEDY_AGENT_RUNNER_DIR.trim()) {
+    base.runnerDir = cleanRunnerDir(env.COMEDY_AGENT_RUNNER_DIR);
   }
   return base;
 }
@@ -287,4 +334,25 @@ export function saveConfig(patch = {}, { configPath, env = process.env } = {}) {
     throw err;
   }
   return { config: merged, path: file };
+}
+
+export function resetConfig({ configPath, env = process.env, keepIdentity = false, keepUsernames = false } = {}) {
+  const file = configPath ? path.resolve(configPath) : defaultConfigPath(env);
+  const prev = readFileConfig({ configPath: file, env });
+  const fresh = sanitizeConfig({
+    ...DEFAULT_CONFIG,
+    ...(keepIdentity ? { botName: prev.botName, botEmail: prev.botEmail, mentionHandle: prev.mentionHandle } : {}),
+    ...(keepUsernames ? { usernames: prev.usernames } : {}),
+  });
+  const dir = path.dirname(file);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = `${file}.${process.pid}.${++tmpCounter}.tmp`;
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(fresh, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    try { fs.rmSync(tmp, { force: true }); } catch { /* best-effort cleanup */ }
+    throw err;
+  }
+  return { config: fresh, path: file };
 }

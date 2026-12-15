@@ -1,6 +1,6 @@
 name: ComedyAgent
 
-# Local Ollama interactive bot in GitHub Actions (replacement for claude.yml).
+# Local model interactive bot in GitHub Actions (replacement for claude.yml).
 # Only people with write access (admin/maintain/write) can start it; bot actors are ignored to prevent loops.
 #
 #   @ComedyAgent (or @comedy-agent)  in an issue, comment, PR review or review comment: answers or pushes a fix to
@@ -83,7 +83,7 @@ jobs:
           const { execFileSync } = require('node:child_process');
           execFileSync(process.execPath, ['scripts/comedy-agent/fix-agent.mjs', 'check-mention'], { stdio: 'inherit' });
 
-      - name: Run ComedyAgent via Ollama
+      - name: Run ComedyAgent
         if: steps.who.outputs.ok == 'true'
         shell: node {0}
         env:

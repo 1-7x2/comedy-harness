@@ -1,18 +1,18 @@
 name: ComedyAgent Review
 
-# Local-first replacement for Claude Code Review, powered by deterministic static checks + local Ollama models.
-# Switch which installed Ollama model reviews PRs at any time via the ComedyAgent Model Switcher app
+# Local-first replacement for Claude Code Review, powered by deterministic static checks + local models.
+# Switch which installed local model (Ollama or Strata) reviews PRs at any time via the ComedyAgent app
 # (npm run agent:app) or ~/.comedy-agent/config.json — no workflow edits required.
 #
 #   input                (ubuntu-latest) starts immediately without waiting for Build setups / tests (windows-latest),
 #                        runs fast i18n + JS syntax checks, prepares one patch per changed file (incremental since last
 #                        complete ComedyAgent review), and loads CLAUDE.md, REVIEW.md and scripts/comedy-agent/ from main.
 #   review               (self-hosted, comedy-agent) runs the deterministic static analyzers (rules, CI, i18n/docs,
-#                        test integrity, security, syntax, determinism) + local Ollama semantic review & second-check.
+#                        test integrity, security, syntax, determinism) + local model batch review & second-check.
 #   comedy-agent-review  (ubuntu-latest) posts confirmed inline notes via POST /pulls/{pr}/reviews and maintains one
 #                        updated summary comment marked <!-- comedy-agent-review sha=... -->.
 #   auto-fix             (self-hosted, comedy-agent) when fast checks failed or review confirmed problems, fixes them on
-#                        the PR branch using local Ollama + repo checks, commits with Co-authored-by trailers, and pushes
+#                        the PR branch using a local model + repo checks, commits with Co-authored-by trailers, and pushes
 #                        (up to 3 bot pushes in a row; skipped on forks and with label no-auto-fix).
 
 on:
@@ -25,7 +25,7 @@ on:
         required: true
         type: string
       model:
-        description: 'Optional Ollama model override (leave blank to use your ComedyAgent app selection)'
+        description: 'Optional local model override (leave blank to use your ComedyAgent app selection)'
         required: false
         default: ''
         type: string
@@ -173,7 +173,7 @@ jobs:
           name: comedy-agent-input
           path: ${{ runner.temp }}/comedy-agent-work
 
-      - name: Run automated checks and Ollama review
+      - name: Run automated checks and batch review
         shell: node {0}
         env:
           REPO: ${{ github.repository }}
@@ -409,7 +409,7 @@ jobs:
             execFileSync('gh', ['run', 'download', GITHUB_RUN_ID, '--repo', REPO, '--name', 'comedy-agent-findings', '--dir', FIX_DIR], { stdio: 'inherit' });
           }
 
-      - name: Run Ollama auto-fix
+      - name: Run ComedyAgent auto-fix
         if: steps.go.outputs.ok == 'true'
         shell: node {0}
         env:

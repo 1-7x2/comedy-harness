@@ -9,6 +9,7 @@
     search: '',
     osGuide: 'windows',
     data: null,
+    strataInfo: null,
     prs: [],
     setup: null,
     eventSource: null,
@@ -31,7 +32,7 @@
     el.className = `toast${bad ? ' bad' : ''}`;
     el.textContent = msg;
     root.appendChild(el);
-    setTimeout(() => el.remove(), 3400);
+    setTimeout(() => el.remove(), 3800);
   }
 
   async function api(url, opts = {}) {
@@ -67,6 +68,12 @@
     return num >= 1024 ? `${Math.round(num / 1024)}k ctx` : `${num} ctx`;
   }
 
+  function formatModelLabel(modelName) {
+    if (!modelName) return '';
+    const u = state.data?.config?.usernames?.[modelName];
+    return u ? `@${u} (${modelName})` : modelName;
+  }
+
   function activeModelForRole(role) {
     const cfg = state.data?.config;
     if (!cfg) return '';
@@ -79,6 +86,13 @@
     if (!cfg) return '';
     if (role === 'default') return cfg.models.default || state.data?.resolved?.reviewer?.model || '';
     return cfg.models[role] || cfg.models.default || state.data?.resolved?.[role]?.model || '';
+  }
+
+  function setToggle(btn, on) {
+    if (!btn) return;
+    btn.textContent = on ? 'On' : 'Off';
+    btn.classList.toggle('on', Boolean(on));
+    btn.setAttribute('aria-pressed', String(Boolean(on)));
   }
 
   function showConfirm(title, message) {
@@ -97,10 +111,35 @@
     });
   }
 
+  // Merges live Ollama + live Strata models with any saved offline Strata profiles so you can see, rename, or wake them.
+  function combinedModels() {
+    const live = state.data?.models || [];
+    const seen = new Set(live.map((m) => m.name));
+    const extra = [];
+    const profiles = state.strataInfo?.profiles || [];
+    for (const p of profiles) {
+      if (!p.model) continue;
+      const full = `strata/${p.model}`;
+      if (seen.has(full)) continue;
+      seen.add(full);
+      extra.push({
+        name: full,
+        server: 'strata',
+        offline: true,
+        profileId: p.id,
+        profileUrl: p.url,
+        loaded: false,
+        capabilities: ['completion', 'tools'],
+      });
+    }
+    return [...live, ...extra];
+  }
+
   function renderSidebar() {
     const d = state.data;
     if (!d) return;
-    $('nav-model-count').textContent = String(d.models.length);
+    const all = combinedModels();
+    $('nav-model-count').textContent = String(all.length);
     const dot = $('ollama-dot');
     dot.className = `dot ${d.ollama.ok ? 'ok' : 'bad'}`;
     $('ollama-status').textContent = d.ollama.ok
@@ -109,9 +148,21 @@
     $('ollama-url-label').textContent = d.config.ollamaUrl.replace(/^https?:\/\//, '');
     const st = d.strata || {};
     $('strata-dot').className = `dot ${st.ok ? 'ok' : ''}`;
-    $('strata-status').textContent = !d.config.strataUrl ? 'Strata: off' : st.ok ? `Strata · ${st.count} model${st.count === 1 ? '' : 's'}` : 'Strata: not running';
+    $('strata-status').textContent = !d.config.strataUrl
+      ? 'Strata: off'
+      : st.ok
+        ? `Strata · ${st.count} model${st.count === 1 ? '' : 's'}`
+        : 'Strata: stopped';
     $('strata-status').title = d.config.strataUrl ? `Strata at ${d.config.strataUrl}` : 'No Strata address in Settings';
-    $('sidebar-active-model').textContent = effectiveModelForRole('reviewer') || 'None installed';
+
+    const canWake = Boolean(d.config.strataUrl && !st.ok && (state.strataInfo?.cliFound || state.strataInfo?.background?.installed || st.start?.task));
+    $('btn-sidebar-wake-strata').classList.toggle('hidden', !canWake);
+    $('btn-models-wake-strata').classList.toggle('hidden', !canWake);
+
+    const effRev = effectiveModelForRole('reviewer');
+    const uname = effRev ? (d.config.usernames?.[effRev] || '') : '';
+    $('sidebar-active-model').textContent = uname ? `@${uname}` : (effRev || 'None installed');
+    $('sidebar-active-model').title = effRev || 'No model selected';
   }
 
   function renderRoleBanner() {
@@ -125,16 +176,16 @@
 
     if (role === 'default') {
       banner.textContent = explicit
-        ? `Default model for all roles: ${explicit}`
-        : (effective ? `Auto-picked model: ${effective} (click any model below to pin it)` : 'No Ollama models found.');
+        ? `Default model for all roles: ${formatModelLabel(explicit)}`
+        : (effective ? `Auto-picked model: ${formatModelLabel(effective)} (click any model below to pin it)` : 'No models found.');
       clearBtn.classList.add('hidden');
     } else {
       const label = role === 'reviewer' ? 'Reviewer' : role === 'verifier' ? 'Second-Check Verifier' : 'Auto-Fix / Agent';
       if (explicit) {
-        banner.textContent = `${label} override: ${explicit}`;
+        banner.textContent = `${label} override: ${formatModelLabel(explicit)}`;
         clearBtn.classList.remove('hidden');
       } else {
-        banner.textContent = `${label} inherits Default (${effective || 'none'}). Click a model below to override just this role.`;
+        banner.textContent = `${label} inherits Default (${formatModelLabel(effective) || 'none'}). Click a model below to override just this role.`;
         clearBtn.classList.add('hidden');
       }
     }
@@ -146,10 +197,7 @@
     document.querySelectorAll('#quick-mode-group .seg').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.mode === cfg.reviewMode);
     });
-    const af = $('quick-autofix');
-    af.textContent = cfg.autoFix ? 'On' : 'Off';
-    af.classList.toggle('on', Boolean(cfg.autoFix));
-    af.setAttribute('aria-pressed', String(Boolean(cfg.autoFix)));
+    setToggle($('quick-autofix'), cfg.autoFix);
   }
 
   function renderModels() {
@@ -158,7 +206,9 @@
     const d = state.data;
     if (!d) return;
 
-    if (!d.ollama.ok && !d.models.length) {
+    const all = combinedModels();
+
+    if (!d.ollama.ok && !all.length) {
       const empty = document.createElement('div');
       empty.className = 'empty-card';
       const h = document.createElement('strong');
@@ -169,34 +219,35 @@
       const retry = document.createElement('button');
       retry.className = 'btn primary';
       retry.textContent = 'Retry Connection';
-      retry.onclick = () => refreshState();
+      retry.onclick = () => refreshAll();
       empty.append(h, p, retry);
       list.appendChild(empty);
       return;
     }
 
-    const q = state.search.trim().toLowerCase();
-    const filtered = d.models.filter((m) => {
+    const q = state.search.trim().toLowerCase().replace(/^@/, '');
+    const filtered = all.filter((m) => {
       if (!q) return true;
       return m.name.toLowerCase().includes(q)
         || String(d.config.usernames?.[m.name] || '').toLowerCase().includes(q)
         || (m.family || '').toLowerCase().includes(q)
+        || (m.profileId || '').toLowerCase().includes(q)
         || (m.capabilities || []).some((c) => c.toLowerCase().includes(q));
     });
 
-    // Loaded models float to the top cleanly while preserving alphabetical order within groups.
-    const sorted = [...filtered].sort((a, b) => Number(b.loaded) - Number(a.loaded) || a.name.localeCompare(b.name));
+    // Loaded models float to the top, then live models, then offline Strata profiles.
+    const sorted = [...filtered].sort((a, b) => Number(b.loaded) - Number(a.loaded) || Number(Boolean(a.offline)) - Number(Boolean(b.offline)) || a.name.localeCompare(b.name));
 
     if (!sorted.length) {
       const empty = document.createElement('div');
       empty.className = 'empty-card';
       const h = document.createElement('strong');
-      h.textContent = d.models.length ? 'No models match your filter' : 'No models installed on Ollama yet';
+      h.textContent = all.length ? 'No models match your filter' : 'No models installed on Ollama or Strata yet';
       const p = document.createElement('div');
       p.className = 'muted';
-      p.textContent = d.models.length
-        ? 'Clear the search box to see all installed models.'
-        : 'Pull a model in your terminal (e.g. ollama pull gemma4:e4b) and click Refresh.';
+      p.textContent = all.length
+        ? 'Clear the search box to see all models.'
+        : 'Pull a model in your terminal (e.g. ollama pull gemma4:e4b) or save a Strata profile, then click Refresh.';
       empty.append(h, p);
       list.appendChild(empty);
       return;
@@ -211,7 +262,7 @@
       card.className = `model-card${isSelected ? ' selected' : ''}`;
       card.setAttribute('role', 'option');
       card.setAttribute('aria-selected', String(isSelected));
-      card.onclick = () => selectModel(m.name);
+      card.onclick = () => selectModel(m.name, { wake: Boolean(m.offline) });
 
       const main = document.createElement('div');
       main.className = 'model-main';
@@ -235,6 +286,11 @@
         b.className = 'badge loaded';
         b.textContent = m.sizeVram ? `In VRAM (${fmtBytes(m.sizeVram)})` : 'Loaded';
         titleRow.appendChild(b);
+      } else if (m.offline) {
+        const b = document.createElement('span');
+        b.className = 'badge stopped';
+        b.textContent = 'Stopped (saved profile)';
+        titleRow.appendChild(b);
       }
       for (const cap of (m.capabilities || [])) {
         if (cap === 'completion') continue;
@@ -249,41 +305,61 @@
         b.textContent = 'Strata';
         titleRow.appendChild(b);
       }
+
+      const meta = document.createElement('div');
+      meta.className = 'model-meta';
+      const parts = m.offline
+        ? [`Profile: ${m.profileId}`, m.profileUrl, 'Click Use Model to select & wake Strata']
+        : [m.parameterSize, m.quantization, fmtBytes(m.size), fmtCtx(m.contextLength), m.family];
+      meta.textContent = parts.filter(Boolean).join('  •  ');
+
       const uname = d.config.usernames?.[m.name] || '';
       if (uname) {
         const b = document.createElement('span');
         b.className = 'badge user';
         b.textContent = `@${uname}`;
-        b.title = 'GitHub shows this username instead of the model name';
+        b.title = 'Click to rename — GitHub shows this username instead of the raw model name';
+        b.onclick = (e) => {
+          e.stopPropagation();
+          editUsername(main, meta, m.name, uname);
+        };
         titleRow.appendChild(b);
       }
 
-      const meta = document.createElement('div');
-      meta.className = 'model-meta';
-      const parts = [m.parameterSize, m.quantization, fmtBytes(m.size), fmtCtx(m.contextLength), m.family].filter(Boolean);
-      meta.textContent = parts.join('  •  ');
-
       main.append(titleRow, meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'card-actions';
+
+      if (m.offline) {
+        const wakeBtn = document.createElement('button');
+        wakeBtn.className = 'btn sm';
+        wakeBtn.textContent = 'Wake';
+        wakeBtn.title = `Start Strata profile ${m.profileId} in the background`;
+        wakeBtn.onclick = (e) => {
+          e.stopPropagation();
+          wakeStrataNow(m.profileId);
+        };
+        actions.appendChild(wakeBtn);
+      }
+
+      const nameBtn = document.createElement('button');
+      nameBtn.className = 'btn sm';
+      nameBtn.textContent = uname ? '@ Rename' : '@ Username';
+      nameBtn.title = 'Set the username GitHub displays instead of this model name';
+      nameBtn.onclick = (e) => {
+        e.stopPropagation();
+        editUsername(main, meta, m.name, uname);
+      };
 
       const btn = document.createElement('button');
       btn.className = `btn sm${isSelected ? ' primary' : ''}`;
       btn.textContent = isSelected ? 'Active' : 'Use Model';
       btn.onclick = (e) => {
         e.stopPropagation();
-        selectModel(m.name);
+        selectModel(m.name, { wake: Boolean(m.offline) });
       };
 
-      const nameBtn = document.createElement('button');
-      nameBtn.className = 'btn sm ghost';
-      nameBtn.textContent = uname ? 'Rename' : 'Username';
-      nameBtn.title = 'Give this model a username: GitHub shows it instead of the model name';
-      nameBtn.onclick = (e) => {
-        e.stopPropagation();
-        editUsername(main, meta, m.name, uname);
-      };
-
-      const actions = document.createElement('div');
-      actions.className = 'card-actions';
       actions.append(nameBtn, btn);
       card.append(main, actions);
       list.appendChild(card);
@@ -296,9 +372,220 @@
     const revModel = effectiveModelForRole('reviewer') || 'none';
     const verModel = effectiveModelForRole('verifier') || revModel;
     const meta = $('review-active-meta');
-    meta.textContent = `Mode: ${d.config.reviewMode}  •  Reviewer: ${revModel}  •  Verifier: ${verModel}`;
+    meta.textContent = `Mode: ${d.config.reviewMode}  •  Reviewer: ${formatModelLabel(revModel)}  •  Verifier: ${formatModelLabel(verModel)}`;
     const target = $('pr-select').value;
     $('btn-run-post').disabled = target === 'local' || Boolean(d.jobRunning);
+  }
+
+  function renderUsernamesSection() {
+    const d = state.data;
+    if (!d) return;
+    const usernames = d.config.usernames || {};
+    const entries = Object.entries(usernames).sort((a, b) => a[0].localeCompare(b[0]));
+    $('usernames-count-badge').textContent = `${entries.length} saved`;
+
+    // Populate model datalist with all live models, saved Strata profiles, and configured role models
+    const dl = $('known-models-datalist');
+    dl.textContent = '';
+    const known = new Set();
+    for (const m of combinedModels()) known.add(m.name);
+    for (const v of Object.values(d.config.models || {})) if (v) known.add(v);
+    for (const k of Object.keys(usernames)) known.add(k);
+    for (const name of [...known].sort()) {
+      const opt = document.createElement('option');
+      opt.value = name;
+      dl.appendChild(opt);
+    }
+
+    const list = $('usernames-list');
+    list.textContent = '';
+    if (!entries.length) {
+      const p = document.createElement('div');
+      p.className = 'muted small-note';
+      p.textContent = 'No model usernames set yet. Pick any model above (or click "@ Username" on a model card) to hide raw model names on GitHub.';
+      list.appendChild(p);
+      return;
+    }
+
+    for (const [model, uname] of entries) {
+      const row = document.createElement('div');
+      row.className = 'username-row';
+
+      const main = document.createElement('div');
+      main.className = 'username-row-main';
+      const mEl = document.createElement('span');
+      mEl.className = 'username-model';
+      mEl.textContent = model;
+      const badge = document.createElement('span');
+      badge.className = 'badge user';
+      badge.textContent = `@${uname}`;
+      badge.title = 'Click to rename';
+      badge.onclick = () => {
+        $('uname-add-model').value = model;
+        $('uname-add-value').value = uname;
+        $('uname-add-value').focus();
+        $('uname-add-value').select();
+      };
+      main.append(mEl, badge);
+
+      const actions = document.createElement('div');
+      actions.className = 'btn-row';
+      const renameBtn = document.createElement('button');
+      renameBtn.className = 'btn sm';
+      renameBtn.textContent = 'Edit';
+      renameBtn.onclick = () => {
+        $('uname-add-model').value = model;
+        $('uname-add-value').value = uname;
+        $('uname-add-value').focus();
+        $('uname-add-value').select();
+      };
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn sm ghost';
+      delBtn.textContent = 'Remove';
+      delBtn.onclick = async () => {
+        try {
+          await api('/api/username', { method: 'POST', body: { model, username: '' } });
+          await refreshState();
+          toast(`Removed username for ${model}`);
+        } catch (err) {
+          toast(err.message, true);
+        }
+      };
+      actions.append(renameBtn, delBtn);
+      row.append(main, actions);
+      list.appendChild(row);
+    }
+  }
+
+  function renderStrataControls() {
+    const d = state.data;
+    if (!d) return;
+    const info = state.strataInfo;
+    const bg = info?.background;
+    const running = Boolean(d.strata?.ok || info?.running);
+
+    // Populate Strata profile select
+    const sel = $('cfg-strata-profile');
+    const savedProfile = d.config.strataProfile || '';
+    sel.textContent = '';
+    const autoOpt = document.createElement('option');
+    autoOpt.value = '';
+    autoOpt.textContent = 'Auto-detect profile matching port';
+    sel.appendChild(autoOpt);
+    const profiles = info?.profiles || [];
+    const seenIds = new Set();
+    for (const p of profiles) {
+      seenIds.add(p.id);
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = `${p.id}${p.model ? ` (${p.model})` : ''}${p.url ? ` — ${p.url}` : ''}`;
+      sel.appendChild(opt);
+    }
+    if (savedProfile && !seenIds.has(savedProfile)) {
+      const opt = document.createElement('option');
+      opt.value = savedProfile;
+      opt.textContent = `${savedProfile} (saved)`;
+      sel.appendChild(opt);
+    }
+    sel.value = savedProfile;
+
+    // Settings Strata background status row
+    const dot = $('settings-strata-bg-dot');
+    const title = $('settings-strata-bg-title');
+    const detail = $('settings-strata-bg-detail');
+    if (!d.config.strataUrl) {
+      dot.className = 'dot';
+      title.textContent = 'Strata disabled';
+      detail.textContent = 'Enter a Strata server URL above to enable Strata support.';
+    } else if (!info) {
+      dot.className = `dot ${running ? 'ok' : ''}`;
+      title.textContent = running ? 'Strata is running' : 'Checking Strata background status...';
+      detail.textContent = d.config.strataUrl;
+    } else {
+      dot.className = `dot ${running ? 'ok' : (bg?.installed ? 'ok' : '')}`;
+      const bgLabel = bg?.installed
+        ? `${bg.name} (${bg.atLogon ? 'auto-starts after reboot + wake on demand' : bg.state})`
+        : 'Background auto-start not installed yet';
+      title.textContent = running ? `Strata Running · ${bg?.installed ? 'Auto-Start Ready' : 'Manual'}` : `Strata Stopped · ${bg?.installed ? 'Auto-Start Ready' : 'Not Installed'}`;
+      detail.textContent = `${bgLabel}${bg?.profile ? ` • profile: ${bg.profile}` : ''}${!info.cliFound ? ' • Strata CLI not detected' : ''}`;
+    }
+
+    $('btn-strata-stop').classList.toggle('hidden', !running);
+    $('btn-strata-bg-remove').classList.toggle('hidden', !bg?.installed);
+    $('btn-strata-wake').textContent = running ? 'Running' : 'Wake Now';
+    $('btn-strata-wake').disabled = running || !d.config.strataUrl;
+    $('btn-strata-bg-install').textContent = bg?.installed ? 'Update Auto-Start' : 'Setup Auto-Start';
+
+    // Explanatory note
+    const start = d.strata?.start;
+    $('strata-start-note').textContent = !d.config.strataUrl
+      ? 'Strata is turned off (URL is blank).'
+      : d.config.strataStartOnBoot
+        ? `After a PC reboot, Strata starts silently in the background (like Ollama) using profile ${d.config.strataProfile || bg?.profile || '(auto-detected by port)'}. If it stops later, ComedyAgent wakes it automatically.`
+        : start && !start.autoStart
+          ? 'Automatic wake-up is turned off: start Strata manually before running a review.'
+          : 'Boot auto-start is off; ComedyAgent will wake Strata on demand when a review needs it.';
+
+    // Also update GitHub Setup view Strata row if present
+    const sDot = $('setup-strata-dot');
+    if (sDot) {
+      sDot.className = `dot ${running ? 'ok' : (bg?.installed ? 'ok' : '')}`;
+      $('setup-strata-title').textContent = bg?.name ? `Strata: ${bg.name}` : 'Strata background auto-start';
+      $('setup-strata-detail').textContent = !d.config.strataUrl
+        ? 'Strata disabled in Settings'
+        : !info
+          ? (running ? 'Running' : 'Checking...')
+          : `${running ? 'Running' : 'Stopped'} • ${bg?.installed ? (bg.atLogon ? 'Starts at sign-in + wake' : bg.state) : 'Not installed'}${bg?.profile ? ` • ${bg.profile}` : ''}`;
+      $('btn-setup-strata-wake').disabled = running || !d.config.strataUrl;
+      $('btn-setup-strata-wake').textContent = running ? 'Running' : 'Wake Now';
+      $('btn-setup-strata-install').textContent = bg?.installed ? 'Sync Auto-Start' : 'Setup Auto-Start';
+    }
+  }
+
+  function renderRolesSummary() {
+    const d = state.data;
+    if (!d) return;
+    const box = $('settings-roles-summary');
+    box.textContent = '';
+    const roles = [
+      ['default', 'Default'],
+      ['reviewer', 'Reviewer'],
+      ['verifier', 'Verifier'],
+      ['fixer', 'Auto-Fix'],
+    ];
+    for (const [role, label] of roles) {
+      const explicit = d.config.models?.[role] || '';
+      const eff = effectiveModelForRole(role);
+      const chip = document.createElement('div');
+      chip.className = 'role-chip';
+      const info = document.createElement('div');
+      info.className = 'role-chip-info';
+      const lbl = document.createElement('span');
+      lbl.className = 'role-chip-label';
+      lbl.textContent = label;
+      const val = document.createElement('span');
+      val.className = 'role-chip-val';
+      val.textContent = explicit ? formatModelLabel(explicit) : (eff ? `Auto (${formatModelLabel(eff)})` : 'Auto');
+      val.title = explicit || eff || 'Auto';
+      info.append(lbl, val);
+      chip.appendChild(info);
+      if (explicit) {
+        const clr = document.createElement('button');
+        clr.className = 'btn xs ghost';
+        clr.textContent = 'Clear';
+        clr.onclick = async () => {
+          try {
+            await api('/api/select-model', { method: 'POST', body: { role, model: '' } });
+            await refreshState();
+            toast(`${label} reset to default`);
+          } catch (err) {
+            toast(err.message, true);
+          }
+        };
+        chip.appendChild(clr);
+      }
+      box.appendChild(chip);
+    }
   }
 
   function renderSettings() {
@@ -307,21 +594,34 @@
     $('settings-config-path').textContent = d.configPath;
     $('cfg-ollama-url').value = d.config.ollamaUrl;
     $('cfg-strata-url').value = d.config.strataUrl || '';
-    const ss = $('cfg-strata-start');
-    ss.textContent = d.config.strataAutoStart ? 'On' : 'Off';
-    ss.classList.toggle('on', Boolean(d.config.strataAutoStart));
-    ss.setAttribute('aria-pressed', String(Boolean(d.config.strataAutoStart)));
-    // How a review starts Strata (only said when a role uses a Strata model).
-    const start = d.strata?.start;
-    $('strata-start-note').textContent = !start ? 'When a role uses a Strata model and Strata isn\'t running, a review starts it and waits for the model to load.'
-      : !start.autoStart ? 'A role uses a Strata model, but reviews won\'t start Strata: start it yourself before a review.'
-        : `A review starts Strata profile ${start.profile || '(the one serving this address)'} when it isn't running${start.task === true ? '. The runner service starts it as you through the Scheduled Task "ComedyAgent Strata" (only while you\'re signed in to Windows).' : start.task === false ? '. The Scheduled Task "ComedyAgent Strata" is missing, so the runner service can\'t start it: pick the Strata model again to set it up.' : '.'}`;
+    $('cfg-strata-wait').value = String(Math.round((d.config.strataWaitMs || 600000) / 1000));
+    setToggle($('cfg-strata-boot'), d.config.strataStartOnBoot);
+    setToggle($('cfg-strata-start'), d.config.strataAutoStart);
+    $('cfg-review-mode').value = d.config.reviewMode;
+    $('cfg-review-tools').value = d.config.reviewTools || 'auto';
+    setToggle($('cfg-autofix'), d.config.autoFix);
     $('cfg-thinking').value = d.config.thinking;
-    $('cfg-num-ctx').value = String(d.config.numCtx || 0);
+    // Keep custom context value selectable if config has a non-preset number
+    const ctxSel = $('cfg-num-ctx');
+    const ctxStr = String(d.config.numCtx || 0);
+    if (![...ctxSel.options].some((o) => o.value === ctxStr)) {
+      const opt = document.createElement('option');
+      opt.value = ctxStr;
+      opt.textContent = `${Number(ctxStr).toLocaleString()} tokens (custom)`;
+      ctxSel.appendChild(opt);
+    }
+    ctxSel.value = ctxStr;
+    $('cfg-temperature').value = String(d.config.temperature ?? 0.1);
+    $('cfg-timeout').value = String(Math.round((d.config.timeoutMs || 300000) / 1000));
     $('cfg-bot-name').value = d.config.botName;
     $('cfg-bot-email').value = d.config.botEmail;
     $('cfg-mention').value = d.config.mentionHandle;
+    $('cfg-port').value = String(d.config.port || 17420);
+    $('cfg-runner-dir').value = d.config.runnerDir || '';
     $('setup-mention').textContent = d.config.mentionHandle;
+    renderUsernamesSection();
+    renderStrataControls();
+    renderRolesSummary();
   }
 
   function renderSetup() {
@@ -356,6 +656,8 @@
       : 'No local actions-runner folder detected';
     $('btn-install-service').disabled = !svc.runnerFound;
     $('btn-install-service').textContent = svc.installed && svc.running ? 'Sync & Verify Service' : 'Install / Start Service';
+
+    renderStrataControls();
 
     const list = $('runner-list');
     list.textContent = '';
@@ -431,6 +733,21 @@
     }
   }
 
+  async function refreshStrataInfo(force = false) {
+    try {
+      state.strataInfo = await api(`/api/strata/status${force ? '?refresh=1' : ''}`);
+      renderSidebar();
+      renderModels();
+      renderUsernamesSection();
+      renderStrataControls();
+    } catch { /* non-fatal when Strata isn't installed */ }
+  }
+
+  async function refreshAll(forceStrata = false) {
+    await refreshState();
+    await refreshStrataInfo(forceStrata);
+  }
+
   async function refreshPrs() {
     try {
       const res = await api('/api/prs');
@@ -459,13 +776,66 @@
     try {
       state.setup = await api('/api/setup');
       renderSetup();
+      refreshStrataInfo(false);
     } catch (err) {
       toast(`Could not load setup status: ${err.message}`, true);
     }
   }
 
-  // A model's username, typed in the card: Enter or Save keeps it, Escape leaves it as it was, an empty box takes it
-  // away. The server refuses a name another model already has.
+  async function wakeStrataNow(profile = '') {
+    try {
+      const res = await api('/api/strata/wake', { method: 'POST', body: profile ? { profile } : {} });
+      if (res.alreadyReady) toast('Strata is already running and ready.');
+      else if (res.loading) toast('Strata is already starting and loading its model...');
+      else toast(`Waking Strata (${res.profile || 'default profile'}) in the background. Click Refresh in a moment once loaded.`);
+      await refreshAll(false);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  async function stopStrataNow() {
+    const ok = await showConfirm('Stop Strata?', 'This drains and stops the background Strata server. You can wake it again anytime.');
+    if (!ok) return;
+    try {
+      const profile = $('cfg-strata-profile').value;
+      const res = await api('/api/strata/stop', { method: 'POST', body: profile ? { profile } : {} });
+      toast(`Stopped Strata profile ${res.profile || ''}`);
+      await refreshAll(false);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  async function setupStrataBackground({ startNow = false } = {}) {
+    try {
+      const profile = $('cfg-strata-profile')?.value || state.data?.config?.strataProfile || '';
+      const startOnBoot = $('cfg-strata-boot')?.getAttribute('aria-pressed') !== 'false';
+      const autoStart = $('cfg-strata-start')?.getAttribute('aria-pressed') !== 'false';
+      const res = await api('/api/strata/background', {
+        method: 'POST',
+        body: { action: 'install', profile, startOnBoot, autoStart, startNow },
+      });
+      toast(res.message || 'Strata background auto-start configured');
+      await refreshAll(true);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  async function removeStrataBackground() {
+    const ok = await showConfirm('Remove Strata Auto-Start?', 'Removes the OS background startup task for Strata. You can re-enable it anytime.');
+    if (!ok) return;
+    try {
+      const res = await api('/api/strata/background', { method: 'POST', body: { action: 'remove' } });
+      toast(res.message || 'Removed Strata background auto-start');
+      await refreshAll(true);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  // A model's username, typed right inside the model card: Enter or Save keeps it, Clear removes it, Escape cancels.
   function editUsername(main, meta, model, current) {
     if (main.querySelector('.username-form')) return;
     const form = document.createElement('div');
@@ -485,10 +855,10 @@
     cancel.className = 'btn sm ghost';
     cancel.textContent = 'Cancel';
     const close = () => { form.remove(); meta.classList.remove('hidden'); };
-    const submit = async () => {
+    const submit = async (val = input.value.trim()) => {
       save.disabled = true;
       try {
-        const res = await api('/api/username', { method: 'POST', body: { model, username: input.value.trim() } });
+        const res = await api('/api/username', { method: 'POST', body: { model, username: val } });
         await refreshState();
         toast(res.username ? `${model} shows as @${res.username} on GitHub` : `${model} shows its full name on GitHub again`);
       } catch (err) {
@@ -497,30 +867,40 @@
         input.focus();
       }
     };
-    save.onclick = submit;
+    save.onclick = () => submit();
     cancel.onclick = close;
     input.onkeydown = (e) => {
       if (e.key === 'Enter') { e.preventDefault(); submit(); }
       if (e.key === 'Escape') { e.preventDefault(); close(); }
     };
-    form.append(input, save, cancel);
+    form.append(input, save);
+    if (current) {
+      const clear = document.createElement('button');
+      clear.className = 'btn sm';
+      clear.textContent = 'Clear';
+      clear.onclick = () => submit('');
+      form.appendChild(clear);
+    }
+    form.appendChild(cancel);
     meta.classList.add('hidden');
     main.appendChild(form);
     input.focus();
     input.select();
   }
 
-  async function selectModel(modelName) {
+  async function selectModel(modelName, { wake = false } = {}) {
     try {
-      const res = await api('/api/select-model', { method: 'POST', body: { role: state.role, model: modelName } });
-      await refreshState();
+      const res = await api('/api/select-model', { method: 'POST', body: { role: state.role, model: modelName, wake } });
+      await refreshAll(false);
       const label = state.role === 'default' ? 'All roles' : state.role;
-      toast(modelName ? `${label} set to ${modelName}` : `${label} reset to default`);
-      // A Strata model: what was set up so a review can start Strata (or why it couldn't be).
+      toast(modelName ? `${label} set to ${formatModelLabel(modelName)}` : `${label} reset to default`);
       if (res.strataStart) {
         const s = res.strataStart;
-        if (s.ok) toast(`Reviews start Strata (profile ${s.profile}) when it isn't running${s.task ? ', also from the runner service' : ''}.`);
+        if (s.ok) toast(`Strata profile ${s.profile} configured for background auto-start${s.task ? ` (${s.task})` : ''}.`);
         else toast(s.error, true);
+      }
+      if (res.strataWoke?.started) {
+        toast(`Waking Strata (${res.strataWoke.profile || 'profile'}) in the background...`);
       }
     } catch (err) {
       toast(err.message, true);
@@ -529,12 +909,49 @@
 
   async function updateConfig(patch, okMsg) {
     try {
-      await api('/api/config', { method: 'POST', body: patch });
-      await refreshState();
+      const res = await api('/api/config', { method: 'POST', body: patch });
+      await refreshAll(Boolean(patch.syncStrataBackground));
       if (okMsg) toast(okMsg);
+      if (res.strataBackground && !res.strataBackground.ok && !res.strataBackground.skipped && res.strataBackground.error) {
+        toast(`Strata background: ${res.strataBackground.error}`, true);
+      }
     } catch (err) {
       toast(err.message, true);
     }
+  }
+
+  function collectSettingsPayload() {
+    const numOr = (raw, fallback) => {
+      const s = String(raw ?? '').trim();
+      if (!s) return fallback;
+      const n = Number(s);
+      return Number.isFinite(n) ? n : fallback;
+    };
+    const temp = numOr($('cfg-temperature').value, 0.1);
+    const timeoutSec = numOr($('cfg-timeout').value, 300);
+    const strataWaitSec = numOr($('cfg-strata-wait').value, 600);
+    const port = Math.round(numOr($('cfg-port').value, 17420));
+    return {
+      ollamaUrl: $('cfg-ollama-url').value.trim(),
+      strataUrl: $('cfg-strata-url').value.trim(),
+      strataProfile: $('cfg-strata-profile').value.trim(),
+      strataAutoStart: $('cfg-strata-start').getAttribute('aria-pressed') === 'true',
+      strataStartOnBoot: $('cfg-strata-boot').getAttribute('aria-pressed') === 'true',
+      strataWaitMs: Math.round(strataWaitSec * 1000),
+      reviewMode: $('cfg-review-mode').value,
+      reviewTools: $('cfg-review-tools').value,
+      autoFix: $('cfg-autofix').getAttribute('aria-pressed') === 'true',
+      thinking: $('cfg-thinking').value,
+      numCtx: Number($('cfg-num-ctx').value) || 0,
+      temperature: temp,
+      timeoutMs: Math.round(timeoutSec * 1000),
+      botName: $('cfg-bot-name').value.trim(),
+      botEmail: $('cfg-bot-email').value.trim(),
+      mentionHandle: $('cfg-mention').value.trim(),
+      port,
+      runnerDir: $('cfg-runner-dir').value.trim(),
+      syncStrataBackground: true,
+    };
   }
 
   function setJobRunning(running) {
@@ -594,6 +1011,25 @@
     }
   }
 
+  async function submitAddUsername() {
+    const model = $('uname-add-model').value.trim();
+    const username = $('uname-add-value').value.trim();
+    if (!model) {
+      toast('Pick or type a model name first.', true);
+      $('uname-add-model').focus();
+      return;
+    }
+    try {
+      const res = await api('/api/username', { method: 'POST', body: { model, username } });
+      $('uname-add-model').value = '';
+      $('uname-add-value').value = '';
+      await refreshState();
+      toast(res.username ? `${model} now displays as @${res.username} on GitHub` : `Removed username for ${model}`);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
   // Wire navigation
   document.querySelectorAll('.nav-btn').forEach((btn) => {
     btn.onclick = () => {
@@ -602,6 +1038,7 @@
       document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${state.view}`));
       if (state.view === 'review' && !state.prs.length) refreshPrs();
       if (state.view === 'setup' && !state.setup) refreshSetup();
+      if (state.view === 'settings' && !state.strataInfo) refreshStrataInfo(false);
     };
   });
 
@@ -620,7 +1057,9 @@
     state.search = e.target.value;
     renderModels();
   };
-  $('btn-refresh-models').onclick = () => refreshState();
+  $('btn-refresh-models').onclick = () => refreshAll(true);
+  $('btn-sidebar-wake-strata').onclick = () => wakeStrataNow();
+  $('btn-models-wake-strata').onclick = () => wakeStrataNow();
 
   document.querySelectorAll('#quick-mode-group .seg').forEach((btn) => {
     btn.onclick = () => updateConfig({ reviewMode: btn.dataset.mode }, `Review mode: ${btn.dataset.mode}`);
@@ -630,10 +1069,32 @@
     updateConfig({ autoFix: next }, `Auto-fix ${next ? 'enabled' : 'disabled'}`);
   };
 
+  // Settings toggles & actions
+  $('btn-add-username').onclick = submitAddUsername;
+  $('uname-add-value').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); submitAddUsername(); } };
+  $('uname-add-model').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('uname-add-value').focus(); } };
+
+  $('cfg-strata-boot').onclick = () => {
+    const next = !state.data?.config?.strataStartOnBoot;
+    updateConfig(
+      { strataStartOnBoot: next, syncStrataBackground: true },
+      next ? 'Strata will start automatically in the background after reboot' : 'Strata boot auto-start turned off',
+    );
+  };
   $('cfg-strata-start').onclick = () => {
     const next = !state.data?.config?.strataAutoStart;
-    updateConfig({ strataAutoStart: next }, next ? 'Reviews start Strata when they need it' : 'Reviews no longer start Strata');
+    updateConfig({ strataAutoStart: next }, next ? 'Reviews will wake Strata when needed' : 'Reviews will not wake Strata');
   };
+  $('cfg-autofix').onclick = () => {
+    const next = !state.data?.config?.autoFix;
+    updateConfig({ autoFix: next }, `Auto-fix ${next ? 'enabled' : 'disabled'}`);
+  };
+
+  $('btn-refresh-strata-status').onclick = () => refreshAll(true);
+  $('btn-strata-bg-install').onclick = () => setupStrataBackground({ startNow: false });
+  $('btn-strata-wake').onclick = () => wakeStrataNow($('cfg-strata-profile').value);
+  $('btn-strata-stop').onclick = () => stopStrataNow();
+  $('btn-strata-bg-remove').onclick = () => removeStrataBackground();
 
   $('pr-select').onchange = () => renderReviewMeta();
   $('btn-refresh-prs').onclick = () => refreshPrs();
@@ -658,28 +1119,61 @@
     try {
       const u = $('cfg-ollama-url').value.trim();
       const res = await api(`/api/models?ollamaUrl=${encodeURIComponent(u)}`);
-      if (res.ollama.ok) toast(`Connected to Ollama v${res.ollama.version} (${res.models.length} models)`);
-      else toast(`Offline: ${res.ollama.error}`, true);
+      if (res.ollama.ok) toast(`Connected to Ollama v${res.ollama.version} (${res.models.filter((m) => m.server !== 'strata').length} Ollama models)`);
+      else toast(`Ollama offline: ${res.ollama.error}`, true);
     } catch (err) {
       toast(err.message, true);
     }
   };
 
-  $('btn-save-settings').onclick = () => updateConfig({
-    ollamaUrl: $('cfg-ollama-url').value.trim(),
-    strataUrl: $('cfg-strata-url').value.trim(),
-    strataAutoStart: $('cfg-strata-start').getAttribute('aria-pressed') === 'true',
-    thinking: $('cfg-thinking').value,
-    numCtx: Number($('cfg-num-ctx').value) || 0,
-    botName: $('cfg-bot-name').value.trim(),
-    botEmail: $('cfg-bot-email').value.trim(),
-    mentionHandle: $('cfg-mention').value.trim(),
-  }, 'Settings saved');
+  $('btn-test-strata').onclick = async () => {
+    try {
+      const u = $('cfg-strata-url').value.trim();
+      const res = await api('/api/strata/test', { method: 'POST', body: { strataUrl: u } });
+      if (res.running) toast(`Connected to Strata (${res.count} model${res.count === 1 ? '' : 's'} loaded)`);
+      else toast(`Strata is not answering at ${res.url}`, true);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  };
+
+  const saveAllSettings = () => updateConfig(collectSettingsPayload(), 'All settings saved');
+  $('btn-save-settings').onclick = saveAllSettings;
+  $('btn-save-settings-top').onclick = saveAllSettings;
+
+  $('btn-reset-settings').onclick = async () => {
+    const ok = await showConfirm(
+      'Reset settings to defaults?',
+      'Resets server URLs, review mode, inference settings, and port to defaults. Your GitHub App bot identity and saved model usernames will be kept.',
+    );
+    if (!ok) return;
+    try {
+      await api('/api/config/reset', { method: 'POST', body: { keepIdentity: true, keepUsernames: true } });
+      await refreshAll(true);
+      toast('Settings reset to defaults (bot identity & usernames kept)');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  };
 
   $('btn-sync-gh-vars').onclick = async () => {
     try {
       const res = await api('/api/sync-github-vars', { method: 'POST', body: {} });
       toast(`Synced to GitHub: ${(res.updated || []).join(', ')}`);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  };
+
+  $('btn-clear-gh-vars').onclick = async () => {
+    const ok = await showConfirm(
+      'Clear GitHub repository variable overrides?',
+      'Removes COMEDY_AGENT_MODEL and COMEDY_AGENT_REVIEW_MODE from GitHub repo variables so workflows always read your local ComedyAgent app config directly.',
+    );
+    if (!ok) return;
+    try {
+      const res = await api('/api/sync-github-vars', { method: 'POST', body: { clear: true } });
+      toast(res.removed?.length ? `Cleared: ${res.removed.join(', ')}` : 'No GitHub variable overrides were set.');
     } catch (err) {
       toast(err.message, true);
     }
@@ -698,13 +1192,17 @@
     btn.textContent = 'Working...';
     try {
       const res = await api('/api/service/install', { method: 'POST', body: {} });
-      toast(res.message || 'Runner service updated');
+      toast(res.message || 'Runner service & Strata auto-start updated');
       await refreshSetup();
+      await refreshStrataInfo(true);
     } catch (err) {
       toast(err.message, true);
       await refreshSetup();
     }
   };
+  $('btn-setup-strata-install').onclick = () => setupStrataBackground({ startNow: false });
+  $('btn-setup-strata-wake').onclick = () => wakeStrataNow();
+
   document.querySelectorAll('#os-guide-tabs .seg').forEach((btn) => {
     btn.onclick = () => {
       state.osGuide = btn.dataset.os;
@@ -713,5 +1211,5 @@
     };
   });
 
-  refreshState();
+  refreshAll(false);
 })();
