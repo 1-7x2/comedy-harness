@@ -37,7 +37,7 @@ export function chatPictures(messages = [], numbers = new Map()) {
       const tool = m.toolName || said.get(m.toolCallId) || 'a tool';
       const files = (Array.isArray(m.media) ? m.media : []).filter((x) => x?.kind === 'image' && x.path && IMAGE_EXT.test(x.path) && !(m.media || []).some((o) => o !== x && o.preview === x.path));
       if (files.length) {
-        for (const f of files) { shot += 1; out.push({ ref: `Shot ${shot}`, kind: 'tool', n: shot, name: f.name || String(f.path).split(/[\\/]/).pop(), path: f.path, msg: m.id, tool }); }
+        for (const f of files) { shot += 1; out.push({ ref: `Shot ${shot}`, kind: 'tool', n: shot, name: f.name || String(f.path).split(/[\\/]/).pop(), path: f.path, ...(f.preview ? { copy: f.preview } : {}), msg: m.id, tool }); }
       } else if (/^data:image\//.test(String(m.shot || '')) && !m.soundShot) {
         shot += 1;
         const mm = /^data:([^;,]+)/.exec(m.shot);

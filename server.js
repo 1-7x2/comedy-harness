@@ -19,7 +19,7 @@ import { videoToolRoutes } from './lib/videotools.js';
 import { createOldCopies, sweepOldCopies, BACKUPS_FOLDER, COPY_NOTE } from './lib/oldcopies.js';
 import { makeTestCopy, listTestCopies, removeTestCopy, testCopyText } from './lib/testcopy.js';
 import { createRunning } from './lib/runningjobs.js';
-import { placeOutput, outputRoot, scratchRoot, scratchDir, listScratch, clearScratch, sweepScratch, keepScratch, ensureWorkFolders, tidyWorkFolders, moveOldScratch, WORK_FOLDERS, NOTES_FILE, readChatNotes, writeChatNotes, hasNotes, notesExcerpt } from './lib/workfolders.js';
+import { placeOutput, outputRoot, scratchRoot, scratchDir, listScratch, clearScratch, sweepScratch, keepScratch, ensureWorkFolders, SHOTS_FOLDER, keepScreenshot, tidyWorkFolders, moveOldScratch, WORK_FOLDERS, NOTES_FILE, readChatNotes, writeChatNotes, hasNotes, notesExcerpt } from './lib/workfolders.js';
 import { withFileLocks, canonicalPath } from './lib/filelock.js';
 import { eventBus, publish as publishEvent } from './lib/runtime/event-bus.js';
 import { createStreamStore, isStreamId } from './lib/runtime/streams.js';
@@ -54,6 +54,9 @@ import { toPowerShell, commandAdvice, suggestPaths, pcTools, onPath } from './li
 import { unifiedDiff } from './lib/diff.js';
 import { findBrowser, screenshotUrl } from './lib/shot.js';
 import { createCdpBrowser } from './lib/cdpbrowser.js';
+import { createEngineKeeper } from './lib/enginestop.js';
+import { toUserEngine, robotCheck } from './public/searchengines.js';
+import { cleanLeaks } from './public/leaks.js';
 import { browserSearch, formatWebResults, formatImageResults, IMAGE_ENGINES, strictImages } from './lib/browsersearch.js';
 import { createWebImages, formatFoundImages, aboutIt, searchOpenverse, searchCommons, searchBraveImages, searchSearxngImages } from './lib/webimages.js';
 import { ollamaLimits as readOllamaLimits, windowWhy } from './lib/ollamactx.js';
@@ -62,7 +65,7 @@ import { DOC_GUIDE } from './lib/office/docx.js';
 import { SHEET_GUIDE } from './lib/office/xlsx.js';
 import { PROVIDER_MAP, PROVIDERS } from './public/providers.js';
 import { detectLocalEngines, probeEngine, configuredLocalTargets, normalizeEngineUrl, isLocalEngineId, isLoopbackUrl, loadLocalModel, unloadLocalModel } from './lib/localengines.js';
-import { startSavedServers, startServer, startStatus, clearStartStatus, cleanStart, findStart, launch as launchServer, listening, startLine, strataCli, strataProfiles } from './lib/serverstart.js';
+import { startSavedServers, startServer, startStatus, clearStartStatus, cleanStart, findStart, watchStarts, launch as launchServer, listening, startLine, strataCli, strataProfiles } from './lib/serverstart.js';
 import { nameEngines } from './lib/serverapps.js';
 import { createCatalogStore } from './lib/modelcatalog.js';
 import { createProviderOAuth, normalizeOAuthConfig } from './lib/provideroauth.js';
@@ -234,6 +237,7 @@ const DEFAULT_SETTINGS = {
   projectScripts: {},            // project folder (lower case on Windows/macOS) -> [{ id, name, command, icon, onWorktree }]
   searxngUrl: '',                // a SearXNG instance the user runs (base URL, JSON format); used first when set
   webSearch: true,               // the AI may search the web (tool, or automatic search for models without tools)
+  browserSearch: 'duckduckgo',   // the Browser tab's search engine (public/searchengines.js): duckduckgo | google | bing | brave
   ollamaUrl: 'http://127.0.0.1:11434',
   defaultModel: null,            // { provider, name }: only a fallback now
   lastModel: null,               // { provider, name }: the model picked or sent with last; new chats start with it
@@ -588,7 +592,10 @@ async function recallFromIndex(query, exclude, workspace = '') {
   if (await sqlIndex.refresh().catch(() => false)) ids = terms.size ? sqlIndex.candidates(terms, { anyOf: true, exclude: exclude || '' }) : sqlIndex.latest(8, exclude || '');
   if (!ids) { await chatIndex.refresh(); ids = terms.size ? chatIndex.candidates(terms, { anyOf: true }) : chatIndex.latest(8, exclude); }
   const sessions = (await Promise.all(ids.filter((id) => id !== exclude).slice(0, 400).map((id) => readSession(id)))).filter(Boolean);
-  const results = recallChats(sessions, query, { exclude, workspace });
+  // (chats saved before answers were cleaned still hold made-up tags, and a model repeats what it reads: public/leaks.js)
+  const names = Object.keys(tools);
+  const clean = sessions.map((s) => ({ ...s, messages: (s.messages || []).map((m) => (m?.role === 'assistant' && /<\w/.test(m.content || '') ? { ...m, content: cleanLeaks(m.content, names) } : m)) }));
+  const results = recallChats(clean, query, { exclude, workspace });
   return Promise.all(results.map(async (r) => {
     const { text } = await readChatNotes(scratchDirFor(r.id), { max: 4000 });
     return hasNotes(text) ? { ...r, notes: notesExcerpt(text, 400) } : r;
@@ -1173,6 +1180,7 @@ function setUpWorkFolders() {
   workFoldersRun ||= (async () => {
     const root = outputRoot();
     const made = await ensureWorkFolders(root);
+    await fsp.mkdir(path.join(root, SHOTS_FOLDER), { recursive: true }); // where the pictures the AI takes go (keepShot)
     const mark = path.join(DATA, 'workfolders.json');
     let done = {};
     try { done = JSON.parse(fs.readFileSync(mark, 'utf8')); } catch { /* not yet */ }
@@ -2682,7 +2690,14 @@ async function browserInteract(args = {}, sessionId = 'default', ctx = {}) {
     global.electronBrowserBlocked = blockedAddress; // the engine checks every page it is sent to as well
     if (action !== 'navigate' && st.navJob) await st.navJob.catch(() => {}); // web_fetch's page may still be loading
     const mapped = legacyBrowserOp(action, args);
-    const r = await global.electronBrowser.op(sessionId, mapped.op, mapped.args, { by: 'ai', signal: ctx?.signal });
+    const swap = ['navigate', 'open'].includes(mapped.op) ? toUserEngine(mapped.args.url, settings.browserSearch) : null; // (public/searchengines.js)
+    if (swap) mapped.args.url = swap.url;
+    let r = await global.electronBrowser.op(sessionId, mapped.op, mapped.args, { by: 'ai', signal: ctx?.signal });
+    // A robot check is never worked around: the page the AI asked for opens after all.
+    if (swap && robotCheck(r.text)) {
+      r = await global.electronBrowser.op(sessionId, 'navigate', { url: args.url, tab: r.tab }, { by: 'ai', signal: ctx?.signal });
+      r.text = `${r.text}\n\n(${swap.name}, the user's search engine, asked for a robot check, so this is Google.)`;
+    } else if (swap) r.text = `${r.text}\n\n(Searched with ${swap.name}, the user's search engine, instead of Google. If the user asked for Google itself, open https://www.google.com/ and search there.)`;
     const legacy = await global.electronBrowser.legacyState(sessionId); // the old browserView shape, for the pane
     Object.assign(st, legacy, { engine: 'electron', updatedAt: Date.now() });
     if (r.screenshot) st.screenshot = r.screenshot;
@@ -3878,7 +3893,7 @@ const tools = {
   // Linux).
   async screen_capture(args = {}, ws, ctx = {}) {
     const r = await takeScreenCapture({ display: args.display, chatId: ctx.sessionId, helper: async () => (await computerUse()).c });
-    const card = saveShot(r.image, ctx.sessionId);
+    const card = await saveShot(r.image, ctx.sessionId);
     const which = r.whole ? ', the whole desktop: Wayland gives every screen as one picture' : r.displays > 1 ? `, screen ${(Number(args.display) || 0) + 1} of ${r.displays}` : '';
     const away = r.how === 'electron' || (r.how === 'helper' && (typeof global.electronScreenCapture === 'function' || !!global.electronDock))
       ? 'Comedy Harness got out of the way first, so it is not in the picture.'
@@ -4724,11 +4739,11 @@ function registerMedia(file) {
   try { fs.writeFileSync(MEDIA_LIST, JSON.stringify([...set])); } catch { /* the card just cannot preview it */ }
 }
 // Screenshots the AI took (computer use's screenshot and zoom, screen_capture) are saved for the chat's picture cards:
-// DATA/screenshots/<chat>, the newest 300 in all. They can show private things, so they stay in Comedy Harness's own
-// data (never in a project) and go when their chat is deleted.
+// DATA/screenshots/<chat>, the newest 300 in all, gone when their chat is deleted. The user's own copy is in
+// Documents\Comedy Harness\Screenshots (keepShot), where the card's "Show in folder" goes; never in a project.
 const SHOT_DIR = path.join(DATA, 'screenshots');
 const shotChat = (id) => String(id || 'other').replace(/[^\w-]/g, '').slice(0, 80) || 'other';
-function saveShot(dataUrl, chatId, label = 'Screenshot') {
+async function saveShot(dataUrl, chatId, label = 'Screenshot') {
   const m = /^data:image\/(png|jpeg);base64,/.exec(String(dataUrl || ''));
   if (!m) return null;
   try {
@@ -4744,8 +4759,24 @@ function saveShot(dataUrl, chatId, label = 'Screenshot') {
     registerMedia(file);
     pruneShots();
     const size = imageSize(buf);
-    return { kind: 'image', path: file, name: path.basename(file), mime: `image/${m[1]}`, size: buf.length, ...(size ? { width: size.w, height: size.h } : {}) };
+    const own = await keepShot(dataUrl, label);
+    return { kind: 'image', path: own || file, ...(own ? { preview: file } : {}), name: path.basename(own || file), mime: `image/${m[1]}`, size: buf.length, ...(size ? { width: size.w, height: size.h } : {}) };
   } catch { return null; }
+}
+// Every picture of the screen or of a page that a model takes, in Documents\Comedy Harness\Screenshots
+// (lib/workfolders.js keepScreenshot). Only from the app's own data folder: a test copy leaves the user's folders alone.
+async function keepShot(picture, label = 'Screenshot', where = '') {
+  if (!sharedFoldersMine()) return '';
+  try { const file = await keepScreenshot(picture, { label, where }); if (file) registerMedia(file); return file; }
+  catch (e) { logLine('errors.log', `screenshot not kept: ${e.message}`); return ''; }
+}
+// A tool's answer with its picture kept there, and the model told where (to hand it over when the user asks for it).
+async function withShotKept(out, label) {
+  const picture = out?.meta?.image || out?.meta?.browserState?.screenshot;
+  if (!picture || typeof out !== 'object') return out;
+  let where = ''; try { where = new URL(out.meta.browserState?.url || '').hostname.replace(/^www\./, ''); } catch { /* not a page */ }
+  const file = await keepShot(picture, label, where);
+  return file ? { ...out, text: `${out.text ?? ''}\n\n(Saved as ${file})`, meta: { ...out.meta, savedShot: file } } : out;
 }
 function pruneShots(keep = 300) {
   try {
@@ -4788,7 +4819,7 @@ tools.computer = async (args = {}, ws, ctx = {}) => {
   // A screenshot or close-up the AI asked for shows in the chat as a picture card (the pictures after each click do not).
   const act = String(args.action || '').toLowerCase();
   if ((act === 'screenshot' || act === 'zoom') && r?.meta?.image) {
-    const card = saveShot(r.meta.image, ctx.sessionId, act === 'zoom' ? 'Close-up' : 'Screenshot');
+    const card = await saveShot(r.meta.image, ctx.sessionId, act === 'zoom' ? 'Close-up' : 'Screenshot');
     if (card) r.meta.media = [card];
   }
   return r;
@@ -7607,7 +7638,7 @@ async function handleApi(req, res, url) {
     // mcp_<server>_<tool> (lib/mcpservers.js). Extension tools (lib/extensions.js) route here too with the same approvals.
     // On an SSH project (lib/remote.js) the file and command tools run over ssh.
     let fn = ((REMOTE_TOOLS.has(toolName) || WSL_TOOLS.has(toolName) || DOCKER_TOOLS.has(toolName)) && ((a, w, c) => { const ef = envToolFor(toolName, w, c); return ef ? ef(a, c) : tools[toolName](a, w, c); })) || tools[toolName] || (toolName.startsWith('rea_') ? (a, ws, c) => reaCall(toolName.slice(4), a, ws, settings, undefined, chatOfRea(c?.sessionId))
-      : toolName.startsWith('mcp_') ? (a, ws, c) => mcpCall(settings, ws, toolName, a, { signal: c?.signal }) : null);
+      : toolName.startsWith('mcp_') ? async (a, ws, c) => { const out = await mcpCall(settings, ws, toolName, a, { signal: c?.signal }); return /screen_?shot|screen_?capture/i.test(toolName) ? withShotKept(out, 'Screenshot') : out; } : null);
     const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, toolCallId, runId } = await readBody(req);
     if (!fn) {
       const extTool = await extensions.getTool(toolName, workspace || '').catch(() => null);
@@ -8193,9 +8224,19 @@ export {
   recallFromIndex,
 };
 
+// The other tools that photograph a page: their pictures are kept too (computer and screen_capture do it themselves).
+for (const [name, took, label] of [
+  ['web_interact', (a) => /^(?:screenshot|zoom)$/.test(a.action), (a) => (a.action === 'zoom' ? 'Browser close-up' : 'Browser')],
+  ['preview_screenshot', () => true, () => 'Browser'],
+  ['user_browser', (a) => a.action === 'screenshot', () => 'Your browser'],
+  ['run_e2e', () => true, () => 'Failed test'],
+]) {
+  const run = tools[name]; if (!run) continue;
+  tools[name] = async (args = {}, ws, ctx) => { const out = await run.call(tools, args, ws, ctx); return took(args || {}) ? withShotKept(out, label(args || {})) : out; };
+}
 setTimeout(() => { try { pcTools(); } catch { /* the prompt just says less */ } }, 1500).unref?.(); // looked up once, off the startup path
 // REA, the other MCP servers and the background tasks the AI started (dev servers, watchers) run as their own
-// processes: they go when Comedy Harness does (Ollama stays, see startOllama). Before, background tasks were left
+// processes: they go when Comedy Harness does (the engines it started too: engineKeeper). Before, background tasks were left
 // running, still holding their ports.
 // Whether screen_capture can see the screen from this process: the CLI and IDE sessions offer it only then.
 export const screenCaptureOk = () => !!screenCaptureWhere().how;
@@ -8304,7 +8345,7 @@ function checkAutomationsNow() {
 function automationsView() {
   return (settings.automations || []).map((a) => ({ ...a, nextRun: a.enabled ? nextAutomationRun(a) : null, running: autoRuns.has(a.id), cronError: a.every === 'cron' ? cronProblem(a.cron) : '' }));
 }
-process.on('exit', () => { runtimeStreams.stopAll(); runtimeTools.stopAll(); phoneBridge.stop().catch(() => {}); stopRea(); stopMcp(); stopBackgroundTasks(); stopLsp(); codeRunner.stopAll(); terminals.stopAll(); cdpBrowser?.destroy(); prWatcher.stopAll(); previewMgr.stopAll(); sandboxNetProxies.stopAllSync(); if (process.platform === 'win32') { try { cleanupSandboxGrants(DATA, { currentPid: process.pid }); } catch { /* ignore */ } } });
+process.on('exit', () => { try { engineKeeper.leave(); } catch (e) { console.error(`[engines] not stopped: ${e.message}`); } runtimeStreams.stopAll(); runtimeTools.stopAll(); phoneBridge.stop().catch(() => {}); stopRea(); stopMcp(); stopBackgroundTasks(); stopLsp(); codeRunner.stopAll(); terminals.stopAll(); cdpBrowser?.destroy(); prWatcher.stopAll(); previewMgr.stopAll(); sandboxNetProxies.stopAllSync(); if (process.platform === 'win32') { try { cleanupSandboxGrants(DATA, { currentPid: process.pid }); } catch { /* ignore */ } } });
 // The browser version (node server.js): Ctrl+C or closing its window ends the process without the 'exit' handlers
 // unless the signal is caught. (Not in the CLI, which handles its own keys, nor in the desktop app.)
 if (!EMBEDDED && process.env.COMEDY_NO_LISTEN !== '1') for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sig, () => process.exit(0));
@@ -8368,9 +8409,15 @@ if (process.env.COMEDY_NO_LISTEN === '1') {
 // Ollama's app ("ollama app.exe", as Windows starts it) only when there is no ollama.exe to start.
 // Never a second copy (only when nothing answers), never for an Ollama on another computer or another port. The page
 // keeps looking for it until it answers (app.js).
-// It keeps running when Comedy Harness closes, like an Ollama the user started: the next start finds it already up
-// and the model still loaded (for OLLAMA_KEEP in app.js), instead of starting Ollama and loading the model again
-// (about 15 s for gemma4:e4b). stopOllama is still here for tests and for closing it on purpose.
+// It stops when Comedy Harness closes, with its models, within 5 seconds (lib/enginestop.js; until 2026-12-16 it kept
+// running). An Ollama that was running already is the user's own and stays. stopOllama is here for tests and for closing
+// it on purpose.
+const engineKeeper = createEngineKeeper({ dataDir: DATA, log: (line) => console.log(`     ${line}`) });
+engineKeeper.join();
+watchStarts({
+  start: (e, r) => engineKeeper.started({ url: e.url, name: e.name || '', kind: e.kind || (/(?:^|[\\/"])lms(?:\.exe)?"?\s+server\s+start/i.test(r?.line || '') ? 'lmstudio' : ''), child: r?.child?.pid || 0, strata: cleanStart(e.start)?.strata || '' }),
+  ready: (e) => { engineKeeper.ready(e.url).catch(() => {}); },
+});
 let ollamaStarting = null;
 let ollamaChild = null; // the Ollama this process started (its app, or the server on its own), if any
 let ollamaHow = '';
@@ -8461,12 +8508,14 @@ export async function startOllama(opts = {}) {
     else return { started: false, why: 'not installed' };
     child.on('error', () => {}); child.unref();
     ollamaChild = child; ollamaHow = how; ollamaServerPid = 0;
+    if (!opts.url) engineKeeper.started({ url: u.href, name: 'Ollama', kind: 'ollama', child: how === 'tray app' || !win ? child.pid : 0, how });
   } catch (e) { return { started: false, why: e.message }; }
   // (unref'd waits: a CLI command that is done exits without waiting for Ollama)
   for (let i = 0; i < 40; i++) {
     await new Promise((r) => { const t = setTimeout(r, 500); t.unref?.(); });
     if (await up()) {
       if (win && ollamaChild === child) ollamaServerPid = await listenerOn(u.port || 80);
+      if (!opts.url) engineKeeper.ready(u.href, ollamaServerPid).catch(() => {});
       return { started: true, how, secs: (i + 1) / 2 };
     }
   }
@@ -8482,7 +8531,7 @@ ensureOllama().then((r) => { if (r.started) console.log(`     Ollama was not run
 // ---------------------------------------------------------------- saved model servers started with Comedy Harness
 // Like Ollama: every server saved in Settings → Models & keys → Model servers on this PC with "Start it when Comedy
 // Harness opens" (Strata through its own strata runtime start, others by the command that started them) is started
-// when nothing listens on its port, and keeps running when Comedy Harness closes (lib/serverstart.js). Off with
+// when nothing listens on its port, and stops when Comedy Harness closes (lib/enginestop.js). Off with
 // COMEDY_ENGINE_AUTO=0 or COMEDY_NO_OLLAMA_START=1 (checks and throwaway servers: never the user's own servers).
 export function startModelServers() {
   if (process.env.COMEDY_ENGINE_AUTO === '0' || process.env.COMEDY_NO_OLLAMA_START === '1') return Promise.resolve([]);

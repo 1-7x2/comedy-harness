@@ -3859,3 +3859,17 @@
 3933	„Beim Anmelden starten“ entfernt
 3934	Beim Anmelden starten: {0}
 3935	Heruntergeladen und geprüft: {0}. Installiere es selbst: Im Ordner von Comedy Harness liegen auch andere Dateien, und ein Update ersetzt den ganzen Ordner.
+3936	Nachdenken und Suche
+3937	Im Web gesucht
+3938	Sucht im Web nach „{0}“
+3939	Gelesene Quellen
+3940	{0} Websites
+3941	1 Website
+3942	Was gelesen wurde
+3943	Was gefunden wurde
+3944	Alle Websites zeigen
+3945	Vorheriges Bild (←)
+3946	Nächstes Bild (→)
+3947	Suchmaschine …
+3948	Ohne KI-Antworten über den Ergebnissen
+3949	Der Browser-Tab sucht jetzt mit {0}

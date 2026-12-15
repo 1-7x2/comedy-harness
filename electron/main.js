@@ -286,6 +286,6 @@ if (setupMode) {
   // With the tray on, closing the last window keeps the app running there (Quit in its menu ends it).
   // (quitting: saving the chats first cancelled that quit, so it goes on here, also when the tray would keep the app)
   app.on('window-all-closed', () => { if (quitting.value || !desk?.keepInTray?.()) app.quit(); });
-  // (An Ollama that Comedy Harness started keeps running after it closes, so the next start finds the model loaded:
-  // server.js startOllama.)
+  // (The engines Comedy Harness started, Ollama and the saved model servers, stop with it within 5 seconds: server.js
+  // engineKeeper. Closed to the tray it is still open, and they stay.)
 }

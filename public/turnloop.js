@@ -18,6 +18,7 @@ import { BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE } from './te
 import { buildRequest as asksToBuild } from './projects.js';
 import { intentText } from './plugins/intents.js';
 import { cleanEcho, ECHO_RE } from './steer.js';
+import { cleanLeaks, splitThink } from './leaks.js';
 import { needsFacts, unsupportedNames } from './textrules.js';
 import { checkReply, fixReply, tidyReply, bugSweepNote } from './plugins/index.js';
 import { knowledgeGap, lookupEmpty } from './lookup.js';
@@ -518,7 +519,7 @@ export async function runTurnLoop(host, t) {
     const loadNow = reply.toolCalls.map((tc) => tc.activate).filter(Boolean);
     if (loadNow.length) host.activate(loadNow);
     reply.echoed = !reply.toolCalls.length && (TOOL_WRAP_RE.test(reply.content || '') || ECHO_RE.test(reply.content || '')); // a made-up tool result (public/steer.js)
-    if (reply.content) reply.content = cleanEcho(reply.content.replace(/<\/?tool_(?:response|call|result)>\s*/g, '')); // small models echo the wrapper around a tool result, and the harness's own notes
+    tidyAnswer(reply, tools); // small models echo the wrapper around a tool result, and the harness's own notes
     if (reply.content) reply.content = host.fixNames(reply.content); // "Delta Rune" -> "Deltarune", as the user or the sources spell it
     if (reply.content && !reply.toolCalls.length && t.asked) reply.content = fixReply(t.asked, reply.content); // pun spelling echoed back -> the real name; a wrong count or date -> the exact one (hidden plugins)
     if (!reply.toolCalls.length && reply.content) {
@@ -596,6 +597,16 @@ export async function runTurnLoop(host, t) {
   return { done };
 }
 
+// What a model wrote that is not meant for the user is taken out of its answer (public/leaks.js, public/steer.js):
+// made-up tags, marks of its chat format, the harness's notes copied back. Thinking sent inside the answer goes where
+// thinking goes.
+function tidyAnswer(reply, tools = []) {
+  if (!reply.content) return;
+  const { think, text } = splitThink(reply.content);
+  if (think) { reply.reasoning = [reply.reasoning, think].filter((x) => String(x || '').trim()).join('\n\n'); reply.content = text; }
+  reply.content = cleanEcho(cleanLeaks(reply.content, tools.map((d) => d.function?.name || d.name || '')));
+}
+
 // The forced final answer: one model call with no tools offered, from the request as it stands plus the budget note.
 // A call written as text is not run now (the budget is up); its thought, if any, stands as the answer. null when the
 // call failed or came back empty: the turn still ends, and stepLimit says so.
@@ -608,6 +619,7 @@ async function forcedFinalStep(host, t, stuck = false) {
     await host.stream(reply, req, { tools: [], replay: '' });
     host.replyEnded(reply);
     if (!stuck) reply.forcedFinal = true;
+    tidyAnswer(reply);
     if (reply.toolCalls?.length) { reply.content = reply.content || reply.reasoning || ''; reply.toolCalls = []; }
     if (!String(reply.content || '').trim()) { host.leave(reply); return null; }
     return reply;

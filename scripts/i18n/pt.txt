@@ -3858,3 +3858,17 @@
 3933	"Iniciar ao entrar" foi removido
 3934	Iniciar ao entrar: {0}
 3935	Baixado e verificado: {0}. Instale você mesmo: a pasta do Comedy Harness também contém outros arquivos, e uma atualização substitui a pasta inteira.
+3936	Raciocínio e pesquisa
+3937	Pesquisou na web
+3938	Pesquisando “{0}” na web
+3939	Fontes lidas
+3940	{0} sites
+3941	1 site
+3942	O que foi lido
+3943	O que foi encontrado
+3944	Mostrar todos os sites
+3945	Imagem anterior (←)
+3946	Próxima imagem (→)
+3947	Mecanismo de busca…
+3948	Sem respostas de IA acima dos resultados
+3949	A aba Navegador agora pesquisa com {0}

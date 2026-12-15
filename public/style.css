@@ -300,6 +300,60 @@ input[type=checkbox]:not(.switch):focus-visible, input[type=radio]:focus-visible
 .think { border-left: 2px solid color-mix(in srgb, var(--violet) 45%, transparent); margin: 4px 0 12px; padding: 1px 0 1px 13px; color: var(--muted); font-size: 13.5px; }
 .think summary { cursor: pointer; font-weight: 600; color: var(--violet); list-style: none; font-size: 13px; }
 .think summary::-webkit-details-marker { display: none; }
+/* ---- Thinking and search (public/thoughtline.js): thoughts and web look-ups as one line of steps. A step's mark is a
+   round of an odd number of screen pixels, so the line under it (1 pixel) runs through its exact middle. */
+.msg:empty { display: none; } /* its steps are in the next message's block */
+.tl { margin: 4px 0 12px; font-size: 13.5px; }
+.tl > summary { display: inline-flex; gap: var(--gap-7); max-width: 100%; min-height: 24px; cursor: pointer; list-style: none; color: var(--violet); font-size: 13px; line-height: 20px; border-radius: 6px; }
+.tl > summary::-webkit-details-marker, .tl-more > summary::-webkit-details-marker { display: none; }
+.tl > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tl > summary > .ic { flex: none; width: var(--odd-19); height: var(--odd-19); display: block; }
+.tl-head { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-facts { flex: none; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tl > summary > .tl-chev { align-self: baseline; width: var(--odd-13); height: var(--odd-13); color: var(--faint); transition: transform .15s; }
+.tl[open] > summary > .tl-chev { transform: rotate(180deg); }
+.tl > summary:hover > .tl-chev { color: var(--text); }
+.tl-list { max-height: min(60vh, 520px); overflow-y: auto; padding: 6px 8px 0 0; }
+.tl.live > .tl-list { max-height: 320px; }
+.tl-step { position: relative; display: flex; gap: var(--gap-10); padding-bottom: 14px; }
+.tl-step:last-child { padding-bottom: 4px; }
+.tl-step:not(:last-child)::before { content: ''; position: absolute; width: var(--dp, 1px); top: calc(var(--odd-19) + 7px); bottom: 1px; left: calc((var(--odd-19) - var(--dp, 1px)) / 2); background: var(--line-2); }
+.tl-mark { flex: none; display: grid; place-items: center; width: var(--odd-19); height: var(--odd-19); border-radius: 50%; background: var(--line-2); color: color-mix(in srgb, var(--text) 78%, transparent); }
+/* the icon's box is the circle's own box and its drawing sits inside by padding: two boxes of different sizes were each
+   rounded to the pixel grid, and at some zooms the icon came out beside the middle */
+.tl-mark .ic { width: var(--odd-19); height: var(--odd-19); padding: calc((var(--odd-19) - var(--odd-13)) / 2); box-sizing: border-box; display: block; overflow: visible; }
+.tl-mark .ic:has([href="#i-tick"]) { transform: translateY(-1%); } /* the tick's drawing is a hair low in its square */
+.tl-step.k-thought .tl-mark .ic { stroke-width: 2.6; }
+.tl-step.bad .tl-mark { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.tl-mark .spin { width: var(--odd-19); height: var(--odd-19); box-sizing: border-box; border: 2px solid var(--line-2); border-top-color: var(--violet); border-radius: 50%; animation: spin .8s linear infinite; }
+.tl-step.run .tl-mark { background: none; }
+.tl-main { position: relative; flex: 1; min-width: 0; }
+.tl-title { color: color-mix(in srgb, var(--text) 88%, transparent); font-size: 13.5px; font-weight: 600; line-height: 22px; overflow-wrap: anywhere; }
+.tl-step:is(.k-search, .k-read, .k-look, .k-action) .tl-title { color: var(--violet); }
+.tl-tool { font-family: var(--mono); font-size: 12.5px; } .tl-args { color: var(--muted); font-family: var(--mono); font-size: 12px; font-weight: 400; }
+.tl-ms { position: absolute; top: 0; right: 0; line-height: 22px; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; } .tl-main:has(> .tl-ms) > .tl-title { padding-right: 56px; }
+.tl .think-body, .trace .think-body { margin-top: 2px; line-height: 1.6; font-size: 13px; }
+.tl .think-body.plain, .trace .think-body.plain { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow-y: auto; }
+.trace .k-action > .tl-main > .think-body.plain { max-height: 96px; font-family: var(--mono); font-size: 12px; }
+.tl .think-body.md > :first-child, .trace .think-body.md > :first-child { margin-top: 0; }
+.tl .think-body.md > :last-child, .trace .think-body.md > :last-child { margin-bottom: 0; }
+.tl .think-body.md p, .trace .think-body.md p { margin: 0 0 8px; }
+.tl .think-body, .tl .think-body *, .tl .think-body *::marker, .trace .think-body, .trace .think-body *, .trace .think-body *::marker { color: var(--muted) !important; }
+.tl .think-body a, .tl .think-body .plink { text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent) !important; }
+/* the sites a search used, the pages that were read */
+.tl-sites { display: flex; flex-wrap: wrap; gap: var(--gap-6); margin-top: 6px; }
+.tl-chip { display: inline-flex; gap: var(--gap-5); max-width: 240px; padding: round(4.8px, var(--dp, 1px)) 10px; border: 0; border-radius: 99px; background: var(--code-bg); color: var(--muted); font: inherit; font-size: 12.5px; line-height: normal; text-decoration: none; cursor: pointer; }
+.tl-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-chip .ic { flex: none; width: var(--odd-15); height: var(--odd-15); display: block; }
+.trace .tl-chip, .trace .tl-chip.more .ic { background: var(--raise); } .trace .tl-more > summary { color: var(--muted); }
+.tl-chip:hover, .trace .tl-chip:hover { background: var(--hover); color: var(--text); }
+.tl-chip.more .ic + .ic { margin-left: -9px; } .tl-chip.more .ic { background: var(--code-bg); border-radius: 50%; }
+.tl-srcs { display: flex; flex-direction: column; margin-top: 4px; }
+.tl-src { display: flex; gap: var(--gap-7); padding: round(5.6px, var(--dp, 1px)) 8px; margin-left: -8px; border-radius: 8px; color: var(--text); font-size: 13px; line-height: normal; text-decoration: none; }
+.tl-src:hover { background: var(--hover); }
+.tl-src .ic { flex: none; width: var(--odd-15); height: var(--odd-15); display: block; color: var(--muted); }
+.tl-src-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tl-src-h { flex: none; margin-left: auto; color: var(--faint); font-size: 12px; }
+.tl-more { display: inline-block; margin: 4px 14px 0 0; } .tl-more[open] { display: block; margin-right: 0; } .tl-more > summary { display: inline-block; cursor: pointer; list-style: none; color: var(--faint); font-size: 12px; line-height: 20px; } .tl-more > summary:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
 /* What the user sent while the AI worked (/steer, /inject, Ctrl+Enter), where it was read */
 .steer-ev { display: flex; align-items: baseline; gap: var(--gap-6); margin: 4px 0 12px; padding: 1px 0 1px 13px; border-left: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); color: var(--muted); font-size: 13.5px; line-height: 20px; }
 .steer-ev .ic { align-self: center; flex: none; color: var(--accent); }
@@ -324,7 +378,7 @@ input[type=checkbox]:not(.switch):focus-visible, input[type=radio]:focus-visible
 .file-pill { font-size: 12.5px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px; }
 
 .tool { border: 1px solid var(--line); border-radius: 10px; margin: 7px 0; background: var(--panel); overflow: hidden; }
-.tool summary { padding: 7px 12px; cursor: pointer; display: flex; gap: 8px; align-items: center; font-size: 13.5px; list-style: none; }
+.tool summary { padding: 7px 12px; cursor: pointer; display: flex; gap: 8px; font-size: 13.5px; list-style: none; }
 .tool summary:hover { background: var(--hover); }
 .tool summary::-webkit-details-marker { display: none; }
 .t-name { font-family: var(--mono); font-weight: 600; font-size: 12.5px; flex: none; }
@@ -334,7 +388,12 @@ input[type=checkbox]:not(.switch):focus-visible, input[type=radio]:focus-visible
 .tool pre { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; max-height: 340px; }
 .tool.team { border-color: color-mix(in srgb, var(--violet) 40%, var(--line)); }
 .sub-list { border-top: 1px solid var(--line); padding: 6px 12px; }
-.sub-line { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+.sub-line { display: flex; gap: 8px; padding: 3px 0; font-size: 12.5px; }
+/* The AI's tool calls, all in the pink of "Searched the web": the icon and the tool's name (what you ran yourself with ! stays
+   white). A call drawn as one line is .tool-line. */
+.tool:not(.shell-card) > summary > .ic, .tool:not(.shell-card) > summary > .t-name, .sub-line > .ic, .sub-line > .t-name { color: var(--violet); }
+.tool-line { display: flex; gap: var(--gap-7); min-width: 0; margin: 6px 0; font-size: 13px; line-height: 20px; color: var(--violet); font-weight: 600; }
+.tool-line > span { min-width: 0; overflow-wrap: anywhere; } .tool-line .tl-args-plain { color: var(--muted); font-weight: 400; }
 /* run_code: the tool calls its script made */
 .nested-calls { max-height: 264px; overflow-y: auto; }
 .nested-head { font-size: 12px; color: var(--muted); padding: 2px 0 3px; }
@@ -489,6 +548,14 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 #img-viewer .iv-btn { width: calc(round(32.8px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); height: calc(round(32.8px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); padding: 0; border: 0; border-radius: 9.6px; display: inline-grid; place-items: center; background: transparent; color: var(--text); cursor: pointer; flex: none; transition: background .12s, color .12s; }
 #img-viewer .iv-top .iv-btn { background: rgba(255, 255, 255, .08); }
 #img-viewer .iv-btn:hover { background: var(--hover); }
+/* to the next and the previous picture: an arrow at each side, and which one this is under it */
+#img-viewer.turned { animation: none; }
+#img-viewer .iv-turn { position: fixed; top: calc(50% - 16.8px); z-index: 1; background: rgba(40, 40, 40, .82); box-shadow: inset 0 0 0 var(--dp, 1px) rgba(255, 255, 255, .12); }
+#img-viewer .iv-turn:hover { background: rgba(64, 64, 64, .95); }
+#img-viewer .iv-turn.prev { left: 16px; } #img-viewer .iv-turn.next { right: 16px; }
+#img-viewer .iv-count { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); font-size: 13px; line-height: normal; color: var(--text); font-variant-numeric: tabular-nums; }
+#img-viewer:has(.iv-hint) .iv-count { bottom: 38.4px; }
+#img-viewer.editing .iv-turn, #img-viewer.editing .iv-count { display: none; }
 #img-viewer .iv-top .iv-btn:hover { background: rgba(255, 255, 255, .15); }
 #img-viewer .iv-btn .ic { width: var(--odd-19); height: var(--odd-19); display: block; }  /* 41 px buttons, icon 19 (odd in odd) */
 #img-viewer .iv-btn.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 var(--dp, 1px) color-mix(in srgb, var(--accent) 45%, transparent); }
@@ -978,15 +1045,6 @@ input[type=range]:focus-visible::-webkit-slider-thumb { border-color: var(--acce
 .project-folder .studio-body p { margin: 0; font-size: 13.5px; line-height: 20.8px; color: var(--muted); }
 .mlink.real { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
 
-/* ---- Opened-link events in the chat */
-.think.link-ev { border-left-color: color-mix(in srgb, var(--ok) 55%, transparent); }
-.think.link-ev.bad { border-left-color: color-mix(in srgb, var(--bad) 55%, transparent); }
-.think.link-ev summary { display: flex; align-items: center; gap: var(--gap-7); color: var(--text); font-weight: 600; min-width: 0; }
-.think.link-ev summary .ic { width: 14px; height: 14px; display: block; color: var(--ok); }
-.think.link-ev.bad summary .ic { color: var(--bad); }
-.think.link-ev .ev-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.think.link-ev .ev-open { margin-left: auto; flex: none; font-weight: 500; font-size: 12px; color: var(--muted); text-decoration: none; padding: 1px 7px; border-radius: 6px; }
-.think.link-ev .ev-open:hover { color: var(--accent); background: var(--hover); }
 
 /* ---- Message footer: wraps as whole items, never mid-label */
 .msg .meta { flex-wrap: wrap; row-gap: 4px; }
@@ -1054,9 +1112,18 @@ html.desktop .menu { -webkit-app-region: no-drag; }
 html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 
 /* ---- Small line icons inside text (replace the old colored emoji) */
-.ic.inl { width: 14px; height: 14px; vertical-align: calc(.35em - 7px); flex: none; }
+.ic.inl { width: 14px; height: 14px; vertical-align: calc(.35em - 7px); vertical-align: round(calc(.35em - 7px), var(--dp, 1px)); flex: none; }
+/* An icon beside words, level with the middle of their capitals (.35em over the baseline). It hangs on the words' own
+   baseline, a whole number of screen pixels away: centred by its box it was rounded to the pixel grid apart from the
+   text, so the same row looked right, a pixel high or a pixel low depending on where it landed in the chat. */
+.tool > summary, .tool-line, .look-back, .sub-line, .think > summary, .tl > summary, .tl-chip, .tl-src, .tl-step, .data-flag { align-items: baseline; }
+.tool > summary > .ic, .tool-line > .ic, .look-back > .ic, .sub-line > .ic, .think > summary > .ic, .data-flag > .ic { position: relative; width: var(--odd-17); height: var(--odd-17); top: round(calc(var(--odd-17) / 2 - .35em), var(--dp, 1px)); }
+.tl > summary > .ic { position: relative; top: round(calc(var(--odd-19) / 2 - .35em), var(--dp, 1px)); }
+.tl > summary > .tl-chev { position: relative; top: round(calc(var(--odd-13) / 2 - .35em), var(--dp, 1px)); }
+.tl-mark { position: relative; top: round(calc(var(--odd-19) / 2 - .35em), var(--dp, 1px)); }
+.tl-chip > .ic, .tl-src > .ic { position: relative; top: round(calc(var(--odd-15) / 2 - .35em), var(--dp, 1px)); }
 .err .ic.inl { margin-right: 2px; }
-.think summary { display: flex; align-items: center; gap: var(--gap-6); }
+.think summary { display: flex; align-items: baseline; gap: var(--gap-6); }
 .md-box { display: inline-block; width: 13px; height: 13px; margin-right: 6px; vertical-align: -2px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--faint); }
 .md-box.on { background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.25 8.25l2.5 2.5 5-5.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 13px 13px no-repeat; box-shadow: none; }
 
@@ -2280,7 +2347,6 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .fork-card .fk-dot.wait { background: var(--accent-2); }
 .fork-card .fk-dot.done { background: var(--ok); }
 .fork-card .fk-chev { width: var(--odd-15); height: var(--odd-15); color: var(--faint); transform: rotate(-90deg); flex: none; }
-.fork-note .t-name { color: var(--text); }
 .ev-line.fork-done[data-fork]:not([data-fork=""]) { cursor: pointer; }
 
 /* ---- "12 passing · 1 failing · 0 pending" (public/checks.js): under a test run, and in a PR's Checks row. */
@@ -2382,8 +2448,8 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .ask-card .ask-pre:empty::before { content: attr(data-t); color: var(--faint); }
 /* ---- Safety rules (public/safety.js), 2026-12-09, roadmap Round D: a result whose text reads like instructions to the
    AI (under its card), and why an approval card always asks (a click that sends, deletes, buys…; a download's folder). */
-.data-flag { display: flex; align-items: center; gap: var(--gap-5); margin: -2px 0 8px 4px; font-size: 12.5px; line-height: normal; color: var(--accent-2); }
-.data-flag .ic { width: var(--odd-15); height: var(--odd-15); flex: none; }
+.data-flag { display: flex; gap: var(--gap-5); margin: -2px 0 8px 4px; font-size: 12.5px; line-height: normal; color: var(--accent-2); }
+.data-flag .ic { flex: none; }
 .approval .a-why { display: flex; align-items: flex-start; gap: var(--gap-6); margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; color: var(--text); }
 .approval .a-why .ic { width: var(--odd-15); height: var(--odd-15); flex: none; margin-top: var(--dp, 1px); color: var(--accent-2); }
 /* ---- Message box round (2026-12-10): the queue above the box, quotes ("Ask about this"), the Draft tag, Retry with
@@ -2438,7 +2504,7 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .ask-card .ask-chip { font-size: 11px; font-weight: 600; color: var(--accent-2); white-space: nowrap; }
 .ask-card .ask-done-q { font-size: 13.5px; font-weight: 600; color: var(--text); line-height: 1.45; }
 /* view_chat_image: "Looked again at" and the picture as a chip (thumbnail and name). */
-.look-back { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-6); margin: 6px 0; font-size: 13px; line-height: normal; color: var(--muted); }
+.look-back { display: flex; flex-wrap: wrap; gap: var(--gap-7); margin: 6px 0; font-size: 13px; line-height: normal; color: var(--violet); font-weight: 600; }
 .look-back > .ic { flex: none; }
 .look-back .lb-chip { display: inline-flex; align-items: center; gap: var(--gap-6); max-width: 100%; height: var(--odd-31); padding: 0 var(--gap-9) 0 var(--gap-3); border: var(--dp, 1px) solid var(--line-2); border-radius: 8px; background: var(--panel); color: var(--text); font: 12.5px/normal var(--font); cursor: zoom-in; }
 .look-back .lb-chip:hover { border-color: var(--muted); }
@@ -2665,7 +2731,6 @@ textarea.gu-input { resize: vertical; min-height: 72px; } .gu-input.num { width:
 .sl-left { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sl-why { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); }
 .sl-done { color: var(--ok); white-space: nowrap; font-variant-numeric: tabular-nums; } .sl-done:empty { display: none; }
-.sl-line { margin: 6px 0; font-size: 13px; }
 
 /* ---------------- the branch in the checkout chip and its menu (public/branchchip.js) */
 #checkout-label { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2685,19 +2750,10 @@ textarea.gu-input { resize: vertical; min-height: 72px; } .gu-input.num { width:
 /* ---------------- the reasoning trace of an answer (public/traceview.js) */
 .trace { max-width: 720px; margin: 12px 0 8px; border: var(--dp, 1px) solid var(--line-2); border-radius: 12px; background: var(--code-bg); overflow: hidden; }
 .tr-head { display: flex; align-items: center; gap: var(--gap-7); min-height: 40px; padding: 0 8px 0 12px; border-bottom: var(--dp, 1px) solid var(--line); font-size: 13px; line-height: normal; }
-.tr-head .tr-ico { width: var(--odd-17); height: var(--odd-17); display: block; color: var(--muted); } .tr-head > b { font-weight: 600; white-space: nowrap; }
+.tr-head .tr-ico { width: var(--odd-19); height: var(--odd-19); display: block; color: var(--violet); } .tr-head > b { font-weight: 600; white-space: nowrap; }
 .tr-facts { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
-.tr-steps { max-height: 440px; overflow: auto; padding: 4px 0; }
-.tr-step { display: flex; gap: 12px; padding: 8px 12px; } .tr-step + .tr-step { border-top: var(--dp, 1px) solid var(--line); }
-.tr-n { flex: none; width: 16px; text-align: right; color: var(--faint); font: 12px/1.6 var(--mono); }
-.tr-lines { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--gap-5); }
-.tr-line { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 0 12px; font-size: 12.5px; line-height: 1.6; }
-.tr-kind { color: var(--muted); font-weight: 600; } .k-thought .tr-kind { color: var(--accent-2); } .k-action .tr-kind { color: var(--warn); } .k-observation .tr-kind { color: var(--ok); } .k-final .tr-kind { color: var(--text); } .tr-line.bad .tr-kind { color: var(--bad); }
-.tr-text { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; color: var(--text); } .k-observation .tr-text, .k-action .tr-args { color: var(--muted); } .k-action .tr-text, .k-observation .tr-text { font-family: var(--mono); font-size: 12px; } .k-note .tr-text { color: var(--faint); }
-.k-observation .tr-text { max-height: 96px; overflow: auto; }
-.tr-ms { color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tr-steps.tl-list { max-height: 480px; padding: 10px 12px 6px; }
 .msg .meta [data-act="trace"][aria-expanded="true"] { color: var(--text); }
-@media (max-width: 640px) { .tr-line { grid-template-columns: 60px minmax(0, 1fr); } .tr-ms { display: none; } }
 
 /* ---------------- loading screen (public/boot.js; electron/loading.html draws the same box before the server is up) */
 #boot { position: fixed; inset: 0; z-index: 250; overflow: auto; background: var(--bg); transition: opacity .22s ease; }
