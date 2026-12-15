@@ -923,7 +923,7 @@ async function providerModels(p, force) {
   cloudCache.set(p.id, out);
   return out;
 }
-async function loadModels(force = false) {
+async function loadModels(force = false, { fast = false } = {}) {
   const m = state.models;
   const provs = configuredProviders();
   const [, lists] = await Promise.all([
@@ -938,13 +938,18 @@ async function loadModels(force = false) {
     }).catch(() => { m.ollama = []; m.ollamaOk = false; }),
     Promise.all(provs.map((p) => providerModels(p, force))),
     // Model servers on this PC besides Ollama: each is a provider of its own (OpenAI-style, no key), listed after Ollama.
-    api(`/api/local-engines${force ? '?force=1' : ''}`).then((r) => {
+    api(`/api/local-engines${force ? `?force=1${fast ? '&fast=1' : ''}` : ''}`).then((r) => {
       const list = [];
       for (const e of r.engines || []) {
         PROVIDER_MAP[e.id] = { id: e.id, name: e.name, wire: 'openai', local: true, keyOptional: true, discover: false, engine: e.kind, models: [] };
         for (const x of e.models || []) list.push({ provider: e.id, name: x.id, label: x.name || x.id, wire: 'openai', local: true, loaded: x.loaded !== false, caps: ['completion', ...(x.tools === false ? [] : ['tools']), ...(x.think ? ['thinking'] : []), ...(x.vision ? ['vision'] : [])], ctx: x.ctx || 8192 });
       }
       m.engines = list; m.engineList = r.engines || [];
+      // If any saved local server (Strata, llama.cpp, vLLM, LM Studio…) is still starting up, refresh once it comes online.
+      clearTimeout(loadModels._engineWarmTimer);
+      if ((r.configured || []).some((t) => t.starting)) {
+        loadModels._engineWarmTimer = setTimeout(() => { loadModels(true, { fast: true }).catch(() => {}); }, 3500);
+      }
     }).catch(() => { m.engines = []; m.engineList = []; }),
   ]);
   m.cloud = lists.flatMap((l) => l.models);

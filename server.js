@@ -58,8 +58,8 @@ import { LAYOUT_GUIDE } from './lib/office/pptx.js';
 import { DOC_GUIDE } from './lib/office/docx.js';
 import { SHEET_GUIDE } from './lib/office/xlsx.js';
 import { PROVIDER_MAP, PROVIDERS } from './public/providers.js';
-import { detectLocalEngines, configuredLocalTargets, normalizeEngineUrl, isLocalEngineId, isLoopbackUrl, loadLocalModel, unloadLocalModel } from './lib/localengines.js';
-import { startSavedServers, cleanStart, findStart, launch as launchServer, listening, startLine, strataCli, strataProfiles } from './lib/serverstart.js';
+import { detectLocalEngines, probeEngine, configuredLocalTargets, normalizeEngineUrl, isLocalEngineId, isLoopbackUrl, loadLocalModel, unloadLocalModel } from './lib/localengines.js';
+import { startSavedServers, startServer, startStatus, clearStartStatus, cleanStart, findStart, launch as launchServer, listening, startLine, strataCli, strataProfiles } from './lib/serverstart.js';
 import { nameEngines } from './lib/serverapps.js';
 import { createCatalogStore } from './lib/modelcatalog.js';
 import { createProviderOAuth, normalizeOAuthConfig } from './lib/provideroauth.js';
@@ -5002,12 +5002,12 @@ function cleanEngineEntry(e) {
 }
 const engineScanList = () => (settings.localEngineScan === false ? [] : undefined);
 const engineTargets = () => configuredLocalTargets({ localEngines: settings.localEngines, ollamaUrl: settings.ollamaUrl, builtIns: engineScanList() });
-function localEngines({ force = false } = {}) {
+function localEngines({ force = false, fast = false } = {}) {
   if (!force && engineCache && Date.now() - engineCache.at < 20000) return engineCache.promise;
-  const promise = detectLocalEngines({ localEngines: settings.localEngines, ollamaUrl: settings.ollamaUrl, builtIns: engineScanList(), timeoutMs: Number(process.env.COMEDY_ENGINE_PROBE_MS) || 600 })
+  const promise = detectLocalEngines({ localEngines: settings.localEngines, ollamaUrl: settings.ollamaUrl, builtIns: engineScanList(), timeoutMs: Number(process.env.COMEDY_ENGINE_PROBE_MS) || (force ? 2000 : 600) })
     // Each server named after the app that runs it (Strata, Jan…), not only its engine (lib/serverapps.js). A forced
-    // scan (the dialog) waits for that; the others use what is known and look up the rest in the background.
-    .then((r) => (process.env.COMEDY_ENGINE_APPS === '0' ? r : nameEngines(r, { force })))
+    // scan (the dialog) waits for that; fast status polls and unforced scans reuse cached names without respawning PS.
+    .then((r) => (process.env.COMEDY_ENGINE_APPS === '0' ? r : nameEngines(r, { force: force && !fast })))
     .catch((e) => ({ engines: [], models: [], errors: { scan: e.message } }));
   const entry = { at: Date.now(), promise, last: engineCache?.last || null };
   engineCache = entry;
@@ -5335,7 +5335,7 @@ async function handleApi(req, res, url) {
   if (await handleRuntimeRoutes(req, res, url) !== false) return; // the server runtime: turns, replies, tool runs (lib/routes/runtime.js)
   handlePhoneRoutes ||= createPhoneRoutes({ phone: phoneBridge, getSettings: () => settings, saveSettings, sync: syncPhone, send, readBody });
   if (await handlePhoneRoutes(req, res, url) !== false) return; // Approve from your phone (lib/routes/phone.js)
-  handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, cleanEngineEntry, serverStart: { findStart, launch: launchServer, listening, startLine, strataCli, strataProfiles }, PROVIDER_MAP, catalogStore, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
+  handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, cleanEngineEntry, serverStart: { findStart, launch: launchServer, startServer, startStatus, clearStartStatus, listening, startLine, strataCli, strataProfiles }, probeEngine, PROVIDER_MAP, catalogStore, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
   if (await handleModelRoutes(req, res, url) !== false) return; // the model proxies, catalog, sign-in and local engines (lib/routes/models.js)
   handleTurnRoutes ||= createTurnRoutes({ send, readBody, ID_RE, resolveIn, detectApp, shipState, workCheck, snapshotTurn, runtimeRunner, recallFromIndex, webSearch });
   if (await handleTurnRoutes(req, res, url) !== false) return; // what a turn's steps ask for: checks, ship state, snapshots, hooks, recall, search (lib/routes/turn.js)
@@ -5388,7 +5388,9 @@ async function handleApi(req, res, url) {
       if (k === 'oauthTokens' || k === 'providerOAuth') continue; // a sign-in writes the tokens; the OAuth app goes through /api/provider-oauth/config
       if (k === 'localEngines') {
         if (!Array.isArray(v)) continue;
+        const prev = settings.localEngines || [];
         settings.localEngines = v.filter((e) => e && typeof e === 'object' && isLoopbackUrl(e.url)).slice(0, 20).map(cleanEngineEntry);
+        for (const old of prev) if (!settings.localEngines.some((n) => n.url === old.url)) clearStartStatus(old.url);
         engineCache = null;
         continue;
       }
@@ -8081,7 +8083,11 @@ ensureOllama().then((r) => { if (r.started) console.log(`     Ollama was not run
 // COMEDY_ENGINE_AUTO=0 or COMEDY_NO_OLLAMA_START=1 (checks and throwaway servers: never the user's own servers).
 export function startModelServers() {
   if (process.env.COMEDY_ENGINE_AUTO === '0' || process.env.COMEDY_NO_OLLAMA_START === '1') return Promise.resolve([]);
-  return startSavedServers(settings.localEngines, { log: (line) => console.log(`     ${line}`) })
-    .then((r) => { if (r.some((x) => !x.error)) engineCache = null; return r; });
+  return startSavedServers(settings.localEngines, {
+    watch: true,
+    readyProbe: (u, e) => probeEngine({ id: e?.id || 'probe', name: e?.name || 'server', url: u, kind: e?.kind || 'auto', custom: true }, { timeoutMs: 1500 }).then((x) => Boolean(x?.ok)),
+    onReady: () => { engineCache = null; },
+    log: (line) => console.log(`     ${line}`),
+  }).then((r) => { if (r.some((x) => !x.error)) engineCache = null; return r; });
 }
 startModelServers().catch(() => {});

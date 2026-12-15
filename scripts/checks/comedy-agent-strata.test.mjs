@@ -297,3 +297,281 @@ test('the ComedyAgent app sets up the Strata start when a Strata model is picked
   const off = await (await fetch(`${base}/api/config`, { method: 'POST', headers: H, body: JSON.stringify({ strataAutoStart: false }) })).json();
   assert.equal(off.config.strataAutoStart, false);
 });
+
+// ------------------------------------------------------------------------------------------------ background boot service & full app settings
+const {
+  installStrataBackgroundServiceSync,
+  removeStrataBackgroundService,
+  getStrataBackgroundStatus,
+  wakeStrata,
+  STRATA_LAUNCHD_LABEL,
+  STRATA_SYSTEMD_UNIT,
+} = await import('../comedy-agent/strata.mjs');
+const { installService } = await import('../comedy-agent/install-service.mjs');
+const { spawnSync } = await import('node:child_process');
+const { fileURLToPath } = await import('node:url');
+
+test('Strata background auto-start registers across Windows (AtLogOn + wake), macOS (LaunchAgent), and Linux (systemd user + XDG fallback)', () => {
+  const port = 18080;
+  const env = standInStrataCli(port);
+  const homeDir = path.join(tmp, 'bg-home');
+  const agentDir = path.join(homeDir, '.comedy-agent');
+  fs.mkdirSync(agentDir, { recursive: true });
+
+  // Windows: AtLogOn trigger without -User/-Password/Highest, and removable
+  const winPs = [];
+  const winExec = (file, args) => { winPs.push([file, ...args]); return ''; };
+  const winOn = installStrataBackgroundServiceSync(
+    sanitizeConfig({ strataUrl: `http://127.0.0.1:${port}`, strataProfile: 'launch-qwen4', strataStartOnBoot: true }),
+    { env, platform: 'win32', homeDir, dir: agentDir, exec: winExec },
+  );
+  assert.equal(winOn.ok, true);
+  assert.equal(winOn.kind, 'scheduled-task');
+  assert.equal(winOn.atLogon, true);
+  assert.match(winPs[0].at(-1), /New-ScheduledTaskTrigger -AtLogOn/);
+  assert.match(winPs[0].at(-1), /-Trigger \$t/);
+  assert.doesNotMatch(winPs[0].at(-1), /-User|-Password|Highest/);
+  assert.equal(fs.existsSync(path.join(agentDir, 'start-strata.js')), true);
+
+  const winOff = installStrataBackgroundServiceSync(
+    sanitizeConfig({ strataUrl: `http://127.0.0.1:${port}`, strataProfile: 'launch-qwen4', strataStartOnBoot: false }),
+    { env, platform: 'win32', homeDir, dir: agentDir, exec: winExec },
+  );
+  assert.equal(winOff.ok, true);
+  assert.equal(winOff.atLogon, false);
+  assert.doesNotMatch(winPs[1].at(-1), /-Trigger \$t/);
+
+  const winStPs = [];
+  const winSt = getStrataBackgroundStatus({}, {
+    env, platform: 'win32', homeDir, dir: agentDir,
+    exec: (file, args) => { winStPs.push(args.at(-1)); return '{"exists":true,"state":"Ready","atLogon":true}'; },
+  });
+  assert.equal(winSt.installed, true);
+  assert.equal(winSt.atLogon, true);
+  assert.equal(winSt.profile, 'launch-qwen4');
+  assert.doesNotMatch(winStPs[0], /\};\s*else\b/, 'PowerShell if/else must never have a semicolon before else');
+  assert.doesNotMatch(winStPs[0], /"/, 'PowerShell -Command query uses single quotes so Windows CLI never strips double quotes');
+
+  const winRm = removeStrataBackgroundService({ platform: 'win32', homeDir, dir: agentDir, exec: winExec });
+  assert.equal(winRm.ok, true);
+  assert.equal(fs.existsSync(path.join(agentDir, 'start-strata.js')), false);
+
+  // macOS: LaunchAgent plist with RunAtLoad=true
+  const macCalls = [];
+  const macExec = (file, args) => { macCalls.push([file, ...args].join(' ')); return ''; };
+  const macRes = installStrataBackgroundServiceSync(
+    sanitizeConfig({ strataUrl: `http://127.0.0.1:${port}`, strataProfile: 'launch-qwen4', strataStartOnBoot: true }),
+    { env, platform: 'darwin', homeDir, dir: agentDir, exec: macExec },
+  );
+  assert.equal(macRes.ok, true);
+  assert.equal(macRes.kind, 'launchd');
+  assert.equal(macRes.name, STRATA_LAUNCHD_LABEL);
+  const plistXml = fs.readFileSync(macRes.plistPath, 'utf8');
+  assert.match(plistXml, /<key>RunAtLoad<\/key><true\/>/);
+  assert.match(plistXml, /<string>launch-qwen4<\/string>/);
+  assert.ok(macCalls.some((c) => c.includes('launchctl load -w')));
+  const macSt = getStrataBackgroundStatus({}, { env, platform: 'darwin', homeDir, dir: agentDir, exec: macExec });
+  assert.equal(macSt.installed, true);
+  assert.equal(macSt.atLogon, true);
+  assert.equal(macSt.profile, 'launch-qwen4');
+  removeStrataBackgroundService({ platform: 'darwin', homeDir, dir: agentDir, exec: macExec });
+  assert.equal(fs.existsSync(macRes.plistPath), false);
+
+  // Linux: systemd --user unit, plus XDG autostart fallback when systemctl fails
+  const xdg = path.join(homeDir, '.config');
+  const linEnv = { ...env, XDG_CONFIG_HOME: xdg };
+  const linCalls = [];
+  const linExec = (file, args) => { linCalls.push([file, ...args].join(' ')); return 'enabled\n'; };
+  const linRes = installStrataBackgroundServiceSync(
+    sanitizeConfig({ strataUrl: `http://127.0.0.1:${port}`, strataProfile: 'launch-qwen4', strataStartOnBoot: true }),
+    { env: linEnv, platform: 'linux', homeDir, dir: agentDir, exec: linExec },
+  );
+  assert.equal(linRes.ok, true);
+  assert.equal(linRes.kind, 'systemd-user');
+  assert.equal(linRes.name, STRATA_SYSTEMD_UNIT);
+  assert.match(fs.readFileSync(linRes.unitPath, 'utf8'), /WantedBy=default\.target/);
+  assert.ok(linCalls.some((c) => c.includes('systemctl --user enable')));
+  const linSt = getStrataBackgroundStatus({}, { env: linEnv, platform: 'linux', homeDir, dir: agentDir, exec: linExec });
+  assert.equal(linSt.installed, true);
+  assert.equal(linSt.atLogon, true);
+  removeStrataBackgroundService({ platform: 'linux', env: linEnv, homeDir, dir: agentDir, exec: linExec });
+  assert.equal(fs.existsSync(linRes.unitPath), false);
+
+  const linFallback = installStrataBackgroundServiceSync(
+    sanitizeConfig({ strataUrl: `http://127.0.0.1:${port}`, strataProfile: 'launch-qwen4', strataStartOnBoot: true }),
+    { env: linEnv, platform: 'linux', homeDir, dir: agentDir, exec: () => { throw new Error('no systemd user bus'); } },
+  );
+  assert.equal(linFallback.ok, true);
+  assert.equal(linFallback.kind, 'autostart');
+  assert.equal(fs.existsSync(linRes.unitPath), false, 'stale systemd unit removed before XDG fallback');
+  assert.match(fs.readFileSync(linFallback.unitPath, 'utf8'), /X-GNOME-Autostart-enabled=true/);
+  assert.equal(getStrataBackgroundStatus({}, { env: linEnv, platform: 'linux', homeDir, dir: agentDir, exec: () => { throw new Error('no bus'); } }).kind, 'autostart');
+  removeStrataBackgroundService({ platform: 'linux', env: linEnv, homeDir, dir: agentDir, exec: () => '' });
+});
+
+test('installService sets up Strata background auto-start alongside the runner service and honors config.runnerDir', () => {
+  const svcTmp = fs.mkdtempSync(path.join(tmp, 'svc-strata-'));
+  const runnerDir = path.join(svcTmp, 'custom-runner');
+  const homeDir = path.join(svcTmp, 'home');
+  const cfgPath = path.join(homeDir, '.comedy-agent', 'config.json');
+  fs.mkdirSync(path.join(runnerDir, 'bin'), { recursive: true });
+  fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
+  fs.writeFileSync(path.join(runnerDir, '.runner'), JSON.stringify({ agentId: 7, agentName: 'comedy-agent-win', gitHubUrl: 'https://github.com/1-7x2/comedy-harness' }));
+  fs.writeFileSync(path.join(runnerDir, 'bin', 'RunnerService.exe'), '');
+  saveConfig({ strataProfile: 'launch-qwen4', strataStartOnBoot: true, runnerDir }, { configPath: cfgPath });
+
+  const env = standInStrataCli(8080);
+  const commands = [];
+  const mockExec = (file, args) => {
+    commands.push([file, ...args].join(' '));
+    const joined = args.join(' ');
+    if (joined.includes('Get-Service')) return '{"exists":true,"name":"actions.runner.1-7x2-comedy-harness.comedy-agent-win","status":"Running","startType":"Automatic"}';
+    if (joined.includes('Get-ScheduledTask')) return '{"exists":false,"state":""}';
+    if (joined.includes('Runner.Listener')) return '0';
+    return '';
+  };
+  const res = installService({ configPath: cfgPath, platform: 'win32', env, homeDir, exec: mockExec });
+  assert.equal(res.ok, true);
+  assert.equal(res.alreadyRunning, true);
+  assert.equal(res.runnerDir, runnerDir, 'honored saved config.runnerDir');
+  assert.equal(res.strata.ok, true);
+  assert.equal(res.strata.atLogon, true);
+  assert.match(res.message, /ComedyAgent Strata/);
+  assert.ok(commands.some((c) => c.includes('Register-ScheduledTask') && c.includes('New-ScheduledTaskTrigger -AtLogOn')));
+});
+
+test('ComedyAgent app exposes every setting, easy offline/online model usernames, Strata background routes, and safe DOM UI', async () => {
+  const cfgPath = path.join(tmp, 'full-settings.json');
+  fs.writeFileSync(cfgPath, JSON.stringify({ ollamaUrl: ollama, strataUrl: down, botName: 'comedyagent[bot]', botEmail: '123+comedyagent[bot]@users.noreply.github.com' }));
+  const calls = { woke: [], stopped: [], installedBg: [], removedBg: [], clearedVars: [] };
+  const { server } = createAppServer({
+    configPath: cfgPath, repoDir: tmp, env: {},
+    listPrsImpl: async () => ({ ok: true, prs: [], error: '' }),
+    listRunnersImpl: async () => ({ ok: true, runners: [], error: '' }),
+    checkAppSecretsImpl: async () => ({ ok: true, configured: false }),
+    getServiceStatusImpl: async () => ({ runnerFound: false }),
+    listStrataProfilesImpl: async () => ({ cliFound: true, cli: 'strata', profiles: [{ id: 'launch-qwen4', model: 'qwen4-35b-a3b', url: 'http://127.0.0.1:8080' }], error: '' }),
+    getStrataBgImpl: async (c) => ({ platform: process.platform, kind: 'scheduled-task', name: STRATA_TASK, cliFound: true, installed: true, atLogon: c.strataStartOnBoot, state: 'Ready', profile: c.strataProfile || 'launch-qwen4' }),
+    installStrataBgImpl: async (c, opts) => { calls.installedBg.push({ profile: c.strataProfile, boot: c.strataStartOnBoot, opts }); return { ok: true, profile: c.strataProfile || 'launch-qwen4', atLogon: c.strataStartOnBoot, message: 'Installed Strata background task' }; },
+    removeStrataBgImpl: async () => { calls.removedBg.push(true); return { ok: true, message: 'Removed task' }; },
+    wakeStrataImpl: async (c) => { calls.woke.push(c.strataProfile); return { ok: true, started: true, profile: c.strataProfile || 'launch-qwen4', how: 'strata runtime start' }; },
+    stopStrataImpl: async (c) => { calls.stopped.push(c.strataProfile); return { ok: true, profile: c.strataProfile || 'launch-qwen4' }; },
+    prepareStrataImpl: async (c) => ({ ok: true, profile: c.strataProfile || 'launch-qwen4', task: STRATA_TASK }),
+    clearVarsImpl: async () => { calls.clearedVars.push(true); return ['COMEDY_AGENT_MODEL']; },
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  closers.push(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const H = { 'content-type': 'application/json', 'x-comedy-agent': '1' };
+
+  // Full settings save + validation
+  const badPort = await fetch(`${base}/api/config`, { method: 'POST', headers: H, body: JSON.stringify({ port: 80 }) });
+  assert.equal(badPort.status, 400);
+  const badTools = await fetch(`${base}/api/config`, { method: 'POST', headers: H, body: JSON.stringify({ reviewTools: 'nope' }) });
+  assert.equal(badTools.status, 400);
+  const badTemp = await fetch(`${base}/api/config`, { method: 'POST', headers: H, body: JSON.stringify({ temperature: 9 }) });
+  assert.equal(badTemp.status, 400);
+
+  const savedAll = await (await fetch(`${base}/api/config`, {
+    method: 'POST',
+    headers: H,
+    body: JSON.stringify({
+      strataStartOnBoot: true,
+      strataProfile: 'launch-qwen4',
+      strataWaitMs: 420000,
+      reviewMode: 'deep',
+      reviewTools: 'on',
+      autoFix: false,
+      thinking: 'on',
+      numCtx: 131072,
+      temperature: 0.25,
+      timeoutMs: 180000,
+      port: 17425,
+      runnerDir: 'D:\\my-runner',
+      syncStrataBackground: true,
+    }),
+  })).json();
+  assert.equal(savedAll.ok, true);
+  assert.equal(savedAll.config.strataStartOnBoot, true);
+  assert.equal(savedAll.config.strataProfile, 'launch-qwen4');
+  assert.equal(savedAll.config.strataWaitMs, 420000);
+  assert.equal(savedAll.config.reviewTools, 'on');
+  assert.equal(savedAll.config.temperature, 0.25);
+  assert.equal(savedAll.config.timeoutMs, 180000);
+  assert.equal(savedAll.config.port, 17425);
+  assert.equal(savedAll.config.runnerDir, 'D:\\my-runner');
+  assert.equal(calls.installedBg.length, 1);
+
+  // Offline saved Strata profile model can be selected & woken, and given a username even while Strata is stopped
+  const pickOffline = await (await fetch(`${base}/api/select-model`, {
+    method: 'POST', headers: H, body: JSON.stringify({ role: 'reviewer', model: 'strata/qwen4-35b-a3b', wake: true }),
+  })).json();
+  assert.equal(pickOffline.ok, true);
+  assert.equal(pickOffline.model, 'strata/qwen4-35b-a3b');
+  assert.equal(calls.woke.length, 1);
+
+  const unameOffline = await (await fetch(`${base}/api/username`, {
+    method: 'POST', headers: H, body: JSON.stringify({ model: 'strata/qwen4-35b-a3b', username: '@comedy-35b' }),
+  })).json();
+  assert.equal(unameOffline.ok, true);
+  assert.equal(unameOffline.username, 'comedy-35b');
+
+  // Strata routes + CSRF checks
+  assert.equal((await fetch(`${base}/api/strata/wake`, { method: 'POST', body: '{}' })).status, 403);
+  assert.equal((await fetch(`${base}/api/strata/background`, { method: 'POST', body: '{}' })).status, 403);
+  assert.equal((await fetch(`${base}/api/config/reset`, { method: 'POST', body: '{}' })).status, 403);
+
+  const sStatus = await (await fetch(`${base}/api/strata/status`)).json();
+  assert.equal(sStatus.ok, true);
+  assert.equal(sStatus.cliFound, true);
+  assert.equal(sStatus.profiles[0].id, 'launch-qwen4');
+  assert.equal(sStatus.background.installed, true);
+
+  assert.equal((await (await fetch(`${base}/api/strata/wake`, { method: 'POST', headers: H, body: '{}' })).json()).ok, true);
+  assert.equal((await fetch(`${base}/api/strata/stop`, { method: 'POST', headers: H, body: JSON.stringify({ profile: 'bad;rm' }) })).status, 400);
+  assert.equal((await (await fetch(`${base}/api/strata/stop`, { method: 'POST', headers: H, body: '{}' })).json()).ok, true);
+  assert.equal((await (await fetch(`${base}/api/strata/background`, { method: 'POST', headers: H, body: JSON.stringify({ action: 'remove' }) })).json()).ok, true);
+  assert.equal(calls.removedBg.length, 1);
+
+  const clearVars = await (await fetch(`${base}/api/sync-github-vars`, { method: 'POST', headers: H, body: JSON.stringify({ clear: true }) })).json();
+  assert.equal(clearVars.ok, true);
+  assert.deepEqual(clearVars.removed, ['COMEDY_AGENT_MODEL']);
+
+  // Reset keeps bot identity & usernames when requested
+  const resetRes = await (await fetch(`${base}/api/config/reset`, {
+    method: 'POST', headers: H, body: JSON.stringify({ keepIdentity: true, keepUsernames: true }),
+  })).json();
+  assert.equal(resetRes.ok, true);
+  assert.equal(resetRes.config.reviewMode, 'hybrid');
+  assert.equal(resetRes.config.port, 17420);
+  assert.equal(resetRes.config.botName, 'comedyagent[bot]');
+  assert.deepEqual(resetRes.config.usernames, { 'strata/qwen4-35b-a3b': 'comedy-35b' });
+
+  // Static UI checks: zero innerHTML, contains usernames & all new settings controls
+  const uiDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../comedy-agent/ui');
+  const clientJs = fs.readFileSync(path.join(uiDir, 'client.js'), 'utf8');
+  assert.doesNotMatch(clientJs, /\.innerHTML\s*=/);
+  const indexHtml = fs.readFileSync(path.join(uiDir, 'index.html'), 'utf8');
+  for (const id of ['uname-add-model', 'uname-add-value', 'cfg-strata-boot', 'cfg-strata-profile', 'cfg-strata-wait', 'cfg-review-mode', 'cfg-review-tools', 'cfg-temperature', 'cfg-timeout', 'cfg-port', 'cfg-runner-dir']) {
+    assert.ok(indexHtml.includes(`id="${id}"`), `UI missing #${id}`);
+  }
+
+  // CLI help includes new strata and config commands
+  const cliPath = path.resolve(uiDir, '..', 'cli.mjs');
+  const help = spawnSync(process.execPath, [cliPath, '--help'], { encoding: 'utf8', windowsHide: true });
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /\bstrata\b/);
+  assert.match(help.stdout, /\bconfig\b/);
+
+  // wakeStrata non-blocking helper starts stand-in Strata
+  const wakePort = await freePort();
+  const wakeEnv = standInStrataCli(wakePort);
+  const launched = [];
+  const wRes = await wakeStrata(
+    sanitizeConfig({ strataUrl: `http://127.0.0.1:${wakePort}` }),
+    { env: wakeEnv, launchImpl: (s) => { launched.push(s); return { line: 'strata' }; } },
+  );
+  assert.equal(wRes.ok, true);
+  assert.equal(wRes.started, true);
+  assert.deepEqual(launched, [{ strata: 'launch-qwen4' }]);
+});

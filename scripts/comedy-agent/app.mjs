@@ -13,13 +13,27 @@ import {
   DEFAULT_PORT,
   loadConfig,
   saveConfig,
+  resetConfig,
   defaultConfigPath,
   normalizeOllamaUrl,
+  isStrataModel,
+  STRATA_PREFIX,
   VALID_REVIEW_MODES,
   VALID_THINKING_MODES,
+  VALID_REVIEW_TOOLS,
 } from './config.mjs';
 import { checkHealth, listModels, listStrataModels, pickModel, matchInstalledModel } from './ollama.mjs';
-import { prepareStrataStart, strataTaskExists, neededStrataModel } from './strata.mjs';
+import {
+  prepareStrataStart,
+  strataTaskExists,
+  neededStrataModel,
+  listStrataProfiles,
+  getStrataBackgroundStatusAsync,
+  installStrataBackgroundService,
+  removeStrataBackgroundService,
+  wakeStrata,
+  stopStrata,
+} from './strata.mjs';
 import { detectRepo, listRunners, runnerGuide, githubAppGuide } from './setup-runner.mjs';
 import {
   DEFAULT_APP_NAME,
@@ -136,6 +150,20 @@ function syncRepoVariables({ repo, model, reviewMode, cwd }) {
   return updated;
 }
 
+function clearRepoVariables({ repo, cwd }) {
+  if (!repo) throw new Error('No GitHub repository detected.');
+  const removed = [];
+  for (const name of ['COMEDY_AGENT_MODEL', 'COMEDY_AGENT_REVIEW_MODE']) {
+    try {
+      execFileSync('gh', ['variable', 'delete', name, '--repo', repo], {
+        cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      removed.push(name);
+    } catch { /* variable may not exist */ }
+  }
+  return removed;
+}
+
 export function createAppServer({
   configPath,
   repoDir = process.cwd(),
@@ -145,20 +173,39 @@ export function createAppServer({
   listPrsImpl = null,
   listRunnersImpl = null,
   syncVarsImpl = null,
+  clearVarsImpl = null,
   checkAppSecretsImpl = null,
   getServiceStatusImpl = null,
   installServiceImpl = null,
   prepareStrataImpl = null, // (checks: a stand-in for setting up Strata's start, strata.mjs)
   strataTaskImpl = null,
+  listStrataProfilesImpl = null,
+  getStrataBgImpl = null,
+  installStrataBgImpl = null,
+  removeStrataBgImpl = null,
+  wakeStrataImpl = null,
+  stopStrataImpl = null,
   ghExec = undefined,
   apiBase = 'https://api.github.com',
   githubBase = 'https://github.com',
 } = {}) {
   let boundPort = 0;
   let activeJob = null;
+  let strataProfilesCache = null;
   const manifestStore = createManifestFlowStore();
 
   const getRepo = () => detectRepo(repoDir);
+  const fullEnv = () => ({ ...process.env, ...env });
+  const getStrataProfilesCached = async (force = false) => {
+    if (!force && strataProfilesCache && Date.now() - strataProfilesCache.at < 60000) {
+      return strataProfilesCache.data;
+    }
+    const data = listStrataProfilesImpl
+      ? await listStrataProfilesImpl()
+      : await listStrataProfiles({ env: fullEnv() });
+    strataProfilesCache = { at: Date.now(), data };
+    return data;
+  };
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -331,28 +378,56 @@ export function createAppServer({
         }
         const model = String(body.model ?? '').trim();
         const config = loadConfig({ configPath, env });
-        // Non-empty model selection must exist on Ollama or Strata (unless role override is being cleared back to default)
+        // Non-empty model selection must exist on Ollama or Strata (or match a saved Strata profile while Strata is stopped)
         if (model) {
           const { health, models: installed } = await allModels(config);
-          if (!health.ok && !installed.length) {
-            return sendJson(res, 503, { ok: false, error: `Ollama is offline at ${config.ollamaUrl}: ${health.error}` });
+          let matched = matchInstalledModel(model, installed);
+          let offlineProfile = null;
+          if (!matched && isStrataModel(model) && config.strataUrl) {
+            const profInfo = await getStrataProfilesCached(false);
+            const targetName = model.slice(STRATA_PREFIX.length);
+            const portOfUrl = (u) => { try { const x = new URL(u); return Number(x.port) || (x.protocol === 'https:' ? 443 : 80); } catch { return 0; } };
+            const wantPort = portOfUrl(config.strataUrl);
+            const matches = (profInfo?.profiles || []).filter((p) => p.model === targetName || `${STRATA_PREFIX}${p.model}` === model);
+            offlineProfile = matches.find((p) => wantPort && portOfUrl(p.url) === wantPort) || matches[0] || null;
+            if (offlineProfile) {
+              matched = { name: `${STRATA_PREFIX}${offlineProfile.model}`, server: 'strata', offline: true };
+            }
           }
-          const matched = matchInstalledModel(model, installed);
           if (!matched) {
+            if (!health.ok && !installed.length) {
+              return sendJson(res, 503, { ok: false, error: `Ollama is offline at ${config.ollamaUrl}: ${health.error}` });
+            }
             return sendJson(res, 400, {
               ok: false,
               error: `Model "${model}" is not installed on Ollama${config.strataUrl ? ' or Strata' : ''}. Available: ${installed.map((m) => m.name).join(', ') || 'none'}`,
             });
           }
-          let saved = saveConfig({ models: { [role]: matched.name } }, { configPath, env });
+          const initialPatch = { models: { [role]: matched.name } };
+          if (offlineProfile?.id && !config.strataProfile) initialPatch.strataProfile = offlineProfile.id;
+          let saved = saveConfig(initialPatch, { configPath, env });
           // A Strata model: set up how a review starts Strata when it isn't running (the profile, and on Windows the
           // Scheduled Task the runner service uses to start it as you).
           let strataStart;
           if (matched.server === 'strata' && saved.config.strataAutoStart !== false) {
-            strataStart = await (prepareStrataImpl ? prepareStrataImpl(saved.config) : prepareStrataStart(saved.config, { env: { ...process.env, ...env } }));
+            strataStart = await (prepareStrataImpl ? prepareStrataImpl(saved.config) : prepareStrataStart(saved.config, { env: fullEnv() }));
             if (strataStart?.profile && strataStart.profile !== saved.config.strataProfile) saved = saveConfig({ strataProfile: strataStart.profile }, { configPath, env });
           }
-          return sendJson(res, 200, { ok: true, role, model: matched.name, config: saved.config, configPath: saved.path, ...(strataStart ? { strataStart } : {}) });
+          let strataWoke;
+          if (matched.offline && body.wake === true && saved.config.strataAutoStart !== false) {
+            strataWoke = wakeStrataImpl
+              ? await wakeStrataImpl(saved.config)
+              : await wakeStrata(saved.config, { env: fullEnv(), fetchImpl });
+          }
+          return sendJson(res, 200, {
+            ok: true,
+            role,
+            model: matched.name,
+            config: saved.config,
+            configPath: saved.path,
+            ...(strataStart ? { strataStart } : {}),
+            ...(strataWoke ? { strataWoke } : {}),
+          });
         }
         const saved = saveConfig({ models: { [role]: '' } }, { configPath, env });
         return sendJson(res, 200, { ok: true, role, model: '', config: saved.config, configPath: saved.path });
@@ -364,11 +439,32 @@ export function createAppServer({
         if (body.ollamaUrl !== undefined) patch.ollamaUrl = normalizeOllamaUrl(body.ollamaUrl);
         if (body.strataUrl !== undefined) patch.strataUrl = String(body.strataUrl).trim() ? normalizeOllamaUrl(body.strataUrl) : '';
         if (body.strataAutoStart !== undefined) patch.strataAutoStart = Boolean(body.strataAutoStart);
+        if (body.strataStartOnBoot !== undefined) patch.strataStartOnBoot = Boolean(body.strataStartOnBoot);
+        if (body.strataProfile !== undefined) {
+          const p = String(body.strataProfile ?? '').trim();
+          if (p && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(p)) {
+            return sendJson(res, 400, { ok: false, error: `Invalid Strata profile name "${p}"` });
+          }
+          patch.strataProfile = p;
+        }
+        if (body.strataWaitMs !== undefined) {
+          const w = Number(body.strataWaitMs);
+          if (!Number.isFinite(w) || w < 10000 || w > 3600000) {
+            return sendJson(res, 400, { ok: false, error: 'strataWaitMs must be between 10000 and 3600000 ms (10s - 60m)' });
+          }
+          patch.strataWaitMs = Math.round(w);
+        }
         if (body.reviewMode !== undefined) {
           if (!VALID_REVIEW_MODES.includes(body.reviewMode)) {
             return sendJson(res, 400, { ok: false, error: `Invalid reviewMode "${body.reviewMode}"` });
           }
           patch.reviewMode = body.reviewMode;
+        }
+        if (body.reviewTools !== undefined) {
+          if (!VALID_REVIEW_TOOLS.includes(body.reviewTools)) {
+            return sendJson(res, 400, { ok: false, error: `Invalid reviewTools "${body.reviewTools}"` });
+          }
+          patch.reviewTools = body.reviewTools;
         }
         if (body.thinking !== undefined) {
           if (!VALID_THINKING_MODES.includes(body.thinking)) {
@@ -378,16 +474,187 @@ export function createAppServer({
         }
         if (body.autoFix !== undefined) patch.autoFix = Boolean(body.autoFix);
         if (body.numCtx !== undefined) patch.numCtx = Number(body.numCtx) || 0;
-        if (body.temperature !== undefined) patch.temperature = Number(body.temperature);
-        if (body.timeoutMs !== undefined) patch.timeoutMs = Number(body.timeoutMs);
+        if (body.temperature !== undefined) {
+          const t = Number(body.temperature);
+          if (!Number.isFinite(t) || t < 0 || t > 2) {
+            return sendJson(res, 400, { ok: false, error: 'temperature must be between 0 and 2' });
+          }
+          patch.temperature = t;
+        }
+        if (body.timeoutMs !== undefined) {
+          const ms = Number(body.timeoutMs);
+          if (!Number.isFinite(ms) || ms < 5000 || ms > 3600000) {
+            return sendJson(res, 400, { ok: false, error: 'timeoutMs must be between 5000 and 3600000 ms' });
+          }
+          patch.timeoutMs = Math.round(ms);
+        }
         if (body.botName !== undefined) patch.botName = String(body.botName);
         if (body.botEmail !== undefined) patch.botEmail = String(body.botEmail);
         if (body.mentionHandle !== undefined) patch.mentionHandle = String(body.mentionHandle);
+        if (body.port !== undefined) {
+          const portNum = Number(body.port);
+          if (!Number.isInteger(portNum) || portNum < 1024 || portNum > 65535) {
+            return sendJson(res, 400, { ok: false, error: 'port must be an integer between 1024 and 65535' });
+          }
+          patch.port = portNum;
+        }
+        if (body.runnerDir !== undefined) patch.runnerDir = String(body.runnerDir ?? '').trim();
         if (body.models && typeof body.models === 'object') patch.models = body.models;
         if (body.usernames && typeof body.usernames === 'object') patch.usernames = body.usernames;
         let saved;
         try { saved = saveConfig(patch, { configPath, env }); } catch (e) { return sendJson(res, 400, { ok: false, error: e.message }); }
-        return sendJson(res, 200, { ok: true, config: saved.config, configPath: saved.path });
+        let strataBackground;
+        if (body.syncStrataBackground === true && saved.config.strataUrl) {
+          if (saved.config.strataStartOnBoot || saved.config.strataAutoStart) {
+            strataBackground = installStrataBgImpl
+              ? await installStrataBgImpl(saved.config, { startNow: false })
+              : await installStrataBackgroundService(saved.config, { env: fullEnv(), fetchImpl, startNow: false });
+            if (strataBackground?.ok && strataBackground.profile && strataBackground.profile !== saved.config.strataProfile) {
+              saved = saveConfig({ strataProfile: strataBackground.profile }, { configPath, env });
+            }
+          } else {
+            strataBackground = removeStrataBgImpl
+              ? await removeStrataBgImpl()
+              : removeStrataBackgroundService({ env: fullEnv() });
+          }
+        }
+        return sendJson(res, 200, {
+          ok: true,
+          config: saved.config,
+          configPath: saved.path,
+          ...(strataBackground ? { strataBackground } : {}),
+        });
+      }
+
+      if (method === 'POST' && pathname === '/api/config/reset') {
+        const body = await readJsonBody(req);
+        const resCfg = resetConfig({
+          configPath,
+          env,
+          keepIdentity: Boolean(body.keepIdentity),
+          keepUsernames: Boolean(body.keepUsernames),
+        });
+        return sendJson(res, 200, { ok: true, config: resCfg.config, configPath: resCfg.path });
+      }
+
+      // Strata background status, profile discovery, test, wake, stop, and OS auto-start registration.
+      if (method === 'GET' && pathname === '/api/strata/status') {
+        const config = loadConfig({ configPath, env });
+        const force = url.searchParams.get('refresh') === '1';
+        const [liveModels, profInfo] = await Promise.all([
+          listStrataModels(config.strataUrl, { fetchImpl }),
+          getStrataProfilesCached(force),
+        ]);
+        const background = getStrataBgImpl
+          ? await getStrataBgImpl(config)
+          : await getStrataBackgroundStatusAsync(config, { env: fullEnv() });
+        return sendJson(res, 200, {
+          ok: true,
+          url: config.strataUrl,
+          running: liveModels.length > 0,
+          liveModels,
+          cliFound: Boolean(profInfo?.cliFound),
+          profiles: profInfo?.profiles || [],
+          profileError: profInfo?.error || '',
+          background,
+          config: {
+            strataAutoStart: config.strataAutoStart,
+            strataStartOnBoot: config.strataStartOnBoot,
+            strataProfile: config.strataProfile,
+            strataWaitMs: config.strataWaitMs,
+          },
+        });
+      }
+
+      if (method === 'POST' && pathname === '/api/strata/test') {
+        const body = await readJsonBody(req);
+        const config = loadConfig({ configPath, env });
+        const target = body.strataUrl !== undefined
+          ? (String(body.strataUrl).trim() ? normalizeOllamaUrl(body.strataUrl) : '')
+          : config.strataUrl;
+        if (!target) return sendJson(res, 400, { ok: false, error: 'Enter a Strata server URL first.' });
+        const models = await listStrataModels(target, { fetchImpl });
+        return sendJson(res, 200, {
+          ok: true,
+          running: models.length > 0,
+          url: target,
+          count: models.length,
+          models,
+        });
+      }
+
+      if (method === 'POST' && pathname === '/api/strata/wake') {
+        const body = await readJsonBody(req);
+        let config = loadConfig({ configPath, env });
+        if (typeof body.profile === 'string' && body.profile.trim()) {
+          const p = body.profile.trim();
+          if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(p)) {
+            return sendJson(res, 400, { ok: false, error: `Invalid Strata profile name "${p}"` });
+          }
+          config = saveConfig({ strataProfile: p }, { configPath, env }).config;
+        }
+        const woke = wakeStrataImpl
+          ? await wakeStrataImpl(config)
+          : await wakeStrata(config, { env: fullEnv(), fetchImpl });
+        return sendJson(res, woke.ok ? 200 : 500, { ...woke, ok: Boolean(woke.ok), config });
+      }
+
+      if (method === 'POST' && pathname === '/api/strata/stop') {
+        const body = await readJsonBody(req);
+        const config = loadConfig({ configPath, env });
+        let eff = config;
+        if (typeof body.profile === 'string' && body.profile.trim()) {
+          const p = body.profile.trim();
+          if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(p)) {
+            return sendJson(res, 400, { ok: false, error: `Invalid Strata profile name "${p}"` });
+          }
+          eff = { ...config, strataProfile: p };
+        }
+        const stopped = stopStrataImpl
+          ? await stopStrataImpl(eff)
+          : await stopStrata(eff, { env: fullEnv() });
+        return sendJson(res, stopped.ok ? 200 : 500, { ...stopped, ok: Boolean(stopped.ok) });
+      }
+
+      if (method === 'POST' && pathname === '/api/strata/background') {
+        const body = await readJsonBody(req);
+        const action = String(body.action || 'install').toLowerCase();
+        strataProfilesCache = null;
+        if (action === 'remove') {
+          const removed = removeStrataBgImpl
+            ? await removeStrataBgImpl()
+            : removeStrataBackgroundService({ env: fullEnv() });
+          const saved = body.updateConfig === false
+            ? { config: loadConfig({ configPath, env }), path: configPath ? path.resolve(configPath) : defaultConfigPath(env) }
+            : saveConfig({ strataStartOnBoot: false }, { configPath, env });
+          const background = getStrataBgImpl
+            ? await getStrataBgImpl(saved.config)
+            : await getStrataBackgroundStatusAsync(saved.config, { env: fullEnv() });
+          return sendJson(res, 200, { ...removed, ok: Boolean(removed.ok), background, config: saved.config });
+        }
+        const patch = {};
+        if (body.profile !== undefined) {
+          const p = String(body.profile ?? '').trim();
+          if (p && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(p)) {
+            return sendJson(res, 400, { ok: false, error: `Invalid Strata profile name "${p}"` });
+          }
+          patch.strataProfile = p;
+        }
+        if (body.startOnBoot !== undefined) patch.strataStartOnBoot = Boolean(body.startOnBoot);
+        if (body.autoStart !== undefined) patch.strataAutoStart = Boolean(body.autoStart);
+        let saved = Object.keys(patch).length
+          ? saveConfig(patch, { configPath, env })
+          : { config: loadConfig({ configPath, env }), path: configPath ? path.resolve(configPath) : defaultConfigPath(env) };
+        const resBg = installStrataBgImpl
+          ? await installStrataBgImpl(saved.config, { startNow: Boolean(body.startNow) })
+          : await installStrataBackgroundService(saved.config, { env: fullEnv(), fetchImpl, startNow: Boolean(body.startNow) });
+        if (resBg?.ok && resBg.profile && resBg.profile !== saved.config.strataProfile) {
+          saved = saveConfig({ strataProfile: resBg.profile }, { configPath, env });
+        }
+        const background = getStrataBgImpl
+          ? await getStrataBgImpl(saved.config)
+          : await getStrataBackgroundStatusAsync(saved.config, { env: fullEnv() });
+        return sendJson(res, resBg.ok ? 200 : 500, { ...resBg, ok: Boolean(resBg.ok), background, config: saved.config });
       }
 
       // A model's username: what GitHub shows instead of its full name. '' takes it away. Two models never share one.
@@ -448,13 +715,20 @@ export function createAppServer({
       }
 
       if (method === 'POST' && pathname === '/api/sync-github-vars') {
+        const body = await readJsonBody(req);
         const config = loadConfig({ configPath, env });
         const repo = getRepo();
+        if (body.clear === true) {
+          const removed = clearVarsImpl
+            ? await clearVarsImpl({ repo })
+            : clearRepoVariables({ repo, cwd: repoDir });
+          return sendJson(res, 200, { ok: true, repo, cleared: true, removed });
+        }
         const { models } = await allModels(config);
         const picked = pickModel({ config, role: 'reviewer', models });
         const modelToSync = picked.model || config.models.default || config.models.reviewer;
         if (!modelToSync) {
-          return sendJson(res, 400, { ok: false, error: 'Pick an Ollama model first before syncing to GitHub Variables.' });
+          return sendJson(res, 400, { ok: false, error: 'Pick an Ollama or Strata model first before syncing to GitHub Variables.' });
         }
         const updated = syncVarsImpl
           ? await syncVarsImpl({ repo, model: modelToSync, reviewMode: config.reviewMode })
@@ -687,6 +961,7 @@ function listenOnPort(server, port) {
 export async function startApp({
   port,
   openBrowser = true,
+  autoWakeStrata = false,
   configPath,
   repoDir = process.cwd(),
   env = process.env,
@@ -731,6 +1006,10 @@ export async function startApp({
   await waitForLoopbackReady(actualPort, probeFetchImpl);
   console.log(`ComedyAgent Model Switcher running at ${url}`);
   console.log(`Config: ${configPath ? path.resolve(configPath) : defaultConfigPath(env)}`);
+  if (autoWakeStrata && cfg.strataUrl && cfg.strataAutoStart !== false && cfg.strataStartOnBoot !== false
+    && env.COMEDY_ENGINE_AUTO !== '0' && env.COMEDY_NO_OLLAMA_START !== '1') {
+    wakeStrata(cfg, { env, fetchImpl }).catch(() => {});
+  }
   if (openBrowser) openWindowImpl(url);
 
   const shutdown = () => {
@@ -750,7 +1029,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const noOpen = args.includes('--no-open');
   const portIdx = args.indexOf('--port');
   const port = portIdx >= 0 ? Number(args[portIdx + 1]) : undefined;
-  startApp({ port, openBrowser: !noOpen }).catch((err) => {
+  startApp({ port, openBrowser: !noOpen, autoWakeStrata: true }).catch((err) => {
     console.error(`Failed to start ComedyAgent app: ${err.message || err}`);
     process.exit(1);
   });

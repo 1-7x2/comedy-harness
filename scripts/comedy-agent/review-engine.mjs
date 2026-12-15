@@ -1068,10 +1068,14 @@ export async function review(dir, { config, cwd = process.cwd(), env = process.e
       meta.warnings.push(...uniq([...r.warnings, ...v.warnings]).map((w) => hideModelNames(conf, w)));
       run.room = Math.min(28000, promptBudget(ctxLimit(r.modelInfo, conf)));
       run.verifyRoom = Math.min(28000, promptBudget(ctxLimit(v.modelInfo, conf)));
-      const toolsWanted = String(env.COMEDY_AGENT_REVIEW_TOOLS ?? '').trim();
+      const toolsWanted = String(env.COMEDY_AGENT_REVIEW_TOOLS ?? '').trim().toLowerCase();
+      const toolsMode = ['0', 'false', 'no', 'off'].includes(toolsWanted) ? 'off'
+        : ['1', 'true', 'yes', 'on'].includes(toolsWanted) ? 'on'
+        : toolsWanted === 'auto' ? 'auto'
+        : (conf.reviewTools || 'auto');
       // Hybrid mode uses pre-extracted hunk context + callers + grammar-enforced JSON (fast on local GPUs);
-      // deep mode (or explicit COMEDY_AGENT_REVIEW_TOOLS=1) enables interactive read-only tool calls.
-      run.useTools = toolsWanted === '0' ? false : supportsTools(r.modelInfo) && (toolsWanted === '1' || mode === 'deep');
+      // deep mode (or explicit COMEDY_AGENT_REVIEW_TOOLS=1 / config reviewTools="on") enables interactive read-only tool calls.
+      run.useTools = toolsMode === 'off' ? false : supportsTools(r.modelInfo) && (toolsMode === 'on' || mode === 'deep');
       run.maxToolTurns = mode === 'deep' ? 6 : 4;
       run.toolbox = createToolbox({ repoDir: cwd, beforeDir: path.join(dir, 'before'), allowWrite: false, env, signal });
       say('model', `reviewer ${displayModel(conf, r.model)}, verifier ${displayModel(conf, v.model)}${run.useTools ? ' (reviewers may read more of the code)' : ''}${run.tier.isSmall ? ' (small model: short batches, greedy decoding)' : ''}`);

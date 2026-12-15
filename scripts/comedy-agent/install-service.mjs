@@ -10,12 +10,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { defaultConfigPath } from './config.mjs';
+import { defaultConfigPath, readFileConfig, saveConfig } from './config.mjs';
+import { getStrataBackgroundStatus, installStrataBackgroundServiceSync } from './strata.mjs';
 
-export function defaultRunnerDirs(platform = process.platform, env = process.env, homeDir = os.homedir()) {
+export function defaultRunnerDirs(platform = process.platform, env = process.env, homeDir = os.homedir(), configRunnerDir = '') {
   const dirs = [];
   const custom = String(env.COMEDY_AGENT_RUNNER_DIR || '').trim();
   if (custom) dirs.push(path.resolve(custom));
+  const saved = String(configRunnerDir || '').trim();
+  if (saved) dirs.push(path.resolve(saved));
   if (platform === 'win32') {
     dirs.push('C:\\actions-runner', path.join(homeDir, 'actions-runner'));
   } else if (platform === 'darwin') {
@@ -26,8 +29,9 @@ export function defaultRunnerDirs(platform = process.platform, env = process.env
   return [...new Set(dirs)];
 }
 
-export function findRunnerDir({ runnerDir = '', platform = process.platform, env = process.env, homeDir = os.homedir() } = {}) {
-  const candidates = runnerDir ? [path.resolve(runnerDir)] : defaultRunnerDirs(platform, env, homeDir);
+export function findRunnerDir({ runnerDir = '', configPath, platform = process.platform, env = process.env, homeDir = os.homedir() } = {}) {
+  const savedDir = runnerDir ? '' : readFileConfig({ configPath, env }).runnerDir;
+  const candidates = runnerDir ? [path.resolve(runnerDir)] : defaultRunnerDirs(platform, env, homeDir, savedDir);
   for (const dir of candidates) {
     if (fs.existsSync(path.join(dir, '.runner'))) return dir;
   }
@@ -121,9 +125,8 @@ export function getWindowsServiceInfo({ serviceName, runnerDir, exec = defaultEx
   const safeName = String(serviceName || '').replace(/'/g, "''");
   const ps = [
     `$svc = Get-Service -Name '${safeName}' -ErrorAction SilentlyContinue`,
-    'if (-not $svc) { $svc = Get-Service -Name "actions.runner*" -ErrorAction SilentlyContinue | Select-Object -First 1 }',
-    'if ($svc) { [pscustomobject]@{ exists=$true; name=$svc.Name; status=$svc.Status.ToString(); startType=$svc.StartType.ToString() } | ConvertTo-Json -Compress }',
-    'else { [pscustomobject]@{ exists=$false; name=""; status=""; startType="" } | ConvertTo-Json -Compress }',
+    "if (-not $svc) { $svc = Get-Service -Name 'actions.runner*' -ErrorAction SilentlyContinue | Select-Object -First 1 }",
+    "if ($svc) { [pscustomobject]@{ exists=$true; name=$svc.Name; status=$svc.Status.ToString(); startType=$svc.StartType.ToString() } | ConvertTo-Json -Compress } else { [pscustomobject]@{ exists=$false; name=''; status=''; startType='' } | ConvertTo-Json -Compress }",
   ].join('; ');
   let service = { exists: false, name: '', status: '', startType: '' };
   try {
@@ -135,7 +138,7 @@ export function getWindowsServiceInfo({ serviceName, runnerDir, exec = defaultEx
   try {
     const rawTask = exec('powershell.exe', [
       '-NoProfile', '-NonInteractive', '-Command',
-      '$t = Get-ScheduledTask -TaskName "ComedyAgentRunner" -ErrorAction SilentlyContinue; if ($t) { [pscustomobject]@{ exists=$true; state=$t.State.ToString() } | ConvertTo-Json -Compress } else { [pscustomobject]@{ exists=$false; state="" } | ConvertTo-Json -Compress }',
+      "$t = Get-ScheduledTask -TaskName 'ComedyAgentRunner' -ErrorAction SilentlyContinue; if ($t) { [pscustomobject]@{ exists=$true; state=$t.State.ToString() } | ConvertTo-Json -Compress } else { [pscustomobject]@{ exists=$false; state='' } | ConvertTo-Json -Compress }",
     ]).trim();
     if (rawTask) scheduledTask = JSON.parse(rawTask);
   } catch { /* ignore */ }
@@ -144,7 +147,7 @@ export function getWindowsServiceInfo({ serviceName, runnerDir, exec = defaultEx
   try {
     const out = exec('powershell.exe', [
       '-NoProfile', '-NonInteractive', '-Command',
-      '(Get-Process -Name "Runner.Listener" -ErrorAction SilentlyContinue | Measure-Object).Count',
+      "(Get-Process -Name 'Runner.Listener' -ErrorAction SilentlyContinue | Measure-Object).Count",
     ]).trim();
     listenerRunning = Number(out) > 0;
   } catch { /* ignore */ }
@@ -164,12 +167,15 @@ export function getWindowsServiceInfo({ serviceName, runnerDir, exec = defaultEx
 
 export function getServiceStatus({
   runnerDir = '',
+  configPath,
   platform = process.platform,
   env = process.env,
   homeDir = os.homedir(),
   exec = defaultExec,
 } = {}) {
-  const dir = findRunnerDir({ runnerDir, platform, env, homeDir });
+  const conf = readFileConfig({ configPath, env });
+  const strataBackground = getStrataBackgroundStatus(conf, { env, platform, exec, homeDir });
+  const dir = findRunnerDir({ runnerDir, configPath, platform, env, homeDir });
   if (!dir) {
     return {
       platform,
@@ -180,13 +186,14 @@ export function getServiceStatus({
       running: false,
       status: 'Runner not configured',
       serviceName: '',
+      strataBackground,
     };
   }
   const meta = readRunnerMetadata(dir);
   if (platform === 'win32') {
     const svcName = windowsServiceName(meta);
     const info = getWindowsServiceInfo({ serviceName: svcName, runnerDir: dir, exec });
-    return { runnerFound: true, meta, ...info };
+    return { runnerFound: true, meta, ...info, strataBackground };
   }
   if (platform === 'darwin') {
     let running = false;
@@ -202,7 +209,7 @@ export function getServiceStatus({
       installed = /plist|actions\.runner/i.test(out);
       status = installed ? 'Stopped (launchd)' : 'Not installed';
     }
-    return { platform, runnerFound: true, runnerDir: dir, meta, installed, running, status, serviceName: `actions.runner.${meta?.repoSlug || 'repo'}.${meta?.agentName || 'mac'}` };
+    return { platform, runnerFound: true, runnerDir: dir, meta, installed, running, status, serviceName: `actions.runner.${meta?.repoSlug || 'repo'}.${meta?.agentName || 'mac'}`, strataBackground };
   }
   let running = false;
   let installed = false;
@@ -217,7 +224,7 @@ export function getServiceStatus({
     installed = /Loaded: loaded|actions\.runner/i.test(out);
     status = installed ? 'Stopped (systemd)' : 'Not installed';
   }
-  return { platform, runnerFound: true, runnerDir: dir, meta, installed, running, status, serviceName: `actions.runner.${meta?.repoSlug || 'repo'}.${meta?.agentName || 'linux'}` };
+  return { platform, runnerFound: true, runnerDir: dir, meta, installed, running, status, serviceName: `actions.runner.${meta?.repoSlug || 'repo'}.${meta?.agentName || 'linux'}`, strataBackground };
 }
 
 export function buildWindowsServiceInstallScript({ serviceName, displayName, runnerDir }) {
@@ -265,6 +272,25 @@ function installWindowsScheduledTaskFallback({ runnerDir, exec = defaultExec }) 
   }
 }
 
+function syncStrataForService({ configPath, platform, env, homeDir, dryRun, exec }) {
+  const conf = readFileConfig({ configPath, env });
+  if (!conf.strataUrl || (conf.strataAutoStart === false && conf.strataStartOnBoot === false)) {
+    return { ok: true, skipped: true, reason: 'Strata auto-start is disabled in config.' };
+  }
+  const res = installStrataBackgroundServiceSync(conf, { env, platform, exec, homeDir, dryRun });
+  if (res.ok && !dryRun && res.profile && res.profile !== conf.strataProfile) {
+    try { saveConfig({ strataProfile: res.profile }, { configPath, env }); } catch { /* best-effort */ }
+  }
+  return res;
+}
+
+function appendStrataNote(message, strata) {
+  if (!strata || strata.skipped) return message;
+  if (strata.ok && strata.message) return `${message} ${strata.message}`;
+  if (strata.error) return `${message} Strata background note: ${strata.error}`;
+  return message;
+}
+
 export function installService({
   runnerDir = '',
   configPath = defaultConfigPath(),
@@ -274,9 +300,10 @@ export function installService({
   auto = false,
   dryRun = false,
   allowElevation = true,
+  includeStrata = true,
   exec = defaultExec,
 } = {}) {
-  const dir = findRunnerDir({ runnerDir, platform, env, homeDir });
+  const dir = findRunnerDir({ runnerDir, configPath, platform, env, homeDir });
   if (!dir) {
     return {
       ok: auto,
@@ -288,6 +315,7 @@ export function installService({
   }
   const meta = readRunnerMetadata(dir);
   const envSync = syncRunnerEnv({ runnerDir: dir, configPath, dryRun });
+  const strata = includeStrata ? syncStrataForService({ configPath, platform, env, homeDir, dryRun, exec }) : { ok: true, skipped: true };
 
   if (platform === 'win32') {
     const serviceExe = path.join(dir, 'bin', 'RunnerService.exe');
@@ -299,6 +327,7 @@ export function installService({
         running: false,
         runnerDir: dir,
         envSync,
+        strata,
         message: `RunnerService.exe not found at ${serviceExe}.`,
       };
     }
@@ -315,7 +344,11 @@ export function installService({
         serviceName: before.serviceName,
         runnerDir: dir,
         envSync,
-        message: `Windows Service ${before.serviceName} is already installed and running.${envSync.updated ? ' Synced COMEDY_AGENT_CONFIG into .env.' : ''}`,
+        strata,
+        message: appendStrataNote(
+          `Windows Service ${before.serviceName} is already installed and running.${envSync.updated ? ' Synced COMEDY_AGENT_CONFIG into .env.' : ''}`,
+          strata,
+        ),
       };
     }
 
@@ -334,8 +367,9 @@ export function installService({
         serviceName: svcName,
         runnerDir: dir,
         envSync,
+        strata,
         script: scriptContent,
-        message: `[dry-run] Would install and start Windows Service ${svcName} using ${serviceExe}.`,
+        message: appendStrataNote(`[dry-run] Would install and start Windows Service ${svcName} using ${serviceExe}.`, strata),
       };
     }
 
@@ -364,7 +398,8 @@ export function installService({
           serviceName: after.serviceName,
           runnerDir: dir,
           envSync,
-          message: `Installed and started Windows Service ${after.serviceName} (${meta?.agentName || 'comedy-agent-win'}).`,
+          strata,
+          message: appendStrataNote(`Installed and started Windows Service ${after.serviceName} (${meta?.agentName || 'comedy-agent-win'}).`, strata),
         };
       }
       return {
@@ -374,6 +409,7 @@ export function installService({
         serviceName: after.serviceName || svcName,
         runnerDir: dir,
         envSync,
+        strata,
         message: `Service ${svcName} was created but status is "${after.status || 'unknown'}".`,
       };
     } catch (err) {
@@ -387,10 +423,14 @@ export function installService({
         serviceName: svcName,
         runnerDir: dir,
         envSync,
+        strata,
         error: String(err?.stderr || err?.message || err).trim(),
-        message: fallback.ok
-          ? `Windows Service elevation was skipped; registered logon Scheduled Task "ComedyAgentRunner" instead (re-run as Administrator for a full Windows Service).`
-          : `Could not install Windows Service ${svcName}: ${String(err?.stderr || err?.message || err).trim()}`,
+        message: appendStrataNote(
+          fallback.ok
+            ? `Windows Service elevation was skipped; registered logon Scheduled Task "ComedyAgentRunner" instead (re-run as Administrator for a full Windows Service).`
+            : `Could not install Windows Service ${svcName}: ${String(err?.stderr || err?.message || err).trim()}`,
+          strata,
+        ),
       };
     } finally {
       try { fs.rmSync(tmpScript, { force: true }); } catch { /* ignore */ }
@@ -407,10 +447,11 @@ export function installService({
       running: false,
       runnerDir: dir,
       envSync,
+      strata,
       message: `svc.sh not found in ${dir}.`,
     };
   }
-  const before = getServiceStatus({ runnerDir: dir, platform, env, homeDir, exec });
+  const before = getServiceStatus({ runnerDir: dir, configPath, platform, env, homeDir, exec });
   if (before.installed && before.running) {
     return {
       ok: true,
@@ -420,7 +461,8 @@ export function installService({
       serviceName: before.serviceName,
       runnerDir: dir,
       envSync,
-      message: `${platform === 'darwin' ? 'launchd' : 'systemd'} runner service is already installed and running.`,
+      strata,
+      message: appendStrataNote(`${platform === 'darwin' ? 'launchd' : 'systemd'} runner service is already installed and running.`, strata),
     };
   }
   if (dryRun) {
@@ -432,7 +474,8 @@ export function installService({
       serviceName: before.serviceName,
       runnerDir: dir,
       envSync,
-      message: `[dry-run] Would run ./svc.sh install && ./svc.sh start in ${dir}.`,
+      strata,
+      message: appendStrataNote(`[dry-run] Would run ./svc.sh install && ./svc.sh start in ${dir}.`, strata),
     };
   }
   try {
@@ -448,7 +491,7 @@ export function installService({
       if (!before.installed) runSvc(user ? ['install', user] : ['install']);
       runSvc(['start']);
     }
-    const after = getServiceStatus({ runnerDir: dir, platform, env, homeDir, exec });
+    const after = getServiceStatus({ runnerDir: dir, configPath, platform, env, homeDir, exec });
     return {
       ok: after.running,
       installed: after.installed,
@@ -457,9 +500,13 @@ export function installService({
       serviceName: after.serviceName,
       runnerDir: dir,
       envSync,
-      message: after.running
-        ? `Installed and started ${platform === 'darwin' ? 'launchd' : 'systemd'} service for ${meta?.agentName || 'comedy-agent'}.`
-        : `Service command finished; current status: ${after.status}.`,
+      strata,
+      message: appendStrataNote(
+        after.running
+          ? `Installed and started ${platform === 'darwin' ? 'launchd' : 'systemd'} service for ${meta?.agentName || 'comedy-agent'}.`
+          : `Service command finished; current status: ${after.status}.`,
+        strata,
+      ),
     };
   } catch (err) {
     return {
@@ -468,8 +515,12 @@ export function installService({
       running: before.running,
       runnerDir: dir,
       envSync,
+      strata,
       error: String(err?.stderr || err?.message || err).trim(),
-      message: `Could not install ${platform === 'darwin' ? 'launchd' : 'systemd'} service automatically: ${String(err?.stderr || err?.message || err).trim()}. Run manually in ${dir}: ${platform === 'darwin' ? './svc.sh install && ./svc.sh start' : 'sudo ./svc.sh install "$USER" && sudo ./svc.sh start'}`,
+      message: appendStrataNote(
+        `Could not install ${platform === 'darwin' ? 'launchd' : 'systemd'} service automatically: ${String(err?.stderr || err?.message || err).trim()}. Run manually in ${dir}: ${platform === 'darwin' ? './svc.sh install && ./svc.sh start' : 'sudo ./svc.sh install "$USER" && sudo ./svc.sh start'}`,
+        strata,
+      ),
     };
   }
 }
