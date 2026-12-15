@@ -1629,6 +1629,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     }
     const last = [...sub].reverse().find((m) => m.role === 'assistant' && m.content);
     cliHooks('SubagentStop', { session_id: rec?.id || 'cli', agent_type: def?.name || a.role || 'helper', ok: !!last, result: String(last?.content || '').slice(0, 8000) }, workspace).catch(() => {});
+    if (a.review && last) return { ok: true, output: last.content }; // the reviewer's own words: reviewVerdict (public/turnloop.js) reads how they start
     return { ok: !!last, output: `${last ? `The helper's report:\n${last.content}` : 'The helper finished without a report.'}${note ? `\n\n${note}` : ''}` };
   }
   return { ok: false, output: `Error: ${tc.name} is not available in the terminal.` };
