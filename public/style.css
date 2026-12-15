@@ -167,9 +167,8 @@ textarea:focus-visible, input:focus-visible { outline: none; }
 .ctx-btn.warn { color: var(--warn); }
 /* Tall enough for descenders (g, y, p, q): the ellipsis needs overflow hidden, which would clip them at line-height 1.25. */
 .ctx-btn > span { overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
-.ctx-btn[data-mode="plan"] { color: var(--violet); }
+.ctx-btn[data-mode="agent"] { color: var(--ok); }
 .ctx-btn[data-mode="chat"] { color: var(--muted); }
-.ctx-btn[data-perm="all"] { color: var(--warn); }
 #effort-label { font-weight: 500; }
 .round-btn { width: 32px; height: 32px; flex: none; border-radius: 50%; border: 1px solid var(--line-2); background: none; display: grid; place-items: center; color: var(--muted); }
 .round-btn:hover { background: var(--hover); color: var(--text); }
@@ -557,10 +556,8 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 .composer-bar { display: flex; align-items: center; gap: var(--gap-6); min-width: 0; }
 .perm-near-chat { border: 1px solid var(--line-2); background: var(--raise); border-radius: 999px; height: 32px; padding: 0 12px; font-weight: 600; font-size: 12.5px; gap: var(--gap-5); transition: background .15s, border-color .15s, color .15s; }
 .perm-near-chat:hover { background: var(--hover); border-color: var(--muted); }
-.perm-near-chat[data-perm="all"] { border-color: color-mix(in srgb, var(--violet) 45%, var(--line)); color: var(--violet); background: color-mix(in srgb, var(--violet) 10%, var(--panel)); }
-.perm-near-chat[data-perm="workspace"] { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
-.perm-near-chat[data-perm="ask"] { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); color: var(--ok); background: color-mix(in srgb, var(--ok) 8%, var(--panel)); }
-.perm-near-chat[data-perm="sandbox"] { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, var(--panel)); }
+.perm-near-chat[data-perm] { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
+.perm-near-chat[data-perm="reads"] { border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, var(--panel)); }
 .composer-hint { max-width: 800px; margin: 6px auto 0; font-size: 11.5px; color: var(--faint); text-align: center; min-height: 17px; }
 .attach-row { display: flex; gap: var(--gap-6); flex-wrap: wrap; }
 .attach-row:not(:empty) { margin-bottom: 8px; }
