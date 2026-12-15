@@ -8,7 +8,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createEngineKeeper, STOP_WITHIN_MS } from '../../lib/enginestop.js';
+import { createEngineKeeper, withChildren, processesSync, STOP_WITHIN_MS } from '../../lib/enginestop.js';
 import { listening } from '../../lib/serverstart.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -121,6 +121,22 @@ test('when the PC is too busy to say who listens, the process that answered is e
   a.keeper.started({ url: 'http://127.0.0.1:8081', name: 'Gone' }); await a.keeper.ready('http://127.0.0.1:8081', 67);
   a.keeper.leave();
   assert.match(a.ran.at(-1), /^taskkill \/PID 66 \/T \/F$/);
+});
+test('macOS and Linux: the model runners go with their server, one that ended but was not collected counts as gone', () => {
+  const table = '    1     0     1 Ss\n  100     1   100 S\n   55     1    55 Sl\n   56    55    55 S\n   57    56    57 R\n  200   100   200 Z\n  201   200   200 S\n  300     1   300 S\n';
+  const all = processesSync({ run: () => ({ stdout: table }) });
+  assert.deepEqual([...withChildren(new Set([55]), new Set([200]), all, 100)].sort((a, b) => a - b), [55, 56, 57, 200, 201]);
+  const data = path.join(tmp, 's4'); fs.mkdirSync(data, { recursive: true });
+  const sent = []; const up = new Set(['55', '56', '57', '300']);
+  const keeper = createEngineKeeper({
+    dataDir: data, platform: 'linux', self: 100, isAlive: () => true, listeners: () => new Map([[8080, 55]]), bornAt: async () => Date.now(),
+    run: () => ({ stdout: table.split('\n').filter((l) => { const p = l.trim().split(/\s+/)[0]; return Number(p) <= 1 || p === '100' || up.has(p) || p === '200'; }).join('\n') }),
+    kill: (p, sig) => { sent.push([p, sig]); if (p !== 57 || sig === 'SIGKILL') up.delete(String(p)); }, // 57 does not listen to SIGTERM
+  });
+  keeper.join(); keeper.started({ url: 'http://127.0.0.1:8080', name: 'Stand-in' });
+  const t = Date.now(); keeper.leave({ within: 1800 });
+  assert.deepEqual(sent, [[55, 'SIGTERM'], [56, 'SIGTERM'], [57, 'SIGTERM'], [57, 'SIGKILL']], 'all of them, and only the stubborn one by force');
+  assert.ok(Date.now() - t < 1800, 'within the time');
 });
 test('Strata is asked to stop its profile first, then what still answers is ended with its model runners', async () => {
   const cli = path.join(tmp, process.platform === 'win32' ? 'strata.cmd' : 'strata'); fs.writeFileSync(cli, '');
