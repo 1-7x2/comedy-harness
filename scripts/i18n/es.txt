@@ -3857,3 +3857,4 @@
 3932	no se quitó el paquete comedy-harness: {0}
 3933	se quitó «Iniciar al iniciar sesión»
 3934	Iniciar al iniciar sesión: {0}
+3935	Descargado y comprobado: {0}. Instálalo tú: la carpeta de Comedy Harness también contiene otros archivos, y una actualización sustituye la carpeta entera.

@@ -3857,3 +3857,4 @@
 3932	o pacote comedy-harness não foi removido: {0}
 3933	"Iniciar ao entrar" foi removido
 3934	Iniciar ao entrar: {0}
+3935	Baixado e verificado: {0}. Instale você mesmo: a pasta do Comedy Harness também contém outros arquivos, e uma atualização substitui a pasta inteira.

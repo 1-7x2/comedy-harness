@@ -17,7 +17,7 @@ import {
   REPO_ROOT, PRODUCT_NAME, PUBLISHER, HOMEPAGE,
   toCRLF, cleanVersion, resolveVersion, parseInstallerArgs, formatBytes,
 } from './common.mjs';
-import { APP_FILES } from '../../lib/setup/appfiles.js';
+import { APP_FILES, unknownFiles } from '../../lib/setup/appfiles.js';
 
 export const EXE_NAME = 'Comedy Harness.exe';
 export const DEFAULT_WIN_APP_DIR = path.join(REPO_ROOT, 'dist', 'Comedy Harness-win32-x64');
@@ -674,6 +674,10 @@ export function buildWindowsInstaller({
   if (!fs.existsSync(exePath)) {
     throw new Error(`Expected "${EXE_NAME}" inside ${resolvedApp}. Pass the already-packaged Windows app folder with --app <dir>.`);
   }
+  // A new Electron can bring new files. Without their names in the list, the setup, Update now and the uninstaller would
+  // take an installed copy for a folder that also holds files of yours.
+  const extra = unknownFiles(fs.readdirSync(resolvedApp), true);
+  if (extra.length) throw new Error(`The packaged app has files that lib/setup/appfiles.js doesn't list: ${extra.join(', ')}. Add them to APP_FILES.`);
   const iexpress = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'iexpress.exe');
   if (!fs.existsSync(iexpress)) {
     throw new Error(`Windows IExpress not found at ${iexpress}.`);

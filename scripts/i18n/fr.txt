@@ -3858,3 +3858,4 @@
 3932	le paquet comedy-harness n’a pas été retiré : {0}
 3933	« Démarrer à l’ouverture de session » a été retiré
 3934	Démarrer à l’ouverture de session : {0}
+3935	Téléchargé et vérifié : {0}. Installez-le vous-même : le dossier de Comedy Harness contient aussi d’autres fichiers, et une mise à jour remplace tout le dossier.

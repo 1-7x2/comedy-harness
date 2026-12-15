@@ -33,7 +33,7 @@ Como iniciar o Comedy Harness (app desktop, versão para navegador ou terminal),
 
 **Atualização:** quando o GitHub tem uma versão publicada mais nova que a sua cópia e todas as verificações dela estão verdes, aparece um botão **Atualizar** à esquerda do modo foco (e o banner da CLI mostra `Update Now (run 'comedy upgrade' to update version)`). Mudanças no branch `main` que ainda não estão em uma versão publicada não mostram nada. O botão leva a pasta de código-fonte a essa versão, recompila o app desktop e o abre de novo. O `update.bat` sozinho atualiza os pacotes e recompila sem fazer pull; `update.bat pull` baixa primeiro o estado mais recente do `main`.
 
-**Depois de atualizar**, o Comedy Harness abre de novo sozinho, no Windows, macOS e Linux. Se a atualização falhar, abre a versão que você tinha. Uma cópia instalada baixa a nova versão, verifica, coloca no lugar e abre de novo; uma cópia em que ele não pode gravar (um pacote do sistema, um AppImage) diz onde está o arquivo.
+**Depois de atualizar**, o Comedy Harness abre de novo sozinho, no Windows, macOS e Linux. Se a atualização falhar, abre a versão que você tinha. Uma cópia instalada baixa a nova versão, verifica, coloca no lugar e abre de novo; uma cópia em que ele não pode gravar (um pacote do sistema, um AppImage), ou cuja pasta também contém outros arquivos, diz onde está o arquivo.
 
 **Tela de carregamento:** enquanto o app abre, ele verifica se suas configurações, chats, modelos, ferramentas e conexão com a internet estão lá e funcionam. **Pular** (ou Esc) fecha na hora; desligue em **Configurações → Geral**.
 

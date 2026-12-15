@@ -14,6 +14,7 @@ import {
   REPO_ROOT, PRODUCT_NAME, PKG_NAME, HOMEPAGE,
   toLF, cleanVersion, debianVersion, resolveVersion, parseInstallerArgs, dirSizeBytes, formatBytes,
 } from './common.mjs';
+import { unknownFiles } from '../../lib/setup/appfiles.js';
 
 export const LINUX_BIN = 'comedy-harness';
 export const DEFAULT_LINUX_APP_DIR = path.join(REPO_ROOT, 'dist', 'Comedy Harness-linux-x64');
@@ -457,6 +458,10 @@ export function buildLinuxInstallers({
   if (!fs.existsSync(path.join(resolvedApp, LINUX_BIN))) {
     throw new Error(`Expected executable "${LINUX_BIN}" inside ${resolvedApp}. Pass the already-packaged Linux app folder with --app <dir>.`);
   }
+  // A new Electron can bring new files. Without their names in the list, the setup, Update now and the uninstaller would
+  // take an installed copy for a folder that also holds files of yours.
+  const extra = unknownFiles(fs.readdirSync(resolvedApp), false);
+  if (extra.length) throw new Error(`The packaged app has files that lib/setup/appfiles.js doesn't list: ${extra.join(', ')}. Add them to APP_FILES.`);
   const resolvedIcon = path.resolve(iconPath);
   if (!fs.existsSync(resolvedIcon)) {
     throw new Error(`App icon not found at ${resolvedIcon}.`);

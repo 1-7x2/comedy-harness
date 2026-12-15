@@ -51,9 +51,11 @@ function rail() {
   $('#rail-steps').innerHTML = pages().map((p, i) => `<div class="rail-step ${i === at ? 'on' : i < at ? 'past' : ''}"><span class="dot">${i < at ? ic('check') : `<b>${i + 1}</b>`}</span><span>${esc(RAIL[p])}</span></div>`).join('');
   $('#version').textContent = S?.version ? `Comedy Harness ${S.version}` : '';
 }
+// A button whose work fails says so on the page (nothing else would).
+const tell = (work) => async () => { try { await work(); } catch (e) { alertBox(e.message); } };
 function bar(buttons) {
   $('#bar').innerHTML = `${where === 'app' && page() !== 'install' ? '<button class="btn link" data-b="later">Not now</button>' : ''}<div class="spacer"></div>${buttons.map((b) => `<button class="btn ${b.kind || ''}" data-b="${b.id}" ${b.off ? 'disabled' : ''}>${esc(b.label)}</button>`).join('')}`;
-  for (const b of buttons) { const el = $(`[data-b="${b.id}"]`); if (el && b.on) el.onclick = b.on; }
+  for (const b of buttons) { const el = $(`[data-b="${b.id}"]`); if (el && b.on) el.onclick = tell(b.on); }
   const later = $('[data-b=later]'); if (later) later.onclick = closeInApp;
 }
 function go(i) { at = Math.max(0, Math.min(pages().length - 1, i)); render(); $('#page').scrollTop = 0; }
@@ -281,7 +283,7 @@ function renderDone(el) {
     : flow() === 'standalone' ? [{ id: 'close', label: 'Close', kind: 'primary', on: () => finishSetup(false) }]
     : [{ id: 'close', label: 'Close', kind: 'primary', on: closeInApp }]);
   if ($('#keep-waiting')) $('#keep-waiting').onclick = () => { asking = null; render(); };
-  if ($('#close-anyway')) $('#close-anyway').onclick = () => { const { launch } = asking; asking = null; finishSetup(launch, true); };
+  if ($('#close-anyway')) $('#close-anyway').onclick = tell(() => { const { launch } = asking; asking = null; return finishSetup(launch, true); });
   if (running) follow(); // the page changes once the downloads are done
 }
 
@@ -322,7 +324,7 @@ function renderWhat(el) {
   if ($('#sandbox')) $('#sandbox').onchange = (e) => { choice.sandbox = e.target.checked; };
   if ($('#keep-none')) $('#keep-none').onclick = () => { choice.keep.clear(); choice.confirm = false; render(); };
   if ($('#keep-all')) $('#keep-all').onclick = () => { for (const g of plan.keep) choice.keep.add(g.id); choice.confirm = false; render(); };
-  if ($('#close-others')) $('#close-others').onclick = async () => { await api('/api/setup/close-others', {}).catch(() => {}); plan = await api('/api/setup/uninstall'); render(); };
+  if ($('#close-others')) $('#close-others').onclick = tell(async () => { await api('/api/setup/close-others', {}).catch(() => {}); plan = await api('/api/setup/uninstall'); render(); });
   bar([{ id: 'cancel', label: 'Cancel', on: () => window.close() }, { id: 'go', label: 'Uninstall', kind: 'danger', off: !!plan.others, on: async () => {
     if (losing.length && !choice.confirm) { choice.confirm = true; render(); return; }
     // Its own job from now on (follow() stops when that one is done), running from the moment the server has the request:

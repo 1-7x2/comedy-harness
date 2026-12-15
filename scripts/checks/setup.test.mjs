@@ -341,7 +341,13 @@ test('a macOS app bundle of ours is installed over, never into', async () => {
   assert.equal(installTarget(dir), path.resolve(dir));
   const other = path.join(tmp, 'mac-target', 'Other.app');
   mk(path.join(other, 'Contents', 'MacOS', 'Other'));
-  assert.equal(installTarget(other), path.join(path.resolve(other), 'Comedy Harness'), 'someone else\'s bundle is not ours');
+  assert.equal(installTarget(other, { mac: false }), path.join(path.resolve(other), 'Comedy Harness'), 'someone else\'s bundle is not ours');
+  // On a Mac the folder to install into is an .app: one that is not ours is never gone into, the app goes beside it.
+  const apps2 = path.join(tmp, 'mac-target-2');
+  mk(path.join(apps2, 'Comedy Harness.app', 'Contents', 'MacOS', 'Somebody Else'));
+  assert.equal(installTarget(path.join(apps2, 'Comedy Harness.app'), { mac: true }), path.join(apps2, 'Comedy Harness 2.app'));
+  mk(path.join(apps2, 'Comedy Harness 2.app', 'Contents', 'MacOS', 'Comedy Harness'));
+  assert.equal(installTarget(path.join(apps2, 'Comedy Harness 2.app'), { mac: true }), path.join(apps2, 'Comedy Harness 2.app'), 'and is updated there the next time');
 });
 
 test('closing other copies never touches the uninstaller\'s own processes or a folder that only starts the same', async () => {
@@ -966,4 +972,70 @@ test('the clean-up script takes paths with typographic quotes in them as they ar
   assert.ok(!fs.existsSync(named), 'the folder with quotes in its name is deleted');
   assert.ok(!fs.existsSync(sly), 'and so is the other');
   assert.ok(!fs.existsSync(script), 'and then the script itself');
+});
+
+// ---------------------------------------------------------------- on today's main (2026-12-15)
+test('an error outside a step (setup.json can\'t be written) ends the steps it left open, after everything has stopped', async () => {
+  const { createSetup } = await import('../../lib/setup/index.js');
+  const data = path.join(tmp, 'no-record'); fs.mkdirSync(path.join(data, 'setup.json'), { recursive: true }); // a folder: writing the file fails
+  let toolsEnded = false;
+  const handle = createSetup({ dataDir: data, mode: 'app', installApp: async () => ({ ok: true, how: 'download' }),
+    ensureTools: async () => { await new Promise((r) => setTimeout(r, 300)); toolsEnded = true; return { ok: true, results: [] }; } });
+  const call = async (method, p, body) => {
+    const req = Object.assign((async function* () { if (body) yield Buffer.from(JSON.stringify(body)); })(), { method, url: p });
+    let out = ''; await handle(req, { writeHead() {}, end: (t) => { out = t; } }, new URL(p, 'http://127.0.0.1'));
+    return JSON.parse(out);
+  };
+  await call('POST', '/api/setup/start', { apps: ['ollama', 'git'], path: false });
+  let job; for (let i = 0; i < 100; i++) { job = await call('GET', '/api/setup/job'); if (job.done) break; await new Promise((r) => setTimeout(r, 50)); }
+  assert.equal(job.done, true);
+  assert.ok(toolsEnded, 'not over while the tools still install');
+  assert.deepEqual(job.steps.filter((x) => x.state === 'running' || x.state === 'waiting'), [], 'nothing says Working… for good');
+  const git = job.steps.find((x) => x.id === 'app:git');
+  assert.equal(git.state, 'failed'); assert.match(git.error, /EISDIR|EPERM|EACCES|directory/i, 'and it says why');
+});
+
+test('the uninstaller takes downloaded updates and copies an update left behind, and keeps the chats\' timers with the chats', async () => {
+  const pc = fakePc('plan-updates');
+  mk(path.join(pc.data, 'updates', 'v1.0.13', 'Comedy.Harness-win32-x64.zip'), 'big');
+  for (const n of ['waits.json', 'gitflow.json', 'testgate.json', 'chat-index.json']) mk(path.join(pc.data, n), '{}');
+  const beside = path.dirname(pc.app);
+  mk(path.join(beside, '.Comedy Harness.old-1a2b3c4d', 'Comedy Harness.exe')); mk(path.join(beside, '.Comedy Harness.old-1a2b3c4d', 'resources', 'app.asar'));
+  mk(path.join(beside, '.comedy-old-99aabbcc', 'Comedy Harness.exe'));
+  mk(path.join(beside, '.Comedy Harness.old-5e6f7a8b', 'Comedy Harness.exe')); mk(path.join(beside, '.Comedy Harness.old-5e6f7a8b', 'my-thesis.docx')); // also holds something of yours
+  mk(path.join(beside, '.Comedy Harness.old-notes', 'Comedy Harness.exe')); // not a name an update gives
+  mk(path.join(beside, 'Other App', 'Comedy Harness.exe'));
+  const plan = await uninstallPlan({ dataDir: pc.data, installDir: pc.app, home: pc.home, userData: pc.userData, outputDir: pc.output, worktrees: path.join(pc.base, 'none') });
+  const paths = (list, id) => (list.find((g) => g.id === id)?.paths || []).map((p) => path.relative(pc.base, p).replace(/\\/g, '/'));
+  assert.ok(paths(plan.remove, 'tools').includes('roaming/Comedy Harness/data/updates'), 'the downloaded release goes');
+  assert.deepEqual(paths(plan.remove, 'caches').filter((p) => p.startsWith('Programs/')).sort(), ['Programs/.Comedy Harness.old-1a2b3c4d', 'Programs/.comedy-old-99aabbcc']);
+  for (const n of ['waits.json', 'gitflow.json', 'testgate.json', 'chat-index.json']) assert.ok(paths(plan.keep, 'chats').includes(`roaming/Comedy Harness/data/${n}`), n);
+});
+
+test('Update now never replaces a folder that also holds other files', async () => {
+  const { detectReleaseApplyTarget } = await import('../../lib/selfupdate.js');
+  const program = WIN ? 'Comedy Harness.exe' : 'comedy-harness';
+  const at = (dir) => detectReleaseApplyTarget({ platform: WIN ? 'win32' : 'linux', isElectron: true, isPackaged: true, execPath: path.join(dir, program), assetName: WIN ? 'Comedy.Harness-win32-x64.zip' : 'Comedy.Harness-linux-x64.zip', writable: true });
+  const alone = path.join(tmp, 'update-alone'); mk(path.join(alone, program)); mk(path.join(alone, 'resources', 'app.asar')); mk(path.join(alone, 'LICENSE'));
+  assert.equal(at(alone).canApply, true);
+  const mixed = path.join(tmp, 'update-mixed'); mk(path.join(mixed, program)); mk(path.join(mixed, 'resources', 'app.asar')); mk(path.join(mixed, 'my-thesis.docx'));
+  assert.equal(at(mixed).canApply, false);
+  assert.equal(at(mixed).reason, 'shared-dir');
+  assert.match(fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8'), /r\.applyReason === 'shared-dir' \? T\(/, 'the app says why');
+});
+
+test('a packaged app with a file the list doesn\'t know stops the build of the setups', async () => {
+  const { unknownFiles } = await import('../../lib/setup/appfiles.js');
+  assert.deepEqual(unknownFiles(['Comedy Harness.exe', 'resources', 'locales', 'ffmpeg.dll', 'new_electron.dll'], true), ['new_electron.dll']);
+  assert.deepEqual(unknownFiles(['FFMPEG.DLL', 'comedy-harness'], true), ['comedy-harness'], 'on Windows without regard to case; comedy-harness is the Linux program');
+  assert.deepEqual(unknownFiles(['comedy-harness', 'libffmpeg.so', 'resources'], false), []);
+  for (const n of ['windows', 'linux']) assert.match(fs.readFileSync(path.join(ROOT, 'scripts', 'installer', `${n}.mjs`), 'utf8'), /const extra = unknownFiles\(fs\.readdirSync\(resolvedApp\), (true|false)\);\n? *\r?\n? *if \(extra\.length\) throw/, n);
+});
+
+test('the first-start guide waits for the loading screen, and a failed Uninstall says so on the page', () => {
+  const app = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
+  assert.match(app, /bootGone\.then\(\(\) => api\('\/api\/setup\/first'\)\)/);
+  const page = fs.readFileSync(path.join(ROOT, 'public', 'setup.js'), 'utf8');
+  assert.match(page, /const tell = \(work\) => async \(\) => \{ try \{ await work\(\); \} catch \(e\) \{ alertBox\(e\.message\); \} \};/);
+  assert.match(page, /if \(el && b\.on\) el\.onclick = tell\(b\.on\);/);
 });

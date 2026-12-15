@@ -10,7 +10,7 @@ import { buildHandoffDraft } from '/handoff.js';
 import { extensionsTabHtml, mountExtensionsTab } from '/custmore.js';
 import { deliverablesOf, deliverablesHtml, turnDiffHtml, mountNetChanges, mountScratch, openBranchDiff, mergeBranch } from '/filesmore.js';
 import { usageCostUsd, spendStatus, spendLine } from '/spendcap.js';
-import { bootPart } from '/boot.js';
+import { bootPart, bootGone } from '/boot.js';
 import { branchOf, refreshBranch, forgetBranch, chipTitle, openBranchMenu } from '/branchchip.js';
 import { mountSleepBar, wake } from '/sleepbar.js';
 import { prAskDue, prQuestion } from '/prflow.js';
@@ -621,8 +621,9 @@ async function init() {
   // The page asks rather than the server at its start, so the servers the tests start stay offline.
   setTimeout(() => { if (state.settings.codeToolsAuto !== false) api('/api/codetools/install', { method: 'POST', body: JSON.stringify({ auto: true }) }).then(() => { downloadsBar.poke(); if (!REA_NAMES.length) waitForRea(); }).catch(() => {}); }, 4000);
   setInterval(() => refreshUpdateButton(), 10 * 60000);
-  // The setup guide once, on the first start of a copy that had no setup (lib/setup/index.js: a portable zip, the .deb).
-  setTimeout(() => api('/api/setup/first').then((r) => { if (r.show) openSetupGuide(); }).catch(() => {}), 1500);
+  // The setup guide once, on the first start of a copy that had no setup (lib/setup/index.js: a portable zip, the .deb),
+  // after the loading screen.
+  bootGone.then(() => api('/api/setup/first')).then((r) => { if (r.show) openSetupGuide(); }).catch(() => {});
   bindEvents();
   // The Browser tab (public/browserpane.js): this chat's tabs, the live page and its controls.
   initBrowserPane({
@@ -1803,7 +1804,8 @@ async function startSelfUpdate() {
       // Not put in place by itself: the folder belongs to the system or can't be written to, or it is one AppImage file.
       toast(r.applyReason === 'appimage' ? T('Downloaded and checked: {0}. Put it in place of your AppImage file.', r.file)
         : ['system-package', 'read-only', 'deb-package', 'protected-dir'].includes(r.applyReason) ? T('Downloaded and checked: {0}. Install it yourself: Comedy Harness may not write to the folder it is in.', r.file)
-          : T('Downloaded and checked: {0}. Run it to install the new version.', r.file));
+          : r.applyReason === 'shared-dir' ? T('Downloaded and checked: {0}. Install it yourself: the folder Comedy Harness is in also holds other files, and an update replaces the whole folder.', r.file)
+            : T('Downloaded and checked: {0}. Run it to install the new version.', r.file));
       api('/api/open-ide', { method: 'POST', body: JSON.stringify({ folder: dir, target: 'explorer' }) }).catch(() => {});
     } else toast(T('Updated.'));
     return;

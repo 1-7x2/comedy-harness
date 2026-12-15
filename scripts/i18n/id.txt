@@ -3855,3 +3855,4 @@
 3932	paket comedy-harness tidak dilepas: {0}
 3933	“Mulai saat masuk” dilepas
 3934	Mulai saat masuk: {0}
+3935	Sudah diunduh dan diperiksa: {0}. Pasang sendiri: folder tempat Comedy Harness berada juga berisi file lain, dan pembaruan mengganti seluruh folder itu.

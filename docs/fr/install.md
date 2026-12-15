@@ -33,7 +33,7 @@ Comment démarrer Comedy Harness (application de bureau, version navigateur ou t
 
 **Mises à jour :** quand GitHub propose une version publiée plus récente que votre copie et que toutes ses vérifications sont au vert, un bouton **Mettre à jour** apparaît à gauche du mode concentration (et la bannière de la CLI affiche `Update Now (run 'comedy upgrade' to update version)`). Les changements de la branche `main` qui ne sont pas encore dans une version publiée n’affichent rien. Le bouton amène le dossier de sources à cette version, recompile l’application de bureau et la rouvre. `update.bat` seul actualise les paquets et recompile sans récupérer ; `update.bat pull` récupère d’abord le dernier état de `main`.
 
-**Après une mise à jour**, Comedy Harness se rouvre tout seul, sous Windows, macOS et Linux. Si la mise à jour échoue, la version que vous aviez s’ouvre à la place. Une copie installée télécharge la nouvelle version, la vérifie, la met en place et se rouvre ; une copie où elle ne peut pas écrire (un paquet système, une AppImage) vous dit où est le fichier.
+**Après une mise à jour**, Comedy Harness se rouvre tout seul, sous Windows, macOS et Linux. Si la mise à jour échoue, la version que vous aviez s’ouvre à la place. Une copie installée télécharge la nouvelle version, la vérifie, la met en place et se rouvre ; une copie où elle ne peut pas écrire (un paquet système, une AppImage), ou dont le dossier contient aussi d’autres fichiers, vous dit où est le fichier.
 
 **Écran de chargement :** pendant l’ouverture, l’app vérifie que vos paramètres, discussions, modèles, outils et connexion internet sont là et fonctionnent. **Passer** (ou Échap) le ferme aussitôt ; désactivez-le dans **Paramètres → Général**.
 

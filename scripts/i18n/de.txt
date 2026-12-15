@@ -3858,3 +3858,4 @@
 3932	das Paket comedy-harness wurde nicht entfernt: {0}
 3933	„Beim Anmelden starten“ entfernt
 3934	Beim Anmelden starten: {0}
+3935	Heruntergeladen und geprüft: {0}. Installiere es selbst: Im Ordner von Comedy Harness liegen auch andere Dateien, und ein Update ersetzt den ganzen Ordner.

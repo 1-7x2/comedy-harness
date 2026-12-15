@@ -83,6 +83,10 @@ const boot = createBoot();
 const el = typeof document !== 'undefined' ? document.getElementById('boot') : null;
 let open = !!el && !document.documentElement.classList.contains('no-boot');
 let closing = 0;
+let left;
+// Settles once the loading screen is gone (at once where there is none): what opens by itself waits for it (app.js).
+export const bootGone = new Promise((r) => { left = r; });
+if (!open) left();
 const mark = { ok: 'tick', warn: 'alert', fail: 'x' };
 
 function draw() {
@@ -112,7 +116,7 @@ export function closeBoot() {
   clearTimeout(closing);
   el.classList.add('gone');
   const hadFocus = el.contains(document.activeElement);
-  setTimeout(() => el.remove(), 260);
+  setTimeout(() => { el.remove(); left(); }, 260);
   if (hadFocus) document.getElementById('input')?.focus();
 }
 export const bootOpen = () => open;

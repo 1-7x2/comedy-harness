@@ -3871,3 +3871,4 @@
 3932	the comedy-harness package was not removed: {0}
 3933	removed start at login
 3934	start at login: {0}
+3935	Downloaded and checked: {0}. Install it yourself: the folder Comedy Harness is in also holds other files, and an update replaces the whole folder.
