@@ -4020,3 +4020,6 @@
 4094	Pendant que l’IA travaille
 4095	Afficher le texte masqué
 4096	Revenir au texte
+4097	trouver des fichiers
+4098	recherche de fichiers « {0} »
+4099	la liste des outils

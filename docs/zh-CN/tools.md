@@ -202,6 +202,7 @@ AI 用来理解和整理代码的东西，对每个模型、应用和 CLI 都适
   - **更改之后的错误。** 文件被更改之后，正在运行的语言服务器为它报告的错误和警告会被添加到工具结果中（`[LSP diagnostics: …]`），所以 AI 能立刻看到一个坏掉的导入。对服务器就在这台电脑上的文件的第一次更改，会在后台启动那个服务器，所以之后的更改回来时就带着它的错误。`settings.json` 中的 `"editDiagnostics": false` 会关闭这一功能。
 - **自动格式化**（`lib/formatter.js`）。更改过的文件由项目自己的格式化工具格式化（`settings.json` 中的 `"autoFormat"`，默认开启）：安装在项目 `node_modules` 中的 Prettier、Biome 或 oxfmt，或者这台电脑上的 `gofmt`、`rustfmt`、Ruff、`clang-format` 或 `dotnet format`，否则就用 Comedy Harness 自己的 Prettier、Biome、oxfmt、Ruff 或 clang-format。只有项目有它的配置时才会用某个格式化工具（`biome.json`、Prettier 配置、`go.mod`、`Cargo.toml`、`.clang-format`、`ruff.toml`……），而且绝不会通过 `npx` 运行。项目可以自己说了算，并且优先：`.comedy/settings.local.json` 中写 `{ "autoFormat": true }`（或 `false`）。工具结果会说明格式化了什么，格式化之后 `/rewind` 仍然有效。在 Sandbox 预设下，格式化工具在项目文件夹内运行，限制与命令相同。
 - **`repo_map`** 为 AI 没见过的项目勾勒出轮廓：用得最多的文件（按有多少其他文件用到它们所定义的名称来排名），连同每个文件定义的函数、类和类型及其行号，只用几千个字符（`lib/repomap.js`，不用解析器，不用下载）。`focus` 接受任务中的词，把与它们有关的文件提到前面。它用于 CodeGraph 没有建立索引的文件夹；在一个陌生的大文件夹里先用它，然后用 `read_file` 读它指出的部分。它适用于这台电脑上的文件夹，不适用于 SSH 或 WSL 文件夹。
+- **查找文件和在文件中搜索**（`lib/findfiles.js`、`lib/searchfiles.js`）：`find_files` 按名称、名称的一部分或模式（`*.test.js`、`src/**/*.ts`）查找文件或文件夹，最新的在前，并显示大小和日期。`search_files` 在文件内容中搜索，可以显示匹配处前后的行（`context`）、区分大小写（`case_sensitive`）、只给出文件名或数量（`output`）、跨多行匹配（`multiline`），并从后面的匹配继续（`offset`）。两者都会说明省略了什么，也适用于 SSH、WSL 和 Docker 文件夹。
 - **结构化搜索**：带 `mode: "ast"` 的 `search_files` 在安装了 ast-grep（`sg`）时，用它来匹配代码的形状：`$NAME` 代表一个节点，`$$$` 代表任意数量，就像 `console.log($$$)` 中那样。没有 `sg` 时，模式会按文本逐行匹配，结果里会这样说明。ast-grep 绝不会被下载。
 
 <a id="web-search-more-providers"></a>

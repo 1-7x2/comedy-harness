@@ -4019,3 +4019,6 @@
 4094	Mientras la IA trabaja
 4095	Mostrar el texto oculto
 4096	Volver al texto
+4097	buscar archivos por su nombre
+4098	buscando archivos «{0}»
+4099	la lista de herramientas

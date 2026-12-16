@@ -12,11 +12,11 @@
 // ctx: { preset, externalFiles ('ask'|'allow'), internetAccess, allowlistDomains, allowlistCommands, askBeforeDownload,
 //        rule (permrules.js matchRule result or null), grants (the chat's "always allow" keys), hook ('allow'|'ask'|''),
 //        mode, download (is it a download), inside(path), inAdded(path), isMcp(name), reaRisky(name), reaOutside(args) }
-export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'web_fetch', 'web_search', 'find_images', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', 'view_chat_image', 'lsp', 'monitor', 'sleep_timer', 'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot', 'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'mcp_resources']);
+export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'web_fetch', 'web_search', 'find_images', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', 'view_chat_image', 'lsp', 'monitor', 'sleep_timer', 'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot', 'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'mcp_resources']);
 export const NO_ASK_TOOLS = new Set(['listen_to_sound', 'view_chat_image', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'find_tool', 'find_guide', 'use_skill', 'memory_list', 'memory_read', 'task_board', 'send_message', 'schedule_wakeup', 'sleep_timer', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', 'cron_create', 'cron_list', 'cron_delete', 'present_files', 'push_notification', 'wrap_up', 'mark_chapter']);
 export const PRESETS = ['ask', 'reads', 'workspace', 'sandbox', 'all', 'dontask', 'auto'];
-const PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'repo_map', 'write_file', 'edit_file', 'multi_edit', 'notebook_edit'];
-const READ_PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'repo_map'];
+const PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'write_file', 'edit_file', 'multi_edit', 'notebook_edit'];
+const READ_PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map'];
 // (run_code: its own code can reach nothing; each tool it calls is checked by these same rules on the server.)
 // (run_e2e: opens the project's own pages in a throwaway headless browser whose network is fenced to this PC, and
 // saves screenshots in .comedy/tests/results.)

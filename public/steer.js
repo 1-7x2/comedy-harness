@@ -44,6 +44,7 @@ export function crumb(name, args = {}, content = '', ok, stale = false) {
   switch (name) {
     case 'list_dir': return `[list_dir ${a.path || '.'}: ${Math.max(0, lineCount(content) - 1)} entries, shown earlier. List it again if you need them.]`;
     case 'read_file': return `[read_file ${a.path || ''}: ${lineCount(content)} lines, shown earlier. Read it again before editing it.]`;
+    case 'find_files': return `[find_files ${short(a.pattern, 40)}: ${bad ? 'failed' : String(content).split('\n')[0].slice(0, 80)}, shown earlier.]`;
     case 'search_files': return `[search_files /${short(a.pattern, 40)}/: ${bad ? 'failed' : `${(String(content).match(/^[^\n]+:\d+:/gm) || []).length} matches`}, shown earlier.]`;
     case 'run_command': {
       const code = exitCodeOf(content);

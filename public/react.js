@@ -17,7 +17,7 @@ import { LINE_TOOLS, sitesIn, pageRead } from './thoughtline.js';
 
 // The small everyday set a model without native tool calling gets (the JSON protocol is one action per reply, so a
 // long catalog only confuses it). The hosts filter their own tool list by these names.
-export const REACT_TOOLS = ['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'manage_task', 'sleep_timer', 'web_search', 'web_fetch', 'ask_user', 'calculate'];
+export const REACT_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'run_command', 'manage_task', 'sleep_timer', 'web_search', 'web_fetch', 'ask_user', 'calculate'];
 export const reactTools = (mode) => (mode === 'goal' ? [...REACT_TOOLS, 'todo_write'] : REACT_TOOLS); // (Goal mode asks for a task list; elsewhere small models only rewrite it again and again)
 // ...and what joins it once the user's words or the harness call for it (undo, the branch's name, a pull request).
 export const REACT_MORE = ['undo_changes', 'rename_branch', 'github_prs', 'github_checks', 'multi_edit', 'package_app', 'web_interact', 'find_images'];
@@ -389,7 +389,7 @@ export function refusedSinceChange(log, clears) {
   }
   return n;
 }
-const READ_AGAIN = new Set(['read_file', 'list_dir', 'search_files', 'web_search', 'web_fetch']);
+const READ_AGAIN = new Set(['read_file', 'list_dir', 'search_files', 'find_files', 'web_search', 'web_fetch']);
 const CHANGE_ASKED = /\b(write|create|make|build|edit|change|fix|add|implement|rename|refactor|update|modify|delete|remove)\b/i;
 export function reflectNote(events, state) {
   state.reflectCount ||= 0;
@@ -417,7 +417,7 @@ export function reflectNote(events, state) {
     }
   }
   if (!note) {
-    const reads = acts.filter((a) => ['read_file', 'list_dir', 'search_files'].includes(a.tool)).length;
+    const reads = acts.filter((a) => ['read_file', 'list_dir', 'search_files', 'find_files'].includes(a.tool)).length;
     const writes = acts.filter((a) => ['write_file', 'edit_file', 'multi_edit', 'apply_patch'].includes(a.tool)).length;
     const asked = String(state.asked || '');
     if (reads >= 6 && writes === 0 && (CHANGE_ASKED.test(asked) || CHANGE_ASKED.test(intentText(asked)))) {
