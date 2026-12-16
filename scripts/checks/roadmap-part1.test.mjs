@@ -168,7 +168,7 @@ test('16: one entry per phone, a readable name, rename, and Forget on both sides
   assert.equal(phone.renameDevice(id, '   ').devices[0].name, 'My bGalaxyb', 'an empty name changes nothing');
   t += 3 * 3600 * 1000; await asks(one.token, chrome); const seen = phone.status().devices[0].lastSeen; await phone.stop();
   phone = make(); assert.equal(phone.status().devices[0].lastSeen, seen, 'last seen survives a restart'); assert.equal(phone.status().devices[0].name, 'My bGalaxyb');
-  await phone.start(PORT, '127.0.0.1');
+  await phone.start(PORT + 20, '127.0.0.1'); // another port: fetch would reuse its connection to the bridge that just stopped
   assert.equal((await fetch(`http://127.0.0.1:${phone.port}/p/forget`, { method: 'POST', headers: { 'x-comedy-phone': other.token, 'user-agent': iphone }, body: '{}' })).status, 200);
   assert.deepEqual(phone.status().devices.map((d) => d.id), [id], 'gone from the PC too');
   assert.equal(await asks(other.token, iphone), 401);
