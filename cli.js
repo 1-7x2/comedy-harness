@@ -31,7 +31,12 @@ import { isLocalProvider } from './lib/localengines.js';
 import { buildHandoffDraft } from './public/handoff.js';
 import { quotesNote } from './public/messagebox.js'; // what the user quoted in the app goes with their message
 import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText } from './public/lookback.js';
-import { exportHtml } from './lib/exporthtml.js';
+import { exportHtml, exportMarkdown } from './lib/exporthtml.js';
+import { sanitizeSession } from './lib/sanitize.js';
+import { listWorkflows } from './lib/coderun.js';
+import { vaultInfo, knownVaults } from './lib/obsidian.js';
+import { JOKES as JOKE_BOOK } from './public/plugins/jokebook.js';
+import { commandsFor, findCommand, didYouMean, commandOf } from './public/commands.js';
 import { writeCiWorkflow } from './lib/forge.js';
 import * as gitx from './lib/git.js';
 import { fileURLToPath as toPath } from 'node:url';
@@ -42,11 +47,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   theme as C,
+  stripAnsi,
   setColorEnabled,
   isColorEnabled,
   setTerminalTitle,
   renderBanner,
   renderHelp,
+  renderSlashHelp,
+  slashCompletions,
+  PERM_CYCLE,
+  PERM_NAMES,
+  permLabel,
+  parsePerm,
   renderRule,
   renderStatusBar,
   promptString,
@@ -388,15 +400,31 @@ function acpToolFn(name) {
   return null;
 }
 
-function showHelp() {
-  console.log(renderHelp(srv.APP_VERSION));
+function showHelp(opts = {}) {
+  console.log(renderHelp(srv.APP_VERSION, { savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands, cols: termWidth(), ...opts }));
+}
+
+// Plain joke from public/plugins/jokebook.js in the user's language (never a model call).
+let parsedBookJokes = null;
+function pickBookJoke(lang = 'en') {
+  if (!parsedBookJokes) {
+    parsedBookJokes = JOKE_BOOK.split('\n').map((l) => l.trim()).filter(Boolean).map((line) => {
+      const [kind = '', setup = '', punch = ''] = line.split(' | ').map((x) => x.trim());
+      const [type, jlang = 'en'] = kind.split('@');
+      return { type, lang: jlang.toLowerCase(), setup, punch };
+    }).filter((j) => j.type !== 'knock' && j.setup && j.punch);
+  }
+  const code = String(lang || 'en').toLowerCase().split(/[-_]/)[0];
+  const inLang = parsedBookJokes.filter((j) => j.lang === code);
+  const pool = inLang.length ? inLang : parsedBookJokes.filter((j) => j.lang === 'en');
+  if (!pool.length) return 'Why did the developer go broke? He used up all his cache.';
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  return `${picked.setup} ${picked.punch}`;
 }
 
 function normalizePerm(p) {
   if (!p) return srv.settings.permissions?.toolApproval || srv.settings.permissionPreset || 'reads';
-  const v = p.toLowerCase();
-  if (['dont-ask', 'dontask', 'dont_ask'].includes(v)) return 'dontask';
-  return v === 'turbo' ? 'all' : ['all', 'workspace', 'reads', 'ask', 'sandbox', 'auto'].includes(v) ? v : 'reads';
+  return parsePerm(p) || 'reads';
 }
 
 const CLI_TOOL_DEFS = [
@@ -550,6 +578,7 @@ async function loadCliRea() {
 }
 // Server extensions (Step 31, lib/extensions.js): their registered tools join CLI_TOOL_DEFS and go through serverApproval (ask unless Turbo).
 const CLI_EXT_TOOLS = new Map(); // tool name -> { extension, readOnly }
+let cliExtCommands = []; // cached extension slash commands for Tab completion and /help
 const cliSteerQueue = []; // mid-turn steering messages injected via stream-json control:steer, or /steer and /inject while a turn runs
 const cliInjected = []; // /inject while nothing runs: context in front of the next message (public/steering.js)
 const cliTasks = []; // the background tasks as the last manage_task/run_command result listed them: sleep_timer joins the everyday tools while one runs here
@@ -563,8 +592,9 @@ async function loadCliExtensions(workspace) {
       CLI_TOOL_DEFS.push({ name: t.name, description: t.description, parameters: t.parameters });
       CLI_EXT_TOOLS.set(t.name, { extension: t.extension, readOnly: !!t.readOnly });
     }
+    cliExtCommands = await srv.extensions.getCommands(workspace).catch(() => []);
     return extTools.length;
-  } catch { return 0; }
+  } catch { cliExtCommands = []; return 0; }
 }
 // The tools each mode may use: chat only reads the web; plan reads (and REA's look-only tools); the agent modes get all.
 const cliHasVault = (ws) => !!(srv.settings.obsidianVault || (srv.settings.projects || []).some((p) => p.vault && ws && path.resolve(ws).toLowerCase().startsWith(path.resolve(p.path).toLowerCase())));
@@ -1196,12 +1226,20 @@ async function cliCompact(model, messages, view, toolDefs, turnUsage, { force = 
   return true;
 }
 
-// Manual /compact [focus] in the CLI REPL: folds the whole conversation so far into cliSummary without prompt-cache writes.
-async function cliCompactAll(model, messages, focus = '', { signal = null, rec = null } = {}) {
+// Manual /compact [focus] in the CLI REPL & stream-json: folds the whole conversation so far into cliSummary without prompt-cache writes.
+async function cliCompactAll(model, messages, focus = '', { signal = null, rec = null, quiet = false } = {}) {
   const body = messages.slice(1);
-  if (body.length < 2) { console.log(`${C.dim}Not much to compact yet.${C.reset}`); return false; }
+  if (body.length < 2) {
+    const message = 'Not much to compact yet.';
+    if (!quiet) console.log(`${C.dim}${message}${C.reset}`);
+    return { ok: false, message };
+  }
   const phys = await cliResolvePhysical(model, { text: focus, mode: 'chat', online: true });
-  if (!phys) { console.log(`${C.bad}No active model to compact with.${C.reset}`); return false; }
+  if (!phys) {
+    const message = 'No active model to compact with.';
+    if (!quiet) console.log(`${C.bad}${message}${C.reset}`);
+    return { ok: false, message };
+  }
   await cliHookBg('PreCompact', { trigger: 'manual', ...(focus ? { focus: String(focus).slice(0, 600) } : {}) });
   const spin = createSpinner('Compacting context\u2026', { tty: !!process.stdout.isTTY && !JSON_MODE && isColorEnabled() });
   const turns = cliTurns(body);
@@ -1232,9 +1270,10 @@ async function cliCompactAll(model, messages, focus = '', { signal = null, rec =
     Object.assign(rec.session, { asked: cliKept.asked, keptRules: cliKept.rules, compactNotes: cliKept.notes || undefined, notesHash: cliKept.hash || undefined });
     await rec.save();
   }
-  console.log(`${C.faint}(Compacted ${count} message${count === 1 ? '' : 's'} into a summary${focus ? ` focusing on "${focus}"` : ''}${by === 'digest' ? '; used a plain list' : ''}.)${C.reset}`);
+  const message = `(Compacted ${count} message${count === 1 ? '' : 's'} into a summary${focus ? ` focusing on "${focus}"` : ''}${by === 'digest' ? '; used a plain list' : ''}.)`;
+  if (!quiet) console.log(`${C.faint}${message}${C.reset}`);
   cliHookBg('PostCompact', { trigger: 'manual', summary: String(summary || '').slice(0, 8000) });
-  return true;
+  return { ok: true, message };
 }
 
 // A yes/no question on this readline. When there is no input left to read (stdin was piped and has ended, or the
@@ -1794,7 +1833,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   const lazy = mode !== 'chat' && allowed.some((t) => t.name === 'find_tool');
   const turn = { ...turnFlags(typed), created: [], chat: ckChat === undefined ? rec?.id : ckChat, id: turnId }; // what the user's own words allow (public/integrity.js); the server remembers what this run created; chat + id: file checkpoints
   const scratchHere = srv.scratchDirFor(rec?.id || 'cli'); // this chat's scratchpad (public/scratchpad.js)
-  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: [scratchHere], ...extra });
+  const extraDirs = [scratchHere, ...(rec?.session?.addedFolders || [])].filter(Boolean);
+  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: extraDirs, ...extra });
   const log = []; // this turn's tool calls, the turn log of public/turnloop.js: { id, name, args, content, ok, denied? }
   if (!helper) cliTurnLogs.push(log);
   const turnUsage = { total: null }; // this turn's tokens (public/context.js)
@@ -1854,7 +1894,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     for (const l of links) {
       if (signal?.aborted) break;
       if (!cliWebOn()) { pages.push({ url: l.href, ok: false, text: 'Internet access is turned off (Settings → Permissions).' }); continue; }
-      const lim = srv.toolLimits('web_fetch', { url: l.href }, workspace, { preset: perm, addedFolders: [scratchHere] });
+      const lim = srv.toolLimits('web_fetch', { url: l.href }, workspace, { preset: perm, addedFolders: extraDirs });
       if (lim?.refuse || lim?.ask) { pages.push({ url: l.href, ok: false, text: lim.refuse || lim.ask }); continue; }
       harnessLine('web_fetch', l.href, 'opened by Comedy Harness');
       let text = ''; let ok = false;
@@ -1920,8 +1960,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   // Whether a call waits for an OK: the same rules as the app and the server (public/approval.js); studio and note
   // tools keep the CLI's own rules. 'run' | 'ask' | 'deny' | 'check'.
   const decide = (c, hook = '') => (srv.pageDecides(c.name) ? (cliNeedsConfirm(perm, c.name, c.args, workspace) && hook !== 'allow' ? 'ask' : 'run')
-    : srv.serverApproval(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: [scratchHere], wantsUndo: turn.wantsUndo }));
-  const limited = (c) => srv.toolLimits(c.name, c.args || {}, workspace, { preset: perm, addedFolders: [scratchHere] });
+    : srv.serverApproval(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: extraDirs, wantsUndo: turn.wantsUndo }));
+  const limited = (c) => srv.toolLimits(c.name, c.args || {}, workspace, { preset: perm, addedFolders: extraDirs });
   const announce = (tc) => { console.log(formatToolCall(tc.name, tc.args || {})); emit({ type: 'tool_use', id: tc.id, name: tc.name, input: tc.args || {} }); };
   const runOne = async (tc, grouped) => {
     if (grouped) tc.announceLater = true; else announce(tc); // reads that run together print in order, as each result comes
@@ -3159,10 +3199,11 @@ async function main() {
   if (!kr.available && kr.warning && !JSON_MODE) console.error(`${C.warn}${kr.warning}${C.reset}`);
   // Where this folder's pages are served for checking (public/preview.js): no model needs a web server for them.
   const previewBase = await srv.previewUrlFor(workspace).catch(() => '');
-  const cust = srv.discoverCustomizations(workspace);
+  let cust = srv.discoverCustomizations(workspace);
   await loadCliRea();
   if (!CLI_PROFILE) await loadCliMcp(workspace);
   if (!CLI_PROFILE) await loadCliExtensions(workspace);
+  let rec = null;
   // The project's notes in Obsidian (lib/projectnotes.js), as the app keeps them: a brief in the prompt before each
   // message, and after it the log entry, the rules the user stated ("Working With Me") and the model. No vault: nothing.
   const notes = { brief: '', known: '', first: '' };
@@ -3224,8 +3265,9 @@ ${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${
     const instr = mode === 'chat' || CLI_PROFILE === 'bare' || CLI_PROFILE === 'safe' ? { content: '' } : srv.instructionsFor(workspace);
     const rulesText = instr.content ? `Project & Customizations instructions (${instr.name}):\n${instr.content}` : '';
     const custom = !CLI_PROFILE && srv.settings.instructions?.trim() ? `The user's custom instructions:\n${srv.settings.instructions.trim()}` : '';
+    const extraFoldersLine = rec?.session?.addedFolders?.length ? `Extra folders added to this chat (you may read files inside them with full paths): ${rec.session.addedFolders.join(', ')}.` : '';
     const styleLine = OUTPUT_STYLES[cliStyle] || '';
-    const extras = [modeLine, cm?.body, team, memText, notes.brief, rulesText, custom, styleLine].filter(Boolean).join('\n\n');
+    const extras = [modeLine, cm?.body, team, memText, notes.brief, rulesText, custom, extraFoldersLine, styleLine].filter(Boolean).join('\n\n');
     return `You are Comedy Harness CLI, an expert AI coding & research agent.
 Working folder: ${workspace}. Mode: ${mode}.${perm === 'sandbox' ? ' Permission preset: Sandbox (files and commands stay inside the working folder).' : ''}
 ${srv.settings.permissions?.askBeforeDownload !== false
@@ -3258,7 +3300,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (!k) return null;
     return /\$ARGUMENTS\b/.test(k.prompt) ? k.prompt.replace(/\$ARGUMENTS\b/g, () => m[2] || '') : `${k.prompt}${m[2] ? `\n\n${m[2]}` : ''}`;
   };
-  let rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave, from: resumed, title: opts.title, automation: opts.automation, id: askedId || undefined });
+  rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave, from: resumed, title: opts.title, automation: opts.automation, id: askedId || undefined });
   // sleep_timer announces itself once while it sleeps (the events also drive the page's countdown). In --output-format
   // json/stream-json the line goes to stderr like every other human-readable line.
   srv.eventBus.subscribe((ev) => {
@@ -3380,9 +3422,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   };
   // One turn: the user's words, the turn, the save. Ctrl+C aborts ac.
   let turnAc = null;
-  const doTurn = async (text, askFn, { interactive = false } = {}) => {
+  const doTurn = async (text, askFn, { interactive = false, skipExt = false } = {}) => {
     let rawText = text;
-    if (!CLI_PROFILE) {
+    if (!CLI_PROFILE && !skipExt) {
       const cm = /^\/([a-zA-Z0-9_:-]+)(?:\s+([\s\S]*))?$/.exec(String(rawText || '').trim());
       if (cm) {
         if (cm[1] === 'reload') {
@@ -3579,6 +3621,975 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     srv.stopRea(); srv.stopMcp();
     process.exit(0);
   }
+  // Current git branch of the working folder (recomputed on demand for /status and banner after /branch or /folder).
+  const currentGitBranch = () => {
+    if (!workspace || /^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace)) return '';
+    try {
+      const r = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: workspace, encoding: 'utf8', timeout: 500, windowsHide: true });
+      return r.status === 0 ? String(r.stdout || '').trim() : '';
+    } catch { return ''; }
+  };
+
+  // Studio slash commands (/roll /flip /calc /palette /ocr /ppt /doc /sheet) and every "/" command from
+  // public/commands.js: one implementation shared by both the interactive terminal REPL and stream-json (ACP/IDE).
+  let cliStudioPending = null;
+  const studioCtx = () => ({
+    workspace,
+    model,
+    lang: srv.settings.language || 'en',
+    images: cliPendingAttachments.filter((a) => a.kind === 'image'),
+    callTool: (n, a) => srv.tools[n](a, workspace),
+    callModel: async (msgs) => (await callCliModel(model, msgs, [])).content,
+  });
+  const PLAYBOOK_SLASH = {
+    '/code-review': (a) => `Load the code-review guide with find_guide and perform a thorough correctness review of ${a || 'the current git diff'}.`,
+    '/security-review': (a) => `Load the security-review guide with find_guide and perform a focused security review of ${a || 'the pending changes on this branch'}.`,
+    '/simplify': (a) => `Load the simplify guide with find_guide and simplify ${a || 'the recently changed code'}, then re-run tests.`,
+    '/verify': (a) => `Load the verify guide with find_guide and verify end-to-end that ${a || 'the recent changes'} actually work.`,
+    '/e2e': (a) => (a
+      ? `Write an end-to-end test spec in .comedy/tests (a <name>.test.md; read the e2e-tests guide first) for: ${a}. Then make sure the app is running and run it with run_e2e, and tell me what passed and what failed.`
+      : 'Run the end-to-end tests with run_e2e (start the app first if it is not running) and tell me what passed and what failed, with the reasons.'),
+    '/init': () => 'Load the init-project guide with find_guide and create or update COMEDY.md with concrete documentation for this repository.',
+    '/autofix-pr': (a) => `Load the autofix-pr guide with find_guide and check, diagnose, and fix any failing CI checks or review comments on ${a ? `PR #${a.replace(/^#/, '')}` : 'the current branch pull request'}.`,
+    '/deep-research': (a) => `Load the deep-research guide with find_guide and conduct thorough multi-source research on: ${a || '(ask the user what topic to research)'}`,
+    '/learn': (a) => `Look back at this chat${a ? ` (${a})` : ''} and pick out what is worth keeping for next time: what worked, what went wrong and why, and the conventions of this project. Save short facts with remember and a reusable way of working with create_skill (ask me first before creating files in the project). Skip what is already saved, and tell me what you kept.`,
+  };
+  const extraCommandEntries = () => {
+    const out = [];
+    const seen = new Set();
+    const push = (name, d = '') => {
+      const n = String(name || '').replace(/^\//, '').trim();
+      if (!n || seen.has(n.toLowerCase())) return;
+      seen.add(n.toLowerCase());
+      out.push({ c: `/${n}`, d });
+    };
+    for (const k of srv.settings.skills || []) push(k?.name, k?.description || '');
+    for (const k of srv.pluginCommands() || []) push(k?.name, k?.description || '');
+    for (const k of cliExtCommands || []) push(k?.name, k?.description || '');
+    return out;
+  };
+  const handleSlashLine = async (line, env) => {
+    const isIde = env.surface === 'ide';
+    const say = (plain, styled = null) => {
+      if (!isIde) console.log(styled ?? plain);
+      return { handled: true, reply: stripAnsi(String(plain ?? '')) };
+    };
+    const sayMd = (md) => {
+      if (!isIde) console.log(renderMarkdown(md));
+      return { handled: true, reply: stripAnsi(String(md ?? '')) };
+    };
+    const sayErr = (msg) => {
+      if (!isIde) console.error(`${C.bad}Error:${C.reset} ${msg}`);
+      return { handled: true, reply: `Error: ${msg}`, isError: true };
+    };
+    const recordStudio = async (userLine, reply) => {
+      messages.push({ role: 'user', content: userLine }, { role: 'assistant', content: reply });
+      rec.user(userLine);
+      rec.assistant({ content: reply }, null);
+      await rec.save();
+    };
+
+    // Pending follow-up answer for a studio command (/roll with no die, /ppt with no topic).
+    if (cliStudioPending && !line.startsWith('/')) {
+      let r = null;
+      try { r = await studioPendingAnswer(line, cliStudioPending, studioCtx()); }
+      catch (e) { cliStudioPending = null; return sayErr(e.message); }
+      if (r) {
+        cliStudioPending = r.pending;
+        await recordStudio(line, r.reply);
+        return sayMd(r.reply);
+      }
+      cliStudioPending = null;
+    }
+    if (line.startsWith('/')) cliStudioPending = null;
+    if (!line.startsWith('/')) return { handled: false };
+
+    const parsed = commandOf(line);
+    if (!parsed) return { handled: false }; // paths like /etc/hosts or dates like /2026 are plain words
+    const typedCmd = parsed.name;
+    const arg = parsed.rest;
+    const def = findCommand(typedCmd);
+
+    if (def) {
+      const placeCode = isIde ? 'i' : 't';
+      if (!def.in.includes(placeCode)) {
+        if (!isIde || def.in === 'a') return say(`${typedCmd} needs the app's window. Open it with: comedy serve`);
+        if (def.in === 't') return say(`${typedCmd} only works in the terminal chat. Open it with: comedy chat`);
+        return say(`${typedCmd} works in the app or terminal, not in an IDE chat.`);
+      }
+      const c = def.c;
+
+      // /j and /hj: with text, pass through as-is so the joke plugin reads it; alone, show usage.
+      if (c === '/j') {
+        if (!arg) return say(`Usage: ${typedCmd} <your joke> (marks a message as joking so the joke and pun helper reads it).`);
+        return { handled: false };
+      }
+
+      // /steer and /inject while idle (mid-turn delivery is caught by readline's liveLines in REPL).
+      if (c === '/steer' || c === '/inject') {
+        const delivery = parseDelivery(line);
+        if (!delivery?.text) {
+          const msg = '/steer <text>: while the AI works, it reads this at its next step (idle: sent as a message). /inject <text>: context only, read with your next message.';
+          return say(msg, `${C.dim}${msg}${C.reset}`);
+        }
+        if (delivery.kind === 'inject') {
+          cliInjected.push(delivery);
+          return say('(Kept as context for your next message.)', `${C.dim}(Kept as context for your next message.)${C.reset}`);
+        }
+        if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+        try { await doTurn(delivery.text, env.askConfirm, { interactive: env.interactive }); } catch (e) { return sayErr(e.message); }
+        if (!isIde) console.log('');
+        return { handled: true, ranTurn: true };
+      }
+
+      // Studio commands (/roll /flip /calc /palette /ocr /ppt /doc /sheet and aliases).
+      const studio = studioSlashParse(line);
+      if (studio) {
+        if (OFFICE_KINDS.includes(studio.kind) && !model) return say('No active model to write the file content. Start Ollama or add a cloud key (the other studio commands work without one).');
+        if (OFFICE_KINDS.includes(studio.kind) && mode === 'plan') return say('Plan mode does not write files. Switch with /mode agent, then ask again.');
+        const usedAttachedImgs = (studio.kind === 'palette' || studio.kind === 'ocr') && !studio.arg && cliPendingAttachments.some((a) => a.kind === 'image');
+        try {
+          const r = await runStudioSlash(studio, studioCtx());
+          if (usedAttachedImgs) {
+            for (let i = cliPendingAttachments.length - 1; i >= 0; i--) if (cliPendingAttachments[i].kind === 'image') cliPendingAttachments.splice(i, 1);
+          }
+          cliStudioPending = r.pending || null;
+          await recordStudio(line, r.reply);
+          return sayMd(r.reply);
+        } catch (e) { return sayErr(e.message); }
+      }
+
+      switch (c) {
+        case '/exit':
+          return { handled: true, exit: true };
+        case '/new': {
+          cliHooks('SessionEnd', { session_id: rec.id, reason: 'clear' }, workspace).catch(() => {});
+          messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null;
+          Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
+          if (isIde) {
+            rec.session.messages = [];
+            rec.session.activeLeaf = null;
+            rec.session.summary = '';
+            rec.session.fileChanges = [];
+            rec.session.todos = [];
+            rec.session.title = 'New Conversation';
+            return say('Started a new conversation (cleared history).');
+          }
+          rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave });
+          env.onClearScreen?.();
+          return say('Cleared history (a new chat starts).', `${C.muted}Cleared history (a new chat starts).${C.reset}\n`);
+        }
+        case '/help': {
+          const extra = { savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands };
+          if (isIde) return say(renderSlashHelp({ place: 'ide', ...extra, markdown: true }));
+          console.log(renderHelp(srv.APP_VERSION, { ...extra, cols: termWidth() }));
+          return { handled: true, reply: '' };
+        }
+        case '/status': {
+          const branch = currentGitBranch();
+          const vault = srv.vaultFor(workspace);
+          const autoCount = (srv.settings.automations || []).filter((a) => a && a.enabled !== false).length;
+          const userCount = (rec.session.messages || []).filter((m) => m.role === 'user' && !m.hidden).length;
+          const fastOn = !!cliNormalModel || cliEffortSet === 'off';
+          const eff = cliEffort() === 'on' ? 'auto' : cliEffort();
+          const lines = [
+            '**Status**',
+            '',
+            `- **Model:** ${model ? `\`${model.provider}:${model.name}\`` : 'none'}${isVirtualModel(model) && cliLastRouted ? ` (routed: ${formatRoutedLabel(cliLastRouted)})` : ''} · thinking ${eff}${fastOn ? ' · fast' : ''}`,
+            `- **Mode:** ${mode} · permission ${permLabel(perm)}${cliStyle ? ` · style ${cliStyle}` : ''}`,
+            `- **Folder:** ${workspace ? `\`${workspace}\`` : 'none'}`,
+            ...(rec.session.addedFolders?.length ? [`- **Extra folders:** ${rec.session.addedFolders.map((x) => `\`${x}\``).join(', ')}`] : []),
+            ...(branch ? [`- **Branch:** \`${branch}\``] : []),
+            ...(vault ? [`- **Vault:** \`${vault}\``] : []),
+            '- **PR watch:** off',
+            `- **Automations:** ${autoCount ? `${autoCount} enabled (/schedule lists them)` : 'none'} · **Loops:** none`,
+            `- **Chat:** \`${rec.id}\` · "${rec.session.title || 'New Conversation'}" (${userCount} message${userCount === 1 ? '' : 's'})`,
+          ];
+          return sayMd(lines.join('\n'));
+        }
+        case '/rename': {
+          if (!arg) return say(`Current title: "${rec.session.title || 'New Conversation'}". Rename with: ${typedCmd} <new name>`);
+          rec.session.title = arg.slice(0, 120);
+          await rec.save();
+          return say(`Renamed chat to "${rec.session.title}".`);
+        }
+        case '/fork': {
+          if (!(rec.session.messages || []).length) return say('Nothing to fork yet.');
+          await rec.save();
+          const origId = rec.id;
+          const copy = {
+            ...JSON.parse(JSON.stringify(rec.session)),
+            id: srv.newId(),
+            title: `${rec.session.title || 'Chat'} (fork)`,
+            forkedFrom: origId,
+            parentSessionId: origId,
+            created: Date.now(),
+            updated: Date.now(),
+          };
+          rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave, from: copy });
+          await rec.save();
+          return say(`Forked into new chat ${rec.id} ("${copy.title}"). Original ${origId} is unchanged.`);
+        }
+        case '/export':
+        case '/md': {
+          const isExportHtml = typedCmd.toLowerCase() === '/export-html';
+          const isMdCmd = c === '/md';
+          if (!(rec.session.messages || []).length) return say('Nothing to export yet.');
+          const sanitize = /(^|\s)(?:--sanitize|redact)(\s|$)/i.test(arg);
+          const force = /(^|\s)--force(\s|$)/i.test(arg);
+          let rest = arg.replace(/(^|\s)(?:--sanitize|--force|redact)(\s|$)/gi, ' ').trim();
+          let format = isExportHtml ? 'html' : isMdCmd ? 'md' : '';
+          let target = rest;
+          if (!format) {
+            const fm = /^(json|md|markdown|html)(?:\s+([\s\S]*))?$/i.exec(rest);
+            if (fm) {
+              format = fm[1].toLowerCase() === 'markdown' ? 'md' : fm[1].toLowerCase();
+              target = (fm[2] || '').trim();
+            } else {
+              const cleanT = rest.replace(/^["']|["']$/g, '');
+              format = /\.html?$/i.test(cleanT) ? 'html' : /\.(?:md|markdown)$/i.test(cleanT) ? 'md' : 'json';
+              target = rest;
+            }
+          }
+          target = target.replace(/^["']|["']$/g, '').trim();
+          const stamp = new Date().toISOString().slice(0, 10);
+          const defaultName = `comedy-harness-chat-${stamp}.${format}`;
+          const file = target ? path.resolve(workspace || process.cwd(), target) : path.resolve(workspace || process.cwd(), defaultName);
+          try {
+            if (fs.existsSync(file) && !force) {
+              if (isIde && !env.canAskConfirm) return say(`${file} already exists. Pass --force or another file path to overwrite it.`);
+              const ok = isIde
+                ? await env.askConfirm(`${file} exists. Overwrite it?`, null, { tool: 'export', input: { path: file, format }, reason: `${file} already exists. Overwrite it?`, eachTime: true })
+                : await env.askConfirm(`${file} exists. Overwrite it? (y/N): `);
+              if (!ok) return say('Export cancelled.');
+            }
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            let content = '';
+            if (format === 'html') content = exportHtml(rec.session, { sanitize });
+            else if (format === 'md') content = exportMarkdown(rec.session, { sanitize });
+            else {
+              const bundle = {
+                format: 'comedy-harness-export',
+                version: 1,
+                app: `Comedy Harness ${srv.APP_VERSION}`,
+                exportedAt: new Date().toISOString(),
+                sessionCount: 1,
+                sessions: [rec.session],
+              };
+              content = JSON.stringify(sanitize ? sanitizeSession(bundle) : bundle, null, 2);
+            }
+            fs.writeFileSync(file, content, 'utf8');
+            const redNote = sanitize ? ' (sanitized: secrets and personal paths redacted)' : '';
+            return say(isExportHtml ? `Exported this chat → ${file}${redNote}` : `Exported this chat (${format}) → ${file}${redNote}`);
+          } catch (e) { return sayErr(e.message); }
+        }
+        case '/compact': {
+          if (!model) return say('No active model to compact with.');
+          try {
+            const r = await cliCompactAll(model, messages, arg, { rec, quiet: isIde });
+            return { handled: true, reply: r.message };
+          } catch (e) { return sayErr(e.message); }
+        }
+        case '/handoff': {
+          const autoStart = /(^|\s)--start(\s|$)/i.test(arg);
+          const goal = arg.replace(/(^|\s)--start(\s|$)/gi, ' ').trim();
+          if (!goal) return say('Use /handoff <next goal>: a new linked chat starts with a focused draft from this one.');
+          if (!(rec.session.messages || []).some((m) => m.role === 'user')) return say('Nothing to hand off yet.');
+          await rec.save();
+          let summary = '';
+          if (model) { // one short model call for the summary; the draft itself is deterministic (public/handoff.js)
+            const said2 = rec.session.messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content && !m.hidden).slice(-12).map((m) => ({ role: m.role, content: String(m.content).slice(0, 1500) }));
+            try { summary = (await callCliModel(model, [{ role: 'system', content: 'You summarize a coding chat for a handoff to a fresh chat. At most 8 short bullets: what was decided, what works, what is still open. Plain text, no preamble.' }, ...said2, { role: 'user', content: 'Summarize this chat for the handoff.' }], [])).content || ''; } catch { /* the deterministic draft stands on its own */ }
+          }
+          const draft = buildHandoffDraft(rec.session, goal, { summary });
+          let startIt = false;
+          if (!isIde) {
+            console.log(`${C.accent}Handoff draft:${C.reset}\n${draft}\n`);
+            startIt = autoStart || await env.askConfirm('Start a new linked chat with this draft as its first message? (y/N): ');
+          } else if (autoStart) {
+            startIt = true;
+          } else if (env.canAskConfirm) {
+            startIt = await env.askConfirm('Start a new linked chat with this draft?', null, { tool: 'handoff', input: { goal }, reason: `Start a new linked chat with this handoff draft?\n\n${draft.slice(0, 1200)}`, eachTime: true });
+          } else {
+            return sayMd(`**Handoff draft:**\n\n${draft}\n\nTo start a new linked chat with this draft, run \`/handoff --start ${goal}\`.`);
+          }
+          if (!startIt) return isIde ? sayMd(`**Handoff draft** (not started):\n\n${draft}`) : { handled: true, reply: '' };
+          const fromId = rec.id;
+          messages.splice(1); said.length = 0; cliSummary = '';
+          if (isIde) {
+            rec.session.handoffFrom = fromId;
+            rec.session.messages = [];
+            rec.session.activeLeaf = null;
+            rec.session.title = goal.replace(/\s+/g, ' ').slice(0, 60);
+          } else {
+            rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave, title: goal.replace(/\s+/g, ' ').slice(0, 60) });
+            rec.session.handoffFrom = fromId;
+            console.log(`${C.dim}New chat ${rec.id}, linked from ${fromId}.${C.reset}`);
+          }
+          try { await doTurn(draft, env.askConfirm, { interactive: env.interactive }); } catch (e) { return sayErr(e.message); }
+          if (!isIde) console.log('');
+          return { handled: true, ranTurn: true };
+        }
+        case '/rewind': {
+          const out = await cliRewind(rec.id, env.askText, env.askConfirm, { arg, surface: env.surface, canAskConfirm: env.canAskConfirm });
+          return { handled: true, reply: isIde ? stripAnsi(String(out || '')) : '' };
+        }
+        case '/tree': {
+          const syncTree = () => {
+            messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
+            said.length = 0;
+            for (const m of pathTo(rec.session)) {
+              if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
+            }
+          };
+          if (!arg) return say(formatTreePicker(rec.session));
+          if (/^(?:summarize|sum)\s+\S+/i.test(arg)) {
+            const targetRef = arg.replace(/^(?:summarize|sum)\s+/i, '').trim();
+            const branches = listBranches(rec.session);
+            const picked = /^\d+$/.test(targetRef) ? branches[Number(targetRef) - 1] : branches.find((b) => b.leafId === targetRef || b.leafId.startsWith(targetRef));
+            if (!picked) return say(`No branch "${targetRef}" (/tree lists them).`);
+            if (!model) return say('No active model to summarize with.', `${C.bad}No active model to summarize with.${C.reset}`);
+            const input = summarizeBranch(rec.session, picked.leafId, { targetLeafId: rec.session.activeLeaf });
+            if (!input.ok) return say('That branch has no diverged messages to summarize.');
+            try {
+              const r = await callCliModel(model, input.messages, [], { sessionId: rec.id });
+              const note = formatBranchSummaryNote(r.content, { branchLabel: picked.label });
+              if (note) {
+                rec.user(note);
+                messages.push({ role: 'user', content: note });
+                await rec.save();
+                return say(r.content, `${C.accentSoft}(carried branch ${picked.index} summary into active branch)${C.reset}\n${renderMarkdown(r.content)}`);
+              }
+              return { handled: true, reply: '' };
+            } catch (e) { return sayErr(`Summary failed: ${e.message}`); }
+          }
+          const r = rec.switchTo(arg);
+          if (!r.ok) return say(r.error);
+          syncTree();
+          await rec.save();
+          const activeBranch = listBranches(rec.session).find((b) => b.active);
+          return say(`Switched to branch ${activeBranch ? `#${activeBranch.index}` : r.activeLeaf} (${r.path.length} messages on active path).`);
+        }
+        case '/edit': {
+          const activePath = pathTo(rec.session);
+          const lastUser = [...activePath].reverse().find((m) => m.role === 'user' && !m.hidden);
+          if (!arg) return say('Usage: /edit <new prompt>  (branches from your last message without erasing history)');
+          if (!lastUser) return say('No earlier message to edit yet.');
+          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          rec.branchFrom(lastUser.id, null);
+          messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
+          said.length = 0;
+          for (const m of pathTo(rec.session)) if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
+          if (!isIde) console.log(`${C.dim}(created sibling branch from "${String(lastUser.content || '').slice(0, 50)}")${C.reset}`);
+          try { await doTurn(arg, env.askConfirm, { interactive: env.interactive }); } catch (e) { return sayErr(e.message); }
+          if (!isIde) console.log('');
+          return { handled: true, ranTurn: true };
+        }
+        case '/retry': {
+          const activePath = pathTo(rec.session);
+          const lastUser = [...activePath].reverse().find((m) => m.role === 'user' && !m.hidden);
+          if (!lastUser) return say('No message to retry yet.');
+          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          rec.branchFrom(lastUser.id, null, { asChild: true });
+          messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
+          said.length = 0;
+          for (const m of pathTo(rec.session)) if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
+          if (!isIde) console.log(`${C.dim}(retrying on a new sibling branch; previous reply kept in /tree)${C.reset}`);
+          const retrySpan = srv.telemetry?.startSpan(rec.id, { name: 'turn', kind: 'turn', turnId: lastUser.id, attributes: { model: model.name, provider: model.provider, mode, retry: true } });
+          turnAc = new AbortController();
+          let retryErr = null;
+          try {
+            messages[0].content = sysPromptFor(String(lastUser.content || ''), false);
+            await runCliTurn({ model, messages, workspace, mode, perm, askFn: env.askConfirm, typed: String(lastUser.content || ''), signal: turnAc.signal, rec, turnId: lastUser.id, maxTurns: opts.maxTurns || 25, sessionId: rec.id });
+          } catch (e) { retryErr = e; }
+          finally {
+            retrySpan?.end({ status: retryErr ? 'error' : 'ok' });
+            turnAc = null;
+            await rec.save();
+            await flushTraceRecorders().catch(() => {});
+            await srv.telemetry?.flush?.().catch(() => {});
+          }
+          if (retryErr) return sayErr(retryErr.message);
+          if (!isIde) console.log('');
+          return { handled: true, ranTurn: true };
+        }
+        case '/btw': {
+          if (!arg) return say('Usage: /btw <question> (asks a quick side question about this chat without adding to it).');
+          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          const said2 = messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content).slice(-16).map((m) => ({ role: m.role, content: String(m.content).slice(0, 3000) }));
+          try {
+            const r = await callCliModel(model, [{ role: 'system', content: 'You answer a quick side question about the conversation below, briefly and plainly, from what was said in it. You have no tools.' }, ...said2, { role: 'user', content: arg }], []);
+            const body = String(r.content || '').trim();
+            return say(body, `${C.accentSoft}(side answer, not added to the chat)${C.reset}\n${renderMarkdown(body)}`);
+          } catch (e) { return sayErr(e.message); }
+        }
+        case '/recap': {
+          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          const said2 = messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content).slice(-24).map((m) => ({ role: m.role, content: String(m.content).slice(0, 3000) }));
+          if (!said2.length) return say('Nothing to recap yet.');
+          try {
+            const r = await callCliModel(model, [{ role: 'system', content: 'You recap a conversation between a user and an AI agent, briefly and plainly, from what was said in it. You have no tools.' }, ...said2, { role: 'user', content: 'Recap this chat for me: what I asked for, what was done (files changed, commands run), what is finished and what is still open. A few short bullets.' }], []);
+            const body = String(r.content || '').trim();
+            return say(body, `${C.accentSoft}(recap)${C.reset}\n${renderMarkdown(body)}`);
+          } catch (e) { return sayErr(e.message); }
+        }
+        case '/context': {
+          const sys = sysPromptFor('');
+          const tools = compactTools(cliModeTools(mode, workspace).filter((t) => CLI_CORE.has(t.name) || cliActive.has(t.name)), schemaProfile(model, srv.settings.schemaProfile));
+          const parts = [
+            ['System prompt (rules, memories, instructions)', estimateTokens(sys) + (cliSummary ? estimateTokens(cliSummary) : 0)],
+            ['Tools ready', estimateTokens(tools)],
+            ['Your messages', estimateTokens(messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n'))],
+            ['AI replies', estimateTokens(messages.filter((m) => m.role === 'assistant').map((m) => `${m.content || ''}${JSON.stringify(m.tool_calls || [])}`).join('\n'))],
+            ['Tool results', estimateTokens(messages.filter((m) => m.role === 'tool').map((m) => m.content).join('\n'))],
+          ];
+          const limit = model ? cliLimit(model) : 0;
+          const total = parts.reduce((x, [, n]) => x + n, 0);
+          if (!isIde) {
+            if (limit > 0) console.log(`\n  ${renderContextBar(total, limit)}\n`);
+            for (const [k, n] of parts) console.log(`  ${k.padEnd(46)} ${String(n).padStart(8)}`);
+            console.log(`  ${'Total (estimate, about 3 characters a token)'.padEnd(46)} ${String(total).padStart(8)} of ${limit}`);
+            return { handled: true, reply: '' };
+          }
+          const pct = limit > 0 ? Math.round((total / limit) * 100) : 0;
+          const lines = [
+            `**Context window:** ${total.toLocaleString()} / ${limit.toLocaleString()} tokens${limit > 0 ? ` (${pct}%)` : ''}`,
+            '',
+            ...parts.map(([k, n]) => `- ${k}: ${n.toLocaleString()} tokens`),
+          ];
+          return sayMd(lines.join('\n'));
+        }
+        case '/cost': {
+          const phys = isVirtualModel(model) && cliLastRouted ? cliLastRouted : model;
+          const local = phys?.provider === 'ollama' || isLocalProvider(phys?.provider);
+          const byModel = Object.entries(cliUsage.byModel || {});
+          const est = (byModel.length ? byModel.map(([k, v]) => { const i = k.indexOf(':'); return replyCost({ provider: k.slice(0, i), name: k.slice(i + 1) }, v); }) : [replyCost(phys || model, cliUsage.total)]).reduce((a, b) => a + b, 0);
+          const note = local ? ' (a local model: nothing to pay)' : est > 0 ? ` (about $${est.toFixed(4)}, from the price list)` : ' (cost: not reported by this provider, and no price for this model: add one in Settings, or turn on the models.dev catalog)';
+          const firstLine = `This session: ${usageLine(cliUsage.total)}${cliUsage.total && typeof cliUsage.total.cost !== 'number' ? note : ''}`;
+          const byEntries = Object.entries(cliUsage.byModel || {});
+          const showBy = byEntries.length > 1 || (byEntries.length === 1 && isVirtualModel(model));
+          const plainLines = [firstLine, ...(showBy ? byEntries.map(([k, v]) => `  ${k}: ${usageLine(v)}`) : [])];
+          const styledLines = [firstLine, ...(showBy ? byEntries.map(([k, v]) => `  ${C.dim}${k}:${C.reset} ${usageLine(v)}`) : [])];
+          return say(plainLines.join('\n'), styledLines.join('\n'));
+        }
+        case '/insights': {
+          const days = Number(arg) || 30;
+          const r = await srv.chatInsights(days);
+          const headPlain = `Your chats in the last ${r.days} days: ${r.chats} chats, ${r.userMessages} messages from you, ${r.replies} replies, about ${r.tokens.toLocaleString()} tokens, ${r.filesChanged} files changed${r.cost ? `, $${r.cost.toFixed(2)} reported cost` : ''}.`;
+          const headStyled = `${C.bold}${C.accent}Your chats in the last ${r.days} days:${C.reset} ${r.chats} chats, ${r.userMessages} messages from you, ${r.replies} replies, about ${r.tokens.toLocaleString()} tokens, ${r.filesChanged} files changed${r.cost ? `, $${r.cost.toFixed(2)} reported cost` : ''}.`;
+          const groups = [['Tools', r.tools], ['Failed most', r.failedTools], ['Models', r.models], ['Projects', r.projects], ['Where', r.sources]];
+          const plainLines = [headPlain];
+          const styledLines = [headStyled];
+          for (const [title, rows] of groups) {
+            if (!rows.length) continue;
+            const list = rows.map(([k, v]) => `${k} ${v}`).join(' · ');
+            plainLines.push(`- **${title}:** ${list}`);
+            styledLines.push(`${C.bold}${title}:${C.reset} ${list}`);
+          }
+          const sessTel = srv.telemetry?.getSession(rec.id);
+          const wfText = sessTel?.spans?.length
+            ? formatTelemetryWaterfall(sessTel, { maxTurns: 3 })
+            : (await srv.telemetry?.getSummary({ days }).catch(() => null))?.textWaterfall;
+          if (wfText && !/^No turn timing spans/.test(wfText)) {
+            plainLines.push('', '**Timing waterfall:**', '```', wfText, '```');
+            styledLines.push(`\n${C.bold}${C.accent}Timing waterfall:${C.reset}\n${wfText}`);
+          }
+          return say(plainLines.join('\n'), styledLines.join('\n'));
+        }
+        case '/tag': {
+          const tags = [...(rec.session.tags || [])];
+          if (!arg) return say(tags.length ? `Tags: ${tags.join(', ')}  (remove one: /tag -<name>)` : 'No tags on this chat. Add one: /tag <name>');
+          if (arg.startsWith('-')) {
+            const t = arg.slice(1).trim().toLowerCase();
+            rec.session.tags = tags.filter((x) => x !== t);
+            await rec.save();
+            return say(`Tags: ${rec.session.tags.join(', ') || '(none)'}`);
+          }
+          const t = arg.toLowerCase().slice(0, 40);
+          if (!tags.includes(t)) tags.push(t);
+          rec.session.tags = tags.slice(0, 20);
+          await rec.save();
+          return say(`Tags: ${rec.session.tags.join(', ')}`);
+        }
+        case '/archive':
+        case '/unarchive': {
+          rec.session.archived = c === '/archive';
+          await rec.save();
+          return say(rec.session.archived
+            ? 'Chat archived: hidden from the chat lists (comedy sessions --archived shows it; Ctrl+K still finds it). /unarchive brings it back.'
+            : 'Chat unarchived: back in the chat lists.');
+        }
+        case '/copy': {
+          const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.content);
+          if (!last) return say('No assistant reply to copy yet.');
+          try { await writeClipboard(String(last.content)); return say('Copied last reply to clipboard.'); }
+          catch (e) { return sayErr(e.message); }
+        }
+        case '/trace': {
+          const lastUser = [...messages].reverse().find((m) => m.role === 'user' && !m.harness);
+          const task = lastUser ? cliMsgText(lastUser.content) : '';
+          const events = cliTraceEvents(task);
+          if (!events.length) return say('No trace yet: send a message first.', `${C.dim}No trace yet: send a message first.${C.reset}`);
+          if (arg === 'save' || arg.startsWith('save ')) {
+            const file = arg.slice(4).trim() || 'trace.jsonl';
+            try {
+              const out = cliWriteTrace(file, task);
+              return say(`Trace written to ${out}`, `${C.dim}Trace written to ${out}${C.reset}`);
+            } catch (e) { return sayErr(`Could not write the trace: ${e.message}`); }
+          }
+          return say(renderTrace(events, { color: false, width: 80 }), renderTrace(events, { color: isColorEnabled() && !!process.stdout.isTTY, width: process.stdout.columns || 80 }));
+        }
+        case '/sessions': {
+          await cliListChats(workspace, rec.id);
+          return { handled: true, reply: '' };
+        }
+        case '/resume': {
+          if (!arg) return say('Usage: /resume <id> (/sessions lists the chats in this folder).');
+          const s = (await srv.readSession(arg)) || (await cliChatsIn(workspace)).find((x) => x.id.startsWith(arg));
+          if (!s) return say('No chat with that id here (/sessions lists them).');
+          await rec.save();
+          messages.splice(1, messages.length - 1, ...cliHistory(s, model)); said.length = 0; cliSummary = s.summary || '';
+          rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave, from: s });
+          return say(`Continuing "${s.title || 'Chat'}".`);
+        }
+        case '/mode': {
+          const customs = discoverModes(workspace).map((m) => m.name);
+          if (!arg) return say(`Mode: ${mode}. Available: agent, plan, goal, boost, chat${customs.length ? `, ${customs.join(', ')} (custom: .comedy/modes/*.md)` : ''}. Switch: /mode <name>`);
+          const v = arg.toLowerCase();
+          if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(v) || modeFor(workspace, v)) {
+            mode = v;
+            rec.session.mode = mode;
+            emit({ type: 'system', subtype: 'mode', mode });
+            return say(`Mode -> ${mode}`, `Mode -> ${C.accent}${mode}${C.reset}`);
+          }
+          return say(`Unknown mode "${arg}". Use /mode agent|plan|goal|boost|chat, or a custom mode from .comedy/modes/*.md (/mode lists them).`);
+        }
+        case '/plan':
+        case '/agent':
+        case '/chat':
+        case '/goal':
+        case '/boost': {
+          mode = c.slice(1);
+          rec.session.mode = mode;
+          emit({ type: 'system', subtype: 'mode', mode });
+          if (!arg) return say(`Mode -> ${mode}`, `Mode -> ${C.accent}${mode}${C.reset}`);
+          if (!model) return say(`Mode -> ${mode}. No active model found.`);
+          if (!isIde) console.log(`Mode -> ${C.accent}${mode}${C.reset}`);
+          try { await doTurn(arg, env.askConfirm, { interactive: env.interactive }); } catch (e) { return sayErr(e.message); }
+          if (!isIde) console.log('');
+          return { handled: true, ranTurn: true };
+        }
+        case '/grill-me': {
+          mode = 'agent';
+          rec.session.mode = mode;
+          emit({ type: 'system', subtype: 'mode', mode });
+          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          const prompt = `Use find_guide("grill-me") to interview me thoroughly before building${arg ? ` about: ${arg}` : ''}. Ask one focused question at a time with ask_user until decisions are clear.`;
+          try { await doTurn(prompt, env.askConfirm, { interactive: env.interactive }); } catch (e) { return sayErr(e.message); }
+          if (!isIde) console.log('');
+          return { handled: true, ranTurn: true };
+        }
+        case '/think': {
+          if (!arg) return say(`Effort: ${cliEffort() === 'on' ? 'auto' : cliEffort()}${model?.noEffort ? ' (this model ignores it)' : ''}. Choices: off, on (auto), low, medium, high.`);
+          const v = arg.toLowerCase().replace(/^auto$/, 'on');
+          if (!EFFORTS.includes(v)) return say(`Unknown thinking effort "${arg}". Use ${typedCmd} off|on|low|medium|high (auto = on).`);
+          cliEffortSet = v;
+          rec.session.think = cliEffort();
+          emit({ type: 'system', subtype: 'effort', effort: cliEffort() });
+          return say(`Effort: ${cliEffort() === 'on' ? 'auto' : cliEffort()}${model?.noEffort ? ' (this model ignores it)' : ''}`);
+        }
+        case '/fast': {
+          if (srv.settings.fastModel) {
+            const fm = await getAvailableCliModel(srv.settings.fastModel).catch(() => null);
+            if (fm && !(model?.provider === fm.provider && model?.name === fm.name)) {
+              cliNormalModel = model;
+              model = fm;
+              rec.session.model = { provider: model.provider, name: model.name };
+              emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` });
+              return say(`Fast mode on: ${fm.provider}:${fm.name}`);
+            }
+            if (cliNormalModel) {
+              model = cliNormalModel;
+              cliNormalModel = null;
+              rec.session.model = { provider: model.provider, name: model.name };
+              emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` });
+              return say(`Fast mode off: ${model.provider}:${model.name}`);
+            }
+            if (fm) return say(`Fast mode is already on: ${fm.provider}:${fm.name}`);
+          }
+          cliEffortSet = cliEffortSet === 'off' ? '' : 'off';
+          rec.session.think = cliEffort();
+          emit({ type: 'system', subtype: 'effort', effort: cliEffort() });
+          return say(cliEffortSet === 'off' ? 'Fast mode on: thinking off (set fastModel in Settings for a faster model).' : 'Fast mode off.');
+        }
+        case '/model': {
+          if (!arg) {
+            const plain = `Active model: ${model ? `${model.provider}:${model.name}` : 'none'}. Switch with: /model <provider:name> (list models with: comedy models).`;
+            const styled = `Active model: ${model ? `${C.accentSoft}${model.provider}:${model.name}${C.reset}` : 'none'}`;
+            return say(plain, styled);
+          }
+          const next = modelFromRef(arg);
+          if (!next) return say(`Could not parse model "${arg}". Use provider:name (for example ollama:qwen3:8b).`);
+          model = next;
+          cliLastRouted = null;
+          rec.session.model = { provider: model.provider, name: model.name };
+          emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` });
+          return say(`Active model: ${model.provider}:${model.name}`, `Active model: ${C.accentSoft}${model.provider}:${model.name}${C.reset}`);
+        }
+        case '/perm': {
+          const choices = PERM_NAMES.join(', ');
+          if (!arg) return say(`Permission preset: ${permLabel(perm)}. Choices: ${choices}.`);
+          const next = parsePerm(arg);
+          if (!next) return say(`Unknown permission preset "${arg}". Choices: ${choices}.`);
+          perm = next;
+          rec.session.permission = perm;
+          emit({ type: 'system', subtype: 'permission', permission: permLabel(perm) });
+          return say(`Perm -> ${permLabel(perm)}`, `Perm -> ${C.accentSoft}${permLabel(perm)}${C.reset}`);
+        }
+        case '/style': {
+          const v = arg.toLowerCase();
+          if (!v || v === 'default') { cliStyle = ''; return say('Style: default'); }
+          if (OUTPUT_STYLES[v]) { cliStyle = v; return say(`Style: ${v}`); }
+          return say('Use /style default|concise|explanatory|learning');
+        }
+        case '/code-review':
+        case '/security-review':
+        case '/simplify':
+        case '/verify':
+        case '/e2e':
+        case '/init':
+        case '/deep-research':
+        case '/autofix-pr':
+        case '/learn': {
+          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          try { await doTurn(PLAYBOOK_SLASH[c](arg), env.askConfirm, { interactive: env.interactive }); } catch (e) { return sayErr(e.message); }
+          if (!isIde) console.log('');
+          return { handled: true, ranTurn: true };
+        }
+        case '/rea': {
+          if (!arg) return say('Usage: /rea <file, folder or app> (inspect it with Reverse Engineer Anything).');
+          try { return say(await cliReaLook(arg, workspace)); } catch (e) { return sayErr(e.message); }
+        }
+        case '/doctor': {
+          const ghAuth = await srv.github.authStatus(true).catch(() => null);
+          const nd = process.platform === 'win32' ? null : { ...(await noDumpStatus()), reason: srv.noDumpApply?.reason || '' };
+          const doc = await runDoctor({ workspace, ollamaUrl: srv.settings.ollamaUrl, githubAuth: ghAuth, githubUseCli: srv.settings.githubUseCli !== false, rtkStatus: { ...rtkStatus(), enabled: srv.settings.customizations?.rtk?.enabled !== false }, sandboxStatus: sandboxStatus(srv.DATA), coreDumpStatus: nd, environmentsCount: (srv.settings.environments || []).filter((e) => !e.archived).length });
+          const plain = [`Doctor (${doc.summary})`];
+          const styled = [`${C.bold}${C.accent}Doctor${C.reset} (${doc.summary})`];
+          for (const ch of doc.checks) {
+            plain.push(`  ${ch.status === 'ok' ? '✓' : ch.status === 'warn' ? '!' : '·'} ${ch.name}: ${ch.detail}`);
+            styled.push(`  ${ch.status === 'ok' ? `${C.ok}✓${C.reset}` : ch.status === 'warn' ? `${C.warn}!${C.reset}` : `${C.dim}·${C.reset}`} ${ch.name}: ${ch.detail}`);
+            if (ch.fix) { plain.push(`      Fix: ${ch.fix}`); styled.push(`      ${C.dim}Fix: ${ch.fix}${C.reset}`); }
+          }
+          return say(plain.join('\n'), styled.join('\n'));
+        }
+        case '/env': {
+          const out = await srv.tools.manage_environment({ action: arg === 'discover' ? 'discover' : 'list' }, workspace).catch((e) => `Error: ${e.message}`);
+          return say(typeof out === 'string' ? out : out?.text || '');
+        }
+        case '/skill-doctor': {
+          cliSkillDoctor(workspace);
+          return { handled: true, reply: '' };
+        }
+        case '/diff': {
+          const g = spawnSync('git', ['diff', '--stat'], { cwd: workspace, encoding: 'utf8', windowsHide: true });
+          const gitText = g.status === 0 ? (g.stdout.trim() || '(no uncommitted changes in git)') : '(not a git repository)';
+          const fc = rec.session.fileChanges || [];
+          const plainLines = [gitText];
+          const styledLines = [gitText];
+          if (fc.length) {
+            plainLines.push('', 'Changed in this chat:');
+            styledLines.push(`${C.bold}${C.accent}Changed in this chat:${C.reset}`);
+            for (const f of fc) {
+              const statPlain = f.added != null ? ` +${f.added} -${f.removed || 0}` : '';
+              const statStyled = f.added != null ? ` ${C.ok}+${f.added}${C.reset} ${C.bad}-${f.removed || 0}${C.reset}` : '';
+              plainLines.push(`  ${f.status === 'added' ? '+' : '~'} ${f.relPath || f.path}${statPlain}`);
+              styledLines.push(`  ${f.status === 'added' ? '+' : '~'} ${f.relPath || f.path}${statStyled}`);
+            }
+          }
+          return say(plainLines.join('\n'), styledLines.join('\n'));
+        }
+        case '/branch': {
+          try {
+            if (!arg) {
+              const b = await gitx.branches(workspace);
+              return say(`Current branch: ${b.current} (default: ${b.defaultBranch})\nLocal: ${b.local.map((x) => (x.current ? `* ${x.name}` : x.name)).join(', ')}`);
+            }
+            await gitx.switchBranch(workspace, arg);
+            return say(`Switched to branch ${arg}.`);
+          } catch (e) { return sayErr(e.message); }
+        }
+        case '/pr': {
+          const a = arg.toLowerCase();
+          const num = a.replace(/^#/, '');
+          let out;
+          try {
+            if (/^\d+$/.test(num)) out = await srv.tools.github_prs({ action: 'get', number: Number(num) }, workspace);
+            else if (a === 'issues' && srv.tools.github_issues) out = await srv.tools.github_issues({ action: 'list' }, workspace);
+            else if ((a === 'actions' || a === 'runs') && srv.tools.github_checks) out = await srv.tools.github_checks({ action: 'runs' }, workspace);
+            else if (a === 'repos' && srv.tools.github_repos) out = await srv.tools.github_repos({ action: 'list' }, workspace);
+            else out = await srv.tools.github_prs({ action: a === 'status' ? 'status' : 'list' }, workspace);
+          } catch (e) { out = `Error: ${e.message}`; }
+          return say(typeof out === 'string' ? out : out?.text || '');
+        }
+        case '/folder': {
+          if (!arg) return say(`Working folder: ${workspace || '(none)'}. Change it with: /folder <path>`);
+          const raw = arg.replace(/^["']|["']$/g, '').trim();
+          const isRemotePath = /^(?:ssh|wsl|docker|devcontainer):\/\//i.test(raw);
+          const next = isRemotePath ? raw : path.resolve(workspace || process.cwd(), raw);
+          if (!isRemotePath) {
+            let st;
+            try { st = fs.statSync(next); } catch { return sayErr(`Folder not found: ${next}`); }
+            if (!st.isDirectory()) return sayErr(`Not a folder: ${next}`);
+          }
+          const oldCwd = workspace;
+          workspace = next;
+          rec.session.workspace = workspace;
+          delete rec.session.noFolder;
+          delete rec.session.noProject;
+          await rec.save();
+          if (oldCwd !== workspace) cliHooks('CwdChanged', { session_id: rec.id, old_cwd: oldCwd, new_cwd: workspace }, workspace).catch(() => {});
+          cust = srv.discoverCustomizations(workspace);
+          if (!CLI_PROFILE) await loadCliExtensions(workspace).catch(() => {});
+          env.onWorkspaceChanged?.();
+          return say(`Working folder -> ${workspace}`, `Working folder -> ${C.accentSoft}${workspace}${C.reset}`);
+        }
+        case '/add-dir': {
+          const raw = arg.replace(/^["']|["']$/g, '').trim();
+          if (!raw) {
+            const cur = rec.session.addedFolders || [];
+            return say(cur.length
+              ? `Extra folders in this chat: ${cur.join(', ')}. Add another with: /add-dir <path>`
+              : 'Put the folder\'s path after the command: /add-dir <path>');
+          }
+          const full = path.resolve(workspace || process.cwd(), raw);
+          let st;
+          try { st = fs.statSync(full); } catch { return sayErr(`Folder not found: ${full}`); }
+          if (!st.isDirectory()) return sayErr(`Not a folder: ${full}`);
+          const norm = (p) => path.resolve(String(p || '')).replace(/[\\/]+$/, '').toLowerCase();
+          if ((workspace && norm(full) === norm(workspace)) || (rec.session.addedFolders || []).some((x) => norm(x) === norm(full))) {
+            return say(`This chat already works in ${full}.`);
+          }
+          rec.session.addedFolders = [...(rec.session.addedFolders || []), full];
+          await rec.save();
+          return say(`Added folder: ${full}`);
+        }
+        case '/attach': {
+          if (!arg) {
+            return say(cliPendingAttachments.length
+              ? `Pending attachments: ${cliPendingAttachments.map((a) => `${a.name} (${a.kind})`).join(', ')}`
+              : 'No pending attachments. Use /attach <file> (image, PDF, audio, video, doc or text) or /attach clear.');
+          }
+          if (arg === 'clear') {
+            cliPendingAttachments.length = 0;
+            return say('Cleared pending attachments.');
+          }
+          try {
+            const att = await loadCliAttachment(arg);
+            cliPendingAttachments.push(att);
+            return say(`Attached ${att.name} (${att.kind}${att.hearing ? `, measured: ${att.hearing.duration.toFixed(1)} s${att.hearing.loud?.integrated != null ? `, ${att.hearing.loud.integrated.toFixed(1)} LUFS` : ''}` : ''}) for the next message.${att.kind === 'video' ? ' The terminal has no browser, so the AI gets no frames of it here and can\'t look closer at it (inspect_frame, scrub_clip, diff_frames): for that, attach it in the Comedy Harness app.' : ''}`);
+          } catch (e) { return sayErr(`Couldn't attach ${arg}: ${e.message}`); }
+        }
+        case '/fetch': {
+          if (!arg) return say('Usage: /fetch <url> (read a web page as Markdown with numbered links).');
+          try { return say((await srv.browserInteract({ action: 'navigate', url: arg }, 'cli')).text); }
+          catch (e) { return sayErr(e.message); }
+        }
+        case '/click': {
+          if (!arg) return say('Usage: /click <number or text> (open a link from the page you fetched last).');
+          try { return say((await srv.browserInteract({ action: 'click', target: arg }, 'cli')).text); }
+          catch (e) { return sayErr(e.message); }
+        }
+        case '/ratio': {
+          const list = RATIOS.map((r) => `  ${r.id.padEnd(5)} ${r.name} (${r.use})`).join('\n');
+          if (!arg) return say(`Picture and video shape: ${ratioInfo(cliRatio) ? `${cliRatio} (${ratioInfo(cliRatio).name})` : 'default (the AI picks the shape that fits each picture or video)'}\n${list}\nUse /ratio 16:9, /ratio portrait or /ratio default.`);
+          if (/^(default|auto|off|none)$/i.test(arg)) { cliRatio = ''; return say('Pictures and videos: the AI picks the shape.'); }
+          if (ratioInfo(parseRatio(arg))) {
+            cliRatio = parseRatio(arg);
+            return say(`Pictures and videos in this chat: ${cliRatio} (${ratioInfo(cliRatio).name}).`, `Pictures and videos in this chat: ${C.accent}${cliRatio}${C.reset} (${ratioInfo(cliRatio).name}).`);
+          }
+          return say(`Pick one of: default, ${RATIOS.map((r) => r.id).join(', ')}`);
+        }
+        case '/note': {
+          const v = srv.vaultFor(workspace);
+          if (!v) return say('No Obsidian vault is connected yet. Set one in the app (Settings → Obsidian; open with: comedy serve), or run /vault to see vaults on this PC.');
+          if (!arg) return say('What should the note be about? Use /note <topic>, /note add "text" to Note, /note link A and B, or /note search <word>.');
+          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          for (const n of Object.keys(NOTE_TOOL_DEFS)) cliActivate(n);
+          const prompt = /^(add|append|put|insert|link|connect|search|find|look|which|list|show|read|open|summari[sz]e|what|update)\b/i.test(arg)
+            ? `In my Obsidian vault: ${arg}`
+            : `Create an Obsidian note about ${arg}`;
+          try { await doTurn(prompt, env.askConfirm, { interactive: env.interactive }); } catch (e) { return sayErr(e.message); }
+          if (!isIde) console.log('');
+          return { handled: true, ranTurn: true };
+        }
+        case '/vault': {
+          const v = srv.vaultFor(workspace);
+          if (v) {
+            const info = vaultInfo(v);
+            const note = info && !info.ok ? ` (${info.error})` : info && !info.linked ? ' (not in Obsidian\'s vault list yet)' : '';
+            return say(`Connected Obsidian vault: ${info?.name || path.basename(v)} (${info?.path || v})${note}. Change it in the app (Settings → Obsidian; open with: comedy serve).`);
+          }
+          const found = knownVaults();
+          const lines = ['No Obsidian vault is connected yet.'];
+          if (found.length) lines.push(`Vaults found on this PC: ${found.map((x) => `${x.name} (${x.path})`).join(', ')}.`);
+          lines.push('Set one in the app (Settings → Obsidian; open with: comedy serve), or set "obsidianVault" in settings.json.');
+          return say(lines.join('\n'));
+        }
+        case '/bg': {
+          if (!arg) return say('Usage: /bg <task> (hand a task to a background agent; follow it with: comedy agents).');
+          try {
+            const r = await startBg({ data: srv.DATA, cli: toPath(import.meta.url), prompt: arg, workspace, model: model ? `${model.provider}:${model.name}` : '', perm: permLabel(perm), title: '' });
+            return say(`Started background agent ${r.id} ("${r.title}"). Follow it: comedy agents attach ${r.id}`);
+          } catch (e) { return sayErr(e.message); }
+        }
+        case '/schedule': {
+          const list = srv.settings.automations || [];
+          if (!list.length) return say('No scheduled automations yet. Create one in the app (open with: comedy serve).');
+          const lines = ['Scheduled automations:'];
+          for (const a of list) {
+            const on = a.enabled !== false;
+            const sched = a.every === 'cron' ? `cron "${a.cron || ''}"` : a.every === 'daily' ? `daily at ${a.time || '09:00'}` : a.every === 'once' ? `once at ${a.at || '?'}` : `every ${Number(a.every) || 60}m`;
+            let nextText = 'paused';
+            if (on) {
+              const err = a.every === 'cron' ? cronProblem(a.cron) : '';
+              if (err) nextText = `invalid cron (${err})`;
+              else {
+                const t = nextRun(a);
+                nextText = t ? new Date(t).toLocaleString() : 'finished';
+              }
+            }
+            lines.push(`  - ${a.name || String(a.prompt || '').replace(/\s+/g, ' ').slice(0, 50) || a.id} [${on ? 'on' : 'paused'}] · ${sched} · next: ${nextText}`);
+          }
+          lines.push('Create or edit automations in the app (open with: comedy serve).');
+          return say(lines.join('\n'));
+        }
+        case '/workflow': {
+          const wl = listWorkflows(workspace ? srv.resolveIn(workspace, '.') : '');
+          const [wname = '', ...wrest] = arg.split(/\s+/).filter(Boolean);
+          if (!wname || !wl.some((w) => w.name === wname)) {
+            const body = wl.length
+              ? `${wname ? `No workflow named "${wname}".\n\n` : ''}**Workflows**\n\n${wl.map((w) => `- \`/workflow ${w.name}\`${w.description ? ` — ${w.description}` : ''}`).join('\n')}`
+              : 'No workflows yet. Save one as .comedy/workflows/name.js in the project (JavaScript that calls tools, like run_code).';
+            return sayMd(body);
+          }
+          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          const prompt = `Run the workflow "${wname}" with run_code (workflow: "${wname}"${wrest.length ? `, input: { "text": ${JSON.stringify(wrest.join(' '))} }` : ''}) and tell me what it did.`;
+          try { await doTurn(prompt, env.askConfirm, { interactive: env.interactive }); } catch (e) { return sayErr(e.message); }
+          if (!isIde) console.log('');
+          return { handled: true, ranTurn: true };
+        }
+        case '/projects': {
+          const list = srv.settings.projects || [];
+          if (!list.length) return say('No saved projects yet.');
+          return say(list.map((p) => `  - ${p.name}: ${p.path}`).join('\n'));
+        }
+        case '/skills': {
+          const lines = [];
+          for (const s of srv.discoverCustomizations(workspace).skills) lines.push(`  - ${s.name}: ${s.description}`);
+          for (const s of srv.settings.skills || []) lines.push(`  - /${s.name}: ${s.description || ''}`);
+          for (const s of srv.pluginCommands() || []) lines.push(`  - /${s.name}: ${s.description || ''}`);
+          for (const s of cliExtCommands || []) lines.push(`  - /${s.name}: ${s.description || ''}`);
+          return say(lines.length ? lines.join('\n') : 'No skills or saved prompts found.');
+        }
+        case '/reload-skills': {
+          try {
+            const r = await srv.reloadAll(workspace);
+            cust = srv.discoverCustomizations(workspace);
+            await loadCliExtensions(workspace);
+            if (!isIde) {
+              await loadCliRea();
+              if (!CLI_PROFILE) await loadCliMcp(workspace, 2000);
+            }
+            emit({ type: 'system', subtype: 'reloaded', generation: r.generation });
+            const summary = `(gen ${r.generation}): ${r.extensions.extensions.filter((x) => x.loaded).length} extension(s), ${r.extensions.tools.length} ext tool(s), ${r.extensions.commands.length} ext command(s), ${r.customizations.skills.length} skill(s), ${r.customizations.rules.length} rule(s).`;
+            return say(`Reloaded ${summary}`, `${C.ok}Reloaded${C.reset} ${summary}`);
+          } catch (e) { return sayErr(`Reload failed: ${e.message}`); }
+        }
+        case '/offline': {
+          await cliOfflineNote(true);
+          return { handled: true, reply: '' };
+        }
+        case '/update': {
+          try {
+            const askUpdate = (q) => {
+              if (opts.yes) return Promise.resolve(true);
+              if (!process.stdin.isTTY) { console.log(`${q}${C.dim}(no input to read: no)${C.reset}`); return Promise.resolve(false); }
+              return env.askConfirm(q);
+            };
+            const r = await cliUpdateAll(workspace, askUpdate);
+            if (r) { await loadCliRea(); await loadCliMcp(workspace, 2000); }
+            return { handled: true, reply: '' };
+          } catch (e) { return sayErr(e.message); }
+        }
+        case '/login':
+        case '/logout': {
+          const signOut = c === '/logout';
+          const id = arg.split(/\s+/)[0] || '';
+          const all = srv.oauthStatusAll();
+          if (!id) {
+            const ids = Object.keys(all);
+            if (!ids.length) {
+              const msg = 'No provider sign-in is set up. Add your own OAuth app in Comedy Harness (Settings → Models & keys → Sign in to a provider), then /login <provider>.';
+              return say(msg, `${C.dim}${msg}${C.reset}`);
+            }
+            const plain = ids.map((pid) => `  ${pid}: ${all[pid].signedIn ? 'signed in' : all[pid].configured ? 'not signed in' : 'no OAuth app'}`);
+            const styled = ids.map((pid) => `  ${pid}: ${all[pid].signedIn ? `${C.ok}signed in${C.reset}` : all[pid].configured ? 'not signed in' : 'no OAuth app'}`);
+            return say(plain.join('\n'), styled.join('\n'));
+          }
+          try {
+            if (signOut) {
+              const r = await srv.providerOAuth.logout(id);
+              return say(r.hadToken ? `Signed out of ${id}: its tokens are deleted from this PC.` : `${id} had no sign-in.`);
+            }
+            await srv.providerLogin(id, { onInfo: (run) => console.log(run.flow === 'device' ? `Open ${C.accent}${run.url}${C.reset} and enter the code ${C.bold}${run.userCode}${C.reset}. Waiting…` : `Sign in in your browser (it opened): ${run.url}\nWaiting…`) });
+            return say(`Signed in to ${id}.`, `${C.ok}Signed in to ${id}.${C.reset}`);
+          } catch (e) { return say(e.message, `${C.bad}${e.message}${C.reset}`); }
+        }
+        case '/statusline': {
+          srv.settings.cliStatusLine = arg === 'off' ? '' : arg;
+          await srv.saveSettings();
+          return say(arg && arg !== 'off' ? `Status line: ${arg}` : 'Status line off.');
+        }
+        case '/vim': {
+          const next = !(env.vimRef?.get?.());
+          env.vimRef?.set?.(next);
+          return say(next ? 'Vim keys on (Esc for normal mode).' : 'Vim keys off.');
+        }
+        case '/joke':
+          return say(pickBookJoke(srv.settings.language));
+      }
+    }
+
+    // Extension slash command (loaded from extensions/).
+    if (!CLI_PROFILE) {
+      const extCmd = await srv.extensions.runCommand(typedCmd.slice(1), arg, workspace, { sessionId: rec.id }).catch(() => ({ found: false }));
+      if (extCmd?.found) {
+        if (!extCmd.ok) return sayErr(`Extension command ${typedCmd} failed: ${extCmd.error}`);
+        if (typeof extCmd.prompt === 'string' && extCmd.prompt.trim()) {
+          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          try { await doTurn(extCmd.prompt, env.askConfirm, { interactive: env.interactive, skipExt: true }); } catch (e) { return sayErr(e.message); }
+          if (!isIde) console.log('');
+          return { handled: true, ranTurn: true };
+        }
+        return sayMd(String(extCmd.reply || ''));
+      }
+    }
+
+    // Saved prompt or plugin command: let doTurn expand and send it.
+    if (expandPrompt(line)) return { handled: false };
+
+    // Unknown command: suggest the closest commands with didYouMean.
+    const known = [...commandsFor(isIde ? 'ide' : 'terminal'), ...extraCommandEntries()];
+    const hits = didYouMean(typedCmd, known);
+    const msg = hits.length === 1
+      ? `Unknown command ${typedCmd}. Did you mean ${hits[0].c}?`
+      : hits.length > 1
+        ? `Unknown command ${typedCmd}. Did you mean ${hits.slice(0, -1).map((h) => h.c).join(', ')} or ${hits.at(-1).c}?`
+        : `Unknown command ${typedCmd} (/help lists them).`;
+    return say(msg);
+  };
+
   // --input-format stream-json: messages come as JSON lines on stdin, one turn each, until stdin ends; events go
   // out as stream-json. Also: {"type":"control","subtype":"interrupt"} stops the answer, and permission_response
   // lines answer permission requests (--permission-prompt-tool stdio).
@@ -3614,9 +4625,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         return;
       }
       // Changes for the next turn, without a restart (lib/acp.js: an IDE's model, effort and mode pickers).
-      if (j.type === 'control' && j.subtype === 'set_model') { const m = modelFromRef(j.model); if (m) model = m; emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` }); return; }
-      if (j.type === 'control' && j.subtype === 'set_effort') { cliEffortSet = EFFORTS.includes(j.effort) ? j.effort : ''; emit({ type: 'system', subtype: 'effort', effort: cliEffort() }); return; }
-      if (j.type === 'control' && j.subtype === 'set_mode') { if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(j.mode) || modeFor(workspace, j.mode)) mode = j.mode; emit({ type: 'system', subtype: 'mode', mode }); return; }
+      if (j.type === 'control' && j.subtype === 'set_model') { const m = modelFromRef(j.model); if (m) { model = m; rec.session.model = { provider: model.provider, name: model.name }; } emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` }); return; }
+      if (j.type === 'control' && j.subtype === 'set_effort') { cliEffortSet = EFFORTS.includes(j.effort) ? j.effort : ''; rec.session.think = cliEffort(); emit({ type: 'system', subtype: 'effort', effort: cliEffort() }); return; }
+      if (j.type === 'control' && j.subtype === 'set_mode') { if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(j.mode) || modeFor(workspace, j.mode)) { mode = j.mode; rec.session.mode = mode; } emit({ type: 'system', subtype: 'mode', mode }); return; }
       if (j.type === 'control' && j.subtype === 'client_caps') {
         acpCaps.fsRead = !!j.fs?.readTextFile;
         acpCaps.fsWrite = !!j.fs?.writeTextFile;
@@ -3649,7 +4660,28 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       for (const img of imgs) cliPendingAttachments.push({ id: cliId(), kind: 'image', name: img.name || 'image.png', mime: img.mime || 'image/png', data: img.data });
       await mcpSync;
       let turnErr = '';
-      try { await doTurn(text || 'Look at the attached image(s).', askFn); } catch (e) { failures++; turnErr = e.message; emit({ type: 'system', subtype: 'error', error: e.message }); }
+      let cmdRes = null;
+      if (text) {
+        try {
+          cmdRes = await handleSlashLine(text, {
+            surface: 'ide',
+            askConfirm: askFn,
+            askText: null,
+            canAskConfirm: !!permAsk,
+            interactive: false,
+          });
+        } catch (e) { failures++; turnErr = e.message; emit({ type: 'system', subtype: 'error', error: e.message }); cmdRes = { handled: true, reply: '', isError: true }; }
+      }
+      if (cmdRes?.handled && !cmdRes.ranTurn) {
+        const replyText = stripAnsi(String(cmdRes.reply ?? '')).trimEnd();
+        const isErr = !!turnErr || !!cmdRes.isError;
+        if (replyText) emit({ type: 'assistant', text: replyText });
+        emit({ type: 'result', subtype: 'turn', is_error: isErr, ...(isErr ? { error: turnErr || replyText } : {}), result: replyText, session_id: rec.id, usage: cliUsage.total || null });
+        continue;
+      }
+      if (!cmdRes?.handled) {
+        try { await doTurn(text || 'Look at the attached image(s).', askFn); } catch (e) { failures++; turnErr = e.message; emit({ type: 'system', subtype: 'error', error: e.message }); }
+      }
       const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.content);
       emit({ type: 'result', subtype: 'turn', is_error: !!turnErr, ...(turnErr ? { error: turnErr } : {}), result: last?.content || '', session_id: rec.id, usage: cliUsage.total || null });
     }
@@ -3725,12 +4757,6 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
 
   // Interactive REPL
   const replTty = !!process.stdout.isTTY && !!process.stdin.isTTY;
-  const gitBranch = (() => {
-    try {
-      const r = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: workspace, encoding: 'utf8', timeout: 500, windowsHide: true });
-      return r.status === 0 ? String(r.stdout || '').trim() : '';
-    } catch { return ''; }
-  })();
   const showBanner = (resumedTitle = '') => {
     console.log(renderBanner({
       version: srv.APP_VERSION,
@@ -3739,7 +4765,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       mode,
       perm,
       effort: cliEffort(),
-      gitBranch,
+      gitBranch: currentGitBranch(),
       skillsCount: cust.skills.filter((s) => s.enabled !== false).length,
       reaReady: srv.reaStatus(srv.settings).found,
       mcpCount: cliMcpSummary().length,
@@ -3758,10 +4784,15 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   if (replTty) setTerminalTitle(`Comedy Harness \u00b7 ${path.basename(workspace) || workspace}`);
   showBanner(resumed ? (resumed.title || 'Chat') : '');
 
-  // Tab: / commands, and @paths in the working folder.
-  const SLASH = ['/help', '/exit', '/clear', '/steer ', '/inject ', '/reload', '/cost', '/compact', '/attach ', '/context', '/btw ', '/recap', '/insights', '/tree', '/trace ', '/edit ', '/retry', '/mode ', '/perm ', '/effort ', '/resume ', '/sessions', '/rewind', '/diff', '/statusline ', '/vim', '/fast', '/style ', '/update', '/offline', '/export-html', '/handoff ', '/roll ', '/flip ', '/calc ', '/palette ', '/ratio ', '/ocr ', '/ppt ', '/doc ', '/sheet ', '/tag ', '/archive', '/unarchive', '/login', '/logout'];
+  // Tab: every terminal command from public/commands.js (commands with next/need like '/steer ', '/inject ' get a trailing space),
+  // saved prompts, plugin commands, extension commands, and @paths in the working folder.
   const completer = (lineNow) => {
-    if (/^\/\S*$/.test(lineNow)) { const hits = SLASH.filter((c) => c.startsWith(lineNow)); return [hits.length ? hits : SLASH, lineNow]; }
+    if (/^\/\S*$/.test(lineNow)) {
+      const all = slashCompletions({ savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands });
+      const q = lineNow.toLowerCase();
+      const hits = all.filter((c) => c.toLowerCase().startsWith(q));
+      return [hits.length ? hits : all, lineNow];
+    }
     const at = /@([^\s@]*)$/.exec(lineNow);
     if (at) {
       const typed = at[1].replace(/\\/g, '/');
@@ -3774,12 +4805,12 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   };
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: promptString(), completer });
   // /vim: a small vim on the input line. Esc goes to normal mode; i a A I go back to typing.
-  // Plus Shift+Tab cycles mode and Alt+P cycles permission preset live in the status bar.
+  // Plus Shift+Tab cycles mode and Alt+P cycles all seven permission presets live in the status bar.
   let vim = false; let vimNormal = false; let vimPending = '';
   let atPrompt = false;
   let framed = false;
   const MODES = ['agent', 'plan', 'goal', 'boost', 'chat'];
-  const PERMS = ['reads', 'workspace', 'all', 'ask', 'sandbox'];
+  const PERMS = PERM_CYCLE;
   const statusState = () => ({
     mode,
     perm,
@@ -3794,11 +4825,13 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   process.stdin.on('keypress', (ch, key) => {
     if (atPrompt && replTty && key?.name === 'tab' && key?.shift) {
       mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
+      rec.session.mode = mode;
       if (framed) updateStatusBarInPlace(statusState());
       return;
     }
     if (atPrompt && replTty && key?.meta && key?.name === 'p') {
       perm = PERMS[(PERMS.indexOf(perm) + 1) % PERMS.length];
+      rec.session.permission = perm;
       if (framed) updateStatusBarInPlace(statusState());
       return;
     }
@@ -3877,15 +4910,6 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   }
   promptNext();
   let multi = ''; let block = false;
-  // Studio slash commands (/roll /flip /calc /palette /ocr /ppt /doc /sheet): the harness answers directly, as in
-  // the app. A question it asked back (which die, what topic) is answered by the next plain line.
-  let cliStudioPending = null;
-  const studioCtx = () => ({ workspace, model, lang: srv.settings.language || 'en', callTool: (n, a) => srv.tools[n](a, workspace), callModel: async (msgs) => (await callCliModel(model, msgs, [])).content });
-  const sayStudio = (userLine, reply) => {
-    messages.push({ role: 'user', content: userLine }, { role: 'assistant', content: reply });
-    rec.user(userLine); rec.assistant({ content: reply }, null);
-    console.log(renderMarkdown(reply));
-  };
   for await (const rawLine of rl) {
     if (liveLines.length && liveLines[0] === rawLine) { liveLines.shift(); continue; } // went to the running turn
     // Several lines: end a line with \, or wrap them in """ lines.
@@ -3903,32 +4927,11 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     // 1 or 2 right after a next-step box with answers: that answer is the message.
     if (cliNextActions.length && /^[12]$/.test(line) && cliNextActions[Number(line) - 1]) { line = cliNextActions[Number(line) - 1]; console.log(`${C.dim}\u2192 ${line}${C.reset}`); }
     cliNextActions = [];
-    const delivery = parseDelivery(line);
-    if (delivery) { // nothing runs now: /inject is kept for the next message, /steer is an ordinary message
-      if (!delivery.text) console.log(`${C.dim}/steer <text>: while the AI works, it reads this at its next step (idle: sent as a message). /inject <text>: context only, read with your next message.${C.reset}`);
-      else if (delivery.kind === 'inject') { cliInjected.push(delivery); console.log(`${C.dim}(Kept as context for your next message.)${C.reset}`); }
-      else { try { await doTurn(delivery.text, askConfirm, { interactive: true }); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); } console.log(''); }
-      promptNext(); continue;
-    }
-    if (cliStudioPending && !line.startsWith('/')) {
-      let r = null;
-      try { r = await studioPendingAnswer(line, cliStudioPending, studioCtx()); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); cliStudioPending = null; promptNext(); continue; }
-      if (r) { cliStudioPending = r.pending; sayStudio(line, r.reply); promptNext(); continue; }
-      cliStudioPending = null;
-    }
-    if (line.startsWith('/')) cliStudioPending = null;
-    const studio = studioSlashParse(line);
-    if (studio) {
-      if (OFFICE_KINDS.includes(studio.kind) && !model) { console.log('No active model to write the file content. Start Ollama or add a cloud key (the other studio commands work without one).'); promptNext(); continue; }
-      if (OFFICE_KINDS.includes(studio.kind) && mode === 'plan') { console.log('Plan mode does not write files. Switch with /mode agent, then ask again.'); promptNext(); continue; }
-      try { const r = await runStudioSlash(studio, studioCtx()); cliStudioPending = r.pending || null; sayStudio(line, r.reply); }
-      catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
-      promptNext(); continue;
-    }
     // !command: run it in the working folder through the same guards as run_command, show a compact shell card,
     // and leave the output as a note the next model turn reads. Zero model calls for this line.
     const shellCmd = parseShellEscape(line);
     if (shellCmd) {
+      cliStudioPending = null;
       turnAc = new AbortController();
       let r = null;
       try { r = await cliShellEscape(shellCmd.command, { workspace, perm, sessionId: rec.id, askFn: askConfirm, signal: turnAc.signal }); }
@@ -3946,453 +4949,18 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       }
       promptNext(); continue;
     }
-    if (line === '/skill-doctor') { cliSkillDoctor(workspace); promptNext(); continue; }
-    if (line === '/recap' || line === '/insights' || line.startsWith('/insights ')) {
-      if (line === '/recap' && model) {
-        const said2 = messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content).slice(-24).map((m) => ({ role: m.role, content: String(m.content).slice(0, 3000) }));
-        try { console.log(`${C.accentSoft}(recap)${C.reset}\n${renderMarkdown((await callCliModel(model, [{ role: 'system', content: 'You recap a conversation between a user and an AI agent, briefly and plainly, from what was said in it. You have no tools.' }, ...said2, { role: 'user', content: 'Recap this chat for me: what I asked for, what was done (files changed, commands run), what is finished and what is still open. A few short bullets.' }], [])).content)}`); } catch (e) { console.error(e.message); }
-      } else if (line.startsWith('/insights')) {
-        const days = Number(line.slice(9).trim()) || 30;
-        const r = await srv.chatInsights(days);
-        console.log(`${C.bold}${C.accent}Your chats in the last ${r.days} days:${C.reset} ${r.chats} chats, ${r.userMessages} messages from you, ${r.replies} replies, about ${r.tokens.toLocaleString()} tokens, ${r.filesChanged} files changed${r.cost ? `, $${r.cost.toFixed(2)} reported cost` : ''}.`);
-        for (const [title, rows] of [['Tools', r.tools], ['Failed most', r.failedTools], ['Models', r.models], ['Projects', r.projects], ['Where', r.sources]]) if (rows.length) console.log(`${C.bold}${title}:${C.reset} ${rows.map(([k, v]) => `${k} ${v}`).join(' · ')}`);
-        const sessTel = srv.telemetry?.getSession(rec.id);
-        const wfText = sessTel?.spans?.length
-          ? formatTelemetryWaterfall(sessTel, { maxTurns: 3 })
-          : (await srv.telemetry?.getSummary({ days }).catch(() => null))?.textWaterfall;
-        if (wfText && !/^No turn timing spans/.test(wfText)) {
-          console.log(`\n${C.bold}${C.accent}Timing waterfall:${C.reset}\n${wfText}`);
-        }
-      }
-      promptNext(); continue;
-    }
-    if (line === '/vim') { vim = !vim; vimNormal = false; console.log(vim ? 'Vim keys on (Esc for normal mode).' : 'Vim keys off.'); promptNext(); continue; }
-    if (line === '/fast') {
-      if (srv.settings.fastModel) {
-        const fm = await getAvailableCliModel(srv.settings.fastModel).catch(() => null);
-        if (fm && !(model?.provider === fm.provider && model?.name === fm.name)) { cliNormalModel = model; model = fm; console.log(`Fast mode on: ${fm.provider}:${fm.name}`); }
-        else if (cliNormalModel) { model = cliNormalModel; cliNormalModel = null; console.log(`Fast mode off: ${model.provider}:${model.name}`); }
-      } else { cliEffortSet = cliEffortSet === 'off' ? '' : 'off'; console.log(cliEffortSet === 'off' ? 'Fast mode on: thinking off (set fastModel in Settings for a faster model).' : 'Fast mode off.'); }
-      promptNext(); continue;
-    }
-    if (line === '/style' || line.startsWith('/style ')) {
-      const v = line.slice(6).trim().toLowerCase();
-      if (!v || v === 'default') { cliStyle = ''; console.log('Style: default'); } else if (OUTPUT_STYLES[v]) { cliStyle = v; console.log(`Style: ${v}`); } else console.log('Use /style default|concise|explanatory|learning');
-      promptNext(); continue;
-    }
-    if (line === '/statusline' || line.startsWith('/statusline ')) {
-      const v = line.slice(11).trim();
-      srv.settings.cliStatusLine = v === 'off' ? '' : v;
-      await srv.saveSettings();
-      console.log(v && v !== 'off' ? `Status line: ${v}` : 'Status line off.');
-      promptNext(); continue;
-    }
-    if (line === '/diff') {
-      const g = spawnSync('git', ['diff', '--stat'], { cwd: workspace, encoding: 'utf8', windowsHide: true });
-      console.log(g.status === 0 ? (g.stdout.trim() || '(no uncommitted changes in git)') : '(not a git repository)');
-      const fc = rec.session.fileChanges || [];
-      if (fc.length) { console.log(`${C.bold}${C.accent}Changed in this chat:${C.reset}`); for (const f of fc) console.log(`  ${f.status === 'added' ? '+' : '~'} ${f.relPath || f.path}${f.added != null ? ` ${C.ok}+${f.added}${C.reset} ${C.bad}-${f.removed || 0}${C.reset}` : ''}`); }
-      promptNext(); continue;
-    }
-    if (line === '/doctor') {
-      const ghAuth = await srv.github.authStatus(true).catch(() => null);
-      const nd = process.platform === 'win32' ? null : { ...(await noDumpStatus()), reason: srv.noDumpApply?.reason || '' };
-      const doc = await runDoctor({ workspace, ollamaUrl: srv.settings.ollamaUrl, githubAuth: ghAuth, githubUseCli: srv.settings.githubUseCli !== false, rtkStatus: { ...rtkStatus(), enabled: srv.settings.customizations?.rtk?.enabled !== false }, sandboxStatus: sandboxStatus(srv.DATA), coreDumpStatus: nd, environmentsCount: (srv.settings.environments || []).filter((e) => !e.archived).length });
-      console.log(`${C.bold}${C.accent}Doctor${C.reset} (${doc.summary})`);
-      for (const c of doc.checks) {
-        console.log(`  ${c.status === 'ok' ? `${C.ok}✓${C.reset}` : c.status === 'warn' ? `${C.warn}!${C.reset}` : `${C.dim}·${C.reset}`} ${c.name}: ${c.detail}`);
-        if (c.fix) console.log(`      ${C.dim}Fix: ${c.fix}${C.reset}`);
-      }
-      promptNext(); continue;
-    }
-    if (line === '/env' || line.startsWith('/env ')) {
-      const arg = line.slice(4).trim();
-      const out = await srv.tools.manage_environment({ action: arg === 'discover' ? 'discover' : 'list' }, workspace).catch((e) => `Error: ${e.message}`);
-      console.log(typeof out === 'string' ? out : out?.text || '');
-      promptNext(); continue;
-    }
-    if (line === '/pr' || line.startsWith('/pr ')) {
-      const arg = line.slice(3).trim();
-      const out = (/^\d+$/.test(arg)
-        ? await srv.tools.github_prs({ action: 'get', number: Number(arg) }, workspace)
-        : await srv.tools.github_prs({ action: arg === 'status' ? 'status' : 'list' }, workspace)).catch((e) => `Error: ${e.message}`);
-      console.log(typeof out === 'string' ? out : out?.text || '');
-      promptNext(); continue;
-    }
-    if (line === '/branch' || line.startsWith('/branch ')) {
-      const arg = line.slice(7).trim();
-      try {
-        if (!arg) {
-          const b = await gitx.branches(workspace);
-          console.log(`Current branch: ${b.current} (default: ${b.defaultBranch})\nLocal: ${b.local.map((x) => x.current ? `* ${x.name}` : x.name).join(', ')}`);
-        } else {
-          await gitx.switchBranch(workspace, arg);
-          console.log(`Switched to branch ${arg}.`);
-        }
-      } catch (e) { console.error(e.message); }
-      promptNext(); continue;
-    }
-    if (line === '/copy') {
-      const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.content);
-      if (!last) console.log('No assistant reply to copy yet.');
-      else { try { await writeClipboard(String(last.content)); console.log('Copied last reply to clipboard.'); } catch (e) { console.error(e.message); } }
-      promptNext(); continue;
-    }
-    if (line === '/export-html' || line.startsWith('/export-html ')) {
-      const rest = line.slice(12).trim();
-      const sanitize = /(^|\s)--sanitize(\s|$)/.test(rest);
-      const target = rest.replace(/(^|\s)--sanitize(\s|$)/g, ' ').trim().replace(/^["']|["']$/g, '');
-      if (!(rec.session.messages || []).length) { console.log('Nothing to export yet.'); promptNext(); continue; }
-      const file = path.resolve(target || `comedy-harness-chat-${new Date().toISOString().slice(0, 10)}.html`);
-      try {
-        if (fs.existsSync(file) && !(await askConfirm(`${file} exists. Overwrite it? (y/N): `))) { promptNext(); continue; }
-        fs.writeFileSync(file, exportHtml(rec.session, { sanitize }), 'utf8');
-        console.log(`Exported this chat → ${file}${sanitize ? ' (sanitized: secrets and personal paths redacted)' : ''}`);
-      } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
-      promptNext(); continue;
-    }
-    if (line === '/handoff' || line.startsWith('/handoff ')) {
-      const goal = line.slice(8).trim();
-      if (!goal) { console.log('Use /handoff <next goal>: a new linked chat starts with a focused draft from this one.'); promptNext(); continue; }
-      if (!(rec.session.messages || []).some((m) => m.role === 'user')) { console.log('Nothing to hand off yet.'); promptNext(); continue; }
-      await rec.save();
-      let summary = '';
-      if (model) { // one short model call for the summary; the draft itself is deterministic (public/handoff.js)
-        const said2 = rec.session.messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content && !m.hidden).slice(-12).map((m) => ({ role: m.role, content: String(m.content).slice(0, 1500) }));
-        try { summary = (await callCliModel(model, [{ role: 'system', content: 'You summarize a coding chat for a handoff to a fresh chat. At most 8 short bullets: what was decided, what works, what is still open. Plain text, no preamble.' }, ...said2, { role: 'user', content: 'Summarize this chat for the handoff.' }], [])).content || ''; } catch { /* the deterministic draft stands on its own */ }
-      }
-      const draft = buildHandoffDraft(rec.session, goal, { summary });
-      console.log(`${C.accent}Handoff draft:${C.reset}\n${draft}\n`);
-      if (!(await askConfirm('Start a new linked chat with this draft as its first message? (y/N): '))) { promptNext(); continue; }
-      const fromId = rec.id;
-      rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave, title: goal.replace(/\s+/g, ' ').slice(0, 60) });
-      rec.session.handoffFrom = fromId;
-      messages.splice(1); said.length = 0; cliSummary = '';
-      console.log(`${C.dim}New chat ${rec.id}, linked from ${fromId}.${C.reset}`);
-      try { await doTurn(draft, askConfirm); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
-      console.log(''); promptNext(); continue;
-    }
-    const PLAYBOOK_SLASH = {
-      '/code-review': (a) => `Load the code-review guide with find_guide and perform a thorough correctness review of ${a || 'the current git diff'}.`,
-      '/security-review': (a) => `Load the security-review guide with find_guide and perform a focused security review of ${a || 'the pending changes on this branch'}.`,
-      '/simplify': (a) => `Load the simplify guide with find_guide and simplify ${a || 'the recently changed code'}, then re-run tests.`,
-      '/verify': (a) => `Load the verify guide with find_guide and verify end-to-end that ${a || 'the recent changes'} actually work.`,
-      '/init': () => 'Load the init-project guide with find_guide and create or update COMEDY.md with concrete documentation for this repository.',
-      '/autofix-pr': (a) => `Load the autofix-pr guide with find_guide and check, diagnose, and fix any failing CI checks or review comments on ${a ? `PR #${a.replace(/^#/, '')}` : 'the current branch pull request'}.`,
-      '/deep-research': (a) => `Load the deep-research guide with find_guide and conduct thorough multi-source research on: ${a || '(ask the user what topic to research)'}`,
-    };
-    const pbKey = Object.keys(PLAYBOOK_SLASH).find((k) => line === k || line.startsWith(`${k} `));
-    if (pbKey && model) {
-      const restArg = line.slice(pbKey.length).trim();
-      try { await doTurn(PLAYBOOK_SLASH[pbKey](restArg), askConfirm); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
-      console.log(''); promptNext(); continue;
-    }
-    if (line === '/exit' || line === '/quit') break;
-    if (line === '/clear') {
-      cliHooks('SessionEnd', { session_id: rec.id, reason: 'clear' }, workspace).catch(() => {});
-      messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null;
-      rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave });
-      if (replTty && isColorEnabled()) process.stdout.write('\x1b[2J\x1b[H');
-      showBanner();
-      console.log(`${C.muted}Cleared history (a new chat starts).${C.reset}\n`);
-      promptNext(); continue;
-    }
-    if (line === '/compact' || line.startsWith('/compact ')) {
-      const focus = line.slice(8).trim();
-      if (!model) { console.log('No active model to compact with.'); promptNext(); continue; }
-      try { await cliCompactAll(model, messages, focus, { rec }); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
-      promptNext(); continue;
-    }
-    if (line === '/attach' || line.startsWith('/attach ')) {
-      const arg = line.slice(7).trim();
-      if (!arg) {
-        console.log(cliPendingAttachments.length ? `Pending attachments: ${cliPendingAttachments.map((a) => `${a.name} (${a.kind})`).join(', ')}` : 'No pending attachments. Use /attach <file> (image, PDF, audio, video, doc or text) or /attach clear.');
-      } else if (arg === 'clear') {
-        cliPendingAttachments.length = 0;
-        console.log('Cleared pending attachments.');
-      } else {
-        try {
-          const att = await loadCliAttachment(arg);
-          cliPendingAttachments.push(att);
-          console.log(`Attached ${att.name} (${att.kind}${att.hearing ? `, measured: ${att.hearing.duration.toFixed(1)} s${att.hearing.loud?.integrated != null ? `, ${att.hearing.loud.integrated.toFixed(1)} LUFS` : ''}` : ''}) for the next message.${att.kind === 'video' ? ' The terminal has no browser, so the AI gets no frames of it here and can\'t look closer at it (inspect_frame, scrub_clip, diff_frames): for that, attach it in the Comedy Harness app.' : ''}`);
-        } catch (e) { console.error(`${C.bad}Couldn't attach ${arg}:${C.reset} ${e.message}`); }
-      }
-      promptNext(); continue;
-    }
-    if (line === '/cost') {
-      const phys = isVirtualModel(model) && cliLastRouted ? cliLastRouted : model;
-      const local = phys?.provider === 'ollama' || isLocalProvider(phys?.provider);
-      const byModel = Object.entries(cliUsage.byModel || {});
-      const est = (byModel.length ? byModel.map(([k, v]) => { const i = k.indexOf(':'); return replyCost({ provider: k.slice(0, i), name: k.slice(i + 1) }, v); }) : [replyCost(phys || model, cliUsage.total)]).reduce((a, b) => a + b, 0);
-      const note = local ? ' (a local model: nothing to pay)' : est > 0 ? ` (about $${est.toFixed(4)}, from the price list)` : ' (cost: not reported by this provider, and no price for this model: add one in Settings, or turn on the models.dev catalog)';
-      console.log(`This session: ${usageLine(cliUsage.total)}${cliUsage.total && typeof cliUsage.total.cost !== 'number' ? note : ''}`);
-      const byEntries = Object.entries(cliUsage.byModel || {});
-      if (byEntries.length > 1 || (byEntries.length === 1 && isVirtualModel(model))) {
-        for (const [k, v] of byEntries) console.log(`  ${C.dim}${k}:${C.reset} ${usageLine(v)}`);
-      }
-      promptNext(); continue;
-    }
-    if (line === '/help') { showHelp(); promptNext(); continue; }
-    // /trace: the last turn's reasoning trace (think / act / observe / final); /trace save [file] writes the JSONL
-    // into the working folder (public/react.js, built from the chat's own messages).
-    if (line === '/trace' || line.startsWith('/trace ')) {
-      const arg = line.slice(6).trim();
-      const lastUser = [...messages].reverse().find((m) => m.role === 'user' && !m.harness);
-      const task = lastUser ? cliMsgText(lastUser.content) : '';
-      const events = cliTraceEvents(task);
-      if (!events.length) console.log(`${C.dim}No trace yet: send a message first.${C.reset}`);
-      else if (arg === 'save' || arg.startsWith('save ')) {
-        const file = arg.slice(4).trim() || 'trace.jsonl';
-        try { console.log(`${C.dim}Trace written to ${cliWriteTrace(file, task)}${C.reset}`); }
-        catch (e) { console.error(`${C.bad}Could not write the trace:${C.reset} ${e.message}`); }
-      } else console.log(renderTrace(events, { color: isColorEnabled() && !!process.stdout.isTTY, width: process.stdout.columns || 80 }));
-      promptNext(); continue;
-    }
-    // /login [provider], /logout [provider]: sign in to a model provider with the user's own OAuth app (Comedy Harness
-    // Settings → Models & keys; lib/provideroauth.js). The token is used as that provider's key and renews itself.
-    if (/^\/log(in|out)(\s|$)/.test(line)) {
-      const signOut = line.startsWith('/logout');
-      const id = line.split(/\s+/)[1] || '';
-      const all = srv.oauthStatusAll();
-      if (!id) {
-        const ids = Object.keys(all);
-        if (!ids.length) console.log(`${C.dim}No provider sign-in is set up. Add your own OAuth app in Comedy Harness (Settings → Models & keys → Sign in to a provider), then /login <provider>.${C.reset}`);
-        for (const pid of ids) console.log(`  ${pid}: ${all[pid].signedIn ? `${C.ok}signed in${C.reset}` : all[pid].configured ? 'not signed in' : 'no OAuth app'}`);
-        promptNext(); continue;
-      }
-      try {
-        if (signOut) { const r = await srv.providerOAuth.logout(id); console.log(r.hadToken ? `Signed out of ${id}: its tokens are deleted from this PC.` : `${id} had no sign-in.`); }
-        else {
-          await srv.providerLogin(id, { onInfo: (run) => console.log(run.flow === 'device' ? `Open ${C.accent}${run.url}${C.reset} and enter the code ${C.bold}${run.userCode}${C.reset}. Waiting…` : `Sign in in your browser (it opened): ${run.url}\nWaiting…`) });
-          console.log(`${C.ok}Signed in to ${id}.${C.reset}`);
-        }
-      } catch (e) { console.log(`${C.bad}${e.message}${C.reset}`); }
-      promptNext(); continue;
-    }
-    if (line === '/offline') { await cliOfflineNote(true); promptNext(); continue; }
-    if (line === '/ratio' || line.startsWith('/ratio ')) {
-      const v = line.slice(6).trim();
-      const list = RATIOS.map((r) => `  ${r.id.padEnd(5)} ${r.name} (${r.use})`).join('\n');
-      if (!v) console.log(`Picture and video shape: ${ratioInfo(cliRatio) ? `${cliRatio} (${ratioInfo(cliRatio).name})` : 'default (the AI picks the shape that fits each picture or video)'}\n${list}\nUse /ratio 16:9, /ratio portrait or /ratio default.`);
-      else if (/^(default|auto|off|none)$/i.test(v)) { cliRatio = ''; console.log('Pictures and videos: the AI picks the shape.'); }
-      else if (ratioInfo(parseRatio(v))) { cliRatio = parseRatio(v); console.log(`Pictures and videos in this chat: ${C.accent}${cliRatio}${C.reset} (${ratioInfo(cliRatio).name}).`); }
-      else console.log(`Pick one of: default, ${RATIOS.map((r) => r.id).join(', ')}`);
-      promptNext(); continue;
-    }
-    if (line === '/update') {
-      try {
-        const r = await cliUpdateAll(workspace, (q) => (opts.yes ? Promise.resolve(true) : askConfirm(q)));
-        if (r) { await loadCliRea(); await loadCliMcp(workspace, 2000); }
-      } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
-      promptNext(); continue;
-    }
-    if (line === '/mode') { const customs = discoverModes(workspace).map((m) => m.name); console.log(`Modes: agent, plan, goal, boost, chat${customs.length ? `, ${customs.join(', ')} (custom: .comedy/modes/*.md)` : ''}. Switch: /mode <name>`); promptNext(); continue; }
-    if (line.startsWith('/mode ')) { const v = line.slice(6).trim().toLowerCase(); if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(v) || modeFor(workspace, v)) { mode = v; console.log(`Mode -> ${C.accent}${mode}${C.reset}`); } else console.log('Use /mode agent|plan|goal|boost|chat, or a custom mode from .comedy/modes/*.md (/mode lists them)'); promptNext(); continue; }
-    if (line.startsWith('/perm ')) { perm = normalizePerm(line.slice(6).trim()); console.log(`Perm -> ${C.accentSoft}${perm === 'all' ? 'turbo' : perm}${C.reset}`); promptNext(); continue; }
-    if (line === '/effort' || line.startsWith('/effort ')) {
-      const v = line.slice(7).trim().toLowerCase().replace(/^auto$/, 'on');
-      if (EFFORTS.includes(v)) cliEffortSet = v;
-      else if (v) console.log('Use /effort off|auto|low|medium|high');
-      console.log(`Effort: ${cliEffort() === 'on' ? 'auto' : cliEffort()}${model?.noEffort ? ' (this model ignores it)' : ''}`);
-      promptNext(); continue;
-    }
-    if (line === '/projects') {
-      for (const p of srv.settings.projects || []) console.log(`  - ${p.name}: ${p.path}`);
-      promptNext(); continue;
-    }
-    if (line === '/skills') {
-      for (const s of srv.discoverCustomizations(workspace).skills) console.log(`  - ${s.name}: ${s.description}`);
-      for (const s of srv.settings.skills || []) console.log(`  - /${s.name}: ${s.description || ''}`);
-      promptNext(); continue;
-    }
-    // Tags and archive (Step 12.3): labels on this chat, and hiding it from the lists without deleting it.
-    if (line === '/tag' || line.startsWith('/tag ')) {
-      const arg = line.slice(4).trim();
-      const tags = [...(rec.session.tags || [])];
-      if (!arg) console.log(tags.length ? `Tags: ${tags.join(', ')}  (remove one: /tag -<name>)` : 'No tags on this chat. Add one: /tag <name>');
-      else if (arg.startsWith('-')) { const t = arg.slice(1).trim().toLowerCase(); rec.session.tags = tags.filter((x) => x !== t); await rec.save(); console.log(`Tags: ${rec.session.tags.join(', ') || '(none)'}`); }
-      else { const t = arg.toLowerCase().slice(0, 40); if (!tags.includes(t)) tags.push(t); rec.session.tags = tags.slice(0, 20); await rec.save(); console.log(`Tags: ${rec.session.tags.join(', ')}`); }
-      promptNext(); continue;
-    }
-    if (line === '/archive' || line === '/unarchive') {
-      rec.session.archived = line === '/archive';
-      await rec.save();
-      console.log(rec.session.archived ? 'Chat archived: hidden from the chat lists (comedy sessions --archived shows it; Ctrl+K still finds it). /unarchive brings it back.' : 'Chat unarchived: back in the chat lists.');
-      promptNext(); continue;
-    }
-    if (line === '/sessions') { await cliListChats(workspace, rec.id); promptNext(); continue; }
-    if (line.startsWith('/resume ')) {
-      const id = line.slice(8).trim();
-      const s = (await srv.readSession(id)) || (await cliChatsIn(workspace)).find((x) => x.id.startsWith(id));
-      if (!s) console.log('No chat with that id here (/sessions lists them).');
-      else {
-        await rec.save();
-        messages.splice(1, messages.length - 1, ...cliHistory(s, model)); said.length = 0; cliSummary = s.summary || '';
-        rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave, from: s });
-        console.log(`Continuing "${s.title || 'Chat'}".`);
-      }
-      promptNext(); continue;
-    }
-    if (line === '/tree' || line.startsWith('/tree ')) {
-      const arg = line.slice(5).trim();
-      const syncTree = () => {
-        messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
-        said.length = 0;
-        for (const m of pathTo(rec.session)) {
-          if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
-        }
-      };
-      if (!arg) {
-        console.log(formatTreePicker(rec.session));
-      } else if (/^(?:summarize|sum)\s+\S+/i.test(arg)) {
-        const targetRef = arg.replace(/^(?:summarize|sum)\s+/i, '').trim();
-        const branches = listBranches(rec.session);
-        const picked = /^\d+$/.test(targetRef) ? branches[Number(targetRef) - 1] : branches.find((b) => b.leafId === targetRef || b.leafId.startsWith(targetRef));
-        if (!picked) { console.log(`No branch "${targetRef}" (/tree lists them).`); }
-        else if (!model) { console.log(`${C.bad}No active model to summarize with.${C.reset}`); }
-        else {
-          const input = summarizeBranch(rec.session, picked.leafId, { targetLeafId: rec.session.activeLeaf });
-          if (!input.ok) { console.log('That branch has no diverged messages to summarize.'); }
-          else {
-            try {
-              const r = await callCliModel(model, input.messages, [], { sessionId: rec.id });
-              const note = formatBranchSummaryNote(r.content, { branchLabel: picked.label });
-              if (note) {
-                rec.user(note);
-                messages.push({ role: 'user', content: note });
-                await rec.save();
-                console.log(`${C.accentSoft}(carried branch ${picked.index} summary into active branch)${C.reset}\n${renderMarkdown(r.content)}`);
-              }
-            } catch (e) { console.error(`${C.bad}Summary failed:${C.reset} ${e.message}`); }
-          }
-        }
-      } else {
-        const r = rec.switchTo(arg);
-        if (!r.ok) console.log(r.error);
-        else {
-          syncTree();
-          await rec.save();
-          const activeBranch = listBranches(rec.session).find((b) => b.active);
-          console.log(`Switched to branch ${activeBranch ? `#${activeBranch.index}` : r.activeLeaf} (${r.path.length} messages on active path).`);
-        }
-      }
-      promptNext(); continue;
-    }
-    if (line === '/edit' || line.startsWith('/edit ')) {
-      const newText = line.slice(5).trim();
-      const activePath = pathTo(rec.session);
-      const lastUser = [...activePath].reverse().find((m) => m.role === 'user' && !m.hidden);
-      if (!newText) { console.log('Usage: /edit <new prompt>  (branches from your last message without erasing history)'); promptNext(); continue; }
-      if (!lastUser) { console.log('No earlier message to edit yet.'); promptNext(); continue; }
-      if (!model) { console.log(`${C.bad}No active model found.${C.reset}`); promptNext(); continue; }
-      rec.branchFrom(lastUser.id, null);
-      messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
-      said.length = 0;
-      for (const m of pathTo(rec.session)) if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
-      console.log(`${C.dim}(created sibling branch from "${String(lastUser.content || '').slice(0, 50)}")${C.reset}`);
-      try { await doTurn(newText, askConfirm, { interactive: true }); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
-      console.log(''); promptNext(); continue;
-    }
-    if (line === '/retry') {
-      const activePath = pathTo(rec.session);
-      const lastUser = [...activePath].reverse().find((m) => m.role === 'user' && !m.hidden);
-      if (!lastUser) { console.log('No message to retry yet.'); promptNext(); continue; }
-      if (!model) { console.log(`${C.bad}No active model found.${C.reset}`); promptNext(); continue; }
-      // Rewind activeLeaf to lastUser without deleting the old assistant reply -> new reply becomes a sibling branch.
-      rec.branchFrom(lastUser.id, null, { asChild: true });
-      messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
-      said.length = 0;
-      for (const m of pathTo(rec.session)) if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
-      console.log(`${C.dim}(retrying on a new sibling branch; previous reply kept in /tree)${C.reset}`);
-      const retrySpan = srv.telemetry?.startSpan(rec.id, { name: 'turn', kind: 'turn', turnId: lastUser.id, attributes: { model: model.name, provider: model.provider, mode, retry: true } });
-      turnAc = new AbortController();
-      let retryErr = null;
-      try {
-        messages[0].content = sysPromptFor(String(lastUser.content || ''), false);
-        await runCliTurn({ model, messages, workspace, mode, perm, askFn: askConfirm, typed: String(lastUser.content || ''), signal: turnAc.signal, rec, turnId: lastUser.id, maxTurns: opts.maxTurns || 25, sessionId: rec.id });
-      } catch (e) { retryErr = e; console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
-      finally {
-        retrySpan?.end({ status: retryErr ? 'error' : 'ok' });
-        turnAc = null;
-        await rec.save();
-        await flushTraceRecorders().catch(() => {});
-        await srv.telemetry?.flush?.().catch(() => {});
-      }
-      console.log(''); promptNext(); continue;
-    }
-    if (line === '/rewind') { await cliRewind(rec.id, cliAskText, askConfirm); promptNext(); continue; }
-    if (line === '/context') { // what the next request would fill the window with (estimates)
-      const sys = sysPromptFor('');
-      const tools = compactTools(cliModeTools(mode, workspace).filter((t) => CLI_CORE.has(t.name) || cliActive.has(t.name)), schemaProfile(model, srv.settings.schemaProfile));
-      const parts = [['System prompt (rules, memories, instructions)', estimateTokens(sys) + (cliSummary ? estimateTokens(cliSummary) : 0)], ['Tools ready', estimateTokens(tools)],
-        ['Your messages', estimateTokens(messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n'))], ['AI replies', estimateTokens(messages.filter((m) => m.role === 'assistant').map((m) => `${m.content || ''}${JSON.stringify(m.tool_calls || [])}`).join('\n'))],
-        ['Tool results', estimateTokens(messages.filter((m) => m.role === 'tool').map((m) => m.content).join('\n'))]];
-      const limit = model ? cliLimit(model) : 0; const total = parts.reduce((x, [, n]) => x + n, 0);
-      if (limit > 0) console.log(`\n  ${renderContextBar(total, limit)}\n`);
-      for (const [k, n] of parts) console.log(`  ${k.padEnd(46)} ${String(n).padStart(8)}`);
-      console.log(`  ${'Total (estimate, about 3 characters a token)'.padEnd(46)} ${String(total).padStart(8)} of ${limit}`);
-      promptNext(); continue;
-    }
-    if (line.startsWith('/btw ')) { // a side question: answered from the chat, not added to it
-      const q = line.slice(5).trim();
-      if (model && q) {
-        const said2 = messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content).slice(-16).map((m) => ({ role: m.role, content: String(m.content).slice(0, 3000) }));
-        try {
-          const r = await callCliModel(model, [{ role: 'system', content: 'You answer a quick side question about the conversation below, briefly and plainly, from what was said in it. You have no tools.' }, ...said2, { role: 'user', content: q }], []);
-          console.log(`${C.accentSoft}(side answer, not added to the chat)${C.reset}\n${renderMarkdown(r.content)}`);
-        } catch (e) { console.error(e.message); }
-      }
-      promptNext(); continue;
-    }
-    if (line.startsWith('/fetch ')) {
-      try { console.log((await srv.browserInteract({ action: 'navigate', url: line.slice(7).trim() }, 'cli')).text); }
-      catch (e) { console.error(e.message); }
-      promptNext(); continue;
-    }
-    if (line.startsWith('/click ')) {
-      try { console.log((await srv.browserInteract({ action: 'click', target: line.slice(7).trim() }, 'cli')).text); }
-      catch (e) { console.error(e.message); }
-      promptNext(); continue;
-    }
-    if (line.startsWith('/rea ')) {
-      try { console.log(await cliReaLook(line.slice(5).trim(), workspace)); }
-      catch (e) { console.error(e.message); }
-      promptNext(); continue;
-    }
-    if (line.startsWith('/model')) {
-      const mArg = line.slice(6).trim();
-      if (mArg) { model = await getAvailableCliModel(mArg); cliLastRouted = null; }
-      console.log(`Active model: ${model ? `${C.accentSoft}${model.provider}:${model.name}${C.reset}` : 'none'}`);
-      promptNext(); continue;
-    }
-    if (line === '/reload') {
-      try {
-        const r = await srv.reloadAll(workspace);
-        await loadCliExtensions(workspace);
-        await loadCliRea();
-        if (!CLI_PROFILE) await loadCliMcp(workspace, 2000);
-        console.log(`${C.ok}Reloaded${C.reset} (gen ${r.generation}): ${r.extensions.extensions.filter((x) => x.loaded).length} extension(s), ${r.extensions.tools.length} ext tool(s), ${r.extensions.commands.length} ext command(s), ${r.customizations.skills.length} skill(s), ${r.customizations.rules.length} rule(s).`);
-      } catch (e) { console.error(`${C.bad}Reload failed:${C.reset} ${e.message}`); }
-      promptNext(); continue;
-    }
-    if (!CLI_PROFILE && /^\/[a-zA-Z0-9_:-]+(\s|$)/.test(line)) {
-      const em = /^\/([a-zA-Z0-9_:-]+)(?:\s+([\s\S]*))?$/.exec(line);
-      if (em) {
-        const extCmd = await srv.extensions.runCommand(em[1], (em[2] || '').trim(), workspace, { sessionId: rec.id }).catch(() => ({ found: false }));
-        if (extCmd?.found) {
-          if (!extCmd.ok) { console.error(`${C.bad}Extension command /${em[1]} failed:${C.reset} ${extCmd.error}`); promptNext(); continue; }
-          if (typeof extCmd.prompt === 'string' && extCmd.prompt.trim()) {
-            if (!model) console.log(`${C.bad}No active model found.${C.reset}`);
-            else { try { await doTurn(extCmd.prompt, askConfirm); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); } }
-          } else if (extCmd.reply) {
-            console.log(renderMarkdown(extCmd.reply));
-          }
-          console.log(''); promptNext(); continue;
-        }
-      }
-    }
-    // /j and /hj at the start: a joke, sent as it is (the joke plugin reads it).
-    if (/^\/[\w-]+(\s|$)/.test(line) && !/^\/h?j(\s|$)/i.test(line) && !expandPrompt(line)) { console.log(`Unknown command ${line.split(/\s/)[0]} (/help lists them).`); promptNext(); continue; }
+    const cmdRes = await handleSlashLine(line, {
+      surface: 'terminal',
+      askConfirm,
+      askText: cliAskText,
+      canAskConfirm: true,
+      interactive: true,
+      vimRef: { get: () => vim, set: (v) => { vim = v; vimNormal = false; } },
+      onClearScreen: () => { if (replTty && isColorEnabled()) process.stdout.write('\x1b[2J\x1b[H'); showBanner(); },
+      onWorkspaceChanged: () => { if (replTty) setTerminalTitle(`Comedy Harness \u00b7 ${path.basename(workspace) || workspace}`); },
+    });
+    if (cmdRes.exit) break;
+    if (cmdRes.handled) { promptNext(); continue; }
 
     if (!model) {
       console.log(`${C.bad}No active model found.${C.reset} Start Ollama or add a cloud key in Comedy Harness UI.`);
@@ -4422,28 +4990,85 @@ async function cliListChats(workspace, current, { archived = false } = {}) {
 }
 // /rewind and comedy rewind: the file changes the AI made in a chat, by message; going back to before one puts every
 // file changed since as it was (lib/checkpoints.js). The state before the rewind is kept, so it can be undone too.
-async function cliRewind(sessionId, askText, askYes) {
+async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'terminal', canAskConfirm = true } = {}) {
+  const isIde = surface === 'ide';
+  const out = [];
+  const log = (plain, styled = null) => {
+    out.push(plain);
+    if (!isIde) console.log(styled ?? plain);
+  };
   const list = (await srv.listCheckpoints(sessionId)).slice().reverse();
-  if (!list.length) { console.log('No file changes to undo in this chat.'); return; }
+  if (!list.length) { log('No file changes to undo in this chat.'); return out.join('\n'); }
   const s = await srv.readSession(sessionId);
   const label = (cp) => {
     if (cp.kind === 'rewind') return 'Before an earlier rewind';
     const m = s?.messages?.find((x) => x.id === cp.turn);
     return m ? `"${String(m.content || '').replace(/\s+/g, ' ').slice(0, 60)}"` : 'A message';
   };
-  list.forEach((cp, i) => console.log(`  ${i + 1}. ${label(cp)} ${C.dim}· ${cliAgo(cp.at)} · ${cp.files.length} file${cp.files.length === 1 ? '' : 's'}: ${cp.files.slice(0, 3).map((f) => path.basename(f.path)).join(', ')}${cp.files.length > 3 ? ', …' : ''}${C.reset}`));
-  const n = parseInt(await askText('Undo the changes from which one on? (number, Enter to cancel) '), 10);
-  const cp = list[n - 1];
-  if (!cp) return;
-  const plan = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, dryRun: true });
-  for (const x of plan.items) console.log(`  ${x.action === 'delete' ? 'delete ' : x.action === 'restore' ? 'restore' : 'skip (too big to have been copied)'} ${x.path}${x.changedSince ? ` ${C.warn}(changed since)${C.reset}` : ''}`);
-  if (!(await askYes(`Put ${plan.items.length === 1 ? 'this file' : `these ${plan.items.length} files`} back? (y/N): `))) return;
-  let r = await srv.restoreCheckpoint(sessionId, { turn: cp.turn });
-  if (!r.done && r.conflicts?.length) {
-    if (!(await askYes(`${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI's last change (by you or a command). Overwrite anyway? (y/N): `))) return;
-    r = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, force: true });
+  const forceFlag = /(^|\s)--force(\s|$)/i.test(arg);
+  const numArg = arg.replace(/(^|\s)--force(\s|$)/gi, ' ').trim();
+  let n = numArg ? parseInt(numArg, 10) : NaN;
+  if (!Number.isInteger(n)) {
+    list.forEach((cp, i) => {
+      const files = `${cp.files.length} file${cp.files.length === 1 ? '' : 's'}: ${cp.files.slice(0, 3).map((f) => path.basename(f.path)).join(', ')}${cp.files.length > 3 ? ', …' : ''}`;
+      log(
+        `  ${i + 1}. ${label(cp)} · ${cliAgo(cp.at)} · ${files}`,
+        `  ${i + 1}. ${label(cp)} ${C.dim}· ${cliAgo(cp.at)} · ${files}${C.reset}`,
+      );
+    });
+    if (isIde || !askText) {
+      log('Type /rewind <number> (for example /rewind 1) to restore files from that checkpoint.');
+      return out.join('\n');
+    }
+    n = parseInt(await askText('Undo the changes from which one on? (number, Enter to cancel) '), 10);
   }
-  console.log(`Put back ${r.restored.length} file${r.restored.length === 1 ? '' : 's'}${r.failed.length ? `; ${r.failed.length} could not be: ${r.failed.map((f) => `${path.basename(f.path)} (${f.why})`).join(', ')}` : ''}. (/rewind again shows "Before an earlier rewind", to undo this.)`);
+  const cp = list[n - 1];
+  if (!cp) {
+    if (numArg) log(`No checkpoint #${numArg} (/rewind lists them).`);
+    return out.join('\n');
+  }
+  const plan = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, dryRun: true });
+  const planLines = [];
+  for (const x of plan.items) {
+    const act = x.action === 'delete' ? 'delete ' : x.action === 'restore' ? 'restore' : 'skip (too big to have been copied)';
+    const plain = `  ${act} ${x.path}${x.changedSince ? ' (changed since)' : ''}`;
+    planLines.push(plain);
+    log(plain, `  ${act} ${x.path}${x.changedSince ? ` ${C.warn}(changed since)${C.reset}` : ''}`);
+  }
+  const askMsg = `Put ${plan.items.length === 1 ? 'this file' : `these ${plan.items.length} files`} back? (y/N): `;
+  if (!isIde) {
+    if (!(await askYes(askMsg))) return out.join('\n');
+  } else if (canAskConfirm && askYes) {
+    const ok = await askYes(askMsg, null, {
+      tool: 'rewind',
+      input: { turn: cp.turn, checkpoint: n, files: plan.items.map((x) => x.path) },
+      reason: `Put ${plan.items.length === 1 ? 'this file' : `these ${plan.items.length} files`} back?\n${planLines.join('\n')}`,
+      eachTime: true,
+    });
+    if (!ok) { log('Rewind cancelled.'); return out.join('\n'); }
+  }
+  let r = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, force: forceFlag });
+  if (!r.done && r.conflicts?.length) {
+    const conflictMsg = `${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI's last change (by you or a command). Overwrite anyway? (y/N): `;
+    if (!isIde) {
+      if (!(await askYes(conflictMsg))) return out.join('\n');
+      r = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, force: true });
+    } else if (canAskConfirm && askYes) {
+      const ok = await askYes(conflictMsg, null, {
+        tool: 'rewind',
+        input: { turn: cp.turn, checkpoint: n, force: true, conflicts: r.conflicts },
+        reason: `${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI's last change (${r.conflicts.map((f) => path.basename(f)).join(', ')}). Overwrite anyway?`,
+        eachTime: true,
+      });
+      if (!ok) { log('Rewind cancelled: files were changed since.'); return out.join('\n'); }
+      r = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, force: true });
+    } else {
+      log(`${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI's last change (${r.conflicts.map((f) => path.basename(f)).join(', ')}). Run /rewind ${n} --force to overwrite them.`);
+      return out.join('\n');
+    }
+  }
+  log(`Put back ${r.restored.length} file${r.restored.length === 1 ? '' : 's'}${r.failed.length ? `; ${r.failed.length} could not be: ${r.failed.map((f) => `${path.basename(f.path)} (${f.why})`).join(', ')}` : ''}. (/rewind again shows "Before an earlier rewind", to undo this.)`);
+  return out.join('\n');
 }
 
 // !command in the terminal: the same guards as run_command (permission rules, denylist, Sandbox, Download Guard),
