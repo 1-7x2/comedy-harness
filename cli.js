@@ -35,8 +35,9 @@ import { exportHtml, exportMarkdown } from './lib/exporthtml.js';
 import { sanitizeSession } from './lib/sanitize.js';
 import { listWorkflows } from './lib/coderun.js';
 import { vaultInfo, knownVaults } from './lib/obsidian.js';
+import { moveCheckpoints, dropCheckpoints } from './lib/checkpoints.js';
 import { JOKES as JOKE_BOOK } from './public/plugins/jokebook.js';
-import { commandsFor, findCommand, didYouMean, commandOf } from './public/commands.js';
+import { commandsFor, findCommand, didYouMean, commandOf, isToneTag } from './public/commands.js';
 import { writeCiWorkflow } from './lib/forge.js';
 import * as gitx from './lib/git.js';
 import { fileURLToPath as toPath } from 'node:url';
@@ -3679,8 +3680,20 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     await rec.save();
     const old = { ...JSON.parse(JSON.stringify(rec.session)), id: srv.newId(), updated: Date.now() };
     await srv.writeSession(old);
+    await moveCheckpoints(rec.id, old.id); // its file changes can still be undone there, and not from the new chat
     return old.id;
   };
+  // The same chat id with nothing in it any more, on disk too, so opening it again doesn't bring the old talk back.
+  const emptyChat = async (title, more = {}) => {
+    if (opts.noSave) await dropCheckpoints(rec.id);
+    for (const k of ['asked', 'keptRules', 'compactNotes', 'notesHash', 'notesFiles', 'handoffFrom', 'treeRest', 'usage', 'usageByModel']) delete rec.session[k];
+    Object.assign(rec.session, { messages: [], activeLeaf: null, summary: '', fileChanges: [], todos: [], artifacts: [], subagentLogs: [], title, updated: Date.now(), ...more });
+    if (!opts.noSave && await srv.readSession(rec.id).catch(() => null)) await srv.writeSession(rec.session).catch(() => {});
+  };
+  // Local paths are read from the working folder, or from where the terminal was started when that folder is remote.
+  const localBase = () => (workspace && !/^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace) ? workspace : process.cwd());
+  // What --restricted and a managed policy leave of the permission presets.
+  const permAllowed = (p) => (CLI_PROFILE !== 'restricted' || ['ask', 'reads', 'sandbox'].includes(p)) && !(p === 'all' && srv.managedPolicy().disableTurbo);
   const handleSlashLine = async (line, env) => {
     const isIde = env.surface === 'ide';
     const say = (plain, styled = null) => {
@@ -3695,6 +3708,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       if (!isIde) console.error(`${C.bad}Error:${C.reset} ${msg}`);
       return { handled: true, reply: `Error: ${msg}`, isError: true };
     };
+    const turnFailed = (msg) => ({ ...sayErr(msg), turnError: msg }); // the model's answer broke off: the turn itself failed
     const recordStudio = async (userLine, reply) => {
       messages.push({ role: 'user', content: userLine }, { role: 'assistant', content: reply });
       rec.user(userLine);
@@ -3719,6 +3733,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
 
     const parsed = commandOf(line);
     if (!parsed) return { handled: false }; // paths like /etc/hosts or dates like /2026 are plain words
+    if (parsed.rest && isToneTag(parsed.name) && !findCommand(parsed.name)) return { handled: false }; // "/s great job": a tone tag
     const typedCmd = parsed.name;
     const arg = parsed.rest;
     const def = findCommand(typedCmd);
@@ -3750,7 +3765,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return say('(Kept as context for your next message.)', `${C.dim}(Kept as context for your next message.)${C.reset}`);
         }
         if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
-        try { await doTurn(delivery.text, env.askConfirm, { interactive: env.interactive }); } catch (e) { return sayErr(e.message); }
+        try { await doTurn(delivery.text, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
         if (!isIde) console.log('');
         return { handled: true, ranTurn: true };
       }
@@ -3782,17 +3797,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           cliPendingAttachments.length = 0; cliInjected.length = 0;
           Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
           if (isIde) {
-            rec.session.messages = [];
-            rec.session.activeLeaf = null;
-            rec.session.summary = '';
-            rec.session.fileChanges = [];
-            rec.session.todos = [];
-            rec.session.title = 'New Conversation';
-            // If this session was already saved on disk, persist the cleared state so reloading does not resurrect old history.
-            if (!opts.noSave && await srv.readSession(rec.id).catch(() => null)) {
-              rec.session.updated = Date.now();
-              await srv.writeSession(rec.session).catch(() => {});
-            }
+            await emptyChat('New Conversation');
             return say(`Started a new conversation (cleared history).${keptId ? ` The one before is saved as chat ${keptId}.` : ''}`);
           }
           await rec.save();
@@ -3880,7 +3885,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           }
           const stamp = new Date().toISOString().slice(0, 10);
           const defaultName = `comedy-harness-chat-${stamp}.${format}`;
-          const file = target ? path.resolve(workspace || process.cwd(), expandHome(target)) : path.resolve(workspace || process.cwd(), defaultName);
+          const file = path.resolve(localBase(), target ? expandHome(target) : defaultName);
           try {
             if (fs.existsSync(file) && !force) {
               if (isIde && !env.canAskConfirm) return say(`${file} already exists. Pass --force or another file path to overwrite it.`);
@@ -3945,20 +3950,13 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           messages.splice(1); said.length = 0; cliSummary = '';
           cliPendingAttachments.length = 0; cliInjected.length = 0;
           Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
-          if (isIde) {
-            rec.session.handoffFrom = fromId;
-            rec.session.messages = [];
-            rec.session.activeLeaf = null;
-            rec.session.summary = '';
-            rec.session.fileChanges = [];
-            rec.session.todos = [];
-            rec.session.title = goal.replace(/\s+/g, ' ').slice(0, 60);
-          } else {
+          if (isIde) await emptyChat(goal.replace(/\s+/g, ' ').slice(0, 60), { handoffFrom: fromId });
+          else {
             rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave, title: goal.replace(/\s+/g, ' ').slice(0, 60) });
             rec.session.handoffFrom = fromId;
             console.log(`${C.dim}New chat ${rec.id}, linked from ${fromId}.${C.reset}`);
           }
-          try { await doTurn(draft, env.askConfirm, { interactive: env.interactive }); } catch (e) { return sayErr(e.message); }
+          try { await doTurn(draft, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
         }
@@ -4013,7 +4011,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           said.length = 0;
           for (const m of pathTo(rec.session)) if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
           if (!isIde) console.log(`${C.dim}(created sibling branch from "${String(lastUser.content || '').slice(0, 50)}")${C.reset}`);
-          try { await doTurn(arg, env.askConfirm, { interactive: env.interactive }); } catch (e) { return sayErr(e.message); }
+          try { await doTurn(arg, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
         }
@@ -4022,6 +4020,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           const lastUser = [...activePath].reverse().find((m) => m.role === 'user' && !m.hidden);
           if (!lastUser) return say('No message to retry yet.');
           if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (isIde) cliPendingAttachments.length = 0; // (pictures sent with "/retry" belong to no message)
           rec.branchFrom(lastUser.id, null, { asChild: true });
           messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
           said.length = 0;
@@ -4041,7 +4040,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             await flushTraceRecorders().catch(() => {});
             await srv.telemetry?.flush?.().catch(() => {});
           }
-          if (retryErr) return sayErr(retryErr.message);
+          if (retryErr) return turnFailed(retryErr.message);
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
         }
@@ -4209,7 +4208,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           if (!arg) return say(`Mode -> ${mode}`, `Mode -> ${C.accent}${mode}${C.reset}`);
           if (!model) return say(`Mode -> ${mode}. No active model found.`);
           if (!isIde) console.log(`Mode -> ${C.accent}${mode}${C.reset}`);
-          try { await doTurn(arg, env.askConfirm, { interactive: env.interactive }); } catch (e) { return sayErr(e.message); }
+          try { await doTurn(arg, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
         }
@@ -4220,7 +4219,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           emit({ type: 'system', subtype: 'mode', mode });
           if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
           const prompt = `Use find_guide("grill-me") to interview me thoroughly before building${arg ? ` about: ${arg}` : ''}. Ask one focused question at a time with ask_user until decisions are clear.`;
-          try { await doTurn(prompt, env.askConfirm, { interactive: env.interactive }); } catch (e) { return sayErr(e.message); }
+          try { await doTurn(prompt, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
         }
@@ -4282,6 +4281,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           if (!arg) return say(`Permission preset: ${permLabel(perm)}. Choices: ${choices}.`);
           const next = parsePerm(arg);
           if (!next) return say(`Unknown permission preset "${arg}". Choices: ${choices}.`);
+          if (!permAllowed(next)) return say(CLI_PROFILE === 'restricted' ? `--restricted only allows ask, reads and sandbox, not ${permLabel(next)}.` : 'The managed policy of this PC turns Turbo off.');
           perm = next;
           rec.session.permission = perm;
           await rec.save();
@@ -4304,7 +4304,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/autofix-pr':
         case '/learn': {
           if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
-          try { await doTurn(PLAYBOOK_SLASH[c](arg), env.askConfirm, { interactive: env.interactive }); } catch (e) { return sayErr(e.message); }
+          try { await doTurn(PLAYBOOK_SLASH[c](arg), env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
         }
@@ -4378,7 +4378,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           if (!arg) return say(`Working folder: ${workspace || '(none)'}. Change it with: /folder <path>`);
           const raw = arg.replace(/^["']|["']$/g, '').trim();
           const isRemotePath = /^(?:ssh|wsl|docker|devcontainer):\/\//i.test(raw);
-          const next = isRemotePath ? raw : path.resolve(workspace || process.cwd(), expandHome(raw));
+          const next = isRemotePath ? raw : path.resolve(localBase(), expandHome(raw));
           if (!isRemotePath) {
             let st;
             try { st = fs.statSync(next); } catch { return sayErr(`Folder not found: ${next}`); }
@@ -4394,10 +4394,22 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             notes.brief = ''; notes.known = '';
             cliHooks('CwdChanged', { session_id: rec.id, old_cwd: oldCwd, new_cwd: workspace }, workspace).catch(() => {});
           }
+          cliHookCtx.workspace = workspace;
+          // A folder opened for the first time: the same question as at the start, and read-only without a yes.
+          let untrusted = '';
+          if (!isRemotePath && !srv.workspaceTrusted(workspace)) {
+            if (CLI_PROFILE === 'restricted') srv.setWorkspaceTrust(workspace, 'restricted', { persistRestricted: false });
+            else if (process.stdin.isTTY && env.askText && srv.getWorkspaceTrust(workspace).needsPrompt) {
+              const ans = String(await env.askText('Trust this folder? [y]es permanently / [s]ession only / [r]estricted read-only (default: r): ') || '').trim().toLowerCase();
+              if (/^(?:y|yes|t|trust)$/.test(ans)) srv.setWorkspaceTrust(workspace, 'trusted');
+              else if (/^(?:s|session)$/.test(ans)) srv.setWorkspaceTrust(workspace, 'session');
+              else srv.setWorkspaceTrust(workspace, 'restricted', { persistRestricted: false });
+            }
+            if (!srv.workspaceTrusted(workspace)) untrusted = `\nThis folder is not trusted${srv.getWorkspaceTrust(workspace).restricted ? ', so it is read-only and' : ' yet, so'} its own hooks, MCP servers and extensions stay off. To trust it: comedy trust allow (in that folder).`;
+          }
           cust = srv.discoverCustomizations(workspace);
-          if (!CLI_PROFILE) await loadCliExtensions(workspace).catch(() => {});
+          if (!CLI_PROFILE) { await loadCliExtensions(workspace).catch(() => {}); await loadCliMcp(workspace, 2000).catch(() => {}); } // (this folder's servers, not the last one's)
           env.onWorkspaceChanged?.();
-          const untrusted = !isRemotePath && !srv.workspaceTrusted(workspace) ? '\nThis folder is not trusted yet, so its own hooks, MCP servers and extensions stay off. To trust it: comedy trust allow (in that folder).' : '';
           return say(`Working folder -> ${workspace}${untrusted}`, `Working folder -> ${C.accentSoft}${workspace}${C.reset}${untrusted}`);
         }
         case '/add-dir': {
@@ -4408,7 +4420,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               ? `Extra folders in this chat: ${cur.join(', ')}. Add another with: /add-dir <path>`
               : 'Put the folder\'s path after the command: /add-dir <path>');
           }
-          const full = path.resolve(workspace || process.cwd(), expandHome(raw));
+          const full = path.resolve(localBase(), expandHome(raw));
           let st;
           try { st = fs.statSync(full); } catch { return sayErr(`Folder not found: ${full}`); }
           if (!st.isDirectory()) return sayErr(`Not a folder: ${full}`);
@@ -4467,7 +4479,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           const prompt = /^(add|append|put|insert|link|connect|search|find|look|which|list|show|read|open|summari[sz]e|what|update)\b/i.test(arg)
             ? `In my Obsidian vault: ${arg}`
             : `Create an Obsidian note about ${arg}`;
-          try { await doTurn(prompt, env.askConfirm, { interactive: env.interactive }); } catch (e) { return sayErr(e.message); }
+          try { await doTurn(prompt, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
         }
@@ -4486,6 +4498,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         }
         case '/bg': {
           if (!arg) return say('Usage: /bg <task> (hand a task to a background agent; follow it with: comedy agents).');
+          if (CLI_PROFILE === 'restricted') return say('/bg is off with --restricted: a background agent would not be restricted.');
           try {
             const r = await startBg({ data: srv.DATA, cli: toPath(import.meta.url), prompt: arg, workspace, model: model ? `${model.provider}:${model.name}` : '', perm: permLabel(perm), title: '' });
             return say(`Started background agent ${r.id} ("${r.title}"). Follow it: comedy agents attach ${r.id}`);
@@ -4523,7 +4536,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           }
           if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
           const prompt = `Run the workflow "${wname}" with run_code (workflow: "${wname}"${wrest.length ? `, input: { "text": ${JSON.stringify(wrest.join(' '))} }` : ''}) and tell me what it did.`;
-          try { await doTurn(prompt, env.askConfirm, { interactive: env.interactive }); } catch (e) { return sayErr(e.message); }
+          try { await doTurn(prompt, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
         }
@@ -4616,7 +4629,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         if (!extCmd.ok) return sayErr(`Extension command ${typedCmd} failed: ${extCmd.error}`);
         if (typeof extCmd.prompt === 'string' && extCmd.prompt.trim()) {
           if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
-          try { await doTurn(extCmd.prompt, env.askConfirm, { interactive: env.interactive, skipExt: true }); } catch (e) { return sayErr(e.message); }
+          try { await doTurn(extCmd.prompt, env.askConfirm, { interactive: env.interactive, skipExt: true }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
         }
@@ -4727,7 +4740,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         cliPendingAttachments.length = 0;
         const replyText = stripAnsi(String(cmdRes.reply ?? '')).trimEnd();
         const isErr = !!turnErr || !!cmdRes.isError;
-        if (replyText) emit({ type: 'assistant', text: replyText });
+        // An answer that broke off is an error of the turn, as without a command: an IDE shows it even after half a reply.
+        if (cmdRes.turnError) { failures++; emit({ type: 'system', subtype: 'error', error: cmdRes.turnError }); }
+        else if (replyText) emit({ type: 'assistant', text: replyText });
         emit({ type: 'result', subtype: 'turn', is_error: isErr, ...(isErr ? { error: turnErr || replyText } : {}), result: replyText, session_id: rec.id, usage: cliUsage.total || null });
         continue;
       }
@@ -4863,7 +4878,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   let atPrompt = false;
   let framed = false;
   const MODES = ['agent', 'plan', 'goal', 'boost', 'chat'];
-  const PERMS = PERM_CYCLE;
+  const PERMS = PERM_CYCLE.filter(permAllowed);
   const statusState = () => ({
     mode,
     perm,

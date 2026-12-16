@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { COMMANDS, COMMAND_GROUPS, commandOf, commandsFor, describe, didYouMean, findCommand, groupCommands, namesOf, searchCommands } from '../../public/commands.js';
+import { COMMANDS, COMMAND_GROUPS, commandOf, commandsFor, describe, didYouMean, findCommand, groupCommands, isToneTag, namesOf, searchCommands } from '../../public/commands.js';
 import { chatText, matching, mentionAt, mentionKind, mentionText, putMention } from '../../public/mentions.js';
 import { readCatalog } from '../i18n/build.mjs';
 import { findBrowser } from '../../lib/shot.js';
@@ -61,7 +61,15 @@ test('finding a command: by its name, another name, a word of what it does in an
   for (const [slip, want] of [['/hlep', '/help'], ['/exprot', '/export'], ['/cmopact', '/compact'], ['/retyr', '/retry'], ['/slide', '/ppt']]) assert.equal(names(didYouMean(slip, a))[0], want, slip);
   assert.deepEqual(didYouMean('/qqqqqq', a), []);
   assert.deepEqual(commandOf(' /calc 2+3 '), { name: '/calc', rest: '2+3' });
-  for (const no of ['/etc/hosts is broken', '/2026 was good', '/ hello', 'see /calc', '']) assert.equal(commandOf(no), null, no);
+  // Chinese and Japanese have no spaces: a word of two characters is found anywhere in a description.
+  assert.deepEqual(names(searchCommands([{ c: '/ocr', d: '读取附加图片中的文字' }, { c: '/new', d: '开始新对话' }], '图片')), ['/ocr']);
+  assert.deepEqual(names(searchCommands([{ c: '/ocr', d: '添付した画像の文字を読み取る' }], '画像')), ['/ocr']);
+  // A plugin's or an MCP server's command can have capitals.
+  assert.equal(findCommand('/mcp__git__createissue', [{ c: '/mcp__git__CreateIssue' }])?.c, '/mcp__git__CreateIssue'); assert.equal(findCommand('/EXPORT-HTML').c, '/export');
+  // Every tone tag the app explains is a word, never an unknown command.
+  const tone = /const TONE_TAGS = \{([\s\S]*?)\n\};/.exec(app)[1]; const tags = [...tone.matchAll(/(?:^|[\s,])([a-z]+): '/g)].map((m) => m[1]);
+  assert.ok(tags.length > 35); for (const t of tags) assert.ok(isToneTag(`/${t}`), `/${t}`); assert.equal(isToneTag('/compact'), false);
+  for (const no of ['/etc/hosts is broken', '/README.md has a typo', '/2026 was good', '/ hello', 'see /calc', '']) assert.equal(commandOf(no), null, no);
 });
 
 test('"@": names with spaces, groups by name, and the message around the picked thing stays as it was', () => {
@@ -104,7 +112,7 @@ test.before(async () => {
   for (let i = 0; i < 46; i++) fs.writeFileSync(path.join(ws, 'src', `part-${i}.js`), 'x');
   for (let i = 0; i < 14; i++) { fs.mkdirSync(path.join(ws, `folder-${i}`)); fs.writeFileSync(path.join(ws, `folder-${i}`, 'a.txt'), 'x'); }
   fs.writeFileSync(path.join(ws, 'my docs', 'Shopping list.txt'), 'milk'); fs.writeFileSync(path.join(ws, 'rose.png'), PNG); fs.writeFileSync(path.join(tmp, 'secret.png'), PNG);
-  for (const n of ['Garden plan', 'Roses', 'Compost', 'Seeds', 'Tools', 'Frost', 'Water']) fs.writeFileSync(path.join(vault, `${n}.md`), `---\ntags: [x]\n---\nAbout ${n}.`);
+  for (const n of ['Garden plan', 'Roses', 'Roses and lilies', 'Seeds', 'Tools', 'Frost', 'Water']) fs.writeFileSync(path.join(vault, `${n}.md`), `---\ntags: [x]\n---\nAbout ${n}.`);
   fs.writeFileSync(path.join(vault, 'DO NOT READ', 'Diary.md'), 'private');
   fs.writeFileSync(path.join(tmp, 'obs/obsidian/obsidian.json'), JSON.stringify({ vaults: { a: { path: vault, ts: 1 } } }));
   for (let i = 0; i < 13; i++) fs.writeFileSync(path.join(tmp, 'data/sessions', `chat-${i}.json`), JSON.stringify({ id: `chat-${i}`, title: `Trip to city ${i}`, workspace: ws, created: 1, updated: Date.now() - i * 6e4, messages: Array.from({ length: i ? 2 : 400 }, (_, k) => ({ id: `c${i}-${k}`, role: k % 2 ? 'assistant' : 'user', content: `message ${k} ${'words '.repeat(i ? 2 : 80)}` })) }));
@@ -131,6 +139,9 @@ test('the server says how many there are, hands over as many as asked, and gives
   assert.equal(raw.status, 200); assert.deepEqual(Buffer.from(await raw.arrayBuffer()), PNG);
   for (const p of ['../secret.png', path.join(tmp, 'secret.png'), 'nope.png', 'src']) assert.equal((await post('/api/fs/bytes', { workspace: ws, path: p })).status, 400, p);
   assert.equal((await post('/api/fs/bytes', { workspace: ws, path: 'rose.png' }, {})).status, 403, 'only for the app itself');
+  // A working folder that is gone is never read as the home folder.
+  const gone = path.join(tmp, 'gone'); assert.equal((await post('/api/fs/bytes', { workspace: gone, path: 'x.png' })).status, 400);
+  assert.deepEqual(await (await post('/api/fs/files', { workspace: gone, q: '' })).json(), { files: [], folders: [], fileCount: 0, folderCount: 0 });
   const notes = await (await fetch(`${base}/api/obsidian/names?q=&limit=5`, { headers: { 'x-comedy': '1' } })).json();
   assert.deepEqual([notes.vault, notes.notes.length, notes.total], ['Garden Vault', 5, 7]);
   assert.equal((await (await fetch(`${base}/api/obsidian/names?q=diary`, { headers: { 'x-comedy': '1' } })).json()).total, 0, 'a DO NOT READ folder stays out');
@@ -148,7 +159,7 @@ test('the page: both menus, the grey hint, "did you mean", Show more, and what p
     const errors = []; cdp.on('Runtime.exceptionThrown', (e) => errors.push(e.exceptionDetails?.exception?.description || e.exceptionDetails?.text), sessionId);
     await cdp.send('Runtime.enable', {}, sessionId); await cdp.send('Page.enable', {}, sessionId);
     const ev = async (js) => { const r = await cdp.send('Runtime.evaluate', { expression: `(async()=>{${js}})()`, awaitPromise: true, returnByValue: true, userGesture: true }, sessionId); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
-    const until = async (js, what) => { for (let i = 0; i < 300; i++) { const v = await ev(`return ${js}`).catch(() => null); if (v) return v; await sleep(120); } throw new Error(`waited for ${what || js}`); };
+    const until = async (js, what) => { for (let i = 0; i < 300; i++) { const v = await ev(`return ${js}`).catch(() => null); if (v) return v; await sleep(120); } throw new Error(`waited for ${what || js}; the box says ${JSON.stringify(await ev("return document.querySelector('#input')?.value").catch(() => null))}`); };
     const key = async (k, code) => { for (const type of ['keyDown', 'keyUp']) await cdp.send('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: code, ...(type === 'keyDown' && k === 'Enter' ? { text: '\r' } : {}) }, sessionId); await sleep(120); };
     const type = async (text, byLetter) => { // the box emptied, then typed in like a person does
       await ev("const i=document.querySelector('#input'); i.focus(); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true}))");
@@ -164,7 +175,9 @@ test('the page: both menus, the grey hint, "did you mean", Show more, and what p
     const count = (k) => ev(`return document.querySelectorAll('#slash-menu [data-mtype="${k}"]').length`);
 
     await cdp.send('Page.navigate', { url: base }, sessionId);
-    await until("document.querySelector('#input') && document.querySelector('#model-label')?.textContent && !document.querySelector('#boot')?.offsetParent", 'the app'); await sleep(2500);
+    await until("document.querySelector('#input') && document.querySelector('#model-label')?.textContent && !document.querySelector('#boot')?.offsetParent", 'the app');
+    // Opening its first chat empties the box, and on a busy PC that comes later than the page itself.
+    await until("document.querySelector('#starters').children.length", 'the first chat'); await sleep(2500);
 
     // "/": everything, in groups
     await type('/'); const all = await rows();
@@ -176,10 +189,14 @@ test('the page: both menus, the grey hint, "did you mean", Show more, and what p
     await cdp.send('Input.insertText', { text: '2' }, sessionId); await boxIs('/calc 2'); await until("!document.querySelector('#input-mirror .mhint')", 'the hint to go away');
     await type('/standup'); await key('Enter', 13); await boxIs('/standup '); // a prompt with $ARGUMENTS in it waits for them
     // Unknown: nothing is sent, the likely ones are offered and keep what was typed after the name
-    await type('/cmopact the plan'); await key('Enter', 13); await until(open); assert.deepEqual(await rows(), ['/compact', 'send']); assert.equal(await box(), '/cmopact the plan');
+    await type('/cmopact the plan'); await key('Enter', 13); await until(open, '"did you mean"'); assert.deepEqual(await rows(), ['/compact', 'send']); assert.equal(await box(), '/cmopact the plan');
     await key('Enter', 13); await boxIs('/compact the plan');
-    await type('/vim'); await key('Enter', 13); await until(open); assert.deepEqual(await rows(), ['send'], 'a command of the terminal only');
+    await type('/vim'); await key('Enter', 13); await until(open, 'the note about /vim'); assert.deepEqual(await rows(), ['send'], 'a command of the terminal only');
     assert.equal(await ev("return document.querySelectorAll('#messages .msg').length"), 0, 'nothing was sent');
+    // The MCP servers' prompts are read again every 30 seconds: an answer that comes late never closes the note
+    await ev("window.realFetch = window.fetch; window.realNow = Date.now; window.late = 0; Date.now = () => window.realNow() + 60000; window.fetch = async (u, o) => { if (!String(u).includes('/api/mcp/prompts')) return window.realFetch(u, o); await new Promise((r) => setTimeout(r, 1500)); window.late++; return new Response(JSON.stringify({ prompts: [{ server: 'garden', name: 'plan', description: 'A plan' }] }), { headers: { 'content-type': 'application/json' } }); }");
+    await type('/vim'); await key('Enter', 13); await until(open, 'the note about /vim again'); await until('window.late > 0', 'the late answer'); await sleep(300); assert.deepEqual(await rows(), ['send'], 'the note stays');
+    await ev("window.fetch = window.realFetch; Date.now = window.realNow");
 
     // "@": every group with its number, five chats at a time
     await type('@'); await until(`${open} && document.querySelector('#slash-menu [data-mtype=chat]')`);
@@ -194,6 +211,12 @@ test('the page: both menus, the grey hint, "did you mean", Show more, and what p
     await type('@chat:city 0'); await until(`${open} && document.querySelector('#slash-menu [data-mtype=chat]')`); await key('Enter', 13); await until("[...document.querySelectorAll('#attachments .attach-chip')].some((x) => /chat:Trip to city 0/.test(x.innerText))", 'the chat');
     assert.ok((await chips()).some((x) => /chat:Trip to city 0 · the newest \d+ of 400 messages, the rest summarized/.test(x)), JSON.stringify(await chips()));
 
+    // What you write after a picked name is your sentence: it doesn't open the menu again, though a note is called that
+    await type('@note:Roses'); await until(`${open} && document.querySelector('#slash-menu [data-mtype=note]')`); await ev("document.querySelector('#slash-menu [data-mval=\"Roses.md\"]').click()"); await boxIs('@note:Roses ');
+    for (const c of 'and') { await cdp.send('Input.insertText', { text: c }, sessionId); await sleep(80); } await sleep(700); assert.equal(await rows(), null);
+    // Asking for a kind and a space: the list stays
+    await type('@skill:', true); await until(open, 'the list for @skill:'); await cdp.send('Input.insertText', { text: ' ' }, sessionId); await sleep(700); assert.ok(await rows());
+
     // The Skills page: the same list, with a search
     await type('/skills'); await key('Enter', 13); await until("document.querySelector('#sk-find')");
     const page = await ev("return [...document.querySelectorAll('#modal [data-sk]')].map((x) => x.dataset.sk)");
@@ -202,6 +225,12 @@ test('the page: both menus, the grey hint, "did you mean", Show more, and what p
     assert.deepEqual((await ev("return [...document.querySelectorAll('#modal [data-sk]:not(.hidden)')].map((x) => x.dataset.sk)")).sort(), ['/ocr', '/palette', '/ratio']);
     await ev("document.querySelector('#modal [data-x=new]').click()"); await until("document.querySelector('#k-prompt')");
     assert.equal(await ev("const b=document.querySelector('#k-prompt'); b.value='Translate to French'; b.selectionStart=b.selectionEnd=9; document.querySelector('#modal [data-x=args]').click(); return b.value"), 'Translate $ARGUMENTS to French');
+    await ev("document.querySelector('#k-prompt').value=''; document.querySelector('#modal [data-x=back]').click()"); await until("document.querySelector('#modal [data-x=close]')"); await ev("document.querySelector('#modal [data-x=close]').click()");
+
+    // Typing on and pressing Enter before the list has caught up is not a pick from the old list
+    await type('@rose'); await until("document.querySelector('#slash-menu [data-mval=\"rose.png\"]')");
+    await ev("const i=document.querySelector('#input'); i.setRangeText(' please fix', i.value.length, i.value.length, 'end'); i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))");
+    await sleep(300); assert.doesNotMatch(await box(), /rose\.png/);
     assert.deepEqual(errors, []);
   } finally { try { await cdp?.send('Browser.close'); } catch { /* closing */ } cdp?.close(); browser.kill(); await sleep(400); }
 });

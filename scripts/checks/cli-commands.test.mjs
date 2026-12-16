@@ -259,7 +259,7 @@ test('/perm parsing and Alt+P 7-preset cycle', () => {
   assert.equal(parsePerm(''), null);
   // Confirm cli.js Alt+P keypress handler cycles PERM_CYCLE (all 7 presets, including auto & dontask).
   const cliSrc = fs.readFileSync(path.join(ROOT, 'cli.js'), 'utf8');
-  assert.match(cliSrc, /const PERMS = PERM_CYCLE;/);
+  assert.match(cliSrc, /const PERMS = PERM_CYCLE\.filter\(permAllowed\);/);
   assert.match(cliSrc, /key\?\.meta && key\?\.name === 'p'/);
 });
 
@@ -926,8 +926,15 @@ async function runIdeStreamJsonTest() {
     assert.ok(keptId && keptId !== initEvent.session_id, started.assistant);
     assert.equal(sessionFile(keptId).messages.length, before.messages.length); assert.ok(before.messages.length > 4);
     // Verify /new persisted the cleared history to disk so reloading doesn't resurrect old messages.
+    // Its file checkpoints went with it: the new chat can't undo them, the old one still can.
+    assert.match((await runNoModel('/rewind')).assistant, /No file changes to undo/);
+    assert.ok(fs.existsSync(path.join(data, 'checkpoints', keptId)), 'the old chat keeps its checkpoints');
     const savedAfterNew = JSON.parse(fs.readFileSync(path.join(data, 'sessions', `${initEvent.session_id}.json`), 'utf8'));
     assert.equal(savedAfterNew.messages.length, 0, '/new in IDE mode clears saved session history on disk');
+
+    // Words that only look like commands go to the AI: a tone tag, a file at the top of the project.
+    await runWithModel('/s great job');
+    await runWithModel('/README.md has a broken link');
 
     // Verify ALL 48 'i' commands from public/commands.js were tested!
     const allIde = commandsFor('ide').map((x) => x.c);
@@ -940,6 +947,26 @@ async function runIdeStreamJsonTest() {
     await new Promise((r) => { child.on('exit', r); setTimeout(r, 8000); });
   }
 }
+
+test('--restricted: no command lifts it, and a folder opened with /folder is not trusted by itself', { timeout: 90000 }, async () => {
+  const ollama = await startStandInOllama();
+  const base = path.join(tmp, 'restricted'); const data = path.join(base, 'data'); const ws = path.join(base, 'ws'); const other = path.join(base, 'other');
+  for (const d of [data, ws, other]) fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ ollamaUrl: ollama.url, lastModel: { provider: 'ollama', name: 'fake:1b' }, projectsSeeded: true, localEngineScan: false, githubUseCli: false }));
+  const chat = (flags, lines) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [path.join(ROOT, 'cli.js'), 'chat', '-C', ws, '--model', 'ollama:fake:1b', '--no-save', ...flags], { cwd: ROOT, env: isolatedEnv(base, data), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    closers.push(() => child.kill());
+    let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
+    const t = setTimeout(() => child.kill(), 40000);
+    child.on('exit', () => { clearTimeout(t); resolve(stripAnsi(out)); });
+    child.stdin.end(`${[...lines, '/exit'].join('\n')}\n`);
+  });
+  const shut = await chat(['--restricted'], ['/perm turbo', '/perm workspace', '/perm ask', '/bg do something', `/folder "${other}"`]);
+  assert.match(shut, /--restricted only allows ask, reads and sandbox, not turbo/); assert.match(shut, /not workspace/); assert.match(shut, /Perm -> ask/);
+  assert.match(shut, /\/bg is off with --restricted/); assert.match(shut, /This folder is not trusted, so it is read-only/);
+  const open = await chat([], ['/perm turbo', `/folder "${other}"`]);
+  assert.match(open, /Perm -> turbo/); assert.match(open, /This folder is not trusted yet/);
+});
 
 async function runIdePermAndVaultTest() {
   const ollama = await startStandInOllama();

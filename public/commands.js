@@ -143,7 +143,7 @@ export const namesOf = (x) => [x.c, ...(x.also || [])];
 // The command a name belongs to ("/slides" → /ppt), or null.
 export function findCommand(name, list = COMMANDS) {
   const n = String(name || '').toLowerCase();
-  return list.find((x) => namesOf(x).includes(n)) || null;
+  return list.find((x) => namesOf(x).some((y) => y.toLowerCase() === n)) || null; // (an MCP prompt or plugin command can have capitals)
 }
 // A list of commands as [{ id, title, items }], in the order of COMMAND_GROUPS; groups nobody knows come last.
 export function groupCommands(list, titles = COMMAND_GROUPS) {
@@ -154,6 +154,9 @@ export function groupCommands(list, titles = COMMAND_GROUPS) {
 
 // ------------------------------------------------------------------ finding one
 const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+// Languages written without spaces: a word of one or two characters can stand anywhere in a description (图片, 画像).
+const HAN = /\p{Script=Han}/u;
+const NO_SPACES = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 // Commands that match what was typed after the "/", best first: the name itself, names that start with it, other names,
 // names that contain it, then every word in the description (in the reader's language: tr) or the search words.
 export function searchCommands(list, query, { tr = (s) => s, used = {} } = {}) {
@@ -166,11 +169,11 @@ export function searchCommands(list, query, { tr = (s) => s, used = {} } = {}) {
     if (names.includes(q)) return 1;
     if (names[0].startsWith(q)) return 2;
     if (names.some((n) => n.startsWith(q))) return 3;
-    if (q.length < 2) return -1;
+    if (q.length < 2 && !HAN.test(q)) return -1;
     if (names.some((n) => n.includes(q))) return 4;
     const text = ` ${fold(`${tr(x.d || '')} ${x.d || ''} ${x.find || ''}`)} `;
     if (words.every((w) => text.includes(` ${w}`))) return 5;
-    return q.length >= 3 && words.every((w) => text.includes(w)) ? 6 : -1;
+    return (q.length >= 3 || NO_SPACES.test(q)) && words.every((w) => text.includes(w)) ? 6 : -1;
   };
   return list.map((x, i) => ({ x, i, r: rank(x) })).filter((o) => o.r >= 0)
     .sort((a, b) => a.r - b.r || (used[b.x.c] || 0) - (used[a.x.c] || 0) || a.i - b.i).map((o) => o.x);
@@ -195,9 +198,12 @@ export function didYouMean(name, list = COMMANDS, opts = {}) {
   const near = list.map((x, i) => ({ x, i, d: Math.min(...namesOf(x).map((y) => distance(n, fold(y).slice(1)))) })).filter((o) => o.d <= most).sort((a, b) => a.d - b.d || a.i - b.i).map((o) => o.x);
   return [...new Set([...near, ...searchCommands(list, n, opts)])].slice(0, 3);
 }
-// The command at the start of a message, or null when it doesn't start with one: "/etc/hosts", "/ hello" and a date
-// like "/2026" are words, not commands. { name, rest }
+// The command at the start of a message, or null when it doesn't start with one: "/etc/hosts", "/README.md", "/ hello"
+// and a date like "/2026" are words, not commands. { name, rest }
 export function commandOf(text) {
-  const m = /^(\/[a-zA-Z][\w:.-]*)(?:\s+([\s\S]*))?$/.exec(String(text || '').trim());
+  const m = /^(\/[a-zA-Z][\w:-]*)(?:\s+([\s\S]*))?$/.exec(String(text || '').trim());
   return m ? { name: m[1], rest: (m[2] || '').trim() } : null;
 }
+// Internet tone tags ("/s", "/srs", "/gen"; public/app.js TONE_TAGS says what each means): words, not commands.
+const TONE = new Set('s sarc j hj srs nsrs lh gen g genq pos neg neu nm nbh nay ay rh rt t ij p r c l ly li m hyp ex f th cb q ot lu nf nbr npa pa pc nc ref'.split(' '));
+export const isToneTag = (name) => TONE.has(String(name || '').replace(/^\//, '').toLowerCase());

@@ -6,7 +6,7 @@ import { openLocalEnginesModal, openProviderSignInModal, openPricesModal, openPr
 import { CHECK_TOOL, checkMessages, judgeCheck } from '/providercheck.js';
 import { openStorageModal, openWebhooksModal, openTrustModal } from '/settingsmore.js';
 import { parseShellEscape, shellContextNote } from '/shellescape.js';
-import { COMMAND_GROUPS, commandsFor, findCommand, groupCommands, searchCommands, didYouMean, commandOf } from '/commands.js';
+import { COMMAND_GROUPS, commandsFor, findCommand, groupCommands, searchCommands, didYouMean, commandOf, isToneTag } from '/commands.js';
 import { mentionAt, mentionKind, mentionText, putMention, matching, chatText } from '/mentions.js';
 import { buildHandoffDraft } from '/handoff.js';
 import { extensionsTabHtml, mountExtensionsTab } from '/custmore.js';
@@ -9166,19 +9166,22 @@ async function send(opts = {}) {
   const viaMcp = (viaMod || viaExt) ? null : await mcpPromptText(s, text);
   if (viaMcp === '') return;
   if (viaMcp) { memText = rawInput.replace(/^\/\S*\s*/, ''); text = viaMcp; }
-  const skill = viaMcp ? null : findSkill(text);
+  // What a mod, an extension or an MCP server answered is a message for the AI, also when it starts with "/": only you
+  // can run a command (an MCP prompt that says "/perm turbo" changes nothing).
+  const expanded = !!(viaMod || viaExt || viaMcp);
+  const skill = expanded ? null : findSkill(text);
   if (skill) {
     const extra = text.slice(skill.name.length + 1).trim();
     // $ARGUMENTS in a command is what follows the command.
     text = /\$ARGUMENTS\b/.test(skill.prompt) ? skill.prompt.replace(/\$ARGUMENTS\b/g, () => extra) : extra ? `${skill.prompt}\n\n${extra}` : skill.prompt;
     memText = extra;
-  } else if (text.startsWith('/')) {
+  } else if (!expanded && text.startsWith('/')) {
     if (/^\/(?:new|clear)\s*$/i.test(text)) input.value = ''; // (the chat you leave does not keep "/new" as its draft)
     const slashRes = await runSlash(text);
     if (slashRes === true) {
       input.value = ''; autosize(); hideSlash(); keepDraft();
       // A command that took no files leaves them in the box. A mode or a model is only a switch: they go with what you write next.
-      if (boxAtts.length && state.current?.id === s.id && !/^\/(?:plan|agent|chat|goal|boost|mode|think|effort|fast|ratio|models?|perm|style|skills|offline|help)\b/i.test(text)) toast(T('{0} doesn’t use attached files, so they are still in the message box.', text.split(/\s/)[0]));
+      if (boxAtts.length && state.current?.id === s.id && !/^\/(?:plan|agent|chat|goal|boost|mode|think|effort|fast|ratio|models?|perm|style|skills|offline|help|edit)\b/i.test(text)) toast(T('{0} doesn’t use attached files, so they are still in the message box.', text.split(/\s/)[0]));
       return;
     }
     if (typeof slashRes === 'string' && slashRes) { text = slashRes; memText = rawInput.replace(/^\/\S*\s*/, ''); }
@@ -9249,6 +9252,9 @@ function sendQueued(s, text) { if (state.current?.id === s.id && String(text || 
 // Retry), the chat switches to that model first, so the new answer and the ones after it come from it.
 function retryAnswer(s, model = null) {
   if (!s || isRunning(s.id)) return;
+  // A message you were changing is let go of (your parked draft comes back): else the next thing you send would
+  // replace it, and everything after it.
+  if (state.current === s && state.editing) { state.editing = null; restoreDraft(s); updateComposer(); }
   if (model) { s.model = { provider: model.provider, name: model.name }; noteModelUsed(model); touch(s, false, true); renderModelButton(); }
   const lastUser = s.messages.map((x) => x.role).lastIndexOf('user');
   // The answer being replaced may have changed files: they can go back first, so the new one starts clean.
@@ -9640,7 +9646,7 @@ async function runSlash(text) {
     case '/export': {
       if (!s.messages.length) { toast('Nothing to export yet.'); return true; }
       const words = String(arg || '').toLowerCase().split(/\s+/);
-      const format = words.includes('html') || typed === '/export-html' ? 'html' : words.some((w) => w === 'md' || w === 'markdown') ? 'md' : 'json';
+      const format = words.includes('html') || typed.toLowerCase() === '/export-html' ? 'html' : words.some((w) => w === 'md' || w === 'markdown') ? 'md' : 'json';
       await exportSessions([s.id], false, { format, sanitize: words.includes('redact') });
       return true;
     }
@@ -9724,12 +9730,16 @@ function commandHint(text) {
 // Not for tone tags at the start (/s, /j), a path (/etc/hosts) or the name of one of your guides, which the AI knows.
 function looksUnknown(text) {
   const cmd = commandOf(text);
-  if (!cmd || cmd.name.startsWith('/mcp__') || findToneTags(String(text).trim())[0]?.start === 0) return false;
+  if (!cmd || cmd.name.startsWith('/mcp__') || isToneTag(cmd.name)) return false;
   return !findCommand(cmd.name, allCommands()) && !(state.customizations?.skills || []).some((k) => `/${k.name}`.toLowerCase() === cmd.name.toLowerCase());
 }
 async function unknownCommand(s, text) {
   const cmd = commandOf(text);
-  if (!extByWs.get(wsKey(s.workspace))) { await loadExtensions(s.workspace || ''); if (!looksUnknown(text)) return false; } // an extension's command, not read yet
+  if (!extByWs.get(wsKey(s.workspace))) { // an extension's command, not read yet
+    await loadExtensions(s.workspace || '');
+    if (state.current !== s || $('#input').value !== text) return true; // you went on meanwhile: nothing of this is sent
+    if (!looksUnknown(text)) return false;
+  }
   const elsewhere = findCommand(cmd.name); // in the list, but not for the app
   const near = elsewhere ? [] : didYouMean(cmd.name, allCommands(), { tr: T });
   mentionSeq++; menuOpen = null;
@@ -9749,7 +9759,12 @@ function mcpPromptList(ws) {
   const k = wsKey(ws); const have = mcpPromptCache.get(k);
   if (!have || Date.now() - have.at > 30000) {
     mcpPromptCache.set(k, { at: Date.now(), list: have?.list || [] });
-    api(`/api/mcp/prompts?workspace=${encodeURIComponent(ws || '')}`).then((r) => { mcpPromptCache.set(k, { at: Date.now(), list: r.prompts || [] }); if (/^\/\S*$/.test($('#input').value)) showSlash(); }).catch(() => {});
+    api(`/api/mcp/prompts?workspace=${encodeURIComponent(ws || '')}`).then((r) => {
+      const list = r.prompts || []; const news = JSON.stringify(list) !== JSON.stringify(have?.list || []);
+      mcpPromptCache.set(k, { at: Date.now(), list });
+      // The open list is drawn again only for new prompts (your place in it stays), and never over the "did you mean" note.
+      if (news && /^\/\S*$/.test($('#input').value) && !$('#slash-menu:not(.hidden) [data-anyway]')) showSlash();
+    }).catch(() => {});
   }
   return have?.list || [];
 }
@@ -9822,7 +9837,8 @@ function showSlash() {
   const menu = $('#slash-menu');
   // (a name with spaces: the words after "@" count as long as the menu still found something for them, and after "@chat:")
   const at = state.current ? mentionAt(v, input.selectionStart) : null;
-  if (at && (!at.spaced || menuOpen?.start === at.start || mentionKind(at.q).kind)) { showMentions(at); return; }
+  const picked = at && pickedAt?.start === at.start && v.startsWith(pickedAt.text, at.start) && input.selectionStart >= at.start + pickedAt.text.length; // what follows a picked name is your sentence
+  if (at && !picked && (!at.spaced || menuOpen?.start === at.start || mentionKind(at.q).kind)) { showMentions(at); return; }
   if (!/^\/\S*$/.test(v)) { hideSlash(); return; }
   mentionSeq++; menuOpen = null;
   const all = allCommands();
@@ -9843,6 +9859,7 @@ function showSlash() {
 }
 // The "@" menu that is open: where its "@" is, what was typed, and how many of each group are shown (Show more).
 let menuOpen = null;
+let pickedAt = null; // the mention picked last: { start, text }
 // How many of each group the "@" menu shows at first, and how many more each press of Show more brings.
 const MENTION_STEP = { file: [10, 20], folder: [5, 10], image: [5, 10], artifact: [5, 10], note: [5, 10], skill: [5, 10], rule: [5, 10], terminal: [5, 10], chat: [5, 5] };
 async function showMentions(at, grown = '') {
@@ -9877,12 +9894,12 @@ async function showMentions(at, grown = '') {
     { k: 'chat', title: T('Past Chats (@chat:)'), ...listed('chat', (state.sessions || []).filter((x) => x.id !== s.id), (c) => shownTitle(c.title) || T('Untitled')), row: (c) => ({ val: c.id, label: shownTitle(c.title) || T('Untitled'), icon: 'layers', text: `chat:${shownTitle(c.title) || T('Untitled')}`, small: c.updated ? agoText(c.updated) : '' }) },
   ].filter((g) => g.rows.length);
   // "@app.js " typed to the end: that is the name, and the sentence goes on.
-  const whole = /\s$/.test(at.q) && groups.some((g) => g.rows.some((x) => { const r = g.row(x); return [r.val, r.label, baseName(r.val)].some((v) => String(v || '').toLowerCase() === needle); }));
+  const whole = !at.quoted && needle && /\s$/.test(at.q) && groups.some((g) => g.rows.some((x) => { const r = g.row(x); return [r.val, r.label, baseName(r.val)].some((v) => v && String(v).toLowerCase() === needle); }));
   if (!groups.length || whole) { menu.classList.add('hidden'); menuOpen = null; return; }
   const wasAt = grown ? menu.scrollTop : 0;
   const before = grown ? $$(`.m-item[data-mtype="${grown}"]`, menu).length : 0;
   menu.innerHTML = groups.map((g) => `<div class="m-group"><span class="notranslate">${esc(g.title)}</span><small class="notranslate">${esc(g.rows.length < g.total ? T('{0} of {1}', g.rows.length, g.total) : String(g.total))}</small></div>`
-    + g.rows.map((x) => { const r = g.row(x); return `<div class="m-item" data-mtype="${g.k}" data-mval="${esc(r.val)}"${r.label ? ` data-mlabel="${esc(r.label)}"` : ''}><span class="notranslate">${r.img ? `<img class="m-pic" src="data:${esc(r.img.mime)};base64,${r.img.data}" alt=""> ` : r.icon ? `${ic(r.icon, 'inl')} ` : ''}${esc(r.text)}</span>${r.small ? `<small class="notranslate"${r.tip ? ` data-tip="${esc(r.small)}"` : ''}>${esc(r.small)}</small>` : ''}</div>`; }).join('')
+    + g.rows.map((x) => { const r = g.row(x); return `<div class="m-item" data-mtype="${g.k}" data-mval="${esc(r.val)}"${r.label ? ` data-mlabel="${esc(r.label)}"` : ''}><span class="notranslate">${r.img ? `<img class="m-pic" src="data:${esc(r.img.mime)};base64,${esc(r.img.data)}" alt=""> ` : r.icon ? `${ic(r.icon, 'inl')} ` : ''}${esc(r.text)}</span>${r.small ? `<small class="notranslate"${r.tip ? ` data-tip="${esc(r.small)}"` : ''}>${esc(r.small)}</small>` : ''}</div>`; }).join('')
     + (g.rows.length < g.total ? `<div class="m-item m-more" data-more="${g.k}"><span>${esc(T('Show {0} more', Math.min(MENTION_STEP[g.k][1], g.total - g.rows.length)))}</span></div>` : '')).join('');
   // After Show more, the first new one is marked and the list stays where it was.
   const sel = grown ? $$(`.m-item[data-mtype="${grown}"]`, menu)[before] : null;
@@ -9892,6 +9909,17 @@ async function showMentions(at, grown = '') {
   sel?.scrollIntoView({ block: 'nearest' });
 }
 function hideSlash() { mentionSeq++; menuOpen = null; $('#slash-menu').classList.add('hidden'); }
+// Whether a row of the "@" menu still fits what is typed now: the list comes a moment after the letters, and a fast
+// "@app.js please fix" + Enter is a message then, not a pick from the list for "@app.js".
+function stillFits(it) {
+  if (!it.dataset.mval) return true;
+  const input = $('#input'); const at = mentionAt(input.value, input.selectionStart);
+  if (!at) return false;
+  const { kind, needle } = mentionKind(at.q);
+  if (kind && kind !== it.dataset.mtype) return false;
+  const name = `${it.dataset.mtype} ${it.dataset.mval} ${it.dataset.mlabel || ''} ${it.textContent}`.toLowerCase();
+  return needle.split(/\s+/).every((w) => name.includes(w));
+}
 // What picking a row of the "/" or "@" menu does. how: 'enter', 'tab' or 'click'.
 function pickMenuItem(it, how) {
   const input = $('#input');
@@ -9929,8 +9957,10 @@ async function pickMention(el) {
   const put = putMention(input.value, pos, at || { start: pos }, mtype === 'image' ? `Image ${mval}` : mentionText(mtype, label));
   input.value = put.text;
   input.selectionStart = input.selectionEnd = put.caret;
+  const start = at ? at.start : pos; pickedAt = { start, text: put.text.slice(start, put.caret) };
   hideSlash(); input.focus(); autosize();
   const addText = (name, text, more = {}) => {
+    if (state.current !== s) return; // you went to another chat before it was read
     state.attachments = state.attachments.filter((a) => a.name !== name); // the newest replaces an older copy
     state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', text: String(text || '').slice(0, MAX_TEXT), ...more });
     renderAttachments();
@@ -10007,7 +10037,8 @@ async function pickMention(el) {
     return;
   }
   try {
-    const { text } = await api('/api/fs/read', { method: 'POST', body: JSON.stringify({ workspace: state.current.workspace, path: mval }) });
+    const { text } = await api('/api/fs/read', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, path: mval }) });
+    if (state.current !== s) return;
     state.attachments.push({ id: uid(), name: mval, mime: 'text/plain', kind: 'text', text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n…[truncated]` : text });
     renderAttachments();
   } catch (e) { toast(`Couldn’t attach ${mval}: ${e.message}`, true); }
@@ -10528,7 +10559,7 @@ const soundInfo = (a) => (a.hearing ? `${a.hearing.duration > 0 ? ` · ${fmtCloc
 // A video's frames, as the AI gets them (the video frames plugin): "62 frames".
 const framesInfo = (a) => (a.kind === 'video' && a.fps && a.frames?.length ? ` · ${T('{0} frames', numberedFrames(a).length)}` : '');
 function attachChipInner(a, no = 0) {
-  const info = a.loading ? (a.progress === 'sound' ? ` (${T('measuring the sound…')})` : a.progress ? ` (${T('reading frames {0} of {1}…', a.progress[0], a.progress[1])})` : ' (reading…)') : a.kind === 'audio' ? soundInfo(a) : a.part ? ` · ${a.part}` : a.kind === 'text' ? ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}${framesInfo(a)}` : '';
+  const info = a.loading ? (a.progress === 'sound' ? ` (${T('measuring the sound…')})` : a.progress ? ` (${T('reading frames {0} of {1}…', a.progress[0], a.progress[1])})` : ' (reading…)') : a.kind === 'audio' ? soundInfo(a) : a.part ? ` · ${esc(a.part)}` : a.kind === 'text' ? ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}${framesInfo(a)}` : '';
   return `
     ${a.kind === 'image' ? `<img src="data:${esc(a.mime)};base64,${a.data}" alt="">` : ic(a.kind === 'folder' ? 'folder' : a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file')}
     ${a.kind === 'image' && no ? `<b class="img-no">${esc(T('Image {0}', no))}</b>` : ''}<span title="${esc(a.path || a.name)}" data-keep="title"><span class="notranslate">${esc(a.name)}</span>${info}</span>
@@ -14242,7 +14273,7 @@ function bindEvents() {
       const q = state.queued?.get(state.current.id);
       if (q?.length) { e.preventDefault(); input.value = q.pop(); if (!q.length) state.queued.delete(state.current.id); updateComposer(); queueChanged(state.current.id); return; }
     }
-    if (open && items.length && e.key === 'Tab') { e.preventDefault(); pickMenuItem(items[i], 'tab'); return; }
+    if (open && items.length && e.key === 'Tab') { e.preventDefault(); if (stillFits(items[i])) pickMenuItem(items[i], 'tab'); return; }
     if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && ghost?.text && !input.value && state.current?.id === ghost.id) {
       e.preventDefault();
       const text = ghost.text; clearGhost();
@@ -14252,7 +14283,8 @@ function bindEvents() {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.isComposing && state.current && isRunning(state.current.id)) { e.preventDefault(); hideSlash(); send({ steer: true }); return; }
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
-      if (open && items.length) { pickMenuItem(items[i], 'enter'); return; }
+      if (open && items.length && stillFits(items[i])) { pickMenuItem(items[i], 'enter'); return; }
+      if (open) hideSlash();
       send({ queue: true });
     }
   };
