@@ -28,5 +28,6 @@ Every page, in reading order:
 | [Environments, Git and GitHub](git.md) | Where a chat works (this PC, a Git worktree, SSH or WSL), and the Git and GitHub tools: branches, pull requests, issues, Actions and PR Watch. |
 | [Permissions and safety](permissions.md) | What the AI may do without asking, the server's hard limits, the Sandbox, your own rules, trusting a project folder, and the desktop app's own safety. |
 | [Terminal CLI and commands](cli.md) | The terminal CLI, every slash command in the app and the terminal chat, and `!command`, tags, branches, handoff and export. |
+| [Slash commands](commands.md) | The complete table of every `/` command, its other names, what can follow it, where it works (app, terminal or IDE), and how saved prompts run. |
 | [Hooks, extensions and storage](extend.md) | Ways to extend Comedy Harness (hooks, extensions, sidecars, webhooks and channels) and how it keeps storage, timing traces and memory tidy. |
 | [What's new and history](changelog.md) | The newest rounds of features, how Comedy Harness was built, and what came over from Local AI Studio. |

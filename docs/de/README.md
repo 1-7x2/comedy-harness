@@ -28,5 +28,6 @@ Alle Seiten, in Lesereihenfolge:
 | [Umgebungen, Git und GitHub](git.md) | Wo ein Chat arbeitet (dieser PC, ein Git-Worktree, SSH oder WSL), und die Git- und GitHub-Werkzeuge: Branches, Pull Requests, Issues, Actions und PR-Beobachtung. |
 | [Berechtigungen und Sicherheit](permissions.md) | Was die KI ohne Nachfrage tun darf, die harten Grenzen des Servers, die Sandbox, deine eigenen Regeln, einem Projektordner vertrauen und die eigene Sicherheit der Desktop-App. |
 | [Terminal-CLI und Befehle](cli.md) | Die Terminal-CLI, jeder Slash-Befehl in der App und im Terminal-Chat sowie `!command`, Tags, Branches, Übergabe und Export. |
+| [Slash-Befehle](commands.md) | Die vollständige Tabelle aller `/`-Befehle mit ihren weiteren Namen, was folgen kann, wo sie funktionieren (App, Terminal oder IDE) und wie gespeicherte Prompts laufen. |
 | [Hooks, Erweiterungen und Speicher](extend.md) | Wege, Comedy Harness zu erweitern (Hooks, Erweiterungen, Sidecars, Webhooks und Kanäle), und wie es Speicher, Timing-Traces und Gedächtnis aufgeräumt hält. |
 | [Neuigkeiten und Geschichte](changelog.md) | Die neuesten Funktionsrunden, wie Comedy Harness gebaut wurde und was aus Local AI Studio übernommen wurde. |

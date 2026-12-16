@@ -41,6 +41,8 @@ La CLI du terminal, toutes les commandes slash de l’application et de la discu
 
 ## Commandes slash
 
+Pour le tableau complet de chaque commande, ses autres noms et où elle fonctionne (application, terminal ou IDE), voir [Commandes slash](commands.md).
+
 `/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, et `!command` (voir [`!command`, étiquettes, branches, passation et export](#command-tags-branches-handoff-and-export))
 
 Aussi dans l’application :

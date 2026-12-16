@@ -28,5 +28,6 @@ Setiap halaman, dalam urutan baca:
 | [Lingkungan, Git, dan GitHub](git.md) | Di mana sebuah obrolan bekerja (PC ini, Git worktree, SSH, atau WSL), dan alat Git dan GitHub: cabang, pull request, isu, Actions, dan PR Watch. |
 | [Izin dan keamanan](permissions.md) | Apa yang boleh dilakukan AI tanpa bertanya, batas keras server, Sandbox, aturanmu sendiri, memercayai folder proyek, dan keamanan aplikasi desktop itu sendiri. |
 | [CLI terminal dan perintah](cli.md) | CLI terminal, setiap perintah slash di aplikasi dan obrolan terminal, serta `!command`, tag, cabang, handoff, dan ekspor. |
+| [Perintah slash](commands.md) | Tabel lengkap setiap perintah `/`, nama lainnya, apa yang bisa mengikutinya, di mana masing-masing berfungsi (aplikasi, terminal, atau IDE), dan cara kerja prompt tersimpan. |
 | [Hook, ekstensi, dan penyimpanan](extend.md) | Cara memperluas Comedy Harness (hook, ekstensi, sidecar, webhook, dan channel) dan cara ia menjaga penyimpanan, jejak waktu, dan memori tetap rapi. |
 | [Yang baru dan riwayat](changelog.md) | Putaran fitur terbaru, bagaimana Comedy Harness dibangun, dan apa yang berasal dari Local AI Studio. |
