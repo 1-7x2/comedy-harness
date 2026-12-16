@@ -7,6 +7,8 @@ import { CHECK_TOOL, checkMessages, judgeCheck } from '/providercheck.js';
 import { openStorageModal, openWebhooksModal, openTrustModal } from '/settingsmore.js';
 import { parseShellEscape, shellContextNote } from '/shellescape.js';
 import { EMOJI } from '/emoji.js';
+import { fileTitle } from '/filename.js';
+import { plainJoke } from '/plugins/jokes.js';
 import { toolListing, listAsked, moreLike } from '/toollist.js';
 import { COMMAND_GROUPS, commandsFor, findCommand, groupCommands, searchCommands, didYouMean, commandOf, isToneTag } from '/commands.js';
 import { mentionAt, mentionKind, mentionText, putMention, matching, chatText } from '/mentions.js';
@@ -28,7 +30,7 @@ import { MEM_CATS, memSimilar, memoryGate, vetMemory, parseMemoryReply, canRepla
 import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioReply, studioToolCard, docLanguage, askedLanguage, langName as docLangName, HARNESS_ACTIONS, HARNESS_RULE_LEAN } from '/studio.js';
 import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/preview.js';
 import { asksAbout, abilityNote } from '/abilities.js';
-import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tr as trUi, ago, shortTime, htmlLang, ensureLang, localize } from '/i18n.js';
+import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tr as trUi, tIn, num, dec, many, spanText, dateLocale, ago, shortTime, htmlLang, ensureLang, localize } from '/i18n.js';
 import { detectLang, isStopword } from '/plugins/lang.js';
 import { openImageViewer, SENT_HINT } from '/annotate.js';
 import { UI_RULE, UI_RULE_LEAN, UI_NOTE, asksForUi, withoutUi } from '/genui.js'; // interactive replies: ```ui blocks
@@ -150,16 +152,6 @@ const TAGLINES = [
 const LOADING = [
   'Warming up the punchline…', 'Asking the rubber duck…', 'Consulting the clown council…', 'Rehearsing in the mirror…',
   'Tuning the laugh track…', 'Juggling tokens…', 'Inflating balloon animals…', 'Honking thoughtfully…',
-];
-const JOKES = [
-  'I tried to write a joke about recursion, but first I had to write a joke about recursion.',
-  'There are 10 kinds of people: those who read binary and those who wonder why this joke has 10 kinds.',
-  'My code never has bugs. It just develops surprise features.',
-  'I asked the AI for a harness. It gave me a seatbelt made of jokes.',
-  'Why did the developer go broke? He used up all his cache.',
-  'A SQL query walks into a bar, sees two tables and asks: “May I join you?”',
-  'I would tell you a UDP joke, but you might not get it.',
-  'Debugging: being the detective in a crime movie where you are also the murderer.',
 ];
 const pick = (arr, seed) => arr[seed === undefined ? Math.floor(Math.random() * arr.length) : Math.abs(hash(seed)) % arr.length];
 function hash(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return h; }
@@ -495,7 +487,7 @@ function openFramesViewer(a) {
     const pic = raw.get(f.data ? f.n : Number(f.same));
     return `<figure class="vf-tile${f.data ? '' : ' same'}"><button type="button" class="vf-pic" data-vf="${f.n}"${shape}><img loading="lazy" alt="" src="${frameUrl(pic)}"></button><figcaption><span class="notranslate">${esc(T('{0} #{1} frame', a.name, f.n))}</span><span class="vf-time">${esc(tileTime(f.t))}</span>${f.data ? '' : `<small>${esc(T('Same as #{0}', f.same))}</small>`}</figcaption></figure>`;
   }).join('');
-  const sub = [T('{0} frames, {1} per second, each with the tag the AI sees under it.',all.length, Number(a.fps) || 5), repeats ? T('{0} looked the same as the frame before, so they are not sent again.', repeats) : ''].filter(Boolean).join(' ');
+  const sub = [many(all.length, '1 frame, with the tag the AI sees under it.', '{0} frames, {1} per second, each with the tag the AI sees under it.', Number(a.fps) || 5), repeats ? T('{0} looked the same as the frame before, so they are not sent again.', repeats) : ''].filter(Boolean).join(' ');
   openModal(`<h2 class="notranslate">${esc(a.name)}</h2><p class="sub">${esc(sub)}</p><div class="vf-grid">${tiles}</div><div class="modal-actions"><button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
     el.classList.add('wide');
     el.querySelector('[data-x=close]').onclick = closeModal;
@@ -1160,11 +1152,11 @@ async function preloadModel() {
     .catch(() => ollamaLoaded.delete(m.name)).finally(() => { if (preloading.get(m.name) === p) preloading.delete(m.name); });
   preloading.set(m.name, p);
 }
-function fmtBytes(n) { if (!n) return ''; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return `${n.toFixed(i > 2 ? 1 : 0)} ${u[i]}`; }
+function fmtBytes(n) { if (!n) return ''; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return `${dec(n, i > 2 ? 1 : 0)} ${u[i]}`; }
 
 function renderStatus() {
   const m = state.models;
-  const parts = [`<span><i class="led ${m.ollamaOk ? 'ok' : 'off'}"></i>Ollama ${m.ollamaOk ? `· ${m.ollama.length} model${m.ollama.length === 1 ? '' : 's'}` : 'offline'}</span>`];
+  const parts = [`<span><i class="led ${m.ollamaOk ? 'ok' : 'off'}"></i>Ollama · ${esc(m.ollamaOk ? many(m.ollama.length, '1 model', '{0} models') : T('offline'))}</span>`];
   const provs = configuredProviders();
   if (provs.length) {
     const bad = provs.filter((p) => m.errors[p.id] && !m.cloud.some((x) => x.provider === p.id));
@@ -1219,7 +1211,7 @@ function renderModelMenu() {
   const cur = modelKey(m);
   const row = (x, recent) => {
     const caps = (x.caps || []).filter((c) => ['vision', 'tools', 'thinking'].includes(c)).map((c) => `<span class="badge ${c}">${c}</span>`).join(' ');
-    const info = x.provider === 'ollama' ? [x.params, fmtBytes(x.size)].filter(Boolean).join(' · ') : [x.ctx ? `${x.ctx >= 1e6 ? `${+(x.ctx / 1e6).toFixed(1)}M` : `${Math.round(x.ctx / 1000)}k`} ctx` : '', x.local && x.loaded === false ? T('not loaded') : ''].filter(Boolean).join(' · ');
+    const info = x.provider === 'ollama' ? [x.params, fmtBytes(x.size)].filter(Boolean).join(' · ') : [x.ctx ? `${x.ctx >= 1e6 ? `${num(+(x.ctx / 1e6).toFixed(1))}M` : `${Math.round(x.ctx / 1000)}k`} ctx` : '', x.local && x.loaded === false ? T('not loaded') : ''].filter(Boolean).join(' · ');
     const find = `${x.label || ''} ${x.name} ${x.provider === 'ollama' ? 'ollama local' : `${providerName(x.provider)}${x.local ? ' local' : ''}`}`.toLowerCase();
     return `<div class="m-item ${modelKey(x) === cur ? 'sel' : ''}" data-key="${esc(modelKey(x))}" data-find="${esc(find)}"${recent ? ' data-recent="1"' : ''} title="${esc(x.name)}" data-keep="title"><span class="notranslate">${esc(x.label || x.name)}</span> ${caps}<small>${esc(recent ? `${x.provider === 'ollama' ? 'Ollama' : providerName(x.provider)}${info ? ` · ${info}` : ''}` : info)}</small></div>`;
   };
@@ -1449,7 +1441,7 @@ function openTree(s) {
   const t = treeOf(s);
   const branches = listBranches(t);
   const rows = branches.map((b) => `<div class="model-row" data-leaf="${esc(b.leafId)}"><div class="grow"><div class="mr-name notranslate" style="white-space:normal">#${b.index} ${esc(b.label)}</div>
-      <div class="mr-info">${esc([T(b.turns === 1 ? '{0} turn' : '{0} turns', b.turns), b.updated ? rel(b.updated) : '', b.active ? T('the one shown') : ''].filter(Boolean).join(' · '))}</div></div>
+      <div class="mr-info">${esc([many(b.turns, '1 turn', '{0} turns'), b.updated ? rel(b.updated) : '', b.active ? T('the one shown') : ''].filter(Boolean).join(' · '))}</div></div>
       ${b.active ? '' : `<button class="btn small" data-k="sum">${esc(T('Summarize into this branch'))}</button><button class="btn small primary" data-k="go">${esc(T('Switch to branch'))}</button>`}</div>`).join('');
   openModal(`<h2>${esc(T('Branches'))}</h2><p class="sub">${esc(T('Edit and retry keep earlier versions as branches.'))}</p>
     ${branches.length > 1 ? rows : `<p class="empty-note">${esc(T('This chat has one branch. Edit a message or retry an answer to start another.'))}</p>`}
@@ -1596,7 +1588,7 @@ function renderEnvChip() {
   more.textContent = extra ? `+${extra}` : '';
   more.hidden = !extra;
   btn.classList.toggle('on', !!env);
-  btn.title = env ? T('Environment: {0}', env.name) + (extra ? ` · ${T('{0} extra folders', extra)}` : '') : T('Environments: folders, worktrees and remote machines');
+  btn.title = env ? T('Environment: {0}', env.name) + (extra ? ` · ${many(extra, '1 extra folder', '{0} extra folders')}` : '') : T('Environments: folders, worktrees and remote machines');
   btn.setAttribute('data-keep', 'title data-tip'); // already in the app's language, and may hold a name
 }
 function openEnvironments(s = state.current) {
@@ -1846,7 +1838,7 @@ async function startSelfUpdate() {
   updateInfo = st;
   if (st.mode === 'release' && st.plan) {
     const a = st.plan.asset || {};
-    const mb = a.size ? (a.size / 1048576).toFixed(1) : '?';
+    const mb = a.size ? dec(a.size / 1048576) : '?';
     if (!await confirmDialog(T('Update to {0}?', st.plan.version || st.plan.tag), `${T('Download {0} ({1} MB) from GitHub Releases and verify its SHA-256 checksum before installing.', a.name || '', mb)}${window.comedyDesktop ? ` ${T('Comedy Harness then closes, installs it and opens again. Your chats stay.')}` : ''}`, T('Download and install'), T('Cancel'))) return;
     toast(T('Downloading {0}…', a.name || ''));
     const r = await api('/api/self-update/confirm', { method: 'POST', body: JSON.stringify({ confirm: true, tag: st.plan.tag }) }).catch((e) => ({ error: e.message }));
@@ -2376,7 +2368,7 @@ function openChatPicker(preselect = []) {
         openChatPicker(list); return;
       }
       if (act === 'delete') {
-        if (!(await confirmDialog(T('Delete {0} chats?', list.length), T('They will be deleted from this computer. Export them first if you want a copy.'), T('Delete')))) { openChatPicker(list); return; }
+        if (!(await confirmDialog(many(list.length, 'Delete 1 chat?', 'Delete {0} chats?'), T('They will be deleted from this computer. Export them first if you want a copy.'), T('Delete')))) { openChatPicker(list); return; }
         for (const id of list) { stopRun(id); const live = state.loaded.get(id); if (live?.messages) await runHooksFor(live, 'SessionEnd', { reason: 'deleted' }); }
         const r = await api('/api/sessions/bulk', { method: 'POST', body: JSON.stringify({ ids: list, action: 'delete' }) }).catch((e) => ({ error: e.message, results: [] }));
         if (r.error) { toast(r.error, true); return; }
@@ -2388,7 +2380,7 @@ function openChatPicker(preselect = []) {
         closeModal();
         if (wasCurrent) { const next = state.sessions[0]; if (next) await openSession(next.id); else newChat(); }
         renderSidebar();
-        toast(T('Deleted {0} chats', gone.size));
+        toast(many(gone.size, 'Deleted 1 chat', 'Deleted {0} chats'));
       }
     });
   });
@@ -2421,6 +2413,15 @@ function rel(ts) {
   const d = Math.floor(m / 1440);
   const [n, unit] = m < 60 ? [m, 'minute'] : m < 1440 ? [Math.floor(m / 60), 'hour'] : d < 7 ? [d, 'day'] : d < 365 ? [Math.floor(d / 7), 'week'] : [Math.floor(d / 365), 'year'];
   return shortTime(n, unit) || `${n}${SHORT_UNIT[unit]}`; // "5m", or the app's language's short form ("5 mnt", "5分")
+}
+// 678, 2.1k, 12k: tokens in short, in the app's language.
+const shortK = (n) => (n >= 9950 ? `${num(Math.round(n / 1000))}k` : n >= 1000 ? `${dec(n / 1000)}k` : num(Math.max(0, Math.round(n))));
+// What a chat used, in the app's language (the terminal has usageLine, public/context.js).
+function usageWords(u) {
+  if (!u?.calls) return T('nothing used yet');
+  const digits = u.cost < 0.01 ? 4 : 2;
+  return [`${T('{0} in', shortK(u.prompt || 0))}${u.cached ? ` (${T('{0} from the cache', shortK(u.cached))})` : ''}`, T('{0} out', shortK(u.completion || 0)), many(u.calls, '1 model call', '{0} model calls'),
+    ...(typeof u.cost === 'number' ? [`$${num(u.cost, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`] : [])].join(' · ');
 }
 // How long ago a reply came, in words, beside Retry ("just now", "5 minutes ago", "yesterday"). Kept current by a
 // timer below (every 30 s, only the visible labels).
@@ -2667,14 +2668,18 @@ function renderTokenMeter() {
   const pct = Math.min(100, (used / limit) * 100);
   $('#token-fill').style.width = `${pct}%`;
   $('#token-fill').style.background = pct > 90 ? 'var(--bad)' : pct > 70 ? 'var(--warn)' : 'var(--ok)';
-  $('#token-label').textContent = used ? `${(used / 1000).toFixed(1)}k` : '0';
+  $('#token-label').textContent = used ? `${dec(used / 1000)}k` : '0';
   // "18.2k until auto-compact": what the next request would cost against where compaction starts (80% of the window),
   // the same sum autoCompact makes, so it reaches 0 right when the next request is compacted.
   const est = compactEstimate(s, m);
   const left = est ? untilCompact(est.need, compactLimit(m)) : null;
-  $('#compact-left').textContent = left === null ? '' : countdownText(left);
-  const why = m?.provider === 'ollama' && m.ctxWhy ? `\nWindow on this PC: ${m.ctxWhy}` : '';
-  $('#token-meter').title = `Context: ${used.toLocaleString()} / ${limit.toLocaleString()} tokens${left === null ? '' : `\nNext request: about ${est.need.toLocaleString()} tokens. ${left ? `${left.toLocaleString()} more` : 'No room left'} before older messages are compacted automatically (${compactLimit(m) < limit ? `at ${API_COMPACT_TOKENS.toLocaleString()} tokens for API models` : `at ${Math.round(COMPACT_AT * 100)}% of the window`}; /compact does it now)`}${why}${s?.usage?.calls ? `\nThis chat: ${usageLine(s.usage)}` : ''}`;
+  $('#compact-left').textContent = left === null ? '' : T('{0} until auto-compact', shortK(left));
+  const why = m?.provider === 'ollama' && m.ctxWhy ? T('Window on this PC: {0}', m.ctxWhy) : '';
+  $('#token-meter').title = [
+    T('Context: {0} / {1} tokens', num(used), num(limit)),
+    left === null ? '' : `${T('Next request: about {0} tokens.', num(est.need))} ${left ? T('{0} more before older messages are compacted automatically', num(left)) : T('No room left before older messages are compacted automatically')} (${compactLimit(m) < limit ? T('at {0} tokens for API models', num(API_COMPACT_TOKENS)) : T('at {0}% of the window', Math.round(COMPACT_AT * 100))}; ${T('/compact does it now')}).`,
+    why, s?.usage?.calls ? `${T('This chat:')} ${usageWords(s.usage)}` : '',
+  ].filter(Boolean).join('\n');
 }
 // What this chat's next request would cost, built the way the agent loop builds it. Memoized on what changes it
 // (messages, summary, model, mode, loaded tools), so typing or redrawing never rebuilds it.
@@ -2905,7 +2910,7 @@ async function renderAuxPaneInner() {
     body.querySelectorAll('[data-art-pdf]').forEach((b) => b.onclick = () => { const a = arts[+b.dataset.artPdf]; const text = String(shownContent(a) || ''); saveAsPdf(a.title, ['html', 'chart', 'table', 'slides'].includes(a.type) ? artViewBody(a) : { kind: 'document', title: a.title, content: md(a.type === 'mermaid' ? `\`\`\`mermaid\n${text}\n\`\`\`` : text) }); });
     body.querySelectorAll('[data-art-comment]').forEach((b) => b.onclick = () => addToBox(`${T('About the artifact “{0}”:', arts[+b.dataset.artComment].title)} `));
     body.querySelectorAll('[data-art-copy]').forEach((b) => b.onclick = () => { navigator.clipboard.writeText(String(shownContent(arts[+b.dataset.artCopy]) || '')); toast('Copied artifact'); });
-    body.querySelectorAll('[data-art-dl]').forEach((b) => b.onclick = () => { const a = arts[+b.dataset.artDl]; const text = String(shownContent(a) || ''); const v = artVer.get(artKey(a)); const old = v && v.i < v.list.length - 1 ? `_v${v.list[v.i].version}` : ''; const ext = { html: 'html', mermaid: 'mmd', chart: 'json', table: /^\s*[[{]/.test(text) ? 'json' : 'csv', slides: 'md' }[a.type] || 'md'; download(new Blob([text], { type: 'text/plain' }), `${a.title.replace(/[^\w.-]+/g, '_')}${old}.${ext}`); });
+    body.querySelectorAll('[data-art-dl]').forEach((b) => b.onclick = () => { const a = arts[+b.dataset.artDl]; const text = String(shownContent(a) || ''); const v = artVer.get(artKey(a)); const old = v && v.i < v.list.length - 1 ? `_v${v.list[v.i].version}` : ''; const ext = { html: 'html', mermaid: 'mmd', chart: 'json', table: /^\s*[[{]/.test(text) ? 'json' : 'csv', slides: 'md' }[a.type] || 'md'; download(new Blob([text], { type: 'text/plain' }), `${fileTitle(a.title, 'artifact')}${old}.${ext}`); });
     return;
   }
 
@@ -2990,7 +2995,7 @@ async function renderAuxPaneInner() {
       try {
         await api('/api/tasks', { method: 'POST', body: JSON.stringify({ action: 'start', command: cmd, workspace: s?.workspace, sessionId: s?.id, confirmed, preset: permOf(s) }) });
       } catch (e) {
-        if (/download/i.test(e.message) && await confirmDialog('Download confirmation', `This command looks like a download:\n${cmd}`, 'Run & Download')) {
+        if (/download/i.test(e.message) && await confirmDialog('Download confirmation', `${T('This command looks like a download:')}\n${cmd}`, 'Run & Download')) {
           await api('/api/tasks', { method: 'POST', body: JSON.stringify({ action: 'start', command: cmd, workspace: s?.workspace, sessionId: s?.id, confirmed: true, preset: permOf(s) }) });
         } else { toast(e.message, true); return; }
       }
@@ -3091,7 +3096,7 @@ async function renderAuxPaneInner() {
       ${st.captchaBlocked ? '<div class="err">Anti-bot / CAPTCHA gate detected. Do not attempt to bypass; ask the user to sign in or pass the check manually.</div>' : ''}
       ${st.title ? `<div class="notranslate" style="font-weight:600;font-size:12.5px">${esc(st.title)}</div>` : ''}
       ${st.screenshot ? `<img class="browser-shot" src="${esc(/^data:/.test(st.screenshot) ? st.screenshot : `data:image/png;base64,${st.screenshot}`)}" alt="Browser preview">` : ''}
-      ${st.extracted ? `<div class="br-extract"><div class="br-ex-head"><b>Main text</b><span>${Number(st.extracted.words).toLocaleString('en-US')} words</span>
+      ${st.extracted ? `<div class="br-extract"><div class="br-ex-head"><b>Main text</b><span>${esc(many(st.extracted.words, '1 word', '{0} words'))}</span>
           <button class="aux-mini" id="br-ex-copy">Copy</button><button class="aux-mini" id="br-ex-add" title="Attach it to your message, so you can ask about it">Add to chat</button><button class="aux-mini" id="br-ex-close" title="Back to the page view">Close</button></div>
           <div class="browser-frame br-ex-text">${esc(st.extracted.text)}</div></div>`
         : st.text ? `<div class="browser-frame">${esc(st.text.slice(0, 3500))}</div>` : `<div class="aux-empty">${ic('globe', 'big')}<b>No page open</b><span>Enter a URL above, or let the agent browse with <code>web_interact</code> or <code>web_fetch</code>.</span></div>`}
@@ -3110,7 +3115,7 @@ async function renderAuxPaneInner() {
     $('#br-shot', body).onclick = () => runBrowser({ action: 'screenshot' });
     const ex = st.extracted;
     if (ex) {
-      $('#br-ex-copy', body).onclick = async () => { try { await navigator.clipboard.writeText(ex.text); toast(`Copied ${Number(ex.words).toLocaleString('en-US')} words`); } catch { toast('Couldn’t copy here', true); } };
+      $('#br-ex-copy', body).onclick = async () => { try { await navigator.clipboard.writeText(ex.text); toast(many(ex.words, 'Copied 1 word', 'Copied {0} words')); } catch { toast('Couldn’t copy here', true); } };
       $('#br-ex-add', body).onclick = () => {
         const name = `${String(ex.title || 'page').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'page'}.txt`;
         state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', text: `${ex.url}\n\n${ex.text.length > MAX_TEXT ? `${ex.text.slice(0, MAX_TEXT)}\n…[truncated]` : ex.text}` });
@@ -3291,7 +3296,7 @@ function emptyState() {
         ${state.settings.jokes ? ` · ${esc(pick(TAGLINES, `${seed}t`))}` : ''}
       </div>
     </div>
-    ${noModels ? `<p class="err">No models available yet. ${state.models.ollamaOk ? 'Ollama is running but has no models. Open <b>Local models</b> to get one,' : 'Start Ollama,'} or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and ${CLOUD_COUNT - 5} more) in <b>Settings → Models &amp; keys</b>.</p>` : ''}
+    ${noModels ? `<p class="err">${esc(T('No models available yet.'))} ${esc(T(state.models.ollamaOk ? 'Ollama is running but has no models. Open **Local models** to get one, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & keys**.' : 'Start Ollama, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & keys**.', CLOUD_COUNT - 5)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>` : ''}
   </div>`;
 }
 function startersHtml() {
@@ -3453,7 +3458,7 @@ function messageInner(s, m) {
     // hidden picture numbers plugin, public/plugins/imagetags.js); a video read frame by frame opens its frames.
     const nums = (m.attachments || []).some((a) => a.kind === 'image') ? numberImages(s.messages) : null;
     const imgs = (m.attachments || []).filter((a) => a.kind === 'image').map((a) => `<figure class="att-fig"><img src="data:${esc(a.mime)};base64,${a.data}" alt="${esc(a.name)}" title="${esc(a.name)}">${nums?.get(a) ? `<figcaption>${esc(T('Image {0}', nums.get(a)))}</figcaption>` : ''}</figure>`).join('');
-    const files = (m.attachments || []).filter((a) => a.kind !== 'image').map((a) => `<span class="file-pill">${ic(a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file', 'inl')} <span class="notranslate">${esc(a.name)}</span>${a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : ''}${a.kind === 'audio' ? soundInfo(a) : ''}${a.kind === 'video' && a.fps && a.frames?.length ? ` · <button type="button" class="pill-link" data-frames="${esc(m.id)}|${esc(a.id || '')}">${esc(T('{0} frames', numberedFrames(a).length))}</button>` : ''}${a.soundPic ? ` · <button type="button" class="pill-link" data-soundpic="${esc(m.id)}|${esc(a.id || '')}">${esc(T('Sound picture'))}</button>` : ''}</span>`).join('');
+    const files = (m.attachments || []).filter((a) => a.kind !== 'image').map((a) => `<span class="file-pill">${ic(a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file', 'inl')} <span class="notranslate">${esc(a.name)}</span>${a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : ''}${a.kind === 'audio' ? soundInfo(a) : ''}${a.kind === 'video' && a.fps && a.frames?.length ? ` · <button type="button" class="pill-link" data-frames="${esc(m.id)}|${esc(a.id || '')}">${esc(many(numberedFrames(a).length, '1 frame', '{0} frames'))}</button>` : ''}${a.soundPic ? ` · <button type="button" class="pill-link" data-soundpic="${esc(m.id)}|${esc(a.id || '')}">${esc(T('Sound picture'))}</button>` : ''}</span>`).join('');
     // What it quoted (Ask about this / Quote): a line above it, like a reply; a click goes back to where it came from.
     const quotes = (m.quotes || []).map((q, i) => `<button type="button" class="msg-quote" data-quote-go="${esc(m.id)}|${i}" title="${esc(T('Show where this is from'))}">${ic('reply')}<span class="notranslate">${esc(quoteLabel(q, 90))}</span></button>`).join('');
     return `${quotes}${imgs || files ? `<div class="attach-thumbs">${imgs}${files}</div>` : ''}
@@ -3486,7 +3491,7 @@ function messageInner(s, m) {
   if (!m.streaming && !typingNow && traceOpen.has(m.id)) h += turnTrace(s, m).html;
   if (!m.streaming && !typingNow) {
     const isLast = s.messages.filter((x) => x.role === 'assistant').at(-1)?.id === m.id;
-    const tokens = m.usage ? ` · ${((m.usage.prompt || 0) + (m.usage.completion || 0)).toLocaleString()} tokens${m.usage.tps ? ` · ${m.usage.tps} tok/s` : ''}` : '';
+    const tokens = m.usage ? ` · ${num((m.usage.prompt || 0) + (m.usage.completion || 0))} tokens${m.usage.tps ? ` · ${num(m.usage.tps)} tok/s` : ''}` : '';
     const at = m.ts;
     const age = at ? `<span class="msg-age" data-ts="${at}" title="${esc(new Date(at).toLocaleString(timeLocale()))}">${agoText(at)}</span>` : '';
     h += `<div class="meta"><span><span class="notranslate">${esc(!m.model?.provider || m.model.provider === 'studio' ? T(m.model?.name || '') : m.model?.name || '')}</span>${tokens}</span>${confBadge(m)}<button data-act="copy">Copy</button>${m.content ? '<button data-act="quote" title="Ask about this message in your next one">Quote</button>' : ''}${m.content && !state.running.has(s.id) ? '<button data-act="saveas">Save as…</button>' : ''}${hasTrace(s, m) ? `<button data-act="trace" aria-expanded="${traceOpen.has(m.id)}" title="${esc(T('What the AI thought, did and saw, step by step'))}">${esc(T('Trace'))}</button>` : ''}${isLast && !state.running.has(s.id) ? `<button data-act="regen">Retry</button><button class="meta-chev" data-act="regen-with" data-pop title="Retry with another model" aria-label="Retry with another model">${ic('chev')}</button>` : ''}${state.running.has(s.id) ? '' : '<button data-act="fork" title="New chat with the conversation up to here">Fork</button>'}${branchNav(s, m)}${age}</div>`;
@@ -3531,7 +3536,7 @@ function argPreview(tc) {
 }
 
 // The tool calls a run_code script made (server.js run_code, meta.nestedCalls): one line each, under its card.
-const fmtMs = (ms) => (ms < 1000 ? `${Math.max(0, Math.round(ms || 0))} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`);
+const fmtMs = (ms) => spanText(Math.max(0, Math.round(ms || 0))) || spanText(0);
 function nestedCallsHtml(list, running) {
   const rows = list.map((c) => {
     const st = c.state !== 'done' ? `<span class="t-status wait">${esc(T(running ? 'running…' : 'stopped'))}</span>`
@@ -3970,7 +3975,7 @@ function toolCard(s, tc) {
     const siteName = site && site !== '?' ? site : 'this site';
     const wants = site ? (grant.startsWith('web_interact:js@') ? `run its own JavaScript on ${siteName}` : `click and type on ${siteName}`)
       : grant === 'rea:external' ? `look outside the working folder with REA's ${tc.name.slice(4)}` : outside ? `${what} outside the working folder` : what;
-    const always = site ? `Allow on ${siteName} in this chat` : grant === 'rea:external' ? 'Always allow REA outside the folder in this chat' : `Always allow ${tc.name}${outside ? ' outside the folder' : ''} in this chat`;
+    const always = site ? T('Allow on {0} in this chat', siteName) : grant === 'rea:external' ? T('Always allow REA outside the folder in this chat') : T(outside ? 'Always allow {0} outside the folder in this chat' : 'Always allow {0} in this chat', tc.name);
     return `<div class="approval" data-tc="${esc(tc.id)}"><div class="a-title">${dlWarn ? `${ic('alert', 'inl')} Download / Install Confirmation Required` : `${iconHtml} The agent wants to ${wants}`}</div>
       ${dlWarn ? '<div class="muted" style="font-size:12px;margin-bottom:6px">Download Guard is enabled: external downloads or package installs always require your explicit OK.</div>' : ''}
       ${dlWarn && isFileFetch(a.command) ? `<div class="a-why">${ic('folder', 'inl')}<span>${esc(T('What it downloads goes into a new folder of its own in this chat’s scratchpad, not into your project.'))}</span></div>` : ''}
@@ -6454,7 +6459,7 @@ async function spendCapHit(s, model) {
   }
   const status = spendStatus({ chatSpent: await chatSpendUsd(s), dailySpent: spendDay.total + await chatSpendUsd(s, midnight.getTime()), settings: st });
   if (status.state === 'stop') {
-    s.messages.push({ id: uid(), role: 'event', kind: 'spendcap', content: 'Spend cap reached — this chat is paused. Raise the cap in Settings or switch to a local model.', detail: spendLine(status), ts: Date.now() });
+    s.messages.push({ id: uid(), role: 'event', kind: 'spendcap', content: 'Spend cap reached — this chat is paused. Raise the cap in Settings or switch to a local model.', detail: spendLine(status, T), ts: Date.now() });
     touch(s); if (state.current?.id === s.id) renderMessages();
     return true;
   }
@@ -6471,7 +6476,7 @@ async function runTurn(s, opts = {}) {
   if (s.mode && !MODES[s.mode]) await loadCustomModes(s.noFolder ? '' : s.workspace); // a custom mode: its tools and instructions
   const resume = opts.resume || null;
   let model = (resume?.message?.model && modelInfo(resume.message.model)) || modelInfo(s.model) || activeModel(); // (resumed: the model that wrote the reply; a fallback model can take over below)
-  if (!model) { toast('No model available. Add an API key in Settings or start Ollama.', true); return; }
+  if (!model) { toast('No model available yet. Add an API key in Settings → Models & keys, or start Ollama.', true); return; }
   const selectedRef = { provider: model.provider, name: model.name };
   if (!resume) s.model = selectedRef;
   const run = { ac: new AbortController(), pending: new Map(), overflowRetries: 0, telStart: Date.now(), telTurn: s.subagent ? '' : turnFor(s).id || '' };
@@ -6488,7 +6493,7 @@ async function runTurn(s, opts = {}) {
       online: navigator.onLine !== false,
       settings: state.settings,
     });
-    if (!routed) { toast('No model available. Add an API key in Settings or start Ollama.', true); return; }
+    if (!routed) { toast('No model available yet. Add an API key in Settings → Models & keys, or start Ollama.', true); return; }
     model = routed.model;
     run.routed = routed;
     s.lastRouted = { provider: routed.provider, name: routed.name, effort: routed.effort, reason: routed.reason, virtual: routed.virtual, offlineFallback: !!routed.offlineFallback };
@@ -8146,7 +8151,7 @@ async function autoNotes(s, model, run) {
     if (choice) {
       const heading = choice === 'append' && pend.topic && !/^\s*#{2,6}\s/.test(String(pend.args.content || '')) ? pend.topic : undefined;
       const ev = await studioStep(s, run, 'note', '', async () => { const r = await noteTool('note_create', { ...pend.args, if_exists: choice, heading }, s, run); if (!r.ok) throw new Error(String(r.output).replace(/^Error: /, '')); return { studio: r.meta?.studio, note: r.output }; });
-      return say(ev.ok ? noteReply(ev.studio) : `${ev.studio.title}: ${ev.studio.message}`);
+      return say(ev.ok ? noteReply(ev.studio, tIn(sayLangs.get(s.id))) : `${ev.studio.title}: ${ev.studio.message}`);
     }
   }
   // With no vault connected, a plain "create a note about…" counts too: then the vaults on this PC are looked for.
@@ -8174,7 +8179,7 @@ async function autoNotes(s, model, run) {
       if (!r.ok) { fail = r.output; throw new Error(String(r.output).replace(/^Error: /, '')); }
       return { studio: r.meta?.studio, note: r.output };
     });
-    if (ev.ok) return say(noteReply(ev.studio));
+    if (ev.ok) return say(noteReply(ev.studio, tIn(sayLangs.get(s.id))));
     if (intent.soft && /No note called/.test(fail || '')) { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); return; }
     const which = String(fail || '').match(/by "([^"]+)": (.+?)\. Ask/); // more than one note could be meant
     if (which) { const slot = pair.findIndex((x) => x.toLowerCase() === which[1].toLowerCase()); return ask(`Which **${which[1]}** do you mean?`, { kind: 'note-which', intent: { kind: 'link', pair }, slot: Math.max(0, slot), request: text }, { quick: which[2].split(', ').map((x) => x.replace(/\.md$/i, '')).slice(0, 6) }); }
@@ -8184,7 +8189,7 @@ async function autoNotes(s, model, run) {
     const what = intent.kind === 'search' ? 'note-search' : 'note-folders';
     if (intent.kind === 'search' && !intent.query) return ask(`What should I look for in **${vaultName}**? A word, a phrase, or a tag like \`#garden\`.`, { kind: 'note-topic', intent: { kind: 'search' }, request: 'Search my notes for' });
     const ev = await studioStep(s, run, what, '', async () => { const r = await noteTool(intent.kind === 'search' ? 'note_search' : 'note_folders', intent.kind === 'search' ? { query: intent.query } : {}, s, run); if (!r.ok) throw new Error(String(r.output).replace(/^Error: /, '')); return { studio: r.meta?.studio, note: r.output }; });
-    return say(ev.ok ? noteReply(ev.studio) : `${ev.studio.title}: ${ev.studio.message}`);
+    return say(ev.ok ? noteReply(ev.studio, tIn(sayLangs.get(s.id))) : `${ev.studio.title}: ${ev.studio.message}`);
   }
   // ---- reading a note: the harness looks it up, the model answers about it
   const findNote = async (name) => {
@@ -8234,7 +8239,7 @@ async function autoNotes(s, model, run) {
       if (!r.ok) throw new Error(String(r.output).replace(/^Error: /, ''));
       return { studio: r.meta?.studio, note: r.output };
     });
-    return say(ev.ok ? noteReply(ev.studio) : `${ev.studio.title}: ${ev.studio.message}.`);
+    return say(ev.ok ? noteReply(ev.studio, tIn(sayLangs.get(s.id))) : `${ev.studio.title}: ${ev.studio.message}.`);
   }
   // ---- a new note
   let index = { folders: [], notes: [] };
@@ -8268,7 +8273,7 @@ async function autoNotes(s, model, run) {
     const topic = noteTopic(request.replace(new RegExp(String(args.title).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), ' '), intent).replace(/^\w/, (c) => c.toUpperCase()).slice(0, 60);
     return ask(NOTE_ASK.exists(ev.studio.title), { kind: 'note-exists', args, topic }, { quick: EXISTS_CHOICES });
   }
-  return say(noteReply(ev.studio));
+  return say(noteReply(ev.studio, tIn(sayLangs.get(s.id))));
 }
 // Clicks on studio cards: open a made file, show it in its folder, copy a value.
 async function studioClick(e) {
@@ -8314,7 +8319,7 @@ async function studioClick(e) {
   const quick = e.target.closest('[data-quick-send]');
   if (quick && state.current && !isRunning(state.current.id)) { $('#input').value = quick.dataset.quickSend; send(); return true; }
   const copy = e.target.closest('.studio [data-copy]');
-  if (copy && !getSelection().toString()) { navigator.clipboard.writeText(copy.dataset.copy); toast(`Copied ${copy.dataset.copy.length > 40 ? 'the text' : copy.dataset.copy}`); return true; }
+  if (copy && !getSelection().toString()) { navigator.clipboard.writeText(copy.dataset.copy); toast(copy.dataset.copy.length > 40 ? T('Copied the text') : T('Copied {0}', copy.dataset.copy)); return true; }
   return false;
 }
 
@@ -8734,7 +8739,7 @@ let mdImgFrame = 0;
 new MutationObserver(() => { if (!mdImgFrame) mdImgFrame = requestAnimationFrame(() => { mdImgFrame = 0; loadMdImages(); }); }).observe(document.body, { childList: true, subtree: true });
 // Save a reply as Word, PDF or Markdown (DocumentFunnel).
 async function saveReplyAs(m, kind) {
-  const title = (String(m.content || '').match(/^#\s+(.+)$/m)?.[1] || state.current?.title || 'Reply').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'Reply';
+  const title = fileTitle((String(m.content || '').match(/^#\s+(.+)$/m)?.[1] || '').replace(/[*_`~]+/g, '') || shownTitle(state.current?.title || ''), T('Reply'));
   const text = plainReply(m);
   if (kind === 'md') { download(new Blob([text], { type: 'text/markdown' }), `${title}.md`); return; }
   if (kind === 'pdf') { await saveAsPdf(title, { kind: 'document', title, content: md(text) }); return; }
@@ -9010,8 +9015,8 @@ async function contextReport(s) {
   const room = replyRoom(model);
   const limit = contextLimit(model);
   const used = sysTok + toolsTok + sum.user + sum.assistant + sum.tool + sum.images + room;
-  const fmt = (n) => Math.round(n).toLocaleString();
-  const pct = (n) => `${Math.round((n / Math.max(1, limit)) * 1000) / 10}%`;
+  const fmt = (n) => num(Math.round(n));
+  const pct = (n) => `${num(Math.round((n / Math.max(1, limit)) * 1000) / 10)}%`;
   const rows = [
     [T('Base instructions'), base], [T('Project rules and instructions'), parts.rules], [T('Your custom instructions'), parts.custom], [T('Memories ({0})', mems.length), parts.memories],
     [T('Summary of compacted messages'), parts.summary], [T('Kept word for word at compaction'), parts.kept], [T('Tools ready ({0})', tools.length), toolsTok], [T('Tools to load when needed ({0})', later.length), parts.catalog],
@@ -9026,7 +9031,7 @@ async function contextReport(s) {
     ...rows.map(([label, n]) => `| ${label} | ${fmt(n)} | ${pct(n)} |`),
     `| **${T('Free')}** | **${fmt(free)}** | **${pct(free)}** |`,
     '',
-    T('{0} until auto-compact. Estimates (about 3 characters per token); the provider counts exactly. Older tool results are shortened to one-line notes, and compaction folds the oldest messages into the summary.', tokensShort(untilCompact(used, compactLimit(model)))),
+    T('{0} until auto-compact. Estimates (about 3 characters per token); the provider counts exactly. Older tool results are shortened to one-line notes, and compaction folds the oldest messages into the summary.', shortK(untilCompact(used, compactLimit(model)))),
   ].join('\n');
 }
 // /btw: a side question about this chat, answered by its model from what was said, in a window. It is not added to
@@ -9487,7 +9492,7 @@ async function runSlash(text) {
       }
       if (sub === 'stop') {
         const n = stopSessionLoop(more[0] || 'all', s.id);
-        toast(n ? T('Stopped {0} loops', n) : T('No loop to stop.'));
+        toast(n ? many(n, 'Stopped 1 loop', 'Stopped {0} loops') : T('No loop to stop.'));
         return true;
       }
       let prompt = more.join(' ').trim();
@@ -9576,13 +9581,15 @@ async function runSlash(text) {
       // A price for the model (Settings' own, or the models.dev catalog's: server.js pricingFor), when the provider gives no cost.
       const price = !local && u?.calls && typeof u.cost !== 'number' && m ? (await api(`/api/models-catalog/price?provider=${encodeURIComponent(m.provider)}&model=${encodeURIComponent(m.name)}`).catch(() => null))?.price : null;
       const est = price ? usageCostUsd(m, u, { [`${m.provider}:${m.name}`]: price }) : 0;
-      const cost = typeof u?.cost === 'number' ? '' : local ? '\n\nA local model: nothing to pay.' : est > 0 ? `\n\n${T('Cost: about ${0}, from the price list (Settings → Models & keys → Prices & spending).', est.toFixed(4))}`
-        : `\n\nCost: ${PROVIDER_MAP[m?.provider]?.name || 'this provider'} does not report it, and there is no price for this model. Add one, or turn on the models.dev catalog in Settings → Models & keys → Prices & spending. The provider’s own dashboard has the real figure.`;
-      const byModelEntries = Object.entries(s.usageByModel || {});
-      const byModelLines = byModelEntries.length > 1 || (byModelEntries.length === 1 && isVirtualModel(s.model))
-        ? ['- By model:', ...byModelEntries.map(([k, v]) => `  - \`${k}\`: ${usageLine(v)}`)]
-        : [];
-      const lines = u?.calls ? [`**This chat:** ${usageLine(u)}`, `- Sent to the model: ${u.prompt.toLocaleString()} tokens${u.cached ? `, of which ${u.cached.toLocaleString()} came from the provider's cache` : ''}`, `- Written by the model: ${u.completion.toLocaleString()} tokens`, ...byModelLines, `- Helpers count toward this chat. Titles and summaries are not counted.`] : ['**This chat:** no model calls yet (or they were made before usage was counted).'];
+      const noPrice = () => `${T('Cost: {0} does not report it, and there is no price for this model.', PROVIDER_MAP[m?.provider]?.name || T('this provider'))} ${T('Add one, or turn on the models.dev catalog in Settings → Models & keys → Prices & spending. The provider’s own dashboard has the real figure.')}`;
+      const cost = typeof u?.cost === 'number' ? '' : `\n\n${local ? T('A model on this PC: nothing to pay.') : est > 0 ? T('Cost: about ${0}, from the price list (Settings → Models & keys → Prices & spending).', num(est, { minimumFractionDigits: 4, maximumFractionDigits: 4 })) : noPrice()}`;
+      const byModel = Object.entries(s.usageByModel || {});
+      const lines = !u?.calls ? [`**${T('This chat:')}** ${T('no model calls yet (or they were made before usage was counted).')}`] : [
+        `**${T('This chat:')}** ${usageWords(u)}`,
+        `- ${T('Sent to the model: {0} tokens', num(u.prompt))}${u.cached ? ` (${T('{0} of them came from the provider’s cache', num(u.cached))})` : ''}`,
+        `- ${T('Written by the model: {0} tokens', num(u.completion))}`,
+        ...(byModel.length > 1 || (byModel.length === 1 && isVirtualModel(s.model)) ? [`- ${T('By model:')}`, ...byModel.map(([k, v]) => `  - \`${k}\`: ${usageWords(v)}`)] : []),
+        `- ${T('Helpers count toward this chat. Titles and summaries are not counted.')}`];
       s.messages.push({ id: uid(), role: 'assistant', content: `${lines.join('\n')}${cost}`, toolCalls: [], model: { name: 'cost' }, ts: Date.now() });
       touch(s); renderMessages(); return true;
     }
@@ -9679,7 +9686,7 @@ async function runSlash(text) {
     case '/md': exportMarkdown(s); return true;
     case '/folder': chooseFolder(s); return true;
     case '/models': openModels(); return true;
-    case '/joke': s.messages.push({ id: uid(), role: 'assistant', content: pick(JOKES), toolCalls: [], model: { name: 'the warm-up act' }, ts: Date.now() }); touch(s); renderMessages(); return true;
+    case '/joke': s.messages.push({ id: uid(), role: 'assistant', content: plainJoke(uiLang()), toolCalls: [], model: { name: 'the warm-up act' }, ts: Date.now() }); touch(s); renderMessages(); return true;
     case '/skill-doctor': await skillDoctor(s); return true;
     case '/terminal': await openTerminal(s); return true;
     case '/e2e': return arg
@@ -9716,7 +9723,7 @@ async function skillDoctor(s) {
   const by = new Map();
   for (const f of r.findings || []) (by.get(f.skill) || by.set(f.skill, []).get(f.skill)).push(f);
   const problems = (r.findings || []).filter((f) => f.level === 'problem').length;
-  const lines = [`**${T('Skill check-up')}**: ${T('{0} skills, {1} findings ({2} problems).', r.skills, (r.findings || []).length, problems)}`, ''];
+  const lines = [`**${T('Skill check-up')}**: ${`${many(r.skills, '1 skill', '{0} skills')}, ${many((r.findings || []).length, '1 finding', '{0} findings')} (${many(problems, '1 problem', '{0} problems')}).`}`, ''];
   for (const [name, list] of by) lines.push(`- \`${name}\``, ...list.map((f) => `  - **${LEVEL[f.level] || f.level}:** ${T(f.text, ...(f.args || []))}`));
   if (!by.size) lines.push(T('Every skill looks fine.'));
   s.messages.push({ id: uid(), role: 'assistant', content: lines.join('\n'), toolCalls: [], model: { name: 'skill-doctor' }, ts: Date.now() });
@@ -10583,7 +10590,7 @@ function renderAttachments() {
 // A sound's length and loudness, as measured (the hearing plugin): " · 3:12 · -9.1 LUFS".
 const soundInfo = (a) => (a.hearing ? `${a.hearing.duration > 0 ? ` · ${fmtClock(mediaLen(a.hearing.duration))}` : ''}${a.hearing.loud?.integrated != null ? ` · ${a.hearing.loud.integrated.toFixed(1)} LUFS` : ''}` : '');
 // A video's frames, as the AI gets them (the video frames plugin): "62 frames".
-const framesInfo = (a) => (a.kind === 'video' && a.fps && a.frames?.length ? ` · ${T('{0} frames', numberedFrames(a).length)}` : '');
+const framesInfo = (a) => (a.kind === 'video' && a.fps && a.frames?.length ? ` · ${many(numberedFrames(a).length, '1 frame', '{0} frames')}` : '');
 function attachChipInner(a, no = 0) {
   const info = a.loading ? (a.progress === 'sound' ? ` (${T('measuring the sound…')})` : a.progress ? ` (${T('reading frames {0} of {1}…', a.progress[0], a.progress[1])})` : ' (reading…)') : a.kind === 'audio' ? soundInfo(a) : a.part ? ` · ${esc(a.part)}` : a.kind === 'text' ? ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}${framesInfo(a)}` : '';
   return `
@@ -10657,20 +10664,20 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 function exportMarkdown(s) {
-  const lines = [`# ${s.title}`, '', `_Exported from Comedy Harness on ${new Date().toLocaleString()}_`, ''];
+  const lines = [`# ${s.title}`, '', `_${T('Exported from Comedy Harness on {0}', new Date().toLocaleString(dateLocale()))}_`, ''];
   for (const m of s.messages) {
-    if (m.role === 'user') lines.push('## You', '', m.content || '', ...(m.attachments || []).map((a) => `- Attachment: ${a.name}`), '');
+    if (m.role === 'user') lines.push(`## ${T('You')}`, '', m.content || '', ...(m.attachments || []).map((a) => `- ${T('Attachment: {0}', a.name)}`), '');
     else if (m.role === 'assistant') {
       lines.push(`## ${m.model?.name || 'Assistant'}`, '');
       if (m.content) lines.push(plainReply(m), '');
       for (const t of m.toolCalls || []) {
         const r = s.messages.find((x) => x.role === 'tool' && x.toolCallId === t.id);
-        lines.push(`<details><summary>Tool: ${t.name} ${argPreview(t)}</summary>`, '', '```', (r?.content || '(no result)').slice(0, 3000), '```', '</details>', '');
+        lines.push(`<details><summary>${T('Tool: {0}', `${t.name} ${argPreview(t)}`)}</summary>`, '', '```', (r?.content || T('(no result)')).slice(0, 3000), '```', '</details>', '');
       }
     } else if (m.role === 'event' && m.kind === 'chess' && m.chess) lines.push('```pgn', CG.pgn(m.chess, chessName(s, m.chess)), '```', '');
     else if (m.role === 'event') lines.push(`> ${m.content}`, '');
   }
-  download(new Blob([lines.join('\n')], { type: 'text/markdown' }), `${s.title.replace(/[^\w\- ]+/g, '').trim() || 'chat'}.md`);
+  download(new Blob([lines.join('\n')], { type: 'text/markdown' }), `${fileTitle(shownTitle(s.title), 'chat')}.md`);
 }
 async function importFiles(files, applySettings) {
   const totals = { added: 0, updated: 0, skipped: 0, invalid: 0 };
@@ -10814,7 +10821,7 @@ function providerFormHtml(st) {
     const n = state.models.cloud.filter((y) => y.provider === x.id).length;
     const err = state.models.errors[x.id];
     return `<div class="model-row" data-prov="${esc(x.id)}"><div class="grow"><div class="mr-name notranslate">${esc(x.name)}</div>
-      <div class="mr-info">${esc(st.keys?.[x.id] ? `key ${st.keys[x.id]}` : st.oauthStatus?.[x.id]?.signedIn ? T('signed in') : 'no key')} · ${n} model${n === 1 ? '' : 's'}${err ? ` · <span style="color:var(--bad)">${esc(err)}</span>` : ''}</div></div>
+      <div class="mr-info">${esc(st.keys?.[x.id] ? T('key {0}', st.keys[x.id]) : st.oauthStatus?.[x.id]?.signedIn ? T('signed in') : T('no key'))} · ${esc(many(n, '1 model', '{0} models'))}${err ? ` · <span style="color:var(--bad)">${esc(err)}</span>` : ''}</div></div>
       <button class="btn small" data-pv="edit">Edit</button><button class="btn small danger" data-pv="remove">Remove</button></div>`;
   }).join('');
   return `
@@ -10823,7 +10830,7 @@ function providerFormHtml(st) {
     <div class="field"><label>Provider</label><select id="s-prov">${PROVIDERS.map((x) => `<option value="${esc(x.id)}" ${x.id === p.id ? 'selected' : ''}>${esc(x.id)}  ·  ${esc(x.name)}${st.keys?.[x.id] ? '  ✓' : ''}</option>`).join('')}</select></div>
     <div class="field"><label>${esc(p.name)} API key${p.keyOptional ? ' <span class="muted">(optional)</span>' : ''}</label>
       <input type="password" id="s-key" data-prov="${esc(p.id)}" placeholder="${hint ? `Saved (${esc(hint)}). Type to replace.` : 'Paste the key here'}" autocomplete="off">
-      <div class="help">${p.keyOptional ? 'Any server that speaks the OpenAI Chat Completions API: ' : 'Get one at '}${esc(p.keyUrl)}.</div></div>
+      <div class="help">${esc(T(p.keyOptional ? 'Any server that speaks the OpenAI Chat Completions API: {0}.' : 'Get one at {0}.', p.keyUrl))}</div></div>
     <div class="field"><label>Base URL</label><input type="url" id="s-base" value="${esc(base)}" placeholder="${esc(p.baseUrl)}">
       <div class="help">${holes ? `<span style="color:var(--warn)">Replace ${esc(holes.join(' and '))} with your own value.</span> ` : ''}${p.wire === 'anthropic' ? 'Uses the Anthropic Messages API.' : p.wire === 'responses' ? 'Uses the OpenAI Responses API.' : 'Uses the OpenAI-compatible Chat Completions API.'}</div></div>
     <div class="field"><label>Extra model IDs <span class="muted">(optional, comma-separated)</span></label><input type="text" id="s-extra" value="${esc((st.extraModels?.[p.id] || []).join(', '))}" placeholder="${p.discover === false || p.keyOptional ? 'e.g. the deployment or model names you use' : 'Only if a model is missing from the list'}"></div>
@@ -10869,7 +10876,7 @@ function deviceHelp() {
   const k = (n) => `${Math.round(n % 1000 === 0 ? n / 1000 : n / 1024)}k`; // 131,072 and 128,000 are both "128k"
   const rows = state.models.ollama.filter((x) => x.autoCtx).map((x) => `<li><code>${esc(x.name)}</code> ${k(x.autoCtx)}${how(x) ? `, ${how(x)}` : ''}${x.ctx ? ` <span class="muted">(model max ${k(x.ctx)})</span>` : ''}</li>`).join('');
   if (!d && !rows) return '';
-  const gpu = d?.gpus?.length ? `${d.gpus.map((g) => esc(g.name)).join(' + ')}, ${(d.vramTotal / 2 ** 30).toFixed(1)} GiB` : 'no GPU found';
+  const gpu = d?.gpus?.length ? `${d.gpus.map((g) => esc(g.name)).join(' + ')}, ${dec(d.vramTotal / 2 ** 30)} GiB` : 'no GPU found';
   const src = d?.source === 'Ollama' ? 'as Ollama detected it' : d?.source === 'nvidia-smi' ? 'from nvidia-smi' : '';
   const own = d?.ollamaCtx ? ` Ollama’s own default here: ${Math.round(d.ollamaCtx / 1024)}k (too small for agent work, so a bigger number in Ollama’s settings is followed, a smaller one is not).` : '';
   return `<div class="help">This PC: ${gpu}${src ? ` (${src})` : ''}, ${Math.round((d?.ramTotal || 0) / 2 ** 30)} GB RAM.${own}</div>${rows ? `<ul class="help" style="margin:4px 0 0;padding-left:18px">${rows}</ul>` : ''}`;
@@ -11069,10 +11076,10 @@ function teamMail(chat, name) {
 // ------------------------------------------------------------------ /recap and /insights
 const RECAP_QUESTION = 'Recap this chat for me: what I asked for, what was done (files changed, commands run), what is finished and what is still open. A few short bullets.';
 function insightsReport(r, themes = '') {
-  const n = (x) => Number(x || 0).toLocaleString(timeLocale());
+  const n = (x) => num(x);
   const table = (head, rows) => (rows.length ? `| ${head[0]} | ${head[1]} |\n|---|---:|\n${rows.map(([k, v]) => `| ${String(k).replace(/\|/g, '\\|')} | ${n(v)} |`).join('\n')}\n` : '');
   return [
-    `**${T('Your chats in the last {0} days', r.days)}**: ${T('{0} chats, {1} messages from you, {2} replies, about {3} tokens, {4} files changed.', n(r.chats), n(r.userMessages), n(r.replies), n(r.tokens), n(r.filesChanged))}${r.cost ? ` ${T('Cost reported by providers: ${0}', r.cost.toFixed(2))}` : ''}`,
+    `**${many(r.days, 'Your chats in the last day', 'Your chats in the last {0} days')}**: ${[many(r.chats, '1 chat', '{0} chats'), many(r.userMessages, '1 message from you', '{0} messages from you'), many(r.replies, '1 reply', '{0} replies'), T('about {0} tokens', n(r.tokens)), many(r.filesChanged, '1 file changed', '{0} files changed')].join(' · ')}${r.cost ? ` ${T('Cost reported by providers: ${0}', num(r.cost, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}` : ''}`,
     themes ? `**${T('What they were about')}**\n${themes}` : '',
     table([T('Tool'), T('Calls')], r.tools), r.failedTools.length ? table([T('Tool that failed most'), T('Failures')], r.failedTools) : '',
     table([T('Model'), T('Replies')], r.models), table([T('Project'), T('Chats')], r.projects), table([T('Where'), T('Chats')], r.sources),
@@ -11636,7 +11643,7 @@ function openTransfer(tab = 'export') {
       const go = async (files) => {
         $('#import-result', el).innerHTML = '<p class="muted">Importing…</p>';
         const r = await importFiles([...files], $('#i-settings', el).checked);
-        $('#import-result', el).innerHTML = `<p>${ic('circle-check', 'inl')} <b>${r.added}</b> new, <b>${r.updated}</b> updated, <b>${r.skipped}</b> already up to date${r.invalid ? `, <b>${r.invalid}</b> invalid` : ''}.</p>`;
+        $('#import-result', el).innerHTML = `<p>${ic('circle-check', 'inl')} ${esc(T('{0} new, {1} updated, {2} already up to date.', num(r.added), num(r.updated), num(r.skipped)))}${r.invalid ? ` ${esc(T('Not valid: {0}.', num(r.invalid)))}` : ''}</p>`;
       };
       zone.onclick = () => inp.click();
       inp.onchange = () => inp.files.length && go(inp.files);
@@ -11671,10 +11678,10 @@ async function openModels() {
     el.querySelectorAll('.model-row').forEach((row) => {
       const name = row.dataset.name;
       row.querySelector('[data-m=use]').onclick = () => { selectModel(`ollama:${name}`); closeModal(); toast(`Now using ${name}`); };
-      row.querySelector('[data-m=unload]')?.addEventListener('click', async () => { await ollama('/api/generate', { model: name, keep_alive: 0 }); toast(`${name} unloaded`); openModels(); });
+      row.querySelector('[data-m=unload]')?.addEventListener('click', async () => { await ollama('/api/generate', { model: name, keep_alive: 0 }); toast(T('{0} unloaded', name)); openModels(); });
       row.querySelector('[data-m=delete]').onclick = async () => {
         if (!(await confirmDialog(`Delete ${name}?`, 'The model files will be removed from this computer. You can download it again later.', 'Delete'))) { openModels(); return; }
-        try { await ollama('/api/delete', { model: name }, 'DELETE'); toast(`${name} deleted`); } catch (e) { toast(e.message, true); }
+        try { await ollama('/api/delete', { model: name }, 'DELETE'); toast(T('{0} deleted', name)); } catch (e) { toast(e.message, true); }
         await loadModels(); openModels();
       };
     });
@@ -11919,7 +11926,7 @@ function openAllowlistModal(proj) {
   const gp = state.settings.permissions || {};
   const cur = proj?.permissions || gp;
   openModal(`<h2>Allowlists &amp; Denylists</h2>
-    <p class="sub">${proj ? `Editing rules for Project <b class="notranslate">${esc(proj.name)}</b>` : 'Global command &amp; domain policies'} (Download Guard still protects against unconfirmed installs/downloads).</p>
+    <p class="sub">${esc(proj ? T('Rules for the project {0}.', proj.name) : T('Rules for commands and websites in every project.'))} ${esc(T('Download Guard still asks before anything is installed or downloaded.'))}</p>
     <div class="field"><label>Auto-allowed command prefixes (one per line)</label><textarea id="al-cmd">${esc((cur.allowlistCommands || []).join('\n'))}</textarea></div>
     <div class="field"><label>Denied command substrings (always blocked)</label><textarea id="dl-cmd">${esc((cur.denylistCommands || []).join('\n'))}</textarea></div>
     <div class="field"><label>Allowlisted domains (used when Internet mode = Allowlist)</label><textarea id="al-dom">${esc((cur.allowlistDomains || []).join('\n'))}</textarea></div>
@@ -12062,7 +12069,7 @@ async function applyCheckout(s, key) {
   touch(s, false, true); renderHeader(); renderSidebar();
   toast(`Switched to ${label}${r.branch ? ` (${r.branch})` : ''}`);
   // A new worktree starts from the last commit: uncommitted changes in the folder stay behind.
-  if (r.dirty && key === 'worktree') setTimeout(() => toast(T('The new copy starts from the last commit: {0} uncommitted changes in the folder are not in it.', r.dirty)), 1800);
+  if (r.dirty && key === 'worktree') setTimeout(() => toast(many(r.dirty, 'The new copy starts from the last commit: 1 uncommitted change in the folder is not in it.', 'The new copy starts from the last commit: {0} uncommitted changes in the folder are not in it.')), 1800);
   if (key === 'worktree' && r.workspace && normWs(r.workspace) !== normWs(before)) {
     const setup = await worktreeScripts(api, r.workspace).catch(() => []);
     for (const sc of setup.slice(0, 4)) await openTerminal(s, { cwd: r.workspace, command: sc.command, title: sc.name });
@@ -12294,7 +12301,7 @@ async function openCustomizationsModal(tab = 'skills') {
     <div class="cust-grid">${(cust.agents || []).map((a) => `<div class="cust-card">
       <div class="cust-card-head"><span class="notranslate">${esc(a.name)}</span><span class="cust-badge">${esc(T(a.scope === 'workspace' ? 'this project' : 'yours, every project'))}</span></div>
       ${a.description ? `<p class="notranslate">${esc(a.description)}</p>` : ''}
-      <p class="mono notranslate" style="font-size:11.5px">${esc([a.tools ? a.tools.join(', ') : T('all tools'), a.model || T('the chat’s model'), T('{0} steps', a.steps), a.isolation === 'worktree' ? T('own Git copy') : ''].filter(Boolean).join(' · '))}</p>
+      <p class="mono notranslate" style="font-size:11.5px">${esc([a.tools ? a.tools.join(', ') : T('all tools'), a.model || T('the chat’s model'), many(a.steps, '1 step', '{0} steps'), a.isolation === 'worktree' ? T('own Git copy') : ''].filter(Boolean).join(' · '))}</p>
       <p class="mono notranslate muted" style="font-size:11px;overflow-wrap:anywhere">${esc(a.path)}</p>
     </div>`).join('') || `<div class="aux-empty">${esc(T('No helper agents here yet.'))}</div>`}</div>`;
   }
@@ -12395,7 +12402,7 @@ async function openCustomizationsModal(tab = 'skills') {
     // Each server with what it is doing (lib/mcpservers.js statusOf) and what can be done with it here.
     const badge = (m) => ({ 'built-in': 'built in', workspace: 'project .mcp.json', plugin: 'plugin' }[m.source] ||(m.addedBy === 'ai' ? 'added by an AI' : 'added here'));
     const n = (m) => (m.tools || []).length;
-    const stateText = (m) => (m.source === 'built-in' && m.builtIn !== 'codegraph' ? `Built in:${state.reaTools?.length || 'its'} tools as rea_*. See the REA tab.` : {
+    const stateText = (m) => (m.source === 'built-in' && m.builtIn !== 'codegraph' ? T('Built in: {0} tools as rea_*. See the REA tab.', num(state.reaTools?.length || 0)) : {
       running: `Connected · ${n(m)} tools`, ready: `Ready · ${n(m)} tools (starts when an AI uses it)`, starting: 'Starting…',
       'not-started': 'Not started yet. Connect starts it and reads its tools.', 'not-connected': 'Not connected yet. Its first start may download it, so it waits for Connect.',
       failed: `Failed: ${m.error || 'could not start'}`, off: 'Turned off', 'needs-auth': 'This server asks you to sign in. Sign in opens its sign-in page in your browser.',
@@ -12426,8 +12433,8 @@ async function openCustomizationsModal(tab = 'skills') {
       else if (p.blocked) info = cgErrorText(p.blocked);
       else if (p.rebuilding) info = T('Indexing this project…');
       else if (p?.indexed) {
-        info = (p.lastIndexed ? T('Indexed: {0} files and {1} symbols, updated {2}.', p.files ?? 0, p.nodes ?? 0, agoText(new Date(p.lastIndexed).getTime())) : T('Indexed: {0} files and {1} symbols.', p.files ?? 0, p.nodes ?? 0))
-          + (pend ? ` ${T('{0} files changed since then.', pend)}` : '')
+        info = (p.lastIndexed ? T('Indexed: {0}, {1}. Updated {2}.', many(p.files ?? 0, '1 file', '{0} files'), many(p.nodes ?? 0, '1 symbol', '{0} symbols'), agoText(new Date(p.lastIndexed).getTime())) : T('Indexed: {0}, {1}.', many(p.files ?? 0, '1 file', '{0} files'), many(p.nodes ?? 0, '1 symbol', '{0} symbols')))
+          + (pend ? ` ${many(pend, '1 file changed since then.', '{0} files changed since then.')}` : '')
           + (p.reindexRecommended ? ` ${T('It was made by an older CodeGraph, so rebuild it for the best results.')}` : '');
         btns = `<button class="aux-mini" data-cg-index="">${esc(T('Update index'))}</button><button class="aux-mini" data-cg-index="rebuild">${esc(T('Rebuild index'))}</button><button class="aux-mini danger" data-cg-remove>${esc(T('Remove index'))}</button>`;
       } else {
@@ -12644,7 +12651,7 @@ async function openCustomizationsModal(tab = 'skills') {
           const st = ((await api(`/api/mcp/servers?workspace=${encodeURIComponent(ws || '')}`).catch(() => ({}))).servers || []).find((x) => x.name === name);
           if (!st?.signedIn) continue;
           const c = await api('/api/mcp/connect', { method: 'POST', body: JSON.stringify({ name, workspace: ws }) }).catch((e) => ({ ok: false, error: e.message }));
-          toast(c.ok ? T('{0}: {1} tools ready', name, (c.server?.tools || []).length) : T('{0} did not start: {1}', name, c.error || ''));
+          toast(c.ok ? `${name}: ${many((c.server?.tools || []).length, '1 tool ready', '{0} tools ready')}` : T('{0} did not start: {1}', name, c.error || ''));
           await loadMcpTools(ws, { wait: 1000 });
           if (document.querySelector('#modal [data-ctab="mcp"].on')) openCustomizationsModal('mcp');
           return;
@@ -12722,7 +12729,7 @@ async function addMarketplace(source) {
   const k = await api('/api/plugins/source', { method: 'POST', body: JSON.stringify({ source }) }).catch(() => ({ download: true }));
   if (k.download && !(await confirmDialog(T('Download this marketplace?'), T('Getting {0} downloads its list of plugins (no plugin is installed yet).', source), T('Download')))) return;
   const r = await api('/api/plugins/market/add', { method: 'POST', body: JSON.stringify({ source }) }).catch((e) => ({ error: e.message }));
-  toast(r.error ? T('Could not add the marketplace: {0}', r.error) : T('Added {0}: {1} plugins', r.name, r.plugins.length), !!r.error);
+  toast(r.error ? T('Could not add the marketplace: {0}', r.error) : `${T('Added {0}', r.name)}: ${many(r.plugins.length, '1 plugin', '{0} plugins')}`, !!r.error);
 }
 async function browseMarketplace(name, ws) {
   const r = await api(`/api/plugins/market?name=${encodeURIComponent(name)}`).catch((e) => ({ error: e.message }));
@@ -12970,7 +12977,7 @@ async function openAutomations(edit) {
       row.querySelector('[data-k=edit]').onclick = () => openAutomations(i);
       row.querySelector('[data-k=hist]')?.addEventListener('click', () => {
         const h = full[i].history || [];
-        openModal(`<h2 class="notranslate">${esc(full[i].name)}</h2><p class="sub">${esc(T('The last {0} runs', h.length))}</p>${h.map((r, k) => `<div class="model-row" data-h="${k}"><div class="grow"><div class="mr-name">${esc(new Date(r.at).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }))} · <span class="t-status ${r.status === 'done' ? 'ok' : 'bad'}">${esc(T(r.status))}</span></div><div class="mr-info notranslate">${esc(String(r.summary || r.error || '').slice(0, 160))}</div></div>${r.sessionId ? '<button class="btn small" data-k="openh">Open chat</button>' : ''}</div>`).join('')}<div class="modal-actions"><button class="btn" data-x="back">Back</button></div>`, (el2) => {
+        openModal(`<h2 class="notranslate">${esc(full[i].name)}</h2><p class="sub">${esc(many(h.length, 'The last run', 'The last {0} runs'))}</p>${h.map((r, k) => `<div class="model-row" data-h="${k}"><div class="grow"><div class="mr-name">${esc(new Date(r.at).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }))} · <span class="t-status ${r.status === 'done' ? 'ok' : 'bad'}">${esc(T(r.status))}</span></div><div class="mr-info notranslate">${esc(String(r.summary || r.error || '').slice(0, 160))}</div></div>${r.sessionId ? '<button class="btn small" data-k="openh">Open chat</button>' : ''}</div>`).join('')}<div class="modal-actions"><button class="btn" data-x="back">Back</button></div>`, (el2) => {
           el2.querySelector('[data-x=back]').onclick = () => openAutomations();
           el2.querySelectorAll('[data-h]').forEach((r) => r.querySelector('[data-k=openh]')?.addEventListener('click', async () => { closeModal(); await refreshSessions().catch(() => {}); openSession(h[+r.dataset.h].sessionId); }));
         });
@@ -13023,7 +13030,7 @@ async function autoProjectFolder(s, model, run) {
   if (!name) { name = fallbackName(text); by = 'request'; }
   let r;
   try { r = await api('/api/fs/new-project', { method: 'POST', body: JSON.stringify({ name }), signal: run.ac.signal }); }
-  catch (e) { if (run.ac.signal.aborted || e.name === 'AbortError') throw e; toast(`Couldn’t make a project folder: ${e.message}`, true); return; }
+  catch (e) { if (run.ac.signal.aborted || e.name === 'AbortError') throw e; toast(T('Couldn’t make a project folder: {0}', e.message), true); return; }
   s.workspace = r.path; delete s.noFolder; s.noProject = true; // listed under Conversations; the folder menu offers it again later
   s.newProject = { path: r.path, name: r.name, by, shown: false };
   const ev = { id: uid(), role: 'event', kind: 'studio', what: 'project', ok: true, ts: Date.now(), studio: { kind: 'project-folder', path: r.path, name: r.name, by },
@@ -13087,7 +13094,7 @@ function addProjectPath(s, current) {
   const f = turnReportFacts(s);
   if (!f.added.size && !f.changed.size) return; // nothing made yet (a question back, say): the next job shows it
   np.shown = true;
-  if (!String(current.content || '').replace(/\//g, '\\').toLowerCase().includes(np.path.toLowerCase())) current.content = `${String(current.content || '').trimEnd()}\n\n**Project folder:** \`${np.path}\``;
+  if (!String(current.content || '').replace(/\//g, '\\').toLowerCase().includes(np.path.toLowerCase())) current.content = `${String(current.content || '').trimEnd()}\n\n**${T('Project folder:')}** \`${np.path}\``;
   scheduleUpdate(s, current); touch(s);
 }
 function addReport(s, current) {
@@ -13674,7 +13681,7 @@ async function autoMemory(s, model) {
       if (it.forget !== undefined) {
         if (forget && canForget(forget.text, gate)) {
           await putSettings({ memories: (state.settings.memories || []).filter((x) => x.id !== forget.id) });
-          toast(`Forgot: ${forget.text.slice(0, 80)}`);
+          toast(T('Forgot: {0}', forget.text.slice(0, 80)));
         }
         continue;
       }
@@ -13682,7 +13689,7 @@ async function autoMemory(s, model) {
       if (!v.ok) continue;
       const old = list[Math.trunc(Number(it.replaces)) - 1];
       const r = await addMemory(v.text, v.category, 'auto', old && canReplace(old.text, v.text) ? old.id : undefined);
-      if (r) toast(`${r === 'added' ? 'Remembered' : 'Updated memory'}: ${v.text.slice(0, 80)}`);
+      if (r) toast(T(r === 'added' ? 'Remembered: {0}' : 'Updated memory: {0}', v.text.slice(0, 80)));
     }
   } catch { /* memory is best-effort */ }
 }
@@ -13693,7 +13700,7 @@ function exportMemories() {
   const memories = (state.settings.memories || []).map(({ text, category, source, created, updated, muted, project, topic, core }) => ({ text, category, source, created, ...(updated ? { updated } : {}), ...(muted ? { muted: true } : {}), ...(project ? { project } : {}), ...(topic ? { topic } : {}), ...(core !== undefined ? { core } : {}) }));
   const name = `comedy-harness-memory-${new Date().toISOString().slice(0, 10)}.json`;
   download(new Blob([JSON.stringify({ format: MEMORY_FORMAT, version: 1, exported: new Date().toISOString(), memories }, null, 2)], { type: 'application/json' }), name);
-  toast(`Exported ${memories.length} memor${memories.length === 1 ? 'y' : 'ies'} → ${name}`);
+  toast(many(memories.length, 'Exported 1 memory → {1}', 'Exported {0} memories → {1}', name));
 }
 // Accepts a memory file, a full Comedy Harness export that includes settings, a JSON list, or plain text (one memory per line).
 // Merges: nothing is removed, and a memory that says the same as an existing one is skipped.
@@ -13747,7 +13754,7 @@ function openMemory(edit) {
     return;
   }
   const rows = list.map((k, i) => `<div class="model-row" data-i="${i}" style="${k.muted ? 'opacity:.55' : ''}"><div class="grow"><div class="mr-name notranslate" style="font-weight:500;white-space:normal">${esc(k.text)}</div>
-      <div class="mr-info">${esc(k.category)} · saved by ${esc(k.source === 'auto' ? 'auto-memory' : k.source === 'agent' ? 'the agent' : 'you')}${k.muted ? ' · paused' : ''}${k.project ? ` · <span class="notranslate">${esc(T('only {0}', wsName(k.project)))}</span>` : ''}</div></div>
+      <div class="mr-info">${esc([T(k.category), T(k.source === 'auto' ? 'saved by auto-memory' : k.source === 'agent' ? 'saved by the agent' : 'saved by you'), k.muted ? T('paused') : ''].filter(Boolean).join(' · '))}${k.project ? ` · <span class="notranslate">${esc(T('only {0}', wsName(k.project)))}</span>` : ''}</div></div>
     <input type="checkbox" class="switch" data-k="on" ${k.muted ? '' : 'checked'} title="Use this memory">
     <button class="btn small" data-k="edit">Edit</button><button class="btn small danger" data-k="del">Delete</button></div>`).join('');
   openModal(`<h2>Memory</h2><p class="sub">Things Comedy Harness remembers about you across chats. They are added to every conversation and travel with your settings when you export.</p>
@@ -13766,7 +13773,7 @@ function openMemory(edit) {
       if (!file.files.length) return;
       try {
         const r = await importMemories(await file.files[0].text());
-        toast(r.added || r.updated ? `Imported memories: ${r.added} new, ${r.updated} updated${r.skipped ? `, ${r.skipped} skipped` : ''}` : 'No new memories in that file.');
+        toast(r.added || r.updated ? T('Imported memories: {0} new, {1} updated, {2} skipped', num(r.added), num(r.updated), num(r.skipped || 0)) : 'No new memories in that file.');
       } catch (e) { toast(`Could not import: ${e.message}`, true); }
       openMemory();
     };
@@ -13825,11 +13832,11 @@ function scoreAnswer(s, text, lps) {
   const geo = Math.exp(mean);
   const uncertain = lps.filter((v) => v < Math.log(0.5)).length / lps.length;
   let base = 100 * geo - 25 * uncertain;
-  factors.push(`Model token certainty ${Math.round(geo * 100)}%`);
-  if (uncertain > 0.15) factors.push(`${Math.round(uncertain * 100)}% of words were low-certainty`);
+  factors.push(T('Model token certainty {0}%', Math.round(geo * 100)));
+  if (uncertain > 0.15) factors.push(T('{0}% of words were low-certainty', Math.round(uncertain * 100)));
   const hedges = (text.match(HEDGES) || []).length;
-  if (hedges) { base -= Math.min(15, 4 * hedges); factors.push(`Uses hedging language (${hedges}x)`); }
-  if (NO_KNOWLEDGE.test(text)) { base -= 15; factors.push('The AI says it lacks information'); }
+  if (hedges) { base -= Math.min(15, 4 * hedges); factors.push(T('Uses hedging language ({0}x)', hedges)); }
+  if (NO_KNOWLEDGE.test(text)) { base -= 15; factors.push(T('The AI says it lacks information')); }
   // Grounding: do the named things in the answer appear in this turn's web search results?
   const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
   const searches = s.messages.slice(lastUser + 1).filter((m) => m.role === 'tool' && (m.toolName === 'web_search' || m.toolName === 'web_fetch'));
@@ -13850,7 +13857,7 @@ function confBadge(m) {
   const c = m.confidence;
   if (!c || state.settings.showConfidence === false) return '';
   const tone = c.percent >= 85 ? 'ok' : c.percent >= 65 ? 'mid' : 'low';
-  return `<span class="conf ${tone}" title="${esc(`${c.factors.join('\n')}\n\nThis estimates how sure the model is, not whether it is right. The AI may make mistakes.`)}">Confidence ${c.percent}% · ${c.label}</span>`;
+  return `<span class="conf ${tone}" title="${esc(`${c.factors.join('\n')}\n\n${T('This estimates how sure the model is, not whether it is right. The AI may make mistakes.')}`)}">Confidence ${c.percent}% · ${c.label}</span>`;
 }
 
 // ------------------------------------------------------------------ events

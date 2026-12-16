@@ -9,6 +9,7 @@
 // ctx: { ws, api, esc, T, toast, confirmDialog, formDialog, openModal, closeModal, rerender, attachText, setInput,
 //        putSettings, md, chatId?, onWatchChange?, onProjectAdded? }
 import { prCheckCounts } from './checks.js';
+import { many, dateLocale } from './i18n.js';
 
 const enc = encodeURIComponent;
 const ui = new Map(); // folder -> { open: Set, sbs, msg, diffs: Map, comments: [{ id, file, view, side, line, code, note }] }
@@ -45,7 +46,7 @@ function ago(when) {
   if (!t) return '';
   const sec = Math.round((t - Date.now()) / 1000); const a = Math.abs(sec);
   const [v, unit] = a < 60 ? [sec, 'second'] : a < 3600 ? [sec / 60, 'minute'] : a < 86400 ? [sec / 3600, 'hour'] : a < 2592000 ? [sec / 86400, 'day'] : a < 31536000 ? [sec / 2592000, 'month'] : [sec / 31536000, 'year'];
-  try { return new Intl.RelativeTimeFormat(document.documentElement.lang || undefined, { numeric: 'auto' }).format(Math.round(v), unit); } catch { return new Date(t).toLocaleString(); }
+  try { return new Intl.RelativeTimeFormat(document.documentElement.lang || undefined, { numeric: 'auto' }).format(Math.round(v), unit); } catch { return new Date(t).toLocaleString(dateLocale()); }
 }
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch {
@@ -318,7 +319,7 @@ export async function renderGit(box, ctx) {
   box.querySelector('.g-log').ontoggle = async (e) => {
     if (!e.target.open) return;
     const r = await api(`/api/git/log?${q({ n: 15 })}`).catch(() => ({ commits: [] }));
-    box.querySelector('#g-log-list').innerHTML = (r.commits || []).map((c) => `<div><span class="mono notranslate">${esc(c.hash)}</span> <span class="notranslate">${esc(c.subject)}</span> <span class="muted">· <span class="notranslate">${esc(c.author)}</span>, ${esc(c.when)}</span></div>`).join('') || esc(T('No commits yet.'));
+    box.querySelector('#g-log-list').innerHTML = (r.commits || []).map((c) => `<div><span class="mono notranslate">${esc(c.hash)}</span> <span class="notranslate">${esc(c.subject)}</span> <span class="muted">· <span class="notranslate">${esc(c.author)}</span>, ${esc(c.at ? ago(c.at) : c.when)}</span></div>`).join('') || esc(T('No commits yet.'));
   };
   return st;
 }
@@ -339,7 +340,7 @@ export async function openBranches(ctx, st) {
   const row = (b) => `<div class="aux-card g-br-row" data-name="${esc(b.name)}" style="flex-direction:row;align-items:center;gap:8px;padding:7px 10px">
       ${b.current ? toneIcon('ok', ic('tick', 14)) : `<span class="muted" style="display:inline-flex">${ICON.branch(14)}</span>`}
       <div style="flex:1;min-width:0"><div style="display:flex;gap:var(--gap-6);align-items:center;flex-wrap:wrap"><span class="mono notranslate" style="font-size:12px;overflow-wrap:anywhere">${esc(b.name)}</span>${b.current ? badge(esc, T('current')) : ''}${b.name === def ? badge(esc, T('default')) : ''}${b.remote ? badge(esc, T('origin only')) : ''}</div>
-      ${b.upstream || b.when ? `<div class="muted" style="font-size:11.5px">${[b.upstream ? `<span class="mono notranslate">${esc(b.upstream)}</span>` : '', b.when ? esc(b.when) : ''].filter(Boolean).join(' · ')}</div>` : ''}</div>
+      ${b.upstream || b.when ? `<div class="muted" style="font-size:11.5px">${[b.upstream ? `<span class="mono notranslate">${esc(b.upstream)}</span>` : '', b.at ? esc(ago(b.at)) : b.when ? esc(b.when) : ''].filter(Boolean).join(' · ')}</div>` : ''}</div>
       <button type="button" class="icon-btn" data-bx="copy" title="${esc(T('Copy branch name'))}" aria-label="${esc(T('Copy branch name'))}">${ic('copy', 14)}</button>
       ${b.current ? '' : `<button type="button" class="aux-mini" data-bx="switch">${esc(T('Switch'))}</button>`}
       ${!b.current && !b.remote ? `<button type="button" class="aux-mini danger" data-bx="delete">${esc(T('Delete'))}</button>` : ''}</div>`;
@@ -380,7 +381,7 @@ export async function openBranches(ctx, st) {
       const res = await gpost(ctx, 'merge-base', { base: def });
       if (res.error) ctx.toast(res.error, true);
       else if (res.ok) ctx.toast(T('Merged {0} into {1}.', def, cur));
-      else ctx.toast(T('Merge conflicts in {0} files: resolve them, or abort the merge.', (res.conflicts || []).length), true);
+      else ctx.toast(many((res.conflicts || []).length, 'Merge conflicts in 1 file: resolve them, or abort the merge.', 'Merge conflicts in {0} files: resolve them, or abort the merge.'), true);
       done();
     };
     el.querySelectorAll('.g-br-row').forEach((rowEl) => {
@@ -424,7 +425,7 @@ async function openStashes(ctx, st) {
     </div>
     <div class="group-label" style="margin-top:12px">${esc(T('Saved stashes ({0})', list.length))}</div>
     <div style="display:flex;flex-direction:column;gap:var(--gap-5);max-height:45vh;overflow-y:auto">${list.map((x) => `<div class="aux-card g-stash-row" data-i="${Number(x.index)}" data-ref="${esc(x.ref)}" style="flex-direction:row;align-items:center;gap:8px;padding:7px 10px"><span class="muted" style="display:inline-flex">${ic('layers', 14)}</span>
-      <div style="flex:1;min-width:0"><div class="notranslate" style="font-size:12.5px;overflow-wrap:anywhere">${esc(x.message || x.ref)}</div><div class="muted" style="font-size:11.5px"><span class="mono notranslate">${esc(x.ref)}</span>${x.when ? ` · ${esc(x.when)}` : ''}</div></div>
+      <div style="flex:1;min-width:0"><div class="notranslate" style="font-size:12.5px;overflow-wrap:anywhere">${esc(x.message || x.ref)}</div><div class="muted" style="font-size:11.5px"><span class="mono notranslate">${esc(x.ref)}</span>${x.at || x.when ? ` · ${esc(x.at ? ago(x.at) : x.when)}` : ''}</div></div>
       <button type="button" class="aux-mini" data-sx="pop" title="${esc(T('Bring these changes back and remove the stash'))}">${esc(T('Pop'))}</button><button type="button" class="aux-mini danger" data-sx="drop">${esc(T('Drop'))}</button></div>`).join('') || `<div class="aux-empty">${esc(T('No stashes yet.'))}</div>`}</div>
     <div class="modal-actions"><button type="button" class="btn" data-sx="close">${esc(T('Close'))}</button></div>`, (el) => {
     el.querySelector('[data-sx=close]').onclick = () => ctx.closeModal();

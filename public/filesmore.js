@@ -10,6 +10,7 @@
 // ctx: { api, esc, T, ic, toast, confirmDialog, openModal, closeModal, fmtBytes, revealFolder(dir), rerender(),
 //        askAi(text), branch }
 
+import { many } from './i18n.js';
 const enc = encodeURIComponent;
 const post = (ctx, url, body) => ctx.api(url, { method: 'POST', body: JSON.stringify(body) });
 const STATUS = { added: 'Added', deleted: 'Deleted', modified: 'Changed', renamed: 'Renamed' };
@@ -68,7 +69,7 @@ function partHtml(ctx, h) {
     if (op === '+') return `<div class="gd-row gd-add"><span></span><span>${n++}</span><span>+${esc(text)}</span></div>`;
     return `<div class="gd-row"><span>${o++}</span><span>${n++}</span><span> ${esc(text)}</span></div>`;
   }).join('');
-  const cut = lines.length > MAX_PART_LINES ? `<div class="muted nc-cut">${esc(ctx.T('{0} more lines', lines.length - MAX_PART_LINES))}</div>` : '';
+  const cut = lines.length > MAX_PART_LINES ? `<div class="muted nc-cut">${esc(many(lines.length - MAX_PART_LINES, '1 more line', '{0} more lines'))}</div>` : '';
   return `<div class="gd notranslate">${rows}</div>${cut}`;
 }
 export async function mountNetChanges(box, ctx, s, { force = false } = {}) {

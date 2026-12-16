@@ -127,7 +127,7 @@
 124	Click to collapse
 125	Closed — click to expand
 126	{0} hidden conversation{1}
-127	{0} ({1}. Drag to reorder.)
+127	{0} ({1:t}. Drag to reorder.)
 128	New conversation in {0}
 129	Project settings
 130	Remove from Projects
@@ -400,7 +400,7 @@
 397	I couldn't find a note called **{0}** in **{1}**. Should I create it? Or tell me its exact name.
 398	Create it
 399	today's daily note
-400	add to **{0}**
+400	add to **{0:t}**
 401	write this note
 402	Ask mode is on, so I check first: should I {0:t} in your vault **{1}**?
 403	Yes, save it
@@ -504,7 +504,7 @@
 501	Compacting… squeezing the conversation into a tiny clown car.
 502	Compacted {0} messages into a summary{1}
 503	Compaction failed: {0}
-504	Compacted automatically: {0} older message{1} folded into a summary to free context (about {2}k → {3}k of {4}k tokens){5}
+504	Compacted automatically: {0} older message{1} folded into a summary to free context (about {2}k → {3}k of {4}k tokens){5:t}
 505	{0} has no tool support, so it will just chat. Pick a model with the “tools” badge for {1:t} mode.
 506	image over 15 MB
 507	document over 60 MB
@@ -4036,3 +4036,134 @@
 4097	find files
 4098	finding “{0}”
 4099	the list of tools
+4100	(no result)
+4101	/compact does it now
+4102	1 chat waits for you
+4103	1 day
+4104	1 extra folder
+4105	1 file
+4106	1 file changed
+4107	1 file changed since then.
+4108	1 finding
+4109	1 frame
+4110	1 message from you
+4111	1 model call
+4112	1 more line
+4113	1 plugin
+4114	1 problem
+4115	1 restart
+4116	1 skill
+4117	1 symbol
+4118	1 tool ready
+4119	1 turn
+4120	1 word
+4121	A model on this PC: nothing to pay.
+4122	Add one, or turn on the models.dev catalog in Settings → Models & keys → Prices & spending. The provider’s own dashboard has the real figure.
+4123	Added to **{0}**.
+4124	Always allow {0} in this chat
+4125	Always allow {0} outside the folder in this chat
+4126	Any server that speaks the OpenAI Chat Completions API: {0}.
+4127	Built-in vision looked at the image
+4128	Built-in vision looked at {0} images
+4129	Context: {0} / {1} tokens
+4130	Copied 1 word
+4131	Copied the text
+4132	Cost: {0} does not report it, and there is no price for this model.
+4133	Couldn’t make a project folder: {0}
+4134	Crashed after 1 restart
+4135	Delete 1 chat?
+4136	Deleted 1 chat
+4137	Download Guard still asks before anything is installed or downloaded.
+4138	Each now lists the other under “Related”.
+4139	Exported 1 memory → {1}
+4140	Exported from Comedy Harness on {0}
+4141	Exported {0} memories → {1}
+4142	Folder: {0}.
+4143	Forgot: {0}
+4144	Imported memories: {0} new, {1} updated, {2} skipped
+4145	Indexed: {0}, {1}.
+4146	Indexed: {0}, {1}. Updated {2}.
+4147	Linked **{0}** and **{1}**.
+4148	Linked to: {0}.
+4149	Merge conflicts in 1 file: resolve them, or abort the merge.
+4150	Next request: about {0} tokens.
+4151	No models available yet.
+4152	No room left before older messages are compacted automatically
+4153	Not valid: {0}.
+4154	Nothing is older than 1 day yet.
+4155	Ollama is running but has no models. Open **Local models** to get one, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & keys**.
+4156	Start Ollama, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & keys**.
+4157	Project folder:
+4158	Read the text in the image
+4159	Read the text in {0} images
+4160	Remove files older than 1 day?
+4161	Rules for commands and websites in every project.
+4162	Rules for the project {0}.
+4163	Saved **{0}** in your vault **{1}**.
+4164	Stopped 1 loop
+4165	Tags: {0}.
+4166	The connection dropped mid-reply: going on from where it stopped in {0} s.
+4167	The connection dropped: trying again in {0} s.
+4168	The last run
+4169	The new copy starts from the last commit: 1 uncommitted change in the folder is not in it.
+4170	This chat:
+4171	This command looks like a download:
+4172	This estimates how sure the model is, not whether it is right. The AI may make mistakes.
+4173	Tool: {0}
+4174	Under the heading “{0}”.
+4175	Use **Open in Obsidian** above to see it.
+4176	Your chats in the last day
+4177	about {0} tokens
+4178	at {0} tokens for API models
+4179	at {0}% of the window
+4180	connected
+4181	could not be read
+4182	handoff
+4183	it did not work
+4184	key {0}
+4185	no model calls yet (or they were made before usage was counted).
+4186	offline
+4187	ready
+4188	saved by auto-memory
+4189	saved by the agent
+4190	saved by you
+4191	preference
+4192	fact
+4193	rule
+4194	note
+4195	{0} deleted
+4196	{0} files changed
+4197	{0} findings
+4198	{0} from the cache
+4199	{0} in
+4200	{0} messages from you
+4201	{0} model calls
+4202	{0} more before older messages are compacted automatically
+4203	{0} new, {1} updated, {2} already up to date.
+4204	{0} of them came from the provider’s cache
+4205	{0} out
+4206	{0} plugins
+4207	{0} problems
+4208	{0} skills
+4209	{0} symbols
+4210	{0} tools ready
+4211	{0} turns
+4212	{0} unloaded
+4213	Could not read the chats.
+4214	By model:
+4215	Sent to the model: {0} tokens
+4216	Written by the model: {0} tokens
+4217	Helpers count toward this chat. Titles and summaries are not counted.
+4218	Attachment: {0}
+4219	Updated memory: {0}
+4220	Click one above to open it in Obsidian.
+4221	**{0}** has 1 note:
+4222	**{0}** has {1} notes:
+4223	; the model could not write a summary, so it is a plain list of what happened
+4224	this chat {0} of {1}
+4225	today {0} of {1}
+4226	Spend cap reached
+4227	Spend warning
+4228	Spend
+4229	no caps set
+4230	1 frame, with the tag the AI sees under it.

@@ -147,8 +147,8 @@ function trIn(tb, text, exactOnly) {
   const core = m[2].replace(/[ \t]{2,}/g, ' '); // "Search chats  ·  Ctrl K" is written with wider gaps
   let hit = lookup(tb, core, exactOnly);
   // Pieces joined with " · " ("· Your conversations travel by file…", "Ollama · 8 models"): each piece on its own.
-  if (hit === null && !exactOnly && /(^|\s)·\s/.test(core)) {
-    const parts = core.split(/((?:^|\s)·\s)/);
+  if (hit === null && !exactOnly && /(^|\s)·(\s|$)/.test(core)) {
+    const parts = core.split(/((?:^|\s)·(?:\s|$))/);
     let any = false;
     const out = parts.map((p, i) => {
       if (i % 2 || !p.trim()) return p;
@@ -188,6 +188,30 @@ export function shortTime(n, unit) {
   if (!l || !Intl.NumberFormat.supportedLocalesOf(l).length) return null;
   try { return new Intl.NumberFormat(l, { style: 'unit', unit, unitDisplay: 'short' }).format(n); } catch { return null; }
 }
+// ---- counts, numbers and times the way the app's language writes them
+// A number: 12,345 in English, 12.345 in Indonesian, 12 345 in French.
+export const num = (n, opts) => Number(n || 0).toLocaleString(code === 'en' ? 'en-US' : code, opts);
+// With so many digits after the point: 1.5 in English, 1,5 in German.
+export const dec = (n, digits = 1) => num(n, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+// What dates and times are written in (English: the PC's own style, 24 hours or AM and PM).
+export const dateLocale = () => (code === 'en' ? [] : code);
+// The right words for one and for more: many(1, '1 file', '{0} files') is "1 file", not "1 files".
+export const many = (n, one, other, ...rest) => (Number(n) === 1 ? t(one, num(n), ...rest) : t(other, num(n), ...rest));
+// How long something took: 840 ms, 1.2 s, 3m 5s, or the language's own ("3 mnt 5 dtk", "3分 5秒").
+export function spanText(ms) {
+  const v = Number(ms);
+  if (!Number.isFinite(v) || v < 0) return '';
+  const s = Math.round(v / 1000);
+  if (code === 'en' || !Intl.NumberFormat.supportedLocalesOf(code).length) {
+    if (v < 1000) return `${v < 10 ? Math.round(v * 10) / 10 : Math.round(v)} ms`;
+    return v < 60000 ? `${v < 10000 ? (v / 1000).toFixed(1) : s} s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+  }
+  const unit = (x, u, digits = 0) => num(x, { style: 'unit', unit: u, unitDisplay: 'short', minimumFractionDigits: digits, maximumFractionDigits: digits });
+  if (v < 1000) return unit(v, 'millisecond');
+  return v < 60000 ? unit(v < 10000 ? v / 1000 : s, 'second', v < 10000 ? 1 : 0) : `${unit(Math.floor(s / 60), 'minute')} ${unit(s % 60, 'second')}`;
+}
+// t() in the language a reply is written in, which can be another than the app's (loaded with ensureLang first).
+export const tIn = (c) => (en, ...args) => { const tb = c && c !== 'en' ? tables.get(c) : null; return fill(tb ? tb.dict.get(en) ?? tb.pats.find((p) => p.key === en)?.out ?? en : en, args); };
 // The locale the browser formats times in (null in English).
 const intlLang = () => (code === 'en' ? null : code);
 export const htmlLang = (c = code) => c;

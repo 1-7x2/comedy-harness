@@ -6,6 +6,7 @@
 //   - Changes vs origin/main with + and - counts, opening every changed file's diff.
 // Right-click it for "Choose what to show". The server half is lib/projectpanel.js; app.js gives the context (ctx).
 
+import { many } from './i18n.js';
 const enc = encodeURIComponent;
 const TTL = 12000; // the panel's facts are asked again after this long (the Tasks tab redraws often while a job runs)
 const cache = new Map(); // workspace -> { at, data, prs, loading }
@@ -427,7 +428,7 @@ async function commitDialog(ctx, data, kind, { post, push, done }) {
   const title = { commit: T('Commit'), commit_push: T('Commit & push'), commit_push_pr: T('Commit, push & PR') }[kind];
   ctx.openModal(`<h2>${esc(title)}</h2>
     <p class="sub">${esc(T('On the branch {0}.', data.branch))}${data.branch === data.defaultBranch ? ` ${esc(T('It is the default branch.'))}` : ''}</p>
-    <div class="pp-files-head"><label class="check"><input type="checkbox" id="pc-all" checked> <span>${esc(T('{0} files', files.length))}</span></label></div>
+    <div class="pp-files-head"><label class="check"><input type="checkbox" id="pc-all" checked> <span>${esc(many(files.length, '1 file', '{0} files'))}</span></label></div>
     <div class="pp-files">${files.map((f, i) => `<label class="check pp-file"><input type="checkbox" data-f="${i}" checked> <span class="mono notranslate pp-file-path">${esc(f.path)}</span><span class="cust-badge notranslate">${esc(f.code)}</span></label>`).join('')}</div>
     <div class="field" style="margin-top:12px"><textarea id="pc-msg" rows="4" class="notranslate" placeholder="${esc(T('Commit message'))}"></textarea></div>
     <div class="modal-actions"><button class="btn" data-x="ai">${esc(T('Write with AI'))}</button><span style="flex:1"></span><button class="btn" data-x="no">${esc(T('Cancel'))}</button><button class="btn primary" data-x="yes">${esc(title)}</button></div>`, (el) => {
@@ -470,7 +471,7 @@ async function changesModal(ctx, data) {
   const head = `${esc(T('Changes'))} <span class="muted notranslate" style="font-weight:500">${esc(r.base ? T('vs {0}', r.base) : T('Uncommitted'))}</span>`;
   const fileRow = (f, i) => `<div class="g-file pp-cfile" data-i="${i}"><div class="g-file-row"><button class="g-open" data-open="${i}" title="${esc(T('Show the changes'))}">${open.has(f.path) ? '▾' : '▸'}</button><span class="mono g-path notranslate">${esc(f.path)}</span>${f.status === 'new' ? `<span class="cust-badge">${esc(T('new'))}</span>` : ''}<span class="pp-ch-n notranslate"><span class="${f.add ? 'pp-add' : ''}">+${f.add}</span><span class="${f.del ? 'pp-del' : ''}">-${f.del}</span></span></div>${open.has(f.path) ? open.get(f.path) : ''}</div>`;
   ctx.openModal(`<h2>${head}</h2>
-    <p class="sub">${esc(T('{0} files', files.length))} · <span class="pp-add">+${r.add || 0}</span> <span class="pp-del">-${r.del || 0}</span></p>
+    <p class="sub">${esc(many(files.length, '1 file', '{0} files'))} · <span class="pp-add">+${r.add || 0}</span> <span class="pp-del">-${r.del || 0}</span></p>
     ${r.error ? `<div class="err">${esc(r.error)}</div>` : ''}
     <label class="check" style="font-size:12px;margin:4px 0"><input type="checkbox" id="pp-sbs"> <span>${esc(T('Side by side'))}</span></label>
     <div class="pp-cfiles">${files.map(fileRow).join('') || `<div class="muted">${esc(T('No changes'))}</div>`}</div>

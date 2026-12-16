@@ -36,7 +36,7 @@ import { sanitizeSession } from './lib/sanitize.js';
 import { listWorkflows } from './lib/coderun.js';
 import { vaultInfo, knownVaults } from './lib/obsidian.js';
 import { moveCheckpoints, dropCheckpoints } from './lib/checkpoints.js';
-import { JOKES as JOKE_BOOK } from './public/plugins/jokebook.js';
+import { plainJoke } from './public/plugins/jokes.js';
 import { commandsFor, findCommand, didYouMean, commandOf, isToneTag } from './public/commands.js';
 import { toolListing, listAsked, moreLike } from './public/toollist.js';
 import { writeCiWorkflow } from './lib/forge.js';
@@ -406,23 +406,6 @@ function showHelp(opts = {}) {
   console.log(renderHelp(srv.APP_VERSION, { savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands, cols: termWidth(), ...opts }));
 }
 
-// Plain joke from public/plugins/jokebook.js in the user's language (never a model call).
-let parsedBookJokes = null;
-function pickBookJoke(lang = 'en') {
-  if (!parsedBookJokes) {
-    parsedBookJokes = JOKE_BOOK.split('\n').map((l) => l.trim()).filter(Boolean).map((line) => {
-      const [kind = '', setup = '', punch = ''] = line.split(' | ').map((x) => x.trim());
-      const [type, jlang = 'en'] = kind.split('@');
-      return { type, lang: jlang.toLowerCase(), setup, punch };
-    }).filter((j) => j.type !== 'knock' && j.setup && j.punch);
-  }
-  const code = String(lang || 'en').toLowerCase().split(/[-_]/)[0];
-  const inLang = parsedBookJokes.filter((j) => j.lang === code);
-  const pool = inLang.length ? inLang : parsedBookJokes.filter((j) => j.lang === 'en');
-  if (!pool.length) return 'Why did the developer go broke? He used up all his cache.';
-  const picked = pool[Math.floor(Math.random() * pool.length)];
-  return `${picked.setup} ${picked.punch}`;
-}
 
 function normalizePerm(p) {
   if (!p) return srv.settings.permissions?.toolApproval || srv.settings.permissionPreset || 'reads';
@@ -4629,7 +4612,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return say(next ? 'Vim keys on (Esc for normal mode).' : 'Vim keys off.');
         }
         case '/joke':
-          return say(pickBookJoke(srv.settings.language));
+          return say(plainJoke(srv.settings.language));
       }
     }
 

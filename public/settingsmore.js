@@ -5,6 +5,7 @@
 //   Trusted folders    folders whose project files (hooks, MCP servers, extensions) may run (lib/trust.js: GET/POST /api/trust)
 // ctx: { api, esc, T, toast, confirmDialog, openModal, closeModal, getSettings, putSettings, refreshSettings, back, fmtBytes, fmtDate }
 
+import { many } from './i18n.js';
 const isLoopback = (h) => /^(127\.\d+\.\d+\.\d+|localhost|::1|\[::1\])$/i.test(String(h || '').trim());
 
 // ---------------------------------------------------------------- storage & traces
@@ -14,7 +15,7 @@ export async function openStorageModal(ctx) {
   let info;
   try { info = await api('/api/storage'); } catch (e) { toast(e.message, true); return; }
   const size = (b) => ctx.fmtBytes(b) || '0 B';
-  const files = (n) => T(n === 1 ? '{0} file' : '{0} files', Number(n) || 0);
+  const files = (n) => many(Number(n) || 0, '1 file', '{0} files');
   const CATS = [
     ['outputs', 'Command outputs'], ['checkpoints', 'Checkpoints'], ['snapshots', 'Snapshots'], ['screenshots', 'Screenshots'],
     ['sessions', 'Chats (never removed)'], ['telemetry', 'Turn timings'],
@@ -23,7 +24,7 @@ export async function openStorageModal(ctx) {
   const CHOICES = [7, 14, 30, 60, 90, 180, 365];
   const saved = Number.isFinite(Number(info.retentionDays)) ? Number(info.retentionDays) : (st.retentionDays ?? 30);
   const choices = [...new Set([...CHOICES, saved])].filter((d) => d > 0).sort((a, b) => a - b);
-  const dayText = (d) => (d > 0 ? T('{0} days', d) : T('Never'));
+  const dayText = (d) => (d > 0 ? many(d, '1 day', '{0} days') : T('Never'));
   // The parts that change with the limit: the reclaimable sum, each row's "older than the limit", and why Clean now is off.
   const live = (inf) => {
     const rows = CATS.map(([k, label]) => {
@@ -36,7 +37,7 @@ export async function openStorageModal(ctx) {
     ${rows}`;
   };
   const why = (inf) => (inf.retentionDays > 0
-    ? (inf.reclaimableFiles ? '' : T('Nothing is older than {0} days yet.', inf.retentionDays))
+    ? (inf.reclaimableFiles ? '' : many(inf.retentionDays, 'Nothing is older than 1 day yet.', 'Nothing is older than {0} days yet.'))
     : T('Never: old files stay until you pick a limit.'));
   const last = info.lastClean ? T('Last cleaned {0}: {1} removed, {2} freed.', ctx.fmtDate(info.lastClean.at), files(info.lastClean.removedFiles), size(info.lastClean.freedBytes)) : '';
   openModal(`<h2>${esc(T('Storage & traces'))}</h2>
@@ -84,7 +85,7 @@ export async function openStorageModal(ctx) {
     cleanBtn.onclick = async () => {
       const d = days();
       if (!d) return;
-      if (!(await confirmDialog(T('Remove files older than {0} days?', d), T('Old command outputs, checkpoints, snapshots and screenshots. Chats are kept. Restoring a checkpoint older than that will not be possible.'), T('Remove')))) return;
+      if (!(await confirmDialog(many(d, 'Remove files older than 1 day?', 'Remove files older than {0} days?'), T('Old command outputs, checkpoints, snapshots and screenshots. Chats are kept. Restoring a checkpoint older than that will not be possible.'), T('Remove')))) return;
       if (!(await save())) return;
       const r = await api('/api/storage/clean', { method: 'POST', body: JSON.stringify({ retentionDays: d }) }).catch((e) => ({ ok: false, error: e.message }));
       if (r.skipped === 'already_running') toast(T('A clean-up is already running.'));

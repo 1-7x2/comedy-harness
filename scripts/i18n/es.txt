@@ -4022,3 +4022,134 @@
 4097	buscar archivos por su nombre
 4098	buscando archivos «{0}»
 4099	la lista de herramientas
+4100	(sin resultado)
+4101	/compact lo hace ahora
+4102	1 chat te espera
+4103	1 día
+4104	1 carpeta extra
+4105	1 archivo
+4106	1 archivo cambiado
+4107	1 archivo cambió desde entonces.
+4108	1 hallazgo
+4109	1 fotograma
+4110	1 mensaje tuyo
+4111	1 llamada al modelo
+4112	1 línea más
+4113	1 plugin
+4114	1 problema
+4115	1 reinicio
+4116	1 habilidad
+4117	1 símbolo
+4118	1 herramienta lista
+4119	1 turno
+4120	1 palabra
+4121	Un modelo en este PC: no hay nada que pagar.
+4122	Añade uno, o activa el catálogo models.dev en Configuración → Modelos y claves → Precios y gastos. La cifra real está en el panel del proveedor.
+4123	Añadido a **{0}**.
+4124	Permitir siempre {0} en este chat
+4125	Permitir siempre {0} fuera de la carpeta en este chat
+4126	Cualquier servidor compatible con la API Chat Completions de OpenAI: {0}.
+4127	La visión integrada miró la imagen
+4128	La visión integrada miró {0} imágenes
+4129	Contexto: {0} / {1} tokens
+4130	1 palabra copiada
+4131	Texto copiado
+4132	Costo: {0} no lo indica y no hay precio para este modelo.
+4133	No se pudo crear una carpeta de proyecto: {0}
+4134	Falló tras 1 reinicio
+4135	¿Eliminar 1 chat?
+4136	1 chat eliminado
+4137	Download Guard sigue preguntando antes de instalar o descargar algo.
+4138	Ahora cada una muestra la otra en “Related”.
+4139	1 recuerdo exportado → {1}
+4140	Exportado de Comedy Harness el {0}
+4141	{0} recuerdos exportados → {1}
+4142	Carpeta: {0}.
+4143	Olvidado: {0}
+4144	Recuerdos importados: {0} nuevos, {1} actualizados, {2} omitidos
+4145	Indexado: {0}, {1}.
+4146	Indexado: {0}, {1}. Actualizado {2}.
+4147	**{0}** y **{1}** están enlazadas.
+4148	Enlazada con: {0}.
+4149	Conflictos de fusión en 1 archivo: resuélvelos o cancela la fusión.
+4150	Próxima petición: unos {0} tokens.
+4151	Todavía no hay modelos disponibles.
+4152	No queda espacio antes de que los mensajes antiguos se compacten solos
+4153	No válidos: {0}.
+4154	Todavía no hay nada de más de 1 día.
+4155	Ollama está en marcha, pero no tiene modelos. Abre **Modelos locales** para conseguir uno, o añade una clave API (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter y {0} más) en **Configuración → Modelos y claves**.
+4156	Inicia Ollama, o añade una clave API (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter y {0} más) en **Configuración → Modelos y claves**.
+4157	Carpeta del proyecto:
+4158	Leyó el texto de la imagen
+4159	Leyó el texto de {0} imágenes
+4160	¿Quitar los archivos de más de 1 día?
+4161	Reglas para comandos y sitios web en todos los proyectos.
+4162	Reglas del proyecto {0}.
+4163	**{0}** está guardada en tu bóveda **{1}**.
+4164	1 bucle detenido
+4165	Etiquetas: {0}.
+4166	La conexión se cortó a mitad de la respuesta: sigue donde se quedó en {0} s.
+4167	Se cortó la conexión: se reintenta en {0} s.
+4168	La última ejecución
+4169	La copia nueva parte del último commit: 1 cambio sin confirmar de la carpeta no está en ella.
+4170	Este chat:
+4171	Este comando parece una descarga:
+4172	Esto estima lo seguro que está el modelo, no si tiene razón. La IA puede equivocarse.
+4173	Herramienta: {0}
+4174	Bajo el título “{0}”.
+4175	Usa **Abrir en Obsidian**, arriba, para verla.
+4176	Tus chats del último día
+4177	unos {0} tokens
+4178	a los {0} tokens en modelos de API
+4179	al {0}% de la ventana
+4180	conectado
+4181	no se pudo leer
+4182	traspaso
+4183	no funcionó
+4184	clave {0}
+4185	todavía no hay llamadas al modelo (o se hicieron antes de contar el uso).
+4186	sin conexión
+4187	listo
+4188	guardado por la memoria automática
+4189	guardado por el agente
+4190	guardado por ti
+4191	preferencia
+4192	dato
+4193	regla
+4194	nota
+4195	{0} eliminado
+4196	{0} archivos cambiados
+4197	{0} hallazgos
+4198	{0} de la caché
+4199	{0} de entrada
+4200	{0} mensajes tuyos
+4201	{0} llamadas al modelo
+4202	{0} más antes de que los mensajes antiguos se compacten solos
+4203	{0} nuevos, {1} actualizados, {2} ya estaban al día.
+4204	{0} de ellos vinieron de la caché del proveedor
+4205	{0} de salida
+4206	{0} plugins
+4207	{0} problemas
+4208	{0} habilidades
+4209	{0} símbolos
+4210	{0} herramientas listas
+4211	{0} turnos
+4212	{0} descargado de la memoria
+4213	No se pudieron leer los chats.
+4214	Por modelo:
+4215	Enviado al modelo: {0} tokens
+4216	Escrito por el modelo: {0} tokens
+4217	Los ayudantes cuentan en este chat. Los títulos y resúmenes no.
+4218	Adjunto: {0}
+4219	Recuerdo actualizado: {0}
+4220	Haz clic en una de arriba para abrirla en Obsidian.
+4221	**{0}** tiene 1 nota:
+4222	**{0}** tiene {1} notas:
+4223	; el modelo no pudo escribir un resumen, así que es una simple lista de lo ocurrido
+4224	este chat {0} de {1}
+4225	hoy {0} de {1}
+4226	Límite de gasto alcanzado
+4227	Aviso de gasto
+4228	Gasto
+4229	sin límites
+4230	1 fotograma, con la etiqueta que ve la IA debajo.
