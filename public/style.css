@@ -471,6 +471,26 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 .md details:not(.callout) { margin: 6px 0 10px; }
 .md details:not(.callout) > summary { cursor: pointer; }
 .md h5, .md h6 { margin: 14px 0 6px; font-size: 1em; } .md h6 { color: var(--muted); }
+/* what chats and notes add: small lines, definition lists, short forms, spoilers, footnotes, links to a heading */
+.md .md-fine, .md.body .md-fine { color: var(--muted); margin: 2px 0 10px; line-height: 1.5; }
+.md dl { margin: 6px 0 12px; } .md dt { font-weight: 600; margin-top: 8px; } .md dd { margin: 2px 0 4px 20px; color: var(--muted); }
+.md li:has(> .md-box, > p > .md-box) { list-style: none; margin-left: -20px; }
+.md abbr[title] { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.md rt { color: var(--muted); }
+.md-spoiler { position: relative; cursor: pointer; }
+.md-spoiler input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.md-spoiler span { background: var(--line-2); border-radius: 5px; padding: 1px 5px; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background .15s; }
+.md-spoiler input:not(:checked) + span, .md-spoiler input:not(:checked) + span * { color: transparent !important; user-select: none; }
+.md-spoiler input:not(:checked) + span img { visibility: hidden; }
+.md-spoiler:hover input:not(:checked) + span { background: var(--faint); }
+.md-spoiler input:checked + span { background: var(--hover); }
+.md-spoiler input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.md .md-fn, .md .md-back, .md .md-jump { background: none; border: 0; padding: 0; color: var(--accent); }
+.md .md-fn { padding: 0 2px; font-size: 1em; line-height: 1; } .md .md-fn:hover, .md .md-back:hover, .md .md-jump:hover { text-decoration: underline; }
+.md .md-notes { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 8px; font-size: .88em; line-height: 1.55; color: var(--muted); }
+.md .md-notes ol { margin: 0; padding-left: 20px; } .md .md-notes li { margin: 3px 0; overflow-wrap: anywhere; }
+.md-here { animation: md-here 1.6s ease-out; border-radius: 4px; }
+@keyframes md-here { 0%, 40% { background: var(--accent-soft); } 100% { background: transparent; } }
 .md .hljs { color: var(--text); }
 .hljs-comment, .hljs-quote { color: #7d7d7d; font-style: italic; }
 .hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-tag, .hljs-name { color: #f4678a; }

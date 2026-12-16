@@ -4018,3 +4018,5 @@
 4092	json, md oder html und ein Dateiname
 4093	ein Dateiname
 4094	Während die KI arbeitet
+4095	Verborgenen Text anzeigen
+4096	Zurück zum Text

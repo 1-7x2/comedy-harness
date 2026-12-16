@@ -4015,3 +4015,5 @@
 4092	json, md, atau html, dan nama berkas
 4093	nama berkas
 4094	Selama AI bekerja
+4095	Tampilkan teks tersembunyi
+4096	Kembali ke teks

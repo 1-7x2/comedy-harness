@@ -4031,3 +4031,5 @@
 4092	json, md or html, and a file name
 4093	a file name
 4094	While the AI works
+4095	Show the hidden text
+4096	Back to the text

@@ -6,6 +6,7 @@ import { openLocalEnginesModal, openProviderSignInModal, openPricesModal, openPr
 import { CHECK_TOOL, checkMessages, judgeCheck } from '/providercheck.js';
 import { openStorageModal, openWebhooksModal, openTrustModal } from '/settingsmore.js';
 import { parseShellEscape, shellContextNote } from '/shellescape.js';
+import { EMOJI } from '/emoji.js';
 import { COMMAND_GROUPS, commandsFor, findCommand, groupCommands, searchCommands, didYouMean, commandOf, isToneTag } from '/commands.js';
 import { mentionAt, mentionKind, mentionText, putMention, matching, chatText } from '/mentions.js';
 import { buildHandoffDraft } from '/handoff.js';
@@ -119,6 +120,7 @@ window.comedyHooks = hooks;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = window.escapeHtml;
+window.EMOJI_NAMES = EMOJI; // (:warning: and the like, public/markdown.js)
 const md = window.renderMarkdown;
 // Text the AI wrote reads the same everywhere it shows (thinking, helpers' answers, plan steps, questions, its
 // summaries): Markdown like a reply. mdi is for one-line places.
@@ -4378,8 +4380,10 @@ const isTyping = (m) => typed.has(m) && Math.floor(typed.get(m)) < (m.content ||
 // fence that is one or two backticks so far (one more code line), "2" before its ". " (a new paragraph, then a list
 // item), a lone "-" or "=" (turns the line above into a heading for a moment), and trailing blank lines (an empty
 // code line). Drawn early, each made the reply grow and shrink again.
-// So is a picture that is still being named: "![a frog](web:fro" is not shown as text on its way to being a picture.
-const holdOpenFence = (text) => text.replace(/\n[ \t]*(?:`{1,2}|\d{1,3}[.)]?|[-*+=]{1,3})$/, '\n').replace(/!\[[^\]\n]*(?:\](?:\([^)\n]*)?)?$/, '').replace(/[ \t]*\n+$/, '');
+// So is a picture that is still being named ("![a frog](web:fro" is not shown as text on its way to being a picture), and
+// an HTML tag that is still being written ("<span style="col"), but not in a code block.
+const inFence = (text) => (text.match(/^[ \t]*(?:`{3,}|~{3,})/gm) || []).length % 2 === 1;
+const holdOpenFence = (text) => text.replace(/\n[ \t]*(?:`{1,2}|\d{1,3}[.)]?|[-*+=]{1,3}|-#|:{1,3})$/, '\n').replace(/!\[[^\]\n]*(?:\](?:\([^)\n]*)?)?$/, '').replace(/<\/?[a-z][^<>\n]{0,200}$/i, (tag) => (inFence(text) ? tag : '')).replace(/[ \t]*\n+$/, '');
 function shownThink(m) {
   const n = typedThink.get(m);
   return n == null ? (m.reasoning || '') : (m.reasoning || '').slice(0, Math.floor(n));
@@ -5294,10 +5298,11 @@ const NOTE_STYLE = [
   '- Formulas in LaTeX: $...$ inside a sentence, $$...$$ on lines of their own for one that matters. Write the whole expression ($1425 \\times 5 = 7125$), not only the result, and say what each symbol means. Chemistry: $\\ce{H2O}$. Money and plain numbers stay plain text ($5, 7,125).',
   '- Keep spacing that matters in a fenced text block: ASCII art, a folder tree, or a small diagram with arrows (Idea ──> Draft ──> Review). A flowchart may be a mermaid block: about a dozen boxes at most, node labels in double quotes. Code goes in a fenced block with its language.',
   '- A tip, warning or key takeaway may be a callout: "> [!tip] Title" on its own line, then lines starting with ">". Use ==highlight== only for the one fact that matters most and *italics* for terms.',
+  '- Also drawn, for when the text needs it or the user asks how it looks: ~~struck out~~, <u>underlined</u>, <small>small</small> or <big>big</big> text, a small side note on its own line ("-# like this"), H<sub>2</sub>O and x<sup>2</sup>, <kbd>Ctrl</kbd>, <span style="color:green">coloured</span> text, <p align="center">centred</p>, - [ ] task lists, footnotes ("[^1]" in the text and "[^1]: the source" at the end), "Term" with ": its meaning" on the next line, ||a spoiler|| shown on a click, <details><summary>Title</summary> for long extras, and [a link](#heading) to a heading of your reply.',
 ].join('\n');
 // (interactive replies are for the chat a person reads: a helper's report to its lead stays text)
 const uiRule = (s, lean) => (s.subagent || s.automation ? [] : [lean ? UI_RULE_LEAN : UI_RULE]);
-const NOTE_STYLE_LEAN = '- What you write in the chat (not in files) reads like clear notes in Markdown: a quick question gets a short plain answer; an explanation gets ## headings, bullets with **bold lead-ins**, numbered steps, a table to compare, LaTeX for formulas ($...$, $$...$$, the whole expression), a fenced text block for ASCII art or arrow diagrams, a mermaid block for a flowchart.';
+const NOTE_STYLE_LEAN = '- What you write in the chat (not in files) reads like clear notes in Markdown: a quick question gets a short plain answer; an explanation gets ## headings, bullets with **bold lead-ins**, *italics*, <small>small text</small>, numbered steps, a table to compare, LaTeX for formulas ($...$, $$...$$, the whole expression), a fenced text block for ASCII art or arrow diagrams, a mermaid block for a flowchart.';
 const CRAFT = `How to answer well:
 - Work out what the user actually wants, including the tone they wrote in. If a request is ambiguous in a way that matters, ask one short question; otherwise make a sensible assumption and say what it was.
 - For anything tricky (math, logic, code, multi-step questions), reason it through step by step before answering, and double-check numbers, names, dates and code.

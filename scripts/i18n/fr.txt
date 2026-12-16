@@ -4018,3 +4018,5 @@
 4092	json, md ou html, et un nom de fichier
 4093	un nom de fichier
 4094	Pendant que l’IA travaille
+4095	Afficher le texte masqué
+4096	Revenir au texte
