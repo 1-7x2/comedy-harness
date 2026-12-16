@@ -23,7 +23,7 @@ export function mentionKind(q) {
 }
 // What a picked thing looks like in the message: @src/app.js, @"My notes.txt", @note:"Garden plan".
 export function mentionText(type, label) {
-  const name = String(label || '').replace(/["\n\r]+/g, ' ').trim();
+  const name = String(label || '').replace(/["\n\r]+/g, ' ').replace(/ {2,}/g, ' ').trim();
   const shown = /\s/.test(name) ? `"${name}"` : name;
   return MENTION_KINDS.includes(type) ? `@${type}:${shown}` : `@${shown}`;
 }

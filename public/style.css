@@ -226,7 +226,7 @@ textarea:focus-visible, input:focus-visible { outline: none; }
 .mhint { color: var(--faint); }
 .k-args { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .k-args .btn { flex: none; }
-#sk-find { width: 100%; margin: 4px 0 2px; }
+
 .menu .m-sep { height: 1px; background: var(--line); margin: 5px 4px; }
 .menu .m-item { padding: 7px 10px; border-radius: 9px; cursor: pointer; display: flex; gap: var(--gap-9); align-items: center; }
 .menu .m-item:hover, .menu .m-item.sel { background: var(--hover); }

@@ -7407,7 +7407,10 @@ async function handleApi(req, res, url) {
     const { workspace, path: rel } = await readBody(req);
     try {
       if (!workspace) throw new Error(`${NO_FOLDER}: use a full path`);
-      const file = resolveIn(workspace, rel);
+      // Only from inside the folder, also behind a link: the menu lists nothing else.
+      const [root, file] = await Promise.all([fsp.realpath(resolveIn(workspace, '.')), fsp.realpath(resolveIn(workspace, rel))]);
+      const inside = path.relative(root, file);
+      if (!inside || inside.split(path.sep)[0] === '..' || path.isAbsolute(inside)) throw new Error('that file is outside the working folder');
       const st = await fsp.stat(file);
       if (!st.isFile()) throw new Error('not a file');
       if (st.size > 200e6) throw new Error('file is larger than 200 MB');

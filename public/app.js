@@ -9178,7 +9178,7 @@ async function send(opts = {}) {
     if (slashRes === true) {
       input.value = ''; autosize(); hideSlash(); keepDraft();
       // A command that took no files leaves them in the box. A mode or a model is only a switch: they go with what you write next.
-      if (boxAtts.length && state.current?.id === s.id && !/^\/(?:plan|agent|chat|goal|boost|mode|think|fast|ratio|models?)\b/i.test(text)) toast(T('{0} doesn’t use attached files, so they are still in the message box.', text.split(/\s/)[0]));
+      if (boxAtts.length && state.current?.id === s.id && !/^\/(?:plan|agent|chat|goal|boost|mode|think|effort|fast|ratio|models?|perm|style|skills|offline|help)\b/i.test(text)) toast(T('{0} doesn’t use attached files, so they are still in the message box.', text.split(/\s/)[0]));
       return;
     }
     if (typeof slashRes === 'string' && slashRes) { text = slashRes; memText = rawInput.replace(/^\/\S*\s*/, ''); }
@@ -9692,9 +9692,9 @@ async function skillDoctor(s) {
 }
 const PERM_WORDS = 'ask, reads, workspace, sandbox, auto, dontask, turbo';
 // Everything that runs as /name in this chat: the app's commands (public/commands.js), your saved prompts, and what
-// plugins, mods, extensions and MCP servers add. own: its description is somebody's own words, never translated.
+// plugins, mods, extensions and MCP servers add. own: its description is somebody's own words, never translated (the prompts that come with the app are).
 const ARGS_RE = /\$ARGUMENTS\b/;
-const savedCommand = (g) => (k) => ({ c: `/${k.name}`, g, d: k.description || (k.plugin ? T('A command from the plugin {0}', k.plugin) : T('Saved prompt')), own: true, skill: true, ...(ARGS_RE.test(k.prompt || '') ? { need: true, next: 'what goes into the prompt' } : { next: 'anything to add' }) });
+const savedCommand = (g) => (k) => ({ c: `/${k.name}`, g, d: k.description || (k.plugin ? T('A command from the plugin {0}', k.plugin) : T('Saved prompt')), own: !!k.plugin, skill: true, ...(ARGS_RE.test(k.prompt || '') ? { need: true, next: 'what goes into the prompt' } : { next: 'anything to add' }) });
 const allCommands = () => [...commandsFor('app'), ...(state.settings.skills || []).map(savedCommand('saved')),
   ...(state.customizations?.pluginCommands || []).map(savedCommand('plugins')),
   ...[...(state.modCommands || new Map())].map(([c, x]) => ({ c: `/${c}`, g: 'plugins', d: x.description || T('A command from the mod {0}', x.mod), own: true })),
@@ -12768,7 +12768,7 @@ function openSkills(edit) {
     <button class="btn small" data-use-cmd="${esc(x.c)}">Use</button></div>`).join('')}</section>`).join('');
   const books = (state.customizations?.skills || []).filter((k) => k.enabled !== false).length;
   openModal(`<h2>Skills</h2><p class="sub">Everything you can run from a chat by typing <code>/name</code>. Your saved prompts travel with your settings when you export.</p>
-    <input type="text" id="sk-find" placeholder="${esc(T('Find a command by its name or what it does'))}" autocomplete="off" spellcheck="false">
+    <div class="field"><input type="text" id="sk-find" placeholder="${esc(T('Find a command by its name or what it does'))}" autocomplete="off" spellcheck="false"></div>
     <section data-sk-group><h3 class="set-h">Saved prompts <span class="muted">· ${skills.length}</span></h3>${rows || '<p class="empty-note">No saved prompts yet.</p>'}</section>
     ${cmds}<p class="empty-note hidden" id="sk-none">${esc(T('No command like that. Try another word.'))}</p>
     <h3 class="set-h">Playbooks <span class="muted">· ${books}</span></h3>
