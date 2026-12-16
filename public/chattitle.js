@@ -1,0 +1,24 @@
+// A chat's name from what is in it, without asking a model: the first words you wrote or, in a chat that only has the
+// app's own answers, what those are (/joke: the joke's first sentence, /cost: "Cost", /status: "Status", a chess board:
+// "Chess with …", !npm test: that). public/app.js gives every chat this name at once; the model writes a better one after
+// its first answer. say: the app's translator. No DOM here.
+const MAX = 48;
+const cut = (text) => { const all = [...text]; if (all.length <= MAX) return text; const part = all.slice(0, MAX).join(''); const at = part.lastIndexOf(' '); return `${(at > MAX * 0.6 ? part.slice(0, at) : part).replace(/[\s:,;.]+$/, '')}…`; };
+const plain = (text) => text.replace(/[`*_#>|]+/g, '').replace(/\s+/g, ' ').trim();
+
+export const firstAsked = (messages) => (messages || []).find((m) => m.role === 'user' && !m.shell);
+export function titleFromMessages(messages, say = (x) => x) {
+  const list = messages || []; const asked = firstAsked(list);
+  if (asked) return cut(String(asked.typed || asked.content || asked.attachments?.[0]?.name || '').replace(/\s+/g, ' ').trim());
+  for (const m of list) {
+    if (m.kind === 'chess') { const who = m.chess?.opponent?.name; return who ? say('Chess with {0}', who) : say('Chess'); }
+    if (m.shell?.command) return cut(`!${m.shell.command}`.replace(/\s+/g, ' '));
+    if (m.role !== 'assistant' || !m.content) continue;
+    if (m.model?.name === 'cost') return say('Cost');
+    const line = String(m.content).split('\n').find((l) => plain(l)) || '';
+    const heading = /^\s*(?:#+\s+(.+)|\*\*(.+?)\*\*)/.exec(line);
+    const text = plain(heading ? heading[1] || heading[2] : /^.*?(?:[?!。？！]|\.(?=\s|$))/.exec(plain(line))?.[0] || line).replace(/\s*[:：.。]$/, '');
+    if (text) return cut(text);
+  }
+  return '';
+}

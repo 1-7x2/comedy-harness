@@ -8,6 +8,7 @@ import { openStorageModal, openWebhooksModal, openTrustModal } from '/settingsmo
 import { parseShellEscape, shellContextNote } from '/shellescape.js';
 import { EMOJI } from '/emoji.js';
 import { fileTitle } from '/filename.js';
+import { titleFromMessages, firstAsked } from '/chattitle.js';
 import { plainJoke } from '/plugins/jokes.js';
 import { toolListing, listAsked, moreLike } from '/toollist.js';
 import { COMMAND_GROUPS, commandsFor, findCommand, groupCommands, searchCommands, didYouMean, commandOf, isToneTag } from '/commands.js';
@@ -736,11 +737,6 @@ function applyTheme() {
   document.documentElement.dataset.theme = 'dark';
 }
 
-// "OFFLINE" next to the HARNESS tag whenever this computer has no network connection.
-function renderOffline() { const b = $('#offline-badge'); if (b) b.hidden = navigator.onLine; }
-addEventListener('online', renderOffline);
-addEventListener('offline', renderOffline);
-renderOffline();
 
 // Whole-screen-pixel gaps. At 125% display scaling a 2px gap is 2.5 screen pixels, which gets rounded to 3 on
 // one side of a box and 2 on the other. --g2 is the nearest whole number of screen pixels at or below 2px
@@ -1065,7 +1061,7 @@ function physicalModelFor(s, fallbackText = '') {
     const prev = physicalModels().find((x) => x.provider === s.lastRouted.provider && x.name === s.lastRouted.name);
     if (prev) return prev;
   }
-  return routeTurn({ virtualModel: m, text: fallbackText, mode: s?.mode || 'chat', candidates: physicalModels(), online: navigator.onLine !== false, settings: state.settings })?.model || physicalModels()[0] || null;
+  return routeTurn({ virtualModel: m, text: fallbackText, mode: s?.mode || 'chat', candidates: physicalModels(), online: netState.online, settings: state.settings })?.model || physicalModels()[0] || null;
 }
 function activeModel() {
   const s = state.current;
@@ -1878,17 +1874,20 @@ async function startSelfUpdate() {
   }
 }
 
-// ---- Offline notice (public/offline.js): only while there's no internet connection or no Wi-Fi. The browser's
-// own flag answers at once when the network goes; the server's check (/api/net) catches Wi-Fi without internet.
-const netState = { online: true, hidden: false };
+// ---- Offline notice (public/offline.js): only while there's no internet connection or no Wi-Fi. The server's check
+// (/api/net, lib/netcheck.js) decides, and asks more than once before it says no. The browser's own flag only says when
+// to ask: it can be wrong (a VPN, a virtual network, waking from sleep). While the notice shows, it asks every 10 seconds.
+const netState = { online: true, hidden: false, again: 0 };
 function setOffline(off) {
   netState.online = !off;
   if (!off) netState.hidden = false; // the next time it goes offline, the notice shows again
   $('#offline-note')?.classList.toggle('hidden', !off || netState.hidden);
+  if ($('#offline-badge')) $('#offline-badge').hidden = !off; // "OFFLINE" next to the HARNESS tag
+  clearTimeout(netState.again); if (off) netState.again = setTimeout(() => checkNet(true), 10000);
 }
 async function checkNet(force = false) {
-  if (!navigator.onLine) { setOffline(true); return; }
-  try { const r = await api(`/api/net${force ? '?force=1' : ''}`); setOffline(r?.online === false); } catch { /* the server is busy: keep it as it is */ }
+  try { const r = await api(`/api/net${force ? '?force=1' : ''}`); setOffline(r?.online === false); }
+  catch { if (!navigator.onLine || !netState.online) setOffline(true); } // no server to ask (a phone that lost its Wi-Fi), or a busy one: as it is
 }
 function openOfflineList() {
   const items = NEEDS_INTERNET.map((f) => `<li><b>${esc(T(f.name))}</b><span class="muted">${esc(T(f.note))}</span></li>`).join('');
@@ -1993,6 +1992,7 @@ async function openSession(id) {
   state.activeProjectId = proj?.id || null;
   if (proj) state.expandedProjects.add(proj.id);
   renderAll();
+  if (s.messages.length && ['New chat', 'New Conversation'].includes(s.title) && !isRunning(s.id)) touch(s, true, true); // (from before chats were named without a model)
   closeSidebarMobile();
   // Queued here, but you were in another chat when the reply finished (or the app closed first): the first waits in
   // the box when it is empty, the rest stay queued above it.
@@ -2244,9 +2244,19 @@ function queueAction(act, i) {
 
 const saveTimers = new Map();
 // keepTime: a settings-only change (model, mode, pin, rename…) saves the chat without moving it to the top.
+// A chat without a name gets one from what is in it (public/chattitle.js). s.autoNamed is the name the app gave: the
+// model's, or a chess opponent's, may still take its place, and one you wrote never changes.
+const unnamed = (s) => ['New chat', 'New Conversation'].includes(s.title) || (!!s.autoNamed && s.title === s.autoNamed);
+function nameChat(s) {
+  if (!state.settings.autoTitle || s.subagent || !unnamed(s)) return;
+  const name = titleFromMessages(s.messages, T);
+  if (!name || name === s.title) return;
+  s.title = name; s.autoNamed = name; if (state.current?.id === s.id) renderHeader();
+}
 function touch(s, immediate = false, keepTime = false) {
   if (!keepTime || !s.updated) s.updated = Date.now();
   if (!s.messages.length) { renderSidebar(); return; } // don't persist empty chats
+  nameChat(s);
   const summary = { id: s.id, title: s.title, created: s.created, updated: s.updated, pinned: !!s.pinned, model: s.model, mode: s.mode, workspace: s.workspace, noProject: !!s.noProject, noFolder: !!s.noFolder, workspaceExists: true, messageCount: s.messages.filter((m) => m.role !== 'tool').length };
   const i = state.sessions.findIndex((x) => x.id === s.id);
   // "(missing)" belongs to the folder it was found for: a chat moved to another folder (or to No project) drops it, and
@@ -6490,7 +6500,7 @@ async function runTurn(s, opts = {}) {
       mode: s.mode,
       hasHistoryImages: chatHasImages(s),
       candidates: physicalModels(),
-      online: navigator.onLine !== false,
+      online: netState.online,
       settings: state.settings,
     });
     if (!routed) { toast('No model available yet. Add an API key in Settings → Models & keys, or start Ollama.', true); return; }
@@ -8756,16 +8766,16 @@ function stopRun(id) {
 }
 
 async function maybeTitle(s, model) {
-  if (!['New chat', 'New Conversation'].includes(s.title) || !state.settings.autoTitle) return;
-  const firstUser = s.messages.find((m) => m.role === 'user');
+  if (!unnamed(s) || !state.settings.autoTitle) return;
+  const firstUser = firstAsked(s.messages);
   if (!firstUser) return;
-  const fallback = (firstUser.content || firstUser.attachments?.[0]?.name || 'Untitled').replace(/\s+/g, ' ').slice(0, 48);
-  s.title = fallback; touch(s, true); if (state.current?.id === s.id) renderHeader();
+  const fallback = titleFromMessages(s.messages, T) || 'Untitled';
+  s.title = fallback; delete s.autoNamed; touch(s, true); if (state.current?.id === s.id) renderHeader();
   try {
     const reply = s.messages.find((m) => m.role === 'assistant' && m.content)?.content || '';
     const t = await complete(model, [
       { role: 'system', content: 'You write short chat titles. Reply with the title only: 2 to 6 words, no quotes, no trailing punctuation, in the language the user wrote in. Make it a little playful if it fits.' },
-      { role: 'user', content: `User: ${(firstUser.content || '').slice(0, 800)}\nAssistant: ${reply.slice(0, 600)}` },
+      { role: 'user', content: `User: ${firstUser.typed ? `${firstUser.typed}\n` : ''}${(firstUser.content || '').slice(0, 800)}\nAssistant: ${reply.slice(0, 600)}` },
     ]);
     const clean = t.replace(/<think>[\s\S]*?<\/think>/g, '').trim().split('\n')[0].replace(/[`*_#]/g, '').replace(/^(title:\s*)/i, '').replace(/[\p{Extended_Pictographic}️‍]/gu, '').replace(/^["'“”\s]+|["'“”.\s]+$/g, '').slice(0, 60);
     if (clean && s.title === fallback) { s.title = clean; touch(s, true); if (state.current?.id === s.id) renderHeader(); }
@@ -9256,7 +9266,7 @@ async function send(opts = {}) {
       ? `${model.name} can’t see images. Turn on built-in vision on the attachment, or pick a model with the “vision” badge.`
       : `${model.name} can’t see images, so Comedy Harness’s built-in vision will describe them (not 100% accurate).`);
   }
-  s.messages.push({ id: uid(), role: 'user', content: text, attachments: atts, ts: Date.now(), ...(memText !== undefined && memText !== text ? { memText } : {}), ...(hookNote.length ? { hookNote: hookNote.join('\n\n').slice(0, 8000) } : {}), ...(localNote ? { localNote } : {}), ...(boxQuotes.length ? { quotes: boxQuotes.map((q) => ({ ...q })) } : {}) });
+  s.messages.push({ id: uid(), role: 'user', content: text, attachments: atts, ts: Date.now(), ...(memText !== undefined && memText !== text ? { memText, typed: rawInput.slice(0, 200) } : {}), ...(hookNote.length ? { hookNote: hookNote.join('\n\n').slice(0, 8000) } : {}), ...(localNote ? { localNote } : {}), ...(boxQuotes.length ? { quotes: boxQuotes.map((q) => ({ ...q })) } : {}) });
   s.model ||={ provider: model.provider, name: model.name };
   noteModelUsed(model); // the next new chat starts with it
   if (fromBox) {
@@ -13926,7 +13936,7 @@ function bindEvents() {
   if ($('#update-btn')) $('#update-btn').onclick = () => startSelfUpdate();
   if ($('#offline-more')) $('#offline-more').onclick = () => openOfflineList();
   if ($('#offline-x')) $('#offline-x').onclick = () => { netState.hidden = true; $('#offline-note').classList.add('hidden'); };
-  window.addEventListener('offline', () => setOffline(true));
+  window.addEventListener('offline', () => checkNet(true));
   window.addEventListener('online', () => { checkNet(true); refreshUpdateButton(); });
   if ($('#pr-pill')) $('#pr-pill').onclick = () => {
     const s = state.current; const n = Number($('#pr-pill').dataset.number) || null;

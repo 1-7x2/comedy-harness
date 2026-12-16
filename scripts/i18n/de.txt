@@ -4154,3 +4154,5 @@
 4228	Ausgaben
 4229	keine Limits gesetzt
 4230	1 Bild, darunter die Markierung, die die KI sieht.
+4231	Schach
+4232	Schach mit {0}

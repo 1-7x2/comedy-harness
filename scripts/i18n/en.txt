@@ -4167,3 +4167,5 @@
 4228	Spend
 4229	no caps set
 4230	1 frame, with the tag the AI sees under it.
+4231	Chess
+4232	Chess with {0}

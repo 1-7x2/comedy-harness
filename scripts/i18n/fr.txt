@@ -4154,3 +4154,5 @@
 4228	Dépenses
 4229	aucun plafond
 4230	1 image, avec dessous le repère que voit l’IA.
+4231	Échecs
+4232	Échecs avec {0}

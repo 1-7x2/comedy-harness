@@ -4153,3 +4153,5 @@
 4228	Gasto
 4229	sin límites
 4230	1 fotograma, con la etiqueta que ve la IA debajo.
+4231	Ajedrez
+4232	Ajedrez con {0}

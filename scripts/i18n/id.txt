@@ -4151,3 +4151,5 @@
 4228	Pengeluaran
 4229	belum ada batas
 4230	1 frame, dengan tag yang dilihat AI di bawahnya.
+4231	Catur
+4232	Catur dengan {0}

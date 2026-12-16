@@ -4153,3 +4153,5 @@
 4228	Gastos
 4229	sem limites
 4230	1 quadro, com a etiqueta que a IA vê embaixo.
+4231	Xadrez
+4232	Xadrez com {0}
