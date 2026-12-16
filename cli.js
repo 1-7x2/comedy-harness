@@ -3672,6 +3672,15 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     for (const k of cliExtCommands || []) push(k?.name, k?.description || '');
     return out;
   };
+  // An IDE's chat keeps its id when it starts over, so what was said moves to a saved chat of its own first (listed in
+  // the app and in /sessions): nothing is lost. Its id, or '' when there was nothing to keep.
+  const keepOldChat = async () => {
+    if (opts.noSave || !(rec.session.messages || []).length) return '';
+    await rec.save();
+    const old = { ...JSON.parse(JSON.stringify(rec.session)), id: srv.newId(), updated: Date.now() };
+    await srv.writeSession(old);
+    return old.id;
+  };
   const handleSlashLine = async (line, env) => {
     const isIde = env.surface === 'ide';
     const say = (plain, styled = null) => {
@@ -3767,6 +3776,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/exit':
           return { handled: true, exit: true };
         case '/new': {
+          const keptId = isIde ? await keepOldChat() : '';
           cliHooks('SessionEnd', { session_id: rec.id, reason: 'clear' }, workspace).catch(() => {});
           messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null;
           cliPendingAttachments.length = 0; cliInjected.length = 0;
@@ -3783,7 +3793,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               rec.session.updated = Date.now();
               await srv.writeSession(rec.session).catch(() => {});
             }
-            return say('Started a new conversation (cleared history).');
+            return say(`Started a new conversation (cleared history).${keptId ? ` The one before is saved as chat ${keptId}.` : ''}`);
           }
           await rec.save();
           rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave });
@@ -3812,8 +3822,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             ...(rec.session.addedFolders?.length ? [`- **Extra folders:** ${rec.session.addedFolders.map((x) => `\`${x}\``).join(', ')}`] : []),
             ...(branch ? [`- **Branch:** \`${branch}\``] : []),
             ...(vault ? [`- **Vault:** \`${vault}\``] : []),
-            '- **PR watch:** off',
-            `- **Automations:** ${autoCount ? `${autoCount} enabled (/schedule lists them)` : 'none'} · **Loops:** none`,
+            `- **Automations:** ${autoCount ? `${autoCount} enabled${isIde ? '' : ' (/schedule lists them)'}` : 'none'}`,
             `- **Chat:** \`${rec.id}\` · "${rec.session.title || 'New Conversation'}" (${userCount} message${userCount === 1 ? '' : 's'})`,
           ];
           return sayMd(lines.join('\n'));
@@ -3932,7 +3941,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           }
           if (!startIt) return isIde ? sayMd(`**Handoff draft** (not started):\n\n${draft}`) : { handled: true, reply: '' };
           if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
-          const fromId = rec.id;
+          const fromId = isIde ? await keepOldChat() : rec.id;
           messages.splice(1); said.length = 0; cliSummary = '';
           cliPendingAttachments.length = 0; cliInjected.length = 0;
           Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
@@ -4388,7 +4397,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           cust = srv.discoverCustomizations(workspace);
           if (!CLI_PROFILE) await loadCliExtensions(workspace).catch(() => {});
           env.onWorkspaceChanged?.();
-          return say(`Working folder -> ${workspace}`, `Working folder -> ${C.accentSoft}${workspace}${C.reset}`);
+          const untrusted = !isRemotePath && !srv.workspaceTrusted(workspace) ? '\nThis folder is not trusted yet, so its own hooks, MCP servers and extensions stay off. To trust it: comedy trust allow (in that folder).' : '';
+          return say(`Working folder -> ${workspace}${untrusted}`, `Working folder -> ${C.accentSoft}${workspace}${C.reset}${untrusted}`);
         }
         case '/add-dir': {
           const raw = arg.replace(/^["']|["']$/g, '').trim();
@@ -4616,6 +4626,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
 
     // Saved prompt or plugin command: let doTurn expand and send it.
     if (expandPrompt(line)) return { handled: false };
+    // The name of a guide ("/web-research solar panels"): the AI knows its guides and loads it.
+    if ((cust.skills || []).some((k) => k.enabled !== false && `/${k.name}`.toLowerCase() === typedCmd.toLowerCase())) return { handled: false };
 
     // Unknown command: suggest the closest commands with didYouMean.
     const known = [...commandsFor(isIde ? 'ide' : 'terminal'), ...extraCommandEntries()];

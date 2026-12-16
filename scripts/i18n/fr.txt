@@ -4014,3 +4014,6 @@
 4088	save et un nom de fichier
 4089	discover
 4090	un fichier image
+4091	un numéro de la liste
+4092	json, md ou html, et un nom de fichier
+4093	un nom de fichier

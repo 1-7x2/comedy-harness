@@ -29,7 +29,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/compact` | Resumir los mensajes antiguos para liberar contexto. Añade qué conservar: /compact &lt;enfoque&gt; | qué conservar | ✓ | ✓ | ✓ |
 | `/handoff` | Empezar un chat nuevo a partir de un resumen breve de este: /handoff &lt;próximo objetivo&gt; | el próximo objetivo | ✓ | ✓ | ✓ |
 | `/tree` | Las ramas de este chat: cambia a una, o lleva un resumen contigo | Terminal: un número, o summarize y un número | ✓ | ✓ |  |
-| `/rewind` | Deshacer los cambios de archivos de la IA hasta un mensaje |  | ✓ | ✓ | ✓ |
+| `/rewind` | Deshacer los cambios de archivos de la IA hasta un mensaje | Terminal: un número de la lista | ✓ | ✓ | ✓ |
 | `/retry` | Responder de nuevo al último mensaje. La respuesta anterior queda como rama |  | ✓ | ✓ | ✓ |
 | `/edit` | Cambiar tu último mensaje y enviarlo de nuevo | el texto nuevo | ✓ | ✓ |  |
 | `/btw` | Una pregunta aparte sobre este chat (no se añade) | tu pregunta (obligatorio) | ✓ | ✓ | ✓ |
@@ -46,8 +46,8 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/unarchive` | Devolver un chat archivado a las listas |  | ✓ | ✓ |  |
 | `/fork` | Bifurcar este chat en uno nuevo |  | ✓ | ✓ |  |
 | `/copy` | Copiar la última respuesta |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | Guardar este chat como archivo: /export json (se puede volver a importar), /export md o /export html | json, md o html | ✓ | ✓ | ✓ |
-| `/md` | Descargar este chat como Markdown |  | ✓ | ✓ |  |
+| `/export`, `/export-html` | Guardar este chat como archivo: /export json (se puede volver a importar), /export md o /export html | json, md o html · Terminal: json, md o html, y un nombre de archivo | ✓ | ✓ | ✓ |
+| `/md` | Descargar este chat como Markdown | Terminal: un nombre de archivo | ✓ | ✓ |  |
 | `/trace` | Cómo se llegó a la última respuesta, paso a paso | Terminal: save y un nombre de archivo | ✓ | ✓ |  |
 | `/sessions` | Ver los chats de esta carpeta |  |  | ✓ |  |
 | `/resume` | Seguir con otro chat: /resume &lt;id&gt; | el id del chat (obligatorio) |  | ✓ |  |
@@ -174,7 +174,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/roll`, `/dice` | Tirar dados: /roll d20, /roll 2d6+3 (sin tipo = pregunta qué dado) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Lanzar una moneda: /flip, /flip 5 | cuántas | ✓ | ✓ | ✓ |
 | `/chess` | Juega al ajedrez contra el modelo de este chat: /chess, /chess black 5, /chess 3+2, /chess no timer | black, un nivel, un reloj | ✓ |  |  |
-| `/joke` | Contar un chiste (sin gastar tokens) |  | ✓ | ✓ |  |
+| `/joke` | Contar un chiste (sin gastar tokens) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Bromeando: el ayudante de chistes y juegos de palabras lee este mensaje (/j o /hj en cualquier parte) | tu broma (obligatorio) | ✓ | ✓ | ✓ |
 
 <a id="saved-prompts"></a>

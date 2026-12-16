@@ -29,7 +29,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/compact` | Resume mensagens mais antigas para liberar contexto. Adicione o que manter: /compact &lt;foco&gt; | o que manter | ✓ | ✓ | ✓ |
 | `/handoff` | Inicia um novo chat a partir de um resumo curto deste: /handoff &lt;próximo objetivo&gt; | o próximo objetivo | ✓ | ✓ | ✓ |
 | `/tree` | Os branches deste chat: mude para um deles ou leve um resumo junto | Terminal: um número, ou summarize e um número | ✓ | ✓ |  |
-| `/rewind` | Desfazer as alterações de arquivos da IA até uma mensagem |  | ✓ | ✓ | ✓ |
+| `/rewind` | Desfazer as alterações de arquivos da IA até uma mensagem | Terminal: um número da lista | ✓ | ✓ | ✓ |
 | `/retry` | Responder de novo à última mensagem. A resposta antiga fica como um ramo |  | ✓ | ✓ | ✓ |
 | `/edit` | Mudar sua última mensagem e enviar de novo | o novo texto | ✓ | ✓ |  |
 | `/btw` | Uma pergunta paralela sobre este chat (não é adicionada) | sua pergunta (obrigatório) | ✓ | ✓ | ✓ |
@@ -46,8 +46,8 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/unarchive` | Trazer uma conversa arquivada de volta para as listas |  | ✓ | ✓ |  |
 | `/fork` | Ramificar este chat em um novo |  | ✓ | ✓ |  |
 | `/copy` | Copiar a última resposta |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | Salvar esta conversa como arquivo: /export json (pode ser importado de novo), /export md ou /export html | json, md ou html | ✓ | ✓ | ✓ |
-| `/md` | Baixar esta conversa como Markdown |  | ✓ | ✓ |  |
+| `/export`, `/export-html` | Salvar esta conversa como arquivo: /export json (pode ser importado de novo), /export md ou /export html | json, md ou html · Terminal: json, md ou html, e um nome de arquivo | ✓ | ✓ | ✓ |
+| `/md` | Baixar esta conversa como Markdown | Terminal: um nome de arquivo | ✓ | ✓ |  |
 | `/trace` | Como a última resposta foi feita, passo a passo | Terminal: save e um nome de arquivo | ✓ | ✓ |  |
 | `/sessions` | Listar as conversas desta pasta |  |  | ✓ |  |
 | `/resume` | Continuar outra conversa: /resume &lt;id&gt; | o id da conversa (obrigatório) |  | ✓ |  |
@@ -174,7 +174,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/roll`, `/dice` | Rolar dados: /roll d20, /roll 2d6+3 (sem tipo = pergunta qual dado) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Jogar uma moeda: /flip, /flip 5 | quantas | ✓ | ✓ | ✓ |
 | `/chess` | Jogue xadrez contra o modelo deste chat: /chess, /chess black 5, /chess 3+2, /chess no timer | black, um nível, um relógio | ✓ |  |  |
-| `/joke` | Contar uma piada (sem gastar tokens) |  | ✓ | ✓ |  |
+| `/joke` | Contar uma piada (sem gastar tokens) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Piada: o ajudante de piadas e trocadilhos lê esta mensagem (/j ou /hj em qualquer parte dela) | sua piada (obrigatório) | ✓ | ✓ | ✓ |
 
 <a id="saved-prompts"></a>

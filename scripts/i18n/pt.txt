@@ -4013,3 +4013,6 @@
 4088	save e um nome de arquivo
 4089	discover
 4090	um arquivo de imagem
+4091	um número da lista
+4092	json, md ou html, e um nome de arquivo
+4093	um nome de arquivo

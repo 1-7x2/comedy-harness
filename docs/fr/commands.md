@@ -29,7 +29,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/compact` | Résumer les anciens messages pour libérer du contexte. Ajoutez ce qu’il faut garder : /compact &lt;sujet&gt; | ce qu’il faut garder | ✓ | ✓ | ✓ |
 | `/handoff` | Démarrer une nouvelle discussion à partir d’un court résumé de celle-ci : /handoff &lt;prochain objectif&gt; | le prochain objectif | ✓ | ✓ | ✓ |
 | `/tree` | Les branches de cette discussion : passez à l’une d’elles, ou reportez-y un résumé | Terminal: un numéro, ou summarize et un numéro | ✓ | ✓ |  |
-| `/rewind` | Annuler les modifications de fichiers de l’IA jusqu’à un message |  | ✓ | ✓ | ✓ |
+| `/rewind` | Annuler les modifications de fichiers de l’IA jusqu’à un message | Terminal: un numéro de la liste | ✓ | ✓ | ✓ |
 | `/retry` | Répondre à nouveau au dernier message. L’ancienne réponse reste comme branche |  | ✓ | ✓ | ✓ |
 | `/edit` | Modifier votre dernier message et le renvoyer | le nouveau texte | ✓ | ✓ |  |
 | `/btw` | Une question annexe sur ce chat (pas ajoutée) | votre question (obligatoire) | ✓ | ✓ | ✓ |
@@ -46,8 +46,8 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/unarchive` | Remettre une discussion archivée dans les listes |  | ✓ | ✓ |  |
 | `/fork` | Dupliquer cette discussion dans une nouvelle |  | ✓ | ✓ |  |
 | `/copy` | Copier la dernière réponse |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | Enregistrer cette discussion dans un fichier : /export json (peut être réimporté), /export md ou /export html | json, md ou html | ✓ | ✓ | ✓ |
-| `/md` | Télécharger cette discussion en Markdown |  | ✓ | ✓ |  |
+| `/export`, `/export-html` | Enregistrer cette discussion dans un fichier : /export json (peut être réimporté), /export md ou /export html | json, md ou html · Terminal: json, md ou html, et un nom de fichier | ✓ | ✓ | ✓ |
+| `/md` | Télécharger cette discussion en Markdown | Terminal: un nom de fichier | ✓ | ✓ |  |
 | `/trace` | Comment la dernière réponse a été obtenue, étape par étape | Terminal: save et un nom de fichier | ✓ | ✓ |  |
 | `/sessions` | Lister les discussions de ce dossier |  |  | ✓ |  |
 | `/resume` | Reprendre une autre discussion : /resume &lt;id&gt; | l’id de la discussion (obligatoire) |  | ✓ |  |
@@ -174,7 +174,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/roll`, `/dice` | Lancer des dés : /roll d20, /roll 2d6+3 (sans type = demande quel dé) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Lancer une pièce : /flip, /flip 5 | combien | ✓ | ✓ | ✓ |
 | `/chess` | Jouer aux échecs contre le modèle de ce chat : /chess, /chess black 5, /chess 3+2, /chess no timer | black, un niveau, une pendule | ✓ |  |  |
-| `/joke` | Raconter une blague (sans dépenser de tokens) |  | ✓ | ✓ |  |
+| `/joke` | Raconter une blague (sans dépenser de tokens) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Blague : l’assistant blagues et jeux de mots lit ce message (/j ou /hj n’importe où dedans) | votre blague (obligatoire) | ✓ | ✓ | ✓ |
 
 <a id="saved-prompts"></a>

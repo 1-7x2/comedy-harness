@@ -132,19 +132,19 @@ test('the server says how many there are, hands over as many as asked, and gives
   assert.equal((await (await fetch(`${base}/api/obsidian/names?q=diary`, { headers: { 'x-comedy': '1' } })).json()).total, 0, 'a DO NOT READ folder stays out');
 });
 
-test('the page: both menus, the grey hint, "did you mean", Show more, and what picking something attaches', { timeout: 90000, skip: !findBrowser() && 'no Edge or Chrome here' }, async () => {
+test('the page: both menus, the grey hint, "did you mean", Show more, and what picking something attaches', { timeout: 180000, skip: !findBrowser() && 'no Edge or Chrome here' }, async () => {
   const found = findBrowser(); const profile = path.join(tmp, 'profile');
   const browser = spawn(typeof found === 'string' ? found : found.path || found.exe, buildLaunchArgs({ profileDir: profile, width: 1200, height: 850 }), { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
   let cdp = null;
   try {
-    const url = await new Promise((ok, no) => { let e = ''; browser.stderr.on('data', (d) => { e += d; const m = /ws:\/\/\S+/.exec(e); if (m) ok(m[0]); }); setTimeout(() => no(new Error('the browser did not start')), 25000).unref(); });
+    const url = await new Promise((ok, no) => { let e = ''; browser.stderr.on('data', (d) => { e += d; const m = /ws:\/\/\S+/.exec(e); if (m) ok(m[0]); }); setTimeout(() => no(new Error('the browser did not start')), 60000).unref(); });
     cdp = connectCdp(url); await cdp.ready;
     const { targetInfos } = await cdp.send('Target.getTargets');
     const { sessionId } = await cdp.send('Target.attachToTarget', { targetId: targetInfos.find((x) => x.type === 'page').targetId, flatten: true });
     const errors = []; cdp.on('Runtime.exceptionThrown', (e) => errors.push(e.exceptionDetails?.exception?.description || e.exceptionDetails?.text), sessionId);
     await cdp.send('Runtime.enable', {}, sessionId); await cdp.send('Page.enable', {}, sessionId);
     const ev = async (js) => { const r = await cdp.send('Runtime.evaluate', { expression: `(async()=>{${js}})()`, awaitPromise: true, returnByValue: true, userGesture: true }, sessionId); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
-    const until = async (js, what) => { for (let i = 0; i < 120; i++) { const v = await ev(`return ${js}`).catch(() => null); if (v) return v; await sleep(120); } throw new Error(`waited for ${what || js}`); };
+    const until = async (js, what) => { for (let i = 0; i < 300; i++) { const v = await ev(`return ${js}`).catch(() => null); if (v) return v; await sleep(120); } throw new Error(`waited for ${what || js}`); };
     const key = async (k, code) => { for (const type of ['keyDown', 'keyUp']) await cdp.send('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: code, ...(type === 'keyDown' && k === 'Enter' ? { text: '\r' } : {}) }, sessionId); await sleep(120); };
     const type = async (text, byLetter) => { // the box emptied, then typed in like a person does
       await ev("const i=document.querySelector('#input'); i.focus(); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true}))");
@@ -155,6 +155,8 @@ test('the page: both menus, the grey hint, "did you mean", Show more, and what p
     const rows = () => ev(`return ${open} ? [...document.querySelectorAll('#slash-menu .m-item')].map((x) => x.dataset.cmd || x.dataset.mval || (x.dataset.more ? 'more:' + x.dataset.more : 'send')) : null`);
     const box = () => ev("return document.querySelector('#input').value"); const hint = () => ev("return document.querySelector('#input-mirror .mhint')?.textContent || ''");
     const chips = () => ev("return [...document.querySelectorAll('#attachments .attach-chip')].map((x) => x.innerText.replace(/\\s+/g, ' ').trim())");
+    // What picking something with Enter or a click leaves in the box (a busy PC takes its time).
+    const boxIs = async (want) => { await until(`document.querySelector('#input').value === ${JSON.stringify(want)}`, `"${want}" in the box`); };
     const count = (k) => ev(`return document.querySelectorAll('#slash-menu [data-mtype="${k}"]').length`);
 
     await cdp.send('Page.navigate', { url: base }, sessionId);
@@ -166,12 +168,12 @@ test('the page: both menus, the grey hint, "did you mean", Show more, and what p
     assert.ok(await ev("return document.querySelectorAll('#slash-menu .m-group').length") >= COMMAND_GROUPS.length);
     await type('/slides'); assert.deepEqual(await rows(), ['/ppt']);
     // One that needs more words waits in the box, with a hint that goes away as soon as you type
-    await type('/calc'); await key('Enter', 13); assert.equal(await box(), '/calc '); assert.equal(await hint(), findCommand('/calc').next);
-    await cdp.send('Input.insertText', { text: '2' }, sessionId); await sleep(200); assert.equal(await hint(), ''); assert.equal(await box(), '/calc 2');
-    await type('/standup'); await key('Enter', 13); assert.equal(await box(), '/standup ', 'a prompt with $ARGUMENTS in it waits for them');
+    await type('/calc'); await key('Enter', 13); await boxIs('/calc '); await until("document.querySelector('#input-mirror .mhint')"); assert.equal(await hint(), findCommand('/calc').next);
+    await cdp.send('Input.insertText', { text: '2' }, sessionId); await boxIs('/calc 2'); await until("!document.querySelector('#input-mirror .mhint')", 'the hint to go away');
+    await type('/standup'); await key('Enter', 13); await boxIs('/standup '); // a prompt with $ARGUMENTS in it waits for them
     // Unknown: nothing is sent, the likely ones are offered and keep what was typed after the name
     await type('/cmopact the plan'); await key('Enter', 13); await until(open); assert.deepEqual(await rows(), ['/compact', 'send']); assert.equal(await box(), '/cmopact the plan');
-    await key('Enter', 13); assert.equal(await box(), '/compact the plan');
+    await key('Enter', 13); await boxIs('/compact the plan');
     await type('/vim'); await key('Enter', 13); await until(open); assert.deepEqual(await rows(), ['send'], 'a command of the terminal only');
     assert.equal(await ev("return document.querySelectorAll('#messages .msg').length"), 0, 'nothing was sent');
 
@@ -181,9 +183,9 @@ test('the page: both menus, the grey hint, "did you mean", Show more, and what p
     for (const n of [10, 13]) { await ev("document.querySelector('#slash-menu [data-more=chat]').click()"); await until(`document.querySelectorAll('#slash-menu [data-mtype=chat]').length === ${n}`, `${n} chats`); }
     assert.equal(await ev("return document.querySelector('#slash-menu [data-more=chat]')"), null, 'no Show more when all are there');
     // A name with spaces, letter by letter; the sentence goes on after it without the menu
-    await type('@shopping li', true); assert.deepEqual(await rows(), ['my docs/Shopping list.txt']); await key('Enter', 13); await until("document.querySelector('#attachments .attach-chip')");
-    assert.equal(await box(), '@"my docs/Shopping list.txt" '); for (const c of 'and') { await cdp.send('Input.insertText', { text: c }, sessionId); await sleep(60); } await sleep(300); assert.equal(await rows(), null);
-    await type('@rose'); await ev("document.querySelector('#slash-menu [data-mval=\"rose.png\"]').click()"); await until("document.querySelector('#attachments .attach-chip img')", 'the picture');
+    await type('@shopping li', true); await until("document.querySelectorAll('#slash-menu .m-item').length === 1"); assert.deepEqual(await rows(), ['my docs/Shopping list.txt']); await key('Enter', 13); await until("document.querySelector('#attachments .attach-chip')");
+    assert.equal(await box(), '@"my docs/Shopping list.txt" '); for (const c of 'and') { await cdp.send('Input.insertText', { text: c }, sessionId); await sleep(60); } await until(`!(${open})`, 'the menu to close'); assert.equal(await rows(), null);
+    await type('@rose'); await until("document.querySelector('#slash-menu [data-mval=\"rose.png\"]')"); await ev("document.querySelector('#slash-menu [data-mval=\"rose.png\"]').click()"); await until("document.querySelector('#attachments .attach-chip img')", 'the picture');
     await type('@note:gard'); await until(`${open} && document.querySelector('#slash-menu [data-mtype=note]')`); await key('Enter', 13); await until("[...document.querySelectorAll('#attachments .attach-chip')].some((x) => /note:Garden plan/.test(x.innerText))", 'the note');
     await type('@chat:city 0'); await until(`${open} && document.querySelector('#slash-menu [data-mtype=chat]')`); await key('Enter', 13); await until("[...document.querySelectorAll('#attachments .attach-chip')].some((x) => /chat:Trip to city 0/.test(x.innerText))", 'the chat');
     assert.ok((await chips()).some((x) => /chat:Trip to city 0 · the newest \d+ of 400 messages, the rest summarized/.test(x)), JSON.stringify(await chips()));

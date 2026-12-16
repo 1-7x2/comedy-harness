@@ -4027,3 +4027,6 @@
 4088	save, and a file name
 4089	discover
 4090	a picture file
+4091	a number from the list
+4092	json, md or html, and a file name
+4093	a file name

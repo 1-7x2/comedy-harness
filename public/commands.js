@@ -24,7 +24,7 @@ export const COMMANDS = [
   { c: '/compact', g: 'chats', in: 'ati', d: 'Summarize older messages to free up context. Add what to keep: /compact <focus>', next: 'what to keep', find: 'shorten tokens full memory' },
   { c: '/handoff', g: 'chats', in: 'ati', d: 'Start a new chat from a short brief of this one: /handoff <next goal>', next: 'the next goal', find: 'continue move' },
   { c: '/tree', g: 'chats', in: 'at', d: 'The branches of this chat: switch to one, or carry a summary over', nextT: 'a number, or summarize and a number', find: 'versions history' },
-  { c: '/rewind', g: 'chats', in: 'ati', d: 'Undo the AI’s file changes back to a message', find: 'restore revert back checkpoint' },
+  { c: '/rewind', g: 'chats', in: 'ati', d: 'Undo the AI’s file changes back to a message', nextT: 'a number from the list', find: 'restore revert back checkpoint' },
   { c: '/retry', g: 'chats', in: 'ati', d: 'Answer the last message again. The old answer stays as a branch', find: 'again redo regenerate' },
   { c: '/edit', g: 'chats', in: 'at', d: 'Change your last message and send it again', next: 'the new text', find: 'correct fix rewrite' },
   { c: '/btw', g: 'chats', in: 'ati', d: 'A side question about this chat (not added to it)', next: 'your question', need: true, find: 'ask quick aside' },
@@ -33,7 +33,7 @@ export const COMMANDS = [
   { c: '/recap', g: 'chats', in: 'ati', d: 'A short recap of this chat: what was done and what is left', find: 'summary summarize' },
   { c: '/context', g: 'chats', in: 'ati', d: 'What fills the context window, part by part', find: 'tokens full memory size' },
   { c: '/cost', g: 'chats', in: 'ati', d: 'Tokens used in this chat (and the cost, when the provider reports it)', find: 'price money usage spending' },
-  { c: '/status', g: 'chats', in: 'ati', d: 'Model, mode, folder, branch, PR watch and loops', find: 'info state' },
+  { c: '/status', g: 'chats', in: 'ati', d: 'Model, mode, folder, branch, PR watch and loops', t: 'Model, mode, folder, branch and automations', find: 'info state' },
   { c: '/insights', g: 'chats', in: 'ati', d: 'A report on your chats: activity, tools, models, projects', next: 'days, like 30', find: 'statistics stats usage' },
   { c: '/rename', also: ['/title'], g: 'chats', in: 'ati', d: 'Rename this chat: /rename New name', next: 'the new name', find: 'name' },
   { c: '/tag', g: 'chats', in: 'at', d: 'Tag this chat: /tag work (/tag -work takes it away)', next: 'a tag', find: 'label organize' },
@@ -41,8 +41,8 @@ export const COMMANDS = [
   { c: '/unarchive', g: 'chats', in: 'at', d: 'Bring an archived chat back into the lists', find: 'show restore' },
   { c: '/fork', g: 'chats', in: 'at', d: 'Fork this chat into a new one', find: 'copy duplicate branch' },
   { c: '/copy', g: 'chats', in: 'at', d: 'Copy the last reply', find: 'clipboard' },
-  { c: '/export', also: ['/export-html'], g: 'chats', in: 'ati', d: 'Save this chat as a file: /export json (can be imported again), /export md or /export html', next: 'json, md or html', find: 'download backup share' },
-  { c: '/md', g: 'chats', in: 'at', d: 'Download this chat as Markdown', find: 'export save text' },
+  { c: '/export', also: ['/export-html'], g: 'chats', in: 'ati', d: 'Save this chat as a file: /export json (can be imported again), /export md or /export html', next: 'json, md or html', nextT: 'json, md or html, and a file name', find: 'download backup share' },
+  { c: '/md', g: 'chats', in: 'at', d: 'Download this chat as Markdown', nextT: 'a file name', find: 'export save text' },
   { c: '/trace', g: 'chats', in: 'at', d: 'How the last answer was worked out, step by step', nextT: 'save, and a file name', find: 'reasoning thinking steps debug' },
   { c: '/sessions', g: 'chats', in: 't', d: 'List the chats in this folder', find: 'history previous' },
   { c: '/resume', g: 'chats', in: 't', d: 'Go on with another chat: /resume <id>', next: 'the chat’s id', need: true, find: 'continue open' },
@@ -106,7 +106,7 @@ export const COMMANDS = [
   // Works by itself
   { c: '/bg', g: 'auto', in: 'at', d: 'Hand a task to a background agent: it works on its own (see the Agents tab)', t: 'Hand a task to a background agent: it works on its own (comedy agents lists them)', next: 'the task', need: true, find: 'background helper parallel' },
   { c: '/loop', g: 'auto', in: 'a', d: 'Repeat a prompt: /loop 5m prompt, /loop list, /loop stop [id|all]', next: '5m and what to do', find: 'every again timer' },
-  { c: '/schedule', g: 'auto', in: 'at', d: 'Schedule a recurring automation', find: 'cron daily every timer' },
+  { c: '/schedule', g: 'auto', in: 'at', d: 'Schedule a recurring automation', t: 'List the automations and when each runs next', find: 'cron daily every timer' },
   { c: '/workflow', g: 'auto', in: 'ati', d: 'Run a saved workflow: /workflow name (no name: list them)', next: 'a workflow’s name', find: 'script steps' },
 
   // App and terminal
@@ -129,7 +129,7 @@ export const COMMANDS = [
   { c: '/roll', also: ['/dice'], g: 'fun', in: 'ati', d: 'Roll dice: /roll d20, /roll 2d6+3 (no type = asks which die)', next: 'd20, 2d6+3…', find: 'random game', skill: true },
   { c: '/flip', also: ['/coin'], g: 'fun', in: 'ati', d: 'Flip a coin: /flip, /flip 5', next: 'how many', find: 'random heads tails', skill: true },
   { c: '/chess', g: 'fun', in: 'a', d: 'Play chess against this chat’s model: /chess, /chess black 5, /chess 3+2, /chess no timer', next: 'black, a level, a clock', find: 'game' },
-  { c: '/joke', g: 'fun', in: 'at', d: 'Tell a joke (no tokens spent)', find: 'funny laugh' },
+  { c: '/joke', g: 'fun', in: 'ati', d: 'Tell a joke (no tokens spent)', find: 'funny laugh' },
   { c: '/j', also: ['/hj'], g: 'fun', in: 'ati', d: 'Joking: the joke and pun helper reads this message (/j or /hj anywhere in it)', next: 'your joke', need: true, find: 'pun funny tone' },
 ];
 

@@ -29,7 +29,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/compact` | Ältere Nachrichten zusammenfassen, um Kontext freizugeben. Ergänze, was bleiben soll: /compact &lt;Fokus&gt; | was bleiben soll | ✓ | ✓ | ✓ |
 | `/handoff` | Einen neuen Chat aus einer kurzen Zusammenfassung dieses Chats starten: /handoff &lt;nächstes Ziel&gt; | das nächste Ziel | ✓ | ✓ | ✓ |
 | `/tree` | Die Branches dieses Chats: zu einem wechseln oder eine Zusammenfassung mitnehmen | Terminal: eine Nummer oder summarize und eine Nummer | ✓ | ✓ |  |
-| `/rewind` | Die Dateiänderungen der KI bis zu einer Nachricht zurücknehmen |  | ✓ | ✓ | ✓ |
+| `/rewind` | Die Dateiänderungen der KI bis zu einer Nachricht zurücknehmen | Terminal: eine Nummer aus der Liste | ✓ | ✓ | ✓ |
 | `/retry` | Die letzte Nachricht noch einmal beantworten. Die alte Antwort bleibt als Zweig |  | ✓ | ✓ | ✓ |
 | `/edit` | Deine letzte Nachricht ändern und noch einmal senden | der neue Text | ✓ | ✓ |  |
 | `/btw` | Eine Nebenfrage zu diesem Chat (wird nicht übernommen) | deine Frage (erforderlich) | ✓ | ✓ | ✓ |
@@ -46,8 +46,8 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/unarchive` | Einen archivierten Chat zurück in die Listen holen |  | ✓ | ✓ |  |
 | `/fork` | Diesen Chat in einen neuen abzweigen |  | ✓ | ✓ |  |
 | `/copy` | Die letzte Antwort kopieren |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | Diesen Chat als Datei speichern: /export json (kann wieder importiert werden), /export md oder /export html | json, md oder html | ✓ | ✓ | ✓ |
-| `/md` | Diesen Chat als Markdown herunterladen |  | ✓ | ✓ |  |
+| `/export`, `/export-html` | Diesen Chat als Datei speichern: /export json (kann wieder importiert werden), /export md oder /export html | json, md oder html · Terminal: json, md oder html und ein Dateiname | ✓ | ✓ | ✓ |
+| `/md` | Diesen Chat als Markdown herunterladen | Terminal: ein Dateiname | ✓ | ✓ |  |
 | `/trace` | Wie die letzte Antwort zustande kam, Schritt für Schritt | Terminal: save und ein Dateiname | ✓ | ✓ |  |
 | `/sessions` | Die Chats in diesem Ordner auflisten |  |  | ✓ |  |
 | `/resume` | Mit einem anderen Chat weitermachen: /resume &lt;id&gt; | die id des Chats (erforderlich) |  | ✓ |  |
@@ -174,7 +174,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/roll`, `/dice` | Würfeln: /roll d20, /roll 2d6+3 (ohne Typ = fragt, welcher Würfel) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Eine Münze werfen: /flip, /flip 5 | wie viele | ✓ | ✓ | ✓ |
 | `/chess` | Schach gegen das Modell dieses Chats: /chess, /chess black 5, /chess 3+2, /chess no timer | black, eine Stufe, eine Uhr | ✓ |  |  |
-| `/joke` | Einen Witz erzählen (kostet keine Tokens) |  | ✓ | ✓ |  |
+| `/joke` | Einen Witz erzählen (kostet keine Tokens) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Witzeln: Der Witz- und Wortspiel-Helfer liest diese Nachricht (/j oder /hj irgendwo darin) | dein Witz (erforderlich) | ✓ | ✓ | ✓ |
 
 <a id="saved-prompts"></a>

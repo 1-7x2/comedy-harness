@@ -29,7 +29,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/compact` | Summarize older messages to free up context. Add what to keep: /compact &lt;focus&gt; | what to keep | ✓ | ✓ | ✓ |
 | `/handoff` | Start a new chat from a short brief of this one: /handoff &lt;next goal&gt; | the next goal | ✓ | ✓ | ✓ |
 | `/tree` | The branches of this chat: switch to one, or carry a summary over | Terminal: a number, or summarize and a number | ✓ | ✓ |  |
-| `/rewind` | Undo the AI’s file changes back to a message |  | ✓ | ✓ | ✓ |
+| `/rewind` | Undo the AI’s file changes back to a message | Terminal: a number from the list | ✓ | ✓ | ✓ |
 | `/retry` | Answer the last message again. The old answer stays as a branch |  | ✓ | ✓ | ✓ |
 | `/edit` | Change your last message and send it again | the new text | ✓ | ✓ |  |
 | `/btw` | A side question about this chat (not added to it) | your question (required) | ✓ | ✓ | ✓ |
@@ -46,8 +46,8 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/unarchive` | Bring an archived chat back into the lists |  | ✓ | ✓ |  |
 | `/fork` | Fork this chat into a new one |  | ✓ | ✓ |  |
 | `/copy` | Copy the last reply |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | Save this chat as a file: /export json (can be imported again), /export md or /export html | json, md or html | ✓ | ✓ | ✓ |
-| `/md` | Download this chat as Markdown |  | ✓ | ✓ |  |
+| `/export`, `/export-html` | Save this chat as a file: /export json (can be imported again), /export md or /export html | json, md or html · Terminal: json, md or html, and a file name | ✓ | ✓ | ✓ |
+| `/md` | Download this chat as Markdown | Terminal: a file name | ✓ | ✓ |  |
 | `/trace` | How the last answer was worked out, step by step | Terminal: save, and a file name | ✓ | ✓ |  |
 | `/sessions` | List the chats in this folder |  |  | ✓ |  |
 | `/resume` | Go on with another chat: /resume &lt;id&gt; | the chat’s id (required) |  | ✓ |  |
@@ -174,7 +174,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/roll`, `/dice` | Roll dice: /roll d20, /roll 2d6+3 (no type = asks which die) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Flip a coin: /flip, /flip 5 | how many | ✓ | ✓ | ✓ |
 | `/chess` | Play chess against this chat’s model: /chess, /chess black 5, /chess 3+2, /chess no timer | black, a level, a clock | ✓ |  |  |
-| `/joke` | Tell a joke (no tokens spent) |  | ✓ | ✓ |  |
+| `/joke` | Tell a joke (no tokens spent) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Joking: the joke and pun helper reads this message (/j or /hj anywhere in it) | your joke (required) | ✓ | ✓ | ✓ |
 
 <a id="saved-prompts"></a>

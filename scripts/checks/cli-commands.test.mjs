@@ -17,7 +17,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { COMMANDS, commandsFor, namesOf, groupCommands } from '../../public/commands.js';
+import { COMMANDS, commandsFor, namesOf, groupCommands, describe } from '../../public/commands.js';
 import { JOKES as JOKE_BOOK } from '../../public/plugins/jokebook.js';
 import {
   renderHelp,
@@ -148,7 +148,7 @@ test('completer (slashCompletions): every terminal command + aliases, trailing s
   });
   const set = new Set(list);
   for (const cmd of commandsFor('terminal')) {
-    const needSpace = Boolean(cmd.need || cmd.next);
+    const needSpace = Boolean(cmd.need || describe(cmd, 'terminal').next);
     for (const name of namesOf(cmd)) {
       const want = needSpace ? `${name} ` : name;
       assert.ok(set.has(want), `completer missing "${want}"`);
@@ -270,8 +270,8 @@ test('ACP_COMMANDS matches commandsFor("ide") and IDE pickers learn about /mode,
     const src = ideCmds[i];
     const acp = ACP_COMMANDS[i];
     assert.equal(acp.name, src.c.slice(1));
-    assert.equal(acp.description, src.d);
-    if (src.next) assert.deepEqual(acp.input, { hint: src.next });
+    assert.equal(acp.description, describe(src, 'ide').text);
+    if (describe(src, 'ide').next) assert.deepEqual(acp.input, { hint: describe(src, 'ide').next });
     else assert.equal(acp.input, undefined);
   }
 
@@ -917,7 +917,14 @@ async function runIdeStreamJsonTest() {
     await runWithModel('/autofix-pr 7');
     await runWithModel('/learn');
     await runWithModel('/j why did the chicken cross the road?');
-    await runNoModel('/new');
+    await runNoModel('/joke');
+    const sessionFile = (id) => JSON.parse(fs.readFileSync(path.join(data, 'sessions', `${id}.json`), 'utf8'));
+    const before = sessionFile(initEvent.session_id);
+    const started = await runNoModel('/new');
+    // What was said is kept as a chat of its own: starting over in an IDE never loses anything.
+    const keptId = /saved as chat (\S+?)\.$/.exec(started.assistant)?.[1];
+    assert.ok(keptId && keptId !== initEvent.session_id, started.assistant);
+    assert.equal(sessionFile(keptId).messages.length, before.messages.length); assert.ok(before.messages.length > 4);
     // Verify /new persisted the cleared history to disk so reloading doesn't resurrect old messages.
     const savedAfterNew = JSON.parse(fs.readFileSync(path.join(data, 'sessions', `${initEvent.session_id}.json`), 'utf8'));
     assert.equal(savedAfterNew.messages.length, 0, '/new in IDE mode clears saved session history on disk');

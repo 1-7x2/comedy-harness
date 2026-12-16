@@ -29,7 +29,7 @@
 | `/compact` | 总结较早的消息以释放上下文。可补充要保留的内容：/compact &lt;重点&gt; | 要保留的内容 | ✓ | ✓ | ✓ |
 | `/handoff` | 基于本聊天的简短概要开启新聊天：/handoff &lt;下一个目标&gt; | 下一个目标 | ✓ | ✓ | ✓ |
 | `/tree` | 此聊天的各个分支：切换到某个分支，或带着摘要过去 | 终端: 编号，或 summarize 加编号 | ✓ | ✓ |  |
-| `/rewind` | 把 AI 的文件更改撤回到某条消息 |  | ✓ | ✓ | ✓ |
+| `/rewind` | 把 AI 的文件更改撤回到某条消息 | 终端: 列表中的编号 | ✓ | ✓ | ✓ |
 | `/retry` | 重新回答最后一条消息。旧的回答会保留为分支 |  | ✓ | ✓ | ✓ |
 | `/edit` | 修改你的最后一条消息并重新发送 | 新的文字 | ✓ | ✓ |  |
 | `/btw` | 关于此对话的旁支问题（不会加入对话） | 你的问题（必填） | ✓ | ✓ | ✓ |
@@ -46,8 +46,8 @@
 | `/unarchive` | 把已归档的聊天放回列表 |  | ✓ | ✓ |  |
 | `/fork` | 将此对话分支为新对话 |  | ✓ | ✓ |  |
 | `/copy` | 复制最后一条回复 |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | 把这个聊天保存为文件：/export json（可再次导入）、/export md 或 /export html | json、md 或 html | ✓ | ✓ | ✓ |
-| `/md` | 以 Markdown 下载此聊天 |  | ✓ | ✓ |  |
+| `/export`, `/export-html` | 把这个聊天保存为文件：/export json（可再次导入）、/export md 或 /export html | json、md 或 html · 终端: json、md 或 html，加文件名 | ✓ | ✓ | ✓ |
+| `/md` | 以 Markdown 下载此聊天 | 终端: 文件名 | ✓ | ✓ |  |
 | `/trace` | 最后一个回答是怎样一步步得出的 | 终端: save 加文件名 | ✓ | ✓ |  |
 | `/sessions` | 列出这个文件夹中的聊天 |  |  | ✓ |  |
 | `/resume` | 继续另一个聊天：/resume &lt;id&gt; | 聊天的 id（必填） |  | ✓ |  |
@@ -174,7 +174,7 @@
 | `/roll`, `/dice` | 掷骰子：/roll d20、/roll 2d6+3（不写类型 = 询问用哪种骰子） | d20、2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | 抛硬币：/flip、/flip 5 | 多少次 | ✓ | ✓ | ✓ |
 | `/chess` | 与此聊天的模型下国际象棋：/chess、/chess black 5、/chess 3+2、/chess no timer | black、难度、计时 | ✓ |  |  |
-| `/joke` | 讲个笑话（不消耗 token） |  | ✓ | ✓ |  |
+| `/joke` | 讲个笑话（不消耗 token） |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | 说笑话：笑话和双关语助手会读取这条消息（消息中任意位置写 /j 或 /hj） | 你的笑话（必填） | ✓ | ✓ | ✓ |
 
 <a id="saved-prompts"></a>

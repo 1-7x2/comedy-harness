@@ -29,7 +29,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/compact` | Ringkas pesan lama untuk membebaskan konteks. Tambahkan apa yang dipertahankan: /compact &lt;fokus&gt; | apa yang disimpan | ✓ | ✓ | ✓ |
 | `/handoff` | Mulai chat baru dari ringkasan singkat chat ini: /handoff &lt;tujuan berikutnya&gt; | tujuan berikutnya | ✓ | ✓ | ✓ |
 | `/tree` | Branch chat ini: pindah ke salah satunya, atau bawa ringkasan | Terminal: nomor, atau summarize dan nomor | ✓ | ✓ |  |
-| `/rewind` | Batalkan perubahan file AI sampai ke sebuah pesan |  | ✓ | ✓ | ✓ |
+| `/rewind` | Batalkan perubahan file AI sampai ke sebuah pesan | Terminal: nomor dari daftar | ✓ | ✓ | ✓ |
 | `/retry` | Jawab pesan terakhir sekali lagi. Jawaban lama tetap ada sebagai cabang |  | ✓ | ✓ | ✓ |
 | `/edit` | Ubah pesan terakhirmu lalu kirim lagi | teks barunya | ✓ | ✓ |  |
 | `/btw` | Pertanyaan sampingan tentang chat ini (tidak ditambahkan) | pertanyaanmu (wajib) | ✓ | ✓ | ✓ |
@@ -46,8 +46,8 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/unarchive` | Kembalikan obrolan yang diarsipkan ke daftar |  | ✓ | ✓ |  |
 | `/fork` | Cabangkan chat ini menjadi chat baru |  | ✓ | ✓ |  |
 | `/copy` | Salin balasan terakhir |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | Simpan obrolan ini sebagai berkas: /export json (bisa diimpor lagi), /export md, atau /export html | json, md, atau html | ✓ | ✓ | ✓ |
-| `/md` | Unduh obrolan ini sebagai Markdown |  | ✓ | ✓ |  |
+| `/export`, `/export-html` | Simpan obrolan ini sebagai berkas: /export json (bisa diimpor lagi), /export md, atau /export html | json, md, atau html · Terminal: json, md, atau html, dan nama berkas | ✓ | ✓ | ✓ |
+| `/md` | Unduh obrolan ini sebagai Markdown | Terminal: nama berkas | ✓ | ✓ |  |
 | `/trace` | Bagaimana jawaban terakhir didapat, langkah demi langkah | Terminal: save dan nama berkas | ✓ | ✓ |  |
 | `/sessions` | Tampilkan daftar obrolan di folder ini |  |  | ✓ |  |
 | `/resume` | Lanjutkan obrolan lain: /resume &lt;id&gt; | id obrolannya (wajib) |  | ✓ |  |
@@ -174,7 +174,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/roll`, `/dice` | Lempar dadu: /roll d20, /roll 2d6+3 (tanpa jenis = ditanya dadu mana) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Lempar koin: /flip, /flip 5 | berapa kali | ✓ | ✓ | ✓ |
 | `/chess` | Main catur melawan model chat ini: /chess, /chess black 5, /chess 3+2, /chess no timer | black, tingkat, jam | ✓ |  |  |
-| `/joke` | Ceritakan lelucon (tanpa memakai token) |  | ✓ | ✓ |  |
+| `/joke` | Ceritakan lelucon (tanpa memakai token) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Melawak: pembantu lelucon dan plesetan membaca pesan ini (/j atau /hj di mana saja di dalamnya) | leluconmu (wajib) | ✓ | ✓ | ✓ |
 
 <a id="saved-prompts"></a>
