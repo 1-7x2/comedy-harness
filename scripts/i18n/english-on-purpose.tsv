@@ -1,0 +1,17 @@
+# Texts that are the same in every language, and why: the text, a tab, the reason.
+# scripts/i18n/missing.mjs leaves them out. ({0} stands for what the code puts in.)
+openrouter:deepseek/deepseek-chat, ollama:qwen2.5:3b	model names, as an example
+deny read_file(**/.env) ask run_command(git push*) allow run_command(npm test) deny web_fetch(domain:example.com)	rules, as they are written
+C:\path\to\project	a folder, as an example
+C:\projects\app	a folder, as an example
+npm test	a command
+npm install	a command
+*/30 9-17 * * MON-FRI	a schedule, as cron writes it
+Ctrl+Alt+Space	keys
+API_URL=http://localhost:3000 DEBUG=1	environment variables, as an example
+github_pat_…	how a GitHub key begins
+bug, ui	labels, as an example
+{0}: llama-server -m model.gguf --port 5000	a command, as an example
+push, pull_request.opened	GitHub's names for events
+ollama --version ollama version is 0.x.x	what a terminal shows
+ollama run gemma4:e4b >>> Hello! What can you do? Hi! I can answer questions, write and explain code… >>> /bye	what a terminal shows

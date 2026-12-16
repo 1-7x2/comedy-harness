@@ -7,7 +7,7 @@
 //
 // Not shown: after a reload, in a window opened for one chat, and when it is switched off in Settings → General
 // (html.no-boot, set by the small script in index.html before anything is drawn).
-import { t as T } from '/i18n.js';
+import { t as T, num } from '/i18n.js';
 
 // Each row: the page's parts and the server's checks that have to end before it is ticked off.
 export const ROWS = {
@@ -31,7 +31,7 @@ export function checkText(c, tr = T) {
     case 'data:lowspace': return tr('Only {0} MB free on the disk', n(d.freeMb));
     case 'settings:fresh': return tr('First start: default settings');
     case 'settings:broken': return tr('The settings file was damaged: defaults are used');
-    case 'chats:ok': return n(d.count) === 1 ? tr('1 chat') : tr('{0} chats', n(d.count).toLocaleString());
+    case 'chats:ok': return n(d.count) === 1 ? tr('1 chat') : tr('{0} chats', num(n(d.count)));
     case 'chats:none': return tr('No chats yet');
     case 'chats:unreadable': return n(d.count) === 1 ? tr('1 chat can’t be read') : tr('{0} chats can’t be read', n(d.count));
     case 'models:ok': {

@@ -10,9 +10,10 @@
 // ctx: { api, esc, T, toast, confirmDialog, openModal, closeModal, getSettings, putSettings, refreshSettings, reloadModels, back, providers }
 
 import { pickCheckModel, CHECK_LABELS } from '/providercheck.js';
+import { num, dateLocale } from '/i18n.js';
 
 const ic = (n) => `<svg class="ic sm" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-const ctxK = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1024)}k`);
+const ctxK = (n) => (n >= 1e6 ? `${num(+(n / 1e6).toFixed(1))}M` : `${Math.round(n / 1024)}k`);
 const hostOf = (u) => { try { return new URL(u).host; } catch { return u; } };
 const sameHost = (a, b) => {
   try {
@@ -260,11 +261,11 @@ export async function openPricesModal(ctx) {
   const { api, esc, T, toast, openModal, closeModal } = ctx;
   const st = ctx.getSettings();
   const cat = await api('/api/models-catalog').catch(() => null);
-  const when = cat?.syncedAt ? new Date(cat.syncedAt).toLocaleString() : '';
+  const when = cat?.syncedAt ? new Date(cat.syncedAt).toLocaleString(dateLocale()) : '';
   const usd = (v) => (Number(v) > 0 ? String(Number(v)) : '');
   openModal(`<h2>${esc(T('Prices & spending'))}</h2>
     <label class="check"><input type="checkbox" id="pr-sync" ${st.modelsCatalogSync ? 'checked' : ''}> <span><b>${esc(T('Keep model details fresh from models.dev'))}</b> ${esc(T('Context windows, prices per million tokens and new models, checked once a day. Off: the list built into this version is used.'))}</span></label>
-    <div class="aux-actions" style="margin:2px 0 0 26px;align-items:center"><span class="muted" style="font-size:12px;flex:1" id="pr-state">${esc(cat?.synced ? T('Updated {0} · {1} models', when, cat.models) : T('Using the built-in list ({0} models)', cat?.models || 0))}</span><button class="btn small" id="pr-refresh">${esc(T('Update now'))}</button></div>
+    <div class="aux-actions" style="margin:2px 0 0 26px;align-items:center"><span class="muted" style="font-size:12px;flex:1" id="pr-state">${esc(cat?.synced ? T('Updated {0} · {1} models', when, num(cat.models)) : T('Using the built-in list ({0} models)', num(cat?.models || 0)))}</span><button class="btn small" id="pr-refresh">${esc(T('Update now'))}</button></div>
     <label class="check" style="margin-top:16px"><input type="checkbox" id="pr-compact" ${st.apiCompact400k !== false ? 'checked' : ''}> <span><b>${esc(T('Compact chats with API models at 400k tokens'))}</b> ${esc(T('Long chats fold their oldest messages into a summary at 400k tokens instead of at 80% of the model’s window, so each message sends less. Local models keep their own window.'))}</span></label>
     <div class="help pr-compact-warn${st.apiCompact400k !== false ? ' hidden' : ''}" id="pr-compact-warn">${esc(T('Off: a chat with a 1M-token model grows to about 800k tokens before it compacts, and every message sends all of it again. Your API bill can be much higher.'))}</div>
     <div class="field" style="margin-top:16px"><label>${esc(T('Spend caps'))}</label>
@@ -278,7 +279,7 @@ export async function openPricesModal(ctx) {
     el.querySelector('#pr-refresh').onclick = async (e) => {
       const b = e.currentTarget; b.disabled = true; el.querySelector('#pr-state').textContent = T('Updating…');
       const r = await api('/api/models-catalog/refresh', { method: 'POST', body: '{}' }).catch((err) => ({ ok: false, error: err.message }));
-      if (r.ok) { toast(T('Model details updated ({0} models).', r.mergedModels)); await ctx.reloadModels(); }
+      if (r.ok) { toast(T('Model details updated ({0} models).', num(r.mergedModels))); await ctx.reloadModels(); }
       else toast(T('Could not update: {0}', r.error || ''), true);
       openPricesModal(ctx);
     };

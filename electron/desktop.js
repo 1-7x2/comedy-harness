@@ -148,13 +148,14 @@ export function setupDesktop({ here, base, server, makeWindow, mainWindow, appWi
   };
   // The badge: a red dot drawn here (16x16, BGRA).
   const dot = (() => { const n = 16; const px = Buffer.alloc(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.hypot(x - 7.5, y - 7.5); const a = Math.max(0, Math.min(1, 7.5 - d)); const o = (y * n + x) * 4; px[o] = 0x3a; px[o + 1] = 0x3a; px[o + 2] = 0xe8; px[o + 3] = Math.round(a * 255); } return nativeImage.createFromBitmap(px, { width: n, height: n }); })();
+  const waiting = (n) => (n === 1 ? T('1 chat waits for you') : T('{0} chats wait for you', n));
   const setBadge = (n) => {
     const w = mainWindow(); n = Math.max(0, Number(n) || 0);
     try { app.setBadgeCount(n); } catch { /* not here */ }
-    if (w && process.platform === 'win32') w.setOverlayIcon(n ? dot : null, n ? T('{0} chats wait for you', n) : '');
+    if (w && process.platform === 'win32') w.setOverlayIcon(n ? dot : null, n ? waiting(n) : '');
     if (w && n && !w.isFocused()) w.flashFrame(true);
     if (w && !n) w.flashFrame(false);
-    tray?.setToolTip(n ? `Comedy Harness — ${T('{0} chats wait for you', n)}` : 'Comedy Harness');
+    tray?.setToolTip(n ? `Comedy Harness — ${waiting(n)}` : 'Comedy Harness');
   };
 
   // ---- updates: a feed you set ({ "version": "1.2.0", "url": "https://…", "notes": "…" }); nothing else is fetched

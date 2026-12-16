@@ -4,6 +4,7 @@
 // Running a setup script and deleting an environment ask first (ctx.confirmDialog).
 // ctx: { ws, api, esc, T, toast, confirmDialog, openModal, closeModal, applyEnvironment?, pickFolder? }
 
+import { dateLocale } from './i18n.js';
 const enc = encodeURIComponent;
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,80}$/;
 const ic = (n, size = 0) => `<svg class="ic${size ? '' : ' sm'}"${size ? ` style="width:${size}px;height:${size}px"` : ''} aria-hidden="true"><use href="#i-${n}"/></svg>`;
@@ -390,7 +391,7 @@ export async function openDoctorModal(ctx) {
     if (!report || report.error) return '';
     const checks = report.checks || [];
     const ok = checks.filter((c) => c.status === 'ok').length; const warn = checks.filter((c) => c.status === 'warn').length;
-    const when = report.checkedAt ? new Date(report.checkedAt).toLocaleTimeString() : '';
+    const when = report.checkedAt ? new Date(report.checkedAt).toLocaleTimeString(dateLocale()) : '';
     return `${esc(warn ? T('{0} ready · {1} need attention', ok, warn) : T('{0} ready · nothing needs attention', ok))}${when ? ` · ${esc(T('checked at {0}', when))}` : ''}`;
   };
   const textReport = () => {
@@ -398,7 +399,7 @@ export async function openDoctorModal(ctx) {
     const tag = (s) => `[${(STATUS[s] || STATUS.info)[0]}]`;
     return [
       T('Comedy Harness setup check'),
-      report?.checkedAt ? T('Checked: {0}', new Date(report.checkedAt).toLocaleString()) : '',
+      report?.checkedAt ? T('Checked: {0}', new Date(report.checkedAt).toLocaleString(dateLocale())) : '',
       report?.workspace ? T('Folder: {0}', report.workspace) : '',
       report?.summary || '',
       '',

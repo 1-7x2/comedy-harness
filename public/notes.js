@@ -5,6 +5,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const ic = (n, cls = '') => `<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`;
 
 // ------------------------------------------------------------------ tools (for models that call tools themselves)
+import { t as T, many } from './i18n.js';
 export const NOTE_READ = ['note_read', 'note_search', 'note_folders'];
 export const NOTE_WRITE = ['note_create', 'note_append', 'note_link'];
 export const NOTE_TOOLS = new Set([...NOTE_WRITE, ...NOTE_READ]);
@@ -148,7 +149,7 @@ export function noteCard(st) {
   if (st.kind === 'note') {
     const linked = st.action === 'linked';
     const verb = { created: 'Created', appended: 'Added to', replaced: 'Replaced', linked: 'Linked', read: 'Read' }[st.action] || 'Saved';
-    const extra = [st.words ? `${Number(st.words).toLocaleString('en-US')} words` : '', st.heading ? `under “${st.heading}”` : ''].filter(Boolean).join(' · ');
+    const extra = [st.words ? many(st.words, '1 word', '{0} words') : '', st.heading ? T('under “{0}”', st.heading) : ''].filter(Boolean).join(' · ');
     const more = [st.tags?.length ? `<div class="note-tags">${st.tags.map((x) => `<span>#${esc(x)}</span>`).join('')}</div>` : '', st.links?.length ? `<div class="note-links">${st.links.map((x) => `<span>[[${esc(x)}]]</span>`).join('')}</div>` : ''].join('');
     return `<div class="studio made note"><div class="made-row"><span class="made-ic">${ic('note')}<i>MD</i></span>
       <div class="made-text"><b class="notranslate">${esc(linked ? `${st.title} ↔ ${String(st.other || '').replace(/^.*\//, '').replace(/\.md$/i, '')}` : st.title)}</b><span>${esc(verb)} · ${esc(where(st))}${extra ? ` · ${esc(extra)}` : ''}</span><span class="made-path" data-tip="${esc(st.path)}">${esc(st.path)}</span></div>
@@ -201,10 +202,23 @@ export function vaultLabels(list) {
   const count = new Map(); for (const v of list) count.set(v.name.toLowerCase(), (count.get(v.name.toLowerCase()) || 0) + 1);
   return list.map((v) => ({ ...v, label: count.get(v.name.toLowerCase()) > 1 ? `${v.name} (${String(v.path).split(/[\\/]/).filter(Boolean).slice(-2, -1)[0] || v.path})` : v.name }));
 }
+function noteReplyIn(st, say) {
+  const other = String(st.other || '').replace(/^.*\//, '').replace(/\.md$/i, ''); const all = (...x) => x.filter(Boolean).join(' ');
+  const open = say('Use **Open in Obsidian** above to see it.');
+  if (st.kind === 'note' && st.action === 'linked') return st.changed?.length ? all(say('Linked **{0}** and **{1}**.', st.title, other), st.both && say('Each now lists the other under “Related”.')) : say('**{0}** and **{1}** were already linked, so nothing changed.', st.title, other);
+  if (st.kind === 'note' && st.action === 'appended') return all(say('Added to **{0}**.', st.title), st.heading && say('Under the heading “{0}”.', st.heading), open);
+  if (st.kind === 'note') return all(say('Saved **{0}** in your vault **{1}**.', st.title, st.vaultName), st.rel?.includes('/') && say('Folder: {0}.', `\`${st.rel.replace(/\/[^/]*$/, '')}\``), st.tags?.length && say('Tags: {0}.', tagList(st.tags)), st.links?.length && say('Linked to: {0}.', st.links.map((l) => `**${l}**`).join(', ')), open);
+  if (st.kind === 'note-search' && !st.total) return say('No notes in **{0}** match “{1}”.', st.vaultName, st.query);
+  if (st.kind === 'note-search') return `${all(st.total === 1 ? say('One note matches') : say('{0} notes match', st.total), st.total > st.hits.length && say('(showing {0})', st.hits.length))}:\n\n${st.hits.map((h) => `- **${h.name}** (\`${h.rel}\`)`).join('\n')}\n\n${say('Click one above to open it in Obsidian.')}`;
+  if (st.kind === 'note-folders') return `${st.total === 1 ? say('**{0}** has 1 note:', st.vaultName) : say('**{0}** has {1} notes:', st.vaultName, st.total)}\n\n${st.folders.map((f) => `- ${f.rel ? `\`${f.rel}\`` : say('top level')}: ${f.count}`).join('\n')}`;
+  return '';
+}
 const tagList = (tags) => tags.map((x) => `\`#${x}\``).join(' ');
 // The harness's own short reply for a finished note step, so no model has to (mis)report it.
-export function noteReply(st) {
+// say: tIn() of public/i18n.js in the language of the reply. Whole sentences then, so none comes out half translated.
+export function noteReply(st, say = null) {
   if (!st) return '';
+  if (say) return noteReplyIn(st, say);
   if (st.kind === 'note' && st.action === 'linked') return st.changed?.length ? `Linked **${st.title}** and **${String(st.other).replace(/^.*\//, '').replace(/\.md$/i, '')}**${st.both ? ': each now lists the other under “Related”' : ''}.` : `**${st.title}** and **${String(st.other).replace(/^.*\//, '').replace(/\.md$/i, '')}** were already linked, so nothing changed.`;
   if (st.kind === 'note' && st.action === 'appended') {
     const under = st.heading ? ` under “${st.heading}”` : '';

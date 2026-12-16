@@ -22,6 +22,7 @@
 //        putInMessage(text), attachText(name, text), attachImage(name, dataUrl), grants(chat), dropGrants(chat, keys) }
 
 import { BROWSER_SEARCH, searchAddress, searchEngine } from './searchengines.js';
+import { many } from './i18n.js';
 
 let C = null;
 const desk = () => window.comedyDesktop;
@@ -131,7 +132,7 @@ async function cmd(op, args = {}, quiet = false) {
   try {
     const r = await C.api('/api/browser/cmd', { method: 'POST', body: JSON.stringify({ chat: chatId, op, args }) });
     if (!desk()?.onBrowserState || ['open', 'close', 'focus', 'navigate', 'back', 'forward', 'reload', 'stop', 'clearData'].includes(op)) loadBrowserState(chatId);
-    if (r && r.ok === false && !quiet) C.toast(C.T('Browser: {0}', firstLine(r.text || r.error || 'it did not work')), true);
+    if (r && r.ok === false && !quiet) C.toast(C.T('Browser: {0}', firstLine(r.text || r.error || C.T('it did not work'))), true);
     return r;
   } catch (e) { if (!quiet) C.toast(C.T('Browser: {0}', e.message), true); return null; }
 }
@@ -251,7 +252,7 @@ function paint() {
   rd.classList.toggle('hidden', !read);
   if (read && rd.dataset.url !== read.url + read.words) {
     rd.dataset.url = read.url + read.words;
-    rd.innerHTML = `<div class="br-read-head"><b>Main text</b><span class="muted">${esc(C.T('{0} words', Number(read.words).toLocaleString('en-US')))}</span><span class="br-grow"></span>
+    rd.innerHTML = `<div class="br-read-head"><b>Main text</b><span class="muted">${esc(many(read.words, '1 word', '{0} words'))}</span><span class="br-grow"></span>
       <button class="aux-mini" data-act="read-copy">Copy</button><button class="aux-mini" data-act="read-add" title="Attach it to your message, so you can ask about it">Add to chat</button><button class="aux-mini" data-act="read-close" title="Back to the page view">Close</button></div>
       <div class="br-read-text notranslate">${esc(read.text)}</div>`;
   }
@@ -303,7 +304,7 @@ function wire(root) {
     if (act === 'new') newTab();
     else if (act === 'pick') pick();
     else if (act === 'stop-ai') C.stop(C.chat()?.id);
-    else if (act === 'read-copy') { const r = reading.get(C.chat()?.id); try { await navigator.clipboard.writeText(r.text); C.toast(C.T('Copied {0} words', Number(r.words).toLocaleString('en-US'))); } catch { C.toast(C.T('Couldn’t copy here'), true); } }
+    else if (act === 'read-copy') { const r = reading.get(C.chat()?.id); try { await navigator.clipboard.writeText(r.text); C.toast(many(r.words, 'Copied 1 word', 'Copied {0} words')); } catch { C.toast(C.T('Couldn’t copy here'), true); } }
     else if (act === 'read-add') { const r = reading.get(C.chat()?.id); if (r) C.attachText(`${String(r.title || 'page').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'page'}.txt`, `${r.url}\n\n${r.text}`); }
     else if (act === 'read-close') { reading.delete(C.chat()?.id); paint(); }
     if (act) return;

@@ -26,6 +26,7 @@ Security problems go through the private form instead: see [SECURITY.md](SECURIT
 ```bash
 node --test scripts/checks          # every unit check
 node scripts/i18n/build.mjs --check # the translation packs
+node scripts/i18n/missing.mjs       # texts on screen that are not translated yet
 node --check server.js              # a quick syntax check (any changed .js file)
 ```
 

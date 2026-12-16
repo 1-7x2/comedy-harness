@@ -6,10 +6,11 @@
 // piece is simply dropped) and every move has its sound (public/chess/sound.js).
 // app.js gives it a host: { chatOf(msgId) -> { s, m } | null, save(s), askModel(s, messages, { signal, game }),
 // modelName(s, game), model(s), langLine(s), toast(text, bad), confirm(title, body, ok), busy(s), newBoard(s, game) }.
-import { t as T } from '/i18n.js';
+import { t as T, dec } from '/i18n.js';
 import { pieceSvg } from '/chess/pieces.js';
 import { replay, legalMoves, colorOf, other, inCheck, kingSquare, parseMove, PIECE_VALUES } from '/chess/rules.js';
 import { bestMove } from '/chess/engine.js';
+import { figures } from '/chess/figures.js';
 import * as G from '/chess/game.js';
 import { playSound, moveSound, soundOn, setSoundOn } from '/chess/sound.js';
 import { CLASSES, CLASS_NAMES, gamePositions, reviewMove, startEval, accuracy, classCounts, winChance } from '/chess/review.js';
@@ -175,7 +176,7 @@ function sidePanel(g, u, name) {
         : g.say ? `<span class="notranslate">${esc(g.say)}</span>` : esc(T(g.user === 'w' && !g.sans.length ? 'Your move. Good luck!' : g.mercy ? 'Let’s have a relaxed game.' : 'I’m playing to win.'));
   const rows = [];
   for (let i = 0; i < g.sans.length; i += 2) {
-    const cell = (k) => (g.sans[k] ? `<span class="cs-mv${k === g.sans.length - 1 ? ' now' : ''}${g.by[k] === 'harness' ? ' auto' : ''}" data-ply="${k + 1}"${g.by[k] === 'harness' ? ` title="${esc(T('Comedy Harness played this move because the model did not give a legal one.'))}"` : ''}>${esc(g.sans[k])}</span>` : '<span></span>');
+    const cell = (k) => (g.sans[k] ? `<span class="cs-mv${k === g.sans.length - 1 ? ' now' : ''}${g.by[k] === 'harness' ? ' auto' : ''}" data-ply="${k + 1}"${g.by[k] === 'harness' ? ` title="${esc(T('Comedy Harness played this move because the model did not give a legal one.'))}"` : ''}>${esc(figures(g.sans[k]))}</span>` : '<span></span>');
     rows.push(`<div class="cs-moverow"><span class="cs-no">${i / 2 + 1}.</span>${cell(i)}${cell(i + 1)}</div>`);
   }
   const opening = G.openingName(g.sans);
@@ -482,7 +483,7 @@ function openReview(mid, at) {
   const c = host?.chatOf(mid); const g = c?.m.chess;
   if (!g || g.phase !== 'over') return;
   closeReview();
-  const { steps, last } = gamePositions(g.fen0, g.sans);
+  const { steps, last } = gamePositions(g.fen0, g.sans); for (const x of steps) x.shown = figures(x.san); // (♞f3 in the list)
   const u = uiOf(g);
   rv = { mid, g, name: host.modelName(c.s, g), steps, last, at: at ?? steps.length, plies: [], e0: null, done: false, id: 0, flipped: u.flipped ?? g.user === 'b', timer: 0 };
   const back = document.createElement('div');
@@ -549,7 +550,7 @@ const posAt = (i) => (i >= rv.steps.length ? rv.last : rv.steps[i].pos);
 function evalOf(i) { return i === 0 ? rv.e0 : rv.plies[i - 1]?.e || null; }
 function evalBar(e, flipped) {
   let pct = 50; let label = '';
-  if (e?.mate === 0) { pct = e.won === 'w' ? 100 : 0; label = e.won === 'w' ? '1-0' : '0-1'; } else if (e?.mate) { pct = e.mate > 0 ? 100 : 0; label = `M${Math.abs(e.mate)}`; } else if (e?.draw) { label = '½-½'; } else if (e) { pct = winChance(e.cp); label = `${e.cp < 0 ? '−' : '+'}${(Math.abs(e.cp) / 100).toFixed(1)}`; }
+  if (e?.mate === 0) { pct = e.won === 'w' ? 100 : 0; label = e.won === 'w' ? '1-0' : '0-1'; } else if (e?.mate) { pct = e.mate > 0 ? 100 : 0; label = `M${Math.abs(e.mate)}`; } else if (e?.draw) { label = '½-½'; } else if (e) { pct = winChance(e.cp); label = `${e.cp < 0 ? '−' : '+'}${dec(Math.abs(e.cp) / 100)}`; }
   return `<div class="crv-eval${flipped ? ' flipped' : ''}" title="${esc(T('Evaluation'))}"><i style="height:${pct.toFixed(1)}%"></i><span class="${pct >= 50 ? 'for-w' : 'for-b'}">${esc(label)}</span></div>`;
 }
 const sideOf = (i) => (rv.steps[i]?.pos.turn || '');
@@ -559,7 +560,7 @@ function commentFor(i) {
   if (!p) return `<span class="crv-c-text muted">${esc(T('Reviewing this move…'))}</span>`;
   const say = { book: '{0} is a book move.', forced: '{0} was the only legal move.', best: '{0} is the best move.', excellent: '{0} is excellent.', good: '{0} is good.', inaccuracy: '{0} is an inaccuracy.', mistake: '{0} is a mistake.', blunder: '{0} is a blunder.' }[p.c];
   const who = sideOf(i - 1) === rv.g.user ? T('You') : rv.name;
-  return `${classMark(p.c)}<span class="crv-c-text"><span class="crv-c-who${sideOf(i - 1) === rv.g.user ? '' : ' notranslate'}">${esc(who)}</span> ${esc(T(say, san))}${p.b ? ` ${esc(T('The best move was {0}.', p.b))}` : ''}</span>`;
+  return `${classMark(p.c)}<span class="crv-c-text"><span class="crv-c-who${sideOf(i - 1) === rv.g.user ? '' : ' notranslate'}">${esc(who)}</span> ${esc(T(say, figures(san)))}${p.b ? ` ${esc(T('The best move was {0}.', figures(p.b)))}` : ''}</span>`;
 }
 function reviewBoard() {
   const i = rv.at; const pos = posAt(i); const flipped = rv.flipped;
@@ -578,7 +579,7 @@ function statsHtml() {
   const acc = accuracy(rv.plies, first);
   const n = rv.steps.length; const done = rv.plies.filter(Boolean).length;
   const you = g.user; const bot = other(you);
-  const head = (side, label, isBot) => `<div class="crv-player"><span class="cb-av">${pieceSvg(isBot ? (side === 'w' ? 'N' : 'n') : (side === 'w' ? 'P' : 'p'))}</span><span class="crv-pname${isBot ? ' notranslate' : ''}">${esc(label)}</span><b class="crv-acc">${acc[side] == null ? '–' : acc[side].toFixed(1)}</b></div>`;
+  const head = (side, label, isBot) => `<div class="crv-player"><span class="cb-av">${pieceSvg(isBot ? (side === 'w' ? 'N' : 'n') : (side === 'w' ? 'P' : 'p'))}</span><span class="crv-pname${isBot ? ' notranslate' : ''}">${esc(label)}</span><b class="crv-acc">${acc[side] == null ? '–' : dec(acc[side])}</b></div>`;
   const yc = classCounts(rv.plies, you, first); const bc = classCounts(rv.plies, bot, first);
   const rows = ['best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'blunder'].filter((c) => CLASSES.includes(c)).map((c) => `<div class="crv-row"><span class="crv-rname">${esc(T(CLASS_NAMES[c]))}</span><b class="crv-n cr-t-${c}">${yc[c]}</b>${classMark(c)}<b class="crv-n cr-t-${c}">${bc[c]}</b></div>`).join('');
   const prog = rv.done || !n ? '' : `<div class="crv-prog"><span>${esc(T('Reviewing the moves… {0} of {1}', done, n))}</span><i style="width:${((done / n) * 100).toFixed(1)}%"></i></div>`;
@@ -587,7 +588,7 @@ function statsHtml() {
 function movesHtml() {
   const rows = [];
   for (let k = 0; k < rv.steps.length; k += 2) { // a row holds two moves: white's and black's
-    const cell = (j) => (rv.steps[j] ? `<button class="crv-mv${rv.at === j + 1 ? ' now' : ''}" data-crv-at="${j + 1}">${rv.plies[j] ? classMark(rv.plies[j].c, 'sm') : '<span class="cr-ic sm cr-wait"></span>'}<span>${esc(rv.steps[j].san)}</span></button>` : '<span></span>');
+    const cell = (j) => (rv.steps[j] ? `<button class="crv-mv${rv.at === j + 1 ? ' now' : ''}" data-crv-at="${j + 1}">${rv.plies[j] ? classMark(rv.plies[j].c, 'sm') : '<span class="cr-ic sm cr-wait"></span>'}<span>${esc(rv.steps[j].shown || rv.steps[j].san)}</span></button>` : '<span></span>');
     rows.push(`<div class="crv-moverow"><span class="cs-no">${Math.floor(k / 2) + 1}.</span>${cell(k)}${cell(k + 1)}</div>`);
   }
   return rows.join('') || `<div class="cs-empty">${esc(T('No moves yet.'))}</div>`;

@@ -6,6 +6,7 @@
 // ctx: { api, esc, T, toast, confirmDialog, openModal, closeModal, back, workspace, sessionId, fmtDate }
 
 // ---------------------------------------------------------------- the Extensions tab
+import { many } from './i18n.js';
 const SIDECAR_STATE = { running: 'Running', stopped: 'Stopped', backoff: 'Waiting to restart', crashed: 'Crashed', starting: 'Starting' };
 
 export function extensionsTabHtml(ctx) {
@@ -47,8 +48,8 @@ export async function mountExtensionsTab(el, ctx) {
 
   const scCards = (sc.sidecars || []).map((s) => {
     const state = SIDECAR_STATE[s.status] || s.status;
-    const crashed = s.status === 'crashed' && s.restarts ? T('Crashed after {0} restarts', s.restarts) : '';
-    const info = [T(state), s.pid ? `pid ${s.pid}` : '', s.restarts && !crashed ? T('{0} restarts', s.restarts) : ''].filter(Boolean).join(' · ');
+    const crashed = s.status === 'crashed' && s.restarts ? many(s.restarts, 'Crashed after 1 restart', 'Crashed after {0} restarts') : '';
+    const info = [T(state), s.pid ? `pid ${s.pid}` : '', s.restarts && !crashed ? many(s.restarts, '1 restart', '{0} restarts') : ''].filter(Boolean).join(' · ');
     const acts = !s.valid ? '' : !s.approved
       ? `<button class="aux-mini" data-sc="approve" data-key="${esc(s.key)}">${esc(T('Approve'))}</button>`
       : `${s.status === 'running' ? `<button class="aux-mini" data-sc="stop" data-name="${esc(s.name)}">${esc(T('Stop'))}</button><button class="aux-mini" data-sc="restart" data-name="${esc(s.name)}">${esc(T('Restart'))}</button>` : `<button class="aux-mini" data-sc="start" data-name="${esc(s.name)}">${esc(T('Start'))}</button>`}<button class="aux-mini" data-sc="logs" data-name="${esc(s.name)}">${esc(T('Logs'))}</button><button class="aux-mini danger" data-sc="revoke" data-key="${esc(s.key)}">${esc(T('Revoke'))}</button>`;

@@ -5,7 +5,7 @@
 //
 // While something runs, the page waits on the server for the next change (a long poll); with nothing running it asks
 // every few seconds instead, so the bar doesn't hold one of the browser's few connections to the server all the time.
-import { t as T } from '/i18n.js';
+import { t as T, dec } from '/i18n.js';
 
 // Every word here is on screen: each one is in scripts/i18n/en.txt and the nine other languages.
 const STEP = { download: 'Downloading', verify: 'Checking', unpack: 'Unpacking', install: 'Installing', build: 'Building', update: 'Updating' };
@@ -17,8 +17,8 @@ const IDLE_MS = 3000;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export function size(n) {
   n = Number(n) || 0;
-  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(2)} GB`;
-  if (n >= 1024 ** 2) return `${(n / 1024 ** 2).toFixed(n >= 100 * 1024 ** 2 ? 0 : 1)} MB`;
+  if (n >= 1024 ** 3) return `${dec(n / 1024 ** 3, 2)} GB`;
+  if (n >= 1024 ** 2) return `${dec(n / 1024 ** 2, n >= 100 * 1024 ** 2 ? 0 : 1)} MB`;
   return `${Math.max(1, Math.round(n / 1024))} KB`;
 }
 

@@ -52,6 +52,16 @@ function book() {
   });
   return BOOK;
 }
+// A joke from the book in a language, setup and punchline (/joke, in the app and the terminal: no model call). Knock-knock
+// jokes need two people, so they are left out.
+export function plainJoke(lang = 'en', random = Math.random) {
+  const code = String(lang || 'en').toLowerCase().split(/[-_]/)[0];
+  const all = book().filter((j) => j.type !== 'knock' && j.setup && j.punch);
+  const mine = all.filter((j) => j.lang.toLowerCase().split('-')[0] === code);
+  const pool = mine.length ? mine : all.filter((j) => j.lang === 'en');
+  const j = pool[Math.floor(random() * pool.length)];
+  return `${j.setup} ${j.punch}`;
+}
 let BANK = null;
 function punBank() {
   if (BANK) return BANK;

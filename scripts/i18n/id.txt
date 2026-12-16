@@ -589,7 +589,7 @@
 595	Vault di Obsidian-mu:
 596	Cari bahasa
 597	Bahasa
-598	Pilih bahasa Anda
+598	Pilih bahasa kamu
 599	Tidak ada bahasa yang cocok.
 600	Umum
 601	Model & kunci
@@ -1756,9 +1756,9 @@
 1774	Presentasikan
 1775	Buka sebagai aplikasi
 1776	Simpan sebagai…
-1777	Browser Anda…
-1778	Browser Anda
-1779	Dengan ekstensi Comedy Harness Bridge, AI bisa memakai Chrome, Edge, Brave, atau Vivaldi Anda sendiri, tempat Anda sudah masuk: membaca tab, mengklik, mengetik, mengambil tangkapan layar. Anda ditanya sebelum setiap tindakan, dan ia tidak pernah mengetik kata sandi. Anda bisa menjedanya kapan saja dari tombol ekstensi.
+1777	Browser kamu…
+1778	Browser kamu
+1779	Dengan ekstensi Comedy Harness Bridge, AI bisa memakai Chrome, Edge, Brave, atau Vivaldi kamu sendiri, tempat kamu sudah masuk: membaca tab, mengklik, mengetik, mengambil tangkapan layar. Kamu ditanya sebelum setiap tindakan, dan ia tidak pernah mengetik kata sandi. Kamu bisa menjedanya kapan saja dari tombol ekstensi.
 1780	Terhubung: {0}
 1781	Sudah disiapkan, tetapi belum ada browser yang terhubung.
 1782	Belum disiapkan.
@@ -1770,14 +1770,14 @@
 1788	Siapkan
 1789	Tampilkan folder
 1790	Siapkan jembatan browser?
-1791	Ini menyalin ekstensi dan pembantu kecil ke folder data Comedy Harness dan mendaftarkan pembantu itu ke browser di PC ini yang bisa memakainya (Chrome, Edge, Brave, Chromium, Vivaldi), di pengaturan pengguna Anda sendiri; tanpa admin.
-1792	Sudah disiapkan. Sekarang muat ekstensi di browser Anda.
+1791	Ini menyalin ekstensi dan pembantu kecil ke folder data Comedy Harness dan mendaftarkan pembantu itu ke browser di PC ini yang bisa memakainya (Chrome, Edge, Brave, Chromium, Vivaldi), di pengaturan pengguna kamu sendiri; tanpa admin.
+1792	Sudah disiapkan. Sekarang muat ekstensi di browser kamu.
 1793	Hapus jembatan browser?
-1794	AI tidak bisa lagi memakai browser Anda. Hapus juga ekstensinya di browser.
+1794	AI tidak bisa lagi memakai browser kamu. Hapus juga ekstensinya di browser.
 1795	Tes end-to-end: /e2e menjalankannya, /e2e apa yang diuji menulis satu
 1796	Folder SSH…
 1797	Folder SSH
-1798	Bekerja di folder pada komputer lain lewat SSH, dengan ssh milik PC ini dan kunci Anda. AI bisa membaca, mencari, dan mengubah file di sana serta menjalankan perintah di sana. Saat ssh memerlukan kata sandi atau frasa sandi, itu ditanyakan di sini dan tidak disimpan.
+1798	Bekerja di folder pada komputer lain lewat SSH, dengan ssh milik PC ini dan kunci kamu. AI bisa membaca, mencari, dan mengubah file di sana serta menjalankan perintah di sana. Saat ssh memerlukan kata sandi atau frasa sandi, itu ditanyakan di sini dan tidak disimpan.
 1799	Di mana (pengguna@host:/jalur/ke/proyek)
 1800	Periksa
 1801	Menghubungkan…
@@ -1785,7 +1785,7 @@
 1803	Ia tidak menjawab.
 1804	{0} ditambahkan
 1805	Sandbox sistem operasi
-1806	pada preset Sandbox, perintah juga berjalan di sandbox milik sistem operasi (Windows: pengguna terpisah dengan sedikit hak; Linux: bubblewrap; macOS: sandbox-exec), sehingga tidak bisa menjangkau file Anda sendiri atau kunci dan file .env proyek.
+1806	pada preset Sandbox, perintah juga berjalan di sandbox milik sistem operasi (Windows: pengguna terpisah dengan sedikit hak; Linux: bubblewrap; macOS: sandbox-exec), sehingga tidak bisa menjangkau file kamu sendiri atau kunci dan file .env proyek.
 1807	Rahasia dalam perintah (di luar Sandbox)
 1808	Diteruskan apa adanya
 1809	Disamarkan (nama tetap, nilai disembunyikan)
@@ -1801,7 +1801,7 @@
 1819	Windows meminta hak administrator sekali (prompt UAC) untuk membuat pengguna lokal, ComedySandbox, dengan sedikit hak dan kata sandi acak yang hanya bisa dibaca aplikasi ini. Perintah di preset Sandbox lalu berjalan sebagai pengguna itu.
 1820	Hapus pengguna sandbox?
 1821	Windows meminta hak administrator untuk menghapus pengguna ComedySandbox dan file-filenya. Sandbox sistem operasi dimatikan.
-1822	Sandbox berfungsi: perintah di dalamnya tidak bisa membaca folder home Anda.
+1822	Sandbox berfungsi: perintah di dalamnya tidak bisa membaca folder home kamu.
 1823	Pemeriksaan sandbox gagal: {0}
 1824	Menunggu Windows (jawab prompt administratornya)…
 1825	Selesai.
@@ -1810,10 +1810,10 @@
 1828	Mengubah cara perintah berjalan
 1829	Saat aktif, di preset Sandbox:
 1830	Perintah berjalan sebagai pengguna ComedySandbox, jadi masing-masing sedikit lebih lama untuk mulai.
-1831	Perintah pertama di sebuah proyek memberi pengguna itu akses ke folder proyek. Akses itu tetap ada sampai Anda menghapus pengguna sandbox.
+1831	Perintah pertama di sebuah proyek memberi pengguna itu akses ke folder proyek. Akses itu tetap ada sampai kamu menghapus pengguna sandbox.
 1832	Di PowerShell proyek tampil sebagai drive ComedyWork:\.
 1833	Ini tidak memblokir jaringan: pengaturan Internet tetap menentukan apa yang bisa dijangkau alat web AI.
-1834	Perintah tidak bisa melihat folder home Anda (hanya toolchain seperti nvm atau cargo), jadi cache dan pengaturan di sana (npm, git) tidak dipakai.
+1834	Perintah tidak bisa melihat folder home kamu (hanya toolchain seperti nvm atau cargo), jadi cache dan pengaturan di sana (npm, git) tidak dipakai.
 1835	Saat Internet disetel Mati, perintah juga tidak punya jaringan.
 1836	Disiapkan dan diaktifkan untuk preset Sandbox.
 1837	Tekan tombolnya…
@@ -2436,19 +2436,19 @@
 2454	Instal GitHub CLI
 2455	Setujui prompt installer Windows jika muncul, atau unduh dari cli.github.com.
 2456	Atau unduh installer dari cli.github.com.
-2457	Gunakan manajer paket Anda (apt, dnf, pacman) atau lihat cli.github.com.
-2458	Masuk ke akun GitHub Anda
+2457	Gunakan manajer paket kamu (apt, dnf, pacman) atau lihat cli.github.com.
+2458	Masuk ke akun GitHub kamu
 2459	Memakai path lengkap langsung berfungsi tanpa restart PowerShell. Pilih GitHub.com → HTTPS → Yes → Login with a web browser.
 2460	Pilih GitHub.com → HTTPS → Yes (autentikasi Git) → Login with a web browser.
 2461	Hubungkan Git untuk git push dan git pull
-2462	Membuat git push dan git pull otomatis memakai login GitHub CLI Anda. Lewati jika tadi memilih Yes saat login.
+2462	Membuat git push dan git pull otomatis memakai login GitHub CLI kamu. Lewati jika tadi memilih Yes saat login.
 2463	Verifikasi login
-2464	Setelah akun GitHub Anda muncul, klik Cek ulang di bawah.
+2464	Setelah akun GitHub kamu muncul, klik Cek ulang di bawah.
 2465	GitHub CLI (gh) siap digunakan
 2466	Masuk ke GitHub CLI (gh)
 2467	Siapkan GitHub CLI (gh)
 2468	GitHub CLI ({0}) sudah terpasang dan masuk.
-2469	GitHub CLI ({0}) sudah terpasang di PC ini, tetapi Anda belum masuk.
+2469	GitHub CLI ({0}) sudah terpasang di PC ini, tetapi kamu belum masuk.
 2470	Comedy Harness memakai GitHub CLI secara default agar alat GitHub dan git push/pull berjalan tanpa kata sandi atau token tambahan.
 2471	Salin perintah
 2472	Cek ulang
@@ -2458,7 +2458,7 @@
 2476	Penyiapan GitHub CLI
 2477	GitHub CLI sudah terpasang, tetapi belum masuk.
 2478	GitHub CLI masih belum terdeteksi.
-2479	GitHub CLI sekarang opsional. Anda bisa memakai token atau kredensial Git sendiri.
+2479	GitHub CLI sekarang opsional. Kamu bisa memakai token atau kredensial Git sendiri.
 2480	Gunakan GitHub CLI
 2481	GitHub CLI (gh) belum disiapkan.
 2482	Panduan penyiapan…
@@ -2492,12 +2492,12 @@
 2510	Lanjutkan
 2511	Ambil alih
 2512	Dijeda
-2513	Comedy Harness sedang memakai komputer Anda
-2514	Anda memegang kendali
-2515	AI butuh bantuan Anda
-2516	AI menunggu. Klik Lanjutkan jika Anda sudah siap.
+2513	Comedy Harness sedang memakai komputer kamu
+2514	Kamu memegang kendali
+2515	AI butuh bantuan kamu
+2516	AI menunggu. Klik Lanjutkan jika kamu sudah siap.
 2517	AI menunggu. Klik Selesai untuk menyerahkan kendali kembali.
-2518	Menunggu persetujuan Anda di Comedy Harness
+2518	Menunggu persetujuan kamu di Comedy Harness
 2519	Mengeklik
 2520	Mengeklik dua kali
 2521	Mengeklik tiga kali
@@ -2523,11 +2523,11 @@
 2541	Bunyikan
 2542	Volume
 2543	AI dijeda
-2544	Anda menggerakkan mouse saat AI sedang bekerja.
-2545	Anda mengklik saat AI sedang bekerja.
-2546	Anda menggulir saat AI sedang bekerja.
-2547	Anda menekan tombol saat AI sedang bekerja.
-2548	AI berhenti setiap kali Anda memakai mouse atau keyboard, agar Anda dan AI tidak berebut penunjuk. Lain kali, jangan sentuh keduanya sampai AI selesai, atau klik Jeda di bilah lebih dulu.\nKlik Selesai agar AI melanjutkan.
+2544	Kamu menggerakkan mouse saat AI sedang bekerja.
+2545	Kamu mengklik saat AI sedang bekerja.
+2546	Kamu menggulir saat AI sedang bekerja.
+2547	Kamu menekan tombol saat AI sedang bekerja.
+2548	AI berhenti setiap kali kamu memakai mouse atau keyboard, agar kamu dan AI tidak berebut penunjuk. Lain kali, jangan sentuh keduanya sampai AI selesai, atau klik Jeda di bilah lebih dulu.\nKlik Selesai agar AI melanjutkan.
 2549	Tetap pegang kendali
 2550	Lihat dalam 3D
 2551	Seret untuk memutar, gulir untuk memperbesar
@@ -3090,8 +3090,8 @@
 3160	Gambar
 3161	Video
 3165	Core dump
-3166	Tidak bisa membaca file di folder home Anda.
-3167	Bisa membaca file di folder home Anda.
+3166	Tidak bisa membaca file di folder home kamu.
+3167	Bisa membaca file di folder home kamu.
 3168	Tidak bisa membaca file .env yang dilindungi.
 3169	Bisa membaca file .env yang dilindungi.
 3170	Tidak bisa menjangkau internet saat Internet Mati.
@@ -3423,12 +3423,12 @@
 3498	Tanpa waktu
 3499	{0} mnt
 3500	Main catur
-3501	Halo, saya {0}. Pilih waktu dan warna Anda, lalu tekan “Mulai permainan”.
-3502	Warna Anda
+3501	Halo, saya {0}. Pilih waktu dan warna kamu, lalu tekan “Mulai permainan”.
+3502	Warna kamu
 3503	Acak
 3504	Permainan yang bagus!
 3505	Comedy Harness memainkan langkah ini karena modelnya tidak memberi langkah yang sah.
-3506	Santai saja, sesuai permintaan Anda.
+3506	Santai saja, sesuai permintaan kamu.
 3507	Akhiri pertandingan
 3508	Batalkan langkah
 3509	Petunjuk
@@ -3450,14 +3450,14 @@
 3525	Bullet
 3526	Blitz
 3527	Rapid
-3528	Giliran Anda. Semoga beruntung!
+3528	Giliran kamu. Semoga beruntung!
 3529	Mari main santai.
 3530	Saya main untuk menang.
-3531	Anda menang dengan skakmat
-3532	Anda menang karena lawan menyerah
-3533	Anda menang karena waktu
+3531	Kamu menang dengan skakmat
+3532	Kamu menang karena lawan menyerah
+3533	Kamu menang karena waktu
 3534	{0} menang dengan skakmat
-3535	{0} menang karena Anda menyerah
+3535	{0} menang karena kamu menyerah
 3536	{0} menang karena waktu
 3537	Remis karena pat
 3538	Remis karena pengulangan tiga kali
@@ -3806,7 +3806,7 @@
 3883	Beberapa unduhan masih berjalan. Menutup penyiapan sekarang akan menghentikannya.
 3884	Tetap menunggu
 3885	Beberapa unduhan masih berjalan. Tunggu sampai selesai sebelum menutup penyiapan.
-3886	Agen AI yang bekerja di PC Anda, dengan model di PC ini atau dari cloud. Pilih bahasa Anda dulu; aplikasi juga memakainya, dan Anda bisa mengubahnya nanti di Pengaturan.
+3886	Agen AI yang bekerja di PC kamu, dengan model di PC ini atau dari cloud. Pilih bahasa kamu dulu; aplikasi juga memakainya, dan kamu bisa mengubahnya nanti di Pengaturan.
 3887	Comedy Harness masih sedang dihapus. Jendela ini bisa ditutup setelah selesai.
 3888	Penghapus instalasi tidak bisa dimulai: {0}
 3889	{0} menjawab {1}
@@ -4020,3 +4020,134 @@
 4097	mencari file
 4098	mencari file “{0}”
 4099	daftar alat
+4100	(tidak ada hasil)
+4101	/compact melakukannya sekarang
+4102	1 chat menunggumu
+4103	1 hari
+4104	1 folder tambahan
+4105	1 file
+4106	1 file diubah
+4107	1 file berubah sejak itu.
+4108	1 temuan
+4109	1 frame
+4110	1 pesan darimu
+4111	1 panggilan model
+4112	1 baris lagi
+4113	1 plugin
+4114	1 masalah
+4115	1 kali restart
+4116	1 skill
+4117	1 simbol
+4118	1 alat siap
+4119	1 giliran
+4120	1 kata
+4121	Model di PC ini: tidak ada yang perlu dibayar.
+4122	Tambahkan harganya, atau aktifkan katalog models.dev di Pengaturan → Model & kunci → Harga & pengeluaran. Angka sebenarnya ada di dasbor penyedia.
+4123	Ditambahkan ke **{0}**.
+4124	Selalu izinkan {0} di chat ini
+4125	Selalu izinkan {0} di luar folder di chat ini
+4126	Server apa pun yang mendukung API Chat Completions OpenAI: {0}.
+4127	Penglihatan bawaan melihat gambar
+4128	Penglihatan bawaan melihat {0} gambar
+4129	Konteks: {0} / {1} token
+4130	1 kata disalin
+4131	Teks disalin
+4132	Biaya: {0} tidak melaporkannya, dan tidak ada harga untuk model ini.
+4133	Tidak bisa membuat folder proyek: {0}
+4134	Berhenti mendadak setelah 1 kali restart
+4135	Hapus 1 chat?
+4136	1 chat dihapus
+4137	Download Guard tetap bertanya sebelum memasang atau mengunduh apa pun.
+4138	Sekarang masing-masing mencantumkan yang lain di “Related”.
+4139	1 memori diekspor → {1}
+4140	Diekspor dari Comedy Harness pada {0}
+4141	{0} memori diekspor → {1}
+4142	Folder: {0}.
+4143	Dilupakan: {0}
+4144	Memori diimpor: {0} baru, {1} diperbarui, {2} dilewati
+4145	Terindeks: {0}, {1}.
+4146	Terindeks: {0}, {1}. Diperbarui {2}.
+4147	**{0}** dan **{1}** sudah ditautkan.
+4148	Ditautkan ke: {0}.
+4149	Konflik merge di 1 file: selesaikan, atau batalkan merge.
+4150	Permintaan berikutnya: sekitar {0} token.
+4151	Belum ada model yang tersedia.
+4152	Tidak ada ruang tersisa sebelum pesan lama dipadatkan otomatis
+4153	Tidak valid: {0}.
+4154	Belum ada yang lebih lama dari 1 hari.
+4155	Ollama berjalan, tetapi belum punya model. Buka **Model lokal** untuk mendapatkannya, atau tambahkan kunci API (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter, dan {0} lainnya) di **Pengaturan → Model & kunci**.
+4156	Jalankan Ollama, atau tambahkan kunci API (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter, dan {0} lainnya) di **Pengaturan → Model & kunci**.
+4157	Folder proyek:
+4158	Membaca teks di gambar
+4159	Membaca teks di {0} gambar
+4160	Hapus file yang lebih lama dari 1 hari?
+4161	Aturan untuk perintah dan situs web di semua proyek.
+4162	Aturan untuk proyek {0}.
+4163	**{0}** disimpan di vault-mu **{1}**.
+4164	1 loop dihentikan
+4165	Tag: {0}.
+4166	Koneksi terputus di tengah balasan: dilanjutkan dari tempat berhenti dalam {0} dtk.
+4167	Koneksi terputus: dicoba lagi dalam {0} dtk.
+4168	Eksekusi terakhir
+4169	Salinan baru dimulai dari commit terakhir: 1 perubahan di folder yang belum di-commit tidak ikut.
+4170	Chat ini:
+4171	Perintah ini tampaknya mengunduh sesuatu:
+4172	Ini memperkirakan seberapa yakin modelnya, bukan apakah ia benar. AI bisa salah.
+4173	Alat: {0}
+4174	Di bawah judul “{0}”.
+4175	Pakai **Buka di Obsidian** di atas untuk melihatnya.
+4176	Chat-mu dalam sehari terakhir
+4177	sekitar {0} token
+4178	pada {0} token untuk model API
+4179	pada {0}% jendela
+4180	terhubung
+4181	tidak bisa dibaca
+4182	lanjutan
+4183	tidak berhasil
+4184	kunci {0}
+4185	belum ada panggilan model (atau dilakukan sebelum pemakaian dihitung).
+4186	offline
+4187	siap
+4188	disimpan oleh memori otomatis
+4189	disimpan oleh agen
+4190	disimpan olehmu
+4191	preferensi
+4192	fakta
+4193	aturan
+4194	catatan
+4195	{0} dihapus
+4196	{0} file diubah
+4197	{0} temuan
+4198	{0} dari cache
+4199	{0} masuk
+4200	{0} pesan darimu
+4201	{0} panggilan model
+4202	{0} lagi sebelum pesan lama dipadatkan otomatis
+4203	{0} baru, {1} diperbarui, {2} sudah terbaru.
+4204	{0} di antaranya dari cache penyedia
+4205	{0} keluar
+4206	{0} plugin
+4207	{0} masalah
+4208	{0} skill
+4209	{0} simbol
+4210	{0} alat siap
+4211	{0} giliran
+4212	{0} dikeluarkan dari memori
+4213	Chat tidak bisa dibaca.
+4214	Per model:
+4215	Dikirim ke model: {0} token
+4216	Ditulis model: {0} token
+4217	Pemakaian helper dihitung di chat ini. Judul dan ringkasan tidak dihitung.
+4218	Lampiran: {0}
+4219	Memori diperbarui: {0}
+4220	Klik salah satu di atas untuk membukanya di Obsidian.
+4221	**{0}** punya 1 catatan:
+4222	**{0}** punya {1} catatan:
+4223	; model tidak bisa menulis ringkasan, jadi ini daftar sederhana dari yang terjadi
+4224	chat ini {0} dari {1}
+4225	hari ini {0} dari {1}
+4226	Batas pengeluaran tercapai
+4227	Peringatan pengeluaran
+4228	Pengeluaran
+4229	belum ada batas
+4230	1 frame, dengan tag yang dilihat AI di bawahnya.

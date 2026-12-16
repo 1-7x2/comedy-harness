@@ -4,6 +4,7 @@
 // The tools have no buttons anywhere in the app on purpose: they belong to the AI.
 import { CALC_TOOL_DESCRIPTION } from './calc.js'; // (relative: the CLI imports this file too)
 import { writeNumbers } from './numbers.js';
+import { t as T } from './i18n.js';
 import { noteCard } from './notes.js';
 import { detectLang, isStopword, LANG_NAMES } from './plugins/lang.js';
 import { intentLang } from './plugins/intents.js';
@@ -264,8 +265,8 @@ export function studioCard(st) {
   }
   if (st.kind === 'ocr') {
     const ok = st.images.filter((x) => x.ok && x.text);
-    return `<div class="studio ocr"><div class="studio-head">${ic('text')}<span>Read the text in ${st.images.length === 1 ? 'the image' : `${st.images.length} images`}</span><span class="studio-sub">${ok.length ? `${ok.reduce((a, x) => a + x.text.split(/\s+/).length, 0)} words` : 'no text found'}</span></div>
-      ${ok.length ? `<div class="studio-body">${st.images.map((x) => `<details class="studio-more"${st.images.length === 1 ? ' open' : ''}><summary>${esc(x.name)}${x.ok ? '' : ' (could not be read)'}</summary><pre data-copy="${esc(x.text)}" title="Click to copy">${esc(x.text || x.error || '(no text)')}</pre></details>`).join('')}</div>` : ''}</div>`;
+    return `<div class="studio ocr"><div class="studio-head">${ic('text')}<span>${esc(st.images.length === 1 ? T('Read the text in the image') : T('Read the text in {0} images', st.images.length))}</span><span class="studio-sub">${ok.length ? `${ok.reduce((a, x) => a + x.text.split(/\s+/).length, 0)} words` : 'no text found'}</span></div>
+      ${ok.length ? `<div class="studio-body">${st.images.map((x) => `<details class="studio-more"${st.images.length === 1 ? ' open' : ''}><summary>${esc(x.name)}${x.ok ? '' : ` (${esc(T('could not be read'))})`}</summary><pre data-copy="${esc(x.text)}" title="Click to copy">${esc(x.text || x.error || '(no text)')}</pre></details>`).join('')}</div>` : ''}</div>`;
   }
   if (st.kind === 'pick') {
     const ok = st.images.filter((x) => !x.error);
@@ -279,7 +280,7 @@ export function studioCard(st) {
   }
   if (st.kind === 'vision') {
     const ok = st.images.filter((x) => !x.error);
-    return `<div class="studio vision"><div class="studio-head">${ic('eye')}<span>Built-in vision looked at ${st.images.length === 1 ? 'the image' : `${st.images.length} images`}</span><span class="studio-sub">not 100% accurate</span></div>
+    return `<div class="studio vision"><div class="studio-head">${ic('eye')}<span>${esc(st.images.length === 1 ? T('Built-in vision looked at the image') : T('Built-in vision looked at {0} images', st.images.length))}</span><span class="studio-sub">not 100% accurate</span></div>
       <div class="studio-body">${st.images.map((x) => x.error ? `<div class="muted">${esc(x.name)}: could not be opened (${esc(x.error)})</div>` : `<div class="vis-img"><b class="notranslate">${esc(x.name)}</b><span>${esc(x.summary || '')}${x.zone ? ` · zoomed on x ${x.zone.x}–${x.zone.x + x.zone.w}, y ${x.zone.y}–${x.zone.y + x.zone.h}` : ''}</span>
         ${x.colors?.length ? `<div class="pal-bar">${x.colors.map((c) => `<i style="background:${esc(c.hex)};flex:${Math.max(0.04, c.share).toFixed(3)}" title="${esc(c.hex.toUpperCase())} ${esc(c.name)}" data-copy="${esc(c.hex)}"></i>`).join('')}</div>` : ''}
         ${x.points?.length ? `<div class="vis-points">${x.points.map((p) => `<span data-copy="${esc(p.hex)}" title="Click to copy"><i style="background:${esc(p.hex)}"></i>(${p.x}, ${p.y}) ${esc(p.hex.toUpperCase())}</span>`).join('')}</div>` : ''}

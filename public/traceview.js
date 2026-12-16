@@ -2,20 +2,14 @@
 // for every model. The events come from public/react.js (traceOf), which reads them from the chat itself, so an old
 // chat has its traces too. "Trace" under an answer opens it; Copy gives the text form, Save the JSON Lines file.
 import { wholeThought } from './react.js';
+import { spanText } from './i18n.js';
 import { LINE_TOOLS, thoughtParts, joinReads, pageRead, stepHtml } from './thoughtline.js';
 
 const KIND = { thought: 'Thought', action: 'Action', observation: 'Result', final: 'Answer', error: 'Error', note: 'Check', user: 'You' };
 export const traceKinds = Object.values(KIND);
 
-// 840 ms, 12 s, 3m 5s
-export function traceTime(ms) {
-  const v = Number(ms);
-  if (!Number.isFinite(v) || v < 0) return '';
-  if (v < 1000) return `${v < 10 ? Math.round(v * 10) / 10 : Math.round(v)} ms`;
-  if (v < 60000) return `${v < 10000 ? (v / 1000).toFixed(1) : Math.round(v / 1000)} s`;
-  const s = Math.round(v / 1000);
-  return `${Math.floor(s / 60)}m ${s % 60}s`;
-}
+// 840 ms, 12 s, 3m 5s, in the app's language
+export const traceTime = spanText;
 const oneLine = (v, n) => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 // An action's arguments in one line: the value alone when there is one, name: value otherwise.
 export function argLine(args, n = 220) {

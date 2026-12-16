@@ -393,7 +393,7 @@
 396	Welche Notiz meinst du?
 397	Ich habe keine Notiz namens **{0}** in **{1}** gefunden. Soll ich sie anlegen? Oder nenne mir den genauen Namen.
 398	Anlegen
-399	die heutige Tagesnotiz
+399	der heutigen Tagesnotiz
 400	zu **{0}** hinzufügen
 401	diese Notiz schreiben
 402	Der Frage-Modus ist an, also frage ich zuerst: Darf ich {0} in deinem Vault **{1}**?
@@ -4023,3 +4023,134 @@
 4097	Dateien finden
 4098	sucht Dateien „{0}“
 4099	die Liste der Werkzeuge
+4100	(kein Ergebnis)
+4101	/compact macht es jetzt
+4102	1 Chat wartet auf dich
+4103	1 Tag
+4104	1 zusätzlicher Ordner
+4105	1 Datei
+4106	1 geänderte Datei
+4107	1 Datei seitdem geändert.
+4108	1 Befund
+4109	1 Bild
+4110	1 Nachricht von dir
+4111	1 Modellaufruf
+4112	1 weitere Zeile
+4113	1 Plugin
+4114	1 Problem
+4115	1 Neustart
+4116	1 Skill
+4117	1 Symbol
+4118	1 Werkzeug bereit
+4119	1 Runde
+4120	1 Wort
+4121	Ein Modell auf diesem PC: nichts zu bezahlen.
+4122	Trag einen ein oder schalte den models.dev-Katalog unter Einstellungen → Modelle & Schlüssel → Preise & Ausgaben ein. Den echten Betrag zeigt das Dashboard des Anbieters.
+4123	Zu **{0}** hinzugefügt.
+4124	{0} in diesem Chat immer erlauben
+4125	{0} außerhalb des Ordners in diesem Chat immer erlauben
+4126	Jeder Server, der die Chat-Completions-API von OpenAI spricht: {0}.
+4127	Die eingebaute Bilderkennung hat das Bild angesehen
+4128	Die eingebaute Bilderkennung hat {0} Bilder angesehen
+4129	Kontext: {0} / {1} Tokens
+4130	1 Wort kopiert
+4131	Text kopiert
+4132	Kosten: {0} meldet sie nicht, und für dieses Modell gibt es keinen Preis.
+4133	Projektordner konnte nicht angelegt werden: {0}
+4134	Nach 1 Neustart abgestürzt
+4135	1 Chat löschen?
+4136	1 Chat gelöscht
+4137	Download Guard fragt weiterhin, bevor etwas installiert oder heruntergeladen wird.
+4138	Jede führt die andere jetzt unter „Related“ auf.
+4139	1 Erinnerung exportiert → {1}
+4140	Aus Comedy Harness exportiert am {0}
+4141	{0} Erinnerungen exportiert → {1}
+4142	Ordner: {0}.
+4143	Vergessen: {0}
+4144	Erinnerungen importiert: {0} neu, {1} aktualisiert, {2} übersprungen
+4145	Indexiert: {0}, {1}.
+4146	Indexiert: {0}, {1}. Aktualisiert {2}.
+4147	**{0}** und **{1}** sind verknüpft.
+4148	Verknüpft mit: {0}.
+4149	Merge-Konflikte in 1 Datei: löse sie oder brich den Merge ab.
+4150	Nächste Anfrage: etwa {0} Tokens.
+4151	Noch keine Modelle verfügbar.
+4152	Kein Platz mehr, bevor ältere Nachrichten automatisch verdichtet werden
+4153	Ungültig: {0}.
+4154	Noch ist nichts älter als 1 Tag.
+4155	Ollama läuft, hat aber keine Modelle. Öffne **Lokale Modelle**, um eins zu holen, oder trag unter **Einstellungen → Modelle & Schlüssel** einen API-Schlüssel ein (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter und {0} weitere).
+4156	Starte Ollama oder trag unter **Einstellungen → Modelle & Schlüssel** einen API-Schlüssel ein (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter und {0} weitere).
+4157	Projektordner:
+4158	Text im Bild gelesen
+4159	Text in {0} Bildern gelesen
+4160	Dateien entfernen, die älter als 1 Tag sind?
+4161	Regeln für Befehle und Websites in jedem Projekt.
+4162	Regeln für das Projekt {0}.
+4163	**{0}** ist in deinem Vault **{1}** gespeichert.
+4164	1 Schleife gestoppt
+4165	Tags: {0}.
+4166	Die Verbindung brach mitten in der Antwort ab: In {0} s geht es an derselben Stelle weiter.
+4167	Die Verbindung ist abgebrochen: neuer Versuch in {0} s.
+4168	Der letzte Lauf
+4169	Die neue Kopie beginnt beim letzten Commit: 1 nicht committete Änderung im Ordner ist nicht dabei.
+4170	Dieser Chat:
+4171	Dieser Befehl sieht nach einem Download aus:
+4172	Das schätzt, wie sicher sich das Modell ist, nicht ob es recht hat. Die KI kann sich irren.
+4173	Werkzeug: {0}
+4174	Unter der Überschrift „{0}“.
+4175	Mit **In Obsidian öffnen** oben siehst du sie.
+4176	Deine Chats am letzten Tag
+4177	etwa {0} Token
+4178	bei {0} Tokens für API-Modelle
+4179	bei {0} % des Fensters
+4180	verbunden
+4181	nicht lesbar
+4182	Übergabe
+4183	es hat nicht geklappt
+4184	Schlüssel {0}
+4185	noch keine Modellaufrufe (oder sie waren, bevor gezählt wurde).
+4186	offline
+4187	bereit
+4188	vom Auto-Gedächtnis gespeichert
+4189	vom Agenten gespeichert
+4190	von dir gespeichert
+4191	Vorliebe
+4192	Fakt
+4193	Regel
+4194	Notiz
+4195	{0} gelöscht
+4196	{0} geänderte Dateien
+4197	{0} Befunde
+4198	{0} aus dem Cache
+4199	{0} rein
+4200	{0} Nachrichten von dir
+4201	{0} Modellaufrufe
+4202	Noch {0}, bevor ältere Nachrichten automatisch verdichtet werden
+4203	{0} neu, {1} aktualisiert, {2} schon aktuell.
+4204	davon {0} aus dem Cache des Anbieters
+4205	{0} raus
+4206	{0} Plugins
+4207	{0} Probleme
+4208	{0} Skills
+4209	{0} Symbole
+4210	{0} Werkzeuge bereit
+4211	{0} Runden
+4212	{0} aus dem Speicher entladen
+4213	Die Chats konnten nicht gelesen werden.
+4214	Nach Modell:
+4215	An das Modell gesendet: {0} Tokens
+4216	Vom Modell geschrieben: {0} Tokens
+4217	Helfer zählen zu diesem Chat. Titel und Zusammenfassungen zählen nicht.
+4218	Anhang: {0}
+4219	Erinnerung aktualisiert: {0}
+4220	Klick oben auf eine, um sie in Obsidian zu öffnen.
+4221	**{0}** hat 1 Notiz:
+4222	**{0}** hat {1} Notizen:
+4223	; das Modell konnte keine Zusammenfassung schreiben, daher ist es eine einfache Liste des Geschehenen
+4224	dieser Chat {0} von {1}
+4225	heute {0} von {1}
+4226	Ausgabenlimit erreicht
+4227	Ausgabenwarnung
+4228	Ausgaben
+4229	keine Limits gesetzt
+4230	1 Bild, darunter die Markierung, die die KI sieht.

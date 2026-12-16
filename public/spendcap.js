@@ -46,9 +46,9 @@ export function spendStatus({ chatSpent = 0, dailySpent = 0, settings = {} } = {
 }
 
 // A short line for the user (CLI output / the page's own text): what was crossed, and the numbers.
-export function spendLine(status) {
+export function spendLine(status, say = (text, ...args) => text.replace(/\{(\d+)\}/g, (_, i) => args[i])) {
   const money = (n) => `$${n < 0.01 ? n.toFixed(4) : n.toFixed(2)}`;
-  const part = (x, label) => (x.cap > 0 ? `${label} ${money(x.spent)} of ${money(x.cap)}` : '');
-  const bits = [part(status.chat, 'this chat'), part(status.daily, 'today')].filter(Boolean);
-  return `${status.state === 'stop' ? 'Spend cap reached' : status.state === 'warn' ? 'Spend warning' : 'Spend'}: ${bits.join(' · ') || 'no caps set'}`;
+  const part = (x, text) => (x.cap > 0 ? say(text, money(x.spent), money(x.cap)) : '');
+  const bits = [part(status.chat, 'this chat {0} of {1}'), part(status.daily, 'today {0} of {1}')].filter(Boolean);
+  return `${say(status.state === 'stop' ? 'Spend cap reached' : status.state === 'warn' ? 'Spend warning' : 'Spend')}: ${bits.join(' · ') || say('no caps set')}`;
 }
