@@ -152,10 +152,12 @@ test('16: one entry per phone, a readable name, rename, and Forget on both sides
   const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
   assert.deepEqual([phoneKind(chrome).name, phoneKind(samsung).name, phoneKind(iphone).name], ['Android phone', 'Samsung phone', 'iPhone']);
   assert.equal(phoneKind('Mozilla/5.0 (Linux; Android 14; SM-A546E Build/UP1A) AppleWebKit/537.36 Mobile Safari/537.36').name, 'Samsung SM-A546E');
+  assert.equal(phoneKind('Mozilla/5.0 (Linux; Android 11; en-US; SM-A546F Build/T123; wv) AppleWebKit/537.36 Mobile').name, 'Samsung SM-A546F', 'a language before the model, its build after it');
   assert.equal(phoneKind('node', 'Linux armv81').kind, '');
   let t = Date.now(); const clock = () => t;
   const make = () => createPhoneBridge({ dataDir: tmp, addresses: () => [{ ip: '127.0.0.1', rank: 0 }], now: clock });
-  let phone = make(); await phone.start(48900 + Math.floor(Math.random() * 900), '127.0.0.1'); stops.push(() => phone.stop());
+  const PORT = 48910; // (start takes the next free one when it is busy)
+  let phone = make(); await phone.start(PORT, '127.0.0.1'); stops.push(() => phone.stop());
   const pair = async (ua, name = '') => (await fetch(`http://127.0.0.1:${phone.port}/p/pair`, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': ua }, body: JSON.stringify({ code: phone.newPairing().pairing.code, name, platform: 'Linux armv81' }) })).json();
   const asks = (tok, ua) => fetch(`http://127.0.0.1:${phone.port}/p/asks`, { headers: { 'x-comedy-phone': tok, 'user-agent': ua } }).then((r) => r.status);
   const one = await pair(chrome); const again = await pair(samsung); const other = await pair(iphone);
@@ -166,7 +168,7 @@ test('16: one entry per phone, a readable name, rename, and Forget on both sides
   assert.equal(phone.renameDevice(id, '   ').devices[0].name, 'My bGalaxyb', 'an empty name changes nothing');
   t += 3 * 3600 * 1000; await asks(one.token, chrome); const seen = phone.status().devices[0].lastSeen; await phone.stop();
   phone = make(); assert.equal(phone.status().devices[0].lastSeen, seen, 'last seen survives a restart'); assert.equal(phone.status().devices[0].name, 'My bGalaxyb');
-  await phone.start(48900 + Math.floor(Math.random() * 900), '127.0.0.1');
+  await phone.start(PORT, '127.0.0.1');
   assert.equal((await fetch(`http://127.0.0.1:${phone.port}/p/forget`, { method: 'POST', headers: { 'x-comedy-phone': other.token, 'user-agent': iphone }, body: '{}' })).status, 200);
   assert.deepEqual(phone.status().devices.map((d) => d.id), [id], 'gone from the PC too');
   assert.equal(await asks(other.token, iphone), 401);
