@@ -41,6 +41,13 @@ test('69: Cmd does on a Mac what Ctrl does elsewhere, and is drawn as ⌘', () =
   assert.deepEqual(keyCaps('ctrl++', true), ['⌘', '+']); assert.deepEqual(keyCaps('alt+arrowleft', false), ['Alt', '←']); assert.deepEqual(keyCaps('', true), []);
 });
 
+test('69: Ctrl works on a Mac as well, except where the Mac uses it to move in a text', () => {
+  const src = /function keyAction\(e\) \{[\s\S]*?\n\}/.exec(read('public/app.js'))[0]; const keys = { newChat: 'ctrl+n', findInPage: 'ctrl+f', off: '' };
+  const on = (mac, box, e) => new Function('keyName', 'keysNow', 'MAC', 'e', `${src}\nreturn keyAction(e);`)((x, m = mac) => keyName(x, m), () => keys, mac, { ...e, target: { closest: () => box } });
+  for (const box of [true, false]) { assert.equal(on(true, box, key('n', 'm')), 'newChat'); assert.equal(on(true, box, key('f', 'c')), 'findInPage'); assert.equal(on(false, box, key('n', 'c')), 'newChat'); assert.equal(on(false, box, key('n', 'm')), ''); }
+  assert.equal(on(true, false, key('n', 'c')), 'newChat'); assert.equal(on(true, true, key('n', 'c')), '', 'one line down'); assert.equal(on(true, false, key('x', 'c')), '');
+});
+
 test('69: every text that names a key names the Mac\'s key there, in every language', () => {
   assert.deepEqual(['Reload (Ctrl+R)', 'Search chats · Ctrl K', 'Redo (Ctrl+Y)', 'Jump (Ctrl+Home)', 'Strg+Ende', 'Steer (Ctrl+Enter)', 'Tools (Ctrl+Shift+I)', 'Press Ctrl+Alt+T', 'Control'].map(macKeys),
     ['Reload (⌘R)', 'Search chats · ⌘K', 'Redo (⇧⌘Z)', 'Jump (⌘↑)', '⌘↓', 'Steer (⌘↩)', 'Tools (⇧⌘I)', 'Press Ctrl+Alt+T', 'Control']);
@@ -100,6 +107,7 @@ test('73: the folder window in the browser version', async (tc) => {
   assert.deepEqual(await pick([{ out: '/home/ada/My Notes\n' }]), { path: '/home/ada/My Notes' }); assert.ok(tried[0][1].includes(`--filename=${dir.replace(/\/*$/, '/')}`)); tried = [];
   assert.deepEqual(await pick([{ missing: true }, { out: '/srv/x/\n' }]), { path: '/srv/x' }); assert.deepEqual(tried.map(([c]) => c), ['zenity', 'kdialog']);
   assert.deepEqual(await pick([{ code: 1 }], path.join(dir, 'gone')), { cancelled: true });
+  const mac = (r) => pickFolderUnix({ title, start: '', platform: 'darwin', exec: async () => ({ missing: false, code: 1, out: '', err: r }) }); assert.deepEqual(await mac('execution error: User canceled. (-128)'), { cancelled: true }); await assert.rejects(mac('execution error: not allowed (-1743)'), /-1743/);
   await assert.rejects(pick([{ missing: true }, { missing: true }]), /zenity or kdialog/); await assert.rejects(pick([{ code: 1, err: 'cannot open display: :0' }]), /cannot open display/);
 });
 
@@ -114,10 +122,11 @@ const put = (dir, name, text = '') => { const f = path.join(dir, name); fs.mkdir
 test('77: the apps of a Mac, and opening one', async (tc) => {
   const dir = tmp(tc); for (const a of ['Apps/Discord.app/Contents/Info.plist', 'Apps/Visual Studio Code.app/x', 'Apps/Utilities/Terminal.app/x', 'Apps/.hidden/No.app/x', 'Core/CoreServices/Finder.app/x']) put(dir, a);
   const where = { roots: [path.join(dir, 'Apps'), path.join(dir, 'Core', 'CoreServices')] }; assert.deepEqual(macApps(where).map((a) => a.Name).sort(), ['Discord', 'Finder', 'Terminal', 'Visual Studio Code']);
-  const ran = []; const io = { exec: async (c, a) => { ran.push([path.basename(c), ...a]); return { code: 0, err: '' }; } }; const go = (name, o = {}) => openApp(name, { platform: 'darwin', where, io, ...o });
+  const ran = []; const io = { exec: async (c, a) => { ran.push([path.basename(c), ...a]); return { code: 0, out: says, err: '' }; } }; let says = ''; const go = (name, o = {}) => openApp(name, { platform: 'darwin', where, io, ...o });
   assert.match((await go('my discord app')).text, /^Opened Discord/); assert.deepEqual(ran.pop(), ['open', path.join(dir, 'Apps', 'Discord.app')]);
   await go('vs code', { ifRunning: 'new' }); assert.deepEqual(ran.pop(), ['open', '-n', path.join(dir, 'Apps', 'Visual Studio Code.app')]); await go('file explorer'); assert.match(ran.pop()[1], /Finder\.app$/);
   await go('Discord', { ifRunning: 'restart' }); assert.equal(ran.at(-2)[0], 'osascript'); assert.equal(ran.at(-2).at(-1), 'Discord'); assert.equal(ran.at(-1)[0], 'open');
+  says = 'open'; await assert.rejects(go('Discord', { ifRunning: 'restart' }), /did not close: it may be asking about unsaved work/); assert.equal(ran.at(-1)[0], 'osascript', 'not opened twice');
   await assert.rejects(openApp('Discrod', { platform: 'darwin', where, io: { exec: async () => ({ code: 1, err: 'Unable to find application' }) } }), /No app called "Discrod" was found here \(close names: Discord/);
 });
 

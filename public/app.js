@@ -11142,7 +11142,11 @@ function keyAction(e) {
   const name = keyName(e);
   // A plain key or Shift+key in a text box is typing, not a shortcut.
   if (!e.ctrlKey && !e.altKey && !e.metaKey && e.target.closest?.('textarea, input, select, [contenteditable]')) return '';
-  return Object.entries(keysNow()).find(([, k]) => k && k === name)?.[0] || '';
+  const keys = Object.entries(keysNow()); const hit = keys.find(([, k]) => k && k === name)?.[0] || '';
+  if (hit || !MAC || !e.ctrlKey || e.metaKey) return hit;
+  // A Mac with Ctrl as elsewhere: that works too. In a text box Ctrl+N, K, B… move and cut there, so only Find does.
+  const same = keys.find(([, k]) => k && k === keyName(e, false))?.[0] || '';
+  return same === 'findInPage' || !e.target.closest?.('textarea, input, select, [contenteditable]') ? same : '';
 }
 // The shortcuts editor: one row per action with its keys drawn as key caps. Clicking the keys records new ones:
 // the modifiers held so far show as you press them, Backspace/Delete turns the shortcut off, Esc (or clicking away)
