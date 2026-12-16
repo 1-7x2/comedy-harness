@@ -90,6 +90,7 @@ Lihat [semua fitur](docs/id/features.md#what-it-does).
 | [Lingkungan, Git, dan GitHub](docs/id/git.md) | Local, Git Worktree, SSH, WSL, pull request, isu, Actions, PR Watch |
 | [Izin dan keamanan](docs/id/permissions.md) | Preset, batas keras, Sandbox, memercayai sebuah folder |
 | [CLI terminal dan perintah](docs/id/cli.md) | CLI, perintah slash, `!command`, handoff dan ekspor |
+| [Perintah slash](docs/id/commands.md) | Semua perintah `/` dan di mana masing-masing berfungsi |
 | [Hook, ekstensi, dan penyimpanan](docs/id/extend.md) | Hook, ekstensi, webhook, channel, penyimpanan dan jejak |
 | [Yang baru dan riwayat](docs/id/changelog.md) | Putaran terbaru, bagaimana ini dibangun |
 

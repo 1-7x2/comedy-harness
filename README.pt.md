@@ -90,6 +90,7 @@ Veja [todos os recursos](docs/pt/features.md#what-it-does).
 | [Ambientes, Git e GitHub](docs/pt/git.md) | Local, Git Worktree, SSH, WSL, pull requests, issues, Actions, Acompanhamento de PR |
 | [Permissões e segurança](docs/pt/permissions.md) | Presets, limites rígidos, o Sandbox, confiar em uma pasta |
 | [CLI de terminal e comandos](docs/pt/cli.md) | A CLI, comandos de barra, `!command`, handoff e exportação |
+| [Comandos de barra](docs/pt/commands.md) | Todos os comandos `/` e onde cada um funciona |
 | [Hooks, extensões e armazenamento](docs/pt/extend.md) | Hooks, extensões, webhooks, canais, armazenamento e traces |
 | [Novidades e histórico](docs/pt/changelog.md) | As rodadas mais recentes, como ele foi construído |
 

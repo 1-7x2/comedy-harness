@@ -90,6 +90,7 @@ Comedy Harness には、メッセージ欄の横で切り替えられる 5 つ�
 | [環境、Git と GitHub](docs/ja/git.md) | ローカル、Git Worktree、SSH、WSL、プルリクエスト、イシュー、Actions、PR 監視 |
 | [権限と安全](docs/ja/permissions.md) | プリセット、ハードリミット、Sandbox、フォルダーの信頼 |
 | [ターミナル CLI とコマンド](docs/ja/cli.md) | CLI、スラッシュコマンド、`!command`、引き継ぎとエクスポート |
+| [スラッシュコマンド](docs/ja/commands.md) | すべての `/` コマンドと、使える場所 |
 | [フック、拡張機能、ストレージ](docs/ja/extend.md) | フック、拡張機能、Webhook、チャンネル、ストレージとトレース |
 | [新機能と開発の歴史](docs/ja/changelog.md) | 最新のラウンド、開発の経緯 |
 

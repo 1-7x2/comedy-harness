@@ -90,6 +90,7 @@ Siehe [alle Funktionen](docs/de/features.md#what-it-does).
 | [Umgebungen, Git und GitHub](docs/de/git.md) | Lokal, Git Worktree, SSH, WSL, Pull Requests, Issues, Actions, PR-Beobachtung |
 | [Berechtigungen und Sicherheit](docs/de/permissions.md) | Voreinstellungen, harte Grenzen, die Sandbox, einem Ordner vertrauen |
 | [Terminal-CLI und Befehle](docs/de/cli.md) | Die CLI, Slash-Befehle, `!command`, Übergabe und Export |
+| [Slash-Befehle](docs/de/commands.md) | Alle `/`-Befehle und wo jeder funktioniert |
 | [Hooks, Erweiterungen und Speicher](docs/de/extend.md) | Hooks, Erweiterungen, Webhooks, Kanäle, Speicher und Traces |
 | [Neuigkeiten und Geschichte](docs/de/changelog.md) | Die neuesten Runden, wie es gebaut wurde |
 
