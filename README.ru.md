@@ -90,6 +90,7 @@ npm install && npm run app     # the desktop app, from source
 | [Окружения, Git и GitHub](docs/ru/git.md) | Local, Git Worktree, SSH, WSL, пул-реквесты, задачи, Actions, отслеживание PR |
 | [Разрешения и безопасность](docs/ru/permissions.md) | Пресеты, жёсткие ограничения, Sandbox, доверие к папке |
 | [Терминальный CLI и команды](docs/ru/cli.md) | CLI, слэш-команды, `!command`, передача и экспорт |
+| [Слэш-команды](docs/ru/commands.md) | Все команды `/` и где каждая работает |
 | [Хуки, расширения и хранилище](docs/ru/extend.md) | Хуки, расширения, вебхуки, каналы, хранилище и трассы |
 | [Что нового и история](docs/ru/changelog.md) | Самые новые раунды, как всё создавалось |
 

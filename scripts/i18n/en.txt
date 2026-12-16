@@ -3910,3 +3910,126 @@
 3971	equation
 3972	comparison
 3973	math
+3974	what to keep
+3975	the next goal
+3976	Answer the last message again. The old answer stays as a branch
+3977	Change your last message and send it again
+3978	the new text
+3979	your question
+3980	what to change
+3981	the context
+3982	days, like 30
+3983	the new name
+3984	Tag this chat: /tag work (/tag -work takes it away)
+3985	a tag
+3986	Hide this chat from the lists without deleting it
+3987	Bring an archived chat back into the lists
+3988	Save this chat as a file: /export json (can be imported again), /export md or /export html
+3989	json, md or html
+3990	How the last answer was worked out, step by step
+3991	List the chats in this folder
+3992	Go on with another chat: /resume <id>
+3993	the chat’s id
+3994	agent, plan, goal, boost, chat…
+3995	what to plan
+3996	what to do
+3997	your message
+3998	the goal
+3999	the subject
+4000	off, on, low, medium or high
+4001	Choose the model for this chat: /model <name>
+4002	a model’s name
+4003	What the AI may do without asking: /perm ask, reads, workspace, sandbox, auto, dontask or turbo
+4004	ask, reads, workspace, sandbox, auto, dontask or turbo
+4005	How answers are written: /style concise, explanatory, learning or default
+4006	concise, explanatory, learning or default
+4007	what to look at
+4008	what to check
+4009	what to test
+4010	the question
+4011	an app, file or page
+4012	a branch
+4013	a number, or issues, actions, repos
+4014	the pull request’s number
+4015	a folder
+4016	Attach a file to your next message: /attach <file> (/attach clear takes them away)
+4017	a file
+4018	an address, or words to search for
+4019	Read a web page: /fetch <address>
+4020	an address
+4021	Open a link of the page you read last: /click <number or text>
+4022	a number or text
+4023	16:9, 9:16, 1:1… or default
+4024	the topic
+4025	what it tracks
+4026	the task
+4027	5m and what to do
+4028	a workflow’s name
+4029	Every skill and command you can use
+4030	What won’t work without internet
+4031	Update plugins and restart MCP servers
+4032	Sign in to a provider with your own OAuth app: /login <provider>
+4033	a provider
+4034	Sign out of a provider: /logout <provider>
+4035	Show a command’s first line above the prompt: /statusline <command> (or off)
+4036	a command, or off
+4037	Vim keys on the input line, on or off
+4038	Leave the terminal chat
+4039	a sum, like 15% of 240
+4040	d20, 2d6+3…
+4041	how many
+4042	black, a level, a clock
+4043	your joke
+4044	Modes and models
+4045	Git and GitHub
+4046	Files, pictures and documents
+4047	Notes and memory
+4048	Works by itself
+4049	App and terminal
+4050	Numbers and fun
+4051	Nothing to answer again yet.
+4052	There is no message of yours to change yet.
+4053	No answer to show the steps of yet.
+4054	This chat is still empty.
+4055	Tags: {0}
+4056	No tags on this chat now.
+4057	Permission now: {0}. Choose one of: {1}
+4058	There is no preset called {0}. Choose one of: {1}
+4059	Permission for this chat: {0}
+4060	Style now: {0}. Choose one of: {1}
+4061	There is no style called {0}. Choose one of: {1}
+4062	Answers are written in this style now: {0}
+4063	{0} models match {1}. Type more of the name.
+4064	There is no model called {0}.
+4065	Model: {0}
+4066	{0} is a command of the terminal chat, not of this window.
+4067	There is no {0}. Did you mean one of these?
+4068	There is no command called {0}.
+4069	Send it to the AI as it is
+4070	Pictures in this chat (@image)
+4071	Artifacts (@artifact:)
+4072	Notes in {0} (@note:)
+4073	the newest {0} of {1} messages, the rest summarized
+4074	the whole chat, 1 message
+4075	the whole chat, {0} messages
+4076	What you type after the command is added to the end of this prompt. To put it somewhere else, write $ARGUMENTS there.
+4077	Add $ARGUMENTS
+4078	Find a command by its name or what it does
+4079	No command like that. Try another word.
+4080	You use these most
+4081	From plugins, mods and extensions
+4082	From MCP servers
+4083	what goes into the prompt
+4084	anything to add
+4085	Enter to send · drop files anywhere · / for actions · @ for files, notes, skills, chats
+4086	prompt
+4087	a number, or summarize and a number
+4088	save, and a file name
+4089	discover
+4090	a picture file
+4091	a number from the list
+4092	json, md or html, and a file name
+4093	a file name
+4094	While the AI works
+4095	Show the hidden text
+4096	Back to the text

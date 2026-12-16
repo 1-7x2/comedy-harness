@@ -3897,3 +3897,126 @@
 3971	Gleichung
 3972	Vergleich
 3973	Mathematik
+3974	was bleiben soll
+3975	das nächste Ziel
+3976	Die letzte Nachricht noch einmal beantworten. Die alte Antwort bleibt als Zweig
+3977	Deine letzte Nachricht ändern und noch einmal senden
+3978	der neue Text
+3979	deine Frage
+3980	was anders werden soll
+3981	der Kontext
+3982	Tage, zum Beispiel 30
+3983	der neue Name
+3984	Diesen Chat markieren: /tag work (/tag -work nimmt es weg)
+3985	ein Tag
+3986	Diesen Chat aus den Listen ausblenden, ohne ihn zu löschen
+3987	Einen archivierten Chat zurück in die Listen holen
+3988	Diesen Chat als Datei speichern: /export json (kann wieder importiert werden), /export md oder /export html
+3989	json, md oder html
+3990	Wie die letzte Antwort zustande kam, Schritt für Schritt
+3991	Die Chats in diesem Ordner auflisten
+3992	Mit einem anderen Chat weitermachen: /resume <id>
+3993	die id des Chats
+3994	agent, plan, goal, boost, chat…
+3995	was geplant werden soll
+3996	was zu tun ist
+3997	deine Nachricht
+3998	das Ziel
+3999	das Thema
+4000	off, on, low, medium oder high
+4001	Das Modell für diesen Chat wählen: /model <name>
+4002	der Name eines Modells
+4003	Was die KI ohne Nachfrage tun darf: /perm ask, reads, workspace, sandbox, auto, dontask oder turbo
+4004	ask, reads, workspace, sandbox, auto, dontask oder turbo
+4005	Wie Antworten geschrieben werden: /style concise, explanatory, learning oder default
+4006	concise, explanatory, learning oder default
+4007	was angesehen werden soll
+4008	was geprüft werden soll
+4009	was getestet werden soll
+4010	die Frage
+4011	eine App, Datei oder Seite
+4012	ein Branch
+4013	eine Nummer oder issues, actions, repos
+4014	die Nummer des Pull Requests
+4015	ein Ordner
+4016	Eine Datei an deine nächste Nachricht hängen: /attach <file> (/attach clear nimmt sie weg)
+4017	eine Datei
+4018	eine Adresse oder Suchwörter
+4019	Eine Webseite lesen: /fetch <address>
+4020	eine Adresse
+4021	Einen Link der zuletzt gelesenen Seite öffnen: /click <number or text>
+4022	eine Nummer oder Text
+4023	16:9, 9:16, 1:1… oder default
+4024	das Thema
+4025	was sie erfasst
+4026	die Aufgabe
+4027	5m und was zu tun ist
+4028	der Name eines Workflows
+4029	Alle Fähigkeiten und Befehle, die du nutzen kannst
+4030	Was ohne Internet nicht geht
+4031	Plugins aktualisieren und MCP-Server neu starten
+4032	Mit deiner eigenen OAuth-App bei einem Anbieter anmelden: /login <provider>
+4033	ein Anbieter
+4034	Bei einem Anbieter abmelden: /logout <provider>
+4035	Die erste Zeile eines Befehls über der Eingabe zeigen: /statusline <command> (oder off)
+4036	ein Befehl oder off
+4037	Vim-Tasten in der Eingabezeile, an oder aus
+4038	Den Terminal-Chat verlassen
+4039	eine Rechnung, zum Beispiel 15% of 240
+4040	d20, 2d6+3…
+4041	wie viele
+4042	black, eine Stufe, eine Uhr
+4043	dein Witz
+4044	Modi und Modelle
+4045	Git und GitHub
+4046	Dateien, Bilder und Dokumente
+4047	Notizen und Gedächtnis
+4048	Läuft von selbst
+4049	App und Terminal
+4050	Zahlen und Spaß
+4051	Noch nichts da, was neu beantwortet werden kann.
+4052	Es gibt noch keine Nachricht von dir zum Ändern.
+4053	Noch keine Antwort da, deren Schritte sich zeigen lassen.
+4054	Dieser Chat ist noch leer.
+4055	Tags: {0}
+4056	Dieser Chat hat jetzt keine Tags.
+4057	Berechtigung jetzt: {0}. Wähle eine davon: {1}
+4058	Es gibt keine Voreinstellung namens {0}. Wähle eine davon: {1}
+4059	Berechtigung für diesen Chat: {0}
+4060	Stil jetzt: {0}. Wähle einen davon: {1}
+4061	Es gibt keinen Stil namens {0}. Wähle einen davon: {1}
+4062	Antworten werden jetzt in diesem Stil geschrieben: {0}
+4063	{0} Modelle passen zu {1}. Tippe mehr vom Namen.
+4064	Es gibt kein Modell namens {0}.
+4065	Modell: {0}
+4066	{0} ist ein Befehl des Terminal-Chats, nicht dieses Fensters.
+4067	{0} gibt es nicht. Meintest du einen von diesen?
+4068	Es gibt keinen Befehl namens {0}.
+4069	So an die KI senden
+4070	Bilder in diesem Chat (@image)
+4071	Artefakte (@artifact:)
+4072	Notizen in {0} (@note:)
+4073	die neuesten {0} von {1} Nachrichten, der Rest zusammengefasst
+4074	der ganze Chat, 1 Nachricht
+4075	der ganze Chat, {0} Nachrichten
+4076	Was du nach dem Befehl tippst, kommt ans Ende dieses Prompts. Soll es woanders stehen, schreib dort $ARGUMENTS.
+4077	$ARGUMENTS einfügen
+4078	Einen Befehl nach Name oder Zweck finden
+4079	Kein solcher Befehl. Versuch ein anderes Wort.
+4080	Das nutzt du am meisten
+4081	Aus Plugins, Mods und Erweiterungen
+4082	Von MCP-Servern
+4083	was in den Prompt kommt
+4084	was du ergänzen willst
+4085	Eingabe sendet · Dateien überall ablegen · / für Aktionen · @ für Dateien, Notizen, Fähigkeiten, Chats
+4086	Prompt
+4087	eine Nummer oder summarize und eine Nummer
+4088	save und ein Dateiname
+4089	discover
+4090	eine Bilddatei
+4091	eine Nummer aus der Liste
+4092	json, md oder html und ein Dateiname
+4093	ein Dateiname
+4094	Während die KI arbeitet
+4095	Verborgenen Text anzeigen
+4096	Zurück zum Text

@@ -1,0 +1,188 @@
+<p align="center">
+  <a href="../zh-CN/commands.md">中文（简体）</a> |
+  <a href="../en/commands.md">English</a> |
+  <a href="../fr/commands.md">Français</a> |
+  <a href="../de/commands.md">Deutsch</a> |
+  <a href="../id/commands.md">Bahasa Indonesia</a> |
+  <a href="../ja/commands.md">日本語</a> |
+  <a href="../ko/commands.md">한국어</a> |
+  <a href="../pt/commands.md">Português</a> |
+  <a href="../ru/commands.md">Русский</a> |
+  <a href="../es/commands.md">Español</a>
+</p>
+
+[← Comedy Harness](../../README.id.md) · [Semua halaman](README.md)
+
+# Perintah slash
+
+Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, apa yang bisa mengikutinya, dan di mana masing-masing berfungsi (aplikasi, CLI terminal, atau IDE lewat ACP). Ketik `/` di kotak pesan atau tekan Tab di obrolan terminal untuk mencari dan memilihnya, atau jalankan `/help` di dalam obrolan. Lihat [CLI terminal dan perintah](cli.md) untuk `!command`, opsi shell, dan alat obrolan.
+
+**Di halaman ini:** [Chat](#chats) · [Mode dan model](#modes) · [Kode](#code) · [Git dan GitHub](#git) · [Berkas, gambar, dan dokumen](#files) · [Catatan dan ingatan](#notes) · [Jalan sendiri](#auto) · [Aplikasi dan terminal](#app) · [Angka dan hiburan](#fun) · [Prompt tersimpan](#saved-prompts)
+
+<a id="chats"></a>
+
+## Chat
+
+| Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
+|---|---|---|:---:|:---:|:---:|
+| `/new`, `/clear` | Mulai percakapan baru |  | ✓ | ✓ | ✓ |
+| `/compact` | Ringkas pesan lama untuk membebaskan konteks. Tambahkan apa yang dipertahankan: /compact &lt;fokus&gt; | apa yang disimpan | ✓ | ✓ | ✓ |
+| `/handoff` | Mulai chat baru dari ringkasan singkat chat ini: /handoff &lt;tujuan berikutnya&gt; | tujuan berikutnya | ✓ | ✓ | ✓ |
+| `/tree` | Branch chat ini: pindah ke salah satunya, atau bawa ringkasan | Terminal: nomor, atau summarize dan nomor | ✓ | ✓ |  |
+| `/rewind` | Batalkan perubahan file AI sampai ke sebuah pesan | Terminal: nomor dari daftar | ✓ | ✓ | ✓ |
+| `/retry` | Jawab pesan terakhir sekali lagi. Jawaban lama tetap ada sebagai cabang |  | ✓ | ✓ | ✓ |
+| `/edit` | Ubah pesan terakhirmu lalu kirim lagi | teks barunya | ✓ | ✓ |  |
+| `/btw` | Pertanyaan sampingan tentang chat ini (tidak ditambahkan) | pertanyaanmu (wajib) | ✓ | ✓ | ✓ |
+| `/steer` | Saat AI bekerja: ia membacanya di langkah berikutnya, tanpa Berhenti (Ctrl+Enter) | apa yang diubah (wajib) | ✓ | ✓ |  |
+| `/inject` | Konteks untuk langkah AI berikutnya, atau pesan berikutnya, tanpa giliran sendiri | konteksnya (wajib) | ✓ | ✓ |  |
+| `/recap` | Ringkasan singkat chat ini: apa yang sudah dan belum dikerjakan |  | ✓ | ✓ | ✓ |
+| `/context` | Apa yang mengisi jendela konteks, per bagian |  | ✓ | ✓ | ✓ |
+| `/cost` | Token yang dipakai di obrolan ini (dan biayanya, jika penyedia melaporkannya) |  | ✓ | ✓ | ✓ |
+| `/status` | Model, mode, folder, cabang, pemantauan PR, dan loop |  | ✓ | ✓ | ✓ |
+| `/insights` | Laporan tentang chat-mu: aktivitas, alat, model, proyek | jumlah hari, misalnya 30 | ✓ | ✓ | ✓ |
+| `/rename`, `/title` | Ganti nama chat ini: /rename Nama baru | nama barunya | ✓ | ✓ | ✓ |
+| `/tag` | Beri tag pada obrolan ini: /tag work (/tag -work menghapusnya) | sebuah tag | ✓ | ✓ |  |
+| `/archive` | Sembunyikan obrolan ini dari daftar tanpa menghapusnya |  | ✓ | ✓ |  |
+| `/unarchive` | Kembalikan obrolan yang diarsipkan ke daftar |  | ✓ | ✓ |  |
+| `/fork` | Cabangkan chat ini menjadi chat baru |  | ✓ | ✓ |  |
+| `/copy` | Salin balasan terakhir |  | ✓ | ✓ |  |
+| `/export`, `/export-html` | Simpan obrolan ini sebagai berkas: /export json (bisa diimpor lagi), /export md, atau /export html | json, md, atau html · Terminal: json, md, atau html, dan nama berkas | ✓ | ✓ | ✓ |
+| `/md` | Unduh obrolan ini sebagai Markdown | Terminal: nama berkas | ✓ | ✓ |  |
+| `/trace` | Bagaimana jawaban terakhir didapat, langkah demi langkah | Terminal: save dan nama berkas | ✓ | ✓ |  |
+| `/sessions` | Tampilkan daftar obrolan di folder ini |  |  | ✓ |  |
+| `/resume` | Lanjutkan obrolan lain: /resume &lt;id&gt; | id obrolannya (wajib) |  | ✓ |  |
+| `/help` | Tampilkan perintah |  | ✓ | ✓ | ✓ |
+
+<a id="modes"></a>
+
+## Mode dan model
+
+| Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
+|---|---|---|:---:|:---:|:---:|
+| `/mode` | Ganti mode, termasuk mode milikmu: /mode &lt;nama&gt; | agent, plan, goal, boost, chat… | ✓ | ✓ | ✓ |
+| `/plan` | Beralih ke Mode Rencana | apa yang direncanakan | ✓ | ✓ | ✓ |
+| `/agent` | Beralih ke mode Agen | apa yang dikerjakan | ✓ | ✓ | ✓ |
+| `/chat` | Beralih ke Mode Obrolan (tanpa alat file/perintah) | pesanmu | ✓ | ✓ | ✓ |
+| `/goal` | Mode Goal multi-langkah otomatis (prompt opsional) | tujuannya | ✓ | ✓ | ✓ |
+| `/boost` | Mode Boost penalaran mendalam yang teliti (prompt opsional) | apa yang dikerjakan | ✓ | ✓ | ✓ |
+| `/grill-me` | Wawancara arsitektur/desain interaktif untuk memutuskan pilihan | temanya | ✓ | ✓ | ✓ |
+| `/think`, `/effort` | Berpikir: /think off\|on\|low\|medium\|high | off, on, low, medium, atau high | ✓ | ✓ | ✓ |
+| `/fast` | Mode cepat: model cepat dari Pengaturan, atau berpikir dimatikan (sekali lagi: kembali) |  | ✓ | ✓ | ✓ |
+| `/model` | Pilih model untuk obrolan ini: /model &lt;name&gt; | nama model | ✓ | ✓ | ✓ |
+| `/models` | Kelola model Ollama lokal |  | ✓ |  |  |
+| `/perm` | Apa yang boleh dilakukan AI tanpa bertanya: /perm ask, reads, workspace, sandbox, auto, dontask, atau turbo | ask, reads, workspace, sandbox, auto, dontask, atau turbo | ✓ | ✓ | ✓ |
+| `/style` | Cara jawaban ditulis: /style concise, explanatory, learning, atau default | concise, explanatory, learning, atau default | ✓ | ✓ | ✓ |
+
+<a id="code"></a>
+
+## Kode
+
+| Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
+|---|---|---|:---:|:---:|:---:|
+| `/code-review` | Tinjau perubahan untuk mencari bug | apa yang dilihat | ✓ | ✓ | ✓ |
+| `/security-review` | Audit perubahan untuk mencari masalah keamanan | apa yang dilihat | ✓ | ✓ | ✓ |
+| `/simplify` | Tinjau kode yang baru diubah agar lebih jelas | apa yang dilihat | ✓ | ✓ | ✓ |
+| `/verify` | Verifikasi proyek secara menyeluruh | apa yang diperiksa | ✓ | ✓ | ✓ |
+| `/e2e` | Tes end-to-end: /e2e menjalankannya, /e2e apa yang diuji menulis satu | apa yang diuji | ✓ | ✓ | ✓ |
+| `/init` | Buat atau perbarui file instruksi proyek |  | ✓ | ✓ | ✓ |
+| `/deep-research` | Teliti pertanyaan secara mendalam: /deep-research topik | pertanyaannya | ✓ | ✓ | ✓ |
+| `/rea` | Reverse Engineer Anything: periksa aplikasi, file, atau halaman (tanpa teks: tab REA) | aplikasi, berkas, atau halaman | ✓ | ✓ |  |
+| `/ide` | Buka Proyek saat ini di IDE / Explorer |  | ✓ |  |  |
+| `/doctor` | Pemeriksaan penyiapan: alat, Git, GitHub, dan lingkungan |  | ✓ | ✓ |  |
+| `/env`, `/environments` | Lingkungan: folder, worktree, dan komputer jarak jauh | Terminal: discover | ✓ | ✓ |  |
+| `/skill-doctor` | Periksa setiap skill: yang salah atau perlu diketahui |  | ✓ | ✓ |  |
+
+<a id="git"></a>
+
+## Git dan GitHub
+
+| Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
+|---|---|---|:---:|:---:|:---:|
+| `/diff` | Tampilkan file yang berubah (tab File) |  | ✓ | ✓ | ✓ |
+| `/branch` | Cabang Git: /branch membukanya, /branch nama beralih | sebuah branch | ✓ | ✓ |  |
+| `/pr` | Pull request GitHub: /pr, /pr 12, /pr issues\|actions\|repos | nomor, atau issues, actions, repos | ✓ | ✓ |  |
+| `/autofix-pr` | Pantau PR cabang ini dan perbaiki otomatis pemeriksaan yang gagal: /autofix-pr [nomor] | nomor pull request | ✓ | ✓ | ✓ |
+
+<a id="files"></a>
+
+## Berkas, gambar, dan dokumen
+
+| Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
+|---|---|---|:---:|:---:|:---:|
+| `/folder` | Ganti folder kerja | sebuah folder | ✓ | ✓ |  |
+| `/add-dir` | Izinkan chat ini bekerja di folder lain juga: /add-dir [jalur] | sebuah folder | ✓ | ✓ |  |
+| `/attach` | Lampirkan berkas ke pesan berikutnya: /attach &lt;file&gt; (/attach clear menghapus semuanya) | sebuah berkas |  | ✓ |  |
+| `/browser` | Buka panel Browser Interaktif atau buka URL | alamat, atau kata yang dicari | ✓ |  |  |
+| `/fetch` | Baca halaman web: /fetch &lt;address&gt; | sebuah alamat (wajib) |  | ✓ |  |
+| `/click` | Buka tautan dari halaman yang terakhir dibaca: /click &lt;number or text&gt; | nomor atau teks (wajib) |  | ✓ |  |
+| `/terminal` | Buka terminal di folder kerja (tab Terms) |  | ✓ |  |  |
+| `/ocr`, `/readtext` | Baca teks di gambar yang dilampirkan | Terminal: berkas gambar | ✓ | ✓ | ✓ |
+| `/palette`, `/colors`, `/colours` | Palet warna dari gambar yang dilampirkan | Terminal: berkas gambar | ✓ | ✓ | ✓ |
+| `/ratio` | Bentuk gambar dan video untuk obrolan ini: /ratio 16:9, /ratio 9:16, /ratio default | 16:9, 9:16, 1:1… atau default | ✓ | ✓ |  |
+| `/ppt`, `/pptx`, `/slides`, `/presentation` | Buat PowerPoint: /ppt topik | topiknya | ✓ | ✓ | ✓ |
+| `/doc`, `/docx`, `/word` | Buat dokumen Word: /doc topik | topiknya | ✓ | ✓ | ✓ |
+| `/sheet`, `/xlsx`, `/excel` | Buat spreadsheet Excel: /sheet apa yang dicatat | apa yang dicatat | ✓ | ✓ | ✓ |
+
+<a id="notes"></a>
+
+## Catatan dan ingatan
+
+| Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
+|---|---|---|:---:|:---:|:---:|
+| `/note`, `/notes`, `/obsidian` | Catatan Obsidian: /note topik, /note add "teks" to Catatan, /note link A and B, /note search kata | topiknya | ✓ | ✓ | ✓ |
+| `/vault` | Pilih vault Obsidian-mu (Pengaturan → Obsidian) |  | ✓ | ✓ |  |
+| `/learn` | Simpan pelajaran yang bisa dipakai ulang atau SKILL.md dari sesi ini | apa yang dilihat | ✓ | ✓ | ✓ |
+
+<a id="auto"></a>
+
+## Jalan sendiri
+
+| Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
+|---|---|---|:---:|:---:|:---:|
+| `/bg` | Serahkan tugas ke agen latar belakang: ia bekerja sendiri (lihat tab Agen) | tugasnya (wajib) | ✓ | ✓ |  |
+| `/loop` | Ulangi prompt: /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m dan apa yang dikerjakan | ✓ |  |  |
+| `/schedule` | Jadwalkan otomatisasi berulang |  | ✓ | ✓ |  |
+| `/workflow` | Jalankan workflow tersimpan: /workflow nama (tanpa nama: daftar) | nama alur kerja | ✓ | ✓ | ✓ |
+
+<a id="app"></a>
+
+## Aplikasi dan terminal
+
+| Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
+|---|---|---|:---:|:---:|:---:|
+| `/projects` | Tambah atau kelola ruang kerja Proyek |  | ✓ | ✓ |  |
+| `/skills` | Semua keahlian dan perintah yang bisa kamu pakai |  | ✓ | ✓ |  |
+| `/customizations` | Buka Kustomisasi (Keahlian, Aturan, REA, MCP) |  | ✓ |  |  |
+| `/reload-skills`, `/reload` | Muat ulang keahlian dan kustomisasi |  | ✓ | ✓ | ✓ |
+| `/focus` | Aktifkan atau matikan mode fokus (Alt+Shift+F) |  | ✓ |  |  |
+| `/cli` | Buka CLI terminal di jendela baru (obrolan yang sama) |  | ✓ |  |  |
+| `/offline` | Apa yang tidak jalan tanpa internet |  | ✓ | ✓ |  |
+| `/update` | Perbarui plugin dan mulai ulang server MCP |  | ✓ | ✓ |  |
+| `/login` | Masuk ke penyedia dengan aplikasi OAuth milikmu: /login &lt;provider&gt; | sebuah penyedia |  | ✓ |  |
+| `/logout` | Keluar dari penyedia: /logout &lt;provider&gt; | sebuah penyedia |  | ✓ |  |
+| `/statusline` | Tampilkan baris pertama sebuah perintah di atas prompt: /statusline &lt;command&gt; (atau off) | sebuah perintah, atau off |  | ✓ |  |
+| `/vim` | Tombol Vim di baris input, nyala atau mati |  |  | ✓ |  |
+| `/exit`, `/quit` | Keluar dari obrolan terminal |  |  | ✓ |  |
+
+<a id="fun"></a>
+
+## Angka dan hiburan
+
+| Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
+|---|---|---|:---:|:---:|:---:|
+| `/calc`, `/calculate`, `/math` | Kalkulator persis: /calc 15% dari 240 | hitungan, misalnya 15% of 240 (wajib) | ✓ | ✓ | ✓ |
+| `/roll`, `/dice` | Lempar dadu: /roll d20, /roll 2d6+3 (tanpa jenis = ditanya dadu mana) | d20, 2d6+3… | ✓ | ✓ | ✓ |
+| `/flip`, `/coin` | Lempar koin: /flip, /flip 5 | berapa kali | ✓ | ✓ | ✓ |
+| `/chess` | Main catur melawan model chat ini: /chess, /chess black 5, /chess 3+2, /chess no timer | black, tingkat, jam | ✓ |  |  |
+| `/joke` | Ceritakan lelucon (tanpa memakai token) |  | ✓ | ✓ | ✓ |
+| `/j`, `/hj` | Melawak: pembantu lelucon dan plesetan membaca pesan ini (/j atau /hj di mana saja di dalamnya) | leluconmu (wajib) | ✓ | ✓ | ✓ |
+
+<a id="saved-prompts"></a>
+
+## Prompt tersimpan
+
+Prompt tersimpan buatanmu sendiri (ditambahkan di **Kustomisasi → Keahlian**) juga dijalankan sebagai `/name`, baik di aplikasi maupun di obrolan terminal. Apa pun yang kamu ketik setelah namanya akan ditambahkan ke akhir prompt, atau diletakkan di tempat `$ARGUMENTS` berada di dalamnya.
+
+---
+
+← [CLI terminal dan perintah](cli.md) · [Semua halaman](README.md) · [Hook, ekstensi, dan penyimpanan](extend.md) →

@@ -3896,3 +3896,126 @@
 3971	equação
 3972	comparação
 3973	matemática
+3974	o que manter
+3975	o próximo objetivo
+3976	Responder de novo à última mensagem. A resposta antiga fica como um ramo
+3977	Mudar sua última mensagem e enviar de novo
+3978	o novo texto
+3979	sua pergunta
+3980	o que mudar
+3981	o contexto
+3982	dias, como 30
+3983	o novo nome
+3984	Marcar esta conversa: /tag work (/tag -work tira a marca)
+3985	uma etiqueta
+3986	Esconder esta conversa das listas sem apagá-la
+3987	Trazer uma conversa arquivada de volta para as listas
+3988	Salvar esta conversa como arquivo: /export json (pode ser importado de novo), /export md ou /export html
+3989	json, md ou html
+3990	Como a última resposta foi feita, passo a passo
+3991	Listar as conversas desta pasta
+3992	Continuar outra conversa: /resume <id>
+3993	o id da conversa
+3994	agent, plan, goal, boost, chat…
+3995	o que planejar
+3996	o que fazer
+3997	sua mensagem
+3998	o objetivo
+3999	o assunto
+4000	off, on, low, medium ou high
+4001	Escolher o modelo desta conversa: /model <name>
+4002	o nome de um modelo
+4003	O que a IA pode fazer sem perguntar: /perm ask, reads, workspace, sandbox, auto, dontask ou turbo
+4004	ask, reads, workspace, sandbox, auto, dontask ou turbo
+4005	Como as respostas são escritas: /style concise, explanatory, learning ou default
+4006	concise, explanatory, learning ou default
+4007	o que olhar
+4008	o que verificar
+4009	o que testar
+4010	a pergunta
+4011	um app, arquivo ou página
+4012	um branch
+4013	um número, ou issues, actions, repos
+4014	o número do pull request
+4015	uma pasta
+4016	Anexar um arquivo à sua próxima mensagem: /attach <file> (/attach clear tira todos)
+4017	um arquivo
+4018	um endereço, ou palavras para buscar
+4019	Ler uma página da web: /fetch <address>
+4020	um endereço
+4021	Abrir um link da última página lida: /click <number or text>
+4022	um número ou texto
+4023	16:9, 9:16, 1:1… ou default
+4024	o tema
+4025	o que ela registra
+4026	a tarefa
+4027	5m e o que fazer
+4028	o nome de um fluxo
+4029	Todas as habilidades e comandos que você pode usar
+4030	O que não funciona sem internet
+4031	Atualizar os plugins e reiniciar os servidores MCP
+4032	Entrar em um provedor com seu próprio app OAuth: /login <provider>
+4033	um provedor
+4034	Sair de um provedor: /logout <provider>
+4035	Mostrar a primeira linha de um comando acima do prompt: /statusline <command> (ou off)
+4036	um comando, ou off
+4037	Teclas do Vim na linha de entrada, ligadas ou desligadas
+4038	Sair da conversa do terminal
+4039	uma conta, como 15% of 240
+4040	d20, 2d6+3…
+4041	quantas
+4042	black, um nível, um relógio
+4043	sua piada
+4044	Modos e modelos
+4045	Git e GitHub
+4046	Arquivos, imagens e documentos
+4047	Notas e memória
+4048	Funciona sozinho
+4049	App e terminal
+4050	Números e diversão
+4051	Ainda não há nada para responder de novo.
+4052	Ainda não há mensagem sua para mudar.
+4053	Ainda não há resposta para mostrar os passos.
+4054	Esta conversa ainda está vazia.
+4055	Etiquetas: {0}
+4056	Esta conversa agora não tem etiquetas.
+4057	Permissão atual: {0}. Escolha uma de: {1}
+4058	Não existe um ajuste chamado {0}. Escolha um de: {1}
+4059	Permissão desta conversa: {0}
+4060	Estilo atual: {0}. Escolha um de: {1}
+4061	Não existe um estilo chamado {0}. Escolha um de: {1}
+4062	As respostas agora são escritas neste estilo: {0}
+4063	{0} modelos combinam com {1}. Digite mais do nome.
+4064	Não existe um modelo chamado {0}.
+4065	Modelo: {0}
+4066	{0} é um comando da conversa do terminal, não desta janela.
+4067	Não existe {0}. Você quis dizer uma destas?
+4068	Não existe um comando chamado {0}.
+4069	Enviar para a IA assim mesmo
+4070	Imagens desta conversa (@image)
+4071	Artefatos (@artifact:)
+4072	Notas em {0} (@note:)
+4073	as {0} mensagens mais novas de {1}, o resto resumido
+4074	a conversa inteira, 1 mensagem
+4075	a conversa inteira, {0} mensagens
+4076	O que você digita depois do comando vai para o fim deste prompt. Para colocar em outro lugar, escreva $ARGUMENTS ali.
+4077	Adicionar $ARGUMENTS
+4078	Ache um comando pelo nome ou pelo que ele faz
+4079	Nenhum comando assim. Tente outra palavra.
+4080	Os que você mais usa
+4081	De plugins, mods e extensões
+4082	De servidores MCP
+4083	o que entra no prompt
+4084	algo a acrescentar
+4085	Enter para enviar · solte arquivos em qualquer lugar · / para ações · @ para arquivos, notas, habilidades, conversas
+4086	prompt
+4087	um número, ou summarize e um número
+4088	save e um nome de arquivo
+4089	discover
+4090	um arquivo de imagem
+4091	um número da lista
+4092	json, md ou html, e um nome de arquivo
+4093	um nome de arquivo
+4094	Enquanto a IA trabalha
+4095	Mostrar o texto oculto
+4096	Voltar ao texto

@@ -576,6 +576,7 @@ const sessionFile = (id) => path.join(SESSIONS, `${id}.json`);
 
 // The files of the working folders, for @ mentions (lib/indexes.js).
 const fileIndex = createFileIndex({ skipDir: (dir, name) => skipDirReason(dir, name) });
+let noteNames = { vault: '', at: 0, list: [] }; // the vault's note names for the "@" menu, read again every 10 seconds at most
 // The words of every chat (lib/indexes.js): finding an earlier conversation reads only the chats that have them.
 const chatIndex = createChatIndex(path.join(DATA, 'chat-index.json'), SESSIONS);
 // The same chats in SQLite with full-text search (node:sqlite, WAL + FTS5; lib/chatindex.js). The JSON files stay the
@@ -7387,16 +7388,37 @@ async function handleApi(req, res, url) {
   }
   if (p === '/api/fs/files' && m === 'POST') {
     // File & folder search inside the working folder, for @ mentions.
-    const { workspace, q = '' } = await readBody(req);
-    if (!workspace) return send(res, 200, { files: [], folders: [] }); // No project: no folder to look in
+    // files, folders: how many to send of each ("Show more" asks for more); fileCount, folderCount: how many there are.
+    const { workspace, q = '', files: most = 30, folders: mostFolders = 10 } = await readBody(req);
+    if (!workspace || !fs.existsSync(workspace)) return send(res, 200, { files: [], folders: [], fileCount: 0, folderCount: 0 }); // No project, or its folder is gone or on another machine: no folder to look in
     const root = resolveIn(workspace, '.');
     const needle = String(q).toLowerCase();
     // The folder's files come from the file index (lib/indexes.js): listed once, kept current by watching it.
     const all = await fileIndex.list(root);
-    const found = all.files.filter((rel) => !needle || rel.toLowerCase().includes(needle)).slice(0, 4000);
-    const folders = all.folders.filter((rel) => !needle || rel.toLowerCase().includes(needle)).slice(0, 20);
+    const found = all.files.filter((rel) => !needle || rel.toLowerCase().includes(needle));
+    const folders = all.folders.filter((rel) => !needle || rel.toLowerCase().includes(needle));
     const score = (r) => (path.basename(r).toLowerCase().startsWith(needle) ? 0 : 1) * 1000 + r.length;
-    return send(res, 200, { files: found.sort((a, b) => score(a) - score(b)).slice(0, 30), folders: folders.slice(0, 10) });
+    const upTo = (n, d) => Math.max(1, Math.round(Number(n)) || d);
+    return send(res, 200, { files: found.sort((a, b) => score(a) - score(b)).slice(0, upTo(most, 30)), folders: folders.slice(0, upTo(mostFolders, 10)), fileCount: found.length, folderCount: folders.length });
+  }
+  // A picture, PDF, Office file, sound or video of the working folder, as it is: "@" attaches it the way the + button
+  // attaches one from anywhere.
+  if (p === '/api/fs/bytes' && m === 'POST') {
+    const { workspace, path: rel } = await readBody(req);
+    try {
+      if (!workspace) throw new Error(`${NO_FOLDER}: use a full path`);
+      if (!fs.existsSync(workspace)) throw new Error('the working folder is gone'); // (resolveIn would read the home folder instead)
+      // Only from inside the folder, also behind a link: the menu lists nothing else.
+      const [root, file] = await Promise.all([fsp.realpath(resolveIn(workspace, '.')), fsp.realpath(resolveIn(workspace, rel))]);
+      const inside = path.relative(root, file);
+      if (!inside || inside.split(path.sep)[0] === '..' || path.isAbsolute(inside)) throw new Error('that file is outside the working folder');
+      const st = await fsp.stat(file);
+      if (!st.isFile()) throw new Error('not a file');
+      if (st.size > 200e6) throw new Error('file is larger than 200 MB');
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': st.size, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+      fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
+      return undefined;
+    } catch (e) { return send(res, 400, { error: e.message }); }
   }
   if (p === '/api/fs/read' && m === 'POST') {
     const { workspace, path: rel } = await readBody(req);
@@ -7504,6 +7526,16 @@ async function handleApi(req, res, url) {
     if (!v || !vaultInfo(v)?.ok) return send(res, 200, { folders: [], notes: [] });
     const { notes, folders } = await listNotes(v);
     return send(res, 200, { folders: folders.map((f) => f.rel).filter(Boolean).slice(0, 60), notes: notes.sort((a, b) => b.mtime - a.mtime).slice(0, 60).map((n) => n.name) });
+  }
+  // Note names for the "@" menu: the ones that match, newest first, and how many there are.
+  if (p === '/api/obsidian/names' && m === 'GET') {
+    const v = vaultFor(url.searchParams.get('workspace') || '');
+    if (!v || !vaultInfo(v)?.ok) return send(res, 200, { vault: '', notes: [], total: 0 });
+    let all = noteNames.vault === v && Date.now() - noteNames.at <= 10000 ? noteNames.list : null;
+    if (!all) { all = (await listNotes(v)).notes.sort((a, b) => b.mtime - a.mtime).map((n) => ({ name: n.name, rel: n.rel, folder: n.folder })); noteNames = { vault: v, at: Date.now(), list: all }; }
+    const words = String(url.searchParams.get('q') || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const hits = all.filter((n) => words.every((w) => n.rel.toLowerCase().includes(w)));
+    return send(res, 200, { vault: vaultInfo(v).name, notes: hits.slice(0, Math.max(1, Number(url.searchParams.get('limit')) || 5)), total: hits.length });
   }
   // Project notes (lib/projectnotes.js): the project a chat works on, found in the connected vault, and its brief for
   // the prompt; after each job, the log entry, the rules the user stated and the model, written into its notes.

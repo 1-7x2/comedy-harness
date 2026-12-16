@@ -41,6 +41,8 @@ O `comedy` (ou `Comedy Harness.cmd cli`) é o mesmo agente em um terminal, e ago
 
 ## Comandos de barra
 
+Para a tabela completa de cada comando, seus outros nomes e onde cada um funciona (app, terminal ou IDE), veja [Comandos de barra](commands.md).
+
 `/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, e `!command` (veja [`!command`, tags, branches, handoff e exportação](#command-tags-branches-handoff-and-export))
 
 Também no app:
@@ -67,4 +69,4 @@ No app e no chat do terminal (o REPL); as rotas do servidor estão indicadas. Na
 
 ---
 
-← [Permissões e segurança](permissions.md) · [Todas as páginas](README.md) · [Hooks, extensões e armazenamento](extend.md) →
+← [Permissões e segurança](permissions.md) · [Todas as páginas](README.md) · [Comandos de barra](commands.md) →

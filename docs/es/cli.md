@@ -41,6 +41,8 @@ La CLI de terminal, todos los comandos de barra de la app y del chat de terminal
 
 ## Comandos de barra
 
+Para ver la tabla completa de cada comando, sus otros nombres y dónde funciona cada uno (app, terminal o IDE), consulta [Comandos de barra](commands.md).
+
 `/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, y `!command` (ver [`!command`, etiquetas, ramas, traspaso y exportación](#command-tags-branches-handoff-and-export))
 
 También en la app:
@@ -67,4 +69,4 @@ En la app y en el chat de terminal (el REPL); se nombran las rutas del servidor.
 
 ---
 
-← [Permisos y seguridad](permissions.md) · [Todas las páginas](README.md) · [Hooks, extensiones y almacenamiento](extend.md) →
+← [Permisos y seguridad](permissions.md) · [Todas las páginas](README.md) · [Comandos de barra](commands.md) →

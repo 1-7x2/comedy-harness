@@ -90,6 +90,7 @@ Comedy Harness 有五种模式，可以在消息框旁边切换：
 | [环境、Git 与 GitHub](docs/zh-CN/git.md) | Local、Git Worktree、SSH、WSL、拉取请求、议题、Actions、PR Watch |
 | [权限与安全](docs/zh-CN/permissions.md) | 预设、硬性限制、Sandbox、信任文件夹 |
 | [终端 CLI 与命令](docs/zh-CN/cli.md) | CLI、斜杠命令、`!command`、交接和导出 |
+| [斜杠命令](docs/zh-CN/commands.md) | 所有 `/` 命令，以及各自在哪里可用 |
 | [钩子、扩展与存储](docs/zh-CN/extend.md) | 钩子、扩展、Webhook、频道、存储和追踪 |
 | [新功能与历史](docs/zh-CN/changelog.md) | 最新几轮更新，以及它是如何构建的 |
 

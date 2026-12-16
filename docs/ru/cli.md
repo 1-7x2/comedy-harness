@@ -41,6 +41,8 @@
 
 ## Слэш-команды
 
+Полную таблицу всех команд, их других имён и того, где каждая работает (приложение, терминал или IDE), смотрите на странице [Слэш-команды](commands.md).
+
 `/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …` и `!command` (см. [`!command`, теги, ветки, передача и экспорт](#command-tags-branches-handoff-and-export))
 
 Ещё в приложении:
@@ -67,4 +69,4 @@
 
 ---
 
-← [Разрешения и безопасность](permissions.md) · [Все страницы](README.md) · [Хуки, расширения и хранилище](extend.md) →
+← [Разрешения и безопасность](permissions.md) · [Все страницы](README.md) · [Слэш-команды](commands.md) →

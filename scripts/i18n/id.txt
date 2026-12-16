@@ -3894,3 +3894,126 @@
 3971	persamaan
 3972	perbandingan
 3973	matematika
+3974	apa yang disimpan
+3975	tujuan berikutnya
+3976	Jawab pesan terakhir sekali lagi. Jawaban lama tetap ada sebagai cabang
+3977	Ubah pesan terakhirmu lalu kirim lagi
+3978	teks barunya
+3979	pertanyaanmu
+3980	apa yang diubah
+3981	konteksnya
+3982	jumlah hari, misalnya 30
+3983	nama barunya
+3984	Beri tag pada obrolan ini: /tag work (/tag -work menghapusnya)
+3985	sebuah tag
+3986	Sembunyikan obrolan ini dari daftar tanpa menghapusnya
+3987	Kembalikan obrolan yang diarsipkan ke daftar
+3988	Simpan obrolan ini sebagai berkas: /export json (bisa diimpor lagi), /export md, atau /export html
+3989	json, md, atau html
+3990	Bagaimana jawaban terakhir didapat, langkah demi langkah
+3991	Tampilkan daftar obrolan di folder ini
+3992	Lanjutkan obrolan lain: /resume <id>
+3993	id obrolannya
+3994	agent, plan, goal, boost, chat…
+3995	apa yang direncanakan
+3996	apa yang dikerjakan
+3997	pesanmu
+3998	tujuannya
+3999	temanya
+4000	off, on, low, medium, atau high
+4001	Pilih model untuk obrolan ini: /model <name>
+4002	nama model
+4003	Apa yang boleh dilakukan AI tanpa bertanya: /perm ask, reads, workspace, sandbox, auto, dontask, atau turbo
+4004	ask, reads, workspace, sandbox, auto, dontask, atau turbo
+4005	Cara jawaban ditulis: /style concise, explanatory, learning, atau default
+4006	concise, explanatory, learning, atau default
+4007	apa yang dilihat
+4008	apa yang diperiksa
+4009	apa yang diuji
+4010	pertanyaannya
+4011	aplikasi, berkas, atau halaman
+4012	sebuah branch
+4013	nomor, atau issues, actions, repos
+4014	nomor pull request
+4015	sebuah folder
+4016	Lampirkan berkas ke pesan berikutnya: /attach <file> (/attach clear menghapus semuanya)
+4017	sebuah berkas
+4018	alamat, atau kata yang dicari
+4019	Baca halaman web: /fetch <address>
+4020	sebuah alamat
+4021	Buka tautan dari halaman yang terakhir dibaca: /click <number or text>
+4022	nomor atau teks
+4023	16:9, 9:16, 1:1… atau default
+4024	topiknya
+4025	apa yang dicatat
+4026	tugasnya
+4027	5m dan apa yang dikerjakan
+4028	nama alur kerja
+4029	Semua keahlian dan perintah yang bisa kamu pakai
+4030	Apa yang tidak jalan tanpa internet
+4031	Perbarui plugin dan mulai ulang server MCP
+4032	Masuk ke penyedia dengan aplikasi OAuth milikmu: /login <provider>
+4033	sebuah penyedia
+4034	Keluar dari penyedia: /logout <provider>
+4035	Tampilkan baris pertama sebuah perintah di atas prompt: /statusline <command> (atau off)
+4036	sebuah perintah, atau off
+4037	Tombol Vim di baris input, nyala atau mati
+4038	Keluar dari obrolan terminal
+4039	hitungan, misalnya 15% of 240
+4040	d20, 2d6+3…
+4041	berapa kali
+4042	black, tingkat, jam
+4043	leluconmu
+4044	Mode dan model
+4045	Git dan GitHub
+4046	Berkas, gambar, dan dokumen
+4047	Catatan dan ingatan
+4048	Jalan sendiri
+4049	Aplikasi dan terminal
+4050	Angka dan hiburan
+4051	Belum ada yang bisa dijawab ulang.
+4052	Belum ada pesanmu yang bisa diubah.
+4053	Belum ada jawaban yang langkahnya bisa ditampilkan.
+4054	Obrolan ini masih kosong.
+4055	Tag: {0}
+4056	Sekarang obrolan ini tidak punya tag.
+4057	Izin saat ini: {0}. Pilih salah satu: {1}
+4058	Tidak ada pengaturan bernama {0}. Pilih salah satu: {1}
+4059	Izin untuk obrolan ini: {0}
+4060	Gaya saat ini: {0}. Pilih salah satu: {1}
+4061	Tidak ada gaya bernama {0}. Pilih salah satu: {1}
+4062	Jawaban sekarang ditulis dengan gaya ini: {0}
+4063	{0} model cocok dengan {1}. Ketik namanya lebih lengkap.
+4064	Tidak ada model bernama {0}.
+4065	Model: {0}
+4066	{0} adalah perintah obrolan terminal, bukan jendela ini.
+4067	Tidak ada {0}. Maksudmu salah satu dari ini?
+4068	Tidak ada perintah bernama {0}.
+4069	Kirim ke AI apa adanya
+4070	Gambar di obrolan ini (@image)
+4071	Artefak (@artifact:)
+4072	Catatan di {0} (@note:)
+4073	{0} pesan terbaru dari {1}, sisanya diringkas
+4074	seluruh obrolan, 1 pesan
+4075	seluruh obrolan, {0} pesan
+4076	Yang kamu ketik setelah perintah ditambahkan di akhir prompt ini. Untuk menaruhnya di tempat lain, tulis $ARGUMENTS di sana.
+4077	Tambahkan $ARGUMENTS
+4078	Cari perintah lewat nama atau kegunaannya
+4079	Tidak ada perintah seperti itu. Coba kata lain.
+4080	Paling sering kamu pakai
+4081	Dari plugin, mod, dan ekstensi
+4082	Dari server MCP
+4083	isi untuk prompt
+4084	tambahan kalau ada
+4085	Enter untuk kirim · jatuhkan berkas di mana saja · / untuk aksi · @ untuk berkas, catatan, keahlian, obrolan
+4086	prompt
+4087	nomor, atau summarize dan nomor
+4088	save dan nama berkas
+4089	discover
+4090	berkas gambar
+4091	nomor dari daftar
+4092	json, md, atau html, dan nama berkas
+4093	nama berkas
+4094	Selama AI bekerja
+4095	Tampilkan teks tersembunyi
+4096	Kembali ke teks

@@ -66,4 +66,4 @@ Cuatro formas de ampliar Comedy Harness con tu propio código. Cada una ejecuta 
 
 ---
 
-← [CLI de terminal y comandos](cli.md) · [Todas las páginas](README.md) · [Novedades e historia](changelog.md) →
+← [Comandos de barra](commands.md) · [Todas las páginas](README.md) · [Novedades e historia](changelog.md) →

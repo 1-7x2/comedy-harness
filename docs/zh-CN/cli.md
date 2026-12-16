@@ -41,6 +41,8 @@
 
 ## 斜杠命令
 
+要查看包含所有命令、其他名称以及各自可用位置（应用、终端或 IDE）的完整表格，请见[斜杠命令](commands.md)。
+
 `/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`，以及 `!command`（见 [`!command`、标签、分支、交接和导出](#command-tags-branches-handoff-and-export)）
 
 应用中还有：
@@ -67,4 +69,4 @@
 
 ---
 
-← [权限与安全](permissions.md) · [所有页面](README.md) · [钩子、扩展与存储](extend.md) →
+← [权限与安全](permissions.md) · [所有页面](README.md) · [斜杠命令](commands.md) →

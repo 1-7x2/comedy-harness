@@ -90,6 +90,7 @@ Comedy Harness에는 메시지 입력란 옆에서 전환하는 다섯 가지 �
 | [환경, Git, GitHub](docs/ko/git.md) | 로컬, Git Worktree, SSH, WSL, 풀 리퀘스트, 이슈, Actions, PR 지켜보기 |
 | [권한과 안전](docs/ko/permissions.md) | 프리셋, 하드 제한, Sandbox, 폴더 신뢰하기 |
 | [터미널 CLI와 명령](docs/ko/cli.md) | CLI, 슬래시 명령, `!command`, 인계와 내보내기 |
+| [슬래시 명령](docs/ko/commands.md) | 모든 `/` 명령과 쓸 수 있는 곳 |
 | [훅, 확장, 저장 공간](docs/ko/extend.md) | 훅, 확장, 웹훅, 채널, 저장 공간과 추적 |
 | [새로운 기능과 역사](docs/ko/changelog.md) | 최신 라운드, 만들어진 과정 |
 

@@ -28,5 +28,6 @@ Toutes les pages, dans l’ordre de lecture :
 | [Environnements, Git et GitHub](git.md) | Où travaille une discussion (ce PC, un worktree Git, SSH ou WSL), et les outils Git et GitHub : branches, pull requests, tickets, Actions et suivi de PR. |
 | [Autorisations et sécurité](permissions.md) | Ce que l’IA peut faire sans demander, les limites strictes du serveur, le Sandbox, vos propres règles, faire confiance à un dossier de projet, et la sécurité propre à l’application de bureau. |
 | [CLI du terminal et commandes](cli.md) | La CLI du terminal, toutes les commandes slash de l’application et de la discussion dans le terminal, ainsi que `!command`, les étiquettes, les branches, la passation et l’export. |
+| [Commandes slash](commands.md) | Le tableau complet de chaque commande `/`, ses autres noms, ce qui peut la suivre, où elle fonctionne (application, terminal ou IDE) et comment tournent les prompts enregistrés. |
 | [Hooks, extensions et stockage](extend.md) | Les façons d’étendre Comedy Harness (hooks, extensions, sidecars, webhooks et canaux) et comment il garde en ordre le stockage, les traces de durée et la mémoire. |
 | [Nouveautés et historique](changelog.md) | Les dernières vagues de fonctionnalités, comment Comedy Harness a été construit, et ce qui vient de Local AI Studio. |

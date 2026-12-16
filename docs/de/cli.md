@@ -41,6 +41,8 @@ Die Terminal-CLI, jeder Slash-Befehl in der App und im Terminal-Chat sowie `!com
 
 ## Slash-Befehle
 
+Die vollständige Tabelle aller Befehle mit ihren weiteren Namen und wo sie funktionieren (App, Terminal oder IDE) findest du unter [Slash-Befehle](commands.md).
+
 `/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …` und `!command` (siehe [`!command`, Tags, Branches, Übergabe und Export](#command-tags-branches-handoff-and-export))
 
 Außerdem in der App:
@@ -67,4 +69,4 @@ In der App und im Terminal-Chat (der REPL); die Routen des Servers sind genannt.
 
 ---
 
-← [Berechtigungen und Sicherheit](permissions.md) · [Alle Seiten](README.md) · [Hooks, Erweiterungen und Speicher](extend.md) →
+← [Berechtigungen und Sicherheit](permissions.md) · [Alle Seiten](README.md) · [Slash-Befehle](commands.md) →

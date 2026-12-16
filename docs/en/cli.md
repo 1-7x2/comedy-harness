@@ -41,6 +41,8 @@ The terminal CLI, every slash command in the app and the terminal chat, and `!co
 
 ## Slash commands
 
+For the complete table of every command, its other names and where each works (app, terminal or IDE), see [Slash commands](commands.md).
+
 `/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, and `!command` (see [`!command`, tags, branches, handoff and export](#command-tags-branches-handoff-and-export))
 
 Also in the app:
@@ -67,4 +69,4 @@ In the app and the terminal chat (the REPL); the server's routes are named. Noth
 
 ---
 
-← [Permissions and safety](permissions.md) · [All pages](README.md) · [Hooks, extensions and storage](extend.md) →
+← [Permissions and safety](permissions.md) · [All pages](README.md) · [Slash commands](commands.md) →
