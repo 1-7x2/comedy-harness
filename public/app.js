@@ -9712,6 +9712,8 @@ function noteCommand(name) {
   const u = commandUse(); u[x.c] = (Number(u[x.c]) || 0) + 1;
   try { localStorage.setItem(CMD_USE_KEY, JSON.stringify(u)); } catch { /* storage full or blocked */ }
 }
+// The two that reach the AI while it is still writing (public/steering.js): on top of the menu then.
+const MID_REPLY = ['/steer', '/inject'];
 // After "/calc " and nothing else yet: what can come next, shown in grey behind the caret.
 function commandHint(text) {
   if (!/^\/\S+ $/.test(text)) return '';
@@ -9831,7 +9833,8 @@ function showSlash() {
     menu.innerHTML = items.map((x) => commandRow(x)).join('');
   } else { // everything, in groups, with the ones you use most on top
     const used = all.filter((x) => commandUse()[x.c] > 0).sort((a, b) => commandUse()[b.c] - commandUse()[a.c]).slice(0, 5);
-    const groups = [...(used.length ? [{ title: 'You use these most', items: used }] : []), ...groupCommands(all, commandGroups())];
+    const now = state.current && isRunning(state.current.id) ? MID_REPLY.map((c) => findCommand(c)) : [];
+    const groups = [...(now.length ? [{ title: 'While the AI works', items: now }] : []), ...(used.length ? [{ title: 'You use these most', items: used }] : []), ...groupCommands(all, commandGroups())];
     menu.innerHTML = groups.map((g) => `<div class="m-group"><span>${esc(T(g.title))}</span><small>${g.items.length}</small></div>${g.items.map((x) => commandRow(x)).join('')}`).join('');
   }
   menu.scrollTop = 0;

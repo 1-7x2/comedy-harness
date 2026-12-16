@@ -4014,3 +4014,4 @@
 4091	nomor dari daftar
 4092	json, md, atau html, dan nama berkas
 4093	nama berkas
+4094	Selama AI bekerja

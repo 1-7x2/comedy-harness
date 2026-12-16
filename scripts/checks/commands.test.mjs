@@ -114,7 +114,11 @@ test.before(async () => {
   for (let i = 0; i < 150; i++) { if (await fetch(base).then((r) => r.ok, () => false)) return; await sleep(200); }
   throw new Error('the server did not start');
 });
-test.after(async () => { srv?.kill(); await sleep(400); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+test.after(async () => {
+  if (srv && srv.exitCode === null) { const gone = new Promise((r) => { srv.once('exit', r); }); srv.kill(); await Promise.race([gone, sleep(5000)]); }
+  // The browser and the server let go of their files a moment after they end; what is left then is in the temp folder.
+  for (let i = 0; i < 20; i++) { try { fs.rmSync(tmp, { recursive: true, force: true }); return; } catch { await sleep(300); } }
+});
 const post = (url, body, headers = { 'x-comedy': '1' }) => fetch(base + url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
 
 test('the server says how many there are, hands over as many as asked, and gives files as they are', async () => {
