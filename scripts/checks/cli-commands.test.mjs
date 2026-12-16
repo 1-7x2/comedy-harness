@@ -140,7 +140,7 @@ async function startStandInOllama() {
   return { url: `http://127.0.0.1:${srv.address().port}`, calls };
 }
 
-test('completer (slashCompletions): every terminal command + aliases, trailing space on need/next, extras', () => {
+test('completer (slashCompletions): every terminal command + aliases, trailing space on need/next, extras', async () => {
   const list = slashCompletions({
     savedPrompts: [{ name: 'deploy-check', description: 'Check deploy' }],
     pluginCommands: [{ name: 'plug-cmd', description: 'Plugin command', plugin: 'demo' }],
@@ -163,6 +163,25 @@ test('completer (slashCompletions): every terminal command + aliases, trailing s
   assert.ok(set.has('/ext-cmd'), 'extension commands included');
   for (const appOnly of COMMANDS.filter((x) => !x.in.includes('t'))) {
     assert.ok(!list.some((x) => x.trim() === appOnly.c), `app-only ${appOnly.c} not in terminal completer`);
+  }
+  // Drive Node's real readline completer in terminal mode to confirm live Tab expansion.
+  const completer = (lineNow) => {
+    if (/^\/\S*$/.test(lineNow)) {
+      const q = lineNow.toLowerCase();
+      const hits = list.filter((c) => c.toLowerCase().startsWith(q));
+      return [hits.length ? hits : list, lineNow];
+    }
+    return [[], lineNow];
+  };
+  for (const [typed, want] of [['/he', '/help'], ['/HE', '/help'], ['/per', '/perm '], ['/ste', '/steer '], ['/clea', '/clear'], ['/deploy-c', '/deploy-check']]) {
+    const inp = new PassThrough();
+    const out = new PassThrough();
+    const rl = readline.createInterface({ input: inp, output: out, terminal: true, completer });
+    rl.write(typed);
+    rl._tabComplete(false);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(rl.line, want, `Tab on "${typed}" should complete to "${want}"`);
+    rl.close();
   }
 });
 
@@ -347,7 +366,8 @@ async function runTerminalReplTest() {
   const ws = path.join(base, 'ws');
   const sub = path.join(ws, 'sub');
   const extra = path.join(base, 'extra');
-  for (const d of [data, ws, sub, extra]) fs.mkdirSync(d, { recursive: true });
+  const homeSub = path.join(base, 'home', 'tilde-proj');
+  for (const d of [data, ws, sub, extra, homeSub]) fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(ws, 'hello.txt'), 'hello terminal\n');
   fs.mkdirSync(path.join(ws, '.comedy', 'workflows'), { recursive: true });
   fs.writeFileSync(path.join(ws, '.comedy', 'workflows', 'demo.js'), '// Demo workflow\nreturn "ok";\n');
@@ -449,9 +469,10 @@ async function runTerminalReplTest() {
     '/style default',
     track('/ratio 16:9'),
     '/ratio default',
-    // Folder & extra dir & attach
+    // Folder & extra dir & attach (including ~ home expansion)
     track('/folder'),
     `/folder ${sub}`,
+    '/folder ~/tilde-proj',
     `/folder ${ws}`,
     track('/add-dir'),
     `/add-dir ${extra}`,
@@ -490,7 +511,9 @@ async function runTerminalReplTest() {
     track('/export json out.json'),
     '/export md out.md',
     '/export html out.html',
+    '/export html --sanitize --force out.html',
     '/export-html out-san.html --sanitize',
+    '/export-html "my redact report.html"',
     track('/md out-md.md'),
     track('/recap'),
     '/btw what did I say?',
@@ -590,8 +613,14 @@ async function runTerminalReplTest() {
   assert.equal(jsonExport.sessions.length, 1);
   assert.match(fs.readFileSync(path.join(ws, 'out.md'), 'utf8'), /^# Title Alias/m);
   assert.match(fs.readFileSync(path.join(ws, 'out.html'), 'utf8'), /<!doctype html>/i);
+  assert.match(fs.readFileSync(path.join(ws, 'out.html'), 'utf8'), /sanitized: secrets and personal paths redacted/i);
+  assert.ok(!fs.existsSync(path.join(ws, '--force out.html')), 'adjacent --sanitize --force flags must not corrupt filename');
   assert.match(fs.readFileSync(path.join(ws, 'out-san.html'), 'utf8'), /sanitized: secrets and personal paths redacted/i);
+  const quotedExport = fs.readFileSync(path.join(ws, 'my redact report.html'), 'utf8');
+  assert.match(quotedExport, /<!doctype html>/i);
+  assert.doesNotMatch(quotedExport, /sanitized: secrets and personal paths redacted/i, 'quoted filename containing "redact" must not trigger sanitize');
   assert.match(fs.readFileSync(path.join(ws, 'out-md.md'), 'utf8'), /^# Title Alias/m);
+  assert.ok(plain.includes(`Working folder -> ${homeSub}`), '/folder expands leading ~ to home folder');
 
   // Saved prompt expanded and playbook / grill-me / learn / e2e / workflow prompts reached the stand-in model
   const allUserPrompts = ollama.calls.flatMap((c) => (c.messages || []).filter((m) => m.role === 'user').map((m) => String(m.content || '')));
@@ -607,12 +636,13 @@ async function runJokeLanguageTest() {
   const base = path.join(tmp, 'joke-id');
   const data = path.join(base, 'data');
   const ws = path.join(base, 'ws');
-  fs.mkdirSync(data, { recursive: true });
-  fs.mkdirSync(ws, { recursive: true });
+  const vault = path.join(base, 'my-vault');
+  for (const d of [data, ws, vault]) fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({
     ollamaUrl: ollama.url,
     lastModel: { provider: 'ollama', name: 'fake:1b' },
     language: 'id',
+    obsidianVault: vault,
     webSearch: false,
     githubUseCli: false,
     permissions: { internetAccess: 'off' },
@@ -636,12 +666,13 @@ async function runJokeLanguageTest() {
     child.stderr.on('data', (d) => { err += d; });
     const t = setTimeout(() => { child.kill(); resolve({ code: -1, out, err: `${err}\n[timeout]` }); }, 60000);
     child.on('exit', (code) => { clearTimeout(t); resolve({ code, out, err }); });
-    child.stdin.end('/joke\n/exit\n');
+    child.stdin.end('/joke\n/vault\n/exit\n');
   });
   assert.equal(run.code, 0, run.err);
-  assert.equal(ollama.calls.length, 0, '/joke never calls the model');
+  assert.equal(ollama.calls.length, 0, '/joke and /vault never call the model');
   const plain = stripAnsi(run.out);
   assert.ok(idJokes.some((j) => plain.includes(j)), `expected an Indonesian joke from jokebook.js in:\n${plain}`);
+  assert.ok(plain.includes(`Connected Obsidian vault: my-vault (${vault})`), '/vault shows connected vault name and path');
 }
 
 async function runIdeStreamJsonTest() {
@@ -705,19 +736,19 @@ async function runIdeStreamJsonTest() {
     }
   });
 
-  const sendTurn = (content) => new Promise((resolve, reject) => {
+  const sendTurn = (content, images = []) => new Promise((resolve, reject) => {
     turnEvents = [];
     const timer = setTimeout(() => reject(new Error(`timeout waiting for turn: ${content}`)), 45000);
     waitTurn = (r) => { clearTimeout(timer); resolve(r); };
-    child.stdin.write(`${JSON.stringify({ type: 'user', content })}\n`);
+    child.stdin.write(`${JSON.stringify({ type: 'user', content, ...(images.length ? { images } : {}) })}\n`);
   });
 
   const covered = new Set();
-  const runNoModel = async (cmdLine, canonical = null) => {
+  const runNoModel = async (cmdLine, canonical = null, images = []) => {
     const key = canonical || cmdLine.split(/\s+/)[0];
     if (commandsFor('ide').some((x) => x.c === key)) covered.add(key);
     const before = ollama.calls.length;
-    const r = await sendTurn(cmdLine);
+    const r = await sendTurn(cmdLine, images);
     assert.equal(ollama.calls.length, before, `"${cmdLine}" must NOT call the model`);
     assert.ok(r.assistant.length > 0, `"${cmdLine}" must emit an assistant reply`);
     assert.doesNotMatch(r.assistant, /\x1b/, `"${cmdLine}" assistant text must contain zero ANSI`);
@@ -775,6 +806,21 @@ async function runIdeStreamJsonTest() {
     const rollAns = await runNoModel('d20', null);
     assert.match(rollAns.assistant, /on 1d20/);
     await runNoModel('/palette');
+    // /palette with an attached opaque 4x4 #ed2553 BMP answers directly with hex colors and zero model calls.
+    const makeBmp = (r, g, b) => {
+      const w = 4; const h = 4; const size = w * 3 * h;
+      const buf = Buffer.alloc(54 + size);
+      buf.write('BM', 0); buf.writeUInt32LE(54 + size, 2); buf.writeUInt32LE(54, 10);
+      buf.writeUInt32LE(40, 14); buf.writeInt32LE(w, 18); buf.writeInt32LE(h, 22);
+      buf.writeUInt16LE(1, 26); buf.writeUInt16LE(24, 28);
+      for (let i = 0; i < w * h; i++) { const o = 54 + i * 3; buf[o] = b; buf[o + 1] = g; buf[o + 2] = r; }
+      return buf.toString('base64');
+    };
+    const bmpAccent = makeBmp(237, 37, 83);
+    const palImgR = await runNoModel('/palette', '/palette', [{ name: 'accent.bmp', mime: 'image/bmp', data: bmpAccent }]);
+    assert.match(palImgR.assistant, /#ed2553/i, '/palette with attached image returns real hex color');
+    // An image sent alongside a non-image slash command must not leak onto the following model turn.
+    await runNoModel('/status', '/status', [{ name: 'stale.bmp', mime: 'image/bmp', data: bmpAccent }]);
     await runNoModel('/ocr');
     await runNoModel('/ppt');
     await runNoModel('/doc');
@@ -795,13 +841,14 @@ async function runIdeStreamJsonTest() {
     const modelR = await runNoModel('/model ollama:second:1b');
     assert.ok(modelR.events.some((e) => e.type === 'system' && e.subtype === 'model' && e.model === 'ollama:second:1b'));
 
-    // Next turn MUST use model=second:1b, mode=plan, perm=sandbox, effort=off!
+    // Next turn MUST use model=second:1b, mode=plan, perm=sandbox, effort=off, and NOT have stale.png attached!
     await runWithModel('check settings', null);
     const checkReq = ollama.calls.at(-1);
     assert.equal(checkReq.model, 'second:1b', 'next turn used /model value');
     assert.equal(checkReq.think, false, 'next turn used /think off value');
     assert.match(checkReq.messages[0].content, /Mode: plan\./, 'next turn used /mode plan');
     assert.match(checkReq.messages[0].content, /Permission preset: Sandbox/, 'next turn used /perm sandbox');
+    assert.ok(!checkReq.messages.some((m) => /stale\.bmp|Built-in vision/.test(String(m.content || '')) || (m.images?.length > 0)), 'image attached to /status must not leak to next turn');
 
     // Switch back to agent/turbo/fake:1b/on and verify saved prompt + non-IDE command guard
     await runNoModel('/agent');
@@ -821,12 +868,15 @@ async function runIdeStreamJsonTest() {
     await runWithModel('/greet Bob', null);
     assert.ok(ollama.calls.at(-1).messages.some((m) => m.role === 'user' && /Greet Bob warmly/.test(String(m.content))), 'saved prompt expanded in stream-json');
 
-    // Real file checkpoint -> non-hanging /rewind list -> /rewind 1 restores file!
+    // Real file checkpoint -> non-hanging /rewind list -> invalid /rewind 1abc refused -> /rewind 1 restores file!
     await runWithModel('MAKE_CHECKPOINT_FILE', null);
     assert.ok(fs.existsSync(path.join(ws, 'checkpoint-test.txt')), 'tool created checkpoint-test.txt');
     const rwList = await runNoModel('/rewind');
     assert.match(rwList.assistant, /1\./);
     assert.match(rwList.assistant, /\/rewind <number>/);
+    const rwBad = await runNoModel('/rewind 1abc', '/rewind');
+    assert.match(rwBad.assistant, /No checkpoint "1abc"/);
+    assert.ok(fs.existsSync(path.join(ws, 'checkpoint-test.txt')), 'invalid /rewind 1abc must NOT restore checkpoint #1');
     const rwDo = await runNoModel('/rewind 1');
     assert.match(rwDo.assistant, /Put back 1 file/);
     assert.ok(!fs.existsSync(path.join(ws, 'checkpoint-test.txt')), '/rewind 1 deleted the AI-created file');
@@ -836,10 +886,21 @@ async function runIdeStreamJsonTest() {
     assert.match(hoR.assistant, /Handoff draft/i);
     assert.match(hoR.assistant, /--start/);
 
-    // Export with real messages in stream-json
+    // Export with real messages in stream-json: safe overwrite refusal without --force, succeeds with --force
     const expR = await runNoModel('/export md ide-export.md');
     assert.match(expR.assistant, /Exported this chat \(md\)/);
     assert.ok(fs.existsSync(path.join(ws, 'ide-export.md')));
+    const expRefuse = await runNoModel('/export md ide-export.md', '/export');
+    assert.match(expRefuse.assistant, /already exists.*--force/i);
+    const expForce = await runNoModel('/export md --sanitize --force ide-export.md', '/export');
+    assert.match(expForce.assistant, /Exported this chat \(md\).*sanitized/);
+    assert.ok(!fs.existsSync(path.join(ws, '--force ide-export.md')));
+
+    // /plan <prompt> switches mode AND sends the prompt in plan mode
+    const planPromptR = await runWithModel('/plan outline the plan', '/plan');
+    assert.ok(planPromptR.events.some((e) => e.type === 'system' && e.subtype === 'mode' && e.mode === 'plan'));
+    assert.match(ollama.calls.at(-1).messages[0].content, /Mode: plan\./);
+    await runNoModel('/agent');
 
     // Remaining model-calling 'i' commands
     await runWithModel('/btw quick side question');
@@ -857,6 +918,9 @@ async function runIdeStreamJsonTest() {
     await runWithModel('/learn');
     await runWithModel('/j why did the chicken cross the road?');
     await runNoModel('/new');
+    // Verify /new persisted the cleared history to disk so reloading doesn't resurrect old messages.
+    const savedAfterNew = JSON.parse(fs.readFileSync(path.join(data, 'sessions', `${initEvent.session_id}.json`), 'utf8'));
+    assert.equal(savedAfterNew.messages.length, 0, '/new in IDE mode clears saved session history on disk');
 
     // Verify ALL 48 'i' commands from public/commands.js were tested!
     const allIde = commandsFor('ide').map((x) => x.c);
@@ -889,11 +953,25 @@ async function runIdePermAndVaultTest() {
     obsidianVault: vault,
   }));
 
+  // Pre-seed a saved session so we verify --session-id resume emits ZERO stray non-JSON stdout lines.
+  const seededId = 'ide-perm-seeded-1';
+  fs.mkdirSync(path.join(data, 'sessions'), { recursive: true });
+  fs.writeFileSync(path.join(data, 'sessions', `${seededId}.json`), JSON.stringify({
+    id: seededId,
+    title: 'Seeded IDE Chat',
+    workspace: ws,
+    mode: 'agent',
+    created: Date.now() - 1000,
+    updated: Date.now() - 1000,
+    messages: [{ id: 'seed-u1', role: 'user', content: 'earlier message', ts: Date.now() - 1000 }],
+  }));
+
   const child = spawn(process.execPath, [
     path.join(ROOT, 'cli.js'), 'run',
     '--input-format', 'stream-json',
     '--output-format', 'stream-json',
     '--permission-prompt-tool', 'stdio',
+    '--session-id', seededId,
     '--perm', 'turbo',
     '--model', 'ollama:fake:1b',
     '-C', ws,
@@ -907,6 +985,8 @@ async function runIdePermAndVaultTest() {
   child.stderr.resume();
 
   const permReqs = [];
+  const strayStdout = [];
+  let allowExport = false;
   let waitTurn = null;
   let turnEvents = [];
   let initResolve = null;
@@ -914,11 +994,11 @@ async function runIdePermAndVaultTest() {
 
   readline.createInterface({ input: child.stdout }).on('line', (line) => {
     let ev;
-    try { ev = JSON.parse(line); } catch { return; }
+    try { ev = JSON.parse(line); } catch { strayStdout.push(line); return; }
     if (ev.type === 'system' && ev.subtype === 'init') { initResolve?.(ev); return; }
     if (ev.type === 'permission_request') {
       permReqs.push(ev);
-      const allow = ev.tool_name === 'rewind';
+      const allow = ev.tool_name === 'rewind' || (ev.tool_name === 'export' && allowExport);
       child.stdin.write(`${JSON.stringify({ type: 'permission_response', id: ev.id, behavior: allow ? 'allow' : 'deny' })}\n`);
       return;
     }
@@ -941,6 +1021,7 @@ async function runIdePermAndVaultTest() {
 
   try {
     await initPromise;
+    assert.deepEqual(strayStdout, [], `non-JSON stdout leaked on --session-id resume: ${strayStdout.join('\n')}`);
     // /note with a connected vault sends the Obsidian note prompt to the model
     await sendTurn('/note Sourdough Starters');
     assert.ok(ollama.calls.at(-1).messages.some((m) => m.role === 'user' && /Create an Obsidian note about Sourdough Starters/.test(String(m.content))));
@@ -950,6 +1031,19 @@ async function runIdePermAndVaultTest() {
     assert.ok(permReqs.some((p) => p.tool_name === 'handoff' && p.each_time === true), '/handoff asked via permission_request');
     assert.match(ho.assistant, /not started/i);
 
+    // /export overwrite with --permission-prompt-tool stdio: deny preserves file, allow overwrites it
+    const expPath = path.join(ws, 'existing.md');
+    fs.writeFileSync(expPath, 'ORIGINAL_CONTENT', 'utf8');
+    allowExport = false;
+    const expDeny = await sendTurn('/export md existing.md');
+    assert.ok(permReqs.some((p) => p.tool_name === 'export' && p.each_time === true), '/export overwrite asked via permission_request');
+    assert.match(expDeny.assistant, /Export cancelled/i);
+    assert.equal(fs.readFileSync(expPath, 'utf8'), 'ORIGINAL_CONTENT');
+    allowExport = true;
+    const expAllow = await sendTurn('/export md existing.md');
+    assert.match(expAllow.assistant, /Exported this chat \(md\)/);
+    assert.notEqual(fs.readFileSync(expPath, 'utf8'), 'ORIGINAL_CONTENT');
+
     // /rewind 1 with --permission-prompt-tool stdio asks via permission_request (allowed -> restores file!)
     await sendTurn('MAKE_CHECKPOINT_FILE');
     assert.ok(fs.existsSync(path.join(ws, 'checkpoint-test.txt')));
@@ -957,6 +1051,7 @@ async function runIdePermAndVaultTest() {
     assert.ok(permReqs.some((p) => p.tool_name === 'rewind' && p.each_time === true), '/rewind 1 asked via permission_request');
     assert.match(rw.assistant, /Put back 1 file/);
     assert.ok(!fs.existsSync(path.join(ws, 'checkpoint-test.txt')));
+    assert.deepEqual(strayStdout, [], `non-JSON stdout leaked: ${strayStdout.join('\n')}`);
   } finally {
     child.stdin.end();
     await new Promise((r) => { child.on('exit', r); setTimeout(r, 8000); });

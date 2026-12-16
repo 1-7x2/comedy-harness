@@ -3112,6 +3112,8 @@ async function main() {
     srv.stopRea(); srv.stopMcp();
     process.exit(process.exitCode || 0);
   }
+  // Redirect human-readable startup logs to stderr immediately so stream-json stdout stays strictly JSON lines.
+  if ((cmd === 'run' || opts.print) && !opts.bg && opts.inputFormat === 'stream-json') useJsonOutput('stream-json');
   const askedMode = String(opts.mode || '').toLowerCase();
   let mode = ['agent', 'plan', 'goal', 'boost', 'chat'].includes(askedMode) || modeFor(workspace, askedMode) ? askedMode : 'agent';
   if (opts.mode && mode !== askedMode) console.log(`${C.warn}Unknown mode "${opts.mode}": using agent (agent, plan, goal, boost, chat, or a custom mode from .comedy/modes/*.md).${C.reset}`);
@@ -3621,6 +3623,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     srv.stopRea(); srv.stopMcp();
     process.exit(0);
   }
+  // Expand a leading ~ to the user's home folder across Windows, macOS and Linux.
+  const expandHome = (p) => (/^~(?:[\\/]|$)/.test(p) ? path.join(os.homedir(), p.slice(1)) : p);
   // Current git branch of the working folder (recomputed on demand for /status and banner after /branch or /folder).
   const currentGitBranch = () => {
     if (!workspace || /^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace)) return '';
@@ -3765,6 +3769,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/new': {
           cliHooks('SessionEnd', { session_id: rec.id, reason: 'clear' }, workspace).catch(() => {});
           messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null;
+          cliPendingAttachments.length = 0; cliInjected.length = 0;
           Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
           if (isIde) {
             rec.session.messages = [];
@@ -3773,8 +3778,14 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             rec.session.fileChanges = [];
             rec.session.todos = [];
             rec.session.title = 'New Conversation';
+            // If this session was already saved on disk, persist the cleared state so reloading does not resurrect old history.
+            if (!opts.noSave && await srv.readSession(rec.id).catch(() => null)) {
+              rec.session.updated = Date.now();
+              await srv.writeSession(rec.session).catch(() => {});
+            }
             return say('Started a new conversation (cleared history).');
           }
+          await rec.save();
           rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave });
           env.onClearScreen?.();
           return say('Cleared history (a new chat starts).', `${C.muted}Cleared history (a new chat starts).${C.reset}\n`);
@@ -3835,26 +3846,32 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           const isExportHtml = typedCmd.toLowerCase() === '/export-html';
           const isMdCmd = c === '/md';
           if (!(rec.session.messages || []).length) return say('Nothing to export yet.');
-          const sanitize = /(^|\s)(?:--sanitize|redact)(\s|$)/i.test(arg);
-          const force = /(^|\s)--force(\s|$)/i.test(arg);
-          let rest = arg.replace(/(^|\s)(?:--sanitize|--force|redact)(\s|$)/gi, ' ').trim();
-          let format = isExportHtml ? 'html' : isMdCmd ? 'md' : '';
-          let target = rest;
-          if (!format) {
-            const fm = /^(json|md|markdown|html)(?:\s+([\s\S]*))?$/i.exec(rest);
-            if (fm) {
-              format = fm[1].toLowerCase() === 'markdown' ? 'md' : fm[1].toLowerCase();
-              target = (fm[2] || '').trim();
-            } else {
-              const cleanT = rest.replace(/^["']|["']$/g, '');
-              format = /\.html?$/i.test(cleanT) ? 'html' : /\.(?:md|markdown)$/i.test(cleanT) ? 'md' : 'json';
-              target = rest;
-            }
+          // Tokenize preserving quoted paths so adjacent flags (--sanitize --force) and filenames with "redact" parse cleanly.
+          const tokens = [];
+          for (const m of arg.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)) {
+            tokens.push({ val: m[1] ?? m[2] ?? m[3], quoted: m[1] !== undefined || m[2] !== undefined });
           }
-          target = target.replace(/^["']|["']$/g, '').trim();
+          let sanitize = false;
+          let force = false;
+          const kept = [];
+          for (const tok of tokens) {
+            const low = tok.val.toLowerCase();
+            if (!tok.quoted && (low === '--sanitize' || (!isExportHtml && low === 'redact'))) { sanitize = true; continue; }
+            if (!tok.quoted && low === '--force') { force = true; continue; }
+            kept.push(tok);
+          }
+          let format = isExportHtml ? 'html' : isMdCmd ? 'md' : '';
+          if (!format && kept.length && !kept[0].quoted && /^(json|md|markdown|html)$/i.test(kept[0].val)) {
+            const f = kept.shift().val.toLowerCase();
+            format = f === 'markdown' ? 'md' : f;
+          }
+          const target = kept.map((t) => t.val).join(' ').trim();
+          if (!format) {
+            format = /\.html?$/i.test(target) ? 'html' : /\.(?:md|markdown)$/i.test(target) ? 'md' : 'json';
+          }
           const stamp = new Date().toISOString().slice(0, 10);
           const defaultName = `comedy-harness-chat-${stamp}.${format}`;
-          const file = target ? path.resolve(workspace || process.cwd(), target) : path.resolve(workspace || process.cwd(), defaultName);
+          const file = target ? path.resolve(workspace || process.cwd(), expandHome(target)) : path.resolve(workspace || process.cwd(), defaultName);
           try {
             if (fs.existsSync(file) && !force) {
               if (isIde && !env.canAskConfirm) return say(`${file} already exists. Pass --force or another file path to overwrite it.`);
@@ -3891,8 +3908,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           } catch (e) { return sayErr(e.message); }
         }
         case '/handoff': {
-          const autoStart = /(^|\s)--start(\s|$)/i.test(arg);
-          const goal = arg.replace(/(^|\s)--start(\s|$)/gi, ' ').trim();
+          const autoStart = /(?:^|\s)--start(?=\s|$)/i.test(arg);
+          const goal = arg.replace(/(?:^|\s)--start(?=\s|$)/gi, ' ').trim();
           if (!goal) return say('Use /handoff <next goal>: a new linked chat starts with a focused draft from this one.');
           if (!(rec.session.messages || []).some((m) => m.role === 'user')) return say('Nothing to hand off yet.');
           await rec.save();
@@ -3914,12 +3931,18 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             return sayMd(`**Handoff draft:**\n\n${draft}\n\nTo start a new linked chat with this draft, run \`/handoff --start ${goal}\`.`);
           }
           if (!startIt) return isIde ? sayMd(`**Handoff draft** (not started):\n\n${draft}`) : { handled: true, reply: '' };
+          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
           const fromId = rec.id;
           messages.splice(1); said.length = 0; cliSummary = '';
+          cliPendingAttachments.length = 0; cliInjected.length = 0;
+          Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
           if (isIde) {
             rec.session.handoffFrom = fromId;
             rec.session.messages = [];
             rec.session.activeLeaf = null;
+            rec.session.summary = '';
+            rec.session.fileChanges = [];
+            rec.session.todos = [];
             rec.session.title = goal.replace(/\s+/g, ' ').slice(0, 60);
           } else {
             rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave, title: goal.replace(/\s+/g, ' ').slice(0, 60) });
@@ -4159,6 +4182,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(v) || modeFor(workspace, v)) {
             mode = v;
             rec.session.mode = mode;
+            await rec.save();
             emit({ type: 'system', subtype: 'mode', mode });
             return say(`Mode -> ${mode}`, `Mode -> ${C.accent}${mode}${C.reset}`);
           }
@@ -4171,6 +4195,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/boost': {
           mode = c.slice(1);
           rec.session.mode = mode;
+          await rec.save();
           emit({ type: 'system', subtype: 'mode', mode });
           if (!arg) return say(`Mode -> ${mode}`, `Mode -> ${C.accent}${mode}${C.reset}`);
           if (!model) return say(`Mode -> ${mode}. No active model found.`);
@@ -4182,6 +4207,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/grill-me': {
           mode = 'agent';
           rec.session.mode = mode;
+          await rec.save();
           emit({ type: 'system', subtype: 'mode', mode });
           if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
           const prompt = `Use find_guide("grill-me") to interview me thoroughly before building${arg ? ` about: ${arg}` : ''}. Ask one focused question at a time with ask_user until decisions are clear.`;
@@ -4195,6 +4221,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           if (!EFFORTS.includes(v)) return say(`Unknown thinking effort "${arg}". Use ${typedCmd} off|on|low|medium|high (auto = on).`);
           cliEffortSet = v;
           rec.session.think = cliEffort();
+          await rec.save();
           emit({ type: 'system', subtype: 'effort', effort: cliEffort() });
           return say(`Effort: ${cliEffort() === 'on' ? 'auto' : cliEffort()}${model?.noEffort ? ' (this model ignores it)' : ''}`);
         }
@@ -4205,6 +4232,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               cliNormalModel = model;
               model = fm;
               rec.session.model = { provider: model.provider, name: model.name };
+              await rec.save();
               emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` });
               return say(`Fast mode on: ${fm.provider}:${fm.name}`);
             }
@@ -4212,6 +4240,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               model = cliNormalModel;
               cliNormalModel = null;
               rec.session.model = { provider: model.provider, name: model.name };
+              await rec.save();
               emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` });
               return say(`Fast mode off: ${model.provider}:${model.name}`);
             }
@@ -4219,20 +4248,23 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           }
           cliEffortSet = cliEffortSet === 'off' ? '' : 'off';
           rec.session.think = cliEffort();
+          await rec.save();
           emit({ type: 'system', subtype: 'effort', effort: cliEffort() });
           return say(cliEffortSet === 'off' ? 'Fast mode on: thinking off (set fastModel in Settings for a faster model).' : 'Fast mode off.');
         }
         case '/model': {
           if (!arg) {
             const plain = `Active model: ${model ? `${model.provider}:${model.name}` : 'none'}. Switch with: /model <provider:name> (list models with: comedy models).`;
-            const styled = `Active model: ${model ? `${C.accentSoft}${model.provider}:${model.name}${C.reset}` : 'none'}`;
+            const styled = `Active model: ${model ? `${C.accentSoft}${model.provider}:${model.name}${C.reset}` : 'none'} ${C.dim}· switch with /model <provider:name> (list: comedy models)${C.reset}`;
             return say(plain, styled);
           }
           const next = modelFromRef(arg);
           if (!next) return say(`Could not parse model "${arg}". Use provider:name (for example ollama:qwen3:8b).`);
           model = next;
+          cliNormalModel = null;
           cliLastRouted = null;
           rec.session.model = { provider: model.provider, name: model.name };
+          await rec.save();
           emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` });
           return say(`Active model: ${model.provider}:${model.name}`, `Active model: ${C.accentSoft}${model.provider}:${model.name}${C.reset}`);
         }
@@ -4243,6 +4275,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           if (!next) return say(`Unknown permission preset "${arg}". Choices: ${choices}.`);
           perm = next;
           rec.session.permission = perm;
+          await rec.save();
           emit({ type: 'system', subtype: 'permission', permission: permLabel(perm) });
           return say(`Perm -> ${permLabel(perm)}`, `Perm -> ${C.accentSoft}${permLabel(perm)}${C.reset}`);
         }
@@ -4284,7 +4317,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return say(plain.join('\n'), styled.join('\n'));
         }
         case '/env': {
-          const out = await srv.tools.manage_environment({ action: arg === 'discover' ? 'discover' : 'list' }, workspace).catch((e) => `Error: ${e.message}`);
+          const out = await srv.tools.manage_environment({ action: arg.toLowerCase() === 'discover' ? 'discover' : 'list' }, workspace).catch((e) => `Error: ${e.message}`);
           return say(typeof out === 'string' ? out : out?.text || '');
         }
         case '/skill-doctor': {
@@ -4336,7 +4369,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           if (!arg) return say(`Working folder: ${workspace || '(none)'}. Change it with: /folder <path>`);
           const raw = arg.replace(/^["']|["']$/g, '').trim();
           const isRemotePath = /^(?:ssh|wsl|docker|devcontainer):\/\//i.test(raw);
-          const next = isRemotePath ? raw : path.resolve(workspace || process.cwd(), raw);
+          const next = isRemotePath ? raw : path.resolve(workspace || process.cwd(), expandHome(raw));
           if (!isRemotePath) {
             let st;
             try { st = fs.statSync(next); } catch { return sayErr(`Folder not found: ${next}`); }
@@ -4348,7 +4381,10 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           delete rec.session.noFolder;
           delete rec.session.noProject;
           await rec.save();
-          if (oldCwd !== workspace) cliHooks('CwdChanged', { session_id: rec.id, old_cwd: oldCwd, new_cwd: workspace }, workspace).catch(() => {});
+          if (oldCwd !== workspace) {
+            notes.brief = ''; notes.known = '';
+            cliHooks('CwdChanged', { session_id: rec.id, old_cwd: oldCwd, new_cwd: workspace }, workspace).catch(() => {});
+          }
           cust = srv.discoverCustomizations(workspace);
           if (!CLI_PROFILE) await loadCliExtensions(workspace).catch(() => {});
           env.onWorkspaceChanged?.();
@@ -4362,7 +4398,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               ? `Extra folders in this chat: ${cur.join(', ')}. Add another with: /add-dir <path>`
               : 'Put the folder\'s path after the command: /add-dir <path>');
           }
-          const full = path.resolve(workspace || process.cwd(), raw);
+          const full = path.resolve(workspace || process.cwd(), expandHome(raw));
           let st;
           try { st = fs.statSync(full); } catch { return sayErr(`Folder not found: ${full}`); }
           if (!st.isDirectory()) return sayErr(`Not a folder: ${full}`);
@@ -4403,9 +4439,11 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/ratio': {
           const list = RATIOS.map((r) => `  ${r.id.padEnd(5)} ${r.name} (${r.use})`).join('\n');
           if (!arg) return say(`Picture and video shape: ${ratioInfo(cliRatio) ? `${cliRatio} (${ratioInfo(cliRatio).name})` : 'default (the AI picks the shape that fits each picture or video)'}\n${list}\nUse /ratio 16:9, /ratio portrait or /ratio default.`);
-          if (/^(default|auto|off|none)$/i.test(arg)) { cliRatio = ''; return say('Pictures and videos: the AI picks the shape.'); }
+          if (/^(default|auto|off|none)$/i.test(arg)) { cliRatio = ''; rec.session.mediaRatio = ''; await rec.save(); return say('Pictures and videos: the AI picks the shape.'); }
           if (ratioInfo(parseRatio(arg))) {
             cliRatio = parseRatio(arg);
+            rec.session.mediaRatio = cliRatio;
+            await rec.save();
             return say(`Pictures and videos in this chat: ${cliRatio} (${ratioInfo(cliRatio).name}).`, `Pictures and videos in this chat: ${C.accent}${cliRatio}${C.reset} (${ratioInfo(cliRatio).name}).`);
           }
           return say(`Pick one of: default, ${RATIOS.map((r) => r.id).join(', ')}`);
@@ -4496,7 +4534,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           try {
             const r = await srv.reloadAll(workspace);
             cust = srv.discoverCustomizations(workspace);
-            await loadCliExtensions(workspace);
+            if (!CLI_PROFILE) await loadCliExtensions(workspace);
             if (!isIde) {
               await loadCliRea();
               if (!CLI_PROFILE) await loadCliMcp(workspace, 2000);
@@ -4619,13 +4657,13 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         return;
       }
       if (j.type === 'control' && j.subtype === 'reload') {
-        srv.reloadAll(workspace).then(() => loadCliExtensions(workspace)).then(() => {
+        srv.reloadAll(workspace).then(() => (CLI_PROFILE ? null : loadCliExtensions(workspace))).then(() => {
           emit({ type: 'system', subtype: 'reloaded', generation: srv.extensions.generation });
         }).catch((e) => emit({ type: 'system', subtype: 'error', error: e.message }));
         return;
       }
       // Changes for the next turn, without a restart (lib/acp.js: an IDE's model, effort and mode pickers).
-      if (j.type === 'control' && j.subtype === 'set_model') { const m = modelFromRef(j.model); if (m) { model = m; rec.session.model = { provider: model.provider, name: model.name }; } emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` }); return; }
+      if (j.type === 'control' && j.subtype === 'set_model') { const m = modelFromRef(j.model); if (m) { model = m; cliNormalModel = null; cliLastRouted = null; rec.session.model = { provider: model.provider, name: model.name }; } emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` }); return; }
       if (j.type === 'control' && j.subtype === 'set_effort') { cliEffortSet = EFFORTS.includes(j.effort) ? j.effort : ''; rec.session.think = cliEffort(); emit({ type: 'system', subtype: 'effort', effort: cliEffort() }); return; }
       if (j.type === 'control' && j.subtype === 'set_mode') { if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(j.mode) || modeFor(workspace, j.mode)) { mode = j.mode; rec.session.mode = mode; } emit({ type: 'system', subtype: 'mode', mode }); return; }
       if (j.type === 'control' && j.subtype === 'client_caps') {
@@ -4673,6 +4711,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         } catch (e) { failures++; turnErr = e.message; emit({ type: 'system', subtype: 'error', error: e.message }); cmdRes = { handled: true, reply: '', isError: true }; }
       }
       if (cmdRes?.handled && !cmdRes.ranTurn) {
+        // Attachments sent alongside a direct slash command belong only to this turn and must not leak to the next one.
+        cliPendingAttachments.length = 0;
         const replyText = stripAnsi(String(cmdRes.reply ?? '')).trimEnd();
         const isErr = !!turnErr || !!cmdRes.isError;
         if (replyText) emit({ type: 'assistant', text: replyText });
@@ -4685,6 +4725,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.content);
       emit({ type: 'result', subtype: 'turn', is_error: !!turnErr, ...(turnErr ? { error: turnErr } : {}), result: last?.content || '', session_id: rec.id, usage: cliUsage.total || null });
     }
+    await rec.save();
     srv.stopRea(); srv.stopMcp();
     emit({ type: 'result', subtype: 'end', session_id: rec.id, usage: cliUsage.total || null, ...(CLI_RUN.spent ? { total_cost_usd: Number(CLI_RUN.spent.toFixed(6)) } : {}) });
     process.exit(failures ? 1 : 0);
@@ -5005,9 +5046,13 @@ async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'term
     const m = s?.messages?.find((x) => x.id === cp.turn);
     return m ? `"${String(m.content || '').replace(/\s+/g, ' ').slice(0, 60)}"` : 'A message';
   };
-  const forceFlag = /(^|\s)--force(\s|$)/i.test(arg);
-  const numArg = arg.replace(/(^|\s)--force(\s|$)/gi, ' ').trim();
-  let n = numArg ? parseInt(numArg, 10) : NaN;
+  const forceFlag = /(?:^|\s)--force(?=\s|$)/i.test(arg);
+  const numArg = arg.replace(/(?:^|\s)--force(?=\s|$)/gi, ' ').trim();
+  let n = /^\d+$/.test(numArg) ? Number(numArg) : NaN;
+  if (numArg && !Number.isInteger(n)) {
+    log(`No checkpoint "${numArg}" (/rewind lists them).`);
+    return out.join('\n');
+  }
   if (!Number.isInteger(n)) {
     list.forEach((cp, i) => {
       const files = `${cp.files.length} file${cp.files.length === 1 ? '' : 's'}: ${cp.files.slice(0, 3).map((f) => path.basename(f.path)).join(', ')}${cp.files.length > 3 ? ', …' : ''}`;
