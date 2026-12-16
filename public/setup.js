@@ -62,6 +62,11 @@ function go(i) { at = Math.max(0, Math.min(pages().length - 1, i)); render(); $(
 const next = () => go(at + 1);
 const back = () => go(at - 1);
 function closeInApp() { api('/api/setup/finish', { launch: false }).catch(() => {}); parent.postMessage({ type: 'ch-setup-close' }, location.origin); }
+// Esc closes the guide over the app, as its × does: pressed in here, or in the app around it (public/app.js passes it on).
+if (where === 'app') {
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeInApp(); } });
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.type === 'ch-setup-esc') closeInApp(); });
+}
 function setTitle() { document.title = t(where === 'uninstall' ? 'Uninstall Comedy Harness' : 'Comedy Harness Setup'); }
 // The setup window ends when it is closed, and so does whatever it is still installing: it asks first (asking), and
 // leaving is set once it may close.

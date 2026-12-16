@@ -39,6 +39,7 @@
 - **这台电脑上的模型服务器：每个本地引擎都能可靠地启动**（`lib/serverstart.js`、`lib/localengines.js`、`lib/routes/models.js`、`public/modelsources.js`、`public/app.js`）。在 Strata、LM Studio、llama.cpp、vLLM 或任何自定义本地服务器上按 **启动**（或在启动时自动启动），现在在 Windows 上会直接通过隐藏的 shell 启动（保留带引号的路径、`.cmd` 包装脚本、复合命令和 stderr 日志，而不是把它们丢在 `start /b` 后面），并跨越 `127.0.0.1`/`localhost` 跟踪启动过程，所以反复点击不会再重复启动；把 HTTP `503` 的权重加载响应视为正在启动；显示带已用秒数的实时 **正在启动…** 状态或真实的启动错误，而不是立刻给出 `not running (ECONNREFUSED)`；服务器就绪后还会自动刷新模型选择器。
 - **分支、计时器、轨迹和加载画面** (`public/react.js`, `lib/sleeper.js`, `lib/gitflow.js`, `lib/testgate.js`, `lib/undochanges.js`, `lib/startup.js`)。AI 在新分支上工作，而不是在 main 上；提交前运行完整测试套件，并询问你是否要发起拉取请求。你让它撤销时，它会撤销自己的工作；等待时，它会用计时器休眠。每个回答都有推理轨迹，不能调用工具的模型也一样。应用打开时显示加载画面，更新后会自动重新打开。
 - **思考与搜索合为一个整块，浏览器也更稳定** (`public/thoughtline.js`, `public/leaks.js`, `public/searchengines.js`, `lib/enginestop.js`, `lib/workfolders.js`)。思考、网络搜索和读过的页面在聊天中成为一串步骤，轨迹也是同样的外观。滚动后的页面截图顶部不再有空白区域；无论浏览器标签页是否打开，AI 看到的每个页面都是 1280 × 820。图片打开后可以用箭头（或 ← 和 →）切换到下一张和上一张，每张截图都保存在 `Documents\Comedy Harness\Screenshots`。浏览器标签页使用不带 AI 回答的 DuckDuckGo 搜索（可在 **更多 → 搜索引擎…** 中更改）。像 `<web_interact_screenshot>` 这样编造的标签会从回答中去掉。由 Comedy Harness 启动的引擎（Ollama、Strata、LM Studio、任何已保存的服务器）会在它关闭后 5 秒内停止。
+- **用你的语言写数字，不再丢失内容** (`public/numbers.js`, `public/calclang.js`, `lib/phone.js`, `lib/artifactkit.js`)。计算器按你所用语言的含义读取 `1.500 + 2.000`，遇到可能有两种意思的数字时会说明是怎么读的。每个模型手边都有计算器，绝不会为了一道算式去搜索网页。所有对话框都能用 Esc 关闭，并在丢弃你输入的内容之前先询问；删除的已保存提示、记忆或规则可以用**撤销**找回；`/goal` 这样的命令在附带文件时也能用。制品和记忆支持所有文字，自动化绝不会在别的文件夹里运行，已配对的手机只列出一次并有易读的名称，终端也能对齐中文、日文和韩文。
 - **顺手修复**：用 `/add-dir` 添加的文件夹有时会缺失于聊天的文件夹列表（`addedFolders` 辅助函数跳过了聊天自己的列表）。
 
 <a id="new-in-this-round"></a>
@@ -82,7 +83,7 @@
 - **名称**：每个模型都被告知，要按你和来源的拼写方式来拼写名称，被拆开的名称会在回复之后被拼回去（你写的是 Deltarune 时，“Delta Rune”会变成“Deltarune”）。
 - **工作室工具**（AI 自己的工具：没有按钮，没有侧边栏入口；结果在聊天中显示为卡片）。代码：`lib/studio.js`、`lib/office/`、`public/studio.js`、`public/calc.js`。
   - **骰子和硬币**（`roll_dice`、`flip_coin`）：来自操作系统的真正随机数。`d20`、`2d6+3`、`4d6kh3`、优势 / 劣势、`d100`。
-  - **智能计算器**（`calculate`，仅限英语）：精确的分数、百分比、乘方、根、阶乘、单位换算、平均数、质数、一次和二次方程。消息中的数学会在模型回答之前先算出来。
+  - **智能计算器**（`calculate`）：精确的分数、百分比、乘方、根、阶乘、单位换算、平均数、质数、一次和二次方程。消息中的数学会在模型回答之前先算出来。它按你所用语言的写法读写数字（在印尼语里，`1.500 + 2.000` 等于 3500），并能听懂 10 种语言里围绕算式的简单说法（`15% dari 240`、`5 km ke mil`）。
   - **调色板**（`detect_palette`）：EveryInk 的“从图片取调色板”（它的中位切分，经过改进，不会出现图片里没有的混合色，或者取它最常用的精确颜色），2 到 32 种颜色，带占比和情绪标签，可以复制为 CSS 变量、JSON 或 GIMP 调色板。代码：`lib/vision/colors.js`。
   - **图片中的文字**（`read_image_text`）：EveryInk 的“图片转文字”引擎：把 Windows 的离线文字识别，对一连串清理过的副本（Standard、Pixel Font Boost、Colour-Channel Dark Mode、Scribble & Cursive、Inverted、Binarization）逐一运行并打分，再按位置逐行合并。当模型看不了图片，或者你问一张图片上写了什么时，它会自己运行。代码：`lib/vision/ocr.js`。
   - **内置视觉**（`look_at_image`，隐藏插件）：见下文。

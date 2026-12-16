@@ -198,10 +198,28 @@ const FACT_SUBJECT = new RegExp(`(?<![\\p{L}])(?:${[
   'personaggi|cattivo|episodi|stagion[ei]|canzoni|uscit[oa]|sviluppatore|creatore|autore|regista|fondatore|popolazione',
 ].join('|')})${END}`, 'iu');
 const ABOUT_ME = /\b(?:my|our|i|we|this|these|that|the (?:file|folder|code|project|script|error|function|repo)|saya|aku|gue|gw|kita|kami|mi|mis|yo|nosotros|nuestr[oa]s?|meu|minha|eu|noss[oa]s?|mon|mes|je|nous|notre|mein|meine|ich|wir|unser|unsere|mio|mia|miei|io|noi|nostr[oa])\b/i;
+// A question that only needs working out, with every number in it already ("how much is 250 USD with 11% tax?",
+// "berapa harga 3 baju @ Rp85.000?"): never searched. "USD" and "Rp85.000" look like names, and "how much" like news.
+// Not when a number is missing: two currencies need a rate, and a price is asked of something with no price given.
+const MONEY = [['USD', /(?:us)?\$|\b(?:usd|dollars?|d[óo]lar(?:es)?)\b/i], ['IDR', /\b(?:rp|idr|rupiah)(?![a-z])/i], ['EUR', /€|\b(?:eur|euros?)\b/i], ['GBP', /£|\b(?:gbp|pounds? sterling)\b/i], ['JPY', /¥|円|\b(?:jpy|yen)\b/i], ['CNY', /元|人民币|\b(?:cny|rmb|yuan)\b/i], ['KRW', /₩|원|\b(?:krw|won)\b/i], ['BRL', /r\$|\b(?:brl|reais|real)\b/i], ['RUB', /₽|\brub\b|руб/i], ['INR', /₹|\b(?:inr|rupees?)\b/i], ['SGD', /\bsgd\b/i], ['MYR', /\b(?:myr|ringgit)\b/i], ['AUD', /\baud\b/i], ['CAD', /\bcad\b/i], ['MXN', /\b(?:mxn|pesos?)\b/i]];
+const SUM_CUE = /[%×÷*@]|\d\s*[+x/]\s*\d|(?<!\p{L})(?:tax|vat|discount|off|tip|each|per|plus|minus|times|total|altogether|split|born|pajak|ppn|diskon|potongan|masing-masing|tambah|kurang|kali|bagi|lahir|iva|impuesto|descuento|cada|más|menos|imposto|desconto|mais|tva|remise|réduction|chacun|chaque|plus|moins|mwst|steuer|rabatt|je|mal|geteilt|налог|ндс|скидк\p{L}*|каждый|плюс|минус)(?!\p{L})|税|打折|折|每|一共|割引|引き|ずつ|합계|할인|세금|씩/iu;
+const RATE_NOW = /\b(?:exchange rate|rate today|today|tonight|now|current(?:ly)?|latest|newest|kurs|hari ini|sekarang|terbaru|tipo de cambio|hoy|actual|c[âa]mbio|hoje|taux de change|aujourd'?hui|actuel|wechselkurs|heute|aktuell)\b|курс|сегодня|汇率|今天|为替|今日|환율|오늘/iu;
+const PRICE_ASK = /\b(?:cost|costs|price|prices|worth|harga|harganya|cuesta|cuestan|precio|custa|custam|pre[çc]o|co[ûu]te|co[ûu]tent|prix|kostet|kosten|preis)\b|стоит|стоят|цена|价格|多少钱|値段|가격/iu;
+const AMOUNT = /^[^\p{L}\d]*(?:(?:Rp|IDR|USD|EUR|GBP|US|R)?[.$€£¥₹₩₽]?\d[\d.,]*(?:k|rb|jt|km|cm|mm|kg|mg|g|ml|l|GB|MB|TB|KB|kWh|W|x|st|nd|rd|th)?)?[^\p{L}\d]*$/u;
+const CURRENCY_CODE = /^[^\p{L}]*(?:USD|IDR|EUR|GBP|JPY|CNY|RMB|KRW|BRL|RUB|INR|SGD|MYR|AUD|CAD|MXN|VAT|PPN|IVA|TVA|MwSt|Rp|Euro|Dollar|Rupiah)[^\p{L}]*$/u;
+export function sumOnly(text) {
+  const s = String(text || '').replace(/[’']/g, '').trim();
+  if (!s || s.length > 400 || /```|https?:\/\//.test(s) || (s.match(/\d[\d.,]*/g) || []).length < 2) return false;
+  if (RATE_NOW.test(s) || !SUM_CUE.test(s)) return false;
+  const money = MONEY.filter(([code, re]) => re.test(code === 'USD' ? s.replace(/r\$/gi, '') : s)).length;
+  if (money > 1 || (PRICE_ASK.test(s) && !money && !/@/.test(s))) return false;
+  if (detectLang(s) === 'de') return true; // (every German noun has a capital letter)
+  return !s.split(/(?<=[.!?。])\s+/).some((part) => part.split(/\s+/).slice(1).some((w) => !AMOUNT.test(w) && !CURRENCY_CODE.test(w) && (/^[^\p{L}]*\p{Lu}[\p{L}\p{N}]{2,}/u.test(w) || /\p{Ll}\p{Lu}/u.test(w) || /\p{L}\d/u.test(w))));
+}
 export function needsFacts(text) {
   const s = String(text || '').replace(/[’']/g, '').trim();
   if (!s || s.length > 400 || /```|https?:\/\//.test(s)) return false;
-  if (!FACT_ASK.test(s)) return false;
+  if (!FACT_ASK.test(s) || sumOnly(s)) return false;
   const words = s.split(/\s+/);
   // A name: a capitalized or mixed-case word that is not the first word, or a word with a digit glued to letters.
   const named = words.slice(1).some((w) => /^[^\p{L}]*\p{Lu}[\p{L}\p{N}]{2,}/u.test(w) || /\p{Ll}\p{Lu}/u.test(w) || /\p{L}\d|\d\p{L}/u.test(w));

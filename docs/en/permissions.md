@@ -52,7 +52,7 @@ A folder's own setup (`.mcp.json` servers, `.comedy/hooks.json`, project extensi
 
 Off by default (Settings → Permissions → **Approve from your phone**); turning it on opens a port on your home network (`lib/phone.js`, `lib/phonealerts.js`). No account, and nothing goes through the internet.
 
-- **Pair once:** scan the QR code, or open the address on the phone and type the 6-digit code. The page shows the AI’s requests with **Allow** and **Deny** while it is open, and the chat they come from. Questions the AI asks you stay in the app.
+- **Pair once:** scan the QR code, or open the address on the phone and type the 6-digit code. The page shows the AI’s requests with **Allow** and **Deny** while it is open, and the chat they come from. Questions the AI asks you stay in the app. Pairing the same phone again keeps its one entry, you can rename it in Settings, and **Forget this pairing** on the phone takes it off this PC’s list too.
 - **Notifications (Android):** a browser can’t show notifications from a home network, so the free, open-source [ntfy](https://ntfy.sh) app does it, without an account. The phone’s page has the two steps: install it, then press **Connect ntfy**. From then on each request is a notification with **Allow** and **Deny** on it, sent straight from this PC to the phone, and it goes away once it is answered anywhere.
 - **If none comes:** Settings shows for each phone whether notifications are on, and the phone’s page can send a test. Let ntfy run in the background (some phones put apps to sleep), and press **Connect ntfy** again when this PC got a new address.
 - **On iPhone and iPad** ntfy can’t get notifications straight from a PC, so requests show only while the page is open.

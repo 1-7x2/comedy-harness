@@ -33,7 +33,8 @@ import { FIND_IMAGES_TOOL, FIND_IMAGES_DESCRIPTION, FIND_IMAGES_PARAMS, PICTURES
 import { buildRequest as asksToBuild, projectNameFrom, cleanModelName, fallbackName, NAME_PROMPT } from '/projects.js';
 import { userRules, plainFacts, logEntry, replyGist, loggable } from '/projectnotes.js';
 import { NOTE_TOOLS, NOTE_READ, NOTE_WRITE, NOTE_TOOL_DEFS, NOTE_GUIDE, noteIntent, noteTopic, messagePath, notePrompt, appendPrompt, noteReply, NOTE_WORKING, NOTE_ERRORS, NOTE_ASK, EXISTS_CHOICES, existsChoice, asksForNote, vaultLabels } from '/notes.js';
-import { solveAll } from '/calc.js';
+import { solveAll, readAsNote, CALC_RULE, CALC_RULE_LEAN } from '/calc.js';
+import { showCalc } from '/calclang.js';
 import { fixNames, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, needsFacts, FACTS_RULE, NO_RESULTS_RULE, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, UI_REQUEST_RE } from '/textrules.js';
 import { repairToolCall, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, reaDefs, wordsNeedTool, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
 import { openModelView, keepModelViews } from '/modelview.js';
@@ -60,7 +61,7 @@ import { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitTh
 import { isVirtualModel, virtualModelsFromSettings, routeTurn, createTurnRouter, formatRoutedLabel } from '/lib/router.js';
 import { matchRule, badRuleLines } from '/permrules.js';
 import { astIsDownload } from '/shellast.js';
-import { needsApproval as sharedNeeds, approvalKey, approvalDecision, DONTASK_DENIED, isWebAct } from '/approval.js';
+import { needsApproval as sharedNeeds, approvalKey, approvalDecision, DONTASK_DENIED, isWebAct, asksEachTime } from '/approval.js';
 import { initBrowserPane, renderBrowser, syncBrowserView, loadBrowserState, browserEngineOn, browserSite, leaveBrowserPane, toAddress } from '/browserpane.js';
 import { classifyCall } from '/classify.js';
 import { quickAsk, quickMath } from '/quickask.js';
@@ -608,6 +609,28 @@ function toast(text, bad = false) {
   $('#toasts').append(t);
   // Long ones (a step to take afterwards) stay long enough to read: about 60 ms a character, up to 12 s.
   setTimeout(() => t.remove(), Math.min(12000, Math.max(bad ? 6000 : 3200, String(text).length * 60)));
+}
+// Something small was deleted: a bar that can bring it back for 8 seconds (longer while the mouse is on it).
+function undoToast(text, undo) {
+  const t = document.createElement('div');
+  t.className = 'toast undo'; t.setAttribute('role', 'status');
+  t.innerHTML = `<span class="notranslate">${esc(text)}</span><button type="button">${esc(T('Undo'))}</button>`;
+  let timer = 0; const start = () => { clearTimeout(timer); timer = setTimeout(() => t.remove(), 8000); };
+  t.onpointerenter = () => clearTimeout(timer); t.onpointerleave = start;
+  t.querySelector('button').onclick = async () => { clearTimeout(timer); t.remove(); try { await undo(); } catch (e) { toast(e.message, true); } };
+  $('#toasts').append(t); start();
+}
+// Takes item i out of a list in the settings (a saved prompt, a memory) and offers to put it back where it was.
+async function deleteWithUndo(key, i, name, page, draw) {
+  const item = state.settings[key][i];
+  await putSettings({ [key]: state.settings[key].filter((_, j) => j !== i) });
+  draw();
+  undoToast(T('Deleted “{0}”', String(name || '').replace(/\s+/g, ' ').slice(0, 60)), async () => {
+    const now = [...(state.settings[key] || [])];
+    now.splice(Math.min(i, now.length), 0, item);
+    await putSettings({ [key]: now });
+    if (modalShows(page)) draw();
+  });
 }
 
 // ------------------------------------------------------------------ boot
@@ -1875,7 +1898,7 @@ function openOfflineList() {
   openModal(`<h2>${esc(T('What won’t work offline'))}</h2><p class="sub">${esc(T('These need the internet. Everything else keeps working on this PC.'))}</p><ul class="offline-list">${items}</ul><p class="offline-works"><b>${esc(T('Still works:'))}</b> ${works}</p><div class="modal-actions"><button class="btn primary" data-x="ok">${esc(T('OK'))}</button></div>`, (el) => {
     el.querySelector('[data-x=ok]').onclick = () => closeModal();
   });
-  $('#modal-backdrop').onclick = (e) => { if (e.target.id === 'modal-backdrop') closeModal(); };
+  backdropCloses();
 }
 function makeSession(over = {}) {
   const opts = over && !(over instanceof Event) ? over : {};
@@ -2792,13 +2815,15 @@ async function refreshBrowser(s = state.current) {
 }
 // Background tasks belong to the chat that started them (the server keeps one list for every chat).
 const chatTasks = (s) => (state.tasks || []).filter((t) => s && t.sessionId === s.id);
+// A side panel tab the person asked for: it stays open, in a chat with no messages yet too.
+function openAux(tab) { state.auxTab = tab; state.auxPinned = true; $('#side-panel').classList.remove('hidden'); renderAuxPane(); }
 async function renderAuxPane() {
   try { return await renderAuxPaneInner(); } finally { setTimeout(syncBrowserView, 0); } // the live page follows the pane (browserpane.js)
 }
 async function renderAuxPaneInner() {
   const body = $('#aux-body'); if (!body) return;
   const s = state.current;
-  if (!s?.messages?.length && !terminalsOpen.size && !(state.auxPinned && state.auxTab === 'todo')) { // (an open terminal keeps the pane, even in a new chat; so does the Tasks tab the person opened, for the project panel)
+  if (!s?.messages?.length && !terminalsOpen.size && !state.auxPinned) { // (an open terminal keeps the pane, even in a new chat; so does a tab the person opened)
     $('#side-panel')?.classList.add('hidden');
     $('#toggle-panel')?.classList.remove('on');
     return;
@@ -2829,7 +2854,7 @@ async function renderAuxPaneInner() {
     body.innerHTML = arts.map((a, idx) => {
       if (a.type === 'file') return `<div class="aux-card" data-art="${idx}"><div class="aux-card-head"><span class="notranslate">${esc(a.title)}</span><span class="cust-badge">${esc(a.fileType || 'file')}</span></div><div class="muted notranslate">${esc(a.summary || '')}</div><div class="muted made-path" title="${esc(a.path)}">${esc(a.path)}</div><div class="aux-actions"><button class="aux-mini" data-made-open="${esc(a.path)}">Open</button><button class="aux-mini" data-made-show="${esc(a.path)}">Show in folder</button></div></div>`;
       const framed = ['html', 'chart', 'table', 'slides'].includes(a.type);
-      const v = artVer.get(a.slug);
+      const v = artVer.get(artKey(a));
       const view = framed
         ? `<div class="artifact-view"><iframe sandbox="allow-scripts allow-forms allow-popups${a.type === 'slides' ? ' allow-fullscreen' : ''}" class="${a.type === 'html' ? '' : 'art-tall'}" data-art-html="${idx}" title="${esc(a.title)}" data-keep="title"></iframe></div>`
         : a.type === 'mermaid' // drawn by the same diagram code as replies (public/markdown.js)
@@ -2858,10 +2883,11 @@ async function renderAuxPaneInner() {
     // Versions: the earlier ones from .comedy/artifacts/.versions (shown here; the file keeps the newest).
     body.querySelectorAll('[data-art-ver]').forEach((b) => b.onclick = async () => {
       const a = arts[+b.dataset.artVer];
-      let v = artVer.get(a.slug);
-      if (!v) { const r = await api(`/api/artifacts/versions?workspace=${encodeURIComponent(s.workspace || '')}&slug=${encodeURIComponent(a.slug)}`).catch(() => ({ versions: [] })); v = { list: [...r.versions, { version: a.version, content: a.content }], i: r.versions.length }; }
+      let v = artVer.get(artKey(a));
+      const ext = String(a.path || '').split(/[\\/]/).pop().slice(String(a.slug).length + 1); // "slides.md" of "<slug>.slides.md": the versions of this kind only
+      if (!v) { const r = await api(`/api/artifacts/versions?workspace=${encodeURIComponent(s.workspace || '')}&slug=${encodeURIComponent(a.slug)}&ext=${encodeURIComponent(ext)}`).catch(() => ({ versions: [] })); v = { list: [...r.versions, { version: a.version, content: a.content }], i: r.versions.length }; }
       v.i = Math.max(0, Math.min(v.list.length - 1, v.i + Number(b.dataset.d)));
-      artVer.set(a.slug, v); renderAuxPane();
+      artVer.set(artKey(a), v); renderAuxPane();
     });
     body.querySelectorAll('[data-art-app]').forEach((b) => b.onclick = async () => {
       const a = arts[+b.dataset.artApp];
@@ -2869,10 +2895,11 @@ async function renderAuxPaneInner() {
       if (!r?.url) return;
       if (window.comedyDesktop?.openApp) window.comedyDesktop.openApp(r.url, a.title, a.type === 'slides'); else window.open(r.url, '_blank', 'noopener');
     });
-    body.querySelectorAll('[data-art-pdf]').forEach((b) => b.onclick = () => { const a = arts[+b.dataset.artPdf]; saveAsPdf(a.title, ['html', 'chart', 'table', 'slides'].includes(a.type) ? artViewBody(a) : { kind: 'document', title: a.title, content: md(a.type === 'mermaid' ? `\`\`\`mermaid\n${a.content}\n\`\`\`` : a.content) }); });
-    body.querySelectorAll('[data-art-comment]').forEach((b) => b.onclick = () => { const a = arts[+b.dataset.artComment]; const input = $('#input'); input.value = `${T('About the artifact “{0}”:', a.title)} `; autosize(); updateComposer(); input.focus(); });
-    body.querySelectorAll('[data-art-copy]').forEach((b) => b.onclick = () => { navigator.clipboard.writeText(arts[+b.dataset.artCopy].content || ''); toast('Copied artifact'); });
-    body.querySelectorAll('[data-art-dl]').forEach((b) => b.onclick = () => { const a = arts[+b.dataset.artDl]; const ext = { html: 'html', mermaid: 'mmd', chart: 'json', table: /^\s*[[{]/.test(a.content) ? 'json' : 'csv', slides: 'md' }[a.type] || 'md'; download(new Blob([a.content], { type: 'text/plain' }), `${a.title.replace(/[^\w.-]+/g, '_')}.${ext}`); });
+    // Copy, Save file and Save as PDF take the version on screen, not always the newest.
+    body.querySelectorAll('[data-art-pdf]').forEach((b) => b.onclick = () => { const a = arts[+b.dataset.artPdf]; const text = String(shownContent(a) || ''); saveAsPdf(a.title, ['html', 'chart', 'table', 'slides'].includes(a.type) ? artViewBody(a) : { kind: 'document', title: a.title, content: md(a.type === 'mermaid' ? `\`\`\`mermaid\n${text}\n\`\`\`` : text) }); });
+    body.querySelectorAll('[data-art-comment]').forEach((b) => b.onclick = () => addToBox(`${T('About the artifact “{0}”:', arts[+b.dataset.artComment].title)} `));
+    body.querySelectorAll('[data-art-copy]').forEach((b) => b.onclick = () => { navigator.clipboard.writeText(String(shownContent(arts[+b.dataset.artCopy]) || '')); toast('Copied artifact'); });
+    body.querySelectorAll('[data-art-dl]').forEach((b) => b.onclick = () => { const a = arts[+b.dataset.artDl]; const text = String(shownContent(a) || ''); const v = artVer.get(artKey(a)); const old = v && v.i < v.list.length - 1 ? `_v${v.list[v.i].version}` : ''; const ext = { html: 'html', mermaid: 'mmd', chart: 'json', table: /^\s*[[{]/.test(text) ? 'json' : 'csv', slides: 'md' }[a.type] || 'md'; download(new Blob([text], { type: 'text/plain' }), `${a.title.replace(/[^\w.-]+/g, '_')}${old}.${ext}`); });
     return;
   }
 
@@ -3944,7 +3971,7 @@ function toolCard(s, tc) {
       ${tc.mustAsk ? `<div class="a-why">${ic('alert', 'inl')}<span>${esc(T(MUST_ASK_TEXT[tc.mustAsk] || MUST_ASK_TEXT.form))}</span></div>` : ''}
       ${detail}
       <div class="a-actions"><button class="btn primary small" data-approve="once">Allow once</button>
-      ${dlWarn || site === '?' || tc.mustAsk ? '' : `<button class="btn small" data-approve="always">${esc(always)}</button>`}
+      ${dlWarn || site === '?' || tc.mustAsk || asksEachTime(tc.name, permOf(s)) ? '' : `<button class="btn small" data-approve="always">${esc(always)}</button>`}
       <button class="btn small danger" data-approve="deny">Deny</button></div></div>`;
   }
   // A command still running shows what it has printed so far; a finished change shows the real diff of the file
@@ -4322,7 +4349,7 @@ function askElicitation(e) {
         done({ action: 'accept', content });
       };
     });
-    $('#modal-backdrop').onclick = (ev) => { if (ev.target.id === 'modal-backdrop') { closeModal(); resolve({ action: 'cancel' }); } };
+    $('#modal-backdrop').onclick = onOutside(() => { closeModal(); resolve({ action: 'cancel' }); });
   });
 }
 // A unified diff, line by line: added, removed, hunk headers and file names in their colours.
@@ -4812,11 +4839,12 @@ function toolCatalog(s, model, skip, light, notes) {
   if (s.mode !== 'chat') names.push(...(s.mode === 'plan' ? extToolNames(s).filter((n) => EXT_TOOL_INFO.get(n)?.readOnly) : extToolNames(s)));
   if (!['chat', 'plan'].includes(s.mode)) names.push('manage_mcp');
   // Local models get Office files built by the harness (autoStudioOffice), so the long file-building tool descriptions stay out of their small context.
-  // (The same goes for dice, coins, math, palettes and text in images: autoStudioQuick does them, exactly.) Dice, the
-  // coin and the chess board stay within reach when the chat is about them ("again" after a roll: harnessWanted).
-  if (model.provider === 'ollama') names = names.filter((n) => (!STUDIO_TOOLS.has(n) && n !== 'start_chess') || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
+  // (The same goes for dice, coins, palettes and text in images: autoStudioQuick does them, exactly.) Dice, the coin and
+  // the chess board stay within reach when the chat is about them ("again" after a roll: harnessWanted). The calculator
+  // always does: a sum inside a story ("a $40 shirt at 25% off") is not worked out beforehand, and it was searched on the web.
+  if (model.provider === 'ollama') names = names.filter((n) => (!STUDIO_TOOLS.has(n) && n !== 'start_chess') || n === 'calculate' || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
   if (chessLive(s)?.chess.phase === 'play') names = names.filter((n) => n !== 'start_chess'); // one game at a time
-  if (light) names = names.filter((n) => (WEB_TOOLS.includes(n) && (n !== FIND_IMAGES_TOOL || wantsPictures(userWords(lastUserMsg(s))))) || n === 'search_chats' || n === 'remember' || n === VIEW_IMAGE_TOOL || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
+  if (light) names = names.filter((n) => (WEB_TOOLS.includes(n) && (n !== FIND_IMAGES_TOOL || wantsPictures(userWords(lastUserMsg(s))))) || n === 'search_chats' || n === 'remember' || n === VIEW_IMAGE_TOOL || (n === 'calculate' && /\d/.test(userWords(lastUserMsg(s) || {}))) || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
   if (s.noFolder) names = names.filter((n) => !NEEDS_FOLDER.has(n)); // No project: nothing that needs a working folder
   if (!screenVisible()) names = names.filter((n) => n !== 'screen_capture'); // (no screen to see from here: Linux with no display, another OS)
   const cmode = customMode(s);
@@ -4828,7 +4856,7 @@ function toolCatalog(s, model, skip, light, notes) {
 // What an agent turn starts with: the everyday tools. The rest of the catalog is found with find_tool (or called by
 // name) and then stays loaded for the chat. That is OpenCode's partial tool catalog with a search function, and what
 // keeps the prompt small enough for local models (who used to lose multi_edit, patches and the rest altogether).
-const CORE_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'todo_write', 'ask_user', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'submit_plan', 'delegate_task']);
+const CORE_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'todo_write', 'ask_user', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'calculate', 'submit_plan', 'delegate_task']);
 const MAX_ACTIVE = 8; // loaded extras kept per chat (oldest dropped first), so a long chat does not regrow the prompt
 function loadedHere(s, model, n) {
   if (n === 'listen_to_sound' || n === VIEW_IMAGE_TOOL) return true; // only in the catalog when the chat has a sound / pictures
@@ -5324,6 +5352,7 @@ function leanAgentPrompt(s, model, tools, win, proj, more) {
   if (has('find_tool') && more.later.length) lines.push(`- More tools load when you need them (call one by name, or search with find_tool): ${catalogLine(more.later)}.`);
   if (has('find_guide') && more.guides.length) lines.push(guideLine(more));
   if (has('web_search')) lines.push('- web_search and web_fetch look things up online.', LOOKUP_RULE_LEAN);
+  if (has('calculate')) lines.push(CALC_RULE_LEAN);
   if (has(FIND_IMAGES_TOOL)) lines.push(PICTURES_RULE_LEAN);
   if (has('ask_user')) lines.push('- Ask with ask_user only for a decision only the user can make; otherwise keep going until the job is done.');
   if (has('submit_plan')) lines.push('- When you understand the task, call submit_plan once with a numbered plan.');
@@ -5510,6 +5539,7 @@ ${CRAFT}`);
   if (!lean) p.push(...uiRule(s, isLocalModel(model))); // (a local model gets the short version, whatever the mode)
   if (!lean && tools.some((t) => t.function.name === FIND_IMAGES_TOOL)) p.push(PICTURES_RULE);
   if (hasWebTool && !lean) p.push(LOOKUP_RULE); // the lean prompt has its own line
+  if (!lean && tools.some((t) => t.function.name === 'calculate')) p.push(model?.provider === 'ollama' ? CALC_RULE_LEAN.slice(2) : CALC_RULE);
   if (!lean && weakFor(s, model)) p.push(brainRule()); // Big Brain's thinking aid for small models and low thinking levels
   if (hasWebTool) p.push(`Web & Interactive Browser: you can search with web_search, fetch links/text with web_fetch, and interactively browse websites (navigate, click links/buttons, fill forms, go back, capture screenshots) using web_interact${tools.some((t) => t.function.name === 'web_interact') ? '' : ' (call it by name and it loads)'}. When you need to SEE something rather than read about it (what a thing looks like, a design or UI style the user means, a reference picture), search pictures with web_search type images (you get a picture of the results when you can see), and look at a real site with web_interact screenshot, zoom on details, and resize to mobile or tablet for responsive designs. ${searchRule(state.settings.browserSearch)} Never bypass CAPTCHAs or anti-bot checks — report to the user if a URL is gated. Cite sources as Markdown links.`);
   if (turnLinkPages(s)) {
@@ -7002,7 +7032,7 @@ function recordToolMeta(s, meta) {
     s.artifacts ||= [];
     const same = meta.artifact.slug ? s.artifacts.findIndex((a) => a.slug === meta.artifact.slug && a.path === meta.artifact.path) : -1;
     if (same >= 0) s.artifacts[same] = meta.artifact; else s.artifacts.push(meta.artifact); // a new version of the same artifact
-    artVer.delete(meta.artifact.slug);
+    artVer.delete(artKey(meta.artifact));
     if (state.current?.id === s.id && meta.artifact.placement !== 'inline') { state.auxTab = 'artifacts'; $('#side-panel').classList.remove('hidden'); }
   }
   // A page the AI opened shows in the Browser tab, which opens by itself (like Artifacts). With a browser engine the
@@ -7874,8 +7904,9 @@ async function autoStudioQuick(s, model, run) {
     const solved = solveAll(text);
     if (solved.length) {
       const rest = solved.reduce((t, r) => t.replace(r.question, ' '), text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-      if (rest.length <= 12) return done(solved.map((r) => studioReply({ kind: 'calc', input: r.input, result: r.result })).join('\n\n'));
-      run.skipTools = new Set([...(run.skipTools || []), 'calculate']);
+      // In the language it was asked in, with its numbers written that way ("1.500 + 2.000 = 3.500").
+      if (rest.length <= 12) return done([...solved.map((r) => studioReply({ kind: 'calc', ...showCalc(r, r.lang, (x) => localize(x, r.lang === 'zh' ? 'zh-CN' : r.lang)) })), readAsNote(solved, solved[0].lang)].filter(Boolean).join('\n\n'));
+      if (!/\d/.test(rest)) run.skipTools = new Set([...(run.skipTools || []), 'calculate']); // (more numbers in the rest of the message: the calculator stays)
       return !(needsFacts(rest) || needsWeb(rest));
     }
   }
@@ -8309,11 +8340,24 @@ function mountPhone(el) {
     box.innerHTML = `${addr ? (pair ? `<div class="phone-pair"><div class="phone-qr">${pair.qr}</div><div class="phone-side"><div class="muted">${esc(T('Scan it with the phone’s camera, or open {0} on the phone and enter this code:', `http://${addr.ip}:${st.port}/p`))}</div><div class="phone-code notranslate">${esc(pair.code.slice(0, 3))} ${esc(pair.code.slice(3))}</div><div class="muted">${runsOut()}</div><div class="aux-actions"><button type="button" class="btn small" id="s-phone-new">${esc(T('New code'))}</button></div></div></div>`
       : `${ranOut ? `<div class="muted">${esc(T('The code has run out.'))}</div>` : ''}<div class="aux-actions"><button type="button" class="btn small" id="s-phone-new">${esc(T(ranOut ? 'New code' : 'Pair a phone…'))}</button></div>`)
       : `<div class="help" style="color:var(--bad)">${esc(T('No network address found: connect this PC to Wi-Fi first.'))}</div>`}
-      ${st.devices?.length ? `<div class="sub-list phone-devs">${st.devices.map((d) => `<div class="sub-line"><span class="t-name notranslate">${esc(d.name)}</span><span class="pc-detail">${esc(T('Last seen {0}', new Date(d.lastSeen || d.created).toLocaleString()))} · ${esc(T(d.alerts ? 'Notifications on' : 'No notifications'))}</span><span class="sg-grow"></span><button type="button" class="btn small danger" data-phone-rm="${esc(d.id)}">${esc(T('Remove'))}</button></div>`).join('')}</div>` : ''}
+      ${st.devices?.length ? `<div class="sub-list phone-devs">${st.devices.map((d) => `<div class="sub-line"><span class="t-name notranslate">${esc(d.name)}</span><span class="pc-detail" title="${esc(new Date(d.lastSeen || d.created).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }))}">${esc(T('Last seen {0}', agoText(d.lastSeen || d.created)))} · ${esc(T(d.alerts ? 'Notifications on' : 'No notifications'))}</span><span class="sg-grow"></span><button type="button" class="btn small" data-phone-name="${esc(d.id)}">${esc(T('Rename'))}</button><button type="button" class="btn small danger" data-phone-rm="${esc(d.id)}">${esc(T('Remove'))}</button></div>`).join('')}</div>` : ''}
       ${addr && st.devices?.some((d) => !d.alerts) ? `<div class="help">${esc(T('To get a notification on the phone when the AI needs your OK, open {0} on it and follow the two steps there (Android, with the free ntfy app). Without it, requests only show while that page is open.', `http://${addr.ip}:${st.port}/p`))}</div>` : ''}
       <div class="help">${esc(T('Same Wi-Fi only, unless you use a private network app such as Tailscale (its own sign-in, not a Comedy Harness account). The page is plain HTTP on your network: use it at home, not on public Wi-Fi. Windows may ask once to let Comedy Harness through its firewall: allow it on private networks.'))}</div>`;
     const nb = $('#s-phone-new', box); if (nb) nb.onclick = async () => draw(await api('/api/phone/pair', { method: 'POST', body: '{}' }).catch((e) => ({ on: true, error: e.message })));
     box.querySelectorAll('[data-phone-rm]').forEach((b) => b.onclick = async () => draw(await api('/api/phone/devices/remove', { method: 'POST', body: JSON.stringify({ id: b.dataset.phoneRm }) })));
+    box.querySelectorAll('[data-phone-name]').forEach((b) => b.onclick = () => {
+      const was = st.devices.find((d) => d.id === b.dataset.phoneName); const label = b.closest('.sub-line').querySelector('.t-name');
+      const inp = document.createElement('input');
+      inp.type = 'text'; inp.className = 'phone-name filter'; inp.maxLength = 60; inp.value = was?.name || ''; inp.setAttribute('aria-label', T('A name for this phone'));
+      label.replaceWith(inp); b.remove(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+      let over = false;
+      const end = async (keep) => {
+        if (over) return; over = true;
+        draw(keep && inp.value.trim() ? await api('/api/phone/devices/rename', { method: 'POST', body: JSON.stringify({ id: was.id, name: inp.value }) }).catch((e) => ({ on: true, error: e.message })) : st);
+      };
+      inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } };
+      inp.onblur = () => end(true);
+    });
     // Counts down next to the QR code; when the time is up, the code goes away at once.
     if (pair) tick = setInterval(() => {
       const el = $('.phone-left', box);
@@ -8321,8 +8365,8 @@ function mountPhone(el) {
       if (Date.now() >= pair.expiresAt) { draw({ ...st, pairing: null }, true); return; }
       el.textContent = left(); el.classList.toggle('soon', pair.expiresAt - Date.now() <= 60000);
     }, 500);
-    const shown = (x) => JSON.stringify([!!x?.pairing, (x?.devices || []).map((d) => [d.id, d.alerts])]);
-    if (pair || st.devices?.length) timer = setInterval(async () => { if (!box.isConnected) { clearInterval(timer); return; } const now = await api('/api/phone').catch(() => null); if (!now || shown(now) !== shown(st)) draw(now); }, 5000);
+    const shown = (x) => JSON.stringify([!!x?.pairing, (x?.devices || []).map((d) => [d.id, d.name, d.alerts, Math.floor((d.lastSeen || 0) / 60000)])]);
+    if (pair || st.devices?.length) timer = setInterval(async () => { if (!box.isConnected) { clearInterval(timer); return; } if ($('.phone-name', box)) return; const now = await api('/api/phone').catch(() => null); if (!now || shown(now) !== shown(st)) draw(now); }, 5000);
   };
   api('/api/phone').then(draw).catch(() => {});
   sw.onchange = async () => {
@@ -8596,9 +8640,17 @@ async function openTerminal(s, { cwd = '', command = '', title = '' } = {}) {
 function closeTerminal(id) { const tm = terminalsOpen.get(id); if (!tm) return; tm.ac.abort(); tm.term.dispose(); tm.el.remove(); terminalsOpen.delete(id); $('#main').classList.toggle('has-term', terminalsOpen.size > 0); }
 
 // ---- artifacts
-const artVer = new Map(); // slug -> { list: [{ version, content }], i } while an earlier version is shown
+const artVer = new Map(); // file path -> { list: [{ version, content }], i } while an earlier version is shown (a page and a report can share a title)
+const artKey = (a) => a?.path || a?.slug || '';
 // The version shown (an earlier one while you look back), never written into the chat.
-const shownContent = (a) => { const v = artVer.get(a.slug); return v ? v.list[v.i].content : a.content; };
+const shownContent = (a) => { const v = artVer.get(artKey(a)); return v ? v.list[v.i].content : a.content; };
+// Text a button puts in the message box goes under what is already there, with the cursor behind it.
+function addToBox(text) {
+  const input = $('#input'); const had = input.value.trimEnd();
+  input.value = had ? `${had}\n\n${text}` : text;
+  autosize(); updateComposer(); keepDraft(); input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+}
 const artViewBody = (a) => ({ content: String(shownContent(a) || ''), kind: a.type === 'html' ? 'html' : a.type, title: a.title, runtime: a.type === 'html' });
 // A page as a PDF: the desktop app prints it to a file you choose; a browser opens it to print.
 async function saveAsPdf(title, viewBody) {
@@ -8628,7 +8680,7 @@ window.addEventListener('message', async (ev) => {
       const r = await api('/api/artifacts/ask', { method: 'POST', body: JSON.stringify({ prompt: p.prompt, title: a.title }) });
       return r.error ? reply(null, r.error) : reply(r.text);
     }
-    if (m.type === 'comment') { const input = $('#input'); input.value = `${T('About the artifact “{0}”:', a.title)} ${String(p.text).slice(0, 4000)}`; autosize(); updateComposer(); input.focus(); toast(T('The page put a message in the box: send it if you agree.')); return reply(true); }
+    if (m.type === 'comment') { addToBox(`${T('About the artifact “{0}”:', a.title)} ${String(p.text).slice(0, 4000)}`); toast(T('The page put a message in the box: send it if you agree.')); return reply(true); }
     reply(null, 'unknown');
   } catch (e) { reply(null, e.message); }
 });
@@ -9001,8 +9053,9 @@ async function trustGate(s) {
       <div class="help">${esc(T('Restricted (read-only): the AI can read the folder, but it cannot change files or run commands there, and none of the folder’s own settings start.'))}</div>
       <div class="modal-actions"><button class="btn" data-t="restricted">${esc(T('Restricted (read-only)'))}</button><div class="spacer"></div><button class="btn" data-t="session">${esc(T('Trust for this session'))}</button><button class="btn primary" data-t="trusted">${esc(T('Trust permanently'))}</button></div>`, (el) => {
       el.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { closeModal(); resolve(b.dataset.t); });
-    });
+    }, { onClose: () => resolve('') });
   });
+  if (!choice) { trustAsked.delete(k); return false; } // closed without an answer: nothing is sent, and it asks again next time
   const body = choice === 'restricted' ? { workspace: s.workspace, state: 'restricted', persist: false } : { workspace: s.workspace, state: choice };
   const r = await api('/api/trust', { method: 'POST', body: JSON.stringify(body) }).catch((e) => ({ error: e.message }));
   if (r.error) toast(r.error, true);
@@ -9113,14 +9166,20 @@ async function send(opts = {}) {
     // $ARGUMENTS in a command is what follows the command.
     text = /\$ARGUMENTS\b/.test(skill.prompt) ? skill.prompt.replace(/\$ARGUMENTS\b/g, () => extra) : extra ? `${skill.prompt}\n\n${extra}` : skill.prompt;
     memText = extra;
-  } else if (text.startsWith('/') && !boxAtts.length) {
+  } else if (text.startsWith('/')) {
+    if (/^\/(?:new|clear)\s*$/i.test(text)) input.value = ''; // (the chat you leave does not keep "/new" as its draft)
     const slashRes = await runSlash(text);
-    if (slashRes === true) { input.value = ''; autosize(); hideSlash(); keepDraft(); return; }
+    if (slashRes === true) {
+      input.value = ''; autosize(); hideSlash(); keepDraft();
+      // A command that took no files leaves them in the box. A mode or a model is only a switch: they go with what you write next.
+      if (boxAtts.length && state.current?.id === s.id && !/^\/(?:plan|agent|chat|goal|boost|mode|think|fast|ratio|models?)\b/i.test(text)) toast(T('{0} doesn’t use attached files, so they are still in the message box.', text.split(/\s/)[0]));
+      return;
+    }
     if (typeof slashRes === 'string' && slashRes) { text = slashRes; memText = rawInput.replace(/^\/\S*\s*/, ''); }
   }
   if (!activeModel()) { toast('No model available yet. Add an API key in Settings → Models & keys, or start Ollama.', true); return; }
 
-  await trustGate(s); // a folder with its own hooks, MCP servers or extensions asks once (lib/trust.js)
+  if (await trustGate(s) === false) return; // a folder with its own hooks, MCP servers or extensions asks once (lib/trust.js)
   if (mods.count) mods.emit('message', { chat: chatView(s), text: rawInput.slice(0, 20000) });
   // Your hooks (lib/hooks.js): SessionStart on a chat's first message, UserPromptSubmit on every one. A hook can
   // stop the message (it stays in the box) or hand the AI a note that goes with it.
@@ -9359,7 +9418,7 @@ async function runSlash(text) {
       return prompt; // the first run is now
     }
     case '/branch': {
-      if (!arg) { state.auxTab = 'files'; $('#side-panel').classList.remove('hidden'); renderAuxPane(); return true; }
+      if (!arg) { openAux('files'); return true; }
       if (s.noFolder || !s.workspace) { toast(T('Pick a folder with a Git repository first.')); return true; }
       if (isRunning(s.id)) { toast(T('Wait for the current run to finish.')); return true; }
       try {
@@ -9371,7 +9430,7 @@ async function runSlash(text) {
       } catch (e) { toast(e.message, true); }
       return true;
     }
-    case '/diff': state.auxTab = 'files'; $('#side-panel').classList.remove('hidden'); renderAuxPane(); return true;
+    case '/diff': openAux('files'); return true;
     case '/add-dir': {
       let p = arg.replace(/^["']|["']$/g, '');
       if (!p) {
@@ -9462,7 +9521,7 @@ async function runSlash(text) {
       setMode('agent');
       return `Use find_guide("grill-me") to interview me thoroughly before building${arg ? ` about: ${arg}` : ''}. Ask one focused question at a time with ask_user until decisions are clear.`;
     case '/browser':
-      state.auxTab = 'browser'; $('#side-panel').classList.remove('hidden');
+      state.auxTab = 'browser'; state.auxPinned = true; $('#side-panel').classList.remove('hidden');
       if (arg) { // an address or words to search for, in a new tab (or the one-page view without an engine)
         const url = toAddress(arg);
         try {
@@ -9474,7 +9533,7 @@ async function runSlash(text) {
       }
       renderAuxPane(); return true;
     case '/learn':
-      return `Use find_guide("reverse-engineer-anything") or reflection or review what we learned in this session${arg ? ` (${arg})` : ''} and persist reusable conventions via create_skill or remember (ask me first if creating workspace files).`;
+      return `Look back at this chat${arg ? ` (${arg})` : ''} and pick out what is worth keeping for next time: what worked, what went wrong and why, and the conventions of this project. Save short facts with remember and a reusable way of working with create_skill (ask me first before creating files in the project). Skip what is already saved, and tell me what you kept.`;
     case '/schedule': openAutomations(arg ? -1 : undefined); return true;
     case '/customizations': openCustomizationsModal(arg || 'skills'); return true;
     case '/projects': openProjectModal(); return true;
@@ -9500,7 +9559,7 @@ async function runSlash(text) {
       const r = await api('/api/bg', { method: 'POST', body: JSON.stringify({ prompt: arg, workspace: s.noFolder ? '' : s.workspace, model: m ? `${m.provider}:${m.name}` : '', permission: permOf(s) }) }).catch((e) => ({ ok: false, error: e.message }));
       if (!r.ok) { toast(r.error, true); return true; }
       toast(T('Background agent started: {0}', r.agent.title));
-      state.auxTab = 'subagents'; $('#side-panel').classList.remove('hidden'); renderAuxPane();
+      openAux('subagents');
       return true;
     }
     case '/insights': {
@@ -10396,8 +10455,39 @@ function reserveBold(root) {
     }
   }
 }
-function openModal(html, onMount) {
+// Esc and a click outside close every dialog (the Esc key clicks the backdrop). onClose: for one that waits for an
+// answer. A form you typed in asks first, in the dialog itself, so nothing typed is lost to a slip of the mouse.
+const typedIn = new Set(); // the text fields typed in since the dialog opened
+let pressedInside = false; // a drag that starts in the dialog and ends outside (selecting text) is not a click outside
+document.addEventListener('pointerdown', (e) => { pressedInside = !!e.target.closest?.('#modal'); }, true);
+$('#modal').addEventListener('input', (e) => {
+  const f = e.target;
+  if (!f.matches?.('textarea, input:not([type]), input[type=text], input[type=password], input[type=url], input[type=email], input[type=number]')) return;
+  if (/search|filter/i.test(`${f.id} ${f.className}`)) return; // only narrows a list
+  typedIn.add(f);
+});
+const unsavedText = () => !!$('#modal .modal-actions .primary') && [...typedIn].some((f) => f.isConnected && f.value.trim() !== String(f.defaultValue || '').trim());
+const onOutside = (leave) => (e) => {
+  if (e.target.id !== 'modal-backdrop') return;
+  if (e.isTrusted && pressedInside) { pressedInside = false; return; }
+  if (!unsavedText()) { leave(); return; }
+  let bar = $('#modal .modal-ask');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.className = 'modal-ask'; bar.setAttribute('role', 'alert');
+    bar.innerHTML = `<span>${esc(T('What you typed is not saved yet.'))}</span><div class="spacer"></div><button class="btn small" data-ask="leave">${esc(T('Close without saving'))}</button><button class="btn small primary" data-ask="stay">${esc(T('Keep writing'))}</button>`;
+    const back = [...typedIn].find((f) => f.isConnected);
+    bar.querySelector('[data-ask=stay]').onclick = () => { bar.remove(); back?.focus(); };
+    bar.querySelector('[data-ask=leave]').onclick = leave;
+    $('#modal').append(bar);
+  }
+  bar.scrollIntoView({ block: 'nearest' });
+  bar.querySelector('[data-ask=stay]').focus();
+};
+function openModal(html, onMount, { onClose = null } = {}) {
   const was = $('#modal').querySelector('h2')?.textContent || '';
+  typedIn.clear(); delete $('#modal').dataset.page;
+  $('#modal-backdrop').onclick = onOutside(() => { closeModal(); onClose?.(); });
   $('#modal').innerHTML = html;
   // Another dialog starts at its top (one opened from a scrolled Settings page kept that scroll); the same dialog
   // drawn again (a list that changed, a tab) keeps its place.
@@ -10407,7 +10497,9 @@ function openModal(html, onMount) {
   onMount?.($('#modal'));
   setTimeout(() => $('#modal').querySelector('input:not([type=checkbox]):not([type=radio]),textarea,button.primary')?.focus({ preventScroll: true }), 30);
 }
-function closeModal() { $('#modal-backdrop').classList.add('hidden'); $('#modal').classList.remove('wide', 'lang-modal'); $('#modal').innerHTML = ''; }
+function closeModal() { $('#modal-backdrop').classList.add('hidden'); $('#modal-backdrop').onclick = null; typedIn.clear(); $('#modal').classList.remove('wide', 'lang-modal'); $('#modal').innerHTML = ''; }
+// Which list a dialog shows (set by the page that drew it), so Undo can draw it again while it is still open.
+const modalShows = (page) => !$('#modal-backdrop').classList.contains('hidden') && $('#modal').dataset.page === page;
 
 // Dialog buttons get their own handlers. A listener on the shared #modal would also catch the click that opened
 // the dialog (still bubbling up from a button of the modal it replaced) and stay behind for later modals.
@@ -10418,7 +10510,7 @@ function confirmDialog(title, body, okText = 'OK', noText = 'Cancel') {
     openModal(`<h2>${esc(title)}</h2><p class="sub">${esc(body)}</p><div class="modal-actions">${noText == null ? '' : `<button class="btn" data-x="no">${esc(noText)}</button>`}<button class="btn primary" data-x="yes">${esc(okText)}</button></div>`, (el) => {
       for (const b of $$('[data-x]', el)) b.onclick = () => { closeModal(); resolve(b.dataset.x === 'yes'); };
     });
-    $('#modal-backdrop').onclick = (e) => { if (e.target.id === 'modal-backdrop') { closeModal(); resolve(false); } };
+    $('#modal-backdrop').onclick = onOutside(() => { closeModal(); resolve(false); });
   });
 }
 function promptDialog(title, value = '') {
@@ -10429,7 +10521,7 @@ function promptDialog(title, value = '') {
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { closeModal(); resolve(inp.value); } });
       for (const b of $$('[data-x]', el)) b.onclick = () => { const v = inp.value; closeModal(); resolve(b.dataset.x === 'yes' ? v : null); };
     });
-    $('#modal-backdrop').onclick = (e) => { if (e.target.id === 'modal-backdrop') { closeModal(); resolve(null); } };
+    $('#modal-backdrop').onclick = onOutside(() => { closeModal(); resolve(null); });
   });
 }
 
@@ -10455,13 +10547,14 @@ function formDialog(title, fields, okText = 'Save') {
       // Enter saves from a one-line field (a multi-line one keeps Enter for new lines).
       el.querySelectorAll('input[id^=fd-]').forEach((x) => x.addEventListener('keydown', (e) => { if (e.key === 'Enter') el.querySelector('[data-x=yes]').click(); }));
     });
-    $('#modal-backdrop').onclick = (e) => { if (e.target.id === 'modal-backdrop') { closeModal(); resolve(null); } };
+    $('#modal-backdrop').onclick = onOutside(() => { closeModal(); resolve(null); });
   });
 }
 
 // Settings each tab's "Reset to defaults" puts back. Saved API keys are kept; "Remove" clears one.
 const RESETTABLE = {
-  general: ['defaultWorkspace', 'instructions', 'autoTitle', 'ghostSuggest', 'ghostSuggestLocal', 'showConfidence', 'jokes', 'webSearch', 'notify', 'updateCheck', 'loadingScreen', 'aiBranches'],
+  // everything the General page saves but your name (checked by scripts/checks/roadmap-part1.test.mjs)
+  general: ['defaultWorkspace', 'instructions', 'autoTitle', 'ghostSuggest', 'ghostSuggestLocal', 'showConfidence', 'jokes', 'webSearch', 'notify', 'updateCheck', 'loadingScreen', 'aiBranches', 'videoFrames', 'oldPicsOnRequest', 'forkWake', 'ideAutoConnect', 'outputStyle', 'fastModel', 'fallbackModels', 'persistentTerminals'],
   models: ['providerUrls', 'extraModels', 'ollamaUrl', 'contextLength', 'githubUseCli'],
 };
 let settingsProvider = null; // provider shown in the Models & keys form
@@ -10989,7 +11082,7 @@ function openSettings(tab = 'general') {
     $('#s-lang', el)?.addEventListener('click', async () => { await saveSettingsFrom(el, 'general', true); openLanguagePicker(() => openSettings('general')); });
     if (tab === 'obsidian') mountObsidianTab(el);
   });
-  $('#modal-backdrop').onclick = (e) => { if (e.target.id === 'modal-backdrop') closeModal(); };
+  backdropCloses();
 }
 // The terminal CLI opens in its own console window and works on the same chats and settings as this app.
 async function openCli() {
@@ -11309,7 +11402,7 @@ function openTransfer(tab = 'export') {
       el.querySelector('[data-x=close]').onclick = closeModal;
     }
   });
-  $('#modal-backdrop').onclick = (e) => { if (e.target.id === 'modal-backdrop') closeModal(); };
+  backdropCloses();
 }
 
 async function openModels() {
@@ -11344,7 +11437,7 @@ async function openModels() {
     $('#pull-btn', el).onclick = () => pullModel($('#pull-name', el).value.trim());
     $('#pull-name', el).onkeydown = (e) => { if (e.key === 'Enter') pullModel(e.target.value.trim()); };
   });
-  $('#modal-backdrop').onclick = (e) => { if (e.target.id === 'modal-backdrop') closeModal(); };
+  backdropCloses();
 }
 
 async function pullModel(name) {
@@ -11401,7 +11494,7 @@ async function openWorkspacePicker(startPath) {
       touch(s, false, true); renderHeader(); closeModal(); toast(`Working folder: ${s.workspace}`);
     };
   });
-  $('#modal-backdrop').onclick = (e) => { if (e.target.id === 'modal-backdrop') closeModal(); };
+  backdropCloses();
 }
 
 // ------------------------------------------------------------------ popover menus
@@ -12152,7 +12245,7 @@ async function openCustomizationsModal(tab = 'skills') {
       el.querySelectorAll('[data-plugin-update]').forEach((b) => b.onclick = async () => { const x = plugs.plugins.find((y) => y.name === b.dataset.pluginUpdate); if (x?.source) await installPlugin(x.source, ws); });
       el.querySelectorAll('[data-market-browse]').forEach((b) => b.onclick = () => browseMarketplace(b.dataset.marketBrowse, ws));
       el.querySelectorAll('[data-market-update]').forEach((b) => b.onclick = async () => { await addMarketplace(b.dataset.marketUpdate); openCustomizationsModal('plugins'); });
-      el.querySelectorAll('[data-market-remove]').forEach((b) => b.onclick = async () => { await api('/api/plugins/market/remove', { method: 'POST', body: JSON.stringify({ name: b.dataset.marketRemove }) }); openCustomizationsModal('plugins'); });
+      el.querySelectorAll('[data-market-remove]').forEach((b) => b.onclick = async () => { if (await confirmDialog(T('Remove {0}?', b.dataset.marketRemove), T('Its plugins are no longer listed. Plugins you installed from it stay.'), T('Remove'))) await api('/api/plugins/market/remove', { method: 'POST', body: JSON.stringify({ name: b.dataset.marketRemove }) }); openCustomizationsModal('plugins'); });
       el.querySelectorAll('[data-mod-toggle]').forEach((sw) => sw.onchange = async () => { await api('/api/mods/toggle', { method: 'POST', body: JSON.stringify({ name: sw.dataset.modToggle, enabled: sw.checked }) }); await mods.start(); });
     }
     if (tab === 'skills') {
@@ -12224,7 +12317,12 @@ async function openCustomizationsModal(tab = 'skills') {
         openCustomizationsModal('rules');
       };
       el.querySelectorAll('[data-rule-del]').forEach((b) => b.onclick = async () => {
+        const r = (cust.rules || []).find((x) => x.id === b.dataset.ruleDel);
         await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'delete_rule', id: b.dataset.ruleDel, workspace: ws }) });
+        if (r) undoToast(T('Deleted “{0}”', r.name), async () => {
+          await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'save_rule', name: r.name, content: r.content, scope: r.scope, workspace: ws }) });
+          if (modalShows('customizations:rules')) openCustomizationsModal('rules');
+        });
         openCustomizationsModal('rules');
       });
     }
@@ -12329,12 +12427,14 @@ async function openCustomizationsModal(tab = 'skills') {
         await connect(m.name, /^(https?|wss?):/i.test(cfg.command) ? '' : cfg.command);
       });
       el.querySelectorAll('[data-mcp-del]').forEach((b) => b.onclick = async () => {
+        if (!(await confirmDialog(T('Remove {0}?', b.dataset.mcpDel), T('Its settings and the keys saved for it are deleted. You can add it again later.'), T('Remove')))) { openCustomizationsModal('mcp'); return; }
         await post({ action: 'save_mcp', name: b.dataset.mcpDel, remove: true });
         await loadMcpTools(ws, { wait: 1000 });
         openCustomizationsModal('mcp');
       });
     }
   });
+  $('#modal').dataset.page = `customizations:${tab}`;
   backdropCloses();
 }
 
@@ -12440,7 +12540,7 @@ async function putSettings(patch) {
   state.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify(patch) });
   renderHeader();
 }
-const backdropCloses = () => { $('#modal-backdrop').onclick = (e) => { if (e.target.id === 'modal-backdrop') closeModal(); }; };
+function backdropCloses() { $('#modal-backdrop').onclick = onOutside(closeModal); } // (what openModal sets too)
 
 // ------------------------------------------------------------------ skills (saved prompts as slash commands)
 function openSkills(edit) {
@@ -12490,9 +12590,10 @@ function openSkills(edit) {
       const i = +row.dataset.i;
       row.querySelector('[data-k=use]').onclick = () => { closeModal(); const inp = $('#input'); inp.value = `/${skills[i].name} `; inp.focus(); };
       row.querySelector('[data-k=edit]').onclick = () => openSkills(i);
-      row.querySelector('[data-k=del]').onclick = async () => { await putSettings({ skills: skills.filter((_, j) => j !== i) }); openSkills(); };
+      row.querySelector('[data-k=del]').onclick = () => deleteWithUndo('skills', i, `/${skills[i].name}`, 'skills', () => openSkills());
     });
   });
+  $('#modal').dataset.page = 'skills';
   backdropCloses();
 }
 
@@ -12506,6 +12607,7 @@ const scheduleText = (a) => (a.every === 'daily' ? T('Daily at {0}', a.time || '
     : a.every === 'once' ? T('Once: {0}', a.at ? new Date(a.at).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : '?')
       : T((SCHEDULES.find(([k]) => k === String(a.every)) || [0, 'Every hour'])[1]));
 let autoSeen = '';
+const autoWhy = (x) => (x.lastResult?.code === 'folder-gone' ? T('The folder is gone: {0}', x.workspace) : String(x.lastResult?.error || ''));
 async function watchAutomations() {
   let list;
   try { list = (await api('/api/automations')).automations || []; } catch { return; }
@@ -12513,12 +12615,12 @@ async function watchAutomations() {
   if (autoSeen && sig !== autoSeen) {
     for (const x of list) {
       const before = autoSeen.split('|').find((p) => p.startsWith(`${x.id}:`));
-      if (before && before !== `${x.id}:${x.lastResult?.status}:${x.lastResult?.at}` && ['done', 'failed'].includes(x.lastResult?.status)) toast(x.lastResult.status === 'done' ? T('Automation “{0}” finished', x.name) : T('Automation “{0}” failed: {1}', x.name, x.lastResult.error || ''), x.lastResult.status === 'failed');
+      if (before && before !== `${x.id}:${x.lastResult?.status}:${x.lastResult?.at}` && ['done', 'failed'].includes(x.lastResult?.status)) toast(x.lastResult.status === 'done' ? T('Automation “{0}” finished', x.name) : T('Automation “{0}” failed: {1}', x.name, autoWhy(x)), x.lastResult.status === 'failed');
     }
     await refreshSessions().catch(() => {}); renderSidebar();
   }
   autoSeen = sig;
-  state.settings.automations = list.map(({ nextRun: _n, running: _r, cronError: _c, ...x }) => x);
+  state.settings.automations = list.map(({ nextRun: _n, running: _r, cronError: _c, folderGone: _g, ...x }) => x);
   $('#auto-count').textContent = list.filter((x) => x.enabled).length || '';
   // While one runs, look every 5 seconds instead of 30, so its chat shows up as soon as it is done.
   if (list.some((x) => x.running) && !autoSoon) autoSoon = setTimeout(() => { autoSoon = null; watchAutomations(); }, 5000);
@@ -12527,13 +12629,13 @@ let autoSoon = null;
 async function runAutomation(id) {
   const r = await api('/api/automations/run', { method: 'POST', body: JSON.stringify({ id }) }).catch((e) => ({ ok: false, error: e.message }));
   const a = (state.settings.automations || []).find((x) => x.id === id);
-  toast(r.ok ? T('Automation “{0}” is running', a?.name || '') : r.error, !r.ok);
+  toast(r.ok ? T('Automation “{0}” is running', a?.name || '') : r.code === 'folder-gone' ? T('The folder is gone: {0}', a?.workspace || '') : r.error, !r.ok);
   setTimeout(watchAutomations, 1500);
 }
 async function openAutomations(edit) {
   let full = [];
   try { full = (await api('/api/automations')).automations || []; } catch { full = state.settings.automations || []; }
-  const list = full.map(({ nextRun: _n, running: _r, cronError: _c, ...x }) => x);
+  const list = full.map(({ nextRun: _n, running: _r, cronError: _c, folderGone: _g, ...x }) => x);
   if (edit !== undefined) {
     const cur = state.current;
     const a = list[edit] || { name: '', prompt: '', every: '60', time: '09:00', cron: '0 9 * * 1-5', at: '', workspace: cur?.workspace || state.info.home, permission: 'reads', enabled: true };
@@ -12583,9 +12685,10 @@ async function openAutomations(edit) {
     return;
   }
   const fmt = (t) => new Date(t).toLocaleString(timeLocale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-  const last = (x) => (x.running ? T('running now') : x.lastResult?.status === 'done' ? T('last run done {0}', agoText(x.lastResult.at)) : x.lastResult?.status === 'failed' ? T('last run failed: {0}', String(x.lastResult.error || '').slice(0, 80)) : '');
+  const last = (x) => (x.running ? T('running now') : x.folderGone ? '' : x.lastResult?.status === 'done' ? T('last run done {0}', agoText(x.lastResult.at)) : x.lastResult?.status === 'failed' ? T('last run failed: {0}', autoWhy(x).slice(0, 80)) : '');
   const rows = full.map((x, i) => `<div class="model-row" data-i="${i}"><div class="grow"><div class="mr-name notranslate">${esc(x.name)}</div>
-      <div class="mr-info">${esc(scheduleText(x))} · ${x.enabled ? (x.nextRun ? esc(T('next {0}', fmt(x.nextRun))) : esc(x.cronError ? T('Not a cron schedule. Use 5 parts: minute hour day month weekday, like 0 9 * * MON-FRI.') : T('done'))) : esc(T('paused'))}${last(x) ? ` · ${esc(last(x))}` : ''} · <span class="notranslate">${esc(wsName(x.workspace))}${x.model ? ` · ${esc(x.model.name)}` : ''}</span></div></div>
+      <div class="mr-info">${esc(scheduleText(x))} · ${x.enabled ? (x.nextRun ? esc(T('next {0}', fmt(x.nextRun))) : esc(x.cronError ? T('Not a cron schedule. Use 5 parts: minute hour day month weekday, like 0 9 * * MON-FRI.') : T('done'))) : esc(T('paused'))}${last(x) ? ` · ${esc(last(x))}` : ''} · <span class="notranslate">${esc(wsName(x.workspace))}${x.model ? ` · ${esc(x.model.name)}` : ''}</span></div>
+      ${x.folderGone ? `<div class="auto-gone">${ic('alert', 'inl')}<span>${esc(T('The folder is gone, so it does not run:'))} <span class="notranslate">${esc(x.workspace)}</span></span><button class="btn small" data-k="folder">${esc(T('Pick a folder…'))}</button></div>` : ''}</div>
     <input type="checkbox" class="switch" data-k="on" ${x.enabled ? 'checked' : ''} title="Enabled">
     <button class="btn small" data-k="run" ${x.running ? 'disabled' : ''}>Run now</button>${x.lastResult?.sessionId ? '<button class="btn small" data-k="open">Open chat</button>' : ''}${(x.history || []).length > 1 ? '<button class="btn small" data-k="hist">History</button>' : ''}<button class="btn small" data-k="edit">Edit</button><button class="btn small danger" data-k="del">Delete</button></div>`).join('');
   const win = state.info.platform === 'win32';
@@ -12613,7 +12716,17 @@ async function openAutomations(edit) {
           el2.querySelectorAll('[data-h]').forEach((r) => r.querySelector('[data-k=openh]')?.addEventListener('click', async () => { closeModal(); await refreshSessions().catch(() => {}); openSession(h[+r.dataset.h].sessionId); }));
         });
       });
-      row.querySelector('[data-k=del]').onclick = async () => { await putSettings({ automations: list.filter((_, j) => j !== i) }); openAutomations(); };
+      row.querySelector('[data-k=folder]')?.addEventListener('click', async () => {
+        const picked = await pickFolderNative('', 'folder');
+        if (picked === undefined) { openAutomations(i); return; } // no folder window here: the form has the path to type
+        if (!picked) return;
+        await putSettings({ automations: list.map((x, j) => (j === i ? { ...x, workspace: picked, lastResult: undefined } : x)) });
+        openAutomations();
+      });
+      row.querySelector('[data-k=del]').onclick = async () => {
+        if (await confirmDialog(T('Delete {0}?', list[i].name), T('It won’t run anymore. The chats from its earlier runs stay.'), T('Delete'))) await putSettings({ automations: list.filter((_, j) => j !== i) });
+        openAutomations();
+      };
     });
   });
   backdropCloses();
@@ -12929,7 +13042,7 @@ async function runSubagentCore(s, tc, run, asst, { def = null, model = modelInfo
   const helperMems = def?.memory && def.memory !== 'none' ? selectMemoriesForPrompt(memoriesFor(s, def.memory === 'user' ? 'global' : 'all'), task, { workspace: s.noFolder ? '' : s.workspace }).items : [];
   const sys = `You are ${def ? `the "${def.name}" helper agent` : 'a helper agent'} inside Comedy Harness. Another agent gave you one task. ${where} ${state.info.platform === 'win32' ? 'run_command uses PowerShell.' : 'run_command uses bash.'}
 Do exactly that task with your tools, then reply with a short, factual report of what you found or did, including file paths. You cannot ask questions; make sensible choices and say what you assumed.
-${review ? '' : `${model.provider === 'ollama' ? EDIT_RULE_LEAN : EDIT_RULE}\n${model.provider === 'ollama' ? TEST_RULE_LEAN : TEST_RULE}\n${OPTIMIZE_RULE_LEAN}\n${BUGFIX_RULE_LEAN}\n${REPORT_RULE_LEAN}\n`}${webOn() ? `${LOOKUP_RULE_LEAN}\n` : ''}${weakFor(s, model) ? `${brainRule({ lean: true })}\n` : ''}${later0.length ? `More tools load when you call them by name (or search with find_tool): ${catalogLine(later0)}.\n` : ''}If your task is to build a whole app, finish it with package_app (update.bat, which updates everything in one double-click, and a setup installer) and run "update.bat nopause" to check it.
+${review ? '' : `${model.provider === 'ollama' ? EDIT_RULE_LEAN : EDIT_RULE}\n${model.provider === 'ollama' ? TEST_RULE_LEAN : TEST_RULE}\n${OPTIMIZE_RULE_LEAN}\n${BUGFIX_RULE_LEAN}\n${REPORT_RULE_LEAN}\n`}${webOn() ? `${LOOKUP_RULE_LEAN}\n` : ''}${allowedByDef('calculate') ? `${CALC_RULE_LEAN}\n` : ''}${weakFor(s, model) ? `${brainRule({ lean: true })}\n` : ''}${later0.length ? `More tools load when you call them by name (or search with find_tool): ${catalogLine(later0)}.\n` : ''}If your task is to build a whole app, finish it with package_app (update.bat, which updates everything in one double-click, and a setup installer) and run "update.bat nopause" to check it.
 ${mcpLine({ servers: mcpSummary(s) })}
 ${def?.body ? `\n\nYour own instructions as the "${def.name}" helper:\n${def.body}` : ''}${tc.team ? `\n\nYou are "${tc.team.name}" on a team working at the same time: ${tc.team.mates.map((m) => `"${m.name}" (${m.task})`).join('; ')}. Message a teammate (or "lead", the agent that sent you) with send_message when your work affects theirs, and use task_board for shared to-dos.` : ''}${helperMems.length ? `\n\nWhat is remembered about the user${def.memory === 'project' ? ' and this project' : ''}:\n${helperMems.map((x) => `- ${x.text}`).join('\n')}` : ''}`; // a helper's task comes from the agent, so local models skip the joke guides and keep their prompt short
   tc.subCalls = [];
@@ -13434,9 +13547,10 @@ function openMemory(edit) {
       const i = +row.dataset.i;
       row.querySelector('[data-k=on]').onchange = async (e) => { await putSettings({ memories: list.map((x, j) => (j === i ? { ...x, muted: !e.target.checked } : x)) }); openMemory(); };
       row.querySelector('[data-k=edit]').onclick = () => openMemory(i);
-      row.querySelector('[data-k=del]').onclick = async () => { await putSettings({ memories: list.filter((_, j) => j !== i) }); openMemory(); };
+      row.querySelector('[data-k=del]').onclick = () => deleteWithUndo('memories', i, list[i].text, 'memory', () => openMemory());
     });
   });
+  $('#modal').dataset.page = 'memory';
   backdropCloses();
 }
 
@@ -14122,6 +14236,7 @@ function bindEvents() {
     if (!action && e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f' && keysNow().findInPage === 'ctrl+f' && !(e.target.closest?.('#keys-modal'))) { e.preventDefault(); openFind(); return; }
     if (e.key === 'Escape') {
       if (openSelect()) return;
+      if ($('#setup-overlay')) { $('#setup-overlay iframe')?.contentWindow?.postMessage({ type: 'ch-setup-esc' }, location.origin); return; }
       if ($('#find-bar')) { $('#find-bar [data-find=close]')?.click(); return; }
       if (!$('#modal-backdrop').classList.contains('hidden')) { $('#modal-backdrop').click(); return; }
       if (!$('#model-menu').classList.contains('hidden')) { $('#model-menu').classList.add('hidden'); $('#model-btn').focus(); return; }

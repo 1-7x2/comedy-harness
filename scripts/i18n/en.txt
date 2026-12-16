@@ -3886,3 +3886,27 @@
 3947	Search engine…
 3948	Without AI answers above the results
 3949	The Browser tab searches with {0} now
+3950	total
+3951	Read as: {0}
+3952	{0} doesn’t use attached files, so they are still in the message box.
+3953	What you typed is not saved yet.
+3954	Close without saving
+3955	Keep writing
+3956	Deleted “{0}”
+3957	It won’t run anymore. The chats from its earlier runs stay.
+3958	Its plugins are no longer listed. Plugins you installed from it stay.
+3959	Its settings and the keys saved for it are deleted. You can add it again later.
+3960	Comedy Harness no longer looks for this server. The program and its models stay on this PC.
+3961	The folder is gone, so it does not run:
+3962	Pick a folder…
+3963	Android phone
+3964	Android tablet
+3965	Samsung phone
+3966	The folder is gone: {0}
+3967	arithmetic
+3968	percent
+3969	conversion
+3970	number theory
+3971	equation
+3972	comparison
+3973	math

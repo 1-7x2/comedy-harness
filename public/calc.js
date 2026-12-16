@@ -1,6 +1,10 @@
 // Smart Calculator: exact math for the AI, so it never has to guess a number.
-// English only (the model translates other languages before calling it). No dependencies; shared by the page and the CLI.
+// It works in English: a message in one of the app's other languages has its numbers read by public/numbers.js and its
+// simple words swapped by public/calclang.js first (solveAll); the model translates before it calls the tool.
+// No downloads; shared by the page and the CLI.
 // Exact fractions (BigInt) for + - * / and whole powers; floating point only where a function needs it.
+import { readNumbers, numberReadings, writeNumbers, numberLang, commaDecimal } from './numbers.js';
+import { mathLang, mathInEnglish, percentOfInEnglish } from './calclang.js';
 
 // ------------------------------------------------------------------ numbers: exact fractions or floats
 const gcdB = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; };
@@ -242,7 +246,8 @@ const N = String.raw`(-?\d+(?:\.\d+)?)`; // a number, after normalizing
 function normalize(raw) {
   let s = ` ${String(raw)} `.toLowerCase().replace(/[’‘]/g, "'").replace(/[“”]/g, '"');
   s = s.replace(/[×⋅·∙✕]/g, '*').replace(/[÷∕]/g, '/').replace(/[−–—]/g, '-').replace(/²/g, '^2').replace(/³/g, '^3').replace(/π/g, ' pi ').replace(/√\s*\(/g, 'sqrt(').replace(/√\s*(\d+(?:\.\d+)?)/g, 'sqrt($1)').replace(/°/g, ' degrees ').replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/≠/g, '!=');
-  s = s.replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/(?:[$€£¥₹]|\brp\.?\s*|\busd\s*)(?=\d)/g, '');
+  s = s.replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/(?<![\d.])\d{1,3}(?:\.\d{3}){2,}(?![\d.]*\d)/g, (m) => m.replace(/\./g, '')) // 1.500.000: two points are never a decimal
+    .replace(/(?:[$€£¥₹]|\brp\.?\s*|\busd\s*)(?=\d)/g, '');
   s = wordsToNumbers(s);
   s = s.replace(/(\d)\s*x\s*(?=\d)/g, '$1 * ').replace(/(\d)\s*:\s*(?=\d)/g, '$1 / ');
   return s.replace(/\s+/g, ' ').trim();
@@ -326,7 +331,7 @@ function convert(text) {
     how = { 'Celsius>Fahrenheit': '°F = °C × 9/5 + 32', 'Fahrenheit>Celsius': '°C = (°F − 32) × 5/9', 'Celsius>Kelvin': 'K = °C + 273.15', 'Kelvin>Celsius': '°C = K − 273.15', 'Fahrenheit>Kelvin': 'K = (°F − 32) × 5/9 + 273.15', 'Kelvin>Fahrenheit': '°F = (K − 273.15) × 9/5 + 32' }[`${from.name}>${to.name}`] || 'Same unit';
   } else { y = (x * from.f) / to.f; how = `1 ${from.name.replace(/s$/, '')} = ${fmtFloat(from.f / to.f)} ${to.name}`; }
   y = Number(y.toPrecision(12));
-  return { kind: 'conversion', input: `${fmtFloat(x)} ${from.name} to ${to.name}`, result: `${fmtFloat(y)} ${to.name}`, steps: [how, `${fmtFloat(x)} ${from.name} = ${fmtFloat(y)} ${to.name}`] };
+  return { kind: 'conversion', input: `${fmtFloat(x)} ${from.name} to ${to.name}`, result: `${fmtFloat(y)} ${to.name}`, steps: [how, `${fmtFloat(x)} ${from.name} = ${fmtFloat(y)} ${to.name}`], unit: { x, from: from.name, y, to: to.name } };
 }
 
 // ------------------------------------------------------------------ special questions
@@ -482,36 +487,65 @@ export function mathIntent(text) {
   if (NOT_MATH.test(m)) return 'none';
   return MATH_WORDS.test(m) ? 'math' : 'none';
 }
-// Every math question in a message (it may hold more than one sentence), worked out.
-export function solveAll(text) {
+// One sentence as the calculator reads it: in English, with English numbers. { q, lang, unsure }, q '' when it is more
+// than a sum. lang is the language the sentence is written in (the app's when it has no words: "1.500 + 2.000").
+function inEnglish(p, app) {
+  if (!/\d/.test(p) || p.length > 300) return { q: p, lang: app, unsure: [] }; // ("five plus six")
+  const lang = mathLang(p, app);
+  const { text, unsure, style } = readNumbers(p, { lang, app });
+  if (lang === 'en') {
+    const q = style.comma || style.mixed ? text : p;
+    if (q.length < 60 && /\p{L}/u.test(q)) { const c = convert(normalize(q).replace(/\s*[?.!]+$/, '')); if (c && !c.error) return { q: `convert ${normalize(q).replace(/^(?:convert|change|turn) /, '').replace(/\s*[?.!]+$/, '')}`, lang, unsure }; } // "5 km to miles"
+    return { q, lang, unsure };
+  }
+  if (/```|https?:\/\//.test(p)) return { q: '', lang, unsure };
+  return { q: mathInEnglish(text, lang), lang, unsure };
+}
+// Every math question in a message (it may hold more than one sentence), worked out. Each result says in `lang` which
+// language it was asked in, and in `unsure` which numbers could have been read another way.
+export function solveAll(text, { app = numberLang() } = {}) {
   const out = [];
-  for (const part of String(text || '').split(/(?<=[?!])\s+|\n+|(?<=[a-z\d)])\.\s+(?=[A-Z])|;\s+|\b(?:and also|also|and then|then)\b[,:]?\s+/i)) {
+  for (const part of String(text || '').split(/(?<=[?!])\s+|(?<=[？！。])\s*|\n+|(?<=[a-z\d)])\.\s+(?=[A-Z])|;\s+|\b(?:and also|also|and then|then)\b[,:]?\s+/i)) {
     if (out.length >= 4) break;
     const p = (part || '').trim();
-    if (mathIntent(p) !== 'math') continue;
-    const r = calculate(maskRanges(p));
-    if (r.ok) out.push({ question: p, ...r });
+    if (!p) continue;
+    const { q, lang, unsure } = inEnglish(p, app);
+    if (!q || mathIntent(q) !== 'math') continue;
+    const r = calculate(maskRanges(q));
+    if (r.ok && r.kind === 'arithmetic' && r.input.replace(/\s/g, '') === r.result.replace(/,/g, '')) continue; // a number on its own ("with 11% tax on top" → "11% = 11%") is no sum
+    if (r.ok) out.push({ question: p, lang, ...r, ...(unsure.length ? { unsure } : {}) });
   }
   return out;
+}
+// "Read as: 1.500 → 1.5" under an answer whose numbers could have meant something else ('' when none could). In English
+// for the app's dictionary; the numbers are written the reader's way, without thousands marks.
+export function readAsNote(solved, lang = numberLang()) {
+  const list = solved.flatMap((r) => r.unsure || []);
+  return list.length ? `Read as: ${list.map((u) => `${u.raw} → ${commaDecimal(lang) ? u.value.replace('.', ',') : u.value}`).join('; ')}` : '';
 }
 // ---- the calculator working in the background, for every AI (Big Brain, public/plugins/bigbrain.js)
 // The user asked (2026-11-27) that any AI use the calculator by itself, unseen, on a math question, so it answers
 // faster and right: the results go into the hidden note next to the message (no tool call, no thinking pass needed),
 // and the sums a reply writes are checked afterwards.
 const NUM = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`;
+const ANYNUM = String.raw`(?:\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)`; // in any language's style
 const OP = String.raw`(?:\*\*|[-+*/^×÷·⋅x]|\\times|\\cdot|\\div)`;
 const EXPR = String.raw`[(\s]*${NUM}(?:[\s)]*${OP}[\s(]*${NUM})+[)\s]*`;
+const ANYEXPR = EXPR.split(NUM).join(ANYNUM);
 const toCalc = (e) => e.replace(/\\times|\\cdot|[·⋅x×]/g, '*').replace(/\\div|÷/g, '/').replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/\s+/g, ' ').trim();
 const balanced = (e) => { let d = 0; for (const c of e) { d += c === '(' ? 1 : c === ')' ? -1 : 0; if (d < 0) return false; } return d === 0; };
 const unwrap = (e) => { let s = e.trim(); while (!balanced(s) && /^[(]/.test(s)) s = s.slice(1).trim(); while (!balanced(s) && /[)]$/.test(s)) s = s.slice(0, -1).trim(); return balanced(s) ? s : s.replace(/[()]/g, ''); };
 // Arithmetic written inside a sentence ("is 1425 x 5 more than 7000?", "15% of 240 and why?"), worked out.
 // A dash or slash with no spaces is a date, a range or a fraction of a name ("2026-11-27", "5-10 minutes", "11/27"),
 // so those count only with spaces around them; "1920x1080" is a screen size.
-export function findExpressions(text) {
-  const t = String(text || '');
-  if (!t.trim() || t.length > 2000 || /```/.test(t)) return [];
+export function findExpressions(text, { app = numberLang() } = {}) {
+  let t = String(text || '');
+  if (!/\d/.test(t) || t.length > 2000 || /```/.test(t)) return [];
+  const lang = mathLang(t, app);
+  const read = readNumbers(t, { lang, app });
+  if (lang !== 'en' || read.style.comma || read.style.mixed) t = percentOfInEnglish(read.text, lang);
   const out = []; const seen = new Set();
-  const add = (input, r) => { if (r.ok && !seen.has(r.input) && out.length < 6) { seen.add(r.input); out.push({ question: input, ...r }); } };
+  const add = (input, r) => { if (r.ok && !seen.has(r.input) && out.length < 6) { seen.add(r.input); out.push({ question: input, lang, ...r }); } };
   for (const m of t.matchAll(new RegExp(`(?<![\\w.,^/:-])${EXPR}(?![\\w.%^]|,\\d|\\.\\d)`, 'g'))) {
     const raw = unwrap(m[0]);
     const ops = raw.replace(/\d[\d,.]*/g, ' ').match(/\*\*|\\times|\\cdot|\\div|[-+*/^×÷·⋅x]/g) || [];
@@ -534,23 +568,43 @@ export function resultValue(result) {
 }
 // The sums a reply wrote out ("1425 × 5 = 7125", "$1425 \times 5 = 7125$"), checked: the ones that are wrong, with the
 // right result. Code is skipped (3 / 2 = 1 is right in some languages), and a rounded result is fine ("10 / 3 = 3.33").
-export function wrongArithmetic(reply) {
+// A reply can write its numbers in any language's way, so a sum is only wrong when it is wrong however it is read
+// ("2.500 + 500 = 3.000" is right in Indonesian).
+export function wrongArithmetic(reply, { app = numberLang() } = {}) {
   const t = String(reply || '').replace(/```[\s\S]*?(?:```|$)/g, ' ').replace(/`[^`\n]*`/g, ' ');
   const bad = [];
-  for (const m of t.matchAll(new RegExp(`(?<![\\w.,^_{}\\\\/:-])(${EXPR})=\\s*(-?${NUM})(?![\\w^/]|[.,]\\d|\\s*(?:${OP})\\s*\\d)`, 'g'))) {
-    const left = unwrap(m[1]);
-    if (/^\d{3,5}\s*x\s*\d{3,5}$/.test(left)) continue;
-    const ops = left.replace(/\d[\d,.]*/g, ' ').match(/\*\*|\\times|\\cdot|\\div|[-+*/^×÷·⋅x]/g) || [];
-    if (!ops.length || (ops.every((o) => o === '-' || o === '/') && !/\s[-/]\s/.test(left))) continue;
-    const r = calculate(toCalc(left));
-    const want = resultValue(r.ok ? r.result : '');
-    const said = Number(m[2].replace(/,/g, ''));
-    if (!Number.isFinite(want) || !Number.isFinite(said)) continue;
-    const places = (m[2].split('.')[1] || '').length;
-    const slack = (places ? 10 ** -places : Number.isInteger(want) ? 0 : 1) + Math.abs(want) * 1e-9; // rounded or cut off at the last digit shown
-    if (Math.abs(said - want) > slack && bad.length < 4) bad.push({ input: r.input, result: r.result, said: m[2] });
+  for (const m of t.matchAll(new RegExp(`(?<![\\w.,^_{}\\\\/:-])(${ANYEXPR})=\\s*(-?${ANYNUM})(?![\\w^/]|[.,]\\d|\\s*(?:${OP})\\s*\\d)`, 'g'))) {
+    const checked = ['en', 'id'].map((lang) => checkSum(readNumbers(m[1], { lang, app: lang }).text, m[2], lang));
+    if (!checked.some(Boolean) || checked.some((c) => c?.ok)) continue; // not a sum, or right when read one of the ways
+    const c = checked[commaDecimal(app) ? 1 : 0] || checked.find(Boolean);
+    if (bad.length < 4) bad.push({ input: writeNumbers(c.input, app), result: writeNumbers(c.result, app), said: m[2] });
   }
   return bad;
 }
+// One written sum, its numbers read one way: { ok, input, result }, or null when it is not a sum that can be checked.
+function checkSum(expr, answer, lang) {
+  const left = unwrap(expr);
+    if (/^\d{3,5}\s*x\s*\d{3,5}$/.test(left)) return null;
+    const ops = left.replace(/\d[\d,.]*/g, ' ').match(/\*\*|\\times|\\cdot|\\div|[-+*/^×÷·⋅x]/g) || [];
+    if (!ops.length || (ops.every((o) => o === '-' || o === '/') && !/\s[-/]\s/.test(left))) return null;
+    const r = calculate(toCalc(left));
+    const want = resultValue(r.ok ? r.result : '');
+    const plain = readNumbers(answer.replace(/^-/, ''), { lang, app: lang }).text; // "3,500" → 3500 in English, 3.500 in Indonesian
+    const said = (answer.startsWith('-') ? -1 : 1) * Number(plain);
+    if (!Number.isFinite(want) || !Number.isFinite(said)) return null;
+    const places = (plain.split('.')[1] || '').length;
+    const slack = (places ? 10 ** -places : Number.isInteger(want) ? 0 : 1) + Math.abs(want) * 1e-9; // rounded or cut off at the last digit shown
+    return { ok: Math.abs(said - want) <= slack, input: r.input, result: r.result };
+}
+// Is a number in the text this one, however it is written ("3.500", "3,500" and "3500" are all 3500)?
+export const saysNumber = (raw, want, near = 1e-9) => numberReadings(raw).some((v) => Math.abs(v - want) <= near);
 export const formatCalc = (r) => (r.ok ? `${r.input} = ${r.result}${r.steps?.length > 1 ? `\nHow it was worked out:\n${r.steps.map((s) => `- ${s}`).join('\n')}` : ''}` : `Could not calculate: ${r.error}`);
-export const CALC_TOOL_DESCRIPTION = 'Smart Calculator: exact math. Use it for ANY arithmetic, percentages, powers, roots, factorials, unit conversions, averages, primes or solving a linear / quadratic equation, instead of working numbers out in your head. Give ONE expression or short question in ENGLISH with digits (translate other languages first), e.g. "17 * 23", "15% of 240", "sqrt(2)^3", "2x + 3 = 11", "convert 5 miles to km", "percent change from 80 to 100".';
+// Several sums in one call: one per line (or with ";" between them), or a list.
+export function calculateEach(input) {
+  const list = (Array.isArray(input) ? input : String(input ?? '').split(/\n+|;\s*/)).map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, 12);
+  return (list.length ? list : ['']).map((q) => ({ question: q, ...calculate(q) }));
+}
+export const CALC_TOOL_DESCRIPTION = 'Smart Calculator: exact math. Use it for ANY arithmetic, percentages, powers, roots, factorials, unit conversions, averages, primes or solving a linear / quadratic equation, instead of working numbers out in your head or searching the web. Give an expression or short question in ENGLISH with digits (translate other languages first; a point for decimals, no thousands marks), several at once on separate lines, e.g. "17 * 23", "15% of 240", "sqrt(2)^3", "2x + 3 = 11", "convert 5 miles to km", "percent change from 80 to 100".';
+// The rule that goes with it: a sum is never a web search (asked for on 2026-12-16). The lean one is for local models.
+export const CALC_RULE = 'Numbers to work out (a total, tax, a discount, a tip, a percentage, a unit): use calculate, with several sums in one call, and never search the web for a sum. Search only for a number you are missing, like a price or today\'s exchange rate, then calculate with it.';
+export const CALC_RULE_LEAN = '- A sum you are not sure of (total, tax, discount, percent, units)? Call calculate, never web_search. Search only for a number you are missing, like a price.';

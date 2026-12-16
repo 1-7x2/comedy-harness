@@ -44,6 +44,7 @@ import { mcpAuthInfo, forgetFailure, mcpPrompts, mcpGetPrompt } from './lib/mcps
 import { createOAuth } from './lib/mcpoauth.js';
 import { configureMcp, mcpServers as listMcpServers, mcpTools, mcpConnect, mcpCall, mcpLookup, stopMcp, parseEnvText, parseHeaderText, needsPerson, slugOf, mcpNameFromUrl, mcpNameFromCommand, mcpRemoteFromCommand, probeMcpUrl, setSessionMcpServers } from './lib/mcpservers.js';
 import { mcpLinkNote } from './public/lookup.js';
+import { setNumberLang } from './public/numbers.js';
 import { obsidianTools, openNote, vaultInfo, knownVaults, obsidianInstalled, listNotes, findVaults, installObsidian, wingetPresent, OBSIDIAN_DOWNLOAD, useRea, reaVaultHunt, launchObsidian } from './lib/obsidian.js';
 import { projectNotesBrief, projectNotesLog } from './lib/projectnotes.js';
 import { writeShipFiles, shipState, detectApp } from './lib/ship.js';
@@ -78,7 +79,7 @@ import { repoMap, astGrep, astPatternToRegex } from './lib/repomap.js';
 import { createCodeRunner, listWorkflows } from './lib/coderun.js';
 import { BUILTIN_CODE_TOOLS, buildCatalog, resolveServerTool, searchCatalog, serverSummary, describeTool as describeCodeTool, calledTools, createPrivacy, codeHome, codeFs, storeGet, storeSet, listCodeSkills, saveCodeSkill, readCodeSkill, clipMiddle } from './lib/codemode.js';
 import { createTerms, stopPtyHost } from './lib/terms.js';
-import { chartPage, tablePage, slidesPage, documentPage, withRuntime, inlineWidget } from './lib/artifactkit.js';
+import { chartPage, tablePage, slidesPage, documentPage, withRuntime, inlineWidget, artifactSlug, isArtifactSlug } from './lib/artifactkit.js';
 import * as gitx from './lib/git.js';
 import { hostLabel, projectRoot, projectKey, normalizeScripts, fileScripts, branchChanges, branchFileDiff, aheadOf, filesDiff } from './lib/projectpanel.js';
 import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
@@ -474,6 +475,7 @@ function loadSettings() {
   return s;
 }
 let settings = loadSettings();
+setNumberLang(settings.language); // (the terminal too: it runs on this module)
 hardenProcess({ dataDir: DATA });
 // Full core-dump protection (lib/nodump.js): compile a tiny C addon with the system compiler and load it. Async and
 // not awaited: the server starts regardless, and a missing compiler only leaves the best-effort hardening above.
@@ -529,7 +531,10 @@ async function unsealSettings() {
     warnIfPlaintext();
   }
 }
+let savedLang = settings.language;
 async function saveSettings() {
+  setNumberLang(settings.language);
+  if (settings.language !== savedLang) { savedLang = settings.language; setTimeout(() => { try { global.electronLanguageChanged?.(); } catch { /* the tray is gone */ } }, 0); }
   let out = settings;
   if (sealingAvailable()) {
     const copy = JSON.parse(JSON.stringify(settings));
@@ -4159,7 +4164,7 @@ const tools = {
     // A Chart.js config sent without type: "chart" (small models leave the type out) is still a chart.
     if (kind === 'markdown' && /^\s*\{/.test(body)) { try { const c = JSON.parse(body); if (typeof c?.type === 'string' && Array.isArray(c?.data?.datasets)) kind = 'chart'; } catch { /* Markdown that starts with { */ } }
     if (kind === 'chart') { try { const c = JSON.parse(body); if (!c?.type || !c?.data) throw new Error('it needs "type" and "data"'); } catch (e) { throw new Error(`A chart's content is a Chart.js config in JSON ({ "type": "bar", "data": { "labels": [...], "datasets": [{ "label": "...", "data": [...] }] } }): ${e.message}`); } }
-    const slug = String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'artifact';
+    const slug = artifactSlug(title);
     const ext = { html: 'html', mermaid: 'mmd', chart: 'chart.json', table: /^\s*[[{]/.test(body) ? 'table.json' : 'csv', slides: 'slides.md' }[kind] || 'md';
     const artDir = path.join(resolveIn(ws, '.'), '.comedy', 'artifacts');
     await fsp.mkdir(artDir, { recursive: true });
@@ -4168,7 +4173,7 @@ const tools = {
     if (fs.existsSync(file)) {
       const vdir = path.join(artDir, '.versions', slug);
       await fsp.mkdir(vdir, { recursive: true });
-      version = (await fsp.readdir(vdir).catch(() => [])).length + 2;
+      version = (await fsp.readdir(vdir).catch(() => [])).filter((f) => f.endsWith(`.${ext}`)).length + 2; // (a page and a report of the same title each count their own)
       await fsp.copyFile(file, path.join(vdir, `${String(version - 1).padStart(3, '0')}.${ext}`));
     }
     await fsp.writeFile(file, body, 'utf8');
@@ -7167,7 +7172,7 @@ async function handleApi(req, res, url) {
   // An HTML artifact's own data (window.comedy.store), kept next to it: .comedy/artifacts/<slug>.data.json.
   if (p === '/api/artifacts/data' && (m === 'GET' || m === 'POST')) {
     const b = m === 'GET' ? Object.fromEntries(url.searchParams) : await readBody(req);
-    if (!b.workspace || !/^[a-z0-9-]{1,60}$/.test(String(b.slug || ''))) return send(res, 400, { error: 'workspace and slug are required' });
+    if (!b.workspace || !isArtifactSlug(b.slug)) return send(res, 400, { error: 'workspace and slug are required' });
     const f = path.join(resolveIn(b.workspace, '.'), '.comedy', 'artifacts', `${b.slug}.data.json`);
     let data = {}; try { data = JSON.parse(await fsp.readFile(f, 'utf8')); } catch { /* none yet */ }
     if (m === 'POST') {
@@ -7186,9 +7191,10 @@ async function handleApi(req, res, url) {
   // Earlier versions of an artifact: [{ version, content }].
   if (p === '/api/artifacts/versions' && m === 'GET') {
     const ws = url.searchParams.get('workspace') || ''; const slug = url.searchParams.get('slug') || '';
-    if (!ws || !/^[a-z0-9-]{1,60}$/.test(slug)) return send(res, 400, { error: 'workspace and slug are required' });
+    if (!ws || !isArtifactSlug(slug)) return send(res, 400, { error: 'workspace and slug are required' });
+    const ext = /^[a-z.]{1,12}$/.test(url.searchParams.get('ext') || '') ? url.searchParams.get('ext') : '';
     const vdir = path.join(resolveIn(ws, '.'), '.comedy', 'artifacts', '.versions', slug);
-    const files = (await fsp.readdir(vdir).catch(() => [])).sort();
+    const files = (await fsp.readdir(vdir).catch(() => [])).filter((f) => !ext || f.endsWith(`.${ext}`)).sort();
     return send(res, 200, { versions: await Promise.all(files.map(async (f) => ({ version: Number(f.split('.')[0]), content: await fsp.readFile(path.join(vdir, f), 'utf8') }))) });
   }
   // DocumentFunnel: Markdown as a Word file (lib/office/docx.js), for "Save as Word".
@@ -8272,10 +8278,24 @@ function automationArgs(a, ws) {
   const where = a.resumeChat ? ['--resume', a.resumeChat] : ['--title', `Automation: ${a.name}`, '--automation', a.id];
   return [path.join(ROOT, 'cli.js'), 'run', String(a.prompt || ''), '--output-format', 'json', '--perm', perm === 'all' ? 'turbo' : perm, ...where, '--max-turns', '30', '-C', ws, ...(model ? ['--model', model] : [])];
 }
+const automationFolderGone = (a) => !!String(a?.workspace || '').trim() && !fs.existsSync(a.workspace);
 async function runAutomationNow(id) {
   const a = (settings.automations || []).find((x) => x.id === id);
   if (!a) return { ok: false, error: 'There is no such automation.' };
   if (autoRuns.has(id)) return { ok: false, error: 'It is running already.' };
+  // Its own folder or none: a run whose folder was moved or deleted used to go on in the default or the home folder,
+  // where its prompt ("clean up the old builds") means something else.
+  const gone = automationFolderGone(a);
+  if (gone) {
+    a.lastRun = Date.now();
+    a.lastResult = { at: a.lastRun, status: 'failed', code: 'folder-gone', error: `The folder is gone: ${a.workspace}` };
+    a.history = [a.lastResult, ...(a.history || [])].slice(0, 20);
+    if (a.every === 'once') a.enabled = false;
+    await saveSettings().catch(() => {});
+    publishEvent('automation.finished', { id, code: 1 });
+    syncWakeTask().catch(() => {});
+    return { ok: false, code: 'folder-gone', error: a.lastResult.error };
+  }
   const ws = [a.workspace, settings.defaultWorkspace, os.homedir()].find((d) => d && fs.existsSync(d));
   a.lastRun = Date.now();
   a.lastResult = { at: a.lastRun, status: 'running' };
@@ -8325,6 +8345,7 @@ async function keepAwake() {
 const WAKE_TASK = 'Comedy Harness Automations';
 async function syncWakeTask() {
   if (process.platform !== 'win32') return { ok: false, error: 'Waking the PC is only set up on Windows.' };
+  if (process.env.COMEDY_WAKE_TASK === '0') return { ok: true, state: 'off', at: null }; // a test server: the task is one for the whole PC, so a throwaway copy must not touch it
   const due = (settings.automations || []).filter((a) => a.enabled).map((a) => nextAutomationRun(a)).filter((t) => t && t > Date.now()).sort((a, b) => a - b)[0];
   const want = !!settings.automationWake && !!due;
   const launcher = process.versions.electron ? { exe: process.execPath, args: '--hidden-start' } : { exe: process.execPath, args: `"${path.join(ROOT, 'server.js')}"` };
@@ -8343,7 +8364,7 @@ function checkAutomationsNow() {
   }
 }
 function automationsView() {
-  return (settings.automations || []).map((a) => ({ ...a, nextRun: a.enabled ? nextAutomationRun(a) : null, running: autoRuns.has(a.id), cronError: a.every === 'cron' ? cronProblem(a.cron) : '' }));
+  return (settings.automations || []).map((a) => ({ ...a, nextRun: a.enabled ? nextAutomationRun(a) : null, running: autoRuns.has(a.id), folderGone: automationFolderGone(a), cronError: a.every === 'cron' ? cronProblem(a.cron) : '' }));
 }
 process.on('exit', () => { try { engineKeeper.leave(); } catch (e) { console.error(`[engines] not stopped: ${e.message}`); } runtimeStreams.stopAll(); runtimeTools.stopAll(); phoneBridge.stop().catch(() => {}); stopRea(); stopMcp(); stopBackgroundTasks(); stopLsp(); codeRunner.stopAll(); terminals.stopAll(); cdpBrowser?.destroy(); prWatcher.stopAll(); previewMgr.stopAll(); sandboxNetProxies.stopAllSync(); if (process.platform === 'win32') { try { cleanupSandboxGrants(DATA, { currentPid: process.pid }); } catch { /* ignore */ } } });
 // The browser version (node server.js): Ctrl+C or closing its window ends the process without the 'exit' handlers

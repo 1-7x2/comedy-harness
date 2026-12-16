@@ -14,6 +14,28 @@ const color256 = (n) => {
   const i = n - 16; const lv = [0, 95, 135, 175, 215, 255];
   return `rgb(${lv[Math.floor(i / 36)]},${lv[Math.floor(i / 6) % 6]},${lv[i % 6]})`;
 };
+// How many columns a character takes: 2 for Chinese, Japanese, Korean and emoji, 0 for what joins the letter before it
+// (accents, joiners), 1 for the rest. Programs count this way, so the terminal has to as well, or lines and the cursor
+// end up in the wrong place.
+export function charWidth(c) {
+  const cp = c.codePointAt(0);
+  if (cp < 0x300) return 1;
+  if (/^[\p{Mn}\p{Me}\p{Cf}]/u.test(c) || (cp >= 0x1160 && cp <= 0x11ff)) return 0;
+  if (cp < 0x1100) return 1;
+  if (cp <= 0x115f || (cp >= 0x2e80 && cp <= 0x303e) || (cp >= 0x3041 && cp <= 0x4dbf) || (cp >= 0x4e00 && cp <= 0xa4cf) || (cp >= 0xa960 && cp <= 0xa97f) || (cp >= 0xac00 && cp <= 0xd7a3)
+    || (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0xfe10 && cp <= 0xfe19) || (cp >= 0xfe30 && cp <= 0xfe6f) || (cp >= 0xff00 && cp <= 0xff60) || (cp >= 0xffe0 && cp <= 0xffe6)
+    || (cp >= 0x17000 && cp <= 0x18aff) || (cp >= 0x1b000 && cp <= 0x1b2ff) || (cp >= 0x1f200 && cp <= 0x1f265) || (cp >= 0x20000 && cp <= 0x3fffd)) return 2;
+  return /^\p{Emoji_Presentation}/u.test(c) ? 2 : 1;
+}
+// A wide character fills two cells: itself (w: 2) and an empty one. Half of one left behind (something was written or
+// erased over the other half) becomes a space.
+function mendRow(row) {
+  for (let i = 0; i < row.length; i++) {
+    if (row[i].w === 2 && row[i + 1]?.ch !== '') row[i] = { ch: ' ', s: row[i].s };
+    else if (row[i].ch === '' && row[i - 1]?.w !== 2) row[i] = { ch: ' ', s: row[i].s };
+  }
+  return row;
+}
 const escHtml = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const BLANK = { fg: null, bg: null, b: false, d: false, i: false, u: false, inv: false };
 const styleKey = (s) => `${s.fg}|${s.bg}|${+s.b}${+s.d}${+s.i}${+s.u}${+s.inv}`;
@@ -94,7 +116,7 @@ export class Term {
     const cw = span.getBoundingClientRect().width / 10 || 7.5; const ch = probe.getBoundingClientRect().height || 16; probe.remove();
     const cols = Math.max(20, Math.floor((this.el.clientWidth - 12) / cw)); const rows = Math.max(5, Math.floor((this.el.clientHeight - 8) / ch));
     if (cols === this.cols && rows === this.rows) return;
-    const fixRow = (r) => { while (r.length < cols) r.push({ ch: ' ', s: BLANK }); r.length = cols; return r; };
+    const fixRow = (r) => { while (r.length < cols) r.push({ ch: ' ', s: BLANK }); r.length = cols; return mendRow(r); };
     this.lines = this.lines.map(fixRow);
     while (this.lines.length < rows) this.lines.push(Array.from({ length: cols }, () => ({ ch: ' ', s: BLANK })));
     while (this.lines.length > rows) { const l = this.lines.shift(); if (!this.alt) this.pushBack(l); this.y = Math.max(0, this.y - 1); }
@@ -106,11 +128,23 @@ export class Term {
   scrollDown(n = 1) { for (let k = 0; k < n; k++) { this.lines.splice(this.bottom, 1); this.lines.splice(this.top, 0, this.blankLine()); } }
   lineFeed() { if (this.y === this.bottom) this.scrollUp(); else if (this.y < this.rows - 1) this.y++; }
   put(ch) {
+    const w = charWidth(ch);
+    if (w === 0) { // an accent: part of the character before it
+      const line = this.lines[this.y]; let at = this.wrapNext ? this.x : this.x - 1;
+      if (at > 0 && line[at]?.ch === '') at--;
+      if (at >= 0 && line[at] && line[at].ch.length < 16) line[at] = { ...line[at], ch: line[at].ch + ch };
+      return;
+    }
     if (this.wrapNext) { this.x = 0; this.lineFeed(); this.wrapNext = false; }
-    this.lines[this.y][this.x] = { ch, s: { ...this.st } };
-    if (this.x === this.cols - 1) this.wrapNext = true; else this.x++;
+    if (w === 2 && this.x === this.cols - 1) { this.lines[this.y][this.x] = { ch: ' ', s: { ...this.st } }; this.x = 0; this.lineFeed(); } // no room for both halves: the next line
+    const line = this.lines[this.y];
+    const torn = line[this.x].ch === '' || line[this.x].w === 2 || line[this.x + w - 1]?.w === 2;
+    line[this.x] = w === 2 ? { ch, s: { ...this.st }, w } : { ch, s: { ...this.st } };
+    if (w === 2) line[this.x + 1] = { ch: '', s: { ...this.st } };
+    if (torn) mendRow(line);
+    if (this.x + w >= this.cols) { this.x = this.cols - 1; this.wrapNext = true; } else this.x += w;
   }
-  erase(line, from, to) { for (let i = Math.max(0, from); i < Math.min(this.cols, to); i++) line[i] = { ch: ' ', s: { ...BLANK, bg: this.st.bg } }; }
+  erase(line, from, to) { for (let i = Math.max(0, from); i < Math.min(this.cols, to); i++) line[i] = { ch: ' ', s: { ...BLANK, bg: this.st.bg } }; mendRow(line); }
   write(data) {
     for (const c of String(data)) {
       const code = c.codePointAt(0);
@@ -156,8 +190,8 @@ export class Term {
       case 'K': { const m = Number.isFinite(params[0]) ? params[0] : 0; if (m === 0) this.erase(this.lines[this.y], this.x, this.cols); else if (m === 1) this.erase(this.lines[this.y], 0, this.x + 1); else this.erase(this.lines[this.y], 0, this.cols); break; }
       case 'L': if (this.y >= this.top && this.y <= this.bottom) for (let k = 0; k < n(0); k++) { this.lines.splice(this.bottom, 1); this.lines.splice(this.y, 0, this.blankLine()); } break;
       case 'M': if (this.y >= this.top && this.y <= this.bottom) for (let k = 0; k < n(0); k++) { this.lines.splice(this.y, 1); this.lines.splice(this.bottom, 0, this.blankLine()); } break;
-      case 'P': { const l = this.lines[this.y]; l.splice(this.x, n(0)); while (l.length < this.cols) l.push({ ch: ' ', s: BLANK }); break; }
-      case '@': { const l = this.lines[this.y]; for (let k = 0; k < n(0); k++) l.splice(this.x, 0, { ch: ' ', s: BLANK }); l.length = this.cols; break; }
+      case 'P': { const l = this.lines[this.y]; l.splice(this.x, n(0)); while (l.length < this.cols) l.push({ ch: ' ', s: BLANK }); mendRow(l); break; }
+      case '@': { const l = this.lines[this.y]; for (let k = 0; k < n(0); k++) l.splice(this.x, 0, { ch: ' ', s: BLANK }); l.length = this.cols; mendRow(l); break; }
       case 'X': this.erase(this.lines[this.y], this.x, this.x + n(0)); break;
       case 'S': this.scrollUp(n(0)); break;
       case 'T': this.scrollDown(n(0)); break;
@@ -183,14 +217,15 @@ export class Term {
     const stick = this.el.scrollTop + this.el.clientHeight >= this.el.scrollHeight - 4;
     const row = (cells, y) => {
       let html = ''; let key = null; let text = '';
-      const end = () => { if (text) html += key === styleKey(BLANK) ? escHtml(text) : `<span style="${css(cells.find(() => true) && runStyle)}">${escHtml(text)}</span>`; text = ''; };
+      const end = () => { if (text) html += key === styleKey(BLANK) ? text : `<span style="${css(cells.find(() => true) && runStyle)}">${text}</span>`; text = ''; };
+      const at = cells[this.x]?.ch === '' ? this.x - 1 : this.x; // (on the second half of a wide character: the whole of it is lit)
       let runStyle = BLANK;
       for (let x = 0; x < cells.length; x++) {
         const c = cells[x]; let s = c.s;
-        if (y === this.y && x === this.x && this.cursorOn && this.el.classList.contains('focused')) s = { ...s, inv: !s.inv };
+        if (y === this.y && x === at && this.cursorOn && this.el.classList.contains('focused')) s = { ...s, inv: !s.inv };
         const k = styleKey(s);
         if (k !== key) { end(); key = k; runStyle = s; }
-        text += c.ch;
+        text += c.w === 2 ? `<span class="tw">${escHtml(c.ch)}</span>` : escHtml(c.ch); // (two columns wide, whatever font draws it)
       }
       end();
       return html.replace(/\s+$/, '') || ' ';

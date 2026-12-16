@@ -116,7 +116,8 @@ const { cleanLeaks } = await import('./public/leaks.js');
 const { searchRule } = await import('./public/searchengines.js');
 const { fixNames, needsFacts } = await import('./public/textrules.js');
 const { coinIntent, diceIntent, studioReply } = await import('./public/studio.js');
-const { solveAll } = await import('./public/calc.js');
+const { solveAll, readAsNote, CALC_RULE, CALC_RULE_LEAN } = await import('./public/calc.js');
+const { showCalc } = await import('./public/calclang.js');
 const { craftGuidesFor } = await import('./public/toolrepair.js');
 const { reactTools, REACT_MORE, REACT_REPAIR_NOTE, reactSystem, reactMessages, parseReact, reactStreamView, traceOf, traceSummary, renderTrace, traceJsonl, wireToApp } = await import('./public/react.js'); // ReAct + reasoning traces
 // What /api/fs/ship tells the app, for the ship checks (public/turnloop.js shipGap).
@@ -476,7 +477,7 @@ const CLI_HARNESS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_o
 const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'find_guide']); // may start together (they only read)
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
-const CLI_CORE = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'run_e2e', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'todo_write', 'ask_user', 'delegate_task']);
+const CLI_CORE = new Set(['list_dir', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'run_e2e', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'calculate', 'todo_write', 'ask_user', 'delegate_task']);
 const CLI_HINTS = { wrap_up: 'the next-step box: a recap, and a question with one or two answers', mark_chapter: 'a divider when the work moves to a new phase', computer: "use the user's computer (Windows, macOS, Linux): screenshot, click, type, keys, windows, zoom, measure", screen_capture: 'see the screen: one screenshot (asks every time)', create_image: 'picture, logo, .svg file or .ico app icon from SVG or HTML, or change a part of one', create_sound: 'sound effect, alarm, music or a spoken line (.wav), or a sound module for an app', create_video: 'animation or video (mp4, webm, gif) with a soundtrack', create_3d: '3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
   look_at_image: 'see or measure an image file: built-in vision, zoom, points, diff', pick_color: 'exact colors in an image file (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared', view_chat_image: 'a picture from earlier in this chat again (Image 3, Shot 2)', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
   manage_task: 'background processes', notebook_edit: 'Jupyter notebook cells', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide', remember: 'save a memory', search_chats: 'earlier chats',
@@ -1881,7 +1882,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     const solved = pictures ? [] : solveAll(text);
     if (!solved.length) return false;
     const rest = solved.reduce((x, r) => x.replace(r.question, ' '), text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-    if (rest.length <= 12) { harnessSay(solved.map((r) => studioReply({ kind: 'calc', input: r.input, result: r.result })).join('\n\n')); t.final = true; return true; }
+    if (rest.length <= 12) { harnessSay([...solved.map((r) => studioReply({ kind: 'calc', ...showCalc(r, r.lang) })), readAsNote(solved, solved[0].lang)].filter(Boolean).join('\n\n')); t.final = true; return true; }
     return !(needsFacts(rest) || needsWeb(rest)); // (Big Brain's note gives the model the sums)
   };
   // A factual question about a named thing, or one about the news, is searched first.
@@ -3204,7 +3205,7 @@ async function main() {
 ${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${WRAP_RULE}\n${DATA_RULE}`}${previewBase ? `\n${previewRule(previewBase, local)}` : ''}\n${local ? EDIT_RULE_LEAN : EDIT_RULE}\n${UNDO_RULE}\n${local ? TEST_RULE_LEAN : TEST_RULE}\n${local ? GIT_RULE_LEAN : GIT_RULE}\n${local ? OPTIMIZE_RULE_LEAN : OPTIMIZE_RULE}\n${local ? BUGFIX_RULE_LEAN : BUGFIX_RULE}\n${local ? REPORT_RULE_LEAN : REPORT_RULE}\n`
       : mode === 'plan' ? `\n${BUGFIX_RULE_PLAN}\n` : `\n${BUGFIX_RULE_CHAT}\n`;
     // Look things up instead of giving up (public/lookup.js), and Big Brain's thinking aid for shallow thinkers.
-    const lookup = cliWebOn() ? `${local ? LOOKUP_RULE_LEAN : LOOKUP_RULE}\n` : '';
+    const lookup = `${cliWebOn() ? `${local ? LOOKUP_RULE_LEAN : LOOKUP_RULE}\n` : ''}${cliModeTools(mode, workspace).some((t) => t.name === 'calculate') ? `${local ? CALC_RULE_LEAN : CALC_RULE}\n` : ''}`;
     const brain = cliWeak(model) ? `${brainRule({ lean: local && agent })}\n` : '';
     const ui = !!text && text.length < 4000 && (UI_REQUEST_RE.test(text) || BUILD_APP_RE.test(text));
     const names = CLI_PROFILE === 'safe' ? [] : cust.skills.filter((s) => s.enabled && s.autoinvoke !== false).map((s) => s.name);

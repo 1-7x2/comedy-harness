@@ -159,6 +159,7 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
     }
     el.querySelectorAll('[data-le-remove]').forEach((b) => b.onclick = async () => {
       const i = Number(b.dataset.leRemove);
+      if (!(await ctx.confirmDialog(T('Remove {0}?', custom[i]?.name || custom[i]?.url || ''), T('Comedy Harness no longer looks for this server. The program and its models stay on this PC.'), T('Remove')))) { openLocalEnginesModal(ctx); return; }
       await ctx.putSettings({ localEngines: custom.filter((_, k) => k !== i) });
       await done(); openLocalEnginesModal(ctx);
     });

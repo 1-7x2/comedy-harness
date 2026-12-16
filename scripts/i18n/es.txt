@@ -3872,3 +3872,27 @@
 3947	Motor de búsqueda…
 3948	Sin respuestas de IA encima de los resultados
 3949	La pestaña Navegador ahora busca con {0}
+3950	total
+3951	Leído como: {0}
+3952	{0} no usa archivos adjuntos, así que siguen en el cuadro de mensaje.
+3953	Lo que escribiste aún no está guardado.
+3954	Cerrar sin guardar
+3955	Seguir escribiendo
+3956	Se eliminó “{0}”
+3957	Ya no se ejecutará. Los chats de sus ejecuciones anteriores se conservan.
+3958	Sus complementos dejan de mostrarse. Los que instalaste desde ahí se conservan.
+3959	Se eliminan su configuración y las claves guardadas para él. Puedes volver a añadirlo después.
+3960	Comedy Harness deja de buscar este servidor. El programa y sus modelos se quedan en este PC.
+3961	La carpeta ya no existe, así que no se ejecuta:
+3962	Elegir una carpeta…
+3963	Teléfono Android
+3964	Tableta Android
+3965	Teléfono Samsung
+3966	La carpeta ya no existe: {0}
+3967	aritmética
+3968	porcentaje
+3969	conversión
+3970	teoría de números
+3971	ecuación
+3972	comparación
+3973	matemáticas

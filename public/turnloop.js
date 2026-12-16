@@ -19,7 +19,7 @@ import { buildRequest as asksToBuild } from './projects.js';
 import { intentText } from './plugins/intents.js';
 import { cleanEcho, ECHO_RE } from './steer.js';
 import { cleanLeaks, splitThink } from './leaks.js';
-import { needsFacts, unsupportedNames } from './textrules.js';
+import { needsFacts, sumOnly, unsupportedNames } from './textrules.js';
 import { checkReply, fixReply, tidyReply, bugSweepNote } from './plugins/index.js';
 import { knowledgeGap, lookupEmpty } from './lookup.js';
 import { createNetRetry, resumeMessages, joinResumed } from './netretry.js';
@@ -457,7 +457,7 @@ export const needsWeb = (text) => !!text && text.length < 2000 && !/```/.test(te
 export function searchFirstQuery({ typed, raw = typed, hasSearchTool = false }) {
   if (exactFacts(typed).length) return ''; // letters in a word, 9.9 vs 9.11, a weekday: worked out in code (Big Brain)
   const facts = needsFacts(typed);
-  if (!facts && (hasSearchTool || !needsWeb(raw))) return '';
+  if (!facts && (hasSearchTool || !needsWeb(raw) || sumOnly(typed))) return ''; // (a question that is only a sum: never the web)
   return (facts ? factQuery(typed) : String(raw || '').replace(/\s+/g, ' ').trim()).slice(0, 200);
 }
 export const resultsText = (results) => results.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n');

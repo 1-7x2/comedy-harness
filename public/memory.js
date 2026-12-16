@@ -24,13 +24,20 @@ const stem = (w) => {
   if (w.length > 3 && /s$/.test(w) && !/ss$/.test(w)) return w.slice(0, -1);
   return w;
 };
-const words = (t) => String(t).toLowerCase().replace(/[’']/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+// Chinese and Japanese write without spaces and Korean glues its particles on ("이름은", "이름이"), so a whole sentence
+// was one word and nothing ever matched it. Such a run is read as pairs of letters instead, the usual way to search
+// those languages: "東京に住んでいます" → 東京, 京に, に住… and a question with 東京 finds it. Thai and Lao too.
+const NO_SPACES = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}ー々]+/gu;
+const isPairs = (w) => /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}ー々]+$/u.test(w);
+const pairs = (run) => { const c = [...run]; return c.length < 3 ? [run] : c.slice(1).map((x, i) => c[i] + x); };
+const splitScripts = (t) => String(t).replace(NO_SPACES, (run) => ` ${pairs(run).join(' ')} `);
+const words = (t) => splitScripts(String(t).toLowerCase().replace(/[’']/g, '').replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')).split(/\s+/).filter(Boolean);
 // Content words, lightly stemmed: "Prefers short replies" -> prefer, short, reply.
 export const memTokens = (t) => new Set(words(t).filter((w) => !STOP.has(w)).map(stem));
 const coverage = (A, B) => { if (!A.size) return 0; let n = 0; for (const w of A) if (B.has(w)) n++; return n / A.size; };
 
 // Duplicate check for saving (kept as before: long words, no stemming).
-const dupeTokens = (t) => new Set(String(t).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter((w) => w.length > 2));
+const dupeTokens = (t) => new Set(splitScripts(String(t).toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')).split(/\s+/).filter((w) => w.length > 2 || isPairs(w)));
 export function memSimilar(a, b) {
   const A = dupeTokens(a); const B = dupeTokens(b);
   if (!A.size || !B.size) return 0;
@@ -229,9 +236,9 @@ export const REMEMBER_TOOL_DESCRIPTION = 'Save one lasting fact about the user t
 
 // ------------------------------------------------------------------ structured topics & BM25 retrieval (Step 24)
 export const MEM_TOPICS = ['user', 'preferences', 'debugging-lessons'];
-const VALID_TOPIC_RE = /^(?:user|preferences|debugging-lessons|project\/[a-z0-9][a-z0-9_-]{0,47})$/;
+export const VALID_TOPIC_RE = /^(?:user|preferences|debugging-lessons|project\/[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}_-]{0,47})$/u;
 const LESSON_RE = /\b(?:bug|bugs|fix|fixed|error|errors|crash|crashes|lesson|lessons|gotcha|gotchas|workaround|regression|pitfall|flaky|timeout|debug|debugging|race condition|edge case|root cause|failed because|broke when|watch out)\b/i;
-const CORE_IDENTITY_RE = /\b(?:name is|called|call me|pronouns|native language|speaks?|time ?zone|uses (?:windows|macos|mac|linux|ubuntu)|os is)\b/i;
+const CORE_IDENTITY_RE = /\b(?:name is|called|call me|pronouns|native language|speaks?|time ?zone|uses (?:windows|macos|mac|linux|ubuntu)|os is)\b|(?<!\p{L})(?:nama(?:nya| saya| aku)?|dipanggil|me llamo|se llama|su nombre|meu nome|o nome|chama-se|s'appelle|je m'appelle|(?:mein|sein|ihr) name|heißt|меня зовут|зовут|имя)(?!\p{L})|名前は|名前が|我叫|名字(?:是|叫)|이름은|이름이/iu;
 const CORE_RULE_RE = /\b(?:always|never|concise|short answers?|brief|respond in|reply in|speak in|from now on|by default)\b/i;
 
 export function sameProjectScope(a, b) {
@@ -243,7 +250,8 @@ export function projectSlug(projectPath) {
   const raw = String(projectPath || '').trim().replace(/^project\//i, '').replace(/[\\/]+$/, '');
   if (!raw) return 'general';
   const base = raw.split(/[\\/]/).filter(Boolean).pop() || raw;
-  const slug = base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+  // (in any alphabet: folders named in Japanese or Russian all shared the one group "general")
+  const slug = [...base.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '')].slice(0, 48).join('').replace(/-+$/, '');
   return slug || 'general';
 }
 
@@ -251,7 +259,7 @@ export function topicForMemory(m) {
   if (!m || typeof m !== 'object') return 'user';
   const explicit = String(m.topic || '').trim().toLowerCase();
   if (m.project) {
-    if (explicit.startsWith('project/') && VALID_TOPIC_RE.test(explicit)) return explicit;
+    if (explicit.startsWith('project/') && explicit !== 'project/general' && VALID_TOPIC_RE.test(explicit)) return explicit; // ("general" with a folder: from before its name counted in every alphabet)
     return `project/${projectSlug(m.project)}`;
   }
   if (VALID_TOPIC_RE.test(explicit)) return explicit;
@@ -275,7 +283,7 @@ export function normalizeMemoryEntry(m) {
 // Tokenizes text for BM25 (preserves term frequency and splits code identifiers).
 export function bm25Terms(text) {
   const clean = String(text || '').toLowerCase().replace(/[’']/g, '');
-  const parts = clean.replace(/[^\p{L}\p{N}_-]+/gu, ' ').split(/\s+/).filter(Boolean);
+  const parts = splitScripts(clean.replace(/[^\p{L}\p{M}\p{N}_-]+/gu, ' ')).split(/\s+/).filter(Boolean);
   const out = [];
   for (const p of parts) {
     const subs = p.split(/[_-]+/).filter(Boolean);
@@ -283,7 +291,7 @@ export function bm25Terms(text) {
       for (const sub of subs) if (!STOP.has(sub) && sub.length > 1) out.push(stem(sub));
     }
     const whole = p.replace(/[_-]+/g, '');
-    if (whole && !STOP.has(whole) && (whole.length > 1 || /\d/.test(whole))) out.push(stem(whole));
+    if (whole && !STOP.has(whole) && (whole.length > 1 || /\d/.test(whole) || isPairs(whole))) out.push(stem(whole));
   }
   return out;
 }

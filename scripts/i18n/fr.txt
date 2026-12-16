@@ -3873,3 +3873,27 @@
 3947	Moteur de recherche…
 3948	Sans réponses d’IA au-dessus des résultats
 3949	L’onglet Navigateur cherche maintenant avec {0}
+3950	total
+3951	Lu comme : {0}
+3952	{0} n’utilise pas les fichiers joints : ils sont toujours dans la zone de message.
+3953	Ce que vous avez écrit n’est pas encore enregistré.
+3954	Fermer sans enregistrer
+3955	Continuer à écrire
+3956	« {0} » supprimé
+3957	Elle ne s’exécutera plus. Les discussions de ses exécutions précédentes restent.
+3958	Ses plugins ne sont plus listés. Ceux que vous en avez installés restent.
+3959	Ses réglages et les clés enregistrées pour lui sont supprimés. Vous pourrez l’ajouter à nouveau plus tard.
+3960	Comedy Harness ne cherche plus ce serveur. Le programme et ses modèles restent sur ce PC.
+3961	Le dossier n’existe plus, donc elle ne s’exécute pas :
+3962	Choisir un dossier…
+3963	Téléphone Android
+3964	Tablette Android
+3965	Téléphone Samsung
+3966	Le dossier n’existe plus : {0}
+3967	arithmétique
+3968	pourcentage
+3969	conversion
+3970	théorie des nombres
+3971	équation
+3972	comparaison
+3973	maths
