@@ -96,7 +96,7 @@ Dengan vault terhubung, setiap AI yang mengerjakan sebuah proyek mengenalnya, mi
 
 ## Pintasan
 
-Ctrl+N obrolan baru · Ctrl+K cari · Enter kirim · Shift+Enter baris baru · Esc hentikan / batal · Enter saat AI sedang menjawab memasukkan pesan ke antrean (beberapa pesan diantrekan berurutan) · ↑ di kotak kosong mengambil kembali pesan terakhir di antrean · Alt+Shift+F mode fokus · Alt+Shift+Z putar mundur · klik kanan judul obrolan atau chip folder: buka di VS Code / Antigravity / Explorer, salin path
+Ctrl+N obrolan baru · Ctrl+K cari · Enter kirim · Shift+Enter baris baru · Esc hentikan / batal · Enter saat AI sedang menjawab memasukkan pesan ke antrean (beberapa pesan diantrekan berurutan) · ↑ di kotak kosong mengambil kembali pesan terakhir di antrean · Alt+Shift+F mode fokus · Alt+Shift+Z putar mundur · klik kanan judul obrolan atau chip folder: buka di VS Code / Antigravity / Explorer, salin path · Di Mac: ⌘ sebagai ganti Ctrl, serta ⌘[ dan ⌘] untuk mundur dan maju
 
 ---
 

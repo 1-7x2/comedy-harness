@@ -5,6 +5,7 @@
 import { CALC_TOOL_DESCRIPTION } from './calc.js'; // (relative: the CLI imports this file too)
 import { writeNumbers } from './numbers.js';
 import { t as T } from './i18n.js';
+import { osWords, systemOf } from './os.js';
 import { noteCard } from './notes.js';
 import { detectLang, isStopword, LANG_NAMES } from './plugins/lang.js';
 import { intentLang } from './plugins/intents.js';
@@ -226,7 +227,7 @@ export function studioCard(st) {
     const by = { you: 'the name you gave', model: 'named by the AI', request: 'named from your request' }[st.by] || '';
     return `<div class="studio project-folder"><div class="studio-head">${ic('folder')}<span>New project folder: ${esc(st.name)}</span><span class="studio-sub">${esc(by)}</span></div>
       <div class="studio-body"><p>No folder was picked, so the project goes in Comedy Harness’s Projects folder: ${esc(st.path)}</p>
-      <div class="vault-acts"><button class="btn small" data-reveal="${esc(st.path)}">Open in Explorer</button></div></div></div>`;
+      <div class="vault-acts"><button class="btn small" data-reveal="${esc(st.path)}">${esc(systemOf(st.path) === 'win32' ? T('Open in Explorer') : T('Open in {0}', T(osWords(systemOf(st.path)).files)))}</button></div></div></div>`;
   }
   if (st.kind === 'dice') {
     const faces = st.rolls.slice(0, 60).map((v, i) => `<span class="die${st.dropped.includes(i) ? ' drop' : v === st.sides ? ' top' : v === 1 ? ' low' : ''}"><span>${v}</span></span>`).join('');

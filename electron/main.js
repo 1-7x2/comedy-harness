@@ -6,6 +6,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { registerSchemes, setupDesktop } from './desktop.js';
+import { macMenu } from './macmenu.js';
 import { setupBrowser } from './browser.js';
 import { spawn } from 'node:child_process';
 
@@ -80,7 +81,8 @@ if (setupMode) {
     let server;
     let base = ''; // the app's own address, once its server answers
 
-    Menu.setApplicationMenu(null);
+    const MAC = process.platform === 'darwin';
+    Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate(macMenu()) : null); // (in your language once the server is up: desktop.js)
     // The page's own top bar doubles as the title bar, and the page also draws the three window buttons
     // (#win-ctl). Windows' own buttons can't be moved, and at 125% scaling their symbols sat 1–2 pixels high.
     const BAR = { dark: { color: '#1f1f1f' }, light: { color: '#f4f4f4' } };
@@ -96,7 +98,7 @@ if (setupMode) {
       const w = new BrowserWindow({
         width: main ? 1280 : 1100, height: main ? 840 : 780, minWidth: 420, minHeight: 520,
         title: 'Comedy Harness',
-        titleBarStyle: 'hidden',
+        titleBarStyle: 'hidden', ...(MAC ? { trafficLightPosition: { x: 16, y: 17 } } : {}), // a Mac's own three buttons stay, in the 48px bar
         icon: path.join(here, '..', 'build', 'icon.png'),
         backgroundColor: BAR.dark.color,
         show: false,
@@ -148,9 +150,9 @@ if (setupMode) {
         });
         if (choice === 0) e.preventDefault();
       });
-      // Developer tools on F12 / Ctrl+Shift+I, reload on Ctrl+R (there is no menu bar).
+      // Developer tools on F12 / Ctrl+Shift+I, reload on Ctrl+R (there is no menu bar; a Mac has them in its menu).
       w.webContents.on('before-input-event', (e, input) => {
-        if (input.type !== 'keyDown') return;
+        if (input.type !== 'keyDown' || MAC) return;
         if (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i')) w.webContents.toggleDevTools();
         if (input.control && !input.shift && input.key.toLowerCase() === 'r') w.webContents.reload();
       });

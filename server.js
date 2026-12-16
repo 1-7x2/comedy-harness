@@ -38,7 +38,7 @@ import { configureGitflow, ensureWorkBranch, noteAiBranch, branchInfo, renameBra
 import { configureTestgate, suiteOf, suiteDirOf, isFullSuite, recordRun, gateProblem } from './lib/testgate.js';
 import { imageSize } from './lib/zip.js';
 import { slowSpots } from './lib/perflint.js';
-import { visionTools, seeImages, pickColors, detectPalette, readImageText, ocrText } from './lib/vision/index.js';
+import { visionTools, seeImages, pickColors, detectPalette, readImageText, ocrText, canReadText } from './lib/vision/index.js';
 import { reaCatalog, reaCall, reaStatus, stopRea, stopReaFor, REA_RISKY, findRea } from './lib/rea.js';
 import { mcpAuthInfo, forgetFailure, mcpPrompts, mcpGetPrompt } from './lib/mcpservers.js';
 import { createOAuth } from './lib/mcpoauth.js';
@@ -87,6 +87,7 @@ import { hostLabel, projectRoot, projectKey, normalizeScripts, fileScripts, bran
 import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
 import { readStamp, appVersion, localVersion, checkSourceRelease, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, detectReleaseApplyTarget, launchReleaseApplyHelper, UPDATE_COMMAND } from './lib/selfupdate.js';
 import { createNetWatch } from './lib/netcheck.js';
+import { pickFolderUnix } from './lib/folderpick.js';
 import { createStartupChecks } from './lib/startup.js';
 import { sourceRoot } from './lib/selfupdate.js';
 import { agentSpec as ideAgentBase, detectIdes, registerIde, unregisterIde, connectAll as ideConnectAll, extensionInstallCommand, installObsidianPlugin } from './lib/ideconnect.js';
@@ -5207,7 +5208,7 @@ async function pickFolder(start, purpose) {
     const r = await dialog.showOpenDialog(win, { title, defaultPath: start && fs.existsSync(start) ? start : undefined, properties: ['openDirectory', 'createDirectory'] });
     return r.canceled || !r.filePaths[0] ? { cancelled: true } : { path: r.filePaths[0] };
   }
-  if (process.platform !== 'win32') throw new Error('No system folder picker on this platform');
+  if (process.platform !== 'win32') return pickFolderUnix({ title: serverT(title), start });
   const picked = await runPickScript(true, title);
   return picked ? { path: picked } : { cancelled: true };
 }
@@ -5652,6 +5653,7 @@ async function handleApi(req, res, url) {
       outputDir: outputRoot(), scratchRoot: scratchRoot(DATA), // the Comedy Harness folder and the chats' scratchpads (lib/workfolders.js)
       projectsDir: projectsDir(), // where a build asked for with no folder goes
       electronBrowser: typeof global.electronBrowserInteract === 'function',
+      textReading: await canReadText(), // text in pictures can be read here (Linux: only with Tesseract)
       screenCapture: !!screenCaptureWhere().how, // screen_capture can see this PC's screen (lib/computer/look.js): the page offers it
     });
   }

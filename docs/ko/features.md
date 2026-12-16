@@ -96,7 +96,7 @@ Comedy Harness가 하는 모든 일을 한눈에 보고, 채팅, 임시 저장 �
 
 ## 단축키
 
-Ctrl+N 새 채팅 · Ctrl+K 검색 · Enter 보내기 · Shift+Enter 줄 바꿈 · Esc 중지 / 취소 · AI가 답하는 중에 Enter를 누르면 메시지가 대기열에 들어감(여러 개면 순서대로) · 빈 입력란에서 ↑를 누르면 마지막으로 대기열에 넣은 메시지를 다시 가져옴 · Alt+Shift+F 집중 모드 · Alt+Shift+Z 되감기 · 채팅 제목이나 폴더 칩을 오른쪽 클릭: VS Code / Antigravity / Explorer에서 열기, 경로 복사
+Ctrl+N 새 채팅 · Ctrl+K 검색 · Enter 보내기 · Shift+Enter 줄 바꿈 · Esc 중지 / 취소 · AI가 답하는 중에 Enter를 누르면 메시지가 대기열에 들어감(여러 개면 순서대로) · 빈 입력란에서 ↑를 누르면 마지막으로 대기열에 넣은 메시지를 다시 가져옴 · Alt+Shift+F 집중 모드 · Alt+Shift+Z 되감기 · 채팅 제목이나 폴더 칩을 오른쪽 클릭: VS Code / Antigravity / Explorer에서 열기, 경로 복사 · Mac에서는 Ctrl 대신 ⌘, 뒤로와 앞으로는 ⌘[ 와 ⌘]
 
 ---
 

@@ -87,7 +87,7 @@ Comedy Harness의 모든 `/` 명령을 하나의 공통 목록에서 정리했�
 | `/init` | 프로젝트 지침 파일 만들기 또는 업데이트 |  | ✓ | ✓ | ✓ |
 | `/deep-research` | 질문을 깊이 조사: /deep-research 주제 | 알아볼 질문 | ✓ | ✓ | ✓ |
 | `/rea` | Reverse Engineer Anything: 앱, 파일, 페이지 살펴보기 (글자 없이: REA 탭) | 앱, 파일 또는 페이지 | ✓ | ✓ |  |
-| `/ide` | 현재 프로젝트를 IDE / 탐색기에서 열기 |  | ✓ |  |  |
+| `/ide` | 이 프로젝트를 편집기나 파일 관리자에서 열기 |  | ✓ |  |  |
 | `/doctor` | 설정 점검: 도구, Git, GitHub, 환경 |  | ✓ | ✓ |  |
 | `/env`, `/environments` | 환경: 폴더, 워크트리, 원격 컴퓨터 | 터미널: discover | ✓ | ✓ |  |
 | `/skill-doctor` | 모든 스킬 점검: 문제점이나 알아둘 점 |  | ✓ | ✓ |  |

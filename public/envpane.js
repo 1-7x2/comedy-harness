@@ -5,6 +5,7 @@
 // ctx: { ws, api, esc, T, toast, confirmDialog, openModal, closeModal, applyEnvironment?, pickFolder? }
 
 import { dateLocale } from './i18n.js';
+import { osWords, hasWsl } from './os.js';
 const enc = encodeURIComponent;
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,80}$/;
 const ic = (n, size = 0) => `<svg class="ic${size ? '' : ' sm'}"${size ? ` style="width:${size}px;height:${size}px"` : ''} aria-hidden="true"><use href="#i-${n}"/></svg>`;
@@ -63,7 +64,7 @@ async function envList(ctx) {
   S.envs = [...(r.environments || [])].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)); S.defaultId = r.defaultEnvironmentId || '';
   const card = (e) => cardHtml(ctx, e);
   ctx.openModal(`<h2>${esc(T('Environments'))}</h2>
-    <p class="sub">${esc(T('Where the AI works: a folder on this PC, an isolated Git worktree, another machine over SSH, or a WSL distribution. Each keeps its own variables and setup script.'))}</p>
+    <p class="sub">${esc(hasWsl(ctx.platform) ? T('Where the AI works: a folder on this PC, an isolated Git worktree, another machine over SSH, or a WSL distribution. Each keeps its own variables and setup script.') : T('Where the AI works: a folder on this PC, an isolated Git worktree, or another machine over SSH. Each keeps its own variables and setup script.'))}</p>
     <div class="aux-actions" style="margin:0 0 12px">
       <button type="button" class="btn small primary" data-ev="new" style="${btnCss}">${ic('plus')}${esc(T('New environment'))}</button>
       ${ctx.ws ? `<button type="button" class="btn small" data-ev="current" style="${btnCss}" title="${esc(ctx.ws)}">${ic('folder')}${esc(T('Save current folder'))}</button>` : ''}
@@ -72,7 +73,7 @@ async function envList(ctx) {
     <div class="group-label">${esc(T('Saved ({0})', S.envs.length))}</div>
     <div class="cust-grid env-grid">${S.envs.map(card).join('') || `<div class="aux-empty" style="grid-column:1/-1">${esc(T('No environments yet. Add one, or save the current folder.'))}</div>`}</div>
     <div class="group-label" style="margin-top:16px">${esc(T('Discovered on this PC'))}</div>
-    <div id="env-discover"><div class="muted" style="font-size:12px">${esc(T('Looking for SSH hosts and WSL distributions…'))}</div></div>
+    <div id="env-discover"><div class="muted" style="font-size:12px">${esc(looking(ctx))}</div></div>
     <div class="modal-actions"><button type="button" class="btn" data-ev="close">${esc(T('Close'))}</button></div>`, (el) => {
     el.classList.add('wide');
     el.querySelector('[data-ev=close]').onclick = () => ctx.closeModal();
@@ -182,7 +183,8 @@ function wireCard(ctx, el, c) {
   });
 }
 
-// SSH hosts from ~/.ssh/config and the installed WSL distributions, one click each.
+const looking = (ctx) => (hasWsl(ctx.platform) ? ctx.T('Looking for SSH hosts and WSL distributions…') : ctx.T('Looking for SSH hosts…'));
+// SSH hosts from ~/.ssh/config and, on Windows, the installed WSL distributions, one click each.
 async function fillDiscover(ctx, el, force = false) {
   const { esc, T } = ctx;
   const box = el.querySelector('#env-discover');
@@ -198,8 +200,8 @@ async function fillDiscover(ctx, el, force = false) {
   box.innerHTML = `<div style="display:flex;flex-direction:column;gap:var(--gap-5)">
     <div class="muted" style="font-size:12px;display:flex;align-items:center;gap:var(--gap-6);margin-top:2px">${ic('terminal')}${esc(T('SSH hosts in ~/.ssh/config'))}</div>
     ${hosts.length ? hosts.map((h, i) => row(`<div style="flex:1;min-width:0"><span class="mono notranslate" style="font-size:12.5px">${esc(h.alias)}</span><div class="muted mono notranslate" style="font-size:11.5px;overflow-wrap:anywhere">${esc(`${h.user ? `${h.user}@` : ''}${h.hostName || h.alias}${h.port && h.port !== 22 ? `:${h.port}` : ''}`)}</div></div>`, hasSsh(h) ? added : `<button type="button" class="aux-mini" data-ssh="${i}" style="gap:var(--gap-5)">${ic('plus')}${esc(T('Add SSH environment'))}</button>`)).join('') : `<div class="muted" style="font-size:12px">${esc(T('No host aliases found in ~/.ssh/config.'))}</div>`}
-    <div class="muted" style="font-size:12px;display:flex;align-items:center;gap:var(--gap-6);margin-top:8px">${ic('laptop')}${esc(T('WSL distributions'))}</div>
-    ${wsl.available && distros.length ? distros.map((x, i) => row(`<div style="flex:1;min-width:0"><span class="mono notranslate" style="font-size:12.5px">${esc(x.name)}</span>${x.isDefault ? ` <span class="cust-badge">${esc(T('default'))}</span>` : ''}<div class="muted" style="font-size:11.5px"><span class="notranslate">${esc(String(x.state || ''))}</span> · ${esc(T('WSL {0}', x.version))}</div></div>`, hasWsl(x) ? added : `<button type="button" class="aux-mini" data-wsl="${i}" style="gap:var(--gap-5)">${ic('plus')}${esc(T('Add WSL environment'))}</button>`)).join('') : `<div class="muted" style="font-size:12px">${esc(wslNote)}</div>`}
+    ${!hasWsl(ctx.platform) ? '' : `<div class="muted" style="font-size:12px;display:flex;align-items:center;gap:var(--gap-6);margin-top:8px">${ic('laptop')}${esc(T('WSL distributions'))}</div>`}
+    ${!hasWsl(ctx.platform) ? '' : wsl.available && distros.length ? distros.map((x, i) => row(`<div style="flex:1;min-width:0"><span class="mono notranslate" style="font-size:12.5px">${esc(x.name)}</span>${x.isDefault ? ` <span class="cust-badge">${esc(T('default'))}</span>` : ''}<div class="muted" style="font-size:11.5px"><span class="notranslate">${esc(String(x.state || ''))}</span> · ${esc(T('WSL {0}', x.version))}</div></div>`, hasWsl(x) ? added : `<button type="button" class="aux-mini" data-wsl="${i}" style="gap:var(--gap-5)">${ic('plus')}${esc(T('Add WSL environment'))}</button>`)).join('') : `<div class="muted" style="font-size:12px">${esc(wslNote)}</div>`}
     <div class="aux-actions"><button type="button" class="aux-mini" data-dv="rescan" style="gap:var(--gap-5)">${ic('refresh')}${esc(T('Scan again'))}</button></div></div>`;
   const add = async (body, name) => {
     const r = await ctx.api('/api/environments', { method: 'POST', body: JSON.stringify(body) }).catch((err) => ({ error: err.message }));
@@ -215,7 +217,7 @@ async function fillDiscover(ctx, el, force = false) {
     const x = distros[Number(b.dataset.wsl)]; b.disabled = true;
     add({ type: 'wsl', name: x.name, wsl: { distro: x.name, remotePath: '~' } }, x.name);
   });
-  box.querySelector('[data-dv=rescan]').onclick = () => { box.innerHTML = `<div class="muted" style="font-size:12px">${esc(T('Looking for SSH hosts and WSL distributions…'))}</div>`; fillDiscover(ctx, el, true); };
+  box.querySelector('[data-dv=rescan]').onclick = () => { box.innerHTML = `<div class="muted" style="font-size:12px">${esc(looking(ctx))}</div>`; fillDiscover(ctx, el, true); };
 }
 
 // ---- create / edit
@@ -234,13 +236,13 @@ function newDraft(src = {}) {
 function envEdit(ctx) {
   const { esc, T } = ctx;
   const d = S.draft; const isNew = !d.id;
-  const types = [['local', T('Local')], ['worktree', T('Git Worktree')], ['ssh', T('SSH')], ['wsl', T('WSL')]];
+  const types = [['local', T('Local')], ['worktree', T('Git Worktree')], ['ssh', T('SSH')], ...(hasWsl(ctx.platform) || d.type === 'wsl' ? [['wsl', T('WSL')]] : [])]; // (WSL: Linux inside Windows)
   const help = { local: T('A folder on this PC. The AI works in it directly.'), worktree: T('A Git repository on this PC. Each chat gets its own branch and working copy, so work in parallel never collides.'), ssh: T('A folder on another machine, reached over SSH.'), wsl: T('A folder inside a WSL Linux distribution on this PC.') };
   const field = (id, label, value, { placeholder = '', mono = true, hint = '', type = 'text' } = {}) => `<div class="field"><label for="${id}">${esc(label)}</label><input type="${type}" id="${id}" class="${mono ? 'mono ' : ''}notranslate" value="${esc(value ?? '')}" placeholder="${esc(placeholder)}" spellcheck="false" autocomplete="off">${hint ? `<div class="help">${esc(hint)}</div>` : ''}</div>`;
   const select = (id, label, items, value) => `<div class="field"><label for="${id}">${esc(label)}</label><select id="${id}">${items.map(([v, l]) => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
   const typeFields = () => {
     if (d.type === 'local' || d.type === 'worktree') {
-      const pathField = `<div class="field"><label for="ee-path">${esc(T('Path'))}</label><div style="display:flex;gap:var(--gap-6);align-items:center"><input type="text" id="ee-path" class="mono notranslate" style="flex:1;min-width:0" value="${esc(d.localPath)}" placeholder="C:\\projects\\app" spellcheck="false" autocomplete="off"><button type="button" class="btn small" data-ee="browse" style="flex:none">${esc(T('Browse…'))}</button></div></div>`;
+      const pathField = `<div class="field"><label for="ee-path">${esc(T('Path'))}</label><div style="display:flex;gap:var(--gap-6);align-items:center"><input type="text" id="ee-path" class="mono notranslate" style="flex:1;min-width:0" value="${esc(d.localPath)}" placeholder="${esc(osWords(ctx.platform).path)}" spellcheck="false" autocomplete="off"><button type="button" class="btn small" data-ee="browse" style="flex:none">${esc(T('Browse…'))}</button></div></div>`;
       // More folders, like Claude's "Add folder": the AI can work in these too.
       const foldersField = `<div class="field"><label>${esc(T('More folders'))}</label><div class="ee-folders">${d.folders.map((f, i) => `<div class="ee-folder"><span class="mono notranslate">${esc(f)}</span><button type="button" class="icon-btn" data-ee-rm="${i}" title="${esc(T('Remove'))}" aria-label="${esc(T('Remove'))}">${ic('x', 13)}</button></div>`).join('')}</div><button type="button" class="btn small" data-ee="add-folder" style="${btnCss}">${ic('plus')}${esc(T('Add folder'))}</button><div class="help">${esc(T('The AI can read and work in these as well as the main folder. Chats that use this environment get them.'))}</div></div>`;
       if (d.type === 'local') return pathField + foldersField;
@@ -262,7 +264,7 @@ function envEdit(ctx) {
     <div class="field"><label>${esc(T('Type'))}</label><div class="seg env-type-seg" role="radiogroup">${types.map(([v, l]) => `<button type="button" role="radio" aria-checked="${v === d.type}" data-type="${v}" class="${v === d.type ? 'on' : ''}">${esc(l)}</button>`).join('')}</div></div>
     ${field('ee-name', T('Name'), d.name, { mono: false, placeholder: T('My project') })}
     <div id="ee-type-fields">${typeFields()}</div>
-    <div class="field"><label for="ee-setup">${esc(T('Setup script'))}</label><textarea id="ee-setup" class="mono notranslate" spellcheck="false" placeholder="npm install">${esc(d.setupScript)}</textarea><div class="help">${esc(T('Commands that get this environment ready, like installing packages. PowerShell on Windows; bash over SSH and in WSL.'))}</div></div>
+    <div class="field"><label for="ee-setup">${esc(T('Setup script'))}</label><textarea id="ee-setup" class="mono notranslate" spellcheck="false" placeholder="npm install">${esc(d.setupScript)}</textarea><div class="help">${esc(hasWsl(ctx.platform) ? T('Commands that get this environment ready, like installing packages. PowerShell on Windows; bash over SSH and in WSL.') : T('Commands that get this environment ready, like installing packages. They run in bash.'))}</div></div>
     <div class="field"><label for="ee-vars">${esc(T('Environment variables'))}</label><textarea id="ee-vars" class="mono notranslate" spellcheck="false" placeholder="API_URL=http://localhost:3000&#10;DEBUG=1">${esc(d.varsText)}</textarea><div class="help">${esc(T('One KEY=VALUE per line. Lines starting with # are skipped. Sandboxed commands never get them.'))}</div></div>
     <div class="field-row">${select('ee-net', T('Internet access'), netLabels(T), d.internetPolicy)}${select('ee-perm', T('Default permission'), permLabels(T), d.defaultPermission)}</div>
     <div id="ee-test" class="env-test" style="font-size:12.5px"></div>

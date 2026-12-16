@@ -155,7 +155,7 @@ Comedy Harness의 모든 AI(클라우드와 로컬, 도구가 있는 모든 모�
 
 - `read_clipboard`와 `write_clipboard`(먼저 묻습니다).
 - `list_windows`: 보이는 창을 프로세스, 제목, 크기, 위치와 함께 보여 줍니다.
-- `open_application`: 시작 메뉴에 표시되는 이름("Discord", "Spotify")의 앱, 파일, 폴더, 주소(먼저 묻습니다). 이미 열려 있는 앱은 두 번 시작하지 않고 앞으로 가져옵니다. `if_running: "restart"`는 닫았다가 다시 열고, `"new"`는 다른 창을 엽니다. 프로젝트 폴더가 필요 없습니다.
+- `open_application`: 시작 메뉴에 표시되는 이름("Discord", "Spotify")의 앱, 파일, 폴더, 주소(먼저 묻습니다). 이미 열려 있는 앱은 두 번 시작하지 않고 앞으로 가져옵니다. `if_running: "restart"`는 닫았다가 다시 열고, `"new"`는 다른 창을 엽니다. 프로젝트 폴더가 필요 없습니다. Mac에서는 응용 프로그램 폴더에서, Linux에서는 앱 메뉴에서 찾습니다. Linux에서는 앱을 열 수 있지만 닫을 수는 없습니다.
 - `present_files`: AI가 넘겨주는 파일마다 도구 호출 아래에 카드(이름과 크기, 또는 *찾을 수 없음*)가 나타나며 **폴더에서 보기**가 있습니다.
 - `push_notification`: 긴 작업이 끝나면 데스크톱 알림을 보냅니다.
 - `mcp_resources`: 연결된 모든 MCP 서버의 리소스를 한꺼번에 나열하거나 읽습니다.

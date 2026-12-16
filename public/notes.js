@@ -32,7 +32,9 @@ Example: "Make a note about sourdough starters and link it to my Baking note"
 
 // ------------------------------------------------------------------ what a message asks for
 const STRONG = /\b(obsidian|vault)\b|\[\[[^\]\n]+\]\]/i;
-const PATH_RE = /["“]?([A-Za-z]:[\\/][^"”\n]*)["”]?/;
+// A full path: C:\Notes, /Users/ada/Notes or ~/Notes. (Only the folders where people keep things on a Mac or Linux, at the
+// start of a word: "and/or", "1/2 cup" and "/r/sourdough" are not paths.)
+const PATH_RE = /["“]?((?:[A-Za-z]:[\\/]|(?<![^\s"“(])(?:~|\/(?:Users|Volumes|home|root|mnt|media|run|srv|opt|data|tmp|private))\/)[^"”\n]*)["”]?/;
 // "my Garden Plan note" -> "Garden Plan"
 export const cleanNoteName = (s) => String(s || '').replace(/\[\[|\]\]/g, '').replace(/^\s*(?:my|the|our|this|that|a|an)\s+/i, '').replace(/\b(?:in|from|of) (?:my|the) (?:obsidian )?vault\b.*$/i, '').replace(/\b(?:in|on) obsidian\b.*$/i, '')
   .replace(/\s+(?:obsidian\s+)?notes?$/i, '').replace(/^(?:obsidian\s+)?notes?\s+(?:called|named|titled)?\s*/i, '').replace(/^["“'`]+|["”'`.,!?]+$/g, '').trim();

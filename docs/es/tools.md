@@ -155,7 +155,7 @@ Cuatro herramientas crean contenido multimedia a partir de código, sin descarga
 
 - `read_clipboard` y `write_clipboard` (preguntan primero).
 - `list_windows`: las ventanas visibles, con proceso, título, tamaño y posición.
-- `open_application`: una app por el nombre que muestra el menú Inicio («Discord», «Spotify»), un archivo, una carpeta o una dirección (pregunta primero). Una app que ya está abierta pasa al frente en vez de iniciarse dos veces; `if_running: "restart"` la cierra y la reabre, `"new"` abre otra ventana. No necesita carpeta de proyecto.
+- `open_application`: una app por el nombre que muestra el menú Inicio («Discord», «Spotify»), un archivo, una carpeta o una dirección (pregunta primero). Una app que ya está abierta pasa al frente en vez de iniciarse dos veces; `if_running: "restart"` la cierra y la reabre, `"new"` abre otra ventana. No necesita carpeta de proyecto. En un Mac busca en Aplicaciones; en Linux, en el menú de apps, donde puede abrir una app pero no cerrarla.
 - `present_files`: una tarjeta bajo su llamada a la herramienta por cada archivo que entrega la IA (su nombre y tamaño, o *No encontrado*), con **Mostrar en la carpeta**.
 - `push_notification`: una notificación de escritorio cuando termina un trabajo largo.
 - `mcp_resources`: enumerar o leer a la vez los recursos de todos los servidores MCP conectados.

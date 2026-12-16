@@ -41,7 +41,7 @@ The measurements are built from EveryInk's tools ported to JavaScript (`lib/visi
 
 **The colour picture** (2026-12-09, the user's idea): each letter names its spot's colour by itself: `R` red, `O` orange, `Y` yellow, `G` green, `T` teal/cyan, `B` blue, `P` purple, `M` pink/magenta, `C` brown (chocolate, as `B` is blue), `W` white, `S` gray (silver, slate), `D` black (dark). Lowercase is a darker shade of the same colour (`b` navy, `r` dark red, `s` dark gray, `w` light gray). A detail drawn on the background (text, a line) wins its spot when it covers 12% of it, so black text on white reads `WDWDW`. The legend gives each letter's own hex in that picture. The card's *What the model gets as a picture* shows the letters on their colours.
 
-Built-in vision cannot recognise what an object, person or animal is, and blind-model reports say so plainly. Questions about pictures also get focused measurement lines placed right next to the question. Code: `lib/vision/`, `public/plugins/vision.js`.
+Built-in vision cannot recognise what an object, person or animal is, and blind-model reports say so plainly. Questions about pictures also get focused measurement lines placed right next to the question. Code: `lib/vision/`, `public/plugins/vision.js`. The text reader is Windows' or Apple's own; on Linux it is Tesseract, once you install it (`sudo apt install tesseract-ocr`). On Linux, the terminal and the browser version open JPEG and WebP files with ImageMagick, GTK or ffmpeg, whichever is there.
 
 <a id="hidden-plugin-the-colour-picker"></a>
 

@@ -431,7 +431,7 @@
 436	Buka Kustomisasi (Keahlian, Aturan, REA, MCP)
 437	Tambah atau kelola ruang kerja Proyek
 438	Reverse Engineer Anything: periksa aplikasi, file, atau halaman (tanpa teks: tab REA)
-439	Buka Proyek saat ini di IDE / Explorer
+439	Buka proyek ini di editor atau pengelola file
 440	Beralih ke Mode Obrolan (tanpa alat file/perintah)
 441	Berpikir: /think off|on|low|medium|high
 442	Ganti nama obrolan ini: /title Nama baru
@@ -4151,3 +4151,29 @@
 4228	Pengeluaran
 4229	belum ada batas
 4230	1 frame, dengan tag yang dilihat AI di bawahnya.
+4231	Catur
+4232	Catur dengan {0}
+4233	Buka folder ini di {0}
+4234	Tampilkan file ini di {0}
+4235	Buka folder di {0}
+4236	mis. Jawab singkat. Aku pakai {0} dan VS Code. Wajib ada plesetan.
+4237	Aku pakai {0} dan lebih suka jawaban singkat.
+4238	Instalasi, curl -o, {0}, ollama pull · juga di Turbo
+4239	Pengaturan tersimpan: folder lokal, worktree, atau SSH
+4240	Belum terpasang, jadi perintah berjalan apa adanya. Untuk memakainya, pasang RTK (github.com/rtk-ai/rtk) lalu mulai ulang Comedy Harness.
+4241	Tempat AI bekerja: folder di PC ini, worktree Git yang terpisah, atau komputer lain lewat SSH. Masing-masing punya variabel dan skrip penyiapan sendiri.
+4242	Mencari host SSH…
+4243	Perintah yang menyiapkan lingkungan ini, seperti memasang paket. Dijalankan di bash.
+4244	Tentang {0}
+4245	Pengaturan…
+4246	Sembunyikan {0}
+4247	Sembunyikan lainnya
+4248	Tampilkan semua
+4249	Keluar dari {0}
+4250	Ulangi
+4251	Tampilan
+4252	Jendela
+4253	Perbesar
+4254	Bawa semua ke depan
+4255	Membaca teks di gambar butuh Tesseract di Linux. Pasang dulu (Debian dan Ubuntu: sudo apt install tesseract-ocr, Fedora: sudo dnf install tesseract, Arch: sudo pacman -S tesseract), lalu coba lagi.
+4256	Di sini hanya gambar PNG dan BMP yang bisa dibuka. Untuk JPEG, WebP, dan lainnya, pasang ImageMagick (Debian dan Ubuntu: sudo apt install imagemagick), lalu coba lagi.

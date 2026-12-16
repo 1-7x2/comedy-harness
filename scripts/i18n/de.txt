@@ -433,7 +433,7 @@
 436	Anpassungen öffnen (Fähigkeiten, Regeln, REA, MCP)
 437	Projekt-Arbeitsbereiche hinzufügen oder verwalten
 438	Reverse Engineer Anything: eine App, Datei oder Seite untersuchen (ohne Text: der REA-Tab)
-439	Aktuelles Projekt in IDE / Explorer öffnen
+439	Dieses Projekt im Editor oder Dateimanager öffnen
 440	In den Chat-Modus wechseln (ohne Datei-/Befehlswerkzeuge)
 441	Denken: /think off|on|low|medium|high
 442	Diesen Chat umbenennen: /title Neuer Name
@@ -4154,3 +4154,29 @@
 4228	Ausgaben
 4229	keine Limits gesetzt
 4230	1 Bild, darunter die Markierung, die die KI sieht.
+4231	Schach
+4232	Schach mit {0}
+4233	Diesen Ordner in {0} öffnen
+4234	Diese Datei in {0} zeigen
+4235	Ordner in {0} öffnen
+4236	z. B. Antworte kurz. Ich nutze {0} und VS Code. Wortspiele sind Pflicht.
+4237	Ich nutze {0} und mag kurze Antworten.
+4238	Installationen, curl -o, {0}, ollama pull · auch in Turbo
+4239	Gespeicherte Umgebungen: lokaler Ordner, Worktree oder SSH
+4240	Nicht installiert, also laufen Befehle unverändert. Um es zu nutzen, installiere RTK (github.com/rtk-ai/rtk) und starte Comedy Harness neu.
+4241	Wo die KI arbeitet: ein Ordner auf diesem PC, ein eigener Git-Worktree oder ein anderer Rechner über SSH. Jede Umgebung hat eigene Variablen und ein eigenes Einrichtungsskript.
+4242	SSH-Hosts werden gesucht…
+4243	Befehle, die diese Umgebung vorbereiten, etwa Pakete installieren. Sie laufen in bash.
+4244	Über {0}
+4245	Einstellungen…
+4246	{0} ausblenden
+4247	Andere ausblenden
+4248	Alle einblenden
+4249	{0} beenden
+4250	Wiederholen
+4251	Darstellung
+4252	Fenster
+4253	Zoomen
+4254	Alle nach vorne bringen
+4255	Um Text in Bildern zu lesen, braucht es unter Linux Tesseract. Installiere es (Debian und Ubuntu: sudo apt install tesseract-ocr, Fedora: sudo dnf install tesseract, Arch: sudo pacman -S tesseract) und versuche es noch einmal.
+4256	Hier lassen sich nur PNG- und BMP-Bilder öffnen. Für JPEG, WebP und andere installiere ImageMagick (Debian und Ubuntu: sudo apt install imagemagick) und versuche es noch einmal.

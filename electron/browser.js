@@ -315,13 +315,14 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
       if (input.type !== 'keyDown') return;
       const k = input.key;
       const low = k.toLowerCase();
-      if (k === 'F5' || (input.control && !input.shift && low === 'r')) { e.preventDefault(); wc.reload(); }
-      else if (input.alt && k === 'ArrowLeft') { e.preventDefault(); if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); }
-      else if (input.alt && k === 'ArrowRight') { e.preventDefault(); if (wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward(); }
-      else if (input.control && input.shift && low === 'i') { e.preventDefault(); wc.toggleDevTools(); }
-      else if (input.control && !input.shift && low === 'l') { e.preventDefault(); sendKey('focus-address'); }
-      else if (input.control && !input.shift && low === 't') { e.preventDefault(); sendKey('new-tab'); }
-      else if (input.control && !input.shift && low === 'w') { e.preventDefault(); sendKey('close-tab'); }
+      const mac = process.platform === 'darwin'; const main = mac ? input.meta : input.control; // ⌘ on a Mac
+      if (k === 'F5' || (main && !input.shift && low === 'r')) { e.preventDefault(); wc.reload(); }
+      else if (mac ? main && k === '[' : input.alt && k === 'ArrowLeft') { e.preventDefault(); if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); }
+      else if (mac ? main && k === ']' : input.alt && k === 'ArrowRight') { e.preventDefault(); if (wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward(); }
+      else if (mac ? main && input.alt && input.code === 'KeyI' : input.control && input.shift && low === 'i') { e.preventDefault(); wc.toggleDevTools(); }
+      else if (main && !input.shift && low === 'l') { e.preventDefault(); sendKey('focus-address'); }
+      else if (main && !input.shift && low === 't') { e.preventDefault(); sendKey('new-tab'); }
+      else if (main && !input.shift && low === 'w') { e.preventDefault(); sendKey('close-tab'); }
     });
 
     const go = url && url !== 'about:blank';

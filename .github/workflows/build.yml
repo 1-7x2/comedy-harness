@@ -107,6 +107,11 @@ jobs:
           if (Get-Service winnat -ErrorAction SilentlyContinue) { Restart-Service winnat -Force }
           netsh int ipv4 show excludedportrange protocol=tcp
           exit 0
+      # Reading text in pictures and opening JPEG files on Linux use these when they are there (lib/vision/unix.js): here they
+      # are, so the checks try the real ones. A failed download only means that part is tried with stand-ins.
+      - name: Programs for the picture checks
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends tesseract-ocr imagemagick || true
       - name: Run every check
         run: node scripts/ci-checks.mjs ${{ runner.os == 'macOS' && 'macos' || runner.os == 'Linux' && 'linux' || 'windows' }}
 

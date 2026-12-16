@@ -87,7 +87,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/init` | Die Projektanweisungsdatei erstellen oder aktualisieren |  | ✓ | ✓ | ✓ |
 | `/deep-research` | Eine Frage gründlich recherchieren: /deep-research Thema | die Frage | ✓ | ✓ | ✓ |
 | `/rea` | Reverse Engineer Anything: eine App, Datei oder Seite untersuchen (ohne Text: der REA-Tab) | eine App, Datei oder Seite | ✓ | ✓ |  |
-| `/ide` | Aktuelles Projekt in IDE / Explorer öffnen |  | ✓ |  |  |
+| `/ide` | Dieses Projekt im Editor oder Dateimanager öffnen |  | ✓ |  |  |
 | `/doctor` | Einrichtungsprüfung: Werkzeuge, Git, GitHub und Umgebungen |  | ✓ | ✓ |  |
 | `/env`, `/environments` | Umgebungen: Ordner, Worktrees und entfernte Rechner | Terminal: discover | ✓ | ✓ |  |
 | `/skill-doctor` | Alle Skills prüfen: was falsch ist oder gut zu wissen |  | ✓ | ✓ |  |

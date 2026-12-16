@@ -72,7 +72,7 @@ export const COMMANDS = [
   { c: '/init', g: 'code', in: 'ati', d: 'Create or update the project instructions file', find: 'COMEDY.md AGENTS.md rules start' },
   { c: '/deep-research', g: 'code', in: 'ati', d: 'Research a question in depth: /deep-research topic', next: 'the question', find: 'web search report sources' },
   { c: '/rea', g: 'code', in: 'at', d: 'Reverse Engineer Anything: inspect an app, file or page (no text: the REA tab)', t: 'Reverse Engineer Anything: inspect an app, file or page', next: 'an app, file or page', find: 'decompile analyze' },
-  { c: '/ide', g: 'code', in: 'a', d: 'Open current Project in IDE / Explorer', find: 'vscode cursor editor' },
+  { c: '/ide', g: 'code', in: 'a', d: 'Open this project in your editor or file manager', find: 'vscode cursor editor' },
   { c: '/doctor', g: 'code', in: 'at', d: 'Setup check: tools, Git, GitHub and environments', find: 'problem broken install' },
   { c: '/env', also: ['/environments'], g: 'code', in: 'at', d: 'Environments: folders, worktrees and remote machines', nextT: 'discover', find: 'ssh wsl docker' },
   { c: '/skill-doctor', g: 'code', in: 'at', d: 'Check every skill: what is wrong or worth knowing', find: 'guides problem' },

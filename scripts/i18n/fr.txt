@@ -433,7 +433,7 @@
 436	Ouvrir les Personnalisations (Compétences, Règles, REA, MCP)
 437	Ajouter ou gérer des espaces de travail de projet
 438	Reverse Engineer Anything : inspecter une appli, un fichier ou une page (sans texte : l’onglet REA)
-439	Ouvrir le projet actuel dans l’IDE / l’Explorateur
+439	Ouvrir ce projet dans votre éditeur ou gestionnaire de fichiers
 440	Passer en mode Discussion (sans outils fichiers/commandes)
 441	Réflexion : /think off|on|low|medium|high
 442	Renommer cette discussion : /title Nouveau nom
@@ -4154,3 +4154,29 @@
 4228	Dépenses
 4229	aucun plafond
 4230	1 image, avec dessous le repère que voit l’IA.
+4231	Échecs
+4232	Échecs avec {0}
+4233	Ouvrir ce dossier dans {0}
+4234	Afficher ce fichier dans {0}
+4235	Ouvrir le dossier dans {0}
+4236	p. ex. Réponds brièvement. J’utilise {0} et VS Code. Les jeux de mots sont obligatoires.
+4237	J’utilise {0} et je préfère les réponses courtes.
+4238	Installations, curl -o, {0}, ollama pull · même en Turbo
+4239	Configurations enregistrées : dossier local, worktree ou SSH
+4240	Pas installé : les commandes s’exécutent telles quelles. Pour l’utiliser, installez RTK (github.com/rtk-ai/rtk) et redémarrez Comedy Harness.
+4241	Où l’IA travaille : un dossier de ce PC, un worktree Git isolé ou une autre machine via SSH. Chacun garde ses propres variables et son script de préparation.
+4242	Recherche d’hôtes SSH…
+4243	Commandes qui préparent cet environnement, comme l’installation de paquets. Elles s’exécutent dans bash.
+4244	À propos de {0}
+4245	Réglages…
+4246	Masquer {0}
+4247	Masquer les autres
+4248	Tout afficher
+4249	Quitter {0}
+4250	Rétablir
+4251	Présentation
+4252	Fenêtre
+4253	Agrandir ou réduire
+4254	Tout ramener au premier plan
+4255	Lire le texte des images nécessite Tesseract sous Linux. Installez-le (Debian et Ubuntu : sudo apt install tesseract-ocr, Fedora : sudo dnf install tesseract, Arch : sudo pacman -S tesseract), puis réessayez.
+4256	Seules les images PNG et BMP peuvent être ouvertes ici. Pour JPEG, WebP et les autres, installez ImageMagick (Debian et Ubuntu : sudo apt install imagemagick), puis réessayez.

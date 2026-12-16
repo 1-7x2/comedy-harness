@@ -432,7 +432,7 @@
 436	打开自定义（技能、规则、REA、MCP）
 437	添加或管理项目工作区
 438	Reverse Engineer Anything：检查应用、文件或页面（不带文字：打开 REA 标签页）
-439	在 IDE / 资源管理器中打开当前项目
+439	在编辑器或文件管理器中打开此项目
 440	切换到聊天模式（没有文件/命令工具）
 441	思考：/think off|on|low|medium|high
 442	重命名此聊天：/title 新名称
@@ -4154,3 +4154,29 @@
 4228	支出
 4229	未设置上限
 4230	1 帧，下方是 AI 看到的标签。
+4231	国际象棋
+4232	与 {0} 下国际象棋
+4233	在{0}中打开此文件夹
+4234	在{0}中显示此文件
+4235	在{0}中打开文件夹
+4236	例如：回答要简短。我用 {0} 和 VS Code。必须有双关语。
+4237	我用 {0}，喜欢简短的回答。
+4238	安装、curl -o、{0}、ollama pull · 即使在 Turbo 下
+4239	已保存的配置：本地文件夹、工作树或 SSH
+4240	未安装，因此命令照原样运行。要使用它，请安装 RTK (github.com/rtk-ai/rtk) 并重启 Comedy Harness。
+4241	AI 工作的地方：这台电脑上的文件夹、独立的 Git 工作树，或通过 SSH 连接的另一台机器。每个都有自己的变量和设置脚本。
+4242	正在查找 SSH 主机…
+4243	让此环境准备就绪的命令，例如安装软件包。它们在 bash 中运行。
+4244	关于 {0}
+4245	设置…
+4246	隐藏 {0}
+4247	隐藏其他
+4248	全部显示
+4249	退出 {0}
+4250	重做
+4251	显示
+4252	窗口
+4253	缩放
+4254	前置全部窗口
+4255	在 Linux 上读取图片中的文字需要 Tesseract。请安装它（Debian 和 Ubuntu：sudo apt install tesseract-ocr，Fedora：sudo dnf install tesseract，Arch：sudo pacman -S tesseract），然后重试。
+4256	这里只能打开 PNG 和 BMP 图片。要打开 JPEG、WebP 等格式，请安装 ImageMagick（Debian 和 Ubuntu：sudo apt install imagemagick），然后重试。
