@@ -22,6 +22,7 @@
 //        putInMessage(text), attachText(name, text), attachImage(name, dataUrl), grants(chat), dropGrants(chat, keys) }
 
 import { BROWSER_SEARCH, searchAddress, searchEngine } from './searchengines.js';
+import { MAC, mainKey, keyName } from './keys.js';
 import { many } from './i18n.js';
 
 let C = null;
@@ -329,10 +330,10 @@ function wire(root) {
   root.querySelector('#br-site').addEventListener('click', (e) => siteMenu(e.currentTarget));
   // keys while the pane has the focus (inside the page itself, electron/browser.js sends them: runKey)
   root.addEventListener('keydown', (e) => {
-    const k = [e.ctrlKey && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift', String(e.key).toLowerCase()].filter(Boolean).join('+');
+    const k = keyName(e);
     const map = { 'ctrl+l': 'focus-address', 'ctrl+t': 'new-tab', 'ctrl+w': 'close-tab', 'ctrl+r': 'reload', f5: 'reload' };
     const typing = e.target.closest('input, textarea');
-    if (!typing) Object.assign(map, { 'alt+arrowleft': 'back', 'alt+arrowright': 'forward' });
+    if (!typing) Object.assign(map, { 'alt+arrowleft': 'back', 'alt+arrowright': 'forward' }, MAC ? { 'ctrl+[': 'back', 'ctrl+]': 'forward' } : {});
     if (map[k]) { e.preventDefault(); e.stopPropagation(); runKey(map[k]); }
   });
   const surf = root.querySelector('#br-surface');
@@ -745,7 +746,7 @@ function wireFrameInput(surf) {
     setTimeout(() => { send(wheel); wheel = null; }, 60);
   }, { passive: false });
   img.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && ['l', 't', 'w', 'r'].includes(e.key.toLowerCase())) return; // the pane's own keys
+    if (mainKey(e) && ['l', 't', 'w', 'r'].includes(e.key.toLowerCase())) return; // the pane's own keys
     e.preventDefault(); e.stopPropagation();
     if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) send({ type: 'text', text: e.key });
     else if (!['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) send({ type: 'key', key: [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && e.key.length > 1 && 'Shift', e.metaKey && 'Meta', e.key].filter(Boolean).join('+') });

@@ -96,7 +96,7 @@ With a vault connected, every AI that works on a project knows it, a bit like Ja
 
 ## Shortcuts
 
-Ctrl+N new chat · Ctrl+K search · Enter send · Shift+Enter new line · Esc stop / cancel · Enter while the AI answers queues the message (several queue in order) · ↑ in an empty box takes the last queued one back · Alt+Shift+F Focus mode · Alt+Shift+Z rewind · right-click the chat title or the folder chip: open in VS Code / Antigravity / Explorer, copy the path
+Ctrl+N new chat · Ctrl+K search · Enter send · Shift+Enter new line · Esc stop / cancel · Enter while the AI answers queues the message (several queue in order) · ↑ in an empty box takes the last queued one back · Alt+Shift+F Focus mode · Alt+Shift+Z rewind · right-click the chat title or the folder chip: open in VS Code / Antigravity / Explorer, copy the path · On a Mac: ⌘ instead of Ctrl, and ⌘[ and ⌘] for back and forward
 
 ---
 

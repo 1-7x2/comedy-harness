@@ -87,7 +87,7 @@
 | `/init` | 创建或更新项目说明文件 |  | ✓ | ✓ | ✓ |
 | `/deep-research` | 深入研究一个问题：/deep-research 主题 | 要研究的问题 | ✓ | ✓ | ✓ |
 | `/rea` | Reverse Engineer Anything：检查应用、文件或页面（不带文字：打开 REA 标签页） | 应用、文件或网页 | ✓ | ✓ |  |
-| `/ide` | 在 IDE / 资源管理器中打开当前项目 |  | ✓ |  |  |
+| `/ide` | 在编辑器或文件管理器中打开此项目 |  | ✓ |  |  |
 | `/doctor` | 环境检查：工具、Git、GitHub 和环境 |  | ✓ | ✓ |  |
 | `/env`, `/environments` | 环境：文件夹、worktree 和远程机器 | 终端: discover | ✓ | ✓ |  |
 | `/skill-doctor` | 检查每个技能：哪里有问题或值得注意 |  | ✓ | ✓ |  |

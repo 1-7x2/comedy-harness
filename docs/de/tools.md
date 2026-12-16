@@ -155,7 +155,7 @@ Vier Werkzeuge machen Medien aus Code, ohne dass etwas heruntergeladen, aufgenom
 
 - `read_clipboard` und `write_clipboard` (fragen zuerst).
 - `list_windows`: die sichtbaren Fenster, mit Prozess, Titel, Größe und Position.
-- `open_application`: eine App unter dem Namen, den das Startmenü zeigt („Discord“, „Spotify“), eine Datei, ein Ordner oder eine Adresse (fragt zuerst). Eine App, die schon offen ist, kommt nach vorn, statt zweimal zu starten; `if_running: "restart"` schließt und öffnet sie neu, `"new"` öffnet ein weiteres Fenster. Es braucht keinen Projektordner.
+- `open_application`: eine App unter dem Namen, den das Startmenü zeigt („Discord“, „Spotify“), eine Datei, ein Ordner oder eine Adresse (fragt zuerst). Eine App, die schon offen ist, kommt nach vorn, statt zweimal zu starten; `if_running: "restart"` schließt und öffnet sie neu, `"new"` öffnet ein weiteres Fenster. Es braucht keinen Projektordner. Auf dem Mac sucht es unter Programme, unter Linux im App-Menü; dort kann es eine App öffnen, aber nicht schließen.
 - `present_files`: eine Karte unter seinem Werkzeugaufruf für jede Datei, die die KI übergibt (ihr Name und ihre Größe oder *Nicht gefunden*), mit **Im Ordner zeigen**.
 - `push_notification`: eine Desktop-Benachrichtigung, wenn eine lange Aufgabe fertig ist.
 - `mcp_resources`: die Ressourcen aller verbundenen MCP-Server auf einmal auflisten oder lesen.

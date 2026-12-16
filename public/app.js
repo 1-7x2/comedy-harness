@@ -8,6 +8,9 @@ import { openStorageModal, openWebhooksModal, openTrustModal } from '/settingsmo
 import { parseShellEscape, shellContextNote } from '/shellescape.js';
 import { EMOJI } from '/emoji.js';
 import { fileTitle } from '/filename.js';
+import { osWords, hasWsl, joinIn } from '/os.js';
+import { forVision } from '/topng.js';
+import { MAC, mainKey, heldKeys, keyName, keyCaps, macKeys } from '/keys.js';
 import { titleFromMessages, firstAsked } from '/chattitle.js';
 import { plainJoke } from '/plugins/jokes.js';
 import { toolListing, listAsked, moreLike } from '/toollist.js';
@@ -31,7 +34,7 @@ import { MEM_CATS, memSimilar, memoryGate, vetMemory, parseMemoryReply, canRepla
 import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioReply, studioToolCard, docLanguage, askedLanguage, langName as docLangName, HARNESS_ACTIONS, HARNESS_RULE_LEAN } from '/studio.js';
 import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/preview.js';
 import { asksAbout, abilityNote } from '/abilities.js';
-import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tr as trUi, tIn, num, dec, many, spanText, dateLocale, ago, shortTime, htmlLang, ensureLang, localize } from '/i18n.js';
+import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tr as trUi, tIn, num, dec, many, spanText, dateLocale, useMacKeys, ago, shortTime, htmlLang, ensureLang, localize } from '/i18n.js';
 import { detectLang, isStopword } from '/plugins/lang.js';
 import { openImageViewer, SENT_HINT } from '/annotate.js';
 import { UI_RULE, UI_RULE_LEAN, UI_NOTE, asksForUi, withoutUi } from '/genui.js'; // interactive replies: ```ui blocks
@@ -312,7 +315,8 @@ function paintPaths(root = document) {
         if (typeof p === 'string') { if (p) frag.append(p); continue; }
         const a = document.createElement('a');
         a.className = 'plink'; a.dataset.reveal = p.path; a.textContent = p.path;
-        a.title = pathState.get(p.path) === 'dir' ? 'Open this folder in File Explorer' : 'Show this file in File Explorer';
+        const win = state.info?.platform === 'win32'; const files = T(osWords(state.info?.platform).files); // Finder, Files
+        a.title = pathState.get(p.path) === 'dir' ? (win ? T('Open this folder in File Explorer') : T('Open this folder in {0}', files)) : win ? T('Show this file in File Explorer') : T('Show this file in {0}', files);
         frag.append(a);
       }
       node.replaceWith(frag);
@@ -640,6 +644,7 @@ async function init() {
   [state.info, state.settings] = await Promise.all([api('/api/info'), api('/api/settings')]);
   state.projects = state.settings.projects || [];
   keepBootChoice();
+  if (MAC) useMacKeys(); // "Ctrl+N" in a text is ⌘N
   await setLanguage(state.settings.language || 'en'); // the app's language (Settings → General); English unless changed
   bootPart('app', 'ok', state.info.version ? T('Version {0}', state.info.version) : '');
   if (state.projects[0]) state.expandedProjects.add(state.projects[0].id);
@@ -1514,7 +1519,7 @@ function gitCtx(s) {
 }
 function envCtx(s) {
   return {
-    ws: s?.noFolder ? '' : (s?.workspace || ''),
+    ws: s?.noFolder ? '' : (s?.workspace || ''), platform: state.info.platform,
     api, esc, T, toast, confirmDialog, formDialog, openModal, closeModal, putSettings,
     pickFolder: async (start) => {
       const p = await pickFolderNative(start || '', 'folder');
@@ -4979,7 +4984,7 @@ const TOOL_GUIDE = {
   listen_to_sound: '- listen_to_sound measures an attached sound again (you can\'t hear it): one part (start/end in seconds), one band (low_hz/high_hz), or side by side with another sound (compare_with). Use it before you claim anything the Sound Sheet doesn\'t show.',
   look_at_image: '- look_at_image is Comedy Harness\'s pixel-exact vision tool: measures exact dimensions, hex/RGB colours, WCAG contrast, layout/margins/centering, tables, OCR text with boxes, and visual diffs (and colour map + ASCII for models without vision). Zoom in with region ("x,y,width,height", "x 300-400, y 200-228", "top half", "top 20%"), auto-zoom to text with find_text, sample exact colours with points ("x,y"), inspect UI padding with show "layout", or diff two images with compare / show "diff".',
   pick_color: '- pick_color reads exact colours from a picture\'s pixels (never guess a hex by eye): points "x,y; x,y" for the colour at each point (cleaned of JPEG noise: the flat area around it, not one pixel), find_text for a text\'s colour and what it sits on, or neither for the picture\'s colour roles (background, surfaces, accents, text, gradients) with CSS variables. formats "all" for every format (HSL, OKLCH, CMYK, SwiftUI, Flutter…).',
-  open_application: '- open_application opens an app by the name the Start menu shows ("Discord", "Spotify", "Calculator"), a file or a web address. It needs no project folder. An app that is already open comes to the front; if_running "restart" closes and reopens it, "new" opens another window. To work in the app afterwards (type, click, read it), use the computer tool, screenshot first.',
+  open_application: '- open_application opens an app by the name the Start menu, Launchpad or app menu shows ("Discord", "Spotify", "Calculator"), a file or a web address. It needs no project folder. An app that is already open comes to the front; if_running "restart" closes and reopens it, "new" opens another window. To work in the app afterwards (type, click, read it), use the computer tool, screenshot first.',
   computer: '- computer works on the user\'s Windows desktop and needs no project folder: open_app with text "Discord" opens the app or brings it to the front and shows the screen, then click/type/key. Take a screenshot when you need to look.',
   manage_mcp: '- manage_mcp sets up MCP servers yourself: list, add (just the URL from the server\'s README, or its command line; a name is optional), connect (a url adds a server that is not there yet), remove. A server that signs in with OAuth opens the user\'s browser automatically. Ask the user only for what needs a person (a key, a CAPTCHA).',
 };
@@ -5439,7 +5444,7 @@ const notesHere = (s, tools) => !!scratchOf(s) && !s.subagent && !['chat', 'plan
 // No project: where finished files go (the Comedy Harness folder's Images, Documents… folders).
 const outputNote = (s) => (isNoProject(s) && state.info?.outputDir ? ` ${outputLine(state.info.outputDir)}` : '');
 function folderLine(s, proj) {
-  if (s.noFolder) return 'No working folder: this chat is in No project, so there are no project files. Answer, search the web and use the tools that need no folder. A file the user names by its full path (C:\\...) can be read or written (the user is asked first). Commands and building apps need a folder: if the task needs one, tell the user to pick a folder in the folder menu instead of trying. Opening apps, files and websites (open_application) and using the computer (computer) need no folder: do those.';
+  if (s.noFolder) return 'No working folder: this chat is in No project, so there are no project files. Answer, search the web and use the tools that need no folder. A file the user names by its full path (' + (state.info.platform === 'win32' ? 'C:\\...' : '/home/... or ~/...') + ') can be read or written (the user is asked first). Commands and building apps need a folder: if the task needs one, tell the user to pick a folder in the folder menu instead of trying. Opening apps, files and websites (open_application) and using the computer (computer) need no folder: do those.';
   if (isNoProject(s)) return `Working folder: ${s.workspace}, the shared Comedy Harness folder (this chat is in No project, so it is not a project). Run commands here. A finished file goes in the folder for its kind (Images, Documents, Sounds, Videos, 3D, Spritesheets), a temporary script in your scratchpad, and an app in its own folder in Projects. Never delete, move or tidy what is already in this folder.`;
   if (s.newProject && normWs(s.newProject.path) === normWs(s.workspace)) return `Working folder: ${s.workspace} (a new folder Comedy Harness made for this project, named "${s.newProject.name}"). When the project is done, tell the user its full path.`;
   return `Working folder: ${s.workspace}${proj ? ` (Project: ${proj.name})` : ''}.`;
@@ -7596,7 +7601,7 @@ async function runStudioTool(s, tc, run, asst) {
           if (other) baseList.push(other);
         }
         if (baseList.length + pathList.length < 2) return { ok: false, output: 'Need two images to compare: attach two images, or pass image and compare file paths.' };
-        if (baseList.length) payload.images = baseList.map(({ name, mime, data }) => ({ name, mime, data }));
+        if (baseList.length) payload.images = await forVision(baseList, state.info.platform);
         if (pathList.length) { payload.paths = pathList; payload.workspace = s.workspace; }
         const r = await post('/api/studio/vision', payload);
         return { ok: true, output: r.text, studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })), ...(r.diff ? { diff: r.diff } : {}) } };
@@ -7609,7 +7614,7 @@ async function runStudioTool(s, tc, run, asst) {
         return { ok: true, output: r.text, studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })), ...(r.diff ? { diff: r.diff } : {}) } };
       }
       if (!imgs.length) return { ok: false, output: 'There is no image in this chat to look at. Ask the user to attach one, or give a file path.' };
-      const pics = imgs.map(({ name, mime, data }) => ({ name, mime, data }));
+      const pics = await forVision(imgs, state.info.platform);
       if (tc.name === 'detect_palette') { const r = await post('/api/studio/palette', { images: pics, count: a.count, method: a.method }); return { ok: true, output: r.text, studio: r.studio }; }
       if (tc.name === 'look_at_image') {
         const r = await post('/api/studio/vision', { images: pics.slice(-4), ...seeArgs, compare: pics.length >= 2 });
@@ -7634,7 +7639,7 @@ async function runStudioTool(s, tc, run, asst) {
         r = await api('/api/studio/pick', { method: 'POST', body: JSON.stringify({ path: String(want), workspace: s.workspace, ...args }), signal: run.ac.signal });
       } else {
         if (!imgs.length) return { ok: false, output: 'There is no image in this chat to pick colours from. Ask the user to attach one, or give a file path.' };
-        r = await api('/api/studio/pick', { method: 'POST', body: JSON.stringify({ images: imgs.slice(want ? 0 : -1).slice(-4).map(({ name, mime, data }) => ({ name, mime, data })), ...args }), signal: run.ac.signal });
+        r = await api('/api/studio/pick', { method: 'POST', body: JSON.stringify({ images: await forVision(imgs.slice(want ? 0 : -1).slice(-4), state.info.platform), ...args }), signal: run.ac.signal });
       }
       return { ok: true, output: r.text, studio: { kind: 'pick', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })) } };
     }
@@ -7840,7 +7845,7 @@ async function autoStudioQuick(s, model, run) {
     return done(s.pendingStudio.kind === 'ocr' ? 'There is no image here yet. Attach the one you want me to read (drag it in, paste it, or use the + button), then send it.' : 'There is no image here yet. Attach the one you want the colors from (drag it in, paste it, or use the + button), then send it.');
   }
   const replies = [];
-  const pics = (list) => list.map(({ name, mime, data }) => ({ name, mime, data }));
+  const pics = (list) => forVision(list, state.info.platform);
   // Built-in vision (hidden plugin, public/plugins/vision.js):
   //   - For models WITHOUT native vision: runs on pictures the user opted in for, with a visible vision card.
   //   - For models WITH native vision: runs SILENTLY in the background ("companion" mode, no visible card) as a
@@ -7851,10 +7856,10 @@ async function autoStudioQuick(s, model, run) {
   const looked = mine.some((a) => a.vision) || seeingVideos.length > 0 || (!mine.length && s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sight)));
   const broad = !nativeVis && looked && (VISION_ASK.test(text) || VISION_ASK.test(said));
   const directQuick = (wantPalette || wantRead) && (only || !!run.pendingWas) && !broad && !(VISION_ASK.test(text) || VISION_ASK.test(said));
-  if (wantPalette && imgs.length && !broad) { const ev = await studioStep(s, run, 'palette', '', async () => { const r = await api('/api/studio/palette', { method: 'POST', body: JSON.stringify({ images: pics(imgs) }), signal: run.ac.signal }); return { studio: r.studio, note: r.text }; }); replies.push(studioReply(ev.studio)); }
+  if (wantPalette && imgs.length && !broad) { const ev = await studioStep(s, run, 'palette', '', async () => { const r = await api('/api/studio/palette', { method: 'POST', body: JSON.stringify({ images: await pics(imgs) }), signal: run.ac.signal }); return { studio: r.studio, note: r.text }; }); replies.push(studioReply(ev.studio)); }
   if (seeing.length && !(wantPalette && only && !wantRead && !broad)) {
     const ev = await studioStep(s, run, 'vision', '', async () => {
-      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: pics(seeing), compare: seeing.length >= 2 }), signal: run.ac.signal });
+      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: await pics(seeing), compare: seeing.length >= 2 }), signal: run.ac.signal });
       r.results.forEach((x, i) => {
         if (x.ok) { seeing[i].sight = x.report; seeing[i].sightCompanion = x.companion; seeing[i].sightSummary = x.summary; }
         else seeing[i].sight = `Picture "${x.name}": built-in vision could not open it (${x.error}).`;
@@ -7873,7 +7878,7 @@ async function autoStudioQuick(s, model, run) {
           if (f?.data) allFrames.push({ video: v, t: f.t, n: v.fps ? f.n : 0, name: v.fps ? `${frameTag(v.name, f.n)} (${Number(f.t || 0).toFixed(1)}s)` : `${v.name} (${Number(f.t || 0).toFixed(1)}s)`, mime: 'image/jpeg', data: String(f.data).replace(/^data:[^,]*,/, '') });
         }
       }
-      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: pics(allFrames), compare: false }), signal: run.ac.signal });
+      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: await pics(allFrames), compare: false }), signal: run.ac.signal });
       const byVideo = new Map();
       r.results.forEach((x, i) => {
         const entry = allFrames[i];
@@ -7902,7 +7907,7 @@ async function autoStudioQuick(s, model, run) {
     const onStop = () => ac.abort();
     run.ac.signal?.addEventListener?.('abort', onStop, { once: true });
     try {
-      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: pics(mine), mode: 'companion', compare: mine.length >= 2 }), signal: ac.signal });
+      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: await pics(mine), mode: 'companion', compare: mine.length >= 2 }), signal: ac.signal });
       r?.results?.forEach((x, i) => {
         if (x?.ok && mine[i]) { mine[i].sightCompanion = x.companion; mine[i].sightSummary = x.summary; }
       });
@@ -7920,7 +7925,7 @@ async function autoStudioQuick(s, model, run) {
       const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 20000); const onStop = () => ac.abort();
       run.ac.signal?.addEventListener?.('abort', onStop, { once: true });
       try {
-        const r = await api('/api/studio/pick', { method: 'POST', body: JSON.stringify({ images: pics(targets.slice(-4)), texts: true }), signal: ac.signal });
+        const r = await api('/api/studio/pick', { method: 'POST', body: JSON.stringify({ images: await pics(targets.slice(-4)), texts: true }), signal: ac.signal });
         if (r?.text) lastUser.colorPick = r.text.replace(/^[^\n]*\n\n/, ''); // (the head line is for tool results)
       } catch { /* the picker must never stop a reply */ }
       finally { clearTimeout(timer); run.ac.signal?.removeEventListener?.('abort', onStop); }
@@ -7929,9 +7934,9 @@ async function autoStudioQuick(s, model, run) {
   // Text in the images: for a model that can't see them (and has no vision report), and for any model when the user
   // asks what they say directly. (Skip when companion vision already ran the full OCR cascade on the same images.)
   const unread = mine.filter((a) => !a.sight && !a.sightCompanion);
-  if (unread.length && state.info.platform === 'win32' && (wantRead || (!nativeVis && !(wantPalette && (only || run.pendingWas))))) {
+  if (unread.length && (wantRead || (state.info.textReading !== false && !nativeVis && !(wantPalette && (only || run.pendingWas))))) {
     const ev = await studioStep(s, run, 'ocr', '', async () => {
-      const r = await api('/api/studio/ocr', { method: 'POST', body: JSON.stringify({ images: pics(unread) }), signal: run.ac.signal });
+      const r = await api('/api/studio/ocr', { method: 'POST', body: JSON.stringify({ images: await pics(unread) }), signal: run.ac.signal });
       const found = r.results.some((x) => x.ok && x.text);
       return { studio: { kind: 'ocr', images: r.results }, note: `Text read from the attached image${unread.length === 1 ? '' : 's'} by offline text recognition (it reads letters only, it cannot describe pictures; small mistakes are possible):\n${r.text}${found ? '' : '\n(No readable text was found.)'}${nativeVis ? '' : '\nYou cannot see the image itself, so answer from this text and say so if the question is about what the picture shows.'}` };
     });
@@ -8476,6 +8481,7 @@ function setupDesktopPage() {
   desk.onQuick((text) => { newChat(); const input = $('#input'); input.value = String(text || ''); autosize(); updateComposer(); send(); });
   // comedy:// links: a chat to open, or a new chat with a prompt in the box (a link never sends anything itself).
   desk.onLink((l) => {
+    if (l?.kind === 'settings') { openSettings(); return; } // (the Mac's menu)
     if (l?.kind === 'chat' && l.chat) { openSession(l.chat).catch(() => toast(T('That chat is not here.'), true)); return; }
     const proj = l?.folder ? (state.projects || []).find((p) => String(p.path).toLowerCase() === String(l.folder).toLowerCase()) : null;
     newChat(proj ? { workspace: proj.path } : {});
@@ -10029,7 +10035,7 @@ async function pickMention(el) {
   // @folder/: the folder's listing goes with the message (as with Add folder), not only its name.
   if (mtype === 'folder') {
     const s = state.current;
-    if (s?.workspace && mval) await attachFolder(`${s.workspace.replace(/[\\/]+$/, '')}\\${String(mval).replace(/[\\/]+$/, '').replace(/\//g, '\\')}`);
+    if (s?.workspace && mval) await attachFolder(joinIn(s.workspace, mval, state.info.platform));
     return;
   }
   if (mtype === 'skill') {
@@ -11128,16 +11134,8 @@ const KEY_ACTIONS = {
   focusMode: { label: 'Focus mode on or off', key: 'alt+shift+f', run: () => toggleFocusMode() },
   findInPage: { label: 'Find in page', key: 'ctrl+f', run: () => window.comedyFind?.() },
 };
-const keyName = (e) => [e.ctrlKey && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift', e.metaKey && 'meta', e.key === ' ' ? 'space' : String(e.key || '').toLowerCase()].filter(Boolean).join('+');
-// A shortcut as the key caps it is drawn with: "ctrl+shift+f" → Ctrl Shift F, "alt+arrowleft" → Alt ←, "ctrl++" → Ctrl +.
-const KEY_CAPS = { ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', meta: 'Win', arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓', escape: 'Esc', delete: 'Del', insert: 'Ins', pageup: 'PgUp', pagedown: 'PgDn' };
-function keyCaps(k) {
-  const s = String(k || ''); if (!s) return [];
-  const plus = s === '+' || s.endsWith('++');
-  const parts = (plus ? s.slice(0, -1) : s).split('+').filter(Boolean);
-  if (plus) parts.push('+');
-  return parts.map((p) => KEY_CAPS[p] || p.charAt(0).toUpperCase() + p.slice(1));
-}
+// A Mac's usual keys for back and forward; Option with an arrow moves by a word there.
+if (MAC) { KEY_ACTIONS.prevChat.key = 'ctrl+['; KEY_ACTIONS.nextChat.key = 'ctrl+]'; }
 const keysNow = () => Object.fromEntries(Object.entries(KEY_ACTIONS).map(([a, v]) => [a, (state.settings.keybindings && a in state.settings.keybindings ? state.settings.keybindings[a] : v.key) || '']));
 function keyAction(e) {
   if (['control', 'shift', 'alt', 'meta'].includes(String(e.key).toLowerCase())) return '';
@@ -11181,14 +11179,13 @@ function openKeys() {
         rec = a; held = ''; cap.focus(); paint();
       });
       cap.addEventListener('blur', () => { if (rec === a) stop(); });
-      const mods = (e) => [e.ctrlKey && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift', e.metaKey && 'meta'].filter(Boolean).join('+');
-      cap.addEventListener('keyup', (e) => { if (rec === a) { held = mods(e); paint(); } });
+      cap.addEventListener('keyup', (e) => { if (rec === a) { held = heldKeys(e); paint(); } });
       cap.addEventListener('keydown', (e) => {
         if (rec !== a) return; // Tab, Enter and Space work as on any button until recording starts
         const key = String(e.key || '').toLowerCase();
         if (key === 'tab') { stop(); return; }
         e.preventDefault(); e.stopPropagation();
-        if (['control', 'shift', 'alt', 'meta'].includes(key)) { held = mods(e); paint(); return; }
+        if (['control', 'shift', 'alt', 'meta'].includes(key)) { held = heldKeys(e); paint(); return; }
         if (key === 'escape') { stop(); return; }
         vals[a] = key === 'backspace' || key === 'delete' ? '' : keyName(e);
         setAt = Date.now(); stop();
@@ -11229,7 +11226,7 @@ function openSettings(tab = 'general') {
         <div class="help">Leave it empty (or your home folder) and new chats start in No project. A project's own + starts a chat in that project.</div></div>
       ${state.info.outputDir ? `<div class="field"><label>${esc(T('Comedy Harness folder'))}</label><div class="wf-line"><code class="notranslate" title="${esc(state.info.outputDir)}">${esc(state.info.outputDir)}</code><button type="button" class="btn small" id="s-workfolder-open">${esc(T('Open'))}</button></div>
         <div class="help">${esc(T('Files a chat in No project makes go here, sorted into Images, Documents, Videos, Sounds, 3D and Projects. Drafts stay in each chat’s scratchpad until you keep them.'))}</div></div>` : ''}
-      <div class="field"><label>Custom instructions</label><textarea id="s-instr" placeholder="e.g. Answer briefly. I use Windows and VS Code. Puns are mandatory.">${esc(st.instructions || '')}</textarea>
+      <div class="field"><label>Custom instructions</label><textarea id="s-instr" placeholder="${esc(T('e.g. Answer briefly. I use {0} and VS Code. Puns are mandatory.', osWords(state.info.platform).name))}">${esc(st.instructions || '')}</textarea>
         <div class="help">Added to every chat. <code>AGENTS.md</code>, <code>COMEDY.md</code>, active Project rules and Customizations are loaded automatically.</div></div>
       <label class="check"><input type="checkbox" id="s-web" ${st.webSearch !== false ? 'checked' : ''}> <span>Let the AI search &amp; browse the web when it helps (DuckDuckGo, Wikipedia, Interactive Browser).</span></label>
       <label class="check"><input type="checkbox" id="s-title" ${st.autoTitle ? 'checked' : ''}> <span>Auto-name chats with the model</span></label>
@@ -11869,7 +11866,7 @@ function openPermMenu(anchor) {
       </button>`).join('')}
     </div>
     <div class="perm-toggles">
-      <label class="perm-switch"><span><b>Always ask before downloading</b><small>Installs, curl -o, iwr, winget, ollama pull · even in Turbo</small></span><span class="perm-ctl"><input type="checkbox" class="switch" id="pp-dl" ${eff.askBeforeDownload !== false ? 'checked' : ''}></span></label>
+      <label class="perm-switch"><span><b>Always ask before downloading</b><small>${esc(state.info.platform === 'win32' ? T('Installs, curl -o, iwr, winget, ollama pull · even in Turbo') : T('Installs, curl -o, {0}, ollama pull · even in Turbo', osWords(state.info.platform).installs))}</small></span><span class="perm-ctl"><input type="checkbox" class="switch" id="pp-dl" ${eff.askBeforeDownload !== false ? 'checked' : ''}></span></label>
       <div class="perm-switch"><span><b>External files</b><small>Paths outside working folder</small></span><span class="perm-ctl"><span class="seg" id="pp-ext-seg"><button type="button" data-ext="ask" class="${curExt === 'ask' ? 'on' : ''}">Ask first</button><button type="button" data-ext="allow" class="${curExt === 'allow' ? 'on' : ''}">Allow</button></span></span></div>
       <div class="perm-switch"><span><b>Internet &amp; browser</b><small>Web search, links and browsing</small></span><span class="perm-ctl"><span class="seg" id="pp-net-seg"><button type="button" data-net="on" class="${curNet === 'on' ? 'on' : ''}">On</button><button type="button" data-net="allowlist" class="${curNet === 'allowlist' ? 'on' : ''}" title="Allowlisted domains only">List</button><button type="button" data-net="off" class="${curNet === 'off' ? 'on' : ''}">Off</button></span></span></div>
       ${proj ? `<label class="perm-switch"><span><b>Save to ${esc(proj.name)}</b><small>Keep these settings for this project</small></span><span class="perm-ctl"><input type="checkbox" class="switch" id="pp-proj-save" ${proj.permissions ? 'checked' : ''}></span></label>` : ''}
@@ -12051,7 +12048,7 @@ function openCheckoutMenu(anchor) {
     { key: 'worktree', label: 'Git Worktree (Isolated)', desc: 'Creates a dedicated git worktree + branch in temp for parallel isolation', sel: s.checkoutMode === 'worktree' },
     { key: 'branch', label: 'New Git Branch', desc: 'Creates and switches to a new git branch inside this workspace', sel: s.checkoutMode === 'branch' },
     { sep: true },
-    { env: true, label: 'Environments…', desc: 'Saved setups: local folder, worktree, SSH or WSL' },
+    { env: true, label: 'Environments…', desc: hasWsl(state.info.platform) ? 'Saved setups: local folder, worktree, SSH or WSL' : 'Saved setups: local folder, worktree or SSH' },
   ];
   const pick = async (it) => {
     if (it.env) { openEnvironments(s); return; }
@@ -12149,7 +12146,7 @@ function topbarItems() {
   return [
     { label: 'Open in Antigravity IDE', run: () => launchIde(ws, 'antigravity') },
     { label: 'Open in VS Code', run: () => launchIde(ws, 'vscode') },
-    { label: 'Open folder in Explorer', run: () => launchIde(ws, 'explorer') },
+    { label: state.info.platform === 'win32' ? T('Open folder in Explorer') : T('Open folder in {0}', T(osWords(state.info.platform).files)), run: () => launchIde(ws, 'explorer') },
     { sep: true },
     { label: 'Copy working folder path', run: () => { if (!ws) { toast('No project: this chat has no working folder.'); return; } navigator.clipboard.writeText(ws); toast('Copied path'); } },
     { label: 'Open Customizations…', run: () => openCustomizationsModal() },
@@ -12163,7 +12160,7 @@ function topbarItems() {
 
 function openProjectModal(prefillPath = '') {
   openModal(`<h2>Add Project</h2><p class="sub">Pin a folder under <b>Projects</b> with nested chats, rules, and per-project permissions.</p>
-    <div class="field"><label>Folder path</label><div style="display:flex;gap:8px"><input type="text" id="pr-path" value="${esc(prefillPath || state.current?.workspace || '')}" placeholder="C:\\path\\to\\project"><button class="btn" data-browse="#pr-path">Browse…</button></div></div>
+    <div class="field"><label>Folder path</label><div style="display:flex;gap:8px"><input type="text" id="pr-path" value="${esc(prefillPath || state.current?.workspace || '')}" placeholder="${esc(osWords(state.info.platform).path)}"><button class="btn" data-browse="#pr-path">Browse…</button></div></div>
     <div class="field"><label>Project name (optional)</label><input type="text" id="pr-name" placeholder="Defaults to folder name"></div>
     <div class="modal-actions"><button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Add Project</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = closeModal;
@@ -12328,7 +12325,7 @@ async function openCustomizationsModal(tab = 'skills') {
       <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(T('built in'))}</span><span class="cust-badge">${esc(T('command output'))}</span></div>
       <p>${esc(T('Rust Token Killer: commands it knows (git, tests, builds, listings) run with their output compressed before the AI reads it, so it uses fewer tokens.'))}</p>
       ${rtk.found ? (rtk.gain ? `<pre class="rea-box notranslate" style="max-height:132px;font-size:11px">${esc(rtk.gain.split('\n').slice(0, 9).join('\n'))}</pre>` : '')
-        : `<p class="muted">${esc(T('Not installed, so commands run unchanged. To use it, install RTK (winget install rtk-ai.rtk) and restart Comedy Harness.'))}</p>`}
+        : `<p class="muted">${esc(state.info.platform === 'win32' ? T('Not installed, so commands run unchanged. To use it, install RTK (winget install rtk-ai.rtk) and restart Comedy Harness.') : T('Not installed, so commands run unchanged. To use it, install RTK (github.com/rtk-ai/rtk) and restart Comedy Harness.'))}</p>`}
     </div>` : ''}${(plugs.plugins || []).map((x) => `<div class="cust-card">
       <div class="cust-card-head"><span class="notranslate">${esc(x.name)}${x.version ? ` <span class="muted">${esc(x.version)}</span>` : ''}</span><input type="checkbox" class="switch" data-plugin-toggle="${esc(x.name)}" ${x.enabled !== false ? 'checked' : ''}></div>
       <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(x.kind === 'mcpb' ? T('MCP bundle') : T('plugin'))}</span></div>
@@ -13542,7 +13539,7 @@ function popAt(x, y, items, onPick) {
   closePop();
   const el = document.createElement('div');
   el.className = 'menu pop ctx'; el.id = 'pop';
-  el.innerHTML = items.map((it, i) => (it.sep ? '<div class="m-sep"></div>' : `<div class="m-item ${it.dis ? 'dis' : ''}" data-i="${i}"><div class="mi-text"><b>${esc(it.label)}</b></div>${it.key ? `<small>${esc(it.key)}</small>` : ''}</div>`)).join('');
+  el.innerHTML = items.map((it, i) => (it.sep ? '<div class="m-sep"></div>' : `<div class="m-item ${it.dis ? 'dis' : ''}" data-i="${i}"><div class="mi-text"><b>${esc(it.label)}</b></div>${it.key ? `<small>${esc(MAC ? macKeys(it.key) : it.key)}</small>` : ''}</div>`)).join('');
   document.body.append(el);
   el.style.left = `${Math.max(8, Math.min(x, innerWidth - el.offsetWidth - 8))}px`;
   el.style.top = `${Math.max(8, Math.min(y, innerHeight - el.offsetHeight - 8))}px`;
@@ -13598,15 +13595,16 @@ document.addEventListener('contextmenu', (e) => {
   else closePop();
 });
 // Browser-only shortcuts make no sense in an app.
-document.addEventListener('keydown', (e) => { if (e.ctrlKey && !e.shiftKey && ['s', 'p', 'u', 'g'].includes(e.key.toLowerCase())) e.preventDefault(); });
+document.addEventListener('keydown', (e) => { if (mainKey(e) && !e.shiftKey && ['s', 'p', 'u', 'g'].includes(e.key.toLowerCase())) e.preventDefault(); });
 document.addEventListener('dragstart', (e) => { if (e.target.tagName === 'IMG' || e.target.tagName === 'A') e.preventDefault(); });
-if (/Electron/.test(navigator.userAgent)) document.documentElement.classList.add('desktop');
+if (/Electron/.test(navigator.userAgent)) document.documentElement.classList.add('desktop', ...(MAC ? ['mac'] : []));
 // Window buttons (desktop app only): drawn by the page so their symbols sit exactly in the middle.
 // They go to the window through the desktop app's bridge (electron/preload.cjs), which reports maximize/restore back.
+// A Mac has its own three, at the top left (style.css leaves them room): none are drawn there.
 (() => {
   const ctl = $('#win-ctl');
   const desk = window.comedyDesktop;
-  if (!ctl || !document.documentElement.classList.contains('desktop') || !desk) return;
+  if (!ctl || MAC || !document.documentElement.classList.contains('desktop') || !desk) return;
   ctl.hidden = false;
   ctl.addEventListener('click', (e) => { const b = e.target.closest('[data-win]'); if (b) desk.win(b.dataset.win); });
   desk.onWinState((max) => {
@@ -13746,7 +13744,7 @@ function openMemory(edit) {
   if (edit !== undefined) {
     const k = list[edit] || { text: '', category: 'preference' };
     openModal(`<h2>${list[edit] ? 'Edit memory' : 'New memory'}</h2><p class="sub">One fact, preference or rule per memory works best.</p>
-      <div class="field"><label>What should be remembered?</label><textarea id="mem-text" placeholder="I use Windows 11 and prefer short answers.">${esc(k.text)}</textarea></div>
+      <div class="field"><label>What should be remembered?</label><textarea id="mem-text" placeholder="${esc(T('I use {0} and prefer short answers.', osWords(state.info.platform).name))}">${esc(k.text)}</textarea></div>
       <div class="field-row"><div class="field"><label>Kind</label><select id="mem-cat">${MEM_CATS.map((c) => `<option ${k.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
         <div class="field"><label>For</label><select id="mem-scope"><option value="">${esc(T('Every chat'))}</option>${[...new Set([k.project, state.current?.workspace].filter(Boolean))].map((w) => `<option value="${esc(w)}" ${sameFolder(k.project, w) ? 'selected' : ''} class="notranslate">${esc(T('Only {0}', wsName(w)))}</option>`).join('')}</select></div></div>
       <div class="modal-actions"><button class="btn" data-x="back">Back</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
@@ -13900,10 +13898,11 @@ function bindEvents() {
   $('#pr-list').addEventListener('click', (e) => { const r = e.target.closest('.pr-row'); if (r) jumpToPrompt(r.dataset.pr); });
   new ResizeObserver(updateJumpButtons).observe($('#messages'));
   document.addEventListener('keydown', (e) => {
-    // Ctrl+Home / Ctrl+End jump through the chat, except while typing (there they move the caret).
-    if (!e.ctrlKey || (e.key !== 'Home' && e.key !== 'End') || e.target.closest?.('input, textarea, [contenteditable]')) return;
+    // Ctrl+Home / Ctrl+End (⌘↑ / ⌘↓ on a Mac) jump through the chat, except while typing (there they move the caret).
+    const [first, last] = MAC ? ['ArrowUp', 'ArrowDown'] : ['Home', 'End'];
+    if (!mainKey(e) || (e.key !== first && e.key !== last) || e.target.closest?.('input, textarea, [contenteditable]')) return;
     if (!$('#messages').childElementCount || $('#main').classList.contains('is-empty')) return;
-    e.preventDefault(); jumpTo(e.key === 'Home' ? 'first' : 'latest');
+    e.preventDefault(); jumpTo(e.key === first ? 'first' : 'latest');
   });
   $('#open-models').onclick = openModels;
   $('#open-skills').onclick = () => openSkills();

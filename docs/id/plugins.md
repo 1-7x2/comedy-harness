@@ -41,7 +41,7 @@ Pengukurannya dibangun dari alat EveryInk yang dialihkan ke JavaScript (`lib/vis
 
 **Gambar warna** (2026-12-09, gagasan pengguna): setiap huruf menyebut warna titiknya sendiri: `R` merah, `O` oranye, `Y` kuning, `G` hijau, `T` teal/sian, `B` biru, `P` ungu, `M` merah muda/magenta, `C` cokelat (chocolate, karena `B` adalah biru), `W` putih, `S` abu-abu (silver, slate), `D` hitam (dark). Huruf kecil adalah warna yang sama dengan nuansa lebih gelap (`b` biru dongker, `r` merah tua, `s` abu-abu tua, `w` abu-abu muda). Detail yang digambar di atas latar (teks, garis) menang atas titiknya saat menutupi 12% darinya, jadi teks hitam di atas putih terbaca `WDWDW`. Legenda memberi hex masing-masing huruf di gambar itu. *Yang diterima model sebagai gambar* pada kartu menampilkan huruf-huruf di atas warnanya.
 
-Penglihatan bawaan tidak bisa mengenali apa sebuah objek, orang, atau hewan itu, dan laporan untuk model buta menyatakannya dengan jelas. Pertanyaan tentang gambar juga mendapat baris pengukuran terfokus yang ditempatkan tepat di sebelah pertanyaannya. Kode: `lib/vision/`, `public/plugins/vision.js`.
+Penglihatan bawaan tidak bisa mengenali apa sebuah objek, orang, atau hewan itu, dan laporan untuk model buta menyatakannya dengan jelas. Pertanyaan tentang gambar juga mendapat baris pengukuran terfokus yang ditempatkan tepat di sebelah pertanyaannya. Kode: `lib/vision/`, `public/plugins/vision.js`. Pembaca teksnya milik Windows atau Apple sendiri; di Linux Tesseract, setelah kamu memasangnya (`sudo apt install tesseract-ocr`). Di Linux, terminal dan versi browser membuka file JPEG dan WebP dengan ImageMagick, GTK, atau ffmpeg, mana yang ada.
 
 <a id="hidden-plugin-the-colour-picker"></a>
 

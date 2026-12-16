@@ -870,6 +870,12 @@ html.desktop #topbar { padding-right: 150px; }
 #win-ctl.max .g-restore { display: block; }
 #win-ctl.inactive button:not(:hover) svg { opacity: .45; }
 html.desktop #topbar button, html.desktop #chat-title, html.desktop .token-meter, html.desktop .brand button { -webkit-app-region: no-drag; }
+/* A Mac draws its own three window buttons at the top left (electron/main.js trafficLightPosition): the sidebar starts
+   below them, the top bar makes room for them while the sidebar is hidden, and its right side is free. */
+html.desktop.mac .brand { padding-top: 34px; }
+html.desktop.mac #topbar { padding-right: 14.4px; }
+html.desktop.mac #app.side-collapsed #topbar { padding-left: 84px; }
+@media (max-width: 860px) { html.desktop.mac #topbar { padding-left: 84px; } }
 
 /* Antigravity 2.0 Hero, Near-Chat Permission Popover, Customizations & Project Views */
 .ag-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--gap-10); padding: 36px 16px 20px; }

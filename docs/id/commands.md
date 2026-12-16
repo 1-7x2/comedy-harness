@@ -87,7 +87,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/init` | Buat atau perbarui file instruksi proyek |  | ✓ | ✓ | ✓ |
 | `/deep-research` | Teliti pertanyaan secara mendalam: /deep-research topik | pertanyaannya | ✓ | ✓ | ✓ |
 | `/rea` | Reverse Engineer Anything: periksa aplikasi, file, atau halaman (tanpa teks: tab REA) | aplikasi, berkas, atau halaman | ✓ | ✓ |  |
-| `/ide` | Buka Proyek saat ini di IDE / Explorer |  | ✓ |  |  |
+| `/ide` | Buka proyek ini di editor atau pengelola file |  | ✓ |  |  |
 | `/doctor` | Pemeriksaan penyiapan: alat, Git, GitHub, dan lingkungan |  | ✓ | ✓ |  |
 | `/env`, `/environments` | Lingkungan: folder, worktree, dan komputer jarak jauh | Terminal: discover | ✓ | ✓ |  |
 | `/skill-doctor` | Periksa setiap skill: yang salah atau perlu diketahui |  | ✓ | ✓ |  |

@@ -41,7 +41,7 @@ As medições são construídas a partir das ferramentas do EveryInk portadas pa
 
 **A imagem de cores** (2026-12-09, ideia do usuário): cada letra dá nome sozinha à cor do seu ponto: `R` vermelho, `O` laranja, `Y` amarelo, `G` verde, `T` azul-petróleo/ciano, `B` azul, `P` roxo, `M` rosa/magenta, `C` marrom (chocolate, já que `B` é azul), `W` branco, `S` cinza (prata, ardósia), `D` preto (escuro, dark). A minúscula é um tom mais escuro da mesma cor (`b` azul-marinho, `r` vermelho-escuro, `s` cinza-escuro, `w` cinza-claro). Um detalhe desenhado sobre o fundo (texto, uma linha) vence o seu ponto quando cobre 12% dele, então texto preto sobre branco aparece como `WDWDW`. A legenda dá o hex próprio de cada letra nessa imagem. O *O que o modelo recebe como imagem* do cartão mostra as letras sobre as suas cores.
 
-A visão integrada não consegue reconhecer o que é um objeto, uma pessoa ou um animal, e os relatórios para modelos cegos dizem isso com clareza. As perguntas sobre imagens também recebem linhas de medição focadas, colocadas logo ao lado da pergunta. Código: `lib/vision/`, `public/plugins/vision.js`.
+A visão integrada não consegue reconhecer o que é um objeto, uma pessoa ou um animal, e os relatórios para modelos cegos dizem isso com clareza. As perguntas sobre imagens também recebem linhas de medição focadas, colocadas logo ao lado da pergunta. Código: `lib/vision/`, `public/plugins/vision.js`. O leitor de texto é o do próprio Windows ou da Apple; no Linux é o Tesseract, depois de instalado (`sudo apt install tesseract-ocr`). No Linux, o terminal e a versão de navegador abrem arquivos JPEG e WebP com ImageMagick, GTK ou ffmpeg, o que houver.
 
 <a id="hidden-plugin-the-colour-picker"></a>
 

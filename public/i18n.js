@@ -10,6 +10,7 @@
 // they are. The AI's own language is set in its prompt (aiLanguageLine); it replies in the language you write in.
 // Shared by the page and the CLI (no DOM at import time).
 import { setNumberLang } from './numbers.js';
+import { macKeys } from './keys.js';
 
 // The app's languages. Native name first, as people look for their own language; English name under it.
 export const LANGS = [
@@ -161,12 +162,17 @@ function trIn(tb, text, exactOnly) {
   }
   return hit === null ? text : m[1] + hit + m[3];
 }
+// On a Mac, the keys a text names are the Mac's (public/keys.js), in English too.
+let macOn = false;
+export const useMacKeys = (on = true) => { macOn = !!on; };
+const busy = () => !!cur || macOn; // is there anything to change on the page?
+const shown = (text) => (macOn && text ? macKeys(text) : text);
 // Translates a UI string into the app's language, keeping the spaces around it. Unknown text comes back as it was.
-export const tr = (text, exactOnly = false) => trIn(cur, text, exactOnly);
+export const tr = (text, exactOnly = false) => shown(trIn(cur, text, exactOnly));
 // For text the code writes itself (a toast, a label): t('Moved “{0}” to {1}', a, b).
 export function t(en, ...args) {
   const out = cur ? (cur.dict.get(en) ?? (/\{\d+\}/.test(en) ? cur.pats.find((p) => p.key === en)?.out : null) ?? en) : en;
-  return fill(out, args);
+  return fill(shown(out), args);
 }
 // A reply the harness writes into the chat, in language c (loaded with ensureLang first): each paragraph is looked
 // up whole ("You rolled **4** on 1d6." matches "You rolled **{0}** on {1}{2}.{3}"); unknown ones stay as written.
@@ -268,7 +274,7 @@ function islands(root) {
 }
 // Translates everything under (and including) a node.
 export function translateIn(root) {
-  if (!cur || !root) return;
+  if (!busy() || !root) return;
   if (root.nodeType === 3) { if (!skipped(root.parentElement)) textNode(root); return; }
   if (root.nodeType !== 1 && root.nodeType !== 11) return;
   if (root.nodeType === 1) { if (skipped(root)) { if (root.matches('textarea, input')) attrsOf(root); islands(root); return; } attrsOf(root); }
@@ -301,16 +307,16 @@ function patchWriters() {
   if (patched) return;
   patched = true;
   const ih = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
-  Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, enumerable: ih.enumerable, get() { return ih.get.call(this); }, set(v) { ih.set.call(this, v); if (cur) translateIn(this); } });
+  Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, enumerable: ih.enumerable, get() { return ih.get.call(this); }, set(v) { ih.set.call(this, v); if (busy()) translateIn(this); } });
   const tc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
-  Object.defineProperty(Node.prototype, 'textContent', { configurable: true, enumerable: tc.enumerable, get() { return tc.get.call(this); }, set(v) { tc.set.call(this, v); if (cur && this.nodeType === 1) translateIn(this); } });
+  Object.defineProperty(Node.prototype, 'textContent', { configurable: true, enumerable: tc.enumerable, get() { return tc.get.call(this); }, set(v) { tc.set.call(this, v); if (busy() && this.nodeType === 1) translateIn(this); } });
   const ia = Element.prototype.insertAdjacentHTML;
-  Element.prototype.insertAdjacentHTML = function (where, html) { ia.call(this, where, html); if (cur) translateIn(where === 'beforebegin' || where === 'afterend' ? this.parentNode : this); };
+  Element.prototype.insertAdjacentHTML = function (where, html) { ia.call(this, where, html); if (busy()) translateIn(where === 'beforebegin' || where === 'afterend' ? this.parentNode : this); };
 }
 function watch() {
   if (observer) return;
   observer = new MutationObserver((recs) => {
-    if (!cur) return;
+    if (!busy()) return;
     for (const r of recs) {
       if (r.type === 'childList') { for (const n of r.addedNodes) if (n.isConnected) translateIn(n); }
       else if (r.type === 'characterData') { if (!skipped(r.target.parentElement)) textNode(r.target); }
@@ -352,10 +358,10 @@ export async function setLanguage(c) {
   if (want !== 'en') {
     try { strings = (await fetchPack(want)).strings; } catch (e) { console.warn(e.message); usePack('en'); applyRoot(); return 'en'; }
   }
-  if (cur) untranslate(document.documentElement);
+  if (busy()) untranslate(document.documentElement);
   usePack(want, strings);
   applyRoot();
-  if (cur) { patchWriters(); watch(); translateIn(document.documentElement); }
+  if (busy()) { patchWriters(); watch(); translateIn(document.documentElement); }
   try { localStorage.setItem('ch-lang', code); } catch { /* private mode */ }
   return code;
 }

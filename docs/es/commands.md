@@ -87,7 +87,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/init` | Crear o actualizar el archivo de instrucciones del proyecto |  | ✓ | ✓ | ✓ |
 | `/deep-research` | Investigar un tema a fondo: /deep-research tema | la pregunta | ✓ | ✓ | ✓ |
 | `/rea` | Reverse Engineer Anything: inspeccionar una app, archivo o página (sin texto: la pestaña REA) | una app, un archivo o una página | ✓ | ✓ |  |
-| `/ide` | Abrir el proyecto actual en el IDE / Explorador |  | ✓ |  |  |
+| `/ide` | Abrir este proyecto en tu editor o gestor de archivos |  | ✓ |  |  |
 | `/doctor` | Comprobación de configuración: herramientas, Git, GitHub y entornos |  | ✓ | ✓ |  |
 | `/env`, `/environments` | Entornos: carpetas, worktrees y máquinas remotas | Terminal: discover | ✓ | ✓ |  |
 | `/skill-doctor` | Revisar cada skill: qué falla o conviene saber |  | ✓ | ✓ |  |

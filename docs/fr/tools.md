@@ -155,7 +155,7 @@ Quatre outils créent des médias à partir de code, sans rien télécharger, en
 
 - `read_clipboard` et `write_clipboard` (demandent d’abord).
 - `list_windows` : les fenêtres visibles, avec processus, titre, taille et position.
-- `open_application` : une application par le nom que montre le menu Démarrer (« Discord », « Spotify »), un fichier, un dossier ou une adresse (demande d’abord). Une application déjà ouverte passe au premier plan au lieu de démarrer deux fois ; `if_running: "restart"` la ferme et la rouvre, `"new"` ouvre une autre fenêtre. Il n’a besoin d’aucun dossier de projet.
+- `open_application` : une application par le nom que montre le menu Démarrer (« Discord », « Spotify »), un fichier, un dossier ou une adresse (demande d’abord). Une application déjà ouverte passe au premier plan au lieu de démarrer deux fois ; `if_running: "restart"` la ferme et la rouvre, `"new"` ouvre une autre fenêtre. Il n’a besoin d’aucun dossier de projet. Sur un Mac, il cherche dans Applications ; sous Linux, dans le menu des apps, où il peut ouvrir une app mais pas la fermer.
 - `present_files` : une carte sous son appel d’outil pour chaque fichier que l’IA remet (son nom et sa taille, ou *Introuvable*), avec **Afficher dans le dossier**.
 - `push_notification` : une notification de bureau quand une longue tâche se termine.
 - `mcp_resources` : liste ou lit les ressources de tous les serveurs MCP connectés à la fois.

@@ -41,7 +41,7 @@ Die Messungen entstehen aus den nach JavaScript portierten Werkzeugen von EveryI
 
 **Das Farbbild** (2026-12-09, die Idee des Nutzers): Jeder Buchstabe nennt von sich aus die Farbe seiner Stelle: `R` Rot, `O` Orange, `Y` Gelb, `G` Grün, `T` Türkis/Cyan, `B` Blau, `P` Violett, `M` Pink/Magenta, `C` Braun (Chocolate, weil `B` für Blau steht), `W` Weiß, `S` Grau (Silber, Schiefer), `D` Schwarz (Dark). Kleinbuchstaben sind ein dunklerer Ton derselben Farbe (`b` Marineblau, `r` Dunkelrot, `s` Dunkelgrau, `w` Hellgrau). Ein auf den Hintergrund gezeichnetes Detail (Text, eine Linie) gewinnt seine Stelle, wenn es 12 % davon bedeckt, sodass schwarzer Text auf Weiß als `WDWDW` gelesen wird. Die Legende gibt für jeden Buchstaben sein eigenes Hex in diesem Bild an. Die Karte *Was das Modell als Bild bekommt* zeigt die Buchstaben auf ihren Farben.
 
-Die eingebaute Bilderkennung kann nicht erkennen, was ein Objekt, eine Person oder ein Tier ist, und die Berichte für blinde Modelle sagen das klar. Fragen zu Bildern bekommen außerdem gezielte Messzeilen direkt neben die Frage gelegt. Code: `lib/vision/`, `public/plugins/vision.js`.
+Die eingebaute Bilderkennung kann nicht erkennen, was ein Objekt, eine Person oder ein Tier ist, und die Berichte für blinde Modelle sagen das klar. Fragen zu Bildern bekommen außerdem gezielte Messzeilen direkt neben die Frage gelegt. Code: `lib/vision/`, `public/plugins/vision.js`. Den Text liest Windows oder macOS selbst; unter Linux ist es Tesseract, sobald du es installierst (`sudo apt install tesseract-ocr`). Unter Linux öffnen das Terminal und die Browser-Version JPEG- und WebP-Dateien mit ImageMagick, GTK oder ffmpeg, je nachdem, was da ist.
 
 <a id="hidden-plugin-the-colour-picker"></a>
 

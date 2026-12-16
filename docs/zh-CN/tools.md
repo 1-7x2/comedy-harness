@@ -155,7 +155,7 @@ Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式�
 
 - `read_clipboard` 和 `write_clipboard`（先询问）。
 - `list_windows`：可见的窗口，带进程、标题、大小和位置。
-- `open_application`：按“开始”菜单里显示的名称打开一个应用（“Discord”“Spotify”）、一个文件、一个文件夹或一个地址（先询问）。已经打开的应用会被带到前台，而不是再启动一次；`if_running: "restart"` 会关闭并重新打开它，`"new"` 会再开一个窗口。它不需要项目文件夹。
+- `open_application`：按“开始”菜单里显示的名称打开一个应用（“Discord”“Spotify”）、一个文件、一个文件夹或一个地址（先询问）。已经打开的应用会被带到前台，而不是再启动一次；`if_running: "restart"` 会关闭并重新打开它，`"new"` 会再开一个窗口。它不需要项目文件夹。在 Mac 上它在“应用程序”中查找；在 Linux 上在应用菜单中查找，在那里它能打开应用，但不能关闭应用。
 - `present_files`：AI 交给你的每个文件，在它的工具调用下面都有一张卡片（它的名称和大小，或者 *未找到*），带有 **在文件夹中显示**。
 - `push_notification`：一个耗时较长的工作完成时的桌面通知。
 - `mcp_resources`：一次列出或读取所有已连接 MCP 服务器的资源。

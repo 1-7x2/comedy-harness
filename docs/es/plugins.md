@@ -41,7 +41,7 @@ Las mediciones se construyen con las herramientas de EveryInk portadas a JavaScr
 
 **La imagen de color** (2026-12-09, idea del usuario): cada letra nombra por sí sola el color de su zona: `R` rojo, `O` naranja, `Y` amarillo, `G` verde, `T` turquesa/cian, `B` azul, `P` morado, `M` rosa/magenta, `C` marrón (chocolate, ya que `B` es azul), `W` blanco, `S` gris (plata, pizarra), `D` negro (oscuro). La minúscula es un tono más oscuro del mismo color (`b` azul marino, `r` rojo oscuro, `s` gris oscuro, `w` gris claro). Un detalle dibujado sobre el fondo (texto, una línea) gana su zona cuando la cubre en un 12 %, así que el texto negro sobre blanco se lee `WDWDW`. La leyenda da el hex propio de cada letra en esa imagen. *Lo que el modelo recibe como imagen*, en la tarjeta, muestra las letras sobre sus colores.
 
-La visión integrada no puede reconocer qué es un objeto, una persona o un animal, y los informes para modelos ciegos lo dicen con claridad. Las preguntas sobre imágenes también reciben líneas de medición centradas colocadas justo al lado de la pregunta. Código: `lib/vision/`, `public/plugins/vision.js`.
+La visión integrada no puede reconocer qué es un objeto, una persona o un animal, y los informes para modelos ciegos lo dicen con claridad. Las preguntas sobre imágenes también reciben líneas de medición centradas colocadas justo al lado de la pregunta. Código: `lib/vision/`, `public/plugins/vision.js`. El lector de texto es el propio de Windows o de Apple; en Linux es Tesseract, cuando lo instalas (`sudo apt install tesseract-ocr`). En Linux, la terminal y la versión de navegador abren archivos JPEG y WebP con ImageMagick, GTK o ffmpeg, el que haya.
 
 <a id="hidden-plugin-the-colour-picker"></a>
 

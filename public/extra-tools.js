@@ -589,7 +589,7 @@ export const EXTRA_TOOL_DEFS = [
   },
   {
     name: 'open_application',
-    description: 'Open an app by name (as the Start menu shows it: "Discord", "Google Chrome", "Calculator"), a file, a folder, or a web address (asks approval first). '
+    description: 'Open an app by name (as the Start menu, Launchpad or app menu shows it: "Discord", "Google Chrome", "Calculator"), a file, a folder, or a web address (asks approval first). '
       + 'An app that is already open comes to the front instead of opening twice; it waits for the app\'s window. No project folder is needed. To work inside the app afterwards (click, type), use the computer tool.',
     parameters: {
       type: 'object',

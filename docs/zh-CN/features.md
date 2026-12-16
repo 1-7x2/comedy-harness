@@ -96,7 +96,7 @@ Comedy Harness 能做的一切一览，以及聊天、草稿、文档和 Obsidia
 
 ## 快捷键
 
-Ctrl+N 新聊天 · Ctrl+K 搜索 · Enter 发送 · Shift+Enter 换行 · Esc 停止/取消 · AI 回答时按 Enter 会把消息加入队列（多条消息按顺序排队）· 在空输入框中按 ↑ 取回最后一条排队的消息 · Alt+Shift+F 专注模式 · Alt+Shift+Z 回退 · 右键单击聊天标题或文件夹标签：在 VS Code / Antigravity / 资源管理器中打开，复制路径
+Ctrl+N 新聊天 · Ctrl+K 搜索 · Enter 发送 · Shift+Enter 换行 · Esc 停止/取消 · AI 回答时按 Enter 会把消息加入队列（多条消息按顺序排队）· 在空输入框中按 ↑ 取回最后一条排队的消息 · Alt+Shift+F 专注模式 · Alt+Shift+Z 回退 · 右键单击聊天标题或文件夹标签：在 VS Code / Antigravity / 资源管理器中打开，复制路径 · 在 Mac 上：用 ⌘ 代替 Ctrl，⌘[ 和 ⌘] 为后退和前进
 
 ---
 

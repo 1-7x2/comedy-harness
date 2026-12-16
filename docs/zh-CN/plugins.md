@@ -41,7 +41,7 @@
 
 **色彩图**（2026-12-09，用户的主意）：每个字母自己说出它所在位置的颜色：`R` 红、`O` 橙、`Y` 黄、`G` 绿、`T` 青绿/青、`B` 蓝、`P` 紫、`M` 粉/品红、`C` 棕（chocolate，因为 `B` 已经是蓝）、`W` 白、`S` 灰（silver、slate）、`D` 黑（dark）。小写表示同一颜色更深的色调（`b` 藏青、`r` 深红、`s` 深灰、`w` 浅灰）。画在背景上的细节（文字、线条），当它覆盖该位置的 12% 时，就会占据这个位置，所以白底黑字读作 `WDWDW`。图例会给出那张图里每个字母自己的 hex。卡片上的 *模型收到的图像内容* 会把字母显示在它们的颜色上。
 
-内置视觉无法识别一个物体、人或动物是什么，面向看不见的模型的报告会直截了当地这样说明。关于图片的问题，还会得到紧挨着问题放置的、有针对性的测量行。代码：`lib/vision/`、`public/plugins/vision.js`。
+内置视觉无法识别一个物体、人或动物是什么，面向看不见的模型的报告会直截了当地这样说明。关于图片的问题，还会得到紧挨着问题放置的、有针对性的测量行。代码：`lib/vision/`、`public/plugins/vision.js`。文字读取使用 Windows 或 Apple 自带的功能；在 Linux 上使用 Tesseract，需要先安装（`sudo apt install tesseract-ocr`）。在 Linux 上，终端和浏览器版用 ImageMagick、GTK 或 ffmpeg 中已有的那个打开 JPEG 和 WebP 文件。
 
 <a id="hidden-plugin-the-colour-picker"></a>
 

@@ -10,6 +10,8 @@ import { app, BrowserWindow, Tray, Menu, globalShortcut, Notification, nativeIma
 import path from 'node:path';
 import fs from 'node:fs';
 import { createDock } from './dock.js';
+import { macMenu } from './macmenu.js';
+import { setAutostart } from '../lib/autostart.js';
 
 export const DESKTOP_DEFAULTS = { tray: true, closeToTray: false, hotkey: 'Ctrl+Alt+Space', openAtLogin: false, links: true, updateFeed: '' };
 // Before the app is ready: the scheme for artifacts and tool pages.
@@ -90,7 +92,10 @@ export function setupDesktop({ here, base, server, makeWindow, mainWindow, appWi
     if (!conf().tray && tray) { tray.destroy(); tray = null; }
     tray?.setContextMenu(trayMenu());
   };
-  global.electronLanguageChanged = () => applyTray(); // its menu in the language picked just now (server.js saveSettings)
+  const applyMenu = () => { if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate(macMenu({ T, openSettings: () => sendTo(showMain(), 'ch:link', { kind: 'settings' }) }))); };
+  applyMenu();
+  if (process.platform === 'darwin') app.on('activate', showMain); // the Dock icon, while the window waits in the menu bar
+  global.electronLanguageChanged = () => { applyTray(); applyMenu(); }; // their menus in the language picked just now (server.js saveSettings)
   // ---- the shortcut
   let hotkey = '';
   const applyHotkey = () => {
@@ -104,9 +109,9 @@ export function setupDesktop({ here, base, server, makeWindow, mainWindow, appWi
   };
   // ---- start at login (in the tray, without a window)
   const applyLogin = () => {
-    if (process.platform === 'linux') return;
     const args = ['--hidden-start'];
     if (!app.isPackaged) args.unshift(path.resolve(process.argv[1] || '.'));
+    if (process.platform === 'linux') { try { setAutostart(!!conf().openAtLogin, { exec: process.execPath, args }); } catch (e) { console.error(`Start at login: ${e.message}`); } return; }
     try { app.setLoginItemSettings({ openAtLogin: !!conf().openAtLogin, path: process.execPath, args }); } catch { /* not allowed here */ }
   };
   // ---- comedy:// links
@@ -141,8 +146,11 @@ export function setupDesktop({ here, base, server, makeWindow, mainWindow, appWi
     if (process.platform === 'win32' && app.isDefaultProtocolClient('comedy')) {
       opts.toastXml = `<toast launch="${esc(link)}" activationType="protocol"><visual><binding template="ToastGeneric"><text>${esc(opts.title)}</text><text>${esc(opts.body)}</text></binding></visual><actions><action content="${esc(T('Open'))}" arguments="${esc(link)}" activationType="protocol"/><action content="${esc(T('Dismiss'))}" arguments="dismiss" activationType="system"/></actions></toast>`;
     }
+    // A Mac: its own buttons (macOS shows them under Options, or on the notification when its style is Alerts).
+    if (process.platform === 'darwin') Object.assign(opts, { actions: [{ type: 'button', text: T('Open') }], closeButtonText: T('Dismiss') });
     const n = new Notification(opts);
-    n.on('click', () => { const w = showMain(); if (id) sendTo(w, 'ch:link', { kind: 'chat', chat: id }); });
+    const openIt = () => { const w = showMain(); if (id) sendTo(w, 'ch:link', { kind: 'chat', chat: id }); };
+    n.on('click', openIt); n.on('action', openIt);
     n.show();
     return true;
   };

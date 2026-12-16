@@ -155,7 +155,7 @@ Empat alat membuat media dari kode, tanpa apa pun yang diunduh, direkam, atau di
 
 - `read_clipboard` dan `write_clipboard` (bertanya dulu).
 - `list_windows`: jendela yang terlihat, dengan proses, judul, ukuran, dan posisi.
-- `open_application`: aplikasi dengan nama yang ditampilkan Start menu ("Discord", "Spotify"), file, folder, atau alamat (bertanya dulu). Aplikasi yang sudah terbuka dibawa ke depan alih-alih dimulai dua kali; `if_running: "restart"` menutup dan membukanya lagi, `"new"` membuka jendela lain. Tidak butuh folder proyek.
+- `open_application`: aplikasi dengan nama yang ditampilkan Start menu ("Discord", "Spotify"), file, folder, atau alamat (bertanya dulu). Aplikasi yang sudah terbuka dibawa ke depan alih-alih dimulai dua kali; `if_running: "restart"` menutup dan membukanya lagi, `"new"` membuka jendela lain. Tidak butuh folder proyek. Di Mac ia mencari di Applications; di Linux di menu aplikasi, tempat ia bisa membuka aplikasi tetapi tidak menutupnya.
 - `present_files`: kartu di bawah panggilan alatnya untuk setiap file yang diserahkan AI (nama dan ukurannya, atau *Tidak ditemukan*), dengan **Tampilkan di folder**.
 - `push_notification`: notifikasi desktop saat pekerjaan panjang selesai.
 - `mcp_resources`: mendaftar atau membaca resource dari setiap server MCP yang terhubung sekaligus.

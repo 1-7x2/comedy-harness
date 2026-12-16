@@ -439,7 +439,7 @@
 436	Open Customizations (Skills, Rules, REA, MCP)
 437	Add or manage Project workspaces
 438	Reverse Engineer Anything: inspect an app, file or page (no text: the REA tab)
-439	Open current Project in IDE / Explorer
+439	Open this project in your editor or file manager
 440	Switch to Chat mode (no file/cmd tools)
 441	Thinking: /think off|on|low|medium|high
 442	Rename this chat: /title New name
@@ -4169,3 +4169,27 @@
 4230	1 frame, with the tag the AI sees under it.
 4231	Chess
 4232	Chess with {0}
+4233	Open this folder in {0}
+4234	Show this file in {0}
+4235	Open folder in {0}
+4236	e.g. Answer briefly. I use {0} and VS Code. Puns are mandatory.
+4237	I use {0} and prefer short answers.
+4238	Installs, curl -o, {0}, ollama pull · even in Turbo
+4239	Saved setups: local folder, worktree or SSH
+4240	Not installed, so commands run unchanged. To use it, install RTK (github.com/rtk-ai/rtk) and restart Comedy Harness.
+4241	Where the AI works: a folder on this PC, an isolated Git worktree, or another machine over SSH. Each keeps its own variables and setup script.
+4242	Looking for SSH hosts…
+4243	Commands that get this environment ready, like installing packages. They run in bash.
+4244	About {0}
+4245	Settings…
+4246	Hide {0}
+4247	Hide others
+4248	Show all
+4249	Quit {0}
+4250	Redo
+4251	View
+4252	Window
+4253	Zoom
+4254	Bring all to front
+4255	Reading text in pictures needs Tesseract on Linux. Install it (Debian and Ubuntu: sudo apt install tesseract-ocr, Fedora: sudo dnf install tesseract, Arch: sudo pacman -S tesseract), then try again.
+4256	Only PNG and BMP pictures can be opened here. For JPEG, WebP and others, install ImageMagick (Debian and Ubuntu: sudo apt install imagemagick), then try again.

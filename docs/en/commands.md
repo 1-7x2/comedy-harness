@@ -87,7 +87,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/init` | Create or update the project instructions file |  | ✓ | ✓ | ✓ |
 | `/deep-research` | Research a question in depth: /deep-research topic | the question | ✓ | ✓ | ✓ |
 | `/rea` | Reverse Engineer Anything: inspect an app, file or page (no text: the REA tab) | an app, file or page | ✓ | ✓ |  |
-| `/ide` | Open current Project in IDE / Explorer |  | ✓ |  |  |
+| `/ide` | Open this project in your editor or file manager |  | ✓ |  |  |
 | `/doctor` | Setup check: tools, Git, GitHub and environments |  | ✓ | ✓ |  |
 | `/env`, `/environments` | Environments: folders, worktrees and remote machines | Terminal: discover | ✓ | ✓ |  |
 | `/skill-doctor` | Check every skill: what is wrong or worth knowing |  | ✓ | ✓ |  |

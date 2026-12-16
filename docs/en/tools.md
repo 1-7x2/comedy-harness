@@ -155,7 +155,7 @@ Four tools make media from code, with nothing downloaded, recorded or generated 
 
 - `read_clipboard` and `write_clipboard` (ask first).
 - `list_windows`: the visible windows, with process, title, size and position.
-- `open_application`: an app by the name the Start menu shows ("Discord", "Spotify"), a file, a folder or an address (asks first). An app that is already open comes to the front instead of starting twice; `if_running: "restart"` closes and reopens it, `"new"` opens another window. It needs no project folder.
+- `open_application`: an app by the name the Start menu shows ("Discord", "Spotify"), a file, a folder or an address (asks first). An app that is already open comes to the front instead of starting twice; `if_running: "restart"` closes and reopens it, `"new"` opens another window. It needs no project folder. On a Mac it looks in Applications; on Linux in the app menu, where it can open an app but not close one.
 - `present_files`: a card under its tool call for each file the AI hands over (its name and size, or *Not found*), with **Show in folder**.
 - `push_notification`: a desktop notification when a long job finishes.
 - `mcp_resources`: list or read the resources of every connected MCP server at once.

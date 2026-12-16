@@ -432,7 +432,7 @@
 436	Abrir Personalizações (Habilidades, Regras, REA, MCP)
 437	Adicionar ou gerenciar espaços de trabalho de projeto
 438	Reverse Engineer Anything: inspecionar um app, arquivo ou página (sem texto: a aba REA)
-439	Abrir o projeto atual no IDE / Explorador
+439	Abrir este projeto no seu editor ou gerenciador de arquivos
 440	Mudar para o modo Chat (sem ferramentas de arquivo/comando)
 441	Raciocínio: /think off|on|low|medium|high
 442	Renomear esta conversa: /title Novo nome
@@ -4155,3 +4155,27 @@
 4230	1 quadro, com a etiqueta que a IA vê embaixo.
 4231	Xadrez
 4232	Xadrez com {0}
+4233	Abrir esta pasta em {0}
+4234	Mostrar este arquivo em {0}
+4235	Abrir pasta em {0}
+4236	ex.: Responda de forma breve. Uso {0} e VS Code. Trocadilhos são obrigatórios.
+4237	Uso {0} e prefiro respostas curtas.
+4238	Instalações, curl -o, {0}, ollama pull · mesmo no Turbo
+4239	Configurações salvas: pasta local, worktree ou SSH
+4240	Não está instalado, então os comandos rodam sem mudanças. Para usar, instale o RTK (github.com/rtk-ai/rtk) e reinicie o Comedy Harness.
+4241	Onde a IA trabalha: uma pasta neste PC, um worktree do Git isolado ou outra máquina por SSH. Cada um guarda suas próprias variáveis e seu script de preparação.
+4242	Procurando hosts SSH…
+4243	Comandos que preparam este ambiente, como instalar pacotes. Eles rodam em bash.
+4244	Sobre o {0}
+4245	Ajustes…
+4246	Ocultar {0}
+4247	Ocultar outros
+4248	Mostrar tudo
+4249	Encerrar {0}
+4250	Refazer
+4251	Visualizar
+4252	Janela
+4253	Ampliar ou reduzir
+4254	Trazer tudo para a frente
+4255	Ler texto em imagens precisa do Tesseract no Linux. Instale-o (Debian e Ubuntu: sudo apt install tesseract-ocr, Fedora: sudo dnf install tesseract, Arch: sudo pacman -S tesseract) e tente de novo.
+4256	Aqui só dá para abrir imagens PNG e BMP. Para JPEG, WebP e outras, instale o ImageMagick (Debian e Ubuntu: sudo apt install imagemagick) e tente de novo.
