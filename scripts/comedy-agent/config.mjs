@@ -10,6 +10,8 @@ export const DEFAULT_OLLAMA_URL = 'http://127.0.0.1:11434';
 // Strata (a model server of its own, OpenAI-style): its models are listed beside Ollama's as "strata/<model>".
 export const DEFAULT_STRATA_URL = 'http://127.0.0.1:8080';
 export const STRATA_PREFIX = 'strata/';
+// A cloud model, asked with an API key saved in the app (keys.mjs, cloud.mjs): "cloud/<provider>/<model>".
+export const CLOUD_PREFIX = 'cloud/';
 export const DEFAULT_BOT_NAME = 'ComedyAgent[bot]';
 export const DEFAULT_BOT_EMAIL = '41898282+github-actions[bot]@users.noreply.github.com';
 export const DEFAULT_MENTION = '@ComedyAgent';
@@ -40,6 +42,9 @@ export const DEFAULT_CONFIG = Object.freeze({
     verifier: '',
     fixer: '',
   }),
+  // What is known about the cloud models the roles use (context, what they can do, the provider's name), so a job on
+  // GitHub needs no list of providers. The API keys are in keys.json next to this file, never in here.
+  cloudModels: Object.freeze({}),
   reviewMode: 'hybrid',
   reviewTools: 'auto',
   thinking: 'auto',
@@ -150,9 +155,30 @@ export function modelForName(config, name) {
   const hit = Object.entries(config?.usernames || {}).find(([, u]) => u.toLowerCase() === want.replace(/^@/, '').toLowerCase());
   return hit ? hit[0] : want;
 }
-// Which server runs a model ("Strata" or "Ollama"), for "via ..." on GitHub.
+// Which server runs a model ("Strata", "Ollama" or a cloud provider's name), for "via ..." on GitHub.
 export const isStrataModel = (model) => String(model || '').startsWith(STRATA_PREFIX);
-export const modelServer = (model) => (isStrataModel(model) ? 'Strata' : 'Ollama');
+export const isCloudModel = (model) => String(model || '').startsWith(CLOUD_PREFIX);
+export function cloudParts(model) {
+  const m = /^cloud\/([a-z0-9][a-z0-9-]{0,60})\/(\S+)$/.exec(String(model || ''));
+  return m ? { provider: m[1], model: m[2] } : null;
+}
+export function modelServer(model, config = null) {
+  if (isCloudModel(model)) return config?.cloudModels?.[model]?.provider || cloudParts(model)?.provider || 'the cloud';
+  return isStrataModel(model) ? 'Strata' : 'Ollama';
+}
+function cleanCloudModels(raw, used) {
+  const out = {};
+  for (const [name, v] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
+    if (!cloudParts(name) || !used.includes(name) || !v || typeof v !== 'object') continue;
+    out[name] = {
+      provider: String(v.provider || cloudParts(name).provider).replace(/[\r\n`<>]+/g, ' ').trim().slice(0, 80),
+      contextLength: Math.round(parseNum(v.contextLength, 0, 0, 100000000)), maxOut: Math.round(parseNum(v.maxOut, 0, 0, 10000000)),
+      capabilities: (Array.isArray(v.capabilities) ? v.capabilities : []).filter((c) => /^[a-z]{1,20}$/.test(c)).slice(0, 10),
+      ...(v.echo ? { echo: true } : {}),
+    };
+  }
+  return out;
+}
 // Every model name in a text (a warning, a progress line) replaced by its username, longest names first.
 export function hideModelNames(config, text) {
   let t = String(text ?? '');
@@ -193,6 +219,7 @@ export function sanitizeConfig(raw = {}) {
   const thinking = VALID_THINKING_MODES.includes(src.thinking) ? src.thinking : DEFAULT_CONFIG.thinking;
   const mentionRaw = String(src.mentionHandle || DEFAULT_MENTION).trim();
   const mentionHandle = mentionRaw ? (mentionRaw.startsWith('@') ? mentionRaw : `@${mentionRaw}`) : DEFAULT_MENTION;
+  const models = { default: cleanModelName(m.default), reviewer: cleanModelName(m.reviewer), verifier: cleanModelName(m.verifier), fixer: cleanModelName(m.fixer) };
   return {
     ollamaUrl,
     strataUrl: cleanServerUrl(src.strataUrl, DEFAULT_STRATA_URL),
@@ -201,12 +228,8 @@ export function sanitizeConfig(raw = {}) {
     strataProfile: /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(String(src.strataProfile || '').trim()) ? String(src.strataProfile).trim() : '',
     strataWaitMs: Math.round(parseNum(src.strataWaitMs, DEFAULT_CONFIG.strataWaitMs, 10000, 3600000)),
     usernames: cleanUsernames(src.usernames),
-    models: {
-      default: cleanModelName(m.default),
-      reviewer: cleanModelName(m.reviewer),
-      verifier: cleanModelName(m.verifier),
-      fixer: cleanModelName(m.fixer),
-    },
+    models,
+    cloudModels: cleanCloudModels(src.cloudModels, Object.values(models)),
     reviewMode,
     reviewTools,
     thinking,
@@ -317,6 +340,7 @@ export function saveConfig(patch = {}, { configPath, env = process.env } = {}) {
       ...prev.models,
       ...(patch.models && typeof patch.models === 'object' ? patch.models : {}),
     },
+    cloudModels: { ...prev.cloudModels, ...(patch.cloudModels && typeof patch.cloudModels === 'object' ? patch.cloudModels : {}) },
   });
   // Validate explicit ollamaUrl updates strictly so invalid URLs raise an error to callers/UI.
   if (patch.ollamaUrl !== undefined) {

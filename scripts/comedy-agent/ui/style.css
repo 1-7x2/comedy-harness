@@ -231,7 +231,7 @@ code { font: 12.5px var(--mono); background: var(--code-bg); padding: 1px 6px; b
 .btn-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .btn-row.end { justify-content: flex-end; }
 
-input[type="text"], input[type="number"], select {
+input[type="text"], input[type="password"], input[type="number"], select {
   height: 36px;
   background: var(--code-bg);
   border: 1px solid var(--line-2);
@@ -241,7 +241,7 @@ input[type="text"], input[type="number"], select {
   outline: none;
   width: 100%;
 }
-input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: var(--accent); }
+input[type="text"]:focus, input[type="password"]:focus, input[type="number"]:focus, select:focus { border-color: var(--accent); }
 select option { background: #1f1f1f; color: var(--text); }
 
 /* Toolbar, role tabs, segmented controls */
@@ -385,6 +385,15 @@ select option { background: #1f1f1f; color: var(--text); }
 .username-form input[type="text"] { height: 28px; max-width: 240px; font: 12.5px var(--mono); }
 .strata-start-note { margin: 2px 0 0; font-size: 12px; }
 .small-note { font-size: 12px; margin-top: 2px; }
+.small-note a { color: var(--accent-2); }
+.provider-row {
+  display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+  padding: 10px 14px; text-align: left; cursor: pointer;
+  color: var(--text); font: inherit; background: transparent;
+  border: 1px dashed var(--line-2); border-radius: 10px;
+}
+.provider-row:hover { background: var(--hover); }
+.provider-act { margin-left: auto; color: var(--muted); font-size: 12.5px; font-weight: 600; }
 .wrap-row { flex-wrap: wrap; }
 .uname-input-field { min-width: 190px; flex: 0 1 240px; }
 .usernames-list { display: flex; flex-direction: column; gap: 6px; }

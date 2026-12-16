@@ -6,8 +6,10 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DEFAULT_PORT, VALID_REVIEW_MODES, VALID_REVIEW_TOOLS, VALID_THINKING_MODES, defaultConfigPath, loadConfig, saveConfig, resetConfig } from './config.mjs';
+import { DEFAULT_PORT, VALID_REVIEW_MODES, VALID_REVIEW_TOOLS, VALID_THINKING_MODES, cloudParts, defaultConfigPath, isCloudModel, loadConfig, saveConfig, resetConfig } from './config.mjs';
 import { checkHealth, listModels, listStrataModels, matchInstalledModel, pickModel } from './ollama.mjs';
+import { addProviderKey, allCloudModels, cloudModelByName, cloudModelInfo, providerChoices, removeProviderKey } from './cloud.mjs';
+import { keyProtection, keysPath, listConnections } from './keys.mjs';
 import {
   prepareStrataStart,
   STRATA_TASK,
@@ -24,7 +26,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '..', '..');
 const CLI = 'node scripts/comedy-agent/cli.mjs';
 const ROLES = ['default', 'reviewer', 'verifier', 'fixer'];
-const BOOLEAN_FLAGS = new Set(['help', 'json', 'local', 'post', 'no-open', 'token', 'status', 'auto', 'dry-run', 'start-now', 'no-boot']);
+const BOOLEAN_FLAGS = new Set(['help', 'json', 'local', 'post', 'no-open', 'token', 'status', 'auto', 'dry-run', 'start-now', 'no-boot', 'cloud']);
 const ROLE_ENV = {
   default: ['COMEDY_AGENT_MODEL', 'LLM_MODEL'],
   reviewer: ['COMEDY_AGENT_REVIEWER_MODEL'],
@@ -62,15 +64,16 @@ const COMMANDS = [
   {
     name: 'models',
     summary: 'List installed Ollama models and the roles that use them.',
-    usage: 'models [--json]',
+    usage: 'models [--cloud] [--json]',
     options: [
+      ['--cloud', 'Also list every model of the providers with a saved API key (see "keys").'],
       ['--json', 'Print machine-readable JSON instead of a table.'],
     ],
-    examples: [`${CLI} models`, `${CLI} models --json`],
+    examples: [`${CLI} models`, `${CLI} models --cloud`, `${CLI} models --json`],
   },
   {
     name: 'use',
-    summary: 'Switch the Ollama model used by a role.',
+    summary: 'Switch the model used by a role (Ollama, Strata, or a cloud model with a saved API key).',
     usage: 'use <model> [--role default|reviewer|verifier|fixer]',
     options: [
       ['--role <role>', `Role to update (default: default). One of: ${ROLES.join(', ')}.`],
@@ -78,6 +81,21 @@ const COMMANDS = [
     examples: [
       `${CLI} use qwen2.5-coder:7b --role reviewer`,
       `${CLI} use gemma4:e4b`,
+      `${CLI} use cloud/openrouter/<model> --role reviewer`,
+    ],
+  },
+  {
+    name: 'keys',
+    summary: 'Save, list or remove API keys of cloud providers (OpenAI, Anthropic, OpenRouter, ...).',
+    usage: 'keys [--json] | keys providers | keys add <provider> [--url <address>] | keys remove <provider>',
+    options: [
+      ['--url <address>', 'The server\'s address, for providers that need one (custom, azure, cloudflare-*).'],
+      ['--json', 'Print the saved providers as JSON (never the keys).'],
+    ],
+    examples: [
+      `${CLI} keys add openrouter   (asks for the key without showing it)`,
+      `${CLI} keys add custom --url http://127.0.0.1:1234/v1`,
+      `${CLI} keys remove openrouter`,
     ],
   },
   {
@@ -102,7 +120,7 @@ const COMMANDS = [
       ['--pr <number>', 'Review this pull request.'],
       ['--local', 'Review the current branch and uncommitted changes against main (default when --pr is omitted).'],
       ['--post', 'Publish the review to the pull request. Without it the review is a dry run.'],
-      ['--model <name>', 'Use this installed Ollama model for the review.'],
+      ['--model <name>', 'Use this model for the review (installed on Ollama, strata/..., or cloud/...).'],
       ['--mode <mode>', 'Review mode for this run only: hybrid, deep, or automated.'],
     ],
     examples: [
@@ -203,7 +221,7 @@ function findCommand(name) {
 function printHelp(name = '') {
   const command = name ? findCommand(name) : null;
   if (!command) {
-    out(`${bold('ComedyAgent')} - local Ollama PR reviewer, auto-fixer, and Model Switcher app.`);
+    out(`${bold('ComedyAgent')} - PR reviewer and auto-fixer on your own PC, with local or cloud models, and its Model Switcher app.`);
     out();
     out(`${bold('Usage')}  ${CLI} <command> [options]`);
     out();
@@ -300,6 +318,7 @@ function formatGb(bytes) {
 }
 
 function memoryStatus(model) {
+  if (model.server === 'cloud') return 'cloud';
   if (!model.loaded) return 'not loaded';
   if (model.sizeVram > 0) return `GPU ${formatGb(model.sizeVram)} GB`;
   return 'in memory';
@@ -444,11 +463,22 @@ async function commandApp(flags) {
   return 0;
 }
 
+// This PC's models, and those of the providers with a saved key (cloud). With Ollama down, the cloud models alone.
+async function everyModel(config) {
+  const cloud = await allCloudModels();
+  let own = [];
+  try { own = await listModels(config.ollamaUrl, { strataUrl: config.strataUrl }); } catch (err) { if (!cloud.models.length) throw err; }
+  return { own, cloud, models: [...own, ...cloud.models] };
+}
+
 async function commandModels(flags) {
   const config = loadConfig();
-  let models;
+  let models; let cloud;
   try {
-    models = await listModels(config.ollamaUrl, { strataUrl: config.strataUrl });
+    const all = await everyModel(config);
+    cloud = all.cloud;
+    const used = Object.values(config.models);
+    models = on(flags, 'cloud') || on(flags, 'json') ? all.models : all.models.filter((m) => m.server !== 'cloud' || used.includes(m.name));
   } catch (err) {
     return ollamaDown(config, err);
   }
@@ -467,7 +497,8 @@ async function commandModels(flags) {
   }
 
   out(`${bold('Ollama models')} ${dim(`at ${config.ollamaUrl}`)}`);
-  out(`  ${dim('Review mode:')} ${config.reviewMode}   ${dim('Installed:')} ${models.length}`);
+  out(`  ${dim('Review mode:')} ${config.reviewMode}   ${dim('Installed:')} ${models.filter((m) => m.server !== 'cloud').length}`);
+  for (const p of cloud.providers) out(`  ${dim(`${p.name}:`)} ${p.count} models${on(flags, 'cloud') ? '' : dim('  (models --cloud lists them)')}${p.error ? yellow(`  ${shorten(p.error, 160)}`) : ''}`);
 
   if (!models.length) {
     out();
@@ -485,7 +516,7 @@ async function commandModels(flags) {
     out();
     out(yellow('Roles pointing at models Ollama does not list:'));
     for (const { role, wanted } of missing) {
-      out(`  ${role} is set to "${wanted}". Install it with: ollama pull ${wanted}`);
+      out(`  ${role} is set to "${wanted}". ${isCloudModel(wanted) ? `Save its API key with: ${CLI} keys add ${cloudParts(wanted)?.provider || '<provider>'}` : `Install it with: ollama pull ${wanted}`}`);
     }
   }
 
@@ -506,12 +537,17 @@ async function commandUse(flags, positionals) {
   const config = loadConfig();
   let models;
   try {
-    models = await listModels(config.ollamaUrl, { strataUrl: config.strataUrl });
+    models = isCloudModel(wanted) ? (await allCloudModels()).models : await listModels(config.ollamaUrl, { strataUrl: config.strataUrl });
   } catch (err) {
     return ollamaDown(config, err);
   }
 
-  const match = matchInstalledModel(wanted, models);
+  const match = matchInstalledModel(wanted, models) || cloudModelByName(wanted);
+  if (!match && isCloudModel(wanted)) {
+    ewrite(`${red('Error:')} There is no API key for "${cloudParts(wanted)?.provider || wanted}" yet.`);
+    ewrite(`  Save it with: ${CLI} keys add ${cloudParts(wanted)?.provider || '<provider>'}`);
+    return 1;
+  }
   if (!match) {
     ewrite(`${red('Error:')} "${wanted}" is not installed on Ollama at ${config.ollamaUrl}.`);
     if (models.length) {
@@ -525,8 +561,9 @@ async function commandUse(flags, positionals) {
   }
 
   const previous = String(config.models[role] || '').trim();
-  const saved = saveConfig({ models: { [role]: match.name } });
+  const saved = saveConfig({ models: { [role]: match.name }, ...(match.server === 'cloud' ? { cloudModels: { [match.name]: cloudModelInfo(match) } } : {}) });
   out(`${green('Updated')} ${role} model -> ${bold(match.name)}${modelSummary(match)}${previous && previous !== match.name ? dim(` (was ${previous})`) : ''}`);
+  if (match.server === 'cloud') out(yellow(`  The code a review or fix reads is sent to ${match.provider}, which bills your key.`));
   // A Strata model: how a review starts Strata when it isn't running (strata.mjs).
   if (match.server === 'strata' && saved.config.strataAutoStart !== false) {
     const prep = await prepareStrataStart(saved.config);
@@ -542,6 +579,71 @@ async function commandUse(flags, positionals) {
     out(yellow(`  Note: ${overriding[0]} is set in this shell and overrides the saved value until you unset it.`));
   }
   return 0;
+}
+
+// A key from the keyboard without showing it, or from a pipe. Never from the command line, which other programs can see.
+async function readSecret(question) {
+  const { stdin } = process;
+  if (!stdin.isTTY) {
+    let text = '';
+    for await (const part of stdin) text += part;
+    return text.trim();
+  }
+  process.stdout.write(question);
+  stdin.setRawMode(true); stdin.setEncoding('utf8'); stdin.resume();
+  return new Promise((resolve) => {
+    let text = '';
+    const done = (value) => { stdin.off('data', read); stdin.setRawMode(false); stdin.pause(); out(); resolve(value.trim()); };
+    const read = (chunk) => {
+      for (const ch of chunk) {
+        if (ch === '\r' || ch === '\n') return done(text);
+        if (ch === '\u0003' || ch === '\u001b') return done('');
+        if (ch === '\b' || ch === '\u007f') text = text.slice(0, -1); else text += ch;
+      }
+    };
+    stdin.on('data', read);
+  });
+}
+
+async function commandKeys(flags, positionals) {
+  const action = String(positionals[1] || 'list').toLowerCase();
+  const provider = String(positionals[2] || '').trim().toLowerCase();
+  const file = keysPath();
+  if (action === 'list') {
+    const saved = listConnections(file);
+    if (on(flags, 'json')) { out(JSON.stringify({ file, saved }, null, 2)); return 0; }
+    out(bold('API keys'));
+    if (!saved.length) out(`  ${dim('None saved. Add one with:')} ${CLI} keys add <provider>`);
+    for (const c of saved) out(`  ${c.name} ${dim(`(${c.id})`)}  ${c.hasKey ? `key ending in ${c.hint || '...'}` : 'no key'}  ${dim(c.baseUrl)}`);
+    out(`  ${dim(keyProtection())}`);
+    out(`  ${dim('File:')} ${file}`);
+    return 0;
+  }
+  const choices = await providerChoices();
+  if (action === 'providers') {
+    for (const p of choices) out(`  ${green(p.id.padEnd(28))}${p.name}${p.keyUrl ? dim(`  ${p.keyUrl}`) : ''}${p.needsUrl ? dim('  (needs --url)') : ''}`);
+    return 0;
+  }
+  if (action === 'add') {
+    const p = choices.find((x) => x.id === provider);
+    if (!p) return usageError('keys', `${provider ? `"${provider}" isn't a provider I know` : 'Which provider?'} "keys providers" lists them.`);
+    const baseUrl = valueOf(flags, 'url');
+    if (p.needsUrl && !baseUrl) return usageError('keys', `${p.name} needs its address: --url ${p.baseUrl}`);
+    const key = await readSecret(`API key for ${p.name}${p.keyOptional ? ' (Enter for none)' : ''} (it isn't shown): `);
+    const added = await addProviderKey({ provider, key, baseUrl });
+    if (!added.ok) { ewrite(`${red('Error:')} ${added.error}`); return 1; }
+    out(`${green('Saved')} the ${p.name} key. ${added.note || `${added.count} models: ${CLI} models --cloud`}`);
+    out(`  ${dim('Pick one with')} ${CLI} use cloud/${p.id}/<model> --role <${ROLES.join('|')}>`);
+    return 0;
+  }
+  if (action === 'remove') {
+    if (!provider) return usageError('keys', 'Which provider\'s key?');
+    const { removed, cleared } = removeProviderKey(provider);
+    if (!removed) { ewrite(`${red('Error:')} There is no saved key for "${provider}".`); return 1; }
+    out(`${green('Removed')} the key of ${provider}.${cleared.length ? ` Back to automatic: ${cleared.join(', ')}.` : ''}`);
+    return 0;
+  }
+  return usageError('keys', `Unknown action "${action}".`);
 }
 
 async function commandUsername(positionals) {
@@ -675,8 +777,10 @@ async function commandStatus() {
     out(`  ${dim('Status')}    ${green('running')}${health.version ? dim(` (version ${health.version})`) : ''}`);
     let models = [];
     let modelError = null;
+    let cloudModels = [];
     try {
       models = await listModels(config.ollamaUrl, { strataUrl: config.strataUrl });
+      cloudModels = (await allCloudModels()).models;
     } catch (err) {
       modelError = err;
     }
@@ -687,7 +791,7 @@ async function commandStatus() {
     } else {
       out(`  ${dim('Models')}    ${models.length} installed: ${models.map((model) => model.name).join(', ')}`);
       for (const role of ROLES) {
-        const picked = pickModel({ config, role, models });
+        const picked = pickModel({ config, role, models: [...models, ...cloudModels] });
         const note = picked.warning ? dim(` (${picked.warning})`) : '';
         out(`  ${dim(role.padEnd(9))}${picked.model || 'none'}${note}`);
       }
@@ -703,6 +807,12 @@ async function commandStatus() {
     const bg = getStrataBackgroundStatus(config);
     out(`  ${dim('Auto-boot')} ${config.strataStartOnBoot ? green('on') : yellow('off')}   ${dim('Wake on review')} ${config.strataAutoStart ? green('on') : yellow('off')}`);
     out(`  ${dim('Bg task')}   ${bg.installed ? green(`${bg.name} (${bg.atLogon ? 'at sign-in + wake' : bg.state})`) : yellow('not installed')}${bg.profile ? dim(` · profile ${bg.profile}`) : ''}`);
+  }
+  const keys = listConnections(keysPath());
+  if (keys.length) {
+    out();
+    out(bold('API keys'));
+    for (const c of keys) out(`  ${c.name}  ${dim(c.hasKey ? `key ending in ${c.hint || '...'}` : 'no key')}`);
   }
   const unameEntries = Object.entries(config.usernames || {});
   if (unameEntries.length) {
@@ -1016,6 +1126,7 @@ export async function main(argv = process.argv.slice(2)) {
     case 'app': return commandApp(flags);
     case 'models': return commandModels(flags);
     case 'use': return commandUse(flags, positionals);
+    case 'keys': return commandKeys(flags, positionals);
     case 'username': return commandUsername(positionals);
     case 'mode': return commandMode(flags, positionals);
     case 'review': return commandReview(flags);

@@ -19,8 +19,9 @@ import path from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
-import { loadConfig, sanitizeConfig, isExplicitOpenAICompatUrl, isStrataModel, displayModel, modelServer, hideModelNames, DEFAULT_BOT_NAME, DEFAULT_BOT_EMAIL, DEFAULT_MENTION } from './config.mjs';
+import { loadConfig, sanitizeConfig, isExplicitOpenAICompatUrl, isStrataModel, isCloudModel, modelForName, displayModel, modelServer, hideModelNames, DEFAULT_BOT_NAME, DEFAULT_BOT_EMAIL, DEFAULT_MENTION } from './config.mjs';
 import { chat, listModels, pickModel, showModel, stripThinking, detectModelTier } from './ollama.mjs';
+import { cloudModelForRole } from './cloud.mjs';
 import { ensureStrata, neededStrataModel } from './strata.mjs';
 
 export const IMPLEMENT_LABEL = 'comedy-agent/implement';
@@ -209,9 +210,9 @@ export function checkTestTampering(repoDir, changedFiles = [], { base = 'HEAD' }
 // ------------------------------------------------------------------------------------------------ commits
 const cleanName = (s) => String(s ?? '').replace(/[<>\r\n]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
 const isEmail = (s) => /^[^\s<>@]+@[^\s<>@]+$/.test(String(s ?? ''));
-// model: what GitHub shows for the model (its username, if it has one); via: the server that ran it (Ollama or Strata).
-// A line that says "via Ollama", said of a model Strata ran.
-const viaServer = (model, text) => (modelServer(model) === 'Ollama' ? text : text.replace(' via Ollama', ` via ${modelServer(model)}`));
+// model: what GitHub shows for the model (its username, if it has one); via: the server that ran it (Ollama, Strata or a
+// cloud provider). A line that says "via Ollama", said of a model something else ran.
+const viaServer = (conf, model, text) => (modelServer(model) === 'Ollama' ? text : text.replace(' via Ollama', () => ` via ${modelServer(model, conf)}`));
 export function formatCommitMessage({ summary = '', body = '', requesterName = '', requesterEmail = '', botName = DEFAULT_BOT_NAME, botEmail = DEFAULT_BOT_EMAIL, model = '', via = 'Ollama', coAuthors = [] } = {}) {
   const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
   let subject = oneLine(String(summary ?? '').split(/\r?\n/).find((l) => l.trim()) || '');
@@ -808,9 +809,10 @@ export function createToolbox({ repoDir, beforeDir = '', allowWrite = false, pro
 // ------------------------------------------------------------------------------------------------ the model loop
 export const supportsTools = (info) => !info?.capabilities?.length || info.capabilities.includes('tools');
 export function ctxLimit(modelInfo, conf) {
-  const max = Number(modelInfo?.contextLength) || 16384;
+  const max = Number(modelInfo?.contextLength) || (modelInfo?.cloud ? 32768 : 16384);
   // Auto mode caps at 16k so 4B-12B local models stay completely in VRAM on 6-8 GB GPUs (explicit numCtx overrides).
-  return Number(conf?.numCtx) > 0 ? Math.min(max, Math.max(2048, Number(conf.numCtx))) : Math.min(max, 16384);
+  // A cloud model has no such limit, but every token is paid for: 64k.
+  return Number(conf?.numCtx) > 0 ? Math.min(max, Math.max(2048, Number(conf.numCtx))) : Math.min(max, modelInfo?.cloud ? 65536 : 16384);
 }
 // The context a request needs: code is about 2.6 characters a token, plus room for the answer. Passed to Ollama
 // explicitly, so a prompt is never cut at the front (where the instructions are).
@@ -850,7 +852,7 @@ export async function runToolLoop({ conf, model, modelInfo, messages, toolbox, m
   const compact = () => {
     for (const i of [...resultAt].sort((a, b) => a - b)) {
       if (messageChars(msgs) <= budget) break;
-      if (String(msgs[i].content).length > 300) msgs[i] = { ...msgs[i], content: '[older tool output removed to save room; call the tool again if you still need it]' };
+      if (String(msgs[i].content).length > 300) msgs[i] = { ...msgs[i], content: '[older tool output removed to save room; call the tool again if you still need it]', ...(modelInfo?.cloud ? { shortened: true } : {}) };
     }
   };
   const ask = async (list, tools) => {
@@ -880,7 +882,8 @@ export async function runToolLoop({ conf, model, modelInfo, messages, toolbox, m
       break;
     }
     const asText = res.toolsUnsupported || toolCalls.some((tc) => String(tc.id).startsWith('rescued_'));
-    msgs.push(asText ? { role: 'assistant', content: res.content || '' } : { role: 'assistant', content: res.content || '', tool_calls: toolCalls.map((tc) => ({ function: { name: tc.name, arguments: tc.arguments } })) });
+    // (keep: what a cloud provider wants back with its own answer, cloud.mjs)
+    msgs.push(asText ? { role: 'assistant', content: res.content || '' } : { role: 'assistant', content: res.content || '', tool_calls: toolCalls.map((tc) => ({ function: { name: tc.name, arguments: tc.arguments } })), ...(res.keep ? { keep: res.keep } : {}) });
     for (const tc of toolCalls) {
       if (signal?.aborted) break;
       try { onProgress?.({ stage: 'tool', phase: 'tool', message: `${tc.name} ${JSON.stringify(tc.arguments).slice(0, 160)}`, turn: turns }); } catch { /* progress is only shown */ }
@@ -907,10 +910,19 @@ const rawUrlOf = (env) => String(env?.COMEDY_AGENT_OLLAMA_URL || env?.LLM_BASE_U
 // The model for a role (reviewer, verifier, fixer) and what Ollama (or Strata) knows about it. Fails in plain words when
 // neither can be reached or neither has a model. Strata's models are listed beside Ollama's as strata/<model>.
 // A role set to a Strata model that Strata isn't serving yet: Strata is started first and waited for (strata.mjs);
-// log gets a line when that happens.
-export async function resolveRoleModel(conf, role, { fetchImpl = globalThis.fetch, env = process.env, preferTools = false, models: given, log } = {}) {
+// log gets a line when that happens. A role set to a cloud model needs neither server; without its API key a model on
+// this PC does the work instead, with a warning that says so.
+export async function resolveRoleModel(config, role, { fetchImpl = globalThis.fetch, env = process.env, preferTools = false, models: given, log } = {}) {
   const raw = rawUrlOf(env); const openAi = isExplicitOpenAICompatUrl(raw);
   const early = [];
+  let conf = config;
+  const cloud = await cloudModelForRole(config, role, { env });
+  if (cloud && !cloud.error) return { model: cloud.model, modelInfo: cloud.modelInfo, warnings: [], models: given, rawBaseUrl: raw };
+  if (cloud) {
+    early.push(`${cloud.error} A model on this PC was used instead.`);
+    const own = (m) => (isCloudModel(modelForName(config, m)) ? '' : m);
+    conf = { ...config, models: Object.fromEntries(Object.entries(config.models).map(([r, m]) => [r, own(m)])) };
+  }
   // (a list from the reviewer's turn without this role's Strata model is looked at again once Strata is up)
   const strataModel = neededStrataModel(conf, role);
   let models = given && !(strataModel && !given.some((m) => m.name === strataModel)) ? given : undefined;
@@ -1260,7 +1272,7 @@ export async function runAutoFix({ repoDir = process.cwd(), workDir, repo, pr, s
   else {
     const message = formatCommitMessage({
       summary: `Auto-fix: ${findings.length ? findings.map((f) => str(f.title, 80)).slice(0, 2).join('; ') : `failed builds (${broken || 'see the log'})`}`,
-      body: (v.retryReply || first.reply).slice(0, 3000), requesterName, requesterEmail, botName: conf.botName, botEmail: conf.botEmail, model: displayModel(conf, first.model), via: modelServer(first.model),
+      body: (v.retryReply || first.reply).slice(0, 3000), requesterName, requesterEmail, botName: conf.botName, botEmail: conf.botEmail, model: displayModel(conf, first.model), via: modelServer(first.model, conf),
     });
     try { result.sha = commitFiles(root, v.changed, message, conf); } catch (e) { result.reason = `git commit failed: ${firstLine(e)}`; return result; }
     progress('push', `git push origin ${branch}`);
@@ -1279,7 +1291,7 @@ export async function runAutoFix({ repoDir = process.cwd(), workDir, repo, pr, s
     '**Checks:**', renderChecks(v), '',
     outcome, '',
     `The label \`${NO_AUTO_FIX_LABEL}\` turns this off for a pull request.`,
-    viaServer(first.model, `<sub>ComedyAgent auto-fix with \`${quietText(displayModel(conf, first.model), 200)}\` via Ollama.</sub>`),
+    viaServer(conf, first.model, `<sub>ComedyAgent auto-fix with \`${quietText(displayModel(conf, first.model), 200)}\` via Ollama.</sub>`),
   ].join('\n');
   if (!dryRun) {
     try { postComment(gh, repo, pr, result.comment); result.posted = true; } catch (e) { result.reason = `${result.reason ? `${result.reason} ` : ''}The comment couldn't be posted: ${firstLine(e)}`; }
@@ -1455,14 +1467,14 @@ async function respondOnce({ repoDir = process.cwd(), eventName = '', action = '
     } else if (v.changed.length && dryRun) outcome = 'Dry run: the change is in the working tree, nothing was committed or pushed.';
     else if (v.changed.length) {
       const subject = result.mode === 'implement' ? `${str(title, 60) || `Issue #${number}`} (#${number})` : `${str(request.replace(/@[\w-]+/g, '').trim(), 60) || 'Change asked for'} (#${number})`;
-      const message = formatCommitMessage({ summary: subject, body: result.reply.slice(0, 3000), requesterName: who.name, requesterEmail: who.email, botName: conf.botName, botEmail: conf.botEmail, model: displayModel(conf, result.model), via: modelServer(result.model) });
+      const message = formatCommitMessage({ summary: subject, body: result.reply.slice(0, 3000), requesterName: who.name, requesterEmail: who.email, botName: conf.botName, botEmail: conf.botEmail, model: displayModel(conf, result.model), via: modelServer(result.model, conf) });
       result.sha = commitFiles(root, v.changed, message, conf);
       progress('push', `git push origin ${result.branch}`);
       const p = pushBranch(root, result.branch, env);
       result.pushed = p.pushed;
       if (!p.pushed) { result.reason = p.reason; outcome = `The change could not be pushed. ${p.reason}`; }
       else if (result.mode === 'implement') {
-        const prBody = [`Closes #${number}`, '', quietText(result.reply, 30000), '', '### Checks', renderChecks(v), '', viaServer(result.model, `<sub>Opened by ComedyAgent with \`${quietText(displayModel(conf, result.model), 200)}\` via Ollama, for ${quietText(`@${actor}`)}.</sub>`)].join('\n');
+        const prBody = [`Closes #${number}`, '', quietText(result.reply, 30000), '', '### Checks', renderChecks(v), '', viaServer(conf, result.model, `<sub>Opened by ComedyAgent with \`${quietText(displayModel(conf, result.model), 200)}\` via Ollama, for ${quietText(`@${actor}`)}.</sub>`)].join('\n');
         try {
           const made = ghJson(gh, `repos/${repo}/pulls`, { method: 'POST', body: { title: str(title.replace(/@[\w-]+/g, ''), 200) || `Issue #${number}`, head: result.branch, base: main, body: prBody } });
           result.prUrl = String(made?.html_url || '');
@@ -1477,7 +1489,7 @@ async function respondOnce({ repoDir = process.cwd(), eventName = '', action = '
     result.comment = [
       result.mode === 'implement' && result.prUrl ? outcome : quietText(result.reply, 20000),
       ...(result.mode === 'implement' && result.prUrl ? [] : v.changed.length ? ['', '**Checks:**', renderChecks(v), '', outcome] : outcome ? ['', outcome] : []),
-      '', viaServer(result.model, `<sub>ComedyAgent with \`${quietText(displayModel(conf, result.model), 200)}\` via Ollama${canWrite || isImplementLabel ? '' : ` (${quietText(whyNot, 300)})`}.</sub>`),
+      '', viaServer(conf, result.model, `<sub>ComedyAgent with \`${quietText(displayModel(conf, result.model), 200)}\` via Ollama${canWrite || isImplementLabel ? '' : ` (${quietText(whyNot, 300)})`}.</sub>`),
     ].join('\n');
     if (!dryRun) { try { postComment(gh, repo, number, result.comment); result.posted = true; } catch (e) { result.reason = `${result.reason ? `${result.reason} ` : ''}The reply couldn't be posted: ${firstLine(e)}`; } }
     result.ok = !result.reason;
