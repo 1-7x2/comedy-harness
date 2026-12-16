@@ -41,6 +41,8 @@ CLI terminal, setiap perintah slash di aplikasi dan obrolan terminal, serta `!co
 
 ## Perintah slash
 
+Untuk tabel lengkap setiap perintah, nama lainnya, dan di mana masing-masing berfungsi (aplikasi, terminal, atau IDE), lihat [Perintah slash](commands.md).
+
 `/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, dan `!command` (lihat [`!command`, tag, cabang, handoff, dan ekspor](#command-tags-branches-handoff-and-export))
 
 Juga di aplikasi:

@@ -28,5 +28,6 @@
 | [环境、Git 与 GitHub](git.md) | 聊天在哪里工作（这台电脑、Git worktree、SSH 或 WSL），以及 Git 和 GitHub 工具：分支、拉取请求、议题、Actions 和 PR Watch。 |
 | [权限与安全](permissions.md) | AI 无需询问就能做什么、服务器的硬性限制、Sandbox、你自己的规则、信任项目文件夹，以及桌面应用自身的安全措施。 |
 | [终端 CLI 与命令](cli.md) | 终端 CLI、应用和终端聊天中的所有斜杠命令，以及 `!command`、标签、分支、交接和导出。 |
+| [斜杠命令](commands.md) | 所有 `/` 命令的完整对照表：它们的其他名称、后面可接什么、在哪里可用（应用、终端或 IDE），以及已保存的提示如何运行。 |
 | [钩子、扩展与存储](extend.md) | 扩展 Comedy Harness 的方式（钩子、扩展、Sidecar、Webhook 和频道），以及它如何让存储、耗时追踪和记忆保持整洁。 |
 | [新功能与历史](changelog.md) | 最新几轮的功能、Comedy Harness 是如何构建的，以及从 Local AI Studio 继承过来的内容。 |

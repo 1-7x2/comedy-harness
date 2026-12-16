@@ -41,6 +41,8 @@
 
 ## スラッシュコマンド
 
+すべてのコマンド、別名、動作する場所（アプリ、ターミナル、IDE）の完全な一覧は[スラッシュコマンド](commands.md)をご覧ください。
+
 `/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`、そして `!command`（[`!command`、タグ、ブランチ、引き継ぎ、エクスポート](#command-tags-branches-handoff-and-export)を参照）
 
 アプリにはさらに：

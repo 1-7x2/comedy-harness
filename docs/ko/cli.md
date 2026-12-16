@@ -41,6 +41,8 @@
 
 ## 슬래시 명령
 
+모든 명령과 다른 이름, 어디에서 작동하는지(앱, 터미널, IDE)를 정리한 전체 표는 [슬래시 명령](commands.md)에서 볼 수 있습니다.
+
 `/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, 그리고 `!command`([`!command`, 태그, 분기, 인계, 내보내기](#command-tags-branches-handoff-and-export) 참고)
 
 앱에는 이런 명령도 있습니다:
