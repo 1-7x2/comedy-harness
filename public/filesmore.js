@@ -174,7 +174,7 @@ function conflictChoice(ctx, name, conflicts) {
       el.querySelector('[data-x=no]').onclick = () => end('');
       el.querySelector('[data-x=keep]').onclick = () => end('keep');
       el.querySelector('[data-x=ai]').onclick = () => end('ai');
-    });
+    }, { onClose: () => end('') });
   });
 }
 export async function mergeBranch(ctx, s, name) {

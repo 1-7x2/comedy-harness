@@ -186,7 +186,7 @@ export function approvalDecision(call, ctx) {
   if (ctx.preset === 'auto' && !ctx.download && ctx.rule?.decision !== 'ask' && ctx.hook !== 'ask' && !['screen_capture', 'computer', 'user_browser', 'read_clipboard', 'write_clipboard', 'open_application'].includes(call.name)) return 'check';
   return 'ask';
 }
-// A yes that covers only this one call: the screen asks before every capture outside Turbo, so an IDE's "Always allow"
-// is not offered for it there (lib/acp.js).
-export const asksEachTime = (name, preset) => name === 'screen_capture' && base(preset) !== 'all';
+// A yes that covers only this one call: the screen and the user's own browser ask every time outside Turbo, so "Always
+// allow" is not offered for them there, in the app or in an IDE (lib/acp.js).
+export const asksEachTime = (name, preset) => ['screen_capture', 'user_browser'].includes(name) && base(preset) !== 'all';
 export const DONTASK_DENIED = 'Not run: this chat uses the "Don\'t ask" permission preset, so anything that would need the user\'s OK is refused instead of asked. Do it another way that needs no approval, or tell the user what needs their OK.';

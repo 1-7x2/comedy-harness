@@ -617,7 +617,7 @@ function openLogs(server) {
 
 // ------------------------------------------------------------------ the live page (desktop app)
 // Places this chat's tab over the surface, freezes it while something covers it, or puts it away.
-const COVERS = '#pop, .menu, #img-viewer, #find-bar, .ctx-menu';
+const COVERS = '#pop, .menu, #img-viewer, #find-bar, .ctx-menu, .crv-back, #setup-overlay'; // (the last two: the chess review and the setup guide)
 function covered(r) {
   if (dragging) return true;
   const back = $('#modal-backdrop'); if (back && !back.classList.contains('hidden')) return true;

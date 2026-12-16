@@ -3,6 +3,7 @@
 // the built-in vision are worked out on the server (lib/vision/, ported from EveryInk).
 // The tools have no buttons anywhere in the app on purpose: they belong to the AI.
 import { CALC_TOOL_DESCRIPTION } from './calc.js'; // (relative: the CLI imports this file too)
+import { writeNumbers } from './numbers.js';
 import { noteCard } from './notes.js';
 import { detectLang, isStopword, LANG_NAMES } from './plugins/lang.js';
 import { intentLang } from './plugins/intents.js';
@@ -29,7 +30,7 @@ export function studioToolDefs(guides = {}) {
     roll_dice: { description: 'Roll real dice (true randomness from the operating system). Always use this instead of inventing a roll, also when the user wants the same roll again ("again", "one more": use the dice from the last roll). If the user did not say which die, ask them first (D4, D6, D8, D10, D12, D20 or D100) and roll only after they answer. Notation: d20, 2d6, 3d6+2, 4d6kh3 (keep highest 3), 2d20kl1 (keep lowest 1), d100.', parameters: { type: 'object', properties: { dice: { type: 'string', description: 'Dice notation, e.g. "2d6+3"' } }, required: ['dice'] } },
     flip_coin: { description: 'Flip a real coin (true randomness). Always use this instead of inventing heads or tails. Also when the user wants another flip ("again", "one more").', parameters: { type: 'object', properties: { count: { type: 'integer', description: 'How many coins, default 1' } } } },
     start_chess: { description: 'Put a real chess board in the chat so the user can play chess against you. Comedy Harness keeps the board and enforces the official rules, so only legal moves are possible; you will be asked for each of your moves there. Use it whenever the user wants to play chess (or asks for a board). Never play chess in plain text. The user picks the time (10 minutes by default, or no timer) and their colour on the board, then presses Play. Pass color or minutes only if the user said what they want.', parameters: { type: 'object', properties: { color: { type: 'string', enum: ['white', 'black', 'random'], description: "The USER's side, only if they said" }, minutes: { type: 'integer', description: 'Minutes per side, only if the user said (0 = no timer)' } } } },
-    calculate: { description: CALC_TOOL_DESCRIPTION, parameters: { type: 'object', properties: { expression: { type: 'string', description: 'One expression or short math question, in English' } }, required: ['expression'] } },
+    calculate: { description: CALC_TOOL_DESCRIPTION, parameters: { type: 'object', properties: { expression: { type: 'string', description: 'An expression or short math question in English; several at once on separate lines' } }, required: ['expression'] } },
     detect_palette: { description: 'Find the color palette of images: the main colors as hex codes with their share, plus mood tags. Works on images attached to the chat (leave "image" out to scan them all) or on an image file path.', parameters: { type: 'object', properties: { image: { type: 'string', description: 'Attachment name or file path. Leave out to scan every attached image.' }, count: { type: 'integer', description: 'How many colors, 2 to 32 (default 8)' }, method: { type: 'string', enum: ['auto', 'dominant', 'exact'], description: 'dominant = main colors grouped, exact = the most used exact colors, auto (default) picks' } } } },
     read_image_text: { description: 'Read the text written in an image (offline text recognition with a cascade of clean-up passes for small, pixel, handwritten and dark-mode text). Use it to copy text out of a screenshot, photo or scan exactly. Works on attached images (leave "image" out for all of them) or on an image file path.', parameters: { type: 'object', properties: { image: { type: 'string', description: 'Attachment name or file path. Leave out to read every attached image.' } } } },
     look_at_image: { description: 'Built-in pixel-exact vision tool (useful both when you cannot see an image AND when you want exact measurements on an image you can see): measures exact dimensions, EXIF/PNG metadata, background, main subject, layout dividers, areas/shapes with exact inner text margins & centering, reconstructed tables, multi-pass OCR text with boxes and WCAG contrast, exact hex/RGB palette, colour map, ASCII picture, and two-image visual/text diffs. Zoom with region, auto-zoom to text with find_text, sample exact pixel colours with points, or compare two images with compare / show "diff". Works on attached images (leave "image" out for the newest) or image file paths.', parameters: { type: 'object', properties: { image: { type: 'string', description: 'Attachment name or file path. Leave out for the newest attached image.' }, compare: { type: 'string', description: 'Optional second image name or file path to pixel-diff and text-diff against the first.' }, region: { type: 'string', description: 'Zoom in: "x,y,width,height", "x 300-400, y 200-228", "0%,0%,50%,50%", or words like "top half", "top 20%", "bottom-right", "centre"' }, find_text: { type: 'string', description: 'Find matching OCR text in the image and automatically zoom into its area with exact coordinates and margins.' }, points: { type: 'string', description: 'Exact colors at points: "x,y; x,y" in pixels' }, show: { type: 'string', enum: ['summary', 'layout', 'ascii', 'outlines', 'colors', 'grid', 'text', 'diff', 'all'], description: 'summary (default); layout for detailed UI boxes & margins; ascii, outlines, colors or grid for bigger maps; text for all OCR lines; diff to compare two images; all for everything' } } } },
@@ -116,7 +117,7 @@ export function studioReply(st) {
     const note = st.rolls.length === 1 && !st.modifier ? (st.total === st.sides ? ' The highest it goes.' : st.total === 1 ? ' The lowest it goes.' : '') : '';
     return `You rolled **${st.total}** on ${st.expression}${how}.${note}`;
   }
-  if (st.kind === 'calc') return `${st.input} = **${st.result}**`;
+  if (st.kind === 'calc') return [...[st, ...(st.more || [])].map((x) => (x.error ? `${x.input}: ${x.error}` : `${x.input} = **${x.result}**`)), ...(st.read ? [st.read] : [])].join('\n\n'); // (read: how a number was read that could have meant two things)
   if (st.kind === 'palette') return `The main colors are ${st.colors.slice(0, 5).map((c) => `**${c.hex.toUpperCase()}** (${c.name.toLowerCase()}, ${Math.max(1, Math.round(c.share * 100))}%)`).join(', ')}. Overall it reads as ${st.tags.join(', ').toLowerCase()}. Click a color above to copy its code, or copy the whole palette as CSS, JSON or a GIMP palette.`;
   if (st.kind === 'ocr') {
     const ok = st.images.filter((x) => x.ok && x.text);
@@ -230,19 +231,28 @@ export function studioCard(st) {
     const faces = st.rolls.slice(0, 60).map((v, i) => `<span class="die${st.dropped.includes(i) ? ' drop' : v === st.sides ? ' top' : v === 1 ? ' low' : ''}"><span>${v}</span></span>`).join('');
     return `<div class="studio dice"><div class="studio-head">${ic('dice')}<span>Rolled ${esc(st.expression)}</span><span class="studio-sub">true random</span></div>
       <div class="studio-body"><div class="dice-row">${faces}${st.rolls.length > 60 ? `<span class="studio-sub">+${st.rolls.length - 60} more</span>` : ''}${st.modifier ? `<span class="die mod"><span>${st.modifier > 0 ? '+' : '−'}${Math.abs(st.modifier)}</span></span>` : ''}</div>
-      <div class="studio-total"><b>${st.total}</b><span>total${st.rolls.length > 1 || st.modifier ? ` · range ${st.min} to ${st.max}` : ''}</span></div></div></div>`;
+      <div class="studio-total"><b>${st.total}</b>${st.rolls.length > 1 || st.modifier ? `<span>total · range ${st.min} to ${st.max}</span>` : ''}</div></div></div>`;
   }
   if (st.kind === 'coin') {
+    // Each side is a picture with its word under it: a first letter means nothing in another language, and in Spanish
+    // and Portuguese both sides start with the same one (Cara / Cruz, Cara / Coroa).
     const one = st.flips.length === 1;
+    const face = (f) => `<span class="coin-face${f === 'Heads' ? ' heads' : ''}" title="${f}">${ic(f === 'Heads' ? 'coin-heads' : 'coin-tails')}</span>`;
+    const words = !one && st.flips.length <= 24; // (more than that: the pictures and the totals say it)
     return `<div class="studio coin"><div class="studio-head">${ic('coin')}<span>${one ? 'Coin flip' : `Flipped ${st.flips.length} coins`}</span><span class="studio-sub">true random</span></div>
-      <div class="studio-body"><div class="dice-row">${st.flips.map((f) => `<span class="coin-face${f === 'Heads' ? ' heads' : ''}"><span>${f[0]}</span></span>`).join('')}</div>
-      <div class="studio-total"><b>${one ? st.outcome : `${st.heads} heads`}</b>${one ? '' : `<span>${st.tails} tails</span>`}</div></div></div>`;
+      <div class="studio-body"><div class="dice-row">${st.flips.map((f) => (words ? `<span class="coin-side">${face(f)}<small>${f}</small></span>` : face(f))).join('')}</div>
+      <div class="studio-total">${one ? `<b>${st.outcome}</b>` : `<b>${st.heads}</b><span>Heads</span><b class="tails">${st.tails}</b><span>Tails</span>`}</div></div></div>`;
   }
   if (st.kind === 'calc') {
     const steps = (st.steps || []).filter((x) => x && x !== `${st.input} = ${st.result}`);
+    const num = (x) => esc(writeNumbers(x)); // in the app's language: 7,125 is 7.125 in German
+    if (st.more?.length) {
+      return `<div class="studio calc"><div class="studio-head">${ic('calc')}<span>Calculated exactly</span><span class="studio-sub">${esc(st.type || 'math')}</span></div>
+      <div class="studio-body calc-list">${[st, ...st.more].map((x) => `<div class="calc-line"><span class="calc-expr">${num(x.input)}</span>${x.error ? `<span class="muted">${esc(x.error)}</span>` : `<b data-copy="${num(x.result)}" title="Click to copy">${num(x.result)}</b>`}</div>`).join('')}</div></div>`;
+    }
     return `<div class="studio calc"><div class="studio-head">${ic('calc')}<span>Calculated exactly</span><span class="studio-sub">${esc(st.type || 'math')}</span></div>
-      <div class="studio-body"><div class="calc-expr">${esc(st.input)}</div><div class="calc-res" data-copy="${esc(st.result)}" title="Click to copy">${esc(st.result)}</div>
-      ${steps.length ? `<details class="studio-more"><summary>How it was worked out</summary><ol>${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details>` : ''}</div></div>`;
+      <div class="studio-body"><div class="calc-expr">${num(st.input)}</div><div class="calc-res" data-copy="${num(st.result)}" title="Click to copy">${num(st.result)}</div>
+      ${steps.length ? `<details class="studio-more"><summary>How it was worked out</summary><ol>${steps.map((x) => `<li>${num(x)}</li>`).join('')}</ol></details>` : ''}</div></div>`;
   }
   if (st.kind === 'palette') {
     return `<div class="studio palette"><div class="studio-head">${ic('palette')}<span>Color palette</span><span class="studio-sub">${st.count} image${st.count === 1 ? '' : 's'} · click a color to copy</span></div>

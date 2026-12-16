@@ -9,6 +9,7 @@
 // content is never touched: replies, your messages, code, file names, paths, model names and tool output stay as
 // they are. The AI's own language is set in its prompt (aiLanguageLine); it replies in the language you write in.
 // Shared by the page and the CLI (no DOM at import time).
+import { setNumberLang } from './numbers.js';
 
 // The app's languages. Native name first, as people look for their own language; English name under it.
 export const LANGS = [
@@ -95,6 +96,7 @@ export function usePack(c, strings) {
   if (strings) addPack(c, strings);
   code = c && LANG_MAP[c] && (c === 'en' || tables.has(c)) ? c : 'en';
   cur = code === 'en' ? null : tables.get(code);
+  setNumberLang(code); // the calculator reads and writes numbers this language's way
 }
 
 const fill = (s, args) => s.replace(/\{(\d+)\}/g, (all, i) => (args[i] === undefined ? all : String(args[i])));

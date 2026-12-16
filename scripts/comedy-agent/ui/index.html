@@ -14,7 +14,7 @@
           <rect x="4" y="6" width="16" height="12" rx="3"></rect>
           <path d="M9 11h.01M15 11h.01M9 15h6M12 3v3"></path>
         </svg>
-        <div class="brand-name">ComedyAgent <span class="tag">LOCAL</span></div>
+        <div class="brand-name">ComedyAgent <span class="tag" id="where-tag">LOCAL</span></div>
       </div>
 
       <nav class="nav" aria-label="Sections">
@@ -63,7 +63,7 @@
         <header class="view-head">
           <div>
             <h1>Reviewer Models</h1>
-            <p class="muted">Ollama models and Strata models (including saved profiles) appear here. Click any model to switch immediately, or click <strong>@ Username</strong> on any card to set what GitHub displays instead of its raw name.</p>
+            <p class="muted">Ollama models, Strata models (including saved profiles) and the models of providers with a saved API key appear here. Click any model to switch immediately, or click <strong>@ Username</strong> on any card to set what GitHub displays instead of its raw name.</p>
           </div>
           <div class="head-actions">
             <button class="btn hidden" id="btn-models-wake-strata">Wake Strata</button>
@@ -96,7 +96,7 @@
           <div class="quick-group">
             <span class="quick-label">Review mode</span>
             <div class="seg-group" id="quick-mode-group">
-              <button class="seg" data-mode="hybrid">Hybrid (Auto + Local)</button>
+              <button class="seg" data-mode="hybrid">Hybrid (Auto + Model)</button>
               <button class="seg" data-mode="deep">Deep (4 Reviewers)</button>
               <button class="seg" data-mode="automated">Automated Only</button>
             </div>
@@ -115,7 +115,7 @@
         <header class="view-head">
           <div>
             <h1>Run Review</h1>
-            <p class="muted">Test ComedyAgent locally with a dry-run preview, or post inline notes and a summary directly to a pull request.</p>
+            <p class="muted">Try ComedyAgent with a dry-run preview, or post inline notes and a summary directly to a pull request.</p>
           </div>
           <div class="head-actions">
             <button class="btn" id="btn-refresh-prs">
@@ -146,7 +146,7 @@
               <h2>Progress</h2>
               <span class="muted" id="review-job-state">Idle</span>
             </div>
-            <pre class="log-pre" id="review-log">Press "Dry-Run Preview" to run deterministic checks and your picked local model without modifying GitHub.</pre>
+            <pre class="log-pre" id="review-log">Press "Dry-Run Preview" to run deterministic checks and your picked model without modifying GitHub.</pre>
           </div>
           <div class="card preview-card">
             <div class="card-head">
@@ -177,7 +177,7 @@
               <h2>Model Usernames (GitHub Display Names)</h2>
               <span class="badge" id="usernames-count-badge">0 saved</span>
             </div>
-            <p class="muted">Assign a short username (e.g. <code>comedy-4b</code> or <code>comedy-35b</code>) to any Ollama or Strata model. GitHub reviews, comments, and commits show the username instead of the raw model name. Works even while Strata is stopped.</p>
+            <p class="muted">Assign a short username (e.g. <code>comedy-4b</code> or <code>comedy-35b</code>) to any model. GitHub reviews, comments, and commits show the username instead of the raw model name. Works even while Strata is stopped.</p>
             <div class="form-row wrap-row">
               <div class="field grow">
                 <label for="uname-add-model">Model (pick from list or type any model name)</label>
@@ -191,6 +191,33 @@
               <button class="btn primary" id="btn-add-username">Set Username</button>
             </div>
             <div id="usernames-list" class="usernames-list"></div>
+          </div>
+
+          <!-- API KEYS OF CLOUD PROVIDERS -->
+          <div class="card form-card" id="keys-card">
+            <div class="card-head">
+              <h2>API Keys</h2>
+              <span class="badge" id="keys-count-badge">0 saved</span>
+            </div>
+            <p class="muted">Use cloud models next to the ones on this PC: save a provider's key and its models appear under <strong>Models</strong>. A cloud model only runs when you pick it, and the code a review or fix reads is then sent to that provider, which bills your key.</p>
+            <div class="form-row wrap-row">
+              <div class="field grow">
+                <label for="key-provider">Provider</label>
+                <select id="key-provider"></select>
+              </div>
+              <div class="field grow">
+                <label for="key-value" id="key-value-label">API key</label>
+                <input type="password" id="key-value" placeholder="Paste the key" autocomplete="new-password" spellcheck="false">
+              </div>
+              <button class="btn primary" id="btn-save-key">Save &amp; Check</button>
+            </div>
+            <div class="field hidden" id="key-url-field">
+              <label for="key-url">Server address</label>
+              <input type="text" id="key-url" autocomplete="off" spellcheck="false">
+            </div>
+            <p class="muted small-note" id="key-note"></p>
+            <div id="keys-list" class="usernames-list"></div>
+            <p class="muted small-note" id="key-protection"></p>
           </div>
 
           <!-- LOCAL MODEL SERVERS & STRATA BACKGROUND SERVICE -->
@@ -269,7 +296,7 @@
               <div class="field">
                 <label for="cfg-review-mode">Review mode</label>
                 <select id="cfg-review-mode">
-                  <option value="hybrid">Hybrid (Automated + Local Model)</option>
+                  <option value="hybrid">Hybrid (Automated + Model)</option>
                   <option value="deep">Deep (4 Subject Reviewers + Tools)</option>
                   <option value="automated">Automated Only (Zero-Token Static Checks)</option>
                 </select>

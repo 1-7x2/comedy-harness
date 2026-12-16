@@ -46,11 +46,12 @@ export function setupDesktop({ here, base, server, makeWindow, mainWindow, appWi
 
   // ---- Quick Entry: a small box on top of everything; Enter starts a chat in the main window
   let quick = null;
+  // It opens on the screen the mouse is on, every time (it used to stay on the one it was first opened on).
+  const quickPlace = () => { const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea; return { width: 640, height: 132, x: Math.round(d.x + (d.width - 640) / 2), y: Math.round(d.y + d.height * 0.25) }; };
   const toggleQuick = () => {
     if (quick && !quick.isDestroyed() && quick.isVisible()) { quick.hide(); return; }
     if (!quick || quick.isDestroyed()) {
-      const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-      quick = new BrowserWindow({ width: 640, height: 132, x: Math.round(d.x + (d.width - 640) / 2), y: Math.round(d.y + d.height * 0.25), frame: false, resizable: false, alwaysOnTop: true, skipTaskbar: true, show: false, transparent: false, backgroundColor: '#1f1f1f', icon,
+      quick = new BrowserWindow({ ...quickPlace(), frame: false, resizable: false, alwaysOnTop: true, skipTaskbar: true, show: false, transparent: false, backgroundColor: '#1f1f1f', icon,
         webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, preload: path.join(here, 'preload.cjs') } });
       appWindows.add(quick);
       quick.on('blur', () => { if (quick && !quick.isDestroyed()) quick.hide(); });
@@ -59,8 +60,9 @@ export function setupDesktop({ here, base, server, makeWindow, mainWindow, appWi
       quick.once('ready-to-show', () => { quick.show(); quick.focus(); });
       return;
     }
+    quick.setBounds(quickPlace());
+    quick.webContents.send('ch:quick-open'); // (the page checks the language again: public/quick.js)
     quick.show(); quick.focus();
-    quick.webContents.send('ch:quick-open');
   };
   const quickSubmit = (text) => {
     if (quick && !quick.isDestroyed()) quick.hide();
@@ -88,6 +90,7 @@ export function setupDesktop({ here, base, server, makeWindow, mainWindow, appWi
     if (!conf().tray && tray) { tray.destroy(); tray = null; }
     tray?.setContextMenu(trayMenu());
   };
+  global.electronLanguageChanged = () => applyTray(); // its menu in the language picked just now (server.js saveSettings)
   // ---- the shortcut
   let hotkey = '';
   const applyHotkey = () => {

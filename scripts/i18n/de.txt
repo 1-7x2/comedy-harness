@@ -3873,3 +3873,27 @@
 3947	Suchmaschine …
 3948	Ohne KI-Antworten über den Ergebnissen
 3949	Der Browser-Tab sucht jetzt mit {0}
+3950	gesamt
+3951	Gelesen als: {0}
+3952	{0} verwendet keine Anhänge, deshalb sind sie noch im Nachrichtenfeld.
+3953	Was du geschrieben hast, ist noch nicht gespeichert.
+3954	Ohne Speichern schließen
+3955	Weiterschreiben
+3956	„{0}“ gelöscht
+3957	Sie läuft nicht mehr. Die Chats der früheren Läufe bleiben.
+3958	Seine Plugins werden nicht mehr aufgelistet. Von dort installierte Plugins bleiben.
+3959	Seine Einstellungen und die dafür gespeicherten Schlüssel werden gelöscht. Du kannst ihn später wieder hinzufügen.
+3960	Comedy Harness sucht diesen Server nicht mehr. Das Programm und seine Modelle bleiben auf diesem PC.
+3961	Der Ordner ist weg, deshalb läuft sie nicht:
+3962	Ordner auswählen …
+3963	Android-Handy
+3964	Android-Tablet
+3965	Samsung-Handy
+3966	Der Ordner ist weg: {0}
+3967	Rechnen
+3968	Prozent
+3969	Umrechnung
+3970	Zahlentheorie
+3971	Gleichung
+3972	Vergleich
+3973	Mathematik

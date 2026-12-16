@@ -1,6 +1,7 @@
 // ComedyAgent Model Switcher & Control App — local-only HTTP server (127.0.0.1) with zero external dependencies.
 // Opens as a native-feeling dark desktop window (Edge/Chrome --app mode on Windows/macOS/Linux) with zero downloads.
-// Lets you scroll installed Ollama models (and Strata's, as strata/<model>), click to switch Reviewer/Verifier/Fixer
+// Lets you scroll installed Ollama models (Strata's, as strata/<model>, and those of cloud providers with a saved API
+// key, as cloud/<provider>/<model>), click to switch Reviewer/Verifier/Fixer
 // models, give a model a username (what GitHub shows instead of its full name; never two models with one name), run live
 // dry-run or PR reviews, sync repo variables, and inspect self-hosted runner readiness.
 import crypto from 'node:crypto';
@@ -17,12 +18,16 @@ import {
   defaultConfigPath,
   normalizeOllamaUrl,
   isStrataModel,
+  isCloudModel,
+  cloudParts,
   STRATA_PREFIX,
   VALID_REVIEW_MODES,
   VALID_THINKING_MODES,
   VALID_REVIEW_TOOLS,
 } from './config.mjs';
 import { checkHealth, listModels, listStrataModels, pickModel, matchInstalledModel } from './ollama.mjs';
+import { addProviderKey, allCloudModels, cloudModelByName, cloudModelInfo, providerChoices, removeProviderKey } from './cloud.mjs';
+import { keyProtection, keysPath, listConnections } from './keys.mjs';
 import {
   prepareStrataStart,
   strataTaskExists,
@@ -331,15 +336,17 @@ export function createAppServer({
       }
 
       // ---- API routes
-      // Ollama's models, then Strata's (strata/<model>) when a Strata server answers at its address.
-      const allModels = async (config, ollamaUrl = config.ollamaUrl) => {
-        const [health, strata] = await Promise.all([checkHealth(ollamaUrl, { fetchImpl }), listStrataModels(config.strataUrl, { fetchImpl })]);
+      // Ollama's models, then Strata's (strata/<model>) when a Strata server answers at its address, then those of the
+      // providers with a saved API key (cloud/<provider>/<model>).
+      const keyOpts = { env, configPath, fetchImpl };
+      const allModels = async (config, ollamaUrl = config.ollamaUrl, { refresh = false } = {}) => {
+        const [health, strata, cloud] = await Promise.all([checkHealth(ollamaUrl, { fetchImpl }), listStrataModels(config.strataUrl, { fetchImpl }), allCloudModels({ ...keyOpts, refresh })]);
         const own = health.ok ? await listModels(ollamaUrl, { fetchImpl }).catch(() => []) : [];
-        return { health, strata: { ok: strata.length > 0, url: config.strataUrl, count: strata.length }, models: [...own, ...strata] };
+        return { health, strata: { ok: strata.length > 0, url: config.strataUrl, count: strata.length }, cloud: cloud.providers, models: [...own, ...strata, ...cloud.models] };
       };
       if (method === 'GET' && pathname === '/api/state') {
         const config = loadConfig({ configPath, env });
-        const { health, strata, models } = await allModels(config);
+        const { health, strata, cloud, models } = await allModels(config, undefined, { refresh: url.searchParams.get('refresh') === '1' });
         // How a review would start Strata, when a role uses a Strata model (strata.mjs).
         if (['reviewer', 'verifier', 'fixer'].some((r) => neededStrataModel(config, r))) {
           strata.start = { autoStart: config.strataAutoStart, profile: config.strataProfile, task: process.platform === 'win32' ? (strataTaskImpl ? strataTaskImpl() : strataTaskExists()) : null };
@@ -355,6 +362,7 @@ export function createAppServer({
           configPath: configPath ? path.resolve(configPath) : defaultConfigPath(env),
           ollama: health,
           strata,
+          cloud,
           models,
           resolved,
           repo: getRepo(),
@@ -394,16 +402,20 @@ export function createAppServer({
               matched = { name: `${STRATA_PREFIX}${offlineProfile.model}`, server: 'strata', offline: true };
             }
           }
+          if (!matched && isCloudModel(model)) {
+            matched = cloudModelByName(model, keyOpts);
+            if (!matched) return sendJson(res, 400, { ok: false, error: `Save an API key for ${cloudParts(model)?.provider || 'its provider'} first (Settings, API keys).` });
+          }
           if (!matched) {
             if (!health.ok && !installed.length) {
               return sendJson(res, 503, { ok: false, error: `Ollama is offline at ${config.ollamaUrl}: ${health.error}` });
             }
             return sendJson(res, 400, {
               ok: false,
-              error: `Model "${model}" is not installed on Ollama${config.strataUrl ? ' or Strata' : ''}. Available: ${installed.map((m) => m.name).join(', ') || 'none'}`,
+              error: `Model "${model}" is not installed on Ollama${config.strataUrl ? ' or Strata' : ''}. Available: ${installed.filter((m) => m.server !== 'cloud').map((m) => m.name).join(', ') || 'none'}`,
             });
           }
-          const initialPatch = { models: { [role]: matched.name } };
+          const initialPatch = { models: { [role]: matched.name }, ...(matched.server === 'cloud' ? { cloudModels: { [matched.name]: cloudModelInfo(matched) } } : {}) };
           if (offlineProfile?.id && !config.strataProfile) initialPatch.strataProfile = offlineProfile.id;
           let saved = saveConfig(initialPatch, { configPath, env });
           // A Strata model: set up how a review starts Strata when it isn't running (the profile, and on Windows the
@@ -657,6 +669,21 @@ export function createAppServer({
         return sendJson(res, resBg.ok ? 200 : 500, { ...resBg, ok: Boolean(resBg.ok), background, config: saved.config });
       }
 
+      // API keys of cloud providers (keys.mjs). A key comes in here and never goes out: the page gets its last four
+      // characters.
+      if (method === 'GET' && pathname === '/api/keys') {
+        return sendJson(res, 200, { ok: true, providers: await providerChoices(), saved: listConnections(keysPath(keyOpts)), protection: keyProtection() });
+      }
+      if (method === 'POST' && pathname === '/api/keys') {
+        const body = await readJsonBody(req);
+        const added = await addProviderKey({ provider: String(body.provider || ''), key: String(body.key || ''), baseUrl: String(body.baseUrl || '') }, keyOpts);
+        return sendJson(res, added.ok ? 200 : 400, added);
+      }
+      if (method === 'POST' && pathname === '/api/keys/remove') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, { ok: true, ...removeProviderKey(String(body.provider || ''), keyOpts) });
+      }
+
       // A model's username: what GitHub shows instead of its full name. '' takes it away. Two models never share one.
       if (method === 'POST' && pathname === '/api/username') {
         const body = await readJsonBody(req);
@@ -728,7 +755,7 @@ export function createAppServer({
         const picked = pickModel({ config, role: 'reviewer', models });
         const modelToSync = picked.model || config.models.default || config.models.reviewer;
         if (!modelToSync) {
-          return sendJson(res, 400, { ok: false, error: 'Pick an Ollama or Strata model first before syncing to GitHub Variables.' });
+          return sendJson(res, 400, { ok: false, error: 'Pick a model first before syncing to GitHub Variables.' });
         }
         const updated = syncVarsImpl
           ? await syncVarsImpl({ repo, model: modelToSync, reviewMode: config.reviewMode })
@@ -786,7 +813,7 @@ export function createAppServer({
               config,
               dryRun,
               localOnly,
-              env,
+              env: configPath ? { ...env, COMEDY_AGENT_CONFIG: path.resolve(configPath) } : env, // (where the API keys are too)
               fetchImpl,
               signal: ac.signal,
               onProgress: (p) => emit(p),

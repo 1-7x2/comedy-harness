@@ -1063,7 +1063,7 @@ export async function review(dir, { config, cwd = process.cwd(), env = process.e
       run.rawBaseUrl = r.rawBaseUrl;
       // What GitHub sees: each model's username when it has one, and the server(s) that ran them.
       meta.models = { reviewer: displayModel(conf, r.model), verifier: displayModel(conf, v.model) };
-      meta.via = [...new Set([modelServer(r.model), modelServer(v.model)])].join(' and ');
+      meta.via = [...new Set([modelServer(r.model, conf), modelServer(v.model, conf)])].join(' and ');
       meta.tiers = { reviewer: run.tier.tier, verifier: run.verifyTier.tier };
       meta.warnings.push(...uniq([...r.warnings, ...v.warnings]).map((w) => hideModelNames(conf, w)));
       run.room = Math.min(28000, promptBudget(ctxLimit(r.modelInfo, conf)));

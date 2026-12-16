@@ -12,6 +12,8 @@
 // message is worked out exactly and put in the note, so the model neither calls a tool nor thinks it through, and the
 // sums a reply writes out ("1425 × 5 = 7135") are checked, with the right result added under a wrong one.
 import { solveAll, findExpressions, resultValue, wrongArithmetic } from '../calc.js';
+import { showCalc } from '../calclang.js';
+import { allNumbers } from '../numbers.js';
 
 const NUM_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 const ID_WORDS = ['nol', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh'];
@@ -143,13 +145,15 @@ export function exactFacts(text, { now = new Date() } = {}) {
   // Math, by the calculator: a whole question it can read ("what is 1425 times 5", "2x + 3 = 11") is checked against
   // the reply; a sum inside a longer sentence ("is 1425 x 5 more than 7000?") is only told to the model.
   if (!out.length) {
-    const said = (r, want) => { const nums = String(r || '').replace(/(\d)[,   ](?=\d{3}\b)/g, '$1').match(/-?\d+(?:\.\d+)?/g) || []; return nums.some((x) => Math.abs(Number(x) - want) <= Math.max(1e-9, Math.abs(want) * 1e-6) || (Math.abs(want) % 1 && Math.abs(Number(x) - want) < 0.01)); };
+    // (a reply writes its numbers in its own language's way: "3.500" is 3500 in an Indonesian one)
+    const said = (r, want) => allNumbers(r).some((x) => Math.abs(x - want) <= Math.max(1e-9, Math.abs(want) * 1e-6) || (Math.abs(want) % 1 && Math.abs(x - want) < 0.01));
+    const shown = (r) => { const s = showCalc(r, r.lang); return `${s.input} = ${s.result}.`; };
     const solved = solveAll(t);
     for (const r of solved) {
       const want = resultValue(r.result);
-      out.push({ text: `${r.input} = ${r.result}.`, check: Number.isFinite(want) ? (reply) => said(reply, want) : () => true });
+      out.push({ text: shown(r), check: Number.isFinite(want) ? (reply) => said(reply, want) : () => true });
     }
-    for (const r of findExpressions(t)) if (!solved.some((x) => x.input === r.input)) out.push({ text: `${r.input} = ${r.result}.`, check: () => true });
+    for (const r of findExpressions(t)) if (!solved.some((x) => x.input === r.input)) out.push({ text: shown(r), check: () => true });
   }
   return out;
 }

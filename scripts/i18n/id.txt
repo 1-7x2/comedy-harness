@@ -3870,3 +3870,27 @@
 3947	Mesin pencari…
 3948	Tanpa jawaban AI di atas hasil pencarian
 3949	Tab Browser sekarang mencari dengan {0}
+3950	total
+3951	Dibaca sebagai: {0}
+3952	{0} tidak memakai file terlampir, jadi filenya masih ada di kotak pesan.
+3953	Yang kamu ketik belum disimpan.
+3954	Tutup tanpa menyimpan
+3955	Lanjut menulis
+3956	“{0}” dihapus
+3957	Otomasi ini tidak akan berjalan lagi. Chat dari jalannya yang dulu tetap ada.
+3958	Pluginnya tidak lagi ditampilkan. Plugin yang sudah kamu pasang dari sana tetap ada.
+3959	Pengaturan dan kunci yang disimpan untuknya dihapus. Kamu bisa menambahkannya lagi nanti.
+3960	Comedy Harness tidak lagi mencari server ini. Program dan modelnya tetap ada di PC ini.
+3961	Foldernya sudah tidak ada, jadi otomasi ini tidak berjalan:
+3962	Pilih folder…
+3963	HP Android
+3964	Tablet Android
+3965	HP Samsung
+3966	Foldernya sudah tidak ada: {0}
+3967	aritmetika
+3968	persen
+3969	konversi satuan
+3970	teori bilangan
+3971	persamaan
+3972	perbandingan
+3973	matematika

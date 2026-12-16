@@ -14,6 +14,8 @@
     setup: null,
     eventSource: null,
     lastSummary: '',
+    keyInfo: null, // the providers a key can be saved for (/api/keys)
+    openProviders: new Set(), // cloud providers whose models are shown in the list
   };
 
   const $ = (id) => document.getElementById(id);
@@ -135,10 +137,14 @@
     return [...live, ...extra];
   }
 
+  // A cloud provider can have hundreds of models: only the ones a role uses count and show by themselves.
+  const usedByRole = (m) => Object.values(state.data?.config?.models || {}).includes(m.name);
+  const shownByDefault = (m) => m.server !== 'cloud' || usedByRole(m);
+
   function renderSidebar() {
     const d = state.data;
     if (!d) return;
-    const all = combinedModels();
+    const all = combinedModels().filter(shownByDefault);
     $('nav-model-count').textContent = String(all.length);
     const dot = $('ollama-dot');
     dot.className = `dot ${d.ollama.ok ? 'ok' : 'bad'}`;
@@ -158,6 +164,10 @@
     const canWake = Boolean(d.config.strataUrl && !st.ok && (state.strataInfo?.cliFound || state.strataInfo?.background?.installed || st.start?.task));
     $('btn-sidebar-wake-strata').classList.toggle('hidden', !canWake);
     $('btn-models-wake-strata').classList.toggle('hidden', !canWake);
+
+    const roles = ['reviewer', 'verifier', 'fixer'].map(effectiveModelForRole).filter(Boolean);
+    const inCloud = roles.filter((m) => m.startsWith('cloud/')).length;
+    $('where-tag').textContent = !inCloud ? 'LOCAL' : inCloud === roles.length ? 'CLOUD' : 'LOCAL + CLOUD';
 
     const effRev = effectiveModelForRole('reviewer');
     const uname = effRev ? (d.config.usernames?.[effRev] || '') : '';
@@ -226,19 +236,31 @@
     }
 
     const q = state.search.trim().toLowerCase().replace(/^@/, '');
-    const filtered = all.filter((m) => {
-      if (!q) return true;
+    const providers = d.cloud || [];
+    const hasKey = (m) => providers.some((p) => p.name === m.provider && p.hasKey);
+    // A model typed by its full name (an Azure deployment, one its provider doesn't list) can be picked too.
+    const typed = /^cloud\/([a-z0-9-]+)\/(\S+)$/.exec(state.search.trim());
+    if (typed && providers.some((p) => p.id === typed[1]) && !all.some((m) => m.name === typed[0])) {
+      all.push({ name: typed[0], server: 'cloud', provider: providers.find((p) => p.id === typed[1]).name, remoteName: typed[2], label: 'Typed by hand: not in the provider\'s list', capabilities: [] });
+    }
+    const matches = all.filter((m) => {
+      if (!q) return shownByDefault(m);
       return m.name.toLowerCase().includes(q)
+        || (m.provider || '').toLowerCase().includes(q)
+        || (m.label || '').toLowerCase().includes(q)
         || String(d.config.usernames?.[m.name] || '').toLowerCase().includes(q)
         || (m.family || '').toLowerCase().includes(q)
         || (m.profileId || '').toLowerCase().includes(q)
         || (m.capabilities || []).some((c) => c.toLowerCase().includes(q));
     });
+    const MOST = 150;
+    const cloudHits = matches.filter((m) => !shownByDefault(m));
+    const filtered = [...matches.filter(shownByDefault), ...cloudHits.slice(0, MOST)];
 
     // Loaded models float to the top, then live models, then offline Strata profiles.
-    const sorted = [...filtered].sort((a, b) => Number(b.loaded) - Number(a.loaded) || Number(Boolean(a.offline)) - Number(Boolean(b.offline)) || a.name.localeCompare(b.name));
+    const sorted = [...filtered].sort((a, b) => Number(b.loaded) - Number(a.loaded) || Number(a.server === 'cloud') - Number(b.server === 'cloud') || Number(Boolean(a.offline)) - Number(Boolean(b.offline)) || a.name.localeCompare(b.name));
 
-    if (!sorted.length) {
+    if (!sorted.length && (q || !providers.length)) {
       const empty = document.createElement('div');
       empty.className = 'empty-card';
       const h = document.createElement('strong');
@@ -256,7 +278,7 @@
     const active = effectiveModelForRole(state.role);
     const explicit = activeModelForRole(state.role);
 
-    for (const m of sorted) {
+    const addCard = (m) => {
       const isSelected = m.name === active;
       const card = document.createElement('div');
       card.className = `model-card${isSelected ? ' selected' : ''}`;
@@ -272,7 +294,8 @@
 
       const nameEl = document.createElement('span');
       nameEl.className = 'model-name';
-      nameEl.textContent = m.name;
+      nameEl.textContent = m.server === 'cloud' ? m.remoteName : m.name;
+      nameEl.title = m.name;
       titleRow.appendChild(nameEl);
 
       if (isSelected) {
@@ -299,10 +322,10 @@
         b.textContent = cap;
         titleRow.appendChild(b);
       }
-      if (m.server === 'strata') {
+      if (m.server === 'strata' || m.server === 'cloud') {
         const b = document.createElement('span');
         b.className = 'badge server';
-        b.textContent = 'Strata';
+        b.textContent = m.server === 'cloud' ? m.provider : 'Strata';
         titleRow.appendChild(b);
       }
 
@@ -310,7 +333,7 @@
       meta.className = 'model-meta';
       const parts = m.offline
         ? [`Profile: ${m.profileId}`, m.profileUrl, 'Click Use Model to select & wake Strata']
-        : [m.parameterSize, m.quantization, fmtBytes(m.size), fmtCtx(m.contextLength), m.family];
+        : [m.label, m.parameterSize, m.quantization, fmtBytes(m.size), fmtCtx(m.contextLength), m.family, m.server === 'cloud' && hasKey(m) ? 'Billed to your key' : ''];
       meta.textContent = parts.filter(Boolean).join('  •  ');
 
       const uname = d.config.usernames?.[m.name] || '';
@@ -363,6 +386,132 @@
       actions.append(nameBtn, btn);
       card.append(main, actions);
       list.appendChild(card);
+    };
+    const addNote = (text) => {
+      const p = document.createElement('div');
+      p.className = 'muted small-note';
+      p.textContent = text;
+      list.appendChild(p);
+    };
+    sorted.forEach(addCard);
+    if (q) {
+      if (cloudHits.length > MOST) addNote(`${cloudHits.length - MOST} more cloud models match: type more of the name.`);
+      return;
+    }
+
+    // Each provider with a saved key: one row that shows or hides its models.
+    for (const p of providers) {
+      const rest = all.filter((m) => m.server === 'cloud' && m.providerId === p.id && !usedByRole(m));
+      const open = state.openProviders.has(p.id);
+      const row = document.createElement('button');
+      row.className = 'provider-row';
+      row.setAttribute('aria-expanded', String(open));
+      const name = document.createElement('strong');
+      name.textContent = p.name;
+      const info = document.createElement('span');
+      info.className = 'muted';
+      info.textContent = p.error || `${rest.length} model${rest.length === 1 ? '' : 's'}`;
+      const act = document.createElement('span');
+      act.className = 'provider-act';
+      act.textContent = open ? 'Hide' : 'Show';
+      row.append(name, info, act);
+      row.onclick = () => {
+        if (open) state.openProviders.delete(p.id); else state.openProviders.add(p.id);
+        renderModels();
+      };
+      list.appendChild(row);
+      if (!open) continue;
+      rest.slice(0, MOST).forEach(addCard);
+      if (rest.length > MOST) addNote(`${rest.length - MOST} more: search for the one you want.`);
+      addNote(`A model that isn't listed: type cloud/${p.id}/ and its name in the search box.`);
+    }
+  }
+
+  // ---- API keys (Settings)
+  const chosenProvider = () => (state.keyInfo?.providers || []).find((p) => p.id === $('key-provider').value) || null;
+  function renderKeyForm() {
+    const p = chosenProvider();
+    if (!p) return;
+    const saved = (state.data?.cloud || []).find((c) => c.id === p.id);
+    $('key-url-field').classList.toggle('hidden', !p.needsUrl);
+    $('key-value-label').textContent = p.keyOptional ? 'API key (empty if the server needs none)' : 'API key';
+    const note = $('key-note');
+    note.textContent = '';
+    if (saved) note.append(`${p.name} already has a ${saved.hasKey ? `key${saved.hint ? ` ending in ${saved.hint}` : ''}` : 'saved address'}: saving again replaces it. `);
+    if (/^[\w.-]+\.[a-z]{2,}(?:\/[\w./-]*)?$/i.test(p.keyUrl)) {
+      const a = document.createElement('a');
+      a.href = `https://${p.keyUrl}`; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.textContent = p.keyUrl;
+      note.append('Get a key at ', a, '.');
+    } else if (p.keyUrl) note.append(`For: ${p.keyUrl}`);
+  }
+  function renderKeys() {
+    const saved = state.data?.cloud || [];
+    $('keys-count-badge').textContent = `${saved.length} saved`;
+    $('key-protection').textContent = state.keyInfo?.protection || '';
+    const list = $('keys-list');
+    list.textContent = '';
+    for (const c of saved) {
+      const row = document.createElement('div');
+      row.className = 'username-row';
+      const main = document.createElement('div');
+      main.className = 'username-row-main';
+      const name = document.createElement('span');
+      name.className = 'username-model';
+      name.textContent = c.name;
+      const hint = document.createElement('span');
+      hint.className = 'badge';
+      hint.textContent = c.hasKey ? `•••• ${c.hint}` : 'No key';
+      const info = document.createElement('span');
+      info.className = 'muted small-note';
+      info.textContent = c.error || `${c.count} model${c.count === 1 ? '' : 's'}`;
+      main.append(name, hint, info);
+      const del = document.createElement('button');
+      del.className = 'btn sm ghost';
+      del.textContent = 'Remove';
+      del.onclick = async () => {
+        const ok = await showConfirm(`Remove the ${c.name} key?`, `ComedyAgent forgets the key, and roles that use a ${c.name} model go back to automatic. The key itself stays valid: delete it at ${c.name} to switch it off for good.`);
+        if (!ok) return;
+        try {
+          const res = await api('/api/keys/remove', { method: 'POST', body: { provider: c.id } });
+          await refreshAll(false);
+          toast(`${c.name} key removed${res.cleared?.length ? `. Back to automatic: ${res.cleared.join(', ')}` : ''}`);
+        } catch (err) { toast(err.message, true); }
+      };
+      row.append(main, del);
+      list.appendChild(row);
+    }
+    renderKeyForm();
+  }
+  async function loadKeyInfo() {
+    try {
+      state.keyInfo = await api('/api/keys');
+      const sel = $('key-provider');
+      sel.textContent = '';
+      for (const p of state.keyInfo.providers) {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.name;
+        sel.appendChild(opt);
+      }
+      $('key-url').value = chosenProvider()?.baseUrl || '';
+      renderKeys();
+    } catch (err) { toast(`Could not load the providers: ${err.message}`, true); }
+  }
+  async function saveProviderKey() {
+    const p = chosenProvider();
+    if (!p) return;
+    const btn = $('btn-save-key');
+    btn.disabled = true; btn.textContent = 'Checking...';
+    try {
+      const res = await api('/api/keys', { method: 'POST', body: { provider: p.id, key: $('key-value').value, baseUrl: $('key-url').value } });
+      $('key-value').value = '';
+      await refreshAll(false);
+      toast(res.note || `${p.name} key saved: ${res.count} models are in the list under Models`);
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      btn.disabled = false; btn.textContent = 'Save & Check';
     }
   }
 
@@ -388,7 +537,7 @@
     const dl = $('known-models-datalist');
     dl.textContent = '';
     const known = new Set();
-    for (const m of combinedModels()) known.add(m.name);
+    for (const m of combinedModels()) if (shownByDefault(m)) known.add(m.name);
     for (const v of Object.values(d.config.models || {})) if (v) known.add(v);
     for (const k of Object.keys(usernames)) known.add(k);
     for (const name of [...known].sort()) {
@@ -620,6 +769,7 @@
     $('cfg-runner-dir').value = d.config.runnerDir || '';
     $('setup-mention').textContent = d.config.mentionHandle;
     renderUsernamesSection();
+    renderKeys();
     renderStrataControls();
     renderRolesSummary();
   }
@@ -713,9 +863,9 @@
     }
   }
 
-  async function refreshState() {
+  async function refreshState(fresh = false) {
     try {
-      state.data = await api('/api/state');
+      state.data = await api(`/api/state${fresh ? '?refresh=1' : ''}`);
       if (state.data.platform === 'darwin') state.osGuide = 'macos';
       else if (state.data.platform === 'linux') state.osGuide = 'linux';
       else state.osGuide = 'windows';
@@ -743,8 +893,8 @@
     } catch { /* non-fatal when Strata isn't installed */ }
   }
 
-  async function refreshAll(forceStrata = false) {
-    await refreshState();
+  async function refreshAll(forceStrata = false, freshModels = false) {
+    await refreshState(freshModels);
     await refreshStrataInfo(forceStrata);
   }
 
@@ -889,6 +1039,13 @@
   }
 
   async function selectModel(modelName, { wake = false } = {}) {
+    const cloud = /^cloud\/([^/]+)\//.exec(modelName);
+    if (cloud && modelName !== activeModelForRole(state.role)) {
+      const p = (state.data?.cloud || []).find((x) => x.id === cloud[1]);
+      const who = p?.name || cloud[1];
+      const ok = await showConfirm(`Use a ${who} model?`, `The code a review or fix reads (the changes of each pull request, and files around them) is sent to ${who}${p?.hasKey ? ', which bills your key' : ` at ${p?.baseUrl || 'its address'}`}.`);
+      if (!ok) return;
+    }
     try {
       const res = await api('/api/select-model', { method: 'POST', body: { role: state.role, model: modelName, wake } });
       await refreshAll(false);
@@ -1057,7 +1214,7 @@
     state.search = e.target.value;
     renderModels();
   };
-  $('btn-refresh-models').onclick = () => refreshAll(true);
+  $('btn-refresh-models').onclick = () => refreshAll(true, true);
   $('btn-sidebar-wake-strata').onclick = () => wakeStrataNow();
   $('btn-models-wake-strata').onclick = () => wakeStrataNow();
 
@@ -1070,6 +1227,9 @@
   };
 
   // Settings toggles & actions
+  $('key-provider').onchange = () => { $('key-url').value = chosenProvider()?.baseUrl || ''; renderKeyForm(); };
+  $('btn-save-key').onclick = saveProviderKey;
+  $('key-value').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); saveProviderKey(); } };
   $('btn-add-username').onclick = submitAddUsername;
   $('uname-add-value').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); submitAddUsername(); } };
   $('uname-add-model').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('uname-add-value').focus(); } };
@@ -1119,7 +1279,7 @@
     try {
       const u = $('cfg-ollama-url').value.trim();
       const res = await api(`/api/models?ollamaUrl=${encodeURIComponent(u)}`);
-      if (res.ollama.ok) toast(`Connected to Ollama v${res.ollama.version} (${res.models.filter((m) => m.server !== 'strata').length} Ollama models)`);
+      if (res.ollama.ok) toast(`Connected to Ollama v${res.ollama.version} (${res.models.filter((m) => m.server !== 'strata' && m.server !== 'cloud').length} Ollama models)`);
       else toast(`Ollama offline: ${res.ollama.error}`, true);
     } catch (err) {
       toast(err.message, true);
@@ -1144,7 +1304,7 @@
   $('btn-reset-settings').onclick = async () => {
     const ok = await showConfirm(
       'Reset settings to defaults?',
-      'Resets server URLs, review mode, inference settings, and port to defaults. Your GitHub App bot identity and saved model usernames will be kept.',
+      'Resets server URLs, review mode, inference settings, and port to defaults. Your GitHub App bot identity, saved model usernames and API keys will be kept.',
     );
     if (!ok) return;
     try {
@@ -1212,4 +1372,5 @@
   });
 
   refreshAll(false);
+  loadKeyInfo();
 })();

@@ -1,23 +1,24 @@
 // Local Ollama client for ComedyAgent: model discovery (/api/tags, /api/ps, /api/show), smart context sizing,
 // structured JSON schema outputs, tool calling with small-model text-call rescue, and clean abort/timeout handling.
-// Strata's models are listed beside Ollama's as "strata/<model>" and asked through Strata's OpenAI-style API.
+// Strata's models are listed beside Ollama's as "strata/<model>" and asked through Strata's OpenAI-style API; cloud
+// models ("cloud/<provider>/<model>") are asked by cloud.mjs.
 // Node built-ins only (no external packages).
-import { DEFAULT_OLLAMA_URL, DEFAULT_STRATA_URL, STRATA_PREFIX, normalizeOllamaUrl, isExplicitOpenAICompatUrl, isStrataModel, modelForName } from './config.mjs';
+import { DEFAULT_OLLAMA_URL, DEFAULT_STRATA_URL, STRATA_PREFIX, normalizeOllamaUrl, isExplicitOpenAICompatUrl, isStrataModel, isCloudModel, modelForName } from './config.mjs';
 
 const DEFAULT_AUTO_CTX_CAP = 16384;
 
-function makeTimeoutSignal(timeoutMs, externalSignal) {
+export function makeTimeoutSignal(timeoutMs, externalSignal, label = 'Ollama') {
   const ac = new AbortController();
   let timedOut = false;
   let timer = setTimeout(() => {
     timedOut = true;
-    ac.abort(new Error(`Ollama request timed out after ${Math.round(timeoutMs / 1000)}s`));
+    ac.abort(new Error(`${label} request timed out after ${Math.round(timeoutMs / 1000)}s`));
   }, timeoutMs);
   const bump = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
       timedOut = true;
-      ac.abort(new Error(`Ollama request timed out after ${Math.round(timeoutMs / 1000)}s`));
+      ac.abort(new Error(`${label} request timed out after ${Math.round(timeoutMs / 1000)}s`));
     }, timeoutMs);
   };
   const onAbort = () => ac.abort(externalSignal.reason || new Error('Aborted'));
@@ -272,13 +273,15 @@ function scoreModel(m, { preferTools = false } = {}) {
   return score;
 }
 
-export function pickModel({ config, role = 'reviewer', models = [], preferTools = false } = {}) {
+// A cloud model is only ever the one a role is set to: never an automatic pick or a fallback (it costs money).
+export function pickModel({ config, role = 'reviewer', models: all = [], preferTools = false } = {}) {
+  const models = all.filter((m) => m.server !== 'cloud');
   const roleModel = String(config?.models?.[role] || '').trim();
   const defaultModel = String(config?.models?.default || '').trim();
   const requested = modelForName(config, roleModel || defaultModel); // a model's username stands for the model
 
   if (requested) {
-    const matched = matchInstalledModel(requested, models);
+    const matched = matchInstalledModel(requested, all);
     if (matched) {
       return { model: matched.name, exists: true, fallbackUsed: false, warning: '', info: matched };
     }
@@ -291,7 +294,9 @@ export function pickModel({ config, role = 'reviewer', models = [], preferTools 
       model: best.name,
       exists: true,
       fallbackUsed: true,
-      warning: `Configured model "${requested}" is not installed on Ollama; falling back to "${best.name}".`,
+      warning: isCloudModel(requested)
+        ? `"${requested}" needs an API key saved on this PC; using "${best.name}" until then.`
+        : `Configured model "${requested}" is not installed on Ollama; falling back to "${best.name}".`,
       info: best,
     };
   }
@@ -324,7 +329,7 @@ export function detectModelTier(modelInfo, modelName = '') {
   const fromName = t ? sizeToB(t[1], t[2]) : 0;
   const paramsB = Math.round((fromInfo || fromName) * 100) / 100;
   const isSmall = (paramsB > 0 && paramsB <= 5.5) || (fromName > 0 && fromName <= 5.5);
-  return { paramsB, tier: isSmall ? 'small' : paramsB <= 14 ? 'medium' : 'large', isSmall };
+  return { paramsB, tier: isSmall ? 'small' : paramsB <= 14 && !(isCloudModel(name) && !paramsB) ? 'medium' : 'large', isSmall };
 }
 
 // The index of the bracket that closes the one at `start` (strings skipped), or -1.
@@ -538,7 +543,7 @@ export function computeNumCtx({ modelInfo, configNumCtx = 0, promptChars = 0 } =
   return Math.min(maxModel, target);
 }
 
-function normalizeToolCalls(rawCalls) {
+export function normalizeToolCalls(rawCalls) {
   if (!Array.isArray(rawCalls)) return [];
   const out = [];
   for (const tc of rawCalls) {
@@ -581,22 +586,22 @@ export function toOpenAiMessages(messages = []) {
 
 // One streamed answer from an OpenAI-style /v1/chat/completions (server-sent events; a plain JSON answer works too).
 // The wait restarts with each piece, so a slow model on a long answer isn't cut off.
-async function fetchOpenAIStream(url, { body, timeoutMs = 300000, signal, fetchImpl = fetch } = {}) {
-  const { signal: combined, bump, cleanup } = makeTimeoutSignal(timeoutMs, signal);
+export async function fetchOpenAIStream(url, { body, headers = {}, label = 'Strata', redirect, timeoutMs = 300000, signal, fetchImpl = fetch } = {}) {
+  const { signal: combined, bump, cleanup } = makeTimeoutSignal(timeoutMs, signal, label);
   try {
-    const res = await fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'text/event-stream' }, body: JSON.stringify(body), signal: combined });
+    const res = await fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'text/event-stream', ...headers }, body: JSON.stringify(body), signal: combined, ...(redirect ? { redirect } : {}) });
     if (!res.ok) {
       const text = await res.text();
       let json = null;
       try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON body */ }
       const err = new Error(`HTTP ${res.status} from ${url}: ${json?.error?.message || json?.error || text.slice(0, 400) || res.status}`);
-      err.status = res.status; err.body = text; err.json = json;
+      err.status = res.status; err.body = text; err.json = json; err.retryAfter = res.headers?.get?.('retry-after');
       throw err;
     }
     const out = { content: '', thinking: '', toolCalls: [], usage: null, model: '' };
     const take = (obj) => {
       if (!obj || typeof obj !== 'object') return;
-      if (obj.error) throw new Error(`Strata stream error: ${obj.error.message || obj.error}`);
+      if (obj.error) throw Object.assign(new Error(`${label} stream error: ${obj.error.message || obj.error}`), { streamError: true });
       if (obj.usage) out.usage = obj.usage;
       if (obj.model) out.model = String(obj.model);
       const ch = obj.choices?.[0];
@@ -608,6 +613,7 @@ async function fetchOpenAIStream(url, { body, timeoutMs = 300000, signal, fetchI
         const i = Number.isInteger(tc.index) ? tc.index : out.toolCalls.length;
         const cur = out.toolCalls[i] || (out.toolCalls[i] = { id: '', function: { name: '', arguments: '' } });
         if (tc.id) cur.id = tc.id;
+        if (tc.extra_content) cur.extra_content = tc.extra_content; // (Gemini's thought signature: goes back with the call)
         if (tc.function?.name) cur.function.name += tc.function.name;
         const a = tc.function?.arguments;
         if (typeof a === 'string') cur.function.arguments += a;
@@ -694,6 +700,7 @@ export async function chat({
   strataUrl = '',
 } = {}) {
   if (!model) throw new Error('Ollama chat requires a model name');
+  if (isCloudModel(model)) return (await import('./cloud.mjs')).chatCloud({ model, messages, schema, tools, modelInfo, temperature, timeoutMs, signal, fetchImpl });
   // A Strata model: Strata's OpenAI-style API, streamed.
   if (isStrataModel(model)) {
     return chatOpenAI({ baseUrl: modelInfo?.serverUrl || strataUrl || DEFAULT_STRATA_URL, model: model.slice(STRATA_PREFIX.length), label: model, messages, schema, tools, temperature, timeoutMs, signal, fetchImpl });

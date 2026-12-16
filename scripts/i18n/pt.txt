@@ -3872,3 +3872,27 @@
 3947	Mecanismo de busca…
 3948	Sem respostas de IA acima dos resultados
 3949	A aba Navegador agora pesquisa com {0}
+3950	total
+3951	Lido como: {0}
+3952	{0} não usa arquivos anexados, então eles continuam na caixa de mensagem.
+3953	O que você digitou ainda não foi salvo.
+3954	Fechar sem salvar
+3955	Continuar escrevendo
+3956	“{0}” foi excluído
+3957	Ela não será mais executada. Os chats das execuções anteriores continuam.
+3958	Os plugins dele deixam de ser listados. Os que você instalou continuam.
+3959	As configurações e as chaves salvas para ele são excluídas. Você pode adicioná-lo de novo depois.
+3960	O Comedy Harness deixa de procurar este servidor. O programa e os modelos dele continuam neste PC.
+3961	A pasta não existe mais, então ela não é executada:
+3962	Escolher uma pasta…
+3963	Celular Android
+3964	Tablet Android
+3965	Celular Samsung
+3966	A pasta não existe mais: {0}
+3967	aritmética
+3968	porcentagem
+3969	conversão
+3970	teoria dos números
+3971	equação
+3972	comparação
+3973	matemática

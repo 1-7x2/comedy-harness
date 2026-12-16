@@ -679,6 +679,9 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
 .check > input[type=checkbox]:not(.switch), .check > input[type=radio] { margin-top: -16px; position: relative; top: round(calc((16px - 1cap) / 2), var(--dp, 1px)); }
 .check > input[type=radio] { margin-top: -12px; top: calc(round(calc((16px - 1cap) / 2), var(--dp, 1px)) - 4px); }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+/* Leaving a form with something typed in it: the question, in the dialog itself (public/app.js onOutside). */
+.modal-ask { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--panel); font-size: 13.5px; }
+.modal-ask .spacer { flex: 1; }
 .tabs { display: flex; gap: var(--g2, 2px); margin: 10px 0 16px; background: var(--hover); border-radius: 10px; padding: 3px; width: fit-content; max-width: 100%; flex-wrap: wrap; row-gap: var(--g2, 2px); }
 .tabs button { border: 0; background: none; padding: 5px 13px; color: var(--muted); border-radius: 8px; white-space: nowrap; gap: var(--gap-6); }
 .tabs button .ic { width: 14px; height: 14px; display: block; }
@@ -778,6 +781,10 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
 #toasts { position: fixed; bottom: 20px; right: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 200; }
 .toast { background: var(--text); color: var(--bg); padding: 9px 14px; border-radius: 10px; box-shadow: var(--shadow); max-width: 360px; animation: rise .2s; font-size: 13.5px; overflow-wrap: anywhere; }
 .toast.bad { background: var(--bad); color: #fff; }
+.toast.undo { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.toast.undo > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast.undo button { flex: none; border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; }
+.toast.undo button:hover { text-decoration: underline; }
 
 .only-mobile { display: none; }
 @media (max-width: 860px) {
@@ -1150,11 +1157,18 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .die.mod { border-style: dashed; color: var(--muted); }
 .coin-face { border-radius: 50%; color: var(--muted); }
 .coin-face.heads { border-color: var(--accent); color: var(--accent); }
+.coin-face .ic { width: round(20px, var(--dp2, 2px)); height: round(20px, var(--dp2, 2px)); stroke-width: 2; }
+.coin-side { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 40px; }
+.coin-side small { font-size: 11.5px; line-height: 16px; color: var(--muted); }
+.coin .studio-total b.tails { color: var(--text); margin-left: 8px; }
 .studio-total { display: flex; align-items: baseline; gap: 8px; }
 .studio-total b { font-size: 28px; line-height: 32px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
 .studio-total span { color: var(--muted); font-size: 12.5px; }
 .calc-expr { font: 13px/20px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
 .calc-res { font-size: 24px; line-height: 32px; font-weight: 700; color: var(--accent); overflow-wrap: anywhere; cursor: copy; margin-top: -8px; font-variant-numeric: tabular-nums; }
+.studio-body.calc-list { gap: 4px; }
+.calc-line { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; font-size: 14px; line-height: 20px; }
+.calc-line b { color: var(--accent); cursor: copy; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .studio-more { font-size: 13px; color: var(--muted); }
 .studio-more summary { cursor: pointer; font-weight: 600; font-size: 12.5px; list-style: none; color: var(--muted); display: flex; align-items: center; line-height: normal; min-height: var(--odd-23); } /* 23 px: 12.5px capitals take odd rows */
 .studio-more summary::-webkit-details-marker { display: none; }
@@ -1731,6 +1745,7 @@ html.desktop .tip { -webkit-app-region: no-drag; }
 .term.focused { border-color: var(--accent, #e84a5f); }
 .term-input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; resize: none; overflow: hidden; }
 .term-view > div { min-height: 1.35em; }
+.term-view .tw { display: inline-block; width: 2ch; height: 1.35em; overflow: hidden; text-align: center; vertical-align: top; } /* Chinese, Japanese, Korean, emoji: two columns */
 .term-card .aux-card-head { margin-bottom: 4px; }
 /* Find in page (Ctrl+F) */
 #find-bar { position: fixed; top: 52px; right: 18px; z-index: 150; display: flex; align-items: center; gap: var(--gap-6); background: var(--panel); border: 1px solid var(--line-2); border-radius: 10px; padding: 6px 8px; box-shadow: var(--shadow); }
@@ -2533,7 +2548,10 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .phone-code { font-family: var(--mono); font-size: 22px; font-weight: 600; letter-spacing: 3px; color: var(--text); }
 .phone-left { font-family: var(--mono); font-weight: 600; color: var(--text); }
 .phone-left.soon { color: var(--bad); }
+.auto-gone { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12.5px; color: var(--bad); overflow-wrap: anywhere; }
+.auto-gone .btn { flex: none; color: var(--text); }
 .phone-devs { margin: 6px 0; }
+.phone-devs .phone-name { flex: 0 1 220px; min-width: 120px; padding: 4px 8px; font-size: 13px; }
 
 /* ---- The project panel at the top of the Tasks tab (public/projectpanel.js), after T3 Code's details panel:
    32 px rows (40 screen pixels at 125%), 16 px icons, 8 px corners and gaps, so every edge lands on a whole pixel. */
