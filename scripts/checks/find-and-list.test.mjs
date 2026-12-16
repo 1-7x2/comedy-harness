@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
@@ -49,6 +50,16 @@ test('files by name: what is left out is said, an ignored file is still found, a
   assert.deepEqual(names(await findHere(path.join(proj, 'node_modules'), { pattern: 'index.js' })), ['p/index.js'], 'by its path, it is looked into');
   assert.match(await findHere(proj, { pattern: 'userservice' }), /No file named userservice .*Close to it:\nsrc\/user-service\.ts/s);
   await assert.rejects(findHere(proj, {}), /pattern is required/); await assert.rejects(findHere(path.join(proj, 'big.txt'), { pattern: 'x' }), /is a file/);
+});
+
+test('the shorter lists are in order too, whatever order the system gives a folder in', async () => {
+  const dir = path.join(tmp, 'order'); fs.mkdirSync(dir); for (const n of ['c', 'a', 'e', 'b', 'd']) fs.writeFileSync(path.join(dir, `${n}-note.js`), 'x');
+  const real = fsp.readdir; fsp.readdir = async (...a) => { const l = await real(...a); return [3, 0, 4, 2, 1].map((i) => l[i]).filter(Boolean); }; // (shuffled, as Linux may)
+  try {
+    const order = (out) => (out.match(/^\w-note\.js/gm) || []).map((x) => x[0]).join('');
+    const near = await findHere(dir, { pattern: 'notejs' }); assert.match(near, /Close to it:/); assert.equal(order(near), 'abcde');
+    assert.equal(order(await searchHere(dir, { pattern: '*.js' })), 'abcde', 'a file-name pattern given to the search'); assert.equal(order(await searchHere(dir, { pattern: 'note' })), 'abcde', 'files with that in their name');
+  } finally { fsp.readdir = real; }
 });
 
 const rgHere = () => { const r = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['rg']); const p = r.status === 0 ? String(r.stdout).split(/\r?\n/)[0].trim() : ''; if (p) return p; const base = path.join(process.env.LOCALAPPDATA || 'x', 'Programs'); for (const n of fs.existsSync(base) ? fs.readdirSync(base) : []) for (const m of ['node_modules', 'node_modules.asar.unpacked']) { const f = path.join(base, n, 'resources', 'app', m, '@vscode', 'ripgrep', 'bin', 'rg.exe'); if (fs.existsSync(f)) return f; } return ''; };
