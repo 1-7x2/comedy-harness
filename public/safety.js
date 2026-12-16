@@ -24,7 +24,7 @@ const CODE_FILE = /\.(?:[cm]?[jt]sx?|py|rb|go|rs|java|kt|kts|cs|cpp|cc|c|h|hpp|s
 export function checksResult(name, args = {}) {
   const n = String(name || '');
   if (!n || OWN_TOOLS.has(n)) return false;
-  if (['read_file', 'search_files', 'list_dir', 'repo_map', 'lsp'].includes(n)) return !CODE_FILE.test(String(args.path || args.pattern || '')) && n !== 'list_dir' && n !== 'repo_map' && n !== 'lsp';
+  if (['read_file', 'search_files', 'find_files', 'list_dir', 'repo_map', 'lsp'].includes(n)) return !CODE_FILE.test(String(args.path || args.pattern || '')) && n !== 'list_dir' && n !== 'repo_map' && n !== 'lsp';
   return true;
 }
 // Instruction-like text: what a page or a file writes to the AI rather than to a reader. Each match is cut to a short
@@ -58,7 +58,7 @@ export function injectionSigns(text) {
 }
 const SOURCE = {
   web_fetch: 'a web page', web_interact: 'a web page', web_search: 'web search results', find_images: 'picture search results', user_browser: 'a page in the user\'s browser',
-  run_command: 'a command\'s output', manage_task: 'a program\'s output', read_file: 'a file', search_files: 'files in the folder',
+  run_command: 'a command\'s output', manage_task: 'a program\'s output', read_file: 'a file', search_files: 'files in the folder', find_files: 'names of files in the folder',
   github_prs: 'GitHub', github_issues: 'GitHub', github_checks: 'GitHub', forge_prs: 'a code host', forge_issues: 'a code host',
 };
 export const resultSource = (name) => SOURCE[name] || (String(name).startsWith('mcp_') ? 'an MCP server' : String(name).startsWith('rea_') ? 'the program REA looked at' : 'a tool');

@@ -28,7 +28,7 @@ To look inside one of them anyway (a bug in a dependency, a question about the b
 1. **The shape**: `list_dir` with `depth: 2` at the top of the project.
 2. **The map**: read the README and the manifest (`package.json`, `pyproject.toml`, `requirements.txt`, `Cargo.toml`, `go.mod`, `*.csproj`, `pom.xml`). They name the language, the frameworks, the scripts (build, test, start) and often the entry point.
 3. **The entry points**: find where the program starts (`main`, `index`, `app`, `server`, `cli`) and the config. Read those first.
-4. **Search, then read**: use `search_files` with a specific pattern (a function name, an error message, a route like `/api/login`), narrowed with `path` (`src`) and `glob` (`*.ts`). Read only the files and parts the search points to.
+4. **Search, then read**: `find_files` finds a file by its name or a pattern (`*.test.js`), newest first. For what is inside files use `search_files` with a specific pattern (a function name, an error message, a route like `/api/login`), narrowed with `path` (`src`) and `glob` (`*.ts`). Read only the files and parts the search points to.
 5. **Big files**: search first to find the line numbers, then read that part with `offset` and `limit` (300 lines at a time).
 
 ## Keep your context for what matters

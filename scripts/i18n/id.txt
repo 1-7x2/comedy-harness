@@ -4017,3 +4017,6 @@
 4094	Selama AI bekerja
 4095	Tampilkan teks tersembunyi
 4096	Kembali ke teks
+4097	mencari file
+4098	mencari file “{0}”
+4099	daftar alat

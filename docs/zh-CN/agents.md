@@ -88,8 +88,8 @@ You write small, focused tests with the project's own test runner. Run them befo
 
 不是把每个工具和手册都塞进每一个提示里，而是每个 AI 在任务需要时自己去查找（借鉴了 OpenCode 带搜索功能的部分工具目录，以及 DeepSeek Harness 只保存摘要的技能目录）：
 
-- **日常工具直接加载**：`list_dir`、`read_file`、`search_files`、`write_file`、`edit_file`、`run_command`、`todo_write`、`ask_user`、`find_tool`、`find_guide`、`web_search`、`web_fetch`。其余的（`multi_edit`、`apply_patch`、`batch_tools`、`manage_task`、`package_app`、`create_artifact`、`web_interact`、`schedule_task`、`remember`……）在提示中用一行点出名字。
-- **`find_tool`** 按模型想做的事（或按确切的名称）搜索它们，并在这次聊天的剩余时间里加载匹配的工具。直接按名称调用一个工具，也会加载它并运行这次调用。现在本地模型也能用上它们（以前它们完全拿不到这些工具）。
+- **日常工具直接加载**：`list_dir`、`read_file`、`search_files`、`find_files`、`write_file`、`edit_file`、`run_command`、`todo_write`、`ask_user`、`find_tool`、`find_guide`、`web_search`、`web_fetch`。其余的（`multi_edit`、`apply_patch`、`batch_tools`、`manage_task`、`package_app`、`create_artifact`、`web_interact`、`schedule_task`、`remember`……）在提示中用一行点出名字。
+- **`find_tool`** 按模型想做的事（或按确切的名称）搜索它们，并在这次聊天的剩余时间里加载匹配的工具。直接按名称调用一个工具，也会加载它并运行这次调用。现在本地模型也能用上它们（以前它们完全拿不到这些工具）。不带任何词时，它会分组列出全部工具：内置工具、REA、每个 MCP 服务器（包括插件带来的）和每个扩展，并说明哪些现在不可用以及原因。`all github`，或 `all` 加服务器名称，会列出一组工具及各自的用途。
 - **工具列表保持顺序。** 日常工具排在最前面，然后是按加载顺序排列的额外工具：新加载的放在末尾，再次使用的保持原位，加载超过 8 个时，最久没用过的那个会被去掉。工具列表是每个请求的开头，所以每加载一个工具，模型（以及提供商的提示缓存）都不必把它整个重读一遍（这是 DeepSeek Harness 针对其 KV 缓存的规则）。终端 CLI 也这样做。
 - **用户的话明显需要的工具** 会在模型开始之前加载（“background task”加载 `manage_task`，“installer”加载 `package_app`，“patch”加载 `apply_patch`，“click … on the page”加载 `web_interact`……），因为小型模型很少会自己去找。每个加载的额外工具都会得到一行说明，写明何时使用。
 - **`find_guide`** 按名称或按任务的描述词（“good ui”“installer”“big project”“git”）加载一份手册。提示中会列出这些指南的名称，与某份指南明显相符的消息会得到一行提示（“This task calls for good-ui: load it with find_guide before you start”）。`use_skill` 仍然可用，是它的旧名称。

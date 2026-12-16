@@ -48,7 +48,9 @@ import { setNumberLang } from './public/numbers.js';
 import { obsidianTools, openNote, vaultInfo, knownVaults, obsidianInstalled, listNotes, findVaults, installObsidian, wingetPresent, OBSIDIAN_DOWNLOAD, useRea, reaVaultHunt, launchObsidian } from './lib/obsidian.js';
 import { projectNotesBrief, projectNotesLog } from './lib/projectnotes.js';
 import { writeShipFiles, shipState, detectApp } from './lib/ship.js';
-import { scanTree, skipDirReason, skipFileReason, gitignoreTest, LARGE_FILE, fmtSize } from './lib/scan.js';
+import { scanTree, skipDirReason, LARGE_FILE, fmtSize } from './lib/scan.js';
+import { findHere } from './lib/findfiles.js';
+import { searchHere } from './lib/searchfiles.js';
 import { planEdit, editedSnippet, rewriteShare, applyHunks, droppedUses, droppedNote } from './lib/edit.js';
 import { observe, markCreated, freshness, changeProblem, rewriteProblem, commandProblem, folderRules, configureGuard, dropGuard, staleReadError } from './lib/guard.js';
 import { toPowerShell, commandAdvice, suggestPaths, pcTools, onPath } from './lib/shellfix.js';
@@ -1223,7 +1225,7 @@ function noFolderProblem(toolName, args = {}) {
     for (const c of Array.isArray(args.calls) ? args.calls : []) { const why = noFolderProblem(c?.tool || c?.name || '', c?.args || c?.arguments || {}); if (why) return why; }
     return '';
   }
-  if (['list_dir', 'search_files', 'repo_map'].includes(toolName) && !args.path) return `${NO_FOLDER}: give the full path of the folder to ${toolName === 'list_dir' ? 'list' : toolName === 'repo_map' ? 'map' : 'search'} (like C:\\Users\\name\\Documents).`;
+  if (['list_dir', 'search_files', 'find_files', 'repo_map'].includes(toolName) && !args.path) return `${NO_FOLDER}: give the full path of the folder to ${toolName === 'list_dir' ? 'list' : toolName === 'repo_map' ? 'map' : 'search'} (like C:\\Users\\name\\Documents).`;
   const bad = (v, key) => {
     if (Array.isArray(v)) return v.some((x) => bad(x, key));
     if (v && typeof v === 'object') return Object.entries(v).some(([k, x]) => bad(x, k));
@@ -1275,20 +1277,6 @@ async function mkdirFor(file) {
 
 // A file glob as a regex for a relative path: * and ? stay inside one name, ** crosses folders ("**/" also matches
 // none, so **/*.js finds a.js too), and / matches either slash (Windows paths are relative with backslashes).
-function globToRegex(glob) {
-  let re = '';
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i];
-    if (c === '*' && glob[i + 1] === '*') {
-      if (glob[i + 2] === '/' || glob[i + 2] === '\\') { re += '(?:.*[/\\\\])?'; i += 2; } else { re += '.*'; i += 1; }
-    } else if (c === '*') re += '[^/\\\\]*';
-    else if (c === '?') re += '[^/\\\\]';
-    else if (c === '/' || c === '\\') re += '[/\\\\]';
-    else re += c.replace(/[.+^${}()|[\]]/g, '\\$&');
-  }
-  return new RegExp(`(^|[/\\\\])${re}$`, 'i');
-}
-
 // A link is "real" when its host name resolves in DNS. Answers are cached for 10 minutes.
 const linkCache = new Map();
 async function linkIsReal(raw) {
@@ -1648,7 +1636,7 @@ function commandPolicy(command, ws, ctx = {}) {
 // A drawing edited as text: how the model can look at what it changed (it said "nothing to check" of a logo it had not seen).
 const svgLook = (p, text) => (/\.svg$/i.test(String(p)) && /<svg[\s>]/i.test(text) ? `\nThis is a drawing, so look at it: create_image with source "${p}" and path "scratchpad/look.png". (create_image with source and changes edits it and shows it in one step.)` : '');
 const FILE_WRITE_TOOLS = new Set(['write_file', 'edit_file', 'multi_edit', 'package_app', 'notebook_edit']);
-const FILE_READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'repo_map', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette']);
+const FILE_READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette']);
 function pathPolicy(toolName, args, ws, ctx = {}) {
   if (policyFor(ws, ctx.preset).preset !== 'sandbox' || !ws) return '';
   const remote = parseRemote(ws);
@@ -2942,31 +2930,6 @@ function rgPath() {
   for (const p of apps.flatMap(inApp)) if (fs.existsSync(p)) return (rgBin = p);
   return rgBin;
 }
-// "path:line: text" lines (relative to root), at most 200; null when ripgrep is not here or cannot take the pattern.
-function rgSearch(root, pattern, glob) {
-  const bin = rgPath();
-  if (!bin) return Promise.resolve(null);
-  const skip = ['node_modules', 'dist', 'build', 'out', '.next', 'target', 'vendor', '__pycache__', '.venv', 'venv', 'coverage', '.git', '.comedy'];
-  const args = ['-n', '-i', '--no-heading', '--color', 'never', '--max-count', '50', '--max-filesize', '2M', '--max-columns', '300', '--max-columns-preview', ...skip.flatMap((d) => ['--glob', `!${d}/`]), ...(glob ? ['--glob', glob] : []), '-e', pattern, '.'];
-  return new Promise((resolve) => {
-    const child = spawn(bin, args, { cwd: root, windowsHide: true });
-    const lines = []; let buf = ''; let done = false;
-    const finish = (v) => { if (!done) { done = true; resolve(v); } };
-    child.stdout.on('data', (d) => {
-      buf += d;
-      let i;
-      while ((i = buf.indexOf('\n')) >= 0 && lines.length < 200) {
-        const l = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1);
-        const m = /^(?:\.[\\/])?(.*?):(\d+):(.*)$/.exec(l);
-        if (m) lines.push(`${m[1]}:${m[2]}: ${m[3].trim().slice(0, 200)}`);
-      }
-      if (lines.length >= 200) { child.kill(); finish(lines); }
-    });
-    child.on('error', () => finish(null));
-    child.on('close', (code) => finish(code === 2 && !lines.length ? null : lines));
-    setTimeout(() => { child.kill(); finish(lines.length ? lines : null); }, 30000).unref?.();
-  });
-}
 function verifyCommand(ws, files = []) {
   const root = resolveIn(ws, '.');
   const has = (f) => { try { return fs.existsSync(path.join(root, f)); } catch { return false; } };
@@ -3564,7 +3527,7 @@ function toolError(toolName, args, e, ws) {
   return msg;
 }
 const SPILL_AT = 24000;
-const SPILL_TOOLS = new Set(['run_command', 'manage_task', 'search_files', 'web_fetch', 'web_interact', 'batch_tools', 'list_dir']); // and every rea_* and mcp_* tool
+const SPILL_TOOLS = new Set(['run_command', 'manage_task', 'search_files', 'find_files', 'web_fetch', 'web_interact', 'batch_tools', 'list_dir']); // and every rea_* and mcp_* tool
 function finishToolOutput(toolName, args, raw, ws, sessionId) {
   let text = String(raw ?? '');
   if ((SPILL_TOOLS.has(toolName) || toolName.startsWith('rea_') || toolName.startsWith('mcp_')) && text.length > SPILL_AT && ws && fs.existsSync(ws)) {
@@ -3577,7 +3540,7 @@ function finishToolOutput(toolName, args, raw, ws, sessionId) {
       text = `${text.slice(0, 12000)}\n\n…[${(text.length - 16000).toLocaleString('en-US')} characters not shown. The full output (${lines.toLocaleString('en-US')} lines) is saved in ${file}. Read parts of it with read_file (offset and limit) or find what you need with search_files on that file.]…\n\n${text.slice(-4000)}`;
     } catch { text = clip(text); }
   }
-  const touched = ['list_dir', 'read_file', 'write_file', 'edit_file', 'multi_edit', 'search_files'].includes(toolName) ? (args?.path || (toolName === 'list_dir' ? '.' : '')) : '';
+  const touched = ['list_dir', 'read_file', 'write_file', 'edit_file', 'multi_edit', 'search_files', 'find_files'].includes(toolName) ? (args?.path || (toolName === 'list_dir' ? '.' : '')) : '';
   if (touched) text += (workspaceTrusted(ws) ? folderRules(sessionId, ws, touched, rulesOf(ws).filter((r) => r.paths)) : '') + skillPathHints(sessionId, ws, touched);
   return text;
 }
@@ -4072,7 +4035,7 @@ const tools = {
 
   async batch_tools({ calls = [] }, ws, ctx) {
     if (!Array.isArray(calls) || !calls.length) throw new Error('calls array is required');
-    const ALLOWED = new Set(['list_dir', 'read_file', 'search_files', 'web_fetch', 'use_skill', 'find_guide']);
+    const ALLOWED = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'use_skill', 'find_guide']);
     const slice = calls.slice(0, 10);
     const results = await Promise.all(slice.map(async (c, idx) => {
       const name = c?.tool || c?.name;
@@ -4213,7 +4176,12 @@ const tools = {
   },
 
 
-  async search_files({ pattern, path: p, glob, mode, lang }, ws) {
+  // Files by their name (lib/findfiles.js), and what is inside them (lib/searchfiles.js: ripgrep when this PC has it).
+  async find_files(args, ws) {
+    return clip(await findHere(resolveIn(ws, args?.path), args));
+  },
+  async search_files(args, ws) {
+    const { pattern, path: p, glob, mode, lang } = args || {};
     if (!pattern) throw new Error('pattern is required');
     // Structural search (lib/repomap.js): ast-grep when it is on this PC, else the pattern as text (and the result says so).
     if (String(mode || '').toLowerCase() === 'ast') {
@@ -4225,67 +4193,7 @@ const tools = {
       const asText = await tools.search_files({ pattern: astPatternToRegex(pattern).source, path: p, glob }, ws);
       return `(ast-grep (sg) is not on this PC, so the pattern was matched as text, line by line: matches across lines are missed, and some in comments or strings may be listed. The user can install ast-grep for exact structural search.)\n${typeof asText === 'string' ? asText : asText?.text || ''}`;
     }
-    let re;
-    let badRe = false;
-    try { re = new RegExp(pattern, 'i'); } catch { badRe = true; re = new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); }
-    const globRe = glob ? globToRegex(glob) : null;
-    // A file-name glob given as the pattern ("*.js", "src/**/*.ts", or the glob again): small models mean "find
-    // these files", not "find the text *.js inside files" (gemma4 counted no .js files next to math.js that way).
-    const nameOnly = /[*?]/.test(pattern) && /^[\w.*?\-/\\]+$/.test(pattern) && (badRe || pattern === glob) ? globToRegex(pattern) : null;
-    const root = resolveIn(ws, p);
-    const hits = [];
-    let filesSeen = 0;
-    // What a big project is mostly made of is skipped automatically (lib/scan.js), and the result says so.
-    const skippedDirs = new Set(); const skippedFiles = { large: 0, binary: 0, generated: 0 };
-    const ignored = gitignoreTest(root);
-    async function searchFile(full, rel, name) {
-      if (nameOnly) { if (nameOnly.test(rel)) hits.push(rel); return; }
-      if (re.test(name)) hits.push(`${rel}  (file name match)`);
-      let buf;
-      try { buf = await fsp.readFile(full); } catch { return; }
-      if (isBinary(buf)) { skippedFiles.binary++; return; }
-      const lines = buf.toString('utf8').split(/\r?\n/);
-      for (let i = 0; i < lines.length && hits.length < 200; i++) {
-        if (re.test(lines[i])) hits.push(`${rel}:${i + 1}: ${lines[i].trim().slice(0, 200)}`);
-      }
-    }
-    async function walk(dir, depth) {
-      if (hits.length >= 200 || depth > 12 || filesSeen > 20000) return;
-      let entries;
-      try { entries = await fsp.readdir(dir, { withFileTypes: true }); } catch { return; }
-      for (const e of entries) {
-        if (hits.length >= 200) return;
-        const full = path.join(dir, e.name);
-        const rel = path.relative(root, full);
-        if (e.isDirectory()) {
-          if (skipDirReason(dir, e.name) || e.name.startsWith('.') || ignored(rel, true)) { skippedDirs.add(e.name); continue; }
-          await walk(full, depth + 1);
-          continue;
-        }
-        filesSeen++;
-        if (globRe && !globRe.test(rel)) continue;
-        let size = 0;
-        try { size = (await fsp.stat(full)).size; } catch { continue; }
-        const why = skipFileReason(e.name, size) || (ignored(rel, false) ? 'generated' : '');
-        if (why) { if (nameOnly ? nameOnly.test(rel) : re.test(e.name)) hits.push(nameOnly ? rel : `${rel}  (file name match, ${why} file not searched)`); skippedFiles[why]++; continue; }
-        await searchFile(full, rel, e.name);
-      }
-    }
-    const st = await fsp.stat(root);
-    // ripgrep, when this PC has it: much faster on big projects. Its regex dialect differs a little, so anything it
-    // cannot take (exit code 2) goes to the built-in search below.
-    const fast = !nameOnly && !badRe && st.isDirectory() ? await rgSearch(root, pattern, glob).catch(() => null) : null;
-    if (fast) return fast.length ? clip(fast.join('\n') + (fast.length >= 200 ? '\n…(stopped at 200 matches: narrow it with path or glob)' : '')) : `No matches for /${pattern}/ in ${root}`;
-    if (st.isFile()) await searchFile(root, path.basename(root), path.basename(root)); // one file: just that file
-    else await walk(root, 0);
-    const parts = [];
-    if (skippedDirs.size) parts.push(`folders ${[...skippedDirs].slice(0, 12).join(', ')}${skippedDirs.size > 12 ? '…' : ''}`);
-    if (skippedFiles.large) parts.push(`${skippedFiles.large} file${skippedFiles.large === 1 ? '' : 's'} over ${fmtSize(LARGE_FILE)}`);
-    if (skippedFiles.binary) parts.push(`${skippedFiles.binary} binary`);
-    if (skippedFiles.generated) parts.push(`${skippedFiles.generated} generated (lockfiles, minified, maps, .gitignore)`);
-    const skipped = parts.length ? `\n(Skipped: ${parts.join('; ')}. To look inside one anyway, give its path.)` : '';
-    if (nameOnly) return hits.length ? clip(`Files named ${pattern} (${hits.length}${hits.length >= 200 ? '+' : ''}):\n${hits.join('\n')}${skipped}`) : `No files named ${pattern} in ${root}${skipped}`;
-    return hits.length ? clip(hits.join('\n') + (hits.length >= 200 ? '\n…(stopped at 200 matches: narrow it with path or glob)' : '') + skipped) : `No matches for /${pattern}/ in ${root}${skipped}`;
+    return clip(await searchHere(resolveIn(ws, p), args, { rg: rgPath() }));
   },
 
   // A server or app that keeps running (node index.js, npm run dev…) never exits, so waiting for it hung the agent on

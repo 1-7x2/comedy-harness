@@ -4020,3 +4020,6 @@
 4094	Während die KI arbeitet
 4095	Verborgenen Text anzeigen
 4096	Zurück zum Text
+4097	Dateien finden
+4098	sucht Dateien „{0}“
+4099	die Liste der Werkzeuge

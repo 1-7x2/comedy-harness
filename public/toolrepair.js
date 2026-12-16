@@ -19,16 +19,16 @@ export const TOOL_ALIASES = {
   write: 'write_file', create_file: 'write_file', save_file: 'write_file', new_file: 'write_file', writefile: 'write_file', file_write: 'write_file', write_to_file: 'write_file',
   edit: 'edit_file', str_replace: 'edit_file', str_replace_editor: 'edit_file', str_replace_based_edit_tool: 'edit_file', replace: 'edit_file',
   replace_in_file: 'edit_file', search_replace: 'edit_file', update_file: 'edit_file', modify_file: 'edit_file', file_edit: 'edit_file', editfile: 'edit_file',
-  ls: 'list_dir', list: 'list_dir', dir: 'list_dir', list_files: 'list_dir', list_directory: 'list_dir', listdir: 'list_dir', glob: 'search_files',
-  grep: 'search_files', rg: 'search_files', search: 'search_files', find: 'search_files', find_files: 'search_files', search_code: 'search_files',
-  codebase_search: 'search_files', grep_search: 'search_files', file_search: 'search_files',
+  ls: 'list_dir', list: 'list_dir', dir: 'list_dir', list_files: 'list_dir', list_directory: 'list_dir', listdir: 'list_dir', glob: 'find_files',
+  grep: 'search_files', rg: 'search_files', search: 'search_files', find: 'find_files', find_file: 'find_files', search_code: 'search_files',
+  codebase_search: 'search_files', grep_search: 'search_files', file_search: 'find_files', search_by_name: 'find_files', find_by_name: 'find_files',
   todo: 'todo_write', todowrite: 'todo_write', todo_list: 'todo_write', todos: 'todo_write', update_todos: 'todo_write', write_todos: 'todo_write', update_plan: 'todo_write',
   question: 'ask_user', ask: 'ask_user', ask_question: 'ask_user', ask_followup_question: 'ask_user',
   webfetch: 'web_fetch', fetch: 'web_fetch', fetch_url: 'web_fetch', browse: 'web_fetch', open_url: 'web_fetch',
   image_search: 'find_images', search_images: 'find_images', search_image: 'find_images', find_image: 'find_images', picture_search: 'find_images', find_pictures: 'find_images', web_images: 'find_images',
   websearch: 'web_search', google: 'web_search', search_web: 'web_search', internet_search: 'web_search',
   skill: 'find_guide', use_skill: 'find_guide', load_skill: 'find_guide', guide: 'find_guide', get_guide: 'find_guide', load_guide: 'find_guide', search_guides: 'find_guide', find_skill: 'find_guide', read_skill: 'find_guide',
-  tool_search: 'find_tool', search_tools: 'find_tool', load_tool: 'find_tool', get_tool: 'find_tool', find_tools: 'find_tool', list_tools: 'find_tool',
+  tool_search: 'find_tool', search_tools: 'find_tool', load_tool: 'find_tool', get_tool: 'find_tool', find_tools: 'find_tool', list_tools: 'find_tool', list_all_tools: 'find_tool', available_tools: 'find_tool', tools: 'find_tool',
   replace_lines: 'edit_file', edit_lines: 'edit_file',
   task: 'delegate_task', agent: 'delegate_task', subagent: 'delegate_task',
   multiedit: 'multi_edit', patch: 'apply_patch', applypatch: 'apply_patch', package: 'package_app', ship: 'package_app',
@@ -55,6 +55,7 @@ export const ARG_ALIASES = {
   absolute_path: 'path', relative_path: 'path', dir: 'path', directory: 'path', dir_path: 'path', folder: 'path',
   oldString: 'old_string', old_str: 'old_string', old: 'old_string', old_text: 'old_string', search: 'old_string', find: 'old_string',
   newString: 'new_string', new_str: 'new_string', new: 'new_string', new_text: 'new_string', replace: 'new_string', replacement: 'new_string',
+  '-A': 'context', '-B': 'context', '-C': 'context', context_lines: 'context', lines_around: 'context', caseSensitive: 'case_sensitive', case: 'case_sensitive', output_mode: 'output', head_limit: 'limit', max_results: 'limit', name_pattern: 'pattern', include: 'glob',
   replaceAll: 'replace_all', contents: 'content', text: 'content', data: 'content', body: 'content', code: 'content', file_text: 'content',
   cmd: 'command', script: 'command', commandLine: 'command', command_line: 'command', shell_command: 'command',
   query: 'pattern', regex: 'pattern', search_term: 'pattern', url_to_fetch: 'url', link: 'url', question_text: 'question',
@@ -304,6 +305,7 @@ export const TOOL_TRIGGERS = [
   ['create_artifact', /\b(artifact|mermaid|flowchart|diagram|html (page|prototype|report|mockup))\b/i],
   ['schedule_task', /\b(every (day|morning|evening|hour|week|\d+ ?min(ute)?s?)|on a schedule|recurring|daily at)\b/i],
   ['remember', /\bremember (that|this|me|my)\b/i],
+  ['find_tool', /\b(?:what|which|list|show|all|how many)\b[^.!?\n]{0,40}\btools?\b|\btools?\b[^.!?\n]{0,20}\b(?:do you have|available|can you use)\b/i], // "what tools do you have?": the whole list (public/toollist.js)
   ['undo_changes', { test: undoAsked }], // "undo that", "put it back the way it was" (public/undo.js, every language)
   ['manage_mcp', MCP_ASKED], // add, connect or list MCP servers: the words, or an MCP-looking link
   ['web_interact', SHOT_WORDS], // take a screenshot of a page
