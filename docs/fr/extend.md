@@ -66,4 +66,4 @@ Quatre façons d’ajouter vos propres éléments à Comedy Harness avec votre c
 
 ---
 
-← [CLI du terminal et commandes](cli.md) · [Toutes les pages](README.md) · [Nouveautés et historique](changelog.md) →
+← [Commandes slash](commands.md) · [Toutes les pages](README.md) · [Nouveautés et historique](changelog.md) →

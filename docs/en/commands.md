@@ -28,7 +28,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/new`, `/clear` | Start a new conversation |  | ✓ | ✓ | ✓ |
 | `/compact` | Summarize older messages to free up context. Add what to keep: /compact &lt;focus&gt; | what to keep | ✓ | ✓ | ✓ |
 | `/handoff` | Start a new chat from a short brief of this one: /handoff &lt;next goal&gt; | the next goal | ✓ | ✓ | ✓ |
-| `/tree` | The branches of this chat: switch to one, or carry a summary over |  | ✓ | ✓ |  |
+| `/tree` | The branches of this chat: switch to one, or carry a summary over | Terminal: a number, or summarize and a number | ✓ | ✓ |  |
 | `/rewind` | Undo the AI’s file changes back to a message |  | ✓ | ✓ | ✓ |
 | `/retry` | Answer the last message again. The old answer stays as a branch |  | ✓ | ✓ | ✓ |
 | `/edit` | Change your last message and send it again | the new text | ✓ | ✓ |  |
@@ -48,7 +48,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/copy` | Copy the last reply |  | ✓ | ✓ |  |
 | `/export`, `/export-html` | Save this chat as a file: /export json (can be imported again), /export md or /export html | json, md or html | ✓ | ✓ | ✓ |
 | `/md` | Download this chat as Markdown |  | ✓ | ✓ |  |
-| `/trace` | How the last answer was worked out, step by step |  | ✓ | ✓ |  |
+| `/trace` | How the last answer was worked out, step by step | Terminal: save, and a file name | ✓ | ✓ |  |
 | `/sessions` | List the chats in this folder |  |  | ✓ |  |
 | `/resume` | Go on with another chat: /resume &lt;id&gt; | the chat’s id (required) |  | ✓ |  |
 | `/help` | Show commands |  | ✓ | ✓ | ✓ |
@@ -89,7 +89,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/rea` | Reverse Engineer Anything: inspect an app, file or page (no text: the REA tab) | an app, file or page | ✓ | ✓ |  |
 | `/ide` | Open current Project in IDE / Explorer |  | ✓ |  |  |
 | `/doctor` | Setup check: tools, Git, GitHub and environments |  | ✓ | ✓ |  |
-| `/env`, `/environments` | Environments: folders, worktrees and remote machines |  | ✓ | ✓ |  |
+| `/env`, `/environments` | Environments: folders, worktrees and remote machines | Terminal: discover | ✓ | ✓ |  |
 | `/skill-doctor` | Check every skill: what is wrong or worth knowing |  | ✓ | ✓ |  |
 
 <a id="git"></a>
@@ -116,8 +116,8 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/fetch` | Read a web page: /fetch &lt;address&gt; | an address (required) |  | ✓ |  |
 | `/click` | Open a link of the page you read last: /click &lt;number or text&gt; | a number or text (required) |  | ✓ |  |
 | `/terminal` | Open a terminal in the working folder (Terms tab) |  | ✓ |  |  |
-| `/ocr`, `/readtext` | Read the text in the attached images |  | ✓ | ✓ | ✓ |
-| `/palette`, `/colors`, `/colours` | Color palette of the attached images |  | ✓ | ✓ | ✓ |
+| `/ocr`, `/readtext` | Read the text in the attached images | Terminal: a picture file | ✓ | ✓ | ✓ |
+| `/palette`, `/colors`, `/colours` | Color palette of the attached images | Terminal: a picture file | ✓ | ✓ | ✓ |
 | `/ratio` | Picture and video shape for this chat: /ratio 16:9, /ratio 9:16, /ratio default | 16:9, 9:16, 1:1… or default | ✓ | ✓ |  |
 | `/ppt`, `/pptx`, `/slides`, `/presentation` | Build a PowerPoint: /ppt topic | the topic | ✓ | ✓ | ✓ |
 | `/doc`, `/docx`, `/word` | Build a Word document: /doc topic | the topic | ✓ | ✓ | ✓ |

@@ -66,4 +66,4 @@
 
 ---
 
-← [终端 CLI 与命令](cli.md) · [所有页面](README.md) · [新功能与历史](changelog.md) →
+← [斜杠命令](commands.md) · [所有页面](README.md) · [新功能与历史](changelog.md) →

@@ -4009,3 +4009,7 @@
 4084	algo a acrescentar
 4085	Enter para enviar · solte arquivos em qualquer lugar · / para ações · @ para arquivos, notas, habilidades, conversas
 4086	prompt
+4087	um número, ou summarize e um número
+4088	save e um nome de arquivo
+4089	discover
+4090	um arquivo de imagem

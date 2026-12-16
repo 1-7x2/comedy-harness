@@ -4010,3 +4010,7 @@
 4084	was du ergänzen willst
 4085	Eingabe sendet · Dateien überall ablegen · / für Aktionen · @ für Dateien, Notizen, Fähigkeiten, Chats
 4086	Prompt
+4087	eine Nummer oder summarize und eine Nummer
+4088	save und ein Dateiname
+4089	discover
+4090	eine Bilddatei

@@ -4007,3 +4007,7 @@
 4084	tambahan kalau ada
 4085	Enter untuk kirim · jatuhkan berkas di mana saja · / untuk aksi · @ untuk berkas, catatan, keahlian, obrolan
 4086	prompt
+4087	nomor, atau summarize dan nomor
+4088	save dan nama berkas
+4089	discover
+4090	berkas gambar

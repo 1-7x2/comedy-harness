@@ -66,4 +66,4 @@ Four ways to add to Comedy Harness with your own code. Each runs code on this PC
 
 ---
 
-← [Terminal CLI and commands](cli.md) · [All pages](README.md) · [What's new and history](changelog.md) →
+← [Slash commands](commands.md) · [All pages](README.md) · [What's new and history](changelog.md) →

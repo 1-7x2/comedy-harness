@@ -69,4 +69,4 @@ Di aplikasi dan obrolan terminal (REPL); route server disebutkan namanya. Tidak 
 
 ---
 
-← [Izin dan keamanan](permissions.md) · [Semua halaman](README.md) · [Hook, ekstensi, dan penyimpanan](extend.md) →
+← [Izin dan keamanan](permissions.md) · [Semua halaman](README.md) · [Perintah slash](commands.md) →

@@ -69,4 +69,4 @@ Dans l’application et dans la discussion du terminal (le REPL) ; les routes du
 
 ---
 
-← [Autorisations et sécurité](permissions.md) · [Toutes les pages](README.md) · [Hooks, extensions et stockage](extend.md) →
+← [Autorisations et sécurité](permissions.md) · [Toutes les pages](README.md) · [Commandes slash](commands.md) →

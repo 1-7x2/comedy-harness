@@ -66,4 +66,4 @@ AI の作業の各時点で実行される、あなた自身のコマンド（�
 
 ---
 
-← [ターミナル CLI とコマンド](cli.md) · [すべてのページ](README.md) · [新機能と開発の歴史](changelog.md) →
+← [スラッシュコマンド](commands.md) · [すべてのページ](README.md) · [新機能と開発の歴史](changelog.md) →

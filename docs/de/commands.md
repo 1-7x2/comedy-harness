@@ -17,7 +17,7 @@
 
 Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren Namen, was dahinter stehen kann und wo er funktioniert (in der App, in der Terminal-CLI oder in einer IDE über ACP). Tippe `/` ins Nachrichtenfeld oder drücke Tab im Terminal-Chat, um einen Befehl zu suchen und auszuwählen, oder führe `/help` im Chat aus. Siehe [Terminal-CLI und Befehle](cli.md) für `!command`, Shell-Optionen und Chat-Werkzeuge.
 
-**Auf dieser Seite:** [Chats](#chats) · [Modes and models](#modes) · [Code](#code) · [Git and GitHub](#git) · [Files, pictures and documents](#files) · [Notes and memory](#notes) · [Works by itself](#auto) · [App and terminal](#app) · [Numbers and fun](#fun) · [Gespeicherte Prompts](#saved-prompts)
+**Auf dieser Seite:** [Chats](#chats) · [Modi und Modelle](#modes) · [Code](#code) · [Git und GitHub](#git) · [Dateien, Bilder und Dokumente](#files) · [Notizen und Gedächtnis](#notes) · [Läuft von selbst](#auto) · [App und Terminal](#app) · [Zahlen und Spaß](#fun) · [Gespeicherte Prompts](#saved-prompts)
 
 <a id="chats"></a>
 
@@ -26,52 +26,52 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | Befehl | Was er tut | Was folgen kann | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/new`, `/clear` | Neue Unterhaltung beginnen |  | ✓ | ✓ | ✓ |
-| `/compact` | Ältere Nachrichten zusammenfassen, um Kontext freizugeben. Ergänze, was bleiben soll: /compact &lt;Fokus&gt; | what to keep | ✓ | ✓ | ✓ |
-| `/handoff` | Einen neuen Chat aus einer kurzen Zusammenfassung dieses Chats starten: /handoff &lt;nächstes Ziel&gt; | the next goal | ✓ | ✓ | ✓ |
-| `/tree` | Die Branches dieses Chats: zu einem wechseln oder eine Zusammenfassung mitnehmen |  | ✓ | ✓ |  |
+| `/compact` | Ältere Nachrichten zusammenfassen, um Kontext freizugeben. Ergänze, was bleiben soll: /compact &lt;Fokus&gt; | was bleiben soll | ✓ | ✓ | ✓ |
+| `/handoff` | Einen neuen Chat aus einer kurzen Zusammenfassung dieses Chats starten: /handoff &lt;nächstes Ziel&gt; | das nächste Ziel | ✓ | ✓ | ✓ |
+| `/tree` | Die Branches dieses Chats: zu einem wechseln oder eine Zusammenfassung mitnehmen | Terminal: eine Nummer oder summarize und eine Nummer | ✓ | ✓ |  |
 | `/rewind` | Die Dateiänderungen der KI bis zu einer Nachricht zurücknehmen |  | ✓ | ✓ | ✓ |
-| `/retry` | Answer the last message again. The old answer stays as a branch |  | ✓ | ✓ | ✓ |
-| `/edit` | Change your last message and send it again | the new text | ✓ | ✓ |  |
-| `/btw` | Eine Nebenfrage zu diesem Chat (wird nicht übernommen) | your question (erforderlich) | ✓ | ✓ | ✓ |
-| `/steer` | Während die KI arbeitet: Sie liest das bei ihrem nächsten Schritt, ohne Stopp (Ctrl+Enter) | what to change (erforderlich) | ✓ | ✓ |  |
-| `/inject` | Kontext für den nächsten Schritt der KI oder deine nächste Nachricht, ohne eigenen Durchgang | the context (erforderlich) | ✓ | ✓ |  |
+| `/retry` | Die letzte Nachricht noch einmal beantworten. Die alte Antwort bleibt als Zweig |  | ✓ | ✓ | ✓ |
+| `/edit` | Deine letzte Nachricht ändern und noch einmal senden | der neue Text | ✓ | ✓ |  |
+| `/btw` | Eine Nebenfrage zu diesem Chat (wird nicht übernommen) | deine Frage (erforderlich) | ✓ | ✓ | ✓ |
+| `/steer` | Während die KI arbeitet: Sie liest das bei ihrem nächsten Schritt, ohne Stopp (Ctrl+Enter) | was anders werden soll (erforderlich) | ✓ | ✓ |  |
+| `/inject` | Kontext für den nächsten Schritt der KI oder deine nächste Nachricht, ohne eigenen Durchgang | der Kontext (erforderlich) | ✓ | ✓ |  |
 | `/recap` | Eine kurze Zusammenfassung dieses Chats: was erledigt ist und was noch fehlt |  | ✓ | ✓ | ✓ |
 | `/context` | Was das Kontextfenster füllt, Teil für Teil |  | ✓ | ✓ | ✓ |
 | `/cost` | In diesem Chat genutzte Tokens (und die Kosten, wenn der Anbieter sie meldet) |  | ✓ | ✓ | ✓ |
 | `/status` | Modell, Modus, Ordner, Branch, PR-Beobachtung und Schleifen |  | ✓ | ✓ | ✓ |
-| `/insights` | Ein Bericht über deine Chats: Aktivität, Werkzeuge, Modelle, Projekte | days, like 30 | ✓ | ✓ | ✓ |
-| `/rename`, `/title` | Diesen Chat umbenennen: /rename Neuer Name | the new name | ✓ | ✓ | ✓ |
-| `/tag` | Tag this chat: /tag work (/tag -work takes it away) | a tag | ✓ | ✓ |  |
-| `/archive` | Hide this chat from the lists without deleting it |  | ✓ | ✓ |  |
-| `/unarchive` | Bring an archived chat back into the lists |  | ✓ | ✓ |  |
+| `/insights` | Ein Bericht über deine Chats: Aktivität, Werkzeuge, Modelle, Projekte | Tage, zum Beispiel 30 | ✓ | ✓ | ✓ |
+| `/rename`, `/title` | Diesen Chat umbenennen: /rename Neuer Name | der neue Name | ✓ | ✓ | ✓ |
+| `/tag` | Diesen Chat markieren: /tag work (/tag -work nimmt es weg) | ein Tag | ✓ | ✓ |  |
+| `/archive` | Diesen Chat aus den Listen ausblenden, ohne ihn zu löschen |  | ✓ | ✓ |  |
+| `/unarchive` | Einen archivierten Chat zurück in die Listen holen |  | ✓ | ✓ |  |
 | `/fork` | Diesen Chat in einen neuen abzweigen |  | ✓ | ✓ |  |
 | `/copy` | Die letzte Antwort kopieren |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | Save this chat as a file: /export json (can be imported again), /export md or /export html | json, md or html | ✓ | ✓ | ✓ |
+| `/export`, `/export-html` | Diesen Chat als Datei speichern: /export json (kann wieder importiert werden), /export md oder /export html | json, md oder html | ✓ | ✓ | ✓ |
 | `/md` | Diesen Chat als Markdown herunterladen |  | ✓ | ✓ |  |
-| `/trace` | How the last answer was worked out, step by step |  | ✓ | ✓ |  |
-| `/sessions` | List the chats in this folder |  |  | ✓ |  |
-| `/resume` | Go on with another chat: /resume &lt;id&gt; | the chat’s id (erforderlich) |  | ✓ |  |
+| `/trace` | Wie die letzte Antwort zustande kam, Schritt für Schritt | Terminal: save und ein Dateiname | ✓ | ✓ |  |
+| `/sessions` | Die Chats in diesem Ordner auflisten |  |  | ✓ |  |
+| `/resume` | Mit einem anderen Chat weitermachen: /resume &lt;id&gt; | die id des Chats (erforderlich) |  | ✓ |  |
 | `/help` | Befehle anzeigen |  | ✓ | ✓ | ✓ |
 
 <a id="modes"></a>
 
-## Modes and models
+## Modi und Modelle
 
 | Befehl | Was er tut | Was folgen kann | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/mode` | Modus wechseln, auch deine eigenen: /mode &lt;Name&gt; | agent, plan, goal, boost, chat… | ✓ | ✓ | ✓ |
-| `/plan` | In den Plan-Modus wechseln | what to plan | ✓ | ✓ | ✓ |
-| `/agent` | In den Agent-Modus wechseln | what to do | ✓ | ✓ | ✓ |
-| `/chat` | In den Chat-Modus wechseln (ohne Datei-/Befehlswerkzeuge) | your message | ✓ | ✓ | ✓ |
-| `/goal` | Autonomer mehrstufiger Ziel-Modus (Prompt optional) | the goal | ✓ | ✓ | ✓ |
-| `/boost` | Boost-Modus mit gründlichem, tiefem Nachdenken (Prompt optional) | what to do | ✓ | ✓ | ✓ |
-| `/grill-me` | Interaktives Architektur-/Design-Interview, um Entscheidungen zu klären | the subject | ✓ | ✓ | ✓ |
-| `/think`, `/effort` | Denken: /think off\|on\|low\|medium\|high | off, on, low, medium or high | ✓ | ✓ | ✓ |
+| `/plan` | In den Plan-Modus wechseln | was geplant werden soll | ✓ | ✓ | ✓ |
+| `/agent` | In den Agent-Modus wechseln | was zu tun ist | ✓ | ✓ | ✓ |
+| `/chat` | In den Chat-Modus wechseln (ohne Datei-/Befehlswerkzeuge) | deine Nachricht | ✓ | ✓ | ✓ |
+| `/goal` | Autonomer mehrstufiger Ziel-Modus (Prompt optional) | das Ziel | ✓ | ✓ | ✓ |
+| `/boost` | Boost-Modus mit gründlichem, tiefem Nachdenken (Prompt optional) | was zu tun ist | ✓ | ✓ | ✓ |
+| `/grill-me` | Interaktives Architektur-/Design-Interview, um Entscheidungen zu klären | das Thema | ✓ | ✓ | ✓ |
+| `/think`, `/effort` | Denken: /think off\|on\|low\|medium\|high | off, on, low, medium oder high | ✓ | ✓ | ✓ |
 | `/fast` | Schnellmodus: das schnelle Modell aus den Einstellungen oder Denken aus (nochmal: zurück) |  | ✓ | ✓ | ✓ |
-| `/model` | Choose the model for this chat: /model &lt;name&gt; | a model’s name | ✓ | ✓ | ✓ |
+| `/model` | Das Modell für diesen Chat wählen: /model &lt;name&gt; | der Name eines Modells | ✓ | ✓ | ✓ |
 | `/models` | Lokale Ollama-Modelle verwalten |  | ✓ |  |  |
-| `/perm` | What the AI may do without asking: /perm ask, reads, workspace, sandbox, auto, dontask or turbo | ask, reads, workspace, sandbox, auto, dontask or turbo | ✓ | ✓ | ✓ |
-| `/style` | How answers are written: /style concise, explanatory, learning or default | concise, explanatory, learning or default | ✓ | ✓ | ✓ |
+| `/perm` | Was die KI ohne Nachfrage tun darf: /perm ask, reads, workspace, sandbox, auto, dontask oder turbo | ask, reads, workspace, sandbox, auto, dontask oder turbo | ✓ | ✓ | ✓ |
+| `/style` | Wie Antworten geschrieben werden: /style concise, explanatory, learning oder default | concise, explanatory, learning oder default | ✓ | ✓ | ✓ |
 
 <a id="code"></a>
 
@@ -79,103 +79,103 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 
 | Befehl | Was er tut | Was folgen kann | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/code-review` | Die Änderungen auf Bugs prüfen | what to look at | ✓ | ✓ | ✓ |
-| `/security-review` | Die Änderungen auf Sicherheitsprobleme prüfen | what to look at | ✓ | ✓ | ✓ |
-| `/simplify` | Kürzlich geänderten Code auf Klarheit prüfen | what to look at | ✓ | ✓ | ✓ |
-| `/verify` | Das Projekt durchgängig prüfen | what to check | ✓ | ✓ | ✓ |
-| `/e2e` | End-to-End-Tests: /e2e führt sie aus, /e2e was getestet werden soll schreibt einen | what to test | ✓ | ✓ | ✓ |
+| `/code-review` | Die Änderungen auf Bugs prüfen | was angesehen werden soll | ✓ | ✓ | ✓ |
+| `/security-review` | Die Änderungen auf Sicherheitsprobleme prüfen | was angesehen werden soll | ✓ | ✓ | ✓ |
+| `/simplify` | Kürzlich geänderten Code auf Klarheit prüfen | was angesehen werden soll | ✓ | ✓ | ✓ |
+| `/verify` | Das Projekt durchgängig prüfen | was geprüft werden soll | ✓ | ✓ | ✓ |
+| `/e2e` | End-to-End-Tests: /e2e führt sie aus, /e2e was getestet werden soll schreibt einen | was getestet werden soll | ✓ | ✓ | ✓ |
 | `/init` | Die Projektanweisungsdatei erstellen oder aktualisieren |  | ✓ | ✓ | ✓ |
-| `/deep-research` | Eine Frage gründlich recherchieren: /deep-research Thema | the question | ✓ | ✓ | ✓ |
-| `/rea` | Reverse Engineer Anything: eine App, Datei oder Seite untersuchen (ohne Text: der REA-Tab) | an app, file or page | ✓ | ✓ |  |
+| `/deep-research` | Eine Frage gründlich recherchieren: /deep-research Thema | die Frage | ✓ | ✓ | ✓ |
+| `/rea` | Reverse Engineer Anything: eine App, Datei oder Seite untersuchen (ohne Text: der REA-Tab) | eine App, Datei oder Seite | ✓ | ✓ |  |
 | `/ide` | Aktuelles Projekt in IDE / Explorer öffnen |  | ✓ |  |  |
 | `/doctor` | Einrichtungsprüfung: Werkzeuge, Git, GitHub und Umgebungen |  | ✓ | ✓ |  |
-| `/env`, `/environments` | Umgebungen: Ordner, Worktrees und entfernte Rechner |  | ✓ | ✓ |  |
+| `/env`, `/environments` | Umgebungen: Ordner, Worktrees und entfernte Rechner | Terminal: discover | ✓ | ✓ |  |
 | `/skill-doctor` | Alle Skills prüfen: was falsch ist oder gut zu wissen |  | ✓ | ✓ |  |
 
 <a id="git"></a>
 
-## Git and GitHub
+## Git und GitHub
 
 | Befehl | Was er tut | Was folgen kann | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/diff` | Die geänderten Dateien anzeigen (Tab „Dateien“) |  | ✓ | ✓ | ✓ |
-| `/branch` | Git-Branches: /branch öffnet sie, /branch Name wechselt | a branch | ✓ | ✓ |  |
-| `/pr` | GitHub-Pull-Requests: /pr, /pr 12, /pr issues\|actions\|repos | a number, or issues, actions, repos | ✓ | ✓ |  |
-| `/autofix-pr` | Den PR dieses Branches beobachten und fehlgeschlagene Prüfungen selbst beheben: /autofix-pr [Nummer] | the pull request’s number | ✓ | ✓ | ✓ |
+| `/branch` | Git-Branches: /branch öffnet sie, /branch Name wechselt | ein Branch | ✓ | ✓ |  |
+| `/pr` | GitHub-Pull-Requests: /pr, /pr 12, /pr issues\|actions\|repos | eine Nummer oder issues, actions, repos | ✓ | ✓ |  |
+| `/autofix-pr` | Den PR dieses Branches beobachten und fehlgeschlagene Prüfungen selbst beheben: /autofix-pr [Nummer] | die Nummer des Pull Requests | ✓ | ✓ | ✓ |
 
 <a id="files"></a>
 
-## Files, pictures and documents
+## Dateien, Bilder und Dokumente
 
 | Befehl | Was er tut | Was folgen kann | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/folder` | Arbeitsordner wechseln | a folder | ✓ | ✓ |  |
-| `/add-dir` | Diesen Chat auch in einem anderen Ordner arbeiten lassen: /add-dir [Pfad] | a folder | ✓ | ✓ |  |
-| `/attach` | Attach a file to your next message: /attach &lt;file&gt; (/attach clear takes them away) | a file |  | ✓ |  |
-| `/browser` | Interaktiven Browser öffnen oder eine URL aufrufen | an address, or words to search for | ✓ |  |  |
-| `/fetch` | Read a web page: /fetch &lt;address&gt; | an address (erforderlich) |  | ✓ |  |
-| `/click` | Open a link of the page you read last: /click &lt;number or text&gt; | a number or text (erforderlich) |  | ✓ |  |
+| `/folder` | Arbeitsordner wechseln | ein Ordner | ✓ | ✓ |  |
+| `/add-dir` | Diesen Chat auch in einem anderen Ordner arbeiten lassen: /add-dir [Pfad] | ein Ordner | ✓ | ✓ |  |
+| `/attach` | Eine Datei an deine nächste Nachricht hängen: /attach &lt;file&gt; (/attach clear nimmt sie weg) | eine Datei |  | ✓ |  |
+| `/browser` | Interaktiven Browser öffnen oder eine URL aufrufen | eine Adresse oder Suchwörter | ✓ |  |  |
+| `/fetch` | Eine Webseite lesen: /fetch &lt;address&gt; | eine Adresse (erforderlich) |  | ✓ |  |
+| `/click` | Einen Link der zuletzt gelesenen Seite öffnen: /click &lt;number or text&gt; | eine Nummer oder Text (erforderlich) |  | ✓ |  |
 | `/terminal` | Ein Terminal im Arbeitsordner öffnen (Tab Terms) |  | ✓ |  |  |
-| `/ocr`, `/readtext` | Den Text in den angehängten Bildern lesen |  | ✓ | ✓ | ✓ |
-| `/palette`, `/colors`, `/colours` | Farbpalette der angehängten Bilder |  | ✓ | ✓ | ✓ |
-| `/ratio` | Bild- und Videoformat für diesen Chat: /ratio 16:9, /ratio 9:16, /ratio default | 16:9, 9:16, 1:1… or default | ✓ | ✓ |  |
-| `/ppt`, `/pptx`, `/slides`, `/presentation` | PowerPoint erstellen: /ppt Thema | the topic | ✓ | ✓ | ✓ |
-| `/doc`, `/docx`, `/word` | Word-Dokument erstellen: /doc Thema | the topic | ✓ | ✓ | ✓ |
-| `/sheet`, `/xlsx`, `/excel` | Excel-Tabelle erstellen: /sheet was sie erfasst | what it tracks | ✓ | ✓ | ✓ |
+| `/ocr`, `/readtext` | Den Text in den angehängten Bildern lesen | Terminal: eine Bilddatei | ✓ | ✓ | ✓ |
+| `/palette`, `/colors`, `/colours` | Farbpalette der angehängten Bilder | Terminal: eine Bilddatei | ✓ | ✓ | ✓ |
+| `/ratio` | Bild- und Videoformat für diesen Chat: /ratio 16:9, /ratio 9:16, /ratio default | 16:9, 9:16, 1:1… oder default | ✓ | ✓ |  |
+| `/ppt`, `/pptx`, `/slides`, `/presentation` | PowerPoint erstellen: /ppt Thema | das Thema | ✓ | ✓ | ✓ |
+| `/doc`, `/docx`, `/word` | Word-Dokument erstellen: /doc Thema | das Thema | ✓ | ✓ | ✓ |
+| `/sheet`, `/xlsx`, `/excel` | Excel-Tabelle erstellen: /sheet was sie erfasst | was sie erfasst | ✓ | ✓ | ✓ |
 
 <a id="notes"></a>
 
-## Notes and memory
+## Notizen und Gedächtnis
 
 | Befehl | Was er tut | Was folgen kann | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/note`, `/notes`, `/obsidian` | Obsidian-Notiz: /note Thema, /note add "Text" to Notiz, /note link A and B, /note search Wort | the topic | ✓ | ✓ | ✓ |
+| `/note`, `/notes`, `/obsidian` | Obsidian-Notiz: /note Thema, /note add "Text" to Notiz, /note link A and B, /note search Wort | das Thema | ✓ | ✓ | ✓ |
 | `/vault` | Deinen Obsidian-Vault wählen (Einstellungen → Obsidian) |  | ✓ | ✓ |  |
-| `/learn` | Wiederverwendbare Erkenntnisse oder eine SKILL.md aus dieser Sitzung speichern | what to look at | ✓ | ✓ | ✓ |
+| `/learn` | Wiederverwendbare Erkenntnisse oder eine SKILL.md aus dieser Sitzung speichern | was angesehen werden soll | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>
 
-## Works by itself
+## Läuft von selbst
 
 | Befehl | Was er tut | Was folgen kann | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/bg` | Eine Aufgabe an einen Hintergrund-Agenten geben: Er arbeitet allein (siehe Tab Agenten) | the task (erforderlich) | ✓ | ✓ |  |
-| `/loop` | Einen Prompt wiederholen: /loop 5m Prompt, /loop list, /loop stop [id\|all] | 5m and what to do | ✓ |  |  |
+| `/bg` | Eine Aufgabe an einen Hintergrund-Agenten geben: Er arbeitet allein (siehe Tab Agenten) | die Aufgabe (erforderlich) | ✓ | ✓ |  |
+| `/loop` | Einen Prompt wiederholen: /loop 5m Prompt, /loop list, /loop stop [id\|all] | 5m und was zu tun ist | ✓ |  |  |
 | `/schedule` | Eine wiederkehrende Automatisierung planen |  | ✓ | ✓ |  |
-| `/workflow` | Einen gespeicherten Workflow ausführen: /workflow name (ohne Namen: Liste) | a workflow’s name | ✓ | ✓ | ✓ |
+| `/workflow` | Einen gespeicherten Workflow ausführen: /workflow name (ohne Namen: Liste) | der Name eines Workflows | ✓ | ✓ | ✓ |
 
 <a id="app"></a>
 
-## App and terminal
+## App und Terminal
 
 | Befehl | Was er tut | Was folgen kann | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/projects` | Projekt-Arbeitsbereiche hinzufügen oder verwalten |  | ✓ | ✓ |  |
-| `/skills` | Every skill and command you can use |  | ✓ | ✓ |  |
+| `/skills` | Alle Fähigkeiten und Befehle, die du nutzen kannst |  | ✓ | ✓ |  |
 | `/customizations` | Anpassungen öffnen (Fähigkeiten, Regeln, REA, MCP) |  | ✓ |  |  |
 | `/reload-skills`, `/reload` | Fähigkeiten und Anpassungen neu laden |  | ✓ | ✓ | ✓ |
 | `/focus` | Fokusmodus an oder aus (Alt+Shift+F) |  | ✓ |  |  |
 | `/cli` | Terminal-CLI in einem neuen Fenster öffnen (dieselben Chats) |  | ✓ |  |  |
-| `/offline` | What won’t work without internet |  | ✓ | ✓ |  |
-| `/update` | Update plugins and restart MCP servers |  | ✓ | ✓ |  |
-| `/login` | Sign in to a provider with your own OAuth app: /login &lt;provider&gt; | a provider |  | ✓ |  |
-| `/logout` | Sign out of a provider: /logout &lt;provider&gt; | a provider |  | ✓ |  |
-| `/statusline` | Show a command’s first line above the prompt: /statusline &lt;command&gt; (or off) | a command, or off |  | ✓ |  |
-| `/vim` | Vim keys on the input line, on or off |  |  | ✓ |  |
-| `/exit`, `/quit` | Leave the terminal chat |  |  | ✓ |  |
+| `/offline` | Was ohne Internet nicht geht |  | ✓ | ✓ |  |
+| `/update` | Plugins aktualisieren und MCP-Server neu starten |  | ✓ | ✓ |  |
+| `/login` | Mit deiner eigenen OAuth-App bei einem Anbieter anmelden: /login &lt;provider&gt; | ein Anbieter |  | ✓ |  |
+| `/logout` | Bei einem Anbieter abmelden: /logout &lt;provider&gt; | ein Anbieter |  | ✓ |  |
+| `/statusline` | Die erste Zeile eines Befehls über der Eingabe zeigen: /statusline &lt;command&gt; (oder off) | ein Befehl oder off |  | ✓ |  |
+| `/vim` | Vim-Tasten in der Eingabezeile, an oder aus |  |  | ✓ |  |
+| `/exit`, `/quit` | Den Terminal-Chat verlassen |  |  | ✓ |  |
 
 <a id="fun"></a>
 
-## Numbers and fun
+## Zahlen und Spaß
 
 | Befehl | Was er tut | Was folgen kann | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/calc`, `/calculate`, `/math` | Exakter Rechner: /calc 15% von 240 | a sum, like 15% of 240 (erforderlich) | ✓ | ✓ | ✓ |
+| `/calc`, `/calculate`, `/math` | Exakter Rechner: /calc 15% von 240 | eine Rechnung, zum Beispiel 15% of 240 (erforderlich) | ✓ | ✓ | ✓ |
 | `/roll`, `/dice` | Würfeln: /roll d20, /roll 2d6+3 (ohne Typ = fragt, welcher Würfel) | d20, 2d6+3… | ✓ | ✓ | ✓ |
-| `/flip`, `/coin` | Eine Münze werfen: /flip, /flip 5 | how many | ✓ | ✓ | ✓ |
-| `/chess` | Schach gegen das Modell dieses Chats: /chess, /chess black 5, /chess 3+2, /chess no timer | black, a level, a clock | ✓ |  |  |
+| `/flip`, `/coin` | Eine Münze werfen: /flip, /flip 5 | wie viele | ✓ | ✓ | ✓ |
+| `/chess` | Schach gegen das Modell dieses Chats: /chess, /chess black 5, /chess 3+2, /chess no timer | black, eine Stufe, eine Uhr | ✓ |  |  |
 | `/joke` | Einen Witz erzählen (kostet keine Tokens) |  | ✓ | ✓ |  |
-| `/j`, `/hj` | Witzeln: Der Witz- und Wortspiel-Helfer liest diese Nachricht (/j oder /hj irgendwo darin) | your joke (erforderlich) | ✓ | ✓ | ✓ |
+| `/j`, `/hj` | Witzeln: Der Witz- und Wortspiel-Helfer liest diese Nachricht (/j oder /hj irgendwo darin) | dein Witz (erforderlich) | ✓ | ✓ | ✓ |
 
 <a id="saved-prompts"></a>
 

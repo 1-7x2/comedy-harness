@@ -69,4 +69,4 @@ In the app and the terminal chat (the REPL); the server's routes are named. Noth
 
 ---
 
-← [Permissions and safety](permissions.md) · [All pages](README.md) · [Hooks, extensions and storage](extend.md) →
+← [Permissions and safety](permissions.md) · [All pages](README.md) · [Slash commands](commands.md) →

@@ -4010,3 +4010,7 @@
 4084	quelque chose à ajouter
 4085	Entrée pour envoyer · déposez des fichiers n’importe où · / pour les actions · @ pour fichiers, notes, compétences, discussions
 4086	prompt
+4087	un numéro, ou summarize et un numéro
+4088	save et un nom de fichier
+4089	discover
+4090	un fichier image

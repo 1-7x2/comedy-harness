@@ -66,4 +66,4 @@ AI가 일하는 여러 지점에서 실행되는 내 명령(또는 웹 주소)�
 
 ---
 
-← [터미널 CLI와 명령](cli.md) · [전체 페이지](README.md) · [새로운 기능과 역사](changelog.md) →
+← [슬래시 명령](commands.md) · [전체 페이지](README.md) · [새로운 기능과 역사](changelog.md) →

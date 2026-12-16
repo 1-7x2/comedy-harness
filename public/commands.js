@@ -8,6 +8,8 @@
 //   g     its group (COMMAND_GROUPS)       d     what it does (a text of the app: scripts/i18n)
 //   in    where it works: a = the app, t = the terminal, i = an IDE
 //   next  what can be typed after it       need  true: it does nothing without that
+//   nextT the same in the terminal and IDEs, where it differs (there is no box with attached pictures there)
+//   t     what it does in the terminal and IDEs, where the app's text talks about its window
 //   find  more words to find it by (English; the description is searched too, in the app's language)
 //   skill true: one of the AI's own tools (its badge in the menu)
 
@@ -21,7 +23,7 @@ export const COMMANDS = [
   { c: '/new', also: ['/clear'], g: 'chats', in: 'ati', d: 'Start a new conversation', find: 'fresh reset empty' },
   { c: '/compact', g: 'chats', in: 'ati', d: 'Summarize older messages to free up context. Add what to keep: /compact <focus>', next: 'what to keep', find: 'shorten tokens full memory' },
   { c: '/handoff', g: 'chats', in: 'ati', d: 'Start a new chat from a short brief of this one: /handoff <next goal>', next: 'the next goal', find: 'continue move' },
-  { c: '/tree', g: 'chats', in: 'at', d: 'The branches of this chat: switch to one, or carry a summary over', find: 'versions history' },
+  { c: '/tree', g: 'chats', in: 'at', d: 'The branches of this chat: switch to one, or carry a summary over', nextT: 'a number, or summarize and a number', find: 'versions history' },
   { c: '/rewind', g: 'chats', in: 'ati', d: 'Undo the AI’s file changes back to a message', find: 'restore revert back checkpoint' },
   { c: '/retry', g: 'chats', in: 'ati', d: 'Answer the last message again. The old answer stays as a branch', find: 'again redo regenerate' },
   { c: '/edit', g: 'chats', in: 'at', d: 'Change your last message and send it again', next: 'the new text', find: 'correct fix rewrite' },
@@ -41,13 +43,13 @@ export const COMMANDS = [
   { c: '/copy', g: 'chats', in: 'at', d: 'Copy the last reply', find: 'clipboard' },
   { c: '/export', also: ['/export-html'], g: 'chats', in: 'ati', d: 'Save this chat as a file: /export json (can be imported again), /export md or /export html', next: 'json, md or html', find: 'download backup share' },
   { c: '/md', g: 'chats', in: 'at', d: 'Download this chat as Markdown', find: 'export save text' },
-  { c: '/trace', g: 'chats', in: 'at', d: 'How the last answer was worked out, step by step', find: 'reasoning thinking steps debug' },
+  { c: '/trace', g: 'chats', in: 'at', d: 'How the last answer was worked out, step by step', nextT: 'save, and a file name', find: 'reasoning thinking steps debug' },
   { c: '/sessions', g: 'chats', in: 't', d: 'List the chats in this folder', find: 'history previous' },
   { c: '/resume', g: 'chats', in: 't', d: 'Go on with another chat: /resume <id>', next: 'the chat’s id', need: true, find: 'continue open' },
   { c: '/help', g: 'chats', in: 'ati', d: 'Show commands', find: 'list how' },
 
   // Modes and models
-  { c: '/mode', g: 'modes', in: 'ati', d: 'Switch mode, your own ones too: /mode <name>', next: 'agent, plan, goal, boost, chat…' },
+  { c: '/mode', g: 'modes', in: 'ati', d: 'Switch mode, your own ones too: /mode <name>', next: 'agent, plan, goal, boost, chat…', find: 'switch change' },
   { c: '/plan', g: 'modes', in: 'ati', d: 'Switch to Plan mode', next: 'what to plan', find: 'read only think first' },
   { c: '/agent', g: 'modes', in: 'ati', d: 'Switch to Agent mode', next: 'what to do', find: 'work tools' },
   { c: '/chat', g: 'modes', in: 'ati', d: 'Switch to Chat mode (no file/cmd tools)', next: 'your message', find: 'talk' },
@@ -69,14 +71,14 @@ export const COMMANDS = [
   { c: '/e2e', g: 'code', in: 'ati', d: 'End-to-end tests: /e2e runs them, /e2e what to test writes one', next: 'what to test', find: 'browser test' },
   { c: '/init', g: 'code', in: 'ati', d: 'Create or update the project instructions file', find: 'COMEDY.md AGENTS.md rules start' },
   { c: '/deep-research', g: 'code', in: 'ati', d: 'Research a question in depth: /deep-research topic', next: 'the question', find: 'web search report sources' },
-  { c: '/rea', g: 'code', in: 'at', d: 'Reverse Engineer Anything: inspect an app, file or page (no text: the REA tab)', next: 'an app, file or page', find: 'decompile analyze' },
+  { c: '/rea', g: 'code', in: 'at', d: 'Reverse Engineer Anything: inspect an app, file or page (no text: the REA tab)', t: 'Reverse Engineer Anything: inspect an app, file or page', next: 'an app, file or page', find: 'decompile analyze' },
   { c: '/ide', g: 'code', in: 'a', d: 'Open current Project in IDE / Explorer', find: 'vscode cursor editor' },
   { c: '/doctor', g: 'code', in: 'at', d: 'Setup check: tools, Git, GitHub and environments', find: 'problem broken install' },
-  { c: '/env', also: ['/environments'], g: 'code', in: 'at', d: 'Environments: folders, worktrees and remote machines', find: 'ssh wsl docker' },
+  { c: '/env', also: ['/environments'], g: 'code', in: 'at', d: 'Environments: folders, worktrees and remote machines', nextT: 'discover', find: 'ssh wsl docker' },
   { c: '/skill-doctor', g: 'code', in: 'at', d: 'Check every skill: what is wrong or worth knowing', find: 'guides problem' },
 
   // Git and GitHub
-  { c: '/diff', g: 'git', in: 'ati', d: 'Show the changed files (Files tab)', find: 'changes git' },
+  { c: '/diff', g: 'git', in: 'ati', d: 'Show the changed files (Files tab)', t: 'Show the changed files', find: 'changes git' },
   { c: '/branch', g: 'git', in: 'at', d: 'Git branches: /branch opens them, /branch name switches', next: 'a branch', find: 'checkout switch' },
   { c: '/pr', g: 'git', in: 'at', d: 'GitHub pull requests: /pr, /pr 12, /pr issues|actions|repos', next: 'a number, or issues, actions, repos', find: 'merge review' },
   { c: '/autofix-pr', g: 'git', in: 'ati', d: 'Watch this branch’s PR and fix failing checks by itself: /autofix-pr [number]', next: 'the pull request’s number', find: 'ci tests red' },
@@ -89,8 +91,8 @@ export const COMMANDS = [
   { c: '/fetch', g: 'files', in: 't', d: 'Read a web page: /fetch <address>', next: 'an address', need: true, find: 'web internet browser url' },
   { c: '/click', g: 'files', in: 't', d: 'Open a link of the page you read last: /click <number or text>', next: 'a number or text', need: true, find: 'web link' },
   { c: '/terminal', g: 'files', in: 'a', d: 'Open a terminal in the working folder (Terms tab)', find: 'shell command console' },
-  { c: '/ocr', also: ['/readtext'], g: 'files', in: 'ati', d: 'Read the text in the attached images', find: 'picture photo scan screenshot image', skill: true },
-  { c: '/palette', also: ['/colors', '/colours'], g: 'files', in: 'ati', d: 'Color palette of the attached images', find: 'picture photo image hex', skill: true },
+  { c: '/ocr', also: ['/readtext'], g: 'files', in: 'ati', d: 'Read the text in the attached images', t: 'Read the text in a picture: /ocr photo.png', nextT: 'a picture file', find: 'picture photo scan screenshot image', skill: true },
+  { c: '/palette', also: ['/colors', '/colours'], g: 'files', in: 'ati', d: 'Color palette of the attached images', t: 'Color palette of a picture: /palette photo.png', nextT: 'a picture file', find: 'picture photo image hex', skill: true },
   { c: '/ratio', g: 'files', in: 'at', d: 'Picture and video shape for this chat: /ratio 16:9, /ratio 9:16, /ratio default', next: '16:9, 9:16, 1:1… or default', find: 'size aspect portrait landscape image' },
   { c: '/ppt', also: ['/pptx', '/slides', '/presentation'], g: 'files', in: 'ati', d: 'Build a PowerPoint: /ppt topic', next: 'the topic', find: 'slides presentation', skill: true },
   { c: '/doc', also: ['/docx', '/word'], g: 'files', in: 'ati', d: 'Build a Word document: /doc topic', next: 'the topic', find: 'letter report write', skill: true },
@@ -98,11 +100,11 @@ export const COMMANDS = [
 
   // Notes and memory
   { c: '/note', also: ['/notes', '/obsidian'], g: 'notes', in: 'ati', d: 'Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word', next: 'the topic', find: 'write save vault', skill: true },
-  { c: '/vault', g: 'notes', in: 'at', d: 'Choose your Obsidian vault (Settings → Obsidian)', find: 'notes folder', skill: true },
+  { c: '/vault', g: 'notes', in: 'at', d: 'Choose your Obsidian vault (Settings → Obsidian)', t: 'Show the connected Obsidian vault', find: 'notes folder', skill: true },
   { c: '/learn', g: 'notes', in: 'ati', d: 'Save reusable lessons or SKILL.md from this session', next: 'what to look at', find: 'remember memory' },
 
   // Works by itself
-  { c: '/bg', g: 'auto', in: 'at', d: 'Hand a task to a background agent: it works on its own (see the Agents tab)', next: 'the task', need: true, find: 'background helper parallel' },
+  { c: '/bg', g: 'auto', in: 'at', d: 'Hand a task to a background agent: it works on its own (see the Agents tab)', t: 'Hand a task to a background agent: it works on its own (comedy agents lists them)', next: 'the task', need: true, find: 'background helper parallel' },
   { c: '/loop', g: 'auto', in: 'a', d: 'Repeat a prompt: /loop 5m prompt, /loop list, /loop stop [id|all]', next: '5m and what to do', find: 'every again timer' },
   { c: '/schedule', g: 'auto', in: 'at', d: 'Schedule a recurring automation', find: 'cron daily every timer' },
   { c: '/workflow', g: 'auto', in: 'ati', d: 'Run a saved workflow: /workflow name (no name: list them)', next: 'a workflow’s name', find: 'script steps' },
@@ -131,6 +133,8 @@ export const COMMANDS = [
   { c: '/j', also: ['/hj'], g: 'fun', in: 'ati', d: 'Joking: the joke and pun helper reads this message (/j or /hj anywhere in it)', next: 'your joke', need: true, find: 'pun funny tone' },
 ];
 
+// What it does and what can follow it, in the words of one place (the app's, or the terminal's and an IDE's).
+export const describe = (x, place = 'app') => ({ text: (place !== 'app' && x.t) || x.d || '', next: (place !== 'app' && x.nextT) || x.next || '' });
 const PLACE = { app: 'a', terminal: 't', ide: 'i' };
 // The commands of one place: 'app', 'terminal' or 'ide' (all of them without one).
 export const commandsFor = (place) => COMMANDS.filter((x) => !place || x.in.includes(PLACE[place]));

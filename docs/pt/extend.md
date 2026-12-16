@@ -67,4 +67,4 @@ Quatro formas de acrescentar algo ao Comedy Harness com o seu próprio código. 
 
 ---
 
-← [CLI de terminal e comandos](cli.md) · [Todas as páginas](README.md) · [Novidades e histórico](changelog.md) →
+← [Comandos de barra](commands.md) · [Todas as páginas](README.md) · [Novidades e histórico](changelog.md) →

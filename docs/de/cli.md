@@ -69,4 +69,4 @@ In der App und im Terminal-Chat (der REPL); die Routen des Servers sind genannt.
 
 ---
 
-← [Berechtigungen und Sicherheit](permissions.md) · [Alle Seiten](README.md) · [Hooks, Erweiterungen und Speicher](extend.md) →
+← [Berechtigungen und Sicherheit](permissions.md) · [Alle Seiten](README.md) · [Slash-Befehle](commands.md) →

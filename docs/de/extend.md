@@ -66,4 +66,4 @@ Vier Wege, Comedy Harness mit eigenem Code zu ergänzen. Jeder führt Code auf d
 
 ---
 
-← [Terminal-CLI und Befehle](cli.md) · [Alle Seiten](README.md) · [Neuigkeiten und Geschichte](changelog.md) →
+← [Slash-Befehle](commands.md) · [Alle Seiten](README.md) · [Neuigkeiten und Geschichte](changelog.md) →

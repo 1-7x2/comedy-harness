@@ -69,4 +69,4 @@
 
 ---
 
-← [权限与安全](permissions.md) · [所有页面](README.md) · [钩子、扩展与存储](extend.md) →
+← [权限与安全](permissions.md) · [所有页面](README.md) · [斜杠命令](commands.md) →

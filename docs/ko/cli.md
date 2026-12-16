@@ -69,4 +69,4 @@
 
 ---
 
-← [권한과 안전](permissions.md) · [전체 페이지](README.md) · [훅, 확장, 저장 공간](extend.md) →
+← [권한과 안전](permissions.md) · [전체 페이지](README.md) · [슬래시 명령](commands.md) →

@@ -69,4 +69,4 @@ No app e no chat do terminal (o REPL); as rotas do servidor estão indicadas. Na
 
 ---
 
-← [Permissões e segurança](permissions.md) · [Todas as páginas](README.md) · [Hooks, extensões e armazenamento](extend.md) →
+← [Permissões e segurança](permissions.md) · [Todas as páginas](README.md) · [Comandos de barra](commands.md) →

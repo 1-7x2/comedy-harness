@@ -4023,3 +4023,7 @@
 4084	anything to add
 4085	Enter to send · drop files anywhere · / for actions · @ for files, notes, skills, chats
 4086	prompt
+4087	a number, or summarize and a number
+4088	save, and a file name
+4089	discover
+4090	a picture file

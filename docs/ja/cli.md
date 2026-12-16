@@ -69,4 +69,4 @@
 
 ---
 
-← [権限と安全](permissions.md) · [すべてのページ](README.md) · [フック、拡張機能、ストレージ](extend.md) →
+← [権限と安全](permissions.md) · [すべてのページ](README.md) · [スラッシュコマンド](commands.md) →

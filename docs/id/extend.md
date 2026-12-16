@@ -66,4 +66,4 @@ Empat cara menambahkan sesuatu ke Comedy Harness dengan kodemu sendiri. Masing-m
 
 ---
 
-← [CLI terminal dan perintah](cli.md) · [Semua halaman](README.md) · [Yang baru dan riwayat](changelog.md) →
+← [Perintah slash](commands.md) · [Semua halaman](README.md) · [Yang baru dan riwayat](changelog.md) →

@@ -215,7 +215,9 @@ export function renderCommandsPage(code, dict = {}) {
     for (const cmd of group.items) {
       const names = namesOf(cmd).map((n) => `\`${n}\``).join(', ');
       const desc = escapeCell(tr(cmd.d));
-      const hint = cmd.next ? escapeCell(cmd.need ? copy.need(tr(cmd.next)) : tr(cmd.next)) : '';
+      // What follows it only in the terminal and IDEs is named after the terminal's column.
+      const next = cmd.next ? (cmd.need ? copy.need(tr(cmd.next)) : tr(cmd.next)) : '';
+      const hint = escapeCell([next, cmd.nextT && `${copy.cols[4]}: ${tr(cmd.nextT)}`].filter(Boolean).join(' · '));
       const places = ['a', 't', 'i'].map((p) => (cmd.in.includes(p) ? '✓' : ''));
       lines.push(`| ${names} | ${desc} | ${hint} | ${places.join(' | ')} |`);
     }
