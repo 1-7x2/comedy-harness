@@ -6,6 +6,8 @@ import { openLocalEnginesModal, openProviderSignInModal, openPricesModal, openPr
 import { CHECK_TOOL, checkMessages, judgeCheck } from '/providercheck.js';
 import { openStorageModal, openWebhooksModal, openTrustModal } from '/settingsmore.js';
 import { parseShellEscape, shellContextNote } from '/shellescape.js';
+import { COMMAND_GROUPS, commandsFor, findCommand, groupCommands, searchCommands, didYouMean, commandOf } from '/commands.js';
+import { mentionAt, mentionKind, mentionText, putMention, matching, chatText } from '/mentions.js';
 import { buildHandoffDraft } from '/handoff.js';
 import { extensionsTabHtml, mountExtensionsTab } from '/custmore.js';
 import { deliverablesOf, deliverablesHtml, turnDiffHtml, mountNetChanges, mountScratch, openBranchDiff, mergeBranch } from '/filesmore.js';
@@ -562,12 +564,13 @@ function renderInputMirror() {
   if (!input || !mirror) return;
   const text = input.value;
   const links = findLinks(text);
-  input.classList.toggle('has-links', links.length > 0);
-  if (!links.length) { mirror.textContent = ''; return; }
-  checkLinks(links.map((l) => l.href));
+  const hint = commandHint(text); // after "/calc ": what comes next, in grey
+  input.classList.toggle('has-links', links.length > 0 || !!hint);
+  if (!links.length && !hint) { mirror.textContent = ''; return; }
+  if (links.length) checkLinks(links.map((l) => l.href));
   let h = ''; let at = 0;
   for (const l of links) { h += esc(text.slice(at, l.start)) + `<span class="mlink${linkClass(l.href)}">${esc(l.raw)}</span>`; at = l.end; }
-  mirror.innerHTML = `${h}${esc(text.slice(at))}​`;
+  mirror.innerHTML = `${h}${esc(text.slice(at))}${hint ? `<span class="mhint">${esc(hint)}</span>` : ''}​`;
   mirror.style.width = `${input.clientWidth}px`;
   mirror.style.height = `${input.clientHeight}px`;
   mirror.scrollTop = input.scrollTop;
@@ -9094,6 +9097,9 @@ async function send(opts = {}) {
   const input = fromBox ? $('#input') : { value: opts.text };
   const boxAtts = fromBox ? state.attachments : [];
   const boxQuotes = fromBox ? (state.quotes || []) : [];
+  // A command that doesn't exist: the menu says so and offers the ones it may have meant; nothing is sent by itself.
+  if (fromBox && !opts.anyway && !opts.steer && (!isRunning(s.id) || opts.queue === true) && looksUnknown(input.value) && await unknownCommand(s, input.value)) return;
+  if (fromBox) noteCommand(commandOf(input.value)?.name);
   if (isRunning(s.id)) {
     if (opts.queue !== true && !opts.steer) { stopRun(s.id); return; }
     const waiting = input.value.trim();
@@ -9229,6 +9235,14 @@ async function send(opts = {}) {
   renderMessages();
   await runTurn(s);
 }
+// One of your messages back in the box, to change it and send it again (the old version stays, as a branch). text: what
+// to write instead, from "/edit new words".
+function editMessage(s, m, text = '') {
+  if (state.current !== s) return;
+  const input = $('#input');
+  keepDraft(); state.editing = m.id; input.value = text || m.content || ''; state.attachments = (m.attachments || []).map((a) => ({ ...a, id: uid() }));
+  renderAttachments(); autosize(); input.focus(); updateComposer();
+}
 // A queued message goes out by itself, without touching what is in the box now.
 function sendQueued(s, text) { if (state.current?.id === s.id && String(text || '').trim()) send({ text }); }
 // Retry: the last answer again, the old one kept as a branch (< 1/2 >). With a model (Retry with…, the arrow beside
@@ -9308,38 +9322,11 @@ function updateComposer() {
     : running && state.running.get(s.id)?.steer?.length ? T('Steering: “{0}” reaches the AI at its next step · Esc stops the reply', shortText(userSteerText(state.running.get(s.id).steer)))
     : running ? 'Working… Esc heckles it off stage · Enter queues your next message · Ctrl+Enter steers it now'
     : s && state.injected?.get(s.id)?.length ? T('Context kept for your next message: “{0}”', shortText(userSteerText(state.injected.get(s.id))))
-      : s?.messages.length ? 'Enter to send · Shift+Enter for a new line' : 'Enter to send · drop files anywhere · / for actions · @ for files, skills, rules, chats';
+      : s?.messages.length ? 'Enter to send · Shift+Enter for a new line' : 'Enter to send · drop files anywhere · / for actions · @ for files, notes, skills, chats';
 }
 
 // ------------------------------------------------------------------ slash commands
-const SLASH = [
-  ['/new', 'Start a new conversation'], ['/compact', 'Summarize older messages to free up context. Add what to keep: /compact <focus>'], ['/handoff', 'Start a new chat from a short brief of this one: /handoff <next goal>'], ['/mode', 'Switch mode, your own ones too: /mode <name>'], ['/tree', 'The branches of this chat: switch to one, or carry a summary over'], ['/rewind', 'Undo the AI’s file changes back to a message'], ['/context', 'What fills the context window, part by part'], ['/btw', 'A side question about this chat (not added to it)'], ['/steer', 'While the AI works: it reads this at its next step, no Stop (Ctrl+Enter)'], ['/inject', 'Context for the AI’s next step, or your next message, without a turn of its own'], ['/j', 'Joking: the joke and pun helper reads this message (/j or /hj anywhere in it)'], ['/fast', 'Fast mode: the fast model from Settings, or thinking off (again: back)'], ['/recap', 'A short recap of this chat: what was done and what is left'], ['/insights', 'A report on your chats: activity, tools, models, projects'], ['/bg', 'Hand a task to a background agent: it works on its own (see the Agents tab)'], ['/cost', 'Tokens used in this chat (and the cost, when the provider reports it)'],
-  ['/plan', 'Switch to Plan mode'], ['/agent', 'Switch to Agent mode'], ['/goal', 'Autonomous multi-step Goal mode (optional prompt)'],
-  ['/boost', 'High-rigor deep reasoning Boost mode (optional prompt)'], ['/grill-me', 'Interactive architecture/design interview to resolve decisions'],
-  ['/browser', 'Open Interactive Browser pane or navigate URL'],
-  ['/learn', 'Save reusable lessons or SKILL.md from this session'], ['/schedule', 'Schedule a recurring automation'],
-  ['/customizations', 'Open Customizations (Skills, Rules, REA, MCP)'], ['/workflow', 'Run a saved workflow: /workflow name (no name: list them)'], ['/e2e', 'End-to-end tests: /e2e runs them, /e2e what to test writes one'], ['/terminal', 'Open a terminal in the working folder (Terms tab)'], ['/skill-doctor', 'Check every skill: what is wrong or worth knowing'], ['/projects', 'Add or manage Project workspaces'],
-  ['/rea', 'Reverse Engineer Anything: inspect an app, file or page (no text: the REA tab)'],
-  ['/ide', 'Open current Project in IDE / Explorer'], ['/chat', 'Switch to Chat mode (no file/cmd tools)'],
-  ['/think', 'Thinking: /think off|on|low|medium|high'], ['/title', 'Rename this chat: /title New name'],
-  ['/export', 'Download this chat (JSON, re-importable)'], ['/md', 'Download this chat as Markdown'],
-  ['/folder', 'Change the working folder'], ['/models', 'Manage local Ollama models'],
-  ['/cli', 'Open the terminal CLI in a new window (same chats)'],
-  ['/roll', 'Roll dice: /roll d20, /roll 2d6+3 (no type = asks which die)'], ['/flip', 'Flip a coin: /flip, /flip 5'],
-  ['/chess', 'Play chess against this chat’s model: /chess, /chess black 5, /chess 3+2, /chess no timer'],
-  ['/ratio', 'Picture and video shape for this chat: /ratio 16:9, /ratio 9:16, /ratio default'], ['/calc', 'Exact calculator: /calc 15% of 240'], ['/palette', 'Color palette of the attached images'], ['/ocr', 'Read the text in the attached images'],
-  ['/ppt', 'Build a PowerPoint: /ppt topic'], ['/doc', 'Build a Word document: /doc topic'], ['/sheet', 'Build an Excel spreadsheet: /sheet what it tracks'],
-  ['/note', 'Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word'], ['/vault', 'Choose your Obsidian vault (Settings → Obsidian)'],
-  ['/joke', 'Tell a joke (no tokens spent)'],
-  ['/env', 'Environments: folders, worktrees and remote machines'], ['/pr', 'GitHub pull requests: /pr, /pr 12, /pr issues|actions|repos'], ['/autofix-pr', 'Watch this branch’s PR and fix failing checks by itself: /autofix-pr [number]'],
-  ['/loop', 'Repeat a prompt: /loop 5m prompt, /loop list, /loop stop [id|all]'], ['/fork', 'Fork this chat into a new one'], ['/branch', 'Git branches: /branch opens them, /branch name switches'],
-  ['/diff', 'Show the changed files (Files tab)'], ['/add-dir', 'Let this chat work in another folder too: /add-dir [path]'], ['/doctor', 'Setup check: tools, Git, GitHub and environments'],
-  ['/focus', 'Focus mode on or off (Alt+Shift+F)'], ['/code-review', 'Review the changes for bugs'], ['/security-review', 'Audit the changes for security problems'],
-  ['/simplify', 'Review recently changed code for clarity'], ['/verify', 'Verify the project end to end'], ['/init', 'Create or update the project instructions file'],
-  ['/deep-research', 'Research a question in depth: /deep-research topic'], ['/copy', 'Copy the last reply'], ['/status', 'Model, mode, folder, branch, PR watch and loops'],
-  ['/rename', 'Rename this chat: /rename New name'], ['/clear', 'Start a new conversation'], ['/reload-skills', 'Reload skills and customizations'],
-  ['/help', 'Show commands'],
-];
+// The commands themselves are listed in public/commands.js, for the app, the terminal and IDEs alike.
 // Slash shortcuts for the AI's built-in tools. Returns the plain request to send, '' when something is missing, or null when it is not one of these.
 function studioSlash(text) {
   const m = String(text || '').match(/^\/(roll|dice|flip|coin|calc|calculate|math|palette|colors|colours|ocr|readtext|ppt|pptx|slides|presentation|doc|docx|word|sheet|xlsx|excel|note|notes|obsidian)(?:\s+([\s\S]*))?$/i);
@@ -9361,14 +9348,77 @@ function studioSlash(text) {
   return arg ? `Create an Excel spreadsheet for ${arg}` : 'Create an Excel spreadsheet';
 }
 async function runSlash(text) {
-  const [cmd, ...rest] = text.split(/\s+/);
+  const [typed, ...rest] = text.split(/\s+/);
+  const cmd = findCommand(typed)?.c || typed; // (/title is /rename, /effort is /think)
   const arg = rest.join(' ').trim();
   const s = state.current;
   switch (cmd) {
-    case '/new': case '/clear': newChat(); return true;
+    case '/new': newChat(); return true;
     case '/chess': chessSlash(s, arg); return true;
     case '/cli': openCli(); return true;
-    case '/env': case '/environments': openEnvironments(s); return true;
+    case '/env': openEnvironments(s); return true;
+    case '/skills': openSkills(); return true;
+    case '/offline': openOfflineList(); return true;
+    case '/update': updateEverything(); return true;
+    case '/retry':
+      if (!s.messages.some((m) => m.role === 'user')) { toast(T('Nothing to answer again yet.')); return true; }
+      setTimeout(() => retryAnswer(s)); return true; // (after this command has left the box)
+    case '/edit': {
+      const last = s.messages.filter((m) => m.role === 'user' && !m.hidden && !m.shell && !m.harness).pop();
+      if (!last) { toast(T('There is no message of yours to change yet.')); return true; }
+      setTimeout(() => editMessage(s, last, arg)); return true;
+    }
+    case '/trace': {
+      const last = s.messages.filter((m) => m.role === 'assistant' && !m.hidden && !m.streaming).pop();
+      if (!last) { toast(T('No answer to show the steps of yet.')); return true; }
+      traceOpen.add(last.id); updateMessageEl(s, last);
+      $(`#m-${CSS.escape(last.id)}`)?.scrollIntoView({ block: 'end' });
+      return true;
+    }
+    case '/archive': case '/unarchive':
+      if (!s.messages.length) { toast(T('This chat is still empty.')); return true; }
+      await setArchived([s.id], cmd === '/archive'); return true;
+    case '/tag': {
+      if (!s.messages.length) { toast(T('This chat is still empty.')); return true; }
+      if (!arg) { editTags(s.id); return true; }
+      const now = state.sessions.find((x) => x.id === s.id)?.tags || [];
+      const t = arg.replace(/^-/, '').trim().replace(/^#/, '').toLowerCase();
+      const tags = arg.startsWith('-') ? now.filter((x) => x.toLowerCase() !== t) : [...new Set([...now, ...parseTags(arg)])];
+      const r = await api('/api/sessions/tag', { method: 'POST', body: JSON.stringify({ id: s.id, tags }) }).catch((e) => ({ error: e.message }));
+      if (r.error) { toast(r.error, true); return true; }
+      patchChatMeta(s.id, { tags: r.tags || [] }); renderSidebar();
+      toast((r.tags || []).length ? T('Tags: {0}', r.tags.join(', ')) : T('No tags on this chat now.'));
+      return true;
+    }
+    case '/perm': {
+      const want = ({ turbo: 'all', 'dont-ask': 'dontask', dont_ask: 'dontask', 'auto-read': 'reads' })[arg.toLowerCase()] || arg.toLowerCase();
+      if (!want) { toast(T('Permission now: {0}. Choose one of: {1}', T(PERMS[permOf(s)]?.label || permOf(s)), PERM_WORDS)); return true; }
+      if (!PERMS[want]) { toast(T('There is no preset called {0}. Choose one of: {1}', arg, PERM_WORDS), true); return true; }
+      s.permission = want; delete s.permissionByMode; // (this chat only; the Permissions menu also changes the default)
+      touch(s, false, true); renderHeader();
+      toast(T('Permission for this chat: {0}', T(PERMS[want].label)));
+      return true;
+    }
+    case '/style': {
+      const want = arg.toLowerCase();
+      const words = ['default', ...Object.keys(OUTPUT_STYLES)].join(', ');
+      if (!want) { toast(T('Style now: {0}. Choose one of: {1}', state.settings.outputStyle || 'default', words)); return true; }
+      if (want !== 'default' && !OUTPUT_STYLES[want]) { toast(T('There is no style called {0}. Choose one of: {1}', arg, words), true); return true; }
+      await putSettings({ outputStyle: want === 'default' ? '' : want });
+      toast(T('Answers are written in this style now: {0}', want));
+      return true;
+    }
+    case '/model': {
+      if (!arg) { $('#model-btn').click(); return true; }
+      const q = arg.toLowerCase(); const ref = (m) => `${m.provider}:${m.name}`.toLowerCase();
+      const hits = allModels().filter((m) => [m.name.toLowerCase(), ref(m), String(m.label || '').toLowerCase()].includes(q));
+      const near = hits.length ? hits : allModels().filter((m) => `${ref(m)} ${m.label || ''}`.toLowerCase().includes(q));
+      if (near.length !== 1 && !hits.length) { toast(near.length ? T('{0} models match {1}. Type more of the name.', near.length, arg) : T('There is no model called {0}.', arg), true); return true; }
+      const m = near[0];
+      s.model = { provider: m.provider, name: m.name }; delete s.fastFrom; noteModelUsed(m); touch(s, false, true); renderModelButton();
+      toast(T('Model: {0}', m.label || m.name));
+      return true;
+    }
     case '/doctor': openDoctor(s); return true;
     case '/focus': toggleFocusMode(); return true;
     case '/fork':
@@ -9582,15 +9632,15 @@ async function runSlash(text) {
       return true;
     }
     case '/think': if (['off', 'on', 'low', 'medium', 'high'].includes(arg)) { s.think = arg; renderModelButton(); toast(`Thinking: ${arg}`); } else toast('Use /think off|on|low|medium|high'); return true;
-    case '/title': case '/rename':
+    case '/rename':
       if (arg) { s.title = arg.slice(0, 120); touch(s, true, true); renderHeader(); }
       else if (s.messages.length) renameSession(s.id);
-      else toast(T('Use it like this: {0} New name', cmd));
+      else toast(T('Use it like this: {0} New name', typed));
       return true;
     case '/export': {
       if (!s.messages.length) { toast('Nothing to export yet.'); return true; }
       const words = String(arg || '').toLowerCase().split(/\s+/);
-      const format = words.includes('html') ? 'html' : words.some((w) => w === 'md' || w === 'markdown') ? 'md' : 'json';
+      const format = words.includes('html') || typed === '/export-html' ? 'html' : words.some((w) => w === 'md' || w === 'markdown') ? 'md' : 'json';
       await exportSessions([s.id], false, { format, sanitize: words.includes('redact') });
       return true;
     }
@@ -9612,7 +9662,11 @@ async function runSlash(text) {
       }
       return `Run the workflow "${wname}" with run_code (workflow: "${wname}"${rest.length ? `, input: { "text": ${JSON.stringify(rest.join(' '))} }` : ''}) and tell me what it did.`;
     }
-    case '/help': s.messages.push({ id: uid(), role: 'assistant', content: `**${T('Commands')}**\n\n${SLASH.map(([c, d]) => `- \`${c}\` — ${T(d)}`).join('\n')}\n\n**${T('Mentions:')}** \`@file\`, \`@folder/\`, \`@skill:name\`, \`@rule:name\`, \`@chat:name\`, \`@terminal\`\n\n**${T('Shortcuts:')}** ${T('Ctrl+N new chat · Ctrl+K search · Esc stop')}`, toolCalls: [], model: { name: 'help' }, ts: Date.now() }); touch(s); renderMessages(); return true; // written in the app's language (a reply's text is never translated afterwards)
+    case '/help': { // written in the app's language (a reply's text is never translated afterwards)
+      const groups = groupCommands(allCommands(), commandGroups()).map((g) => `**${T(g.title)}**\n\n${g.items.map((x) => `- \`${x.c}\`${x.also?.length ? ` (${x.also.map((a) => `\`${a}\``).join(', ')})` : ''} — ${x.own ? x.d : T(x.d)}`).join('\n')}`);
+      s.messages.push({ id: uid(), role: 'assistant', content: `${groups.join('\n\n')}\n\n**${T('Mentions:')}** \`@file\`, \`@folder/\`, \`@image\`, \`@artifact:name\`, \`@note:name\`, \`@skill:name\`, \`@rule:name\`, \`@terminal\`, \`@chat:name\`\n\n**${T('Shortcuts:')}** ${T('Ctrl+N new chat · Ctrl+K search · Esc stop')}`, toolCalls: [], model: { name: 'help' }, ts: Date.now() });
+      touch(s); renderMessages(); return true;
+    }
     default: return false;
   }
 }
@@ -9620,7 +9674,6 @@ let mentionSeq = 0;
 // Where a skill comes from, as the user reads it.
 const SOURCE_LABEL = { builtin: 'built-in', 'built-in': 'built-in', workspace: 'project', antigravity: 'Antigravity', user: 'yours' };
 const sourceLabel = (src) => SOURCE_LABEL[src] || src || '';
-// The AI's own tools as slash commands: built-in skills, listed on the Skills page next to the saved prompts.
 // /skill-doctor: the check-up of every guide here (lib/skills.js), written into the chat in the app's language.
 // What a guide does beyond its text, in a few words for its card.
 const skillTraits = (k) => [k.fork && T('runs in a helper'), k.paths?.length && T('for {0}', k.paths.join(', ')), k.allowedTools?.length && T('allows {0}', k.allowedTools.join(', ')), k.disallowedTools?.length && T('without {0}', k.disallowedTools.join(', ')), k.model && k.model, k.effort && T('thinking {0}', k.effort), k.hooksFile && T('hooks'), k.autoinvoke === false && T('only when named'), k.overridden && T('adjusted')].filter(Boolean).join(' · ');
@@ -9637,13 +9690,56 @@ async function skillDoctor(s) {
   s.messages.push({ id: uid(), role: 'assistant', content: lines.join('\n'), toolCalls: [], model: { name: 'skill-doctor' }, ts: Date.now() });
   touch(s); renderMessages();
 }
-const TOOL_SKILLS = ['/note', '/vault', '/roll', '/flip', '/calc', '/palette', '/ocr', '/ppt', '/doc', '/sheet'];
-const toolSkills = () => TOOL_SKILLS.map((c) => SLASH.find(([x]) => x === c)).filter(Boolean);
-const allCommands = () => [...SLASH.map(([c, d]) => [c, d, TOOL_SKILLS.includes(c)]), ...(state.settings.skills || []).map((k) => [`/${k.name}`, k.description || 'Saved prompt', true]),
-  ...(state.customizations?.pluginCommands || []).map((k) => [`/${k.name}`, k.description || T('A command from the plugin {0}', k.plugin), true]),
-  ...[...(state.modCommands || new Map())].map(([c, x]) => [`/${c}`, x.description || T('A command from the mod {0}', x.mod), false]),
-  ...(state.current ? extCommandsOf(state.current).map((c) => [`/${c.name}`, c.description || '', false]) : []),
-  ...(state.current ? mcpPromptList(state.current.workspace).map((p) => [mcpPromptCmd(p), p.description || T('A prompt from the MCP server {0}', p.server), false]) : [])];
+const PERM_WORDS = 'ask, reads, workspace, sandbox, auto, dontask, turbo';
+// Everything that runs as /name in this chat: the app's commands (public/commands.js), your saved prompts, and what
+// plugins, mods, extensions and MCP servers add. own: its description is somebody's own words, never translated.
+const ARGS_RE = /\$ARGUMENTS\b/;
+const savedCommand = (g) => (k) => ({ c: `/${k.name}`, g, d: k.description || (k.plugin ? T('A command from the plugin {0}', k.plugin) : T('Saved prompt')), own: true, skill: true, ...(ARGS_RE.test(k.prompt || '') ? { need: true, next: 'what goes into the prompt' } : { next: 'anything to add' }) });
+const allCommands = () => [...commandsFor('app'), ...(state.settings.skills || []).map(savedCommand('saved')),
+  ...(state.customizations?.pluginCommands || []).map(savedCommand('plugins')),
+  ...[...(state.modCommands || new Map())].map(([c, x]) => ({ c: `/${c}`, g: 'plugins', d: x.description || T('A command from the mod {0}', x.mod), own: true })),
+  ...(state.current ? extCommandsOf(state.current).map((c) => ({ c: `/${c.name}`, g: 'plugins', d: c.description || '', own: true })) : []),
+  ...(state.current ? mcpPromptList(state.current.workspace).map((p) => ({ c: mcpPromptCmd(p), g: 'mcp', d: p.description || T('A prompt from the MCP server {0}', p.server), own: true })) : [])];
+const commandGroups = () => [...COMMAND_GROUPS, ['saved', 'Saved prompts'], ['plugins', 'From plugins, mods and extensions'], ['mcp', 'From MCP servers']];
+const commandText = (x) => (x.own ? x.d : T(x.d));
+// How often each command was used, on this device: the ones you use most come first in the menu.
+const CMD_USE_KEY = 'ch.commands';
+let cmdUse = null;
+const commandUse = () => { if (!cmdUse) { try { cmdUse = JSON.parse(localStorage.getItem(CMD_USE_KEY) || '{}') || {}; } catch { cmdUse = {}; } } return cmdUse; };
+function noteCommand(name) {
+  const x = name && findCommand(name, allCommands());
+  if (!x) return;
+  const u = commandUse(); u[x.c] = (Number(u[x.c]) || 0) + 1;
+  try { localStorage.setItem(CMD_USE_KEY, JSON.stringify(u)); } catch { /* storage full or blocked */ }
+}
+// After "/calc " and nothing else yet: what can come next, shown in grey behind the caret.
+function commandHint(text) {
+  if (!/^\/\S+ $/.test(text)) return '';
+  const x = findCommand(text.trim(), allCommands());
+  return x?.next ? T(x.next) : '';
+}
+// "/cmopact …" is no command here: the menu says so, with the ones it may have meant and a way to send it as it is.
+// Not for tone tags at the start (/s, /j), a path (/etc/hosts) or the name of one of your guides, which the AI knows.
+function looksUnknown(text) {
+  const cmd = commandOf(text);
+  if (!cmd || cmd.name.startsWith('/mcp__') || findToneTags(String(text).trim())[0]?.start === 0) return false;
+  return !findCommand(cmd.name, allCommands()) && !(state.customizations?.skills || []).some((k) => `/${k.name}`.toLowerCase() === cmd.name.toLowerCase());
+}
+async function unknownCommand(s, text) {
+  const cmd = commandOf(text);
+  if (!extByWs.get(wsKey(s.workspace))) { await loadExtensions(s.workspace || ''); if (!looksUnknown(text)) return false; } // an extension's command, not read yet
+  const elsewhere = findCommand(cmd.name); // in the list, but not for the app
+  const near = elsewhere ? [] : didYouMean(cmd.name, allCommands(), { tr: T });
+  mentionSeq++; menuOpen = null;
+  const menu = $('#slash-menu');
+  menu.innerHTML = `<div class="m-group">${esc(elsewhere ? T('{0} is a command of the terminal chat, not of this window.', cmd.name) : near.length ? T('There is no {0}. Did you mean one of these?', cmd.name) : T('There is no command called {0}.', cmd.name))}</div>`
+    + near.map((x) => commandRow(x, cmd.rest)).join('')
+    + `<div class="m-item" data-anyway="1"><span>${esc(T('Send it to the AI as it is'))}</span></div>`;
+  $('.m-item', menu).classList.add('sel');
+  menu.classList.remove('hidden');
+  $('#input').focus();
+  return true;
+}
 // MCP servers' prompts as commands: /mcp__<server>__<prompt> (lib/mcpservers.js mcpPrompts), per folder, read again
 // every 30 seconds at most.
 const mcpPromptCache = new Map(); // folder -> { at, list }
@@ -9683,6 +9779,8 @@ function findSkill(text) {
   if (!cmd.startsWith('/')) return null;
   return (state.settings.skills || []).find((k) => `/${k.name}` === cmd) || (state.customizations?.pluginCommands || []).find((k) => `/${k.name}` === cmd) || null;
 }
+// One row of the "/" menu. rest: words that were already typed after the name, kept when it is picked.
+const commandRow = (x, rest = '') => `<div class="m-item" data-cmd="${esc(x.c)}"${rest ? ` data-rest="${esc(rest)}"` : ''}><span class="notranslate"><b>${esc(x.c)}</b>${x.also?.length ? ` <i class="m-also">${esc(x.also.join(' '))}</i>` : ''}</span>${x.skill ? `<span class="badge skill">${x.g === 'saved' || x.g === 'plugins' ? 'prompt' : 'skill'}</span>` : ''}<small class="${x.own ? 'notranslate' : ''}">${esc(commandText(x))}</small></div>`;
 // A mod's slash command: its answer is the prompt to send, or { reply } shown without the AI. null: not one.
 async function modCommand(s, text) {
   const m = String(text).match(/^\/([\w-]+)(?:\s+([\s\S]*))?$/);
@@ -9720,63 +9818,137 @@ function showSlash() {
   const input = $('#input');
   const v = input.value;
   const menu = $('#slash-menu');
-  const at = v.slice(0, input.selectionStart).match(/(^|\s)@([^\s@]*)$/);
-  if (at && state.current) { showMentions(at[2]); return; }
+  // (a name with spaces: the words after "@" count as long as the menu still found something for them, and after "@chat:")
+  const at = state.current ? mentionAt(v, input.selectionStart) : null;
+  if (at && (!at.spaced || menuOpen?.start === at.start || mentionKind(at.q).kind)) { showMentions(at); return; }
   if (!/^\/\S*$/.test(v)) { hideSlash(); return; }
-  mentionSeq++;
-  const items = allCommands().filter(([c]) => c.startsWith(v));
-  if (!items.length) { hideSlash(); return; }
-  menu.innerHTML = items.map(([c, d, skill], i) => `<div class="m-item ${i === 0 ? 'sel' : ''}" data-cmd="${esc(c)}"><span><b>${esc(c)}</b></span>${skill ? '<span class="badge skill">skill</span>' : ''}<small>${esc(d)}</small></div>`).join('');
+  mentionSeq++; menuOpen = null;
+  const all = allCommands();
+  const q = v.slice(1);
+  if (q) {
+    const items = searchCommands(all, q, { tr: T, used: commandUse() });
+    if (!items.length) { hideSlash(); return; }
+    menu.innerHTML = items.map((x) => commandRow(x)).join('');
+  } else { // everything, in groups, with the ones you use most on top
+    const used = all.filter((x) => commandUse()[x.c] > 0).sort((a, b) => commandUse()[b.c] - commandUse()[a.c]).slice(0, 5);
+    const groups = [...(used.length ? [{ title: 'You use these most', items: used }] : []), ...groupCommands(all, commandGroups())];
+    menu.innerHTML = groups.map((g) => `<div class="m-group"><span>${esc(T(g.title))}</span><small>${g.items.length}</small></div>${g.items.map((x) => commandRow(x)).join('')}`).join('');
+  }
+  menu.scrollTop = 0;
+  $('.m-item', menu).classList.add('sel');
   menu.classList.remove('hidden');
 }
-async function showMentions(q) {
+// The "@" menu that is open: where its "@" is, what was typed, and how many of each group are shown (Show more).
+let menuOpen = null;
+// How many of each group the "@" menu shows at first, and how many more each press of Show more brings.
+const MENTION_STEP = { file: [10, 20], folder: [5, 10], image: [5, 10], artifact: [5, 10], note: [5, 10], skill: [5, 10], rule: [5, 10], terminal: [5, 10], chat: [5, 5] };
+async function showMentions(at, grown = '') {
   const seq = ++mentionSeq;
   const menu = $('#slash-menu');
-  const needle = String(q || '').toLowerCase();
   const s = state.current;
-  let fsRes = { files: [], folders: [] };
-  if (s.mode !== 'chat' && !needle.startsWith('skill:') && !needle.startsWith('rule:') && !needle.startsWith('chat:')) {
-    try { fsRes = await api('/api/fs/files', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, q: needle }) }); } catch { /* ignore */ }
-  }
+  const { kind, needle } = mentionKind(at.q);
+  if (!menuOpen || menuOpen.start !== at.start || menuOpen.q !== at.q) menuOpen = { start: at.start, q: at.q, shown: {} };
+  const here = menuOpen;
+  const most = (k) => here.shown[k] || (kind === k ? 20 : MENTION_STEP[k][0]);
+  const want = (k) => !kind || kind === k;
+  const wantTerms = kind === 'terminal' || (!kind && (!needle || 'terminal'.startsWith(needle)));
+  const [fsRes, termRes, noteRes] = await Promise.all([
+    !kind && s.mode !== 'chat' ? api('/api/fs/files', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, q: needle, files: most('file'), folders: most('folder') }) }).catch(() => null) : null,
+    // @terminal: the last lines of one of your terminals (the Terms pane), ANSI codes removed (lib/terms.js recent).
+    wantTerms ? api('/api/terms').catch(() => null) : null,
+    want('note') ? api(`/api/obsidian/names?workspace=${encodeURIComponent(s.workspace || '')}&q=${encodeURIComponent(needle)}&limit=${most('note')}`).catch(() => null) : null,
+  ]);
   if (seq !== mentionSeq) return;
-  const cust = state.customizations || { skills: [], rules: [] };
-  const skillNeedle = needle.startsWith('skill:') ? needle.slice(6) : needle;
-  const ruleNeedle = needle.startsWith('rule:') ? needle.slice(5) : needle;
-  const chatNeedle = needle.startsWith('chat:') ? needle.slice(5) : needle;
-  const skills = (cust.skills || []).filter((k) => !skillNeedle || k.name.toLowerCase().includes(skillNeedle)).slice(0, needle.startsWith('skill:') ? 20 : 6); // all of them once you type @skill:
-  const rules = (cust.rules || []).filter((r) => !ruleNeedle || r.name.toLowerCase().includes(ruleNeedle)).slice(0, 4);
-  const chats = (state.sessions || []).filter((x) => x.id !== s.id && (!chatNeedle || (x.title || '').toLowerCase().includes(chatNeedle))).slice(0, 4);
-  // @terminal: the last lines of one of your terminals (the Terms pane), ANSI codes removed (lib/terms.js recent).
-  const termNeedle = needle.startsWith('terminal:') ? needle.slice(9) : needle;
-  const wantTerms = !needle || 'terminal'.startsWith(needle) || needle.startsWith('terminal');
-  const terms = wantTerms ? ((await api('/api/terms').catch(() => null))?.terms || []).filter((t) => !needle.startsWith('terminal:') || !termNeedle || String(t.name || t.id).toLowerCase().includes(termNeedle)).slice(0, 5) : [];
-  if (seq !== mentionSeq) return;
-
-  const sections = [];
-  if (fsRes.folders?.length) sections.push(`<div class="m-group">Folders</div>${fsRes.folders.slice(0, 5).map((d) => `<div class="m-item" data-mtype="folder" data-mval="${esc(d)}"><span>${ic('folder', 'inl')} ${esc(d)}</span></div>`).join('')}`);
-  if (fsRes.files?.length) sections.push(`<div class="m-group">Files in ${esc(wsName(s.workspace))}</div>${fsRes.files.map((f) => `<div class="m-item" data-mtype="file" data-mval="${esc(f)}"><span class="notranslate">${esc(f)}</span></div>`).join('')}`);
-  if (skills.length) sections.push(`<div class="m-group">Skills (@skill:)</div>${skills.map((k) => `<div class="m-item" data-mtype="skill" data-mval="${esc(k.name)}"><span class="notranslate">${ic('zap', 'inl')} skill:${esc(k.name)}</span><small class="notranslate" data-tip="${esc(k.description || '')}">${esc(k.description || '')}</small></div>`).join('')}`);
-  if (rules.length) sections.push(`<div class="m-group">Rules (@rule:)</div>${rules.map((r) => `<div class="m-item" data-mtype="rule" data-mval="${esc(r.name)}"><span>${ic('bookmark', 'inl')} rule:${esc(r.name)}</span></div>`).join('')}`);
-  if (terms.length) sections.push(`<div class="m-group">${esc(T('Terminals (@terminal)'))}</div>${terms.map((t) => `<div class="m-item" data-mtype="terminal" data-mval="${esc(t.id)}" data-mlabel="${esc(t.name || t.id)}"><span class="notranslate">${ic('terminal', 'inl')} terminal:${esc(t.name || t.id)}</span>${t.cwd ? `<small class="notranslate">${esc(t.cwd)}</small>` : ''}</div>`).join('')}`);
-  if (chats.length) sections.push(`<div class="m-group">Past Chats (@chat:)</div>${chats.map((c) => `<div class="m-item" data-mtype="chat" data-mval="${esc(c.id)}" data-mlabel="${esc(c.title || 'Untitled')}"><span class="notranslate">${ic('layers', 'inl')} chat:${esc(c.title || 'Untitled')}</span></div>`).join('')}`);
-
-  if (!sections.length) { menu.classList.add('hidden'); return; }
-  menu.innerHTML = sections.join('');
-  $('.m-item', menu)?.classList.add('sel');
+  const cust = state.customizations || {};
+  const listed = (k, list, nameOf) => { const hits = want(k) ? matching(list, needle, nameOf) : []; return { rows: hits.slice(0, most(k)), total: hits.length }; };
+  const pics = [...numberImages(s.messages)].map(([a, no]) => ({ a, no })).sort((a, b) => b.no - a.no);
+  const groups = [
+    { k: 'folder', title: T('Folders'), rows: fsRes?.folders || [], total: fsRes?.folderCount || 0, row: (d) => ({ val: d, icon: 'folder', text: d }) },
+    { k: 'file', title: T('Files in {0}', wsName(s.workspace)), rows: fsRes?.files || [], total: fsRes?.fileCount || 0, row: (f) => ({ val: f, text: f }) },
+    { k: 'image', title: T('Pictures in this chat (@image)'), ...listed('image', pics, (x) => `${x.no} image ${T('Image {0}', x.no)} ${x.a.name}`), row: (x) => ({ val: String(x.no), img: x.a, text: T('Image {0}', x.no), small: x.a.name }) },
+    { k: 'artifact', title: T('Artifacts (@artifact:)'), ...listed('artifact', [...(s.artifacts || [])].reverse().map((a) => ({ a })), (x) => x.a.title), row: (x) => ({ val: String(s.artifacts.indexOf(x.a)), label: x.a.title, icon: 'sparkles', text: x.a.title, small: x.a.type === 'file' ? x.a.fileType || 'file' : x.a.type }) },
+    { k: 'note', title: T('Notes in {0} (@note:)', noteRes?.vault || 'Obsidian'), rows: noteRes?.notes || [], total: noteRes?.total || 0, row: (n) => ({ val: n.rel, label: n.name, icon: 'note', text: n.name, small: n.folder }) },
+    { k: 'skill', title: T('Skills (@skill:)'), ...listed('skill', cust.skills || [], (k) => k.name), row: (k) => ({ val: k.name, icon: 'zap', text: `skill:${k.name}`, small: k.description || '', tip: true }) },
+    { k: 'rule', title: T('Rules (@rule:)'), ...listed('rule', cust.rules || [], (r) => r.name), row: (r) => ({ val: r.name, icon: 'bookmark', text: `rule:${r.name}` }) },
+    { k: 'terminal', title: T('Terminals (@terminal)'), ...listed('terminal', wantTerms && !(kind || !needle) ? (termRes?.terms || []).map((t) => ({ ...t, any: true })) : termRes?.terms || [], (t) => (t.any ? needle : t.name || t.id)), row: (t) => ({ val: t.id, label: t.name || t.id, icon: 'terminal', text: `terminal:${t.name || t.id}`, small: t.cwd || '' }) },
+    { k: 'chat', title: T('Past Chats (@chat:)'), ...listed('chat', (state.sessions || []).filter((x) => x.id !== s.id), (c) => shownTitle(c.title) || T('Untitled')), row: (c) => ({ val: c.id, label: shownTitle(c.title) || T('Untitled'), icon: 'layers', text: `chat:${shownTitle(c.title) || T('Untitled')}`, small: c.updated ? agoText(c.updated) : '' }) },
+  ].filter((g) => g.rows.length);
+  // "@app.js " typed to the end: that is the name, and the sentence goes on.
+  const whole = /\s$/.test(at.q) && groups.some((g) => g.rows.some((x) => { const r = g.row(x); return [r.val, r.label, baseName(r.val)].some((v) => String(v || '').toLowerCase() === needle); }));
+  if (!groups.length || whole) { menu.classList.add('hidden'); menuOpen = null; return; }
+  const wasAt = grown ? menu.scrollTop : 0;
+  const before = grown ? $$(`.m-item[data-mtype="${grown}"]`, menu).length : 0;
+  menu.innerHTML = groups.map((g) => `<div class="m-group"><span class="notranslate">${esc(g.title)}</span><small class="notranslate">${esc(g.rows.length < g.total ? T('{0} of {1}', g.rows.length, g.total) : String(g.total))}</small></div>`
+    + g.rows.map((x) => { const r = g.row(x); return `<div class="m-item" data-mtype="${g.k}" data-mval="${esc(r.val)}"${r.label ? ` data-mlabel="${esc(r.label)}"` : ''}><span class="notranslate">${r.img ? `<img class="m-pic" src="data:${esc(r.img.mime)};base64,${r.img.data}" alt=""> ` : r.icon ? `${ic(r.icon, 'inl')} ` : ''}${esc(r.text)}</span>${r.small ? `<small class="notranslate"${r.tip ? ` data-tip="${esc(r.small)}"` : ''}>${esc(r.small)}</small>` : ''}</div>`; }).join('')
+    + (g.rows.length < g.total ? `<div class="m-item m-more" data-more="${g.k}"><span>${esc(T('Show {0} more', Math.min(MENTION_STEP[g.k][1], g.total - g.rows.length)))}</span></div>` : '')).join('');
+  // After Show more, the first new one is marked and the list stays where it was.
+  const sel = grown ? $$(`.m-item[data-mtype="${grown}"]`, menu)[before] : null;
+  (sel || $('.m-item', menu)).classList.add('sel');
   menu.classList.remove('hidden');
+  menu.scrollTop = wasAt;
+  sel?.scrollIntoView({ block: 'nearest' });
 }
-function hideSlash() { mentionSeq++; $('#slash-menu').classList.add('hidden'); }
-async function pickMention(itemOrPath) {
-  const el = typeof itemOrPath === 'string' ? null : itemOrPath;
-  const mtype = el ? el.dataset.mtype : 'file';
-  const mval = el ? el.dataset.mval : itemOrPath;
-  const tagText = mtype === 'skill' ? `skill:${mval}` : mtype === 'rule' ? `rule:${mval}` : mtype === 'chat' ? `chat:${(el?.dataset.mlabel || mval).replace(/\s+/g, '_')}` : mtype === 'terminal' ? `terminal:${(el?.dataset.mlabel || mval).replace(/\s+/g, '_')}` : mval;
+function hideSlash() { mentionSeq++; menuOpen = null; $('#slash-menu').classList.add('hidden'); }
+// What picking a row of the "/" or "@" menu does. how: 'enter', 'tab' or 'click'.
+function pickMenuItem(it, how) {
+  const input = $('#input');
+  if (it.dataset.more) {
+    const k = it.dataset.more; const at = mentionAt(input.value, input.selectionStart);
+    if (!menuOpen || !at) { hideSlash(); return; }
+    menuOpen.shown[k] = $$(`.m-item[data-mtype="${k}"]`).length + MENTION_STEP[k][1];
+    showMentions(at, k); input.focus(); return;
+  }
+  if (it.dataset.anyway) { hideSlash(); send({ anyway: true, queue: true }); return; }
+  if (it.dataset.mval) { pickMention(it); return; }
+  const x = findCommand(it.dataset.cmd, allCommands());
+  if (!x) return;
+  // One that needs more words waits in the box with a grey hint of what comes next. So does every one picked with Tab,
+  // or while a reply is being written (so nothing is stopped). The others run at once.
+  if (how === 'tab' || x.need || it.dataset.rest || (state.current && isRunning(state.current.id))) {
+    input.value = `${x.c} ${it.dataset.rest || ''}`; input.selectionStart = input.selectionEnd = input.value.length;
+    hideSlash(); input.focus(); updateComposer(); keepDraft(); return;
+  }
+  input.value = x.c; hideSlash(); send({ queue: true });
+}
+// Files "@" attaches as they are, like the + button does: pictures, documents, sounds and videos. (An .svg is text.)
+const PIC_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', avif: 'image/avif' };
+const extOf = (name) => (/\.([a-z0-9]+)$/i.exec(String(name || ''))?.[1] || '').toLowerCase();
+const attachedAsIs = (name) => !!PIC_MIME[extOf(name)] || DOC_EXT.test(name) || VIDEO_EXT.test(name) || AUDIO_EXT.test(name);
+async function pickMention(el) {
+  const s = state.current;
+  const mtype = el.dataset.mtype;
+  const mval = el.dataset.mval;
+  const label = el.dataset.mlabel || mval;
   const input = $('#input');
   const pos = input.selectionStart;
-  const before = input.value.slice(0, pos).replace(/@([^\s@]*)$/, `@${tagText} `);
-  input.value = before + input.value.slice(pos);
-  input.selectionStart = input.selectionEnd = before.length;
+  const at = mentionAt(input.value, pos);
+  // A picture of this chat is named by its number, as the AI knows it ("Image 3").
+  const put = putMention(input.value, pos, at || { start: pos }, mtype === 'image' ? `Image ${mval}` : mentionText(mtype, label));
+  input.value = put.text;
+  input.selectionStart = input.selectionEnd = put.caret;
   hideSlash(); input.focus(); autosize();
+  const addText = (name, text, more = {}) => {
+    state.attachments = state.attachments.filter((a) => a.name !== name); // the newest replaces an older copy
+    state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', text: String(text || '').slice(0, MAX_TEXT), ...more });
+    renderAttachments();
+  };
+  if (mtype === 'image') { // one whose message was summarized away is out of the AI's sight: it goes along again
+    const pic = [...numberImages(s.messages)].find(([, no]) => String(no) === mval)?.[0];
+    const gone = s.messages.find((m) => (m.attachments || []).includes(pic))?.compacted;
+    if (pic && gone && !state.attachments.some((a) => a.data === pic.data)) { const { no, ...copy } = pic; state.attachments.push({ ...copy, id: uid() }); renderAttachments(); }
+    return;
+  }
+  if (mtype === 'artifact') {
+    const a = s.artifacts?.[Number(mval)];
+    if (a) addText(`artifact:${a.title}`, a.type === 'file' ? `[A ${a.fileType || 'file'} the AI made earlier in this chat: "${a.title}", saved at ${a.path}]\n${a.summary || ''}` : `[The artifact "${a.title}" (${a.type}${a.version > 1 ? `, version ${a.version}` : ''}) from this chat]\n${shownContent(a)}`);
+    return;
+  }
+  if (mtype === 'note') {
+    const r = await noteTool('note_read', { note: mval }, s).catch((e) => ({ ok: false, output: e.message }));
+    if (!r.ok) { toast(T('Couldn’t attach {0}: {1}', label, String(r.output || '').slice(0, 200)), true); return; }
+    addText(`note:${label}`, `[The user's Obsidian note "${label}"]\n${String(r.output).replace(/^[^\n]*\n\n/, '')}`, { mime: 'text/markdown' });
+    return;
+  }
 
   // @folder/: the folder's listing goes with the message (as with Add folder), not only its name.
   if (mtype === 'folder') {
@@ -9811,14 +9983,26 @@ async function pickMention(itemOrPath) {
   }
   if (mtype === 'chat') {
     try {
-      const chat = state.loaded.get(mval) || await api(`/api/sessions/${encodeURIComponent(mval)}`);
-      const excerpt = (chat.messages || []).filter((m) => m.role !== 'tool').slice(-10).map((m) => `${m.role.toUpperCase()}: ${(m.content || '').slice(0, 600)}`).join('\n\n');
-      state.attachments.push({ id: uid(), name: `chat:${chat.title || mval}`, mime: 'text/plain', kind: 'text', text: excerpt.slice(0, MAX_TEXT) });
-      renderAttachments();
+      const chat = state.loaded.get(mval) || fromTree(await api(`/api/sessions/${encodeURIComponent(mval)}`));
+      // As much of it as fits: up to about a third of the model's window, the rest as a summary. The chip says how much.
+      const got = chatText(chat, Math.min(MAX_TEXT, Math.max(6000, contextLimit(activeModel()))));
+      addText(`chat:${chat.title || mval}`, got.text, { part: got.summary ? T('the newest {0} of {1} messages, the rest summarized', got.shown, got.total) : got.total === 1 ? T('the whole chat, 1 message') : T('the whole chat, {0} messages', got.total) });
     } catch (e) { toast(`Couldn’t attach chat: ${e.message}`, true); }
     return;
   }
-  if (state.attachments.some((a) => a.name === mval)) return;
+  if (state.attachments.some((a) => a.name === mval || a.from === mval)) return;
+  if (attachedAsIs(mval)) { // a picture, PDF, Office file, sound or video: the same way as with the + button
+    try {
+      const res = await fetch('/api/fs/bytes', { method: 'POST', headers: { 'x-comedy': '1', 'content-type': 'application/json' }, body: JSON.stringify({ workspace: s.workspace, path: mval }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || `${res.status}`);
+      const file = new File([await res.blob()], baseName(mval), { type: PIC_MIME[extOf(mval)] || '' });
+      if (state.current !== s) return; // you went to another chat meanwhile
+      const done = addFiles([file]);
+      const a = state.attachments.at(-1); if (a?.name === file.name) a.from = mval;
+      await done;
+    } catch (e) { toast(T('Couldn’t attach {0}: {1}', mval, e.message), true); }
+    return;
+  }
   try {
     const { text } = await api('/api/fs/read', { method: 'POST', body: JSON.stringify({ workspace: state.current.workspace, path: mval }) });
     state.attachments.push({ id: uid(), name: mval, mime: 'text/plain', kind: 'text', text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n…[truncated]` : text });
@@ -10341,7 +10525,7 @@ const soundInfo = (a) => (a.hearing ? `${a.hearing.duration > 0 ? ` · ${fmtCloc
 // A video's frames, as the AI gets them (the video frames plugin): "62 frames".
 const framesInfo = (a) => (a.kind === 'video' && a.fps && a.frames?.length ? ` · ${T('{0} frames', numberedFrames(a).length)}` : '');
 function attachChipInner(a, no = 0) {
-  const info = a.loading ? (a.progress === 'sound' ? ` (${T('measuring the sound…')})` : a.progress ? ` (${T('reading frames {0} of {1}…', a.progress[0], a.progress[1])})` : ' (reading…)') : a.kind === 'audio' ? soundInfo(a) : a.kind === 'text' ? ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}${framesInfo(a)}` : '';
+  const info = a.loading ? (a.progress === 'sound' ? ` (${T('measuring the sound…')})` : a.progress ? ` (${T('reading frames {0} of {1}…', a.progress[0], a.progress[1])})` : ' (reading…)') : a.kind === 'audio' ? soundInfo(a) : a.part ? ` · ${a.part}` : a.kind === 'text' ? ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}${framesInfo(a)}` : '';
   return `
     ${a.kind === 'image' ? `<img src="data:${esc(a.mime)};base64,${a.data}" alt="">` : ic(a.kind === 'folder' ? 'folder' : a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file')}
     ${a.kind === 'image' && no ? `<b class="img-no">${esc(T('Image {0}', no))}</b>` : ''}<span title="${esc(a.path || a.name)}" data-keep="title"><span class="notranslate">${esc(a.name)}</span>${info}</span>
@@ -12550,14 +12734,20 @@ function openSkills(edit) {
     openModal(`<h2>${skills[edit] ? 'Edit skill' : 'New skill'}</h2><p class="sub">A skill is a saved prompt you run with a slash command.</p>
       <div class="field-row"><div class="field"><label>Command</label><input type="text" id="k-name" value="${esc(k.name)}" placeholder="standup"><div class="help">Letters, numbers and dashes. You’ll type <code>/name</code>.</div></div>
       <div class="field"><label>Description</label><input type="text" id="k-desc" value="${esc(k.description || '')}" placeholder="What it does"></div></div>
-      <div class="field"><label>Prompt</label><textarea id="k-prompt" style="min-height:150px" placeholder="What should the agent do?">${esc(k.prompt)}</textarea><div class="help">Anything you type after the command is added to the end of this prompt.</div></div>
+      <div class="field"><label>Prompt</label><textarea id="k-prompt" style="min-height:150px" placeholder="What should the agent do?">${esc(k.prompt)}</textarea><div class="help k-args"><span>${esc(T('What you type after the command is added to the end of this prompt. To put it somewhere else, write $ARGUMENTS there.'))}</span><button class="btn small" type="button" data-x="args">${esc(T('Add $ARGUMENTS'))}</button></div></div>
       <div class="modal-actions"><button class="btn" data-x="back">Back</button><button class="btn primary" data-x="save">Save skill</button></div>`, (el) => {
       el.querySelector('[data-x=back]').onclick = () => openSkills();
+      el.querySelector('[data-x=args]').onclick = () => { // where the caret is, with a space around it where one is missing
+        const box = $('#k-prompt', el); const a = box.selectionStart; const b = box.selectionEnd;
+        const before = box.value.slice(0, a); const after = box.value.slice(b);
+        const put = `${before && !/\s$/.test(before) ? ' ' : ''}$ARGUMENTS${after && !/^\s/.test(after) ? ' ' : ''}`;
+        box.setRangeText(put, a, b, 'end'); box.dispatchEvent(new Event('input', { bubbles: true })); box.focus();
+      };
       el.querySelector('[data-x=save]').onclick = async () => {
         const name = $('#k-name', el).value.trim().replace(/^\//, '').toLowerCase();
         const prompt = $('#k-prompt', el).value.trim();
         if (!/^[a-z0-9-]{1,24}$/.test(name)) { toast('Use 1 to 24 letters, numbers or dashes for the command.', true); return; }
-        if (SLASH.some(([c]) => c === `/${name}`)) { toast(`/${name} is a built-in command. Pick another name.`, true); return; }
+        if (findCommand(`/${name}`)) { toast(`/${name} is a built-in command. Pick another name.`, true); return; }
         if (skills.some((x, i) => x.name === name && i !== edit)) { toast(`You already have a /${name} skill.`, true); return; }
         if (!prompt) { toast('The prompt is empty.', true); return; }
         const next = [...skills];
@@ -12570,15 +12760,17 @@ function openSkills(edit) {
     backdropCloses();
     return;
   }
-  const rows = skills.map((k, i) => `<div class="model-row" data-i="${i}"><div class="grow"><div class="mr-name mono">/${esc(k.name)}</div><div class="mr-info">${esc(k.description || k.prompt.slice(0, 90))}</div></div>
+  const rows = skills.map((k, i) => `<div class="model-row" data-i="${i}" data-sk="/${esc(k.name)}"><div class="grow"><div class="mr-name mono">/${esc(k.name)}</div><div class="mr-info">${esc(k.description || k.prompt.slice(0, 90))}</div></div>
     <button class="btn small" data-k="use">Use</button><button class="btn small" data-k="edit">Edit</button><button class="btn small danger" data-k="del">Delete</button></div>`).join('');
-  // The AI's own tools: they can't be edited or deleted, only used. Descriptions come from the / menu.
-  const tools = toolSkills().map(([c, d]) => `<div class="model-row"><div class="grow"><div class="mr-name mono">${esc(c)}</div><div class="mr-info">${esc(d)}</div></div>
-    <button class="btn small" data-use-cmd="${esc(c)}">Use</button></div>`).join('');
+  // Every other command, from the same list as the "/" menu: they can't be edited or deleted here, only used.
+  const all = allCommands();
+  const cmds = groupCommands(all.filter((x) => x.g !== 'saved'), commandGroups()).map((g) => `<section data-sk-group><h3 class="set-h">${esc(T(g.title))} <span class="muted">· ${g.items.length}</span></h3>${g.items.map((x) => `<div class="model-row" data-sk="${esc(x.c)}"><div class="grow"><div class="mr-name mono notranslate">${esc(x.c)}${x.also?.length ? ` <i class="m-also">${esc(x.also.join(' '))}</i>` : ''}</div><div class="mr-info${x.own ? ' notranslate' : ''}">${esc(commandText(x))}</div></div>
+    <button class="btn small" data-use-cmd="${esc(x.c)}">Use</button></div>`).join('')}</section>`).join('');
   const books = (state.customizations?.skills || []).filter((k) => k.enabled !== false).length;
   openModal(`<h2>Skills</h2><p class="sub">Everything you can run from a chat by typing <code>/name</code>. Your saved prompts travel with your settings when you export.</p>
-    <h3 class="set-h">Built-in skills <span class="muted">· ${toolSkills().length}</span></h3>${tools}
-    <h3 class="set-h">Saved prompts <span class="muted">· ${skills.length}</span></h3>${rows || '<p class="empty-note">No saved prompts yet.</p>'}
+    <input type="text" id="sk-find" placeholder="${esc(T('Find a command by its name or what it does'))}" autocomplete="off" spellcheck="false">
+    <section data-sk-group><h3 class="set-h">Saved prompts <span class="muted">· ${skills.length}</span></h3>${rows || '<p class="empty-note">No saved prompts yet.</p>'}</section>
+    ${cmds}<p class="empty-note hidden" id="sk-none">${esc(T('No command like that. Try another word.'))}</p>
     <h3 class="set-h">Playbooks <span class="muted">· ${books}</span></h3>
     <div class="model-row"><div class="grow"><div class="mr-info">SKILL.md playbooks the agent loads when a job needs one (Obsidian notes, running and checking apps, Git and GitHub, scheduled automations…). Attach one to a message with <code>@skill:name</code>.</div></div><button class="btn small" data-x="books">Manage</button></div>
     <div class="modal-actions"><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="new">New saved prompt</button></div>`, (el) => {
@@ -12586,6 +12778,13 @@ function openSkills(edit) {
     el.querySelector('[data-x=new]').onclick = () => openSkills(-1);
     el.querySelector('[data-x=books]').onclick = () => openCustomizationsModal('skills');
     el.querySelectorAll('[data-use-cmd]').forEach((b) => { b.onclick = () => { closeModal(); const inp = $('#input'); inp.value = `${b.dataset.useCmd} `; inp.focus(); }; });
+    $('#sk-find', el).oninput = (e) => {
+      const q = e.target.value.trim();
+      const hits = new Set(searchCommands(all, q, { tr: T }).map((x) => x.c));
+      el.querySelectorAll('[data-sk]').forEach((r) => r.classList.toggle('hidden', !!q && !hits.has(r.dataset.sk)));
+      el.querySelectorAll('[data-sk-group]').forEach((g) => g.classList.toggle('hidden', !!q && !g.querySelector('[data-sk]:not(.hidden)')));
+      $('#sk-none', el).classList.toggle('hidden', !q || hits.size > 0);
+    };
     el.querySelectorAll('.model-row[data-i]').forEach((row) => {
       const i = +row.dataset.i;
       row.querySelector('[data-k=use]').onclick = () => { closeModal(); const inp = $('#input'); inp.value = `/${skills[i].name} `; inp.focus(); };
@@ -14040,11 +14239,7 @@ function bindEvents() {
       const q = state.queued?.get(state.current.id);
       if (q?.length) { e.preventDefault(); input.value = q.pop(); if (!q.length) state.queued.delete(state.current.id); updateComposer(); queueChanged(state.current.id); return; }
     }
-    if (open && items.length && e.key === 'Tab') {
-      e.preventDefault();
-      if (items[i].dataset.mval || items[i].dataset.file) pickMention(items[i]); else { input.value = `${items[i].dataset.cmd} `; hideSlash(); }
-      return;
-    }
+    if (open && items.length && e.key === 'Tab') { e.preventDefault(); pickMenuItem(items[i], 'tab'); return; }
     if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && ghost?.text && !input.value && state.current?.id === ghost.id) {
       e.preventDefault();
       const text = ghost.text; clearGhost();
@@ -14054,21 +14249,13 @@ function bindEvents() {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.isComposing && state.current && isRunning(state.current.id)) { e.preventDefault(); hideSlash(); send({ steer: true }); return; }
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
-      if (open && items.length) {
-        if (items[i].dataset.mval || items[i].dataset.file) { pickMention(items[i]); return; }
-        // While a reply is being written, picking a command only fills it in (so you can add to it), nothing is stopped.
-        if (state.current && isRunning(state.current.id)) { input.value = `${items[i].dataset.cmd} `; hideSlash(); return; }
-        if (input.value.trim() !== items[i].dataset.cmd) input.value = items[i].dataset.cmd;
-        hideSlash();
-      }
+      if (open && items.length) { pickMenuItem(items[i], 'enter'); return; }
       send({ queue: true });
     }
   };
   $('#slash-menu').onclick = (e) => {
-    const it = e.target.closest('.m-item'); if (!it) return;
-    if (it.dataset.mval || it.dataset.file) { pickMention(it); return; }
-    if (it.dataset.cmd && state.current && isRunning(state.current.id)) { input.value = `${it.dataset.cmd} `; hideSlash(); input.focus(); return; }
-    if (it.dataset.cmd) { input.value = it.dataset.cmd; hideSlash(); send(); }
+    const it = e.target.closest('.m-item');
+    if (it) pickMenuItem(it, 'click');
   };
   $('#send-btn').onclick = () => send();
   // The + button opens a small menu: "Add files or photos" (the file picker) and "Add folder".
@@ -14210,7 +14397,7 @@ function bindEvents() {
       });
     }
     // Editing an old message: your unsent draft waits until the edit is sent or cancelled.
-    if (act === 'edit') { keepDraft(); state.editing = m.id; input.value = m.content || ''; state.attachments = (m.attachments || []).map((a) => ({ ...a, id: uid() })); renderAttachments(); autosize(); input.focus(); updateComposer(); }
+    if (act === 'edit') editMessage(s, m);
     if (act === 'regen') retryAnswer(s);
   };
   $('#messages').addEventListener('keydown', (e) => {

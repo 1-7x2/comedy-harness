@@ -218,6 +218,15 @@ textarea:focus-visible, input:focus-visible { outline: none; }
 .menu.pop { position: fixed; right: auto; min-width: 250px; max-width: 340px; z-index: 150; }
 @keyframes pop { from { opacity: 0; transform: translateY(4px) scale(.98); } }
 .menu .m-group { font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 8px 10px 4px; }
+.menu.slash .m-group { display: flex; align-items: baseline; gap: 8px; }
+.menu.slash .m-group > small { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--faint); }
+.m-also { font-style: normal; font-weight: 400; font-size: 11.5px; color: var(--faint); }
+.menu .m-more > span { color: var(--muted); font-size: 12.5px; }
+.m-pic { width: 22px; height: 22px; object-fit: cover; border-radius: 5px; vertical-align: middle; }
+.mhint { color: var(--faint); }
+.k-args { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.k-args .btn { flex: none; }
+#sk-find { width: 100%; margin: 4px 0 2px; }
 .menu .m-sep { height: 1px; background: var(--line); margin: 5px 4px; }
 .menu .m-item { padding: 7px 10px; border-radius: 9px; cursor: pointer; display: flex; gap: var(--gap-9); align-items: center; }
 .menu .m-item:hover, .menu .m-item.sel { background: var(--hover); }

@@ -3897,3 +3897,116 @@
 3971	équation
 3972	comparaison
 3973	maths
+3974	ce qu’il faut garder
+3975	le prochain objectif
+3976	Répondre à nouveau au dernier message. L’ancienne réponse reste comme branche
+3977	Modifier votre dernier message et le renvoyer
+3978	le nouveau texte
+3979	votre question
+3980	ce qu’il faut changer
+3981	le contexte
+3982	nombre de jours, comme 30
+3983	le nouveau nom
+3984	Étiqueter cette discussion : /tag work (/tag -work l’enlève)
+3985	une étiquette
+3986	Masquer cette discussion dans les listes sans la supprimer
+3987	Remettre une discussion archivée dans les listes
+3988	Enregistrer cette discussion dans un fichier : /export json (peut être réimporté), /export md ou /export html
+3989	json, md ou html
+3990	Comment la dernière réponse a été obtenue, étape par étape
+3991	Lister les discussions de ce dossier
+3992	Reprendre une autre discussion : /resume <id>
+3993	l’id de la discussion
+3994	agent, plan, goal, boost, chat…
+3995	ce qu’il faut planifier
+3996	ce qu’il faut faire
+3997	votre message
+3998	l’objectif
+3999	le sujet
+4000	off, on, low, medium ou high
+4001	Choisir le modèle de cette discussion : /model <name>
+4002	le nom d’un modèle
+4003	Ce que l’IA peut faire sans demander : /perm ask, reads, workspace, sandbox, auto, dontask ou turbo
+4004	ask, reads, workspace, sandbox, auto, dontask ou turbo
+4005	Comment les réponses sont écrites : /style concise, explanatory, learning ou default
+4006	concise, explanatory, learning ou default
+4007	ce qu’il faut regarder
+4008	ce qu’il faut vérifier
+4009	ce qu’il faut tester
+4010	la question
+4011	une app, un fichier ou une page
+4012	une branche
+4013	un numéro, ou issues, actions, repos
+4014	le numéro de la pull request
+4015	un dossier
+4016	Joindre un fichier à votre prochain message : /attach <file> (/attach clear les enlève)
+4017	un fichier
+4018	une adresse, ou des mots à chercher
+4019	Lire une page web : /fetch <address>
+4020	une adresse
+4021	Ouvrir un lien de la dernière page lue : /click <number or text>
+4022	un numéro ou du texte
+4023	16:9, 9:16, 1:1… ou default
+4024	le sujet
+4025	ce qu’elle suit
+4026	la tâche
+4027	5m et ce qu’il faut faire
+4028	le nom d’un workflow
+4029	Toutes les compétences et commandes disponibles
+4030	Ce qui ne marche pas sans internet
+4031	Mettre à jour les plugins et redémarrer les serveurs MCP
+4032	Se connecter à un fournisseur avec votre propre app OAuth : /login <provider>
+4033	un fournisseur
+4034	Se déconnecter d’un fournisseur : /logout <provider>
+4035	Afficher la première ligne d’une commande au-dessus de l’invite : /statusline <command> (ou off)
+4036	une commande, ou off
+4037	Touches Vim sur la ligne de saisie, activées ou non
+4038	Quitter la discussion du terminal
+4039	un calcul, comme 15% of 240
+4040	d20, 2d6+3…
+4041	combien
+4042	black, un niveau, une pendule
+4043	votre blague
+4044	Modes et modèles
+4045	Git et GitHub
+4046	Fichiers, images et documents
+4047	Notes et mémoire
+4048	Travaille tout seul
+4049	App et terminal
+4050	Chiffres et détente
+4051	Rien à répondre à nouveau pour l’instant.
+4052	Vous n’avez pas encore de message à modifier.
+4053	Pas encore de réponse dont montrer les étapes.
+4054	Cette discussion est encore vide.
+4055	Étiquettes : {0}
+4056	Cette discussion n’a plus d’étiquette.
+4057	Autorisation actuelle : {0}. Choisissez parmi : {1}
+4058	Aucun réglage ne s’appelle {0}. Choisissez parmi : {1}
+4059	Autorisation de cette discussion : {0}
+4060	Style actuel : {0}. Choisissez parmi : {1}
+4061	Aucun style ne s’appelle {0}. Choisissez parmi : {1}
+4062	Les réponses sont maintenant écrites dans ce style : {0}
+4063	{0} modèles correspondent à {1}. Tapez une plus grande partie du nom.
+4064	Aucun modèle ne s’appelle {0}.
+4065	Modèle : {0}
+4066	{0} est une commande de la discussion du terminal, pas de cette fenêtre.
+4067	{0} n’existe pas. Vouliez-vous dire l’une de celles-ci ?
+4068	Aucune commande ne s’appelle {0}.
+4069	L’envoyer à l’IA tel quel
+4070	Images de cette discussion (@image)
+4071	Artefacts (@artifact:)
+4072	Notes dans {0} (@note:)
+4073	les {0} messages les plus récents sur {1}, le reste résumé
+4074	toute la discussion, 1 message
+4075	toute la discussion, {0} messages
+4076	Ce que vous tapez après la commande est ajouté à la fin de ce prompt. Pour le placer ailleurs, écrivez $ARGUMENTS à cet endroit.
+4077	Ajouter $ARGUMENTS
+4078	Trouver une commande par son nom ou ce qu’elle fait
+4079	Aucune commande de ce genre. Essayez un autre mot.
+4080	Vos plus utilisées
+4081	Des plugins, mods et extensions
+4082	Des serveurs MCP
+4083	ce qui va dans le prompt
+4084	quelque chose à ajouter
+4085	Entrée pour envoyer · déposez des fichiers n’importe où · / pour les actions · @ pour fichiers, notes, compétences, discussions
+4086	prompt
