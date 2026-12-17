@@ -6,6 +6,7 @@ const ic = (n, cls = '') => `<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`
 
 // ------------------------------------------------------------------ tools (for models that call tools themselves)
 import { t as T, many } from './i18n.js';
+import { moreList } from './morelist.js';
 export const NOTE_READ = ['note_read', 'note_search', 'note_folders'];
 export const NOTE_WRITE = ['note_create', 'note_append', 'note_link'];
 export const NOTE_TOOLS = new Set([...NOTE_WRITE, ...NOTE_READ]);
@@ -180,7 +181,7 @@ export function noteCard(st) {
     if (found.length) {
       return head(found.length === 1 ? 'Connect your Obsidian vault' : 'Pick your Obsidian vault', st.found ? `${found.length} in your Obsidian` : 'one time',
         `Notes are saved as Markdown files straight into your vault folder, the folder you opened in Obsidian. ${found.length > 1 ? 'These are the vaults your Obsidian app has: pick' : 'Pick'} the one notes go to and I'll remember it (Settings → Obsidian).`,
-        `${vaultLabels(found).slice(0, 8).map((v) => `<button class="btn small${found.length === 1 ? ' primary' : ''}" data-vault-use="${esc(v.path)}" data-tip="${esc(v.path)}">Use ${esc(v.label)}</button>`).join('')}<button class="btn small" data-vault-pick>${found.length ? 'Choose another folder…' : 'Choose vault folder…'}</button>`);
+        `${moreList(vaultLabels(found).map((v) => `<button class="btn small${found.length === 1 ? ' primary' : ''}" data-vault-use="${esc(v.path)}" data-tip="${esc(v.path)}">Use ${esc(v.label)}</button>`), 8)}<button class="btn small" data-vault-pick>${found.length ? 'Choose another folder…' : 'Choose vault folder…'}</button>`);
     }
     if (st.installed === false) { // no vault and no Obsidian: install it first (only with a yes: it is a download)
       return head('Obsidian isn\'t installed', 'no vault found on this PC',

@@ -11,6 +11,7 @@
 //        askAi(text), branch }
 
 import { many } from './i18n.js';
+import { moreList, nameList } from './morelist.js';
 const enc = encodeURIComponent;
 const post = (ctx, url, body) => ctx.api(url, { method: 'POST', body: JSON.stringify(body) });
 const STATUS = { added: 'Added', deleted: 'Deleted', modified: 'Changed', renamed: 'Renamed' };
@@ -37,9 +38,9 @@ const DLV_ROWS = 6;
 export function deliverablesHtml(d, ctx) {
   if (!d?.files?.length) return '';
   const { esc, T, ic } = ctx;
-  const rows = d.files.slice(0, DLV_ROWS).map((f) => `<button type="button" class="dlv-row" data-dlv-view="${esc(f.relPath)}" title="${esc(T('Show the changes'))}">${statusHtml(ctx, f.status)}<span class="mono notranslate dlv-name">${esc(f.relPath)}</span>${f.presented ? `<span class="dlv-given">${esc(T('Handed over'))}</span>` : ''}${f.binary ? '' : badge(f)}</button>`).join('');
-  const more = d.count - Math.min(DLV_ROWS, d.files.length);
-  return `<div class="dlv-card" data-dlv-turn="${esc(d.turn || '')}"><div class="dlv-head">${ic('layers', 'inl')}<b>${esc(T('Deliverables'))}</b><span class="dlv-sub">${esc(T('{0} file(s) changed in this turn', d.count))}</span>${badge(d)}<button class="aux-mini" type="button" data-dlv-view="">${esc(T('View changes'))}</button>${ctx.undo ? `<button class="aux-mini" type="button" data-dlv-undo>${esc(T('Undo'))}</button>` : ''}</div><div class="dlv-list">${rows}${more > 0 ? `<div class="dlv-more">${esc(T('+{0} more', more))}</div>` : ''}</div></div>`;
+  const rows = d.files.slice(0, DLV_ROWS).map((f) => `<button type="button" class="dlv-row" data-dlv-view="${esc(f.relPath)}" title="${esc(T('Show the changes'))}">${statusHtml(ctx, f.status)}<span class="mono notranslate dlv-name">${esc(f.relPath)}</span>${f.presented ? `<span class="dlv-given">${esc(T('Handed over'))}</span>` : ''}${f.binary ? '' : badge(f)}</button>`);
+  const more = d.count - rows.length; // (every one of them is in View changes, which the button opens)
+  return `<div class="dlv-card" data-dlv-turn="${esc(d.turn || '')}"><div class="dlv-head">${ic('layers', 'inl')}<b>${esc(T('Deliverables'))}</b><span class="dlv-sub">${esc(T('{0} file(s) changed in this turn', d.count))}</span>${badge(d)}<button class="aux-mini" type="button" data-dlv-view="">${esc(T('View changes'))}</button>${ctx.undo ? `<button class="aux-mini" type="button" data-dlv-undo>${esc(T('Undo'))}</button>` : ''}</div><div class="dlv-list">${rows.join('')}${more > 0 ? `<button type="button" class="aux-mini more-btn" data-dlv-view="">${esc(T('+{0} more', more))}</button>` : ''}</div></div>`;
 }
 // Every change one turn made, file by file (the server's net turn diff with its parts), for the View changes window.
 export function turnDiffHtml(net, ctx, focus = '') {
@@ -126,8 +127,7 @@ export async function mountScratch(box, ctx, s) {
   const where = s.workspace ? T('the project folder') : T('the Comedy Harness folder');
   box.innerHTML = `<div class="group-label" style="padding:4px 0 0">${esc(T('Scratchpad ({0})', files.length))}</div>
     <div class="nc-help">${esc(T('Drafts the AI made for this chat. Keep one to copy it to {0}.', where))}</div>
-    ${files.slice(0, 50).map((f, i) => `<div class="g-file"><div class="g-file-row"><span class="mono g-path notranslate" title="${esc(f.path)}" data-keep="title">${esc(f.name)}</span><span class="sp-size">${esc(ctx.fmtBytes(f.size) || T('Empty file'))}</span><button class="aux-mini" data-sp-keep="${i}">${esc(T('Keep'))}</button></div></div>`).join('')}
-    ${files.length > 50 ? `<div class="nc-help">${esc(T('+{0} more', files.length - 50))}</div>` : ''}
+    ${moreList(files.map((f, i) => `<div class="g-file"><div class="g-file-row"><span class="mono g-path notranslate" title="${esc(f.path)}" data-keep="title">${esc(f.name)}</span><span class="sp-size">${esc(ctx.fmtBytes(f.size) || T('Empty file'))}</span><button class="aux-mini" data-sp-keep="${i}">${esc(T('Keep'))}</button></div></div>`), 50, `scratch:${s.id}`)}
     <div class="aux-actions"><button class="aux-mini" data-sp="open">${esc(T('Open folder'))}</button><button class="aux-mini danger" data-sp="clear">${esc(T('Clear scratchpad'))}</button></div>`;
   box.querySelectorAll('[data-sp-keep]').forEach((b) => b.onclick = async () => {
     const f = files[+b.dataset.spKeep];
@@ -168,7 +168,7 @@ function conflictChoice(ctx, name, conflicts) {
   return new Promise((resolve) => {
     let done = false;
     const end = (v) => { if (done) return; done = true; ctx.closeModal(); resolve(v); };
-    const shown = conflicts.slice(0, 8).join(', ') + (conflicts.length > 8 ? ` +${conflicts.length - 8}` : '');
+    const shown = nameList(conflicts);
     ctx.openModal(`<h2>${esc(T('Merge conflicts'))}</h2>
       <p class="sub">${esc(T('{0} and the current branch both changed the same lines in: {1}. The merge was stopped, so nothing changed yet.', name, shown))}</p>
       <div class="modal-actions"><button class="btn" data-x="no">${esc(T('Cancel'))}</button><button class="btn" data-x="keep">${esc(T('Fix them myself'))}</button><button class="btn primary" data-x="ai">${esc(T('Let the AI resolve them'))}</button></div>`, (el) => {

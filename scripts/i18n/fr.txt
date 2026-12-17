@@ -4180,3 +4180,32 @@
 4254	Tout ramener au premier plan
 4255	Lire le texte des images nécessite Tesseract sous Linux. Installez-le (Debian et Ubuntu : sudo apt install tesseract-ocr, Fedora : sudo dnf install tesseract, Arch : sudo pacman -S tesseract), puis réessayez.
 4256	Seules les images PNG et BMP peuvent être ouvertes ici. Pour JPEG, WebP et les autres, installez ImageMagick (Debian et Ubuntu : sudo apt install imagemagick), puis réessayez.
+4257	30 derniers jours
+4258	Épingler en haut
+4259	L’IA y travaille encore. Supprimer le chat l’arrête.
+4260	« {0} » est dans Supprimés récemment
+4261	Ils restent 30 jours dans Supprimés récemment, où vous pouvez les récupérer.
+4262	Supprimés récemment ({0})
+4263	Supprimés récemment
+4264	Tous les chats avec #{0}
+4265	Cette partie du chat n’est pas affichée (autre branche, ou repliée).
+4266	Chargement du modèle…
+4267	encore {0} s
+4268	Comedy Harness a joué ce coup car le modèle a mis plus de {0} secondes.
+4269	Afficher 1 de plus
+4270	Afficher les {0} précédents
+4271	{0} et {1} de plus
+4272	Déplacé ici {0}
+4273	encore 1 jour
+4274	encore {0} jours
+4275	disparaît aujourd’hui
+4276	Supprimer maintenant
+4277	Les chats supprimés restent ici 30 jours, sur ce PC. Ensuite, ils disparaissent définitivement.
+4278	Filtrer par titre
+4279	Tout supprimer maintenant
+4280	Rien ici.
+4281	Supprimer définitivement 1 chat ?
+4282	Supprimer définitivement {0} chats ?
+4283	Cette action est irréversible.
+4284	Ne rien sélectionner
+4285	all, pour tous les chats

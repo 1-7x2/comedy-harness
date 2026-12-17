@@ -49,7 +49,7 @@ Comedy Harness의 모든 `/` 명령을 하나의 공통 목록에서 정리했�
 | `/export`, `/export-html` | 이 채팅을 파일로 저장: /export json(다시 가져올 수 있음), /export md, /export html | json, md 또는 html · 터미널: json, md 또는 html과 파일 이름 | ✓ | ✓ | ✓ |
 | `/md` | 이 채팅을 Markdown으로 다운로드 | 터미널: 파일 이름 | ✓ | ✓ |  |
 | `/trace` | 마지막 답변이 나온 과정을 단계별로 봅니다 | 터미널: save와 파일 이름 | ✓ | ✓ |  |
-| `/sessions` | 이 폴더의 채팅 목록 |  |  | ✓ |  |
+| `/sessions` | 이 폴더의 채팅 목록 | all 입력 시 모든 채팅 |  | ✓ |  |
 | `/resume` | 다른 채팅 이어가기: /resume &lt;id&gt; | 채팅의 id (필수) |  | ✓ |  |
 | `/help` | 명령 보기 |  | ✓ | ✓ | ✓ |
 

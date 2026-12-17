@@ -4,7 +4,8 @@
 // Rematch and the game as PGN. The user moves by clicking or dragging; the chat's model moves on its turn
 // (public/chess/game.js asks it and checks the answer against the rules). Pieces slide to their square (a dragged
 // piece is simply dropped) and every move has its sound (public/chess/sound.js).
-// app.js gives it a host: { chatOf(msgId) -> { s, m } | null, save(s), askModel(s, messages, { signal, game }),
+// app.js gives it a host: { chatOf(msgId) -> { s, m } | null, save(s), askModel(s, messages, { signal, game, reply }),
+//   readyModel(s, messages, { signal, game }) (loads the model first),
 // modelName(s, game), model(s), langLine(s), toast(text, bad), confirm(title, body, ok), busy(s), newBoard(s, game) }.
 import { t as T, dec } from '/i18n.js';
 import { pieceSvg } from '/chess/pieces.js';
@@ -12,6 +13,7 @@ import { replay, legalMoves, colorOf, other, inCheck, kingSquare, parseMove, PIE
 import { bestMove } from '/chess/engine.js';
 import { figures, withPawn } from '/chess/figures.js';
 import * as G from '/chess/game.js';
+import { modelTurn, MOVE_MS } from '/chess/turn.js';
 import { playSound, moveSound, soundOn, setSoundOn } from '/chess/sound.js';
 import { CLASSES, CLASS_NAMES, gamePositions, reviewMove, startEval, accuracy, classCounts, winChance } from '/chess/review.js';
 
@@ -52,8 +54,8 @@ const classMark = (c, cls = '') => (c ? `<span class="cr-ic cr-${c} ${cls}" titl
 let host = null;
 // Per game, only in this window: the square picked, a hint, a promotion waiting for its piece, the model's request,
 // and what the board last showed (so a new move slides and sounds once, and the end of a game is noticed).
-const ui = new Map(); // game id -> { sel, hint, promo, flipped, thinking: AbortController|null, error, live, seen, seenPhase, anim, dropped, lowWarned }
-const uiOf = (g) => ui.get(g.id) || ui.set(g.id, { sel: -1, hint: null, promo: null, flipped: null, thinking: null, error: '', live: false, seen: g.sans.length, seenPhase: g.phase, anim: null, dropped: false, lowWarned: false }).get(g.id);
+const ui = new Map(); // game id -> { sel, hint, promo, flipped, thinking: AbortController|null, until: when its time for this move is over, error, live, seen, seenPhase, anim, dropped, lowWarned }
+const uiOf = (g) => ui.get(g.id) || ui.set(g.id, { sel: -1, hint: null, promo: null, flipped: null, thinking: null, until: null, error: '', live: false, seen: g.sans.length, seenPhase: g.phase, anim: null, dropped: false, lowWarned: false }).get(g.id);
 
 const CATS = [['bullet', 'Bullet'], ['blitz', 'Blitz'], ['rapid', 'Rapid']];
 const fmtClock = (ms) => {
@@ -152,6 +154,13 @@ function promoHtml(pr, side, flipped) {
   const pieces = ['q', 'r', 'b', 'n'].map((t) => `<button class="cb-promo-p" data-promo="${t}" title="${esc(T({ q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' }[t]))}">${pieceSvg(side === 'w' ? t.toUpperCase() : t)}</button>`);
   return `<div class="cb-promo" style="left:${col * 12.5}%;${top ? 'top:0' : 'bottom:0'}">${(top ? pieces : pieces.reverse()).join('')}</div>`;
 }
+// Beside the dots: that the model is loading, then the last ten seconds it has for its move.
+function leftText(u) {
+  if (!u.thinking || u.until === null) return '';
+  if (!u.until) return Date.now() - u.since > 700 ? T('Loading the model…') : ''; // (one that is there already answers at once)
+  const s = Math.ceil((u.until - Date.now()) / 1000);
+  return s > 0 && s <= 10 ? T('{0} s left', s) : '';
+}
 function bubble(text, cls = '') {
   return `<div class="cb-bot"><span class="cb-av big">${pieceSvg('N')}</span><div class="cb-bubble ${cls}">${text}</div></div>`;
 }
@@ -170,13 +179,13 @@ function sidePanel(g, u, name) {
       </div>
       <button class="cs-play" data-chess="play">${esc(T('Start game'))}</button></div>`;
   }
-  const said = u.thinking ? `<span class="cb-dots"><i></i><i></i><i></i></span>`
+  const said = u.thinking ? `<span class="cb-dots"><i></i><i></i><i></i></span><span class="cb-left">${esc(leftText(u))}</span>`
     : u.error ? `${esc(u.error)}<br><button class="btn small" data-chess="retry">${esc(T('Try again'))}</button>`
       : g.phase === 'over' ? esc(T(G.overLine(g)))
         : g.say ? `<span class="notranslate">${esc(g.say)}</span>` : esc(T(g.user === 'w' && !g.sans.length ? 'Your move. Good luck!' : g.mercy ? 'Let’s have a relaxed game.' : 'I’m playing to win.'));
   const rows = [];
   for (let i = 0; i < g.sans.length; i += 2) {
-    const cell = (k) => (g.sans[k] ? `<span class="cs-mv${k === g.sans.length - 1 ? ' now' : ''}${g.by[k] === 'harness' ? ' auto' : ''}" data-ply="${k + 1}"${g.by[k] === 'harness' ? ` title="${esc(T('Comedy Harness played this move because the model did not give a legal one.'))}"` : ''}>${esc(withPawn(figures(g.sans[k])))}</span>` : '<span></span>');
+    const cell = (k) => (g.sans[k] ? `<span class="cs-mv${k === g.sans.length - 1 ? ' now' : ''}${g.by[k] === 'harness' ? ' auto' : ''}" data-ply="${k + 1}"${g.by[k] === 'harness' ? ` title="${esc(whyOurs(g, k))}"` : ''}>${esc(withPawn(figures(g.sans[k])))}</span>` : '<span></span>');
     rows.push(`<div class="cs-moverow"><span class="cs-no">${i / 2 + 1}.</span>${cell(i)}${cell(i + 1)}</div>`);
   }
   const opening = G.openingName(g.sans);
@@ -284,7 +293,9 @@ function tick() {
   for (const el of document.querySelectorAll('.chess-card')) {
     const c = host?.chatOf(el.dataset.chessMsg);
     const g = c?.m.chess;
-    if (!g || g.phase !== 'play' || !g.clock) continue;
+    if (!g || g.phase !== 'play') continue;
+    const left = el.querySelector('.cb-left'); if (left) { const t = leftText(uiOf(g)); if (left.textContent !== t) left.textContent = t; }
+    if (!g.clock) continue;
     if (G.checkFlag(g)) { stopThinking(g); changed(c.m.id, c); continue; }
     const now = G.clocks(g);
     for (const side of ['w', 'b']) {
@@ -305,8 +316,10 @@ function stopThinking(g) { const u = uiOf(g); u.thinking?.abort(); u.thinking = 
 // ---------------------------------------------------------------- the model's turn
 // The bot's line after its move: a reaction when something happened (a check, a capture…: always true), else its own
 // SAY when the board bears it out, else a line that is.
+// Why Comedy Harness played a move itself. g.late: the plies of the moves the model took too long for.
+const whyOurs = (g, ply) => (g.late?.includes(ply) ? T('Comedy Harness played this move because the model took longer than {0} seconds.', MOVE_MS / 1000) : T('Comedy Harness played this move because the model did not give a legal one.'));
 function botLine(g, who, say) {
-  if (who === 'harness') return T('Comedy Harness played this move because the model did not give a legal one.');
+  if (who === 'harness') return whyOurs(g, g.sans.length - 1);
   const event = G.botReaction(g);
   if (event) return T(event);
   if (say && !G.sayProblem(g, say)) return say;
@@ -319,31 +332,20 @@ async function drive(mid) {
   const u = uiOf(g);
   if (!G.isModelTurn(g) || u.thinking) return;
   const ac = new AbortController();
-  u.thinking = ac; u.error = '';
+  u.thinking = ac; u.error = ''; u.until = null;
   const at = g.sans.length;
   refresh(mid);
   const stale = () => ac.signal.aborted || g.phase !== 'play' || g.sans.length !== at || !G.isModelTurn(g);
   try {
-    const tries = [];
-    let pick = null; let say = '';
-    for (let k = 0; k < G.MAX_MODEL_TRIES && !pick; k++) {
-      const text = await host.askModel(c.s, G.movePrompt(g, { langLine: host.langLine(c.s), tries }), { signal: ac.signal, game: g });
-      if (stale()) return;
-      const a = G.readAnswer(g, text);
-      if (a.say) say = a.say;
-      if (a.move) pick = a.move; else tries.push({ text, why: a.why });
-    }
-    if (stale()) return;
-    let who = 'model';
-    if (!pick) { // three answers and no legal move: the harness plays one so the game goes on (marked on the move)
-      const r = replay(g.fen0, g.sans);
-      pick = bestMove(r.pos, { depth: 2, ms: 600 })?.move;
-      who = 'harness';
-      say = '';
-    }
-    if (!pick) return;
-    G.play(g, pick, who);
-    g.say = botLine(g, who, say);
+    const r = await modelTurn(g, {
+      langLine: host.langLine(c.s), signal: ac.signal, stale, onPhase: (until) => { u.until = until; u.since = Date.now(); }, // (tick writes it beside the dots)
+      ready: host.readyModel ? (messages, o) => host.readyModel(c.s, messages, { ...o, game: g }) : null,
+      ask: (messages, o) => host.askModel(c.s, messages, { ...o, game: g }),
+    });
+    if (!r || stale()) return;
+    if (r.why === 'time') (g.late ||= []).push(at);
+    G.play(g, r.move, r.who);
+    g.say = botLine(g, r.who, r.say);
     u.thinking = null;
     changed(mid, c);
   } catch (e) {

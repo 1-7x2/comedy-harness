@@ -87,6 +87,8 @@ import { hostLabel, projectRoot, projectKey, normalizeScripts, fileScripts, bran
 import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
 import { readStamp, appVersion, localVersion, checkSourceRelease, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, detectReleaseApplyTarget, launchReleaseApplyHelper, UPDATE_COMMAND } from './lib/selfupdate.js';
 import { createNetWatch } from './lib/netcheck.js';
+import { searchChats } from './public/chatsearch.js';
+import { createTrash } from './lib/trash.js';
 import { pickFolderUnix } from './lib/folderpick.js';
 import { createStartupChecks } from './lib/startup.js';
 import { sourceRoot } from './lib/selfupdate.js';
@@ -245,6 +247,7 @@ const DEFAULT_SETTINGS = {
   ollamaUrl: 'http://127.0.0.1:11434',
   defaultModel: null,            // { provider, name }: only a fallback now
   lastModel: null,               // { provider, name }: the model picked or sent with last; new chats start with it
+  pinnedModels: [],              // [{ provider, name }]: kept at the top of the model menu with the star, in the order they were pinned
   recentModels: [],              // [{ provider, name }]: the last few models picked or sent with, newest first (the model menu's "Recently used")
   permissionPreset: 'reads',     // 'ask' | 'reads' | 'workspace' | 'sandbox' | 'all'
   permissions: {
@@ -664,9 +667,30 @@ async function writeSession(s) {
 // Deleting a chat: the file and everything kept for it (checkpoints, screenshots, guard state, REA, watchers,
 // previews, browser tabs). The DELETE route and the bulk route share this path.
 async function deleteSession(id) {
+  await closeSession(id);
+  await dropSessionData(id);
+}
+// The chat leaves the list: its file, its place in the search index, and whatever still ran for it.
+async function closeSession(id) {
   await fsp.rm(sessionFile(id), { force: true });
   sessionCache.delete(id);
-  await dropCheckpoints(id); await dropDraftFile(id); await dropSnapshots(id); await dropShots(id); clearTimeout(sqlPending.get(id)); sqlIndex.remove(id).catch(() => {}); publishEvent('session.deleted', { id }); await telemetry.deleteSession(id).catch(() => {}); await clearScratch(scratchDir(DATA, id)).catch(() => {}); dropGuard(id); stopReaFor(id); prWatcher.unwatch(id); previewMgr.stopChat(id); global.electronBrowser?.dropChat?.(id); browserSessions.delete(id);
+  await dropDraftFile(id); clearTimeout(sqlPending.get(id)); sqlIndex.remove(id).catch(() => {}); publishEvent('session.deleted', { id }); dropGuard(id); stopReaFor(id); prWatcher.unwatch(id); previewMgr.stopChat(id); global.electronBrowser?.dropChat?.(id); browserSessions.delete(id);
+}
+// What was kept for it: copies of changed files, snapshots, screenshots, timings, its scratchpad.
+async function dropSessionData(id) {
+  await dropCheckpoints(id); await dropSnapshots(id); await dropShots(id); await telemetry.deleteSession(id).catch(() => {}); await clearScratch(scratchDir(DATA, id)).catch(() => {});
+}
+// "Recently deleted" (lib/trash.js): the app's Delete puts a chat there for 30 days, with what was kept for it. The
+// DELETE route, the bulk "delete" and the SDK delete for good.
+const trash = createTrash({ dir: path.join(DATA, 'deleted-chats'), write: atomicWrite, drop: dropSessionData });
+async function trashSession(id) {
+  const s = await readSession(id); if (!s) return false;
+  await trash.put(s); await closeSession(id); return true;
+}
+async function restoreSession(id) {
+  const t = await trash.take(id); if (!t) throw new Error('That chat is not in Recently deleted any more.');
+  if (await readSession(id)) throw new Error('That chat is in the list already.'); // (it was imported again meanwhile)
+  await writeSession(t.chat); await t.done(); return t.chat;
 }
 // Tags for the list and Ctrl+K: short lowercase labels, deduped, at most 20.
 function cleanTags(v) {
@@ -6611,6 +6635,20 @@ async function handleApi(req, res, url) {
     }
     return send(res, 200, { ok: results.every((r) => r.ok), action, results });
   }
+  // ---- Recently deleted (lib/trash.js)
+  if (p === '/api/trash' && m === 'GET') return send(res, 200, { chats: await trash.list() });
+  if (p === '/api/trash' && m === 'POST') { // action: put (the app's Delete), restore, or delete (for good, now); ids, or all: true
+    const { ids, action, all } = await readBody(req);
+    if (!['put', 'restore', 'delete'].includes(action)) return send(res, 400, { error: 'action must be put, restore or delete' });
+    const list = all === true && action !== 'put' ? await trash.ids() : [...new Set((Array.isArray(ids) ? ids : []).map(String).filter((x) => ID_RE.test(x)))].slice(0, 5000);
+    const results = [];
+    for (const id of list) {
+      try {
+        if (action === 'put') { const ok = await trashSession(id); results.push({ id, ok, ...(ok ? {} : { error: 'not found' }) }); } else if (action === 'restore') { results.push({ id, ok: true, chat: summarize(await restoreSession(id)) }); } else { await trash.remove(id); results.push({ id, ok: true }); }
+      } catch (e) { results.push({ id, ok: false, error: e.message }); }
+    }
+    return send(res, 200, { ok: results.every((r) => r.ok), results });
+  }
   // ---- Drafts (lib/drafts.js): what is typed, attached, quoted and queued in each chat's message box, kept on disk
   // so it survives closing the app, a crash or a restart. A PUT without attachments keeps the ones saved before.
   if (p === '/api/drafts' && m === 'GET') return send(res, 200, { drafts: await listDrafts() });
@@ -6696,20 +6734,10 @@ async function handleApi(req, res, url) {
   }
 
   if (p === '/api/search' && m === 'GET') {
-    const q = (url.searchParams.get('q') || '').toLowerCase().trim();
-    if (!q) return send(res, 200, []);
-    const results = [];
-    for (const s of await allSessions()) {
-      let snippet = null;
-      if ((s.title || '').toLowerCase().includes(q)) snippet = s.title;
-      for (const msg of s.messages || []) {
-        if (snippet && snippet !== s.title) break;
-        const t = textOfMessage(msg); const i = t.toLowerCase().indexOf(q);
-        if (i >= 0) { snippet = `${i > 40 ? '…' : ''}${t.slice(Math.max(0, i - 40), i + q.length + 60)}`; break; }
-      }
-      if (snippet) results.push({ ...summarize(s), snippet });
-    }
-    return send(res, 200, results.sort((a, b) => b.updated - a.updated).slice(0, 50));
+    // public/chatsearch.js. count=1: how many there are in all, and the words to light up; without it only the list, as ever.
+    const r = searchChats(await allSessions(), url.searchParams.get('q') || '', { limit: Math.min(1000, Math.max(1, Number(url.searchParams.get('limit')) || 50)), textOf: textOfMessage });
+    const results = r.results.map((x) => ({ ...summarize(x.chat), snippet: x.snippet, at: x.at }));
+    return send(res, 200, url.searchParams.get('count') === '1' ? { total: r.total, words: r.words, results } : results);
   }
 
   if (p === '/api/export' && (m === 'GET' || m === 'POST')) {
@@ -8341,7 +8369,9 @@ server.on('listening', () => {
   // desktop app, so the browser version and the test suite never write into the IDEs' settings.
   if (EMBEDDED) setTimeout(() => { ideAutoConnect(); }, 8000).unref?.();
   // Scratchpads of deleted chats, left over a week, are removed (lib/workfolders.js).
-  setTimeout(() => { let ids = []; try { ids = fs.readdirSync(SESSIONS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)); } catch { /* none yet */ } if (sharedFoldersMine()) { sweepScratch(DATA, ids).catch(() => {}); sweepOldCopies(outputRoot()).catch(() => {}); } }, 20000).unref?.(); // and the copies of old files older than 30 days (lib/oldcopies.js)
+  setTimeout(() => { let ids = []; try { ids = fs.readdirSync(SESSIONS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)); } catch { /* none yet */ } if (sharedFoldersMine()) { trash.ids().then((waiting) => sweepScratch(DATA, [...ids, ...waiting])).catch(() => {}); sweepOldCopies(outputRoot()).catch(() => {}); } }, 20000).unref?.(); // and the copies of old files older than 30 days (lib/oldcopies.js)
+  // Chats deleted more than 30 days ago go for good: a minute after the start, then twice a day.
+  setTimeout(() => { const go = () => trash.sweep().catch((e) => console.error(`[recently deleted] ${e.message}`)); go(); setInterval(go, 432e5).unref?.(); }, 60000).unref?.();
   // Automations are checked every 30 seconds by the server (not the page), first a few seconds after the start.
   if (!autoTimer) { autoTimer = setInterval(checkAutomationsNow, 30000); autoTimer.unref?.(); setTimeout(checkAutomationsNow, 5000).unref?.(); }
   // Approved autoStart sidecars and optional webhook listener (off by default).

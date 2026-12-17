@@ -44,7 +44,7 @@ export const COMMANDS = [
   { c: '/export', also: ['/export-html'], g: 'chats', in: 'ati', d: 'Save this chat as a file: /export json (can be imported again), /export md or /export html', next: 'json, md or html', nextT: 'json, md or html, and a file name', find: 'download backup share' },
   { c: '/md', g: 'chats', in: 'at', d: 'Download this chat as Markdown', nextT: 'a file name', find: 'export save text' },
   { c: '/trace', g: 'chats', in: 'at', d: 'How the last answer was worked out, step by step', nextT: 'save, and a file name', find: 'reasoning thinking steps debug' },
-  { c: '/sessions', g: 'chats', in: 't', d: 'List the chats in this folder', find: 'history previous' },
+  { c: '/sessions', g: 'chats', in: 't', d: 'List the chats in this folder', next: 'all, for every chat', find: 'history previous' },
   { c: '/resume', g: 'chats', in: 't', d: 'Go on with another chat: /resume <id>', next: 'the chat’s id', need: true, find: 'continue open' },
   { c: '/help', g: 'chats', in: 'ati', d: 'Show commands', find: 'list how' },
 

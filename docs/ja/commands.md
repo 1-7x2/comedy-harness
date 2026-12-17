@@ -49,7 +49,7 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 | `/export`, `/export-html` | このチャットをファイルに保存します: /export json（あとで読み込めます）、/export md、/export html | json、md、html · ターミナル: json、md、html とファイル名 | ✓ | ✓ | ✓ |
 | `/md` | このチャットを Markdown でダウンロード | ターミナル: ファイル名 | ✓ | ✓ |  |
 | `/trace` | 最後の答えがどう出たかを順に見ます | ターミナル: save とファイル名 | ✓ | ✓ |  |
-| `/sessions` | このフォルダーのチャットを一覧にします |  |  | ✓ |  |
+| `/sessions` | このフォルダーのチャットを一覧にします | all ですべてのチャット |  | ✓ |  |
 | `/resume` | 別のチャットを続けます: /resume &lt;id&gt; | チャットの id（必須） |  | ✓ |  |
 | `/help` | コマンドを表示 |  | ✓ | ✓ | ✓ |
 

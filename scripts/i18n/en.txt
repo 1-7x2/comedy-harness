@@ -4193,3 +4193,32 @@
 4254	Bring all to front
 4255	Reading text in pictures needs Tesseract on Linux. Install it (Debian and Ubuntu: sudo apt install tesseract-ocr, Fedora: sudo dnf install tesseract, Arch: sudo pacman -S tesseract), then try again.
 4256	Only PNG and BMP pictures can be opened here. For JPEG, WebP and others, install ImageMagick (Debian and Ubuntu: sudo apt install imagemagick), then try again.
+4257	Previous 30 days
+4258	Pin to the top
+4259	The AI is still working in it. Deleting the chat stops it.
+4260	“{0}” is in Recently deleted
+4261	They wait in Recently deleted for 30 days, where you can bring them back.
+4262	Recently deleted ({0})
+4263	Recently deleted
+4264	Every chat with #{0}
+4265	That part of the chat isn’t shown now (another branch, or it was folded away).
+4266	Loading the model…
+4267	{0} s left
+4268	Comedy Harness played this move because the model took longer than {0} seconds.
+4269	Show 1 more
+4270	Show {0} earlier
+4271	{0} and {1} more
+4272	Moved here {0}
+4273	1 day left
+4274	{0} days left
+4275	goes today
+4276	Delete now
+4277	Deleted chats wait here for 30 days, on this PC. Then they are gone for good.
+4278	Filter by title
+4279	Delete all now
+4280	Nothing here.
+4281	Delete 1 chat for good?
+4282	Delete {0} chats for good?
+4283	This can’t be undone.
+4284	Select none
+4285	all, for every chat
