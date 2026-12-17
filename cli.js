@@ -252,6 +252,7 @@ function parseFlags(argv) {
     else if (a === '--fallback-model' && next) opts.fallback = String(argv[++i]).split(',').map((x) => x.trim()).filter(Boolean);
     else if (a === '--max-budget-usd' && next) opts.budget = Math.max(0, Number(argv[++i]) || 0);
     else if (a === '--archived') opts.archived = true; // comedy sessions --archived: the archived chats
+    else if (a === '--all') opts.all = true; // comedy sessions --all: every chat, not only the newest 25
     else if (a === '--json-schema' && next) opts.jsonSchema = String(argv[++i]);
     else if (a === '--advisor' && next) opts.advisor = String(argv[++i]);
     else if (a === '--fast') opts.fast = true;
@@ -2729,7 +2730,7 @@ async function main() {
   let workspace = opts.dir || srv.settings.defaultWorkspace || process.env.COMEDY_ENGINE_CWD || process.cwd(); // (an engine session's thread cannot chdir: lib/runtime/engine.js)
   if (opts.unknown.length) { console.error(`Unknown option${opts.unknown.length > 1 ? 's' : ''}: ${opts.unknown.join(' ')} (comedy --help lists them).`); process.exit(2); }
 
-  if (cmd === 'sessions') { await cliListChats(workspace, null, { archived: !!opts.archived }); return; }
+  if (cmd === 'sessions') { await cliListChats(workspace, null, { archived: !!opts.archived, all: !!opts.all }); return; }
   if (cmd === 'rewind') {
     const list = await cliChatsIn(workspace);
     const id = opts.rest[0] ? ((await srv.readSession(opts.rest[0])) || list.find((x) => x.id.startsWith(opts.rest[0])))?.id : list[0]?.id;
@@ -3137,6 +3138,7 @@ async function main() {
     else if (opts.cont) resumed = list[0] || null;
     else if (list.length && process.stdin.isTTY) {
       list.slice(0, 15).forEach((s, i) => console.log(`  ${i + 1}. ${s.title || 'Chat'} ${C.dim}· ${cliAgo(s.updated || 0)}${s.source === 'cli' ? ' · terminal' : ''}${C.reset}`));
+      if (list.length > 15) console.log(`  ${C.dim}The newest 15 of ${list.length}. Any number up to ${list.length} works; comedy sessions --all lists them.${C.reset}`);
       const rl0 = readline.createInterface({ input: process.stdin, output: process.stdout });
       const ans = await askTextOn(rl0)('Continue which chat? (number, Enter for a new one) ');
       rl0.close();
@@ -4165,7 +4167,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return say(renderTrace(events, { color: false, width: 80 }), renderTrace(events, { color: isColorEnabled() && !!process.stdout.isTTY, width: process.stdout.columns || 80 }));
         }
         case '/sessions': {
-          await cliListChats(workspace, rec.id);
+          await cliListChats(workspace, rec.id, { all: /^all$/i.test(arg) });
           return { handled: true, reply: '' };
         }
         case '/resume': {
@@ -5044,10 +5046,11 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   srv.stopRea(); srv.stopMcp();
 }
 // /sessions and comedy sessions: the chats in this folder (--archived: the archived ones instead).
-async function cliListChats(workspace, current, { archived = false } = {}) {
+async function cliListChats(workspace, current, { archived = false, all = false } = {}) {
   const list = await cliChatsIn(workspace, { archived });
   if (!list.length) { console.log(archived ? 'No archived chats in this folder.' : 'No chats in this folder yet.'); return; }
-  for (const s of list.slice(0, 25)) console.log(`  ${s.id === current ? `${C.accent}*${C.reset}` : ' '} ${C.accentSoft}${s.id}${C.reset}  ${s.title || 'Chat'} ${C.dim}· ${cliAgo(s.updated || 0)} · ${(s.messages || []).filter((m) => m.role === 'user').length} messages${s.source === 'cli' ? ' · terminal' : ''}${s.archived ? ' · archived' : ''}${(s.tags || []).length ? ` · tags: ${s.tags.join(', ')}` : ''}${C.reset}`);
+  for (const s of all ? list : list.slice(0, 25)) console.log(`  ${s.id === current ? `${C.accent}*${C.reset}` : ' '} ${C.accentSoft}${s.id}${C.reset}  ${s.title || 'Chat'} ${C.dim}· ${cliAgo(s.updated || 0)} · ${(s.messages || []).filter((m) => m.role === 'user').length} messages${s.source === 'cli' ? ' · terminal' : ''}${s.archived ? ' · archived' : ''}${(s.tags || []).length ? ` · tags: ${s.tags.join(', ')}` : ''}${C.reset}`);
+  if (!all && list.length > 25) console.log(`${C.dim}The newest 25 of ${list.length}. All of them: ${current ? '/sessions all' : 'comedy sessions --all'}${C.reset}`);
   console.log(`${C.dim}Continue one with: comedy --resume <id>  (or /resume <id>)${C.reset}`);
 }
 // /rewind and comedy rewind: the file changes the AI made in a chat, by message; going back to before one puts every

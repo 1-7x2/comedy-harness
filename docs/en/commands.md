@@ -49,7 +49,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/export`, `/export-html` | Save this chat as a file: /export json (can be imported again), /export md or /export html | json, md or html · Terminal: json, md or html, and a file name | ✓ | ✓ | ✓ |
 | `/md` | Download this chat as Markdown | Terminal: a file name | ✓ | ✓ |  |
 | `/trace` | How the last answer was worked out, step by step | Terminal: save, and a file name | ✓ | ✓ |  |
-| `/sessions` | List the chats in this folder |  |  | ✓ |  |
+| `/sessions` | List the chats in this folder | all, for every chat |  | ✓ |  |
 | `/resume` | Go on with another chat: /resume &lt;id&gt; | the chat’s id (required) |  | ✓ |  |
 | `/help` | Show commands |  | ✓ | ✓ | ✓ |
 

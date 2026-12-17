@@ -49,7 +49,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/export`, `/export-html` | Simpan obrolan ini sebagai berkas: /export json (bisa diimpor lagi), /export md, atau /export html | json, md, atau html · Terminal: json, md, atau html, dan nama berkas | ✓ | ✓ | ✓ |
 | `/md` | Unduh obrolan ini sebagai Markdown | Terminal: nama berkas | ✓ | ✓ |  |
 | `/trace` | Bagaimana jawaban terakhir didapat, langkah demi langkah | Terminal: save dan nama berkas | ✓ | ✓ |  |
-| `/sessions` | Tampilkan daftar obrolan di folder ini |  |  | ✓ |  |
+| `/sessions` | Tampilkan daftar obrolan di folder ini | all, untuk semua obrolan |  | ✓ |  |
 | `/resume` | Lanjutkan obrolan lain: /resume &lt;id&gt; | id obrolannya (wajib) |  | ✓ |  |
 | `/help` | Tampilkan perintah |  | ✓ | ✓ | ✓ |
 

@@ -4179,3 +4179,32 @@
 4254	Trazer tudo para a frente
 4255	Ler texto em imagens precisa do Tesseract no Linux. Instale-o (Debian e Ubuntu: sudo apt install tesseract-ocr, Fedora: sudo dnf install tesseract, Arch: sudo pacman -S tesseract) e tente de novo.
 4256	Aqui só dá para abrir imagens PNG e BMP. Para JPEG, WebP e outras, instale o ImageMagick (Debian e Ubuntu: sudo apt install imagemagick) e tente de novo.
+4257	Últimos 30 dias
+4258	Fixar no topo
+4259	A IA ainda está trabalhando nele. Excluir o chat a interrompe.
+4260	“{0}” está em Excluídos recentemente
+4261	Eles ficam 30 dias em Excluídos recentemente, onde você pode trazê-los de volta.
+4262	Excluídos recentemente ({0})
+4263	Excluídos recentemente
+4264	Todos os chats com #{0}
+4265	Essa parte do chat não aparece agora (está em outro ramo ou foi recolhida).
+4266	Carregando o modelo…
+4267	restam {0} s
+4268	O Comedy Harness fez este lance porque o modelo demorou mais de {0} segundos.
+4269	Mostrar mais 1
+4270	Mostrar {0} anteriores
+4271	{0} e mais {1}
+4272	Veio para cá {0}
+4273	resta 1 dia
+4274	restam {0} dias
+4275	some hoje
+4276	Excluir agora
+4277	Os chats excluídos ficam aqui por 30 dias, neste PC. Depois somem de vez.
+4278	Filtrar por título
+4279	Excluir tudo agora
+4280	Nada aqui.
+4281	Excluir 1 chat de vez?
+4282	Excluir {0} chats de vez?
+4283	Isto não pode ser desfeito.
+4284	Não selecionar nenhum
+4285	all, para ver todos os chats

@@ -49,7 +49,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/export`, `/export-html` | Enregistrer cette discussion dans un fichier : /export json (peut être réimporté), /export md ou /export html | json, md ou html · Terminal: json, md ou html, et un nom de fichier | ✓ | ✓ | ✓ |
 | `/md` | Télécharger cette discussion en Markdown | Terminal: un nom de fichier | ✓ | ✓ |  |
 | `/trace` | Comment la dernière réponse a été obtenue, étape par étape | Terminal: save et un nom de fichier | ✓ | ✓ |  |
-| `/sessions` | Lister les discussions de ce dossier |  |  | ✓ |  |
+| `/sessions` | Lister les discussions de ce dossier | all, pour tous les chats |  | ✓ |  |
 | `/resume` | Reprendre une autre discussion : /resume &lt;id&gt; | l’id de la discussion (obligatoire) |  | ✓ |  |
 | `/help` | Afficher les commandes |  | ✓ | ✓ | ✓ |
 

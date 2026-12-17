@@ -3,6 +3,7 @@
 // the built-in vision are worked out on the server (lib/vision/, ported from EveryInk).
 // The tools have no buttons anywhere in the app on purpose: they belong to the AI.
 import { CALC_TOOL_DESCRIPTION } from './calc.js'; // (relative: the CLI imports this file too)
+import { moreList } from './morelist.js';
 import { writeNumbers } from './numbers.js';
 import { t as T } from './i18n.js';
 import { osWords, systemOf } from './os.js';
@@ -230,9 +231,9 @@ export function studioCard(st) {
       <div class="vault-acts"><button class="btn small" data-reveal="${esc(st.path)}">${esc(systemOf(st.path) === 'win32' ? T('Open in Explorer') : T('Open in {0}', T(osWords(systemOf(st.path)).files)))}</button></div></div></div>`;
   }
   if (st.kind === 'dice') {
-    const faces = st.rolls.slice(0, 60).map((v, i) => `<span class="die${st.dropped.includes(i) ? ' drop' : v === st.sides ? ' top' : v === 1 ? ' low' : ''}"><span>${v}</span></span>`).join('');
+    const faces = moreList(st.rolls.map((v, i) => `<span class="die${st.dropped.includes(i) ? ' drop' : v === st.sides ? ' top' : v === 1 ? ' low' : ''}"><span>${v}</span></span>`), 60);
     return `<div class="studio dice"><div class="studio-head">${ic('dice')}<span>Rolled ${esc(st.expression)}</span><span class="studio-sub">true random</span></div>
-      <div class="studio-body"><div class="dice-row">${faces}${st.rolls.length > 60 ? `<span class="studio-sub">+${st.rolls.length - 60} more</span>` : ''}${st.modifier ? `<span class="die mod"><span>${st.modifier > 0 ? '+' : '−'}${Math.abs(st.modifier)}</span></span>` : ''}</div>
+      <div class="studio-body"><div class="dice-row">${faces}${st.modifier ? `<span class="die mod"><span>${st.modifier > 0 ? '+' : '−'}${Math.abs(st.modifier)}</span></span>` : ''}</div>
       <div class="studio-total"><b>${st.total}</b>${st.rolls.length > 1 || st.modifier ? `<span>total · range ${st.min} to ${st.max}</span>` : ''}</div></div></div>`;
   }
   if (st.kind === 'coin') {

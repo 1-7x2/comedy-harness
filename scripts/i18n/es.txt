@@ -4179,3 +4179,32 @@
 4254	Traer todo al frente
 4255	Leer texto en imágenes necesita Tesseract en Linux. Instálalo (Debian y Ubuntu: sudo apt install tesseract-ocr, Fedora: sudo dnf install tesseract, Arch: sudo pacman -S tesseract) y vuelve a intentarlo.
 4256	Aquí solo se pueden abrir imágenes PNG y BMP. Para JPEG, WebP y otras, instala ImageMagick (Debian y Ubuntu: sudo apt install imagemagick) y vuelve a intentarlo.
+4257	Últimos 30 días
+4258	Fijar arriba
+4259	La IA aún está trabajando en él. Eliminar el chat la detiene.
+4260	«{0}» está en Eliminados recientemente
+4261	Esperan 30 días en Eliminados recientemente, donde puedes recuperarlos.
+4262	Eliminados recientemente ({0})
+4263	Eliminados recientemente
+4264	Todos los chats con #{0}
+4265	Esa parte del chat no se muestra ahora (está en otra rama o se plegó).
+4266	Cargando el modelo…
+4267	quedan {0} s
+4268	Comedy Harness jugó esta jugada porque el modelo tardó más de {0} segundos.
+4269	Mostrar 1 más
+4270	Mostrar {0} anteriores
+4271	{0} y {1} más
+4272	Llegó aquí {0}
+4273	queda 1 día
+4274	quedan {0} días
+4275	se borra hoy
+4276	Eliminar ahora
+4277	Los chats eliminados esperan aquí 30 días, en este PC. Después desaparecen para siempre.
+4278	Filtrar por título
+4279	Eliminar todo ahora
+4280	Aquí no hay nada.
+4281	¿Eliminar 1 chat para siempre?
+4282	¿Eliminar {0} chats para siempre?
+4283	Esto no se puede deshacer.
+4284	No seleccionar ninguno
+4285	all, para ver todos los chats

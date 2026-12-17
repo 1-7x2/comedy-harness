@@ -4180,3 +4180,32 @@
 4254	Alle nach vorne bringen
 4255	Um Text in Bildern zu lesen, braucht es unter Linux Tesseract. Installiere es (Debian und Ubuntu: sudo apt install tesseract-ocr, Fedora: sudo dnf install tesseract, Arch: sudo pacman -S tesseract) und versuche es noch einmal.
 4256	Hier lassen sich nur PNG- und BMP-Bilder öffnen. Für JPEG, WebP und andere installiere ImageMagick (Debian und Ubuntu: sudo apt install imagemagick) und versuche es noch einmal.
+4257	Letzte 30 Tage
+4258	Oben anheften
+4259	Die KI arbeitet noch darin. Wenn du den Chat löschst, hört sie auf.
+4260	„{0}“ ist jetzt unter „Zuletzt gelöscht“
+4261	Sie bleiben 30 Tage unter „Zuletzt gelöscht“ und lassen sich dort zurückholen.
+4262	Zuletzt gelöscht ({0})
+4263	Zuletzt gelöscht
+4264	Alle Chats mit #{0}
+4265	Dieser Teil des Chats wird gerade nicht gezeigt (anderer Zweig oder eingeklappt).
+4266	Das Modell wird geladen…
+4267	noch {0} s
+4268	Comedy Harness hat diesen Zug gespielt, weil das Modell länger als {0} Sekunden gebraucht hat.
+4269	1 weiteren anzeigen
+4270	{0} frühere anzeigen
+4271	{0} und {1} weitere
+4272	Hierher verschoben {0}
+4273	noch 1 Tag
+4274	noch {0} Tage
+4275	verschwindet heute
+4276	Jetzt löschen
+4277	Gelöschte Chats bleiben hier 30 Tage, auf diesem PC. Danach sind sie endgültig weg.
+4278	Nach Titel filtern
+4279	Jetzt alle löschen
+4280	Hier ist nichts.
+4281	1 Chat endgültig löschen?
+4282	{0} Chats endgültig löschen?
+4283	Das lässt sich nicht rückgängig machen.
+4284	Auswahl aufheben
+4285	all, für alle Chats

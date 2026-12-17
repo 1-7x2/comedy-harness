@@ -12,6 +12,10 @@ import { osWords, hasWsl, joinIn } from '/os.js';
 import { forVision } from '/topng.js';
 import { MAC, mainKey, heldKeys, keyName, keyCaps, macKeys } from '/keys.js';
 import { titleFromMessages, firstAsked } from '/chattitle.js';
+import { fold } from '/chatsearch.js';
+import { byDate } from '/chatgroups.js';
+import { moreList, earlierList, nameList } from '/morelist.js';
+import { openTrash, trashCall } from '/trashview.js';
 import { plainJoke } from '/plugins/jokes.js';
 import { toolListing, listAsked, moreLike } from '/toollist.js';
 import { COMMAND_GROUPS, commandsFor, findCommand, groupCommands, searchCommands, didYouMean, commandOf, isToneTag } from '/commands.js';
@@ -441,7 +445,8 @@ document.addEventListener('click', (e) => {
 setupChess({
   chatOf: (mid) => { for (const c of [state.current, ...state.loaded.values()]) { const m = c?.messages?.find((x) => x.id === mid && x.kind === 'chess'); if (m) return { s: c, m }; } return null; },
   save: (s) => touch(s),
-  askModel: (s, messages, o = {}) => complete(chessModel(s, o.game), messages, { signal: o.signal }),
+  askModel: (s, messages, o = {}) => chessAsk(chessModel(s, o.game), messages, o),
+  readyModel: (s, messages, o = {}) => chessReady(chessModel(s, o.game), messages, o),
   modelName: (s, g) => chessName(s, g || chessMsgOf(s)?.chess),
   model: (s) => { const m = physicalModelFor(s); return m ? { provider: m.provider, name: m.name } : null; },
   langLine: (s) => aiLanguageLine(sayLangs.get(s.id) || uiLang()),
@@ -1210,11 +1215,13 @@ function renderModelMenu() {
   const hadFocus = prevFilter && document.activeElement === prevFilter;
   const m = activeModel();
   const cur = modelKey(m);
+  const pins = (state.settings.pinnedModels || []).map((r) => allModels().find((x) => x.provider === r?.provider && x.name === r?.name)).filter(Boolean); const isPinned = new Set(pins.map(modelKey));
+  const star = (x) => { const on = isPinned.has(modelKey(x)); return `<button type="button" class="m-star${on ? ' on' : ''}" data-pin-model="${esc(modelKey(x))}" title="${esc(T(on ? 'Unpin' : 'Pin to the top'))}" aria-pressed="${on}">${ic(on ? 'star-fill' : 'star')}</button>`; };
   const row = (x, recent) => {
     const caps = (x.caps || []).filter((c) => ['vision', 'tools', 'thinking'].includes(c)).map((c) => `<span class="badge ${c}">${c}</span>`).join(' ');
     const info = x.provider === 'ollama' ? [x.params, fmtBytes(x.size)].filter(Boolean).join(' · ') : [x.ctx ? `${x.ctx >= 1e6 ? `${num(+(x.ctx / 1e6).toFixed(1))}M` : `${Math.round(x.ctx / 1000)}k`} ctx` : '', x.local && x.loaded === false ? T('not loaded') : ''].filter(Boolean).join(' · ');
     const find = `${x.label || ''} ${x.name} ${x.provider === 'ollama' ? 'ollama local' : `${providerName(x.provider)}${x.local ? ' local' : ''}`}`.toLowerCase();
-    return `<div class="m-item ${modelKey(x) === cur ? 'sel' : ''}" data-key="${esc(modelKey(x))}" data-find="${esc(find)}"${recent ? ' data-recent="1"' : ''} title="${esc(x.name)}" data-keep="title"><span class="notranslate">${esc(x.label || x.name)}</span> ${caps}<small>${esc(recent ? `${x.provider === 'ollama' ? 'Ollama' : providerName(x.provider)}${info ? ` · ${info}` : ''}` : info)}</small></div>`;
+    return `<div class="m-item ${modelKey(x) === cur ? 'sel' : ''}" data-key="${esc(modelKey(x))}" data-find="${esc(find)}"${recent ? ' data-recent="1"' : ''} title="${esc(x.name)}" data-keep="title"><span class="notranslate">${esc(x.label || x.name)}</span> ${caps}<small>${esc(recent ? `${x.provider === 'ollama' ? 'Ollama' : providerName(x.provider)}${info ? ` · ${info}` : ''}` : info)}</small>${star(x)}</div>`;
   };
   const item = (x) => row(x, false); // one argument: it is used with .map
   const provs = configuredProviders();
@@ -1223,6 +1230,7 @@ function renderModelMenu() {
   // Recently used (noteModelUsed): shown once there are enough models to scroll through. A filter hides it, so a search
   // lists each model once.
   const recent = allModels().length > 6 ? (state.settings.recentModels || []).map((r) => allModels().find((x) => x.provider === r?.provider && x.name === r?.name)).filter(Boolean) : [];
+  if (pins.length) h += `<div class="m-group">${esc(T('Pinned'))}</div>${pins.map((x) => row(x, true)).join('')}`; // the ones you keep, in the order you pinned them
   if (recent.length > 1) h += `<div class="m-group mm-recent">${esc(T('Recently used'))}</div>${recent.map((x) => row(x, true)).join('')}`;
   const vms = virtualModels(); // Auto Router (lib/router.js): picks a model for each turn
   if (vms.length) h += `<div class="m-group">${esc(T('Auto Router'))}</div>${vms.map(item).join('')}`;
@@ -1342,6 +1350,14 @@ function newChatModel() {
 // The model menu's "Recently used": the last few models picked or sent with, newest first, so a model used a moment
 // ago is one click away instead of a search or a scroll through every provider.
 const RECENT_MODELS = 5;
+// The star in the model menu: keeps a model at its top (settings.pinnedModels).
+function pinModel(key) {
+  const m = allModels().find((x) => modelKey(x) === key); if (!m) return;
+  const list = (state.settings.pinnedModels || []).filter((x) => x?.name); const rest = list.filter((x) => !(x.provider === m.provider && x.name === m.name));
+  state.settings.pinnedModels = rest.length < list.length ? rest : [...list, { provider: m.provider, name: m.name }];
+  api('/api/settings', { method: 'PUT', body: JSON.stringify({ pinnedModels: state.settings.pinnedModels }) }).catch((e) => toast(e.message, true));
+  const at = $('.mm-list', $('#model-menu'))?.scrollTop || 0; renderModelMenu(); const box = $('.mm-list', $('#model-menu')); if (box) box.scrollTop = at;
+}
 function noteModelUsed(m) {
   if (!m?.name || m.provider === 'studio') return;
   const was = state.settings.lastModel;
@@ -1864,7 +1880,7 @@ async function startSelfUpdate() {
       : st.blocker === 'dirty' ? T('The source folder has changes that aren’t committed. Commit or stash them first, then update.')
         : T('This copy has no source folder with Git next to it, so it can’t update itself. Get the newest version from GitHub.');
     const files = st.blocker === 'dirty' ? (st.blockerFiles || []).filter((f) => f !== '?') : [];
-    await confirmDialog(T('Update Comedy Harness'), files.length ? `${why} ${T('Files: {0}', files.slice(0, 6).join(', ') + (files.length > 6 ? ', …' : ''))}` : why, T('OK'), null);
+    await confirmDialog(T('Update Comedy Harness'), files.length ? `${why} ${T('Files: {0}', nameList(files))}` : why, T('OK'), null);
     return;
   }
   const n = st.remote?.behind || 1;
@@ -2260,7 +2276,7 @@ function nameChat(s) {
 }
 function touch(s, immediate = false, keepTime = false) {
   if (!keepTime || !s.updated) s.updated = Date.now();
-  if (!s.messages.length) { renderSidebar(); return; } // don't persist empty chats
+  if (!s.messages.length || s.gone) { renderSidebar(); return; } // don't persist empty chats, or one that was just deleted
   nameChat(s);
   const summary = { id: s.id, title: s.title, created: s.created, updated: s.updated, pinned: !!s.pinned, model: s.model, mode: s.mode, workspace: s.workspace, noProject: !!s.noProject, noFolder: !!s.noFolder, workspaceExists: true, messageCount: s.messages.filter((m) => m.role !== 'tool').length };
   const i = state.sessions.findIndex((x) => x.id === s.id);
@@ -2280,7 +2296,7 @@ function touch(s, immediate = false, keepTime = false) {
 const pendingSave = new Map(); const saveChain = new Map();
 function saveNow(s) {
   clearTimeout(saveTimers.get(s.id)); saveTimers.delete(s.id); pendingSave.delete(s.id);
-  if (!s.messages?.length || s.subagent) return Promise.resolve();
+  if (!s.messages?.length || s.subagent || s.gone) return Promise.resolve(); // (gone: it is in Recently deleted)
   const { treeRest, ...saved } = s;
   const body = JSON.stringify({ ...saved, ...toTree(s, s.messages.map(({ streaming, checking, ...m }) => m)) });
   const p = (saveChain.get(s.id) || Promise.resolve())
@@ -2312,20 +2328,45 @@ addEventListener('pagehide', () => {
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushSaves(); });
 
+// Deleting a chat puts it in "Recently deleted" for 30 days (lib/trash.js). Nothing is asked, as it can come back: the bar
+// at the bottom has Undo. A reply still being written is stopped first, and what it wrote so far is saved with the chat.
 async function deleteSession(id) {
   const s = state.sessions.find((x) => x.id === id) || state.loaded.get(id);
-  if (!(await confirmDialog('Delete this chat?', `“${s?.title || 'Untitled'}” will be deleted from this computer. Export it first if you want a copy.`, 'Delete'))) return;
-  stopRun(id);
-  if (s?.messages) await runHooksFor(s, 'SessionEnd', { reason: 'deleted' });
-  await api(`/api/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  state.loaded.delete(id);
-  if (state.current?.id === id) { $('#input').value = ''; state.attachments = []; state.quotes = []; } // its draft goes with it
-  state.queued?.delete(id); state.queuedLater?.delete(id);
-  dropDraft(id);
-  state.sessions = state.sessions.filter((x) => x.id !== id);
-  if (state.current?.id === id) { const next = state.sessions[0]; if (next) await openSession(next.id); else newChat(); }
-  renderSidebar();
+  if (isRunning(id) && !(await confirmDialog(T('Delete this chat?'), T('The AI is still working in it. Deleting the chat stops it.'), T('Delete')))) return;
+  const { gone, error } = await trashChats([id]);
+  if (!gone.size) { toast(error || T('It did not work.'), true); return; }
+  undoToast(T('“{0}” is in Recently deleted', shownTitle(s?.title).slice(0, 60)), () => restoreChats([id], true));
 }
+async function trashChats(ids) {
+  for (const id of ids) {
+    stopRun(id); for (let i = 0; i < 40 && isRunning(id); i++) await new Promise((r) => setTimeout(r, 75));
+    const live = state.loaded.get(id);
+    if (live?.messages?.length) { await runHooksFor(live, 'SessionEnd', { reason: 'deleted' }); await saveNow(live); live.gone = true; } // gone: nothing saves it again
+  }
+  const r = await trashCall(trashCtx(), 'put', ids); if (r.error) { for (const id of ids) delete state.loaded.get(id)?.gone; return { gone: new Set(), error: r.error }; }
+  // (one the server never had, an empty new chat, just leaves the list)
+  const gone = new Set((r.results || []).filter((x) => x.ok || x.error === 'not found').map((x) => x.id)); const wasCurrent = gone.has(state.current?.id);
+  for (const x of r.results || []) if (!gone.has(x.id)) delete state.loaded.get(x.id)?.gone;
+  if (wasCurrent) { $('#input').value = ''; state.attachments = []; state.quotes = []; } // its draft goes with it
+  for (const id of gone) { state.loaded.delete(id); state.queued?.delete(id); state.queuedLater?.delete(id); dropDraft(id); }
+  state.sessions = state.sessions.filter((x) => !gone.has(x.id)); if (state.searchResults) state.searchResults = state.searchResults.filter((x) => !gone.has(x.id));
+  state.trashCount = (state.trashCount || 0) + (r.results || []).filter((x) => x.ok).length;
+  if (wasCurrent) { const next = state.sessions[0]; if (next) await openSession(next.id); else newChat(); }
+  renderSidebar();
+  return { gone, error: (r.results || []).find((x) => !gone.has(x.id))?.error || '' };
+}
+async function restoreChats(ids, show = false) {
+  const r = await trashCall(trashCtx(), 'restore', ids); const back = (r.results || []).filter((x) => x.ok).map((x) => x.chat);
+  const bad = r.error || (r.results || []).find((x) => !x.ok)?.error; if (bad) toast(bad, true);
+  chatsRestored(back); if (show && back.length === 1) await openSession(back[0].id);
+}
+function chatsRestored(chats) {
+  if (!chats.length) return;
+  const ids = new Set(chats.map((c) => c.id)); state.sessions = [...state.sessions.filter((x) => !ids.has(x.id)), ...chats].sort((a, b) => b.updated - a.updated);
+  state.trashCount = Math.max(0, (state.trashCount || 0) - chats.length); renderSidebar();
+}
+const trashCtx = () => ({ api, esc, ic, T, many, openModal, closeModal, confirmDialog, toast, agoText, shownTitle, restored: (chats) => chatsRestored(chats), changed: (n) => { if (state.trashCount !== n) { state.trashCount = n; renderSidebar(); } } });
+const countTrash = () => api('/api/trash').then((r) => trashCtx().changed((r.chats || []).length)).catch(() => {});
 
 // Tags and archive (server.js /api/sessions/tag, /archive, /bulk). The chat list and an open chat get the same
 // fields, so the chat's next save keeps them.
@@ -2352,20 +2393,29 @@ async function editTags(id) {
   if (r.error) { toast(r.error, true); return; }
   patchChatMeta(id, { tags: r.tags || [] }); renderSidebar();
 }
+// The tools over a list of chats to tick: a filter by title or #tag, Select all (of the ones the filter shows), Select none,
+// and how many are ticked. One per row: .cp-row with data-text and a checkbox.
+const pickRow = (s, on = false) => `<label class="check cp-row" data-text="${esc(fold(`${shownTitle(s.title)} ${(s.tags || []).map((t) => `#${t}`).join(' ')}`))}"><input type="checkbox" value="${esc(s.id)}" ${on ? 'checked' : ''}> <span><span class="notranslate">${esc(shownTitle(s.title))}</span>${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${(s.tags || []).map((t) => `<span class="s-tag notranslate">#${esc(t)}</span>`).join('')}</span></label>`;
+const pickTools = () => `<div class="field cp-tools"><input type="text" id="cp-filter" placeholder="${esc(T('Filter by title or #tag'))}" aria-label="${esc(T('Filter by title or #tag'))}"><button type="button" class="btn small" data-cp="all">${esc(T('Select all'))}</button><button type="button" class="btn small" data-cp="none">${esc(T('Select none'))}</button></div>`;
+function wirePicker(el, onCount) {
+  const rows = $$('.cp-row', el); const boxes = rows.map((r) => r.querySelector('input')); const ids = () => boxes.filter((c) => c.checked).map((c) => c.value);
+  const count = () => { const n = ids().length; $('#cp-count', el).textContent = n ? T('{0} selected', num(n)) : ''; el.querySelector('[data-cp=none]').disabled = !n; onCount?.(n); };
+  for (const c of boxes) c.onchange = count;
+  $('#cp-filter', el).oninput = (e) => { const words = fold(e.target.value).split(/\s+/).filter(Boolean); rows.forEach((r) => { r.hidden = !words.every((w) => r.dataset.text.includes(w)); }); };
+  el.querySelector('[data-cp=all]').onclick = () => { rows.forEach((r, i) => { if (!r.hidden) boxes[i].checked = true; }); count(); };
+  el.querySelector('[data-cp=none]').onclick = () => { for (const c of boxes) c.checked = false; count(); };
+  count(); return ids;
+}
 // Several chats at once: archive, tag, export or delete them.
 function openChatPicker(preselect = []) {
   const picked = new Set(preselect);
-  const rows = [...state.sessions].sort((a, b) => b.updated - a.updated).map((s) => `<label class="check cp-row" data-text="${esc(`${shownTitle(s.title)} ${(s.tags || []).map((t) => `#${t}`).join(' ')}`.toLowerCase())}"><input type="checkbox" value="${esc(s.id)}" ${picked.has(s.id) ? 'checked' : ''}> <span><span class="notranslate">${esc(shownTitle(s.title))}</span>${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${(s.tags || []).map((t) => `<span class="s-tag notranslate">#${esc(t)}</span>`).join('')} <span class="muted">${esc(rel(s.updated))}</span></span></label>`).join('');
+  const rows = [...state.sessions].sort((a, b) => b.updated - a.updated).map((s) => pickRow(s, picked.has(s.id))).join('');
   openModal(`<h2>${esc(T('Select chats'))}</h2>
-    <div class="field"><input type="text" id="cp-filter" placeholder="${esc(T('Filter by title or #tag'))}"></div>
+    ${pickTools()}
     <div class="cp-list">${rows || `<p class="empty-note">${esc(T('No conversations yet.'))}</p>`}</div>
     <div class="modal-actions cp-actions"><span class="muted" id="cp-count"></span><div class="spacer"></div>
       <button class="btn" data-b="archive">${esc(T('Archive selected'))}</button><button class="btn" data-b="unarchive">${esc(T('Unarchive selected'))}</button><button class="btn" data-b="tag">${esc(T('Tag selected…'))}</button><button class="btn" data-b="export">${esc(T('Export selected'))}</button><button class="btn danger" data-b="delete">${esc(T('Delete selected'))}</button><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
-    const ids = () => $$('.cp-row input:checked', el).map((c) => c.value);
-    const count = () => { const n = ids().length; $('#cp-count', el).textContent = n ? T('{0} selected', n) : ''; el.querySelectorAll('[data-b]').forEach((b) => { b.disabled = !n; }); };
-    count();
-    el.querySelectorAll('.cp-row input').forEach((c) => c.onchange = count);
-    $('#cp-filter', el).oninput = (e) => { const q = e.target.value.trim().toLowerCase(); el.querySelectorAll('.cp-row').forEach((r) => { r.hidden = !!q && !r.dataset.text.includes(q); }); };
+    const ids = wirePicker(el, (n) => el.querySelectorAll('[data-b]').forEach((b) => { b.disabled = !n; }));
     el.querySelector('[data-x=close]').onclick = closeModal;
     el.querySelectorAll('[data-b]').forEach((b) => b.onclick = async () => {
       const list = ids(); if (!list.length) return;
@@ -2383,19 +2433,9 @@ function openChatPicker(preselect = []) {
         openChatPicker(list); return;
       }
       if (act === 'delete') {
-        if (!(await confirmDialog(many(list.length, 'Delete 1 chat?', 'Delete {0} chats?'), T('They will be deleted from this computer. Export them first if you want a copy.'), T('Delete')))) { openChatPicker(list); return; }
-        for (const id of list) { stopRun(id); const live = state.loaded.get(id); if (live?.messages) await runHooksFor(live, 'SessionEnd', { reason: 'deleted' }); }
-        const r = await api('/api/sessions/bulk', { method: 'POST', body: JSON.stringify({ ids: list, action: 'delete' }) }).catch((e) => ({ error: e.message, results: [] }));
-        if (r.error) { toast(r.error, true); return; }
-        const gone = new Set((r.results || []).filter((x) => x.ok).map((x) => x.id));
-        const wasCurrent = gone.has(state.current?.id);
-        for (const id of gone) { state.loaded.delete(id); state.queued?.delete(id); state.queuedLater?.delete(id); dropDraft(id); }
-        if (wasCurrent) { $('#input').value = ''; state.attachments = []; state.quotes = []; }
-        state.sessions = state.sessions.filter((x) => !gone.has(x.id));
-        closeModal();
-        if (wasCurrent) { const next = state.sessions[0]; if (next) await openSession(next.id); else newChat(); }
-        renderSidebar();
-        toast(many(gone.size, 'Deleted 1 chat', 'Deleted {0} chats'));
+        if (!(await confirmDialog(many(list.length, 'Delete 1 chat?', 'Delete {0} chats?'), T('They wait in Recently deleted for 30 days, where you can bring them back.'), T('Delete')))) { openChatPicker(list); return; }
+        closeModal(); const { gone, error } = await trashChats(list); if (error) toast(error, true); if (!gone.size) return;
+        undoToast(many(gone.size, 'Deleted 1 chat', 'Deleted {0} chats'), () => restoreChats([...gone]));
       }
     });
   });
@@ -2471,7 +2511,7 @@ function renderProjects() {
     const chats = state.sessions.filter((s) => chatProject(s)?.id === p.id && (state.showArchived || !s.archived)).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updated - a.updated);
     const active = state.activeProjectId === p.id || chatProject(state.current)?.id === p.id;
     const children = open ? `<div class="proj-children">${chats.length
-      ? chats.map((c) => `<div class="proj-chat ${state.current?.id === c.id ? 'on' : ''}" draggable="true" data-open-id="${esc(c.id)}" title="${esc(shownTitle(c.title))}" data-keep="title">${runDot(c.id)}<span class="t">${esc(shownTitle(c.title))}${c.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(c.id)}${(c.tags || []).slice(0, 2).map((t) => `<span class="s-tag notranslate">#${esc(t)}</span>`).join('')}</span><span class="age">${c.pinned ? ic('star-fill', 'pin') : ''}${rel(c.updated)}</span><button class="icon-btn pc-del" data-chat-del title="Delete chat">${ic('x')}</button></div>`).join('')
+      ? chats.map((c) => `<div class="proj-chat ${state.current?.id === c.id ? 'on' : ''}" draggable="true" data-open-id="${esc(c.id)}" title="${esc(shownTitle(c.title))}" data-keep="title">${runDot(c.id)}<span class="t">${esc(shownTitle(c.title))}${c.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(c.id)}${tagsHtml(c, 2)}</span><span class="age">${c.pinned ? ic('star-fill', 'pin') : ''}${rel(c.updated)}</span><button class="icon-btn pc-del" data-chat-del title="Delete chat">${ic('x')}</button></div>`).join('')
       : '<div class="proj-empty">No conversations yet. Drag one here.</div>'}</div>` : '';
     return `<div class="proj-item ${active ? 'active' : ''} ${open ? 'open' : 'closed'} ${chats.length ? 'has-items' : ''}" data-proj="${esc(p.id)}">
       <div class="proj-head" draggable="true" title="${esc(p.path)} (${open ? 'Click to collapse' : 'Closed — click to expand'}. Drag to reorder.)">
@@ -2498,8 +2538,9 @@ function renderSidebar() {
   $('#group-btn').style.color = byFolder ? 'var(--accent)' : '';
   $('#sidebar').classList.toggle('searching', !!state.searchResults);
   if (state.searchResults) {
-    list.innerHTML = state.searchResults.length
-      ? `<div class="group-label">Results</div>${state.searchResults.map((r) => sessionItem(r, r.snippet)).join('')}`
+    const { total = state.searchResults.length } = state.searchInfo || {}; const more = total - state.searchResults.length;
+    list.innerHTML = total
+      ? `<div class="group-label">${esc(T('Results'))} · ${esc(many(total, '1 chat', '{0} chats'))}</div>${state.searchResults.map((r) => sessionItem(r, r.snippet, r.at)).join('')}${more > 0 ? `<button type="button" class="sb-archived" id="search-more">${esc(T('Show {0} more', num(Math.min(more, SEARCH_PAGE))))}</button>` : ''}`
       : '<p class="muted" style="padding:8px 10px">Nothing found. Not even a knock-knock joke.</p>';
     return;
   }
@@ -2516,18 +2557,11 @@ function renderSidebar() {
         : `<div class="group-label" title="${esc(noProjectDir())}">${ic('folder-off')} ${esc(T('No project'))}</div>${g.map((s) => sessionItem(s)).join('')}`; // no folder: not "Home"
     }
   } else {
-    const day = 86400000;
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const groups = [['Today', (s) => s.updated >= +today], ['Yesterday', (s) => s.updated >= +today - day], ['Previous 7 days', (s) => s.updated >= +today - 7 * day], ['Older', () => true]];
-    const used = new Set();
-    for (const [label, test] of groups) {
-      const g = items.filter((s) => !used.has(s.id) && test(s));
-      g.forEach((s) => used.add(s.id));
-      if (g.length) h += `<div class="group-label">${label}</div>${g.map((s) => sessionItem(s)).join('')}`;
-    }
+    for (const g of byDate(items, { T, lang: uiLang() })) h += `<div class="group-label${g.month ? ' notranslate' : ''}">${esc(g.label)}</div>${g.items.map((s) => sessionItem(s)).join('')}`;
   }
   list.innerHTML = (h || `<p class="muted" style="padding:8px 10px">${state.sessions.some((s) => chatProject(s)) ? 'Every conversation is in a project. Drag one here to take it out.' : 'No conversations yet.'}</p>`)
-    + (archivedCount ? `<button type="button" class="sb-archived" id="toggle-archived">${ic('box', 'inl')} ${esc(state.showArchived ? T('Hide archived') : T('Show archived ({0})', archivedCount))}</button>` : '');
+    + (archivedCount ? `<button type="button" class="sb-archived" id="toggle-archived">${ic('box', 'inl')} ${esc(state.showArchived ? T('Hide archived') : T('Show archived ({0})', archivedCount))}</button>` : '')
+    + (state.trashCount ? `<button type="button" class="sb-archived" id="open-trash">${ic('trash', 'inl')} ${esc(T('Recently deleted ({0})', num(state.trashCount)))}</button>` : '');
 }
 // Chats running somewhere else right now: another window of the app, the terminal, an automation (lib/runningjobs.js,
 // GET /api/running), looked at every 5 seconds while the window shows. A dot on each in the sidebar, and on the card of
@@ -2562,7 +2596,13 @@ function runDot(id) {
   const r = remoteRuns.get(id);
   return r ? `<span class="dot remote" title="${esc(remoteWhere(r))}"></span>` : '';
 }
-function sessionItem(s, snippet) {
+// A chat's tags in a list: the first few, each a click away from every chat with it, and how many more it has.
+function tagsHtml(s, most) {
+  const tags = s.tags || []; const rest = tags.slice(most);
+  return tags.slice(0, most).map((t) => `<button type="button" class="s-tag notranslate" data-tag="${esc(t)}" title="${esc(T('Every chat with #{0}', t))}" data-keep="title">#${esc(t)}</button>`).join('')
+    + (rest.length ? `<span class="s-tag notranslate" title="${esc(rest.map((t) => `#${t}`).join(' '))}">+${rest.length}</span>` : '');
+}
+function sessionItem(s, snippet, at) {
   const active = state.current?.id === s.id ? 'active' : '';
   const running = runDot(s.id);
   const actions = s.draft ? '' : `<span class="s-time">${s.pinned ? ic('star-fill', 'pin') : ''}${rel(s.updated)}</span><span class="s-actions">
@@ -2570,7 +2610,7 @@ function sessionItem(s, snippet) {
       <button class="icon-btn" data-act="rename" title="Rename">${ic('pencil')}</button>
       <button class="icon-btn" data-act="export" title="Export this chat">${ic('download')}</button>
       <button class="icon-btn" data-act="delete" title="Delete">${ic('x')}</button></span>`;
-  return `<div class="session-item ${active}" draggable="true" data-id="${esc(s.id)}">${running}<div class="s-title">${esc(shownTitle(s.title))}${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(s.id)}${(s.tags || []).slice(0, 3).map((t) => `<span class="s-tag notranslate">#${esc(t)}</span>`).join('')}${snippet ? `<span class="s-snippet">${esc(snippet)}</span>` : ''}</div>${actions}</div>`;
+  return `<div class="session-item ${active}" draggable="true" data-id="${esc(s.id)}"${at === undefined ? '' : ` data-at="${esc(at)}"`}>${running}<div class="s-title">${esc(shownTitle(s.title))}${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(s.id)}${tagsHtml(s, 3)}${snippet ? `<span class="s-snippet">${esc(snippet)}</span>` : ''}</div>${actions}</div>`;
 }
 const MODES = {
   agent: { label: 'Agent', badge: 'Recommended', desc: 'Reads, writes, browses and runs commands with your policy' },
@@ -2934,12 +2974,12 @@ async function renderAuxPaneInner() {
     // Background agents (lib/bgagents.js), the same list as "comedy agents" in the terminal.
     const bg = state.bgAgents || [];
     if (!state.bgLoading && Date.now() - (state.bgAt || 0) > 4000) { state.bgLoading = true; api('/api/bg').then((r) => { state.bgAgents = r.agents || []; state.bgAt = Date.now(); }).catch(() => {}).finally(() => { state.bgLoading = false; if (state.auxTab === 'subagents') renderAuxPane(); }); }
-    const bgHtml = bg.length ? `<div class="group-label">${esc(T('Background agents'))}</div>${bg.slice(0, 12).map((b) => `<div class="aux-card ${b.status === 'running' ? 'running' : ''}" data-bg="${esc(b.id)}">
+    const bgHtml = bg.length ? `<div class="group-label">${esc(T('Background agents'))}${bg.length > 12 ? ` (${num(bg.length)})` : ''}</div>${moreList(bg.map((b) => `<div class="aux-card ${b.status === 'running' ? 'running' : ''}" data-bg="${esc(b.id)}">
         <div class="aux-card-head"><span class="notranslate">${esc(b.title)}</span><span class="t-status ${b.status === 'running' ? 'wait' : b.status === 'done' ? 'ok' : 'bad'}">${esc(T(b.status))}</span></div>
         <div class="muted" style="font-size:12px">${esc(agoText(b.started))}${b.branch ? ` · <span class="notranslate">${esc(b.branch)}</span>` : ''}${b.status === 'running' && !b.outlivesApp ? ` · ${esc(T('stops when Comedy Harness closes'))}` : ''}</div>
         ${b.result ? `<div class="muted notranslate" style="font-size:12px">${esc(b.result.split('\n')[0].slice(0, 160))}</div>` : ''}
         <div class="aux-actions"><button class="aux-mini" data-bg-act="log">${esc(T('Log'))}</button>${b.sessionId ? `<button class="aux-mini" data-bg-act="open">${esc(T('Open chat'))}</button>` : ''}${b.status === 'running' ? `<button class="aux-mini danger" data-bg-act="stop">${esc(T('Stop'))}</button>` : `<button class="aux-mini" data-bg-act="respawn">${esc(T('Run again'))}</button><button class="aux-mini danger" data-bg-act="remove">${esc(T('Remove'))}</button>`}</div>
-      </div>`).join('')}` : '';
+      </div>`), 12, 'bg')}` : '';
     body.onclick = async (e) => {
       const btn = e.target.closest('[data-bg-act]'); if (!btn) return;
       const id = btn.closest('[data-bg]').dataset.bg; const act = btn.dataset.bgAct;
@@ -2954,7 +2994,7 @@ async function renderAuxPaneInner() {
       ? logs.map((l) => `<div class="aux-card subagent-card ${l.status === 'running' ? 'running' : ''}">
           <div class="aux-card-head">${l.role ? `<span class="notranslate">${esc(l.role)}</span>` : '<span>Helper Agent</span>'}<span class="t-status ${l.status === 'running' ? 'wait' : l.ok === false ? 'bad' : 'ok'}">${esc(l.status)}</span></div>
           <div class="muted notranslate">${mdi(String(l.task || '').slice(0, 180))}</div>
-          ${l.steps?.length ? `<div class="task-log">${esc(l.steps.slice(-6).join('\n'))}</div>` : ''}
+          ${l.steps?.length ? `<div class="task-log">${earlierList(l.steps.map((x, i) => esc(`${x}${i < l.steps.length - 1 ? '\n' : ''}`)), 6, `steps:${l.id || l.task}`)}</div>` : ''}
         </div>`).join('')
       : bg.length ? '' : `<div class="aux-empty">${ic('cpu', 'big')}<b>No helper agents yet</b><span>For a big job the agent hands parts to helper agents, and a reviewer checks changed files before it finishes. They show up here.</span></div>`);
     return;
@@ -3115,7 +3155,7 @@ async function renderAuxPaneInner() {
           <button class="aux-mini" id="br-ex-copy">Copy</button><button class="aux-mini" id="br-ex-add" title="Attach it to your message, so you can ask about it">Add to chat</button><button class="aux-mini" id="br-ex-close" title="Back to the page view">Close</button></div>
           <div class="browser-frame br-ex-text">${esc(st.extracted.text)}</div></div>`
         : st.text ? `<div class="browser-frame">${esc(st.text.slice(0, 3500))}</div>` : `<div class="aux-empty">${ic('globe', 'big')}<b>No page open</b><span>Enter a URL above, or let the agent browse with <code>web_interact</code> or <code>web_fetch</code>.</span></div>`}
-      ${(st.links || []).length ? `<div class="group-label" style="padding:2px 0">Clickable Links (${st.links.length})</div><div class="aux-actions">${st.links.slice(0, 12).map((l) => `<button class="aux-mini" data-br-click="${l.index}" title="${esc(l.href)}">[${l.index}] ${esc((l.text || l.href).slice(0, 28))}</button>`).join('')}</div>` : ''}`;
+      ${(st.links || []).length ? `<div class="group-label" style="padding:2px 0">Clickable Links (${st.links.length})</div><div class="aux-actions">${moreList(st.links.map((l) => `<button class="aux-mini" data-br-click="${l.index}" title="${esc(l.href)}">[${l.index}] ${esc((l.text || l.href).slice(0, 28))}</button>`), 12, `links:${st.url}`)}</div>` : ''}`;
     const runBrowser = async (payload) => {
       try {
         const r = await api('/api/browser', { method: 'POST', body: JSON.stringify({ ...payload, sessionId: s?.id || 'default' }) });
@@ -7739,6 +7779,35 @@ const chessLive = (s) => { const m = chessMsgOf(s); return m && m.chess.phase !=
 const chessOfferedLast = (s) => { const at = s.messages.findLastIndex((m) => m.role === 'user'); return !!s.messages.slice(0, Math.max(0, at)).reverse().find((m) => m.role === 'assistant')?.chessOffer; };
 // The model the board plays: the one the chat had when Play was pressed (the chat's own model before that).
 function chessModel(s, g) { return (g?.opponent && modelInfo(g.opponent)) || physicalModelFor(s); }
+// What a model is asked at the board. Its words are in o.reply as they come, so a move it named before its time was over
+// still counts (public/chess/turn.js). A short answer is all it has room for.
+const chessCtx = (model, messages) => Math.min(ollamaCap(model), Math.max(ollamaCtx(null, model, messages, []), state.current?.ollamaCtx || 0));
+async function chessAsk(model, messages, { signal, reply = { content: '' } } = {}) {
+  if (isVirtualModel(model)) model = physicalModelFor(state.current) || physicalModels()[0];
+  if (!model) throw new Error('No model available.');
+  if (model.provider !== 'ollama') {
+    Object.assign(reply, { reasoning: '', toolCalls: [], detached: true });
+    await streamCloud({ id: '' }, reply, model, messages, [], signal);
+    return reply.content;
+  }
+  const payload = { model: model.name, messages, stream: true, keep_alive: OLLAMA_KEEP, options: { num_ctx: chessCtx(model, messages), num_predict: 400 }, ...(hasCap(model, 'thinking') ? { think: false } : {}) };
+  ollamaLoaded.set(model.name, payload.options.num_ctx);
+  for await (const line of readLines(await postStream('/api/llm/ollama', { path: '/api/chat', payload }, signal))) {
+    let j; try { j = JSON.parse(line); } catch { continue; }
+    if (j.error) throw new Error(j.error);
+    reply.content += j.message?.content || '';
+  }
+  return reply.content;
+}
+// Puts a model of this PC in memory first when it isn't there yet (15 to 60 seconds for a big one).
+async function chessReady(model, messages, { signal } = {}) {
+  if (model?.provider === 'ollama') {
+    await preloading.get(model.name); await refreshOllamaLoaded();
+    const num_ctx = chessCtx(model, messages); if ((ollamaLoaded.get(model.name) || 0) >= num_ctx) return;
+    await api('/api/llm/ollama', { method: 'POST', body: JSON.stringify({ path: '/api/chat', method: 'POST', payload: { model: model.name, messages: [], keep_alive: OLLAMA_KEEP, options: { num_ctx } } }), signal });
+    ollamaLoaded.set(model.name, num_ctx);
+  } else if (model?.local && model.loaded === false) { await chessAsk(model, [{ role: 'user', content: 'Answer with: ok' }], { signal }); model.loaded = true; }
+}
 function chessName(s, g) { const m = chessModel(s, g); return m?.label || m?.name || g?.opponent?.name || 'AI'; }
 // The time and colour asked for ("/chess black 5", "3+2", "no timer"; start_chess { color, minutes }), when said.
 // loose: a bare number is the minutes (the slash command); in a sentence only "5 min" is.
@@ -8848,7 +8917,7 @@ async function rewindChat(s, fromId = null, { offer = false, turn = null } = {})
   const items = (plan.items || []).filter((x) => x.action !== 'skip-big');
   if (!items.length) { if (!offer) toast(nothingToUndo()); return false; }
   const names = items.map((x) => baseName(x.path));
-  const shown = `${names.slice(0, 6).join(', ')}${names.length > 6 ? ` +${names.length - 6}` : ''}`;
+  const shown = nameList(names);
   const changed = items.filter((x) => x.changedSince).map((x) => baseName(x.path));
   const lead = start.kind === 'rewind' ? T('Put the files back as they were before that undo? Files: {0}.', shown)
     : offer ? T('The AI changed files after this message. Put them back as they were before it, so the new answer starts from there? Files: {0}.', shown)
@@ -8876,7 +8945,7 @@ async function openRewind(s) {
   const order = new Map(s.messages.map((m, i) => [m.id, i]));
   const turnCps = cps.filter((c) => c.kind !== 'rewind');
   const undos = cps.filter((c) => c.kind === 'rewind').slice().reverse();
-  const rows = s.messages.map((m, i) => ({ m, i })).filter((x) => x.m.role === 'user').reverse().slice(0, 60).map(({ m, i }) => {
+  const rows = s.messages.map((m, i) => ({ m, i })).filter((x) => x.m.role === 'user').reverse().map(({ m, i }) => {
     const own = turnCps.filter((c) => c.turn === m.id).flatMap((c) => c.files || []);
     const names = [...new Set(own.map((f) => baseName(f.path)))];
     const hasCode = turnCps.some((c) => (order.get(c.turn) ?? -1) >= i);
@@ -8890,7 +8959,7 @@ async function openRewind(s) {
     { k: 'chat', icon: 'note', label: T('Conversation only'), desc: T('The chat returns to this message. Files stay as they are now.') },
   ];
   openModal(`<h2>${esc(T('Rewind'))}</h2><p class="sub">${esc(state.cmdCovered ? T('Go back to one of your messages. What comes after it is kept as a branch you can switch back to. What commands changed goes back too.') : T('Go back to one of your messages. What comes after it is kept as a branch you can switch back to. Changes made by commands are not covered.'))}</p>
-    ${rows.length ? `<div class="rewind-list rw-list">${rows.map((r, n) => `<button type="button" class="rw-row${n === 0 ? ' on' : ''}" data-rw-row="${n}"><span class="rw-top"><span class="rw-words notranslate">“${esc(words(r.m))}”</span><span class="rw-age">${esc(agoText(r.m.ts || s.updated))}</span></span><span class="rw-files">${r.names.length ? `${ic('file', 'inl')}<span class="mono notranslate">${esc(r.names.slice(0, 6).join(', '))}${r.names.length > 6 ? ` +${r.names.length - 6}` : ''}</span>` : `<span>${esc(T('No file changes in this turn'))}</span>`}</span></button>`).join('')}</div>
+    ${rows.length ? `<div class="rewind-list rw-list">${moreList(rows.map((r, n) => `<button type="button" class="rw-row${n === 0 ? ' on' : ''}" data-rw-row="${n}"><span class="rw-top"><span class="rw-words notranslate">“${esc(words(r.m))}”</span><span class="rw-age">${esc(agoText(r.m.ts || s.updated))}</span></span><span class="rw-files">${r.names.length ? `${ic('file', 'inl')}<span class="mono notranslate">${esc(r.names.slice(0, 6).join(', '))}${r.names.length > 6 ? ` +${r.names.length - 6}` : ''}</span>` : `<span>${esc(T('No file changes in this turn'))}</span>`}</span></button>`), 60)}</div>
     <div class="seg rw-modes" role="radiogroup">${MODES.map((x) => `<button type="button" class="rw-mode" data-rw-mode="${x.k}">${ic(x.icon)}<span>${esc(x.label)}</span></button>`).join('')}</div>
     <p class="rw-desc"></p>` : ''}
     ${undos.length ? `<div class="rw-undos"><div class="rw-undos-head">${esc(T('Earlier undos'))}</div>${undos.map((c, n) => `<div class="rw-undo"><span class="rw-files">${ic('redo', 'inl')}<span class="mono notranslate">${esc((c.files || []).map((f) => baseName(f.path)).slice(0, 6).join(', '))}</span></span><span class="rw-age">${esc(agoText(c.at))}</span><button type="button" class="aux-mini" data-rw-undo="${n}">${esc(T('Undo this undo'))}</button></div>`).join('')}</div>` : ''}
@@ -10986,7 +11055,7 @@ function mountObsidianTab(el) {
       if (info && info.installed === false && !inp.value.trim()) { known.innerHTML = '<span>Obsidian isn’t installed on this PC.</span><button class="btn small" data-open-url="https://obsidian.md/download">Download page</button>'; known.hidden = false; known.onclick = (e) => { const b = e.target.closest('[data-open-url]'); if (b) window.open(b.dataset.openUrl, '_blank', 'noopener'); }; }
       return;
     }
-    known.innerHTML = `<span>Vaults in your Obsidian:</span>${list.slice(0, 6).map((v) => `<button class="btn small" data-vault-fill="${esc(v.path)}" data-tip="${esc(v.path)}">${esc(v.label)}</button>`).join('')}`;
+    known.innerHTML = `<span>Vaults in your Obsidian:</span>${moreList(list.map((v) => `<button class="btn small" data-vault-fill="${esc(v.path)}" data-tip="${esc(v.path)}">${esc(v.label)}</button>`), 6, 'vaults')}`;
     known.hidden = false;
     known.onclick = (e) => { const b = e.target.closest('[data-vault-fill]'); if (b) { inp.value = b.dataset.vaultFill; check(); } };
   });
@@ -11624,7 +11693,7 @@ function openTransfer(tab = 'export') {
     <p class="sub">Save your chats to a file. Copy it to another device (USB, email, cloud drive…) and import it there. No sign-in needed.</p>
     <label class="check"><input type="radio" name="scope" value="all" checked> <span>All chats (${state.sessions.length})</span></label>
     <label class="check"><input type="radio" name="scope" value="pick"> <span>Choose chats…</span></label>
-    <div class="pick-list hidden" id="pick-list">${state.sessions.map((s) => `<label class="check"><input type="checkbox" value="${esc(s.id)}"> <span class="notranslate">${esc(s.title)}</span></label>`).join('') || '<p class="muted">No chats yet.</p>'}</div>
+    <div class="hidden" id="pick-list">${state.sessions.length ? `${pickTools()}<div class="pick-list">${[...state.sessions].sort((a, b) => b.updated - a.updated).map((s) => pickRow(s)).join('')}</div><div class="help" id="cp-count"></div>` : '<p class="muted">No chats yet.</p>'}</div>
     <div class="field" style="margin-top:10px"><label for="x-format">${esc(T('Format'))}</label><select id="x-format"><option value="json">${esc(T('JSON (to import here or on another PC)'))}</option><option value="html">${esc(T('Export as HTML (offline)'))}</option><option value="md">${esc(T('Export as Markdown'))}</option></select></div>
     <label class="check"><input type="checkbox" id="x-settings"> <span>Include settings (instructions, permissions, skills, memory). API keys and provider URLs are never exported.</span></label>
     <label class="check"><input type="checkbox" id="x-redact" checked> <span><b>${esc(T('Redact secrets & personal paths'))}</b> ${esc(T('Keys, tokens, passwords, emails and your user folder are replaced before the file is saved.'))}</span></label>
@@ -11639,6 +11708,7 @@ function openTransfer(tab = 'export') {
   openModal(`<h2>Import / Export</h2>${tabs}${tab === 'export' ? exportBody : importBody}`, (el) => {
     el.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => openTransfer(b.dataset.tab));
     if (tab === 'export') {
+      if (state.sessions.length) wirePicker(el);
       el.querySelectorAll('input[name=scope]').forEach((r) => r.onchange = () => $('#pick-list', el).classList.toggle('hidden', r.value !== 'pick' || !r.checked));
       el.querySelector('[data-x=md]').onclick = () => exportMarkdown(state.current);
       $('#x-format', el).onchange = (e) => { const c = $('#x-settings', el); c.disabled = e.target.value !== 'json'; if (c.disabled) c.checked = false; };
@@ -12471,7 +12541,7 @@ async function openCustomizationsModal(tab = 'skills') {
       <div class="cust-card-head"><span class="notranslate">${esc(m.name)}</span><span class="cust-badge">${esc(badge(m))}</span></div>
       <p class="mono">${esc(m.command || m.url || '(configured)')}${(m.envKeys || []).length ? esc(`  ·  ${m.envKeys.map((k) => `${k}=…`).join(' ')}`) : ''}${(m.headerKeys || []).length ? esc(`  ·  headers: ${m.headerKeys.join(', ')}`) : ''}</p>
       <p>${esc(stateText(m))}${m.signedIn ? ` · ${esc(T('signed in'))}` : ''}</p>
-      ${n(m) ? `<p class="mono">${esc(m.tools.map((t) => t.tool).slice(0, 12).join(', '))}${n(m) > 12 ? ' …' : ''}</p>` : ''}
+      ${n(m) ? `<p class="mono">${moreList(m.tools.map((t, i) => `${i ? ', ' : ''}${esc(t.tool)}`), 12, `mcp:${m.name}`)}</p>` : ''}
       ${actions(m)}
     </div>`).join('') || '<div class="aux-empty">No MCP servers yet. Click + Add MCP Server to add one.</div>'}</div>`;
   }
@@ -13877,13 +13947,52 @@ function confBadge(m) {
 function autosize() { const t = $('#input'); const dpr = window.devicePixelRatio || 1; t.style.height = 'auto'; t.style.height = `${Math.ceil(Math.min(t.scrollHeight, 240) * dpr - 0.01) / dpr}px`; renderInputMirror(); }
 function closeSidebarMobile() { $('#sidebar').classList.remove('open'); }
 
+// The search box over your chats (public/chatsearch.js, on the server): state.searchResults is what the list shows,
+// state.searchInfo what it was for: { q, limit, total, words }.
+const SEARCH_PAGE = 50; let searchRun = 0;
+async function runSearch(q, limit = SEARCH_PAGE) {
+  const run = ++searchRun;
+  if (!q) { state.searchResults = null; state.searchInfo = null; renderSidebar(); return; }
+  const r = await api(`/api/search?count=1&limit=${limit}&q=${encodeURIComponent(q)}`).catch((e) => ({ error: e.message }));
+  if (run !== searchRun) return; // you typed on
+  if (r.error) { toast(r.error, true); return; }
+  state.searchResults = r.results; state.searchInfo = { q, limit, total: r.total, words: r.words };
+  renderSidebar();
+}
+// A click on a tag: every chat with it.
+function searchFor(q) { const box = $('#search'); box.value = q; runSearch(q); box.focus(); }
+// Opens a chat at the message a search found (or the one before it, when that one isn't drawn: what a tool returned),
+// and lights the words up there for a few seconds.
+async function openFound(id, at, words) {
+  if (state.current?.id !== id) await openSession(id);
+  const s = state.current; if (s?.id !== id || !at) return;
+  let el = null; for (let i = s.messages.findIndex((m) => m.id === at); i >= 0 && !el; i--) { const x = document.getElementById(`m-${s.messages[i].id}`); if (x && !x.classList.contains('hidden-msg')) el = x; }
+  if (!el) { toast(T('That part of the chat isn’t shown now (another branch, or it was folded away).')); return; }
+  follow.on = false;
+  const ranges = []; const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n && ranges.length < 300; n = walk.nextNode()) {
+    const low = fold(n.nodeValue); for (const w of words) for (let i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + w.length)) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + w.length); ranges.push(r); }
+  }
+  ranges.sort((a, b) => a.compareBoundaryPoints(Range.START_TO_START, b));
+  for (let d = ranges[0]?.startContainer.parentElement; d && d !== el; d = d.parentElement) if (d.tagName === 'DETAILS') d.open = true;
+  const go = () => (ranges.length && ranges[0].startContainer.isConnected ? scrollFindMatch(ranges[0], 'chat', $('#messages')) : el.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  requestAnimationFrame(() => requestAnimationFrame(go)); // (the chat is drawn and at its end first)
+  if (ranges.length && window.CSS?.highlights) { CSS.highlights.set('chat-found', new Highlight(...ranges)); clearTimeout(openFound.timer); openFound.timer = setTimeout(() => CSS.highlights.delete('chat-found'), 6000); } else { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400); }
+}
+document.addEventListener('click', (e) => { // before the list opens the chat the tag is on
+  const t = e.target.closest?.('[data-tag]'); if (!t) return;
+  e.preventDefault(); e.stopPropagation(); searchFor(/\s/.test(t.dataset.tag) ? `#"${t.dataset.tag}"` : `#${t.dataset.tag}`);
+}, true);
+
 function handleSessionListClick(e) {
+  if (e.target.closest('#search-more')) { runSearch(state.searchInfo.q, state.searchInfo.limit + SEARCH_PAGE); return; }
   const item = e.target.closest('.session-item'); if (!item) return;
   const id = item.dataset.id; const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'delete') return deleteSession(id);
   if (act === 'rename') return renameSession(id);
   if (act === 'pin') return togglePin(id);
   if (act === 'export') return exportSessions([id], false);
+  if (state.searchInfo && item.dataset.at !== undefined) { openFound(id, item.dataset.at, state.searchInfo.words); return; }
   if (state.current?.id !== id) openSession(id);
 }
 
@@ -14137,6 +14246,8 @@ function bindEvents() {
     if (!e.target.closest?.('#toggle-archived')) return;
     state.showArchived = !state.showArchived; renderSidebar();
   });
+  document.addEventListener('click', (e) => { if (e.target.closest?.('#open-trash')) openTrash(trashCtx()); });
+  countTrash();
   // A support bundle (server.js supportBundle): saved in the data folder and shown in Explorer; nothing is sent.
   document.addEventListener('click', async (e) => {
     if (!e.target.closest?.('#s-support')) return;
@@ -14183,6 +14294,7 @@ function bindEvents() {
       return;
     }
     if (e.target.id === 'mm-filter') return;
+    const pin = e.target.closest('[data-pin-model]'); if (pin) { e.stopPropagation(); pinModel(pin.dataset.pinModel); return; }
     const it = e.target.closest('.m-item'); if (!it) return;
     $('#model-menu').classList.add('hidden');
     if (it.dataset.key) selectModel(it.dataset.key);
@@ -14291,7 +14403,7 @@ function bindEvents() {
   $('#search').oninput = (e) => {
     clearTimeout(searchTimer);
     const q = e.target.value.trim();
-    searchTimer = setTimeout(async () => { state.searchResults = q ? await api(`/api/search?q=${encodeURIComponent(q)}`) : null; renderSidebar(); }, 200);
+    searchTimer = setTimeout(() => runSearch(q), 200);
   };
 
   // composer

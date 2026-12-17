@@ -114,6 +114,7 @@ export function takeback(g, now = Date.now()) {
   if (last < 0) return false;
   // Everything from the user's last move on goes: the position before it had the user to move.
   g.sans.length = last; g.by.length = last;
+  if (g.late) g.late = g.late.filter((ply) => ply < last);
   if (g.clock) g.clock.at = g.sans.length >= 2 && !g.paused ? now : 0;
   g.takebacks = (g.takebacks || 0) + 1;
   g.say = '';
@@ -153,7 +154,8 @@ export const CHESS_SYSTEM = (side, mercy, langLine = '') => [
   langLine,
 ].filter(Boolean).join('\n\n');
 // The messages for the model's move. g: the game; tries: the answers it gave before that were not legal.
-export function movePrompt(g, { langLine = '', tries = [], now = Date.now() } = {}) {
+// seconds: how long it may take for this move (public/chess/turn.js).
+export function movePrompt(g, { langLine = '', tries = [], now = Date.now(), seconds = 0 } = {}) {
   const r = replay(g.fen0, g.sans);
   const legal = legalMoves(r.pos);
   const me = r.pos.turn;
@@ -172,6 +174,7 @@ export function movePrompt(g, { langLine = '', tries = [], now = Date.now() } = 
     `Pieces on the board: you have ${piecesWords(r.pos.board, me)}; the user has ${piecesWords(r.pos.board, other(me))}.`,
     `Material: you ${mat[me]}, the user ${mat[other(me)]} (${lead > 0 ? `you are ahead by ${lead}` : lead < 0 ? `you are behind by ${-lead}` : 'level'}). The game is still going (move ${r.pos.full}).`,
     ...positionFacts(r.pos, legal).map((x) => `Fact: ${x}`),
+    ...(seconds ? [`You have ${seconds} seconds for this move. Decide quickly and answer at once.`] : []),
     `Legal moves (${sans.length}): ${sans.join(', ')}`,
   ];
   const messages = [{ role: 'system', content: CHESS_SYSTEM(me, g.mercy, langLine) }, { role: 'user', content: lines.join('\n') }];

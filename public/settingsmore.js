@@ -6,6 +6,7 @@
 // ctx: { api, esc, T, toast, confirmDialog, openModal, closeModal, getSettings, putSettings, refreshSettings, back, fmtBytes, fmtDate }
 
 import { many } from './i18n.js';
+import { moreList } from './morelist.js';
 const isLoopback = (h) => /^(127\.\d+\.\d+\.\d+|localhost|::1|\[::1\])$/i.test(String(h || '').trim());
 
 // ---------------------------------------------------------------- storage & traces
@@ -126,12 +127,12 @@ export async function openWebhooksModal(ctx, draft = null) {
       <label class="check"><input type="checkbox" data-k="allowUnsigned" ${r.allowUnsigned ? 'checked' : ''}> <span>${esc(T('Accept requests without a valid signature (anyone who can reach the port can trigger it)'))}</span></label>
     </div>`;
   const rulesById = new Map((st.rules || []).map((r) => [r.id, r]));
-  const deliveries = (st.deliveries || []).slice(0, 12).map((d) => {
+  const deliveries = moreList((st.deliveries || []).map((d) => {
     const rule = rulesById.get(d.ruleId);
     const ok = d.status >= 200 && d.status < 300;
     const what = [d.event, rule ? rule.name : '', d.error].filter(Boolean).join(' · ');
     return `<div class="sub-line wh-del"><span class="t-arg">${esc(ctx.fmtDate(d.at))}</span> <span class="badge ${ok ? '' : 'bad'}">${esc(String(d.status))}</span> <span class="t-name notranslate">${esc(d.path || '')}</span> <span class="muted">${esc(what)}</span></div>`;
-  }).join('');
+  }), 12);
   openModal(`<h2>${esc(T('Webhooks'))}</h2>
     <p class="sub">${esc(T('A separate listener for GitHub, Stripe and other services. A signed POST to one of its paths tells a chat, runs an automation or runs a prompt. It is off until you turn it on.'))}</p>
     <label class="check"><input type="checkbox" id="wh-on" ${cfg.enabled ? 'checked' : ''}> <span><b>${esc(T('Listen for webhooks'))}</b> <span class="muted">${esc(statusLine)}</span></span></label>

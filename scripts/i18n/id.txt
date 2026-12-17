@@ -4177,3 +4177,32 @@
 4254	Bawa semua ke depan
 4255	Membaca teks di gambar butuh Tesseract di Linux. Pasang dulu (Debian dan Ubuntu: sudo apt install tesseract-ocr, Fedora: sudo dnf install tesseract, Arch: sudo pacman -S tesseract), lalu coba lagi.
 4256	Di sini hanya gambar PNG dan BMP yang bisa dibuka. Untuk JPEG, WebP, dan lainnya, pasang ImageMagick (Debian dan Ubuntu: sudo apt install imagemagick), lalu coba lagi.
+4257	30 hari terakhir
+4258	Sematkan di atas
+4259	AI masih bekerja di dalamnya. Menghapus obrolan ini menghentikannya.
+4260	“{0}” ada di Baru dihapus
+4261	Semuanya menunggu 30 hari di Baru dihapus, dan bisa dikembalikan dari sana.
+4262	Baru dihapus ({0})
+4263	Baru dihapus
+4264	Semua obrolan dengan #{0}
+4265	Bagian obrolan itu sedang tidak ditampilkan (ada di cabang lain, atau dilipat).
+4266	Memuat model…
+4267	sisa {0} dtk
+4268	Comedy Harness memainkan langkah ini karena modelnya lebih lama dari {0} detik.
+4269	Tampilkan 1 lagi
+4270	Tampilkan {0} sebelumnya
+4271	{0} dan {1} lagi
+4272	Dipindah ke sini {0}
+4273	sisa 1 hari
+4274	sisa {0} hari
+4275	hilang hari ini
+4276	Hapus sekarang
+4277	Obrolan yang dihapus menunggu di sini selama 30 hari, di PC ini. Setelah itu hilang selamanya.
+4278	Saring menurut judul
+4279	Hapus semua sekarang
+4280	Tidak ada apa-apa di sini.
+4281	Hapus 1 obrolan selamanya?
+4282	Hapus {0} obrolan selamanya?
+4283	Ini tidak bisa dibatalkan.
+4284	Batalkan semua pilihan
+4285	all, untuk semua obrolan

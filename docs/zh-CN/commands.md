@@ -49,7 +49,7 @@
 | `/export`, `/export-html` | 把这个聊天保存为文件：/export json（可再次导入）、/export md 或 /export html | json、md 或 html · 终端: json、md 或 html，加文件名 | ✓ | ✓ | ✓ |
 | `/md` | 以 Markdown 下载此聊天 | 终端: 文件名 | ✓ | ✓ |  |
 | `/trace` | 最后一个回答是怎样一步步得出的 | 终端: save 加文件名 | ✓ | ✓ |  |
-| `/sessions` | 列出这个文件夹中的聊天 |  |  | ✓ |  |
+| `/sessions` | 列出这个文件夹中的聊天 | all 显示所有对话 |  | ✓ |  |
 | `/resume` | 继续另一个聊天：/resume &lt;id&gt; | 聊天的 id（必填） |  | ✓ |  |
 | `/help` | 显示命令 |  | ✓ | ✓ | ✓ |
 
