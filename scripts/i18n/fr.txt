@@ -4239,3 +4239,4 @@
 4313	Les pages de ce PDF n’ont pas pu être ouvertes.
 4314	Les pages de ce PDF n’ont pas pu être ouvertes : {0}
 4315	Ce PDF est une numérisation. Lire ses pages sous Linux demande poppler. Installez-le (Debian et Ubuntu : sudo apt install poppler-utils, Fedora : sudo dnf install poppler-utils, Arch : sudo pacman -S poppler), puis réessayez.
+4316	Trop long pour ce modèle (environ {0}k sur {1}k tokens) ; la fin sera coupée

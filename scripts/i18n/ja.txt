@@ -4238,3 +4238,4 @@
 4313	この PDF のページを開けませんでした。
 4314	この PDF のページを開けませんでした：{0}
 4315	この PDF はスキャンです。Linux でページを読むには poppler が必要です。インストールしてから（Debian と Ubuntu：sudo apt install poppler-utils、Fedora：sudo dnf install poppler-utils、Arch：sudo pacman -S poppler）、もう一度お試しください。
+4316	このモデルには長すぎます（{1}k トークン中 約 {0}k）。末尾は切り取られます

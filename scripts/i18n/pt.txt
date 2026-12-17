@@ -4238,3 +4238,4 @@
 4313	Não foi possível abrir as páginas deste PDF.
 4314	Não foi possível abrir as páginas deste PDF: {0}
 4315	Este PDF é uma digitalização. Para ler as páginas no Linux é preciso o poppler. Instale-o (Debian e Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler) e tente de novo.
+4316	Longo demais para este modelo (cerca de {0}k de {1}k tokens); o final será cortado

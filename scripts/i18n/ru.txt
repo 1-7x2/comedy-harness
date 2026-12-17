@@ -4240,3 +4240,4 @@
 4313	Не удалось открыть страницы этого PDF.
 4314	Не удалось открыть страницы этого PDF: {0}
 4315	Этот PDF — скан. Чтобы читать его страницы в Linux, нужен poppler. Установите его (Debian и Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler) и попробуйте снова.
+4316	Слишком длинно для этой модели (примерно {0}k из {1}k токенов); конец будет обрезан

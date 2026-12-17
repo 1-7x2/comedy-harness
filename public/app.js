@@ -10720,7 +10720,7 @@ function attachmentWarning(a, model) {
     const tokens = Math.ceil((a.text || '').length / 3.5); // rough: a token is 3 to 4 characters
     const limit = contextLimit(model);
     if (a.scan && !a.scan.found && !hasCap(model, 'vision')) return T('No text was found in this scan, and this model can’t see pictures');
-    if (tokens > limit) return `Too long for this model (about ${Math.round(tokens / 1000)}k of ${Math.round(limit / 1000)}k tokens); the end will be cut off`;
+    if (tokens > limit) return T('Too long for this model (about {0}k of {1}k tokens); the end will be cut off', num(Math.round(tokens / 1000)), num(Math.round(limit / 1000)));
     if (tokens > limit * 0.7) return 'Nearly fills this model’s context; answers may miss parts of it';
   }
   return '';

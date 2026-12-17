@@ -4238,3 +4238,4 @@
 4313	No se pudieron abrir las páginas de este PDF.
 4314	No se pudieron abrir las páginas de este PDF: {0}
 4315	Este PDF es un escaneo. Para leer sus páginas en Linux hace falta poppler. Instálalo (Debian y Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler) y vuelve a intentarlo.
+4316	Demasiado largo para este modelo (unos {0}k de {1}k tokens); el final se recortará

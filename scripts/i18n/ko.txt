@@ -4239,3 +4239,4 @@
 4313	이 PDF의 페이지를 열지 못했습니다.
 4314	이 PDF의 페이지를 열지 못했습니다: {0}
 4315	이 PDF는 스캔본입니다. Linux에서 페이지를 읽으려면 poppler가 필요합니다. 설치한 뒤(Debian 및 Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler) 다시 시도하세요.
+4316	이 모델에는 너무 깁니다(약 {0}k / {1}k 토큰). 끝부분이 잘립니다

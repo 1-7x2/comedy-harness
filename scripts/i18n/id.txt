@@ -4236,3 +4236,4 @@
 4313	Halaman PDF ini tidak bisa dibuka.
 4314	Halaman PDF ini tidak bisa dibuka: {0}
 4315	PDF ini hasil pindaian. Membaca halamannya di Linux memerlukan poppler. Pasang dulu (Debian dan Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler), lalu coba lagi.
+4316	Terlalu panjang untuk model ini (sekitar {0}k dari {1}k token); bagian akhirnya akan terpotong

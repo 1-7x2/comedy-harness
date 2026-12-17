@@ -4239,3 +4239,4 @@
 4313	无法打开此 PDF 的页面。
 4314	无法打开此 PDF 的页面：{0}
 4315	此 PDF 是扫描件。在 Linux 上读取其页面需要 poppler。请安装它（Debian 和 Ubuntu：sudo apt install poppler-utils，Fedora：sudo dnf install poppler-utils，Arch：sudo pacman -S poppler），然后重试。
+4316	对此模型来说太长（约 {0}k，上限 {1}k 个 token）；末尾会被截断
