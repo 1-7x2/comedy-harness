@@ -271,9 +271,12 @@ jobs:
       && needs.comedy-agent-review.result != 'cancelled' && needs.comedy-agent-review.result != 'skipped'
       && (needs.input.outputs.broken != '' || (needs.comedy-agent-review.outputs.findings || '0') != '0')
       && needs.input.outputs.is_fork == 'false' }}
+    # In the same line as `review`: both need the one runner on the PC, so the review of a newer commit stops an auto-fix
+    # that still works on an older one (it could not push any more) instead of waiting behind it for up to 45 minutes.
+    # This job never stops a review: if one is running, it waits, and then finds that its commit is no longer the newest.
     concurrency:
-      group: comedy-agent-auto-fix-${{ needs.input.outputs.pr }}
-      cancel-in-progress: true
+      group: comedy-agent-review-${{ needs.input.outputs.pr }}
+      cancel-in-progress: false
     runs-on: [self-hosted, comedy-agent]
     timeout-minutes: 45
     env:
