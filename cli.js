@@ -826,11 +826,6 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
 
   const target = srv.cloudTarget(model.provider);
   if (target.error) throw new Error(target.error);
-  if (target.p.local) { // a saved server that isn't running (Strata) starts now that its model is used (lib/enginewake.js)
-    const slow = setTimeout(() => console.error(`${C.dim}Starting ${target.p.name} and loading the model…${C.reset}`), 900);
-    const w = await srv.wakeEngine(model.provider, { gone: () => !!signal?.aborted }).finally(() => clearTimeout(slow));
-    if (w?.error) throw new Error(w.error === 'stopped' ? 'Stopped.' : `${target.p.name} could not be started: ${w.error}`);
-  }
   const wire = target.p.wire || 'openai';
   const info = target.p.models?.find((x) => x.id === model.name) || {};
   const post = (sub, payload) => (target.fetch || traceFetch)(`${target.base}${sub}`, { method: 'POST', headers: srv.providerHeaders(target.p, target.key), body: JSON.stringify(payload), signal }); // (target.fetch: a sign-in)

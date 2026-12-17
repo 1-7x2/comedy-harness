@@ -4223,10 +4223,6 @@
 4297	Les {0} derniers messages apparus dans le coin, les plus récents d’abord. Ils disparaissent à la fermeture de Comedy Harness.
 4298	Pas encore de messages.
 4299	Tout copier
-4300	démarre quand vous l’utilisez
-4301	{0} démarre quand vous l’utilisez.
-4302	{0} n’a pas pu démarrer : {1}
-4303	Les serveurs enregistrés démarrent à l’ouverture de Comedy Harness. Strata démarre quand vous utilisez un de ses modèles, sauf si vous le cochez ci-dessous.
 4304	Retirer de « Récemment utilisés »
 4305	Aucun modèle correspondant.
 4306	Aucune branche correspondante.
@@ -4240,3 +4236,4 @@
 4314	Les pages de ce PDF n’ont pas pu être ouvertes : {0}
 4315	Ce PDF est une numérisation. Lire ses pages sous Linux demande poppler. Installez-le (Debian et Ubuntu : sudo apt install poppler-utils, Fedora : sudo dnf install poppler-utils, Arch : sudo pacman -S poppler), puis réessayez.
 4316	Trop long pour ce modèle (environ {0}k sur {1}k tokens) ; la fin sera coupée
+4317	Strata démarre sans son modèle en mémoire. Il se charge quand vous l’utilisez, comme un modèle d’Ollama.

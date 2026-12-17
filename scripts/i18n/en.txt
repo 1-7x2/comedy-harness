@@ -4236,10 +4236,6 @@
 4297	The last {0} messages that came up in the corner, newest first. They are gone when Comedy Harness closes.
 4298	No messages yet.
 4299	Copy all
-4300	starts when you use it
-4301	{0} starts when you use it.
-4302	{0} could not be started: {1}
-4303	Saved servers start when Comedy Harness opens. Strata starts when you use one of its models, unless you tick it below.
 4304	Remove from Recently used
 4305	No matching models.
 4306	No matching branches.
@@ -4253,3 +4249,4 @@
 4314	The pages of this PDF could not be opened: {0}
 4315	This PDF is a scan. Reading its pages needs poppler on Linux. Install it (Debian and Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler), then try again.
 4316	Too long for this model (about {0}k of {1}k tokens); the end will be cut off
+4317	Strata starts without its model in memory. It loads when you use it, like a model of Ollama.

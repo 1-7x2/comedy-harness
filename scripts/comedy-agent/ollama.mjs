@@ -163,7 +163,7 @@ export async function listStrataModels(strataUrl = DEFAULT_STRATA_URL, { timeout
       size: 0, modifiedAt: '', digest: '', family: '', families: [], parameterSize: '', quantization: '',
       contextLength: Number(m?.max_model_len || m?.context_length || m?.meta?.n_ctx) || 0,
       capabilities: ['completion', 'tools', ...(mods.includes('image') ? ['vision'] : [])].sort(),
-      loaded: !status || status === 'loaded', sizeVram: 0, expiresAt: '',
+      loaded: !status || status === 'loaded', ...(status === 'unloaded' ? { unloaded: true } : {}), sizeVram: 0, expiresAt: '',
     };
   }).filter(Boolean);
 }

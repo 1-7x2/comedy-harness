@@ -18,6 +18,7 @@ import {
   installStrataBackgroundService,
   removeStrataBackgroundService,
   wakeStrata,
+  strataStartAs,
   stopStrata,
 } from './strata.mjs';
 import { detectRepo, githubAppGuide, listRunners, runnerGuide } from './setup-runner.mjs';
@@ -949,7 +950,7 @@ async function commandInstallService(flags) {
   }
   const auto = on(flags, 'auto');
   const dryRun = on(flags, 'dry-run');
-  const res = installService({ runnerDir, auto, dryRun });
+  const res = installService({ runnerDir, auto, dryRun, startAs: await strataStartAs() });
   out(res.ok ? green(res.message) : red(res.message));
   return res.ok || auto ? 0 : 1;
 }

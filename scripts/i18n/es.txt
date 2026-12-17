@@ -4222,10 +4222,6 @@
 4297	Los últimos {0} mensajes que aparecieron en la esquina, los más nuevos primero. Se borran al cerrar Comedy Harness.
 4298	Aún no hay mensajes.
 4299	Copiar todo
-4300	arranca cuando lo usas
-4301	{0} arranca cuando lo usas.
-4302	No se pudo iniciar {0}: {1}
-4303	Los servidores guardados arrancan al abrir Comedy Harness. Strata arranca cuando usas uno de sus modelos, salvo que lo marques abajo.
 4304	Quitar de Usados recientemente
 4305	Ningún modelo coincide.
 4306	Ninguna rama coincide.
@@ -4239,3 +4235,4 @@
 4314	No se pudieron abrir las páginas de este PDF: {0}
 4315	Este PDF es un escaneo. Para leer sus páginas en Linux hace falta poppler. Instálalo (Debian y Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler) y vuelve a intentarlo.
 4316	Demasiado largo para este modelo (unos {0}k de {1}k tokens); el final se recortará
+4317	Strata arranca sin su modelo en memoria. Se carga cuando lo usas, como un modelo de Ollama.

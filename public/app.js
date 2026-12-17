@@ -1021,12 +1021,12 @@ async function loadModels(force = false, { fast = false } = {}) {
     Promise.all(provs.map((p) => providerModels(p, force))),
     // Model servers on this PC besides Ollama: each is a provider of its own (OpenAI-style, no key), listed after Ollama.
     api(`/api/local-engines${force ? `?force=1${fast ? '&fast=1' : ''}` : ''}`).then((r) => {
-      const list = []; const asleep = (r.asleep || []).map((e) => ({ ...e, asleep: true })); // saved servers that start when one of their models is used (lib/enginewake.js)
-      for (const e of [...(r.engines || []), ...asleep]) {
+      const list = [];
+      for (const e of r.engines || []) {
         PROVIDER_MAP[e.id] = { id: e.id, name: e.name, wire: 'openai', local: true, keyOptional: true, discover: false, engine: e.kind, models: [] };
-        for (const x of e.models || []) list.push({ provider: e.id, name: x.id, label: x.name || x.id, wire: 'openai', local: true, loaded: !e.asleep && x.loaded !== false, ...(e.asleep ? { asleep: true, ctxKnown: !!x.ctx } : {}), caps: ['completion', ...(x.tools === false ? [] : ['tools']), ...(x.think ? ['thinking'] : []), ...(x.vision ? ['vision'] : [])], ctx: x.ctx || 8192 });
+        for (const x of e.models || []) list.push({ provider: e.id, name: x.id, label: x.name || x.id, wire: 'openai', local: true, loaded: x.loaded !== false, caps: ['completion', ...(x.tools === false ? [] : ['tools']), ...(x.think ? ['thinking'] : []), ...(x.vision ? ['vision'] : [])], ctx: x.ctx || 8192 });
       }
-      m.engines = list; m.engineList = [...(r.engines || []), ...asleep];
+      m.engines = list; m.engineList = r.engines || [];
       // If any saved local server (Strata, llama.cpp, vLLM, LM Studio…) is still starting up, refresh once it comes online.
       clearTimeout(loadModels._engineWarmTimer);
       if ((r.configured || []).some((t) => t.starting)) {
@@ -1057,7 +1057,6 @@ async function ollamaLimits(list, force) {
   } catch { /* the old rule stands */ }
 }
 const physicalModels = () => [...state.models.cloud, ...state.models.ollama, ...(state.models.engines || [])];
-const awakeModels = () => physicalModels().filter((m) => !m.asleep); // what may be picked for you: never a model whose server would have to start first
 const virtualModels = () => (physicalModels().length ? virtualModelsFromSettings(state.settings) : []);
 const allModels = () => [...physicalModels(), ...virtualModels()];
 const modelKey = (m) => (m ? `${m.provider}:${m.name}` : '');
@@ -1075,7 +1074,7 @@ function physicalModelFor(s, fallbackText = '') {
     const prev = physicalModels().find((x) => x.provider === s.lastRouted.provider && x.name === s.lastRouted.name);
     if (prev) return prev;
   }
-  return routeTurn({ virtualModel: m, text: fallbackText, mode: s?.mode || 'chat', candidates: awakeModels(), online: netState.online, settings: state.settings })?.model || physicalModels()[0] || null;
+  return routeTurn({ virtualModel: m, text: fallbackText, mode: s?.mode || 'chat', candidates: physicalModels(), online: netState.online, settings: state.settings })?.model || physicalModels()[0] || null;
 }
 function activeModel() {
   const s = state.current;
@@ -1224,7 +1223,7 @@ function renderModelMenu() {
   const pin = (x) => { const on = isPinned.has(modelKey(x)); return `<button type="button" class="m-pin${on ? ' on' : ''}" data-pin-model="${esc(modelKey(x))}" title="${esc(T(on ? 'Unpin' : 'Pin to the top'))}" aria-pressed="${on}">${pinIcon(on)}</button>`; };
   const row = (x, recent, gone = false) => { // gone: with an x that takes it off the recently used ones
     const caps = (x.caps || []).filter((c) => ['vision', 'tools', 'thinking'].includes(c)).map((c) => `<span class="badge ${c}">${c}</span>`).join(' ');
-    const info = x.provider === 'ollama' ? [x.params, fmtBytes(x.size)].filter(Boolean).join(' · ') : [x.ctx && !(x.asleep && !x.ctxKnown) ? `${x.ctx >= 1e6 ? `${num(+(x.ctx / 1e6).toFixed(1))}M` : `${Math.round(x.ctx / 1000)}k`} ctx` : '', x.asleep ? T('starts when you use it') : x.local && x.loaded === false ? T('not loaded') : ''].filter(Boolean).join(' · ');
+    const info = x.provider === 'ollama' ? [x.params, fmtBytes(x.size)].filter(Boolean).join(' · ') : [x.ctx ? `${x.ctx >= 1e6 ? `${num(+(x.ctx / 1e6).toFixed(1))}M` : `${Math.round(x.ctx / 1000)}k`} ctx` : '', x.local && x.loaded === false ? T('not loaded') : ''].filter(Boolean).join(' · ');
     const find = `${x.label || ''} ${x.name} ${x.provider === 'ollama' ? 'ollama local' : `${providerName(x.provider)}${x.local ? ' local' : ''}`}`.toLowerCase();
     return `<div class="m-item ${modelKey(x) === cur ? 'sel' : ''}" data-key="${esc(modelKey(x))}" data-find="${esc(find)}"${recent ? ' data-recent="1"' : ''} title="${esc(x.name)}" data-keep="title"><span class="notranslate">${esc(x.label || x.name)}</span> ${caps}<small>${esc(recent ? `${x.provider === 'ollama' ? 'Ollama' : providerName(x.provider)}${info ? ` · ${info}` : ''}` : info)}</small>${pin(x)}${gone ? `<button type="button" class="m-pin m-gone" data-recent-x="${esc(modelKey(x))}" title="${esc(T('Remove from Recently used'))}" aria-label="${esc(T('Remove from Recently used'))}">${ic('x')}</button>` : ''}</div>`;
   };
@@ -6208,23 +6207,18 @@ async function postStream(url, body, signal, extraHeaders = {}) {
 
 // ---- cloud providers. Three wire formats cover every provider in providers.js (OpenAI, Anthropic, Responses).
 // replay: the id of a reply the server kept (an adopted turn): read again instead of asked for.
-// A model whose server isn't running (Strata, saved in Settings): the server starts now that the model is used, and the
-// reply waits for it with the same "Loading … into memory" a local model has.
-async function wakeServer(s, m, model, signal) {
-  const draw = () => { if (!m.detached) { updateMessageEl(s, m); renderLiveHint(s); } };
-  m.loadingModel = model.label || model.name; draw();
-  try { await api('/api/local-engines/wake', { method: 'POST', body: JSON.stringify({ engine: model.provider }), signal }); }
-  catch (e) { if (signal?.aborted) throw e; throw new Error(T('{0} could not be started: {1}', providerName(model.provider), trUi(e.message))); }
-  finally { delete m.loadingModel; draw(); }
-  delete model.asleep; model.loaded = true;
-  loadModels(true, { fast: true }).catch(() => {});
-}
 async function streamCloud(s, m, model, messages, tools, signal, replay = '', opts = {}) {
-  if (model.asleep && !replay) await wakeServer(s, m, model, signal);
+  // A model server that is up without its model in memory (Strata, LM Studio) loads it now, which can take minutes: the
+  // chat says so until the first words come, as for Ollama.
+  const cold = !replay && isLocalModel(model) && model.loaded === false;
+  if (cold) { m.loadingModel = model.label || model.name; if (!m.detached) { updateMessageEl(s, m); renderLiveHint(s); } }
   const wire = PROVIDER_MAP[model.provider]?.wire || 'openai';
-  if (wire === 'anthropic') await streamAnthropic(s, m, model, messages, tools, signal, replay, opts);
-  else if (wire === 'responses') await streamResponses(s, m, model, messages, tools, signal, replay, opts);
-  else await streamOpenAI(s, m, model, messages, tools, signal, replay, opts);
+  try {
+    if (wire === 'anthropic') await streamAnthropic(s, m, model, messages, tools, signal, replay, opts);
+    else if (wire === 'responses') await streamResponses(s, m, model, messages, tools, signal, replay, opts);
+    else await streamOpenAI(s, m, model, messages, tools, signal, replay, opts);
+  } finally { delete m.loadingModel; }
+  if (cold) loadModels(true, { fast: true }).catch(() => {}); // the model menu says it is loaded now
   noteUsage(s, m, model);
 }
 // A reply's tokens added to its chat (a helper's count for the chat that sent it) and to the running turn. Titles
@@ -6301,6 +6295,7 @@ async function streamOpenAI(s, m, model, messages, tools, signal, replay = '', o
       if (tc.function?.name) c.name += tc.function.name;
       if (tc.function?.arguments) c.argsText += typeof tc.function.arguments === 'string' ? tc.function.arguments : JSON.stringify(tc.function.arguments);
     }
+    if (m.loadingModel && (d.content || d.tool_calls?.length || d.reasoning_content || d.reasoning || d.reasoning_text)) { m.loadingModel = ''; model.loaded = true; } // loaded: from here on it is thinking or writing
     if (j.usage) m.usage = usageFrom('openai', j.usage); // with cached tokens, and the cost when the provider reports it
     scheduleUpdate(s, m);
   }
@@ -6568,7 +6563,7 @@ async function runTurn(s, opts = {}) {
       attachments: lastU?.attachments || [],
       mode: s.mode,
       hasHistoryImages: chatHasImages(s),
-      candidates: awakeModels(),
+      candidates: physicalModels(),
       online: netState.online,
       settings: state.settings,
     });
