@@ -51,9 +51,9 @@ test('chess: a move it had already named when its time ran out still counts; a m
 
 test('chess: all tries share the time; three wrong answers are not "too slow"; loading the model is not counted', async () => {
   const g = board(); let r = await modelTurn(g, { limit: 2000, ask: async () => 'MOVE: e9' }); assert.deepEqual([r.who, r.why], ['harness', 'illegal']);
-  let n = 0; r = await modelTurn(g, { limit: 120, last: 0, ask: async () => { n++; await wait(80); return 'MOVE: e9'; } }); assert.equal(r.why, 'time'); assert.equal(n, 2);
-  const phases = []; const at = []; r = await modelTurn(g, { limit: 100, onPhase: (u) => phases.push(u), ready: async (m) => { at.push(m.length); await wait(200); }, ask: async () => 'MOVE: e5' });
-  assert.equal(r.who, 'model', 'twice its time went into loading'); assert.equal(phases[0], 0); assert.ok(phases[1] > 0); assert.equal(at.length, 1);
+  let n = 0; r = await modelTurn(g, { limit: 1200, last: 0, ask: async () => { n++; await wait(700); return 'MOVE: e9'; } }); assert.equal(r.why, 'time'); assert.equal(n, 2);
+  const phases = []; const at = []; r = await modelTurn(g, { limit: 1000, onPhase: (u) => phases.push(u), ready: async (m) => { at.push(m.length); await wait(1500); }, ask: async () => 'MOVE: e5' });
+  assert.equal(r.who, 'model', 'more than its time went into loading'); assert.equal(phases[0], 0); assert.ok(phases[1] > 0); assert.equal(at.length, 1);
   // The user took the move back, or the game was closed meanwhile; an error of the provider is an error.
   let stale = false; assert.equal(await modelTurn(g, { limit: 2000, stale: () => stale, ask: async () => { stale = true; return 'MOVE: e5'; } }), null);
   await assert.rejects(modelTurn(g, { limit: 2000, ask: async () => { throw new Error('no key'); } }), /no key/);
