@@ -50,7 +50,7 @@ Everything Comedy Harness does, at a glance, plus how chats, drafts, documents a
 - **Model**: picking a model changes only the chat you are in. Other chats keep theirs, and new chats start with the default. To change the default, open the model menu and press **Use this one** under *New chats*.
 - **What you type**: each chat keeps its own unsent text and attachments. Switch chats and the box shows that chat's draft, or nothing. Drafts survive a reload; attachments last until the app closes. Editing an old message parks your draft and brings it back after.
 - **New chats** start fresh: the default model, Agent mode and the project's permission. Only the project folder comes from the chat you were in.
-- **The + button** opens a menu: **Add files or photos** (the file picker, as before) and **Add folder**. A folder goes with your message as a listing of what is in it, three levels deep, with generated folders and big files marked rather than listed. The AI may read the files in a folder you added without asking each time (writing there still asks).
+- **The + button** opens a menu: **Add files or photos** (the file picker, as before) and **Add folder**. A folder goes with your message as a listing of what is in it, three levels deep, with generated folders and big files marked rather than listed. The AI may read the files in a folder you added without asking each time (writing there still asks). A folder can also be dropped or pasted into the chat. A scanned PDF is read page by page (up to 30 pages, and a model that sees pictures gets the first 8 too; Linux needs `poppler-utils` for it), and a text over 120,000 letters is cut, which its chip says.
 
 <a id="fork-a-chat-and-focus-mode"></a>
 
@@ -96,7 +96,7 @@ With a vault connected, every AI that works on a project knows it, a bit like Ja
 
 ## Shortcuts
 
-Ctrl+N new chat · Ctrl+K search · Enter send · Shift+Enter new line · Esc stop / cancel · Enter while the AI answers queues the message (several queue in order) · ↑ in an empty box takes the last queued one back · Alt+Shift+F Focus mode · Alt+Shift+Z rewind · right-click the chat title or the folder chip: open in VS Code / Antigravity / Explorer, copy the path · On a Mac: ⌘ instead of Ctrl, and ⌘[ and ⌘] for back and forward
+Ctrl+N new chat · Ctrl+K search · Enter send · Shift+Enter new line · Esc stop / cancel · Enter while the AI answers queues the message (several queue in order) · ↑ in an empty box takes the last queued one back, or what you sent last · Alt+Shift+F Focus mode · Alt+Shift+Z rewind · right-click the chat title or the folder chip: open in VS Code / Antigravity / Explorer, copy the path · On a Mac: ⌘ instead of Ctrl, and ⌘[ and ⌘] for back and forward
 
 ---
 

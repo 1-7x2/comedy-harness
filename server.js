@@ -12,7 +12,8 @@ import crypto from 'node:crypto';
 import dns from 'node:dns';
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { extractText } from './lib/extract.js';
+import { readDocument } from './lib/pdfpages.js'; // a document's text (lib/extract.js); a scanned PDF's pages are read as pictures
+import { findFolder } from './lib/findfolder.js';
 import { studioTools, openMade, imageFile, outputDir } from './lib/studio.js';
 import { hearingRoutes } from './lib/hearing.js';
 import { videoToolRoutes } from './lib/videotools.js';
@@ -247,7 +248,7 @@ const DEFAULT_SETTINGS = {
   ollamaUrl: 'http://127.0.0.1:11434',
   defaultModel: null,            // { provider, name }: only a fallback now
   lastModel: null,               // { provider, name }: the model picked or sent with last; new chats start with it
-  pinnedModels: [],              // [{ provider, name }]: kept at the top of the model menu with the star, in the order they were pinned
+  pinnedModels: [],              // [{ provider, name }]: kept at the top of the model menu with the pin, in the order they were pinned
   recentModels: [],              // [{ provider, name }]: the last few models picked or sent with, newest first (the model menu's "Recently used")
   permissionPreset: 'reads',     // 'ask' | 'reads' | 'workspace' | 'sandbox' | 'all'
   permissions: {
@@ -3670,7 +3671,7 @@ const tools = {
     // Documents are read as their text (lib/extract.js, the same reader as attachments), a notebook as its cells.
     const ext = path.extname(file).toLowerCase();
     if (DOC_EXT.has(ext)) {
-      const text = await extractText(path.basename(file), buf);
+      const { text } = await readDocument(path.basename(file), buf, { pictures: 0 });
       if (!String(text || '').trim()) throw new Error(`No text could be read from ${path.basename(file)} (it may be scanned pictures; read_image_text reads text in images).`);
       return clip(`(${fmtSize(st.size)} ${ext.slice(1).toUpperCase()} file, its text:)\n${text}`);
     }
@@ -6775,7 +6776,7 @@ async function handleApi(req, res, url) {
 
   if (p === '/api/extract' && m === 'POST') {
     const { name, data } = await readBody(req);
-    try { return send(res, 200, { text: await extractText(name || '', Buffer.from(data || '', 'base64')) }); }
+    try { return send(res, 200, await readDocument(name || '', Buffer.from(data || '', 'base64'))); }
     catch (e) { return send(res, 422, { error: e.message }); }
   }
 
@@ -6789,6 +6790,11 @@ async function handleApi(req, res, url) {
     } catch (e) { return send(res, 400, { error: e.message, path: target }); }
   }
 
+  // Where a folder is that was dropped into the browser version (lib/findfolder.js): its name and what is in it are known.
+  if (p === '/api/fs/find-folder' && m === 'POST') {
+    const { name, names, workspace } = await readBody(req);
+    return send(res, 200, { paths: await findFolder({ name, names: Array.isArray(names) ? names : [], near: [workspace, ...(settings.projects || []).map((x) => x.path)] }) });
+  }
   if (p === '/api/fs/tree' && m === 'POST') {
     // "Add folder" in the + menu: what is in the folder, three levels deep, with generated folders and big files
     // marked rather than listed (lib/scan.js), so a big project does not flood the message.

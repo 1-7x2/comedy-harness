@@ -50,7 +50,7 @@ Todo lo que hace Comedy Harness, de un vistazo, y cómo funcionan los chats, los
 - **Modelo**: elegir un modelo solo cambia el chat en el que estás. Los demás chats conservan el suyo, y los chats nuevos empiezan con el predeterminado. Para cambiar el predeterminado, abre el menú de modelos y pulsa **Usar este** debajo de *Chats nuevos*.
 - **Lo que escribes**: cada chat conserva su propio texto sin enviar y sus adjuntos. Cambia de chat y el cuadro muestra el borrador de ese chat, o nada. Los borradores sobreviven a una recarga; los adjuntos duran hasta que se cierra la app. Editar un mensaje antiguo aparta tu borrador y lo recupera después.
 - **Los chats nuevos** empiezan de cero: el modelo predeterminado, el modo Agente y el permiso del proyecto. Solo la carpeta del proyecto viene del chat en el que estabas.
-- **El botón +** abre un menú: **Agregar archivos o fotos** (el selector de archivos, como antes) y **Agregar carpeta**. Una carpeta viaja con tu mensaje como una lista de lo que contiene, con tres niveles de profundidad, y las carpetas generadas y los archivos grandes se marcan en lugar de listarse. La IA puede leer los archivos de una carpeta que agregaste sin preguntar cada vez (escribir allí sigue preguntando).
+- **El botón +** abre un menú: **Agregar archivos o fotos** (el selector de archivos, como antes) y **Agregar carpeta**. Una carpeta viaja con tu mensaje como una lista de lo que contiene, con tres niveles de profundidad, y las carpetas generadas y los archivos grandes se marcan en lugar de listarse. La IA puede leer los archivos de una carpeta que agregaste sin preguntar cada vez (escribir allí sigue preguntando). También puedes soltar o pegar una carpeta en el chat. Un PDF escaneado se lee página por página (hasta 30 páginas, y un modelo que ve imágenes recibe también las 8 primeras; en Linux necesita `poppler-utils`), y un texto de más de 120.000 letras se recorta, lo que dice su etiqueta.
 
 <a id="fork-a-chat-and-focus-mode"></a>
 
@@ -96,7 +96,7 @@ Con una bóveda conectada, cada IA que trabaja en un proyecto lo conoce, un poco
 
 ## Atajos
 
-Ctrl+N chat nuevo · Ctrl+K buscar · Enter enviar · Shift+Enter nueva línea · Esc detener / cancelar · Enter mientras la IA responde pone el mensaje en cola (varios se encolan en orden) · ↑ en un cuadro vacío recupera el último en cola · Alt+Shift+F modo concentración · Alt+Shift+Z rebobinar · clic derecho en el título del chat o en el chip de la carpeta: abrir en VS Code / Antigravity / Explorer, copiar la ruta · En un Mac: ⌘ en vez de Ctrl, y ⌘[ y ⌘] para atrás y adelante
+Ctrl+N chat nuevo · Ctrl+K buscar · Enter enviar · Shift+Enter nueva línea · Esc detener / cancelar · Enter mientras la IA responde pone el mensaje en cola (varios se encolan en orden) · ↑ en un cuadro vacío recupera el último en cola, o lo último que enviaste · Alt+Shift+F modo concentración · Alt+Shift+Z rebobinar · clic derecho en el título del chat o en el chip de la carpeta: abrir en VS Code / Antigravity / Explorer, copiar la ruta · En un Mac: ⌘ en vez de Ctrl, y ⌘[ y ⌘] para atrás y adelante
 
 ---
 

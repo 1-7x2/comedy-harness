@@ -83,6 +83,8 @@ function inkOn(hex) {
   return 0.299 * r + 0.587 * g + 0.114 * b > 160 ? '#111' : '#fff';
 }
 
+// What the app does with the picture on show: copy(src, size), save(src, name), link(url). Their buttons are there once it says so.
+export const viewerActs = { copy: null, save: null, link: null };
 let open = null;
 let turning = 0; // counts the turns to another picture, so a slow one never replaces a later one
 export const viewerOpen = () => !!open;
@@ -120,7 +122,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
   const el = document.createElement('div');
   el.id = 'img-viewer'; if (turned) el.className = 'turned'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', `Picture: ${name}`);
   el.innerHTML = `<div class="iv-top"><span class="iv-cap" title="${esc(name)}">${esc(name)}<small>${W0} × ${H0}</small></span>
-      <span class="iv-top-acts">${editable ? `<button class="iv-btn" data-do="annotate" title="Mark up the picture">${ic('pencil')}</button>` : ''}<button class="iv-btn" data-do="close" title="Close (Esc)">${ic('x')}</button></span></div>
+      <span class="iv-top-acts">${editable ? `<button class="iv-btn" data-do="annotate" title="Mark up the picture">${ic('pencil')}</button>` : ''}${viewerActs.copy ? `<button class="iv-btn iv-pic" data-do="copypic" title="Copy picture">${ic('copy')}</button>` : ''}${viewerActs.save ? `<button class="iv-btn iv-pic" data-do="savepic" title="Save picture">${ic('download')}</button>` : ''}${viewerActs.link && /^https?:\/\//i.test(source?.url || '') ? `<button class="iv-btn iv-pic" data-do="link" title="Copy link address">${ic('link')}</button>` : ''}<button class="iv-btn" data-do="close" title="Close (Esc)">${ic('x')}</button></span></div>
     ${many ? `<button class="iv-btn iv-turn prev" data-do="prev" title="Previous picture (←)">${ic('arrow-left')}</button><button class="iv-btn iv-turn next" data-do="next" title="Next picture (→)">${ic('arrow-right')}</button><span class="iv-count notranslate">${place + 1} / ${list.length}</span>` : ''}
     <div class="iv-stage"><img class="iv-img" alt="${esc(name)}" draggable="false"></div>
     ${/^https?:\/\//i.test(source?.url || '') ? `<div class="iv-hint"><a class="notranslate" href="${esc(source.url)}" target="_blank" rel="noopener" title="${esc(source.url)}">${esc(source.text || source.url)}</a></div>` : editable || !hint ? '' : `<div class="iv-hint">${esc(hint)}</div>`}`;
@@ -164,7 +166,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
     canvas.width = W; canvas.height = H; canvas.className = 'iv-canvas';
     stage.replaceChildren(canvas);
     st.canvas = canvas; st.ctx = canvas.getContext('2d');
-    el.querySelector('[data-do="annotate"]')?.remove();
+    for (const b of el.querySelectorAll('[data-do="annotate"], .iv-pic')) b.remove(); // (the picture without the marks: not what you want to copy now)
     el.querySelector('.iv-hint')?.remove();
     el.insertAdjacentHTML('beforeend', `<div class="iv-bar" role="toolbar" aria-label="Mark-up tools">
       <button class="iv-btn" data-tool="pen" title="Pen">${ic('draw')}</button>
@@ -375,6 +377,9 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
     if (what === 'close') close();
     else if (what === 'next' || what === 'prev') turn(what === 'next' ? 1 : -1);
     else if (what === 'annotate') startEditing();
+    else if (what === 'copypic') viewerActs.copy(src, size);
+    else if (what === 'savepic') viewerActs.save(src, name);
+    else if (what === 'link') viewerActs.link(source.url);
     else if (what === 'undo') undo();
     else if (what === 'redo') redo();
     else if (what === 'clear') { if (st.ops.length) commit([]); }

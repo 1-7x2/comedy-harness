@@ -60,7 +60,7 @@
 57	Add folder
 58	Pick a model
 59	Auto-Read
-60	Drop files to attach
+60	Drop files or a folder to attach
 61	Like a real harness, minus the safety certification.
 62	No sign-in. No cloud account. No idea what it’s doing (it does, mostly).
 63	Your conversations travel by file, like it’s 1999.
@@ -1260,7 +1260,7 @@
 1258	Variables it needs, optional (KEY=value; separate with
 1259	Nearly fills this model’s context; answers may miss parts of it
 1260	Roll dice: /roll d20, /roll 2d6+3 (no type = asks which die)
-1261	Star ★ a chat to pin it here
+1261	Pin a chat to keep it here
 1262	{0} words
 1263	Added to **{0}**{1:t}. Use **Open in Obsidian** above to see it.
 1264	tools
@@ -4222,3 +4222,31 @@
 4283	This can’t be undone.
 4284	Select none
 4285	all, for every chat
+4286	Copy picture
+4287	Save picture
+4288	Open link
+4289	Picture copied
+4290	The picture could not be copied: {0}
+4291	Saved {0} to your downloads
+4292	The picture could not be saved: {0}
+4293	The picture could not be opened.
+4294	Link copied
+4295	Recent messages
+4296	Recent messages…
+4297	The last {0} messages that came up in the corner, newest first. They are gone when Comedy Harness closes.
+4298	No messages yet.
+4299	Copy all
+4304	Remove from Recently used
+4305	No matching models.
+4306	No matching branches.
+4307	A browser doesn’t say where “{0}” is. Pick it in the window that opens.
+4308	cut: first {0} of {1} letters
+4309	1 scanned page
+4310	{0} scanned pages
+4311	the first {0} are read
+4312	No text was found in this scan, and this model can’t see pictures
+4313	The pages of this PDF could not be opened.
+4314	The pages of this PDF could not be opened: {0}
+4315	This PDF is a scan. Reading its pages needs poppler on Linux. Install it (Debian and Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler), then try again.
+4316	Too long for this model (about {0}k of {1}k tokens); the end will be cut off
+4317	Strata starts without its model in memory. It loads when you use it, like a model of Ollama.

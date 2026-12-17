@@ -50,7 +50,7 @@ Tudo o que o Comedy Harness faz, num relance, e também como funcionam as conver
 - **Modelo**: escolher um modelo muda só a conversa em que você está. As outras conversas mantêm o delas, e as novas conversas começam com o padrão. Para mudar o padrão, abra o menu de modelos e clique em **Usar este** em *Novas conversas*.
 - **O que você digita**: cada conversa guarda seu próprio texto não enviado e seus anexos. Troque de conversa e a caixa mostra o rascunho daquela conversa, ou nada. Os rascunhos sobrevivem a um recarregamento; os anexos duram até o app fechar. Editar uma mensagem antiga guarda seu rascunho de lado e o traz de volta depois.
 - **Novas conversas** começam do zero: o modelo padrão, o modo Agente e a permissão do projeto. Só a pasta do projeto vem da conversa em que você estava.
-- **O botão +** abre um menu: **Adicionar arquivos ou fotos** (o seletor de arquivos, como antes) e **Adicionar pasta**. Uma pasta vai junto com a sua mensagem como uma listagem do que tem nela, três níveis de profundidade, com pastas geradas e arquivos grandes marcados em vez de listados. A IA pode ler os arquivos de uma pasta que você adicionou sem perguntar toda vez (escrever ali ainda pergunta).
+- **O botão +** abre um menu: **Adicionar arquivos ou fotos** (o seletor de arquivos, como antes) e **Adicionar pasta**. Uma pasta vai junto com a sua mensagem como uma listagem do que tem nela, três níveis de profundidade, com pastas geradas e arquivos grandes marcados em vez de listados. A IA pode ler os arquivos de uma pasta que você adicionou sem perguntar toda vez (escrever ali ainda pergunta). Uma pasta também pode ser solta ou colada no chat. Um PDF digitalizado é lido página por página (até 30 páginas, e um modelo que vê imagens recebe também as 8 primeiras; no Linux ele precisa de `poppler-utils`), e um texto com mais de 120.000 letras é cortado, o que a etiqueta dele diz.
 
 <a id="fork-a-chat-and-focus-mode"></a>
 
@@ -96,7 +96,7 @@ Com um cofre conectado, toda IA que trabalha em um projeto o conhece, mais ou me
 
 ## Atalhos
 
-Ctrl+N nova conversa · Ctrl+K pesquisar · Enter enviar · Shift+Enter nova linha · Esc parar / cancelar · Enter enquanto a IA responde coloca a mensagem na fila (várias entram na fila em ordem) · ↑ numa caixa vazia traz de volta a última da fila · Alt+Shift+F modo foco · Alt+Shift+Z voltar · clique com o botão direito no título da conversa ou no chip da pasta: abrir no VS Code / Antigravity / Explorer, copiar o caminho · No Mac: ⌘ em vez de Ctrl, e ⌘[ e ⌘] para voltar e avançar
+Ctrl+N nova conversa · Ctrl+K pesquisar · Enter enviar · Shift+Enter nova linha · Esc parar / cancelar · Enter enquanto a IA responde coloca a mensagem na fila (várias entram na fila em ordem) · ↑ numa caixa vazia traz de volta a última da fila, ou o que você enviou por último · Alt+Shift+F modo foco · Alt+Shift+Z voltar · clique com o botão direito no título da conversa ou no chip da pasta: abrir no VS Code / Antigravity / Explorer, copiar o caminho · No Mac: ⌘ em vez de Ctrl, e ⌘[ e ⌘] para voltar e avançar
 
 ---
 

@@ -19,7 +19,8 @@
 //   quickSubmit(text) / quickClose()   (the Quick Entry box)
 //   openApp(url, title, full)      an artifact in a window of its own (full: full screen, for slides)
 //   printPdf(url, name)            a page printed to a PDF file you choose; resolves to its path, or ''
-const { contextBridge, ipcRenderer } = require('electron');
+//   pathOf(file)                   where a file or folder that was dropped or pasted is on the disk ('' when it has no place)
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const on = (ch, fn) => { if (typeof fn === 'function') ipcRenderer.on(ch, (_e, data) => fn(data)); };
 
 contextBridge.exposeInMainWorld('comedyDesktop', {
@@ -45,4 +46,5 @@ contextBridge.exposeInMainWorld('comedyDesktop', {
   quickClose: () => ipcRenderer.invoke('ch:quick-close'),
   openApp: (url, title, full) => ipcRenderer.invoke('ch:open-app', { url: String(url || ''), title: String(title || ''), full: !!full }),
   printPdf: (url, name) => ipcRenderer.invoke('ch:print-pdf', { url: String(url || ''), name: String(name || '') }),
+  pathOf: (file) => { try { return webUtils.getPathForFile(file) || ''; } catch { return ''; } },
 });

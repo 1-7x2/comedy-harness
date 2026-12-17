@@ -507,3 +507,9 @@ test('review: a renamed file gets its copy from before the rename in before/', (
     fs.rmSync(repo, { recursive: true, force: true }); fs.rmSync(out, { recursive: true, force: true });
   }
 });
+
+test('a new push does not wait behind the auto-fix of an older commit', () => {
+  const yml = workflow('comedy-agent-review.yml'); const line = (name) => { const job = yml.slice(yml.indexOf(`\n  ${name}:\n`)); const m = /\n    concurrency:\r?\n      group: (.+?)\r?\n      cancel-in-progress: (\w+)/.exec(job); return [m[1], m[2]]; };
+  const [review, stops] = line('review'); const [fix, fixStops] = line('auto-fix');
+  assert.equal(fix, review, 'both use the one runner on the PC, so they stand in one line'); assert.equal(stops, 'true', 'the newest review stops what is older'); assert.equal(fixStops, 'false', 'an auto-fix never stops a review');
+});

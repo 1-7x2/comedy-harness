@@ -111,7 +111,7 @@ function cardHtml(ctx, e) {
     e.defaultPermission && e.defaultPermission !== 'inherit' && perm ? T('Permission: {0}', perm[1]) : '',
   ].filter(Boolean);
   return `<div class="cust-card env-card${isDefault ? ' env-default' : ''}${e.pinned ? ' env-pinned' : ''}" data-id="${esc(e.id)}">
-    <div class="cust-card-head"><span class="notranslate" style="min-width:0;overflow-wrap:anywhere">${esc(e.name)}</span><span style="display:inline-flex;gap:4px;flex:none;align-items:center">${e.pinned ? `<span class="env-pin-mark" title="${esc(T('Pinned'))}" aria-label="${esc(T('Pinned'))}">${ic('pin', 13)}</span>` : ''}${isDefault ? `<span class="cust-badge env-default-badge" style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 45%, var(--line-2))">${esc(T('Default'))}</span>` : ''}<span class="cust-badge env-type">${esc(typeLabel(T, e.type))}</span></span></div>
+    <div class="cust-card-head"><span class="notranslate" style="min-width:0;overflow-wrap:anywhere">${esc(e.name)}</span><span style="display:inline-flex;gap:4px;flex:none;align-items:center">${e.pinned ? `<span class="env-pin-mark" title="${esc(T('Pinned'))}" aria-label="${esc(T('Pinned'))}">${ic('pin-fill', 13)}</span>` : ''}${isDefault ? `<span class="cust-badge env-default-badge" style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 45%, var(--line-2))">${esc(T('Default'))}</span>` : ''}<span class="cust-badge env-type">${esc(typeLabel(T, e.type))}</span></span></div>
     <p class="mono notranslate">${esc(where || '—')}</p>
     ${more ? `<p class="mono notranslate env-more-folders">${(e.folders || []).map((f) => `+ ${esc(f)}`).join('<br>')}</p>` : ''}
     <p>${facts.map(esc).join(' · ')}</p>

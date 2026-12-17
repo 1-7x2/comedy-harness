@@ -11,7 +11,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { defaultConfigPath, readFileConfig, saveConfig } from './config.mjs';
-import { getStrataBackgroundStatus, installStrataBackgroundServiceSync } from './strata.mjs';
+import { getStrataBackgroundStatus, installStrataBackgroundServiceSync, strataStartAs } from './strata.mjs';
 
 export function defaultRunnerDirs(platform = process.platform, env = process.env, homeDir = os.homedir(), configRunnerDir = '') {
   const dirs = [];
@@ -272,12 +272,12 @@ function installWindowsScheduledTaskFallback({ runnerDir, exec = defaultExec }) 
   }
 }
 
-function syncStrataForService({ configPath, platform, env, homeDir, dryRun, exec }) {
+function syncStrataForService({ configPath, platform, env, homeDir, dryRun, exec, startAs }) {
   const conf = readFileConfig({ configPath, env });
   if (!conf.strataUrl || (conf.strataAutoStart === false && conf.strataStartOnBoot === false)) {
     return { ok: true, skipped: true, reason: 'Strata auto-start is disabled in config.' };
   }
-  const res = installStrataBackgroundServiceSync(conf, { env, platform, exec, homeDir, dryRun });
+  const res = installStrataBackgroundServiceSync(conf, { env, platform, exec, homeDir, dryRun, ...(startAs ? { startAs } : {}) });
   if (res.ok && !dryRun && res.profile && res.profile !== conf.strataProfile) {
     try { saveConfig({ strataProfile: res.profile }, { configPath, env }); } catch { /* best-effort */ }
   }
@@ -301,6 +301,7 @@ export function installService({
   dryRun = false,
   allowElevation = true,
   includeStrata = true,
+  startAs = null, // strataStartAs(): Strata starts without its model in memory
   exec = defaultExec,
 } = {}) {
   const dir = findRunnerDir({ runnerDir, configPath, platform, env, homeDir });
@@ -315,7 +316,7 @@ export function installService({
   }
   const meta = readRunnerMetadata(dir);
   const envSync = syncRunnerEnv({ runnerDir: dir, configPath, dryRun });
-  const strata = includeStrata ? syncStrataForService({ configPath, platform, env, homeDir, dryRun, exec }) : { ok: true, skipped: true };
+  const strata = includeStrata ? syncStrataForService({ configPath, platform, env, homeDir, dryRun, exec, startAs }) : { ok: true, skipped: true };
 
   if (platform === 'win32') {
     const serviceExe = path.join(dir, 'bin', 'RunnerService.exe');
@@ -538,7 +539,7 @@ async function runCli(argv = process.argv.slice(2)) {
     console.log(JSON.stringify(getServiceStatus({ runnerDir }), null, 2));
     return;
   }
-  const res = installService({ runnerDir, auto, dryRun, allowElevation: !noElevation });
+  const res = installService({ runnerDir, auto, dryRun, allowElevation: !noElevation, startAs: await strataStartAs() });
   if (argv.includes('--json')) {
     console.log(JSON.stringify(res, null, 2));
   } else {

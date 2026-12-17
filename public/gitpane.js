@@ -357,13 +357,14 @@ export async function openBranches(ctx, st) {
     <div class="g-br-list" style="max-height:50vh;overflow-y:auto;display:flex;flex-direction:column;gap:var(--gap-5)">
       <div class="group-label">${esc(T('Local branches ({0})', local.length))}</div>${local.map(row).join('') || `<div class="muted" style="font-size:12px">${esc(T('No local branches yet.'))}</div>`}
       ${remote.length ? `<div class="group-label">${esc(T('Only on origin ({0})', remote.length))}</div>${remote.map(row).join('')}` : ''}
+      <div class="muted g-br-none" style="font-size:12px" hidden>${esc(T('No matching branches.'))}</div>
     </div>
     <div class="modal-actions"><button type="button" class="btn" data-bm="close">${esc(T('Close'))}</button></div>`, (el) => {
     el.querySelector('[data-bm=close]').onclick = () => ctx.closeModal();
     const copy = async (name) => ctx.toast((await copyText(name)) ? T('Copied {0}', name) : T('Could not copy.'), false);
     el.querySelector('[data-bm=copy]').onclick = () => copy(cur);
-    const filter = el.querySelector('#gb-q');
-    filter.oninput = () => { const v = filter.value.trim().toLowerCase(); el.querySelectorAll('.g-br-row').forEach((x) => { x.style.display = !v || x.dataset.name.toLowerCase().includes(v) ? '' : 'none'; }); };
+    const filter = el.querySelector('#gb-q'); const none = el.querySelector('.g-br-none');
+    filter.oninput = () => { const v = filter.value.trim().toLowerCase(); el.querySelectorAll('.g-br-row').forEach((x) => { x.style.display = !v || x.dataset.name.toLowerCase().includes(v) ? '' : 'none'; }); none.hidden = [...el.querySelectorAll('.g-br-row')].some((x) => x.style.display !== 'none'); };
     el.querySelector('[data-bm=new]').onclick = async () => {
       const v = await ctx.formDialog(T('New branch'), [
         { key: 'branch', label: T('Branch name'), required: true, placeholder: 'feature/…' },

@@ -57,7 +57,7 @@
 57	Tambah folder
 58	Pilih model
 59	Baca Otomatis
-60	Lepas file untuk melampirkan
+60	Jatuhkan file atau folder untuk melampirkan
 61	Seperti harness sungguhan, minus sertifikat keselamatan.
 62	Tanpa login. Tanpa akun cloud. Tanpa tahu apa yang dikerjakannya (padahal tahu, kebanyakan).
 63	Percakapanmu bepergian lewat file, seperti tahun 1999.
@@ -1244,7 +1244,7 @@
 1258	Variabel yang dibutuhkan, opsional (KEY=value; pisahkan dengan
 1259	Hampir memenuhi konteks model ini; jawaban mungkin melewatkan sebagian isinya
 1260	Lempar dadu: /roll d20, /roll 2d6+3 (tanpa jenis = ditanya dadu mana)
-1261	Beri ★ pada obrolan untuk menyematkannya di sini
+1261	Sematkan obrolan agar tetap ada di sini
 1262	{0} kata
 1263	Ditambahkan ke **{0}**{1}. Pakai **Buka di Obsidian** di atas untuk melihatnya.
 1264	alat
@@ -4206,3 +4206,31 @@
 4283	Ini tidak bisa dibatalkan.
 4284	Batalkan semua pilihan
 4285	all, untuk semua obrolan
+4286	Salin gambar
+4287	Simpan gambar
+4288	Buka tautan
+4289	Gambar disalin
+4290	Gambar tidak bisa disalin: {0}
+4291	{0} disimpan ke unduhan Anda
+4292	Gambar tidak bisa disimpan: {0}
+4293	Gambar tidak bisa dibuka.
+4294	Tautan disalin
+4295	Pesan terakhir
+4296	Pesan terakhir…
+4297	{0} pesan terakhir yang muncul di sudut, yang terbaru di atas. Semuanya hilang saat Comedy Harness ditutup.
+4298	Belum ada pesan.
+4299	Salin semua
+4304	Hapus dari Baru dipakai
+4305	Tidak ada model yang cocok.
+4306	Tidak ada cabang yang cocok.
+4307	Browser tidak memberi tahu lokasi “{0}”. Pilih di jendela yang terbuka.
+4308	terpotong: {0} huruf pertama dari {1}
+4309	1 halaman pindaian
+4310	{0} halaman pindaian
+4311	{0} halaman pertama dibaca
+4312	Tidak ada teks di pindaian ini, dan model ini tidak bisa melihat gambar
+4313	Halaman PDF ini tidak bisa dibuka.
+4314	Halaman PDF ini tidak bisa dibuka: {0}
+4315	PDF ini hasil pindaian. Membaca halamannya di Linux memerlukan poppler. Pasang dulu (Debian dan Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler), lalu coba lagi.
+4316	Terlalu panjang untuk model ini (sekitar {0}k dari {1}k token); bagian akhirnya akan terpotong
+4317	Strata mulai tanpa modelnya di memori. Modelnya dimuat saat dipakai, seperti model Ollama.

@@ -58,7 +58,7 @@
 57	Ordner hinzufügen
 58	Modell wählen
 59	Auto-Lesen
-60	Dateien zum Anhängen ablegen
+60	Dateien oder einen Ordner hier ablegen
 61	Wie ein echtes Geschirr, nur ohne Sicherheitszertifikat.
 62	Keine Anmeldung. Kein Cloud-Konto. Keine Ahnung, was es tut (meistens schon).
 63	Deine Unterhaltungen reisen per Datei, wie 1999.
@@ -1247,7 +1247,7 @@
 1258	Benötigte Variablen, optional (KEY=value; getrennt durch
 1259	Füllt den Kontext dieses Modells fast aus; Antworten können Teile davon übersehen
 1260	Würfeln: /roll d20, /roll 2d6+3 (ohne Typ = fragt, welcher Würfel)
-1261	Markiere einen Chat mit ★, um ihn hier anzuheften
+1261	Hefte einen Chat an, um ihn hier zu behalten
 1262	{0} Wörter
 1263	Zu **{0}** hinzugefügt{1}. Nutze oben **In Obsidian öffnen**, um es zu sehen.
 1264	Werkzeuge
@@ -4209,3 +4209,31 @@
 4283	Das lässt sich nicht rückgängig machen.
 4284	Auswahl aufheben
 4285	all, für alle Chats
+4286	Bild kopieren
+4287	Bild speichern
+4288	Link öffnen
+4289	Bild kopiert
+4290	Das Bild konnte nicht kopiert werden: {0}
+4291	{0} in deinen Downloads gespeichert
+4292	Das Bild konnte nicht gespeichert werden: {0}
+4293	Das Bild konnte nicht geöffnet werden.
+4294	Link kopiert
+4295	Letzte Meldungen
+4296	Letzte Meldungen…
+4297	Die letzten {0} Meldungen aus der Ecke, die neuesten zuerst. Sie sind weg, wenn Comedy Harness geschlossen wird.
+4298	Noch keine Meldungen.
+4299	Alles kopieren
+4304	Aus „Zuletzt verwendet“ entfernen
+4305	Keine passenden Modelle.
+4306	Keine passenden Branches.
+4307	Ein Browser verrät nicht, wo „{0}“ liegt. Wähle den Ordner im Fenster, das sich öffnet.
+4308	gekürzt: erste {0} von {1} Zeichen
+4309	1 gescannte Seite
+4310	{0} gescannte Seiten
+4311	die ersten {0} werden gelesen
+4312	In diesem Scan wurde kein Text gefunden, und dieses Modell kann keine Bilder sehen
+4313	Die Seiten dieser PDF konnten nicht geöffnet werden.
+4314	Die Seiten dieser PDF konnten nicht geöffnet werden: {0}
+4315	Diese PDF ist ein Scan. Um ihre Seiten unter Linux zu lesen, wird poppler gebraucht. Installiere es (Debian und Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler) und versuche es erneut.
+4316	Zu lang für dieses Modell (etwa {0}k von {1}k Tokens); das Ende wird abgeschnitten
+4317	Strata startet ohne sein Modell im Speicher. Es wird geladen, wenn du es nutzt, wie ein Modell von Ollama.

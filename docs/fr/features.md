@@ -50,7 +50,7 @@ Tout ce que fait Comedy Harness, en un coup d’œil, ainsi que le fonctionnemen
 - **Modèle** : choisir un modèle ne change que la discussion en cours. Les autres discussions gardent le leur, et les nouvelles discussions démarrent avec celui par défaut. Pour changer le modèle par défaut, ouvrez le menu des modèles et appuyez sur **Utiliser celui-ci** sous *Nouvelles discussions*.
 - **Ce que vous tapez** : chaque discussion garde son propre texte non envoyé et ses pièces jointes. Changez de discussion et la zone affiche le brouillon de cette discussion, ou rien. Les brouillons survivent à un rechargement ; les pièces jointes durent jusqu’à la fermeture de l’application. Modifier un ancien message met votre brouillon de côté et le ramène ensuite.
 - Les **nouvelles discussions** partent de zéro : le modèle par défaut, le mode Agent et l’autorisation du projet. Seul le dossier du projet vient de la discussion où vous étiez.
-- **Le bouton +** ouvre un menu : **Ajouter des fichiers ou des photos** (le sélecteur de fichiers, comme avant) et **Ajouter un dossier**. Un dossier accompagne votre message sous forme d’une liste de son contenu, sur trois niveaux de profondeur, les dossiers générés et les gros fichiers étant signalés plutôt que listés. L’IA peut lire les fichiers d’un dossier que vous avez ajouté sans demander à chaque fois (écrire dedans demande toujours).
+- **Le bouton +** ouvre un menu : **Ajouter des fichiers ou des photos** (le sélecteur de fichiers, comme avant) et **Ajouter un dossier**. Un dossier accompagne votre message sous forme d’une liste de son contenu, sur trois niveaux de profondeur, les dossiers générés et les gros fichiers étant signalés plutôt que listés. L’IA peut lire les fichiers d’un dossier que vous avez ajouté sans demander à chaque fois (écrire dedans demande toujours). Un dossier peut aussi être déposé ou collé dans le chat. Un PDF numérisé est lu page par page (jusqu’à 30 pages, et un modèle qui voit les images reçoit aussi les 8 premières ; sous Linux, il faut `poppler-utils`), et un texte de plus de 120 000 lettres est coupé, ce que dit son étiquette.
 
 <a id="fork-a-chat-and-focus-mode"></a>
 
@@ -96,7 +96,7 @@ Avec un coffre connecté, toute IA qui travaille sur un projet le connaît, un p
 
 ## Raccourcis
 
-Ctrl+N nouvelle discussion · Ctrl+K recherche · Enter envoyer · Shift+Enter nouvelle ligne · Esc arrêter / annuler · Enter pendant que l’IA répond met le message en file d’attente (plusieurs s’enchaînent dans l’ordre) · ↑ dans une zone vide reprend le dernier message en file · Alt+Shift+F mode concentration · Alt+Shift+Z revenir en arrière · clic droit sur le titre de la discussion ou la pastille du dossier : ouvrir dans VS Code / Antigravity / l’Explorateur, copier le chemin · Sur un Mac : ⌘ à la place de Ctrl, et ⌘[ et ⌘] pour reculer et avancer
+Ctrl+N nouvelle discussion · Ctrl+K recherche · Enter envoyer · Shift+Enter nouvelle ligne · Esc arrêter / annuler · Enter pendant que l’IA répond met le message en file d’attente (plusieurs s’enchaînent dans l’ordre) · ↑ dans une zone vide reprend le dernier message en file, ou ce que vous avez envoyé en dernier · Alt+Shift+F mode concentration · Alt+Shift+Z revenir en arrière · clic droit sur le titre de la discussion ou la pastille du dossier : ouvrir dans VS Code / Antigravity / l’Explorateur, copier le chemin · Sur un Mac : ⌘ à la place de Ctrl, et ⌘[ et ⌘] pour reculer et avancer
 
 ---
 

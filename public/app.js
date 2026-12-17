@@ -11,6 +11,9 @@ import { fileTitle } from '/filename.js';
 import { osWords, hasWsl, joinIn } from '/os.js';
 import { forVision } from '/topng.js';
 import { MAC, mainKey, heldKeys, keyName, keyCaps, macKeys } from '/keys.js';
+import { ageOf, SHORT_UNIT } from '/age.js';
+import { findJokeTags } from '/tonetag.js';
+import { needsDate, dateNote } from '/datenote.js';
 import { titleFromMessages, firstAsked } from '/chattitle.js';
 import { fold } from '/chatsearch.js';
 import { byDate } from '/chatgroups.js';
@@ -40,7 +43,10 @@ import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/pr
 import { asksAbout, abilityNote } from '/abilities.js';
 import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tr as trUi, tIn, num, dec, many, spanText, dateLocale, useMacKeys, ago, shortTime, htmlLang, ensureLang, localize } from '/i18n.js';
 import { detectLang, isStopword } from '/plugins/lang.js';
-import { openImageViewer, SENT_HINT } from '/annotate.js';
+import { openImageViewer, SENT_HINT, viewerActs } from '/annotate.js';
+import { copyPicture, savePicture, lightPicture } from '/picacts.js';
+import { createNotices, recentHtml } from '/notices.js';
+import { MAX_TEXT, cutText, cutNote } from '/cuttext.js';
 import { UI_RULE, UI_RULE_LEAN, UI_NOTE, asksForUi, withoutUi } from '/genui.js'; // interactive replies: ```ui blocks
 import { setupUiView, withMessage, paintCarousels, learnPictures, learnFromChat, pictureInfo, webPictureItem, pictureSheet } from '/genuiview.js';
 import { FIND_IMAGES_TOOL, FIND_IMAGES_DESCRIPTION, FIND_IMAGES_PARAMS, PICTURES_RULE, PICTURES_RULE_LEAN, WITH_PICTURES_NOTE, picturesForEach, wantsPictures, pictureQuery, finishPictures, pictureNames, plainPictures, picturesNote } from '/webpics.js';
@@ -199,7 +205,8 @@ const SLANG_WORDS = Object.keys(SLANG).filter((k) => /^[\p{L}’ ]+$/u.test(k));
 const SLANG_EMOJI = Object.keys(SLANG).filter((k) => !SLANG_WORDS.includes(k));
 const SLANG_RE = new RegExp(`(^|[^\\p{L}\\p{N}_-])(${SLANG_WORDS.sort((a, b) => b.length - a.length).map((k) => k.replace(/’/g, '[’\']').replace(/ /g, '\\s+')).join('|')})(?=$|[^\\p{L}\\p{N}_-])`, 'giu');
 
-// Tone tags in prose (not in code, not in command lines), with their positions.
+// Tone tags in prose (not in code, not in command lines), with their positions. /j and /hj count anywhere in a message,
+// also in the middle of a sentence or straight after a word (public/tonetag.js); the others end a sentence.
 function findToneTags(text) {
   const out = []; let offset = 0; let fence = false;
   for (const line of String(text || '').split('\n')) {
@@ -208,14 +215,15 @@ function findToneTags(text) {
       const masked = line.replace(/`[^`]*`/g, (x) => ' '.repeat(x.length));
       for (const mt of masked.matchAll(TONE_RE)) {
         const tag = mt[2].toLowerCase();
-        if (!TONE_TAGS[tag]) continue;
+        if (!TONE_TAGS[tag] || tag === 'j' || tag === 'hj') continue;
         const start = offset + mt.index + mt[1].length;
         out.push({ start, end: start + 1 + mt[2].length, tag, meaning: TONE_TAGS[tag] });
       }
     }
     offset += line.length + 1;
   }
-  return out;
+  for (const x of findJokeTags(text)) out.push({ ...x, meaning: TONE_TAGS[x.tag] });
+  return out.sort((a, b) => a.start - b.start);
 }
 const stripToneTags = (text) => { let t = String(text || ''); for (const x of findToneTags(t).reverse()) t = t.slice(0, x.start) + t.slice(x.end); return t; };
 function toneNote(text) {
@@ -610,23 +618,18 @@ async function api(path, opts = {}) {
 }
 const ollama = (path, payload, method = 'POST') => api('/api/llm/ollama', { method: 'POST', body: JSON.stringify({ path, method, payload }) });
 
-function toast(text, bad = false) {
-  const t = document.createElement('div');
-  t.className = `toast${bad ? ' bad' : ''}`;
-  t.textContent = text;
-  $('#toasts').append(t);
-  // Long ones (a step to take afterwards) stay long enough to read: about 60 ms a character, up to 12 s.
-  setTimeout(() => t.remove(), Math.min(12000, Math.max(bad ? 6000 : 3200, String(text).length * 60)));
-}
-// Something small was deleted: a bar that can bring it back for 8 seconds (longer while the mouse is on it).
-function undoToast(text, undo) {
-  const t = document.createElement('div');
-  t.className = 'toast undo'; t.setAttribute('role', 'status');
-  t.innerHTML = `<span class="notranslate">${esc(text)}</span><button type="button">${esc(T('Undo'))}</button>`;
-  let timer = 0; const start = () => { clearTimeout(timer); timer = setTimeout(() => t.remove(), 8000); };
-  t.onpointerenter = () => clearTimeout(timer); t.onpointerleave = start;
-  t.querySelector('button').onclick = async () => { clearTimeout(timer); t.remove(); try { await undo(); } catch (e) { toast(e.message, true); } };
-  $('#toasts').append(t); start();
+// The messages in the corner (public/notices.js): they wait while the mouse is on them, can be closed and looked at again.
+const copyPlain = async (t) => { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } };
+const notices = createNotices({ box: () => $('#toasts'), esc, T, ic: (n) => ic(n), copy: copyPlain });
+function toast(text, bad = false) { return notices.toast(text, bad); }
+function undoToast(text, undo) { return notices.undoToast(text, undo); }
+function openRecentNotices() {
+  const list = notices.recent(); const time = (at) => new Date(at).toLocaleTimeString(timeLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  openModal(`<h2>${esc(T('Recent messages'))}</h2><p class="sub">${esc(T('The last {0} messages that came up in the corner, newest first. They are gone when Comedy Harness closes.', 20))}</p>${recentHtml(list, { esc, T, time })}
+    <div class="modal-actions">${list.length ? `<button class="btn" data-x="copy">${esc(T('Copy all'))}</button>` : ''}<button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
+    el.querySelector('[data-x=close]').onclick = closeModal;
+    const c = el.querySelector('[data-x=copy]'); if (c) c.onclick = async () => { const ok = await copyPlain([...el.querySelectorAll('.notice-row')].map((r) => [...r.children].map((x) => x.textContent).join('  ')).join('\n')); toast(ok ? 'Copied' : T('Could not copy.'), !ok); };
+  });
 }
 // Takes item i out of a list in the settings (a saved prompt, a memory) and offers to put it back where it was.
 async function deleteWithUndo(key, i, name, page, draw) {
@@ -693,7 +696,7 @@ async function init() {
     setSearchEngine: (id) => { state.settings.browserSearch = id; api('/api/settings', { method: 'PUT', body: JSON.stringify({ browserSearch: id }) }).catch((e) => toast(e.message, true)); },
     putInMessage: (text) => { const input = $('#input'); input.value = `${input.value ? `${input.value}\n` : ''}${text}`; autosize(); updateComposer(); input.focus(); },
     attachText: (name, text) => {
-      state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n…[truncated]` : text });
+      state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', ...cutText(text) });
       renderAttachments(); keepDraft(); $('#input').focus(); toast(T('Attached “{0}”', name));
     },
     attachImage: (name, dataUrl) => {
@@ -1213,15 +1216,16 @@ function renderModelMenu() {
   const prevFilter = $('#mm-filter', menu);
   const filterText = prevFilter?.value || '';
   const hadFocus = prevFilter && document.activeElement === prevFilter;
+  const at = $('.mm-list', menu)?.scrollTop || 0; // drawn again while open (a pin, an effort): the list stays where it was
   const m = activeModel();
   const cur = modelKey(m);
   const pins = (state.settings.pinnedModels || []).map((r) => allModels().find((x) => x.provider === r?.provider && x.name === r?.name)).filter(Boolean); const isPinned = new Set(pins.map(modelKey));
-  const star = (x) => { const on = isPinned.has(modelKey(x)); return `<button type="button" class="m-star${on ? ' on' : ''}" data-pin-model="${esc(modelKey(x))}" title="${esc(T(on ? 'Unpin' : 'Pin to the top'))}" aria-pressed="${on}">${ic(on ? 'star-fill' : 'star')}</button>`; };
-  const row = (x, recent) => {
+  const pin = (x) => { const on = isPinned.has(modelKey(x)); return `<button type="button" class="m-pin${on ? ' on' : ''}" data-pin-model="${esc(modelKey(x))}" title="${esc(T(on ? 'Unpin' : 'Pin to the top'))}" aria-pressed="${on}">${pinIcon(on)}</button>`; };
+  const row = (x, recent, gone = false) => { // gone: with an x that takes it off the recently used ones
     const caps = (x.caps || []).filter((c) => ['vision', 'tools', 'thinking'].includes(c)).map((c) => `<span class="badge ${c}">${c}</span>`).join(' ');
     const info = x.provider === 'ollama' ? [x.params, fmtBytes(x.size)].filter(Boolean).join(' · ') : [x.ctx ? `${x.ctx >= 1e6 ? `${num(+(x.ctx / 1e6).toFixed(1))}M` : `${Math.round(x.ctx / 1000)}k`} ctx` : '', x.local && x.loaded === false ? T('not loaded') : ''].filter(Boolean).join(' · ');
     const find = `${x.label || ''} ${x.name} ${x.provider === 'ollama' ? 'ollama local' : `${providerName(x.provider)}${x.local ? ' local' : ''}`}`.toLowerCase();
-    return `<div class="m-item ${modelKey(x) === cur ? 'sel' : ''}" data-key="${esc(modelKey(x))}" data-find="${esc(find)}"${recent ? ' data-recent="1"' : ''} title="${esc(x.name)}" data-keep="title"><span class="notranslate">${esc(x.label || x.name)}</span> ${caps}<small>${esc(recent ? `${x.provider === 'ollama' ? 'Ollama' : providerName(x.provider)}${info ? ` · ${info}` : ''}` : info)}</small>${star(x)}</div>`;
+    return `<div class="m-item ${modelKey(x) === cur ? 'sel' : ''}" data-key="${esc(modelKey(x))}" data-find="${esc(find)}"${recent ? ' data-recent="1"' : ''} title="${esc(x.name)}" data-keep="title"><span class="notranslate">${esc(x.label || x.name)}</span> ${caps}<small>${esc(recent ? `${x.provider === 'ollama' ? 'Ollama' : providerName(x.provider)}${info ? ` · ${info}` : ''}` : info)}</small>${pin(x)}${gone ? `<button type="button" class="m-pin m-gone" data-recent-x="${esc(modelKey(x))}" title="${esc(T('Remove from Recently used'))}" aria-label="${esc(T('Remove from Recently used'))}">${ic('x')}</button>` : ''}</div>`;
   };
   const item = (x) => row(x, false); // one argument: it is used with .map
   const provs = configuredProviders();
@@ -1231,7 +1235,7 @@ function renderModelMenu() {
   // lists each model once.
   const recent = allModels().length > 6 ? (state.settings.recentModels || []).map((r) => allModels().find((x) => x.provider === r?.provider && x.name === r?.name)).filter(Boolean) : [];
   if (pins.length) h += `<div class="m-group">${esc(T('Pinned'))}</div>${pins.map((x) => row(x, true)).join('')}`; // the ones you keep, in the order you pinned them
-  if (recent.length > 1) h += `<div class="m-group mm-recent">${esc(T('Recently used'))}</div>${recent.map((x) => row(x, true)).join('')}`;
+  if (recent.length > 1) h += `<div class="m-group mm-recent"><span>${esc(T('Recently used'))}</span><button type="button" class="m-clear" data-recent-clear>${esc(T('Clear'))}</button></div>${recent.map((x) => row(x, true, true)).join('')}`;
   const vms = virtualModels(); // Auto Router (lib/router.js): picks a model for each turn
   if (vms.length) h += `<div class="m-group">${esc(T('Auto Router'))}</div>${vms.map(item).join('')}`;
   if (!provs.length) h += `<div class="m-group">Cloud models</div><div class="m-item" data-action="settings"><span>Add an API key in Settings → (${CLOUD_COUNT} providers)</span></div>`;
@@ -1247,13 +1251,14 @@ function renderModelMenu() {
     h += `<div class="m-group"><span class="notranslate">${esc(e.name)}</span> · ${esc(T('on this computer'))}</div>`;
     h += state.models.engines.filter((x) => x.provider === e.id).map(item).join('') || `<div class="m-item muted" data-action="engines"><span>${esc(T('No models loaded'))}</span></div>`;
   }
-  h += '</div>';
+  h += `<div class="mm-none muted hidden">${esc(T('No matching models.'))}</div></div>`;
   h += `<div class="mm-row effort"><span>Effort${canThink(m) ? '' : '<small>This model has no thinking control</small>'}</span><div class="seg">${EFFORTS.map(([k, l]) => `<button data-effort="${k}" class="${k === effortOf() && canThink(m) ? 'on' : ''}" ${canThink(m) ? '' : 'disabled'}>${l}</button>`).join('')}</div></div>`;
   h += `<label class="mm-row"><span>Web search<small>Let the AI look things up online when it helps</small></span><input type="checkbox" class="switch" id="web-switch" ${state.settings.webSearch !== false ? 'checked' : ''}></label>`;
   // The model above belongs to this chat only; new chats start with the one used last (newChatModel).
   h += '<div class="mm-row"><span>New chats<small>Start with the model you used last</small></span></div>';
   h += '<div class="m-sep"></div><div class="m-item" data-action="keys"><span>API keys and providers…</span></div><div class="m-item" data-action="models"><span>Manage local models…</span></div>';
   menu.innerHTML = h;
+  if (at) $('.mm-list', menu).scrollTop = at;
   reserveBold(menu);
   const f = $('#mm-filter', menu);
   if (f) { filterModelMenu(f.value); if (hadFocus) { f.focus(); f.selectionStart = f.selectionEnd = f.value.length; } }
@@ -1282,6 +1287,7 @@ function filterModelMenu(q) {
     while (n && !n.classList.contains('m-group')) { if (!n.classList.contains('hidden')) any = true; n = n.nextElementSibling; }
     g.classList.toggle('hidden', !any);
   }
+  $('.mm-none', menu)?.classList.toggle('hidden', !words.length || $$('.mm-list .m-item', menu).some((el) => !el.classList.contains('hidden')));
 }
 // Every conversation keeps its own model: picking one here changes only this chat (other chats keep theirs). The
 // next new chat starts with the model picked or sent with last (newChatModel); the default is only a fallback.
@@ -1350,13 +1356,19 @@ function newChatModel() {
 // The model menu's "Recently used": the last few models picked or sent with, newest first, so a model used a moment
 // ago is one click away instead of a search or a scroll through every provider.
 const RECENT_MODELS = 5;
-// The star in the model menu: keeps a model at its top (settings.pinnedModels).
+// The pin in the model menu: keeps a model at its top (settings.pinnedModels).
 function pinModel(key) {
   const m = allModels().find((x) => modelKey(x) === key); if (!m) return;
   const list = (state.settings.pinnedModels || []).filter((x) => x?.name); const rest = list.filter((x) => !(x.provider === m.provider && x.name === m.name));
   state.settings.pinnedModels = rest.length < list.length ? rest : [...list, { provider: m.provider, name: m.name }];
   api('/api/settings', { method: 'PUT', body: JSON.stringify({ pinnedModels: state.settings.pinnedModels }) }).catch((e) => toast(e.message, true));
-  const at = $('.mm-list', $('#model-menu'))?.scrollTop || 0; renderModelMenu(); const box = $('.mm-list', $('#model-menu')); if (box) box.scrollTop = at;
+  renderModelMenu();
+}
+// The x beside a recently used model, and Clear for all of them. One that is used again comes back.
+function forgetRecent(key) {
+  state.settings.recentModels = key ? (state.settings.recentModels || []).filter((x) => modelKey(x) !== key) : [];
+  api('/api/settings', { method: 'PUT', body: JSON.stringify({ recentModels: state.settings.recentModels }) }).catch((e) => toast(e.message, true));
+  renderModelMenu();
 }
 function noteModelUsed(m) {
   if (!m?.name || m.provider === 'studio') return;
@@ -1548,7 +1560,7 @@ function envCtx(s) {
 }
 function attachTextToComposer(name, text) {
   text = String(text || '');
-  state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n…[truncated]` : text });
+  state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', ...cutText(text) });
   renderAttachments(); keepDraft(); $('#input').focus(); toast(T('Attached “{0}”', name));
 }
 function setComposerText(text) {
@@ -2443,7 +2455,7 @@ function openChatPicker(preselect = []) {
 async function renameSession(id) {
   const s = state.loaded.get(id) || fromTree(await api(`/api/sessions/${encodeURIComponent(id)}`));
   state.loaded.set(id, s);
-  const name = await promptDialog('Rename chat', s.title);
+  const name = await promptDialog('Rename chat', s.title, 'Rename');
   if (name == null || !name.trim()) return;
   s.title = name.trim().slice(0, 120);
   touch(s, true, true);
@@ -2459,14 +2471,13 @@ async function togglePin(id) {
 
 // ------------------------------------------------------------------ rendering: sidebar & header
 const ic = (n, cls = '') => `<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`;
+// The one pin, wherever something can be pinned (chats, models, environments): filled and in the accent colour when it is.
+const pinIcon = (on = true) => ic(on ? 'pin-fill' : 'pin', on ? 'pin' : '');
 // Clock times in the app's language (the system's format in English).
 const timeLocale = () => (uiLang() === 'en' ? [] : htmlLang());
-const SHORT_UNIT = { minute: 'm', hour: 'h', day: 'd', week: 'w', year: 'y' };
 function rel(ts) {
-  const m = Math.floor((Date.now() - ts) / 60000);
-  if (m < 1) return T('now');
-  const d = Math.floor(m / 1440);
-  const [n, unit] = m < 60 ? [m, 'minute'] : m < 1440 ? [Math.floor(m / 60), 'hour'] : d < 7 ? [d, 'day'] : d < 365 ? [Math.floor(d / 7), 'week'] : [Math.floor(d / 365), 'year'];
+  const [n, unit] = ageOf(ts); // weeks, then calendar months, then years (public/age.js)
+  if (n < 1) return T('now');
   return shortTime(n, unit) || `${n}${SHORT_UNIT[unit]}`; // "5m", or the app's language's short form ("5 mnt", "5分")
 }
 // 678, 2.1k, 12k: tokens in short, in the app's language.
@@ -2483,10 +2494,7 @@ function usageWords(u) {
 function agoText(ts) {
   const s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
   if (s < 45) return T('just now');
-  const m = Math.max(1, Math.round(s / 60));
-  const h = Math.floor(m / 60);
-  const d = Math.floor(h / 24);
-  const [v, unit] = m < 60 ? [m, 'minute'] : h < 24 ? [h, 'hour'] : d < 7 ? [d, 'day'] : d < 30 ? [Math.floor(d / 7), 'week'] : d < 365 ? [Math.floor(d / 30), 'month'] : [Math.floor(d / 365), 'year'];
+  const [v, unit] = s < 3570 ? [Math.max(1, Math.round(s / 60)), 'minute'] : ageOf(Math.min(ts, Date.now() - 3600000));
   return ago(v, unit) || (unit === 'day' && v === 1 ? 'yesterday' : `${v} ${unit}${v === 1 ? '' : 's'} ago`); // the app's language: "5 menit yang lalu", "kemarin"
 }
 setInterval(() => { for (const el of document.querySelectorAll('.msg-age[data-ts]')) { const t = agoText(Number(el.dataset.ts)); if (el.textContent !== t) el.textContent = t; } }, 30000);
@@ -2511,7 +2519,7 @@ function renderProjects() {
     const chats = state.sessions.filter((s) => chatProject(s)?.id === p.id && (state.showArchived || !s.archived)).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updated - a.updated);
     const active = state.activeProjectId === p.id || chatProject(state.current)?.id === p.id;
     const children = open ? `<div class="proj-children">${chats.length
-      ? chats.map((c) => `<div class="proj-chat ${state.current?.id === c.id ? 'on' : ''}" draggable="true" data-open-id="${esc(c.id)}" title="${esc(shownTitle(c.title))}" data-keep="title">${runDot(c.id)}<span class="t">${esc(shownTitle(c.title))}${c.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(c.id)}${tagsHtml(c, 2)}</span><span class="age">${c.pinned ? ic('star-fill', 'pin') : ''}${rel(c.updated)}</span><button class="icon-btn pc-del" data-chat-del title="Delete chat">${ic('x')}</button></div>`).join('')
+      ? chats.map((c) => `<div class="proj-chat ${state.current?.id === c.id ? 'on' : ''}" draggable="true" data-open-id="${esc(c.id)}" title="${esc(shownTitle(c.title))}" data-keep="title">${runDot(c.id)}<span class="t">${esc(shownTitle(c.title))}${c.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(c.id)}${tagsHtml(c, 2)}</span><span class="age">${c.pinned ? pinIcon() : ''}${rel(c.updated)}</span><button class="icon-btn pc-del" data-chat-del title="Delete chat">${ic('x')}</button></div>`).join('')
       : '<div class="proj-empty">No conversations yet. Drag one here.</div>'}</div>` : '';
     return `<div class="proj-item ${active ? 'active' : ''} ${open ? 'open' : 'closed'} ${chats.length ? 'has-items' : ''}" data-proj="${esc(p.id)}">
       <div class="proj-head" draggable="true" title="${esc(p.path)} (${open ? 'Click to collapse' : 'Closed — click to expand'}. Drag to reorder.)">
@@ -2605,8 +2613,8 @@ function tagsHtml(s, most) {
 function sessionItem(s, snippet, at) {
   const active = state.current?.id === s.id ? 'active' : '';
   const running = runDot(s.id);
-  const actions = s.draft ? '' : `<span class="s-time">${s.pinned ? ic('star-fill', 'pin') : ''}${rel(s.updated)}</span><span class="s-actions">
-      <button class="icon-btn" data-act="pin" title="${s.pinned ? 'Unpin' : 'Pin'}">${ic(s.pinned ? 'star-fill' : 'star')}</button>
+  const actions = s.draft ? '' : `<span class="s-time">${s.pinned ? pinIcon() : ''}${rel(s.updated)}</span><span class="s-actions">
+      <button class="icon-btn" data-act="pin" title="${s.pinned ? 'Unpin' : 'Pin'}">${pinIcon(!!s.pinned)}</button>
       <button class="icon-btn" data-act="rename" title="Rename">${ic('pencil')}</button>
       <button class="icon-btn" data-act="export" title="Export this chat">${ic('download')}</button>
       <button class="icon-btn" data-act="delete" title="Delete">${ic('x')}</button></span>`;
@@ -3044,7 +3052,7 @@ async function renderAuxPaneInner() {
     $('#tasks-refresh', body).onclick = async () => { const r = await api('/api/tasks'); state.tasks = r.tasks || []; renderAuxPane(); };
     $('#tasks-clear', body).onclick = async () => { await api('/api/tasks', { method: 'POST', body: JSON.stringify({ action: 'clear' }) }); state.tasks = (await api('/api/tasks')).tasks || []; renderAuxPane(); };
     $('#tasks-new', body).onclick = async () => {
-      const cmd = await promptDialog('Run background command', '');
+      const cmd = await promptDialog('Run background command', '', 'Run');
       if (!cmd) return;
       let confirmed = false;
       try {
@@ -3061,7 +3069,7 @@ async function renderAuxPaneInner() {
       const act = b.dataset.tact;
       if (act === 'kill') await api('/api/tasks', { method: 'POST', body: JSON.stringify({ action: 'kill', task_id: id }) });
       else if (act === 'stdin') {
-        const txt = await promptDialog(`Send stdin to ${id}`, '');
+        const txt = await promptDialog(`Send stdin to ${id}`, '', 'Send');
         if (txt != null) await api('/api/tasks', { method: 'POST', body: JSON.stringify({ action: 'send_input', task_id: id, input: `${txt}\n` }) });
       } else await api('/api/tasks', { method: 'POST', body: JSON.stringify({ action: 'status', task_id: id }) });
       state.tasks = (await api('/api/tasks')).tasks || []; renderAuxPane();
@@ -3173,7 +3181,7 @@ async function renderAuxPaneInner() {
       $('#br-ex-copy', body).onclick = async () => { try { await navigator.clipboard.writeText(ex.text); toast(many(ex.words, 'Copied 1 word', 'Copied {0} words')); } catch { toast('Couldn’t copy here', true); } };
       $('#br-ex-add', body).onclick = () => {
         const name = `${String(ex.title || 'page').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'page'}.txt`;
-        state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', text: `${ex.url}\n\n${ex.text.length > MAX_TEXT ? `${ex.text.slice(0, MAX_TEXT)}\n…[truncated]` : ex.text}` });
+        state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', ...cutText(`${ex.url}\n\n${ex.text}`) });
         renderAttachments(); keepDraft(); $('#input').focus(); toast(`Attached “${name}”`);
       };
       $('#br-ex-close', body).onclick = () => { state.browserState = { ...st, extracted: null }; renderAuxPane(); };
@@ -3513,7 +3521,7 @@ function messageInner(s, m) {
     // hidden picture numbers plugin, public/plugins/imagetags.js); a video read frame by frame opens its frames.
     const nums = (m.attachments || []).some((a) => a.kind === 'image') ? numberImages(s.messages) : null;
     const imgs = (m.attachments || []).filter((a) => a.kind === 'image').map((a) => `<figure class="att-fig"><img src="data:${esc(a.mime)};base64,${a.data}" alt="${esc(a.name)}" title="${esc(a.name)}">${nums?.get(a) ? `<figcaption>${esc(T('Image {0}', nums.get(a)))}</figcaption>` : ''}</figure>`).join('');
-    const files = (m.attachments || []).filter((a) => a.kind !== 'image').map((a) => `<span class="file-pill">${ic(a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file', 'inl')} <span class="notranslate">${esc(a.name)}</span>${a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : ''}${a.kind === 'audio' ? soundInfo(a) : ''}${a.kind === 'video' && a.fps && a.frames?.length ? ` · <button type="button" class="pill-link" data-frames="${esc(m.id)}|${esc(a.id || '')}">${esc(many(numberedFrames(a).length, '1 frame', '{0} frames'))}</button>` : ''}${a.soundPic ? ` · <button type="button" class="pill-link" data-soundpic="${esc(m.id)}|${esc(a.id || '')}">${esc(T('Sound picture'))}</button>` : ''}</span>`).join('');
+    const files = (m.attachments || []).filter((a) => a.kind !== 'image').map((a) => `<span class="file-pill">${ic(a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file', 'inl')} <span class="notranslate">${esc(a.name)}</span>${a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : ''}${a.kind === 'audio' ? soundInfo(a) : ''}${a.kind === 'text' ? textInfo(a) : ''}${a.kind === 'video' && a.fps && a.frames?.length ? ` · <button type="button" class="pill-link" data-frames="${esc(m.id)}|${esc(a.id || '')}">${esc(many(numberedFrames(a).length, '1 frame', '{0} frames'))}</button>` : ''}${a.soundPic ? ` · <button type="button" class="pill-link" data-soundpic="${esc(m.id)}|${esc(a.id || '')}">${esc(T('Sound picture'))}</button>` : ''}</span>`).join('');
     // What it quoted (Ask about this / Quote): a line above it, like a reply; a click goes back to where it came from.
     const quotes = (m.quotes || []).map((q, i) => `<button type="button" class="msg-quote" data-quote-go="${esc(m.id)}|${i}" title="${esc(T('Show where this is from'))}">${ic('reply')}<span class="notranslate">${esc(quoteLabel(q, 90))}</span></button>`).join('');
     return `${quotes}${imgs || files ? `<div class="attach-thumbs">${imgs}${files}</div>` : ''}
@@ -6016,7 +6024,10 @@ function buildMessages(s, model, sys) {
       if (MCP_WORDS.test(userWords(m))) text += `\n\n${mcpNote(mcpSummary(s), { canManage: !['chat', 'plan'].includes(s.mode) && !s.subagent })}`; // and "MCP" is the Model Context Protocol
       // Today's date goes with the newest message, not in the system prompt, so the prompt stays the same from turn to
       // turn (and from day to day) and a provider's prompt cache keeps hitting.
-      if (idx === lastUser) text += `\n\n[Today: ${new Date().toDateString()}]`;
+      // Only when the answer may need it, and said to be from the app: a model answered "hi" with the date (public/datenote.js).
+      const said = idx === lastUser ? stripToneTags(userWords(m)) : '';
+      const talk = s.mode === 'chat' || (said.length <= 240 && !(m.attachments || []).length && !HEAVY_TURN.test(said) && !HEAVY_TURN.test(intentText(said)));
+      if (idx === lastUser && (s.subagent || s.automation || needsDate(said, { chat: talk }))) text += `\n\n${dateNote()}`;
       if (idx === lastUser && lookupRedo.has(s.id)) text += `\n\n${lookupNote(lookupRedo.get(s.id))}`;
       if (idx === lastUser && jokeRedo.has(s.id)) text += `\n\n${redoNote(jokeRedo.get(s.id))}`;
       if (pages && idx === lastUser) text += `\n\n${pagesNote(pages)}`;
@@ -6197,10 +6208,17 @@ async function postStream(url, body, signal, extraHeaders = {}) {
 // ---- cloud providers. Three wire formats cover every provider in providers.js (OpenAI, Anthropic, Responses).
 // replay: the id of a reply the server kept (an adopted turn): read again instead of asked for.
 async function streamCloud(s, m, model, messages, tools, signal, replay = '', opts = {}) {
+  // A model server that is up without its model in memory (Strata, LM Studio) loads it now, which can take minutes: the
+  // chat says so until the first words come, as for Ollama.
+  const cold = !replay && isLocalModel(model) && model.loaded === false;
+  if (cold) { m.loadingModel = model.label || model.name; if (!m.detached) { updateMessageEl(s, m); renderLiveHint(s); } }
   const wire = PROVIDER_MAP[model.provider]?.wire || 'openai';
-  if (wire === 'anthropic') await streamAnthropic(s, m, model, messages, tools, signal, replay, opts);
-  else if (wire === 'responses') await streamResponses(s, m, model, messages, tools, signal, replay, opts);
-  else await streamOpenAI(s, m, model, messages, tools, signal, replay, opts);
+  try {
+    if (wire === 'anthropic') await streamAnthropic(s, m, model, messages, tools, signal, replay, opts);
+    else if (wire === 'responses') await streamResponses(s, m, model, messages, tools, signal, replay, opts);
+    else await streamOpenAI(s, m, model, messages, tools, signal, replay, opts);
+  } finally { delete m.loadingModel; }
+  if (cold) loadModels(true, { fast: true }).catch(() => {}); // the model menu says it is loaded now
   noteUsage(s, m, model);
 }
 // A reply's tokens added to its chat (a helper's count for the chat that sent it) and to the running turn. Titles
@@ -6277,6 +6295,7 @@ async function streamOpenAI(s, m, model, messages, tools, signal, replay = '', o
       if (tc.function?.name) c.name += tc.function.name;
       if (tc.function?.arguments) c.argsText += typeof tc.function.arguments === 'string' ? tc.function.arguments : JSON.stringify(tc.function.arguments);
     }
+    if (m.loadingModel && (d.content || d.tool_calls?.length || d.reasoning_content || d.reasoning || d.reasoning_text)) { m.loadingModel = ''; model.loaded = true; } // loaded: from here on it is thinking or writing
     if (j.usage) m.usage = usageFrom('openai', j.usage); // with cached tokens, and the cost when the provider reports it
     scheduleUpdate(s, m);
   }
@@ -9362,6 +9381,23 @@ function editMessage(s, m, text = '') {
   keepDraft(); state.editing = m.id; input.value = text || m.content || ''; state.attachments = (m.attachments || []).map((a) => ({ ...a, id: uid() }));
   renderAttachments(); autosize(); input.focus(); updateComposer();
 }
+// ↑ in an empty box: the message you sent last in this chat, to send again or change. ↑ again: the one before it; ↓ goes
+// back towards the newest and then to an empty box. It steps on only while the text is as it was brought back, so in a
+// text you are changing the arrows move the cursor as always.
+let sentWalk = null; // { id, back, text }
+function walkSent(input, step) {
+  const s = state.current; if (!s) return false;
+  const on = sentWalk?.id === s.id && input.value === sentWalk.text && !!input.value;
+  if (on ? input.selectionStart !== input.value.length || input.selectionEnd !== input.value.length : input.value || step < 0) return false;
+  const sent = s.messages.filter((m) => m.role === 'user' && !m.wake && (!m.hidden || m.compacted)).map((m) => (m.shell ? `!${m.shell.command || ''}` : String(m.content || ''))).filter((t, i, all) => t.trim().length > 1 && t !== all[i + 1]);
+  const back = on ? sentWalk.back + step : 0;
+  if (back >= sent.length) return on;
+  clearGhost();
+  sentWalk = back < 0 ? null : { id: s.id, back, text: sent[sent.length - 1 - back] };
+  input.value = sentWalk?.text || ''; input.selectionStart = input.selectionEnd = input.value.length;
+  autosize(); updateComposer(); keepDraft();
+  return true;
+}
 // A queued message goes out by itself, without touching what is in the box now.
 function sendQueued(s, text) { if (state.current?.id === s.id && String(text || '').trim()) send({ text }); }
 // Retry: the last answer again, the old one kept as a branch (< 1/2 >). With a model (Retry with…, the arrow beside
@@ -10080,7 +10116,7 @@ async function pickMention(el) {
   const addText = (name, text, more = {}) => {
     if (state.current !== s) return; // you went to another chat before it was read
     state.attachments = state.attachments.filter((a) => a.name !== name); // the newest replaces an older copy
-    state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', text: String(text || '').slice(0, MAX_TEXT), ...more });
+    state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', ...cutText(text || ''), ...more });
     renderAttachments();
   };
   if (mtype === 'image') { // one whose message was summarized away is out of the AI's sight: it goes along again
@@ -10110,7 +10146,7 @@ async function pickMention(el) {
   if (mtype === 'skill') {
     const k = (state.customizations?.skills || []).find((x) => x.name === mval);
     if (k && !state.attachments.some((a) => a.name === `skill:${mval}`)) {
-      state.attachments.push({ id: uid(), name: `skill:${mval}`, mime: 'text/markdown', kind: 'text', text: String(k.content || '').slice(0, MAX_TEXT) });
+      state.attachments.push({ id: uid(), name: `skill:${mval}`, mime: 'text/markdown', kind: 'text', ...cutText(k.content || '') });
       renderAttachments();
     }
     return;
@@ -10118,7 +10154,7 @@ async function pickMention(el) {
   if (mtype === 'rule') {
     const r = (state.customizations?.rules || []).find((x) => x.name === mval);
     if (r && !state.attachments.some((a) => a.name === `rule:${mval}`)) {
-      state.attachments.push({ id: uid(), name: `rule:${mval}`, mime: 'text/markdown', kind: 'text', text: String(r.content || '').slice(0, MAX_TEXT) });
+      state.attachments.push({ id: uid(), name: `rule:${mval}`, mime: 'text/markdown', kind: 'text', ...cutText(r.content || '') });
       renderAttachments();
     }
     return;
@@ -10128,7 +10164,7 @@ async function pickMention(el) {
     if (!r.ok) { toast(r.error || T('That terminal has nothing to show yet.'), true); return; }
     const name = `terminal:${r.name || mval}`;
     state.attachments = state.attachments.filter((a) => a.name !== name); // the newest lines replace an older copy
-    state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', text: `[The last ${r.returnedLines} of ${r.totalLines} lines of the user's terminal "${r.name || mval}"${r.cwd ? ` in ${r.cwd}` : ''}${r.truncated ? ', cut short' : ''}]\n${r.text}`.slice(0, MAX_TEXT) });
+    state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', ...cutText(`[The last ${r.returnedLines} of ${r.totalLines} lines of the user's terminal "${r.name || mval}"${r.cwd ? ` in ${r.cwd}` : ''}${r.truncated ? ', cut short' : ''}]\n${r.text}`) });
     renderAttachments();
     return;
   }
@@ -10157,7 +10193,7 @@ async function pickMention(el) {
   try {
     const { text } = await api('/api/fs/read', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, path: mval }) });
     if (state.current !== s) return;
-    state.attachments.push({ id: uid(), name: mval, mime: 'text/plain', kind: 'text', text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n…[truncated]` : text });
+    state.attachments.push({ id: uid(), name: mval, mime: 'text/plain', kind: 'text', ...cutText(text) });
     renderAttachments();
   } catch (e) { toast(`Couldn’t attach ${mval}: ${e.message}`, true); }
 }
@@ -10389,7 +10425,6 @@ function setMode(mode) {
 // ------------------------------------------------------------------ attachments (Ollama-style)
 const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|jsonl|xml|yaml|yml|toml|ini|cfg|conf|log|html?|css|scss|less|js|mjs|cjs|jsx|ts|tsx|py|rb|go|rs|java|kt|c|h|cpp|hpp|cc|cs|php|swift|sh|bash|ps1|bat|cmd|sql|lua|r|m|vue|svelte|tex|env|gitignore|dockerfile)$/i;
 const DOC_EXT = /\.(pdf|docx|pptx|xlsx|odt|odp)$/i;
-const MAX_TEXT = 120000;
 
 const fileToBase64 = (file) => new Promise((resolve, reject) => {
   const r = new FileReader();
@@ -10585,18 +10620,21 @@ async function addFiles(files) {
         if (a.hearingError) toast(T('Couldn’t measure {0}: {1}', file.name, trUi(a.hearingError)), true);
       } else if (DOC_EXT.test(file.name) || file.type === 'application/pdf') {
         if (file.size > 60e6) throw new Error('document over 60 MB');
-        const { text } = await api('/api/extract', { method: 'POST', body: JSON.stringify({ name: file.name, data: await fileToBase64(file) }) });
-        if ((file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) && !String(text || '').trim()) throw new Error('no text to read in it'); // a scanned PDF
-        a.kind = 'text'; a.text = text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n…[truncated]` : text;
+        const { text, scan, found, pictures } = await api('/api/extract', { method: 'POST', body: JSON.stringify({ name: file.name, data: await fileToBase64(file) }) });
+        if (!scan && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) && !String(text || '').trim()) throw new Error('no text to read in it');
+        a.kind = 'text'; Object.assign(a, cutText(text));
+        // A scan (lib/pdfpages.js): its pages go along as pictures too, made light enough for a chat.
+        if (scan) a.scan = { ...scan, found };
+        if (pictures?.length) a.pages = await Promise.all(pictures.map(async (p) => ({ page: p.page, ...(await lightPicture(p.data, p.mime).catch(() => ({ mime: p.mime, data: p.data }))) })));
       } else if (file.type.startsWith('text/') || TEXT_EXT.test(file.name) || file.size < 2e6) {
         const text = await file.text();
         if (/\u0000/.test(text.slice(0, 5000))) throw new Error('looks like a binary file');
-        a.kind = 'text'; a.text = text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n…[truncated]` : text;
+        a.kind = 'text'; Object.assign(a, cutText(text));
       } else throw new Error('unsupported file type');
       a.loading = false; delete a.progress;
     } catch (e) {
       if (list.includes(a)) list.splice(list.indexOf(a), 1);
-      toast(`Couldn’t attach ${file.name}: ${e.message}`, true);
+      toast(T('Couldn’t attach {0}: {1}', file.name, trUi(e.message)), true);
     }
     shown();
   }
@@ -10609,6 +10647,31 @@ async function addFolder() {
   if (picked === undefined) { toast('The folder picker is not available here. Type @ and pick a folder instead.', true); return; }
   if (!picked) return;
   await attachFolder(picked);
+}
+// What was dropped or pasted: files go along as files, a folder the way Add folder does it. (The list has to be read
+// before anything waits: the browser empties it.)
+function takeFiles(dt) {
+  const files = []; const folders = [];
+  for (const it of [...(dt?.items || [])]) {
+    if (it.kind !== 'file') continue;
+    const entry = it.webkitGetAsEntry?.(); const file = it.getAsFile();
+    if (entry?.isDirectory) folders.push({ name: entry.name, entry, file }); else if (file) files.push(file);
+  }
+  if (!files.length && !folders.length) files.push(...(dt?.files || []));
+  if (files.length) addFiles(files);
+  (async () => { for (const f of folders) await addDroppedFolder(f); })();
+  return files.length + folders.length > 0;
+}
+// The desktop app knows where the folder is. A browser doesn't say, so the server looks for it on this PC by its name and
+// what is in it (lib/findfolder.js); not found, or more than one: you pick it.
+async function addDroppedFolder({ name, entry, file }) {
+  const at = file ? window.comedyDesktop?.pathOf?.(file) : '';
+  if (at) { await attachFolder(at); return; }
+  const names = await new Promise((ok) => { const all = []; const r = entry.createReader(); const more = () => r.readEntries((l) => { if (!l.length || all.length >= 200) ok(all); else { all.push(...l.map((x) => x.name)); more(); } }, () => ok(all)); more(); });
+  const found = await api('/api/fs/find-folder', { method: 'POST', body: JSON.stringify({ name, names, workspace: state.current?.workspace || '' }) }).catch(() => null);
+  if (found?.paths?.length === 1) { await attachFolder(found.paths[0]); return; }
+  toast(T('A browser doesn’t say where “{0}” is. Pick it in the window that opens.', name));
+  await addFolder();
 }
 // A folder goes with the message as its listing (the + menu's Add folder, and @folder/ in the box).
 async function attachFolder(picked) {
@@ -10651,7 +10714,8 @@ function attachmentWarning(a, model) {
   if (a.kind === 'text') {
     const tokens = Math.ceil((a.text || '').length / 3.5); // rough: a token is 3 to 4 characters
     const limit = contextLimit(model);
-    if (tokens > limit) return `Too long for this model (about ${Math.round(tokens / 1000)}k of ${Math.round(limit / 1000)}k tokens); the end will be cut off`;
+    if (a.scan && !a.scan.found && !hasCap(model, 'vision')) return T('No text was found in this scan, and this model can’t see pictures');
+    if (tokens > limit) return T('Too long for this model (about {0}k of {1}k tokens); the end will be cut off', num(Math.round(tokens / 1000)), num(Math.round(limit / 1000)));
     if (tokens > limit * 0.7) return 'Nearly fills this model’s context; answers may miss parts of it';
   }
   return '';
@@ -10676,8 +10740,10 @@ function renderAttachments() {
 const soundInfo = (a) => (a.hearing ? `${a.hearing.duration > 0 ? ` · ${fmtClock(mediaLen(a.hearing.duration))}` : ''}${a.hearing.loud?.integrated != null ? ` · ${a.hearing.loud.integrated.toFixed(1)} LUFS` : ''}` : '');
 // A video's frames, as the AI gets them (the video frames plugin): "62 frames".
 const framesInfo = (a) => (a.kind === 'video' && a.fps && a.frames?.length ? ` · ${many(numberedFrames(a).length, '1 frame', '{0} frames')}` : '');
+// What a text attachment says about itself: its size, or how much of it fits; and how many pages a scan has.
+const textInfo = (a) => `${a.scan ? ` · ${esc(many(a.scan.pages, '1 scanned page', '{0} scanned pages'))}${a.scan.read < a.scan.pages ? ` (${esc(T('the first {0} are read', num(a.scan.read)))})` : ''}` : ''}${a.cut ? ` · <b class="cut-note">${esc(cutNote(a, T))}</b>` : ''}`;
 function attachChipInner(a, no = 0) {
-  const info = a.loading ? (a.progress === 'sound' ? ` (${T('measuring the sound…')})` : a.progress ? ` (${T('reading frames {0} of {1}…', a.progress[0], a.progress[1])})` : ' (reading…)') : a.kind === 'audio' ? soundInfo(a) : a.part ? ` · ${esc(a.part)}` : a.kind === 'text' ? ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}${framesInfo(a)}` : '';
+  const info = a.loading ? (a.progress === 'sound' ? ` (${T('measuring the sound…')})` : a.progress ? ` (${T('reading frames {0} of {1}…', a.progress[0], a.progress[1])})` : ' (reading…)') : a.kind === 'audio' ? soundInfo(a) : a.part ? ` · ${esc(a.part)}` : a.kind === 'text' ? textInfo(a) || ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}${framesInfo(a)}` : '';
   return `
     ${a.kind === 'image' ? `<img src="data:${esc(a.mime)};base64,${a.data}" alt="">` : ic(a.kind === 'folder' ? 'folder' : a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file')}
     ${a.kind === 'image' && no ? `<b class="img-no">${esc(T('Image {0}', no))}</b>` : ''}<span title="${esc(a.path || a.name)}" data-keep="title"><span class="notranslate">${esc(a.name)}</span>${info}</span>
@@ -10849,9 +10915,10 @@ function confirmDialog(title, body, okText = 'OK', noText = 'Cancel') {
     $('#modal-backdrop').onclick = onOutside(() => { closeModal(); resolve(false); });
   });
 }
-function promptDialog(title, value = '') {
+// okText: what the button does (Rename, Run, Create…).
+function promptDialog(title, value = '', okText = 'Save') {
   return new Promise((resolve) => {
-    openModal(`<h2>${esc(title)}</h2><div class="field" style="margin-top:12px"><input type="text" id="prompt-val" value="${esc(value)}"></div><div class="modal-actions"><button class="btn" data-x="no">Cancel</button><button class="btn primary" data-x="yes">Save</button></div>`, (el) => {
+    openModal(`<h2>${esc(title)}</h2><div class="field" style="margin-top:12px"><input type="text" id="prompt-val" value="${esc(value)}"></div><div class="modal-actions"><button class="btn" data-x="no">Cancel</button><button class="btn primary" data-x="yes">${esc(T(okText))}</button></div>`, (el) => {
       const inp = $('#prompt-val', el);
       setTimeout(() => { inp.focus(); inp.select(); }, 40);
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { closeModal(); resolve(inp.value); } });
@@ -11324,7 +11391,7 @@ function openSettings(tab = 'general') {
         <div class="field"><label>Fallback models</label><input type="text" id="s-fallback" class="mono notranslate" value="${esc(st.fallbackModels || '')}" placeholder="openrouter:deepseek/deepseek-chat, ollama:qwen2.5:3b"></div>
         <div class="field"><label>Fast model (for /fast)</label><input type="text" id="s-fast" class="mono notranslate" value="${esc(st.fastModel || '')}" placeholder="ollama:qwen2.5:3b"></div></div>
       <div class="help">How every AI writes its answers: Concise keeps them short; Explanatory explains its choices as it works; Learning leaves small parts for you to write, marked TODO(user). /fast switches to the fast model (or turns thinking off when there is none) and back. Fallback models (comma-separated) take over, in order, when the chat's model fails before it answers.</div>
-      <div class="aux-actions" style="margin:6px 0 10px"><button class="btn small" id="s-keys">Keyboard shortcuts…</button>${window.comedyDesktop?.applyDesktop ? '<button class="btn small" id="s-desktop">Desktop…</button>' : ''}<button class="btn small" id="s-lsp">Code intelligence…</button><button class="btn small" id="s-ubrowser">Your browser…</button><button class="btn small" id="s-storage">${esc(T('Storage & traces…'))}</button><button class="btn small" id="s-webhooks">${esc(T('Webhooks…'))}</button><button class="btn small" id="s-support" title="A zip with versions, settings without personal parts and the error logs, to share if you want help. Nothing is sent.">Save a support bundle</button><button class="btn small" id="s-setup">${esc(T('Setup guide…'))}</button>${window.comedyDesktop ? `<button class="btn small" id="s-uninstall">${esc(T('Uninstall Comedy Harness…'))}</button>` : ''}</div>
+      <div class="aux-actions" style="margin:6px 0 10px"><button class="btn small" id="s-keys">Keyboard shortcuts…</button><button class="btn small" id="s-notices">${esc(T('Recent messages…'))}</button>${window.comedyDesktop?.applyDesktop ? '<button class="btn small" id="s-desktop">Desktop…</button>' : ''}<button class="btn small" id="s-lsp">Code intelligence…</button><button class="btn small" id="s-ubrowser">Your browser…</button><button class="btn small" id="s-storage">${esc(T('Storage & traces…'))}</button><button class="btn small" id="s-webhooks">${esc(T('Webhooks…'))}</button><button class="btn small" id="s-support" title="A zip with versions, settings without personal parts and the error logs, to share if you want help. Nothing is sent.">Save a support bundle</button><button class="btn small" id="s-setup">${esc(T('Setup guide…'))}</button>${window.comedyDesktop ? `<button class="btn small" id="s-uninstall">${esc(T('Uninstall Comedy Harness…'))}</button>` : ''}</div>
       ${/Electron/.test(navigator.userAgent) ? `<label class="check"><input type="checkbox" id="s-notify" ${st.notify !== false ? 'checked' : ''}> <span>Notify me when a reply finishes or needs my OK while Comedy Harness is in the background</span></label>` : ''}`,
     models: tab === 'models' ? providerFormHtml(st) : '',
     obsidian: obsidianTabHtml(st),
@@ -11814,7 +11881,7 @@ async function openWorkspacePicker(startPath) {
     $('#ws-path', el).onkeydown = (e) => { if (e.key === 'Enter') openWorkspacePicker(e.target.value); };
     el.querySelector('[data-x=close]').onclick = closeModal;
     $('#ws-new', el).onclick = async () => {
-      const name = await promptDialog('New folder name', '');
+      const name = await promptDialog('New folder name', '', 'Create');
       if (!name) { openWorkspacePicker(data.path); return; }
       const r = await api('/api/fs/mkdir', { method: 'POST', body: JSON.stringify({ path: `${data.path}${state.info.platform === 'win32' ? '\\' : '/'}${name}` }) });
       openWorkspacePicker(r.path);
@@ -12141,7 +12208,7 @@ const CHECKOUT_LABEL = { local: 'Local Checkout', worktree: 'Git Worktree (Isola
 async function applyCheckout(s, key) {
   const label = CHECKOUT_LABEL[key] || key;
   if (key === 'local') { s.checkoutMode = 'local'; touch(s, false, true); renderHeader(); return; }
-  const branchName = await promptDialog(`Branch name for ${label}`, `comedy-${Date.now().toString(36).slice(-4)}`);
+  const branchName = await promptDialog(`Branch name for ${label}`, `comedy-${Date.now().toString(36).slice(-4)}`, 'Create');
   if (!branchName) return;
   const before = s.workspace;
   const r = await api('/api/workspace/checkout', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, mode: key, branchName }) });
@@ -13608,6 +13675,17 @@ function renderLiveHint(s) {
   if (live) $('#hint-text').textContent = `${live[0]}${live[1] ? ` ${live[1]}` : ''}… · Esc to stop`;
 }
 
+// Copy picture, Save picture and Copy link address: the same in the picture viewer and the right-click menu.
+const copyPic = async (src, size) => { try { await copyPicture(src, size); toast(T('Picture copied')); } catch (e) { toast(T('The picture could not be copied: {0}', trUi(e.message)), true); } };
+const savePic = async (src, name) => { try { toast(T('Saved {0} to your downloads', await savePicture(src, name, download))); } catch (e) { toast(T('The picture could not be saved: {0}', trUi(e.message)), true); } };
+const copyLink = async (url) => toast(...((await copyPlain(url)) ? [T('Link copied')] : [T('Could not copy.'), true]));
+Object.assign(viewerActs, { copy: copyPic, save: savePic, link: copyLink });
+// The picture under the mouse: in the chat, in the message box, in an answer, or open in the viewer.
+function pictureAt(t) {
+  const el = t.closest?.(`${CHAT_PICTURES}, .attach-chip img, .iv-img, .md img, .browser-shot`); if (!el) return null;
+  const it = el.matches(CHAT_PICTURES) ? pictureItem(el) : el.src ? { src: el.src, name: el.alt || '' } : null;
+  return it?.src ? it : null;
+}
 // ------------------------------------------------------------------ app-style right-click menu
 function popAt(x, y, items, onPick) {
   closePop();
@@ -13655,6 +13733,10 @@ document.addEventListener('contextmenu', (e) => {
     openTopbarMenu(null, { x: e.clientX, y: e.clientY });
     return;
   } else {
+    const pic = pictureAt(t); const link = t.closest('a[href]'); const to = link?.dataset.href || link?.href || pic?.source?.url || '';
+    if (pic) items.push({ label: 'Copy picture', run: () => copyPic(pic.src, pic.size) }, { label: 'Save picture', run: () => savePic(pic.src, pic.name) });
+    if (/^(?:https?|mailto):/i.test(to)) items.push(...(link ? [{ label: 'Open link', run: () => link.click() }] : []), { label: 'Copy link address', run: () => copyLink(to.replace(/^mailto:/i, '')) });
+    if (items.length && (selected || msgEl)) items.push({ sep: true });
     if (selected) items.push({ label: 'Copy', key: 'Ctrl+C', run: () => navigator.clipboard.writeText(selected) });
     if (msgEl && state.current) {
       const m = state.current.messages.find((x) => `m-${x.id}` === msgEl.id);
@@ -13663,7 +13745,8 @@ document.addEventListener('contextmenu', (e) => {
       if (m?.role === 'user' && state.current.fileChanges?.length && !isRunning(state.current.id)) items.push({ label: 'Undo file changes from here…', run: () => rewindChat(state.current, m.id) });
       if (m && m.role !== 'event') items.push({ label: 'Fork chat from here', run: () => forkChat(state.current, m.id) });
     }
-    if (state.current?.messages.length) items.push(...(items.length ? [{ sep: true }] : []), { label: 'New chat', key: 'Ctrl+N', run: newChat }, { label: 'Export this chat', run: () => exportSessions([state.current.id], false) });
+    if (items.at(-1)?.sep) items.pop();
+    if (state.current?.messages.length && !t.closest('#img-viewer')) items.push(...(items.length ? [{ sep: true }] : []), { label: 'New chat', key: 'Ctrl+N', run: newChat }, { label: 'Export this chat', run: () => exportSessions([state.current.id], false) });
   }
   if (items.length) popAt(e.clientX, e.clientY, items, (it) => it.run());
   else closePop();
@@ -14023,7 +14106,7 @@ function bindEvents() {
   $('#open-automations').onclick = () => openAutomations();
   $('#add-project-btn').onclick = () => openProjectModal();
   $('#proj-filter-btn').onclick = async () => {
-    const q = await promptDialog('Filter projects (leave empty to show all)', state.projectFilter);
+    const q = await promptDialog('Filter projects (leave empty to show all)', state.projectFilter, 'Filter');
     if (q == null) return;
     state.projectFilter = q.trim();
     $('#proj-filter-btn').style.color = state.projectFilter ? 'var(--accent)' : '';
@@ -14056,7 +14139,7 @@ function bindEvents() {
   };
   $('#mode-btn').onclick = (e) => openModeMenu(e.currentTarget);
   $('#perm-btn').onclick = (e) => openPermMenu(e.currentTarget);
-  document.addEventListener('click', (e) => { if (e.target.closest?.('#s-keys')) openKeys(); });
+  document.addEventListener('click', (e) => { if (e.target.closest?.('#s-keys')) openKeys(); if (e.target.closest?.('#s-notices')) openRecentNotices(); });
   // Settings → Desktop (electron/desktop.js): the tray, the Quick Entry shortcut, start at login, comedy:// links,
   // the update feed. Applied as soon as they are saved.
   document.addEventListener('click', async (e) => {
@@ -14295,6 +14378,7 @@ function bindEvents() {
     }
     if (e.target.id === 'mm-filter') return;
     const pin = e.target.closest('[data-pin-model]'); if (pin) { e.stopPropagation(); pinModel(pin.dataset.pinModel); return; }
+    const gone = e.target.closest('[data-recent-x], [data-recent-clear]'); if (gone) { e.stopPropagation(); forgetRecent(gone.dataset.recentX || ''); return; }
     const it = e.target.closest('.m-item'); if (!it) return;
     $('#model-menu').classList.add('hidden');
     if (it.dataset.key) selectModel(it.dataset.key);
@@ -14427,11 +14511,13 @@ function bindEvents() {
       n.classList.add('sel'); n.scrollIntoView({ block: 'nearest' });
       return;
     }
-    // ↑ in an empty box takes the last queued message back to change it (or to drop it: clear the box).
+    // ↑ in an empty box takes the last queued message back to change it (or to drop it: clear the box). With nothing
+    // queued it brings back what you sent last (walkSent).
     if (!open && e.key === 'ArrowUp' && !input.value && state.current) {
       const q = state.queued?.get(state.current.id);
       if (q?.length) { e.preventDefault(); input.value = q.pop(); if (!q.length) state.queued.delete(state.current.id); updateComposer(); queueChanged(state.current.id); return; }
     }
+    if (!open && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing && walkSent(input, e.key === 'ArrowUp' ? 1 : -1)) { e.preventDefault(); return; }
     if (open && items.length && e.key === 'Tab') { e.preventDefault(); if (stillFits(items[i])) pickMenuItem(items[i], 'tab'); return; }
     if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && ghost?.text && !input.value && state.current?.id === ghost.id) {
       e.preventDefault();
@@ -14512,8 +14598,7 @@ function bindEvents() {
   };
   $('#messages').addEventListener('scroll', hideSelQuote, { passive: true });
   input.addEventListener('paste', (e) => {
-    const files = [...(e.clipboardData?.files || [])];
-    if (files.length) { e.preventDefault(); addFiles(files); }
+    if (e.clipboardData?.files?.length) { e.preventDefault(); takeFiles(e.clipboardData); }
   });
 
   // drag & drop anywhere
@@ -14522,7 +14607,7 @@ function bindEvents() {
   main.addEventListener('dragenter', (e) => { if ([...e.dataTransfer.types].includes('Files')) { dragDepth++; $('#drop-overlay').classList.remove('hidden'); } });
   main.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop-overlay').classList.add('hidden'); } });
   main.addEventListener('dragover', (e) => e.preventDefault());
-  main.addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; $('#drop-overlay').classList.add('hidden'); if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
+  main.addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; $('#drop-overlay').classList.add('hidden'); takeFiles(e.dataTransfer); });
 
   // message actions
   $('#messages').onclick = async (e) => {
