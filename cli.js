@@ -162,7 +162,8 @@ const { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThi
 const { HEARING_RULE, LISTEN_TOOL_DEF, findSound, listenWindow, listenHeading, compareText, soundSheet } = await import('./public/plugins/hearing.js');
 const { readSoundFile, hearPcm, pictureDataUrl } = await import('./lib/hearing.js');
 const { isVirtualModel, routeTurn, createTurnRouter, formatRoutedLabel } = await import('./lib/router.js');
-const { extractText } = await import('./lib/extract.js');
+const { readDocument } = await import('./lib/pdfpages.js');
+const { cutText, cutNote } = await import('./public/cuttext.js');
 const { matchRule } = await import('./public/permrules.js');
 const { vetMemory, REMEMBER_TOOL_DESCRIPTION, selectMemoriesForPrompt, formatMemoriesPrompt, topicForMemory } = await import('./public/memory.js');
 const { ensureIds, pathTo, appendMessage, branchFrom, listBranches, switchTo, summarizeBranch, formatBranchSummaryNote, formatTreePicker } = await import('./public/sessiontree.js');
@@ -825,6 +826,11 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
 
   const target = srv.cloudTarget(model.provider);
   if (target.error) throw new Error(target.error);
+  if (target.p.local) { // a saved server that isn't running (Strata) starts now that its model is used (lib/enginewake.js)
+    const slow = setTimeout(() => console.error(`${C.dim}Starting ${target.p.name} and loading the model…${C.reset}`), 900);
+    const w = await srv.wakeEngine(model.provider, { gone: () => !!signal?.aborted }).finally(() => clearTimeout(slow));
+    if (w?.error) throw new Error(w.error === 'stopped' ? 'Stopped.' : `${target.p.name} could not be started: ${w.error}`);
+  }
   const wire = target.p.wire || 'openai';
   const info = target.p.models?.find((x) => x.id === model.name) || {};
   const post = (sub, payload) => (target.fetch || traceFetch)(`${target.base}${sub}`, { method: 'POST', headers: srv.providerHeaders(target.p, target.key), body: JSON.stringify(payload), signal }); // (target.fetch: a sign-in)
@@ -3366,19 +3372,19 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     }
     if (ext === 'pdf' || buf.subarray(0, 5).toString('latin1') === '%PDF-') {
       if (st.size > 60e6) throw new Error('PDF over 60 MB');
-      const text = await extractText(name, buf);
-      if (!String(text || '').trim()) throw new Error('no text to read in this PDF (a scan?)');
-      return { id: cliId(), kind: 'text', name, mime: 'application/pdf', text: text.length > 120000 ? `${text.slice(0, 120000)}\n…[truncated]` : text };
+      const doc = await readDocument(name, buf); // a scan: its pages read as pictures (lib/pdfpages.js)
+      if (!doc.scan && !String(doc.text || '').trim()) throw new Error('no text to read in this PDF');
+      return { id: cliId(), kind: 'text', name, mime: 'application/pdf', ...cutText(doc.text), ...(doc.scan ? { scan: doc.scan } : {}), ...(doc.pictures?.length ? { pages: doc.pictures } : {}) };
     }
     if (['docx', 'pptx', 'xlsx', 'odt', 'odp'].includes(ext)) {
       if (st.size > 60e6) throw new Error('document over 60 MB');
-      const text = await extractText(name, buf);
-      return { id: cliId(), kind: 'text', name, mime: 'application/octet-stream', text: text.length > 120000 ? `${text.slice(0, 120000)}\n…[truncated]` : text };
+      const { text } = await readDocument(name, buf);
+      return { id: cliId(), kind: 'text', name, mime: 'application/octet-stream', ...cutText(text) };
     }
     if (st.size > 2e6) throw new Error('file over 2 MB');
     const text = buf.toString('utf8');
     if (/\u0000/.test(text.slice(0, 5000))) throw new Error('looks like a binary file');
-    return { id: cliId(), kind: 'text', name, mime: 'text/plain', text: text.length > 120000 ? `${text.slice(0, 120000)}\n…[truncated]` : text };
+    return { id: cliId(), kind: 'text', name, mime: 'text/plain', ...cutText(text) };
   };
   const cliPendingAttachments = [];
   for (const fp of opts.attach || []) {
@@ -4441,7 +4447,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           try {
             const att = await loadCliAttachment(arg);
             cliPendingAttachments.push(att);
-            return say(`Attached ${att.name} (${att.kind}${att.hearing ? `, measured: ${att.hearing.duration.toFixed(1)} s${att.hearing.loud?.integrated != null ? `, ${att.hearing.loud.integrated.toFixed(1)} LUFS` : ''}` : ''}) for the next message.${att.kind === 'video' ? ' The terminal has no browser, so the AI gets no frames of it here and can\'t look closer at it (inspect_frame, scrub_clip, diff_frames): for that, attach it in the Comedy Harness app.' : ''}`);
+            return say(`Attached ${att.name} (${att.kind}${att.hearing ? `, measured: ${att.hearing.duration.toFixed(1)} s${att.hearing.loud?.integrated != null ? `, ${att.hearing.loud.integrated.toFixed(1)} LUFS` : ''}` : ''}${att.scan ? `, a scan of ${att.scan.pages} page${att.scan.pages === 1 ? '' : 's'}, read as pictures` : ''}${att.cut ? `, ${cutNote(att, (t, ...a) => t.replace(/\{(\d)\}/g, (_, i) => a[i]))}` : ''}) for the next message.${att.kind === 'video' ? ' The terminal has no browser, so the AI gets no frames of it here and can\'t look closer at it (inspect_frame, scrub_clip, diff_frames): for that, attach it in the Comedy Harness app.' : ''}`);
           } catch (e) { return sayErr(`Couldn't attach ${arg}: ${e.message}`); }
         }
         case '/fetch': {

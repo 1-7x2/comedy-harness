@@ -50,7 +50,7 @@ Alles, was Comedy Harness kann, auf einen Blick, dazu wie Chats, Entwürfe, Doku
 - **Modell**: Ein Modell zu wählen ändert nur den Chat, in dem du bist. Andere Chats behalten ihres, und neue Chats starten mit dem Standard. Um den Standard zu ändern, öffne das Modellmenü und drücke unter *Neue Chats* auf **Dieses verwenden**.
 - **Was du tippst**: Jeder Chat behält seinen eigenen ungesendeten Text und seine Anhänge. Wechselst du den Chat, zeigt das Feld den Entwurf dieses Chats oder nichts. Entwürfe überstehen ein Neuladen; Anhänge halten, bis die App geschlossen wird. Wenn du eine alte Nachricht bearbeitest, wird dein Entwurf beiseitegelegt und danach zurückgeholt.
 - **Neue Chats** starten frisch: mit dem Standardmodell, dem Agent-Modus und der Berechtigung des Projekts. Nur der Projektordner kommt aus dem Chat, in dem du warst.
-- **Die Schaltfläche +** öffnet ein Menü: **Dateien oder Fotos hinzufügen** (die Dateiauswahl wie bisher) und **Ordner hinzufügen**. Ein Ordner geht mit deiner Nachricht als Auflistung seines Inhalts mit, drei Ebenen tief, wobei generierte Ordner und große Dateien markiert statt aufgelistet werden. Die KI darf die Dateien eines von dir hinzugefügten Ordners lesen, ohne jedes Mal zu fragen (Schreiben dort fragt weiterhin).
+- **Die Schaltfläche +** öffnet ein Menü: **Dateien oder Fotos hinzufügen** (die Dateiauswahl wie bisher) und **Ordner hinzufügen**. Ein Ordner geht mit deiner Nachricht als Auflistung seines Inhalts mit, drei Ebenen tief, wobei generierte Ordner und große Dateien markiert statt aufgelistet werden. Die KI darf die Dateien eines von dir hinzugefügten Ordners lesen, ohne jedes Mal zu fragen (Schreiben dort fragt weiterhin). Ein Ordner lässt sich auch in den Chat ziehen oder einfügen. Eine gescannte PDF wird Seite für Seite gelesen (bis zu 30 Seiten, und ein Modell, das Bilder sieht, bekommt auch die ersten 8; unter Linux braucht es dafür `poppler-utils`), und ein Text über 120.000 Zeichen wird gekürzt, was sein Chip sagt.
 
 <a id="fork-a-chat-and-focus-mode"></a>
 
@@ -96,7 +96,7 @@ Ist ein Vault verbunden, kennt jede KI, die an einem Projekt arbeitet, es ein bi
 
 ## Tastenkürzel
 
-Ctrl+N neuer Chat · Ctrl+K Suche · Enter senden · Shift+Enter neue Zeile · Esc stoppen / abbrechen · Enter, während die KI antwortet, reiht die Nachricht ein (mehrere reihen sich der Reihe nach ein) · ↑ in einem leeren Feld holt die zuletzt eingereihte zurück · Alt+Shift+F Fokusmodus · Alt+Shift+Z zurückspulen · Rechtsklick auf den Chat-Titel oder den Ordner-Chip: in VS Code / Antigravity / Explorer öffnen, den Pfad kopieren · Auf dem Mac: ⌘ statt Strg, und ⌘[ und ⌘] für zurück und vor
+Ctrl+N neuer Chat · Ctrl+K Suche · Enter senden · Shift+Enter neue Zeile · Esc stoppen / abbrechen · Enter, während die KI antwortet, reiht die Nachricht ein (mehrere reihen sich der Reihe nach ein) · ↑ in einem leeren Feld holt die zuletzt eingereihte zurück oder das, was du zuletzt gesendet hast · Alt+Shift+F Fokusmodus · Alt+Shift+Z zurückspulen · Rechtsklick auf den Chat-Titel oder den Ordner-Chip: in VS Code / Antigravity / Explorer öffnen, den Pfad kopieren · Auf dem Mac: ⌘ statt Strg, und ⌘[ und ⌘] für zurück und vor
 
 ---
 

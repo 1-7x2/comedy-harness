@@ -3,7 +3,8 @@
 //                             (lib/localengines.js; GET /api/local-engines, POST /api/local-engines/load|unload).
 //                             A saved one can start with Comedy Harness, like Ollama (lib/serverstart.js; POST
 //                             /api/local-engines/autostart|start); Strata's saved profiles can be added before they run
-//                             (GET /api/local-engines/strata).
+//                             (GET /api/local-engines/strata). Strata itself starts when one of its models is used
+//                             (lib/enginewake.js), unless "Start it when Comedy Harness opens" is ticked for it.
 //   Sign in to a provider     the user's own OAuth app, device code or browser (lib/provideroauth.js)
 //   Prices & spending         the models.dev catalog and spend caps
 //   Check providers           one real turn per provider with a key (public/providercheck.js, roadmap Step 20)
@@ -72,7 +73,7 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
     rows.push(`<div class="model-row"><div class="grow"><div class="mr-name notranslate">${esc(c.name)}</div><div class="mr-info">${esc(hostOf(c.url))} · ${stateHtml}</div>${conf ? autoLine(conf.id, conf) : ''}</div>${start}<button class="btn small danger" data-le-remove="${i}">${esc(T('Remove'))}</button></div>`);
   });
   openModal(`<h2>${esc(T('Model servers on this PC'))}</h2>
-    <p class="sub">${esc(T('Besides Ollama: LM Studio, llama.cpp and vLLM are found on their usual ports. Their models show up in the model picker and never leave this PC.'))} ${esc(T('Saved servers start by themselves when Comedy Harness opens, like Ollama.'))}</p>
+    <p class="sub">${esc(T('Besides Ollama: LM Studio, llama.cpp and vLLM are found on their usual ports. Their models show up in the model picker and never leave this PC.'))} ${esc(T('Saved servers start when Comedy Harness opens. Strata starts when you use one of its models, unless you tick it below.'))}</p>
     <label class="check"><input type="checkbox" id="le-scan" ${r.scan !== false ? 'checked' : ''}> <span>${esc(T('Look for LM Studio, llama.cpp and vLLM on their usual ports'))}</span></label>
     <div class="field" style="margin-top:12px"><label>${esc(T('Running now'))}</label>${rows.join('') || `<p class="muted" style="margin:4px 0">${esc(T('None found. Start LM Studio’s server, llama-server or vLLM, then look again.'))}</p>`}</div>
     <div class="field" id="le-strata" style="margin-top:14px" hidden><label>${esc(T('Strata on this PC'))}</label><div id="le-strata-rows"></div></div>
@@ -130,8 +131,8 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
       el.querySelectorAll('[data-le-strata]').forEach((b) => b.onclick = async () => {
         const p = todo[Number(b.dataset.leStrata)];
         b.disabled = true;
-        await ctx.putSettings({ localEngines: [...custom, { name: `Strata · ${p.model || p.id}`, url: p.url, kind: 'strata', start: { strata: p.id }, autoStart: true }] });
-        await startNow({ url: p.url }, p.model || p.id);
+        await ctx.putSettings({ localEngines: [...custom, { name: `Strata · ${p.model || p.id}`, url: p.url, kind: 'strata', start: { strata: p.id }, autoStart: false }] });
+        toast(T('{0} starts when you use it.', p.model || p.id)); await done();
         openLocalEnginesModal(ctx, { fresh: false });
       });
     }).catch(() => {}); // (an extra: no Strata section when its command line doesn't answer)

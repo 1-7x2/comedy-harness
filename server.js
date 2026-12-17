@@ -12,7 +12,8 @@ import crypto from 'node:crypto';
 import dns from 'node:dns';
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { extractText } from './lib/extract.js';
+import { readDocument } from './lib/pdfpages.js'; // a document's text (lib/extract.js); a scanned PDF's pages are read as pictures
+import { findFolder } from './lib/findfolder.js';
 import { studioTools, openMade, imageFile, outputDir } from './lib/studio.js';
 import { hearingRoutes } from './lib/hearing.js';
 import { videoToolRoutes } from './lib/videotools.js';
@@ -69,6 +70,7 @@ import { SHEET_GUIDE } from './lib/office/xlsx.js';
 import { PROVIDER_MAP, PROVIDERS } from './public/providers.js';
 import { detectLocalEngines, probeEngine, configuredLocalTargets, normalizeEngineUrl, isLocalEngineId, isLoopbackUrl, loadLocalModel, unloadLocalModel } from './lib/localengines.js';
 import { startSavedServers, startServer, startStatus, clearStartStatus, cleanStart, findStart, watchStarts, launch as launchServer, listening, startLine, strataCli, strataProfiles } from './lib/serverstart.js';
+import { createEngineWake, startsWithApp } from './lib/enginewake.js'; // a saved server starts when one of its models is used
 import { nameEngines } from './lib/serverapps.js';
 import { createCatalogStore } from './lib/modelcatalog.js';
 import { createProviderOAuth, normalizeOAuthConfig } from './lib/provideroauth.js';
@@ -247,7 +249,7 @@ const DEFAULT_SETTINGS = {
   ollamaUrl: 'http://127.0.0.1:11434',
   defaultModel: null,            // { provider, name }: only a fallback now
   lastModel: null,               // { provider, name }: the model picked or sent with last; new chats start with it
-  pinnedModels: [],              // [{ provider, name }]: kept at the top of the model menu with the star, in the order they were pinned
+  pinnedModels: [],              // [{ provider, name }]: kept at the top of the model menu with the pin, in the order they were pinned
   recentModels: [],              // [{ provider, name }]: the last few models picked or sent with, newest first (the model menu's "Recently used")
   permissionPreset: 'reads',     // 'ask' | 'reads' | 'workspace' | 'sandbox' | 'all'
   permissions: {
@@ -298,7 +300,7 @@ const DEFAULT_SETTINGS = {
   editDiagnostics: true,         // after a file change, a language server adds its errors to the result (lib/lsp.js)
   codeToolsAuto: true,           // install the missing code-intelligence programs by themselves (lib/codetools.js)
   lspServers: {},                // more language servers, or settings for the built-in ones: { id: { command, args, extensions } }
-  localEngines: [],              // more model servers on this PC: [{ name, url, id?, kind?, start?, autoStart? }] (loopback only; lib/localengines.js, lib/serverstart.js)
+  localEngines: [],              // more model servers on this PC: [{ name, url, id?, kind?, start?, autoStart?, withApp? }] (loopback only; lib/localengines.js, lib/serverstart.js, lib/enginewake.js)
   localEngineScan: true,         // look for llama.cpp, LM Studio and vLLM on their usual ports (this PC only)
   modelsCatalogSync: true,       // context windows, prices and new models from models.dev once a day, asked by the page (lib/modelcatalog.js)
   providerOAuth: {},             // the user's own OAuth app per provider, for /login (lib/provideroauth.js); set through /api/provider-oauth/config
@@ -3670,7 +3672,7 @@ const tools = {
     // Documents are read as their text (lib/extract.js, the same reader as attachments), a notebook as its cells.
     const ext = path.extname(file).toLowerCase();
     if (DOC_EXT.has(ext)) {
-      const text = await extractText(path.basename(file), buf);
+      const { text } = await readDocument(path.basename(file), buf, { pictures: 0 });
       if (!String(text || '').trim()) throw new Error(`No text could be read from ${path.basename(file)} (it may be scanned pictures; read_image_text reads text in images).`);
       return clip(`(${fmtSize(st.size)} ${ext.slice(1).toUpperCase()} file, its text:)\n${text}`);
     }
@@ -5279,7 +5281,7 @@ function cleanEngineEntry(e) {
     url: String(e.url).trim().slice(0, 300),
     ...(typeof e.id === 'string' && /^[a-z0-9][a-z0-9_-]{0,40}$/i.test(e.id) ? { id: e.id.toLowerCase() } : {}),
     ...(['llamacpp', 'lmstudio', 'vllm', 'strata'].includes(e.kind) ? { kind: e.kind } : {}),
-    ...(start ? { start, autoStart: e.autoStart !== false } : {}),
+    ...(start ? { start, autoStart: e.autoStart !== false, ...(e.withApp === true ? { withApp: true } : {}) } : {}), // withApp: Strata starts with the app (lib/enginewake.js)
   };
 }
 const engineScanList = () => (settings.localEngineScan === false ? [] : undefined);
@@ -5293,9 +5295,18 @@ function localEngines({ force = false, fast = false } = {}) {
     .catch((e) => ({ engines: [], models: [], errors: { scan: e.message } }));
   const entry = { at: Date.now(), promise, last: engineCache?.last || null };
   engineCache = entry;
-  promise.then((r) => { entry.last = r; });
+  promise.then((r) => { entry.last = r; engineWake.remember(r); });
   return promise;
 }
+// A saved server that isn't running starts when one of its models is used (lib/enginewake.js).
+const engineReady = (u, e) => probeEngine({ id: e?.id || 'probe', name: e?.name || 'server', url: u, kind: e?.kind || 'auto', custom: true }, { timeoutMs: 1500 }).then((x) => Boolean(x?.ok));
+const engineWake = createEngineWake({
+  file: path.join(DATA, 'engine-models.json'), targets: engineTargets, ready: engineReady,
+  saved: (t) => (settings.localEngines || []).find((e) => e.url === t.url),
+  refs: () => [settings.lastModel, settings.defaultModel, ...(settings.recentModels || []), ...(settings.pinnedModels || [])],
+  onReady: () => { engineCache = null; }, log: (line) => console.log(`     ${line}`),
+});
+export const wakeEngine = (id, opts) => engineWake.wake(id, opts); // (the terminal calls model servers itself)
 const engineModels = (id) => (engineCache?.last?.engines || []).find((e) => e.id === id)?.models || [];
 // ---------------------------------------------------------------- the loading screen's checks
 // /api/startup (lib/startup.js): is this install ready to work? Every check reads what the app already knows or has
@@ -5319,7 +5330,7 @@ const startupChecks = createStartupChecks({
   },
   localModels: async () => {
     const r = await localEngines();
-    return { models: (r.models || []).length, starting: engineTargets().some((t) => startStatus(t.url)?.starting) || Object.keys(r.loading || {}).length > 0 };
+    return { models: (r.models || []).length + engineWake.asleep(r).reduce((n, e) => n + e.models.length, 0), starting: engineTargets().some((t) => startStatus(t.url)?.starting) || Object.keys(r.loading || {}).length > 0 };
   },
   cloudProviders: () => Object.values(PROVIDER_MAP).filter((p) => settings.apiKeys?.[p.id] || settings.oauthTokens?.[p.id]?.access_token).length,
   git: () => gitAvailable(),
@@ -5441,7 +5452,7 @@ async function modelCatalog({ timeout = 8000 } = {}) {
     } catch (e) { errors.ollama = String(e.cause?.code || e.message); return []; }
   })();
   // Model servers on this PC besides Ollama (lib/localengines.js).
-  const engines = within(localEngines(), Math.min(timeout, 3000)).then((r) => (r.models || []).map((x) => ({ provider: x.provider, providerName: x.providerName, name: x.name, label: x.label, info: x.info, local: true })), () => []);
+  const engines = within(localEngines(), Math.min(timeout, 3000)).then((r) => [...(r.models || []), ...engineWake.asleep(r).flatMap((e) => e.models.map((x) => ({ provider: e.id, providerName: e.name, name: x.id, label: x.name, info: 'starts when you use it' })))].map((x) => ({ provider: x.provider, providerName: x.providerName, name: x.name, label: x.label, info: x.info, local: true })), () => []);
   const provs = Object.values(PROVIDER_MAP).filter((p) => settings.apiKeys?.[p.id] || settings.oauthTokens?.[p.id]?.access_token || (p.keyOptional && settings.providerUrls?.[p.id]));
   const clouds = await Promise.all(provs.map(async (p) => {
     let found = [];
@@ -5658,7 +5669,7 @@ async function handleApi(req, res, url) {
   if (await handleRuntimeRoutes(req, res, url) !== false) return; // the server runtime: turns, replies, tool runs (lib/routes/runtime.js)
   handlePhoneRoutes ||= createPhoneRoutes({ phone: phoneBridge, getSettings: () => settings, saveSettings, sync: syncPhone, send, readBody });
   if (await handlePhoneRoutes(req, res, url) !== false) return; // Approve from your phone (lib/routes/phone.js)
-  handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, cleanEngineEntry, serverStart: { findStart, launch: launchServer, startServer, startStatus, clearStartStatus, listening, startLine, strataCli, strataProfiles }, probeEngine, PROVIDER_MAP, catalogStore, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
+  handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, cleanEngineEntry, serverStart: { findStart, launch: launchServer, startServer, startStatus, clearStartStatus, listening, startLine, strataCli, strataProfiles }, engineWake, probeEngine, PROVIDER_MAP, catalogStore, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
   if (await handleModelRoutes(req, res, url) !== false) return; // the model proxies, catalog, sign-in and local engines (lib/routes/models.js)
   handleTurnRoutes ||= createTurnRoutes({ send, readBody, ID_RE, resolveIn, detectApp, shipState, workCheck, snapshotTurn, runtimeRunner, recallFromIndex, webSearch });
   if (await handleTurnRoutes(req, res, url) !== false) return; // what a turn's steps ask for: checks, ship state, snapshots, hooks, recall, search (lib/routes/turn.js)
@@ -6775,7 +6786,7 @@ async function handleApi(req, res, url) {
 
   if (p === '/api/extract' && m === 'POST') {
     const { name, data } = await readBody(req);
-    try { return send(res, 200, { text: await extractText(name || '', Buffer.from(data || '', 'base64')) }); }
+    try { return send(res, 200, await readDocument(name || '', Buffer.from(data || '', 'base64'))); }
     catch (e) { return send(res, 422, { error: e.message }); }
   }
 
@@ -6789,6 +6800,11 @@ async function handleApi(req, res, url) {
     } catch (e) { return send(res, 400, { error: e.message, path: target }); }
   }
 
+  // Where a folder is that was dropped into the browser version (lib/findfolder.js): its name and what is in it are known.
+  if (p === '/api/fs/find-folder' && m === 'POST') {
+    const { name, names, workspace } = await readBody(req);
+    return send(res, 200, { paths: await findFolder({ name, names: Array.isArray(names) ? names : [], near: [workspace, ...(settings.projects || []).map((x) => x.path)] }) });
+  }
   if (p === '/api/fs/tree' && m === 'POST') {
     // "Add folder" in the + menu: what is in the folder, three levels deep, with generated folders and big files
     // marked rather than listed (lib/scan.js), so a big project does not flood the message.
@@ -8528,9 +8544,9 @@ ensureOllama().then((r) => { if (r.started) console.log(`     Ollama was not run
 // COMEDY_ENGINE_AUTO=0 or COMEDY_NO_OLLAMA_START=1 (checks and throwaway servers: never the user's own servers).
 export function startModelServers() {
   if (process.env.COMEDY_ENGINE_AUTO === '0' || process.env.COMEDY_NO_OLLAMA_START === '1') return Promise.resolve([]);
-  return startSavedServers(settings.localEngines, {
+  return startSavedServers((settings.localEngines || []).filter(startsWithApp), { // (Strata only when that was ticked for it: it loads its model as it starts)
     watch: true,
-    readyProbe: (u, e) => probeEngine({ id: e?.id || 'probe', name: e?.name || 'server', url: u, kind: e?.kind || 'auto', custom: true }, { timeoutMs: 1500 }).then((x) => Boolean(x?.ok)),
+    readyProbe: engineReady,
     onReady: () => { engineCache = null; },
     log: (line) => console.log(`     ${line}`),
   }).then((r) => { if (r.some((x) => !x.error)) engineCache = null; return r; });

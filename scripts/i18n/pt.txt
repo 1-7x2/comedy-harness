@@ -58,7 +58,7 @@
 57	Adicionar pasta
 58	Escolha um modelo
 59	Leitura automática
-60	Solte arquivos para anexar
+60	Solte arquivos ou uma pasta para anexar
 61	Como um arnês de verdade, mas sem a certificação de segurança.
 62	Sem login. Sem conta na nuvem. Sem ideia do que está fazendo (tem, quase sempre).
 63	Suas conversas viajam em arquivos, como em 1999.
@@ -1246,7 +1246,7 @@
 1258	Variáveis necessárias, opcional (KEY=value; separe com
 1259	Quase enche o contexto deste modelo; as respostas podem deixar partes de fora
 1260	Rolar dados: /roll d20, /roll 2d6+3 (sem tipo = pergunta qual dado)
-1261	Marque um chat com ★ para fixá-lo aqui
+1261	Fixe um chat para mantê-lo aqui
 1262	{0} palavras
 1263	Adicionado a **{0}**{1}. Use **Abrir no Obsidian** acima para ver.
 1264	ferramentas
@@ -4208,3 +4208,33 @@
 4283	Isto não pode ser desfeito.
 4284	Não selecionar nenhum
 4285	all, para ver todos os chats
+4286	Copiar imagem
+4287	Salvar imagem
+4288	Abrir link
+4289	Imagem copiada
+4290	Não foi possível copiar a imagem: {0}
+4291	{0} foi salvo nos seus downloads
+4292	Não foi possível salvar a imagem: {0}
+4293	Não foi possível abrir a imagem.
+4294	Link copiado
+4295	Mensagens recentes
+4296	Mensagens recentes…
+4297	As últimas {0} mensagens que apareceram no canto, as mais novas primeiro. Elas somem quando o Comedy Harness é fechado.
+4298	Ainda não há mensagens.
+4299	Copiar tudo
+4300	inicia quando você usa
+4301	{0} inicia quando você o usa.
+4302	Não foi possível iniciar {0}: {1}
+4303	Os servidores salvos iniciam quando o Comedy Harness abre. O Strata inicia quando você usa um dos modelos dele, a menos que você o marque abaixo.
+4304	Remover dos usados recentemente
+4305	Nenhum modelo corresponde.
+4306	Nenhuma branch corresponde.
+4307	O navegador não diz onde está “{0}”. Escolha-a na janela que abre.
+4308	cortado: primeiras {0} de {1} letras
+4309	1 página digitalizada
+4310	{0} páginas digitalizadas
+4311	as primeiras {0} são lidas
+4312	Nenhum texto foi encontrado nesta digitalização, e este modelo não vê imagens
+4313	Não foi possível abrir as páginas deste PDF.
+4314	Não foi possível abrir as páginas deste PDF: {0}
+4315	Este PDF é uma digitalização. Para ler as páginas no Linux é preciso o poppler. Instale-o (Debian e Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler) e tente de novo.

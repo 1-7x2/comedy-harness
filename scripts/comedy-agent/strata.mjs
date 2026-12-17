@@ -115,6 +115,10 @@ export function neededStrataModel(conf, role = 'reviewer') {
   return isStrataModel(m) ? m : '';
 }
 
+// Whether any role (the default, the reviewer, the verifier, the fixer) uses a Strata model. Without one Strata is not
+// started in the background: it would only hold its model in memory (ensureStrata starts it when a role needs it).
+export const usesStrata = (conf) => ['default', 'reviewer', 'verifier', 'fixer'].some((role) => neededStrataModel(conf, role));
+
 // Strata answers and its model is loaded (/health says loaded, or the model list says so).
 export async function strataReady(url, { fetchImpl = fetch, timeoutMs = 2500 } = {}) {
   if (!url) return false;

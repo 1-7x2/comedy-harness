@@ -37,6 +37,7 @@ import {
   installStrataBackgroundService,
   removeStrataBackgroundService,
   wakeStrata,
+  usesStrata,
   stopStrata,
 } from './strata.mjs';
 import { detectRepo, listRunners, runnerGuide, githubAppGuide } from './setup-runner.mjs';
@@ -1033,7 +1034,7 @@ export async function startApp({
   await waitForLoopbackReady(actualPort, probeFetchImpl);
   console.log(`ComedyAgent Model Switcher running at ${url}`);
   console.log(`Config: ${configPath ? path.resolve(configPath) : defaultConfigPath(env)}`);
-  if (autoWakeStrata && cfg.strataUrl && cfg.strataAutoStart !== false && cfg.strataStartOnBoot !== false
+  if (autoWakeStrata && usesStrata(cfg) && cfg.strataUrl && cfg.strataAutoStart !== false && cfg.strataStartOnBoot !== false
     && env.COMEDY_ENGINE_AUTO !== '0' && env.COMEDY_NO_OLLAMA_START !== '1') {
     wakeStrata(cfg, { env, fetchImpl }).catch(() => {});
   }

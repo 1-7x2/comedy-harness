@@ -11,7 +11,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { defaultConfigPath, readFileConfig, saveConfig } from './config.mjs';
-import { getStrataBackgroundStatus, installStrataBackgroundServiceSync } from './strata.mjs';
+import { getStrataBackgroundStatus, installStrataBackgroundServiceSync, removeStrataBackgroundService, usesStrata } from './strata.mjs';
 
 export function defaultRunnerDirs(platform = process.platform, env = process.env, homeDir = os.homedir(), configRunnerDir = '') {
   const dirs = [];
@@ -272,8 +272,16 @@ function installWindowsScheduledTaskFallback({ runnerDir, exec = defaultExec }) 
   }
 }
 
-function syncStrataForService({ configPath, platform, env, homeDir, dryRun, exec }) {
+// onlyIfUsed (update.bat): no role uses a Strata model, so nothing starts Strata at sign-in, and a start set up earlier
+// goes. The ComedyAgent app and `strata install` still set it up when somebody asks for it.
+function syncStrataForService({ configPath, platform, env, homeDir, dryRun, exec, onlyIfUsed = false }) {
   const conf = readFileConfig({ configPath, env });
+  if (onlyIfUsed && !usesStrata(conf)) {
+    const had = getStrataBackgroundStatus(conf, { env, platform, exec, homeDir }).installed;
+    if (!had) return { ok: true, skipped: true, reason: 'No role uses a Strata model.' };
+    if (!dryRun) removeStrataBackgroundService({ platform, env, exec, homeDir });
+    return { ok: true, removed: true, message: `${dryRun ? '[dry-run] Would remove' : 'Removed'} Strata's start at sign-in: no ComedyAgent role uses a Strata model. It starts when one is used.` };
+  }
   if (!conf.strataUrl || (conf.strataAutoStart === false && conf.strataStartOnBoot === false)) {
     return { ok: true, skipped: true, reason: 'Strata auto-start is disabled in config.' };
   }
@@ -315,7 +323,7 @@ export function installService({
   }
   const meta = readRunnerMetadata(dir);
   const envSync = syncRunnerEnv({ runnerDir: dir, configPath, dryRun });
-  const strata = includeStrata ? syncStrataForService({ configPath, platform, env, homeDir, dryRun, exec }) : { ok: true, skipped: true };
+  const strata = includeStrata ? syncStrataForService({ configPath, platform, env, homeDir, dryRun, exec, onlyIfUsed: auto }) : { ok: true, skipped: true };
 
   if (platform === 'win32') {
     const serviceExe = path.join(dir, 'bin', 'RunnerService.exe');

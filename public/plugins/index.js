@@ -14,23 +14,19 @@
 // on the server (lib/vision/) and the report rides along with each picture; see that file.
 import { plugin as wordplay, findSoundAlikes } from './wordplay.js';
 import { plugin as jokes, JOKE_GUIDE } from './jokes.js';
+import { findJokeTags } from '../tonetag.js';
 import { plugin as bigbrain, brainNote, brainRule, brainFix, weakModel } from './bigbrain.js';
 
 export const HIDDEN_PLUGINS = [wordplay, jokes, bigbrain];
 export { weakModel, brainRule };
 export { exactFacts, bugSweepNote } from './bigbrain.js';
 
-// The user's "joking" tone tag: /j or /hj as its own word ("why did the chicken cross the road /j"). Code and quoted
-// text don't count. Only a tagged message switches the joke and wordplay plugins on.
-const JOKE_TAG = /(^|[\s(“"'])\/h?j(?=$|[\s).,!?;:…”"'*~]|\p{Extended_Pictographic})/imu;
-export function jokeTag(text) {
-  const t = String(text || '');
-  if (!t.includes('/') || t.length > 20000) return false;
-  return JOKE_TAG.test(t.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' '));
-}
+// The user's "joking" tone tag: /j or /hj anywhere in the message (public/tonetag.js). Code, paths and quoted text don't
+// count. Only a tagged message switches the joke and wordplay plugins on.
+export const jokeTag = (text) => findJokeTags(text).length > 0;
 export { JOKE_GUIDE };
 // The message without its /j or /hj tags, for the joke plugin ("/j knock knock" is a knock-knock joke).
-const untagged = (text) => String(text || '').replace(new RegExp(JOKE_TAG.source, 'gimu'), '$1').replace(/[ 	]{2,}/g, ' ').trim();
+const untagged = (text) => { let t = String(text || ''); for (const x of findJokeTags(t).reverse()) t = t.slice(0, x.start) + t.slice(x.end); return t.replace(/[ \t]{2,}/g, ' ').trim(); };
 
 // Rules for the system prompt: none of the joke and wordplay rules unless the message is tagged (joking). On a turn
 // that is about a joke, the longer guide to how jokes work comes too.

@@ -50,7 +50,7 @@ Semua yang dilakukan Comedy Harness, sekilas, ditambah cara kerja obrolan, draf,
 - **Model**: memilih model hanya mengubah obrolan yang sedang kamu buka. Obrolan lain tetap memakai modelnya sendiri, dan obrolan baru dimulai dengan model bawaan. Untuk mengganti model bawaan, buka menu model dan tekan **Pakai yang ini** di bawah *Obrolan baru*.
 - **Yang kamu ketik**: setiap obrolan menyimpan teks dan lampirannya sendiri yang belum terkirim. Pindah obrolan dan kotak pesan menampilkan draf obrolan itu, atau kosong. Draf tetap ada setelah dimuat ulang; lampiran bertahan sampai aplikasi ditutup. Mengedit pesan lama menyimpan drafmu sementara dan mengembalikannya sesudahnya.
 - **Obrolan baru** dimulai dari awal: model bawaan, mode Agen, dan izin proyek. Hanya folder proyek yang diambil dari obrolan yang sedang kamu buka.
-- **Tombol +** membuka menu: **Tambah file atau foto** (pemilih file, seperti sebelumnya) dan **Tambah folder**. Folder ikut terkirim bersama pesanmu sebagai daftar isinya, sedalam tiga tingkat, dengan folder hasil generate dan file besar ditandai alih-alih dicantumkan. AI boleh membaca file di folder yang kamu tambahkan tanpa bertanya setiap kali (menulis di sana tetap bertanya).
+- **Tombol +** membuka menu: **Tambah file atau foto** (pemilih file, seperti sebelumnya) dan **Tambah folder**. Folder ikut terkirim bersama pesanmu sebagai daftar isinya, sedalam tiga tingkat, dengan folder hasil generate dan file besar ditandai alih-alih dicantumkan. AI boleh membaca file di folder yang kamu tambahkan tanpa bertanya setiap kali (menulis di sana tetap bertanya). Folder juga bisa dijatuhkan atau ditempel ke obrolan. PDF hasil pindaian dibaca halaman demi halaman (sampai 30 halaman, dan model yang bisa melihat gambar juga mendapat 8 halaman pertama; di Linux perlu `poppler-utils`), dan teks lebih dari 120.000 huruf dipotong, yang disebutkan di chip-nya.
 
 <a id="fork-a-chat-and-focus-mode"></a>
 
@@ -96,7 +96,7 @@ Dengan vault terhubung, setiap AI yang mengerjakan sebuah proyek mengenalnya, mi
 
 ## Pintasan
 
-Ctrl+N obrolan baru · Ctrl+K cari · Enter kirim · Shift+Enter baris baru · Esc hentikan / batal · Enter saat AI sedang menjawab memasukkan pesan ke antrean (beberapa pesan diantrekan berurutan) · ↑ di kotak kosong mengambil kembali pesan terakhir di antrean · Alt+Shift+F mode fokus · Alt+Shift+Z putar mundur · klik kanan judul obrolan atau chip folder: buka di VS Code / Antigravity / Explorer, salin path · Di Mac: ⌘ sebagai ganti Ctrl, serta ⌘[ dan ⌘] untuk mundur dan maju
+Ctrl+N obrolan baru · Ctrl+K cari · Enter kirim · Shift+Enter baris baru · Esc hentikan / batal · Enter saat AI sedang menjawab memasukkan pesan ke antrean (beberapa pesan diantrekan berurutan) · ↑ di kotak kosong mengambil kembali pesan terakhir di antrean, atau yang terakhir kamu kirim · Alt+Shift+F mode fokus · Alt+Shift+Z putar mundur · klik kanan judul obrolan atau chip folder: buka di VS Code / Antigravity / Explorer, salin path · Di Mac: ⌘ sebagai ganti Ctrl, serta ⌘[ dan ⌘] untuk mundur dan maju
 
 ---
 

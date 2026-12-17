@@ -168,6 +168,11 @@ export function buildAttachmentParts(attachments = [], model = null, opts = {}) 
         textNotes.push(videoFramesNote(a, picked, { perPicture }));
       }
       if (a.hearing) sound(a, name, 'video');
+    } else if (a.kind === 'text' && a.pages?.length) {
+      // A scanned PDF (lib/pdfpages.js): its text is in the message already; the pages go too, while the message is recent.
+      if (!visionOk || oldPics || !recent) continue;
+      const name = a.name || 'document.pdf';
+      for (const p of a.pages) { picture(p.data, p.mime || 'image/jpeg'); tag(`[Page ${p.page} of ${name}]`); order.push(`page ${p.page} of ${name}`); }
     } else if (a.kind === 'pdf') {
       textNotes.push(`<attachment name="${a.name || 'document.pdf'}">\n${a.text || '[No text could be read from this PDF.]'}\n</attachment>`);
     } else if (a.kind === 'audio') {

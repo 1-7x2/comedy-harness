@@ -58,7 +58,7 @@
 57	Ajouter un dossier
 58	Choisir un modèle
 59	Lecture auto
-60	Déposez des fichiers pour les joindre
+60	Déposez des fichiers ou un dossier à joindre
 61	Comme un vrai harnais, sans la certification de sécurité.
 62	Pas de connexion. Pas de compte cloud. Aucune idée de ce qu’il fait (si, la plupart du temps).
 63	Vos conversations voyagent par fichier, comme en 1999.
@@ -1247,7 +1247,7 @@
 1258	Variables nécessaires, facultatif (KEY=value ; séparées par
 1259	Remplit presque le contexte de ce modèle ; les réponses peuvent en manquer une partie
 1260	Lancer des dés : /roll d20, /roll 2d6+3 (sans type = demande quel dé)
-1261	Ajoutez une ★ à un chat pour l’épingler ici
+1261	Épinglez un chat pour le garder ici
 1262	{0} mots
 1263	Ajouté à **{0}**{1}. Utilisez **Ouvrir dans Obsidian** ci-dessus pour le voir.
 1264	outils
@@ -4209,3 +4209,33 @@
 4283	Cette action est irréversible.
 4284	Ne rien sélectionner
 4285	all, pour tous les chats
+4286	Copier l’image
+4287	Enregistrer l’image
+4288	Ouvrir le lien
+4289	Image copiée
+4290	L’image n’a pas pu être copiée : {0}
+4291	{0} enregistré dans vos téléchargements
+4292	L’image n’a pas pu être enregistrée : {0}
+4293	L’image n’a pas pu être ouverte.
+4294	Lien copié
+4295	Messages récents
+4296	Messages récents…
+4297	Les {0} derniers messages apparus dans le coin, les plus récents d’abord. Ils disparaissent à la fermeture de Comedy Harness.
+4298	Pas encore de messages.
+4299	Tout copier
+4300	démarre quand vous l’utilisez
+4301	{0} démarre quand vous l’utilisez.
+4302	{0} n’a pas pu démarrer : {1}
+4303	Les serveurs enregistrés démarrent à l’ouverture de Comedy Harness. Strata démarre quand vous utilisez un de ses modèles, sauf si vous le cochez ci-dessous.
+4304	Retirer de « Récemment utilisés »
+4305	Aucun modèle correspondant.
+4306	Aucune branche correspondante.
+4307	Un navigateur ne dit pas où se trouve « {0} ». Choisissez-le dans la fenêtre qui s’ouvre.
+4308	coupé : {0} premières lettres sur {1}
+4309	1 page numérisée
+4310	{0} pages numérisées
+4311	les {0} premières sont lues
+4312	Aucun texte trouvé dans cette numérisation, et ce modèle ne voit pas les images
+4313	Les pages de ce PDF n’ont pas pu être ouvertes.
+4314	Les pages de ce PDF n’ont pas pu être ouvertes : {0}
+4315	Ce PDF est une numérisation. Lire ses pages sous Linux demande poppler. Installez-le (Debian et Ubuntu : sudo apt install poppler-utils, Fedora : sudo dnf install poppler-utils, Arch : sudo pacman -S poppler), puis réessayez.
