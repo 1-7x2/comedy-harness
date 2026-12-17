@@ -55,8 +55,8 @@ test('today’s date is left out of greetings and small talk, and says it is not
 });
 
 test('/j counts anywhere in a message, also straight after a word, and never in a path, code or a command', () => {
-  const yes = ['/j knock knock', 'why did the chicken cross the road /j', 'why did the chicken /j cross the road', 'tell me one (/hj)', 'lol /J.', 'my cat is a lawyer/j', 'my cat is a lawyer!/j', 'my cat is a lawyer 😂/j', '❤️/j', '猫は弁護士です/j', '/j猫は弁護士', 'мой кот юрист/j', 'ok /srs/j', 'he said “hi”/j', 'a\n/j\nb', 'where is my cat /j', 'type me a joke /j'];
-  const no = ['open C:/j/x.txt', 'the flag is `/j`', 'see /jobs', 'a/j b', '```\n/j\n```', 'src/j is a folder', 'i/j', 'x = lawyer/j', 'https://x.com/lawyer/j', 'robocopy a b /j', 'copy a.txt b.txt /j', 'dir /s /j', 'C:/j', 'arr[i]/j', '10/j', 'open /j.txt', '../j', 'users/ann/j'];
+  const yes = ['/j knock knock', 'why did the chicken cross the road /j', 'why did the chicken /j cross the road', 'tell me one (/hj)', 'lol /J.', 'my cat is a lawyer/j', 'my cat is a lawyer!/j', 'my cat is a lawyer 😂/j', '❤️/j', '猫は弁護士です/j', '/j猫は弁護士', 'мой кот юрист/j', 'ok /srs/j', 'he said “hi”/j', 'a\n/j\nb', 'where is my cat /j', 'type me a joke /j', 'find me a funny cat /j', 'open the door - it is the cat /j', 'cat walks into a bar/j', 'brew me a coffee /j'];
+  const no = ['open C:/j/x.txt', 'the flag is `/j`', 'see /jobs', 'a/j b', '```\n/j\n```', 'src/j is a folder', 'i/j', 'x = lawyer/j', 'https://x.com/lawyer/j', 'robocopy a b /j', 'copy a.txt b.txt /j', 'dir /s /j', 'cd /j', 'ls -la /j', '$ sudo mkdir /j', 'find /j -name x', 'mount /dev/sda1 /j', 'cat -n /j', 'C:/j', 'arr[i]/j', '10/j', 'open /j.txt', '../j', 'users/ann/j'];
   for (const t of yes) assert.equal(jokeTag(t), true, t);
   for (const t of no) assert.equal(jokeTag(t), false, t);
   assert.deepEqual(findJokeTags('a lawyer/j and /hj'), [{ start: 8, end: 10, tag: 'j' }, { start: 15, end: 18, tag: 'hj' }]);
@@ -249,9 +249,11 @@ test('50: a scanned PDF is read page by page, with the first pages as pictures',
   assert.deepEqual(await readDocument('a.pdf', plain), { text: 'Plain words here' }); await assert.rejects(readDocument('a.docx', Buffer.from('nope')));
 });
 
-test('50: this system draws the pages of a PDF by itself', { timeout: 120000 }, async (t) => {
+test('50: this system draws the pages of a PDF by itself', { timeout: 120000 }, async () => {
   const dir = fs.mkdtempSync(path.join(tmp, 'draw-')); let r;
-  try { r = await drawPages(scanPdf(3), dir, { max: 2 }); } catch (e) { if (process.platform === 'linux' && e.message === NO_PAGES) { t.skip('no poppler, MuPDF or Ghostscript here'); return; } throw e; }
+  try { r = await drawPages(scanPdf(3), dir, { max: 2 }); } catch (e) {
+    assert.equal(process.platform, 'linux', `Windows and macOS draw pages without another program: ${e.message}`); assert.equal(e.message, NO_PAGES, 'a Linux without poppler, MuPDF or Ghostscript says what to install'); return;
+  }
   assert.equal(r.count, 3); assert.deepEqual(r.files.map((f) => f.page), [1, 2]);
   const b = fs.readFileSync(r.files[0].path); const w = b.readUInt32BE(16); const h = b.readUInt32BE(20);
   assert.equal(b.subarray(1, 4).toString(), 'PNG'); assert.ok(h > w && h >= 800, `a tall page, big enough to read (${w} × ${h})`);

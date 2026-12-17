@@ -3,11 +3,12 @@
 // "lawyer!/j", "😂/j", "です/j"). Not in code, in a command line, in a path or an address, or in sums ("src/j", "C:/j",
 // "i/j"). The page's marks, the notes the AI gets and the joke plugin (public/plugins/index.js) all ask here.
 
-// A command line, whose /j is a switch (robocopy a b /j). Names that are also plain words ("where is my cat /j", "type
-// me a joke /j") count only with another switch, a path or a * in the line.
-const COMMAND = /^\s*(?:[>$#]\s*)?(?:cmd|rd|rmdir|xcopy|robocopy|taskkill|tasklist|sfc|chkdsk|ipconfig|netsh|findstr|attrib|icacls|schtasks|wmic|bcdedit|dism|diskpart|msiexec|powershell|pwsh|setx|takeown|runas|gpupdate|certutil|cscript|wscript)(?:\.exe)?(?=\s|$)/i;
-const MAYBE = /^\s*(?:[>$#]\s*)?(?:del|erase|dir|copy|move|shutdown|reg|format|start|choice|timeout|ping|tracert|net|sc|where|tree|type|ren|cipher)(?=\s|$)/i;
-const commandLine = (line) => COMMAND.test(line) || (MAYBE.test(line) && (/\s\/(?!h?j(?![\p{L}\p{N}]))[a-z?]{1,4}(?=\s|$)|[*\\]|\s[a-z]:|\s\S+\.[a-z]{1,5}(?=\s|$)/iu.test(line)));
+// A command line: on Windows its /j is a switch (robocopy a b /j), on macOS and Linux (and in Git Bash) a folder at the
+// top of the disk (cd /j). Names that are also plain words ("where is my cat /j", "type me a joke /j", "find me one /j")
+// count only with another switch (/s, -r), a path or a * in the line.
+const COMMAND = /^\s*(?:[>$#]\s*)?(?:cmd|rd|rmdir|xcopy|robocopy|taskkill|tasklist|sfc|chkdsk|ipconfig|netsh|findstr|attrib|icacls|schtasks|wmic|bcdedit|dism|diskpart|msiexec|powershell|pwsh|setx|takeown|runas|gpupdate|certutil|cscript|wscript|cd|pushd|ls|ll|sudo|mkdir|rm|cp|mv|ln|chmod|chown|df|du|umount|rsync|grep|diskutil|hdiutil)(?:\.exe)?(?=\s|$)/i;
+const MAYBE = /^\s*(?:[>$#]\s*)?(?:del|erase|dir|copy|move|shutdown|reg|format|start|choice|timeout|ping|tracert|net|sc|where|tree|type|ren|cipher|cat|find|open|mount|touch|head|tail|less|file|stat)(?=\s|$)/i;
+const commandLine = (line) => COMMAND.test(line) || (MAYBE.test(line) && (/\s\/(?!h?j(?![\p{L}\p{N}]))[a-z?]{1,4}(?=\s|$)|\s--?[a-z][\w-]*(?=\s|=|$)|\s~?\/[\w.-]+\/|[*\\]|\s[a-z]:|\s\S+\.[a-z]{1,5}(?=\s|$)/iu.test(line)));
 const TAG = /\/(h?j)(?![\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}_\\-])/giu;
 const AFTER = /^(?:$|[\s)\]}>,!?;:…”’"'*~。、！？」』）]|\.(?![\p{L}\p{N}])|\p{Extended_Pictographic}|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]|\/(?:s|srs|nsrs|lh|gen|genq|g|pos|neg|nm|t|hyp|hj|j|p|r|li|ij|rh|q)(?![\p{L}\p{N}_/]))/iu;
 const PICTURE = /(?:\p{Extended_Pictographic}[\u{FE0F}\u{1F3FB}-\u{1F3FF}]*)$/u;
