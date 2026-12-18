@@ -117,6 +117,16 @@ test('zoom goes back to 100% when the AI works in a tab, in both engines, and bo
   const tools = read('public/toollist.js'); for (const k of ['pagezoom', 'findtext', 'findstop']) assert.ok(!tools.includes(k), 'they are the user’s, not the AI’s');
 });
 
+test('the Browser tab’s keys on Windows and Linux, and on a Mac', async () => {
+  const { keyName, mainKey } = await import('../../public/keys.js');
+  const src = read('public/browserpane.js').match(/function paneKey\(e\) \{[\s\S]*?\n\}/)[0];
+  const on = (mac) => { const f = new Function('keyName', 'mainKey', `${src}; return paneKey;`)((e) => keyName(e, mac), (e) => mainKey(e, mac)); return (key, held = '') => f({ key, code: '', ctrlKey: held.includes('c'), metaKey: held.includes('m'), shiftKey: held.includes('s'), altKey: held.includes('a') }); };
+  const pc = on(false); const mac = on(true);
+  assert.deepEqual([pc('Tab', 'c'), pc('Tab', 'cs'), pc('=', 'c'), pc('+', 'cs'), pc('-', 'c'), pc('0', 'c'), pc('f', 'c'), pc('T', 'cs')], ['next-tab', 'prev-tab', 'zoom-in', 'zoom-in', 'zoom-out', 'zoom-reset', 'find', 'reopen-tab']);
+  assert.deepEqual([mac('Tab', 'c'), mac('Tab', 'cs'), mac('=', 'm'), mac('-', 'm'), mac('f', 'm'), mac('T', 'ms')], ['next-tab', 'prev-tab', 'zoom-in', 'zoom-out', 'find', 'reopen-tab']);
+  assert.deepEqual([pc('Tab'), pc('f'), pc('=', 'ca'), mac('=', 'c'), mac('f', 'c')], ['', '', '', '', ''], 'nothing without the right key');
+});
+
 const PAGE = `<!doctype html><title>Garden Guide</title><body style="margin:0"><button style="width:200px;height:60px" onclick="this.textContent='Clicked'">Go</button>${'<p>tomato plants need sun</p>'.repeat(30)}</body>`;
 // The page of the keyboard check: the app's own ids with public/bykeys.js working on them.
 const KEYS_PAGE = `<!doctype html><title>Keys</title><body><button id="before">Before</button>

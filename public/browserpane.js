@@ -365,13 +365,14 @@ function wire(root) {
 
 // The pane's keys with more than a letter, as in other browsers. (Ctrl + = is Ctrl + + without Shift.)
 function paneKey(e) {
-  const main = mainKey(e) && !e.altKey;
-  if (e.ctrlKey && !e.altKey && e.key === 'Tab') return e.shiftKey ? 'prev-tab' : 'next-tab';
-  if (!main) return '';
+  const k = keyName(e);
+  // (Ctrl+Tab is Ctrl on a Mac too, where ⌘Tab switches apps: keys.js calls that key "meta" there)
+  if (['ctrl+tab', 'meta+tab'].includes(k)) return 'next-tab';
+  if (['ctrl+shift+tab', 'shift+meta+tab'].includes(k)) return 'prev-tab';
+  if (!mainKey(e) || e.altKey) return '';
   if (['+', '='].includes(e.key)) return 'zoom-in';
   if (['-', '_'].includes(e.key)) return 'zoom-out';
   if (e.key === '0') return 'zoom-reset';
-  const k = keyName(e);
   return k === 'ctrl+f' ? 'find' : k === 'ctrl+shift+t' ? 'reopen-tab' : '';
 }
 const ZOOM_STEP = { 'zoom-in': 1, 'zoom-out': -1, 'zoom-reset': 0 };
