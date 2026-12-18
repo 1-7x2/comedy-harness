@@ -4241,3 +4241,39 @@
 4323	pintasan menu Start tidak bisa dibuat
 4324	{0} tidak ada di penyiapan
 4325	penyiapan tidak bisa memasang aplikasi di atas dirinya sendiri
+4326	{0} di Comedy Harness
+4327	{0} belum ada di PC ini.
+4328	alat-alatnya tidak berjalan
+4329	berhenti dengan kode {0}
+4330	Model lokal berjalan di PC ini lewat Ollama: apa yang kamu tulis tidak pernah keluar dari PC ini, dan gratis dipakai.
+4331	Pilih model lokal
+4332	Buka menu model di samping kotak pesan. Model Ollama-mu ada di sana bersama yang lain, dan obrolan baru dimulai dengan model yang terakhir kamu pakai.
+4333	Dapatkan model lain
+4334	Unduh satu di sini, atau ketik /models di kotak pesan: daftarnya menampilkan model di PC ini, mengambil model baru dari pustaka Ollama, dan mengosongkan memori dengan Keluarkan.
+4335	Biarkan ia bekerja
+4336	Di mode Agen, model membaca dan mengubah file, menjalankan perintah, dan mencari di web untukmu. Model yang pandai memakai alat, seperti gemma4:e4b, paling cocok; model kecil tetap menjawab dengan baik di Mode Obrolan.
+4337	Tidak perlu menyalakan atau mematikan apa pun
+4338	Comedy Harness menyalakan Ollama saat model lokal dibutuhkan. Saat kamu menutup aplikasinya, Ollama dimatikan lagi jika Comedy Harness yang menyalakannya.
+4339	Hubungkan vault Obsidian-mu sekali, dan setiap AI di Comedy Harness bisa menulis catatanmu, menambahinya, dan menautkannya.
+4340	Hubungkan vault-mu
+4341	Di Pengaturan → Obsidian, pilih folder yang kamu buka di Obsidian. Sebuah proyek juga bisa punya vault sendiri, di Pengaturan proyeknya.
+4342	Buka Pengaturan → Obsidian
+4343	Minta catatan
+4344	Minta di obrolan mana saja dengan kata-katamu sendiri, atau mulai dengan /note. Sebutkan folder, tag, atau catatan yang ingin ditautkan bila perlu.
+4345	Buka yang ditulisnya
+4346	Setiap catatan yang ditulisnya mendapat kartu di obrolan dengan Buka di Obsidian dan Tampilkan di folder.
+4347	Catatanmu tetap milikmu
+4348	Tidak ada yang ditulis di luar vault, catatan dengan nama yang sama tidak pernah diganti tanpa bertanya padamu, dan folder bernama DO NOT READ tidak pernah dibuka.
+4349	Dengan GitHub CLI yang sudah masuk, AI bisa menyimpan pekerjaanmu di sebuah branch, membuka pull request, dan memantau pemeriksaannya.
+4350	Masuk sekali
+4351	Pengaturan → Model & kunci menunjukkan di bagian GitHub apakah GitHub CLI sudah masuk. Jika belum, ketik ini sekali di terminal dan jawab pertanyaannya:
+4352	Buka Pengaturan → Model & kunci
+4353	Bekerja di sebuah branch
+4354	Di proyek Git, AI bekerja di branch baru alih-alih main, dan memberinya nama yang cocok sebelum pull request.
+4355	Minta pull request
+4356	Minta di obrolan: AI menyimpan perubahannya, mengirimnya ke GitHub, dan membuka pull request-nya.
+4357	Buka pull request dengan perubahan ini
+4358	Buat repositori GitHub privat untuk proyek ini
+4359	Biarkan ia memantau pemeriksaannya
+4360	Minta ia memantau pull request-nya: ia mengikuti pemeriksaan dan ulasan, bisa memperbaiki pemeriksaan yang gagal, dan mengarsipkan obrolan setelah di-merge jika kamu mau.
+4361	Pantau pull request ini dan perbaiki pemeriksaannya jika gagal

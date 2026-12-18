@@ -150,3 +150,15 @@ test('44, 45: the star in the model menu, and the tools over a list of chats to 
   const pin = new Function('state', 'allModels', 'modelKey', 'api', 'toast', '$', 'renderModelMenu', `${src}\nreturn pinModel;`)(state, () => models, (m) => `${m.provider}:${m.name}`, (p, o) => { saved.push(JSON.parse(o.body)); return Promise.resolve(); }, () => {}, () => null, () => {});
   pin('p:b'); pin('p:a'); assert.deepEqual(state.settings.pinnedModels.map((m) => m.name), ['b', 'a']); pin('p:b'); assert.deepEqual(saved.at(-1), { pinnedModels: [{ provider: 'p', name: 'a' }] }); pin('p:gone'); assert.equal(saved.length, 3);
 });
+
+test('Recently deleted is at the top of the sidebar, above Pinned, not after every conversation', () => {
+  const read = (f) => fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const html = read('public/index.html'); const app = read('public/app.js');
+  assert.ok(html.indexOf('<div id="trash-slot"></div>') > html.indexOf('<div class="side-scroll">'));
+  assert.ok(html.indexOf('<div id="trash-slot"></div>') < html.indexOf('<span>Pinned Conversations</span>'), 'above Pinned');
+  const side = /function renderSidebar\(\) \{[\s\S]*?\n\}/.exec(app)[0];
+  assert.ok(side.indexOf("$('#trash-slot')") < side.indexOf('renderPinned();'), 'drawn before anything else');
+  assert.match(side, /trash\.innerHTML = state\.trashCount \? `<button type="button" class="sb-archived sb-trash" id="open-trash">/);
+  assert.equal((side.match(/id="open-trash"/g) || []).length, 1, 'only there, not also at the end of the list');
+  assert.match(read('public/style.css'), /#sidebar\.searching #trash-slot \{ display: none; \}|#sidebar\.searching #project-tree, #sidebar\.searching #trash-slot \{ display: none; \}/, 'hidden while searching, like Pinned');
+});

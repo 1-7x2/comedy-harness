@@ -4257,3 +4257,39 @@
 4323	the Start menu shortcut could not be made
 4324	{0} is missing from the setup
 4325	the setup can't install the app over itself
+4326	{0} in Comedy Harness
+4327	{0} isn't on this PC yet.
+4328	the tools did not start
+4329	it ended with code {0}
+4330	Local models run on this PC through Ollama: what you write never leaves it, and they cost nothing to use.
+4331	Pick a local model
+4332	Open the model menu next to the message box. Your Ollama models are listed there with the others, and a new chat starts with the one you used last.
+4333	Get more models
+4334	Download one here, or type /models in the message box: it lists the models on this PC, gets new ones from the Ollama library, and frees memory with Unload.
+4335	Let it do the work
+4336	In Agent mode a model reads and changes files, runs commands and searches the web for you. Models that are good with tools, like gemma4:e4b, suit it best; a small one still answers well in Chat mode.
+4337	Nothing to start or stop
+4338	Comedy Harness starts Ollama when a local model is needed. When you close the app, it stops Ollama again if it was the one that started it.
+4339	Connect your Obsidian vault once, and every AI in Comedy Harness can write your notes, add to them and link them.
+4340	Connect your vault
+4341	In Settings → Obsidian, pick the folder you opened in Obsidian. A project can also have a vault of its own, in its Project Settings.
+4342	Open Settings → Obsidian
+4343	Ask for a note
+4344	Ask in any chat in your own words, or start with /note. Name a folder, tags or notes to link when you want them.
+4345	Open what it wrote
+4346	Every note it writes gets a card in the chat with Open in Obsidian and Show in folder.
+4347	Your notes stay yours
+4348	Nothing is written outside the vault, a note with the same name is never replaced without asking you, and a folder named DO NOT READ is never opened.
+4349	With GitHub CLI signed in, the AI can keep your work on a branch, open pull requests and watch their checks.
+4350	Sign in once
+4351	Settings → Models & keys says under GitHub whether GitHub CLI is signed in. If it isn't, type this once in a terminal and answer its questions:
+4352	Open Settings → Models & keys
+4353	Work on a branch
+4354	In a Git project the AI works on a new branch instead of main, and gives it a fitting name before a pull request.
+4355	Ask for a pull request
+4356	Ask in the chat: the AI saves the changes, sends them to GitHub and opens the pull request.
+4357	Open a pull request with these changes
+4358	Make a private GitHub repository for this project
+4359	Let it watch the checks
+4360	Ask it to watch the pull request: it follows the checks and reviews, can fix a check that fails, and archives the chat once it is merged if you want.
+4361	Watch this pull request and fix the checks if they fail

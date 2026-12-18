@@ -4244,3 +4244,39 @@
 4323	die Verknüpfung im Startmenü ließ sich nicht anlegen
 4324	{0} fehlt im Setup
 4325	das Setup kann die App nicht über sich selbst installieren
+4326	{0} in Comedy Harness
+4327	{0} ist noch nicht auf diesem PC.
+4328	die Werkzeuge sind nicht gestartet
+4329	es endete mit Code {0}
+4330	Lokale Modelle laufen über Ollama auf diesem PC: Was du schreibst, verlässt ihn nie, und sie kosten nichts.
+4331	Ein lokales Modell wählen
+4332	Öffne das Modellmenü neben dem Nachrichtenfeld. Deine Ollama-Modelle stehen dort zusammen mit den anderen, und ein neuer Chat beginnt mit dem, das du zuletzt benutzt hast.
+4333	Mehr Modelle holen
+4334	Lade hier eins herunter oder tippe /models ins Nachrichtenfeld: Es zeigt die Modelle auf diesem PC, holt neue aus der Ollama-Bibliothek und gibt mit „Entladen“ Speicher frei.
+4335	Lass es die Arbeit machen
+4336	Im Agent-Modus liest und ändert ein Modell Dateien, führt Befehle aus und sucht für dich im Web. Am besten eignen sich Modelle, die gut mit Werkzeugen umgehen, wie gemma4:e4b; ein kleines antwortet im Chat-Modus trotzdem gut.
+4337	Nichts zu starten oder zu beenden
+4338	Comedy Harness startet Ollama, wenn ein lokales Modell gebraucht wird. Wenn du die App schließt, beendet es Ollama wieder, falls es Ollama selbst gestartet hat.
+4339	Verbinde deinen Obsidian-Vault einmal, und jede KI in Comedy Harness kann deine Notizen schreiben, ergänzen und verknüpfen.
+4340	Deinen Vault verbinden
+4341	Wähle unter Einstellungen → Obsidian den Ordner, den du in Obsidian geöffnet hast. Ein Projekt kann in seinen Projekteinstellungen auch einen eigenen Vault haben.
+4342	Einstellungen → Obsidian öffnen
+4343	Um eine Notiz bitten
+4344	Frag in jedem Chat mit deinen eigenen Worten oder beginne mit /note. Nenne einen Ordner, Tags oder Notizen zum Verknüpfen, wenn du sie willst.
+4345	Öffnen, was die KI geschrieben hat
+4346	Jede Notiz der KI bekommt im Chat eine Karte mit „In Obsidian öffnen“ und „Im Ordner zeigen“.
+4347	Deine Notizen bleiben deine
+4348	Nichts wird außerhalb des Vaults geschrieben, eine Notiz mit demselben Namen wird nie ersetzt, ohne dich zu fragen, und ein Ordner namens DO NOT READ wird nie geöffnet.
+4349	Mit angemeldeter GitHub CLI kann die KI deine Arbeit auf einem Branch halten, Pull Requests öffnen und ihre Checks beobachten.
+4350	Einmal anmelden
+4351	Unter Einstellungen → Modelle & Schlüssel steht bei GitHub, ob die GitHub CLI angemeldet ist. Falls nicht, tippe das einmal in ein Terminal und beantworte seine Fragen:
+4352	Einstellungen → Modelle & Schlüssel öffnen
+4353	Auf einem Branch arbeiten
+4354	In einem Git-Projekt arbeitet die KI auf einem neuen Branch statt auf main und gibt ihm vor einem Pull Request einen passenden Namen.
+4355	Um einen Pull Request bitten
+4356	Frag im Chat: Die KI speichert die Änderungen, schickt sie zu GitHub und öffnet den Pull Request.
+4357	Öffne einen Pull Request mit diesen Änderungen
+4358	Erstelle ein privates GitHub-Repository für dieses Projekt
+4359	Lass sie die Checks beobachten
+4360	Bitte sie, den Pull Request zu beobachten: Sie verfolgt die Checks und Reviews, kann einen fehlschlagenden Check beheben und archiviert den Chat nach dem Merge, wenn du willst.
+4361	Beobachte diesen Pull Request und behebe die Checks, falls sie fehlschlagen

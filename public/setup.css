@@ -38,6 +38,10 @@ svg.ic { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none
 .rail-step.on .dot { border-color: var(--accent); background: var(--accent); color: #fff; }
 .rail-step.past { color: var(--text); }
 .rail-step.past .dot { border-color: var(--ok); color: var(--ok); }
+/* The in-app guide's topics: buttons in the rail. */
+.rail-step.topic { width: 100%; border: 0; background: none; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.rail-step.topic:hover { background: var(--hover); color: var(--text); }
+.rail-step.topic.on:hover { background: var(--accent-soft); }
 .rail-foot { margin-top: auto; padding: 0 8px; color: var(--faint); font-size: 12px; }
 
 #main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -51,7 +55,16 @@ svg.ic { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none
 .btn:hover { background: #333; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn.primary:hover { background: #d81f4a; }
-.btn.danger { background: #8f1d33; border-color: #b0263f; color: #fff; }
+/* The uninstaller's button: a clear red at rest (the old dark wine red looked pressed or switched off), lighter under
+   the pointer, darker while pressed. */
+.btn.danger { background: #d92d45; border-color: #d92d45; color: #fff; }
+.btn.danger:hover { background: #e8475d; border-color: #e8475d; }
+.btn.primary:active { background: #c01d43; border-color: #c01d43; }
+.btn.danger:active { background: #b52238; border-color: #b52238; }
+.btn:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.btn:disabled:hover { background: var(--panel); }
+.btn.primary:disabled:hover { background: var(--accent); }
+.btn.danger:disabled:hover { background: #d92d45; }
 .btn.small { height: 28px; padding: 0 11px; font-size: 12.5px; border-radius: 8px; }
 .btn:disabled { opacity: .45; cursor: default; }
 .btn.link { background: none; border-color: transparent; color: var(--muted); }
@@ -168,3 +181,8 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--line-2); border-bottom-w
 .close-x { position: fixed; top: 14px; right: 16px; width: 30px; height: 30px; border-radius: 8px; border: 0; background: none; color: var(--muted); display: grid; place-items: center; }
 .close-x:hover { background: var(--hover); color: var(--text); }
 .log { max-width: 760px; max-height: 180px; overflow: auto; font: 11.5px var(--mono); color: var(--faint); background: var(--code); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; white-space: pre-wrap; margin-top: 14px; }
+/* "Try" in the in-app guide: a question put in the app's message box. */
+.tries { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.try { border: 1px solid var(--line-2); background: var(--panel); color: var(--text); border-radius: 999px; padding: 6px 13px; font: inherit; font-size: 12.5px; cursor: pointer; text-align: left; }
+.try:hover { border-color: var(--accent); background: var(--accent-soft); }
+.try:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }

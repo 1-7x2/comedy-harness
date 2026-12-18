@@ -81,3 +81,33 @@ test('the pin and the x have a middle: their box and their drawing are both an o
   assert.equal(px(b, 1.25), 29); assert.equal(px(i, 1.25), 17);
   assert.doesNotMatch(/^\.m-pin \{ display[^\n]*/m.exec(css)[0], /width|height/);
 });
+
+// ------------------------------------------------------------------ 2026-12-18: Recently used from the first answer, one list for every window, and a pin button
+test('Recently used shows from the first model that answered, and the server keeps one list for every window', async () => {
+  const { recentWith, RECENT_MODELS } = await import('../../lib/recentmodels.js');
+  let list = [];
+  for (const m of ['a', 'b', 'c', 'd', 'e', 'f', 'c']) list = recentWith(list, O(m), 100);
+  assert.deepEqual(list.map((x) => x.name), ['c', 'f', 'e', 'd', 'b'], 'the last five, newest first, each once');
+  assert.equal(RECENT_MODELS, 5);
+  assert.deepEqual(recentWith([null, { provider: 'x' }, 'junk', O('k')], O('n'), 7), [{ ...O('n'), at: 7 }, O('k')], 'broken entries are dropped');
+  assert.deepEqual(recentWith(undefined, O('a'), 1), [{ ...O('a'), at: 1 }]);
+  const app = read('public/app.js'); const menu = fn(app, 'renderModelMenu');
+  assert.match(menu, /if \(recent\.length\) h \+= `<div class="m-group mm-recent">/, 'one model that answered is enough');
+  assert.match(fn(app, 'noteModelUsed'), /api\('\/api\/settings\/recent-model', \{ method: 'POST'/, 'added on the server, not by writing this window\'s whole copy');
+  assert.match(fn(app, 'refreshModelLists'), /api\('\/api\/settings\/recent-model'\)/);
+  assert.match(app, /Promise\.all\(\[loadModels\(\), refreshModelLists\(\)\]\)/, 'the menu reads them again as it opens');
+  const server = read('server.js');
+  assert.match(server, /p === '\/api\/settings\/recent-model' && m === 'POST'[\s\S]{0,400}settings\.recentModels = recentWith\(settings\.recentModels, \{ provider, name \}\);\n\s*await saveSettings\(\);/);
+  assert.match(server, /p === '\/api\/settings\/recent-model' && m === 'GET'\) return send\(res, 200, \{ recentModels: settings\.recentModels \|\| \[\], pinnedModels: settings\.pinnedModels \|\| \[\] \}\)/);
+});
+
+test('a model that isn\'t pinned has a plain pin button beside it, like a chat; the red filled pin stays the one that unpins', () => {
+  const app = read('public/app.js'); const menu = fn(app, 'renderModelMenu');
+  assert.match(menu, /const pinBtn = \(x\) => \(isPinned\.has\(modelKey\(x\)\) \? '' : `<button type="button" class="m-pin m-pin-add" data-pin-model="[^`]*title="\$\{esc\(T\('Pin to the top'\)\)\}"[^`]*\$\{ic\('pin'\)\}<\/button>`\);/);
+  assert.match(menu, /data-recent-x=[^\n]*\$\{ic\('x'\)\}<\/button>\$\{pinBtn\(x\)\}` : pinBtn\(x\);/, 'in the providers\' lists and beside a recently used one');
+  assert.match(menu, /const tip = x\.name;/, 'no "right-click to pin" note needed any more');
+  const css = read('public/style.css');
+  assert.match(css, /^\.m-pin\.m-pin-add:hover \{ color: var\(--text\); \}/m, 'grey, not red');
+  assert.match(css, /^\.m-item \[data-recent-x\] \{ order: 1; \}/m, 'the x stays at the end');
+  assert.match(css, /^\.m-item:hover \.m-pin, \.m-pin:focus-visible, \.m-pin\.on \{ opacity: 1; \}/m, 'shown as the pointer is on the row');
+});

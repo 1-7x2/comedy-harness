@@ -4244,3 +4244,39 @@
 4323	le raccourci du menu Démarrer n’a pas pu être créé
 4324	{0} manque dans l’installation
 4325	l’installation ne peut pas installer l’application par-dessus elle-même
+4326	{0} dans Comedy Harness
+4327	{0} n’est pas encore sur ce PC.
+4328	les outils n’ont pas démarré
+4329	il s’est terminé avec le code {0}
+4330	Les modèles locaux tournent sur ce PC grâce à Ollama : ce que vous écrivez ne le quitte jamais, et ils ne coûtent rien.
+4331	Choisir un modèle local
+4332	Ouvrez le menu des modèles à côté de la zone de message. Vos modèles Ollama y figurent avec les autres, et une nouvelle discussion commence avec le dernier que vous avez utilisé.
+4333	Obtenir d’autres modèles
+4334	Téléchargez-en un ici, ou tapez /models dans la zone de message : la liste montre les modèles de ce PC, en récupère de nouveaux dans la bibliothèque Ollama et libère la mémoire avec « Décharger ».
+4335	Laissez-le travailler
+4336	En mode Agent, un modèle lit et modifie des fichiers, lance des commandes et cherche sur le web pour vous. Les modèles à l’aise avec les outils, comme gemma4:e4b, s’y prêtent le mieux ; un petit modèle répond tout de même bien en mode Discussion.
+4337	Rien à démarrer ni à arrêter
+4338	Comedy Harness démarre Ollama quand un modèle local est nécessaire. Quand vous fermez l’app, il arrête Ollama s’il l’avait lui-même démarré.
+4339	Connectez votre coffre Obsidian une fois, et chaque IA de Comedy Harness peut écrire vos notes, les compléter et les relier.
+4340	Connecter votre coffre
+4341	Dans Paramètres → Obsidian, choisissez le dossier que vous avez ouvert dans Obsidian. Un projet peut aussi avoir son propre coffre, dans ses Paramètres du projet.
+4342	Ouvrir Paramètres → Obsidian
+4343	Demander une note
+4344	Demandez-la dans n’importe quelle discussion avec vos propres mots, ou commencez par /note. Nommez un dossier, des tags ou des notes à relier si vous le souhaitez.
+4345	Ouvrir ce qu’elle a écrit
+4346	Chaque note qu’elle écrit a une carte dans la discussion avec « Ouvrir dans Obsidian » et « Afficher dans le dossier ».
+4347	Vos notes restent les vôtres
+4348	Rien n’est écrit hors du coffre, une note du même nom n’est jamais remplacée sans vous demander, et un dossier nommé DO NOT READ n’est jamais ouvert.
+4349	Avec GitHub CLI connecté, l’IA peut garder votre travail sur une branche, ouvrir des pull requests et surveiller leurs vérifications.
+4350	Se connecter une fois
+4351	Paramètres → Modèles et clés indique sous GitHub si GitHub CLI est connecté. Sinon, tapez ceci une fois dans un terminal et répondez à ses questions :
+4352	Ouvrir Paramètres → Modèles et clés
+4353	Travailler sur une branche
+4354	Dans un projet Git, l’IA travaille sur une nouvelle branche au lieu de main, et lui donne un nom adapté avant une pull request.
+4355	Demander une pull request
+4356	Demandez-le dans la discussion : l’IA enregistre les changements, les envoie sur GitHub et ouvre la pull request.
+4357	Ouvre une pull request avec ces changements
+4358	Crée un dépôt GitHub privé pour ce projet
+4359	La laisser surveiller les vérifications
+4360	Demandez-lui de surveiller la pull request : elle suit les vérifications et les relectures, peut corriger une vérification qui échoue, et archive la discussion une fois fusionnée si vous le voulez.
+4361	Surveille cette pull request et corrige les vérifications si elles échouent

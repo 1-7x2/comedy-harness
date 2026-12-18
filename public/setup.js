@@ -1,10 +1,12 @@
 // The setup, the setup guide and the uninstaller (lib/setup/index.js does the work). One page in three places:
 //   ?in=setup       the setup window (electron/setupmode.js): language, folder, checklist, installing, guides, done
-//   ?in=app         inside the app (its first start, or Settings → Setup guide): the same without the folder
+//   ?in=app         inside the app (its first start, or Settings → Setup guide): how to use Ollama, Obsidian and GitHub
+//                   from Comedy Harness (public/useguides.js), each installed from there when it is missing
 //   ?in=uninstall   the uninstaller: what goes, what you keep, removing, done
 // Text is English here and translated on screen by public/i18n.js like the rest of the app.
 import { setLanguage, t, tr, LANGS } from '/i18n.js';
 import { GUIDES } from '/setupguides.js';
+import { USE_GUIDES } from '/useguides.js';
 
 const where = new URLSearchParams(location.search).get('in') || 'setup';
 const token = location.hash.slice(1);
@@ -33,28 +35,36 @@ let poll = 0;
 const os = () => (S?.platform === 'win32' ? 'win' : S?.platform === 'darwin' ? 'mac' : 'linux');
 let guideOs = '';
 let guideTab = 'ollama';
+let useTab = USE_GUIDES[0].id; // the in-app guide's topic
 
 const PAGES = {
   setup: ['welcome', 'where', 'choose', 'install', 'guides', 'done'],
-  app: ['welcome', 'choose', 'install', 'guides', 'done'],
+  app: ['use'],
   // The setup window when the app is already in place (opened with --setup, the .deb, a portable copy): no folder step.
   standalone: ['welcome', 'choose', 'install', 'guides', 'done'],
   uninstall: ['what', 'removing', 'gone'],
 };
-const RAIL = { welcome: 'Language', where: 'Where it goes', choose: 'What to add', install: 'Installing', guides: 'How to use them', done: 'Done', what: 'What happens', removing: 'Removing', gone: 'Done' };
+const RAIL = { use: 'How to use them', welcome: 'Language', where: 'Where it goes', choose: 'What to add', install: 'Installing', guides: 'How to use them', done: 'Done', what: 'What happens', removing: 'Removing', gone: 'Done' };
 const flow = () => (where === 'setup' && S && S.mode !== 'install' ? 'standalone' : where);
 const pages = () => PAGES[flow()] || PAGES.setup;
 const page = () => pages()[at];
 
 // ---------------------------------------------------------------- the frame
 function rail() {
+  // The in-app guide: its topics, to jump between.
+  if (flow() === 'app') {
+    $('#rail-steps').innerHTML = USE_GUIDES.map((g, i) => `<button class="rail-step topic ${g.id === useTab ? 'on' : ''}" data-topic="${g.id}"><span class="dot"><b>${i + 1}</b></span><span class="notranslate">${esc(g.name)}</span></button>`).join('');
+    $('#rail-steps').querySelectorAll('[data-topic]').forEach((b) => { b.onclick = () => { useTab = b.dataset.topic; render(); $('#page').scrollTop = 0; }; });
+    $('#version').textContent = S?.version ? `Comedy Harness ${S.version}` : '';
+    return;
+  }
   $('#rail-steps').innerHTML = pages().map((p, i) => `<div class="rail-step ${i === at ? 'on' : i < at ? 'past' : ''}"><span class="dot">${i < at ? ic('check') : `<b>${i + 1}</b>`}</span><span>${esc(RAIL[p])}</span></div>`).join('');
   $('#version').textContent = S?.version ? `Comedy Harness ${S.version}` : '';
 }
 // A button whose work fails says so on the page (nothing else would).
 const tell = (work) => async () => { try { await work(); } catch (e) { alertBox(e.message); } };
 function bar(buttons) {
-  $('#bar').innerHTML = `${where === 'app' && page() !== 'install' ? '<button class="btn link" data-b="later">Not now</button>' : ''}<div class="spacer"></div>${buttons.map((b) => `<button class="btn ${b.kind || ''}" data-b="${b.id}" ${b.off ? 'disabled' : ''}>${esc(b.label)}</button>`).join('')}`;
+  $('#bar').innerHTML = `${where === 'app' && !['install', 'use'].includes(page()) ? '<button class="btn link" data-b="later">Not now</button>' : ''}<div class="spacer"></div>${buttons.map((b) => `<button class="btn ${b.kind || ''}" data-b="${b.id}" ${b.off ? 'disabled' : ''}>${esc(b.label)}</button>`).join('')}`;
   for (const b of buttons) { const el = $(`[data-b="${b.id}"]`); if (el && b.on) el.onclick = tell(b.on); }
   const later = $('[data-b=later]'); if (later) later.onclick = closeInApp;
 }
@@ -123,7 +133,8 @@ function render() {
     if ($('#desk')) $('#desk').onchange = (e) => { choice.desktop = e.target.checked; };
     $('#cmdline').onchange = (e) => { choice.path = e.target.checked; };
     bar([{ id: 'back', label: 'Back', on: back }, { id: 'next', label: 'Next', kind: 'primary', on: next }]);
-  } else if (p === 'choose') renderChoose(el);
+  } else if (p === 'use') renderUse(el);
+  else if (p === 'choose') renderChoose(el);
   else if (p === 'install') renderInstall(el);
   else if (p === 'guides') renderGuides(el);
   else if (p === 'done') renderDone(el);
@@ -141,7 +152,6 @@ const APP_TEXT = {
 };
 const INCLUDED = [
   ['Node.js', 'What REA, the language servers and many MCP servers run on, when this PC has none that is new enough.'],
-  ['REA', 'Reverse Engineer Anything: the tools that take apps, files and pages apart.'],
   ['CodeGraph', 'A map of a project\'s code, so the AI finds the right place in one go.'],
   ['RTK', 'Makes long command output shorter before the AI reads it, which saves tokens.'],
   ['Language servers and formatters', 'Errors, definitions and renames for TypeScript, Python, Rust, Go, C and more, and tidy formatting.'],
@@ -198,7 +208,7 @@ function follow() {
   poll = setTimeout(async () => {
     const j = await api('/api/setup/job').catch(() => null);
     if (j) S.job = j;
-    if (['install', 'removing'].includes(page()) || (page() === 'done' && S.job?.done)) render();
+    if (['install', 'removing', 'use'].includes(page()) || (page() === 'done' && S.job?.done)) render();
     else if (!S.job?.done) follow();
   }, 900);
 }
@@ -274,7 +284,53 @@ async function renderGuides(el) {
     i < tabs.length - 1 ? { id: 'next', label: t('Next: {0}', GUIDES[tabs[i + 1]].name), kind: 'primary', on: () => { guideTab = tabs[i + 1]; render(); } } : { id: 'next', label: 'Next', kind: 'primary', on: next }]);
 }
 let pullTimer = 0;
-function watchPulls() { clearTimeout(pullTimer); pullTimer = setTimeout(async () => { if (page() === 'guides' && guideTab === 'ollama') { await renderGuides($('#page')); } }, 1500); }
+function watchPulls() { clearTimeout(pullTimer); pullTimer = setTimeout(async () => { if (page() === 'guides' && guideTab === 'ollama') await renderGuides($('#page')); else if (page() === 'use' && useTab === 'ollama') await renderUse($('#page')); }, 1500); }
+
+// ---------------------------------------------------------------- the guide inside the app
+// What to click and what to ask in Comedy Harness itself. A program that isn't on this PC yet is installed from here
+// (the same job as the setup's, for that one program); "Try" puts a question in the app's message box.
+const toApp = (msg) => parent.postMessage(msg, location.origin);
+function useStepHtml(st) {
+  const cmd = st.cmd ? `<div class="cmd"><code class="notranslate">${esc(st.cmd)}</code><button class="copy" data-copy="${esc(st.cmd)}">${esc(t('Copy'))}</button></div>` : '';
+  const tries = st.tries ? `<div class="tries">${st.tries.map((x) => `<button class="try notranslate" data-try="${esc(t(x))}">${esc(t(x))}</button>`).join('')}</div>` : '';
+  const acts = (st.act || []).map((a) => (a.settings ? `<button class="btn small" data-settings="${esc(a.settings)}">${esc(a.label)}</button>`
+    : a.models ? `<div class="models">${S.models.map((m) => modelRow(m, ollamaInfo)).join('')}</div>` : '')).join('');
+  return `<li><h3>${esc(st.title)}</h3>${(st.text || []).map((x) => `<p>${esc(x)}</p>`).join('')}${cmd}${tries}${acts ? `<div class="acts">${acts}</div>` : ''}</li>`;
+}
+async function renderUse(el) {
+  const i = Math.max(0, USE_GUIDES.findIndex((g) => g.id === useTab));
+  const g = USE_GUIDES[i];
+  const prog = S.apps.find((a) => a.id === g.app);
+  const job = S.job?.steps?.find((s) => s.id === `app:${g.app}`);
+  if (g.id === 'ollama') ollamaInfo = await api('/api/setup/ollama').catch(() => null);
+  if (page() !== 'use' || USE_GUIDES[i].id !== useTab) return; // moved on while it was asked
+  const missing = prog && !prog.found && job?.state !== 'done';
+  // Being installed (or it didn't work: why, and a link): its row. Missing, and nothing installing it: the button.
+  const row = job && job.state !== 'done' ? `<div class="prog">${rowHtml(job, S.job)}</div>` : '';
+  const offer = !job || (job.state === 'failed' && S.job?.done);
+  const status = missing ? row + (offer ? `<div class="note-box">${esc(t('{0} isn\'t on this PC yet.', prog.name))} ${prog.how === 'page'
+      ? `<a class="btn small" href="${esc(prog.page)}" target="_blank" rel="noopener">${esc(t('Download it yourself'))} ${ic('ext')}</a>`
+      : `<button class="btn small primary" data-install="${esc(prog.id)}" ${S.job && !S.job.done ? 'disabled' : ''}>${esc(t('Install {0}', prog.name))}</button>`}</div>` : '')
+      : g.id === 'ollama' ? `<div class="status ${ollamaInfo?.running ? 'ok' : ''}"><i></i>${esc(ollamaInfo?.running ? t('Ollama is running') : t('Ollama isn\'t running yet'))}</div>` : '';
+  el.innerHTML = `<div class="guide-head"><h1>${esc(t('{0} in Comedy Harness', g.name))}</h1></div>
+    <p class="lead">${esc(g.lead)}</p>${status}
+    <ol class="steps">${g.steps.map(useStepHtml).join('')}</ol>`;
+  el.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = t('Copied'); setTimeout(() => { b.textContent = t('Copy'); }, 1500); } catch { /* no clipboard */ } }; });
+  el.querySelectorAll('[data-try]').forEach((b) => { b.onclick = () => { toApp({ type: 'ch-setup-try', text: b.dataset.try }); closeInApp(); }; });
+  el.querySelectorAll('[data-settings]').forEach((b) => { b.onclick = () => { toApp({ type: 'ch-setup-settings', tab: b.dataset.settings }); closeInApp(); }; });
+  el.querySelectorAll('[data-pull]').forEach((b) => { b.onclick = tell(async () => { b.disabled = true; try { await api('/api/setup/ollama/pull', { model: b.dataset.pull }); } catch (e) { b.disabled = false; throw e; } watchPulls(); }); });
+  el.querySelectorAll('[data-install]').forEach((b) => { b.onclick = tell(async () => {
+    b.disabled = true;
+    try { await api('/api/setup/start', { apps: [b.dataset.install], path: false, tools: false }); } catch (e) { b.disabled = false; throw e; }
+    S.job = { running: true, done: false, steps: [{ id: `app:${b.dataset.install}`, state: 'running' }] };
+    render(); follow();
+  }); });
+  if (g.id === 'ollama' && ollamaInfo && Object.values(ollamaInfo.pulls || {}).some((p) => p.running)) watchPulls();
+  const nxt = USE_GUIDES[i + 1];
+  bar([...(i ? [{ id: 'back', label: 'Back', on: () => { useTab = USE_GUIDES[i - 1].id; render(); $('#page').scrollTop = 0; } }] : []),
+    nxt ? { id: 'next', label: t('Next: {0}', nxt.name), kind: 'primary', on: () => { useTab = nxt.id; render(); $('#page').scrollTop = 0; } } : { id: 'close', label: 'Close', kind: 'primary', on: closeInApp }]);
+  if (S.job && !S.job.done) follow();
+}
 
 function renderDone(el) {
   const failed = (S.job?.steps || []).filter((s) => s.state === 'failed');
@@ -330,7 +386,13 @@ function renderWhat(el) {
   if ($('#keep-none')) $('#keep-none').onclick = () => { choice.keep.clear(); choice.confirm = false; render(); };
   if ($('#keep-all')) $('#keep-all').onclick = () => { for (const g of plan.keep) choice.keep.add(g.id); choice.confirm = false; render(); };
   if ($('#close-others')) $('#close-others').onclick = tell(async () => { await api('/api/setup/close-others', {}).catch(() => {}); plan = await api('/api/setup/uninstall'); render(); });
-  bar([{ id: 'cancel', label: 'Cancel', on: () => window.close() }, { id: 'go', label: 'Uninstall', kind: 'danger', off: !!plan.others, on: async () => {
+  bar([{ id: 'cancel', label: 'Cancel', on: () => window.close() }, { id: 'go', label: 'Uninstall', kind: 'danger', on: async () => {
+    // Still open: the uninstaller closes it first, as its note says (the button used to stay switched off instead).
+    if (plan.others) {
+      await api('/api/setup/close-others', {}).catch(() => {});
+      plan = await api('/api/setup/uninstall');
+      if (plan.others) { render(); return; }
+    }
     if (losing.length && !choice.confirm) { choice.confirm = true; render(); return; }
     // Its own job from now on (follow() stops when that one is done), running from the moment the server has the request:
     // the window is held from now, not only once the first answer comes.
@@ -367,9 +429,7 @@ function renderGone(el) {
     await setLanguage(S.language || 'en');
     setTitle();
     if (where === 'app') { const x = document.createElement('button'); x.className = 'close-x'; x.title = 'Close'; x.innerHTML = ic('x'); x.onclick = closeInApp; document.body.append(x); }
-    // A setup that already ran (the guide, opened again): straight to the guides.
-    if (where === 'app' && S.record.done && new URLSearchParams(location.search).get('page') === 'guides') at = pages().indexOf('guides');
-    if (S.job && !S.job.done && where !== 'uninstall') at = pages().indexOf('install');
+    if (S.job && !S.job.done && pages().includes('install')) at = pages().indexOf('install');
     render();
     if (where === 'uninstall') { plan = await api('/api/setup/uninstall'); for (const g of plan.keep) choice.keep.add(g.id); render(); }
   } catch (e) {
