@@ -30,6 +30,7 @@ env:
     claude/implement
     release/minor
     release/major
+    no auto-fix
     no-auto-fix
     spam
     needs info

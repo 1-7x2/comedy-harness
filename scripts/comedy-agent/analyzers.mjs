@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { functionsIn, htmlIsEscaped, onlyTextChanged } from './htmlvalues.mjs';
 
 // The ten app languages (REVIEW.md Rule 2). English is the source; the other nine must move with it.
 const LANGS = ['zh-CN', 'en', 'fr', 'de', 'id', 'ja', 'ko', 'pt', 'ru', 'es'];
@@ -58,19 +59,20 @@ function dedupe(findings) {
 // -------------------------------------------------------------------------------------------- diff parsing
 // Walk the hunks once, tracking both sides' line numbers. Headers (diff/index/---/+++) live outside any hunk, so a
 // "+++"/"---" inside a hunk is real content (an added "++" / removed "--"), not a header. "\" no-newline markers and
-// blank filler lines never advance a counter incorrectly.
+// blank filler lines never advance a counter incorrectly. block: lines that changed together, with nothing kept in between;
+// at: where in the new file that is.
 function hunkLines(patch) {
   const out = [];
-  let oldLine = 0; let newLine = 0; let inHunk = false;
+  let oldLine = 0; let newLine = 0; let inHunk = false; let block = 0;
   for (const raw of String(patch || '').split('\n')) {
     const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw);
-    if (h) { oldLine = Number(h[1]); newLine = Number(h[2]); inHunk = true; continue; }
+    if (h) { oldLine = Number(h[1]); newLine = Number(h[2]); inHunk = true; block++; continue; }
     if (!inHunk) continue;
     if (raw.startsWith('diff --git ') || raw.startsWith('index ')) { inHunk = false; continue; }
     if (raw.startsWith('\\')) continue;
-    if (raw.startsWith('+')) { out.push({ sign: '+', text: raw.slice(1), newLine, oldLine: 0 }); newLine++; }
-    else if (raw.startsWith('-')) { out.push({ sign: '-', text: raw.slice(1), newLine: 0, oldLine }); oldLine++; }
-    else { newLine++; oldLine++; } // context (a leading space, or an empty filler line)
+    if (raw.startsWith('+')) { out.push({ sign: '+', text: raw.slice(1), newLine, oldLine: 0, block, at: newLine }); newLine++; }
+    else if (raw.startsWith('-')) { out.push({ sign: '-', text: raw.slice(1), newLine: 0, oldLine, block, at: newLine }); oldLine++; }
+    else { newLine++; oldLine++; block++; } // context (a leading space, or an empty filler line)
   }
   return out;
 }
@@ -81,6 +83,16 @@ export function parseAddedLines(patch) {
 
 export function parseRemovedLines(patch) {
   return hunkLines(patch).filter((l) => l.sign === '-').map((l) => ({ line: l.oldLine, text: l.text }));
+}
+
+// The lines that changed together: [{ at, removed: [{ line, text }], added: [{ line, text }] }].
+function changeBlocks(patch) {
+  const out = []; let id = -1;
+  for (const l of hunkLines(patch)) {
+    if (l.block !== id) { id = l.block; out.push({ at: l.at, removed: [], added: [] }); }
+    out[out.length - 1][l.sign === '+' ? 'added' : 'removed'].push({ line: l.newLine || l.oldLine, text: l.text });
+  }
+  return out;
 }
 
 // The new-file span of each hunk, for extractContext.
@@ -95,7 +107,7 @@ function hunkRanges(patch) {
 
 // -------------------------------------------------------------------------------------------- shared context
 // Built once per run so every analyzer reads the same diff sides and the same on-disk text.
-function makeContext({ files, allFiles, repoDir, inputDir }) {
+function makeContext({ files, allFiles, guides, repoDir, inputDir }) {
   let list = Array.isArray(files) ? files : [];
   let all = Array.isArray(allFiles) ? allFiles : [];
   // A prepared review folder (scripts/review/review.mjs "prepare") can stand in for the arguments.
@@ -148,7 +160,10 @@ function makeContext({ files, allFiles, repoDir, inputDir }) {
     return arr;
   };
 
-  return { files: normFiles, allPaths, allSet, repoDir, inputDir, addedOf, removedOf, textOf, newSideOf, newLinesOf };
+  // A changed file's own change. An English guide an earlier review read isn't in files any more; its change is in guides.
+  const patchOf = (p) => (normFiles.find((f) => f.path === p) || (Array.isArray(guides) ? guides : []).find((f) => norm(f) === p))?.patch || '';
+
+  return { files: normFiles, allPaths, allSet, repoDir, inputDir, addedOf, removedOf, textOf, newSideOf, newLinesOf, patchOf };
 }
 
 // -------------------------------------------------------------------------------------------- a. syntax-check
@@ -293,16 +308,83 @@ const UI_ASSIGN = /\.(?:textContent|innerText)\s*=\s*(['"`])([^'"`]*?)\1/g;
 const UI_CALL = /\b(?:alert|toast)\(\s*(['"`])([^'"`]*?)\1/g;
 const twoEnglishWords = (s) => /\s/.test(s) && (s.match(/[A-Za-z]{2,}/g) || []).length >= 2 && !/^https?:\/\//.test(s.trim());
 
+// English as the translations see it: capitals, spaces, the shape of a quote and British or American spelling don't count.
+// Chinese, Japanese and Korean have no capitals, and no other language follows the English spelling.
+const AMERICAN = [
+  [/(armo|behavio|cando|clamo|colo|demeano|endeavo|favo|flavo|harbo|hono|humo|labo|neighbo|odo|parlo|rigo|rumo|savio|savo|splendo|tumo|valo|vapo|vigo)ur/g, '$1r'],
+  [/\b(\w*(?:cent|fib|lit|met|theat|calib|meag|somb|spect|lust))re(s?)\b/g, '$1er$2'],
+  [/\b(\w*(?:cent|calib))red\b/g, '$1ered'],
+  [/(defen|offen|licen|preten)ce/g, '$1se'],
+  [/\bpractic(e[sd]?|ing)\b/g, 'practis$1'],
+  [/\b(\w{3,}?)is(e[sdr]?|ers|ing|ations?|able)\b/g, '$1iz$2'],
+  [/\b(\w*(?:anal|paral|catal))ys(e[sdr]?|ers|ing)\b/g, '$1yz$2'],
+  [/\b(\w*(?:cancel|travel|label|model|signal|channel|level|dial|fuel|tunnel|total|marvel|jewel|counsel|initial|equal|panel|quarrel|spiral|funnel|marshal|parcel))l(ed|er|ers|ing|ings|ous|able|ations?)\b/g, '$1$2'],
+  [/\b(fulfil|enrol|instil|distil)(s|ments?)?\b/g, '$1l$2'],
+  [/\b(ski|wi)lful/g, '$1llful'],
+  [/\binstalment/g, 'installment'],
+  [/\b(catalog|dialog|analog|monolog|prolog|epilog)ue(s?)\b/g, '$1$2'],
+  [/\bprogramme(s?)\b/g, 'program$1'],
+  [/\bgrey/g, 'gray'],
+  [/\b(judg|acknowledg)ement/g, '$1ment'],
+  [/\bageing\b/g, 'aging'],
+  [/\bartefact/g, 'artifact'],
+  [/\baluminium\b/g, 'aluminum'],
+  [/\bsceptic/g, 'skeptic'],
+  [/\bmould/g, 'mold'],
+  [/\bcos(y|ier|iest)\b/g, 'coz$1'],
+  [/\bmanoeuvre/g, 'maneuver'],
+  [/\b(to|after|back|for|up|down)wards\b/g, '$1ward'],
+  [/\bwhilst\b/g, 'while'],
+  [/\bamongst\b/g, 'among'],
+  [/\blearnt\b/g, 'learned'],
+  [/\bspelt\b/g, 'spelled'],
+];
+// Inline code and where a link goes are the same in every language (docs.test.mjs), so a change there always counts.
+const GUIDE_CODE = /(`+[^`]+`+|\]\([^)\s]+\)|\b(?:href|src|id)="[^"]*")/;
+const toTranslate = (text) => text.split(GUIDE_CODE).map((part, i) => {
+  if (i % 2) return part;
+  const plain = part.toLowerCase().replace(/[\u2018\u2019\u201a\u201b\u02bc\u00b4\u201c\u201d\u201e\u201f\u00ab\u00bb"]/g, "'");
+  return AMERICAN.reduce((s, [from, to]) => s.replace(from, to), plain).replace(/\s+/g, '');
+}).join('\n');
+
+// The lines of a Markdown file that are in a code block (its fences too), which is the same in every language as well.
+function fencedLines(lines) {
+  const out = new Set(); let open = false;
+  lines.forEach((l, i) => { const fence = /^\s*```/.test(l || ''); if (open || fence) out.add(i + 1); if (fence) open = !open; });
+  return out;
+}
+
+// Has an English guide changed in a way the other languages have to follow? null when it hasn't, else how to say where.
+function guideChange(ctx, p) {
+  const patch = ctx.patchOf(p);
+  const fenced = fencedLines(ctx.newLinesOf({ path: p, patch }));
+  const blocks = changeBlocks(patch);
+  for (const b of blocks) {
+    const read = fenced.has(b.at) ? (s) => s.trimEnd() : toTranslate;
+    const all = (ls) => read(ls.map((l) => l.text).join('\n'));
+    if (all(b.removed) === all(b.added)) continue;
+    const others = (ls) => new Set(ls.map((l) => read(l.text)));
+    const [was, now] = [others(b.removed), others(b.added)];
+    const added = b.added.find((l) => l.text.trim() && !was.has(read(l.text)));
+    const l = added || b.removed.find((x) => x.text.trim() && !now.has(read(x.text))) || b.added[0] || b.removed[0];
+    const text = l.text.trim().replace(/``+/g, '`');
+    return ` See line ${l.line}${b.added.includes(l) ? '' : ' of the old version, now gone'}: \`\` ${text.length > 160 ? `${text.slice(0, 160)}...` : text} \`\``;
+  }
+  // (a guide that was renamed, or whose change isn't known here, has no lines to compare)
+  return blocks.length && !/^(?:rename|copy) from /m.test(patch) ? null : '';
+}
+
 function i18nDocsParity(ctx) {
   const out = [];
   const { allSet, allPaths } = ctx;
 
   if (allSet.has('README.md')) {
     const missing = OTHER_LANGS.filter((c) => !allSet.has(`README.${c}.md`));
-    if (missing.length) out.push(finding({
+    const where = missing.length ? guideChange(ctx, 'README.md') : null;
+    if (where !== null) out.push(finding({
       path: 'README.md', line: 0, severity: 'medium', subject: 'rules', confidence: 'certain', ruleId: 'i18n-docs-parity',
       title: 'README.md changed without all translations',
-      why: `REVIEW.md Rule 2: README.md changed but ${missing.map((c) => `README.${c}.md`).join(', ')} ${missing.length === 1 ? 'was' : 'were'} not changed in this pull request. Change every language together.`,
+      why: `REVIEW.md Rule 2: README.md changed but ${missing.map((c) => `README.${c}.md`).join(', ')} ${missing.length === 1 ? 'was' : 'were'} not changed in this pull request. Change every language together.${where}`,
     }));
   }
 
@@ -310,10 +392,11 @@ function i18nDocsParity(ctx) {
     const m = /^docs\/en\/(.+\.md)$/.exec(p);
     if (!m) continue;
     const missing = OTHER_LANGS.filter((c) => !allSet.has(`docs/${c}/${m[1]}`));
-    if (missing.length) out.push(finding({
+    const where = missing.length ? guideChange(ctx, p) : null;
+    if (where !== null) out.push(finding({
       path: p, line: 0, severity: 'medium', subject: 'rules', confidence: 'certain', ruleId: 'i18n-docs-parity',
       title: `docs/en/${m[1]} changed without all translations`,
-      why: `REVIEW.md Rule 2: ${p} changed but ${missing.map((c) => `docs/${c}/${m[1]}`).join(', ')} ${missing.length === 1 ? 'was' : 'were'} not changed. Change every language together.`,
+      why: `REVIEW.md Rule 2: ${p} changed but ${missing.map((c) => `docs/${c}/${m[1]}`).join(', ')} ${missing.length === 1 ? 'was' : 'were'} not changed. Change every language together.${where}`,
     }));
   }
 
@@ -498,12 +581,33 @@ const SECRET_PATTERNS = [
   [/AKIA[0-9A-Z]{16}/, 'AWS access key id (AKIA)'],
   [/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/, 'private key block'],
 ];
+// Lines that set HTML, for one file: is there something to say about line l? Not when every value in it is escaped, and not
+// when only the text inside its strings changed (what it puts in was already so). See htmlvalues.mjs.
+function htmlLines(ctx, f) {
+  let now = null; let before = null; let look = null; let blocks = null;
+  const from = (lines, line) => { const rest = lines.slice(line - 1, line + 300); const gap = rest.findIndex((x) => x === undefined); return (gap < 0 ? rest : rest.slice(0, gap)).join('\n'); };
+  const judge = (l) => {
+    if (!now) {
+      now = Array.from(ctx.newLinesOf(f)); look = functionsIn(ctx.newSideOf(f)); blocks = changeBlocks(f.patch);
+      before = [...now]; // the old file: the new one with each change taken back, from the end
+      for (const b of [...blocks].reverse()) before.splice(b.at - 1, b.added.length, ...b.removed.map((x) => x.text));
+    }
+    // (the file on disk isn't the one the diff is about: the line alone has to do)
+    const same = (now[l.line - 1] ?? '').trimEnd() === l.text.trimEnd();
+    const src = same ? from(now, l.line) : l.text;
+    if (htmlIsEscaped(src, look)) return false;
+    const block = same ? blocks.find((b) => b.added.some((x) => x.line === l.line)) : null;
+    return !block?.removed.some((r) => onlyTextChanged(from(before, r.line), src));
+  };
+  return (l) => { try { return judge(l); } catch { return true; } }; // can't be read: reported, and the other checks go on
+}
 const hasInterpolation = (t) => /\$\{/.test(t) || /['"`]\s*\+|\+\s*['"`]/.test(t);
 
 function securityStatic(ctx) {
   const out = [];
   for (const f of ctx.files) {
     if (isTest(f.path) || isFixture(f.path)) continue;
+    const unescaped = htmlLines(ctx, f);
     for (const l of ctx.addedOf(f)) {
       if (isComment(l.text)) continue;
       const t = l.text;
@@ -546,7 +650,7 @@ function securityStatic(ctx) {
           why: 'REVIEW.md Rule 5: eval/new Function executes a string as code. If that string can be influenced by untrusted input it is remote code execution. Parse data instead of evaluating it.',
         }));
       }
-      if ((/\.innerHTML\s*=/.test(code) || /\binsertAdjacentHTML\s*\(/.test(code)) && /\$\{/.test(t)) {
+      if ((/\.innerHTML\s*=/.test(code) || /\binsertAdjacentHTML\s*\(/.test(code)) && /\$\{/.test(t) && unescaped(l)) {
         out.push(finding({
           path: f.path, line: l.line, severity: 'high', subject: 'safety', confidence: 'heuristic', ruleId: 'security-static',
           title: 'Possible DOM XSS',
@@ -652,8 +756,9 @@ function determinism(ctx) {
 
 const ANALYZERS = [syntaxCheck, rulesCiWatch, i18nDocsParity, osParity, testIntegrity, securityStatic, errorsAndCleanup, determinism];
 
-export function runDeterministicAnalyzers({ files = [], allFiles = [], repoDir = process.cwd(), inputDir = '' } = {}) {
-  const ctx = makeContext({ files, allFiles, repoDir, inputDir });
+// guides: the changes to the English guides that aren't in files (an earlier review read them), as { path, patch }.
+export function runDeterministicAnalyzers({ files = [], allFiles = [], guides = [], repoDir = process.cwd(), inputDir = '' } = {}) {
+  const ctx = makeContext({ files, allFiles, guides, repoDir, inputDir });
   const all = [];
   for (const analyze of ANALYZERS) {
     try { all.push(...analyze(ctx)); } catch { /* an analyzer must never sink the whole run */ }

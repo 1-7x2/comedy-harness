@@ -482,6 +482,9 @@ function writeInput(dir, { files, all, from, cwd, commits, notes, about, rulesFr
   fs.writeFileSync(path.join(dir, 'files.json'), JSON.stringify(index, null, 1));
   fs.writeFileSync(path.join(dir, 'files.txt'), index.map((f) => `${f.patch}\t+${f.added}\t-${f.removed}\t${f.file}`).join('\n') + '\n');
   fs.writeFileSync(path.join(dir, 'all-files.txt'), all.map((f) => `+${f.added}\t-${f.removed}\t${f.path}`).join('\n') + '\n');
+  // English guides an earlier review read: the translations check still has to see what changed in them.
+  const reading = new Set(files.map((f) => f.path));
+  fs.writeFileSync(path.join(dir, 'guides.json'), JSON.stringify(all.filter((f) => /^(?:README\.md|docs\/en\/.+\.md)$/.test(f.path) && !reading.has(f.path)).map((f) => ({ path: f.path, patch: f.patch }))));
   if (from) writeBefore(dir, from, files, cwd);
   fs.writeFileSync(path.join(dir, 'commits.txt'), commits || '');
   fs.writeFileSync(path.join(dir, 'earlier-notes.txt'), (notes || []).join('\n') + '\n');
@@ -597,7 +600,8 @@ export async function analyze(dir, { cwd = process.cwd(), maxHunksPerFile = 4, c
   const t0 = Date.now();
   let det;
   try {
-    const r = await runDeterministicAnalyzers({ files, allFiles, repoDir: cwd, inputDir: dir });
+    const guides = arr(readJson(path.join(dir, 'guides.json'), []));
+    const r = await runDeterministicAnalyzers({ files, allFiles, guides, repoDir: cwd, inputDir: dir });
     det = { certain: arr(r?.certain), heuristic: arr(r?.heuristic), stats: r?.stats || {} };
   } catch (e) {
     // Recorded, and named in the summary: a review without its automated checks is not complete.
