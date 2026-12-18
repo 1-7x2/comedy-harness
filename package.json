@@ -1,7 +1,7 @@
 {
   "name": "comedy-harness",
   "productName": "Comedy Harness",
-  "version": "1.0.30",
+  "version": "1.0.31",
   "description": "A local AI agent harness for Ollama and 36 cloud model providers. No sign-in: import/export your conversations instead.",
   "type": "module",
   "main": "electron/main.js",
