@@ -1154,3 +1154,126 @@ test('the setup without a window (/S): the app\'s files and the comedy command, 
   const main = fs.readFileSync(path.join(ROOT, 'electron', 'main.js'), 'utf8');
   assert.match(main, /m\.syncWindowsEntry\(\{ appDir: path\.dirname\(process\.execPath\), version: server\.APP_VERSION \}\)/);
 });
+
+// ------------------------------------------------------------------ 2026-12-18: a setup window that keeps answering, REA left to the app, the guide inside the app
+test('the code tools step runs in a process of its own: its reports reach the page, and a crash says why', async () => {
+  const { ensureToolsApart } = await import('../../lib/setup/toolsapart.js');
+  const ok = mk(path.join(tmp, 'apart', 'ok.mjs'), [
+    "process.stdout.write('a line a tool printed\\n');",
+    "process.stdout.write(JSON.stringify({ tools: [{ id: 'node', name: 'Node.js', state: 'installing', error: '' }], downloads: [{ name: 'Node.js', got: 1, total: 2 }] }) + '\\n');",
+    "process.stdout.write(JSON.stringify({ done: true, result: { ok: true, results: [], seen: { data: process.env.CH_TOOLS_DATA, skip: process.env.CH_TOOLS_SKIP } } }) + '\\n');",
+  ].join('\n'));
+  const reports = [];
+  const r = await ensureToolsApart(path.join(tmp, 'apart', 'data'), { skip: ['rea'], onReport: (m) => reports.push(m), script: ok });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.seen, { data: path.join(tmp, 'apart', 'data'), skip: 'rea' }, 'told its data folder and what to leave out');
+  assert.deepEqual(reports, [{ tools: [{ id: 'node', name: 'Node.js', state: 'installing', error: '' }], downloads: [{ name: 'Node.js', got: 1, total: 2 }] }], 'a line that isn\'t JSON is skipped');
+  const bad = mk(path.join(tmp, 'apart', 'bad.mjs'), "process.stderr.write('first\\nnpm could not reach the registry\\n'); process.exit(3);");
+  const f = await ensureToolsApart(path.join(tmp, 'apart', 'data'), { script: bad });
+  assert.equal(f.ok, false);
+  assert.equal(f.results[0].error, 'npm could not reach the registry', 'its last line');
+  const none = await ensureToolsApart(path.join(tmp, 'apart', 'data'), { spawn: async () => { throw new Error('no utility process'); } });
+  assert.deepEqual(none.results.map((x) => x.error), ['no utility process']);
+});
+
+test('the setup\'s tools step leaves REA to the app and shows what its own process reports', async () => {
+  const { createSetup, SETUP_SKIPS } = await import('../../lib/setup/index.js');
+  assert.deepEqual(SETUP_SKIPS, ['rea']);
+  const data = path.join(tmp, 'apart-job');
+  let seen = null; let release;
+  const handle = createSetup({ dataDir: data, mode: 'app', toolsApart: true, installApp: async () => ({ ok: true, how: 'download' }),
+    ensureTools: async (dir, o) => { seen = o; o.onReport({ tools: [{ id: 'codegraph', name: 'CodeGraph', state: 'installing', error: '' }], downloads: [] }); await new Promise((r) => { release = r; }); return { ok: true, results: [] }; } });
+  const call = async (method, p, body) => {
+    const req = Object.assign((async function* () { if (body) yield Buffer.from(JSON.stringify(body)); })(), { method, url: p });
+    let out = ''; const res = { writeHead: () => {}, end: (t) => { out = t; } };
+    await handle(req, res, new URL(p, 'http://127.0.0.1'));
+    return out ? JSON.parse(out) : null;
+  };
+  await call('POST', '/api/setup/start', { apps: [], path: false });
+  for (let i = 0; i < 100 && !seen; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(seen.skip, ['rea']);
+  assert.equal(typeof seen.onReport, 'function');
+  const job = await call('GET', '/api/setup/job');
+  assert.deepEqual(job.tools, [{ id: 'codegraph', name: 'CodeGraph', state: 'installing', error: '' }], 'what the tools\' own process said');
+  release();
+  for (let i = 0; i < 200; i++) { if ((await call('GET', '/api/setup/job')).done) break; await new Promise((r) => setTimeout(r, 25)); }
+  // The guide inside the app installs one program without the tools step.
+  await call('POST', '/api/setup/start', { apps: ['ollama'], path: false, tools: false });
+  let j; for (let i = 0; i < 200; i++) { j = await call('GET', '/api/setup/job'); if (j.done) break; await new Promise((r) => setTimeout(r, 25)); }
+  assert.deepEqual(j.steps.map((s) => s.id), ['app:ollama', 'commands']);
+});
+
+test('the setup window answers while it works: the tools apart, PATH without waiting, and it opens in the middle of the screen', () => {
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
+  const mode = read('electron/setupmode.js');
+  assert.match(mode, /ensureTools: \(dir, o\) => import\('\.\.\/lib\/setup\/toolsapart\.js'\)\.then\(\(m\) => m\.ensureToolsApart\(dir, o\)\),\n\s*toolsApart: true,/);
+  assert.match(mode, /\.\.\.centredOn\(980, 700\), minWidth: 760, minHeight: 560,/);
+  assert.match(mode, /screen\.getDisplayNearestPoint\(screen\.getCursorScreenPoint\(\)\)\.workArea/, 'the screen the pointer is on, on every system');
+  const index = read('lib/setup/index.js');
+  assert.match(index, /const r = await addToPathQuietly\(dataDir\);/);
+  assert.doesNotMatch(index, /addToPath\(dataDir\)/);
+  assert.match(read('lib/setup/commands.js'), /export async function addToPathQuietly\(dataDir, opts = \{\}\) \{\n  if \(!WIN\) return addToPath\(dataDir, opts\);\n[\s\S]*?await spawnQuiet\('powershell\.exe'/);
+  assert.match(read('lib/codetools.js'), /&& !skip\.includes\(x\.id\)\);/);
+  const worker = read('lib/setup/toolsworker.js');
+  assert.match(worker, /ensureCodeTools\(dataDir, \{ skip \}\)/);
+  assert.match(worker, /setToolsHome\(dataDir\);\noffer?OwnNode\(\);|setToolsHome\(dataDir\);\nofferOwnNode\(\);/);
+  const page = read('public/setup.js');
+  assert.doesNotMatch(/const INCLUDED = \[[\s\S]*?\];/.exec(page)[0], /'REA'/, 'REA is not in the setup\'s list: the app installs it itself');
+});
+
+test('the Windows splash is placed once its size is known, in the middle of the screen the pointer is on', async () => {
+  const { renderSetupSource } = await import('../../scripts/installer/windows.mjs');
+  const cs = renderSetupSource({ version: '1.2.3', texts: { en: ['Comedy Harness Setup', 'Getting the setup ready…', 'x', 'y'] } }).replace(/\r\n/g, '\n');
+  const ctor = /public Splash\(string title, string line\) \{[\s\S]*?\n  \}/.exec(cs)[0];
+  assert.match(ctor, /StartPosition = FormStartPosition\.Manual;/);
+  assert.match(ctor, /using \(Graphics g = Graphics\.FromHwnd\(IntPtr\.Zero\)\) k = g\.DpiX \/ 96f;/);
+  assert.doesNotMatch(ctor, /CreateGraphics\(\)/, 'that made the window early, at its first size');
+  assert.match(cs, /protected override void OnLoad\(EventArgs e\) \{\n    base\.OnLoad\(e\);\n    Rectangle a = Screen\.FromPoint\(Cursor\.Position\)\.WorkingArea;\n    Location = new Point\(a\.Left \+ \(a\.Width - Width\) \/ 2, a\.Top \+ \(a\.Height - Height\) \/ 2\);/);
+});
+
+test('the uninstaller\'s button is a clear red with a hover and a pressed look, and it closes the open app first', () => {
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
+  const css = read('public/setup.css');
+  assert.match(css, /^\.btn\.danger \{ background: #d92d45; border-color: #d92d45; color: #fff; \}$/m);
+  assert.match(css, /^\.btn\.danger:hover \{/m); assert.match(css, /^\.btn\.danger:active \{/m);
+  assert.doesNotMatch(css, /#8f1d33/, 'the dark wine red that looked pressed');
+  const what = /function renderWhat\(el\) \{[\s\S]*?\n\}/.exec(read('public/setup.js'))[0];
+  assert.match(what, /\{ id: 'go', label: 'Uninstall', kind: 'danger', on: async \(\) => \{/, 'never switched off');
+  assert.match(what, /if \(plan\.others\) \{\n\s*await api\('\/api\/setup\/close-others', \{\}\)\.catch\(\(\) => \{\}\);\n\s*plan = await api\('\/api\/setup\/uninstall'\);\n\s*if \(plan\.others\) \{ render\(\); return; \}/);
+});
+
+test('the guide inside the app is about using Ollama, Obsidian and GitHub there, not the setup again', async () => {
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
+  const page = read('public/setup.js');
+  assert.match(page, /  app: \['use'\],/, 'no language, checklist or installing pages');
+  const { USE_GUIDES } = await import('../../public/useguides.js');
+  const { GUIDES } = await import('../../public/setupguides.js');
+  assert.deepEqual(USE_GUIDES.map((g) => [g.id, g.app]), [['ollama', 'ollama'], ['obsidian', 'obsidian'], ['github', 'gh']]);
+  const setupText = new Set(Object.values(GUIDES).flatMap((g) => [g.lead, ...g.steps.flatMap((s) => [s.title, ...(Array.isArray(s.text) ? s.text : Object.values(s.text || {}))])]));
+  const en = new Set(read('scripts/i18n/en.txt').split('\n').map((l) => l.replace(/^\d+\t/, '')));
+  for (const g of USE_GUIDES) {
+    for (const s of [g.lead, ...g.steps.flatMap((x) => [x.title, ...(x.text || []), ...(x.tries || []), ...(x.act || []).map((a) => a.label).filter(Boolean)])]) {
+      assert.ok(!setupText.has(s) || /^(Sign in once)$/.test(s), `not copied from the setup: ${s}`);
+      assert.ok(en.has(s), `translated: ${s}`);
+    }
+    for (const a of g.steps.flatMap((x) => x.act || [])) if (a.settings) assert.ok(['general', 'models', 'permissions', 'obsidian', 'about'].includes(a.settings), a.settings);
+  }
+  assert.match(page, /toApp\(\{ type: 'ch-setup-try', text: b\.dataset\.try \}\); closeInApp\(\);/);
+  assert.match(page, /api\('\/api\/setup\/start', \{ apps: \[b\.dataset\.install\], path: false, tools: false \}\)/, 'a missing program is installed from its page');
+  const app = read('public/app.js');
+  assert.match(app, /e\.data\?\.type === 'ch-setup-try' && typeof e\.data\.text === 'string'/);
+  assert.match(app, /e\.data\?\.type === 'ch-setup-settings' && \['general', 'models', 'permissions', 'obsidian', 'about'\]\.includes\(e\.data\.tab\)\) openSettings\(e\.data\.tab\);/);
+});
+
+test('the guides\' step numbers sit in the exact middle of their circles: a real element trimmed to the digits, like the rail\'s', () => {
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
+  const css = read('public/setup.css');
+  assert.doesNotMatch(css, /counter\(s\)/, 'no counter in ::before (it sat on the font\'s line box, not the digits)');
+  assert.match(css, /^\.steps > li > \.step-n \{[^}]*display: grid; place-items: center;[^}]*\}$/m);
+  assert.match(css, /^\.steps > li > \.step-n > b \{ display: block; font: inherit; line-height: 1; font-variant-numeric: proportional-nums; text-box: trim-both cap alphabetic; \}$/m);
+  const page = read('public/setup.js');
+  assert.match(page, /const stepNum = \(n\) => `<span class="step-n notranslate" aria-hidden="true"><b>\$\{n\}<\/b><\/span>`;/);
+  assert.match(page, /return `<li>\$\{stepNum\(n\)\}<h3>/, 'the setup\'s guides');
+  assert.match(page, /g\.steps\.filter\(\(st\) => !st\.only \|\| st\.only === guideOs\)\.map\(\(st, i\) => stepHtml\(st, ollamaInfo, i \+ 1\)\)/, 'counted after the other systems\' steps are left out');
+  assert.match(page, /g\.steps\.map\(\(st, i\) => useStepHtml\(st, i \+ 1\)\)/, 'the guide inside the app');
+});

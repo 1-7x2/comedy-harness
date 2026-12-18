@@ -764,6 +764,7 @@ ${table}
         Unpack(self, temp, t[3]);
         ProcessStartInfo psi = new ProcessStartInfo(Path.Combine(temp, Program));
         psi.UseShellExecute = false;
+        psi.CreateNoWindow = true; // the app is a window program; a console one started from here would get a terminal of its own
         psi.WorkingDirectory = temp;
         psi.Arguments = "--setup" + (silent ? " --silent" : "") + (dir != null ? " \\"--dir=" + dir + "\\"" : "") + (desktop != null ? " --desktop=" + desktop : "");
         psi.EnvironmentVariables["CH_SETUP_EXE"] = self;
@@ -881,12 +882,14 @@ sealed class Splash : Form {
     this.line = line;
     Text = title;
     FormBorderStyle = FormBorderStyle.None;
-    StartPosition = FormStartPosition.CenterScreen;
+    StartPosition = FormStartPosition.Manual; // placed in OnLoad, once its size is known
     ShowInTaskbar = true;
     BackColor = Color.FromArgb(31, 31, 31);
     DoubleBuffered = true;
     Cursor = Cursors.AppStarting;
-    using (Graphics g = CreateGraphics()) k = g.DpiX / 96f;
+    // The screen's scale, read without making the window yet: made this early, Windows centred it at its first size
+    // (300 by 300), and it then grew to the right and up from there.
+    using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) k = g.DpiX / 96f;
     ClientSize = new Size(S(420), S(128));
     Assembly me = Assembly.GetExecutingAssembly();
     try { using (Stream s = me.GetManifestResourceStream("app.ico")) Icon = new Icon(s); } catch (Exception ex) { Debug.WriteLine("No window icon for the splash: " + ex.Message); } // (the picture in it still shows)
@@ -897,6 +900,13 @@ sealed class Splash : Form {
   }
 
   int S(float v) { return (int)Math.Round(v * k); }
+
+  // In the middle of the screen the pointer is on (where the setup was opened).
+  protected override void OnLoad(EventArgs e) {
+    base.OnLoad(e);
+    Rectangle a = Screen.FromPoint(Cursor.Position).WorkingArea;
+    Location = new Point(a.Left + (a.Width - Width) / 2, a.Top + (a.Height - Height) / 2);
+  }
 
   protected override void OnHandleCreated(EventArgs e) {
     base.OnHandleCreated(e);

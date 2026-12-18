@@ -14,6 +14,7 @@ import { spawn, execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readDocument } from './lib/pdfpages.js'; // a document's text (lib/extract.js); a scanned PDF's pages are read as pictures
 import { findFolder } from './lib/findfolder.js';
+import { recentWith } from './lib/recentmodels.js';
 import { studioTools, openMade, imageFile, outputDir } from './lib/studio.js';
 import { hearingRoutes } from './lib/hearing.js';
 import { videoToolRoutes } from './lib/videotools.js';
@@ -5732,6 +5733,16 @@ async function handleApi(req, res, url) {
     return;
   }
 
+  // The model menu's "Recently used" (public/app.js, noteModelUsed), changed here in one place: each window has its own
+  // copy of the settings, and one writing its whole copy lost the models another window had added.
+  if (p === '/api/settings/recent-model' && m === 'GET') return send(res, 200, { recentModels: settings.recentModels || [], pinnedModels: settings.pinnedModels || [] });
+  if (p === '/api/settings/recent-model' && m === 'POST') {
+    const { provider, name } = await readBody(req);
+    if (typeof provider !== 'string' || typeof name !== 'string' || !provider || !name || provider === 'studio') return send(res, 400, { error: 'provider and name' });
+    settings.recentModels = recentWith(settings.recentModels, { provider, name });
+    await saveSettings();
+    return send(res, 200, { recentModels: settings.recentModels });
+  }
   if (p === '/api/settings' && m === 'GET') return send(res, 200, publicSettings());
   if (p === '/api/settings/defaults' && m === 'GET') { const { apiKeys, searchKeys, ...d } = DEFAULT_SETTINGS; return send(res, 200, d); }
   if (p === '/api/settings' && m === 'PUT') {

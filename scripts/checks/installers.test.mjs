@@ -559,3 +559,9 @@ test('every Windows build tries its setup for real: a quiet install, then the qu
   assert.match(step, /-ArgumentList '--uninstall', '--silent'/);
   assert.match(step, /if \(Test-Path \$key\) \{ throw/);
 });
+
+test('the setup program starts the app without a terminal of its own (a console program started from it got one)', async () => {
+  const { renderSetupSource } = await import('../installer/windows.mjs');
+  const cs = renderSetupSource({ version: '1.2.3', texts: { en: ['a', 'b', 'c', 'd'] } }).replace(/\r\n/g, '\n');
+  assert.match(cs, /psi\.UseShellExecute = false;\n\s*psi\.CreateNoWindow = true;/);
+});

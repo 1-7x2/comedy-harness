@@ -541,3 +541,29 @@ test('a copy run from its Git checkout says the newest release it includes, not 
     assert.equal(gitVersion(tmp, { run: () => { throw new Error('no git'); } }), '', 'no Git: no number from it');
   } finally { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });
+
+test('release: package.json and package-lock.json get the released number, only ever higher, on main', async () => {
+  const { packageWithVersion, lockWithVersion, setVersion } = await import('../../scripts/release/set-version.mjs');
+  const pkg = '{\r\n  "name": "comedy-harness",\r\n  "version": "1.0.0",\r\n  "dependencies": {\r\n    "x": { "version": "2.0.0" }\r\n  }\r\n}\r\n';
+  assert.equal(packageWithVersion(pkg, '1.0.25'), pkg.replace('"version": "1.0.0"', '"version": "1.0.25"'), 'only the top-level line, CRLF kept');
+  assert.equal(packageWithVersion(pkg.replace('1.0.0', '2.0.0'), '1.0.25'), pkg.replace('1.0.0', '2.0.0'), 'a higher number made by hand stays');
+  const lock = `${JSON.stringify({ name: 'comedy-harness', version: '1.0.0', lockfileVersion: 3, packages: { '': { name: 'comedy-harness', version: '1.0.0' }, 'node_modules/x': { version: '2.0.0' } } }, null, 2)}\n`;
+  const lock2 = JSON.parse(lockWithVersion(lock, '1.0.25'));
+  assert.equal(lock2.version, '1.0.25');
+  assert.equal(lock2.packages[''].version, '1.0.25');
+  assert.equal(lock2.packages['node_modules/x'].version, '2.0.0', 'a dependency keeps its own');
+  assert.equal(lockWithVersion(lockWithVersion(lock, '1.0.25'), '1.0.24'), lockWithVersion(lock, '1.0.25'), 'never lowered');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-set-version-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'package.json'), pkg); fs.writeFileSync(path.join(dir, 'package-lock.json'), lock);
+    assert.equal(setVersion('1.0.25', { root: dir }), true);
+    assert.equal(setVersion('1.0.25', { root: dir }), false, 'a second run changes nothing');
+    assert.throws(() => setVersion('main', { root: dir }), /not a version/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  const yml = fs.readFileSync(new URL('../../.github/workflows/build.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const step = /- name: Write the version into package\.json on main\n([\s\S]*?)(?:\n {6}- |\n\n|\n {2}\w|$)/.exec(yml)?.[1] || '';
+  assert.match(step, /if: env\.PUBLISH == 'true' && github\.ref == 'refs\/heads\/main'/, 'only after a real release from main');
+  assert.match(step, /node scripts\/release\/set-version\.mjs "\$VERSION"/);
+  assert.match(step, /\[skip ci\]/);
+  assert.ok(yml.indexOf('Write the version into package.json') > yml.indexOf('gh release create'), 'after the release is published');
+});

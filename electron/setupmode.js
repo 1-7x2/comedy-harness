@@ -8,7 +8,7 @@
 //   --uninstall   from Installed apps (the setup's UninstallString), or Settings → Uninstall
 //   --silent      with either, no window: the setup's /S (with --dir=<folder> and --desktop=0|1), or the Installed apps
 //                 entry's quiet uninstall. Ends with 0 when every step was done, else 1.
-import { app, BrowserWindow, Menu, dialog, nativeTheme, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, nativeTheme, screen, shell } from 'electron';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -59,6 +59,10 @@ export async function runSetupMode(mode) {
     alsoDelete: [profile],
     // COMEDY_SETUP_SYSTEM=0 (checks that run the real window): the registry, shortcuts, PATH and the rest stay as they are.
     system: env.COMEDY_SETUP_SYSTEM !== '0',
+    // The code tools step runs in a process of its own (lib/setup/toolsapart.js): its checks wait for programs, and
+    // waiting here kept this window from answering ("Not responding").
+    ensureTools: (dir, o) => import('../lib/setup/toolsapart.js').then((m) => m.ensureToolsApart(dir, o)),
+    toolsApart: true,
     startFinish: (paths, o) => { finishing = true; return startFinishSoon(paths, o); },
     // Start at login is the app's own login item on macOS: only the app can take it back (lib/setup/uninstall.js).
     loginItem: () => { const on = !!app.getLoginItemSettings().openAtLogin; if (on) app.setLoginItemSettings({ openAtLogin: false }); return on; },
@@ -101,7 +105,7 @@ export async function runSetupMode(mode) {
   app.on('window-all-closed', quit);
   app.on('will-quit', cleanup);
   win = new BrowserWindow({
-    width: 980, height: 700, minWidth: 760, minHeight: 560, title: uiText(dataDir, mode === 'uninstall' ? 'Uninstall Comedy Harness' : 'Comedy Harness Setup'),
+    ...centredOn(980, 700), minWidth: 760, minHeight: 560, title: uiText(dataDir, mode === 'uninstall' ? 'Uninstall Comedy Harness' : 'Comedy Harness Setup'),
     icon: path.join(ROOT, 'build', 'icon.png'), backgroundColor: '#1f1f1f', autoHideMenuBar: true, show: false,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
@@ -113,6 +117,14 @@ export async function runSetupMode(mode) {
   // The profile folder, and what is left of a download the window was closed in the middle of: deleted now, or, while
   // something still holds their files, by a small script once this has ended. (The uninstaller's own script, once
   // started, takes the profile folder with it.)
+  // In the middle of the screen the pointer is on (where the setup was opened), on every system.
+  function centredOn(width, height) {
+    try {
+      const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+      const w = Math.min(width, a.width); const h = Math.min(height, a.height);
+      return { width: w, height: h, x: Math.round(a.x + (a.width - w) / 2), y: Math.round(a.y + (a.height - h) / 2) };
+    } catch { return { width, height, center: true }; }
+  }
   function cleanup() {
     if (cleaned) return;
     cleaned = true;

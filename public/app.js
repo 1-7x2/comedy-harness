@@ -1222,26 +1222,29 @@ function renderModelMenu() {
   const m = activeModel();
   const cur = modelKey(m);
   const pins = (state.settings.pinnedModels || []).map((r) => allModels().find((x) => x.provider === r?.provider && x.name === r?.name)).filter(Boolean); const isPinned = new Set(pins.map(modelKey));
-  // where: 'pinned' (with the pin that takes it off; the only pins in this menu), 'recent' (with an x that takes it off),
-  // or '' in its provider's list. A right-click on any of them pins it (contextmenu below).
+  // where: 'pinned' (with the filled pin that takes it off), 'recent' (with an x that takes it off), or '' in its
+  // provider's list. A model that isn't pinned has a plain pin button that pins it, shown as the pointer is on its row
+  // like a chat's (a right-click pins it too: contextmenu below).
+  const pinBtn = (x) => (isPinned.has(modelKey(x)) ? '' : `<button type="button" class="m-pin m-pin-add" data-pin-model="${esc(modelKey(x))}" title="${esc(T('Pin to the top'))}" aria-label="${esc(T('Pin to the top'))}">${ic('pin')}</button>`);
   const row = (x, where = '') => {
     const caps = (x.caps || []).filter((c) => ['vision', 'tools', 'thinking'].includes(c)).map((c) => `<span class="badge ${c}">${c}</span>`).join(' ');
     const info = x.provider === 'ollama' ? [x.params, fmtBytes(x.size)].filter(Boolean).join(' · ') : [ctxText(x.ctx, num), x.local && x.loaded === false ? T('not loaded') : ''].filter(Boolean).join(' · ');
     const find = `${x.label || ''} ${x.name} ${x.provider === 'ollama' ? 'ollama local' : `${providerName(x.provider)}${x.local ? ' local' : ''}`}`.toLowerCase();
     const side = where === 'pinned' ? `<button type="button" class="m-pin on" data-pin-model="${esc(modelKey(x))}" title="${esc(T('Unpin'))}" aria-label="${esc(T('Unpin'))}">${pinIcon(true)}</button>`
-      : where === 'recent' ? `<button type="button" class="m-pin" data-recent-x="${esc(modelKey(x))}" title="${esc(T('Remove from Recently used'))}" aria-label="${esc(T('Remove from Recently used'))}">${ic('x')}</button>` : '';
-    const tip = isPinned.has(modelKey(x)) ? x.name : `${x.name}\n${T('Right-click to pin it to the top')}`;
+      : where === 'recent' ? `<button type="button" class="m-pin" data-recent-x="${esc(modelKey(x))}" title="${esc(T('Remove from Recently used'))}" aria-label="${esc(T('Remove from Recently used'))}">${ic('x')}</button>${pinBtn(x)}` : pinBtn(x);
+    const tip = x.name;
     return `<div class="m-item ${modelKey(x) === cur ? 'sel' : ''}" data-key="${esc(modelKey(x))}" data-find="${esc(find)}"${where ? ' data-recent="1"' : ''} title="${esc(tip)}" data-keep="title"><span class="notranslate">${esc(x.label || x.name)}</span> ${caps}<small>${esc(where ? `${x.provider === 'ollama' ? 'Ollama' : providerName(x.provider)}${info ? ` · ${info}` : ''}` : info)}</small>${side}</div>`;
   };
   const item = (x) => row(x); // one argument: it is used with .map
   const provs = configuredProviders();
   let h = allModels().length > 8 ? `<div class="mm-search"><input type="search" id="mm-filter" placeholder="Filter models…" autocomplete="off" value="${esc(filterText)}"></div>` : '';
   h += '<div class="mm-list">';
-  // Recently used (noteModelUsed): shown once there are enough models to scroll through. A filter hides it, so a search
-  // lists each model once.
+  // Recently used (noteModelUsed): shown once there are enough models to scroll through, from the first model that
+  // answered (it used to wait for a second one, so it never showed for someone who mostly uses one). A filter hides it,
+  // so a search lists each model once.
   const recent = allModels().length > 6 ? (state.settings.recentModels || []).map((r) => allModels().find((x) => x.provider === r?.provider && x.name === r?.name)).filter(Boolean) : [];
   if (pins.length) h += `<div class="m-group">${esc(T('Pinned'))}</div>${pins.map((x) => row(x, 'pinned')).join('')}`; // the ones you keep, in the order you pinned them
-  if (recent.length > 1) h += `<div class="m-group mm-recent"><span>${esc(T('Recently used'))}</span><button type="button" class="m-clear" data-recent-clear>${esc(T('Clear'))}</button></div>${recent.map((x) => row(x, 'recent')).join('')}`;
+  if (recent.length) h += `<div class="m-group mm-recent"><span>${esc(T('Recently used'))}</span><button type="button" class="m-clear" data-recent-clear>${esc(T('Clear'))}</button></div>${recent.map((x) => row(x, 'recent')).join('')}`;
   const vms = virtualModels(); // Auto Router (lib/router.js): picks a model for each turn
   if (vms.length) h += `<div class="m-group">${esc(T('Auto Router'))}</div>${vms.map(item).join('')}`;
   if (!provs.length) h += `<div class="m-group">Cloud models</div><div class="m-item" data-action="settings"><span>Add an API key in Settings → (${CLOUD_COUNT} providers)</span></div>`;
@@ -1389,7 +1392,13 @@ function noteModelUsed(m) {
   const recent = Array.isArray(state.settings.recentModels) ? state.settings.recentModels : [];
   if (recent[0]?.at && recent[0].provider === m.provider && recent[0].name === m.name) return;
   state.settings.recentModels = [{ provider: m.provider, name: m.name, at: Date.now() }, ...recent.filter((x) => x && !(x.provider === m.provider && x.name === m.name))].slice(0, RECENT_MODELS);
-  api('/api/settings', { method: 'PUT', body: JSON.stringify({ recentModels: state.settings.recentModels }) }).catch(() => {});
+  // The server adds it to its own list (each window has a copy: writing the whole copy lost what another window added).
+  api('/api/settings/recent-model', { method: 'POST', body: JSON.stringify({ provider: m.provider, name: m.name }) })
+    .then((r) => { if (Array.isArray(r?.recentModels)) state.settings.recentModels = r.recentModels; }).catch(() => {});
+}
+// The menu's Pinned and Recently used as they are now (another window may have changed them).
+async function refreshModelLists() {
+  try { const r = await api('/api/settings/recent-model'); if (Array.isArray(r?.recentModels)) state.settings.recentModels = r.recentModels; if (Array.isArray(r?.pinnedModels)) state.settings.pinnedModels = r.pinnedModels; } catch { /* the copy here */ }
 }
 // Up to 1.0.22 the list held every model that was picked (without a time, `at`): made new once, from the chats that
 // have an answer.
@@ -2562,6 +2571,10 @@ function renderProjects() {
 }
 
 function renderSidebar() {
+  // Recently deleted: at the top, above Pinned, so a chat deleted a moment ago comes back without scrolling past every
+  // conversation (it used to be the last thing in the list).
+  const trash = $('#trash-slot');
+  if (trash) trash.innerHTML = state.trashCount ? `<button type="button" class="sb-archived sb-trash" id="open-trash">${ic('trash', 'inl')} ${esc(T('Recently deleted ({0})', num(state.trashCount)))}</button>` : '';
   renderPinned();
   renderProjects();
   const list = $('#session-list');
@@ -2592,8 +2605,7 @@ function renderSidebar() {
     for (const g of byDate(items, { T, lang: uiLang() })) h += `<div class="group-label${g.month ? ' notranslate' : ''}">${esc(g.label)}</div>${g.items.map((s) => sessionItem(s)).join('')}`;
   }
   list.innerHTML = (h || `<p class="muted" style="padding:8px 10px">${state.sessions.some((s) => chatProject(s)) ? 'Every conversation is in a project. Drag one here to take it out.' : 'No conversations yet.'}</p>`)
-    + (archivedCount ? `<button type="button" class="sb-archived" id="toggle-archived">${ic('box', 'inl')} ${esc(state.showArchived ? T('Hide archived') : T('Show archived ({0})', archivedCount))}</button>` : '')
-    + (state.trashCount ? `<button type="button" class="sb-archived" id="open-trash">${ic('trash', 'inl')} ${esc(T('Recently deleted ({0})', num(state.trashCount)))}</button>` : '');
+    + (archivedCount ? `<button type="button" class="sb-archived" id="toggle-archived">${ic('box', 'inl')} ${esc(state.showArchived ? T('Hide archived') : T('Show archived ({0})', archivedCount))}</button>` : '');
 }
 // Chats running somewhere else right now: another window of the app, the terminal, an automation (lib/runningjobs.js,
 // GET /api/running), looked at every 5 seconds while the window shows. A dot on each in the sidebar, and on the card of
@@ -4793,8 +4805,8 @@ async function loadReaTools(refresh = false) {
     return r;
   } catch { return null; }
 }
-// The setup guide (public/setup.html in a frame over the app, below its top bar): what to install, and how to use
-// Ollama, Obsidian and GitHub. page 'guides' opens straight at the guides when the setup already ran.
+// The setup guide (public/setup.html in a frame over the app, below its top bar): how to use Ollama, Obsidian and
+// GitHub in Comedy Harness (public/useguides.js), each installed from there when it is missing.
 function openSetupGuide(page = '') {
   if (document.getElementById('setup-overlay')) return;
   const box = document.createElement('div');
@@ -4804,6 +4816,9 @@ function openSetupGuide(page = '') {
   const onMsg = async (e) => {
     if (e.origin !== location.origin) return;
     if (e.data?.type === 'ch-setup-close') { box.remove(); removeEventListener('message', onMsg); }
+    // The guide's "Try" (a question for the message box) and its Settings buttons (public/setup.js, renderUse).
+    if (e.data?.type === 'ch-setup-try' && typeof e.data.text === 'string') { const input = $('#input'); if (input) { input.value = e.data.text.slice(0, 500); autosize(); input.focus(); } }
+    if (e.data?.type === 'ch-setup-settings' && ['general', 'models', 'permissions', 'obsidian', 'about'].includes(e.data.tab)) openSettings(e.data.tab);
     // The guide saved it in the settings (lib/setup/index.js, setLanguage): the app shows it too.
     if (e.data?.type === 'ch-setup-language' && typeof e.data.language === 'string') { state.settings.language = await setLanguage(e.data.language); renderAll(); renderStatus(); }
   };
@@ -14397,7 +14412,7 @@ function bindEvents() {
   $('#model-btn').onclick = () => {
     const menu = $('#model-menu');
     renderModelMenu(); menu.classList.toggle('hidden');
-    if (!menu.classList.contains('hidden')) { placeModelMenu(); loadModels().then(() => { if (!menu.classList.contains('hidden')) { renderModelMenu(); placeModelMenu(); } }); }
+    if (!menu.classList.contains('hidden')) { placeModelMenu(); Promise.all([loadModels(), refreshModelLists()]).then(() => { if (!menu.classList.contains('hidden')) { renderModelMenu(); placeModelMenu(); } }); }
   };
   window.addEventListener('resize', () => { if (!$('#model-menu').classList.contains('hidden')) placeModelMenu(); });
   $('#model-menu').onclick = (e) => {

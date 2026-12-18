@@ -4243,3 +4243,39 @@
 4323	não foi possível criar o atalho do menu Iniciar
 4324	{0} está faltando na instalação
 4325	a instalação não pode instalar o aplicativo sobre si mesma
+4326	{0} no Comedy Harness
+4327	O {0} ainda não está neste PC.
+4328	as ferramentas não iniciaram
+4329	terminou com o código {0}
+4330	Os modelos locais rodam neste PC pelo Ollama: o que você escreve nunca sai dele, e não custam nada.
+4331	Escolha um modelo local
+4332	Abra o menu de modelos ao lado da caixa de mensagem. Seus modelos do Ollama aparecem lá com os outros, e uma conversa nova começa com o último que você usou.
+4333	Baixe mais modelos
+4334	Baixe um aqui, ou digite /models na caixa de mensagem: a lista mostra os modelos deste PC, baixa novos da biblioteca do Ollama e libera memória com Descarregar.
+4335	Deixe que ele trabalhe
+4336	No modo Agente, um modelo lê e altera arquivos, roda comandos e pesquisa na web para você. Modelos bons com ferramentas, como o gemma4:e4b, são os mais indicados; um pequeno ainda responde bem no modo Chat.
+4337	Nada para iniciar ou parar
+4338	O Comedy Harness inicia o Ollama quando um modelo local é necessário. Quando você fecha o app, ele para o Ollama de novo se foi ele que o iniciou.
+4339	Conecte seu cofre do Obsidian uma vez, e toda IA do Comedy Harness pode escrever suas notas, completá-las e ligá-las.
+4340	Conecte seu cofre
+4341	Em Configurações → Obsidian, escolha a pasta que você abriu no Obsidian. Um projeto também pode ter um cofre próprio, nas Configurações do projeto.
+4342	Abrir Configurações → Obsidian
+4343	Peça uma nota
+4344	Peça em qualquer conversa com suas próprias palavras, ou comece com /note. Diga uma pasta, tags ou notas para ligar quando quiser.
+4345	Abra o que ela escreveu
+4346	Cada nota que ela escreve ganha um cartão na conversa com Abrir no Obsidian e Mostrar na pasta.
+4347	Suas notas continuam suas
+4348	Nada é escrito fora do cofre, uma nota com o mesmo nome nunca é substituída sem perguntar a você, e uma pasta chamada DO NOT READ nunca é aberta.
+4349	Com o GitHub CLI conectado, a IA pode manter seu trabalho em uma branch, abrir pull requests e acompanhar as verificações.
+4350	Entre uma vez
+4351	Configurações → Modelos e chaves mostra em GitHub se o GitHub CLI está conectado. Se não estiver, digite isto uma vez em um terminal e responda às perguntas:
+4352	Abrir Configurações → Modelos e chaves
+4353	Trabalhe em uma branch
+4354	Em um projeto Git, a IA trabalha em uma branch nova em vez da main e dá a ela um nome adequado antes de um pull request.
+4355	Peça um pull request
+4356	Peça na conversa: a IA salva as mudanças, envia para o GitHub e abre o pull request.
+4357	Abra um pull request com estas mudanças
+4358	Crie um repositório privado no GitHub para este projeto
+4359	Deixe que ela acompanhe as verificações
+4360	Peça para ela acompanhar o pull request: ela segue as verificações e revisões, pode corrigir uma verificação que falha e, se você quiser, arquiva a conversa depois do merge.
+4361	Acompanhe este pull request e corrija as verificações se falharem
