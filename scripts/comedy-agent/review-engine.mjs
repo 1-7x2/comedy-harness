@@ -1010,6 +1010,7 @@ export async function review(dir, { config, cwd = process.cwd(), env = process.e
   const conf = config ? sanitizeConfig(config) : loadConfig({ env });
   const mode = conf.reviewMode;
   const say = reporter(env, onProgress);
+  out(env, 'auto_fix', conf.autoFix === false ? 'off' : 'on'); // the app's switch: off, and the workflow doesn't start that job
   const files = readJson(path.join(dir, 'files.json'), null);
   if (!files) throw new Error(`${path.join(dir, 'files.json')} is missing: run prepare first.`);
   const meta = { mode, models: {}, reviewers: [], warnings: [], error: '', llmCalls: 0, toolCalls: 0, tokens: { prompt: 0, completion: 0 }, timings: {}, counts: { files: files.length, certain: 0, heuristic: 0, llm: 0, candidates: 0, confirmed: 0, leftOut: 0, missing: 0 } };
