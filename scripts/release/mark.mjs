@@ -1,6 +1,6 @@
 // Puts the state of a manual run of .github/workflows/build.yml on its commit, as a commit status. GitHub shows no mark
-// on a commit for a run that was started by hand, so without this nobody sees on main's newest commit (the release's
-// version commit, whose checks are started by hand) or on a pull request whether its full checks passed.
+// on a commit for a run that was started by hand, so without this nobody sees on a pull request whether its full checks
+// passed.
 //
 //   node scripts/release/mark.mjs start     "running", with a link to the run
 //   node scripts/release/mark.mjs result    what came out, from the jobs before it (env NEEDS: GitHub's toJSON(needs))

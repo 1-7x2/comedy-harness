@@ -542,32 +542,6 @@ test('a copy run from its Git checkout says the newest release it includes, not 
   } finally { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });
 
-test('release: package.json and package-lock.json get the released number, only ever higher, on main', async () => {
-  const { packageWithVersion, lockWithVersion, setVersion } = await import('../../scripts/release/set-version.mjs');
-  const pkg = '{\r\n  "name": "comedy-harness",\r\n  "version": "1.0.0",\r\n  "dependencies": {\r\n    "x": { "version": "2.0.0" }\r\n  }\r\n}\r\n';
-  assert.equal(packageWithVersion(pkg, '1.0.25'), pkg.replace('"version": "1.0.0"', '"version": "1.0.25"'), 'only the top-level line, CRLF kept');
-  assert.equal(packageWithVersion(pkg.replace('1.0.0', '2.0.0'), '1.0.25'), pkg.replace('1.0.0', '2.0.0'), 'a higher number made by hand stays');
-  const lock = `${JSON.stringify({ name: 'comedy-harness', version: '1.0.0', lockfileVersion: 3, packages: { '': { name: 'comedy-harness', version: '1.0.0' }, 'node_modules/x': { version: '2.0.0' } } }, null, 2)}\n`;
-  const lock2 = JSON.parse(lockWithVersion(lock, '1.0.25'));
-  assert.equal(lock2.version, '1.0.25');
-  assert.equal(lock2.packages[''].version, '1.0.25');
-  assert.equal(lock2.packages['node_modules/x'].version, '2.0.0', 'a dependency keeps its own');
-  assert.equal(lockWithVersion(lockWithVersion(lock, '1.0.25'), '1.0.24'), lockWithVersion(lock, '1.0.25'), 'never lowered');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-set-version-'));
-  try {
-    fs.writeFileSync(path.join(dir, 'package.json'), pkg); fs.writeFileSync(path.join(dir, 'package-lock.json'), lock);
-    assert.equal(setVersion('1.0.25', { root: dir }), true);
-    assert.equal(setVersion('1.0.25', { root: dir }), false, 'a second run changes nothing');
-    assert.throws(() => setVersion('main', { root: dir }), /not a version/);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
-  const yml = fs.readFileSync(new URL('../../.github/workflows/build.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  const step = /- name: Write the version into package\.json on main\n([\s\S]*?)(?:\n {6}- |\n\n|\n {2}\w|$)/.exec(yml)?.[1] || '';
-  assert.match(step, /if: env\.PUBLISH == 'true' && github\.ref == 'refs\/heads\/main'/, 'only after a real release from main');
-  assert.match(step, /node scripts\/release\/set-version\.mjs "\$VERSION"/);
-  assert.match(step, /\[skip ci\]/);
-  assert.ok(yml.indexOf('Write the version into package.json') > yml.indexOf('gh release create'), 'after the release is published');
-});
-
 test('main shows its checks: what a manual run writes on its commit', async () => {
   const { markFor, CONTEXT } = await import('../release/mark.mjs');
   assert.equal(CONTEXT, 'Full checks');
@@ -592,30 +566,8 @@ test('main shows its checks: what a manual run writes on its commit', async () =
   assert.doesNotMatch(job('plan') + job('tests') + job('windows') + job('linux') + job('macos'), /: write/, 'what builds and tests can write nothing');
 });
 
-// The real step of build.yml, in a real clone of a stand-in GitHub, with a gh that writes down what it is asked.
-const BASH = process.platform === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : '/bin/bash';
-test('main shows its checks: the version commit gets a clean name and its own full run', { skip: !fs.existsSync(BASH), timeout: 60000 }, () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-version-commit-'));
-  try {
-    const git = (cwd, ...a) => { const r = spawnSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...a], { cwd, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
-    const origin = path.join(dir, 'origin.git'); const repo = path.join(dir, 'repo'); fs.mkdirSync(path.join(repo, 'scripts', 'release'), { recursive: true }); fs.mkdirSync(path.join(dir, 'bin'));
-    git(dir, 'init', '-q', '--bare', '-b', 'main', origin); git(repo, 'init', '-q', '-b', 'main'); git(repo, 'config', 'core.autocrlf', 'false');
-    for (const f of ['set-version.mjs', 'plan.mjs']) fs.copyFileSync(path.join(ROOT, 'scripts', 'release', f), path.join(repo, 'scripts', 'release', f));
-    fs.writeFileSync(path.join(repo, 'package.json'), '{\n  "name": "x",\n  "version": "1.0.4"\n}\n'); fs.writeFileSync(path.join(repo, 'package-lock.json'), '{\n  "name": "x",\n  "version": "1.0.4",\n  "lockfileVersion": 3,\n  "packages": { "": { "name": "x", "version": "1.0.4" } }\n}\n');
-    git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'Merge pull request #1'); git(repo, 'remote', 'add', 'origin', origin); git(repo, 'push', '-q', 'origin', 'main');
-    fs.writeFileSync(path.join(dir, 'bin', 'gh'), '#!/bin/sh\necho "$@" >> "$GH_LOG"\nexit "$' + '{GH_CODE:-0}"\n', { mode: 0o755 });
-    const script = /- name: Write the version into package\.json on main\n[\s\S]*?\n        run: \|\n([\s\S]*?)\n(?=\n| {0,9}\S)/.exec(workflow('build.yml'))[1].replace(/^ {10}/gm, '');
-    const run = (VERSION, extra = {}) => {
-      fs.writeFileSync(path.join(dir, 'step.sh'), 'PATH="$' + 'BIN:$PATH"\n' + script);
-      const r = spawnSync(BASH, ['-e', path.join(dir, 'step.sh').replace(/\\/g, '/')], { cwd: repo, encoding: 'utf8', env: { ...process.env, VERSION, REPO: 'o/r', GH_TOKEN: 'none', BIN: process.platform === 'win32' ? path.join(dir, 'bin').replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, d) => '/' + d.toLowerCase()) : path.join(dir, 'bin'), GH_LOG: path.join(dir, 'gh.log').replace(/\\/g, '/'), GITHUB_STEP_SUMMARY: path.join(dir, 'sum.md').replace(/\\/g, '/'), ...extra } });
-      assert.equal(r.status, 0, r.stdout + r.stderr); return r.stdout;
-    };
-    const asked = () => { try { return fs.readFileSync(path.join(dir, 'gh.log'), 'utf8').trim().split('\n'); } catch { return []; } };
-    run('1.0.5');
-    assert.equal(git(origin, 'log', '-1', '--format=%s', 'main'), 'Version 1.0.5', 'nothing about skipping in the name people see');
-    assert.match(git(origin, 'log', '-1', '--format=%b', 'main'), /\[skip ci\]/, 'the push itself makes no second release');
-    assert.deepEqual(asked(), ['workflow run build.yml --repo o/r --ref main']);
-    run('1.0.5'); assert.equal(asked().length, 1, 'nothing written, nothing started');
-    assert.match(run('1.0.6', { GH_CODE: '1' }), /::warning::The full checks could not be started/, 'the release stays a success');
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+test('main shows its checks: its newest commit is always a merge, because no workflow adds one by itself', () => {
+  const dir = path.join(ROOT, '.github', 'workflows');
+  for (const name of fs.readdirSync(dir).filter((f) => /\.ya?ml$/.test(f))) assert.doesNotMatch(workflow(name).replace(/^\s*#.*$/gm, ''), /git push|\[skip ci\]|gh workflow run/, name);
+  assert.match(/\n  release:\n([\s\S]*?)\n    env:/.exec(workflow('build.yml'))[1], /permissions: \{ contents: write \}$/, 'enough to publish the release, nothing more');
 });
