@@ -376,3 +376,35 @@ setTimeout(() => process.exit(0), 60000).unref?.();
   const done = await (await fetch(`${base}/api/local-engines?force=1&fast=1`, { headers: H })).json();
   assert.ok(done.engines.some((e) => e.name === 'LoadingSrv' && e.models.some((m) => m.id === 'ready-after-503')));
 });
+
+test('non-listening CLI commands (COMEDY_NO_LISTEN=1, like comedy models --json) never auto-start saved local engines', { timeout: 60000 }, async () => {
+  const [pCmd, pStrata] = [await freePort(), await freePort()]; ports.push(pCmd, pStrata);
+  const data = path.join(tmp, 'data-cli-no-start'); fs.mkdirSync(data, { recursive: true });
+  const home = path.join(tmp, 'home-cli-no-start'); fs.mkdirSync(home, { recursive: true });
+  const marker = path.join(tmp, 'cli-should-not-start.pid');
+  const strataCallsBefore = fs.existsSync(STRATA_LOG) ? fs.readFileSync(STRATA_LOG, 'utf8').split('\n').filter((l) => l.startsWith('runtime start')).length : 0;
+  fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({
+    projectsSeeded: true, localEngineScan: false, ollamaUrl: `http://127.0.0.1:${await freePort()}`,
+    localEngines: [
+      { name: 'SavedCmd', url: `http://127.0.0.1:${pCmd}`, start: { command: srvLine(pCmd, marker) }, autoStart: true },
+      { name: 'SavedStrata', url: `http://127.0.0.1:${pStrata}`, kind: 'strata', start: { strata: 'launch-test' }, autoStart: true },
+    ],
+  }));
+  const env = { ...process.env, COMEDY_DATA: data, COMEDY_LSP_AUTO: '0', COMEDY_CODETOOLS_AUTO: '0', COMEDY_PLAIN_KEYS: '1', COMEDY_IDE_AUTO: '0',
+    COMEDY_OBSIDIAN_DATA_BASE: path.join(tmp, 'obs-cli'), USERPROFILE: home, HOME: home, ...strataEnv() };
+  delete env.COMEDY_NO_OLLAMA_START; delete env.COMEDY_ENGINE_AUTO;
+  const out = await new Promise((resolve) => {
+    const child = spawn(node, [path.join(ROOT, 'cli.js'), 'models', '--json'], { cwd: ROOT, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env });
+    let stdout = ''; let stderr = '';
+    child.stdout.on('data', (d) => { stdout += d; }); child.stderr.on('data', (d) => { stderr += d; });
+    const t = setTimeout(() => { child.kill(); resolve({ code: -1, stdout, stderr }); }, 30000);
+    child.on('exit', (code) => { clearTimeout(t); resolve({ code, stdout, stderr }); });
+  });
+  assert.equal(out.code, 0, out.stderr);
+  await sleep(600);
+  assert.equal(fs.existsSync(marker), false, 'saved command server was not started by CLI models');
+  assert.equal(await listening(`http://127.0.0.1:${pCmd}`), false);
+  const strataCallsAfter = fs.existsSync(STRATA_LOG) ? fs.readFileSync(STRATA_LOG, 'utf8').split('\n').filter((l) => l.startsWith('runtime start')).length : 0;
+  assert.equal(strataCallsAfter, strataCallsBefore, 'saved Strata server was not started by CLI models');
+  assert.equal(fs.existsSync(path.join(data, 'engines.json')), false, 'CLI did not join/write engines.json');
+});

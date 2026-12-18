@@ -164,6 +164,10 @@ test('rules files: managed ones first, yours, excludes (managed ones stay); othe
 test('model names: a provider prefix, or an Ollama model with its tag', () => {
   assert.deepEqual(parseModelRef('gemma4:e4b'), { provider: 'ollama', name: 'gemma4:e4b' });
   assert.deepEqual(parseModelRef('openai:gpt-5'), { provider: 'openai', name: 'gpt-5' });
+  assert.deepEqual(parseModelRef('local-strata-qwen:qwen4-35b'), { provider: 'local-strata-qwen', name: 'qwen4-35b' });
+  assert.deepEqual(parseModelRef('lmstudio:gemma-3-4b'), { provider: 'lmstudio', name: 'gemma-3-4b' });
+  assert.deepEqual(parseModelRef('llamacpp:qwen-7b'), { provider: 'llamacpp', name: 'qwen-7b' });
+  assert.deepEqual(parseModelRef('vllm:llama-8b'), { provider: 'vllm', name: 'llama-8b' });
 });
 
 test('the server: approvals required and used once, Don\'t ask refuses, scopes, shells, fetch-then-eval', async () => {

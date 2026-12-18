@@ -32,12 +32,12 @@ import {
   prepareStrataStart,
   strataTaskExists,
   neededStrataModel,
+  strataMayBeUsed,
   listStrataProfiles,
   getStrataBackgroundStatusAsync,
   installStrataBackgroundService,
   removeStrataBackgroundService,
   wakeStrata,
-  strataStartAs,
   stopStrata,
 } from './strata.mjs';
 import { detectRepo, listRunners, runnerGuide, githubAppGuide } from './setup-runner.mjs';
@@ -734,7 +734,6 @@ export function createAppServer({
         const resSvc = installServiceImpl
           ? await installServiceImpl({ runnerDir, configPath: configPath ? path.resolve(configPath) : defaultConfigPath(env) })
           : installService({
-            startAs: await strataStartAs({ env: fullEnv() }),
               runnerDir,
               configPath: configPath ? path.resolve(configPath) : defaultConfigPath(env),
               env,
@@ -1036,7 +1035,7 @@ export async function startApp({
   console.log(`ComedyAgent Model Switcher running at ${url}`);
   console.log(`Config: ${configPath ? path.resolve(configPath) : defaultConfigPath(env)}`);
   if (autoWakeStrata && cfg.strataUrl && cfg.strataAutoStart !== false && cfg.strataStartOnBoot !== false
-    && env.COMEDY_ENGINE_AUTO !== '0' && env.COMEDY_NO_OLLAMA_START !== '1') {
+    && strataMayBeUsed(cfg) && env.COMEDY_ENGINE_AUTO !== '0' && env.COMEDY_NO_OLLAMA_START !== '1') {
     wakeStrata(cfg, { env, fetchImpl }).catch(() => {});
   }
   if (openBrowser) openWindowImpl(url);

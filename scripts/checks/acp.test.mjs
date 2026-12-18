@@ -428,3 +428,39 @@ test('step 27: images, IDE mcpServers trust flow, client fs/terminal capabilitie
   assert.match(forkedFile.title, /\(fork\)/);
   c.agent.close();
 });
+
+test('ACP probes and session children disable local-engine and Ollama auto-start', async () => {
+  const envs = [];
+  const spawnImpl = (cmd, args, opts) => {
+    envs.push({ args, env: opts?.env || {} });
+    const child = new EventEmitter();
+    child.stdin = new PassThrough(); child.stdout = new PassThrough(); child.stderr = new PassThrough();
+    child.kill = () => { child.emit('exit', 0); };
+    setImmediate(() => {
+      if (args.includes('models')) {
+        child.stdout.write(`${JSON.stringify(CATALOG)}\n`);
+        child.emit('exit', 0);
+      } else {
+        child.stdout.write(`${JSON.stringify({ type: 'system', subtype: 'init', session_id: 'probe-1' })}\n`);
+      }
+    });
+    return child;
+  };
+  const sent = [];
+  const waiters = [];
+  const agent = createAcpAgent({
+    cliPath: path.join(ROOT, 'cli.js'), nodePath: 'node', log: () => {}, dataDir: tmp, spawnImpl,
+    send: (m) => { sent.push(m); for (const w of [...waiters]) if (w.test(m)) { waiters.splice(waiters.indexOf(w), 1); w.resolve(m); } },
+  });
+  let n = 0;
+  const waitFor = (fn) => { const hit = sent.find(fn); return hit ? Promise.resolve(hit) : new Promise((resolve) => waiters.push({ test: fn, resolve })); };
+  const call = (method, params) => { const id = ++n; agent.handle(JSON.stringify({ jsonrpc: '2.0', id, method, params })); return waitFor((m) => m.id === id && !m.method); };
+  await call('initialize', { protocolVersion: 1 });
+  await call('session/new', { cwd: tmp, mcpServers: [] });
+  assert.equal(envs.length, 2, 'both models list and session child spawned');
+  for (const e of envs) {
+    assert.equal(e.env.COMEDY_ENGINE_AUTO, '0', `${e.args.join(' ')} sets COMEDY_ENGINE_AUTO=0`);
+    assert.equal(e.env.COMEDY_NO_OLLAMA_START, '1', `${e.args.join(' ')} sets COMEDY_NO_OLLAMA_START=1`);
+  }
+  agent.close();
+});
