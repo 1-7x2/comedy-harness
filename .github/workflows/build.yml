@@ -8,9 +8,8 @@
 # are built, and the release job publishes them under the next version number (scripts/release/plan.mjs: 1.0.4 -> 1.0.5;
 # the labels release/minor and release/major on the merged pull request make a bigger jump). The app's Update button
 # offers it once every check on that commit is green. Two merges close together can become one release: a waiting run
-# makes room for a newer one. Pushing a tag like v1.2.0 releases that version.
-# After a release its number is written into package.json on main. That commit is main's newest one, so the same full
-# checks are started on it by hand: main always shows whether it works, without looking further down its history.
+# makes room for a newer one. Pushing a tag like v1.2.0 releases that version. Nothing here adds a commit to main, so its
+# newest commit is always a merge with its own result.
 # On manual runs: the full checks, nothing is published, and the commit shows the result as "Full checks"
 # (scripts/release/mark.mjs), because GitHub shows no mark for a run that was started by hand.
 # On pull requests: skips the slow full-suite tests job (main checks all three systems on merge; ComedyAgent Review runs
@@ -277,7 +276,7 @@ jobs:
       && needs.macos.result == 'success'
       && (github.event_name == 'pull_request' || needs.tests.result == 'success') }}
     runs-on: ubuntu-latest
-    permissions: { contents: write, actions: write } # actions: to start the checks on the version commit
+    permissions: { contents: write }
     env:
       VERSION: ${{ needs.plan.outputs.version }}
       TAG: ${{ needs.plan.outputs.tag }}
@@ -319,30 +318,6 @@ jobs:
           fi
           gh release create "$TAG" "${files[@]}" --repo "$REPO" --target "$GITHUB_SHA" --title "Comedy Harness $VERSION" --notes-file notes.md --generate-notes --latest
           echo "Released $TAG: https://github.com/$REPO/releases/tag/$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
-      # A clone or a source ZIP then says which release it is: `npm run app` prints package.json's number, which
-      # otherwise stays 1.0.0. Pushed with the workflow's own token and marked [skip ci], so the push makes no release of
-      # its own. A manual run (which never publishes) then checks main as it is now and shows the result on it.
-      - name: Write the version into package.json on main
-        if: env.PUBLISH == 'true' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for try in 1 2 3; do
-            git fetch --quiet origin main
-            git checkout --quiet -B main origin/main
-            if [ "$(node scripts/release/set-version.mjs "$VERSION")" = unchanged ]; then echo "package.json already says $VERSION or higher."; exit 0; fi
-            git commit --quiet -am "Version $VERSION" -m "The push makes no release of its own [skip ci]; the full checks are started on this commit by hand."
-            if git push --quiet origin main; then
-              echo "package.json now says $VERSION." | tee -a "$GITHUB_STEP_SUMMARY"
-              gh workflow run build.yml --repo "$REPO" --ref main || echo "::warning::The full checks could not be started on main's newest commit. Start Build setups by hand on main."
-              exit 0
-            fi
-            sleep $((try * 5))
-          done
-          echo "::warning::package.json could not be set to $VERSION: main kept changing. The next release sets it."
 
   mark-result:
     needs: [plan, tests, windows, linux, macos, release]
