@@ -43,7 +43,7 @@ A folder's own setup (`.mcp.json` servers, `.comedy/hooks.json`, project extensi
 - **Four states:** trusted (kept in `trust.json` in the data folder), session (until restart), restricted (read-only: no project setup, no file writes or commands in that folder) and untrusted (not decided yet).
 - **Terminal CLI:** the first time you open an unknown folder it lists what the folder contains and asks `[y]es permanently / [s]ession only / [r]estricted read-only`. `--trust` says yes up front. `comedy trust [path]` trusts a folder, and `comedy trust list`, `status`, `session`, `restrict` and `revoke` (each with an optional path) manage the list.
 - **Server:** `GET /api/trust?workspace=<folder>` says whether the folder `needsPrompt`, and `POST /api/trust` (`workspace`, `state` or `action: "revoke"`) sets it.
-- **App:** the first message in such a folder asks: **Trust Permanently**, **Trust for This Session** or **Restricted (read-only)**. Settings → Permissions → **Trusted folders…** lists them with **Revoke Trust**.
+- **App:** the first message in such a folder asks: **Trust Permanently**, **Trust for This Session** or **Restricted (read-only)**. Settings → Permissions → **Trusted Folders…** lists them with **Revoke Trust**.
 - **Saved keys.** `GET /api/keyring/status` says whether keys can be sealed on this system; if not, it has a `warning` (for example with `COMEDY_PLAIN_KEYS=1` keys stay in plain text in `settings.json`), which Settings → Models & Keys shows.
 
 <a id="approve-from-your-phone"></a>

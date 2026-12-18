@@ -43,7 +43,7 @@ Penyiapan milik sebuah folder (server `.mcp.json`, `.comedy/hooks.json`, ekstens
 - **Empat status:** tepercaya (disimpan di `trust.json` dalam folder data), sesi (sampai dimulai ulang), dibatasi (hanya-baca: tanpa penyiapan proyek, tanpa penulisan file atau perintah di folder itu), dan tidak tepercaya (belum diputuskan).
 - **CLI terminal:** saat pertama kali kamu membuka folder yang belum dikenal, CLI mendaftar isi folder itu dan bertanya `[y]es permanently / [s]ession only / [r]estricted read-only`. `--trust` langsung menjawab ya. `comedy trust [path]` memercayai sebuah folder, dan `comedy trust list`, `status`, `session`, `restrict`, dan `revoke` (masing-masing dengan path opsional) mengelola daftarnya.
 - **Server:** `GET /api/trust?workspace=<folder>` memberi tahu apakah folder itu `needsPrompt`, dan `POST /api/trust` (`workspace`, `state` atau `action: "revoke"`) mengaturnya.
-- **Aplikasi:** pesan pertama di folder seperti itu akan bertanya: **Percayai Selamanya**, **Percayai untuk Sesi Ini**, atau **Dibatasi (hanya-baca)**. Pengaturan → Izin → **Folder tepercaya…** mendaftarkannya dengan **Cabut Kepercayaan**.
+- **Aplikasi:** pesan pertama di folder seperti itu akan bertanya: **Percayai Selamanya**, **Percayai untuk Sesi Ini**, atau **Dibatasi (hanya-baca)**. Pengaturan → Izin → **Folder Tepercaya…** mendaftarkannya dengan **Cabut Kepercayaan**.
 - **Kunci tersimpan.** `GET /api/keyring/status` memberi tahu apakah kunci bisa dienkripsi di sistem ini; jika tidak, ada `warning` (misalnya dengan `COMEDY_PLAIN_KEYS=1` kunci tetap berupa teks biasa di `settings.json`), yang ditampilkan Pengaturan → Model & Kunci.
 
 <a id="approve-from-your-phone"></a>

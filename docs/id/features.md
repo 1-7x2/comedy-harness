@@ -76,7 +76,7 @@ Lalu minta dengan kata-katamu sendiri, misalnya *Buat catatan tentang biang roti
 - **Markdown Obsidian asli**: frontmatter YAML (`tags`, `created`), sebuah `# Title`, bagian `##`, callout, `[[wikilinks]]` di bawah `## Related` (dua arah saat menghubungkan). Tautan hanya dibuat ke catatan yang memang ada.
 - **Aman**: setiap path diperiksa agar tetap di dalam vault (tanpa `..`, tanpa `.obsidian`, tanpa tautan yang mengarah keluar), nama dibersihkan dari karakter yang tidak bisa diterima Windows atau tautan Obsidian, dan catatan yang sudah ada (nama yang sama di mana pun dalam vault) tidak pernah diganti: kamu akan ditanya apakah ingin menambahkannya, menyimpan keduanya (`Name 2`), atau menggantinya.
 - **Setiap model**: model lokal kecil tidak perlu memanggil alat. Harness mengenali permintaannya, model hanya menulis teksnya (satu balasan JSON), dan aplikasi membangun serta menyimpan catatannya. Menghubungkan, mencari, dan menampilkan daftar folder sama sekali tidak butuh model. Model cloud yang punya alat mendapat alat `note_*` plus panduan singkat, hanya untuk pesan tentang catatan.
-- **Kartu**: setiap hasil menampilkan kartu dengan **Buka Di Obsidian** (tautan `obsidian://`) dan **Tampilkan di Folder**.
+- **Kartu**: setiap hasil menampilkan kartu dengan **Buka di Obsidian** (tautan `obsidian://`) dan **Tampilkan di Folder**.
 - Kode: `lib/obsidian.js` (server), `public/notes.js` (aturan maksud, panduan, kartu), `autoNotes` di `public/app.js`, `skills/obsidian-notes/SKILL.md`.
 - **Folder pribadi**: folder vault bernama **DO NOT READ** (atau *Don't read*, *Never open*, *Do not touch*…) tidak pernah ditampilkan, dicari, dibaca, atau ditulis oleh AI mana pun.
 

@@ -82,4 +82,5 @@ Each language has one word for "chat" too: `chat` (es), `Chat` (de), `obrolan` (
 
 `public/textcase.js` writes Title Case in every language; the app and the check use the same function. Text only the AI
 models read (prompts, tool descriptions, tool results) has no rules here. The guides in `docs/` and the README write a button's name
-as on the button; their own headings use sentence case.
+as on the button; their own headings use sentence case. `style.mjs` checks the
+button names there too.

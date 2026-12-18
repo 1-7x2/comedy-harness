@@ -76,7 +76,7 @@ Depois é só pedir com as suas palavras, por exemplo *Crie uma nota sobre ferme
 - **Markdown real do Obsidian**: frontmatter YAML (`tags`, `created`), um `# Title`, seções `##`, callouts, `[[wikilinks]]` em `## Related` (nos dois sentidos ao ligar). Só são criados links para notas que existem.
 - **Seguro**: todo caminho é verificado para continuar dentro do cofre (sem `..`, sem `.obsidian`, sem links que levem para fora), os nomes são limpos de caracteres que o Windows ou os links do Obsidian não aceitam, e uma nota existente (mesmo nome em qualquer lugar do cofre) nunca é substituída: você é perguntado se quer acrescentar a ela, manter as duas (`Name 2`) ou substituí-la.
 - **Todos os modelos**: modelos locais pequenos não precisam chamar ferramentas. O harness reconhece o pedido, o modelo escreve só o texto (uma resposta JSON) e o app monta e salva a nota. Ligar, pesquisar e listar pastas não precisam de modelo nenhum. Modelos na nuvem com ferramentas recebem as ferramentas `note_*` e um guia curto, só para mensagens sobre notas.
-- **Cartões**: cada resultado mostra um cartão com **Abrir No Obsidian** (link `obsidian://`) e **Mostrar na Pasta**.
+- **Cartões**: cada resultado mostra um cartão com **Abrir no Obsidian** (link `obsidian://`) e **Mostrar na Pasta**.
 - Código: `lib/obsidian.js` (servidor), `public/notes.js` (regras de intenção, guia, cartões), `autoNotes` em `public/app.js`, `skills/obsidian-notes/SKILL.md`.
 - **Pastas privadas**: uma pasta do cofre chamada **DO NOT READ** (ou *Don't read*, *Never open*, *Do not touch*…) nunca é listada, pesquisada, lida nem escrita por nenhuma IA.
 

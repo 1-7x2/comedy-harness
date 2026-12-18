@@ -1109,7 +1109,7 @@
 1124	Perguntando ao REA
 1125	onde o Obsidian guarda os cofres (lê o app instalado, nada é executado)
 1126	Instalando
-1127	O Obsidian com o winget (pode levar alguns minutos)
+1127	o Obsidian com o winget (pode levar alguns minutos)
 1128	Não foi possível salvar a nota
 1129	Não foi possível adicionar à nota
 1130	Não foi possível ligar as notas

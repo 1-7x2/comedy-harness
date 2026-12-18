@@ -43,7 +43,7 @@ La configuración propia de una carpeta (servidores de `.mcp.json`, `.comedy/hoo
 - **Cuatro estados:** de confianza (se guarda en `trust.json` en la carpeta de datos), de sesión (hasta que se reinicie), restringida (solo lectura: sin configuración del proyecto, sin escritura de archivos ni comandos en esa carpeta) y sin confianza (aún sin decidir).
 - **CLI de terminal:** la primera vez que abres una carpeta desconocida, enumera lo que contiene y pregunta `[y]es permanently / [s]ession only / [r]estricted read-only`. `--trust` dice que sí desde el principio. `comedy trust [path]` da confianza a una carpeta, y `comedy trust list`, `status`, `session`, `restrict` y `revoke` (cada uno con una ruta opcional) administran la lista.
 - **Servidor:** `GET /api/trust?workspace=<folder>` dice si la carpeta tiene `needsPrompt`, y `POST /api/trust` (`workspace`, `state` o `action: "revoke"`) lo establece.
-- **App:** el primer mensaje en una carpeta así pregunta: **Confiar de Forma Permanente**, **Confiar Durante Esta Sesión** o **Restringida (solo lectura)**. Configuración → Permisos → **Carpetas de confianza…** las enumera con **Revocar la Confianza**.
+- **App:** el primer mensaje en una carpeta así pregunta: **Confiar de Forma Permanente**, **Confiar Durante Esta Sesión** o **Restringida (solo lectura)**. Configuración → Permisos → **Carpetas de Confianza…** las enumera con **Revocar la Confianza**.
 - **Claves guardadas.** `GET /api/keyring/status` dice si las claves se pueden sellar en este sistema; si no, trae un `warning` (por ejemplo, con `COMEDY_PLAIN_KEYS=1` las claves quedan en texto plano en `settings.json`), que Configuración → Modelos y Claves muestra.
 
 <a id="approve-from-your-phone"></a>

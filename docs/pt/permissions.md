@@ -43,7 +43,7 @@ A configuração própria de uma pasta (servidores do `.mcp.json`, `.comedy/hook
 - **Quatro estados:** confiável (guardado no `trust.json` na pasta de dados), de sessão (até reiniciar), restrita (somente leitura: sem configuração do projeto, sem gravação de arquivos nem comandos nessa pasta) e não confiável (ainda não decidido).
 - **CLI de terminal:** na primeira vez que você abre uma pasta desconhecida, ela lista o que a pasta contém e pergunta `[y]es permanently / [s]ession only / [r]estricted read-only`. `--trust` já diz sim de antemão. `comedy trust [path]` confia em uma pasta, e `comedy trust list`, `status`, `session`, `restrict` e `revoke` (cada um com um caminho opcional) administram a lista.
 - **Servidor:** `GET /api/trust?workspace=<folder>` diz se a pasta `needsPrompt`, e `POST /api/trust` (`workspace`, `state` ou `action: "revoke"`) a define.
-- **App:** a primeira mensagem em uma pasta assim pergunta: **Confiar Permanentemente**, **Confiar Nesta Sessão** ou **Restrita (somente leitura)**. Configurações → Permissões → **Pastas confiáveis…** as lista com **Revogar Confiança**.
+- **App:** a primeira mensagem em uma pasta assim pergunta: **Confiar Permanentemente**, **Confiar Nesta Sessão** ou **Restrita (somente leitura)**. Configurações → Permissões → **Pastas Confiáveis…** as lista com **Revogar Confiança**.
 - **Chaves salvas.** `GET /api/keyring/status` diz se as chaves podem ser seladas neste sistema; se não, traz um `warning` (por exemplo, com `COMEDY_PLAIN_KEYS=1` as chaves ficam em texto simples no `settings.json`), que Configurações → Modelos e Chaves mostra.
 
 <a id="approve-from-your-phone"></a>

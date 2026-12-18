@@ -25,7 +25,7 @@
 24	Aller au Dernier Message
 25	Projet / Dossier Actif
 26	Mode de Checkout de l’Espace de Travail
-27	Mode de L’Assistant
+27	Mode de l’Assistant
 28	Demandez n’importe quoi, collez un lien, @ pour mentionner, / pour les actions
 29	Ajouter des Fichiers, des Photos ou un Dossier
 30	Modèle et Effort
@@ -84,7 +84,7 @@
 83	Ouvrir Ce Dossier dans l’Explorateur de Fichiers
 84	Afficher Ce Fichier dans l’Explorateur de Fichiers
 85	Aperçu du Navigateur
-86	Capture D’Écran
+86	Capture d’Écran
 87	Balise de Ton : {0}
 88	Impossible de lister les modèles ({0}). Affichage de la liste intégrée.
 89	· {0} modèle{1}
@@ -572,7 +572,7 @@
 577	Laissez l’IA écrire des notes directement dans votre coffre Obsidian : du vrai Markdown avec étiquettes, date de création, [[liens]] et callouts. Elle n’écrit jamais hors du coffre et ne remplace jamais une note sans demander.
 578	Dossier du Coffre
 579	Parcourir…
-580	Comment L’Utiliser
+580	Comment l’Utiliser
 581	Connecter
 582	votre coffre ci-dessus : le dossier que vous avez ouvert dans Obsidian. Il contient un dossier caché
 583	.
@@ -616,7 +616,7 @@
 622	Lire et modifier dans le dossier de travail se font librement. Commandes et fichiers externes demandent.
 623	Exécute commandes et modifications automatiquement. Demande toujours avant de télécharger si le Garde-Téléchargements est activé.
 624	Demander Hors de l’Espace de Travail
-625	Autoriser la Lecture à L’Extérieur
+625	Autoriser la Lecture à l’Extérieur
 626	Activé (toutes les URL)
 627	Domaines Autorisés Uniquement
 628	Valeurs globales. Astuce : vous pouvez changer le préréglage actif et le Garde-Téléchargements à tout moment depuis le
@@ -692,7 +692,7 @@
 700	Installations, curl -o, iwr, winget, ollama pull · même en Turbo
 701	Fichiers Externes
 702	Chemins hors du dossier de travail
-703	Demander D’Abord
+703	Demander d’Abord
 704	Autoriser
 705	Internet et Navigateur
 706	Recherche web, liens et navigation
@@ -855,7 +855,7 @@
 866	Automatisation : {0}
 867	L’automatisation « {0} » est en cours.
 868	L’automatisation « {0} » est terminée.
-869	Modifier L’Automatisation
+869	Modifier l’Automatisation
 870	Nouvelle Automatisation
 871	Vérif matinale du dépôt
 872	Que doit faire l’agent à chaque fois ?
@@ -863,7 +863,7 @@
 874	Planning
 875	Heure (quotidien uniquement)
 876	Personne ne regarde quand elle tourne. Ce qui demande un accord attend dans cette discussion jusqu’à votre réponse.
-877	Enregistrer L’Automatisation
+877	Enregistrer l’Automatisation
 878	Donnez-lui un nom et un prompt.
 879	Activée
 880	Lancer Maintenant
@@ -983,7 +983,7 @@
 995	Pile ou Face
 996	Calculatrice
 997	Palette de Couleurs
-998	Texte dans L’Image
+998	Texte dans l’Image
 999	Vision Intégrée
 1000	Présentation
 1001	Feuille de Calcul
@@ -1141,10 +1141,10 @@
 1155	Masquer
 1156	Image
 1157	Image : {0}
-1158	Annoter L’Image
+1158	Annoter l’Image
 1159	Les images envoyées ne peuvent qu’être consultées. Pour en modifier une, appuyez sur Modifier dans votre message.
 1160	Fermer (Échap)
-1161	Outils D’Annotation
+1161	Outils d’Annotation
 1162	Stylo
 1163	Formes
 1164	Texte
@@ -1153,7 +1153,7 @@
 1167	Annuler (Ctrl+Z)
 1168	Rétablir (Ctrl+Y)
 1169	Effacer Toutes les Annotations
-1170	Arrêter D’Annoter (vos annotations ne sont pas gardées)
+1170	Arrêter d’Annoter (vos annotations ne sont pas gardées)
 1171	Personnalisée…
 1172	Couleur Personnalisée
 1173	Code Couleur
@@ -1310,11 +1310,11 @@
 1324	Un message
 1325	Remonter les Modifications de Fichiers
 1326	Chaque message qui a modifié des fichiers, le plus récent d’abord. Annuler à partir de l’un remet chaque fichier modifié depuis comme il était avant. Les modifications faites par des commandes ne sont pas couvertes.
-1327	Annuler à Partir D’Ici
+1327	Annuler à Partir d’Ici
 1328	Annuler les modifications de fichiers de l’IA jusqu’à un message
 1329	Remonter les Modifications de Fichiers…
-1330	Annuler les Modifications de Fichiers à Partir D’Ici…
-1331	Règles D’Autorisation (une par ligne : deny, ask ou allow, un outil, et ce sur quoi il agit)
+1330	Annuler les Modifications de Fichiers à Partir d’Ici…
+1331	Règles d’Autorisation (une par ligne : deny, ask ou allow, un outil, et ce sur quoi il agit)
 1332	Ce n’est pas une règle : {0} (écrivez deny, ask ou allow, puis un outil, comme deny read_file(**/.env)).
 1333	Remplissez d’abord « {0} ».
 1334	Enregistré Pour
@@ -1359,7 +1359,7 @@
 1376	Outils Chargés au Besoin ({0})
 1377	Vos Messages ({0})
 1378	Réponses de l’IA ({0})
-1379	Résultats D’Outils ({0})
+1379	Résultats d’Outils ({0})
 1380	Images ({0})
 1381	Place Gardée pour la Réponse
 1382	**Contexte de la prochaine requête** avec {0} : environ {1} sur {2} tokens ({3}).
@@ -1608,7 +1608,7 @@
 1627	{0} ajouté : {1} plugins
 1628	installé
 1629	Aucun plugin listé
-1630	Enregistrer un Paquet D’Assistance
+1630	Enregistrer un Paquet d’Assistance
 1631	Un zip avec les versions, les réglages sans éléments personnels et les journaux d’erreurs, à partager si tu veux de l’aide. Rien n’est envoyé.
 1632	Paquet d’assistance enregistré : {0}
 1633	Intelligence du Code…
@@ -1852,14 +1852,14 @@
 1871	L’IA utilise cet onglet
 1872	Arrêter la Réponse de l’IA
 1873	L’IA a utilisé cet onglet
-1874	Fermer L’Onglet (Ctrl+W)
+1874	Fermer l’Onglet (Ctrl+W)
 1875	Nouvel Onglet (Ctrl+T)
 1876	Nouvel Onglet
 1877	Cet onglet ne fonctionne plus
 1878	La page s’est fermée de façon inattendue.
 1879	Actualiser
 1880	Saisis une adresse ou une recherche ci-dessus, ou demande à l’IA d’ouvrir une page.
-1881	Copier L’Adresse
+1881	Copier l’Adresse
 1882	Lire le Texte de la Page
 1883	Son texte principal, sans menus, en-tête ni pied de page
 1884	Ajouter une Capture à Ton Message
@@ -1916,9 +1916,9 @@
 1935	Indexé : {0} fichiers et {1} symboles.
 1936	{0} fichiers modifiés depuis.
 1937	Il a été créé par une ancienne version de CodeGraph : reconstruis-le pour de meilleurs résultats.
-1938	Mettre à Jour L’Index
-1939	Reconstruire L’Index
-1940	Supprimer L’Index
+1938	Mettre à Jour l’Index
+1939	Reconstruire l’Index
+1940	Supprimer l’Index
 1941	Ce projet n’est pas encore indexé. L’indexation lit son code une fois et garde la carte dans un dossier .codegraph à l’intérieur.
 1942	Indexer Ce Projet
 1943	Une carte du code de ce projet : ses fonctions, ses classes et qui appelle quoi. Avec elle, l’IA trouve le code dont elle a besoin en une étape (mcp_codegraph_explore) au lieu de chercher fichier par fichier. Il ne fait que lire, donc il ne demande jamais.
@@ -2259,18 +2259,18 @@
 2281	Utilisateur
 2282	depuis ~/.ssh/config
 2283	Port
-2284	Fichier D’Identité
+2284	Fichier d’Identité
 2285	Dossier Distant
 2286	Distribution
 2287	Aucune distribution WSL trouvée sur ce PC.
 2288	Recherche de distributions WSL…
 2289	Dossier dans WSL
-2290	Modifier L’Environnement
+2290	Modifier l’Environnement
 2291	Type
 2292	Mon Projet
 2293	Script de Configuration
 2294	Commandes qui préparent cet environnement, comme l’installation de paquets. PowerShell sous Windows ; bash via SSH et dans WSL.
-2295	Variables D’Environnement
+2295	Variables d’Environnement
 2296	Un KEY=VALUE par ligne. Les lignes commençant par # sont ignorées. Les commandes en bac à sable ne les reçoivent jamais.
 2297	Accès Internet
 2298	Autorisation par Défaut
@@ -2408,11 +2408,11 @@
 2430	Aucun serveur de développement trouvé dans ce dossier
 2431	Journaux du Serveur de Développement
 2432	Journaux
-2433	Zone D’Affichage
+2433	Zone d’Affichage
 2434	Ordinateur (1280×800)
 2435	Tablette (768×1024)
 2436	Mobile (375×812)
-2437	Réinitialiser la Zone D’Affichage
+2437	Réinitialiser la Zone d’Affichage
 2438	Aucun serveur de développement trouvé
 2439	Ajoutes-en un dans .comedy/launch.json ou demande à l’IA de le configurer
 2440	Actualiser la Liste
@@ -2583,7 +2583,7 @@
 2606	Nécessite l’extension ACP Client
 2607	Non Connecté
 2608	Déconnecter
-2609	Installer L’Extension…
+2609	Installer l’Extension…
 2610	Installer l’extension ACP Client ?
 2611	{0} a besoin de l’extension « ACP Client » (formulahendry.acp-client) pour parler à Comedy Harness. Elle sera téléchargée depuis la place de marché d’extensions de l’éditeur (un petit téléchargement), puis la connexion sera faite.
 2612	Télécharger et Installer
@@ -2797,12 +2797,12 @@
 2842	Vos Connexions
 2843	ID Client
 2844	Secret Client (facultatif)
-2845	URL D’Autorisation (connexion dans le navigateur)
-2846	URL du Code D’Appareil (connexion avec un code)
+2845	URL d’Autorisation (connexion dans le navigateur)
+2846	URL du Code d’Appareil (connexion avec un code)
 2847	URL du Jeton
 2848	Scopes
 2849	Retirer Cette Appli
-2850	Enregistrer L’Appli
+2850	Enregistrer l’Appli
 2851	Retirer l’appli OAuth de {0} ?
 2852	Ses réglages et tous les jetons de connexion sont supprimés de cet ordinateur.
 2853	Enregistrée. Connectez-vous depuis la liste.
@@ -2823,7 +2823,7 @@
 2870	Sorties de Commandes
 2871	Points de Contrôle
 2872	Snapshots
-2873	Captures D’Écran
+2873	Captures d’Écran
 2874	Discussions (jamais supprimées)
 2875	Durées des Tours
 2876	{0} plus ancien que la limite
@@ -2878,7 +2878,7 @@
 2926	Enregistré. À l’écoute sur {0}
 2927	De Confiance
 2928	Restreint
-2929	De Confiance Jusqu’à la Fermeture de L’Appli
+2929	De Confiance Jusqu’à la Fermeture de l’Appli
 2930	depuis vos projets
 2931	ses hooks ont été approuvés
 2932	ses extensions ont été approuvées
@@ -3010,7 +3010,7 @@
 3081	Serveurs de Langage
 3082	Formateurs
 3083	CodeGraph et RTK
-3084	En Attente D’Installation
+3084	En Attente d’Installation
 3085	Nécessite {0}
 3086	Fourni avec {0}
 3087	Installer les Manquants ({0})
@@ -3031,7 +3031,7 @@
 3102	Décompression
 3103	Mise à Jour
 3104	Plugin
-3105	Mise à Jour de L’App
+3105	Mise à Jour de l’App
 3106	Connexion à l’IDE
 3107	Téléchargements
 3108	Masquer
@@ -3181,7 +3181,7 @@
 3260	Modifications de Ce Tour
 3261	Ouvrir {0} à la Ligne {1}
 3262	Lignes {0} à {1} sur {2}
-3263	Ouvrir dans L’Éditeur
+3263	Ouvrir dans l’Éditeur
 3264	Aucun éditeur de code trouvé (VS Code ou Antigravity) : le fichier est affiché dans son dossier.
 3265	Ce résultat contient du texte qui ressemble à des instructions pour l’IA. Il a été traité comme des données, pas comme tes propos.
 3266	Ce qu’il télécharge va dans un nouveau dossier à part dans le brouillon de cette discussion, pas dans ton projet.
@@ -3201,7 +3201,7 @@
 3280	Accent
 3281	Accent 2
 3282	Accent 3
-3283	Texte sur L’Accent
+3283	Texte sur l’Accent
 3284	Prélèvement
 3285	des couleurs de l’image
 3286	prélever des couleurs d’un fichier image
@@ -3209,7 +3209,7 @@
 3288	En file d’attente : envoyé quand cette réponse est terminée
 3289	En file d’attente : pas encore envoyé
 3290	Envoyer maintenant : l’IA le lit à sa prochaine étape
-3291	Messages en File D’Attente
+3291	Messages en File d’Attente
 3292	Poser une Question Là-Dessus
 3293	Ce message n’est plus dans cette discussion.
 3294	Montrer d’Où Ça Vient
@@ -3252,9 +3252,9 @@
 3331	Envoie à chaque fournisseur qui a une clé un vrai tour en deux étapes, comme le ferait une discussion : un appel d’outil, puis une réponse tirée de son résultat. Il vérifie le streaming, les appels d’outils, l’usage, les tokens en cache et le coût, et coûte quelques milliers de tokens par fournisseur.
 3332	Aucun fournisseur cloud n’a encore de clé : ajoutez-en une dans Paramètres → Modèles et Clés.
 3333	Streaming
-3334	Appel D’Outil
+3334	Appel d’Outil
 3335	Usage
-3336	Réponse Tirée du Résultat de L’Outil
+3336	Réponse Tirée du Résultat de l’Outil
 3337	Tokens en Cache
 3338	Raisonnement
 3339	Coût
@@ -3298,7 +3298,7 @@
 3377	Aucun Dossier de Projet
 3378	Git Worktree : {0}
 3379	Ce PC
-3380	Où Cette Discussion S’Exécute
+3380	Où Cette Discussion s’Exécute
 3381	Ouvrir dans {0}
 3382	Choisir un Éditeur
 3383	Exécuter {0}
@@ -3313,7 +3313,7 @@
 3392	Modifications
 3393	par rapport à {0}
 3394	Non Commité
-3395	Choisir Ce Qui S’Affiche
+3395	Choisir Ce Qui s’Affiche
 3396	Afficher {0} de Plus
 3397	Commiter
 3399	Commiter, Pousser et PR
@@ -3430,7 +3430,7 @@
 3512	Aucun coup pour l’instant
 3513	Copier la Partie (PGN)
 3514	Télécharger la Partie (PGN)
-3515	Retourner L’Échiquier
+3515	Retourner l’Échiquier
 3516	Impossible d’obtenir un coup du modèle : {0}
 3517	Attendez la fin de la réponse, puis appuyez sur « Lancer la Partie ».
 3518	Terminer la partie ?
@@ -3681,7 +3681,7 @@
 3766	Node.js, REA, CodeGraph, les serveurs de langage, etc., dans son dossier de données. Ils reviennent d’eux-mêmes si vous le réinstallez.
 3767	Caches et Journaux
 3768	Ce que l’application garde pour démarrer plus vite, et ses journaux.
-3769	Le Fichier D’Installation
+3769	Le Fichier d’Installation
 3770	Le fichier avec lequel vous l’avez installé.
 3771	Vos Discussions
 3772	Chaque discussion, avec ses brouillons, ses points de contrôle et sa mémoire.
@@ -3796,7 +3796,7 @@
 3881	Étapes
 3882	Démarrez d’Abord Ollama
 3883	Des téléchargements sont encore en cours. Fermer l’installation maintenant les arrête.
-3884	Continuer D’Attendre
+3884	Continuer d’Attendre
 3885	Des téléchargements sont encore en cours. Attendez qu’ils se terminent avant de fermer l’installation.
 3886	Un agent IA qui travaille sur votre PC, avec des modèles sur ce PC ou dans le cloud. Choisissez d’abord votre langue ; l’application l’utilise aussi, et vous pourrez la changer plus tard dans les Paramètres.
 3887	Comedy Harness est encore en cours de suppression. Cette fenêtre pourra se fermer une fois que ce sera fini.
@@ -4198,8 +4198,8 @@
 4283	Cette action est irréversible.
 4284	Ne Rien Sélectionner
 4285	all, pour toutes les discussions
-4286	Copier L’Image
-4287	Enregistrer L’Image
+4286	Copier l’Image
+4287	Enregistrer l’Image
 4288	Ouvrir le Lien
 4289	Image copiée
 4290	L’image n’a pas pu être copiée : {0}

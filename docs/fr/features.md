@@ -76,7 +76,7 @@ Ensuite, demandez avec vos propres mots, par exemple *Crée une note sur les lev
 - **Du vrai Markdown Obsidian** : frontmatter YAML (`tags`, `created`), un `# Title`, des sections `##`, des callouts, des `[[wikilinks]]` sous `## Related` (dans les deux sens lors d’une liaison). Les liens ne sont créés que vers des notes qui existent.
 - **Sûr** : chaque chemin est vérifié pour rester à l’intérieur du coffre (pas de `..`, pas de `.obsidian`, pas de liens qui mènent à l’extérieur), les noms sont débarrassés des caractères que Windows ou les liens Obsidian n’acceptent pas, et une note existante (même nom n’importe où dans le coffre) n’est jamais remplacée : on vous demande de la compléter, de garder les deux (`Name 2`) ou de la remplacer.
 - **Tous les modèles** : les petits modèles locaux n’ont pas besoin d’appeler des outils. Le harnais repère la demande, le modèle n’écrit que le texte (une seule réponse JSON), et l’application construit et enregistre la note. Relier, chercher et lister les dossiers ne demandent aucun modèle. Les modèles cloud avec outils reçoivent les outils `note_*` et un court guide, uniquement pour les messages qui concernent les notes.
-- **Cartes** : chaque résultat affiche une carte avec **Ouvrir Dans Obsidian** (lien `obsidian://`) et **Afficher dans le Dossier**.
+- **Cartes** : chaque résultat affiche une carte avec **Ouvrir dans Obsidian** (lien `obsidian://`) et **Afficher dans le Dossier**.
 - Code : `lib/obsidian.js` (serveur), `public/notes.js` (règles d’intention, guide, cartes), `autoNotes` dans `public/app.js`, `skills/obsidian-notes/SKILL.md`.
 - **Dossiers privés** : un dossier du coffre nommé **DO NOT READ** (ou *Don't read*, *Never open*, *Do not touch*…) n’est jamais listé, fouillé, lu ni écrit par aucune IA.
 

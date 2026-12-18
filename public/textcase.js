@@ -25,10 +25,10 @@ const upper = (w) => w.replace(/\p{L}/u, (c) => c.toUpperCase());
 function wordCase(w, lang, edge) {
   const ending = /^(\p{L}[\p{L}-]*)(\{\d+(?::t)?\})$/u.exec(w); if (ending) return wordCase(ending[1], lang, edge) + ending[2]; // key{1}: "keys"
   if (/[\d_~@$<>{}=\\/#]|\p{L}\.\p{L}|^\./u.test(w) || AS_WRITTEN.has(w)) return w; // a number, a path, a command, {0}
-  if (/\p{L}.*\p{Lu}/u.test(w.split('-')[0])) return w.includes('-') ? w.split('-').map((p, i) => (i && !ENDINGS[lang]?.has(p) ? upper(p) : p)).join('-') : w; // GitHub, REA, OpenAI-Compatible
-  if (w.includes('-')) return w.split('-').map((p, i) => (i && ENDINGS[lang]?.has(p) ? p : upper(p))).join('-'); // Auto-Read, Built-In
   const elided = /^([ldjnscmt]|qu)(['’])(\p{L}.*)$/iu.exec(w); // l’onglet: the word after the mark
   if (elided) return `${edge === 'first' ? upper(elided[1]) : elided[1].toLowerCase()}${elided[2]}${upper(elided[3])}`;
+  if (/\p{L}.*\p{Lu}/u.test(w.split('-')[0])) return w.includes('-') ? w.split('-').map((p, i) => (i && !ENDINGS[lang]?.has(p) ? upper(p) : p)).join('-') : w; // GitHub, REA, OpenAI-Compatible
+  if (w.includes('-')) return w.split('-').map((p, i) => (i && ENDINGS[lang]?.has(p) ? p : upper(p))).join('-'); // Auto-Read, Built-In
   const low = w.toLowerCase();
   return !edge && SMALL[lang]?.has(low) ? low : upper(w);
 }

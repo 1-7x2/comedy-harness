@@ -76,7 +76,7 @@ Then ask in your own words, for example *Make a note about sourdough starters*, 
 - **Real Obsidian Markdown**: YAML frontmatter (`tags`, `created`), a `# Title`, `##` sections, callouts, `[[wikilinks]]` under `## Related` (both ways when linking). Links are only made to notes that exist.
 - **Safe**: every path is checked to stay inside the vault (no `..`, no `.obsidian`, no links leading out), names are cleaned of characters Windows or Obsidian links can't take, and an existing note (same name anywhere in the vault) is never replaced: you're asked to add to it, keep both (`Name 2`) or replace it.
 - **Every model**: small local models don't have to call tools. The harness spots the request, the model writes only the text (one JSON reply), and the app builds and saves the note. Linking, searching and listing folders need no model at all. Cloud models with tools get the `note_*` tools plus a short guide, only for messages about notes.
-- **Cards**: each result shows a card with **Open In Obsidian** (`obsidian://` link) and **Show in Folder**.
+- **Cards**: each result shows a card with **Open in Obsidian** (`obsidian://` link) and **Show in Folder**.
 - Code: `lib/obsidian.js` (server), `public/notes.js` (intent rules, guide, cards), `autoNotes` in `public/app.js`, `skills/obsidian-notes/SKILL.md`.
 - **Private folders**: a vault folder named **DO NOT READ** (or *Don't read*, *Never open*, *Do not touch*…) is never listed, searched, read or written by any AI.
 

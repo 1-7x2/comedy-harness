@@ -3,7 +3,7 @@
 //   node scripts/i18n/style.mjs          lists what doesn't fit, with how to write it (exit 1 when there is something)
 // Each text is one of four kinds: a label ("Add Folder"), talk ("No chats yet"), a detail ("3 models") or a name that is
 // someone else's. kindOf works it out from the text; scripts/i18n/kinds.tsv says it where the text alone doesn't show it.
-// scripts/checks/text-style.test.mjs runs this.
+// The guides (README, docs/) are checked too, for the names of buttons. scripts/checks/text-style.test.mjs runs this.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -72,10 +72,31 @@ export function problems(codes) {
   return out;
 }
 
+// Button names in the guides (README and docs/) that are not written as on the button: **Name**, **Name…** or → Name. Only
+// names of two words or more that start with a capital and that the English guide has as well: other bold words are just words.
+export function guideProblems(codes) {
+  const root = path.resolve(DIR, '../..'); const kinds = readKinds(); const en = readTexts('en'); const out = [];
+  const bareName = (s) => s.replace(/…$/, '').replace(/ ?[(（][^)）]*[)）]$/, '');
+  for (const code of ['en', ...codes]) {
+    const texts = [...readTexts(code)]; const names = new Map(); const english = new Map(); const known = new Set(texts.map(([, s]) => bareName(s)));
+    for (const [n, s] of texts) if (en.has(n) && kindOf(n, en.get(n), kinds) === 'label' && !/\{/.test(bareName(s)) && /\p{L}[ -]\p{L}/u.test(bareName(s))) { names.set(bareName(s).toLowerCase(), bareName(s)); english.set(bareName(s).toLowerCase(), bareName(en.get(n))); }
+    if (!names.size) continue;
+    const any = [...names.keys()].sort((a, b) => b.length - a.length).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    const re = new RegExp(`(?:\\*\\*(${any})…?\\*\\*|→ (${any})(?![\\p{L}]))`, 'giu');
+    const files = [code === 'en' ? 'README.md' : `README.${code}.md`, ...fs.readdirSync(path.join(root, 'docs', code)).filter((f) => f.endsWith('.md')).sort().map((f) => `docs/${code}/${f}`)];
+    for (const file of files) { const source = fs.readFileSync(path.join(root, file.replace(/^README\.\S+\.md$/, 'README.md').replace(`docs/${code}/`, 'docs/en/')), 'utf8').toLowerCase(); fs.readFileSync(path.join(root, file), 'utf8').split(/\r?\n/).forEach((line, i) => {
+      for (const m of line.matchAll(re)) { const said = m[1] || m[2]; const want = names.get(said.toLowerCase()); if (said !== want && !known.has(said) && !/^\p{Ll}/u.test(said) && source.includes(english.get(said.toLowerCase()).toLowerCase())) out.push({ file, line: i + 1, text: said, want }); }
+    }); }
+  }
+  return out;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const codes = fs.readdirSync(DIR).filter((f) => /^[a-z]{2}(-[A-Z]{2})?\.txt$/.test(f) && f !== 'en.txt').map((f) => f.slice(0, -4));
+  const codes = fs.readdirSync(DIR).filter((f) => /^[a-z]{2}(-[A-Z]{2})?\.txt$/.test(f) && f !== 'en.txt').map((f) => f.slice(0, -4)).sort();
   const list = problems(codes);
   for (const p of list) console.log(`${p.lang}.txt #${p.n}: ${p.text}\n    ${p.why}${p.want ? `: ${p.want}` : ''}`);
+  const guides = guideProblems(codes);
+  for (const p of guides) console.log(`${p.file}:${p.line}: ${p.text}\n    written like this on its button: ${p.want}`);
   console.log(list.length ? `${list.length} texts don’t follow scripts/i18n/text-rules.md` : 'Every text follows the rules.');
-  process.exitCode = list.length ? 1 : 0;
+  process.exitCode = list.length || guides.length ? 1 : 0;
 }

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { titleCase } from '../../public/textcase.js';
-import { kindOf, isNote, problems, readKinds } from '../i18n/style.mjs';
+import { kindOf, isNote, guideProblems, problems, readKinds } from '../i18n/style.mjs';
 import { languages } from '../i18n/build.mjs';
 import { addPack, usePack, tl, tr, shortTime, spanText } from '../../public/i18n.js';
 import { NEW_CHAT, isUnnamed } from '../../public/chattitle.js';
@@ -14,10 +14,14 @@ test('every text in every language follows the rules', () => {
   assert.deepEqual(problems(codes).map((p) => `${p.lang}.txt #${p.n} "${p.text}": ${p.why}${p.want ? ` -> ${p.want}` : ''}`), [], 'node scripts/i18n/style.mjs lists them');
 });
 
+test('the guides name a button as it is written on it, in every language', () => {
+  assert.deepEqual(guideProblems(languages()).map((p) => `${p.file}:${p.line} "${p.text}" -> "${p.want}"`), [], 'node scripts/i18n/style.mjs lists them');
+});
+
 test('a label: every word with a capital, small words and names as they are', () => {
   for (const [a, b] of [["Don’t ask", 'Don’t Ask'], ['Extensions & sidecars', 'Extensions & Sidecars'], ['built-in', 'Built-In'], ['Pin to the top', 'Pin to the Top'], ['Sign in to GitHub', 'Sign In to GitHub'], ['Turn on', 'Turn On'], ['Open in', 'Open In'],
     ['Project name (optional)', 'Project Name (optional)'], ['Live: on', 'Live: On'], ['Connect ntfy', 'Connect ntfy'], ['Keep details fresh from models.dev', 'Keep Details Fresh from models.dev'], ['{0} API key{1}', '{0} API Key{1}'], ['REA and MCP', 'REA and MCP']]) assert.equal(titleCase(a), b);
-  for (const [lang, a, b] of [['id', 'Tambahkan ke obrolan', 'Tambahkan ke Obrolan'], ['id', 'Hubungkan vault-mu', 'Hubungkan Vault-mu'], ['fr', 'Ouvrir l’onglet dans le navigateur', 'Ouvrir l’Onglet dans le Navigateur'], ['de', 'In Obsidian öffnen', 'In Obsidian Öffnen'], ['ru', 'Открыть в новом окне', 'Открыть в Новом Окне'], ['ja', '新しいチャット', '新しいチャット']]) assert.equal(titleCase(a, lang), b);
+  for (const [lang, a, b] of [['id', 'Tambahkan ke obrolan', 'Tambahkan ke Obrolan'], ['id', 'Hubungkan vault-mu', 'Hubungkan Vault-mu'], ['fr', 'Ouvrir l’onglet dans le navigateur', 'Ouvrir l’Onglet dans le Navigateur'], ['fr', 'Annuler à partir D’Ici', 'Annuler à Partir d’Ici'], ['fr', 'L’IA et l’app', 'L’IA et l’App'], ['de', 'In Obsidian öffnen', 'In Obsidian Öffnen'], ['ru', 'Открыть в новом окне', 'Открыть в Новом Окне'], ['ja', '新しいチャット', '新しいチャット']]) assert.equal(titleCase(a, lang), b);
   for (const s of ['Extensions & Sidecars', 'Sign In to GitHub', 'Project Name (optional)']) assert.equal(titleCase(s), s, 'a label stays one');
 });
 
