@@ -57,6 +57,13 @@ export const FINDINGS_SCHEMA = {
     },
   },
 };
+// The same for one batch: files_read can only name the files that were given, so many at most. Without that a small model
+// listed every file of the pull request, then wrote the last one again and again until its context was full; the cut-off
+// answer counted for nothing, and the files as not read (seen on PR #109).
+export const findingsSchemaFor = (files) => ({
+  ...FINDINGS_SCHEMA,
+  properties: { ...FINDINGS_SCHEMA.properties, files_read: { ...FINDINGS_SCHEMA.properties.files_read, items: { type: 'string', enum: [...files] }, maxItems: files.length } },
+});
 export const VERDICTS_SCHEMA = {
   type: 'object', required: ['verdicts'],
   properties: {
@@ -711,13 +718,18 @@ function reviewerSystem(subjectText, tools, maxTurns, small = false) {
 }
 
 // normalize: what a small model wrote instead of the object (a bare list) turned into it, before it is checked.
+// A small model that starts to repeat itself doesn't stop by itself: its answer ends at ANSWER_TOKENS (about what
+// numCtxFor leaves free for it). And the second try isn't greedy, or it would take the same way into the same loop.
+const ANSWER_TOKENS = 4096;
+const RETRY_TEMPERATURE = 0.4;
 async function askJson(run, role, messages, schema, valid, normalize = (j) => j) {
-  const { model, modelInfo, temperature } = run.models[role];
+  const { model, modelInfo, temperature = run.conf.temperature } = run.models[role];
+  const small = Boolean((role === 'verifier' ? run.verifyTier : run.tier)?.isSmall);
   const limit = ctxLimit(modelInfo, run.conf);
   for (let attempt = 0; attempt < 2; attempt++) {
     if (run.signal?.aborted) throw run.signal.reason || new Error('Stopped.');
     const list = attempt ? [...messages, { role: 'user', content: 'That wasn\'t the JSON object the schema asks for. Answer again with only that JSON object.' }] : messages;
-    const res = await chat({ baseUrl: run.conf.ollamaUrl, strataUrl: run.conf.strataUrl, rawBaseUrl: run.rawBaseUrl, model, messages: list, schema, think: run.conf.thinking, modelInfo, numCtx: numCtxFor(messageChars(list), limit), temperature: temperature ?? run.conf.temperature, timeoutMs: run.conf.timeoutMs, signal: run.signal, fetchImpl: run.fetchImpl });
+    const res = await chat({ baseUrl: run.conf.ollamaUrl, strataUrl: run.conf.strataUrl, rawBaseUrl: run.rawBaseUrl, model, messages: list, schema, think: run.conf.thinking, modelInfo, numCtx: numCtxFor(messageChars(list), limit), temperature: attempt ? Math.max(temperature, RETRY_TEMPERATURE) : temperature, maxTokens: small ? ANSWER_TOKENS : 0, timeoutMs: run.conf.timeoutMs, signal: run.signal, fetchImpl: run.fetchImpl });
     run.stats.llmCalls++; run.stats.prompt += res.promptTokens || 0; run.stats.completion += res.completionTokens || 0;
     let j = extractJson(res.content) || (res.thinking ? extractJson(res.thinking) : null);
     if (j) j = normalize(j);
@@ -754,7 +766,7 @@ async function reviewBatch(run, { subjectId, subjectText, fixed, batch, focused 
     if (j && isFindingsAnswer(j)) return JSON.stringify(j);
     messages = [...flattenToolMessages(loop.messages), { role: 'user', content: 'Now answer with only the JSON object: files_read and findings.' }];
   }
-  return askJson(run, 'reviewer', messages, FINDINGS_SCHEMA, isFindingsAnswer, normalize);
+  return askJson(run, 'reviewer', messages, findingsSchemaFor(files), isFindingsAnswer, normalize);
 }
 
 // One reviewer: every batch, then a second pass over what it didn't read. Writes reviewers/<id>.json.

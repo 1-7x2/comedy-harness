@@ -694,6 +694,7 @@ export async function chat({
   modelInfo = null,
   numCtx = 0,
   temperature = 0.1,
+  maxTokens = 0, // the longest answer (0: no limit of ours); only when the model answers without thinking first
   timeoutMs = 300000,
   signal,
   fetchImpl = fetch,
@@ -762,6 +763,7 @@ export async function chat({
       else if (think === 'off') payload.think = false;
       else if (think === 'auto' && schema && !includeTools) payload.think = false;
     }
+    if (maxTokens > 0 && (!supportsThinking || payload.think === false)) payload.options.num_predict = maxTokens;
     return payload;
   };
 
