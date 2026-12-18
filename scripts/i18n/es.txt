@@ -4406,3 +4406,28 @@
 4497	Panel Lateral: Navegador
 4498	Elige Dónde Guardarlo
 4499	Elige Tu Archivo de Clave SSH
+4500	Preparar Todo
+4501	Quitar Todo de Preparados
+4502	Confirmar los Archivos Preparados (Ctrl+Enter)
+4503	Ocultar los Cambios
+4504	Traer estos cambios de vuelta y conservar el stash
+4505	Los cambios están de vuelta. El stash sigue aquí.
+4506	No contiene cambios
+4507	Hay 1 archivo más que no se muestra.
+4508	Hay {0} archivos más que no se muestran.
+4509	Ese stash ya no existe.
+4510	Buscar Ramas
+4511	Todas las Ramas…
+4512	Restablecer el Zoom
+4513	Buscar en Esta Página
+4514	Ampliar o Reducir…
+4515	Creando el PDF…
+4516	Volver a Abrir la Pestaña Cerrada
+4517	Cierra primero las herramientas de desarrollo de esta pestaña.
+4518	Velocidad de Reproducción
+4519	Posición
+4520	Rey
+4521	Peón
+4522	Jugada Posible
+4523	Tablero de ajedrez: las flechas se mueven por él y Enter toma y suelta una pieza.
+4524	{0} jugó {1}

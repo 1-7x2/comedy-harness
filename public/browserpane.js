@@ -22,7 +22,7 @@
 //        putInMessage(text), attachText(name, text), attachImage(name, dataUrl), grants(chat), dropGrants(chat, keys) }
 
 import { BROWSER_SEARCH, searchAddress, searchEngine } from './searchengines.js';
-import { MAC, mainKey, keyName } from './keys.js';
+import { MAC, mainKey, keyName, keyCaps } from './keys.js';
 import { many } from './i18n.js';
 
 let C = null;
@@ -111,6 +111,7 @@ function applyState(st) {
   if (!st?.chatId || !Array.isArray(st.tabs)) return;
   engine = true;
   const prev = chats.get(st.chatId);
+  noteClosed(prev, st);
   chats.set(st.chatId, st);
   // The AI started using a tab: it gets a dot until the user looks at it, and the pane opens by itself (like
   // Artifacts do) when that chat is the one on screen.
@@ -177,9 +178,12 @@ export async function renderBrowser(body) {
             </div>
           </div>
           ${desk()?.pickElement ? `<button class="br-ib" data-act="pick" title="Pick an element on the page to put it in your message">${ic('crosshair')}</button>` : ''}
+          <button class="br-zoom hidden" data-act="zoom-reset" title="Reset Zoom"></button>
           <button class="br-ib" id="br-more" data-pop title="More">${ic('more')}</button>
           <div class="br-load"></div>
         </div>
+        <div class="br-find hidden" role="search">${ic('search')}<input class="br-find-q notranslate" type="text" spellcheck="false" autocomplete="off" placeholder="Find on This Page" aria-label="Find on This Page"><span class="br-find-n" aria-live="polite"></span>
+          <button class="br-ib" data-act="find-prev" title="Previous (Shift+Enter)">${ic('chev', 'up')}</button><button class="br-ib" data-act="find-next" title="Next (Enter)">${ic('chev')}</button><button class="br-ib" data-act="find-close" title="Close (Esc)">${ic('x')}</button></div>
         <div class="br-dev hidden"></div>
         <div class="br-drive hidden"><span class="br-drive-dot"></span><span class="br-drive-t">The AI is using this tab</span><button class="aux-mini" data-act="stop-ai" title="Stop the AI’s Reply">Stop</button></div>
       </div>
@@ -226,6 +230,11 @@ function paint() {
   rl.title = tab?.loading ? 'Stop Loading' : 'Reload (Ctrl+R)';
   delete rl.dataset.tip;
   const pick = root.querySelector('[data-act="pick"]'); if (pick) pick.disabled = !showsPage(tab) || !desk();
+  const zm = root.querySelector('.br-zoom'); const z = Math.round((tab?.zoom || 1) * 100);
+  zm.classList.toggle('hidden', z === 100 || !showsPage(tab)); zm.textContent = `${z}%`;
+  // (what was searched for belongs to one tab's page)
+  if (finding.on && (finding.tab !== tab?.id || !showsPage(tab))) closeFind(false);
+  root.querySelector('.br-find').classList.toggle('hidden', !finding.on);
   root.querySelector('.br-load').classList.toggle('on', !!tab?.loading);
   const input = root.querySelector('.br-url');
   const url = tab && !blank(tab.url) ? tab.url : '';
@@ -304,6 +313,10 @@ function wire(root) {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'new') newTab();
     else if (act === 'pick') pick();
+    else if (act === 'zoom-reset') runKey('zoom-reset');
+    else if (act === 'find-prev') findNext(true);
+    else if (act === 'find-next') findNext(false);
+    else if (act === 'find-close') closeFind();
     else if (act === 'stop-ai') C.stop(C.chat()?.id);
     else if (act === 'read-copy') { const r = reading.get(C.chat()?.id); try { await navigator.clipboard.writeText(r.text); C.toast(many(r.words, 'Copied 1 word', 'Copied {0} words')); } catch { C.toast(C.T('Couldn’t copy here'), true); } }
     else if (act === 'read-add') { const r = reading.get(C.chat()?.id); if (r) C.attachText(`${String(r.title || 'page').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'page'}.txt`, `${r.url}\n\n${r.text}`); }
@@ -333,20 +346,109 @@ function wire(root) {
     const k = keyName(e);
     const map = { 'ctrl+l': 'focus-address', 'ctrl+t': 'new-tab', 'ctrl+w': 'close-tab', 'ctrl+r': 'reload', f5: 'reload' };
     const typing = e.target.closest('input, textarea');
+    const more = paneKey(e);
+    if (more) { e.preventDefault(); e.stopPropagation(); runKey(more); return; }
     if (!typing) Object.assign(map, { 'alt+arrowleft': 'back', 'alt+arrowright': 'forward' }, MAC ? { 'ctrl+[': 'back', 'ctrl+]': 'forward' } : {});
     if (map[k]) { e.preventDefault(); e.stopPropagation(); runKey(map[k]); }
+  });
+  const q = root.querySelector('.br-find-q');
+  let wait = 0;
+  q.addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(() => findNext(false, true), 150); });
+  q.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); clearTimeout(wait); findNext(e.shiftKey, finding.text !== q.value); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFind(); }
   });
   const surf = root.querySelector('#br-surface');
   new ResizeObserver(() => syncBrowserView()).observe(surf);
   if (!desk()?.browserView) wireFrameInput(surf);
 }
 
+// The pane's keys with more than a letter, as in other browsers. (Ctrl + = is Ctrl + + without Shift.)
+function paneKey(e) {
+  const main = mainKey(e) && !e.altKey;
+  if (e.ctrlKey && !e.altKey && e.key === 'Tab') return e.shiftKey ? 'prev-tab' : 'next-tab';
+  if (!main) return '';
+  if (['+', '='].includes(e.key)) return 'zoom-in';
+  if (['-', '_'].includes(e.key)) return 'zoom-out';
+  if (e.key === '0') return 'zoom-reset';
+  const k = keyName(e);
+  return k === 'ctrl+f' ? 'find' : k === 'ctrl+shift+t' ? 'reopen-tab' : '';
+}
+const ZOOM_STEP = { 'zoom-in': 1, 'zoom-out': -1, 'zoom-reset': 0 };
 function runKey(key) {
   const st = chats.get(C.chat()?.id);
+  if (key in ZOOM_STEP) { if (showsPage(activeTab(st))) zoomTo({ step: ZOOM_STEP[key] }); return; }
+  if (key === 'find') { openFind(); return; }
+  if (key === 'reopen-tab') { reopenTab(); return; }
+  if (key === 'next-tab' || key === 'prev-tab') {
+    const at = st?.tabs.findIndex((t) => t.id === st.active) ?? -1; const n = st?.tabs.length || 0;
+    if (n > 1) cmd('focus', { tab: st.tabs[(at + (key === 'next-tab' ? 1 : n - 1)) % n].id });
+    return;
+  }
   if (key === 'focus-address') { const i = $('#aux-body .br .br-url'); i?.focus(); i?.select(); }
   else if (key === 'new-tab') newTab();
   else if (key === 'close-tab') { if (st?.active) closeTab(st.active); }
   else if (['reload', 'back', 'forward'].includes(key) && st?.active) cmd(key, { tab: st.active }, true);
+}
+
+// ------------------------------------------------------------------ zoom, find, PDF, closed tabs
+async function zoomTo(args) {
+  const st = chats.get(C.chat()?.id); if (!st?.active) return;
+  const r = await cmd('pagezoom', { tab: st.active, ...args });
+  const t = activeTab(st); if (r?.zoom && t) { t.zoom = r.zoom; paint(); }
+  nudgeFrame();
+}
+const finding = { on: false, tab: '', text: '', seq: 0, job: Promise.resolve() };
+function openFind() {
+  const tab = activeTab(chats.get(C.chat()?.id)); const q = $('#aux-body .br .br-find-q');
+  if (!q || !showsPage(tab) || reading.get(C.chat()?.id)) return;
+  Object.assign(finding, { on: true, tab: tab.id, text: '' });
+  paint(); q.focus(); q.select();
+  if (q.value.trim()) findNext(false, true);
+}
+// back: to the one before. fresh: other words (counted again, from the top).
+async function findNext(back, fresh = !finding.text) {
+  const q = $('#aux-body .br .br-find-q'); const n = $('#aux-body .br .br-find-n'); if (!q || !finding.on) return;
+  const text = q.value; const seq = ++finding.seq; finding.text = text;
+  if (!text.trim()) { n.textContent = ''; n.classList.remove('bad'); cmd('findstop', { tab: finding.tab }, true); return; }
+  // (one after the other: two quick presses of Enter are two steps, and words typed over are not looked for any more)
+  finding.job = finding.job.then(async () => {
+    if (!finding.on || (fresh && seq !== finding.seq)) return;
+    const r = await cmd('findtext', { tab: finding.tab, text, back, fresh }, true);
+    if (seq !== finding.seq || !finding.on) return;
+    const f = r?.found || { count: 0, at: 0 };
+    n.textContent = f.count ? C.T('{0} of {1}', f.at, f.count) : C.T('Not Found'); n.classList.toggle('bad', !f.count);
+    nudgeFrame();
+  }).catch(() => {});
+}
+function closeFind(back = true) {
+  if (!finding.on) return;
+  const tab = finding.tab;
+  Object.assign(finding, { on: false, tab: '', text: '' }); finding.seq++;
+  const n = $('#aux-body .br .br-find-n'); if (n) { n.textContent = ''; n.classList.remove('bad'); }
+  $('#aux-body .br .br-find')?.classList.add('hidden');
+  cmd('findstop', { tab, focus: back && !!desk()?.browserView }, true); // the keyboard goes back to the page
+  if (back) $('#aux-body .br .br-frame')?.focus({ preventScroll: true });
+  nudgeFrame();
+}
+async function savePdf(tab) {
+  C.toast(C.T('Making the PDF…'));
+  const r = await cmd('pdf', { tab: tab.id });
+  if (!r?.pdf) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(r.pdf), (c) => c.charCodeAt(0))], { type: 'application/pdf' }));
+  a.download = `${String(tab.title || hostOf(tab.url) || 'page').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'page'}.pdf`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+// The tabs closed in each chat since the app opened, the last one first to come back (Ctrl+Shift+T), whoever closed them.
+const closed = new Map(); // chat id -> [{ url, title }]
+function noteClosed(prev, st) {
+  const gone = (prev?.tabs || []).filter((t) => !blank(t.url) && !st.tabs.some((x) => x.id === t.id));
+  if (gone.length) closed.set(st.chatId, [...(closed.get(st.chatId) || []), ...gone.map((t) => ({ url: t.url, title: tabTitle(t) }))].slice(-20));
+}
+async function reopenTab() {
+  const last = closed.get(C.chat()?.id)?.pop();
+  if (last) await cmd('open', { url: last.url, focus: true });
 }
 
 async function go(url) {
@@ -377,7 +479,12 @@ function moreMenu(anchor) {
   const { ic } = C;
   const st = chats.get(C.chat()?.id); const tab = activeTab(st);
   const page = showsPage(tab);
+  const last = closed.get(C.chat()?.id)?.at(-1);
   const items = [
+    page && { key: 'find', label: 'Find on This Page', desc: keyCaps('ctrl+f').join(MAC ? '' : '+'), icon: ic('search') },
+    page && { key: 'zoom', label: 'Zoom…', desc: `${Math.round((tab.zoom || 1) * 100)}%`, icon: ic('maximize') },
+    page && { key: 'pdf', label: 'Save as PDF', icon: ic('file') },
+    page && { sep: true },
     page && { key: 'external', label: 'Open in Your Browser', icon: ic('external') },
     page && { key: 'copy', label: 'Copy Address', icon: ic('copy') },
     page && { key: 'read', label: 'Read the Page’s Text', desc: 'Its main text, without menus, header and footer', icon: ic('text') },
@@ -386,6 +493,7 @@ function moreMenu(anchor) {
     page && { sep: true },
     { key: 'engine', label: 'Search Engine…', desc: searchEngine(C.searchEngine?.()).name, icon: ic('search') },
     { key: 'clear', label: 'Clear Sign-Ins and Site Data…', icon: ic('trash') },
+    last && { key: 'reopen', label: C.T('Reopen Closed Tab'), desc: last.title, nt: true, icon: ic('undo') },
     st?.tabs?.length && { key: 'closeAll', label: 'Close All Tabs', icon: ic('x') },
   ].filter(Boolean);
   C.popMenu(anchor, items, async (it) => {
@@ -393,6 +501,10 @@ function moreMenu(anchor) {
     else if (it.key === 'copy') { try { await navigator.clipboard.writeText(tab.url); C.toast(C.T('Address copied')); } catch { C.toast(C.T('Couldn’t copy here'), true); } }
     else if (it.key === 'read') readPage(tab);
     else if (it.key === 'engine') setTimeout(() => engineMenu(anchor), 0); // (once this menu is gone)
+    else if (it.key === 'zoom') setTimeout(() => zoomMenu(anchor), 0);
+    else if (it.key === 'find') openFind();
+    else if (it.key === 'pdf') savePdf(tab);
+    else if (it.key === 'reopen') reopenTab();
     else if (it.key === 'shot') {
       const r = await cmd('screenshot', { tab: tab.id });
       if (r?.screenshot) { C.attachImage(`${String(tab.title || hostOf(tab.url) || 'page').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'page'}.jpg`, r.screenshot); C.toast(C.T('Screenshot added to your message')); }
@@ -403,6 +515,12 @@ function moreMenu(anchor) {
       }
     } else if (it.key === 'closeAll') { for (const t of [...(st?.tabs || [])]) await cmd('close', { tab: t.id }, true); }
   });
+}
+
+// Ctrl + and Ctrl − go through these one by one (lib/browserops.js ZOOMS).
+function zoomMenu(anchor) {
+  const now = Math.round((activeTab(chats.get(C.chat()?.id))?.zoom || 1) * 100);
+  C.popMenu(anchor, [50, 75, 90, 100, 110, 125, 150, 200, 300].map((z) => ({ key: z, label: `${z}%`, nt: true, icon: C.ic('maximize'), sel: z === now })), (it) => zoomTo({ level: it.key / 100 }));
 }
 
 // What words typed in the address field search with.
@@ -728,8 +846,12 @@ function wireFrameInput(surf) {
   const img = surf.querySelector('.br-frame');
   img.tabIndex = 0;
   const at = (e) => {
-    const r = img.getBoundingClientRect(); const sx = (img.naturalWidth || r.width) / r.width; const sy = (img.naturalHeight || r.height) / r.height;
-    return { x: Math.round((e.clientX - r.left) * sx), y: Math.round((e.clientY - r.top) * sy) };
+    // (the picture keeps its shape in the surface, from the top left: .br-frame.live)
+    const r = img.getBoundingClientRect(); const w = img.naturalWidth || r.width || 1; const h = img.naturalHeight || r.height || 1;
+    const s = Math.min(r.width / w, r.height / h) || 1;
+    const x = (e.clientX - r.left) / s; const y = (e.clientY - r.top) / s;
+    const part = (v) => Math.max(0, Math.min(1, v));
+    return { x: Math.round(x), y: Math.round(y), rx: part(x / w), ry: part(y / h) };
   };
   const send = (body) => {
     const st = chats.get(C.chat()?.id); if (!st?.active) return;
@@ -746,7 +868,7 @@ function wireFrameInput(surf) {
     setTimeout(() => { send(wheel); wheel = null; }, 60);
   }, { passive: false });
   img.addEventListener('keydown', (e) => {
-    if (mainKey(e) && ['l', 't', 'w', 'r'].includes(e.key.toLowerCase())) return; // the pane's own keys
+    if (mainKey(e) && ['l', 't', 'w', 'r'].includes(e.key.toLowerCase()) || paneKey(e)) return; // the pane's own keys
     e.preventDefault(); e.stopPropagation();
     if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) send({ type: 'text', text: e.key });
     else if (!['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) send({ type: 'key', key: [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && e.key.length > 1 && 'Shift', e.metaKey && 'Meta', e.key].filter(Boolean).join('+') });

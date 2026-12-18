@@ -98,6 +98,8 @@ With a vault connected, every AI that works on a project knows it, a bit like Ja
 
 Ctrl+N new chat · Ctrl+K search · Enter send · Shift+Enter new line · Esc stop / cancel · Enter while the AI works sends it a message it reads after the step it is on · ↑ in an empty box takes the last queued one back, or what you sent last · Alt+Shift+F Focus mode · Alt+Shift+Z rewind · right-click the chat title or the folder chip: open in VS Code / Antigravity / Explorer, copy the path · On a Mac: ⌘ instead of Ctrl, and ⌘[ and ⌘] for back and forward
 
+**Without a mouse:** Tab reaches the chat list once; ↑ and ↓ go through it, Enter opens, F2 renames, ← and → close and open a project. Menus open with Enter: ↑ ↓ or a first letter moves, Esc closes. Tab stays inside a pop-up, and closing it brings you back to where you were. The "/" and "@" menus, the chess board (arrows and Enter) and the lines of a diff (Enter adds a comment) work the same way and are read out by screen readers. In sound and video players ← and → jump 5 seconds.
+
 ---
 
 ← [Install and start](install.md) · [All pages](README.md) · [Agents and modes](agents.md) →

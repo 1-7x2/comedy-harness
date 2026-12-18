@@ -21,6 +21,7 @@ export const MENU_LABELS = {
 };
 
 const HOST_BOUNDS = { x: 0, y: 0, ...ops.AI_VIEW };
+const ZOOM_KEYS = { '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', _: 'zoom-out', 0: 'zoom-reset' };
 
 // Secure DNS for the pages (2026-12-09). Some internet providers answer the DNS lookup for whole sites with the
 // address of a block page: here duckduckgo.com (with every subdomain, so its pictures too) and vimeo.com came back as
@@ -154,6 +155,7 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
       driving: !!tab.driving,
       crashed: !!tab.crashed,
       failed: destroyed ? null : tab.failed || null,
+      zoom: tab.zoom || 1,
     };
   }
 
@@ -173,8 +175,9 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
   // A page with a size of its own is drawn smaller to fit the pane, so what the AI sees never changes when you open,
   // resize or close the Browser tab.
   const viewOf = (tab) => tab.viewport || (tab.ai ? ops.AI_VIEW : null);
-  function applyView(tab, scale = 1) {
-    const v = viewOf(tab);
+  function applyView(tab, fit = 1, bounds = HOST_BOUNDS) {
+    const v = ops.zoomView(viewOf(tab), tab.zoom, bounds);
+    const scale = fit * (tab.zoom || 1);
     tab.scale = v ? scale : 1;
     const key = v ? `${v.width}x${v.height}${v.mobile ? 'm' : ''}@${scale}` : '';
     if (key === tab.viewKey) return tab.viewJob || Promise.resolve();
@@ -188,7 +191,7 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
     const fit = ops.fitView(viewOf(tab), bounds || HOST_BOUNDS);
     const { scale, ...at } = fit;
     tab.view.setBounds(at);
-    applyView(tab, scale);
+    applyView(tab, scale, bounds || HOST_BOUNDS);
     return at;
   }
   const boundsOf = (tab) => { for (const p of placements.values()) if (p.chatId === tab.chatId && p.tabId === tab.id) return p.bounds; return null; };
@@ -237,6 +240,7 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
       driving: false, driveTimer: null, summary: null, extracted: null, lastShot: null, lastUrl: '', lastTitle: '', failed: null,
       attached: false, domains: false,
       ai: false, viewport: null, viewKey: '', scale: 1, // the AI works in it (its size is fixed then), a size chosen for it, what is set now
+      zoom: 1, // the user's zoom (ops.zoomView)
     };
     tab.dialog = ops.trackDialogs({ send: (m, p) => cdpSend(tab, m, p), on: (ev, fn) => cdpOn(tab, ev, fn) });
     tab.cdp = { send: (m, p) => cdpSend(tab, m, p), on: (ev, fn) => cdpOn(tab, ev, fn) };
@@ -310,7 +314,13 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
     });
 
     // Keys inside a tab: the usual browser ones, and the app's (address bar, new tab, close tab) sent to the page.
-    const sendKey = (key) => { for (const w of appWindows) if (!w.isDestroyed()) w.webContents.send('ch:browser-key', { key, chatId }); };
+    const sendKey = (key, typing = false) => {
+      for (const w of appWindows) {
+        if (w.isDestroyed()) continue;
+        if (typing && placements.get(w)?.tabId === id && placements.get(w)?.chatId === chatId) w.webContents.focus(); // what you type next goes in the app's field, not in the page
+        w.webContents.send('ch:browser-key', { key, chatId });
+      }
+    };
     wc.on('before-input-event', (e, input) => {
       if (input.type !== 'keyDown') return;
       const k = input.key;
@@ -320,9 +330,13 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
       else if (mac ? main && k === '[' : input.alt && k === 'ArrowLeft') { e.preventDefault(); if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); }
       else if (mac ? main && k === ']' : input.alt && k === 'ArrowRight') { e.preventDefault(); if (wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward(); }
       else if (mac ? main && input.alt && input.code === 'KeyI' : input.control && input.shift && low === 'i') { e.preventDefault(); wc.toggleDevTools(); }
-      else if (main && !input.shift && low === 'l') { e.preventDefault(); sendKey('focus-address'); }
-      else if (main && !input.shift && low === 't') { e.preventDefault(); sendKey('new-tab'); }
+      else if (main && !input.shift && low === 'l') { e.preventDefault(); sendKey('focus-address', true); }
+      else if (main && !input.shift && low === 't') { e.preventDefault(); sendKey('new-tab', true); }
       else if (main && !input.shift && low === 'w') { e.preventDefault(); sendKey('close-tab'); }
+      else if (main && input.shift && low === 't') { e.preventDefault(); sendKey('reopen-tab'); }
+      else if (main && !input.shift && !input.alt && low === 'f') { e.preventDefault(); sendKey('find', true); }
+      else if (input.control && k === 'Tab') { e.preventDefault(); sendKey(input.shift ? 'prev-tab' : 'next-tab'); } // (Ctrl on a Mac too)
+      else if (main && !input.alt && ZOOM_KEYS[k]) { e.preventDefault(); sendKey(ZOOM_KEYS[k]); }
     });
 
     const go = url && url !== 'about:blank';
@@ -469,7 +483,7 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
     // navigate opens the chat's first tab when it has none (web_fetch's page, and the legacy navigate, both land here).
     if (name === 'navigate' && !args.tab && !chat.active) await createTab(cid, 'about:blank', { ai: by === 'ai' }).start.catch(() => {});
     const tab = mustTab(chat, args);
-    if (by === 'ai') { startDrive(tab); layTab(tab, boundsOf(tab)); await tab.viewJob; } // at the AI's size before it looks or clicks
+    if (by === 'ai') { startDrive(tab); tab.zoom = 1; layTab(tab, boundsOf(tab)); await tab.viewJob; } // at the AI's size before it looks or clicks
     if (['click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'screenshot', 'zoom', 'drag'].includes(name)) {
       // Key, wheel and capture route to the front page. A tab shown in the app is already in front, and bringToFront
       // would also give it the keyboard.
@@ -627,6 +641,36 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
           const picked = await tab.wc.executeJavaScript(PICK_JS, true);
           return { ok: true, text: picked ? `Picked <${picked.tag}> "${picked.text}" (${picked.selector})` : 'Pick cancelled.', tab: tab.id, url: tab.wc.getURL(), title: tab.wc.getTitle(), picked };
         }
+        // The user's own: zoom, find on the page, a PDF of it (public/browserpane.js).
+        case 'pagezoom': {
+          if (tab.wc.isDevToolsOpened() && !tab.wc.debugger.isAttached()) throw new Error('Close the developer tools of this tab first.');
+          tab.zoom = ops.zoomOf(args, tab.zoom);
+          layTab(tab, boundsOf(tab)); await tab.viewJob;
+          emit(cid);
+          return { ...opResult(tab, `Zoom ${Math.round(tab.zoom * 100)}%.`), zoom: tab.zoom };
+        }
+        case 'findtext': {
+          const want = String(args.text || '').slice(0, 200);
+          if (!want) { tab.wc.stopFindInPage('clearSelection'); return { ...opResult(tab, 'Nothing to find.'), found: { count: 0, at: 0 } }; }
+          const last = await new Promise((resolve) => {
+            let id = 0; let got = null;
+            const done = () => { clearTimeout(t); if (!tab.wc.isDestroyed()) tab.wc.off('found-in-page', on); resolve(got); };
+            const on = (_e, r) => { if (r.requestId !== id) return; got = r; if (r.finalUpdate) done(); };
+            const t = setTimeout(done, 4000);
+            tab.wc.on('found-in-page', on);
+            id = tab.wc.findInPage(want, { forward: !args.back, findNext: !!args.fresh }); // (findNext: true starts a new search)
+          });
+          return { ...opResult(tab, `Found ${last?.matches || 0}.`), found: { count: last?.matches || 0, at: last?.activeMatchOrdinal || 0 } };
+        }
+        case 'findstop': {
+          tab.wc.stopFindInPage(args.focus ? 'keepSelection' : 'clearSelection');
+          if (args.focus) tab.wc.focus();
+          return opResult(tab, 'Stopped searching.');
+        }
+        case 'pdf': {
+          const pdf = await tab.wc.printToPDF({ printBackground: true, preferCSSPageSize: true, pageSize: 'A4' });
+          return { ...opResult(tab, 'Made a PDF of the page.'), pdf: pdf.toString('base64') };
+        }
         case 'devtools': {
           tab.wc.openDevTools({ mode: 'detach' });
           return opResult(tab, 'Opened DevTools for this tab.');
@@ -671,8 +715,15 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
     const chat = ensureChat(chatId);
     const tab = tabId ? chat.tabs.get(tabId) : chat.tabs.get(chat.active);
     if (!tab || tab.wc.isDestroyed()) throw new Error('No such tab.');
-    const img = await tab.wc.capturePage();
+    // The area it is drawn in: without one, a page drawn at another scale (the AI's size, the user's zoom) came out at its
+    // own size, so larger pages sat in a corner of a white picture and zoomed ones were cut off.
+    const { width: w, height: h } = tab.view.getBounds();
     const max = Math.max(1, Math.min(1280, Number(width) || 1280));
+    if (tab.scale > 1) { // (zoomed in, capturePage stops at the page's own, smaller size)
+      const shot = await ops.screenshot(tab.cdp, { maxWidth: max, sharp: tab.scale, view: ops.zoomView(viewOf(tab), tab.zoom, { width: w, height: h }) }).catch(() => ''); // (with its scroll bar)
+      if (shot) return Buffer.from(shot.slice(shot.indexOf(',') + 1), 'base64');
+    }
+    const img = await tab.wc.capturePage({ x: 0, y: 0, width: w, height: h });
     const sized = img.getSize().width > max ? img.resize({ width: max }) : img;
     return sized.toJPEG(70);
   }

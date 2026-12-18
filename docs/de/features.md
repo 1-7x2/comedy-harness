@@ -98,6 +98,8 @@ Ist ein Vault verbunden, kennt jede KI, die an einem Projekt arbeitet, es ein bi
 
 Ctrl+N neuer Chat · Ctrl+K Suche · Enter senden · Shift+Enter neue Zeile · Esc stoppen / abbrechen · Enter, während die KI arbeitet, schickt ihr eine Nachricht, die sie nach dem aktuellen Schritt liest · ↑ in einem leeren Feld holt die zuletzt eingereihte zurück oder das, was du zuletzt gesendet hast · Alt+Shift+F Fokusmodus · Alt+Shift+Z zurückspulen · Rechtsklick auf den Chat-Titel oder den Ordner-Chip: in VS Code / Antigravity / Explorer öffnen, den Pfad kopieren · Auf dem Mac: ⌘ statt Strg, und ⌘[ und ⌘] für zurück und vor
 
+**Ohne Maus:** Tab erreicht die Chatliste einmal; ↑ und ↓ gehen durch sie, Enter öffnet, F2 benennt um, ← und → schließen und öffnen ein Projekt. Menüs öffnen sich mit Enter: ↑ ↓ oder ein Anfangsbuchstabe bewegt, Esc schließt. Tab bleibt in einem Fenster, und nach dem Schließen bist du wieder da, wo du warst. Die Menüs „/“ und „@“, das Schachbrett (Pfeile und Enter) und die Zeilen eines Diffs (Enter fügt einen Kommentar hinzu) gehen genauso und werden von Screenreadern vorgelesen. In Ton- und Videoplayern springen ← und → 5 Sekunden.
+
 ---
 
 ← [Installieren und starten](install.md) · [Alle Seiten](README.md) · [Agenten und Modi](agents.md) →

@@ -98,6 +98,8 @@ Dengan vault terhubung, setiap AI yang mengerjakan sebuah proyek mengenalnya, mi
 
 Ctrl+N obrolan baru · Ctrl+K cari · Enter kirim · Shift+Enter baris baru · Esc hentikan / batal · Enter saat AI bekerja mengirim pesan yang dibacanya setelah langkah yang sedang dikerjakan · ↑ di kotak kosong mengambil kembali pesan terakhir di antrean, atau yang terakhir kamu kirim · Alt+Shift+F mode fokus · Alt+Shift+Z putar mundur · klik kanan judul obrolan atau chip folder: buka di VS Code / Antigravity / Explorer, salin path · Di Mac: ⌘ sebagai ganti Ctrl, serta ⌘[ dan ⌘] untuk mundur dan maju
 
+**Tanpa mouse:** Tab masuk ke daftar obrolan sekali; ↑ dan ↓ untuk bergerak, Enter membuka, F2 mengganti nama, ← dan → menutup dan membuka proyek. Menu dibuka dengan Enter: ↑ ↓ atau huruf pertama untuk bergerak, Esc menutup. Tab tetap di dalam jendela pop-up, dan menutupnya membawamu kembali ke tempat semula. Menu “/” dan “@”, papan catur (panah dan Enter), dan baris diff (Enter menambah komentar) bekerja dengan cara yang sama dan dibacakan pembaca layar. Di pemutar suara dan video, ← dan → melompat 5 detik.
+
 ---
 
 ← [Memasang dan memulai](install.md) · [Semua halaman](README.md) · [Agen dan mode](agents.md) →

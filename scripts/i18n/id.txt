@@ -4404,3 +4404,28 @@
 4497	Panel Samping: Browser
 4498	Pilih Tempat Menyimpannya
 4499	Pilih File Kunci SSH
+4500	Stage Semua
+4501	Batalkan Semua Stage
+4502	Commit File yang Sudah Di-Stage (Ctrl+Enter)
+4503	Sembunyikan Perubahan
+4504	Kembalikan perubahan ini dan simpan stash-nya
+4505	Perubahan sudah kembali. Stash-nya masih ada.
+4506	Tidak ada perubahan di dalamnya
+4507	1 file lagi tidak ditampilkan.
+4508	{0} file lagi tidak ditampilkan.
+4509	Stash itu sudah tidak ada.
+4510	Cari Cabang
+4511	Semua Cabang…
+4512	Atur Ulang Zoom
+4513	Cari di Halaman Ini
+4514	Perbesar…
+4515	Membuat PDF…
+4516	Buka Lagi Tab yang Ditutup
+4517	Tutup dulu alat pengembang di tab ini.
+4518	Kecepatan Putar
+4519	Posisi
+4520	Raja
+4521	Pion
+4522	Langkah yang Mungkin
+4523	Papan catur: tombol panah untuk bergerak, Enter untuk mengambil dan menaruh bidak.
+4524	{0} memainkan {1}

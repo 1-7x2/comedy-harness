@@ -4406,3 +4406,28 @@
 4497	Painel Lateral: Navegador
 4498	Escolha Onde Colocar
 4499	Escolha Seu Arquivo de Chave SSH
+4500	Preparar Tudo
+4501	Remover Tudo do Preparo
+4502	Fazer Commit dos Arquivos Preparados (Ctrl+Enter)
+4503	Ocultar as Mudanças
+4504	Trazer estas alterações de volta e manter o stash
+4505	As alterações voltaram. O stash continua aqui.
+4506	Não há alterações nele
+4507	Mais 1 arquivo não é mostrado.
+4508	Mais {0} arquivos não são mostrados.
+4509	Esse stash não existe mais.
+4510	Buscar Branches
+4511	Todas as Branches…
+4512	Redefinir o Zoom
+4513	Buscar Nesta Página
+4514	Ampliar ou Reduzir…
+4515	Criando o PDF…
+4516	Reabrir Aba Fechada
+4517	Feche primeiro as ferramentas de desenvolvedor desta aba.
+4518	Velocidade de Reprodução
+4519	Posição
+4520	Rei
+4521	Peão
+4522	Lance Possível
+4523	Tabuleiro de xadrez: as setas andam por ele e Enter pega e solta uma peça.
+4524	{0} jogou {1}

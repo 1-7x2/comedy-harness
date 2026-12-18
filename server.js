@@ -6172,6 +6172,8 @@ async function handleApi(req, res, url) {
       if (op === 'hunk' && m === 'POST') { if (!['stage', 'unstage', 'discard'].includes(b.action)) throw new Error('action: stage, unstage or discard'); await gitx.applyHunk(cwd, b.file, b.index, b.action); return send(res, 200, { ok: true }); }
       if (op === 'stage' && m === 'POST') { await gitx.stageFile(cwd, b.file); return send(res, 200, { ok: true }); }
       if (op === 'unstage' && m === 'POST') { await gitx.unstageFile(cwd, b.file); return send(res, 200, { ok: true }); }
+      if (op === 'stage-all' && m === 'POST') { await gitx.stageAll(cwd); return send(res, 200, { ok: true }); }
+      if (op === 'unstage-all' && m === 'POST') { await gitx.unstageAll(cwd); return send(res, 200, { ok: true }); }
       if (op === 'discard' && m === 'POST') { await gitx.discardFile(cwd, b.file, { untracked: !!b.untracked }); return send(res, 200, { ok: true }); }
       if (op === 'commit' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.commit(cwd, b.message) });
       if (op === 'commit-files' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.commitFiles(cwd, b.files, b.message) });
@@ -6194,8 +6196,10 @@ async function handleApi(req, res, url) {
       if (op === 'conflicts') return send(res, 200, { conflicts: await gitx.conflicts(cwd) });
       if (op === 'stashes') return send(res, 200, { stashes: await gitx.stashList(cwd) });
       if (op === 'stash-push' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.stashPush(cwd, { message: b.message || '', includeUntracked: b.includeUntracked !== false }) });
-      if (op === 'stash-pop' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.stashPop(cwd, b.index || 0) });
-      if (op === 'stash-drop' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.stashDrop(cwd, b.index || 0) });
+      if (op === 'stash-show') return send(res, 200, await gitx.stashShow(cwd, b.index || 0, { hash: b.hash || '' }));
+      if (op === 'stash-pop' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.stashPop(cwd, b.index || 0, b.hash || '') });
+      if (op === 'stash-apply' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.stashApply(cwd, b.index || 0, b.hash || '') });
+      if (op === 'stash-drop' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.stashDrop(cwd, b.index || 0, b.hash || '') });
       if (op === 'clone' && m === 'POST') {
         const dest = b.dest ? path.resolve(b.dest.startsWith('~') ? path.join(os.homedir(), b.dest.slice(1)) : b.dest) : path.join(os.homedir(), 'Documents', path.basename(String(b.url || 'repo').replace(/\.git$/i, '')));
         return send(res, 200, { ok: true, ...(await gitx.cloneRepo(b.url, dest, { branch: b.branch || '', ...ghOpts })) });
