@@ -75,7 +75,7 @@ const msgText = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p)
 
 // CLI wire messages -> the app shape traceOf reads. metaOf(m) may return { name, args, ok, ms } the CLI keeps off the
 // wire (its toolMeta WeakMap and reply durations); without it, ok is read from the result's own words.
-const STEER_HEADS = /^\[(?:Mid-turn steering from the user|More context from the user)[^\]]*\]:\n?/gm; // public/steering.js steerNote
+const STEER_HEADS = /^\[(?:New message from the user, sent while you worked|Mid-turn steering from the user|More context from the user)[^\]]*\]:\n?/gm; // public/steering.js steerNote
 const STEER_HEAD = new RegExp(STEER_HEADS.source);
 export function wireToApp(messages, metaOf = () => null) {
   const out = [];
@@ -148,7 +148,7 @@ export function traceOf(messages, { from, to, task } = {}) {
       if (harness) { // a harness note (a check, a teammate's message, search results): its text is in the tool result
         const note = (m.toolCalls || []).map((c) => results.get(c.id)?.content).filter(Boolean).join('\n');
         // (A message sent meanwhile is a line of its own, from its event.)
-        if (note && !/^\[Mid-turn steering/.test(note)) push({ kind: 'note', text: clip(oneLine(note), 600), auto: true, at: m.ts });
+        if (note && !/^\[(?:Mid-turn steering|New message from the user, sent while you worked)/.test(note)) push({ kind: 'note', text: clip(oneLine(note), 600), auto: true, at: m.ts });
         continue;
       }
       step++;

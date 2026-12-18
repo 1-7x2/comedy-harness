@@ -151,6 +151,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | Command | What it does | What can follow | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/projects` | Add or manage Project workspaces |  | ✓ | ✓ |  |
+| `/tools` | Every tool the AI has in this chat, and which it can’t use here | a word to look for | ✓ | ✓ |  |
 | `/skills` | Every skill and command you can use |  | ✓ | ✓ |  |
 | `/customizations` | Open Customizations (Skills, Rules, REA, MCP) |  | ✓ |  |  |
 | `/reload-skills`, `/reload` | Reload skills and customizations |  | ✓ | ✓ | ✓ |

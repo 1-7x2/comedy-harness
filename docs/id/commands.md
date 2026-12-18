@@ -151,6 +151,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/projects` | Tambah atau kelola ruang kerja Proyek |  | ✓ | ✓ |  |
+| `/tools` | Semua alat AI di obrolan ini, dan mana yang tidak bisa dipakai di sini | kata yang dicari | ✓ | ✓ |  |
 | `/skills` | Semua keahlian dan perintah yang bisa kamu pakai |  | ✓ | ✓ |  |
 | `/customizations` | Buka Kustomisasi (Keahlian, Aturan, REA, MCP) |  | ✓ |  |  |
 | `/reload-skills`, `/reload` | Muat ulang keahlian dan kustomisasi |  | ✓ | ✓ | ✓ |

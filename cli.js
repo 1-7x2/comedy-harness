@@ -26,7 +26,7 @@ import { discoverEnvironments, testEnvironment } from './lib/environments.js';
 import { offlineLines, WORKS_OFFLINE } from './public/offline.js';
 import { parseShellEscape, shellContextNote } from './public/shellescape.js';
 import { createNetRetry, waitForNet, resumeMessages, joinResumed, isNetworkError } from './public/netretry.js';
-import { steerNote, hasSteer, injectedPrefix, parseDelivery } from './public/steering.js';
+import { steerNote, hasSteer, injectedPrefix, parseDelivery, joinsJob, askedMeanwhile } from './public/steering.js';
 import { isLocalProvider } from './lib/localengines.js';
 import { buildHandoffDraft } from './public/handoff.js';
 import { quotesNote } from './public/messagebox.js'; // what the user quoted in the app goes with their message
@@ -171,7 +171,8 @@ const { ensureIds, pathTo, appendMessage, branchFrom, listBranches, switchTo, su
 const { traceFetch, formatTelemetryWaterfall, flushTraceRecorders } = await import('./lib/telemetry.js');
 const { recallChats, SEARCH_CHATS_DESCRIPTION } = await import('./public/textrules.js');
 const { studioToolDefs, STUDIO_READ } = await import('./public/studio.js');
-const { NOTE_TOOL_DEFS, NOTE_READ } = await import('./public/notes.js');
+const { NOTE_TOOL_DEFS, NOTE_READ, NOTE_GUIDE, noteIntent, noteTopic, asksForNote } = await import('./public/notes.js');
+const { findVaults, obsidianInstalled, obsidianPlan, installObsidian, OBSIDIAN_DOWNLOAD } = await import('./lib/obsidian.js');
 const { projectNotesBrief, projectNotesLog } = await import('./lib/projectnotes.js'); // the project's notes in Obsidian, as in the app
 const { userRules, plainFacts, logEntry, replyGist, loggable } = await import('./public/projectnotes.js');
 let cliTurnLogs = []; // this message's tool logs (a Stop hook can send the agent back for another run): the project log entry
@@ -264,6 +265,7 @@ function parseFlags(argv) {
     else if (a === '--from-pr' && next) opts.fromPr = String(argv[++i]);
     else if (a === '--input-format' && next) opts.inputFormat = String(argv[++i]).toLowerCase();
     else if (a === '--permission-prompt-tool' && next) opts.permTool = String(argv[++i]);
+    else if (a === '--question-prompt-tool' && next) opts.questionTool = String(argv[++i]);
     else if (a === '--include-partial-messages') opts.partial = true;
     else if (a === '--include-hook-events') opts.hookEvents = true;
     else if (a === '--bare') opts.profile = 'bare';
@@ -570,6 +572,8 @@ const CLI_EXT_TOOLS = new Map(); // tool name -> { extension, readOnly }
 let cliExtCommands = []; // cached extension slash commands for Tab completion and /help
 const cliSteerQueue = []; // mid-turn steering messages injected via stream-json control:steer, or /steer and /inject while a turn runs
 const cliInjected = []; // /inject while nothing runs: context in front of the next message (public/steering.js)
+const cliUnread = []; // messages sent while a turn ran that it ended without reading: the next message, sent by itself
+let cliSaid = []; // what the user wrote while this turn worked, once the AI has read it: pinned with the task (cliView)
 const cliTasks = []; // the background tasks as the last manage_task/run_command result listed them: sleep_timer joins the everyday tools while one runs here
 async function loadCliExtensions(workspace) {
   try {
@@ -1455,6 +1459,11 @@ function cliRecorder({ workspace, model, mode, perm, noSave, from, title, automa
       return r;
     },
     todos(list) { s.todos = list; soon(); },
+    // What was sent while the AI worked, where it was read (the app shows it as one of your messages).
+    said(items) {
+      for (const x of items) appendMessage(s, { id: cliId(), role: 'event', kind: 'steer', steer: typeof x === 'string' ? 'steer' : x.kind || 'steer', content: String(typeof x === 'string' ? x : x.text), from: 'terminal', ts: Date.now() }, { idGen: cliId });
+      soon();
+    },
     save,
   };
 }
@@ -1466,7 +1475,8 @@ function cliHistory(s, model) {
   const active = pathTo(s);
   const results = new Map(active.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, m]));
   for (const m of active) {
-    if (m.role === 'user' && !m.hidden) out.push({ role: 'user', content: [quotesNote(m.quotes), String(m.content || ''), ...(m.attachments || []).map((a) => `[attached: ${a.name}]`)].filter(Boolean).join('\n') });
+    if (m.role === 'event' && m.kind === 'steer' && m.from === 'terminal') out.push({ role: 'user', content: steerNote([{ kind: m.steer, text: m.content }]) }); // (the app keeps its own copy as a note)
+    else if (m.role === 'user' && !m.hidden) out.push({ role: 'user', content: [quotesNote(m.quotes), String(m.content || ''), ...(m.attachments || []).map((a) => `[attached: ${a.name}]`)].filter(Boolean).join('\n') });
     else if (m.role === 'assistant' && !m.hidden) {
       const calls = (m.toolCalls || []).filter((t) => t?.name);
       if (!m.content && !calls.length) continue;
@@ -1540,6 +1550,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     if (!specs.length) return { ok: false, output: 'Error: ask_user needs a question (or a questions list of 2 to 4, each with its question).' };
     const pre = (t) => t.split('\n').slice(0, 12).map((l) => `       ${C.faint}\u2502${C.reset} ${C.dim}${l.slice(0, 110)}${C.reset}`).join('\n');
     if (!helper) cliHookBg('Notification', { kind: 'ok', message: specs.map((x) => x.question).join(' \u00b7 ').slice(0, 1000) });
+    if (cliAskOver) return cliAskOver(specs, signal); // an IDE asks in its own window
     const answers = [];
     for (const [i, spec] of specs.entries()) {
       const rows = spec.options.map((o, j) => `  ${C.accentSoft}${j + 1}.${C.reset} ${C.text}${o.label}${C.reset}${o.recommended ? ` ${C.ok}(recommended)${C.reset}` : ''}${o.description ? `\n     ${C.muted}${o.description}${C.reset}` : ''}${o.preview ? `\n${pre(o.preview)}` : ''}`);
@@ -1725,9 +1736,32 @@ async function cliViewImage(a, rec) {
   } catch (e) { return { ok: false, output: `${head} Built-in vision could not read it: ${e.message}` }; }
 }
 let cliAskText = async () => '';
+let cliAskOver = null; // --question-prompt-tool stdio: ask_user goes out as a question_request event (lib/acp.js shows it)
 // The interactive REPL: a person is at the terminal to answer the end-of-job pull-request question (host.askPr).
 // Not --print/json/automation/ACP runs: those never ask it.
 let cliInteractive = false;
+// A GitHub step without GitHub CLI: asked here, as in the app (askGitHubCli). Nothing is installed without a yes.
+// -> { ready: true } once gh is there and signed in, else { why }.
+async function cliAskGitHub(guide, askFn, signal) {
+  if (!guide?.installed) {
+    const yes = await askFn(`${C.warn}This step needs GitHub CLI (gh), and it isn't installed. Download and install it now? (y/N): ${C.reset}`, signal, { tool: 'install_github_cli', input: { program: 'GitHub CLI' }, reason: 'This step needs GitHub CLI (gh), and it isn’t installed on this PC', eachTime: true });
+    if (!yes) return { why: 'GitHub CLI is not installed, and they did not say yes to installing it now.' };
+    console.log(`${C.dim}(Installing GitHub CLI…)${C.reset}`);
+    const r = await srv.installGhCli();
+    if (!r.ok) return { why: `they said yes, but installing it failed (${r.error}).` };
+  }
+  let gh = await probeGhCli(true);
+  if (gh.token) return { ready: true };
+  if (!process.stdin.isTTY && process.env.COMEDY_STDIN_LIVE !== '1') return { why: 'GitHub CLI is installed but not signed in. They sign in by running "gh auth login" in a terminal.' };
+  const { startGhLogin, ghLoginStatus, stopGhLogin } = await import('./lib/ghlogin.js');
+  const l = await startGhLogin({ bin: gh.bin });
+  if (l.status !== 'waiting') return { why: `GitHub CLI is installed, but signing in didn't start (${l.error || l.status}). They can run "gh auth login" themselves.` };
+  console.log(`\n${C.bold}Sign in to GitHub:${C.reset} open ${C.accentSoft}${l.url}${C.reset} and enter ${C.bold}${l.code}${C.reset}\n${C.dim}(It goes on by itself once you are done. Ctrl+C stops.)${C.reset}`);
+  while (ghLoginStatus().status === 'waiting' && !signal?.aborted) await new Promise((r) => setTimeout(r, 1000));
+  if (signal?.aborted) { stopGhLogin(); return { why: 'GitHub CLI is installed, but they stopped signing in.' }; }
+  gh = await probeGhCli(true);
+  return gh.token ? { ready: true } : { why: `GitHub CLI is installed, but signing in didn't work (${ghLoginStatus().error}).` };
+}
 // MCP servers' questions (elicitation): asked here in the terminal, sent as an elicitation_request event with
 // --input-format stream-json (answered by an {"type":"elicitation_response","id",…,"action","content"} line), or
 // declined when there is no one to ask (a piped run).
@@ -1837,6 +1871,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   if (!helper) cliTurnLogs.push(log);
   const turnUsage = { total: null }; // this turn's tokens (public/context.js)
   if (typed) cliGoals.push(typed);
+  if (!helper) cliSaid = [];
   const said = typed ? intentText(typed) : ''; // the same words in English, for a message in another language
   // ---- before the first step (prepareTurn in public/turnloop.js, the app's order). What the harness finds goes with
   // the user's message (as the app attaches it), what it answers itself is the reply.
@@ -1923,6 +1958,36 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     if (rest.length <= 12) { harnessSay([...solved.map((r) => studioReply({ kind: 'calc', ...showCalc(r, r.lang) })), readAsNote(solved, solved[0].lang)].filter(Boolean).join('\n\n')); t.final = true; return true; }
     return !(needsFacts(rest) || needsWeb(rest)); // (Big Brain's note gives the model the sums)
   };
+  // A note asked for and no vault connected: the vault is found here, as in the app (findVaultFor): the only one Obsidian
+  // has is used, several are asked about, and without Obsidian the user is asked whether to install it. Nothing downloads
+  // without a yes, and nobody at the terminal means no.
+  const findVault = async () => {
+    if (helper || !typed || cliHasVault(workspace) || !(asksForNote(typed) || asksForNote(said)) || !(noteIntent(typed, { vault: true }) || noteIntent(said, { vault: true }))) return;
+    if (asksAbout(typed) && noteTopic(said, {}).length < 3) return; // "can you make notes in Obsidian?" is a question
+    const done = (text) => { harnessSay(text); t.final = true; };
+    const connect = async (v) => {
+      srv.settings.obsidianVault = v.path; await srv.saveSettings();
+      console.log(`${C.dim}(Notes go to your Obsidian vault ${v.name}: ${v.path})${C.reset}`);
+      allowed = onlyThese(cliModeTools(mode, workspace, { helper })); for (const n of ['note_create', 'note_append', 'note_search']) cliActivate(n);
+      noteOnUser(NOTE_GUIDE);
+    };
+    let vaults = await findVaults();
+    if (!vaults.length && !(await obsidianInstalled(true))) {
+      const plan = await obsidianPlan();
+      const page = `Download it from ${OBSIDIAN_DOWNLOAD.page}, create a vault in it, then ask me again.`;
+      if (!plan.can || !await askFn(`${C.warn}Obsidian isn't installed on this PC, and notes are made for it. Install it now${plan.size ? ` (${plan.size})` : ''}? (y/N): ${C.reset}`, signal, { tool: 'install_obsidian', input: { program: 'Obsidian' }, reason: 'Downloads and installs Obsidian, the notes app', eachTime: true })) return done(`Obsidian isn't installed on this PC, so no note was made. ${page}`);
+      console.log(`${C.dim}(Installing Obsidian. This can take a few minutes.)${C.reset}`);
+      const r = await installObsidian({ dataDir: srv.DATA });
+      if (!r.ok) return done(`Installing Obsidian didn't work: ${String(r.output).split('\n').slice(-1)[0]}. ${page}`);
+      vaults = await findVaults();
+    }
+    if (!vaults.length) return done('Obsidian is installed, but it has no vault yet. Open Obsidian, choose "Create new vault", then ask me again and I will make the note.');
+    if (vaults.length === 1) return connect(vaults[0]);
+    const r = await cliHarnessTool({ id: `call_vault_${Date.now().toString(36)}`, name: 'ask_user', args: { question: 'Which Obsidian vault should notes go to?', options: vaults.slice(0, 6).map((v) => v.name) } }, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId });
+    const hit = r?.ok ? vaults.find((v) => r.output.toLowerCase().includes(v.name.toLowerCase()) || r.output.toLowerCase().includes(v.path.toLowerCase())) : null;
+    if (hit) return connect(hit);
+    done(`Your Obsidian has ${vaults.length} vaults: ${vaults.map((v) => v.name).join(', ')}. Say which one notes should go to, like "in my vault at ${vaults[0].path}".`);
+  };
   // A factual question about a named thing, or one about the news, is searched first.
   const searchFirst = async () => {
     if (!cliWebOn() || !typed) return;
@@ -1969,7 +2034,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       const r = await cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId });
       // The user's answer to ask_user is the user's own words too: it can allow main or untested work this turn
       // (public/integrity.js turnFlags; the page does the same with its ask card).
-      if (tc.name === 'ask_user' && r.ok !== false && r.output) Object.assign(turn, turnFlags(`${typed || ''}\n${r.output}`));
+      if (tc.name === 'ask_user' && r.ok !== false && r.output) Object.assign(turn, turnFlags([typed || '', ...cliSaid, r.output].join('\n')));
       return { ok: r.ok !== false, output: r.output };
     }
     // A web server only to look at a plain page is not needed: the folder is served already (public/preview.js).
@@ -2081,7 +2146,14 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
           for (const n of (res.meta.mcp.tools || []).slice(0, 4)) cliActivate(n);
         }
       }
-    } catch (e) { out = `Error: ${srv.toolError(tc.name, tc.args, e, workspace)}`; if (e?.meta) resMeta = e.meta; }
+    } catch (e) {
+      out = `Error: ${srv.toolError(tc.name, tc.args, e, workspace)}`; if (e?.meta) resMeta = e.meta;
+      if (e?.code === 'GH_CLI_SETUP_REQUIRED' && !helper && !t.ghAsked) {
+        t.ghAsked = true;
+        const said = await cliAskGitHub(e.ghSetup, askFn, signal);
+        if (said.ready) { try { const res = await toolFn(tc)(tc.args, workspace, toolCtx({ onChunk, onNested, toolCallId: tc.id, approved: true })); resMeta = res?.meta || null; out = srv.finishToolOutput(tc.name, tc.args, typeof res === 'string' ? res : res?.text, workspace, rec?.id || 'cli'); } catch (e2) { out = `Error: ${srv.toolError(tc.name, tc.args, e2, workspace)}`; } } else out += `\n\n[Comedy Harness asked the user about this: ${said.why} Don't ask again in this turn. Do what works without GitHub, and say what is left to do.]`;
+      }
+    }
     if (printed) process.stdout.write(`${C.reset}\n`);
     const post = await cliHooks('PostToolUse', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {}, tool_output: String(out ?? '').slice(0, 20000), ok: !/^Error:/.test(String(out)) }, workspace).catch(() => null);
     if (post?.updatedOutput != null) out = post.updatedOutput; // the hook replaced what the AI sees
@@ -2120,9 +2192,13 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     ctx: (tools) => ({ mode, helper, automation: !!rec?.session?.automation, folder: true, canTools: allowed.length > 0, tools: tools.map((x) => x.name), weak: cliWeak(model), light: false, quiet: !!joke?.quiet, final: false, asked: typed || '' }),
     stepStart: async () => true, // (spend caps: in cliModelCall, which stops the run)
     takeSteer: () => cliSteerQueue.splice(0, cliSteerQueue.length),
-    hasSteer: () => hasSteer(cliSteerQueue),
+    // (A plain answer, with no step taken, ends as it is: what was sent meanwhile is then the next message.)
+    hasSteer: () => hasSteer(cliSteerQueue.filter((x) => x.kind !== 'message' || log.some((c) => !c.harness))),
     deliverSteer: (items) => {
       messages.push({ role: 'user', content: steerNote(items) });
+      rec?.said?.(items);
+      cliSaid.push(...askedMeanwhile(items));
+      Object.assign(turn, turnFlags([typed || '', ...cliSaid].join('\n'))); // the user's own words too ("then commit it")
       emit({ type: 'system', subtype: 'steer_applied', content: items.map((x) => (typeof x === 'string' ? x : x.text)).join('\n\n') });
     },
     // the everyday tools in their order, then the loaded extras in the order they were loaded (see cliActivate)
@@ -2369,7 +2445,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     // none, light turns and its language for the harness's own words are the window's: here the model calls the note
     // and Office tools itself, every chat has a folder, and the terminal speaks English.)
     if (helper) { triggerTools(); await namedGuide(); }
-    else await prepareTurn({ isWake: () => false, jokeTurn: () => joke || null, openLinks, sayLang: async () => {}, quickAnswer, searchFirst, recall, notes: async () => {}, office: async () => {}, projectFolder: async () => {}, preview: async () => {}, mcp: async () => {}, canTools: () => allowed.length > 0, lightTurn: () => false, triggerTools, guides: namedGuide, craftGuide }, t);
+    else await prepareTurn({ isWake: () => false, jokeTurn: () => joke || null, openLinks, sayLang: async () => {}, quickAnswer, searchFirst, recall, notes: findVault, office: async () => {}, projectFolder: async () => {}, preview: async () => {}, mcp: async () => {}, canTools: () => allowed.length > 0, lightTurn: () => false, triggerTools, guides: namedGuide, craftGuide }, t);
     await runTurnLoop(host, t);
   } catch (e) {
     live?.stop(); live?.end();
@@ -2379,7 +2455,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   if (signal?.aborted) { console.log(`${C.warn}Stopped.${C.reset}`); return; }
   // A turn that ended another way (a call that ends it, out of steps) still tells your Stop hooks (not waited for).
   if (!helper && !t.stopHookRan) cliHooks('Stop', { session_id: rec?.id || 'cli', last_message: String([...messages].reverse().find((m) => m.role === 'assistant' && m.content)?.content || '').slice(0, 20000) }, workspace).catch(() => {});
-  if (!helper && cliSteerQueue.length) cliInjected.push(...cliSteerQueue.splice(0, cliSteerQueue.length)); // not read in time: goes with the next message
+  // Not read in time: a message is the next one by itself, the rest goes with it.
+  if (!helper) for (const x of cliSteerQueue.splice(0, cliSteerQueue.length)) { if (x.kind === 'message') cliUnread.push(x.text); else cliInjected.push(x); }
 }
 // The note for a reply done again goes with the user's latest message (a copy: the history is not changed).
 function addToLastUser(view, text) {
@@ -2718,7 +2795,7 @@ function cliView(messages, model, log, plan, summaryText = cliSummary, keptFor =
   if (keptText && view[0]?.role === 'system') view[0] = { ...view[0], content: `${view[0].content}\n\n${keptText}` };
   const last = view.at(-1);
   if (log.length && last?.role === 'tool') {
-    const pin = anchorNote({ goal: taskGoal(cliGoals), done: doneSoFar(log), plan });
+    const pin = anchorNote({ goal: taskGoal(cliGoals), done: doneSoFar(log), plan, also: cliSaid });
     if (pin) view[view.length - 1] = { ...last, content: `${last.content}\n\n${pin}` };
   }
   return view;
@@ -4543,6 +4620,11 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           if (!list.length) return say('No saved projects yet.');
           return say(list.map((p) => `  - ${p.name}: ${p.path}`).join('\n'));
         }
+        case '/tools': { // the list the AI gets from find_tool (public/toollist.js): everything, or the ones with these words
+          const list = cliFindTool(arg ? `all ${arg}` : '', cliModeTools(mode, workspace));
+          const text = String(list || '').replace(/(?:,| \()?\(all of them: find_tool with "all ([^"]+)"[^)]*\)/g, (_, g) => `(all of them: /tools ${g})`).replace(/ Call any of them by name: one that is not marked \(ready\) loads by itself\./, ' The ones marked (ready) go with every message; the others load when the AI needs them.').replace(/^You have /, 'The AI has ');
+          return say(text, text);
+        }
         case '/skills': {
           const lines = [];
           for (const s of srv.discoverCustomizations(workspace).skills) lines.push(`  - ${s.name}: ${s.description}`);
@@ -4660,6 +4742,20 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     cliElicitMode = 'stream';
     emit({ type: 'system', subtype: 'init', session_id: rec.id, model: `${model.provider}:${model.name}`, workspace, mode, permission: perm === 'all' ? 'turbo' : perm, input: 'stream-json' });
     const askFn = permAsk || (async () => false);
+    const pendingQuestions = new Map();
+    if (opts.questionTool === 'stdio') {
+      // Each question with its choices; answered by {"type":"question_response","id",…,"answers":["…"]}, one per question
+      // (answers null: no pick, the user wants to say it in their own words).
+      cliAskOver = async (specs, signal) => {
+        const own = { ok: false, output: 'The user has no pick for this here. Ask it in your reply instead, with the choices, and end your turn: they answer with their next message.' };
+        if (specs.some((sp) => !sp.options.length)) return own;
+        const id = `ask_${cliId()}`;
+        emit({ type: 'question_request', id, questions: specs.map((sp) => ({ header: sp.header, question: sp.question, multi: sp.multi, options: sp.options.map((o) => ({ label: o.label, description: o.description, recommended: !!o.recommended })) })) });
+        const answers = await new Promise((resolve) => { pendingQuestions.set(id, resolve); signal?.addEventListener('abort', () => { pendingQuestions.delete(id); resolve(null); }, { once: true }); });
+        if (signal?.aborted) return { ok: false, output: 'The user did not answer (stopped).' };
+        return answers?.some(Boolean) ? { ok: true, output: askAnswersText(specs, specs.map((_, i) => answers[i] || '')) } : own;
+      };
+    }
     const queue = []; let wake = null; let ended = false; let mcpSync = Promise.resolve();
     const lines = readline.createInterface({ input: process.stdin });
     lines.on('line', (line) => {
@@ -4670,11 +4766,12 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         if (p) { acpPending.delete(j.id); if (j.ok) p.resolve(j.result || {}); else p.reject(new Error(j.error || 'ACP client request failed')); }
         return;
       }
+      if (j.type === 'question_response') { const r = pendingQuestions.get(j.id); if (r) { pendingQuestions.delete(j.id); r(Array.isArray(j.answers) ? j.answers.map((x) => String(x ?? '')) : null); } return; }
       if (j.type === 'control' && j.subtype === 'interrupt') { turnAc?.abort(); return; }
       if (j.type === 'control' && j.subtype === 'steer') {
         const c = String(j.content ?? j.message ?? '').trim();
         if (c) {
-          if (turnAc) { cliSteerQueue.push(c); srv.sleeper?.wake(rec?.id || 'cli', '', 'message'); emit({ type: 'system', subtype: 'steered', content: c }); }
+          if (turnAc) { cliSteerQueue.push(j.kind === 'message' ? { kind: 'message', text: c } : c); srv.sleeper?.wake(rec?.id || 'cli', '', 'message'); emit({ type: 'system', subtype: 'steered', content: c }); }
           else { queue.push({ text: c, images: [] }); wake?.(); }
         }
         return;
@@ -4745,7 +4842,10 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         continue;
       }
       if (!cmdRes?.handled) {
-        try { await doTurn(text || 'Look at the attached image(s).', askFn); } catch (e) { failures++; turnErr = e.message; emit({ type: 'system', subtype: 'error', error: e.message }); }
+        try {
+          await doTurn(text || 'Look at the attached image(s).', askFn);
+          while (cliUnread.length) await doTurn(cliUnread.splice(0).join('\n\n'), askFn); // sent too late for that turn: answered before this one counts as done
+        } catch (e) { failures++; turnErr = e.message; emit({ type: 'system', subtype: 'error', error: e.message }); }
       }
       const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.content);
       emit({ type: 'result', subtype: 'turn', is_error: !!turnErr, ...(turnErr ? { error: turnErr } : {}), result: last?.content || '', session_id: rec.id, usage: cliUsage.total || null });
@@ -4934,17 +5034,33 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   // prompt is not shown again on a closed readline (that threw ERR_USE_AFTER_CLOSE and lost the rest).
   let inputClosed = false;
   rl.on('close', () => { inputClosed = true; atPrompt = false; });
-  // While a turn runs, /steer and /inject reach it at once (public/steering.js); any other line waits for the turn to
-  // end and is sent then (the queue), as before.
+  // While a turn runs, /steer and /inject reach it at once (public/steering.js), and so does a message typed at a
+  // terminal while a job runs (joinsJob): the AI finishes its step, then reads it. Commands, a message over several
+  // lines (""" or a \ at the end) and piped lines wait for the turn to end and are sent then (the queue).
   const liveLines = []; // lines already handled mid-turn: the loop below skips them
+  const typedLive = process.stdin.isTTY || process.env.COMEDY_STDIN_LIVE === '1'; // (the switch is for checks: they have no terminal)
+  let longText = false; let goesOn = false;
   rl.on('line', (l) => {
-    const d = turnAc && !turnAc.signal.aborted ? parseDelivery(l) : null;
+    if (!turnAc || turnAc.signal.aborted) { longText = false; goesOn = false; return; }
+    const part = longText || goesOn;
+    if (l.trim() === '"""') { longText = !longText; return; }
+    goesOn = !longText && /\\$/.test(l);
+    if (part || goesOn) return;
+    const d = parseDelivery(l) || (typedLive && joinsJob({ text: l, mode, when: srv.settings.midJobSend }) ? { kind: 'message', text: l.trim() } : null);
     if (!d?.text) return;
     liveLines.push(l);
     cliSteerQueue.push({ kind: d.kind, text: d.text });
-    if (d.kind === 'steer') srv.sleeper?.wake(rec?.id || 'cli', '', 'message'); // the user wrote: a sleeping model wakes (it may already be done)
-    process.stdout.write(`\n${C.dim}(${d.kind === 'steer' ? 'Steering: the AI reads this at its next step' : 'Added as context for its next step'}.)${C.reset}\n`);
+    if (d.kind !== 'inject') srv.sleeper?.wake(rec?.id || 'cli', '', 'message'); // the user wrote: a sleeping model wakes (it may already be done)
+    process.stdout.write(`\n${C.dim}(${d.kind === 'message' ? 'Sent: the AI reads this after the step it is on' : d.kind === 'steer' ? 'Steering: the AI reads this at its next step' : 'Added as context for its next step'}.)${C.reset}\n`);
   });
+  // Sent while a turn ran, but the turn ended first: they are the next message.
+  const sendUnread = async () => {
+    while (cliUnread.length && model && !inputClosed) {
+      const text = cliUnread.splice(0).join('\n\n');
+      console.log(`\n${C.accent}\u276f${C.reset} ${text}`);
+      try { await doTurn(text, askConfirm, { interactive: true }); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
+    }
+  };
   const promptNext = () => {
     if (inputClosed) return;
     statusLine();
@@ -4972,6 +5088,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   if (startPrompt && model) {
     console.log(`${C.accent}\u276f${C.reset} ${startPrompt}`);
     try { await doTurn(startPrompt, askConfirm, { interactive: true }); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
+    await sendUnread();
     console.log('');
   }
   promptNext();
@@ -5026,7 +5143,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       onWorkspaceChanged: () => { if (replTty) setTerminalTitle(`Comedy Harness \u00b7 ${path.basename(workspace) || workspace}`); },
     });
     if (cmdRes.exit) break;
-    if (cmdRes.handled) { promptNext(); continue; }
+    if (cmdRes.handled) { await sendUnread(); promptNext(); continue; }
 
     if (!model) {
       console.log(`${C.bad}No active model found.${C.reset} Start Ollama or add a cloud key in Comedy Harness UI.`);
@@ -5039,6 +5156,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     } catch (e) {
       console.error(`${C.bad}Error:${C.reset} ${e.message}`);
     }
+    await sendUnread();
     console.log('');
     promptNext();
   }

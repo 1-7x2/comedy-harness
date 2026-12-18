@@ -14,10 +14,10 @@ export async function openTrash(ctx) {
   ctx.openModal(`<h2>${esc(T('Recently Deleted'))}</h2><p class="sub">${esc(T('Deleted chats wait here for 30 days, on this PC. Then they are gone for good.'))}</p>
     ${chats.length > 8 ? `<div class="field"><input type="text" id="tr-filter" placeholder="${esc(T('Filter by Title'))}"></div>` : ''}
     <div class="cp-list" id="tr-list"></div>
-    <div class="modal-actions"><button class="btn danger" data-tr-all="1">${esc(T('Delete All Now'))}</button><div class="spacer"></div><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
+    <div class="modal-actions"><button class="btn danger" data-tr-all="1">${esc(T('Delete All Now'))}</button><div class="spacer"></div><button class="btn" data-tr-back="1">${esc(T('Restore All'))}</button><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
     const list = el.querySelector('#tr-list'); const filter = el.querySelector('#tr-filter');
     const hide = () => { const q = (filter?.value || '').trim().toLowerCase(); list.querySelectorAll('.tr-row').forEach((x) => { x.hidden = !!q && !x.dataset.text.includes(q); }); };
-    const draw = () => { list.innerHTML = chats.map((c) => trashRow(c, ctx)).join('') || `<p class="empty-note">${esc(T('Nothing here'))}</p>`; el.querySelector('[data-tr-all]').disabled = !chats.length; hide(); ctx.changed(chats.length); };
+    const draw = () => { list.innerHTML = chats.map((c) => trashRow(c, ctx)).join('') || `<p class="empty-note">${esc(T('Nothing here'))}</p>`; for (const b of el.querySelectorAll('[data-tr-all], [data-tr-back]')) b.disabled = !chats.length; hide(); ctx.changed(chats.length); };
     draw(); if (filter) filter.oninput = hide;
     el.querySelector('[data-x=close]').onclick = ctx.closeModal;
     list.onclick = async (e) => {
@@ -26,6 +26,15 @@ export async function openTrash(ctx) {
       const out = await trashCall(ctx, b.dataset.trDo, [id]); const x = out.results?.[0];
       if (!x?.ok) { ctx.toast(x?.error || out.error || T('It didn’t work.'), true); b.disabled = false; return; }
       chats = chats.filter((c) => c.id !== id); if (x.chat) ctx.restored([x.chat]); draw();
+    };
+    // Every chat back where it was (no question first: each can be deleted again).
+    el.querySelector('[data-tr-back]').onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      const out = await trashCall(ctx, 'restore', null); const back = (out.results || []).filter((x) => x.ok && x.chat).map((x) => x.chat);
+      const bad = out.error || out.results?.find((x) => !x.ok)?.error; if (bad) ctx.toast(bad, true);
+      const ids = new Set(back.map((c) => c.id)); chats = chats.filter((c) => !ids.has(c.id));
+      if (back.length) { ctx.restored(back); ctx.toast(many(back.length, 'Restored 1 chat', 'Restored {0} chats')); }
+      if (chats.length) draw(); else { ctx.changed(0); ctx.closeModal(); }
     };
     el.querySelector('[data-tr-all]').onclick = async () => {
       if (!(await ctx.confirmDialog(many(chats.length, 'Delete 1 chat for good?', 'Delete {0} chats for good?'), T('This can’t be undone.'), T('Delete')))) { openTrash(ctx); return; }

@@ -151,6 +151,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | Befehl | Was er tut | Was folgen kann | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/projects` | Projekt-Arbeitsbereiche hinzufügen oder verwalten |  | ✓ | ✓ |  |
+| `/tools` | Alle Werkzeuge der KI in diesem Chat, und welche sie hier nicht nutzen kann | ein Suchwort | ✓ | ✓ |  |
 | `/skills` | Alle Fähigkeiten und Befehle, die du nutzen kannst |  | ✓ | ✓ |  |
 | `/customizations` | Anpassungen Öffnen (Fähigkeiten, Regeln, REA, MCP) |  | ✓ |  |  |
 | `/reload-skills`, `/reload` | Fähigkeiten und Anpassungen neu laden |  | ✓ | ✓ | ✓ |

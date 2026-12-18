@@ -87,8 +87,10 @@ textarea:focus-visible, input:focus-visible { outline: none; }
 .side-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 6px 4px 10px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
 .search-wrap { padding: 0 2px; margin-top: 6px; }
 /* While searching, the sidebar shows only the results (they include chats inside projects). */
-#sidebar.searching .side-head[data-sec], #sidebar.searching #pinned-list, #sidebar.searching #project-tree, #sidebar.searching #trash-slot { display: none; }
+#sidebar.searching .side-head[data-sec], #sidebar.searching #pinned-list, #sidebar.searching #archive-slot, #sidebar.searching #project-tree, #sidebar.searching #trash-slot { display: none; }
 .sb-archived.sb-trash { margin: 2px 0 4px; } /* Recently deleted, above Pinned */
+#archive-slot .sb-archived { margin: 2px 0 0; } /* and the archive above that, its chats right under it while it is open */
+#archive-slot .arch-list { margin: 2px 0 8px; }
 .search-wrap input { width: 100%; padding: 6px 10px; border-radius: 8px; border: 1px solid transparent; background: var(--hover); outline: none; font-size: 13px; }
 .search-wrap input:focus { border-color: var(--line-2); background: var(--panel); }
 .head-actions { display: flex; align-items: center; gap: var(--g2, 2px); }
@@ -372,6 +374,9 @@ input[type=checkbox]:not(.switch):focus-visible, input[type=radio]:focus-visible
 .steer-ev .ic { align-self: center; flex: none; color: var(--accent); }
 .steer-ev b { flex: none; font-weight: 600; font-size: 13px; color: var(--text); }
 .steer-ev .steer-text { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+/* Your message sent while the AI worked, where it read it: like one of yours (.msg.user), in the middle of its answer. */
+.sent-mid { display: flex; flex-direction: column; align-items: flex-end; margin: 4px 0 14px; }
+.sent-mid .bubble { background: var(--user-bg); border-radius: 18px 18px 5px 18px; padding: 9px 15px; width: fit-content; max-width: 85%; white-space: pre-wrap; word-wrap: break-word; }
 .ev-line { font-size: 13px; margin: 4px 0 12px; }
 .think .think-body { white-space: pre-wrap; max-height: 300px; overflow-y: auto; margin-top: 4px; }
 /* Thinking and summaries written by the AI: Markdown like a reply, in the thinking's own colour */
@@ -724,6 +729,45 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
 .model-row .mr-name.mono { font-family: var(--mono); font-size: 13px; }
 .model-row .mr-info { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
 .model-row .grow { flex: 1; min-width: 0; }
+/* Signing in to GitHub from a chat: the one-time code. */
+.ask-card a.btn, .ask-card a.btn:hover { text-decoration: none; }
+.gh-code { display: flex; align-items: center; gap: 10px; margin: 8px 0 10px; } .gh-code code { font-size: 20px; letter-spacing: .08em; padding: 6px 12px; border-radius: 9px; background: var(--raise); }
+/* A field with a Browse button beside it. */
+.with-browse { display: flex; gap: 8px; } .with-browse input { flex: 1; min-width: 0; } .with-browse .btn { flex: none; }
+/* Settings: the search box above the tabs, what it finds, and the setting it took you to. */
+.set-find { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--bg); color: var(--muted); }
+.set-find:focus-within { border-color: var(--accent); }
+.set-find input[type=text] { flex: 1; min-width: 0; border: 0; background: none; padding: 8px 0; box-shadow: none; outline: 0; }
+.set-found { display: flex; flex-direction: column; gap: 2px; min-height: 180px; padding: 6px 0; }
+.set-found .more-rest:not([hidden]) { display: contents; }
+.set-hit { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 9px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.set-hit b { display: block; font-weight: 500; font-size: 13.5px; } .set-hit small { color: var(--muted); font-size: 12px; }
+.set-hit:hover, .set-hit:focus-visible { background: var(--hover); outline: 0; }
+.set-here { border-radius: 9px; animation: set-here 2.6s ease-out; }
+@keyframes set-here { 0%, 55% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); } 100% { box-shadow: 0 0 0 6px transparent; background: transparent; } }
+.mp-list { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.mp-row { display: flex; align-items: center; gap: 8px; width: 100%; } .mp-row select { flex: 1; min-width: 0; } .mp-n { flex: none; min-width: 12px; color: var(--muted); font-size: 12px; text-align: right; }
+/* Memory: searching and filtering, and the pin of one that always goes along. */
+.mem-tools { display: flex; gap: 8px; margin: 4px 0 0; } .mem-tools input { flex: 1; min-width: 0; } .mem-tools select { flex: none; width: auto; max-width: 170px; }
+.mem-count { margin: 6px 0 0; font-size: 12px; }
+.mem-pin { flex: none; }
+/* Customizations → Tools. */
+.tv-src { border: 1px solid var(--line); border-radius: 12px; margin: 8px 0; overflow: hidden; }
+.tv-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; border: 0; background: none; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.tv-head:hover { background: var(--hover); }
+.tv-head b { font-weight: 600; flex: none; } .tv-head small { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-n { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tv-chev { flex: none; width: 14px; height: 14px; transform: rotate(-90deg); color: var(--muted); } .tv-src.open .tv-chev { transform: none; }
+.tv-body { padding: 0 12px 10px; }
+.tv-row { display: grid; grid-template-columns: auto auto 1fr; gap: 2px 8px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); }
+.tv-row code { font-size: 12.5px; overflow-wrap: anywhere; } .tv-row p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 12.5px; }
+.tv-row .tv-why { color: var(--muted); font-size: 12px; } .tv-row .cust-badge.on { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.tv-row.off code, .tv-row.off p { opacity: .55; }
+/* The automation form: the days of the week, and the schedule in words under them. */
+#a-next { margin: 2px 0 14px; }
+.day-row { display: flex; flex-wrap: wrap; gap: 6px; } .day-row label { cursor: pointer; } .day-row input { position: absolute; opacity: 0; pointer-events: none; }
+.day-row span { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 999px; font-size: 12.5px; color: var(--muted); }
+.day-row input:checked + span { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: var(--accent); color: var(--text); } .day-row input:focus-visible + span { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
 /* Settings → Models & Keys: the model sources beside API keys (public/modelsources.js) */
 .ms-actions { margin-top: 10px; }
 .le-engine { align-items: flex-start; }

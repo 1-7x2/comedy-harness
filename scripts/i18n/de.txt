@@ -4270,3 +4270,140 @@
 4360	Bitte sie, den Pull Request zu beobachten: Sie verfolgt die Checks und Reviews, kann einen fehlschlagenden Check beheben und archiviert den Chat nach dem Merge, wenn du willst.
 4361	Beobachte diesen Pull Request und behebe die Checks, falls sie fehlschlagen
 4362	Aktualisiert
+4363	Gesendet: Die KI liest es nach dem aktuellen Schritt
+4364	#{0} entfernt
+4365	Alle Tags entfernt
+4366	Tag Entfernen…
+4367	Keiner dieser Chats hat ein Tag
+4368	Tag Entfernen
+4369	Alle Tags
+4370	Gesendet, während sie arbeitete
+4371	GitHub CLI konnte nicht installiert werden: {0}
+4372	Anmeldung bei GitHub fehlgeschlagen: {0}
+4373	GitHub CLI wird installiert…
+4374	Dieser Schritt braucht GitHub CLI, und es ist auf diesem PC nicht installiert. Jetzt installieren?
+4375	Es wird von der eigenen GitHub-Seite geladen, geprüft und im Ordner von Comedy Harness abgelegt. Danach meldest du dich bei GitHub an, und die Arbeit geht weiter.
+4376	Melde dich mit diesem Code bei GitHub an, dann geht die Arbeit von selbst weiter:
+4377	GitHub Öffnen
+4378	Dateien und Zitate gehen mit, sobald diese Antwort fertig ist. Deine Nachricht bleibt im Feld: Drücke dann noch einmal Enter, oder entferne sie, um jetzt nur den Text zu senden.
+4379	Die KI wartet zuerst auf dein OK. Danach liest sie deine Nachricht.
+4380	„{0}“ erreicht die KI nach diesem Schritt · ↑ bearbeitet es · Esc stoppt die Antwort
+4381	Arbeitet… Esc buht es von der Bühne · Enter schickt ihm eine Nachricht: Es liest sie nach diesem Schritt
+4382	Antwort Stoppen
+4383	Jedes Kürzel lässt sich unter Einstellungen → Allgemein → Tastenkürzel ändern.
+4384	Noch keine Antwort zum Kopieren
+4385	gerade nicht verfügbar
+4386	Was ich während der Arbeit sende, gleich nach dem aktuellen Schritt lesen
+4387	Die KI beendet, was sie gerade tut, liest dann deine Nachricht und setzt neue Wünsche auf ihre Aufgabenliste. Aus: Deine Nachricht wartet, bis die ganze Antwort fertig ist.
+4388	Keins: stattdessen Denken aus
+4389	Wie jede KI ihre Antworten schreibt: Knapp hält sie kurz; Erklärend begründet die Entscheidungen bei der Arbeit; Lernen lässt dir kleine Teile zum Schreiben, markiert mit TODO(user). /fast wechselt zum schnellen Modell (oder schaltet das Denken aus, wenn es keins gibt) und zurück. Ersatzmodelle übernehmen der Reihe nach, wenn das Modell des Chats vor der Antwort ausfällt.
+4390	Benachrichtige mich, wenn eine Antwort oder Automatisierung fertig ist oder etwas mein OK braucht, während Comedy Harness im Hintergrund ist
+4391	Einstellungen Durchsuchen
+4392	Benachrichtigungen Erlauben
+4393	Dein Browser blockiert sie: Erlaube Benachrichtigungen für diese Seite in den Website-Einstellungen.
+4394	Dieser Browser hat keine Benachrichtigungen.
+4395	API-Schlüssel und Basis-URL
+4396	Keine passenden Einstellungen
+4397	Werkzeuge ({0})
+4398	Was {0} in diesem Chat nutzen kann, in {1}. Werkzeuge mit „Bereit“ gehen mit jeder Nachricht mit; die anderen laden von selbst, wenn die KI sie braucht.
+4399	1 weiteres ist hier nicht verfügbar: Es ist grau, mit dem Grund.
+4400	{0} weitere sind hier nicht verfügbar: Sie sind grau, mit dem Grund.
+4401	Werkzeuge nach Name oder Zweck Suchen
+4402	Regel Bearbeiten
+4403	Montag bis Freitag um {0}
+4404	Am Wochenende um {0}
+4405	{0} um {1}
+4406	Am {0}. jedes Monats um {1}
+4407	Stündlich
+4408	Alle {0} Stunden
+4409	1 Minute
+4410	{0} Minuten
+4411	1 Stunde
+4412	{0} Stunden
+4413	nach {0} gestoppt, dem Zeitlimit
+4414	„{0}“ ist fertig
+4415	„{0}“ ist fehlgeschlagen
+4416	Uhrzeit
+4417	Tage
+4418	Das Standardmodell
+4419	Denkstufe
+4420	Wie in einem Neuen Chat
+4421	Zeitlimit
+4422	Ein Lauf, der länger dauert als sein Zeitlimit, wird gestoppt.
+4423	Wähle mindestens einen Tag.
+4424	An Bestimmten Wochentagen
+4425	Duplizieren
+4426	{0} (Kopie)
+4427	#{0} Entfernen
+4428	Alle Tags Entfernen
+4429	Immer dabei. Klick: nur, wenn es zum Chat passt.
+4430	Dabei, wenn es zum Chat passt. Klick: immer dabei.
+4431	Gedächtnis Durchsuchen
+4432	Jede Art
+4433	Jedes Projekt
+4434	Keine passenden Erinnerungen
+4435	1 Erinnerung
+4436	{0} Erinnerungen
+4437	{0} von {1} Erinnerungen
+4438	Warten, bis die Antwort fertig ist
+4439	Ersatzmodell {0}
+4440	Modell Wählen…
+4441	Modell Hinzufügen
+4442	Server Bearbeiten
+4443	Alle Prüfen
+4444	lädt es von Obsidians eigener GitHub-Seite, prüft und installiert es.
+4445	von Obsidians eigener GitHub-Seite
+4446	Ich kann das für dich tun: **Obsidian Installieren** oben lädt es von Obsidians eigener GitHub-Seite, prüft und installiert es. Oder du kannst
+4447	Keine passenden Werkzeuge
+4448	MCP-Server aus dem Plugin {0}
+4449	MCP-Server
+4450	Erweiterung
+4451	Reverse Engineer Anything: Apps, Binärdateien, Pakete und Webseiten
+4452	Teil von Comedy Harness
+4453	1 Werkzeug
+4454	{0} Werkzeuge
+4455	Dieser Server läuft nicht, daher lassen sich seine Werkzeuge nicht auflisten. Der Tab MCP verbindet ihn.
+4456	Eingebaut
+4457	hier nicht
+4458	lädt bei Bedarf
+4459	Befehle und Code
+4460	Web und Browser
+4461	GitHub und Andere Code-Hoster
+4462	Bilder, Ton, Video und Office-Dateien
+4463	Notizen, Gedächtnis und Frühere Chats
+4464	Dieser Computer
+4465	Planung, Helfer und Zeiten
+4466	Rechnen und Spiele
+4467	Werkzeuge und Anleitungen
+4468	Andere
+4469	die Websuche ist in den Einstellungen aus
+4470	dein Browser ist in den Einstellungen noch nicht eingerichtet
+4471	braucht einen Projektordner
+4472	nur, wenn der Chat ein Video hat
+4473	nur, wenn der Chat einen Ton hat
+4474	nur, wenn der Chat Bilder hat
+4475	bei Modellen auf diesem PC schreibt Comedy Harness die Notizen selbst
+4476	nur für eine Nachricht über Notizen
+4477	bei Modellen auf diesem PC macht Comedy Harness das selbst, wenn du darum bittest
+4478	hier gibt es keinen Bildschirm zu sehen
+4479	nur im Plan-Modus
+4480	nur in einem Team von Helfern
+4481	nur, wenn du während einer Arbeit etwas anderes willst
+4482	gerade nicht
+4483	nicht in {0}
+4484	Alle Werkzeuge der KI in diesem Chat, und welche sie hier nicht nutzen kann
+4485	ein Suchwort
+4486	Alle Wiederherstellen
+4487	1 Chat wiederhergestellt
+4488	{0} Chats wiederhergestellt
+4489	Modellmenü Öffnen
+4490	Zum Nächsten Modus Wechseln
+4491	Letzte Antwort Kopieren
+4492	Seitenbereich: Aufgaben
+4493	Seitenbereich: Artefakte
+4494	Seitenbereich: Agenten
+4495	Seitenbereich: Terminals
+4496	Seitenbereich: Dateien
+4497	Seitenbereich: Browser
+4498	Speicherort Wählen
+4499	SSH-Schlüsseldatei Wählen

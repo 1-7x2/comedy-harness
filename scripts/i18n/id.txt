@@ -4267,3 +4267,140 @@
 4360	Minta ia memantau pull request-nya: ia mengikuti pemeriksaan dan ulasan, bisa memperbaiki pemeriksaan yang gagal, dan mengarsipkan obrolan setelah di-merge jika kamu mau.
 4361	Pantau pull request ini dan perbaiki pemeriksaannya jika gagal
 4362	Diperbarui
+4363	Terkirim: AI membacanya setelah langkah yang sedang dikerjakan
+4364	#{0} dihapus
+4365	Semua tag dihapus
+4366	Hapus Tag…
+4367	Tidak ada obrolan ini yang punya tag
+4368	Hapus Tag
+4369	Semua Tag
+4370	Dikirim saat AI bekerja
+4371	Tidak bisa memasang GitHub CLI: {0}
+4372	Tidak bisa masuk ke GitHub: {0}
+4373	Memasang GitHub CLI…
+4374	Langkah ini butuh GitHub CLI, dan belum terpasang di PC ini. Pasang sekarang?
+4375	Diunduh dari halaman GitHub resminya, diperiksa, lalu disimpan di folder Comedy Harness. Setelah itu kamu masuk ke GitHub dan pekerjaan berlanjut.
+4376	Masuk ke GitHub dengan kode ini, dan pekerjaan berlanjut sendiri:
+4377	Buka GitHub
+4378	File dan kutipan ikut terkirim setelah balasan ini selesai. Pesanmu tetap di kotak: tekan Enter lagi nanti, atau hapus keduanya untuk mengirim teksnya saja sekarang.
+4379	AI menunggu persetujuanmu dulu. Setelah itu pesanmu dibaca.
+4380	“{0}” sampai ke AI setelah langkah ini · ↑ untuk mengeditnya · Esc menghentikan balasan
+4381	Bekerja… Esc mengusir AI dari panggung · Enter mengirim pesan: dibaca setelah langkah ini
+4382	Hentikan Balasan
+4383	Semua pintasan bisa diubah di Pengaturan → Umum → Pintasan Keyboard.
+4384	Belum ada balasan untuk disalin
+4385	tidak tersedia sekarang
+4386	Baca yang kukirim saat AI bekerja tepat setelah langkahnya sekarang
+4387	AI menyelesaikan yang sedang dikerjakan, lalu membaca pesanmu dan memasukkan permintaan baru ke daftar tugasnya. Mati: pesanmu menunggu sampai seluruh balasan selesai.
+4388	Tidak ada: berpikir dimatikan saja
+4389	Cara setiap AI menulis jawabannya: Ringkas menjaganya tetap pendek; Penjelasan menerangkan pilihannya sambil bekerja; Belajar menyisakan bagian kecil untuk kamu tulis, ditandai TODO(user). /fast beralih ke model cepat (atau mematikan berpikir jika tidak ada) dan kembali lagi. Model cadangan mengambil alih, berurutan, saat model obrolan gagal sebelum menjawab.
+4390	Beri tahu aku saat balasan atau otomatisasi selesai, atau sesuatu butuh persetujuanku, ketika Comedy Harness ada di latar belakang
+4391	Cari di Pengaturan
+4392	Izinkan Notifikasi
+4393	Browser kamu memblokirnya: izinkan notifikasi untuk halaman ini di pengaturan situs.
+4394	Browser ini tidak punya notifikasi.
+4395	kunci API dan URL dasar
+4396	Tidak ada pengaturan yang cocok
+4397	Alat ({0})
+4398	Yang bisa dipakai {0} di obrolan ini, dalam {1}. Alat “Siap” ikut di setiap pesan; yang lain dimuat sendiri saat AI membutuhkannya.
+4399	1 lagi tidak tersedia di sini: warnanya abu-abu, disertai alasannya.
+4400	{0} lagi tidak tersedia di sini: warnanya abu-abu, disertai alasannya.
+4401	Cari Alat Menurut Nama atau Kegunaannya
+4402	Edit Aturan
+4403	Senin sampai Jumat pukul {0}
+4404	Akhir pekan pukul {0}
+4405	{0} pukul {1}
+4406	Tanggal {0} setiap bulan pukul {1}
+4407	Setiap jam
+4408	Setiap {0} jam
+4409	1 menit
+4410	{0} menit
+4411	1 jam
+4412	{0} jam
+4413	dihentikan setelah {0}, batas waktunya
+4414	“{0}” selesai
+4415	“{0}” gagal
+4416	Waktu
+4417	Hari
+4418	Model Bawaan
+4419	Tingkat Berpikir
+4420	Seperti di Obrolan Baru
+4421	Batas Waktu
+4422	Proses yang melewati batas waktunya akan dihentikan.
+4423	Pilih minimal satu hari.
+4424	Pada Hari Tertentu
+4425	Duplikat
+4426	{0} (salinan)
+4427	Hapus #{0}
+4428	Hapus Semua Tag
+4429	Selalu disertakan. Klik: hanya saat cocok dengan obrolan.
+4430	Disertakan saat cocok dengan obrolan. Klik: selalu sertakan.
+4431	Cari Memori
+4432	Semua Jenis
+4433	Semua Proyek
+4434	Tidak ada memori yang cocok
+4435	1 memori
+4436	{0} memori
+4437	{0} dari {1} memori
+4438	Tunggu sampai balasan selesai
+4439	Model Cadangan {0}
+4440	Pilih Model…
+4441	Tambah Model
+4442	Edit Server
+4443	Periksa Semua
+4444	mengunduhnya dari halaman GitHub resmi Obsidian, memeriksanya, lalu memasangnya.
+4445	dari halaman GitHub resmi Obsidian
+4446	Aku bisa melakukannya untukmu: **Instal Obsidian** di atas mengunduhnya dari halaman GitHub resmi Obsidian, memeriksanya, lalu memasangnya. Atau kamu bisa
+4447	Tidak ada alat yang cocok
+4448	Server MCP, dari plugin {0}
+4449	Server MCP
+4450	Ekstensi
+4451	Reverse Engineer Anything: aplikasi, biner, paket, dan halaman web
+4452	Bagian dari Comedy Harness
+4453	1 alat
+4454	{0} alat
+4455	Server ini tidak berjalan, jadi alatnya tidak bisa ditampilkan. Tab MCP menyambungkannya.
+4456	Bawaan
+4457	tidak di sini
+4458	dimuat saat diperlukan
+4459	Perintah dan Kode
+4460	Web dan Browser
+4461	GitHub dan Hosting Kode Lain
+4462	Gambar, Suara, Video, dan File Office
+4463	Catatan, Memori, dan Obrolan Sebelumnya
+4464	Komputer Ini
+4465	Perencanaan, Pembantu, dan Waktu
+4466	Hitungan dan Permainan
+4467	Alat dan Panduan
+4468	Lainnya
+4469	pencarian web dimatikan di Pengaturan
+4470	browser kamu belum disiapkan di Pengaturan
+4471	butuh folder proyek
+4472	hanya saat obrolan berisi video
+4473	hanya saat obrolan berisi suara
+4474	hanya saat obrolan berisi gambar
+4475	Comedy Harness menulis catatan sendiri untuk model di PC ini
+4476	hanya untuk pesan tentang catatan
+4477	Comedy Harness melakukannya sendiri untuk model di PC ini, saat kamu memintanya
+4478	tidak ada layar yang bisa dilihat di sini
+4479	hanya di Mode Rencana
+4480	hanya dalam tim pembantu
+4481	hanya saat kamu meminta hal lain di tengah pekerjaan
+4482	tidak sekarang
+4483	tidak di {0}
+4484	Semua alat AI di obrolan ini, dan mana yang tidak bisa dipakai di sini
+4485	kata yang dicari
+4486	Pulihkan Semua
+4487	1 obrolan dipulihkan
+4488	{0} obrolan dipulihkan
+4489	Buka Menu Model
+4490	Beralih ke Mode Berikutnya
+4491	Salin Balasan Terakhir
+4492	Panel Samping: Tugas
+4493	Panel Samping: Artefak
+4494	Panel Samping: Agen
+4495	Panel Samping: Terminal
+4496	Panel Samping: File
+4497	Panel Samping: Browser
+4498	Pilih Tempat Menyimpannya
+4499	Pilih File Kunci SSH

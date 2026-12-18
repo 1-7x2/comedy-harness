@@ -534,6 +534,7 @@ async function runTerminalReplTest() {
     '/workflow demo',
     '/j why did the chicken cross the road?',
     '/greet Alice',
+    track('/tools'),
     track('/new'),
     '/clear',
     track('/exit'),

@@ -111,6 +111,7 @@ export const COMMANDS = [
 
   // App and terminal
   { c: '/projects', g: 'app', in: 'at', d: 'Add or manage Project workspaces', find: 'folders' },
+  { c: '/tools', g: 'app', in: 'at', d: 'Every tool the AI has in this chat, and which it can’t use here', next: 'a word to look for', find: 'abilities functions mcp rea list' },
   { c: '/skills', g: 'app', in: 'at', d: 'Every skill and command you can use', find: 'prompts playbooks guides commands' },
   { c: '/customizations', g: 'app', in: 'a', d: 'Open Customizations (Skills, Rules, REA, MCP)', find: 'settings plugins' },
   { c: '/reload-skills', also: ['/reload'], g: 'app', in: 'ati', d: 'Reload skills and customizations', find: 'refresh extensions' },

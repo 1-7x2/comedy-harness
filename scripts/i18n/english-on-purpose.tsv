@@ -1,6 +1,5 @@
 # Texts that are the same in every language, and why: the text, a tab, the reason.
 # scripts/i18n/missing.mjs leaves them out. ({0} stands for what the code puts in.)
-openrouter:deepseek/deepseek-chat, ollama:qwen2.5:3b	model names, as an example
 deny read_file(**/.env) ask run_command(git push*) allow run_command(npm test) deny web_fetch(domain:example.com)	rules, as they are written
 npm test	a command
 npm install	a command

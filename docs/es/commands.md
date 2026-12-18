@@ -151,6 +151,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | Comando | Qué hace | Qué puede seguir | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/projects` | Agregar o administrar espacios de trabajo de proyecto |  | ✓ | ✓ |  |
+| `/tools` | Todas las herramientas de la IA en este chat, y cuáles no puede usar aquí | una palabra que buscar | ✓ | ✓ |  |
 | `/skills` | Todas las habilidades y comandos que puedes usar |  | ✓ | ✓ |  |
 | `/customizations` | Abrir Personalizaciones (Habilidades, Reglas, REA, MCP) |  | ✓ |  |  |
 | `/reload-skills`, `/reload` | Recargar habilidades y personalizaciones |  | ✓ | ✓ | ✓ |

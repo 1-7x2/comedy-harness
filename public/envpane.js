@@ -238,7 +238,8 @@ function envEdit(ctx) {
   const d = S.draft; const isNew = !d.id;
   const types = [['local', T('Local')], ['worktree', T('Git Worktree')], ['ssh', T('SSH')], ...(hasWsl(ctx.platform) || d.type === 'wsl' ? [['wsl', T('WSL')]] : [])]; // (WSL: Linux inside Windows)
   const help = { local: T('A folder on this PC. The AI works in it directly.'), worktree: T('A Git repository on this PC. Each chat gets its own branch and working copy, so work in parallel never collides.'), ssh: T('A folder on another machine, reached over SSH.'), wsl: T('A folder inside a WSL Linux distribution on this PC.') };
-  const field = (id, label, value, { placeholder = '', mono = true, hint = '', type = 'text' } = {}) => `<div class="field"><label for="${id}">${esc(label)}</label><input type="${type}" id="${id}" class="${mono ? 'mono ' : ''}notranslate" value="${esc(value ?? '')}" placeholder="${esc(placeholder)}" spellcheck="false" autocomplete="off">${hint ? `<div class="help">${esc(hint)}</div>` : ''}</div>`;
+  const browseBtn = (id, purpose) => `<button type="button" class="btn" data-browse="#${id}" data-purpose="${purpose}">${esc(T('Browse…'))}</button>`;
+  const field = (id, label, value, { placeholder = '', mono = true, hint = '', type = 'text', browse = '' } = {}) => `<div class="field"><label for="${id}">${esc(label)}</label>${browse ? '<div class="with-browse">' : ''}<input type="${type}" id="${id}" class="${mono ? 'mono ' : ''}notranslate" value="${esc(value ?? '')}" placeholder="${esc(placeholder)}" spellcheck="false" autocomplete="off">${browse ? `${browseBtn(id, browse)}</div>` : ''}${hint ? `<div class="help">${esc(hint)}</div>` : ''}</div>`;
   const select = (id, label, items, value) => `<div class="field"><label for="${id}">${esc(label)}</label><select id="${id}">${items.map(([v, l]) => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
   const typeFields = () => {
     if (d.type === 'local' || d.type === 'worktree') {
@@ -250,7 +251,7 @@ function envEdit(ctx) {
     }
     if (d.type === 'ssh') {
       return `<div class="field-row">${field('ee-host', T('Host'), d.ssh.host, { placeholder: 'my-server' })}${field('ee-user', T('User'), d.ssh.user, { placeholder: T('from ~/.ssh/config') })}</div>
-        <div class="field-row">${field('ee-port', T('Port'), d.ssh.port || 22, { type: 'number' })}${field('ee-key', T('Identity File'), d.ssh.identityFile, { placeholder: '~/.ssh/id_ed25519' })}</div>
+        <div class="field-row">${field('ee-port', T('Port'), d.ssh.port || 22, { type: 'number' })}${field('ee-key', T('Identity File'), d.ssh.identityFile, { placeholder: '~/.ssh/id_ed25519', browse: 'key' })}</div>
         ${field('ee-rpath', T('Remote Folder'), d.ssh.remotePath, { placeholder: '~/projects/app' })}`;
     }
     const names = [...new Set([...(S.discover?.wsl?.distros || []).map((x) => x.name), d.wsl.distro].filter(Boolean))];
