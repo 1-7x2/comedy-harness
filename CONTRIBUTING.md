@@ -61,7 +61,7 @@ Every merge to `main` makes a release with all setups attached, under the next v
 
 The GitHub Actions in `.github/workflows/` are pinned to exact commits. Dependabot opens one pull request a month with newer ones. An issue labelled `needs info` is closed after 14 quiet days, and a maintainer's `spam` label closes and locks an issue or pull request.
 
-The full test suite runs across Windows, Linux and macOS on merges to `main`, tags, and manual runs (blocking any release if a new failure appears). Pull requests run fast translation/syntax checks and **ComedyAgent Review** immediately without waiting on the full Windows test matrix.
+The full test suite runs across Windows, Linux and macOS on merges to `main`, tags, and manual runs (blocking any release if a new failure appears). After a release it runs once more on the commit that writes the new version number, so the newest commit on `main` always shows whether `main` works. A manual run (`gh workflow run build.yml --ref <branch>`) shows its result on the branch's newest commit, and so on its pull request, as **Full checks**. Pull requests run fast translation/syntax checks and **ComedyAgent Review** immediately without waiting on the full Windows test matrix.
 
 ## License
 

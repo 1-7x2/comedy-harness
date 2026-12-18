@@ -292,3 +292,33 @@ test('code mode: tools from code under the chat\'s rules, a locked-down process,
     assert.match(r.output, /shout \(Says the input loudly\)/);
   } finally { child.kill(); }
 });
+
+test('the file list: a new file counts even when the watcher only just started and says nothing', async (t) => {
+  const root = path.join(tmp, 'late-watcher'); fs.mkdirSync(root, { recursive: true }); fs.writeFileSync(path.join(root, 'a.txt'), '');
+  let say = null; const real = fs.watch; let now = 1e12; let walks = 0;
+  t.mock.method(Date, 'now', () => now);
+  fs.watch = (dir, opts, cb) => { say = cb; return { on() {}, unref() {}, close() {} }; };
+  t.after(() => { fs.watch = real; });
+  const fi = createFileIndex({ skipDir: () => '' }); const readdir = fs.promises.readdir;
+  t.mock.method(fs.promises, 'readdir', (...a) => { walks++; return readdir.call(fs.promises, ...a); });
+  const names = async () => (await fi.list(root)).files.sort().join();
+  assert.equal(await names(), 'a.txt');
+  fs.writeFileSync(path.join(root, 'b.txt'), ''); now += 400;
+  assert.equal(await names(), 'a.txt,b.txt', 'missed by the watcher, found all the same');
+  const before = walks; now += 100; await names(); assert.equal(walks, before, 'typing after @ does not walk the folder at every key');
+  now += 2000; await names(); assert.equal(walks, before + 1, 'once more when the watcher had time to start');
+  fs.writeFileSync(path.join(root, 'c.txt'), ''); now += 5000;
+  assert.equal(await names(), 'a.txt,b.txt', 'from then on the watcher is what counts'); assert.equal(walks, before + 1);
+  say('rename', 'c.txt'); assert.equal(await names(), 'a.txt,b.txt,c.txt');
+  fi.close();
+});
+
+test('the file list: the system\'s own watcher reports a new file once it runs', { timeout: 60000 }, async (t) => {
+  const root = path.join(tmp, 'real-watcher'); fs.mkdirSync(root, { recursive: true }); fs.writeFileSync(path.join(root, 'a.txt'), '');
+  const fi = createFileIndex({ skipDir: () => '' }); t.after(() => fi.close());
+  await fi.list(root); await new Promise((r) => setTimeout(r, 2300)); await fi.list(root); // this list is trusted
+  fs.writeFileSync(path.join(root, 'b.txt'), '');
+  const end = Date.now() + 30000; let files = [];
+  while (Date.now() < end && files.length < 2) { await new Promise((r) => setTimeout(r, 100)); files = (await fi.list(root)).files; }
+  assert.deepEqual(files.sort(), ['a.txt', 'b.txt']);
+});

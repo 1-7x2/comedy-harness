@@ -567,3 +567,52 @@ test('release: package.json and package-lock.json get the released number, only 
   assert.match(step, /\[skip ci\]/);
   assert.ok(yml.indexOf('Write the version into package.json') > yml.indexOf('gh release create'), 'after the release is published');
 });
+
+test('main shows its checks: what a manual run writes on its commit', async () => {
+  const { markFor, CONTEXT } = await import('../release/mark.mjs');
+  assert.equal(CONTEXT, 'Full checks');
+  const all = (over = {}) => Object.fromEntries(Object.entries({ plan: 'success', tests: 'success', windows: 'success', linux: 'success', macos: 'success', release: 'success', ...over }).map(([k, result]) => [k, { result, outputs: {} }]));
+  assert.deepEqual(markFor(all()), { state: 'success', description: 'Every check passed on Windows, macOS and Linux' });
+  const jobs = [{ name: 'plan', conclusion: 'success' }, { name: 'tests (macos-15)', conclusion: 'failure' }, { name: 'tests (windows-latest)', conclusion: 'success' }, { name: 'release', conclusion: 'skipped' }, { name: 'mark-result', conclusion: null }];
+  assert.deepEqual(markFor(all({ tests: 'failure', release: 'skipped' }), jobs), { state: 'failure', description: 'Failed: tests (macos-15)' });
+  assert.deepEqual(markFor(all({ tests: 'failure', release: 'skipped' }), []), { state: 'failure', description: 'Failed: tests' }, 'the names could not be read');
+  assert.equal(markFor(all({ tests: 'cancelled', release: 'skipped' })).state, 'error', 'stopped is not passed');
+  assert.equal(markFor(all({ release: 'skipped' })).state, 'error', 'a skipped job is not passed either');
+  assert.equal(markFor({}).state, 'error');
+  assert.ok(markFor(all({ tests: 'failure' }), Array.from({ length: 30 }, (_, i) => ({ name: 'tests (system ' + i + ')', conclusion: 'failure' }))).description.length <= 140);
+
+  const yml = workflow('build.yml'); const job = (name) => new RegExp('\\n  ' + name + ':\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|\\n  #|$)').exec(yml)?.[1] || '';
+  assert.match(job('mark-start'), /if: github\.event_name == 'workflow_dispatch'/);
+  assert.match(job('mark-result'), /if: \$\{\{ always\(\) && github\.event_name == 'workflow_dispatch' \}\}/, 'a failed or stopped run is shown too');
+  assert.match(job('mark-result'), /needs: \[plan, tests, windows, linux, macos, release\]/);
+  for (const j of ['mark-start', 'mark-result']) { assert.match(job(j), /statuses: write/); assert.doesNotMatch(job(j), /contents: write|pull_request/); }
+  assert.doesNotMatch(job('plan') + job('tests') + job('windows') + job('linux') + job('macos'), /: write/, 'what builds and tests can write nothing');
+});
+
+// The real step of build.yml, in a real clone of a stand-in GitHub, with a gh that writes down what it is asked.
+const BASH = process.platform === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : '/bin/bash';
+test('main shows its checks: the version commit gets a clean name and its own full run', { skip: !fs.existsSync(BASH), timeout: 60000 }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-version-commit-'));
+  try {
+    const git = (cwd, ...a) => { const r = spawnSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...a], { cwd, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+    const origin = path.join(dir, 'origin.git'); const repo = path.join(dir, 'repo'); fs.mkdirSync(path.join(repo, 'scripts', 'release'), { recursive: true }); fs.mkdirSync(path.join(dir, 'bin'));
+    git(dir, 'init', '-q', '--bare', '-b', 'main', origin); git(repo, 'init', '-q', '-b', 'main'); git(repo, 'config', 'core.autocrlf', 'false');
+    for (const f of ['set-version.mjs', 'plan.mjs']) fs.copyFileSync(path.join(ROOT, 'scripts', 'release', f), path.join(repo, 'scripts', 'release', f));
+    fs.writeFileSync(path.join(repo, 'package.json'), '{\n  "name": "x",\n  "version": "1.0.4"\n}\n'); fs.writeFileSync(path.join(repo, 'package-lock.json'), '{\n  "name": "x",\n  "version": "1.0.4",\n  "lockfileVersion": 3,\n  "packages": { "": { "name": "x", "version": "1.0.4" } }\n}\n');
+    git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'Merge pull request #1'); git(repo, 'remote', 'add', 'origin', origin); git(repo, 'push', '-q', 'origin', 'main');
+    fs.writeFileSync(path.join(dir, 'bin', 'gh'), '#!/bin/sh\necho "$@" >> "$GH_LOG"\nexit "$' + '{GH_CODE:-0}"\n', { mode: 0o755 });
+    const script = /- name: Write the version into package\.json on main\n[\s\S]*?\n        run: \|\n([\s\S]*?)\n(?=\n| {0,9}\S)/.exec(workflow('build.yml'))[1].replace(/^ {10}/gm, '');
+    const run = (VERSION, extra = {}) => {
+      fs.writeFileSync(path.join(dir, 'step.sh'), 'PATH="$' + 'BIN:$PATH"\n' + script);
+      const r = spawnSync(BASH, ['-e', path.join(dir, 'step.sh').replace(/\\/g, '/')], { cwd: repo, encoding: 'utf8', env: { ...process.env, VERSION, REPO: 'o/r', GH_TOKEN: 'none', BIN: process.platform === 'win32' ? path.join(dir, 'bin').replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, d) => '/' + d.toLowerCase()) : path.join(dir, 'bin'), GH_LOG: path.join(dir, 'gh.log').replace(/\\/g, '/'), GITHUB_STEP_SUMMARY: path.join(dir, 'sum.md').replace(/\\/g, '/'), ...extra } });
+      assert.equal(r.status, 0, r.stdout + r.stderr); return r.stdout;
+    };
+    const asked = () => { try { return fs.readFileSync(path.join(dir, 'gh.log'), 'utf8').trim().split('\n'); } catch { return []; } };
+    run('1.0.5');
+    assert.equal(git(origin, 'log', '-1', '--format=%s', 'main'), 'Version 1.0.5', 'nothing about skipping in the name people see');
+    assert.match(git(origin, 'log', '-1', '--format=%b', 'main'), /\[skip ci\]/, 'the push itself makes no second release');
+    assert.deepEqual(asked(), ['workflow run build.yml --repo o/r --ref main']);
+    run('1.0.5'); assert.equal(asked().length, 1, 'nothing written, nothing started');
+    assert.match(run('1.0.6', { GH_CODE: '1' }), /::warning::The full checks could not be started/, 'the release stays a success');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

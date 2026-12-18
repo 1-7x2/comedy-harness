@@ -9,6 +9,10 @@
 # the labels release/minor and release/major on the merged pull request make a bigger jump). The app's Update button
 # offers it once every check on that commit is green. Two merges close together can become one release: a waiting run
 # makes room for a newer one. Pushing a tag like v1.2.0 releases that version.
+# After a release its number is written into package.json on main. That commit is main's newest one, so the same full
+# checks are started on it by hand: main always shows whether it works, without looking further down its history.
+# On manual runs: the full checks, nothing is published, and the commit shows the result as "Full checks"
+# (scripts/release/mark.mjs), because GitHub shows no mark for a run that was started by hand.
 # On pull requests: skips the slow full-suite tests job (main checks all three systems on merge; ComedyAgent Review runs
 # fast targeted checks immediately), builds every setup, and verifies the release set without publishing. Only a list of
 # the files travels between its jobs, because keeping every run's setups once used up the Actions storage.
@@ -31,6 +35,24 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A manual run: its commit says that the full checks are running, and in the last job (mark-result) how they ended.
+  mark-start:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Show on the commit that the checks are running
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: node scripts/release/mark.mjs start
+
   plan:
     runs-on: ubuntu-latest
     permissions:
@@ -255,7 +277,7 @@ jobs:
       && needs.macos.result == 'success'
       && (github.event_name == 'pull_request' || needs.tests.result == 'success') }}
     runs-on: ubuntu-latest
-    permissions: { contents: write }
+    permissions: { contents: write, actions: write } # actions: to start the checks on the version commit
     env:
       VERSION: ${{ needs.plan.outputs.version }}
       TAG: ${{ needs.plan.outputs.tag }}
@@ -298,9 +320,13 @@ jobs:
           gh release create "$TAG" "${files[@]}" --repo "$REPO" --target "$GITHUB_SHA" --title "Comedy Harness $VERSION" --notes-file notes.md --generate-notes --latest
           echo "Released $TAG: https://github.com/$REPO/releases/tag/$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
       # A clone or a source ZIP then says which release it is: `npm run app` prints package.json's number, which
-      # otherwise stays 1.0.0. Pushed with the workflow's own token, so this commit starts no build or release.
+      # otherwise stays 1.0.0. Pushed with the workflow's own token and marked [skip ci], so the push makes no release of
+      # its own. A manual run (which never publishes) then checks main as it is now and shows the result on it.
       - name: Write the version into package.json on main
         if: env.PUBLISH == 'true' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -308,8 +334,32 @@ jobs:
             git fetch --quiet origin main
             git checkout --quiet -B main origin/main
             if [ "$(node scripts/release/set-version.mjs "$VERSION")" = unchanged ]; then echo "package.json already says $VERSION or higher."; exit 0; fi
-            git commit --quiet -am "Version $VERSION [skip ci]"
-            if git push --quiet origin main; then echo "package.json now says $VERSION." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+            git commit --quiet -am "Version $VERSION" -m "The push makes no release of its own [skip ci]; the full checks are started on this commit by hand."
+            if git push --quiet origin main; then
+              echo "package.json now says $VERSION." | tee -a "$GITHUB_STEP_SUMMARY"
+              gh workflow run build.yml --repo "$REPO" --ref main || echo "::warning::The full checks could not be started on main's newest commit. Start Build setups by hand on main."
+              exit 0
+            fi
             sleep $((try * 5))
           done
           echo "::warning::package.json could not be set to $VERSION: main kept changing. The next release sets it."
+
+  mark-result:
+    needs: [plan, tests, windows, linux, macos, release]
+    if: ${{ always() && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # the names of the jobs that failed
+      statuses: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Show the result on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/release/mark.mjs result

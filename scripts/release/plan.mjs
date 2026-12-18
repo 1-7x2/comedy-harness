@@ -4,7 +4,8 @@
 //   push to main          the next version, published as a GitHub release (a merged pull request = a release)
 //   push of a tag v1.2.3  that version, published
 //   pull request          the next version, built and checked the same way, never published
-//   manual run            the next version, kept as downloads on the run for 3 days, never published
+//   manual run            the next version, kept as downloads on the run for 3 days, never published; its commit shows
+//                         the result (mark.mjs). Every release starts one on main's newest commit.
 //
 // The next version is the newest release plus one patch (1.0.4 -> 1.0.5). The label release/minor on the merged pull
 // request makes it 1.1.0, release/major 2.0.0. A higher version in package.json wins, so a jump can also be made there.
