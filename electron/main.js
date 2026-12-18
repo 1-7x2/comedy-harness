@@ -215,6 +215,12 @@ if (setupMode) {
       const r = await dialog.showOpenDialog(senderWin(e), { title: String(title || 'Choose a Folder'), defaultPath: start || undefined, properties: ['openDirectory', 'createDirectory', 'dontAddToRecent'] });
       return r.canceled ? '' : (r.filePaths[0] || '');
     });
+    // And a file's (an SSH key). ~/.ssh is where they are, when nothing is picked yet.
+    ipcMain.handle('ch:pick-file', async (e, { start, title } = {}) => {
+      if (!fromApp(e)) return '';
+      const r = await dialog.showOpenDialog(senderWin(e), { title: String(title || 'Choose a File'), defaultPath: start && !String(start).startsWith('~') ? start : path.join(app.getPath('home'), '.ssh'), properties: ['openFile', 'showHiddenFiles', 'dontAddToRecent'] });
+      return r.canceled ? '' : (r.filePaths[0] || '');
+    });
     // A chat in a window of its own.
     ipcMain.handle('ch:new-window', (e, { chat } = {}) => {
       if (!fromApp(e)) return false;

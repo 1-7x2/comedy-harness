@@ -17,6 +17,10 @@ import { findJokeTags } from '/tonetag.js';
 import { needsDate, dateNote } from '/datenote.js';
 import { titleFromMessages, firstAsked, isUnnamed, NEW_CHAT } from '/chattitle.js';
 import { fold } from '/chatsearch.js';
+import { readSettings, findSettings } from '/settingsfind.js';
+import { modelSelect, modelList, mountModelLists } from '/modelpick.js';
+import { filterMemories, memoryProjects, alwaysIncluded, toggleAlways } from '/memorylist.js';
+import { toolSources, toolTotal, toolsHtml } from '/toolsview.js';
 import { byDate } from '/chatgroups.js';
 import { moreList, earlierList, nameList } from '/morelist.js';
 import { openTrash, trashCall } from '/trashview.js';
@@ -77,7 +81,7 @@ import { intentText, intentLang } from '/plugins/intents.js';
 import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, COPY_RULE } from '/report.js';
 import { LOOKUP_RULE, LOOKUP_RULE_LEAN, resultsMention, lookupNote, MCP_WORDS, mcpNote, mcpLine, mcpLinkNote } from '/lookup.js';
 import { compactTools, schemaProfile } from '/schema.js';
-import { nextRun as nextRunAt, cronProblem } from '/schedule.js';
+import { nextRun as nextRunAt, cronProblem, weeklyCron, weeklyOf, cronMeaning, TIME_LIMITS, limitMinutes } from '/schedule.js';
 import { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, audioMime, VIDEO_EXT, videoMime, videoFrameTimestamps, fitFrameSize, buildAttachmentParts } from '/wire.js';
 import { isVirtualModel, virtualModelsFromSettings, routeTurn, createTurnRouter, formatRoutedLabel } from '/lib/router.js';
 import { matchRule, badRuleLines } from '/permrules.js';
@@ -98,7 +102,7 @@ import { waitForNet } from '/netretry.js';
 import { WRITE_TOOLS, prepareTurn, findLinks, LINK_RE, MAX_AUTO_LINKS, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } from '/turnloop.js';
 import { appRequest as sharedAppRequest, shipRequest, buildsInOtherWords, reviewVerdict, withReport, guardedRun, pageAt, runTurnLoop, BUSY_BUDGET_MS, factRedoNote } from '/turnloop.js';
 import { reactTools, REACT_MORE, REACT_RULE, REACT_RULE_LEAN, REACT_REPAIR_NOTE, reactSystem, reactMessages, parseReact, reactStreamView } from '/react.js'; // ReAct: the JSON protocol for models without native tools, and thinking out loud
-import { steerNote, hasSteer, parseDelivery } from '/steering.js';
+import { steerNote, hasSteer, parseDelivery, joinsJob } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
 import { testCounts, prCheckCounts } from '/checks.js';
 import { START_SESSION_DESCRIPTION, START_SESSION_PARAMS, MAX_FORKS, othersNote, startBrief, startedText, HERE_TEXT, DISMISSED_TEXT, NO_CHAINS_TEXT, wakeDecision, wakeNote } from '/forks.js';
@@ -2285,10 +2289,30 @@ function renderQueue() {
   const box = $('#queue-list'); if (!box) return;
   const s = state.current;
   const list = s ? state.queued?.get(s.id) || [] : [];
-  box.classList.toggle('hidden', !list.length);
-  if (!list.length) { box.innerHTML = ''; return; }
+  const sent = goingIn(s).map((x) => x.text); // on their way to the running job, not read yet
+  box.classList.toggle('hidden', !list.length && !sent.length);
+  if (!list.length && !sent.length) { box.innerHTML = ''; return; }
   const running = isRunning(s.id);
-  box.innerHTML = `<div class="q-head">${esc(running ? T('Queued: sends when this reply is done') : T('Queued: not sent yet'))}</div>${queueRowsHtml(list, { running, esc, ic, T })}`;
+  box.innerHTML = (sent.length ? `<div class="q-head">${esc(T('Sent: the AI reads it after the step it is on'))}</div>${queueRowsHtml(sent, { sent: true, esc, ic, T })}` : '')
+    + (list.length ? `<div class="q-head">${esc(running ? T('Queued: sends when this reply is done') : T('Queued: not sent yet'))}</div>${queueRowsHtml(list, { running, esc, ic, T })}` : '');
+}
+// What you sent while the AI works and it has not read yet (run.steer, public/steering.js), the context left out.
+const goingIn = (s) => (s && state.running.get(s.id)?.steer || []).filter((x) => x.kind !== 'inject');
+// Taken back before it was read: out of the turn, and off the server's copy (a window that picks the turn up reads that).
+function takeBackSent(s, item) {
+  const run = state.running.get(s.id); if (!run?.steer?.includes(item)) return false;
+  run.steer = run.steer.filter((x) => x !== item);
+  if (run.durable) inboxTake(s.id).then(() => { for (const x of run.steer || []) inboxAdd(s.id, x); });
+  return true;
+}
+function sentAction(act, i) {
+  const s = state.current; const item = goingIn(s)[i]; if (!item || !takeBackSent(s, item)) return;
+  if (act === 'edit') {
+    const input = $('#input');
+    input.value = input.value.trim() ? `${input.value.replace(/\s+$/, '')}\n\n${item.text}` : item.text;
+    autosize(); input.focus(); keepDraft();
+  } else if (act === 'wait') (state.queued ||= new Map()).set(s.id, [...(state.queued.get(s.id) || []), item.text]);
+  updateComposer(); queueChanged(s.id);
 }
 function queueAction(act, i) {
   const s = state.current; if (!s) return;
@@ -2438,6 +2462,25 @@ async function editTags(id) {
   if (r.error) { toast(r.error, true); return; }
   patchChatMeta(id, { tags: r.tags || [] }); renderSidebar();
 }
+// Takes one tag off these chats, or every tag (tag ''). With Undo: what each chat had.
+async function removeTags(ids, tag = '') {
+  const before = ids.map((id) => [id, [...(state.sessions.find((x) => x.id === id)?.tags || [])]]).filter(([, t]) => t.length);
+  const r = await api('/api/sessions/bulk', { method: 'POST', body: JSON.stringify({ ids: before.map(([id]) => id), action: 'untag', ...(tag ? { tag } : {}) }) }).catch((e) => ({ error: e.message, results: [] }));
+  if (r.error) { toast(r.error, true); return false; }
+  for (const x of r.results || []) if (x.ok) patchChatMeta(x.id, { tags: x.tags || [] });
+  renderSidebar();
+  undoToast(tag ? T('Removed #{0}', tag) : T('Removed all tags'), async () => {
+    for (const [id, tags] of before) { const b = await api('/api/sessions/tag', { method: 'POST', body: JSON.stringify({ id, tags }) }).catch(() => null); if (b?.tags) patchChatMeta(id, { tags: b.tags }); }
+    renderSidebar();
+  });
+  return true;
+}
+// Fork from the list: the whole chat, read from disk when it isn't open.
+async function forkById(id) {
+  let s = state.loaded.get(id);
+  if (!s) { const r = await api(`/api/sessions/${encodeURIComponent(id)}`).catch((e) => ({ error: e.message })); if (r.error) { toast(r.error, true); return; } s = prepareChat(r); }
+  forkChat(s);
+}
 // The tools over a list of chats to tick: a filter by title or #tag, Select all (of the ones the filter shows), Select none,
 // and how many are ticked. One per row: .cp-row with data-text and a checkbox.
 const pickRow = (s, on = false) => `<label class="check cp-row" data-text="${esc(fold(`${shownTitle(s.title)} ${(s.tags || []).map((t) => `#${t}`).join(' ')}`))}"><input type="checkbox" value="${esc(s.id)}" ${on ? 'checked' : ''}> <span><span class="notranslate">${esc(shownTitle(s.title))}</span>${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${(s.tags || []).map((t) => `<span class="s-tag notranslate">#${esc(t)}</span>`).join('')}</span></label>`;
@@ -2459,7 +2502,7 @@ function openChatPicker(preselect = []) {
     ${pickTools()}
     <div class="cp-list">${rows || `<p class="empty-note">${esc(T('No chats yet'))}</p>`}</div>
     <div class="modal-actions cp-actions"><span class="muted" id="cp-count"></span><div class="spacer"></div>
-      <button class="btn" data-b="archive">${esc(T('Archive Selected'))}</button><button class="btn" data-b="unarchive">${esc(T('Unarchive Selected'))}</button><button class="btn" data-b="tag">${esc(T('Tag Selected…'))}</button><button class="btn" data-b="export">${esc(T('Export Selected'))}</button><button class="btn danger" data-b="delete">${esc(T('Delete Selected'))}</button><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
+      <button class="btn" data-b="archive">${esc(T('Archive Selected'))}</button><button class="btn" data-b="unarchive">${esc(T('Unarchive Selected'))}</button><button class="btn" data-b="tag">${esc(T('Tag Selected…'))}</button><button class="btn" data-b="untag">${esc(T('Remove Tag…'))}</button><button class="btn" data-b="export">${esc(T('Export Selected'))}</button><button class="btn danger" data-b="delete">${esc(T('Delete Selected'))}</button><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
     const ids = wirePicker(el, (n) => el.querySelectorAll('[data-b]').forEach((b) => { b.disabled = !n; }));
     el.querySelector('[data-x=close]').onclick = closeModal;
     el.querySelectorAll('[data-b]').forEach((b) => b.onclick = async () => {
@@ -2475,6 +2518,13 @@ function openChatPicker(preselect = []) {
           for (const x of r.results || []) if (x.ok) patchChatMeta(x.id, { tags: x.tags || [] });
           renderSidebar();
         }
+        openChatPicker(list); return;
+      }
+      if (act === 'untag') {
+        const tags = [...new Set(list.flatMap((id) => state.sessions.find((x) => x.id === id)?.tags || []))].sort((a, b) => a.localeCompare(b));
+        if (!tags.length) { toast(T('None of these chats has a tag')); return; }
+        const v = await formDialog(T('Remove Tag'), [{ key: 'tag', label: T('Tag'), type: 'select', options: [...tags.map((t) => [t, `#${t}`]), ...(tags.length > 1 ? [['', T('Every Tag')]] : [])] }], T('Remove'));
+        if (v) await removeTags(list, v.tag);
         openChatPicker(list); return;
       }
       if (act === 'delete') {
@@ -2535,7 +2585,7 @@ const wsName = (ws) => (!ws || ws === state.info.home ? 'Home' : ws.split(/[\\/]
 
 function renderPinned() {
   const el = $('#pinned-list'); if (!el) return;
-  const pinned = state.sessions.filter((s) => s.pinned && !chatProject(s)); // project chats are pinned inside their project
+  const pinned = state.sessions.filter((s) => s.pinned && !s.archived && !chatProject(s)); // project chats are pinned inside their project
   el.innerHTML = pinned.map((s) => sessionItem(s)).join('');
 }
 
@@ -2549,7 +2599,7 @@ function renderProjects() {
   }
   el.innerHTML = projs.map((p) => {
     const open = !!q || state.expandedProjects.has(p.id);
-    const chats = state.sessions.filter((s) => chatProject(s)?.id === p.id && (state.showArchived || !s.archived)).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updated - a.updated);
+    const chats = state.sessions.filter((s) => chatProject(s)?.id === p.id && !s.archived).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updated - a.updated);
     const active = state.activeProjectId === p.id || chatProject(state.current)?.id === p.id;
     const children = open ? `<div class="proj-children">${chats.length
       ? chats.map((c) => `<div class="proj-chat ${state.current?.id === c.id ? 'on' : ''}" draggable="true" data-open-id="${esc(c.id)}" title="${esc(shownTitle(c.title))}" data-keep="title">${runDot(c.id)}<span class="t">${esc(shownTitle(c.title))}${c.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(c.id)}${tagsHtml(c, 2)}</span><span class="age">${c.pinned ? pinIcon() : ''}${rel(c.updated)}</span><button class="icon-btn pc-del" data-chat-del title="Delete Chat">${ic('x')}</button></div>`).join('')
@@ -2570,7 +2620,16 @@ function renderProjects() {
   }).join('');
 }
 
+// The archive: above Recently deleted, closed. Open, its chats are right under it, newest first (a chat of a project says
+// which), and nowhere else in the lists.
+function renderArchive() {
+  const el = $('#archive-slot'); if (!el) return;
+  const list = state.sessions.filter((s) => s.archived).sort((a, b) => b.updated - a.updated);
+  if (!list.length) state.showArchived = false;
+  el.innerHTML = list.length ? `<button type="button" class="sb-archived" id="toggle-archived" aria-expanded="${!!state.showArchived}">${ic('box', 'inl')} ${esc(state.showArchived ? T('Hide Archived') : T('Show Archived ({0})', num(list.length)))}</button>${state.showArchived ? `<div class="arch-list">${moreList(list.map((s) => sessionItem(s, chatProject(s)?.name || '')), 8, 'archive')}</div>` : ''}` : '';
+}
 function renderSidebar() {
+  renderArchive();
   // Recently deleted: at the top, above Pinned, so a chat deleted a moment ago comes back without scrolling past every
   // conversation (it used to be the last thing in the list).
   const trash = $('#trash-slot');
@@ -2589,9 +2648,7 @@ function renderSidebar() {
       : '<p class="muted" style="padding:8px 10px">Nothing found. Not even a knock-knock joke.</p>';
     return;
   }
-  const archivedCount = state.sessions.filter((s) => s.archived).length; // project chats too: the button shows them in their project
-  if (!archivedCount) state.showArchived = false;
-  const items = state.sessions.filter((s) => !chatProject(s) && (byFolder || !s.pinned) && (state.showArchived || !s.archived)); // project chats live in their project
+  const items = state.sessions.filter((s) => !chatProject(s) && (byFolder || !s.pinned) && !s.archived); // project chats live in their project, archived ones in the archive
   let h = '';
   if (byFolder) {
     const groups = new Map();
@@ -2604,8 +2661,7 @@ function renderSidebar() {
   } else {
     for (const g of byDate(items, { T, lang: uiLang() })) h += `<div class="group-label${g.month ? ' notranslate' : ''}">${esc(g.label)}</div>${g.items.map((s) => sessionItem(s)).join('')}`;
   }
-  list.innerHTML = (h || `<p class="muted" style="padding:8px 10px">${state.sessions.some((s) => chatProject(s)) ? 'Every chat is in a project. Drag one here to take it out.' : 'No chats yet'}</p>`)
-    + (archivedCount ? `<button type="button" class="sb-archived" id="toggle-archived">${ic('box', 'inl')} ${esc(state.showArchived ? T('Hide Archived') : T('Show Archived ({0})', archivedCount))}</button>` : '');
+  list.innerHTML = (h || `<p class="muted" style="padding:8px 10px">${state.sessions.some((s) => chatProject(s)) ? 'Every chat is in a project. Drag one here to take it out.' : 'No chats yet'}</p>`);
 }
 // Chats running somewhere else right now: another window of the app, the terminal, an automation (lib/runningjobs.js,
 // GET /api/running), looked at every 5 seconds while the window shows. A dot on each in the sidebar, and on the card of
@@ -3225,7 +3281,7 @@ async function renderAuxPaneInner() {
   }
 }
 
-function renderAll() { renderSidebar(); renderHeader(); renderMessages(); renderAttachments(); updateComposer(); }
+function renderAll() { renderSidebar(); renderHeader(); renderMessages(); renderAttachments(); updateComposer(); syncKeyTips(); }
 
 // ------------------------------------------------------------------ following the reply
 // While a reply is written the chat follows it, but only while you're at the bottom. Scrolling up (wheel, touch,
@@ -3532,6 +3588,7 @@ document.addEventListener('click', (e) => {
   if (m) updateMessageEl(s, m);
 });
 function messageInner(s, m) {
+  if (m.unseen) return ''; // (harnessNudge: only the model reads it)
   if (m.role === 'event') {
     const line = lineOf(s, m);
     if (line) return line.hidden ? '' : lineBlock(line.steps, line.key, { live: !!m.pending && state.running.has(s.id) });
@@ -3539,6 +3596,8 @@ function messageInner(s, m) {
     if (m.kind === 'interrupted') return `<div class="muted ev-line">${ic('alert', 'inl')} ${esc(T(m.content))}</div>`;
     if (m.kind === 'fork') return `<div class="muted ev-line fork-done" data-fork="${esc(m.forkId || '')}">${ic('git-branch', 'inl')} ${esc(T('The chat “{0}” finished', m.content))}</div>`;
     if (m.kind === 'spendcap') return `<div class="ev-line spend-line">${ic('alert', 'inl')} ${esc(T(m.content))}${m.detail ? ` <span class="muted notranslate">${esc(m.detail)}</span>` : ''}</div>`;
+    // A message sent while the AI worked, where it read it: your words, so it looks like one of yours.
+    if (m.kind === 'steer' && m.steer === 'message') return `<div class="sent-mid"><div class="bubble">${userTextHtml(m.content)}</div><div class="meta"><span>${esc(T('Sent while it worked'))} · ${new Date(m.ts).toLocaleTimeString(timeLocale(), { hour: '2-digit', minute: '2-digit' })}</span></div></div>`;
     if (m.kind === 'steer') return `<div class="steer-ev">${ic(m.steer === 'inject' ? 'plus' : 'compass', 'inl')}<b>${esc(T(m.steer === 'inject' ? 'Added Context' : 'Steered'))}</b><span class="steer-text">${esc(m.content)}</span></div>`;
     if (m.kind === 'studio') {
       if (m.pending && !state.running.has(s.id)) return ''; // the app closed mid-step
@@ -4004,6 +4063,7 @@ function toolCard(s, tc) {
   const run = state.running.get(s.id);
   const pending = run?.pending.get(tc.id);
   const a = tc.args || {};
+  if (tc.ghAsk && run) return ghAskCard(tc); // GitHub CLI is missing for this step (askGitHubCli)
   if (tc.name === 'start_session' || tc.name === 'hand_off_task') return sessionCard(s, tc, res, pending);
   if (tc.name === 'wrap_up') return ''; // drawn as the next-step box under the job's last answer
   if (tc.name === 'start_chess') return ''; // the board itself is the card
@@ -4829,12 +4889,14 @@ document.addEventListener('click', async (e) => {
   if (!await confirmDialog(T('Uninstall Comedy Harness?'), T('Comedy Harness closes and the uninstaller opens. It shows what it removes and what you keep before it does anything.'), T('Open the Uninstaller'), T('Cancel'))) return;
   api('/api/setup/uninstall-window', { method: 'POST', body: '{}' }).catch((err) => toast(err.message, true));
 });
-// REA still installs in the background on a PC that had none: its tools join as soon as it is there.
+// REA still installs in the background on a PC that had none: its tools join as soon as it is there. Half an hour of
+// waiting, and on a slow line as long as the install runs.
 function waitForRea(tries = 90) {
   setTimeout(async () => {
     const st = await api('/api/rea/status').catch(() => null);
-    if (st?.found) await loadReaTools(true);
-    else if (tries > 1 && !REA_NAMES.length) waitForRea(tries - 1);
+    if (st?.found) { await loadReaTools(true); return; }
+    if (tries <= 1 && !(await api('/api/lsp/status').catch(() => null))?.tools?.running) return;
+    if (!REA_NAMES.length) waitForRea(Math.max(1, tries - 1));
   }, 20000);
 }
 // Other MCP servers (lib/mcpservers.js): the ones added in Customizations → MCP or by an AI with manage_mcp, and a
@@ -4891,7 +4953,7 @@ const WEB_TOOLS = ['web_search', 'web_fetch', 'web_interact', FIND_IMAGES_TOOL];
 // Plain conversation on a local model ("tell me a joke", "what does lowkey mean") does not need 30 tool descriptions
 // in front of it: that is thousands of tokens the PC has to read before the first word comes out. Anything that
 // smells like work on files, code, the web or the PC keeps the full agent.
-const HEAVY_TURN = /```|[\\/][\w.-]+[\\/]|\b[\w-]+\.[a-z]{1,5}\b|@\w|\b(files?|folders?|directory|projects?|repo|code|scripts?|functions?|bugs?|errors?|fix|edit|refactor|implement|build|compile|run|install|commands?|terminal|tests?|commit|git|npm|deploy|read|open|write|create|make|generate|save|delete|rename|move|copy|search|find|look|check|scan|analy[sz]e|review|browse|website|url|link|download|tasks?|todo|plan|schedule|remember|skills?|agents?|continue|proceed|go ahead|do it|yes|yeah|yep|ok|okay|sure|again|retry)\b/i;
+const HEAVY_TURN = /```|[\\/][\w.-]+[\\/]|\b[\w-]+\.[a-z]{1,5}\b|@\w|\b(files?|folders?|directory|projects?|repo|code|scripts?|functions?|bugs?|errors?|fix|edit|refactor|implement|build|compile|run|install|commands?|terminal|tests?|commit|git|github|gh|pull requests?|branch(?:es)?|npm|deploy|read|open|write|create|make|generate|save|delete|rename|move|copy|search|find|look|check|scan|analy[sz]e|review|browse|website|url|link|download|tasks?|todo|plan|schedule|remember|skills?|agents?|continue|proceed|go ahead|do it|yes|yeah|yep|ok|okay|sure|again|retry)\b/i;
 function lightTurn(s, model) {
   // Talk while a chess game is on the board ("go easy on me", "nice move!"): a chat, not a job, for every model (no
   // job nudges: "I'll play fair" is not a step it forgot to take).
@@ -6198,6 +6260,8 @@ function toolResultsShown(s, model, msgs) {
   }
   return shown;
 }
+// What the user wrote while this turn worked and the AI has read (deliverSteer), the context left out.
+const sentMeanwhile = (s) => s.messages.slice(s.messages.map((m) => m.role).lastIndexOf('user') + 1).filter((m) => m.role === 'event' && m.kind === 'steer' && m.steer !== 'inject').map((m) => String(m.content || ''));
 // The anchor for this turn, once it has tool results (agent work in progress).
 function turnAnchor(s, msgs) {
   if (s.mode === 'chat') return '';
@@ -6213,7 +6277,7 @@ function turnAnchor(s, msgs) {
   // the file's content. Its first line keeps it on task; the whole brief is its first message anyway.
   const goal = s.subagent ? (String(words[0] || '').split('\n').map((l) => l.trim()).find(Boolean) || '').slice(0, 200) : taskGoal(words);
   const open = (s.todos || []).filter((t) => t.status !== 'completed').map((t) => t.content);
-  return anchorNote({ goal, done: doneSoFar(calls), open, plan: s.mode === 'plan' });
+  return anchorNote({ goal, done: doneSoFar(calls), open, plan: s.mode === 'plan', also: s.subagent ? [] : sentMeanwhile(s) });
 }
 
 // ------------------------------------------------------------------ streaming
@@ -6711,7 +6775,8 @@ async function runTurn(s, opts = {}) {
       ctx: (tools) => turnCtx(s, model, tools, run),
       stepStart: async () => !(!s.subagent && await spendCapHit(s, model)),
       takeSteer: () => (run.steer?.length ? run.steer.splice(0, run.steer.length) : []), // /steer, /inject, Ctrl+Enter while it worked
-      hasSteer: () => hasSteer(run.steer),
+      // (A plain answer, with no step taken, ends as it is: what you sent meanwhile is then your next message.)
+      hasSteer: () => hasSteer((run.steer || []).filter((x) => x.kind !== 'message' || turnLog(s).some((c) => !c.harness))),
       deliverSteer: (items) => deliverSteer(s, items),
       tools: () => {
         const tools = quiet ? [] : toolsFor(s, model, run.skipTools, run.light, run.noteTurn);
@@ -6858,7 +6923,11 @@ async function runTurn(s, opts = {}) {
     if (!s.subagent) {
       delete s.turnState;
       delete s.handOffOffered; // hand_off_task is offered for the turn in which the user wrote while it worked
-      if (run.steer?.length) (state.injected ||= new Map()).set(s.id, [...(state.injected.get(s.id) || []), ...run.steer]); // not read in time: goes with the next message
+      // Not read in time: a message waits above the box (and is sent now, unless you pressed Stop), the rest goes with the next one.
+      const unread = (run.steer || []).filter((x) => x.kind === 'message').map((x) => x.text); const context = (run.steer || []).filter((x) => x.kind !== 'message');
+      if (run.steer?.length && run.durable) inboxTake(s.id);
+      if (unread.length) { (state.queued ||= new Map()).set(s.id, [...unread, ...(state.queued.get(s.id) || [])]); run.steer = context; queueChanged(s.id); }
+      if (context.length) (state.injected ||= new Map()).set(s.id, [...(state.injected.get(s.id) || []), ...context]);
       if (run.snapTurn && s.workspace) { const turn = run.snapTurn; api('/api/snapshots/turn', { method: 'POST', body: JSON.stringify({ sessionId: s.id, ws: s.workspace, turn, phase: 'end' }) }).then(() => noteDeliverables(s, turn)).catch(() => {}); }
     }
     state.running.delete(s.id);
@@ -7104,11 +7173,11 @@ function turnFor(s) {
   const lastUser = [...(real.messages || [])].reverse().find((m) => m.role === 'user');
   const created = [...new Set([...(real.fileChanges || []), ...(s.fileChanges || [])].filter((f) => f.status === 'added').map((f) => f.path || f.relPath))];
   // chat + id: the server keeps a copy of each file before the AI changes it, by chat and message (rewind).
-  // (What you answered to its questions this turn counts as your words too: "Commit anyway", "Work on main".)
+  // (What you answered to its questions and what you sent while it worked count as your words too: "Commit anyway".)
   const from = lastUser ? real.messages.indexOf(lastUser) + 1 : 0;
   const answers = real.messages.slice(from).filter((m) => m.role === 'tool' && m.toolName === 'ask_user' && m.ok !== false).map((m) => String(m.content || '').slice(0, 500));
   const typed = lastUser ? userWords(lastUser) : '';
-  return { ...turnFlags([typed, ...answers].join('\n')), asked: typed.slice(0, 300), created, ...(s.noCheckpoints ? {} : { chat: real.id, id: lastUser?.id }) };
+  return { ...turnFlags([typed, ...answers, ...sentMeanwhile(real)].join('\n')), asked: typed.slice(0, 300), created, ...(s.noCheckpoints ? {} : { chat: real.id, id: lastUser?.id }) };
 }
 let computerTouched = false; // a model used the computer: turns end by giving the screen back (helpers use their chat's)
 async function executeTool(s, tc, run, asst) {
@@ -7133,6 +7202,7 @@ async function executeTool(s, tc, run, asst) {
     if (pre?.decision === 'allow') tc.hookAllow = true; else if (pre?.decision === 'ask') tc.hookAsk = true;
     if (pre?.updatedInput && typeof pre.updatedInput === 'object') tc.args = pre.updatedInput; // the hook changed the arguments
     r = await executeToolInner(s, tc, run, asst);
+    if (r?.code === 'GH_CLI_SETUP_REQUIRED' && !s.subagent && !s.automation && !run.ghAsked) r = await askGitHubCli(s, tc, run, asst, r);
     const post = await runHooksFor(s, 'PostToolUse', { tool_name: tc.name, tool_input: tc.args || {}, tool_output: String(r?.output ?? '').slice(0, 20000), ok: r?.ok !== false });
     if (r && post?.updatedOutput != null) r.output = post.updatedOutput; // the hook replaced what the AI sees
     const failedHook = r?.ok === false && !r.denied ? await runHooksFor(s, 'PostToolUseFailure', { tool_name: tc.name, tool_input: tc.args || {}, error: String(r?.output ?? '').slice(0, 20000) }) : null;
@@ -7146,6 +7216,41 @@ async function executeTool(s, tc, run, asst) {
     hooks.emit('tool:end', { chat: s, call: tc, ok: r?.ok !== false, ms: Date.now() - t0 });
   }
 }
+// A GitHub step without GitHub CLI, or without being signed in to it: the user is asked, once a turn, on the card of that
+// step. Yes installs it (its own copy, with the download bar) and signs in with a code at github.com; then the step runs
+// again and the job goes on. Before, only the model was told, and whether the user heard about it depended on the model.
+async function askGitHubCli(s, tc, run, asst, r) {
+  run.ghAsked = true;
+  const ask = async (view) => { tc.ghAsk = view; const a = await waitFor(s, tc, run, asst); delete tc.ghAsk; scheduleUpdate(s, asst); return a; };
+  const no = (why) => ({ ...r, output: `${r.output}\n\n[Comedy Harness asked the user about this: ${why} Don't ask again in this turn. Do what works without GitHub, and say what is left to do.]` });
+  if (!r.ghSetup?.installed) {
+    if (await ask({ step: 'install' }) !== 'yes') return no('they don’t want to install GitHub CLI now.');
+    tc.ghAsk = { step: 'installing' }; scheduleUpdate(s, asst); downloadsBar?.poke();
+    const got = await api('/api/github/cli/install', { method: 'POST', body: '{}', signal: run.ac.signal }).catch((e) => ({ ok: false, error: e.message }));
+    delete tc.ghAsk; scheduleUpdate(s, asst);
+    if (!got.ok) { toast(T('Couldn’t install GitHub CLI: {0}', got.error || ''), true); return no(`they said yes, but installing it failed (${got.error}).`); }
+  }
+  let login = await api('/api/github/cli/login', { method: 'POST', body: '{}' }).catch((e) => ({ status: 'failed', error: e.message }));
+  if (login.status === 'waiting') {
+    // Entering the code at github.com is enough: the card closes by itself once gh is signed in.
+    const timer = setInterval(async () => { const now = await api('/api/github/cli/login').catch(() => null); if (now && now.status !== 'waiting') { login = now; run.pending.get(tc.id)?.('signed-in'); } }, 2000);
+    const a = await ask({ step: 'login', code: login.code, url: login.url }); clearInterval(timer);
+    if (a !== 'signed-in') { api('/api/github/cli/login', { method: 'DELETE' }).catch(() => {}); return no('GitHub CLI is installed, but they don’t want to sign in now.'); }
+  }
+  if (login.status !== 'done') { toast(T('Couldn’t sign in to GitHub: {0}', login.error || ''), true); return no(`GitHub CLI is installed, but signing in didn’t work (${login.error || 'stopped'}).`); }
+  toast(T('Signed in via gh CLI'));
+  tc.again = (tc.again || 0) + 1; // (a run of its own on the server: the first one is over)
+  return executeToolInner(s, tc, run, asst);
+}
+// Its card (public/style.css .ask-card): what is needed, and the two answers.
+function ghAskCard(tc) {
+  const g = tc.ghAsk; const btn = (v, label, main = false) => `<button type="button" class="btn small${main ? ' primary' : ''}" data-answer="${v}">${esc(label)}</button>`;
+  const q = (text) => `<div class="ask-q">${ic('help', 'inl')}<span>${esc(text)}</span></div>`;
+  if (g.step === 'installing') return `<div class="ask-card" data-tc="${esc(tc.id)}"><div class="status-line"><span class="spin"></span><b class="shimmer">${esc(T('Installing GitHub CLI…'))}</b></div></div>`;
+  if (g.step === 'install') return `<div class="ask-card" data-tc="${esc(tc.id)}">${q(T('This step needs GitHub CLI, and it isn’t installed on this PC. Install it now?'))}<p class="help">${esc(T('It is downloaded from its own GitHub page, checked, and kept in Comedy Harness’s folder. Then you sign in to GitHub and the job goes on.'))}</p><div class="opts">${btn('yes', T('Install GitHub CLI'), true)}${btn('no', T('Not Now'))}</div></div>`;
+  return `<div class="ask-card" data-tc="${esc(tc.id)}">${q(T('Sign in to GitHub with this code, and the job goes on by itself:'))}<div class="gh-code"><code class="notranslate">${esc(g.code)}</code><button type="button" class="btn small" data-gh-copy="${esc(g.code)}">${esc(T('Copy'))}</button></div><div class="opts"><a class="btn small primary" href="${esc(g.url)}" target="_blank" rel="noopener">${esc(T('Open GitHub'))}</a>${btn('no', T('Not Now'))}</div></div>`;
+}
+document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-gh-copy]'); if (b) { navigator.clipboard.writeText(b.dataset.ghCopy); toast(T('Copied')); } });
 // A tool call to the server. With onChunk, the server streams what the tool prints while it runs (NDJSON: chunk
 // lines, then the result), so a long command shows its output live. Aborting the request stops the command.
 // onNested: the tool calls a run_code script makes, as each starts and ends.
@@ -7504,7 +7609,7 @@ async function executeToolInner(s, tc, run, asst) {
     // The chat's preset and added folders go along: the server holds the Sandbox and the other hard limits whatever
     // was approved here (server.js toolLimits).
     // grants, hook and mode let the server apply the same rules (public/approval.js) as needsApproval did here.
-    const base = { args: a, workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), toolCallId: tc.id, runId: !s.subagent && run?.durable ? runIdFor(s.id, asst?.id, tc.id) : '' }; // (runId: the server keeps the run going when this window goes away)
+    const base = { args: a, workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), toolCallId: tc.id, runId: !s.subagent && run?.durable ? runIdFor(s.id, asst?.id, tc.again ? `${tc.id}-r${tc.again}` : tc.id) : '' }; // (runId: the server keeps the run going when this window goes away)
     let res = await toolPost(tc.name, { ...base, approval }, run.ac.signal, live, nestedLive);
     if (res.needsConfirmation && !approval) { // the server wants an OK the page did not ask for (a download, a rule, the allowlist)
       if (permOf(s) === 'dontask') return { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` };
@@ -8202,7 +8307,7 @@ async function findVaultFor(s, run, { request, intent, fresh, broken, ask }) {
   const ev = await studioStep(s, run, 'vault-scan', '', async () => {
     // Read fresh each time: a vault created in Obsidian a minute ago must count, or "the only vault" could be wrong.
     const info = await api(`/api/obsidian?scan=1&fresh=1&workspace=${encodeURIComponent(s.workspace || '')}`, { signal });
-    return { studio: { kind: 'vault-needed', found: info.found || [], installed: info.installed !== false, canInstall: !!info.canInstall, size: info.download?.size || '' } };
+    return { studio: { kind: 'vault-needed', found: info.found || [], installed: info.installed !== false, canInstall: !!info.canInstall, via: info.installVia || '', size: info.download?.size || '' } };
   });
   if (!ev.ok) { ev.studio = { kind: 'vault-needed', found: [], installed: true }; scheduleUpdate(s, ev); } // the folder picker still works
   let found = ev.studio.found || [];
@@ -8230,7 +8335,7 @@ async function findVaultFor(s, run, { request, intent, fresh, broken, ask }) {
   const reply = broken ? `Your vault folder \`${broken.path}\` can’t be used (${broken.error}). Pick ${found.length ? 'a vault' : 'it again'} above, then I’ll carry on.`
     : found.length > 1 ? `Your Obsidian app has ${found.length} vaults${c.hunted && c.usedRea ? ' (found with REA’s help)' : ''}. Which one should notes go to? Pick it above, or tell me its name, and I’ll carry on with your request.`
       : found.length ? 'Which Obsidian vault should notes go to? Pick it above, and I’ll carry on with your request.'
-        : !c.installed ? `I couldn’t find Obsidian or any Obsidian vault on this PC. Notes are made for Obsidian, so please install it first. ${c.canInstall ? `I can do it for you: **Install Obsidian** above downloads its installer from obsidian.md (${c.size || 'about 340 MB'}) and installs it with winget. Or you can` : 'You can'} download it yourself from [obsidian.md](https://obsidian.md/download). After that I’ll make the note.`
+        : !c.installed ? `I couldn’t find Obsidian or any Obsidian vault on this PC. Notes are made for Obsidian, so please install it first. ${c.canInstall ? `I can do it for you: ${c.via === 'release' ? '**Install Obsidian** above downloads it from Obsidian’s own GitHub page, checks it and installs it. Or you can' : `**Install Obsidian** above downloads its installer from obsidian.md (${c.size || 'about 340 MB'}) and installs it with winget. Or you can`}` : 'You can'} download it yourself from [obsidian.md](https://obsidian.md/download). After that I’ll make the note.`
           : `Obsidian is installed, but it has no vault yet${searched}. Please create one first: open Obsidian and choose **Create new vault** (**Open Obsidian** above). Tell me when it’s done and I’ll make the note.`;
   ask(reply, { kind: !found.length && !c.installed && c.canInstall ? 'note-install' : 'note-vault', request, intent });
   return null;
@@ -8240,7 +8345,7 @@ async function installObsidianStep(s, run) {
   const ev = await studioStep(s, run, 'obsidian-install', '', async () => {
     const r = await api('/api/obsidian/install', { method: 'POST', body: '{}', signal: run.ac.signal });
     if (!r.ok) throw new Error(String(r.output || 'winget didn’t finish').split('\n').slice(-2).join(' '));
-    return { studio: { kind: 'note-installed', already: !!r.already }, note: 'Obsidian is installed now.' };
+    return { studio: { kind: 'note-installed', already: !!r.already, via: [...s.messages].reverse().find((m) => m.studio?.kind === 'vault-needed')?.studio?.via || '' }, note: 'Obsidian is installed now.' };
   });
   return ev.ok;
 }
@@ -8585,22 +8690,32 @@ async function runHooksFor(s, event, payload = {}) {
 // A Windows notification while the window is in the background or not focused: a reply that finished, or the AI
 // waiting for your OK or your answer. Clicking it brings the chat back. Only in the desktop app (the browser version
 // would have to ask for permission first); Settings → General turns it off.
+// A notification of the system, while Comedy Harness isn't the window you are in: the desktop app's own (with an Open
+// button), or the browser's once you allowed it. A click opens the chat.
+const plainNote = (t) => String(t || '').replace(/[#*_`>]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 160);
+function showNotification({ title, body = '', chat = '', tag = '' }) {
+  if (state.settings.notify === false || (document.hasFocus() && !document.hidden)) return;
+  if (window.comedyDesktop?.notify) { window.comedyDesktop.notify({ title, body: plainNote(body), chat }); return; }
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  try {
+    const n = new Notification(title, { body: plainNote(body), tag: `ch-${tag || chat}`, icon: '/icon.png' });
+    n.onclick = () => { window.focus(); if (chat && state.current?.id !== chat) refreshSessions().catch(() => {}).then(() => openSession(chat)); n.close(); };
+  } catch { /* not supported here */ }
+}
+// The browser asks the user once whether Comedy Harness may notify: when an automation is saved, or from Settings.
+// Resolves to 'granted' | 'denied' | 'default', or '' where there is nothing to ask (the desktop app).
+async function askNotifications({ again = false } = {}) {
+  if (window.comedyDesktop?.notify || typeof Notification === 'undefined') return '';
+  if (Notification.permission !== 'default') return Notification.permission;
+  try { if (!again && localStorage.getItem('ch.notifyAsked') === '1') return 'default'; localStorage.setItem('ch.notifyAsked', '1'); } catch { /* storage blocked */ }
+  try { return await Notification.requestPermission(); } catch { return 'default'; }
+}
 function notify(kind, s, text) {
   if (s && !s.subagent) runHooksFor(s, 'Notification', { kind, message: String(text || '').slice(0, 1000) }); // your Notification hooks (not waited for)
   if (state.settings.notify === false) return;
   if (document.hasFocus() && !document.hidden) return;
   const chat = s?.subagent ? chatOf(s.id) || s : s;
-  if (window.comedyDesktop?.notify) { // the desktop app: a notification with an Open button that opens this chat
-    window.comedyDesktop.notify({ title: kind === 'ok' ? T('Needs your OK in “{0}”', shownTitle(chat?.title)) : T('Done in “{0}”', shownTitle(chat?.title)), body: String(text || '').replace(/[#*_`>]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 160), chat: chat?.id || '' });
-    return;
-  }
-  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  try {
-    const n = new Notification(kind === 'ok' ? T('Needs your OK in “{0}”', shownTitle(chat?.title)) : T('Done in “{0}”', shownTitle(chat?.title)), {
-      body: String(text || '').replace(/[#*_`>]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 160), tag: `ch-${chat?.id || ''}-${kind}`, icon: '/icon.png',
-    });
-    n.onclick = () => { window.focus(); if (chat?.id && state.current?.id !== chat.id) openSession(chat.id); n.close(); };
-  } catch { /* not supported here */ }
+  showNotification({ title: kind === 'ok' ? T('Needs your OK in “{0}”', shownTitle(chat?.title)) : T('Done in “{0}”', shownTitle(chat?.title)), body: text, chat: chat?.id || '', tag: `${chat?.id || ''}-${kind}` });
 }
 
 // ---- the desktop app's extras on the page (electron/desktop.js, preload.cjs)
@@ -9281,12 +9396,16 @@ async function send(opts = {}) {
     if (opts.queue !== true && !opts.steer) { stopRun(s.id); return; }
     const waiting = input.value.trim();
     if (!waiting) return;
+    // A question of the AI waits (ask_user): what you type here is your answer to it.
+    if (!/^\//.test(waiting) && answerAsk(s, waiting)) { input.value = ''; hideSlash(); updateComposer(); keepDraft(); return; }
+    // Files and quotes only go with a message of their own: they stay in the box with its text.
+    if (boxAtts.length || boxQuotes.length) { toast(T('Files and quotes go along once this reply is done. Your message stays in the box: press Enter again then, or remove them to send only the text now.')); return; }
     // The pull request question waits under the answer: going on with something else is "Not Now".
     for (const [id, answer] of state.running.get(s.id)?.pending || []) if (s.messages.some((m) => m.prAsk && m.toolCalls?.[0]?.id === id)) answer('');
     // The AI sleeps on a timer: a message wakes it and reaches it at once, instead of waiting for the reply to end
     // (what it waits for may be done already).
     if (isAsleep(s.id) && !opts.steer && !/^\//.test(waiting)) {
-      const run = state.running.get(s.id); const d = { kind: 'steer', text: waiting };
+      const run = state.running.get(s.id); const d = { kind: 'message', text: waiting };
       (run.steer ||= []).push(d);
       if (run.durable) inboxAdd(s.id, d);
       input.value = ''; hideSlash(); updateComposer(); keepDraft();
@@ -9295,7 +9414,9 @@ async function send(opts = {}) {
       return;
     }
     // Ctrl+Enter, "/steer …" or "/inject …" reach the running turn at its next step (public/steering.js): no Stop.
-    const d = parseDelivery(waiting) || (opts.steer ? { kind: 'steer', text: waiting } : null);
+    // Plain Enter does the same for a job with steps (joinsJob): what it is doing is finished first, then it reads your
+    // message, and something new goes on its task list. A plain reply, or Settings → General, keeps it for after the reply.
+    const d = parseDelivery(waiting) || (opts.steer ? { kind: 'steer', text: waiting } : joinsJob({ text: waiting, mode: s.mode, when: state.settings.midJobSend }) ? { kind: 'message', text: waiting } : null);
     if (d) {
       if (!d.text) { toast(T('/steer or Ctrl+Enter: the AI reads it at its next step. /inject: context only.')); return; }
       const run = state.running.get(s.id);
@@ -9303,6 +9424,7 @@ async function send(opts = {}) {
       if (run.durable) inboxAdd(s.id, d); // (kept on the server too: a window that picks the turn up still has it)
       input.value = ''; hideSlash(); updateComposer(); keepDraft();
       if (isAsleep(s.id)) wake(api, s.id, 'message');
+      if (d.kind === 'message') { if (run.pending.size) toast(T('The AI waits for your OK first. It reads your message after that.')); return; } // (the row above the box says the rest)
       toast(d.kind === 'inject' ? 'Added: the AI reads it as context at its next step.' : 'Steering: the AI reads it at its next step.');
       return;
     }
@@ -9440,6 +9562,22 @@ function walkSent(input, step) {
   autosize(); updateComposer(); keepDraft();
   return true;
 }
+// The AI's question that waits for an answer (ask_user), answered with words typed in the message box: they count as
+// your own answer, with what you had picked on its card. False when no question waits.
+function answerAsk(s, text) {
+  const run = state.running.get(s.id); if (!run?.pending?.size) return false;
+  const tc = s.messages.filter((m) => !m.prAsk).flatMap((m) => m.toolCalls || []).find((t) => t.name === 'ask_user' && run.pending.has(t.id)); if (!tc) return false;
+  const specs = askSpecs(tc.args || {}); const done = run.pending.get(tc.id);
+  if (specs.length > 1) {
+    const st = askManyState(tc, specs); const answers = specs.map((sp, i) => askManyAnswer(sp, st, i));
+    askMany.delete(tc.id);
+    if (answers.some(Boolean)) { tc.answers = answers; done(`${askAnswersText(specs, answers)}\nThe user also wrote: ${text}`); } else done(text);
+    return true;
+  }
+  const picks = [...(askPicks.get(tc.id) || [])]; askPicks.delete(tc.id);
+  done(askAnswerText(specs[0] || askSpec(tc.args || {}), picks, text));
+  return true;
+}
 // A queued message goes out by itself, without touching what is in the box now.
 function sendQueued(s, text) { if (state.current?.id === s.id && String(text || '').trim()) send({ text }); }
 // Retry: the last answer again, the old one kept as a branch (< 1/2 >). With a model (Retry with…, the arrow beside
@@ -9519,7 +9657,9 @@ function updateComposer() {
   $('#hint-text').textContent = state.editing ? 'Editing a message: sending replaces it and everything after it · Esc to cancel'
     : running && queued?.length > 1 ? T('Queued: “{0}” and {1} more send when this reply is done · ↑ edits the last · Esc stops the reply', shortQ, queued.length - 1)
     : running && queued?.length ? T('Queued: “{0}” sends when this reply is done · ↑ edits it · Esc stops the reply', shortQ)
+    : running && goingIn(s).at(-1)?.kind === 'message' ? T('“{0}” reaches the AI after this step · ↑ edits it · Esc stops the reply', shortText(goingIn(s).at(-1).text))
     : running && state.running.get(s.id)?.steer?.length ? T('Steering: “{0}” reaches the AI at its next step · Esc stops the reply', shortText(userSteerText(state.running.get(s.id).steer)))
+    : running && joinsJob({ text: 'x', mode: s.mode, when: state.settings.midJobSend }) ? T('Working… Esc heckles it off stage · Enter sends it a message: it reads it after this step')
     : running ? 'Working… Esc heckles it off stage · Enter queues your next message · Ctrl+Enter steers it now'
     : s && state.injected?.get(s.id)?.length ? T('Context kept for your next message: “{0}”', shortText(userSteerText(state.injected.get(s.id))))
       : s?.messages.length ? 'Enter to send · Shift+Enter for a new line' : 'Enter to send · drop files anywhere · / for actions · @ for files, notes, skills, chats';
@@ -9804,6 +9944,7 @@ async function runSlash(text) {
       if (!arg) { toast('Ask it like this: /btw what does this function return?'); return true; }
       openBtw(s, arg); return true;
     case '/fast': toggleFast(s); return true;
+    case '/tools': toolsQuery = arg; openCustomizationsModal('tools'); return true;
     case '/recap': openBtw(s, RECAP_QUESTION); return true;
     case '/bg': {
       if (!arg) { toast(T('Say what it should do: /bg run the tests and fix what fails')); return true; }
@@ -9866,7 +10007,7 @@ async function runSlash(text) {
     }
     case '/help': { // written in the app's language (a reply's text is never translated afterwards)
       const groups = groupCommands(allCommands(), commandGroups()).map((g) => `**${T(g.title)}**\n\n${g.items.map((x) => `- \`${x.c}\`${x.also?.length ? ` (${x.also.map((a) => `\`${a}\``).join(', ')})` : ''} — ${x.own ? x.d : T(x.d)}`).join('\n')}`);
-      s.messages.push({ id: uid(), role: 'assistant', content: `${groups.join('\n\n')}\n\n**${T('Mentions:')}** \`@file\`, \`@folder/\`, \`@image\`, \`@artifact:name\`, \`@note:name\`, \`@skill:name\`, \`@rule:name\`, \`@terminal\`, \`@chat:name\`\n\n**${T('Shortcuts:')}** ${T('Ctrl+N new chat · Ctrl+K search · Esc stop')}`, toolCalls: [], model: { name: 'help' }, ts: Date.now() });
+      s.messages.push({ id: uid(), role: 'assistant', content: `${groups.join('\n\n')}\n\n**${T('Mentions:')}** \`@file\`, \`@folder/\`, \`@image\`, \`@artifact:name\`, \`@note:name\`, \`@skill:name\`, \`@rule:name\`, \`@terminal\`, \`@chat:name\`\n\n**${T('Shortcuts:')}** ${[...Object.keys(KEY_ACTIONS).filter((a) => keyText(a)).map((a) => `\`${keyText(a)}\` ${T(KEY_ACTIONS[a].label)}`), `\`Esc\` ${T('Stop the Reply')}`].join(' · ')}\n\n${T('Every shortcut can be changed in Settings → General → Keyboard Shortcuts.')}`, toolCalls: [], model: { name: 'help' }, ts: Date.now() });
       touch(s); renderMessages(); return true;
     }
     default: return false;
@@ -10977,7 +11118,8 @@ function formDialog(title, fields, okText = 'Save') {
     const input = (f, i) => (f.options
       ? `<select id="fd-${i}">${f.options.map(([v, l]) => `<option value="${esc(v)}" ${v === f.value ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
       : f.multiline ? `<textarea id="fd-${i}" class="${f.mono ? 'mono notranslate' : 'notranslate'}" spellcheck="false" placeholder="${esc(f.placeholder || '')}">${esc(f.value || '')}</textarea>`
-        : `<input type="text" id="fd-${i}" class="notranslate" value="${esc(f.value || '')}" placeholder="${esc(f.placeholder || '')}" spellcheck="false">`);
+        : f.browse ? `<div class="with-browse"><input type="text" id="fd-${i}" class="notranslate" value="${esc(f.value || '')}" placeholder="${esc(f.placeholder || '')}" spellcheck="false"><button type="button" class="btn" data-browse="#fd-${i}" data-purpose="${esc(f.browse)}"${f.under ? ` data-under="${esc(f.under)}"` : ''}>${esc(T('Browse…'))}</button></div>`
+          : `<input type="text" id="fd-${i}" class="notranslate" value="${esc(f.value || '')}" placeholder="${esc(f.placeholder || '')}" spellcheck="false">`);
     openModal(`<h2>${esc(title)}</h2>${fields.map((f, i) => `<div class="field" style="margin-top:12px"><label for="fd-${i}">${esc(f.label)}</label>${input(f, i)}</div>`).join('')}
       <div class="modal-actions"><button class="btn" data-x="no">Cancel</button><button class="btn primary" data-x="yes">${esc(okText)}</button></div>`, (el) => {
       const get = () => Object.fromEntries(fields.map((f, i) => [f.key, $(`#fd-${i}`, el).value]));
@@ -10999,7 +11141,7 @@ function formDialog(title, fields, okText = 'Save') {
 // Settings each tab's "Reset to Defaults" puts back. Saved API keys are kept; "Remove" clears one.
 const RESETTABLE = {
   // everything the General page saves but your name (checked by scripts/checks/roadmap-part1.test.mjs)
-  general: ['defaultWorkspace', 'instructions', 'autoTitle', 'ghostSuggest', 'ghostSuggestLocal', 'showConfidence', 'jokes', 'webSearch', 'notify', 'updateCheck', 'loadingScreen', 'aiBranches', 'videoFrames', 'oldPicsOnRequest', 'forkWake', 'ideAutoConnect', 'outputStyle', 'fastModel', 'fallbackModels', 'persistentTerminals'],
+  general: ['defaultWorkspace', 'instructions', 'autoTitle', 'ghostSuggest', 'ghostSuggestLocal', 'showConfidence', 'jokes', 'webSearch', 'notify', 'updateCheck', 'loadingScreen', 'aiBranches', 'midJobSend', 'videoFrames', 'oldPicsOnRequest', 'forkWake', 'ideAutoConnect', 'outputStyle', 'fastModel', 'fallbackModels', 'persistentTerminals'],
   models: ['providerUrls', 'extraModels', 'ollamaUrl', 'contextLength', 'githubUseCli'],
 };
 let settingsProvider = null; // provider shown in the Models & Keys form
@@ -11016,7 +11158,7 @@ function providerFormHtml(st) {
     const err = state.models.errors[x.id];
     return `<div class="model-row" data-prov="${esc(x.id)}"><div class="grow"><div class="mr-name notranslate">${esc(x.name)}</div>
       <div class="mr-info">${esc(st.keys?.[x.id] ? T('key {0}', st.keys[x.id]) : st.oauthStatus?.[x.id]?.signedIn ? T('signed in') : T('no key'))} · ${esc(many(n, '1 model', '{0} models'))}${err ? ` · <span style="color:var(--bad)">${esc(err)}</span>` : ''}</div></div>
-      <button class="btn small" data-pv="edit">Edit</button><button class="btn small danger" data-pv="remove">Remove</button></div>`;
+      <button class="btn small" data-pv="check">${esc(T('Check'))}</button><button class="btn small" data-pv="edit">Edit</button><button class="btn small danger" data-pv="remove">Remove</button></div>`;
   }).join('');
   return `
     <p class="sub">Add keys for as many providers as you like; their models show up in the model picker. Keys stay in this computer’s data folder, are only sent to that provider, and are never exported.</p>
@@ -11297,6 +11439,19 @@ function toggleFast(s) {
   else { s.fastThink = s.think || 'on'; s.think = 'off'; toast(T('Fast Mode on: thinking off')); }
   touch(s); renderModelButton();
 }
+// The modes in the order a shortcut goes through them (your own modes are in the mode menu).
+function nextMode() {
+  const s = state.current; if (!s) return;
+  const order = Object.keys(MODES); const next = order[(order.indexOf(s.mode) + 1) % order.length];
+  setMode(next); toast(T(MODES[next].label));
+}
+function copyLastReply() {
+  const m = [...(state.current?.messages || [])].reverse().find((x) => x.role === 'assistant' && String(x.content || '').trim());
+  if (!m) { toast(T('No reply to copy yet')); return; }
+  navigator.clipboard.writeText(m.content); toast(T('Copied'));
+}
+// A tab of the side panel: shows it, and closes the panel when it is the one that shows already.
+const sideTab = (tab) => () => { const panel = $('#side-panel'); if (state.auxTab === tab && panel && !panel.classList.contains('hidden')) $('#toggle-panel')?.click(); else { panel?.classList.remove('hidden'); $(`[data-aux="${tab}"]`)?.click(); } };
 // Keyboard shortcuts: settings.keybindings { action: "ctrl+shift+n" } over the defaults; "" turns one off.
 const KEY_ACTIONS = {
   newChat: { label: 'New Chat', key: 'ctrl+n', run: () => newChat() },
@@ -11311,10 +11466,32 @@ const KEY_ACTIONS = {
   fast: { label: 'Fast Mode On or Off', key: 'ctrl+shift+f', run: () => state.current && toggleFast(state.current) },
   focusMode: { label: 'Focus Mode On or Off', key: 'alt+shift+f', run: () => toggleFocusMode() },
   findInPage: { label: 'Find in Page', key: 'ctrl+f', run: () => window.comedyFind?.() },
+  modelMenu: { label: 'Open the Model Menu', key: 'alt+shift+m', run: () => $('#model-btn')?.click() },
+  switchMode: { label: 'Switch to the Next Mode', key: 'alt+m', run: () => nextMode() },
+  copyReply: { label: 'Copy the Last Reply', key: 'alt+shift+c', run: () => copyLastReply() },
+  // (without keys of their own until you pick some)
+  paneTasks: { label: 'Side Pane: Tasks', key: '', run: sideTab('todo') },
+  paneArtifacts: { label: 'Side Pane: Artifacts', key: '', run: sideTab('artifacts') },
+  paneAgents: { label: 'Side Pane: Agents', key: '', run: sideTab('subagents') },
+  paneTerms: { label: 'Side Pane: Terms', key: '', run: sideTab('tasks') },
+  paneFiles: { label: 'Side Pane: Files', key: '', run: sideTab('files') },
+  paneBrowser: { label: 'Side Pane: Browser', key: '', run: sideTab('browser') },
 };
 // A Mac's usual keys for back and forward; Option with an arrow moves by a word there.
 if (MAC) { KEY_ACTIONS.prevChat.key = 'ctrl+['; KEY_ACTIONS.nextChat.key = 'ctrl+]'; }
 const keysNow = () => Object.fromEntries(Object.entries(KEY_ACTIONS).map(([a, v]) => [a, (state.settings.keybindings && a in state.settings.keybindings ? state.settings.keybindings[a] : v.key) || '']));
+// The keys of an action as they are now, for tooltips, menus and /help: "Ctrl+N", "⌘N", or '' when it has none.
+const keyText = (action) => { const k = keysNow()[action]; return k ? keyCaps(k).join(MAC ? '' : '+') : ''; };
+// The buttons whose tooltip names a shortcut: the one you have now, not the one it came with.
+const KEY_TIPS = { newChat: ['#new-chat', 'New Chat'], search: ['#nav-search', 'Search Chats'], focusMode: ['#focus-btn', 'Focus Mode'], prevChat: ['#nav-back', 'Previous Chat'], nextChat: ['#nav-fwd', 'Next Chat'], toggleSidebar: ['#open-sidebar', 'Toggle Sidebar'], togglePane: ['#toggle-panel', 'Tasks, Artifacts, Subagents, Terminals, Files & Browser'] };
+function syncKeyTips() {
+  for (const [action, [sel, name]] of Object.entries(KEY_TIPS)) {
+    const el = $(sel); if (!el) continue;
+    const keys = keyText(action); el.dataset.keep = 'title'; el.title = keys ? `${T(name)} (${keys})` : T(name);
+  }
+  const box = $('#search'); const k = keysNow().search; // (the search box names its keys too)
+  if (box) { box.dataset.keep = 'placeholder'; box.placeholder = k ? `${T('Search Chats')}  ·  ${keyCaps(k).join(' ')}` : T('Search Chats'); }
+}
 function keyAction(e) {
   if (['control', 'shift', 'alt', 'meta'].includes(String(e.key).toLowerCase())) return '';
   const name = keyName(e);
@@ -11377,7 +11554,7 @@ function openKeys() {
     paint();
     el.querySelector('[data-x=close]').onclick = closeModal;
     el.querySelector('[data-x=reset]').onclick = () => { for (const a of Object.keys(KEY_ACTIONS)) vals[a] = KEY_ACTIONS[a].key; stop(); };
-    el.querySelector('[data-x=save]').onclick = async () => { await putSettings({ keybindings: { ...vals } }); toast(T('Saved')); closeModal(); };
+    el.querySelector('[data-x=save]').onclick = async () => { await putSettings({ keybindings: { ...vals } }); syncKeyTips(); toast(T('Saved')); closeModal(); };
   });
 }
 // A chat the terminal (or an automation) is writing: shown as it grows, while this page is not running it.
@@ -11395,10 +11572,15 @@ async function tailOutsideChat() {
 }
 setInterval(tailOutsideChat, 2000);
 
-function openSettings(tab = 'general') {
+// What the model lists of settings and forms are made of (public/modelpick.js): the models of the model menu.
+const pickModels = () => physicalModels().map((m) => ({ provider: m.provider, name: m.name }));
+const pickOpts = (none) => ({ none, groupName: (p) => (p === 'ollama' ? 'Ollama' : providerName(p)), gone: T('not available now') });
+const SETTINGS_TABS = [['general', 'General'], ['models', 'Models & Keys'], ['permissions', 'Permissions'], ['obsidian', 'Obsidian'], ['about', 'About']];
+// find: the id of a setting to go to once the page is drawn (the search box above the tabs).
+function openSettings(tab = 'general', find = null) {
   const st = state.settings;
   const pConf = st.permissions || {};
-  const tabs = [['general', 'General'], ['models', 'Models & Keys'], ['permissions', 'Permissions'], ['obsidian', 'Obsidian'], ['about', 'About']];
+  const tabs = SETTINGS_TABS;
   const body = {
     general: `
       <div class="field"><label>Language</label><button class="btn lang-current" id="s-lang" type="button">${ic('globe')}<span class="notranslate">${esc(langInfo(uiLang()).native)}</span>${ic('chev', 'sm')}</button>
@@ -11420,6 +11602,7 @@ function openSettings(tab = 'general') {
       <label class="check"><input type="checkbox" id="s-conf" ${st.showConfidence !== false ? 'checked' : ''}> <span>Show a confidence estimate under answers from local models</span></label>
       <label class="check"><input type="checkbox" id="s-jokes" ${st.jokes ? 'checked' : ''}> <span>Comedy flavor (taglines and loading jokes). Turn off if you’re having a serious day.</span></label>
       <label class="check"><input type="checkbox" id="s-boot" ${st.loadingScreen !== false ? 'checked' : ''}> <span>${esc(T('Show the loading screen when Comedy Harness opens: it checks that everything is loaded and works, and you can skip it.'))}</span></label>
+      <label class="check"><input type="checkbox" id="s-midjob" ${st.midJobSend !== 'done' ? 'checked' : ''}> <span>${esc(T('Read what I send while it works right after its current step'))} <span class="muted">${esc(T('The AI finishes what it is doing, then reads your message and puts new requests on its task list. Off: your message waits until the whole reply is done.'))}</span></span></label>
       <label class="check"><input type="checkbox" id="s-ai-branches" ${st.aiBranches !== false ? 'checked' : ''}> <span>${esc(T('In a Git project, the AI works on a new branch instead of main. It gives the branch a fitting name before a pull request, and you can rename it in the message box.'))}</span></label>
       <label class="check"><input type="checkbox" id="s-update-check" ${st.updateCheck !== false ? 'checked' : ''}> <span>${esc(T('Check GitHub for a newer release of Comedy Harness. The Update button shows only when every check on that release passed.'))}</span></label>
       <label class="check"><input type="checkbox" id="s-pty" ${st.persistentTerminals ? 'checked' : ''}> <span>${esc(T('Keep terminals running when the app reloads'))} <span class="muted">${esc(T('The Terms pane’s shells and what they printed live in a small background program, so they survive a restart. Turning it off closes them.'))}</span></span></label>
@@ -11430,11 +11613,11 @@ function openSettings(tab = 'general') {
         <div class="aux-actions ide-actions"><button type="button" class="btn small" id="s-ide-test">${esc(T('Check the Connection'))}</button><span class="muted" id="s-ide-test-out" style="font-size:12px"></span></div>
       </div>
       <div class="field-row"><div class="field"><label>Output Style</label><select id="s-style">${[['', 'Default'], ['concise', 'Concise'], ['explanatory', 'Explanatory'], ['learning', 'Learning']].map(([k, l]) => `<option value="${k}" ${(st.outputStyle || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-        <div class="field"><label>Fallback Models</label><input type="text" id="s-fallback" class="mono notranslate" value="${esc(st.fallbackModels || '')}" placeholder="openrouter:deepseek/deepseek-chat, ollama:qwen2.5:3b"></div>
-        <div class="field"><label>Fast Model (for /fast)</label><input type="text" id="s-fast" class="mono notranslate" value="${esc(st.fastModel || '')}" placeholder="ollama:qwen2.5:3b"></div></div>
-      <div class="help">How every AI writes its answers: Concise keeps them short; Explanatory explains its choices as it works; Learning leaves small parts for you to write, marked TODO(user). /fast switches to the fast model (or turns thinking off when there is none) and back. Fallback models (comma-separated) take over, in order, when the chat’s model fails before it answers.</div>
+        <div class="field"><label>Fast Model (for /fast)</label>${modelSelect('s-fast', pickModels(), st.fastModel || '', pickOpts(T('None: thinking off instead')))}</div></div>
+      <div class="field"><label>Fallback Models</label>${modelList('s-fallback', st.fallbackModels)}</div>
+      <div class="help">${esc(T('How every AI writes its answers: Concise keeps them short; Explanatory explains its choices as it works; Learning leaves small parts for you to write, marked TODO(user). /fast switches to the fast model (or turns thinking off when there is none) and back. Fallback models take over, in order, when the chat’s model fails before it answers.'))}</div>
       <div class="aux-actions" style="margin:6px 0 10px"><button class="btn small" id="s-keys">Keyboard Shortcuts…</button><button class="btn small" id="s-notices">${esc(T('Recent Messages…'))}</button>${window.comedyDesktop?.applyDesktop ? '<button class="btn small" id="s-desktop">Desktop…</button>' : ''}<button class="btn small" id="s-lsp">Code Intelligence…</button><button class="btn small" id="s-ubrowser">Your Browser…</button><button class="btn small" id="s-storage">${esc(T('Storage & Traces…'))}</button><button class="btn small" id="s-webhooks">${esc(T('Webhooks…'))}</button><button class="btn small" id="s-support" title="A zip with versions, settings without personal parts and the error logs, to share if you want help. Nothing is sent.">Save a Support Bundle</button><button class="btn small" id="s-setup">${esc(T('Setup Guide…'))}</button>${window.comedyDesktop ? `<button class="btn small" id="s-uninstall">${esc(T('Uninstall Comedy Harness…'))}</button>` : ''}</div>
-      ${/Electron/.test(navigator.userAgent) ? `<label class="check"><input type="checkbox" id="s-notify" ${st.notify !== false ? 'checked' : ''}> <span>Notify me when a reply finishes or needs my OK while Comedy Harness is in the background</span></label>` : ''}`,
+      <label class="check"><input type="checkbox" id="s-notify" ${st.notify !== false ? 'checked' : ''}> <span>${esc(T('Notify me when a reply or an automation finishes, or something needs my OK, while Comedy Harness is in the background'))} <span class="muted" id="s-notify-state"></span></span></label>`,
     models: tab === 'models' ? providerFormHtml(st) : '',
     obsidian: obsidianTabHtml(st),
     permissions: `
@@ -11465,10 +11648,14 @@ function openSettings(tab = 'general') {
       <p class="muted">The terminal CLI is built in: click ${ic('terminal')} at the bottom of the sidebar, type <code>/cli</code>, or run <code>Comedy Harness.cmd cli</code>. It shares these chats and settings.</p>
       <p><button class="btn small" id="about-cli">${ic('terminal')} Open Terminal CLI</button></p>`,
   };
-  openModal(`<h2>Settings</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div id="s-body">${body[tab]}</div>
+  openModal(`<h2>Settings</h2><div class="set-find">${ic('search')}<input type="text" id="s-find" placeholder="${esc(T('Search Settings'))}" aria-label="${esc(T('Search Settings'))}" spellcheck="false" autocomplete="off"></div>
+    <div class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div id="s-found" class="set-found hidden"></div><div id="s-body">${body[tab]}</div>
     <div class="modal-actions">${RESETTABLE[tab] ? '<button class="btn danger" data-x="reset" title="Put this tab back to how it was on first launch">Reset to Defaults</button><div class="spacer"></div>' : ''}<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
     el.querySelectorAll('[data-tab]').forEach((b) => b.onclick = async () => { await saveSettingsFrom(el, tab, true); openSettings(b.dataset.tab); });
+    mountSettingsSearch(el, tab, body, find);
+    mountNotifyState(el);
+    mountModelLists(el, { models: pickModels(), groupName: pickOpts().groupName, T, ic });
     mountCtxSlider(el);
     mountSandbox(el);
     mountPhone(el);
@@ -11512,6 +11699,7 @@ function openSettings(tab = 'general') {
       el.querySelectorAll('[data-prov] [data-pv]').forEach((b) => b.onclick = async () => {
         const id = b.closest('[data-prov]').dataset.prov;
         if (b.dataset.pv === 'edit') { settingsProvider = id; openSettings('models'); return; }
+        if (b.dataset.pv === 'check') { await saveSettingsFrom(el, 'models', true); openProviderCheckModal(modelSourcesCtx(), { only: id }); return; }
         if (!(await confirmDialog(`Remove ${providerName(id)}?`, 'Its saved API key, base URL and extra models are deleted from this computer. Chats that used its models stay.', 'Remove'))) { openSettings('models'); return; }
         await removeProvider(id); openSettings('models');
       });
@@ -11523,6 +11711,49 @@ function openSettings(tab = 'general') {
     if (tab === 'obsidian') mountObsidianTab(el);
   });
   backdropCloses();
+}
+// The browser version: whether the browser lets Comedy Harness notify, and a button that asks it.
+function mountNotifyState(el) {
+  const out = $('#s-notify-state', el); if (!out || window.comedyDesktop?.notify) return;
+  const draw = () => {
+    const p = typeof Notification === 'undefined' ? 'none' : Notification.permission;
+    out.innerHTML = p === 'granted' ? '' : p === 'default' ? `<button type="button" class="btn small" id="s-notify-ask">${esc(T('Allow Notifications'))}</button>` : esc(p === 'denied' ? T('Your browser blocks them: allow notifications for this page in its site settings.') : T('This browser has no notifications.'));
+    const b = $('#s-notify-ask', out); if (b) b.onclick = async (e) => { e.preventDefault(); await askNotifications({ again: true }); if (out.isConnected) draw(); };
+  };
+  draw();
+}
+// The search box of Settings (public/settingsfind.js). What is found is listed in place of the page (which keeps what you
+// typed in it); a click saves the page like its tabs do, goes to the setting's page and lights it up.
+function mountSettingsSearch(el, tab, body, find) {
+  const input = $('#s-find', el); const found = $('#s-found', el); const page = $('#s-body', el);
+  let list = null; let hits = [];
+  const all = () => {
+    if (list) return list;
+    list = SETTINGS_TABS.flatMap(([k]) => { const root = document.createElement('div'); root.innerHTML = k === 'models' ? providerFormHtml(state.settings) : body[k] || ''; return readSettings(root, k, T); });
+    list.push(...PROVIDERS.map((p) => ({ tab: 'models', id: 's-prov', provider: p.id, title: p.name, help: T('API key and base URL'), more: p.id })));
+    return list;
+  };
+  const tabName = (k) => T(SETTINGS_TABS.find(([x]) => x === k)?.[1] || k);
+  const draw = () => {
+    const q = input.value.trim(); found.classList.toggle('hidden', !q); page.hidden = !!q; if (!q) return;
+    hits = findSettings(all(), q, tabName);
+    found.innerHTML = hits.length ? moreList(hits.map((h, i) => `<button type="button" class="set-hit" data-hit="${i}"><b${h.provider ? ' class="notranslate"' : ''}>${esc(h.title)}</b><small>${esc([tabName(h.tab), h.help.length > 130 ? `${h.help.slice(0, 130).replace(/\s+\S*$/, '')}…` : h.help].filter(Boolean).join(' · '))}</small></button>`), 12) : `<p class="empty-note">${esc(T('No matching settings'))}</p>`;
+  };
+  input.oninput = draw;
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); $('[data-hit]', found)?.click(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); $('[data-hit]', found)?.focus(); }
+    else if (e.key === 'Escape' && input.value) { e.preventDefault(); e.stopPropagation(); input.value = ''; draw(); }
+  };
+  found.onkeydown = (e) => { const b = e.target.closest('[data-hit]'); const next = b && { ArrowDown: b.nextElementSibling, ArrowUp: b.previousElementSibling || input }[e.key]; if (next) { e.preventDefault(); next.focus(); } };
+  found.onclick = async (e) => {
+    const h = hits[+(e.target.closest('[data-hit]')?.dataset.hit ?? -1)]; if (!h) return;
+    await saveSettingsFrom(el, tab, true); if (h.provider) settingsProvider = h.provider; openSettings(h.tab, h);
+  };
+  if (!find) return;
+  const target = find.id ? $(`#${CSS.escape(find.id)}`, el) : $$(`input[name="${CSS.escape(find.name || '')}"]`, el).find((x) => x.value === find.value); if (!target) return;
+  const row = target.closest('label.check, .field') || target;
+  requestAnimationFrame(() => { row.scrollIntoView({ block: 'center' }); row.classList.add('set-here'); setTimeout(() => target.isConnected && target.focus({ preventScroll: true }), 120); setTimeout(() => row.classList.remove('set-here'), 2600); }); // (after the window's own first focus)
 }
 // The terminal CLI opens in its own console window and works on the same chats and settings as this app.
 async function openCli() {
@@ -11577,6 +11808,7 @@ async function updateEverything() {
 async function saveSettingsFrom(el, tab, quiet = false) {
   const v = (id) => $(`#${id}`, el);
   const patch = {};
+  if (tab === 'general') patch.midJobSend = v('s-midjob').checked ? 'step' : 'done';
   if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, videoFrames: v('s-vframes')?.checked ?? true, oldPicsOnRequest: v('s-oldpics')?.checked ?? true, forkWake: v('s-forkwake')?.checked ?? true, updateCheck: v('s-update-check')?.checked ?? true, loadingScreen: v('s-boot')?.checked ?? true, aiBranches: v('s-ai-branches')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
   if (tab === 'obsidian' && v('s-vault').value.trim() !== (state.settings.obsidianVault || '')) { patch.obsidianVault = v('s-vault').value.trim(); vaultCache = { ws: null, at: 0, info: null }; }
   if (tab === 'models') {
@@ -12475,6 +12707,16 @@ function custMoreCtx(ws, tab) {
     refresh: async () => { state.settings = await api('/api/settings'); },
   };
 }
+// The tools of this chat's model and mode, for Customizations → Tools and /tools (public/toolsview.js).
+let toolsQuery = ''; const toolsOpen = new Set(['built-in']);
+function toolsNow() {
+  const s = state.current || makeSession({}); const model = modelInfo(s.model) || activeModel(); if (!model) return { sources: [], model: null, s };
+  const m = isVirtualModel(model) ? physicalModelFor(s) || physicalModels()[0] || model : model;
+  const all = toolCatalog(s, m, null, false, false); const loaded = new Set(toolsFor(s, m, null, false, false).map((t) => t.function.name));
+  const servers = s.mode === 'chat' ? [] : mcpServersOf(s).filter((x) => !(x.toolDefs || []).length).map((x) => ({ name: x.name, plugin: x.plugin, state: x.state, error: x.error }));
+  const about = Object.fromEntries(Object.entries(TOOL_DEFS).map(([n, d]) => [n, { description: d.description, hint: TOOL_HINTS[n] || '' }]));
+  return { s, model: m, sources: toolSources({ items: toolItems(s, m, all, loaded), off: toolsOff(s, m, all), servers, about }) };
+}
 async function openCustomizationsModal(tab = 'skills') {
   const ws = state.current?.workspace || state.settings.defaultWorkspace;
   const cust = await api(`/api/customizations?workspace=${encodeURIComponent(ws)}`).catch(() => state.customizations || { skills: [], rules: [], mcpServers: [], rea: {} });
@@ -12483,7 +12725,9 @@ async function openCustomizationsModal(tab = 'skills') {
   // fresh, with its savings.
   const [plugs, modList, rtk] = await Promise.all([api('/api/plugins').catch(() => ({ plugins: [], marketplaces: [] })), api('/api/mods').catch(() => ({ mods: [] })), tab === 'plugins' ? api('/api/rtk').catch(() => null) : state.rtkFound === undefined ? api('/api/rtk?gain=0').catch(() => null) : null]);
   if (rtk) state.rtkFound = !!rtk.found;
-  const tabs = [['plugins', T('Plugins ({0})', (plugs?.plugins?.length || 0) + (state.rtkFound ? 1 : 0))], ['skills', `Skills (${cust.skills?.length || 0})`], ['rules', `Rules (${cust.rules?.length || 0})`], ['agents', T('Helper Agents ({0})', cust.agents?.length || 0)], ['rea', 'REA'], ['mcp', 'MCP & Local Models'], ['extensions', T('Extensions & Sidecars')]];
+  if (tab === 'tools' && state.current && state.current.mode !== 'chat') await ensureMcp(state.current).catch(() => {});
+  let tools = null;
+  const tabs = [['plugins', T('Plugins ({0})', (plugs?.plugins?.length || 0) + (state.rtkFound ? 1 : 0))], ['skills', `Skills (${cust.skills?.length || 0})`], ['tools', T('Tools ({0})', num(toolTotal((tools = toolsNow()).sources)))], ['rules', `Rules (${cust.rules?.length || 0})`], ['agents', T('Helper Agents ({0})', cust.agents?.length || 0)], ['rea', 'REA'], ['mcp', 'MCP & Local Models'], ['extensions', T('Extensions & Sidecars')]];
   let body = '';
   if (tab === 'agents') {
     // Your own helper agents (lib/agents.js): what each may use, which model, how many steps, its own Git copy.
@@ -12495,7 +12739,12 @@ async function openCustomizationsModal(tab = 'skills') {
       <p class="mono notranslate muted" style="font-size:11px;overflow-wrap:anywhere">${esc(a.path)}</p>
     </div>`).join('') || `<div class="aux-empty">${esc(T('No helper agents here yet'))}</div>`}</div>`;
   }
-  if (tab === 'plugins') {
+  if (tab === 'tools') {
+    // Every tool the model has here (public/toolsview.js), the same list the AI gets from find_tool.
+    const off = tools.sources.reduce((n, x) => n + x.parts.reduce((k, p) => k + p.tools.filter((t) => t.why).length, 0), 0);
+    body = tools.model ? `<p class="sub" style="margin:0 0 10px">${T('What {0} can use in this chat, in {1}. “Ready” tools go with every message; the others load by themselves when the AI needs them.', `<b class="notranslate">${esc(tools.model.name)}</b>`, `<b>${esc(T(MODES[tools.s.mode]?.label || tools.s.mode))}</b>`)}${off ? ` ${esc(many(off, '1 more isn’t available here: it is gray, with the reason.', '{0} more aren’t available here: they are gray, with the reason.'))}` : ''}</p>
+      <div class="field"><input type="text" id="tv-q" value="${esc(toolsQuery)}" placeholder="${esc(T('Search Tools by Name or by What They Do'))}" aria-label="${esc(T('Search Tools by Name or by What They Do'))}" spellcheck="false"></div><div id="tv-list"></div>` : `<div class="aux-empty">${esc(T('No model available yet'))}</div>`;
+  } else if (tab === 'plugins') {
     // Plugins (lib/plugins.js): installed ones, the marketplaces you added, and the mods (yours and the plugins').
     const partsLine = (x) => (x ? [x.commands?.length && T('commands: {0}', x.commands.length), x.skills?.length && T('skills: {0}', x.skills.length), x.agents?.length && T('helper agents: {0}', x.agents.length), x.hooks && T('hooks'), x.mcpServers?.length && T('MCP servers: {0}', x.mcpServers.length), x.mods?.length && T('mods: {0}', x.mods.length)].filter(Boolean).join(' · ') : '');
     body = `<div class="aux-actions" style="margin-bottom:10px">
@@ -12567,7 +12816,7 @@ async function openCustomizationsModal(tab = 'skills') {
         ${r.paths ? `<p class="muted">${esc(T('Only for: {0}', r.paths.join(', ')))}</p>` : ''}<p class="notranslate">${esc(rulePreview(r.content))}</p>
       </div>`).join('')}</div>` : ''}
       <div class="cust-grid">${(cust.rules || []).filter((r) => r.isCustom).map((r) => `<div class="cust-card">
-        <div class="cust-card-head"><span class="notranslate" title="${esc(r.name)}" data-keep="title">${esc(r.name)}</span><button class="aux-mini danger" data-rule-del="${esc(r.id)}">Delete</button></div>
+        <div class="cust-card-head"><span class="notranslate" title="${esc(r.name)}" data-keep="title">${esc(r.name)}</span><button class="aux-mini" data-rule-edit="${esc(r.id)}">${esc(T('Edit'))}</button><button class="aux-mini danger" data-rule-del="${esc(r.id)}">Delete</button></div>
         <p class="notranslate">${esc(rulePreview(r.content))}</p>
       </div>`).join('')}</div>
       <div class="group-label">Hooks</div>
@@ -12662,7 +12911,14 @@ async function openCustomizationsModal(tab = 'skills') {
     <div class="modal-actions"><div class="spacer"></div><button class="btn" data-x="close">Close</button></div>`, (el) => {
     $('#modal').classList.add('wide');
     el.querySelector('[data-x=close]').onclick = closeModal;
-    el.querySelectorAll('[data-ctab]').forEach((b) => b.onclick = () => openCustomizationsModal(b.dataset.ctab));
+    el.querySelectorAll('[data-ctab]').forEach((b) => b.onclick = () => { if (b.dataset.ctab !== 'tools') toolsQuery = ''; openCustomizationsModal(b.dataset.ctab); });
+    if (tab === 'tools' && $('#tv-list', el)) {
+      const q = $('#tv-q', el); const list = $('#tv-list', el);
+      const draw = () => { list.innerHTML = toolsHtml(tools.sources, { esc, T, Tl, many, moreList, open: toolsOpen, query: q.value.trim() }); };
+      q.oninput = () => { toolsQuery = q.value; draw(); };
+      list.onclick = (e) => { const b = e.target.closest('[data-tv-open]'); if (!b || q.value.trim()) return; const id = b.dataset.tvOpen; if (toolsOpen.has(id)) toolsOpen.delete(id); else toolsOpen.add(id); draw(); };
+      draw(); setTimeout(() => q.focus(), 40);
+    }
     if (tab === 'extensions') mountExtensionsTab(el, custMoreCtx(ws, tab));
     if (tab === 'plugins') {
       $('#cu-plugin-install', el).onclick = async () => {
@@ -12757,6 +13013,12 @@ async function openCustomizationsModal(tab = 'skills') {
         await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'save_rule', name: v.name.trim(), content: v.content, workspace: ws }) });
         openCustomizationsModal('rules');
       };
+      el.querySelectorAll('[data-rule-edit]').forEach((b) => b.onclick = async () => {
+        const r = (cust.rules || []).find((x) => x.id === b.dataset.ruleEdit); if (!r) return;
+        const v = await formDialog(T('Edit Rule'), [{ key: 'name', label: 'Rule Name', value: r.name, required: true }, { key: 'content', label: 'Rule Text', value: r.content, multiline: true, required: true }]);
+        if (v) await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'save_rule', id: r.id, name: v.name.trim(), content: v.content, workspace: ws }) });
+        openCustomizationsModal('rules');
+      });
       el.querySelectorAll('[data-rule-del]').forEach((b) => b.onclick = async () => {
         const r = (cust.rules || []).find((x) => x.id === b.dataset.ruleDel);
         await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'delete_rule', id: b.dataset.ruleDel, workspace: ws }) });
@@ -12969,7 +13231,7 @@ async function checkProvider(provider, name) {
 }
 function modelSourcesCtx() {
   return {
-    api, esc, T, toast, confirmDialog, openModal, closeModal, putSettings, providers: PROVIDERS,
+    api, esc, T, toast, confirmDialog, openModal, closeModal, putSettings, formDialog, providers: PROVIDERS,
     getSettings: () => state.settings,
     checkProvider,
     refreshSettings: async () => { state.settings = await api('/api/settings'); },
@@ -13057,13 +13319,25 @@ function openSkills(edit) {
 // The server runs them (server.js runAutomationNow): on its own timer, with the CLI's agent and no window, so a
 // reload or a closed page does not stop them, and nothing waits on an approval card (with nobody to ask, the answer
 // is no). The page edits the list, starts one with Run now, and refreshes the chat list when a run is done.
-const SCHEDULES = [['15', 'Every 15 Minutes'], ['30', 'Every 30 Minutes'], ['60', 'Every Hour'], ['360', 'Every 6 Hours'], ['daily', 'Every Day at a Set Time'], ['once', 'Once, at a Set Date and Time'], ['cron', 'Custom (cron)']];
+// "weekly" is only in the form: it is kept as the cron line that says the same (public/schedule.js weeklyCron).
+const SCHEDULES = [['15', 'Every 15 Minutes'], ['30', 'Every 30 Minutes'], ['60', 'Every Hour'], ['360', 'Every 6 Hours'], ['daily', 'Every Day at a Set Time'], ['weekly', 'On Some Days of the Week'], ['once', 'Once, at a Set Date and Time'], ['cron', 'Custom (cron)']];
+// Monday first: [1, "Mon"] … [0, "Sun"], in the app's language. (5 January 2026 was a Monday.)
+const weekDays = (width = 'short') => [1, 2, 3, 4, 5, 6, 0].map((d, i) => [d, new Date(2026, 0, 5 + i).toLocaleDateString(uiLang() === 'en' ? 'en' : htmlLang(), { weekday: width })]);
+// A cron line in words, or the line itself when it says more than words would.
+function cronWords(cron) {
+  const c = cronMeaning(cron); if (!c) return T('Cron: {0}', cron || '');
+  if (c.kind === 'daily') return T('Daily at {0}', c.time);
+  if (c.kind === 'weekly') { const key = c.days.join(','); return key === '1,2,3,4,5' ? T('Monday to Friday at {0}', c.time) : key === '0,6' ? T('Weekends at {0}', c.time) : T('{0} at {1}', weekDays(c.days.length === 1 ? 'long' : 'short').filter(([d]) => c.days.includes(d)).map(([, n]) => n).join(', '), c.time); }
+  if (c.kind === 'monthly') return T('Day {0} of every month at {1}', c.dates.join(', '), c.time);
+  return c.kind === 'minutes' ? T('Every {0} minutes', c.n) : c.n === 1 ? T('Every hour') : T('Every {0} hours', c.n);
+}
 const scheduleText = (a) => (a.every === 'daily' ? T('Daily at {0}', a.time || '09:00')
-  : a.every === 'cron' ? T('Cron: {0}', a.cron || '')
+  : a.every === 'cron' ? cronWords(a.cron)
     : a.every === 'once' ? T('Once: {0}', a.at ? new Date(a.at).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : '?')
       : T((SCHEDULES.find(([k]) => k === String(a.every)) || [0, 'Every Hour'])[1]));
 let autoSeen = '';
-const autoWhy = (x) => (x.lastResult?.code === 'folder-gone' ? T('The folder is gone: {0}', x.workspace) : String(x.lastResult?.error || ''));
+const limitText = (min) => (min % 60 ? many(min, '1 minute', '{0} minutes') : many(min / 60, '1 hour', '{0} hours'));
+const autoWhy = (x) => (x.lastResult?.code === 'folder-gone' ? T('The folder is gone: {0}', x.workspace) : x.lastResult?.code === 'time-limit' ? T('stopped after {0}, its time limit', limitText(x.lastResult.minutes || 30)) : String(x.lastResult?.error || ''));
 async function watchAutomations() {
   let list;
   try { list = (await api('/api/automations')).automations || []; } catch { return; }
@@ -13071,7 +13345,12 @@ async function watchAutomations() {
   if (autoSeen && sig !== autoSeen) {
     for (const x of list) {
       const before = autoSeen.split('|').find((p) => p.startsWith(`${x.id}:`));
-      if (before && before !== `${x.id}:${x.lastResult?.status}:${x.lastResult?.at}` && ['done', 'failed'].includes(x.lastResult?.status)) toast(x.lastResult.status === 'done' ? T('Automation “{0}” finished.', x.name) : T('Automation “{0}” failed: {1}', x.name, autoWhy(x)), x.lastResult.status === 'failed');
+      if (before && before !== `${x.id}:${x.lastResult?.status}:${x.lastResult?.at}` && ['done', 'failed'].includes(x.lastResult?.status)) {
+        const ok = x.lastResult.status === 'done'; const title = ok ? T('Automation “{0}” finished.', x.name) : T('Automation “{0}” failed: {1}', x.name, autoWhy(x));
+        toast(title, !ok);
+        // A real notification too, when you are not looking at Comedy Harness: a click opens the run's chat.
+        showNotification({ title: ok ? T('“{0}” finished', x.name) : T('“{0}” failed', x.name), body: ok ? x.lastResult.summary : autoWhy(x), chat: x.lastResult.sessionId || '', tag: `auto-${x.id}` });
+      }
     }
     await refreshSessions().catch(() => {}); renderSidebar();
   }
@@ -13088,22 +13367,31 @@ async function runAutomation(id) {
   toast(r.ok ? T('Automation “{0}” is running.', a?.name || '') : r.code === 'folder-gone' ? T('The folder is gone: {0}', a?.workspace || '') : r.error, !r.ok);
   setTimeout(watchAutomations, 1500);
 }
-async function openAutomations(edit) {
+// from: one to start the new automation from (Duplicate).
+async function openAutomations(edit, from = null) {
   let full = [];
   try { full = (await api('/api/automations')).automations || []; } catch { full = state.settings.automations || []; }
   const list = full.map(({ nextRun: _n, running: _r, cronError: _c, folderGone: _g, ...x }) => x);
   if (edit !== undefined) {
     const cur = state.current;
-    const a = list[edit] || { name: '', prompt: '', every: '60', time: '09:00', cron: '0 9 * * 1-5', at: '', workspace: cur?.workspace || state.info.home, permission: 'reads', enabled: true };
+    const chatModel = activeModel() ? { provider: activeModel().provider, name: activeModel().name } : null;
+    const a = list[edit] || from || { name: '', prompt: '', every: '60', time: '09:00', cron: '0 9 * * 1-5', at: '', workspace: cur?.workspace || state.info.home, permission: 'reads', model: chatModel, enabled: true };
+    const week = a.every === 'cron' ? weeklyOf(a.cron) : null; const everyNow = week ? 'weekly' : String(a.every);
+    const weekTime = week?.time || a.time || '09:00'; const days = week?.days || [1, 2, 3, 4, 5];
     const atLocal = a.at ? new Date(new Date(a.at).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
     openModal(`<h2>${list[edit] ? 'Edit Automation' : 'New Automation'}</h2><p class="sub">Runs a prompt on a schedule in a fresh chat. Comedy Harness’s server runs it, so it keeps going while the page is closed or reloaded.</p>
       <div class="field"><label>Name</label><input type="text" id="a-name" value="${esc(a.name)}" placeholder="Morning repo check"></div>
       <div class="field"><label>Prompt</label><textarea id="a-prompt" placeholder="What should the agent do each time?">${esc(a.prompt)}</textarea></div>
-      <div class="field-row"><div class="field"><label>Schedule</label><select id="a-every">${SCHEDULES.map(([k, l]) => `<option value="${k}" ${String(a.every) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      <div class="field" data-for="daily"><label>Time (daily only)</label><input type="time" id="a-time" value="${esc(a.time || '09:00')}"></div>
+      <div class="field-row"><div class="field"><label>Schedule</label><select id="a-every">${SCHEDULES.map(([k, l]) => `<option value="${k}" ${everyNow === k ? 'selected' : ''}>${esc(T(l))}</option>`).join('')}</select></div>
+      <div class="field" data-for="daily weekly"><label>${esc(T('Time'))}</label><input type="time" id="a-time" value="${esc(weekTime)}"></div>
       <div class="field" data-for="once"><label>Date and Time</label><input type="datetime-local" id="a-at" value="${esc(atLocal)}"></div>
       <div class="field" data-for="cron"><label>Cron (minute hour day month weekday)</label><input type="text" id="a-cron" class="mono notranslate" value="${esc(a.cron || '0 9 * * 1-5')}" placeholder="*/30 9-17 * * MON-FRI" spellcheck="false"></div></div>
+      <div class="field" data-for="weekly"><label>${esc(T('Days'))}</label><div class="day-row" id="a-days">${weekDays().map(([d, n]) => `<label><input type="checkbox" value="${d}" ${days.includes(d) ? 'checked' : ''}><span class="notranslate">${esc(n)}</span></label>`).join('')}</div></div>
       <div class="help" id="a-next"></div>
+      <div class="field-row"><div class="field"><label>${esc(T('Model'))}</label>${modelSelect('a-model', pickModels(), a.model?.name ? `${a.model.provider}:${a.model.name}` : '', pickOpts(T('The Default Model')))}</div>
+        <div class="field"><label>${esc(T('Thinking Level'))}</label><select id="a-think"><option value="">${esc(T('As in a New Chat'))}</option>${EFFORTS.map(([k, l]) => `<option value="${k}" ${a.think === k ? 'selected' : ''}>${esc(T(l))}</option>`).join('')}</select></div>
+        <div class="field"><label>${esc(T('Time Limit'))}</label><select id="a-limit">${[...new Set([...TIME_LIMITS, limitMinutes(a)])].sort((x, y) => x - y).map((n) => `<option value="${n}" ${limitMinutes(a) === n ? 'selected' : ''}>${esc(limitText(n))}</option>`).join('')}</select></div></div>
+      <div class="help">${esc(T('A run that takes longer than its time limit is stopped.'))}</div>
       <div class="field"><label>Working Folder</label><div style="display:flex;gap:8px"><input type="text" id="a-ws" value="${esc(a.workspace || '')}"><button class="btn" data-browse="#a-ws">Browse…</button></div></div>
       <div class="field"><label>Permissions</label><select id="a-perm">${['reads', 'workspace', 'sandbox', 'dontask', 'auto', 'all'].map((k) => `<option value="${k}" ${a.permission === k ? 'selected' : ''}>${PERMS[k].label}</option>`).join('')}</select>
         <div class="help">Nobody is watching when it runs: anything that would need approval is answered no, so pick the permission it needs. Downloads never run.</div></div>
@@ -13111,13 +13399,17 @@ async function openAutomations(edit) {
       const every = $('#a-every', el);
       const readNext = () => {
         const item = { every: every.value, time: $('#a-time', el).value, cron: $('#a-cron', el).value.trim(), at: $('#a-at', el).value ? new Date($('#a-at', el).value).toISOString() : '', created: Date.now(), lastRun: Date.now() };
-        el.querySelectorAll('[data-for]').forEach((f) => { f.hidden = f.dataset.for !== item.every; });
+        el.querySelectorAll('[data-for]').forEach((f) => { f.hidden = !f.dataset.for.split(' ').includes(item.every); });
+        const picked = $$('#a-days input:checked', el).map((x) => +x.value); const noDay = item.every === 'weekly' && !picked.length;
+        if (item.every === 'weekly' && !noDay) Object.assign(item, { every: 'cron', cron: weeklyCron(picked, item.time) });
         const bad = item.every === 'cron' ? cronProblem(item.cron) : '';
-        const t = bad ? null : nextRunAt(item);
-        $('#a-next', el).textContent = bad ? T('Not a cron schedule. Use 5 parts: minute hour day month weekday, like 0 9 * * MON-FRI.') : t ? T('Next run: {0}', new Date(t).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' })) : item.every === 'once' ? T('Pick a date and time.') : '';
-        return { item, bad };
+        const t = bad || noDay ? null : nextRunAt(item);
+        const next = t ? T('Next run: {0}', new Date(t).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' })) : '';
+        // The schedule in words, then when it runs next.
+        $('#a-next', el).textContent = noDay ? T('Pick at least one day.') : bad ? T('Not a cron schedule. Use 5 parts: minute hour day month weekday, like 0 9 * * MON-FRI.') : t ? (item.every === 'once' ? next : `${scheduleText(item)} · ${next}`) : item.every === 'once' ? T('Pick a date and time.') : '';
+        return { item, bad, noDay };
       };
-      for (const id of ['#a-every', '#a-time', '#a-cron', '#a-at']) $(id, el).addEventListener('input', readNext);
+      for (const id of ['#a-every', '#a-time', '#a-cron', '#a-at', '#a-days']) $(id, el).addEventListener('input', readNext);
       every.addEventListener('change', readNext);
       readNext();
       el.querySelector('[data-x=back]').onclick = () => openAutomations();
@@ -13125,11 +13417,13 @@ async function openAutomations(edit) {
         const name = $('#a-name', el).value.trim();
         const prompt = $('#a-prompt', el).value.trim();
         if (!name || !prompt) { toast('Give it a name and a prompt.', true); return; }
-        const { item: sched, bad } = readNext();
+        const { item: sched, bad, noDay } = readNext();
+        if (noDay) { toast(T('Pick at least one day.'), true); return; }
         if (bad) { toast(T('Not a cron schedule. Use 5 parts: minute hour day month weekday, like 0 9 * * MON-FRI.'), true); return; }
         if (sched.every === 'once' && !sched.at) { toast(T('Pick a date and time.'), true); return; }
-        const m = activeModel();
-        const item = { ...a, id: a.id || uid(), created: a.created || Date.now(), name, prompt, every: sched.every, time: $('#a-time', el).value || '09:00', cron: sched.cron, at: sched.at, workspace: $('#a-ws', el).value.trim(), permission: $('#a-perm', el).value, model: a.model || (m ? { provider: m.provider, name: m.name } : null), enabled: true };
+        const ref = modelFromRef($('#a-model', el).value); const think = $('#a-think', el).value;
+        const item = { ...a, id: a.id || uid(), created: a.created || Date.now(), name, prompt, every: sched.every, time: $('#a-time', el).value || '09:00', cron: sched.cron, at: sched.at, workspace: $('#a-ws', el).value.trim(), permission: $('#a-perm', el).value, model: ref ? { provider: ref.provider, name: ref.name } : null, think: think || undefined, limitMin: +$('#a-limit', el).value, enabled: true };
+        askNotifications(); // (the browser version, once: so it can say when a run is done)
         if (!list[edit] || a.every !== item.every || a.cron !== item.cron || a.at !== item.at || a.time !== item.time) item.lastRun = Date.now(); // the next run counts from now
         const next = [...list];
         if (list[edit]) next[edit] = item; else next.push(item);
@@ -13146,7 +13440,7 @@ async function openAutomations(edit) {
       <div class="mr-info">${esc(scheduleText(x))} · ${x.enabled ? (x.nextRun ? esc(T('next {0}', fmt(x.nextRun))) : esc(x.cronError ? T('Not a cron schedule. Use 5 parts: minute hour day month weekday, like 0 9 * * MON-FRI.') : T('done'))) : esc(T('paused'))}${last(x) ? ` · ${esc(last(x))}` : ''} · <span class="notranslate">${esc(wsName(x.workspace))}${x.model ? ` · ${esc(x.model.name)}` : ''}</span></div>
       ${x.folderGone ? `<div class="auto-gone">${ic('alert', 'inl')}<span>${esc(T('The folder is gone, so it doesn’t run:'))} <span class="notranslate">${esc(x.workspace)}</span></span><button class="btn small" data-k="folder">${esc(T('Pick a Folder…'))}</button></div>` : ''}</div>
     <input type="checkbox" class="switch" data-k="on" ${x.enabled ? 'checked' : ''} title="Enabled">
-    <button class="btn small" data-k="run" ${x.running ? 'disabled' : ''}>Run Now</button>${x.lastResult?.sessionId ? '<button class="btn small" data-k="open">Open Chat</button>' : ''}${(x.history || []).length > 1 ? '<button class="btn small" data-k="hist">History</button>' : ''}<button class="btn small" data-k="edit">Edit</button><button class="btn small danger" data-k="del">Delete</button></div>`).join('');
+    <button class="btn small" data-k="run" ${x.running ? 'disabled' : ''}>Run Now</button>${x.lastResult?.sessionId ? '<button class="btn small" data-k="open">Open Chat</button>' : ''}${(x.history || []).length > 1 ? '<button class="btn small" data-k="hist">History</button>' : ''}<button class="btn small" data-k="edit">Edit</button><button class="btn small" data-k="copy">${esc(T('Duplicate'))}</button><button class="btn small danger" data-k="del">Delete</button></div>`).join('');
   const win = state.info.platform === 'win32';
   openModal(`<h2>Automations</h2><p class="sub">Scheduled prompts. Each run opens its own chat in the sidebar. Comedy Harness’s server runs them: they keep going while the page is closed or reloaded, as long as Comedy Harness itself runs.</p>
     ${win ? `<label class="mm-row" style="border:0;padding:0 0 12px"><span>${esc(T('Wake the PC for automations'))}<small>${esc(T('A Windows scheduled task of yours wakes the PC (and starts Comedy Harness) for the next automation, even when Comedy Harness is closed. It follows the automations and is removed when this is off.'))}</small></span><input type="checkbox" class="switch" id="auto-wake" ${state.settings.automationWake ? 'checked' : ''}></label>` : ''}
@@ -13165,6 +13459,8 @@ async function openAutomations(edit) {
       row.querySelector('[data-k=run]').onclick = () => { closeModal(); runAutomation(list[i].id); };
       row.querySelector('[data-k=open]')?.addEventListener('click', async () => { closeModal(); await refreshSessions().catch(() => {}); openSession(full[i].lastResult.sessionId); });
       row.querySelector('[data-k=edit]').onclick = () => openAutomations(i);
+      // A copy opens in the form; it is only there once you save it (two of the same would both run).
+      row.querySelector('[data-k=copy]').onclick = () => { const { id: _i, created: _c, lastRun: _l, lastResult: _r, history: _h, resumeChat: _s, ...rest } = list[i]; openAutomations(-1, { ...rest, name: T('{0} (copy)', rest.name), ...(rest.every === 'once' ? { at: '' } : {}) }); };
       row.querySelector('[data-k=hist]')?.addEventListener('click', () => {
         const h = full[i].history || [];
         openModal(`<h2 class="notranslate">${esc(full[i].name)}</h2><p class="sub">${esc(many(h.length, 'The last run', 'The last {0} runs'))}</p>${h.map((r, k) => `<div class="model-row" data-h="${k}"><div class="grow"><div class="mr-name">${esc(new Date(r.at).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }))} · <span class="t-status ${r.status === 'done' ? 'ok' : 'bad'}">${esc(Tl(r.status))}</span></div><div class="mr-info notranslate">${esc(String(r.summary || r.error || '').slice(0, 160))}</div></div>${r.sessionId ? '<button class="btn small" data-k="openh">Open Chat</button>' : ''}</div>`).join('')}<div class="modal-actions"><button class="btn" data-x="back">Back</button></div>`, (el2) => {
@@ -13336,20 +13632,22 @@ const pageAddress = (s, file) => pageAt(previewOf(s), s.workspace, file);
 // by the model as a harness note in the tool flow (so the turn, its report and its checks stay one turn).
 function deliverSteer(s, items) {
   if (!s.subagent && state.running.get(s.id)?.durable) inboxTake(s.id); // delivered: off the server's inbox
-  for (const x of items) s.messages.push({ id: uid(), role: 'event', kind: 'steer', steer: x.kind === 'inject' ? 'inject' : 'steer', content: x.text, ts: Date.now() });
+  for (const x of items) s.messages.push({ id: uid(), role: 'event', kind: 'steer', steer: ['inject', 'message'].includes(x.kind) ? x.kind : 'steer', content: x.text, ts: Date.now() });
   if (state.current?.id === s.id) for (const m of s.messages.slice(-items.length)) appendMessageEl(s, m);
   // A message typed while the job runs may be about something else: the job can move to its own chat
   // (hand_off_task, public/turnend.js), offered for the rest of this turn.
   const canHand = items.some((x) => x.kind !== 'inject') && ['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.startedBy && hasCap(physicalModelFor(s) || activeModel(), 'tools');
   if (canHand) s.handOffOffered = true;
-  harnessNudge(s, canHand ? `${steerNote(items)}\n${STEER_HANDOFF_HINT}` : steerNote(items));
+  harnessNudge(s, canHand ? `${steerNote(items)}\n${STEER_HANDOFF_HINT}` : steerNote(items), { unseen: true });
+  if (state.current?.id === s.id) updateComposer(); // (its row above the box is gone: it is in the chat now)
 }
 const userSteerText = (items) => (items || []).map((x) => x.text).join(' · ');
 const shortText = (t) => (String(t).length > 40 ? `${String(t).slice(0, 40)}…` : String(t));
 // The nudge reaches the model as a harness note in the tool flow (the same way the ship check talks to it).
-function harnessNudge(s, text) {
+// unseen: nothing of it shows (what you sent shows as your own message already).
+function harnessNudge(s, text, { unseen = false } = {}) {
   const tc = { id: uid(), name: 'list_dir', args: { path: '.' }, harness: true };
-  const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), nudge: true };
+  const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), nudge: true, ...(unseen ? { unseen } : {}) };
   s.messages.push(asst);
   if (state.current?.id === s.id) appendMessageEl(s, asst);
   s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'list_dir', content: text, ok: true, ts: Date.now() });
@@ -13759,10 +14057,13 @@ document.addEventListener('contextmenu', (e) => {
     const id = sessionEl.dataset.id || sessionEl.dataset.openId;
     const pinned = state.sessions.find((x) => x.id === id)?.pinned;
     const inProject = chatProject(chatOf(id));
+    // Its tags, each one click away from gone: only the one under the mouse, else the first five, and all at once.
+    const tags = state.sessions.find((x) => x.id === id)?.tags || []; const onTag = t.closest('[data-tag]')?.dataset.tag;
+    const tagItems = [...(onTag ? [onTag] : tags.slice(0, 5)).map((x) => ({ label: T('Remove #{0}', x), run: () => removeTags([id], x) })), ...(tags.length > 1 && !onTag ? [{ label: T('Remove All Tags'), run: () => removeTags([id]) }] : [])];
     items.push({ label: 'Open', run: () => openSession(id) }, ...(window.comedyDesktop?.newWindow ? [{ label: 'Open in New Window', run: () => window.comedyDesktop.newWindow(id) }] : []), { label: 'Rename…', run: () => renameSession(id) }, { label: pinned ? 'Unpin' : 'Pin', run: () => togglePin(id) },
       ...(inProject ? [{ label: 'Move to Chats', run: () => moveChatOutOfProjects(id) }] : []),
       { label: state.sessions.find((x) => x.id === id)?.archived ? 'Unarchive' : 'Archive', run: () => setArchived([id], !state.sessions.find((x) => x.id === id)?.archived) },
-      { label: 'Tags…', run: () => editTags(id) }, { label: 'Select Several Chats…', run: () => openChatPicker([id]) },
+      { label: 'Fork', run: () => forkById(id) }, { label: 'Tags…', run: () => editTags(id) }, ...tagItems, { label: 'Select Several Chats…', run: () => openChatPicker([id]) },
       { label: 'Export This Chat', run: () => exportSessions([id], false) }, { sep: true }, { label: 'Delete…', run: () => deleteSession(id) });
   } else if (projHead && state.projects.some((x) => x.id === projHead.parentElement.dataset.proj)) {
     const pid = projHead.parentElement.dataset.proj;
@@ -13792,7 +14093,7 @@ document.addEventListener('contextmenu', (e) => {
       if (m && m.role !== 'event') items.push({ label: 'Fork Chat from Here', run: () => forkChat(state.current, m.id) });
     }
     if (items.at(-1)?.sep) items.pop();
-    if (state.current?.messages.length && !t.closest('#img-viewer')) items.push(...(items.length ? [{ sep: true }] : []), { label: 'New Chat', key: 'Ctrl+N', run: newChat }, { label: 'Export This Chat', run: () => exportSessions([state.current.id], false) });
+    if (state.current?.messages.length && !t.closest('#img-viewer')) items.push(...(items.length ? [{ sep: true }] : []), { label: 'New Chat', key: keyText('newChat'), run: newChat }, { label: 'Export This Chat', run: () => exportSessions([state.current.id], false) });
   }
   if (items.length) popAt(e.clientX, e.clientY, items, (it) => it.run());
   else closePop();
@@ -13819,10 +14120,12 @@ if (/Electron/.test(navigator.userAgent)) document.documentElement.classList.add
   addEventListener('blur', sync); addEventListener('focus', sync);
 })();
 // ------------------------------------------------------------------ folder choosing (Windows folder picker)
-const PICK_TITLE = { folder: 'Choose a Working Folder', vault: 'Choose Your Obsidian Vault Folder', attach: 'Add a Folder to This Chat' };
+const PICK_TITLE = { folder: 'Choose a Working Folder', vault: 'Choose Your Obsidian Vault Folder', attach: 'Add a Folder to This Chat', clone: 'Choose Where to Put It', key: 'Choose Your SSH Key File' };
 async function pickFolderNative(start, purpose) {
-  // The desktop app opens Windows' own folder picker directly (electron/preload.cjs).
-  if (window.comedyDesktop?.pickFolder) {
+  // The desktop app opens Windows' own folder picker directly (electron/preload.cjs). A key is a file, not a folder.
+  if (purpose === 'key' && window.comedyDesktop?.pickFile) {
+    try { const p = await window.comedyDesktop.pickFile(start || '', T(PICK_TITLE.key)); return p || null; } catch { /* the server's picker below */ }
+  } else if (purpose !== 'key' && window.comedyDesktop?.pickFolder) {
     try { const p = await window.comedyDesktop.pickFolder(start || '', T(PICK_TITLE[purpose] || PICK_TITLE.folder)); return p || null; } catch { /* the server's picker below */ }
   }
   try {
@@ -13844,7 +14147,10 @@ document.addEventListener('click', async (e) => {
   const inp = $(b.dataset.browse);
   const picked = await pickFolderNative(inp?.value, b.dataset.purpose);
   if (picked === undefined) toast('The folder picker isn’t available here. Type the path instead.', true);
-  else if (picked && inp) { inp.value = picked; inp.dispatchEvent(new Event('change', { bubbles: true })); }
+  else if (picked && inp) { // (data-under: a new folder with this name goes inside the one you picked)
+    inp.value = b.dataset.under ? `${picked.replace(/[\\/]+$/, '')}${picked.includes('\\') ? '\\' : '/'}${b.dataset.under}` : picked;
+    inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+  }
 });
 
 // ------------------------------------------------------------------ long-term memory
@@ -13942,6 +14248,7 @@ async function importMemories(raw) {
   if (totals.added || totals.updated) await putSettings({ memories: list.slice(-200) });
   return totals;
 }
+const memView = { q: '', kind: '', where: '' }; // what the memory window is narrowed down to (kept while it redraws)
 function openMemory(edit) {
   const list = state.settings.memories || [];
   if (edit !== undefined) {
@@ -13964,10 +14271,19 @@ function openMemory(edit) {
     backdropCloses();
     return;
   }
-  const rows = list.map((k, i) => `<div class="model-row" data-i="${i}" style="${k.muted ? 'opacity:.55' : ''}"><div class="grow"><div class="mr-name notranslate" style="font-weight:500;white-space:normal">${esc(k.text)}</div>
-      <div class="mr-info">${esc([T(k.category), T(k.source === 'auto' ? 'saved by auto-memory' : k.source === 'agent' ? 'saved by the agent' : 'saved by you'), k.muted ? T('paused') : ''].filter(Boolean).join(' · '))}${k.project ? ` · <span class="notranslate">${esc(T('only {0}', wsName(k.project)))}</span>` : ''}</div></div>
+  const day = (k) => { const at = Number(k.updated || k.created); return at ? new Date(at).toLocaleDateString(timeLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
+  const rowHtml = (i) => { const k = list[i]; const always = alwaysIncluded(k); return `<div class="model-row" data-i="${i}" style="${k.muted ? 'opacity:.55' : ''}"><button type="button" class="icon-btn mem-pin" data-k="core" aria-pressed="${always}" title="${esc(always ? T('Always included. Click: only when it fits the chat.') : T('Included when it fits the chat. Click: always include it.'))}">${ic(always ? 'pin-fill' : 'pin', always ? 'pin' : '')}</button><div class="grow"><div class="mr-name notranslate" style="font-weight:500;white-space:normal">${esc(k.text)}</div>
+      <div class="mr-info">${esc([day(k), T(k.category), T(k.source === 'auto' ? 'saved by auto-memory' : k.source === 'agent' ? 'saved by the agent' : 'saved by you'), k.muted ? T('paused') : ''].filter(Boolean).join(' · '))}${k.project ? ` · <span class="notranslate">${esc(T('only {0}', wsName(k.project)))}</span>` : ''}</div></div>
     <input type="checkbox" class="switch" data-k="on" ${k.muted ? '' : 'checked'} title="Use This Memory">
-    <button class="btn small" data-k="edit">Edit</button><button class="btn small danger" data-k="del">Delete</button></div>`).join('');
+    <button class="btn small" data-k="edit">Edit</button><button class="btn small danger" data-k="del">Delete</button></div>`; };
+  const projects = memoryProjects(list); const kinds = [...new Set([...MEM_CATS, ...list.map((k) => k.category)])].filter((c) => c && list.some((k) => k.category === c));
+  if (memView.kind && !kinds.includes(memView.kind)) memView.kind = '';
+  if (memView.where && memView.where !== 'every' && !projects.some((w) => sameFolder(w, memView.where))) memView.where = '';
+  // Searching and filtering once there is something to look through.
+  const tools = list.length > 4 ? `<div class="field mem-tools"><input type="text" id="mem-q" value="${esc(memView.q)}" placeholder="${esc(T('Search Memories'))}" aria-label="${esc(T('Search Memories'))}" spellcheck="false">
+      <select id="mem-kind" aria-label="${esc(T('Kind'))}"><option value="">${esc(T('Every Kind'))}</option>${kinds.map((c) => `<option value="${c}" ${memView.kind === c ? 'selected' : ''}>${esc(Tl(c))}</option>`).join('')}</select>
+      <select id="mem-where" aria-label="${esc(T('For'))}"><option value="">${esc(T('Every Project'))}</option><option value="every" ${memView.where === 'every' ? 'selected' : ''}>${esc(T('Every Chat'))}</option>${projects.map((w) => `<option value="${esc(w)}" ${sameFolder(w, memView.where) ? 'selected' : ''} class="notranslate">${esc(wsName(w))}</option>`).join('')}</select></div><div class="mem-count muted" id="mem-count"></div>` : '';
+  const rows = list.length ? `${tools}<div id="mem-rows"></div>` : '';
   openModal(`<h2>Memory</h2><p class="sub">Things Comedy Harness remembers about you across chats. They are added to every chat and travel with your settings when you export.</p>
     <label class="mm-row" style="border:0;padding:0 0 12px"><span>Tidy by themselves once a day<small>A model merges memories that say the same thing and drops ones that are out of date. Tidy up shows what it would change first.</small></span><input type="checkbox" class="switch" id="mem-tidy" ${state.settings.memoryTidy ? 'checked' : ''}></label>
     <label class="mm-row" style="border:0;padding:0 0 12px"><span>${esc(T('Consolidate memories while idle (Auto-Dream)'))}<small>${esc(T('After 15 minutes with nothing running, at most every 6 hours: merges memories that say the same thing, keeps the newer of two that disagree and drops expired ones. No model call.'))}</small></span><input type="checkbox" class="switch" id="mem-dream" ${state.settings.memoryConsolidation ? 'checked' : ''}></label>
@@ -14021,12 +14337,25 @@ function openMemory(edit) {
     };
     const clear = el.querySelector('[data-x=clear]');
     if (clear) clear.onclick = async () => { if (await confirmDialog('Forget everything?', `All ${list.length} memories will be deleted. This can’t be undone.`, 'Forget Everything')) await putSettings({ memories: [] }); openMemory(); };
-    el.querySelectorAll('.model-row').forEach((row) => {
-      const i = +row.dataset.i;
-      row.querySelector('[data-k=on]').onchange = async (e) => { await putSettings({ memories: list.map((x, j) => (j === i ? { ...x, muted: !e.target.checked } : x)) }); openMemory(); };
-      row.querySelector('[data-k=edit]').onclick = () => openMemory(i);
-      row.querySelector('[data-k=del]').onclick = () => deleteWithUndo('memories', i, list[i].text, 'memory', () => openMemory());
-    });
+    const box = $('#mem-rows', el);
+    const drawRows = () => {
+      if (!box) return;
+      const show = filterMemories(list, list.length > 4 ? memView : {});
+      box.innerHTML = moreList(show.map(rowHtml), 40, 'memories') || `<p class="empty-note">${esc(T('No matching memories'))}</p>`;
+      const n = $('#mem-count', el); if (n) n.textContent = show.length === list.length ? many(list.length, '1 memory', '{0} memories') : T('{0} of {1} memories', num(show.length), num(list.length));
+    };
+    drawRows();
+    for (const [id, key] of [['#mem-q', 'q'], ['#mem-kind', 'kind'], ['#mem-where', 'where']]) $(id, el)?.addEventListener('input', (e) => { memView[key] = e.target.value; drawRows(); });
+    if (box) {
+      const at = (e) => +e.target.closest('[data-i]').dataset.i;
+      box.onchange = async (e) => { if (!e.target.matches('[data-k=on]')) return; const i = at(e); await putSettings({ memories: list.map((x, j) => (j === i ? { ...x, muted: !e.target.checked } : x)) }); openMemory(); };
+      box.onclick = async (e) => {
+        const act = e.target.closest('button[data-k]')?.dataset.k; if (!act) return; const i = at(e);
+        if (act === 'edit') openMemory(i);
+        else if (act === 'del') deleteWithUndo('memories', i, list[i].text, 'memory', () => openMemory());
+        else if (act === 'core') { await putSettings({ memories: list.map((x, j) => (j === i ? toggleAlways(x) : x)) }); openMemory(); }
+      };
+    }
   });
   $('#modal').dataset.page = 'memory';
   backdropCloses();
@@ -14444,6 +14773,7 @@ function bindEvents() {
   });
   // sidebar
   $('#pinned-list').onclick = handleSessionListClick;
+  $('#archive-slot').onclick = handleSessionListClick;
   $('#session-list').onclick = handleSessionListClick;
   $('#project-tree').onclick = (e) => {
     const pactBtn = e.target.closest('[data-pact]');
@@ -14562,6 +14892,7 @@ function bindEvents() {
     if (!open && e.key === 'ArrowUp' && !input.value && state.current) {
       const q = state.queued?.get(state.current.id);
       if (q?.length) { e.preventDefault(); input.value = q.pop(); if (!q.length) state.queued.delete(state.current.id); updateComposer(); queueChanged(state.current.id); return; }
+      if (goingIn(state.current).length) { e.preventDefault(); sentAction('edit', goingIn(state.current).length - 1); return; }
     }
     if (!open && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing && walkSent(input, e.key === 'ArrowUp' ? 1 : -1)) { e.preventDefault(); return; }
     if (open && items.length && e.key === 'Tab') { e.preventDefault(); if (stillFits(items[i])) pickMenuItem(items[i], 'tab'); return; }
@@ -14640,7 +14971,8 @@ function bindEvents() {
   };
   $('#queue-list').onclick = (e) => {
     const b = e.target.closest('[data-q-act]'); if (!b) return;
-    queueAction(b.dataset.qAct, +b.closest('[data-q]').dataset.q);
+    const row = b.closest('[data-q]');
+    if ('qSent' in row.dataset) sentAction(b.dataset.qAct, +row.dataset.q); else queueAction(b.dataset.qAct, +row.dataset.q);
   };
   $('#messages').addEventListener('scroll', hideSelQuote, { passive: true });
   input.addEventListener('paste', (e) => {

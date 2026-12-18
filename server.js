@@ -47,7 +47,7 @@ import { createOAuth } from './lib/mcpoauth.js';
 import { configureMcp, mcpServers as listMcpServers, mcpTools, mcpConnect, mcpCall, mcpLookup, stopMcp, parseEnvText, parseHeaderText, needsPerson, slugOf, mcpNameFromUrl, mcpNameFromCommand, mcpRemoteFromCommand, probeMcpUrl, setSessionMcpServers } from './lib/mcpservers.js';
 import { mcpLinkNote } from './public/lookup.js';
 import { setNumberLang } from './public/numbers.js';
-import { obsidianTools, openNote, vaultInfo, knownVaults, obsidianInstalled, listNotes, findVaults, installObsidian, wingetPresent, OBSIDIAN_DOWNLOAD, useRea, reaVaultHunt, launchObsidian } from './lib/obsidian.js';
+import { obsidianTools, openNote, vaultInfo, knownVaults, obsidianInstalled, listNotes, findVaults, installObsidian, obsidianPlan, OBSIDIAN_DOWNLOAD, useRea, reaVaultHunt, launchObsidian } from './lib/obsidian.js';
 import { projectNotesBrief, projectNotesLog } from './lib/projectnotes.js';
 import { writeShipFiles, shipState, detectApp } from './lib/ship.js';
 import { scanTree, skipDirReason, LARGE_FILE, fmtSize } from './lib/scan.js';
@@ -87,6 +87,7 @@ import { chartPage, tablePage, slidesPage, documentPage, withRuntime, inlineWidg
 import * as gitx from './lib/git.js';
 import { hostLabel, projectRoot, projectKey, normalizeScripts, fileScripts, branchChanges, branchFileDiff, aheadOf, filesDiff } from './lib/projectpanel.js';
 import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
+import { startGhLogin, stopGhLogin, ghLoginStatus } from './lib/ghlogin.js';
 import { readStamp, appVersion, localVersion, checkSourceRelease, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, detectReleaseApplyTarget, launchReleaseApplyHelper, UPDATE_COMMAND } from './lib/selfupdate.js';
 import { createNetWatch } from './lib/netcheck.js';
 import { searchChats } from './public/chatsearch.js';
@@ -124,7 +125,7 @@ import { applyNoDump, noDumpStatus } from './lib/nodump.js';
 import { discoverAgents } from './lib/agents.js';
 import { createHelperWorktree, finishHelperWorktree, listWorktrees, removeWorktree, dirtyFiles, repoRoot, copyWorktreeIncludes, worktreeDiff, mergeWorktreeBranch } from './lib/worktrees.js';
 import { TOOL_ALIASES } from './public/toolrepair.js';
-import { nextRun as nextAutomationRun, cronProblem } from './public/schedule.js';
+import { nextRun as nextAutomationRun, cronProblem, limitMinutes } from './public/schedule.js';
 import { approvalDecision, approvalKey, DONTASK_DENIED, PRESETS as APPROVAL_PRESETS } from './public/approval.js';
 import { isFileFetch, downloadFolderName, DOWNLOAD_FOLDER_NOTE } from './public/safety.js';
 import { createApprovals } from './lib/approvals.js';
@@ -310,6 +311,7 @@ const DEFAULT_SETTINGS = {
   ideAutoConnect: true,          // keep Comedy Harness registered as an ACP agent in the IDEs on this PC (lib/ideconnect.js), checked when the desktop app starts
   loadingScreen: true,           // the screen that checks everything while the app opens (public/boot.js)
   updateCheck: true,             // look for a newer, fully green Comedy Harness release on GitHub (lib/selfupdate.js)
+  midJobSend: 'step',            // a message sent while the AI works: 'step' it reads it after the step it is on, 'done' it waits until the reply is done (public/steering.js)
   aiBranches: true,              // the AI's work in a repo on its default branch goes on a new branch (lib/gitflow.js); rename_branch names it before a PR
   protectedFiles: [],            // more file patterns (besides lib/sandbox.js PROTECTED_DEFAULT) kept from the Sandbox preset
   desktop: {},                   // the desktop app: { tray, closeToTray, hotkey, openAtLogin, links, updateFeed } (electron/desktop.js)
@@ -3472,6 +3474,19 @@ function updatePlan(ws) {
 }
 // The name a server is listed with in Customizations → MCP (the built-in one is CodeGraph, not its config name).
 const mcpLabel = (x) => (x.builtIn === 'codegraph' ? 'CodeGraph' : x.name);
+// GitHub CLI's own copy for Comedy Harness (the setup's checklist has it too), for the app and the terminal. One code
+// tools job runs at a time: another one is waited for first.
+export async function installGhCli() {
+  for (let i = 0; i < 5; i++) {
+    const r = await ensureCodeTools(DATA, { only: ['gh'], settingsLsp: settings.lspServers }).catch((e) => ({ results: [{ id: 'gh', ok: false, error: e.message }] }));
+    const row = r.results?.find((x) => x.id === 'gh');
+    if (row && !row.ok) return { ok: false, error: row.error };
+    if (row || r.nothing) break;
+  }
+  clearGhCache();
+  const gh = await probeGhCli(true);
+  return gh.installed ? { ok: true, version: gh.version, signedIn: !!gh.token } : { ok: false, error: 'it didn’t come' };
+}
 const codeToolsAutoOn = () => process.env.COMEDY_LSP_AUTO !== '0' && process.env.COMEDY_CODETOOLS_AUTO !== '0' && settings.codeToolsAuto !== false;
 // A plugin folder's files, as one hash (what an update compares to say "already up to date").
 function folderHash(dir) {
@@ -5224,9 +5239,9 @@ public static class ComedyPick {
   }
   [ComImport, Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
   interface IShellItem { void BindToHandler(IntPtr a, ref Guid b, ref Guid c, out IntPtr d); void GetParent(out IShellItem p); void GetDisplayName(uint sigdn, [MarshalAs(UnmanagedType.LPWStr)] out string name); }
-  public static string Pick(string title, bool show) {
+  public static string Pick(string title, bool show, bool file) {
     var d = (IFileDialog)new FileOpenDialogCom();
-    uint o; d.GetOptions(out o); d.SetOptions(o | 0x20 | 0x40); d.SetTitle(title);
+    uint o; d.GetOptions(out o); d.SetOptions(file ? (o | 0x40 | 0x1000) : (o | 0x20 | 0x40)); d.SetTitle(title);
     if (!show) return "ready";
     if (d.Show(GetForegroundWindow()) != 0) return null;
     IShellItem it; d.GetResult(out it); string p; it.GetDisplayName(0x80058000, out p); return p;
@@ -5234,13 +5249,13 @@ public static class ComedyPick {
 }
 "@
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-$p = [ComedyPick]::Pick('$TITLE', $SHOW)
+$p = [ComedyPick]::Pick('$TITLE', $SHOW, $FILE)
 if ($p) { [Console]::Out.Write($p) }
 `;
 // The picker's title: only these fixed texts, so nothing from a request ends up inside the script.
-const PICK_TITLES = { folder: 'Choose a Working Folder', vault: 'Choose Your Obsidian Vault Folder', attach: 'Add a Folder to This Chat' };
-function runPickScript(show, title = PICK_TITLES.folder) {
-  const script = PICK_SCRIPT.replace('$SHOW', show ? '$true' : '$false').replace('$TITLE', title);
+const PICK_TITLES = { folder: 'Choose a Working Folder', vault: 'Choose Your Obsidian Vault Folder', attach: 'Add a Folder to This Chat', clone: 'Choose Where to Put It', key: 'Choose Your SSH Key File' };
+function runPickScript(show, title = PICK_TITLES.folder, file = false) {
+  const script = PICK_SCRIPT.replace('$SHOW', show ? '$true' : '$false').replace('$FILE', file ? '$true' : '$false').replace('$TITLE', title);
   return new Promise((resolve, reject) => {
     const child = spawn('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { windowsHide: true });
     let out = ''; let err = '';
@@ -5252,14 +5267,17 @@ function runPickScript(show, title = PICK_TITLES.folder) {
 }
 async function pickFolder(start, purpose) {
   const title = PICK_TITLES[purpose] || PICK_TITLES.folder;
+  const file = purpose === 'key'; // a key is a file; they live in ~/.ssh
+  const keys = path.join(os.homedir(), '.ssh');
+  if (file) start = start && !String(start).startsWith('~') && fs.existsSync(path.dirname(String(start))) ? path.dirname(String(start)) : fs.existsSync(keys) ? keys : '';
   if (process.versions.electron) {
     const { dialog, BrowserWindow } = await import('electron');
     const win = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
-    const r = await dialog.showOpenDialog(win, { title, defaultPath: start && fs.existsSync(start) ? start : undefined, properties: ['openDirectory', 'createDirectory'] });
+    const r = await dialog.showOpenDialog(win, { title, defaultPath: start && fs.existsSync(start) ? start : undefined, properties: file ? ['openFile', 'showHiddenFiles'] : ['openDirectory', 'createDirectory'] });
     return r.canceled || !r.filePaths[0] ? { cancelled: true } : { path: r.filePaths[0] };
   }
-  if (process.platform !== 'win32') return pickFolderUnix({ title: serverT(title), start });
-  const picked = await runPickScript(true, title);
+  if (process.platform !== 'win32') return pickFolderUnix({ title: serverT(title), start, file });
+  const picked = await runPickScript(true, title, file);
   return picked ? { path: picked } : { cancelled: true };
 }
 
@@ -6341,6 +6359,24 @@ async function handleApi(req, res, url) {
     catch (e) { return send(res, 200, { error: e.message }); }
   }
 
+  // Installing GitHub CLI and signing in to it from a chat (public/app.js askGitHubCli). Only the page asks for these,
+  // after the user said yes; models can't reach them. Its own copy, from its GitHub release (lib/codetools.js); the
+  // sign-in is gh's own, with a code the user enters at github.com (lib/ghlogin.js).
+  if (p === '/api/github/cli/install' && m === 'POST') {
+    const r = await installGhCli();
+    return send(res, 200, r);
+  }
+  if (p === '/api/github/cli/login') {
+    if (m === 'GET') return send(res, 200, ghLoginStatus());
+    if (m === 'DELETE') { stopGhLogin(); return send(res, 200, { ok: true }); }
+    if (m === 'POST') {
+      const gh = await probeGhCli(true);
+      if (gh.token) return send(res, 200, { status: 'done', code: '', url: '', error: '' });
+      if (!gh.bin) return send(res, 200, { status: 'failed', code: '', url: '', error: 'GitHub CLI is not installed' });
+      return send(res, 200, await startGhLogin({ bin: gh.bin, onDone: () => clearGhCache() }));
+    }
+  }
+
   // ---- GitHub PR Watcher API (Auto-Fix CI & Auto-Archive)
   if (p === '/api/github/watch' && m === 'GET') {
     const chatId = url.searchParams.get('chat') || '';
@@ -6650,8 +6686,9 @@ async function handleApi(req, res, url) {
     const { ids, action, tag } = await readBody(req);
     const list = [...new Set((Array.isArray(ids) ? ids : []).map(String).filter((x) => ID_RE.test(x)))].slice(0, 500);
     if (!list.length) return send(res, 400, { error: 'ids array is required' });
-    if (!['archive', 'unarchive', 'delete', 'export', 'tag'].includes(action)) return send(res, 400, { error: 'action must be archive, unarchive, delete, export or tag' });
+    if (!['archive', 'unarchive', 'delete', 'export', 'tag', 'untag'].includes(action)) return send(res, 400, { error: 'action must be archive, unarchive, delete, export, tag or untag' });
     if (action === 'tag' && !String(tag || '').trim()) return send(res, 400, { error: 'tag is required for the tag action' });
+    if (action === 'untag' && tag != null && !String(tag).trim()) return send(res, 400, { error: 'tag is empty: name the tag to remove, or leave it out to remove them all' });
     if (action === 'export') {
       const sessions = (await allSessions()).filter((s) => list.includes(s.id));
       const stamp = new Date().toISOString().slice(0, 10);
@@ -6664,9 +6701,10 @@ async function handleApi(req, res, url) {
         const s = await readSession(id);
         if (!s) { results.push({ id, ok: false, error: 'not found' }); continue; }
         if (action === 'tag') s.tags = cleanTags([...(s.tags || []), String(tag)]);
+        else if (action === 'untag') s.tags = tag ? (s.tags || []).filter((x) => String(x).toLowerCase() !== String(tag).trim().replace(/^#/, '').toLowerCase()) : []; // no tag named: all of them
         else s.archived = action === 'archive';
         await writeSession(s);
-        results.push({ id, ok: true, ...(action === 'tag' ? { tags: s.tags } : { archived: s.archived }) });
+        results.push({ id, ok: true, ...(['tag', 'untag'].includes(action) ? { tags: s.tags } : { archived: s.archived }) });
       } catch (e) { results.push({ id, ok: false, error: e.message }); }
     }
     return send(res, 200, { ok: results.every((r) => r.ok), action, results });
@@ -7479,17 +7517,20 @@ async function handleApi(req, res, url) {
     const ws = url.searchParams.get('workspace') || '';
     const proj = projectOf(ws);
     const v = vaultFor(ws);
-    const found = url.searchParams.get('scan') === '1' ? await findVaults() : [];
+    const scan = url.searchParams.get('scan') === '1'; const found = scan ? await findVaults() : [];
+    const here = await obsidianInstalled(url.searchParams.get('fresh') === '1');
+    const plan = scan && !found.length && !here ? await obsidianPlan() : { can: false, via: '', size: '' }; // (only looked up when the card offers it)
     return send(res, 200, { vault: v ? vaultInfo(v) : null, from: proj?.vault ? 'project' : v ? 'settings' : '', project: proj?.vault ? proj.name : '', known: knownVaults(), found,
-      installed: await obsidianInstalled(url.searchParams.get('fresh') === '1'), canInstall: await wingetPresent(), download: OBSIDIAN_DOWNLOAD });
+      installed: here, canInstall: plan.can, installVia: plan.via, download: { ...OBSIDIAN_DOWNLOAD, ...(plan.can ? { size: plan.size } : {}) } });
   }
-  // Installing Obsidian (winget): only the page asks for this, after the user said yes.
+  // Installing Obsidian (winget, or its own release: lib/obsidian.js): only the page asks for this, after the user said yes.
   if (p === '/api/obsidian/install' && m === 'POST') {
-    const r = await withDownload({ name: 'Obsidian', kind: 'obsidian', from: 'winget', step: 'install' }, async (d) => {
-      const x = await installObsidian();
-      if (!x.ok) d.fail(x.output);
-      return x;
-    });
+    const r = (await obsidianPlan()).via === 'release' ? await installObsidian({ dataDir: DATA }) // (it has its own row in the download bar)
+      : await withDownload({ name: 'Obsidian', kind: 'obsidian', from: 'winget', step: 'install' }, async (d) => {
+        const x = await installObsidian();
+        if (!x.ok) d.fail(x.output);
+        return x;
+      });
     return send(res, 200, { ...r, installed: await obsidianInstalled(true) });
   }
   // The emergency search when none was found (REA reads the installed Obsidian to learn where it keeps them).
@@ -7739,7 +7780,7 @@ async function handleApi(req, res, url) {
     // One run of the tool. A durable run gets the run's own signal (Stop, from any window) and keeps what it prints.
     const runOnce = async (c) => {
       let out;
-      try { out = finishVal(await fn(runArgs, workspace, c)); } catch (e) { out = { ok: false, output: `Error: ${toolError(toolName, args, e, workspace)}`, meta: e?.meta || null }; }
+      try { out = finishVal(await fn(runArgs, workspace, c)); } catch (e) { out = { ok: false, output: `Error: ${toolError(toolName, args, e, workspace)}`, meta: e?.meta || null, ...(e?.code === 'GH_CLI_SETUP_REQUIRED' ? { code: e.code, ghSetup: { installed: !!e.ghSetup?.installed } } : {}) }; } // (the page asks the user about GitHub CLI: askGitHubCli)
       recordToolSpan(out.ok);
       return out;
     };
@@ -8281,13 +8322,16 @@ export function stopBackgroundTasks() {
 // <name>"). It keeps working while the page is reloaded or closed (the browser version: as long as server.js runs;
 // the desktop app: while it is open). Schedules: public/schedule.js (minutes, daily, once, cron).
 const autoRuns = new Map(); // automation id -> its process
-const AUTO_LIMIT_MS = 30 * 60 * 1000;
+// How long a run may take: its own limit (public/schedule.js limitMinutes), 30 minutes unless changed.
+const autoLimitMs = (a) => limitMinutes(a) * 60 * 1000;
 function automationArgs(a, ws) {
   const perm = ['reads', 'workspace', 'all', 'ask', 'sandbox', 'dontask', 'auto'].includes(a.permission) ? a.permission : 'reads';
   const model = a.model?.name && a.model.provider !== 'studio' ? `${a.model.provider}:${a.model.name}` : '';
   // A wake-up (schedule_wakeup) goes on in the chat that asked for it; any other automation starts its own.
   const where = a.resumeChat ? ['--resume', a.resumeChat] : ['--title', `Automation: ${a.name}`, '--automation', a.id];
-  return [path.join(ROOT, 'cli.js'), 'run', String(a.prompt || ''), '--output-format', 'json', '--perm', perm === 'all' ? 'turbo' : perm, ...where, '--max-turns', '30', '-C', ws, ...(model ? ['--model', model] : [])];
+  const think = ['off', 'on', 'low', 'medium', 'high'].includes(a.think) ? ['--effort', a.think] : []; // (none picked: as a new chat)
+  const turns = String(Math.max(30, limitMinutes(a))); // (a longer run may take more steps)
+  return [path.join(ROOT, 'cli.js'), 'run', String(a.prompt || ''), '--output-format', 'json', '--perm', perm === 'all' ? 'turbo' : perm, ...where, '--max-turns', turns, '-C', ws, ...(model ? ['--model', model] : []), ...think];
 }
 const automationFolderGone = (a) => !!String(a?.workspace || '').trim() && !fs.existsSync(a.workspace);
 async function runAutomationNow(id) {
@@ -8322,7 +8366,8 @@ async function runAutomationNow(id) {
   let out = ''; let err = '';
   child.stdout.on('data', (d) => { out = (out + d).slice(-200000); });
   child.stderr.on('data', (d) => { err = (err + d).slice(-8000); });
-  const limit = setTimeout(() => killProcessTree(child), AUTO_LIMIT_MS);
+  let overTime = false;
+  const limit = setTimeout(() => { overTime = true; killProcessTree(child); }, autoLimitMs(a));
   child.on('close', async (code) => {
     clearTimeout(limit);
     autoRuns.delete(id);
@@ -8335,7 +8380,8 @@ async function runAutomationNow(id) {
     const cur = (settings.automations || []).find((x) => x.id === id);
     if (cur) {
       cur.lastResult = res ? { at: Date.now(), status: res.is_error ? 'failed' : 'done', sessionId: res.session_id || '', summary: String(res.result || res.error || '').slice(0, 300), error: res.error || '' }
-        : { at: Date.now(), status: 'failed', error: (err.trim().split('\n').pop() || `exit code ${code}`).slice(0, 300) };
+        : overTime ? { at: Date.now(), status: 'failed', code: 'time-limit', minutes: limitMinutes(cur), error: `Stopped after ${limitMinutes(cur)} minutes, its time limit.` }
+          : { at: Date.now(), status: 'failed', error: (err.trim().split('\n').pop() || `exit code ${code}`).slice(0, 300) };
       if (cur.every === 'once' && cur.lastResult.status !== 'running') cur.enabled = false; // a one-time run is done
       cur.history = [cur.lastResult, ...(cur.history || [])].slice(0, 20); // the last 20 runs
       await saveSettings().catch(() => {});

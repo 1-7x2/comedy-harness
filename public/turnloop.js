@@ -18,6 +18,7 @@ import { BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE } from './te
 import { buildRequest as asksToBuild } from './projects.js';
 import { intentText } from './plugins/intents.js';
 import { cleanEcho, ECHO_RE } from './steer.js';
+import { askedMeanwhile } from './steering.js';
 import { cleanLeaks, splitThink } from './leaks.js';
 import { needsFacts, sumOnly, unsupportedNames } from './textrules.js';
 import { checkReply, fixReply, tidyReply, bugSweepNote } from './plugins/index.js';
@@ -204,6 +205,8 @@ export function pageAt(base, workspace, file) {
   if (/^[A-Za-z]:\//.test(rel) || rel.startsWith('/') || rel.split('/').includes('..')) return ''; // not in the folder
   return `${base}${rel.replace(/^\.\//, '').split('/').map(encodeURIComponent).join('/')}`;
 }
+// A message sent while the turn worked, with a task list that was open then and not written since (runTurnLoop's t.also).
+export const addedDue = (c, log, t) => !!t.also?.listed && isJob(c.mode) && c.canTools && c.tools.includes('todo_write') && !log.slice(t.also.at).some((x) => x.name === 'todo_write' && x.ok !== false);
 // Force tool mode and the check before "done" (public/steer.js): prose while the task is pending, an announced step
 // not taken, an apology after an error, "done" right after a failure, open todo items, a renamed function still used
 // under its old name, changed code that was never run, slow spots, and web files nobody looked at each get a nudge.
@@ -503,7 +506,14 @@ export async function runTurnLoop(host, t) {
     t.step = step;
     if (await host.stepStart(step) === false) break; // a spend cap reached pauses the chat before the next model call
     // What the user sent while it worked goes in first (so the tools it offers, hand_off_task, are in this step's list).
-    if (!t.helper) { const items = host.takeSteer(); if (items.length) host.deliverSteer(items); }
+    if (!t.helper) {
+      const items = host.takeSteer();
+      if (items.length) {
+        host.deliverSteer(items);
+        const asked = askedMeanwhile(items);
+        if (asked.length) t.also = { asked, at: host.log().length, listed: !!host.openTodos().length }; // (checked before the turn ends: addedDue)
+      }
+    }
     const { tools, later } = host.tools();
     await host.stepNotes(step, tools);
     // The heartbeat (public/turnend.js): two minutes or 15 tool calls without a word to the user, and the model is
@@ -721,6 +731,14 @@ async function finishChecks(host, t, reply, tools) {
       return 'again';
     }
     if (gap) host.appendNote(reply, `*${shipNote(gap)}*`);
+  }
+  // What the user asked for while it worked has to reach the task list: small models read it, go on with their old
+  // list and stop. One nudge per message, only when there was a list and nothing changed it since.
+  if (live() && addedDue(c, host.log(), t)) {
+    const { asked } = t.also; t.also = null;
+    host.nudge(NUDGE.added(asked), { what: 'asking about the message sent while it worked' });
+    host.leave(reply);
+    return 'again';
   }
   // Force tool mode and the check before "done" (public/steer.js).
   if (live() && steerDue(c, t)) {

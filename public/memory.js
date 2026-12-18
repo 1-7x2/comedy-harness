@@ -345,7 +345,9 @@ export function rankMemoriesBM25(memories, query = '', {
     if (rz !== ra) return rz - ra;
     return tsOf(z) - tsOf(a);
   });
-  const core = coreCandidates.slice(0, Math.max(0, Math.min(coreLimit, maxTotal)));
+  // (The ones the user pinned all go in: coreLimit only holds back the ones that count as core by themselves.)
+  const pinned = coreCandidates.filter((x) => x.core === true).length;
+  const core = coreCandidates.slice(0, Math.max(0, pinned, Math.min(coreLimit, maxTotal)));
   const coreIds = new Set(core.map((x) => x.id ?? x.text));
 
   const docs = eligible.map((x) => {

@@ -96,7 +96,7 @@ Ist ein Vault verbunden, kennt jede KI, die an einem Projekt arbeitet, es ein bi
 
 ## Tastenkürzel
 
-Ctrl+N neuer Chat · Ctrl+K Suche · Enter senden · Shift+Enter neue Zeile · Esc stoppen / abbrechen · Enter, während die KI antwortet, reiht die Nachricht ein (mehrere reihen sich der Reihe nach ein) · ↑ in einem leeren Feld holt die zuletzt eingereihte zurück oder das, was du zuletzt gesendet hast · Alt+Shift+F Fokusmodus · Alt+Shift+Z zurückspulen · Rechtsklick auf den Chat-Titel oder den Ordner-Chip: in VS Code / Antigravity / Explorer öffnen, den Pfad kopieren · Auf dem Mac: ⌘ statt Strg, und ⌘[ und ⌘] für zurück und vor
+Ctrl+N neuer Chat · Ctrl+K Suche · Enter senden · Shift+Enter neue Zeile · Esc stoppen / abbrechen · Enter, während die KI arbeitet, schickt ihr eine Nachricht, die sie nach dem aktuellen Schritt liest · ↑ in einem leeren Feld holt die zuletzt eingereihte zurück oder das, was du zuletzt gesendet hast · Alt+Shift+F Fokusmodus · Alt+Shift+Z zurückspulen · Rechtsklick auf den Chat-Titel oder den Ordner-Chip: in VS Code / Antigravity / Explorer öffnen, den Pfad kopieren · Auf dem Mac: ⌘ statt Strg, und ⌘[ und ⌘] für zurück und vor
 
 ---
 

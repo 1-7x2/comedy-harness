@@ -4284,3 +4284,140 @@
 4360	Ask it to watch the pull request: it follows the checks and reviews, can fix a check that fails, and archives the chat once it is merged if you want.
 4361	Watch this pull request and fix the checks if they fail
 4362	Updated
+4363	Sent: the AI reads it after the step it is on
+4364	Removed #{0}
+4365	Removed all tags
+4366	Remove Tag…
+4367	None of these chats has a tag
+4368	Remove Tag
+4369	Every Tag
+4370	Sent while it worked
+4371	Couldn’t install GitHub CLI: {0}
+4372	Couldn’t sign in to GitHub: {0}
+4373	Installing GitHub CLI…
+4374	This step needs GitHub CLI, and it isn’t installed on this PC. Install it now?
+4375	It is downloaded from its own GitHub page, checked, and kept in Comedy Harness’s folder. Then you sign in to GitHub and the job goes on.
+4376	Sign in to GitHub with this code, and the job goes on by itself:
+4377	Open GitHub
+4378	Files and quotes go along once this reply is done. Your message stays in the box: press Enter again then, or remove them to send only the text now.
+4379	The AI waits for your OK first. It reads your message after that.
+4380	“{0}” reaches the AI after this step · ↑ edits it · Esc stops the reply
+4381	Working… Esc heckles it off stage · Enter sends it a message: it reads it after this step
+4382	Stop the Reply
+4383	Every shortcut can be changed in Settings → General → Keyboard Shortcuts.
+4384	No reply to copy yet
+4385	not available now
+4386	Read what I send while it works right after its current step
+4387	The AI finishes what it is doing, then reads your message and puts new requests on its task list. Off: your message waits until the whole reply is done.
+4388	None: thinking off instead
+4389	How every AI writes its answers: Concise keeps them short; Explanatory explains its choices as it works; Learning leaves small parts for you to write, marked TODO(user). /fast switches to the fast model (or turns thinking off when there is none) and back. Fallback models take over, in order, when the chat’s model fails before it answers.
+4390	Notify me when a reply or an automation finishes, or something needs my OK, while Comedy Harness is in the background
+4391	Search Settings
+4392	Allow Notifications
+4393	Your browser blocks them: allow notifications for this page in its site settings.
+4394	This browser has no notifications.
+4395	API key and base URL
+4396	No matching settings
+4397	Tools ({0})
+4398	What {0} can use in this chat, in {1}. “Ready” tools go with every message; the others load by themselves when the AI needs them.
+4399	1 more isn’t available here: it is gray, with the reason.
+4400	{0} more aren’t available here: they are gray, with the reason.
+4401	Search Tools by Name or by What They Do
+4402	Edit Rule
+4403	Monday to Friday at {0}
+4404	Weekends at {0}
+4405	{0} at {1}
+4406	Day {0} of every month at {1}
+4407	Every hour
+4408	Every {0} hours
+4409	1 minute
+4410	{0} minutes
+4411	1 hour
+4412	{0} hours
+4413	stopped after {0}, its time limit
+4414	“{0}” finished
+4415	“{0}” failed
+4416	Time
+4417	Days
+4418	The Default Model
+4419	Thinking Level
+4420	As in a New Chat
+4421	Time Limit
+4422	A run that takes longer than its time limit is stopped.
+4423	Pick at least one day.
+4424	On Some Days of the Week
+4425	Duplicate
+4426	{0} (copy)
+4427	Remove #{0}
+4428	Remove All Tags
+4429	Always included. Click: only when it fits the chat.
+4430	Included when it fits the chat. Click: always include it.
+4431	Search Memories
+4432	Every Kind
+4433	Every Project
+4434	No matching memories
+4435	1 memory
+4436	{0} memories
+4437	{0} of {1} memories
+4438	Wait until the reply is done
+4439	Fallback Model {0}
+4440	Pick a Model…
+4441	Add a Model
+4442	Edit Server
+4443	Check All
+4444	downloads it from Obsidian’s own GitHub page, checks it and installs it.
+4445	from Obsidian’s own GitHub page
+4446	I can do it for you: **Install Obsidian** above downloads it from Obsidian’s own GitHub page, checks it and installs it. Or you can
+4447	No matching tools
+4448	MCP server, from the plugin {0}
+4449	MCP server
+4450	Extension
+4451	Reverse Engineer Anything: apps, binaries, packages and web pages
+4452	Part of Comedy Harness
+4453	1 tool
+4454	{0} tools
+4455	This server isn’t running, so its tools can’t be listed. The MCP tab connects it.
+4456	Built In
+4457	not here
+4458	loads when needed
+4459	Commands and Code
+4460	Web and Browser
+4461	GitHub and Other Code Hosts
+4462	Pictures, Sound, Video and Office Files
+4463	Notes, Memory and Earlier Chats
+4464	This Computer
+4465	Planning, Helpers and Timing
+4466	Sums and Games
+4467	Tools and Guides
+4468	Other
+4469	web search is off in Settings
+4470	your browser isn’t set up in Settings yet
+4471	needs a project folder
+4472	only when the chat has a video
+4473	only when the chat has a sound
+4474	only when the chat has pictures
+4475	Comedy Harness writes notes itself for models on this PC
+4476	only for a message about notes
+4477	Comedy Harness does this itself for models on this PC, when you ask for it
+4478	there is no screen to see here
+4479	only in Plan Mode
+4480	only in a team of helpers
+4481	only when you ask for something else during a job
+4482	not right now
+4483	not in {0}
+4484	Every tool the AI has in this chat, and which it can’t use here
+4485	a word to look for
+4486	Restore All
+4487	Restored 1 chat
+4488	Restored {0} chats
+4489	Open the Model Menu
+4490	Switch to the Next Mode
+4491	Copy the Last Reply
+4492	Side Pane: Tasks
+4493	Side Pane: Artifacts
+4494	Side Pane: Agents
+4495	Side Pane: Terms
+4496	Side Pane: Files
+4497	Side Pane: Browser
+4498	Choose Where to Put It
+4499	Choose Your SSH Key File

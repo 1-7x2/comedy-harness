@@ -96,7 +96,7 @@ Con una bóveda conectada, cada IA que trabaja en un proyecto lo conoce, un poco
 
 ## Atajos
 
-Ctrl+N chat nuevo · Ctrl+K buscar · Enter enviar · Shift+Enter nueva línea · Esc detener / cancelar · Enter mientras la IA responde pone el mensaje en cola (varios se encolan en orden) · ↑ en un cuadro vacío recupera el último en cola, o lo último que enviaste · Alt+Shift+F modo concentración · Alt+Shift+Z rebobinar · clic derecho en el título del chat o en el chip de la carpeta: abrir en VS Code / Antigravity / Explorer, copiar la ruta · En un Mac: ⌘ en vez de Ctrl, y ⌘[ y ⌘] para atrás y adelante
+Ctrl+N chat nuevo · Ctrl+K buscar · Enter enviar · Shift+Enter nueva línea · Esc detener / cancelar · Enter mientras la IA trabaja le envía un mensaje que lee después del paso en el que está · ↑ en un cuadro vacío recupera el último en cola, o lo último que enviaste · Alt+Shift+F modo concentración · Alt+Shift+Z rebobinar · clic derecho en el título del chat o en el chip de la carpeta: abrir en VS Code / Antigravity / Explorer, copiar la ruta · En un Mac: ⌘ en vez de Ctrl, y ⌘[ y ⌘] para atrás y adelante
 
 ---
 

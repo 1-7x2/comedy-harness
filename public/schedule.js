@@ -59,6 +59,37 @@ export function nextCron(expr, from = Date.now()) {
 }
 export const cronProblem = (expr) => { try { parseCron(expr); return ''; } catch (e) { return e.message; } };
 
+// Days of the week at a time, as the cron line that says the same ("0 9 * * 1,3"), and back: { days, time }, or null when
+// the line says more than that. Days: 0 Sunday … 6 Saturday.
+export const weeklyCron = (days, time = '09:00') => { const [h, m] = String(time || '09:00').split(':').map(Number); return `${m || 0} ${h || 0} * * ${[...new Set(days)].sort((a, b) => a - b).join(',')}`; };
+const clock = (h, m) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+export function weeklyOf(expr) {
+  let c; try { c = parseCron(expr); } catch { return null; }
+  if (c.min.size !== 1 || c.hour.size !== 1 || !c.anyDom || c.mon.size !== 12 || c.anyDow) return null;
+  return { days: [...c.dow].sort((a, b) => a - b), time: clock([...c.hour][0], [...c.min][0]) };
+}
+// What a cron line says, for a sentence: { kind: 'weekly', days, time } | 'daily', time | 'monthly', dates, time |
+// 'minutes', n | 'hours', n, at; null for one that needs the line itself.
+export function cronMeaning(expr) {
+  let c; try { c = parseCron(expr); } catch { return null; }
+  if (c.mon.size !== 12) return null;
+  const every = (set, size) => { const v = [...set].sort((a, b) => a - b); const n = v.length > 1 ? v[1] - v[0] : 0; return n && size % n === 0 && v[0] === 0 && v.length === size / n ? n : 0; };
+  if (c.min.size === 1 && c.hour.size === 1) {
+    const time = clock([...c.hour][0], [...c.min][0]);
+    if (c.anyDom && c.anyDow) return { kind: 'daily', time };
+    if (c.anyDom) return { kind: 'weekly', days: [...c.dow].sort((a, b) => a - b), time };
+    return c.anyDow ? { kind: 'monthly', dates: [...c.dom].sort((a, b) => a - b), time } : null;
+  }
+  if (!c.anyDom || !c.anyDow) return null;
+  if (c.hour.size === 24) { const n = every(c.min, 60); return n ? { kind: 'minutes', n } : c.min.size === 1 ? { kind: 'hours', n: 1, at: [...c.min][0] } : null; }
+  const n = c.min.size === 1 ? every(c.hour, 24) : 0;
+  return n ? { kind: 'hours', n, at: [...c.min][0] } : null;
+}
+
+// How long a run may take, in minutes. 30 when nothing was picked.
+export const TIME_LIMITS = [10, 30, 60, 120, 240, 480];
+export const limitMinutes = (a) => { const n = Math.round(Number(a?.limitMin)); return Number.isFinite(n) && n > 0 ? Math.min(720, Math.max(1, n)) : 30; };
+
 // When an automation runs next (ms), or null (a one-time run that already ran, or a broken cron).
 export function nextRun(a, now = Date.now()) {
   const base = a.lastRun || a.created || now;

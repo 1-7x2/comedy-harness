@@ -184,9 +184,10 @@ export function noteCard(st) {
         `${moreList(vaultLabels(found).map((v) => `<button class="btn small${found.length === 1 ? ' primary' : ''}" data-vault-use="${esc(v.path)}" data-tip="${esc(v.path)}">Use ${esc(v.label)}</button>`), 8)}<button class="btn small" data-vault-pick>${found.length ? 'Choose Another Folder…' : 'Choose Vault Folder…'}</button>`);
     }
     if (st.installed === false) { // no vault and no Obsidian: install it first (only with a yes: it is a download)
+      const own = st.via === 'release'; const size = st.size || (own ? '' : 'about 340 MB'); // (a Mac, Linux: from its own release, lib/obsidian.js obsidianPlan)
       return head('Obsidian isn’t installed', 'no vault found on this PC',
-        `I looked for Obsidian vaults on this PC and found none, and Obsidian itself isn’t installed. Notes are saved as Markdown files in an Obsidian vault, so install Obsidian first.${st.canInstall ? ` <b>Install Obsidian</b> downloads its installer from obsidian.md (${esc(st.size || 'about 340 MB')}) and installs it with winget.` : ''}`,
-        `${st.canInstall ? `<button class="btn small primary" data-obsidian-install>Install Obsidian (${esc(st.size || 'about 340 MB')})</button>` : ''}<button class="btn small${st.canInstall ? '' : ' primary'}" data-open-url="https://obsidian.md/download" data-tip="obsidian.md/download in your browser">Download Page</button><button class="btn small" data-vault-pick>Use a Folder Anyway…</button>`);
+        `I looked for Obsidian vaults on this PC and found none, and Obsidian itself isn’t installed. Notes are saved as Markdown files in an Obsidian vault, so install Obsidian first.${st.canInstall ? ` <b>Install Obsidian</b> ${own ? 'downloads it from Obsidian’s own GitHub page, checks it and installs it.' : `downloads its installer from obsidian.md (${esc(size)}) and installs it with winget.`}` : ''}`,
+        `${st.canInstall ? `<button class="btn small primary" data-obsidian-install>${size ? `Install Obsidian (${esc(size)})` : 'Install Obsidian'}</button>` : ''}<button class="btn small${st.canInstall ? '' : ' primary'}" data-open-url="https://obsidian.md/download" data-tip="obsidian.md/download in your browser">Download Page</button><button class="btn small" data-vault-pick>Use a Folder Anyway…</button>`);
     }
     if (st.found) { // Obsidian is installed but has no vault (its list, and the emergency search with REA): make one first
       return head('Create a vault first', 'Obsidian has none yet',
@@ -197,7 +198,7 @@ export function noteCard(st) {
       'Notes are saved as Markdown files straight into your vault folder, the folder you opened in Obsidian. Pick it once and I’ll remember it (Settings → Obsidian).',
       '<button class="btn small primary" data-vault-pick>Choose Vault Folder…</button>');
   }
-  if (st.kind === 'note-installed') return `<div class="studio vault-needed"><div class="studio-head">${ic('note')}<span>${st.already ? 'Obsidian was already installed' : 'Obsidian installed'}</span><span class="studio-sub">from obsidian.md, with winget</span></div></div>`;
+  if (st.kind === 'note-installed') return `<div class="studio vault-needed"><div class="studio-head">${ic('note')}<span>${st.already ? 'Obsidian was already installed' : 'Obsidian installed'}</span><span class="studio-sub">${st.via === 'release' ? 'from Obsidian’s own GitHub page' : 'from obsidian.md, with winget'}</span></div></div>`;
   return '';
 }
 // Button labels for vaults: the folder's name, with the folder it is in when two have the same name.

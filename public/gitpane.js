@@ -1372,7 +1372,7 @@ async function ghRepos(ctx, s, body, force = false) {
       card.querySelector('[data-rp=clone]').onclick = async () => {
         s.keepScroll = document.querySelector('#modal')?.scrollTop || 0;
         const v = await ctx.formDialog(T('Clone {0}', repo.fullName), [
-          { key: 'dest', label: T('Destination Folder'), value: `~/Documents/${repo.name}`, required: true },
+          { key: 'dest', label: T('Destination Folder'), value: `~/Documents/${repo.name}`, required: true, browse: 'clone', under: repo.name },
           { key: 'branch', label: T('Branch (empty: the default branch)'), placeholder: repo.defaultBranch || 'main' },
           { key: 'project', label: T('Add It as a Project'), value: 'yes', options: [['yes', T('Yes')], ['no', T('No')]] },
         ], T('Clone'));

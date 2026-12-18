@@ -96,7 +96,7 @@ Com um cofre conectado, toda IA que trabalha em um projeto o conhece, mais ou me
 
 ## Atalhos
 
-Ctrl+N nova conversa · Ctrl+K pesquisar · Enter enviar · Shift+Enter nova linha · Esc parar / cancelar · Enter enquanto a IA responde coloca a mensagem na fila (várias entram na fila em ordem) · ↑ numa caixa vazia traz de volta a última da fila, ou o que você enviou por último · Alt+Shift+F modo foco · Alt+Shift+Z voltar · clique com o botão direito no título da conversa ou no chip da pasta: abrir no VS Code / Antigravity / Explorer, copiar o caminho · No Mac: ⌘ em vez de Ctrl, e ⌘[ e ⌘] para voltar e avançar
+Ctrl+N nova conversa · Ctrl+K pesquisar · Enter enviar · Shift+Enter nova linha · Esc parar / cancelar · Enter enquanto a IA trabalha envia uma mensagem que ela lê depois da etapa em que está · ↑ numa caixa vazia traz de volta a última da fila, ou o que você enviou por último · Alt+Shift+F modo foco · Alt+Shift+Z voltar · clique com o botão direito no título da conversa ou no chip da pasta: abrir no VS Code / Antigravity / Explorer, copiar o caminho · No Mac: ⌘ em vez de Ctrl, e ⌘[ e ⌘] para voltar e avançar
 
 ---
 

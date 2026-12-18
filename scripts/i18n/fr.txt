@@ -4270,3 +4270,140 @@
 4360	Demandez-lui de surveiller la pull request : elle suit les vérifications et les relectures, peut corriger une vérification qui échoue, et archive la discussion une fois fusionnée si vous le voulez.
 4361	Surveille cette pull request et corrige les vérifications si elles échouent
 4362	Mis à jour
+4363	Envoyé : l’IA le lit après l’étape en cours
+4364	#{0} retiré
+4365	Tous les tags ont été retirés
+4366	Retirer un Tag…
+4367	Aucune de ces discussions n’a de tag
+4368	Retirer un Tag
+4369	Tous les Tags
+4370	Envoyé pendant qu’elle travaillait
+4371	Impossible d’installer GitHub CLI : {0}
+4372	Impossible de se connecter à GitHub : {0}
+4373	Installation de GitHub CLI…
+4374	Cette étape a besoin de GitHub CLI, qui n’est pas installé sur ce PC. L’installer maintenant ?
+4375	Il est téléchargé depuis sa propre page GitHub, vérifié, puis gardé dans le dossier de Comedy Harness. Ensuite, vous vous connectez à GitHub et le travail continue.
+4376	Connectez-vous à GitHub avec ce code, et le travail continue tout seul :
+4377	Ouvrir GitHub
+4378	Les fichiers et les citations partent une fois cette réponse terminée. Votre message reste dans la zone : appuyez de nouveau sur Enter à ce moment-là, ou retirez-les pour n’envoyer que le texte maintenant.
+4379	L’IA attend d’abord votre accord. Elle lit votre message ensuite.
+4380	« {0} » arrive à l’IA après cette étape · ↑ pour le modifier · Échap arrête la réponse
+4381	Au travail… Esc la chasse de scène · Enter lui envoie un message : elle le lit après cette étape
+4382	Arrêter la Réponse
+4383	Tous les raccourcis se changent dans Paramètres → Général → Raccourcis Clavier.
+4384	Aucune réponse à copier pour l’instant
+4385	indisponible pour le moment
+4386	Lire ce que j’envoie pendant qu’elle travaille juste après l’étape en cours
+4387	L’IA finit ce qu’elle fait, puis lit votre message et ajoute les nouvelles demandes à sa liste de tâches. Désactivé : votre message attend la fin de toute la réponse.
+4388	Aucun : la réflexion est coupée à la place
+4389	Comment chaque IA rédige ses réponses : Concis les garde courtes ; Explicatif explique ses choix au fil du travail ; Apprentissage vous laisse de petites parties à écrire, marquées TODO(user). /fast passe au modèle rapide (ou coupe la réflexion s’il n’y en a pas), puis revient. Les modèles de secours prennent le relais, dans l’ordre, quand le modèle de la discussion échoue avant de répondre.
+4390	M’avertir quand une réponse ou une automatisation est terminée, ou que quelque chose a besoin de mon accord, pendant que Comedy Harness est en arrière-plan
+4391	Rechercher dans les Paramètres
+4392	Autoriser les Notifications
+4393	Votre navigateur les bloque : autorisez les notifications pour cette page dans les paramètres du site.
+4394	Ce navigateur n’a pas de notifications.
+4395	clé API et URL de base
+4396	Aucun paramètre correspondant
+4397	Outils ({0})
+4398	Ce que {0} peut utiliser dans cette discussion, en {1}. Les outils « Prêt » partent avec chaque message ; les autres se chargent tout seuls quand l’IA en a besoin.
+4399	1 autre n’est pas disponible ici : il est en gris, avec la raison.
+4400	{0} autres ne sont pas disponibles ici : ils sont en gris, avec la raison.
+4401	Rechercher des Outils par Nom ou par Usage
+4402	Modifier la Règle
+4403	Du lundi au vendredi à {0}
+4404	Le week-end à {0}
+4405	{0} à {1}
+4406	Le {0} de chaque mois à {1}
+4407	Toutes les heures
+4408	Toutes les {0} heures
+4409	1 minute
+4410	{0} minutes
+4411	1 heure
+4412	{0} heures
+4413	arrêtée après {0}, sa limite de temps
+4414	« {0} » est terminée
+4415	« {0} » a échoué
+4416	Heure
+4417	Jours
+4418	Le Modèle par Défaut
+4419	Niveau de Réflexion
+4420	Comme dans une Nouvelle Discussion
+4421	Limite de Temps
+4422	Une exécution qui dépasse sa limite de temps est arrêtée.
+4423	Choisissez au moins un jour.
+4424	Certains Jours de la Semaine
+4425	Dupliquer
+4426	{0} (copie)
+4427	Retirer #{0}
+4428	Retirer Tous les Tags
+4429	Toujours incluse. Clic : seulement quand elle convient à la discussion.
+4430	Incluse quand elle convient à la discussion. Clic : toujours l’inclure.
+4431	Rechercher dans la Mémoire
+4432	Tous les Types
+4433	Tous les Projets
+4434	Aucun souvenir correspondant
+4435	1 souvenir
+4436	{0} souvenirs
+4437	{0} souvenirs sur {1}
+4438	Attendre la fin de la réponse
+4439	Modèle de Secours {0}
+4440	Choisir un Modèle…
+4441	Ajouter un Modèle
+4442	Modifier le Serveur
+4443	Tout Vérifier
+4444	le télécharge depuis la propre page GitHub d’Obsidian, le vérifie et l’installe.
+4445	depuis la propre page GitHub d’Obsidian
+4446	Je peux le faire pour vous : **Installer Obsidian** ci-dessus le télécharge depuis la propre page GitHub d’Obsidian, le vérifie et l’installe. Ou vous pouvez
+4447	Aucun outil correspondant
+4448	Serveur MCP, du plugin {0}
+4449	Serveur MCP
+4450	Extension
+4451	Reverse Engineer Anything : apps, binaires, paquets et pages web
+4452	Fait partie de Comedy Harness
+4453	1 outil
+4454	{0} outils
+4455	Ce serveur ne tourne pas, ses outils ne peuvent donc pas être listés. L’onglet MCP le connecte.
+4456	Intégrés
+4457	pas ici
+4458	chargé au besoin
+4459	Commandes et Code
+4460	Web et Navigateur
+4461	GitHub et Autres Hébergeurs de Code
+4462	Images, Son, Vidéo et Fichiers Office
+4463	Notes, Mémoire et Discussions Précédentes
+4464	Cet Ordinateur
+4465	Planification, Assistants et Minuterie
+4466	Calculs et Jeux
+4467	Outils et Guides
+4468	Autres
+4469	la recherche web est désactivée dans les Paramètres
+4470	votre navigateur n’est pas encore configuré dans les Paramètres
+4471	a besoin d’un dossier de projet
+4472	seulement quand la discussion contient une vidéo
+4473	seulement quand la discussion contient un son
+4474	seulement quand la discussion contient des images
+4475	Comedy Harness écrit les notes lui-même pour les modèles de ce PC
+4476	seulement pour un message sur les notes
+4477	Comedy Harness le fait lui-même pour les modèles de ce PC, quand vous le demandez
+4478	il n’y a pas d’écran à voir ici
+4479	seulement en Mode Plan
+4480	seulement dans une équipe d’assistants
+4481	seulement quand vous demandez autre chose pendant un travail
+4482	pas pour l’instant
+4483	pas en {0}
+4484	Tous les outils de l’IA dans cette discussion, et ceux qu’elle ne peut pas utiliser ici
+4485	un mot à chercher
+4486	Tout Restaurer
+4487	1 discussion restaurée
+4488	{0} discussions restaurées
+4489	Ouvrir le Menu des Modèles
+4490	Passer au Mode Suivant
+4491	Copier la Dernière Réponse
+4492	Panneau Latéral : Tâches
+4493	Panneau Latéral : Artefacts
+4494	Panneau Latéral : Agents
+4495	Panneau Latéral : Terminaux
+4496	Panneau Latéral : Fichiers
+4497	Panneau Latéral : Navigateur
+4498	Choisissez Où le Mettre
+4499	Choisissez Votre Fichier de Clé SSH

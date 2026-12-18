@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('comedyDesktop', {
   win: (action) => ipcRenderer.invoke('ch:win', String(action)),
   onWinState: (fn) => on('ch:win-state', (max) => fn(!!max)),
   pickFolder: (start, title) => ipcRenderer.invoke('ch:pick-folder', { start: String(start || ''), title: String(title || '') }),
+  pickFile: (start, title) => ipcRenderer.invoke('ch:pick-file', { start: String(start || ''), title: String(title || '') }),
   newWindow: (chat) => ipcRenderer.invoke('ch:new-window', { chat: String(chat || '') }),
   find: (text, opts = {}) => ipcRenderer.invoke('ch:find', { text: String(text || ''), forward: opts.forward !== false, findNext: !!opts.findNext }),
   stopFind: () => ipcRenderer.invoke('ch:find-stop'),

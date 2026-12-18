@@ -40,8 +40,19 @@ export function quotesNote(quotes = []) {
 // ------------------------------------------------------------------ the queue
 // Messages typed while the AI works wait in a list above the box. Each row: its text on one line, Send (now: the AI
 // reads it at its next step while it works; otherwise it is sent), Edit (back into the box) and Remove.
-export function queueRowsHtml(list = [], { running = false, esc = (x) => String(x), ic = () => '', T = (x) => x } = {}) {
+// sent: the ones already on their way to the running job (read after the step it is on): their first button lets them
+// wait until the reply is done instead.
+export function queueRowsHtml(list = [], { running = false, sent = false, esc = (x) => String(x), ic = () => '', T = (x) => x } = {}) {
   if (!list.length) return '';
+  if (sent) {
+    return list.map((text, i) => `<div class="q-row sent" data-q="${i}" data-q-sent>`
+      + `<span class="q-ico">${ic('up')}</span>`
+      + `<span class="q-text notranslate" title="${esc(text)}" data-keep="title">${esc(String(text).replace(/\s+/g, ' ').trim())}</span>`
+      + `<button class="icon-btn" data-q-act="wait" title="${esc(T('Wait until the reply is done'))}">${ic('clock')}</button>`
+      + `<button class="icon-btn" data-q-act="edit" title="${esc(T('Edit'))}">${ic('pencil')}</button>`
+      + `<button class="icon-btn" data-q-act="drop" title="${esc(T('Remove'))}">${ic('x')}</button>`
+      + '</div>').join('');
+  }
   const sendTip = running ? T('Send now: the AI reads it at its next step') : T('Send');
   return list.map((text, i) => `<div class="q-row" data-q="${i}">`
     + `<span class="q-ico">${ic('clock')}</span>`

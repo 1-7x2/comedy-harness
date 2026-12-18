@@ -48,7 +48,7 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
     const core = KIND[eng.core] || KIND[eng.kind] || eng.kind;
     const where = [eng.app && eng.app !== eng.name ? eng.app : '', core !== eng.name ? core : '', hostOf(eng.url)].filter(Boolean).join(' · ');
     const n = (eng.models || []).length;
-    const remove = idx >= 0 ? `<button class="btn small danger" data-le-remove="${idx}">${esc(T('Remove'))}</button>` : '';
+    const remove = idx >= 0 ? `<button class="btn small" data-le-edit="${idx}">${esc(T('Edit'))}</button><button class="btn small danger" data-le-remove="${idx}">${esc(T('Remove'))}</button>` : '';
     return `<div class="model-row le-engine"><div class="grow"><div class="mr-name notranslate">${esc(eng.name)}</div>
       <div class="mr-info">${esc(where)} · ${esc(n === 1 ? T('1 model') : T('{0} models', n))}</div>
       ${n ? `<div class="sub-list le-models">${eng.models.map((m) => modelLine(eng, m)).join('')}</div>` : ''}${autoLine(eng.id, confOf(eng.url))}</div>${remove}</div>`;
@@ -69,7 +69,7 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
         ? `<button class="btn small" disabled>${esc(T('Starting…'))}</button>`
         : `<button class="btn small" data-le-start="${esc(conf.id)}" data-le-url="${esc(c.url)}">${esc(T('Start'))}</button>`)
       : '';
-    rows.push(`<div class="model-row"><div class="grow"><div class="mr-name notranslate">${esc(c.name)}</div><div class="mr-info">${esc(hostOf(c.url))} · ${stateHtml}</div>${conf ? autoLine(conf.id, conf) : ''}</div>${start}<button class="btn small danger" data-le-remove="${i}">${esc(T('Remove'))}</button></div>`);
+    rows.push(`<div class="model-row"><div class="grow"><div class="mr-name notranslate">${esc(c.name)}</div><div class="mr-info">${esc(hostOf(c.url))} · ${stateHtml}</div>${conf ? autoLine(conf.id, conf) : ''}</div>${start}<button class="btn small" data-le-edit="${i}">${esc(T('Edit'))}</button><button class="btn small danger" data-le-remove="${i}">${esc(T('Remove'))}</button></div>`);
   });
   openModal(`<h2>${esc(T('Model Servers on This PC'))}</h2>
     <p class="sub">${esc(T('Besides Ollama: LM Studio, llama.cpp and vLLM are found on their usual ports. Their models show up in the model picker and never leave this PC.'))} ${esc(T('Saved servers start by themselves when Comedy Harness opens, like Ollama.'))}</p>
@@ -158,6 +158,22 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
       };
       localEnginePollTimer = setTimeout(poll, 2000);
     }
+    // A saved server's name, address and start command. Its id stays, so the chats that use its models keep working.
+    // (A Strata profile's start is the profile, not a command.)
+    el.querySelectorAll('[data-le-edit]').forEach((b) => b.onclick = async () => {
+      const i = Number(b.dataset.leEdit); const c = custom[i]; if (!c) return;
+      let v = { name: c.name || '', url: c.url || '', command: c.start?.command || '' };
+      for (;;) {
+        v = await ctx.formDialog(T('Edit Server'), [{ key: 'name', label: T('Name'), value: v.name }, { key: 'url', label: T('Address'), value: v.url, required: true, placeholder: 'http://127.0.0.1:5000/v1' }, ...(c.start?.strata ? [] : [{ key: 'command', label: T('Start Command (optional)'), value: v.command, placeholder: 'llama-server -m model.gguf --port 5000' }])], T('Save'));
+        if (!v) { openLocalEnginesModal(ctx, { fresh: false }); return; }
+        if (/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i.test(v.url.trim())) break;
+        toast(T('Use an address on this PC, like http://127.0.0.1:5000.'), true);
+      }
+      const command = String(v.command || '').trim(); const next = { ...c, name: v.name.trim() || hostOf(v.url.trim()), url: v.url.trim() };
+      if (!c.start?.strata) { if (command) { next.start = { command }; if (!c.start?.command) next.autoStart = true; } else { delete next.start; delete next.autoStart; } }
+      await ctx.putSettings({ localEngines: custom.map((x, k) => (k === i ? next : x)) });
+      await done(); openLocalEnginesModal(ctx);
+    });
     el.querySelectorAll('[data-le-remove]').forEach((b) => b.onclick = async () => {
       const i = Number(b.dataset.leRemove);
       if (!(await ctx.confirmDialog(T('Remove {0}?', custom[i]?.name || custom[i]?.url || ''), T('Comedy Harness no longer looks for this server. The program and its models stay on this PC.'), T('Remove')))) { openLocalEnginesModal(ctx); return; }
@@ -295,23 +311,23 @@ export async function openPricesModal(ctx) {
 // ---------------------------------------------------------------- check providers (roadmap Step 20)
 // One real two-step turn per provider with a key, through this page's own stream readers (ctx.checkProvider):
 // streaming, a tool call, usage, the answer from the tool's result, cached tokens, thinking and cost.
-export function openProviderCheckModal(ctx) {
+// only: one provider (its own Check button in the list), checked as soon as the window opens.
+export function openProviderCheckModal(ctx, { only = '' } = {}) {
   const { esc, T, openModal, closeModal } = ctx;
-  const keys = ctx.getSettings().keys || {};
-  const list = (ctx.providers || []).filter((p) => keys[p.id] && !p.local);
+  const { keys = {}, oauthStatus = {} } = ctx.getSettings();
+  const list = (ctx.providers || []).filter((p) => (keys[p.id] || oauthStatus[p.id]?.signedIn) && !p.local && (!only || p.id === only));
   const pick = (p) => pickCheckModel(p.id, p.models || []);
   const row = (p) => `<div class="pc-item" data-pc="${esc(p.id)}"><div class="model-row"><div class="grow"><div class="mr-name notranslate">${esc(p.name)}</div></div>
-    <input class="pc-model notranslate" value="" placeholder="${esc(pick(p))}" aria-label="${esc(T('Model'))}" spellcheck="false"><span class="pc-state mr-info">${esc(T('Not checked yet'))}</span></div><div class="pc-rows" hidden></div></div>`;
+    <input class="pc-model notranslate" value="" placeholder="${esc(pick(p))}" aria-label="${esc(T('Model'))}" spellcheck="false"><span class="pc-state mr-info">${esc(T('Not checked yet'))}</span><button type="button" class="btn small" data-pc-run="${esc(p.id)}">${esc(T('Check'))}</button></div><div class="pc-rows" hidden></div></div>`;
   openModal(`<h2>${esc(T('Check Providers'))}</h2>
     <div class="help">${esc(T('Sends one real two-step turn to each provider with a key, as a chat would: a tool call, then an answer from the tool’s result. It checks streaming, tool calls, usage, cached tokens and cost, and costs a few thousand tokens per provider.'))}</div>
     ${list.length ? list.map(row).join('') : `<div class="help">${esc(T('No cloud provider has a key yet: add one in Settings → Models & Keys.'))}</div>`}
-    <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Close'))}</button>${list.length ? `<button class="btn primary" data-x="run">${esc(T('Check'))}</button>` : ''}</div>`, (el) => {
+    <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Close'))}</button>${list.length > 1 ? `<button class="btn primary" data-x="run">${esc(T('Check All'))}</button>` : ''}</div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = () => { closeModal(); ctx.back?.(); };
-    const run = el.querySelector('[data-x=run]');
-    if (!run) return;
-    run.onclick = async () => {
-      run.disabled = true;
-      for (const p of list) {
+    const buttons = () => el.querySelectorAll('[data-x=run], [data-pc-run]');
+    const check = async (these) => {
+      for (const b of buttons()) b.disabled = true;
+      for (const p of these) {
         const box = el.querySelector(`[data-pc="${CSS.escape(p.id)}"]`);
         if (!box) continue;
         const st = box.querySelector('.pc-state'); const rows = box.querySelector('.pc-rows');
@@ -321,7 +337,10 @@ export function openProviderCheckModal(ctx) {
         rows.hidden = false;
         rows.innerHTML = r.rows.map((x) => `<div class="sub-line"><span class="pc-mark ${x.ok === null ? 'info' : x.ok ? 'ok' : 'bad'}">${x.ok === null ? '·' : x.ok ? '✓' : '✗'}</span><span class="pc-label">${esc(T(CHECK_LABELS[x.key] || x.key))}</span><span class="pc-detail${x.tpl === '{0}' ? ' notranslate' : ''}" title="${esc(T(x.tpl, ...x.args))}">${esc(T(x.tpl, ...x.args))}</span></div>`).join('');
       }
-      run.disabled = false;
+      for (const b of buttons()) b.disabled = false;
     };
+    const run = el.querySelector('[data-x=run]'); if (run) run.onclick = () => check(list);
+    el.querySelectorAll('[data-pc-run]').forEach((b) => b.onclick = () => check(list.filter((p) => p.id === b.dataset.pcRun)));
+    if (only && list.length) check(list);
   });
 }

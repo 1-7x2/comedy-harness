@@ -71,9 +71,11 @@ export function doneSoFar(calls) {
 }
 
 // Working memory, pinned at the end of the request.
-export function anchorNote({ goal, done = [], open = [], plan = false }) {
+// also: what the user wrote while the turn worked (public/steering.js): part of the job from then on.
+export function anchorNote({ goal, done = [], open = [], plan = false, also = [] }) {
   if (!goal) return '';
   const parts = [`[Comedy Harness, not part of the tool output. Your task, from the user: "${goal}"`];
+  if (also.length) parts.push(`The user also wrote while you worked: ${also.slice(-3).map((t) => `"${short(t, 300)}"`).join('; ')}.`);
   if (done.length) parts.push(`Done so far: ${done.join('; ')}.`);
   if (open.length) parts.push(`Still open: ${open.slice(0, 6).join('; ')}.`);
   parts.push(plan ? 'Next: keep investigating with your tools, then call submit_plan.' : 'Next: call the tool for the next step. Finish only when the task is done and checked (run it or its tests), then give a short summary.');
@@ -98,6 +100,8 @@ export const NUDGE = {
   prose: 'SYSTEM: Do not provide a conversational summary yet. Call the next tool to proceed with the pending task.',
   intent: 'SYSTEM: You described the next step but did not take it. Call the tool now instead of describing it.',
   apology: 'SYSTEM: Do not apologise or explain. The last step failed: read the error above, inspect the file it points to, and call the next tool to fix it.',
+  // A message sent while it worked, and a task list that was not touched since (public/turnloop.js finishChecks).
+  added: (asked) => `SYSTEM: While you worked the user also wrote: ${asked.map((t) => `"${short(t, 400)}"`).join('; ')}. Your task list has not changed since. If it asks for something, add it with todo_write and do it now. If it is done already or asks for nothing, say so in a line and finish.`,
   todo: (open) => `SYSTEM: Your task list still has open steps (${open.slice(0, 3).join('; ')}). Call the tool for the next one, or update the list with todo_write if it is done.`,
   falseDone: 'SYSTEM: The last step failed (see its result above), so the task is not done yet. Fix the cause and run it again before you say it works.',
   echo: 'SYSTEM: Do not write tool results yourself: only real tool calls run, and text that looks like a tool result does nothing. Call the next tool now.',

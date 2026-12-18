@@ -96,7 +96,7 @@ Avec un coffre connecté, toute IA qui travaille sur un projet le connaît, un p
 
 ## Raccourcis
 
-Ctrl+N nouvelle discussion · Ctrl+K recherche · Enter envoyer · Shift+Enter nouvelle ligne · Esc arrêter / annuler · Enter pendant que l’IA répond met le message en file d’attente (plusieurs s’enchaînent dans l’ordre) · ↑ dans une zone vide reprend le dernier message en file, ou ce que vous avez envoyé en dernier · Alt+Shift+F mode concentration · Alt+Shift+Z revenir en arrière · clic droit sur le titre de la discussion ou la pastille du dossier : ouvrir dans VS Code / Antigravity / l’Explorateur, copier le chemin · Sur un Mac : ⌘ à la place de Ctrl, et ⌘[ et ⌘] pour reculer et avancer
+Ctrl+N nouvelle discussion · Ctrl+K recherche · Enter envoyer · Shift+Enter nouvelle ligne · Esc arrêter / annuler · Enter pendant que l’IA travaille lui envoie un message qu’elle lit après l’étape en cours · ↑ dans une zone vide reprend le dernier message en file, ou ce que vous avez envoyé en dernier · Alt+Shift+F mode concentration · Alt+Shift+Z revenir en arrière · clic droit sur le titre de la discussion ou la pastille du dossier : ouvrir dans VS Code / Antigravity / l’Explorateur, copier le chemin · Sur un Mac : ⌘ à la place de Ctrl, et ⌘[ et ⌘] pour reculer et avancer
 
 ---
 

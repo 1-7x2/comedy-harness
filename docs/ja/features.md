@@ -96,7 +96,7 @@ Vault をつなぐと、プロジェクトで働くすべての AI がそのプ�
 
 ## ショートカット
 
-Ctrl+N 新しいチャット · Ctrl+K 検索 · Enter 送信 · Shift+Enter 改行 · Esc 停止 / キャンセル · AI が回答している間の Enter はメッセージをキューに入れます（複数は順番に並びます） · 空の入力欄で ↑ を押すと、最後にキューへ入れたもの、または最後に送った内容が戻ります · Alt+Shift+F 集中モード · Alt+Shift+Z 巻き戻し · チャットのタイトルかフォルダーチップを右クリック：VS Code / Antigravity / Explorer で開く、パスをコピー · Mac では Ctrl の代わりに ⌘、⌘[ と ⌘] で戻ると進む
+Ctrl+N 新しいチャット · Ctrl+K 検索 · Enter 送信 · Shift+Enter 改行 · Esc 停止 / キャンセル · AI の作業中の Enter はメッセージを送り、AI は今のステップのあとに読みます · 空の入力欄で ↑ を押すと、最後にキューへ入れたもの、または最後に送った内容が戻ります · Alt+Shift+F 集中モード · Alt+Shift+Z 巻き戻し · チャットのタイトルかフォルダーチップを右クリック：VS Code / Antigravity / Explorer で開く、パスをコピー · Mac では Ctrl の代わりに ⌘、⌘[ と ⌘] で戻ると進む
 
 ---
 
