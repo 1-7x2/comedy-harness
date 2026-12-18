@@ -799,7 +799,7 @@ ${table}
         Match m = Regex.Match(File.ReadAllText(file), "\\"language\\"\\\\s*:\\\\s*\\"([A-Za-z-]+)\\"");
         if (m.Success && Texts.ContainsKey(m.Groups[1].Value)) return m.Groups[1].Value;
       }
-    } catch { }
+    } catch { Console.Error.WriteLine("Could not read language from settings.json."); }
     CultureInfo c = CultureInfo.CurrentUICulture;
     if (c.Name.StartsWith("zh", StringComparison.OrdinalIgnoreCase)) return "zh-CN";
     return Texts.ContainsKey(c.TwoLetterISOLanguageName) ? c.TwoLetterISOLanguageName : "en";
