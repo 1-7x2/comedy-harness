@@ -889,7 +889,7 @@ sealed class Splash : Form {
     using (Graphics g = CreateGraphics()) k = g.DpiX / 96f;
     ClientSize = new Size(S(420), S(128));
     Assembly me = Assembly.GetExecutingAssembly();
-    try { using (Stream s = me.GetManifestResourceStream("app.ico")) Icon = new Icon(s); } catch { }
+    try { using (Stream s = me.GetManifestResourceStream("app.ico")) Icon = new Icon(s); } catch (Exception ex) { Debug.WriteLine($"Splash icon not found: {ex.Message}"); }
     using (Stream s = me.GetManifestResourceStream("app.png")) picture = new Bitmap(s);
     timer.Interval = 40;
     timer.Tick += (o, e) => { if (Finished) { timer.Stop(); Close(); } else Invalidate(); };
