@@ -691,3 +691,45 @@ test('Step 22 server: /lib/router.js served cleanly to page, settings accept vir
   assert.ok(cat.models.some((m) => m.provider === 'router' && m.name === 'auto' && m.virtual === true), 'catalog lists router:auto');
   assert.ok(!cat.current.startsWith('router:'), 'default current stays a physical model unless selected');
 });
+
+test('Step 22: Auto Router avoids waking unloaded local models (Strata, LM Studio, llama.cpp, Ollama) when ready models exist', () => {
+  const candidates = [
+    { provider: 'local-strata-qwen', name: 'qwen4-mini', local: true, loaded: false, caps: ['completion', 'tools'], ctx: 262144 },
+    { provider: 'lmstudio', name: 'llama-8b-fast', local: true, loaded: false, caps: ['completion', 'tools'], ctx: 32768 },
+    { provider: 'anthropic', name: 'claude-haiku-4-5', caps: ['completion', 'tools'], ctx: 200000 },
+  ];
+  // Quick prompt: would normally prefer local fast models, but unloaded ones are skipped while a ready model exists
+  const pick = routeTurn({ text: 'hi', mode: 'chat', candidates, online: true });
+  assert.equal(pick.provider, 'anthropic');
+
+  // Offline with one loaded local model and one unloaded local model: picks the already-loaded one
+  const offlinePick = routeTurn({
+    text: 'hi',
+    mode: 'chat',
+    candidates: [
+      { provider: 'local-strata-qwen', name: 'qwen4-mini', local: true, loaded: false, caps: ['completion'], ctx: 262144 },
+      { provider: 'ollama', name: 'gemma4:e4b', local: true, loaded: true, caps: ['completion'], ctx: 32768 },
+    ],
+    online: false,
+  });
+  assert.equal(offlinePick.provider, 'ollama');
+
+  // Explicit user slot still honors the named unloaded local model
+  const explicit = routeTurn({
+    text: 'hi',
+    mode: 'chat',
+    candidates,
+    online: true,
+    settings: { virtualModels: { auto: { fast: 'local-strata-qwen:qwen4-mini' } } },
+  });
+  assert.equal(explicit.provider, 'local-strata-qwen');
+
+  // When every candidate is an unloaded local model, falls back to scoring them rather than returning null
+  const onlyUnloaded = routeTurn({
+    text: 'hi',
+    mode: 'chat',
+    candidates: candidates.slice(0, 2),
+    online: false,
+  });
+  assert.ok(onlyUnloaded && ['local-strata-qwen', 'lmstudio'].includes(onlyUnloaded.provider));
+});

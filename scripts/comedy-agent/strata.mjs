@@ -127,18 +127,6 @@ export async function strataReady(url, { fetchImpl = fetch, timeoutMs = 2500 } =
   return true;
 }
 
-// Strata is started without its model in memory, like Ollama: from a copy of the profile that loads it when it is used
-// (strataLazy, lib/serverstart.js). Gives (profile) => the profile to start, for what is written into a start at sign-in.
-export async function strataStartAs({ env = process.env, platform = process.platform, home = os.homedir() } = {}) {
-  try { const ss = await serverstart(); const cli = ss.strataCli({ env, platform, home }); return (id) => ss.strataLazySync(id, { cli, home }); } catch { return (id) => id; }
-}
-// The user's own profile behind that copy, for what is shown and saved.
-const ownProfile = (id) => String(id || '').replace(/^comedy-/, '');
-// Strata is up without its model: it loads now (POST /load), so that a review doesn't begin with minutes of waiting for its
-// first word. Not waited for: strataReady says when it is there.
-function loadStrata(url, fetchImpl) { Promise.resolve(fetchImpl(`${String(url).replace(/\/+$/, '')}/load`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(1800000) })).catch(() => {}); }
-const strataUnloaded = async (url, { fetchImpl = fetch } = {}) => { const m = await listStrataModels(url, { fetchImpl, timeoutMs: 2500 }); return m.length > 0 && m.every((x) => x.unloaded); };
-
 // Whether the Scheduled Task exists (Windows).
 export function strataTaskExists({ exec = defaultExec, task = STRATA_TASK } = {}) {
   try { exec('schtasks.exe', ['/Query', '/TN', task]); return true; } catch { return false; }
@@ -247,7 +235,7 @@ export function getStrataBackgroundStatus(conf = {}, {
     let scriptProfile = '';
     try {
       const m = /--profile\s+([A-Za-z0-9._-]+)/.exec(fs.readFileSync(scriptPath, 'utf8'));
-      if (m) scriptProfile = ownProfile(m[1]);
+      if (m) scriptProfile = m[1];
     } catch { /* no script yet */ }
     const safeTask = String(task).replace(/'/g, "''");
     let info = { exists: false, state: '', atLogon: false };
@@ -283,7 +271,7 @@ export function getStrataBackgroundStatus(conf = {}, {
         const xml = fs.readFileSync(plistPath, 'utf8');
         atLogon = /<key>RunAtLoad<\/key>\s*<true\s*\/>/i.test(xml);
         const m = /<string>--profile<\/string>\s*<string>([^<]+)<\/string>/i.exec(xml);
-        if (m) profile = ownProfile(m[1]);
+        if (m) profile = m[1];
       } catch { /* ignore */ }
     }
     return {
@@ -304,7 +292,7 @@ export function getStrataBackgroundStatus(conf = {}, {
     let profile = conf?.strataProfile || '';
     try {
       const m = /--profile\s+['"]?([A-Za-z0-9._-]+)/.exec(fs.readFileSync(unitPath, 'utf8'));
-      if (m) profile = ownProfile(m[1]);
+      if (m) profile = m[1];
     } catch { /* ignore */ }
     let enabled = false;
     try {
@@ -330,7 +318,7 @@ export function getStrataBackgroundStatus(conf = {}, {
       const body = fs.readFileSync(desktopPath, 'utf8');
       atLogon = !/^Hidden=true/m.test(body) && !/^X-GNOME-Autostart-enabled=false/m.test(body);
       const m = /--profile\s+['"]?([A-Za-z0-9._-]+)/.exec(body);
-      if (m) profile = ownProfile(m[1]);
+      if (m) profile = m[1];
     } catch { /* ignore */ }
     return {
       platform: 'linux',
@@ -367,7 +355,7 @@ export async function getStrataBackgroundStatusAsync(conf = {}, {
     let scriptProfile = '';
     try {
       const m = /--profile\s+([A-Za-z0-9._-]+)/.exec(fs.readFileSync(scriptPath, 'utf8'));
-      if (m) scriptProfile = ownProfile(m[1]);
+      if (m) scriptProfile = m[1];
     } catch { /* no script yet */ }
     const safeTask = String(task).replace(/'/g, "''");
     let info = { exists: false, state: '', atLogon: false };
@@ -401,7 +389,7 @@ export async function getStrataBackgroundStatusAsync(conf = {}, {
     let profile = conf?.strataProfile || '';
     try {
       const m = /--profile\s+['"]?([A-Za-z0-9._-]+)/.exec(fs.readFileSync(unitPath, 'utf8'));
-      if (m) profile = ownProfile(m[1]);
+      if (m) profile = m[1];
     } catch { /* ignore */ }
     let enabled = false;
     try {
@@ -444,7 +432,7 @@ function profileForSync(conf, cli, { exec = defaultExec, fallbackFirst = false }
 // Gives { needed, ready, started, how, waitedMs, error }. Never throws: the caller decides what an error means.
 export async function ensureStrata(conf, {
   role = 'reviewer', env = process.env, platform = process.platform, fetchImpl = fetch, exec = defaultExec, launchImpl,
-  waitMs, pollMs = 2000, log = () => {}, homeDir = os.homedir(),
+  waitMs, pollMs = 2000, log = () => {},
 } = {}) {
   const rawWait = waitMs !== undefined
     ? Number(waitMs)
@@ -456,18 +444,15 @@ export async function ensureStrata(conf, {
   if (!model || !conf.strataUrl) return { needed: false, ready: false, started: false };
   if (await strataReady(conf.strataUrl, { fetchImpl })) return { needed: true, ready: true, started: false };
   const where = conf.strataUrl;
-  const idle = await strataUnloaded(where, { fetchImpl }); // up, without its model
-  if (!idle && conf.strataAutoStart === false) return { needed: true, ready: false, started: false, error: `Strata isn't running at ${where}, and starting it is turned off in the ComedyAgent app's Settings.` };
-  let asked = false; if (idle) { asked = true; loadStrata(where, fetchImpl); }
+  if (conf.strataAutoStart === false) return { needed: true, ready: false, started: false, error: `Strata isn't running at ${where}, and starting it is turned off in the ComedyAgent app's Settings.` };
   let ss;
   try { ss = await serverstart(); } catch (e) { return { needed: true, ready: false, started: false, error: `Strata isn't running at ${where}, and ComedyAgent can't start it: ${e.message}.` }; }
   // As you: Strata's own command line. As the Windows service: the task that runs it as you.
   const cli = ss.strataCli({ env, platform });
-  const profile = idle ? '' : await profileFor(conf, cli, platform);
+  const profile = await profileFor(conf, cli, platform);
   let how = '';
   try {
-    if (idle) how = 'its server was up without the model';
-    else if (cli && profile) { (launchImpl || ss.launch)({ strata: await ss.strataLazy(profile, { cli, home: homeDir }) }, { env, platform }); how = `strata runtime start --profile ${profile}`; }
+    if (cli && profile) { (launchImpl || ss.launch)({ strata: profile }, { env, platform }); how = `strata runtime start --profile ${profile}`; }
     else if (platform === 'win32' && strataTaskExists({ exec })) { exec('schtasks.exe', ['/Run', '/TN', STRATA_TASK]); how = `the Scheduled Task "${STRATA_TASK}"`; }
     else {
       return { needed: true, ready: false, started: false, error: cli
@@ -477,11 +462,10 @@ export async function ensureStrata(conf, {
   } catch (e) {
     return { needed: true, ready: false, started: false, error: `Strata couldn't be started (${String(e?.stderr || e?.message || e).trim().slice(0, 300)}).` };
   }
-  log(idle ? `Strata is up at ${where} without a model in memory: waiting for ${model.slice('strata/'.length)} to load` : `Strata isn't running at ${where}: starting it (${how}) and waiting for ${model.slice('strata/'.length)} to load`);
+  log(`Strata isn't running at ${where}: starting it (${how}) and waiting for ${model.slice('strata/'.length)} to load`);
   const t0 = Date.now();
   while (Date.now() - t0 < effectiveWaitMs) {
     await new Promise((r) => setTimeout(r, pollMs));
-    if (!asked && await strataUnloaded(where, { fetchImpl })) { asked = true; loadStrata(where, fetchImpl); } // it answers: now its model
     if (await strataReady(where, { fetchImpl })) {
       const waitedMs = Date.now() - t0;
       log(`Strata is ready after ${Math.round(waitedMs / 1000)}s`);
@@ -494,11 +478,11 @@ export async function ensureStrata(conf, {
 
 // Non-blocking wake-up (like Ollama): kicks off Strata in the background if not already ready or loading.
 export async function wakeStrata(conf = {}, {
-  env = process.env, platform = process.platform, fetchImpl = fetch, exec = defaultExec, launchImpl, task = STRATA_TASK, homeDir = os.homedir(),
+  env = process.env, platform = process.platform, fetchImpl = fetch, exec = defaultExec, launchImpl, task = STRATA_TASK,
 } = {}) {
   const where = conf?.strataUrl || '';
   if (!where) return { ok: false, error: 'Strata URL is empty in Settings.' };
-  if (await strataReady(where, { fetchImpl }) || await strataUnloaded(where, { fetchImpl })) return { ok: true, alreadyReady: true, started: false, profile: conf.strataProfile || '' };
+  if (await strataReady(where, { fetchImpl })) return { ok: true, alreadyReady: true, started: false, profile: conf.strataProfile || '' };
   let ss;
   try { ss = await serverstart(); } catch (e) { return { ok: false, error: `ComedyAgent can't start Strata: ${e.message}.` }; }
   if (await ss.listening(where)) return { ok: true, loading: true, started: false, profile: conf.strataProfile || '' };
@@ -506,7 +490,7 @@ export async function wakeStrata(conf = {}, {
   const profile = await profileFor(conf, cli, platform, { fallbackFirst: true });
   try {
     if (cli && profile) {
-      (launchImpl || ss.launch)({ strata: await ss.strataLazy(profile, { cli, home: homeDir }) }, { env, platform });
+      (launchImpl || ss.launch)({ strata: profile }, { env, platform });
       return { ok: true, started: true, profile, how: `strata runtime start --profile ${profile}` };
     }
     if (platform === 'win32' && strataTaskExists({ exec, task })) {
@@ -535,8 +519,6 @@ export async function stopStrata(conf = {}, {
   const profile = await profileFor(conf, cli, platform, { fallbackFirst: true });
   if (!profile) return { ok: false, error: 'No saved Strata profile found to stop.' };
   if (!PROFILE_ID.test(profile)) return { ok: false, error: `Invalid Strata profile name "${profile}".` };
-  // Started by us it runs as the copy of the profile, started by the user as the profile itself.
-  try { runCliSync(cli, ['runtime', 'stop', '--profile', ss.strataCopyId(profile), '--quiet'], { exec, timeout: 60000 }); return { ok: true, profile }; } catch { /* not running as that */ }
   try {
     runCliSync(cli, ['runtime', 'stop', '--profile', profile, '--quiet'], { exec, timeout: 60000 });
     return { ok: true, profile };
@@ -549,7 +531,7 @@ export async function stopStrata(conf = {}, {
 // start, and on Windows makes the Scheduled Task that starts it as you with no window (and at sign-in when
 // strataStartOnBoot isn't turned off). Run as you (the app, the CLI). Gives { ok, profile, task, script, error }.
 export async function prepareStrataStart(conf, {
-  env = process.env, platform = process.platform, exec = defaultExec, homeDir = os.homedir(), dir = path.join(homeDir, '.comedy-agent'), task = STRATA_TASK,
+  env = process.env, platform = process.platform, exec = defaultExec, dir = path.join(os.homedir(), '.comedy-agent'), task = STRATA_TASK,
 } = {}) {
   let ss;
   try { ss = await serverstart(); } catch (e) { return { ok: false, error: `ComedyAgent can't start Strata: ${e.message}.` }; }
@@ -562,7 +544,7 @@ export async function prepareStrataStart(conf, {
   try {
     fs.mkdirSync(dir, { recursive: true });
     const script = path.join(dir, 'start-strata.js');
-    fs.writeFileSync(script, buildWindowsStrataScript({ cli, profile: await ss.strataLazy(profile, { cli, home: homeDir }), task }));
+    fs.writeFileSync(script, buildWindowsStrataScript({ cli, profile, task }));
     const ps = buildWindowsStrataTaskPs({ script, profile, task, atLogon });
     exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], { timeout: 60000 });
     return { ok: true, profile, task, script, atLogon };
@@ -575,7 +557,7 @@ export async function prepareStrataStart(conf, {
 // Linux systemd --user service with XDG autostart fallback). Synchronous so install-service.mjs stays synchronous.
 export function installStrataBackgroundServiceSync(conf = {}, {
   env = process.env, platform = process.platform, exec = defaultExec, homeDir = os.homedir(),
-  dir = path.join(homeDir, '.comedy-agent'), task = STRATA_TASK, dryRun = false, startAs = (id) => id, // (strataStartAs: without the model in memory)
+  dir = path.join(homeDir, '.comedy-agent'), task = STRATA_TASK, dryRun = false,
 } = {}) {
   const cli = strataCliSync({ env, platform, home: homeDir });
   if (!cli) {
@@ -586,11 +568,10 @@ export function installStrataBackgroundServiceSync(conf = {}, {
     return { ok: false, skipped: true, cliFound: true, profile: '', error: `No saved Strata profile found for ${conf?.strataUrl || 'Strata'}.` };
   }
   const atLogon = conf?.strataStartOnBoot !== false;
-  const starts = dryRun ? profile : startAs(profile);
 
   if (platform === 'win32') {
     const script = path.join(dir, 'start-strata.js');
-    const scriptContent = buildWindowsStrataScript({ cli, profile: starts, task });
+    const scriptContent = buildWindowsStrataScript({ cli, profile, task });
     const ps = buildWindowsStrataTaskPs({ script, profile, task, atLogon });
     if (dryRun) {
       return { ok: true, dryRun: true, kind: 'scheduled-task', name: task, profile, atLogon, script, ps, message: `[dry-run] Would register Scheduled Task "${task}" (${atLogon ? 'at sign-in + on-demand' : 'on-demand'}) for profile ${profile}.` };
@@ -608,7 +589,7 @@ export function installStrataBackgroundServiceSync(conf = {}, {
   if (platform === 'darwin') {
     const plistPath = strataLaunchAgentPath(homeDir);
     const logPath = path.join(dir, 'strata-launch.log');
-    const plist = buildMacOsStrataPlist({ cli, profile: starts, logPath, atLogon });
+    const plist = buildMacOsStrataPlist({ cli, profile, logPath, atLogon });
     if (dryRun) {
       return { ok: true, dryRun: true, kind: 'launchd', name: STRATA_LAUNCHD_LABEL, profile, atLogon, plistPath, plist, message: `[dry-run] Would install LaunchAgent ${STRATA_LAUNCHD_LABEL} for profile ${profile}.` };
     }
@@ -626,7 +607,7 @@ export function installStrataBackgroundServiceSync(conf = {}, {
 
   // Linux: systemd --user unit, with XDG autostart .desktop fallback if no user systemd bus is active.
   const unitPath = strataSystemdUnitPath(homeDir, env);
-  const unit = buildLinuxStrataSystemdUnit({ cli, profile: starts });
+  const unit = buildLinuxStrataSystemdUnit({ cli, profile });
   if (dryRun) {
     return { ok: true, dryRun: true, kind: 'systemd-user', name: STRATA_SYSTEMD_UNIT, profile, atLogon, unitPath, unit, message: `[dry-run] Would install systemd user unit ${STRATA_SYSTEMD_UNIT} for profile ${profile}.` };
   }
@@ -641,7 +622,7 @@ export function installStrataBackgroundServiceSync(conf = {}, {
     try {
       const desktopPath = strataAutostartDesktopPath(homeDir, env);
       fs.mkdirSync(path.dirname(desktopPath), { recursive: true });
-      fs.writeFileSync(desktopPath, buildLinuxStrataDesktop({ cli, profile: starts, atLogon }), 'utf8');
+      fs.writeFileSync(desktopPath, buildLinuxStrataDesktop({ cli, profile, atLogon }), 'utf8');
       return { ok: true, kind: 'autostart', name: 'comedy-agent-strata.desktop', profile, atLogon, unitPath: desktopPath, message: `Configured XDG autostart for Strata profile ${profile}.` };
     } catch (e) {
       return { ok: false, kind: 'systemd-user', name: STRATA_SYSTEMD_UNIT, profile, atLogon, error: String(e?.stderr || e?.message || e).trim().slice(0, 300) };
@@ -661,7 +642,7 @@ export async function installStrataBackgroundService(conf = {}, opts = {}) {
       } catch { /* fallback to sync inside installStrataBackgroundServiceSync */ }
     }
   }
-  const res = installStrataBackgroundServiceSync(resolvedConf, { ...opts, startAs: opts.startAs || await strataStartAs({ env: opts.env || process.env, platform: opts.platform || process.platform, home: opts.homeDir || os.homedir() }) });
+  const res = installStrataBackgroundServiceSync(resolvedConf, opts);
   if (res.ok && !opts.dryRun && opts.startNow) {
     const woke = await wakeStrata({ ...resolvedConf, strataProfile: res.profile || resolvedConf.strataProfile }, opts);
     return { ...res, woke };

@@ -72,7 +72,7 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
     rows.push(`<div class="model-row"><div class="grow"><div class="mr-name notranslate">${esc(c.name)}</div><div class="mr-info">${esc(hostOf(c.url))} · ${stateHtml}</div>${conf ? autoLine(conf.id, conf) : ''}</div>${start}<button class="btn small danger" data-le-remove="${i}">${esc(T('Remove'))}</button></div>`);
   });
   openModal(`<h2>${esc(T('Model servers on this PC'))}</h2>
-    <p class="sub">${esc(T('Besides Ollama: LM Studio, llama.cpp and vLLM are found on their usual ports. Their models show up in the model picker and never leave this PC.'))} ${esc(T('Saved servers start by themselves when Comedy Harness opens, like Ollama.'))}${[...custom, ...(r.engines || [])].some((c) => c.kind === 'strata') ? ` ${esc(T('Strata starts without its model in memory. It loads when you use it, like a model of Ollama.'))}` : ''}</p>
+    <p class="sub">${esc(T('Besides Ollama: LM Studio, llama.cpp and vLLM are found on their usual ports. Their models show up in the model picker and never leave this PC.'))} ${esc(T('Saved servers start by themselves when Comedy Harness opens, like Ollama.'))}</p>
     <label class="check"><input type="checkbox" id="le-scan" ${r.scan !== false ? 'checked' : ''}> <span>${esc(T('Look for LM Studio, llama.cpp and vLLM on their usual ports'))}</span></label>
     <div class="field" style="margin-top:12px"><label>${esc(T('Running now'))}</label>${rows.join('') || `<p class="muted" style="margin:4px 0">${esc(T('None found. Start LM Studio’s server, llama-server or vLLM, then look again.'))}</p>`}</div>
     <div class="field" id="le-strata" style="margin-top:14px" hidden><label>${esc(T('Strata on this PC'))}</label><div id="le-strata-rows"></div></div>

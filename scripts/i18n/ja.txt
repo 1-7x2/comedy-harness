@@ -4235,7 +4235,6 @@
 4314	この PDF のページを開けませんでした：{0}
 4315	この PDF はスキャンです。Linux でページを読むには poppler が必要です。インストールしてから（Debian と Ubuntu：sudo apt install poppler-utils、Fedora：sudo dnf install poppler-utils、Arch：sudo pacman -S poppler）、もう一度お試しください。
 4316	このモデルには長すぎます（{1}k トークン中 約 {0}k）。末尾は切り取られます
-4317	Strata はモデルをメモリに載せずに起動します。Ollama のモデルと同じく、使うときに読み込まれます。
 4318	右クリックで上に固定できます
 4319	セットアップを準備しています…
 4320	このセットアップ ファイルは壊れています。もう一度ダウンロードしてください。

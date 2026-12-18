@@ -37,7 +37,6 @@ import {
   installStrataBackgroundService,
   removeStrataBackgroundService,
   wakeStrata,
-  strataStartAs,
   stopStrata,
 } from './strata.mjs';
 import { detectRepo, listRunners, runnerGuide, githubAppGuide } from './setup-runner.mjs';
@@ -734,7 +733,6 @@ export function createAppServer({
         const resSvc = installServiceImpl
           ? await installServiceImpl({ runnerDir, configPath: configPath ? path.resolve(configPath) : defaultConfigPath(env) })
           : installService({
-            startAs: await strataStartAs({ env: fullEnv() }),
               runnerDir,
               configPath: configPath ? path.resolve(configPath) : defaultConfigPath(env),
               env,

@@ -2120,13 +2120,37 @@ function applyTidy({ merges = [], drops = [] }) {
   settings.memoryTidyAt = Date.now();
   return saveSettings();
 }
-// Once a day, when chosen: checked hourly while Comedy Harness runs.
-setInterval(() => {
-  if (settings.memoryTidy && Date.now() - (settings.memoryTidyAt || 0) > 24 * 3600 * 1000 && (settings.memories || []).length >= 6) {
-    settings.memoryTidyAt = Date.now();
-    tidyMemories({ apply: true }).catch(() => {});
+// Once a day, when chosen: checked hourly while Comedy Harness runs. Never wakes or loads an unloaded local model.
+async function canRunBackgroundLlm(ref = settings.lastModel) {
+  if (!ref?.name) return false;
+  if (ref.provider === 'ollama') {
+    try {
+      const r = await fetch(`${String(settings.ollamaUrl || 'http://127.0.0.1:11434').replace(/\/$/, '')}/api/ps`, { signal: AbortSignal.timeout(1500) });
+      if (!r.ok) return false;
+      const list = (await r.json()).models || [];
+      return list.some((m) => m?.name === ref.name || m?.model === ref.name);
+    } catch { return false; }
   }
-}, 3600 * 1000).unref();
+  if (isLocalEngineId(ref.provider)) {
+    try {
+      const r = await localEngines({ fast: true });
+      const eng = (r.engines || []).find((e) => e.id === ref.provider);
+      const hit = eng?.models?.find((m) => m.id === ref.name);
+      return Boolean(hit && hit.loaded !== false);
+    } catch { return false; }
+  }
+  return true;
+}
+if (process.env.COMEDY_NO_LISTEN !== '1') {
+  setInterval(() => {
+    if (!settings.memoryTidy || Date.now() - (settings.memoryTidyAt || 0) <= 24 * 3600 * 1000 || (settings.memories || []).length < 6) return;
+    canRunBackgroundLlm().then((ok) => {
+      if (!ok) return;
+      settings.memoryTidyAt = Date.now();
+      return tidyMemories({ apply: true });
+    }).catch(() => {});
+  }, 3600 * 1000).unref();
+}
 
 // ---- custom helper agents (lib/agents.js): other harnesses' tool names are read as Comedy Harness's own.
 // Plugins fetched for a preview, waiting for the user's Install (token -> { dir, cleanup, source }).
@@ -2207,7 +2231,7 @@ const hookShell = (cmd) => (process.platform === 'win32'
 const lastModelRef = () => (settings.lastModel?.name ? `${settings.lastModel.provider}:${settings.lastModel.name}` : '');
 const serverLlm = (model, messages, opts) => llmComplete({ settings, cloudTarget, providerHeaders }, model || lastModelRef(), messages, opts);
 // The CLI's agent with no window, to the end (lib/nodeproc.js): agent hooks, background work. Returns its result.
-function cliEnv() { return { ...process.env, COMEDY_DATA: DATA, COMEDY_LEGACY_DATA: '', COMEDY_EMBEDDED: '', COMEDY_PORT: '' }; }
+function cliEnv() { return { ...process.env, COMEDY_DATA: DATA, COMEDY_LEGACY_DATA: '', COMEDY_EMBEDDED: '', COMEDY_PORT: '', COMEDY_ENGINE_AUTO: '0', COMEDY_NO_OLLAMA_START: '1' }; }
 async function cliHelper(prompt, ws, { perm = 'reads', timeout = 300000, model = '', save = false, title = '' } = {}) {
   const where = [ws, settings.defaultWorkspace, os.homedir()].find((d) => d && fs.existsSync(d));
   const ref = model || lastModelRef();
@@ -8412,7 +8436,9 @@ if (process.env.COMEDY_NO_LISTEN === '1') {
 // running). An Ollama that was running already is the user's own and stays. stopOllama is here for tests and for closing
 // it on purpose.
 const engineKeeper = createEngineKeeper({ dataDir: DATA, log: (line) => console.log(`     ${line}`) });
-engineKeeper.join();
+if (process.env.COMEDY_NO_LISTEN !== '1' || (process.env.COMEDY_ENGINE_AUTO !== '0' && process.env.COMEDY_NO_OLLAMA_START !== '1' && fs.existsSync(engineKeeper.file))) {
+  engineKeeper.join();
+}
 watchStarts({
   start: (e, r) => engineKeeper.started({ url: e.url, name: e.name || '', kind: e.kind || (/(?:^|[\\/"])lms(?:\.exe)?"?\s+server\s+start/i.test(r?.line || '') ? 'lmstudio' : ''), child: r?.child?.pid || 0, strata: cleanStart(e.start)?.strata || '' }),
   ready: (e) => { engineKeeper.ready(e.url).catch(() => {}); },
@@ -8525,13 +8551,15 @@ export async function startOllama(opts = {}) {
 if (/\.asar([\\/]|$)/i.test(ROOT) && process.env.COMEDY_DATA_DEFAULT === '1') {
   setTimeout(() => ensurePlainCopy({ root: ROOT, dataDir: DATA, stamp: readStamp(ROOT) || {} }).then(() => writeCommands(DATA)).catch((e) => logLine('errors.log', `plain copy: ${e.message}`)), 8000).unref?.();
 }
-ensureOllama().then((r) => { if (r.started) console.log(`     Ollama was not running: started it (${r.how}${r.secs ? `, ready in ${r.secs}s` : ''}).`); }).catch(() => {});
+if (process.env.COMEDY_NO_LISTEN !== '1') {
+  ensureOllama().then((r) => { if (r.started) console.log(`     Ollama was not running: started it (${r.how}${r.secs ? `, ready in ${r.secs}s` : ''}).`); }).catch(() => {});
+}
 
 // ---------------------------------------------------------------- saved model servers started with Comedy Harness
 // Like Ollama: every server saved in Settings → Models & keys → Model servers on this PC with "Start it when Comedy
 // Harness opens" (Strata through its own strata runtime start, others by the command that started them) is started
 // when nothing listens on its port, and stops when Comedy Harness closes (lib/enginestop.js). Off with
-// COMEDY_ENGINE_AUTO=0 or COMEDY_NO_OLLAMA_START=1 (checks and throwaway servers: never the user's own servers).
+// COMEDY_ENGINE_AUTO=0 or COMEDY_NO_OLLAMA_START=1 (checks, CLI commands, ACP and throwaway servers: never auto-start).
 export function startModelServers() {
   if (process.env.COMEDY_ENGINE_AUTO === '0' || process.env.COMEDY_NO_OLLAMA_START === '1') return Promise.resolve([]);
   return startSavedServers(settings.localEngines, {
@@ -8541,4 +8569,6 @@ export function startModelServers() {
     log: (line) => console.log(`     ${line}`),
   }).then((r) => { if (r.some((x) => !x.error)) engineCache = null; return r; });
 }
-startModelServers().catch(() => {});
+if (process.env.COMEDY_NO_LISTEN !== '1') {
+  startModelServers().catch(() => {});
+}

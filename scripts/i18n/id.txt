@@ -4233,7 +4233,6 @@
 4314	Halaman PDF ini tidak bisa dibuka: {0}
 4315	PDF ini hasil pindaian. Membaca halamannya di Linux memerlukan poppler. Pasang dulu (Debian dan Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler), lalu coba lagi.
 4316	Terlalu panjang untuk model ini (sekitar {0}k dari {1}k token); bagian akhirnya akan terpotong
-4317	Strata mulai tanpa modelnya di memori. Modelnya dimuat saat dipakai, seperti model Ollama.
 4318	Klik kanan untuk menyematkannya di atas
 4319	Menyiapkan penyiapan…
 4320	Berkas penyiapan ini rusak. Unduh lagi.

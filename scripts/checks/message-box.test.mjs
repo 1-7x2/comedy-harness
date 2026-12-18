@@ -1,5 +1,5 @@
 // The message box and around it: how old a chat is (months, then years), today's date only when an answer may need it, /j
-// anywhere in a message, one pin for everything, models taken off "Recently used", Strata without its model in memory,
+// anywhere in a message, one pin for everything, models taken off "Recently used",
 // and roadmap 46 to 52 (dropped folders, ↑, copying pictures, cut text, scanned PDFs, corner messages, button words).
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,12 +18,8 @@ import { createNotices, recentHtml, KEPT } from '../../public/notices.js';
 import { pictureName } from '../../public/picacts.js';
 import { buildAttachmentParts } from '../../public/wire.js';
 import { jokeTag, readMessage } from '../../public/plugins/index.js';
-import { strataLazySync, strataCopyDir, strataOwnId, STRATA_IDLE_S } from '../../lib/serverstart.js';
 import { findFolder } from '../../lib/findfolder.js';
 import { drawPages, scannedPdf, readDocument, countPages, NO_PAGES } from '../../lib/pdfpages.js';
-import { strataStartAs, wakeStrata, ensureStrata, getStrataBackgroundStatus } from '../comedy-agent/strata.mjs';
-import { installService } from '../comedy-agent/install-service.mjs';
-import { saveConfig } from '../comedy-agent/config.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
@@ -82,106 +78,22 @@ test('a model can be taken off Recently used, or all of them', () => {
   forget(''); assert.deepEqual(saved.at(-1), { recentModels: [] }); assert.equal(drawn, 2);
 });
 
-// ------------------------------------------------------------------ Strata
 const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
 const until = async (f, ms = 30000) => { const t0 = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t0 > ms) return null; await new Promise((r) => setTimeout(r, 150)); } };
 
-test('Strata starts from a copy of the profile that leaves the model out of memory; the user’s own files stay as they are', () => {
-  const home = path.join(tmp, 'lazy-home'); const mine = path.join(tmp, 'mine.json'); fs.mkdirSync(home, { recursive: true });
-  const text = JSON.stringify({ exe: 'x', args: [], model_name: 'qwen4', port: 8080 }); fs.writeFileSync(mine, text);
-  const profiles = { 'launch-x': { source_config: mine, overrides: { port: 8123, parallel: 2 } } }; const asked = [];
-  const ask = (a) => {
-    asked.push(a.slice(0, 3).join(' ')); if (a[1] === 'create') { profiles[a[2]] = { source_config: a[4], overrides: {} }; return '{"ok":true}'; }
-    return JSON.stringify(profiles[a[2]] ? { ok: true, profile: { id: a[2], ...profiles[a[2]] } } : { ok: false });
-  };
-  const lazy = (id) => strataLazySync(id, { cli: 'strata', home, ask });
-  assert.equal(lazy('launch-x'), 'comedy-launch-x'); assert.deepEqual(asked, ['profile show launch-x', 'profile show comedy-launch-x', 'profile create comedy-launch-x']);
-  const file = path.join(strataCopyDir(home), 'launch-x.json'); assert.equal(profiles['comedy-launch-x'].source_config, file);
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { exe: 'x', args: [], model_name: 'qwen4', port: 8123, parallel: 2, lazy_load: true, idle_unload_s: STRATA_IDLE_S }, 'the user’s settings, and the model only when it is used');
-  assert.equal(fs.readFileSync(mine, 'utf8'), text, 'the user’s own run config is not touched');
-  asked.length = 0; fs.writeFileSync(mine, JSON.stringify({ exe: 'y', args: [], idle_unload_s: 60 })); assert.equal(lazy('launch-x'), 'comedy-launch-x');
-  assert.ok(!asked.some((x) => x.includes('create')), 'made once'); const again = JSON.parse(fs.readFileSync(file, 'utf8')); assert.equal(again.exe, 'y', 'a change in Strata is taken over'); assert.equal(again.idle_unload_s, 60, 'and so is the time they chose');
-  profiles['comedy-launch-x'].source_config = path.join(tmp, 'theirs.json'); assert.equal(lazy('launch-x'), 'launch-x', 'a profile of theirs with that name is left alone');
-  assert.equal(lazy('gone'), 'gone', 'no copy: started as before'); assert.equal(strataLazySync('launch-x', { cli: 'strata', home, ask: () => 'not json' }), 'launch-x'); assert.equal(strataOwnId('comedy-launch-x'), 'launch-x');
-});
-
-// A stand-in Strata whose profiles are files: "runtime start" reads the profile's run config, and with lazy_load its
-// server says "unloaded" until the first question (or POST /load).
-function standInStrata(name, at) {
-  const bin = path.join(tmp, name); fs.mkdirSync(path.join(bin, 'profiles'), { recursive: true }); const js = path.join(bin, 'strata.mjs'); const calls = path.join(bin, 'calls.txt'); fs.writeFileSync(calls, '');
-  const config = path.join(bin, 'mine.json'); fs.writeFileSync(config, JSON.stringify({ exe: 'x', args: [], model_name: 'qwen4-test', port: at }));
-  fs.writeFileSync(path.join(bin, 'profiles', 'launch-test.json'), JSON.stringify({ id: 'launch-test', source_config: config, overrides: { port: at } }));
-  fs.writeFileSync(js, `import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
-const a = process.argv.slice(2); const dir = ${JSON.stringify(path.join(bin, 'profiles'))}; const f = (id) => path.join(dir, id + '.json'); const out = (o) => console.log(JSON.stringify(o));
-if (a[0] === 'serve') {
-  const cfg = JSON.parse(fs.readFileSync(a[1], 'utf8')); let loaded = cfg.lazy_load !== true; let loads = 0; const load = () => { if (!loaded) { loaded = true; loads++; } };
-  http.createServer((q, r) => {
-    r.setHeader('content-type', 'application/json');
-    if (q.url === '/quit') { r.end('{}'); setTimeout(() => process.exit(0), 30); return; }
-    if (q.url === '/v1/models') return r.end(JSON.stringify({ object: 'list', data: [{ id: cfg.model_name, object: 'model', owned_by: 'strata', status: { value: loaded ? 'loaded' : 'unloaded' } }] }));
-    if (q.url === '/health') return r.end(JSON.stringify({ status: 'ok', loaded, loads, service: 'strata' }));
-    if (q.method === 'POST') { q.resume(); q.on('end', () => { load(); r.end(JSON.stringify(q.url === '/load' ? { status: 'loaded' } : { choices: [{ message: { content: 'awake' } }] })); }); return; }
-    r.statusCode = 404; r.end('{}');
-  }).listen(cfg.port, '127.0.0.1');
-  setTimeout(() => process.exit(0), 110000).unref();
-} else {
-  fs.appendFileSync(${JSON.stringify(calls)}, a.join(' ') + '\\n');
-  if (a[0] === 'profile' && a[1] === 'list') out({ ok: true, profiles: fs.readdirSync(dir).map((x) => { const p = JSON.parse(fs.readFileSync(path.join(dir, x), 'utf8')); return { id: p.id, source_config: p.source_config }; }) });
-  else if (a[0] === 'profile' && a[1] === 'show') { if (!fs.existsSync(f(a[2]))) { out({ ok: false }); process.exit(5); } const p = JSON.parse(fs.readFileSync(f(a[2]), 'utf8')); out({ ok: true, profile: p, plan: { model_name: 'qwen4-test', effective: { host: '127.0.0.1', port: ${at} } } }); }
-  else if (a[0] === 'profile' && a[1] === 'create') { fs.writeFileSync(f(a[2]), JSON.stringify({ id: a[2], source_config: a[4], overrides: {} })); out({ ok: true }); }
-  else if (a[0] === 'runtime' && a[1] === 'start') spawn(process.execPath, [${JSON.stringify(js)}, 'serve', JSON.parse(fs.readFileSync(f(a[3]), 'utf8')).source_config], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-}
-`);
-  const cli = path.join(bin, WIN ? 'strata.cmd' : 'strata');
-  fs.writeFileSync(cli, WIN ? `@"${process.execPath}" "${js}" %*\r\n` : `#!/bin/sh\nexec "${process.execPath}" "${js}" "$@"\n`); if (!WIN) fs.chmodSync(cli, 0o755);
-  closers.push(() => fetch(`http://127.0.0.1:${at}/quit`).catch(() => {}));
-  return { cli, config, started: () => fs.readFileSync(calls, 'utf8').split('\n').filter((x) => x.startsWith('runtime start')), health: async () => { try { return await (await fetch(`http://127.0.0.1:${at}/health`)).json(); } catch { return null; } } };
-}
-
-test('a real server: saved Strata starts with the app, as Ollama does, and its model loads when it is used', { timeout: 120000 }, async () => {
-  const port = await freePort(); const at = await freePort(); const data = path.join(tmp, 'data'); const home = path.join(tmp, 'home'); for (const d of [data, home]) fs.mkdirSync(d, { recursive: true });
-  const st = standInStrata('strata-app', at); const before = fs.readFileSync(st.config, 'utf8');
-  fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ projectsSeeded: true, localEngineScan: false, ollamaUrl: `http://127.0.0.1:${await freePort()}`,
-    localEngines: [{ name: 'Strata · qwen4-test', url: `http://127.0.0.1:${at}`, kind: 'strata', start: { strata: 'launch-test' }, autoStart: true }] }));
+test('46: the server finds a dropped folder by its name and what is in it', { timeout: 60000 }, async () => {
+  const port = await freePort(); const data = path.join(tmp, 'data'); const home = path.join(tmp, 'home'); for (const d of [data, home]) fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ projectsSeeded: true, localEngineScan: false, ollamaUrl: `http://127.0.0.1:${await freePort()}` }));
   const env = { ...process.env, COMEDY_DATA: data, COMEDY_PORT: String(port), COMEDY_LSP_AUTO: '0', COMEDY_CODETOOLS_AUTO: '0', COMEDY_PLAIN_KEYS: '1', COMEDY_IDE_AUTO: '0', COMEDY_NO_REVEAL: '1',
-    COMEDY_OBSIDIAN_DATA_BASE: path.join(tmp, 'obs'), USERPROFILE: home, HOME: home, COMEDY_STRATA_CLI: st.cli };
-  delete env.COMEDY_NO_OLLAMA_START; delete env.COMEDY_ENGINE_AUTO;
+    COMEDY_ENGINE_AUTO: '0', COMEDY_NO_OLLAMA_START: '1', COMEDY_OBSIDIAN_DATA_BASE: path.join(tmp, 'obs'), USERPROFILE: home, HOME: home };
   const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT, windowsHide: true, stdio: 'ignore', env }); closers.push(() => child.kill());
   const api = async (p, body) => {
     const r = await fetch(`http://127.0.0.1:${port}${p}`, { headers: { 'x-comedy': '1', 'content-type': 'application/json' }, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) });
     return { status: r.status, ...(await r.json()) };
   };
   assert.ok(await until(async () => { try { return (await api('/api/info')).status === 200; } catch { return false; } }), 'the server came up');
-  assert.ok(await until(st.health), 'Strata started by itself when the app opened'); assert.deepEqual(st.started(), ['runtime start --profile comedy-launch-test --quiet']);
-  assert.deepEqual(await st.health(), { status: 'ok', loaded: false, loads: 0, service: 'strata' }, 'its engine runs, its model doesn’t');
-  const eng = await until(async () => (await api('/api/local-engines?force=1')).engines[0]); assert.equal(eng.kind, 'strata'); assert.deepEqual(eng.models.map((m) => [m.id, m.loaded]), [['qwen4-test', false]], 'the model menu has it, as not loaded');
-  assert.equal((await st.health()).loads, 0, 'looking at it doesn’t load it');
-  assert.equal((await api('/api/llm/cloud', { provider: eng.id, payload: { model: 'qwen4-test', messages: [] } })).choices[0].message.content, 'awake'); assert.deepEqual((await st.health()).loads, 1, 'a message does');
-  assert.equal(fs.readFileSync(st.config, 'utf8'), before, 'the user’s run config is as it was'); assert.deepEqual((await api('/api/local-engines/strata?force=1')).profiles.map((p) => p.id), ['launch-test'], 'the copy is not listed as a profile to add');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(data, 'engines.json'), 'utf8')).engines.find((e) => e.url.endsWith(`:${at}`)).strata, 'comedy-launch-test', 'closing the app stops what it started');
-  // 46, in a browser: a dropped folder is found by its name and what is in it.
   const ws = path.join(tmp, 'ws'); fs.mkdirSync(path.join(ws, 'Trip photos'), { recursive: true }); fs.writeFileSync(path.join(ws, 'Trip photos', 'sea.txt'), 'x');
   assert.deepEqual((await api('/api/fs/find-folder', { name: 'Trip photos', names: ['sea.txt'], workspace: ws })).paths, [path.resolve(ws, 'Trip photos')]);
-});
-
-test('ComedyAgent: Strata runs without its model too, at sign-in and in its app, and a review that needs the model loads it', { timeout: 60000 }, async () => {
-  const at = await freePort(); const st = standInStrata('strata-agent', at); const home = path.join(tmp, 'agent'); fs.mkdirSync(home, { recursive: true });
-  const env = { ...process.env, COMEDY_STRATA_CLI: st.cli, USERPROFILE: home, HOME: home }; const url = `http://127.0.0.1:${at}`;
-  // the start at sign-in that update.bat sets up
-  const runnerDir = path.join(home, 'runner'); const cfg = path.join(home, '.comedy-agent', 'config.json'); fs.mkdirSync(path.join(runnerDir, 'bin'), { recursive: true }); fs.mkdirSync(path.dirname(cfg), { recursive: true });
-  fs.writeFileSync(path.join(runnerDir, '.runner'), JSON.stringify({ agentId: 7, agentName: 'comedy-agent-win', gitHubUrl: 'https://github.com/1-7x2/comedy-harness' })); fs.writeFileSync(path.join(runnerDir, 'bin', 'RunnerService.exe'), '');
-  saveConfig({ strataProfile: 'launch-test', strataUrl: url, strataStartOnBoot: true, runnerDir, models: { default: 'comedy:4b' } }, { configPath: cfg });
-  const exec = (f, a) => { const c = [f, ...a].join(' '); return c.includes('Get-Service') ? '{"exists":true,"name":"actions.runner.x.y","status":"Running","startType":"Automatic"}' : c.includes('Get-ScheduledTask') ? '{"exists":true,"state":"Ready","atLogon":true}' : c.includes('Runner.Listener') ? '0' : ''; };
-  const startAs = await strataStartAs({ env, home }); const r = installService({ configPath: cfg, platform: 'win32', env, homeDir: home, exec, auto: true, startAs });
-  assert.ok(r.ok && r.strata.ok, JSON.stringify(r.strata)); assert.equal(r.strata.profile, 'launch-test', 'shown and saved under its own name');
-  assert.match(fs.readFileSync(path.join(home, '.comedy-agent', 'start-strata.js'), 'utf8'), /--profile comedy-launch-test --quiet/, 'started as the copy');
-  assert.equal(getStrataBackgroundStatus({}, { env, platform: 'win32', exec, homeDir: home }).profile, 'launch-test');
-  // its app wakes the engine, not the model
-  const conf = { strataUrl: url, strataProfile: 'launch-test', models: { default: 'comedy:4b', reviewer: 'strata/qwen4-test' } };
-  assert.equal((await wakeStrata(conf, { env, homeDir: home })).started, true); assert.ok(await until(st.health)); assert.equal((await st.health()).loaded, false);
-  const again = await wakeStrata(conf, { env, homeDir: home }); assert.ok(again.alreadyReady && !again.started, 'up without its model is fine'); assert.equal((await st.health()).loads, 0);
-  // a role that uses it
-  const e = await ensureStrata(conf, { role: 'reviewer', env, homeDir: home, pollMs: 100, waitMs: 20000 }); assert.ok(e.ready, e.error); assert.equal((await st.health()).loads, 1); assert.equal(st.started().length, 1, 'not started twice');
 });
 
 // ------------------------------------------------------------------ attachments

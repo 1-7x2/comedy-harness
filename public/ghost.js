@@ -8,10 +8,12 @@ export const GHOST_SYSTEM = 'You guess the next message the user will type to th
 
 const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (typeof p === 'string' ? p : p?.text || '')).join(' ') : '');
 
-// Is a suggestion wanted for this chat's model? Cloud models by default; local (Ollama) models only when asked.
+// Is a suggestion wanted for this chat's model? Cloud models by default; local models (Ollama, Strata, LM Studio,
+// llama.cpp, vLLM and any custom server on this PC) only when asked.
+const isLocal = (m) => !!m && (m.local === true || m.provider === 'ollama' || /^(?:llamacpp(?:-router)?|lmstudio|vllm|local-)/.test(String(m.provider || '')));
 export function ghostWanted(settings = {}, model = null) {
   if (!model || settings.ghostSuggest === false) return false;
-  if (model.provider === 'ollama') return settings.ghostSuggestLocal === true;
+  if (isLocal(model)) return settings.ghostSuggestLocal === true;
   return true;
 }
 

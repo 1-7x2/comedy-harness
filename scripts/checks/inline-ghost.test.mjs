@@ -14,12 +14,22 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 
 test('ghost: wanted for cloud models by default, local models only when asked', () => {
   const cloud = { provider: 'anthropic', name: 'claude-x' };
-  const local = { provider: 'ollama', name: 'gemma4:e4b' };
+  const locals = [
+    { provider: 'ollama', name: 'gemma4:e4b' },
+    { provider: 'local-strata-qwen4', name: 'qwen4-35b', local: true },
+    { provider: 'lmstudio', name: 'qwen2.5' },
+    { provider: 'llamacpp', name: 'llama-3b' },
+    { provider: 'llamacpp-router', name: 'gemma-4b' },
+    { provider: 'vllm', name: 'mistral' },
+    { provider: 'custom-box', name: 'm', local: true },
+  ];
   assert.equal(ghostWanted({}, cloud), true);
   assert.equal(ghostWanted({ ghostSuggest: false }, cloud), false);
-  assert.equal(ghostWanted({}, local), false);
-  assert.equal(ghostWanted({ ghostSuggestLocal: true }, local), true);
-  assert.equal(ghostWanted({ ghostSuggest: false, ghostSuggestLocal: true }, local), false);
+  for (const local of locals) {
+    assert.equal(ghostWanted({}, local), false, `${local.provider} off by default`);
+    assert.equal(ghostWanted({ ghostSuggestLocal: true }, local), true, `${local.provider} on when asked`);
+    assert.equal(ghostWanted({ ghostSuggest: false, ghostSuggestLocal: true }, local), false, `${local.provider} respects master switch`);
+  }
   assert.equal(ghostWanted({}, null), false);
 });
 
