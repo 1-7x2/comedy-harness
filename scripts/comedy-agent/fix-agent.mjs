@@ -20,7 +20,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, sanitizeConfig, isExplicitOpenAICompatUrl, isStrataModel, isCloudModel, modelForName, displayModel, modelServer, hideModelNames, DEFAULT_BOT_NAME, DEFAULT_BOT_EMAIL, DEFAULT_MENTION } from './config.mjs';
-import { chat, listModels, pickModel, showModel, stripThinking, detectModelTier } from './ollama.mjs';
+import { chat, listModels, pickModel, showModel, stripThinking, detectModelTier, rescueTextToolCalls } from './ollama.mjs';
 import { cloudModelForRole } from './cloud.mjs';
 import { ensureStrata, neededStrataModel } from './strata.mjs';
 
@@ -830,6 +830,15 @@ export function flattenToolMessages(msgs) {
     return { role: m.role, content: String(m.content || '') };
   });
 }
+// A small model asked for its final answer sometimes copies the line above, or writes one more call, instead of answering.
+// That is no answer, and nobody should read it as one: the reply without it, '' when nothing else is left.
+export function withoutToolCalls(text, names = []) {
+  const list = names.map(escapeRe).join('|');
+  if (!list) return String(text || '').trim();
+  const call = new RegExp(`^[ \\t>*-]*\`*(?:\\(called\\s+(?:${list})\\(.*|(?:${list})\\s*\\(\\s*\\{.*\\}\\s*\\)+)\`*[.;]?[ \\t]*$`, 'gm');
+  const rest = String(text || '').replace(call, '').replace(/^```[\w-]*\s*```[ \t]*$/gm, '').trim();
+  return /^(?:```[\w-]*\s*)?[{[]/.test(rest) && rescueTextToolCalls(rest, names).length ? '' : rest;
+}
 function textToolHint(schemas) {
   return `\n\nTo use a tool, reply with only a JSON object like {"name": "read_file", "arguments": {"path": "lib/a.js"}} and nothing else; the result comes back in the next message. Tools:\n${schemas.map((s) => `- ${s.function.name}(${Object.keys(s.function.parameters.properties).join(', ')}): ${s.function.description}`).join('\n')}`;
 }
@@ -959,9 +968,9 @@ export async function runAgentLoop({ repoDir, systemPrompt, userPrompt, config, 
   const loop = await runToolLoop({
     conf, model, modelInfo, toolbox, maxTurns, signal, fetchImpl, onProgress, rawBaseUrl, requireEdit: requireEdit && allowWrite,
     messages: [{ role: 'system', content: String(systemPrompt || '') }, { role: 'user', content: String(userPrompt || '') }],
-    finalPrompt: 'Stop calling tools now. Reply with your final answer: a short summary of what you found and what you changed, or why you changed nothing.',
+    finalPrompt: 'Stop calling tools now. Reply with your final answer: a short summary of what you found and what you changed, or why you changed nothing. Write it in plain words, not as a tool call.',
   });
-  return { reply: loop.reply, changedFiles: [...toolbox.changedFiles].sort(), createdFiles: [...toolbox.createdFiles].sort(), toolLog: loop.toolLog, model, turns: loop.turns, tokens: loop.tokens, calls: loop.calls, stopped: loop.stopped, nudges: loop.nudges, warnings };
+  return { reply: withoutToolCalls(loop.reply, toolbox.names), changedFiles: [...toolbox.changedFiles].sort(), createdFiles: [...toolbox.createdFiles].sort(), toolLog: loop.toolLog, model, turns: loop.turns, tokens: loop.tokens, calls: loop.calls, stopped: loop.stopped, nudges: loop.nudges, warnings };
 }
 
 // ------------------------------------------------------------------------------------------------ shared by fix and respond
@@ -1220,6 +1229,13 @@ const postComment = (gh, repo, number, body) => ghJson(gh, `repos/${repo}/issues
 const progressOf = (onProgress) => (stage, message, extra = {}) => { try { onProgress?.({ stage, phase: stage, message, ...extra }); } catch { /* progress is only shown */ } };
 
 // ------------------------------------------------------------------------------------------------ auto-fix
+// For the comment, when the model changed nothing and didn't say why: what is known about it.
+function whyNothingChanged(loop, maxTurns, left) {
+  const how = loop.stopped ? 'The model tried the same step three times, it failed each time, and the run was stopped.'
+    : loop.turns >= maxTurns ? `The model used all ${maxTurns} of its steps without settling on a fix, and didn't say why.`
+      : 'The model ended without a fix, and didn\'t say why.';
+  return `Nothing was changed. ${how} Left for you to check: ${left}. It can be a real problem or a false alarm.`;
+}
 // Fixes what the review confirmed (findings.jsonl) or what failed in the builds (builds.log) on the pull request's own
 // branch, checks it, commits it by the bot, pushes it, and says what it did in a comment.
 export async function runAutoFix({ repoDir = process.cwd(), workDir, repo, pr, sha, branch, main = 'main', broken = '', config, requesterName = '', requesterEmail = '', dryRun = false, env = process.env, fetchImpl = globalThis.fetch, ghExec, onProgress, signal, maxTurns = 14 } = {}) {
@@ -1286,7 +1302,7 @@ export async function runAutoFix({ repoDir = process.cwd(), workDir, repo, pr, s
   }
   result.comment = [
     '### Auto-fix', '',
-    quietText(result.reply || 'The model gave no summary.', 20000), '',
+    quietText(result.reply || (v.changed.length ? 'The model gave no summary.' : whyNothingChanged(first, maxTurns, [buildsLog.trim() && 'the failed builds', findings.length && 'what the review found'].filter(Boolean).join(' and '))), 20000), '',
     ...(v.changed.length ? [`**Changed:** ${v.changed.map((f) => `\`${f}\``).join(', ')}`, ''] : []),
     '**Checks:**', renderChecks(v), '',
     outcome, '',
