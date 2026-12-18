@@ -41,7 +41,7 @@ export function setupDesktop({ here, base, server, makeWindow, mainWindow, appWi
     let key = '';
     try { key = new URL(req.url).hostname; } catch { /* bad address */ }
     const v = server.artifactView(key);
-    if (!v) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
+    if (!v) return new Response('Not Found', { status: 404, headers: { 'content-type': 'text/plain' } });
     return new Response(v.html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(v.csp ? { 'content-security-policy': v.csp } : {}) } });
   });
   process.env.COMEDY_ART_SCHEME = '1'; // server.js artifactUrl answers comedy-art:// addresses from now on
@@ -76,10 +76,10 @@ export function setupDesktop({ here, base, server, makeWindow, mainWindow, appWi
   let tray = null;
   const trayMenu = () => Menu.buildFromTemplate([
     { label: T('Open Comedy Harness'), click: showMain },
-    { label: T('New chat'), click: () => { const w = showMain(); sendTo(w, 'ch:link', { kind: 'new' }); } },
-    { label: T('Quick entry'), accelerator: conf().hotkey || undefined, click: toggleQuick },
+    { label: T('New Chat'), click: () => { const w = showMain(); sendTo(w, 'ch:link', { kind: 'new' }); } },
+    { label: T('Quick Entry'), accelerator: conf().hotkey || undefined, click: toggleQuick },
     { type: 'separator' },
-    { label: T('Start at login'), type: 'checkbox', checked: conf().openAtLogin, click: (it) => { server.settings.desktop = { ...conf(), openAtLogin: it.checked }; server.saveSettings?.().catch?.(() => {}); applyLogin(); } },
+    { label: T('Start at Login'), type: 'checkbox', checked: conf().openAtLogin, click: (it) => { server.settings.desktop = { ...conf(), openAtLogin: it.checked }; server.saveSettings?.().catch?.(() => {}); applyLogin(); } },
     { type: 'separator' },
     { label: T('Quit'), click: () => { quitting.value = true; app.quit(); } },
   ]);
@@ -105,13 +105,13 @@ export function setupDesktop({ here, base, server, makeWindow, mainWindow, appWi
     hotkey = '';
     if (!want) return '';
     try { if (globalShortcut.register(want, toggleQuick)) { hotkey = want; return ''; } } catch { /* an invalid accelerator */ }
-    return T('The shortcut {0} could not be used (another app may have it).', want);
+    return T('The shortcut {0} couldn’t be used (another app may have it).', want);
   };
   // ---- start at login (in the tray, without a window)
   const applyLogin = () => {
     const args = ['--hidden-start'];
     if (!app.isPackaged) args.unshift(path.resolve(process.argv[1] || '.'));
-    if (process.platform === 'linux') { try { setAutostart(!!conf().openAtLogin, { exec: process.execPath, args }); } catch (e) { console.error(`Start at login: ${e.message}`); } return; }
+    if (process.platform === 'linux') { try { setAutostart(!!conf().openAtLogin, { exec: process.execPath, args }); } catch (e) { console.error(`Start at Login: ${e.message}`); } return; }
     try { app.setLoginItemSettings({ openAtLogin: !!conf().openAtLogin, path: process.execPath, args }); } catch { /* not allowed here */ }
   };
   // ---- comedy:// links

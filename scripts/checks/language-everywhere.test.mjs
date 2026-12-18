@@ -57,8 +57,8 @@ test('one of something has its own words, in every language', () => {
 });
 
 test('numbers and times the way each language writes them', () => {
-  assert.deepEqual([num(12345.6), spanText(8.44), spanText(840), spanText(1234), spanText(42000), spanText(185000), spanText(-1)], ['12,345.6', '8.4 ms', '840 ms', '1.2 s', '42 s', '3m 5s', '']);
-  assert.equal(inLang('id', () => num(12345.6)), '12.345,6'); assert.match(inLang('id', () => traceTime(185000)), /^3\smnt 5\sdtk$/); assert.match(inLang('de', () => spanText(1234)), /^1,2\sSek/); assert.match(inLang('ja', () => spanText(185000)), /^3\s?分 5\s?秒$/);
+  assert.deepEqual([num(12345.6), spanText(8.44), spanText(840), spanText(1234), spanText(42000), spanText(185000), spanText(-1)], ['12,345.6', '8.4ms', '840ms', '1.2s', '42s', '3m 5s', '']);
+  assert.equal(inLang('id', () => num(12345.6)), '12.345,6'); assert.match(inLang('id', () => traceTime(185000)), /^3mnt 5dtk$/); assert.match(inLang('de', () => spanText(1234)), /^1,2Sek/); assert.match(inLang('ja', () => spanText(185000)), /^3\s?分 5\s?秒$/);
   for (const c of others) assert.doesNotMatch(inLang(c, () => spanText(185000)), /\d(?:m|s)\b/, `${c}: no English letters`);
   assert.deepEqual(dateLocale(), [], 'English follows the PC'); assert.equal(inLang('fr', () => dateLocale()), 'fr');
   for (const f of ['app.js', 'browserpane.js', 'notes.js', 'modelsources.js', 'envpane.js', 'boot.js', 'gitpane.js']) { const src = fs.readFileSync(path.join(ROOT, 'public', f), 'utf8').replace(/Comedy Harness has to be running then|continues by itself at \$\{new Date\(at\)\.toLocaleString\(\)\}/g, ''); assert.doesNotMatch(src, /\.toLocale(?:Date|Time)?String\(\)/, `${f}: the language is missing`); }

@@ -64,7 +64,7 @@ const fmtClock = (ms) => {
   const m = Math.floor(s / 60); const r = Math.floor(s % 60);
   return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`;
 };
-const timeWords = (id) => { const t = G.timeOf(id); if (!t || !t[1]) return T('No timer'); return t[2] ? `${t[1]} | ${t[2]}` : T('{0} min', t[1]); };
+const timeWords = (id) => { const t = G.timeOf(id); if (!t || !t[1]) return T('No Timer'); return t[2] ? `${t[1]} | ${t[2]}` : T('{0}min', t[1]); };
 
 // ---------------------------------------------------------------- drawing a board (the card's and the review's)
 const orderOf = (flipped) => { const o = []; for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) o.push(flipped ? row * 8 + (7 - col) : (7 - row) * 8 + col); return o; };
@@ -159,28 +159,28 @@ function leftText(u) {
   if (!u.thinking || u.until === null) return '';
   if (!u.until) return Date.now() - u.since > 700 ? T('Loading the model…') : ''; // (one that is there already answers at once)
   const s = Math.ceil((u.until - Date.now()) / 1000);
-  return s > 0 && s <= 10 ? T('{0} s left', s) : '';
+  return s > 0 && s <= 10 ? T('{0}s left', s) : '';
 }
 function bubble(text, cls = '') {
   return `<div class="cb-bot"><span class="cb-av big">${pieceSvg('N')}</span><div class="cb-bubble ${cls}">${text}</div></div>`;
 }
 function sidePanel(g, u, name) {
-  const head = `<div class="cs-head">${pieceSvg('N', 'head')}<span>${esc(T('Play chess'))}</span></div>`;
+  const head = `<div class="cs-head">${pieceSvg('N', 'head')}<span>${esc(T('Play Chess'))}</span></div>`;
   if (g.phase === 'setup') {
     const tbtn = (id) => `<button class="cs-time${g.pick.time === id ? ' on' : ''}" data-chess-time="${esc(id)}">${esc(timeWords(id))}</button>`;
     const cbtn = (c, inner, tip) => `<button class="cs-color${g.pick.color === c ? ' on' : ''}" data-chess-color="${c}" title="${esc(tip)}">${inner}</button>`;
     return `<div class="chess-side">${head}
-      ${bubble(esc(T('Hi, I’m {0}. Pick a time and your colour, then press Start game.', name)))}
+      ${bubble(esc(T('Hi, I’m {0}. Pick a time and your color, then press Start Game.', name)))}
       <div class="cs-opts">
         <div class="cs-row">${tbtn('0')}</div>
         ${CATS.map(([k, label]) => `<div class="cs-cat">${esc(T(label))}</div><div class="cs-grid">${G.TIME_CONTROLS[k].map((x) => tbtn(x[0])).join('')}</div>`).join('')}
-        <div class="cs-cat">${esc(T('Your colour'))}</div>
+        <div class="cs-cat">${esc(T('Your Color'))}</div>
         <div class="cs-colors">${cbtn('w', pieceSvg('K'), T('White'))}${cbtn('random', RANDOM, T('Random'))}${cbtn('b', pieceSvg('k'), T('Black'))}</div>
       </div>
-      <button class="cs-play" data-chess="play">${esc(T('Start game'))}</button></div>`;
+      <button class="cs-play" data-chess="play">${esc(T('Start Game'))}</button></div>`;
   }
   const said = u.thinking ? `<span class="cb-dots"><i></i><i></i><i></i></span><span class="cb-left">${esc(leftText(u))}</span>`
-    : u.error ? `${esc(u.error)}<br><button class="btn small" data-chess="retry">${esc(T('Try again'))}</button>`
+    : u.error ? `${esc(u.error)}<br><button class="btn small" data-chess="retry">${esc(T('Try Again'))}</button>`
       : g.phase === 'over' ? esc(T(G.overLine(g)))
         : g.say ? `<span class="notranslate">${esc(g.say)}</span>` : esc(T(g.user === 'w' && !g.sans.length ? 'Your move. Good luck!' : g.mercy ? 'Let’s have a relaxed game.' : 'I’m playing to win.'));
   const rows = [];
@@ -191,12 +191,12 @@ function sidePanel(g, u, name) {
   const opening = G.openingName(g.sans);
   const status = g.phase === 'over' ? `<div class="cs-result">${esc(resultText(g, name))}</div>` : g.mercy ? `<div class="cs-note">${esc(T('Going easy on you, as you asked.'))}</div>` : '';
   const acts = g.phase === 'play'
-    ? `<div class="cs-acts"><button class="cs-act" data-chess="resign" title="${esc(T('End match'))}">${FLAG}</button><button class="cs-act" data-chess="takeback" title="${esc(T('Take back'))}"${g.by.includes('user') ? '' : ' disabled'}>${ic('undo')}</button><button class="cs-act" data-chess="hint" title="${esc(T('Hint'))}"${G.isUserTurn(g) ? '' : ' disabled'}>${BULB}</button></div>`
-    : `<div class="cs-acts over"><button class="cs-review" data-chess="review">${REVIEW}<span>${esc(T('Game review'))}</span></button><button class="cs-act wide" data-chess="rematch">${esc(T('Rematch'))}</button><button class="cs-act wide" data-chess="new">${esc(T('New game'))}</button></div>`;
+    ? `<div class="cs-acts"><button class="cs-act" data-chess="resign" title="${esc(T('End Match'))}">${FLAG}</button><button class="cs-act" data-chess="takeback" title="${esc(T('Take Back'))}"${g.by.includes('user') ? '' : ' disabled'}>${ic('undo')}</button><button class="cs-act" data-chess="hint" title="${esc(T('Hint'))}"${G.isUserTurn(g) ? '' : ' disabled'}>${BULB}</button></div>`
+    : `<div class="cs-acts over"><button class="cs-review" data-chess="review">${REVIEW}<span>${esc(T('Game Review'))}</span></button><button class="cs-act wide" data-chess="rematch">${esc(T('Rematch'))}</button><button class="cs-act wide" data-chess="new">${esc(T('New Game'))}</button></div>`;
   const sound = soundOn();
   return `<div class="chess-side">${head}${bubble(said, u.thinking ? 'wait' : '')}
-    ${status}${opening ? `<div class="cs-opening notranslate" title="${esc(T('Chess opening'))}">${esc(opening)}</div>` : ''}<div class="cs-moves${g.phase === 'over' ? ' over' : ''}">${rows.join('') || `<div class="cs-empty">${esc(T('No moves yet.'))}</div>`}</div>
-    ${acts}<div class="cs-tools"><button class="cs-tool" data-chess="copy" title="${esc(T('Copy the game (PGN)'))}">${ic('copy')}</button><button class="cs-tool" data-chess="save" title="${esc(T('Download the game (PGN)'))}">${ic('download')}</button><button class="cs-tool" data-chess="flip" title="${esc(T('Flip the board'))}">${FLIP}</button><button class="cs-tool" data-chess="sound" title="${esc(T(sound ? 'Turn the sounds off' : 'Turn the sounds on'))}" aria-pressed="${sound}">${sound ? SPEAKER : MUTED}</button></div></div>`;
+    ${status}${opening ? `<div class="cs-opening notranslate" title="${esc(T('Chess Opening'))}">${esc(opening)}</div>` : ''}<div class="cs-moves${g.phase === 'over' ? ' over' : ''}">${rows.join('') || `<div class="cs-empty">${esc(T('No moves yet'))}</div>`}</div>
+    ${acts}<div class="cs-tools"><button class="cs-tool" data-chess="copy" title="${esc(T('Copy the Game (PGN)'))}">${ic('copy')}</button><button class="cs-tool" data-chess="save" title="${esc(T('Download the Game (PGN)'))}">${ic('download')}</button><button class="cs-tool" data-chess="flip" title="${esc(T('Flip the Board'))}">${FLIP}</button><button class="cs-tool" data-chess="sound" title="${esc(T(sound ? 'Turn the Sounds Off' : 'Turn the Sounds On'))}" aria-pressed="${sound}">${sound ? SPEAKER : MUTED}</button></div></div>`;
 }
 function resultText(g, name) {
   const line = G.resultLine(g, '{0}');
@@ -317,7 +317,7 @@ function stopThinking(g) { const u = uiOf(g); u.thinking?.abort(); u.thinking = 
 // The bot's line after its move: a reaction when something happened (a check, a capture…: always true), else its own
 // SAY when the board bears it out, else a line that is.
 // Why Comedy Harness played a move itself. g.late: the plies of the moves the model took too long for.
-const whyOurs = (g, ply) => (g.late?.includes(ply) ? T('Comedy Harness played this move because the model took longer than {0} seconds.', MOVE_MS / 1000) : T('Comedy Harness played this move because the model did not give a legal one.'));
+const whyOurs = (g, ply) => (g.late?.includes(ply) ? T('Comedy Harness played this move because the model took longer than {0} seconds.', MOVE_MS / 1000) : T('Comedy Harness played this move because the model didn’t give a legal one.'));
 function botLine(g, who, say) {
   if (who === 'harness') return whyOurs(g, g.sans.length - 1);
   const event = G.botReaction(g);
@@ -351,7 +351,7 @@ async function drive(mid) {
   } catch (e) {
     if (ac.signal.aborted || e.name === 'AbortError') return;
     G.pause(g);
-    u.error = T('Could not get a move from the model: {0}', String(e.message || e).slice(0, 160));
+    u.error = T('Couldn’t get a move from the model: {0}', String(e.message || e).slice(0, 160));
     u.thinking = null;
     changed(mid, c);
   } finally {
@@ -388,7 +388,7 @@ async function act(mid, what) {
   const u = uiOf(g);
   const name = host.modelName(c.s, g);
   if (what === 'play') {
-    if (host.busy?.(c.s)) { host.toast(T('Wait for the reply to finish, then press Start game.'), true); return; }
+    if (host.busy?.(c.s)) { host.toast(T('Wait for the reply to finish, then press Start Game.'), true); return; }
     G.startGame(g, { opponent: host.model?.(c.s) || null });
     u.live = true; u.sel = -1; u.hint = null; u.error = ''; u.lowWarned = false;
     changed(mid, c);
@@ -398,7 +398,7 @@ async function act(mid, what) {
   if (what === 'resume') { u.live = true; G.resume(g); u.error = ''; changed(mid, c); if (G.isModelTurn(g)) drive(mid); return; }
   if (what === 'retry') { u.live = true; G.resume(g); u.error = ''; refresh(mid); drive(mid); return; }
   if (what === 'resign') {
-    if (!(await host.confirm(T('End the match?'), T('The game ends here and counts as a win for {0}.', name), T('End match')))) return;
+    if (!(await host.confirm(T('End the match?'), T('The game ends here and counts as a win for {0}.', name), T('End Match')))) return;
     stopThinking(g); G.resign(g); changed(mid, c); return;
   }
   if (what === 'takeback') { stopThinking(g); if (G.takeback(g)) { u.sel = -1; u.hint = null; u.promo = null; u.error = ''; changed(mid, c); } return; }
@@ -411,7 +411,7 @@ async function act(mid, what) {
   if (what === 'flip') { u.flipped = !(u.flipped ?? (g.user || 'w') === 'b'); refresh(mid); return; }
   if (what === 'sound') { setSoundOn(!soundOn()); refresh(mid); if (soundOn()) playSound('move'); return; }
   if (what === 'review') { openReview(mid); return; }
-  if (what === 'copy') { navigator.clipboard.writeText(G.pgn(g, name)); host.toast(T('Copied the game (PGN).')); return; }
+  if (what === 'copy') { navigator.clipboard.writeText(G.pgn(g, name)); host.toast(T('Copied the game (PGN)')); return; }
   if (what === 'save') {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([G.pgn(g, name)], { type: 'application/x-chess-pgn' }));
@@ -490,7 +490,7 @@ function openReview(mid, at) {
   rv = { mid, g, name: host.modelName(c.s, g), steps, last, at: at ?? steps.length, plies: [], e0: null, done: false, id: 0, flipped: u.flipped ?? g.user === 'b', timer: 0 };
   const back = document.createElement('div');
   back.className = 'crv-back';
-  back.innerHTML = `<div class="crv" role="dialog" aria-modal="true" aria-label="${esc(T('Game review'))}" tabindex="-1" translate="no"></div>`;
+  back.innerHTML = `<div class="crv" role="dialog" aria-modal="true" aria-label="${esc(T('Game Review'))}" tabindex="-1" translate="no"></div>`;
   document.body.appendChild(back);
   back.addEventListener('pointerdown', (e) => { if (e.target === back) closeReview(); });
   back.addEventListener('click', onReviewClick);
@@ -593,7 +593,7 @@ function movesHtml() {
     const cell = (j) => (rv.steps[j] ? `<button class="crv-mv${rv.at === j + 1 ? ' now' : ''}" data-crv-at="${j + 1}">${rv.plies[j] ? classMark(rv.plies[j].c, 'sm') : '<span class="cr-ic sm cr-wait"></span>'}<span>${esc(rv.steps[j].shown || rv.steps[j].san)}</span></button>` : '<span></span>');
     rows.push(`<div class="crv-moverow"><span class="cs-no">${Math.floor(k / 2) + 1}.</span>${cell(k)}${cell(k + 1)}</div>`);
   }
-  return rows.join('') || `<div class="cs-empty">${esc(T('No moves yet.'))}</div>`;
+  return rows.join('') || `<div class="cs-empty">${esc(T('No moves yet'))}</div>`;
 }
 // Draws the review. whole: everything (opening, a jump); else what the analysis changed (marks, numbers, the bar).
 function paintReview(whole) {
@@ -602,14 +602,14 @@ function paintReview(whole) {
   const g = rv.g; const n = rv.steps.length;
   const opening = G.openingName(g.sans);
   if (whole || !box.firstElementChild) {
-    box.innerHTML = `<div class="crv-head">${REVIEW}<span class="crv-title">${esc(T('Game review'))}</span><span class="crv-result">${esc(resultText(g, rv.name))}</span><button class="crv-x" data-crv="close" title="${esc(T('Close'))}">${ic('x')}</button></div>
+    box.innerHTML = `<div class="crv-head">${REVIEW}<span class="crv-title">${esc(T('Game Review'))}</span><span class="crv-result">${esc(resultText(g, rv.name))}</span><button class="crv-x" data-crv="close" title="${esc(T('Close'))}">${ic('x')}</button></div>
       <div class="crv-body"><div class="crv-left">${reviewBoard()}</div>
       <div class="crv-side">${opening ? `<div class="crv-opening notranslate">${esc(opening)}</div>` : ''}<div class="crv-stats">${statsHtml()}</div>
         <div class="crv-comment">${commentFor(rv.at)}</div>
         <div class="crv-moves">${movesHtml()}</div>
-        <div class="crv-nav"><button data-crv="first" title="${esc(T('First move'))}"${rv.at ? '' : ' disabled'}>${FIRST}</button><button data-crv="prev" title="${esc(T('Previous move'))}"${rv.at ? '' : ' disabled'}>${PREV}</button><button class="crv-playbtn" data-crv="play" title="${esc(T(rv.timer ? 'Pause' : 'Play'))}"${n ? '' : ' disabled'}>${ic(rv.timer ? 'pause' : 'play')}</button><button data-crv="next" title="${esc(T('Next move'))}"${rv.at < n ? '' : ' disabled'}>${NEXT}</button><button data-crv="last" title="${esc(T('Last move'))}"${rv.at < n ? '' : ' disabled'}>${LAST}</button><button data-crv="flip" title="${esc(T('Flip the board'))}">${FLIP}</button></div>
+        <div class="crv-nav"><button data-crv="first" title="${esc(T('First Move'))}"${rv.at ? '' : ' disabled'}>${FIRST}</button><button data-crv="prev" title="${esc(T('Previous Move'))}"${rv.at ? '' : ' disabled'}>${PREV}</button><button class="crv-playbtn" data-crv="play" title="${esc(T(rv.timer ? 'Pause' : 'Play'))}"${n ? '' : ' disabled'}>${ic(rv.timer ? 'pause' : 'play')}</button><button data-crv="next" title="${esc(T('Next Move'))}"${rv.at < n ? '' : ' disabled'}>${NEXT}</button><button data-crv="last" title="${esc(T('Last Move'))}"${rv.at < n ? '' : ' disabled'}>${LAST}</button><button data-crv="flip" title="${esc(T('Flip the Board'))}">${FLIP}</button></div>
         <div class="crv-note">${esc(T('Graded by Comedy Harness’s small built-in engine, which looks a few moves ahead.'))}</div>
-        <div class="crv-acts"><button class="cs-act wide" data-crv="rematch">${esc(T('Rematch'))}</button><button class="cs-act wide" data-crv="new">${esc(T('New game'))}</button></div>
+        <div class="crv-acts"><button class="cs-act wide" data-crv="rematch">${esc(T('Rematch'))}</button><button class="cs-act wide" data-crv="new">${esc(T('New Game'))}</button></div>
       </div></div>`;
     // The move shown, in view in the list (the list alone scrolls: scrollIntoView would move the whole pop-up too).
     const list = box.querySelector('.crv-moves'); const now = list.querySelector('.now');

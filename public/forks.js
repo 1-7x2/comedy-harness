@@ -2,7 +2,7 @@
 // browser or Node APIs here.
 //
 // start_session: a model starts a separate chat for a task of its own, in the same folder, that runs at the same time:
-// a fork (it gets the conversation so far) or fresh (only the brief). The user sees a "Suggested task" card with Do it
+// a fork (it gets the conversation so far) or fresh (only the brief). The user sees a "Suggested Task" card with Do it
 // here and Start session, unless the chat's permission is Turbo; the started chat shows as a card with its state. A
 // chat started this way cannot start more (no chains of chats starting chats: the user's "no big multi-agent system").
 //

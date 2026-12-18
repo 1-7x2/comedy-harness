@@ -5,7 +5,7 @@
 import { CALC_TOOL_DESCRIPTION } from './calc.js'; // (relative: the CLI imports this file too)
 import { moreList } from './morelist.js';
 import { writeNumbers } from './numbers.js';
-import { t as T } from './i18n.js';
+import { t as T, tl as Tl } from './i18n.js';
 import { osWords, systemOf } from './os.js';
 import { noteCard } from './notes.js';
 import { detectLang, isStopword, LANG_NAMES } from './plugins/lang.js';
@@ -124,7 +124,7 @@ export function studioReply(st) {
   if (st.kind === 'palette') return `The main colors are ${st.colors.slice(0, 5).map((c) => `**${c.hex.toUpperCase()}** (${c.name.toLowerCase()}, ${Math.max(1, Math.round(c.share * 100))}%)`).join(', ')}. Overall it reads as ${st.tags.join(', ').toLowerCase()}. Click a color above to copy its code, or copy the whole palette as CSS, JSON or a GIMP palette.`;
   if (st.kind === 'ocr') {
     const ok = st.images.filter((x) => x.ok && x.text);
-    if (!ok.length) return 'I could not find any readable text in that image.';
+    if (!ok.length) return 'I couldn’t find any readable text in that image.';
     return ok.map((x) => `${st.images.length > 1 ? `**${x.name}**\n\n` : ''}${x.text.split('\n').map((l) => `> ${l}`).join('\n')}`).join('\n\n');
   }
   // One sentence per kind of file, so every language can say it grammatically; the detail ("12 slides · Harvest") is translated piece by piece.
@@ -132,13 +132,13 @@ export function studioReply(st) {
   if (st.kind === 'error') return `${st.title}: ${st.message}`;
   return '';
 }
-const TOOL_LOOK = { roll_dice: ['dice', 'Dice roll'], flip_coin: ['coin', 'Coin flip'], calculate: ['calc', 'Calculator'], detect_palette: ['palette', 'Color palette'], read_image_text: ['text', 'Text in image'], look_at_image: ['eye', 'Built-in vision'], pick_color: ['palette', 'Color picker'], create_presentation: ['slides', 'Presentation'], create_document: ['file', 'Word document'], create_spreadsheet: ['table', 'Spreadsheet'],
-  note_create: ['note', 'New note'], note_append: ['note', 'Add to note'], note_link: ['note', 'Link notes'], note_read: ['note', 'Read note'], note_search: ['search', 'Search notes'], note_folders: ['folder', 'Vault folders'] };
+const TOOL_LOOK = { roll_dice: ['dice', 'Dice Roll'], flip_coin: ['coin', 'Coin Flip'], calculate: ['calc', 'Calculator'], detect_palette: ['palette', 'Color Palette'], read_image_text: ['text', 'Text in Image'], look_at_image: ['eye', 'Built-In Vision'], pick_color: ['palette', 'Color Picker'], create_presentation: ['slides', 'Presentation'], create_document: ['file', 'Word Document'], create_spreadsheet: ['table', 'Spreadsheet'],
+  note_create: ['note', 'New Note'], note_append: ['note', 'Add to Note'], note_link: ['note', 'Link Notes'], note_read: ['note', 'Read Note'], note_search: ['search', 'Search Notes'], note_folders: ['folder', 'Vault Folders'] };
 // A studio tool the model called, while it runs or when it failed: the same card as the results, not a raw tool row.
 export function studioToolCard(name, state, message) {
   const [icon, label] = TOOL_LOOK[name] || ['sliders', name];
-  const sub = { run: 'working…', wait: 'needs your OK', bad: 'did not work', stop: 'not run' }[state] || '';
-  return `<div class="studio${state === 'bad' ? ' failed' : ''}"><div class="studio-head">${ic(icon)}<span>${esc(label)}</span><span class="studio-sub">${sub}</span></div>${message ? `<div class="studio-body muted">${esc(String(message).replace(/^Error:\s*/, ''))}</div>` : ''}</div>`;
+  const sub = { run: 'working…', wait: 'needs your OK', bad: 'didn’t work', stop: 'not run' }[state] || '';
+  return `<div class="studio${state === 'bad' ? ' failed' : ''}"><div class="studio-head">${ic(icon)}<span>${esc(label)}</span><span class="studio-sub">${sub && esc(Tl(sub))}</span></div>${message ? `<div class="studio-body muted">${esc(String(message).replace(/^Error:\s*/, ''))}</div>` : ''}</div>`;
 }
 export const STUDIO_RESULT_RULE = 'Comedy Harness already ran its built-in tools for the latest message; the results are attached to it. They are real and final: report a dice roll or coin flip exactly as given, give a calculated number exactly as given (you may explain the steps), and for a file that was built say that it is ready, what it contains in a few sentences, and where it was saved. Do not redo the work, do not print JSON, and do not change any result. If a result says something failed, say so plainly.';
 export const NO_FILES_RULE = 'You cannot create or save files in this chat. Never claim that you made, saved or attached a file. If the user wants a file, give the content in your reply.';
@@ -226,7 +226,7 @@ export function studioCard(st) {
   if (String(st.kind).startsWith('note') || st.kind === 'vault-needed') return noteCard(st);
   if (st.kind === 'project-folder') { // a build with no folder picked: the project's own folder (app.js autoProjectFolder)
     const by = { you: 'the name you gave', model: 'named by the AI', request: 'named from your request' }[st.by] || '';
-    return `<div class="studio project-folder"><div class="studio-head">${ic('folder')}<span>New project folder: ${esc(st.name)}</span><span class="studio-sub">${esc(by)}</span></div>
+    return `<div class="studio project-folder"><div class="studio-head">${ic('folder')}<span>New Project Folder: ${esc(st.name)}</span><span class="studio-sub">${esc(by)}</span></div>
       <div class="studio-body"><p>No folder was picked, so the project goes in Comedy Harness’s Projects folder: ${esc(st.path)}</p>
       <div class="vault-acts"><button class="btn small" data-reveal="${esc(st.path)}">${esc(systemOf(st.path) === 'win32' ? T('Open in Explorer') : T('Open in {0}', T(osWords(systemOf(st.path)).files)))}</button></div></div></div>`;
   }
@@ -242,7 +242,7 @@ export function studioCard(st) {
     const one = st.flips.length === 1;
     const face = (f) => `<span class="coin-face${f === 'Heads' ? ' heads' : ''}" title="${f}">${ic(f === 'Heads' ? 'coin-heads' : 'coin-tails')}</span>`;
     const words = !one && st.flips.length <= 24; // (more than that: the pictures and the totals say it)
-    return `<div class="studio coin"><div class="studio-head">${ic('coin')}<span>${one ? 'Coin flip' : `Flipped ${st.flips.length} coins`}</span><span class="studio-sub">true random</span></div>
+    return `<div class="studio coin"><div class="studio-head">${ic('coin')}<span>${one ? 'Coin Flip' : `Flipped ${st.flips.length} coins`}</span><span class="studio-sub">true random</span></div>
       <div class="studio-body"><div class="dice-row">${st.flips.map((f) => (words ? `<span class="coin-side">${face(f)}<small>${f}</small></span>` : face(f))).join('')}</div>
       <div class="studio-total">${one ? `<b>${st.outcome}</b>` : `<b>${st.heads}</b><span>Heads</span><b class="tails">${st.tails}</b><span>Tails</span>`}</div></div></div>`;
   }
@@ -255,25 +255,25 @@ export function studioCard(st) {
     }
     return `<div class="studio calc"><div class="studio-head">${ic('calc')}<span>Calculated exactly</span><span class="studio-sub">${esc(st.type || 'math')}</span></div>
       <div class="studio-body"><div class="calc-expr">${num(st.input)}</div><div class="calc-res" data-copy="${num(st.result)}" title="Click to copy">${num(st.result)}</div>
-      ${steps.length ? `<details class="studio-more"><summary>How it was worked out</summary><ol>${steps.map((x) => `<li>${num(x)}</li>`).join('')}</ol></details>` : ''}</div></div>`;
+      ${steps.length ? `<details class="studio-more"><summary>How It Was Worked Out</summary><ol>${steps.map((x) => `<li>${num(x)}</li>`).join('')}</ol></details>` : ''}</div></div>`;
   }
   if (st.kind === 'palette') {
-    return `<div class="studio palette"><div class="studio-head">${ic('palette')}<span>Color palette</span><span class="studio-sub">${st.count} image${st.count === 1 ? '' : 's'} · click a color to copy</span></div>
+    return `<div class="studio palette"><div class="studio-head">${ic('palette')}<span>Color Palette</span><span class="studio-sub">${st.count} image${st.count === 1 ? '' : 's'} · click a color to copy</span></div>
       <div class="studio-body"><div class="pal-bar">${st.colors.map((c) => `<i style="background:${esc(c.hex)};flex:${Math.max(0.04, c.share).toFixed(3)}"></i>`).join('')}</div>
       <div class="swatches">${st.colors.map((c) => `<button class="swatch" data-copy="${esc(c.hex)}" title="Copy ${esc(c.hex)}"><i style="background:${esc(c.hex)}"></i><b>${esc(c.hex.toUpperCase())}</b><span>${esc(c.name)} · ${Math.max(1, Math.round(c.share * 100))}%</span></button>`).join('')}</div>
       ${st.tags?.length ? `<div class="pal-tags">${st.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
-      ${st.formats ? `<details class="studio-more"><summary>Copy the palette as CSS, JSON or a GIMP palette</summary>${[['CSS variables', st.formats.css], ['JSON', st.formats.json], ['GIMP palette (.gpl)', st.formats.gpl]].map(([n, t]) => `<div class="pal-fmt"><span>${esc(n)}</span><pre data-copy="${esc(t)}" title="Click to copy">${esc(t)}</pre></div>`).join('')}</details>` : ''}
-      ${st.images?.length > 1 ? `<details class="studio-more"><summary>Each image</summary>${st.images.map((p) => `<div class="pal-img"><span class="notranslate">${esc(p.name)}</span><div class="pal-mini">${(p.colors || []).map((h) => `<i style="background:${esc(h)}" data-copy="${esc(h)}" title="${esc(h)}"></i>`).join('')}${p.error ? esc(p.error) : ''}</div></div>`).join('')}</details>` : ''}</div></div>`;
+      ${st.formats ? `<details class="studio-more"><summary>Copy the palette as CSS, JSON or a GIMP palette</summary>${[['CSS Variables', st.formats.css], ['JSON', st.formats.json], ['GIMP Palette (.gpl)', st.formats.gpl]].map(([n, t]) => `<div class="pal-fmt"><span>${esc(n)}</span><pre data-copy="${esc(t)}" title="Click to copy">${esc(t)}</pre></div>`).join('')}</details>` : ''}
+      ${st.images?.length > 1 ? `<details class="studio-more"><summary>Each Image</summary>${st.images.map((p) => `<div class="pal-img"><span class="notranslate">${esc(p.name)}</span><div class="pal-mini">${(p.colors || []).map((h) => `<i style="background:${esc(h)}" data-copy="${esc(h)}" title="${esc(h)}"></i>`).join('')}${p.error ? esc(p.error) : ''}</div></div>`).join('')}</details>` : ''}</div></div>`;
   }
   if (st.kind === 'ocr') {
     const ok = st.images.filter((x) => x.ok && x.text);
     return `<div class="studio ocr"><div class="studio-head">${ic('text')}<span>${esc(st.images.length === 1 ? T('Read the text in the image') : T('Read the text in {0} images', st.images.length))}</span><span class="studio-sub">${ok.length ? `${ok.reduce((a, x) => a + x.text.split(/\s+/).length, 0)} words` : 'no text found'}</span></div>
-      ${ok.length ? `<div class="studio-body">${st.images.map((x) => `<details class="studio-more"${st.images.length === 1 ? ' open' : ''}><summary>${esc(x.name)}${x.ok ? '' : ` (${esc(T('could not be read'))})`}</summary><pre data-copy="${esc(x.text)}" title="Click to copy">${esc(x.text || x.error || '(no text)')}</pre></details>`).join('')}</div>` : ''}</div>`;
+      ${ok.length ? `<div class="studio-body">${st.images.map((x) => `<details class="studio-more"${st.images.length === 1 ? ' open' : ''}><summary>${esc(x.name)}${x.ok ? '' : ` (${esc(T('couldn’t be read'))})`}</summary><pre data-copy="${esc(x.text)}" title="Click to copy">${esc(x.text || x.error || '(no text)')}</pre></details>`).join('')}</div>` : ''}</div>`;
   }
   if (st.kind === 'pick') {
     const ok = st.images.filter((x) => !x.error);
     const sw = (hex, label) => `<button class="swatch" data-copy="${esc(hex)}" title="Copy ${esc(hex)}"><i style="background:${esc(hex)}"></i><b>${esc(hex)}</b><span>${label}</span></button>`;
-    return `<div class="studio palette pick"><div class="studio-head">${ic('palette')}<span>Color picker</span><span class="studio-sub">${st.images.length} image${st.images.length === 1 ? '' : 's'} · click a color to copy</span></div>
+    return `<div class="studio palette pick"><div class="studio-head">${ic('palette')}<span>Color Picker</span><span class="studio-sub">${st.images.length} image${st.images.length === 1 ? '' : 's'} · click a color to copy</span></div>
       <div class="studio-body">${st.images.map((x) => x.error ? `<div class="muted"><span class="notranslate">${esc(x.name)}</span>: ${esc(x.error)}</div>` : `<div class="vis-img"><b class="notranslate">${esc(x.name)}</b>
         ${x.colors?.length ? `<div class="pal-bar">${x.colors.map((c) => `<i style="background:${esc(c.hex)};flex:${Math.max(0.04, c.share).toFixed(3)}" title="${esc(c.hex)}" data-copy="${esc(c.hex)}"></i>`).join('')}</div>` : ''}
         ${x.picks?.length ? `<div class="swatches">${x.picks.map((p) => sw(p.hex, `<span class="notranslate">(${p.x}, ${p.y})</span>`)).join('')}</div>` : ''}
@@ -283,26 +283,26 @@ export function studioCard(st) {
   if (st.kind === 'vision') {
     const ok = st.images.filter((x) => !x.error);
     return `<div class="studio vision"><div class="studio-head">${ic('eye')}<span>${esc(st.images.length === 1 ? T('Built-in vision looked at the image') : T('Built-in vision looked at {0} images', st.images.length))}</span><span class="studio-sub">not 100% accurate</span></div>
-      <div class="studio-body">${st.images.map((x) => x.error ? `<div class="muted">${esc(x.name)}: could not be opened (${esc(x.error)})</div>` : `<div class="vis-img"><b class="notranslate">${esc(x.name)}</b><span>${esc(x.summary || '')}${x.zone ? ` · zoomed on x ${x.zone.x}–${x.zone.x + x.zone.w}, y ${x.zone.y}–${x.zone.y + x.zone.h}` : ''}</span>
+      <div class="studio-body">${st.images.map((x) => x.error ? `<div class="muted">${esc(x.name)}: couldn’t be opened (${esc(x.error)})</div>` : `<div class="vis-img"><b class="notranslate">${esc(x.name)}</b><span>${esc(x.summary || '')}${x.zone ? ` · zoomed on x ${x.zone.x}–${x.zone.x + x.zone.w}, y ${x.zone.y}–${x.zone.y + x.zone.h}` : ''}</span>
         ${x.colors?.length ? `<div class="pal-bar">${x.colors.map((c) => `<i style="background:${esc(c.hex)};flex:${Math.max(0.04, c.share).toFixed(3)}" title="${esc(c.hex.toUpperCase())} ${esc(c.name)}" data-copy="${esc(c.hex)}"></i>`).join('')}</div>` : ''}
         ${x.points?.length ? `<div class="vis-points">${x.points.map((p) => `<span data-copy="${esc(p.hex)}" title="Click to copy"><i style="background:${esc(p.hex)}"></i>(${p.x}, ${p.y}) ${esc(p.hex.toUpperCase())}</span>`).join('')}</div>` : ''}
-        ${x.text?.length ? `<details class="studio-more"><summary>Text it read (${x.text.length} line${x.text.length === 1 ? '' : 's'})</summary><pre data-copy="${esc(x.text.join('\n'))}" title="Click to copy">${esc(x.text.join('\n'))}</pre></details>` : ''}
+        ${x.text?.length ? `<details class="studio-more"><summary>Text It Read (${x.text.length} line${x.text.length === 1 ? '' : 's'})</summary><pre data-copy="${esc(x.text.join('\n'))}" title="Click to copy">${esc(x.text.join('\n'))}</pre></details>` : ''}
         ${x.ascii ? `<details class="studio-more"><summary>What the model gets as a picture</summary><pre class="vis-ascii notranslate">${x.letters ? letterPicture(x.ascii, x.letters) : esc(x.ascii)}</pre></details>` : ''}</div>`).join('')}
-      ${st.diff ? `<details class="studio-more" open><summary>Visual differences</summary><pre data-copy="${esc(st.diff)}" title="Click to copy">${esc(st.diff)}</pre></details>` : ''}
+      ${st.diff ? `<details class="studio-more" open><summary>Visual Differences</summary><pre data-copy="${esc(st.diff)}" title="Click to copy">${esc(st.diff)}</pre></details>` : ''}
       ${ok.length ? '' : '<div class="muted">Nothing could be looked at.</div>'}</div></div>`;
   }
   if (st.kind === 'file') {
     const [icon, app] = FILE_LOOK[st.type] || ['file', 'File'];
     return `<div class="studio made"><div class="made-row"><span class="made-ic">${ic(icon)}<i>${esc(String(st.type || '').toUpperCase())}</i></span>
       <div class="made-text"><b class="notranslate">${esc(st.title || st.name)}</b><span>${esc(app)} · ${esc(st.detail || '')}</span><span class="made-path" title="${esc(st.path)}">${esc(st.path)}</span></div>
-      <div class="made-acts"><button class="btn small primary" data-made-open="${esc(st.path)}">Open</button><button class="btn small" data-made-show="${esc(st.path)}">Show in folder</button></div></div>
+      <div class="made-acts"><button class="btn small primary" data-made-open="${esc(st.path)}">Open</button><button class="btn small" data-made-show="${esc(st.path)}">Show in Folder</button></div></div>
       ${st.lines?.length ? `<details class="studio-more"><summary>${st.type === 'pptx' ? 'Slides' : st.type === 'xlsx' ? 'Sheets' : 'Sections'}</summary><ol class="notranslate">${st.lines.map((l) => `<li>${esc(String(l).replace(/^\d+\.\s*/, ''))}</li>`).join('')}</ol></details>` : ''}</div>`;
   }
-  if (st.kind === 'error') return `<div class="studio failed"><div class="studio-head">${ic('alert')}<span>${esc(st.title || 'That did not work')}</span></div><div class="studio-body muted">${esc(st.message || '')}</div></div>`;
+  if (st.kind === 'error') return `<div class="studio failed"><div class="studio-head">${ic('alert')}<span>${esc(st.title || 'That didn’t work.')}</span></div><div class="studio-body muted">${esc(st.message || '')}</div></div>`;
   return '';
 }
 // The colour roles on the picker's card (on-screen words; translated).
-const PICK_ROLES = { background: 'Background', surface: 'Surface', accent: 'Accent', 'accent 2': 'Accent 2', 'accent 3': 'Accent 3', text: 'Text', 'text on accent': 'Text on accent' };
+const PICK_ROLES = { background: 'Background', surface: 'Surface', accent: 'Accent', 'accent 2': 'Accent 2', 'accent 3': 'Accent 3', text: 'Text', 'text on accent': 'Text on Accent' };
 // Built-in vision's colour picture for the card: the rulers as they are, and each letter of the picture on its own
 // colour (the legend's hex), so the person sees what the model reads.
 function letterPicture(text, hexes) {

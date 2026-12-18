@@ -73,7 +73,7 @@ Kerja tim selalu aktif: subagen pembantu bekerja pada saat yang sama, kamu bisa 
 - **Proyek**: [lingkungan Local, Git Worktree, SSH, dan WSL](docs/id/git.md#environments-local-git-worktree-ssh-and-wsl), [Git dan GitHub](docs/id/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) dengan pull request, isu, Actions, dan PR Watch, serta [catatan Obsidian](docs/id/features.md#obsidian-notes)
 - **Hati-hati sejak awal**: [branch sendiri, semua tes, dan pertanyaan sebelum pull request](docs/id/git.md#the-ais-own-branch-tests-and-pull-requests), [pengatur waktu selama menunggu](docs/id/agents.md#waiting-with-a-timer), dan [jejak penalaran untuk setiap jawaban](docs/id/agents.md#the-reasoning-loop-and-its-trace), dengan model apa pun
 - **Keamanan**: [preset izin, batas keras, dan Sandbox](docs/id/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [aturan kerja jujur](docs/id/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (tidak curang di tes) dan [urung untuk perubahan file oleh AI](docs/id/agents.md#undo-the-ais-file-changes)
-- **Di mana saja**: aplikasi desktop, versi browser, dan [CLI terminal](docs/id/cli.md#terminal-cli), dalam 10 bahasa, di Windows, macOS, dan Linux
+- **Di Mana saja**: aplikasi desktop, versi browser, dan [CLI terminal](docs/id/cli.md#terminal-cli), dalam 10 bahasa, di Windows, macOS, dan Linux
 
 Lihat [semua fitur](docs/id/features.md#what-it-does).
 

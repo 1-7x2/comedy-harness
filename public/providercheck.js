@@ -1,5 +1,5 @@
 // The provider check (roadmap Step 20): one real two-step turn per cloud provider, sent the way every chat sends it,
-// to see that the provider's wire works end to end. Shared by the app (Settings → Models & keys → Check providers,
+// to see that the provider's wire works end to end. Shared by the app (Settings → Models & Keys → Check Providers,
 // through the page's own stream readers) and the CLI (`comedy providers check`, through the CLI's), so both of
 // Comedy Harness's readers are checked against the real thing.
 //
@@ -66,7 +66,7 @@ export function judgeCheck({ provider, model, first = null, second = null, error
 }
 const fill = (tpl, args) => String(tpl).replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)] ?? ''));
 
-export const CHECK_LABELS = Object.freeze({ reply: 'Reply', stream: 'Streaming', toolCall: 'Tool call', usage: 'Usage', answer: 'Answer from the tool result', cached: 'Cached tokens', thinking: 'Reasoning', cost: 'Cost' });
+export const CHECK_LABELS = Object.freeze({ reply: 'Reply', stream: 'Streaming', toolCall: 'Tool Call', usage: 'Usage', answer: 'Answer from the Tool Result', cached: 'Cached Tokens', thinking: 'Reasoning', cost: 'Cost' });
 
 // Plain text, for the CLI.
 export function checkReportText(results) {
@@ -76,6 +76,6 @@ export function checkReportText(results) {
     for (const row of r.rows) out.push(`  ${row.ok === null ? '·' : row.ok ? '✓' : '✗'} ${CHECK_LABELS[row.key] || row.key}: ${row.detail}`);
   }
   const bad = results.filter((r) => !r.ok).length;
-  out.push(results.length ? `${results.length - bad} of ${results.length} providers passed.` : 'No cloud provider has a key yet: add one in Settings → Models & keys.');
+  out.push(results.length ? `${results.length - bad} of ${results.length} providers passed.` : 'No cloud provider has a key yet: add one in Settings → Models & Keys.');
   return out.join('\n');
 }

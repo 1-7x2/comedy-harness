@@ -17,7 +17,7 @@
 
 Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus otros nombres, qué puede ir después y dónde funciona cada uno (en la app, en la CLI de terminal o en un IDE por ACP). Escribe `/` en el cuadro de mensaje o pulsa Tab en el chat de terminal para buscar y elegir uno, o ejecuta `/help` dentro de un chat. Consulta [CLI de terminal y comandos](cli.md) para `!command`, las opciones del shell y las herramientas de chat.
 
-**En esta página:** [Chats](#chats) · [Modos y modelos](#modes) · [Código](#code) · [Git y GitHub](#git) · [Archivos, imágenes y documentos](#files) · [Notas y memoria](#notes) · [Funciona solo](#auto) · [App y terminal](#app) · [Números y diversión](#fun) · [Prompts guardados](#saved-prompts)
+**En esta página:** [Chats](#chats) · [Modos y Modelos](#modes) · [Código](#code) · [Git y GitHub](#git) · [Archivos, Imágenes y Documentos](#files) · [Notas y Memoria](#notes) · [Funciona Solo](#auto) · [App y Terminal](#app) · [Números y Diversión](#fun) · [Prompts Guardados](#saved-prompts)
 
 <a id="chats"></a>
 
@@ -25,7 +25,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 
 | Comando | Qué hace | Qué puede seguir | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/new`, `/clear` | Iniciar una conversación nueva |  | ✓ | ✓ | ✓ |
+| `/new`, `/clear` | Iniciar un chat nuevo |  | ✓ | ✓ | ✓ |
 | `/compact` | Resumir los mensajes antiguos para liberar contexto. Añade qué conservar: /compact &lt;enfoque&gt; | qué conservar | ✓ | ✓ | ✓ |
 | `/handoff` | Empezar un chat nuevo a partir de un resumen breve de este: /handoff &lt;próximo objetivo&gt; | el próximo objetivo | ✓ | ✓ | ✓ |
 | `/tree` | Las ramas de este chat: cambia a una, o lleva un resumen contigo | Terminal: un número, o summarize y un número | ✓ | ✓ |  |
@@ -55,19 +55,19 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 
 <a id="modes"></a>
 
-## Modos y modelos
+## Modos y Modelos
 
 | Comando | Qué hace | Qué puede seguir | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/mode` | Cambiar de modo, también los tuyos: /mode &lt;nombre&gt; | agent, plan, goal, boost, chat… | ✓ | ✓ | ✓ |
-| `/plan` | Cambiar al modo Plan | qué planear | ✓ | ✓ | ✓ |
-| `/agent` | Cambiar al modo Agente | qué hacer | ✓ | ✓ | ✓ |
-| `/chat` | Cambiar al modo Chat (sin herramientas de archivos/comandos) | tu mensaje | ✓ | ✓ | ✓ |
+| `/plan` | Cambiar al Modo Plan | qué planear | ✓ | ✓ | ✓ |
+| `/agent` | Cambiar al Modo Agente | qué hacer | ✓ | ✓ | ✓ |
+| `/chat` | Cambiar al Modo Chat (sin herramientas de archivos/comandos) | tu mensaje | ✓ | ✓ | ✓ |
 | `/goal` | Modo Meta autónomo de varios pasos (prompt opcional) | el objetivo | ✓ | ✓ | ✓ |
 | `/boost` | Modo Boost de razonamiento profundo y riguroso (prompt opcional) | qué hacer | ✓ | ✓ | ✓ |
 | `/grill-me` | Entrevista interactiva de arquitectura/diseño para resolver decisiones | el tema | ✓ | ✓ | ✓ |
 | `/think`, `/effort` | Razonamiento: /think off\|on\|low\|medium\|high | off, on, low, medium o high | ✓ | ✓ | ✓ |
-| `/fast` | Modo rápido: el modelo rápido de Ajustes, o sin razonamiento (otra vez: volver) |  | ✓ | ✓ | ✓ |
+| `/fast` | Modo Rápido: el modelo rápido de Configuración, o sin razonamiento (otra vez: volver) |  | ✓ | ✓ | ✓ |
 | `/model` | Elegir el modelo de este chat: /model &lt;name&gt; | el nombre de un modelo | ✓ | ✓ | ✓ |
 | `/models` | Administrar modelos locales de Ollama |  | ✓ |  |  |
 | `/perm` | Qué puede hacer la IA sin preguntar: /perm ask, reads, workspace, sandbox, auto, dontask o turbo | ask, reads, workspace, sandbox, auto, dontask o turbo | ✓ | ✓ | ✓ |
@@ -105,14 +105,14 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 
 <a id="files"></a>
 
-## Archivos, imágenes y documentos
+## Archivos, Imágenes y Documentos
 
 | Comando | Qué hace | Qué puede seguir | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/folder` | Cambiar la carpeta de trabajo | una carpeta | ✓ | ✓ |  |
 | `/add-dir` | Dejar que este chat trabaje también en otra carpeta: /add-dir [ruta] | una carpeta | ✓ | ✓ |  |
 | `/attach` | Adjuntar un archivo a tu próximo mensaje: /attach &lt;file&gt; (/attach clear los quita) | un archivo |  | ✓ |  |
-| `/browser` | Abrir el panel del Navegador interactivo o ir a una URL | una dirección, o palabras para buscar | ✓ |  |  |
+| `/browser` | Abrir el panel del Navegador Interactivo o ir a una URL | una dirección, o palabras para buscar | ✓ |  |  |
 | `/fetch` | Leer una página web: /fetch &lt;address&gt; | una dirección (obligatorio) |  | ✓ |  |
 | `/click` | Abrir un enlace de la última página leída: /click &lt;number or text&gt; | un número o texto (obligatorio) |  | ✓ |  |
 | `/terminal` | Abrir un terminal en la carpeta de trabajo (pestaña Terms) |  | ✓ |  |  |
@@ -125,7 +125,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 
 <a id="notes"></a>
 
-## Notas y memoria
+## Notas y Memoria
 
 | Comando | Qué hace | Qué puede seguir | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -135,7 +135,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 
 <a id="auto"></a>
 
-## Funciona solo
+## Funciona Solo
 
 | Comando | Qué hace | Qué puede seguir | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -146,7 +146,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 
 <a id="app"></a>
 
-## App y terminal
+## App y Terminal
 
 | Comando | Qué hace | Qué puede seguir | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -154,7 +154,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/skills` | Todas las habilidades y comandos que puedes usar |  | ✓ | ✓ |  |
 | `/customizations` | Abrir Personalizaciones (Habilidades, Reglas, REA, MCP) |  | ✓ |  |  |
 | `/reload-skills`, `/reload` | Recargar habilidades y personalizaciones |  | ✓ | ✓ | ✓ |
-| `/focus` | Activar o desactivar el modo concentración (Alt+Shift+F) |  | ✓ |  |  |
+| `/focus` | Activar o desactivar el Modo Concentración (Alt+Shift+F) |  | ✓ |  |  |
 | `/cli` | Abrir la CLI de terminal en una ventana nueva (mismos chats) |  | ✓ |  |  |
 | `/offline` | Qué no funciona sin internet |  | ✓ | ✓ |  |
 | `/update` | Actualizar los plugins y reiniciar los servidores MCP |  | ✓ | ✓ |  |
@@ -166,7 +166,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 
 <a id="fun"></a>
 
-## Números y diversión
+## Números y Diversión
 
 | Comando | Qué hace | Qué puede seguir | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -179,7 +179,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 
 <a id="saved-prompts"></a>
 
-## Prompts guardados
+## Prompts Guardados
 
 Tus propios prompts guardados (añadidos en **Personalizaciones → Habilidades**) también se ejecutan como `/name`, tanto en la app como en el chat de terminal. Todo lo que escribas después del nombre se añade al final del prompt, o se coloca donde aparezca `$ARGUMENTS` en él.
 

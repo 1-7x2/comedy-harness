@@ -133,7 +133,7 @@ async function cmd(op, args = {}, quiet = false) {
   try {
     const r = await C.api('/api/browser/cmd', { method: 'POST', body: JSON.stringify({ chat: chatId, op, args }) });
     if (!desk()?.onBrowserState || ['open', 'close', 'focus', 'navigate', 'back', 'forward', 'reload', 'stop', 'clearData'].includes(op)) loadBrowserState(chatId);
-    if (r && r.ok === false && !quiet) C.toast(C.T('Browser: {0}', firstLine(r.text || r.error || C.T('it did not work'))), true);
+    if (r && r.ok === false && !quiet) C.toast(C.T('Browser: {0}', firstLine(r.text || r.error || C.T('it didn’t work'))), true);
     return r;
   } catch (e) { if (!quiet) C.toast(C.T('Browser: {0}', e.message), true); return null; }
 }
@@ -150,7 +150,7 @@ const FAILED_TEXT = {
   timeout: 'The site took too long to answer.',
   other: 'Something went wrong while loading it.',
 };
-const tabTitle = (t) => (t.title && t.title !== t.url ? t.title : blank(t.url) ? C.T('New tab') : hostOf(t.url) || t.url || C.T('New tab'));
+const tabTitle = (t) => (t.title && t.title !== t.url ? t.title : blank(t.url) ? C.T('New Tab') : hostOf(t.url) || t.url || C.T('New Tab'));
 const favicon = (t) => (/^data:image\//.test(t.favicon || '') ? t.favicon : ''); // the page may only show data: pictures
 
 // ------------------------------------------------------------------ drawing
@@ -170,7 +170,7 @@ export async function renderBrowser(body) {
           <button class="br-ib" data-op="forward" title="Forward">${ic('arrow-right')}</button>
           <button class="br-ib" data-op="reload" title="Reload (Ctrl+R)">${ic('refresh')}</button>
           <div class="br-addr">
-            <button class="br-site" id="br-site" type="button" data-pop title="About this site">${ic('globe')}</button>
+            <button class="br-site" id="br-site" type="button" data-pop title="About This Site">${ic('globe')}</button>
             <div class="br-url-wrap">
               <input class="br-url notranslate" type="text" spellcheck="false" autocomplete="off" placeholder="Search or type a web address" aria-label="Address">
               <div class="br-url-view notranslate" aria-hidden="true"></div>
@@ -181,7 +181,7 @@ export async function renderBrowser(body) {
           <div class="br-load"></div>
         </div>
         <div class="br-dev hidden"></div>
-        <div class="br-drive hidden"><span class="br-drive-dot"></span><span class="br-drive-t">The AI is using this tab</span><button class="aux-mini" data-act="stop-ai" title="Stop the AI’s reply">Stop</button></div>
+        <div class="br-drive hidden"><span class="br-drive-dot"></span><span class="br-drive-t">The AI is using this tab</span><button class="aux-mini" data-act="stop-ai" title="Stop the AI’s Reply">Stop</button></div>
       </div>
       <div class="br-surface" id="br-surface" tabindex="-1">
         <img class="br-frame" alt="">
@@ -213,8 +213,8 @@ function paint() {
     return `<div class="br-tab${t.id === st.active ? ' on' : ''}" data-tab="${esc(t.id)}" role="tab" aria-selected="${t.id === st.active}" data-tip="${esc(tabTitle(t))}${blank(t.url) ? '' : `\n${esc(t.url)}`}" data-keep="title data-tip">
       ${t.loading ? '<span class="br-spin"></span>' : fav ? `<img class="br-fav" src="${esc(fav)}" alt="">` : ic('globe', 'br-fav')}
       <span class="br-tab-t notranslate">${esc(tabTitle(t))}</span>${dot}
-      <button class="br-tab-x" data-close="${esc(t.id)}" title="Close tab (Ctrl+W)">${ic('x')}</button></div>`;
-  }).join('')}<button class="br-ib br-new" data-act="new" title="New tab (Ctrl+T)">${ic('plus')}</button>`;
+      <button class="br-tab-x" data-close="${esc(t.id)}" title="Close Tab (Ctrl+W)">${ic('x')}</button></div>`;
+  }).join('')}<button class="br-ib br-new" data-act="new" title="New Tab (Ctrl+T)">${ic('plus')}</button>`;
   // toolbar
   const has = !!tab;
   root.querySelector('[data-op="back"]').disabled = !tab?.canGoBack;
@@ -223,7 +223,7 @@ function paint() {
   rl.dataset.op = tab?.loading ? 'stop' : 'reload';
   rl.disabled = !showsPage(tab) && !tab?.crashed && !tab?.failed;
   rl.innerHTML = ic(tab?.loading ? 'x' : 'refresh');
-  rl.title = tab?.loading ? 'Stop loading' : 'Reload (Ctrl+R)';
+  rl.title = tab?.loading ? 'Stop Loading' : 'Reload (Ctrl+R)';
   delete rl.dataset.tip;
   const pick = root.querySelector('[data-act="pick"]'); if (pick) pick.disabled = !showsPage(tab) || !desk();
   root.querySelector('.br-load').classList.toggle('on', !!tab?.loading);
@@ -248,13 +248,13 @@ function paint() {
     ? `${ic('alert', 'big')}<b>This tab stopped working</b><span>The page closed unexpectedly.</span><button class="btn small" data-op="reload">Reload</button>`
     : tab?.failed
     ? `${ic('alert', 'big')}<b>This page didn’t open</b><span>${C.esc(FAILED_TEXT[tab.failed.kind] || FAILED_TEXT.other)}</span><code class="br-err notranslate">${C.esc(tab.failed.error || '')}</code><button class="btn small" data-op="reload">Reload</button>`
-    : `${ic('globe', 'big')}<b>${has ? 'New tab' : 'No page open'}</b><span>Type an address or a search above, or ask the AI to open a page.</span>`;
+    : `${ic('globe', 'big')}<b>${has ? 'New Tab' : 'No page open'}</b><span>Type an address or a search above, or ask the AI to open a page.</span>`;
   const rd = root.querySelector('.br-read');
   rd.classList.toggle('hidden', !read);
   if (read && rd.dataset.url !== read.url + read.words) {
     rd.dataset.url = read.url + read.words;
-    rd.innerHTML = `<div class="br-read-head"><b>Main text</b><span class="muted">${esc(many(read.words, '1 word', '{0} words'))}</span><span class="br-grow"></span>
-      <button class="aux-mini" data-act="read-copy">Copy</button><button class="aux-mini" data-act="read-add" title="Attach it to your message, so you can ask about it">Add to chat</button><button class="aux-mini" data-act="read-close" title="Back to the page view">Close</button></div>
+    rd.innerHTML = `<div class="br-read-head"><b>Main Text</b><span class="muted">${esc(many(read.words, '1 word', '{0} words'))}</span><span class="br-grow"></span>
+      <button class="aux-mini" data-act="read-copy">Copy</button><button class="aux-mini" data-act="read-add" title="Attach it to your message, so you can ask about it">Add to Chat</button><button class="aux-mini" data-act="read-close" title="Back to the Page View">Close</button></div>
       <div class="br-read-text notranslate">${esc(read.text)}</div>`;
   }
   paintDev();
@@ -378,15 +378,15 @@ function moreMenu(anchor) {
   const st = chats.get(C.chat()?.id); const tab = activeTab(st);
   const page = showsPage(tab);
   const items = [
-    page && { key: 'external', label: 'Open in your browser', icon: ic('external') },
-    page && { key: 'copy', label: 'Copy address', icon: ic('copy') },
-    page && { key: 'read', label: 'Read the page’s text', desc: 'Its main text, without menus, header and footer', icon: ic('text') },
-    page && { key: 'shot', label: 'Add a screenshot to your message', icon: ic('camera') },
-    page && desk() && { key: 'devtools', label: 'Developer tools', icon: ic('code') },
+    page && { key: 'external', label: 'Open in Your Browser', icon: ic('external') },
+    page && { key: 'copy', label: 'Copy Address', icon: ic('copy') },
+    page && { key: 'read', label: 'Read the Page’s Text', desc: 'Its main text, without menus, header and footer', icon: ic('text') },
+    page && { key: 'shot', label: 'Add a Screenshot to Your Message', icon: ic('camera') },
+    page && desk() && { key: 'devtools', label: 'Developer Tools', icon: ic('code') },
     page && { sep: true },
-    { key: 'engine', label: 'Search engine…', desc: searchEngine(C.searchEngine?.()).name, icon: ic('search') },
-    { key: 'clear', label: 'Clear sign-ins and site data…', icon: ic('trash') },
-    st?.tabs?.length && { key: 'closeAll', label: 'Close all tabs', icon: ic('x') },
+    { key: 'engine', label: 'Search Engine…', desc: searchEngine(C.searchEngine?.()).name, icon: ic('search') },
+    { key: 'clear', label: 'Clear Sign-Ins and Site Data…', icon: ic('trash') },
+    st?.tabs?.length && { key: 'closeAll', label: 'Close All Tabs', icon: ic('x') },
   ].filter(Boolean);
   C.popMenu(anchor, items, async (it) => {
     if (it.key === 'external') window.open(tab.url, '_blank', 'noopener');
@@ -429,12 +429,12 @@ function siteMenu(anchor) {
   const items = [
     { ...conn, key: 'info' },
     { sep: true },
-    LOCAL.test(host) ? { key: 'info', label: 'The AI can use this page freely', desc: 'Pages on this computer never ask (except with Ask every time).', icon: ic('shield') }
+    LOCAL.test(host) ? { key: 'info', label: 'The AI can use this page freely', desc: 'Pages on this computer never ask (except with Ask Every Time).', icon: ic('shield') }
       : allowed ? { key: 'info', label: 'The AI may click and type here', desc: C.T('Allowed on {0} in this chat', host), icon: ic('shield') }
         : { key: 'info', label: 'The AI asks before clicking or typing here', desc: 'Reading the page never asks.', icon: ic('shield') },
-    allowed && { key: 'revoke', label: 'Ask again', desc: 'Take back “Allow on this site” for this chat', icon: ic('undo') },
+    allowed && { key: 'revoke', label: 'Ask Again', desc: 'Take back “Allow on this site” for this chat', icon: ic('undo') },
   ].filter(Boolean);
-  C.popMenu(anchor, items, (it) => { if (it.key === 'revoke') { C.dropGrants(chat, keys); C.toast(C.T('The AI asks again on {0}', host)); } });
+  C.popMenu(anchor, items, (it) => { if (it.key === 'revoke') { C.dropGrants(chat, keys); C.toast(C.T('The AI asks again on {0}.', host)); } });
 }
 
 async function readPage(tab) {
@@ -477,7 +477,7 @@ function loadDev(force = false) {
     .finally(() => { if (dev.ws === ws) dev.at = Date.now(); dev.loading = null; paintDev(); });
   return dev.loading;
 }
-const VIEWPORTS = [['desktop', 'monitor', 'Desktop (1280×800)'], ['tablet', 'tablet', 'Tablet (768×1024)'], ['mobile', 'phone', 'Mobile (375×812)'], ['reset', 'undo', 'Reset viewport']];
+const VIEWPORTS = [['desktop', 'monitor', 'Desktop (1280×800)'], ['tablet', 'tablet', 'Tablet (768×1024)'], ['mobile', 'phone', 'Mobile (375×812)'], ['reset', 'undo', 'Reset Viewport']];
 function paintDev() {
   const box = $('#aux-body .br .br-dev'); if (!box) return;
   const { esc, ic } = C;
@@ -493,10 +493,10 @@ function paintDev() {
     const starting = dev.busy === 'start' || cur?.status === 'starting';
     const pickName = dev.pick.get(normP(ws)) || cfgs[0]?.name || '';
     const name = running ? `${cur.name}${cur.port ? `:${cur.port}` : ''}` : pickName;
-    left = `<button class="br-dev-btn br-dev-pick${running ? ' on' : ''}" id="br-dev-pick" type="button" data-pop title="Dev servers for this folder">${running ? '<span class="br-dev-dot"></span>' : ic('server')}${name ? `<span class="br-dev-name notranslate">${esc(name)}</span>` : '<span class="br-dev-name">Dev server</span>'}${ic('chev', 'sm')}</button>`
-      + (running ? `<button class="br-ib" type="button" data-dev="stop" title="Stop the dev server">${ic('square')}</button>`
-        : `<button class="br-ib" type="button" data-dev="start" title="${cfgs.length ? 'Start the dev server' : 'No dev server found in this folder'}"${!cfgs.length || starting ? ' disabled' : ''}>${starting ? '<span class="br-spin"></span>' : ic('play')}</button>`)
-      + (last ? `<button class="br-dev-btn" type="button" data-dev="logs" title="Dev server logs">${ic('note')}<span>Logs</span>${last.errorCount ? `<span class="br-dev-err notranslate">${esc(last.errorCount)}</span>` : ''}</button>` : '');
+    left = `<button class="br-dev-btn br-dev-pick${running ? ' on' : ''}" id="br-dev-pick" type="button" data-pop title="Dev Servers for This Folder">${running ? '<span class="br-dev-dot"></span>' : ic('server')}${name ? `<span class="br-dev-name notranslate">${esc(name)}</span>` : '<span class="br-dev-name">Dev Server</span>'}${ic('chev', 'sm')}</button>`
+      + (running ? `<button class="br-ib" type="button" data-dev="stop" title="Stop the Dev Server">${ic('square')}</button>`
+        : `<button class="br-ib" type="button" data-dev="start" title="${cfgs.length ? 'Start the Dev Server' : 'No dev server found in this folder'}"${!cfgs.length || starting ? ' disabled' : ''}>${starting ? '<span class="br-spin"></span>' : ic('play')}</button>`)
+      + (last ? `<button class="br-dev-btn" type="button" data-dev="logs" title="Dev Server Logs">${ic('note')}<span>Logs</span>${last.errorCount ? `<span class="br-dev-err notranslate">${esc(last.errorCount)}</span>` : ''}</button>` : '');
   }
   const vp = dev.vp.get(C.chat()?.id) || '';
   const right = vpOk ? `<div class="br-vp" role="group" aria-label="Viewport">${VIEWPORTS.map(([k, icon, title]) => `<button class="br-ib${vp === k ? ' on' : ''}" type="button" data-vp="${k}" title="${title}"${k === 'reset' && !vp ? ' disabled' : ''}>${ic(icon)}</button>`).join('')}</div>` : '';
@@ -511,13 +511,13 @@ async function devMenu(anchor) {
   const cmdOf = (c) => [c.runtimeExecutable, ...(Array.isArray(c.runtimeArgs) ? c.runtimeArgs : [])].filter(Boolean).join(' ');
   const items = [
     ...live.map((x) => ({ key: 'open', server: x, nt: true, label: `${x.name}${x.port ? `:${x.port}` : ''}`, desc: x.url || '', icon: ic('globe'), sel: true })),
-    live.length && { key: 'stop', label: 'Stop the dev server', icon: ic('square') },
+    live.length && { key: 'stop', label: 'Stop the Dev Server', icon: ic('square') },
     live.length && cfgs.length && { sep: true },
     ...cfgs.filter((c) => !live.some((x) => x.name === c.name)).map((c) => ({ key: 'start', name: c.name, nt: true, label: c.name, desc: `${cmdOf(c)}${c.port ? ` · :${c.port}` : ''}`, icon: ic('play'), sel: !live.length && c.name === pickName })),
     !cfgs.length && !live.length && { key: 'none', label: 'No dev server found', desc: 'Add one to .comedy/launch.json, or ask the AI to set it up', icon: ic('server') },
     { sep: true },
-    devLast() && { key: 'logs', label: 'Dev server logs', icon: ic('note') },
-    { key: 'refresh', label: 'Refresh the list', icon: ic('refresh') },
+    devLast() && { key: 'logs', label: 'Dev Server Logs', icon: ic('note') },
+    { key: 'refresh', label: 'Refresh the List', icon: ic('refresh') },
   ].filter(Boolean);
   C.popMenu(anchor, items, (it) => {
     if (it.key === 'open') openDevUrl(it.server.url);
@@ -537,7 +537,7 @@ async function devStart(name) {
     const srv = r?.server;
     dev.busy = ''; await loadDev(true);
     if (srv?.url) await openDevUrl(srv.url);
-    if (srv) C.toast(C.T(r.reused ? '{0} is already running' : '{0} is running', `${srv.name}${srv.port ? `:${srv.port}` : ''}`));
+    if (srv) C.toast(C.T(r.reused ? '{0} is already running.' : '{0} is running.', `${srv.name}${srv.port ? `:${srv.port}` : ''}`));
   } catch (e) {
     C.toast(C.T('Dev server: {0}', firstLine(e.message)), true);
     dev.busy = ''; await loadDev(true);
@@ -563,7 +563,7 @@ async function resizeViewport(preset) {
   const chatId = C.chat()?.id; if (!chatId) return;
   try {
     const r = await C.api('/api/preview-servers/resize', { method: 'POST', body: JSON.stringify({ chatId, preset }) });
-    if (r?.ok === false) { C.toast(C.T('Browser: {0}', r.error || 'it did not work'), true); return; }
+    if (r?.ok === false) { C.toast(C.T('Browser: {0}', r.error || 'it didn’t work'), true); return; }
     if (preset === 'reset') dev.vp.delete(chatId); else dev.vp.set(chatId, preset);
   } catch (e) { C.toast(C.T('Browser: {0}', e.message), true); }
   paintDev();
@@ -574,10 +574,10 @@ function openLogs(server) {
   const { esc } = C;
   let level = 'all'; let q = ''; let timer = 0; let lastText = '';
   const name = `${server.name}${server.port ? `:${server.port}` : ''}`;
-  C.openModal(`<div class="br-logs"><h2>Dev server logs</h2>
+  C.openModal(`<div class="br-logs"><h2>Dev Server Logs</h2>
     <p class="sub"><span class="notranslate">${esc(name)}</span> · <span class="br-logs-status"></span></p>
     <div class="br-logs-bar"><div class="seg"><button type="button" data-lv="all" class="on">All</button><button type="button" data-lv="error">Errors</button><button type="button" data-lv="warn">Warnings</button></div>
-      <input class="br-logs-search" type="search" placeholder="Search the logs" spellcheck="false" autocomplete="off"></div>
+      <input class="br-logs-search" type="search" placeholder="Search the Logs" spellcheck="false" autocomplete="off"></div>
     <pre class="task-log br-logs-out notranslate"></pre>
     <div class="modal-actions"><button class="btn" type="button" data-x="copy">Copy</button><button class="btn" type="button" data-x="close">Close</button></div></div>`, (el) => {
     el.classList.add('wide');
@@ -598,7 +598,7 @@ function openLogs(server) {
       const atEnd = out.scrollTop + out.clientHeight >= out.scrollHeight - 8;
       out.innerHTML = lines.length
         ? lines.map((l) => `<span class="br-log-line${l.level === 'error' ? ' err' : /\bwarn(ing)?s?\b/i.test(l.text || '') ? ' warn' : ''}">${esc(l.text || '')}</span>`).join('\n')
-        : `<span class="br-log-empty">${esc(C.T(q || level !== 'all' ? 'No matching lines.' : 'No output yet.'))}</span>`;
+        : `<span class="br-log-empty">${esc(C.T(q || level !== 'all' ? 'No matching lines' : 'No output yet'))}</span>`;
       if (atEnd) out.scrollTop = out.scrollHeight;
     };
     el.querySelectorAll('[data-lv]').forEach((b) => b.onclick = () => {

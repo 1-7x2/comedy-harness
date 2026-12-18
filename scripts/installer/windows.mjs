@@ -662,7 +662,7 @@ export function renderInstallPs1({
 export const PAYLOAD_MAGIC = 'CHSETUP1';
 // What the setup program shows itself, in the language the app was set to (or Windows' own): its title, the line under
 // the name while it unpacks, and the two ways it can fail. The translations are the app's (public/i18n).
-export const SETUP_TEXTS = ['Comedy Harness Setup', 'Getting the setup ready…', 'The setup couldn\'t start', 'This setup file is damaged. Download it again.'];
+export const SETUP_TEXTS = ['Comedy Harness Setup', 'Getting the setup ready…', 'The setup couldn’t start', 'This setup file is damaged. Download it again.'];
 const SETUP_LANGS = ['en', 'zh-CN', 'fr', 'de', 'id', 'ja', 'ko', 'pt', 'ru', 'es'];
 
 // A version as Windows' file version wants it: four numbers.

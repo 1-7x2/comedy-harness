@@ -1,5 +1,5 @@
 // The messages in the corner. One stays while the mouse (or the keyboard) is on it, has an x to close it, and an error
-// can be copied. The last 20 are kept while the app is open (Settings → General → Recent messages…), so one that went
+// can be copied. The last 20 are kept while the app is open (Settings → General → Recent Messages…), so one that went
 // away too soon can be read again.
 export const KEPT = 20;
 export function createNotices({ box, esc, T, ic, copy }) {
@@ -40,4 +40,4 @@ export function createNotices({ box, esc, T, ic, copy }) {
 // The list in Settings. time(at): the clock in the app's language.
 export const recentHtml = (list, { esc, T, time }) => (list.length
   ? `<div class="notice-list">${list.map((x) => `<div class="notice-row${x.bad ? ' bad' : ''}"><span class="notice-at notranslate">${esc(time(x.at))}</span><span class="notice-text">${esc(x.text)}</span></div>`).join('')}</div>`
-  : `<p class="muted">${esc(T('No messages yet.'))}</p>`);
+  : `<p class="muted">${esc(T('No messages yet'))}</p>`);

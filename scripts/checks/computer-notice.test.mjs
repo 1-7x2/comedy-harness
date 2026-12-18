@@ -59,7 +59,7 @@ test('the mouse moved by the user: a notice in the middle of the screen says so,
     assert.equal(n.title, '«The AI is paused»');
     assert.equal(n.cause, '«You moved the mouse while the AI was working.»');
     assert.match(n.body, /^«The AI stops whenever you use the mouse or keyboard.*click Pause on the bar first\.\nClick Done to let it carry on\.»$/s);
-    assert.deepEqual([n.labels.done, n.labels.keep, n.labels.stop], ['«Done»', '«Keep control»', '«Stop»']);
+    assert.deepEqual([n.labels.done, n.labels.keep, n.labels.stop], ['«Done»', '«Keep Control»', '«Stop»']);
     assert.deepEqual([n.x, n.y], [960, 540], 'the middle of the AI\'s screen');
     const shown = st.notices.length;
     moveMouse(st); // more of the same while it shows: nothing new

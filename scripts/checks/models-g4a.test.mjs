@@ -198,7 +198,7 @@ test("sign-in with the user's own OAuth app: device code and browser (PKCE), the
   const forged = await fetch(`${redirect}?state=not-the-state&code=good-code`);
   assert.equal(forged.status, 400, 'a state the app did not make does nothing');
   const back = await fetch(`${redirect}?state=${encodeURIComponent(authUrl.searchParams.get('state'))}&code=good-code`);
-  assert.equal(back.status, 200); assert.match(await back.text(), /Signed in/);
+  assert.equal(back.status, 200); assert.match(await back.text(), /Signed In/);
   st = (await get('/api/provider-oauth')).providers.openrouter;
   assert.equal(st.signedIn, true);
   const again = await fetch(`${redirect}?state=${encodeURIComponent(authUrl.searchParams.get('state'))}&code=good-code`);

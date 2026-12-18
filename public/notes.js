@@ -147,7 +147,7 @@ ${current}`;
 
 // ------------------------------------------------------------------ cards and replies
 const where = (st) => `${st.vaultName || 'vault'}${st.rel && st.rel.includes('/') ? ` / ${st.rel.replace(/\/[^/]*$/, '')}` : ''}`;
-const acts = (p) => `<div class="made-acts"><button class="btn small primary" data-note-open="${esc(p)}">Open in Obsidian</button><button class="btn small" data-note-show="${esc(p)}">Show in folder</button></div>`;
+const acts = (p) => `<div class="made-acts"><button class="btn small primary" data-note-open="${esc(p)}">Open in Obsidian</button><button class="btn small" data-note-show="${esc(p)}">Show in Folder</button></div>`;
 export function noteCard(st) {
   if (st.kind === 'note') {
     const linked = st.action === 'linked';
@@ -168,34 +168,34 @@ export function noteCard(st) {
   }
   if (st.kind === 'note-folders') {
     return `<div class="studio note-list"><div class="studio-head">${ic('folder')}<span class="notranslate">${esc(st.vaultName)}</span><span class="studio-sub">${st.total} note${st.total === 1 ? '' : 's'} · ${st.folders.length - 1} folder${st.folders.length === 2 ? '' : 's'}</span></div>
-      <div class="note-hits">${st.folders.map((f) => `<div class="note-folder">${f.rel ? `<span class="notranslate">${esc(f.rel)}</span>` : '<span>Top level</span>'}<span class="nh-path">${f.count}</span></div>`).join('')}</div></div>`;
+      <div class="note-hits">${st.folders.map((f) => `<div class="note-folder">${f.rel ? `<span class="notranslate">${esc(f.rel)}</span>` : '<span>Top Level</span>'}<span class="nh-path">${f.count}</span></div>`).join('')}</div></div>`;
   }
   if (st.kind === 'vault-needed' && st.connected) {
     return `<div class="studio vault-needed"><div class="studio-head">${ic('note')}<span>Vault connected: ${esc(st.connected)}</span><span class="studio-sub">${st.auto ? 'the only vault in your Obsidian · ' : ''}change it in Settings → Obsidian</span></div>${st.unlinked
-      ? '<div class="studio-body"><p>This folder isn\'t in Obsidian\'s vault list, so the notes won\'t show in Obsidian until you open it there: <b>Open folder as vault</b> on Obsidian\'s start screen.</p></div>' : ''}</div>`;
+      ? '<div class="studio-body"><p>This folder isn’t in Obsidian’s vault list, so the notes won’t show in Obsidian until you open it there: <b>Open folder as vault</b> on Obsidian’s start screen.</p></div>' : ''}</div>`;
   }
   if (st.kind === 'vault-needed') {
     const found = st.found || st.known || []; // (cards saved before the search have "known": Obsidian's own list)
     const head = (title, sub, body, buttons) => `<div class="studio vault-needed"><div class="studio-head">${ic('note')}<span>${esc(title)}</span><span class="studio-sub">${esc(sub)}</span></div>
       <div class="studio-body"><p>${body}</p><div class="vault-acts">${buttons}</div></div></div>`;
     if (found.length) {
-      return head(found.length === 1 ? 'Connect your Obsidian vault' : 'Pick your Obsidian vault', st.found ? `${found.length} in your Obsidian` : 'one time',
-        `Notes are saved as Markdown files straight into your vault folder, the folder you opened in Obsidian. ${found.length > 1 ? 'These are the vaults your Obsidian app has: pick' : 'Pick'} the one notes go to and I'll remember it (Settings → Obsidian).`,
-        `${moreList(vaultLabels(found).map((v) => `<button class="btn small${found.length === 1 ? ' primary' : ''}" data-vault-use="${esc(v.path)}" data-tip="${esc(v.path)}">Use ${esc(v.label)}</button>`), 8)}<button class="btn small" data-vault-pick>${found.length ? 'Choose another folder…' : 'Choose vault folder…'}</button>`);
+      return head(found.length === 1 ? 'Connect Your Obsidian Vault' : 'Pick Your Obsidian Vault', st.found ? `${found.length} in your Obsidian` : 'one time',
+        `Notes are saved as Markdown files straight into your vault folder, the folder you opened in Obsidian. ${found.length > 1 ? 'These are the vaults your Obsidian app has: pick' : 'Pick'} the one notes go to and I’ll remember it (Settings → Obsidian).`,
+        `${moreList(vaultLabels(found).map((v) => `<button class="btn small${found.length === 1 ? ' primary' : ''}" data-vault-use="${esc(v.path)}" data-tip="${esc(v.path)}">Use ${esc(v.label)}</button>`), 8)}<button class="btn small" data-vault-pick>${found.length ? 'Choose Another Folder…' : 'Choose Vault Folder…'}</button>`);
     }
     if (st.installed === false) { // no vault and no Obsidian: install it first (only with a yes: it is a download)
-      return head('Obsidian isn\'t installed', 'no vault found on this PC',
-        `I looked for Obsidian vaults on this PC and found none, and Obsidian itself isn't installed. Notes are saved as Markdown files in an Obsidian vault, so install Obsidian first.${st.canInstall ? ` <b>Install Obsidian</b> downloads its installer from obsidian.md (${esc(st.size || 'about 340 MB')}) and installs it with winget.` : ''}`,
-        `${st.canInstall ? `<button class="btn small primary" data-obsidian-install>Install Obsidian (${esc(st.size || 'about 340 MB')})</button>` : ''}<button class="btn small${st.canInstall ? '' : ' primary'}" data-open-url="https://obsidian.md/download" data-tip="obsidian.md/download in your browser">Download page</button><button class="btn small" data-vault-pick>Use a folder anyway…</button>`);
+      return head('Obsidian isn’t installed', 'no vault found on this PC',
+        `I looked for Obsidian vaults on this PC and found none, and Obsidian itself isn’t installed. Notes are saved as Markdown files in an Obsidian vault, so install Obsidian first.${st.canInstall ? ` <b>Install Obsidian</b> downloads its installer from obsidian.md (${esc(st.size || 'about 340 MB')}) and installs it with winget.` : ''}`,
+        `${st.canInstall ? `<button class="btn small primary" data-obsidian-install>Install Obsidian (${esc(st.size || 'about 340 MB')})</button>` : ''}<button class="btn small${st.canInstall ? '' : ' primary'}" data-open-url="https://obsidian.md/download" data-tip="obsidian.md/download in your browser">Download Page</button><button class="btn small" data-vault-pick>Use a Folder Anyway…</button>`);
     }
     if (st.found) { // Obsidian is installed but has no vault (its list, and the emergency search with REA): make one first
       return head('Create a vault first', 'Obsidian has none yet',
-        `Obsidian is installed, but its vault list is empty${st.usedRea ? ' (REA checked where this Obsidian keeps that list)' : ''}. Open Obsidian and choose <b>Create new vault</b>, then tell me it's done. The vault is then linked to Obsidian, so your notes show up there.`,
-        '<button class="btn small primary" data-obsidian-launch>Open Obsidian</button><button class="btn small" data-vault-pick>Use a folder anyway…</button>');
+        `Obsidian is installed, but its vault list is empty${st.usedRea ? ' (REA checked where this Obsidian keeps that list)' : ''}. Open Obsidian and choose <b>Create new vault</b>, then tell me it’s done. The vault is then linked to Obsidian, so your notes show up there.`,
+        '<button class="btn small primary" data-obsidian-launch>Open Obsidian</button><button class="btn small" data-vault-pick>Use a Folder Anyway…</button>');
     }
-    return head('Connect your Obsidian vault', 'one time', // (cards saved before the search)
-      'Notes are saved as Markdown files straight into your vault folder, the folder you opened in Obsidian. Pick it once and I\'ll remember it (Settings → Obsidian).',
-      '<button class="btn small primary" data-vault-pick>Choose vault folder…</button>');
+    return head('Connect Your Obsidian Vault', 'one time', // (cards saved before the search)
+      'Notes are saved as Markdown files straight into your vault folder, the folder you opened in Obsidian. Pick it once and I’ll remember it (Settings → Obsidian).',
+      '<button class="btn small primary" data-vault-pick>Choose Vault Folder…</button>');
   }
   if (st.kind === 'note-installed') return `<div class="studio vault-needed"><div class="studio-head">${ic('note')}<span>${st.already ? 'Obsidian was already installed' : 'Obsidian installed'}</span><span class="studio-sub">from obsidian.md, with winget</span></div></div>`;
   return '';
@@ -211,7 +211,7 @@ function noteReplyIn(st, say) {
   if (st.kind === 'note' && st.action === 'linked') return st.changed?.length ? all(say('Linked **{0}** and **{1}**.', st.title, other), st.both && say('Each now lists the other under “Related”.')) : say('**{0}** and **{1}** were already linked, so nothing changed.', st.title, other);
   if (st.kind === 'note' && st.action === 'appended') return all(say('Added to **{0}**.', st.title), st.heading && say('Under the heading “{0}”.', st.heading), open);
   if (st.kind === 'note') return all(say('Saved **{0}** in your vault **{1}**.', st.title, st.vaultName), st.rel?.includes('/') && say('Folder: {0}.', `\`${st.rel.replace(/\/[^/]*$/, '')}\``), st.tags?.length && say('Tags: {0}.', tagList(st.tags)), st.links?.length && say('Linked to: {0}.', st.links.map((l) => `**${l}**`).join(', ')), open);
-  if (st.kind === 'note-search' && !st.total) return say('No notes in **{0}** match “{1}”.', st.vaultName, st.query);
+  if (st.kind === 'note-search' && !st.total) return say('No notes in **{0}** match “{1}”', st.vaultName, st.query);
   if (st.kind === 'note-search') return `${all(st.total === 1 ? say('One note matches') : say('{0} notes match', st.total), st.total > st.hits.length && say('(showing {0})', st.hits.length))}:\n\n${st.hits.map((h) => `- **${h.name}** (\`${h.rel}\`)`).join('\n')}\n\n${say('Click one above to open it in Obsidian.')}`;
   if (st.kind === 'note-folders') return `${st.total === 1 ? say('**{0}** has 1 note:', st.vaultName) : say('**{0}** has {1} notes:', st.vaultName, st.total)}\n\n${st.folders.map((f) => `- ${f.rel ? `\`${f.rel}\`` : say('top level')}: ${f.count}`).join('\n')}`;
   return '';
@@ -228,12 +228,12 @@ export function noteReply(st, say = null) {
     return st.words ? `Added ${st.words} words to **${st.title}**${under}. Use **Open in Obsidian** above to see it.` : `Added to **${st.title}**${under}. Use **Open in Obsidian** above to see it.`;
   }
   if (st.kind === 'note') return `Saved **${st.title}** in your vault **${st.vaultName}**${st.rel?.includes('/') ? `, in \`${st.rel.replace(/\/[^/]*$/, '')}\`` : ''}${st.tags?.length ? `, tagged ${tagList(st.tags)}` : ''}${st.links?.length ? `, linked to ${st.links.map((l) => `**${l}**`).join(', ')}` : ''}. Use **Open in Obsidian** above to see it, or tell me what to add.`;
-  if (st.kind === 'note-search') return st.total ? `${st.total === 1 ? 'One note matches' : `${st.total} notes match`}${st.total > st.hits.length ? ` (showing ${st.hits.length})` : ''}:\n\n${st.hits.map((h) => `- **${h.name}** (\`${h.rel}\`)`).join('\n')}\n\nClick one above to open it in Obsidian.` : `No notes in **${st.vaultName}** match “${st.query}”.`;
+  if (st.kind === 'note-search') return st.total ? `${st.total === 1 ? 'One note matches' : `${st.total} notes match`}${st.total > st.hits.length ? ` (showing ${st.hits.length})` : ''}:\n\n${st.hits.map((h) => `- **${h.name}** (\`${h.rel}\`)`).join('\n')}\n\nClick one above to open it in Obsidian.` : `No notes in **${st.vaultName}** match “${st.query}”`;
   if (st.kind === 'note-folders') return `**${st.vaultName}** has ${st.total} note${st.total === 1 ? '' : 's'}:\n\n${st.folders.map((f) => `- ${f.rel ? `\`${f.rel}\`` : 'top level'}: ${f.count}`).join('\n')}`;
   return '';
 }
 export const NOTE_WORKING = { note: ['Writing', 'the note'], 'note-append': ['Adding', 'to the note'], 'note-link': ['Linking', 'the notes'], 'note-search': ['Searching', 'your vault'], 'note-read': ['Reading', 'the note'], 'note-folders': ['Looking', 'through your vault'], 'vault-scan': ['Looking', 'for Obsidian vaults on this PC'], 'vault-hunt': ['Asking REA', 'where Obsidian keeps its vaults (it reads the installed app, nothing runs)'], 'obsidian-install': ['Installing', 'Obsidian with winget (this can take a few minutes)'] };
-export const NOTE_ERRORS = { note: 'Could not save the note', 'note-append': 'Could not add to the note', 'note-link': 'Could not link the notes', 'note-search': 'Could not search the vault', 'note-read': 'Could not read the note', 'note-folders': 'Could not read the vault', 'vault-scan': 'Could not look for vaults', 'vault-hunt': 'Could not look for vaults', 'obsidian-install': 'Could not install Obsidian' };
+export const NOTE_ERRORS = { note: 'Couldn’t save the note', 'note-append': 'Couldn’t add to the note', 'note-link': 'Couldn’t link the notes', 'note-search': 'Couldn’t search the vault', 'note-read': 'Couldn’t read the note', 'note-folders': 'Couldn’t read the vault', 'vault-scan': 'Couldn’t look for vaults', 'vault-hunt': 'Couldn’t look for vaults', 'obsidian-install': 'Couldn’t install Obsidian' };
 export const NOTE_ASK = {
   topic: 'What should the note be about? Tell me the topic, and anything it should include (a folder, tags, or a note to link it to).',
   exists: (title) => `There is already a note called **${title}**. Should I add this to it, save it as a new note next to it, or replace it?`,

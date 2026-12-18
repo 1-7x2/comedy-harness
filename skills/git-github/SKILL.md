@@ -30,14 +30,14 @@ Each tool's own description lists its exact actions. By default, Comedy Harness 
 - **macOS:** `brew install gh`, then `gh auth login` and `gh auth setup-git`.
 - **Linux:** `sudo apt install gh` (or your package manager / https://cli.github.com), then `gh auth login` and `gh auth setup-git`.
 
-Mention that GitHub CLI is **optional**: if the user prefers a Personal Access Token or Git's own credentials, they can turn off **Use GitHub CLI (`gh`) by default** in **Settings → Models & keys** (or in the GitHub window). For a risky branch experiment, a worktree environment keeps the user's checkout untouched.
+Mention that GitHub CLI is **optional**: if the user prefers a Personal Access Token or Git's own credentials, they can turn off **Use GitHub CLI (`gh`) by default** in **Settings → Models & Keys** (or in the GitHub window). For a risky branch experiment, a worktree environment keeps the user's checkout untouched.
 
 ## Look first
 
 - `git status` and `git diff` (and `git diff --staged`) before any commit.
 - `git log --oneline -15` to see recent history and the commit message style.
 - `git branch --show-current` and `git remote -v` to know where you are.
-- For GitHub, check `github_prs` (`action: "status"`) or `gh auth status` once. If GitHub CLI is missing or not signed in, stop and show the OS setup tutorial above (and note it is optional in Settings → Models & keys): never ask for or type a token.
+- For GitHub, check `github_prs` (`action: "status"`) or `gh auth status` once. If GitHub CLI is missing or not signed in, stop and show the OS setup tutorial above (and note it is optional in Settings → Models & Keys): never ask for or type a token.
 
 ## Safe by default
 
@@ -81,4 +81,4 @@ After pushing the branch (with the user's OK), create it with `github_prs` (or `
 
 ## When something fails
 
-Read the exact error. Failing CI: `github_checks` shows the failed job's log. Merge conflicts: show the conflicting files and ask how to resolve them rather than picking a side silently. Authentication errors: give the user the GitHub CLI setup tutorial (`winget install --id GitHub.cli` and `& "C:\Program Files\GitHub CLI\gh.exe" auth login` on Windows, or `gh auth login` on macOS/Linux) and remind them GitHub CLI can also be turned off in Settings → Models & keys.
+Read the exact error. Failing CI: `github_checks` shows the failed job's log. Merge conflicts: show the conflicting files and ask how to resolve them rather than picking a side silently. Authentication errors: give the user the GitHub CLI setup tutorial (`winget install --id GitHub.cli` and `& "C:\Program Files\GitHub CLI\gh.exe" auth login` on Windows, or `gh auth login` on macOS/Linux) and remind them GitHub CLI can also be turned off in Settings → Models & Keys.

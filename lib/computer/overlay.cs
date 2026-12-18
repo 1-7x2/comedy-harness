@@ -661,7 +661,7 @@ namespace ComedyComputer
             buttons.Clear();
             if (State == "active")
             {
-                AddBtn("pause", "Pause", false); AddBtn("takeover", "Take over", false); AddBtn("stop", "Stop", true);
+                AddBtn("pause", "Pause", false); AddBtn("takeover", "Take Over", false); AddBtn("stop", "Stop", true);
             }
             else if (State == "paused")
             {
@@ -948,7 +948,7 @@ namespace ComedyComputer
                 btnFont = new Font("Segoe UI", 13f * dpi, GraphicsUnit.Pixel);
             }
             buttons.Clear();
-            AddBtn("done", "Done", true); AddBtn("keep", "Keep control", false); AddBtn("stop", "Stop", false);
+            AddBtn("done", "Done", true); AddBtn("keep", "Keep Control", false); AddBtn("stop", "Stop", false);
             hover = null; pressed = null;
             Relayout();
             Wanted = true;

@@ -613,7 +613,7 @@ test('the setup page: its title and its texts are translated, and the uninstalle
   assert.match(js, /document\.title = t\(/);
   assert.match(js, /function follow\(\) \{\s*clearTimeout\(poll\);\s*if \(S\.job\?\.done\) return;/);
   const en = fs.readFileSync(path.join(ROOT, 'scripts', 'i18n', 'en.txt'), 'utf8').split(/\r?\n/).map((l) => l.split('\t')[1]);
-  for (const s of ['Comedy Harness Setup', 'Uninstall Comedy Harness', 'Steps', 'Start Ollama first', 'Keep waiting', 'Close anyway', 'The setup couldn\'t start',
+  for (const s of ['Comedy Harness Setup', 'Uninstall Comedy Harness', 'Steps', 'Start Ollama First', 'Keep Waiting', 'Close Anyway', 'The setup couldn’t start',
     'Some downloads are still running. Closing the setup now stops them.', 'A few downloads are still running. Wait for them to finish before you close the setup.',
     'An AI agent that works on your PC, with models on this PC or from the cloud. First pick your language; the app uses it too, and you can change it later in Settings.']) assert.ok(en.includes(s), s);
 });
@@ -670,7 +670,7 @@ test('the uninstaller can\'t be closed half-way, and an uninstaller that can\'t 
   assert.match(page, /holding \? '<div class="note-box">Comedy Harness is still being removed\. This window can close once that is done\.<\/div>'/);
   const main = fs.readFileSync(path.join(ROOT, 'electron', 'main.js'), 'utf8').replace(/\r\n/g, '\n');
   const start = main.slice(main.indexOf('global.electronStartUninstall'), main.indexOf("app.on('before-quit'"));
-  assert.match(start, /c\.once\('error', \(e\) => resolve\(\{ ok: false, error: `The uninstaller could not start: \$\{e\.message\}` \}\)\)/);
+  assert.match(start, /c\.once\('error', \(e\) => resolve\(\{ ok: false, error: `The uninstaller couldn’t start: \$\{e\.message\}` \}\)\)/);
   assert.match(start, /c\.once\('spawn', \(\) => \{ c\.unref\(\); setTimeout\(\(\) => \{ quitting\.value = true; app\.quit\(\); \}, 500\); resolve\(\{ ok: true \}\); \}\)/);
   assert.equal((start.match(/app\.quit\(\)/g) || []).length, 1, 'the app quits only once the uninstaller has started');
   // The route turns a failed start into an error the app shows.
@@ -727,10 +727,10 @@ test('what the setup writes itself (errors, the uninstaller\'s log) is shown in 
   usePack('de', pack('de'));
   try {
     assert.equal(tr('deleted C:\\Users\\a\\AppData\\Roaming\\Comedy Harness'), 'gelöscht: C:\\Users\\a\\AppData\\Roaming\\Comedy Harness');
-    assert.equal(tr('could not delete /x: EBUSY'), 'konnte /x nicht löschen: EBUSY');
+    assert.equal(tr('couldn’t delete /x: EBUSY'), 'konnte /x nicht löschen: EBUSY');
     assert.equal(tr('the password window was closed'), 'das Passwortfenster wurde geschlossen');
     assert.equal(tr('GitHub answered 403 (too many requests for now; try again later)'), 'GitHub antwortete 403 (gerade zu viele Anfragen; versuche es später noch einmal)');
-    assert.equal(tr('GitHub lists no checksum for OllamaSetup.exe, so it is not installed'), 'GitHub nennt keine Prüfsumme für OllamaSetup.exe, darum wird es nicht installiert');
+    assert.equal(tr('GitHub lists no checksum for OllamaSetup.exe, so it isn’t installed'), 'GitHub nennt keine Prüfsumme für OllamaSetup.exe, darum wird es nicht installiert');
     assert.equal(tr('Ollama: uninstalled'), 'Ollama: deinstalliert');
     assert.equal(tr('stopped: EPERM'), 'abgebrochen: EPERM');
     assert.equal(tr('npm ERR! code ENOTFOUND'), 'npm ERR! code ENOTFOUND', 'a program\'s own words stay as they are');
@@ -741,15 +741,15 @@ test('what the setup writes itself (errors, the uninstaller\'s log) is shown in 
   assert.match(page, /n\.textContent = said\(text\);/, 'an error from the server');
   // Every fixed wording the setup can show is in the list to translate.
   const en = fs.readFileSync(path.join(ROOT, 'scripts', 'i18n', 'en.txt'), 'utf8');
-  for (const s of ['{0} answered {1}', '{0}\'s newest release ({1}) has no file for this PC', 'this needs administrator rights, and pkexec (the password window) is not on this PC',
-    'there is no way to install it here by itself', 'it did not come', '{0} did not finish', 'Apple\'s developer tools were not installed (the window was closed, or it takes longer)',
-    '{0} is not signed by {1}\'s publisher, so it was not run (Windows says: {2})', 'its setup ended with code {0}', 'Ollama\'s install script did not finish', 'the zip could not be unpacked',
-    'the disk image could not be opened', '{0} has no {1}.app in it', '{0}.app did not pass Apple\'s signature check, so it was not installed', '{0}.app could not be copied',
-    'the files could not be copied', 'the app could not be copied', 'the PATH could not be changed', 'No terminal program was found', '{0} is not installed',
-    'Only Ollama, Obsidian and a terminal can be opened from here', 'settings.json could not be read, so the language was not saved there', 'already running',
-    'The uninstaller runs from the desktop app.', 'The uninstaller could not start: {0}', 'skipped {0}', 'removed {0}', 'removed the comedy:// handler', 'took {0} off PATH', 'took {0} off PATH in {1}',
+  for (const s of ['{0} answered {1}', '{0}’s newest release ({1}) has no file for this PC', 'this needs administrator rights, and pkexec (the password window) isn’t on this PC',
+    'there is no way to install it here by itself', 'it didn’t come', '{0} didn’t finish', 'Apple’s developer tools weren’t installed (the window was closed, or it takes longer)',
+    '{0} isn’t signed by {1}’s publisher, so it wasn’t run (Windows says: {2})', 'its setup ended with code {0}', 'Ollama’s install script didn’t finish', 'the zip couldn’t be unpacked',
+    'the disk image couldn’t be opened', '{0} has no {1}.app in it', '{0}.app didn’t pass Apple’s signature check, so it wasn’t installed', '{0}.app couldn’t be copied',
+    'the files couldn’t be copied', 'the app couldn’t be copied', 'the PATH couldn’t be changed', 'No terminal program was found', '{0} isn’t installed',
+    'Only Ollama, Obsidian and a terminal can be opened from here', 'settings.json couldn’t be read, so the language wasn’t saved there', 'already running',
+    'The uninstaller runs from the desktop app.', 'The uninstaller couldn’t start: {0}', 'skipped {0}', 'removed {0}', 'removed the comedy:// handler', 'took {0} off PATH', 'took {0} off PATH in {1}',
     '{0}: no uninstaller found', '{0}: uninstaller ended with code {1}', '{0}: not uninstalled', 'IDE connections removed', 'IDE connections: {0}', 'sandbox: {0}',
-    'removed the comedy-harness package', 'the comedy-harness package was not removed: {0}', 'Comedy Harness is still being removed. This window can close once that is done.']) {
+    'removed the comedy-harness package', 'the comedy-harness package wasn’t removed: {0}', 'Comedy Harness is still being removed. This window can close once that is done.']) {
     assert.ok(en.split(/\r?\n/).some((l) => l.split('\t')[1] === s), s);
   }
 });

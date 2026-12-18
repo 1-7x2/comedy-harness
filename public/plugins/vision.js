@@ -13,11 +13,11 @@
 // No browser or Node APIs here.
 
 export const VISION_TEXT = {
-  cant: 'This model does not support images',
+  cant: 'This model doesn’t support images.',
   offer: 'Use Comedy Harness’s built-in vision instead?',
   caution: 'It won’t be 100% accurate.',
   on: 'Built-in vision will describe it to this model. It won’t be 100% accurate.',
-  off: 'Turn off',
+  off: 'Turn Off',
 };
 
 // The system prompt line:

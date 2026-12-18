@@ -61,7 +61,7 @@ export async function decodeSound(bytes, { seconds = NaN } = {}) {
   const rate = decodeRate(seconds, own);
   const ctx = new OfflineAudioContext(1, 1, rate);
   let buf;
-  try { buf = await ctx.decodeAudioData(bytes.slice(0)); } catch { throw new Error('this sound format could not be decoded here'); }
+  try { buf = await ctx.decodeAudioData(bytes.slice(0)); } catch { throw new Error('this sound format couldn’t be decoded here'); }
   if (!buf?.length) throw new Error('there is no sound in it');
   if (buf.duration > MAX_SOUND_SECONDS + 1) throw new Error(`longer than ${Math.round(MAX_SOUND_SECONDS / 60)} minutes, too long to measure here`);
   const channels = Array.from({ length: Math.min(6, buf.numberOfChannels) }, (_, i) => buf.getChannelData(i).slice());

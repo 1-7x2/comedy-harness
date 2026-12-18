@@ -11,6 +11,7 @@
 // Shared by the page and the CLI (no DOM at import time).
 import { setNumberLang } from './numbers.js';
 import { macKeys } from './keys.js';
+import { titleCase } from './textcase.js';
 
 // The app's languages. Native name first, as people look for their own language; English name under it.
 export const LANGS = [
@@ -145,8 +146,10 @@ function trIn(tb, text, exactOnly) {
   if (!tb || !text) return text;
   const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
   if (!m[2] || !/\p{L}/u.test(m[2])) return text;
-  const core = m[2].replace(/[ \t]{2,}/g, ' '); // "Search chats  ·  Ctrl K" is written with wider gaps
-  let hit = lookup(tb, core, exactOnly);
+  const core = m[2].replace(/[ \t]{2,}/g, ' '); // "Search Chats  ·  Ctrl K" is written with wider gaps
+  // "· Warning: may contain traces of sarcasm." is that whole sentence, not "{0} of {1}".
+  const after = /^·\s+/.exec(core); const whole = after && !tb.dict.has(core) ? tb.dict.get(core.slice(after[0].length)) : undefined;
+  let hit = whole !== undefined ? after[0] + whole : lookup(tb, core, exactOnly);
   // Pieces joined with " · " ("· Your conversations travel by file…", "Ollama · 8 models"): each piece on its own.
   if (hit === null && !exactOnly && /(^|\s)·(\s|$)/.test(core)) {
     const parts = core.split(/((?:^|\s)·(?:\s|$))/);
@@ -174,6 +177,9 @@ export function t(en, ...args) {
   const out = cur ? (cur.dict.get(en) ?? (/\{\d+\}/.test(en) ? cur.pats.find((p) => p.key === en)?.out : null) ?? en) : en;
   return fill(shown(out), args);
 }
+// A word the code keeps in small letters ("running", "built-in", "tools"), shown by itself on a badge or as a state: it is a
+// label there, so it gets a capital (public/textcase.js).
+export const tl = (en, ...args) => fill(titleCase(t(en), code), args);
 // A reply the harness writes into the chat, in language c (loaded with ensureLang first): each paragraph is looked
 // up whole ("You rolled **4** on 1d6." matches "You rolled **{0}** on {1}{2}.{3}"); unknown ones stay as written.
 export function localize(text, c) {
@@ -188,11 +194,19 @@ export function ago(n, unit) {
   if (!l || !Intl.RelativeTimeFormat.supportedLocalesOf(l).length) return null;
   try { return new Intl.RelativeTimeFormat(l, { numeric: 'auto' }).format(-n, unit); } catch { return null; }
 }
-// The sidebar's short times ("5m", "3d") in the app's language ("5 mnt", "3日").
+// A number and its short unit, with no space between, in every language: "5m", "5mnt", "3日". The browser's own short units
+// have a space, and some a full stop ("1 Std."). A single letter that reads as the English one is written out: "m" for a
+// month in Spanish and French, "s" for a second there and in Portuguese.
+const OWN_UNITS = { es: { month: (n) => (n === 1 ? 'mes' : 'meses'), second: () => 'seg' }, fr: { month: () => 'mois', second: () => 'sec' }, pt: { second: () => 'seg' } };
+function withUnit(l, n, unit, opts = {}) {
+  const parts = new Intl.NumberFormat(l, { style: 'unit', unit, unitDisplay: 'short', ...opts }).formatToParts(n);
+  return parts.map((p) => (p.type === 'literal' ? p.value.trim() : p.type !== 'unit' ? p.value : OWN_UNITS[l]?.[unit] ? OWN_UNITS[l][unit](n) : p.value.replace(/\.$/, '').trim())).join('');
+}
+// The sidebar's short times ("5m", "3d") in the app's language ("5mnt", "3日").
 export function shortTime(n, unit) {
   const l = intlLang();
   if (!l || !Intl.NumberFormat.supportedLocalesOf(l).length) return null;
-  try { return new Intl.NumberFormat(l, { style: 'unit', unit, unitDisplay: 'short' }).format(n); } catch { return null; }
+  try { return withUnit(l, n, unit); } catch { return null; }
 }
 // ---- counts, numbers and times the way the app's language writes them
 // A number: 12,345 in English, 12.345 in Indonesian, 12 345 in French.
@@ -203,16 +217,16 @@ export const dec = (n, digits = 1) => num(n, { minimumFractionDigits: digits, ma
 export const dateLocale = () => (code === 'en' ? [] : code);
 // The right words for one and for more: many(1, '1 file', '{0} files') is "1 file", not "1 files".
 export const many = (n, one, other, ...rest) => (Number(n) === 1 ? t(one, num(n), ...rest) : t(other, num(n), ...rest));
-// How long something took: 840 ms, 1.2 s, 3m 5s, or the language's own ("3 mnt 5 dtk", "3分 5秒").
+// How long something took: 840ms, 1.2s, 3m 5s, or the language's own ("3mnt 5dtk", "3分 5秒").
 export function spanText(ms) {
   const v = Number(ms);
   if (!Number.isFinite(v) || v < 0) return '';
   const s = Math.round(v / 1000);
   if (code === 'en' || !Intl.NumberFormat.supportedLocalesOf(code).length) {
-    if (v < 1000) return `${v < 10 ? Math.round(v * 10) / 10 : Math.round(v)} ms`;
-    return v < 60000 ? `${v < 10000 ? (v / 1000).toFixed(1) : s} s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+    if (v < 1000) return `${v < 10 ? Math.round(v * 10) / 10 : Math.round(v)}ms`;
+    return v < 60000 ? `${v < 10000 ? (v / 1000).toFixed(1) : s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
   }
-  const unit = (x, u, digits = 0) => num(x, { style: 'unit', unit: u, unitDisplay: 'short', minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const unit = (x, u, digits = 0) => withUnit(code, x, u, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   if (v < 1000) return unit(v, 'millisecond');
   return v < 60000 ? unit(v < 10000 ? v / 1000 : s, 'second', v < 10000 ? 1 : 0) : `${unit(Math.floor(s / 60), 'minute')} ${unit(s % 60, 'second')}`;
 }
@@ -231,7 +245,7 @@ const SKIP = ['title', 'script', 'style', 'textarea', 'pre', 'code', 'kbd', 'sam
   '.think-body', '#input-mirror', '.file-pill', '.plink', '.ulink', '.mlink', '.diff', '.mono', '.s-title', '#chat-title', '.proj-name', '.proj-chat .t',
   '#workspace-label', '#model-label', '.t-name', '.t-arg', '.task-text', '.task-log', '.browser-frame', '.ev-open', '[data-answer]', '.rea-box',
   '.made-path', '.nh-path', '.nh-snip', '.note-tags', '.note-links', '.calc-expr', '.calc-res', '.attach-chip .name', '.live-out', '[data-vault-fill]'].join(', ');
-// Only whole known labels ("New chat", "Untitled", "helper agent"): these also show names people and tools chose.
+// Only whole known labels ("New Chat", "Untitled", "helper agent"): these also show names people and tools chose.
 const ATTRS = ['title', 'placeholder', 'data-tip', 'aria-label', 'data-t', 'alt'];
 const SRC = new WeakMap(); // Text node -> [english, shown]
 const ASRC = new WeakMap(); // Element -> { attr: [english, shown] }

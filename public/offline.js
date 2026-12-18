@@ -7,7 +7,7 @@
 // Shared by the page and the CLI (no DOM at import time).
 
 export const NEEDS_INTERNET = [
-  { id: 'cloud-models', name: 'Cloud models', note: 'The 36 cloud providers, provider sign-ins and Ollama’s cloud models. Models on this PC keep working.' },
+  { id: 'cloud-models', name: 'Cloud Models', note: 'The 36 cloud providers, provider sign-ins and Ollama’s cloud models. Models on this PC keep working.' },
   { id: 'web', name: 'Web search and web pages', note: 'Web search, finding pictures on the web, reading pages, the Browser tab on websites, and looking facts up before answering.' },
   { id: 'github', name: 'GitHub', note: 'Pull requests, issues, checks, PR watch, git push and pull, and the update check.' },
   { id: 'git-hosts', name: 'GitLab, Gitea and Forgejo', note: 'Pull requests, issues and checks there, unless the server is on your local network.' },
@@ -16,8 +16,8 @@ export const NEEDS_INTERNET = [
   { id: 'downloads', name: 'Downloads and installs', note: 'Ollama model downloads, plugin installs and updates, language servers, and packages the AI installs.' },
   { id: 'ssh', name: 'SSH folders and environments', note: 'Unless the other computer is on your local network.' },
   { id: 'automations', name: 'Automations on cloud models', note: 'They run again when you’re back online. Ones on a local model keep running.' },
-  { id: 'models-catalog', name: 'Model details from models.dev', note: 'Refreshing prices and context sizes. The last saved copy keeps working.' },
-  { id: 'webhooks', name: 'Webhooks and chat apps', note: 'Services and messaging apps on the internet can’t reach Comedy Harness. Ones on this PC or your local network still can.' },
+  { id: 'models-catalog', name: 'Model Details from models.dev', note: 'Refreshing prices and context sizes. The last saved copy keeps working.' },
+  { id: 'webhooks', name: 'Webhooks and Chat Apps', note: 'Services and messaging apps on the internet can’t reach Comedy Harness. Ones on this PC or your local network still can.' },
 ];
 
 // The short version for the notice's first line and the CLI.
@@ -31,7 +31,7 @@ export const WORKS_OFFLINE = [
   'Obsidian notes, memories and your chats',
   'REA, CodeGraph and code intelligence',
   'Computer use, local previews and tests',
-  'IDE connection (ACP)',
+  'IDE Connection (ACP)',
   'Approve from your phone on the same Wi-Fi',
 ];
 

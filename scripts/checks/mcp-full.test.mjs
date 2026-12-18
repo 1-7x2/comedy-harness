@@ -226,7 +226,7 @@ test('the server: elicitation, roots, sampling off, channels, prompts, MCP App p
     const back = auth.headers.get('location');
     assert.ok(back.startsWith(`http://127.0.0.1:${port}/oauth/callback?`), back);
     const cb = await fetch(back);
-    assert.equal(cb.status, 200); assert.match(await cb.text(), /Signed in/);
+    assert.equal(cb.status, 200); assert.match(await cb.text(), /Signed In/);
     assert.equal((await get(`/api/mcp/servers?${q}`)).servers.find((x) => x.name === 'remote').signedIn, true);
     r = await post('/api/mcp/connect', { name: 'remote', workspace: ws });
     assert.equal(r.ok, true, JSON.stringify(r));

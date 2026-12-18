@@ -67,7 +67,7 @@ test('the pin shows in the Pinned group only, and a right-click pins a model fro
   const app = read('public/app.js'); const menu = fn(app, 'renderModelMenu');
   assert.equal((menu.match(/pinIcon\(/g) || []).length, 1); assert.match(menu, /where === 'pinned' \? `<button[^\n]*data-pin-model[^\n]*pinIcon\(true\)/); assert.match(menu, /: where === 'recent' \? `<button[^\n]*data-recent-x/);
   assert.match(menu, /pins\.map\(\(x\) => row\(x, 'pinned'\)\)/); assert.match(menu, /recent\.map\(\(x\) => row\(x, 'recent'\)\)/); assert.match(menu, /const item = \(x\) => row\(x\);/);
-  assert.match(app, /closest\('#model-menu \.m-item\[data-key\]'\)/); assert.match(app, /label: pinned \? 'Unpin' : 'Pin to the top', run: \(\) => pinModel\(key\)/);
+  assert.match(app, /closest\('#model-menu \.m-item\[data-key\]'\)/); assert.match(app, /label: pinned \? 'Unpin' : 'Pin to the Top', run: \(\) => pinModel\(key\)/);
   assert.match(app, /closest\('\.model-picker, #pop'\)/, 'the menu stays open while its right-click menu is used');
   const n = /^(\d+)\tRight-click to pin it to the top$/m.exec(read('scripts/i18n/en.txt'))[1];
   for (const c of ['de', 'es', 'fr', 'id', 'ja', 'ko', 'pt', 'ru', 'zh-CN']) assert.match(read(`scripts/i18n/${c}.txt`), new RegExp(`^${n}\\t\\S`, 'm'), c);
@@ -103,7 +103,7 @@ test('Recently used shows from the first model that answered, and the server kee
 
 test('a model that isn\'t pinned has a plain pin button beside it, like a chat; the red filled pin stays the one that unpins', () => {
   const app = read('public/app.js'); const menu = fn(app, 'renderModelMenu');
-  assert.match(menu, /const pinBtn = \(x\) => \(isPinned\.has\(modelKey\(x\)\) \? '' : `<button type="button" class="m-pin m-pin-add" data-pin-model="[^`]*title="\$\{esc\(T\('Pin to the top'\)\)\}"[^`]*\$\{ic\('pin'\)\}<\/button>`\);/);
+  assert.match(menu, /const pinBtn = \(x\) => \(isPinned\.has\(modelKey\(x\)\) \? '' : `<button type="button" class="m-pin m-pin-add" data-pin-model="[^`]*title="\$\{esc\(T\('Pin to the Top'\)\)\}"[^`]*\$\{ic\('pin'\)\}<\/button>`\);/);
   assert.match(menu, /data-recent-x=[^\n]*\$\{ic\('x'\)\}<\/button>\$\{pinBtn\(x\)\}` : pinBtn\(x\);/, 'in the providers\' lists and beside a recently used one');
   assert.match(menu, /const tip = x\.name;/, 'no "right-click to pin" note needed any more');
   const css = read('public/style.css');

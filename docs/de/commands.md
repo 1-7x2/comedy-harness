@@ -17,7 +17,7 @@
 
 Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren Namen, was dahinter stehen kann und wo er funktioniert (in der App, in der Terminal-CLI oder in einer IDE über ACP). Tippe `/` ins Nachrichtenfeld oder drücke Tab im Terminal-Chat, um einen Befehl zu suchen und auszuwählen, oder führe `/help` im Chat aus. Siehe [Terminal-CLI und Befehle](cli.md) für `!command`, Shell-Optionen und Chat-Werkzeuge.
 
-**Auf dieser Seite:** [Chats](#chats) · [Modi und Modelle](#modes) · [Code](#code) · [Git und GitHub](#git) · [Dateien, Bilder und Dokumente](#files) · [Notizen und Gedächtnis](#notes) · [Läuft von selbst](#auto) · [App und Terminal](#app) · [Zahlen und Spaß](#fun) · [Gespeicherte Prompts](#saved-prompts)
+**Auf dieser Seite:** [Chats](#chats) · [Modi und Modelle](#modes) · [Code](#code) · [Git und GitHub](#git) · [Dateien, Bilder und Dokumente](#files) · [Notizen und Gedächtnis](#notes) · [Läuft von Selbst](#auto) · [App und Terminal](#app) · [Zahlen und Spaß](#fun) · [Gespeicherte Prompts](#saved-prompts)
 
 <a id="chats"></a>
 
@@ -25,7 +25,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 
 | Befehl | Was er tut | Was folgen kann | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/new`, `/clear` | Neue Unterhaltung beginnen |  | ✓ | ✓ | ✓ |
+| `/new`, `/clear` | Neuen Chat beginnen |  | ✓ | ✓ | ✓ |
 | `/compact` | Ältere Nachrichten zusammenfassen, um Kontext freizugeben. Ergänze, was bleiben soll: /compact &lt;Fokus&gt; | was bleiben soll | ✓ | ✓ | ✓ |
 | `/handoff` | Einen neuen Chat aus einer kurzen Zusammenfassung dieses Chats starten: /handoff &lt;nächstes Ziel&gt; | das nächste Ziel | ✓ | ✓ | ✓ |
 | `/tree` | Die Branches dieses Chats: zu einem wechseln oder eine Zusammenfassung mitnehmen | Terminal: eine Nummer oder summarize und eine Nummer | ✓ | ✓ |  |
@@ -135,7 +135,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 
 <a id="auto"></a>
 
-## Läuft von selbst
+## Läuft von Selbst
 
 | Befehl | Was er tut | Was folgen kann | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -152,7 +152,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 |---|---|---|:---:|:---:|:---:|
 | `/projects` | Projekt-Arbeitsbereiche hinzufügen oder verwalten |  | ✓ | ✓ |  |
 | `/skills` | Alle Fähigkeiten und Befehle, die du nutzen kannst |  | ✓ | ✓ |  |
-| `/customizations` | Anpassungen öffnen (Fähigkeiten, Regeln, REA, MCP) |  | ✓ |  |  |
+| `/customizations` | Anpassungen Öffnen (Fähigkeiten, Regeln, REA, MCP) |  | ✓ |  |  |
 | `/reload-skills`, `/reload` | Fähigkeiten und Anpassungen neu laden |  | ✓ | ✓ | ✓ |
 | `/focus` | Fokusmodus an oder aus (Alt+Shift+F) |  | ✓ |  |  |
 | `/cli` | Terminal-CLI in einem neuen Fenster öffnen (dieselben Chats) |  | ✓ |  |  |

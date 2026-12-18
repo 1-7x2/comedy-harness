@@ -33,7 +33,7 @@ export const forgetBranch = (ws) => cache.delete(keyOf(ws));
 // The chip's text and tooltip. made: the branch was made by Comedy Harness for the AI's changes and has no name of
 // its own yet.
 export function chipTitle(info, T) {
-  if (!info) return T('Workspace checkout mode');
+  if (!info) return T('Workspace Checkout Mode');
   if (info.auto) return T('Branch {0}, made from {1} for the AI’s changes. Click to rename it.', info.branch, info.base || 'main');
   return T('Branch {0}. Click to rename or switch it.', info.branch);
 }
@@ -51,9 +51,9 @@ export async function openBranchMenu(anchor, info, ctx) {
   el.className = 'menu pop br-pop'; el.id = 'pop'; el.dataset.for = anchor.id;
   const row = (it, i) => (it.sep ? '<div class="m-sep"></div>' : `<button type="button" class="m-item" data-i="${i}"><span class="mi-text"><b>${esc(T(it.label))}</b>${it.desc ? `<small>${esc(T(it.desc))}</small>` : ''}</span>${it.sel ? ic('tick', 'br-on') : ''}</button>`);
   el.innerHTML = `<div class="m-head">${esc(T('Branch'))}</div>
-    <form class="br-form"><input class="notranslate" id="br-name" value="${esc(info.branch)}" spellcheck="false" autocomplete="off" aria-label="${esc(T('Branch name'))}"><button type="submit" class="btn small primary" disabled>${esc(T('Rename'))}</button></form>
+    <form class="br-form"><input class="notranslate" id="br-name" value="${esc(info.branch)}" spellcheck="false" autocomplete="off" aria-label="${esc(T('Branch Name'))}"><button type="submit" class="btn small primary" disabled>${esc(T('Rename'))}</button></form>
     <div class="br-note" id="br-note"></div>
-    <div class="m-head">${esc(T('Switch to'))}</div><div class="br-list" id="br-list"><div class="br-note">${esc(T('Looking…'))}</div></div>
+    <div class="m-head">${esc(T('Switch To'))}</div><div class="br-list" id="br-list"><div class="br-note">${esc(T('Looking…'))}</div></div>
     <div class="m-sep"></div>${ctx.items.map(row).join('')}`;
   document.body.append(el);
   ctx.placePop(el, anchor, 'down', 'left');
@@ -61,7 +61,7 @@ export async function openBranchMenu(anchor, info, ctx) {
   const input = el.querySelector('#br-name'); const go = el.querySelector('.br-form .btn'); const note = el.querySelector('#br-note');
   const first = info.onDefault ? T('This is the main branch: the AI makes a new one before it changes anything here.')
     : info.auto && !info.named ? T('Made from {0}. The AI gives it a fitting name before a pull request, or you do it here.', info.base || 'main')
-      : info.base ? T('Made from {0}.', info.base) : '';
+      : info.base ? T('Made from {0}', info.base) : '';
   let existing = [];
   const look = () => {
     const name = input.value.trim();
@@ -108,7 +108,7 @@ export async function openBranchMenu(anchor, info, ctx) {
   const others = (all?.local || []).filter((b) => b.name !== info.branch).slice(0, 6);
   el.querySelector('#br-list').innerHTML = others.length
     ? others.map((b) => `<button type="button" class="m-item br-row" data-branch-to="${esc(b.name)}">${ic('git-branch', 'mi-ico')}<span class="br-label notranslate">${esc(b.name)}</span><small class="notranslate">${esc(b.at ? ctx.ago(b.at) : b.when || '')}</small></button>`).join('')
-    : `<div class="br-note">${esc(T('No other branches.'))}</div>`;
+    : `<div class="br-note">${esc(T('No other branches'))}</div>`;
   look();
   ctx.placePop(el, anchor, 'down', 'left');
 }

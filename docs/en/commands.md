@@ -17,7 +17,7 @@
 
 Every `/` command in Comedy Harness, from one shared list: its other names, what can follow it, and where it works (the app, the terminal CLI, or an IDE over ACP). Type `/` in the message box or press Tab in the terminal chat to search and pick one, or run `/help` inside a chat. See [Terminal CLI and commands](cli.md) for `!command`, shell flags and chat tools.
 
-**On this page:** [Chats](#chats) · [Modes and models](#modes) · [Code](#code) · [Git and GitHub](#git) · [Files, pictures and documents](#files) · [Notes and memory](#notes) · [Works by itself](#auto) · [App and terminal](#app) · [Numbers and fun](#fun) · [Saved prompts](#saved-prompts)
+**On this page:** [Chats](#chats) · [Modes and Models](#modes) · [Code](#code) · [Git and GitHub](#git) · [Files, Pictures and Documents](#files) · [Notes and Memory](#notes) · [Works by Itself](#auto) · [App and Terminal](#app) · [Numbers and Fun](#fun) · [Saved Prompts](#saved-prompts)
 
 <a id="chats"></a>
 
@@ -25,7 +25,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 
 | Command | What it does | What can follow | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/new`, `/clear` | Start a new conversation |  | ✓ | ✓ | ✓ |
+| `/new`, `/clear` | Start a new chat |  | ✓ | ✓ | ✓ |
 | `/compact` | Summarize older messages to free up context. Add what to keep: /compact &lt;focus&gt; | what to keep | ✓ | ✓ | ✓ |
 | `/handoff` | Start a new chat from a short brief of this one: /handoff &lt;next goal&gt; | the next goal | ✓ | ✓ | ✓ |
 | `/tree` | The branches of this chat: switch to one, or carry a summary over | Terminal: a number, or summarize and a number | ✓ | ✓ |  |
@@ -55,19 +55,19 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 
 <a id="modes"></a>
 
-## Modes and models
+## Modes and Models
 
 | Command | What it does | What can follow | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/mode` | Switch mode, your own ones too: /mode &lt;name&gt; | agent, plan, goal, boost, chat… | ✓ | ✓ | ✓ |
-| `/plan` | Switch to Plan mode | what to plan | ✓ | ✓ | ✓ |
-| `/agent` | Switch to Agent mode | what to do | ✓ | ✓ | ✓ |
-| `/chat` | Switch to Chat mode (no file/cmd tools) | your message | ✓ | ✓ | ✓ |
-| `/goal` | Autonomous multi-step Goal mode (optional prompt) | the goal | ✓ | ✓ | ✓ |
-| `/boost` | High-rigor deep reasoning Boost mode (optional prompt) | what to do | ✓ | ✓ | ✓ |
+| `/plan` | Switch to Plan Mode | what to plan | ✓ | ✓ | ✓ |
+| `/agent` | Switch to Agent Mode | what to do | ✓ | ✓ | ✓ |
+| `/chat` | Switch to Chat Mode (no file/cmd tools) | your message | ✓ | ✓ | ✓ |
+| `/goal` | Autonomous multi-step Goal Mode (optional prompt) | the goal | ✓ | ✓ | ✓ |
+| `/boost` | High-rigor deep reasoning Boost Mode (optional prompt) | what to do | ✓ | ✓ | ✓ |
 | `/grill-me` | Interactive architecture/design interview to resolve decisions | the subject | ✓ | ✓ | ✓ |
 | `/think`, `/effort` | Thinking: /think off\|on\|low\|medium\|high | off, on, low, medium or high | ✓ | ✓ | ✓ |
-| `/fast` | Fast mode: the fast model from Settings, or thinking off (again: back) |  | ✓ | ✓ | ✓ |
+| `/fast` | Fast Mode: the fast model from Settings, or thinking off (again: back) |  | ✓ | ✓ | ✓ |
 | `/model` | Choose the model for this chat: /model &lt;name&gt; | a model’s name | ✓ | ✓ | ✓ |
 | `/models` | Manage local Ollama models |  | ✓ |  |  |
 | `/perm` | What the AI may do without asking: /perm ask, reads, workspace, sandbox, auto, dontask or turbo | ask, reads, workspace, sandbox, auto, dontask or turbo | ✓ | ✓ | ✓ |
@@ -105,7 +105,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 
 <a id="files"></a>
 
-## Files, pictures and documents
+## Files, Pictures and Documents
 
 | Command | What it does | What can follow | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -125,7 +125,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 
 <a id="notes"></a>
 
-## Notes and memory
+## Notes and Memory
 
 | Command | What it does | What can follow | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -135,7 +135,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 
 <a id="auto"></a>
 
-## Works by itself
+## Works by Itself
 
 | Command | What it does | What can follow | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -146,7 +146,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 
 <a id="app"></a>
 
-## App and terminal
+## App and Terminal
 
 | Command | What it does | What can follow | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -154,7 +154,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/skills` | Every skill and command you can use |  | ✓ | ✓ |  |
 | `/customizations` | Open Customizations (Skills, Rules, REA, MCP) |  | ✓ |  |  |
 | `/reload-skills`, `/reload` | Reload skills and customizations |  | ✓ | ✓ | ✓ |
-| `/focus` | Focus mode on or off (Alt+Shift+F) |  | ✓ |  |  |
+| `/focus` | Focus Mode on or off (Alt+Shift+F) |  | ✓ |  |  |
 | `/cli` | Open the terminal CLI in a new window (same chats) |  | ✓ |  |  |
 | `/offline` | What won’t work without internet |  | ✓ | ✓ |  |
 | `/update` | Update plugins and restart MCP servers |  | ✓ | ✓ |  |
@@ -166,7 +166,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 
 <a id="fun"></a>
 
-## Numbers and fun
+## Numbers and Fun
 
 | Command | What it does | What can follow | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -179,7 +179,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 
 <a id="saved-prompts"></a>
 
-## Saved prompts
+## Saved Prompts
 
 Your own saved prompts (added under **Customizations → Skills**) run as `/name` too, in both the app and the terminal chat. Anything you type after the name is added to the end of the prompt, or placed where `$ARGUMENTS` stands in it.
 

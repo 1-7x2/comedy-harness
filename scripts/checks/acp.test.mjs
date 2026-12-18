@@ -173,7 +173,7 @@ test('pickers: every model the app has, thinking effort and mode, changed withou
   assert.deepEqual(opts.map((o) => [o.id, o.category, o.type]), [['model', 'model', 'select'], ['effort', 'thought_level', 'select'], ['mode', 'mode', 'select']]);
   const model = opts[0];
   assert.equal(model.currentValue, 'ollama:gemma4:e4b', 'the model a new chat starts with, as in the app');
-  assert.deepEqual(model.options.map((g) => g.name), ['Recently used', 'Ollama', 'OpenRouter']);
+  assert.deepEqual(model.options.map((g) => g.name), ['Recently Used', 'Ollama', 'OpenRouter']);
   const all = model.options.flatMap((g) => g.options.map((o) => o.value));
   assert.deepEqual([...all].sort(), CATALOG.models.map((m) => `${m.provider}:${m.name}`).sort(), 'every model, each once');
   assert.equal(model.options[0].options[1].name, 'Qwen: Qwen4 35B A3B (OpenRouter)');

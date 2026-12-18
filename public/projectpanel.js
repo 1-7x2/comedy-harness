@@ -1,12 +1,12 @@
 // The project panel at the top of the Tasks tab, after T3 Code's thread details panel (MIT; written anew here):
 //   - where the chat runs (this PC's name or the environment) and its workspace (the folder, a worktree, a branch);
-//   - Open in <editor>, with the editors found on this PC;
+//   - Open In <editor>, with the editors found on this PC;
 //   - project scripts: Run <script>, Add project script, scripts from package.json to import;
 //   - the branch, the chat's pull requests (the branch's own first, "Show N more"), Commit & push and its menu;
 //   - Changes vs origin/main with + and - counts, opening every changed file's diff.
-// Right-click it for "Choose what to show". The server half is lib/projectpanel.js; app.js gives the context (ctx).
+// Right-click it for "Choose What to Show". The server half is lib/projectpanel.js; app.js gives the context (ctx).
 
-import { many } from './i18n.js';
+import { many, tl as Tl } from './i18n.js';
 const enc = encodeURIComponent;
 const TTL = 12000; // the panel's facts are asked again after this long (the Tasks tab redraws often while a job runs)
 const cache = new Map(); // workspace -> { at, data, prs, loading }
@@ -14,11 +14,11 @@ const expanded = new Map(); // chat id -> the pull request list shows them all
 let editors = null; // { at, list, preferred }
 
 export const PANEL_ITEMS = [
-  ['environment', 'Environment'], ['openIn', 'Open in'], ['scripts', 'Project scripts'],
-  ['branch', 'Branch'], ['pullRequests', 'Pull requests'], ['gitActions', 'Git actions'], ['changes', 'Changes'],
+  ['environment', 'Environment'], ['openIn', 'Open In'], ['scripts', 'Project Scripts'],
+  ['branch', 'Branch'], ['pullRequests', 'Pull Requests'], ['gitActions', 'Git Actions'], ['changes', 'Changes'],
 ];
 const SCRIPT_ICON = { play: 'play', test: 'flask', lint: 'list-check', build: 'hammer', debug: 'bug', configure: 'gear' };
-const SCRIPT_ICON_NAMES = { play: 'Run', test: 'Test', lint: 'Lint', build: 'Build', debug: 'Debug', configure: 'Set up' };
+const SCRIPT_ICON_NAMES = { play: 'Run', test: 'Test', lint: 'Lint', build: 'Build', debug: 'Debug', configure: 'Set Up' };
 const FILE_MANAGERS = new Set(['File Explorer', 'Finder', 'Files']);
 const wsOf = (s) => (s && !s.noFolder ? String(s.workspace || '') : '');
 const remoteWs = (ws) => /^(ssh|wsl):/i.test(ws);
@@ -93,14 +93,14 @@ function draw(ctx, data, prs) {
     const mode = s.checkoutMode || 'local';
     const name = s.environmentName || (remoteWs(ws) ? remoteHost(ws) : '') || data.host || '';
     const wsIcon = !ws ? 'folder-off' : mode === 'worktree' ? 'folder-git' : 'folder';
-    const wsTip = !ws ? T('No project folder') : mode === 'worktree' ? T('Git worktree: {0}', ws) : ws;
-    b1.push(row('pp-env', `${ic('server')}${label(name || T('This PC'), !!name, esc)}<span class="pp-trail" title="${esc(wsTip)}" data-keep="title">${ic(wsIcon)}</span>`, { tip: T('Where this chat runs'), attrs: ' aria-haspopup="menu" data-pop' }, esc));
+    const wsTip = !ws ? T('No Project Folder') : mode === 'worktree' ? T('Git Worktree: {0}', ws) : ws;
+    b1.push(row('pp-env', `${ic('server')}${label(name || T('This PC'), !!name, esc)}<span class="pp-trail" title="${esc(wsTip)}" data-keep="title">${ic(wsIcon)}</span>`, { tip: T('Where This Chat Runs'), attrs: ' aria-haspopup="menu" data-pop' }, esc));
   }
   // Open in <editor>.
   const eds = editors?.list || [];
   if (!hide.has('openIn') && local && eds.length) {
     const ed = pickEditor(ctx);
-    b1.push(split('pp-open', `${ic(ed.id === 'explorer' ? 'folder' : 'code')}${label(T('Open in {0}', edName(ed, T)), false, esc)}`, { tip: data.folder, moreTip: T('Choose an editor') }, ctx));
+    b1.push(split('pp-open', `${ic(ed.id === 'explorer' ? 'folder' : 'code')}${label(T('Open in {0}', edName(ed, T)), false, esc)}`, { tip: data.folder, moreTip: T('Choose an Editor') }, ctx));
   }
   // Project scripts.
   if (!hide.has('scripts') && local) {
@@ -108,26 +108,26 @@ function draw(ctx, data, prs) {
     const imports = importable(data);
     if (scripts.length) {
       const sc = primaryScript(data);
-      b1.push(split('pp-script', `${ic(SCRIPT_ICON[sc.icon] || 'play')}${label(sc.name, true, esc)}`, { tip: T('Run {0}', sc.name), moreTip: T('Script actions') }, ctx));
+      b1.push(split('pp-script', `${ic(SCRIPT_ICON[sc.icon] || 'play')}${label(sc.name, true, esc)}`, { tip: T('Run {0}', sc.name), moreTip: T('Script Actions') }, ctx));
     } else if (imports.length) {
-      b1.push(split('pp-script', `${ic('wrench')}${label(T('Actions'), false, esc)}`, { tip: T('Project actions'), moreTip: T('Choose project action') }, ctx));
-    } else b1.push(row('pp-script-add', `${ic('plus')}${label(T('Add project script'), false, esc)}`, {}, esc));
+      b1.push(split('pp-script', `${ic('wrench')}${label(T('Actions'), false, esc)}`, { tip: T('Project Actions'), moreTip: T('Choose Project Action') }, ctx));
+    } else b1.push(row('pp-script-add', `${ic('plus')}${label(T('Add Project Script'), false, esc)}`, {}, esc));
   }
   if (data.isRepo && local) {
-    if (!hide.has('branch')) b2.push(row('pp-branch', `${ic('git-branch')}${label(data.branch || T('No branch'), !!data.branch, esc)}<span class="pp-chev">${ic('chev')}</span>`, { cls: 'pp-select', tip: T('Switch branch'), attrs: ' aria-haspopup="dialog"' }, esc));
+    if (!hide.has('branch')) b2.push(row('pp-branch', `${ic('git-branch')}${label(data.branch || T('No Branch'), !!data.branch, esc)}<span class="pp-chev">${ic('chev')}</span>`, { cls: 'pp-select', tip: T('Switch Branch'), attrs: ' aria-haspopup="dialog"' }, esc));
     if (!hide.has('pullRequests') && prs.length) b2.push(prRows(ctx, prs));
     if (!hide.has('gitActions')) {
       const q = quickAction(data, prs, T);
-      b2.push(split('pp-git', `${ic(q.icon)}${label(q.label, false, esc)}`, { tip: q.disabled ? q.hint : q.label, moreTip: T('Git actions'), disabled: q.disabled }, ctx));
+      b2.push(split('pp-git', `${ic(q.icon)}${label(q.label, false, esc)}`, { tip: q.disabled ? q.hint : q.label, moreTip: T('Git Actions'), disabled: q.disabled }, ctx));
     }
     if (!hide.has('changes') && data.changes) {
       const ch = data.changes;
-      const tip = ch.files?.length ? ch.files.map((f) => `${f.path}  +${f.add} -${f.del}`).join('\n') + (ch.count > ch.files.length ? `\n${T('…and {0} more', ch.count - ch.files.length)}` : '') : T('No changes');
+      const tip = ch.files?.length ? ch.files.map((f) => `${f.path}  +${f.add} -${f.del}`).join('\n') + (ch.count > ch.files.length ? `\n${T('…and {0} more', ch.count - ch.files.length)}` : '') : T('No Changes');
       b2.push(row('pp-changes', `${ic('file-diff')}<span class="pp-ch"><span class="pp-ch-name">${esc(T('Changes'))}</span><span class="pp-ch-base notranslate">${esc(ch.base ? T('vs {0}', ch.base) : T('Uncommitted'))}</span><span class="pp-ch-n notranslate"><span class="${ch.add ? 'pp-add' : ''}">+${fmtCount(ch.add)}</span><span class="${ch.del ? 'pp-del' : ''}">-${fmtCount(ch.del)}</span></span></span>`, { tip, attrs: ' data-keep="title"' }, esc));
     }
   }
   let html = [b1, b2].filter((b) => b.length).map((b) => `<div class="pp-block">${b.join('')}</div>`).join('');
-  if (!html) html = `<div class="pp-block">${row('pp-choose', `${ic('sliders')}${label(T('Choose what to show'), false, esc)}`, { attrs: ' data-pop' }, esc)}</div>`;
+  if (!html) html = `<div class="pp-block">${row('pp-choose', `${ic('sliders')}${label(T('Choose What to Show'), false, esc)}`, { attrs: ' data-pop' }, esc)}</div>`;
   if (box.dataset.html === html) return; // nothing new: the open menu and the hover stay
   box.dataset.html = html;
   box.innerHTML = html;
@@ -169,7 +169,7 @@ function prStatusText(pr, T) {
   if (pr.state === 'merged') return T('Merged');
   if (pr.state === 'closed') return T('Closed');
   const [tone] = prTone(pr);
-  return tone === 'bad' ? T('Checks failing') : tone === 'wait' ? T('Checks running') : tone === 'ok' ? T('Checks passing') : pr.draft ? T('Draft') : T('No checks');
+  return tone === 'bad' ? T('Checks Failing') : tone === 'wait' ? T('Checks Running') : tone === 'ok' ? T('Checks Passing') : pr.draft ? T('Draft') : T('No Checks');
 }
 function prRows(ctx, prs) {
   const { s, esc, T, ic } = ctx;
@@ -177,10 +177,10 @@ function prRows(ctx, prs) {
   const shown = open ? prs : prs.slice(0, 1);
   const rows = shown.map((p) => {
     const [tone, icon] = prTone(p);
-    return row('', `${ic('git-pr')}<span class="pp-pr-text notranslate">${esc(p.title || '')}</span><span class="pp-pr-meta"><span class="pp-pr-num notranslate">#${esc(p.number)}</span><span class="pp-tone pp-tone-${tone}">${ic(icon)}</span></span>`, { cls: 'pp-multi pp-pr', tip: `${T('Pull request #{0}', p.number)} · ${prStatusText(p, T)}`, attrs: ` data-pr="${Number(p.number)}" data-keep="title"` }, esc);
+    return row('', `${ic('git-pr')}<span class="pp-pr-text notranslate">${esc(p.title || '')}</span><span class="pp-pr-meta"><span class="pp-pr-num notranslate">#${esc(p.number)}</span><span class="pp-tone pp-tone-${tone}">${ic(icon)}</span></span>`, { cls: 'pp-multi pp-pr', tip: `${T('Pull Request #{0}', p.number)} · ${prStatusText(p, T)}`, attrs: ` data-pr="${Number(p.number)}" data-keep="title"` }, esc);
   }).join('');
   const rest = prs.length - 1;
-  const more = rest > 0 ? row('pp-pr-more', `${ic('chev', open ? 'pp-up' : '')}${label(open ? T('Show less') : T('Show {0} more', rest), false, esc)}`, { cls: 'pp-more', attrs: ` aria-expanded="${open}"` }, esc) : '';
+  const more = rest > 0 ? row('pp-pr-more', `${ic('chev', open ? 'pp-up' : '')}${label(open ? T('Show Less') : T('Show {0} More', rest), false, esc)}`, { cls: 'pp-more', attrs: ` aria-expanded="${open}"` }, esc) : '';
   return rows + more;
 }
 
@@ -194,20 +194,20 @@ export function quickAction(d, prs = [], T = (x) => x) {
   if (!d.branch || d.branch === 'HEAD') return off('Commit', 'Check out a branch before you commit or push.');
   if (d.dirty > 0) {
     if (d.behind > 0 || !d.hasOrigin) return { label: T('Commit'), kind: 'commit', icon: 'git-commit' };
-    if (hasPr || isDefault || !canPr) return { label: T('Commit & push'), kind: 'commit_push', icon: 'cloud-up' };
-    return { label: T('Commit, push & PR'), kind: 'commit_push_pr', icon: 'git-pr' };
+    if (hasPr || isDefault || !canPr) return { label: T('Commit & Push'), kind: 'commit_push', icon: 'cloud-up' };
+    return { label: T('Commit, Push & PR'), kind: 'commit_push_pr', icon: 'git-pr' };
   }
   if (!d.upstream) {
     if (!d.hasOrigin) return off('Commit', 'Add an “origin” remote before you push.');
-    if (!(d.aheadOfDefault > 0) && !isDefault) return hasPr ? off('Commit', 'The branch is up to date. Nothing to do.') : off('Push', 'No commits to push yet.', 'cloud-up');
+    if (!(d.aheadOfDefault > 0) && !isDefault) return hasPr ? off('Commit', 'The branch is up to date. Nothing to do.') : off('Push', 'No commits to push yet', 'cloud-up');
     if (hasPr || isDefault || !canPr) return { label: T('Push'), kind: 'push', icon: 'cloud-up' };
-    return { label: T('Push & create PR'), kind: 'create_pr', icon: 'git-pr' };
+    return { label: T('Push & Create PR'), kind: 'create_pr', icon: 'git-pr' };
   }
-  if (d.ahead > 0 && d.behind > 0) return off('Sync branch', 'The branch and its remote have both changed. Pull (merge or rebase) first.', 'refresh');
+  if (d.ahead > 0 && d.behind > 0) return off('Sync Branch', 'The branch and its remote have both changed. Pull (merge or rebase) first.', 'refresh');
   if (d.behind > 0) return { label: T('Pull'), kind: 'pull', icon: 'download' };
   if (d.ahead > 0) {
     if (hasPr || isDefault || !canPr) return { label: T('Push'), kind: 'push', icon: 'cloud-up' };
-    return { label: T('Push & create PR'), kind: 'create_pr', icon: 'git-pr' };
+    return { label: T('Push & Create PR'), kind: 'create_pr', icon: 'git-pr' };
   }
   if (!hasPr && canPr && !isDefault && d.aheadOfDefault > 0) return { label: T('Create PR'), kind: 'create_pr', icon: 'git-pr' };
   return off('Commit', 'The branch is up to date. Nothing to do.');
@@ -217,8 +217,8 @@ function gitMenu(d, prs, T, ic) {
   const hasPr = prs.some((p) => p.state === 'open' && p.head === d.branch);
   const branch = !!d.branch && d.branch !== 'HEAD';
   const commitWhy = !branch ? 'Check out a branch before you commit or push.' : !(d.dirty > 0) ? 'Nothing to commit: no files changed.' : '';
-  const pushWhy = !branch ? 'Check out a branch before you commit or push.' : d.behind > 0 ? 'The branch is behind its remote. Pull first.' : !d.upstream && !d.hasOrigin ? 'Add an “origin” remote before you push.' : !(d.ahead > 0) && d.upstream ? 'No commits to push yet.' : !d.upstream && !(d.aheadOfDefault > 0) ? 'No commits to push yet.' : '';
-  const prWhy = !d.github ? 'This project has no GitHub origin remote.' : hasPr ? 'This branch has an open pull request already.' : !branch ? 'Check out a branch before you commit or push.' : d.branch === d.defaultBranch ? 'You are on the default branch: make a branch for the pull request first.' : !(d.aheadOfDefault > 0) ? 'No commits to put in a pull request yet.' : '';
+  const pushWhy = !branch ? 'Check out a branch before you commit or push.' : d.behind > 0 ? 'The branch is behind its remote. Pull first.' : !d.upstream && !d.hasOrigin ? 'Add an “origin” remote before you push.' : !(d.ahead > 0) && d.upstream ? 'No commits to push yet' : !d.upstream && !(d.aheadOfDefault > 0) ? 'No commits to push yet' : '';
+  const prWhy = !d.github ? 'This project has no GitHub origin remote.' : hasPr ? 'This branch has an open pull request already.' : !branch ? 'Check out a branch before you commit or push.' : d.branch === d.defaultBranch ? 'You are on the default branch: make a branch for the pull request first.' : !(d.aheadOfDefault > 0) ? 'No commits to put in a pull request yet' : '';
   return [
     { key: 'commit', icon: ic('git-commit'), label: T('Commit'), disabled: !!commitWhy, desc: commitWhy ? T(commitWhy) : '' },
     { key: 'push', icon: ic('cloud-up'), label: T('Push'), disabled: !!pushWhy, desc: pushWhy ? T(pushWhy) : '' },
@@ -237,7 +237,7 @@ function wire(box, ctx, data, prs) {
   $('#pp-env') && ($('#pp-env').oncontextmenu = (e) => {
     if (!ws) return;
     e.preventDefault(); e.stopPropagation();
-    popAtPoint(ctx, e.clientX, e.clientY, [{ key: 'copy', icon: ic('copy'), label: T('Copy full path') }], () => { navigator.clipboard.writeText(ws); toast(T('Copied path')); });
+    popAtPoint(ctx, e.clientX, e.clientY, [{ key: 'copy', icon: ic('copy'), label: T('Copy Full Path') }], () => { navigator.clipboard.writeText(ws); toast(T('Copied path')); });
   });
   // Open in
   if ($('#pp-open')) {
@@ -261,7 +261,7 @@ function wire(box, ctx, data, prs) {
         ...scripts.map((sc) => ({ key: 'run', sc, icon: ic(SCRIPT_ICON[sc.icon] || 'play'), label: sc.name, desc: sc.command.split('\n')[0], nt: true, side: { icon: ic('gear'), title: T('Edit {0}', sc.name) } })),
         ...(importable(data).length ? [...(scripts.length ? [{ sep: true }] : []), { head: T('From {0}', 'package.json') }, ...importable(data).map((f) => ({ key: 'import', f, icon: ic(SCRIPT_ICON[f.icon] || 'play'), label: f.name, desc: f.command, nt: true, side: { icon: ic('download'), title: T('Import') } }))] : []),
         { sep: true },
-        { key: 'add', icon: ic('plus'), label: T('Add project script') },
+        { key: 'add', icon: ic('plus'), label: T('Add Project Script') },
       ];
       ctx.popMenu(e.currentTarget, items, (it, part) => {
         if (it.key === 'add') scriptDialog(ctx, data, null);
@@ -298,7 +298,7 @@ function chooseMenu(ctx, at) {
   const { T, ic } = ctx;
   const hide = hiddenSet(ctx);
   void ic;
-  const items = [{ head: T('Choose what to show') }, ...PANEL_ITEMS.map(([id, name]) => ({ key: id, label: T(name), sel: !hide.has(id) }))];
+  const items = [{ head: T('Choose What to Show') }, ...PANEL_ITEMS.map(([id, name]) => ({ key: id, label: T(name), sel: !hide.has(id) }))];
   const pick = (it) => {
     if (hide.has(it.key)) hide.delete(it.key); else hide.add(it.key);
     ctx.putSettings({ projectPanelHidden: [...hide] }).then(() => ctx.redraw());
@@ -319,13 +319,13 @@ function envMenu(anchor, ctx, data) {
   const mode = s.checkoutMode || 'local';
   const envs = (data.environments || []).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
   const items = [
-    { head: T('Run on') },
+    { head: T('Run On') },
     { key: 'here', icon: ic('laptop'), label: data.host || T('This PC'), desc: T('This PC'), nt: !!data.host, sel: !s.environmentId && !remoteWs(ws) },
     ...envs.map((e) => ({ key: 'env', env: e, icon: ic(e.type === 'ssh' || e.type === 'wsl' ? 'server' : e.type === 'worktree' ? 'folder-git' : 'folder'), label: e.name, desc: e.workspace || '', nt: true, sel: s.environmentId === e.id })),
     { key: 'envs', icon: ic('sliders'), label: T('Environments…') },
     ...(ws && data.isRepo && !remoteWs(ws) ? [{ sep: true }, { head: T('Workspace') },
       { key: 'local', icon: ic('folder'), label: T('Local Checkout'), desc: data.folder || ws, sel: mode === 'local' },
-      { key: 'worktree', icon: ic('folder-git'), label: T('Git Worktree (Isolated)'), desc: T('A separate copy of the project on a new branch'), sel: mode === 'worktree' },
+      { key: 'worktree', icon: ic('folder-git'), label: T('Git Worktree (isolated)'), desc: T('A separate copy of the project on a new branch'), sel: mode === 'worktree' },
       { key: 'branch', icon: ic('git-branch'), label: T('New Git Branch'), desc: T('A new branch in this folder'), sel: mode === 'branch' }] : []),
   ];
   ctx.popMenu(anchor, items, async (it) => {
@@ -366,7 +366,7 @@ function scriptDialog(ctx, data, sc) {
   const editing = !!sc;
   let icon = sc?.icon || 'play';
   const icons = Object.keys(SCRIPT_ICON).map((k) => `<button type="button" class="pp-icon-pick${k === icon ? ' on' : ''}" data-icon="${k}" title="${esc(T(SCRIPT_ICON_NAMES[k]))}" aria-label="${esc(T(SCRIPT_ICON_NAMES[k]))}">${ic(SCRIPT_ICON[k])}</button>`).join('');
-  ctx.openModal(`<h2>${esc(editing ? T('Edit project script') : T('Add project script'))}</h2>
+  ctx.openModal(`<h2>${esc(editing ? T('Edit Project Script') : T('Add Project Script'))}</h2>
     <p class="sub">${esc(T('A command you run often in this project, one click away. It runs in a terminal in the Terms tab.'))}</p>
     <div class="field" style="margin-top:12px"><label for="ps-name">${esc(T('Name'))}</label><input type="text" id="ps-name" class="notranslate" spellcheck="false" placeholder="dev" value="${esc(sc?.name || '')}"></div>
     <div class="field" style="margin-top:12px"><label for="ps-cmd">${esc(T('Command'))}</label><textarea id="ps-cmd" class="mono notranslate" rows="3" spellcheck="false" placeholder="npm run dev">${esc(sc?.command || '')}</textarea></div>
@@ -411,11 +411,11 @@ async function runGit(ctx, data, prs, kind, done) {
     toast(T('Pushing…'));
     const r = await post('push');
     if (r.error) { toast(r.error, true); return false; }
-    toast(T('Pushed {0}.', data.branch)); return true;
+    toast(T('Pushed {0}', data.branch)); return true;
   };
   if (kind === 'commit' || kind === 'commit_push' || kind === 'commit_push_pr') { commitDialog(ctx, data, kind, { post, push, done }); return; }
   if (kind === 'push') { await push(); done(); return; }
-  if (kind === 'pull') { toast(T('Pulling…')); const r = await post('pull'); if (r.error) toast(r.error, true); else toast(T('Pulled the latest changes.')); done(); return; }
+  if (kind === 'pull') { toast(T('Pulling…')); const r = await post('pull'); if (r.error) toast(r.error, true); else toast(T('Pulled the latest changes')); done(); return; }
   if (kind === 'create_pr') { ctx.openNewPr(); done(); }
 }
 // Commit: the changed files (all ticked), the message (or Write with AI), then push and the pull request when the
@@ -425,12 +425,12 @@ async function commitDialog(ctx, data, kind, { post, push, done }) {
   const st = await ctx.api(`/api/git/status?workspace=${enc(data.folder)}`).catch(() => ({ files: [] }));
   const files = (st.files || []).map((f) => ({ path: f.path, code: f.untracked ? '?' : `${f.x}${f.y}`.trim() || 'M' }));
   if (!files.length) { ctx.toast(T('Nothing to commit: no files changed.')); return; }
-  const title = { commit: T('Commit'), commit_push: T('Commit & push'), commit_push_pr: T('Commit, push & PR') }[kind];
+  const title = { commit: T('Commit'), commit_push: T('Commit & Push'), commit_push_pr: T('Commit, Push & PR') }[kind];
   ctx.openModal(`<h2>${esc(title)}</h2>
-    <p class="sub">${esc(T('On the branch {0}.', data.branch))}${data.branch === data.defaultBranch ? ` ${esc(T('It is the default branch.'))}` : ''}</p>
+    <p class="sub">${esc(T('On the branch {0}', data.branch))}${data.branch === data.defaultBranch ? ` ${esc(T('It is the default branch.'))}` : ''}</p>
     <div class="pp-files-head"><label class="check"><input type="checkbox" id="pc-all" checked> <span>${esc(many(files.length, '1 file', '{0} files'))}</span></label></div>
     <div class="pp-files">${files.map((f, i) => `<label class="check pp-file"><input type="checkbox" data-f="${i}" checked> <span class="mono notranslate pp-file-path">${esc(f.path)}</span><span class="cust-badge notranslate">${esc(f.code)}</span></label>`).join('')}</div>
-    <div class="field" style="margin-top:12px"><textarea id="pc-msg" rows="4" class="notranslate" placeholder="${esc(T('Commit message'))}"></textarea></div>
+    <div class="field" style="margin-top:12px"><textarea id="pc-msg" rows="4" class="notranslate" placeholder="${esc(T('Commit Message'))}"></textarea></div>
     <div class="modal-actions"><button class="btn" data-x="ai">${esc(T('Write with AI'))}</button><span style="flex:1"></span><button class="btn" data-x="no">${esc(T('Cancel'))}</button><button class="btn primary" data-x="yes">${esc(title)}</button></div>`, (el) => {
     const q = (x) => el.querySelector(x);
     const chosen = () => [...el.querySelectorAll('[data-f]')].filter((x) => x.checked).map((x) => files[+x.dataset.f].path);
@@ -454,7 +454,7 @@ async function commitDialog(ctx, data, kind, { post, push, done }) {
       ctx.closeModal();
       const r = await post('commit-files', { files: list, message });
       if (r.error) { ctx.toast(r.error, true); done(); return; }
-      ctx.toast(T('Committed.'));
+      ctx.toast(T('Committed'));
       if (kind !== 'commit' && await push() && kind === 'commit_push_pr') ctx.openNewPr();
       done();
     };
@@ -469,13 +469,13 @@ async function changesModal(ctx, data) {
   const open = new Map(); // path -> hunks html
   let sbs = false;
   const head = `${esc(T('Changes'))} <span class="muted notranslate" style="font-weight:500">${esc(r.base ? T('vs {0}', r.base) : T('Uncommitted'))}</span>`;
-  const fileRow = (f, i) => `<div class="g-file pp-cfile" data-i="${i}"><div class="g-file-row"><button class="g-open" data-open="${i}" title="${esc(T('Show the changes'))}">${open.has(f.path) ? '▾' : '▸'}</button><span class="mono g-path notranslate">${esc(f.path)}</span>${f.status === 'new' ? `<span class="cust-badge">${esc(T('new'))}</span>` : ''}<span class="pp-ch-n notranslate"><span class="${f.add ? 'pp-add' : ''}">+${f.add}</span><span class="${f.del ? 'pp-del' : ''}">-${f.del}</span></span></div>${open.has(f.path) ? open.get(f.path) : ''}</div>`;
+  const fileRow = (f, i) => `<div class="g-file pp-cfile" data-i="${i}"><div class="g-file-row"><button class="g-open" data-open="${i}" title="${esc(T('Show the Changes'))}">${open.has(f.path) ? '▾' : '▸'}</button><span class="mono g-path notranslate">${esc(f.path)}</span>${f.status === 'new' ? `<span class="cust-badge">${esc(Tl('new'))}</span>` : ''}<span class="pp-ch-n notranslate"><span class="${f.add ? 'pp-add' : ''}">+${f.add}</span><span class="${f.del ? 'pp-del' : ''}">-${f.del}</span></span></div>${open.has(f.path) ? open.get(f.path) : ''}</div>`;
   ctx.openModal(`<h2>${head}</h2>
     <p class="sub">${esc(many(files.length, '1 file', '{0} files'))} · <span class="pp-add">+${r.add || 0}</span> <span class="pp-del">-${r.del || 0}</span></p>
     ${r.error ? `<div class="err">${esc(r.error)}</div>` : ''}
-    <label class="check" style="font-size:12px;margin:4px 0"><input type="checkbox" id="pp-sbs"> <span>${esc(T('Side by side'))}</span></label>
-    <div class="pp-cfiles">${files.map(fileRow).join('') || `<div class="muted">${esc(T('No changes'))}</div>`}</div>
-    <div class="modal-actions"><button class="btn" data-x="files">${ic('file')} ${esc(T('Files tab'))}</button><span style="flex:1"></span><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
+    <label class="check" style="font-size:12px;margin:4px 0"><input type="checkbox" id="pp-sbs"> <span>${esc(T('Side by Side'))}</span></label>
+    <div class="pp-cfiles">${files.map(fileRow).join('') || `<div class="muted">${esc(T('No Changes'))}</div>`}</div>
+    <div class="modal-actions"><button class="btn" data-x="files">${ic('file')} ${esc(T('Files Tab'))}</button><span style="flex:1"></span><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
     el.classList.add('wide');
     const list = el.querySelector('.pp-cfiles');
     const redraw = () => { list.innerHTML = files.map(fileRow).join(''); };
@@ -499,5 +499,5 @@ async function diffHtml(ctx, data, f, sbs) {
   const d = await ctx.api(`/api/project/changes/diff?workspace=${enc(data.folder)}&file=${enc(f.path)}${f.status === 'new' ? '&untracked=1' : ''}`).catch((e) => ({ error: e.message }));
   if (d.error) return `<div class="err">${esc(d.error)}</div>`;
   if (d.binary || f.binary) return `<div class="muted" style="font-size:12px">${esc(T('A binary file: no line changes to show.'))}</div>`;
-  return (d.hunks || []).map((h) => `<div class="g-hunk"><div class="g-hunk-head"><span class="mono">${esc(h.head.replace(/^(@@[^@]*@@).*/, '$1'))}</span></div>${sbs ? `<div class="gs">${ctx.sideBySideHtml(h, esc)}</div>` : `<div class="gd">${ctx.unifiedHtml(h, esc)}</div>`}</div>`).join('') || `<div class="muted" style="font-size:12px">${esc(T('No changes'))}</div>`;
+  return (d.hunks || []).map((h) => `<div class="g-hunk"><div class="g-hunk-head"><span class="mono">${esc(h.head.replace(/^(@@[^@]*@@).*/, '$1'))}</span></div>${sbs ? `<div class="gs">${ctx.sideBySideHtml(h, esc)}</div>` : `<div class="gd">${ctx.unifiedHtml(h, esc)}</div>`}</div>`).join('') || `<div class="muted" style="font-size:12px">${esc(T('No Changes'))}</div>`;
 }

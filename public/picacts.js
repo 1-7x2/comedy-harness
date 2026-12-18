@@ -13,11 +13,11 @@ export async function pictureBlob(src) {
 // As a PNG: what a clipboard takes. size: [width, height] for an SVG that has none of its own.
 export async function pngOf(src, size = null) {
   const img = new Image();
-  await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('The picture could not be opened.')); img.src = src; });
+  await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('The picture couldn’t be opened.')); img.src = src; });
   const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(size?.[0] || img.naturalWidth)); c.height = Math.max(1, Math.round(size?.[1] || img.naturalHeight));
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   const b = await new Promise((r) => c.toBlob(r, 'image/png'));
-  if (!b) throw new Error('The picture could not be opened.');
+  if (!b) throw new Error('The picture couldn’t be opened.');
   return b;
 }
 // (The blob goes in as a promise: the copy then still counts as the click's, however long the picture takes.)

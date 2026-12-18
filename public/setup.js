@@ -1,6 +1,6 @@
 // The setup, the setup guide and the uninstaller (lib/setup/index.js does the work). One page in three places:
 //   ?in=setup       the setup window (electron/setupmode.js): language, folder, checklist, installing, guides, done
-//   ?in=app         inside the app (its first start, or Settings → Setup guide): how to use Ollama, Obsidian and GitHub
+//   ?in=app         inside the app (its first start, or Settings → Setup Guide): how to use Ollama, Obsidian and GitHub
 //                   from Comedy Harness (public/useguides.js), each installed from there when it is missing
 //   ?in=uninstall   the uninstaller: what goes, what you keep, removing, done
 // Text is English here and translated on screen by public/i18n.js like the rest of the app.
@@ -44,7 +44,7 @@ const PAGES = {
   standalone: ['welcome', 'choose', 'install', 'guides', 'done'],
   uninstall: ['what', 'removing', 'gone'],
 };
-const RAIL = { use: 'How to use them', welcome: 'Language', where: 'Where it goes', choose: 'What to add', install: 'Installing', guides: 'How to use them', done: 'Done', what: 'What happens', removing: 'Removing', gone: 'Done' };
+const RAIL = { use: 'How to Use Them', welcome: 'Language', where: 'Where It Goes', choose: 'What to Add', install: 'Installing', guides: 'How to Use Them', done: 'Done', what: 'What Happens', removing: 'Removing', gone: 'Done' };
 const flow = () => (where === 'setup' && S && S.mode !== 'install' ? 'standalone' : where);
 const pages = () => PAGES[flow()] || PAGES.setup;
 const page = () => pages()[at];
@@ -64,7 +64,7 @@ function rail() {
 // A button whose work fails says so on the page (nothing else would).
 const tell = (work) => async () => { try { await work(); } catch (e) { alertBox(e.message); } };
 function bar(buttons) {
-  $('#bar').innerHTML = `${where === 'app' && !['install', 'use'].includes(page()) ? '<button class="btn link" data-b="later">Not now</button>' : ''}<div class="spacer"></div>${buttons.map((b) => `<button class="btn ${b.kind || ''}" data-b="${b.id}" ${b.off ? 'disabled' : ''}>${esc(b.label)}</button>`).join('')}`;
+  $('#bar').innerHTML = `${where === 'app' && !['install', 'use'].includes(page()) ? '<button class="btn link" data-b="later">Not Now</button>' : ''}<div class="spacer"></div>${buttons.map((b) => `<button class="btn ${b.kind || ''}" data-b="${b.id}" ${b.off ? 'disabled' : ''}>${esc(b.label)}</button>`).join('')}`;
   for (const b of buttons) { const el = $(`[data-b="${b.id}"]`); if (el && b.on) el.onclick = tell(b.on); }
   const later = $('[data-b=later]'); if (later) later.onclick = closeInApp;
 }
@@ -152,21 +152,21 @@ const APP_TEXT = {
 };
 const INCLUDED = [
   ['Node.js', 'What REA, the language servers and many MCP servers run on, when this PC has none that is new enough.'],
-  ['CodeGraph', 'A map of a project\'s code, so the AI finds the right place in one go.'],
+  ['CodeGraph', 'A map of a project’s code, so the AI finds the right place in one go.'],
   ['RTK', 'Makes long command output shorter before the AI reads it, which saves tokens.'],
-  ['Language servers and formatters', 'Errors, definitions and renames for TypeScript, Python, Rust, Go, C and more, and tidy formatting.'],
+  ['Language Servers and Formatters', 'Errors, definitions and renames for TypeScript, Python, Rust, Go, C and more, and tidy formatting.'],
 ];
 function renderChoose(el) {
   el.innerHTML = `<h1>What else do you want?</h1>
-    <p class="lead">Tick what this PC should get. Each one comes from its maker's own download and is checked before it is installed.</p>
+    <p class="lead">Tick what this PC should get. Each one comes from its maker’s own download and is checked before it is installed.</p>
     <div class="list">${S.apps.map((a) => {
-      const howTag = a.found ? '<span class="tag ok">Already on this PC</span>' : a.how === 'page' ? '<span class="tag warn">Download it yourself</span>' : a.admin ? '<span class="tag">Asks for your password</span>' : '';
+      const howTag = a.found ? '<span class="tag ok">Already on This PC</span>' : a.how === 'page' ? '<span class="tag warn">Download It Yourself</span>' : a.admin ? '<span class="tag">Asks for Your Password</span>' : '';
       return `<label class="item ${a.found ? 'locked' : ''}"><input type="checkbox" data-app="${a.id}" ${a.found ? 'disabled' : choice.apps.has(a.id) ? 'checked' : ''}>
         <span class="what"><b><span class="notranslate">${esc(a.name)}</span>${howTag}</b><p>${esc(APP_TEXT[a.id])}</p></span>
         <span class="side">${a.found ? '' : esc(size(a.size))}</span></label>`;
     }).join('')}</div>
-    <h2>Always included</h2>
-    <p class="lead">Comedy Harness's own copies, in its data folder, so nothing is missing later. Programs you already have are used as they are.</p>
+    <h2>Always Included</h2>
+    <p class="lead">Comedy Harness’s own copies, in its data folder, so nothing is missing later. Programs you already have are used as they are.</p>
     <div class="list">${INCLUDED.map(([n, d]) => `<div class="item locked"><input type="checkbox" checked disabled><span class="what"><b>${esc(n)}</b><p>${esc(d)}</p></span></div>`).join('')}</div>`;
   el.querySelectorAll('[data-app]').forEach((b) => { b.onchange = () => { if (b.checked) choice.apps.add(b.dataset.app); else choice.apps.delete(b.dataset.app); }; });
   bar([{ id: 'back', label: 'Back', on: back }, { id: 'go', label: flow() === 'setup' ? 'Install' : 'Start', kind: 'primary', on: start }]);
@@ -180,9 +180,9 @@ async function start() {
 function alertBox(text) { const n = document.createElement('div'); n.className = 'note-box notranslate'; n.textContent = said(text); $('#page').prepend(n); }
 
 // ---------------------------------------------------------------- installing
-const STEP_NAME = { files: 'Comedy Harness', tools: 'Its built-in tools', commands: 'The comedy command and the code copy for the terminal', 'app:ollama': 'Ollama', 'app:obsidian': 'Obsidian', 'app:git': 'Git', 'app:gh': 'GitHub CLI',
-  links: 'Shortcuts, links and connections', apps: 'The programs you ticked', finish: 'The app\'s own folder, once this window closes' };
-const STATE = { waiting: 'Waiting', running: 'Working…', done: 'Done', failed: 'Didn\'t work' };
+const STEP_NAME = { files: 'Comedy Harness', tools: 'Its Built-In Tools', commands: 'The comedy command and the code copy for the terminal', 'app:ollama': 'Ollama', 'app:obsidian': 'Obsidian', 'app:git': 'Git', 'app:gh': 'GitHub CLI',
+  links: 'Shortcuts, Links and Connections', apps: 'The Programs You Ticked', finish: 'The app’s own folder, once this window closes' };
+const STATE = { waiting: 'Waiting', running: 'Working…', done: 'Done', failed: 'Didn’t work' };
 function rowHtml(s, job) {
   const pct = s.total ? Math.min(100, Math.round((s.got / s.total) * 100)) : 0;
   const tools = s.id === 'tools' && job.tools ? `<div class="subtools notranslate">${job.tools.map((x) => `<span class="${x.state === 'ready' ? 'ok' : x.state === 'failed' ? 'bad' : x.state === 'installing' ? 'run' : ''}" title="${esc(x.error)}">${esc(x.name)}</span>`).join('')}</div>` : '';
@@ -190,16 +190,16 @@ function rowHtml(s, job) {
   return `<div class="p-row"><div class="p-head">${s.state === 'running' ? '<span class="spin"></span>' : ''}<b>${esc(STEP_NAME[s.id] || s.id)}</b>
       <span class="p-state ${s.state === 'done' ? 'ok' : s.state === 'failed' ? 'bad' : ''}">${s.state === 'running' && s.total ? esc(t('{0} of {1}', size(s.got), size(s.total))) : esc(STATE[s.state] || '')}</span></div>
     ${s.state === 'running' && s.id.startsWith('app:') ? `<div class="meter ${s.total && s.phase !== 'install' ? '' : 'wait'}"><i style="width:${s.total && s.phase !== 'install' ? pct : 30}%"></i></div>` : ''}${dls}${tools}
-    ${s.error ? `<div class="p-err"><span class="notranslate">${esc(said(s.error))}</span>${s.page ? ` <a href="${esc(s.page)}" target="_blank" rel="noopener">${esc(t('Get it from {0}', new URL(s.page).host))}</a>` : ''}</div>` : ''}</div>`;
+    ${s.error ? `<div class="p-err"><span class="notranslate">${esc(said(s.error))}</span>${s.page ? ` <a href="${esc(s.page)}" target="_blank" rel="noopener">${esc(t('Get It from {0}', new URL(s.page).host))}</a>` : ''}</div>` : ''}</div>`;
 }
 function renderInstall(el) {
   const job = S.job || {};
   const failed = (job.steps || []).some((s) => s.state === 'failed');
   el.innerHTML = `<h1>${!job.done ? 'Setting things up' : failed ? 'Almost everything is in place' : 'All set up'}</h1>
-    <p class="lead">${!job.done ? 'This takes a few minutes, longer for big downloads like Ollama. You can read the guides in the meantime.' : failed ? 'What didn\'t work says why, with a link to get it yourself.' : 'Everything is installed.'}</p>
+    <p class="lead">${!job.done ? 'This takes a few minutes, longer for big downloads like Ollama. You can read the guides in the meantime.' : failed ? 'What didn’t work says why, with a link to get it yourself.' : 'Everything is installed.'}</p>
     <div class="prog">${(job.steps || []).map((s) => rowHtml(s, job)).join('')}</div>`;
   const filesDone = !(job.steps || []).some((s) => s.id === 'files' && s.state !== 'done');
-  bar([{ id: 'next', label: job.done ? 'Next' : 'Read the guides', kind: 'primary', off: !filesDone, on: next }]);
+  bar([{ id: 'next', label: job.done ? 'Next' : 'Read the Guides', kind: 'primary', off: !filesDone, on: next }]);
   follow();
 }
 function follow() {
@@ -229,7 +229,7 @@ function pic(name) {
       <span class="v-t">Open folder as vault</span><span class="v-b">Open</span><span class="v-s">Choose an existing folder of Markdown files.</span></div></div>`;
   if (name === 'folder' || name === 'note') {
     return `<div class="pic"><div class="tb"><i></i><i></i><i></i><span class="notranslate">Obsidian</span></div><div class="obs notranslate">
-      <div class="files"><div class="icons"><span class="${name === 'note' ? 'hl' : ''}" title="New note">${ic('newnote')}</span><span class="${name === 'folder' ? 'hl' : ''}" title="New folder">${ic('newfolder')}</span><span>${ic('sort')}</span></div>
+      <div class="files"><div class="icons"><span class="${name === 'note' ? 'hl' : ''}" title="New Note">${ic('newnote')}</span><span class="${name === 'folder' ? 'hl' : ''}" title="New folder">${ic('newfolder')}</span><span>${ic('sort')}</span></div>
         <div class="f notranslate">${ic('folder')} Projects</div><div class="f notranslate on">Shopping</div><div class="f notranslate">Ideas</div></div>
       <div class="note notranslate"><div class="h">Shopping</div>- [ ] Tomatoes<br>- [x] Bread<br>See also <span class="ln">[[Ideas]]</span> <span class="tg">#home</span></div></div></div>`;
   }
@@ -254,10 +254,10 @@ function stepHtml(st, info, n) {
 function modelRow(m, info) {
   const have = info?.models?.some((x) => x === m || x === `${m}:latest`);
   const p = info?.pulls?.[m];
-  const right = have ? '<span class="tag ok">On this PC</span>'
+  const right = have ? '<span class="tag ok">On This PC</span>'
     : p?.running ? `<div class="meter ${p.total ? '' : 'wait'}"><i style="width:${p.total ? Math.round((p.got / p.total) * 100) : 30}%"></i></div>`
       : p?.error ? `<span class="p-state bad">${esc(p.error)}</span>`
-        : `<button class="btn small" data-pull="${esc(m)}" ${info?.running ? '' : 'disabled title="Start Ollama first"'}>Download</button>`;
+        : `<button class="btn small" data-pull="${esc(m)}" ${info?.running ? '' : 'disabled title="Start Ollama First"'}>Download</button>`;
   return `<div class="model"><code class="notranslate">${esc(m)}</code>${right}</div>`;
 }
 let ollamaInfo = null; let ghFound = null;
@@ -266,11 +266,11 @@ async function renderGuides(el) {
   const g = GUIDES[guideTab];
   if (guideTab === 'ollama') ollamaInfo = await api('/api/setup/ollama').catch(() => null);
   if (guideTab === 'github' && ghFound === null) ghFound = !!S.apps.find((a) => a.id === 'gh')?.found || S.job?.steps?.some((s) => s.id === 'app:gh' && s.state === 'done');
-  const status = guideTab === 'ollama' ? `<div class="status ${ollamaInfo?.running ? 'ok' : ''}"><i></i>${ollamaInfo?.running ? esc(t('Ollama is running')) : esc(t('Ollama isn\'t running yet'))}</div>`
-    : guideTab === 'github' && !choice.path && where === 'setup' ? `<div class="note-box">${esc(t('The commands weren\'t added to the terminal, so type gh with its full path: {0}', `${S.bin}${S.platform === 'win32' ? '\\gh.cmd' : '/gh'}`))}</div>` : '';
+  const status = guideTab === 'ollama' ? `<div class="status ${ollamaInfo?.running ? 'ok' : ''}"><i></i>${ollamaInfo?.running ? esc(t('Ollama is running')) : esc(t('Ollama isn’t running yet'))}</div>`
+    : guideTab === 'github' && !choice.path && where === 'setup' ? `<div class="note-box">${esc(t('The commands weren’t added to the terminal, so type gh with its full path: {0}', `${S.bin}${S.platform === 'win32' ? '\\gh.cmd' : '/gh'}`))}</div>` : '';
   el.innerHTML = `<div class="tabs">${Object.entries(GUIDES).map(([k, x]) => `<button class="notranslate ${k === guideTab ? 'on' : ''}" data-tab="${k}">${esc(x.name)}</button>`).join('')}
       <div class="os">${[['win', 'Windows'], ['mac', 'macOS'], ['linux', 'Linux']].map(([k, n]) => `<button class="notranslate ${guideOs === k ? 'on' : ''}" data-os="${k}">${n}</button>`).join('')}</div></div>
-    <div class="guide-head"><h1>${esc(t('How to use {0}', g.name))}</h1></div>
+    <div class="guide-head"><h1>${esc(t('How to Use {0}', g.name))}</h1></div>
     <p class="lead">${esc(g.lead)}</p>${status}
     <ol class="steps">${g.steps.filter((st) => !st.only || st.only === guideOs).map((st, i) => stepHtml(st, ollamaInfo, i + 1)).join('')}</ol>`;
   el.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { guideTab = b.dataset.tab; render(); }; });
@@ -309,10 +309,10 @@ async function renderUse(el) {
   // Being installed (or it didn't work: why, and a link): its row. Missing, and nothing installing it: the button.
   const row = job && job.state !== 'done' ? `<div class="prog">${rowHtml(job, S.job)}</div>` : '';
   const offer = !job || (job.state === 'failed' && S.job?.done);
-  const status = missing ? row + (offer ? `<div class="note-box">${esc(t('{0} isn\'t on this PC yet.', prog.name))} ${prog.how === 'page'
-      ? `<a class="btn small" href="${esc(prog.page)}" target="_blank" rel="noopener">${esc(t('Download it yourself'))} ${ic('ext')}</a>`
+  const status = missing ? row + (offer ? `<div class="note-box">${esc(t('{0} isn’t on this PC yet.', prog.name))} ${prog.how === 'page'
+      ? `<a class="btn small" href="${esc(prog.page)}" target="_blank" rel="noopener">${esc(t('Download It Yourself'))} ${ic('ext')}</a>`
       : `<button class="btn small primary" data-install="${esc(prog.id)}" ${S.job && !S.job.done ? 'disabled' : ''}>${esc(t('Install {0}', prog.name))}</button>`}</div>` : '')
-      : g.id === 'ollama' ? `<div class="status ${ollamaInfo?.running ? 'ok' : ''}"><i></i>${esc(ollamaInfo?.running ? t('Ollama is running') : t('Ollama isn\'t running yet'))}</div>` : '';
+      : g.id === 'ollama' ? `<div class="status ${ollamaInfo?.running ? 'ok' : ''}"><i></i>${esc(ollamaInfo?.running ? t('Ollama is running') : t('Ollama isn’t running yet'))}</div>` : '';
   el.innerHTML = `<div class="guide-head"><h1>${esc(t('{0} in Comedy Harness', g.name))}</h1></div>
     <p class="lead">${esc(g.lead)}</p>${status}
     <ol class="steps">${g.steps.map((st, i) => useStepHtml(st, i + 1)).join('')}</ol>`;
@@ -338,9 +338,9 @@ function renderDone(el) {
   const running = S.job && !S.job.done;
   if (!running) asking = null;
   el.innerHTML = `<div class="done-mark">${ic('check')}</div><h1>Comedy Harness is ready</h1>
-    ${asking ? `<div class="note-box">Some downloads are still running. Closing the setup now stops them. <button class="btn small" id="keep-waiting">Keep waiting</button> <button class="btn small" id="close-anyway">Close anyway</button></div>` : ''}
-    <p class="lead">${running && where !== 'app' ? 'A few downloads are still running. Wait for them to finish before you close the setup.' : running ? 'A few downloads are still running. If you open Comedy Harness now, it finishes them by itself.' : where === 'setup' ? 'Open it from the Start menu, the desktop or your apps any time.' : 'You can open these guides again from Settings → General → Setup guide.'}</p>
-    ${failed.length ? `<h2>Didn't work</h2><div class="prog">${failed.map((s) => rowHtml(s, S.job)).join('')}</div>` : ''}`;
+    ${asking ? `<div class="note-box">Some downloads are still running. Closing the setup now stops them. <button class="btn small" id="keep-waiting">Keep Waiting</button> <button class="btn small" id="close-anyway">Close Anyway</button></div>` : ''}
+    <p class="lead">${running && where !== 'app' ? 'A few downloads are still running. Wait for them to finish before you close the setup.' : running ? 'A few downloads are still running. If you open Comedy Harness now, it finishes them by itself.' : where === 'setup' ? 'Open it from the Start menu, the desktop or your apps any time.' : 'You can open these guides again from Settings → General → Setup Guide.'}</p>
+    ${failed.length ? `<h2>Didn’t work</h2><div class="prog">${failed.map((s) => rowHtml(s, S.job)).join('')}</div>` : ''}`;
   bar(flow() === 'setup' ? [{ id: 'close', label: 'Close', on: () => finishSetup(false) }, { id: 'open', label: 'Open Comedy Harness', kind: 'primary', on: () => finishSetup(true) }]
     : flow() === 'standalone' ? [{ id: 'close', label: 'Close', kind: 'primary', on: () => finishSetup(false) }]
     : [{ id: 'close', label: 'Close', kind: 'primary', on: closeInApp }]);
@@ -351,17 +351,17 @@ function renderDone(el) {
 
 // ---------------------------------------------------------------- the uninstaller
 const GROUP = {
-  app: ['Comedy Harness itself', 'The app\'s own folder.'],
-  tools: ['The programs and lists it downloaded', 'Node.js, REA, CodeGraph, language servers and the like, in its data folder. They come back by themselves if you install it again.'],
-  caches: ['Caches and logs', 'What the app keeps to start faster, and its logs.'],
-  setup: ['The setup file', 'The file you installed it from.'],
-  chats: ['Your chats', 'Every conversation, with its drafts, checkpoints and memory.'],
-  settings: ['Your settings and keys', 'Your providers\' API keys, models, permissions and everything you set.'],
-  files: ['Files the AI made for you', 'Pictures, documents, projects and the copies of your files from before the AI changed them.'],
-  own: ['Your own skills, rules and add-ons', 'What you wrote for Comedy Harness in your home folder.'],
-  worktrees: ['Unfinished work in Git worktree copies', 'Copies of your projects where a helper worked, with changes that may not be in your project yet.'],
+  app: ['Comedy Harness Itself', 'The app’s own folder.'],
+  tools: ['The Programs and Lists It Downloaded', 'Node.js, REA, CodeGraph, language servers and the like, in its data folder. They come back by themselves if you install it again.'],
+  caches: ['Caches and Logs', 'What the app keeps to start faster, and its logs.'],
+  setup: ['The Setup File', 'The file you installed it from.'],
+  chats: ['Your Chats', 'Every chat, with its drafts, checkpoints and memory.'],
+  settings: ['Your Settings and Keys', 'Your providers’ API keys, models, permissions and everything you set.'],
+  files: ['Files the AI Made for You', 'Pictures, documents, projects and the copies of your files from before the AI changed them.'],
+  own: ['Your Own Skills, Rules and Add-Ons', 'What you wrote for Comedy Harness in your home folder.'],
+  worktrees: ['Unfinished Work in Git Worktree Copies', 'Copies of your projects where a helper worked, with changes that may not be in your project yet.'],
 };
-const APPGONE = { ollama: ['Ollama and its models', 'The models you downloaded are deleted too.'], obsidian: ['Obsidian', 'Your vaults and notes stay.'], git: ['Git', 'Your projects and their history stay.'] };
+const APPGONE = { ollama: ['Ollama and Its Models', 'The models you downloaded are deleted too.'], obsidian: ['Obsidian', 'Your vaults and notes stay.'], git: ['Git', 'Your projects and their history stay.'] };
 function groupRow(g, { box = '', checked = false } = {}) {
   const [n, d] = GROUP[g.id] || [g.id, ''];
   return `<label class="item">${box ? `<input type="checkbox" data-${box}="${g.id}" ${checked ? 'checked' : ''}>` : `<span style="width:17px;flex:none">${ic('x')}</span>`}
@@ -371,15 +371,15 @@ function renderWhat(el) {
   if (!plan) { el.innerHTML = '<p class="lead">Looking at what Comedy Harness left on this PC…</p>'; bar([]); return; }
   const losing = plan.keep.filter((g) => !choice.keep.has(g.id));
   el.innerHTML = `<h1>Uninstall Comedy Harness</h1>
-    <p class="lead">Everything Comedy Harness put on this PC is removed. What you can't get back once it is deleted is kept, unless you untick it.</p>
-    ${plan.others ? `<div class="note-box">${esc(t('Comedy Harness is still open ({0} windows or helpers). Close it first, or let the uninstaller do it.', plan.others))} <button class="btn small" id="close-others">Close it</button></div>` : ''}
+    <p class="lead">Everything Comedy Harness put on this PC is removed. What you can’t get back once it is deleted is kept, unless you untick it.</p>
+    ${plan.others ? `<div class="note-box">${esc(t('Comedy Harness is still open ({0} windows or helpers). Close it first, or let the uninstaller do it.', plan.others))} <button class="btn small" id="close-others">Close It</button></div>` : ''}
     <h2>Goes</h2><div class="list">${plan.remove.map((g) => groupRow(g)).join('')}
-      <div class="item"><span style="width:17px;flex:none">${ic('x')}</span><span class="what"><b>Shortcuts, links and connections</b><p>Its shortcuts and entry in Installed apps, start at login, comedy:// links, its connections in your IDEs and browsers, and the comedy command.</p></span></div>
+      <div class="item"><span style="width:17px;flex:none">${ic('x')}</span><span class="what"><b>Shortcuts, Links and Connections</b><p>Its shortcuts and entry in Installed apps, start at login, comedy:// links, its connections in your IDEs and browsers, and the comedy command.</p></span></div>
       ${plan.source ? '<div class="note-box">This copy runs from a source folder with Git, so that folder stays.</div>' : ''}
-      ${plan.sandbox ? `<label class="item"><input type="checkbox" id="sandbox" ${choice.sandbox ? 'checked' : ''}><span class="what"><b>The Windows sandbox accounts</b><p>The two Windows users and the firewall rule the Sandbox made. Windows asks for administrator rights.</p></span></label>` : ''}</div>
+      ${plan.sandbox ? `<label class="item"><input type="checkbox" id="sandbox" ${choice.sandbox ? 'checked' : ''}><span class="what"><b>The Windows Sandbox Accounts</b><p>The two Windows users and the firewall rule the Sandbox made. Windows asks for administrator rights.</p></span></label>` : ''}</div>
     ${plan.keep.length ? `<h2>Keep</h2><div class="list">${plan.keep.map((g) => groupRow(g, { box: 'keep', checked: choice.keep.has(g.id) })).join('')}</div>
-      <div class="acts"><button class="btn small" id="keep-none">Remove all of it too</button><button class="btn small" id="keep-all">Keep all of it</button></div>` : ''}
-    ${plan.apps.length ? `<h2>Programs the setup installed</h2><div class="list">${plan.apps.map((a) => `<label class="item"><input type="checkbox" data-gone="${a.id}" ${choice.remove.has(a.id) ? 'checked' : ''}><span class="what"><b>${esc(APPGONE[a.id]?.[0] || a.id)}</b><p>${esc(APPGONE[a.id]?.[1] || '')}</p></span><span class="side">${esc(size(a.size))}</span></label>`).join('')}</div>` : ''}
+      <div class="acts"><button class="btn small" id="keep-none">Remove All of It Too</button><button class="btn small" id="keep-all">Keep All of It</button></div>` : ''}
+    ${plan.apps.length ? `<h2>Programs the Setup Installed</h2><div class="list">${plan.apps.map((a) => `<label class="item"><input type="checkbox" data-gone="${a.id}" ${choice.remove.has(a.id) ? 'checked' : ''}><span class="what"><b>${esc(APPGONE[a.id]?.[0] || a.id)}</b><p>${esc(APPGONE[a.id]?.[1] || '')}</p></span><span class="side">${esc(size(a.size))}</span></label>`).join('')}</div>` : ''}
     ${choice.confirm && losing.length ? `<div class="note-box" style="border-left-color:var(--bad)">${esc(t('This deletes for good: {0}. Press Uninstall again to go ahead.', losing.map((g) => t(GROUP[g.id][0])).join(', ')))}</div>` : ''}`;
   el.querySelectorAll('[data-keep]').forEach((b) => { b.onchange = () => { if (b.checked) choice.keep.add(b.dataset.keep); else choice.keep.delete(b.dataset.keep); choice.confirm = false; render(); }; });
   el.querySelectorAll('[data-gone]').forEach((b) => { b.onchange = () => { if (b.checked) choice.remove.add(b.dataset.gone); else choice.remove.delete(b.dataset.gone); }; });
@@ -414,7 +414,7 @@ function renderGone(el) {
   el.innerHTML = `<div class="done-mark">${ic('check')}</div><h1>Comedy Harness is uninstalled</h1>
     <p class="lead">${kept.length ? 'What you kept is still here, ready if you install it again:' : 'Nothing of it is left. Its own folder goes as soon as this window closes.'}</p>
     ${kept.length ? `<div class="list">${kept.map((g) => `<div class="item"><span style="width:17px;flex:none">${ic('check')}</span><span class="what"><b>${esc(GROUP[g.id][0])}</b><div class="paths notranslate">${g.paths.slice(0, 4).map(esc).join('<br>')}</div></span></div>`).join('')}</div>` : ''}
-    ${S.job?.log?.length ? `<details><summary class="help">What was done</summary><div class="log notranslate">${S.job.log.map((l) => esc(said(l))).join('\n')}</div></details>` : ''}`;
+    ${S.job?.log?.length ? `<details><summary class="help">What Was Done</summary><div class="log notranslate">${S.job.log.map((l) => esc(said(l))).join('\n')}</div></details>` : ''}`;
   bar([{ id: 'close', label: 'Close', kind: 'primary', on: () => window.close() }]);
 }
 
@@ -435,6 +435,6 @@ function renderGone(el) {
     if (where === 'uninstall') { plan = await api('/api/setup/uninstall'); for (const g of plan.keep) choice.keep.add(g.id); render(); }
   } catch (e) {
     document.documentElement.classList.remove('i18n-wait');
-    $('#page').innerHTML = `<h1>The setup couldn't start</h1><p class="lead notranslate">${esc(e.message)}</p>`;
+    $('#page').innerHTML = `<h1>The setup couldn’t start</h1><p class="lead notranslate">${esc(e.message)}</p>`;
   }
 })();

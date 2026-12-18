@@ -52,9 +52,9 @@ test('the app\'s words are translated, user data inside them is not', () => {
     // (French "vision" is French too, so each badge only has to have its own entry.)
     for (const badge of ['tools', 'thinking', 'vision', 'audio', 'insert', 'embedding', 'skill', 'or', 'project', 'yours']) assert.ok(strings(c)[badge], `${c}: no entry for badge "${badge}"`);
     assert.notEqual(tr('16 available'), '16 available', `${c}: "16 available"`);
-    const moved = tr('Moved “My Tomato Plan” to Conversations');
+    const moved = tr('Moved “My Tomato Plan” to Chats');
     assert.ok(moved.includes('My Tomato Plan'), `${c}: chat title changed in "${moved}"`);
-    assert.notEqual(moved, 'Moved “My Tomato Plan” to Conversations', `${c}: sentence not translated`);
+    assert.notEqual(moved, 'Moved “My Tomato Plan” to Chats', `${c}: sentence not translated`);
     for (const keep of ['deepseek-r1:7b', 'C:\\Users\\me\\notes.md', 'Obsidian', '32k ctx']) assert.equal(tr(keep), keep, `${c}: ${keep}`); // "ctx" stays as written (the user's call)
     const opened = t('Opening {0}', 'report.docx');
     assert.ok(opened.includes('report.docx') && !/\{\d\}/.test(opened), `${c}: ${opened}`);

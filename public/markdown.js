@@ -102,7 +102,7 @@
     const done = diagrams.get(src);
     const key = diagramKey(src);
     if (done?.svg) return `<div class="diagram" data-diagram="${key}">${done.svg}</div>`;
-    if (done?.error) return `<div class="diagram-err"><span class="i18n-ui">Could not draw this diagram.</span></div>${codeBlock(src, 'mermaid')}`;
+    if (done?.error) return `<div class="diagram-err"><span class="i18n-ui">Couldn’t draw this diagram</span></div>${codeBlock(src, 'mermaid')}`;
     waiting.add(src);
     clearTimeout(drawTimer);
     drawTimer = setTimeout(drawDiagrams, 60);
@@ -296,7 +296,7 @@
     note: ['Note', 'note', '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>'],
     abstract: ['Summary', 'note', '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/>'],
     info: ['Info', 'note', '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'],
-    todo: ['To-do', 'note', '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>'],
+    todo: ['To-Do', 'note', '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>'],
     tip: ['Tip', 'accent', '<path d="M9 18h6M10 22h4M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/>'],
     important: ['Important', 'accent', '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>'],
     success: ['Success', 'ok', '<path d="M20 6 9 17l-5-5"/>'],
@@ -385,7 +385,7 @@
     renderer(t) { return `<u>${this.parser.parseInline(t.tokens)}</u>`; },
   };
   // ||hidden until you click it|| and >!the same!<. "||v||" (a length in maths) and "a || b" stay text.
-  const spoilerHtml = (html) => `<label class="md-spoiler"><input type="checkbox" class="i18n-ui" title="Show the hidden text"><span>${html}</span></label>`;
+  const spoilerHtml = (html) => `<label class="md-spoiler"><input type="checkbox" class="i18n-ui" title="Show the Hidden Text"><span>${html}</span></label>`;
   const hid = at('||', /\|\|[^\s|]/y); const hid2 = at('>!', />!\S/y);
   const spoiler = {
     name: 'spoiler', level: 'inline', start: (src) => { const i = hid(src); const j = hid2(src); return i == null ? j : j == null ? i : Math.min(i, j); },
@@ -433,7 +433,7 @@
   };
   const notesHtml = () => {
     const ids = [...msg.order, ...[...msg.drawn.keys()].filter((x) => !msg.order.includes(x))].filter((x) => msg.drawn.has(x)); if (!ids.length) return '';
-    const back = (id) => (OPT.still || !msg.order.includes(id) ? '' : ` <button type="button" class="md-back i18n-ui" data-fn="${esc(id)}" title="Back to the text">↩</button>`);
+    const back = (id) => (OPT.still || !msg.order.includes(id) ? '' : ` <button type="button" class="md-back i18n-ui" data-fn="${esc(id)}" title="Back to the Text">↩</button>`);
     return `<section class="md-notes"><ol>${ids.map((id) => `<li data-note="${esc(id)}">${msg.drawn.get(id)}${back(id)}</li>`).join('')}</ol></section>`;
   };
   // "Term" and under it ": what it means" (one or more).

@@ -1,15 +1,15 @@
 {
   "desc": {
-    "message": "Lets Comedy Harness read and act in this browser's tabs when you allow it in the app."
+    "message": "Lets Comedy Harness read and act in this browser’s tabs when you allow it in the app."
   },
   "connected": {
     "message": "Connected to Comedy Harness."
   },
   "notConnected": {
-    "message": "Not connected. In Comedy Harness, open Settings → Your browser… and click Set up, then restart this browser."
+    "message": "Not connected. In Comedy Harness, open Settings → Your Browser… and click Set Up, then restart this browser."
   },
   "paused": {
-    "message": "Paused: Comedy Harness cannot use this browser."
+    "message": "Paused: Comedy Harness can’t use this browser."
   },
   "pause": {
     "message": "Pause"
@@ -26,9 +26,9 @@
     }
   },
   "openApp": {
-    "message": "Open app"
+    "message": "Open App"
   },
   "appNotRunning": {
-    "message": "Comedy Harness is not running and could not be started from here. Start it yourself."
+    "message": "Comedy Harness isn’t running and couldn’t be started from here. Start it yourself."
   }
 }

@@ -241,7 +241,7 @@ const DEFAULT_SETTINGS = {
   extraModels: {},               // provider id -> [model ids typed in by hand]
   searchKeys: {},                // optional web search API keys: { tavily, brave, exa, kagi, perplexity } (never exported)
   openInEditor: '',              // the project panel's Open in: the editor picked last (lib/projectpanel.js)
-  projectPanelHidden: [],        // the project panel's rows turned off (Choose what to show)
+  projectPanelHidden: [],        // the project panel's rows turned off (Choose What to Show)
   projectScripts: {},            // project folder (lower case on Windows/macOS) -> [{ id, name, command, icon, onWorktree }]
   searxngUrl: '',                // a SearXNG instance the user runs (base URL, JSON format); used first when set
   webSearch: true,               // the AI may search the web (tool, or automatic search for models without tools)
@@ -250,7 +250,7 @@ const DEFAULT_SETTINGS = {
   defaultModel: null,            // { provider, name }: only a fallback now
   lastModel: null,               // { provider, name }: the model picked or sent with last; new chats start with it
   pinnedModels: [],              // [{ provider, name }]: kept at the top of the model menu with the pin, in the order they were pinned
-  recentModels: [],              // [{ provider, name, at }]: the last few models that answered, newest first, and when (the model menu's "Recently used")
+  recentModels: [],              // [{ provider, name, at }]: the last few models that answered, newest first, and when (the model menu's "Recently Used")
   permissionPreset: 'reads',     // 'ask' | 'reads' | 'workspace' | 'sandbox' | 'all'
   permissions: {
     toolApproval: 'reads',       // 'ask' | 'reads' | 'workspace' | 'sandbox' | 'all' ('all' = Turbo)
@@ -294,7 +294,7 @@ const DEFAULT_SETTINGS = {
   modelPricing: {},              // "provider:model": { input: $ per 1M tokens, output: $ per 1M }, for cost figures providers don't report
   keybindings: {},               // keyboard shortcuts over the defaults: { action: "ctrl+shift+n" }, "" turns one off
   mcpSampling: true,             // MCP servers may ask the AI for an answer (sampling/createMessage)
-  userBrowser: false,            // Settings → Your browser… was set up (the Comedy Harness Bridge extension)
+  userBrowser: false,            // Settings → Your Browser… was set up (the Comedy Harness Bridge extension)
   osSandbox: false,              // Sandbox-preset commands also run in the operating system's sandbox (lib/sandbox.js)
   autoFormat: true,              // after a file change, the project's formatter runs on it (lib/formatter.js)
   editDiagnostics: true,         // after a file change, a language server adds its errors to the result (lib/lsp.js)
@@ -682,7 +682,7 @@ async function closeSession(id) {
 async function dropSessionData(id) {
   await dropCheckpoints(id); await dropSnapshots(id); await dropShots(id); await telemetry.deleteSession(id).catch(() => {}); await clearScratch(scratchDir(DATA, id)).catch(() => {});
 }
-// "Recently deleted" (lib/trash.js): the app's Delete puts a chat there for 30 days, with what was kept for it. The
+// "Recently Deleted" (lib/trash.js): the app's Delete puts a chat there for 30 days, with what was kept for it. The
 // DELETE route, the bulk "delete" and the SDK delete for good.
 const trash = createTrash({ dir: path.join(DATA, 'deleted-chats'), write: atomicWrite, drop: dropSessionData });
 async function trashSession(id) {
@@ -872,7 +872,7 @@ async function selfUpdateState({ force = false, quick = false } = {}) {
   }
   return selfUpdate.inflight;
 }
-// ---- IDE connection (ACP, lib/acp.js + lib/ideconnect.js): what an IDE runs to talk to Comedy Harness. System Node
+// ---- IDE Connection (ACP, lib/acp.js + lib/ideconnect.js): what an IDE runs to talk to Comedy Harness. System Node
 // with the source folder's cli.js (the packaged app can't run as Node: its RunAsNode fuse is off), and --data so the
 // IDE's chats, settings and keys are this app's.
 function ideAgentSpec() {
@@ -894,7 +894,7 @@ function ideSelfTest(timeout = 15000) {
     let out = ''; let done = false;
     const child = spawn(spec.command, spec.args, { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '', COMEDY_EMBEDDED: '', COMEDY_PORT: '' } });
     const finish = (r) => { if (done) return; done = true; clearTimeout(timer); try { child.stdin.end(); child.kill(); } catch { /* gone */ } resolve(r); };
-    const timer = setTimeout(() => finish({ ok: false, error: 'No answer within 15 seconds.' }), timeout);
+    const timer = setTimeout(() => finish({ ok: false, error: 'No answer within 15 seconds' }), timeout);
     child.on('error', (e) => finish({ ok: false, error: e.message }));
     child.on('exit', (code) => finish({ ok: false, error: `It stopped (exit ${code}).` }));
     child.stdout.on('data', (d) => {
@@ -925,7 +925,7 @@ async function ideAutoConnect() {
     const r = await ideConnectAll(spec);
     const changed = r.filter((x) => x.changed).map((x) => x.name);
     if (changed.length) console.log(`  Connected to ${changed.join(', ')} (ACP).`);
-  } catch (e) { console.error(`IDE connection: ${e.message}`); }
+  } catch (e) { console.error(`IDE Connection: ${e.message}`); }
 }
 
 // Checks once more (a newer release may be out), then starts update.bat (Windows) or the macOS/Linux rebuild helper.
@@ -1727,7 +1727,7 @@ function webPolicy(toolName, args, ws, ctx = {}) {
   if (!['web_fetch', 'web_interact', 'web_search', 'find_images'].includes(toolName)) return null;
   const pol = policyFor(ws, ctx.preset);
   if (toolName === 'find_images' && pol.internetAccess === 'allowlist' && !ctx.confirmed) return { ask: 'Pictures are downloaded from the sites they are on, which are not on the allowlisted domains.' };
-  if (pol.internetAccess === 'off' || (settings.webSearch === false && ['web_search', 'find_images'].includes(toolName))) return { refuse: 'The internet is turned off for this chat (Settings → Permissions → Internet / Browser policy), so web tools do not run. Tell the user.' };
+  if (pol.internetAccess === 'off' || (settings.webSearch === false && ['web_search', 'find_images'].includes(toolName))) return { refuse: 'The internet is turned off for this chat (Settings → Permissions → Internet / Browser Policy), so web tools do not run. Tell the user.' };
   const url = toolName === 'web_interact' ? (args?.action === 'navigate' ? args?.url : '') : toolName === 'web_fetch' ? args?.url : '';
   if (pol.internetAccess === 'allowlist' && url && !ctx.confirmed) {
     let host = '';
@@ -2379,7 +2379,7 @@ function discoverCustomizations(workspace) {
 
   // REA is built in: listed with the MCP servers it is one of, and described in its own tab.
   const rea = reaStatus(settings);
-  if (rea.found) mcpServers.unshift({ name: 'rea', command: `rea mcp (Reverse Engineer Anything ${rea.version}, built in)`, source: 'built-in', builtIn: 'rea', state: rea.running ? 'running' : 'ready', kind: 'stdio' });
+  if (rea.found) mcpServers.unshift({ name: 'rea', title: 'REA', command: `Reverse Engineer Anything ${rea.version}, built in`, source: 'built-in', builtIn: 'rea', state: rea.running ? 'running' : 'ready', kind: 'stdio' });
   return {
     skills: fileSkills,
     promptSkills: settings.skills || [],
@@ -3957,7 +3957,7 @@ const tools = {
   // the user (public/approval.js); the extension never types into password fields.
   async user_browser(args = {}) {
     const action = String(args.action || 'tabs');
-    if (!userBrowser.status().connected) throw new Error(bridgeInfo({ data: DATA }).setup ? "The user's browser is not connected: it must be open, with the Comedy Harness Bridge extension loaded and not paused." : "The user's browser is not set up. The user can set it up in Settings → Your browser…");
+    if (!userBrowser.status().connected) throw new Error(bridgeInfo({ data: DATA }).setup ? "The user's browser is not connected: it must be open, with the Comedy Harness Bridge extension loaded and not paused." : "The user's browser is not set up. The user can set it up in Settings → Your Browser…");
     const { action: _a, ...rest } = args;
     const r = await userBrowser.call(action, rest, ['open', 'navigate', 'click', 'type'].includes(action) ? 45000 : 30000);
     if (action === 'screenshot') return { text: `Screenshot of tab ${r.tab} in the user's browser. A model that can see images gets it with this result. It may show private things: describe only what the task needs.`, meta: { image: r.image } };
@@ -4663,7 +4663,7 @@ const MCP_STATE = { running: 'connected', ready: 'ready (starts when used)', 'no
 function mcpListText(ws) {
   const list = listMcpServers(settings, ws);
   const rea = reaStatus(settings);
-  const lines = list.map((s) => `- ${s.name} (${s.source === 'workspace' ? "this project's .mcp.json" : s.addedBy === 'ai' ? 'added by an AI' : 'added by the user'}; ${s.kind === 'stdio' ? `command: ${s.command}` : `url: ${s.command}`}): ${MCP_STATE[s.state] || s.state}${s.tools ? `, ${s.tools.length} tools: ${s.tools.slice(0, 12).map((t) => t.name).join(', ')}${s.tools.length > 12 ? ', …' : ''}` : ''}${s.error ? `. Last error: ${s.error.slice(0, 300)}${needsPerson(s.error) ? ` ${needsPerson(s.error)}` : ''}` : ''}`);
+  const lines = list.map((s) => `- ${s.name} (${s.source === 'workspace' ? "this project’s .mcp.json" : s.addedBy === 'ai' ? 'added by an AI' : 'added by the user'}; ${s.kind === 'stdio' ? `command: ${s.command}` : `url: ${s.command}`}): ${MCP_STATE[s.state] || s.state}${s.tools ? `, ${s.tools.length} tools: ${s.tools.slice(0, 12).map((t) => t.name).join(', ')}${s.tools.length > 12 ? ', …' : ''}` : ''}${s.error ? `. Last error: ${s.error.slice(0, 300)}${needsPerson(s.error) ? ` ${needsPerson(s.error)}` : ''}` : ''}`);
   return `MCP servers (Model Context Protocol) in Comedy Harness:\n- rea (built in, Reverse Engineer Anything): ${rea.found ? `${rea.tools || 'its'} tools as rea_*` : 'not installed'}\n${lines.join('\n') || '(no other server yet)'}\n\nTools of a connected server are mcp_<server>_<tool>: call one by name, or find it with find_tool. To add a server: manage_mcp with action add and its url (a name is optional, derived from the address) or command (the command line from the server's README). A server that signs in with OAuth opens the user's browser automatically.`;
 }
 function mcpConnectedText(st, ws) {
@@ -4705,7 +4705,7 @@ function registerMedia(file) {
 }
 // Screenshots the AI took (computer use's screenshot and zoom, screen_capture) are saved for the chat's picture cards:
 // DATA/screenshots/<chat>, the newest 300 in all, gone when their chat is deleted. The user's own copy is in
-// Documents\Comedy Harness\Screenshots (keepShot), where the card's "Show in folder" goes; never in a project.
+// Documents\Comedy Harness\Screenshots (keepShot), where the card's "Show in Folder" goes; never in a project.
 const SHOT_DIR = path.join(DATA, 'screenshots');
 const shotChat = (id) => String(id || 'other').replace(/[^\w-]/g, '').slice(0, 80) || 'other';
 async function saveShot(dataUrl, chatId, label = 'Screenshot') {
@@ -5238,7 +5238,7 @@ $p = [ComedyPick]::Pick('$TITLE', $SHOW)
 if ($p) { [Console]::Out.Write($p) }
 `;
 // The picker's title: only these fixed texts, so nothing from a request ends up inside the script.
-const PICK_TITLES = { folder: 'Choose a working folder', vault: 'Choose your Obsidian vault folder', attach: 'Add a folder to this chat' };
+const PICK_TITLES = { folder: 'Choose a Working Folder', vault: 'Choose Your Obsidian Vault Folder', attach: 'Add a Folder to This Chat' };
 function runPickScript(show, title = PICK_TITLES.folder) {
   const script = PICK_SCRIPT.replace('$SHOW', show ? '$true' : '$false').replace('$TITLE', title);
   return new Promise((resolve, reject) => {
@@ -5269,7 +5269,7 @@ function cloudTarget(id) {
   // A model server on this PC (lib/localengines.js): OpenAI-style, no key, never leaves the machine.
   if (isLocalEngineId(id)) {
     const e = engineTargets().find((x) => x.id === id);
-    if (!e) return { status: 400, error: `“${id}” is not a model server on this PC any more (Settings → Models & keys → Model servers on this PC).` };
+    if (!e) return { status: 400, error: `“${id}” is not a model server on this PC any more (Settings → Models & Keys → Model Servers on This PC).` };
     const base = normalizeEngineUrl(e.url).apiBase;
     return { p: { id, name: e.name, wire: 'openai', baseUrl: base, keyOptional: true, local: true, models: engineModels(id) }, key: '', base };
   }
@@ -5286,9 +5286,9 @@ function cloudTarget(id) {
     via = async (u, init = {}) => { const fresh = await providerOAuth.getAccessToken(id); const h = { ...(init.headers || {}) }; delete h['x-goog-api-key']; return traceFetch(u, { ...init, headers: { ...h, ...providerHeaders(prov, fresh) } }); };
   }
   const base = String(settings.providerUrls?.[id] || p.baseUrl).trim().replace(/\/+$/, '');
-  if (!key && !p.keyOptional) return { status: 401, error: `No ${p.name} API key yet. Add one in Settings → Models & keys (it stays on this computer).` };
+  if (!key && !p.keyOptional) return { status: 401, error: `No ${p.name} API key yet. Add one in Settings → Models & Keys (it stays on this computer).` };
   const holes = base.match(/\{[A-Z_]+\}/g);
-  if (holes) return { status: 400, error: `Fill in ${holes.join(' and ')} in the ${p.name} base URL (Settings → Models & keys).` };
+  if (holes) return { status: 400, error: `Fill in ${holes.join(' and ')} in the ${p.name} base URL (Settings → Models & Keys).` };
   try { if (!/^https?:$/.test(new URL(base).protocol)) throw new Error(); } catch { return { status: 400, error: `The ${p.name} base URL is not a valid http(s) address.` }; }
   return { p, key, base, ...(via ? { fetch: via } : {}) };
 }
@@ -5733,7 +5733,7 @@ async function handleApi(req, res, url) {
     return;
   }
 
-  // The model menu's "Recently used" (public/app.js, noteModelUsed), changed here in one place: each window has its own
+  // The model menu's "Recently Used" (public/app.js, noteModelUsed), changed here in one place: each window has its own
   // copy of the settings, and one writing its whole copy lost the models another window had added.
   if (p === '/api/settings/recent-model' && m === 'GET') return send(res, 200, { recentModels: settings.recentModels || [], pinnedModels: settings.pinnedModels || [] });
   if (p === '/api/settings/recent-model' && m === 'POST') {
@@ -5921,7 +5921,7 @@ async function handleApi(req, res, url) {
       if (ok && editor !== settings.openInEditor) { settings.openInEditor = editor; saveSettings().catch(() => {}); }
       return send(res, 200, ok ? { ok: true, launched: t.name, folder: dir } : { error: `${t.name} didn’t start.` });
     }
-    // A file at a line (a file:line link in an answer, "Open in editor"): VS Code or Antigravity with --goto, on every
+    // A file at a line (a file:line link in an answer, "Open in Editor"): VS Code or Antigravity with --goto, on every
     // OS the same; with neither, the file is shown in its folder.
     if (typeof file === 'string' && file && fs.existsSync(file) && fs.statSync(file).isFile()) {
       const at = `${path.resolve(file)}${Number(line) > 0 ? `:${Math.floor(Number(line))}${Number(col) > 0 ? `:${Math.floor(Number(col))}` : ''}` : ''}`;
@@ -6281,7 +6281,7 @@ async function handleApi(req, res, url) {
   if (p === '/api/net' && m === 'GET') {
     return send(res, 200, await netWatch.get(url.searchParams.get('force') === '1'));
   }
-  // ---- IDE connection (ACP): the IDEs found, connect / disconnect one, the ACP Client extension, the self-test
+  // ---- IDE Connection (ACP): the IDEs found, connect / disconnect one, the ACP Client extension, the self-test
   if (p === '/api/ide' && m === 'GET') {
     try { return send(res, 200, await ideList()); } catch (e) { return send(res, 200, { error: e.message, targets: [] }); }
   }
@@ -6671,7 +6671,7 @@ async function handleApi(req, res, url) {
     }
     return send(res, 200, { ok: results.every((r) => r.ok), action, results });
   }
-  // ---- Recently deleted (lib/trash.js)
+  // ---- Recently Deleted (lib/trash.js)
   if (p === '/api/trash' && m === 'GET') return send(res, 200, { chats: await trash.list() });
   if (p === '/api/trash' && m === 'POST') { // action: put (the app's Delete), restore, or delete (for good, now); ids, or all: true
     const { ids, action, all } = await readBody(req);
@@ -6831,7 +6831,7 @@ async function handleApi(req, res, url) {
     return send(res, 200, { paths: await findFolder({ name, names: Array.isArray(names) ? names : [], near: [workspace, ...(settings.projects || []).map((x) => x.path)] }) });
   }
   if (p === '/api/fs/tree' && m === 'POST') {
-    // "Add folder" in the + menu: what is in the folder, three levels deep, with generated folders and big files
+    // "Add Folder" in the + menu: what is in the folder, three levels deep, with generated folders and big files
     // marked rather than listed (lib/scan.js), so a big project does not flood the message.
     const { path: dir } = await readBody(req);
     try {
@@ -6932,7 +6932,7 @@ async function handleApi(req, res, url) {
   if (p === '/api/worktrees' && m === 'GET') {
     try { return send(res, 200, await listWorktrees(url.searchParams.get('workspace') || '')); } catch (e) { return send(res, 200, { repo: '', worktrees: [], branches: [], error: e.message }); }
   }
-  // A branch's changes since it left the current one (View diff), and merging it in (Merge into current branch):
+  // A branch's changes since it left the current one (View Diff), and merging it in (Merge into Current Branch):
   // uncommitted changes stop the merge; a conflict aborts it unless keepConflicts (then it stays open, listed).
   if (p === '/api/worktrees/diff' && m === 'GET') {
     try { return send(res, 200, await worktreeDiff(url.searchParams.get('workspace') || '', url.searchParams.get('branch') || '')); } catch (e) { return send(res, 400, { error: e.message }); }
@@ -7186,7 +7186,7 @@ async function handleApi(req, res, url) {
     const { workspace } = await readBody(req);
     try { return send(res, 200, { url: await previewUrlFor(workspace) }); } catch (e) { return send(res, 400, { error: e.message }); }
   }
-  // ---- A new project folder for a build asked for in a chat with no folder (No project): Comedy Harness's own
+  // ---- A new project folder for a build asked for in a chat with no folder (No Project): Comedy Harness's own
   // Projects folder, named for the project (the user's name for it, or the model's), never an existing folder.
   if (p === '/api/fs/new-project' && m === 'POST') {
     const { name } = await readBody(req);
@@ -8048,7 +8048,7 @@ const server = http.createServer(async (req, res) => {
         await providerOAuth.completePkce(state, url.searchParams.get('code') || ''); ok = true;
       } catch (e) { detail = e.message; }
       if (provider) finishSignIn(provider, ok ? null : new Error(detail)); // an unknown state (a page any site can open) ends nothing
-      const body = `<!doctype html><meta charset="utf-8"><title>Comedy Harness</title><body style="font:16px system-ui;background:#141414;color:#e2e2e2;display:grid;place-items:center;height:90vh"><div style="max-width:520px;text-align:center"><h2>${ok ? escHtml(serverT('Signed in.')) : escHtml(serverT('Could not sign in.'))}</h2><p>${ok ? escHtml(serverT('You can close this tab and go back to Comedy Harness.')) : escHtml(detail)}</p></div></body>`;
+      const body = `<!doctype html><meta charset="utf-8"><title>Comedy Harness</title><body style="font:16px system-ui;background:#141414;color:#e2e2e2;display:grid;place-items:center;height:90vh"><div style="max-width:520px;text-align:center"><h2>${ok ? escHtml(serverT('Signed In')) : escHtml(serverT('Couldn’t sign in'))}</h2><p>${ok ? escHtml(serverT('You can close this tab and go back to Comedy Harness.')) : escHtml(detail)}</p></div></body>`;
       res.writeHead(ok ? 200 : 400, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
       return res.end(body);
     }
@@ -8063,7 +8063,7 @@ const server = http.createServer(async (req, res) => {
         // Only the server the state belongs to: an unknown or stale state (a page any site can open) ends nothing.
         for (const w of (pendingKey && oauthWaiters.get(pendingKey)) || []) w.reject(new Error(detail));
       }
-      const body = `<!doctype html><meta charset="utf-8"><title>Comedy Harness</title><body style="font:16px system-ui;background:#141414;color:#e2e2e2;display:grid;place-items:center;height:90vh"><div style="max-width:520px;text-align:center"><h2>${ok ? escHtml(serverT('Signed in.')) : escHtml(serverT('Could not sign in.'))}</h2><p>${ok ? escHtml(serverT('You can close this tab and go back to Comedy Harness: the server connects with your sign-in now.')) : escHtml(detail)}</p></div></body>`;
+      const body = `<!doctype html><meta charset="utf-8"><title>Comedy Harness</title><body style="font:16px system-ui;background:#141414;color:#e2e2e2;display:grid;place-items:center;height:90vh"><div style="max-width:520px;text-align:center"><h2>${ok ? escHtml(serverT('Signed In')) : escHtml(serverT('Couldn’t sign in'))}</h2><p>${ok ? escHtml(serverT('You can close this tab and go back to Comedy Harness: the server connects with your sign-in now.')) : escHtml(detail)}</p></div></body>`;
       res.writeHead(ok ? 200 : 400, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
       return res.end(body);
     }
@@ -8245,7 +8245,7 @@ export {
 for (const [name, took, label] of [
   ['web_interact', (a) => /^(?:screenshot|zoom)$/.test(a.action), (a) => (a.action === 'zoom' ? 'Browser close-up' : 'Browser')],
   ['preview_screenshot', () => true, () => 'Browser'],
-  ['user_browser', (a) => a.action === 'screenshot', () => 'Your browser'],
+  ['user_browser', (a) => a.action === 'screenshot', () => 'Your Browser'],
   ['run_e2e', () => true, () => 'Failed test'],
 ]) {
   const run = tools[name]; if (!run) continue;
@@ -8567,7 +8567,7 @@ if (process.env.COMEDY_NO_LISTEN !== '1') {
 }
 
 // ---------------------------------------------------------------- saved model servers started with Comedy Harness
-// Like Ollama: every server saved in Settings → Models & keys → Model servers on this PC with "Start it when Comedy
+// Like Ollama: every server saved in Settings → Models & Keys → Model Servers on This PC with "Start it when Comedy
 // Harness opens" (Strata through its own strata runtime start, others by the command that started them) is started
 // when nothing listens on its port, and stops when Comedy Harness closes (lib/enginestop.js). Off with
 // COMEDY_ENGINE_AUTO=0 or COMEDY_NO_OLLAMA_START=1 (checks, CLI commands, ACP and throwaway servers: never auto-start).

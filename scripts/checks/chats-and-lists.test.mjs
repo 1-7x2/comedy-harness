@@ -124,13 +124,13 @@ test('41, 39, 44: the server: delete and bring back, search with a count, pinned
 test('42: older chats by month', () => {
   const now = +new Date(2026, 11, 17, 15); const at = (...a) => ({ id: a.join('-'), updated: +new Date(...a) });
   const list = [at(2026, 11, 17, 1), at(2026, 11, 16, 23), at(2026, 11, 12), at(2026, 10, 18), at(2026, 10, 2), at(2026, 10, 1), at(2025, 11, 30)];
-  assert.deepEqual(byDate(list, { now }).map((g) => [g.label, g.items.length]), [['Today', 1], ['Yesterday', 1], ['Previous 7 days', 1], ['Previous 30 days', 1], ['November', 2], ['December 2025', 1]]);
+  assert.deepEqual(byDate(list, { now }).map((g) => [g.label, g.items.length]), [['Today', 1], ['Yesterday', 1], ['Previous 7 Days', 1], ['Previous 30 Days', 1], ['November', 2], ['December 2025', 1]]);
   assert.deepEqual(byDate(list, { now, lang: 'id' }).at(-1).label, 'Desember 2025'); assert.equal(byDate(list, { now, lang: 'es' }).at(-2).label, 'Noviembre'); assert.deepEqual(byDate([], { now }), []); assert.equal(byDate([{ id: 'x' }], { now }).length, 1, 'a chat without a date is still listed');
 });
 
 test('43: no list stops without saying so, and Show more shows the rest', () => {
-  const rows = Array.from({ length: 20 }, (_, i) => `<p>${i}</p>`); const html = moreList(rows, 12, 'k1'); assert.equal((html.match(/<p>/g) || []).length, 20, 'all of them are there'); assert.match(html, /<p>11<\/p><span class="more-rest" hidden><p>12<\/p>/); assert.match(html, />Show 8 more<\/button>$/);
-  assert.equal(moreList(rows.slice(0, 13), 12), rows.slice(0, 13).join(''), 'one more is simply shown'); assert.match(earlierList(rows, 6, 'k2'), /^<button[^>]*>Show 14 earlier<\/button><span class="more-rest" hidden><p>0<\/p>[\s\S]*<\/span><p>14<\/p>/);
+  const rows = Array.from({ length: 20 }, (_, i) => `<p>${i}</p>`); const html = moreList(rows, 12, 'k1'); assert.equal((html.match(/<p>/g) || []).length, 20, 'all of them are there'); assert.match(html, /<p>11<\/p><span class="more-rest" hidden><p>12<\/p>/); assert.match(html, />Show 8 More<\/button>$/);
+  assert.equal(moreList(rows.slice(0, 13), 12), rows.slice(0, 13).join(''), 'one more is simply shown'); assert.match(earlierList(rows, 6, 'k2'), /^<button[^>]*>Show 14 Earlier<\/button><span class="more-rest" hidden><p>0<\/p>[\s\S]*<\/span><p>14<\/p>/);
   const box = { hidden: true, classList: { contains: (c) => c === 'more-rest' } }; let gone = false; assert.equal(showMore({ dataset: { more: 'k1' }, previousElementSibling: box, nextElementSibling: null, remove: () => { gone = true; } }), true); assert.deepEqual([box.hidden, gone], [false, true]);
   assert.equal(moreList(rows, 12, 'k1'), rows.join(''), 'and it stays open when the list is drawn again');
   assert.equal(nameList(['a', 'b']), 'a, b'); assert.equal(nameList(Array.from({ length: 40 }, (_, i) => `f${i}`), 3), 'f0, f1, f2 and 37 more');
@@ -155,7 +155,7 @@ test('Recently deleted is at the top of the sidebar, above Pinned, not after eve
   const read = (f) => fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const html = read('public/index.html'); const app = read('public/app.js');
   assert.ok(html.indexOf('<div id="trash-slot"></div>') > html.indexOf('<div class="side-scroll">'));
-  assert.ok(html.indexOf('<div id="trash-slot"></div>') < html.indexOf('<span>Pinned Conversations</span>'), 'above Pinned');
+  assert.ok(html.indexOf('<div id="trash-slot"></div>') < html.indexOf('<span>Pinned Chats</span>'), 'above Pinned');
   const side = /function renderSidebar\(\) \{[\s\S]*?\n\}/.exec(app)[0];
   assert.ok(side.indexOf("$('#trash-slot')") < side.indexOf('renderPinned();'), 'drawn before anything else');
   assert.match(side, /trash\.innerHTML = state\.trashCount \? `<button type="button" class="sb-archived sb-trash" id="open-trash">/);

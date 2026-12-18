@@ -38,18 +38,18 @@ const DLV_ROWS = 6;
 export function deliverablesHtml(d, ctx) {
   if (!d?.files?.length) return '';
   const { esc, T, ic } = ctx;
-  const rows = d.files.slice(0, DLV_ROWS).map((f) => `<button type="button" class="dlv-row" data-dlv-view="${esc(f.relPath)}" title="${esc(T('Show the changes'))}">${statusHtml(ctx, f.status)}<span class="mono notranslate dlv-name">${esc(f.relPath)}</span>${f.presented ? `<span class="dlv-given">${esc(T('Handed over'))}</span>` : ''}${f.binary ? '' : badge(f)}</button>`);
+  const rows = d.files.slice(0, DLV_ROWS).map((f) => `<button type="button" class="dlv-row" data-dlv-view="${esc(f.relPath)}" title="${esc(T('Show the Changes'))}">${statusHtml(ctx, f.status)}<span class="mono notranslate dlv-name">${esc(f.relPath)}</span>${f.presented ? `<span class="dlv-given">${esc(T('Handed over'))}</span>` : ''}${f.binary ? '' : badge(f)}</button>`);
   const more = d.count - rows.length; // (every one of them is in View changes, which the button opens)
-  return `<div class="dlv-card" data-dlv-turn="${esc(d.turn || '')}"><div class="dlv-head">${ic('layers', 'inl')}<b>${esc(T('Deliverables'))}</b><span class="dlv-sub">${esc(T('{0} file(s) changed in this turn', d.count))}</span>${badge(d)}<button class="aux-mini" type="button" data-dlv-view="">${esc(T('View changes'))}</button>${ctx.undo ? `<button class="aux-mini" type="button" data-dlv-undo>${esc(T('Undo'))}</button>` : ''}</div><div class="dlv-list">${rows.join('')}${more > 0 ? `<button type="button" class="aux-mini more-btn" data-dlv-view="">${esc(T('+{0} more', more))}</button>` : ''}</div></div>`;
+  return `<div class="dlv-card" data-dlv-turn="${esc(d.turn || '')}"><div class="dlv-head">${ic('layers', 'inl')}<b>${esc(T('Deliverables'))}</b><span class="dlv-sub">${esc(T('{0} file(s) changed in this turn', d.count))}</span>${badge(d)}<button class="aux-mini" type="button" data-dlv-view="">${esc(T('View Changes'))}</button>${ctx.undo ? `<button class="aux-mini" type="button" data-dlv-undo>${esc(T('Undo'))}</button>` : ''}</div><div class="dlv-list">${rows.join('')}${more > 0 ? `<button type="button" class="aux-mini more-btn" data-dlv-view="">${esc(T('+{0} more', more))}</button>` : ''}</div></div>`;
 }
 // Every change one turn made, file by file (the server's net turn diff with its parts), for the View changes window.
 export function turnDiffHtml(net, ctx, focus = '') {
   const { esc, T } = ctx;
   const files = net?.files || [];
-  if (!files.length) return `<p class="muted">${esc(T('No file changes to show.'))}</p>`;
+  if (!files.length) return `<p class="muted">${esc(T('No file changes to show'))}</p>`;
   return files.map((f) => {
     const parts = f.binary ? `<div class="muted nc-bin">${esc(T('A binary file: no line changes to show.'))}</div>`
-      : (f.hunks || []).map((h) => `<div class="g-hunk"><div class="g-hunk-head"><span class="mono notranslate">${esc(h.header)}</span></div>${partHtml(ctx, h)}</div>`).join('') || `<div class="muted nc-bin">${esc(T('No line changes to show.'))}</div>`;
+      : (f.hunks || []).map((h) => `<div class="g-hunk"><div class="g-hunk-head"><span class="mono notranslate">${esc(h.header)}</span></div>${partHtml(ctx, h)}</div>`).join('') || `<div class="muted nc-bin">${esc(T('No line changes to show'))}</div>`;
     return `<div class="g-file td-file${norm(f.relPath) === norm(focus) ? ' focus' : ''}" data-td-file="${esc(f.relPath)}"><div class="g-file-row"><span class="mono g-path notranslate">${esc(f.relPath)}</span>${statusHtml(ctx, f.status)}${f.binary ? '' : badge(f)}</div>${parts}</div>`;
   }).join('');
 }
@@ -88,13 +88,13 @@ export async function mountNetChanges(box, ctx, s, { force = false } = {}) {
   if (!d?.enabled || !files.length) { box.innerHTML = ''; return; }
   ctx.onFound?.();
   const busy = !!ctx.busy?.();
-  box.innerHTML = `<div class="group-label" style="padding:4px 0 0">${esc(T('Changes since your last message ({0})', files.length))}</div>
+  box.innerHTML = `<div class="group-label" style="padding:4px 0 0">${esc(T('Changes Since Your Last Message ({0})', files.length))}</div>
     <div class="nc-help">${esc(T('Everything in the project folder that changed since then, commands included. Revert one part at a time.'))}</div>
     ${files.map((f, fi) => {
     const open = openFiles.has(f.relPath);
     const parts = !open ? '' : f.binary ? `<div class="muted nc-bin">${esc(T('A binary file: no line changes to show.'))}</div>`
-      : (f.hunks || []).map((h) => `<div class="g-hunk"><div class="g-hunk-head"><span class="mono notranslate">${esc(h.header)}</span>${busy ? '' : `<button class="aux-mini" data-nc-part="${fi}:${h.index}">${esc(T('Revert part'))}</button>`}</div>${partHtml(ctx, h)}</div>`).join('');
-    return `<div class="g-file"><div class="g-file-row"><button class="g-open" data-nc-open="${fi}" title="${esc(T('Show the changes'))}">${open ? '▾' : '▸'}</button><span class="mono g-path notranslate">${esc(f.relPath)}</span>${statusHtml(ctx, f.status)}${f.binary ? '' : badge(f)}</div>${parts}</div>`;
+      : (f.hunks || []).map((h) => `<div class="g-hunk"><div class="g-hunk-head"><span class="mono notranslate">${esc(h.header)}</span>${busy ? '' : `<button class="aux-mini" data-nc-part="${fi}:${h.index}">${esc(T('Revert Part'))}</button>`}</div>${partHtml(ctx, h)}</div>`).join('');
+    return `<div class="g-file"><div class="g-file-row"><button class="g-open" data-nc-open="${fi}" title="${esc(T('Show the Changes'))}">${open ? '▾' : '▸'}</button><span class="mono g-path notranslate">${esc(f.relPath)}</span>${statusHtml(ctx, f.status)}${f.binary ? '' : badge(f)}</div>${parts}</div>`;
   }).join('')}`;
   box.querySelectorAll('[data-nc-open]').forEach((b) => b.onclick = () => {
     const f = files[+b.dataset.ncOpen];
@@ -127,8 +127,8 @@ export async function mountScratch(box, ctx, s) {
   const where = s.workspace ? T('the project folder') : T('the Comedy Harness folder');
   box.innerHTML = `<div class="group-label" style="padding:4px 0 0">${esc(T('Scratchpad ({0})', files.length))}</div>
     <div class="nc-help">${esc(T('Drafts the AI made for this chat. Keep one to copy it to {0}.', where))}</div>
-    ${moreList(files.map((f, i) => `<div class="g-file"><div class="g-file-row"><span class="mono g-path notranslate" title="${esc(f.path)}" data-keep="title">${esc(f.name)}</span><span class="sp-size">${esc(ctx.fmtBytes(f.size) || T('Empty file'))}</span><button class="aux-mini" data-sp-keep="${i}">${esc(T('Keep'))}</button></div></div>`), 50, `scratch:${s.id}`)}
-    <div class="aux-actions"><button class="aux-mini" data-sp="open">${esc(T('Open folder'))}</button><button class="aux-mini danger" data-sp="clear">${esc(T('Clear scratchpad'))}</button></div>`;
+    ${moreList(files.map((f, i) => `<div class="g-file"><div class="g-file-row"><span class="mono g-path notranslate" title="${esc(f.path)}" data-keep="title">${esc(f.name)}</span><span class="sp-size">${esc(ctx.fmtBytes(f.size) || T('Empty File'))}</span><button class="aux-mini" data-sp-keep="${i}">${esc(T('Keep'))}</button></div></div>`), 50, `scratch:${s.id}`)}
+    <div class="aux-actions"><button class="aux-mini" data-sp="open">${esc(T('Open Folder'))}</button><button class="aux-mini danger" data-sp="clear">${esc(T('Clear Scratchpad'))}</button></div>`;
   box.querySelectorAll('[data-sp-keep]').forEach((b) => b.onclick = async () => {
     const f = files[+b.dataset.spKeep];
     b.disabled = true;
@@ -152,10 +152,10 @@ export async function openBranchDiff(ctx, s, name) {
   try { d = await ctx.api(`/api/worktrees/diff?workspace=${enc(s.workspace)}&branch=${enc(name)}`); } catch (e) { ctx.toast(e.message, true); return; }
   const files = d.files || [];
   ctx.openModal(`<h2>${esc(T('Changes on {0}', name))}</h2>
-    <p class="sub">${esc(files.length ? T('{0} file(s) changed since this branch left the current one.', files.length) : T('This branch has no changes the current one does not have.'))}</p>
+    <p class="sub">${esc(files.length ? T('{0} file(s) changed since this branch left the current one.', files.length) : T('This branch has no changes the current one doesn’t have.'))}</p>
     ${files.length ? `<div class="wt-files">${files.map((f) => `<div class="dlv-row">${statusHtml(ctx, f.status)}<span class="mono notranslate dlv-name">${esc(f.path)}</span>${f.binary ? '' : badge(f)}</div>`).join('')}</div>
     <pre class="task-log wt-diff notranslate">${ctx.diffHtml(d.diff || '')}</pre>${d.truncated ? `<div class="nc-help">${esc(T('The diff is cut off here.'))}</div>` : ''}` : ''}
-    <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Close'))}</button>${files.length ? `<button class="btn primary" data-x="merge">${esc(T('Merge into current branch'))}</button>` : ''}</div>`, (el) => {
+    <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Close'))}</button>${files.length ? `<button class="btn primary" data-x="merge">${esc(T('Merge into Current Branch'))}</button>` : ''}</div>`, (el) => {
     ctx.backdropCloses?.();
     el.querySelector('[data-x=close]').onclick = ctx.closeModal;
     const m = el.querySelector('[data-x=merge]');
@@ -169,9 +169,9 @@ function conflictChoice(ctx, name, conflicts) {
     let done = false;
     const end = (v) => { if (done) return; done = true; ctx.closeModal(); resolve(v); };
     const shown = nameList(conflicts);
-    ctx.openModal(`<h2>${esc(T('Merge conflicts'))}</h2>
+    ctx.openModal(`<h2>${esc(T('Merge Conflicts'))}</h2>
       <p class="sub">${esc(T('{0} and the current branch both changed the same lines in: {1}. The merge was stopped, so nothing changed yet.', name, shown))}</p>
-      <div class="modal-actions"><button class="btn" data-x="no">${esc(T('Cancel'))}</button><button class="btn" data-x="keep">${esc(T('Fix them myself'))}</button><button class="btn primary" data-x="ai">${esc(T('Let the AI resolve them'))}</button></div>`, (el) => {
+      <div class="modal-actions"><button class="btn" data-x="no">${esc(T('Cancel'))}</button><button class="btn" data-x="keep">${esc(T('Fix Them Myself'))}</button><button class="btn primary" data-x="ai">${esc(T('Let the AI Resolve Them'))}</button></div>`, (el) => {
       el.querySelector('[data-x=no]').onclick = () => end('');
       el.querySelector('[data-x=keep]').onclick = () => end('keep');
       el.querySelector('[data-x=ai]').onclick = () => end('ai');
@@ -187,12 +187,12 @@ export async function mergeBranch(ctx, s, name) {
   try { r = await go(false); } catch (e) { ctx.toast(e.message, true); return; }
   if (r.merged) { ctx.toast(T('Merged {0} into {1}.', name, r.into || into)); ctx.rerender(); return; }
   if (r.dirty?.length) { ctx.toast(T('Commit or stash your {0} uncommitted change(s) first, then merge.', r.dirty.length), true); return; }
-  if (!r.conflicts?.length) { ctx.toast(r.error || T('It did not work.'), true); return; }
+  if (!r.conflicts?.length) { ctx.toast(r.error || T('It didn’t work.'), true); return; }
   const pick = await conflictChoice(ctx, name, r.conflicts);
   if (!pick) return;
   try { r = await go(true); } catch (e) { ctx.toast(e.message, true); return; }
   ctx.rerender();
-  if (!r.inProgress) { if (r.merged) ctx.toast(T('Merged {0} into {1}.', name, r.into || into)); else ctx.toast(r.error || T('It did not work.'), true); return; }
+  if (!r.inProgress) { if (r.merged) ctx.toast(T('Merged {0} into {1}.', name, r.into || into)); else ctx.toast(r.error || T('It didn’t work.'), true); return; }
   const list = (r.conflicts || []).join(', ');
   if (pick === 'ai') ctx.askAi(T('Resolve the merge conflicts from merging {0} into {1} in: {2}. Keep what both sides meant, remove the conflict markers, then stage the files and finish the merge with git commit.', name, r.into || into, list));
   else ctx.toast(T('The merge is open with conflicts in {0} file(s). Fix them, then commit.', (r.conflicts || []).length));

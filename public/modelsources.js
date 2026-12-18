@@ -1,16 +1,16 @@
-// Settings → Models & keys: the model sources beside API keys (roadmap steps 17-19).
+// Settings → Models & Keys: the model sources beside API keys (roadmap steps 17-19).
 //   Model servers on this PC  LM Studio, llama.cpp, vLLM and Strata found on their usual ports, plus ones added by hand
 //                             (lib/localengines.js; GET /api/local-engines, POST /api/local-engines/load|unload).
 //                             A saved one can start with Comedy Harness, like Ollama (lib/serverstart.js; POST
 //                             /api/local-engines/autostart|start); Strata's saved profiles can be added before they run
 //                             (GET /api/local-engines/strata).
 //   Sign in to a provider     the user's own OAuth app, device code or browser (lib/provideroauth.js)
-//   Prices & spending         the models.dev catalog and spend caps
+//   Prices & Spending         the models.dev catalog and spend caps
 //   Check providers           one real turn per provider with a key (public/providercheck.js, roadmap Step 20)
 // ctx: { api, esc, T, toast, confirmDialog, openModal, closeModal, getSettings, putSettings, refreshSettings, reloadModels, back, providers }
 
 import { pickCheckModel, CHECK_LABELS } from '/providercheck.js';
-import { num, dateLocale } from '/i18n.js';
+import { num, dateLocale, tl as Tl } from '/i18n.js';
 import { ctxText } from '/ctxtext.js';
 
 const ic = (n) => `<svg class="ic sm" aria-hidden="true"><use href="#i-${n}"/></svg>`;
@@ -23,7 +23,7 @@ const sameHost = (a, b) => {
     return h(x) === h(y) && p(x) === p(y);
   } catch { return hostOf(a) === hostOf(b); }
 };
-const KIND = { lmstudio: 'LM Studio', llamacpp: 'llama.cpp', vllm: 'vLLM', strata: 'Strata', 'openai-compat': 'OpenAI-compatible' };
+const KIND = { lmstudio: 'LM Studio', llamacpp: 'llama.cpp', vllm: 'vLLM', strata: 'Strata', 'openai-compat': 'OpenAI-Compatible' };
 
 // ---------------------------------------------------------------- model servers on this PC
 let localEnginePollTimer = 0;
@@ -38,7 +38,7 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
   // "Start it when Comedy Harness opens", and the command it starts with once that is known.
   const autoLine = (id, conf) => `<label class="check le-auto"><input type="checkbox" data-le-auto="${esc(id)}" ${conf?.line && conf.autoStart ? 'checked' : ''}> <span>${esc(T('Start it when Comedy Harness opens'))}</span></label>${conf?.line ? `<div class="help mono notranslate le-line">${esc(conf.line)}</div>` : ''}`;
   const modelLine = (eng, m) => {
-    const caps = ['vision', 'tools', 'think'].filter((c) => (c === 'tools' ? m.tools !== false : m[c])).map((c) => `<span class="badge ${c === 'think' ? 'thinking' : c}">${c === 'think' ? 'thinking' : c}</span>`).join(' ');
+    const caps = ['vision', 'tools', 'think'].filter((c) => (c === 'tools' ? m.tools !== false : m[c])).map((c) => `<span class="badge ${c === 'think' ? 'thinking' : c}">${esc(Tl(c === 'think' ? 'thinking' : c))}</span>`).join(' ');
     const info = [ctxText(m.ctx, num), m.loaded === false ? T('not loaded') : eng.supportsLoadUnload ? T('loaded') : ''].filter(Boolean).join(' · ');
     const act = eng.supportsLoadUnload ? `<button class="btn small" data-le="${m.loaded === false ? 'load' : 'unload'}" data-engine="${esc(eng.id)}" data-model="${esc(m.id)}">${esc(T(m.loaded === false ? 'Load' : 'Unload'))}</button>` : '';
     return `<div class="sub-line le-model"><span class="t-name notranslate">${esc(m.name || m.id)}</span> ${caps}<span class="t-arg">${esc(info)}</span>${act}</div>`;
@@ -71,16 +71,16 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
       : '';
     rows.push(`<div class="model-row"><div class="grow"><div class="mr-name notranslate">${esc(c.name)}</div><div class="mr-info">${esc(hostOf(c.url))} · ${stateHtml}</div>${conf ? autoLine(conf.id, conf) : ''}</div>${start}<button class="btn small danger" data-le-remove="${i}">${esc(T('Remove'))}</button></div>`);
   });
-  openModal(`<h2>${esc(T('Model servers on this PC'))}</h2>
+  openModal(`<h2>${esc(T('Model Servers on This PC'))}</h2>
     <p class="sub">${esc(T('Besides Ollama: LM Studio, llama.cpp and vLLM are found on their usual ports. Their models show up in the model picker and never leave this PC.'))} ${esc(T('Saved servers start by themselves when Comedy Harness opens, like Ollama.'))}</p>
     <label class="check"><input type="checkbox" id="le-scan" ${r.scan !== false ? 'checked' : ''}> <span>${esc(T('Look for LM Studio, llama.cpp and vLLM on their usual ports'))}</span></label>
-    <div class="field" style="margin-top:12px"><label>${esc(T('Running now'))}</label>${rows.join('') || `<p class="muted" style="margin:4px 0">${esc(T('None found. Start LM Studio’s server, llama-server or vLLM, then look again.'))}</p>`}</div>
-    <div class="field" id="le-strata" style="margin-top:14px" hidden><label>${esc(T('Strata on this PC'))}</label><div id="le-strata-rows"></div></div>
-    <div class="field" style="margin-top:14px"><label>${esc(T('Add a server'))}</label>
+    <div class="field" style="margin-top:12px"><label>${esc(T('Running Now'))}</label>${rows.join('') || `<p class="muted" style="margin:4px 0">${esc(T('None found. Start LM Studio’s server, llama-server or vLLM, then look again.'))}</p>`}</div>
+    <div class="field" id="le-strata" style="margin-top:14px" hidden><label>${esc(T('Strata on This PC'))}</label><div id="le-strata-rows"></div></div>
+    <div class="field" style="margin-top:14px"><label>${esc(T('Add a Server'))}</label>
       <div class="field-row"><input type="text" id="le-name" placeholder="${esc(T('Name'))}" autocomplete="off"><input type="url" id="le-url" class="mono notranslate" placeholder="http://127.0.0.1:5000/v1" spellcheck="false"></div>
-      <input type="text" id="le-cmd" class="mono notranslate" style="margin-top:6px" placeholder="${esc(T('Start command (optional)'))}: llama-server -m model.gguf --port 5000" spellcheck="false" autocomplete="off">
-      <div class="help">${esc(T('Any server on this PC that speaks the OpenAI API. Addresses outside this PC are not used.'))}</div></div>
-    <div class="modal-actions"><button class="btn" data-x="again">${ic('refresh')} ${esc(T('Look again'))}</button><div class="spacer"></div><button class="btn" data-x="close">${esc(T('Close'))}</button><button class="btn primary" data-x="add">${esc(T('Add'))}</button></div>`, (el) => {
+      <input type="text" id="le-cmd" class="mono notranslate" style="margin-top:6px" placeholder="${esc(T('Start Command (optional)'))}: llama-server -m model.gguf --port 5000" spellcheck="false" autocomplete="off">
+      <div class="help">${esc(T('Any server on this PC that speaks the OpenAI API. Addresses outside this PC aren’t used.'))}</div></div>
+    <div class="modal-actions"><button class="btn" data-x="again">${ic('refresh')} ${esc(T('Look Again'))}</button><div class="spacer"></div><button class="btn" data-x="close">${esc(T('Close'))}</button><button class="btn primary" data-x="add">${esc(T('Add'))}</button></div>`, (el) => {
     const done = async () => { await ctx.reloadModels(); };
     const startingIds = (r.configured || []).filter((t) => t.starting).map((t) => t.id);
     el.querySelector('[data-x=close]').onclick = () => {
@@ -191,24 +191,24 @@ export async function openProviderSignInModal(ctx, { provider = '' } = {}) {
   const name = (id) => ctx.providers.find((p) => p.id === id)?.name || id;
   const rows = Object.entries(all).map(([id, s]) => {
     const run = s.run;
-    const state = s.signedIn ? `<span style="color:var(--ok)">${esc(T('Signed in'))}</span>${s.hasRefresh ? ` · ${esc(T('renews itself'))}` : ''}`
+    const state = s.signedIn ? `<span style="color:var(--ok)">${esc(T('Signed In'))}</span>${s.hasRefresh ? ` · ${esc(T('renews itself'))}` : ''}`
       : run?.status === 'waiting' ? (run.flow === 'device' ? `${esc(T('Enter the code {0} at', run.userCode))} <a href="${esc(run.url)}" target="_blank" rel="noopener" class="notranslate">${esc(hostOf(run.url))}</a>` : esc(T('Finish signing in in your browser…')))
-        : run?.status === 'error' ? `<span style="color:var(--bad)">${esc(run.error)}</span>` : esc(T('Not signed in'));
+        : run?.status === 'error' ? `<span style="color:var(--bad)">${esc(run.error)}</span>` : esc(T('Not Signed In'));
     return `<div class="model-row" data-si="${esc(id)}"><div class="grow"><div class="mr-name notranslate">${esc(name(id))}</div><div class="mr-info">${state}</div></div>
-      ${s.signedIn ? `<button class="btn small" data-si-act="out">${esc(T('Sign out'))}</button>` : s.configured ? `<button class="btn small primary" data-si-act="in">${esc(T('Sign in'))}</button>` : ''}
+      ${s.signedIn ? `<button class="btn small" data-si-act="out">${esc(T('Sign Out'))}</button>` : s.configured ? `<button class="btn small primary" data-si-act="in">${esc(T('Sign In'))}</button>` : ''}
       <button class="btn small" data-si-act="edit">${esc(T('Edit'))}</button></div>`;
   }).join('');
   const f = (key, label, val, ph = '', type = 'text') => `<div class="field"><label for="si-${key}">${esc(T(label))}</label><input type="${type}" id="si-${key}" class="${type === 'password' ? '' : 'mono notranslate'}" value="${esc(val || '')}" placeholder="${esc(ph)}" autocomplete="off" spellcheck="false"></div>`;
-  openModal(`<h2 data-si="1">${esc(T('Sign in to a provider'))}</h2>
+  openModal(`<h2 data-si="1">${esc(T('Sign In to a Provider'))}</h2>
     <p class="sub">${esc(T('For providers that offer sign-in instead of (or besides) an API key. Comedy Harness has no OAuth app of its own: register one in the provider’s developer settings with the address below, then enter it here. The token is encrypted on this PC and used as that provider’s key.'))}</p>
-    <div class="field"><label>${esc(T('Redirect address for your OAuth app'))}</label><input type="text" class="mono notranslate" readonly value="${esc(redirect)}" id="si-redirect"></div>
-    ${rows ? `<div class="field"><label>${esc(T('Your sign-ins'))}</label>${rows}</div>` : ''}
+    <div class="field"><label>${esc(T('Redirect Address for Your OAuth App'))}</label><input type="text" class="mono notranslate" readonly value="${esc(redirect)}" id="si-redirect"></div>
+    ${rows ? `<div class="field"><label>${esc(T('Your Sign-Ins'))}</label>${rows}</div>` : ''}
     <div class="field" style="margin-top:14px"><label for="si-prov">${esc(T('Provider'))}</label><select id="si-prov">${ctx.providers.map((p) => `<option value="${esc(p.id)}" ${p.id === pick ? 'selected' : ''}>${esc(p.id)}  ·  ${esc(p.name)}${all[p.id]?.signedIn ? '  ✓' : ''}</option>`).join('')}</select></div>
-    <div class="field-row">${f('clientId', 'Client ID', cur.clientId)}${f('clientSecret', 'Client secret (optional)', '', cur.hasClientSecret ? T('Saved. Type to replace.') : '', 'password')}</div>
+    <div class="field-row">${f('clientId', 'Client ID', cur.clientId)}${f('clientSecret', 'Client Secret (optional)', '', cur.hasClientSecret ? T('Saved. Type to replace.') : '', 'password')}</div>
     ${f('authorizationEndpoint', 'Authorization URL (browser sign-in)', cur.authorizationEndpoint, 'https://…/authorize')}
-    ${f('deviceAuthorizationEndpoint', 'Device code URL (sign-in with a code)', cur.deviceAuthorizationEndpoint, 'https://…/device/code')}
+    ${f('deviceAuthorizationEndpoint', 'Device Code URL (sign-in with a code)', cur.deviceAuthorizationEndpoint, 'https://…/device/code')}
     <div class="field-row">${f('tokenEndpoint', 'Token URL', cur.tokenEndpoint, 'https://…/token')}${f('scopes', 'Scopes', (cur.scopes || []).join(' '), 'openid offline_access')}</div>
-    <div class="modal-actions">${apps[pick] ? `<button class="btn danger" data-x="remove">${esc(T('Remove this app'))}</button>` : ''}<div class="spacer"></div><button class="btn" data-x="close">${esc(T('Close'))}</button><button class="btn primary" data-x="save">${esc(T('Save app'))}</button></div>`, (el) => {
+    <div class="modal-actions">${apps[pick] ? `<button class="btn danger" data-x="remove">${esc(T('Remove This App'))}</button>` : ''}<div class="spacer"></div><button class="btn" data-x="close">${esc(T('Close'))}</button><button class="btn primary" data-x="save">${esc(T('Save App'))}</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = () => { clearTimeout(signInTimer); closeModal(); ctx.back?.(); };
     el.querySelector('#si-redirect').onclick = (e) => e.target.select();
     el.querySelector('#si-prov').onchange = (e) => openProviderSignInModal(ctx, { provider: e.target.value });
@@ -234,7 +234,7 @@ export async function openProviderSignInModal(ctx, { provider = '' } = {}) {
       const id = b.closest('[data-si]').dataset.si;
       if (b.dataset.siAct === 'edit') { openProviderSignInModal(ctx, { provider: id }); return; }
       try {
-        if (b.dataset.siAct === 'out') { await api('/api/provider-oauth/logout', { method: 'POST', body: JSON.stringify({ provider: id, revoke: true }) }); toast(T('Signed out of {0}.', name(id))); await ctx.reloadModels(); }
+        if (b.dataset.siAct === 'out') { await api('/api/provider-oauth/logout', { method: 'POST', body: JSON.stringify({ provider: id, revoke: true }) }); toast(T('Signed out of {0}', name(id))); await ctx.reloadModels(); }
         else { b.disabled = true; await api('/api/provider-oauth/start', { method: 'POST', body: JSON.stringify({ provider: id }) }); }
       } catch (e) { toast(e.message, true); }
       openProviderSignInModal(ctx, { provider: pick });
@@ -263,15 +263,15 @@ export async function openPricesModal(ctx) {
   const cat = await api('/api/models-catalog').catch(() => null);
   const when = cat?.syncedAt ? new Date(cat.syncedAt).toLocaleString(dateLocale()) : '';
   const usd = (v) => (Number(v) > 0 ? String(Number(v)) : '');
-  openModal(`<h2>${esc(T('Prices & spending'))}</h2>
+  openModal(`<h2>${esc(T('Prices & Spending'))}</h2>
     <label class="check"><input type="checkbox" id="pr-sync" ${st.modelsCatalogSync ? 'checked' : ''}> <span><b>${esc(T('Keep model details fresh from models.dev'))}</b> ${esc(T('Context windows, prices per million tokens and new models, checked once a day. Off: the list built into this version is used.'))}</span></label>
-    <div class="aux-actions" style="margin:2px 0 0 26px;align-items:center"><span class="muted" style="font-size:12px;flex:1" id="pr-state">${esc(cat?.synced ? T('Updated {0} · {1} models', when, num(cat.models)) : T('Using the built-in list ({0} models)', num(cat?.models || 0)))}</span><button class="btn small" id="pr-refresh">${esc(T('Update now'))}</button></div>
+    <div class="aux-actions" style="margin:2px 0 0 26px;align-items:center"><span class="muted" style="font-size:12px;flex:1" id="pr-state">${esc(cat?.synced ? T('Updated {0} · {1} models', when, num(cat.models)) : T('Using the built-in list ({0} models)', num(cat?.models || 0)))}</span><button class="btn small" id="pr-refresh">${esc(T('Update Now'))}</button></div>
     <label class="check" style="margin-top:16px"><input type="checkbox" id="pr-compact" ${st.apiCompact400k !== false ? 'checked' : ''}> <span><b>${esc(T('Compact chats with API models at 400k tokens'))}</b> ${esc(T('Long chats fold their oldest messages into a summary at 400k tokens instead of at 80% of the model’s window, so each message sends less. Local models keep their own window.'))}</span></label>
     <div class="help pr-compact-warn${st.apiCompact400k !== false ? ' hidden' : ''}" id="pr-compact-warn">${esc(T('Off: a chat with a 1M-token model grows to about 800k tokens before it compacts, and every message sends all of it again. Your API bill can be much higher.'))}</div>
-    <div class="field" style="margin-top:16px"><label>${esc(T('Spend caps'))}</label>
-      <div class="field-row"><div class="field"><label for="pr-chat">${esc(T('Per-chat cap (USD)'))}</label><input type="number" id="pr-chat" min="0" step="0.5" value="${esc(usd(st.spendCapChat))}" placeholder="${esc(T('Off'))}"></div>
-        <div class="field"><label for="pr-day">${esc(T('Daily cap (USD)'))}</label><input type="number" id="pr-day" min="0" step="0.5" value="${esc(usd(st.spendCapDaily))}" placeholder="${esc(T('Off'))}"></div>
-        <div class="field"><label for="pr-warn">${esc(T('Warn at (%)'))}</label><input type="number" id="pr-warn" min="10" max="100" step="5" value="${Math.round((st.spendWarnAt || 0.8) * 100)}"></div></div>
+    <div class="field" style="margin-top:16px"><label>${esc(T('Spend Caps'))}</label>
+      <div class="field-row"><div class="field"><label for="pr-chat">${esc(T('Per-Chat Cap (USD)'))}</label><input type="number" id="pr-chat" min="0" step="0.5" value="${esc(usd(st.spendCapChat))}" placeholder="${esc(T('Off'))}"></div>
+        <div class="field"><label for="pr-day">${esc(T('Daily Cap (USD)'))}</label><input type="number" id="pr-day" min="0" step="0.5" value="${esc(usd(st.spendCapDaily))}" placeholder="${esc(T('Off'))}"></div>
+        <div class="field"><label for="pr-warn">${esc(T('Warn At (%)'))}</label><input type="number" id="pr-warn" min="10" max="100" step="5" value="${Math.round((st.spendWarnAt || 0.8) * 100)}"></div></div>
       <div class="help">${esc(T('Pauses the agent before the next model call when a cap is reached. Costs use the provider’s reported cost, or the prices above. Local models are free unless priced.'))}</div></div>
     <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Cancel'))}</button><button class="btn primary" data-x="save">${esc(T('Save'))}</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = () => { closeModal(); ctx.back?.(); };
@@ -279,8 +279,8 @@ export async function openPricesModal(ctx) {
     el.querySelector('#pr-refresh').onclick = async (e) => {
       const b = e.currentTarget; b.disabled = true; el.querySelector('#pr-state').textContent = T('Updating…');
       const r = await api('/api/models-catalog/refresh', { method: 'POST', body: '{}' }).catch((err) => ({ ok: false, error: err.message }));
-      if (r.ok) { toast(T('Model details updated ({0} models).', num(r.mergedModels))); await ctx.reloadModels(); }
-      else toast(T('Could not update: {0}', r.error || ''), true);
+      if (r.ok) { toast(T('Model details updated ({0} models)', num(r.mergedModels))); await ctx.reloadModels(); }
+      else toast(T('Couldn’t update: {0}', r.error || ''), true);
       openPricesModal(ctx);
     };
     el.querySelector('[data-x=save]').onclick = async () => {
@@ -302,9 +302,9 @@ export function openProviderCheckModal(ctx) {
   const pick = (p) => pickCheckModel(p.id, p.models || []);
   const row = (p) => `<div class="pc-item" data-pc="${esc(p.id)}"><div class="model-row"><div class="grow"><div class="mr-name notranslate">${esc(p.name)}</div></div>
     <input class="pc-model notranslate" value="" placeholder="${esc(pick(p))}" aria-label="${esc(T('Model'))}" spellcheck="false"><span class="pc-state mr-info">${esc(T('Not checked yet'))}</span></div><div class="pc-rows" hidden></div></div>`;
-  openModal(`<h2>${esc(T('Check providers'))}</h2>
+  openModal(`<h2>${esc(T('Check Providers'))}</h2>
     <div class="help">${esc(T('Sends one real two-step turn to each provider with a key, as a chat would: a tool call, then an answer from the tool’s result. It checks streaming, tool calls, usage, cached tokens and cost, and costs a few thousand tokens per provider.'))}</div>
-    ${list.length ? list.map(row).join('') : `<div class="help">${esc(T('No cloud provider has a key yet: add one in Settings → Models & keys.'))}</div>`}
+    ${list.length ? list.map(row).join('') : `<div class="help">${esc(T('No cloud provider has a key yet: add one in Settings → Models & Keys.'))}</div>`}
     <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Close'))}</button>${list.length ? `<button class="btn primary" data-x="run">${esc(T('Check'))}</button>` : ''}</div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = () => { closeModal(); ctx.back?.(); };
     const run = el.querySelector('[data-x=run]');

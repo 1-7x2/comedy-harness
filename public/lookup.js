@@ -65,7 +65,7 @@ export function gapTerm(reply, userText) {
   for (let c of cands) {
     c = c.trim().replace(/^(?:the|a|an)\s+/i, '').replace(/[?.!,:;]+$/, '');
     if (!c || c.length > 60 || FILLER.test(c) || /^\d+$/.test(c)) continue;
-    // Shorten a phrase to the part the user wrote ("the MCP server" -> "MCP server" or "MCP").
+    // Shorten a phrase to the part the user wrote ("the MCP server" -> "MCP Server" or "MCP").
     const words = c.split(/\s+/);
     for (let n = words.length; n >= 1; n--) {
       for (let i = 0; i + n <= words.length; i++) {

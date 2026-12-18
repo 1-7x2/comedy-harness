@@ -14,13 +14,13 @@
 //   skill true: one of the AI's own tools (its badge in the menu)
 
 export const COMMAND_GROUPS = [
-  ['chats', 'Chats'], ['modes', 'Modes and models'], ['code', 'Code'], ['git', 'Git and GitHub'], ['files', 'Files, pictures and documents'],
-  ['notes', 'Notes and memory'], ['auto', 'Works by itself'], ['app', 'App and terminal'], ['fun', 'Numbers and fun'],
+  ['chats', 'Chats'], ['modes', 'Modes and Models'], ['code', 'Code'], ['git', 'Git and GitHub'], ['files', 'Files, Pictures and Documents'],
+  ['notes', 'Notes and Memory'], ['auto', 'Works by Itself'], ['app', 'App and Terminal'], ['fun', 'Numbers and Fun'],
 ];
 
 export const COMMANDS = [
   // Chats
-  { c: '/new', also: ['/clear'], g: 'chats', in: 'ati', d: 'Start a new conversation', find: 'fresh reset empty' },
+  { c: '/new', also: ['/clear'], g: 'chats', in: 'ati', d: 'Start a new chat', find: 'fresh reset empty' },
   { c: '/compact', g: 'chats', in: 'ati', d: 'Summarize older messages to free up context. Add what to keep: /compact <focus>', next: 'what to keep', find: 'shorten tokens full memory' },
   { c: '/handoff', g: 'chats', in: 'ati', d: 'Start a new chat from a short brief of this one: /handoff <next goal>', next: 'the next goal', find: 'continue move' },
   { c: '/tree', g: 'chats', in: 'at', d: 'The branches of this chat: switch to one, or carry a summary over', nextT: 'a number, or summarize and a number', find: 'versions history' },
@@ -50,14 +50,14 @@ export const COMMANDS = [
 
   // Modes and models
   { c: '/mode', g: 'modes', in: 'ati', d: 'Switch mode, your own ones too: /mode <name>', next: 'agent, plan, goal, boost, chat…', find: 'switch change' },
-  { c: '/plan', g: 'modes', in: 'ati', d: 'Switch to Plan mode', next: 'what to plan', find: 'read only think first' },
-  { c: '/agent', g: 'modes', in: 'ati', d: 'Switch to Agent mode', next: 'what to do', find: 'work tools' },
-  { c: '/chat', g: 'modes', in: 'ati', d: 'Switch to Chat mode (no file/cmd tools)', next: 'your message', find: 'talk' },
-  { c: '/goal', g: 'modes', in: 'ati', d: 'Autonomous multi-step Goal mode (optional prompt)', next: 'the goal', find: 'finish everything' },
-  { c: '/boost', g: 'modes', in: 'ati', d: 'High-rigor deep reasoning Boost mode (optional prompt)', next: 'what to do', find: 'careful quality' },
+  { c: '/plan', g: 'modes', in: 'ati', d: 'Switch to Plan Mode', next: 'what to plan', find: 'read only think first' },
+  { c: '/agent', g: 'modes', in: 'ati', d: 'Switch to Agent Mode', next: 'what to do', find: 'work tools' },
+  { c: '/chat', g: 'modes', in: 'ati', d: 'Switch to Chat Mode (no file/cmd tools)', next: 'your message', find: 'talk' },
+  { c: '/goal', g: 'modes', in: 'ati', d: 'Autonomous multi-step Goal Mode (optional prompt)', next: 'the goal', find: 'finish everything' },
+  { c: '/boost', g: 'modes', in: 'ati', d: 'High-rigor deep reasoning Boost Mode (optional prompt)', next: 'what to do', find: 'careful quality' },
   { c: '/grill-me', g: 'modes', in: 'ati', d: 'Interactive architecture/design interview to resolve decisions', next: 'the subject', find: 'questions plan' },
   { c: '/think', also: ['/effort'], g: 'modes', in: 'ati', d: 'Thinking: /think off|on|low|medium|high', next: 'off, on, low, medium or high', find: 'reasoning smart' },
-  { c: '/fast', g: 'modes', in: 'ati', d: 'Fast mode: the fast model from Settings, or thinking off (again: back)', find: 'speed quick' },
+  { c: '/fast', g: 'modes', in: 'ati', d: 'Fast Mode: the fast model from Settings, or thinking off (again: back)', find: 'speed quick' },
   { c: '/model', g: 'modes', in: 'ati', d: 'Choose the model for this chat: /model <name>', next: 'a model’s name', find: 'switch change ai' },
   { c: '/models', g: 'modes', in: 'a', d: 'Manage local Ollama models', find: 'download pull delete' },
   { c: '/perm', g: 'modes', in: 'ati', d: 'What the AI may do without asking: /perm ask, reads, workspace, sandbox, auto, dontask or turbo', next: 'ask, reads, workspace, sandbox, auto, dontask or turbo', find: 'permission approval allow safety' },
@@ -114,7 +114,7 @@ export const COMMANDS = [
   { c: '/skills', g: 'app', in: 'at', d: 'Every skill and command you can use', find: 'prompts playbooks guides commands' },
   { c: '/customizations', g: 'app', in: 'a', d: 'Open Customizations (Skills, Rules, REA, MCP)', find: 'settings plugins' },
   { c: '/reload-skills', also: ['/reload'], g: 'app', in: 'ati', d: 'Reload skills and customizations', find: 'refresh extensions' },
-  { c: '/focus', g: 'app', in: 'a', d: 'Focus mode on or off (Alt+Shift+F)', find: 'hide clean screen' },
+  { c: '/focus', g: 'app', in: 'a', d: 'Focus Mode on or off (Alt+Shift+F)', find: 'hide clean screen' },
   { c: '/cli', g: 'app', in: 'a', d: 'Open the terminal CLI in a new window (same chats)', find: 'console' },
   { c: '/offline', g: 'app', in: 'at', d: 'What won’t work without internet', find: 'wifi connection' },
   { c: '/update', g: 'app', in: 'at', d: 'Update plugins and restart MCP servers', find: 'upgrade version' },

@@ -12,7 +12,7 @@ import { spawn } from 'node:child_process';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-// Crash reports stay on this PC (Settings → Save a support bundle lists them); nothing is uploaded.
+// Crash reports stay on this PC (Settings → Save a Support Bundle lists them); nothing is uploaded.
 try { crashReporter.start({ uploadToServer: false, compress: true }); process.env.COMEDY_CRASH_DUMPS = app.getPath('crashDumps'); } catch { /* not available */ }
 registerSchemes();
 
@@ -34,7 +34,7 @@ const setupMode = process.argv.includes('--uninstall') ? 'uninstall' : process.a
 if (setupMode) {
   import('./setupmode.js').then((m) => m.runSetupMode(setupMode)).catch(async (e) => {
     // In the language the setup was set to; code 1 tells the setup that started it (install.sh, the setup program) it failed.
-    let lead = 'The setup couldn\'t start';
+    let lead = 'The setup couldn’t start';
     try { lead = (await import('../lib/setup/index.js')).uiText(process.env.COMEDY_DATA || path.join(app.getPath('appData'), 'Comedy Harness', 'data'), lead); } catch { /* English */ }
     dialog.showErrorBox('Comedy Harness', `${lead}\n\n${String(e?.stack || e)}`);
     app.exit(1);
@@ -151,7 +151,7 @@ if (setupMode) {
       // The page blocks closing while the agent is working; ask instead of silently refusing.
       w.webContents.on('will-prevent-unload', (e) => {
         const choice = dialog.showMessageBoxSync(w, {
-          type: 'question', buttons: [server.serverT('Close anyway'), server.serverT('Keep working')], defaultId: 1, cancelId: 1,
+          type: 'question', buttons: [server.serverT('Close Anyway'), server.serverT('Keep Working')], defaultId: 1, cancelId: 1,
           title: 'Comedy Harness', message: server.serverT('The agent is still working.'), detail: server.serverT('Closing now stops it mid-act. Close anyway?'),
         });
         if (choice === 0) e.preventDefault();
@@ -182,7 +182,7 @@ if (setupMode) {
       server = await import('../server.js');
       base = `http://127.0.0.1:${await server.ready}`;
     } catch (e) {
-      dialog.showErrorBox('Comedy Harness could not start', String(e?.stack || e));
+      dialog.showErrorBox('Comedy Harness couldn’t start', String(e?.stack || e));
       app.quit();
       return;
     }
@@ -212,7 +212,7 @@ if (setupMode) {
     // Windows' own folder picker (the browser version runs a PowerShell one: server.js pickFolder).
     ipcMain.handle('ch:pick-folder', async (e, { start, title } = {}) => {
       if (!fromApp(e)) return '';
-      const r = await dialog.showOpenDialog(senderWin(e), { title: String(title || 'Choose a folder'), defaultPath: start || undefined, properties: ['openDirectory', 'createDirectory', 'dontAddToRecent'] });
+      const r = await dialog.showOpenDialog(senderWin(e), { title: String(title || 'Choose a Folder'), defaultPath: start || undefined, properties: ['openDirectory', 'createDirectory', 'dontAddToRecent'] });
       return r.canceled ? '' : (r.filePaths[0] || '');
     });
     // A chat in a window of its own.
@@ -246,7 +246,7 @@ if (setupMode) {
     // Picking an element on the page shown in this window (the live view).
     ipcMain.handle('ch:browser-pick', async (e, { chatId } = {}) => (fromApp(e) ? global.electronBrowserPick(String(chatId || '') || browser.chatInWindow(senderWin(e)) || 'default').catch(() => null) : null));
 
-    // Artifacts: a page in a window of its own ("Open as app"; slides full screen with Present), or printed to a PDF
+    // Artifacts: a page in a window of its own ("Open as App"; slides full screen with Present), or printed to a PDF
     // file you choose. Only the app's own artifact addresses.
     const artifactUrl = (u) => /^comedy-art:\/\/[0-9a-f]{20}\/$/.test(String(u)) || new RegExp(`^http://127\\.0\\.0\\.1:\\d+/~artifact/[0-9a-f]{20}$`).test(String(u));
     ipcMain.handle('ch:open-app', (e, { url, title, full } = {}) => {
@@ -278,8 +278,8 @@ if (setupMode) {
     // files can go. Only once the uninstaller has really started: if it can't, the app stays and says why.
     global.electronStartUninstall = () => new Promise((resolve) => {
       let c;
-      try { c = spawn(process.execPath, app.isPackaged ? ['--uninstall'] : [path.resolve(process.argv[1] || '.'), '--uninstall'], { detached: true, stdio: 'ignore' }); } catch (e) { resolve({ ok: false, error: `The uninstaller could not start: ${e.message}` }); return; }
-      c.once('error', (e) => resolve({ ok: false, error: `The uninstaller could not start: ${e.message}` }));
+      try { c = spawn(process.execPath, app.isPackaged ? ['--uninstall'] : [path.resolve(process.argv[1] || '.'), '--uninstall'], { detached: true, stdio: 'ignore' }); } catch (e) { resolve({ ok: false, error: `The uninstaller couldn’t start: ${e.message}` }); return; }
+      c.once('error', (e) => resolve({ ok: false, error: `The uninstaller couldn’t start: ${e.message}` }));
       c.once('spawn', () => { c.unref(); setTimeout(() => { quitting.value = true; app.quit(); }, 500); resolve({ ok: true }); });
     });
     app.on('before-quit', () => { quitting.value = true; });

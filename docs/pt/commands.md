@@ -17,57 +17,57 @@
 
 Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhada: seus outros nomes, o que pode vir depois e onde cada um funciona (no app, na CLI de terminal ou em uma IDE conectada via ACP). Digite `/` na caixa de mensagem ou pressione Tab no chat do terminal para procurar e escolher um, ou execute `/help` dentro de uma conversa. Veja [CLI de terminal e comandos](cli.md) para `!command`, opções do shell e ferramentas de conversa.
 
-**Nesta página:** [Chats](#chats) · [Modos e modelos](#modes) · [Código](#code) · [Git e GitHub](#git) · [Arquivos, imagens e documentos](#files) · [Notas e memória](#notes) · [Funciona sozinho](#auto) · [App e terminal](#app) · [Números e diversão](#fun) · [Prompts salvos](#saved-prompts)
+**Nesta página:** [Conversas](#chats) · [Modos e Modelos](#modes) · [Código](#code) · [Git e GitHub](#git) · [Arquivos, Imagens e Documentos](#files) · [Notas e Memória](#notes) · [Funciona Sozinho](#auto) · [App e Terminal](#app) · [Números e Diversão](#fun) · [Prompts Salvos](#saved-prompts)
 
 <a id="chats"></a>
 
-## Chats
+## Conversas
 
 | Comando | O que faz | O que pode vir depois | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/new`, `/clear` | Começar uma nova conversa |  | ✓ | ✓ | ✓ |
 | `/compact` | Resume mensagens mais antigas para liberar contexto. Adicione o que manter: /compact &lt;foco&gt; | o que manter | ✓ | ✓ | ✓ |
-| `/handoff` | Inicia um novo chat a partir de um resumo curto deste: /handoff &lt;próximo objetivo&gt; | o próximo objetivo | ✓ | ✓ | ✓ |
-| `/tree` | Os branches deste chat: mude para um deles ou leve um resumo junto | Terminal: um número, ou summarize e um número | ✓ | ✓ |  |
+| `/handoff` | Inicia uma nova conversa a partir de um resumo curto desta: /handoff &lt;próximo objetivo&gt; | o próximo objetivo | ✓ | ✓ | ✓ |
+| `/tree` | Os branches desta conversa: mude para um deles ou leve um resumo junto | Terminal: um número, ou summarize e um número | ✓ | ✓ |  |
 | `/rewind` | Desfazer as alterações de arquivos da IA até uma mensagem | Terminal: um número da lista | ✓ | ✓ | ✓ |
 | `/retry` | Responder de novo à última mensagem. A resposta antiga fica como um ramo |  | ✓ | ✓ | ✓ |
 | `/edit` | Mudar sua última mensagem e enviar de novo | o novo texto | ✓ | ✓ |  |
-| `/btw` | Uma pergunta paralela sobre este chat (não é adicionada) | sua pergunta (obrigatório) | ✓ | ✓ | ✓ |
+| `/btw` | Uma pergunta paralela sobre esta conversa (não é adicionada) | sua pergunta (obrigatório) | ✓ | ✓ | ✓ |
 | `/steer` | Enquanto a IA trabalha: ela lê isto no próximo passo, sem Parar (Ctrl+Enter) | o que mudar (obrigatório) | ✓ | ✓ |  |
 | `/inject` | Contexto para o próximo passo da IA, ou para sua próxima mensagem, sem um turno próprio | o contexto (obrigatório) | ✓ | ✓ |  |
-| `/recap` | Um resumo curto deste chat: o que foi feito e o que falta |  | ✓ | ✓ | ✓ |
+| `/recap` | Um resumo curto desta conversa: o que foi feito e o que falta |  | ✓ | ✓ | ✓ |
 | `/context` | O que enche a janela de contexto, parte por parte |  | ✓ | ✓ | ✓ |
 | `/cost` | Tokens usados nesta conversa (e o custo, quando o provedor informa) |  | ✓ | ✓ | ✓ |
 | `/status` | Modelo, modo, pasta, branch, acompanhamento de PR e loops |  | ✓ | ✓ | ✓ |
-| `/insights` | Um relatório dos seus chats: atividade, ferramentas, modelos, projetos | dias, como 30 | ✓ | ✓ | ✓ |
-| `/rename`, `/title` | Renomear este chat: /rename Novo nome | o novo nome | ✓ | ✓ | ✓ |
+| `/insights` | Um relatório das suas conversas: atividade, ferramentas, modelos, projetos | dias, como 30 | ✓ | ✓ | ✓ |
+| `/rename`, `/title` | Renomear esta conversa: /rename Novo nome | o novo nome | ✓ | ✓ | ✓ |
 | `/tag` | Marcar esta conversa: /tag work (/tag -work tira a marca) | uma etiqueta | ✓ | ✓ |  |
 | `/archive` | Esconder esta conversa das listas sem apagá-la |  | ✓ | ✓ |  |
 | `/unarchive` | Trazer uma conversa arquivada de volta para as listas |  | ✓ | ✓ |  |
-| `/fork` | Ramificar este chat em um novo |  | ✓ | ✓ |  |
+| `/fork` | Ramificar esta conversa em uma nova |  | ✓ | ✓ |  |
 | `/copy` | Copiar a última resposta |  | ✓ | ✓ |  |
 | `/export`, `/export-html` | Salvar esta conversa como arquivo: /export json (pode ser importado de novo), /export md ou /export html | json, md ou html · Terminal: json, md ou html, e um nome de arquivo | ✓ | ✓ | ✓ |
 | `/md` | Baixar esta conversa como Markdown | Terminal: um nome de arquivo | ✓ | ✓ |  |
 | `/trace` | Como a última resposta foi feita, passo a passo | Terminal: save e um nome de arquivo | ✓ | ✓ |  |
-| `/sessions` | Listar as conversas desta pasta | all, para ver todos os chats |  | ✓ |  |
+| `/sessions` | Listar as conversas desta pasta | all, para ver todas as conversas |  | ✓ |  |
 | `/resume` | Continuar outra conversa: /resume &lt;id&gt; | o id da conversa (obrigatório) |  | ✓ |  |
 | `/help` | Mostrar comandos |  | ✓ | ✓ | ✓ |
 
 <a id="modes"></a>
 
-## Modos e modelos
+## Modos e Modelos
 
 | Comando | O que faz | O que pode vir depois | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/mode` | Muda de modo, inclusive os seus: /mode &lt;nome&gt; | agent, plan, goal, boost, chat… | ✓ | ✓ | ✓ |
-| `/plan` | Mudar para o modo Plano | o que planejar | ✓ | ✓ | ✓ |
-| `/agent` | Mudar para o modo Agente | o que fazer | ✓ | ✓ | ✓ |
-| `/chat` | Mudar para o modo Chat (sem ferramentas de arquivo/comando) | sua mensagem | ✓ | ✓ | ✓ |
+| `/plan` | Mudar para o Modo Plano | o que planejar | ✓ | ✓ | ✓ |
+| `/agent` | Mudar para o Modo Agente | o que fazer | ✓ | ✓ | ✓ |
+| `/chat` | Mudar para o Modo Chat (sem ferramentas de arquivo/comando) | sua mensagem | ✓ | ✓ | ✓ |
 | `/goal` | Modo Meta autônomo de várias etapas (prompt opcional) | o objetivo | ✓ | ✓ | ✓ |
 | `/boost` | Modo Boost de raciocínio profundo e rigoroso (prompt opcional) | o que fazer | ✓ | ✓ | ✓ |
 | `/grill-me` | Entrevista interativa de arquitetura/design para resolver decisões | o assunto | ✓ | ✓ | ✓ |
 | `/think`, `/effort` | Raciocínio: /think off\|on\|low\|medium\|high | off, on, low, medium ou high | ✓ | ✓ | ✓ |
-| `/fast` | Modo rápido: o modelo rápido das Configurações, ou raciocínio desligado (de novo: volta) |  | ✓ | ✓ | ✓ |
+| `/fast` | Modo Rápido: o modelo rápido das Configurações, ou raciocínio desligado (de novo: volta) |  | ✓ | ✓ | ✓ |
 | `/model` | Escolher o modelo desta conversa: /model &lt;name&gt; | o nome de um modelo | ✓ | ✓ | ✓ |
 | `/models` | Gerenciar modelos locais do Ollama |  | ✓ |  |  |
 | `/perm` | O que a IA pode fazer sem perguntar: /perm ask, reads, workspace, sandbox, auto, dontask ou turbo | ask, reads, workspace, sandbox, auto, dontask ou turbo | ✓ | ✓ | ✓ |
@@ -105,14 +105,14 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 
 <a id="files"></a>
 
-## Arquivos, imagens e documentos
+## Arquivos, Imagens e Documentos
 
 | Comando | O que faz | O que pode vir depois | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/folder` | Trocar a pasta de trabalho | uma pasta | ✓ | ✓ |  |
-| `/add-dir` | Permitir que este chat trabalhe em outra pasta também: /add-dir [caminho] | uma pasta | ✓ | ✓ |  |
+| `/add-dir` | Permitir que esta conversa trabalhe em outra pasta também: /add-dir [caminho] | uma pasta | ✓ | ✓ |  |
 | `/attach` | Anexar um arquivo à sua próxima mensagem: /attach &lt;file&gt; (/attach clear tira todos) | um arquivo |  | ✓ |  |
-| `/browser` | Abrir o painel do Navegador interativo ou ir para uma URL | um endereço, ou palavras para buscar | ✓ |  |  |
+| `/browser` | Abrir o painel do Navegador Interativo ou ir para uma URL | um endereço, ou palavras para buscar | ✓ |  |  |
 | `/fetch` | Ler uma página da web: /fetch &lt;address&gt; | um endereço (obrigatório) |  | ✓ |  |
 | `/click` | Abrir um link da última página lida: /click &lt;number or text&gt; | um número ou texto (obrigatório) |  | ✓ |  |
 | `/terminal` | Abrir um terminal na pasta de trabalho (aba Terms) |  | ✓ |  |  |
@@ -125,7 +125,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 
 <a id="notes"></a>
 
-## Notas e memória
+## Notas e Memória
 
 | Comando | O que faz | O que pode vir depois | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -135,7 +135,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 
 <a id="auto"></a>
 
-## Funciona sozinho
+## Funciona Sozinho
 
 | Comando | O que faz | O que pode vir depois | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -146,7 +146,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 
 <a id="app"></a>
 
-## App e terminal
+## App e Terminal
 
 | Comando | O que faz | O que pode vir depois | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -154,7 +154,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/skills` | Todas as habilidades e comandos que você pode usar |  | ✓ | ✓ |  |
 | `/customizations` | Abrir Personalizações (Habilidades, Regras, REA, MCP) |  | ✓ |  |  |
 | `/reload-skills`, `/reload` | Recarregar habilidades e personalizações |  | ✓ | ✓ | ✓ |
-| `/focus` | Ligar ou desligar o modo foco (Alt+Shift+F) |  | ✓ |  |  |
+| `/focus` | Ligar ou desligar o Modo Foco (Alt+Shift+F) |  | ✓ |  |  |
 | `/cli` | Abrir a CLI do terminal em uma nova janela (mesmas conversas) |  | ✓ |  |  |
 | `/offline` | O que não funciona sem internet |  | ✓ | ✓ |  |
 | `/update` | Atualizar os plugins e reiniciar os servidores MCP |  | ✓ | ✓ |  |
@@ -166,20 +166,20 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 
 <a id="fun"></a>
 
-## Números e diversão
+## Números e Diversão
 
 | Comando | O que faz | O que pode vir depois | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/calc`, `/calculate`, `/math` | Calculadora exata: /calc 15% de 240 | uma conta, como 15% of 240 (obrigatório) | ✓ | ✓ | ✓ |
 | `/roll`, `/dice` | Rolar dados: /roll d20, /roll 2d6+3 (sem tipo = pergunta qual dado) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Jogar uma moeda: /flip, /flip 5 | quantas | ✓ | ✓ | ✓ |
-| `/chess` | Jogue xadrez contra o modelo deste chat: /chess, /chess black 5, /chess 3+2, /chess no timer | black, um nível, um relógio | ✓ |  |  |
+| `/chess` | Jogue xadrez contra o modelo desta conversa: /chess, /chess black 5, /chess 3+2, /chess no timer | black, um nível, um relógio | ✓ |  |  |
 | `/joke` | Contar uma piada (sem gastar tokens) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Piada: o ajudante de piadas e trocadilhos lê esta mensagem (/j ou /hj em qualquer parte dela) | sua piada (obrigatório) | ✓ | ✓ | ✓ |
 
 <a id="saved-prompts"></a>
 
-## Prompts salvos
+## Prompts Salvos
 
 Os seus próprios prompts salvos (adicionados em **Personalizações → Habilidades**) também rodam como `/name`, tanto no app quanto no chat do terminal. Tudo o que você digitar depois do nome vai para o final do prompt, ou para o lugar onde `$ARGUMENTS` aparece nele.
 

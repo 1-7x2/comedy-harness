@@ -70,9 +70,9 @@ test('chess game: sides, turns, take back, End match and the result in words', (
   G.startGame(g, { now: 1000 });
   assert.equal(G.isUserTurn(g), true);
   assert.equal(G.isModelTurn(g), false);
-  assert.throws(() => G.play(g, 'e4', 'model', 1100), /not that side/, 'the model waits for its turn');
-  assert.throws(() => G.play(g, 'e5', 'user', 1100), /not legal/);
-  assert.throws(() => G.play(g, 'Ke2', 'user', 1100), /not legal/);
+  assert.throws(() => G.play(g, 'e4', 'model', 1100), /isn’t that side/, 'the model waits for its turn');
+  assert.throws(() => G.play(g, 'e5', 'user', 1100), /isn’t legal/);
+  assert.throws(() => G.play(g, 'Ke2', 'user', 1100), /isn’t legal/);
   assert.equal(G.play(g, 'e2e4', 'user', 1200), 'e4');
   assert.equal(G.isModelTurn(g), true);
   assert.equal(G.play(g, 'e5', 'model', 1300), 'e5');
@@ -86,7 +86,7 @@ test('chess game: sides, turns, take back, End match and the result in words', (
   assert.deepEqual(g.result, { winner: 'b', reason: 'resign' });
   assert.equal(G.resultLine(g, 'gemma'), 'gemma won by resignation');
   assert.equal(G.resultScore(g), '0-1');
-  assert.throws(() => G.play(g, 'Nf3', 'user', 1800), /not on/);
+  assert.throws(() => G.play(g, 'Nf3', 'user', 1800), /isn’t on/);
   assert.match(G.pgn(g, 'gemma'), /\[White "Player"\][\s\S]*\[Black "gemma"\][\s\S]*1\. e4 e5 0-1/);
   // A mate on the board ends the game by itself.
   const m = G.startGame(G.newGame({ color: 'b' }));
@@ -117,8 +117,8 @@ test('chess game: the clocks start after both first moves, add the increment, pa
   G.play(d, 'Rh2', 'user', 1000); G.play(d, 'Kd5', 'model', 2000);
   assert.equal(G.checkFlag(d, 2000 + 60001), true);
   assert.deepEqual(d.result, { winner: null, reason: 'timeout-material' }, 'Black has only its king: a draw');
-  assert.equal(G.timeLabel('0'), 'No timer');
-  assert.equal(G.timeLabel('10|0'), '10 min');
+  assert.equal(G.timeLabel('0'), 'No Timer');
+  assert.equal(G.timeLabel('10|0'), '10min');
   assert.equal(G.newGame({ time: '0' }).pick.time, '0');
   assert.equal(G.startGame(G.newGame({ time: '0' })).clock, null);
 });
