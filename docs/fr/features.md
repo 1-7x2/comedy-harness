@@ -98,6 +98,8 @@ Avec un coffre connecté, toute IA qui travaille sur un projet le connaît, un p
 
 Ctrl+N nouvelle discussion · Ctrl+K recherche · Enter envoyer · Shift+Enter nouvelle ligne · Esc arrêter / annuler · Enter pendant que l’IA travaille lui envoie un message qu’elle lit après l’étape en cours · ↑ dans une zone vide reprend le dernier message en file, ou ce que vous avez envoyé en dernier · Alt+Shift+F mode concentration · Alt+Shift+Z revenir en arrière · clic droit sur le titre de la discussion ou la pastille du dossier : ouvrir dans VS Code / Antigravity / l’Explorateur, copier le chemin · Sur un Mac : ⌘ à la place de Ctrl, et ⌘[ et ⌘] pour reculer et avancer
 
+**Sans souris :** Tab atteint la liste des discussions une fois ; ↑ et ↓ la parcourent, Enter ouvre, F2 renomme, ← et → ferment et ouvrent un projet. Les menus s’ouvrent avec Enter : ↑ ↓ ou une première lettre déplace, Esc ferme. Tab reste à l’intérieur d’une fenêtre, et la fermer vous ramène où vous étiez. Les menus « / » et « @ », l’échiquier (flèches et Enter) et les lignes d’un diff (Enter ajoute un commentaire) marchent de la même façon et sont lus par les lecteurs d’écran. Dans les lecteurs de son et de vidéo, ← et → sautent de 5 secondes.
+
 ---
 
 ← [Installer et démarrer](install.md) · [Toutes les pages](README.md) · [Agents et modes](agents.md) →

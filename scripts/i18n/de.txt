@@ -4407,3 +4407,28 @@
 4497	Seitenbereich: Browser
 4498	Speicherort Wählen
 4499	SSH-Schlüsseldatei Wählen
+4500	Alle Stagen
+4501	Alle Unstagen
+4502	Die Gestagten Dateien Committen (Strg+Enter)
+4503	Die Änderungen Ausblenden
+4504	Diese Änderungen zurückholen und den Stash behalten
+4505	Die Änderungen sind zurück. Der Stash ist noch da.
+4506	Darin sind keine Änderungen
+4507	1 weitere Datei wird nicht angezeigt.
+4508	{0} weitere Dateien werden nicht angezeigt.
+4509	Diesen Stash gibt es nicht mehr.
+4510	Branches Suchen
+4511	Alle Branches…
+4512	Zoom Zurücksetzen
+4513	Auf Dieser Seite Suchen
+4514	Zoomen…
+4515	Die PDF wird erstellt…
+4516	Geschlossenen Tab Wieder Öffnen
+4517	Schließe zuerst die Entwicklertools dieses Tabs.
+4518	Wiedergabegeschwindigkeit
+4519	Position
+4520	König
+4521	Bauer
+4522	Möglicher Zug
+4523	Schachbrett: Die Pfeiltasten bewegen sich darüber, Enter nimmt eine Figur auf und setzt sie ab.
+4524	{0} spielte {1}

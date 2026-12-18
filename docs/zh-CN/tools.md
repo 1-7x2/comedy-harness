@@ -76,6 +76,7 @@ Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 
 - **每个网站只询问一次，就像 Claude 的浏览器。** 读取页面（快照、文本、截图、滚动）从不询问。点击和输入在每个聊天中对每个网站询问一次（“在此聊天中允许 github.com”），运行 AI 自己的 JavaScript 的页面则单独询问。这台电脑上的页面不会询问（**每次都询问** 除外）；Turbo 从不询问；无法确定网站的页面总是询问。地址栏中的网站图标显示连接情况和 AI 在那里可以做什么，带有 **重新询问**。服务器在运行任何东西之前会检查同样的规则（`public/approval.js`）。
 - **AI 怎么用它**（`web_interact`）：`snapshot` 把页面读成带引用的无障碍树（`[ref=e3]`）；`click`、`type`、`select`、`check`、`press`、`hover` 作用于一个引用（CSS 选择器、可见文本或旧的 `[3]` 编号仍然可用），使用真实的鼠标和键盘输入，结果会带回一份新的快照。还有 `tabs`/`open`/`focus`/`close`、`navigate`、`back`/`forward`/`reload`、`find`、`wait`、`scroll`、`screenshot`、`extract`、`evaluate`、`console`、`network` 和 `dialog`（alert/confirm/prompt）。过期的引用会失败，而不是点错东西。模型熟悉的 Playwright 风格的名称（`browser_click`、`browser_navigate`……）会被映射到它。
 - **⋯ 菜单：** 在你自己的浏览器中打开页面、复制地址、读取页面的文本（在阅读视图中显示主要文字，可以复制或添加到聊天）、把截图加入你的消息、开发者工具、清除登录信息、关闭所有标签页。十字准星可以在页面上选取一个元素，并把它放进你的消息。
+- **和其他浏览器一样：** 用 Ctrl + 和 Ctrl − 缩放（Ctrl+0 回到 100%），用 Ctrl+F 在页面中查找，**另存为 PDF**，用 Ctrl+Tab 切换到下一个标签页，用 Ctrl+Shift+T 找回已关闭的标签页。缩放只属于你：AI 在标签页中工作时会回到 100%，所以 AI 看到的页面始终一样。
 - **开发服务器和视口条**，地址栏下方的一条细长的栏：
   - **开发服务器**（这台电脑上的文件夹；不含 SSH 或 WSL 文件夹）：从 `.comedy/launch.json` 中选取文件夹的一个服务器（或者在 `package.json` 里找到的脚本，见 [开发服务器预览](#dev-server-preview-desktop-helpers-session-loops-and-new-guides)），启动它（它的页面会在聊天的标签页中打开）或停止它。正在运行的服务器会显示一个圆点，带着它的名称和端口。
   - **日志**（带错误数量）会在一个实时跟随的窗口中打开服务器的输出：**全部**、**错误** 或 **警告**，一个搜索框，以及复制。

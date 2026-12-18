@@ -38,10 +38,18 @@ export function chipTitle(info, T) {
   return T('Branch {0}. Click to rename or switch it.', info.branch);
 }
 
+// The branches the menu lists: your six newest, or with words typed every one that has them all (yours first, then
+// the ones only on origin), at most 40.
+export function matchBranches(local, origin, query = '') {
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return local.slice(0, 6);
+  return [...local, ...origin].filter((b) => words.every((w) => b.name.toLowerCase().includes(w))).slice(0, 40);
+}
+
 // The menu. ctx: { ws, api, T, esc, ic, toast, confirmDialog, closePop, placePop, ago, items, onItem, changed, prOf }
 //   ago(time): "5 minutes ago" in the app's language
 //   items: the menu's other rows ({ label, desc, sel, sep }), onItem(it) for a click on one; changed(info): renamed
-//   or switched; prOf(): the branch's open pull request, or null.
+//   or switched; prOf(): the branch's open pull request, or null; allBranches(st): the window with every branch.
 export async function openBranchMenu(anchor, info, ctx) {
   const { T, esc, ic } = ctx;
   const wasOpen = document.getElementById('pop')?.dataset.for === anchor.id;
@@ -53,7 +61,10 @@ export async function openBranchMenu(anchor, info, ctx) {
   el.innerHTML = `<div class="m-head">${esc(T('Branch'))}</div>
     <form class="br-form"><input class="notranslate" id="br-name" value="${esc(info.branch)}" spellcheck="false" autocomplete="off" aria-label="${esc(T('Branch Name'))}"><button type="submit" class="btn small primary" disabled>${esc(T('Rename'))}</button></form>
     <div class="br-note" id="br-note"></div>
-    <div class="m-head">${esc(T('Switch To'))}</div><div class="br-list" id="br-list"><div class="br-note">${esc(T('Looking…'))}</div></div>
+    <div class="m-head">${esc(T('Switch To'))}</div>
+    <div class="br-form br-find-b" hidden><input class="notranslate" id="br-find" placeholder="${esc(T('Search Branches'))}" aria-label="${esc(T('Search Branches'))}" spellcheck="false" autocomplete="off"></div>
+    <div class="br-list" id="br-list"><div class="br-note">${esc(T('Looking…'))}</div></div>
+    ${ctx.allBranches ? `<button type="button" class="m-item br-row" data-all-branches>${ic('git-branch', 'mi-ico')}<span class="br-label">${esc(T('All Branches…'))}</span></button>` : ''}
     <div class="m-sep"></div>${ctx.items.map(row).join('')}`;
   document.body.append(el);
   ctx.placePop(el, anchor, 'down', 'left');
@@ -93,6 +104,7 @@ export async function openBranchMenu(anchor, info, ctx) {
   el.addEventListener('click', async (e) => {
     const it = e.target.closest('[data-i]');
     if (it) { ctx.closePop(); ctx.onItem(ctx.items[+it.dataset.i]); return; }
+    if (e.target.closest('[data-all-branches]')) { ctx.closePop(); ctx.allBranches({ branch: info.branch }); return; }
     const b = e.target.closest('[data-branch-to]');
     if (!b) return;
     ctx.closePop();
@@ -105,10 +117,24 @@ export async function openBranchMenu(anchor, info, ctx) {
   const all = await ctx.api(`/api/git/branches?workspace=${encodeURIComponent(ctx.ws)}`).catch(() => null);
   if (!el.isConnected) return;
   existing = (all?.local || []).map((b) => b.name);
-  const others = (all?.local || []).filter((b) => b.name !== info.branch).slice(0, 6);
-  el.querySelector('#br-list').innerHTML = others.length
-    ? others.map((b) => `<button type="button" class="m-item br-row" data-branch-to="${esc(b.name)}">${ic('git-branch', 'mi-ico')}<span class="br-label notranslate">${esc(b.name)}</span><small class="notranslate">${esc(b.at ? ctx.ago(b.at) : b.when || '')}</small></button>`).join('')
-    : `<div class="br-note">${esc(T('No other branches'))}</div>`;
+  const local = (all?.local || []).filter((b) => b.name !== info.branch);
+  const origin = (all?.remote || []).filter((n) => !existing.includes(n)).map((name) => ({ name, when: T('origin only') }));
+  const list = el.querySelector('#br-list'); const find = el.querySelector('#br-find');
+  const draw = () => {
+    const shown = matchBranches(local, origin, find.value);
+    list.innerHTML = shown.length
+      ? shown.map((b) => `<button type="button" class="m-item br-row" data-branch-to="${esc(b.name)}">${ic('git-branch', 'mi-ico')}<span class="br-label notranslate">${esc(b.name)}</span><small class="notranslate">${esc(b.at ? ctx.ago(b.at) : b.when || '')}</small></button>`).join('')
+      : `<div class="br-note">${esc(find.value.trim() ? T('No matching branches') : T('No other branches'))}</div>`;
+    list.scrollTop = 0;
+  };
+  // (a box to search in only when the list doesn't show them all)
+  el.querySelector('.br-find-b').hidden = local.length + origin.length <= matchBranches(local, origin, '').length;
+  find.addEventListener('input', draw);
+  find.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); if (find.value) { find.value = ''; draw(); } else ctx.closePop(); }
+    else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (find.value.trim()) list.querySelector('[data-branch-to]')?.click(); }
+  });
+  draw();
   look();
   ctx.placePop(el, anchor, 'down', 'left');
 }

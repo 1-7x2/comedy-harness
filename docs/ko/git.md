@@ -46,7 +46,8 @@ AI가 일하는 이름 붙은 장소로, 각각 자체 변수와 설정 스크�
 
 - **기본적으로 GitHub CLI(`gh`)를 사용하며, 설정에서 끌 수 있습니다.** 기본적으로(**설정 → 모델 및 키**의 `Use GitHub CLI (gh) by default`) Comedy Harness는 GitHub 도구의 인증(`gh auth token`은 메모리에만 두고 페이지에는 절대 노출하지 않습니다)과 GitHub HTTPS `git push` / `git pull` / `git clone`(`gh auth git-credential`을 통해, AI가 `run_command`로 실행하는 명령도 포함)을 GitHub CLI로 처리합니다. 셸을 다시 시작하기 전이라도 표준 Windows 설치 폴더에 있는 `gh`를 알아봅니다. `gh`가 아직 설치되지 않았거나 로그인되지 않았으면, Comedy Harness가 복사할 수 있는 OS별 설정 안내를 보여 줍니다(Windows에서는 `winget install --id GitHub.cli`, `& "C:\Program Files\GitHub CLI\gh.exe" auth login`, `auth setup-git`, `auth status`). GitHub CLI는 선택 사항입니다. **설정 → 모델 및 키**나 GitHub 창에서 끄면 Personal Access Token(이 PC에 봉인되어 저장), `GITHUB_TOKEN` / `GH_TOKEN`, 또는 Git 자체의 자격 증명을 대신 쓸 수 있습니다.
 - **브랜치.** 브랜치 전환기로 전환하고(`origin`에만 있는 브랜치는 따라가도록 체크아웃됩니다), 만들고, 삭제하고(병합되지 않은 작업을 강제로 삭제할 때는 다시 묻습니다), `origin`의 최신 기본 브랜치를 현재 브랜치로 병합해 올 수 있습니다.
-- **스태시**: 저장(추적하지 않는 파일 포함), 꺼내기(pop), 버리기(drop).
+- 두 목록 옆의 **모두 스테이지**와 **모두 스테이지 해제**(병합 충돌 중인 파일은 제외), 그리고 메시지 칸에서 Ctrl+Enter로 커밋. Git이 일하는 동안 버튼이 기다리므로 한 번 더 눌러도 두 번 커밋되지 않습니다.
+- **스태시**: 저장(추적하지 않는 파일 포함), 파일별로 내용 보기, **적용**(변경 사항을 되살리고 스태시는 유지), 꺼내기(pop), 버리기(drop). 메시지 상자의 브랜치 메뉴에는 검색과 **모든 브랜치…**가 있습니다.
 - **병합 충돌**: 표시줄에 충돌 중인 파일이 나열되며, **AI에게 해결 요청**(양쪽이 의도한 것을 모두 살리고, 표시를 지우고, 파일을 스테이징)과 **병합 중단**이 있습니다.
 - **diff에 리뷰 메모 남기기.** 파일 diff의 아무 줄에나 메모를 남길 수 있습니다("AI가 이 줄을 어떻게 바꾸면 좋을까요?"). **AI에게 보내기**는 그 메모를 모두 커밋하지 않은 변경에 대한 하나의 리뷰로 보냅니다.
 - **GitHub 창, 탭 4개:**

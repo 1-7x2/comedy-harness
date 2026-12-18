@@ -5,7 +5,7 @@
 // (public/chess/game.js asks it and checks the answer against the rules). Pieces slide to their square (a dragged
 // piece is simply dropped) and every move has its sound (public/chess/sound.js).
 // app.js gives it a host: { chatOf(msgId) -> { s, m } | null, save(s), askModel(s, messages, { signal, game, reply }),
-//   readyModel(s, messages, { signal, game }) (loads the model first),
+//   say(text) (to a screen reader), readyModel(s, messages, { signal, game }) (loads the model first),
 // modelName(s, game), model(s), langLine(s), toast(text, bad), confirm(title, body, ok), busy(s), newBoard(s, game) }.
 import { t as T, dec } from '/i18n.js';
 import { pieceSvg } from '/chess/pieces.js';
@@ -68,7 +68,11 @@ const timeWords = (id) => { const t = G.timeOf(id); if (!t || !t[1]) return T('N
 
 // ---------------------------------------------------------------- drawing a board (the card's and the review's)
 const orderOf = (flipped) => { const o = []; for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) o.push(flipped ? row * 8 + (7 - col) : (7 - row) * 8 + col); return o; };
-// The 64 squares as they lie from one side. o: { last (move), sel, hint, targets, checkSq, mine (the side whose pieces
+// A square in words, for a screen reader: "Knight, White, g1", "e4, Possible Move".
+const PIECES = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
+const squareName = (sq) => `${'abcdefgh'[sq & 7]}${(sq >> 3) + 1}`;
+const squareWords = (sq, p, can) => [p && T(PIECES[p.toLowerCase()]), p && T(colorOf(p) === 'w' ? 'White' : 'Black'), squareName(sq), can && T('Possible Move')].filter(Boolean).join(', ');
+// The 64 squares as they lie from one side. cur: the square the keyboard is on (only while a game is played). o: { last (move), sel, hint, targets, checkSq, mine (the side whose pieces
 // can be picked up, or ''), mark: { sq, c } (a review class on a square) }.
 function squaresHtml(pos, order, o = {}) {
   return order.map((sq) => {
@@ -79,7 +83,8 @@ function squaresHtml(pos, order, o = {}) {
     const dot = t ? `<span class="${p || t.flags === 'e' ? 'cb-ring' : 'cb-dot'}"></span>` : '';
     const mov = p && o.mine && colorOf(p) === o.mine ? ' data-mine="1"' : '';
     const mark = o.mark && o.mark.sq === sq ? classMark(o.mark.c, 'cb-mark') : '';
-    return `<div class="${cls}" data-sq="${sq}"${mov}>${p ? pieceSvg(p) : ''}${dot}${mark}</div>`;
+    const keys = o.cur >= 0 ? ` role="button" tabindex="${sq === o.cur ? 0 : -1}" aria-label="${esc(squareWords(sq, p, !!t))}"${o.sel === sq ? ' aria-pressed="true"' : ''}` : '';
+    return `<div class="${cls}" data-sq="${sq}"${mov}${keys}>${p ? pieceSvg(p) : ''}${dot}${mark}</div>`;
   }).join('');
 }
 // The frame: the files above and below, the ranks on both sides, as they lie from the user's side.
@@ -123,6 +128,7 @@ function boardColumn(g, u, name) {
   const squares = squaresHtml(pos, order, {
     last: r.moves.at(-1), sel: u.sel, hint: u.hint, targets: mine && u.sel >= 0 ? legal.filter((mv) => mv.from === u.sel) : [],
     checkSq: inCheck(pos) ? kingSquare(pos.board, pos.turn) : -1, mine: mine ? g.user : '',
+    cur: g.phase === 'play' && !g.paused ? u.cur ?? kingSquare(pos.board, g.user) : -1,
   });
   const hint = u.hint && mine ? arrowSvg(u.hint.from, u.hint.to, flipped, 'hint') : '';
   const promo = u.promo ? promoHtml(u.promo, g.user, flipped) : '';
@@ -131,7 +137,7 @@ function boardColumn(g, u, name) {
   const bottom = other(top);
   const you = g.user || (g.pick.color === 'b' ? 'b' : 'w');
   const player = (side) => playerBar(g, side, side === you ? T('You') : name, side !== you, r.moves);
-  return `<div class="chess-left">${player(top)}<div class="cb-frame">${frameHtml(order)}<div class="cb-board${flipped ? ' flipped' : ''}" style="grid-area:2/2">${squares}${hint}${promo}${shade}</div></div>${player(bottom)}</div>`;
+  return `<div class="chess-left">${player(top)}<div class="cb-frame">${frameHtml(order)}<div class="cb-board${flipped ? ' flipped' : ''}" style="grid-area:2/2" role="application" aria-label="${esc(T('Chess board: the arrow keys move over it, Enter picks a piece up and puts it down.'))}">${squares}${hint}${promo}${shade}</div></div>${player(bottom)}</div>`;
 }
 // The pieces one side has taken (next to its name, cheapest first) and what they are worth: "+4" for a knight and a
 // pawn. Both sides show theirs. Counted from the moves, so a pawn that promoted isn't counted as taken.
@@ -272,6 +278,7 @@ function refresh(mid) {
       const left = u.dropped ? 0 : slideMove(boardEl, mv);
       u.anim = left ? { mv, at: performance.now(), total: left } : null;
       moveSoundOf(g, mv, mv.san, mine, left ? left - 30 : 0);
+      if (!mine && keyBoard === mid) host.say?.(T('{0} played {1}', host.modelName(c.s, g), mv.san));
     } else if (g.sans.length < was.plies) { u.anim = null; playSound('move'); } // taken back
     else if (u.anim && g.sans.length === was.plies) {
       // Drawn again in the middle of a slide (the bubble changed): the slide goes on where it was.
@@ -290,6 +297,7 @@ function refresh(mid) {
 function changed(mid, c) { refresh(mid); host.save(c.s); }
 // The clocks, a few times a second, without drawing the board again; a flag that falls ends the game.
 function tick() {
+  keepKeys();
   for (const el of document.querySelectorAll('.chess-card')) {
     const c = host?.chatOf(el.dataset.chessMsg);
     const g = c?.m.chess;
@@ -428,6 +436,34 @@ async function act(mid, what) {
     const m = host.newBoard(c.s, fresh);
     if (m && G.isModelTurn(fresh)) drive(m.id);
   }
+}
+
+// ---------------------------------------------------------------- the board by keyboard
+// Tab comes to the board once, the arrows go over its squares as they lie on screen, Enter or Space picks a piece up and
+// puts it down, Esc puts it back. The card is drawn again after every move, so the square with the focus gets it back.
+let keyBoard = ''; // the message whose board has the focus
+function keySquare(card, u, sq) {
+  u.cur = sq;
+  card.querySelectorAll('.cb-sq[tabindex="0"]').forEach((x) => { x.tabIndex = -1; });
+  const el = card.querySelector(`.cb-sq[data-sq="${sq}"]`); if (el) { el.tabIndex = 0; el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' }); }
+}
+function onBoardKey(e) {
+  const sqEl = e.target.closest?.('.chess-card .cb-sq[tabindex]'); if (!sqEl || e.ctrlKey || e.metaKey || e.altKey) return;
+  const card = sqEl.closest('.chess-card'); const mid = card.dataset.chessMsg; const g = host?.chatOf(mid)?.m.chess; if (!g) return;
+  const u = uiOf(g); const sq = Number(sqEl.dataset.sq);
+  const order = [...card.querySelectorAll('.cb-sq')].map((x) => Number(x.dataset.sq)); const i = order.indexOf(sq);
+  const to = { ArrowLeft: i % 8 ? i - 1 : i, ArrowRight: i % 8 < 7 ? i + 1 : i, ArrowUp: i > 7 ? i - 8 : i, ArrowDown: i < 56 ? i + 8 : i, Home: i - (i % 8), End: i - (i % 8) + 7 }[e.key];
+  if (to !== undefined) keySquare(card, u, order[to]);
+  else if (e.key === 'Enter' || e.key === ' ') { u.cur = sq; clickSquare(mid, sq); if (u.promo) cardEl(mid)?.querySelector('[data-promo]')?.focus(); }
+  else if (e.key === 'Escape' && u.sel >= 0) { u.sel = -1; refresh(mid); }
+  else return;
+  e.preventDefault(); e.stopPropagation();
+}
+// (from the 200 ms tick: whatever drew the card again, the board keeps the keyboard)
+function keepKeys() {
+  if (!keyBoard || (document.activeElement && document.activeElement !== document.body)) return;
+  const card = cardEl(keyBoard); if (!card) { keyBoard = ''; return; }
+  (card.querySelector('[data-promo]') || card.querySelector('.cb-sq[tabindex="0"]'))?.focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------- dragging a piece
@@ -682,6 +718,9 @@ function onReviewKey(e) {
 // ---------------------------------------------------------------- set up (app.js calls this once)
 export function setupChess(h) {
   host = h;
+  document.addEventListener('keydown', onBoardKey, true);
+  document.addEventListener('focusin', (e) => { keyBoard = e.target.closest?.('.chess-card .cb-sq, .chess-card .cb-promo')?.closest('.chess-card').dataset.chessMsg || ''; });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.chess-card')) keyBoard = ''; });
   document.addEventListener('pointerdown', onDown);
   document.addEventListener('pointermove', onMove);
   document.addEventListener('pointerup', onUp);

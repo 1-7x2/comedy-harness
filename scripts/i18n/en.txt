@@ -4421,3 +4421,28 @@
 4497	Side Pane: Browser
 4498	Choose Where to Put It
 4499	Choose Your SSH Key File
+4500	Stage All
+4501	Unstage All
+4502	Commit the Staged Files (Ctrl+Enter)
+4503	Hide the Changes
+4504	Bring these changes back and keep the stash
+4505	Changes brought back. The stash is still here.
+4506	No changes in it
+4507	1 more file isn’t shown.
+4508	{0} more files aren’t shown.
+4509	That stash is gone.
+4510	Search Branches
+4511	All Branches…
+4512	Reset Zoom
+4513	Find on This Page
+4514	Zoom…
+4515	Making the PDF…
+4516	Reopen Closed Tab
+4517	Close the developer tools of this tab first.
+4518	Playback Speed
+4519	Position
+4520	King
+4521	Pawn
+4522	Possible Move
+4523	Chess board: the arrow keys move over it, Enter picks a piece up and puts it down.
+4524	{0} played {1}

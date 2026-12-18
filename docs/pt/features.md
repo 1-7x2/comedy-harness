@@ -98,6 +98,8 @@ Com um cofre conectado, toda IA que trabalha em um projeto o conhece, mais ou me
 
 Ctrl+N nova conversa · Ctrl+K pesquisar · Enter enviar · Shift+Enter nova linha · Esc parar / cancelar · Enter enquanto a IA trabalha envia uma mensagem que ela lê depois da etapa em que está · ↑ numa caixa vazia traz de volta a última da fila, ou o que você enviou por último · Alt+Shift+F modo foco · Alt+Shift+Z voltar · clique com o botão direito no título da conversa ou no chip da pasta: abrir no VS Code / Antigravity / Explorer, copiar o caminho · No Mac: ⌘ em vez de Ctrl, e ⌘[ e ⌘] para voltar e avançar
 
+**Sem mouse:** Tab chega uma vez à lista de conversas; ↑ e ↓ andam por ela, Enter abre, F2 renomeia, ← e → fecham e abrem um projeto. Os menus abrem com Enter: ↑ ↓ ou uma primeira letra move, Esc fecha. Tab fica dentro de uma janela pop-up, e fechá-la leva você de volta para onde estava. Os menus “/” e “@”, o tabuleiro de xadrez (setas e Enter) e as linhas de um diff (Enter adiciona um comentário) funcionam do mesmo jeito e são lidos pelos leitores de tela. Nos players de som e vídeo, ← e → pulam 5 segundos.
+
 ---
 
 ← [Instalar e iniciar](install.md) · [Todas as páginas](README.md) · [Agentes e modos](agents.md) →

@@ -46,7 +46,8 @@ AI 工作的命名场所，每个都有自己的变量和初始化脚本（`lib/
 
 - **默认使用 GitHub CLI（`gh`），可在设置中改为可选。** 默认情况下（**设置 → 模型和密钥** 中的 `Use GitHub CLI (gh) by default`，在应用中显示为“默认使用 GitHub CLI (gh)”），Comedy Harness 通过 GitHub CLI 对 GitHub 工具（`gh auth token`，保存在内存中，绝不会暴露给页面）和 GitHub HTTPS 的 `git push` / `git pull` / `git clone`（通过 `gh auth git-credential`，包括 AI 在 `run_command` 中运行的命令）进行身份验证。它会在 shell 重启之前就检测到位于标准 Windows 安装文件夹中的 `gh`。如果 `gh` 尚未安装或登录，Comedy Harness 会显示一份可复制的、针对当前操作系统的设置教程（在 Windows 上：`winget install --id GitHub.cli`、`& "C:\Program Files\GitHub CLI\gh.exe" auth login`、`auth setup-git` 和 `auth status`）。GitHub CLI 是可选的：在 **设置 → 模型和密钥** 或 GitHub 窗口中把它关掉，就可以改用个人访问令牌（在这台电脑上加密保存）、`GITHUB_TOKEN` / `GH_TOKEN`，或者 Git 自己的凭据。
 - **分支。** 分支切换器可以切换（只存在于 `origin` 上的分支会被检出并跟踪它）、创建、删除（强制删除未合并的工作会再次询问），以及把 `origin` 上最新的默认分支合并到当前分支。
-- **储藏**：保存（包括未跟踪的文件）、弹出和丢弃。
+- 两个列表旁边有 **全部暂存** 和 **全部取消暂存**（有合并冲突的文件不会包括在内），在提交信息里按 Ctrl+Enter 即可提交。Git 工作时按钮会等待，所以再点一次也不会提交两次。
+- **储藏**：保存（包括未跟踪的文件）、逐个文件查看内容、**应用**（恢复更改并保留储藏）、弹出和丢弃。消息框处的分支菜单可以搜索，还有 **所有分支…**。
 - **合并冲突**：一个栏会列出有冲突的文件，带有 **让 AI 解决**（保留双方的意图，删除标记，暂存文件）和 **中止合并**。
 - **差异上的审查备注。** 在文件差异的任意一行上留下备注（“你希望 AI 如何修改这一行？”）；**发送给 AI** 会把它们作为对你未提交更改的一次审查，一并发出。
 - **GitHub 窗口，四个标签页：**

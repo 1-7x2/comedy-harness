@@ -11,6 +11,7 @@ import { fileTitle } from '/filename.js';
 import { osWords, hasWsl, joinIn } from '/os.js';
 import { forVision } from '/topng.js';
 import { MAC, mainKey, heldKeys, keyName, keyCaps, macKeys } from '/keys.js';
+import { initByKeys, sayAloud } from '/bykeys.js';
 import { ageOf, SHORT_UNIT } from '/age.js';
 import { ctxText } from '/ctxtext.js';
 import { findJokeTags } from '/tonetag.js';
@@ -463,7 +464,7 @@ setupChess({
   modelName: (s, g) => chessName(s, g || chessMsgOf(s)?.chess),
   model: (s) => { const m = physicalModelFor(s); return m ? { provider: m.provider, name: m.name } : null; },
   langLine: (s) => aiLanguageLine(sayLangs.get(s.id) || uiLang()),
-  toast, confirm: (title, body, ok) => confirmDialog(title, body, ok, T('Cancel')),
+  toast, confirm: (title, body, ok) => confirmDialog(title, body, ok, T('Cancel')), say: sayAloud,
   busy: (s) => isRunning(s.id),
   newBoard: (s, game) => { const m = postChessBoard(s); m.chess = game; touch(s, true); if (state.current?.id === s.id) { renderMessages(); showChessBoard(m); } return m; },
 });
@@ -690,6 +691,8 @@ async function init() {
   // after the loading screen.
   bootGone.then(() => api('/api/setup/first')).then((r) => { if (r.show) openSetupGuide(); }).catch(() => {});
   bindEvents();
+  // Menus, pop-ups and the chat list without a mouse (public/bykeys.js).
+  initByKeys({ closePop, rename: (id) => renameSession(id) });
   // The Browser tab (public/browserpane.js): this chat's tabs, the live page and its controls.
   initBrowserPane({
     api, esc, ic, T, toast, popMenu, confirmDialog, openModal, closeModal,
@@ -4182,10 +4185,13 @@ function mediaCardHtml(m) {
   const src = esc(m.preview || p);
   if (m.kind === 'model') return `<div class="md-card md-image md-model"><div class="md-3d" data-md-3d="${esc(p)}"><button class="md-pic" type="button" data-md-view data-md-name="${esc(m.name || baseName(p))}" title="${esc(T('Open'))}"><img alt="" data-md-src="${src}" style="aspect-ratio:1/1"></button></div>${bar}</div>`;
   if (m.kind === 'image') return `<div class="md-card md-image"><button class="md-pic" type="button" data-md-view${ext === 'SVG' && m.width && m.height ? ` data-md-size="${Number(m.width)}x${Number(m.height)}"` : ''} data-md-name="${esc(m.name || baseName(p))}" title="${esc(T('Open'))}"><img alt="" data-md-src="${src}" style="aspect-ratio:${Number(m.width) || 1}/${Number(m.height) || 1}"></button>${bar}</div>`;
-  const controls = `<div class="md-player"><button class="md-btn md-play" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><div class="md-track" data-md-seek>${m.kind === 'audio' ? '<canvas class="md-wave"></canvas>' : '<div class="md-rail"><div class="md-fill"></div></div>'}</div><span class="md-time notranslate">0:00 / ${fmtClock(mediaLen(m.duration))}</span>${m.kind === 'video' ? `<button class="md-btn" type="button" data-md-full title="${esc(T('Full Screen'))}">${ic('md-full')}</button>` : ''}</div>`;
+  const mute = (cls) => `<button class="${cls}" type="button" data-md-mute title="${esc(T('Mute'))}">${ic('md-vol')}</button>`;
+  const rate = (cls) => `<button class="${cls} md-rate notranslate" type="button" data-md-rate title="${esc(T('Playback Speed'))}" aria-label="${esc(T('Playback Speed'))}: 1×" data-keep="aria-label">1×</button>`;
+  const seekBar = `data-md-seek role="slider" tabindex="0" aria-label="${esc(T('Position'))}" aria-valuemin="0" aria-valuemax="${mediaLen(m.duration)}" aria-valuenow="0"`;
+  const controls = `<div class="md-player"><button class="md-btn md-play" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><div class="md-track" ${seekBar}>${m.kind === 'audio' ? '<canvas class="md-wave"></canvas>' : '<div class="md-rail"><div class="md-fill"></div></div>'}</div><span class="md-time notranslate">0:00 / ${fmtClock(mediaLen(m.duration))}</span>${rate('md-btn')}${mute('md-btn')}${m.kind === 'video' ? `<button class="md-btn" type="button" data-md-full title="${esc(T('Full Screen'))}">${ic('md-full')}</button>` : ''}</div>`;
   if (m.kind === 'audio') return `<div class="md-card md-audio"><audio preload="auto" data-md-src="${src}"></audio>${controls}${bar}</div>`;
   // Full screen is this screen, not the bare video (which brings the browser's own controls): the app's player.
-  const fs = `<div class="mdf-ui"><div class="mdf-top"><span class="mdf-name notranslate">${esc(m.name || baseName(p))}</span></div><button class="mdf-big" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><div class="mdf-bottom"><div class="mdf-seek" data-md-seek><div class="mdf-rail"><div class="mdf-fill"></div></div><div class="mdf-knob"></div></div><div class="mdf-row"><button class="mdf-btn mdf-play" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><button class="mdf-btn" type="button" data-md-mute title="${esc(T('Mute'))}">${ic('md-vol')}</button><div class="mdf-vol" data-md-vol title="${esc(T('Volume'))}"><div class="mdf-vol-rail"><div class="mdf-vol-fill"></div></div><div class="mdf-vol-knob"></div></div><span class="mdf-time notranslate">0:00 / ${fmtClock(mediaLen(m.duration))}</span><span class="mdf-gap"></span><button class="mdf-btn" type="button" data-md-full title="${esc(T('Exit Full Screen'))}">${ic('md-exitfull')}</button></div></div></div>`;
+  const fs = `<div class="mdf-ui"><div class="mdf-top"><span class="mdf-name notranslate">${esc(m.name || baseName(p))}</span></div><button class="mdf-big" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><div class="mdf-bottom"><div class="mdf-seek" data-md-seek><div class="mdf-rail"><div class="mdf-fill"></div></div><div class="mdf-knob"></div></div><div class="mdf-row"><button class="mdf-btn mdf-play" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button>${mute('mdf-btn')}<div class="mdf-vol" data-md-vol title="${esc(T('Volume'))}"><div class="mdf-vol-rail"><div class="mdf-vol-fill"></div></div><div class="mdf-vol-knob"></div></div><span class="mdf-time notranslate">0:00 / ${fmtClock(mediaLen(m.duration))}</span><span class="mdf-gap"></span>${rate('mdf-btn')}<button class="mdf-btn" type="button" data-md-full title="${esc(T('Exit Full Screen'))}">${ic('md-exitfull')}</button></div></div></div>`;
   return `<div class="md-card md-video"><div class="md-screen" data-md-toggle><video playsinline preload="auto" data-md-src="${src}" style="aspect-ratio:${Number(m.width) || 16}/${Number(m.height) || 9}"></video>${fs}</div>${controls}${bar}</div>`;
 }
 const mediaBlobs = new Map(); // path -> { url, blob }: its bytes and their object URL (the 60 used last)
@@ -4258,19 +4264,35 @@ function syncPlayer(el) {
   const knob = card.querySelector('.mdf-knob'); if (knob) knob.style.left = `${frac * 100}%`;
   for (const tm of card.querySelectorAll('.md-time, .mdf-time')) tm.textContent = `${fmtClock(el.currentTime)} / ${fmtClock(mediaLen(el.duration))}`;
   const quiet = el.muted || el.volume === 0;
-  const mute = card.querySelector('[data-md-mute]');
-  if (mute && mute.dataset.state !== String(quiet)) { mute.dataset.state = String(quiet); mute.innerHTML = ic(quiet ? 'md-mute' : 'md-vol'); mute.title = T(quiet ? 'Unmute' : 'Mute'); }
+  for (const mute of card.querySelectorAll('[data-md-mute]')) if (mute.dataset.state !== String(quiet)) { mute.dataset.state = String(quiet); mute.innerHTML = ic(quiet ? 'md-mute' : 'md-vol'); mute.title = T(quiet ? 'Unmute' : 'Mute'); }
+  for (const b of card.querySelectorAll('[data-md-rate]')) { const r = `${el.playbackRate}×`; if (b.textContent !== r) { b.textContent = r; b.setAttribute('aria-label', `${T('Playback Speed')}: ${r}`); b.classList.toggle('on', el.playbackRate !== 1); } }
+  const bar = card.querySelector('[data-md-seek][role=slider]'); const now = String(Math.floor(el.currentTime || 0));
+  if (bar && bar.getAttribute('aria-valuenow') !== now) { bar.setAttribute('aria-valuenow', now); bar.setAttribute('aria-valuetext', `${fmtClock(el.currentTime)} / ${fmtClock(mediaLen(el.duration))}`); }
   const vf = card.querySelector('.mdf-vol-fill'); const vk = card.querySelector('.mdf-vol-knob'); const vol = quiet ? 0 : el.volume;
   if (vf) vf.style.width = `${vol * 100}%`; if (vk) vk.style.left = `${vol * 100}%`;
   card.classList.toggle('playing', !el.paused);
   if (card.querySelector('.md-screen.mdf-on')) mdfWake(card.querySelector('.md-screen'), false);
   if (el.matches('audio')) drawWave(el);
 }
+// The speeds a click on "1×" goes through, and the keys of a player that has the focus (its Play button after a click
+// counts): ← and → jump 5 seconds.
+const MEDIA_RATES = [1, 1.5, 2];
+const nextRate = (r) => MEDIA_RATES[(MEDIA_RATES.indexOf(r) + 1) % MEDIA_RATES.length];
+document.addEventListener('keydown', (e) => {
+  if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || document.fullscreenElement) return;
+  const el = e.target.closest?.('.md-audio, .md-video')?.querySelector('audio, video');
+  if (!el || !Number.isFinite(el.duration)) return;
+  e.preventDefault();
+  el.currentTime = Math.max(0, Math.min(el.duration, el.currentTime + (e.key === 'ArrowRight' ? 5 : -5)));
+  syncPlayer(el);
+});
 document.addEventListener('click', (e) => {
   const full = e.target.closest?.('[data-md-full]');
   if (full) { mdfToggle(full.closest('.md-card')?.querySelector('.md-screen')); return; }
   const mute = e.target.closest?.('[data-md-mute]');
   if (mute) { const el = mute.closest('.md-card')?.querySelector('video, audio'); if (el) { el.muted = !(el.muted || el.volume === 0); if (!el.muted && el.volume === 0) el.volume = 1; syncPlayer(el); } return; }
+  const rt = e.target.closest?.('[data-md-rate]');
+  if (rt) { const el = rt.closest('.md-card')?.querySelector('video, audio'); if (el) { el.playbackRate = nextRate(el.playbackRate); syncPlayer(el); } return; }
   if (e.target.closest?.('[data-md-seek], [data-md-vol], .mdf-top, .mdf-bottom') && !e.target.closest?.('.mdf-bottom [data-md-toggle]')) return; // the bars (a drag that ends in a click) and the empty parts of the panels
   const tg = e.target.closest?.('[data-md-toggle]');
   if (tg) {
@@ -12474,6 +12496,7 @@ function openCheckoutMenu(anchor) {
   openBranchMenu(anchor, br, {
     ws: s.workspace, api, T, esc, ic, toast, confirmDialog, closePop, placePop, ago: agoText, items, onItem: pick, changed: () => branchChanged(s),
     prOf: async () => (await api(`/api/git/prs/branch?workspace=${encodeURIComponent(s.workspace)}`))?.pr || null,
+    allBranches: async (st) => { const now = await api(`/api/git/status?workspace=${encodeURIComponent(s.workspace)}`).catch(() => null); openBranches({ ...gitCtx(s), rerender: () => { branchChanged(s); renderAuxPane(); } }, now?.isRepo ? now : { ...st, files: [] }); },
   });
 }
 // Local Checkout, Git Worktree or New Git Branch for a chat (the checkout menu, and the project panel's Workspace).

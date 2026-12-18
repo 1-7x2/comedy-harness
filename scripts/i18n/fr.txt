@@ -4407,3 +4407,28 @@
 4497	Panneau Latéral : Navigateur
 4498	Choisissez Où le Mettre
 4499	Choisissez Votre Fichier de Clé SSH
+4500	Tout Indexer
+4501	Tout Désindexer
+4502	Valider les Fichiers Indexés (Ctrl+Enter)
+4503	Masquer les Modifications
+4504	Récupérer ces modifications et garder le stash
+4505	Modifications récupérées. Le stash est toujours là.
+4506	Il ne contient aucune modification
+4507	1 autre fichier n’est pas affiché.
+4508	{0} autres fichiers ne sont pas affichés.
+4509	Ce stash n’existe plus.
+4510	Rechercher des Branches
+4511	Toutes les Branches…
+4512	Réinitialiser le Zoom
+4513	Rechercher sur Cette Page
+4514	Agrandir ou Réduire…
+4515	Création du PDF…
+4516	Rouvrir l’Onglet Fermé
+4517	Fermez d’abord les outils de développement de cet onglet.
+4518	Vitesse de Lecture
+4519	Position
+4520	Roi
+4521	Pion
+4522	Coup Possible
+4523	Échiquier : les flèches le parcourent, Entrée prend et pose une pièce.
+4524	{0} a joué {1}

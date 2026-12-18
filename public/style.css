@@ -1846,6 +1846,20 @@ html.desktop .tip { -webkit-app-region: no-drag; }
 .g-file-row::-webkit-details-marker { display: none; }
 .g-path { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 11.5px; }
 .g-open { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 2px; font-size: 12px; }
+/* Without a mouse (public/bykeys.js): the row that has the keyboard, and its buttons with it */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#modal:focus { outline: none; }
+.menu .m-item:focus-visible, .perm-preset:focus-visible { outline: var(--dp2, 2px) solid var(--accent); outline-offset: calc(0px - var(--dp2, 2px)); background: var(--hover); }
+:is(.session-item, .proj-chat, .proj-head):focus-visible { outline-offset: calc(0px - var(--dp2, 2px)); }
+.session-item:is(:focus-visible, :has(:focus-visible)) .s-actions { display: flex; } .session-item:is(:focus-visible, :has(:focus-visible)) .s-time { display: none; }
+.proj-chat:is(:focus-visible, :has(:focus-visible)) .pc-del { display: grid; place-items: center; } .proj-chat:is(:focus-visible, :has(:focus-visible)) .age { display: none; }
+.proj-head:is(:focus-visible, :has(:focus-visible)) .proj-actions { opacity: 1; }
+.cb-sq:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 2; }
+.g-line-add > .ic { color: #fff; } /* (white on the accent, as its button says) */
+.g-hunk [data-ln]:focus-visible { outline: var(--dp2, 2px) solid var(--accent); outline-offset: calc(0px - var(--dp2, 2px)); }
+.g-group > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.g-busy { cursor: progress; } .g-busy button:disabled { cursor: progress; }
+.g-stash-view { max-height: 40vh; overflow-y: auto; flex: none; font-size: 12px; } .g-stash-view summary { cursor: pointer; }
 .g-hunk { border-top: 1px solid var(--line); }
 .g-hunk-head { display: flex; align-items: center; gap: var(--gap-6); padding: 3px 7px; background: var(--raise); font-size: 11px; color: var(--muted); }
 .g-hunk-head .mono { flex: 1; }
@@ -1992,6 +2006,15 @@ body.br-live #toasts { right: calc(100vw - var(--br-left, 100vw) + 20px); }
 .br-u { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); }
 .br-u-host { color: var(--text); }
 .br-u-dim { color: var(--faint); }
+.br-zoom { flex: none; height: var(--odd-23); padding: 0 8px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: 600 11.5px/normal var(--font); cursor: pointer; }
+/* find on the page: a strip under the address bar, so the page itself stays uncovered */
+.br-find { display: flex; align-items: center; gap: var(--g2, 2px); padding: 4px 8px; box-shadow: inset 0 -1px 0 var(--line); color: var(--muted); font-size: 12px; }
+.br-find > .ic { width: var(--odd-15); height: var(--odd-15); flex: none; margin: 0 4px; }
+.br-find-q { flex: 1; min-width: 0; height: var(--odd-23); border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: 12.5px; }
+.br-find-q::placeholder { color: var(--faint); }
+.br-find:focus-within { box-shadow: inset 0 calc(0px - var(--dp, 1px)) 0 var(--accent); }
+.br-find-n { flex: none; padding: 0 6px; white-space: nowrap; } .br-find-n.bad { color: var(--bad); }
+.br-find .ic.up { transform: rotate(180deg); }
 .br-load { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; overflow: hidden; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .br-load.on { opacity: 1; }
 .br-load::after { content: ''; position: absolute; top: 0; bottom: 0; width: 30%; background: var(--accent); animation: br-load 1.1s ease-in-out infinite; }
@@ -2170,11 +2193,13 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .md-model.turning .md-turn { display: none; }
 .md-screen { position: relative; background: #000; cursor: pointer; border-bottom: var(--dp, 1px) solid var(--line-2); }
 .md-screen video { display: block; width: 100%; height: auto; max-height: 360px; margin: 0 auto; }
-.md-player { display: flex; align-items: center; gap: 8px; padding: 8px 8px 0 8px; }
+.md-player { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 8px 0 8px; }
 .md-btn { width: var(--odd-31); height: var(--odd-31); flex: none; display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 999px;
   border: var(--dp, 1px) solid var(--line-2); background: var(--raise); color: var(--text); cursor: pointer; transition: background .12s, border-color .12s; }
 .md-btn:hover { background: var(--hover); border-color: var(--muted); }
 .md-btn > .ic { width: var(--odd-17); height: var(--odd-17); display: block; }
+.md-btn.md-rate { width: auto; min-width: var(--odd-39, 39px); padding: 0 8px; color: var(--text); font: 600 12px/normal var(--font); font-variant-numeric: tabular-nums; } .md-btn.md-rate.on { color: var(--accent); border-color: var(--accent); }
+.mdf-btn.md-rate { width: auto; min-width: calc(var(--dp, 1px) * 56); padding: 0 calc(var(--dp, 1px) * 12); font: 600 15px/normal var(--font); font-variant-numeric: tabular-nums; }
 .md-btn.md-play { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .md-btn.md-play:hover { background: var(--accent-2); border-color: var(--accent-2); }
 .md-track { position: relative; flex: 1; min-width: 0; height: var(--odd-31); cursor: pointer; touch-action: none; }
@@ -2886,6 +2911,7 @@ textarea.gu-input { resize: vertical; min-height: 72px; } .gu-input.num { width:
 .br-form .btn.small { min-height: 32px; flex: none; }
 .br-note { padding: 6px 10px 4px; color: var(--muted); font-size: 12px; line-height: 1.45; } .br-note:empty { display: none; }
 .br-note[data-kind="bad"] { color: var(--bad); } .br-note[data-kind="warn"] { color: var(--warn); }
+.br-form[hidden] { display: none; } .br-find-b { padding-bottom: 4px; } .br-find-b input { font-family: var(--font); } .br-list { max-height: 264px; overflow-y: auto; scrollbar-width: thin; }
 .br-row .mi-ico { color: var(--muted); } .br-row .br-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 
 /* ---------------- the reasoning trace of an answer (public/traceview.js) */

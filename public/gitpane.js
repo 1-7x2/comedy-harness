@@ -127,7 +127,7 @@ function linePlus(scope, title, onPick) {
     if (!hunk || !row) return;
     if (!btn) {
       btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'aux-mini primary g-line-add'; btn.title = title; btn.setAttribute('aria-label', title);
+      btn.type = 'button'; btn.tabIndex = -1; btn.className = 'aux-mini primary g-line-add'; btn.title = title; btn.setAttribute('aria-label', title);
       btn.innerHTML = ic('plus', 12);
       btn.style.cssText = 'position:absolute;z-index:2;width:18px;height:16px;min-height:0;padding:0;border-radius:5px;display:none;align-items:center;justify-content:center;background:var(--accent);border-color:var(--accent);color:#fff';
       btn.onmousedown = (ev) => ev.preventDefault();
@@ -143,9 +143,26 @@ function linePlus(scope, title, onPick) {
     btn.style.display = 'inline-flex';
   };
   const leave = () => hide();
-  scope.addEventListener('mouseover', over);
-  scope.addEventListener('mouseleave', leave);
-  scope.__gpPlus = () => { scope.removeEventListener('mouseover', over); scope.removeEventListener('mouseleave', leave); btn?.remove(); };
+  // With the keyboard: each part of a diff is one stop for Tab, ↑ ↓ go over its lines (← → to the other side), and
+  // Enter is the "+", which shows on the line that has the focus.
+  const linesOf = (hunk, side = '') => [...hunk.querySelectorAll('.gd-row[data-ln], .gs-t[data-ln]')].filter((l) => !side || l.parentElement.children[side === 'left' ? 1 : 3] === l);
+  scope.querySelectorAll('.g-hunk').forEach((h) => linesOf(h).forEach((l, i) => { l.tabIndex = i ? -1 : 0; }));
+  const out = (e) => { if (e.relatedTarget !== btn) hide(); };
+  const key = (e) => {
+    const t = e.target; if (!t.matches?.('[data-ln]') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); hide(); onPick(t); return; }
+    const split = t.matches('.gs-t'); const side = split ? (t.parentElement.children[1] === t ? 'left' : 'right') : '';
+    const list = linesOf(t.closest('.g-hunk'), side); const i = list.indexOf(t);
+    const to = e.key === 'ArrowDown' ? list[i + 1] : e.key === 'ArrowUp' ? list[i - 1]
+      : split && e.key === (side === 'left' ? 'ArrowRight' : 'ArrowLeft') ? t.parentElement.children[side === 'left' ? 3 : 1] : null;
+    if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!to?.matches('[data-ln]')) return;
+    t.tabIndex = -1; to.tabIndex = 0; to.focus({ preventScroll: true }); to.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+  const all = { mouseover: over, mouseleave: leave, focusin: over, focusout: out, keydown: key };
+  for (const [k, fn] of Object.entries(all)) scope.addEventListener(k, fn);
+  scope.__gpPlus = () => { for (const [k, fn] of Object.entries(all)) scope.removeEventListener(k, fn); btn?.remove(); };
 }
 // A note box right under a diff line (one at a time).
 function lineEditor(ctx, target, { placeholder, okText, value = '', onOk, onCancel }) {
@@ -160,7 +177,7 @@ function lineEditor(ctx, target, { placeholder, okText, value = '', onOk, onCanc
   at.after(ed);
   const ta = ed.querySelector('textarea');
   const ok = () => { const v = ta.value.trim(); if (!v) { ta.focus(); return; } ed.remove(); onOk(v); };
-  const cancel = () => { ed.remove(); onCancel?.(); };
+  const cancel = () => { ed.remove(); onCancel?.(); target.focus?.({ preventScroll: true }); };
   ed.querySelector('[data-le=ok]').onclick = ok;
   ed.querySelector('[data-le=cancel]').onclick = cancel;
   ta.addEventListener('keydown', (e) => {
@@ -172,6 +189,16 @@ function lineEditor(ctx, target, { placeholder, okText, value = '', onOk, onCanc
   return ed;
 }
 const localNoteHtml = (esc, T, c) => `<div class="g-note g-line-note" data-cid="${c.id}" style="position:sticky;left:0;display:flex;gap:var(--gap-6);align-items:flex-start;font-family:var(--font)">${ic('note')}<span class="notranslate" style="flex:1;min-width:0">${esc(c.note)}</span><button type="button" class="g-open" data-cdel="${c.id}" title="${esc(T('Delete This Comment'))}" aria-label="${esc(T('Delete This Comment'))}">${ic('x')}</button></div>`;
+
+// What has the keyboard in the pane, as places to look for it once the pane is drawn again (the first one that is there
+// gets it): the same thing, or what took its place (Stage All becomes Unstage All, a staged file's Stage its Unstage).
+function focusIn(box) {
+  const a = box.contains(document.activeElement) ? document.activeElement : null; if (!a) return null;
+  const turned = { 'g-stage-all': '#g-unstage-all', 'g-unstage-all': '#g-stage-all', 'g-commit': '#g-msg', 'g-commit-push': '#g-msg' }[a.id];
+  const file = a.closest('.g-file'); const row = file && `.g-file[data-file="${CSS.escape(file.dataset.file)}"]`;
+  const g = { stage: 'unstage', unstage: 'stage' }[a.dataset.g] || 'open';
+  return { at: [a.id && `#${a.id}`, turned, row && `${row} [data-g="${g}"]`, row && `${row} [data-g="open"]`, '#g-branch'].filter(Boolean), caret: a.id === 'g-msg' ? [a.selectionStart, a.selectionEnd] : null };
+}
 
 // ---- the Git section of the Files pane
 export async function renderGit(box, ctx) {
@@ -224,13 +251,29 @@ export async function renderGit(box, ctx) {
       <span style="flex:1"></span><button class="aux-mini" id="g-pull">${esc(T('Pull'))}</button><button class="aux-mini" id="g-push">${esc(T('Push'))}</button><button class="aux-mini" id="g-stash">${esc(T('Stash'))}</button>${st.github ? `<button class="aux-mini" id="g-gh" title="${esc(`${st.github.owner}/${st.github.repo}`)}" style="gap:var(--gap-5)">${ICON.pr()}${esc(T('GitHub'))}</button>` : ''}</div>
     ${conflictBar}${reviewBar}
     <label class="check" style="font-size:12px;margin:4px 0"><input type="checkbox" id="g-sbs" ${u.sbs ? 'checked' : ''}> <span>${esc(T('Side by Side'))}</span></label>
-    <div class="group-label">${esc(T('Staged ({0})', staged.length))}</div>${staged.map((f) => fileRow(f, true)).join('') || `<div class="muted" style="font-size:12px">${esc(T('Nothing staged'))}</div>`}
-    <div class="group-label">${esc(T('Changes ({0})', changes.length))}</div>${changes.map((f) => fileRow(f, false)).join('') || `<div class="muted" style="font-size:12px">${esc(T('Clean working tree'))}</div>`}
+    <div class="group-label g-group"><span>${esc(T('Staged ({0})', staged.length))}</span>${staged.length ? `<button class="aux-mini" id="g-unstage-all">${esc(T('Unstage All'))}</button>` : ''}</div>${staged.map((f) => fileRow(f, true)).join('') || `<div class="muted" style="font-size:12px">${esc(T('Nothing staged'))}</div>`}
+    <div class="group-label g-group"><span>${esc(T('Changes ({0})', changes.length))}</span>${changes.some((f) => !inConflict.has(f.path)) ? `<button class="aux-mini" id="g-stage-all">${esc(T('Stage All'))}</button>` : ''}</div>${changes.map((f) => fileRow(f, false)).join('') || `<div class="muted" style="font-size:12px">${esc(T('Clean working tree'))}</div>`}
     <div class="g-commit"><textarea id="g-msg" rows="3" class="notranslate" placeholder="${esc(T('Commit Message'))}">${esc(u.msg)}</textarea>
-      <div class="aux-actions"><button class="aux-mini" id="g-ai" ${staged.length ? '' : 'disabled'}>${esc(T('Write with AI'))}</button><button class="aux-mini primary" id="g-commit" ${staged.length ? '' : 'disabled'}>${esc(T('Commit ({0})', staged.length))}</button><button class="aux-mini" id="g-commit-push" ${staged.length ? '' : 'disabled'}>${esc(T('Commit & Push'))}</button></div></div>
+      <div class="aux-actions"><button class="aux-mini" id="g-ai" ${staged.length ? '' : 'disabled'}>${esc(T('Write with AI'))}</button><button class="aux-mini primary" id="g-commit" title="${esc(T('Commit the Staged Files (Ctrl+Enter)'))}" ${staged.length ? '' : 'disabled'}>${esc(T('Commit ({0})', staged.length))}</button><button class="aux-mini" id="g-commit-push" ${staged.length ? '' : 'disabled'}>${esc(T('Commit & Push'))}</button></div></div>
     <details class="g-log"><summary class="group-label" style="cursor:pointer">${esc(T('Recent Commits'))}</summary><div id="g-log-list" class="muted" style="font-size:12px">…</div></details>`;
-  const refresh = () => ctx.rerender();
+  if (u.back && !u.busy) {
+    const { at, caret } = u.back; u.back = null;
+    const to = at.map((s) => box.querySelector(s)).find((x) => x && !x.disabled);
+    if (!document.activeElement || document.activeElement === document.body) to?.focus({ preventScroll: true });
+    if (caret && to?.id === 'g-msg') to.setSelectionRange(...caret);
+  }
+  const refresh = () => { u.back ||= focusIn(box); ctx.rerender(); };
+  // One thing at a time: while Git works, the pane's buttons wait, so a second click never commits or pushes twice.
+  // (u.busy is the folder's, so a pane drawn again meanwhile waits too.)
+  const wait = (on) => {
+    u.busy = on; box.classList.toggle('g-busy', on);
+    if (on) box.querySelectorAll('button:not([data-g=open])').forEach((b) => { b.disabled = true; });
+  };
+  if (u.busy) wait(true);
   const act = async (fn, ok) => {
+    if (u.busy) return;
+    u.back = focusIn(box);
+    wait(true);
     try {
       const r = await fn();
       if (r?.code === 'GH_CLI_SETUP_REQUIRED') {
@@ -239,12 +282,19 @@ export async function renderGit(box, ctx) {
       }
       if (r?.error) throw new Error(r.error);
       if (ok) ctx.toast(ok);
-    } catch (e) { ctx.toast(e.message, true); }
-    refresh();
+    } catch (e) { ctx.toast(e.message, true); } finally { wait(false); refresh(); }
   };
   const pushConfirmed = async () => ctx.confirmDialog(T('Push {0}?', st.branch), T('Your commits on {0} go to the remote repository, where others can see them.', st.branch), T('Push'));
   box.querySelector('#g-sbs').onchange = (e) => { u.sbs = e.target.checked; refresh(); };
   box.querySelector('#g-msg').oninput = (e) => { u.msg = e.target.value; };
+  box.querySelector('#g-msg').onkeydown = (e) => {
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.isComposing) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!staged.length) ctx.toast(T('Nothing staged'), true);
+    else box.querySelector('#g-commit').click(); // (does nothing while it waits)
+  };
+  if (box.querySelector('#g-stage-all')) box.querySelector('#g-stage-all').onclick = () => act(() => post('stage-all', {}));
+  if (box.querySelector('#g-unstage-all')) box.querySelector('#g-unstage-all').onclick = () => act(() => post('unstage-all', {}));
   box.querySelectorAll('.g-file').forEach((row) => {
     const file = row.dataset.file; const isStaged = !!row.dataset.staged; const untracked = !!row.dataset.untracked;
     row.querySelectorAll('[data-g]').forEach((b) => b.onclick = async () => {
@@ -296,17 +346,26 @@ export async function renderGit(box, ctx) {
   };
   // Commit, commit & push, pull, push.
   box.querySelector('#g-ai').onclick = async () => {
+    const btn = box.querySelector('#g-ai');
+    btn.disabled = true;
     ctx.toast(T('Writing a commit message…'));
     const r = await post('message', {}).catch((e) => ({ error: e.message }));
+    if (!u.busy) btn.disabled = false;
     if (r.error) { ctx.toast(r.error, true); return; }
     u.msg = r.message; box.querySelector('#g-msg').value = r.message;
   };
-  box.querySelector('#g-commit').onclick = () => act(async () => { const r = await post('commit', { message: box.querySelector('#g-msg').value }); if (!r.error) u.msg = ''; return r; }, T('Committed'));
-  box.querySelector('#g-commit-push').onclick = async () => {
-    try { const r = await post('commit', { message: box.querySelector('#g-msg').value }); if (r?.error) throw new Error(r.error); u.msg = ''; ctx.toast(T('Committed')); } catch (e) { ctx.toast(e.message, true); refresh(); return; }
-    if (!(await pushConfirmed())) { refresh(); return; }
-    act(() => post('push', {}), T('Pushed'));
-  };
+  const commitNow = async () => { const r = await post('commit', { message: box.querySelector('#g-msg').value }); if (!r.error) u.msg = ''; return r; };
+  box.querySelector('#g-commit').onclick = () => act(commitNow, T('Committed'));
+  // (the buttons wait through the whole of it, the question included)
+  box.querySelector('#g-commit-push').onclick = () => act(async () => {
+    const r = await commitNow();
+    if (r?.error) return r;
+    ctx.toast(T('Committed'));
+    if (!(await pushConfirmed())) return null;
+    const p = await post('push', {});
+    if (p && !p.error && !p.code) ctx.toast(T('Pushed'));
+    return p;
+  });
   box.querySelector('#g-pull').onclick = () => act(() => post('pull', {}), T('Pulled'));
   box.querySelector('#g-push').onclick = async () => {
     if (!(await pushConfirmed())) return;
@@ -411,6 +470,17 @@ export async function openBranches(ctx, st) {
 }
 
 // ---- stashes
+// What is in one: each file, closed, with how many lines it adds and removes; a click opens its changes.
+function stashFilesHtml({ files = [], more = 0 }, esc, T) {
+  const rows = files.map((f) => {
+    const all = f.hunks.flatMap((h) => h.lines);
+    const [add, del] = ['+', '-'].map((c) => all.filter((l) => l[0] === c).length);
+    const body = f.binary ? `<div class="muted">${esc(T('A binary file: no line changes to show.'))}</div>`
+      : f.hunks.map((h) => `<div class="g-hunk"><div class="g-hunk-head"><span class="mono">${esc(h.head.replace(/^(@@[^@]*@@).*/, '$1'))}</span></div>${hunkHtml(h, false, esc)}</div>`).join('');
+    return `<details class="g-file"><summary class="g-file-row"><span class="mono g-path notranslate">${esc(f.path)}</span><span class="t-status ok">+${add}</span><span class="t-status bad">−${del}</span></summary>${body}</details>`;
+  }).join('');
+  return (rows || `<div class="muted">${esc(T('No changes in it'))}</div>`) + (more ? `<div class="muted">${esc(many(more, '1 more file isn’t shown.', '{0} more files aren’t shown.'))}</div>` : '');
+}
 async function openStashes(ctx, st) {
   const { esc, T } = ctx;
   const r = await gget(ctx, 'stashes');
@@ -427,25 +497,46 @@ async function openStashes(ctx, st) {
     <div class="group-label" style="margin-top:12px">${esc(T('Saved Stashes ({0})', list.length))}</div>
     <div style="display:flex;flex-direction:column;gap:var(--gap-5);max-height:45vh;overflow-y:auto">${list.map((x) => `<div class="aux-card g-stash-row" data-i="${Number(x.index)}" data-ref="${esc(x.ref)}" style="flex-direction:row;align-items:center;gap:8px;padding:7px 10px"><span class="muted" style="display:inline-flex">${ic('layers', 14)}</span>
       <div style="flex:1;min-width:0"><div class="notranslate" style="font-size:12.5px;overflow-wrap:anywhere">${esc(x.message || x.ref)}</div><div class="muted" style="font-size:11.5px"><span class="mono notranslate">${esc(x.ref)}</span>${x.at || x.when ? ` · ${esc(x.at ? ago(x.at) : x.when)}` : ''}</div></div>
-      <button type="button" class="aux-mini" data-sx="pop" title="${esc(T('Bring these changes back and remove the stash'))}">${esc(T('Pop'))}</button><button type="button" class="aux-mini danger" data-sx="drop">${esc(T('Drop'))}</button></div>`).join('') || `<div class="aux-empty">${esc(T('No stashes yet'))}</div>`}</div>
+      <button type="button" class="aux-mini" data-sx="show" aria-expanded="false">${esc(T('Show the Changes'))}</button><button type="button" class="aux-mini" data-sx="apply" title="${esc(T('Bring these changes back and keep the stash'))}">${esc(T('Apply'))}</button><button type="button" class="aux-mini" data-sx="pop" title="${esc(T('Bring these changes back and remove the stash'))}">${esc(T('Pop'))}</button><button type="button" class="aux-mini danger" data-sx="drop">${esc(T('Drop'))}</button></div>
+      <div class="g-stash-view" data-view="${Number(x.index)}" hidden></div>`).join('') || `<div class="aux-empty">${esc(T('No stashes yet'))}</div>`}</div>
     <div class="modal-actions"><button type="button" class="btn" data-sx="close">${esc(T('Close'))}</button></div>`, (el) => {
     el.querySelector('[data-sx=close]').onclick = () => ctx.closeModal();
+    // (one at a time here too: a second click on Pop would bring back the next stash as well)
+    const wait = () => el.querySelectorAll('[data-sx]:not([data-sx=close])').forEach((b) => { b.disabled = true; });
     el.querySelector('[data-sx=push]').onclick = async () => {
+      wait();
       const res = await gpost(ctx, 'stash-push', { message: el.querySelector('#gs-msg').value.trim(), includeUntracked: el.querySelector('#gs-untracked').checked });
       ctx.toast(res.error || T('Changes stashed'), !!res.error);
       ctx.rerender?.();
       openStashes(ctx, res.error ? st : { ...st, files: [] });
     };
     el.querySelectorAll('.g-stash-row').forEach((rowEl) => {
-      const index = Number(rowEl.dataset.i); const ref = rowEl.dataset.ref;
+      const index = Number(rowEl.dataset.i); const ref = rowEl.dataset.ref; const hash = list.find((x) => x.index === index)?.hash || '';
+      const view = rowEl.nextElementSibling; const showBtn = rowEl.querySelector('[data-sx=show]');
+      showBtn.onclick = async () => {
+        view.hidden = !view.hidden; showBtn.setAttribute('aria-expanded', String(!view.hidden));
+        showBtn.textContent = view.hidden ? T('Show the Changes') : T('Hide the Changes');
+        if (view.hidden || view.dataset.loaded) return;
+        view.dataset.loaded = '1';
+        view.innerHTML = `<div class="muted">${esc(T('Loading…'))}</div>`;
+        const r2 = await gget(ctx, 'stash-show', { index, hash });
+        view.innerHTML = r2.error ? `<div class="err">${esc(r2.error)}</div>` : stashFilesHtml(r2, esc, T);
+      };
+      rowEl.querySelector('[data-sx=apply]').onclick = async () => {
+        wait();
+        const res = await gpost(ctx, 'stash-apply', { index, hash });
+        ctx.toast(res.error || T('Changes brought back. The stash is still here.'), !!res.error);
+        ctx.closeModal(); ctx.rerender?.();
+      };
       rowEl.querySelector('[data-sx=pop]').onclick = async () => {
-        const res = await gpost(ctx, 'stash-pop', { index });
+        wait();
+        const res = await gpost(ctx, 'stash-pop', { index, hash });
         ctx.toast(res.error || T('Stash restored'), !!res.error);
         ctx.closeModal(); ctx.rerender?.();
       };
       rowEl.querySelector('[data-sx=drop]').onclick = async () => {
         if (!(await ctx.confirmDialog(T('Drop {0}?', ref), T('The stashed changes are deleted. This can’t be undone.'), T('Drop')))) return openStashes(ctx, st);
-        const res = await gpost(ctx, 'stash-drop', { index });
+        const res = await gpost(ctx, 'stash-drop', { index, hash });
         ctx.toast(res.error || T('Stash dropped'), !!res.error);
         openStashes(ctx, st);
       };

@@ -98,6 +98,8 @@ Con una bóveda conectada, cada IA que trabaja en un proyecto lo conoce, un poco
 
 Ctrl+N chat nuevo · Ctrl+K buscar · Enter enviar · Shift+Enter nueva línea · Esc detener / cancelar · Enter mientras la IA trabaja le envía un mensaje que lee después del paso en el que está · ↑ en un cuadro vacío recupera el último en cola, o lo último que enviaste · Alt+Shift+F modo concentración · Alt+Shift+Z rebobinar · clic derecho en el título del chat o en el chip de la carpeta: abrir en VS Code / Antigravity / Explorer, copiar la ruta · En un Mac: ⌘ en vez de Ctrl, y ⌘[ y ⌘] para atrás y adelante
 
+**Sin ratón:** Tab llega una vez a la lista de chats; ↑ y ↓ la recorren, Enter abre, F2 cambia el nombre, ← y → cierran y abren un proyecto. Los menús se abren con Enter: ↑ ↓ o una primera letra mueven, Esc cierra. Tab se queda dentro de una ventana emergente, y al cerrarla vuelves a donde estabas. Los menús «/» y «@», el tablero de ajedrez (flechas y Enter) y las líneas de un diff (Enter añade un comentario) funcionan igual y los lectores de pantalla los leen. En los reproductores de sonido y vídeo, ← y → saltan 5 segundos.
+
 ---
 
 ← [Instalar e iniciar](install.md) · [Todas las páginas](README.md) · [Agentes y modos](agents.md) →
