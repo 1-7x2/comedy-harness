@@ -4237,3 +4237,4 @@
 4315	Diese PDF ist ein Scan. Um ihre Seiten unter Linux zu lesen, wird poppler gebraucht. Installiere es (Debian und Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler) und versuche es erneut.
 4316	Zu lang für dieses Modell (etwa {0}k von {1}k Tokens); das Ende wird abgeschnitten
 4317	Strata startet ohne sein Modell im Speicher. Es wird geladen, wenn du es nutzt, wie ein Modell von Ollama.
+4318	Rechtsklick, um es oben anzuheften

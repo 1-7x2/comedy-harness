@@ -4237,3 +4237,4 @@
 4315	Ce PDF est une numérisation. Lire ses pages sous Linux demande poppler. Installez-le (Debian et Ubuntu : sudo apt install poppler-utils, Fedora : sudo dnf install poppler-utils, Arch : sudo pacman -S poppler), puis réessayez.
 4316	Trop long pour ce modèle (environ {0}k sur {1}k tokens) ; la fin sera coupée
 4317	Strata démarre sans son modèle en mémoire. Il se charge quand vous l’utilisez, comme un modèle d’Ollama.
+4318	Clic droit pour l’épingler en haut

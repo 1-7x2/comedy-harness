@@ -33,7 +33,7 @@
 
 Cloudflare 和 Azure 的基础 URL 中有一个需要填写的 `{PLACEHOLDER}`（账户 ID、网关 ID 或资源名称）。只能在它们自家应用中登录的订阅（GitHub Copilot、ChatGPT/Codex、Radius）不包括在内。
 
-**模型菜单** 顶部有一个 **最近使用** 分组：你最近选择或发送过的 5 个模型（`settings.json` 中的 `recentModels`）。当需要滚动浏览的模型超过 6 个时才显示，筛选时会隐藏，所以搜索结果中每个模型只出现一次。**Auto Router**（`router:auto`，CLI 中为 `--model router:auto`）会根据每一轮的需要选择模型：图片或视频、工具和编程、消息长度、简短的问题，以及你离线时的本地 Ollama 模型；一轮中后续的工具调用会留在开启这一轮的模型上。你自己的规则放在 `virtualModels` 中（`lib/router.js`）。模型按钮会显示 Auto 把上一轮发给了谁（`→ <model>`），它的提示会说明原因。最近使用的模型旁边的 x 会把它移出列表，**清除**会清空列表，图钉会把模型固定在顶部（`pinnedModels`）。
+**模型菜单** 顶部有一个 **最近使用** 分组：最近回答过你的 5 个模型（仅仅选择不算；`settings.json` 中的 `recentModels`）。当需要滚动浏览的模型超过 6 个时才显示，筛选时会隐藏，所以搜索结果中每个模型只出现一次。**Auto Router**（`router:auto`，CLI 中为 `--model router:auto`）会根据每一轮的需要选择模型：图片或视频、工具和编程、消息长度、简短的问题，以及你离线时的本地 Ollama 模型；一轮中后续的工具调用会留在开启这一轮的模型上。你自己的规则放在 `virtualModels` 中（`lib/router.js`）。模型按钮会显示 Auto 把上一轮发给了谁（`→ <model>`），它的提示会说明原因。最近使用的模型旁边的 x 会把它移出列表，**清除**会清空列表，右键点击任意模型可把它固定在顶部（`pinnedModels`）。图钉只在那里显示，点击它就会取消固定。
 
 <a id="model-servers-and-prices"></a>
 

@@ -11,9 +11,9 @@
 
 import { pickCheckModel, CHECK_LABELS } from '/providercheck.js';
 import { num, dateLocale } from '/i18n.js';
+import { ctxText } from '/ctxtext.js';
 
 const ic = (n) => `<svg class="ic sm" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-const ctxK = (n) => (n >= 1e6 ? `${num(+(n / 1e6).toFixed(1))}M` : `${Math.round(n / 1024)}k`);
 const hostOf = (u) => { try { return new URL(u).host; } catch { return u; } };
 const sameHost = (a, b) => {
   try {
@@ -39,7 +39,7 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
   const autoLine = (id, conf) => `<label class="check le-auto"><input type="checkbox" data-le-auto="${esc(id)}" ${conf?.line && conf.autoStart ? 'checked' : ''}> <span>${esc(T('Start it when Comedy Harness opens'))}</span></label>${conf?.line ? `<div class="help mono notranslate le-line">${esc(conf.line)}</div>` : ''}`;
   const modelLine = (eng, m) => {
     const caps = ['vision', 'tools', 'think'].filter((c) => (c === 'tools' ? m.tools !== false : m[c])).map((c) => `<span class="badge ${c === 'think' ? 'thinking' : c}">${c === 'think' ? 'thinking' : c}</span>`).join(' ');
-    const info = [m.ctx ? `${ctxK(m.ctx)} ctx` : '', m.loaded === false ? T('not loaded') : eng.supportsLoadUnload ? T('loaded') : ''].filter(Boolean).join(' · ');
+    const info = [ctxText(m.ctx, num), m.loaded === false ? T('not loaded') : eng.supportsLoadUnload ? T('loaded') : ''].filter(Boolean).join(' · ');
     const act = eng.supportsLoadUnload ? `<button class="btn small" data-le="${m.loaded === false ? 'load' : 'unload'}" data-engine="${esc(eng.id)}" data-model="${esc(m.id)}">${esc(T(m.loaded === false ? 'Load' : 'Unload'))}</button>` : '';
     return `<div class="sub-line le-model"><span class="t-name notranslate">${esc(m.name || m.id)}</span> ${caps}<span class="t-arg">${esc(info)}</span>${act}</div>`;
   };

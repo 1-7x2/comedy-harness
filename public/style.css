@@ -773,12 +773,10 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
 button.s-tag { border: 0; background: none; padding: 0; font-family: inherit; line-height: inherit; cursor: pointer; }
 button.s-tag:hover { color: var(--accent); text-decoration: underline; }
 ::highlight(chat-found) { background-color: color-mix(in srgb, var(--accent) 38%, transparent); color: #fff; }
-.m-pin { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px 0 0; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; opacity: 0; }
-.m-pin .ic { width: 14px; height: 14px; }
+.m-pin { display: inline-flex; margin: 0 -4px 0 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; opacity: 0; }
 .m-item:hover .m-pin, .m-pin:focus-visible, .m-pin.on { opacity: 1; }
 .m-pin.on { color: var(--accent); }
 .m-pin:hover { background: var(--hover); color: var(--accent); }
-.m-pin.m-gone { margin-left: -4px; }
 @media (hover: none) { .m-pin { opacity: 1; } } /* a phone has no mouse to bring them up */
 .menu .m-group.mm-recent { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .m-clear { border: 0; background: none; padding: 0; font: inherit; font-weight: 500; color: var(--faint); cursor: pointer; }
@@ -1516,11 +1514,11 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 
 /* Icon-only buttons: --b box size, --i icon size, --bo / --io = 1 for an odd number of screen pixels. */
 :is(#topbar .icon-btn, .foot-row .icon-btn, .head-actions .icon-btn, .proj-actions .icon-btn, .session-item .s-actions .icon-btn,
-    .attach-chip .icon-btn, .proj-chat .pc-del, .aux-section-btn, #close-panel, .round-btn, .send-btn, .jump-btn, #close-sidebar, #update-all, .lp-head .icon-btn, .br-ib, .br-tab-x, .br-site) {
+    .attach-chip .icon-btn, .proj-chat .pc-del, .aux-section-btn, #close-panel, .round-btn, .send-btn, .jump-btn, #close-sidebar, #update-all, .lp-head .icon-btn, .br-ib, .br-tab-x, .br-site, .m-pin) {
   --bs: calc(round(var(--b, 22px) - var(--bo, 0) * var(--dp, 1px), var(--dp2, 2px)) + var(--bo, 0) * var(--dp, 1px));
   width: var(--bs); height: var(--bs); padding: 0; justify-content: center; align-items: center; flex: none; }
 :is(#topbar .icon-btn, .foot-row .icon-btn, .head-actions .icon-btn, .proj-actions .icon-btn, .session-item .s-actions .icon-btn,
-    .attach-chip .icon-btn, .proj-chat .pc-del, .aux-section-btn, #close-panel, .round-btn, .send-btn, .jump-btn, #close-sidebar, #update-all, .lp-head .icon-btn, .br-ib, .br-tab-x, .br-site) > .ic {
+    .attach-chip .icon-btn, .proj-chat .pc-del, .aux-section-btn, #close-panel, .round-btn, .send-btn, .jump-btn, #close-sidebar, #update-all, .lp-head .icon-btn, .br-ib, .br-tab-x, .br-site, .m-pin) > .ic {
   --is: calc(round(var(--i, 16px) - var(--io, 0) * var(--dp, 1px), var(--dp2, 2px)) + var(--io, 0) * var(--dp, 1px));
   width: var(--is); height: var(--is); display: block; vertical-align: 0; }
 #topbar .icon-btn, #close-sidebar { --b: 28.8px; }                                  /* 36 px, icon 20: top bar is 60 px */
@@ -1535,6 +1533,7 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .aux-section-btn { --b: 24px; --i: 12.8px; }                                       /* 30 px, icon 16 */
 .round-btn { --b: 32.8px; --bo: 1; --i: 15.2px; --io: 1; }                           /* 41 px, icon 19 */
 .send-btn { --b: 34px; --bo: 1; --i: 15.2px; --io: 1; }                            /* 43 px, icon 19 */
+.m-pin { --b: 23.2px; --bo: 1; --i: 13.6px; --io: 1; }                             /* 29 px, icon 17: in a 45 px row */
 .jump-btn { --b: 34px; }                                                           /* 42 px, icon 20 */
 
 /* Labels: line-height normal (rule 1). */

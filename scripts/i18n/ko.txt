@@ -4237,3 +4237,4 @@
 4315	이 PDF는 스캔본입니다. Linux에서 페이지를 읽으려면 poppler가 필요합니다. 설치한 뒤(Debian 및 Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler) 다시 시도하세요.
 4316	이 모델에는 너무 깁니다(약 {0}k / {1}k 토큰). 끝부분이 잘립니다
 4317	Strata는 모델을 메모리에 올리지 않고 시작합니다. Ollama의 모델처럼 사용할 때 불러옵니다.
+4318	마우스 오른쪽 버튼으로 클릭하면 맨 위에 고정할 수 있습니다
