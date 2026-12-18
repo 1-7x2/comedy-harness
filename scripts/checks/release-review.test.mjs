@@ -577,6 +577,9 @@ test('main shows its checks: what a manual run writes on its commit', async () =
   assert.deepEqual(markFor(all({ tests: 'failure', release: 'skipped' }), jobs), { state: 'failure', description: 'Failed: tests (macos-15)' });
   assert.deepEqual(markFor(all({ tests: 'failure', release: 'skipped' }), []), { state: 'failure', description: 'Failed: tests' }, 'the names could not be read');
   assert.equal(markFor(all({ tests: 'cancelled', release: 'skipped' })).state, 'error', 'stopped is not passed');
+  const noMac = [{ name: 'tests (macos-15)', conclusion: 'cancelled', runner_id: 0 }, { name: 'tests (windows-latest)', conclusion: 'success', runner_id: 7 }, { name: 'release', conclusion: 'skipped', runner_id: null }]; // as GitHub told it on 2026-12-18
+  assert.deepEqual(markFor(all({ tests: 'cancelled', release: 'skipped' }), noMac), { state: 'error', description: 'Nothing failed, but GitHub had no machine free for tests (macos-15)' });
+  assert.equal(markFor(all({ tests: 'cancelled', release: 'skipped' }), [...noMac, { name: 'tests (ubuntu-24.04)', conclusion: 'cancelled', runner_id: 9 }]).description, 'Stopped before every check had run', 'someone stopped it');
   assert.equal(markFor(all({ release: 'skipped' })).state, 'error', 'a skipped job is not passed either');
   assert.equal(markFor({}).state, 'error');
   assert.ok(markFor(all({ tests: 'failure' }), Array.from({ length: 30 }, (_, i) => ({ name: 'tests (system ' + i + ')', conclusion: 'failure' }))).description.length <= 140);

@@ -13,12 +13,17 @@ const BAD = new Set(['failure', 'timed_out', 'startup_failure']);
 
 // needs: { job: { result } }. jobs: the run's jobs as GitHub lists them, only for the names of those that failed (a job
 // that runs on three systems is one entry in needs). Passed only when every job passed: a skipped one checked nothing.
+// GitHub stops a job it finds no machine for (Macs run out now and then); that one has no runner, and nothing failed.
 export function markFor(needs = {}, jobs = []) {
   const results = Object.entries(needs).map(([name, n]) => [name, n?.result || '']);
   if (results.length && results.every(([, r]) => r === 'success')) return { state: 'success', description: 'Every check passed on Windows, macOS and Linux' };
   const failed = results.filter(([, r]) => r === 'failure').map(([name]) => name);
-  if (!failed.length) return { state: 'error', description: 'Stopped before every check had run' };
-  const named = jobs.filter((j) => BAD.has(j?.conclusion)).map((j) => String(j.name || '')).filter(Boolean);
+  const names = (which) => jobs.filter(which).map((j) => String(j.name || '')).filter(Boolean);
+  if (!failed.length) {
+    const waited = names((j) => j?.conclusion === 'cancelled' && !j.runner_id); const stopped = names((j) => j?.conclusion === 'cancelled' && j.runner_id);
+    return { state: 'error', description: (waited.length && !stopped.length ? `Nothing failed, but GitHub had no machine free for ${waited.join(', ')}` : 'Stopped before every check had run').slice(0, 140) };
+  }
+  const named = names((j) => BAD.has(j?.conclusion));
   return { state: 'failure', description: `Failed: ${(named.length ? named : failed).join(', ')}`.slice(0, 140) }; // GitHub takes 140 characters
 }
 
