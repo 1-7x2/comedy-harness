@@ -28,6 +28,8 @@ export const IMPLEMENT_LABEL = 'comedy-agent/implement';
 export const NO_AUTO_FIX_LABEL = 'no auto-fix';
 // The label as it is called on GitHub, or as it was called before: spaces, dashes and capitals don't matter.
 const isNoAutoFix = (label) => /^no[\s_-]*auto[\s_-]*fix$/i.test(label);
+const labelsOf = (gh, repo, pr) => ghApi(gh, `repos/${repo}/issues/${pr}/labels`, { jq: '.[].name' }).split('\n').map((l) => l.trim());
+export const SWITCHED_OFF = 'Auto-fix is switched off in the ComedyAgent app.';
 export const DEFAULT_WORKFLOW_FILE = '.github/workflows/comedy-agent-review.yml';
 export const MAX_BOT_RUNS = 3;
 
@@ -268,9 +270,11 @@ export function checkCollaboratorPermission({ repo, actor, ghExec, env = process
 
 // ------------------------------------------------------------------------------------------------ auto-fix guard
 // The six checks auto-fix makes before it touches a pull request (claude-code-review.yml, "Check it may fix this").
-export function checkAutoFixEligibility({ repo, pr, sha, branch, main = 'main', isFork = false, workflowFile = DEFAULT_WORKFLOW_FILE, botLogins = [], botName = DEFAULT_BOT_NAME, botEmail = DEFAULT_BOT_EMAIL, ghExec, env = process.env } = {}) {
+// autoFix: the switch in the ComedyAgent app (config.json on the PC that runs it).
+export function checkAutoFixEligibility({ repo, pr, sha, branch, main = 'main', isFork = false, autoFix = true, workflowFile = DEFAULT_WORKFLOW_FILE, botLogins = [], botName = DEFAULT_BOT_NAME, botEmail = DEFAULT_BOT_EMAIL, ghExec, env = process.env } = {}) {
   const stop = (reason) => ({ ok: false, reason });
   const forkReason = 'Pull requests from forks are not auto-fixed: they get no sign-in token.';
+  if (autoFix === false) return stop(SWITCHED_OFF);
   if (isFork) return stop(forkReason);
   if (!isSafeBranchName(branch, main)) return stop('Auto-fix doesn\'t push to a branch with this name.');
   if (!isRepoName(repo) || !isNumber(pr) || !/^[0-9a-f]{7,40}$/i.test(String(sha || ''))) return stop('Auto-fix needs the repository (owner/name), the pull request number and its commit.');
@@ -286,7 +290,7 @@ export function checkAutoFixEligibility({ repo, pr, sha, branch, main = 'main', 
   const fileSha = (ref) => { try { return ghApi(gh, `repos/${repo}/contents/${file.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`, { jq: '.sha' }).trim(); } catch { return ''; } };
   if (fileSha(sha) !== fileSha(main)) return stop(`This pull request changes ${file}, and ComedyAgent runs here only with main's copy of it, so auto-fix leaves this one to you.`);
   let labels;
-  try { labels = ghApi(gh, `repos/${repo}/issues/${pr}/labels`, { jq: '.[].name' }).split('\n').map((l) => l.trim()); } catch (e) { return stop(`The labels couldn't be read: ${firstLine(e)}`); }
+  try { labels = labelsOf(gh, repo, pr); } catch (e) { return stop(`The labels couldn't be read: ${firstLine(e)}`); }
   const off = labels.find(isNoAutoFix);
   if (off) return stop(`This pull request has the label ${off}.`);
   // How many times in a row the bot pushed: the newest runs its pushes started, and (for a push with a person's
@@ -823,7 +827,13 @@ export function numCtxFor(chars, limit) {
   return Math.min(limit, Math.max(8192, Math.ceil((chars / 2.6 + 3584) / 2048) * 2048));
 }
 export const promptBudget = (limit) => Math.max(6000, Math.floor((limit - 3584) * 2.6));
-const messageChars = (msgs) => msgs.reduce((a, m) => a + String(m.content || '').length + (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 0);
+// How long a text is, in letters of English and code (2.6 of them are a token). Chinese, Japanese and Korean take about
+// a token a letter and Cyrillic half of one, so six translated pages are several times as long as they look.
+export function promptLength(text) {
+  const s = String(text || '');
+  return Math.ceil(s.length + (s.match(/[\u2E80-\uFFEF]/g) || []).length * 1.6 + (s.match(/[\u0370-\u2DFF]/g) || []).length * 0.4);
+}
+const messageChars = (msgs) => msgs.reduce((a, m) => a + promptLength(m.content) + (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 0);
 
 // Tool calls and their results as plain conversation, for a request without tools (some templates can't show them).
 export function flattenToolMessages(msgs) {
@@ -910,6 +920,7 @@ export async function runToolLoop({ conf, model, modelInfo, messages, toolbox, m
     }
   }
   if (!reply && !signal?.aborted) {
+    compact(); // (the last turn can have read six files: without this the server cuts the front, where the task is)
     const list = flattenToolMessages(msgs); list.push({ role: 'user', content: finalPrompt });
     const res = await ask(list, null);
     reply = stripThinking(res.content);
@@ -1239,12 +1250,32 @@ function whyNothingChanged(loop, maxTurns, left) {
       : 'The model ended without a fix, and didn\'t say why.';
   return `Nothing was changed. ${how} Left for you to check: ${left}. It can be a real problem or a false alarm.`;
 }
+// An answer to no question: the model no longer knew what it was asked ("This appears to be the start of a new
+// conversation", on #105). Nobody should read it as a reason.
+export const lostTheTask = (reply) => /\b(?:start of (?:a|our|the) (?:new )?conversation|(?:don't|do not) (?:have|see) any (?:previous|prior|earlier) (?:work|context|messages?|conversation|task)|no (?:previous|prior|earlier) (?:work|context|messages?|conversation) to)\b/i.test(String(reply || '').replace(/’/g, "'"));
 // Fixes what the review confirmed (findings.jsonl) or what failed in the builds (builds.log) on the pull request's own
 // branch, checks it, commits it by the bot, pushes it, and says what it did in a comment.
-export async function runAutoFix({ repoDir = process.cwd(), workDir, repo, pr, sha, branch, main = 'main', broken = '', config, requesterName = '', requesterEmail = '', dryRun = false, env = process.env, fetchImpl = globalThis.fetch, ghExec, onProgress, signal, maxTurns = 14 } = {}) {
+// Turned off while it works (the label is added, or switchedOff() says so): it stops at its next step, at most
+// lookEveryMs later, and is asked once more right before the push. Then nothing is pushed and nothing is posted.
+export async function runAutoFix({ repoDir = process.cwd(), workDir, repo, pr, sha, branch, main = 'main', broken = '', config, requesterName = '', requesterEmail = '', dryRun = false, env = process.env, fetchImpl = globalThis.fetch, ghExec, onProgress, signal: outer, maxTurns = 14, switchedOff = () => false, lookEveryMs = 30000 } = {}) {
   const conf = config ? sanitizeConfig(config) : loadConfig({ env });
   const root = path.resolve(repoDir);
   const gh = ghExec || defaultGhExec({ env, cwd: root });
+  const stopper = new AbortController(); const signal = outer ? AbortSignal.any([outer, stopper.signal]) : stopper.signal;
+  let off = ''; let looked = Date.now();
+  // sure: right before the push, where not knowing is a no.
+  const turnedOff = (sure = false) => {
+    if (off || dryRun) return off;
+    looked = Date.now();
+    if (switchedOff()) off = SWITCHED_OFF;
+    else {
+      try { const label = labelsOf(gh, repo, pr).find(isNoAutoFix); if (label) off = `This pull request got the label ${label} while auto-fix was working.`; }
+      catch (e) { if (sure) off = `The labels couldn't be read before the push: ${firstLine(e)}`; }
+    }
+    return off;
+  };
+  const say = onProgress;
+  onProgress = (e) => { try { say?.(e); } finally { if (!stopper.signal.aborted && Date.now() - looked >= lookEveryMs && turnedOff()) stopper.abort(); } };
   const progress = progressOf(onProgress);
   const result = { ok: false, pushed: false, sha: '', changedFiles: [], checks: [], violations: [], comment: '', posted: false, reason: '', model: '', reply: '', dryRun };
   if (!workDir) { result.reason = 'No folder with what to fix (about.md, builds.log or findings.jsonl).'; return result; }
@@ -1275,12 +1306,25 @@ export async function runAutoFix({ repoDir = process.cwd(), workDir, repo, pr, s
   try {
     progress('fix', `Fixing ${findings.length ? `${findings.length} confirmed problem(s)` : `failed builds (${broken || 'log'})`}`);
     first = await runAgentLoop({ repoDir: root, systemPrompt: system, userPrompt: withScout(root, task, conf), config: conf, role: 'fixer', allowWrite: true, maxTurns, fetchImpl, signal, onProgress, protectedFiles: preDirty, env, requireEdit: true });
-  } catch (e) { result.reason = `The fixer couldn't run: ${e.message}`; return result; }
+  } catch (e) {
+    if (!off) { result.reason = `The fixer couldn't run: ${e.message}`; return result; }
+    // (stopped in the middle of an answer: what it changed until then is undone)
+    const made = dirtyFiles(root).filter((f) => !preDirty.includes(f));
+    first = { reply: '', changedFiles: made, createdFiles: made.filter((f) => !gitOk(root, ['cat-file', '-e', `HEAD:${f}`])), toolLog: [], tokens: { prompt: 0, completion: 0 }, model: '', turns: 0, stopped: '' };
+  }
   result.model = first.model;
+  // Turned off meanwhile: what was changed is undone, and the pull request stays as it is, without a comment.
+  const leave = (changed, created) => {
+    try { if (changed.length) revertChanges(root, changed, created); result.ok = true; } catch (e) { result.reason = `${off} The unfinished fix couldn't be undone: ${firstLine(e)}`; return result; }
+    result.reason = `${off} Nothing was pushed.`; return result;
+  };
+  if (off || turnedOff()) return leave(first.changedFiles, first.createdFiles);
   const v = await verifyAndRetry({ root, first, conf, system, task, env, fetchImpl, signal, onProgress, protectedFiles: preDirty });
   result.changedFiles = v.changed; result.checks = v.checks.results.map(({ cmd, ok, output }) => ({ cmd, ok, output })); result.violations = v.tamper.violations;
   result.reply = [first.reply, v.retryReply].filter(Boolean).join('\n\n');
-  if (signal?.aborted) { result.reason = 'Stopped.'; return result; }
+  if (!v.changed.length && lostTheTask(result.reply)) result.reply = '';
+  if (off || (v.ok && v.changed.length && turnedOff(true))) return leave(v.changed, v.created);
+  if (signal.aborted) { result.reason = 'Stopped.'; return result; }
 
   let outcome;
   if (!v.changed.length) outcome = 'Nothing was pushed.';
@@ -1540,13 +1584,13 @@ async function cli(argv, env = process.env) {
   const show = (e) => console.error(`[comedy-agent] ${e.stage}: ${e.message}`);
   switch (cmd) {
     case 'check-auto-fix': {
-      const r = checkAutoFixEligibility({ repo: env.REPO, pr: env.PR, sha: env.SHA, branch: env.BRANCH, main: env.MAIN || 'main', isFork: /^true$/i.test(env.IS_FORK || ''), workflowFile: env.WORKFLOW_FILE || DEFAULT_WORKFLOW_FILE, botLogins: bots, botName: conf.botName, botEmail: conf.botEmail });
+      const r = checkAutoFixEligibility({ repo: env.REPO, pr: env.PR, sha: env.SHA, branch: env.BRANCH, main: env.MAIN || 'main', isFork: /^true$/i.test(env.IS_FORK || ''), workflowFile: env.WORKFLOW_FILE || DEFAULT_WORKFLOW_FILE, botLogins: bots, botName: conf.botName, botEmail: conf.botEmail, autoFix: conf.autoFix });
       if (r.ok) { outputLine(env, 'ok', 'true'); outputLine(env, 'branch', r.branch); stepSummary(env, `Auto-fix may run on ${r.branch}.`); }
       else { outputLine(env, 'ok', 'false'); console.log(`::notice::${r.reason}`); stepSummary(env, r.reason); }
       return 0;
     }
     case 'auto-fix': {
-      const r = await runAutoFix({ repoDir: env.REPO_DIR || process.cwd(), workDir: argv.find((a, i) => i > 0 && !a.startsWith('--')) || env.FIX_DIR || path.join(os.tmpdir(), 'fix'), repo: env.REPO, pr: env.PR, sha: env.SHA, branch: env.BRANCH, main: env.MAIN || 'main', broken: env.BROKEN || '', config: conf, requesterName: env.REQUESTER_NAME || '', requesterEmail: env.REQUESTER_EMAIL || '', dryRun, env, onProgress: show });
+      const r = await runAutoFix({ repoDir: env.REPO_DIR || process.cwd(), workDir: argv.find((a, i) => i > 0 && !a.startsWith('--')) || env.FIX_DIR || path.join(os.tmpdir(), 'fix'), repo: env.REPO, pr: env.PR, sha: env.SHA, branch: env.BRANCH, main: env.MAIN || 'main', broken: env.BROKEN || '', config: conf, requesterName: env.REQUESTER_NAME || '', requesterEmail: env.REQUESTER_EMAIL || '', dryRun, env, onProgress: show, switchedOff: () => loadConfig({ env }).autoFix === false });
       if (r.comment) stepSummary(env, r.comment);
       if (r.reason) console.log(`${r.ok ? '::notice::' : '::error::'}${r.reason}`);
       outputLine(env, 'pushed', r.pushed); outputLine(env, 'sha', r.sha);
