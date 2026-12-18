@@ -12,6 +12,7 @@ import { osWords, hasWsl, joinIn } from '/os.js';
 import { forVision } from '/topng.js';
 import { MAC, mainKey, heldKeys, keyName, keyCaps, macKeys } from '/keys.js';
 import { ageOf, SHORT_UNIT } from '/age.js';
+import { ctxText } from '/ctxtext.js';
 import { findJokeTags } from '/tonetag.js';
 import { needsDate, dateNote } from '/datenote.js';
 import { titleFromMessages, firstAsked } from '/chattitle.js';
@@ -714,6 +715,7 @@ async function init() {
     api('/api/tasks').catch(() => ({ tasks: [] })),
     loadStudioGuides(),
   ]);
+  recentFromChats();
   loadReaTools(); // in the background: the first time it starts REA once to read its tool list (about 5 s)
   loadMcpTools(state.settings.defaultWorkspace); // and the other MCP servers' tools (from the cache on disk)
   mods.start(); // your mods and the plugins' (public/mods.js)
@@ -1220,22 +1222,26 @@ function renderModelMenu() {
   const m = activeModel();
   const cur = modelKey(m);
   const pins = (state.settings.pinnedModels || []).map((r) => allModels().find((x) => x.provider === r?.provider && x.name === r?.name)).filter(Boolean); const isPinned = new Set(pins.map(modelKey));
-  const pin = (x) => { const on = isPinned.has(modelKey(x)); return `<button type="button" class="m-pin${on ? ' on' : ''}" data-pin-model="${esc(modelKey(x))}" title="${esc(T(on ? 'Unpin' : 'Pin to the top'))}" aria-pressed="${on}">${pinIcon(on)}</button>`; };
-  const row = (x, recent, gone = false) => { // gone: with an x that takes it off the recently used ones
+  // where: 'pinned' (with the pin that takes it off; the only pins in this menu), 'recent' (with an x that takes it off),
+  // or '' in its provider's list. A right-click on any of them pins it (contextmenu below).
+  const row = (x, where = '') => {
     const caps = (x.caps || []).filter((c) => ['vision', 'tools', 'thinking'].includes(c)).map((c) => `<span class="badge ${c}">${c}</span>`).join(' ');
-    const info = x.provider === 'ollama' ? [x.params, fmtBytes(x.size)].filter(Boolean).join(' · ') : [x.ctx ? `${x.ctx >= 1e6 ? `${num(+(x.ctx / 1e6).toFixed(1))}M` : `${Math.round(x.ctx / 1000)}k`} ctx` : '', x.local && x.loaded === false ? T('not loaded') : ''].filter(Boolean).join(' · ');
+    const info = x.provider === 'ollama' ? [x.params, fmtBytes(x.size)].filter(Boolean).join(' · ') : [ctxText(x.ctx, num), x.local && x.loaded === false ? T('not loaded') : ''].filter(Boolean).join(' · ');
     const find = `${x.label || ''} ${x.name} ${x.provider === 'ollama' ? 'ollama local' : `${providerName(x.provider)}${x.local ? ' local' : ''}`}`.toLowerCase();
-    return `<div class="m-item ${modelKey(x) === cur ? 'sel' : ''}" data-key="${esc(modelKey(x))}" data-find="${esc(find)}"${recent ? ' data-recent="1"' : ''} title="${esc(x.name)}" data-keep="title"><span class="notranslate">${esc(x.label || x.name)}</span> ${caps}<small>${esc(recent ? `${x.provider === 'ollama' ? 'Ollama' : providerName(x.provider)}${info ? ` · ${info}` : ''}` : info)}</small>${pin(x)}${gone ? `<button type="button" class="m-pin m-gone" data-recent-x="${esc(modelKey(x))}" title="${esc(T('Remove from Recently used'))}" aria-label="${esc(T('Remove from Recently used'))}">${ic('x')}</button>` : ''}</div>`;
+    const side = where === 'pinned' ? `<button type="button" class="m-pin on" data-pin-model="${esc(modelKey(x))}" title="${esc(T('Unpin'))}" aria-label="${esc(T('Unpin'))}">${pinIcon(true)}</button>`
+      : where === 'recent' ? `<button type="button" class="m-pin" data-recent-x="${esc(modelKey(x))}" title="${esc(T('Remove from Recently used'))}" aria-label="${esc(T('Remove from Recently used'))}">${ic('x')}</button>` : '';
+    const tip = isPinned.has(modelKey(x)) ? x.name : `${x.name}\n${T('Right-click to pin it to the top')}`;
+    return `<div class="m-item ${modelKey(x) === cur ? 'sel' : ''}" data-key="${esc(modelKey(x))}" data-find="${esc(find)}"${where ? ' data-recent="1"' : ''} title="${esc(tip)}" data-keep="title"><span class="notranslate">${esc(x.label || x.name)}</span> ${caps}<small>${esc(where ? `${x.provider === 'ollama' ? 'Ollama' : providerName(x.provider)}${info ? ` · ${info}` : ''}` : info)}</small>${side}</div>`;
   };
-  const item = (x) => row(x, false); // one argument: it is used with .map
+  const item = (x) => row(x); // one argument: it is used with .map
   const provs = configuredProviders();
   let h = allModels().length > 8 ? `<div class="mm-search"><input type="search" id="mm-filter" placeholder="Filter models…" autocomplete="off" value="${esc(filterText)}"></div>` : '';
   h += '<div class="mm-list">';
   // Recently used (noteModelUsed): shown once there are enough models to scroll through. A filter hides it, so a search
   // lists each model once.
   const recent = allModels().length > 6 ? (state.settings.recentModels || []).map((r) => allModels().find((x) => x.provider === r?.provider && x.name === r?.name)).filter(Boolean) : [];
-  if (pins.length) h += `<div class="m-group">${esc(T('Pinned'))}</div>${pins.map((x) => row(x, true)).join('')}`; // the ones you keep, in the order you pinned them
-  if (recent.length > 1) h += `<div class="m-group mm-recent"><span>${esc(T('Recently used'))}</span><button type="button" class="m-clear" data-recent-clear>${esc(T('Clear'))}</button></div>${recent.map((x) => row(x, true, true)).join('')}`;
+  if (pins.length) h += `<div class="m-group">${esc(T('Pinned'))}</div>${pins.map((x) => row(x, 'pinned')).join('')}`; // the ones you keep, in the order you pinned them
+  if (recent.length > 1) h += `<div class="m-group mm-recent"><span>${esc(T('Recently used'))}</span><button type="button" class="m-clear" data-recent-clear>${esc(T('Clear'))}</button></div>${recent.map((x) => row(x, 'recent')).join('')}`;
   const vms = virtualModels(); // Auto Router (lib/router.js): picks a model for each turn
   if (vms.length) h += `<div class="m-group">${esc(T('Auto Router'))}</div>${vms.map(item).join('')}`;
   if (!provs.length) h += `<div class="m-group">Cloud models</div><div class="m-item" data-action="settings"><span>Add an API key in Settings → (${CLOUD_COUNT} providers)</span></div>`;
@@ -1296,7 +1302,7 @@ function selectModel(key) {
   if (!m) return;
   const ref = { provider: m.provider, name: m.name };
   if (state.current) { state.current.model = ref; touch(state.current, false, true); }
-  noteModelUsed(ref);
+  noteModelPicked(ref);
   if (!modelInfo(state.settings.defaultModel)) setDefaultModel(ref);
   if ($('#input')?.value.trim()) preloadModel(); // text waiting in the box: load the newly picked model now
   renderModelButton();
@@ -1353,8 +1359,8 @@ function newChatModel() {
   const c = state.settings.lastModel || newest || state.settings.defaultModel; // the list isn't loaded yet
   return c?.name ? { provider: c.provider, name: c.name } : null;
 }
-// The model menu's "Recently used": the last few models picked or sent with, newest first, so a model used a moment
-// ago is one click away instead of a search or a scroll through every provider.
+// The model menu's "Recently used": the last few models that answered you, newest first, so a model used a moment ago
+// is one click away instead of a search or a scroll through every provider. Only picking one doesn't put it there.
 const RECENT_MODELS = 5;
 // The pin in the model menu: keeps a model at its top (settings.pinnedModels).
 function pinModel(key) {
@@ -1370,14 +1376,32 @@ function forgetRecent(key) {
   api('/api/settings', { method: 'PUT', body: JSON.stringify({ recentModels: state.settings.recentModels }) }).catch((e) => toast(e.message, true));
   renderModelMenu();
 }
+// Picked or sent with: the next new chat starts with it (newChatModel).
+function noteModelPicked(m) {
+  if (!m?.name || m.provider === 'studio') return;
+  const was = state.settings.lastModel; if (was?.provider === m.provider && was?.name === m.name) return;
+  state.settings.lastModel = { provider: m.provider, name: m.name };
+  api('/api/settings', { method: 'PUT', body: JSON.stringify({ lastModel: state.settings.lastModel }) }).catch(() => {});
+}
+// It answered (runTurn); with Auto, the model Auto chose.
 function noteModelUsed(m) {
   if (!m?.name || m.provider === 'studio') return;
-  const was = state.settings.lastModel;
   const recent = Array.isArray(state.settings.recentModels) ? state.settings.recentModels : [];
-  if (was?.provider === m.provider && was?.name === m.name && recent[0]?.provider === m.provider && recent[0]?.name === m.name) return;
-  state.settings.lastModel = { provider: m.provider, name: m.name };
-  state.settings.recentModels = [state.settings.lastModel, ...recent.filter((x) => x && !(x.provider === m.provider && x.name === m.name))].slice(0, RECENT_MODELS);
-  api('/api/settings', { method: 'PUT', body: JSON.stringify({ lastModel: state.settings.lastModel, recentModels: state.settings.recentModels }) }).catch(() => {});
+  if (recent[0]?.at && recent[0].provider === m.provider && recent[0].name === m.name) return;
+  state.settings.recentModels = [{ provider: m.provider, name: m.name, at: Date.now() }, ...recent.filter((x) => x && !(x.provider === m.provider && x.name === m.name))].slice(0, RECENT_MODELS);
+  api('/api/settings', { method: 'PUT', body: JSON.stringify({ recentModels: state.settings.recentModels }) }).catch(() => {});
+}
+// Up to 1.0.22 the list held every model that was picked (without a time, `at`): made new once, from the chats that
+// have an answer.
+function recentFromChats() {
+  if (!(state.settings.recentModels || []).some((x) => x && !x.at)) return;
+  const used = new Map();
+  for (const c of [...state.sessions].sort((a, b) => (b.updated || 0) - (a.updated || 0))) {
+    if (!c.model?.name || c.model.provider === 'studio' || isVirtualModel(c.model) || !(c.messageCount > 1) || used.has(modelKey(c.model))) continue;
+    used.set(modelKey(c.model), { provider: c.model.provider, name: c.model.name, at: c.updated || 1 });
+  }
+  state.settings.recentModels = [...used.values()].slice(0, RECENT_MODELS);
+  api('/api/settings', { method: 'PUT', body: JSON.stringify({ recentModels: state.settings.recentModels }) }).catch(() => {});
 }
 // The folder a new chat starts in: none (No project), unless Settings → General names a real default folder. The
 // home folder is not one (even when a project points at it, like the VICTUS project: launch picked that), and
@@ -6722,9 +6746,13 @@ async function runTurn(s, opts = {}) {
       replayId: (reply) => (reply === resumed && run.step === 0 ? resume.streamId || '' : ''), // the kept reply, read again
       stream: async (reply, messages, { tools, replay }) => {
         const t0 = Date.now();
-        if (reactNow()) await streamReact(s, reply, model, messages, tools, run.ac.signal, replay);
-        else if (model.provider === 'ollama') await streamOllama(s, reply, model, messages, tools, run.ac.signal, replay);
-        else await streamCloud(s, reply, model, messages, tools, run.ac.signal, replay);
+        try {
+          if (reactNow()) await streamReact(s, reply, model, messages, tools, run.ac.signal, replay);
+          else if (model.provider === 'ollama') await streamOllama(s, reply, model, messages, tools, run.ac.signal, replay);
+          else await streamCloud(s, reply, model, messages, tools, run.ac.signal, replay);
+        } finally { // anything it wrote counts as used, also when you stopped it; one that only failed doesn't
+          if (!s.subagent && run.usedModel !== modelKey(model) && (reply.content || reply.reasoning || reply.toolCalls?.length)) { run.usedModel = modelKey(model); noteModelUsed(model); }
+        }
         reply.ms = (reply.ms || 0) + (Date.now() - t0); // how long this reply took (the trace reads it; retries add up)
       },
       isLocal: () => model.provider === 'ollama' || !!PROVIDER_MAP[model.provider]?.local,
@@ -9362,7 +9390,7 @@ async function send(opts = {}) {
   }
   s.messages.push({ id: uid(), role: 'user', content: text, attachments: atts, ts: Date.now(), ...(memText !== undefined && memText !== text ? { memText, typed: rawInput.slice(0, 200) } : {}), ...(hookNote.length ? { hookNote: hookNote.join('\n\n').slice(0, 8000) } : {}), ...(localNote ? { localNote } : {}), ...(boxQuotes.length ? { quotes: boxQuotes.map((q) => ({ ...q })) } : {}) });
   s.model ||={ provider: model.provider, name: model.name };
-  noteModelUsed(model); // the next new chat starts with it
+  noteModelPicked(model); // the next new chat starts with it
   if (fromBox) {
     state.attachments = []; state.quotes = [];
     input.value = ''; autosize(); renderAttachments(); renderQuotes(); hideSlash();
@@ -9407,7 +9435,7 @@ function retryAnswer(s, model = null) {
   // A message you were changing is let go of (your parked draft comes back): else the next thing you send would
   // replace it, and everything after it.
   if (state.current === s && state.editing) { state.editing = null; restoreDraft(s); updateComposer(); }
-  if (model) { s.model = { provider: model.provider, name: model.name }; noteModelUsed(model); touch(s, false, true); renderModelButton(); }
+  if (model) { s.model = { provider: model.provider, name: model.name }; noteModelPicked(model); touch(s, false, true); renderModelButton(); }
   const lastUser = s.messages.map((x) => x.role).lastIndexOf('user');
   // The answer being replaced may have changed files: they can go back first, so the new one starts clean.
   (lastUser >= 0 ? rewindChat(s, s.messages[lastUser].id, { offer: true }) : Promise.resolve()).finally(() => {
@@ -9573,7 +9601,7 @@ async function runSlash(text) {
       const near = hits.length ? hits : allModels().filter((m) => `${ref(m)} ${m.label || ''}`.toLowerCase().includes(q));
       if (near.length !== 1 && !hits.length) { toast(near.length ? T('{0} models match {1}. Type more of the name.', near.length, arg) : T('There is no model called {0}.', arg), true); return true; }
       const m = near[0];
-      s.model = { provider: m.provider, name: m.name }; delete s.fastFrom; noteModelUsed(m); touch(s, false, true); renderModelButton();
+      s.model = { provider: m.provider, name: m.name }; delete s.fastFrom; noteModelPicked(m); touch(s, false, true); renderModelButton();
       toast(T('Model: {0}', m.label || m.name));
       return true;
     }
@@ -11810,7 +11838,7 @@ async function openModels() {
   const running = new Set(ps.map((p) => p.name));
   const rows = state.models.ollama.map((m) => `<div class="model-row" data-name="${esc(m.name)}">
       <div class="grow"><div class="mr-name"><span class="notranslate">${esc(m.name)}</span> ${running.has(m.name) ? '<span class="badge tools">loaded</span>' : ''}</div>
-      <div class="mr-info">${[m.params, m.quant, fmtBytes(m.size), m.ctx ? `${Math.round(m.ctx / 1024)}k ctx` : ''].filter(Boolean).map(esc).join(' · ')} ${(m.caps || []).filter((c) => c !== 'completion').map((c) => `<span class="badge ${esc(c)}">${esc(c)}</span>`).join(' ')}</div></div>
+      <div class="mr-info">${[m.params, m.quant, fmtBytes(m.size), ctxText(m.ctx, num)].filter(Boolean).map(esc).join(' · ')} ${(m.caps || []).filter((c) => c !== 'completion').map((c) => `<span class="badge ${esc(c)}">${esc(c)}</span>`).join(' ')}</div></div>
       <button class="btn small" data-m="use">Use</button>
       ${running.has(m.name) ? '<button class="btn small" data-m="unload" title="Free memory">Unload</button>' : ''}
       <button class="btn small danger" data-m="delete">Delete</button></div>`).join('');
@@ -13705,6 +13733,7 @@ document.addEventListener('contextmenu', (e) => {
   const selected = field ? field.value.slice(field.selectionStart, field.selectionEnd) : String(getSelection());
   const sessionEl = t.closest('.session-item, .proj-chat');
   const projHead = t.closest('.proj-head');
+  const modelEl = t.closest('#model-menu .m-item[data-key]');
   const msgEl = t.closest('.msg');
   const items = [];
   if (field) {
@@ -13729,6 +13758,9 @@ document.addEventListener('contextmenu', (e) => {
       { label: 'Move down', dis: i === state.projects.length - 1, run: () => moveProjectBy(pid, 1) }, { sep: true },
       { label: 'Project settings…', run: () => openProjectSettings(pid) },
       { label: 'Remove from Projects…', run: () => removeProject(pid) });
+  } else if (modelEl) {
+    const key = modelEl.dataset.key; const pinned = (state.settings.pinnedModels || []).some((x) => x?.name && modelKey(x) === key);
+    items.push({ label: pinned ? 'Unpin' : 'Pin to the top', run: () => pinModel(key) }, ...($('[data-recent-x]', modelEl) ? [{ label: 'Remove from Recently used', run: () => forgetRecent(key) }] : []));
   } else if (t.closest('#chat-title, #workspace-chip') && state.current) {
     openTopbarMenu(null, { x: e.clientX, y: e.clientY });
     return;
@@ -14393,7 +14425,7 @@ function bindEvents() {
     if (first) { $('#model-menu').classList.add('hidden'); selectModel(first.dataset.key); }
   };
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('.model-picker')) $('#model-menu').classList.add('hidden');
+    if (!e.target.closest('.model-picker, #pop')) $('#model-menu').classList.add('hidden'); // (#pop: a model's right-click menu)
     if (!e.target.closest('#pop') && !e.target.closest('[data-pop]')) closePop();
   });
   // sidebar

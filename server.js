@@ -249,7 +249,7 @@ const DEFAULT_SETTINGS = {
   defaultModel: null,            // { provider, name }: only a fallback now
   lastModel: null,               // { provider, name }: the model picked or sent with last; new chats start with it
   pinnedModels: [],              // [{ provider, name }]: kept at the top of the model menu with the pin, in the order they were pinned
-  recentModels: [],              // [{ provider, name }]: the last few models picked or sent with, newest first (the model menu's "Recently used")
+  recentModels: [],              // [{ provider, name, at }]: the last few models that answered, newest first, and when (the model menu's "Recently used")
   permissionPreset: 'reads',     // 'ask' | 'reads' | 'workspace' | 'sandbox' | 'all'
   permissions: {
     toolApproval: 'reads',       // 'ask' | 'reads' | 'workspace' | 'sandbox' | 'all' ('all' = Turbo)

@@ -667,7 +667,7 @@
 664	Pick at least one chat
 665	Importing…
 666	already up to date
-667	{0}k ctx
+667	{0}K ctx
 668	Free memory
 669	Unload
 670	Use
@@ -4250,3 +4250,4 @@
 4315	This PDF is a scan. Reading its pages needs poppler on Linux. Install it (Debian and Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler), then try again.
 4316	Too long for this model (about {0}k of {1}k tokens); the end will be cut off
 4317	Strata starts without its model in memory. It loads when you use it, like a model of Ollama.
+4318	Right-click to pin it to the top

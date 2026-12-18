@@ -67,7 +67,11 @@
   function fmtCtx(n) {
     const num = Number(n) || 0;
     if (!num) return '';
-    return num >= 1024 ? `${Math.round(num / 1024)}k ctx` : `${num} ctx`;
+    for (const [unit, thousands, binary] of [['B', 1e9, 1024 ** 3], ['M', 1e6, 1024 ** 2], ['K', 1000, 1024]]) { // the app’s rule (public/ctxtext.js)
+      const v = num / (num % 1000 === 0 ? thousands : binary);
+      if (v >= 0.999) return `${unit === 'K' ? Math.round(v) : Number(v.toFixed(1))}${unit} ctx`;
+    }
+    return `${num} ctx`;
   }
 
   function formatModelLabel(modelName) {
