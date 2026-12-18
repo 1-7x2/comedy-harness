@@ -6692,6 +6692,7 @@ async function handleApi(req, res, url) {
     if (!list.length) return send(res, 400, { error: 'ids array is required' });
     if (!['archive', 'unarchive', 'delete', 'export', 'tag', 'untag'].includes(action)) return send(res, 400, { error: 'action must be archive, unarchive, delete, export, tag or untag' });
     if (action === 'tag' && !String(tag || '').trim()) return send(res, 400, { error: 'tag is required for the tag action' });
+    if (action === 'untag' && tag != null && !String(tag).trim()) return send(res, 400, { error: 'tag is empty: name the tag to remove, or leave it out to remove them all' });
     if (action === 'export') {
       const sessions = (await allSessions()).filter((s) => list.includes(s.id));
       const stamp = new Date().toISOString().slice(0, 10);

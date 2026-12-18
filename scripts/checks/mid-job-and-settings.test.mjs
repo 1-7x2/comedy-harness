@@ -286,6 +286,7 @@ test('tags come off one chat or several, and the list offers it, a fork, the arc
   }
   const r = await api('/api/sessions/bulk', { ids: ['a', 'b', 'c'], action: 'untag', tag: '#WORK' });
   assert.deepEqual(r.results.map((x) => x.tags), [['home'], [], ['home']], 'in any capitals, with or without #');
+  assert.match((await api('/api/sessions/bulk', { ids: ['a'], action: 'untag', tag: ' ' })).error, /tag is empty/, 'an empty name removes nothing');
   assert.deepEqual((await api('/api/sessions/bulk', { ids: ['a'], action: 'untag' })).results[0].tags, [], 'no tag named: all of them');
   assert.equal((await api('/api/sessions/a')).updated, 5, 'it stays where it is in the list');
   await api('/api/trash', { action: 'put', ids: ['a', 'b'] });
