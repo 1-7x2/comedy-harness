@@ -39,7 +39,7 @@
     <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 20V4M7 4 3 8M7 4l4 4M17 4v16M17 20l-4-4M17 20l4-4"/></symbol>
     <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
     <symbol id="i-folder" viewBox="0 0.5 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></symbol>
-    <!-- No project: the same folder, crossed out. The slash (round caps included) stays inside the folder's own bounds and is centred on it, so the icon centres exactly like i-folder. -->
+    <!-- No Project: the same folder, crossed out. The slash (round caps included) stays inside the folder's own bounds and is centred on it, so the icon centres exactly like i-folder. -->
     <symbol id="i-folder-off" viewBox="0 0.5 24 24"><mask id="m-folder-off" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="25"><rect x="0" y="0" width="24" height="25" fill="#fff" stroke="none"/><path d="M4.5 5 19.5 20" fill="none" stroke="#000" stroke-width="4.6" stroke-linecap="round"/></mask><path mask="url(#m-folder-off)" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M4.5 5 19.5 20"/></symbol>
     <symbol id="i-folder-closed" viewBox="0 -0.5 24 24"><path d="M3 17V6a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v2"/><rect x="6" y="10" width="15" height="9" rx="2"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></symbol>
@@ -85,7 +85,7 @@
     <symbol id="i-to-bottom" viewBox="0 -0.25 24 24"><path d="M5 19.5h14M12 4v11M7 10.5l5 5 5-5"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14.13-5.14L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14.13 5.14L4 15"/><path d="M4 20v-5h5"/></symbol>
     <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 2.5V7M15 2.5V7M9 17v4.5M15 17v4.5M2.5 9H7M2.5 15H7M17 9h4.5M17 15h4.5"/></symbol>
-    <!-- gear: 8 flat-topped teeth (outer radius 9.6, root 7.2) around a 3-unit hub, drawn for Settings → Context length -->
+    <!-- gear: 8 flat-topped teeth (outer radius 9.6, root 7.2) around a 3-unit hub, drawn for Settings → Context Length -->
     <symbol id="i-gear" viewBox="0 0 24 24"><path d="M19.02 10.38L21.48 10.5A9.6 9.6 0 0 1 21.48 13.5L19.02 13.62A7.2 7.2 0 0 1 18.11 15.82L19.77 17.64A9.6 9.6 0 0 1 17.64 19.77L15.82 18.11A7.2 7.2 0 0 1 13.62 19.02L13.5 21.48A9.6 9.6 0 0 1 10.5 21.48L10.38 19.02A7.2 7.2 0 0 1 8.18 18.11L6.36 19.77A9.6 9.6 0 0 1 4.23 17.64L5.89 15.82A7.2 7.2 0 0 1 4.98 13.62L2.52 13.5A9.6 9.6 0 0 1 2.52 10.5L4.98 10.38A7.2 7.2 0 0 1 5.89 8.18L4.23 6.36A9.6 9.6 0 0 1 6.36 4.23L8.18 5.89A7.2 7.2 0 0 1 10.38 4.98L10.5 2.52A9.6 9.6 0 0 1 13.5 2.52L13.62 4.98A7.2 7.2 0 0 1 15.82 5.89L17.64 4.23A9.6 9.6 0 0 1 19.77 6.36L18.11 8.18A7.2 7.2 0 0 1 19.02 10.38Z"/><circle cx="12" cy="12" r="3"/></symbol>
     <!-- image viewer and annotation editor (annotate.js) -->
     <symbol id="i-draw" viewBox="-0.25 0 24 24"><path d="M4 18.5c2.2-3.3 4-5.2 5.4-5.2 2.1 0 .6 4.2 2.9 4.2 1.7 0 2.9-3.4 4.6-3.4 1 0 1.8.8 2.6 1.9"/><path d="M14.5 4.5l3 3-6.3 6.3-3.6.6.6-3.6z"/></symbol>
@@ -144,8 +144,8 @@
       <div class="boot-bar" aria-hidden="true"><span id="boot-fill"></span></div>
       <ul class="boot-list">
         <li data-boot="app" data-state="wait"><span class="boot-mark"></span><span class="boot-label">App</span><span class="boot-info"></span></li>
-        <li data-boot="data" data-state="wait"><span class="boot-mark"></span><span class="boot-label">Settings and data</span><span class="boot-info"></span></li>
-        <li data-boot="chats" data-state="wait"><span class="boot-mark"></span><span class="boot-label">Conversations</span><span class="boot-info"></span></li>
+        <li data-boot="data" data-state="wait"><span class="boot-mark"></span><span class="boot-label">Settings and Data</span><span class="boot-info"></span></li>
+        <li data-boot="chats" data-state="wait"><span class="boot-mark"></span><span class="boot-label">Chats</span><span class="boot-info"></span></li>
         <li data-boot="models" data-state="wait"><span class="boot-mark"></span><span class="boot-label">Models</span><span class="boot-info"></span></li>
         <li data-boot="tools" data-state="wait"><span class="boot-mark"></span><span class="boot-label">Tools</span><span class="boot-info"></span></li>
         <li data-boot="internet" data-state="wait"><span class="boot-mark"></span><span class="boot-label">Internet</span><span class="boot-info"></span></li>
@@ -158,12 +158,12 @@
     <aside id="sidebar">
       <div class="brand">
         <img src="/icon.png" alt="" class="brand-icon">
-        <div class="brand-name">comedy <span class="tag">HARNESS</span> <span class="tag offline" id="offline-badge" title="No internet connection. Local models still work." hidden>OFFLINE</span></div>
+        <div class="brand-name">comedy <span class="tag">HARNESS</span> <span class="tag offline" id="offline-badge" title="No internet connection. Local models still work." hidden>Offline</span></div>
         <button class="icon-btn" id="update-all" title="Update MCP servers, plugins and code intelligence"><svg class="ic"><use href="#i-refresh"/></svg></button>
         <button class="icon-btn only-mobile" id="close-sidebar" title="Close"><svg class="ic"><use href="#i-x"/></svg></button>
       </div>
 
-      <button class="new-btn" id="new-chat" title="New Conversation (Ctrl+N)"><svg class="ic"><use href="#i-plus"/></svg> New Conversation</button>
+      <button class="new-btn" id="new-chat" title="New Chat (Ctrl+N)"><svg class="ic"><use href="#i-plus"/></svg> New Chat</button>
 
       <nav class="side-nav">
         <button id="open-automations"><svg class="ic"><use href="#i-clock"/></svg> Automations <span class="count" id="auto-count"></span></button>
@@ -172,32 +172,32 @@
         <button id="open-environments" title="Folders, worktrees and remote machines to work in"><svg class="ic"><use href="#i-server"/></svg> Environments</button>
       </nav>
 
-      <div class="search-wrap"><input id="search" type="search" placeholder="Search chats  ·  Ctrl K" autocomplete="off"></div>
+      <div class="search-wrap"><input id="search" type="search" placeholder="Search Chats  ·  Ctrl K" autocomplete="off"></div>
 
       <div class="side-scroll">
         <div id="trash-slot"></div>
         <div class="side-head" data-sec>
-          <span>Pinned Conversations</span>
+          <span>Pinned Chats</span>
         </div>
         <div id="pinned-list" data-t="Pin a chat to keep it here"></div>
 
         <div class="side-head" data-sec>
           <span>Projects</span>
           <div class="head-actions">
-            <button class="icon-btn" id="proj-filter-btn" title="Filter projects"><svg class="ic"><use href="#i-filter"/></svg></button>
-            <button class="icon-btn" id="add-project-btn" title="Add Project folder"><svg class="ic"><use href="#i-plus"/></svg></button>
+            <button class="icon-btn" id="proj-filter-btn" title="Filter Projects"><svg class="ic"><use href="#i-filter"/></svg></button>
+            <button class="icon-btn" id="add-project-btn" title="Add Project Folder"><svg class="ic"><use href="#i-plus"/></svg></button>
           </div>
         </div>
         <div id="project-tree"></div>
 
         <div class="side-head" data-sec>
-          <span>Conversations</span>
+          <span>Chats</span>
           <div class="head-actions">
-            <button class="icon-btn" id="group-btn" title="Group conversations by date or folder"><svg class="ic"><use href="#i-layers"/></svg></button>
-            <button class="icon-btn" id="conv-new-btn" title="New conversation outside projects"><svg class="ic"><use href="#i-plus"/></svg></button>
+            <button class="icon-btn" id="group-btn" title="Group Chats by Date or Folder"><svg class="ic"><use href="#i-layers"/></svg></button>
+            <button class="icon-btn" id="conv-new-btn" title="New Chat Outside Projects"><svg class="ic"><use href="#i-plus"/></svg></button>
           </div>
         </div>
-        <nav id="session-list" aria-label="Conversations"></nav>
+        <nav id="session-list" aria-label="Chats"></nav>
       </div>
 
       <div class="sidebar-foot">
@@ -206,7 +206,7 @@
           <button class="icon-btn" id="open-models" title="Local Ollama Models"><svg class="ic"><use href="#i-cpu"/></svg></button>
           <button class="icon-btn" id="open-skills" title="Slash Skills"><svg class="ic"><use href="#i-zap"/></svg></button>
           <button class="icon-btn" id="open-transfer" title="Import / Export Chats"><svg class="ic"><use href="#i-swap"/></svg></button>
-          <button class="icon-btn" id="open-cli" title="Open the terminal CLI (shares these chats)"><svg class="ic"><use href="#i-terminal"/></svg></button>
+          <button class="icon-btn" id="open-cli" title="Open the Terminal CLI (shares these chats)"><svg class="ic"><use href="#i-terminal"/></svg></button>
         </div>
         <div class="status" id="brand-sub"></div>
       </div>
@@ -214,17 +214,17 @@
 
     <main id="main">
       <header id="topbar">
-        <button class="icon-btn" id="open-sidebar" title="Toggle sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
-        <button class="icon-btn" id="nav-back" title="Previous conversation"><svg class="ic"><use href="#i-arrow-left"/></svg></button>
-        <button class="icon-btn" id="nav-fwd" title="Next conversation"><svg class="ic"><use href="#i-arrow-right"/></svg></button>
-        <button class="icon-btn" id="nav-search" title="Search conversations (Ctrl+K)"><svg class="ic"><use href="#i-search"/></svg></button>
-        <h1 id="chat-title" title="Click to rename">New Conversation</h1>
+        <button class="icon-btn" id="open-sidebar" title="Toggle Sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
+        <button class="icon-btn" id="nav-back" title="Previous Chat"><svg class="ic"><use href="#i-arrow-left"/></svg></button>
+        <button class="icon-btn" id="nav-fwd" title="Next Chat"><svg class="ic"><use href="#i-arrow-right"/></svg></button>
+        <button class="icon-btn" id="nav-search" title="Search Chats (Ctrl+K)"><svg class="ic"><use href="#i-search"/></svg></button>
+        <h1 id="chat-title" title="Click to rename">New Chat</h1>
         <div class="spacer"></div>
-        <button class="pr-pill hidden" id="pr-pill" type="button" title="Pull request for this branch"></button>
+        <button class="pr-pill hidden" id="pr-pill" type="button" title="Pull Request for This Branch"></button>
         <!-- Update: only when GitHub's main branch is newer and every check on it passed (lib/selfupdate.js). -->
         <button class="up-pill hidden" id="update-btn" type="button" title="A newer Comedy Harness is ready"><svg class="ic"><use href="#i-download"/></svg><span>Update</span></button>
-        <button class="icon-btn" id="focus-btn" type="button" title="Focus mode (Alt+Shift+F)" aria-pressed="false"><svg class="ic"><use href="#i-focus"/></svg></button>
-        <div class="token-meter" id="token-meter" title="Context used"><div class="bar"><span id="token-fill"></span></div><small id="token-label">0</small><small id="compact-left"></small></div>
+        <button class="icon-btn" id="focus-btn" type="button" title="Focus Mode (Alt+Shift+F)" aria-pressed="false"><svg class="ic"><use href="#i-focus"/></svg></button>
+        <div class="token-meter" id="token-meter" title="Context Used"><div class="bar"><span id="token-fill"></span></div><small id="token-label">0</small><small id="compact-left"></small></div>
         <button class="icon-btn" id="toggle-panel" title="Tasks, Artifacts, Subagents, Terminals, Files &amp; Browser"><svg class="ic"><use href="#i-check"/></svg><span class="aux-dot hidden" id="aux-dot"></span></button>
       </header>
 
@@ -233,11 +233,11 @@
       <div id="content">
         <section id="messages" aria-live="polite"></section>
         <div class="jump-btns">
-          <button class="jump-btn" id="jump-first" title="Jump to the first message (Ctrl+Home)" aria-label="Jump to the first message"><svg class="ic"><use href="#i-to-top"/></svg></button>
-          <button class="jump-btn" id="jump-latest" title="Jump to the latest message (Ctrl+End)" aria-label="Jump to the latest message"><svg class="ic"><use href="#i-to-bottom"/></svg></button>
+          <button class="jump-btn" id="jump-first" title="Jump to the First Message (Ctrl+Home)" aria-label="Jump to the First Message"><svg class="ic"><use href="#i-to-top"/></svg></button>
+          <button class="jump-btn" id="jump-latest" title="Jump to the Latest Message (Ctrl+End)" aria-label="Jump to the Latest Message"><svg class="ic"><use href="#i-to-bottom"/></svg></button>
         </div>
         <!-- Prompt rail: one dash per message you sent; hover for the list, click to scroll there. -->
-        <nav class="prompt-rail hidden" id="prompt-rail" aria-label="Your messages"><div class="pr-list notranslate" id="pr-list"></div></nav>
+        <nav class="prompt-rail hidden" id="prompt-rail" aria-label="Your Messages"><div class="pr-list notranslate" id="pr-list"></div></nav>
       </div>
 
       <footer id="composer-wrap">
@@ -247,14 +247,14 @@
         <!-- While the AI sleeps on a timer: what it waits for, how long still, and Wake now (public/sleepbar.js). -->
         <div class="sleep-bar hidden" id="sleep-bar" role="status" aria-label="Timer"></div>
         <!-- Only while there's no internet or no Wi-Fi (public/offline.js). -->
-        <div class="offline-note hidden" id="offline-note" role="status"><span class="off-dot" aria-hidden="true"></span><span class="off-text">You’re offline. Some things won’t work until you’re back online.</span><button class="off-more" id="offline-more" type="button">What won’t work</button><button class="icon-btn off-x" id="offline-x" type="button" title="Hide until the next time" aria-label="Hide until the next time"><svg class="ic"><use href="#i-x"/></svg></button></div>
+        <div class="offline-note hidden" id="offline-note" role="status"><span class="off-dot" aria-hidden="true"></span><span class="off-text">You’re offline. Some things won’t work until you’re back online.</span><button class="off-more" id="offline-more" type="button">What Won’t Work</button><button class="icon-btn off-x" id="offline-x" type="button" title="Hide Until the Next Time" aria-label="Hide Until the Next Time"><svg class="ic"><use href="#i-x"/></svg></button></div>
         <!-- Messages queued while the AI works (and ones that waited when the app closed): edit, remove or send each. -->
-        <div class="queue-list hidden" id="queue-list" aria-label="Queued messages"></div>
+        <div class="queue-list hidden" id="queue-list" aria-label="Queued Messages"></div>
         <div class="composer">
           <div class="composer-top">
             <button class="ctx-btn" id="workspace-chip" data-pop title="Active Project / Folder"><svg class="ic"><use href="#i-folder"/></svg> <span id="workspace-label">Comedy Harness</span> <svg class="ic sm"><use href="#i-chev"/></svg></button>
-            <button class="ctx-btn" id="checkout-btn" data-pop title="Workspace checkout mode"><svg class="ic"><use href="#i-laptop"/></svg> <span id="checkout-label">Local Checkout</span> <svg class="ic sm"><use href="#i-chev"/></svg></button>
-            <button class="ctx-btn" id="mode-btn" data-mode="agent" data-pop title="Assistant mode"><svg class="ic"><use href="#i-compass"/></svg> <span id="mode-label">Agent</span> <svg class="ic sm"><use href="#i-chev"/></svg></button>
+            <button class="ctx-btn" id="checkout-btn" data-pop title="Workspace Checkout Mode"><svg class="ic"><use href="#i-laptop"/></svg> <span id="checkout-label">Local Checkout</span> <svg class="ic sm"><use href="#i-chev"/></svg></button>
+            <button class="ctx-btn" id="mode-btn" data-mode="agent" data-pop title="Assistant Mode"><svg class="ic"><use href="#i-compass"/></svg> <span id="mode-label">Agent</span> <svg class="ic sm"><use href="#i-chev"/></svg></button>
             <button class="ctx-btn" id="env-btn" type="button" title="Environments: folders, worktrees and remote machines"><svg class="ic"><use href="#i-server"/></svg> <span class="env-label">Environments</span><span class="env-more notranslate" hidden></span></button>
           </div>
           <div id="attachments" class="attach-row"></div>
@@ -266,18 +266,18 @@
           </div>
           <div class="composer-bar">
             <div class="attach-picker">
-              <button class="round-btn" id="attach-btn" title="Add files, photos or a folder" aria-haspopup="menu" aria-expanded="false" aria-controls="attach-menu"><svg class="ic"><use href="#i-plus"/></svg></button>
+              <button class="round-btn" id="attach-btn" title="Add Files, Photos or a Folder" aria-haspopup="menu" aria-expanded="false" aria-controls="attach-menu"><svg class="ic"><use href="#i-plus"/></svg></button>
               <div class="menu up hidden" id="attach-menu" role="menu">
-                <button class="m-item" role="menuitem" data-attach="files"><svg class="ic mi-ico"><use href="#i-clip"/></svg><span>Add files or photos</span></button>
-                <button class="m-item" role="menuitem" data-attach="folder"><svg class="ic mi-ico"><use href="#i-folder"/></svg><span>Add folder</span></button>
+                <button class="m-item" role="menuitem" data-attach="files"><svg class="ic mi-ico"><use href="#i-clip"/></svg><span>Add Files or Photos</span></button>
+                <button class="m-item" role="menuitem" data-attach="folder"><svg class="ic mi-ico"><use href="#i-folder"/></svg><span>Add Folder</span></button>
                 <div class="m-sep" role="separator"></div>
-                <button class="m-item" role="menuitem" data-attach="ratio" data-pop><svg class="ic mi-ico"><use href="#i-ratio"/></svg><span>Picture and video shape</span><small id="attach-ratio-val" class="notranslate">Default</small></button>
+                <button class="m-item" role="menuitem" data-attach="ratio" data-pop><svg class="ic mi-ico"><use href="#i-ratio"/></svg><span>Picture and Video Shape</span><small id="attach-ratio-val" class="notranslate">Default</small></button>
               </div>
             </div>
-            <button class="ctx-btn hidden" id="ratio-chip" type="button" data-pop title="Picture and video shape"></button>
+            <button class="ctx-btn hidden" id="ratio-chip" type="button" data-pop title="Picture and Video Shape"></button>
             <input type="file" id="file-input" multiple hidden>
             <div class="model-picker">
-              <button class="ctx-btn" id="model-btn" title="Model and effort"><span id="model-label">Pick a model</span> <span id="effort-label" class="muted"></span> <svg class="ic sm"><use href="#i-chev"/></svg></button>
+              <button class="ctx-btn" id="model-btn" title="Model and Effort"><span id="model-label">Pick a Model</span> <span id="effort-label" class="muted"></span> <svg class="ic sm"><use href="#i-chev"/></svg></button>
               <div class="menu up hidden" id="model-menu"></div>
             </div>
             <div class="spacer"></div>
@@ -302,7 +302,7 @@
               <button data-aux="browser" title="Interactive Browser"><svg class="ic"><use href="#i-globe"/></svg><span data-t="Browser">Browser</span></button>
               <button data-aux="mods" title="Mods" class="hidden" id="aux-mods-tab"><svg class="ic"><use href="#i-layers"/></svg><span data-t="Mods">Mods</span></button>
             </div>
-            <button class="icon-btn" id="close-panel" title="Close pane"><svg class="ic"><use href="#i-x"/></svg></button>
+            <button class="icon-btn" id="close-panel" title="Close Pane"><svg class="ic"><use href="#i-x"/></svg></button>
           </div>
           <div id="aux-body"></div>
         </aside>

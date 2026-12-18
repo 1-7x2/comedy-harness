@@ -2,7 +2,7 @@
 // and what the model is asked on its turn and how its answer is read. The board (public/chessview.js) draws it; the
 // rules (rules.js) decide what is legal. The model never moves on the user's turn, and only a legal move counts:
 // anything else is refused and asked again, and after three misses the harness plays a move for it (engine.js) so
-// the game always goes on to its real end. Only the user ends a game early (End match), or the rules do.
+// the game always goes on to its real end. Only the user ends a game early (End Match), or the rules do.
 import { START_FEN, replay, status, legalMoves, toSan, parseMove, boardText, toPgn, toFen, other, canEverMate, colorOf, sqName, inCheck, PIECE_NAMES } from './rules.js';
 import { positionFacts, material } from './engine.js';
 
@@ -15,8 +15,8 @@ export const TIME_CONTROLS = {
 };
 export const DEFAULT_TIME = '10|0';
 export const timeOf = (id) => Object.values(TIME_CONTROLS).flat().find((x) => x[0] === id) || null;
-// "10 min", "15 | 10", "No timer" (the words are translated by the page)
-export const timeLabel = (id) => { const t = timeOf(id); if (!t || !t[1]) return 'No timer'; return t[2] ? `${t[1]} | ${t[2]}` : `${t[1]} min`; };
+// "10 min", "15 | 10", "No Timer" (the words are translated by the page)
+export const timeLabel = (id) => { const t = timeOf(id); if (!t || !t[1]) return 'No Timer'; return t[2] ? `${t[1]} | ${t[2]}` : `${t[1]}min`; };
 const MAX_TRIES = 3;
 
 const rid = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -81,14 +81,14 @@ export function resume(g, now = Date.now()) {
 // Plays a move for the side to move. who: 'user' | 'model' | 'harness' (a move the harness made for a model that
 // could not give a legal one). Returns the SAN, or throws when the move is not legal now.
 export function play(g, move, who, now = Date.now()) {
-  if (g.phase !== 'play') throw new Error('The game is not on.');
+  if (g.phase !== 'play') throw new Error('The game isn’t on.');
   if (checkFlag(g, now)) throw new Error('Time ran out.');
   const r = replay(g.fen0, g.sans);
   const legal = legalMoves(r.pos);
   const mv = typeof move === 'string' ? parseMove(r.pos, move, legal) : legal.find((m) => m.from === move.from && m.to === move.to && (m.promo || '').toLowerCase() === (move.promo || '').toLowerCase());
-  if (!mv) throw new Error('That move is not legal.');
+  if (!mv) throw new Error('That move isn’t legal.');
   const side = r.pos.turn;
-  if ((who === 'user') !== (side === g.user)) throw new Error('It is not that side’s turn.');
+  if ((who === 'user') !== (side === g.user)) throw new Error('It isn’t that side’s turn.');
   const san = toSan(r.pos, mv, legal);
   if (g.clock) {
     if (running(g)) { g.clock[side] = Math.max(0, g.clock[side] - (now - g.clock.at)) + g.clock.inc; }
@@ -308,7 +308,7 @@ export function chatNote(g, modelName) {
     `A chess game is going on in this chat: you (${modelName}) play ${modelSide(g) === 'w' ? 'White' : 'Black'}, the user plays ${g.user === 'w' ? 'White' : 'Black'}.`,
     `Moves so far: ${moveList(g.sans) || '(none)'}.${openingName(g.sans) ? ` Opening: ${openingName(g.sans)}.` : ''} It is ${r.pos.turn === g.user ? "the user's" : 'your'} move.`,
     `Pieces on the board now: you have ${piecesWords(r.pos.board, modelSide(g))}; the user has ${piecesWords(r.pos.board, g.user)}.${inCheck(r.pos) ? ` ${r.pos.turn === g.user ? 'The user is' : 'You are'} in check.` : ''} The game is still going: never call it over or say who won.`,
-    'Moves are only made on the board: never write moves for either side in the chat, never claim a move, a capture, check or mate that is not on the board, and never end, resign or abandon the game. You must finish it. Only the user can end it (End match). If the user writes a move in the chat, tell them to make it on the board.',
+    'Moves are only made on the board: never write moves for either side in the chat, never claim a move, a capture, check or mate that is not on the board, and never end, resign or abandon the game. You must finish it. Only the user can end it (End Match). If the user writes a move in the chat, tell them to make it on the board.',
     g.mercy ? 'The user asked you to go easy on them.' : 'You are playing to win, with full effort.',
   ].join(' ');
 }

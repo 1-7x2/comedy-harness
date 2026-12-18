@@ -221,7 +221,7 @@ test('extension: Open app in the popup, every message in every language, and no 
   assert.match(popup, /sendMessage\(\{ type: 'open' \}\)/);
   assert.match(fs.readFileSync(path.join(ext, 'background.js'), 'utf8'), /m\?\.type === 'open'/);
   const en = JSON.parse(fs.readFileSync(path.join(ext, '_locales', 'en', 'messages.json'), 'utf8'));
-  assert.equal(en.openApp.message, 'Open app');
+  assert.equal(en.openApp.message, 'Open App');
   for (const k of ['openChat', 'newChat', 'includePage', 'placeholder', 'askUse', 'cantRead']) assert.equal(en[k], undefined, `no ${k}`);
   const used = new Set([...popup.matchAll(/\bt\('(\w+)'/g)].map((m) => m[1]));
   for (const k of used) assert.ok(en[k], `en has ${k}`);

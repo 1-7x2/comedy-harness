@@ -189,10 +189,10 @@ test('/help (renderHelp & renderSlashHelp): grouped, aliases, 80-col readable, e
   setColorEnabled(true, 'truecolor');
   const oneArg = renderHelp('1.0.0');
   const plainOne = stripAnsi(oneArg);
-  assert.match(plainOne, /USAGE/);
-  assert.match(plainOne, /COMMANDS/);
-  assert.match(plainOne, /OPTIONS/);
-  assert.match(plainOne, /KEYBINDINGS/);
+  assert.match(plainOne, /Usage/);
+  assert.match(plainOne, /Commands/);
+  assert.match(plainOne, /Options/);
+  assert.match(plainOne, /Keyboard Shortcuts/);
   assert.doesNotMatch(oneArg, LEGACY_COLOR_RE);
 
   const full = renderHelp('1.0.0', {
@@ -202,8 +202,8 @@ test('/help (renderHelp & renderSlashHelp): grouped, aliases, 80-col readable, e
     extensionCommands: [{ name: 'my-ext', description: 'Extension helper', extension: 'e1' }],
   });
   const plain = stripAnsi(full);
-  const slashIdx = plain.indexOf('INTERACTIVE SLASH COMMANDS');
-  const keysIdx = plain.indexOf('KEYBINDINGS');
+  const slashIdx = plain.indexOf('Interactive Slash Commands');
+  const keysIdx = plain.indexOf('Keyboard Shortcuts');
   assert.ok(slashIdx > 0 && keysIdx > slashIdx);
   const slashBlock = plain.slice(slashIdx, keysIdx);
 
@@ -221,12 +221,12 @@ test('/help (renderHelp & renderSlashHelp): grouped, aliases, 80-col readable, e
     }
   }
   // Saved prompts, plugin and extension commands appear after the built-in groups.
-  for (const extra of ['Saved prompts', '/my-prompt', 'Plugin commands', '/my-plugin', 'Extension commands', '/my-ext']) {
+  for (const extra of ['Saved Prompts', '/my-prompt', 'Plugin commands', '/my-plugin', 'Extension commands', '/my-ext']) {
     const pos = slashBlock.indexOf(extra);
     assert.ok(pos > lastPos, `"${extra}" appears after built-in groups`);
   }
   // Readable at 80 columns: every line in the slash section fits within 80 cols.
-  for (const line of full.slice(full.indexOf('INTERACTIVE SLASH COMMANDS'), full.indexOf('KEYBINDINGS')).split('\n')) {
+  for (const line of full.slice(full.indexOf('Interactive Slash Commands'), full.indexOf('Keyboard Shortcuts')).split('\n')) {
     assert.ok(visLen(line) <= 80, `help line exceeded 80 cols (${visLen(line)}): ${stripAnsi(line)}`);
   }
 
@@ -574,7 +574,7 @@ async function runTerminalReplTest() {
 
   // App-only commands
   for (const appOnly of COMMANDS.filter((x) => !x.in.includes('t'))) {
-    assert.ok(plain.includes(`${appOnly.c} needs the app's window. Open it with: comedy serve`), `missing app-only notice for ${appOnly.c}`);
+    assert.ok(plain.includes(`${appOnly.c} needs the app’s window. Open it with: comedy serve`), `missing app-only notice for ${appOnly.c}`);
   }
 
   // /perm alone, invalid refused, valid accepted
@@ -597,7 +597,7 @@ async function runTerminalReplTest() {
   assert.match(plain, /Morning check \[on\] · daily at 09:00 · next:/);
   assert.match(plain, /No Obsidian vault is connected yet/);
   assert.match(plain, /Added folder:/);
-  assert.match(plain, /Extra folders:/);
+  assert.match(plain, /Extra Folders:/);
   assert.match(plain, /Working folder ->/);
   assert.match(plain, /Renamed chat to "Terminal Renamed"/);
   assert.match(plain, /Renamed chat to "Title Alias"/);
@@ -858,7 +858,7 @@ async function runIdeStreamJsonTest() {
 
     // Non-IDE commands must NOT reach the model and must NOT kill the session
     const chessR = await runNoModel('/chess', null);
-    assert.match(chessR.assistant, /needs the app's window/);
+    assert.match(chessR.assistant, /needs the app’s window/);
     const exitR = await runNoModel('/exit', null);
     assert.match(exitR.assistant, /only works in the terminal chat/);
     const typoR = await runNoModel('/hepl', null);

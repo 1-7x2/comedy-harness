@@ -594,7 +594,7 @@ test('Step 22 + 23 E2E: CLI sticky router:auto, PDFs as text for every model, so
   const beforeMp3 = mock.requests.length;
   const rAud = await runCli(['run', '--bare', '--mode', 'chat', '--dir', ws, '--model', 'deepseek:deepseek-v4-pro', '--attach', audioPath, '--output-format', 'json', 'Listen'], { COMEDY_DATA: dataDir, COMEDY_FFMPEG: path.join(tmp, 'no-ffmpeg-here') });
   assert.equal(rAud.code, 0, rAud.stderr);
-  assert.match(rAud.stderr, /Couldn't measure memo\.mp3/);
+  assert.match(rAud.stderr, /Couldn’t measure memo\.mp3/);
   const mp3Req = mock.requests.slice(beforeMp3).find((x) => x.url === '/chat/completions');
   assert.match(JSON.stringify(mp3Req.body.messages), /could not be measured/);
 

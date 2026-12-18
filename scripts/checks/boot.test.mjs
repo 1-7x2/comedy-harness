@@ -53,7 +53,7 @@ test('what each check says', () => {
   assert.equal(say('tools', 'ok', 'ok', { git: true, mcp: 0 }), 'Git found');
   assert.equal(say('tools', 'ok', 'ok', { git: true, mcp: 2 }), 'Git and 2 MCP servers');
   assert.equal(say('data', 'lowspace', 'warn', { freeMb: 120 }), 'Only 120 MB free on the disk');
-  assert.equal(say('internet', 'skip', 'skip'), 'Turned off');
+  assert.equal(say('internet', 'skip', 'skip'), 'Turned Off');
   assert.equal(say('models', 'slow', 'warn'), 'Taking longer than usual');
   assert.equal(say('models', 'something-new'), '', 'a code this page does not know says nothing');
 });

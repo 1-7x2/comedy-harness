@@ -69,7 +69,7 @@ Teamwork is always on: helper subagents work at the same time, you can write you
 ### What it does
 
 - **Built-in tools**: [REA](docs/en/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/en/tools.md#codegraph-built-in-a-map-of-the-projects-code), [MCP servers](docs/en/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), a [Browser tab](docs/en/tools.md#the-browser-tab-shared-with-the-ai) you share with the AI, [computer use](docs/en/tools.md#computer-use-the-ai-works-on-your-windows-desktop) and a [media studio](docs/en/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) for pictures, sounds, videos and 3D
-- **Hidden plugins** for every model: [built-in vision](docs/en/plugins.md#hidden-plugin-built-in-vision), [the colour picker](docs/en/plugins.md#hidden-plugin-the-colour-picker), [video frames](docs/en/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [hearing](docs/en/plugins.md#hidden-plugin-hearing) and [wordplay and jokes](docs/en/plugins.md#hidden-plugins-wordplay-and-jokes)
+- **Hidden plugins** for every model: [built-in vision](docs/en/plugins.md#hidden-plugin-built-in-vision), [the color picker](docs/en/plugins.md#hidden-plugin-the-colour-picker), [video frames](docs/en/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [hearing](docs/en/plugins.md#hidden-plugin-hearing) and [wordplay and jokes](docs/en/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **Projects**: [Local, Git Worktree, SSH and WSL environments](docs/en/git.md#environments-local-git-worktree-ssh-and-wsl), [Git and GitHub](docs/en/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) with pull requests, issues, Actions and PR Watch, and [Obsidian notes](docs/en/features.md#obsidian-notes)
 - **Careful by default**: [its own branch, the full test suite, and a question before a pull request](docs/en/git.md#the-ais-own-branch-tests-and-pull-requests), [a timer while it waits](docs/en/agents.md#waiting-with-a-timer), and [a reasoning trace for every answer](docs/en/agents.md#the-reasoning-loop-and-its-trace), with any model
 - **Safety**: [permission presets, hard limits and the Sandbox](docs/en/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [honest work rules](docs/en/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (no cheating on tests) and [undo for the AI's file changes](docs/en/agents.md#undo-the-ais-file-changes)
@@ -86,7 +86,7 @@ See [all features](docs/en/features.md#what-it-does).
 | [Agents and modes](docs/en/agents.md) | Modes, helper agents, automations, tools and guides on demand, honest work rules |
 | [Models and providers](docs/en/models.md) | Providers, local model servers, prices, tool calling with small models |
 | [Built-in tools](docs/en/tools.md) | REA, CodeGraph, MCP, the Browser tab, computer use, the media studio and more |
-| [Hidden plugins](docs/en/plugins.md) | Vision, colour picker, video frames, hearing, wordplay and jokes |
+| [Hidden plugins](docs/en/plugins.md) | Vision, color picker, video frames, hearing, wordplay and jokes |
 | [Environments, Git and GitHub](docs/en/git.md) | Local, Git Worktree, SSH, WSL, pull requests, issues, Actions, PR Watch |
 | [Permissions and safety](docs/en/permissions.md) | Presets, hard limits, the Sandbox, trusting a folder |
 | [Terminal CLI and commands](docs/en/cli.md) | The CLI, slash commands, `!command`, handoff and export |

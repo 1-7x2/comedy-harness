@@ -6,7 +6,7 @@
     "message": "Terhubung ke Comedy Harness."
   },
   "notConnected": {
-    "message": "Tidak terhubung. Di Comedy Harness, buka Pengaturan → Browser Anda…, klik Siapkan, lalu mulai ulang browser ini."
+    "message": "Tidak terhubung. Di Comedy Harness, buka Pengaturan → Browser Kamu…, klik Siapkan, lalu mulai ulang browser ini."
   },
   "paused": {
     "message": "Dijeda: Comedy Harness tidak bisa memakai browser ini."
@@ -26,7 +26,7 @@
     }
   },
   "openApp": {
-    "message": "Buka aplikasi"
+    "message": "Buka Aplikasi"
   },
   "appNotRunning": {
     "message": "Comedy Harness tidak berjalan dan tidak bisa dijalankan dari sini. Jalankan sendiri."

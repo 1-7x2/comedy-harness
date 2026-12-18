@@ -33,7 +33,7 @@ export function basicProjectName(text) {
 }
 
 // ------------------------------------------------------------------ the rules the user states
-// "Always ask before downloading", "never use emoji", "don't touch the tests", "I prefer dark themes", "from now on
+// "Always Ask Before Downloading", "never use emoji", "don't touch the tests", "I prefer dark themes", "from now on
 // reply in Indonesian", "jangan pakai emoji", "pastikan jalan di HP"… A sentence counts only when it STARTS with the
 // cue (after "please", "oh btw" and the like), so "it never loads" or "the button always crashes" (a bug, not a rule)
 // don't. Questions, file names, code and links are left out: those are the task, not how the user likes to work.

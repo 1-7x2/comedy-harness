@@ -171,7 +171,7 @@ test('the tool every model gets, its card, and the colour picture on the vision 
   assert.deepEqual(Object.keys(def.parameters.properties), ['image', 'points', 'find_text', 'region', 'formats']);
   assert.match(def.description, /never guessed by eye/);
   const card = studioCard({ kind: 'pick', images: [{ name: 'a.png', w: 10, h: 10, picks: [{ x: 1, y: 2, hex: '#2563EB' }], roles: [{ role: 'background', hex: '#F8FAFC' }], colors: [{ hex: '#F8FAFC', share: 0.5 }] }] });
-  assert.match(card, /Color picker/); assert.match(card, /data-copy="#2563EB"/); assert.match(card, /<span>Background<\/span>/);
+  assert.match(card, /Color Picker/); assert.match(card, /data-copy="#2563EB"/); assert.match(card, /<span>Background<\/span>/);
   const vis = studioCard({ kind: 'vision', images: [{ name: 'b.png', summary: '', ascii: '    x0\ny0 |WD|', letters: { W: '#FFFFFF', D: '#000000' } }] });
   assert.match(vis, /<i class="vis-cell" style="background:#FFFFFF;color:#000">W<\/i><i class="vis-cell" style="background:#000000;color:#fff">D<\/i>/);
 });

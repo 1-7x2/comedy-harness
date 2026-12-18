@@ -34,7 +34,7 @@ export function mountSleepBar(el, ctx) {
     const shape = list.map((t) => `${t.id}|${t.label}|${t.reason || ''}`).join('\n');
     if (shape !== st.shown) {
       st.shown = shape;
-      el.innerHTML = list.map((t) => `<div class="sl-row" data-sleep="${esc(t.id)}">${ic('clock', 'sl-ico')}<b class="sl-name">${esc(T('{0} timer', t.label || waitLabel(t.ms)))}</b><span class="sl-left"></span>${t.reason ? `<span class="sl-why notranslate" title="${esc(t.reason)}">${esc(t.reason)}</span>` : '<span class="sl-why"></span>'}<span class="sl-done"></span><button type="button" class="btn small" data-wake="${esc(t.id)}">${esc(T('Wake now'))}</button></div>`).join('');
+      el.innerHTML = list.map((t) => `<div class="sl-row" data-sleep="${esc(t.id)}">${ic('clock', 'sl-ico')}<b class="sl-name">${esc(T('{0} timer', t.label || waitLabel(t.ms)))}</b><span class="sl-left"></span>${t.reason ? `<span class="sl-why notranslate" title="${esc(t.reason)}">${esc(t.reason)}</span>` : '<span class="sl-why"></span>'}<span class="sl-done"></span><button type="button" class="btn small" data-wake="${esc(t.id)}">${esc(T('Wake Now'))}</button></div>`).join('');
     }
     for (const t of list) {
       const row = el.querySelector(`[data-sleep="${CSS.escape(t.id)}"]`); if (!row) continue;

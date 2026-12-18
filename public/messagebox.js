@@ -1,6 +1,6 @@
 // The message box's quotes and queue, shared by the page (public/app.js) and the CLI (cli.js). No browser or Node APIs.
 //
-// Quotes ("Ask about this"): text selected in the chat, or a whole message (Quote under it), goes with the next
+// Quotes ("Ask About This"): text selected in the chat, or a whole message (Quote under it), goes with the next
 // message: shown above it like a reply (↪ the quoted words), and read by the AI right before the user's words, so
 // "why this?" is about that exact part. { text, msg: the message it came from, role: 'assistant' | 'user', whole }.
 

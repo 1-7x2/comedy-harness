@@ -1,4 +1,4 @@
-// "Thinking and search": what the AI thought and what it looked up on the web, as one line of steps (2026-12-16). Before,
+// "Thinking and Search": what the AI thought and what it looked up on the web, as one line of steps (2026-12-16). Before,
 // every thought, every search and every page read was a block of its own in the chat, and the reasoning trace showed
 // the same things again in another shape. Now thoughts and look-ups that follow each other are one block: each step
 // has a mark, a title and its text; a search and the pages read have the sites they used, as chips to open. The trace
@@ -111,7 +111,7 @@ export function sitesHtml(sites, id, c) {
   const all = c.more?.(id); const hosts = [...new Map(sites.map((x) => [x.host, x])).values()]; // one chip a site
   if (all) return `<div class="tl-srcs">${sites.map((x) => `<a class="tl-src" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${ic('globe')}<span class="tl-src-t notranslate">${esc(x.title || x.url)}</span><span class="tl-src-h notranslate">${esc(x.host)}</span></a>`).join('')}</div>`;
   const left = sites.length > hosts.length || hosts.length > SITES_SHOWN ? sites.length - Math.min(SITES_SHOWN, hosts.length) : 0;
-  return `<div class="tl-sites">${hosts.slice(0, SITES_SHOWN).map((x) => `<a class="tl-chip notranslate" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc(x.title || x.url)}" data-keep="title">${ic('globe')}<span>${esc(x.host)}</span></a>`).join('')}${left ? `<button type="button" class="tl-chip more" data-tl-more="${esc(id)}" title="${esc(T('Show every site'))}">${ic('globe')}${ic('globe')}${ic('globe')}<span class="notranslate">+${left}</span></button>` : ''}</div>`;
+  return `<div class="tl-sites">${hosts.slice(0, SITES_SHOWN).map((x) => `<a class="tl-chip notranslate" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc(x.title || x.url)}" data-keep="title">${ic('globe')}<span>${esc(x.host)}</span></a>`).join('')}${left ? `<button type="button" class="tl-chip more" data-tl-more="${esc(id)}" title="${esc(T('Show Every Site'))}">${ic('globe')}${ic('globe')}${ic('globe')}<span class="notranslate">+${left}</span></button>` : ''}</div>`;
 }
 const STEP_ICON = { thought: 'tick', search: 'search', read: 'globe', look: 'search', action: 'sliders', note: 'shield', user: 'reply', final: 'tick', error: 'alert' };
 export function stepTitle(s, T) {
@@ -132,7 +132,7 @@ export function stepHtml(s, id, c) {
   const body = s.body ? `<div class="think-body${s.plain ? ' plain' : ' md'} notranslate${typing ? ' typing-live' : ''}">${s.plain ? esc(s.body) : c.md(s.body)}</div>` : '';
   // What came back, for who wants to read it: closed until it is clicked.
   const pages = s.pages || [s];
-  const detail = s.kind === 'result' || s.state === 'run' ? '' : pages.filter((p) => String(p.detail || '').trim()).map((p) => `<details class="tl-more"><summary>${esc(p.kind === 'read' && p.state !== 'bad' ? T('What it read') : T('What it found'))}${s.pages ? ` <span class="notranslate">· ${esc(p.sites?.[0]?.host || '')}</span>` : ''}</summary><div class="think-body plain notranslate">${esc(String(p.detail).length > 6000 ? `${String(p.detail).slice(0, 6000)}\n…` : p.detail)}</div></details>`).join('');
+  const detail = s.kind === 'result' || s.state === 'run' ? '' : pages.filter((p) => String(p.detail || '').trim()).map((p) => `<details class="tl-more"><summary>${esc(p.kind === 'read' && p.state !== 'bad' ? T('What It Read') : T('What It Found'))}${s.pages ? ` <span class="notranslate">· ${esc(p.sites?.[0]?.host || '')}</span>` : ''}</summary><div class="think-body plain notranslate">${esc(String(p.detail).length > 6000 ? `${String(p.detail).slice(0, 6000)}\n…` : p.detail)}</div></details>`).join('');
   const ms = typeof s.ms === 'number' && c.time ? `<span class="tl-ms notranslate">${esc(c.time(s.ms))}</span>` : '';
   return `<div class="tl-step k-${esc(s.kind)} ${esc(s.state)}"><span class="tl-mark">${mark}</span><div class="tl-main">${head}${ms}${body}${sitesHtml(s.sites, id, c)}${detail}${s.flag || ''}</div></div>`;
 }
@@ -146,7 +146,7 @@ export function lineTitle(steps, { live = false, T }) {
   if (live) return (last?.state === 'run' && last.kind !== 'thought' && stepTitle(last, T).text) || T('Thinking'); // (the shimmer ends it with …)
   const thought = steps.some((s) => s.kind === 'thought'); const web = steps.some((s) => s.kind !== 'thought');
   if (steps.length === 1 && web) return stepTitle(last, T).text;
-  return thought && web ? T('Thinking and search') : thought ? T('Thought process') : T('Searched the web');
+  return thought && web ? T('Thinking and Search') : thought ? T('Thought Process') : T('Searched the web');
 }
 // cache: a Map the caller keeps. The block is drawn again with every word of the answer under it, and a long search turn
 // has a hundred kilobytes of results in it: a step that is done is drawn once.

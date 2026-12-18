@@ -9,7 +9,7 @@
 // ctx: { ws, api, esc, T, toast, confirmDialog, formDialog, openModal, closeModal, rerender, attachText, setInput,
 //        putSettings, md, chatId?, onWatchChange?, onProjectAdded? }
 import { prCheckCounts } from './checks.js';
-import { many, dateLocale } from './i18n.js';
+import { many, dateLocale, tl as Tl } from './i18n.js';
 
 const enc = encodeURIComponent;
 const ui = new Map(); // folder -> { open: Set, sbs, msg, diffs: Map, comments: [{ id, file, view, side, line, code, note }] }
@@ -171,7 +171,7 @@ function lineEditor(ctx, target, { placeholder, okText, value = '', onOk, onCanc
   setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 60);
   return ed;
 }
-const localNoteHtml = (esc, T, c) => `<div class="g-note g-line-note" data-cid="${c.id}" style="position:sticky;left:0;display:flex;gap:var(--gap-6);align-items:flex-start;font-family:var(--font)">${ic('note')}<span class="notranslate" style="flex:1;min-width:0">${esc(c.note)}</span><button type="button" class="g-open" data-cdel="${c.id}" title="${esc(T('Delete this comment'))}" aria-label="${esc(T('Delete this comment'))}">${ic('x')}</button></div>`;
+const localNoteHtml = (esc, T, c) => `<div class="g-note g-line-note" data-cid="${c.id}" style="position:sticky;left:0;display:flex;gap:var(--gap-6);align-items:flex-start;font-family:var(--font)">${ic('note')}<span class="notranslate" style="flex:1;min-width:0">${esc(c.note)}</span><button type="button" class="g-open" data-cdel="${c.id}" title="${esc(T('Delete This Comment'))}" aria-label="${esc(T('Delete This Comment'))}">${ic('x')}</button></div>`;
 
 // ---- the Git section of the Files pane
 export async function renderGit(box, ctx) {
@@ -205,30 +205,30 @@ export async function renderGit(box, ctx) {
       : `<button class="aux-mini" data-g="stage">${esc(T('Stage'))}</button><button class="aux-mini danger" data-g="discard">${esc(T('Discard'))}</button>`;
     let parts = '';
     if (open && d && !d.error) {
-      parts = d.binary ? `<div class="muted" style="font-size:12px">${esc(T('A binary file: no line changes to show.'))}</div>` : d.hunks.map((h, i) => `<div class="g-hunk" data-i="${i}"><div class="g-hunk-head"><span class="mono">${esc(h.head.replace(/^(@@[^@]*@@).*/, '$1'))}</span>${f.untracked || inConflict.has(f.path) ? '' : isStaged ? `<button class="aux-mini" data-h="unstage">${esc(T('Unstage part'))}</button>` : `<button class="aux-mini" data-h="stage">${esc(T('Stage part'))}</button><button class="aux-mini danger" data-h="discard">${esc(T('Discard part'))}</button>`}</div>${hunkHtml(h, u.sbs, esc, opts)}</div>`).join('');
+      parts = d.binary ? `<div class="muted" style="font-size:12px">${esc(T('A binary file: no line changes to show.'))}</div>` : d.hunks.map((h, i) => `<div class="g-hunk" data-i="${i}"><div class="g-hunk-head"><span class="mono">${esc(h.head.replace(/^(@@[^@]*@@).*/, '$1'))}</span>${f.untracked || inConflict.has(f.path) ? '' : isStaged ? `<button class="aux-mini" data-h="unstage">${esc(T('Unstage Part'))}</button>` : `<button class="aux-mini" data-h="stage">${esc(T('Stage Part'))}</button><button class="aux-mini danger" data-h="discard">${esc(T('Discard Part'))}</button>`}</div>${hunkHtml(h, u.sbs, esc, opts)}</div>`).join('');
       // Notes whose line is no longer in the diff stay listed under the file.
       const lost = notes.filter((c) => !shown.has(c.id));
-      if (lost.length) parts += lost.map((c) => `<div class="g-note g-line-note" style="display:flex;gap:var(--gap-6);align-items:flex-start"><span class="mono notranslate muted">:${c.line}</span><span class="notranslate" style="flex:1;min-width:0">${esc(c.note)}</span><button type="button" class="g-open" data-cdel="${c.id}" title="${esc(T('Delete this comment'))}" aria-label="${esc(T('Delete this comment'))}">${ic('x')}</button></div>`).join('');
+      if (lost.length) parts += lost.map((c) => `<div class="g-note g-line-note" style="display:flex;gap:var(--gap-6);align-items:flex-start"><span class="mono notranslate muted">:${c.line}</span><span class="notranslate" style="flex:1;min-width:0">${esc(c.note)}</span><button type="button" class="g-open" data-cdel="${c.id}" title="${esc(T('Delete This Comment'))}" aria-label="${esc(T('Delete This Comment'))}">${ic('x')}</button></div>`).join('');
     } else if (open && d?.error) parts = `<div class="err">${esc(d.error)}</div>`;
     return `<div class="g-file" data-file="${esc(f.path)}" data-staged="${isStaged ? 1 : ''}" data-untracked="${f.untracked ? 1 : ''}">
-      <div class="g-file-row"><button class="g-open" data-g="open" title="${esc(T('Show the changes'))}">${open ? '▾' : '▸'}</button><span class="mono g-path notranslate">${esc(f.path)}${f.from ? ` <span class="muted">← ${esc(f.from)}</span>` : ''}</span>${notes.length ? `<span class="cust-badge g-note-count" title="${esc(T('Review comments'))}" style="gap:var(--gap-3)">${ic('note')}${notes.length}</span>` : ''}${inConflict.has(f.path) ? `<span class="cust-badge g-conflict-badge" style="color:var(--bad)">${esc(T('conflict'))}</span>` : `<span class="cust-badge">${esc(isStaged ? f.x : f.untracked ? '?' : f.y)}</span>`}${btns}</div>${parts}</div>`;
+      <div class="g-file-row"><button class="g-open" data-g="open" title="${esc(T('Show the Changes'))}">${open ? '▾' : '▸'}</button><span class="mono g-path notranslate">${esc(f.path)}${f.from ? ` <span class="muted">← ${esc(f.from)}</span>` : ''}</span>${notes.length ? `<span class="cust-badge g-note-count" title="${esc(T('Review Comments'))}" style="gap:var(--gap-3)">${ic('note')}${notes.length}</span>` : ''}${inConflict.has(f.path) ? `<span class="cust-badge g-conflict-badge" style="color:var(--bad)">${esc(Tl('conflict'))}</span>` : `<span class="cust-badge">${esc(isStaged ? f.x : f.untracked ? '?' : f.y)}</span>`}${btns}</div>${parts}</div>`;
   };
   const n = u.comments.length;
   const reviewBar = n ? `<div class="aux-card g-review-bar" style="flex-direction:row;align-items:center;gap:8px;padding:7px 10px;margin:2px 0 6px">${ic('note', 14)}<span style="flex:1;min-width:0;font-weight:600">${esc(n === 1 ? T('1 review comment') : T('{0} review comments', n))}</span><button class="aux-mini primary" id="g-rv-send" style="gap:var(--gap-5)">${ic('sparkles')}${esc(T('Send to AI'))}</button><button class="aux-mini" id="g-rv-clear">${esc(T('Clear'))}</button></div>` : '';
   const conflictBar = conflicted.length ? `<div class="aux-card g-conflict-bar" style="margin:2px 0 6px;border-color:color-mix(in srgb, var(--bad) 45%, var(--line-2))">
-      <div class="aux-card-head" style="justify-content:flex-start;gap:var(--gap-7)">${toneIcon('bad', ic('alert', 14))}<span>${esc(conflicted.length === 1 ? T('Merge conflict in 1 file') : T('Merge conflicts in {0} files', conflicted.length))}</span></div>
+      <div class="aux-card-head" style="justify-content:flex-start;gap:var(--gap-7)">${toneIcon('bad', ic('alert', 14))}<span>${esc(conflicted.length === 1 ? T('Merge Conflict in 1 File') : T('Merge Conflicts in {0} Files', conflicted.length))}</span></div>
       <div class="g-conflict-files">${conflicted.map((f) => `<div class="mono notranslate" style="font-size:11.5px;overflow-wrap:anywhere">${esc(f)}</div>`).join('')}</div>
-      <div class="aux-actions"><button class="aux-mini primary" id="g-cf-ai" style="gap:var(--gap-5)">${ic('sparkles')}${esc(T('Ask AI to resolve'))}</button><button class="aux-mini danger" id="g-cf-abort">${esc(T('Abort merge'))}</button></div></div>` : '';
+      <div class="aux-actions"><button class="aux-mini primary" id="g-cf-ai" style="gap:var(--gap-5)">${ic('sparkles')}${esc(T('Ask AI to Resolve'))}</button><button class="aux-mini danger" id="g-cf-abort">${esc(T('Abort Merge'))}</button></div></div>` : '';
   box.innerHTML = `<div class="g-head">
-      <button class="aux-mini g-branch-btn" id="g-branch" title="${esc(T('Switch branch'))}" style="gap:var(--gap-5);max-width:100%">${ICON.branch()}<span class="mono notranslate" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(st.branch || '?')}</span>${st.upstream ? `<span class="muted g-track" title="${esc(st.upstream)}" style="font-weight:500">↑${st.ahead} ↓${st.behind}</span>` : ''}${ic('chev')}</button>
+      <button class="aux-mini g-branch-btn" id="g-branch" title="${esc(T('Switch Branch'))}" style="gap:var(--gap-5);max-width:100%">${ICON.branch()}<span class="mono notranslate" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(st.branch || '?')}</span>${st.upstream ? `<span class="muted g-track" title="${esc(st.upstream)}" style="font-weight:500">↑${st.ahead} ↓${st.behind}</span>` : ''}${ic('chev')}</button>
       <span style="flex:1"></span><button class="aux-mini" id="g-pull">${esc(T('Pull'))}</button><button class="aux-mini" id="g-push">${esc(T('Push'))}</button><button class="aux-mini" id="g-stash">${esc(T('Stash'))}</button>${st.github ? `<button class="aux-mini" id="g-gh" title="${esc(`${st.github.owner}/${st.github.repo}`)}" style="gap:var(--gap-5)">${ICON.pr()}${esc(T('GitHub'))}</button>` : ''}</div>
     ${conflictBar}${reviewBar}
-    <label class="check" style="font-size:12px;margin:4px 0"><input type="checkbox" id="g-sbs" ${u.sbs ? 'checked' : ''}> <span>${esc(T('Side by side'))}</span></label>
-    <div class="group-label">${esc(T('Staged ({0})', staged.length))}</div>${staged.map((f) => fileRow(f, true)).join('') || `<div class="muted" style="font-size:12px">${esc(T('Nothing staged.'))}</div>`}
-    <div class="group-label">${esc(T('Changes ({0})', changes.length))}</div>${changes.map((f) => fileRow(f, false)).join('') || `<div class="muted" style="font-size:12px">${esc(T('Clean working tree.'))}</div>`}
-    <div class="g-commit"><textarea id="g-msg" rows="3" class="notranslate" placeholder="${esc(T('Commit message'))}">${esc(u.msg)}</textarea>
+    <label class="check" style="font-size:12px;margin:4px 0"><input type="checkbox" id="g-sbs" ${u.sbs ? 'checked' : ''}> <span>${esc(T('Side by Side'))}</span></label>
+    <div class="group-label">${esc(T('Staged ({0})', staged.length))}</div>${staged.map((f) => fileRow(f, true)).join('') || `<div class="muted" style="font-size:12px">${esc(T('Nothing staged'))}</div>`}
+    <div class="group-label">${esc(T('Changes ({0})', changes.length))}</div>${changes.map((f) => fileRow(f, false)).join('') || `<div class="muted" style="font-size:12px">${esc(T('Clean working tree'))}</div>`}
+    <div class="g-commit"><textarea id="g-msg" rows="3" class="notranslate" placeholder="${esc(T('Commit Message'))}">${esc(u.msg)}</textarea>
       <div class="aux-actions"><button class="aux-mini" id="g-ai" ${staged.length ? '' : 'disabled'}>${esc(T('Write with AI'))}</button><button class="aux-mini primary" id="g-commit" ${staged.length ? '' : 'disabled'}>${esc(T('Commit ({0})', staged.length))}</button><button class="aux-mini" id="g-commit-push" ${staged.length ? '' : 'disabled'}>${esc(T('Commit & Push'))}</button></div></div>
-    <details class="g-log"><summary class="group-label" style="cursor:pointer">${esc(T('Recent commits'))}</summary><div id="g-log-list" class="muted" style="font-size:12px">…</div></details>`;
+    <details class="g-log"><summary class="group-label" style="cursor:pointer">${esc(T('Recent Commits'))}</summary><div id="g-log-list" class="muted" style="font-size:12px">…</div></details>`;
   const refresh = () => ctx.rerender();
   const act = async (fn, ok) => {
     try {
@@ -253,22 +253,22 @@ export async function renderGit(box, ctx) {
       if (g === 'stage') return act(() => post('stage', { file }));
       if (g === 'unstage') return act(() => post('unstage', { file }));
       if (g === 'discard') {
-        if (!(await ctx.confirmDialog(T('Discard the changes to {0}?', file), untracked ? T('The new file is deleted. This cannot be undone.') : T('The file goes back to its last committed state. This cannot be undone.'), T('Discard')))) return;
+        if (!(await ctx.confirmDialog(T('Discard the changes to {0}?', file), untracked ? T('The new file is deleted. This can’t be undone.') : T('The file goes back to its last committed state. This can’t be undone.'), T('Discard')))) return;
         return act(() => post('discard', { file, untracked }));
       }
     });
     row.querySelectorAll('[data-h]').forEach((b) => b.onclick = async () => {
       const action = b.dataset.h; const index = Number(b.closest('.g-hunk').dataset.i);
-      if (action === 'discard' && !(await ctx.confirmDialog(T('Discard this part?'), T('These lines go back to how they were committed. This cannot be undone.'), T('Discard')))) return;
+      if (action === 'discard' && !(await ctx.confirmDialog(T('Discard this part?'), T('These lines go back to how they were committed. This can’t be undone.'), T('Discard')))) return;
       return act(() => post('hunk', { file, index, action }));
     });
   });
   // Review notes on diff lines: a "+" on the line, the note under it, and all of them to the AI at once.
-  linePlus(box, T('Add a review comment'), (t) => {
+  linePlus(box, T('Add a Review Comment'), (t) => {
     const fileEl = t.closest('.g-file'); if (!fileEl) return;
     const file = fileEl.dataset.file; const view = fileEl.dataset.staged ? 's' : 'w';
     const side = t.dataset.side; const line = Number(t.dataset.ln); const code = lineText(t);
-    lineEditor(ctx, t, { placeholder: T('What should the AI change on this line?'), okText: T('Add comment'), onOk: (note) => { u.comments.push({ id: ++noteSeq, file, view, side, line, code, note }); refresh(); } });
+    lineEditor(ctx, t, { placeholder: T('What should the AI change on this line?'), okText: T('Add Comment'), onOk: (note) => { u.comments.push({ id: ++noteSeq, file, view, side, line, code, note }); refresh(); } });
   });
   box.querySelectorAll('[data-cdel]').forEach((b) => b.onclick = () => { u.comments = u.comments.filter((c) => c.id !== Number(b.dataset.cdel)); refresh(); });
   const sendBtn = box.querySelector('#g-rv-send');
@@ -291,8 +291,8 @@ export async function renderGit(box, ctx) {
   if (cfAi) cfAi.onclick = () => ctx.setInput([T('Resolve the merge conflicts in these files. Keep what both sides meant, remove every conflict marker, make sure the code still works, then stage the resolved files:'), ...conflicted.map((f) => `- ${f}`)].join('\n'));
   const cfAbort = box.querySelector('#g-cf-abort');
   if (cfAbort) cfAbort.onclick = async () => {
-    if (!(await ctx.confirmDialog(T('Abort the merge?'), T('Your branch goes back to how it was before the merge started. Conflicts you already resolved are lost.'), T('Abort merge')))) return;
-    act(() => post('abort-merge', {}), T('Merge aborted.'));
+    if (!(await ctx.confirmDialog(T('Abort the merge?'), T('Your branch goes back to how it was before the merge started. Conflicts you already resolved are lost.'), T('Abort Merge')))) return;
+    act(() => post('abort-merge', {}), T('Merge aborted'));
   };
   // Commit, commit & push, pull, push.
   box.querySelector('#g-ai').onclick = async () => {
@@ -301,16 +301,16 @@ export async function renderGit(box, ctx) {
     if (r.error) { ctx.toast(r.error, true); return; }
     u.msg = r.message; box.querySelector('#g-msg').value = r.message;
   };
-  box.querySelector('#g-commit').onclick = () => act(async () => { const r = await post('commit', { message: box.querySelector('#g-msg').value }); if (!r.error) u.msg = ''; return r; }, T('Committed.'));
+  box.querySelector('#g-commit').onclick = () => act(async () => { const r = await post('commit', { message: box.querySelector('#g-msg').value }); if (!r.error) u.msg = ''; return r; }, T('Committed'));
   box.querySelector('#g-commit-push').onclick = async () => {
-    try { const r = await post('commit', { message: box.querySelector('#g-msg').value }); if (r?.error) throw new Error(r.error); u.msg = ''; ctx.toast(T('Committed.')); } catch (e) { ctx.toast(e.message, true); refresh(); return; }
+    try { const r = await post('commit', { message: box.querySelector('#g-msg').value }); if (r?.error) throw new Error(r.error); u.msg = ''; ctx.toast(T('Committed')); } catch (e) { ctx.toast(e.message, true); refresh(); return; }
     if (!(await pushConfirmed())) { refresh(); return; }
-    act(() => post('push', {}), T('Pushed.'));
+    act(() => post('push', {}), T('Pushed'));
   };
-  box.querySelector('#g-pull').onclick = () => act(() => post('pull', {}), T('Pulled.'));
+  box.querySelector('#g-pull').onclick = () => act(() => post('pull', {}), T('Pulled'));
   box.querySelector('#g-push').onclick = async () => {
     if (!(await pushConfirmed())) return;
-    act(() => post('push', {}), T('Pushed.'));
+    act(() => post('push', {}), T('Pushed'));
   };
   box.querySelector('#g-branch').onclick = () => openBranches(ctx, st);
   box.querySelector('#g-stash').onclick = () => openStashes(ctx, st);
@@ -319,7 +319,7 @@ export async function renderGit(box, ctx) {
   box.querySelector('.g-log').ontoggle = async (e) => {
     if (!e.target.open) return;
     const r = await api(`/api/git/log?${q({ n: 15 })}`).catch(() => ({ commits: [] }));
-    box.querySelector('#g-log-list').innerHTML = (r.commits || []).map((c) => `<div><span class="mono notranslate">${esc(c.hash)}</span> <span class="notranslate">${esc(c.subject)}</span> <span class="muted">· <span class="notranslate">${esc(c.author)}</span>, ${esc(c.at ? ago(c.at) : c.when)}</span></div>`).join('') || esc(T('No commits yet.'));
+    box.querySelector('#g-log-list').innerHTML = (r.commits || []).map((c) => `<div><span class="mono notranslate">${esc(c.hash)}</span> <span class="notranslate">${esc(c.subject)}</span> <span class="muted">· <span class="notranslate">${esc(c.author)}</span>, ${esc(c.at ? ago(c.at) : c.when)}</span></div>`).join('') || esc(T('No commits yet'));
   };
   return st;
 }
@@ -339,9 +339,9 @@ export async function openBranches(ctx, st) {
   const done = () => { ctx.closeModal(); ctx.rerender?.(); };
   const row = (b) => `<div class="aux-card g-br-row" data-name="${esc(b.name)}" style="flex-direction:row;align-items:center;gap:8px;padding:7px 10px">
       ${b.current ? toneIcon('ok', ic('tick', 14)) : `<span class="muted" style="display:inline-flex">${ICON.branch(14)}</span>`}
-      <div style="flex:1;min-width:0"><div style="display:flex;gap:var(--gap-6);align-items:center;flex-wrap:wrap"><span class="mono notranslate" style="font-size:12px;overflow-wrap:anywhere">${esc(b.name)}</span>${b.current ? badge(esc, T('current')) : ''}${b.name === def ? badge(esc, T('default')) : ''}${b.remote ? badge(esc, T('origin only')) : ''}</div>
+      <div style="flex:1;min-width:0"><div style="display:flex;gap:var(--gap-6);align-items:center;flex-wrap:wrap"><span class="mono notranslate" style="font-size:12px;overflow-wrap:anywhere">${esc(b.name)}</span>${b.current ? badge(esc, Tl('current')) : ''}${b.name === def ? badge(esc, Tl('default')) : ''}${b.remote ? badge(esc, Tl('origin only')) : ''}</div>
       ${b.upstream || b.when ? `<div class="muted" style="font-size:11.5px">${[b.upstream ? `<span class="mono notranslate">${esc(b.upstream)}</span>` : '', b.at ? esc(ago(b.at)) : b.when ? esc(b.when) : ''].filter(Boolean).join(' · ')}</div>` : ''}</div>
-      <button type="button" class="icon-btn" data-bx="copy" title="${esc(T('Copy branch name'))}" aria-label="${esc(T('Copy branch name'))}">${ic('copy', 14)}</button>
+      <button type="button" class="icon-btn" data-bx="copy" title="${esc(T('Copy Branch Name'))}" aria-label="${esc(T('Copy Branch Name'))}">${ic('copy', 14)}</button>
       ${b.current ? '' : `<button type="button" class="aux-mini" data-bx="switch">${esc(T('Switch'))}</button>`}
       ${!b.current && !b.remote ? `<button type="button" class="aux-mini danger" data-bx="delete">${esc(T('Delete'))}</button>` : ''}</div>`;
   const tool = 'display:inline-flex;align-items:center;gap:var(--gap-6)';
@@ -349,26 +349,26 @@ export async function openBranches(ctx, st) {
     <p class="sub">${fill(esc, T('You are on {0}.', MARK(0)), `<b class="mono notranslate">${esc(cur || '?')}</b>`)}${def ? ` ${fill(esc, T('The default branch is {0}.', MARK(0)), `<span class="mono notranslate">${esc(def)}</span>`)}` : ''}</p>
     ${r.error ? errHtml(esc, r.error) : ''}
     <div class="aux-actions" style="margin:0 0 10px">
-      <button type="button" class="btn small" data-bm="copy" style="${tool}" ${cur ? '' : 'disabled'}>${ic('copy')}${esc(T('Copy branch name'))}</button>
-      <button type="button" class="btn small" data-bm="new" style="${tool}">${ic('plus')}${esc(T('New branch…'))}</button>
+      <button type="button" class="btn small" data-bm="copy" style="${tool}" ${cur ? '' : 'disabled'}>${ic('copy')}${esc(T('Copy Branch Name'))}</button>
+      <button type="button" class="btn small" data-bm="new" style="${tool}">${ic('plus')}${esc(T('New Branch…'))}</button>
       ${def && cur && cur !== def ? `<button type="button" class="btn small" data-bm="merge" style="${tool}">${ICON.merge()}<span>${fill(esc, T('Merge {0} into {1}', MARK(0), MARK(1)), `<span class="mono notranslate">${esc(def)}</span>`, `<span class="mono notranslate">${esc(cur)}</span>`)}</span></button>` : ''}
     </div>
-    <div class="field" style="margin-bottom:8px"><input type="text" id="gb-q" class="notranslate" placeholder="${esc(T('Filter branches'))}" spellcheck="false" autocomplete="off"></div>
+    <div class="field" style="margin-bottom:8px"><input type="text" id="gb-q" class="notranslate" placeholder="${esc(T('Filter Branches'))}" spellcheck="false" autocomplete="off"></div>
     <div class="g-br-list" style="max-height:50vh;overflow-y:auto;display:flex;flex-direction:column;gap:var(--gap-5)">
-      <div class="group-label">${esc(T('Local branches ({0})', local.length))}</div>${local.map(row).join('') || `<div class="muted" style="font-size:12px">${esc(T('No local branches yet.'))}</div>`}
+      <div class="group-label">${esc(T('Local Branches ({0})', local.length))}</div>${local.map(row).join('') || `<div class="muted" style="font-size:12px">${esc(T('No local branches yet'))}</div>`}
       ${remote.length ? `<div class="group-label">${esc(T('Only on origin ({0})', remote.length))}</div>${remote.map(row).join('')}` : ''}
-      <div class="muted g-br-none" style="font-size:12px" hidden>${esc(T('No matching branches.'))}</div>
+      <div class="muted g-br-none" style="font-size:12px" hidden>${esc(T('No matching branches'))}</div>
     </div>
     <div class="modal-actions"><button type="button" class="btn" data-bm="close">${esc(T('Close'))}</button></div>`, (el) => {
     el.querySelector('[data-bm=close]').onclick = () => ctx.closeModal();
-    const copy = async (name) => ctx.toast((await copyText(name)) ? T('Copied {0}', name) : T('Could not copy.'), false);
+    const copy = async (name) => ctx.toast((await copyText(name)) ? T('Copied {0}', name) : T('Couldn’t copy'), false);
     el.querySelector('[data-bm=copy]').onclick = () => copy(cur);
     const filter = el.querySelector('#gb-q'); const none = el.querySelector('.g-br-none');
     filter.oninput = () => { const v = filter.value.trim().toLowerCase(); el.querySelectorAll('.g-br-row').forEach((x) => { x.style.display = !v || x.dataset.name.toLowerCase().includes(v) ? '' : 'none'; }); none.hidden = [...el.querySelectorAll('.g-br-row')].some((x) => x.style.display !== 'none'); };
     el.querySelector('[data-bm=new]').onclick = async () => {
-      const v = await ctx.formDialog(T('New branch'), [
-        { key: 'branch', label: T('Branch name'), required: true, placeholder: 'feature/…' },
-        { key: 'base', label: T('Start from'), value: '', options: [['', T('Where you are now ({0})', cur || '?')], ...local.filter((b) => !b.current).map((b) => [b.name, b.name])] },
+      const v = await ctx.formDialog(T('New Branch'), [
+        { key: 'branch', label: T('Branch Name'), required: true, placeholder: 'feature/…' },
+        { key: 'base', label: T('Start From'), value: '', options: [['', T('Where You Are Now ({0})', cur || '?')], ...local.filter((b) => !b.current).map((b) => [b.name, b.name])] },
       ], T('Create'));
       if (!v) return again();
       const res = await gpost(ctx, 'create-branch', { branch: v.branch.trim(), base: v.base });
@@ -400,7 +400,7 @@ export async function openBranches(ctx, st) {
         if (!(await ctx.confirmDialog(T('Delete the branch {0}?', name), T('The local branch is deleted. Its commits stay only where another branch has them.'), T('Delete')))) return again();
         let res = await gpost(ctx, 'delete-branch', { branch: name });
         if (res.error && /not fully merged/i.test(res.error)) {
-          if (!(await ctx.confirmDialog(T('Force-delete {0}?', name), T('{0} has commits that are not merged anywhere. Force-deleting throws them away. This cannot be undone.', name), T('Force-delete')))) return again();
+          if (!(await ctx.confirmDialog(T('Force-delete {0}?', name), T('{0} has commits that aren’t merged anywhere. Force-deleting throws them away. This can’t be undone.', name), T('Force-Delete')))) return again();
           res = await gpost(ctx, 'delete-branch', { branch: name, force: true });
         }
         ctx.toast(res.error || T('Deleted {0}', name), !!res.error);
@@ -422,17 +422,17 @@ async function openStashes(ctx, st) {
     <div class="aux-card g-stash-new" style="gap:8px;padding:11px 13px">
       <div class="field" style="margin:0"><label for="gs-msg">${esc(T('Message (optional)'))}</label><input type="text" id="gs-msg" class="notranslate" placeholder="${esc(T('What you were working on'))}" ${dirty ? '' : 'disabled'}></div>
       <label class="check" style="margin:0"><input type="checkbox" id="gs-untracked" checked ${dirty ? '' : 'disabled'}><span>${esc(T('Include new (untracked) files'))}</span></label>
-      <div class="aux-actions"><button type="button" class="btn small primary" data-sx="push" ${dirty ? '' : 'disabled'}>${esc(T('Stash changes'))}</button>${dirty ? '' : `<span class="muted" style="font-size:12px">${esc(T('Nothing to stash: the working tree is clean.'))}</span>`}</div>
+      <div class="aux-actions"><button type="button" class="btn small primary" data-sx="push" ${dirty ? '' : 'disabled'}>${esc(T('Stash Changes'))}</button>${dirty ? '' : `<span class="muted" style="font-size:12px">${esc(T('Nothing to stash: the working tree is clean.'))}</span>`}</div>
     </div>
-    <div class="group-label" style="margin-top:12px">${esc(T('Saved stashes ({0})', list.length))}</div>
+    <div class="group-label" style="margin-top:12px">${esc(T('Saved Stashes ({0})', list.length))}</div>
     <div style="display:flex;flex-direction:column;gap:var(--gap-5);max-height:45vh;overflow-y:auto">${list.map((x) => `<div class="aux-card g-stash-row" data-i="${Number(x.index)}" data-ref="${esc(x.ref)}" style="flex-direction:row;align-items:center;gap:8px;padding:7px 10px"><span class="muted" style="display:inline-flex">${ic('layers', 14)}</span>
       <div style="flex:1;min-width:0"><div class="notranslate" style="font-size:12.5px;overflow-wrap:anywhere">${esc(x.message || x.ref)}</div><div class="muted" style="font-size:11.5px"><span class="mono notranslate">${esc(x.ref)}</span>${x.at || x.when ? ` · ${esc(x.at ? ago(x.at) : x.when)}` : ''}</div></div>
-      <button type="button" class="aux-mini" data-sx="pop" title="${esc(T('Bring these changes back and remove the stash'))}">${esc(T('Pop'))}</button><button type="button" class="aux-mini danger" data-sx="drop">${esc(T('Drop'))}</button></div>`).join('') || `<div class="aux-empty">${esc(T('No stashes yet.'))}</div>`}</div>
+      <button type="button" class="aux-mini" data-sx="pop" title="${esc(T('Bring these changes back and remove the stash'))}">${esc(T('Pop'))}</button><button type="button" class="aux-mini danger" data-sx="drop">${esc(T('Drop'))}</button></div>`).join('') || `<div class="aux-empty">${esc(T('No stashes yet'))}</div>`}</div>
     <div class="modal-actions"><button type="button" class="btn" data-sx="close">${esc(T('Close'))}</button></div>`, (el) => {
     el.querySelector('[data-sx=close]').onclick = () => ctx.closeModal();
     el.querySelector('[data-sx=push]').onclick = async () => {
       const res = await gpost(ctx, 'stash-push', { message: el.querySelector('#gs-msg').value.trim(), includeUntracked: el.querySelector('#gs-untracked').checked });
-      ctx.toast(res.error || T('Changes stashed.'), !!res.error);
+      ctx.toast(res.error || T('Changes stashed'), !!res.error);
       ctx.rerender?.();
       openStashes(ctx, res.error ? st : { ...st, files: [] });
     };
@@ -440,13 +440,13 @@ async function openStashes(ctx, st) {
       const index = Number(rowEl.dataset.i); const ref = rowEl.dataset.ref;
       rowEl.querySelector('[data-sx=pop]').onclick = async () => {
         const res = await gpost(ctx, 'stash-pop', { index });
-        ctx.toast(res.error || T('Stash restored.'), !!res.error);
+        ctx.toast(res.error || T('Stash restored'), !!res.error);
         ctx.closeModal(); ctx.rerender?.();
       };
       rowEl.querySelector('[data-sx=drop]').onclick = async () => {
-        if (!(await ctx.confirmDialog(T('Drop {0}?', ref), T('The stashed changes are deleted. This cannot be undone.'), T('Drop')))) return openStashes(ctx, st);
+        if (!(await ctx.confirmDialog(T('Drop {0}?', ref), T('The stashed changes are deleted. This can’t be undone.'), T('Drop')))) return openStashes(ctx, st);
         const res = await gpost(ctx, 'stash-drop', { index });
-        ctx.toast(res.error || T('Stash dropped.'), !!res.error);
+        ctx.toast(res.error || T('Stash dropped'), !!res.error);
         openStashes(ctx, st);
       };
     });
@@ -524,7 +524,7 @@ export function openNewPr(ctx) {
 
 function ghMount(ctx, s) {
   const { esc, T } = ctx;
-  const tabs = [['prs', T('Pull requests')], ['issues', T('Issues')], ['actions', T('Actions')], ['repos', T('Repos')]];
+  const tabs = [['prs', T('Pull Requests')], ['issues', T('Issues')], ['actions', T('Actions')], ['repos', T('Repos')]];
   ctx.openModal(`<div class="gh-modal">
     <div class="gh-head" style="display:flex;align-items:baseline;gap:var(--gap-10);flex-wrap:wrap"><h2 style="margin:0">${esc(T('GitHub'))}</h2><span id="gh-repo" class="muted mono notranslate" style="font-size:12.5px"></span></div>
     <div class="cust-tabs gh-tabs" role="tablist">${tabs.map(([id, label]) => `<button type="button" role="tab" data-ghtab="${id}" class="${s.tab === id ? 'on' : ''}">${esc(label)}</button>`).join('')}</div>
@@ -566,7 +566,7 @@ function ghStepCopy(T, step, platform) {
   }
   if (step.id === 'login') {
     return {
-      title: T('Sign in to your GitHub account'),
+      title: T('Sign In to Your GitHub Account'),
       note: win
         ? T('Using the full path works right away without restarting PowerShell. Choose GitHub.com → HTTPS → Yes → Login with a web browser.')
         : T('Choose GitHub.com → HTTPS → Yes (authenticate Git) → Login with a web browser.'),
@@ -580,7 +580,7 @@ function ghStepCopy(T, step, platform) {
   }
   if (step.id === 'verify') {
     return {
-      title: T('Verify sign-in'),
+      title: T('Verify Sign-In'),
       note: T('Once it shows your GitHub account, click Re-check below.'),
     };
   }
@@ -591,17 +591,17 @@ function ghSetupCardHtml(ctx, guide, { compact = false } = {}) {
   const { esc, T } = ctx;
   const g = guide || { platform: 'win32', installed: false, authenticated: false, steps: [] };
   const ready = !!g.authenticated;
-  const heading = ready ? T('GitHub CLI (gh) is ready') : g.installed ? T('Sign in to GitHub CLI (gh)') : T('Set up GitHub CLI (gh)');
+  const heading = ready ? T('GitHub CLI (gh) is ready') : g.installed ? T('Sign In to GitHub CLI (gh)') : T('Set Up GitHub CLI (gh)');
   const sub = ready
     ? T('GitHub CLI ({0}) is installed and signed in.', g.version ? `gh ${g.version}` : 'gh')
     : g.installed
-      ? T('GitHub CLI ({0}) is installed on this PC, but you are not signed in yet.', g.version ? `gh ${g.version}` : 'gh')
+      ? T('GitHub CLI ({0}) is installed on this PC, but you aren’t signed in yet.', g.version ? `gh ${g.version}` : 'gh')
       : T('Comedy Harness uses GitHub CLI by default so GitHub tools and git push/pull work without extra passwords or tokens.');
   const steps = (g.steps || []).map((st, i) => {
     const copy = ghStepCopy(T, st, g.platform);
     return `<div class="gh-step">
       <div class="gh-step-head"><span class="gh-step-num">${i + 1}</span><span>${esc(copy.title)}</span></div>
-      <div class="gh-cmd-row"><code class="mono notranslate">${esc(st.command)}</code><button type="button" class="aux-mini" data-ghcopy="${i}" title="${esc(T('Copy command'))}">${ic('copy')}${esc(T('Copy'))}</button></div>
+      <div class="gh-cmd-row"><code class="mono notranslate">${esc(st.command)}</code><button type="button" class="aux-mini" data-ghcopy="${i}" title="${esc(T('Copy Command'))}">${ic('copy')}${esc(T('Copy'))}</button></div>
       ${copy.note ? `<div class="muted" style="font-size:11.5px;margin-top:3px">${esc(copy.note)}</div>` : ''}
     </div>`;
   }).join('');
@@ -610,10 +610,10 @@ function ghSetupCardHtml(ctx, guide, { compact = false } = {}) {
     <div class="muted" style="font-size:12.5px">${esc(sub)}</div>
     ${ready ? '' : `<div class="gh-steps">${steps}</div>`}
     <div class="aux-actions" style="margin-top:4px;align-items:center">
-      <button type="button" class="btn small primary" data-ghs="recheck" style="display:inline-flex;align-items:center;gap:var(--gap-5)">${ic('refresh')}${esc(T('Re-check'))}</button>
-      ${ready ? '' : `<button type="button" class="btn small" data-ghs="disable">${esc(T('Use without GitHub CLI'))}</button>`}
+      <button type="button" class="btn small primary" data-ghs="recheck" style="display:inline-flex;align-items:center;gap:var(--gap-5)">${ic('refresh')}${esc(T('Check Again'))}</button>
+      ${ready ? '' : `<button type="button" class="btn small" data-ghs="disable">${esc(T('Use Without GitHub CLI'))}</button>`}
     </div>
-    ${ready ? '' : `<div class="muted gh-opt-note" style="font-size:11.5px">${esc(T('GitHub CLI is optional. Turn it off here or in Settings → Models & keys to use a Personal Access Token or Git’s own credentials instead.'))}</div>`}
+    ${ready ? '' : `<div class="muted gh-opt-note" style="font-size:11.5px">${esc(T('GitHub CLI is optional. Turn it off here or in Settings → Models & Keys to use a Personal Access Token or Git’s own credentials instead.'))}</div>`}
   </div>`;
 }
 
@@ -624,7 +624,7 @@ function wireGhSetupCard(el, ctx, guide, { onRecheck, onDisable }) {
     b.onclick = async () => {
       const cmd = steps[Number(b.dataset.ghcopy)]?.command || '';
       if (!cmd) return;
-      ctx.toast((await copyText(cmd)) ? T('Copied.') : T('Could not copy.'), false);
+      ctx.toast((await copyText(cmd)) ? T('Copied') : T('Couldn’t copy'), false);
     };
   });
   const rc = el.querySelector('[data-ghs=recheck]');
@@ -644,7 +644,7 @@ export async function openGhSetupModal(ctx, initialGuide = null, { onDone } = {}
   };
   const render = () => {
     ctx.openModal(`<div class="gh-modal">
-      <div class="gh-head" style="display:flex;align-items:baseline;gap:var(--gap-10);flex-wrap:wrap"><h2 style="margin:0">${esc(T('GitHub CLI setup'))}</h2></div>
+      <div class="gh-head" style="display:flex;align-items:baseline;gap:var(--gap-10);flex-wrap:wrap"><h2 style="margin:0">${esc(T('GitHub CLI Setup'))}</h2></div>
       <div id="gh-setup-slot">${guide ? ghSetupCardHtml(ctx, guide) : loadingHtml(ctx)}</div>
       <div class="modal-actions"><button type="button" class="btn" data-ghs="close">${esc(T('Close'))}</button></div>
     </div>`, (el) => {
@@ -730,7 +730,7 @@ async function ghAuth(ctx, s, force = false) {
     return;
   }
   if (a.cliRequired) {
-    box.innerHTML = `<div style="display:flex;gap:var(--gap-6);align-items:center;flex-wrap:wrap"><span>${esc(a.ghInstalled ? T('GitHub CLI is installed, not signed in yet.') : T('GitHub CLI (gh) is not set up yet.'))}</span><button type="button" class="aux-mini primary" data-ghx="guide">${esc(T('Setup guide…'))}</button><button type="button" class="aux-mini" data-ghx="recheck">${esc(T('Re-check'))}</button><button type="button" class="aux-mini" data-ghx="no-cli">${esc(T('Use without GitHub CLI'))}</button></div>`;
+    box.innerHTML = `<div style="display:flex;gap:var(--gap-6);align-items:center;flex-wrap:wrap"><span>${esc(a.ghInstalled ? T('GitHub CLI is installed, not signed in yet.') : T('GitHub CLI (gh) isn’t set up yet.'))}</span><button type="button" class="aux-mini primary" data-ghx="guide">${esc(T('Setup Guide…'))}</button><button type="button" class="aux-mini" data-ghx="recheck">${esc(T('Check Again'))}</button><button type="button" class="aux-mini" data-ghx="no-cli">${esc(T('Use Without GitHub CLI'))}</button></div>`;
     box.querySelector('[data-ghx=guide]').onclick = () => openGhSetupModal(ctx, a.setupGuide || null, { onDone: () => { s.cache.clear(); s.auth = null; ghMount(ctx, s); } });
     box.querySelector('[data-ghx=recheck]').onclick = async () => { s.cache.clear(); await ghAuth(ctx, s, true); ghRender(ctx, s, true); };
     box.querySelector('[data-ghx=no-cli]').onclick = async () => {
@@ -740,7 +740,7 @@ async function ghAuth(ctx, s, force = false) {
     };
     return;
   }
-  box.innerHTML = `<div style="display:flex;gap:var(--gap-6);align-items:center;flex-wrap:wrap"><span>${esc(T('Not signed in to GitHub.'))}</span><div class="field" style="margin:0;flex:1 1 180px"><input type="password" id="gh-token" class="notranslate" placeholder="github_pat_…" aria-label="${esc(T('GitHub token'))}" autocomplete="off"></div><button type="button" class="btn small" data-ghx="token">${esc(T('Save token'))}</button><button type="button" class="aux-mini" data-ghx="use-cli">${esc(T('Use GitHub CLI'))}</button></div>
+  box.innerHTML = `<div style="display:flex;gap:var(--gap-6);align-items:center;flex-wrap:wrap"><span>${esc(T('Not signed in to GitHub'))}</span><div class="field" style="margin:0;flex:1 1 180px"><input type="password" id="gh-token" class="notranslate" placeholder="github_pat_…" aria-label="${esc(T('GitHub Token'))}" autocomplete="off"></div><button type="button" class="btn small" data-ghx="token">${esc(T('Save Token'))}</button><button type="button" class="aux-mini" data-ghx="use-cli">${esc(T('Use GitHub CLI'))}</button></div>
     <div style="font-size:11.5px;margin-top:3px">${esc(T('GitHub CLI is turned off. A token stays sealed on this PC, or turn GitHub CLI back on.'))}</div>`;
   box.querySelector('[data-ghx=token]').onclick = async () => {
     const v = box.querySelector('#gh-token').value.trim(); if (!v) return;
@@ -764,8 +764,8 @@ function prRow(ctx, p) {
 }
 async function ghPrList(ctx, s, body, force = false) {
   const { esc, T } = ctx;
-  const modes = [['open', T('Open')], ['closed', T('Closed')], ['review', T('Review requested')], ['mine', T('Mine')]];
-  body.innerHTML = `<div class="gh-toolbar" style="${toolbarCss}">${segHtml(esc, modes, s.prMode, 'pr')}${searchHtml(esc, 'gh-pr-q', s.prQ, T('Search pull requests'))}<button type="button" class="btn small primary" data-new style="display:inline-flex;align-items:center;gap:var(--gap-6)">${ic('plus')}${esc(T('New pull request…'))}</button></div><div class="gh-list" style="display:flex;flex-direction:column;gap:var(--gap-6)"></div>`;
+  const modes = [['open', T('Open')], ['closed', T('Closed')], ['review', T('Review Requested')], ['mine', T('Mine')]];
+  body.innerHTML = `<div class="gh-toolbar" style="${toolbarCss}">${segHtml(esc, modes, s.prMode, 'pr')}${searchHtml(esc, 'gh-pr-q', s.prQ, T('Search Pull Requests'))}<button type="button" class="btn small primary" data-new style="display:inline-flex;align-items:center;gap:var(--gap-6)">${ic('plus')}${esc(T('New Pull Request…'))}</button></div><div class="gh-list" style="display:flex;flex-direction:column;gap:var(--gap-6)"></div>`;
   const list = body.querySelector('.gh-list');
   const load = async (f = false) => {
     const my = ++s.seq;
@@ -775,7 +775,7 @@ async function ghPrList(ctx, s, body, force = false) {
     if (!live(s, my, list)) return;
     setRepo(r.repo);
     if (r.error) { renderGhError(ctx, s, list, r); return; }
-    const empty = s.prQ ? T('No pull requests match.') : { open: T('No open pull requests.'), closed: T('No closed pull requests.'), review: T('No pull requests are waiting for your review.'), mine: T('You have no open pull requests here.') }[s.prMode];
+    const empty = s.prQ ? T('No pull requests match') : { open: T('No open pull requests'), closed: T('No closed pull requests'), review: T('No pull requests are waiting for your review.'), mine: T('You have no open pull requests here.') }[s.prMode];
     list.innerHTML = (r.prs || []).map((p) => prRow(ctx, p)).join('') || `<div class="aux-empty">${esc(empty)}</div>`;
     list.querySelectorAll('[data-pr]').forEach((rowEl) => clickable(rowEl, () => { s.view = { kind: 'pr', number: Number(rowEl.dataset.pr) }; s.panel = null; s.panelText = ''; ghRender(ctx, s); }));
   };
@@ -789,22 +789,22 @@ async function ghNewPr(ctx, s, body) {
   const { esc, T } = ctx;
   const my = ++s.seq;
   if (!s.newPr) {
-    body.innerHTML = backHtml(esc, T('Pull requests')) + loadingHtml(ctx);
+    body.innerHTML = backHtml(esc, T('Pull Requests')) + loadingHtml(ctx);
     wireBack(ctx, s, body);
     const [st, lg] = await Promise.all([gget(ctx, 'status'), gget(ctx, 'log', { n: 1 })]);
     if (!live(s, my, body)) return;
     s.newPr = { head: st.branch || '', current: st.branch || '', base: '', title: lg.commits?.[0]?.subject || '', body: '', draft: false, push: !!st.branch && (!st.upstream || st.ahead > 0) };
   }
   const d = s.newPr;
-  body.innerHTML = `${backHtml(esc, T('Pull requests'))}
-    <h3 style="margin:2px 0 12px;font-size:16px">${esc(T('New pull request'))}</h3>
-    <div class="field-row"><div class="field"><label for="np-head">${esc(T('From branch'))}</label><input type="text" id="np-head" class="mono notranslate" value="${esc(d.head)}" spellcheck="false"></div>
-      <div class="field"><label for="np-base">${esc(T('Into branch'))}</label><input type="text" id="np-base" class="mono notranslate" value="${esc(d.base)}" placeholder="${esc(T('the default branch'))}" spellcheck="false"></div></div>
+  body.innerHTML = `${backHtml(esc, T('Pull Requests'))}
+    <h3 style="margin:2px 0 12px;font-size:16px">${esc(T('New Pull Request'))}</h3>
+    <div class="field-row"><div class="field"><label for="np-head">${esc(T('From Branch'))}</label><input type="text" id="np-head" class="mono notranslate" value="${esc(d.head)}" spellcheck="false"></div>
+      <div class="field"><label for="np-base">${esc(T('Into Branch'))}</label><input type="text" id="np-base" class="mono notranslate" value="${esc(d.base)}" placeholder="${esc(T('the default branch'))}" spellcheck="false"></div></div>
     <div class="field"><label for="np-title">${esc(T('Title'))}</label><input type="text" id="np-title" class="notranslate" value="${esc(d.title)}"></div>
     <div class="field"><label for="np-body">${esc(T('Description'))}</label><textarea id="np-body" class="notranslate" placeholder="${esc(T('What changes and why (Markdown)'))}">${esc(d.body)}</textarea></div>
     <label class="check"><input type="checkbox" id="np-draft" ${d.draft ? 'checked' : ''}><span>${esc(T('Draft pull request'))}<span class="muted" style="display:block;font-size:12px">${esc(T('Reviewers can look at it, but nobody can merge it until it is marked ready.'))}</span></span></label>
     <label class="check"><input type="checkbox" id="np-push" ${d.push ? 'checked' : ''}><span>${fill(esc, T('Push {0} first', MARK(0)), `<span class="mono notranslate">${esc(d.current || '?')}</span>`)}</span></label>
-    <div class="aux-actions" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-np="cancel">${esc(T('Cancel'))}</button><button type="button" class="btn primary" data-np="create">${esc(T('Create pull request'))}</button></div>`;
+    <div class="aux-actions" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-np="cancel">${esc(T('Cancel'))}</button><button type="button" class="btn primary" data-np="create">${esc(T('Create Pull Request'))}</button></div>`;
   const sync = () => {
     d.head = body.querySelector('#np-head').value; d.base = body.querySelector('#np-base').value;
     d.title = body.querySelector('#np-title').value; d.body = body.querySelector('#np-body').value;
@@ -819,7 +819,7 @@ async function ghNewPr(ctx, s, body) {
     if (!d.title.trim()) { ctx.toast(T('Give the pull request a title first.'), true); body.querySelector('#np-title').focus(); return; }
     const head = d.head.trim();
     const pushFirst = d.push && head === d.current;
-    const ok = await ask(ctx, s, T('Open a pull request from {0}?', head), pushFirst ? T('{0} is pushed to GitHub, and the pull request is created there, where others can see it.', head) : T('It is created on GitHub, where others can see it. Push {0} first if it is not there yet.', head), T('Open it'));
+    const ok = await ask(ctx, s, T('Open a pull request from {0}?', head), pushFirst ? T('{0} is pushed to GitHub, and the pull request is created there, where others can see it.', head) : T('It is created on GitHub, where others can see it. Push {0} first if it isn’t there yet.', head), T('Open It'));
     if (!ok) return ghMount(ctx, s);
     if (pushFirst) {
       const pr = await gpost(ctx, 'push', {});
@@ -853,7 +853,7 @@ async function ghPr(ctx, s, body, force = false) {
   const { esc, T } = ctx;
   const md = mdOf(ctx);
   const n = s.view.number; const my = ++s.seq;
-  if (!body.querySelector('.gh-pr')) { body.innerHTML = backHtml(esc, T('Pull requests')) + loadingHtml(ctx); wireBack(ctx, s, body); }
+  if (!body.querySelector('.gh-pr')) { body.innerHTML = backHtml(esc, T('Pull Requests')) + loadingHtml(ctx); wireBack(ctx, s, body); }
   const [r, w] = await Promise.all([
     cached(s, `pr:${n}`, () => gget(ctx, 'prs/get', { number: n }), force),
     ctx.api(`/api/github/watch?chat=${enc(chatOf(ctx))}`).catch(() => ({})),
@@ -861,8 +861,8 @@ async function ghPr(ctx, s, body, force = false) {
   if (!live(s, my, body)) return;
   setRepo(r.repo);
   if (r.error || !r.pr) {
-    body.innerHTML = `${backHtml(esc, T('Pull requests'))}<div class="gh-err-slot"></div>`;
-    renderGhError(ctx, s, body.querySelector('.gh-err-slot'), r.error ? r : { error: T('Pull request not found.') });
+    body.innerHTML = `${backHtml(esc, T('Pull Requests'))}<div class="gh-err-slot"></div>`;
+    renderGhError(ctx, s, body.querySelector('.gh-err-slot'), r.error ? r : { error: T('Pull request not found') });
     wireBack(ctx, s, body);
     return;
   }
@@ -874,7 +874,7 @@ async function ghPr(ctx, s, body, force = false) {
   const threads = threadsOf(p);
   const unresolved = threads.filter((t) => !t.isResolved).length;
   const checks = p.checks || [];
-  const decision = { APPROVED: [T('Approved'), 'ok'], CHANGES_REQUESTED: [T('Changes requested'), 'bad'], REVIEW_REQUIRED: [T('Review required'), 'wait'] }[p.reviewDecision];
+  const decision = { APPROVED: [T('Approved'), 'ok'], CHANGES_REQUESTED: [T('Changes Requested'), 'bad'], REVIEW_REQUIRED: [T('Review Required'), 'wait'] }[p.reviewDecision];
   const stateBadge = p.state === 'merged' ? badge(esc, T('Merged'), 'accent') : p.state === 'closed' ? badge(esc, T('Closed'), 'bad') : badge(esc, T('Open'), 'ok');
   const sw = (attr, on, label, title, disabled) => `<label class="check gh-switch" style="margin:0;align-items:center;gap:8px" title="${esc(title)}"><input type="checkbox" class="switch" ${attr} ${on ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span style="font-size:12.5px">${esc(label)}</span></label>`;
   const watchNote = watch ? `<span class="muted" style="font-size:11.5px">${watch.lastChecked ? esc(T('Checked {0}', ago(watch.lastChecked))) : ''}${watch.lastError ? ` · <span class="notranslate">${esc(watch.lastError)}</span>` : ''}</span>` : anyWatch ? `<span class="muted" style="font-size:11.5px">${esc(T('This chat watches #{0}. Watching this one replaces it.', anyWatch.number))}</span>` : '';
@@ -882,13 +882,13 @@ async function ghPr(ctx, s, body, force = false) {
   const threadAt = new Map();
   threads.forEach((t) => { if (t.line) { const k = `${t.path}\n${t.line}`; if (!threadAt.has(k)) threadAt.set(k, []); threadAt.get(k).push(t); } });
   const threadNote = (t) => { const c = t.comments[0] || {}; const more = t.comments.length - 1; return `<div class="g-note g-line-note gh-line-thread" style="position:sticky;left:0;font-family:var(--font);white-space:normal;display:flex;gap:var(--gap-6);align-items:baseline">${ic('note')}<span style="flex:1;min-width:0"><b class="notranslate">${esc(c.author || '')}</b> <span class="notranslate">${esc(clip(c.body, 220))}</span>${more > 0 ? ` <span class="muted">· ${esc(more === 1 ? T('1 reply') : T('{0} replies', more))}</span>` : ''}${t.isResolved ? ` <span class="muted">· ${esc(T('Resolved'))}</span>` : ''}</span></div>`; };
-  const STATUS = { added: T('added'), removed: T('removed'), modified: T('modified'), renamed: T('renamed'), copied: T('copied'), changed: T('changed') };
+  const STATUS = { added: Tl('added'), removed: Tl('removed'), modified: Tl('modified'), renamed: Tl('renamed'), copied: Tl('copied'), changed: Tl('changed') };
   const fileHtml = (f) => {
     const hunks = parsePatch(f.patch);
     const count = threads.filter((t) => t.path === f.path).length;
     const opts = { after: (side, ln) => (side === 'R' ? (threadAt.get(`${f.path}\n${ln}`) || []).map(threadNote).join('') : '') };
-    return `<details class="g-file gh-file" data-path="${esc(f.path)}" ${s.openFiles.has(`${p.number}\n${f.path}`) ? 'open' : ''}><summary class="g-file-row" style="cursor:pointer"><span class="muted" style="display:inline-flex">${ic('chev')}</span><span class="mono g-path notranslate">${esc(f.path)}</span>${count ? `<span class="cust-badge" title="${esc(T('Review threads'))}" style="gap:var(--gap-3)">${ic('note')}${count}</span>` : ''}<span class="cust-badge">${esc(STATUS[f.status] || f.status || '')}</span><span class="diff-badge"><span class="diff-add">+${Number(f.additions) || 0}</span><span class="diff-del">-${Number(f.deletions) || 0}</span></span></summary>
-      ${hunks.map((h, i) => `<div class="g-hunk" data-i="${i}"><div class="g-hunk-head"><span class="mono">${esc(h.head.replace(/^(@@[^@]*@@).*/, '$1'))}</span></div>${hunkHtml(h, sbs, esc, opts)}</div>`).join('') || `<div class="muted" style="font-size:12px;padding:6px 8px">${esc(T('No line changes to show.'))}</div>`}</details>`;
+    return `<details class="g-file gh-file" data-path="${esc(f.path)}" ${s.openFiles.has(`${p.number}\n${f.path}`) ? 'open' : ''}><summary class="g-file-row" style="cursor:pointer"><span class="muted" style="display:inline-flex">${ic('chev')}</span><span class="mono g-path notranslate">${esc(f.path)}</span>${count ? `<span class="cust-badge" title="${esc(T('Review Threads'))}" style="gap:var(--gap-3)">${ic('note')}${count}</span>` : ''}<span class="cust-badge">${esc(STATUS[f.status] || f.status || '')}</span><span class="diff-badge"><span class="diff-add">+${Number(f.additions) || 0}</span><span class="diff-del">-${Number(f.deletions) || 0}</span></span></summary>
+      ${hunks.map((h, i) => `<div class="g-hunk" data-i="${i}"><div class="g-hunk-head"><span class="mono">${esc(h.head.replace(/^(@@[^@]*@@).*/, '$1'))}</span></div>${hunkHtml(h, sbs, esc, opts)}</div>`).join('') || `<div class="muted" style="font-size:12px;padding:6px 8px">${esc(T('No line changes to show'))}</div>`}</details>`;
   };
   const threadCard = (t, i) => `<div class="aux-card gh-thread" data-ti="${i}" style="margin:5px 0;gap:4px">
       <div class="aux-card-head"><span class="mono notranslate" style="font-size:11.5px;font-weight:500;overflow-wrap:anywhere;min-width:0">${esc(t.path || '')}${t.line ? `:${t.line}` : ''}</span><span style="display:inline-flex;gap:4px;flex:none">${t.isOutdated ? badge(esc, T('Outdated')) : ''}${t.isResolved ? badge(esc, T('Resolved'), 'ok') : badge(esc, T('Unresolved'), 'wait')}</span></div>
@@ -899,38 +899,38 @@ async function ghPr(ctx, s, body, force = false) {
     if (s.panel === 'merge' && open) {
       const methods = [['squash', methodName.squash], ['merge', methodName.merge], ['rebase', methodName.rebase]];
       const help = { squash: T('All commits become one commit on {0}.', p.base), merge: T('Every commit is kept, joined by a merge commit.'), rebase: T('Each commit is replayed onto {0}, without a merge commit.', p.base) }[s.mergeMethod];
-      return `<div class="aux-card gh-panel" style="margin:8px 0;gap:var(--gap-9)"><div class="aux-card-head">${esc(T('Merge pull request #{0}', p.number))}</div>
+      return `<div class="aux-card gh-panel" style="margin:8px 0;gap:var(--gap-9)"><div class="aux-card-head">${esc(T('Merge Pull Request #{0}', p.number))}</div>
         ${p.mergeable === false ? errHtml(esc, T('This branch has conflicts with {0}. Resolve them before merging.', p.base)) : ''}
         <div style="display:flex;gap:var(--gap-10);align-items:center;flex-wrap:wrap">${segHtml(esc, methods, s.mergeMethod, 'merge')}<span class="muted" style="font-size:12px">${esc(help)}</span></div>
         <label class="check" style="margin:0"><input type="checkbox" data-pf="delete" ${s.deleteBranch ? 'checked' : ''}><span>${fill(esc, T('Delete the branch {0} after merging', MARK(0)), `<span class="mono notranslate">${esc(p.head)}</span>`)}</span></label>
-        <div class="aux-actions"><button type="button" class="aux-mini primary" data-pf="merge">${esc(T('Merge pull request'))}</button><button type="button" class="aux-mini" data-pf="cancel">${esc(T('Cancel'))}</button></div></div>`;
+        <div class="aux-actions"><button type="button" class="aux-mini primary" data-pf="merge">${esc(T('Merge Pull Request'))}</button><button type="button" class="aux-mini" data-pf="cancel">${esc(T('Cancel'))}</button></div></div>`;
     }
     if (s.panel === 'review') {
-      const events = [['APPROVE', T('Approve')], ['REQUEST_CHANGES', T('Request changes')], ['COMMENT', T('Comment')]];
+      const events = [['APPROVE', T('Approve')], ['REQUEST_CHANGES', T('Request Changes')], ['COMMENT', T('Comment')]];
       return `<div class="aux-card gh-panel" style="margin:8px 0;gap:8px"><div class="aux-card-head">${esc(T('Review #{0}', p.number))}</div>${segHtml(esc, events, s.reviewEvent, 'review')}
-        <div class="g-commit"><textarea id="gh-panel-text" rows="4" class="notranslate" placeholder="${esc(T('Summary of your review (Markdown)'))}"></textarea></div>
-        <div class="aux-actions"><button type="button" class="aux-mini primary" data-pf="review">${esc(T('Submit review'))}</button><button type="button" class="aux-mini" data-pf="cancel">${esc(T('Cancel'))}</button></div></div>`;
+        <div class="g-commit"><textarea id="gh-panel-text" rows="4" class="notranslate" placeholder="${esc(T('Summary of Your Review (Markdown)'))}"></textarea></div>
+        <div class="aux-actions"><button type="button" class="aux-mini primary" data-pf="review">${esc(T('Submit Review'))}</button><button type="button" class="aux-mini" data-pf="cancel">${esc(T('Cancel'))}</button></div></div>`;
     }
-    if (s.panel === 'comment') return textPanel(ctx, T('Comment on #{0}', p.number), T('Your comment (Markdown)'), 'comment', T('Post comment'));
+    if (s.panel === 'comment') return textPanel(ctx, T('Comment on #{0}', p.number), T('Your Comment (Markdown)'), 'comment', T('Post Comment'));
     return '';
   };
-  body.innerHTML = `${backHtml(esc, T('Pull requests'))}<div class="gh-pr">
+  body.innerHTML = `${backHtml(esc, T('Pull Requests'))}<div class="gh-pr">
     <h3 style="margin:2px 0 6px;font-size:17px;line-height:1.3"><span class="muted">#${p.number}</span> <span class="notranslate">${esc(p.title)}</span></h3>
     <div class="gh-meta" style="display:flex;gap:var(--gap-6);flex-wrap:wrap;align-items:center;font-size:12px">${stateBadge}${p.draft ? badge(esc, T('Draft'), 'off') : ''}${decision ? badge(esc, decision[0], decision[1]) : ''}<span class="mono notranslate">${esc(p.head)} → ${esc(p.base)}</span><span class="diff-badge"><span class="diff-add">+${Number(p.additions) || 0}</span><span class="diff-del">−${Number(p.deletions) || 0}</span></span><span class="muted">${fill(esc, T('by {0}', MARK(0)), `<span class="notranslate">${esc(p.author)}</span>`)}</span>${labelsHtml(esc, p.labels)}</div>
-    <div class="g-checks gh-checks" style="align-items:center;margin:10px 0 6px"><span class="muted" style="font-size:12px;font-weight:600">${esc(T('Checks'))}</span>${checks.length ? checkSummary(esc, T, checks) : ''}${checks.length ? checks.map((c) => `<button type="button" class="cust-badge gh-check" data-url="${esc(c.url || '')}" title="${esc(`${c.state || ''}${c.details ? ` · ${c.details}` : ''}`)}" style="gap:4px;cursor:pointer">${toneIcon(checkTone(c.state), '', 11)}<span class="notranslate">${esc(c.name)}</span></button>`).join('') : `<span class="muted" style="font-size:12px">${esc(T('No checks reported.'))}</span>`}<button type="button" class="aux-mini" data-pa="refresh" style="gap:var(--gap-5)">${ic('refresh')}${esc(T('Refresh'))}</button></div>
+    <div class="g-checks gh-checks" style="align-items:center;margin:10px 0 6px"><span class="muted" style="font-size:12px;font-weight:600">${esc(T('Checks'))}</span>${checks.length ? checkSummary(esc, T, checks) : ''}${checks.length ? checks.map((c) => `<button type="button" class="cust-badge gh-check" data-url="${esc(c.url || '')}" title="${esc(`${c.state || ''}${c.details ? ` · ${c.details}` : ''}`)}" style="gap:4px;cursor:pointer">${toneIcon(checkTone(c.state), '', 11)}<span class="notranslate">${esc(c.name)}</span></button>`).join('') : `<span class="muted" style="font-size:12px">${esc(T('No checks reported'))}</span>`}<button type="button" class="aux-mini" data-pa="refresh" style="gap:var(--gap-5)">${ic('refresh')}${esc(T('Refresh'))}</button></div>
     <div class="gh-watch" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:8px 0">
       ${sw('data-w="watch"', !!watch, T('Watch PR'), T('Check this pull request every minute and tell this chat when checks fail, reviews arrive or it is merged.'), !open)}
-      ${sw('data-w="autoFix"', !!watch?.autoFix, T('Auto-fix CI'), T('When a check fails, the AI in this chat gets the failing log and fixes it.'), !open)}
-      ${sw('data-w="autoArchive"', !!watch?.autoArchive, T('Auto-archive'), T('Archive this chat once the pull request is merged or closed.'), !open)}
+      ${sw('data-w="autoFix"', !!watch?.autoFix, T('Auto-Fix CI'), T('When a check fails, the AI in this chat gets the failing log and fixes it.'), !open)}
+      ${sw('data-w="autoArchive"', !!watch?.autoArchive, T('Auto-Archive'), T('Archive this chat once the pull request is merged or closed.'), !open)}
       ${watchNote}</div>
-    ${open ? `<div class="aux-actions gh-merge-row" style="align-items:center;gap:var(--gap-10)"><button type="button" class="aux-mini primary" data-pa="merge" style="gap:var(--gap-5)">${ICON.merge()}${esc(T('Merge…'))}</button>${sw('data-automerge', !!p.autoMerge?.enabled, T('Auto-merge'), T('GitHub merges it by itself once the required checks and reviews pass.'), false)}<button type="button" class="aux-mini" data-pa="draft">${esc(p.draft ? T('Mark ready') : T('Convert to draft'))}</button></div>` : ''}
-    <div class="aux-actions gh-pr-actions" style="margin-top:8px"><button type="button" class="aux-mini" data-pa="review">${esc(T('Review…'))}</button><button type="button" class="aux-mini" data-pa="comment">${esc(T('Comment…'))}</button><button type="button" class="aux-mini" data-pa="checkout">${esc(T('Check out'))}</button><button type="button" class="aux-mini" data-pa="web" style="gap:var(--gap-5)">${ic('external')}${esc(T('Open on GitHub'))}</button><button type="button" class="aux-mini primary" data-pa="ai" style="gap:var(--gap-5)">${ic('sparkles')}${esc(T('Ask the AI to review'))}</button></div>
+    ${open ? `<div class="aux-actions gh-merge-row" style="align-items:center;gap:var(--gap-10)"><button type="button" class="aux-mini primary" data-pa="merge" style="gap:var(--gap-5)">${ICON.merge()}${esc(T('Merge…'))}</button>${sw('data-automerge', !!p.autoMerge?.enabled, T('Auto-Merge'), T('GitHub merges it by itself once the required checks and reviews pass.'), false)}<button type="button" class="aux-mini" data-pa="draft">${esc(p.draft ? T('Mark Ready') : T('Convert to Draft'))}</button></div>` : ''}
+    <div class="aux-actions gh-pr-actions" style="margin-top:8px"><button type="button" class="aux-mini" data-pa="review">${esc(T('Review…'))}</button><button type="button" class="aux-mini" data-pa="comment">${esc(T('Comment…'))}</button><button type="button" class="aux-mini" data-pa="checkout">${esc(T('Check Out'))}</button><button type="button" class="aux-mini" data-pa="web" style="gap:var(--gap-5)">${ic('external')}${esc(T('Open on GitHub'))}</button><button type="button" class="aux-mini primary" data-pa="ai" style="gap:var(--gap-5)">${ic('sparkles')}${esc(T('Ask the AI to Review'))}</button></div>
     <div id="gh-panel"></div>
     ${p.body ? `<div class="md g-body notranslate">${md(p.body)}</div>` : ''}
-    <div class="group-label" style="margin-top:14px">${esc(T('Files ({0})', (p.files || []).length))}<span style="flex:1"></span><label class="check" style="margin:0;font-weight:400"><input type="checkbox" data-sbs ${sbs ? 'checked' : ''}><span>${esc(T('Side by side'))}</span></label></div>
+    <div class="group-label" style="margin-top:14px">${esc(T('Files ({0})', (p.files || []).length))}<span style="flex:1"></span><label class="check" style="margin:0;font-weight:400"><input type="checkbox" data-sbs ${sbs ? 'checked' : ''}><span>${esc(T('Side by Side'))}</span></label></div>
     <div class="gh-files" id="gh-files">${(p.files || []).map(fileHtml).join('')}</div>
-    <div class="group-label" style="margin-top:14px">${esc(T('Review threads ({0})', threads.length))}${threads.length ? `<span class="muted" style="font-weight:400">· ${esc(T('{0} unresolved', unresolved))}</span>` : ''}</div>
-    ${threads.map(threadCard).join('') || `<div class="muted" style="font-size:12px">${esc(T('No review threads yet.'))}</div>`}
+    <div class="group-label" style="margin-top:14px">${esc(T('Review Threads ({0})', threads.length))}${threads.length ? `<span class="muted" style="font-weight:400">· ${esc(T('{0} unresolved', unresolved))}</span>` : ''}</div>
+    ${threads.map(threadCard).join('') || `<div class="muted" style="font-size:12px">${esc(T('No review threads yet'))}</div>`}
     ${(p.comments || []).length ? `<div class="group-label" style="margin-top:14px">${esc(T('Comments ({0})', p.comments.length))}</div>${p.comments.map((c) => commentHtml(ctx, c)).join('')}` : ''}
   </div>`;
   wireBack(ctx, s, body);
@@ -949,7 +949,7 @@ async function ghPr(ctx, s, body, force = false) {
       ? await ctx.api('/api/github/watch', { method: 'POST', body: JSON.stringify({ chatId: chatOf(ctx), workspace: ctx.ws, repo: r.repo, number: p.number, autoFix: want.autoFix, autoArchive: want.autoArchive }) }).catch((e) => ({ error: e.message }))
       : await ctx.api(`/api/github/watch/${enc(chatOf(ctx))}`, { method: 'DELETE' }).catch((e) => ({ error: e.message }));
     if (res?.error) ctx.toast(res.error, true);
-    else ctx.toast(want.watch ? T('Watching #{0}.', p.number) : T('Stopped watching #{0}.', p.number));
+    else ctx.toast(want.watch ? T('Watching #{0}', p.number) : T('Stopped watching #{0}', p.number));
     if (!res?.error) ctx.onWatchChange?.(want.watch ? res?.watch || null : null);
     ghRender(ctx, s);
   });
@@ -957,7 +957,7 @@ async function ghPr(ctx, s, body, force = false) {
   const am = body.querySelector('[data-automerge]');
   if (am) am.onchange = async () => {
     const on = am.checked;
-    const ok = await ask(ctx, s, on ? T('Turn on auto-merge for #{0}?', p.number) : T('Turn off auto-merge for #{0}?', p.number), on ? T('GitHub merges it ({0}) by itself as soon as the required checks and reviews pass.', methodName[s.mergeMethod]) : T('It stays open until someone merges it.'), on ? T('Turn on') : T('Turn off'));
+    const ok = await ask(ctx, s, on ? T('Turn on auto-merge for #{0}?', p.number) : T('Turn off auto-merge for #{0}?', p.number), on ? T('GitHub merges it ({0}) by itself as soon as the required checks and reviews pass.', methodName[s.mergeMethod]) : T('It stays open until someone merges it.'), on ? T('Turn On') : T('Turn Off'));
     if (ok) {
       const res = await gpost(ctx, 'prs/auto-merge', { number: p.number, enabled: on, method: s.mergeMethod.toUpperCase() });
       ctx.toast(res.error || (on ? T('Auto-merge is on.') : T('Auto-merge is off.')), !!res.error);
@@ -977,11 +977,11 @@ async function ghPr(ctx, s, body, force = false) {
     on('cancel', () => { s.panel = null; s.panelText = ''; showPanel(); });
     on('merge', async () => {
       const how = methodName[s.mergeMethod];
-      const ok = await ask(ctx, s, T('Merge #{0} into {1}?', p.number, p.base), s.deleteBranch ? T('GitHub merges it now ({0}) and deletes the branch {1}. This cannot be undone here.', how, p.head) : T('GitHub merges it now ({0}). This cannot be undone here.', how), T('Merge'));
+      const ok = await ask(ctx, s, T('Merge #{0} into {1}?', p.number, p.base), s.deleteBranch ? T('GitHub merges it now ({0}) and deletes the branch {1}. This can’t be undone here.', how, p.head) : T('GitHub merges it now ({0}). This can’t be undone here.', how), T('Merge'));
       if (ok) {
         const res = await gpost(ctx, 'prs/merge', { number: p.number, method: s.mergeMethod, deleteBranch: s.deleteBranch });
         if (res.error) ctx.toast(res.error, true);
-        else { ctx.toast(res.merged ? T('Merged #{0}.', p.number) : (res.message || T('GitHub did not merge it.')), !res.merged); if (res.merged) s.panel = null; }
+        else { ctx.toast(res.merged ? T('Merged #{0}', p.number) : (res.message || T('GitHub didn’t merge it.')), !res.merged); if (res.merged) s.panel = null; }
         drop(s, 'pr');
       }
       remount();
@@ -990,9 +990,9 @@ async function ghPr(ctx, s, body, force = false) {
       const text = s.panelText.trim(); const ev = s.reviewEvent;
       if (ev !== 'APPROVE' && !text) { ctx.toast(T('Write your review first.'), true); ta?.focus(); return; }
       const what = { APPROVE: T('You approve #{0} on GitHub under your account, where others can see it.', p.number), REQUEST_CHANGES: T('You ask for changes to #{0} on GitHub under your account, where others can see it.', p.number), COMMENT: T('Your review of #{0} appears on GitHub under your account, where others can see it.', p.number) }[ev];
-      if (await ask(ctx, s, T('Submit this review?'), what, T('Submit review'))) {
+      if (await ask(ctx, s, T('Submit this review?'), what, T('Submit Review'))) {
         const res = await gpost(ctx, 'prs/review', { number: p.number, event: ev, body: text });
-        if (res.error) ctx.toast(res.error, true); else { ctx.toast(T('Review submitted.')); s.panel = null; s.panelText = ''; drop(s, 'pr'); }
+        if (res.error) ctx.toast(res.error, true); else { ctx.toast(T('Review submitted')); s.panel = null; s.panelText = ''; drop(s, 'pr'); }
       }
       remount();
     });
@@ -1001,7 +1001,7 @@ async function ghPr(ctx, s, body, force = false) {
       if (!text) { ctx.toast(T('Write a comment first.'), true); ta?.focus(); return; }
       if (await ask(ctx, s, T('Post this comment?'), T('It appears on GitHub under your account, where others can see it.'), T('Post'))) {
         const res = await gpost(ctx, 'prs/comment', { number: p.number, body: text });
-        if (res.error) ctx.toast(res.error, true); else { ctx.toast(T('Comment posted.')); s.panel = null; s.panelText = ''; drop(s, `pr:${p.number}`); }
+        if (res.error) ctx.toast(res.error, true); else { ctx.toast(T('Comment posted')); s.panel = null; s.panelText = ''; drop(s, `pr:${p.number}`); }
       }
       remount();
     });
@@ -1018,16 +1018,16 @@ async function ghPr(ctx, s, body, force = false) {
     if (a === 'merge' || a === 'review' || a === 'comment') return openPanel(a);
     if (a === 'web') return window.open(p.url, '_blank', 'noopener');
     if (a === 'draft') {
-      const ok = await ask(ctx, s, p.draft ? T('Mark #{0} ready for review?', p.number) : T('Convert #{0} to a draft?', p.number), p.draft ? T('Reviewers see that it is ready, and it can be merged.') : T('It cannot be merged until it is marked ready again.'), p.draft ? T('Mark ready') : T('Convert to draft'));
+      const ok = await ask(ctx, s, p.draft ? T('Mark #{0} ready for review?', p.number) : T('Convert #{0} to a draft?', p.number), p.draft ? T('Reviewers see that it is ready, and it can be merged.') : T('It can’t be merged until it is marked ready again.'), p.draft ? T('Mark Ready') : T('Convert to Draft'));
       if (ok) {
         const res = await gpost(ctx, 'prs/update', { number: p.number, draft: !p.draft });
-        ctx.toast(res.error || (p.draft ? T('Marked ready for review.') : T('Converted to a draft.')), !!res.error);
+        ctx.toast(res.error || (p.draft ? T('Marked ready for review') : T('Converted to a draft')), !!res.error);
         drop(s, 'pr');
       }
       return remount();
     }
     if (a === 'checkout') {
-      if (!(await ask(ctx, s, T('Check out #{0}?', p.number), T('Its branch is fetched and checked out here as pr-{0}. Commit or stash your own changes first.', p.number), T('Check out')))) return remount();
+      if (!(await ask(ctx, s, T('Check out #{0}?', p.number), T('Its branch is fetched and checked out here as pr-{0}. Commit or stash your own changes first.', p.number), T('Check Out')))) return remount();
       const c = await ctx.api('/api/git/checkout-pr', { method: 'POST', body: JSON.stringify({ workspace: ctx.ws, number: p.number }) }).catch((e) => ({ error: e.message }));
       ctx.toast(c.error || T('Checked out {0}', c.branch), !!c.error);
       if (c.error) return remount();
@@ -1036,7 +1036,7 @@ async function ghPr(ctx, s, body, force = false) {
     }
     if (a === 'ai') {
       const pending = threads.filter((t) => !t.isResolved).map((t) => `- ${t.path}:${t.line ?? '?'}\n${t.comments.map((c) => `  ${c.author}: ${c.body}`).join('\n')}`);
-      const text = [`Pull request #${p.number}: ${p.title}`, `${p.author}, ${p.head} → ${p.base}, ${p.url}`, '', p.body || '(no description)', ...(pending.length ? ['', 'Unresolved review threads:', ...pending] : []), '', ...(p.files || []).map((f) => `--- ${f.path} (${f.status}, +${f.additions} -${f.deletions})\n${f.patch || '(no line changes shown)'}`)].join('\n').slice(0, 120000);
+      const text = [`Pull Request #${p.number}: ${p.title}`, `${p.author}, ${p.head} → ${p.base}, ${p.url}`, '', p.body || '(no description)', ...(pending.length ? ['', 'Unresolved review threads:', ...pending] : []), '', ...(p.files || []).map((f) => `--- ${f.path} (${f.status}, +${f.additions} -${f.deletions})\n${f.patch || '(no line changes shown)'}`)].join('\n').slice(0, 120000);
       ctx.attachText(`pull-request-${p.number}.txt`, text);
       ctx.setInput(T('Review this pull request: what it changes, whether it is right, and what should be fixed before it is merged.'));
       ctx.closeModal();
@@ -1049,33 +1049,33 @@ async function ghPr(ctx, s, body, force = false) {
     const fileEl = t.closest('[data-path]'); if (!fileEl) return;
     const path = fileEl.dataset.path; const ds = t.dataset.side; const line = Number(t.dataset.ln);
     lineEditor(ctx, t, {
-      placeholder: T('Comment on line {0} (Markdown)', line), okText: T('Comment on GitHub…'), value,
+      placeholder: T('Comment on Line {0} (Markdown)', line), okText: T('Comment on GitHub…'), value,
       onCancel: () => { s.inlineDraft = null; },
       onOk: async (text) => {
         s.inlineDraft = { number: p.number, path, ds, line, text };
         if (await ask(ctx, s, T('Post this review comment?'), T('It appears on GitHub on {0}, line {1}, under your account, where others can see it.', path, line), T('Post'))) {
           const res = await gpost(ctx, 'prs/inline-comment', { number: p.number, path, line, side: ds === 'L' ? 'LEFT' : 'RIGHT', body: text });
-          if (res.error) ctx.toast(res.error, true); else { ctx.toast(T('Review comment posted.')); s.inlineDraft = null; drop(s, `pr:${p.number}`); }
+          if (res.error) ctx.toast(res.error, true); else { ctx.toast(T('Review comment posted')); s.inlineDraft = null; drop(s, `pr:${p.number}`); }
         }
         remount();
       },
     });
   };
-  linePlus(body.querySelector('#gh-files'), T('Comment on this line on GitHub'), (t) => startInline(t));
+  linePlus(body.querySelector('#gh-files'), T('Comment on This Line on GitHub'), (t) => startInline(t));
   // Review threads: reply, resolve.
   const openReply = (card, t, value = '') => {
     const slot = card.querySelector('.gh-reply');
-    slot.innerHTML = `<div class="g-commit"><textarea rows="3" class="notranslate" placeholder="${esc(T('Your reply (Markdown)'))}"></textarea><div class="aux-actions"><button type="button" class="aux-mini primary" data-rp="ok">${esc(T('Reply on GitHub…'))}</button><button type="button" class="aux-mini" data-rp="cancel">${esc(T('Cancel'))}</button></div></div>`;
+    slot.innerHTML = `<div class="g-commit"><textarea rows="3" class="notranslate" placeholder="${esc(T('Your Reply (Markdown)'))}"></textarea><div class="aux-actions"><button type="button" class="aux-mini primary" data-rp="ok">${esc(T('Reply on GitHub…'))}</button><button type="button" class="aux-mini" data-rp="cancel">${esc(T('Cancel'))}</button></div></div>`;
     const ta = slot.querySelector('textarea'); ta.value = value; setTimeout(() => ta.focus(), 60);
     slot.querySelector('[data-rp=cancel]').onclick = () => { slot.innerHTML = ''; s.replyDraft = null; };
     slot.querySelector('[data-rp=ok]').onclick = async () => {
       const text = ta.value.trim(); if (!text) { ta.focus(); return; }
       const root = t.comments[0];
-      if (!root?.id) { ctx.toast(T('This thread cannot be answered from here.'), true); return; }
+      if (!root?.id) { ctx.toast(T('This thread can’t be answered from here.'), true); return; }
       s.replyDraft = { number: p.number, key: t.key, text };
       if (await ask(ctx, s, T('Post this reply?'), T('It appears on GitHub under your account, where others can see it.'), T('Post'))) {
         const res = await gpost(ctx, 'prs/inline-comment', { number: p.number, inReplyTo: root.id, body: text });
-        if (res.error) ctx.toast(res.error, true); else { ctx.toast(T('Reply posted.')); s.replyDraft = null; drop(s, `pr:${p.number}`); }
+        if (res.error) ctx.toast(res.error, true); else { ctx.toast(T('Reply posted')); s.replyDraft = null; drop(s, `pr:${p.number}`); }
       }
       remount();
     };
@@ -1087,7 +1087,7 @@ async function ghPr(ctx, s, body, force = false) {
     if (rb) rb.onclick = async () => {
       if (await ask(ctx, s, t.isResolved ? T('Unresolve this thread?') : T('Resolve this thread?'), T('The change shows on GitHub under your account.'), t.isResolved ? T('Unresolve') : T('Resolve'))) {
         const res = await gpost(ctx, 'prs/resolve-thread', { threadId: t.id, resolved: !t.isResolved });
-        ctx.toast(res.error || (t.isResolved ? T('Thread unresolved.') : T('Thread resolved.')), !!res.error);
+        ctx.toast(res.error || (t.isResolved ? T('Thread unresolved') : T('Thread resolved')), !!res.error);
         drop(s, `pr:${p.number}`);
       }
       remount();
@@ -1120,7 +1120,7 @@ function issueRow(ctx, i) {
 }
 async function ghIssueList(ctx, s, body, force = false) {
   const { esc, T } = ctx;
-  body.innerHTML = `<div class="gh-toolbar" style="${toolbarCss}">${segHtml(esc, [['open', T('Open')], ['closed', T('Closed')]], s.issueState, 'issue')}${searchHtml(esc, 'gh-issue-q', s.issueQ, T('Search issues'))}<button type="button" class="btn small primary" data-new style="display:inline-flex;align-items:center;gap:var(--gap-6)">${ic('plus')}${esc(T('New issue…'))}</button></div><div class="gh-list" style="display:flex;flex-direction:column;gap:var(--gap-6)"></div>`;
+  body.innerHTML = `<div class="gh-toolbar" style="${toolbarCss}">${segHtml(esc, [['open', T('Open')], ['closed', T('Closed')]], s.issueState, 'issue')}${searchHtml(esc, 'gh-issue-q', s.issueQ, T('Search Issues'))}<button type="button" class="btn small primary" data-new style="display:inline-flex;align-items:center;gap:var(--gap-6)">${ic('plus')}${esc(T('New Issue…'))}</button></div><div class="gh-list" style="display:flex;flex-direction:column;gap:var(--gap-6)"></div>`;
   const list = body.querySelector('.gh-list');
   const load = async (f = false) => {
     const my = ++s.seq;
@@ -1130,7 +1130,7 @@ async function ghIssueList(ctx, s, body, force = false) {
     if (!live(s, my, list)) return;
     setRepo(r.repo);
     if (r.error) { renderGhError(ctx, s, list, r); return; }
-    const empty = s.issueQ ? T('No issues match.') : s.issueState === 'closed' ? T('No closed issues.') : T('No open issues.');
+    const empty = s.issueQ ? T('No issues match') : s.issueState === 'closed' ? T('No closed issues') : T('No open issues');
     list.innerHTML = (r.issues || []).map((i) => issueRow(ctx, i)).join('') || `<div class="aux-empty">${esc(empty)}</div>`;
     list.querySelectorAll('[data-issue]').forEach((rowEl) => clickable(rowEl, () => { s.view = { kind: 'issue', number: Number(rowEl.dataset.issue) }; s.panel = null; s.panelText = ''; ghRender(ctx, s); }));
   };
@@ -1150,7 +1150,7 @@ async function ghIssue(ctx, s, body, force = false) {
   setRepo(r.repo);
   if (r.error || !r.issue) {
     body.innerHTML = `${backHtml(esc, T('Issues'))}<div class="gh-err-slot"></div>`;
-    renderGhError(ctx, s, body.querySelector('.gh-err-slot'), r.error ? r : { error: T('Issue not found.') });
+    renderGhError(ctx, s, body.querySelector('.gh-err-slot'), r.error ? r : { error: T('Issue not found') });
     wireBack(ctx, s, body);
     return;
   }
@@ -1159,17 +1159,17 @@ async function ghIssue(ctx, s, body, force = false) {
   body.innerHTML = `${backHtml(esc, T('Issues'))}<div class="gh-issue">
     <h3 style="margin:2px 0 6px;font-size:17px;line-height:1.3"><span class="muted">#${i.number}</span> <span class="notranslate">${esc(i.title)}</span></h3>
     <div class="gh-meta" style="display:flex;gap:var(--gap-6);flex-wrap:wrap;align-items:center;font-size:12px">${isOpen ? badge(esc, T('Open'), 'ok') : badge(esc, T('Closed'), 'off')}<span class="muted">${fill(esc, T('Opened by {0} {1}', MARK(0), MARK(1)), `<span class="notranslate">${esc(i.author)}</span>`, esc(ago(i.created)))}</span>${labelsHtml(esc, i.labels)}${(i.assignees || []).length ? `<span class="muted">${fill(esc, T('Assigned to {0}', MARK(0)), `<span class="notranslate">${esc(i.assignees.join(', '))}</span>`)}</span>` : ''}</div>
-    <div class="aux-actions" style="margin-top:10px"><button type="button" class="aux-mini" data-ia="comment">${esc(T('Comment…'))}</button><button type="button" class="aux-mini${isOpen ? ' danger' : ''}" data-ia="state">${esc(isOpen ? T('Close issue') : T('Reopen issue'))}</button><button type="button" class="aux-mini" data-ia="web" style="gap:var(--gap-5)">${ic('external')}${esc(T('Open on GitHub'))}</button><button type="button" class="aux-mini primary" data-ia="work" style="gap:var(--gap-5)">${ic('sparkles')}${esc(T('Work on issue'))}</button></div>
+    <div class="aux-actions" style="margin-top:10px"><button type="button" class="aux-mini" data-ia="comment">${esc(T('Comment…'))}</button><button type="button" class="aux-mini${isOpen ? ' danger' : ''}" data-ia="state">${esc(isOpen ? T('Close Issue') : T('Reopen Issue'))}</button><button type="button" class="aux-mini" data-ia="web" style="gap:var(--gap-5)">${ic('external')}${esc(T('Open on GitHub'))}</button><button type="button" class="aux-mini primary" data-ia="work" style="gap:var(--gap-5)">${ic('sparkles')}${esc(T('Work on Issue'))}</button></div>
     <div id="gh-panel"></div>
-    <div class="md g-body notranslate">${i.body ? md(i.body) : `<span class="muted">${esc(T('No description.'))}</span>`}</div>
+    <div class="md g-body notranslate">${i.body ? md(i.body) : `<span class="muted">${esc(T('No description'))}</span>`}</div>
     <div class="group-label" style="margin-top:14px">${esc(T('Comments ({0})', comments.length))}</div>
-    ${comments.map((c) => commentHtml(ctx, c)).join('') || `<div class="muted" style="font-size:12px">${esc(T('No comments yet.'))}</div>`}
+    ${comments.map((c) => commentHtml(ctx, c)).join('') || `<div class="muted" style="font-size:12px">${esc(T('No comments yet'))}</div>`}
   </div>`;
   wireBack(ctx, s, body);
   const remount = () => ghMount(ctx, s);
   const showPanel = () => {
     const box = body.querySelector('#gh-panel'); if (!box) return;
-    box.innerHTML = s.panel === 'icomment' ? textPanel(ctx, T('Comment on #{0}', i.number), T('Your comment (Markdown)'), 'comment', T('Post comment')) : '';
+    box.innerHTML = s.panel === 'icomment' ? textPanel(ctx, T('Comment on #{0}', i.number), T('Your Comment (Markdown)'), 'comment', T('Post Comment')) : '';
     const ta = box.querySelector('#gh-panel-text');
     if (ta) { ta.value = s.panelText; ta.oninput = () => { s.panelText = ta.value; }; }
     const cancel = box.querySelector('[data-pf=cancel]'); if (cancel) cancel.onclick = () => { s.panel = null; s.panelText = ''; showPanel(); };
@@ -1179,7 +1179,7 @@ async function ghIssue(ctx, s, body, force = false) {
       if (!text) { ctx.toast(T('Write a comment first.'), true); ta?.focus(); return; }
       if (await ask(ctx, s, T('Post this comment?'), T('It appears on GitHub under your account, where others can see it.'), T('Post'))) {
         const res = await gpost(ctx, 'issues/comment', { number: i.number, body: text });
-        if (res.error) ctx.toast(res.error, true); else { ctx.toast(T('Comment posted.')); s.panel = null; s.panelText = ''; drop(s, `issue:${i.number}`, 'issues:'); }
+        if (res.error) ctx.toast(res.error, true); else { ctx.toast(T('Comment posted')); s.panel = null; s.panelText = ''; drop(s, `issue:${i.number}`, 'issues:'); }
       }
       remount();
     };
@@ -1192,9 +1192,9 @@ async function ghIssue(ctx, s, body, force = false) {
   };
   body.querySelector('[data-ia=web]').onclick = () => window.open(i.url, '_blank', 'noopener');
   body.querySelector('[data-ia=state]').onclick = async () => {
-    if (await ask(ctx, s, isOpen ? T('Close issue #{0}?', i.number) : T('Reopen issue #{0}?', i.number), T('The change shows on GitHub under your account.'), isOpen ? T('Close issue') : T('Reopen issue'))) {
+    if (await ask(ctx, s, isOpen ? T('Close issue #{0}?', i.number) : T('Reopen issue #{0}?', i.number), T('The change shows on GitHub under your account.'), isOpen ? T('Close Issue') : T('Reopen Issue'))) {
       const res = await gpost(ctx, 'issues/update', { number: i.number, state: isOpen ? 'closed' : 'open' });
-      ctx.toast(res.error || (isOpen ? T('Issue closed.') : T('Issue reopened.')), !!res.error);
+      ctx.toast(res.error || (isOpen ? T('Issue closed') : T('Issue reopened')), !!res.error);
       drop(s, `issue:${i.number}`, 'issues:');
     }
     remount();
@@ -1214,11 +1214,11 @@ async function ghNewIssue(ctx, s, body) {
   if (!s.newIssue) s.newIssue = { title: '', body: '', labels: '' };
   const d = s.newIssue;
   body.innerHTML = `${backHtml(esc, T('Issues'))}
-    <h3 style="margin:2px 0 12px;font-size:16px">${esc(T('New issue'))}</h3>
+    <h3 style="margin:2px 0 12px;font-size:16px">${esc(T('New Issue'))}</h3>
     <div class="field"><label for="ni-title">${esc(T('Title'))}</label><input type="text" id="ni-title" class="notranslate" value="${esc(d.title)}"></div>
     <div class="field"><label for="ni-body">${esc(T('Description'))}</label><textarea id="ni-body" class="notranslate" placeholder="${esc(T('What happens, what should happen, and how to see it (Markdown)'))}">${esc(d.body)}</textarea></div>
     <div class="field"><label for="ni-labels">${esc(T('Labels'))}</label><input type="text" id="ni-labels" class="notranslate" value="${esc(d.labels)}" placeholder="bug, ui" spellcheck="false"><div class="help">${esc(T('Separate labels with commas. They must already exist in the repository.'))}</div></div>
-    <div class="aux-actions" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-ni="cancel">${esc(T('Cancel'))}</button><button type="button" class="btn primary" data-ni="create">${esc(T('Create issue'))}</button></div>`;
+    <div class="aux-actions" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-ni="cancel">${esc(T('Cancel'))}</button><button type="button" class="btn primary" data-ni="create">${esc(T('Create Issue'))}</button></div>`;
   const sync = () => { d.title = body.querySelector('#ni-title').value; d.body = body.querySelector('#ni-body').value; d.labels = body.querySelector('#ni-labels').value; };
   body.querySelectorAll('input, textarea').forEach((x) => x.addEventListener('input', sync));
   const leave = () => { s.newIssue = null; };
@@ -1228,7 +1228,7 @@ async function ghNewIssue(ctx, s, body) {
     sync();
     if (!d.title.trim()) { ctx.toast(T('Give the issue a title first.'), true); body.querySelector('#ni-title').focus(); return; }
     const repo = s.auth?.repo ? `${s.auth.repo.owner}/${s.auth.repo.repo}` : '';
-    if (!(await ask(ctx, s, T('Create this issue?'), repo ? T('It is created on GitHub in {0}, where others can see it.', repo) : T('It is created on GitHub, where others can see it.'), T('Create issue')))) return ghMount(ctx, s);
+    if (!(await ask(ctx, s, T('Create this issue?'), repo ? T('It is created on GitHub in {0}, where others can see it.', repo) : T('It is created on GitHub, where others can see it.'), T('Create Issue')))) return ghMount(ctx, s);
     const labels = d.labels.split(',').map((x) => x.trim()).filter(Boolean);
     const res = await gpost(ctx, 'issues/create', { title: d.title.trim(), body: d.body, labels });
     if (res.error) { ctx.toast(res.error, true); return ghMount(ctx, s); }
@@ -1242,7 +1242,7 @@ async function ghNewIssue(ctx, s, body) {
 const runTone = (r) => (r.status === 'completed' ? checkTone(r.conclusion || 'success') : 'wait');
 const runLabel = (T, r) => {
   if (r.status !== 'completed') return { in_progress: T('Running'), queued: T('Queued'), waiting: T('Waiting'), requested: T('Queued'), pending: T('Queued') }[r.status] || r.status || '';
-  return { success: T('Passed'), failure: T('Failed'), cancelled: T('Cancelled'), skipped: T('Skipped'), timed_out: T('Timed out'), action_required: T('Action required'), neutral: T('Neutral'), startup_failure: T('Failed'), stale: T('Stale') }[r.conclusion] || r.conclusion || T('Done');
+  return { success: T('Passed'), failure: T('Failed'), cancelled: T('Cancelled'), skipped: T('Skipped'), timed_out: T('Timed Out'), action_required: T('Action Required'), neutral: T('Neutral'), startup_failure: T('Failed'), stale: T('Stale') }[r.conclusion] || r.conclusion || T('Done');
 };
 async function ghRuns(ctx, s, body, force = false) {
   const { esc, T } = ctx;
@@ -1272,14 +1272,14 @@ async function ghRuns(ctx, s, body, force = false) {
     if (r.error) { box.innerHTML = errHtml(esc, r.error); return; }
     const jobs = r.jobs || [];
     const failed = run.status === 'completed' && ['failure', 'cancelled', 'timed_out', 'startup_failure'].includes(run.conclusion);
-    box.innerHTML = `<div class="aux-actions" style="margin:4px 0">${failed ? `<button type="button" class="aux-mini" data-rx="rerun" style="gap:var(--gap-5)">${ic('refresh')}${esc(T('Rerun failed jobs'))}</button>` : ''}<button type="button" class="aux-mini" data-rx="web" style="gap:var(--gap-5)">${ic('external')}${esc(T('Open on GitHub'))}</button></div>
+    box.innerHTML = `<div class="aux-actions" style="margin:4px 0">${failed ? `<button type="button" class="aux-mini" data-rx="rerun" style="gap:var(--gap-5)">${ic('refresh')}${esc(T('Rerun Failed Jobs'))}</button>` : ''}<button type="button" class="aux-mini" data-rx="web" style="gap:var(--gap-5)">${ic('external')}${esc(T('Open on GitHub'))}</button></div>
       ${jobs.map((j) => {
         const jt = j.status === 'completed' ? checkTone(j.conclusion || 'success') : 'wait';
         return `<div class="gh-job" data-job="${Number(j.id)}" style="border-top:1px solid var(--line);padding-top:6px;margin-top:4px">
-          <div style="display:flex;align-items:center;gap:var(--gap-7);flex-wrap:wrap">${toneIcon(jt)}<span class="notranslate" style="flex:1;min-width:0;font-size:12.5px">${esc(j.name || '')}</span><button type="button" class="aux-mini" data-jx="log">${esc(s.openJob === j.id ? T('Hide log') : T('View log'))}</button>${jt === 'bad' ? `<button type="button" class="aux-mini primary" data-jx="fix" style="gap:var(--gap-5)">${ic('sparkles')}${esc(T('Ask AI to fix'))}</button>` : ''}</div>
-          ${(j.steps || []).map((x) => `<div class="muted" style="font-size:11.5px;margin-left:21px">${esc(x.conclusion === 'failure' ? T('Failed step:') : T('Running step:'))} <span class="notranslate">${esc(x.name)}</span></div>`).join('')}
+          <div style="display:flex;align-items:center;gap:var(--gap-7);flex-wrap:wrap">${toneIcon(jt)}<span class="notranslate" style="flex:1;min-width:0;font-size:12.5px">${esc(j.name || '')}</span><button type="button" class="aux-mini" data-jx="log">${esc(s.openJob === j.id ? T('Hide Log') : T('View Log'))}</button>${jt === 'bad' ? `<button type="button" class="aux-mini primary" data-jx="fix" style="gap:var(--gap-5)">${ic('sparkles')}${esc(T('Ask AI to Fix'))}</button>` : ''}</div>
+          ${(j.steps || []).map((x) => `<div class="muted" style="font-size:11.5px;margin-left:21px">${esc(x.conclusion === 'failure' ? T('Failed Step:') : T('Running Step:'))} <span class="notranslate">${esc(x.name)}</span></div>`).join('')}
           <div class="gh-log-slot"></div></div>`;
-      }).join('') || `<div class="muted" style="font-size:12px">${esc(T('No jobs in this run.'))}</div>`}`;
+      }).join('') || `<div class="muted" style="font-size:12px">${esc(T('No jobs in this run'))}</div>`}`;
     const rr = box.querySelector('[data-rx=rerun]');
     if (rr) rr.onclick = async () => {
       if (await ask(ctx, s, T('Rerun the failed jobs of {0}?', run.name), T('GitHub starts the failed jobs of this run again.'), T('Rerun'))) {
@@ -1303,7 +1303,7 @@ async function ghRuns(ctx, s, body, force = false) {
     };
     box.querySelectorAll('.gh-job').forEach((jobEl) => {
       const j = jobs.find((x) => Number(x.id) === Number(jobEl.dataset.job)); if (!j) return;
-      jobEl.querySelector('[data-jx=log]').onclick = (e) => { s.openJob = s.openJob === j.id ? null : j.id; e.target.textContent = s.openJob === j.id ? T('Hide log') : T('View log'); showLog(jobEl, j); };
+      jobEl.querySelector('[data-jx=log]').onclick = (e) => { s.openJob = s.openJob === j.id ? null : j.id; e.target.textContent = s.openJob === j.id ? T('Hide Log') : T('View Log'); showLog(jobEl, j); };
       const fx = jobEl.querySelector('[data-jx=fix]');
       if (fx) fx.onclick = async () => {
         fx.disabled = true;
@@ -1327,7 +1327,7 @@ async function ghRuns(ctx, s, body, force = false) {
     setRepo(r.repo);
     if (r.error) { renderGhError(ctx, s, list, r); return; }
     const runs = r.runs || [];
-    list.innerHTML = runs.map(runCard).join('') || `<div class="aux-empty">${esc(branch ? T('No workflow runs on this branch yet.') : T('No workflow runs yet.'))}</div>`;
+    list.innerHTML = runs.map(runCard).join('') || `<div class="aux-empty">${esc(branch ? T('No workflow runs on this branch yet') : T('No workflow runs yet'))}</div>`;
     const cards = () => [...list.querySelectorAll('.gh-run')].map((c) => [c, runs.find((x) => Number(x.id) === Number(c.dataset.run))]).filter(([, x]) => x);
     // One run open at a time: its head (chevron) is redrawn and its jobs loaded; the others close.
     const wireHeads = () => cards().forEach(([c, x]) => clickable(c.querySelector('[data-toggle]'), () => {
@@ -1352,7 +1352,7 @@ async function ghRuns(ctx, s, body, force = false) {
 // -- repositories
 async function ghRepos(ctx, s, body, force = false) {
   const { esc, T } = ctx;
-  body.innerHTML = `<div class="gh-toolbar" style="${toolbarCss}">${searchHtml(esc, 'gh-repo-q', s.repoQ, T('Search GitHub repositories'))}</div><div class="gh-list" style="display:flex;flex-direction:column;gap:var(--gap-6)"></div>`;
+  body.innerHTML = `<div class="gh-toolbar" style="${toolbarCss}">${searchHtml(esc, 'gh-repo-q', s.repoQ, T('Search GitHub Repositories'))}</div><div class="gh-list" style="display:flex;flex-direction:column;gap:var(--gap-6)"></div>`;
   const list = body.querySelector('.gh-list');
   const load = async (f = false) => {
     const my = ++s.seq;
@@ -1365,16 +1365,16 @@ async function ghRepos(ctx, s, body, force = false) {
       <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13px;display:flex;gap:var(--gap-6);align-items:center;flex-wrap:wrap"><span class="notranslate" style="overflow-wrap:anywhere">${esc(x.fullName)}</span>${x.private ? `<span class="cust-badge" style="gap:var(--gap-3)">${ic('lock')}${esc(T('Private'))}</span>` : ''}</div>
       ${x.description ? `<div class="muted notranslate" style="font-size:12px;margin-top:2px">${esc(x.description)}</div>` : ''}
       <div class="muted" style="font-size:11.5px;margin-top:2px;display:flex;gap:var(--gap-5);align-items:center;flex-wrap:wrap">${ICON.branch(12)}<span class="mono notranslate">${esc(x.defaultBranch || '')}</span>·<span>${esc(ago(x.updated))}</span></div></div>
-      <div class="aux-actions" style="margin:0;flex:none"><button type="button" class="aux-mini" data-rp="web" title="${esc(T('Open on GitHub'))}" aria-label="${esc(T('Open on GitHub'))}">${ic('external')}</button><button type="button" class="aux-mini primary" data-rp="clone" style="gap:var(--gap-5)">${ic('download')}${esc(T('Clone…'))}</button></div></div>`).join('') || `<div class="aux-empty">${esc(s.repoQ ? T('No repositories match.') : T('No repositories found for your account.'))}</div>`;
+      <div class="aux-actions" style="margin:0;flex:none"><button type="button" class="aux-mini" data-rp="web" title="${esc(T('Open on GitHub'))}" aria-label="${esc(T('Open on GitHub'))}">${ic('external')}</button><button type="button" class="aux-mini primary" data-rp="clone" style="gap:var(--gap-5)">${ic('download')}${esc(T('Clone…'))}</button></div></div>`).join('') || `<div class="aux-empty">${esc(s.repoQ ? T('No repositories match') : T('No repositories found for your account'))}</div>`;
     list.querySelectorAll('.gh-repo').forEach((card) => {
       const repo = repos[Number(card.dataset.i)];
       card.querySelector('[data-rp=web]').onclick = () => window.open(repo.url, '_blank', 'noopener');
       card.querySelector('[data-rp=clone]').onclick = async () => {
         s.keepScroll = document.querySelector('#modal')?.scrollTop || 0;
         const v = await ctx.formDialog(T('Clone {0}', repo.fullName), [
-          { key: 'dest', label: T('Destination folder'), value: `~/Documents/${repo.name}`, required: true },
+          { key: 'dest', label: T('Destination Folder'), value: `~/Documents/${repo.name}`, required: true },
           { key: 'branch', label: T('Branch (empty: the default branch)'), placeholder: repo.defaultBranch || 'main' },
-          { key: 'project', label: T('Add it as a project'), value: 'yes', options: [['yes', T('Yes')], ['no', T('No')]] },
+          { key: 'project', label: T('Add It as a Project'), value: 'yes', options: [['yes', T('Yes')], ['no', T('No')]] },
         ], T('Clone'));
         if (!v) return ghMount(ctx, s);
         ctx.toast(T('Cloning {0}…', repo.fullName));

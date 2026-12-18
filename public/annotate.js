@@ -10,7 +10,7 @@
 const ic = (n) => `<svg class="ic"><use href="#i-${n}"/></svg>`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const COLORS = [['Pink', '#ed2553'], ['Red', '#e5383b'], ['Green', '#2fbf71'], ['Blue', '#3a86ff'], ['Black', '#111111'], ['White', '#ffffff']];
-export const WEIGHTS = [['Thin', 2], ['Medium', 4], ['Thick', 8], ['Extra thick', 14]]; // screen pixels at the size it is shown
+export const WEIGHTS = [['Thin', 2], ['Medium', 4], ['Thick', 8], ['Extra Thick', 14]]; // screen pixels at the size it is shown
 export const SHAPES = [['line', 'Line', 'shape-line'], ['arrow', 'Arrow', 'shape-arrow'], ['rect', 'Rectangle', 'shape-rect'], ['ellipse', 'Ellipse', 'shape-ellipse'], ['step', 'Step', 'shape-step'], ['redact', 'Redact', 'redact']];
 const MAX_SIDE = 6000; // bigger photos are marked up (and saved) at this size, so the canvas stays in memory
 const prefs = { tool: 'pen', shape: 'arrow', color: COLORS[0][1], weight: 4, custom: '' }; // remembered while the app is open
@@ -122,8 +122,8 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
   const el = document.createElement('div');
   el.id = 'img-viewer'; if (turned) el.className = 'turned'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', `Picture: ${name}`);
   el.innerHTML = `<div class="iv-top"><span class="iv-cap" title="${esc(name)}">${esc(name)}<small>${W0} × ${H0}</small></span>
-      <span class="iv-top-acts">${editable ? `<button class="iv-btn" data-do="annotate" title="Mark up the picture">${ic('pencil')}</button>` : ''}${viewerActs.copy ? `<button class="iv-btn iv-pic" data-do="copypic" title="Copy picture">${ic('copy')}</button>` : ''}${viewerActs.save ? `<button class="iv-btn iv-pic" data-do="savepic" title="Save picture">${ic('download')}</button>` : ''}${viewerActs.link && /^https?:\/\//i.test(source?.url || '') ? `<button class="iv-btn iv-pic" data-do="link" title="Copy link address">${ic('link')}</button>` : ''}<button class="iv-btn" data-do="close" title="Close (Esc)">${ic('x')}</button></span></div>
-    ${many ? `<button class="iv-btn iv-turn prev" data-do="prev" title="Previous picture (←)">${ic('arrow-left')}</button><button class="iv-btn iv-turn next" data-do="next" title="Next picture (→)">${ic('arrow-right')}</button><span class="iv-count notranslate">${place + 1} / ${list.length}</span>` : ''}
+      <span class="iv-top-acts">${editable ? `<button class="iv-btn" data-do="annotate" title="Mark Up the Picture">${ic('pencil')}</button>` : ''}${viewerActs.copy ? `<button class="iv-btn iv-pic" data-do="copypic" title="Copy Picture">${ic('copy')}</button>` : ''}${viewerActs.save ? `<button class="iv-btn iv-pic" data-do="savepic" title="Save Picture">${ic('download')}</button>` : ''}${viewerActs.link && /^https?:\/\//i.test(source?.url || '') ? `<button class="iv-btn iv-pic" data-do="link" title="Copy Link Address">${ic('link')}</button>` : ''}<button class="iv-btn" data-do="close" title="Close (Esc)">${ic('x')}</button></span></div>
+    ${many ? `<button class="iv-btn iv-turn prev" data-do="prev" title="Previous Picture (←)">${ic('arrow-left')}</button><button class="iv-btn iv-turn next" data-do="next" title="Next Picture (→)">${ic('arrow-right')}</button><span class="iv-count notranslate">${place + 1} / ${list.length}</span>` : ''}
     <div class="iv-stage"><img class="iv-img" alt="${esc(name)}" draggable="false"></div>
     ${/^https?:\/\//i.test(source?.url || '') ? `<div class="iv-hint"><a class="notranslate" href="${esc(source.url)}" target="_blank" rel="noopener" title="${esc(source.url)}">${esc(source.text || source.url)}</a></div>` : editable || !hint ? '' : `<div class="iv-hint">${esc(hint)}</div>`}`;
   document.body.append(el);
@@ -168,20 +168,20 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
     st.canvas = canvas; st.ctx = canvas.getContext('2d');
     for (const b of el.querySelectorAll('[data-do="annotate"], .iv-pic')) b.remove(); // (the picture without the marks: not what you want to copy now)
     el.querySelector('.iv-hint')?.remove();
-    el.insertAdjacentHTML('beforeend', `<div class="iv-bar" role="toolbar" aria-label="Mark-up tools">
+    el.insertAdjacentHTML('beforeend', `<div class="iv-bar" role="toolbar" aria-label="Mark-Up Tools">
       <button class="iv-btn" data-tool="pen" title="Pen">${ic('draw')}</button>
       <button class="iv-btn" data-tool="shape" data-menu="shape" title="Shapes"><span class="iv-shape-ic">${ic(SHAPES.find((x) => x[0] === prefs.shape)[2])}</span></button>
       <button class="iv-btn" data-tool="text" title="Text">${ic('text')}</button>
       <span class="iv-sep"></span>
-      <button class="iv-btn" data-menu="color" title="Colour"><span class="iv-swatch"></span></button>
-      <button class="iv-btn" data-menu="weight" title="Line weight">${ic('weight')}</button>
+      <button class="iv-btn" data-menu="color" title="Color"><span class="iv-swatch"></span></button>
+      <button class="iv-btn" data-menu="weight" title="Line Weight">${ic('weight')}</button>
       <span class="iv-sep"></span>
       <button class="iv-btn" data-do="undo" title="Undo (Ctrl+Z)">${ic('undo')}</button>
       <button class="iv-btn" data-do="redo" title="Redo (Ctrl+Y)">${ic('redo')}</button>
-      <button class="iv-btn" data-do="clear" title="Remove all marks">${ic('trash')}</button>
+      <button class="iv-btn" data-do="clear" title="Remove All Marks">${ic('trash')}</button>
       <span class="iv-sep"></span>
       <button class="iv-save" data-do="save">Save</button>
-      <button class="iv-btn" data-do="discard" title="Stop marking up (your marks are not kept)">${ic('x')}</button>
+      <button class="iv-btn" data-do="discard" title="Stop Marking Up (your marks aren’t kept)">${ic('x')}</button>
     </div>`);
     canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
@@ -280,9 +280,9 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
   function openPicker(btn) {
     closeMenu();
     const m = document.createElement('div');
-    m.className = 'iv-menu iv-picker'; m.dataset.kind = 'picker'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Custom colour');
+    m.className = 'iv-menu iv-picker'; m.dataset.kind = 'picker'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Custom Color');
     m.innerHTML = `<div class="iv-field"><canvas></canvas><span class="iv-knob"></span></div>
-      <div class="iv-pick-row"><span class="iv-dot iv-pick-dot"></span><input class="iv-hex" spellcheck="false" maxlength="7" autocomplete="off" aria-label="Colour code"></div>`;
+      <div class="iv-pick-row"><span class="iv-dot iv-pick-dot"></span><input class="iv-hex" spellcheck="false" maxlength="7" autocomplete="off" aria-label="Color Code"></div>`;
     el.append(m);
     const cv = m.querySelector('canvas'); const knob = m.querySelector('.iv-knob'); const dot = m.querySelector('.iv-pick-dot'); const hex = m.querySelector('.iv-hex');
     const dpr = window.devicePixelRatio || 1;
@@ -324,7 +324,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
     el.querySelector('.iv-ask')?.remove();
     const a = document.createElement('div');
     a.className = 'iv-ask'; a.setAttribute('role', 'alertdialog');
-    a.innerHTML = `<span>${esc(question)}</span><button class="iv-save" data-a="yes">${esc(yes)}</button><button class="iv-plain" data-a="no">Keep editing</button>`;
+    a.innerHTML = `<span>${esc(question)}</span><button class="iv-save" data-a="yes">${esc(yes)}</button><button class="iv-plain" data-a="no">Keep Editing</button>`;
     el.append(a);
     a.querySelector('[data-a="no"]').focus();
     a.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b) return; a.remove(); if (b.dataset.a === 'yes') then(); });
@@ -340,8 +340,8 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
     st.onSave?.({ data: url.slice(url.indexOf(',') + 1), mime: type });
   };
   const discard = () => {
-    const leave = () => { st.ops = []; st.past = []; st.future = []; st.dirty = false; st.editing = false; el.classList.remove('editing'); st.canvas = null; st.ctx = null; dropText(); closeMenu(); el.querySelector('.iv-bar')?.remove(); stage.replaceChildren(view); if (editable) el.querySelector('.iv-top-acts').insertAdjacentHTML('afterbegin', `<button class="iv-btn" data-do="annotate" title="Mark up the picture">${ic('pencil')}</button>`); fit(); };
-    if (st.dirty && st.ops.length) ask('Throw away your marks?', 'Throw away', leave); else leave();
+    const leave = () => { st.ops = []; st.past = []; st.future = []; st.dirty = false; st.editing = false; el.classList.remove('editing'); st.canvas = null; st.ctx = null; dropText(); closeMenu(); el.querySelector('.iv-bar')?.remove(); stage.replaceChildren(view); if (editable) el.querySelector('.iv-top-acts').insertAdjacentHTML('afterbegin', `<button class="iv-btn" data-do="annotate" title="Mark Up the Picture">${ic('pencil')}</button>`); fit(); };
+    if (st.dirty && st.ops.length) ask('Throw away your marks?', 'Throw Away', leave); else leave();
   };
   function close(force) {
     if (!force && st.dirty && st.ops.length) { ask('Close without saving your marks?', 'Close', () => close(true)); return; }

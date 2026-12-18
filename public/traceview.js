@@ -19,7 +19,7 @@ export function argLine(args, n = 220) {
   return oneLine(e.length === 1 ? val(e[0][1]) : e.map(([k, v]) => `${k}: ${val(v)}`).join('  ·  '), n);
 }
 
-// The turn's events as steps of the "Thinking and search" line (public/thoughtline.js): a call and what came back are one
+// The turn's events as steps of the "Thinking and Search" line (public/thoughtline.js): a call and what came back are one
 // step, a search or a page read has its sites, and pages read one after the other are one step.
 export function traceSteps(events, { T, iconOf = () => '', clean = (t) => t }) {
   const steps = [];
@@ -54,8 +54,8 @@ export function traceHtml(events, sum, { esc, T, ic, md = esc, iconOf, more, cle
     sum.ms && traceTime(sum.ms),
   ].filter(Boolean).join(' · ');
   const steps = traceSteps(events, { T, iconOf, clean });
-  return `<section class="trace" aria-label="${esc(T('Reasoning trace'))}">
-    <div class="tr-head">${ic('bulb', 'tr-ico')}<b>${esc(T('Reasoning trace'))}</b><span class="tr-facts">${esc(facts)}</span><button type="button" class="btn small" data-trace-do="copy">${esc(T('Copy'))}</button><button type="button" class="btn small" data-trace-do="save">${esc(T('Save'))}</button></div>
+  return `<section class="trace" aria-label="${esc(T('Reasoning Trace'))}">
+    <div class="tr-head">${ic('bulb', 'tr-ico')}<b>${esc(T('Reasoning Trace'))}</b><span class="tr-facts">${esc(facts)}</span><button type="button" class="btn small" data-trace-do="copy">${esc(T('Copy'))}</button><button type="button" class="btn small" data-trace-do="save">${esc(T('Save'))}</button></div>
     <div class="tl-list tr-steps">${steps.map((s, i) => stepHtml(s, `trace.${i}`, { esc, T, ic, md, time: traceTime, more })).join('')}</div>
   </section>`;
 }

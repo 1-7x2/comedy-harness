@@ -1,7 +1,7 @@
 // The download bar (2026-12-07): what Comedy Harness downloads, unpacks or installs right now, above the message box.
 // The server keeps the list (lib/downloads.js) and a line for each start, step and end in logs/downloads.log. A
 // download that failed, or that never finished because the app closed or stopped responding while it ran, stays on
-// the bar until its ✕, with "View log" next to it: that is where to look when the app froze or closed.
+// the bar until its ✕, with "View Log" next to it: that is where to look when the app froze or closed.
 //
 // While something runs, the page waits on the server for the next change (a long poll); with nothing running it asks
 // every few seconds instead, so the bar doesn't hold one of the browser's few connections to the server all the time.
@@ -9,7 +9,7 @@ import { t as T, dec } from '/i18n.js';
 
 // Every word here is on screen: each one is in scripts/i18n/en.txt and the nine other languages.
 const STEP = { download: 'Downloading', verify: 'Checking', unpack: 'Unpacking', install: 'Installing', build: 'Building', update: 'Updating' };
-const KIND = { 'code-tools': 'Code intelligence', plugin: 'Plugin', mcp: 'MCP server', model: 'Model', update: 'App update', obsidian: 'Obsidian', ide: 'IDE connection' };
+const KIND = { 'code-tools': 'Code Intelligence', plugin: 'Plugin', mcp: 'MCP Server', model: 'Model', update: 'App Update', obsidian: 'Obsidian', ide: 'IDE Connection' };
 const SHOW_DONE_MS = 6000; // a finished or stopped download stays this long, then goes by itself
 const ROWS = 3; // more than this: "+N more"
 const IDLE_MS = 3000;
@@ -58,7 +58,7 @@ function rowHtml(e) {
     + `<span class="dl-what">${esc(what)}</span>`
     + (amount ? `<span class="dl-size">${esc(amount)}</span>` : '')
     + (e.state === 'failed' && e.error ? `<span class="dl-err notranslate">${esc(e.error)}</span>` : '<span class="dl-grow"></span>')
-    + (stuck ? `<button class="dl-btn" type="button" data-dl="log">${esc(T('View log'))}</button>`
+    + (stuck ? `<button class="dl-btn" type="button" data-dl="log">${esc(T('View Log'))}</button>`
       + `<button class="icon-btn dl-x" type="button" data-dl="x" title="${esc(T('Hide'))}" aria-label="${esc(T('Hide'))}"><svg class="ic"><use href="#i-x"/></svg></button>` : '')
     + (running ? `<span class="dl-line${pct == null ? ' busy' : ''}" aria-hidden="true"><i${pct == null ? '' : ` style="width:${pct.toFixed(1)}%"`}></i></span>` : '')
     + '</div>';
@@ -84,11 +84,11 @@ export function mountDownloads(el, { api, onError = () => {} } = {}) {
     const shown = open ? list : list.slice(0, ROWS);
     const more = list.length - shown.length;
     // Only the rows that changed are drawn again: a download's progress redraws its row up to 4 times a second, and
-    // drawing them all again replaced the ✕ and "View log" of the others between a press and its release (the click
+    // drawing them all again replaced the ✕ and "View Log" of the others between a press and its release (the click
     // was lost).
     const want = [...shown.map((e) => [`row:${e.id}`, rowHtml(e)]),
       ...(more > 0 ? [['more', `<button class="dl-btn dl-more" type="button" data-dl="more">${esc(T('+{0} more', more))}</button>`]]
-        : open && list.length > ROWS ? [['more', `<button class="dl-btn dl-more" type="button" data-dl="less">${esc(T('Show less'))}</button>`]] : [])];
+        : open && list.length > ROWS ? [['more', `<button class="dl-btn dl-more" type="button" data-dl="less">${esc(T('Show Less'))}</button>`]] : [])];
     const have = new Map([...el.children].map((n) => [n.dataset.key, n]));
     let prev = null;
     for (const [key, html] of want) {

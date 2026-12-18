@@ -3,7 +3,7 @@
 export function byDate(items, { now = Date.now(), T = (x) => x, lang = 'en' } = {}) {
   const today = new Date(now); today.setHours(0, 0, 0, 0); const year = today.getFullYear();
   const back = (days) => { const d = new Date(today); d.setDate(d.getDate() - days); return +d; }; // (a day is 23 or 25 hours when the clocks change)
-  const near = [['Today', +today], ['Yesterday', back(1)], ['Previous 7 days', back(7)], ['Previous 30 days', back(30)]];
+  const near = [['Today', +today], ['Yesterday', back(1)], ['Previous 7 Days', back(7)], ['Previous 30 Days', back(30)]];
   const groups = new Map(near.map(([label, from]) => [label, { label: T(label), from, items: [] }])); const months = new Map();
   for (const s of items) {
     const hit = near.find(([, from]) => (s.updated || 0) >= from); if (hit) { groups.get(hit[0]).items.push(s); continue; }

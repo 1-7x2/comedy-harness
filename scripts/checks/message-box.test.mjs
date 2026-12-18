@@ -124,7 +124,7 @@ test('48: pictures get a fitting name, and the viewer and the right-click menu c
   const names = [['rose.png', 'image/png'], ['rose.jpeg', 'image/png'], ['a/b:c', 'image/jpeg'], ['', 'image/webp'], ['v1.2 plan', 'image/svg+xml']].map((x) => pictureName(...x));
   assert.deepEqual(names, ['rose.png', 'rose.png', 'a b c.jpg', 'picture.webp', 'v1.2 plan.svg']);
   const v = read('public/annotate.js'); for (const w of ['copypic', 'savepic', 'link']) assert.ok(v.includes(`data-do="${w}"`) && v.includes(`what === '${w}'`), w);
-  for (const w of ['Copy picture', 'Save picture', 'Copy link address']) assert.ok(read('public/app.js').includes(`label: '${w}'`), w);
+  for (const w of ['Copy Picture', 'Save Picture', 'Copy Link Address']) assert.ok(read('public/app.js').includes(`label: '${w}'`), w);
 });
 
 test('49: a text that was cut says how much of it goes along', () => {
@@ -163,7 +163,7 @@ test('50: a scanned PDF is read page by page, with the first pages as pictures',
   await assert.rejects(scannedPdf(scanPdf(1), { platform: 'linux', exec: async () => gone }), { message: NO_PAGES });
   const gs = async (cmd, a) => { calls.push(cmd); if (cmd !== 'gs') return gone; fs.writeFileSync(path.join(path.dirname(a.find((x) => x.startsWith('-sOutputFile=')).slice(13)), 'p1.png'), PNG); return fine; };
   assert.equal((await drawPages(scanPdf(1), fs.mkdtempSync(path.join(tmp, 'gs-')), { platform: 'linux', exec: gs })).files.length, 1); assert.deepEqual(calls, ['pdftoppm', 'mutool', 'gs'], 'whichever is there');
-  for (const [platform, said] of [['win32', 'The file is damaged'], ['darwin', 'it needs a password']]) await assert.rejects(scannedPdf(scanPdf(1), { platform, exec: async () => ({ code: 0, out: JSON.stringify({ error: said }), err: '' }) }), new RegExp(`could not be opened: ${said}`));
+  for (const [platform, said] of [['win32', 'The file is damaged'], ['darwin', 'it needs a password']]) await assert.rejects(scannedPdf(scanPdf(1), { platform, exec: async () => ({ code: 0, out: JSON.stringify({ error: said }), err: '' }) }), new RegExp(`couldn’t be opened: ${said}`));
   const plain = Buffer.from('%PDF-1.4\n1 0 obj<</Length 40>>stream\nBT /F1 12 Tf (Plain words here) Tj ET\nendstream endobj');
   assert.deepEqual(await readDocument('a.pdf', plain), { text: 'Plain words here' }); await assert.rejects(readDocument('a.docx', Buffer.from('nope')));
 });
@@ -211,5 +211,5 @@ test('51: a corner message waits for the mouse, can be closed, an error can be c
 test('52: the main button says what it does, and an empty search says so', () => {
   const app = read('public/app.js'); const words = [...app.matchAll(/await promptDialog\((.*)\);$/gm)].map((m) => /, '(\w+)'$/.exec(m[1])?.[1]);
   assert.deepEqual(words, ['Rename', 'Run', 'Send', 'Create', 'Create', 'Filter']);
-  assert.ok(app.includes("T('No matching models.')") && read('public/gitpane.js').includes("T('No matching branches.')"));
+  assert.ok(app.includes("T('No matching models')") && read('public/gitpane.js').includes("T('No matching branches')"));
 });

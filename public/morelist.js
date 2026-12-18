@@ -10,9 +10,9 @@ const rest = (rows) => `<span class="more-rest" hidden>${rows.join('')}</span>`;
 // One row too many is simply shown: a button for it would take as much room.
 const fits = (rows, limit, key) => rows.length <= limit + 1 || (!!key && opened.has(key));
 
-export const moreList = (rows, limit, key = '') => (fits(rows, limit, key) ? rows.join('') : `${rows.slice(0, limit).join('')}${rest(rows.slice(limit))}${button(key, many(rows.length - limit, 'Show 1 more', 'Show {0} more'))}`);
+export const moreList = (rows, limit, key = '') => (fits(rows, limit, key) ? rows.join('') : `${rows.slice(0, limit).join('')}${rest(rows.slice(limit))}${button(key, many(rows.length - limit, 'Show 1 More', 'Show {0} More'))}`);
 // The newest are at the end (a helper's steps): the earlier ones open above them.
-export const earlierList = (rows, limit, key = '') => (fits(rows, limit, key) ? rows.join('') : `${button(key, T('Show {0} earlier', rows.length - limit))}${rest(rows.slice(0, -limit))}${rows.slice(-limit).join('')}`);
+export const earlierList = (rows, limit, key = '') => (fits(rows, limit, key) ? rows.join('') : `${button(key, T('Show {0} Earlier', rows.length - limit))}${rest(rows.slice(0, -limit))}${rows.slice(-limit).join('')}`);
 // In a sentence, where there is nothing to click: "a.js, b.js and 12 more".
 export const nameList = (names, limit = 30) => (names.length <= limit + 1 ? names.join(', ') : T('{0} and {1} more', names.slice(0, limit).join(', '), names.length - limit));
 

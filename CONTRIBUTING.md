@@ -32,7 +32,7 @@ node --check server.js              # a quick syntax check (any changed .js file
 
 ### Rules that always apply
 
-- **Every on-screen text is translated in the same change.** The app is in 10 languages: Chinese (Simplified), English, French, German, Indonesian, Japanese, Korean, Portuguese, Russian and Spanish. A new button, label, tooltip, toast or error goes at the end of `scripts/i18n/en.txt` with the next free number, with the same number in all nine other files in `scripts/i18n/`. Text written only for the models (prompts, tool descriptions) stays English.
+- **Every on-screen text is translated in the same change.** The app is in 10 languages: Chinese (Simplified), English, French, German, Indonesian, Japanese, Korean, Portuguese, Russian and Spanish. A new button, label, tooltip, toast or error goes at the end of `scripts/i18n/en.txt` with the next free number, with the same number in all nine other files in `scripts/i18n/`. Text written only for the models (prompts, tool descriptions) stays English. How a text is written (capitals, full stops, one word for one thing) is in `scripts/i18n/text-rules.md`, and `node scripts/i18n/style.mjs` checks it.
 - **The README and docs come in the same 10 languages.** `README.md` and `docs/en/` are the English; `README.<code>.md` and `docs/<code>/` are the translations. Change them together. `node --test scripts/checks/docs.test.mjs` checks that every language has the same pages, anchors, links and code.
 - **Existing tests only grow.** Add new test cases; don't change, skip or delete existing ones to make something pass.
 - **Edit files, don't rewrite them.** Small, surgical changes are easier to review.

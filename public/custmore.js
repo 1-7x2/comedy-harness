@@ -6,12 +6,12 @@
 // ctx: { api, esc, T, toast, confirmDialog, openModal, closeModal, back, workspace, sessionId, fmtDate }
 
 // ---------------------------------------------------------------- the Extensions tab
-import { many } from './i18n.js';
-const SIDECAR_STATE = { running: 'Running', stopped: 'Stopped', backoff: 'Waiting to restart', crashed: 'Crashed', starting: 'Starting' };
+import { many, tl as Tl } from './i18n.js';
+const SIDECAR_STATE = { running: 'Running', stopped: 'Stopped', backoff: 'Waiting to Restart', crashed: 'Crashed', starting: 'Starting' };
 
 export function extensionsTabHtml(ctx) {
   const { esc, T } = ctx;
-  return `<div class="aux-actions" style="margin-bottom:10px"><button class="btn small" id="cu-ext-reload">${esc(T('Reload extensions'))}</button></div>
+  return `<div class="aux-actions" style="margin-bottom:10px"><button class="btn small" id="cu-ext-reload">${esc(T('Reload Extensions'))}</button></div>
     <p class="sub" style="margin:0 0 10px">${esc(T('Extensions are JavaScript files that add tools, slash commands, panels and model routes: in .comedy/extensions for this project, in ~/.comedy/extensions for every project, or from a plugin. Sidecars are programs that run beside Comedy Harness. A project’s own extensions and sidecars run only after you approve them.'))}</p>
     <div id="cu-ext-body"><div class="aux-empty">${esc(T('Loading…'))}</div></div>`;
 }
@@ -35,8 +35,8 @@ export async function mountExtensionsTab(el, ctx) {
     const needsOk = x.source === 'project' && !x.contentApproved;
     const counts = Object.entries(x.counts || {}).filter(([, n]) => n).map(([k, n]) => `${k}: ${n}`).join(' · ');
     return `<div class="cust-card${needsOk ? ' needs-ok' : ''}">
-      <div class="cust-card-head"><span class="notranslate">${esc(x.name)}</span><input type="checkbox" class="switch" data-ext-toggle="${esc(x.name)}" ${x.enabled ? 'checked' : ''} title="${esc(T('Use this extension'))}"></div>
-      <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(T(x.source === 'project' ? 'this project' : x.source === 'plugin' ? 'from a plugin' : 'yours, every project'))}</span>${x.loaded ? `<span class="cust-badge">${esc(T('loaded'))}</span>` : ''}</div>
+      <div class="cust-card-head"><span class="notranslate">${esc(x.name)}</span><input type="checkbox" class="switch" data-ext-toggle="${esc(x.name)}" ${x.enabled ? 'checked' : ''} title="${esc(T('Use This Extension'))}"></div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(Tl(x.source === 'project' ? 'this project' : x.source === 'plugin' ? 'from a plugin' : 'yours, every project'))}</span>${x.loaded ? `<span class="cust-badge">${esc(Tl('loaded'))}</span>` : ''}</div>
       ${needsOk ? `<p class="ext-warn">${esc(T('This project extension runs code on your PC. Trust it?'))}</p>` : ''}
       ${x.error ? `<p class="ext-warn notranslate">${esc(x.error)}</p>` : ''}
       ${counts ? `<p class="mono notranslate">${esc(counts)}</p>` : ''}
@@ -70,7 +70,7 @@ export async function mountExtensionsTab(el, ctx) {
       <div class="aux-actions"><button class="aux-mini" data-ch-allow="${esc(p.id)}" data-ch="${esc(p.channelId)}">${esc(T('Allow'))}</button><button class="aux-mini danger" data-ch-deny="${esc(p.id)}" data-ch="${esc(p.channelId)}">${esc(T('Deny'))}</button></div>
     </div>`).join('');
   const chans = (ch.channels || []).map((c) => `<div class="cust-card">
-      <div class="cust-card-head"><span class="notranslate">${esc(c.name || c.id)}</span><span class="cust-badge">${esc(T(c.status?.connected === false ? 'not connected' : 'connected'))}</span></div>
+      <div class="cust-card-head"><span class="notranslate">${esc(c.name || c.id)}</span><span class="cust-badge">${esc(Tl(c.status?.connected === false ? 'not connected' : 'connected'))}</span></div>
       ${c.description ? `<p class="notranslate">${esc(c.description)}</p>` : ''}
       <p class="mono notranslate">${esc([c.kind, c.pendingApprovals ? T('{0} waiting for your OK', c.pendingApprovals) : ''].filter(Boolean).join(' · '))}</p>
     </div>`).join('');
@@ -80,19 +80,19 @@ export async function mountExtensionsTab(el, ctx) {
     : `<div class="cust-grid"><div class="cust-card">
       <div class="cust-card-head"><span class="notranslate">${esc(fg.detected.repo ? [fg.detected.repo.owner, fg.detected.repo.repo].filter(Boolean).join('/') || fg.detected.repo.projectPath : fg.detected.host)}</span><span class="cust-badge notranslate">${esc(fg.detected.kind)}</span></div>
       <p class="mono notranslate">${esc(fg.detected.host || '')}</p>
-      <p>${esc(fg.auth?.error ? fg.auth.error : fg.auth?.authenticated ? (fg.auth.login ? T('Signed in as {0} ({1})', fg.auth.login, fg.auth.source || '') : T('A token is set ({0})', fg.auth.source || '')) : T('No token: public repositories only. Set one in Settings → Models & keys, or with the forge’s own CLI.'))}</p>
+      <p>${esc(fg.auth?.error ? fg.auth.error : fg.auth?.authenticated ? (fg.auth.login ? T('Signed in as {0} ({1})', fg.auth.login, fg.auth.source || '') : T('A token is set ({0})', fg.auth.source || '')) : T('No token: public repositories only. Set one in Settings → Models & Keys, or with the forge’s own CLI.'))}</p>
     </div></div>`;
 
   box.innerHTML = `${ext.error ? `<p class="ext-warn notranslate">${esc(ext.error)}</p>` : ''}
     <h3 class="wh-h">${esc(T('Extensions'))}${typeof ext.generation === 'number' ? ` <span class="muted" style="font-weight:400">${esc(T('(gen {0})', ext.generation))}</span>` : ''}</h3>
     ${panels ? `<div class="aux-actions" style="margin:0 0 8px">${panels}</div>` : ''}
-    <div class="cust-grid">${extCards || `<div class="aux-empty">${esc(T('No extensions yet.'))}</div>`}</div>
+    <div class="cust-grid">${extCards || `<div class="aux-empty">${esc(T('No extensions yet'))}</div>`}</div>
     <h3 class="wh-h">${esc(T('Sidecars'))}</h3>
     <div class="cust-grid">${scCards || `<div class="aux-empty">${esc(T('No sidecars yet. A sidecar is a .json manifest in .comedy/sidecars or ~/.comedy/sidecars.'))}</div>`}</div>
     <h3 class="wh-h">${esc(T('Channels'))}</h3>
     ${pend ? `<div class="cust-grid" style="margin-bottom:8px">${pend}</div>` : ''}
     <div class="cust-grid">${chans || `<div class="aux-empty">${esc(T('No chat apps connected. An extension or plugin adds one.'))}</div>`}</div>
-    <h3 class="wh-h">${esc(T('Git forge'))}</h3>
+    <h3 class="wh-h">${esc(T('Git Forge'))}</h3>
     ${forge}`;
 
   const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) }).catch((e) => ({ ok: false, error: e.message }));
@@ -124,12 +124,12 @@ export async function mountExtensionsTab(el, ctx) {
     } else if (k === 'logs') {
       const r = await api(`/api/sidecars/logs?name=${encodeURIComponent(b.dataset.name)}&limit=300`).catch((e) => ({ logs: [], error: e.message }));
       const text = (r.logs || []).map((l) => (typeof l === 'string' ? l : `${l.stream === 'stderr' ? '! ' : ''}${l.text ?? ''}`)).join('\n');
-      ctx.openModal(`<h2>${esc(T('Logs: {0}', b.dataset.name))}</h2><pre class="notranslate sc-logs">${esc(text || T('Nothing logged yet.'))}</pre>
+      ctx.openModal(`<h2>${esc(T('Logs: {0}', b.dataset.name))}</h2><pre class="notranslate sc-logs">${esc(text || T('Nothing logged yet'))}</pre>
         <div class="modal-actions"><div class="spacer"></div><button class="btn" data-x="back">${esc(T('Back'))}</button></div>`, (m) => { m.querySelector('[data-x=back]').onclick = () => ctx.back(); });
       return;
     } else {
       const r = await post(`/api/sidecars/${k}`, { name: b.dataset.name });
-      if (r.ok === false) toast(r.error || T('It did not work.'), true);
+      if (r.ok === false) toast(r.error || T('It didn’t work.'), true);
     }
     rerender();
   });
@@ -143,7 +143,7 @@ export async function mountExtensionsTab(el, ctx) {
     reload.disabled = true;
     const r = await post('/api/reload', { workspace: ws });
     reload.disabled = false;
-    if (r.ok === false || r.error) toast(r.error || T('It did not work.'), true);
+    if (r.ok === false || r.error) toast(r.error || T('It didn’t work.'), true);
     else toast(T('Reloaded (gen {0}): {1} extension(s), {2} tool(s), {3} command(s).', r.generation ?? '?', r.extensions?.extensions?.length || 0, r.extensions?.tools?.length || 0, r.extensions?.commands?.length || 0));
     rerender();
   };

@@ -8,14 +8,14 @@ export function macMenu({ T = plain, openSettings = null } = {}) {
     { label: name, submenu: [
       { role: 'about', label: T('About {0}', name) }, sep,
       ...(openSettings ? [{ label: T('Settings…'), accelerator: 'Command+,', click: openSettings }, sep] : []),
-      { role: 'hide', label: T('Hide {0}', name) }, { role: 'hideOthers', label: T('Hide others') }, { role: 'unhide', label: T('Show all') }, sep,
+      { role: 'hide', label: T('Hide {0}', name) }, { role: 'hideOthers', label: T('Hide Others') }, { role: 'unhide', label: T('Show All') }, sep,
       { role: 'quit', label: T('Quit {0}', name) }] },
     { label: T('Edit'), submenu: [
       { role: 'undo', label: T('Undo') }, { role: 'redo', label: T('Redo') }, sep,
-      { role: 'cut', label: T('Cut') }, { role: 'copy', label: T('Copy') }, { role: 'paste', label: T('Paste') }, { role: 'selectAll', label: T('Select all') }] },
+      { role: 'cut', label: T('Cut') }, { role: 'copy', label: T('Copy') }, { role: 'paste', label: T('Paste') }, { role: 'selectAll', label: T('Select All') }] },
     { label: T('View'), submenu: [
-      { role: 'reload', label: T('Reload') }, { role: 'toggleDevTools', label: T('Developer tools') }, sep, { role: 'togglefullscreen', label: T('Full screen') }] },
+      { role: 'reload', label: T('Reload') }, { role: 'toggleDevTools', label: T('Developer Tools') }, sep, { role: 'togglefullscreen', label: T('Full Screen') }] },
     { label: T('Window'), role: 'windowMenu', submenu: [
-      { role: 'minimize', label: T('Minimize') }, { role: 'zoom', label: T('Zoom') }, { role: 'close', label: T('Close') }, sep, { role: 'front', label: T('Bring all to front') }] },
+      { role: 'minimize', label: T('Minimize') }, { role: 'zoom', label: T('Zoom') }, { role: 'close', label: T('Close') }, sep, { role: 'front', label: T('Bring All to Front') }] },
   ];
 }

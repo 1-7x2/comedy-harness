@@ -6,7 +6,7 @@
     "message": "Conectado ao Comedy Harness."
   },
   "notConnected": {
-    "message": "Não conectado. No Comedy Harness, abra Configurações → Seu navegador…, clique em Configurar e reinicie este navegador."
+    "message": "Não conectado. No Comedy Harness, abra Configurações → Seu Navegador…, clique em Configurar e reinicie este navegador."
   },
   "paused": {
     "message": "Pausado: o Comedy Harness não pode usar este navegador."
@@ -26,7 +26,7 @@
     }
   },
   "openApp": {
-    "message": "Abrir o app"
+    "message": "Abrir o App"
   },
   "appNotRunning": {
     "message": "O Comedy Harness não está aberto e não foi possível iniciá-lo daqui. Abra-o você mesmo."

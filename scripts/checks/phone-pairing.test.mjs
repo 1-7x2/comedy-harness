@@ -94,7 +94,7 @@ test('the phone bridge: a one-time code pairs a phone, which then allows or deni
   assert.equal(st.on, true);
   const base = `http://127.0.0.1:${phone.port}`;
   const html = await (await fetch(`${base}/p`)).text();
-  assert.match(html, /Pair this phone/); assert.match(html, /<script nonce="/);
+  assert.match(html, /Pair This Phone/); assert.match(html, /<script nonce="/);
   const csp = (await fetch(`${base}/p`)).headers.get('content-security-policy');
   assert.match(csp, /default-src 'none'/); assert.doesNotMatch(csp, /unsafe-inline/);
   const post = (p, b, tok = '') => fetch(`${base}${p}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(tok ? { 'x-comedy-phone': tok } : {}) }, body: JSON.stringify(b) });

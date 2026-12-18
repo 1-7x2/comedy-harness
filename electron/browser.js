@@ -15,8 +15,8 @@ export const MENU_LABELS = {
   reload: 'Reload',
   copy: 'Copy',
   paste: 'Paste',
-  copyLink: 'Copy link address',
-  openLink: 'Open link in new tab',
+  copyLink: 'Copy Link Address',
+  openLink: 'Open Link in New Tab',
   inspect: 'Inspect',
 };
 

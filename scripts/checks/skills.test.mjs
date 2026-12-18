@@ -42,11 +42,11 @@ test('the check-up names problems, warnings and notes, in templates the app tran
   const f = doctorSkills([ok, bad], [{ name: 'fine-guide', path: 'x/SKILL.md', by: 'y/SKILL.md', bySource: 'user' }], { known: (t) => ['read_file'].includes(t) });
   const of = (n) => f.filter((x) => x.skill === n).map((x) => `${x.level}: ${fill(x)}`).join('\n');
   assert.match(of('Bad Name'), /problem: The guide has no text/);
-  assert.match(of('Bad Name'), /"Teleport" in its tool lists is not a Comedy Harness tool/);
+  assert.match(of('Bad Name'), /“Teleport” in its tool lists isn’t a Comedy Harness tool/);
   assert.match(of('Bad Name'), /allowed-tools is ignored here/);
-  assert.match(of('Bad Name'), /effort "maximum"/);
-  assert.match(of('Bad Name'), /does not use: foo/);
-  assert.match(of('fine-guide'), /warning: Two guides are called "fine-guide"/);
+  assert.match(of('Bad Name'), /effort “maximum”/);
+  assert.match(of('Bad Name'), /doesn’t use: foo/);
+  assert.match(of('fine-guide'), /warning: Two guides are called “fine-guide”/);
   assert.ok(f.every((x) => !/\{\d\}/.test(fill(x))));
 });
 

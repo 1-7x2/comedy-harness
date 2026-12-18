@@ -17,34 +17,34 @@
 
 Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, apa yang bisa mengikutinya, dan di mana masing-masing berfungsi (aplikasi, CLI terminal, atau IDE lewat ACP). Ketik `/` di kotak pesan atau tekan Tab di obrolan terminal untuk mencari dan memilihnya, atau jalankan `/help` di dalam obrolan. Lihat [CLI terminal dan perintah](cli.md) untuk `!command`, opsi shell, dan alat obrolan.
 
-**Di halaman ini:** [Chat](#chats) · [Mode dan model](#modes) · [Kode](#code) · [Git dan GitHub](#git) · [Berkas, gambar, dan dokumen](#files) · [Catatan dan ingatan](#notes) · [Jalan sendiri](#auto) · [Aplikasi dan terminal](#app) · [Angka dan hiburan](#fun) · [Prompt tersimpan](#saved-prompts)
+**Di halaman ini:** [Obrolan](#chats) · [Mode dan Model](#modes) · [Kode](#code) · [Git dan GitHub](#git) · [Berkas, Gambar, dan Dokumen](#files) · [Catatan dan Ingatan](#notes) · [Jalan Sendiri](#auto) · [Aplikasi dan Terminal](#app) · [Angka dan Hiburan](#fun) · [Prompt Tersimpan](#saved-prompts)
 
 <a id="chats"></a>
 
-## Chat
+## Obrolan
 
 | Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/new`, `/clear` | Mulai percakapan baru |  | ✓ | ✓ | ✓ |
+| `/new`, `/clear` | Mulai obrolan baru |  | ✓ | ✓ | ✓ |
 | `/compact` | Ringkas pesan lama untuk membebaskan konteks. Tambahkan apa yang dipertahankan: /compact &lt;fokus&gt; | apa yang disimpan | ✓ | ✓ | ✓ |
-| `/handoff` | Mulai chat baru dari ringkasan singkat chat ini: /handoff &lt;tujuan berikutnya&gt; | tujuan berikutnya | ✓ | ✓ | ✓ |
-| `/tree` | Branch chat ini: pindah ke salah satunya, atau bawa ringkasan | Terminal: nomor, atau summarize dan nomor | ✓ | ✓ |  |
+| `/handoff` | Mulai obrolan baru dari ringkasan singkat obrolan ini: /handoff &lt;tujuan berikutnya&gt; | tujuan berikutnya | ✓ | ✓ | ✓ |
+| `/tree` | Branch obrolan ini: pindah ke salah satunya, atau bawa ringkasan | Terminal: nomor, atau summarize dan nomor | ✓ | ✓ |  |
 | `/rewind` | Batalkan perubahan file AI sampai ke sebuah pesan | Terminal: nomor dari daftar | ✓ | ✓ | ✓ |
 | `/retry` | Jawab pesan terakhir sekali lagi. Jawaban lama tetap ada sebagai cabang |  | ✓ | ✓ | ✓ |
 | `/edit` | Ubah pesan terakhirmu lalu kirim lagi | teks barunya | ✓ | ✓ |  |
-| `/btw` | Pertanyaan sampingan tentang chat ini (tidak ditambahkan) | pertanyaanmu (wajib) | ✓ | ✓ | ✓ |
+| `/btw` | Pertanyaan sampingan tentang obrolan ini (tidak ditambahkan) | pertanyaanmu (wajib) | ✓ | ✓ | ✓ |
 | `/steer` | Saat AI bekerja: ia membacanya di langkah berikutnya, tanpa Berhenti (Ctrl+Enter) | apa yang diubah (wajib) | ✓ | ✓ |  |
 | `/inject` | Konteks untuk langkah AI berikutnya, atau pesan berikutnya, tanpa giliran sendiri | konteksnya (wajib) | ✓ | ✓ |  |
-| `/recap` | Ringkasan singkat chat ini: apa yang sudah dan belum dikerjakan |  | ✓ | ✓ | ✓ |
+| `/recap` | Ringkasan singkat obrolan ini: apa yang sudah dan belum dikerjakan |  | ✓ | ✓ | ✓ |
 | `/context` | Apa yang mengisi jendela konteks, per bagian |  | ✓ | ✓ | ✓ |
 | `/cost` | Token yang dipakai di obrolan ini (dan biayanya, jika penyedia melaporkannya) |  | ✓ | ✓ | ✓ |
 | `/status` | Model, mode, folder, cabang, pemantauan PR, dan loop |  | ✓ | ✓ | ✓ |
-| `/insights` | Laporan tentang chat-mu: aktivitas, alat, model, proyek | jumlah hari, misalnya 30 | ✓ | ✓ | ✓ |
-| `/rename`, `/title` | Ganti nama chat ini: /rename Nama baru | nama barunya | ✓ | ✓ | ✓ |
+| `/insights` | Laporan tentang obrolanmu: aktivitas, alat, model, proyek | jumlah hari, misalnya 30 | ✓ | ✓ | ✓ |
+| `/rename`, `/title` | Ganti nama obrolan ini: /rename Nama baru | nama barunya | ✓ | ✓ | ✓ |
 | `/tag` | Beri tag pada obrolan ini: /tag work (/tag -work menghapusnya) | sebuah tag | ✓ | ✓ |  |
 | `/archive` | Sembunyikan obrolan ini dari daftar tanpa menghapusnya |  | ✓ | ✓ |  |
 | `/unarchive` | Kembalikan obrolan yang diarsipkan ke daftar |  | ✓ | ✓ |  |
-| `/fork` | Cabangkan chat ini menjadi chat baru |  | ✓ | ✓ |  |
+| `/fork` | Cabangkan obrolan ini menjadi obrolan baru |  | ✓ | ✓ |  |
 | `/copy` | Salin balasan terakhir |  | ✓ | ✓ |  |
 | `/export`, `/export-html` | Simpan obrolan ini sebagai berkas: /export json (bisa diimpor lagi), /export md, atau /export html | json, md, atau html · Terminal: json, md, atau html, dan nama berkas | ✓ | ✓ | ✓ |
 | `/md` | Unduh obrolan ini sebagai Markdown | Terminal: nama berkas | ✓ | ✓ |  |
@@ -55,19 +55,19 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 
 <a id="modes"></a>
 
-## Mode dan model
+## Mode dan Model
 
 | Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/mode` | Ganti mode, termasuk mode milikmu: /mode &lt;nama&gt; | agent, plan, goal, boost, chat… | ✓ | ✓ | ✓ |
 | `/plan` | Beralih ke Mode Rencana | apa yang direncanakan | ✓ | ✓ | ✓ |
-| `/agent` | Beralih ke mode Agen | apa yang dikerjakan | ✓ | ✓ | ✓ |
+| `/agent` | Beralih ke Mode Agen | apa yang dikerjakan | ✓ | ✓ | ✓ |
 | `/chat` | Beralih ke Mode Obrolan (tanpa alat file/perintah) | pesanmu | ✓ | ✓ | ✓ |
 | `/goal` | Mode Goal multi-langkah otomatis (prompt opsional) | tujuannya | ✓ | ✓ | ✓ |
 | `/boost` | Mode Boost penalaran mendalam yang teliti (prompt opsional) | apa yang dikerjakan | ✓ | ✓ | ✓ |
 | `/grill-me` | Wawancara arsitektur/desain interaktif untuk memutuskan pilihan | temanya | ✓ | ✓ | ✓ |
 | `/think`, `/effort` | Berpikir: /think off\|on\|low\|medium\|high | off, on, low, medium, atau high | ✓ | ✓ | ✓ |
-| `/fast` | Mode cepat: model cepat dari Pengaturan, atau berpikir dimatikan (sekali lagi: kembali) |  | ✓ | ✓ | ✓ |
+| `/fast` | Mode Cepat: model cepat dari Pengaturan, atau berpikir dimatikan (sekali lagi: kembali) |  | ✓ | ✓ | ✓ |
 | `/model` | Pilih model untuk obrolan ini: /model &lt;name&gt; | nama model | ✓ | ✓ | ✓ |
 | `/models` | Kelola model Ollama lokal |  | ✓ |  |  |
 | `/perm` | Apa yang boleh dilakukan AI tanpa bertanya: /perm ask, reads, workspace, sandbox, auto, dontask, atau turbo | ask, reads, workspace, sandbox, auto, dontask, atau turbo | ✓ | ✓ | ✓ |
@@ -105,12 +105,12 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 
 <a id="files"></a>
 
-## Berkas, gambar, dan dokumen
+## Berkas, Gambar, dan Dokumen
 
 | Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/folder` | Ganti folder kerja | sebuah folder | ✓ | ✓ |  |
-| `/add-dir` | Izinkan chat ini bekerja di folder lain juga: /add-dir [jalur] | sebuah folder | ✓ | ✓ |  |
+| `/add-dir` | Izinkan obrolan ini bekerja di folder lain juga: /add-dir [jalur] | sebuah folder | ✓ | ✓ |  |
 | `/attach` | Lampirkan berkas ke pesan berikutnya: /attach &lt;file&gt; (/attach clear menghapus semuanya) | sebuah berkas |  | ✓ |  |
 | `/browser` | Buka panel Browser Interaktif atau buka URL | alamat, atau kata yang dicari | ✓ |  |  |
 | `/fetch` | Baca halaman web: /fetch &lt;address&gt; | sebuah alamat (wajib) |  | ✓ |  |
@@ -125,7 +125,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 
 <a id="notes"></a>
 
-## Catatan dan ingatan
+## Catatan dan Ingatan
 
 | Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -135,7 +135,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 
 <a id="auto"></a>
 
-## Jalan sendiri
+## Jalan Sendiri
 
 | Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -146,7 +146,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 
 <a id="app"></a>
 
-## Aplikasi dan terminal
+## Aplikasi dan Terminal
 
 | Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -154,7 +154,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/skills` | Semua keahlian dan perintah yang bisa kamu pakai |  | ✓ | ✓ |  |
 | `/customizations` | Buka Kustomisasi (Keahlian, Aturan, REA, MCP) |  | ✓ |  |  |
 | `/reload-skills`, `/reload` | Muat ulang keahlian dan kustomisasi |  | ✓ | ✓ | ✓ |
-| `/focus` | Aktifkan atau matikan mode fokus (Alt+Shift+F) |  | ✓ |  |  |
+| `/focus` | Aktifkan atau matikan Mode Fokus (Alt+Shift+F) |  | ✓ |  |  |
 | `/cli` | Buka CLI terminal di jendela baru (obrolan yang sama) |  | ✓ |  |  |
 | `/offline` | Apa yang tidak jalan tanpa internet |  | ✓ | ✓ |  |
 | `/update` | Perbarui plugin dan mulai ulang server MCP |  | ✓ | ✓ |  |
@@ -166,20 +166,20 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 
 <a id="fun"></a>
 
-## Angka dan hiburan
+## Angka dan Hiburan
 
 | Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/calc`, `/calculate`, `/math` | Kalkulator persis: /calc 15% dari 240 | hitungan, misalnya 15% of 240 (wajib) | ✓ | ✓ | ✓ |
 | `/roll`, `/dice` | Lempar dadu: /roll d20, /roll 2d6+3 (tanpa jenis = ditanya dadu mana) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Lempar koin: /flip, /flip 5 | berapa kali | ✓ | ✓ | ✓ |
-| `/chess` | Main catur melawan model chat ini: /chess, /chess black 5, /chess 3+2, /chess no timer | black, tingkat, jam | ✓ |  |  |
+| `/chess` | Main catur melawan model obrolan ini: /chess, /chess black 5, /chess 3+2, /chess no timer | black, tingkat, jam | ✓ |  |  |
 | `/joke` | Ceritakan lelucon (tanpa memakai token) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Melawak: pembantu lelucon dan plesetan membaca pesan ini (/j atau /hj di mana saja di dalamnya) | leluconmu (wajib) | ✓ | ✓ | ✓ |
 
 <a id="saved-prompts"></a>
 
-## Prompt tersimpan
+## Prompt Tersimpan
 
 Prompt tersimpan buatanmu sendiri (ditambahkan di **Kustomisasi → Keahlian**) juga dijalankan sebagai `/name`, baik di aplikasi maupun di obrolan terminal. Apa pun yang kamu ketik setelah namanya akan ditambahkan ke akhir prompt, atau diletakkan di tempat `$ARGUMENTS` berada di dalamnya.
 

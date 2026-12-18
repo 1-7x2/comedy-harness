@@ -26,7 +26,7 @@
     }
   },
   "openApp": {
-    "message": "App öffnen"
+    "message": "App Öffnen"
   },
   "appNotRunning": {
     "message": "Comedy Harness läuft nicht und ließ sich von hier aus nicht starten. Starte es selbst."

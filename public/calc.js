@@ -21,7 +21,7 @@ function parseNumber(s) {
   const n = BigInt((m[1] || '0') + frac);
   return exp >= 0 ? Q(n * 10n ** BigInt(exp)) : Q(n, 10n ** BigInt(-exp));
 }
-const fromF = (x) => { if (!Number.isFinite(x)) throw new Error(Number.isNaN(x) ? 'That is not defined (not a number)' : 'The result is too large'); return x; };
+const fromF = (x) => { if (!Number.isFinite(x)) throw new Error(Number.isNaN(x) ? 'That isn’t defined (not a number)' : 'The result is too large'); return x; };
 const add = (a, b) => (isQ(a) && isQ(b) ? shrink(Q(a.n * b.d + b.n * a.d, a.d * b.d)) : fromF(toF(a) + toF(b)));
 const mul = (a, b) => (isQ(a) && isQ(b) ? shrink(Q(a.n * b.n, a.d * b.d)) : fromF(toF(a) * toF(b)));
 const neg = (a) => (isQ(a) ? Q(-a.n, a.d) : -a);
@@ -60,7 +60,7 @@ function pow(a, b) {
   return fromF(x ** y);
 }
 function factorial(v) {
-  if (!isInt(v) || cmp(v, ZERO) < 0) { const x = toF(v); if (x < 0 && Number.isInteger(x)) throw new Error('Factorial is not defined for negative whole numbers'); return fromF(gamma(x + 1)); }
+  if (!isInt(v) || cmp(v, ZERO) < 0) { const x = toF(v); if (x < 0 && Number.isInteger(x)) throw new Error('Factorial isn’t defined for negative whole numbers'); return fromF(gamma(x + 1)); }
   const n = isQ(v) ? v.n : BigInt(v);
   if (n > 3000n) throw new Error('That factorial is too large to write out');
   let r = 1n; for (let i = 2n; i <= n; i++) r *= i;
@@ -107,7 +107,7 @@ function pmul(a, b) {
   a.forEach((x, i) => b.forEach((y, j) => { out[i + j] = add(out[i + j], mul(x, y)); }));
   return trim(out);
 }
-const konst = (p, what = 'that') => { if (p.length > 1) throw new Error(`Can't use the unknown inside ${what}`); return p[0]; };
+const konst = (p, what = 'that') => { if (p.length > 1) throw new Error(`Can’t use the unknown inside ${what}`); return p[0]; };
 
 // ------------------------------------------------------------------ functions and constants
 const rad = (ctx, x) => (ctx.degrees ? (toF(x) * Math.PI) / 180 : toF(x));
@@ -146,13 +146,13 @@ function tokenize(src) {
   const out = []; const re = /\s*(?:(\d+\.?\d*(?:e[+-]?\d+)?|\.\d+(?:e[+-]?\d+)?)|([a-z_]+\d*)|(\*\*|<=|>=|!=|==|[-+*/^%!(),=<>]))/gy;
   let m; let last = 0;
   while ((m = re.exec(src))) { last = re.lastIndex; out.push(m[1] ? { t: 'num', v: m[1] } : m[2] ? { t: 'id', v: m[2] } : { t: 'op', v: m[3] === '**' ? '^' : m[3] === '==' ? '=' : m[3] }); }
-  if (src.slice(last).trim()) throw new Error(`I can't read "${src.slice(last).trim().slice(0, 20)}"`);
+  if (src.slice(last).trim()) throw new Error(`I can’t read “${src.slice(last).trim().slice(0, 20)}”`);
   return out;
 }
 function parse(src, ctx) {
   const toks = tokenize(src); let i = 0;
   const peek = () => toks[i]; const isOp = (v) => peek()?.t === 'op' && peek().v === v;
-  const eat = (v) => { if (!isOp(v)) throw new Error(`Expected "${v}"`); i++; };
+  const eat = (v) => { if (!isOp(v)) throw new Error(`Expected “${v}”`); i++; };
   const startsValue = () => { const t = peek(); return t && (t.t === 'num' || t.t === 'id' || (t.t === 'op' && t.v === '(')); };
   function expr() {
     let a = term();
@@ -211,14 +211,14 @@ function parse(src, ctx) {
       }
       if (t.v in CONSTS && !(t.v === 'e' && ctx.variable === 'e')) return P(CONSTS[t.v]);
       if (/^[a-z]$/.test(t.v) && ctx.allowVar) { if (ctx.variable && ctx.variable !== t.v) throw new Error('I can only solve for one unknown at a time'); ctx.variable = t.v; return [ZERO, ONE]; }
-      throw new Error(`I don't know what "${t.v}" means here`);
+      throw new Error(`I don’t know what “${t.v}” means here`);
     }
-    throw new Error(`Unexpected "${t.v}"`);
+    throw new Error(`Unexpected “${t.v}”`);
   }
   const left = expr();
   let rel = null; let right = null;
   if (peek()?.t === 'op' && ['=', '<', '>', '<=', '>=', '!='].includes(peek().v)) { rel = toks[i++].v; right = expr(); }
-  if (i < toks.length) throw new Error(`Unexpected "${toks[i].v}"`);
+  if (i < toks.length) throw new Error(`Unexpected “${toks[i].v}”`);
   return { left, rel, right };
 }
 
@@ -598,7 +598,7 @@ function checkSum(expr, answer, lang) {
 }
 // Is a number in the text this one, however it is written ("3.500", "3,500" and "3500" are all 3500)?
 export const saysNumber = (raw, want, near = 1e-9) => numberReadings(raw).some((v) => Math.abs(v - want) <= near);
-export const formatCalc = (r) => (r.ok ? `${r.input} = ${r.result}${r.steps?.length > 1 ? `\nHow it was worked out:\n${r.steps.map((s) => `- ${s}`).join('\n')}` : ''}` : `Could not calculate: ${r.error}`);
+export const formatCalc = (r) => (r.ok ? `${r.input} = ${r.result}${r.steps?.length > 1 ? `\nHow It Was Worked Out:\n${r.steps.map((s) => `- ${s}`).join('\n')}` : ''}` : `Could not calculate: ${r.error}`);
 // Several sums in one call: one per line (or with ";" between them), or a list.
 export function calculateEach(input) {
   const list = (Array.isArray(input) ? input : String(input ?? '').split(/\n+|;\s*/)).map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, 12);

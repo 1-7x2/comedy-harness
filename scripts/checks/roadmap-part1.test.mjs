@@ -150,7 +150,7 @@ test('16: one entry per phone, a readable name, rename, and Forget on both sides
   const chrome = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
   const samsung = chrome.replace('Chrome/', 'SamsungBrowser/28.0 Chrome/');
   const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
-  assert.deepEqual([phoneKind(chrome).name, phoneKind(samsung).name, phoneKind(iphone).name], ['Android phone', 'Samsung phone', 'iPhone']);
+  assert.deepEqual([phoneKind(chrome).name, phoneKind(samsung).name, phoneKind(iphone).name], ['Android Phone', 'Samsung Phone', 'iPhone']);
   assert.equal(phoneKind('Mozilla/5.0 (Linux; Android 14; SM-A546E Build/UP1A) AppleWebKit/537.36 Mobile Safari/537.36').name, 'Samsung SM-A546E');
   assert.equal(phoneKind('Mozilla/5.0 (Linux; Android 11; en-US; SM-A546F Build/T123; wv) AppleWebKit/537.36 Mobile').name, 'Samsung SM-A546F', 'a language before the model, its build after it');
   assert.equal(phoneKind('node', 'Linux armv81').kind, '');
@@ -161,7 +161,7 @@ test('16: one entry per phone, a readable name, rename, and Forget on both sides
   const pair = async (ua, name = '') => (await fetch(`http://127.0.0.1:${phone.port}/p/pair`, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': ua }, body: JSON.stringify({ code: phone.newPairing().pairing.code, name, platform: 'Linux armv81' }) })).json();
   const asks = (tok, ua) => fetch(`http://127.0.0.1:${phone.port}/p/asks`, { headers: { 'x-comedy-phone': tok, 'user-agent': ua } }).then((r) => r.status);
   const one = await pair(chrome); const again = await pair(samsung); const other = await pair(iphone);
-  assert.deepEqual(phone.status().devices.map((d) => d.name), ['Android phone', 'iPhone'], 'the same phone from another browser stays one entry');
+  assert.deepEqual(phone.status().devices.map((d) => d.name), ['Android Phone', 'iPhone'], 'the same phone from another browser stays one entry');
   assert.equal(await asks(one.token, chrome), 200); assert.equal(await asks(again.token, samsung), 200);
   const id = phone.status().devices[0].id;
   assert.equal(phone.renameDevice(id, '  My <b>Galaxy</b> ').devices[0].name, 'My bGalaxyb');
@@ -215,6 +215,6 @@ test('3, 7, 8, 9, 10, 12 to 15, 19: the rules in the page and the server', () =>
 });
 
 test('every new text is in all ten languages', () => {
-  const texts = ['total', 'Read as: {0}', 'What you typed is not saved yet.', 'Close without saving', 'Keep writing', 'Deleted “{0}”', 'The folder is gone, so it does not run:', 'Pick a folder…', 'Android phone', 'arithmetic'];
+  const texts = ['total', 'Read as: {0}', 'What you typed isn’t saved yet.', 'Close Without Saving', 'Keep Writing', 'Deleted “{0}”', 'The folder is gone, so it doesn’t run:', 'Pick a Folder…', 'Android Phone', 'arithmetic'];
   for (const l of ['zh-CN', 'es', 'pt', 'fr', 'ru', 'ja', 'de', 'ko', 'id']) { const { strings } = JSON.parse(read(`public/i18n/${l}.json`)); for (const t of texts) assert.ok(strings[t], `${l}: ${t}`); }
 });

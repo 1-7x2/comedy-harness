@@ -15,7 +15,7 @@ import { ageOf, SHORT_UNIT } from '/age.js';
 import { ctxText } from '/ctxtext.js';
 import { findJokeTags } from '/tonetag.js';
 import { needsDate, dateNote } from '/datenote.js';
-import { titleFromMessages, firstAsked } from '/chattitle.js';
+import { titleFromMessages, firstAsked, isUnnamed, NEW_CHAT } from '/chattitle.js';
 import { fold } from '/chatsearch.js';
 import { byDate } from '/chatgroups.js';
 import { moreList, earlierList, nameList } from '/morelist.js';
@@ -42,7 +42,7 @@ import { MEM_CATS, memSimilar, memoryGate, vetMemory, parseMemoryReply, canRepla
 import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioReply, studioToolCard, docLanguage, askedLanguage, langName as docLangName, HARNESS_ACTIONS, HARNESS_RULE_LEAN } from '/studio.js';
 import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/preview.js';
 import { asksAbout, abilityNote } from '/abilities.js';
-import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tr as trUi, tIn, num, dec, many, spanText, dateLocale, useMacKeys, ago, shortTime, htmlLang, ensureLang, localize } from '/i18n.js';
+import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tl as Tl, tr as trUi, tIn, num, dec, many, spanText, dateLocale, useMacKeys, ago, shortTime, htmlLang, ensureLang, localize } from '/i18n.js';
 import { detectLang, isStopword } from '/plugins/lang.js';
 import { openImageViewer, SENT_HINT, viewerActs } from '/annotate.js';
 import { copyPicture, savePicture, lightPicture } from '/picacts.js';
@@ -149,14 +149,14 @@ const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice
 const TAGLINES = [
   'Like a real harness, minus the safety certification.',
   'No sign-in. No cloud account. No idea what it’s doing (it does, mostly).',
-  'Your conversations travel by file, like it’s 1999.',
+  'Your chats travel by file, like it’s 1999.',
   'Now with 40% more punchlines per token.',
   'Approved by zero safety inspectors.',
   'Runs locally. Laughs globally.',
   'Hand-crafted artisanal tokens, locally sourced.',
   'Your data stays home. It’s grounded.',
   'Keep arms and legs inside the harness at all times.',
-  'Do not operate heavy machinery while using this harness.',
+  'Don’t operate heavy machinery while using this harness.',
   'Warning: may contain traces of sarcasm.',
   'Free hand warmer included (it’s your GPU).',
   'Works on my machine. Your machine is the cloud now.',
@@ -329,7 +329,7 @@ function paintPaths(root = document) {
         const a = document.createElement('a');
         a.className = 'plink'; a.dataset.reveal = p.path; a.textContent = p.path;
         const win = state.info?.platform === 'win32'; const files = T(osWords(state.info?.platform).files); // Finder, Files
-        a.title = pathState.get(p.path) === 'dir' ? (win ? T('Open this folder in File Explorer') : T('Open this folder in {0}', files)) : win ? T('Show this file in File Explorer') : T('Show this file in {0}', files);
+        a.title = pathState.get(p.path) === 'dir' ? (win ? T('Open This Folder in File Explorer') : T('Open This Folder in {0}', files)) : win ? T('Show This File in File Explorer') : T('Show This File in {0}', files);
         frag.append(a);
       }
       node.replaceWith(frag);
@@ -372,7 +372,7 @@ function paintFileRefs(root = document) {
         a.className = 'plink fref'; a.dataset.fref = p.abs; a.dataset.line = String(p.line);
         if (p.col) a.dataset.col = String(p.col);
         if (p.end) a.dataset.end = String(p.end);
-        a.textContent = p.text; a.title = T('Open {0} at line {1}', baseName(p.abs), p.line);
+        a.textContent = p.text; a.title = T('Open {0} at Line {1}', baseName(p.abs), p.line);
         frag.append(a);
       }
       node.replaceWith(frag);
@@ -406,7 +406,7 @@ async function openFileAt(abs, line = 0, col = 0, end = 0) {
   const rows = lines.slice(start - 1, stop).map((l, k) => { const n = start + k; return `<div class="fv-row${line && n >= from && n <= to ? ' hit' : ''}"${n === from ? ' id="fv-hit"' : ''}><span class="fv-n">${n}</span><span class="fv-t">${esc(l) || ' '}</span></div>`; }).join('');
   const cut = start > 1 || stop < lines.length ? `<div class="fv-cut">${esc(T('Lines {0} to {1} of {2}', start, stop, lines.length))}</div>` : '';
   openModal(`<h2 class="fv-title"><span class="notranslate">${esc(baseName(abs))}</span>${line ? `<span class="fv-at notranslate">:${from}${to > from ? `-${to}` : ''}</span>` : ''}</h2><p class="sub notranslate fv-path">${esc(abs)}</p>${cut}<div class="fv-code notranslate">${rows}</div>
-    <div class="modal-actions"><button class="btn" data-x="reveal">${esc(T('Show in folder'))}</button><button class="btn" data-x="editor">${esc(T('Open in editor'))}</button><button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
+    <div class="modal-actions"><button class="btn" data-x="reveal">${esc(T('Show in Folder'))}</button><button class="btn" data-x="editor">${esc(T('Open in Editor'))}</button><button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
     el.classList.add('wide');
     el.querySelector('[data-x=close]').onclick = closeModal;
     el.querySelector('[data-x=reveal]').onclick = () => revealPath(abs);
@@ -428,7 +428,7 @@ function pictureItem(el) {
   const card = el.closest('[data-md-view]');
   const mime = (el.src.match(/^data:([^;,]+)/) || [])[1] || 'image/png';
   if (card) return { src: el.src, name: card.dataset.mdName || '', size: card.dataset.mdSize?.split('x').map(Number), mime };
-  return { src: el.src, name: el.alt && el.alt !== 'Browser preview' ? el.alt : (state.browserState?.title || 'Screenshot'), mime, hint: el.closest('.attach-thumbs') ? SENT_HINT : '' };
+  return { src: el.src, name: el.alt && el.alt !== 'Browser Preview' ? el.alt : (state.browserState?.title || 'Screenshot'), mime, hint: el.closest('.attach-thumbs') ? SENT_HINT : '' };
 }
 // Opens a picture of the chat, with the chat's other pictures before and after it (those on screen now: not the ones in
 // a folded block). The same picture shown twice, under a step and under the answer, is gone through once.
@@ -477,7 +477,7 @@ document.addEventListener('click', (e) => {
   const a = (m?.attachments || []).find((x) => x.kind === 'video' && (x.id || '') === aid);
   if (a) openFramesViewer(a);
 });
-// "Sound picture" on a sent sound (or video): the picture of it the AI was given with its Sound Sheet.
+// "Sound Picture" on a sent sound (or video): the picture of it the AI was given with its Sound Sheet.
 document.addEventListener('click', (e) => {
   const btn = e.target.closest?.('[data-soundpic]');
   if (!btn || e.button !== 0) return;
@@ -506,7 +506,7 @@ function openFramesViewer(a) {
     const pic = raw.get(f.data ? f.n : Number(f.same));
     return `<figure class="vf-tile${f.data ? '' : ' same'}"><button type="button" class="vf-pic" data-vf="${f.n}"${shape}><img loading="lazy" alt="" src="${frameUrl(pic)}"></button><figcaption><span class="notranslate">${esc(T('{0} #{1} frame', a.name, f.n))}</span><span class="vf-time">${esc(tileTime(f.t))}</span>${f.data ? '' : `<small>${esc(T('Same as #{0}', f.same))}</small>`}</figcaption></figure>`;
   }).join('');
-  const sub = [many(all.length, '1 frame, with the tag the AI sees under it.', '{0} frames, {1} per second, each with the tag the AI sees under it.', Number(a.fps) || 5), repeats ? T('{0} looked the same as the frame before, so they are not sent again.', repeats) : ''].filter(Boolean).join(' ');
+  const sub = [many(all.length, '1 frame, with the tag the AI sees under it.', '{0} frames, {1} per second, each with the tag the AI sees under it.', Number(a.fps) || 5), repeats ? T('{0} looked the same as the frame before, so they aren’t sent again.', repeats) : ''].filter(Boolean).join(' ');
   openModal(`<h2 class="notranslate">${esc(a.name)}</h2><p class="sub">${esc(sub)}</p><div class="vf-grid">${tiles}</div><div class="modal-actions"><button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
     el.classList.add('wide');
     el.querySelector('[data-x=close]').onclick = closeModal;
@@ -537,7 +537,7 @@ document.addEventListener('click', async (e) => {
 async function openTurnDiff(s, d, focus = '') {
   let net = d.fromTools ? null : await api(`/api/snapshots/net?sessionId=${encodeURIComponent(s.id)}&turn=${encodeURIComponent(d.turn || '')}`).catch(() => null);
   if (!net?.files?.length) { state.auxTab = 'files'; $('#side-panel').classList.remove('hidden'); renderAuxPane(); return; } // (no snapshot of this turn: the Files tab has the changes)
-  openModal(`<h2>${esc(T('Changes in this turn'))}</h2><p class="sub">${esc(T('{0} file(s) changed in this turn', net.files.length))}</p><div class="td-list">${turnDiffHtml(net, { esc, T, ic }, focus)}</div><div class="modal-actions"><button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
+  openModal(`<h2>${esc(T('Changes in This Turn'))}</h2><p class="sub">${esc(T('{0} file(s) changed in this turn', net.files.length))}</p><div class="td-list">${turnDiffHtml(net, { esc, T, ic }, focus)}</div><div class="modal-actions"><button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
     el.classList.add('wide');
     el.querySelector('[data-x=close]').onclick = closeModal;
     if (focus) setTimeout(() => el.querySelector('.td-file.focus')?.scrollIntoView({ block: 'start' }), 0);
@@ -566,7 +566,7 @@ function userTextHtml(text) {
     h += esc(text.slice(at, x.start));
     h += x.kind === 'link'
       ? `<a class="ulink${linkClass(x.href)}" data-href="${esc(x.href)}" href="${esc(x.href)}" target="_blank" rel="noopener">${esc(x.raw)}</a>`
-      : `<abbr class="tone" title="Tone tag: ${esc(x.meaning)}">${esc(text.slice(x.start, x.end))}</abbr>`;
+      : `<abbr class="tone" title="Tone Tag: ${esc(x.meaning)}">${esc(text.slice(x.start, x.end))}</abbr>`;
     at = x.end;
   }
   return h + esc(text.slice(at));
@@ -626,10 +626,10 @@ function toast(text, bad = false) { return notices.toast(text, bad); }
 function undoToast(text, undo) { return notices.undoToast(text, undo); }
 function openRecentNotices() {
   const list = notices.recent(); const time = (at) => new Date(at).toLocaleTimeString(timeLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  openModal(`<h2>${esc(T('Recent messages'))}</h2><p class="sub">${esc(T('The last {0} messages that came up in the corner, newest first. They are gone when Comedy Harness closes.', 20))}</p>${recentHtml(list, { esc, T, time })}
-    <div class="modal-actions">${list.length ? `<button class="btn" data-x="copy">${esc(T('Copy all'))}</button>` : ''}<button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
+  openModal(`<h2>${esc(T('Recent Messages'))}</h2><p class="sub">${esc(T('The last {0} messages that came up in the corner, newest first. They are gone when Comedy Harness closes.', 20))}</p>${recentHtml(list, { esc, T, time })}
+    <div class="modal-actions">${list.length ? `<button class="btn" data-x="copy">${esc(T('Copy All'))}</button>` : ''}<button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = closeModal;
-    const c = el.querySelector('[data-x=copy]'); if (c) c.onclick = async () => { const ok = await copyPlain([...el.querySelectorAll('.notice-row')].map((r) => [...r.children].map((x) => x.textContent).join('  ')).join('\n')); toast(ok ? 'Copied' : T('Could not copy.'), !ok); };
+    const c = el.querySelector('[data-x=copy]'); if (c) c.onclick = async () => { const ok = await copyPlain([...el.querySelectorAll('.notice-row')].map((r) => [...r.children].map((x) => x.textContent).join('  ')).join('\n')); toast(ok ? 'Copied' : T('Couldn’t copy'), !ok); };
   });
 }
 // Takes item i out of a list in the settings (a saved prompt, a memory) and offers to put it back where it was.
@@ -725,7 +725,7 @@ async function init() {
   loadPrWatches(); // PRs this app is watching (GitHub checks, reviews, merges): polled while any is active
   await loadDrafts();
   newChat({ anyDraft: true }); // the app opens on the home page (with what you were typing there); earlier chats are in the sidebar
-  // A window opened for one chat (desktop: Open in new window) shows that chat.
+  // A window opened for one chat (desktop: Open in New Window) shows that chat.
   const startChat = new URLSearchParams(location.search).get('chat');
   if (startChat && /^[\w-]{1,80}$/.test(startChat)) openSession(startChat).catch(() => {});
   else { const back = reloadedChat(); if (back && state.sessions.some((x) => x.id === back)) openSession(back).catch(() => {}); } // reloaded: the chat it was on
@@ -925,7 +925,7 @@ function paintRange(r) {
 }
 document.addEventListener('input', (e) => { if (e.target.matches?.('input[type=range]')) paintRange(e.target); });
 
-// Settings → Context length snaps to Ollama's stops (its own settings page offers the same fixed list, 4k to 256k).
+// Settings → Context Length snaps to Ollama's stops (its own settings page offers the same fixed list, 4k to 256k).
 // A saved value between stops (the old slider moved in 2k steps) shows on the nearest stop and is only replaced
 // when the slider is moved.
 const CTX_STOPS = [4096, 8192, 16384, 32768, 65536, 131072, 262144];
@@ -1091,7 +1091,7 @@ function contextLimit(m) {
   return m.ctx || 128000;
 }
 // Where auto-compaction counts from (public/context.js compactWindow): API models stop at 400k unless the user turned
-// that off in Settings → Models & keys → Prices & spending.
+// that off in Settings → Models & Keys → Prices & Spending.
 const compactLimit = (m) => compactWindow(contextLimit(m), { api: !!m && !isLocalModel(m), on: state.settings.apiCompact400k !== false });
 // ---- Ollama's context window (num_ctx). Ollama silently drops the start of a prompt that does not fit, and the
 // start is where the instructions and the tool list are: the model then stops using its tools mid-task. With the
@@ -1203,8 +1203,8 @@ async function withEffort(model, payload, extra, send) {
 
 function renderModelButton() {
   const m = activeModel();
-  $('#model-label').textContent = m ? (m.label || m.name) : T('No model');
-  $('#model-btn').title = m ? `${m.provider === 'ollama' ? 'Ollama' : providerName(m.provider)} · ${m.name}` : 'Model and effort';
+  $('#model-label').textContent = m ? (m.label || m.name) : T('No Model');
+  $('#model-btn').title = m ? `${m.provider === 'ollama' ? 'Ollama' : providerName(m.provider)} · ${m.name}` : 'Model and Effort';
   const bits = [];
   if (canThink(m)) bits.push(EFFORTS.find(([k]) => k === effortOf())[1]);
   const routed = isVirtualModel(m) && state.current?.lastRouted?.name ? state.current.lastRouted : null; // Auto: where it sent the last turn
@@ -1225,47 +1225,47 @@ function renderModelMenu() {
   // where: 'pinned' (with the filled pin that takes it off), 'recent' (with an x that takes it off), or '' in its
   // provider's list. A model that isn't pinned has a plain pin button that pins it, shown as the pointer is on its row
   // like a chat's (a right-click pins it too: contextmenu below).
-  const pinBtn = (x) => (isPinned.has(modelKey(x)) ? '' : `<button type="button" class="m-pin m-pin-add" data-pin-model="${esc(modelKey(x))}" title="${esc(T('Pin to the top'))}" aria-label="${esc(T('Pin to the top'))}">${ic('pin')}</button>`);
+  const pinBtn = (x) => (isPinned.has(modelKey(x)) ? '' : `<button type="button" class="m-pin m-pin-add" data-pin-model="${esc(modelKey(x))}" title="${esc(T('Pin to the Top'))}" aria-label="${esc(T('Pin to the Top'))}">${ic('pin')}</button>`);
   const row = (x, where = '') => {
-    const caps = (x.caps || []).filter((c) => ['vision', 'tools', 'thinking'].includes(c)).map((c) => `<span class="badge ${c}">${c}</span>`).join(' ');
+    const caps = (x.caps || []).filter((c) => ['vision', 'tools', 'thinking'].includes(c)).map((c) => `<span class="badge ${c}">${esc(Tl(c))}</span>`).join(' ');
     const info = x.provider === 'ollama' ? [x.params, fmtBytes(x.size)].filter(Boolean).join(' · ') : [ctxText(x.ctx, num), x.local && x.loaded === false ? T('not loaded') : ''].filter(Boolean).join(' · ');
     const find = `${x.label || ''} ${x.name} ${x.provider === 'ollama' ? 'ollama local' : `${providerName(x.provider)}${x.local ? ' local' : ''}`}`.toLowerCase();
     const side = where === 'pinned' ? `<button type="button" class="m-pin on" data-pin-model="${esc(modelKey(x))}" title="${esc(T('Unpin'))}" aria-label="${esc(T('Unpin'))}">${pinIcon(true)}</button>`
-      : where === 'recent' ? `<button type="button" class="m-pin" data-recent-x="${esc(modelKey(x))}" title="${esc(T('Remove from Recently used'))}" aria-label="${esc(T('Remove from Recently used'))}">${ic('x')}</button>${pinBtn(x)}` : pinBtn(x);
+      : where === 'recent' ? `<button type="button" class="m-pin" data-recent-x="${esc(modelKey(x))}" title="${esc(T('Remove from Recently Used'))}" aria-label="${esc(T('Remove from Recently Used'))}">${ic('x')}</button>${pinBtn(x)}` : pinBtn(x);
     const tip = x.name;
     return `<div class="m-item ${modelKey(x) === cur ? 'sel' : ''}" data-key="${esc(modelKey(x))}" data-find="${esc(find)}"${where ? ' data-recent="1"' : ''} title="${esc(tip)}" data-keep="title"><span class="notranslate">${esc(x.label || x.name)}</span> ${caps}<small>${esc(where ? `${x.provider === 'ollama' ? 'Ollama' : providerName(x.provider)}${info ? ` · ${info}` : ''}` : info)}</small>${side}</div>`;
   };
   const item = (x) => row(x); // one argument: it is used with .map
   const provs = configuredProviders();
-  let h = allModels().length > 8 ? `<div class="mm-search"><input type="search" id="mm-filter" placeholder="Filter models…" autocomplete="off" value="${esc(filterText)}"></div>` : '';
+  let h = allModels().length > 8 ? `<div class="mm-search"><input type="search" id="mm-filter" placeholder="Filter Models…" autocomplete="off" value="${esc(filterText)}"></div>` : '';
   h += '<div class="mm-list">';
   // Recently used (noteModelUsed): shown once there are enough models to scroll through, from the first model that
   // answered (it used to wait for a second one, so it never showed for someone who mostly uses one). A filter hides it,
   // so a search lists each model once.
   const recent = allModels().length > 6 ? (state.settings.recentModels || []).map((r) => allModels().find((x) => x.provider === r?.provider && x.name === r?.name)).filter(Boolean) : [];
   if (pins.length) h += `<div class="m-group">${esc(T('Pinned'))}</div>${pins.map((x) => row(x, 'pinned')).join('')}`; // the ones you keep, in the order you pinned them
-  if (recent.length) h += `<div class="m-group mm-recent"><span>${esc(T('Recently used'))}</span><button type="button" class="m-clear" data-recent-clear>${esc(T('Clear'))}</button></div>${recent.map((x) => row(x, 'recent')).join('')}`;
+  if (recent.length) h += `<div class="m-group mm-recent"><span>${esc(T('Recently Used'))}</span><button type="button" class="m-clear" data-recent-clear>${esc(T('Clear'))}</button></div>${recent.map((x) => row(x, 'recent')).join('')}`;
   const vms = virtualModels(); // Auto Router (lib/router.js): picks a model for each turn
   if (vms.length) h += `<div class="m-group">${esc(T('Auto Router'))}</div>${vms.map(item).join('')}`;
-  if (!provs.length) h += `<div class="m-group">Cloud models</div><div class="m-item" data-action="settings"><span>Add an API key in Settings → (${CLOUD_COUNT} providers)</span></div>`;
+  if (!provs.length) h += `<div class="m-group">Cloud Models</div><div class="m-item" data-action="settings"><span>Add an API key in Settings → (${CLOUD_COUNT} providers)</span></div>`;
   for (const p of provs) {
     h += `<div class="m-group notranslate">${esc(p.name)}</div>`;
     h += state.models.cloud.filter((x) => x.provider === p.id).map(item).join('');
     if (state.models.errors[p.id]) h += `<div class="m-item muted m-note" data-action="settings"><span>${ic('alert', 'inl')} ${esc(state.models.errors[p.id])}</span></div>`;
   }
-  h += '<div class="m-group">Ollama · on this computer</div>';
+  h += '<div class="m-group">Ollama · On This Computer</div>';
   h += state.models.ollamaOk ? (state.models.ollama.map(item).join('') || '<div class="m-item" data-action="models"><span>No local models yet. Get one →</span></div>')
     : `<div class="m-item muted" data-action="models"><span>Ollama isn’t reachable at ${esc(state.settings.ollamaUrl)}</span></div>`;
   for (const e of state.models.engineList || []) {
-    h += `<div class="m-group"><span class="notranslate">${esc(e.name)}</span> · ${esc(T('on this computer'))}</div>`;
+    h += `<div class="m-group"><span class="notranslate">${esc(e.name)}</span> · ${esc(Tl('on this computer'))}</div>`;
     h += state.models.engines.filter((x) => x.provider === e.id).map(item).join('') || `<div class="m-item muted" data-action="engines"><span>${esc(T('No models loaded'))}</span></div>`;
   }
-  h += `<div class="mm-none muted hidden">${esc(T('No matching models.'))}</div></div>`;
+  h += `<div class="mm-none muted hidden">${esc(T('No matching models'))}</div></div>`;
   h += `<div class="mm-row effort"><span>Effort${canThink(m) ? '' : '<small>This model has no thinking control</small>'}</span><div class="seg">${EFFORTS.map(([k, l]) => `<button data-effort="${k}" class="${k === effortOf() && canThink(m) ? 'on' : ''}" ${canThink(m) ? '' : 'disabled'}>${l}</button>`).join('')}</div></div>`;
-  h += `<label class="mm-row"><span>Web search<small>Let the AI look things up online when it helps</small></span><input type="checkbox" class="switch" id="web-switch" ${state.settings.webSearch !== false ? 'checked' : ''}></label>`;
+  h += `<label class="mm-row"><span>Web Search<small>Let the AI look things up online when it helps</small></span><input type="checkbox" class="switch" id="web-switch" ${state.settings.webSearch !== false ? 'checked' : ''}></label>`;
   // The model above belongs to this chat only; new chats start with the one used last (newChatModel).
-  h += '<div class="mm-row"><span>New chats<small>Start with the model you used last</small></span></div>';
-  h += '<div class="m-sep"></div><div class="m-item" data-action="keys"><span>API keys and providers…</span></div><div class="m-item" data-action="models"><span>Manage local models…</span></div>';
+  h += '<div class="mm-row"><span>New Chats<small>Start with the model you used last</small></span></div>';
+  h += '<div class="m-sep"></div><div class="m-item" data-action="keys"><span>API Keys and Providers…</span></div><div class="m-item" data-action="models"><span>Manage Local Models…</span></div>';
   menu.innerHTML = h;
   if (at) $('.mm-list', menu).scrollTop = at;
   reserveBold(menu);
@@ -1362,7 +1362,7 @@ function newChatModel() {
   const c = state.settings.lastModel || newest || state.settings.defaultModel; // the list isn't loaded yet
   return c?.name ? { provider: c.provider, name: c.name } : null;
 }
-// The model menu's "Recently used": the last few models that answered you, newest first, so a model used a moment ago
+// The model menu's "Recently Used": the last few models that answered you, newest first, so a model used a moment ago
 // is one click away instead of a search or a scroll through every provider. Only picking one doesn't put it there.
 const RECENT_MODELS = 5;
 // The pin in the model menu: keeps a model at its top (settings.pinnedModels).
@@ -1412,7 +1412,7 @@ function recentFromChats() {
   state.settings.recentModels = [...used.values()].slice(0, RECENT_MODELS);
   api('/api/settings', { method: 'PUT', body: JSON.stringify({ recentModels: state.settings.recentModels }) }).catch(() => {});
 }
-// The folder a new chat starts in: none (No project), unless Settings → General names a real default folder. The
+// The folder a new chat starts in: none (No Project), unless Settings → General names a real default folder. The
 // home folder is not one (even when a project points at it, like the VICTUS project: launch picked that), and
 // neither is the app's own folder, an old default.
 function startFolder() {
@@ -1460,13 +1460,13 @@ function branchNav(s, m) {
 // /handoff (public/handoff.js): a new chat in the same folder that starts from a brief of this one (what was asked,
 // the files changed, the commands run, the decisions, what is still open), edited here before it is sent.
 function openHandoff(s, goal = '') {
-  if (!s.messages.some((m) => m.role === 'user')) { toast(T('Nothing to hand off yet.')); return; }
-  openModal(`<h2>${esc(T('Handoff to a new chat'))}</h2>
+  if (!s.messages.some((m) => m.role === 'user')) { toast(T('Nothing to hand off yet')); return; }
+  openModal(`<h2>${esc(T('Handoff to a New Chat'))}</h2>
     <p class="sub">${esc(T('A new chat in the same folder starts from a short brief of this one. Edit it before it is sent.'))}</p>
-    <div class="field"><label for="ho-goal">${esc(T('Next goal'))}</label><input type="text" id="ho-goal" value="${esc(goal)}" placeholder="${esc(T('What the new chat should do next'))}"></div>
-    <label class="check"><input type="checkbox" id="ho-sum" checked> <span>${esc(T('Add a summary written by the model'))} <span class="muted">${esc(T('One more model call.'))}</span></span></label>
-    <div class="field"><label for="ho-draft">${esc(T('First message'))}</label><textarea id="ho-draft" rows="11" class="notranslate" spellcheck="false"></textarea></div>
-    <div class="modal-actions"><div class="spacer"></div><button class="btn" data-x="close">${esc(T('Cancel'))}</button><button class="btn primary" data-x="go">${esc(T('Start new chat'))}</button></div>`, (el) => {
+    <div class="field"><label for="ho-goal">${esc(T('Next Goal'))}</label><input type="text" id="ho-goal" value="${esc(goal)}" placeholder="${esc(T('What the new chat should do next'))}"></div>
+    <label class="check"><input type="checkbox" id="ho-sum" checked> <span>${esc(T('Add a summary written by the model'))} <span class="muted">${esc(T('One more model call'))}</span></span></label>
+    <div class="field"><label for="ho-draft">${esc(T('First Message'))}</label><textarea id="ho-draft" rows="11" class="notranslate" spellcheck="false"></textarea></div>
+    <div class="modal-actions"><div class="spacer"></div><button class="btn" data-x="close">${esc(T('Cancel'))}</button><button class="btn primary" data-x="go">${esc(T('Start New Chat'))}</button></div>`, (el) => {
     const draft = $('#ho-draft', el);
     let summary = '';
     let edited = false;
@@ -1504,7 +1504,7 @@ function openTree(s) {
   const branches = listBranches(t);
   const rows = branches.map((b) => `<div class="model-row" data-leaf="${esc(b.leafId)}"><div class="grow"><div class="mr-name notranslate" style="white-space:normal">#${b.index} ${esc(b.label)}</div>
       <div class="mr-info">${esc([many(b.turns, '1 turn', '{0} turns'), b.updated ? rel(b.updated) : '', b.active ? T('the one shown') : ''].filter(Boolean).join(' · '))}</div></div>
-      ${b.active ? '' : `<button class="btn small" data-k="sum">${esc(T('Summarize into this branch'))}</button><button class="btn small primary" data-k="go">${esc(T('Switch to branch'))}</button>`}</div>`).join('');
+      ${b.active ? '' : `<button class="btn small" data-k="sum">${esc(T('Summarize into This Branch'))}</button><button class="btn small primary" data-k="go">${esc(T('Switch to Branch'))}</button>`}</div>`).join('');
   openModal(`<h2>${esc(T('Branches'))}</h2><p class="sub">${esc(T('Edit and retry keep earlier versions as branches.'))}</p>
     ${branches.length > 1 ? rows : `<p class="empty-note">${esc(T('This chat has one branch. Edit a message or retry an answer to start another.'))}</p>`}
     <div class="modal-actions"><div class="spacer"></div><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
@@ -1526,7 +1526,7 @@ function openTree(s) {
       const sum = row.querySelector('[data-k=sum]');
       if (sum) sum.onclick = async () => {
         const r = summarizeBranch(t, leaf);
-        if (!r.ok) { toast(T('Nothing on that branch to summarize.')); return; }
+        if (!r.ok) { toast(T('Nothing on that branch to summarize')); return; }
         sum.disabled = true; sum.textContent = T('Summarizing…');
         let text = '';
         try { text = String(await complete(modelInfo(s.model) || activeModel(), r.messages) || '').trim(); } catch (e) { toast(e.message, true); }
@@ -1563,7 +1563,7 @@ function forkChat(s, upTo = null) {
   const f = state.current;
   f.messages = copy;
   touch(f); renderMessages(); renderSidebar();
-  toast(T('Forked conversation'));
+  toast(T('Forked chat'));
 }
 
 // ---- Git, GitHub and environments (public/gitpane.js, public/envpane.js): what those panes need from the app.
@@ -1584,7 +1584,7 @@ function envCtx(s) {
     api, esc, T, toast, confirmDialog, formDialog, openModal, closeModal, putSettings,
     pickFolder: async (start) => {
       const p = await pickFolderNative(start || '', 'folder');
-      if (p === undefined) { toast(T('The folder picker is not available here. Type the path instead.'), true); return null; }
+      if (p === undefined) { toast(T('The folder picker isn’t available here. Type the path instead.'), true); return null; }
       return p || null;
     },
     ...(s ? { applyEnvironment: (env) => applyEnvironmentToChat(s, env) } : {}),
@@ -1607,7 +1607,7 @@ async function refreshProjectsAndRender(proj) {
   if (proj?.id) state.expandedProjects.add(proj.id);
   renderSidebar(); renderHeader();
 }
-// The environment picked in Environments → Use here: its folder, checkout and permission become this chat's.
+// The environment picked in Environments → Use Here: its folder, checkout and permission become this chat's.
 async function applyEnvironmentToChat(s, env) {
   if (!s || !env) return;
   if (isRunning(s.id)) throw new Error(T('Wait for the current run to finish.'));
@@ -1704,13 +1704,13 @@ async function refreshPrPill(s, force = false) {
   const merged = pr.state === 'merged' || pr.merged;
   const sum = c.pr ? prChecks(c.pr) : { overall: watch?.checks?.overall || 'none' };
   const tone = merged ? 'merged' : pr.state === 'closed' ? 'closed' : sum.overall === 'fail' ? 'bad' : sum.overall === 'pass' ? 'ok' : 'wait';
-  const statusText = merged ? T('Merged') : pr.state === 'closed' ? T('Closed') : sum.overall === 'fail' ? T('Checks failing') : sum.overall === 'pass' ? T('Checks passing') : sum.overall === 'pending' ? T('Checks running') : T('No checks');
+  const statusText = merged ? T('Merged') : pr.state === 'closed' ? T('Closed') : sum.overall === 'fail' ? T('Checks Failing') : sum.overall === 'pass' ? T('Checks Passing') : sum.overall === 'pending' ? T('Checks Running') : T('No Checks');
   const watched = !!(watch?.active && watch.number === pr.number);
   pill.dataset.number = pr.number;
   pill.className = `pr-pill tone-${tone}${watched ? ' watched' : ''}`;
   pill.innerHTML = `${ic('git-pr')}<span class="pr-num notranslate">#${esc(pr.number)}</span><span class="pr-dot"></span>${watched ? `<span class="pr-watch">${ic(watch.autoFix ? 'zap' : 'eye')}</span>` : ''}`;
   const counts = c.pr?.checks?.length ? prCheckCounts(c.pr.checks) : null;
-  pill.title = `${T('Pull request #{0}', pr.number)}${pr.title ? ` · ${pr.title}` : ''}\n${statusText}${counts ? `: ${T('{0} passing', counts.passed)}, ${T('{0} failing', counts.failed)}, ${T('{0} pending', counts.pending)}` : ''}${watched ? `\n${watch.autoFix ? T('Watched: auto-fix is on') : T('Watched')}` : ''}`;
+  pill.title = `${T('Pull Request #{0}', pr.number)}${pr.title ? ` · ${pr.title}` : ''}\n${statusText}${counts ? `: ${T('{0} passing', counts.passed)}, ${T('{0} failing', counts.failed)}, ${T('{0} pending', counts.pending)}` : ''}${watched ? `\n${watch.autoFix ? T('Watched: auto-fix is on') : T('Watched')}` : ''}`;
   pill.setAttribute('data-keep', 'title data-tip');
 }
 
@@ -1795,7 +1795,7 @@ async function handlePrEvent(chatId, w, ev) {
   }
 }
 function prEventText(type, n) {
-  return type === 'checks_failed' ? T('PR #{0}: checks failed', n) : type === 'conflicts' ? T('PR #{0} has merge conflicts', n) : T('PR #{0} has new review comments', n);
+  return type === 'checks_failed' ? T('PR #{0}: checks failed', n) : type === 'conflicts' ? T('PR #{0} has merge conflicts.', n) : T('PR #{0} has new review comments.', n);
 }
 function prFixPrompt(ev, n) {
   const lines = [];
@@ -1854,7 +1854,7 @@ function sendPromptTo(s, text, extra = {}) {
     q.push(text); state.autoQueued.set(s.id, q);
     return;
   }
-  if (!s.model?.name) { const m = activeModel(); if (!m) { toast('No model available yet. Add an API key in Settings → Models & keys, or start Ollama.', true); return; } s.model = { provider: m.provider, name: m.name }; }
+  if (!s.model?.name) { const m = activeModel(); if (!m) { toast('No model available yet. Add an API key in Settings → Models & Keys, or start Ollama.', true); return; } s.model = { provider: m.provider, name: m.name }; }
   s.messages.push({ id: uid(), role: 'user', content: text, attachments: [], ts: Date.now(), ...extra });
   touch(s, true);
   if (state.current?.id === s.id) { follow.on = true; renderMessages(); updateComposer(); }
@@ -1873,7 +1873,7 @@ function setFocusMode(on, save = true) {
 function toggleFocusMode() {
   const on = !document.body.classList.contains('focus-mode');
   setFocusMode(on);
-  toast(on ? T('Focus mode on') : T('Focus mode off'));
+  toast(on ? T('Focus Mode on') : T('Focus Mode off'));
 }
 
 // ---- Update button (lib/selfupdate.js), left of Focus mode: only when GitHub has a newer release than this copy and
@@ -1895,16 +1895,16 @@ async function startSelfUpdate() {
   if (!updateInfo) return;
   // Ask again now: a newer release may be out, or the folder's changes were committed since the button last checked.
   const now = await api('/api/self-update?force=1').catch(() => null);
-  if (now && now.state !== 'available') { refreshUpdateButton(); toast(now.state === 'current' ? T('Already up to date.') : T('No update is ready: a newer release on GitHub needs every check green first.')); return; }
+  if (now && now.state !== 'available') { refreshUpdateButton(); toast(now.state === 'current' ? T('Already up to date') : T('No update is ready: a newer release on GitHub needs every check green first.')); return; }
   const st = now || updateInfo;
   updateInfo = st;
   if (st.mode === 'release' && st.plan) {
     const a = st.plan.asset || {};
     const mb = a.size ? dec(a.size / 1048576) : '?';
-    if (!await confirmDialog(T('Update to {0}?', st.plan.version || st.plan.tag), `${T('Download {0} ({1} MB) from GitHub Releases and verify its SHA-256 checksum before installing.', a.name || '', mb)}${window.comedyDesktop ? ` ${T('Comedy Harness then closes, installs it and opens again. Your chats stay.')}` : ''}`, T('Download and install'), T('Cancel'))) return;
+    if (!await confirmDialog(T('Update to {0}?', st.plan.version || st.plan.tag), `${T('Download {0} ({1} MB) from GitHub Releases and verify its SHA-256 checksum before installing.', a.name || '', mb)}${window.comedyDesktop ? ` ${T('Comedy Harness then closes, installs it and opens again. Your chats stay.')}` : ''}`, T('Download and Install'), T('Cancel'))) return;
     toast(T('Downloading {0}…', a.name || ''));
     const r = await api('/api/self-update/confirm', { method: 'POST', body: JSON.stringify({ confirm: true, tag: st.plan.tag }) }).catch((e) => ({ error: e.message }));
-    if (r?.error || r?.ok === false) { toast(r.error || T('It did not work.'), true); refreshUpdateButton(true); return; }
+    if (r?.error || r?.ok === false) { toast(r.error || T('It didn’t work.'), true); refreshUpdateButton(true); return; }
     if (r.applied) {
       toast(T('Downloaded and checked. Comedy Harness closes now, installs it and opens again.'));
       return;
@@ -1917,7 +1917,7 @@ async function startSelfUpdate() {
           : r.applyReason === 'shared-dir' ? T('Downloaded and checked: {0}. Install it yourself: the folder Comedy Harness is in also holds other files, and an update replaces the whole folder.', r.file)
             : T('Downloaded and checked: {0}. Run it to install the new version.', r.file));
       api('/api/open-ide', { method: 'POST', body: JSON.stringify({ folder: dir, target: 'explorer' }) }).catch(() => {});
-    } else toast(T('Updated.'));
+    } else toast(T('Updated'));
     return;
   }
   if (st.blocker) {
@@ -1930,7 +1930,7 @@ async function startSelfUpdate() {
   }
   const n = st.remote?.behind || 1;
   const body = `${n === 1 ? T('The newest release on GitHub has 1 change you don’t have yet, and every check on it passed.') : T('The newest release on GitHub has {0} changes you don’t have yet, and every check on it passed.', n)} ${window.comedyDesktop ? T('Comedy Harness closes, gets them, rebuilds itself and opens again. Your chats stay.') : T('A window gets them and rebuilds the desktop app. Start this browser version again afterwards. Your chats stay.')}`;
-  if (!await confirmDialog(T('Update to {0}?', releaseName(st)), body, T('Update now'), T('Not now'))) return;
+  if (!await confirmDialog(T('Update to {0}?', releaseName(st)), body, T('Update Now'), T('Not Now'))) return;
   const r = await api('/api/self-update/run', { method: 'POST' }).catch((e) => ({ error: e.message }));
   if (r?.error) { toast(r.error, true); refreshUpdateButton(); return; }
   if (r?.restart) {
@@ -1948,7 +1948,7 @@ function setOffline(off) {
   netState.online = !off;
   if (!off) netState.hidden = false; // the next time it goes offline, the notice shows again
   $('#offline-note')?.classList.toggle('hidden', !off || netState.hidden);
-  if ($('#offline-badge')) $('#offline-badge').hidden = !off; // "OFFLINE" next to the HARNESS tag
+  if ($('#offline-badge')) $('#offline-badge').hidden = !off; // "Offline" next to the HARNESS tag
   clearTimeout(netState.again); if (off) netState.again = setTimeout(() => checkNet(true), 10000);
 }
 async function checkNet(force = false) {
@@ -1958,7 +1958,7 @@ async function checkNet(force = false) {
 function openOfflineList() {
   const items = NEEDS_INTERNET.map((f) => `<li><b>${esc(T(f.name))}</b><span class="muted">${esc(T(f.note))}</span></li>`).join('');
   const works = WORKS_OFFLINE.map((w) => esc(T(w))).join(' · ');
-  openModal(`<h2>${esc(T('What won’t work offline'))}</h2><p class="sub">${esc(T('These need the internet. Everything else keeps working on this PC.'))}</p><ul class="offline-list">${items}</ul><p class="offline-works"><b>${esc(T('Still works:'))}</b> ${works}</p><div class="modal-actions"><button class="btn primary" data-x="ok">${esc(T('OK'))}</button></div>`, (el) => {
+  openModal(`<h2>${esc(T('What Won’t Work Offline'))}</h2><p class="sub">${esc(T('These need the internet. Everything else keeps working on this PC.'))}</p><ul class="offline-list">${items}</ul><p class="offline-works"><b>${esc(T('Still works:'))}</b> ${works}</p><div class="modal-actions"><button class="btn primary" data-x="ok">${esc(T('OK'))}</button></div>`, (el) => {
     el.querySelector('[data-x=ok]').onclick = () => closeModal();
   });
   backdropCloses();
@@ -1968,7 +1968,7 @@ function makeSession(over = {}) {
   const ws = opts.noFolder ? '' : opts.workspace || state.settings.defaultWorkspace || state.info.home;
   const proj = projectForWs(ws);
   return {
-    id: uid(), title: 'New Conversation', created: Date.now(), updated: Date.now(),
+    id: uid(), title: NEW_CHAT, created: Date.now(), updated: Date.now(),
     model: newChatModel(), mode: 'agent', think: state.settings.think,
     permission: proj?.permissions?.toolApproval || permOf(null),
     checkoutMode: proj?.checkoutMode || 'local',
@@ -2058,7 +2058,7 @@ async function openSession(id) {
   state.activeProjectId = proj?.id || null;
   if (proj) state.expandedProjects.add(proj.id);
   renderAll();
-  if (s.messages.length && ['New chat', 'New Conversation'].includes(s.title) && !isRunning(s.id)) touch(s, true, true); // (from before chats were named without a model)
+  if (s.messages.length && isUnnamed(s.title) && !isRunning(s.id)) touch(s, true, true); // (from before chats were named without a model)
   closeSidebarMobile();
   // Queued here, but you were in another chat when the reply finished (or the app closed first): the first waits in
   // the box when it is empty, the rest stay queued above it.
@@ -2198,7 +2198,7 @@ function orphanDraft(ws, noFolder) {
   return best;
 }
 
-// ---- quotes ("Ask about this", public/messagebox.js): select text in a message and press the button that comes up,
+// ---- quotes ("Ask About This", public/messagebox.js): select text in a message and press the button that comes up,
 // or press Quote under a message. The quote waits above the box as a chip, goes with your next message (shown above
 // it, like a reply: click it to see where it came from), and the AI reads it right before your words.
 function renderQuotes() {
@@ -2234,7 +2234,7 @@ function showSelQuote() {
   if (!selBtn.el) {
     selBtn.el = document.createElement('button');
     selBtn.el.type = 'button'; selBtn.el.className = 'sel-quote';
-    selBtn.el.innerHTML = `${ic('reply')}<span>${esc(T('Ask about this'))}</span>`;
+    selBtn.el.innerHTML = `${ic('reply')}<span>${esc(T('Ask About This'))}</span>`;
     selBtn.el.addEventListener('mousedown', (e) => e.preventDefault()); // the selection stays while the button is pressed
     selBtn.el.addEventListener('click', () => { const q = selBtn.q; hideSelQuote(); getSelection()?.removeAllRanges(); addQuote(q); });
     document.body.append(selBtn.el);
@@ -2254,7 +2254,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selBtn.e
 function goToQuote(msgId, i) {
   const m = state.current?.messages.find((x) => x.id === msgId); const q = m?.quotes?.[i]; if (!q) return;
   const el = q.msg && document.getElementById(`m-${q.msg}`);
-  if (!el) { toast(T('That message is not in this chat any more.')); return; }
+  if (!el) { toast(T('That message isn’t in this chat any more.')); return; }
   follow.on = false;
   el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   const range = !q.whole && findTextRange(el.querySelector('.bubble, .md.body') || el, q.text);
@@ -2312,7 +2312,7 @@ const saveTimers = new Map();
 // keepTime: a settings-only change (model, mode, pin, rename…) saves the chat without moving it to the top.
 // A chat without a name gets one from what is in it (public/chattitle.js). s.autoNamed is the name the app gave: the
 // model's, or a chess opponent's, may still take its place, and one you wrote never changes.
-const unnamed = (s) => ['New chat', 'New Conversation'].includes(s.title) || (!!s.autoNamed && s.title === s.autoNamed);
+const unnamed = (s) => ['New Chat', 'New Conversation', 'New chat'].includes(s.title) || (!!s.autoNamed && s.title === s.autoNamed);
 function nameChat(s) {
   if (!state.settings.autoTitle || s.subagent || !unnamed(s)) return;
   const name = titleFromMessages(s.messages, T);
@@ -2373,14 +2373,14 @@ addEventListener('pagehide', () => {
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushSaves(); });
 
-// Deleting a chat puts it in "Recently deleted" for 30 days (lib/trash.js). Nothing is asked, as it can come back: the bar
+// Deleting a chat puts it in "Recently Deleted" for 30 days (lib/trash.js). Nothing is asked, as it can come back: the bar
 // at the bottom has Undo. A reply still being written is stopped first, and what it wrote so far is saved with the chat.
 async function deleteSession(id) {
   const s = state.sessions.find((x) => x.id === id) || state.loaded.get(id);
   if (isRunning(id) && !(await confirmDialog(T('Delete this chat?'), T('The AI is still working in it. Deleting the chat stops it.'), T('Delete')))) return;
   const { gone, error } = await trashChats([id]);
-  if (!gone.size) { toast(error || T('It did not work.'), true); return; }
-  undoToast(T('“{0}” is in Recently deleted', shownTitle(s?.title).slice(0, 60)), () => restoreChats([id], true));
+  if (!gone.size) { toast(error || T('It didn’t work.'), true); return; }
+  undoToast(T('“{0}” is in Recently Deleted', shownTitle(s?.title).slice(0, 60)), () => restoreChats([id], true));
 }
 async function trashChats(ids) {
   for (const id of ids) {
@@ -2441,7 +2441,7 @@ async function editTags(id) {
 // The tools over a list of chats to tick: a filter by title or #tag, Select all (of the ones the filter shows), Select none,
 // and how many are ticked. One per row: .cp-row with data-text and a checkbox.
 const pickRow = (s, on = false) => `<label class="check cp-row" data-text="${esc(fold(`${shownTitle(s.title)} ${(s.tags || []).map((t) => `#${t}`).join(' ')}`))}"><input type="checkbox" value="${esc(s.id)}" ${on ? 'checked' : ''}> <span><span class="notranslate">${esc(shownTitle(s.title))}</span>${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${(s.tags || []).map((t) => `<span class="s-tag notranslate">#${esc(t)}</span>`).join('')}</span></label>`;
-const pickTools = () => `<div class="field cp-tools"><input type="text" id="cp-filter" placeholder="${esc(T('Filter by title or #tag'))}" aria-label="${esc(T('Filter by title or #tag'))}"><button type="button" class="btn small" data-cp="all">${esc(T('Select all'))}</button><button type="button" class="btn small" data-cp="none">${esc(T('Select none'))}</button></div>`;
+const pickTools = () => `<div class="field cp-tools"><input type="text" id="cp-filter" placeholder="${esc(T('Filter by Title or #tag'))}" aria-label="${esc(T('Filter by Title or #tag'))}"><button type="button" class="btn small" data-cp="all">${esc(T('Select All'))}</button><button type="button" class="btn small" data-cp="none">${esc(T('Select None'))}</button></div>`;
 function wirePicker(el, onCount) {
   const rows = $$('.cp-row', el); const boxes = rows.map((r) => r.querySelector('input')); const ids = () => boxes.filter((c) => c.checked).map((c) => c.value);
   const count = () => { const n = ids().length; $('#cp-count', el).textContent = n ? T('{0} selected', num(n)) : ''; el.querySelector('[data-cp=none]').disabled = !n; onCount?.(n); };
@@ -2455,11 +2455,11 @@ function wirePicker(el, onCount) {
 function openChatPicker(preselect = []) {
   const picked = new Set(preselect);
   const rows = [...state.sessions].sort((a, b) => b.updated - a.updated).map((s) => pickRow(s, picked.has(s.id))).join('');
-  openModal(`<h2>${esc(T('Select chats'))}</h2>
+  openModal(`<h2>${esc(T('Select Chats'))}</h2>
     ${pickTools()}
-    <div class="cp-list">${rows || `<p class="empty-note">${esc(T('No conversations yet.'))}</p>`}</div>
+    <div class="cp-list">${rows || `<p class="empty-note">${esc(T('No chats yet'))}</p>`}</div>
     <div class="modal-actions cp-actions"><span class="muted" id="cp-count"></span><div class="spacer"></div>
-      <button class="btn" data-b="archive">${esc(T('Archive selected'))}</button><button class="btn" data-b="unarchive">${esc(T('Unarchive selected'))}</button><button class="btn" data-b="tag">${esc(T('Tag selected…'))}</button><button class="btn" data-b="export">${esc(T('Export selected'))}</button><button class="btn danger" data-b="delete">${esc(T('Delete selected'))}</button><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
+      <button class="btn" data-b="archive">${esc(T('Archive Selected'))}</button><button class="btn" data-b="unarchive">${esc(T('Unarchive Selected'))}</button><button class="btn" data-b="tag">${esc(T('Tag Selected…'))}</button><button class="btn" data-b="export">${esc(T('Export Selected'))}</button><button class="btn danger" data-b="delete">${esc(T('Delete Selected'))}</button><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
     const ids = wirePicker(el, (n) => el.querySelectorAll('[data-b]').forEach((b) => { b.disabled = !n; }));
     el.querySelector('[data-x=close]').onclick = closeModal;
     el.querySelectorAll('[data-b]').forEach((b) => b.onclick = async () => {
@@ -2468,7 +2468,7 @@ function openChatPicker(preselect = []) {
       if (act === 'archive' || act === 'unarchive') { if (await setArchived(list, act === 'archive')) openChatPicker(list); return; }
       if (act === 'export') { await exportSessions(list, false); return; }
       if (act === 'tag') {
-        const v = await formDialog(T('Tag selected chats'), [{ key: 'tag', label: T('Tag'), required: true, placeholder: 'work' }], T('Add'));
+        const v = await formDialog(T('Tag Selected Chats'), [{ key: 'tag', label: T('Tag'), required: true, placeholder: 'work' }], T('Add'));
         if (v && parseTags(v.tag)[0]) {
           const r = await api('/api/sessions/bulk', { method: 'POST', body: JSON.stringify({ ids: list, action: 'tag', tag: parseTags(v.tag)[0] }) }).catch((e) => ({ error: e.message, results: [] }));
           if (r.error) toast(r.error, true);
@@ -2478,7 +2478,7 @@ function openChatPicker(preselect = []) {
         openChatPicker(list); return;
       }
       if (act === 'delete') {
-        if (!(await confirmDialog(many(list.length, 'Delete 1 chat?', 'Delete {0} chats?'), T('They wait in Recently deleted for 30 days, where you can bring them back.'), T('Delete')))) { openChatPicker(list); return; }
+        if (!(await confirmDialog(many(list.length, 'Delete 1 chat?', 'Delete {0} chats?'), T('They wait in Recently Deleted for 30 days, where you can bring them back.'), T('Delete')))) { openChatPicker(list); return; }
         closeModal(); const { gone, error } = await trashChats(list); if (error) toast(error, true); if (!gone.size) return;
         undoToast(many(gone.size, 'Deleted 1 chat', 'Deleted {0} chats'), () => restoreChats([...gone]));
       }
@@ -2488,7 +2488,7 @@ function openChatPicker(preselect = []) {
 async function renameSession(id) {
   const s = state.loaded.get(id) || fromTree(await api(`/api/sessions/${encodeURIComponent(id)}`));
   state.loaded.set(id, s);
-  const name = await promptDialog('Rename chat', s.title, 'Rename');
+  const name = await promptDialog('Rename Chat', s.title, 'Rename');
   if (name == null || !name.trim()) return;
   s.title = name.trim().slice(0, 120);
   touch(s, true, true);
@@ -2544,7 +2544,7 @@ function renderProjects() {
   const q = state.projectFilter.trim().toLowerCase();
   const projs = (state.projects || []).filter((p) => !q || p.name.toLowerCase().includes(q) || p.path.toLowerCase().includes(q));
   if (!projs.length) {
-    el.innerHTML = `<div class="proj-empty">${q ? 'No matching projects.' : 'No projects yet. Click + to add a folder.'}</div>`;
+    el.innerHTML = `<div class="proj-empty">${q ? 'No matching projects' : 'No projects yet. Click + to add a folder.'}</div>`;
     return;
   }
   el.innerHTML = projs.map((p) => {
@@ -2552,16 +2552,16 @@ function renderProjects() {
     const chats = state.sessions.filter((s) => chatProject(s)?.id === p.id && (state.showArchived || !s.archived)).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updated - a.updated);
     const active = state.activeProjectId === p.id || chatProject(state.current)?.id === p.id;
     const children = open ? `<div class="proj-children">${chats.length
-      ? chats.map((c) => `<div class="proj-chat ${state.current?.id === c.id ? 'on' : ''}" draggable="true" data-open-id="${esc(c.id)}" title="${esc(shownTitle(c.title))}" data-keep="title">${runDot(c.id)}<span class="t">${esc(shownTitle(c.title))}${c.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(c.id)}${tagsHtml(c, 2)}</span><span class="age">${c.pinned ? pinIcon() : ''}${rel(c.updated)}</span><button class="icon-btn pc-del" data-chat-del title="Delete chat">${ic('x')}</button></div>`).join('')
-      : '<div class="proj-empty">No conversations yet. Drag one here.</div>'}</div>` : '';
+      ? chats.map((c) => `<div class="proj-chat ${state.current?.id === c.id ? 'on' : ''}" draggable="true" data-open-id="${esc(c.id)}" title="${esc(shownTitle(c.title))}" data-keep="title">${runDot(c.id)}<span class="t">${esc(shownTitle(c.title))}${c.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(c.id)}${tagsHtml(c, 2)}</span><span class="age">${c.pinned ? pinIcon() : ''}${rel(c.updated)}</span><button class="icon-btn pc-del" data-chat-del title="Delete Chat">${ic('x')}</button></div>`).join('')
+      : '<div class="proj-empty">No chats yet. Drag one here.</div>'}</div>` : '';
     return `<div class="proj-item ${active ? 'active' : ''} ${open ? 'open' : 'closed'} ${chats.length ? 'has-items' : ''}" data-proj="${esc(p.id)}">
       <div class="proj-head" draggable="true" title="${esc(p.path)} (${open ? 'Click to collapse' : 'Closed — click to expand'}. Drag to reorder.)">
         <span class="proj-ico">${ic(open ? 'folder' : 'folder-closed')}</span>
         <span class="proj-name">${esc(p.name)}</span>
-        ${!open && chats.length ? `<span class="proj-closed-pill" title="${chats.length} hidden conversation${chats.length === 1 ? '' : 's'}">${chats.length}</span>` : ''}
+        ${!open && chats.length ? `<span class="proj-closed-pill" title="${chats.length} hidden chat${chats.length === 1 ? '' : 's'}">${chats.length}</span>` : ''}
         <span class="proj-actions">
-          <button class="icon-btn" data-pact="new" title="New conversation in ${esc(p.name)}">${ic('plus')}</button>
-          <button class="icon-btn" data-pact="settings" title="Project settings">${ic('sliders')}</button>
+          <button class="icon-btn" data-pact="new" title="New Chat in ${esc(p.name)}">${ic('plus')}</button>
+          <button class="icon-btn" data-pact="settings" title="Project Settings">${ic('sliders')}</button>
           <button class="icon-btn" data-pact="remove" title="Remove from Projects">${ic('x')}</button>
         </span>
       </div>
@@ -2574,7 +2574,7 @@ function renderSidebar() {
   // Recently deleted: at the top, above Pinned, so a chat deleted a moment ago comes back without scrolling past every
   // conversation (it used to be the last thing in the list).
   const trash = $('#trash-slot');
-  if (trash) trash.innerHTML = state.trashCount ? `<button type="button" class="sb-archived sb-trash" id="open-trash">${ic('trash', 'inl')} ${esc(T('Recently deleted ({0})', num(state.trashCount)))}</button>` : '';
+  if (trash) trash.innerHTML = state.trashCount ? `<button type="button" class="sb-archived sb-trash" id="open-trash">${ic('trash', 'inl')} ${esc(T('Recently Deleted ({0})', num(state.trashCount)))}</button>` : '';
   renderPinned();
   renderProjects();
   const list = $('#session-list');
@@ -2585,7 +2585,7 @@ function renderSidebar() {
   if (state.searchResults) {
     const { total = state.searchResults.length } = state.searchInfo || {}; const more = total - state.searchResults.length;
     list.innerHTML = total
-      ? `<div class="group-label">${esc(T('Results'))} · ${esc(many(total, '1 chat', '{0} chats'))}</div>${state.searchResults.map((r) => sessionItem(r, r.snippet, r.at)).join('')}${more > 0 ? `<button type="button" class="sb-archived" id="search-more">${esc(T('Show {0} more', num(Math.min(more, SEARCH_PAGE))))}</button>` : ''}`
+      ? `<div class="group-label">${esc(T('Results'))} · ${esc(many(total, '1 chat', '{0} chats'))}</div>${state.searchResults.map((r) => sessionItem(r, r.snippet, r.at)).join('')}${more > 0 ? `<button type="button" class="sb-archived" id="search-more">${esc(T('Show {0} More', num(Math.min(more, SEARCH_PAGE))))}</button>` : ''}`
       : '<p class="muted" style="padding:8px 10px">Nothing found. Not even a knock-knock joke.</p>';
     return;
   }
@@ -2599,13 +2599,13 @@ function renderSidebar() {
     for (const [ws, g] of groups) {
       g.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updated - a.updated);
       h += ws ? `<div class="group-label" title="${esc(ws)}">${ic('folder')} <span class="notranslate">${esc(wsName(ws) === 'Home' ? T('Home') : wsName(ws))}</span></div>${g.map((s) => sessionItem(s)).join('')}`
-        : `<div class="group-label" title="${esc(noProjectDir())}">${ic('folder-off')} ${esc(T('No project'))}</div>${g.map((s) => sessionItem(s)).join('')}`; // no folder: not "Home"
+        : `<div class="group-label" title="${esc(noProjectDir())}">${ic('folder-off')} ${esc(T('No Project'))}</div>${g.map((s) => sessionItem(s)).join('')}`; // no folder: not "Home"
     }
   } else {
     for (const g of byDate(items, { T, lang: uiLang() })) h += `<div class="group-label${g.month ? ' notranslate' : ''}">${esc(g.label)}</div>${g.items.map((s) => sessionItem(s)).join('')}`;
   }
-  list.innerHTML = (h || `<p class="muted" style="padding:8px 10px">${state.sessions.some((s) => chatProject(s)) ? 'Every conversation is in a project. Drag one here to take it out.' : 'No conversations yet.'}</p>`)
-    + (archivedCount ? `<button type="button" class="sb-archived" id="toggle-archived">${ic('box', 'inl')} ${esc(state.showArchived ? T('Hide archived') : T('Show archived ({0})', archivedCount))}</button>` : '');
+  list.innerHTML = (h || `<p class="muted" style="padding:8px 10px">${state.sessions.some((s) => chatProject(s)) ? 'Every chat is in a project. Drag one here to take it out.' : 'No chats yet'}</p>`)
+    + (archivedCount ? `<button type="button" class="sb-archived" id="toggle-archived">${ic('box', 'inl')} ${esc(state.showArchived ? T('Hide Archived') : T('Show Archived ({0})', archivedCount))}</button>` : '');
 }
 // Chats running somewhere else right now: another window of the app, the terminal, an automation (lib/runningjobs.js,
 // GET /api/running), looked at every 5 seconds while the window shows. A dot on each in the sidebar, and on the card of
@@ -2643,7 +2643,7 @@ function runDot(id) {
 // A chat's tags in a list: the first few, each a click away from every chat with it, and how many more it has.
 function tagsHtml(s, most) {
   const tags = s.tags || []; const rest = tags.slice(most);
-  return tags.slice(0, most).map((t) => `<button type="button" class="s-tag notranslate" data-tag="${esc(t)}" title="${esc(T('Every chat with #{0}', t))}" data-keep="title">#${esc(t)}</button>`).join('')
+  return tags.slice(0, most).map((t) => `<button type="button" class="s-tag notranslate" data-tag="${esc(t)}" title="${esc(T('Every Chat with #{0}', t))}" data-keep="title">#${esc(t)}</button>`).join('')
     + (rest.length ? `<span class="s-tag notranslate" title="${esc(rest.map((t) => `#${t}`).join(' '))}">+${rest.length}</span>` : '');
 }
 function sessionItem(s, snippet, at) {
@@ -2652,25 +2652,25 @@ function sessionItem(s, snippet, at) {
   const actions = s.draft ? '' : `<span class="s-time">${s.pinned ? pinIcon() : ''}${rel(s.updated)}</span><span class="s-actions">
       <button class="icon-btn" data-act="pin" title="${s.pinned ? 'Unpin' : 'Pin'}">${pinIcon(!!s.pinned)}</button>
       <button class="icon-btn" data-act="rename" title="Rename">${ic('pencil')}</button>
-      <button class="icon-btn" data-act="export" title="Export this chat">${ic('download')}</button>
+      <button class="icon-btn" data-act="export" title="Export This Chat">${ic('download')}</button>
       <button class="icon-btn" data-act="delete" title="Delete">${ic('x')}</button></span>`;
   return `<div class="session-item ${active}" draggable="true" data-id="${esc(s.id)}"${at === undefined ? '' : ` data-at="${esc(at)}"`}>${running}<div class="s-title">${esc(shownTitle(s.title))}${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(s.id)}${tagsHtml(s, 3)}${snippet ? `<span class="s-snippet">${esc(snippet)}</span>` : ''}</div>${actions}</div>`;
 }
 const MODES = {
   agent: { label: 'Agent', badge: 'Recommended', desc: 'Reads, writes, browses and runs commands with your policy' },
-  goal: { label: 'Goal mode', desc: 'Autonomous multi-step goal loop with verification until complete' },
-  boost: { label: 'Boost mode', desc: 'Deep planning, rigor, self-critique & high-effort execution' },
-  plan: { label: 'Plan mode', desc: 'Read-only investigation, then a plan you approve' },
-  chat: { label: 'Chat mode', desc: 'Just talk (plus web lookup if enabled). No file edits or commands' },
+  goal: { label: 'Goal Mode', desc: 'Autonomous multi-step goal loop with verification until complete' },
+  boost: { label: 'Boost Mode', desc: 'Deep planning, rigor, self-critique & high-effort execution' },
+  plan: { label: 'Plan Mode', desc: 'Read-only investigation, then a plan you approve' },
+  chat: { label: 'Chat Mode', desc: 'Just talk (plus web lookup if enabled). No file edits or commands' },
 };
 const PERMS = {
-  all: { short: 'Turbo', label: 'Turbo · Auto-run', desc: 'Runs commands & edits automatically. Still confirms downloads first.' },
-  workspace: { short: 'Workspace', label: 'Workspace write', desc: 'Reads & edits inside the working folder freely. Commands & downloads ask first.' },
-  reads: { short: 'Auto-Read', label: 'Auto-Read (Recommended)', desc: 'Reading, searching & browsing run freely. Writes & commands ask first.' },
-  ask: { short: 'Ask', label: 'Ask every time', desc: 'Every tool action waits for your approval.' },
+  all: { short: 'Turbo', label: 'Turbo · Auto-Run', desc: 'Runs commands & edits automatically. Still confirms downloads first.' },
+  workspace: { short: 'Workspace', label: 'Workspace Write', desc: 'Reads & edits inside the working folder freely. Commands & downloads ask first.' },
+  reads: { short: 'Auto-Read', label: 'Auto-Read (recommended)', desc: 'Reading, searching & browsing run freely. Writes & commands ask first.' },
+  ask: { short: 'Ask', label: 'Ask Every Time', desc: 'Every tool action waits for your approval.' },
   sandbox: { short: 'Sandbox', label: 'Sandbox · Workspace Only', desc: 'Files and commands stay inside the project, and commands run without your keys. Commands & downloads ask.' },
-  auto: { short: 'Auto', label: 'Auto · Safety check', desc: 'Workspace rules, but a safety check looks at anything that would ask: safe steps run, dangerous ones are refused, unclear ones ask you. Downloads ask.' },
-  dontask: { short: "Don't ask", label: "Don't ask · Never waits", desc: 'Workspace rules, but anything that would ask is refused instead. For runs with nobody watching.' },
+  auto: { short: 'Auto', label: 'Auto · Safety Check', desc: 'Workspace rules, but a safety check looks at anything that would ask: safe steps run, dangerous ones are refused, unclear ones ask you. Downloads ask.' },
+  dontask: { short: "Don’t Ask", label: "Don’t Ask · Never Waits", desc: 'Workspace rules, but anything that would ask is refused instead. For runs with nobody watching.' },
 };
 // Internet policy: 'on' (all URLs, the default) | 'allowlist' | 'off'. Old saves used 'allow' / 'ask' / 'deny'.
 const normInternet = (v) => (v === 'allowlist' || v === 'off' ? v : v === 'deny' ? 'off' : 'on');
@@ -2704,14 +2704,13 @@ const CHECKOUT_MODES = {
 };
 
 // A chat's title as it shows: the user's (or the AI's) own words as they are; only the app's own placeholder
-// titles ("New chat", "Untitled") follow Settings → Language.
-const DEFAULT_TITLES = ['New chat', 'New Conversation', 'Untitled'];
-const shownTitle = (t) => (!t ? T('Untitled') : DEFAULT_TITLES.includes(t) ? T(t) : t);
+// titles ("New Chat", "Untitled") follow Settings → Language.
+const shownTitle = (t) => (!t || t === 'Untitled' ? T('Untitled') : isUnnamed(t) ? T(NEW_CHAT) : t);
 function renderHeader() {
   const s = state.current;
-  const title = s?.title || 'New Conversation';
+  const title = s?.title || NEW_CHAT;
   $('#chat-title').textContent = shownTitle(title);
-  document.title = `${title && !['New chat', 'New Conversation'].includes(title) ? `${title} · ` : ''}Comedy Harness`;
+  document.title = `${title && !isUnnamed(title) ? `${title} · ` : ''}Comedy Harness`;
   const cmode = customMode(s);
   if (s?.mode && !MODES[s.mode] && !customModes.has(wsKey(s.workspace || ''))) loadCustomModes(s.noFolder ? '' : s.workspace).then(() => renderHeader());
   const mode = MODES[s?.mode] ? s.mode : 'agent';
@@ -2725,12 +2724,12 @@ function renderHeader() {
   const summary = state.sessions.find((x) => x.id === s?.id);
   const missing = !noFolder && summary && summary.workspaceExists === false;
   const chip = $('#workspace-chip');
-  const wsTitle = noFolder ? T('No project') : proj ? proj.name : wsName(ws) === 'Home' ? T('Home') : wsName(ws);
+  const wsTitle = noFolder ? T('No Project') : proj ? proj.name : wsName(ws) === 'Home' ? T('Home') : wsName(ws);
   $('#workspace-label').textContent = missing ? T('{0} (missing)', wsTitle) : wsTitle;
   chip.querySelector('use')?.setAttribute('href', noFolder ? '#i-folder-off' : '#i-folder');
   chip.classList.toggle('warn', !!missing);
-  chip.title = noFolder ? T('No project: this chat works in the shared Comedy Harness folder ({0}). Commands and files go there, and an app gets its own folder in Projects. Pick a folder to work on a project.', noProjectDir() || ws)
-    : missing ? `This folder doesn’t exist on this device: ${ws}. Click to choose another.` : `Working folder: ${ws}`;
+  chip.title = noFolder ? T('No Project: this chat works in the shared Comedy Harness folder ({0}). Commands and files go there, and an app gets its own folder in Projects. Pick a folder to work on a project.', noProjectDir() || ws)
+    : missing ? `This folder doesn’t exist on this device: ${ws}. Click to choose another.` : `Working Folder: ${ws}`;
   chip.style.display = mode === 'chat' ? 'none' : '';
   const coBtn = $('#checkout-btn');
   if (coBtn) {
@@ -2806,7 +2805,7 @@ function renderTodos() { renderAuxPane(); }
 
 // ---- Tasks pane: the agent's checklist with progress, then the skills it can use in this chat.
 // Skills the agent loaded (use_skill) or the user attached (@skill:name) in this chat. used.now: the ones the job
-// running right now loaded (since your last message): only those are "In use"; the rest were used earlier.
+// running right now loaded (since your last message): only those are "In Use"; the rest were used earlier.
 function skillsUsedIn(s) {
   const used = new Set(); const now = new Set();
   const msgs = s?.messages || [];
@@ -2873,7 +2872,7 @@ function tasksPaneHtml(s, icon) {
   if (todos.length) {
     h += `<div class="task-sum${done === todos.length ? ' all-done' : ''}">
       <div class="task-ring" style="--p:${pct}"><span>${pct}%</span></div>
-      <div class="task-sum-text"><b>${done === todos.length ? 'All steps done' : now && running ? 'Working on' : now ? 'Stopped at' : running ? 'In progress' : 'Up next'}</b>
+      <div class="task-sum-text"><b>${done === todos.length ? 'All steps done' : now && running ? 'Working On' : now ? 'Stopped At' : running ? 'In Progress' : 'Up Next'}</b>
         <small>${done === todos.length ? esc(`${todos.length} step${todos.length === 1 ? '' : 's'} completed`) : mdi((now || todos.find((t) => t.status === 'pending') || {}).content || '')}</small></div>
     </div>
     <ol class="task-list">${todos.map((t, i) => `<li class="task ${esc(t.status)}">
@@ -2887,18 +2886,18 @@ function tasksPaneHtml(s, icon) {
   const used = skillsUsedIn(s);
   const on = skills.filter((k) => k.enabled !== false);
   h += `<div class="aux-section"><span class="aux-section-title">Skills</span><span class="aux-section-meta">${on.length} available</span>
-    <button class="icon-btn aux-section-btn" id="skills-refresh" title="Reload skills">${ic('refresh')}</button></div>`;
+    <button class="icon-btn aux-section-btn" id="skills-refresh" title="Reload Skills">${ic('refresh')}</button></div>`;
   if (!skills.length) {
     h += `<div class="aux-empty">${ic('zap', 'big')}<b>${state.customizations ? 'No skills found' : 'Loading skills…'}</b><span>Skills are SKILL.md playbooks in <code>skills/</code> or <code>.agents/skills</code>.</span></div>`;
   } else {
     const now = used.now || new Set();
     const sorted = [...skills].sort((a, b) => (now.has(b.name) - now.has(a.name)) || (used.has(b.name) - used.has(a.name)) || ((b.enabled !== false) - (a.enabled !== false)) || a.name.localeCompare(b.name));
-    // A list, not buttons: the AI loads a skill by itself (find_guide) when a task needs it. "In use" only while the
+    // A list, not buttons: the AI loads a skill by itself (find_guide) when a task needs it. "In Use" only while the
     // job that loaded it runs; afterwards "Used" (it was used in this chat).
     h += `<div class="skill-list">${sorted.map((k) => `<div class="skill-row static${used.has(k.name) ? ' used' : ''}${now.has(k.name) ? ' inuse' : ''}${k.enabled === false ? ' off' : ''}" title="${k.enabled === false ? 'Turned off in Customizations' : now.has(k.name) ? 'The AI is using this skill in this job' : used.has(k.name) ? 'The AI used this skill earlier in this chat' : 'The AI loads this skill by itself when a task needs it'}">
       <span class="skill-ico">${ic(used.has(k.name) ? 'circle-check' : 'zap')}</span>
       <span class="skill-text"><b class="notranslate">${esc(k.name)}</b>${k.description ? `<small class="notranslate">${esc(k.description)}</small>` : '<small>No description</small>'}</span>
-      <span class="skill-tag">${now.has(k.name) ? 'In use' : used.has(k.name) ? 'Used' : k.enabled === false ? 'Off' : esc(sourceLabel(k.source))}</span>
+      <span class="skill-tag">${now.has(k.name) ? 'In Use' : used.has(k.name) ? 'Used' : k.enabled === false ? 'Off' : esc(Tl(sourceLabel(k.source)))}</span>
     </div>`).join('')}</div>`;
   }
   return h;
@@ -2962,7 +2961,7 @@ async function renderAuxPaneInner() {
       return;
     }
     body.innerHTML = arts.map((a, idx) => {
-      if (a.type === 'file') return `<div class="aux-card" data-art="${idx}"><div class="aux-card-head"><span class="notranslate">${esc(a.title)}</span><span class="cust-badge">${esc(a.fileType || 'file')}</span></div><div class="muted notranslate">${esc(a.summary || '')}</div><div class="muted made-path" title="${esc(a.path)}">${esc(a.path)}</div><div class="aux-actions"><button class="aux-mini" data-made-open="${esc(a.path)}">Open</button><button class="aux-mini" data-made-show="${esc(a.path)}">Show in folder</button></div></div>`;
+      if (a.type === 'file') return `<div class="aux-card" data-art="${idx}"><div class="aux-card-head"><span class="notranslate">${esc(a.title)}</span><span class="cust-badge">${esc(a.fileType || T('File'))}</span></div><div class="muted notranslate">${esc(a.summary || '')}</div><div class="muted made-path" title="${esc(a.path)}">${esc(a.path)}</div><div class="aux-actions"><button class="aux-mini" data-made-open="${esc(a.path)}">Open</button><button class="aux-mini" data-made-show="${esc(a.path)}">Show in Folder</button></div></div>`;
       const framed = ['html', 'chart', 'table', 'slides'].includes(a.type);
       const v = artVer.get(artKey(a));
       const view = framed
@@ -2977,8 +2976,8 @@ async function renderAuxPaneInner() {
         <div class="aux-actions">
           ${a.version > 1 ? `<span class="art-ver"><button class="aux-mini" data-art-ver="${idx}" data-d="-1" ${v && v.i <= 0 ? 'disabled' : ''}>‹</button>${esc(T('v{0} of {1}', v ? v.list[v.i].version : a.version, a.version))}<button class="aux-mini" data-art-ver="${idx}" data-d="1" ${!v || v.i >= v.list.length - 1 ? 'disabled' : ''}>›</button></span>` : ''}
           <button class="aux-mini" data-art-copy="${idx}">Copy</button>
-          <button class="aux-mini" data-art-dl="${idx}">Save file</button>
-          ${framed ? `<button class="aux-mini" data-art-app="${idx}">${esc(T(a.type === 'slides' ? 'Present' : 'Open as app'))}</button>` : ''}
+          <button class="aux-mini" data-art-dl="${idx}">Save File</button>
+          ${framed ? `<button class="aux-mini" data-art-app="${idx}">${esc(T(a.type === 'slides' ? 'Present' : 'Open as App'))}</button>` : ''}
           <button class="aux-mini" data-art-pdf="${idx}">${esc(T('Save as PDF'))}</button>
           <button class="aux-mini" data-art-comment="${idx}">${esc(T('Comment'))}</button>
         </div>
@@ -3018,17 +3017,17 @@ async function renderAuxPaneInner() {
     // Background agents (lib/bgagents.js), the same list as "comedy agents" in the terminal.
     const bg = state.bgAgents || [];
     if (!state.bgLoading && Date.now() - (state.bgAt || 0) > 4000) { state.bgLoading = true; api('/api/bg').then((r) => { state.bgAgents = r.agents || []; state.bgAt = Date.now(); }).catch(() => {}).finally(() => { state.bgLoading = false; if (state.auxTab === 'subagents') renderAuxPane(); }); }
-    const bgHtml = bg.length ? `<div class="group-label">${esc(T('Background agents'))}${bg.length > 12 ? ` (${num(bg.length)})` : ''}</div>${moreList(bg.map((b) => `<div class="aux-card ${b.status === 'running' ? 'running' : ''}" data-bg="${esc(b.id)}">
-        <div class="aux-card-head"><span class="notranslate">${esc(b.title)}</span><span class="t-status ${b.status === 'running' ? 'wait' : b.status === 'done' ? 'ok' : 'bad'}">${esc(T(b.status))}</span></div>
+    const bgHtml = bg.length ? `<div class="group-label">${esc(T('Background Agents'))}${bg.length > 12 ? ` (${num(bg.length)})` : ''}</div>${moreList(bg.map((b) => `<div class="aux-card ${b.status === 'running' ? 'running' : ''}" data-bg="${esc(b.id)}">
+        <div class="aux-card-head"><span class="notranslate">${esc(b.title)}</span><span class="t-status ${b.status === 'running' ? 'wait' : b.status === 'done' ? 'ok' : 'bad'}">${esc(Tl(b.status))}</span></div>
         <div class="muted" style="font-size:12px">${esc(agoText(b.started))}${b.branch ? ` · <span class="notranslate">${esc(b.branch)}</span>` : ''}${b.status === 'running' && !b.outlivesApp ? ` · ${esc(T('stops when Comedy Harness closes'))}` : ''}</div>
         ${b.result ? `<div class="muted notranslate" style="font-size:12px">${esc(b.result.split('\n')[0].slice(0, 160))}</div>` : ''}
-        <div class="aux-actions"><button class="aux-mini" data-bg-act="log">${esc(T('Log'))}</button>${b.sessionId ? `<button class="aux-mini" data-bg-act="open">${esc(T('Open chat'))}</button>` : ''}${b.status === 'running' ? `<button class="aux-mini danger" data-bg-act="stop">${esc(T('Stop'))}</button>` : `<button class="aux-mini" data-bg-act="respawn">${esc(T('Run again'))}</button><button class="aux-mini danger" data-bg-act="remove">${esc(T('Remove'))}</button>`}</div>
+        <div class="aux-actions"><button class="aux-mini" data-bg-act="log">${esc(T('Log'))}</button>${b.sessionId ? `<button class="aux-mini" data-bg-act="open">${esc(T('Open Chat'))}</button>` : ''}${b.status === 'running' ? `<button class="aux-mini danger" data-bg-act="stop">${esc(T('Stop'))}</button>` : `<button class="aux-mini" data-bg-act="respawn">${esc(T('Run Again'))}</button><button class="aux-mini danger" data-bg-act="remove">${esc(T('Remove'))}</button>`}</div>
       </div>`), 12, 'bg')}` : '';
     body.onclick = async (e) => {
       const btn = e.target.closest('[data-bg-act]'); if (!btn) return;
       const id = btn.closest('[data-bg]').dataset.bg; const act = btn.dataset.bgAct;
       const b = (state.bgAgents || []).find((x) => x.id === id);
-      if (act === 'log') { const r = await api(`/api/bg/log?id=${encodeURIComponent(id)}`); openModal(`<h2 class="notranslate">${esc(b?.title || id)}</h2><pre class="mono notranslate" style="max-height:60vh;overflow:auto;white-space:pre-wrap;font-size:12px">${esc(r.text || T('Nothing yet.'))}</pre><div class="modal-actions"><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => { el.querySelector('[data-x=close]').onclick = closeModal; }); return; }
+      if (act === 'log') { const r = await api(`/api/bg/log?id=${encodeURIComponent(id)}`); openModal(`<h2 class="notranslate">${esc(b?.title || id)}</h2><pre class="mono notranslate" style="max-height:60vh;overflow:auto;white-space:pre-wrap;font-size:12px">${esc(r.text || T('Nothing yet'))}</pre><div class="modal-actions"><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => { el.querySelector('[data-x=close]').onclick = closeModal; }); return; }
       if (act === 'open') { await refreshSessions().catch(() => {}); openSession(b.sessionId); return; }
       const r = await api('/api/bg/act', { method: 'POST', body: JSON.stringify({ id, action: act }) }).catch((er) => ({ ok: false, error: er.message }));
       if (r.ok === false) toast(r.error, true);
@@ -3036,7 +3035,7 @@ async function renderAuxPaneInner() {
     };
     body.innerHTML = bgHtml + (logs.length
       ? logs.map((l) => `<div class="aux-card subagent-card ${l.status === 'running' ? 'running' : ''}">
-          <div class="aux-card-head">${l.role ? `<span class="notranslate">${esc(l.role)}</span>` : '<span>Helper Agent</span>'}<span class="t-status ${l.status === 'running' ? 'wait' : l.ok === false ? 'bad' : 'ok'}">${esc(l.status)}</span></div>
+          <div class="aux-card-head">${l.role ? `<span class="notranslate">${esc(l.role)}</span>` : '<span>Helper Agent</span>'}<span class="t-status ${l.status === 'running' ? 'wait' : l.ok === false ? 'bad' : 'ok'}">${esc(Tl(l.status))}</span></div>
           <div class="muted notranslate">${mdi(String(l.task || '').slice(0, 180))}</div>
           ${l.steps?.length ? `<div class="task-log">${earlierList(l.steps.map((x, i) => esc(`${x}${i < l.steps.length - 1 ? '\n' : ''}`)), 6, `steps:${l.id || l.task}`)}</div>` : ''}
         </div>`).join('')
@@ -3050,13 +3049,13 @@ async function renderAuxPaneInner() {
     const ts = state.termStatus || {};
     body.innerHTML = `<div class="aux-actions" style="margin-top:0">
         <button class="aux-mini" id="term-new">+ ${esc(T('Terminal'))}</button>
-        ${ts.pty === false ? `<button class="aux-mini" id="term-install" title="${esc(T('Installs node-pty (about 10 MB) so terminals run full-screen programs and colors.'))}">${esc(T('Install terminal support'))}</button>` : ''}
+        ${ts.pty === false ? `<button class="aux-mini" id="term-install" title="${esc(T('Installs node-pty (about 10 MB) so terminals run full-screen programs and colors.'))}">${esc(T('Install Terminal Support'))}</button>` : ''}
         <button class="aux-mini" id="tasks-refresh">Refresh</button>
-        <button class="aux-mini" id="tasks-new">+ Run command</button>
-        <button class="aux-mini" id="tasks-clear">Clear finished</button>
+        <button class="aux-mini" id="tasks-new">+ Run Command</button>
+        <button class="aux-mini" id="tasks-clear">Clear Finished</button>
       </div>
       ${mine.length ? mine.map((t) => `<div class="aux-card" data-tid="${esc(t.id)}">
-        <div class="aux-card-head"><span class="mono">${esc(t.id)}</span><span class="t-status ${t.status === 'running' ? 'wait' : t.exitCode === 0 ? 'ok' : 'bad'}">${esc(t.status)}${t.exitCode != null ? ` (${t.exitCode})` : ''}</span></div>
+        <div class="aux-card-head"><span class="mono">${esc(t.id)}</span><span class="t-status ${t.status === 'running' ? 'wait' : t.exitCode === 0 ? 'ok' : 'bad'}">${esc(Tl(t.status))}${t.exitCode != null ? ` (${t.exitCode})` : ''}</span></div>
         <div class="mono" style="font-size:11.5px;word-break:break-word">${esc(t.command)}</div>
         ${t.output ? `<pre class="task-log">${ansiToHtml(t.output.slice(-1500))}</pre>` : ''}
         <div class="aux-actions">
@@ -3068,7 +3067,7 @@ async function renderAuxPaneInner() {
     const termBox = document.createElement('div');
     for (const [id, tm] of terminalsOpen) {
       const card = document.createElement('div'); card.className = 'aux-card term-card';
-      card.innerHTML = `<div class="aux-card-head"><span class="mono">${esc(tm.title)}</span><span class="t-status ${tm.exited ? 'bad' : 'ok'}">${esc(T(tm.exited ? 'ended' : tm.kind === 'pty' ? 'terminal' : 'simple shell'))}</span><button class="aux-mini danger" data-term-kill="${esc(id)}">${esc(T('Close'))}</button></div>`;
+      card.innerHTML = `<div class="aux-card-head"><span class="mono">${esc(tm.title)}</span><span class="t-status ${tm.exited ? 'bad' : 'ok'}">${esc(Tl(tm.exited ? 'ended' : tm.kind === 'pty' ? 'terminal' : 'simple shell'))}</span><button class="aux-mini danger" data-term-kill="${esc(id)}">${esc(T('Close'))}</button></div>`;
       card.appendChild(tm.el);
       termBox.appendChild(card);
     }
@@ -3088,13 +3087,13 @@ async function renderAuxPaneInner() {
     $('#tasks-refresh', body).onclick = async () => { const r = await api('/api/tasks'); state.tasks = r.tasks || []; renderAuxPane(); };
     $('#tasks-clear', body).onclick = async () => { await api('/api/tasks', { method: 'POST', body: JSON.stringify({ action: 'clear' }) }); state.tasks = (await api('/api/tasks')).tasks || []; renderAuxPane(); };
     $('#tasks-new', body).onclick = async () => {
-      const cmd = await promptDialog('Run background command', '', 'Run');
+      const cmd = await promptDialog('Run Background Command', '', 'Run');
       if (!cmd) return;
       let confirmed = false;
       try {
         await api('/api/tasks', { method: 'POST', body: JSON.stringify({ action: 'start', command: cmd, workspace: s?.workspace, sessionId: s?.id, confirmed, preset: permOf(s) }) });
       } catch (e) {
-        if (/download/i.test(e.message) && await confirmDialog('Download confirmation', `${T('This command looks like a download:')}\n${cmd}`, 'Run & Download')) {
+        if (/download/i.test(e.message) && await confirmDialog('Download Confirmation', `${T('This command looks like a download:')}\n${cmd}`, 'Run & Download')) {
           await api('/api/tasks', { method: 'POST', body: JSON.stringify({ action: 'start', command: cmd, workspace: s?.workspace, sessionId: s?.id, confirmed: true, preset: permOf(s) }) });
         } else { toast(e.message, true); return; }
       }
@@ -3118,15 +3117,15 @@ async function renderAuxPaneInner() {
     const git = state.gitStatus || null;
     body.innerHTML = `<div class="aux-actions" style="margin-top:0">
         <button class="aux-mini" id="files-git-refresh">Refresh Git Status</button>
-        ${fc.length && !isRunning(s.id) ? '<button class="aux-mini" id="files-undo-all">Undo all file changes</button>' : ''}
+        ${fc.length && !isRunning(s.id) ? '<button class="aux-mini" id="files-undo-all">Undo All File Changes</button>' : ''}
       </div>
       <div id="files-net"></div>
-      ${fc.length ? `<div class="group-label" style="padding:2px 0">Edited in this chat (${fc.length})</div>` + fc.map((f, idx) => `<div class="aux-card">
+      ${fc.length ? `<div class="group-label" style="padding:2px 0">Edited in This Chat (${fc.length})</div>` + fc.map((f, idx) => `<div class="aux-card">
         <div class="aux-card-head"><span class="mono" style="overflow:hidden;text-overflow:ellipsis">${esc(f.relPath || baseName(f.path))}</span><span class="diff-badge"><span class="diff-add">+${f.additions || 0}</span><span class="diff-del">-${f.deletions || 0}</span></span></div>
-        ${f.preview ? `<details><summary class="muted" style="cursor:pointer">Diff preview</summary><pre class="task-log">${f.diff ? diffHtml(f.preview) : esc(f.preview)}</pre></details>` : ''}
+        ${f.preview ? `<details><summary class="muted" style="cursor:pointer">Diff Preview</summary><pre class="task-log">${f.diff ? diffHtml(f.preview) : esc(f.preview)}</pre></details>` : ''}
         ${f.path && !isRunning(s.id) ? `<div class="aux-actions"><button class="aux-mini" data-revert="${idx}">Revert</button></div>` : ''}
       </div>`).join('') : ''}
-      ${git?.isRepo ? '<div id="git-box"></div>' : (!fc.length ? `<div class="aux-empty">${ic('file', 'big')}<b>No changed files yet</b><span>Files the agent edits in this conversation are listed here.</span></div>` : '')}`;
+      ${git?.isRepo ? '<div id="git-box"></div>' : (!fc.length ? `<div class="aux-empty">${ic('file', 'big')}<b>No changed files yet</b><span>Files the agent edits in this chat are listed here.</span></div>` : '')}`;
     // Git (public/gitpane.js): stage, unstage or throw away whole files or parts, commit, pull, push, pull requests.
     const gitBox = $('#git-box', body);
     if (gitBox && s?.workspace) renderGit(gitBox, gitCtx(s))
@@ -3137,12 +3136,12 @@ async function renderAuxPaneInner() {
       state.helperBranches = state.gitStatus?.isRepo ? await api(`/api/worktrees?workspace=${encodeURIComponent(s?.workspace || '')}`).catch(() => null) : null;
       renderAuxPane();
     };
-    // Helpers that worked in their own Git copy leave a branch each (lib/worktrees.js): its changes (View diff), merged
+    // Helpers that worked in their own Git copy leave a branch each (lib/worktrees.js): its changes (View Diff), merged
     // into the current branch (Merge; conflicts go to the AI or stay open), or deleted (public/filesmore.js).
     const fctx = filesCtx(s);
     const hb = state.helperBranches?.branches || [];
     if (git?.isRepo && hb.length) {
-      body.insertAdjacentHTML('beforeend', `<div class="group-label" style="padding:4px 0 0">${esc(T('Helper branches ({0})', hb.length))}</div>${hb.map((b) => `<div class="aux-card hb-row"><span class="mono notranslate hb-name" title="${esc(b.name)}" data-keep="title">${esc(b.name)}</span><span class="hb-btns"><button class="aux-mini" data-diff-branch="${esc(b.name)}">${esc(T('View diff'))}</button>${isRunning(s.id) ? '' : `<button class="aux-mini" data-merge-branch="${esc(b.name)}">${esc(T('Merge'))}</button>`}<button class="aux-mini danger" data-del-branch="${esc(b.name)}">${esc(T('Delete'))}</button></span></div>`).join('')}`);
+      body.insertAdjacentHTML('beforeend', `<div class="group-label" style="padding:4px 0 0">${esc(T('Helper Branches ({0})', hb.length))}</div>${hb.map((b) => `<div class="aux-card hb-row"><span class="mono notranslate hb-name" title="${esc(b.name)}" data-keep="title">${esc(b.name)}</span><span class="hb-btns"><button class="aux-mini" data-diff-branch="${esc(b.name)}">${esc(T('View Diff'))}</button>${isRunning(s.id) ? '' : `<button class="aux-mini" data-merge-branch="${esc(b.name)}">${esc(T('Merge'))}</button>`}<button class="aux-mini danger" data-del-branch="${esc(b.name)}">${esc(T('Delete'))}</button></span></div>`).join('')}`);
       body.querySelectorAll('[data-diff-branch]').forEach((x) => x.onclick = () => openBranchDiff(fctx, s, x.dataset.diffBranch));
       body.querySelectorAll('[data-merge-branch]').forEach((x) => x.onclick = () => mergeBranch(fctx, s, x.dataset.mergeBranch));
       body.querySelectorAll('[data-del-branch]').forEach((x) => x.onclick = async () => {
@@ -3189,14 +3188,14 @@ async function renderAuxPaneInner() {
       </div>
       <div class="aux-actions" style="margin-top:0">
         <button class="aux-mini" id="br-back" ${st.url ? '' : 'disabled'}>Back</button>
-        <button class="aux-mini" id="br-extract" ${st.url ? '' : 'disabled'} title="The page's main text in full, without its menus, header and footer">Extract</button>
+        <button class="aux-mini" id="br-extract" ${st.url ? '' : 'disabled'} title="The page’s main text in full, without its menus, header and footer">Extract</button>
         <button class="aux-mini" id="br-shot" ${st.url ? '' : 'disabled'}>Screenshot</button>
       </div>
-      ${st.captchaBlocked ? '<div class="err">Anti-bot / CAPTCHA gate detected. Do not attempt to bypass; ask the user to sign in or pass the check manually.</div>' : ''}
+      ${st.captchaBlocked ? '<div class="err">Anti-bot / CAPTCHA gate detected. Don’t attempt to bypass; ask the user to sign in or pass the check manually.</div>' : ''}
       ${st.title ? `<div class="notranslate" style="font-weight:600;font-size:12.5px">${esc(st.title)}</div>` : ''}
-      ${st.screenshot ? `<img class="browser-shot" src="${esc(/^data:/.test(st.screenshot) ? st.screenshot : `data:image/png;base64,${st.screenshot}`)}" alt="Browser preview">` : ''}
-      ${st.extracted ? `<div class="br-extract"><div class="br-ex-head"><b>Main text</b><span>${esc(many(st.extracted.words, '1 word', '{0} words'))}</span>
-          <button class="aux-mini" id="br-ex-copy">Copy</button><button class="aux-mini" id="br-ex-add" title="Attach it to your message, so you can ask about it">Add to chat</button><button class="aux-mini" id="br-ex-close" title="Back to the page view">Close</button></div>
+      ${st.screenshot ? `<img class="browser-shot" src="${esc(/^data:/.test(st.screenshot) ? st.screenshot : `data:image/png;base64,${st.screenshot}`)}" alt="Browser Preview">` : ''}
+      ${st.extracted ? `<div class="br-extract"><div class="br-ex-head"><b>Main Text</b><span>${esc(many(st.extracted.words, '1 word', '{0} words'))}</span>
+          <button class="aux-mini" id="br-ex-copy">Copy</button><button class="aux-mini" id="br-ex-add" title="Attach it to your message, so you can ask about it">Add to Chat</button><button class="aux-mini" id="br-ex-close" title="Back to the Page View">Close</button></div>
           <div class="browser-frame br-ex-text">${esc(st.extracted.text)}</div></div>`
         : st.text ? `<div class="browser-frame">${esc(st.text.slice(0, 3500))}</div>` : `<div class="aux-empty">${ic('globe', 'big')}<b>No page open</b><span>Enter a URL above, or let the agent browse with <code>web_interact</code> or <code>web_fetch</code>.</span></div>`}
       ${(st.links || []).length ? `<div class="group-label" style="padding:2px 0">Clickable Links (${st.links.length})</div><div class="aux-actions">${moreList(st.links.map((l) => `<button class="aux-mini" data-br-click="${l.index}" title="${esc(l.href)}">[${l.index}] ${esc((l.text || l.href).slice(0, 28))}</button>`), 12, `links:${st.url}`)}</div>` : ''}`;
@@ -3391,11 +3390,11 @@ function emptyState() {
       <img src="/icon.png" alt="" class="ag-mark">
       <h2>${esc(heading)}</h2>
       <div class="ag-sub">
-        <span class="chip" title="${m && !isLocalModel(m) ? `Answers come from ${esc(providerName(m.provider))}` : 'Runs on this computer'}">${m ? (!isLocalModel(m) ? esc(m.provider) : 'local') : 'no model'}</span>
+        <span class="chip" title="${m && !isLocalModel(m) ? `Answers come from ${esc(providerName(m.provider))}` : 'Runs on this computer'}">${m ? (!isLocalModel(m) ? esc(m.provider) : esc(Tl('local'))) : esc(T('No Model'))}</span>
         ${state.settings.jokes ? ` · ${esc(pick(TAGLINES, `${seed}t`))}` : ''}
       </div>
     </div>
-    ${noModels ? `<p class="err">${esc(T('No models available yet.'))} ${esc(T(state.models.ollamaOk ? 'Ollama is running but has no models. Open **Local models** to get one, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & keys**.' : 'Start Ollama, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & keys**.', CLOUD_COUNT - 5)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>` : ''}
+    ${noModels ? `<p class="err">${esc(T('No models available yet'))} ${esc(T(state.models.ollamaOk ? 'Ollama is running but has no models. Open **Local Models** to get one, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & Keys**.' : 'Start Ollama, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & Keys**.', CLOUD_COUNT - 5)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>` : ''}
   </div>`;
 }
 function startersHtml() {
@@ -3411,8 +3410,8 @@ function startersHtml() {
 function shellCardHtml(sh) {
   const out = [sh.stdout, sh.stderr].filter(Boolean).join('\n');
   const status = sh.running ? '<span class="t-status"><span class="spin"></span></span>'
-    : sh.error ? `<span class="t-status bad">${esc(T('not run'))}</span>`
-    : `<span class="t-status ${sh.code === 0 ? 'ok' : 'bad'}">${esc(sh.timedOut ? T('timed out') : T('exit {0}', sh.code ?? '?'))} <span class="muted">${esc(T('({0} ms)', sh.ms || 0))}</span></span>`;
+    : sh.error ? `<span class="t-status bad">${esc(Tl('not run'))}</span>`
+    : `<span class="t-status ${sh.code === 0 ? 'ok' : 'bad'}">${esc(sh.timedOut ? Tl('timed out') : Tl('exit {0}', sh.code ?? '?'))} <span class="muted">${esc(T('({0}ms)', sh.ms || 0))}</span></span>`;
   const open = sh.running || sh.error || out.length < 2000 ? 'open' : '';
   return `<details class="tool shell-card" ${open}><summary>${ic('terminal', 'inl')}<span class="t-name">${esc(T('Shell'))}</span><span class="t-arg notranslate">$ ${esc(sh.command)}</span>${status}</summary>${sh.error ? `<div class="sub-list">${esc(sh.error)}</div>` : out ? `<pre class="notranslate">${esc(out)}</pre>` : ''}</details>`;
 }
@@ -3437,7 +3436,7 @@ function turnTrace(s, m) {
   const events = traceOf(s.messages, { from, to, task });
   return { task, events, get html() { return traceHtml(events, traceSummary(events), { esc, T, ic, md: lineMd, iconOf: toolIcon, more: (id) => lineMore.has(id), clean: (t) => cleanLeaks(t, leakNames()) }); } };
 }
-// ---- Thinking and search (public/thoughtline.js): thoughts and web look-ups that follow each other are one block, drawn
+// ---- Thinking and Search (public/thoughtline.js): thoughts and web look-ups that follow each other are one block, drawn
 // by the last message they are in; the messages before it that hold nothing else draw nothing (an empty .msg is not
 // shown). A thought, its search, the pages read and the next thought so read as one line, while they come in too.
 const lineOpen = new Map(); // a block (the id of its first message) -> opened or closed by you
@@ -3540,7 +3539,7 @@ function messageInner(s, m) {
     if (m.kind === 'interrupted') return `<div class="muted ev-line">${ic('alert', 'inl')} ${esc(T(m.content))}</div>`;
     if (m.kind === 'fork') return `<div class="muted ev-line fork-done" data-fork="${esc(m.forkId || '')}">${ic('git-branch', 'inl')} ${esc(T('The chat “{0}” finished', m.content))}</div>`;
     if (m.kind === 'spendcap') return `<div class="ev-line spend-line">${ic('alert', 'inl')} ${esc(T(m.content))}${m.detail ? ` <span class="muted notranslate">${esc(m.detail)}</span>` : ''}</div>`;
-    if (m.kind === 'steer') return `<div class="steer-ev">${ic(m.steer === 'inject' ? 'plus' : 'compass', 'inl')}<b>${esc(T(m.steer === 'inject' ? 'Added context' : 'Steered'))}</b><span class="steer-text">${esc(m.content)}</span></div>`;
+    if (m.kind === 'steer') return `<div class="steer-ev">${ic(m.steer === 'inject' ? 'plus' : 'compass', 'inl')}<b>${esc(T(m.steer === 'inject' ? 'Added Context' : 'Steered'))}</b><span class="steer-text">${esc(m.content)}</span></div>`;
     if (m.kind === 'studio') {
       if (m.pending && !state.running.has(s.id)) return ''; // the app closed mid-step
       if (m.pending) { const w = STUDIO_WORKING[m.what] || NOTE_WORKING[m.what] || ['Working', '']; return `<div class="status-line"><span class="spin"></span><b class="shimmer">${esc(w[0])}</b><span class="st-detail">${esc(m.detail || w[1])}</span></div>`; }
@@ -3557,13 +3556,13 @@ function messageInner(s, m) {
     // hidden picture numbers plugin, public/plugins/imagetags.js); a video read frame by frame opens its frames.
     const nums = (m.attachments || []).some((a) => a.kind === 'image') ? numberImages(s.messages) : null;
     const imgs = (m.attachments || []).filter((a) => a.kind === 'image').map((a) => `<figure class="att-fig"><img src="data:${esc(a.mime)};base64,${a.data}" alt="${esc(a.name)}" title="${esc(a.name)}">${nums?.get(a) ? `<figcaption>${esc(T('Image {0}', nums.get(a)))}</figcaption>` : ''}</figure>`).join('');
-    const files = (m.attachments || []).filter((a) => a.kind !== 'image').map((a) => `<span class="file-pill">${ic(a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file', 'inl')} <span class="notranslate">${esc(a.name)}</span>${a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : ''}${a.kind === 'audio' ? soundInfo(a) : ''}${a.kind === 'text' ? textInfo(a) : ''}${a.kind === 'video' && a.fps && a.frames?.length ? ` · <button type="button" class="pill-link" data-frames="${esc(m.id)}|${esc(a.id || '')}">${esc(many(numberedFrames(a).length, '1 frame', '{0} frames'))}</button>` : ''}${a.soundPic ? ` · <button type="button" class="pill-link" data-soundpic="${esc(m.id)}|${esc(a.id || '')}">${esc(T('Sound picture'))}</button>` : ''}</span>`).join('');
+    const files = (m.attachments || []).filter((a) => a.kind !== 'image').map((a) => `<span class="file-pill">${ic(a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file', 'inl')} <span class="notranslate">${esc(a.name)}</span>${a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : ''}${a.kind === 'audio' ? soundInfo(a) : ''}${a.kind === 'text' ? textInfo(a) : ''}${a.kind === 'video' && a.fps && a.frames?.length ? ` · <button type="button" class="pill-link" data-frames="${esc(m.id)}|${esc(a.id || '')}">${esc(many(numberedFrames(a).length, '1 frame', '{0} frames'))}</button>` : ''}${a.soundPic ? ` · <button type="button" class="pill-link" data-soundpic="${esc(m.id)}|${esc(a.id || '')}">${esc(T('Sound Picture'))}</button>` : ''}</span>`).join('');
     // What it quoted (Ask about this / Quote): a line above it, like a reply; a click goes back to where it came from.
-    const quotes = (m.quotes || []).map((q, i) => `<button type="button" class="msg-quote" data-quote-go="${esc(m.id)}|${i}" title="${esc(T('Show where this is from'))}">${ic('reply')}<span class="notranslate">${esc(quoteLabel(q, 90))}</span></button>`).join('');
+    const quotes = (m.quotes || []).map((q, i) => `<button type="button" class="msg-quote" data-quote-go="${esc(m.id)}|${i}" title="${esc(T('Show Where This Is From'))}">${ic('reply')}<span class="notranslate">${esc(quoteLabel(q, 90))}</span></button>`).join('');
     return `${quotes}${imgs || files ? `<div class="attach-thumbs">${imgs}${files}</div>` : ''}
       ${m.content ? `<div class="bubble">${userTextHtml(m.content)}</div>` : ''}
       <div class="meta"><span>${new Date(m.ts).toLocaleTimeString(timeLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
-        <button data-act="copy">Copy</button><button data-act="quote" title="Ask about this message in your next one">Quote</button>${state.running.has(s.id) ? '' : '<button data-act="edit">Edit</button><button data-act="fork" title="New chat with the conversation up to here">Fork</button>'}${branchNav(s, m)}</div>`;
+        <button data-act="copy">Copy</button><button data-act="quote" title="Ask about this message in your next one">Quote</button>${state.running.has(s.id) ? '' : '<button data-act="edit">Edit</button><button data-act="fork" title="New chat with everything up to here">Fork</button>'}${branchNav(s, m)}</div>`;
   }
   // assistant
   let h = '';
@@ -3593,7 +3592,7 @@ function messageInner(s, m) {
     const tokens = m.usage ? ` · ${num((m.usage.prompt || 0) + (m.usage.completion || 0))} tokens${m.usage.tps ? ` · ${m.usage.tps} tok/s` : ''}`.replace(/[\d.]+(?= tok\/s)/, (x) => num(x)) : ''; // (42.5 tok/s, or 42,5)
     const at = m.ts;
     const age = at ? `<span class="msg-age" data-ts="${at}" title="${esc(new Date(at).toLocaleString(timeLocale()))}">${agoText(at)}</span>` : '';
-    h += `<div class="meta"><span><span class="notranslate">${esc(!m.model?.provider || m.model.provider === 'studio' ? T(m.model?.name || '') : m.model?.name || '')}</span>${tokens}</span>${confBadge(m)}<button data-act="copy">Copy</button>${m.content ? '<button data-act="quote" title="Ask about this message in your next one">Quote</button>' : ''}${m.content && !state.running.has(s.id) ? '<button data-act="saveas">Save as…</button>' : ''}${hasTrace(s, m) ? `<button data-act="trace" aria-expanded="${traceOpen.has(m.id)}" title="${esc(T('What the AI thought, did and saw, step by step'))}">${esc(T('Trace'))}</button>` : ''}${isLast && !state.running.has(s.id) ? `<button data-act="regen">Retry</button><button class="meta-chev" data-act="regen-with" data-pop title="Retry with another model" aria-label="Retry with another model">${ic('chev')}</button>` : ''}${state.running.has(s.id) ? '' : '<button data-act="fork" title="New chat with the conversation up to here">Fork</button>'}${branchNav(s, m)}${age}</div>`;
+    h += `<div class="meta"><span><span class="notranslate">${esc(!m.model?.provider || m.model.provider === 'studio' ? T(m.model?.name || '') : m.model?.name || '')}</span>${tokens}</span>${confBadge(m)}<button data-act="copy">Copy</button>${m.content ? '<button data-act="quote" title="Ask about this message in your next one">Quote</button>' : ''}${m.content && !state.running.has(s.id) ? '<button data-act="saveas">Save As…</button>' : ''}${hasTrace(s, m) ? `<button data-act="trace" aria-expanded="${traceOpen.has(m.id)}" title="${esc(T('What the AI thought, did and saw, step by step'))}">${esc(T('Trace'))}</button>` : ''}${isLast && !state.running.has(s.id) ? `<button data-act="regen">Retry</button><button class="meta-chev" data-act="regen-with" data-pop title="Retry with Another Model" aria-label="Retry with Another Model">${ic('chev')}</button>` : ''}${state.running.has(s.id) ? '' : '<button data-act="fork" title="New chat with everything up to here">Fork</button>'}${branchNav(s, m)}${age}</div>`;
   }
   return h;
 }
@@ -3638,8 +3637,8 @@ function argPreview(tc) {
 const fmtMs = (ms) => spanText(Math.max(0, Math.round(ms || 0))) || spanText(0);
 function nestedCallsHtml(list, running) {
   const rows = list.map((c) => {
-    const st = c.state !== 'done' ? `<span class="t-status wait">${esc(T(running ? 'running…' : 'stopped'))}</span>`
-      : c.ok === false ? `<span class="t-status bad">${esc(T('failed'))}</span>` : `<span class="t-status ok">${esc(fmtMs(c.ms))}</span>`;
+    const st = c.state !== 'done' ? `<span class="t-status wait">${esc(Tl(running ? 'running…' : 'stopped'))}</span>`
+      : c.ok === false ? `<span class="t-status bad">${esc(Tl('failed'))}</span>` : `<span class="t-status ok">${esc(fmtMs(c.ms))}</span>`;
     const arg = c.ok === false && c.error ? `${c.preview ? `${c.preview} · ` : ''}${c.error}` : c.preview || '';
     return `<div class="sub-line"><span class="t-name">${esc(c.name)}</span><span class="t-arg" title="${esc(arg)}">${esc(arg)}</span>${st}</div>`;
   }).join('');
@@ -3669,7 +3668,7 @@ async function startSessionTool(s, tc, run, asst) {
   const fork = String(a.context || '') === 'fork';
   const live = (s.forks || []).filter((id) => isRunning(id));
   if (live.length >= MAX_FORKS) return { ok: false, output: `Not started: ${live.length} chats you started are still running (at most ${MAX_FORKS} at a time). Wait for one to finish, or do this here.` };
-  // The user's OK: a "Suggested task" card, unless the chat's permission is Turbo (the same rule as the other tools
+  // The user's OK: a "Suggested Task" card, unless the chat's permission is Turbo (the same rule as the other tools
   // that act on their own; "Always allow start_session in this chat" from earlier counts too).
   const ctx = approvalContext(s, tc);
   if (!(ctx.preset === 'all' || (ctx.grants || []).includes('start_session') || ctx.rule?.decision === 'allow')) {
@@ -3754,11 +3753,11 @@ function sessionCard(s, tc, res, pending) {
   const handoff = tc.name === 'hand_off_task';
   if (pending) {
     const fork = handoff || String(a.context || '') === 'fork';
-    return `<div class="suggest-card" data-tc="${esc(tc.id)}"><div class="sg-head">${esc(T(handoff ? 'Move this job to its own chat?' : 'Suggested task'))}${handoff ? '' : `<button class="sg-x" data-approve="deny" title="${esc(T('Dismiss'))}">${ic('x')}</button>`}</div>
+    return `<div class="suggest-card" data-tc="${esc(tc.id)}"><div class="sg-head">${esc(T(handoff ? 'Move this job to its own chat?' : 'Suggested Task'))}${handoff ? '' : `<button class="sg-x" data-approve="deny" title="${esc(T('Dismiss'))}">${ic('x')}</button>`}</div>
       <div class="sg-title notranslate">${esc(String(a.title || ''))}</div><div class="sg-task notranslate">${esc(String((handoff ? a.remaining_plan : a.task) || '').slice(0, 600))}</div>
-      <div class="sg-actions"><span class="sg-kind">${esc(T(fork ? 'Forks this chat' : 'Starts fresh'))}</span><span class="sg-grow"></span><button class="btn small" data-approve="here">${esc(T(handoff ? 'Keep it here' : 'Do it here'))}</button><button class="btn primary small" data-approve="once">${esc(T(handoff ? 'Move it' : 'Start session'))}</button></div></div>`;
+      <div class="sg-actions"><span class="sg-kind">${esc(T(fork ? 'Forks this chat' : 'Starts fresh'))}</span><span class="sg-grow"></span><button class="btn small" data-approve="here">${esc(T(handoff ? 'Keep It Here' : 'Do It Here'))}</button><button class="btn primary small" data-approve="once">${esc(T(handoff ? 'Move It' : 'Start Session'))}</button></div></div>`;
   }
-  if (tc.forkId) return `<div class="fork-card" data-fork="${esc(tc.forkId)}" data-fork-title="${esc(String(a.title || ''))}" role="button" tabindex="0" title="${esc(T('Open this chat'))}">${forkCardInner(tc.forkId, String(a.title || ''))}</div>`;
+  if (tc.forkId) return `<div class="fork-card" data-fork="${esc(tc.forkId)}" data-fork-title="${esc(String(a.title || ''))}" role="button" tabindex="0" title="${esc(T('Open This Chat'))}">${forkCardInner(tc.forkId, String(a.title || ''))}</div>`;
   const said = tc.choice === 'kept' ? T('Kept in this chat') : tc.choice === 'here' ? T('You chose to do it here') : tc.choice === 'dismissed' ? T('Dismissed') : res?.ok === false ? T('Not started') : '';
   return `<div class="sub-line fork-note">${ic('git-branch', 'inl')} <span class="t-name notranslate">${esc(String(a.title || ''))}</span>${said ? `<span class="t-status ${tc.choice === 'here' ? 'ok' : 'bad'}">${esc(said)}</span>` : ''}</div>`;
 }
@@ -3940,7 +3939,7 @@ function askManyCard(tc, specs, res, pending) {
   const anyDone = specs.some((_, i) => answered(i));
   const last = at === specs.length - 1;
   const foot = pending ? `<div class="ask-type"><input class="ask-input" type="text" placeholder="${esc(T('Type an answer…'))}" value="${esc(st.typed[at])}"></div>
-    <div class="ask-foot"><span class="ask-step">${esc(T('Question {0} of {1}', at + 1, specs.length))}</span><span class="spacer"></span>${at > 0 ? `<button class="btn small" data-ask-back>${esc(T('Back'))}</button>` : ''}${last ? '' : `<button class="btn small" data-ask-next>${esc(T('Next'))}</button>`}<button class="btn small${last || specs.every((_, i) => answered(i)) ? ' primary' : ''}" data-ask-all${anyDone ? '' : ' disabled'}>${esc(T('Send answers'))}</button></div>` : '';
+    <div class="ask-foot"><span class="ask-step">${esc(T('Question {0} of {1}', at + 1, specs.length))}</span><span class="spacer"></span>${at > 0 ? `<button class="btn small" data-ask-back>${esc(T('Back'))}</button>` : ''}${last ? '' : `<button class="btn small" data-ask-next>${esc(T('Next'))}</button>`}<button class="btn small${last || specs.every((_, i) => answered(i)) ? ' primary' : ''}" data-ask-all${anyDone ? '' : ' disabled'}>${esc(T('Send Answers'))}</button></div>` : '';
   return `<div class="ask-card rich many" data-tc="${esc(tc.id)}">${tabs}<div class="ask-q">${ic('help', 'inl')}<span class="notranslate">${mdi(spec.question)}</span></div>${spec.options.length ? `<div class="ask-body${withPics ? ' with-pre' : ''}"><div class="ask-list">${rows}</div>${pic}</div>` : ''}${foot}</div>`;
 }
 function redrawAsk(s, tc) {
@@ -3988,7 +3987,7 @@ const SLEEP_WHY = { timer: 'the time was up', task: 'the task had ended', matche
 function sleepCard(tc, res) {
   if (!res) return '';
   const z = res.sleep;
-  const text = res.ok === false ? T('The timer did not start') : z ? T('Waited {0}: {1}', traceTime(z.sleptMs) || '0 s', T(SLEEP_WHY[z.why] || SLEEP_WHY.timer)) : T('Waited');
+  const text = res.ok === false ? T('The timer didn’t start.') : z ? T('Waited {0}: {1}', traceTime(z.sleptMs) || '0s', T(SLEEP_WHY[z.why] || SLEEP_WHY.timer)) : T('Waited');
   return `<div class="tool-line">${ic('clock', 'inl')}<span>${esc(text)}</span>${tc.args?.reason ? `<span class="tl-args-plain notranslate">· ${esc(String(tc.args.reason).slice(0, 120))}</span>` : ''}</div>`;
 }
 // The icon of a tool, on its card and in the trace.
@@ -4014,17 +4013,17 @@ function toolCard(s, tc) {
   if (tc.name === VIEW_IMAGE_TOOL) return lookBackCard(s, tc, res);
   if (tc.name === 'ask_user') return askCard(tc, res, pending);
   if (tc.name === 'remember') {
-    return `<div class="tool-line">${ic('bookmark', 'inl')}<span>${res?.ok === false ? 'Could not save a memory' : `Remembered: ${mdi(String(a.text || '').slice(0, 160))}`}</span></div>`;
+    return `<div class="tool-line">${ic('bookmark', 'inl')}<span>${res?.ok === false ? 'Couldn’t save a memory' : `Remembered: ${mdi(String(a.text || '').slice(0, 160))}`}</span></div>`;
   }
   if (tc.name === 'sleep_timer' && !pending) return sleepCard(tc, res);
   if (tc.name === 'schedule_task') {
-    return `<div class="tool-line">${ic('clock', 'inl')}<span>${res?.ok === false ? 'Could not schedule task' : `Scheduled automation: ${esc(String(a.name || ''))}`}</span></div>`;
+    return `<div class="tool-line">${ic('clock', 'inl')}<span>${res?.ok === false ? 'Couldn’t schedule task' : `Scheduled automation: ${esc(String(a.name || ''))}`}</span></div>`;
   }
   if (tc.name === 'delegate_task') {
     const subs = tc.subCalls || [];
-    const st = res ? (res.ok === false ? '<span class="t-status bad">failed</span>' : '<span class="t-status ok">done</span>') : run ? '<span class="t-status wait">working…</span>' : '<span class="t-status bad">stopped</span>';
+    const st = res ? (res.ok === false ? `<span class="t-status bad">${esc(Tl('failed'))}</span>` : `<span class="t-status ok">${esc(Tl('done'))}</span>`) : run ? `<span class="t-status wait">${esc(Tl('working…'))}</span>` : `<span class="t-status bad">${esc(Tl('stopped'))}</span>`;
     const lines = subs.map((c) => (run?.pending.get(c.id) ? toolCard(s, c)
-      : `<div class="sub-line"><span class="t-name">${esc(c.name)}</span><span class="t-arg">${esc(c.preview || '')}</span>${c.done ? (c.ok === false ? '<span class="t-status bad">failed</span>' : '<span class="t-status ok">done</span>') : '<span class="t-status wait">…</span>'}</div>`)).join('');
+      : `<div class="sub-line"><span class="t-name">${esc(c.name)}</span><span class="t-arg">${esc(c.preview || '')}</span>${c.done ? (c.ok === false ? `<span class="t-status bad">${esc(Tl('failed'))}</span>` : `<span class="t-status ok">${esc(Tl('done'))}</span>`) : '<span class="t-status wait">…</span>'}</div>`)).join('');
     return `<details class="tool team" ${res ? '' : 'open'}><summary>${ic('cpu', 'inl')} <span class="t-name">${esc(T(a.review ? 'reviewer' : 'helper agent'))}</span><span class="t-arg">${esc(a.review ? T('checking the changed files before the agent finishes') : a.task || '')}</span>${st}</summary>
       <div class="sub-list">${lines || '<div class="sub-line muted">Getting started…</div>'}</div>${res ? `<div class="md team-answer">${md(res.content)}</div>` : ''}</details>`;
   }
@@ -4032,15 +4031,15 @@ function toolCard(s, tc) {
     const lastPlan = [...s.messages].reverse().flatMap((x) => (x.toolCalls || []).filter((t) => t.name === 'submit_plan'))[0];
     const actionable = lastPlan?.id === tc.id && !s.planApproved?.includes(tc.id) && !state.running.has(s.id);
     const notes = actionable ? (s.planNotes?.[tc.id] || []) : [];
-    return `<div class="plan-card${actionable ? ' pn-on' : ''}" data-plan="${esc(tc.id)}"><div class="md">${actionable ? planWithNotes(md(a.plan || ''), notes) : md(a.plan || '')}</div>${actionable ? `<div class="pn-hint muted">${esc(T('Click any part of the plan to add a note to it.'))}</div><div class="a-actions" style="display:flex;gap:8px;margin-top:8px"><button class="btn primary small" data-plan-approve="${esc(tc.id)}">${ic('circle-check', 'inl')} Approve & build it</button>${notes.length ? `<button class="btn small" data-plan-notes="${esc(tc.id)}">${ic('note', 'inl')} ${esc(T('Send my notes ({0})', notes.length))}</button>` : ''}<button class="btn small" data-plan-revise>${ic('pencil', 'inl')} Suggest changes</button></div>` : (s.planApproved?.includes(tc.id) ? '<div class="muted" style="font-size:13px">Approved</div>' : '')}</div>`;
+    return `<div class="plan-card${actionable ? ' pn-on' : ''}" data-plan="${esc(tc.id)}"><div class="md">${actionable ? planWithNotes(md(a.plan || ''), notes) : md(a.plan || '')}</div>${actionable ? `<div class="pn-hint muted">${esc(T('Click any part of the plan to add a note to it.'))}</div><div class="a-actions" style="display:flex;gap:8px;margin-top:8px"><button class="btn primary small" data-plan-approve="${esc(tc.id)}">${ic('circle-check', 'inl')} Approve & Build It</button>${notes.length ? `<button class="btn small" data-plan-notes="${esc(tc.id)}">${ic('note', 'inl')} ${esc(T('Send My Notes ({0})', notes.length))}</button>` : ''}<button class="btn small" data-plan-revise>${ic('pencil', 'inl')} Suggest Changes</button></div>` : (s.planApproved?.includes(tc.id) ? '<div class="muted" style="font-size:13px">Approved</div>' : '')}</div>`;
   }
 
   if ((STUDIO_TOOLS.has(tc.name) || VISION_TOOLS.includes(tc.name) || NOTE_TOOLS.has(tc.name)) && !pending) return res?.studio ? studioCard(res.studio) : studioToolCard(tc.name, res ? (res.ok === false ? 'bad' : '') : run ? 'run' : 'stop', res ? res.content : '');
 
-  let status = '<span class="t-status wait">running…</span>';
-  if (pending) status = '<span class="t-status wait">needs approval</span>';
-  if (res) status = res.notNeeded ? '<span class="t-status ok">not needed</span>' : res.skipped ? '<span class="t-status bad">skipped</span>' : res.ok === false ? '<span class="t-status bad">failed</span>' : '<span class="t-status ok">done</span>';
-  if (!res && !run) status = '<span class="t-status bad">not run</span>';
+  let status = `<span class="t-status wait">${esc(Tl('running…'))}</span>`;
+  if (pending) status = `<span class="t-status wait">${esc(Tl('needs approval'))}</span>`;
+  if (res) status = res.notNeeded ? `<span class="t-status ok">${esc(Tl('not needed'))}</span>` : res.skipped ? `<span class="t-status bad">${esc(Tl('skipped'))}</span>` : res.ok === false ? `<span class="t-status bad">${esc(Tl('failed'))}</span>` : `<span class="t-status ok">${esc(Tl('done'))}</span>`;
+  if (!res && !run) status = `<span class="t-status bad">${esc(Tl('not run'))}</span>`;
   // manage_mcp waiting for an OAuth sign-in in the user's browser (server.js mcpOAuthConnect streams the link).
   const signIn = !res && run && tc.name === 'manage_mcp' ? /^Sign in to "([^"]+)" in your browser[^:]*: (https?:\/\/\S+)/m.exec(tc.live || '') : null;
   if (signIn) status = `<span class="t-status wait">${esc(T('Waiting for you to sign in to {0} in your browser', signIn[1]))}</span>`;
@@ -4063,9 +4062,9 @@ function toolCard(s, tc) {
       web_interact: 'interact with a web page', create_skill: 'create a skill', test_copy: 'make a throwaway copy of the project for testing', rename_branch: 'rename the branch', undo_changes: 'undo its changes',
       read_file: 'read a file', list_dir: 'list a folder', search_files: 'search files', find_files: 'find files',
       create_presentation: 'save a PowerPoint file', create_document: 'save a Word file', create_spreadsheet: 'save an Excel file', read_image_text: 'read an image file', detect_palette: 'read an image file', look_at_image: 'look at an image file', pick_color: 'pick colors from an image file',
-    }[tc.name] || (tc.name.startsWith('rea_') ? `run REA's ${tc.name.slice(4)}`
-      : MCP_INFO.has(tc.name) ? `use ${MCP_INFO.get(tc.name).tool} from the MCP server "${MCP_INFO.get(tc.name).server}"`
-      : tc.name === 'manage_mcp' ? `${{ add: 'add and start', connect: 'start', remove: 'remove' }[a.action] || a.action} the MCP server "${a.name || ''}"` : `use ${tc.name}`);
+    }[tc.name] || (tc.name.startsWith('rea_') ? `run REA’s ${tc.name.slice(4)}`
+      : MCP_INFO.has(tc.name) ? `use ${MCP_INFO.get(tc.name).tool} from the MCP server “${MCP_INFO.get(tc.name).server}”`
+      : tc.name === 'manage_mcp' ? `${{ add: 'add and start', connect: 'start', remove: 'remove' }[a.action] || a.action} the MCP server “${a.name || ''}”` : `use ${tc.name}`);
     // An OK given because of the External files policy covers that reaching outside the folder (see grantKey).
     const grant = grantKey(s, tc);
     const outside = grant.endsWith(':external');
@@ -4073,20 +4072,20 @@ function toolCard(s, tc) {
     const site = /^web_interact(:js)?@/.test(grant) ? grant.replace(/^[^@]*@/, '') : '';
     const siteName = site && site !== '?' ? site : 'this site';
     const wants = site ? (grant.startsWith('web_interact:js@') ? `run its own JavaScript on ${siteName}` : `click and type on ${siteName}`)
-      : grant === 'rea:external' ? `look outside the working folder with REA's ${tc.name.slice(4)}` : outside ? `${what} outside the working folder` : what;
-    const always = site ? T('Allow on {0} in this chat', siteName) : grant === 'rea:external' ? T('Always allow REA outside the folder in this chat') : T(outside ? 'Always allow {0} outside the folder in this chat' : 'Always allow {0} in this chat', tc.name);
+      : grant === 'rea:external' ? `look outside the working folder with REA’s ${tc.name.slice(4)}` : outside ? `${what} outside the working folder` : what;
+    const always = site ? T('Allow on {0} in This Chat', siteName) : grant === 'rea:external' ? T('Always Allow REA Outside the Folder in This Chat') : T(outside ? 'Always Allow {0} Outside the Folder in This Chat' : 'Always Allow {0} in This Chat', tc.name);
     return `<div class="approval" data-tc="${esc(tc.id)}"><div class="a-title">${dlWarn ? `${ic('alert', 'inl')} Download / Install Confirmation Required` : `${iconHtml} The agent wants to ${wants}`}</div>
       ${dlWarn ? '<div class="muted" style="font-size:12px;margin-bottom:6px">Download Guard is enabled: external downloads or package installs always require your explicit OK.</div>' : ''}
       ${dlWarn && isFileFetch(a.command) ? `<div class="a-why">${ic('folder', 'inl')}<span>${esc(T('What it downloads goes into a new folder of its own in this chat’s scratchpad, not into your project.'))}</span></div>` : ''}
       ${tc.mustAsk ? `<div class="a-why">${ic('alert', 'inl')}<span>${esc(T(MUST_ASK_TEXT[tc.mustAsk] || MUST_ASK_TEXT.form))}</span></div>` : ''}
       ${detail}
-      <div class="a-actions"><button class="btn primary small" data-approve="once">Allow once</button>
+      <div class="a-actions"><button class="btn primary small" data-approve="once">Allow Once</button>
       ${dlWarn || site === '?' || tc.mustAsk || asksEachTime(tc.name, permOf(s)) ? '' : `<button class="btn small" data-approve="always">${esc(always)}</button>`}
       <button class="btn small danger" data-approve="deny">Deny</button></div></div>`;
   }
   // A command still running shows what it has printed so far; a finished change shows the real diff of the file
   // (lib/diff.js) instead of what the model asked for.
-  const live = signIn ? `<p class="muted" style="font-size:12.5px;margin:6px 0">${esc(T('The sign-in page opened in your browser. When you are done there, the server connects by itself.'))} <a href="${esc(signIn[2])}" target="_blank" rel="noopener">${esc(T('Open it again'))}</a></p>`
+  const live = signIn ? `<p class="muted" style="font-size:12.5px;margin:6px 0">${esc(T('The sign-in page opened in your browser. When you are done there, the server connects by itself.'))} <a href="${esc(signIn[2])}" target="_blank" rel="noopener">${esc(T('Open It Again'))}</a></p>`
     : !res && tc.live ? `<pre class="live-out">${ansiToHtml(tc.live.replace(/\r/g, '').split('\n').slice(-18).join('\n'))}</pre>` : ''; // the newest lines (the box would show the oldest)
   const shownDetail = res?.diff ? `<pre class="diff">${diffHtml(res.diff)}</pre>` : ['run_command', 'edit_file', 'write_file'].includes(tc.name) ? detail : '';
   const nestedHtml = tc.name === 'run_code' && tc.nested?.length ? nestedCallsHtml(tc.nested, !res && !!run) : '';
@@ -4119,14 +4118,14 @@ function mediaCardsHtml(list) {
 function mediaCardHtml(m) {
   const p = String(m.path); const ext = (p.split('.').pop() || '').toUpperCase();
   const meta = [m.width && m.height ? `${m.width}×${m.height}` : '', m.duration ? fmtClock(mediaLen(m.duration)) : '', ext, fmtBytes(Number(m.size) || 0)].filter(Boolean).join(' · ');
-  const bar = `<div class="md-bar">${ic(MEDIA_ICON[m.kind] || 'file', 'md-ic')}<div class="pf-text"><span class="pf-name notranslate" title="${esc(p)}" data-keep="title data-tip">${esc(m.name || baseName(p))}</span><span class="pf-meta notranslate">${esc(meta)}</span></div>${m.kind === 'model' ? `<button class="pf-reveal md-turn" type="button" data-md-turn="${esc(p)}">${ic('box')}<span>${esc(T('View in 3D'))}</span></button>` : ''}<button class="pf-reveal" type="button" data-pf-reveal="${esc(p)}">${ic('folder')}<span>${esc(T('Show in folder'))}</span></button></div>`;
+  const bar = `<div class="md-bar">${ic(MEDIA_ICON[m.kind] || 'file', 'md-ic')}<div class="pf-text"><span class="pf-name notranslate" title="${esc(p)}" data-keep="title data-tip">${esc(m.name || baseName(p))}</span><span class="pf-meta notranslate">${esc(meta)}</span></div>${m.kind === 'model' ? `<button class="pf-reveal md-turn" type="button" data-md-turn="${esc(p)}">${ic('box')}<span>${esc(T('View in 3D'))}</span></button>` : ''}<button class="pf-reveal" type="button" data-pf-reveal="${esc(p)}">${ic('folder')}<span>${esc(T('Show in Folder'))}</span></button></div>`;
   const src = esc(m.preview || p);
   if (m.kind === 'model') return `<div class="md-card md-image md-model"><div class="md-3d" data-md-3d="${esc(p)}"><button class="md-pic" type="button" data-md-view data-md-name="${esc(m.name || baseName(p))}" title="${esc(T('Open'))}"><img alt="" data-md-src="${src}" style="aspect-ratio:1/1"></button></div>${bar}</div>`;
   if (m.kind === 'image') return `<div class="md-card md-image"><button class="md-pic" type="button" data-md-view${ext === 'SVG' && m.width && m.height ? ` data-md-size="${Number(m.width)}x${Number(m.height)}"` : ''} data-md-name="${esc(m.name || baseName(p))}" title="${esc(T('Open'))}"><img alt="" data-md-src="${src}" style="aspect-ratio:${Number(m.width) || 1}/${Number(m.height) || 1}"></button>${bar}</div>`;
-  const controls = `<div class="md-player"><button class="md-btn md-play" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><div class="md-track" data-md-seek>${m.kind === 'audio' ? '<canvas class="md-wave"></canvas>' : '<div class="md-rail"><div class="md-fill"></div></div>'}</div><span class="md-time notranslate">0:00 / ${fmtClock(mediaLen(m.duration))}</span>${m.kind === 'video' ? `<button class="md-btn" type="button" data-md-full title="${esc(T('Full screen'))}">${ic('md-full')}</button>` : ''}</div>`;
+  const controls = `<div class="md-player"><button class="md-btn md-play" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><div class="md-track" data-md-seek>${m.kind === 'audio' ? '<canvas class="md-wave"></canvas>' : '<div class="md-rail"><div class="md-fill"></div></div>'}</div><span class="md-time notranslate">0:00 / ${fmtClock(mediaLen(m.duration))}</span>${m.kind === 'video' ? `<button class="md-btn" type="button" data-md-full title="${esc(T('Full Screen'))}">${ic('md-full')}</button>` : ''}</div>`;
   if (m.kind === 'audio') return `<div class="md-card md-audio"><audio preload="auto" data-md-src="${src}"></audio>${controls}${bar}</div>`;
   // Full screen is this screen, not the bare video (which brings the browser's own controls): the app's player.
-  const fs = `<div class="mdf-ui"><div class="mdf-top"><span class="mdf-name notranslate">${esc(m.name || baseName(p))}</span></div><button class="mdf-big" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><div class="mdf-bottom"><div class="mdf-seek" data-md-seek><div class="mdf-rail"><div class="mdf-fill"></div></div><div class="mdf-knob"></div></div><div class="mdf-row"><button class="mdf-btn mdf-play" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><button class="mdf-btn" type="button" data-md-mute title="${esc(T('Mute'))}">${ic('md-vol')}</button><div class="mdf-vol" data-md-vol title="${esc(T('Volume'))}"><div class="mdf-vol-rail"><div class="mdf-vol-fill"></div></div><div class="mdf-vol-knob"></div></div><span class="mdf-time notranslate">0:00 / ${fmtClock(mediaLen(m.duration))}</span><span class="mdf-gap"></span><button class="mdf-btn" type="button" data-md-full title="${esc(T('Exit full screen'))}">${ic('md-exitfull')}</button></div></div></div>`;
+  const fs = `<div class="mdf-ui"><div class="mdf-top"><span class="mdf-name notranslate">${esc(m.name || baseName(p))}</span></div><button class="mdf-big" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><div class="mdf-bottom"><div class="mdf-seek" data-md-seek><div class="mdf-rail"><div class="mdf-fill"></div></div><div class="mdf-knob"></div></div><div class="mdf-row"><button class="mdf-btn mdf-play" type="button" data-md-toggle title="${esc(T('Play'))}">${ic('md-play')}</button><button class="mdf-btn" type="button" data-md-mute title="${esc(T('Mute'))}">${ic('md-vol')}</button><div class="mdf-vol" data-md-vol title="${esc(T('Volume'))}"><div class="mdf-vol-rail"><div class="mdf-vol-fill"></div></div><div class="mdf-vol-knob"></div></div><span class="mdf-time notranslate">0:00 / ${fmtClock(mediaLen(m.duration))}</span><span class="mdf-gap"></span><button class="mdf-btn" type="button" data-md-full title="${esc(T('Exit Full Screen'))}">${ic('md-exitfull')}</button></div></div></div>`;
   return `<div class="md-card md-video"><div class="md-screen" data-md-toggle><video playsinline preload="auto" data-md-src="${src}" style="aspect-ratio:${Number(m.width) || 16}/${Number(m.height) || 9}"></video>${fs}</div>${controls}${bar}</div>`;
 }
 const mediaBlobs = new Map(); // path -> { url, blob }: its bytes and their object URL (the 60 used last)
@@ -4301,7 +4300,7 @@ function presentedFilesHtml(files) {
   return `<div class="pf-list">${files.map((f) => {
     const p = String(f?.path || ''); const name = f?.name || baseName(p) || p;
     const gone = f?.exists === false;
-    return `<div class="pf-card${gone ? ' gone' : ''}">${ic('file', 'pf-ic')}<div class="pf-text"><span class="pf-name notranslate" title="${esc(p)}" data-keep="title data-tip">${esc(name)}</span><span class="pf-meta">${gone ? esc(T('Not found')) : esc(fmtBytes(Number(f?.size) || 0) || T('Empty file'))}</span></div>${gone ? '' : `<button class="pf-reveal" type="button" data-pf-reveal="${esc(p)}">${ic('folder')}<span>${esc(T('Show in folder'))}</span></button>`}</div>`;
+    return `<div class="pf-card${gone ? ' gone' : ''}">${ic('file', 'pf-ic')}<div class="pf-text"><span class="pf-name notranslate" title="${esc(p)}" data-keep="title data-tip">${esc(name)}</span><span class="pf-meta">${gone ? esc(T('Not Found')) : esc(fmtBytes(Number(f?.size) || 0) || T('Empty File'))}</span></div>${gone ? '' : `<button class="pf-reveal" type="button" data-pf-reveal="${esc(p)}">${ic('folder')}<span>${esc(T('Show in Folder'))}</span></button>`}</div>`;
   }).join('')}</div>`;
 }
 // MCP Apps: a tool's own page (its ui:// resource), shown under its card. It runs on the preview server's origin in
@@ -4327,7 +4326,7 @@ const inlineArtUrls = new Map(); // tool call id -> page address
 const inlineArtH = new Map(); // tool call id -> height (px)
 const inlineArtMsg = (id) => state.current?.messages.find((m) => m.role === 'tool' && m.toolCallId === id && m.inlineArt) || null;
 function inlineArtHtml(id, a) {
-  const head = `<div class="art-inline-head"><span class="art-inline-title">${esc(a.title || '')}</span><button class="icon-btn" data-art-pane="${esc(id)}" data-tip="${esc(T('Open in the Artifacts pane'))}">${ic('external')}</button></div>`;
+  const head = `<div class="art-inline-head"><span class="art-inline-title">${esc(a.title || '')}</span><button class="icon-btn" data-art-pane="${esc(id)}" data-tip="${esc(T('Open in the Artifacts Pane'))}">${ic('external')}</button></div>`;
   if (a.type === 'mermaid') return `<div class="art-inline">${head}<div class="md art-inline-md">${md(`\`\`\`mermaid\n${a.content}\n\`\`\``)}</div></div>`;
   const h = inlineArtH.get(id);
   return `<div class="art-inline">${head}<iframe sandbox="allow-scripts allow-forms" data-art-inline="${esc(id)}" title="${esc(a.title || '')}" data-keep="title"${h ? ` style="height:${h}px"` : ''}></iframe></div>`;
@@ -4369,7 +4368,7 @@ async function mcpAppTool(app, name, args) {
   const decision = needsApproval(s, tc) ? approvalDecision({ name: exposed, args }, approvalContext(s, tc)) : 'run';
   if (decision === 'deny') return err(DONTASK_DENIED);
   if (decision !== 'run') {
-    if (!(await confirmDialog(T('Allow this tool?'), T('The page from the MCP server “{0}” wants to run its tool {1} with: {2}', app.server, name, JSON.stringify(args).slice(0, 600)), T('Allow once')))) return err('The user said no.');
+    if (!(await confirmDialog(T('Allow this tool?'), T('The page from the MCP server “{0}” wants to run its tool {1} with: {2}', app.server, name, JSON.stringify(args).slice(0, 600)), T('Allow Once')))) return err('The user said no.');
     approval = await approveCall(s, tc, args, 'once');
   }
   const res = await toolPost(exposed, { args, workspace: s.workspace, sessionId: s.id, turn: turnFor(s), preset: permOf(s), addedFolders: addedFolders(s), grants: s.allowedTools || [], hook: '', mode: s.mode, approval });
@@ -4443,7 +4442,7 @@ function askElicitation(e) {
     openModal(`<h2>${esc(T('{0} asks you', e.server))}</h2>
       <p class="sub notranslate" style="white-space:pre-wrap">${esc(e.message)}</p>
       ${isUrl ? `<p class="mono notranslate" style="word-break:break-all">${esc(e.url)}</p><p class="muted" style="font-size:12px">${esc(T('Opening it shows the page in your browser. Only go on if you trust this server.'))}</p>` : props.map(field).join('')}
-      <div class="modal-actions"><button class="btn" data-x="cancel">Cancel</button><button class="btn" data-x="decline">Decline</button><button class="btn primary" data-x="ok">${esc(T(isUrl ? 'Open the page' : 'Send'))}</button></div>`, (el) => {
+      <div class="modal-actions"><button class="btn" data-x="cancel">Cancel</button><button class="btn" data-x="decline">Decline</button><button class="btn primary" data-x="ok">${esc(T(isUrl ? 'Open the Page' : 'Send'))}</button></div>`, (el) => {
       const done = (a) => { closeModal(); resolve(a); };
       el.querySelector('[data-x=cancel]').onclick = () => done({ action: 'cancel' });
       el.querySelector('[data-x=decline]').onclick = () => done({ action: 'decline' });
@@ -4569,7 +4568,7 @@ function planWithNotes(html, notes) {
     if (!mine.length) return;
     const box = document.createElement('div');
     box.className = 'pn-notes';
-    box.innerHTML = mine.map((n) => `<div class="pn-note">${ic('note', 'inl')}<span class="pn-text">${esc(n.text)}</span><button class="icon-btn pn-del" data-pn-del="${n.k}" data-tip="${esc(T('Remove note'))}">${ic('x')}</button></div>`).join('');
+    box.innerHTML = mine.map((n) => `<div class="pn-note">${ic('note', 'inl')}<span class="pn-text">${esc(n.text)}</span><button class="icon-btn pn-del" data-pn-del="${n.k}" data-tip="${esc(T('Remove Note'))}">${ic('x')}</button></div>`).join('');
     if (el.matches('li')) el.append(box); else el.after(box);
   });
   return tpl.innerHTML;
@@ -4579,7 +4578,7 @@ function planNoteEditor(card, block) {
   const ed = document.createElement('div');
   ed.className = 'pn-edit';
   ed.dataset.pnFor = block.dataset.pn;
-  ed.innerHTML = `<textarea class="pn-input" rows="2" placeholder="${esc(T('What should change here?'))}"></textarea><div class="pn-row"><button class="btn primary small" data-pn-save>${esc(T('Add note'))}</button><button class="btn small" data-pn-cancel>${esc(T('Cancel'))}</button></div>`;
+  ed.innerHTML = `<textarea class="pn-input" rows="2" placeholder="${esc(T('What should change here?'))}"></textarea><div class="pn-row"><button class="btn primary small" data-pn-save>${esc(T('Add Note'))}</button><button class="btn small" data-pn-cancel>${esc(T('Cancel'))}</button></div>`;
   if (block.matches('li')) block.append(ed); else (block.nextElementSibling?.classList.contains('pn-notes') ? block.nextElementSibling : block).after(ed);
   const ta = $('.pn-input', ed);
   ta.onkeydown = (e) => {
@@ -4811,7 +4810,7 @@ function openSetupGuide(page = '') {
   if (document.getElementById('setup-overlay')) return;
   const box = document.createElement('div');
   box.id = 'setup-overlay';
-  box.innerHTML = `<iframe title="${esc(T('Setup guide'))}" src="/setup.html?in=app${page ? `&page=${page}` : ''}"></iframe>`;
+  box.innerHTML = `<iframe title="${esc(T('Setup Guide'))}" src="/setup.html?in=app${page ? `&page=${page}` : ''}"></iframe>`;
   document.body.append(box);
   const onMsg = async (e) => {
     if (e.origin !== location.origin) return;
@@ -4827,7 +4826,7 @@ function openSetupGuide(page = '') {
 document.addEventListener('click', async (e) => {
   if (e.target.closest?.('#s-setup')) { closeModal(); openSetupGuide('guides'); return; }
   if (!e.target.closest?.('#s-uninstall')) return;
-  if (!await confirmDialog(T('Uninstall Comedy Harness?'), T('Comedy Harness closes and the uninstaller opens. It shows what it removes and what you keep before it does anything.'), T('Open the uninstaller'), T('Cancel'))) return;
+  if (!await confirmDialog(T('Uninstall Comedy Harness?'), T('Comedy Harness closes and the uninstaller opens. It shows what it removes and what you keep before it does anything.'), T('Open the Uninstaller'), T('Cancel'))) return;
   api('/api/setup/uninstall-window', { method: 'POST', body: '{}' }).catch((err) => toast(err.message, true));
 });
 // REA still installs in the background on a PC that had none: its tools join as soon as it is there.
@@ -4950,7 +4949,7 @@ function toolCatalog(s, model, skip, light, notes) {
   if (s.team) names.push('send_message', 'task_board'); // a helper on a team, or the lead while the team exists
   // REA's tools in every agent mode; Plan mode gets the ones that only look (no programs run, no files written).
   if (s.mode !== 'chat') names.push(...(s.mode === 'plan' ? REA_NAMES.filter((n) => !REA_RISKY_SET.has(n)) : REA_NAMES));
-  // Other MCP servers' tools (Plan mode: the ones their server marks read-only), and manage_mcp to add and connect servers.
+  // Other MCP servers' tools (Plan Mode: the ones their server marks read-only), and manage_mcp to add and connect servers.
   if (s.mode !== 'chat') names.push(...(s.mode === 'plan' ? mcpNames(s).filter((n) => MCP_INFO.get(n)?.readOnly) : mcpNames(s)));
   if (s.mode !== 'chat') names.push(...(s.mode === 'plan' ? extToolNames(s).filter((n) => EXT_TOOL_INFO.get(n)?.readOnly) : extToolNames(s)));
   if (!['chat', 'plan'].includes(s.mode)) names.push('manage_mcp');
@@ -5351,7 +5350,7 @@ async function autoOpenLinks(s, run) {
     const host = hostOf(l.href);
     const ev = { id: uid(), role: 'event', kind: 'fetch', pending: true, url: l.href, host, content: `Opening ${host}`, summary: '', ts: Date.now() };
     if (!webOn()) {
-      Object.assign(ev, { pending: false, ok: false, content: `Didn’t open ${host}`, summary: 'Internet access is turned off (Permissions → Internet & browser, or Web search in the model menu).' });
+      Object.assign(ev, { pending: false, ok: false, content: `Didn’t open ${host}`, summary: 'Internet access is turned off (Permissions → Internet & Browser, or Web Search in the model menu).' });
     } else if (!domainAllowed(eff, l.href)) {
       Object.assign(ev, { pending: false, ok: false, content: `Didn’t open ${host}`, summary: `${host} isn’t on the allowlist (Permissions → Allowlists).` });
     }
@@ -5741,7 +5740,7 @@ ${CRAFT}`);
   const instrText = instr?.content;
   if (instrText) p.push(`Project & Customizations instructions (${instr.name}):\n${instrText}`);
   if (state.settings.instructions?.trim()) p.push(`The user's custom instructions:\n${state.settings.instructions.trim()}`);
-  if (OUTPUT_STYLES[state.settings.outputStyle]) p.push(OUTPUT_STYLES[state.settings.outputStyle]); // Settings → General → Output style (the CLI's /style)
+  if (OUTPUT_STYLES[state.settings.outputStyle]) p.push(OUTPUT_STYLES[state.settings.outputStyle]); // Settings → General → Output Style (the CLI's /style)
   if (s.summary) p.push(`Summary of the earlier part of this conversation (older messages were compacted):\n${s.summary}`);
   // Kept word for word at the compactions: the user's own words, the rules handed over in tool results, the chat's
   // notes (public/chatnotes.js). Only a compaction changes them, so the prompt stays the same between compactions.
@@ -5866,7 +5865,7 @@ async function videoSource(a) {
   if (videoBlobs.has(id)) { const b = videoBlobs.get(id); videoBlobs.delete(id); videoBlobs.set(id, b); return { blob: b }; }
   const r = await fetch(`/api/sounds/${encodeURIComponent(id)}`, { headers: { 'x-comedy': '1' } });
   if (r.status === 404) return { why: 'gone' };
-  if (!r.ok) throw new Error(`the kept copy of ${a.name} could not be read (${r.status})`);
+  if (!r.ok) throw new Error(`the kept copy of ${a.name} couldn’t be read (${r.status})`);
   const blob = new Blob([await r.blob()], { type: videoMime(a.name, a.mime) });
   videoBlobs.set(id, blob);
   while (videoBlobs.size > 2) videoBlobs.delete(videoBlobs.keys().next().value);
@@ -6540,7 +6539,7 @@ async function complete(model, messages, opts = {}) {
 // ------------------------------------------------------------------ the agent loop
 function isRunning(id) { return state.running.has(id); }
 
-// Spend caps (public/spendcap.js, Settings → Models & keys → Prices & spending). The costs come from the usage each
+// Spend caps (public/spendcap.js, Settings → Models & Keys → Prices & Spending). The costs come from the usage each
 // reply keeps: the provider's own cost, else the price list (Settings' own, or the models.dev catalog's).
 const spendPrices = new Map(); // "provider:model" -> { input, output } $ per 1M tokens, or null
 async function spendPrice(m) {
@@ -6589,7 +6588,7 @@ async function runTurn(s, opts = {}) {
   if (s.mode && !MODES[s.mode]) await loadCustomModes(s.noFolder ? '' : s.workspace); // a custom mode: its tools and instructions
   const resume = opts.resume || null;
   let model = (resume?.message?.model && modelInfo(resume.message.model)) || modelInfo(s.model) || activeModel(); // (resumed: the model that wrote the reply; a fallback model can take over below)
-  if (!model) { toast('No model available yet. Add an API key in Settings → Models & keys, or start Ollama.', true); return; }
+  if (!model) { toast('No model available yet. Add an API key in Settings → Models & Keys, or start Ollama.', true); return; }
   const selectedRef = { provider: model.provider, name: model.name };
   if (!resume) s.model = selectedRef;
   const run = { ac: new AbortController(), pending: new Map(), overflowRetries: 0, telStart: Date.now(), telTurn: s.subagent ? '' : turnFor(s).id || '' };
@@ -6606,7 +6605,7 @@ async function runTurn(s, opts = {}) {
       online: netState.online,
       settings: state.settings,
     });
-    if (!routed) { toast('No model available yet. Add an API key in Settings → Models & keys, or start Ollama.', true); return; }
+    if (!routed) { toast('No model available yet. Add an API key in Settings → Models & Keys, or start Ollama.', true); return; }
     model = routed.model;
     run.routed = routed;
     s.lastRouted = { provider: routed.provider, name: routed.name, effort: routed.effort, reason: routed.reason, virtual: routed.virtual, offlineFallback: !!routed.offlineFallback };
@@ -6866,7 +6865,7 @@ async function runTurn(s, opts = {}) {
     endRunning(s); // off the running list; a started chat tells its parent
     if (!s.subagent && computerTouched) api('/api/computer/release', { method: 'POST', body: JSON.stringify({ sessionId: s.id }) }).catch(() => {}); // the bar goes, Comedy Harness comes back
     touch(s, true);
-    if (state.current?.id === s.id) { renderMessages(); renderAuxPane(); } // (the side panel's "In use", spinners and dot follow the end of the job)
+    if (state.current?.id === s.id) { renderMessages(); renderAuxPane(); } // (the side panel's "In Use", spinners and dot follow the end of the job)
     updateComposer(); renderSidebar(); renderTokenMeter();
   }
   maybeTitle(s, model);
@@ -6952,12 +6951,12 @@ function wakeParent(p) {
 
 function friendlyError(e, model) {
   const msg = e.message || String(e);
-  if (/does not support tools|tool use is not supported|tools are not supported/i.test(msg)) return `${model.name} doesn’t support tools. Switch to Chat mode with web search off, or pick a model with the “tools” badge.`;
+  if (/does not support tools|tool use is not supported|tools are not supported/i.test(msg)) return `${model.name} doesn’t support tools. Switch to Chat Mode with web search off, or pick a model with the “tools” badge.`;
   if (model.provider === 'ollama') return /Could not reach.*11434|ECONNREFUSED/i.test(msg) ? 'Ollama isn’t running. Start the Ollama app and try again.' : msg;
   const p = PROVIDER_MAP[model.provider];
   const name = p?.name || model.provider;
   if (/Insufficient Balance|insufficient_quota|\b402\b|credit balance|out of credits/i.test(msg)) return `${name} says the account is out of credit or quota${p?.keyUrl ? ` (${p.keyUrl})` : ''}. ${msg}`;
-  if (/\b401\b|\b403\b|Authentication|unauthori[sz]ed|invalid.{0,20}(api.?key|token)|api.?key/i.test(msg)) return `${msg} — check your ${name} API key in Settings → Models & keys.`;
+  if (/\b401\b|\b403\b|Authentication|unauthori[sz]ed|invalid.{0,20}(api.?key|token)|api.?key/i.test(msg)) return `${msg} — check your ${name} API key in Settings → Models & Keys.`;
   if (/\b429\b|rate.?limit|too many requests/i.test(msg)) return `${name} is rate-limiting requests. Wait a moment, then press Retry. (${msg})`;
   if (/\b404\b|model.{0,40}(not found|does not exist)|unknown model/i.test(msg)) return `${name} doesn’t know the model “${model.name}”. Pick another model. (${msg})`;
   return msg;
@@ -7090,8 +7089,8 @@ const netWaitFor = (run, ms) => waitForNet(ms, { signal: run.ac.signal, online: 
 const pauseFor = (run, ms) => new Promise((res, rej) => { const tm = setTimeout(res, ms); run.ac.signal.addEventListener('abort', () => { clearTimeout(tm); rej(Object.assign(new Error('Stopped'), { name: 'AbortError' })); }, { once: true }); });
 const nextFallback = (tried) => String(state.settings.fallbackModels || '').split(',').map((x) => modelFromRef(x.trim())).find((m) => m && !isVirtualModel(m) && !tried.has(`${m.provider}:${m.name}`)) || null;
 function stepNotice(model, kind, i) {
-  if (kind === 'net') toast(T(i.said ? 'The connection dropped mid-reply: going on from where it stopped in {0} s.' : 'The connection dropped: trying again in {0} s.', Math.round(i.ms / 1000)));
-  else if (kind === 'busy') toast(T('{0} is busy or rate-limited: trying again in {1} s.', model.name, Math.round(i.ms / 1000)));
+  if (kind === 'net') toast(T(i.said ? 'The connection dropped mid-reply: going on from where it stopped in {0}s.' : 'The connection dropped: trying again in {0}s.', Math.round(i.ms / 1000)));
+  else if (kind === 'busy') toast(T('{0} is busy or rate-limited: trying again in {1}s.', model.name, Math.round(i.ms / 1000)));
 }
 // What the user's own words allow this turn, and which files this chat made (lib/guard.js on the server).
 // A helper's task is written by the agent, so it counts the chat's real last message, not the task text.
@@ -7438,7 +7437,7 @@ async function executeToolInner(s, tc, run, asst) {
     const http = previewForFileUrl(a.url, s.workspace, base);
     if (http) { a.url = http; tc.args = a; } else return { ok: false, output: `Error: ${tc.name} opens http(s) addresses only.${base ? ` Files in the working folder are served at ${base} (for example ${base}index.html).` : ''}` };
   }
-  // The picture and video shape picked for this chat (+ → Picture and video shape, /ratio): every picture and video
+  // The picture and video shape picked for this chat (+ → Picture and Video Shape, /ratio): every picture and video
   // is made in it, unless the user's message asks for another size or shape (public/mediaratio.js chatShape). An svg
   // drawn for another shape goes back to the model to draw again: shrunk into the frame it would have empty bands.
   if (MEDIA_SHAPE_TOOLS.has(tc.name) && ratioInfo(s.mediaRatio)) {
@@ -7607,7 +7606,7 @@ async function viewChatImage(s, tc, run) {
 function lookBackCard(s, tc, res) {
   const v = res?.viewImage;
   if (!v) {
-    const st = !res ? '<span class="t-status"><span class="spin"></span></span>' : res.ok === false ? `<span class="t-status bad">${esc(T('not found'))}</span>` : '';
+    const st = !res ? '<span class="t-status"><span class="spin"></span></span>' : res.ok === false ? `<span class="t-status bad">${esc(Tl('not found'))}</span>` : '';
     return `<div class="look-back">${ic('image', 'inl')}<span>${esc(T(tc.args?.image ? 'Looking again at a picture' : 'Listed the pictures in this chat'))}</span>${st}</div>`;
   }
   const att = v.kind === 'attached' ? picturesOf(s).find((x) => x.kind === 'attached' && x.n === v.n) : null;
@@ -7772,7 +7771,7 @@ async function studioStep(s, run, what, detail, work) {
   } catch (e) {
     if (run.ac.signal.aborted || e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); throw e; }
     ev.ok = false;
-    ev.studio = { kind: 'error', title: { pptx: 'Could not build the presentation', docx: 'Could not build the document', xlsx: 'Could not build the spreadsheet', ocr: 'Could not read the image', palette: 'Could not scan the colors', vision: 'Built-in vision could not look at the image', ...NOTE_ERRORS }[what] || 'That did not work', message: e.message };
+    ev.studio = { kind: 'error', title: { pptx: 'Couldn’t build the presentation', docx: 'Couldn’t build the document', xlsx: 'Couldn’t build the spreadsheet', ocr: 'Couldn’t read the image', palette: 'Couldn’t scan the colors', vision: 'Built-in vision couldn’t look at the image', ...NOTE_ERRORS }[what] || 'That didn’t work.', message: e.message };
     ev.note = `${ev.studio.title}: ${e.message}. Tell the user plainly that it failed and why; do not pretend it worked.`;
   }
   delete ev.pending;
@@ -7912,7 +7911,7 @@ function startChessTool(s, tc) {
 // "/chess" (optional: colour, minutes, 3+2, no timer). One game at a time: a game going on is shown.
 function chessSlash(s, arg) {
   const live = chessLive(s);
-  if (live?.chess.phase === 'play') { toast(T('A game is already going on in this chat. Finish it or press End match first.')); showChessBoard(live); return; }
+  if (live?.chess.phase === 'play') { toast(T('A game is already going on in this chat. Finish it or press End Match first.')); showChessBoard(live); return; }
   if (live) { const p = chessPick(arg, {}, true); Object.assign(live.chess.pick, p); chessRefresh(live.id); touch(s); showChessBoard(live); return; }
   postChessBoard(s, chessPick(arg, {}, true));
 }
@@ -7993,7 +7992,7 @@ async function autoStudioQuick(s, model, run) {
       const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: await pics(seeing), compare: seeing.length >= 2 }), signal: run.ac.signal });
       r.results.forEach((x, i) => {
         if (x.ok) { seeing[i].sight = x.report; seeing[i].sightCompanion = x.companion; seeing[i].sightSummary = x.summary; }
-        else seeing[i].sight = `Picture "${x.name}": built-in vision could not open it (${x.error}).`;
+        else seeing[i].sight = `Picture “${x.name}”: built-in vision couldn’t open it (${x.error}).`;
       });
       if (r.diff) lastUser.imageDiff = r.diff;
       return { studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })), ...(r.diff ? { diff: r.diff } : {}) }, note: '' };
@@ -8143,7 +8142,7 @@ async function autoStudioOffice(s, model, run) {
       const reply = await complete(model, [{ role: 'system', content: specPrompt(kind, studioGuides, previous, lang) }, { role: 'user', content: `${material}\n\nWrite it in ${docLangName(lang)}.${attempt ? '\n\n(Your last reply was not valid JSON. Reply with the JSON object only.)' : ''}` }], { json: true, signal: run.ac.signal });
       spec = extractJson(reply);
     }
-    if (!spec) throw new Error(`${model.name} did not return usable content. Try again, or pick a larger model for long files`);
+    if (!spec) throw new Error(`${model.name} didn’t return usable content. Try again, or pick a larger model for long files`);
     spec.language = lang; // the builder's own words ("Key insights", "Page 1 of 3", "Total") follow it
     // The look is picked for the topic unless the user asked for one in words.
     if (!/\b(theme|style|dark|light|colou?r|look)\b/i.test(text)) { delete spec.theme; delete spec.style; delete spec.accent; }
@@ -8228,11 +8227,11 @@ async function findVaultFor(s, run, { request, intent, fresh, broken, ask }) {
   }
   const c = ev.studio;
   const searched = c.hunted ? ` (its vault list is empty${c.usedRea ? ', and REA checked where this Obsidian keeps that list' : ''})` : '';
-  const reply = broken ? `Your vault folder \`${broken.path}\` can't be used (${broken.error}). Pick ${found.length ? 'a vault' : 'it again'} above, then I'll carry on.`
-    : found.length > 1 ? `Your Obsidian app has ${found.length} vaults${c.hunted && c.usedRea ? ' (found with REA\'s help)' : ''}. Which one should notes go to? Pick it above, or tell me its name, and I'll carry on with your request.`
-      : found.length ? 'Which Obsidian vault should notes go to? Pick it above, and I\'ll carry on with your request.'
-        : !c.installed ? `I couldn't find Obsidian or any Obsidian vault on this PC. Notes are made for Obsidian, so please install it first. ${c.canInstall ? `I can do it for you: **Install Obsidian** above downloads its installer from obsidian.md (${c.size || 'about 340 MB'}) and installs it with winget. Or you can` : 'You can'} download it yourself from [obsidian.md](https://obsidian.md/download). After that I'll make the note.`
-          : `Obsidian is installed, but it has no vault yet${searched}. Please create one first: open Obsidian and choose **Create new vault** (**Open Obsidian** above). Tell me when it's done and I'll make the note.`;
+  const reply = broken ? `Your vault folder \`${broken.path}\` can’t be used (${broken.error}). Pick ${found.length ? 'a vault' : 'it again'} above, then I’ll carry on.`
+    : found.length > 1 ? `Your Obsidian app has ${found.length} vaults${c.hunted && c.usedRea ? ' (found with REA’s help)' : ''}. Which one should notes go to? Pick it above, or tell me its name, and I’ll carry on with your request.`
+      : found.length ? 'Which Obsidian vault should notes go to? Pick it above, and I’ll carry on with your request.'
+        : !c.installed ? `I couldn’t find Obsidian or any Obsidian vault on this PC. Notes are made for Obsidian, so please install it first. ${c.canInstall ? `I can do it for you: **Install Obsidian** above downloads its installer from obsidian.md (${c.size || 'about 340 MB'}) and installs it with winget. Or you can` : 'You can'} download it yourself from [obsidian.md](https://obsidian.md/download). After that I’ll make the note.`
+          : `Obsidian is installed, but it has no vault yet${searched}. Please create one first: open Obsidian and choose **Create new vault** (**Open Obsidian** above). Tell me when it’s done and I’ll make the note.`;
   ask(reply, { kind: !found.length && !c.installed && c.canInstall ? 'note-install' : 'note-vault', request, intent });
   return null;
 }
@@ -8240,7 +8239,7 @@ async function findVaultFor(s, run, { request, intent, fresh, broken, ask }) {
 async function installObsidianStep(s, run) {
   const ev = await studioStep(s, run, 'obsidian-install', '', async () => {
     const r = await api('/api/obsidian/install', { method: 'POST', body: '{}', signal: run.ac.signal });
-    if (!r.ok) throw new Error(String(r.output || 'winget did not finish').split('\n').slice(-2).join(' '));
+    if (!r.ok) throw new Error(String(r.output || 'winget didn’t finish').split('\n').slice(-2).join(' '));
     return { studio: { kind: 'note-installed', already: !!r.already }, note: 'Obsidian is installed now.' };
   });
   return ev.ok;
@@ -8268,9 +8267,9 @@ async function autoNotes(s, model, run) {
   const answering = (pend?.kind === 'note-vault' && (text.length < 120 || !!messagePath(text)))
     || (pend?.kind === 'note-install' && (INSTALL_YES.test(text) || INSTALL_NO.test(text) || !!messagePath(text) || /\b(done|installed|finished|ready|sudah|udah)\b/i.test(text)));
   if (answering) {
-    if (pend.kind === 'note-install' && INSTALL_NO.test(text)) return say('Okay, nothing was installed. When you have Obsidian (free, from [obsidian.md](https://obsidian.md/download)), ask me again and I\'ll find your vault.');
+    if (pend.kind === 'note-install' && INSTALL_NO.test(text)) return say('OK, nothing was installed. When you have Obsidian (free, from [obsidian.md](https://obsidian.md/download)), ask me again and I’ll find your vault.');
     if (pend.kind === 'note-install' && INSTALL_YES.test(text)) { // the user said yes to this one download
-      if (!(await installObsidianStep(s, run))) return ask('Installing didn\'t work. You can download Obsidian yourself from [obsidian.md](https://obsidian.md/download): tell me when it\'s installed and I\'ll carry on.', { kind: 'note-vault', request: pend.request, intent: pend.intent });
+      if (!(await installObsidianStep(s, run))) return ask('Installing didn’t work. You can download Obsidian yourself from [obsidian.md](https://obsidian.md/download): tell me when it’s installed and I’ll carry on.', { kind: 'note-vault', request: pend.request, intent: pend.intent });
       st = await findVaultFor(s, run, { request: pend.request, intent: pend.intent, fresh: true, ask });
       if (!st) return;
     }
@@ -8285,13 +8284,13 @@ async function autoNotes(s, model, run) {
     if (st?.vault?.ok) {
       const card = [...s.messages].reverse().find((m) => m.studio?.kind === 'vault-needed' && !m.studio.connected);
       if (card) { card.studio = { ...card.studio, connected: st.vault.name, unlinked: st.vault.linked === false }; scheduleUpdate(s, card); } // a folder picked by hand may not be in Obsidian's list
-      if (!pend.request) return ask(`Connected your vault **${st.vault.name}**. ${NOTE_ASK.topic}`, { kind: 'note-topic', intent, request: 'Make a note' });
+      if (!pend.request) return ask(`Connected your vault **${st.vault.name}**. ${NOTE_ASK.topic}`, { kind: 'note-topic', intent, request: 'Make a Note' });
     } // still none ("done" before a vault exists): looked for again below
   } else if (pend?.kind === 'note-topic') { intent = pend.intent.kind === 'search' ? { kind: 'search', query: text } : pend.intent; request = `${pend.request}\nWhat the note should be about: ${text}`; }
   else if (pend?.kind === 'note-which') { intent = pend.intent.kind === 'link' ? { ...pend.intent, pair: pend.slot === 0 ? [text, pend.intent.pair[1]] : [pend.intent.pair[0], text] } : { ...pend.intent, note: text.replace(/^["“]|["”]$/g, '') }; request = pend.request; }
   else if (pend?.kind === 'note-missing' && /^(yes|yeah|yep|sure|ok|okay|create|make)\b/i.test(text)) { intent = { kind: 'create', title: pend.intent.note, folder: '', tags: [], links: [] }; request = pend.request; }
   else if (pend?.kind === 'note-confirm' && /^(yes|yeah|yep|sure|ok|okay|go|do it|save)\b/i.test(text)) { intent = { ...pend.intent, confirmed: true }; request = pend.request; }
-  else if (pend?.kind === 'note-confirm') return say('Okay, nothing was written to your vault.');
+  else if (pend?.kind === 'note-confirm') return say('OK, nothing was written to your vault.');
   else if (pend?.kind === 'note-exists') {
     const choice = existsChoice(text);
     if (choice) {
@@ -8343,7 +8342,7 @@ async function autoNotes(s, model, run) {
     if (r.ok) return { rel: r.meta?.note?.rel, path: r.meta?.note?.path, text: String(r.output).replace(/^[^\n]*\n\n/, '') };
     const many = String(r.output).match(/: (.+?)\. Ask the user/);
     if (/More than one/.test(r.output) && many) { ask(`Which note do you mean?`, { kind: 'note-which', intent, request }, { quick: many[1].split(', ').map((x) => x.replace(/\.md$/i, '')).slice(0, 6) }); return null; }
-    if (/No note called/.test(r.output)) { ask(`I couldn't find a note called **${name}** in **${vaultName}**. Should I create it? Or tell me its exact name.`, { kind: 'note-missing', intent, request }, { quick: ['Create it'] }); return null; }
+    if (/No note called/.test(r.output)) { ask(`I couldn’t find a note called **${name}** in **${vaultName}**. Should I create it? Or tell me its exact name.`, { kind: 'note-missing', intent, request }, { quick: ['Create it'] }); return null; }
     say(String(r.output).replace(/^Error: /, '')); return null;
   };
   if (intent.kind === 'read') {
@@ -8359,13 +8358,13 @@ async function autoNotes(s, model, run) {
   const attached = (lastUser.attachments || []).some((a) => a.kind === 'text');
   if (intent.kind === 'create' && !prevAnswer && !attached && !turnLinkPages(s) && !intent.title && pend?.kind !== 'note-topic' && noteTopic(request, intent).length < 3) return ask(NOTE_ASK.topic, { kind: 'note-topic', intent, request: text });
   // ---- Ask mode: nothing is written without an OK
-  if (effectivePerm(s).preset === 'ask' && !intent.confirmed) return ask(`Ask mode is on, so I check first: should I ${intent.kind === 'append' ? `add to **${intent.note === 'daily' ? 'today\'s daily note' : intent.note}**` : 'write this note'} in your vault **${vaultName}**?`, { kind: 'note-confirm', intent, request }, { quick: ['Yes, save it', 'No'] });
+  if (effectivePerm(s).preset === 'ask' && !intent.confirmed) return ask(`Ask mode is on, so I check first: should I ${intent.kind === 'append' ? `add to **${intent.note === 'daily' ? 'today’s daily note' : intent.note}**` : 'write this note'} in your vault **${vaultName}**?`, { kind: 'note-confirm', intent, request }, { quick: ['Yes, save it', 'No'] });
   if (tools && !intent.confirmed && !(intent.kind === 'append' && intent.text)) { run.noteTurn = true; return; } // the model calls note_* with the guide in its prompt
   // ---- appending: the harness finds the note; quoted text goes in as written, otherwise the model writes the addition
   if (intent.kind === 'append') {
     const daily = intent.note === 'daily';
     const found = daily ? null : await findNote(intent.note); if (!daily && !found) return;
-    const name = daily ? 'today\'s daily note' : found.rel.replace(/^.*\//, '').replace(/\.md$/i, '');
+    const name = daily ? 'today’s daily note' : found.rel.replace(/^.*\//, '').replace(/\.md$/i, '');
     const ev = await studioStep(s, run, 'note-append', name, async () => {
       let add = intent.text; let heading = intent.heading;
       if (!add) {
@@ -8374,7 +8373,7 @@ async function autoNotes(s, model, run) {
           const reply = await complete(model, [{ role: 'system', content: appendPrompt(name, (found?.text || '(empty)').slice(0, 3500)) }, { role: 'user', content: `${request}${attempt ? '\n\n(Your last reply had no "content". Reply with the JSON object only.)' : ''}` }], { json: true, signal: run.ac.signal });
           spec = extractJson(reply);
         }
-        if (!spec?.content) throw new Error(`${model.name} did not write anything to add. Try again, or put the exact text in quotes`);
+        if (!spec?.content) throw new Error(`${model.name} didn’t write anything to add. Try again, or put the exact text in quotes`);
         add = String(spec.content);
         // A heading the model names counts only when the note really has that section (not its # title).
         const pickedHead = String(spec.heading || '').replace(/^#+\s*/, '').trim().toLowerCase();
@@ -8398,7 +8397,7 @@ async function autoNotes(s, model, run) {
       const reply = await complete(model, [{ role: 'system', content: notePrompt(index) }, { role: 'user', content: `${material}${attempt ? '\n\n(Your last reply was not a JSON object with "content". Reply with the JSON object only.)' : ''}` }], { json: true, signal: run.ac.signal });
       spec = extractJson(reply);
     }
-    if (!spec?.content || !String(spec.content).trim()) throw new Error(`${model.name} did not write the note. Try again, or pick a larger model`);
+    if (!spec?.content || !String(spec.content).trim()) throw new Error(`${model.name} didn’t write the note. Try again, or pick a larger model`);
     const list = (v) => (Array.isArray(v) ? v : typeof v === 'string' && v ? v.split(',') : []).map((x) => String(x).trim()).filter(Boolean);
     const title = intent.title || String(spec.title || '').trim() || noteTopic(request, intent).slice(0, 60) || s.title;
     // Small models link and file a note anywhere they are offered. A folder or link they pick is kept only when its
@@ -8447,7 +8446,7 @@ async function studioClick(e) {
   const vb = e.target.closest('[data-vault-pick], [data-vault-use]');
   if (vb) {
     const dir = vb.dataset.vaultUse || await pickFolderNative(state.settings.obsidianVault || '', 'vault');
-    if (dir === undefined) { toast('The folder picker is not available here. Set the vault in Settings → Obsidian.', true); return true; }
+    if (dir === undefined) { toast('The folder picker isn’t available here. Set the vault in Settings → Obsidian.', true); return true; }
     if (!dir) return true;
     try { await connectVault(dir); } catch (err) { toast(err.message, true); return true; }
     const s = state.current;
@@ -8490,7 +8489,7 @@ function waitFor(s, tc, run, asst) {
       phoneTimer = setInterval(async () => {
         const r = await api(`/api/phone/asks/${encodeURIComponent(phoneId)}`).catch(() => null);
         if (!r?.answer || run.pending.get(tc.id) !== done) return;
-        toast(T(r.answer === 'once' ? 'Allowed on {0}.' : 'Denied on {0}.', r.by || T('Phone')));
+        toast(T(r.answer === 'once' ? 'Allowed on {0}' : 'Denied on {0}', r.by || T('Phone')));
         done(r.answer === 'once' ? 'once' : 'deny');
       }, 2000);
     }
@@ -8504,7 +8503,7 @@ function phoneSummary(tc) {
   const main = a.command ?? a.path ?? a.url ?? a.query ?? a.text ?? '';
   return `${typeof main === 'string' && main ? main : JSON.stringify(a)}`.slice(0, 500) + (tc.mustAskNote ? `\n${tc.mustAskNote}` : '');
 }
-// Settings → Permissions → Approve from your phone: on at once (it opens the page's port), with the QR code, the code,
+// Settings → Permissions → Approve from Your Phone: on at once (it opens the page's port), with the QR code, the code,
 // and the paired phones.
 function mountPhone(el) {
   const sw = $('#s-phone', el); const box = $('#s-phone-box', el);
@@ -8517,8 +8516,8 @@ function mountPhone(el) {
     const pair = st.pairing;
     const left = () => { const s = Math.max(0, Math.ceil((pair.expiresAt - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
     const runsOut = () => esc(T('It works once and runs out in {0}.', '\u0001')).replace('\u0001', `<b class="phone-left notranslate">${left()}</b>`);
-    box.innerHTML = `${addr ? (pair ? `<div class="phone-pair"><div class="phone-qr">${pair.qr}</div><div class="phone-side"><div class="muted">${esc(T('Scan it with the phone’s camera, or open {0} on the phone and enter this code:', `http://${addr.ip}:${st.port}/p`))}</div><div class="phone-code notranslate">${esc(pair.code.slice(0, 3))} ${esc(pair.code.slice(3))}</div><div class="muted">${runsOut()}</div><div class="aux-actions"><button type="button" class="btn small" id="s-phone-new">${esc(T('New code'))}</button></div></div></div>`
-      : `${ranOut ? `<div class="muted">${esc(T('The code has run out.'))}</div>` : ''}<div class="aux-actions"><button type="button" class="btn small" id="s-phone-new">${esc(T(ranOut ? 'New code' : 'Pair a phone…'))}</button></div>`)
+    box.innerHTML = `${addr ? (pair ? `<div class="phone-pair"><div class="phone-qr">${pair.qr}</div><div class="phone-side"><div class="muted">${esc(T('Scan it with the phone’s camera, or open {0} on the phone and enter this code:', `http://${addr.ip}:${st.port}/p`))}</div><div class="phone-code notranslate">${esc(pair.code.slice(0, 3))} ${esc(pair.code.slice(3))}</div><div class="muted">${runsOut()}</div><div class="aux-actions"><button type="button" class="btn small" id="s-phone-new">${esc(T('New Code'))}</button></div></div></div>`
+      : `${ranOut ? `<div class="muted">${esc(T('The code has run out.'))}</div>` : ''}<div class="aux-actions"><button type="button" class="btn small" id="s-phone-new">${esc(T(ranOut ? 'New Code' : 'Pair a Phone…'))}</button></div>`)
       : `<div class="help" style="color:var(--bad)">${esc(T('No network address found: connect this PC to Wi-Fi first.'))}</div>`}
       ${st.devices?.length ? `<div class="sub-list phone-devs">${st.devices.map((d) => `<div class="sub-line"><span class="t-name notranslate">${esc(d.name)}</span><span class="pc-detail" title="${esc(new Date(d.lastSeen || d.created).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }))}">${esc(T('Last seen {0}', agoText(d.lastSeen || d.created)))} · ${esc(T(d.alerts ? 'Notifications on' : 'No notifications'))}</span><span class="sg-grow"></span><button type="button" class="btn small" data-phone-name="${esc(d.id)}">${esc(T('Rename'))}</button><button type="button" class="btn small danger" data-phone-rm="${esc(d.id)}">${esc(T('Remove'))}</button></div>`).join('')}</div>` : ''}
       ${addr && st.devices?.some((d) => !d.alerts) ? `<div class="help">${esc(T('To get a notification on the phone when the AI needs your OK, open {0} on it and follow the two steps there (Android, with the free ntfy app). Without it, requests only show while that page is open.', `http://${addr.ip}:${st.port}/p`))}</div>` : ''}
@@ -8528,7 +8527,7 @@ function mountPhone(el) {
     box.querySelectorAll('[data-phone-name]').forEach((b) => b.onclick = () => {
       const was = st.devices.find((d) => d.id === b.dataset.phoneName); const label = b.closest('.sub-line').querySelector('.t-name');
       const inp = document.createElement('input');
-      inp.type = 'text'; inp.className = 'phone-name filter'; inp.maxLength = 60; inp.value = was?.name || ''; inp.setAttribute('aria-label', T('A name for this phone'));
+      inp.type = 'text'; inp.className = 'phone-name filter'; inp.maxLength = 60; inp.value = was?.name || ''; inp.setAttribute('aria-label', T('A Name for This Phone'));
       label.replaceWith(inp); b.remove(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
       let over = false;
       const end = async (keep) => {
@@ -8613,7 +8612,7 @@ function setupDesktopPage() {
   // comedy:// links: a chat to open, or a new chat with a prompt in the box (a link never sends anything itself).
   desk.onLink((l) => {
     if (l?.kind === 'settings') { openSettings(); return; } // (the Mac's menu)
-    if (l?.kind === 'chat' && l.chat) { openSession(l.chat).catch(() => toast(T('That chat is not here.'), true)); return; }
+    if (l?.kind === 'chat' && l.chat) { openSession(l.chat).catch(() => toast(T('That chat isn’t here.'), true)); return; }
     const proj = l?.folder ? (state.projects || []).find((p) => String(p.path).toLowerCase() === String(l.folder).toLowerCase()) : null;
     newChat(proj ? { workspace: proj.path } : {});
     if (l?.prompt) { const input = $('#input'); input.value = l.prompt; autosize(); updateComposer(); input.focus(); toast(T('The link put a message in the box: send it if you want.')); }
@@ -8751,7 +8750,7 @@ function openFindBar(scope) {
   if (!bar) {
     bar = document.createElement('div'); bar.id = 'find-bar';
     if (isChat) bar.className = 'chat';
-    bar.innerHTML = `${isChat ? ic('search', 'inl') : ''}<input type="text" id="find-q" spellcheck="false" placeholder="${esc(isChat ? T('Find in this chat') : T('Find in page'))}"><span class="find-count" id="find-n"></span><button class="aux-mini" data-find="prev" title="${esc(T('Previous (Shift+Enter)'))}">↑</button><button class="aux-mini" data-find="next" title="${esc(T('Next (Enter)'))}">↓</button><button class="aux-mini" data-find="close" title="${esc(T('Close (Esc)'))}">✕</button>`;
+    bar.innerHTML = `${isChat ? ic('search', 'inl') : ''}<input type="text" id="find-q" spellcheck="false" placeholder="${esc(isChat ? T('Find in This Chat') : T('Find in Page'))}"><span class="find-count" id="find-n"></span><button class="aux-mini" data-find="prev" title="${esc(T('Previous (Shift+Enter)'))}">↑</button><button class="aux-mini" data-find="next" title="${esc(T('Next (Enter)'))}">↓</button><button class="aux-mini" data-find="close" title="${esc(T('Close (Esc)'))}">✕</button>`;
     document.body.appendChild(bar);
     const q = $('#find-q', bar);
     const close = () => { closeChatFind(); bar.remove(); };
@@ -8836,7 +8835,7 @@ const artViewBody = (a) => ({ content: String(shownContent(a) || ''), kind: a.ty
 // A page as a PDF: the desktop app prints it to a file you choose; a browser opens it to print.
 async function saveAsPdf(title, viewBody) {
   const r = await api('/api/artifact-view', { method: 'POST', body: JSON.stringify(viewBody) }).catch((e) => ({ error: e.message }));
-  if (!r.url) { toast(r.error || T('Could not make the page.'), true); return; }
+  if (!r.url) { toast(r.error || T('Couldn’t make the page'), true); return; }
   if (window.comedyDesktop?.printPdf) { const out = await window.comedyDesktop.printPdf(r.url, String(title || 'document').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'document'); if (out) toast(T('Saved {0}', out)); }
   else { window.open(r.url, '_blank', 'noopener'); toast(T('Print it from the new tab (Ctrl+P) and choose “Save as PDF”.')); }
 }
@@ -8877,7 +8876,7 @@ function loadMdImages() {
     };
     if (/^https?:\/\//i.test(src)) {
       let host = src; try { host = new URL(src).host; } catch { /* as written */ }
-      el.innerHTML = `${esc(alt || T('Picture'))} <button class="aux-mini">${esc(T('Show picture from {0}', host))}</button>`;
+      el.innerHTML = `${esc(alt || T('Picture'))} <button class="aux-mini">${esc(T('Show Picture from {0}', host))}</button>`;
       el.querySelector('button').onclick = show;
     } else show();
   });
@@ -8927,7 +8926,7 @@ async function maybeTitle(s, model) {
 // before an undo is kept too, so /rewind can undo the undo.
 const restoreFiles = (body) => api('/api/checkpoints/restore', { method: 'POST', body: JSON.stringify(body) });
 const checkpointsOf = async (s) => { try { const r = await api(`/api/checkpoints?sessionId=${encodeURIComponent(s.id)}`); state.cmdCovered = !!r.commandsCovered; return r.checkpoints || []; } catch { return []; } };
-const nothingToUndo = () => (state.cmdCovered ? T('No file changes to undo here.') : T('No file changes to undo here (changes made by commands are not covered).'));
+const nothingToUndo = () => (state.cmdCovered ? T('No file changes to undo here') : T('No file changes to undo here (changes made by commands aren’t covered)'));
 const normFile = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
 // The Files tab follows an undo: the files put back leave its list, and are kept with the undo's id (the server's
 // "before the undo" checkpoint), so undoing that undo lists them again as they were.
@@ -8952,13 +8951,13 @@ async function revertFile(s, f) {
   let plan;
   try { plan = await restoreFiles({ sessionId: s.id, file: f.path, dryRun: true }); } catch (e) { toast(e.message, true); return; }
   const x = plan.items?.[0];
-  if (!x) { await checkpointsOf(s); toast(state.cmdCovered ? T('No copy of {0} was kept, so it cannot be put back.', name) : T('No copy of {0} was kept, so it cannot be put back (changes made by commands are not covered).', name), true); return; }
+  if (!x) { await checkpointsOf(s); toast(state.cmdCovered ? T('No copy of {0} was kept, so it can’t be put back.', name) : T('No copy of {0} was kept, so it can’t be put back (changes made by commands aren’t covered).', name), true); return; }
   const body = [x.action === 'delete' ? T('{0} was made in this chat: reverting deletes it.', name) : T('{0} goes back to how it was before this chat changed it.', name),
     x.changedSince ? T('It was changed again afterwards (by you or a command), and that is overwritten too.') : ''].filter(Boolean).join(' ');
   if (!(await confirmDialog(T('Revert {0}?', name), body, 'Revert'))) return;
   let r;
   try { r = await restoreFiles({ sessionId: s.id, file: f.path, force: true }); } catch (e) { toast(e.message, true); return; }
-  if (r.failed?.length) { toast(T('Could not put back: {0}', r.failed.map((y) => `${baseName(y.path)} (${y.why})`).join(', ')), true); return; }
+  if (r.failed?.length) { toast(T('Couldn’t put back: {0}', r.failed.map((y) => `${baseName(y.path)} (${y.why})`).join(', ')), true); return; }
   forgetChanges(s, r.restored || [], r.undoId);
   toast(T('Reverted {0}', name));
 }
@@ -8985,11 +8984,11 @@ async function rewindChat(s, fromId = null, { offer = false, turn = null } = {})
     : offer ? T('The AI changed files after this message. Put them back as they were before it, so the new answer starts from there? Files: {0}.', shown)
       : fromId || start.turn !== list.find((c) => c.kind !== 'rewind')?.turn ? T('Undo the AI’s file changes since this message? Files put back as they were before it: {0}.', shown)
         : T('Undo every file change the AI made in this chat? Files put back as they were: {0}.', shown);
-  const body = [lead, changed.length ? T('Changed afterwards by you or a command (overwritten too): {0}.', changed.join(', ')) : '', state.cmdCovered ? '' : T('Changes made by commands are not undone.')].filter(Boolean).join(' ');
-  if (!(await confirmDialog(offer ? 'Undo the file changes too?' : 'Undo file changes?', body, offer ? 'Undo them' : 'Undo changes', offer ? 'Keep them' : 'Cancel'))) return false;
+  const body = [lead, changed.length ? T('Changed afterwards by you or a command (overwritten too): {0}.', changed.join(', ')) : '', state.cmdCovered ? '' : T('Changes made by commands aren’t undone.')].filter(Boolean).join(' ');
+  if (!(await confirmDialog(offer ? 'Undo the file changes too?' : 'Undo file changes?', body, offer ? 'Undo Them' : 'Undo Changes', offer ? 'Keep Them' : 'Cancel'))) return false;
   let r;
   try { r = await restoreFiles({ sessionId: s.id, turn: start.turn, force: true }); } catch (e) { toast(e.message, true); return false; }
-  if (r.failed?.length) toast(T('Could not put back: {0}', r.failed.map((y) => `${baseName(y.path)} (${y.why})`).join(', ')), true);
+  if (r.failed?.length) toast(T('Couldn’t put back: {0}', r.failed.map((y) => `${baseName(y.path)} (${y.why})`).join(', ')), true);
   // Undoing an undo brings its files back to the list; any other undo takes them off it.
   if (start.kind === 'rewind') bringBackChanges(s, start.turn, r.restored || []);
   else forgetChanges(s, r.restored || [], r.undoId);
@@ -9016,15 +9015,15 @@ async function openRewind(s) {
   if (!rows.length && !undos.length) { toast(T('Nothing to rewind in this chat yet.')); return; }
   const words = (m) => String(userWords(m) || m.content || '').replace(/\s+/g, ' ').trim().slice(0, 90) || T('(attachments only)');
   const MODES = [
-    { k: 'both', icon: 'undo', label: T('Code and conversation'), desc: T('Files go back to how they were before this message, and the chat returns to it. Your message waits in the box.') },
-    { k: 'code', icon: 'file', label: T('Code only'), desc: T('Files go back to how they were before this message. The messages stay.') },
-    { k: 'chat', icon: 'note', label: T('Conversation only'), desc: T('The chat returns to this message. Files stay as they are now.') },
+    { k: 'both', icon: 'undo', label: T('Code and Chat'), desc: T('Files go back to how they were before this message, and the chat returns to it. Your message waits in the box.') },
+    { k: 'code', icon: 'file', label: T('Code Only'), desc: T('Files go back to how they were before this message. The messages stay.') },
+    { k: 'chat', icon: 'note', label: T('Chat Only'), desc: T('The chat returns to this message. Files stay as they are now.') },
   ];
-  openModal(`<h2>${esc(T('Rewind'))}</h2><p class="sub">${esc(state.cmdCovered ? T('Go back to one of your messages. What comes after it is kept as a branch you can switch back to. What commands changed goes back too.') : T('Go back to one of your messages. What comes after it is kept as a branch you can switch back to. Changes made by commands are not covered.'))}</p>
+  openModal(`<h2>${esc(T('Rewind'))}</h2><p class="sub">${esc(state.cmdCovered ? T('Go back to one of your messages. What comes after it is kept as a branch you can switch back to. What commands changed goes back too.') : T('Go back to one of your messages. What comes after it is kept as a branch you can switch back to. Changes made by commands aren’t covered.'))}</p>
     ${rows.length ? `<div class="rewind-list rw-list">${moreList(rows.map((r, n) => `<button type="button" class="rw-row${n === 0 ? ' on' : ''}" data-rw-row="${n}"><span class="rw-top"><span class="rw-words notranslate">“${esc(words(r.m))}”</span><span class="rw-age">${esc(agoText(r.m.ts || s.updated))}</span></span><span class="rw-files">${r.names.length ? `${ic('file', 'inl')}<span class="mono notranslate">${esc(r.names.slice(0, 6).join(', '))}${r.names.length > 6 ? ` +${r.names.length - 6}` : ''}</span>` : `<span>${esc(T('No file changes in this turn'))}</span>`}</span></button>`), 60)}</div>
     <div class="seg rw-modes" role="radiogroup">${MODES.map((x) => `<button type="button" class="rw-mode" data-rw-mode="${x.k}">${ic(x.icon)}<span>${esc(x.label)}</span></button>`).join('')}</div>
     <p class="rw-desc"></p>` : ''}
-    ${undos.length ? `<div class="rw-undos"><div class="rw-undos-head">${esc(T('Earlier undos'))}</div>${undos.map((c, n) => `<div class="rw-undo"><span class="rw-files">${ic('redo', 'inl')}<span class="mono notranslate">${esc((c.files || []).map((f) => baseName(f.path)).slice(0, 6).join(', '))}</span></span><span class="rw-age">${esc(agoText(c.at))}</span><button type="button" class="aux-mini" data-rw-undo="${n}">${esc(T('Undo this undo'))}</button></div>`).join('')}</div>` : ''}
+    ${undos.length ? `<div class="rw-undos"><div class="rw-undos-head">${esc(T('Earlier Undos'))}</div>${undos.map((c, n) => `<div class="rw-undo"><span class="rw-files">${ic('redo', 'inl')}<span class="mono notranslate">${esc((c.files || []).map((f) => baseName(f.path)).slice(0, 6).join(', '))}</span></span><span class="rw-age">${esc(agoText(c.at))}</span><button type="button" class="aux-mini" data-rw-undo="${n}">${esc(T('Undo This Undo'))}</button></div>`).join('')}</div>` : ''}
     <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Cancel'))}</button>${rows.length ? `<button class="btn primary" data-x="go">${esc(T('Rewind'))}</button>` : ''}</div>`, (el) => {
     let pick = 0, mode = '';
     const paint = () => {
@@ -9050,7 +9049,7 @@ async function openRewind(s) {
       if (isRunning(s.id)) { toast(T('Wait for the current run to finish.')); return; }
       if (mode === 'code') { await rewindChat(s, r.m.id); return; }
       if (mode === 'both') { if (!(await rewindChat(s, r.m.id))) return; }
-      else if (!(await confirmDialog(T('Rewind the conversation?'), T('The chat returns to “{0}”. What comes after it is kept as a branch you can switch back to. Files are not changed.', words(r.m)), T('Rewind')))) return;
+      else if (!(await confirmDialog(T('Rewind the chat?'), T('The chat returns to “{0}”. What comes after it is kept as a branch you can switch back to. Files aren’t changed.', words(r.m)), T('Rewind')))) return;
       rewindConversation(s, r.m);
     });
     paint();
@@ -9126,7 +9125,7 @@ function rewindConversation(s, m) {
 // exactly afterwards.
 async function contextReport(s) {
   const model = modelInfo(s.model) || activeModel();
-  if (!model) return T('No model available yet.');
+  if (!model) return T('No model available yet');
   const instr = s.mode === 'chat' ? null : await loadInstructions(s);
   const tools = toolsFor(s, model);
   const later = laterTools(s, model);
@@ -9165,10 +9164,10 @@ async function contextReport(s) {
   const fmt = (n) => num(Math.round(n));
   const pct = (n) => `${num(Math.round((n / Math.max(1, limit)) * 1000) / 10)}%`;
   const rows = [
-    [T('Base instructions'), base], [T('Project rules and instructions'), parts.rules], [T('Your custom instructions'), parts.custom], [T('Memories ({0})', mems.length), parts.memories],
-    [T('Summary of compacted messages'), parts.summary], [T('Kept word for word at compaction'), parts.kept], [T('Tools ready ({0})', tools.length), toolsTok], [T('Tools to load when needed ({0})', later.length), parts.catalog],
-    [T('Your messages ({0})', count.user), sum.user], [T('AI replies ({0})', count.assistant), sum.assistant], [T('Tool results ({0})', count.tool), sum.tool], [T('Pictures ({0})', count.images), sum.images],
-    [T('Room kept for the reply'), room],
+    [T('Base Instructions'), base], [T('Project Rules and Instructions'), parts.rules], [T('Your Custom Instructions'), parts.custom], [T('Memories ({0})', mems.length), parts.memories],
+    [T('Summary of Compacted Messages'), parts.summary], [T('Kept Word for Word at Compaction'), parts.kept], [T('Tools Ready ({0})', tools.length), toolsTok], [T('Tools to Load When Needed ({0})', later.length), parts.catalog],
+    [T('Your Messages ({0})', count.user), sum.user], [T('AI Replies ({0})', count.assistant), sum.assistant], [T('Tool Results ({0})', count.tool), sum.tool], [T('Pictures ({0})', count.images), sum.images],
+    [T('Room Kept for the Reply'), room],
   ].filter(([, n], i) => n > 0 || i === 0);
   const free = Math.max(0, limit - used);
   return [
@@ -9185,20 +9184,20 @@ async function contextReport(s) {
 // the chat, and the chat's next request does not see it.
 async function openBtw(s, question) {
   const model = modelInfo(s.model) || activeModel();
-  if (!model) { toast('No model available yet. Add an API key in Settings → Models & keys, or start Ollama.', true); return; }
+  if (!model) { toast('No model available yet. Add an API key in Settings → Models & Keys, or start Ollama.', true); return; }
   const said = s.messages.filter((m) => (m.role === 'user' || (m.role === 'assistant' && m.content)) && !m.event).slice(-16)
     .map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.role === 'user' ? userWords(m) : m.content).slice(0, 3000) || ' ' }));
   const sys = `You answer a quick side question about the conversation below, briefly and plainly. Use only what was said in it (and general knowledge); you have no tools. The side question is not part of the conversation.${s.summary ? `\n\nSummary of the earlier part of the conversation:\n${s.summary}` : ''}\n${aiLanguageLine(uiLang()) || ''}`;
   const ac = new AbortController();
-  openModal(`<h2>Side question</h2><p class="sub notranslate">${esc(question)}</p><div class="md btw-answer notranslate" id="btw-answer"><span class="muted i18n-ui">${esc(T('Thinking…'))}</span></div>
-    <p class="muted" style="font-size:12px;margin:8px 0 0">Not added to the chat.</p>
+  openModal(`<h2>Side Question</h2><p class="sub notranslate">${esc(question)}</p><div class="md btw-answer notranslate" id="btw-answer"><span class="muted i18n-ui">${esc(T('Thinking…'))}</span></div>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Not added to the chat</p>
     <div class="modal-actions"><button class="btn" data-x="copy" disabled>Copy</button><button class="btn primary" data-x="close">Close</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = () => { ac.abort(); closeModal(); };
   });
   $('#modal-backdrop').onclick = (e) => { if (e.target.id === 'modal-backdrop') { ac.abort(); closeModal(); } };
   let answer = '';
   try { answer = await complete(model, [{ role: 'system', content: sys }, ...said, { role: 'user', content: question }], { signal: ac.signal }); }
-  catch (e) { if (ac.signal.aborted) return; answer = ''; const box = $('#btw-answer'); if (box) box.innerHTML = `<span class="i18n-ui">${esc(T('Could not answer: {0}', e.message))}</span>`; return; }
+  catch (e) { if (ac.signal.aborted) return; answer = ''; const box = $('#btw-answer'); if (box) box.innerHTML = `<span class="i18n-ui">${esc(T('Couldn’t answer: {0}', e.message))}</span>`; return; }
   const box = $('#btw-answer');
   if (!box) return;
   box.innerHTML = md(String(answer || '').trim() || '…');
@@ -9231,8 +9230,8 @@ async function trustGate(s) {
     openModal(`<h2>${esc(T('Trust this project folder?'))}</h2>
       <p class="sub notranslate" style="overflow-wrap:anywhere">${esc(s.workspace)}</p>
       <p>${esc(T('This folder contains project settings that can run commands on this PC: {0}. Only trust folders you trust.', parts.join('; ')))}</p>
-      <div class="help">${esc(T('Restricted (read-only): the AI can read the folder, but it cannot change files or run commands there, and none of the folder’s own settings start.'))}</div>
-      <div class="modal-actions"><button class="btn" data-t="restricted">${esc(T('Restricted (read-only)'))}</button><div class="spacer"></div><button class="btn" data-t="session">${esc(T('Trust for this session'))}</button><button class="btn primary" data-t="trusted">${esc(T('Trust permanently'))}</button></div>`, (el) => {
+      <div class="help">${esc(T('Restricted (read-only): the AI can read the folder, but it can’t change files or run commands there, and none of the folder’s own settings start.'))}</div>
+      <div class="modal-actions"><button class="btn" data-t="restricted">${esc(T('Restricted (read-only)'))}</button><div class="spacer"></div><button class="btn" data-t="session">${esc(T('Trust for This Session'))}</button><button class="btn primary" data-t="trusted">${esc(T('Trust Permanently'))}</button></div>`, (el) => {
       el.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { closeModal(); resolve(b.dataset.t); });
     }, { onClose: () => resolve('') });
   });
@@ -9253,7 +9252,7 @@ async function runShellEscape(s, command) {
   if (!r.ok && r.needsConfirmation) {
     if (permOf(s) !== 'dontask' && await confirmDialog(T('Run this command?'), `$ ${command}\n\n${r.error || ''}`, T('Run'))) {
       const a = await api('/api/approvals', { method: 'POST', body: JSON.stringify({ sessionId: s.id, tool: 'run_command', args: { command }, decision: 'once', by: 'user' }) }).catch(() => null);
-      r = a?.id ? await post({ approval: a.id }) : { ok: false, error: T('It did not work.') };
+      r = a?.id ? await post({ approval: a.id }) : { ok: false, error: T('It didn’t work.') };
     } else r = { ok: false, declined: true };
   }
   if (r.declined) { s.messages = s.messages.filter((x) => x !== m); $('#input').value = `!${command}`; autosize(); renderMessages(); return; }
@@ -9261,7 +9260,7 @@ async function runShellEscape(s, command) {
     m.shell = { command, code: r.code ?? null, ms: r.ms || 0, ...(r.timedOut ? { timedOut: true } : {}), stdout: String(r.stdout || '').slice(0, 20000), stderr: String(r.stderr || '').slice(0, 20000) };
     m.content = shellContextNote({ command, stdout: r.stdout, stderr: r.stderr, code: r.code, timedOut: r.timedOut });
   } else {
-    m.shell = { command, error: r.error || T('It did not work.') };
+    m.shell = { command, error: r.error || T('It didn’t work.') };
     m.content = `[Shell] $ ${command}\nnot run: ${m.shell.error}`;
   }
   touch(s, true); renderMessages();
@@ -9282,7 +9281,7 @@ async function send(opts = {}) {
     if (opts.queue !== true && !opts.steer) { stopRun(s.id); return; }
     const waiting = input.value.trim();
     if (!waiting) return;
-    // The pull request question waits under the answer: going on with something else is "Not now".
+    // The pull request question waits under the answer: going on with something else is "Not Now".
     for (const [id, answer] of state.running.get(s.id)?.pending || []) if (s.messages.some((m) => m.prAsk && m.toolCalls?.[0]?.id === id)) answer('');
     // The AI sleeps on a timer: a message wakes it and reaches it at once, instead of waiting for the reply to end
     // (what it waits for may be done already).
@@ -9364,7 +9363,7 @@ async function send(opts = {}) {
     }
     if (typeof slashRes === 'string' && slashRes) { text = slashRes; memText = rawInput.replace(/^\/\S*\s*/, ''); }
   }
-  if (!activeModel()) { toast('No model available yet. Add an API key in Settings → Models & keys, or start Ollama.', true); return; }
+  if (!activeModel()) { toast('No model available yet. Add an API key in Settings → Models & Keys, or start Ollama.', true); return; }
 
   if (await trustGate(s) === false) return; // a folder with its own hooks, MCP servers or extensions asks once (lib/trust.js)
   if (mods.count) mods.emit('message', { chat: chatView(s), text: rawInput.slice(0, 20000) });
@@ -9472,7 +9471,7 @@ function retryWithMenu(anchor, s, m) {
     if (items.length >= 14) break;
   }
   if (!items.length) { toast(T('There is no other model to retry with.')); return; }
-  items.unshift({ head: T('Retry with another model') });
+  items.unshift({ head: T('Retry with Another Model') });
   anchor.id ||= `retry-with-${m.id}`; // (the menu knows its button by id: a second click closes it)
   popMenu(anchor, items, (it) => retryAnswer(s, it.model), { cls: 'retry-pop' });
 }
@@ -9562,7 +9561,7 @@ async function runSlash(text) {
     case '/offline': openOfflineList(); return true;
     case '/update': updateEverything(); return true;
     case '/retry':
-      if (!s.messages.some((m) => m.role === 'user')) { toast(T('Nothing to answer again yet.')); return true; }
+      if (!s.messages.some((m) => m.role === 'user')) { toast(T('Nothing to answer again yet')); return true; }
       setTimeout(() => retryAnswer(s)); return true; // (after this command has left the box)
     case '/edit': {
       const last = s.messages.filter((m) => m.role === 'user' && !m.hidden && !m.shell && !m.harness).pop();
@@ -9588,7 +9587,7 @@ async function runSlash(text) {
       const r = await api('/api/sessions/tag', { method: 'POST', body: JSON.stringify({ id: s.id, tags }) }).catch((e) => ({ error: e.message }));
       if (r.error) { toast(r.error, true); return true; }
       patchChatMeta(s.id, { tags: r.tags || [] }); renderSidebar();
-      toast((r.tags || []).length ? T('Tags: {0}', r.tags.join(', ')) : T('No tags on this chat now.'));
+      toast((r.tags || []).length ? T('Tags: {0}', r.tags.join(', ')) : T('No tags on this chat now'));
       return true;
     }
     case '/perm': {
@@ -9623,7 +9622,7 @@ async function runSlash(text) {
     case '/doctor': openDoctor(s); return true;
     case '/focus': toggleFocusMode(); return true;
     case '/fork':
-      if (!s.messages.length) { toast(T('Nothing to fork yet.')); return true; }
+      if (!s.messages.length) { toast(T('Nothing to fork yet')); return true; }
       forkChat(s); return true;
     case '/pr': {
       if (s.noFolder || !s.workspace) { toast(T('Pick a folder with a GitHub repository first.')); return true; }
@@ -9651,12 +9650,12 @@ async function runSlash(text) {
       if (!sub || sub === 'list') {
         const loops = listSessionLoops(s.id);
         if (!loops.length) { toast(T('No loops in this chat. Start one: /loop 5m prompt')); return true; }
-        s.messages.push({ id: uid(), role: 'assistant', content: `**${T('Loops in this chat')}**\n\n${loops.map((l) => `- \`${l.id}\` · ${l.interval} · ${l.runs}/${l.maxRuns} — ${l.prompt.replace(/\s+/g, ' ').slice(0, 120)}`).join('\n')}\n\n${T('Stop one with /loop stop id, or all with /loop stop all.')}`, toolCalls: [], model: { name: 'loop' }, ts: Date.now(), direct: true });
+        s.messages.push({ id: uid(), role: 'assistant', content: `**${T('Loops in This Chat')}**\n\n${loops.map((l) => `- \`${l.id}\` · ${l.interval} · ${l.runs}/${l.maxRuns} — ${l.prompt.replace(/\s+/g, ' ').slice(0, 120)}`).join('\n')}\n\n${T('Stop one with /loop stop id, or all with /loop stop all.')}`, toolCalls: [], model: { name: 'loop' }, ts: Date.now(), direct: true });
         touch(s); renderMessages(); return true;
       }
       if (sub === 'stop') {
         const n = stopSessionLoop(more[0] || 'all', s.id);
-        toast(n ? many(n, 'Stopped 1 loop', 'Stopped {0} loops') : T('No loop to stop.'));
+        toast(n ? many(n, 'Stopped 1 loop', 'Stopped {0} loops') : T('No loop to stop'));
         return true;
       }
       let prompt = more.join(' ').trim();
@@ -9690,7 +9689,7 @@ async function runSlash(text) {
         if (!picked) return true;
         p = picked;
       }
-      if (normWs(p) === normWs(s.workspace) || (s.addedFolders || []).some((x) => normWs(x) === normWs(p))) { toast(T('This chat already works in {0}', p)); return true; }
+      if (normWs(p) === normWs(s.workspace) || (s.addedFolders || []).some((x) => normWs(x) === normWs(p))) { toast(T('This chat already works in {0}.', p)); return true; }
       s.addedFolders = [...(s.addedFolders || []), p];
       touch(s, false, true); renderHeader();
       toast(T('Added {0}', baseName(p) || p));
@@ -9704,7 +9703,7 @@ async function runSlash(text) {
     case '/deep-research': return `Use find_guide("deep-research") and investigate: ${arg || 'the current question'}.`;
     case '/copy': {
       const last = [...s.messages].reverse().find((m) => m.role === 'assistant' && String(m.content || '').trim());
-      if (!last) { toast(T('No assistant reply to copy yet.')); return true; }
+      if (!last) { toast(T('No assistant reply to copy yet')); return true; }
       try { await navigator.clipboard.writeText(last.content); toast(T('Copied last reply')); } catch (e) { toast(e.message, true); }
       return true;
     }
@@ -9718,9 +9717,9 @@ async function runSlash(text) {
         `- **${T('Model')}:** ${m ? `\`${m.name}\`` : T('none yet')}${s.think ? ` · ${T('thinking')} ${s.think}` : ''}`,
         `- **${T('Mode')}:** ${T(MODES[s.mode]?.label || s.mode)} · ${T('permission')} ${T(PERMS[permOf(s)]?.label || permOf(s))}`,
         `- **${T('Folder')}:** ${s.noFolder || !s.workspace ? T('none') : `\`${s.workspace}\``}${env ? ` · ${T('environment')} ${env.name}` : ''}${s.checkoutMode && s.checkoutMode !== 'local' ? ` · ${T(CHECKOUT_MODES[s.checkoutMode] || s.checkoutMode)}` : ''}`,
-        ...(s.addedFolders?.length ? [`- **${T('Extra folders')}:** ${s.addedFolders.map((x) => `\`${x}\``).join(', ')}`] : []),
+        ...(s.addedFolders?.length ? [`- **${T('Extra Folders')}:** ${s.addedFolders.map((x) => `\`${x}\``).join(', ')}`] : []),
         ...(branch ? [`- **${T('Branch')}:** \`${branch}\``] : []),
-        `- **${T('PR watch')}:** ${watch ? `#${watch.number}${watch.autoFix ? ` · ${T('auto-fix')}` : ''}${watch.autoArchive ? ` · ${T('auto-archive')}` : ''}${{ pass: ` · ${T('Checks passing')}`, fail: ` · ${T('Checks failing')}`, pending: ` · ${T('Checks running')}` }[watch.checks?.overall] || ''}` : T('off')}`,
+        `- **${T('PR Watch')}:** ${watch ? `#${watch.number}${watch.autoFix ? ` · ${T('auto-fix')}` : ''}${watch.autoArchive ? ` · ${T('auto-archive')}` : ''}${{ pass: ` · ${T('Checks Passing')}`, fail: ` · ${T('Checks Failing')}`, pending: ` · ${T('Checks Running')}` }[watch.checks?.overall] || ''}` : T('off')}`,
         `- **${T('Loops')}:** ${loops.length ? loops.map((l) => `\`${l.id}\` ${l.interval}`).join(', ') : T('none')}`,
       ];
       s.messages.push({ id: uid(), role: 'assistant', content: `**${T('Status')}**\n\n${lines.join('\n')}`, toolCalls: [], model: { name: 'status' }, ts: Date.now(), direct: true });
@@ -9745,15 +9744,15 @@ async function runSlash(text) {
       // A price for the model (Settings' own, or the models.dev catalog's: server.js pricingFor), when the provider gives no cost.
       const price = !local && u?.calls && typeof u.cost !== 'number' && m ? (await api(`/api/models-catalog/price?provider=${encodeURIComponent(m.provider)}&model=${encodeURIComponent(m.name)}`).catch(() => null))?.price : null;
       const est = price ? usageCostUsd(m, u, { [`${m.provider}:${m.name}`]: price }) : 0;
-      const noPrice = () => `${T('Cost: {0} does not report it, and there is no price for this model.', PROVIDER_MAP[m?.provider]?.name || T('this provider'))} ${T('Add one, or turn on the models.dev catalog in Settings → Models & keys → Prices & spending. The provider’s own dashboard has the real figure.')}`;
-      const cost = typeof u?.cost === 'number' ? '' : `\n\n${local ? T('A model on this PC: nothing to pay.') : est > 0 ? T('Cost: about ${0}, from the price list (Settings → Models & keys → Prices & spending).', num(est, { minimumFractionDigits: 4, maximumFractionDigits: 4 })) : noPrice()}`;
+      const noPrice = () => `${T('Cost: {0} doesn’t report it, and there is no price for this model.', PROVIDER_MAP[m?.provider]?.name || T('this provider'))} ${T('Add one, or turn on the models.dev catalog in Settings → Models & Keys → Prices & Spending. The provider’s own dashboard has the real figure.')}`;
+      const cost = typeof u?.cost === 'number' ? '' : `\n\n${local ? T('A model on this PC: nothing to pay.') : est > 0 ? T('Cost: about ${0}, from the price list (Settings → Models & Keys → Prices & Spending).', num(est, { minimumFractionDigits: 4, maximumFractionDigits: 4 })) : noPrice()}`;
       const byModel = Object.entries(s.usageByModel || {});
       const lines = !u?.calls ? [`**${T('This chat:')}** ${T('no model calls yet (or they were made before usage was counted).')}`] : [
         `**${T('This chat:')}** ${usageWords(u)}`,
         `- ${T('Sent to the model: {0} tokens', num(u.prompt))}${u.cached ? ` (${T('{0} of them came from the provider’s cache', num(u.cached))})` : ''}`,
         `- ${T('Written by the model: {0} tokens', num(u.completion))}`,
         ...(byModel.length > 1 || (byModel.length === 1 && isVirtualModel(s.model)) ? [`- ${T('By model:')}`, ...byModel.map(([k, v]) => `  - \`${k}\`: ${usageWords(v)}`)] : []),
-        `- ${T('Helpers count toward this chat. Titles and summaries are not counted.')}`];
+        `- ${T('Helpers count toward this chat. Titles and summaries aren’t counted.')}`];
       s.messages.push({ id: uid(), role: 'assistant', content: `${lines.join('\n')}${cost}`, toolCalls: [], model: { name: 'cost' }, ts: Date.now() });
       touch(s); renderMessages(); return true;
     }
@@ -9767,9 +9766,9 @@ async function runSlash(text) {
     case '/plan': case '/agent': case '/chat':
       setMode(cmd.slice(1)); toast(`${MODES[cmd.slice(1)].label}`); return arg ? arg : true;
     case '/goal':
-      setMode('goal'); toast('Goal mode enabled'); return arg ? arg : true;
+      setMode('goal'); toast('Goal Mode enabled'); return arg ? arg : true;
     case '/boost':
-      setMode('boost'); toast('Boost mode enabled'); return arg ? arg : true;
+      setMode('boost'); toast('Boost Mode enabled'); return arg ? arg : true;
     case '/grill-me':
       setMode('agent');
       return `Use find_guide("grill-me") to interview me thoroughly before building${arg ? ` about: ${arg}` : ''}. Ask one focused question at a time with ask_user until decisions are clear.`;
@@ -9817,12 +9816,12 @@ async function runSlash(text) {
     }
     case '/insights': {
       const r = await api(`/api/insights?days=${Number(arg) || 30}`).catch(() => null);
-      if (!r) { toast('Could not read the chats.', true); return true; }
+      if (!r) { toast('Couldn’t read the chats', true); return true; }
       let themes = '';
       const model = activeModel();
       if (model && r.titles.length >= 3) { try { themes = (await complete(model, [{ role: 'system', content: 'You summarize what a person used an AI assistant for, from the titles of their chats. Answer with 3 to 5 short bullet points, in the language of the titles. No preamble.' }, { role: 'user', content: r.titles.join('\n') }])).trim(); } catch { /* the counts are enough */ } }
       const tel = await api(`/api/telemetry?sessionId=${encodeURIComponent(s.id)}&limit=200`).catch(() => null);
-      const waterfall = tel?.waterfall?.length ? `\n\n**${T('Timing waterfall')}** (${T('this chat, its last turns')})\n\n\`\`\`\n${tel.textWaterfall}\n\`\`\`` : '';
+      const waterfall = tel?.waterfall?.length ? `\n\n**${T('Timing Waterfall')}** (${T('this chat, its last turns')})\n\n\`\`\`\n${tel.textWaterfall}\n\`\`\`` : '';
       s.messages.push({ id: uid(), role: 'assistant', content: insightsReport(r, themes) + waterfall, toolCalls: [], model: { name: 'insights' }, ts: Date.now(), direct: true });
       touch(s); renderMessages(); return true;
     }
@@ -9841,7 +9840,7 @@ async function runSlash(text) {
       else toast(T('Use it like this: {0} New name', typed));
       return true;
     case '/export': {
-      if (!s.messages.length) { toast('Nothing to export yet.'); return true; }
+      if (!s.messages.length) { toast('Nothing to export yet'); return true; }
       const words = String(arg || '').toLowerCase().split(/\s+/);
       const format = words.includes('html') || typed.toLowerCase() === '/export-html' ? 'html' : words.some((w) => w === 'md' || w === 'markdown') ? 'md' : 'json';
       await exportSessions([s.id], false, { format, sanitize: words.includes('redact') });
@@ -9887,7 +9886,7 @@ async function skillDoctor(s) {
   const by = new Map();
   for (const f of r.findings || []) (by.get(f.skill) || by.set(f.skill, []).get(f.skill)).push(f);
   const problems = (r.findings || []).filter((f) => f.level === 'problem').length;
-  const lines = [`**${T('Skill check-up')}**: ${`${many(r.skills, '1 skill', '{0} skills')}, ${many((r.findings || []).length, '1 finding', '{0} findings')} (${many(problems, '1 problem', '{0} problems')}).`}`, ''];
+  const lines = [`**${T('Skill Check-Up')}**: ${`${many(r.skills, '1 skill', '{0} skills')}, ${many((r.findings || []).length, '1 finding', '{0} findings')} (${many(problems, '1 problem', '{0} problems')}).`}`, ''];
   for (const [name, list] of by) lines.push(`- \`${name}\``, ...list.map((f) => `  - **${LEVEL[f.level] || f.level}:** ${T(f.text, ...(f.args || []))}`));
   if (!by.size) lines.push(T('Every skill looks fine.'));
   s.messages.push({ id: uid(), role: 'assistant', content: lines.join('\n'), toolCalls: [], model: { name: 'skill-doctor' }, ts: Date.now() });
@@ -9897,13 +9896,13 @@ const PERM_WORDS = 'ask, reads, workspace, sandbox, auto, dontask, turbo';
 // Everything that runs as /name in this chat: the app's commands (public/commands.js), your saved prompts, and what
 // plugins, mods, extensions and MCP servers add. own: its description is somebody's own words, never translated (the prompts that come with the app are).
 const ARGS_RE = /\$ARGUMENTS\b/;
-const savedCommand = (g) => (k) => ({ c: `/${k.name}`, g, d: k.description || (k.plugin ? T('A command from the plugin {0}', k.plugin) : T('Saved prompt')), own: !!k.plugin, skill: true, ...(ARGS_RE.test(k.prompt || '') ? { need: true, next: 'what goes into the prompt' } : { next: 'anything to add' }) });
+const savedCommand = (g) => (k) => ({ c: `/${k.name}`, g, d: k.description || (k.plugin ? T('A command from the plugin {0}', k.plugin) : T('Saved Prompt')), own: !!k.plugin, skill: true, ...(ARGS_RE.test(k.prompt || '') ? { need: true, next: 'what goes into the prompt' } : { next: 'anything to add' }) });
 const allCommands = () => [...commandsFor('app'), ...(state.settings.skills || []).map(savedCommand('saved')),
   ...(state.customizations?.pluginCommands || []).map(savedCommand('plugins')),
   ...[...(state.modCommands || new Map())].map(([c, x]) => ({ c: `/${c}`, g: 'plugins', d: x.description || T('A command from the mod {0}', x.mod), own: true })),
   ...(state.current ? extCommandsOf(state.current).map((c) => ({ c: `/${c.name}`, g: 'plugins', d: c.description || '', own: true })) : []),
   ...(state.current ? mcpPromptList(state.current.workspace).map((p) => ({ c: mcpPromptCmd(p), g: 'mcp', d: p.description || T('A prompt from the MCP server {0}', p.server), own: true })) : [])];
-const commandGroups = () => [...COMMAND_GROUPS, ['saved', 'Saved prompts'], ['plugins', 'From plugins, mods and extensions'], ['mcp', 'From MCP servers']];
+const commandGroups = () => [...COMMAND_GROUPS, ['saved', 'Saved Prompts'], ['plugins', 'From Plugins, Mods and Extensions'], ['mcp', 'From MCP Servers']];
 const commandText = (x) => (x.own ? x.d : T(x.d));
 // How often each command was used, on this device: the ones you use most come first in the menu.
 const CMD_USE_KEY = 'ch.commands';
@@ -9985,7 +9984,7 @@ async function mcpPromptText(s, text) {
     Object.assign(args, v);
   }
   const r = await api('/api/mcp/prompt', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, server: p.server, name: p.name, args }) }).catch((e) => ({ error: e.message }));
-  if (r.error || !r.text) { toast(T('The MCP prompt did not load: {0}', r.error || T('it was empty')), true); return ''; }
+  if (r.error || !r.text) { toast(T('The MCP prompt didn’t load: {0}', r.error || T('it was empty')), true); return ''; }
   return r.text;
 }
 function findSkill(text) {
@@ -9994,7 +9993,7 @@ function findSkill(text) {
   return (state.settings.skills || []).find((k) => `/${k.name}` === cmd) || (state.customizations?.pluginCommands || []).find((k) => `/${k.name}` === cmd) || null;
 }
 // One row of the "/" menu. rest: words that were already typed after the name, kept when it is picked.
-const commandRow = (x, rest = '') => `<div class="m-item" data-cmd="${esc(x.c)}"${rest ? ` data-rest="${esc(rest)}"` : ''}><span class="notranslate"><b>${esc(x.c)}</b>${x.also?.length ? ` <i class="m-also">${esc(x.also.join(' '))}</i>` : ''}</span>${x.skill ? `<span class="badge skill">${x.g === 'saved' || x.g === 'plugins' ? 'prompt' : 'skill'}</span>` : ''}<small class="${x.own ? 'notranslate' : ''}">${esc(commandText(x))}</small></div>`;
+const commandRow = (x, rest = '') => `<div class="m-item" data-cmd="${esc(x.c)}"${rest ? ` data-rest="${esc(rest)}"` : ''}><span class="notranslate"><b>${esc(x.c)}</b>${x.also?.length ? ` <i class="m-also">${esc(x.also.join(' '))}</i>` : ''}</span>${x.skill ? `<span class="badge skill">${x.g === 'saved' || x.g === 'plugins' ? esc(Tl('prompt')) : esc(Tl('skill'))}</span>` : ''}<small class="${x.own ? 'notranslate' : ''}">${esc(commandText(x))}</small></div>`;
 // A mod's slash command: its answer is the prompt to send, or { reply } shown without the AI. null: not one.
 async function modCommand(s, text) {
   const m = String(text).match(/^\/([\w-]+)(?:\s+([\s\S]*))?$/);
@@ -10047,7 +10046,7 @@ function showSlash() {
   } else { // everything, in groups, with the ones you use most on top
     const used = all.filter((x) => commandUse()[x.c] > 0).sort((a, b) => commandUse()[b.c] - commandUse()[a.c]).slice(0, 5);
     const now = state.current && isRunning(state.current.id) ? MID_REPLY.map((c) => findCommand(c)) : [];
-    const groups = [...(now.length ? [{ title: 'While the AI works', items: now }] : []), ...(used.length ? [{ title: 'You use these most', items: used }] : []), ...groupCommands(all, commandGroups())];
+    const groups = [...(now.length ? [{ title: 'While the AI Works', items: now }] : []), ...(used.length ? [{ title: 'You use these most', items: used }] : []), ...groupCommands(all, commandGroups())];
     menu.innerHTML = groups.map((g) => `<div class="m-group"><span>${esc(T(g.title))}</span><small>${g.items.length}</small></div>${g.items.map((x) => commandRow(x)).join('')}`).join('');
   }
   menu.scrollTop = 0;
@@ -10082,7 +10081,7 @@ async function showMentions(at, grown = '') {
   const groups = [
     { k: 'folder', title: T('Folders'), rows: fsRes?.folders || [], total: fsRes?.folderCount || 0, row: (d) => ({ val: d, icon: 'folder', text: d }) },
     { k: 'file', title: T('Files in {0}', wsName(s.workspace)), rows: fsRes?.files || [], total: fsRes?.fileCount || 0, row: (f) => ({ val: f, text: f }) },
-    { k: 'image', title: T('Pictures in this chat (@image)'), ...listed('image', pics, (x) => `${x.no} image ${T('Image {0}', x.no)} ${x.a.name}`), row: (x) => ({ val: String(x.no), img: x.a, text: T('Image {0}', x.no), small: x.a.name }) },
+    { k: 'image', title: T('Pictures in This Chat (@image)'), ...listed('image', pics, (x) => `${x.no} image ${T('Image {0}', x.no)} ${x.a.name}`), row: (x) => ({ val: String(x.no), img: x.a, text: T('Image {0}', x.no), small: x.a.name }) },
     { k: 'artifact', title: T('Artifacts (@artifact:)'), ...listed('artifact', [...(s.artifacts || [])].reverse().map((a) => ({ a })), (x) => x.a.title), row: (x) => ({ val: String(s.artifacts.indexOf(x.a)), label: x.a.title, icon: 'sparkles', text: x.a.title, small: x.a.type === 'file' ? x.a.fileType || 'file' : x.a.type }) },
     { k: 'note', title: T('Notes in {0} (@note:)', noteRes?.vault || 'Obsidian'), rows: noteRes?.notes || [], total: noteRes?.total || 0, row: (n) => ({ val: n.rel, label: n.name, icon: 'note', text: n.name, small: n.folder }) },
     { k: 'skill', title: T('Skills (@skill:)'), ...listed('skill', cust.skills || [], (k) => k.name), row: (k) => ({ val: k.name, icon: 'zap', text: `skill:${k.name}`, small: k.description || '', tip: true }) },
@@ -10097,7 +10096,7 @@ async function showMentions(at, grown = '') {
   const before = grown ? $$(`.m-item[data-mtype="${grown}"]`, menu).length : 0;
   menu.innerHTML = groups.map((g) => `<div class="m-group"><span class="notranslate">${esc(g.title)}</span><small class="notranslate">${esc(g.rows.length < g.total ? T('{0} of {1}', g.rows.length, g.total) : String(g.total))}</small></div>`
     + g.rows.map((x) => { const r = g.row(x); return `<div class="m-item" data-mtype="${g.k}" data-mval="${esc(r.val)}"${r.label ? ` data-mlabel="${esc(r.label)}"` : ''}><span class="notranslate">${r.img ? `<img class="m-pic" src="data:${esc(r.img.mime)};base64,${esc(r.img.data)}" alt=""> ` : r.icon ? `${ic(r.icon, 'inl')} ` : ''}${esc(r.text)}</span>${r.small ? `<small class="notranslate"${r.tip ? ` data-tip="${esc(r.small)}"` : ''}>${esc(r.small)}</small>` : ''}</div>`; }).join('')
-    + (g.rows.length < g.total ? `<div class="m-item m-more" data-more="${g.k}"><span>${esc(T('Show {0} more', Math.min(MENTION_STEP[g.k][1], g.total - g.rows.length)))}</span></div>` : '')).join('');
+    + (g.rows.length < g.total ? `<div class="m-item m-more" data-more="${g.k}"><span>${esc(T('Show {0} More', Math.min(MENTION_STEP[g.k][1], g.total - g.rows.length)))}</span></div>` : '')).join('');
   // After Show more, the first new one is marked and the list stays where it was.
   const sel = grown ? $$(`.m-item[data-mtype="${grown}"]`, menu)[before] : null;
   (sel || $('.m-item', menu)).classList.add('sel');
@@ -10323,9 +10322,9 @@ async function summarizeTurns(model, turns, previous, signal, focus = '', notes 
 async function compact(s, focus = '') {
   const model = physicalModelFor(s);
   const msgs = s.messages.filter((m) => !m.hidden && m.role !== 'event');
-  if (msgs.length < 4) { toast('Not much to compact yet.'); return; }
+  if (msgs.length < 4) { toast('Not much to compact yet'); return; }
   if (isRunning(s.id)) { toast('Wait for the current run to finish.'); return; }
-  toast('Compacting… squeezing the conversation into a tiny clown car.');
+  toast('Compacting… squeezing the chat into a tiny clown car.');
   await runHooksFor(s, 'PreCompact', { trigger: 'manual', ...(focus ? { focus: String(focus).slice(0, 600) } : {}) });
   try {
     const notes = await notesAt(s);
@@ -10401,7 +10400,7 @@ async function autoCompact(s, model, run, messages, tools, { force = false, logE
     return true;
   }
   ev.pending = false;
-  ev.content = `Compacted automatically: ${folded.length} older message${folded.length === 1 ? '' : 's'} folded into a summary to free context (about ${Math.round(need / 1000)}k → ${Math.round(after / 1000)}k of ${Math.round(limit / 1000)}k tokens)${by === 'digest' ? '; the model could not write a summary, so it is a plain list of what happened' : ''}`;
+  ev.content = `Compacted automatically: ${folded.length} older message${folded.length === 1 ? '' : 's'} folded into a summary to free context (about ${Math.round(need / 1000)}k → ${Math.round(after / 1000)}k of ${Math.round(limit / 1000)}k tokens)${by === 'digest' ? '; the model couldn’t write a summary, so it is a plain list of what happened' : ''}`;
   ev.summary = summary;
   hooks.emit('compact', { chat: s, auto: true, folded: folded.length, before: need, after, phase: plan.phase, ...(force ? { overflow: true } : {}) });
   runHooksFor(s, 'PostCompact', { trigger: force ? 'overflow' : 'auto', summary: String(summary || '').slice(0, 8000) }); // (not waited for)
@@ -10682,12 +10681,12 @@ async function addFiles(files) {
     shown();
   }
 }
-// "Add folder" in the + menu: the folder goes with your message as a list of what is in it (big generated folders
+// "Add Folder" in the + menu: the folder goes with your message as a list of what is in it (big generated folders
 // such as node_modules left out), and the AI may read the files in it for the rest of this chat without asking.
 async function addFolder() {
   const s = state.current; if (!s) return;
   const picked = await pickFolderNative(s.workspace, 'attach');
-  if (picked === undefined) { toast('The folder picker is not available here. Type @ and pick a folder instead.', true); return; }
+  if (picked === undefined) { toast('The folder picker isn’t available here. Type @ and pick a folder instead.', true); return; }
   if (!picked) return;
   await attachFolder(picked);
 }
@@ -10736,7 +10735,7 @@ async function attachFolder(picked) {
 const chatSounds = (s) => (s?.messages || []).filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.hearing && (a.kind === 'audio' || a.kind === 'video')).map((a) => ({ name: a.name, kind: a.kind === 'video' ? 'video' : 'sound', a })));
 // Pictures anywhere in this chat (attached ones, and ones waiting in the message box).
 const chatHasImages = (s) => !!s && (s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.kind === 'image')) || (s === state.current && state.attachments.some((a) => a.kind === 'image')));
-// Folders added to this chat with "Add folder", /add-dir or its environment's other folders: the AI can read inside
+// Folders added to this chat with "Add Folder", /add-dir or its environment's other folders: the AI can read inside
 // them without being asked each time. (/add-dir and environment folders used to be counted on the chip but never
 // sent with the tool calls, so they didn't actually open anything.)
 const addedFolders = (s) => [...new Set([...(s.addedFolders || []), ...(scratchOf(s) ? [scratchOf(s)] : []), ...s.messages.filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.kind === 'folder' && a.path).map((a) => a.path))])];
@@ -10748,11 +10747,11 @@ function inAddedFolder(s, p) {
 // Why the chosen model can't make full use of an attachment, or '' when it can.
 function attachmentWarning(a, model) {
   if (!model || a.loading) return '';
-  if (a.kind === 'image') return hasCap(model, 'vision') ? '' : 'This model does not support images';
+  if (a.kind === 'image') return hasCap(model, 'vision') ? '' : 'This model doesn’t support images.';
   if (a.kind === 'audio') return a.hearingError ? T('Not measured ({0}): the AI gets only its name', trUi(a.hearingError)) : '';
   if (a.kind === 'video') {
     if (hasCap(model, 'vision')) return '';
-    return a.frames?.length ? 'This model does not support images' : '';
+    return a.frames?.length ? 'This model doesn’t support images.' : '';
   }
   if (a.kind === 'text') {
     const tokens = Math.ceil((a.text || '').length / 3.5); // rough: a token is 3 to 4 characters
@@ -10920,7 +10919,7 @@ const onOutside = (leave) => (e) => {
   if (!bar) {
     bar = document.createElement('div');
     bar.className = 'modal-ask'; bar.setAttribute('role', 'alert');
-    bar.innerHTML = `<span>${esc(T('What you typed is not saved yet.'))}</span><div class="spacer"></div><button class="btn small" data-ask="leave">${esc(T('Close without saving'))}</button><button class="btn small primary" data-ask="stay">${esc(T('Keep writing'))}</button>`;
+    bar.innerHTML = `<span>${esc(T('What you typed isn’t saved yet.'))}</span><div class="spacer"></div><button class="btn small" data-ask="leave">${esc(T('Close Without Saving'))}</button><button class="btn small primary" data-ask="stay">${esc(T('Keep Writing'))}</button>`;
     const back = [...typedIn].find((f) => f.isConnected);
     bar.querySelector('[data-ask=stay]').onclick = () => { bar.remove(); back?.focus(); };
     bar.querySelector('[data-ask=leave]').onclick = leave;
@@ -10997,13 +10996,13 @@ function formDialog(title, fields, okText = 'Save') {
   });
 }
 
-// Settings each tab's "Reset to defaults" puts back. Saved API keys are kept; "Remove" clears one.
+// Settings each tab's "Reset to Defaults" puts back. Saved API keys are kept; "Remove" clears one.
 const RESETTABLE = {
   // everything the General page saves but your name (checked by scripts/checks/roadmap-part1.test.mjs)
   general: ['defaultWorkspace', 'instructions', 'autoTitle', 'ghostSuggest', 'ghostSuggestLocal', 'showConfidence', 'jokes', 'webSearch', 'notify', 'updateCheck', 'loadingScreen', 'aiBranches', 'videoFrames', 'oldPicsOnRequest', 'forkWake', 'ideAutoConnect', 'outputStyle', 'fastModel', 'fallbackModels', 'persistentTerminals'],
   models: ['providerUrls', 'extraModels', 'ollamaUrl', 'contextLength', 'githubUseCli'],
 };
-let settingsProvider = null; // provider shown in the Models & keys form
+let settingsProvider = null; // provider shown in the Models & Keys form
 function providerFormHtml(st) {
   const keyed = (id) => PROVIDERS.find((x) => x.id === id); // (cloud accounts and model servers have their own dialogs)
   const p = keyed(settingsProvider) || keyed(configuredProviders()[0]?.id) || PROVIDERS[0];
@@ -11023,40 +11022,40 @@ function providerFormHtml(st) {
     <p class="sub">Add keys for as many providers as you like; their models show up in the model picker. Keys stay in this computer’s data folder, are only sent to that provider, and are never exported.</p>
     ${st.keyring && st.keyring.available === false && st.keyring.warning ? `<div class="sbx-note warn-note">${ic('alert', 'inl')} ${esc(st.keyring.warning)}</div>` : ''}
     <div class="field"><label>Provider</label><select id="s-prov">${PROVIDERS.map((x) => `<option value="${esc(x.id)}" ${x.id === p.id ? 'selected' : ''}>${esc(x.id)}  ·  ${esc(x.name)}${st.keys?.[x.id] ? '  ✓' : ''}</option>`).join('')}</select></div>
-    <div class="field"><label>${esc(p.name)} API key${p.keyOptional ? ' <span class="muted">(optional)</span>' : ''}</label>
+    <div class="field"><label>${esc(p.name)} API Key${p.keyOptional ? ' <span class="muted">(optional)</span>' : ''}</label>
       <input type="password" id="s-key" data-prov="${esc(p.id)}" placeholder="${hint ? `Saved (${esc(hint)}). Type to replace.` : 'Paste the key here'}" autocomplete="off">
       <div class="help">${esc(T(p.keyOptional ? 'Any server that speaks the OpenAI Chat Completions API: {0}.' : 'Get one at {0}.', p.keyUrl))}</div></div>
     <div class="field"><label>Base URL</label><input type="url" id="s-base" value="${esc(base)}" placeholder="${esc(p.baseUrl)}">
       <div class="help">${holes ? `<span style="color:var(--warn)">Replace ${esc(holes.join(' and '))} with your own value.</span> ` : ''}${p.wire === 'anthropic' ? 'Uses the Anthropic Messages API.' : p.wire === 'responses' ? 'Uses the OpenAI Responses API.' : 'Uses the OpenAI-compatible Chat Completions API.'}</div></div>
-    <div class="field"><label>Extra model IDs <span class="muted">(optional, comma-separated)</span></label><input type="text" id="s-extra" value="${esc((st.extraModels?.[p.id] || []).join(', '))}" placeholder="${p.discover === false || p.keyOptional ? 'e.g. the deployment or model names you use' : 'Only if a model is missing from the list'}"></div>
+    <div class="field"><label>Extra Model IDs <span class="muted">(optional, comma-separated)</span></label><input type="text" id="s-extra" value="${esc((st.extraModels?.[p.id] || []).join(', '))}" placeholder="${p.discover === false || p.keyOptional ? 'e.g. the deployment or model names you use' : 'Only if a model is missing from the list'}"></div>
     <div style="display:flex;gap:8px;align-items:center"><button class="btn primary small" id="s-prov-save">${hint ? `Update ${esc(p.name)}` : `Add ${esc(p.name)}`}</button><span class="muted" id="s-prov-status" style="font-size:12.5px"></span></div>
-    <div class="field" style="margin-top:18px"><label>Your providers</label>${rows || '<p class="muted" style="margin:4px 0">None yet. Pick one above and paste its key.</p>'}</div>
-    <div class="aux-actions ms-actions"><button type="button" class="btn small" id="s-ms-local">${ic('cpu')} ${esc(T('Model servers on this PC…'))}</button><button type="button" class="btn small" id="s-ms-signin">${ic('lock')} ${esc(T('Sign in to a provider…'))}</button><button type="button" class="btn small" id="s-ms-prices">${ic('weight')} ${esc(T('Prices & spending…'))}</button><button type="button" class="btn small" id="s-ms-check">${ic('check')} ${esc(T('Check providers…'))}</button></div>
-    <div class="field" style="margin-top:18px"><label>Web search keys <span class="muted">(optional)</span></label>
-      <div class="field-row"><input type="password" id="s-tavily" placeholder="${st.searchKeyHints?.tavily ? `Tavily: saved (${esc(st.searchKeyHints.tavily)})` : 'Tavily API key'}" autocomplete="off"><input type="password" id="s-brave" placeholder="${st.searchKeyHints?.brave ? `Brave Search: saved (${esc(st.searchKeyHints.brave)})` : 'Brave Search API key'}" autocomplete="off">
-        <input type="password" id="s-exa" placeholder="${st.searchKeyHints?.exa ? esc(T('Exa: saved ({0})', st.searchKeyHints.exa)) : esc(T('Exa API key'))}" autocomplete="off"><input type="password" id="s-kagi" placeholder="${st.searchKeyHints?.kagi ? esc(T('Kagi: saved ({0})', st.searchKeyHints.kagi)) : esc(T('Kagi API key (Bot token)'))}" autocomplete="off">
-        <input type="password" id="s-pplx" placeholder="${st.searchKeyHints?.perplexity ? esc(T('Perplexity: saved ({0})', st.searchKeyHints.perplexity)) : esc(T('Perplexity API key'))}" autocomplete="off"><input type="url" id="s-searxng" class="mono notranslate" value="${esc(st.searxngUrl || '')}" placeholder="http://localhost:8080" title="${esc(T('SearXNG URL'))}" spellcheck="false"></div>
-      <div class="help">Web search works without a key (DuckDuckGo, then Wikipedia). A key gives better results, and helps where DuckDuckGo is blocked. Free tiers at tavily.com and brave.com/search/api.<span> ${esc(T('SearXNG: your own instance (JSON format enabled), used first when set.'))}</span>${['tavily', 'brave', 'exa', 'kagi', 'perplexity'].some((k) => st.searchKeyHints?.[k]) ? ' <a href="#" id="s-search-clear">Remove search keys</a>' : ''}</div></div>
+    <div class="field" style="margin-top:18px"><label>Your Providers</label>${rows || '<p class="muted" style="margin:4px 0">None yet. Pick one above and paste its key.</p>'}</div>
+    <div class="aux-actions ms-actions"><button type="button" class="btn small" id="s-ms-local">${ic('cpu')} ${esc(T('Model Servers on This PC…'))}</button><button type="button" class="btn small" id="s-ms-signin">${ic('lock')} ${esc(T('Sign In to a Provider…'))}</button><button type="button" class="btn small" id="s-ms-prices">${ic('weight')} ${esc(T('Prices & Spending…'))}</button><button type="button" class="btn small" id="s-ms-check">${ic('check')} ${esc(T('Check Providers…'))}</button></div>
+    <div class="field" style="margin-top:18px"><label>Web Search Keys <span class="muted">(optional)</span></label>
+      <div class="field-row"><input type="password" id="s-tavily" placeholder="${st.searchKeyHints?.tavily ? `Tavily: saved (${esc(st.searchKeyHints.tavily)})` : 'Tavily API Key'}" autocomplete="off"><input type="password" id="s-brave" placeholder="${st.searchKeyHints?.brave ? `Brave Search: saved (${esc(st.searchKeyHints.brave)})` : 'Brave Search API Key'}" autocomplete="off">
+        <input type="password" id="s-exa" placeholder="${st.searchKeyHints?.exa ? esc(T('Exa: saved ({0})', st.searchKeyHints.exa)) : esc(T('Exa API Key'))}" autocomplete="off"><input type="password" id="s-kagi" placeholder="${st.searchKeyHints?.kagi ? esc(T('Kagi: saved ({0})', st.searchKeyHints.kagi)) : esc(T('Kagi API Key (Bot token)'))}" autocomplete="off">
+        <input type="password" id="s-pplx" placeholder="${st.searchKeyHints?.perplexity ? esc(T('Perplexity: saved ({0})', st.searchKeyHints.perplexity)) : esc(T('Perplexity API Key'))}" autocomplete="off"><input type="url" id="s-searxng" class="mono notranslate" value="${esc(st.searxngUrl || '')}" placeholder="http://localhost:8080" title="${esc(T('SearXNG URL'))}" spellcheck="false"></div>
+      <div class="help">Web search works without a key (DuckDuckGo, then Wikipedia). A key gives better results, and helps where DuckDuckGo is blocked. Free tiers at tavily.com and brave.com/search/api.<span> ${esc(T('SearXNG: your own instance (JSON format enabled), used first when set.'))}</span>${['tavily', 'brave', 'exa', 'kagi', 'perplexity'].some((k) => st.searchKeyHints?.[k]) ? ' <a href="#" id="s-search-clear">Remove Search Keys</a>' : ''}</div></div>
     <div class="field" style="margin-top:18px"><label>GitHub</label>
       <label class="check gh-check"><input type="checkbox" id="s-gh-cli" ${st.githubUseCli !== false ? 'checked' : ''}> <span>${esc(T('Use GitHub CLI (gh) by default'))} <span class="muted">${esc(T('(optional)'))}</span></span></label>
       <div class="help">${esc(T('Recommended — signs in once for pull requests, issues, Actions, and git push/pull. Turn off to use a Personal Access Token or Git’s own credentials instead.'))}</div>
-      <div class="aux-actions" id="s-gh-actions" style="margin:6px 0 4px;align-items:center"><span class="muted" style="font-size:12px;flex:1" id="s-gh-status">${esc(T('Checking GitHub CLI…'))}</span><button type="button" class="btn small" id="s-gh-guide">${esc(T('Setup guide…'))}</button><button type="button" class="btn small" id="s-gh-recheck">${esc(T('Re-check'))}</button></div>
+      <div class="aux-actions" id="s-gh-actions" style="margin:6px 0 4px;align-items:center"><span class="muted" style="font-size:12px;flex:1" id="s-gh-status">${esc(T('Checking GitHub CLI…'))}</span><button type="button" class="btn small" id="s-gh-guide">${esc(T('Setup Guide…'))}</button><button type="button" class="btn small" id="s-gh-recheck">${esc(T('Check Again'))}</button></div>
       <div id="s-gh-pat-wrap" style="margin-top:8px${st.githubUseCli !== false ? ';display:none' : ''}">
         <input type="password" id="s-gh-token" placeholder="${st.searchKeyHints?.github ? esc(T('GitHub token: saved ({0})', st.searchKeyHints.github)) : esc(T('GitHub Personal Access Token (optional)'))}" autocomplete="off">
-        <div class="help">${esc(T('Used when GitHub CLI is off (or leave empty for public repos and Git’s own credentials).'))}${st.searchKeyHints?.github ? ` <a href="#" id="s-gh-clear">${esc(T('Remove GitHub token'))}</a>` : ''}</div>
+        <div class="help">${esc(T('Used when GitHub CLI is off (or leave empty for public repos and Git’s own credentials).'))}${st.searchKeyHints?.github ? ` <a href="#" id="s-gh-clear">${esc(T('Remove GitHub Token'))}</a>` : ''}</div>
       </div>
     </div>
     <div class="field" style="margin-top:18px"><label>Ollama URL</label><input type="url" id="s-ollama" value="${esc(st.ollamaUrl)}"></div>
     ${ctxFieldHtml(st)}`;
 }
 // Laid out like Ollama's own Context length setting: icon, title and a line under it, then the slider with every
-// stop labelled under the thumb's position (style.css, "Settings → Context length").
+// stop labelled under the thumb's position (style.css, "Settings → Context Length").
 function ctxFieldHtml(st) {
   const i = ctxStop(st.contextLength);
   return `<div class="field ctx-set">
       ${ic('gear', 'ctx-ic')}
-      <label class="ctx-title" for="s-ctx">Context length</label>
-      <div class="ctx-desc">How much of a conversation local models can remember and use when they answer.</div>
+      <label class="ctx-title" for="s-ctx">Context Length</label>
+      <div class="ctx-desc">How much of a chat local models can remember and use when they answer.</div>
       <div class="ctx-slider">
         <input type="range" id="s-ctx" min="0" max="${CTX_STOPS.length - 1}" step="1" value="${i}" data-start="${i}" style="--p:${i / (CTX_STOPS.length - 1)}" aria-valuetext="${ctxLabel(CTX_STOPS[i])}">
         <div class="ctx-stops" style="--n:${CTX_STOPS.length - 1}" aria-hidden="true">${CTX_STOPS.map((v, k) => `<span style="--i:${k}"${k === i ? ' class="on"' : ''}>${ctxLabel(v)}</span>`).join('')}</div>
@@ -11073,7 +11072,7 @@ function deviceHelp() {
   if (!d && !rows) return '';
   const gpu = d?.gpus?.length ? `${d.gpus.map((g) => esc(g.name)).join(' + ')}, ${dec(d.vramTotal / 2 ** 30)} GiB` : 'no GPU found';
   const src = d?.source === 'Ollama' ? 'as Ollama detected it' : d?.source === 'nvidia-smi' ? 'from nvidia-smi' : '';
-  const own = d?.ollamaCtx ? ` Ollama’s own default here: ${Math.round(d.ollamaCtx / 1024)}k (too small for agent work, so a bigger number in Ollama’s settings is followed, a smaller one is not).` : '';
+  const own = d?.ollamaCtx ? ` Ollama’s own default here: ${Math.round(d.ollamaCtx / 1024)}k (too small for agent work, so a bigger number in Ollama’s settings is followed, a smaller one isn’t).` : '';
   return `<div class="help">This PC: ${gpu}${src ? ` (${src})` : ''}, ${Math.round((d?.ramTotal || 0) / 2 ** 30)} GB RAM.${own}</div>${rows ? `<ul class="help" style="margin:4px 0 0;padding-left:18px">${rows}</ul>` : ''}`;
 }
 // Builds the settings patch for the provider form; null when nothing changed.
@@ -11120,7 +11119,7 @@ async function removeProvider(id) {
 const NOTE_EXAMPLES = [
   'Make a note about how to care for tomato plants',
   'Create a note called Weekly Review in the Journal folder, tagged review',
-  'Add "buy 6 ft stakes" to my Garden Plan note',
+  'Add “buy 6 ft stakes” to my Garden Plan note',
   'Add a section about pruning to my Tomato Care note',
   'Link Tomato Care and Garden Plan',
   'Search my notes for basil',
@@ -11129,18 +11128,18 @@ const NOTE_EXAMPLES = [
 ];
 function obsidianTabHtml(st) {
   return `<p class="sub">Let the AI write notes straight into your Obsidian vault: real Markdown with tags, a created date, [[links]] and callouts. It never writes outside the vault and never replaces a note without asking.</p>
-    <div class="field"><label>Vault folder</label><div style="display:flex;gap:8px"><input type="text" id="s-vault" value="${esc(st.obsidianVault || '')}" placeholder="The folder you opened in Obsidian"><button class="btn" data-browse="#s-vault" data-purpose="vault">Browse…</button></div>
+    <div class="field"><label>Vault Folder</label><div style="display:flex;gap:8px"><input type="text" id="s-vault" value="${esc(st.obsidianVault || '')}" placeholder="The folder you opened in Obsidian"><button class="btn" data-browse="#s-vault" data-purpose="vault">Browse…</button></div>
       <div class="help" id="s-vault-status">${st.obsidianVault ? 'Checking…' : 'Not connected yet. A project can also have its own vault (Project Settings).'}</div>
       <div class="vault-known" id="s-vault-known" hidden></div></div>
-    <h3 class="set-h">How to use it</h3>
+    <h3 class="set-h">How to Use It</h3>
     <ol class="vault-steps">
       <li><b>Connect</b> your vault above: the folder you opened in Obsidian. It has a hidden <code>.obsidian</code> folder inside.</li>
       <li><b>Ask</b> in any chat, in your own words or with <code>/note</code>. You can name a folder, tags, or notes to link.</li>
-      <li><b>Open</b> the result: each note gets a card with <b>Open in Obsidian</b> and <b>Show in folder</b>.</li>
+      <li><b>Open</b> the result: each note gets a card with <b>Open in Obsidian</b> and <b>Show in Folder</b>.</li>
     </ol>
-    <h3 class="set-h">Try asking</h3>
+    <h3 class="set-h">Try Asking</h3>
     <div class="vault-examples">${NOTE_EXAMPLES.map((x) => `<button class="starter" data-example="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-    <p class="help">Works with every model, small local ones too: the app saves the file itself and the model only writes the text. If a note with that name already exists, you're asked whether to add to it, keep both, or replace it.</p>`;
+    <p class="help">Works with every model, small local ones too: the app saves the file itself and the model only writes the text. If a note with that name already exists, you’re asked whether to add to it, keep both, or replace it.</p>`;
 }
 function mountObsidianTab(el) {
   const inp = $('#s-vault', el); const status = $('#s-vault-status', el); const known = $('#s-vault-known', el);
@@ -11162,10 +11161,10 @@ function mountObsidianTab(el) {
     const list = vaultLabels((info?.found || info?.known || []).filter((v) => v.path.toLowerCase() !== inp.value.trim().toLowerCase()));
     if (!known.isConnected) return;
     if (!list.length) {
-      if (info && info.installed === false && !inp.value.trim()) { known.innerHTML = '<span>Obsidian isn’t installed on this PC.</span><button class="btn small" data-open-url="https://obsidian.md/download">Download page</button>'; known.hidden = false; known.onclick = (e) => { const b = e.target.closest('[data-open-url]'); if (b) window.open(b.dataset.openUrl, '_blank', 'noopener'); }; }
+      if (info && info.installed === false && !inp.value.trim()) { known.innerHTML = '<span>Obsidian isn’t installed on this PC.</span><button class="btn small" data-open-url="https://obsidian.md/download">Download Page</button>'; known.hidden = false; known.onclick = (e) => { const b = e.target.closest('[data-open-url]'); if (b) window.open(b.dataset.openUrl, '_blank', 'noopener'); }; }
       return;
     }
-    known.innerHTML = `<span>Vaults in your Obsidian:</span>${moreList(list.map((v) => `<button class="btn small" data-vault-fill="${esc(v.path)}" data-tip="${esc(v.path)}">${esc(v.label)}</button>`), 6, 'vaults')}`;
+    known.innerHTML = `<span>Vaults in Your Obsidian:</span>${moreList(list.map((v) => `<button class="btn small" data-vault-fill="${esc(v.path)}" data-tip="${esc(v.path)}">${esc(v.label)}</button>`), 6, 'vaults')}`;
     known.hidden = false;
     known.onclick = (e) => { const b = e.target.closest('[data-vault-fill]'); if (b) { inp.value = b.dataset.vaultFill; check(); } };
   });
@@ -11191,9 +11190,9 @@ async function openLanguagePicker(back) {
   const ready = sortedLangs().filter((l) => l.code === 'en' || packs[l.code]);
   const row = (l) => `<button class="lp-item${l.code === cur ? ' on' : ''}" data-lang="${l.code}" role="option" aria-selected="${l.code === cur}"><span class="lp-text"><span class="lp-native notranslate">${esc(l.native)}</span><span class="lp-sub notranslate">${esc(langName(l))}</span></span>${l.code === cur ? ic('tick') : ''}</button>`;
   const leave = () => { closeModal(); back?.(); };
-  openModal(`<div class="lp-head"><h2>Choose your language</h2><button class="icon-btn" data-x="close" title="Close">${ic('x')}</button></div>
-    <label class="lp-search">${ic('search')}<input type="search" id="lp-q" placeholder="Search languages" autocomplete="off" spellcheck="false"></label>
-    <div class="lp-grid" role="listbox" aria-label="Languages">${ready.map(row).join('')}<div class="lp-empty" hidden>No language matches that.</div></div>`, (el) => {
+  openModal(`<div class="lp-head"><h2>Choose Your Language</h2><button class="icon-btn" data-x="close" title="Close">${ic('x')}</button></div>
+    <label class="lp-search">${ic('search')}<input type="search" id="lp-q" placeholder="Search Languages" autocomplete="off" spellcheck="false"></label>
+    <div class="lp-grid" role="listbox" aria-label="Languages">${ready.map(row).join('')}<div class="lp-empty" hidden>No language matches that</div></div>`, (el) => {
     $('#modal').classList.add('lang-modal');
     const q = $('#lp-q', el);
     const items = $$('.lp-item', el);
@@ -11274,11 +11273,11 @@ function insightsReport(r, themes = '') {
   const n = (x) => num(x);
   const table = (head, rows) => (rows.length ? `| ${head[0]} | ${head[1]} |\n|---|---:|\n${rows.map(([k, v]) => `| ${String(k).replace(/\|/g, '\\|')} | ${n(v)} |`).join('\n')}\n` : '');
   return [
-    `**${many(r.days, 'Your chats in the last day', 'Your chats in the last {0} days')}**: ${[many(r.chats, '1 chat', '{0} chats'), many(r.userMessages, '1 message from you', '{0} messages from you'), many(r.replies, '1 reply', '{0} replies'), T('about {0} tokens', n(r.tokens)), many(r.filesChanged, '1 file changed', '{0} files changed')].join(' · ')}${r.cost ? ` ${T('Cost reported by providers: ${0}', num(r.cost, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}` : ''}`,
-    themes ? `**${T('What they were about')}**\n${themes}` : '',
-    table([T('Tool'), T('Calls')], r.tools), r.failedTools.length ? table([T('Tool that failed most'), T('Failures')], r.failedTools) : '',
+    `**${many(r.days, 'Your Chats in the Last Day', 'Your Chats in the Last {0} Days')}**: ${[many(r.chats, '1 chat', '{0} chats'), many(r.userMessages, '1 message from you', '{0} messages from you'), many(r.replies, '1 reply', '{0} replies'), T('about {0} tokens', n(r.tokens)), many(r.filesChanged, '1 file changed', '{0} files changed')].join(' · ')}${r.cost ? ` ${T('Cost reported by providers: ${0}', num(r.cost, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}` : ''}`,
+    themes ? `**${T('What They Were About')}**\n${themes}` : '',
+    table([T('Tool'), T('Calls')], r.tools), r.failedTools.length ? table([T('Tool That Failed Most'), T('Failures')], r.failedTools) : '',
     table([T('Model'), T('Replies')], r.models), table([T('Project'), T('Chats')], r.projects), table([T('Where'), T('Chats')], r.sources),
-    r.busiestDays.length ? `${T('Busiest days')}: ${r.busiestDays.map(([d, c]) => `${d} (${c})`).join(', ')}` : '',
+    r.busiestDays.length ? `${T('Busiest Days')}: ${r.busiestDays.map(([d, c]) => `${d} (${c})`).join(', ')}` : '',
   ].filter(Boolean).join('\n\n');
 }
 
@@ -11292,26 +11291,26 @@ const OUTPUT_STYLES = {
 function toggleFast(s) {
   const fast = state.settings.fastModel ? modelFromRef(state.settings.fastModel) : null;
   if (fast) {
-    if (s.fastFrom) { s.model = s.fastFrom; delete s.fastFrom; toast(T('Fast mode off: {0}', s.model.name)); }
-    else { s.fastFrom = { ...s.model }; s.model = { provider: fast.provider, name: fast.name }; toast(T('Fast mode on: {0}', fast.name)); }
-  } else if (s.think === 'off' && s.fastThink) { s.think = s.fastThink; delete s.fastThink; toast(T('Fast mode off.')); }
-  else { s.fastThink = s.think || 'on'; s.think = 'off'; toast(T('Fast mode on: thinking off.')); }
+    if (s.fastFrom) { s.model = s.fastFrom; delete s.fastFrom; toast(T('Fast Mode off: {0}', s.model.name)); }
+    else { s.fastFrom = { ...s.model }; s.model = { provider: fast.provider, name: fast.name }; toast(T('Fast Mode on: {0}', fast.name)); }
+  } else if (s.think === 'off' && s.fastThink) { s.think = s.fastThink; delete s.fastThink; toast(T('Fast Mode off')); }
+  else { s.fastThink = s.think || 'on'; s.think = 'off'; toast(T('Fast Mode on: thinking off')); }
   touch(s); renderModelButton();
 }
 // Keyboard shortcuts: settings.keybindings { action: "ctrl+shift+n" } over the defaults; "" turns one off.
 const KEY_ACTIONS = {
-  newChat: { label: 'New chat', key: 'ctrl+n', run: () => newChat() },
-  search: { label: 'Search chats', key: 'ctrl+k', run: () => $('#search').focus() },
-  focusInput: { label: 'Focus the message box', key: 'ctrl+l', run: () => $('#input')?.focus() },
-  toggleSidebar: { label: 'Show or hide the sidebar', key: 'ctrl+b', run: () => $('#open-sidebar')?.click() },
-  togglePane: { label: 'Show or hide the side pane', key: 'ctrl+j', run: () => $('#toggle-panel')?.click() },
+  newChat: { label: 'New Chat', key: 'ctrl+n', run: () => newChat() },
+  search: { label: 'Search Chats', key: 'ctrl+k', run: () => $('#search').focus() },
+  focusInput: { label: 'Focus the Message Box', key: 'ctrl+l', run: () => $('#input')?.focus() },
+  toggleSidebar: { label: 'Show or Hide the Sidebar', key: 'ctrl+b', run: () => $('#open-sidebar')?.click() },
+  togglePane: { label: 'Show or Hide the Side Pane', key: 'ctrl+j', run: () => $('#toggle-panel')?.click() },
   settings: { label: 'Open Settings', key: 'ctrl+,', run: () => openSettings() },
-  prevChat: { label: 'Previous conversation', key: 'alt+arrowleft', run: () => $('#nav-back')?.click() },
-  nextChat: { label: 'Next conversation', key: 'alt+arrowright', run: () => $('#nav-fwd')?.click() },
-  rewind: { label: 'Undo file changes (rewind)', key: 'alt+shift+z', run: () => state.current && openRewind(state.current) },
-  fast: { label: 'Fast mode on or off', key: 'ctrl+shift+f', run: () => state.current && toggleFast(state.current) },
-  focusMode: { label: 'Focus mode on or off', key: 'alt+shift+f', run: () => toggleFocusMode() },
-  findInPage: { label: 'Find in page', key: 'ctrl+f', run: () => window.comedyFind?.() },
+  prevChat: { label: 'Previous Chat', key: 'alt+arrowleft', run: () => $('#nav-back')?.click() },
+  nextChat: { label: 'Next Chat', key: 'alt+arrowright', run: () => $('#nav-fwd')?.click() },
+  rewind: { label: 'Undo File Changes (rewind)', key: 'alt+shift+z', run: () => state.current && openRewind(state.current) },
+  fast: { label: 'Fast Mode On or Off', key: 'ctrl+shift+f', run: () => state.current && toggleFast(state.current) },
+  focusMode: { label: 'Focus Mode On or Off', key: 'alt+shift+f', run: () => toggleFocusMode() },
+  findInPage: { label: 'Find in Page', key: 'ctrl+f', run: () => window.comedyFind?.() },
 };
 // A Mac's usual keys for back and forward; Option with an arrow moves by a word there.
 if (MAC) { KEY_ACTIONS.prevChat.key = 'ctrl+['; KEY_ACTIONS.nextChat.key = 'ctrl+]'; }
@@ -11338,10 +11337,10 @@ function openKeys() {
     if (rec === a) return held ? `${capsHtml(held)}<span class="key-plus">+</span><span class="key-wait">…</span>` : '<span class="key-wait">Press the keys…</span>';
     return vals[a] ? capsHtml(vals[a]) : '<span class="key-off">Off</span>';
   };
-  openModal(`<div id="keys-modal"><h2>Keyboard shortcuts</h2><p class="sub">Click a shortcut and press the new keys. Backspace turns it off, Esc cancels.</p>
-    <div class="keys-list">${Object.entries(KEY_ACTIONS).map(([a, v]) => `<div class="key-row" data-row="${a}"><span class="key-label">${esc(v.label)}</span><button type="button" class="key-cap" data-key="${a}"></button><button type="button" class="icon-btn key-reset" data-reset="${a}" title="Reset to default">${ic('undo')}</button></div>`).join('')}</div>
+  openModal(`<div id="keys-modal"><h2>Keyboard Shortcuts</h2><p class="sub">Click a shortcut and press the new keys. Backspace turns it off, Esc cancels.</p>
+    <div class="keys-list">${Object.entries(KEY_ACTIONS).map(([a, v]) => `<div class="key-row" data-row="${a}"><span class="key-label">${esc(v.label)}</span><button type="button" class="key-cap" data-key="${a}"></button><button type="button" class="icon-btn key-reset" data-reset="${a}" title="Reset to Default">${ic('undo')}</button></div>`).join('')}</div>
     <div class="help" id="keys-dupes"></div>
-    <div class="modal-actions"><button class="btn" data-x="reset">Reset to defaults</button><button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Save</button></div></div>`, (el) => {
+    <div class="modal-actions"><button class="btn" data-x="reset">Reset to Defaults</button><button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Save</button></div></div>`, (el) => {
     const paint = () => {
       const seen = {}; for (const k of Object.values(vals)) if (k) seen[k] = (seen[k] || 0) + 1;
       const twice = Object.keys(seen).filter((k) => seen[k] > 1);
@@ -11399,21 +11398,21 @@ setInterval(tailOutsideChat, 2000);
 function openSettings(tab = 'general') {
   const st = state.settings;
   const pConf = st.permissions || {};
-  const tabs = [['general', 'General'], ['models', 'Models & keys'], ['permissions', 'Permissions'], ['obsidian', 'Obsidian'], ['about', 'About']];
+  const tabs = [['general', 'General'], ['models', 'Models & Keys'], ['permissions', 'Permissions'], ['obsidian', 'Obsidian'], ['about', 'About']];
   const body = {
     general: `
       <div class="field"><label>Language</label><button class="btn lang-current" id="s-lang" type="button">${ic('globe')}<span class="notranslate">${esc(langInfo(uiLang()).native)}</span>${ic('chev', 'sm')}</button>
-        <div class="help">Menus, buttons and messages. Every AI replies in the language you write to it in, and in this one when it can't tell.</div></div>
-      <div class="field"><label>Your name (for greeting)</label><input type="text" id="s-user" value="${esc(st.userName || '')}" placeholder="e.g. badak"></div>
-      <div class="field"><label>Default working folder for new chats</label><div style="display:flex;gap:8px"><input type="text" id="s-ws" value="${esc(st.defaultWorkspace || '')}" placeholder="None: new chats start in No project"><button class="btn" data-browse="#s-ws">Browse…</button></div>
-        <div class="help">Leave it empty (or your home folder) and new chats start in No project. A project's own + starts a chat in that project.</div></div>
-      ${state.info.outputDir ? `<div class="field"><label>${esc(T('Comedy Harness folder'))}</label><div class="wf-line"><code class="notranslate" title="${esc(state.info.outputDir)}">${esc(state.info.outputDir)}</code><button type="button" class="btn small" id="s-workfolder-open">${esc(T('Open'))}</button></div>
-        <div class="help">${esc(T('Files a chat in No project makes go here, sorted into Images, Documents, Videos, Sounds, 3D and Projects. Drafts stay in each chat’s scratchpad until you keep them.'))}</div></div>` : ''}
-      <div class="field"><label>Custom instructions</label><textarea id="s-instr" placeholder="${esc(T('e.g. Answer briefly. I use {0} and VS Code. Puns are mandatory.', osWords(state.info.platform).name))}">${esc(st.instructions || '')}</textarea>
+        <div class="help">Menus, buttons and messages. Every AI replies in the language you write to it in, and in this one when it can’t tell.</div></div>
+      <div class="field"><label>Your Name (for greeting)</label><input type="text" id="s-user" value="${esc(st.userName || '')}" placeholder="e.g. badak"></div>
+      <div class="field"><label>Default Working Folder for New Chats</label><div style="display:flex;gap:8px"><input type="text" id="s-ws" value="${esc(st.defaultWorkspace || '')}" placeholder="None: new chats start in No Project"><button class="btn" data-browse="#s-ws">Browse…</button></div>
+        <div class="help">Leave it empty (or your home folder) and new chats start in No Project. A project’s own + starts a chat in that project.</div></div>
+      ${state.info.outputDir ? `<div class="field"><label>${esc(T('Comedy Harness Folder'))}</label><div class="wf-line"><code class="notranslate" title="${esc(state.info.outputDir)}">${esc(state.info.outputDir)}</code><button type="button" class="btn small" id="s-workfolder-open">${esc(T('Open'))}</button></div>
+        <div class="help">${esc(T('Files a chat in No Project makes go here, sorted into Images, Documents, Videos, Sounds, 3D and Projects. Drafts stay in each chat’s scratchpad until you keep them.'))}</div></div>` : ''}
+      <div class="field"><label>Custom Instructions</label><textarea id="s-instr" placeholder="${esc(T('e.g. Answer briefly. I use {0} and VS Code. Puns are mandatory.', osWords(state.info.platform).name))}">${esc(st.instructions || '')}</textarea>
         <div class="help">Added to every chat. <code>AGENTS.md</code>, <code>COMEDY.md</code>, active Project rules and Customizations are loaded automatically.</div></div>
       <label class="check"><input type="checkbox" id="s-web" ${st.webSearch !== false ? 'checked' : ''}> <span>Let the AI search &amp; browse the web when it helps (DuckDuckGo, Wikipedia, Interactive Browser).</span></label>
       <label class="check"><input type="checkbox" id="s-title" ${st.autoTitle ? 'checked' : ''}> <span>Auto-name chats with the model</span></label>
-      <label class="check"><input type="checkbox" id="s-ghost" ${st.ghostSuggest !== false ? 'checked' : ''}> <span>${esc(T('Suggest my next message'))} <span class="muted">${esc(T('Grey text in the empty box after a reply. Tab puts it in the box. One short extra model call.'))}</span></span></label>
+      <label class="check"><input type="checkbox" id="s-ghost" ${st.ghostSuggest !== false ? 'checked' : ''}> <span>${esc(T('Suggest my next message'))} <span class="muted">${esc(T('Gray text in the empty box after a reply. Tab puts it in the box. One short extra model call.'))}</span></span></label>
       <label class="check"><input type="checkbox" id="s-ghost-local" ${st.ghostSuggestLocal ? 'checked' : ''}> <span>${esc(T('Also with local models'))} <span class="muted">${esc(T('Off by default: your own computer writes one more short reply after every answer.'))}</span></span></label>
       <label class="check"><input type="checkbox" id="s-forkwake" ${st.forkWake !== false ? 'checked' : ''}> <span>${esc(T('Go on by itself when the chats it started finish'))} <span class="muted">${esc(T('When every chat the AI started has finished and nothing of yours waits, its chat carries on once with their answers. It starts no new chats then.'))}</span></span></label>
       <label class="check"><input type="checkbox" id="s-vframes" ${st.videoFrames !== false ? 'checked' : ''}> <span>${esc(T('Show videos to the AI frame by frame (5 per second)'))} <span class="muted">${esc(T('Each frame gets a tag like “clip.mp4 #12 frame”. Frames that look the same are sent once, and the rest are packed into a few pictures, so it stays light. Off: 8 still frames.'))}</span></span></label>
@@ -11424,51 +11423,51 @@ function openSettings(tab = 'general') {
       <label class="check"><input type="checkbox" id="s-ai-branches" ${st.aiBranches !== false ? 'checked' : ''}> <span>${esc(T('In a Git project, the AI works on a new branch instead of main. It gives the branch a fitting name before a pull request, and you can rename it in the message box.'))}</span></label>
       <label class="check"><input type="checkbox" id="s-update-check" ${st.updateCheck !== false ? 'checked' : ''}> <span>${esc(T('Check GitHub for a newer release of Comedy Harness. The Update button shows only when every check on that release passed.'))}</span></label>
       <label class="check"><input type="checkbox" id="s-pty" ${st.persistentTerminals ? 'checked' : ''}> <span>${esc(T('Keep terminals running when the app reloads'))} <span class="muted">${esc(T('The Terms pane’s shells and what they printed live in a small background program, so they survive a restart. Turning it off closes them.'))}</span></span></label>
-      <div class="field" style="margin-top:14px"><label>${esc(T('IDE connection (ACP)'))}</label>
+      <div class="field" style="margin-top:14px"><label>${esc(T('IDE Connection (ACP)'))}</label>
         <div class="help" style="margin:0 0 6px">${esc(T('Your IDE can use Comedy Harness as its AI agent, with the same chats, models and approvals.'))}</div>
         <label class="check"><input type="checkbox" id="s-ide-auto" ${st.ideAutoConnect !== false ? 'checked' : ''}> <span>${esc(T('Keep Comedy Harness connected to the IDEs on this PC (checked when the app starts)'))}</span></label>
         <div class="ide-list" id="s-ide-list"><span class="muted">${esc(T('Looking for IDEs…'))}</span></div>
-        <div class="aux-actions ide-actions"><button type="button" class="btn small" id="s-ide-test">${esc(T('Check the connection'))}</button><span class="muted" id="s-ide-test-out" style="font-size:12px"></span></div>
+        <div class="aux-actions ide-actions"><button type="button" class="btn small" id="s-ide-test">${esc(T('Check the Connection'))}</button><span class="muted" id="s-ide-test-out" style="font-size:12px"></span></div>
       </div>
-      <div class="field-row"><div class="field"><label>Output style</label><select id="s-style">${[['', 'Default'], ['concise', 'Concise'], ['explanatory', 'Explanatory'], ['learning', 'Learning']].map(([k, l]) => `<option value="${k}" ${(st.outputStyle || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-        <div class="field"><label>Fallback models</label><input type="text" id="s-fallback" class="mono notranslate" value="${esc(st.fallbackModels || '')}" placeholder="openrouter:deepseek/deepseek-chat, ollama:qwen2.5:3b"></div>
-        <div class="field"><label>Fast model (for /fast)</label><input type="text" id="s-fast" class="mono notranslate" value="${esc(st.fastModel || '')}" placeholder="ollama:qwen2.5:3b"></div></div>
-      <div class="help">How every AI writes its answers: Concise keeps them short; Explanatory explains its choices as it works; Learning leaves small parts for you to write, marked TODO(user). /fast switches to the fast model (or turns thinking off when there is none) and back. Fallback models (comma-separated) take over, in order, when the chat's model fails before it answers.</div>
-      <div class="aux-actions" style="margin:6px 0 10px"><button class="btn small" id="s-keys">Keyboard shortcuts…</button><button class="btn small" id="s-notices">${esc(T('Recent messages…'))}</button>${window.comedyDesktop?.applyDesktop ? '<button class="btn small" id="s-desktop">Desktop…</button>' : ''}<button class="btn small" id="s-lsp">Code intelligence…</button><button class="btn small" id="s-ubrowser">Your browser…</button><button class="btn small" id="s-storage">${esc(T('Storage & traces…'))}</button><button class="btn small" id="s-webhooks">${esc(T('Webhooks…'))}</button><button class="btn small" id="s-support" title="A zip with versions, settings without personal parts and the error logs, to share if you want help. Nothing is sent.">Save a support bundle</button><button class="btn small" id="s-setup">${esc(T('Setup guide…'))}</button>${window.comedyDesktop ? `<button class="btn small" id="s-uninstall">${esc(T('Uninstall Comedy Harness…'))}</button>` : ''}</div>
+      <div class="field-row"><div class="field"><label>Output Style</label><select id="s-style">${[['', 'Default'], ['concise', 'Concise'], ['explanatory', 'Explanatory'], ['learning', 'Learning']].map(([k, l]) => `<option value="${k}" ${(st.outputStyle || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field"><label>Fallback Models</label><input type="text" id="s-fallback" class="mono notranslate" value="${esc(st.fallbackModels || '')}" placeholder="openrouter:deepseek/deepseek-chat, ollama:qwen2.5:3b"></div>
+        <div class="field"><label>Fast Model (for /fast)</label><input type="text" id="s-fast" class="mono notranslate" value="${esc(st.fastModel || '')}" placeholder="ollama:qwen2.5:3b"></div></div>
+      <div class="help">How every AI writes its answers: Concise keeps them short; Explanatory explains its choices as it works; Learning leaves small parts for you to write, marked TODO(user). /fast switches to the fast model (or turns thinking off when there is none) and back. Fallback models (comma-separated) take over, in order, when the chat’s model fails before it answers.</div>
+      <div class="aux-actions" style="margin:6px 0 10px"><button class="btn small" id="s-keys">Keyboard Shortcuts…</button><button class="btn small" id="s-notices">${esc(T('Recent Messages…'))}</button>${window.comedyDesktop?.applyDesktop ? '<button class="btn small" id="s-desktop">Desktop…</button>' : ''}<button class="btn small" id="s-lsp">Code Intelligence…</button><button class="btn small" id="s-ubrowser">Your Browser…</button><button class="btn small" id="s-storage">${esc(T('Storage & Traces…'))}</button><button class="btn small" id="s-webhooks">${esc(T('Webhooks…'))}</button><button class="btn small" id="s-support" title="A zip with versions, settings without personal parts and the error logs, to share if you want help. Nothing is sent.">Save a Support Bundle</button><button class="btn small" id="s-setup">${esc(T('Setup Guide…'))}</button>${window.comedyDesktop ? `<button class="btn small" id="s-uninstall">${esc(T('Uninstall Comedy Harness…'))}</button>` : ''}</div>
       ${/Electron/.test(navigator.userAgent) ? `<label class="check"><input type="checkbox" id="s-notify" ${st.notify !== false ? 'checked' : ''}> <span>Notify me when a reply finishes or needs my OK while Comedy Harness is in the background</span></label>` : ''}`,
     models: tab === 'models' ? providerFormHtml(st) : '',
     obsidian: obsidianTabHtml(st),
     permissions: `
       <p class="sub">Global defaults. Tip: you can adjust the live preset and Download Guard anytime from the <b style="display:inline-flex;align-items:center;gap:4px;vertical-align:-2px">${ic('shield')} Permissions pill right next to the chat box</b>.</p>
-      ${[['ask', 'Ask every time', 'Every file read, search, edit and command waits for your OK.'], ['reads', 'Auto-Read (Recommended)', 'Reading, searching and browsing run freely. Writes and commands ask first.'], ['workspace', 'Workspace write', 'Reading & editing inside the working folder run freely. Commands & external files ask.'], ['sandbox', 'Sandbox · Workspace Only', 'Edits inside workspace run freely; external paths, downloads & commands require confirmation.'], ['all', 'Turbo · Auto-run', 'Runs commands & edits automatically. Still asks before downloading when Download Guard is on.']]
+      ${[['ask', 'Ask Every Time', 'Every file read, search, edit and command waits for your OK.'], ['reads', 'Auto-Read (recommended)', 'Reading, searching and browsing run freely. Writes and commands ask first.'], ['workspace', 'Workspace Write', 'Reading & editing inside the working folder run freely. Commands & external files ask.'], ['sandbox', 'Sandbox · Workspace Only', 'Edits inside workspace run freely; external paths, downloads & commands require confirmation.'], ['all', 'Turbo · Auto-Run', 'Runs commands & edits automatically. Still asks before downloading when Download Guard is on.']]
         .map(([v, t, d]) => `<label class="check"><input type="radio" name="perm" value="${v}" ${st.permissionPreset === v ? 'checked' : ''}> <span><b>${t}</b><br><span class="muted">${d}</span></span></label>`).join('')}
       <label class="check" style="margin-top:8px"><input type="checkbox" id="s-dl-guard" ${pConf.askBeforeDownload !== false ? 'checked' : ''}> <span><b>Download Guard</b>: Always ask for explicit confirmation before downloading anything or installing packages.</span></label>
       <div class="field-row" style="margin-top:8px">
-        <div class="field"><label>External files policy</label><select id="s-ext-files">${[['ask', 'Ask outside workspace'], ['allow', 'Allow reading outside']].map(([k, l]) => `<option value="${k}" ${(pConf.externalFiles || 'ask') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-        <div class="field"><label>Internet / Browser policy</label><select id="s-net-policy">${[['on', 'On (All URLs)'], ['allowlist', 'Allowlisted domains only'], ['off', 'Off']].map(([k, l]) => `<option value="${k}" ${normInternet(pConf.internetAccess) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field"><label>External Files Policy</label><select id="s-ext-files">${[['ask', 'Ask Outside Workspace'], ['allow', 'Allow Reading Outside']].map(([k, l]) => `<option value="${k}" ${(pConf.externalFiles || 'ask') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field"><label>Internet / Browser Policy</label><select id="s-net-policy">${[['on', 'On (All URLs)'], ['allowlist', 'Allowlisted Domains Only'], ['off', 'Off']].map(([k, l]) => `<option value="${k}" ${normInternet(pConf.internetAccess) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       </div>
-      <label class="check" style="margin-top:12px"><input type="checkbox" id="s-os-sbx" ${st.osSandbox ? 'checked' : ''}> <span><b>${esc(T('Operating system sandbox'))}</b> <span class="cust-badge warn">${ic('alert')} ${esc(T('Changes how commands run'))}</span> ${esc(T('in the Sandbox preset, commands also run in the operating system’s own sandbox (Windows: a separate user with few rights; Linux: bubblewrap; macOS: sandbox-exec), so they cannot reach your own files or the project’s keys and .env files.'))}</span></label>
+      <label class="check" style="margin-top:12px"><input type="checkbox" id="s-os-sbx" ${st.osSandbox ? 'checked' : ''}> <span><b>${esc(T('Operating System Sandbox'))}</b> <span class="cust-badge warn">${ic('alert')} ${esc(T('Changes how commands run'))}</span> ${esc(T('in the Sandbox preset, commands also run in the operating system’s own sandbox (Windows: a separate user with few rights; Linux: bubblewrap; macOS: sandbox-exec), so they can’t reach your own files or the project’s keys and .env files.'))}</span></label>
       <div class="aux-actions" id="s-sbx-actions" style="margin:4px 0 0 26px;align-items:center"></div>
       <div class="sbx-note" id="s-sbx-note"></div>
-      <div class="field" style="margin-top:10px"><label>${esc(T('Secrets in commands (outside the Sandbox preset)'))}</label><select id="s-cmd-secrets">${[['pass', T('Passed on as they are')], ['mask', T('Masked (the name stays, the value is hidden)')], ['remove', T('Removed')]].map(([k, l]) => `<option value="${k}" ${(st.commandSecrets || 'pass') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+      <div class="field" style="margin-top:10px"><label>${esc(T('Secrets in Commands (outside the Sandbox preset)'))}</label><select id="s-cmd-secrets">${[['pass', T('Passed On as They Are')], ['mask', T('Masked (the name stays, the value is hidden)')], ['remove', T('Removed')]].map(([k, l]) => `<option value="${k}" ${(st.commandSecrets || 'pass') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
       <div class="help">${esc(T('Environment variables that look like keys, tokens or passwords. In the Sandbox preset they are always removed.'))}</div>
       <label class="check" style="margin-top:12px"><input type="checkbox" id="s-code-privacy" ${st.codePrivacy ? 'checked' : ''}> <span><b>${esc(T('Hide personal data in code mode'))}</b> ${esc(T('Emails, phone numbers, card numbers, IBANs and SSNs that code mode’s tools return reach the AI as tokens like [EMAIL_1]. The tools still get the real values.'))}</span></label>
-      <div class="field" style="margin-top:14px"><label>${esc(T('Project folders'))}</label>
+      <div class="field" style="margin-top:14px"><label>${esc(T('Project Folders'))}</label>
         <div class="help" style="margin:0 0 6px">${esc(T('A folder’s own hooks, MCP servers, extensions and settings run only after you trust it.'))}</div>
-        <div class="aux-actions"><button type="button" class="btn small" id="s-trust">${esc(T('Trusted folders…'))}</button></div></div>
-      <div class="field" style="margin-top:14px"><label>${esc(T('Approve from your phone'))}</label>
+        <div class="aux-actions"><button type="button" class="btn small" id="s-trust">${esc(T('Trusted Folders…'))}</button></div></div>
+      <div class="field" style="margin-top:14px"><label>${esc(T('Approve from Your Phone'))}</label>
         <div class="help" style="margin:0 0 6px">${esc(T('Pair your phone like a TV remote app: it scans a QR code, then it can press Allow or Deny for the AI’s requests and read the chat they come from, on the same Wi-Fi. No account, and nothing goes through the internet.'))}</div>
-        <label class="check"><input type="checkbox" id="s-phone" ${st.phoneApprovals ? 'checked' : ''}> <span><b>${esc(T('Approve from your phone'))}</b> <span class="cust-badge warn">${ic('alert')} ${esc(T('Opens a port on your home network'))}</span></span></label>
+        <label class="check"><input type="checkbox" id="s-phone" ${st.phoneApprovals ? 'checked' : ''}> <span><b>${esc(T('Approve from Your Phone'))}</b> <span class="cust-badge warn">${ic('alert')} ${esc(T('Opens a port on your home network'))}</span></span></label>
         <div id="s-phone-box"></div></div>`,
     about: `
       <p><b>Comedy Harness ${esc(state.info.version)}</b> — local &amp; cloud AI workspace harness with Projects, Customizations, Near-Chat Permissions, Interactive Browser, Reverse Engineer Anything (REA) &amp; CLI runner.</p>
       <p class="muted">No accounts. Your chats &amp; settings live in plain JSON files on this computer:<br><code>${esc(state.info.dataDir)}</code></p>
       <p class="muted">The terminal CLI is built in: click ${ic('terminal')} at the bottom of the sidebar, type <code>/cli</code>, or run <code>Comedy Harness.cmd cli</code>. It shares these chats and settings.</p>
-      <p><button class="btn small" id="about-cli">${ic('terminal')} Open terminal CLI</button></p>`,
+      <p><button class="btn small" id="about-cli">${ic('terminal')} Open Terminal CLI</button></p>`,
   };
   openModal(`<h2>Settings</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="s-body">${body[tab]}</div>
-    <div class="modal-actions">${RESETTABLE[tab] ? '<button class="btn danger" data-x="reset" title="Put this tab back to how it was on first launch">Reset to defaults</button><div class="spacer"></div>' : ''}<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
+    <div class="modal-actions">${RESETTABLE[tab] ? '<button class="btn danger" data-x="reset" title="Put this tab back to how it was on first launch">Reset to Defaults</button><div class="spacer"></div>' : ''}<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
     el.querySelectorAll('[data-tab]').forEach((b) => b.onclick = async () => { await saveSettingsFrom(el, tab, true); openSettings(b.dataset.tab); });
     mountCtxSlider(el);
     mountSandbox(el);
@@ -11484,7 +11483,7 @@ function openSettings(tab = 'general') {
     if (reset) reset.onclick = async () => {
       if (!reset.dataset.armed) {
         reset.dataset.armed = '1'; reset.textContent = 'Click again to reset';
-        setTimeout(() => { if (reset.isConnected) { delete reset.dataset.armed; reset.textContent = 'Reset to defaults'; } }, 4000);
+        setTimeout(() => { if (reset.isConnected) { delete reset.dataset.armed; reset.textContent = 'Reset to Defaults'; } }, 4000);
         return;
       }
       const defaults = await api('/api/settings/defaults');
@@ -11543,13 +11542,13 @@ async function updateEverything() {
   const ws = s && !s.noFolder ? s.workspace || '' : '';
   let plan;
   try { plan = await api(`/api/update-all?workspace=${encodeURIComponent(ws)}`); } catch (e) { toast(e.message, true); return; }
-  const tools = plan.codeTools || []; // Settings → Code intelligence: the language servers, formatters, CodeGraph and RTK
+  const tools = plan.codeTools || []; // Settings → Code Intelligence: the language servers, formatters, CodeGraph and RTK
   if (!plan.plugins.length && !plan.mcp.length && !plan.rea && !tools.length) { toast(T('No MCP servers or plugins to update.')); return; }
   const lookups = plan.lookups || []; // MCP servers (and REA) that look for a newer version: npx, uvx, docker, global npm…
   const why = [plan.downloads.length ? T('Updating {0} downloads them again from the internet.', plan.downloads.join(', ')) : '',
     lookups.length ? T('MCP servers ({0}) look for newer versions and download them.', lookups.join(', ')) : '',
     tools.length ? T('Code intelligence ({0}) looks for newer versions and downloads them.', tools.map((t) => t.name).join(', ')) : ''].filter(Boolean).join(' ');
-  const downloads = why ? await confirmDialog(T('Download updates?'), why, T('Download'), T('Skip those')) : false;
+  const downloads = why ? await confirmDialog(T('Download updates?'), why, T('Download'), T('Skip Those')) : false;
   btn.classList.add('busy');
   toast(T('Updating MCP servers, plugins and code intelligence…'));
   try {
@@ -11613,7 +11612,7 @@ async function saveSettingsFrom(el, tab, quiet = false) {
   if (!quiet) toast('Settings saved');
 }
 
-// Settings → Models & keys: GitHub CLI status, setup tutorial launcher, and optional fallback PAT toggle.
+// Settings → Models & Keys: GitHub CLI status, setup tutorial launcher, and optional fallback PAT toggle.
 function mountGitHubSettings(el) {
   const statusEl = $('#s-gh-status', el);
   const cliBox = $('#s-gh-cli', el);
@@ -11630,7 +11629,7 @@ function mountGitHubSettings(el) {
     statusEl.textContent = T('Checking GitHub CLI…');
     const r = await api(`/api/github/status${force ? '?refresh=1' : ''}`).catch((e) => ({ error: e.message }));
     if (!statusEl.isConnected) return;
-    if (r?.error || !r?.auth) { statusEl.textContent = r?.error || T('Could not check GitHub CLI.'); return; }
+    if (r?.error || !r?.auth) { statusEl.textContent = r?.error || T('Couldn’t check GitHub CLI'); return; }
     const a = r.auth; lastAuth = a;
     if (a.ghAuthenticated) {
       statusEl.textContent = a.login
@@ -11639,7 +11638,7 @@ function mountGitHubSettings(el) {
     } else if (a.ghInstalled) {
       statusEl.textContent = T('GitHub CLI is installed, not signed in yet.') + (a.ghVersion ? ` (gh ${a.ghVersion})` : '');
     } else {
-      statusEl.textContent = T('GitHub CLI (gh) is not installed yet.');
+      statusEl.textContent = T('GitHub CLI (gh) isn’t installed yet.');
     }
   };
   if (recheckBtn) recheckBtn.onclick = () => refresh(true);
@@ -11684,12 +11683,12 @@ function mountIdeSettings(el) {
     if (!r?.targets?.length) { box.innerHTML = `<span class="muted">${esc(T('No IDE that can connect was found on this PC.'))}</span>`; return; }
     box.innerHTML = r.targets.map((t) => {
       const needs = t.needsExtension && !t.extensionInstalled;
-      const label = t.upToDate ? T('Connected') : t.registered ? T('Connected to an older path') : needs ? (t.family === 'obsidian' ? T('Needs the Agent Client plugin') : T('Needs the ACP Client extension')) : T('Not connected');
+      const label = t.upToDate ? T('Connected') : t.registered ? T('Connected to an older path') : needs ? (t.family === 'obsidian' ? T('Needs the Agent Client plugin') : T('Needs the ACP Client extension')) : T('Not Connected');
       const busy = ideUi.busy.get(t.id);
       const canInstall = t.family === 'obsidian' || (t.family === 'vscode' && t.cli);
       const btn = busy ? `<button class="btn small" disabled>${esc(busy)}</button>`
         : t.registered ? `${t.upToDate ? '' : `<button class="btn small" data-ide="on" data-id="${esc(t.id)}">${esc(T('Update'))}</button>`}<button class="btn small" data-ide="off" data-id="${esc(t.id)}">${esc(T('Disconnect'))}</button>`
-          : needs ? (canInstall ? `<button class="btn small" data-ide="ext" data-id="${esc(t.id)}">${esc(t.family === 'obsidian' ? T('Install plugin…') : T('Install extension…'))}</button>` : '')
+          : needs ? (canInstall ? `<button class="btn small" data-ide="ext" data-id="${esc(t.id)}">${esc(t.family === 'obsidian' ? T('Install Plugin…') : T('Install Extension…'))}</button>` : '')
             : `<button class="btn small" data-ide="on" data-id="${esc(t.id)}">${esc(T('Connect'))}</button>`;
       return `<div class="ide-row"><span class="ide-dot${t.upToDate ? ' on' : ''}"></span><span class="ide-name notranslate">${esc(t.name)}</span><span class="muted ide-state">${esc(label)}</span>${btn}</div>`;
     }).join('');
@@ -11699,24 +11698,24 @@ function mountIdeSettings(el) {
       if (b.dataset.ide === 'ext') {
         const obs = t.family === 'obsidian';
         const ok = obs
-          ? await confirmDialog(T('Install the Agent Client plugin?'), T('{0} needs the “Agent Client” community plugin (by RAIT-09) to talk to Comedy Harness. This downloads it from GitHub (about 1 MB) into this vault, turns it on, then connects.', t.name), T('Download and install'), T('Cancel'))
-          : await confirmDialog(T('Install the ACP Client extension?'), T('{0} needs the “ACP Client” extension (formulahendry.acp-client) to talk to Comedy Harness. This downloads it from the editor’s extension marketplace (a small download), then connects.', t.name), T('Download and install'), T('Cancel'));
+          ? await confirmDialog(T('Install the Agent Client plugin?'), T('{0} needs the “Agent Client” community plugin (by RAIT-09) to talk to Comedy Harness. This downloads it from GitHub (about 1 MB) into this vault, turns it on, then connects.', t.name), T('Download and Install'), T('Cancel'))
+          : await confirmDialog(T('Install the ACP Client extension?'), T('{0} needs the “ACP Client” extension (formulahendry.acp-client) to talk to Comedy Harness. This downloads it from the editor’s extension marketplace (a small download), then connects.', t.name), T('Download and Install'), T('Cancel'));
         backToList();
         if (!ok) return;
         toast(obs ? T('Installing the Agent Client plugin in {0}…', t.name) : T('Installing the extension in {0}…', t.name));
         const x = await run(t, '/api/ide/extension', { id: t.id }, T('Installing…'));
         if (!x) return;
-        toast(`${T('Connected to {0}.', t.name)}${restartNote(t)}${obs && x.restrictedMode ? ` ${T('When Obsidian asks whether you trust this vault’s author, trust it so the plugin can run.')}` : ''}`);
+        toast(`${T('Connected to {0}', t.name)}${restartNote(t)}${obs && x.restrictedMode ? ` ${T('When Obsidian asks whether you trust this vault’s author, trust it so the plugin can run.')}` : ''}`);
         return;
       }
       const off = b.dataset.ide === 'off';
       const x = await run(t, '/api/ide/connect', { id: t.id, remove: off }, off ? T('Disconnecting…') : T('Connecting…'));
       if (!x) return;
-      toast(off ? T('Disconnected from {0}.', t.name) : `${T('Connected to {0}.', t.name)}${restartNote(t)}`);
+      toast(off ? T('Disconnected from {0}', t.name) : `${T('Connected to {0}', t.name)}${restartNote(t)}`);
     });
   };
   const asked = Date.now();
-  api('/api/ide').then((r) => show(r, asked)).catch(() => show({ error: T('Couldn’t look for IDEs.') }, asked));
+  api('/api/ide').then((r) => show(r, asked)).catch(() => show({ error: T('Couldn’t look for IDEs') }, asked));
   const test = el.querySelector('#s-ide-test');
   if (test) test.onclick = async () => {
     const out = el.querySelector('#s-ide-test-out');
@@ -11733,9 +11732,9 @@ function mountIdeSettings(el) {
 // folder or a protected .env, cannot reach the internet with Internet Off, and leaves no folder access behind.
 // The check's lines are worded here by their key (the server's own wording is English, for the CLI).
 const SBX_CHECKS = {
-  home: () => [T('Could not read a file in your home folder.'), T('Could read a file in your home folder.')],
-  protectedFile: () => [T('Could not read a protected .env file.'), T('Could read a protected .env file.')],
-  network: () => [T('Could not reach the internet with Internet Off.'), T('Could reach the internet with Internet Off.')],
+  home: () => [T('Couldn’t read a file in your home folder.'), T('Could read a file in your home folder.')],
+  protectedFile: () => [T('Couldn’t read a protected .env file.'), T('Could read a protected .env file.')],
+  network: () => [T('Couldn’t reach the internet with Internet Off.'), T('Could reach the internet with Internet Off.')],
   aclClean: () => [T('Its folder access was all taken back afterwards.'), T('Some folder access was left behind afterwards.')],
 };
 function mountSandbox(el) {
@@ -11746,13 +11745,13 @@ function mountSandbox(el) {
     const st = await api('/api/sandbox/status').catch(() => null);
     if (!st || !box.isConnected) return;
     const win = st.platform === 'win32';
-    const line = !win ? (st.ready ? T('{0} is installed.', st.kind) : T('{0} is not installed on this computer.', st.kind))
-      : !st.installed ? T('The Windows sandbox users are not set up yet.')
-        : st.helperReady === false ? T('.NET Framework 4 (csc.exe) was not found, so the sandbox’s helper program cannot be built.')
+    const line = !win ? (st.ready ? T('{0} is installed.', st.kind) : T('{0} isn’t installed on this computer.', st.kind))
+      : !st.installed ? T('The Windows sandbox users aren’t set up yet.')
+        : st.helperReady === false ? T('.NET Framework 4 (csc.exe) wasn’t found, so the sandbox’s helper program can’t be built.')
           : !st.hasPassword ? T('The sandbox users exist, but this copy of Comedy Harness has no password for them. Set up again to give them new ones.')
-          : st.needsUpgrade ? T('Ready, but set up by an older version: Windows Firewall does not block its network yet. Set up again to add the firewall rule and the Internet On user.')
-            : !st.network ? T('Ready, but Windows Firewall is turned off, so its network is not blocked.')
-              : T('Ready. Windows Firewall blocks its internet when Internet is Off or Allowlisted domains only.');
+          : st.needsUpgrade ? T('Ready, but set up by an older version: Windows Firewall doesn’t block its network yet. Set up again to add the firewall rule and the Internet On user.')
+            : !st.network ? T('Ready, but Windows Firewall is turned off, so its network isn’t blocked.')
+              : T('Ready. Windows Firewall blocks its internet when Internet is Off or Allowlisted Domains Only.');
     // What changes when it is on, said before anyone ticks it.
     const note = el.querySelector('#s-sbx-note');
     const points = win
@@ -11760,21 +11759,21 @@ function mountSandbox(el) {
         T('The first command in a project gives that user access to the project folder. Comedy Harness takes it back when it closes.'),
         T('In PowerShell the project shows as the drive ComedyWork:\\.'),
         T('Internet Off: every connection is blocked, even from programs that ignore proxy settings. Allowlisted domains only: only the allowed sites, through Comedy Harness’s local proxy. Internet On: not blocked.'),
-        T('Connections to this computer itself (localhost) are not blocked: Windows Firewall does not filter them.')]
-      : [T('Commands cannot see your home folder (only toolchains such as nvm or cargo), so caches and settings kept there (npm, git) are not used.'), T('With Internet set to Off, commands have no network either.')];
+        T('Connections to this computer itself (localhost) aren’t blocked: Windows Firewall doesn’t filter them.')]
+      : [T('Commands can’t see your home folder (only toolchains such as nvm or cargo), so caches and settings kept there (npm, git) aren’t used.'), T('With Internet set to Off, commands have no network either.')];
     const results = lastTest?.checks ? `<ul class="sbx-checks">${Object.entries(lastTest.checks).filter(([k]) => SBX_CHECKS[k]).map(([k, c]) => `<li class="${c.ok ? 'ok' : 'bad'}">${ic(c.ok ? 'check' : 'x', 'sm')}<span>${esc(SBX_CHECKS[k]()[c.ok ? 0 : 1])}</span></li>`).join('')}</ul>` : '';
     if (note) note.innerHTML = `${results}<b>${esc(T('When it is on, in the Sandbox preset:'))}</b><ul>${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`;
-    const setupBtn = win && (!st.ready || st.needsUpgrade) && st.helperReady !== false ? `<button class="btn small" data-sbx="install">${esc(st.installed ? T('Set up again (administrator)') : T('Set up (administrator)'))}</button>` : '';
-    box.innerHTML = `<span class="muted" style="font-size:12px;flex:1 1 100%">${esc(line)}</span>${setupBtn}${win && st.installed ? `<button class="btn small" data-sbx="cleanup" title="${esc(T('The sandbox user keeps access to each project folder it worked in. This takes it back from all of them; it is given again the next time a command runs there.'))}">${esc(T('Clean up sandbox folder permissions'))}</button><button class="btn small" data-sbx="uninstall">${esc(T('Remove'))}</button>` : ''}${st.ready ? `<button class="btn small" data-sbx="test">${esc(T('Test'))}</button>` : ''}`;
+    const setupBtn = win && (!st.ready || st.needsUpgrade) && st.helperReady !== false ? `<button class="btn small" data-sbx="install">${esc(st.installed ? T('Set Up Again (administrator)') : T('Set Up (administrator)'))}</button>` : '';
+    box.innerHTML = `<span class="muted" style="font-size:12px;flex:1 1 100%">${esc(line)}</span>${setupBtn}${win && st.installed ? `<button class="btn small" data-sbx="cleanup" title="${esc(T('The sandbox user keeps access to each project folder it worked in. This takes it back from all of them; it is given again the next time a command runs there.'))}">${esc(T('Clean Up Sandbox Folder Permissions'))}</button><button class="btn small" data-sbx="uninstall">${esc(T('Remove'))}</button>` : ''}${st.ready ? `<button class="btn small" data-sbx="test">${esc(T('Test'))}</button>` : ''}`;
     box.querySelectorAll('[data-sbx]').forEach((b) => b.onclick = async () => {
       const k = b.dataset.sbx;
-      if (k === 'install' && !(await confirmDialog(T('Set up the Windows sandbox users?'), T('Windows asks once for administrator rights (its UAC prompt) to create two local users with few rights and random passwords that only this app can read (ComedySandbox, and ComedySandboxNet for Internet On), and a Windows Firewall rule that blocks ComedySandbox’s internet. Commands in the Sandbox preset then run as those users.'), T('Set up')))) return;
+      if (k === 'install' && !(await confirmDialog(T('Set up the Windows sandbox users?'), T('Windows asks once for administrator rights (its UAC prompt) to create two local users with few rights and random passwords that only this app can read (ComedySandbox, and ComedySandboxNet for Internet On), and a Windows Firewall rule that blocks ComedySandbox’s internet. Commands in the Sandbox preset then run as those users.'), T('Set Up')))) return;
       if (k === 'uninstall' && !(await confirmDialog(T('Remove the sandbox users?'), T('Windows asks for administrator rights to delete the ComedySandbox and ComedySandboxNet users, their files and the firewall rule. The OS sandbox is turned off.'), T('Remove')))) return;
       b.disabled = true;
       if (k === 'cleanup') {
         const r = await api('/api/sandbox/cleanup', { method: 'POST', body: JSON.stringify({ all: true }) }).catch((err) => ({ ok: false, errors: [err.message] }));
         const n = r.cleaned?.length || 0;
-        toast(r.errors?.length ? T('Some folders could not be cleaned: {0}', r.errors[0]) : n ? T(n === 1 ? 'The sandbox user no longer has access to {0} folder.' : 'The sandbox user no longer has access to {0} folders.', n) : T('The sandbox user has no folder access to take back.'), !!r.errors?.length);
+        toast(r.errors?.length ? T('Some folders couldn’t be cleaned: {0}', r.errors[0]) : n ? T(n === 1 ? 'The sandbox user no longer has access to {0} folder.' : 'The sandbox user no longer has access to {0} folders.', n) : T('The sandbox user has no folder access to take back.'), !!r.errors?.length);
         show(); return;
       }
       if (k === 'test') {
@@ -11788,7 +11787,7 @@ function mountSandbox(el) {
         const r = await api(`/api/sandbox/${k}`, { method: 'POST', body: '{}' }).catch((err) => ({ ok: false, log: err.message }));
         // Setting it up is the choice to use it: the server switches it on (and Remove off); the box follows.
         const on = r.ok && k === 'install';
-        toast(on ? T('Set up and switched on for the Sandbox preset.') : r.ok ? T('Done.') : r.log === 'cancelled' ? T('Cancelled.') : T('It did not work: {0}', r.log || ''), !r.ok);
+        toast(on ? T('Set up and switched on for the Sandbox preset.') : r.ok ? T('Done') : r.log === 'cancelled' ? T('Cancelled') : T('It didn’t work: {0}', r.log || ''), !r.ok);
         if (r.ok) { state.settings.osSandbox = on; const c = el.querySelector('#s-os-sbx'); if (c) c.checked = on; }
       }
       show();
@@ -11801,13 +11800,13 @@ function openTransfer(tab = 'export') {
   const tabs = `<div class="tabs"><button data-tab="export" class="${tab === 'export' ? 'on' : ''}">${ic('download')} Export</button><button data-tab="import" class="${tab === 'import' ? 'on' : ''}">${ic('upload')} Import</button></div>`;
   const exportBody = `
     <p class="sub">Save your chats to a file. Copy it to another device (USB, email, cloud drive…) and import it there. No sign-in needed.</p>
-    <label class="check"><input type="radio" name="scope" value="all" checked> <span>All chats (${state.sessions.length})</span></label>
-    <label class="check"><input type="radio" name="scope" value="pick"> <span>Choose chats…</span></label>
-    <div class="hidden" id="pick-list">${state.sessions.length ? `${pickTools()}<div class="pick-list">${[...state.sessions].sort((a, b) => b.updated - a.updated).map((s) => pickRow(s)).join('')}</div><div class="help" id="cp-count"></div>` : '<p class="muted">No chats yet.</p>'}</div>
+    <label class="check"><input type="radio" name="scope" value="all" checked> <span>All Chats (${state.sessions.length})</span></label>
+    <label class="check"><input type="radio" name="scope" value="pick"> <span>Choose Chats…</span></label>
+    <div class="hidden" id="pick-list">${state.sessions.length ? `${pickTools()}<div class="pick-list">${[...state.sessions].sort((a, b) => b.updated - a.updated).map((s) => pickRow(s)).join('')}</div><div class="help" id="cp-count"></div>` : '<p class="muted">No chats yet</p>'}</div>
     <div class="field" style="margin-top:10px"><label for="x-format">${esc(T('Format'))}</label><select id="x-format"><option value="json">${esc(T('JSON (to import here or on another PC)'))}</option><option value="html">${esc(T('Export as HTML (offline)'))}</option><option value="md">${esc(T('Export as Markdown'))}</option></select></div>
     <label class="check"><input type="checkbox" id="x-settings"> <span>Include settings (instructions, permissions, skills, memory). API keys and provider URLs are never exported.</span></label>
     <label class="check"><input type="checkbox" id="x-redact" checked> <span><b>${esc(T('Redact secrets & personal paths'))}</b> ${esc(T('Keys, tokens, passwords, emails and your user folder are replaced before the file is saved.'))}</span></label>
-    <div class="modal-actions"><button class="btn" data-x="md" ${state.current?.messages.length ? '' : 'disabled'}>Current chat as Markdown</button><button class="btn primary" data-x="export">Export</button></div>`;
+    <div class="modal-actions"><button class="btn" data-x="md" ${state.current?.messages.length ? '' : 'disabled'}>Current Chat as Markdown</button><button class="btn primary" data-x="export">Export</button></div>`;
   const importBody = `
     <p class="sub">Import a Comedy Harness export file. Chats you already have are kept; if both versions exist, the newer one wins.</p>
     <div class="drop-zone" id="drop-zone">Drop <b>.json</b> export files here, or click to choose</div>
@@ -11852,14 +11851,14 @@ async function openModels() {
   try { ps = (await ollama('/api/ps', undefined, 'GET')).models || []; } catch { /* ignore */ }
   const running = new Set(ps.map((p) => p.name));
   const rows = state.models.ollama.map((m) => `<div class="model-row" data-name="${esc(m.name)}">
-      <div class="grow"><div class="mr-name"><span class="notranslate">${esc(m.name)}</span> ${running.has(m.name) ? '<span class="badge tools">loaded</span>' : ''}</div>
-      <div class="mr-info">${[m.params, m.quant, fmtBytes(m.size), ctxText(m.ctx, num)].filter(Boolean).map(esc).join(' · ')} ${(m.caps || []).filter((c) => c !== 'completion').map((c) => `<span class="badge ${esc(c)}">${esc(c)}</span>`).join(' ')}</div></div>
+      <div class="grow"><div class="mr-name"><span class="notranslate">${esc(m.name)}</span> ${running.has(m.name) ? `<span class="badge tools">${esc(Tl('loaded'))}</span>` : ''}</div>
+      <div class="mr-info">${[m.params, m.quant, fmtBytes(m.size), ctxText(m.ctx, num)].filter(Boolean).map(esc).join(' · ')} ${(m.caps || []).filter((c) => c !== 'completion').map((c) => `<span class="badge ${esc(c)}">${esc(Tl(c))}</span>`).join(' ')}</div></div>
       <button class="btn small" data-m="use">Use</button>
-      ${running.has(m.name) ? '<button class="btn small" data-m="unload" title="Free memory">Unload</button>' : ''}
+      ${running.has(m.name) ? '<button class="btn small" data-m="unload" title="Free Memory">Unload</button>' : ''}
       <button class="btn small danger" data-m="delete">Delete</button></div>`).join('');
-  openModal(`<h2>Local models</h2>
+  openModal(`<h2>Local Models</h2>
     <p class="sub">${state.models.ollamaOk ? `Ollama is running at ${esc(state.settings.ollamaUrl)}.` : `${ic('alert', 'inl')} Can’t reach Ollama at ${esc(state.settings.ollamaUrl)}. Start the Ollama app, then reopen this.`}</p>
-    ${rows || '<p class="muted">No local models installed.</p>'}
+    ${rows || '<p class="muted">No local models installed</p>'}
     <div class="field" style="margin-top:16px"><label>Get a model from the Ollama library</label>
       <div style="display:flex;gap:8px"><input type="text" id="pull-name" placeholder="e.g. qwen3:8b, gemma3:4b, deepseek-r1:8b" style="flex:1"><button class="btn primary" id="pull-btn" ${!state.models.ollamaOk ? 'disabled' : ''}>Download</button></div>
       <div class="help">You’ll be asked to confirm before anything downloads. Models are usually several GB.</div>
@@ -11885,7 +11884,7 @@ async function openModels() {
 async function pullModel(name) {
   if (!name) return;
   // Always ask before downloading anything.
-  if (!(await confirmDialog(`Download “${name}”?`, `This downloads the model from the Ollama library (ollama.com) onto this computer. It can be several gigabytes and take a while.`, 'Yes, download it'))) { openModels(); return; }
+  if (!(await confirmDialog(`Download “${name}”?`, `This downloads the model from the Ollama library (ollama.com) onto this computer. It can be several gigabytes and take a while.`, 'Yes, Download It'))) { openModels(); return; }
   await openModels();
   const status = $('#pull-status');
   status.innerHTML = `<p class="muted" id="pull-text">Starting download of ${esc(name)}…</p><div class="progress"><span id="pull-bar"></span></div><button class="btn small" id="pull-cancel" style="margin-top:8px">Cancel</button>`;
@@ -11902,11 +11901,11 @@ async function pullModel(name) {
       txt.textContent = j.total ? `${j.status} — ${fmtBytes(j.completed || 0)} / ${fmtBytes(j.total)}` : j.status;
       if (j.total) bar.style.width = `${((j.completed || 0) / j.total) * 100}%`;
     }
-    toast(`${name} is ready`);
+    toast(`${name} is ready.`);
     await loadModels();
     openModels();
   } catch (e) {
-    if ($('#pull-text')) $('#pull-text').textContent = ac.signal.aborted ? 'Download cancelled.' : `Failed: ${e.message}`;
+    if ($('#pull-text')) $('#pull-text').textContent = ac.signal.aborted ? 'Download cancelled' : `Failed: ${e.message}`;
   }
 }
 
@@ -11915,16 +11914,16 @@ async function openWorkspacePicker(startPath) {
   let data;
   try { data = await api('/api/fs/dirs', { method: 'POST', body: JSON.stringify({ path: startPath || s?.workspace }) }); }
   catch { data = await api('/api/fs/dirs', { method: 'POST', body: JSON.stringify({ path: state.info.home }) }); }
-  openModal(`<h2>Working folder</h2><p class="sub">The agent reads, writes and runs commands here.</p>
+  openModal(`<h2>Working Folder</h2><p class="sub">The agent reads, writes and runs commands here.</p>
     <div class="field" style="display:flex;gap:8px"><input type="text" id="ws-path" value="${esc(data.path)}"><button class="btn" id="ws-go">Go</button></div>
     <div class="dir-list">${data.parent ? `<div data-dir="${esc(data.parent)}">${ic('up', 'inl')} ..</div>` : ''}${data.dirs.map((d) => `<div data-dir="${esc(`${data.path.replace(/[\\/]$/, '')}${state.info.platform === 'win32' ? '\\' : '/'}${d}`)}">${ic('folder', 'inl')} ${esc(d)}</div>`).join('') || '<div class="muted">(no subfolders)</div>'}</div>
-    <div class="modal-actions"><button class="btn" id="ws-new">New folder…</button><button class="btn" data-x="close">Cancel</button><button class="btn primary" id="ws-use">Use this folder</button></div>`, (el) => {
+    <div class="modal-actions"><button class="btn" id="ws-new">New Folder…</button><button class="btn" data-x="close">Cancel</button><button class="btn primary" id="ws-use">Use This Folder</button></div>`, (el) => {
     el.querySelectorAll('[data-dir]').forEach((d) => d.onclick = () => openWorkspacePicker(d.dataset.dir));
     $('#ws-go', el).onclick = () => openWorkspacePicker($('#ws-path', el).value);
     $('#ws-path', el).onkeydown = (e) => { if (e.key === 'Enter') openWorkspacePicker(e.target.value); };
     el.querySelector('[data-x=close]').onclick = closeModal;
     $('#ws-new', el).onclick = async () => {
-      const name = await promptDialog('New folder name', '', 'Create');
+      const name = await promptDialog('New Folder Name', '', 'Create');
       if (!name) { openWorkspacePicker(data.path); return; }
       const r = await api('/api/fs/mkdir', { method: 'POST', body: JSON.stringify({ path: `${data.path}${state.info.platform === 'win32' ? '\\' : '/'}${name}` }) });
       openWorkspacePicker(r.path);
@@ -11933,7 +11932,7 @@ async function openWorkspacePicker(startPath) {
       if (!s) return;
       s.workspace = $('#ws-path', el).value.trim() || data.path; delete s.noFolder;
       const sum = state.sessions.find((x) => x.id === s.id); if (sum) sum.workspaceExists = true;
-      touch(s, false, true); renderHeader(); closeModal(); toast(`Working folder: ${s.workspace}`);
+      touch(s, false, true); renderHeader(); closeModal(); toast(`Working Folder: ${s.workspace}`);
     };
   });
   backdropCloses();
@@ -11978,7 +11977,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop()
 window.addEventListener('resize', closePop);
 
 // ------------------------------------------------------------------ picture and video shape (public/mediaratio.js)
-// Per chat, from + → Picture and video shape, the chip beside + once one is picked, or /ratio. Default: the AI picks
+// Per chat, from + → Picture and Video Shape, the chip beside + once one is picked, or /ratio. Default: the AI picks
 // the shape that fits each picture or video (an icon square, a car wide, a phone wallpaper tall); a picked one is
 // used for every picture and video in the chat, unless the user's message asks for another size or shape.
 const MEDIA_SHAPE_TOOLS = new Set(['create_image', 'create_video', 'create_3d']);
@@ -12022,7 +12021,7 @@ async function openModeMenu(anchor) {
   const custom = s.noFolder ? await loadCustomModes('') : await loadCustomModes(s.workspace);
   const items = Object.entries(MODES).map(([key, v]) => ({ key, label: v.label, desc: v.desc, badge: v.badge, sel: s.mode === key }));
   if (custom.length) items.push({ sep: true }, ...custom.map((m) => ({ key: m.name, label: m.name, desc: m.description || '', badge: T('Custom'), sel: s.mode === m.name })));
-  items.push({ sep: true }, { key: '', hint: true, label: T('Add modes'), desc: T('A Markdown file in .comedy/modes (this project) or ~/.comedy/modes (every project).') });
+  items.push({ sep: true }, { key: '', hint: true, label: T('Add Modes'), desc: T('A Markdown file in .comedy/modes (this project) or ~/.comedy/modes (every project).') });
   popMenu(anchor, items, (it) => (it.hint ? openCustomizationsModal('rules') : setMode(it.key)));
 }
 
@@ -12050,14 +12049,14 @@ function openPermMenu(anchor) {
       </button>`).join('')}
     </div>
     <div class="perm-toggles">
-      <label class="perm-switch"><span><b>Always ask before downloading</b><small>${esc(state.info.platform === 'win32' ? T('Installs, curl -o, iwr, winget, ollama pull · even in Turbo') : T('Installs, curl -o, {0}, ollama pull · even in Turbo', osWords(state.info.platform).installs))}</small></span><span class="perm-ctl"><input type="checkbox" class="switch" id="pp-dl" ${eff.askBeforeDownload !== false ? 'checked' : ''}></span></label>
-      <div class="perm-switch"><span><b>External files</b><small>Paths outside working folder</small></span><span class="perm-ctl"><span class="seg" id="pp-ext-seg"><button type="button" data-ext="ask" class="${curExt === 'ask' ? 'on' : ''}">Ask first</button><button type="button" data-ext="allow" class="${curExt === 'allow' ? 'on' : ''}">Allow</button></span></span></div>
-      <div class="perm-switch"><span><b>Internet &amp; browser</b><small>Web search, links and browsing</small></span><span class="perm-ctl"><span class="seg" id="pp-net-seg"><button type="button" data-net="on" class="${curNet === 'on' ? 'on' : ''}">On</button><button type="button" data-net="allowlist" class="${curNet === 'allowlist' ? 'on' : ''}" title="Allowlisted domains only">List</button><button type="button" data-net="off" class="${curNet === 'off' ? 'on' : ''}">Off</button></span></span></div>
-      ${proj ? `<label class="perm-switch"><span><b>Save to ${esc(proj.name)}</b><small>Keep these settings for this project</small></span><span class="perm-ctl"><input type="checkbox" class="switch" id="pp-proj-save" ${proj.permissions ? 'checked' : ''}></span></label>` : ''}
+      <label class="perm-switch"><span><b>Always Ask Before Downloading</b><small>${esc(state.info.platform === 'win32' ? T('Installs, curl -o, iwr, winget, ollama pull · even in Turbo') : T('Installs, curl -o, {0}, ollama pull · even in Turbo', osWords(state.info.platform).installs))}</small></span><span class="perm-ctl"><input type="checkbox" class="switch" id="pp-dl" ${eff.askBeforeDownload !== false ? 'checked' : ''}></span></label>
+      <div class="perm-switch"><span><b>External Files</b><small>Paths outside working folder</small></span><span class="perm-ctl"><span class="seg" id="pp-ext-seg"><button type="button" data-ext="ask" class="${curExt === 'ask' ? 'on' : ''}">Ask First</button><button type="button" data-ext="allow" class="${curExt === 'allow' ? 'on' : ''}">Allow</button></span></span></div>
+      <div class="perm-switch"><span><b>Internet &amp; Browser</b><small>Web search, links and browsing</small></span><span class="perm-ctl"><span class="seg" id="pp-net-seg"><button type="button" data-net="on" class="${curNet === 'on' ? 'on' : ''}">On</button><button type="button" data-net="allowlist" class="${curNet === 'allowlist' ? 'on' : ''}" title="Allowlisted Domains Only">List</button><button type="button" data-net="off" class="${curNet === 'off' ? 'on' : ''}">Off</button></span></span></div>
+      ${proj ? `<label class="perm-switch"><span><b>Save to ${esc(proj.name)}</b><small>Keep These Settings for This Project</small></span><span class="perm-ctl"><input type="checkbox" class="switch" id="pp-proj-save" ${proj.permissions ? 'checked' : ''}></span></label>` : ''}
     </div>
     <div class="perm-pop-foot">
       <button class="aux-mini" id="pp-lists">Allowlists…</button>
-      <button class="aux-mini" id="pp-reset">Reset chat grants (${(s.allowedTools || []).length})</button>
+      <button class="aux-mini" id="pp-reset">Reset Chat Grants (${(s.allowedTools || []).length})</button>
     </div>`;
   document.body.append(el);
   // Both choice controls get the same width (the wider of the two), so the rows line up exactly.
@@ -12118,11 +12117,11 @@ function openAllowlistModal(proj) {
   const cur = proj?.permissions || gp;
   openModal(`<h2>Allowlists &amp; Denylists</h2>
     <p class="sub">${esc(proj ? T('Rules for the project {0}.', proj.name) : T('Rules for commands and websites in every project.'))} ${esc(T('Download Guard still asks before anything is installed or downloaded.'))}</p>
-    <div class="field"><label>Auto-allowed command prefixes (one per line)</label><textarea id="al-cmd">${esc((cur.allowlistCommands || []).join('\n'))}</textarea></div>
-    <div class="field"><label>Denied command substrings (always blocked)</label><textarea id="dl-cmd">${esc((cur.denylistCommands || []).join('\n'))}</textarea></div>
-    <div class="field"><label>Allowlisted domains (used when Internet mode = Allowlist)</label><textarea id="al-dom">${esc((cur.allowlistDomains || []).join('\n'))}</textarea></div>
-    ${(() => { const x = extraPermsFor(state.current?.workspace); const pol = x?.policy?.rules || []; const loc = x?.local?.rules || []; return pol.length || loc.length || x?.policy?.disableTurbo ? `<div class="help" style="margin-bottom:8px">${pol.length ? `${esc(T('Also applied, from your organization\'s managed policy ({0}):', x.policy.file))}<br><span class="mono notranslate">${pol.map(esc).join('<br>')}</span><br>` : ''}${loc.length ? `${esc(T('Also applied, from this project\'s local settings ({0}):', x.local.file))}<br><span class="mono notranslate">${loc.map(esc).join('<br>')}</span><br>` : ''}${x?.policy?.disableTurbo ? esc(T('Turbo is turned off by the managed policy.')) : ''}</div>` : ''; })()}
-    <div class="field"><label>Permission rules (one per line: deny, ask or allow, a tool, and what it is used on)</label><textarea id="pr-rules" class="mono notranslate" spellcheck="false" placeholder="deny read_file(**/.env)&#10;ask run_command(git push*)&#10;allow run_command(npm test)&#10;deny web_fetch(domain:example.com)">${esc((cur.rules || []).join('\n'))}</textarea></div>
+    <div class="field"><label>Auto-Allowed Command Prefixes (one per line)</label><textarea id="al-cmd">${esc((cur.allowlistCommands || []).join('\n'))}</textarea></div>
+    <div class="field"><label>Denied Command Substrings (always blocked)</label><textarea id="dl-cmd">${esc((cur.denylistCommands || []).join('\n'))}</textarea></div>
+    <div class="field"><label>Allowlisted Domains (used when Internet mode = Allowlist)</label><textarea id="al-dom">${esc((cur.allowlistDomains || []).join('\n'))}</textarea></div>
+    ${(() => { const x = extraPermsFor(state.current?.workspace); const pol = x?.policy?.rules || []; const loc = x?.local?.rules || []; return pol.length || loc.length || x?.policy?.disableTurbo ? `<div class="help" style="margin-bottom:8px">${pol.length ? `${esc(T('Also applied, from your organization’s managed policy ({0}):', x.policy.file))}<br><span class="mono notranslate">${pol.map(esc).join('<br>')}</span><br>` : ''}${loc.length ? `${esc(T('Also applied, from this project’s local settings ({0}):', x.local.file))}<br><span class="mono notranslate">${loc.map(esc).join('<br>')}</span><br>` : ''}${x?.policy?.disableTurbo ? esc(T('Turbo is turned off by the managed policy.')) : ''}</div>` : ''; })()}
+    <div class="field"><label>Permission Rules (one per line: deny, ask or allow, a tool, and what it is used on)</label><textarea id="pr-rules" class="mono notranslate" spellcheck="false" placeholder="deny read_file(**/.env)&#10;ask run_command(git push*)&#10;allow run_command(npm test)&#10;deny web_fetch(domain:example.com)">${esc((cur.rules || []).join('\n'))}</textarea></div>
     <div class="modal-actions"><button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
     const parseLines = (id) => $(`#${id}`, el).value.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
     el.querySelector('[data-x=close]').onclick = closeModal;
@@ -12156,14 +12155,14 @@ function openWorkspaceMenu(anchor) {
     ...recent.map((w) => ({ ws: w, label: wsName(w), desc: w, icon: ic('folder') })),
     // Last in the list: No project. Really none: no folder, no path. The chat moves to Conversations and the agent has
     // no project files to read or change (the server refuses relative paths and commands for it: noFolderProblem).
-    { none: true, label: 'No project', sel: isNoProject(s), icon: ic('folder-off') }, // (the shared Comedy Harness folder)
+    { none: true, label: 'No Project', sel: isNoProject(s), icon: ic('folder-off') }, // (the shared Comedy Harness folder)
     { sep: true },
-    { browse: true, label: 'Choose folder…', icon: ic('plus') },
-    { ssh: true, label: 'SSH folder…', icon: ic('globe') },
+    { browse: true, label: 'Choose Folder…', icon: ic('plus') },
+    { ssh: true, label: 'SSH Folder…', icon: ic('globe') },
     { addProj: true, label: 'Add / Manage Projects…', icon: ic('box') },
     { sep: true },
     { env: true, label: 'Environments…', icon: ic('server') },
-    { doctor: true, label: 'Setup check…', icon: ic('pulse') },
+    { doctor: true, label: 'Setup Check…', icon: ic('pulse') },
   ];
   popMenu(anchor, items, async (it) => {
     if (it.env) { openEnvironments(s); return; }
@@ -12190,7 +12189,7 @@ function openWorkspaceMenu(anchor) {
 // A folder on another computer over SSH (lib/remote.js): added as a project ssh://user@host/path. The file and
 // command tools work there; ssh's questions (password, passphrase, a new host) come up as a form in the app.
 function openSshFolder(s) {
-  openModal(`<h2>${esc(T('SSH folder'))}</h2>
+  openModal(`<h2>${esc(T('SSH Folder'))}</h2>
     <p class="sub">${esc(T('Work on a folder on another computer over SSH, with this PC’s own ssh and your keys. The AI can read, search and change files there and run commands there. When ssh needs a password or passphrase, it is asked here and not kept.'))}</p>
     <div class="field"><label for="ssh-path">${esc(T('Where (user@host:/path/to/project)'))}</label><input id="ssh-path" type="text" class="mono notranslate" placeholder="ada@devbox:/home/ada/app" spellcheck="false"></div>
     <p class="muted" id="ssh-res" style="font-size:12px;min-height:18px;margin:6px 0 0"></p>
@@ -12202,7 +12201,7 @@ function openSshFolder(s) {
       if (!input.value.trim()) { input.focus(); return; }
       res.textContent = T('Connecting…');
       const r = await api('/api/ssh/check', { method: 'POST', body: JSON.stringify({ path: input.value.trim() }) }).catch((e) => ({ error: e.message }));
-      res.textContent = r.ok ? T('It answers: {0}', r.info) : (r.error || T('It did not answer.'));
+      res.textContent = r.ok ? T('It answers: {0}', r.info) : (r.error || T('It didn’t answer.'));
     };
     el.querySelector('[data-x=add]').onclick = async () => {
       if (!input.value.trim()) { input.focus(); return; }
@@ -12229,7 +12228,7 @@ function openCheckoutMenu(anchor) {
   const s = state.current; if (!s) return;
   const items = [
     { key: 'local', label: 'Local Checkout', desc: 'Work directly in the selected project folder', sel: (s.checkoutMode || 'local') === 'local' },
-    { key: 'worktree', label: 'Git Worktree (Isolated)', desc: 'Creates a dedicated git worktree + branch in temp for parallel isolation', sel: s.checkoutMode === 'worktree' },
+    { key: 'worktree', label: 'Git Worktree (isolated)', desc: 'Creates a dedicated git worktree + branch in temp for parallel isolation', sel: s.checkoutMode === 'worktree' },
     { key: 'branch', label: 'New Git Branch', desc: 'Creates and switches to a new git branch inside this workspace', sel: s.checkoutMode === 'branch' },
     { sep: true },
     { env: true, label: 'Environments…', desc: hasWsl(state.info.platform) ? 'Saved setups: local folder, worktree, SSH or WSL' : 'Saved setups: local folder, worktree or SSH' },
@@ -12247,11 +12246,11 @@ function openCheckoutMenu(anchor) {
 }
 // Local Checkout, Git Worktree or New Git Branch for a chat (the checkout menu, and the project panel's Workspace).
 // A new worktree then runs the project scripts marked "Run it in every new worktree", each in a terminal there.
-const CHECKOUT_LABEL = { local: 'Local Checkout', worktree: 'Git Worktree (Isolated)', branch: 'New Git Branch' };
+const CHECKOUT_LABEL = { local: 'Local Checkout', worktree: 'Git Worktree (isolated)', branch: 'New Git Branch' };
 async function applyCheckout(s, key) {
   const label = CHECKOUT_LABEL[key] || key;
   if (key === 'local') { s.checkoutMode = 'local'; touch(s, false, true); renderHeader(); return; }
-  const branchName = await promptDialog(`Branch name for ${label}`, `comedy-${Date.now().toString(36).slice(-4)}`, 'Create');
+  const branchName = await promptDialog(`Branch Name for ${label}`, `comedy-${Date.now().toString(36).slice(-4)}`, 'Create');
   if (!branchName) return;
   const before = s.workspace;
   const r = await api('/api/workspace/checkout', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, mode: key, branchName }) });
@@ -12260,7 +12259,7 @@ async function applyCheckout(s, key) {
   touch(s, false, true); renderHeader(); renderSidebar();
   toast(`Switched to ${label}${r.branch ? ` (${r.branch})` : ''}`);
   // A new worktree starts from the last commit: uncommitted changes in the folder stay behind.
-  if (r.dirty && key === 'worktree') setTimeout(() => toast(many(r.dirty, 'The new copy starts from the last commit: 1 uncommitted change in the folder is not in it.', 'The new copy starts from the last commit: {0} uncommitted changes in the folder are not in it.')), 1800);
+  if (r.dirty && key === 'worktree') setTimeout(() => toast(many(r.dirty, 'The new copy starts from the last commit: 1 uncommitted change in the folder isn’t in it.', 'The new copy starts from the last commit: {0} uncommitted changes in the folder aren’t in it.')), 1800);
   if (key === 'worktree' && r.workspace && normWs(r.workspace) !== normWs(before)) {
     const setup = await worktreeScripts(api, r.workspace).catch(() => []);
     for (const sc of setup.slice(0, 4)) await openTerminal(s, { cwd: r.workspace, command: sc.command, title: sc.name });
@@ -12312,7 +12311,7 @@ async function useThisPc(s) {
 }
 
 async function launchIde(folder, target = 'auto') {
-  if (!folder) { toast('No project: this chat has no folder to open. Pick one in the folder menu first.'); return; }
+  if (!folder) { toast('No Project: this chat has no folder to open. Pick one in the folder menu first.'); return; }
   try {
     const r = await api('/api/open-ide', { method: 'POST', body: JSON.stringify({ folder, target }) });
     toast(`Opened in ${r.launched}: ${wsName(r.folder)}`);
@@ -12330,22 +12329,22 @@ function topbarItems() {
   return [
     { label: 'Open in Antigravity IDE', run: () => launchIde(ws, 'antigravity') },
     { label: 'Open in VS Code', run: () => launchIde(ws, 'vscode') },
-    { label: state.info.platform === 'win32' ? T('Open folder in Explorer') : T('Open folder in {0}', T(osWords(state.info.platform).files)), run: () => launchIde(ws, 'explorer') },
+    { label: state.info.platform === 'win32' ? T('Open Folder in Explorer') : T('Open Folder in {0}', T(osWords(state.info.platform).files)), run: () => launchIde(ws, 'explorer') },
     { sep: true },
-    { label: 'Copy working folder path', run: () => { if (!ws) { toast('No project: this chat has no working folder.'); return; } navigator.clipboard.writeText(ws); toast('Copied path'); } },
+    { label: 'Copy Working Folder Path', run: () => { if (!ws) { toast('No Project: this chat has no working folder.'); return; } navigator.clipboard.writeText(ws); toast('Copied path'); } },
     { label: 'Open Customizations…', run: () => openCustomizationsModal() },
     { label: 'Add Project…', run: () => openProjectModal() },
     { label: 'Environments…', run: () => openEnvironments(s) },
     ...(ws && !/^(ssh|wsl):/i.test(ws) ? [{ label: 'GitHub…', run: () => openGitHubModal(gitCtx(s), 'prs') }] : []),
-    { label: 'Setup check…', run: () => openDoctor(s) },
-    ...(s?.messages.length ? [{ sep: true }, { label: 'Export chat as Markdown', run: () => exportMarkdown(s) }, { label: 'Fork chat', run: () => forkChat(s) }, { label: 'Rewind…', run: () => openRewind(s) }] : []),
+    { label: 'Setup Check…', run: () => openDoctor(s) },
+    ...(s?.messages.length ? [{ sep: true }, { label: 'Export Chat as Markdown', run: () => exportMarkdown(s) }, { label: 'Fork Chat', run: () => forkChat(s) }, { label: 'Rewind…', run: () => openRewind(s) }] : []),
   ];
 }
 
 function openProjectModal(prefillPath = '') {
   openModal(`<h2>Add Project</h2><p class="sub">Pin a folder under <b>Projects</b> with nested chats, rules, and per-project permissions.</p>
-    <div class="field"><label>Folder path</label><div style="display:flex;gap:8px"><input type="text" id="pr-path" value="${esc(prefillPath || state.current?.workspace || '')}" placeholder="${esc(osWords(state.info.platform).path)}"><button class="btn" data-browse="#pr-path">Browse…</button></div></div>
-    <div class="field"><label>Project name (optional)</label><input type="text" id="pr-name" placeholder="Defaults to folder name"></div>
+    <div class="field"><label>Folder Path</label><div style="display:flex;gap:8px"><input type="text" id="pr-path" value="${esc(prefillPath || state.current?.workspace || '')}" placeholder="${esc(osWords(state.info.platform).path)}"><button class="btn" data-browse="#pr-path">Browse…</button></div></div>
+    <div class="field"><label>Project Name (optional)</label><input type="text" id="pr-name" placeholder="Defaults to folder name"></div>
     <div class="modal-actions"><button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Add Project</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = closeModal;
     el.querySelector('[data-x=save]').onclick = async () => {
@@ -12368,12 +12367,12 @@ function openProjectSettings(projId) {
   const p = state.projects.find((x) => x.id === projId); if (!p) return;
   openModal(`<h2>Project Settings · ${esc(p.name)}</h2>
     <div class="field-row"><div class="field"><label>Name</label><input type="text" id="ps-name" value="${esc(p.name)}"></div>
-    <div class="field"><label>Default checkout mode</label><select id="ps-co">${Object.entries(CHECKOUT_MODES).map(([k, l]) => `<option value="${k}" ${(p.checkoutMode || 'local') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
-    <div class="field"><label>Folder path</label><div style="display:flex;gap:8px"><input type="text" id="ps-path" value="${esc(p.path)}"><button class="btn" data-browse="#ps-path">Browse…</button></div></div>
-    <div class="field"><label>Project rules (injected automatically in chats for this project)</label><textarea id="ps-rules" placeholder="e.g. Never touch prod configs. Always run tests before finishing.">${esc(p.rules || '')}</textarea></div>
-    <div class="field"><label>Startup / Test command</label><input type="text" id="ps-cmd" value="${esc(p.startupCommand || '')}" placeholder="npm test"></div>
-    <div class="field"><label>Obsidian vault for this project (optional)</label><div style="display:flex;gap:8px"><input type="text" id="ps-vault" value="${esc(p.vault || '')}" placeholder="${esc(state.settings.obsidianVault ? `Uses the one in Settings: ${state.settings.obsidianVault}` : 'Uses the one in Settings → Obsidian')}"><button class="btn" data-browse="#ps-vault" data-purpose="vault">Browse…</button></div>
-      <div class="help">Notes asked for in this project's chats go here instead of the vault in Settings.</div></div>
+    <div class="field"><label>Default Checkout Mode</label><select id="ps-co">${Object.entries(CHECKOUT_MODES).map(([k, l]) => `<option value="${k}" ${(p.checkoutMode || 'local') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+    <div class="field"><label>Folder Path</label><div style="display:flex;gap:8px"><input type="text" id="ps-path" value="${esc(p.path)}"><button class="btn" data-browse="#ps-path">Browse…</button></div></div>
+    <div class="field"><label>Project Rules (injected automatically in chats for this project)</label><textarea id="ps-rules" placeholder="e.g. Never touch prod configs. Always run tests before finishing.">${esc(p.rules || '')}</textarea></div>
+    <div class="field"><label>Startup / Test Command</label><input type="text" id="ps-cmd" value="${esc(p.startupCommand || '')}" placeholder="npm test"></div>
+    <div class="field"><label>Obsidian Vault for This Project (optional)</label><div style="display:flex;gap:8px"><input type="text" id="ps-vault" value="${esc(p.vault || '')}" placeholder="${esc(state.settings.obsidianVault ? `Uses the one in Settings: ${state.settings.obsidianVault}` : 'Uses the one in Settings → Obsidian')}"><button class="btn" data-browse="#ps-vault" data-purpose="vault">Browse…</button></div>
+      <div class="help">Notes asked for in this project’s chats go here instead of the vault in Settings.</div></div>
     <div class="modal-actions"><button class="btn danger" data-x="del">Remove Project</button><div class="spacer"></div><button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = closeModal;
     el.querySelector('[data-x=del]').onclick = async () => { if (!(await removeProject(projId))) openProjectSettings(projId); };
@@ -12397,7 +12396,7 @@ function openProjectSettings(projId) {
 // Takes a project off the sidebar. Resolves true once it's gone. The folder and its conversations stay.
 async function removeProject(pid) {
   const p = state.projects.find((x) => x.id === pid); if (!p) return false;
-  if (!(await confirmDialog(`Remove “${p.name}” from Projects?`, 'Nothing is deleted. Its conversations move back to Conversations.', 'Remove'))) return false;
+  if (!(await confirmDialog(`Remove “${p.name}” from Projects?`, 'Nothing is deleted. Its chats move back to Chats.', 'Remove'))) return false;
   try { await api(`/api/projects/${encodeURIComponent(pid)}`, { method: 'DELETE' }); }
   catch (e) { toast(`Couldn’t remove the project: ${e.message}`, true); return false; }
   state.projects = state.projects.filter((x) => x.id !== pid);
@@ -12448,7 +12447,7 @@ async function moveChatOutOfProjects(chatId) {
   s.noProject = true;
   if (state.current?.id === chatId) state.activeProjectId = null;
   touch(s, true, true); renderHeader();
-  toast(`Moved “${s.title || 'Untitled'}” to Conversations`);
+  toast(`Moved “${s.title || 'Untitled'}” to Chats`);
 }
 
 // CodeGraph's routes answer a problem as { error: code, detail } (lib/codegraph.js); this is what each code tells the user.
@@ -12457,8 +12456,8 @@ function cgErrorText(code, detail) {
     'no-folder': T('Open a chat with a project folder to index its code.'),
     home: T('CodeGraph indexes a project, not your whole home folder or a drive. Open a project folder.'),
     remote: T('This chat’s folder is on another computer, so CodeGraph can’t index it from here.'),
-    'not-installed': T('CodeGraph is not installed.'),
-  }[code] || T('CodeGraph could not do it: {0}', detail || code || '');
+    'not-installed': T('CodeGraph isn’t installed.'),
+  }[code] || T('CodeGraph couldn’t do it: {0}', detail || code || '');
 }
 async function cgCall(path, body) {
   try {
@@ -12484,66 +12483,66 @@ async function openCustomizationsModal(tab = 'skills') {
   // fresh, with its savings.
   const [plugs, modList, rtk] = await Promise.all([api('/api/plugins').catch(() => ({ plugins: [], marketplaces: [] })), api('/api/mods').catch(() => ({ mods: [] })), tab === 'plugins' ? api('/api/rtk').catch(() => null) : state.rtkFound === undefined ? api('/api/rtk?gain=0').catch(() => null) : null]);
   if (rtk) state.rtkFound = !!rtk.found;
-  const tabs = [['plugins', T('Plugins ({0})', (plugs?.plugins?.length || 0) + (state.rtkFound ? 1 : 0))], ['skills', `Skills (${cust.skills?.length || 0})`], ['rules', `Rules (${cust.rules?.length || 0})`], ['agents', T('Helper agents ({0})', cust.agents?.length || 0)], ['rea', 'REA'], ['mcp', 'MCP & Local Models'], ['extensions', T('Extensions & sidecars')]];
+  const tabs = [['plugins', T('Plugins ({0})', (plugs?.plugins?.length || 0) + (state.rtkFound ? 1 : 0))], ['skills', `Skills (${cust.skills?.length || 0})`], ['rules', `Rules (${cust.rules?.length || 0})`], ['agents', T('Helper Agents ({0})', cust.agents?.length || 0)], ['rea', 'REA'], ['mcp', 'MCP & Local Models'], ['extensions', T('Extensions & Sidecars')]];
   let body = '';
   if (tab === 'agents') {
     // Your own helper agents (lib/agents.js): what each may use, which model, how many steps, its own Git copy.
     body = `<p class="sub" style="margin:0 0 10px">${esc(T('Helpers the AI can hand work to with delegate_task. Each is a Markdown file with its own tools, model and instructions: in .comedy/agents or .agents/agents for this project, or in ~/.comedy/agents for every project. The README has an example.'))}</p>
     <div class="cust-grid">${(cust.agents || []).map((a) => `<div class="cust-card">
-      <div class="cust-card-head"><span class="notranslate">${esc(a.name)}</span><span class="cust-badge">${esc(T(a.scope === 'workspace' ? 'this project' : 'yours, every project'))}</span></div>
+      <div class="cust-card-head"><span class="notranslate">${esc(a.name)}</span><span class="cust-badge">${esc(Tl(a.scope === 'workspace' ? 'this project' : 'yours, every project'))}</span></div>
       ${a.description ? `<p class="notranslate">${esc(a.description)}</p>` : ''}
       <p class="mono notranslate" style="font-size:11.5px">${esc([a.tools ? a.tools.join(', ') : T('all tools'), a.model || T('the chat’s model'), many(a.steps, '1 step', '{0} steps'), a.isolation === 'worktree' ? T('own Git copy') : ''].filter(Boolean).join(' · '))}</p>
       <p class="mono notranslate muted" style="font-size:11px;overflow-wrap:anywhere">${esc(a.path)}</p>
-    </div>`).join('') || `<div class="aux-empty">${esc(T('No helper agents here yet.'))}</div>`}</div>`;
+    </div>`).join('') || `<div class="aux-empty">${esc(T('No helper agents here yet'))}</div>`}</div>`;
   }
   if (tab === 'plugins') {
     // Plugins (lib/plugins.js): installed ones, the marketplaces you added, and the mods (yours and the plugins').
     const partsLine = (x) => (x ? [x.commands?.length && T('commands: {0}', x.commands.length), x.skills?.length && T('skills: {0}', x.skills.length), x.agents?.length && T('helper agents: {0}', x.agents.length), x.hooks && T('hooks'), x.mcpServers?.length && T('MCP servers: {0}', x.mcpServers.length), x.mods?.length && T('mods: {0}', x.mods.length)].filter(Boolean).join(' · ') : '');
     body = `<div class="aux-actions" style="margin-bottom:10px">
-      <button class="btn small primary" id="cu-plugin-install">+ ${esc(T('Install plugin'))}</button>
-      <button class="btn small" id="cu-market-add">+ ${esc(T('Add marketplace'))}</button>
+      <button class="btn small primary" id="cu-plugin-install">+ ${esc(T('Install Plugin'))}</button>
+      <button class="btn small" id="cu-market-add">+ ${esc(T('Add Marketplace'))}</button>
     </div>
     <p class="sub" style="margin:0 0 10px">${esc(T('A plugin bundles skills, slash commands, helper agents, hooks, MCP servers and mods. Install one from a folder, a .zip, a Git repository, GitHub (owner/repo), npm (npm:name) or a marketplace; an MCP bundle (.mcpb or .dxt) installs as an MCP server.'))}</p>
     <div class="cust-grid">${rtk ? `<div class="cust-card">
       <div class="cust-card-head"><span class="notranslate">RTK${rtk.version ? ` <span class="muted">${esc(rtk.version.replace(/^rtk\s*/i, ''))}</span>` : ''}</span>${rtk.found ? `<input type="checkbox" class="switch" id="cu-rtk" ${rtk.enabled ? 'checked' : ''}>` : ''}</div>
-      <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(T('built in'))}</span><span class="cust-badge">${esc(T('command output'))}</span></div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(Tl('built-in'))}</span><span class="cust-badge">${esc(Tl('command output'))}</span></div>
       <p>${esc(T('Rust Token Killer: commands it knows (git, tests, builds, listings) run with their output compressed before the AI reads it, so it uses fewer tokens.'))}</p>
       ${rtk.found ? (rtk.gain ? `<pre class="rea-box notranslate" style="max-height:132px;font-size:11px">${esc(rtk.gain.split('\n').slice(0, 9).join('\n'))}</pre>` : '')
         : `<p class="muted">${esc(state.info.platform === 'win32' ? T('Not installed, so commands run unchanged. To use it, install RTK (winget install rtk-ai.rtk) and restart Comedy Harness.') : T('Not installed, so commands run unchanged. To use it, install RTK (github.com/rtk-ai/rtk) and restart Comedy Harness.'))}</p>`}
     </div>` : ''}${(plugs.plugins || []).map((x) => `<div class="cust-card">
       <div class="cust-card-head"><span class="notranslate">${esc(x.name)}${x.version ? ` <span class="muted">${esc(x.version)}</span>` : ''}</span><input type="checkbox" class="switch" data-plugin-toggle="${esc(x.name)}" ${x.enabled !== false ? 'checked' : ''}></div>
-      <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(x.kind === 'mcpb' ? T('MCP bundle') : T('plugin'))}</span></div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(x.kind === 'mcpb' ? T('MCP Bundle') : Tl('plugin'))}</span></div>
       ${x.description ? `<p class="notranslate">${esc(x.description)}</p>` : ''}
       ${partsLine(x.parts) ? `<p class="mono">${esc(partsLine(x.parts))}</p>` : ''}
       ${x.source ? `<p class="mono notranslate muted" style="font-size:11px;overflow-wrap:anywhere">${esc(x.source)}</p>` : ''}
       <div class="aux-actions">${x.source ? `<button class="aux-mini" data-plugin-update="${esc(x.name)}">${esc(T('Update'))}</button>` : ''}<button class="aux-mini danger" data-plugin-remove="${esc(x.name)}">${esc(T('Remove'))}</button></div>
-    </div>`).join('') || `<div class="aux-empty">${esc(T('No plugins yet.'))}</div>`}</div>
+    </div>`).join('') || `<div class="aux-empty">${esc(T('No plugins yet'))}</div>`}</div>
     <h3 style="font-size:13px;margin:16px 0 8px">${esc(T('Marketplaces'))}</h3>
     <div class="cust-grid">${(plugs.marketplaces || []).map((mk) => `<div class="cust-card">
       <div class="cust-card-head"><span class="notranslate">${esc(mk.name)}</span></div>
       ${mk.description ? `<p class="notranslate">${esc(mk.description)}</p>` : ''}
       <p class="mono notranslate muted" style="font-size:11px;overflow-wrap:anywhere">${esc(mk.source)}</p>
       <div class="aux-actions"><button class="aux-mini" data-market-browse="${esc(mk.name)}">${esc(T('Browse'))}</button><button class="aux-mini" data-market-update="${esc(mk.source)}">${esc(T('Update'))}</button><button class="aux-mini danger" data-market-remove="${esc(mk.name)}">${esc(T('Remove'))}</button></div>
-    </div>`).join('') || `<div class="aux-empty">${esc(T('No marketplaces yet.'))}</div>`}</div>
+    </div>`).join('') || `<div class="aux-empty">${esc(T('No marketplaces yet'))}</div>`}</div>
     <h3 style="font-size:13px;margin:16px 0 8px">${esc(T('Mods'))}</h3>
     <p class="sub" style="margin:0 0 8px">${esc(T('Mods are small scripts that react to what the app does: put one in ~/.comedy/mods (name.js). Each runs on its own, with no network and no access to your files; it can show a status line, a pane, a toast or a note for the AI.'))}</p>
     <div class="cust-grid">${(modList.mods || []).map((md) => `<div class="cust-card">
       <div class="cust-card-head"><span class="notranslate">${esc(md.name)}</span><input type="checkbox" class="switch" data-mod-toggle="${esc(md.name)}" ${md.enabled ? 'checked' : ''}></div>
-      <span class="cust-badge" style="align-self:flex-start">${esc(md.source === 'yours' ? T('yours') : md.source)}</span>
-    </div>`).join('') || `<div class="aux-empty">${esc(T('No mods yet.'))}</div>`}</div>`;
+      <span class="cust-badge" style="align-self:flex-start">${esc(md.source === 'yours' ? Tl('yours') : md.source)}</span>
+    </div>`).join('') || `<div class="aux-empty">${esc(T('No mods yet'))}</div>`}</div>`;
   } else if (tab === 'skills') {
     body = `<div class="aux-actions" style="margin-bottom:10px">
       <button class="btn small primary" id="cu-new-skill">+ Create SKILL.md</button>
-      <button class="btn small" id="cu-slash-skills">Manage /slash prompt skills (${(cust.promptSkills || []).length})</button>
-      <button class="btn small" id="cu-skill-doctor">Check skills</button>
+      <button class="btn small" id="cu-slash-skills">Manage /slash Prompt Skills (${(cust.promptSkills || []).length})</button>
+      <button class="btn small" id="cu-skill-doctor">Check Skills</button>
     </div>
     <div class="cust-grid">${(cust.skills || []).map((k) => `<div class="cust-card">
       <div class="cust-card-head"><span class="notranslate">${esc(k.name)}</span><input type="checkbox" class="switch" data-skill-toggle="${esc(k.name)}" ${k.enabled ? 'checked' : ''}></div>
-      <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(sourceLabel(k.source || k.scope) || 'skill')}</span></div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(Tl(sourceLabel(k.source || k.scope) || 'skill'))}</span></div>
       ${k.description ? `<p class="notranslate">${esc(k.description)}</p>` : '<p>No description</p>'}
       ${skillTraits(k) ? `<p class="mono" style="font-size:11px">${esc(skillTraits(k))}</p>` : ''}
       <div class="aux-actions"><button class="aux-mini" data-skill-view="${esc(k.name)}">Inspect</button><button class="aux-mini" data-skill-adjust="${esc(k.name)}">Adjust</button></div>
-    </div>`).join('') || '<div class="aux-empty">No SKILL.md files found.</div>'}</div>`;
+    </div>`).join('') || '<div class="aux-empty">No SKILL.md files found</div>'}</div>`;
   } else if (tab === 'rules') {
     const wsRule = (cust.rules || []).find((r) => r.name === 'COMEDY.md') || (cust.rules || []).find((r) => r.name === 'AGENTS.md');
     // Every rules file the AI follows here (lib/rules.js), and the hooks (lib/hooks.js).
@@ -12559,12 +12558,12 @@ async function openCustomizationsModal(tab = 'skills') {
     const pendingFiles = [...new Map(hooks.filter((h) => h.source === 'project' && !h.trusted).map((h) => [h.key, h])).values()];
     const allowedFiles = [...new Map(hooks.filter((h) => h.source === 'project' && h.trusted).map((h) => [h.key, h])).values()];
     body = `<div class="aux-actions" style="margin-bottom:10px"><button class="btn small primary" id="cu-new-rule">+ New Global Rule</button></div>
-      <div class="field"><label>Workspace rule file (<code>${esc(wsRule?.name || 'COMEDY.md')}</code> in ${esc(wsName(ws))})</label>
+      <div class="field"><label>Workspace Rule File (<code>${esc(wsRule?.name || 'COMEDY.md')}</code> in ${esc(wsName(ws))})</label>
         <textarea id="cu-ws-rule" placeholder="Write workspace rules read automatically on every run…">${esc(wsRule?.content || '')}</textarea>
         <div class="aux-actions"><button class="btn small" id="cu-save-ws-rule">${esc(T('Save {0}', wsRule?.name || 'COMEDY.md'))}</button></div>
       </div>
-      ${files.length ? `<div class="group-label">Rules files the AI follows here</div><div class="cust-grid">${files.map((r) => `<div class="cust-card">
-        <div class="cust-card-head"><span class="notranslate mono" title="${esc(r.path)}" data-keep="title">${esc(r.name)}</span><span class="cust-badge">${esc(T(SCOPE[r.scope] || r.scope))}</span></div>
+      ${files.length ? `<div class="group-label">Rules Files the AI Follows Here</div><div class="cust-grid">${files.map((r) => `<div class="cust-card">
+        <div class="cust-card-head"><span class="notranslate mono" title="${esc(r.path)}" data-keep="title">${esc(r.name)}</span><span class="cust-badge">${esc(Tl(SCOPE[r.scope] || r.scope))}</span></div>
         ${r.paths ? `<p class="muted">${esc(T('Only for: {0}', r.paths.join(', ')))}</p>` : ''}<p class="notranslate">${esc(rulePreview(r.content))}</p>
       </div>`).join('')}</div>` : ''}
       <div class="cust-grid">${(cust.rules || []).filter((r) => r.isCustom).map((r) => `<div class="cust-card">
@@ -12574,41 +12573,41 @@ async function openCustomizationsModal(tab = 'skills') {
       <div class="group-label">Hooks</div>
       <p class="muted" style="font-size:12px;margin:0 0 8px">Your own commands that run at points of the AI’s work, from ~/.comedy/hooks.json (yours) and a project’s .comedy/hooks.json (only once you allow it). The README explains the format.</p>
       ${hooks.length ? `<div class="cust-grid">${hooks.map((h) => `<div class="cust-card">
-        <div class="cust-card-head"><span class="mono notranslate">${esc(h.event)}${h.matcher ? ` · ${esc(h.matcher)}` : ''}</span><span class="cust-badge">${h.source === 'user' ? esc(T('yours')) : h.trusted ? esc(T('project')) : esc(T('waiting for your OK'))}</span></div>
+        <div class="cust-card-head"><span class="mono notranslate">${esc(h.event)}${h.matcher ? ` · ${esc(h.matcher)}` : ''}</span><span class="cust-badge">${h.source === 'user' ? esc(Tl('yours')) : h.trusted ? esc(Tl('project')) : esc(Tl('waiting for your OK'))}</span></div>
         <p class="notranslate mono" style="font-size:11.5px">${esc(h.command || h.url)}</p>
-      </div>`).join('')}</div>` : '<p class="muted" style="font-size:12px">No hooks here.</p>'}
-      ${pendingFiles.map((h) => `<div class="aux-actions"><button class="btn small primary" data-hook-trust="${esc(h.key)}">${esc(T('Allow the hooks in {0}', h.file))}</button></div>`).join('')}
-      ${allowedFiles.map((h) => `<div class="aux-actions"><button class="btn small" data-hook-untrust="${esc(h.key)}">${esc(T('Stop allowing {0}', h.file))}</button></div>`).join('')}`;
+      </div>`).join('')}</div>` : '<p class="muted" style="font-size:12px">No hooks here</p>'}
+      ${pendingFiles.map((h) => `<div class="aux-actions"><button class="btn small primary" data-hook-trust="${esc(h.key)}">${esc(T('Allow the Hooks in {0}', h.file))}</button></div>`).join('')}
+      ${allowedFiles.map((h) => `<div class="aux-actions"><button class="btn small" data-hook-untrust="${esc(h.key)}">${esc(T('Stop Allowing {0}', h.file))}</button></div>`).join('')}`;
   } else if (tab === 'rea') {
     const rea = cust.rea || {};
     const count = state.reaTools?.length || rea.tools || 0;
     body = `<div class="cust-card">
-        <div class="cust-card-head"><span>Reverse Engineer Anything (REA)</span><span class="cust-badge">${rea.found ? `Installed · ${esc(rea.version)}` : 'Not installed'}</span></div>
-        <p>${rea.found ? `Built in. Every AI finds REA's ${count || ''} tools by itself when a task needs them (they are named rea_…), and the reverse-engineer-anything guide shows how to use them. Mention REA, or ask to reverse engineer an app, file or page.` : esc(T('REA gives every AI its reverse-engineering tools. Comedy Harness installs it by itself in the background; if it is still missing, open Settings → General → Code intelligence and press Install missing.'))}</p>
+        <div class="cust-card-head"><span>Reverse Engineer Anything (REA)</span><span class="cust-badge">${rea.found ? `Installed · ${esc(rea.version)}` : 'Not Installed'}</span></div>
+        <p>${rea.found ? `Built in. Every AI finds REA’s ${count || ''} tools by itself when a task needs them (they are named rea_…), and the reverse-engineer-anything guide shows how to use them. Mention REA, or ask to reverse engineer an app, file or page.` : esc(T('REA gives every AI its reverse-engineering tools. Comedy Harness installs it by itself in the background; if it is still missing, open Settings → General → Code Intelligence and press Install missing.'))}</p>
         ${rea.found ? `<p class="mono">${esc(rea.dir)}</p>` : ''}
-        <div class="aux-actions"><button class="btn small" id="rea-refresh">Reload REA’s tools</button></div>
+        <div class="aux-actions"><button class="btn small" id="rea-refresh">Reload REA’s Tools</button></div>
         <div id="rea-out" class="rea-box hidden" style="margin-top:6px"></div>
       </div>`;
   } else if (tab === 'mcp') {
     // Each server with what it is doing (lib/mcpservers.js statusOf) and what can be done with it here.
-    const badge = (m) => ({ 'built-in': 'built in', workspace: 'project .mcp.json', plugin: 'plugin' }[m.source] ||(m.addedBy === 'ai' ? 'added by an AI' : 'added here'));
+    const badge = (m) => ({ 'built-in': 'built-in', workspace: 'project .mcp.json', plugin: 'plugin' }[m.source] ||(m.addedBy === 'ai' ? 'added by an AI' : 'added here'));
     const n = (m) => (m.tools || []).length;
     const stateText = (m) => (m.source === 'built-in' && m.builtIn !== 'codegraph' ? T('Built in: {0} tools as rea_*. See the REA tab.', num(state.reaTools?.length || 0)) : {
       running: `Connected · ${n(m)} tools`, ready: `Ready · ${n(m)} tools (starts when an AI uses it)`, starting: 'Starting…',
       'not-started': 'Not started yet. Connect starts it and reads its tools.', 'not-connected': 'Not connected yet. Its first start may download it, so it waits for Connect.',
-      failed: `Failed: ${m.error || 'could not start'}`, off: 'Turned off', 'needs-auth': 'This server asks you to sign in. Sign in opens its sign-in page in your browser.',
+      failed: `Failed: ${m.error || 'couldn’t start'}`, off: 'Turned Off', 'needs-auth': 'This server asks you to sign in. Sign in opens its sign-in page in your browser.',
       'needs-ok': 'Listed in this project’s .mcp.json. Allow it to let Comedy Harness start it.',
     }[m.state] || '');
     const actions = (m) => {
       if (m.source === 'built-in') return '';
       const b = [];
-      if (m.state === 'needs-ok') b.push(`<button class="aux-mini" data-mcp-trust="${esc(m.name)}">Allow and connect</button>`);
-      else if (m.state === 'needs-auth') b.push(`<button class="aux-mini" data-mcp-signin="${esc(m.name)}">Sign in</button>`);
-      else if (!m.disabled) b.push(`<button class="aux-mini" data-mcp-connect="${esc(m.name)}">${m.tools ? 'Reload tools' : 'Connect'}</button>`);
-      if (m.signedIn) b.push(`<button class="aux-mini" data-mcp-signout="${esc(m.name)}">Sign out</button>`);
+      if (m.state === 'needs-ok') b.push(`<button class="aux-mini" data-mcp-trust="${esc(m.name)}">Allow and Connect</button>`);
+      else if (m.state === 'needs-auth') b.push(`<button class="aux-mini" data-mcp-signin="${esc(m.name)}">Sign In</button>`);
+      else if (!m.disabled) b.push(`<button class="aux-mini" data-mcp-connect="${esc(m.name)}">${m.tools ? 'Reload Tools' : 'Connect'}</button>`);
+      if (m.signedIn) b.push(`<button class="aux-mini" data-mcp-signout="${esc(m.name)}">Sign Out</button>`);
       if (m.source === 'comedy') {
-        b.push(`<button class="aux-mini" data-mcp-edit="${esc(m.name)}">Edit</button>`, `<button class="aux-mini" data-mcp-toggle="${esc(m.name)}" data-on="${m.disabled ? '1' : ''}">${m.disabled ? 'Turn on' : 'Turn off'}</button>`, `<button class="aux-mini danger" data-mcp-del="${esc(m.name)}">Remove</button>`);
-      } else if (m.trusted) b.push(`<button class="aux-mini danger" data-mcp-untrust="${esc(m.name)}">Stop allowing</button>`);
+        b.push(`<button class="aux-mini" data-mcp-edit="${esc(m.name)}">Edit</button>`, `<button class="aux-mini" data-mcp-toggle="${esc(m.name)}" data-on="${m.disabled ? '1' : ''}">${m.disabled ? 'Turn On' : 'Turn Off'}</button>`, `<button class="aux-mini danger" data-mcp-del="${esc(m.name)}">Remove</button>`);
+      } else if (m.trusted) b.push(`<button class="aux-mini danger" data-mcp-untrust="${esc(m.name)}">Stop Allowing</button>`);
       return `<div class="aux-actions">${b.join('')}</div>`;
     };
     // CodeGraph, the built-in code map (lib/codegraph.js): its own card with the project's index and what can be done
@@ -12627,13 +12626,13 @@ async function openCustomizationsModal(tab = 'skills') {
         info = (p.lastIndexed ? T('Indexed: {0}, {1}. Updated {2}.', many(p.files ?? 0, '1 file', '{0} files'), many(p.nodes ?? 0, '1 symbol', '{0} symbols'), agoText(new Date(p.lastIndexed).getTime())) : T('Indexed: {0}, {1}.', many(p.files ?? 0, '1 file', '{0} files'), many(p.nodes ?? 0, '1 symbol', '{0} symbols')))
           + (pend ? ` ${many(pend, '1 file changed since then.', '{0} files changed since then.')}` : '')
           + (p.reindexRecommended ? ` ${T('It was made by an older CodeGraph, so rebuild it for the best results.')}` : '');
-        btns = `<button class="aux-mini" data-cg-index="">${esc(T('Update index'))}</button><button class="aux-mini" data-cg-index="rebuild">${esc(T('Rebuild index'))}</button><button class="aux-mini danger" data-cg-remove>${esc(T('Remove index'))}</button>`;
+        btns = `<button class="aux-mini" data-cg-index="">${esc(T('Update Index'))}</button><button class="aux-mini" data-cg-index="rebuild">${esc(T('Rebuild Index'))}</button><button class="aux-mini danger" data-cg-remove>${esc(T('Remove Index'))}</button>`;
       } else {
-        info = T('This project is not indexed yet. Indexing reads its code once and keeps the map in a .codegraph folder inside it.');
-        btns = `<button class="aux-mini" data-cg-index="">${esc(T('Index this project'))}</button>`;
+        info = T('This project isn’t indexed yet. Indexing reads its code once and keeps the map in a .codegraph folder inside it.');
+        btns = `<button class="aux-mini" data-cg-index="">${esc(T('Index This Project'))}</button>`;
       }
       return `<div class="cust-card" id="cg-card" data-root="${esc(p?.root || '')}">
-        <div class="cust-card-head"><span class="notranslate">CodeGraph${cg.version ? ` <span class="muted">${esc(cg.version)}</span>` : ''}</span><span class="cust-badge">${esc(T('built in'))}</span></div>
+        <div class="cust-card-head"><span class="notranslate">CodeGraph${cg.version ? ` <span class="muted">${esc(cg.version)}</span>` : ''}</span><span class="cust-badge">${esc(Tl('built-in'))}</span></div>
         <p>${esc(T('A map of this project’s code: its functions, classes and what calls what. With it the AI finds the code it needs in one step (mcp_codegraph_explore) instead of searching file by file. It only reads, so it never asks.'))}</p>
         ${p?.root ? `<p class="mono notranslate muted" style="font-size:11px;overflow-wrap:anywhere">${esc(p.root)}${p.languages?.length ? esc(`  ·  ${p.languages.join(', ')}`) : ''}</p>` : ''}
         <p data-cg-state>${esc(info)}</p>
@@ -12648,8 +12647,8 @@ async function openCustomizationsModal(tab = 'skills') {
     <p class="sub" style="margin:0 0 10px">MCP (Model Context Protocol) servers give every AI more tools. Add one with the command line from its README (like <code>npx -y @modelcontextprotocol/server-memory</code>) or its URL; any AI can also add one itself with your OK. Their tools are named mcp_&lt;server&gt;_&lt;tool&gt; and ask before they run, except in Turbo.</p>
     <label class="check" style="margin:0 0 10px"><input type="checkbox" id="cu-mcp-sampling" ${state.settings.mcpSampling !== false ? 'checked' : ''}> <span>Let MCP servers ask the AI for an answer (sampling), with the model you used last.</span></label>
     <div class="cust-grid">${cgCard}${listed.map((m) => `<div class="cust-card">
-      <div class="cust-card-head"><span class="notranslate">${esc(m.name)}</span><span class="cust-badge">${esc(badge(m))}</span></div>
-      <p class="mono">${esc(m.command || m.url || '(configured)')}${(m.envKeys || []).length ? esc(`  ·  ${m.envKeys.map((k) => `${k}=…`).join(' ')}`) : ''}${(m.headerKeys || []).length ? esc(`  ·  headers: ${m.headerKeys.join(', ')}`) : ''}</p>
+      <div class="cust-card-head"><span class="notranslate">${esc(m.title || m.name)}</span><span class="cust-badge">${esc(Tl(badge(m)))}</span></div>
+      <p class="${m.source === 'built-in' ? '' : 'mono'}">${esc((m.source === 'built-in' ? trUi(m.command) : m.command) || m.url || '(configured)')}${(m.envKeys || []).length ? esc(`  ·  ${m.envKeys.map((k) => `${k}=…`).join(' ')}`) : ''}${(m.headerKeys || []).length ? esc(`  ·  headers: ${m.headerKeys.join(', ')}`) : ''}</p>
       <p>${esc(stateText(m))}${m.signedIn ? ` · ${esc(T('signed in'))}` : ''}</p>
       ${n(m) ? `<p class="mono">${moreList(m.tools.map((t, i) => `${i ? ', ' : ''}${esc(t.tool)}`), 12, `mcp:${m.name}`)}</p>` : ''}
       ${actions(m)}
@@ -12667,11 +12666,11 @@ async function openCustomizationsModal(tab = 'skills') {
     if (tab === 'extensions') mountExtensionsTab(el, custMoreCtx(ws, tab));
     if (tab === 'plugins') {
       $('#cu-plugin-install', el).onclick = async () => {
-        const v = await formDialog(T('Install plugin'), [{ key: 'source', label: 'A folder, .zip / .mcpb file, Git URL, GitHub owner/repo, or npm:package', required: true, placeholder: 'owner/repo' }], T('Next'));
+        const v = await formDialog(T('Install Plugin'), [{ key: 'source', label: 'A folder, .zip / .mcpb file, Git URL, GitHub owner/repo, or npm:package', required: true, placeholder: 'owner/repo' }], T('Next'));
         if (v) await installPlugin(v.source.trim(), ws); else openCustomizationsModal('plugins');
       };
       $('#cu-market-add', el).onclick = async () => {
-        const v = await formDialog(T('Add marketplace'), [{ key: 'source', label: 'Where its marketplace.json is: a folder, Git URL or GitHub owner/repo', required: true, placeholder: 'owner/repo' }], T('Add'));
+        const v = await formDialog(T('Add Marketplace'), [{ key: 'source', label: 'Where its marketplace.json is: a folder, Git URL or GitHub owner/repo', required: true, placeholder: 'owner/repo' }], T('Add'));
         if (v) await addMarketplace(v.source.trim()); openCustomizationsModal('plugins');
       };
       el.querySelectorAll('[data-plugin-toggle]').forEach((sw) => sw.onchange = async () => { await api('/api/plugins/toggle', { method: 'POST', body: JSON.stringify({ name: sw.dataset.pluginToggle, enabled: sw.checked }) }); await pluginsChanged(ws); });
@@ -12693,11 +12692,11 @@ async function openCustomizationsModal(tab = 'skills') {
     if (tab === 'skills') {
       $('#cu-slash-skills', el).onclick = () => { closeModal(); openSkills(); };
       $('#cu-new-skill', el).onclick = async () => {
-        const v = await formDialog('New skill', [
+        const v = await formDialog('New Skill', [
           { key: 'name', label: 'New SKILL.md slug (e.g. code-review)', required: true },
-          { key: 'description', label: 'Short description' },
-          { key: 'content', label: 'Skill instructions (Markdown)', multiline: true, mono: true, value: '# Instructions\n1. Inspect files first.\n', required: true },
-          ...(ws ? [{ key: 'scope', label: 'Saved for', value: 'workspace', options: [['workspace', 'This project (.agents/skills)'], ['user', 'All my projects (~/.agents/skills)']] }] : []),
+          { key: 'description', label: 'Short Description' },
+          { key: 'content', label: 'Skill Instructions (Markdown)', multiline: true, mono: true, value: '# Instructions\n1. Inspect files first.\n', required: true },
+          ...(ws ? [{ key: 'scope', label: 'Saved For', value: 'workspace', options: [['workspace', 'This Project (.agents/skills)'], ['user', 'All My Projects (~/.agents/skills)']] }] : []),
         ]);
         if (!v) { openCustomizationsModal('skills'); return; }
         try { await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'create_md_skill', name: v.name.trim(), description: v.description.trim() || v.name.trim(), content: v.content, scope: v.scope || 'user', workspace: ws }) }); }
@@ -12710,10 +12709,10 @@ async function openCustomizationsModal(tab = 'skills') {
         const k = cust.skills.find((x) => x.name === b.dataset.skillAdjust); if (!k) return;
         const v = await formDialog(T('Adjust {0}', k.name), [
           { key: 'description', label: 'Description (the AI picks skills by it)', value: k.description || '', multiline: true },
-          { key: 'auto', label: 'The AI may use it by itself', value: k.autoinvoke === false ? 'no' : 'yes', options: [['yes', T('Yes')], ['no', T('No, only when I name it')]] },
-          { key: 'model', label: 'Model when you name it (provider:model, empty: the chat’s)', value: k.model || '', placeholder: 'ollama:qwen2.5-coder:7b' },
-          { key: 'effort', label: 'Thinking when you name it', value: k.effort || '', options: [['', T('The chat’s')], ['off', T('Off')], ['on', T('On')], ['low', T('Low')], ['medium', T('Medium')], ['high', T('High')]] },
-          ...(k.overridden ? [{ key: 'reset', label: 'Your adjustments', value: 'keep', options: [['keep', T('Keep')], ['reset', T('Remove them (back to the file)')]] }] : []),
+          { key: 'auto', label: 'The AI may use it by itself', value: k.autoinvoke === false ? 'no' : 'yes', options: [['yes', T('Yes')], ['no', T('No, Only When I Name It')]] },
+          { key: 'model', label: 'Model When You Name It (provider:model, empty: the chat’s)', value: k.model || '', placeholder: 'ollama:qwen2.5-coder:7b' },
+          { key: 'effort', label: 'Thinking When You Name It', value: k.effort || '', options: [['', T('The Chat’s')], ['off', T('Off')], ['on', T('On')], ['low', T('Low')], ['medium', T('Medium')], ['high', T('High')]] },
+          ...(k.overridden ? [{ key: 'reset', label: 'Your Adjustments', value: 'keep', options: [['keep', T('Keep')], ['reset', T('Remove Them (back to the file)')]] }] : []),
         ]);
         if (!v) { openCustomizationsModal('skills'); return; }
         const override = v.reset === 'reset' ? null : { description: v.description.trim(), autoinvoke: v.auto !== 'no', model: v.model.trim(), ...(v.effort ? { effort: v.effort } : {}) };
@@ -12750,9 +12749,9 @@ async function openCustomizationsModal(tab = 'skills') {
         hookLists.clear(); openCustomizationsModal('rules');
       });
       $('#cu-new-rule', el).onclick = async () => {
-        const v = await formDialog('New rule', [
-          { key: 'name', label: 'Rule name', value: 'My Coding Rule', required: true },
-          { key: 'content', label: 'Rule text', multiline: true, required: true },
+        const v = await formDialog('New Rule', [
+          { key: 'name', label: 'Rule Name', value: 'My Coding Rule', required: true },
+          { key: 'content', label: 'Rule Text', multiline: true, required: true },
         ]);
         if (!v) { openCustomizationsModal('rules'); return; }
         await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'save_rule', name: v.name.trim(), content: v.content, workspace: ws }) });
@@ -12772,7 +12771,7 @@ async function openCustomizationsModal(tab = 'skills') {
       $('#rea-refresh', el).onclick = async () => {
         const out = $('#rea-out', el); out.classList.remove('hidden'); out.textContent = 'Starting REA and reading its tools…';
         const r = await loadReaTools(true);
-        out.textContent = r?.found ? (r.error ? `REA ${r.version}: ${r.error}` : `REA ${r.version}: ${r.tools.length} tools ready.`) : 'REA is not installed on this computer.';
+        out.textContent = r?.found ? (r.error ? `REA ${r.version}: ${r.error}` : `REA ${r.version}: ${r.tools.length} tools ready.`) : 'REA isn’t installed on this computer.';
       };
     }
     if (tab === 'mcp') {
@@ -12793,7 +12792,7 @@ async function openCustomizationsModal(tab = 'skills') {
       const cgRemove = cgBox?.querySelector('[data-cg-remove]');
       // The confirm replaces this window, so the tab comes back afterwards either way.
       if (cgRemove) cgRemove.onclick = async () => {
-        if (await confirmDialog(T('Remove the CodeGraph index?'), T('The .codegraph folder in {0} is deleted. Your code is not touched, and you can index it again later.', wsName(cgBox.dataset.root || ws)), T('Remove'))) {
+        if (await confirmDialog(T('Remove the CodeGraph index?'), T('The .codegraph folder in {0} is deleted. Your code isn’t touched, and you can index it again later.', wsName(cgBox.dataset.root || ws)), T('Remove'))) {
           toast(T('Removing the index…'));
           const r = await cgCall('/api/codegraph/remove', { workspace: ws });
           toast(r.error ? cgErrorText(r.error, r.detail) : T('The CodeGraph index was removed.'), !!r.error);
@@ -12807,14 +12806,14 @@ async function openCustomizationsModal(tab = 'skills') {
         if (command && (astIsDownload(command) || DOWNLOAD_RE.test(command)) && !(await confirmDialog('Download first?', `Starting “${name}” runs ${command}, which may download it the first time. Connect now?`, 'Connect'))) { openCustomizationsModal('mcp'); return; }
         toast(`Starting ${name}…`);
         const r = await api('/api/mcp/connect', { method: 'POST', body: JSON.stringify({ name, workspace: ws }) }).catch((e) => ({ ok: false, error: e.message }));
-        toast(r.ok ? `${name}: ${(r.server.tools || []).length} tools ready` : `${name} did not start: ${r.error}${r.hint ? ` ${r.hint}` : ''}`);
+        toast(r.ok ? `${name}: ${(r.server.tools || []).length} tools ready` : `${name} didn’t start: ${r.error}${r.hint ? ` ${r.hint}` : ''}`);
         await loadMcpTools(ws, { wait: 1000 });
         openCustomizationsModal('mcp');
       };
       // One form: the name (when adding), the command line or URL, and its variables or headers.
       const ask = async (name, cmd = '', keys = []) => {
-        const v = await formDialog(name ? T('Edit {0}', name) : 'Add MCP server', [
-          ...(name ? [] : [{ key: 'name', label: 'MCP server name (short, like memory or github)', required: true }]),
+        const v = await formDialog(name ? T('Edit {0}', name) : 'Add MCP Server', [
+          ...(name ? [] : [{ key: 'name', label: 'MCP Server Name (short, like memory or github)', required: true }]),
           { key: 'command', label: 'Command line that starts it, or its URL (like npx -y @modelcontextprotocol/server-memory)', value: cmd, required: true },
           { key: 'extra', label: keys.length ? T('Variables (KEY=value) or headers (Authorization: Bearer …) it needs, optional; separate with “; ”. Empty keeps {0}', keys.join(', ')) : 'Variables (KEY=value) or headers (Authorization: Bearer …) it needs, optional; separate with “; ”', placeholder: 'API_KEY=…' },
         ]);
@@ -12834,7 +12833,7 @@ async function openCustomizationsModal(tab = 'skills') {
       el.querySelectorAll('[data-mcp-signin]').forEach((b) => b.onclick = async () => {
         const name = b.dataset.mcpSignin;
         const r = await api('/api/mcp/oauth/start', { method: 'POST', body: JSON.stringify({ name, workspace: ws }) }).catch((e) => ({ error: e.message }));
-        if (!r.url) { toast(T('Could not start signing in: {0}', r.error || ''), true); return; }
+        if (!r.url) { toast(T('Couldn’t start signing in: {0}', r.error || ''), true); return; }
         window.open(r.url, '_blank', 'noopener');
         toast(T('Sign in to {0} in your browser. It connects when you are done.', name));
         for (let i = 0; i < 100; i++) {
@@ -12842,7 +12841,7 @@ async function openCustomizationsModal(tab = 'skills') {
           const st = ((await api(`/api/mcp/servers?workspace=${encodeURIComponent(ws || '')}`).catch(() => ({}))).servers || []).find((x) => x.name === name);
           if (!st?.signedIn) continue;
           const c = await api('/api/mcp/connect', { method: 'POST', body: JSON.stringify({ name, workspace: ws }) }).catch((e) => ({ ok: false, error: e.message }));
-          toast(c.ok ? `${name}: ${many((c.server?.tools || []).length, '1 tool ready', '{0} tools ready')}` : T('{0} did not start: {1}', name, c.error || ''));
+          toast(c.ok ? `${name}: ${many((c.server?.tools || []).length, '1 tool ready', '{0} tools ready')}` : T('{0} didn’t start: {1}', name, c.error || ''));
           await loadMcpTools(ws, { wait: 1000 });
           if (document.querySelector('#modal [data-ctab="mcp"].on')) openCustomizationsModal('mcp');
           return;
@@ -12855,7 +12854,7 @@ async function openCustomizationsModal(tab = 'skills') {
       el.querySelectorAll('[data-mcp-connect]').forEach((b) => b.onclick = () => { const m = cust.mcpServers.find((x) => x.name === b.dataset.mcpConnect); connect(m.name, m.downloads && !m.tools ? m.command : ''); });
       el.querySelectorAll('[data-mcp-trust]').forEach((b) => b.onclick = async () => {
         const m = cust.mcpServers.find((x) => x.name === b.dataset.mcpTrust);
-        if (!(await confirmDialog('Allow this server?', `This project's settings want Comedy Harness to start “${m.name}” with: ${m.command}. Only allow it if you trust this project.`, 'Allow'))) { openCustomizationsModal('mcp'); return; }
+        if (!(await confirmDialog('Allow this server?', `This project’s settings want Comedy Harness to start “${m.name}” with: ${m.command}. Only allow it if you trust this project.`, 'Allow'))) { openCustomizationsModal('mcp'); return; }
         await post({ action: 'trust_mcp', name: m.name, trust: true });
         await connect(m.name, m.downloads ? m.command : '');
       });
@@ -12886,14 +12885,14 @@ async function installPlugin(source, ws) {
   if (k.download && !(await confirmDialog(T('Download this plugin?'), T('Getting {0} downloads it. Nothing is installed until you have seen what it holds.', source), T('Download')))) { openCustomizationsModal('plugins'); return; }
   toast(T('Getting {0}…', source));
   const r = await api('/api/plugins/preview', { method: 'POST', body: JSON.stringify({ source }) }).catch((e) => ({ error: e.message }));
-  if (r.error) { toast(T('Could not get the plugin: {0}', r.error), true); openCustomizationsModal('plugins'); return; }
+  if (r.error) { toast(T('Couldn’t get the plugin: {0}', r.error), true); openCustomizationsModal('plugins'); return; }
   const pv = r.preview; const x = pv.parts;
   const row = (label, items) => (items?.length ? `<li><b>${esc(label)}</b> <span class="mono notranslate">${esc(items.join(', '))}</span></li>` : '');
   const fields = Object.entries(pv.userConfig || {}).slice(0, 20);
   const runs = [...(x?.hooks || []), ...(x?.mcpServers || []), ...(pv.server ? [[pv.server.command, ...(pv.server.args || [])].join(' ')] : [])];
   openModal(`<h2>${esc(r.installed ? T('Update {0}', pv.name) : T('Install {0}', pv.name))} <span class="muted notranslate" style="font-size:13px">${esc(pv.version || '')}${r.installed ? ` (${esc(T('now {0}', r.installed))})` : ''}</span></h2>
     ${pv.description ? `<p class="sub notranslate">${esc(pv.description)}</p>` : ''}
-    <ul style="font-size:13px;line-height:1.6;margin:8px 0 0 18px;padding:0">${pv.kind === 'mcpb' ? row(T('MCP server:'), [[pv.server.command, ...(pv.server.args || [])].join(' ')]) : [row(T('Commands:'), x.commands), row(T('Skills:'), x.skills), row(T('Helper agents:'), x.agents), row(T('Hooks (commands they run):'), x.hooks), row(T('MCP servers:'), x.mcpServers), row(T('Mods:'), x.mods)].join('')}</ul>
+    <ul style="font-size:13px;line-height:1.6;margin:8px 0 0 18px;padding:0">${pv.kind === 'mcpb' ? row(T('MCP Server:'), [[pv.server.command, ...(pv.server.args || [])].join(' ')]) : [row(T('Commands:'), x.commands), row(T('Skills:'), x.skills), row(T('Helper Agents:'), x.agents), row(T('Hooks (commands they run):'), x.hooks), row(T('MCP Servers:'), x.mcpServers), row(T('Mods:'), x.mods)].join('')}</ul>
     ${runs.length ? `<p class="muted" style="font-size:12px;margin-top:10px">${esc(T('Its hooks and MCP servers run commands on this PC whenever it is on. Install only what you trust.'))}</p>` : ''}
     ${fields.map(([key, c], i) => `<div class="field" style="margin-top:12px"><label for="pc-${i}" class="notranslate">${esc(`${c.title || key}${c.required ? ' *' : ''}`)}</label><input type="${c.sensitive ? 'password' : 'text'}" id="pc-${i}" class="notranslate" value="${esc(c.default != null ? String(c.default) : '')}" spellcheck="false">${c.description ? `<div class="muted notranslate" style="font-size:12px;margin-top:3px">${esc(c.description)}</div>` : ''}</div>`).join('')}
     <div class="modal-actions"><button class="btn" data-x="no">Cancel</button><button class="btn primary" data-x="yes">${esc(r.installed ? T('Update') : T('Install'))}</button></div>`, (el) => {
@@ -12920,15 +12919,15 @@ async function addMarketplace(source) {
   const k = await api('/api/plugins/source', { method: 'POST', body: JSON.stringify({ source }) }).catch(() => ({ download: true }));
   if (k.download && !(await confirmDialog(T('Download this marketplace?'), T('Getting {0} downloads its list of plugins (no plugin is installed yet).', source), T('Download')))) return;
   const r = await api('/api/plugins/market/add', { method: 'POST', body: JSON.stringify({ source }) }).catch((e) => ({ error: e.message }));
-  toast(r.error ? T('Could not add the marketplace: {0}', r.error) : `${T('Added {0}', r.name)}: ${many(r.plugins.length, '1 plugin', '{0} plugins')}`, !!r.error);
+  toast(r.error ? T('Couldn’t add the marketplace: {0}', r.error) : `${T('Added {0}', r.name)}: ${many(r.plugins.length, '1 plugin', '{0} plugins')}`, !!r.error);
 }
 async function browseMarketplace(name, ws) {
   const r = await api(`/api/plugins/market?name=${encodeURIComponent(name)}`).catch((e) => ({ error: e.message }));
   if (r.error) { toast(r.error, true); return; }
   openModal(`<h2 class="notranslate">${esc(r.name)}</h2>${r.description ? `<p class="sub notranslate">${esc(r.description)}</p>` : ''}
-    <div class="cust-grid">${r.plugins.map((x, i) => `<div class="cust-card"><div class="cust-card-head"><span class="notranslate">${esc(x.name)}</span>${r.installed.includes(x.name) ? `<span class="cust-badge">${esc(T('installed'))}</span>` : ''}</div>
+    <div class="cust-grid">${r.plugins.map((x, i) => `<div class="cust-card"><div class="cust-card-head"><span class="notranslate">${esc(x.name)}</span>${r.installed.includes(x.name) ? `<span class="cust-badge">${esc(Tl('installed'))}</span>` : ''}</div>
       ${x.description ? `<p class="notranslate">${esc(x.description)}</p>` : ''}
-      <div class="aux-actions"><button class="aux-mini" data-mk-install="${i}">${esc(r.installed.includes(x.name) ? T('Update') : T('Install'))}</button></div></div>`).join('') || `<div class="aux-empty">${esc(T('No plugins listed.'))}</div>`}</div>
+      <div class="aux-actions"><button class="aux-mini" data-mk-install="${i}">${esc(r.installed.includes(x.name) ? T('Update') : T('Install'))}</button></div></div>`).join('') || `<div class="aux-empty">${esc(T('No plugins listed'))}</div>`}</div>
     <div class="modal-actions"><button class="btn" data-x="back">Back</button></div>`, (el) => {
     $('#modal').classList.add('wide');
     el.querySelector('[data-x=back]').onclick = () => openCustomizationsModal('plugins');
@@ -12936,7 +12935,7 @@ async function browseMarketplace(name, ws) {
   });
 }
 
-// What Settings → Models & keys' extra dialogs need from the app (public/modelsources.js).
+// What Settings → Models & Keys' extra dialogs need from the app (public/modelsources.js).
 // The dialogs in public/settingsmore.js; back returns to the Settings tab they were opened from.
 function settingsMoreCtx(tab) {
   return {
@@ -12989,11 +12988,11 @@ function openSkills(edit) {
   const skills = state.settings.skills || [];
   if (edit !== undefined) {
     const k = skills[edit] || { name: '', description: '', prompt: '' };
-    openModal(`<h2>${skills[edit] ? 'Edit skill' : 'New skill'}</h2><p class="sub">A skill is a saved prompt you run with a slash command.</p>
+    openModal(`<h2>${skills[edit] ? 'Edit Skill' : 'New Skill'}</h2><p class="sub">A skill is a saved prompt you run with a slash command.</p>
       <div class="field-row"><div class="field"><label>Command</label><input type="text" id="k-name" value="${esc(k.name)}" placeholder="standup"><div class="help">Letters, numbers and dashes. You’ll type <code>/name</code>.</div></div>
       <div class="field"><label>Description</label><input type="text" id="k-desc" value="${esc(k.description || '')}" placeholder="What it does"></div></div>
       <div class="field"><label>Prompt</label><textarea id="k-prompt" style="min-height:150px" placeholder="What should the agent do?">${esc(k.prompt)}</textarea><div class="help k-args"><span>${esc(T('What you type after the command is added to the end of this prompt. To put it somewhere else, write $ARGUMENTS there.'))}</span><button class="btn small" type="button" data-x="args">${esc(T('Add $ARGUMENTS'))}</button></div></div>
-      <div class="modal-actions"><button class="btn" data-x="back">Back</button><button class="btn primary" data-x="save">Save skill</button></div>`, (el) => {
+      <div class="modal-actions"><button class="btn" data-x="back">Back</button><button class="btn primary" data-x="save">Save Skill</button></div>`, (el) => {
       el.querySelector('[data-x=back]').onclick = () => openSkills();
       el.querySelector('[data-x=args]').onclick = () => { // where the caret is, with a space around it where one is missing
         const box = $('#k-prompt', el); const a = box.selectionStart; const b = box.selectionEnd;
@@ -13027,11 +13026,11 @@ function openSkills(edit) {
   const books = (state.customizations?.skills || []).filter((k) => k.enabled !== false).length;
   openModal(`<h2>Skills</h2><p class="sub">Everything you can run from a chat by typing <code>/name</code>. Your saved prompts travel with your settings when you export.</p>
     <div class="field"><input type="text" id="sk-find" placeholder="${esc(T('Find a command by its name or what it does'))}" autocomplete="off" spellcheck="false"></div>
-    <section data-sk-group><h3 class="set-h">Saved prompts <span class="muted">· ${skills.length}</span></h3>${rows || '<p class="empty-note">No saved prompts yet.</p>'}</section>
+    <section data-sk-group><h3 class="set-h">Saved Prompts <span class="muted">· ${skills.length}</span></h3>${rows || '<p class="empty-note">No saved prompts yet</p>'}</section>
     ${cmds}<p class="empty-note hidden" id="sk-none">${esc(T('No command like that. Try another word.'))}</p>
     <h3 class="set-h">Playbooks <span class="muted">· ${books}</span></h3>
     <div class="model-row"><div class="grow"><div class="mr-info">SKILL.md playbooks the agent loads when a job needs one (Obsidian notes, running and checking apps, Git and GitHub, scheduled automations…). Attach one to a message with <code>@skill:name</code>.</div></div><button class="btn small" data-x="books">Manage</button></div>
-    <div class="modal-actions"><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="new">New saved prompt</button></div>`, (el) => {
+    <div class="modal-actions"><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="new">New Saved Prompt</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = closeModal;
     el.querySelector('[data-x=new]').onclick = () => openSkills(-1);
     el.querySelector('[data-x=books]').onclick = () => openCustomizationsModal('skills');
@@ -13058,11 +13057,11 @@ function openSkills(edit) {
 // The server runs them (server.js runAutomationNow): on its own timer, with the CLI's agent and no window, so a
 // reload or a closed page does not stop them, and nothing waits on an approval card (with nobody to ask, the answer
 // is no). The page edits the list, starts one with Run now, and refreshes the chat list when a run is done.
-const SCHEDULES = [['15', 'Every 15 minutes'], ['30', 'Every 30 minutes'], ['60', 'Every hour'], ['360', 'Every 6 hours'], ['daily', 'Every day at a set time'], ['once', 'Once, at a set date and time'], ['cron', 'Custom (cron)']];
+const SCHEDULES = [['15', 'Every 15 Minutes'], ['30', 'Every 30 Minutes'], ['60', 'Every Hour'], ['360', 'Every 6 Hours'], ['daily', 'Every Day at a Set Time'], ['once', 'Once, at a Set Date and Time'], ['cron', 'Custom (cron)']];
 const scheduleText = (a) => (a.every === 'daily' ? T('Daily at {0}', a.time || '09:00')
   : a.every === 'cron' ? T('Cron: {0}', a.cron || '')
     : a.every === 'once' ? T('Once: {0}', a.at ? new Date(a.at).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : '?')
-      : T((SCHEDULES.find(([k]) => k === String(a.every)) || [0, 'Every hour'])[1]));
+      : T((SCHEDULES.find(([k]) => k === String(a.every)) || [0, 'Every Hour'])[1]));
 let autoSeen = '';
 const autoWhy = (x) => (x.lastResult?.code === 'folder-gone' ? T('The folder is gone: {0}', x.workspace) : String(x.lastResult?.error || ''));
 async function watchAutomations() {
@@ -13072,7 +13071,7 @@ async function watchAutomations() {
   if (autoSeen && sig !== autoSeen) {
     for (const x of list) {
       const before = autoSeen.split('|').find((p) => p.startsWith(`${x.id}:`));
-      if (before && before !== `${x.id}:${x.lastResult?.status}:${x.lastResult?.at}` && ['done', 'failed'].includes(x.lastResult?.status)) toast(x.lastResult.status === 'done' ? T('Automation “{0}” finished', x.name) : T('Automation “{0}” failed: {1}', x.name, autoWhy(x)), x.lastResult.status === 'failed');
+      if (before && before !== `${x.id}:${x.lastResult?.status}:${x.lastResult?.at}` && ['done', 'failed'].includes(x.lastResult?.status)) toast(x.lastResult.status === 'done' ? T('Automation “{0}” finished.', x.name) : T('Automation “{0}” failed: {1}', x.name, autoWhy(x)), x.lastResult.status === 'failed');
     }
     await refreshSessions().catch(() => {}); renderSidebar();
   }
@@ -13086,7 +13085,7 @@ let autoSoon = null;
 async function runAutomation(id) {
   const r = await api('/api/automations/run', { method: 'POST', body: JSON.stringify({ id }) }).catch((e) => ({ ok: false, error: e.message }));
   const a = (state.settings.automations || []).find((x) => x.id === id);
-  toast(r.ok ? T('Automation “{0}” is running', a?.name || '') : r.code === 'folder-gone' ? T('The folder is gone: {0}', a?.workspace || '') : r.error, !r.ok);
+  toast(r.ok ? T('Automation “{0}” is running.', a?.name || '') : r.code === 'folder-gone' ? T('The folder is gone: {0}', a?.workspace || '') : r.error, !r.ok);
   setTimeout(watchAutomations, 1500);
 }
 async function openAutomations(edit) {
@@ -13097,18 +13096,18 @@ async function openAutomations(edit) {
     const cur = state.current;
     const a = list[edit] || { name: '', prompt: '', every: '60', time: '09:00', cron: '0 9 * * 1-5', at: '', workspace: cur?.workspace || state.info.home, permission: 'reads', enabled: true };
     const atLocal = a.at ? new Date(new Date(a.at).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
-    openModal(`<h2>${list[edit] ? 'Edit automation' : 'New automation'}</h2><p class="sub">Runs a prompt on a schedule in a fresh chat. Comedy Harness's server runs it, so it keeps going while the page is closed or reloaded.</p>
+    openModal(`<h2>${list[edit] ? 'Edit Automation' : 'New Automation'}</h2><p class="sub">Runs a prompt on a schedule in a fresh chat. Comedy Harness’s server runs it, so it keeps going while the page is closed or reloaded.</p>
       <div class="field"><label>Name</label><input type="text" id="a-name" value="${esc(a.name)}" placeholder="Morning repo check"></div>
       <div class="field"><label>Prompt</label><textarea id="a-prompt" placeholder="What should the agent do each time?">${esc(a.prompt)}</textarea></div>
       <div class="field-row"><div class="field"><label>Schedule</label><select id="a-every">${SCHEDULES.map(([k, l]) => `<option value="${k}" ${String(a.every) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="field" data-for="daily"><label>Time (daily only)</label><input type="time" id="a-time" value="${esc(a.time || '09:00')}"></div>
-      <div class="field" data-for="once"><label>Date and time</label><input type="datetime-local" id="a-at" value="${esc(atLocal)}"></div>
+      <div class="field" data-for="once"><label>Date and Time</label><input type="datetime-local" id="a-at" value="${esc(atLocal)}"></div>
       <div class="field" data-for="cron"><label>Cron (minute hour day month weekday)</label><input type="text" id="a-cron" class="mono notranslate" value="${esc(a.cron || '0 9 * * 1-5')}" placeholder="*/30 9-17 * * MON-FRI" spellcheck="false"></div></div>
       <div class="help" id="a-next"></div>
-      <div class="field"><label>Working folder</label><div style="display:flex;gap:8px"><input type="text" id="a-ws" value="${esc(a.workspace || '')}"><button class="btn" data-browse="#a-ws">Browse…</button></div></div>
+      <div class="field"><label>Working Folder</label><div style="display:flex;gap:8px"><input type="text" id="a-ws" value="${esc(a.workspace || '')}"><button class="btn" data-browse="#a-ws">Browse…</button></div></div>
       <div class="field"><label>Permissions</label><select id="a-perm">${['reads', 'workspace', 'sandbox', 'dontask', 'auto', 'all'].map((k) => `<option value="${k}" ${a.permission === k ? 'selected' : ''}>${PERMS[k].label}</option>`).join('')}</select>
         <div class="help">Nobody is watching when it runs: anything that would need approval is answered no, so pick the permission it needs. Downloads never run.</div></div>
-      <div class="modal-actions"><button class="btn" data-x="back">Back</button><button class="btn primary" data-x="save">Save automation</button></div>`, (el) => {
+      <div class="modal-actions"><button class="btn" data-x="back">Back</button><button class="btn primary" data-x="save">Save Automation</button></div>`, (el) => {
       const every = $('#a-every', el);
       const readNext = () => {
         const item = { every: every.value, time: $('#a-time', el).value, cron: $('#a-cron', el).value.trim(), at: $('#a-at', el).value ? new Date($('#a-at', el).value).toISOString() : '', created: Date.now(), lastRun: Date.now() };
@@ -13145,14 +13144,14 @@ async function openAutomations(edit) {
   const last = (x) => (x.running ? T('running now') : x.folderGone ? '' : x.lastResult?.status === 'done' ? T('last run done {0}', agoText(x.lastResult.at)) : x.lastResult?.status === 'failed' ? T('last run failed: {0}', autoWhy(x).slice(0, 80)) : '');
   const rows = full.map((x, i) => `<div class="model-row" data-i="${i}"><div class="grow"><div class="mr-name notranslate">${esc(x.name)}</div>
       <div class="mr-info">${esc(scheduleText(x))} · ${x.enabled ? (x.nextRun ? esc(T('next {0}', fmt(x.nextRun))) : esc(x.cronError ? T('Not a cron schedule. Use 5 parts: minute hour day month weekday, like 0 9 * * MON-FRI.') : T('done'))) : esc(T('paused'))}${last(x) ? ` · ${esc(last(x))}` : ''} · <span class="notranslate">${esc(wsName(x.workspace))}${x.model ? ` · ${esc(x.model.name)}` : ''}</span></div>
-      ${x.folderGone ? `<div class="auto-gone">${ic('alert', 'inl')}<span>${esc(T('The folder is gone, so it does not run:'))} <span class="notranslate">${esc(x.workspace)}</span></span><button class="btn small" data-k="folder">${esc(T('Pick a folder…'))}</button></div>` : ''}</div>
+      ${x.folderGone ? `<div class="auto-gone">${ic('alert', 'inl')}<span>${esc(T('The folder is gone, so it doesn’t run:'))} <span class="notranslate">${esc(x.workspace)}</span></span><button class="btn small" data-k="folder">${esc(T('Pick a Folder…'))}</button></div>` : ''}</div>
     <input type="checkbox" class="switch" data-k="on" ${x.enabled ? 'checked' : ''} title="Enabled">
-    <button class="btn small" data-k="run" ${x.running ? 'disabled' : ''}>Run now</button>${x.lastResult?.sessionId ? '<button class="btn small" data-k="open">Open chat</button>' : ''}${(x.history || []).length > 1 ? '<button class="btn small" data-k="hist">History</button>' : ''}<button class="btn small" data-k="edit">Edit</button><button class="btn small danger" data-k="del">Delete</button></div>`).join('');
+    <button class="btn small" data-k="run" ${x.running ? 'disabled' : ''}>Run Now</button>${x.lastResult?.sessionId ? '<button class="btn small" data-k="open">Open Chat</button>' : ''}${(x.history || []).length > 1 ? '<button class="btn small" data-k="hist">History</button>' : ''}<button class="btn small" data-k="edit">Edit</button><button class="btn small danger" data-k="del">Delete</button></div>`).join('');
   const win = state.info.platform === 'win32';
-  openModal(`<h2>Automations</h2><p class="sub">Scheduled prompts. Each run opens its own chat in the sidebar. Comedy Harness's server runs them: they keep going while the page is closed or reloaded, as long as Comedy Harness itself runs.</p>
+  openModal(`<h2>Automations</h2><p class="sub">Scheduled prompts. Each run opens its own chat in the sidebar. Comedy Harness’s server runs them: they keep going while the page is closed or reloaded, as long as Comedy Harness itself runs.</p>
     ${win ? `<label class="mm-row" style="border:0;padding:0 0 12px"><span>${esc(T('Wake the PC for automations'))}<small>${esc(T('A Windows scheduled task of yours wakes the PC (and starts Comedy Harness) for the next automation, even when Comedy Harness is closed. It follows the automations and is removed when this is off.'))}</small></span><input type="checkbox" class="switch" id="auto-wake" ${state.settings.automationWake ? 'checked' : ''}></label>` : ''}
-    ${rows || '<p class="empty-note">No automations yet.</p>'}
-    <div class="modal-actions"><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="new">New automation</button></div>`, (el) => {
+    ${rows || '<p class="empty-note">No automations yet</p>'}
+    <div class="modal-actions"><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="new">New Automation</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = closeModal;
     $('#auto-wake', el)?.addEventListener('change', async (e) => {
       const r = await api('/api/automations/wake', { method: 'POST', body: JSON.stringify({ on: e.target.checked }) }).catch((er) => ({ ok: false, error: er.message }));
@@ -13168,7 +13167,7 @@ async function openAutomations(edit) {
       row.querySelector('[data-k=edit]').onclick = () => openAutomations(i);
       row.querySelector('[data-k=hist]')?.addEventListener('click', () => {
         const h = full[i].history || [];
-        openModal(`<h2 class="notranslate">${esc(full[i].name)}</h2><p class="sub">${esc(many(h.length, 'The last run', 'The last {0} runs'))}</p>${h.map((r, k) => `<div class="model-row" data-h="${k}"><div class="grow"><div class="mr-name">${esc(new Date(r.at).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }))} · <span class="t-status ${r.status === 'done' ? 'ok' : 'bad'}">${esc(T(r.status))}</span></div><div class="mr-info notranslate">${esc(String(r.summary || r.error || '').slice(0, 160))}</div></div>${r.sessionId ? '<button class="btn small" data-k="openh">Open chat</button>' : ''}</div>`).join('')}<div class="modal-actions"><button class="btn" data-x="back">Back</button></div>`, (el2) => {
+        openModal(`<h2 class="notranslate">${esc(full[i].name)}</h2><p class="sub">${esc(many(h.length, 'The last run', 'The last {0} runs'))}</p>${h.map((r, k) => `<div class="model-row" data-h="${k}"><div class="grow"><div class="mr-name">${esc(new Date(r.at).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }))} · <span class="t-status ${r.status === 'done' ? 'ok' : 'bad'}">${esc(Tl(r.status))}</span></div><div class="mr-info notranslate">${esc(String(r.summary || r.error || '').slice(0, 160))}</div></div>${r.sessionId ? '<button class="btn small" data-k="openh">Open Chat</button>' : ''}</div>`).join('')}<div class="modal-actions"><button class="btn" data-x="back">Back</button></div>`, (el2) => {
           el2.querySelector('[data-x=back]').onclick = () => openAutomations();
           el2.querySelectorAll('[data-h]').forEach((r) => r.querySelector('[data-k=openh]')?.addEventListener('click', async () => { closeModal(); await refreshSessions().catch(() => {}); openSession(h[+r.dataset.h].sessionId); }));
         });
@@ -13196,7 +13195,7 @@ const lastAsk = (s) => userWords([...s.messages].reverse().find((m) => m.role ==
 const turnCtx = (s, model, tools, run = {}) => ({ mode: s.mode, helper: !!s.subagent, automation: !!s.automation, folder: !isNoProject(s), canTools: hasCap(model, 'tools') || tools.length > 0, tools: tools.map((t) => t.function.name), weak: weakFor(s, model), light: !!run.light, quiet: !!run.joke?.quiet, final: !!run.final, asked: lastAsk(s) }); // (tools.length: a ReAct model without native tools still has its everyday set)
 const workCheckFor = (s, run) => (files, renames) => api('/api/work/check', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, files, renames }), signal: run.ac.signal });
 
-// ---- a project made where no folder was given (No project): its own folder in Comedy Harness's Projects folder,
+// ---- a project made where no folder was given (No Project): its own folder in Comedy Harness's Projects folder,
 // named with the name the user gave, or the one the model thinks fits (public/projects.js). Before the model starts,
 // so every model, small local ones too, works in a real folder; the job ends with the project's path (a link).
 async function autoProjectFolder(s, model, run) {
@@ -13245,7 +13244,7 @@ async function loadProjectBrief(s, model) {
   vaultBriefs.delete(s.id);
   if (s.subagent || !vaultOn() || !lastUserMsg(s)) return;
   try {
-    const ws = isNoProject(s) ? '' : s.workspace || ''; // (No project: the message says which project, if any)
+    const ws = isNoProject(s) ? '' : s.workspace || ''; // (No Project: the message says which project, if any)
     const r = await api('/api/obsidian/project', { method: 'POST', body: JSON.stringify({ workspace: ws, hint: projectHint(s), names: projectNames(s), known: knownProject(s), lean: model?.provider === 'ollama' }) });
     if (r.brief) vaultBriefs.set(s.id, r.brief);
     if (r.project) s.vaultProject = { rel: r.project.rel, ws: ws ? normWs(ws) : '' };
@@ -13285,7 +13284,7 @@ function addProjectPath(s, current) {
   const f = turnReportFacts(s);
   if (!f.added.size && !f.changed.size) return; // nothing made yet (a question back, say): the next job shows it
   np.shown = true;
-  if (!String(current.content || '').replace(/\//g, '\\').toLowerCase().includes(np.path.toLowerCase())) current.content = `${String(current.content || '').trimEnd()}\n\n**${T('Project folder:')}** \`${np.path}\``;
+  if (!String(current.content || '').replace(/\//g, '\\').toLowerCase().includes(np.path.toLowerCase())) current.content = `${String(current.content || '').trimEnd()}\n\n**${T('Project Folder:')}** \`${np.path}\``;
   scheduleUpdate(s, current); touch(s);
 }
 function addReport(s, current) {
@@ -13328,7 +13327,7 @@ function nextStepHtml(s, m) {
 // The screenshot under the answer: what the job looked at last, to click open.
 function proofHtml(m) {
   const p = m.proof; if (!p?.shot) return '';
-  return `<figure class="proof-card"><figcaption>${ic('eye', 'inl')}<span>${esc(T('What it looks like now'))}</span>${p.where ? `<span class="pf-where notranslate">${esc(p.where)}</span>` : ''}</figcaption><img class="tool-shot" src="${esc(p.shot)}" alt="${esc(T('What it looks like now'))}"></figure>`;
+  return `<figure class="proof-card"><figcaption>${ic('eye', 'inl')}<span>${esc(T('What It Looks Like Now'))}</span>${p.where ? `<span class="pf-where notranslate">${esc(p.where)}</span>` : ''}</figcaption><img class="tool-shot" src="${esc(p.shot)}" alt="${esc(T('What It Looks Like Now'))}"></figure>`;
 }
 // A page in the chat's folder at its preview address (Comedy Harness serves the folder: public/preview.js), or ''.
 const pageAddress = (s, file) => pageAt(previewOf(s), s.workspace, file);
@@ -13383,7 +13382,7 @@ function shipCard(s, folder, content) {
 // The question at the end of a job that changed a repository: a pull request, only a commit, or nothing for now
 // (public/prflow.js says when and what). The harness asks it itself, so it comes with every model, as the same card
 // ask_user draws. Returns null when it is not due, else { choice, info, note }: the picked option's index (-1: the
-// user typed something else, in note). A message sent meanwhile answers "Not now" and goes out as usual (send).
+// user typed something else, in note). A message sent meanwhile answers "Not Now" and goes out as usual (send).
 async function askAboutPr(s, run, log) {
   if (s.noFolder || !s.workspace) return null;
   const lu = lastUserMsg(s); const asked = lu ? `${userWords(lu)}\n${intentText(userWords(lu))}` : '';
@@ -13719,9 +13718,9 @@ function renderLiveHint(s) {
 }
 
 // Copy picture, Save picture and Copy link address: the same in the picture viewer and the right-click menu.
-const copyPic = async (src, size) => { try { await copyPicture(src, size); toast(T('Picture copied')); } catch (e) { toast(T('The picture could not be copied: {0}', trUi(e.message)), true); } };
-const savePic = async (src, name) => { try { toast(T('Saved {0} to your downloads', await savePicture(src, name, download))); } catch (e) { toast(T('The picture could not be saved: {0}', trUi(e.message)), true); } };
-const copyLink = async (url) => toast(...((await copyPlain(url)) ? [T('Link copied')] : [T('Could not copy.'), true]));
+const copyPic = async (src, size) => { try { await copyPicture(src, size); toast(T('Picture copied')); } catch (e) { toast(T('The picture couldn’t be copied: {0}', trUi(e.message)), true); } };
+const savePic = async (src, name) => { try { toast(T('Saved {0} to your downloads', await savePicture(src, name, download))); } catch (e) { toast(T('The picture couldn’t be saved: {0}', trUi(e.message)), true); } };
+const copyLink = async (url) => toast(...((await copyPlain(url)) ? [T('Link copied')] : [T('Couldn’t copy'), true]));
 Object.assign(viewerActs, { copy: copyPic, save: savePic, link: copyLink });
 // The picture under the mouse: in the chat, in the message box, in an answer, or open in the viewer.
 function pictureAt(t) {
@@ -13755,45 +13754,45 @@ document.addEventListener('contextmenu', (e) => {
     items.push({ label: 'Cut', key: 'Ctrl+X', dis: !selected, run: () => { navigator.clipboard.writeText(selected); field.setRangeText('', field.selectionStart, field.selectionEnd, 'start'); field.dispatchEvent(new Event('input', { bubbles: true })); } });
     items.push({ label: 'Copy', key: 'Ctrl+C', dis: !selected, run: () => navigator.clipboard.writeText(selected) });
     items.push({ label: 'Paste', key: 'Ctrl+V', run: async () => { try { const text = await navigator.clipboard.readText(); field.focus(); field.setRangeText(text, field.selectionStart, field.selectionEnd, 'end'); field.dispatchEvent(new Event('input', { bubbles: true })); } catch { toast('Paste was blocked. Use Ctrl+V instead.', true); } } });
-    items.push({ sep: true }, { label: 'Select all', key: 'Ctrl+A', run: () => { field.focus(); field.select(); } });
+    items.push({ sep: true }, { label: 'Select All', key: 'Ctrl+A', run: () => { field.focus(); field.select(); } });
   } else if (sessionEl && state.sessions.some((x) => x.id === (sessionEl.dataset.id || sessionEl.dataset.openId))) {
     const id = sessionEl.dataset.id || sessionEl.dataset.openId;
     const pinned = state.sessions.find((x) => x.id === id)?.pinned;
     const inProject = chatProject(chatOf(id));
-    items.push({ label: 'Open', run: () => openSession(id) }, ...(window.comedyDesktop?.newWindow ? [{ label: 'Open in new window', run: () => window.comedyDesktop.newWindow(id) }] : []), { label: 'Rename…', run: () => renameSession(id) }, { label: pinned ? 'Unpin' : 'Pin', run: () => togglePin(id) },
-      ...(inProject ? [{ label: 'Move to Conversations', run: () => moveChatOutOfProjects(id) }] : []),
+    items.push({ label: 'Open', run: () => openSession(id) }, ...(window.comedyDesktop?.newWindow ? [{ label: 'Open in New Window', run: () => window.comedyDesktop.newWindow(id) }] : []), { label: 'Rename…', run: () => renameSession(id) }, { label: pinned ? 'Unpin' : 'Pin', run: () => togglePin(id) },
+      ...(inProject ? [{ label: 'Move to Chats', run: () => moveChatOutOfProjects(id) }] : []),
       { label: state.sessions.find((x) => x.id === id)?.archived ? 'Unarchive' : 'Archive', run: () => setArchived([id], !state.sessions.find((x) => x.id === id)?.archived) },
-      { label: 'Tags…', run: () => editTags(id) }, { label: 'Select several chats…', run: () => openChatPicker([id]) },
-      { label: 'Export this chat', run: () => exportSessions([id], false) }, { sep: true }, { label: 'Delete…', run: () => deleteSession(id) });
+      { label: 'Tags…', run: () => editTags(id) }, { label: 'Select Several Chats…', run: () => openChatPicker([id]) },
+      { label: 'Export This Chat', run: () => exportSessions([id], false) }, { sep: true }, { label: 'Delete…', run: () => deleteSession(id) });
   } else if (projHead && state.projects.some((x) => x.id === projHead.parentElement.dataset.proj)) {
     const pid = projHead.parentElement.dataset.proj;
     const i = state.projects.findIndex((x) => x.id === pid); const proj = state.projects[i];
-    items.push({ label: 'New conversation', run: () => newChat({ workspace: proj.path, checkoutMode: proj.checkoutMode || 'local' }) }, { sep: true },
-      { label: 'Move up', dis: i === 0, run: () => moveProjectBy(pid, -1) },
-      { label: 'Move down', dis: i === state.projects.length - 1, run: () => moveProjectBy(pid, 1) }, { sep: true },
-      { label: 'Project settings…', run: () => openProjectSettings(pid) },
+    items.push({ label: 'New Chat', run: () => newChat({ workspace: proj.path, checkoutMode: proj.checkoutMode || 'local' }) }, { sep: true },
+      { label: 'Move Up', dis: i === 0, run: () => moveProjectBy(pid, -1) },
+      { label: 'Move Down', dis: i === state.projects.length - 1, run: () => moveProjectBy(pid, 1) }, { sep: true },
+      { label: 'Project Settings…', run: () => openProjectSettings(pid) },
       { label: 'Remove from Projects…', run: () => removeProject(pid) });
   } else if (modelEl) {
     const key = modelEl.dataset.key; const pinned = (state.settings.pinnedModels || []).some((x) => x?.name && modelKey(x) === key);
-    items.push({ label: pinned ? 'Unpin' : 'Pin to the top', run: () => pinModel(key) }, ...($('[data-recent-x]', modelEl) ? [{ label: 'Remove from Recently used', run: () => forgetRecent(key) }] : []));
+    items.push({ label: pinned ? 'Unpin' : 'Pin to the Top', run: () => pinModel(key) }, ...($('[data-recent-x]', modelEl) ? [{ label: 'Remove from Recently Used', run: () => forgetRecent(key) }] : []));
   } else if (t.closest('#chat-title, #workspace-chip') && state.current) {
     openTopbarMenu(null, { x: e.clientX, y: e.clientY });
     return;
   } else {
     const pic = pictureAt(t); const link = t.closest('a[href]'); const to = link?.dataset.href || link?.href || pic?.source?.url || '';
-    if (pic) items.push({ label: 'Copy picture', run: () => copyPic(pic.src, pic.size) }, { label: 'Save picture', run: () => savePic(pic.src, pic.name) });
-    if (/^(?:https?|mailto):/i.test(to)) items.push(...(link ? [{ label: 'Open link', run: () => link.click() }] : []), { label: 'Copy link address', run: () => copyLink(to.replace(/^mailto:/i, '')) });
+    if (pic) items.push({ label: 'Copy Picture', run: () => copyPic(pic.src, pic.size) }, { label: 'Save Picture', run: () => savePic(pic.src, pic.name) });
+    if (/^(?:https?|mailto):/i.test(to)) items.push(...(link ? [{ label: 'Open Link', run: () => link.click() }] : []), { label: 'Copy Link Address', run: () => copyLink(to.replace(/^mailto:/i, '')) });
     if (items.length && (selected || msgEl)) items.push({ sep: true });
     if (selected) items.push({ label: 'Copy', key: 'Ctrl+C', run: () => navigator.clipboard.writeText(selected) });
     if (msgEl && state.current) {
       const m = state.current.messages.find((x) => `m-${x.id}` === msgEl.id);
-      if (m?.content) items.push({ label: 'Copy whole message', run: () => { navigator.clipboard.writeText(m.content); toast('Copied'); } });
+      if (m?.content) items.push({ label: 'Copy Whole Message', run: () => { navigator.clipboard.writeText(m.content); toast('Copied'); } });
       // The AI's file changes since one of your messages can be undone from it (lib/checkpoints.js).
-      if (m?.role === 'user' && state.current.fileChanges?.length && !isRunning(state.current.id)) items.push({ label: 'Undo file changes from here…', run: () => rewindChat(state.current, m.id) });
-      if (m && m.role !== 'event') items.push({ label: 'Fork chat from here', run: () => forkChat(state.current, m.id) });
+      if (m?.role === 'user' && state.current.fileChanges?.length && !isRunning(state.current.id)) items.push({ label: 'Undo File Changes from Here…', run: () => rewindChat(state.current, m.id) });
+      if (m && m.role !== 'event') items.push({ label: 'Fork Chat from Here', run: () => forkChat(state.current, m.id) });
     }
     if (items.at(-1)?.sep) items.pop();
-    if (state.current?.messages.length && !t.closest('#img-viewer')) items.push(...(items.length ? [{ sep: true }] : []), { label: 'New chat', key: 'Ctrl+N', run: newChat }, { label: 'Export this chat', run: () => exportSessions([state.current.id], false) });
+    if (state.current?.messages.length && !t.closest('#img-viewer')) items.push(...(items.length ? [{ sep: true }] : []), { label: 'New Chat', key: 'Ctrl+N', run: newChat }, { label: 'Export This Chat', run: () => exportSessions([state.current.id], false) });
   }
   if (items.length) popAt(e.clientX, e.clientY, items, (it) => it.run());
   else closePop();
@@ -13820,7 +13819,7 @@ if (/Electron/.test(navigator.userAgent)) document.documentElement.classList.add
   addEventListener('blur', sync); addEventListener('focus', sync);
 })();
 // ------------------------------------------------------------------ folder choosing (Windows folder picker)
-const PICK_TITLE = { folder: 'Choose a working folder', vault: 'Choose your Obsidian vault folder', attach: 'Add a folder to this chat' };
+const PICK_TITLE = { folder: 'Choose a Working Folder', vault: 'Choose Your Obsidian Vault Folder', attach: 'Add a Folder to This Chat' };
 async function pickFolderNative(start, purpose) {
   // The desktop app opens Windows' own folder picker directly (electron/preload.cjs).
   if (window.comedyDesktop?.pickFolder) {
@@ -13838,13 +13837,13 @@ async function chooseFolder(s) {
   s.workspace = picked; delete s.noFolder;
   const sum = state.sessions.find((x) => x.id === s.id); if (sum) sum.workspaceExists = true;
   touch(s, false, true); renderHeader(); renderSidebar();
-  toast(`Working folder: ${picked}`);
+  toast(`Working Folder: ${picked}`);
 }
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-browse]'); if (!b) return;
   const inp = $(b.dataset.browse);
   const picked = await pickFolderNative(inp?.value, b.dataset.purpose);
-  if (picked === undefined) toast('The folder picker is not available here. Type the path instead.', true);
+  if (picked === undefined) toast('The folder picker isn’t available here. Type the path instead.', true);
   else if (picked && inp) { inp.value = picked; inp.dispatchEvent(new Event('change', { bubbles: true })); }
 });
 
@@ -13923,7 +13922,7 @@ async function importMemories(raw) {
     items = Array.isArray(j) ? j : Array.isArray(j?.memories) ? j.memories : Array.isArray(j?.settings?.memories) ? j.settings.memories : null;
     if (!items) throw new Error('this file has no memories in it');
   } catch (e) {
-    if (/^\s*[[{]/.test(raw)) throw e.message.includes('no memories') ? e : new Error('the file is not valid JSON');
+    if (/^\s*[[{]/.test(raw)) throw e.message.includes('no memories') ? e : new Error('the file isn’t valid JSON');
     items = raw.split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter((l) => l && !l.startsWith('#'));
   }
   const list = [...(state.settings.memories || [])];
@@ -13947,10 +13946,10 @@ function openMemory(edit) {
   const list = state.settings.memories || [];
   if (edit !== undefined) {
     const k = list[edit] || { text: '', category: 'preference' };
-    openModal(`<h2>${list[edit] ? 'Edit memory' : 'New memory'}</h2><p class="sub">One fact, preference or rule per memory works best.</p>
+    openModal(`<h2>${list[edit] ? 'Edit Memory' : 'New Memory'}</h2><p class="sub">One fact, preference or rule per memory works best.</p>
       <div class="field"><label>What should be remembered?</label><textarea id="mem-text" placeholder="${esc(T('I use {0} and prefer short answers.', osWords(state.info.platform).name))}">${esc(k.text)}</textarea></div>
       <div class="field-row"><div class="field"><label>Kind</label><select id="mem-cat">${MEM_CATS.map((c) => `<option ${k.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
-        <div class="field"><label>For</label><select id="mem-scope"><option value="">${esc(T('Every chat'))}</option>${[...new Set([k.project, state.current?.workspace].filter(Boolean))].map((w) => `<option value="${esc(w)}" ${sameFolder(k.project, w) ? 'selected' : ''} class="notranslate">${esc(T('Only {0}', wsName(w)))}</option>`).join('')}</select></div></div>
+        <div class="field"><label>For</label><select id="mem-scope"><option value="">${esc(T('Every Chat'))}</option>${[...new Set([k.project, state.current?.workspace].filter(Boolean))].map((w) => `<option value="${esc(w)}" ${sameFolder(k.project, w) ? 'selected' : ''} class="notranslate">${esc(T('Only {0}', wsName(w)))}</option>`).join('')}</select></div></div>
       <div class="modal-actions"><button class="btn" data-x="back">Back</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
       el.querySelector('[data-x=back]').onclick = () => openMemory();
       el.querySelector('[data-x=save]').onclick = async () => {
@@ -13967,15 +13966,15 @@ function openMemory(edit) {
   }
   const rows = list.map((k, i) => `<div class="model-row" data-i="${i}" style="${k.muted ? 'opacity:.55' : ''}"><div class="grow"><div class="mr-name notranslate" style="font-weight:500;white-space:normal">${esc(k.text)}</div>
       <div class="mr-info">${esc([T(k.category), T(k.source === 'auto' ? 'saved by auto-memory' : k.source === 'agent' ? 'saved by the agent' : 'saved by you'), k.muted ? T('paused') : ''].filter(Boolean).join(' · '))}${k.project ? ` · <span class="notranslate">${esc(T('only {0}', wsName(k.project)))}</span>` : ''}</div></div>
-    <input type="checkbox" class="switch" data-k="on" ${k.muted ? '' : 'checked'} title="Use this memory">
+    <input type="checkbox" class="switch" data-k="on" ${k.muted ? '' : 'checked'} title="Use This Memory">
     <button class="btn small" data-k="edit">Edit</button><button class="btn small danger" data-k="del">Delete</button></div>`).join('');
-  openModal(`<h2>Memory</h2><p class="sub">Things Comedy Harness remembers about you across chats. They are added to every conversation and travel with your settings when you export.</p>
+  openModal(`<h2>Memory</h2><p class="sub">Things Comedy Harness remembers about you across chats. They are added to every chat and travel with your settings when you export.</p>
     <label class="mm-row" style="border:0;padding:0 0 12px"><span>Tidy by themselves once a day<small>A model merges memories that say the same thing and drops ones that are out of date. Tidy up shows what it would change first.</small></span><input type="checkbox" class="switch" id="mem-tidy" ${state.settings.memoryTidy ? 'checked' : ''}></label>
     <label class="mm-row" style="border:0;padding:0 0 12px"><span>${esc(T('Consolidate memories while idle (Auto-Dream)'))}<small>${esc(T('After 15 minutes with nothing running, at most every 6 hours: merges memories that say the same thing, keeps the newer of two that disagree and drops expired ones. No model call.'))}</small></span><input type="checkbox" class="switch" id="mem-dream" ${state.settings.memoryConsolidation ? 'checked' : ''}></label>
-    <label class="mm-row" style="border:0;padding:0 0 12px"><span>Auto-memory<small>Saves lasting things you tell it about yourself: facts, preferences and standing rules (“always…”, “from now on…”). Questions, searches and one-off tasks are never saved and don’t cost an extra model call.</small></span><input type="checkbox" class="switch" id="mem-auto" ${state.settings.autoMemory ? 'checked' : ''}></label>
+    <label class="mm-row" style="border:0;padding:0 0 12px"><span>Auto-Memory<small>Saves lasting things you tell it about yourself: facts, preferences and standing rules (“always…”, “from now on…”). Questions, searches and one-off tasks are never saved and don’t cost an extra model call.</small></span><input type="checkbox" class="switch" id="mem-auto" ${state.settings.autoMemory ? 'checked' : ''}></label>
     ${rows || '<p class="empty-note">Nothing remembered yet. Add something, turn on auto-memory, or just tell the agent “remember that…”.</p>'}
     <input type="file" id="mem-file" accept=".json,.txt,.md,application/json,text/plain" hidden>
-    <div class="modal-actions">${list.length ? '<button class="btn danger" data-x="clear">Forget everything</button>' : ''}${list.length >= 3 ? '<button class="btn" data-x="tidy">Tidy up…</button>' : ''}${list.length >= 2 ? `<button class="btn" data-x="dream">${esc(T('Consolidate now'))}</button>` : ''}<button class="btn" data-x="import" title="Add memories from a memory file. Nothing you have is removed.">${ic('upload')} Import</button>${list.length ? `<button class="btn" data-x="export" title="Save your memories to a file">${ic('download')} Export</button>` : ''}<span class="spacer"></span><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="new">Add memory</button></div>`, (el) => {
+    <div class="modal-actions">${list.length ? '<button class="btn danger" data-x="clear">Forget Everything</button>' : ''}${list.length >= 3 ? '<button class="btn" data-x="tidy">Tidy Up…</button>' : ''}${list.length >= 2 ? `<button class="btn" data-x="dream">${esc(T('Consolidate Now'))}</button>` : ''}<button class="btn" data-x="import" title="Add memories from a memory file. Nothing you have is removed.">${ic('upload')} Import</button>${list.length ? `<button class="btn" data-x="export" title="Save Your Memories to a File">${ic('download')} Export</button>` : ''}<span class="spacer"></span><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="new">Add Memory</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = closeModal;
     const exp = el.querySelector('[data-x=export]');
     if (exp) exp.onclick = () => exportMemories();
@@ -13985,8 +13984,8 @@ function openMemory(edit) {
       if (!file.files.length) return;
       try {
         const r = await importMemories(await file.files[0].text());
-        toast(r.added || r.updated ? T('Imported memories: {0} new, {1} updated, {2} skipped', num(r.added), num(r.updated), num(r.skipped || 0)) : 'No new memories in that file.');
-      } catch (e) { toast(`Could not import: ${e.message}`, true); }
+        toast(r.added || r.updated ? T('Imported memories: {0} new, {1} updated, {2} skipped', num(r.added), num(r.updated), num(r.skipped || 0)) : 'No new memories in that file');
+      } catch (e) { toast(`Couldn’t import: ${e.message}`, true); }
       openMemory();
     };
     el.querySelector('[data-x=new]').onclick = () => openMemory(-1);
@@ -13998,14 +13997,14 @@ function openMemory(edit) {
       dream.disabled = true;
       // First what it would change (nothing is written), then the same pass for real.
       const r = await api('/api/memories/consolidate', { method: 'POST', body: JSON.stringify({ dryRun: true }) }).catch((e) => ({ ok: false, error: e.message }));
-      if (!r.ok) { toast(r.skipped === 'already_running' ? T('Consolidation is already running.') : r.error || T('It did not work.'), true); openMemory(); return; }
+      if (!r.ok) { toast(r.skipped === 'already_running' ? T('Consolidation is already running.') : r.error || T('It didn’t work.'), true); openMemory(); return; }
       if (!r.changed) { toast(T('Nothing to consolidate: no repeats, disagreements or expired memories.')); openMemory(); return; }
       const lines = [...(r.merges || []).map((g) => `${T('Merge')}: ${g.from.map((t) => `“${t}”`).join(' + ')} → “${g.text}”`),
         ...(r.contradictions || []).map((c) => `${T('Keep the newer')}: “${c.keptText}” · ${T('Delete')}: “${c.droppedText}”`),
         ...(r.pruned || []).map((d) => `${T('Delete')}: “${d.text}”${d.why ? ` (${d.why})` : ''}`)];
       if (await confirmDialog(T('Consolidate memories?'), lines.join('\n\n'), T('Apply'))) {
         const a = await api('/api/memories/consolidate', { method: 'POST', body: JSON.stringify({ apply: true }) }).catch((e) => ({ ok: false, error: e.message }));
-        if (!a.ok) toast(a.error || T('It did not work.'), true);
+        if (!a.ok) toast(a.error || T('It didn’t work.'), true);
         state.settings = await api('/api/settings');
       }
       openMemory();
@@ -14021,7 +14020,7 @@ function openMemory(edit) {
       openMemory();
     };
     const clear = el.querySelector('[data-x=clear]');
-    if (clear) clear.onclick = async () => { if (await confirmDialog('Forget everything?', `All ${list.length} memories will be deleted. This can’t be undone.`, 'Forget everything')) await putSettings({ memories: [] }); openMemory(); };
+    if (clear) clear.onclick = async () => { if (await confirmDialog('Forget everything?', `All ${list.length} memories will be deleted. This can’t be undone.`, 'Forget Everything')) await putSettings({ memories: [] }); openMemory(); };
     el.querySelectorAll('.model-row').forEach((row) => {
       const i = +row.dataset.i;
       row.querySelector('[data-k=on]').onchange = async (e) => { await putSettings({ memories: list.map((x, j) => (j === i ? { ...x, muted: !e.target.checked } : x)) }); openMemory(); };
@@ -14198,9 +14197,9 @@ function bindEvents() {
       ${chk('d-close', d.closeToTray, 'Closing the window keeps it running in the tray')}
       ${chk('d-login', d.openAtLogin, 'Start at login (in the tray, without a window)')}
       ${chk('d-links', d.links, 'Open comedy:// links (from notifications and other apps) in Comedy Harness')}
-      <div class="field" style="margin-top:12px"><label for="d-hotkey">${esc(T('Quick Entry shortcut (works in every app; empty turns it off)'))}</label><input type="text" id="d-hotkey" class="mono notranslate" value="${esc(d.hotkey)}" placeholder="Ctrl+Alt+Space" spellcheck="false"></div>
-      <div class="field" style="margin-top:12px"><label for="d-feed">${esc(T('Update feed (an https address of a JSON file with version and url; empty: no checks)'))}</label><input type="text" id="d-feed" class="mono notranslate" value="${esc(d.updateFeed)}" placeholder="https://example.com/comedy-harness/latest.json" spellcheck="false"></div>
-      <div class="modal-actions"><button class="btn" data-x="check">${esc(T('Check for updates'))}</button><button class="btn" data-x="no">Cancel</button><button class="btn primary" data-x="yes">Save</button></div>`, (el) => {
+      <div class="field" style="margin-top:12px"><label for="d-hotkey">${esc(T('Quick Entry Shortcut (works in every app; empty turns it off)'))}</label><input type="text" id="d-hotkey" class="mono notranslate" value="${esc(d.hotkey)}" placeholder="Ctrl+Alt+Space" spellcheck="false"></div>
+      <div class="field" style="margin-top:12px"><label for="d-feed">${esc(T('Update Feed (an https address of a JSON file with version and url; empty: no checks)'))}</label><input type="text" id="d-feed" class="mono notranslate" value="${esc(d.updateFeed)}" placeholder="https://example.com/comedy-harness/latest.json" spellcheck="false"></div>
+      <div class="modal-actions"><button class="btn" data-x="check">${esc(T('Check for Updates'))}</button><button class="btn" data-x="no">Cancel</button><button class="btn primary" data-x="yes">Save</button></div>`, (el) => {
       el.querySelector('[data-x=no]').onclick = closeModal;
       const read = () => ({ tray: $('#d-tray', el).checked, closeToTray: $('#d-close', el).checked, openAtLogin: $('#d-login', el).checked, links: $('#d-links', el).checked, hotkey: $('#d-hotkey', el).value.trim(), updateFeed: $('#d-feed', el).value.trim() });
       el.querySelector('[data-x=yes]').onclick = async () => {
@@ -14213,7 +14212,7 @@ function bindEvents() {
       el.querySelector('[data-x=check]').onclick = async () => {
         await putSettings({ desktop: read() });
         const r = await window.comedyDesktop.checkUpdates().catch(() => null);
-        if (!r?.ok) toast(r?.reason === 'no-feed' ? T('Set an update feed first.') : T('Could not check: {0}', r?.reason || ''), true);
+        if (!r?.ok) toast(r?.reason === 'no-feed' ? T('Set an update feed first.') : T('Couldn’t check: {0}', r?.reason || ''), true);
         else if (r.newer) { toast(T('Comedy Harness {0} is available (you have {1}).', r.latest, r.current)); if (r.url) window.open(r.url, '_blank', 'noopener'); }
         else toast(T('Comedy Harness is up to date ({0}).', r.current));
       };
@@ -14227,15 +14226,15 @@ function bindEvents() {
     const ws = state.current && !state.current.noFolder ? state.current.workspace || '' : '';
     const load = () => api(`/api/lsp/status${ws ? `?workspace=${encodeURIComponent(ws)}` : ''}`).catch(() => ({ servers: {}, tools: { tools: [] } }));
     // Node.js, Go, the .NET SDK and Java last: the npm tools and REA, gopls, csharp-ls and jdtls run on them (and gofmt and dotnet format come with them).
-    const GROUPS = [['server', 'Language servers'], ['formatter', 'Formatters'], ['other', 'CodeGraph, RTK and REA'], ['toolchain', 'What they run on', 'Downloaded only when something above needs it and this PC has none.']];
+    const GROUPS = [['server', 'Language Servers'], ['formatter', 'Formatters'], ['other', 'CodeGraph, RTK and REA'], ['toolchain', 'What They Run On', 'Downloaded only when something above needs it and this PC has none.']];
     const stateText = (t) => {
       if (t.state === 'ready') return T('{0} ({1})', [t.program, t.version].filter(Boolean).join(' ') || T('found'), T(t.where));
       if (t.state === 'installing') return T('Installing');
-      if (t.state === 'queued') return T('Waiting to install');
+      if (t.state === 'queued') return T('Waiting to Install');
       if (t.state === 'needs') return T('Needs {0}', T(t.needs));
       if (t.state === 'comes-with') return T('Comes with {0}', T(t.comesWith));
       if (t.state === 'off') return T('off');
-      if (t.state === 'not-needed') return T('Not needed');
+      if (t.state === 'not-needed') return T('Not Needed');
       if (t.state === 'optional') return T('not on this PC');
       if (t.state === 'failed') return T('Installing failed: {0}', t.error);
       return T('not on this PC');
@@ -14250,16 +14249,16 @@ function bindEvents() {
     // The project's formatters (lib/formatter.js): found by their config files.
     const fmts = (st.formatters || []).map((f) => `<li><b class="notranslate">${esc(f.label)}</b> <span class="muted notranslate">${esc(f.config)}</span>: ${esc(T(f.installed ? 'ready' : 'config found, program not installed'))}</li>`).join('');
     const custom = cfg.lspServers && Object.keys(cfg.lspServers).length ? JSON.stringify(cfg.lspServers, null, 2) : '';
-    const installBtn = (s2) => `<button class="btn" data-x="install" ${s2.tools?.running || !missingCount(s2) ? 'disabled' : ''}>${esc(s2.tools?.running ? T('Installing') : T('Install missing ({0})', missingCount(s2)))}</button>`;
-    openModal(`<h2 data-lsp="1">${esc(T('Code intelligence'))}</h2>
+    const installBtn = (s2) => `<button class="btn" data-x="install" ${s2.tools?.running || !missingCount(s2) ? 'disabled' : ''}>${esc(s2.tools?.running ? T('Installing') : T('Install Missing ({0})', missingCount(s2)))}</button>`;
+    openModal(`<h2 data-lsp="1">${esc(T('Code Intelligence'))}</h2>
       <p class="sub">${esc(T('With language servers the AI can see a file’s errors, find where a name is defined and used, and preview a rename (the lsp tool).'))}</p>
       <div id="ci-tools">${list(st)}</div>
       ${st.node ? '' : `<p class="muted" style="font-size:12px">${esc(T('Language servers need Node.js on this PC (nodejs.org).'))}</p>`}
       <label class="check" style="margin-top:12px"><input type="checkbox" id="ci-auto" ${cfg.codeToolsAuto !== false ? 'checked' : ''}> <span><b>${esc(T('Install missing ones by themselves'))}</b> ${esc(T('A few seconds after the app starts, a program this PC is missing is downloaded into Comedy Harness’s data folder. One you installed yourself is used as it is. The Update button brings them all up to date.'))}</span></label>
       <label class="check"><input type="checkbox" id="ci-diag" ${cfg.editDiagnostics !== false ? 'checked' : ''}> <span><b>${esc(T('Check each changed file for errors'))}</b> ${esc(T('After the AI changes a file, the language server’s errors and warnings come back with the change, so it can fix them right away.'))}</span></label>
       <label class="check"><input type="checkbox" id="ci-fmt" ${cfg.autoFormat ? 'checked' : ''}> <span><b>${esc(T('Format changed files with the project’s formatter'))}</b> ${esc(T('When the project has a formatter’s config file, the project’s own copy of it runs, else yours, else Comedy Harness’s. A project can turn it on or off in .comedy/settings.local.json.'))}</span></label>
-      ${ws ? `<div class="help" style="margin:2px 0 0 26px">${fmts ? `${esc(T('In this project:'))}<ul class="lsp-list" style="margin-top:2px">${fmts}</ul>` : esc(T('No formatter config in this project.'))}${typeof st.autoFormat === 'boolean' && st.autoFormat !== !!cfg.autoFormat ? ` ${esc(T(st.autoFormat ? 'This project turns formatting on.' : 'This project turns formatting off.'))}` : ''}</div>` : ''}
-      <div class="field" style="margin-top:12px"><label for="ci-servers">${esc(T('More language servers (JSON)'))}</label><textarea id="ci-servers" class="mono notranslate" rows="4" spellcheck="false" placeholder='{ "zig": { "command": "zls", "extensions": [".zig"] } }'>${esc(custom)}</textarea>
+      ${ws ? `<div class="help" style="margin:2px 0 0 26px">${fmts ? `${esc(T('In this project:'))}<ul class="lsp-list" style="margin-top:2px">${fmts}</ul>` : esc(T('No formatter config in this project'))}${typeof st.autoFormat === 'boolean' && st.autoFormat !== !!cfg.autoFormat ? ` ${esc(T(st.autoFormat ? 'This project turns formatting on.' : 'This project turns formatting off.'))}` : ''}</div>` : ''}
+      <div class="field" style="margin-top:12px"><label for="ci-servers">${esc(T('More Language Servers (JSON)'))}</label><textarea id="ci-servers" class="mono notranslate" rows="4" spellcheck="false" placeholder='{ "zig": { "command": "zls", "extensions": [".zig"] } }'>${esc(custom)}</textarea>
         <div class="help">${esc(T('A server on this PC for another language, or settings for a built-in one ({ "py": { "disabled": true } }). Comedy Harness never downloads these.'))}</div></div>
       <div class="modal-actions"><span id="ci-install">${installBtn(st)}</span><div class="spacer"></div><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
       el.querySelector('[data-x=close]').onclick = closeModal;
@@ -14287,7 +14286,7 @@ function bindEvents() {
       el.querySelector('[data-x=save]').onclick = async () => {
         const raw = el.querySelector('#ci-servers').value.trim();
         let lspServers = {};
-        if (raw) { try { lspServers = JSON.parse(raw); if (!lspServers || typeof lspServers !== 'object' || Array.isArray(lspServers)) throw new Error(); } catch { toast(T('More language servers: that is not a JSON object.'), true); return; } }
+        if (raw) { try { lspServers = JSON.parse(raw); if (!lspServers || typeof lspServers !== 'object' || Array.isArray(lspServers)) throw new Error(); } catch { toast(T('More language servers: that isn’t a JSON object.'), true); return; } }
         const auto = el.querySelector('#ci-auto').checked;
         const turnedOn = auto && cfg.codeToolsAuto === false;
         await putSettings({ codeToolsAuto: auto, editDiagnostics: el.querySelector('#ci-diag').checked, autoFormat: el.querySelector('#ci-fmt').checked, lspServers });
@@ -14311,33 +14310,33 @@ function bindEvents() {
       browsers = br;
       const found = br?.browsers || [];
       const needsRepair = !!st.manifest && !st.setup;
-      const line = st.connected ? T('Connected: {0}', st.browsers.map((b) => `${b.browser}${b.version ? ` ${b.version}` : ''}`).join(', ')) : st.setup ? T('Set up, but no browser is connected yet.') : needsRepair ? T('The setup is out of date. Set up again to repair it.') : T('Not set up.');
+      const line = st.connected ? T('Connected: {0}', st.browsers.map((b) => `${b.browser}${b.version ? ` ${b.version}` : ''}`).join(', ')) : st.setup ? T('Set up, but no browser is connected yet.') : needsRepair ? T('The setup is out of date. Set up again to repair it.') : T('Not set up');
       const dir = `<div style="display:flex;align-items:center;gap:8px;margin:2px 0"><code class="notranslate" style="word-break:break-all;flex:1">${esc(st.extensionDir || '')}</code><button class="btn small" data-x="copy">${esc(T('Copy'))}</button></div>`;
       const steps = st.connected || !st.node ? '' : `<p style="margin:12px 0 4px"><b>${esc(T('Set it up in a few clicks'))}</b></p>
         <ol style="font-size:13px;line-height:1.7;margin:0 0 0 18px;padding:0">
-          <li>${found.length ? found.map((b) => `<button class="btn small${found.length === 1 ? ' primary' : ''}" data-open="${esc(b.name)}">${esc(T('Set up in {0}', b.name))}</button>`).join(' ') : `<button class="btn small primary" data-x="setup">${esc(st.setup ? T('Set up again') : T('Set up'))}</button>`}
+          <li>${found.length ? found.map((b) => `<button class="btn small${found.length === 1 ? ' primary' : ''}" data-open="${esc(b.name)}">${esc(T('Set Up in {0}', b.name))}</button>`).join(' ') : `<button class="btn small primary" data-x="setup">${esc(st.setup ? T('Set Up Again') : T('Set Up'))}</button>`}
             <div class="help">${esc(found.length ? T('It sets the bridge up, copies the folder below and opens that browser’s extensions page.') : T('Open the browser’s extensions page (chrome://extensions, edge://extensions) and turn on Developer mode.'))}</div></li>
           ${found.length ? `<li>${esc(T('In that page, turn on Developer mode.'))}</li>` : ''}
           <li>${esc(T('Click “Load unpacked”, paste the folder (it is copied already) and choose it:'))} ${dir}</li></ol>
-        <p class="muted" style="font-size:12px;margin:8px 0 0">${esc(T('This turns green by itself when the extension connects. If it does not within a minute, restart the browser.'))}</p>`;
-      openModal(`<h2 data-ub="1">${esc(T('Your browser'))}</h2>
+        <p class="muted" style="font-size:12px;margin:8px 0 0">${esc(T('This turns green by itself when the extension connects. If it doesn’t within a minute, restart the browser.'))}</p>`;
+      openModal(`<h2 data-ub="1">${esc(T('Your Browser'))}</h2>
         <p class="sub">${esc(T('With the Comedy Harness Bridge extension the AI can use your own Chrome, Edge, Brave or Vivaldi, where you are signed in: read a tab, click, type, take a screenshot. You are asked before every action, and it never types passwords. You can pause it any time from the extension’s button.'))}</p>
         <p style="margin:8px 0"><span class="dot ${st.connected ? 'ok' : ''}"></span> ${esc(line)}</p>
         ${steps}
         ${st.node ? '' : `<p class="muted" style="font-size:12px">${esc(T('The bridge needs Node.js on this PC (nodejs.org) to run its small helper.'))}</p>`}
-        <div class="modal-actions"><button class="btn" data-x="close">Close</button>${st.setup ? `<button class="btn" data-x="remove">${esc(T('Remove'))}</button><button class="btn" data-x="folder">${esc(T('Show folder'))}</button>` : ''}${st.node && st.setup ? `<button class="btn" data-x="setup">${esc(T('Set up again'))}</button>` : ''}</div>`, (el) => {
+        <div class="modal-actions"><button class="btn" data-x="close">Close</button>${st.setup ? `<button class="btn" data-x="remove">${esc(T('Remove'))}</button><button class="btn" data-x="folder">${esc(T('Show Folder'))}</button>` : ''}${st.node && st.setup ? `<button class="btn" data-x="setup">${esc(T('Set Up Again'))}</button>` : ''}</div>`, (el) => {
         el.querySelector('[data-x=close]').onclick = closeModal;
         const on = (k, fn) => { el.querySelectorAll(`[data-x=${k}]`).forEach((b) => { b.onclick = fn; }); };
         const copyDir = () => navigator.clipboard.writeText(st.extensionDir || '').then(() => true, () => false);
         const setUp = async (again) => {
           if (st.setup && !again) return true;
-          if (!st.setup && !(await confirmDialog(T('Set up the browser bridge?'), T('This copies the extension and a small helper into Comedy Harness’s data folder and registers the helper with the browsers on this PC that can use it (Chrome, Edge, Brave, Chromium, Vivaldi), in your own user settings; no admin.'), T('Set up')))) { show(); return false; }
+          if (!st.setup && !(await confirmDialog(T('Set up the browser bridge?'), T('This copies the extension and a small helper into Comedy Harness’s data folder and registers the helper with the browsers on this PC that can use it (Chrome, Edge, Brave, Chromium, Vivaldi), in your own user settings; no admin.'), T('Set Up')))) { show(); return false; }
           const r = await api('/api/userbrowser/setup', { method: 'POST', body: '{}' }).catch((err) => ({ error: err.message }));
           if (r.error) { toast(r.error, true); show(); return false; }
           state.settings.userBrowser = true;
           return true;
         };
-        on('copy', async () => { if (await copyDir()) toast(T('Copied the folder.')); });
+        on('copy', async () => { if (await copyDir()) toast(T('Copied the folder')); });
         on('folder', () => api('/api/fs/reveal', { method: 'POST', body: JSON.stringify({ path: st.extensionDir }) }).catch(() => {}));
         on('setup', async () => {
           if (!(await setUp(true))) return;
@@ -14585,7 +14584,7 @@ function bindEvents() {
     if (it) pickMenuItem(it, 'click');
   };
   $('#send-btn').onclick = () => send();
-  // The + button opens a small menu: "Add files or photos" (the file picker) and "Add folder".
+  // The + button opens a small menu: "Add Files or Photos" (the file picker) and "Add Folder".
   const attachMenu = $('#attach-menu');
   const closeAttachMenu = () => { attachMenu.classList.add('hidden'); $('#attach-btn').setAttribute('aria-expanded', 'false'); };
   $('#attach-btn').onclick = () => {
@@ -14717,7 +14716,7 @@ function bindEvents() {
     if (act === 'fork' && m) { forkChat(s, m.id); return; }
     if (act === 'trace' && m) { if (!traceOpen.delete(m.id)) traceOpen.add(m.id); updateMessageEl(s, m); return; }
     if (act === 'saveas') {
-      openModal(`<h2>${esc(T('Save this reply as'))}</h2><div class="aux-actions" style="margin-top:10px"><button class="btn" data-k="docx">${esc(T('Word document'))}</button><button class="btn" data-k="pdf">PDF</button><button class="btn" data-k="md">Markdown</button></div><div class="modal-actions"><button class="btn" data-x="close">Cancel</button></div>`, (el) => {
+      openModal(`<h2>${esc(T('Save This Reply As'))}</h2><div class="aux-actions" style="margin-top:10px"><button class="btn" data-k="docx">${esc(T('Word Document'))}</button><button class="btn" data-k="pdf">PDF</button><button class="btn" data-k="md">Markdown</button></div><div class="modal-actions"><button class="btn" data-x="close">Cancel</button></div>`, (el) => {
         el.querySelector('[data-x=close]').onclick = closeModal;
         el.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => { closeModal(); saveReplyAs(m, b.dataset.k); });
       });
@@ -14742,7 +14741,7 @@ function bindEvents() {
   document.addEventListener('pointerdown', (e) => { eatClick = !!openSelect() && !e.target.closest?.('select'); }, true);
   document.addEventListener('click', (e) => { if (eatClick) { eatClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
 
-  // shortcuts: yours (Settings → General → Keyboard shortcuts), or the defaults
+  // shortcuts: yours (Settings → General → Keyboard Shortcuts), or the defaults
   document.addEventListener('keydown', (e) => {
     const action = keyAction(e);
     if (action && KEY_ACTIONS[action] && !(action === 'findInPage' && !window.comedyFind) && !(e.target.closest?.('#keys-modal'))) { e.preventDefault(); KEY_ACTIONS[action].run(); return; }

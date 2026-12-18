@@ -48,7 +48,7 @@ test('a search has its sites, pages read together are one step, a failed one sta
   const res = { 1: { content: RESULTS, ok: true, ms: 5 }, 2: { content: 'Title: One\n\ntext', ok: true }, 3: { content: 'Title: Two\n\ntext', ok: true }, 4: { content: 'Error: timed out', ok: false } };
   const steps = line.joinReads(line.messageSteps(m, { result: (tc) => res[tc.id] }));
   assert.deepEqual(steps.map((s) => [s.kind, s.state, (s.sites || []).length]), [['thought', 'done', 0], ['search', 'done', 4], ['read', 'done', 2], ['read', 'bad', 1]], 'read_file keeps its own card');
-  assert.equal(line.lineTitle(steps, { T }), 'Thinking and search');
+  assert.equal(line.lineTitle(steps, { T }), 'Thinking and Search');
   const html = line.lineHtml(steps, { key: 'k', ...ctx });
   assert.match(html, /Searched the web for “cats”/); assert.match(html, /Sources read/); assert.match(html, /Couldn’t open down\.example/);
   assert.match(html, /data-tl-more="k\.1"[^>]*>.*\+1</s, 'three sites and the rest behind a button');
@@ -206,7 +206,7 @@ test('in the app: one block, your pictures and the AI\'s in one viewer, pink too
     const view = await js(`const look = () => { const v = $('#img-viewer'); return v && [v.querySelector('.iv-cap').firstChild.data, v.querySelector('.iv-count').textContent, v.querySelector('.iv-hint')?.textContent || '']; };
       const out = []; const key = async (k) => { document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); await wait(250); out.push(look()); };
       $('#m-m3 .tool-shot').click(); await wait(250); out.push(look()); await key('ArrowRight'); await key('ArrowLeft'); $('.iv-turn.next').click(); await wait(250); out.push(look()); await key('Escape'); return out;`);
-    const ai = ['What it looks like now', '2 / 2', '']; const mine = ['mine.svg', '1 / 2', 'Sent pictures can only be looked at. To change one, press Edit on your message.'];
+    const ai = ['What It Looks Like Now', '2 / 2', '']; const mine = ['mine.svg', '1 / 2', 'Sent pictures can only be looked at. To change one, press Edit on your message.'];
     assert.deepEqual(view, [ai, mine, ai, mine, null]);
   } finally { e.destroy(); srv.kill(); }
 });

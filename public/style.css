@@ -313,7 +313,7 @@ input[type=checkbox]:not(.switch):focus-visible, input[type=radio]:focus-visible
 .think { border-left: 2px solid color-mix(in srgb, var(--violet) 45%, transparent); margin: 4px 0 12px; padding: 1px 0 1px 13px; color: var(--muted); font-size: 13.5px; }
 .think summary { cursor: pointer; font-weight: 600; color: var(--violet); list-style: none; font-size: 13px; }
 .think summary::-webkit-details-marker { display: none; }
-/* ---- Thinking and search (public/thoughtline.js): thoughts and web look-ups as one line of steps. A step's mark is a
+/* ---- Thinking and Search (public/thoughtline.js): thoughts and web look-ups as one line of steps. A step's mark is a
    round of an odd number of screen pixels, so the line under it (1 pixel) runs through its exact middle. */
 .msg:empty { display: none; } /* its steps are in the next message's block */
 .tl { margin: 4px 0 12px; font-size: 13.5px; }
@@ -724,7 +724,7 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
 .model-row .mr-name.mono { font-family: var(--mono); font-size: 13px; }
 .model-row .mr-info { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
 .model-row .grow { flex: 1; min-width: 0; }
-/* Settings → Models & keys: the model sources beside API keys (public/modelsources.js) */
+/* Settings → Models & Keys: the model sources beside API keys (public/modelsources.js) */
 .ms-actions { margin-top: 10px; }
 .le-engine { align-items: flex-start; }
 .le-engine > .btn { margin-top: 2px; }
@@ -735,7 +735,7 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
 .ca-h { font-size: 14px; font-weight: 600; margin: 0 0 4px; }
 .ca-acct > .btn { margin-top: 2px; }
 .warn-note { margin: 2px 0 12px; border-left-color: var(--accent); color: var(--text); }
-/* Settings → Code intelligence: each language's server, the project's formatters */
+/* Settings → Code Intelligence: each language's server, the project's formatters */
 .lsp-list { font-size: 13px; line-height: 1.7; margin: 8px 0 0 18px; padding: 0; }
 .badge.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
 /* Settings → General: the Comedy Harness folder; Storage & traces and Webhooks (public/settingsmore.js) */
@@ -1035,7 +1035,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb { border-color: var(--acce
 .perm-preset .pp-check .ic { width: 17px; height: 17px; display: block; }
 .perm-switch > span:first-child { min-width: 0; }
 .perm-ctl { display: flex; justify-content: flex-end; align-items: center; flex: none; }
-/* "Internet & browser" uses exactly the External files control: same height, same width (set from app.js), same buttons. */
+/* "Internet & Browser" uses exactly the External files control: same height, same width (set from app.js), same buttons. */
 .perm-ctl .seg button { flex: 1 1 auto; }
 .perm-pop-foot .aux-mini { height: 28px; }
 
@@ -1051,7 +1051,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb { border-color: var(--acce
 /* ---- Side panel head: tabs and the close button share one vertical center */
 .panel-head { align-items: center; padding: 10px 10px 10px 12px; }
 #close-panel { margin-top: 0; }
-/* Tabs use the same control as "External files" (.seg): 2px inset, 9px/7px corners, 26px buttons, 12.5px text. */
+/* Tabs use the same control as "External Files" (.seg): 2px inset, 9px/7px corners, 26px buttons, 12.5px text. */
 .aux-tabs { gap: var(--g2, 2px); padding: 2px; border-radius: 9px; background: var(--hover); border: 0; }
 /* The tabs fill the head up to the close button (three equal columns, labels centred), so there is no empty
    gap between them and the ×. The 2px inset on every side stays like the External files control. */
@@ -1587,12 +1587,12 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .ev-open { padding-top: 0.8px; padding-bottom: 0.8px; }                                                                    /* 23 px */
 .msg .meta button { padding-top: 2.4px; padding-bottom: 2.4px; }                                                                     /* 27 px */
 .perm-pop-foot .aux-mini { height: round(28.8px, var(--dp2, 2px)); }                                                                   /* 36 px */
-.aux-mini > .ic.sm { width: round(12.8px, var(--dp2, 2px)); height: round(12.8px, var(--dp2, 2px)); }                                  /* 16 px: the 30 px pill is even (Scan again) */
+.aux-mini > .ic.sm { width: round(12.8px, var(--dp2, 2px)); height: round(12.8px, var(--dp2, 2px)); }                                  /* 16 px: the 30 px pill is even (Scan Again) */
 .code-wrap .code-head .icon-btn { padding-top: 3.2px; padding-bottom: 3.2px; }                                                       /* 28 px */
 .menu .m-item { min-height: calc(round(36px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); padding-top: 0; padding-bottom: 0; } /* 45 px, 14.5px text */
 .menu.ctx .m-item { min-height: round(36.8px, var(--dp2, 2px)); }                                                                       /* 46 px, 13.5px text */
 .menu .m-item:has(.mi-text small), .menu .m-item.m-note { padding-top: 7px; padding-bottom: 7px; }                                    /* two-line items keep their padding */
-/* The picture and video shape list (+ → Picture and video shape, the chip beside +): ten two-line rows, closer together
+/* The picture and video shape list (+ → Picture and Video Shape, the chip beside +): ten two-line rows, closer together
    than a usual menu's, so it fits above the box on the home screen of a 1080p screen at 125% without scrolling.
    Wide enough for the Default row on one line in English. */
 .menu.pop.ratio-pop { max-width: 360px; }
@@ -1724,7 +1724,7 @@ html.desktop .tip { -webkit-app-region: no-drag; }
 .menu .m-item > span:first-child { flex: 0 1 auto; max-width: 62%; }
 .menu .m-item > small { margin-left: 0; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; line-height: normal; }
 
-/* ---- Settings → Models & keys → Context length (ctxFieldHtml in app.js), laid out like Ollama's own setting and
+/* ---- Settings → Models & Keys → Context Length (ctxFieldHtml in app.js), laid out like Ollama's own setting and
    spaced from a measured crop of it at 125%: a 20px icon, 12px gap, then the title, a gray line, the slider and its
    stop labels in one column.
    - Title 14px (13 capital rows) on a normal line is 25 px; the icon box is odd 25 px too and centred on that row,
@@ -2027,8 +2027,8 @@ body.br-live #toasts { right: calc(100vw - var(--br-left, 100vw) + 20px); }
 .up-pill > .ic { width: var(--odd-17); height: var(--odd-17); color: currentColor; display: block; }
 .up-pill > span { line-height: normal; }
 
-/* ---- Settings → General: IDE connection (ACP) rows. Every row is as tall as its button (35 px), with the same 6 px
-   between rows and before "Check the connection" (the 2 px gap was 2.5 screen px at 125%, so rows sat 2 and 3 px apart). */
+/* ---- Settings → General: IDE Connection (ACP) rows. Every row is as tall as its button (35 px), with the same 6 px
+   between rows and before "Check the Connection" (the 2 px gap was 2.5 screen px at 125%, so rows sat 2 and 3 px apart). */
 .ide-list { display: grid; gap: 4.8px; margin-top: 4.8px; }
 .ide-row { display: flex; align-items: center; gap: 8px; min-height: calc(round(28px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); font-size: 12.8px; line-height: normal; }
 .ide-actions { margin-top: 4.8px; }
@@ -2081,7 +2081,7 @@ body.br-live #toasts { right: calc(100vw - var(--br-left, 100vw) + 20px); }
 .dl-line > i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: inherit; background: var(--accent); transition: width .25s; }
 .dl-line.busy > i { width: 30%; animation: br-load 1.1s ease-in-out infinite; }
 
-/* ---- Focus mode (Alt+Shift+F): the sidebar and the extra chrome step aside; the conversation stays. */
+/* ---- Focus Mode (Alt+Shift+F): the sidebar and the extra chrome step aside; the conversation stays. */
 #focus-btn.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 var(--dp, 1px) color-mix(in srgb, var(--accent) 40%, transparent); }
 body.focus-mode #app { grid-template-columns: 0 1fr; }
 body.focus-mode #sidebar { transform: translateX(-100%); visibility: hidden; }
@@ -2305,7 +2305,7 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .env-test .ic { flex: none; margin-top: 1.6px; }
 .env-output { max-height: 180px; color: var(--text); }
 
-/* ---- Setup check (envpane.js openDoctorModal) */
+/* ---- Setup Check (envpane.js openDoctorModal) */
 .doctor-row { transition: border-color .12s; }
 .doctor-icon .ic { width: var(--odd-19); height: var(--odd-19); display: block; }
 .doctor-ok { border-color: color-mix(in srgb, var(--ok) 30%, var(--line-2)); }
@@ -2418,7 +2418,7 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .vf-time { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
 .vf-tile small { flex-basis: 100%; color: var(--faint); font-size: 12px; }
 
-/* ---- Chats a model starts (start_session, public/forks.js), 2026-12-09: the "Suggested task" card (Do it here /
+/* ---- Chats a model starts (start_session, public/forks.js), 2026-12-09: the "Suggested Task" card (Do it here /
    Start session / dismiss) and the started chat's card (its title, what it is doing, its model, a state dot, open). */
 .suggest-card { position: relative; border: var(--dp, 1px) solid var(--line-2); border-radius: 12px; margin: 8px 0; background: var(--panel); overflow: hidden; }
 .suggest-card .sg-head { display: flex; align-items: center; padding: var(--gap-9) 14px; font-size: 13.5px; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--text) 4%, var(--panel)); border-bottom: var(--dp, 1px) solid var(--line); line-height: normal; }
@@ -2546,7 +2546,7 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .data-flag .ic { flex: none; }
 .approval .a-why { display: flex; align-items: flex-start; gap: var(--gap-6); margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; color: var(--text); }
 .approval .a-why .ic { width: var(--odd-15); height: var(--odd-15); flex: none; margin-top: var(--dp, 1px); color: var(--accent-2); }
-/* ---- Message box round (2026-12-10): the queue above the box, quotes ("Ask about this"), the Draft tag, Retry with
+/* ---- Message box round (2026-12-10): the queue above the box, quotes ("Ask About This"), the Draft tag, Retry with
    another model, and the lit words of Find in this chat and of a quote's source. Whole screen pixels at 125%. */
 .queue-list { max-width: 800px; margin: 0 auto var(--gap-6); padding: var(--gap-5); border: var(--dp, 1px) solid var(--line-2); border-radius: 14px; background: var(--raise); box-shadow: 0 8px 30px rgba(0, 0, 0, .18); }
 .queue-list .q-head { padding: var(--gap-3) var(--gap-9) var(--gap-5); font-size: 11.5px; font-weight: 600; line-height: normal; color: var(--faint); }
@@ -2606,10 +2606,10 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .look-back .lb-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
 /* Find in this chat: the same bar as Find in page, with a magnifier in front. */
 #find-bar.chat > .ic { width: var(--odd-15); height: var(--odd-15); color: var(--muted); flex: none; margin-left: var(--gap-3); }
-/* Skills in the Tasks tab: "In use" (pink-red) only while the job that loaded it runs; "Used" (green) afterwards. */
+/* Skills in the Tasks tab: "In Use" (pink-red) only while the job that loaded it runs; "Used" (green) afterwards. */
 .skill-row.inuse .skill-tag { color: var(--accent-2); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .skill-row.inuse .skill-ico { background: var(--accent-soft); color: var(--accent-2); }
-/* Settings → Models & keys → Check providers (public/providercheck.js, roadmap Step 20) */
+/* Settings → Models & Keys → Check Providers (public/providercheck.js, roadmap Step 20) */
 .pc-item { border-bottom: 1px solid var(--line); }
 .pc-item .model-row { border-bottom: 0; }
 .pc-model { width: 220px; flex: none; }
@@ -2620,7 +2620,7 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .pc-mark { width: 14px; flex: none; text-align: center; font-weight: 600; color: var(--muted); }
 .pc-label { flex: none; width: 200px; font-size: 13px; }
 .pc-detail { color: var(--muted); font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Settings → Permissions → Approve from your phone (lib/phone.js, roadmap Later 1). The QR code: 41 modules at 4 px. */
+/* Settings → Permissions → Approve from Your Phone (lib/phone.js, roadmap Later 1). The QR code: 41 modules at 4 px. */
 .phone-pair { display: flex; gap: 16px; align-items: flex-start; margin: 6px 0 8px; }
 .phone-qr svg { display: block; width: 164px; height: 164px; border-radius: 6px; }
 .phone-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }

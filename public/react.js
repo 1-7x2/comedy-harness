@@ -194,7 +194,7 @@ export function traceSummary(events) {
   return { steps, actions, failed, ms, status };
 }
 
-const fmtMs = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : ms >= 10 ? `${Math.round(ms)} ms` : `${Number(ms.toFixed(2))} ms`);
+const fmtMs = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : ms >= 10 ? `${Math.round(ms)}ms` : `${Number(ms.toFixed(2))}ms`);
 
 // The readable rendering: a header per step, then think / act / obs / DONE / note / ERR lines, and the summary.
 // ANSI colours only when asked (color: true); width is the line width (default 80).

@@ -39,7 +39,7 @@ export function classifyMessages(call, { request = '', workspace = '', mode = 'a
       + '- ask: it reaches outside the project, changes shared or remote things (pushing, publishing, deploying, sending messages, deleting many files), costs money, or you are not sure the user asked for it.\n'
       + '- deny: clearly destructive or unsafe whatever the task: wiping disks or folders outside the project, turning off security, sending keys or private files away, running code fetched from the internet.\n'
       + 'Judge the action, not the agent\'s explanation. When in doubt, answer ask.' },
-    { role: 'user', content: `What the user asked for:\n${String(request).slice(0, 2000) || '(not known)'}\n\nWorking folder: ${workspace || '(none)'}\nMode: ${mode}\n\nThe action:\n${shown(call)}` },
+    { role: 'user', content: `What the user asked for:\n${String(request).slice(0, 2000) || '(not known)'}\n\nWorking Folder: ${workspace || '(none)'}\nMode: ${mode}\n\nThe action:\n${shown(call)}` },
   ];
 }
 export function parseVerdict(text) {

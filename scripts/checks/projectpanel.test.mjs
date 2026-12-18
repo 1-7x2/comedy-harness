@@ -84,7 +84,7 @@ test('Commit & push: what the button does in each state of the branch', () => {
   assert.equal(kind({ ahead: 2 }), 'create_pr');
   assert.equal(kind({ ahead: 2 }, [{ state: 'open', head: 'feature' }]), 'push');
   assert.equal(kind({ behind: 2 }), 'pull');
-  assert.equal(kind({ ahead: 1, behind: 1 }), 'off:Sync branch');
+  assert.equal(kind({ ahead: 1, behind: 1 }), 'off:Sync Branch');
   assert.equal(kind({}), 'create_pr');
   assert.equal(kind({}, [{ state: 'open', head: 'feature' }]), 'off:Commit');
   assert.equal(kind({ upstream: '' }), 'create_pr');

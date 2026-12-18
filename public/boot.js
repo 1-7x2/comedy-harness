@@ -41,10 +41,10 @@ export function checkText(c, tr = T) {
     case 'models:starting': return tr('The model server is starting');
     case 'models:nomodel': return tr('No model yet: add one in Settings');
     case 'tools:ok': return n(d.mcp) ? (n(d.mcp) === 1 ? tr('Git and 1 MCP server') : tr('Git and {0} MCP servers', n(d.mcp))) : tr('Git found');
-    case 'tools:nogit': return tr('Git was not found');
+    case 'tools:nogit': return tr('Git wasn’t found');
     case 'internet:ok': return tr('Online');
     case 'internet:offline': return tr('Offline: local models still work');
-    case 'internet:skip': return tr('Turned off');
+    case 'internet:skip': return tr('Turned Off');
     default: return c?.state === 'skip' ? '' : c?.code === 'slow' ? tr('Taking longer than usual') : '';
   }
 }
@@ -107,7 +107,7 @@ function draw() {
   const worst = boot.worst;
   el.querySelector('#boot-say').textContent = worst === 'ok' ? T('Ready') : worst === 'warn' ? T('Ready. See the note above.') : T('Something needs your attention');
   // Something broken stays on screen until it was read; a note a moment longer than "Ready".
-  if (worst === 'fail') { el.querySelector('#boot-skip').textContent = T('Continue anyway'); return; }
+  if (worst === 'fail') { el.querySelector('#boot-skip').textContent = T('Continue Anyway'); return; }
   closing = setTimeout(closeBoot, worst === 'warn' ? 1600 : 420);
 }
 export function closeBoot() {

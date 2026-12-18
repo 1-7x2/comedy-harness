@@ -2,6 +2,10 @@
 // app's own answers, what those are (/joke: the joke's first sentence, /cost: "Cost", /status: "Status", a chess board:
 // "Chess with …", !npm test: that). public/app.js gives every chat this name at once; the model writes a better one after
 // its first answer. say: the app's translator. No DOM here.
+// What a chat without a name is saved as, and what it was saved as before (older chats keep it; they all show as "New Chat").
+export const NEW_CHAT = 'New Chat';
+const UNNAMED = [NEW_CHAT, 'New Conversation', 'New chat'];
+export const isUnnamed = (title) => UNNAMED.includes(title);
 const MAX = 48;
 const cut = (text) => { const all = [...text]; if (all.length <= MAX) return text; const part = all.slice(0, MAX).join(''); const at = part.lastIndexOf(' '); return `${(at > MAX * 0.6 ? part.slice(0, at) : part).replace(/[\s:,;.]+$/, '')}…`; };
 const plain = (text) => text.replace(/[`*_#>|]+/g, '').replace(/\s+/g, ' ').trim();

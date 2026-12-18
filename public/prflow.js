@@ -8,7 +8,7 @@ export const PR_PUSH_QUESTION = (n) => `Push these changes to pull request #${n}
 export const PR_OPT_OPEN = 'Open a pull request';
 export const PR_OPT_PUSH = 'Push these changes';
 export const PR_OPT_COMMIT = 'Only commit';
-export const PR_OPT_LATER = 'Not now';
+export const PR_OPT_LATER = 'Not Now';
 export const PR_DESC_OPEN = 'Rename the branch if it needs a name, run the full test suite, commit, push and open the pull request.';
 export const PR_DESC_PUSH = 'Run the full test suite, commit and push to the existing pull request.';
 export const PR_DESC_COMMIT = 'Run the full test suite and commit on this branch; nothing is pushed.';

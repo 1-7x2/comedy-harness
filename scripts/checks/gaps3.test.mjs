@@ -193,7 +193,7 @@ test('the server: approvals required and used once, Don\'t ask refuses, scopes, 
     r = await post('/api/tools/write_file', { args: { path: 'x.txt', content: 'x' }, workspace: ws, sessionId: 's1', preset: 'reads', grants: ['write_file'] });
     assert.equal(r.ok, true, 'a chat grant');
     r = await post('/api/tools/run_command', { args: { command: 'echo hi' }, workspace: ws, sessionId: 's1', preset: 'dontask' });
-    assert.equal(r.denied, true); assert.match(r.output, /Don't ask/);
+    assert.equal(r.denied, true); assert.match(r.output, /Don’t Ask/);
     r = await post('/api/tools/read_file', { args: { path: 'secret.txt' }, workspace: ws, sessionId: 's1', preset: 'all' });
     assert.ok(r.output.includes('Blocked by the permission rule read_file(**/secret.txt)'), 'the managed policy');
     r = await post('/api/tools/write_file', { args: { path: 'locked.txt', content: 'x' }, workspace: ws, sessionId: 's1', preset: 'all' });
