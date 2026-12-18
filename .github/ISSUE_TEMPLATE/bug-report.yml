@@ -41,12 +41,15 @@ body:
     id: os
     attributes:
       label: Operating system
+      description: For phone approvals, also the phone's.
       multiple: true
       options:
         - Windows
         - macOS
         - Linux
         - WSL
+        - Android
+        - iPhone or iPad (iOS)
     validations:
       required: true
 
