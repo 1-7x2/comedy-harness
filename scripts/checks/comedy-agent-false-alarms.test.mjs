@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { runDeterministicAnalyzers } from '../comedy-agent/analyzers.mjs';
 import { splitDiff, prepare, analyze } from '../comedy-agent/review-engine.mjs';
-import { runAutoFix, withoutToolCalls } from '../comedy-agent/fix-agent.mjs';
+import { checkAutoFixEligibility, runAutoFix, withoutToolCalls } from '../comedy-agent/fix-agent.mjs';
 import { onlyTextChanged } from '../comedy-agent/htmlvalues.mjs';
 
 const OTHERS = ['zh-CN', 'fr', 'de', 'id', 'ja', 'ko', 'pt', 'ru', 'es'];
@@ -203,6 +203,22 @@ test('DOM XSS check: a value that is not escaped is still reported', () => withT
 }));
 
 // ------------------------------------------------------------------------------------------------ auto-fix
+test('auto-fix: the label "no auto-fix" on GitHub turns it off, the older spelling too, and no other label does', () => {
+  const sha = 'a'.repeat(40);
+  const ask = (...labels) => checkAutoFixEligibility({ repo: 'o/r', pr: 5, sha, branch: 'texts', ghExec: (args) => {
+    const url = args[1] || '';
+    if (url.endsWith('/pulls/5')) return JSON.stringify({ state: 'open', head: { sha, ref: 'texts' } });
+    if (url.includes('/contents/')) return 'same';
+    if (url.endsWith('/issues/5/labels')) return labels.map((l) => `${l}\n`).join('');
+    return url.includes('/commits') ? '' : '{}';
+  } });
+  for (const label of ['no auto-fix', 'no-auto-fix', 'No Auto-Fix']) assert.deepEqual([ask('area/ci', label).ok, ask('area/ci', label).reason], [false, `This pull request has the label ${label}.`]);
+  for (const labels of [[], ['auto-fix'], ['area/comedy-agent', 'bug'], ['no auto-fix needed']]) assert.equal(ask(...labels).ok, true, labels.join(', ') || 'no label');
+  // Only people who can push may set it, under both names.
+  const guarded = /GUARDED: \|\r?\n((?: {4}.+\r?\n)+)/.exec(fs.readFileSync(new URL('../../.github/workflows/triage.yml', import.meta.url), 'utf8'))[1].split('\n').map((l) => l.trim());
+  assert.ok(guarded.includes('no auto-fix') && guarded.includes('no-auto-fix'));
+});
+
 test('auto-fix: a tool call is never posted as the answer; the comment says that nothing was changed and why', () => withTmp(async (tmp) => {
   const TOOLS = ['read_file', 'grep', 'edit_file', 'run_check'];
   const call = '(called run_check({"kind":"git_diff","target":"README.md"}))'; // word for word what #102 got
@@ -236,6 +252,7 @@ test('auto-fix: a tool call is never posted as the answer; the comment says that
     assert.doesNotMatch(posted[0], /\(called |run_check\(|"arguments"/);
     assert.match(posted[0], /^### Auto-fix\n/);
     assert.match(posted[0], /\nNothing was pushed\.\n/);
+    assert.match(posted[0], /\nThe label `no auto-fix` turns this off for a pull request\.\n/);
     return posted[0];
   };
   const tool = (name, args) => ({ content: '', tool_calls: [{ function: { name, arguments: args } }] });

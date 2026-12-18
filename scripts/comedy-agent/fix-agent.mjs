@@ -25,7 +25,9 @@ import { cloudModelForRole } from './cloud.mjs';
 import { ensureStrata, neededStrataModel } from './strata.mjs';
 
 export const IMPLEMENT_LABEL = 'comedy-agent/implement';
-export const NO_AUTO_FIX_LABEL = 'no-auto-fix';
+export const NO_AUTO_FIX_LABEL = 'no auto-fix';
+// The label as it is called on GitHub, or as it was called before: spaces, dashes and capitals don't matter.
+const isNoAutoFix = (label) => /^no[\s_-]*auto[\s_-]*fix$/i.test(label);
 export const DEFAULT_WORKFLOW_FILE = '.github/workflows/comedy-agent-review.yml';
 export const MAX_BOT_RUNS = 3;
 
@@ -285,7 +287,8 @@ export function checkAutoFixEligibility({ repo, pr, sha, branch, main = 'main', 
   if (fileSha(sha) !== fileSha(main)) return stop(`This pull request changes ${file}, and ComedyAgent runs here only with main's copy of it, so auto-fix leaves this one to you.`);
   let labels;
   try { labels = ghApi(gh, `repos/${repo}/issues/${pr}/labels`, { jq: '.[].name' }).split('\n').map((l) => l.trim()); } catch (e) { return stop(`The labels couldn't be read: ${firstLine(e)}`); }
-  if (labels.includes(NO_AUTO_FIX_LABEL)) return stop(`This pull request has the label ${NO_AUTO_FIX_LABEL}.`);
+  const off = labels.find(isNoAutoFix);
+  if (off) return stop(`This pull request has the label ${off}.`);
   // How many times in a row the bot pushed: the newest runs its pushes started, and (for a push with a person's
   // token, whose runs name the person) the newest commits it made.
   const bots = new Set(['comedyagent[bot]', 'github-actions[bot]', ...[].concat(botLogins || []).map((b) => String(b).toLowerCase()).filter(Boolean)]);

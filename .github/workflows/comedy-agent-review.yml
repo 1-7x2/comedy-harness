@@ -13,7 +13,7 @@ name: ComedyAgent Review
 #                        updated summary comment marked <!-- comedy-agent-review sha=... -->.
 #   auto-fix             (self-hosted, comedy-agent) when fast checks failed or review confirmed problems, fixes them on
 #                        the PR branch using a local model + repo checks, commits with Co-authored-by trailers, and pushes
-#                        (up to 3 bot pushes in a row; skipped on forks and with label no-auto-fix).
+#                        (up to 3 bot pushes in a row; skipped on forks and with label "no auto-fix").
 
 on:
   pull_request:
