@@ -1264,3 +1264,16 @@ test('the guide inside the app is about using Ollama, Obsidian and GitHub there,
   assert.match(app, /e\.data\?\.type === 'ch-setup-try' && typeof e\.data\.text === 'string'/);
   assert.match(app, /e\.data\?\.type === 'ch-setup-settings' && \['general', 'models', 'permissions', 'obsidian', 'about'\]\.includes\(e\.data\.tab\)\) openSettings\(e\.data\.tab\);/);
 });
+
+test('the guides\' step numbers sit in the exact middle of their circles: a real element trimmed to the digits, like the rail\'s', () => {
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
+  const css = read('public/setup.css');
+  assert.doesNotMatch(css, /counter\(s\)/, 'no counter in ::before (it sat on the font\'s line box, not the digits)');
+  assert.match(css, /^\.steps > li > \.step-n \{[^}]*display: grid; place-items: center;[^}]*\}$/m);
+  assert.match(css, /^\.steps > li > \.step-n > b \{ display: block; font: inherit; line-height: 1; font-variant-numeric: proportional-nums; text-box: trim-both cap alphabetic; \}$/m);
+  const page = read('public/setup.js');
+  assert.match(page, /const stepNum = \(n\) => `<span class="step-n notranslate" aria-hidden="true"><b>\$\{n\}<\/b><\/span>`;/);
+  assert.match(page, /return `<li>\$\{stepNum\(n\)\}<h3>/, 'the setup\'s guides');
+  assert.match(page, /g\.steps\.filter\(\(st\) => !st\.only \|\| st\.only === guideOs\)\.map\(\(st, i\) => stepHtml\(st, ollamaInfo, i \+ 1\)\)/, 'counted after the other systems\' steps are left out');
+  assert.match(page, /g\.steps\.map\(\(st, i\) => useStepHtml\(st, i \+ 1\)\)/, 'the guide inside the app');
+});

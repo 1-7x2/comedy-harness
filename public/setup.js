@@ -236,14 +236,15 @@ function pic(name) {
   if (name === 'device') return `<div class="pic"><div class="tb"><i></i><i></i><i></i><span class="notranslate">github.com/login/device</span></div><div class="device notranslate"><span>Device activation</span><span class="code notranslate">AB12-C3D4</span></div></div>`;
   return '';
 }
-function stepHtml(st, info) {
+const stepNum = (n) => `<span class="step-n notranslate" aria-hidden="true"><b>${n}</b></span>`;
+function stepHtml(st, info, n) {
   if (st.only && st.only !== guideOs) return '';
   const text = Array.isArray(st.text) ? st.text : st.text ? [st.text[guideOs]].filter(Boolean) : [];
   const cmd = cmdFor(st.cmd);
   const acts = (st.act || []).map((a) => (a.open ? `<button class="btn small" data-open="${a.open}">${esc(a.label)}</button>`
     : a.link ? `<a class="btn small" href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.label)} ${ic('ext')}</a>`
       : a.models ? `<div class="models">${S.models.map((m) => modelRow(m, info)).join('')}</div>` : '')).join('');
-  return `<li><h3>${esc(st.title)}</h3>${text.map((x) => `<p>${esc(st.textKeys ? t(x, ...st.textKeys.map(keyText)) : x)}</p>`).join('')}
+  return `<li>${stepNum(n)}<h3>${esc(st.title)}</h3>${text.map((x) => `<p>${esc(st.textKeys ? t(x, ...st.textKeys.map(keyText)) : x)}</p>`).join('')}
     ${cmd ? `<div class="cmd ${guideOs}"><code class="notranslate">${esc(cmd)}</code><button class="copy" data-copy="${esc(cmd)}">Copy</button></div>` : ''}
     ${st.answers ? `<ol class="answers">${st.answers.map(([q, a]) => `<li><span class="notranslate">${esc(q)}</span> <b class="notranslate">${esc(a)}</b></li>`).join('')}</ol>` : ''}
     ${st.after ? `<p>${esc(st.after)}</p>` : ''}
@@ -271,7 +272,7 @@ async function renderGuides(el) {
       <div class="os">${[['win', 'Windows'], ['mac', 'macOS'], ['linux', 'Linux']].map(([k, n]) => `<button class="notranslate ${guideOs === k ? 'on' : ''}" data-os="${k}">${n}</button>`).join('')}</div></div>
     <div class="guide-head"><h1>${esc(t('How to use {0}', g.name))}</h1></div>
     <p class="lead">${esc(g.lead)}</p>${status}
-    <ol class="steps">${g.steps.map((st) => stepHtml(st, ollamaInfo)).join('')}</ol>`;
+    <ol class="steps">${g.steps.filter((st) => !st.only || st.only === guideOs).map((st, i) => stepHtml(st, ollamaInfo, i + 1)).join('')}</ol>`;
   el.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { guideTab = b.dataset.tab; render(); }; });
   el.querySelectorAll('[data-os]').forEach((b) => { b.onclick = () => { guideOs = b.dataset.os; render(); }; });
   el.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = t('Copied'); setTimeout(() => { b.textContent = t('Copy'); }, 1500); } catch { /* no clipboard */ } }; });
@@ -290,12 +291,12 @@ function watchPulls() { clearTimeout(pullTimer); pullTimer = setTimeout(async ()
 // What to click and what to ask in Comedy Harness itself. A program that isn't on this PC yet is installed from here
 // (the same job as the setup's, for that one program); "Try" puts a question in the app's message box.
 const toApp = (msg) => parent.postMessage(msg, location.origin);
-function useStepHtml(st) {
+function useStepHtml(st, n) {
   const cmd = st.cmd ? `<div class="cmd"><code class="notranslate">${esc(st.cmd)}</code><button class="copy" data-copy="${esc(st.cmd)}">${esc(t('Copy'))}</button></div>` : '';
   const tries = st.tries ? `<div class="tries">${st.tries.map((x) => `<button class="try notranslate" data-try="${esc(t(x))}">${esc(t(x))}</button>`).join('')}</div>` : '';
   const acts = (st.act || []).map((a) => (a.settings ? `<button class="btn small" data-settings="${esc(a.settings)}">${esc(a.label)}</button>`
     : a.models ? `<div class="models">${S.models.map((m) => modelRow(m, ollamaInfo)).join('')}</div>` : '')).join('');
-  return `<li><h3>${esc(st.title)}</h3>${(st.text || []).map((x) => `<p>${esc(x)}</p>`).join('')}${cmd}${tries}${acts ? `<div class="acts">${acts}</div>` : ''}</li>`;
+  return `<li>${stepNum(n)}<h3>${esc(st.title)}</h3>${(st.text || []).map((x) => `<p>${esc(x)}</p>`).join('')}${cmd}${tries}${acts ? `<div class="acts">${acts}</div>` : ''}</li>`;
 }
 async function renderUse(el) {
   const i = Math.max(0, USE_GUIDES.findIndex((g) => g.id === useTab));
@@ -314,7 +315,7 @@ async function renderUse(el) {
       : g.id === 'ollama' ? `<div class="status ${ollamaInfo?.running ? 'ok' : ''}"><i></i>${esc(ollamaInfo?.running ? t('Ollama is running') : t('Ollama isn\'t running yet'))}</div>` : '';
   el.innerHTML = `<div class="guide-head"><h1>${esc(t('{0} in Comedy Harness', g.name))}</h1></div>
     <p class="lead">${esc(g.lead)}</p>${status}
-    <ol class="steps">${g.steps.map(useStepHtml).join('')}</ol>`;
+    <ol class="steps">${g.steps.map((st, i) => useStepHtml(st, i + 1)).join('')}</ol>`;
   el.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = t('Copied'); setTimeout(() => { b.textContent = t('Copy'); }, 1500); } catch { /* no clipboard */ } }; });
   el.querySelectorAll('[data-try]').forEach((b) => { b.onclick = () => { toApp({ type: 'ch-setup-try', text: b.dataset.try }); closeInApp(); }; });
   el.querySelectorAll('[data-settings]').forEach((b) => { b.onclick = () => { toApp({ type: 'ch-setup-settings', tab: b.dataset.settings }); closeInApp(); }; });
