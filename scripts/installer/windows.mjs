@@ -764,6 +764,7 @@ ${table}
         Unpack(self, temp, t[3]);
         ProcessStartInfo psi = new ProcessStartInfo(Path.Combine(temp, Program));
         psi.UseShellExecute = false;
+        psi.CreateNoWindow = true; // the app is a window program; a console one started from here would get a terminal of its own
         psi.WorkingDirectory = temp;
         psi.Arguments = "--setup" + (silent ? " --silent" : "") + (dir != null ? " \\"--dir=" + dir + "\\"" : "") + (desktop != null ? " --desktop=" + desktop : "");
         psi.EnvironmentVariables["CH_SETUP_EXE"] = self;
