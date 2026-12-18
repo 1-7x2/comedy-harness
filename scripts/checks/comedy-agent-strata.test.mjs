@@ -575,3 +575,58 @@ test('ComedyAgent app exposes every setting, easy offline/online model usernames
   assert.equal(wRes.started, true);
   assert.deepEqual(launched, [{ strata: 'launch-qwen4' }]);
 });
+
+test('ComedyAgent leaves Strata alone when every role uses an Ollama or cloud model: no wake when the app opens, no sign-in task', async () => {
+  const { strataMayBeUsed } = await import('../comedy-agent/strata.mjs');
+  const { startApp } = await import('../comedy-agent/app.mjs');
+  assert.equal(strataMayBeUsed(sanitizeConfig({ models: { default: 'comedy:4b' } })), false, 'every role falls back to an Ollama model');
+  assert.equal(strataMayBeUsed(sanitizeConfig({ models: { default: 'cloud/openai/gpt-x' } })), false);
+  assert.equal(strataMayBeUsed(sanitizeConfig({ models: { default: 'comedy:4b', fixer: 'strata/qwen4-35b-a3b' } })), true);
+  assert.equal(strataMayBeUsed(sanitizeConfig({ models: { default: 'strata/qwen4-35b-a3b' } })), true);
+  assert.equal(strataMayBeUsed(sanitizeConfig({ usernames: { 'strata/qwen4-35b-a3b': 'big-q' }, models: { default: 'comedy:4b', verifier: 'big-q' } })), true, 'a username stands for its model');
+  assert.equal(strataMayBeUsed(sanitizeConfig({ models: { reviewer: 'comedy:4b' } })), true, 'a role that picks by itself may pick a Strata model');
+
+  // The app opens with autoWakeStrata, and no role uses Strata: nothing asks Strata anything.
+  const port = await freePort();
+  const appCfg = path.join(tmp, 'no-strata-role.json');
+  fs.writeFileSync(appCfg, JSON.stringify({ ollamaUrl: down, strataUrl: `http://127.0.0.1:${port}`, models: { default: 'comedy:4b' } }));
+  const asked = [];
+  const app = await startApp({
+    port: 0, openBrowser: false, autoWakeStrata: true, configPath: appCfg, repoDir: tmp,
+    env: standInStrataCli(port), fetchImpl: async (u) => { asked.push(String(u)); throw new Error('offline'); },
+  });
+  try {
+    await new Promise((r) => setTimeout(r, 300));
+    assert.deepEqual(asked.filter((u) => u.includes(`:${port}`)), [], 'Strata was not woken');
+  } finally { await new Promise((r) => app.server.close(r)); }
+
+  // update.bat's install-service: no role uses Strata, so the task an earlier install made is taken away.
+  const svcTmp = fs.mkdtempSync(path.join(tmp, 'svc-no-strata-'));
+  const runnerDir = path.join(svcTmp, 'runner');
+  const homeDir = path.join(svcTmp, 'home');
+  const cfgPath = path.join(homeDir, '.comedy-agent', 'config.json');
+  fs.mkdirSync(path.join(runnerDir, 'bin'), { recursive: true });
+  fs.writeFileSync(path.join(runnerDir, '.runner'), JSON.stringify({ agentId: 7, agentName: 'comedy-agent-win', gitHubUrl: 'https://github.com/1-7x2/comedy-harness' }));
+  fs.writeFileSync(path.join(runnerDir, 'bin', 'RunnerService.exe'), '');
+  saveConfig({ strataProfile: 'launch-qwen4', strataStartOnBoot: true, runnerDir, models: { default: 'comedy:4b' } }, { configPath: cfgPath });
+  fs.writeFileSync(path.join(homeDir, '.comedy-agent', 'start-strata.js'), '// made by an earlier install\n');
+  const commands = [];
+  const mockExec = (file, args) => {
+    commands.push([file, ...args].join(' '));
+    const joined = args.join(' ');
+    if (joined.includes('Get-Service')) return '{"exists":true,"name":"actions.runner.1-7x2-comedy-harness.comedy-agent-win","status":"Running","startType":"Automatic"}';
+    if (joined.includes('Get-ScheduledTask')) return '{"exists":true,"state":"Ready","atLogon":true}';
+    if (joined.includes('Runner.Listener')) return '0';
+    return '';
+  };
+  const dry = installService({ configPath: cfgPath, platform: 'win32', env: standInStrataCli(8080), homeDir, exec: mockExec, dryRun: true });
+  assert.equal(dry.strata.skipped, true);
+  assert.equal(commands.some((c) => c.includes('Unregister-ScheduledTask')), false, 'a dry run takes nothing away');
+  const res = installService({ configPath: cfgPath, platform: 'win32', env: standInStrataCli(8080), homeDir, exec: mockExec });
+  assert.equal(res.ok, true);
+  assert.equal(res.strata.skipped, true);
+  assert.match(res.strata.reason, /No ComedyAgent role uses a Strata model/);
+  assert.ok(commands.some((c) => c.includes("Unregister-ScheduledTask -TaskName 'ComedyAgent Strata'")));
+  assert.equal(commands.some((c) => c.includes('New-ScheduledTaskTrigger')), false, 'no task is made');
+  assert.equal(fs.existsSync(path.join(homeDir, '.comedy-agent', 'start-strata.js')), false);
+});

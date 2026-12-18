@@ -11,7 +11,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { defaultConfigPath, readFileConfig, saveConfig } from './config.mjs';
-import { getStrataBackgroundStatus, installStrataBackgroundServiceSync } from './strata.mjs';
+import { getStrataBackgroundStatus, installStrataBackgroundServiceSync, removeStrataBackgroundService, strataMayBeUsed } from './strata.mjs';
 
 export function defaultRunnerDirs(platform = process.platform, env = process.env, homeDir = os.homedir(), configRunnerDir = '') {
   const dirs = [];
@@ -276,6 +276,12 @@ function syncStrataForService({ configPath, platform, env, homeDir, dryRun, exec
   const conf = readFileConfig({ configPath, env });
   if (!conf.strataUrl || (conf.strataAutoStart === false && conf.strataStartOnBoot === false)) {
     return { ok: true, skipped: true, reason: 'Strata auto-start is disabled in config.' };
+  }
+  // Every role uses an Ollama or cloud model: nothing should start Strata at sign-in for ComedyAgent, so a task an
+  // earlier install made is taken away (picking a Strata model in the app makes it again).
+  if (!strataMayBeUsed(conf)) {
+    if (!dryRun) { try { removeStrataBackgroundService({ platform, env, exec, homeDir }); } catch { /* already absent */ } }
+    return { ok: true, skipped: true, reason: 'No ComedyAgent role uses a Strata model.' };
   }
   const res = installStrataBackgroundServiceSync(conf, { env, platform, exec, homeDir, dryRun });
   if (res.ok && !dryRun && res.profile && res.profile !== conf.strataProfile) {

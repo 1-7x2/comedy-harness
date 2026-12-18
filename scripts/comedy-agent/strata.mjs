@@ -115,6 +115,16 @@ export function neededStrataModel(conf, role = 'reviewer') {
   return isStrataModel(m) ? m : '';
 }
 
+// Whether ComedyAgent may ask Strata at all: a role (or the default) is a Strata model, or a role picks its model by
+// itself (which can be one of Strata's). When every role is set to an Ollama or cloud model, Strata is left alone:
+// not woken when the app opens, and no task starts it at sign-in.
+export function strataMayBeUsed(conf) {
+  return ['reviewer', 'verifier', 'fixer'].some((role) => {
+    const m = modelForName(conf, conf?.models?.[role] || conf?.models?.default || '');
+    return !m || isStrataModel(m);
+  });
+}
+
 // Strata answers and its model is loaded (/health says loaded, or the model list says so).
 export async function strataReady(url, { fetchImpl = fetch, timeoutMs = 2500 } = {}) {
   if (!url) return false;

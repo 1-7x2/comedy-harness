@@ -27,6 +27,8 @@ import {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-reopen-'));
+// The real update helpers run here with no window (a real update shows its steps in "Comedy Harness - Update").
+process.env.COMEDY_UPDATE_WINDOW = 'hidden';
 test.after(() => {
   try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 25, retryDelay: 250 }); } catch { /* Windows handle release */ }
 });
@@ -603,4 +605,31 @@ test('Windows helper script puts the old app back also when its folder is writte
   assert.equal((await waitForFile(path.join(short, 'reopened.txt'), 60000)).trim(), 'started:v1');
   assert.equal(fs.readFileSync(path.join(installDir, 'version.txt'), 'utf8'), '1.0.0');
   assert.match(fs.readFileSync(helper.logFile, 'utf8'), /Swap failed; restoring previous version/);
+});
+
+test('the Windows update helper has its own window for a real update and none at all when hidden (the checks)', () => {
+  const dataDir = fs.mkdtempSync(path.join(tmp, 'win-window-'));
+  const calls = [];
+  const spawnImpl = (file, args, opts) => { calls.push({ file, args, opts }); return { unref() {} }; };
+  const common = { platform: 'win32', dataDir, tag: 'v1.1.0', verifiedFile: 'C:\\x\\new.zip', installDir: 'C:\\Apps\\Comedy Harness', spawnImpl };
+
+  const shown = launchReleaseApplyHelper({ ...common, hidden: false });
+  assert.match(calls[0].args.at(-1), /^start "Comedy Harness - Update" cmd \/c \.\\apply-update-/);
+  assert.equal(calls[0].opts.detached, true);
+  const shownPs1 = fs.readFileSync(shown.ps1File, 'utf8');
+  assert.match(shownPs1, /\$Hidden = \$false/);
+  assert.match(shownPs1, /\$PauseOnFail = \$true/);
+
+  const hidden = launchReleaseApplyHelper({ ...common, hidden: true });
+  assert.match(calls[1].args.at(-1), /^start "Comedy Harness - Update" \/b cmd \/c \.\\apply-update-/);
+  assert.equal(calls[1].opts.windowsHide, true);
+  assert.equal(calls[1].opts.detached, undefined, 'a detached cmd has no console, so its children would get windows of their own');
+  const hiddenPs1 = fs.readFileSync(hidden.ps1File, 'utf8');
+  assert.match(hiddenPs1, /\$Hidden = \$true/);
+  assert.match(hiddenPs1, /\$PauseOnFail = \$false/, 'nobody could press a key in a hidden window');
+  assert.match(hiddenPs1, /if \(\$Hidden\) \{ \$show\.WindowStyle = "Hidden" \}/);
+  assert.match(hiddenPs1, /Start-Process -FilePath \$LaunchPath -WorkingDirectory \$wd @show/);
+
+  // These checks run hidden.
+  assert.equal(process.env.COMEDY_UPDATE_WINDOW, 'hidden');
 });
