@@ -4238,3 +4238,10 @@
 4316	Trop long pour ce modèle (environ {0}k sur {1}k tokens) ; la fin sera coupée
 4317	Strata démarre sans son modèle en mémoire. Il se charge quand vous l’utilisez, comme un modèle d’Ollama.
 4318	Clic droit pour l’épingler en haut
+4319	Préparation de l’installation…
+4320	Ce fichier d’installation est endommagé. Téléchargez-le à nouveau.
+4321	Comedy Harness est ouvert depuis {0}. Fermez-le, puis réessayez.
+4322	l’entrée dans Applications installées n’a pas pu être écrite
+4323	le raccourci du menu Démarrer n’a pas pu être créé
+4324	{0} manque dans l’installation
+4325	l’installation ne peut pas installer l’application par-dessus elle-même

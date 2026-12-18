@@ -4235,3 +4235,10 @@
 4316	Terlalu panjang untuk model ini (sekitar {0}k dari {1}k token); bagian akhirnya akan terpotong
 4317	Strata mulai tanpa modelnya di memori. Modelnya dimuat saat dipakai, seperti model Ollama.
 4318	Klik kanan untuk menyematkannya di atas
+4319	Menyiapkan penyiapan…
+4320	Berkas penyiapan ini rusak. Unduh lagi.
+4321	Comedy Harness terbuka dari {0}. Tutup, lalu coba lagi.
+4322	entri di Aplikasi terpasang tidak bisa ditulis
+4323	pintasan menu Start tidak bisa dibuat
+4324	{0} tidak ada di penyiapan
+4325	penyiapan tidak bisa memasang aplikasi di atas dirinya sendiri

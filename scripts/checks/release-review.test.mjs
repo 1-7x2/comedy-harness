@@ -513,3 +513,31 @@ test('a new push does not wait behind the auto-fix of an older commit', () => {
   const [review, stops] = line('review'); const [fix, fixStops] = line('auto-fix');
   assert.equal(fix, review, 'both use the one runner on the PC, so they stand in one line'); assert.equal(stops, 'true', 'the newest review stops what is older'); assert.equal(fixStops, 'false', 'an auto-fix never stops a review');
 });
+
+test('a copy run from its Git checkout says the newest release it includes, not package.json\'s 1.0.0', async () => {
+  // git clone, then node server.js or npm run app: no build/version.json (only a build writes it), package.json at 1.0.0.
+  const { gitVersion } = await import('../../lib/selfupdate.js');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-gitversion-'));
+  const git = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...a], { cwd: tmp, encoding: 'utf8' });
+  try {
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ version: '1.0.0' }));
+    assert.equal(gitVersion(tmp), '', 'not a checkout');
+    if (git('init', '-q').status !== 0) return; // no Git here
+    git('add', '.'); git('commit', '-q', '-m', 'one');
+    assert.equal(appVersion(tmp), '1.0.0', 'no release yet');
+    git('tag', 'v1.0.22'); git('tag', 'not-a-release');
+    fs.writeFileSync(path.join(tmp, 'x.txt'), 'x'); git('add', '.'); git('commit', '-q', '-m', 'two'); git('tag', 'v1.0.23');
+    fs.writeFileSync(path.join(tmp, 'y.txt'), 'y'); git('add', '.'); git('commit', '-q', '-m', 'merged, not released yet');
+    assert.equal(gitVersion(tmp), '1.0.23');
+    assert.equal(appVersion(tmp), '1.0.23');
+    // After an update (git pull brings the next release's tag), the number follows.
+    git('tag', 'v1.0.24');
+    assert.equal(appVersion(tmp), '1.0.24');
+    // A build of the same folder can be newer still (a release built from it): the highest wins.
+    fs.mkdirSync(path.join(tmp, 'build'));
+    fs.writeFileSync(path.join(tmp, 'build', 'version.json'), JSON.stringify({ version: '1.1.0', commit: 'a'.repeat(40) }));
+    assert.equal(appVersion(tmp), '1.1.0');
+    assert.equal(appVersion(tmp, { git: () => '' }), '1.1.0');
+    assert.equal(gitVersion(tmp, { run: () => { throw new Error('no git'); } }), '', 'no Git: no number from it');
+  } finally { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+});

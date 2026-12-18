@@ -43,6 +43,20 @@ export function buildHdiutilArgs({ stageDir, outPath, volName = PRODUCT_NAME }) 
   ];
 }
 
+// The disk image with the app's icon as its own (like the app inside it): made writable first, the volume marked as
+// having a custom icon (.VolumeIcon.icns at its top), then compressed. These are the four hdiutil steps' arguments.
+export const VOLUME_ICON = '.VolumeIcon.icns';
+// The Finder information of a folder whose own icon is shown: only the "has custom icon" flag (0x0400) set.
+export const CUSTOM_ICON_FINDERINFO = `${'0'.repeat(16)}0400${'0'.repeat(44)}`;
+export function iconDmgSteps({ stageDir, rwPath, mountDir, outPath, volName = PRODUCT_NAME }) {
+  return {
+    create: ['create', '-volname', volName, '-srcfolder', path.resolve(stageDir), '-ov', '-fs', 'HFS+', '-format', 'UDRW', path.resolve(rwPath)],
+    attach: ['attach', path.resolve(rwPath), '-readwrite', '-noverify', '-noautoopen', '-nobrowse', '-mountpoint', path.resolve(mountDir)],
+    detach: ['detach', path.resolve(mountDir)],
+    convert: ['convert', path.resolve(rwPath), '-format', 'UDZO', '-imagekey', 'zlib-level=9', '-ov', '-o', path.resolve(outPath)],
+  };
+}
+
 const TRANSIENT_HDIUTIL_RE = /Resource busy|temporarily unavailable|couldn't unmount|Device busy|Operation timed out/i;
 
 function sleepSync(ms) {
@@ -130,6 +144,28 @@ export function resolveMacTargets({
   return candidates;
 }
 
+function buildIconDmg({ stageDir, outPath, icon }) {
+  if (!fs.existsSync(icon)) throw new Error(`${icon} is missing`);
+  fs.copyFileSync(icon, path.join(stageDir, VOLUME_ICON));
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-dmg-rw-'));
+  const rwPath = path.join(work, 'rw.dmg'); const mountDir = path.join(work, 'mnt');
+  fs.mkdirSync(mountDir);
+  const steps = iconDmgSteps({ stageDir, rwPath, mountDir, outPath });
+  const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    runHdiutilWithRetry(steps.create, { outPath: rwPath });
+    run('hdiutil', steps.attach);
+    try {
+      // SetFile comes with Apple's developer tools; xattr sets the same flag without them.
+      try { run('SetFile', ['-a', 'C', mountDir]); } catch { run('xattr', ['-wx', 'com.apple.FinderInfo', CUSTOM_ICON_FINDERINFO, mountDir]); }
+    } finally {
+      try { run('hdiutil', steps.detach); } catch { run('hdiutil', [...steps.detach, '-force']); }
+    }
+    runHdiutilWithRetry(steps.convert, { outPath });
+    if (!fs.existsSync(outPath)) throw new Error('hdiutil convert made no disk image');
+  } finally { fs.rmSync(work, { recursive: true, force: true }); }
+}
+
 export function buildMacInstallers({
   app = '',
   out = path.join(REPO_ROOT, 'dist'),
@@ -158,7 +194,13 @@ export function buildMacInstallers({
       execFileSync('ditto', [t.appBundle, stagedApp], { stdio: 'inherit' });
       fs.symlinkSync('/Applications', path.join(stageDir, 'Applications'));
       if (fs.existsSync(t.outPath)) fs.rmSync(t.outPath, { force: true });
-      runHdiutilWithRetry(buildHdiutilArgs({ stageDir, outPath: t.outPath, volName: PRODUCT_NAME }), { outPath: t.outPath });
+      // With the app's icon on the disk image; if a step of that fails, the image is made as before, without it.
+      try { buildIconDmg({ stageDir, outPath: t.outPath, icon: path.join(root, 'build', 'icon.icns') }); } catch (e) {
+        console.warn(`The disk image's own icon could not be set (${String(e?.message || e).split('\n')[0]}); making it without.`);
+        if (fs.existsSync(t.outPath)) fs.rmSync(t.outPath, { force: true });
+        fs.rmSync(path.join(stageDir, VOLUME_ICON), { force: true });
+        runHdiutilWithRetry(buildHdiutilArgs({ stageDir, outPath: t.outPath, volName: PRODUCT_NAME }), { outPath: t.outPath });
+      }
       if (!fs.existsSync(t.outPath)) throw new Error(`hdiutil finished without creating ${t.outPath}.`);
       results.push({ arch: t.arch, outPath: t.outPath, version: t.version, size: fs.statSync(t.outPath).size });
     } finally {

@@ -24,10 +24,16 @@ app.setAppUserModelId('Comedy Harness'); // Windows shows the app's notification
 // disk image (it has no setup program of its own: the window puts it in Applications).
 const firstFromDisk = process.platform === 'darwin' && app.isPackaged && /^\/Volumes\//.test(process.execPath)
   && !fs.existsSync(path.join(app.getPath('appData'), 'Comedy Harness', 'data', 'setup.json'));
-const setupMode = process.argv.includes('--uninstall') ? 'uninstall' : process.argv.includes('--setup') || firstFromDisk ? 'setup' : '';
+// Linux: started from inside the per-user setup archive (its "Comedy Harness Setup" link, or app/comedy-harness, with
+// install.sh beside the app folder): the setup window, which installs it with that install.sh.
+const archiveSh = process.platform === 'linux' && app.isPackaged && path.basename(path.dirname(process.execPath)) === 'app'
+  ? path.resolve(path.dirname(process.execPath), '..', 'install.sh') : '';
+const fromArchive = !!archiveSh && !process.argv.includes('--uninstall') && fs.existsSync(archiveSh);
+if (fromArchive) process.env.CH_SETUP_SH ||= archiveSh;
+const setupMode = process.argv.includes('--uninstall') ? 'uninstall' : process.argv.includes('--setup') || firstFromDisk || fromArchive ? 'setup' : '';
 if (setupMode) {
   import('./setupmode.js').then((m) => m.runSetupMode(setupMode)).catch(async (e) => {
-    // In the language the setup was set to; code 1 tells the setup that started it (install.sh, install.ps1) it failed.
+    // In the language the setup was set to; code 1 tells the setup that started it (install.sh, the setup program) it failed.
     let lead = 'The setup couldn\'t start';
     try { lead = (await import('../lib/setup/index.js')).uiText(process.env.COMEDY_DATA || path.join(app.getPath('appData'), 'Comedy Harness', 'data'), lead); } catch { /* English */ }
     dialog.showErrorBox('Comedy Harness', `${lead}\n\n${String(e?.stack || e)}`);
@@ -181,6 +187,8 @@ if (setupMode) {
       return;
     }
     browser.setAppBase(base); // the browser never opens Comedy Harness's own address
+    // An installed copy: its entry in Installed apps says this version (Update now replaces only the app's files).
+    if (app.isPackaged && process.platform === 'win32') import('../lib/setup/place.js').then((m) => m.syncWindowsEntry({ appDir: path.dirname(process.execPath), version: server.APP_VERSION })).catch(() => {});
     if (!win) return; // closed while it was loading: the app is quitting
     win.loadURL(`${base}/`);
     // The app's own page may show notifications (a reply done while it is in the background) and use the clipboard
