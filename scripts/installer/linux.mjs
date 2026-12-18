@@ -17,6 +17,9 @@ import {
 import { unknownFiles } from '../../lib/setup/appfiles.js';
 
 export const LINUX_BIN = 'comedy-harness';
+// In the per-user archive, beside install.sh: a link to the app, which opens the setup window when started from there.
+export const SETUP_LINK = 'Comedy Harness Setup';
+export const METAINFO_ID = 'app.comedyharness';
 export const DEFAULT_LINUX_APP_DIR = path.join(REPO_ROOT, 'dist', 'Comedy Harness-linux-x64');
 export const DEFAULT_ICON_PATH = path.join(REPO_ROOT, 'build', 'icon.png');
 export const APPIMAGE_NOTICE = 'Note: AppImage is not built because creating an AppImage requires downloading appimagetool (not included with the OS).';
@@ -104,6 +107,32 @@ export function renderDebControl({ version, arch = 'x64', installedSizeKb = 0 } 
     'Description: Local AI agent harness for Ollama and cloud model providers',
     ' Comedy Harness is a local-first AI agent desktop application supporting',
     ' Ollama and 36 cloud model providers with no sign-in required.',
+    '',
+  ].join('\n'));
+}
+
+// AppStream metadata (/usr/share/metainfo): the software installer a .deb opens in, and the app stores, show the app
+// with its name, icon and summary instead of a bare package.
+export function renderMetainfo({ version, date = new Date() } = {}) {
+  const day = date.toISOString().slice(0, 10);
+  return toLF([
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<component type="desktop-application">',
+    `  <id>${METAINFO_ID}</id>`,
+    '  <metadata_license>MIT</metadata_license>',
+    '  <project_license>MIT</project_license>',
+    `  <name>${PRODUCT_NAME}</name>`,
+    '  <summary>Local AI agent harness for Ollama and cloud model providers</summary>',
+    '  <description>',
+    '    <p>Comedy Harness is a local-first AI agent desktop application supporting Ollama and 36 cloud model providers with no sign-in required.</p>',
+    '  </description>',
+    `  <launchable type="desktop-id">${PKG_NAME}.desktop</launchable>`,
+    `  <icon type="stock">${PKG_NAME}</icon>`,
+    `  <url type="homepage">${HOMEPAGE}</url>`,
+    '  <categories><category>Development</category><category>Utility</category></categories>',
+    `  <provides><binary>${LINUX_BIN}</binary></provides>`,
+    `  <releases><release version="${debianVersion(version)}" date="${day}"/></releases>`,
+    '</component>',
     '',
   ].join('\n'));
 }
@@ -411,7 +440,7 @@ export function renderTarReadme({ version } = {}) {
     `Comedy Harness ${ver} (Linux per-user archive)`,
     '',
     'Install (no root required):',
-    '  ./install.sh',
+    '  Double-click "Comedy Harness Setup" (the setup window), or in a terminal: ./install.sh',
     '',
     'Installed locations:',
     '  ~/.local/opt/comedy-harness                         Application files',
@@ -512,6 +541,12 @@ export function buildLinuxInstallers({
         fs.copyFileSync(resolvedIcon, destIcon);
         fs.chmodSync(destIcon, 0o644);
 
+        const metaDir = path.join(pkgDir, 'usr', 'share', 'metainfo');
+        fs.mkdirSync(metaDir, { recursive: true });
+        const metaPath = path.join(metaDir, `${METAINFO_ID}.metainfo.xml`);
+        fs.writeFileSync(metaPath, renderMetainfo({ version: ver }), 'utf8');
+        fs.chmodSync(metaPath, 0o644);
+
         const sizeKb = Math.max(1, Math.round(dirSizeBytes(pkgDir) / 1024));
         fs.writeFileSync(path.join(debianDir, 'control'), renderDebControl({ version: ver, arch, installedSizeKb: sizeKb }), 'utf8');
         fs.chmodSync(path.join(debianDir, 'control'), 0o644);
@@ -562,6 +597,9 @@ export function buildLinuxInstallers({
 
       fs.writeFileSync(path.join(rootFolder, 'README.txt'), renderTarReadme({ version: ver }), 'utf8');
       fs.chmodSync(path.join(rootFolder, 'README.txt'), 0o644);
+      // What to double-click: the app itself, which started from inside this archive opens the setup window
+      // (electron/main.js), so nobody has to run install.sh in a terminal.
+      fs.symlinkSync(path.join('app', LINUX_BIN), path.join(rootFolder, SETUP_LINK));
 
       if (fs.existsSync(tarOut)) fs.rmSync(tarOut, { force: true });
       execFileSync('tar', ['-czf', tarOut, '-C', stageDir, topFolder], { stdio: 'inherit' });

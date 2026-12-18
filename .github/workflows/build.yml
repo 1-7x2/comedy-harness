@@ -1,5 +1,5 @@
 # Tests and builds Comedy Harness on Windows, Linux and macOS, and makes the releases.
-#   Windows  Comedy Harness-win32-x64.zip (portable) and Comedy Harness Setup <version>.exe (IExpress)
+#   Windows  Comedy Harness-win32-x64.zip (portable) and Comedy Harness Setup <version>.exe (a setup program with the app's icon)
 #   Linux    Comedy Harness-linux-x64.zip (portable), comedy-harness_<version>_amd64.deb and comedy-harness-<version>-linux-x64.tar.gz
 #   macOS    Comedy Harness-darwin-{x64,arm64}.zip (portable) and Comedy Harness-<version>-{x64,arm64}.dmg
 #   Release  SHA256SUMS covering every uploaded release file (used by lib/selfupdate.js)
@@ -131,6 +131,34 @@ jobs:
       - name: Build Windows installer
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'pull_request'
         run: npm run installer
+      # The setup really installs and the uninstall really removes: the setup quietly (/S) into a folder of this run,
+      # then its entry's quiet uninstall. The machine is thrown away afterwards.
+      - name: Try the Windows setup
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'Comedy Harness'
+          # A copy: the uninstall deletes the setup file the app was installed from, and the build's own one must stay.
+          $setup = Join-Path $env:RUNNER_TEMP 'Comedy Harness Setup.exe'
+          Copy-Item (Get-Item "dist/Comedy Harness Setup *.exe").FullName $setup
+          $p = Start-Process $setup -ArgumentList '/S', "`"/D=$dir`"" -PassThru; $p.WaitForExit()
+          if ($p.ExitCode -ne 0) { throw "The setup ended with code $($p.ExitCode)." }
+          $exe = Join-Path $dir 'Comedy Harness.exe'
+          if (-not (Test-Path $exe)) { throw 'The app is not in its folder.' }
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Comedy Harness'
+          $entry = Get-ItemProperty $key
+          if ($entry.DisplayVersion -ne $env:COMEDY_VERSION) { throw "Installed apps says $($entry.DisplayVersion), not $env:COMEDY_VERSION." }
+          if ($entry.InstallLocation -ne $dir) { throw "Installed apps points at $($entry.InstallLocation)." }
+          $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Comedy Harness.lnk'
+          if (-not (Test-Path $lnk)) { throw 'There is no Start menu shortcut.' }
+          "Installed $env:COMEDY_VERSION in $dir; uninstalling: $($entry.QuietUninstallString)"
+          $p = Start-Process $exe -ArgumentList '--uninstall', '--silent' -PassThru; $p.WaitForExit()
+          if ($p.ExitCode -ne 0) { throw "The quiet uninstall ended with code $($p.ExitCode)." }
+          for ($i = 0; $i -lt 60 -and (Test-Path $dir); $i++) { Start-Sleep 1 }
+          if (Test-Path $dir) { throw 'The app''s folder is still there a minute after the uninstall.' }
+          if (Test-Path $key) { throw 'The Installed apps entry is still there.' }
+          if (Test-Path $lnk) { throw 'The Start menu shortcut is still there.' }
+          'Uninstalled.'
       - name: List what was built
         run: node scripts/release/files.mjs list windows "$env:COMEDY_VERSION" files-windows.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,9 +1,11 @@
-// Turns build/icon-source.png (the jester hat) into build/icon.png, public/icon.png and a multi-size build/icon.ico.
+// Turns build/icon-source.png (the jester hat) into build/icon.png, public/icon.png, a multi-size build/icon.ico and
+// build/icon.icns (the Mac app's).
 // Run with: npm run icon
 import { app, nativeImage } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeIcns } from './installer/icns.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(root, 'build');
@@ -31,6 +33,8 @@ app.whenReady().then(() => {
     offset += pngs[i].length;
   });
   fs.writeFileSync(path.join(outDir, 'icon.ico'), Buffer.concat([header, ...pngs]));
-  console.log(`Wrote build/icon.png, public/icon.png and build/icon.ico (${sizes.join(', ')} px)`);
+  // The Mac app's icon (scripts/installer/icns.mjs), 16 to 1024 px.
+  fs.writeFileSync(path.join(outDir, 'icon.icns'), makeIcns((s) => (s === 1024 ? src.resize({ width: 1024, height: 1024, quality: 'best' }) : at(s)).toPNG()));
+  console.log(`Wrote build/icon.png, public/icon.png, build/icon.ico (${sizes.join(', ')} px) and build/icon.icns`);
   app.quit();
 });

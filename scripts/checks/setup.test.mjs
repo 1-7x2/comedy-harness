@@ -1041,3 +1041,116 @@ test('the first-start guide waits for the loading screen, and a failed Uninstall
   // A model download that can't start says why, and its button works again.
   assert.match(page, /b\.onclick = tell\(async \(\) => \{ b\.disabled = true; try \{ await api\('\/api\/setup\/ollama\/pull', \{ model: b\.dataset\.pull \}\); \} catch \(e\) \{ b\.disabled = false; throw e; \} watchPulls\(\); \}\);/);
 });
+
+// ---------------------------------------------------------------- the blank setup window and the setup without a script (2026-12-18)
+test('the setup window serves every module its page imports, so the page never stays blank', async () => {
+  // Since 2026-12-16 public/i18n.js imports numbers.js and keys.js. The window served a fixed list without them, the
+  // page's script never ran, and the release's setup stayed blank.
+  const { pageFiles, servePageFile } = await import('../../lib/setup/page.js');
+  const pub = path.join(ROOT, 'public');
+  const files = pageFiles(pub);
+  for (const f of ['setup.html', 'setup.css', 'icon.png', 'setup.js', 'setupguides.js', 'i18n.js', 'numbers.js', 'keys.js']) assert.ok(files.includes(f), f);
+  const server = http.createServer((req, res) => servePageFile(pub, files, req, res, new URL(req.url, 'http://x').pathname));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const get = async (p) => { const r = await fetch(base + p); return { status: r.status, text: r.status === 200 ? await r.text() : '' }; };
+    const page = await get('/');
+    assert.equal(page.status, 200);
+    // Every module the browser would load: the page's script, then each one's imports (read here on their own).
+    const todo = [...page.text.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);
+    const seen = new Set();
+    while (todo.length) {
+      const p = todo.shift();
+      if (seen.has(p)) continue;
+      seen.add(p);
+      const r = await get(p);
+      assert.equal(r.status, 200, `${p} is served`);
+      for (const m of r.text.matchAll(/^\s*(?:import|export)\b[^'";]*?from\s*['"]([^'"]+)['"]/gm)) todo.push(new URL(m[1], base + p).pathname);
+    }
+    assert.ok(seen.has('/numbers.js') && seen.has('/keys.js'));
+    assert.equal((await get('/i18n/de.json')).status, 200);
+    for (const p of ['/app.js', '/style.css', '/server.js', '/../server.js', '/i18n/../../package.json']) assert.equal((await get(p)).status, 404, `${p} is not one of the page's files`);
+  } finally { server.close(); }
+  const mode = fs.readFileSync(path.join(ROOT, 'electron', 'setupmode.js'), 'utf8');
+  assert.match(mode, /servePageFile\(PUBLIC, files, req, res, url\.pathname\)/);
+  assert.ok(!/const FILES = /.test(mode), 'no fixed list left');
+});
+
+test('Windows: the setup puts the app in place itself, says when the app is open, and keeps Installed apps at the app\'s version', { skip: !WIN && 'the Windows setup', timeout: 120000 }, async () => {
+  const { placeWindowsApp, syncWindowsEntry, readRegValue, entryValues } = await import('../../lib/setup/place.js');
+  const key = `HKCU\\Software\\ComedyHarnessCheck-${process.pid}`; // a throwaway key, not the real Installed apps entry
+  const base = path.join(tmp, 'place');
+  const from = path.join(base, 'unpacked');
+  mk(path.join(from, 'Comedy Harness.exe'), 'new program'); mk(path.join(from, 'resources', 'app.asar'), 'the app'); mk(path.join(from, 'locales', 'en-US.pak'));
+  const links = [];
+  const shortcut = (file, o) => { links.push([file, o]); return true; };
+  const folders = { startMenu: path.join(base, 'Start Menu'), desktop: path.join(base, 'Desktop') };
+  const dir = path.join(base, 'Programs', 'Comedy Harness');
+  try {
+    assert.equal(await placeWindowsApp({ from, dir, desktop: false, version: '1.0.24', shortcut, folders, key }), dir);
+    assert.equal(fs.readFileSync(path.join(dir, 'resources', 'app.asar'), 'utf8'), 'the app');
+    assert.deepEqual(links.map(([f]) => f), [path.join(folders.startMenu, 'Comedy Harness.lnk')], 'the Start menu only: no Desktop shortcut was asked for');
+    assert.equal(links[0][1].target, path.join(dir, 'Comedy Harness.exe'));
+    assert.equal(await readRegValue(key, 'DisplayVersion'), '1.0.24');
+    assert.equal(await readRegValue(key, 'InstallLocation'), dir);
+    assert.equal(await readRegValue(key, 'UninstallString'), `"${path.join(dir, 'Comedy Harness.exe')}" --uninstall`);
+    assert.equal(await readRegValue(key, 'QuietUninstallString'), `"${path.join(dir, 'Comedy Harness.exe')}" --uninstall --silent`);
+    assert.deepEqual(entryValues({ dir, version: '1' }).map(([n]) => n).sort(), ['DisplayIcon', 'DisplayName', 'DisplayVersion', 'EstimatedSize', 'InstallDate', 'InstallLocation', 'NoModify', 'NoRepair', 'Publisher', 'QuietUninstallString', 'URLInfoAbout', 'UninstallString']);
+    // Again over it (an update): replaced whole, nothing left beside it.
+    fs.writeFileSync(path.join(from, 'resources', 'app.asar'), 'the newer app');
+    await placeWindowsApp({ from, dir, desktop: true, version: '1.0.25', shortcut, folders, key });
+    assert.equal(fs.readFileSync(path.join(dir, 'resources', 'app.asar'), 'utf8'), 'the newer app');
+    assert.deepEqual(fs.readdirSync(path.dirname(dir)), ['Comedy Harness']);
+    assert.ok(links.some(([f]) => f === path.join(folders.desktop, 'Comedy Harness.lnk')));
+    // Update now replaced the files and left the entry at an older version: the app's start puts its own there.
+    await spawnSyncReg(['add', key, '/v', 'DisplayVersion', '/t', 'REG_SZ', '/d', '1.0.20', '/f']);
+    assert.equal(await syncWindowsEntry({ appDir: path.join(base, 'elsewhere'), version: '1.0.26', key }), false, 'another copy changes nothing');
+    assert.equal(await syncWindowsEntry({ appDir: `${dir}\\`, version: '1.0.26', key }), true);
+    assert.equal(await readRegValue(key, 'DisplayVersion'), '1.0.26');
+    assert.equal(await syncWindowsEntry({ appDir: dir, version: '1.0.26', key }), false, 'nothing to do the next time');
+    // The app open from its folder: a clear word, and the folder as it was.
+    const exe = path.join(dir, 'Comedy Harness.exe');
+    fs.copyFileSync(process.execPath, exe);
+    // (It counts as open once it says so: Windows may look a new program over before it starts.)
+    const up = path.join(base, 'up.txt');
+    const env = { ...process.env, CH_UP: up }; delete env.NODE_TEST_CONTEXT; delete env.NODE_OPTIONS;
+    const open = (await import('node:child_process')).spawn(exe, ['-e', 'require("fs").writeFileSync(process.env.CH_UP, "up"); setTimeout(() => {}, 30000)'], { stdio: 'ignore', env });
+    for (let i = 0; i < 300 && !fs.existsSync(up); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(fs.existsSync(up), 'the stand-in started');
+    try {
+      await assert.rejects(placeWindowsApp({ from, dir, version: '1.0.27', shortcut, folders, key }), /Comedy Harness is open from .*\. Close it, then try again\./);
+      assert.deepEqual(fs.readdirSync(path.dirname(dir)), ['Comedy Harness'], 'no half-made copy left beside it');
+    } finally { open.kill(); }
+    // Never over the folder it runs from.
+    await assert.rejects(placeWindowsApp({ from, dir: from, system: false }), /over itself/);
+  } finally { await spawnSyncReg(['delete', key, '/f']); }
+  async function spawnSyncReg(args) { return apps.spawnQuiet('reg.exe', args, { timeout: 15000 }); }
+});
+
+test('the setup without a window (/S): the app\'s files and the comedy command, where it was installed before', async () => {
+  const { createSetup } = await import('../../lib/setup/index.js');
+  const data = path.join(tmp, 'quiet-data');
+  mk(path.join(data, 'setup.json'), JSON.stringify({ installDir: path.join(tmp, 'quiet-before', 'Comedy Harness') }));
+  const placed = [];
+  const handle = createSetup({ dataDir: data, mode: 'install', version: '1.0.24', installer: { app: path.join(tmp, 'unpacked') }, system: false,
+    placeApp: async (o) => { placed.push(o); return o.dir; }, ensureTools: async () => { throw new Error('a quiet install gets no tools'); },
+    installApp: async () => { throw new Error('nor programs'); } });
+  if (WIN) {
+    const r = await handle.quietly({ desktop: false });
+    assert.deepEqual(r, { ok: true, errors: [] });
+    assert.equal(placed.length, 1);
+    assert.equal(placed[0].dir, path.join(tmp, 'quiet-before', 'Comedy Harness'), 'where it was installed before');
+    assert.equal(placed[0].desktop, false);
+    assert.equal(placed[0].from, path.join(tmp, 'unpacked'));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(data, 'setup.json'), 'utf8')).done, true);
+  }
+  const mode = fs.readFileSync(path.join(ROOT, 'electron', 'setupmode.js'), 'utf8');
+  assert.match(mode, /if \(process\.argv\.includes\('--silent'\)\) \{/);
+  assert.match(mode, /handle\.quietly\(\{ dir: arg\('dir'\), desktop: arg\('desktop'\) !== '0' \}\)/);
+  assert.match(mode, /app\.exit\(r\.ok \? 0 : 1\);/);
+  assert.match(mode, /installer: \{ app: env\.CH_SETUP_EXE && app\.isPackaged \? path\.dirname\(process\.execPath\) : ''/);
+  assert.match(mode, /shortcut: \(file, o\) => shell\.writeShortcutLink\(file, 'create', o\)/);
+  const main = fs.readFileSync(path.join(ROOT, 'electron', 'main.js'), 'utf8');
+  assert.match(main, /m\.syncWindowsEntry\(\{ appDir: path\.dirname\(process\.execPath\), version: server\.APP_VERSION \}\)/);
+});

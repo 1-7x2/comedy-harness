@@ -4251,3 +4251,10 @@
 4316	Too long for this model (about {0}k of {1}k tokens); the end will be cut off
 4317	Strata starts without its model in memory. It loads when you use it, like a model of Ollama.
 4318	Right-click to pin it to the top
+4319	Getting the setup ready…
+4320	This setup file is damaged. Download it again.
+4321	Comedy Harness is open from {0}. Close it, then try again.
+4322	the Installed apps entry could not be written
+4323	the Start menu shortcut could not be made
+4324	{0} is missing from the setup
+4325	the setup can't install the app over itself

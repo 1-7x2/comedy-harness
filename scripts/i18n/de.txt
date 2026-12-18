@@ -4238,3 +4238,10 @@
 4316	Zu lang für dieses Modell (etwa {0}k von {1}k Tokens); das Ende wird abgeschnitten
 4317	Strata startet ohne sein Modell im Speicher. Es wird geladen, wenn du es nutzt, wie ein Modell von Ollama.
 4318	Rechtsklick, um es oben anzuheften
+4319	Das Setup wird vorbereitet…
+4320	Diese Setup-Datei ist beschädigt. Lade sie noch einmal herunter.
+4321	Comedy Harness ist aus {0} geöffnet. Schließe es und versuche es dann noch einmal.
+4322	der Eintrag in Installierte Apps ließ sich nicht schreiben
+4323	die Verknüpfung im Startmenü ließ sich nicht anlegen
+4324	{0} fehlt im Setup
+4325	das Setup kann die App nicht über sich selbst installieren

@@ -1,13 +1,13 @@
-// Builds a per-user Windows installer ("Comedy Harness Setup <version>.exe") using Windows' built-in IExpress.
-// No external tools (NSIS/WiX/Inno) and no downloads. Takes an already-packaged folder (never runs electron-packager).
+// Builds the per-user Windows setup ("Comedy Harness Setup <version>.exe"): a small program with the app's icon and
+// version, written in C# and compiled with the C# compiler that comes with Windows (.NET Framework 4), followed by the
+// packaged app as one zip. Opened, it unpacks the app into a temporary folder behind a small window with the app's
+// icon and starts the setup window from there (electron/setupmode.js), which puts the app in its folder itself
+// (lib/setup/place.js). No script runs, no administrator prompt (asInvoker), no external tools and no downloads.
+// Takes an already-packaged folder (never runs electron-packager).
 //
-// IExpress gotchas handled (see lib/ship.js):
-//   - IExpress rejects a quoted .sed path, so iexpress.exe runs from cwd=stageDir with the plain filename "setup.sed";
-//   - setup.sed requires absolute paths for TargetName and SourceFiles0;
-//   - IExpress packs flat files only, so the packaged app folder goes in as one app.zip unpacked by install.ps1;
-//   - AppLaunched starts ".\install.cmd" (works under NoDefaultCurrentDirectoryInExePath);
-//   - Batch/SED/PS1 files are written in plain ASCII with CRLF line endings;
-//   - 64-bit iexpress.exe embeds wextract.exe with requestedExecutionLevel="asInvoker" (no UAC prompt).
+// Up to 1.0.23 the setup was an IExpress package that ran install.cmd and install.ps1, so the file had IExpress's icon
+// and a PowerShell script did the work. Those scripts' templates (renderSed, renderInstallCmd, renderInstallPs1,
+// renderUninstallCmd, below) are no longer built into the setup.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -657,6 +657,342 @@ export function renderInstallPs1({
   ].join('\n'));
 }
 
+// ---------------------------------------------------------------- the setup program
+// The app's zip comes after the program's own bytes, then its length (8 bytes, little-endian) and this mark.
+export const PAYLOAD_MAGIC = 'CHSETUP1';
+// What the setup program shows itself, in the language the app was set to (or Windows' own): its title, the line under
+// the name while it unpacks, and the two ways it can fail. The translations are the app's (public/i18n).
+export const SETUP_TEXTS = ['Comedy Harness Setup', 'Getting the setup ready…', 'The setup couldn\'t start', 'This setup file is damaged. Download it again.'];
+const SETUP_LANGS = ['en', 'zh-CN', 'fr', 'de', 'id', 'ja', 'ko', 'pt', 'ru', 'es'];
+
+// A version as Windows' file version wants it: four numbers.
+export function numericVersion(v) {
+  const m = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(cleanVersion(v));
+  return m ? [m[1], m[2], m[3] || '0', '0'].map((n) => Math.min(65534, Number(n))).join('.') : '1.0.0.0';
+}
+
+// { en: [...SETUP_TEXTS], de: [...], ... } from the translation packs (English where a pack has no translation).
+export function setupTexts(root = REPO_ROOT) {
+  const out = {};
+  for (const code of SETUP_LANGS) {
+    let strings = {};
+    if (code !== 'en') { try { strings = JSON.parse(fs.readFileSync(path.join(root, 'public', 'i18n', `${code}.json`), 'utf8')).strings || {}; } catch { /* English */ } }
+    out[code] = SETUP_TEXTS.map((s) => strings[s] || s);
+  }
+  return out;
+}
+
+// A C# string literal with everything outside plain ASCII written as \uXXXX (the compiler then reads it the same in
+// every code page).
+export function csString(s) {
+  let out = '"';
+  for (const ch of String(s)) {
+    for (let i = 0; i < ch.length; i++) {
+      const c = ch.charCodeAt(i);
+      if (ch === '"') out += '\\"';
+      else if (ch === '\\') out += '\\\\';
+      else if (c < 32 || c > 126) out += `\\u${c.toString(16).padStart(4, '0')}`;
+      else out += ch;
+    }
+  }
+  return `${out}"`;
+}
+
+export function renderSetupSource({ version, texts = setupTexts() } = {}) {
+  const ver = cleanVersion(version);
+  const num = numericVersion(ver);
+  const table = Object.entries(texts).map(([code, list]) => `    { ${csString(code)}, new string[] { ${list.map(csString).join(', ')} } },`).join('\n');
+  return toCRLF(`// Comedy Harness Setup ${ver}: the setup program for Windows (scripts/installer/windows.mjs builds it with the C#
+// compiler that comes with Windows). The app is a zip after this program's own bytes. It unpacks it into a temporary
+// folder behind a small window with the app's icon, then starts the setup window from there (Comedy Harness.exe --setup,
+// electron/setupmode.js), which asks for the language and the folder and puts the app in place. /S (or /Q) installs
+// without a window: /D=<folder>, /DESKTOP, /NODESKTOP.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Forms;
+
+[assembly: AssemblyTitle("Comedy Harness Setup")]
+[assembly: AssemblyDescription("Comedy Harness Setup")]
+[assembly: AssemblyProduct("Comedy Harness")]
+[assembly: AssemblyCompany("Comedy Harness")]
+[assembly: AssemblyCopyright("Comedy Harness")]
+[assembly: AssemblyVersion("${num}")]
+[assembly: AssemblyFileVersion("${num}")]
+[assembly: AssemblyInformationalVersion("${ver}")]
+
+static class Setup {
+  const string Magic = "${PAYLOAD_MAGIC}";
+  const string Program = "Comedy Harness.exe";
+  // Per language: the title, the line while it unpacks, "couldn't start", "damaged" (public/i18n, put in at build time).
+  static readonly Dictionary<string, string[]> Texts = new Dictionary<string, string[]> {
+${table}
+  };
+
+  [STAThread]
+  static int Main(string[] args) {
+    bool silent = false; string dir = null; string desktop = null;
+    foreach (string a in args) {
+      string u = a.ToUpperInvariant();
+      if (u == "/S" || u == "/Q" || u == "/SILENT" || u == "--SILENT") silent = true;
+      else if (u.StartsWith("/D=")) dir = a.Substring(3).Trim().Trim('"').TrimEnd('\\\\');
+      else if (u == "/DESKTOP") desktop = "1";
+      else if (u == "/NODESKTOP") desktop = "0";
+    }
+    string[] t = Texts[Language()];
+    string self = Application.ExecutablePath;
+    string temp = Path.Combine(Path.GetTempPath(), "comedy-harness-setup-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+    Splash splash = null;
+    if (!silent) {
+      Application.EnableVisualStyles();
+      Application.SetCompatibleTextRenderingDefault(false);
+      splash = new Splash(t[0], t[1]);
+    }
+    int code = 1; Exception error = null;
+    Thread work = new Thread(() => {
+      try {
+        Unpack(self, temp, t[3]);
+        ProcessStartInfo psi = new ProcessStartInfo(Path.Combine(temp, Program));
+        psi.UseShellExecute = false;
+        psi.WorkingDirectory = temp;
+        psi.Arguments = "--setup" + (silent ? " --silent" : "") + (dir != null ? " \\"--dir=" + dir + "\\"" : "") + (desktop != null ? " --desktop=" + desktop : "");
+        psi.EnvironmentVariables["CH_SETUP_EXE"] = self;
+        psi.EnvironmentVariables["CH_SETUP_FILE"] = self;
+        using (Process p = Process.Start(psi)) {
+          // The small window stays until the setup window is on screen (or the app has ended).
+          for (int i = 0; splash != null && i < 900 && !p.HasExited; i++) { p.Refresh(); if (p.MainWindowHandle != IntPtr.Zero) break; Thread.Sleep(100); }
+          Splash.Finished = true;
+          p.WaitForExit();
+          code = p.ExitCode;
+        }
+      } catch (Exception e) { error = e; Splash.Finished = true; }
+    });
+    work.Start();
+    if (splash != null) Application.Run(splash);
+    work.Join();
+    Remove(temp);
+    if (error != null) {
+      if (silent) Console.Error.WriteLine(error.Message);
+      else MessageBox.Show(t[2] + "\\n\\n" + error.Message, t[0], MessageBoxButtons.OK, MessageBoxIcon.Error);
+      return 1;
+    }
+    return code;
+  }
+
+  // The language the app was set to, else Windows' own, else English.
+  static string Language() {
+    try {
+      string data = Environment.GetEnvironmentVariable("COMEDY_DATA");
+      if (string.IsNullOrEmpty(data)) data = Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Comedy Harness"), "data");
+      string file = Path.Combine(data, "settings.json");
+      if (File.Exists(file)) {
+        Match m = Regex.Match(File.ReadAllText(file), "\\"language\\"\\\\s*:\\\\s*\\"([A-Za-z-]+)\\"");
+        if (m.Success && Texts.ContainsKey(m.Groups[1].Value)) return m.Groups[1].Value;
+      }
+    } catch { }
+    CultureInfo c = CultureInfo.CurrentUICulture;
+    if (c.Name.StartsWith("zh", StringComparison.OrdinalIgnoreCase)) return "zh-CN";
+    return Texts.ContainsKey(c.TwoLetterISOLanguageName) ? c.TwoLetterISOLanguageName : "en";
+  }
+
+  // The zip after this program, unpacked into the folder (never outside it).
+  static void Unpack(string self, string to, string damaged) {
+    using (FileStream fs = new FileStream(self, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+      byte[] tail = new byte[16];
+      if (fs.Length < 16) throw new InvalidDataException(damaged);
+      fs.Seek(-16, SeekOrigin.End);
+      for (int got = 0; got < 16;) { int n = fs.Read(tail, got, 16 - got); if (n <= 0) throw new InvalidDataException(damaged); got += n; }
+      long size = BitConverter.ToInt64(tail, 0);
+      long start = fs.Length - 16 - size;
+      if (Encoding.ASCII.GetString(tail, 8, 8) != Magic || size <= 0 || start <= 0) throw new InvalidDataException(damaged);
+      Directory.CreateDirectory(to);
+      string root = Path.GetFullPath(to).TrimEnd('\\\\') + "\\\\";
+      using (ZipArchive zip = new ZipArchive(new Slice(fs, start, size), ZipArchiveMode.Read)) {
+        long total = 0, done = 0;
+        foreach (ZipArchiveEntry e in zip.Entries) total += e.Length;
+        byte[] buf = new byte[1 << 20];
+        foreach (ZipArchiveEntry e in zip.Entries) {
+          string dest = Path.GetFullPath(Path.Combine(to, e.FullName));
+          if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(damaged);
+          if (e.FullName.EndsWith("/") || e.FullName.EndsWith("\\\\")) { Directory.CreateDirectory(dest); continue; }
+          Directory.CreateDirectory(Path.GetDirectoryName(dest));
+          using (Stream from = e.Open()) using (FileStream o = File.Create(dest)) {
+            int n;
+            while ((n = from.Read(buf, 0, buf.Length)) > 0) { o.Write(buf, 0, n); done += n; Splash.Progress = total > 0 ? (int)(done * 1000 / total) : 0; }
+          }
+        }
+      }
+    }
+  }
+
+  // The temporary folder, once the app that ran from it has ended (its helpers can take a moment longer).
+  static void Remove(string dir) {
+    for (int i = 0; i < 40 && Directory.Exists(dir); i++) {
+      try { Directory.Delete(dir, true); } catch { Thread.Sleep(500); }
+    }
+  }
+}
+
+// A part of a file, as a stream of its own (the zip inside this program).
+sealed class Slice : Stream {
+  readonly Stream s; readonly long start, length; long pos;
+  public Slice(Stream s, long start, long length) { this.s = s; this.start = start; this.length = length; }
+  public override bool CanRead { get { return true; } }
+  public override bool CanSeek { get { return true; } }
+  public override bool CanWrite { get { return false; } }
+  public override long Length { get { return length; } }
+  public override long Position { get { return pos; } set { pos = value; } }
+  public override int Read(byte[] buf, int off, int count) {
+    long left = length - pos;
+    if (left <= 0) return 0;
+    if (count > left) count = (int)left;
+    s.Position = start + pos;
+    int n = s.Read(buf, off, count);
+    pos += n;
+    return n;
+  }
+  public override long Seek(long o, SeekOrigin w) { pos = w == SeekOrigin.Begin ? o : w == SeekOrigin.Current ? pos + o : length + o; return pos; }
+  public override void Flush() { }
+  public override void SetLength(long v) { throw new NotSupportedException(); }
+  public override void Write(byte[] b, int o, int c) { throw new NotSupportedException(); }
+}
+
+// The small window while the app is unpacked: its icon, its name, one line and a bar, in the app's colours.
+sealed class Splash : Form {
+  public static volatile int Progress;
+  public static volatile bool Finished;
+  readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
+  readonly string line;
+  readonly Image picture;
+  readonly float k;
+  [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+  public Splash(string title, string line) {
+    this.line = line;
+    Text = title;
+    FormBorderStyle = FormBorderStyle.None;
+    StartPosition = FormStartPosition.CenterScreen;
+    ShowInTaskbar = true;
+    BackColor = Color.FromArgb(31, 31, 31);
+    DoubleBuffered = true;
+    Cursor = Cursors.AppStarting;
+    using (Graphics g = CreateGraphics()) k = g.DpiX / 96f;
+    ClientSize = new Size(S(420), S(128));
+    Assembly me = Assembly.GetExecutingAssembly();
+    try { using (Stream s = me.GetManifestResourceStream("app.ico")) Icon = new Icon(s); } catch { }
+    using (Stream s = me.GetManifestResourceStream("app.png")) picture = new Bitmap(s);
+    timer.Interval = 40;
+    timer.Tick += (o, e) => { if (Finished) { timer.Stop(); Close(); } else Invalidate(); };
+    timer.Start();
+  }
+
+  int S(float v) { return (int)Math.Round(v * k); }
+
+  protected override void OnHandleCreated(EventArgs e) {
+    base.OnHandleCreated(e);
+    try { int round = 2; DwmSetWindowAttribute(Handle, 33, ref round, 4); } catch { } // rounded corners on Windows 11
+  }
+
+  protected override void OnPaint(PaintEventArgs e) {
+    Graphics g = e.Graphics;
+    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+    using (Pen edge = new Pen(Color.FromArgb(58, 58, 58))) g.DrawRectangle(edge, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
+    g.DrawImage(picture, new Rectangle(S(24), S(24), S(56), S(56)));
+    using (Font name = new Font("Segoe UI Semibold", 18f * k, FontStyle.Regular, GraphicsUnit.Pixel))
+      TextRenderer.DrawText(g, "Comedy Harness", name, new Point(S(94), S(26)), Color.FromArgb(226, 226, 226), TextFormatFlags.NoPrefix);
+    using (Font small = new Font("Segoe UI", 13f * k, FontStyle.Regular, GraphicsUnit.Pixel))
+      TextRenderer.DrawText(g, line, small, new Rectangle(S(95), S(56), S(300), S(22)), Color.FromArgb(163, 163, 163), TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+    Rectangle track = new Rectangle(S(24), S(102), S(372), Math.Max(2, S(4)));
+    using (Brush b = new SolidBrush(Color.FromArgb(51, 51, 51))) g.FillRectangle(b, track);
+    float p = Math.Min(1f, Progress / 1000f);
+    using (Brush b = new SolidBrush(Color.FromArgb(237, 37, 83))) g.FillRectangle(b, track.X, track.Y, (int)(track.Width * p), track.Height);
+  }
+}
+`);
+}
+
+// No administrator prompt, Windows 10 and 11, sharp on screens with more than 100% scaling.
+export function renderSetupManifest({ version } = {}) {
+  return toCRLF(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity version="${numericVersion(version)}" name="ComedyHarness.Setup" type="win32"/>
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
+    <security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security>
+  </trustInfo>
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application><supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/></application>
+  </compatibility>
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings><dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true</dpiAware></windowsSettings>
+  </application>
+</assembly>
+`);
+}
+
+// The C# compiler of .NET Framework 4, which every Windows 10 and 11 has.
+export function findCsc(env = process.env) {
+  const win = env.SystemRoot || env.windir || 'C:\\Windows';
+  return ['Framework64', 'Framework'].map((f) => path.join(win, 'Microsoft.NET', f, 'v4.0.30319', 'csc.exe')).find((p) => fs.existsSync(p)) || '';
+}
+
+// Compiles the setup program (without the app) into stageDir; → its path.
+export function compileSetupProgram({ stageDir, version, root = REPO_ROOT, texts = setupTexts(root), csc = findCsc() } = {}) {
+  if (!csc) throw new Error('The C# compiler of .NET Framework 4 (csc.exe) was not found in Windows\\Microsoft.NET.');
+  const src = path.join(stageDir, 'setup.cs');
+  const manifest = path.join(stageDir, 'setup.manifest');
+  const out = path.join(stageDir, 'setup.exe');
+  fs.writeFileSync(src, `\ufeff${renderSetupSource({ version, texts })}`, 'utf8');
+  fs.writeFileSync(manifest, renderSetupManifest({ version }), 'utf8');
+  const ico = path.join(root, 'build', 'icon.ico');
+  const png = path.join(root, 'build', 'icon.png');
+  execFileSync(csc, ['/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', `/out:${out}`, `/win32icon:${ico}`, `/win32manifest:${manifest}`,
+    `/resource:${ico},app.ico`, `/resource:${png},app.png`, '/r:System.IO.Compression.dll', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', src],
+  { cwd: stageDir, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' });
+  if (!fs.existsSync(out)) throw new Error('csc.exe finished without making the setup program.');
+  return out;
+}
+
+// The setup file: the program, the app's zip, the zip's length and the mark.
+export function appendPayload(program, zip, outPath) {
+  const size = fs.statSync(zip).size;
+  fs.copyFileSync(program, outPath);
+  const fd = fs.openSync(outPath, 'a');
+  try {
+    const src = fs.openSync(zip, 'r');
+    try { const buf = Buffer.alloc(8 * 1024 * 1024); for (let n; (n = fs.readSync(src, buf, 0, buf.length, null)) > 0;) fs.writeSync(fd, buf, 0, n); } finally { fs.closeSync(src); }
+    const tail = Buffer.alloc(16);
+    tail.writeBigInt64LE(BigInt(size), 0);
+    tail.write(PAYLOAD_MAGIC, 8, 'ascii');
+    fs.writeSync(fd, tail);
+  } finally { fs.closeSync(fd); }
+  return outPath;
+}
+
+// The zip's place in a setup file, or null when it has none (what the setup program reads first).
+export function readPayload(file) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const total = fs.fstatSync(fd).size;
+    if (total < 16) return null;
+    const tail = Buffer.alloc(16);
+    fs.readSync(fd, tail, 0, 16, total - 16);
+    const size = Number(tail.readBigInt64LE(0));
+    if (tail.toString('ascii', 8, 16) !== PAYLOAD_MAGIC || size <= 0 || size > total - 16) return null;
+    return { start: total - 16 - size, size };
+  } finally { fs.closeSync(fd); }
+}
+
 export function buildWindowsInstaller({
   appDir = DEFAULT_WIN_APP_DIR,
   outDir = path.join(REPO_ROOT, 'dist'),
@@ -664,7 +1000,7 @@ export function buildWindowsInstaller({
   root = REPO_ROOT,
 } = {}) {
   if (process.platform !== 'win32') {
-    throw new Error(`Windows installer requires Windows built-in IExpress (this machine is ${process.platform}). Run "npm run installer" on Windows.`);
+    throw new Error(`The Windows setup is built with Windows' own C# compiler (this machine is ${process.platform}). Run "npm run installer" on Windows.`);
   }
   const resolvedApp = path.resolve(appDir);
   if (!fs.existsSync(resolvedApp) || !fs.statSync(resolvedApp).isDirectory()) {
@@ -678,10 +1014,8 @@ export function buildWindowsInstaller({
   // take an installed copy for a folder that also holds files of yours.
   const extra = unknownFiles(fs.readdirSync(resolvedApp), true);
   if (extra.length) throw new Error(`The packaged app has files that lib/setup/appfiles.js doesn't list: ${extra.join(', ')}. Add them to APP_FILES.`);
-  const iexpress = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'iexpress.exe');
-  if (!fs.existsSync(iexpress)) {
-    throw new Error(`Windows IExpress not found at ${iexpress}.`);
-  }
+  const csc = findCsc();
+  if (!csc) throw new Error('The C# compiler of .NET Framework 4 (csc.exe) was not found in Windows\\Microsoft.NET.');
 
   const ver = resolveVersion({ root, versionOverride: version });
   const resolvedOut = path.resolve(outDir);
@@ -692,7 +1026,7 @@ export function buildWindowsInstaller({
   try {
     const zipPath = path.join(stageDir, 'app.zip');
     const psExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-    // Compress once in app.zip (Fastest); setup.sed sets Compress=0 so makecab stores the zip directly without slow MSZIP re-compression.
+    // The app as one zip (Fastest: the setup program unpacks it as it is).
     const psZip = [
       'Add-Type -AssemblyName System.IO.Compression.FileSystem',
       '[System.IO.Compression.ZipFile]::CreateFromDirectory($env:CH_ZIP_SRC, $env:CH_ZIP_OUT, [System.IO.Compression.CompressionLevel]::Fastest, $false)',
@@ -702,16 +1036,10 @@ export function buildWindowsInstaller({
       stdio: 'inherit',
     });
 
-    fs.writeFileSync(path.join(stageDir, 'install.cmd'), renderInstallCmd(), 'latin1');
-    fs.writeFileSync(path.join(stageDir, 'install.ps1'), renderInstallPs1({ version: ver }), 'latin1');
-    fs.writeFileSync(path.join(stageDir, 'setup.sed'), renderSed({ stageDir, outPath, version: ver }), 'latin1');
+    const program = compileSetupProgram({ stageDir, version: ver, root, csc });
     if (fs.existsSync(outPath)) fs.rmSync(outPath, { force: true });
-
-    // IExpress fails on quoted .sed paths: run from inside stageDir with a plain file name.
-    execFileSync(iexpress, ['/N', '/Q', 'setup.sed'], { cwd: stageDir, stdio: 'inherit' });
-    if (!fs.existsSync(outPath)) {
-      throw new Error(`IExpress finished without creating ${outPath}.`);
-    }
+    appendPayload(program, zipPath, outPath);
+    if (readPayload(outPath)?.size !== fs.statSync(zipPath).size) throw new Error(`${outPath} was not written whole.`);
     const size = fs.statSync(outPath).size;
     return { outPath, version: ver, size };
   } finally {
@@ -723,7 +1051,7 @@ function main() {
   const opts = parseInstallerArgs(process.argv.slice(2), { app: DEFAULT_WIN_APP_DIR });
   if (opts.help) {
     console.log([
-      'Build the Windows per-user setup .exe with IExpress (no downloads).',
+      'Build the Windows per-user setup .exe: a setup program with the app\'s icon, compiled with Windows\' own C# compiler (no downloads).',
       'Usage: node scripts/installer/windows.mjs [--app <dir>] [--out <dir>] [--version <ver>]',
       `  --app <dir>      Already-packaged Windows app folder (default: ${DEFAULT_WIN_APP_DIR})`,
       `  --out <dir>      Output folder (default: ${path.join(REPO_ROOT, 'dist')})`,
