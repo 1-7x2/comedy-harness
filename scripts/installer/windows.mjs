@@ -799,7 +799,7 @@ ${table}
         Match m = Regex.Match(File.ReadAllText(file), "\\"language\\"\\\\s*:\\\\s*\\"([A-Za-z-]+)\\"");
         if (m.Success && Texts.ContainsKey(m.Groups[1].Value)) return m.Groups[1].Value;
       }
-    } catch { Console.Error.WriteLine("Could not read language from settings.json."); }
+    } catch (Exception e) { Debug.WriteLine("settings.json not read, Windows' language instead: " + e.Message); }
     CultureInfo c = CultureInfo.CurrentUICulture;
     if (c.Name.StartsWith("zh", StringComparison.OrdinalIgnoreCase)) return "zh-CN";
     return Texts.ContainsKey(c.TwoLetterISOLanguageName) ? c.TwoLetterISOLanguageName : "en";
@@ -889,7 +889,7 @@ sealed class Splash : Form {
     using (Graphics g = CreateGraphics()) k = g.DpiX / 96f;
     ClientSize = new Size(S(420), S(128));
     Assembly me = Assembly.GetExecutingAssembly();
-    try { using (Stream s = me.GetManifestResourceStream("app.ico")) Icon = new Icon(s); } catch (Exception ex) { Debug.WriteLine($"Splash icon not found: {ex.Message}"); }
+    try { using (Stream s = me.GetManifestResourceStream("app.ico")) Icon = new Icon(s); } catch (Exception ex) { Debug.WriteLine("No window icon for the splash: " + ex.Message); } // (the picture in it still shows)
     using (Stream s = me.GetManifestResourceStream("app.png")) picture = new Bitmap(s);
     timer.Interval = 40;
     timer.Tick += (o, e) => { if (Finished) { timer.Stop(); Close(); } else Invalidate(); };
@@ -956,9 +956,15 @@ export function compileSetupProgram({ stageDir, version, root = REPO_ROOT, texts
   fs.writeFileSync(manifest, renderSetupManifest({ version }), 'utf8');
   const ico = path.join(root, 'build', 'icon.ico');
   const png = path.join(root, 'build', 'icon.png');
-  execFileSync(csc, ['/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', `/out:${out}`, `/win32icon:${ico}`, `/win32manifest:${manifest}`,
-    `/resource:${ico},app.ico`, `/resource:${png},app.png`, '/r:System.IO.Compression.dll', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', src],
-  { cwd: stageDir, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' });
+  try {
+    execFileSync(csc, ['/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', `/out:${out}`, `/win32icon:${ico}`, `/win32manifest:${manifest}`,
+      `/resource:${ico},app.ico`, `/resource:${png},app.png`, '/r:System.IO.Compression.dll', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', src],
+    { cwd: stageDir, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' });
+  } catch (e) {
+    // The compiler writes its errors to stdout: they say what to fix (this one knows C# 5 only: no $"…{x}", no ?.).
+    const said = `${e.stdout || ''}\n${e.stderr || ''}`.split(/\r?\n/).filter((l) => /error|warning CS/i.test(l)).slice(0, 12).join('\n');
+    throw new Error(`csc.exe could not compile the setup program:\n${said || e.message}`);
+  }
   if (!fs.existsSync(out)) throw new Error('csc.exe finished without making the setup program.');
   return out;
 }

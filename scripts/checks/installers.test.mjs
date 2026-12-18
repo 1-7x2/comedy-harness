@@ -438,6 +438,12 @@ test('the Windows setup program: its source, its texts in every language, and a 
   assert.match(src, /"--setup" \+ \(silent \? " --silent" : ""\)/);
   assert.match(src, /if \(!dest\.StartsWith\(root, StringComparison\.OrdinalIgnoreCase\)\) throw/, 'never unpacks outside its folder');
   assert.ok(!/powershell|\.ps1|cmd\.exe/i.test(src), 'no script and no shell');
+  // Windows' own compiler knows C# 5 only (an auto-fix's $"…{x}" broke the build): no interpolation, no ?., no =>-bodied members.
+  const code = src.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\/[^\n]*/g, '');
+  assert.ok(!/\$"|\$@"|@\$"/.test(src), 'no $"…" strings');
+  assert.ok(!/\?\.[A-Za-z]|\?\[/.test(code), 'no ?. or ?[');
+  assert.ok(!/^\s*(?:(?:public|private|protected|internal|static|override|sealed)\s+)*[\w<>[\]]+\s+\w+\([^)]*\)\s*=>/m.test(code), 'no => method bodies');
+  assert.ok(!/\bnameof\(/.test(code), 'no nameof');
   for (const list of Object.values(texts)) assert.ok(src.includes(list.map(win.csString).join(', ')));
   const man = win.renderSetupManifest({ version: '1.0.24' });
   assert.match(man, /requestedExecutionLevel level="asInvoker"/);
@@ -486,7 +492,10 @@ test('the setup program unpacks the app, starts its setup window with what it ne
     const [args, exe, from] = fs.readFileSync(out, 'utf8').split('\n');
     assert.equal(args, '--setup|--silent|--dir=C:\\Some Folder\\x|--desktop=0');
     assert.equal(exe, setup, 'the setup window knows the setup file');
-    assert.ok(from.startsWith(temp) && /comedy-harness-setup-/.test(from), from);
+    // (Compared as real paths: GitHub's machines name the temp folder in its short 8.3 form, RUNNER~1.)
+    const real = (p) => fs.realpathSync.native(p).toLowerCase();
+    assert.ok(/comedy-harness-setup-[0-9a-f]{8}[\\/]?$/.test(from), from);
+    assert.equal(real(path.dirname(from.replace(/[\\/]+$/, ''))), real(temp), 'unpacked inside the temp folder it was given');
     assert.deepEqual(fs.readdirSync(temp), [], 'its temporary folder is gone again');
     // The file carries the app's version (and, with /win32icon, its icon).
     const info = spawnSync('powershell.exe', ['-NoProfile', '-Command', '$v = (Get-Item -LiteralPath $env:CH_S).VersionInfo; "$($v.FileDescription)|$($v.ProductName)|$($v.FileVersion)"'], { env: { ...process.env, CH_S: setup }, encoding: 'utf8', windowsHide: true });
