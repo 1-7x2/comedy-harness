@@ -34,6 +34,11 @@ export function stopsIn(root) {
   return list.filter((el) => el.type !== 'radio' || !el.name || seen.get(el.name) === el);
 }
 
+// A pop-up puts the cursor in its field a moment after it is drawn. Not when Find (Ctrl+F) has the cursor by then, opened
+// in that moment or over a pop-up that is drawn again: what you type there would end up in the field.
+const finding = () => !!document.activeElement?.closest?.('#find-bar');
+export const cursorLater = (put, ms) => setTimeout(() => { if (!finding()) put(); }, ms);
+
 // ------------------------------------------------------------------ where you were
 // The last places that had the focus, newest last. A list drawn again has new rows, so each is also known by what it
 // stands for ("the row of this chat").
@@ -228,7 +233,7 @@ export function initByKeys(ctx) {
     let open = !back.classList.contains('hidden');
     // Nothing in it took the focus: the pop-up itself does, so Tab starts there. Only from what opened it (was), or
     // when nothing has the focus: the find bar over an open pop-up keeps what you type.
-    const hold = (was = null) => setTimeout(() => { if (open && (lost() || (was && document.activeElement === was && !modal.contains(was))) && topLayer() === modal && !openMenu()) modal.focus({ preventScroll: true }); }, 60);
+    const hold = (was = null) => setTimeout(() => { if (open && !finding() && (lost() || (was && document.activeElement === was && !modal.contains(was))) && topLayer() === modal && !openMenu()) modal.focus({ preventScroll: true }); }, 60);
     new MutationObserver(() => {
       const now = !back.classList.contains('hidden'); if (now === open) return; open = now;
       if (now) hold(document.activeElement); else goBack();

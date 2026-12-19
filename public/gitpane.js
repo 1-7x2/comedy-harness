@@ -10,6 +10,7 @@
 //        putSettings, md, chatId?, onWatchChange?, onProjectAdded? }
 import { prCheckCounts } from './checks.js';
 import { many, dateLocale, tl as Tl } from './i18n.js';
+import { cursorLater } from './bykeys.js';
 
 const enc = encodeURIComponent;
 const ui = new Map(); // folder -> { open: Set, sbs, msg, diffs: Map, comments: [{ id, file, view, side, line, code, note }] }
@@ -185,7 +186,7 @@ function lineEditor(ctx, target, { placeholder, okText, value = '', onOk, onCanc
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); }
   });
   // After the modal's own first focus (openModal focuses after 30 ms).
-  setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 60);
+  cursorLater(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 60);
   return ed;
 }
 const localNoteHtml = (esc, T, c) => `<div class="g-note g-line-note" data-cid="${c.id}" style="position:sticky;left:0;display:flex;gap:var(--gap-6);align-items:flex-start;font-family:var(--font)">${ic('note')}<span class="notranslate" style="flex:1;min-width:0">${esc(c.note)}</span><button type="button" class="g-open" data-cdel="${c.id}" title="${esc(T('Delete This Comment'))}" aria-label="${esc(T('Delete This Comment'))}">${ic('x')}</button></div>`;
@@ -1157,7 +1158,7 @@ async function ghPr(ctx, s, body, force = false) {
   const openReply = (card, t, value = '') => {
     const slot = card.querySelector('.gh-reply');
     slot.innerHTML = `<div class="g-commit"><textarea rows="3" class="notranslate" placeholder="${esc(T('Your Reply (Markdown)'))}"></textarea><div class="aux-actions"><button type="button" class="aux-mini primary" data-rp="ok">${esc(T('Reply on GitHub…'))}</button><button type="button" class="aux-mini" data-rp="cancel">${esc(T('Cancel'))}</button></div></div>`;
-    const ta = slot.querySelector('textarea'); ta.value = value; setTimeout(() => ta.focus(), 60);
+    const ta = slot.querySelector('textarea'); ta.value = value; cursorLater(() => ta.focus(), 60);
     slot.querySelector('[data-rp=cancel]').onclick = () => { slot.innerHTML = ''; s.replyDraft = null; };
     slot.querySelector('[data-rp=ok]').onclick = async () => {
       const text = ta.value.trim(); if (!text) { ta.focus(); return; }

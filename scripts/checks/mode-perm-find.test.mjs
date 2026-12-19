@@ -266,6 +266,23 @@ test('live browser: mode colors, permission colors, and Ctrl+F typing without fo
       await sleep(50);
     }
 
+    // Ctrl+F in the moment a dialog opens (it puts the cursor in its first field a little later): the find bar keeps what you type.
+    const at = `({ active: document.activeElement?.id, find: document.querySelector('#find-q')?.value, field: document.querySelector('#s-find')?.value, inDialog: !!document.activeElement?.closest('#modal') })`;
+    await evalJs(`(() => { document.querySelector('#open-settings').click(); window.comedyFind(); })()`);
+    await sleep(150); await typeText('abc');
+    assert.deepEqual(await evalJs(at), { active: 'find-q', find: 'abc', field: '', inDialog: false });
+    // The dialog drawn again (another tab) while you are in the find bar: still yours.
+    await evalJs(`document.querySelector('#modal [data-tab="permissions"]').click()`);
+    for (let i = 0; i < 40 && !(await evalJs(`!!document.querySelector('#modal [data-tab="permissions"].on')`)); i++) await sleep(50);
+    await sleep(150); await typeText('d');
+    assert.deepEqual(await evalJs(at), { active: 'find-q', find: 'abcd', field: '', inDialog: false });
+    // A dialog opened with the cursor in the find bar takes it, as from anywhere else.
+    await evalJs(`document.querySelector('#modal-backdrop').click()`); await sleep(150);
+    await evalJs(`(() => { document.querySelector('#find-q').focus(); document.querySelector('#open-settings').click(); })()`);
+    for (let i = 0; i < 40 && !(await evalJs(at)).inDialog; i++) await sleep(50);
+    assert.deepEqual(await evalJs(`document.activeElement?.id`), 's-find');
+    await evalJs(`(() => { document.querySelector('#find-bar [data-find=close]').click(); document.querySelector('#modal-backdrop').click(); })()`); await sleep(150);
+
     // 5. Ctrl+F in a chat with messages (Find in this chat): typing works and Enter/Shift+Enter step through matches.
     await evalJs(`document.querySelector('.session-item[data-id="chat-find-test"]').click()`);
     for (let i = 0; i < 40; i++) {
