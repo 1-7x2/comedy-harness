@@ -119,7 +119,7 @@ if (updateStatus) {
       // (Before the settings are read, --hidden-start alone decides; it is shown below when there is no tray to start in.)
       w.once('ready-to-show', () => { if (main && (desk ? desk.hiddenStart : process.argv.includes('--hidden-start'))) return; if (main) w.maximize(); w.show(); });
       // Opened by an update: its window closes now that this one is on screen.
-      if (main) w.once('show', () => { import('../lib/updatewindow.js').then((m) => m.updateIsOver(process.env.COMEDY_DATA)).catch(() => {}); });
+      if (main) w.once('show', () => { import('../lib/updatewindow.js').then((m) => m.updateIsOver(process.env.COMEDY_DATA)).catch((e) => console.error(`The update window was not told to close (it does so by itself): ${e.message}`)); });
       // The window buttons show restore or maximize depending on the window state.
       const sendWinState = () => { if (!w.isDestroyed()) w.webContents.send('ch:win-state', w.isMaximized()); };
       for (const ev of ['maximize', 'unmaximize', 'restore', 'enter-full-screen', 'leave-full-screen']) w.on(ev, sendWinState);

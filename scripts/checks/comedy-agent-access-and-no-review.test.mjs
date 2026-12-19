@@ -189,3 +189,18 @@ test('a second start finds the app that is already open, also when its model ser
     assert.equal(again.reused, true); assert.equal(again.server, null); assert.deepEqual(opened, [`http://127.0.0.1:${port}`]); assert.ok(Date.now() - t0 < 5000, 'without waiting for the model servers');
   } finally { server.closeAllConnections?.(); await new Promise((r) => server.close(r)); }
 });
+
+test('"No" at the administrator prompt is a no: nothing says the lock is on, and the runner still starts at sign-in', async () => {
+  const { asAdministrator } = await import('../comedy-agent/install-service.mjs');
+  const runner = path.join(tmp, 'runner5'); fs.mkdirSync(path.join(runner, 'bin'), { recursive: true }); fs.writeFileSync(path.join(runner, '.runner'), JSON.stringify({ agentName: 'a', gitHubUrl: 'https://github.com/o/r' })); fs.writeFileSync(path.join(runner, 'bin', 'RunnerService.exe'), ''); fs.writeFileSync(path.join(runner, 'run.cmd'), '');
+  const install = (service) => { const ran = []; const exec = (cmd, args) => { const s = args.join(' '); ran.push(`${cmd} ${s}`); if (/RunAs/.test(s)) throw Object.assign(new Error('Command failed'), { status: 1223, stderr: '' }); return /Get-Service/.test(s) ? service : /IsInRole/.test(s) ? 'False' : ''; }; return { ran, r: installService({ runnerDir: runner, configPath: path.join(tmp, 'cfg5', 'config.json'), platform: 'win32', includeStrata: false, env: {}, exec }) }; };
+  // The service runs already, and only the lock is new: it counts from the next start, and that is what it says.
+  const running = install('{"exists":true,"name":"svc","status":"Running","startType":"Automatic"}'); assert.ok(running.ran.some((s) => /RunAs/.test(s)), 'it asked'); assert.equal(running.r.restarted, false);
+  assert.match(running.r.message, /counts from the runner's next start/); assert.doesNotMatch(running.r.message, /refused now/);
+  // There is no service yet: a task at sign-in instead.
+  const fresh = install('{"exists":false}'); assert.equal(fresh.r.mode, 'scheduled-task'); assert.ok(fresh.ran.some((s) => /^schtasks\.exe \/Create/.test(s))); assert.equal(fresh.r.error, 'the administrator prompt was answered with No'); assert.doesNotMatch(fresh.r.message, /was created/);
+  if (process.platform !== 'win32') return;
+  // The command itself, in the real PowerShell (without asking for the rights): a start that fails is 1223, else the program's own code.
+  const code = (command) => spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { windowsHide: true }).status;
+  const plain = asAdministrator("'/c','exit 7'").replace(' -Verb RunAs', ' -WindowStyle Hidden'); assert.equal(code(plain.replace('powershell.exe', 'no-such-program-xyz.exe')), 1223); assert.equal(code(plain.replace('powershell.exe', 'cmd.exe')), 7); assert.equal(code(plain.replace('powershell.exe', 'cmd.exe').replace('exit 7', 'exit 0')), 0);
+});

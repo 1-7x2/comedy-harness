@@ -295,6 +295,12 @@ export function buildWindowsServiceInstallScript({ serviceName, displayName, run
   ].join('\r\n') + '\r\n';
 }
 
+// The PowerShell command that runs another one as administrator (one Windows prompt) and ends with that one's exit code. "No"
+// at the prompt ends with 1223, Windows' own number for it: Start-Process then only writes an error and goes on, and
+// "exit $p.ExitCode" without a process ends with 0, as if it had worked.
+const SAID_NO = 1223;
+export const asAdministrator = (argumentList, { hidden = false } = {}) => `try { $p = Start-Process powershell.exe -Verb RunAs${hidden ? ' -WindowStyle Hidden' : ''} -Wait -PassThru -ErrorAction Stop -ArgumentList @(${argumentList}); exit $p.ExitCode } catch { exit ${SAID_NO} }`;
+
 function installWindowsScheduledTaskFallback({ runnerDir, exec = defaultExec }) {
   const runCmd = path.join(path.resolve(runnerDir), 'run.cmd');
   if (!fs.existsSync(runCmd)) return { ok: false, error: `Missing ${runCmd}` };
@@ -351,7 +357,7 @@ function restartWindowsService(name, exec) {
     if (isWindowsAdmin(exec)) exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd]);
     else {
       const inner = Buffer.from(`$ErrorActionPreference = 'Stop'; ${cmd}`, 'utf16le').toString('base64');
-      exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `$p = Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList @('-NoProfile','-NonInteractive','-EncodedCommand','${inner}'); exit $p.ExitCode`], { timeout: 120000 });
+      exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', asAdministrator(`'-NoProfile','-NonInteractive','-EncodedCommand','${inner}'`, { hidden: true })], { timeout: 120000 });
     }
     return true;
   } catch { return false; }
@@ -453,10 +459,7 @@ export function installService({
         exec('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', tmpScript]);
       } else if (allowElevation) {
         const safePath = tmpScript.replace(/['\u2018-\u201b]/g, '$&$&');
-        exec('powershell.exe', [
-          '-NoProfile', '-NonInteractive', '-Command',
-          `$p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File','${safePath}'); exit $p.ExitCode`,
-        ], { timeout: 120000 });
+        exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', asAdministrator(`'-NoProfile','-ExecutionPolicy','Bypass','-File','${safePath}'`)], { timeout: 120000 });
       } else {
         throw new Error('Administrator elevation required to install Windows Service.');
       }
@@ -487,6 +490,7 @@ export function installService({
     } catch (err) {
       // Fallback: non-admin per-user logon Scheduled Task so runner auto-starts on sign-in even if UAC was declined
       const fallback = installWindowsScheduledTaskFallback({ runnerDir: dir, exec });
+      const why = err?.status === SAID_NO ? 'the administrator prompt was answered with No' : String(err?.stderr || err?.message || err).trim();
       return {
         ok: auto && fallback.ok,
         installed: false,
@@ -496,11 +500,11 @@ export function installService({
         runnerDir: dir,
         envSync,
         strata,
-        error: String(err?.stderr || err?.message || err).trim(),
+        error: why,
         message: appendStrataNote(
           fallback.ok
             ? `Windows Service elevation was skipped; registered logon Scheduled Task "ComedyAgentRunner" instead (re-run as Administrator for a full Windows Service).`
-            : `Could not install Windows Service ${svcName}: ${String(err?.stderr || err?.message || err).trim()}`,
+            : `Could not install Windows Service ${svcName}: ${why}`,
           strata,
         ),
       };
