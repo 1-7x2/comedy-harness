@@ -19,7 +19,7 @@ Todas las páginas, en orden de lectura:
 
 | Página | Qué contiene |
 |---|---|
-| [Instalar e iniciar](install.md) | Cómo iniciar Comedy Harness (app de escritorio, versión para navegador o terminal), compilarlo tú mismo, usar los instaladores y llevar tus chats a otro dispositivo. |
+| [Instalar e iniciar](install.md) | Cómo instalar e iniciar Comedy Harness (app de escritorio, versión para navegador o terminal), qué hacen la instalación y el desinstalador, y cómo llevar tus chats a otro dispositivo. |
 | [Funciones](features.md) | Todo lo que hace Comedy Harness, de un vistazo, y cómo funcionan los chats, los borradores, los documentos y las notas de Obsidian. Las demás páginas tienen los detalles. |
 | [Agentes y modos](agents.md) | Cómo trabaja la IA en Comedy Harness: sus modos, los agentes ayudantes, las automatizaciones, las herramientas y guías que carga, y las reglas con las que trabaja. |
 | [Modelos y proveedores](models.md) | Modelos locales de Ollama, otros servidores de modelos en esta PC, 36 proveedores en la nube, precios, esfuerzo de razonamiento y lo que hace Comedy Harness para que los modelos locales pequeños puedan usar herramientas. |

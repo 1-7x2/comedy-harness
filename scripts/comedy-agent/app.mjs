@@ -1,8 +1,8 @@
-// ComedyAgent Model Switcher & Control App — local-only HTTP server (127.0.0.1) with zero external dependencies.
+// ComedyAgent Model Switcher & Control App: an HTTP server only this PC can reach (127.0.0.1), with zero external
+// dependencies. It answers its own page and nothing else: no other address, no other website open in your browser.
 // Opens as a native-feeling dark desktop window (Edge/Chrome --app mode on Windows/macOS/Linux) with zero downloads.
-// Lets you scroll installed Ollama models (Strata's, as strata/<model>, and those of cloud providers with a saved API
-// key, as cloud/<provider>/<model>), click to switch Reviewer/Verifier/Fixer
-// models, give a model a username (what GitHub shows instead of its full name; never two models with one name), run live
+// Lets you scroll the models on this PC (Strata's as strata/<model>) and those of cloud providers with a saved API key
+// (as cloud/<provider>/<model>), click to switch Reviewer/Verifier/Fixer models, give a model a username (what GitHub shows instead of its full name; never two models with one name), run live
 // dry-run or PR reviews, sync repo variables, and inspect self-hosted runner readiness.
 import crypto from 'node:crypto';
 import http from 'node:http';
@@ -57,6 +57,7 @@ import { getServiceStatus, installService } from './install-service.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI_DIR = path.join(HERE, 'ui');
+const CENTER_JS = path.join(HERE, '..', '..', 'public', 'center.js'); // Comedy Harness's own: text and icons in the middle of their boxes
 const MAX_BODY_BYTES = 128 * 1024;
 
 const MIME = {
@@ -86,6 +87,12 @@ function isAllowedOrigin(originHeader, boundPort) {
     return false;
   }
 }
+
+// Another website open in your browser can send simple requests here without an Origin (a link, a picture, a form that only
+// reads). The browser says where such a request comes from: only this app's own page counts ("none": typed, or the app's
+// window opening). A program without the header isn't a website. GitHub's own way back (/github-app/callback) has a
+// one-time code instead.
+const fromAnotherSite = (req) => ['cross-site', 'same-site'].includes(String(req.headers['sec-fetch-site'] || '').toLowerCase());
 
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
@@ -229,6 +236,9 @@ export function createAppServer({
       const url = new URL(req.url || '/', `http://127.0.0.1:${boundPort}`);
       const pathname = url.pathname;
       const method = (req.method || 'GET').toUpperCase();
+      if ((pathname.startsWith('/api/') || pathname === '/github-app/start') && fromAnotherSite(req)) {
+        return sendJson(res, 403, { ok: false, error: 'Requests from another website are blocked' });
+      }
 
       // Require custom header on state-changing API requests (CSRF defense)
       if (pathname.startsWith('/api/') && method !== 'GET' && method !== 'HEAD') {
@@ -316,8 +326,8 @@ export function createAppServer({
           return sendJson(res, 405, { ok: false, error: 'Method not allowed' });
         }
         const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
-        const resolved = path.resolve(UI_DIR, rel);
-        if (!resolved.startsWith(UI_DIR + path.sep) && resolved !== UI_DIR) {
+        const resolved = rel === 'center.js' ? CENTER_JS : path.resolve(UI_DIR, rel);
+        if (resolved !== CENTER_JS && !resolved.startsWith(UI_DIR + path.sep) && resolved !== UI_DIR) {
           res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
           return res.end('Forbidden');
         }
@@ -345,6 +355,8 @@ export function createAppServer({
         const own = health.ok ? await listModels(ollamaUrl, { fetchImpl }).catch(() => []) : [];
         return { health, strata: { ok: strata.length > 0, url: config.strataUrl, count: strata.length }, cloud: cloud.providers, models: [...own, ...strata, ...cloud.models] };
       };
+      // "It's me": answered at once, for a second start that wants to know who has the port (probeExistingApp).
+      if (method === 'GET' && pathname === '/api/hello') return sendJson(res, 200, { ok: true, app: 'ComedyAgent' });
       if (method === 'GET' && pathname === '/api/state') {
         const config = loadConfig({ configPath, env });
         const { health, strata, cloud, models } = await allModels(config, undefined, { refresh: url.searchParams.get('refresh') === '1' });
@@ -387,7 +399,7 @@ export function createAppServer({
         }
         const model = String(body.model ?? '').trim();
         const config = loadConfig({ configPath, env });
-        // Non-empty model selection must exist on Ollama or Strata (or match a saved Strata profile while Strata is stopped)
+        // Non-empty model selection must exist on this PC (or match a saved Strata profile while Strata is stopped)
         if (model) {
           const { health, models: installed } = await allModels(config);
           let matched = matchInstalledModel(model, installed);
@@ -409,11 +421,11 @@ export function createAppServer({
           }
           if (!matched) {
             if (!health.ok && !installed.length) {
-              return sendJson(res, 503, { ok: false, error: `Ollama is offline at ${config.ollamaUrl}: ${health.error}` });
+              return sendJson(res, 503, { ok: false, error: `The model server doesn’t answer at ${config.ollamaUrl}: ${health.error}` });
             }
             return sendJson(res, 400, {
               ok: false,
-              error: `Model "${model}" is not installed on Ollama${config.strataUrl ? ' or Strata' : ''}. Available: ${installed.filter((m) => m.server !== 'cloud').map((m) => m.name).join(', ') || 'none'}`,
+              error: `Model "${model}" is not on this PC. Available: ${installed.filter((m) => m.server !== 'cloud').map((m) => m.name).join(', ') || 'none'}`,
             });
           }
           const initialPatch = { models: { [role]: matched.name }, ...(matched.server === 'cloud' ? { cloudModels: { [matched.name]: cloudModelInfo(matched) } } : {}) };
@@ -773,7 +785,7 @@ export function createAppServer({
         const localOnly = !pr || Boolean(body.localOnly);
         const dryRun = body.postToGithub === true ? false : true;
         if (!dryRun && localOnly) {
-          return sendJson(res, 400, { ok: false, error: 'Cannot post to GitHub in local diff mode; select a PR first.' });
+          return sendJson(res, 400, { ok: false, error: 'Changes in a folder have no pull request to post to: pick a pull request first.' });
         }
         const config = loadConfig({ configPath, env });
         const ac = new AbortController();
@@ -806,7 +818,7 @@ export function createAppServer({
               runner = mod.runPr;
             }
             const repo = getRepo();
-            emit({ phase: 'start', message: localOnly ? 'Starting local diff review...' : `Starting review for PR #${pr}...` });
+            emit({ phase: 'start', message: localOnly ? 'Reviewing the changes in this folder…' : `Starting review for PR #${pr}...` });
             const result = await runner({
               repo,
               pr: localOnly ? undefined : pr,
@@ -948,15 +960,16 @@ export function openAppWindow(url) {
   return trySpawn('xdg-open', [url]);
 }
 
+// Is the program that has this port ComedyAgent itself? /api/hello answers at once. /api/state is for one that was started
+// before an update and doesn't know /api/hello yet: it looks up every model server first, which can take longer than the
+// 1.5 seconds it used to get, and then a second app opened beside the first (or the start ended with an error).
 async function probeExistingApp(port, fetchImpl = fetch) {
-  try {
-    const res = await fetchImpl(`http://127.0.0.1:${port}/api/state`, { signal: AbortSignal.timeout(1500) });
-    if (!res.ok) return false;
-    const data = await res.json().catch(() => null);
-    return Boolean(data && data.ok === true && typeof data.configPath === 'string');
-  } catch {
-    return false;
-  }
+  const ask = async (at, isIt) => {
+    const res = await fetchImpl(`http://127.0.0.1:${port}${at}`, { signal: AbortSignal.timeout(5000) });
+    const data = res.ok ? await res.json().catch(() => null) : null;
+    if (data?.ok !== true || !isIt(data)) throw new Error('another program');
+  };
+  return Promise.any([ask('/api/hello', (d) => d.app === 'ComedyAgent'), ask('/api/state', (d) => typeof d.configPath === 'string')]).then(() => true, () => false);
 }
 
 async function waitForLoopbackReady(port, fetchImpl = fetch) {

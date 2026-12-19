@@ -13,6 +13,8 @@
 //   user's new, unrelated question can be answered here.
 // - File references: "src/app.js:42" in an answer opens that file at that line.
 
+import { isOpen } from './tasklist.js';
+
 const clean = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const fill = (s, args) => String(s).replace(/\{(\d+)(?::t)?\}/g, (m, i) => (args[+i] ?? m));
 
@@ -210,7 +212,7 @@ export const HAND_OFF_PARAMS = {
 };
 // The new chat's first message: carry on with the job, from its plan and its open tasks.
 export function handOffBrief({ parentTitle = '', plan = '', todos = [] } = {}) {
-  const open = (todos || []).filter((t) => t && t.status !== 'completed').map((t) => `- ${t.status === 'in_progress' ? '(in progress) ' : ''}${clean(t.content, 200)}`);
+  const open = (todos || []).filter((t) => t && isOpen(t)).map((t) => `- ${t.status === 'in_progress' ? '(in progress) ' : ''}${clean(t.content, 200)}`);
   return `[Handed over by the AI in the chat “${parentTitle || 'another chat'}”: the user asked something else there, so this job moved here. The conversation above is that chat's, up to the moment it moved. Carry on with the job from where it stopped, check your work, and end with a short report.]\n\nRemaining plan:\n${String(plan || '').trim()}${open.length ? `\n\nOpen tasks:\n${open.join('\n')}` : ''}`;
 }
 export const HANDED_TEXT = (title) => `Moved your job to the chat “${title}”: it carries on there with your remaining plan and open tasks, and the user can open it from its card. Stop working on the job here. Answer the user's new message now, then end your turn.`;

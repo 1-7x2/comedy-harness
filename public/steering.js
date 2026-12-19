@@ -20,7 +20,7 @@ export function steerNote(items = []) {
   const said = items.filter((x) => kindOf(x) === 'message').map(textOf).filter(Boolean);
   const inject = items.filter((x) => kindOf(x) === 'inject').map(textOf).filter(Boolean);
   return [
-    said.length ? `[New message from the user, sent while you worked. Act on it in this same turn. Something new to do: add it to your task list with todo_write (send the full list, keep the steps that are there), finish the step you are on, then do it. A correction: follow it from your next step on. A question: answer it in a line or two, then go on with the job]:\n${said.join('\n\n')}` : '',
+    said.length ? `[New message from the user, sent while you worked. Act on it in this same turn. Something new to do: add it to your task list with todo_write (send the full list, keep the steps that are there; a step that is no longer needed can be taken off or skipped), finish the step you are on, then do it. A correction: follow it from your next step on. A question: answer it in a line or two, then go on with the job]:\n${said.join('\n\n')}` : '',
     steer.length ? `[Mid-turn steering from the user: follow this from your next step on]:\n${steer.join('\n\n')}` : '',
     inject.length ? `[More context from the user (no change of plan asked; use it where it helps)]:\n${inject.join('\n\n')}` : '',
   ].filter(Boolean).join('\n\n');

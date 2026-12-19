@@ -26,7 +26,19 @@
 
 ### インストール
 
-[リリース](https://github.com/1-7x2/comedy-harness/releases/latest)から最新のセットアップをダウンロードしてください：
+**Windows**（PowerShell）：
+
+```powershell
+irm https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.ps1 | iex
+```
+
+**macOS** と **Linux**（ターミナル）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.sh | sh
+```
+
+最新リリースのセットアップをダウンロードし、確認してから開きます。最新版が欲しいときは、いつでももう一度実行してください。[リリース](https://github.com/1-7x2/comedy-harness/releases/latest)から自分でファイルをダウンロードすることもできます：
 
 | プラットフォーム | ダウンロード |
 | --- | --- |
@@ -37,18 +49,9 @@
 
 セットアップはまだコード署名されていないため、初めて開くときに Windows や macOS が警告を出すことがあります。各リリースの `SHA256SUMS` に全ファイルのチェックサムが載っています。
 
-セットアップでは Ollama、Obsidian、Git、GitHub CLI も選べ、REA、CodeGraph、RTK を入れ、使い方も説明します。詳しくは [セットアップとアンインストーラー](docs/ja/install.md#the-setup-and-the-uninstaller).
+セットアップでは Ollama、Obsidian、Git、GitHub CLI も選べ、CodeGraph と RTK を入れ、使い方も説明します。詳しくは [セットアップとアンインストーラー](docs/ja/install.md#the-setup-and-the-uninstaller).
 
-または、[Node.js](https://nodejs.org) 20 以降があればソースから実行できます：
-
-```bash
-git clone https://github.com/1-7x2/comedy-harness.git
-cd comedy-harness
-node server.js                 # the browser version, on http://127.0.0.1:7777
-npm install && npm run app     # the desktop app, from source
-```
-
-Windows では `Comedy Harness.cmd` をダブルクリックします。デスクトップアプリがビルド済みならそれが開き、まだならブラウザー版が開きます。ターミナル CLI も付いています（`"Comedy Harness.cmd" cli`）。詳しくは[インストールと起動](docs/ja/install.md)をご覧ください。
+ターミナル CLI も付いています。ターミナルで `comedy` と入力してください。詳しくは[インストールと起動](docs/ja/install.md)をご覧ください。
 
 ### モデル
 
@@ -81,7 +84,7 @@ Comedy Harness には、メッセージ欄の横で切り替えられる 5 つ�
 
 | ページ | 内容 |
 | --- | --- |
-| [インストールと起動](docs/ja/install.md) | アプリの起動、ビルド、インストーラー、別のデバイスへの移行 |
+| [インストールと起動](docs/ja/install.md) | インストール、起動、セットアップとアンインストーラー、別のデバイスへの移行 |
 | [機能](docs/ja/features.md) | 全機能の概要、チャット、ドキュメント、Obsidian ノート、ショートカット |
 | [エージェントとモード](docs/ja/agents.md) | モード、ヘルパーエージェント、オートメーション、必要なときに読み込むツールとガイド、誠実な作業ルール |
 | [モデルとプロバイダー](docs/ja/models.md) | プロバイダー、ローカルのモデルサーバー、料金、小さなモデルでのツール呼び出し |

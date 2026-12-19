@@ -46,3 +46,11 @@ talk 4362
 talk 1127
 # 2026-12-18: what a schedule says, corner messages, small details in the tools and settings lists
 talk 4365 4367 4370 4388 4395 4403 4404 4405 4406 4407 4408 4409 4410 4411 4412 4414 4415 4438 4448 4449 4452 4487 4488 4364 4385 4482 4485 4445 4426
+talk 4535
+talk 4542 4543 4544 4545 4547
+
+# typed: it shows what to type, so a program’s name stays as it is typed ("ollama pull")
+typed 700 831 3607 4238
+# free: a joke, a line for fun, or what you say to the AI: it may speak another way than the rest of the app
+free 61 63 66 75 76 77 78 79 80 81 82 134 251 252 253 403 404 415 943 1544 1841 1845 1846 1847 1849 2173
+free 3451 3504 3506 3528 3529 3584 3585 3586 3591 3592 3594 3596 3597 3598 3599 3601 3602 4237

@@ -398,9 +398,9 @@ export function mcpName(name, names) {
 export function mcpDefs(servers) {
   return (servers || []).flatMap((sv) => (sv.toolDefs || []).map((t) => ({
     name: t.name,
-    description: `${sv.name} (MCP server): ${cut(t.description || t.tool, 520)}`,
+    description: `${sv.label || sv.name} (MCP server): ${cut(t.description || t.tool, 520)}`,
     parameters: slimSchema(t.inputSchema && typeof t.inputSchema === 'object' ? { type: 'object', properties: {}, ...t.inputSchema } : { type: 'object', properties: {} }),
-    server: sv.name, tool: t.tool, readOnly: !!t.readOnly,
+    server: sv.name, label: sv.label || sv.name, tool: t.tool, readOnly: !!t.readOnly,
   })));
 }
 // The tools to load before the model starts: every tool of a server the message names (or, when it names none but

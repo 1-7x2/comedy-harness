@@ -26,7 +26,19 @@
 
 ### Installation
 
-Download the newest setup from [Releases](https://github.com/1-7x2/comedy-harness/releases/latest):
+**Windows**, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.ps1 | iex
+```
+
+**macOS** and **Linux**, in a terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.sh | sh
+```
+
+It downloads the setup of the newest release, checks it and opens it. Run it again any time to get the newest version. Or download a file yourself from [Releases](https://github.com/1-7x2/comedy-harness/releases/latest):
 
 | Platform | Download |
 | --- | --- |
@@ -37,18 +49,9 @@ Download the newest setup from [Releases](https://github.com/1-7x2/comedy-harnes
 
 The setups aren't code-signed yet, so Windows or macOS may warn you the first time you open one. `SHA256SUMS` in each release lists every file's checksum.
 
-The setup also offers Ollama, Obsidian, Git and GitHub CLI, puts REA, CodeGraph and RTK in place, and shows how to use them. More in [The setup and the uninstaller](docs/en/install.md#the-setup-and-the-uninstaller).
+The setup also offers Ollama, Obsidian, Git and GitHub CLI, puts CodeGraph and RTK in place, and shows how to use them. More in [The setup and the uninstaller](docs/en/install.md#the-setup-and-the-uninstaller).
 
-Or run it from source with [Node.js](https://nodejs.org) 20 or newer:
-
-```bash
-git clone https://github.com/1-7x2/comedy-harness.git
-cd comedy-harness
-node server.js                 # the browser version, on http://127.0.0.1:7777
-npm install && npm run app     # the desktop app, from source
-```
-
-On Windows, double-click `Comedy Harness.cmd`: it opens the desktop app when it's built, otherwise the browser version. The terminal CLI comes with it (`"Comedy Harness.cmd" cli`). More in [Install and start](docs/en/install.md).
+The terminal CLI comes with it: type `comedy` in a terminal. More in [Install and start](docs/en/install.md).
 
 ### Models
 
@@ -81,7 +84,7 @@ See [all features](docs/en/features.md#what-it-does).
 
 | Page | What is in it |
 | --- | --- |
-| [Install and start](docs/en/install.md) | Start the app, build it, the installers, moving to another device |
+| [Install and start](docs/en/install.md) | Install it, start it, the setup and the uninstaller, moving to another device |
 | [Features](docs/en/features.md) | Everything at a glance, chats, documents, Obsidian notes, shortcuts |
 | [Agents and modes](docs/en/agents.md) | Modes, helper agents, automations, tools and guides on demand, honest work rules |
 | [Models and providers](docs/en/models.md) | Providers, local model servers, prices, tool calling with small models |

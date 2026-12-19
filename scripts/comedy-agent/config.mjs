@@ -1,6 +1,6 @@
-// Shared configuration for ComedyAgent (local Ollama/Strata PR reviewer, auto-fixer, mention bot, and Model Switcher app).
+// Shared configuration for ComedyAgent (the pull request reviewer, auto-fixer, mention bot, and Model Switcher app).
 // Stored per-machine at ~/.comedy-agent/config.json (override with COMEDY_AGENT_CONFIG) so switching a model in the
-// Control App immediately applies to local CLI runs and self-hosted GitHub Actions runs on the same PC without editing
+// Control App immediately applies to runs of the CLI and to self-hosted GitHub Actions runs on the same PC without editing
 // repository files. Node built-ins only.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -28,7 +28,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   // Start Strata when a review needs a Strata model and it isn't running (strata.mjs), with this saved profile
   // ('' = the profile that serves strataUrl's port).
   strataAutoStart: true,
-  // Also start Strata automatically in the background at sign-in after reboot (like Ollama), configured by the
+  // Also start Strata automatically in the background at sign-in after reboot, configured by the
   // ComedyAgent service installer (Windows Scheduled Task AtLogOn, macOS LaunchAgent, Linux systemd --user).
   strataStartOnBoot: true,
   strataProfile: '',
@@ -155,7 +155,7 @@ export function modelForName(config, name) {
   const hit = Object.entries(config?.usernames || {}).find(([, u]) => u.toLowerCase() === want.replace(/^@/, '').toLowerCase());
   return hit ? hit[0] : want;
 }
-// Which server runs a model ("Strata", "Ollama" or a cloud provider's name), for "via ..." on GitHub.
+// Which server runs a model ("Strata", "Ollama" or a cloud provider's name).
 export const isStrataModel = (model) => String(model || '').startsWith(STRATA_PREFIX);
 export const isCloudModel = (model) => String(model || '').startsWith(CLOUD_PREFIX);
 export function cloudParts(model) {
@@ -166,6 +166,8 @@ export function modelServer(model, config = null) {
   if (isCloudModel(model)) return config?.cloudModels?.[model]?.provider || cloudParts(model)?.provider || 'the cloud';
   return isStrataModel(model) ? 'Strata' : 'Ollama';
 }
+// The same for "via ..." on GitHub: Strata or the provider, and '' for the main model server, which is the usual case.
+export const viaName = (model, config = null) => { const server = modelServer(model, config); return server === 'Ollama' ? '' : server; };
 function cleanCloudModels(raw, used) {
   const out = {};
   for (const [name, v] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {

@@ -82,6 +82,7 @@ set /a N+=1
 rem ...................................................
 if "%N%"=="1" if defined PULL if not defined CH_UPDATE_COPY exit /b %errorlevel%
 echo [%N%/%STEPS%] Installing packages from package.json...
+call :step packages
 call npm install --no-fund --no-audit
 if errorlevel 1 goto :fail
 
@@ -104,6 +105,7 @@ if not exist "build\icon.ico" (
 echo.
 set /a N+=1
 echo [%N%/%STEPS%] Rebuilding the desktop app...
+call :step build
 call npm run package
 if errorlevel 1 goto :fail
 
@@ -130,6 +132,7 @@ if not exist "%APP_EXE%" if defined CH_APP_EXE set "APP_EXE=%CH_APP_EXE%"
 if exist "%APP_EXE%" (
   call :wait_closed
   echo   Reopening Comedy Harness...
+  call :step open
   call :launch_app "%APP_EXE%"
 ) else (
   echo   Comedy Harness executable was not found in dist\.
@@ -152,6 +155,7 @@ rem CH_UPDATE_TAG is its tag, CH_UPDATE_COMMIT the commit whose checks were gree
 set "WHAT=main"
 if defined CH_UPDATE_TAG set "WHAT=release %CH_UPDATE_TAG%"
 echo [%N%/%STEPS%] Getting the newest version from GitHub (%WHAT%)...
+call :step get
 where git >nul 2>nul
 if errorlevel 1 (
   echo Git was not found. Install it from git-scm.com, then run this again.
@@ -182,6 +186,7 @@ exit /b 0
 :fail
 echo.
 echo *** Update failed. Read the messages above. ***
+call :step fail
 set "REOPEN="
 if defined RELAUNCH set "REOPEN=1"
 if defined CH_UPDATE_CLOSED set "REOPEN=1"
@@ -198,6 +203,8 @@ if exist "%APP_EXE%" (
   echo The previous Comedy Harness app could not be reopened because its executable is missing.
 )
 :fail_pause
+rem The update window says it and has the log. Nobody could press a key here: this console isn't shown.
+if defined CH_UPDATE_STATUS exit /b 1
 if "%~1"=="" pause
 if not "%~1"=="" if defined KEEP pause
 exit /b 1
@@ -236,5 +243,14 @@ set "CH_UPDATE_COPY="
 set "CH_UPDATE_SRC="
 set "CH_UPDATE_CLOSED="
 set "CH_APP_EXE="
+set "CH_UPDATE_STATUS="
+set "CH_UPDATE_LOG="
+set "CH_UPDATE_SRC_DIR="
 start "" /d "%APP_DIR%" "%TARGET%"
 exit /b %errorlevel%
+
+
+:step
+rem The update window (lib/updatewindow.js) shows the last step written to this file.
+if defined CH_UPDATE_STATUS >>"%CH_UPDATE_STATUS%" echo %~1
+exit /b 0

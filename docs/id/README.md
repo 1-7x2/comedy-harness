@@ -19,7 +19,7 @@ Setiap halaman, dalam urutan baca:
 
 | Halaman | Isinya |
 |---|---|
-| [Memasang dan memulai](install.md) | Cara memulai Comedy Harness (aplikasi desktop, versi browser, atau terminal), membangunnya sendiri, memakai installer, dan memindahkan obrolanmu ke perangkat lain. |
+| [Memasang dan memulai](install.md) | Cara memasang dan memulai Comedy Harness (aplikasi desktop, versi browser, atau terminal), apa yang dilakukan penyiapan dan pencopot pemasangan, dan cara memindahkan obrolanmu ke perangkat lain. |
 | [Fitur](features.md) | Semua yang dilakukan Comedy Harness, sekilas, ditambah cara kerja obrolan, draf, dokumen, dan catatan Obsidian. Halaman lain berisi detailnya. |
 | [Agen dan mode](agents.md) | Cara AI bekerja di Comedy Harness: mode-modenya, agen pembantu, otomatisasi, alat dan panduan yang dimuatnya, serta aturan yang dipatuhinya. |
 | [Model dan penyedia](models.md) | Model Ollama lokal, server model lain di PC ini, 36 penyedia cloud, harga, upaya berpikir, dan apa yang dilakukan Comedy Harness agar model lokal kecil bisa memakai alat. |

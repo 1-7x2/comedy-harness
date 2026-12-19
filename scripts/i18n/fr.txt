@@ -79,7 +79,7 @@
 78	J’ai demandé un harnais à l’IA. Elle m’a donné une ceinture de sécurité faite de blagues.
 79	Pourquoi le développeur a-t-il fait faillite ? Il a épuisé tout son cache.
 80	Une requête SQL entre dans un bar, voit deux tables et demande : « Je peux faire une jointure ? »
-81	Je te raconterais bien une blague UDP, mais elle risque de ne pas arriver.
+81	Je vous raconterais bien une blague UDP, mais elle risque de ne pas arriver.
 82	Déboguer : être le détective d’un film policier dont on est aussi le meurtrier.
 83	Ouvrir Ce Dossier dans l’Explorateur de Fichiers
 84	Afficher Ce Fichier dans l’Explorateur de Fichiers
@@ -967,7 +967,7 @@
 979	Recherche web désactivée
 980	Vos annotations sur l’image ont été enregistrées
 981	Copié !
-982	Comedy Harness n’a pas pu démarrer :\n{0}\n\nLe serveur tourne-t-il ? Lancez-le avec « Comedy Harness.cmd ».
+982	Comedy Harness n’a pas pu démarrer :\n{0}\n\nFermez-le et rouvrez-le. Dans un navigateur, lancez-le d’abord avec « comedy serve ».
 983	Document Word
 984	Sur quoi doit porter la présentation ? Donnez-moi le sujet et ce que vous voulez dedans (public, nombre de diapositives, points clés).
 985	Sur quoi doit porter le document ? Donnez-moi le sujet et son type (rapport, lettre, note, essai…), ou collez le texte à transformer en document.
@@ -1486,21 +1486,21 @@
 1505	Une tâche planifiée Windows à votre nom réveille le PC (et lance Comedy Harness) pour la prochaine automatisation, même quand Comedy Harness est fermé. Elle suit les automatisations et est supprimée quand ceci est désactivé.
 1506	Le PC se réveillera pour la prochaine automatisation : {0}
 1507	Le réveil du PC est désactivé.
-1508	Ce serveur demande que tu te connectes. « Se connecter » ouvre sa page de connexion dans ton navigateur.
+1508	Ce serveur demande que vous vous connectiez. « Se connecter » ouvre sa page de connexion dans votre navigateur.
 1509	Se Connecter
 1510	Se Déconnecter
 1511	connecté
 1512	Laisser les serveurs MCP demander une réponse à l’IA (sampling), avec le dernier modèle utilisé.
 1513	Impossible de lancer la connexion : {0}
-1514	Connecte-toi à {0} dans ton navigateur. La connexion se fait quand tu as fini.
+1514	Connectez-vous à {0} dans votre navigateur. La connexion se fait quand vous avez fini.
 1515	{0} n’a pas démarré : {1}
 1516	Autoriser cet outil ?
 1517	La page du serveur MCP « {0} » veut lancer son outil {1} avec : {2}
 1518	Ouvrir ce lien ?
-1519	La page du serveur MCP « {0} » veut ouvrir {1} dans ton navigateur.
-1520	La page a mis un message dans la zone : envoie-le si tu es d’accord.
-1521	{0} te demande
-1522	L’ouvrir affiche la page dans ton navigateur. Ne continue que si tu fais confiance à ce serveur.
+1519	La page du serveur MCP « {0} » veut ouvrir {1} dans votre navigateur.
+1520	La page a mis un message dans la zone : envoyez-le si vous êtes d’accord.
+1521	{0} vous demande
+1522	L’ouvrir affiche la page dans votre navigateur. Ne continuez que si vous faites confiance à ce serveur.
 1523	Ouvrir la Page
 1524	Envoyer
 1525	Refuser
@@ -1511,7 +1511,7 @@
 1530	il était vide
 1531	Connecté
 1532	Connexion impossible
-1533	Tu peux fermer cet onglet et revenir à Comedy Harness : le serveur se connecte maintenant avec ta connexion.
+1533	Vous pouvez fermer cet onglet et revenir à Comedy Harness : le serveur se connecte maintenant avec votre connexion.
 1534	Vérifier chaque skill : ce qui ne va pas ou bon à savoir
 1535	Problème
 1536	Bilan des Skills
@@ -1523,10 +1523,10 @@
 1542	Description (l’IA choisit les skills d’après elle)
 1543	L’IA peut l’utiliser d’elle-même
 1544	Non, Seulement Quand Je la Nomme
-1545	Modèle Quand Tu la Nommes (fournisseur:modèle, vide : celui de la discussion)
-1546	Réflexion Quand Tu la Nommes
+1545	Modèle Quand Vous la Nommez (fournisseur:modèle, vide : celui de la discussion)
+1546	Réflexion Quand Vous la Nommez
 1547	Celle de la Discussion
-1548	Tes Ajustements
+1548	Vos Ajustements
 1549	Garder
 1550	Les Retirer (retour au fichier)
 1551	s’exécute dans un assistant
@@ -1537,8 +1537,8 @@
 1556	hooks
 1557	seulement si nommée
 1558	ajustée
-1559	Elle n’a pas de description, l’IA ne peut donc pas savoir quand elle convient. Ajoute « description: » à son front matter.
-1560	Sa description (« {0} ») est très courte : dis ce que fait le guide et quand l’utiliser.
+1559	Elle n’a pas de description, l’IA ne peut donc pas savoir quand elle convient. Ajoutez « description: » à son front matter.
+1560	Sa description (« {0} ») est très courte : dites ce que fait le guide et quand l’utiliser.
 1561	Sa description fait {0} caractères : reste sous 1024 (le corps sert aux détails).
 1562	Le guide n’a pas de texte après son front matter.
 1563	Le guide fait {0} caractères ; seuls les {1} premiers sont lus. Déplace les détails dans des fichiers à côté et renvoie vers eux.
@@ -1547,14 +1547,14 @@
 1566	Front matter que Comedy Harness n’utilise pas : {0}.
 1567	« {0} » dans ses listes d’outils n’est pas un outil de Comedy Harness (noms comme run_command, read_file, edit_file ; Bash, Read et Edit sont aussi compris).
 1568	{0} : les entrées restreintes avec (…) sont ignorées ; Comedy Harness n’accorde ou ne retire que des outils entiers.
-1569	allowed-tools est ignoré ici : le guide d’un projet ne peut pas laisser des outils s’exécuter sans demander. Copie-le dans tes guides (~/.agents/skills) pour l’utiliser.
+1569	allowed-tools est ignoré ici : le guide d’un projet ne peut pas laisser des outils s’exécuter sans demander. Copiez-le dans vos guides (~/.agents/skills) pour l’utiliser.
 1570	Son modèle « {0} » est inconnu de Comedy Harness (écris fournisseur:modèle, comme ollama:qwen2.5-coder:7b).
 1571	effort « {0} » n’est pas l’un de off, on, low, medium, high.
 1572	Elle nomme un agent assistant mais n’a pas « context: fork », donc l’agent n’est pas utilisé.
 1573	Son agent assistant « {0} » n’existe pas (Personnalisations → Agents assistants) ; l’assistant général l’exécute.
 1574	Elle exécute des lignes !`commande` au chargement : seulement si les commandes peuvent s’exécuter sans demander dans cette discussion ; sinon elles sont affichées comme non exécutées.
 1575	Son hooks.json s’applique tant que le guide est utilisé.
-1576	Son hooks.json s’applique tant que le guide est utilisé, une fois que tu l’autorises (comme les hooks du projet).
+1576	Son hooks.json s’applique tant que le guide est utilisé, une fois que vous l’autorisez (comme les hooks du projet).
 1577	Son hooks.json est illisible : {0}.
 1578	Elle est désactivée (Personnalisations → Compétences).
 1579	Le guide « {0} » de Comedy Harness est utilisé ; la copie dans {1} n’est pas lue.
@@ -1571,7 +1571,7 @@
 1590	mods : {0}
 1591	Installer un Plugin
 1592	Ajouter une Place de Marché
-1593	Un plugin regroupe des skills, des commandes slash, des agents assistants, des hooks, des serveurs MCP et des mods. Installe-le depuis un dossier, un .zip, un dépôt Git, GitHub (owner/repo), npm (npm:nom) ou une place de marché ; un paquet MCP (.mcpb ou .dxt) s’installe comme serveur MCP.
+1593	Un plugin regroupe des skills, des commandes slash, des agents assistants, des hooks, des serveurs MCP et des mods. Installez-le depuis un dossier, un .zip, un dépôt Git, GitHub (owner/repo), npm (npm:nom) ou une place de marché ; un paquet MCP (.mcpb ou .dxt) s’installe comme serveur MCP.
 1594	Paquet MCP
 1595	plugin
 1596	Mettre à Jour
@@ -1579,15 +1579,15 @@
 1598	Places de Marché
 1599	Parcourir
 1600	Pas encore de places de marché
-1601	Les mods sont de petits scripts qui réagissent à ce que fait l’app : mets-en un dans ~/.comedy/mods (nom.js). Chacun tourne seul, sans réseau ni accès à tes fichiers ; il peut afficher une ligne d’état, un panneau, une notification ou une note pour l’IA.
+1601	Les mods sont de petits scripts qui réagissent à ce que fait l’app : mettez-en un dans ~/.comedy/mods (nom.js). Chacun tourne seul, sans réseau ni accès à vos fichiers ; il peut afficher une ligne d’état, un panneau, une notification ou une note pour l’IA.
 1602	Pas encore de mods
 1603	Un dossier, un fichier .zip / .mcpb, une URL Git, GitHub owner/repo ou npm:paquet
 1604	Suivant
 1605	Ajouter
 1606	Où se trouve son marketplace.json : un dossier, une URL Git ou GitHub owner/repo
-1607	Ses fichiers et réglages sont supprimés. Tu pourras le réinstaller plus tard.
+1607	Ses fichiers et réglages sont supprimés. Vous pourrez le réinstaller plus tard.
 1608	Télécharger ce plugin ?
-1609	Récupérer {0} le télécharge. Rien n’est installé avant que tu aies vu ce qu’il contient.
+1609	Récupérer {0} le télécharge. Rien n’est installé avant que vous ayez vu ce qu’il contient.
 1610	Récupération de {0}…
 1611	Impossible de récupérer le plugin : {0}
 1612	Installer {0}
@@ -1599,7 +1599,7 @@
 1618	Hooks (commandes qu’ils lancent) :
 1619	Serveurs MCP :
 1620	Mods :
-1621	Ses hooks et serveurs MCP lancent des commandes sur ce PC tant qu’il est actif. N’installe que ce en quoi tu as confiance.
+1621	Ses hooks et serveurs MCP lancent des commandes sur ce PC tant qu’il est actif. N’installez que ce en quoi vous avez confiance.
 1622	Installer
 1623	{0} installé
 1624	Télécharger cette place de marché ?
@@ -1609,7 +1609,7 @@
 1628	installé
 1629	Aucun plugin listé
 1630	Enregistrer un Paquet d’Assistance
-1631	Un zip avec les versions, les réglages sans éléments personnels et les journaux d’erreurs, à partager si tu veux de l’aide. Rien n’est envoyé.
+1631	Un zip avec les versions, les réglages sans éléments personnels et les journaux d’erreurs, à partager si vous voulez de l’aide. Rien n’est envoyé.
 1632	Paquet d’assistance enregistré : {0}
 1633	Intelligence du Code…
 1634	Intelligence du Code
@@ -1626,24 +1626,24 @@
 1645	L’installation a échoué : {0}
 1646	Lancer un workflow enregistré : /workflow nom (sans nom : la liste)
 1647	Workflows
-1648	Pas encore de workflows. Enregistre-en un dans .comedy/workflows/nom.js du projet (du JavaScript qui appelle des outils, comme run_code).
+1648	Pas encore de workflows. Enregistrez-en un dans .comedy/workflows/nom.js du projet (du JavaScript qui appelle des outils, comme run_code).
 1649	Ouvrir Comedy Harness
 1650	Saisie Rapide
 1651	Démarrer à l’Ouverture de Session
 1652	Quitter
 1653	Le raccourci {0} n’a pas pu être utilisé (une autre app l’utilise peut-être).
 1654	Ignorer
-1655	{0} discussions t’attendent
+1655	{0} discussions vous attendent
 1656	Comedy Harness {0} est disponible
-1657	Tu as {0}. Clique pour ouvrir la page de téléchargement.
+1657	Vous avez {0}. Cliquez pour ouvrir la page de téléchargement.
 1658	Fermer Quand Même
 1659	Continuer
 1660	L’agent travaille encore.
 1661	Fermer maintenant l’arrête en plein travail. Fermer quand même ?
-1662	Demande ce que tu veux…
+1662	Demandez ce que vous voulez…
 1663	Entrée lance une nouvelle discussion · Maj+Entrée pour une nouvelle ligne · Échap ferme
 1664	Cette discussion n’est pas ici.
-1665	Le lien a mis un message dans la zone : envoie-le si tu veux.
+1665	Le lien a mis un message dans la zone : envoyez-le si vous voulez.
 1666	Précédent (Maj+Entrée)
 1667	Suivant (Entrée)
 1668	Aucun résultat
@@ -1660,14 +1660,14 @@
 1679	Le flux de mises à jour doit être une adresse https.
 1680	Définis d’abord un flux de mises à jour.
 1681	Vérification impossible : {0}
-1682	Comedy Harness {0} est disponible (tu as {1}).
+1682	Comedy Harness {0} est disponible (vous avez {1}).
 1683	Comedy Harness est à jour ({0}).
 1684	Voir et utiliser la page elle-même, comme l’IA
 1685	En Direct
 1686	En Direct : Activé
-1687	Clique sur un élément de la page pour le mettre dans ton message
+1687	Cliquez sur un élément de la page pour le mettre dans votre message
 1688	Choisir un Élément
-1689	Clique sur un élément de la page (Échap annule).
+1689	Cliquez sur un élément de la page (Échap annule).
 1690	Installe node-pty (environ 10 Mo) pour que les terminaux gèrent les programmes plein écran et les couleurs.
 1691	Installer la Prise en Charge du Terminal
 1692	terminé
@@ -1707,7 +1707,7 @@
 1726	Commit effectué
 1727	Pull effectué
 1728	Pousser {0} ?
-1729	Tes commits sur {0} partent vers le dépôt distant, où d’autres peuvent les voir.
+1729	Vos commits sur {0} partent vers le dépôt distant, où d’autres peuvent les voir.
 1730	Push effectué
 1731	Pas encore de commits
 1732	brouillon
@@ -1731,12 +1731,12 @@
 1750	Récupérer
 1751	Demander une Relecture à l’IA
 1752	Récupérer #{0} ?
-1753	Sa branche est récupérée et extraite ici sous pr-{0}. Commite ou mets de côté tes propres modifications d’abord.
+1753	Sa branche est récupérée et extraite ici sous pr-{0}. Commitez ou mettez de côté vos propres modifications d’abord.
 1754	{0} récupérée
 1755	Commenter #{0}
-1756	Ton Commentaire (Markdown)
+1756	Votre Commentaire (Markdown)
 1757	Publier ce commentaire ?
-1758	Il apparaît sur GitHub sous ton compte, où d’autres peuvent le voir.
+1758	Il apparaît sur GitHub sous votre compte, où d’autres peuvent le voir.
 1759	Publier
 1760	Commentaire publié
 1761	Relis cette pull request : ce qu’elle change, si elle est correcte et ce qu’il faut corriger avant de la fusionner.
@@ -1847,7 +1847,7 @@
 1866	À Propos de Ce Site
 1867	Recherche ou adresse web
 1868	Adresse
-1869	Choisis un élément de la page pour le mettre dans ton message
+1869	Choisissez un élément de la page pour le mettre dans votre message
 1870	Plus
 1871	L’IA utilise cet onglet
 1872	Arrêter la Réponse de l’IA
@@ -1858,22 +1858,22 @@
 1877	Cet onglet ne fonctionne plus
 1878	La page s’est fermée de façon inattendue.
 1879	Actualiser
-1880	Saisis une adresse ou une recherche ci-dessus, ou demande à l’IA d’ouvrir une page.
+1880	Saisissez une adresse ou une recherche ci-dessus, ou demandez à l’IA d’ouvrir une page.
 1881	Copier l’Adresse
 1882	Lire le Texte de la Page
 1883	Son texte principal, sans menus, en-tête ni pied de page
-1884	Ajouter une Capture à Ton Message
+1884	Ajouter une Capture à Votre Message
 1885	Outils de Développement
 1886	Effacer les Connexions et les Données des Sites…
 1887	Fermer Tous les Onglets
 1888	Adresse copiée
-1889	Capture ajoutée à ton message
+1889	Capture ajoutée à votre message
 1890	Effacer les connexions et les données des sites ?
-1891	Tu es déconnecté de tous les sites de l’onglet Navigateur, et leurs données enregistrées et le cache sont supprimés. Les onglets ouverts restent ouverts.
+1891	Vous êtes déconnecté de tous les sites de l’onglet Navigateur, et leurs données enregistrées et le cache sont supprimés. Les onglets ouverts restent ouverts.
 1892	Effacer
 1893	Connexions et données des sites effacées
 1894	La connexion est sécurisée
-1895	Ce que tu envoies à ce site est chiffré en chemin.
+1895	Ce que vous envoyez à ce site est chiffré en chemin.
 1896	Une page sur cet ordinateur
 1897	Servie par un programme sur ce PC.
 1898	Non sécurisé
@@ -1896,21 +1896,21 @@
 1915	exécuter son propre JavaScript sur ce site
 1916	sortie des commandes
 1917	Rust Token Killer : les commandes qu’il connaît (git, tests, builds, listes) s’exécutent avec une sortie compressée avant que l’IA la lise, elle utilise donc moins de tokens.
-1918	Non installé : les commandes s’exécutent sans changement. Pour l’utiliser, installe RTK (winget install rtk-ai.rtk) et redémarre Comedy Harness.
+1918	Non installé : les commandes s’exécutent sans changement. Pour l’utiliser, installez RTK (winget install rtk-ai.rtk) et redémarrez Comedy Harness.
 1919	RTK activé : la sortie des commandes est compressée pour l’IA.
 1920	RTK désactivé : les commandes s’exécutent sans changement.
 1921	Lien de serveur MCP : {0}
-1922	En attente de ta connexion à {0} dans ton navigateur
-1923	La page de connexion s’est ouverte dans ton navigateur. Une fois que tu as terminé, le serveur se connecte tout seul.
+1922	En attente de votre connexion à {0} dans votre navigateur
+1923	La page de connexion s’est ouverte dans votre navigateur. Une fois que vous avez terminé, le serveur se connecte tout seul.
 1924	La Rouvrir
 1925	Copier l’Adresse du Lien
 1926	Ouvrir le Lien dans un Nouvel Onglet
-1927	Ouvre une discussion avec un dossier de projet pour indexer son code.
-1928	CodeGraph indexe un projet, pas tout ton dossier personnel ni un lecteur. Ouvre un dossier de projet.
+1927	Ouvrez une discussion avec un dossier de projet pour indexer son code.
+1928	CodeGraph indexe un projet, pas tout votre dossier personnel ni un lecteur. Ouvrez un dossier de projet.
 1929	Le dossier de cette discussion est sur un autre ordinateur : CodeGraph ne peut pas l’indexer d’ici.
 1930	CodeGraph n’est pas installé.
 1931	CodeGraph n’a pas pu le faire : {0}
-1932	Non installé : l’IA cherche dans le code comme d’habitude. Pour l’utiliser, installe CodeGraph (npm install -g @colbymchenry/codegraph), puis rouvre cet onglet.
+1932	Non installé : l’IA cherche dans le code comme d’habitude. Pour l’utiliser, installez CodeGraph (npm install -g @colbymchenry/codegraph), puis rouvrez cet onglet.
 1933	Indexation de ce projet…
 1934	Indexé : {0} fichiers et {1} symboles, mis à jour {2}.
 1935	Indexé : {0} fichiers et {1} symboles.
@@ -1926,7 +1926,7 @@
 1945	CodeGraph a indexé {0} fichiers.
 1946	CodeGraph a indexé ce projet.
 1947	Supprimer l’index CodeGraph ?
-1948	Le dossier .codegraph de {0} est supprimé. Ton code n’est pas touché, et tu pourras le réindexer plus tard.
+1948	Le dossier .codegraph de {0} est supprimé. Votre code n’est pas touché, et vous pourrez le réindexer plus tard.
 1949	Suppression de l’index…
 1950	L’index CodeGraph a été supprimé.
 1951	Vos Messages
@@ -1954,7 +1954,7 @@
 1973	Traite les commentaires de relecture dans le fichier joint.
 1974	Résous les conflits de fusion dans ces fichiers. Conserve l’intention des deux côtés, retire tous les marqueurs de conflit, vérifie que le code fonctionne encore, puis indexe les fichiers résolus :
 1975	Annuler la fusion ?
-1976	Ta branche revient à son état d’avant le début de la fusion. Les conflits déjà résolus sont perdus.
+1976	Votre branche revient à son état d’avant le début de la fusion. Les conflits déjà résolus sont perdus.
 1977	Fusion annulée
 1978	actuelle
 1979	par défaut
@@ -1962,7 +1962,7 @@
 1981	Copier le Nom de la Branche
 1982	Basculer
 1983	Branches
-1984	Tu es sur {0}.
+1984	Vous êtes sur {0}.
 1985	La branche par défaut est {0}.
 1986	Nouvelle Branche…
 1987	Filtrer les Branches
@@ -1973,7 +1973,7 @@
 1992	Nouvelle Branche
 1993	Nom de la Branche
 1994	Partir De
-1995	Là Où Tu Es Actuellement ({0})
+1995	Là Où Vous Êtes Actuellement ({0})
 1996	Créer
 1997	Créée et basculée sur {0}
 1998	Fusionner {0} dans {1} ?
@@ -1982,7 +1982,7 @@
 2001	{0} fusionnée dans {1}.
 2002	Conflits de fusion dans {0} fichiers : résous-les ou annule la fusion.
 2003	Basculer sur {0} ?
-2004	Tu as des modifications non commitées. Git les emporte, ou s’arrête si elles entrent en conflit avec {0}. Mets-les d’abord en stash par sécurité.
+2004	Vous avez des modifications non commitées. Git les emporte, ou s’arrête si elles entrent en conflit avec {0}. Mettez-les d’abord en stash par sécurité.
 2005	Basculé sur {0}
 2006	Supprimer la branche {0} ?
 2007	La branche locale est supprimée. Ses commits ne restent que là où une autre branche les contient.
@@ -1991,9 +1991,9 @@
 2010	Forcer la Suppression
 2011	{0} supprimée
 2012	Stashs
-2013	Mets de côté tes modifications non commitées et récupère-les plus tard.
+2013	Mettez de côté vos modifications non commitées et récupérez-les plus tard.
 2014	Message (facultatif)
-2015	Ce sur quoi tu travaillais
+2015	Ce sur quoi vous travailliez
 2016	Inclure les nouveaux fichiers (non suivis)
 2017	Mettre les Modifications en Stash
 2018	Rien à mettre en stash : l’arbre de travail est propre.
@@ -2026,8 +2026,8 @@
 2045	Rechercher des Pull Requests
 2046	Aucune pull request ne correspond
 2047	Aucune pull request fermée
-2048	Aucune pull request n’attend ta relecture.
-2049	Tu n’as aucune pull request ouverte ici.
+2048	Aucune pull request n’attend votre relecture.
+2049	Vous n’avez aucune pull request ouverte ici.
 2050	Depuis la Branche
 2051	Vers la Branche
 2052	la branche par défaut
@@ -2036,7 +2036,7 @@
 2055	Les relecteurs peuvent la consulter, mais personne ne peut la fusionner tant qu’elle n’est pas marquée prête.
 2056	Pousser {0} d’abord
 2057	Créer la Pull Request
-2058	Donne d’abord un titre à la pull request.
+2058	Donnez d’abord un titre à la pull request.
 2059	{0} est poussée sur GitHub et la pull request y est créée, où d’autres peuvent la voir.
 2060	Pull request en brouillon #{0} ouverte
 2061	Pull request introuvable
@@ -2071,7 +2071,7 @@
 2090	Approuver
 2091	Demander des Modifications
 2092	Relire #{0}
-2093	Résumé de Ta Relecture (Markdown)
+2093	Résumé de Votre Relecture (Markdown)
 2094	Envoyer la Relecture
 2095	Publier le Commentaire
 2096	par {0}
@@ -2105,13 +2105,13 @@
 2124	GitHub la fusionne maintenant ({0}). C’est irréversible depuis ici.
 2125	#{0} fusionnée
 2126	GitHub ne l’a pas fusionnée.
-2127	Rédige d’abord ta relecture.
-2128	Tu approuves #{0} sur GitHub sous ton compte, où d’autres peuvent le voir.
-2129	Tu demandes des modifications sur #{0} sur GitHub sous ton compte, où d’autres peuvent le voir.
-2130	Ta relecture de #{0} apparaît sur GitHub sous ton compte, où d’autres peuvent la voir.
+2127	Rédigez d’abord votre relecture.
+2128	Vous approuvez #{0} sur GitHub sous votre compte, où d’autres peuvent le voir.
+2129	Vous demandez des modifications sur #{0} sur GitHub sous votre compte, où d’autres peuvent le voir.
+2130	Votre relecture de #{0} apparaît sur GitHub sous votre compte, où d’autres peuvent la voir.
 2131	Envoyer cette relecture ?
 2132	Relecture envoyée
-2133	Rédige d’abord un commentaire.
+2133	Rédigez d’abord un commentaire.
 2134	Marquer #{0} comme prête pour relecture ?
 2135	Convertir #{0} en brouillon ?
 2136	Les relecteurs voient qu’elle est prête, et elle peut être fusionnée.
@@ -2121,17 +2121,17 @@
 2140	Commentaire à la Ligne {0} (Markdown)
 2141	Commenter sur GitHub…
 2142	Publier ce commentaire de relecture ?
-2143	Il apparaît sur GitHub dans {0}, ligne {1}, sous ton compte, où d’autres peuvent le voir.
+2143	Il apparaît sur GitHub dans {0}, ligne {1}, sous votre compte, où d’autres peuvent le voir.
 2144	Commentaire de relecture publié
 2145	Commenter Cette Ligne sur GitHub
-2146	Ta Réponse (Markdown)
+2146	Votre Réponse (Markdown)
 2147	Répondre sur GitHub…
 2148	Impossible de répondre à ce fil depuis ici.
 2149	Publier cette réponse ?
 2150	Réponse publiée
 2151	Rouvrir ce fil ?
 2152	Résoudre ce fil ?
-2153	Le changement apparaît sur GitHub sous ton compte.
+2153	Le changement apparaît sur GitHub sous votre compte.
 2154	Fil rouvert
 2155	Fil résolu
 2156	Rechercher des Tickets
@@ -2156,7 +2156,7 @@
 2176	Étiquettes
 2177	Sépare les étiquettes par des virgules. Elles doivent déjà exister dans le dépôt.
 2178	Créer le Ticket
-2179	Donne d’abord un titre au ticket.
+2179	Donnez d’abord un titre au ticket.
 2180	Créer ce ticket ?
 2181	Il est créé sur GitHub dans {0}, où d’autres peuvent le voir.
 2182	Il est créé sur GitHub, où d’autres peuvent le voir.
@@ -2188,7 +2188,7 @@
 2210	Privé
 2211	Cloner…
 2212	Aucun dépôt ne correspond
-2213	Aucun dépôt trouvé pour ton compte
+2213	Aucun dépôt trouvé pour votre compte
 2214	Cloner {0}
 2215	Dossier de Destination
 2216	Branche (vide : la branche par défaut)
@@ -2277,22 +2277,22 @@
 2299	Tester la Connexion
 2300	La ligne {0} des variables n’est pas au format KEY=VALUE.
 2301	Les lignes {0} des variables ne sont pas au format KEY=VALUE.
-2302	Choisis d’abord le dossier.
+2302	Choisissez d’abord le dossier.
 2303	Indique d’abord l’hôte SSH.
-2304	Choisis d’abord la distribution WSL.
+2304	Choisissez d’abord la distribution WSL.
 2305	Environnement
 2306	Configuration SSH
 2307	Plugin RTK
 2308	Bac à Sable du Système
 2309	Espace de Travail et Extensions
-2310	{0} prêts · {1} demandent ton attention
-2311	{0} prêts · rien ne demande ton attention
+2310	{0} prêts · {1} demandent votre attention
+2311	{0} prêts · rien ne demande votre attention
 2312	vérifié à {0}
 2313	Vérification de la Configuration de Comedy Harness
 2314	Vérifié : {0}
 2315	Dossier : {0}
 2316	Correctif : {0}
-2317	Vérification de ta configuration…
+2317	Vérification de votre configuration…
 2318	Vérification de la Configuration
 2319	Node.js, Git, GitHub, modèles, machines distantes et modules : ce qui est prêt et ce qu’il faut corriger.
 2320	Copier le Rapport
@@ -2327,20 +2327,20 @@
 2349	Rien à remonter dans cette discussion pour le moment.
 2350	(pièces jointes uniquement)
 2351	Code et Discussion
-2352	Les fichiers reviennent à leur état d’avant ce message, et la discussion y revient aussi. Ton message attend dans la zone de saisie.
+2352	Les fichiers reviennent à leur état d’avant ce message, et la discussion y revient aussi. Votre message attend dans la zone de saisie.
 2353	Code Uniquement
 2354	Les fichiers reviennent à leur état d’avant ce message. Les messages restent.
 2355	Discussion Uniquement
 2356	La discussion revient à ce message. Les fichiers restent tels qu’ils sont.
 2357	Remonter
-2358	Reviens à l’un de tes messages. Ce qui suit est conservé comme une branche vers laquelle tu peux revenir. Les modifications faites par des commandes ne sont pas couvertes.
+2358	Revenez à l’un de vos messages. Ce qui suit est conservé comme une branche vers laquelle vous pouvez revenir. Les modifications faites par des commandes ne sont pas couvertes.
 2359	Aucune modification de fichier dans ce tour
 2360	Annulations Précédentes
 2361	Annuler Cette Annulation
 2362	L’IA n’a modifié aucun fichier à partir de ce message.
 2363	Remonter la discussion ?
-2364	La discussion revient à « {0} ». Ce qui suit est conservé comme une branche vers laquelle tu peux revenir. Les fichiers ne sont pas modifiés.
-2365	Remonté jusqu’à ton message
+2364	La discussion revient à « {0} ». Ce qui suit est conservé comme une branche vers laquelle vous pouvez revenir. Les fichiers ne sont pas modifiés.
+2365	Remonté jusqu’à votre message
 2366	Pull requests GitHub : /pr, /pr 12, /pr issues|actions|repos
 2367	Suivre la PR de cette branche et corriger automatiquement les vérifications en échec : /autofix-pr [numéro]
 2368	Répéter un prompt : /loop 5m prompt, /loop list, /loop stop [id|all]
@@ -2361,16 +2361,16 @@
 2383	Renommer cette discussion : /rename Nouveau nom
 2384	Recharger les compétences et personnalisations
 2385	Rien à dupliquer pour le moment
-2386	Choisis d’abord un dossier contenant un dépôt GitHub.
+2386	Choisissez d’abord un dossier contenant un dépôt GitHub.
 2387	Suivi de la PR #{0} : correction auto activée
 2388	Aucune boucle dans cette discussion. Lances-en une : /loop 5m prompt
 2389	Boucles dans Cette Discussion
-2390	Arrêtes-en une avec /loop stop id, ou toutes avec /loop stop all.
+2390	Arrêtez-en une avec /loop stop id, ou toutes avec /loop stop all.
 2391	{0} boucles arrêtées
 2392	Aucune boucle à arrêter
-2393	Utilise-le ainsi : /loop 5m vérifier le build
+2393	Utilisez-le ainsi : /loop 5m vérifier le build
 2394	Boucle {0} lancée : toutes les {1}
-2395	Choisis d’abord un dossier contenant un dépôt Git.
+2395	Choisissez d’abord un dossier contenant un dépôt Git.
 2396	Indique le chemin du dossier après la commande : /add-dir chemin
 2397	Cette discussion travaille déjà dans {0}.
 2398	Aucune réponse de l’assistant à copier pour le moment
@@ -2390,7 +2390,7 @@
 2412	Statut
 2413	aucun pour le moment
 2414	Compétences et personnalisations rechargées
-2415	Utilise-le ainsi : {0} Nouveau nom
+2415	Utilisez-le ainsi : {0} Nouveau nom
 2416	Environnements…
 2417	Vérification de la Configuration…
 2418	Configurations enregistrées : dossier local, worktree, SSH ou WSL
@@ -3183,18 +3183,18 @@
 3262	Lignes {0} à {1} sur {2}
 3263	Ouvrir dans l’Éditeur
 3264	Aucun éditeur de code trouvé (VS Code ou Antigravity) : le fichier est affiché dans son dossier.
-3265	Ce résultat contient du texte qui ressemble à des instructions pour l’IA. Il a été traité comme des données, pas comme tes propos.
-3266	Ce qu’il télécharge va dans un nouveau dossier à part dans le brouillon de cette discussion, pas dans ton projet.
-3267	Ce clic achète quelque chose, il attend donc toujours ton accord.
-3268	Ce clic envoie ou publie quelque chose, il attend donc toujours ton accord.
-3269	Ce clic supprime quelque chose définitivement, il attend donc toujours ton accord.
-3270	Ce clic accepte des conditions ou accorde une autorisation, il attend donc toujours ton accord.
-3271	Ce clic crée un compte, il attend donc toujours ton accord.
-3272	Ce clic déplace de l’argent, il attend donc toujours ton accord.
-3273	Cela envoie un formulaire, il attend donc toujours ton accord.
+3265	Ce résultat contient du texte qui ressemble à des instructions pour l’IA. Il a été traité comme des données, pas comme vos propos.
+3266	Ce qu’il télécharge va dans un nouveau dossier à part dans le brouillon de cette discussion, pas dans votre projet.
+3267	Ce clic achète quelque chose, il attend donc toujours votre accord.
+3268	Ce clic envoie ou publie quelque chose, il attend donc toujours votre accord.
+3269	Ce clic supprime quelque chose définitivement, il attend donc toujours votre accord.
+3270	Ce clic accepte des conditions ou accorde une autorisation, il attend donc toujours votre accord.
+3271	Ce clic crée un compte, il attend donc toujours votre accord.
+3272	Ce clic déplace de l’argent, il attend donc toujours votre accord.
+3273	Cela envoie un formulaire, il attend donc toujours votre accord.
 3274	Reprend avec ce que ces discussions ont trouvé
 3275	Reprendre tout seul quand les discussions qu’il a lancées ont fini
-3276	Quand toutes les discussions lancées par l’IA ont fini et que rien de ta part n’attend, sa discussion reprend une fois avec leurs réponses. Il ne lance alors aucune nouvelle discussion.
+3276	Quand toutes les discussions lancées par l’IA ont fini et que rien de votre part n’attend, sa discussion reprend une fois avec leurs réponses. Elle ne lance alors aucune nouvelle discussion.
 3277	Sélecteur de Couleur
 3278	Arrière-Plan
 3279	Surface
@@ -4432,3 +4432,26 @@
 4522	Coup Possible
 4523	Échiquier : les flèches le parcourent, Entrée prend et pose une pièce.
 4524	{0} a joué {1}
+4525	Mise à Jour de Comedy Harness
+4526	Installation de la version {0}…
+4527	Installation de la mise à jour…
+4528	Fermeture de Comedy Harness…
+4529	Récupération de la nouvelle version…
+4530	Installation de ses paquets…
+4531	Décompression de la nouvelle version…
+4532	Construction de l’app…
+4533	Mise en place…
+4534	Ouverture de Comedy Harness…
+4535	La mise à jour ne s’est pas terminée
+4536	La version que vous aviez se rouvre.
+4537	Un modèle fusionne ce qui dit la même chose. Vous le voyez avant.
+4538	Pareil sans modèle : répétitions, contradictions, périmés.
+4539	Enregistre vos souvenirs dans un fichier.
+4540	Importer…
+4541	Exporter…
+4542	Impossible de l’enregistrer
+4543	1 discussion exportée → {1}
+4544	{0} discussions exportées → {1}
+4545	Toutes les discussions exportées → {0}
+4546	{0} ignorées
+4547	Il manque la version terminal dans cette copie. Réinstallez Comedy Harness pour la récupérer.

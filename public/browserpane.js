@@ -24,6 +24,7 @@
 import { BROWSER_SEARCH, searchAddress, searchEngine } from './searchengines.js';
 import { MAC, mainKey, keyName, keyCaps } from './keys.js';
 import { many } from './i18n.js';
+import { saveFile } from './savefile.js';
 
 let C = null;
 const desk = () => window.comedyDesktop;
@@ -436,10 +437,10 @@ async function savePdf(tab) {
   C.toast(C.T('Making the PDF…'));
   const r = await cmd('pdf', { tab: tab.id });
   if (!r?.pdf) return;
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(r.pdf), (c) => c.charCodeAt(0))], { type: 'application/pdf' }));
-  a.download = `${String(tab.title || hostOf(tab.url) || 'page').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'page'}.pdf`;
-  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  const blob = new Blob([Uint8Array.from(atob(r.pdf), (c) => c.charCodeAt(0))], { type: 'application/pdf' });
+  const name = `${String(tab.title || hostOf(tab.url) || 'page').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'page'}.pdf`;
+  const res = await saveFile(blob, name);
+  if (res.failed) C.toast(C.T('It couldn’t be saved'), true);
 }
 // The tabs closed in each chat since the app opened, the last one first to come back (Ctrl+Shift+T), whoever closed them.
 const closed = new Map(); // chat id -> [{ url, title }]

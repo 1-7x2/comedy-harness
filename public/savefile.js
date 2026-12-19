@@ -1,0 +1,27 @@
+// Saves a file from the page, and says what became of it, so a notice is only shown for what really happened:
+//   saved: true    it is on the disk, called `name` (the name you gave it in the save window), at `path`
+//   saved: false   you closed the save window; or, with failed: true, it couldn't be written
+//   saved: null    a browser doesn't say: it shows the download itself
+// The desktop app (Windows, macOS, Linux) says how each one ended (electron/main.js, ch:saved).
+const waiting = new WeakMap(); // the desktop app's bridge -> Map(the file's blob: address -> who waits for it)
+
+function answersOf(desktop) {
+  if (!waiting.has(desktop)) {
+    const map = new Map(); waiting.set(desktop, map);
+    desktop.onSaved((info) => { const done = map.get(info?.url); map.delete(info?.url); done?.(info); });
+  }
+  return waiting.get(desktop);
+}
+
+export async function saveFile(blob, name, { desktop = globalThis.window?.comedyDesktop, doc = globalThis.document, urls = URL } = {}) {
+  const url = urls.createObjectURL(blob);
+  const ended = typeof desktop?.onSaved === 'function' ? new Promise((resolve) => { answersOf(desktop).set(url, resolve); }) : null;
+  const a = doc.createElement('a');
+  a.href = url; a.download = name;
+  doc.body.append(a); a.click(); a.remove();
+  if (!ended) { setTimeout(() => urls.revokeObjectURL(url), 60000); return { saved: null, name, path: '' }; }
+  const info = await ended; // as long as the save window is open
+  urls.revokeObjectURL(url);
+  if (info.state === 'completed') return { saved: true, name: info.name || name, path: info.path || '' };
+  return { saved: false, name, path: '', ...(info.state === 'cancelled' ? {} : { failed: true }) };
+}

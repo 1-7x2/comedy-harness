@@ -33,6 +33,19 @@ message box, for the attachment chip and the image editor).
 The measured boxes come from `BOXSEL` in `eaudit.cjs`. A step can add `data-au-box` to an element so it is measured
 too, or `data-au-skip` so it is not (a picture thumbnail has no text or icon to centre).
 
+## Outside the app
+
+`node scripts/pixel-audit/pages.mjs` measures the pages that are not the app's own: the setup, its guide and the uninstaller,
+ComedyAgent's app and the update windows (about 2 minutes). It starts what they need by itself, with made-up answers: nothing
+is installed or removed, and no window opens. `pages.mjs 1,1.5,2 setup` does other display scalings, or only some of them
+(`setup`, `comedyagent`, `update`, `windows`). Pictures of every page are put in `<temp>/comedy-pixel-audit/pages`.
+
+The sizes are chosen for 125%. Measured on 2026-12-19 at 100, 150, 175 and 200% too: the same, or one screen pixel off in a
+few places. A box is made for letters an odd or an even number of pixels high, and that number changes with the scaling.
+
+`scripts/checks/centering.test.mjs` runs with the other checks and needs no Electron: it looks whether these pages still
+follow the rules.
+
 ## Other tools
 
 - `font-rows.cjs`: how many pixel rows the capitals of each font size take, and where they land in boxes.

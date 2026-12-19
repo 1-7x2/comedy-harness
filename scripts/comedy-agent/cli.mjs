@@ -63,7 +63,7 @@ const COMMANDS = [
   },
   {
     name: 'models',
-    summary: 'List installed Ollama models and the roles that use them.',
+    summary: 'List the models on this PC and the roles that use them.',
     usage: 'models [--cloud] [--json]',
     options: [
       ['--cloud', 'Also list every model of the providers with a saved API key (see "keys").'],
@@ -73,7 +73,7 @@ const COMMANDS = [
   },
   {
     name: 'use',
-    summary: 'Switch the model used by a role (Ollama, Strata, or a cloud model with a saved API key).',
+    summary: 'Switch the model used by a role (on this PC, or a cloud model with a saved API key).',
     usage: 'use <model> [--role default|reviewer|verifier|fixer]',
     options: [
       ['--role <role>', `Role to update (default: default). One of: ${ROLES.join(', ')}.`],
@@ -114,13 +114,13 @@ const COMMANDS = [
   },
   {
     name: 'review',
-    summary: 'Review a pull request, or your local changes, and print Markdown.',
+    summary: 'Review a pull request, or the changes in this folder, and print Markdown.',
     usage: 'review [--pr <number>] [--local] [--post] [--model <name>] [--mode <hybrid|deep|automated>]',
     options: [
       ['--pr <number>', 'Review this pull request.'],
       ['--local', 'Review the current branch and uncommitted changes against main (default when --pr is omitted).'],
       ['--post', 'Publish the review to the pull request. Without it the review is a dry run.'],
-      ['--model <name>', 'Use this model for the review (installed on Ollama, strata/..., or cloud/...).'],
+      ['--model <name>', 'Use this model for the review (one on this PC, strata/..., or cloud/...).'],
       ['--mode <mode>', 'Review mode for this run only: hybrid, deep, or automated.'],
     ],
     examples: [
@@ -131,7 +131,7 @@ const COMMANDS = [
   },
   {
     name: 'status',
-    summary: 'Check Ollama, the saved config, models, the repo, and runners.',
+    summary: 'Check the model server, the saved config, models, the repo, and runners.',
     usage: 'status',
     options: [],
     examples: [`${CLI} status`],
@@ -163,7 +163,7 @@ const COMMANDS = [
     options: [
       ['--name <name>', 'GitHub App name (default: ComedyAgent).'],
       ['--org <org>', 'Register under a GitHub organization instead of your personal account.'],
-      ['--no-open', 'Print the local registration URL instead of opening the browser.'],
+      ['--no-open', 'Print the registration address instead of opening the browser.'],
       ['--status', 'Check whether COMEDY_AGENT_APP_ID and COMEDY_AGENT_PRIVATE_KEY are set.'],
     ],
     examples: [`${CLI} create-app`, `${CLI} create-app --status`],
@@ -174,7 +174,7 @@ const COMMANDS = [
     usage: 'install-service [--auto] [--status] [--dry-run] [--runner-dir <path>]',
     options: [
       ['--auto', 'Silent/non-fatal mode used by update.bat when no runner is present.'],
-      ['--status', 'Show local runner service and Strata background status as JSON.'],
+      ['--status', 'Show the runner service and Strata background status as JSON.'],
       ['--dry-run', 'Show what would be installed without modifying services.'],
       ['--runner-dir <path>', 'Custom actions-runner directory (defaults to C:\\actions-runner or ~/actions-runner).'],
     ],
@@ -182,7 +182,7 @@ const COMMANDS = [
   },
   {
     name: 'strata',
-    summary: 'Manage Strata background auto-start (like Ollama), wake/stop Strata, or inspect profiles.',
+    summary: 'Manage Strata background auto-start, wake/stop Strata, or inspect profiles.',
     usage: 'strata <status|wake|stop|install-service|remove-service> [--profile <id>] [--start-now] [--no-boot] [--dry-run] [--json]',
     options: [
       ['--profile <id>', 'Saved Strata profile ID to start/register (default: auto-detect by port).'],
@@ -221,7 +221,7 @@ function findCommand(name) {
 function printHelp(name = '') {
   const command = name ? findCommand(name) : null;
   if (!command) {
-    out(`${bold('ComedyAgent')} - PR reviewer and auto-fixer on your own PC, with local or cloud models, and its Model Switcher app.`);
+    out(`${bold('ComedyAgent')} - PR reviewer and auto-fixer on your own PC, with models on it or from the cloud, and its Model Switcher app.`);
     out();
     out(`${bold('Usage')}  ${CLI} <command> [options]`);
     out();
@@ -354,7 +354,7 @@ function modelSummary(model) {
 }
 
 function ollamaDown(config, err) {
-  ewrite(`${red('Error:')} Ollama is not reachable at ${config.ollamaUrl}.`);
+  ewrite(`${red('Error:')} The model server doesn’t answer at ${config.ollamaUrl}.`);
   ewrite(`  ${shorten(err?.message || err)}`);
   ewrite('  Start it with: ollama serve');
   ewrite('  Or point ComedyAgent elsewhere: COMEDY_AGENT_OLLAMA_URL=http://host:11434');
@@ -463,7 +463,7 @@ async function commandApp(flags) {
   return 0;
 }
 
-// This PC's models, and those of the providers with a saved key (cloud). With Ollama down, the cloud models alone.
+// This PC's models, and those of the providers with a saved key (cloud). With the model server down, the cloud models alone.
 async function everyModel(config) {
   const cloud = await allCloudModels();
   let own = [];
@@ -502,7 +502,7 @@ async function commandModels(flags) {
 
   if (!models.length) {
     out();
-    out(yellow('No models are installed on Ollama yet.'));
+    out(yellow('There is no model on this PC yet.'));
     out(`  Pull one with: ${cyan('ollama pull gemma4:e4b')}`);
     out(`  Then pick it:  ${CLI} use gemma4:e4b --role reviewer`);
     return 0;
@@ -514,7 +514,7 @@ async function commandModels(flags) {
   const missing = missingRoleModels(config, models);
   if (missing.length) {
     out();
-    out(yellow('Roles pointing at models Ollama does not list:'));
+    out(yellow('Roles set to a model that isn’t here:'));
     for (const { role, wanted } of missing) {
       out(`  ${role} is set to "${wanted}". ${isCloudModel(wanted) ? `Save its API key with: ${CLI} keys add ${cloudParts(wanted)?.provider || '<provider>'}` : `Install it with: ollama pull ${wanted}`}`);
     }
@@ -549,7 +549,7 @@ async function commandUse(flags, positionals) {
     return 1;
   }
   if (!match) {
-    ewrite(`${red('Error:')} "${wanted}" is not installed on Ollama at ${config.ollamaUrl}.`);
+    ewrite(`${red('Error:')} "${wanted}" is not on this PC (asked ${config.ollamaUrl}).`);
     if (models.length) {
       ewrite(`  ${bold('Installed models')}`);
       for (const model of models) ewrite(`    ${model.name}${modelSummary(model)}`);
@@ -705,7 +705,7 @@ async function commandReview(flags) {
 
   if (flags.has('model')) {
     const model = valueOf(flags, 'model');
-    if (!model) return usageError('review', '--model needs an Ollama model name.');
+    if (!model) return usageError('review', '--model needs the name of a model.');
     config.models.default = model;
     config.models.reviewer = model;
     config.models.verifier = model;
@@ -713,7 +713,7 @@ async function commandReview(flags) {
   }
 
   if (localOnly && on(flags, 'post')) {
-    return usageError('review', '--post needs --pr <number>; a local review has no pull request to publish to.');
+    return usageError('review', '--post needs --pr <number>; a review of this folder has no pull request to publish to.');
   }
 
   const repo = detectRepo(REPO_ROOT);
@@ -727,7 +727,7 @@ async function commandReview(flags) {
   const { runPr } = await loadSibling('review-engine.mjs', 'The review engine');
 
   const model = config.models.reviewer || config.models.default || 'auto';
-  ewrite(`${bold(localOnly ? 'Reviewing local changes' : `Reviewing PR #${pr}`)}${repo ? dim(` in ${repo}`) : ''}`);
+  ewrite(`${bold(localOnly ? 'Reviewing the changes in this folder' : `Reviewing PR #${pr}`)}${repo ? dim(` in ${repo}`) : ''}`);
   ewrite(`  ${dim(`model ${model} · mode ${config.reviewMode} · main ${main} · ${dryRun ? 'dry run (add --post to publish)' : 'will publish'}`)}`);
   ewrite('');
 
@@ -767,7 +767,7 @@ async function commandStatus() {
   out(`  ${dim('Models')}    ${ROLES.map((role) => `${role} ${config.models[role] || 'auto'}`).join('  ·  ')}`);
 
   out();
-  out(bold('Ollama'));
+  out(bold('Model server'));
   out(`  ${dim('URL')}       ${config.ollamaUrl}`);
   const health = await checkHealth(config.ollamaUrl);
   if (!health.ok) {

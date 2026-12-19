@@ -1,4 +1,4 @@
-// Local Ollama client for ComedyAgent: model discovery (/api/tags, /api/ps, /api/show), smart context sizing,
+// The client for the main model server on this PC (Ollama's API): model discovery (/api/tags, /api/ps, /api/show), smart context sizing,
 // structured JSON schema outputs, tool calling with small-model text-call rescue, and clean abort/timeout handling.
 // Strata's models are listed beside Ollama's as "strata/<model>" and asked through Strata's OpenAI-style API; cloud
 // models ("cloud/<provider>/<model>") are asked by cloud.mjs.
@@ -264,7 +264,7 @@ function scoreModel(m, { preferTools = false } = {}) {
   else if (m.capabilities.includes('tools')) score += 20;
   if (/coder|code/.test(name)) score += 35;
   if (/gemma4|qwen3\.5|qwen4|deepseek|llama3/.test(name)) score += 20;
-  // Favor responsive local sizes (3 GB - 10 GB) so default auto-pick doesn't stall a 6-8 GB GPU
+  // Favor responsive sizes (3 GB - 10 GB) so default auto-pick doesn't stall a 6-8 GB GPU
   const gb = (m.size || 0) / (1024 ** 3);
   if (gb > 0 && gb <= 10) score += 25;
   else if (gb > 10 && gb <= 20) score += 10;
@@ -286,7 +286,7 @@ export function pickModel({ config, role = 'reviewer', models: all = [], preferT
       return { model: matched.name, exists: true, fallbackUsed: false, warning: '', info: matched };
     }
     if (!models.length) {
-      return { model: requested, exists: false, fallbackUsed: false, warning: `No models returned by Ollama; attempting configured model "${requested}".`, info: null };
+      return { model: requested, exists: false, fallbackUsed: false, warning: `The model server on this PC listed no models; trying "${requested}" all the same.`, info: null };
     }
     const ranked = [...models].sort((a, b) => scoreModel(b, { preferTools }) - scoreModel(a, { preferTools }) || a.name.localeCompare(b.name));
     const best = ranked[0];
@@ -296,13 +296,13 @@ export function pickModel({ config, role = 'reviewer', models: all = [], preferT
       fallbackUsed: true,
       warning: isCloudModel(requested)
         ? `"${requested}" needs an API key saved on this PC; using "${best.name}" until then.`
-        : `Configured model "${requested}" is not installed on Ollama; falling back to "${best.name}".`,
+        : `Configured model "${requested}" is not on this PC; falling back to "${best.name}".`,
       info: best,
     };
   }
 
   if (!models.length) {
-    return { model: '', exists: false, fallbackUsed: false, warning: 'No models installed on Ollama. Pull a model (e.g. ollama pull gemma4:e4b) or pick one in the ComedyAgent app.', info: null };
+    return { model: '', exists: false, fallbackUsed: false, warning: 'There is no model on this PC yet. Download one, or save an API key and pick a model in the ComedyAgent app.', info: null };
   }
   const ranked = [...models].sort((a, b) => scoreModel(b, { preferTools }) - scoreModel(a, { preferTools }) || a.name.localeCompare(b.name));
   return { model: ranked[0].name, exists: true, fallbackUsed: false, warning: '', info: ranked[0] };

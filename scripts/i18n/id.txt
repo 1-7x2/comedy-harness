@@ -964,7 +964,7 @@
 979	Pencarian web mati
 980	Tanda di gambar disimpan
 981	Disalin!
-982	Comedy Harness gagal dimulai:\n{0}\n\nApakah servernya berjalan? Jalankan dengan “Comedy Harness.cmd”.
+982	Comedy Harness gagal dimulai:\n{0}\n\nTutup lalu buka lagi. Di browser, jalankan dulu dengan “comedy serve”.
 983	Dokumen Word
 984	Presentasinya tentang apa? Beri tahu topiknya, dan apa saja yang ingin dimasukkan (audiens, jumlah slide, poin utama).
 985	Dokumennya tentang apa? Beri tahu topiknya dan jenisnya (laporan, surat, memo, esai…), atau tempel teks yang ingin dijadikan dokumen.
@@ -4200,7 +4200,7 @@
 4288	Buka Tautan
 4289	Gambar disalin
 4290	Gambar tidak bisa disalin: {0}
-4291	{0} disimpan ke unduhan Anda
+4291	{0} disimpan ke unduhanmu
 4292	Gambar tidak bisa disimpan: {0}
 4293	Gambar tidak bisa dibuka.
 4294	Tautan disalin
@@ -4429,3 +4429,26 @@
 4522	Langkah yang Mungkin
 4523	Papan catur: tombol panah untuk bergerak, Enter untuk mengambil dan menaruh bidak.
 4524	{0} memainkan {1}
+4525	Pembaruan Comedy Harness
+4526	Memasang versi {0}…
+4527	Memasang pembaruan…
+4528	Menutup Comedy Harness…
+4529	Mengambil versi baru…
+4530	Memasang paketnya…
+4531	Membuka paket versi baru…
+4532	Membangun aplikasi…
+4533	Menempatkannya…
+4534	Membuka Comedy Harness…
+4535	Pembaruan tidak selesai
+4536	Versi yang kamu punya terbuka lagi.
+4537	Model menggabungkan yang isinya sama. Kamu melihatnya dulu.
+4538	Sama, tetapi tanpa model: yang berulang, bertentangan, dan kedaluwarsa.
+4539	Simpan memorimu ke file.
+4540	Impor…
+4541	Ekspor…
+4542	Tidak bisa disimpan
+4543	1 obrolan diekspor → {1}
+4544	{0} obrolan diekspor → {1}
+4545	Semua obrolan diekspor → {0}
+4546	{0} dilewati
+4547	Versi terminal tidak ada di salinan ini. Pasang lagi Comedy Harness untuk mendapatkannya kembali.

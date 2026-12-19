@@ -18,8 +18,13 @@
     @media (min-resolution: 2.24dppx) and (max-resolution: 2.26dppx) { :root { --dp: calc(1px / 2.25); --dp2: calc(2px / 2.25); } }
     @media (min-resolution: 2.49dppx) and (max-resolution: 2.51dppx) { :root { --dp: calc(1px / 2.5); --dp2: calc(2px / 2.5); } }
     @media (min-resolution: 2.99dppx) and (max-resolution: 3.01dppx) { :root { --dp: calc(1px / 3); --dp2: calc(2px / 3); } }
+    /* The page's fonts (public/style.css says what the numbers are for): without them the words stand a pixel lower here and
+       jump when the page takes over. */
+    @font-face { font-family: "CH UI"; src: local("Segoe UI"), local("SegoeUI"); font-weight: 1 450; ascent-override: 106.15%; descent-override: 35.55%; line-gap-override: 0%; }
+    @font-face { font-family: "CH UI"; src: local("Segoe UI Semibold"), local("SegoeUI-Semibold"); font-weight: 451 620; ascent-override: 106.15%; descent-override: 35.55%; line-gap-override: 0%; }
+    @font-face { font-family: "CH UI"; src: local("Segoe UI Bold"), local("SegoeUI-Bold"); font-weight: 621 1000; ascent-override: 105.8%; descent-override: 33.95%; line-gap-override: 0%; }
     html, body { margin: 0; height: 100%; background: #1f1f1f; color: #e2e2e2; overflow: hidden; -webkit-app-region: drag; user-select: none; }
-    body { font: 14.5px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; }
+    body { font: 14.5px/1.55 "Inter", "CH UI", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; }
     .box { width: 344px; max-width: calc(100vw - 48px); margin: round(max(24px, 50vh - 193px), var(--dp)) auto 24px; display: flex; flex-direction: column; align-items: center; }
     .icon { width: 72px; height: 72px; border-radius: 20px; animation: nod 2.4s ease-in-out infinite; }
     @keyframes nod { 0%, 100% { transform: none; } 50% { transform: translateY(-4px); } }

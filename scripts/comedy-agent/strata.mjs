@@ -1,4 +1,4 @@
-// ComedyAgent keeps Strata running in the background (like Ollama) and wakes it when a review or fix needs a Strata
+// ComedyAgent keeps Strata running in the background and wakes it when a review or fix needs a Strata
 // model and nothing answers at Strata's address, then waits until the model is loaded. Strata keeps running afterwards
 // (as Comedy Harness leaves it), so the next review finds it ready.
 //   Windows: the Scheduled Task "ComedyAgent Strata" runs as you (at sign-in after reboot when strataStartOnBoot is on,
@@ -150,7 +150,7 @@ export function buildWindowsStrataScript({ cli, profile, task = STRATA_TASK }) {
 }
 
 export function buildWindowsStrataTaskPs({ script, profile, task = STRATA_TASK, atLogon = true }) {
-  const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
+  const q = (s) => `'${String(s).replace(/['\u2018-\u201b]/g, '$&$&')}'`;
   const desc = atLogon
     ? `ComedyAgent runs Strata (profile ${profile}) in the background at sign-in and when a review needs a Strata model. It runs as you.`
     : `ComedyAgent starts Strata (profile ${profile}) with this when a review needs a Strata model. It runs as you.`;
@@ -247,7 +247,7 @@ export function getStrataBackgroundStatus(conf = {}, {
       const m = /--profile\s+([A-Za-z0-9._-]+)/.exec(fs.readFileSync(scriptPath, 'utf8'));
       if (m) scriptProfile = m[1];
     } catch { /* no script yet */ }
-    const safeTask = String(task).replace(/'/g, "''");
+    const safeTask = String(task).replace(/['\u2018-\u201b]/g, '$&$&');
     let info = { exists: false, state: '', atLogon: false };
     try {
       const ps = [
@@ -367,7 +367,7 @@ export async function getStrataBackgroundStatusAsync(conf = {}, {
       const m = /--profile\s+([A-Za-z0-9._-]+)/.exec(fs.readFileSync(scriptPath, 'utf8'));
       if (m) scriptProfile = m[1];
     } catch { /* no script yet */ }
-    const safeTask = String(task).replace(/'/g, "''");
+    const safeTask = String(task).replace(/['\u2018-\u201b]/g, '$&$&');
     let info = { exists: false, state: '', atLogon: false };
     try {
       const ps = [
@@ -486,7 +486,7 @@ export async function ensureStrata(conf, {
     error: `Strata was started (${how}) but wasn't ready after ${Math.round(effectiveWaitMs / 60000)} minutes${how.includes('Task') ? ` (the task runs only while you're signed in to Windows)` : ''}.` };
 }
 
-// Non-blocking wake-up (like Ollama): kicks off Strata in the background if not already ready or loading.
+// Non-blocking wake-up: kicks off Strata in the background if not already ready or loading.
 export async function wakeStrata(conf = {}, {
   env = process.env, platform = process.platform, fetchImpl = fetch, exec = defaultExec, launchImpl, task = STRATA_TASK,
 } = {}) {
@@ -665,7 +665,7 @@ export function removeStrataBackgroundService({
   dir = path.join(homeDir, '.comedy-agent'), task = STRATA_TASK,
 } = {}) {
   if (platform === 'win32') {
-    const safeTask = String(task).replace(/'/g, "''");
+    const safeTask = String(task).replace(/['\u2018-\u201b]/g, '$&$&');
     try {
       exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Unregister-ScheduledTask -TaskName '${safeTask}' -Confirm:$false -ErrorAction SilentlyContinue | Out-Null`]);
     } catch { /* already absent */ }

@@ -26,7 +26,19 @@
 
 ### Pemasangan
 
-Unduh setup terbaru dari [Releases](https://github.com/1-7x2/comedy-harness/releases/latest):
+**Windows**, di PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.ps1 | iex
+```
+
+**macOS** dan **Linux**, di terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.sh | sh
+```
+
+Perintah ini mengunduh setup dari rilis terbaru, memeriksanya, lalu membukanya. Jalankan lagi kapan saja untuk mendapatkan versi terbaru. Atau unduh sendiri sebuah file dari [Releases](https://github.com/1-7x2/comedy-harness/releases/latest):
 
 | Platform | Unduhan |
 | --- | --- |
@@ -37,18 +49,9 @@ Unduh setup terbaru dari [Releases](https://github.com/1-7x2/comedy-harness/rele
 
 Setup ini belum ditandatangani kode, jadi Windows atau macOS mungkin memberi peringatan saat kamu membukanya pertama kali. `SHA256SUMS` di setiap rilis mencantumkan checksum tiap file.
 
-Penyiapan juga menawarkan Ollama, Obsidian, Git, dan GitHub CLI, memasang REA, CodeGraph, dan RTK, serta menunjukkan cara memakainya. Selengkapnya di [Penyiapan dan pencopot pemasangan](docs/id/install.md#the-setup-and-the-uninstaller).
+Penyiapan juga menawarkan Ollama, Obsidian, Git, dan GitHub CLI, memasang CodeGraph dan RTK, serta menunjukkan cara memakainya. Selengkapnya di [Penyiapan dan pencopot pemasangan](docs/id/install.md#the-setup-and-the-uninstaller).
 
-Atau jalankan dari kode sumber dengan [Node.js](https://nodejs.org) 20 atau lebih baru:
-
-```bash
-git clone https://github.com/1-7x2/comedy-harness.git
-cd comedy-harness
-node server.js                 # the browser version, on http://127.0.0.1:7777
-npm install && npm run app     # the desktop app, from source
-```
-
-Di Windows, klik dua kali `Comedy Harness.cmd`: peluncur ini membuka aplikasi desktop jika sudah dibangun, dan jika belum, membuka versi browser. CLI terminal ikut disertakan (`"Comedy Harness.cmd" cli`). Selengkapnya di [Memasang dan memulai](docs/id/install.md).
+CLI terminal ikut disertakan: ketik `comedy` di terminal. Selengkapnya di [Memasang dan memulai](docs/id/install.md).
 
 ### Model
 
@@ -81,7 +84,7 @@ Lihat [semua fitur](docs/id/features.md#what-it-does).
 
 | Halaman | Isinya |
 | --- | --- |
-| [Memasang dan memulai](docs/id/install.md) | Memulai aplikasi, membangunnya, installer, pindah ke perangkat lain |
+| [Memasang dan memulai](docs/id/install.md) | Memasang, memulai, penyiapan dan pencopot pemasangan, pindah ke perangkat lain |
 | [Fitur](docs/id/features.md) | Semuanya sekilas, obrolan, dokumen, catatan Obsidian, pintasan |
 | [Agen dan mode](docs/id/agents.md) | Mode, agen pembantu, otomatisasi, alat dan panduan sesuai kebutuhan, aturan kerja jujur |
 | [Model dan penyedia](docs/id/models.md) | Penyedia, server model lokal, harga, pemanggilan alat dengan model kecil |

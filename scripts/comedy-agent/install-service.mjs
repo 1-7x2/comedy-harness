@@ -4,6 +4,7 @@
 //            non-admin Scheduled Task fallback if UAC is declined). Called automatically by update.bat (--auto).
 //   macOS:   syncs .env and installs/starts the launchd service via ./svc.sh in ~/actions-runner.
 //   Linux:   syncs .env and installs/starts the systemd service via ./svc.sh in ~/actions-runner.
+// On all three it also sets up the lock on this PC (job-gate.js): the runner refuses jobs from other people's forks.
 // Node built-ins only. Never downloads runner binaries on its own.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -99,6 +100,42 @@ export function syncRunnerEnv({ runnerDir, configPath = defaultConfigPath(), dry
   return { updated: changed, path: envFile, configPath: resolvedCfg };
 }
 
+// ---- the lock on this PC (job-gate.js)
+const GATE_VAR = 'ACTIONS_RUNNER_HOOK_JOB_STARTED';
+const GATE_NAME = 'comedy-agent-job-gate.js';
+const envValue = (lines, name) => lines.map((l) => new RegExp(`^\\s*${name}\\s*=(.*)$`).exec(l)).find(Boolean)?.[1].trim() || '';
+const readLines = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/) : []);
+// Where the gate goes: beside config.json, or in the runner's folder when that path has a space in it (the runner starts a
+// hook without quotes around its path). '' when both have one.
+const gateFile = (runnerDir, configPath) => [path.dirname(path.resolve(configPath)), path.resolve(runnerDir)].map((d) => path.join(d, GATE_NAME)).find((f) => !/\s/.test(f)) || '';
+
+// Is the lock set? { set, other }: other is a script of yours that is set there already. It stays, and the gate doesn't run.
+export function jobGateStatus({ runnerDir } = {}) {
+  const hook = runnerDir ? envValue(readLines(path.join(runnerDir, '.env')), GATE_VAR) : '';
+  const ours = path.basename(hook.replace(/\\/g, '/')) === GATE_NAME;
+  return { set: ours && fs.existsSync(hook), other: hook && !ours ? hook : '' };
+}
+
+// Puts the gate in place and names it in the runner's .env (read when the runner starts).
+export function syncJobGate({ runnerDir, configPath = defaultConfigPath(), dryRun = false } = {}) {
+  if (!runnerDir) return { set: false, updated: false };
+  const now = jobGateStatus({ runnerDir });
+  if (now.other) return { set: false, updated: false, other: now.other };
+  const to = gateFile(runnerDir, configPath);
+  if (!to) return { set: now.set, updated: false, error: `The lock on this PC needs a folder without a space in its path, and ${path.resolve(runnerDir)} has one.` };
+  const text = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'job-gate.js'), 'utf8');
+  const envFile = path.join(runnerDir, '.env');
+  const lines = readLines(envFile).filter((l) => l !== '');
+  const line = `${GATE_VAR}=${to}`;
+  const newEnv = !lines.includes(line);
+  if (!dryRun) {
+    let have = ''; try { have = fs.readFileSync(to, 'utf8'); } catch { /* not there yet */ }
+    if (have !== text) { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text, 'utf8'); }
+    if (newEnv) fs.writeFileSync(envFile, `${[...lines.filter((l) => !new RegExp(`^\\s*${GATE_VAR}\\s*=`).test(l)), line].join('\n')}\n`, 'utf8');
+  }
+  return { set: true, updated: newEnv, path: to };
+}
+
 function defaultExec(cmd, args, opts = {}) {
   return execFileSync(cmd, args, {
     encoding: 'utf8',
@@ -122,7 +159,7 @@ function isWindowsAdmin(exec = defaultExec) {
 }
 
 export function getWindowsServiceInfo({ serviceName, runnerDir, exec = defaultExec } = {}) {
-  const safeName = String(serviceName || '').replace(/'/g, "''");
+  const safeName = String(serviceName || '').replace(/['\u2018-\u201b]/g, '$&$&');
   const ps = [
     `$svc = Get-Service -Name '${safeName}' -ErrorAction SilentlyContinue`,
     "if (-not $svc) { $svc = Get-Service -Name 'actions.runner*' -ErrorAction SilentlyContinue | Select-Object -First 1 }",
@@ -176,9 +213,11 @@ export function getServiceStatus({
   const conf = readFileConfig({ configPath, env });
   const strataBackground = getStrataBackgroundStatus(conf, { env, platform, exec, homeDir });
   const dir = findRunnerDir({ runnerDir, configPath, platform, env, homeDir });
+  const gate = jobGateStatus({ runnerDir: dir });
   if (!dir) {
     return {
       platform,
+      gate,
       runnerFound: false,
       runnerDir: '',
       meta: null,
@@ -193,7 +232,7 @@ export function getServiceStatus({
   if (platform === 'win32') {
     const svcName = windowsServiceName(meta);
     const info = getWindowsServiceInfo({ serviceName: svcName, runnerDir: dir, exec });
-    return { runnerFound: true, meta, ...info, strataBackground };
+    return { runnerFound: true, meta, ...info, strataBackground, gate };
   }
   if (platform === 'darwin') {
     let running = false;
@@ -209,7 +248,7 @@ export function getServiceStatus({
       installed = /plist|actions\.runner/i.test(out);
       status = installed ? 'Stopped (launchd)' : 'Not installed';
     }
-    return { platform, runnerFound: true, runnerDir: dir, meta, installed, running, status, serviceName: `actions.runner.${meta?.repoSlug || 'repo'}.${meta?.agentName || 'mac'}`, strataBackground };
+    return { platform, runnerFound: true, runnerDir: dir, meta, installed, running, status, serviceName: `actions.runner.${meta?.repoSlug || 'repo'}.${meta?.agentName || 'mac'}`, strataBackground, gate };
   }
   let running = false;
   let installed = false;
@@ -224,15 +263,15 @@ export function getServiceStatus({
     installed = /Loaded: loaded|actions\.runner/i.test(out);
     status = installed ? 'Stopped (systemd)' : 'Not installed';
   }
-  return { platform, runnerFound: true, runnerDir: dir, meta, installed, running, status, serviceName: `actions.runner.${meta?.repoSlug || 'repo'}.${meta?.agentName || 'linux'}`, strataBackground };
+  return { platform, runnerFound: true, runnerDir: dir, meta, installed, running, status, serviceName: `actions.runner.${meta?.repoSlug || 'repo'}.${meta?.agentName || 'linux'}`, strataBackground, gate };
 }
 
 export function buildWindowsServiceInstallScript({ serviceName, displayName, runnerDir }) {
-  const safeName = serviceName.replace(/'/g, "''");
-  const safeDisplay = displayName.replace(/'/g, "''");
-  const safeRoot = path.resolve(runnerDir).replace(/'/g, "''");
-  const serviceExe = path.join(path.resolve(runnerDir), 'bin', 'RunnerService.exe').replace(/'/g, "''");
-  const dotService = path.join(path.resolve(runnerDir), '.service').replace(/'/g, "''");
+  const safeName = serviceName.replace(/['\u2018-\u201b]/g, '$&$&');
+  const safeDisplay = displayName.replace(/['\u2018-\u201b]/g, '$&$&');
+  const safeRoot = path.resolve(runnerDir).replace(/['\u2018-\u201b]/g, '$&$&');
+  const serviceExe = path.join(path.resolve(runnerDir), 'bin', 'RunnerService.exe').replace(/['\u2018-\u201b]/g, '$&$&');
+  const dotService = path.join(path.resolve(runnerDir), '.service').replace(/['\u2018-\u201b]/g, '$&$&');
   return [
     "$ErrorActionPreference = 'Stop'",
     `$svcName = '${safeName}'`,
@@ -246,7 +285,7 @@ export function buildWindowsServiceInstallScript({ serviceName, displayName, run
     "Set-Content -Path $dotService -Value $svcName -Encoding ASCII -NoNewline",
     "$existing = Get-Service -Name $svcName -ErrorAction SilentlyContinue",
     "if (-not $existing) {",
-    "  New-Service -Name $svcName -BinaryPathName \"`\"$binPath`\"\" -DisplayName $displayName -Description 'ComedyAgent local Ollama self-hosted GitHub Actions runner' -StartupType Automatic | Out-Null",
+    "  New-Service -Name $svcName -BinaryPathName \"`\"$binPath`\"\" -DisplayName $displayName -Description 'Runs the ComedyAgent jobs of GitHub Actions on this PC' -StartupType Automatic | Out-Null",
     "  & sc.exe config $svcName start= delayed-auto | Out-Null",
     "  & sc.exe failure $svcName reset= 86400 actions= restart/5000/restart/15000/restart/30000 | Out-Null",
     "} else {",
@@ -256,11 +295,17 @@ export function buildWindowsServiceInstallScript({ serviceName, displayName, run
   ].join('\r\n') + '\r\n';
 }
 
+// The PowerShell command that runs another one as administrator (one Windows prompt) and ends with that one's exit code. "No"
+// at the prompt ends with 1223, Windows' own number for it: Start-Process then only writes an error and goes on, and
+// "exit $p.ExitCode" without a process ends with 0, as if it had worked.
+const SAID_NO = 1223;
+export const asAdministrator = (argumentList, { hidden = false } = {}) => `try { $p = Start-Process powershell.exe -Verb RunAs${hidden ? ' -WindowStyle Hidden' : ''} -Wait -PassThru -ErrorAction Stop -ArgumentList @(${argumentList}); exit $p.ExitCode } catch { exit ${SAID_NO} }`;
+
 function installWindowsScheduledTaskFallback({ runnerDir, exec = defaultExec }) {
   const runCmd = path.join(path.resolve(runnerDir), 'run.cmd');
   if (!fs.existsSync(runCmd)) return { ok: false, error: `Missing ${runCmd}` };
   try {
-    const safeRun = runCmd.replace(/'/g, "''");
+    const safeRun = runCmd.replace(/['\u2018-\u201b]/g, '$&$&');
     exec('schtasks.exe', [
       '/Create', '/F', '/SC', 'ONLOGON',
       '/TN', 'ComedyAgentRunner',
@@ -277,8 +322,8 @@ function syncStrataForService({ configPath, platform, env, homeDir, dryRun, exec
   if (!conf.strataUrl || (conf.strataAutoStart === false && conf.strataStartOnBoot === false)) {
     return { ok: true, skipped: true, reason: 'Strata auto-start is disabled in config.' };
   }
-  // Every role uses an Ollama or cloud model: nothing should start Strata at sign-in for ComedyAgent, so a task an
-  // earlier install made is taken away (picking a Strata model in the app makes it again).
+  // No role uses a Strata model: nothing should start Strata at sign-in for ComedyAgent, so a task an earlier install
+  // made is taken away (picking a Strata model in the app makes it again).
   if (!strataMayBeUsed(conf)) {
     if (!dryRun) { try { removeStrataBackgroundService({ platform, env, exec, homeDir }); } catch { /* already absent */ } }
     return { ok: true, skipped: true, reason: 'No ComedyAgent role uses a Strata model.' };
@@ -290,11 +335,32 @@ function syncStrataForService({ configPath, platform, env, homeDir, dryRun, exec
   return res;
 }
 
+// What the lock needs to count, behind the message: a runner reads its .env only when it starts.
+const gateNote = (message, gate, restarted) => {
+  if (gate.error) return `${message} ${gate.error}`;
+  if (gate.other) return `${message} The runner already has a script of yours before each job (${gate.other}), so the lock against jobs from forks wasn't set.`;
+  if (!gate.updated || restarted) return message;
+  return `${message} The lock against jobs from other people's forks is in place and counts from the runner's next start (restart the PC, or run "npm run agent:service" now).`;
+};
+
 function appendStrataNote(message, strata) {
   if (!strata || strata.skipped) return message;
   if (strata.ok && strata.message) return `${message} ${strata.message}`;
   if (strata.error) return `${message} Strata background note: ${strata.error}`;
   return message;
+}
+
+// Administrator rights are asked for (one Windows prompt). false when you say no: nothing is lost, the runner goes on.
+function restartWindowsService(name, exec) {
+  const cmd = `Restart-Service -Name '${String(name).replace(/['\u2018-\u201b]/g, '$&$&')}' -Force`;
+  try {
+    if (isWindowsAdmin(exec)) exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd]);
+    else {
+      const inner = Buffer.from(`$ErrorActionPreference = 'Stop'; ${cmd}`, 'utf16le').toString('base64');
+      exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', asAdministrator(`'-NoProfile','-NonInteractive','-EncodedCommand','${inner}'`, { hidden: true })], { timeout: 120000 });
+    }
+    return true;
+  } catch { return false; }
 }
 
 export function installService({
@@ -321,6 +387,7 @@ export function installService({
   }
   const meta = readRunnerMetadata(dir);
   const envSync = syncRunnerEnv({ runnerDir: dir, configPath, dryRun });
+  const gate = syncJobGate({ runnerDir: dir, configPath, dryRun });
   const strata = includeStrata ? syncStrataForService({ configPath, platform, env, homeDir, dryRun, exec }) : { ok: true, skipped: true };
 
   if (platform === 'win32') {
@@ -342,6 +409,9 @@ export function installService({
     const before = getWindowsServiceInfo({ serviceName: svcName, runnerDir: dir, exec });
 
     if (before.installed && before.running) {
+      // Started again for a changed .env only when a person asked for this (an update doesn't ask for administrator rights
+      // for it): the lock then counts from now on.
+      const restarted = !dryRun && !auto && gate.updated && allowElevation && restartWindowsService(before.serviceName, exec);
       return {
         ok: true,
         alreadyRunning: true,
@@ -350,11 +420,13 @@ export function installService({
         serviceName: before.serviceName,
         runnerDir: dir,
         envSync,
+        gate,
+        restarted,
         strata,
-        message: appendStrataNote(
-          `Windows Service ${before.serviceName} is already installed and running.${envSync.updated ? ' Synced COMEDY_AGENT_CONFIG into .env.' : ''}`,
+        message: gateNote(appendStrataNote(
+          `Windows Service ${before.serviceName} is already installed and running.${envSync.updated ? ' Synced COMEDY_AGENT_CONFIG into .env.' : ''}${restarted ? ' Started it again: jobs from other people\'s forks are refused now.' : ''}`,
           strata,
-        ),
+        ), gate, restarted),
       };
     }
 
@@ -386,11 +458,8 @@ export function installService({
       if (elevated) {
         exec('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', tmpScript]);
       } else if (allowElevation) {
-        const safePath = tmpScript.replace(/'/g, "''");
-        exec('powershell.exe', [
-          '-NoProfile', '-NonInteractive', '-Command',
-          `$p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File','${safePath}'); exit $p.ExitCode`,
-        ], { timeout: 120000 });
+        const safePath = tmpScript.replace(/['\u2018-\u201b]/g, '$&$&');
+        exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', asAdministrator(`'-NoProfile','-ExecutionPolicy','Bypass','-File','${safePath}'`)], { timeout: 120000 });
       } else {
         throw new Error('Administrator elevation required to install Windows Service.');
       }
@@ -421,6 +490,7 @@ export function installService({
     } catch (err) {
       // Fallback: non-admin per-user logon Scheduled Task so runner auto-starts on sign-in even if UAC was declined
       const fallback = installWindowsScheduledTaskFallback({ runnerDir: dir, exec });
+      const why = err?.status === SAID_NO ? 'the administrator prompt was answered with No' : String(err?.stderr || err?.message || err).trim();
       return {
         ok: auto && fallback.ok,
         installed: false,
@@ -430,11 +500,11 @@ export function installService({
         runnerDir: dir,
         envSync,
         strata,
-        error: String(err?.stderr || err?.message || err).trim(),
+        error: why,
         message: appendStrataNote(
           fallback.ok
             ? `Windows Service elevation was skipped; registered logon Scheduled Task "ComedyAgentRunner" instead (re-run as Administrator for a full Windows Service).`
-            : `Could not install Windows Service ${svcName}: ${String(err?.stderr || err?.message || err).trim()}`,
+            : `Could not install Windows Service ${svcName}: ${why}`,
           strata,
         ),
       };
@@ -458,7 +528,12 @@ export function installService({
     };
   }
   const before = getServiceStatus({ runnerDir: dir, configPath, platform, env, homeDir, exec });
+  const asRoot = (svcArgs) => (platform === 'darwin' || process.getuid?.() === 0
+    ? exec('/bin/sh', [svcSh, ...svcArgs], { cwd: dir })
+    : exec('sudo', ['-n', '/bin/sh', svcSh, ...svcArgs], { cwd: dir }));
   if (before.installed && before.running) {
+    let restarted = false;
+    if (!dryRun && !auto && gate.updated) { try { asRoot(['stop']); asRoot(['start']); restarted = true; } catch { /* no rights for it: the note says what is left to do */ } }
     return {
       ok: true,
       alreadyRunning: true,
@@ -467,8 +542,10 @@ export function installService({
       serviceName: before.serviceName,
       runnerDir: dir,
       envSync,
+      gate,
+      restarted,
       strata,
-      message: appendStrataNote(`${platform === 'darwin' ? 'launchd' : 'systemd'} runner service is already installed and running.`, strata),
+      message: gateNote(appendStrataNote(`${platform === 'darwin' ? 'launchd' : 'systemd'} runner service is already installed and running.${restarted ? ' Started it again: jobs from other people\'s forks are refused now.' : ''}`, strata), gate, restarted),
     };
   }
   if (dryRun) {
@@ -490,12 +567,8 @@ export function installService({
       exec('/bin/sh', [svcSh, 'start'], { cwd: dir });
     } else {
       const user = os.userInfo().username || env.USER || '';
-      const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
-      const runSvc = (svcArgs) => (isRoot
-        ? exec('/bin/sh', [svcSh, ...svcArgs], { cwd: dir })
-        : exec('sudo', ['-n', '/bin/sh', svcSh, ...svcArgs], { cwd: dir }));
-      if (!before.installed) runSvc(user ? ['install', user] : ['install']);
-      runSvc(['start']);
+      if (!before.installed) asRoot(user ? ['install', user] : ['install']);
+      asRoot(['start']);
     }
     const after = getServiceStatus({ runnerDir: dir, configPath, platform, env, homeDir, exec });
     return {

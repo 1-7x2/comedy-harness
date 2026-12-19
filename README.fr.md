@@ -26,7 +26,19 @@
 
 ### Installation
 
-Téléchargez le programme d’installation le plus récent depuis les [Releases](https://github.com/1-7x2/comedy-harness/releases/latest) :
+**Windows**, dans PowerShell :
+
+```powershell
+irm https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.ps1 | iex
+```
+
+**macOS** et **Linux**, dans un terminal :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.sh | sh
+```
+
+La commande télécharge le programme d’installation de la dernière version, le vérifie et l’ouvre. Relancez-la quand vous voulez pour avoir la dernière version. Ou téléchargez vous-même un fichier depuis les [Releases](https://github.com/1-7x2/comedy-harness/releases/latest) :
 
 | Plateforme | Téléchargement |
 | --- | --- |
@@ -37,18 +49,9 @@ Téléchargez le programme d’installation le plus récent depuis les [Releases
 
 Les programmes d’installation ne sont pas encore signés, Windows ou macOS peuvent donc vous avertir la première fois que vous en ouvrez un. Le fichier `SHA256SUMS` de chaque release donne la somme de contrôle de chaque fichier.
 
-La configuration propose aussi Ollama, Obsidian, Git et GitHub CLI, met REA, CodeGraph et RTK en place et montre comment s’en servir. Plus dans [La configuration et le désinstalleur](docs/fr/install.md#the-setup-and-the-uninstaller).
+La configuration propose aussi Ollama, Obsidian, Git et GitHub CLI, met CodeGraph et RTK en place et montre comment s’en servir. Plus dans [La configuration et le désinstalleur](docs/fr/install.md#the-setup-and-the-uninstaller).
 
-Ou lancez-le depuis les sources avec [Node.js](https://nodejs.org) 20 ou plus récent :
-
-```bash
-git clone https://github.com/1-7x2/comedy-harness.git
-cd comedy-harness
-node server.js                 # the browser version, on http://127.0.0.1:7777
-npm install && npm run app     # the desktop app, from source
-```
-
-Sous Windows, double-cliquez sur `Comedy Harness.cmd` : il ouvre l’application de bureau si elle est compilée, sinon la version navigateur. La CLI du terminal est fournie avec (`"Comedy Harness.cmd" cli`). Plus de détails dans [Installer et démarrer](docs/fr/install.md).
+La CLI du terminal est fournie avec : tapez `comedy` dans un terminal. Plus de détails dans [Installer et démarrer](docs/fr/install.md).
 
 ### Modèles
 
@@ -81,7 +84,7 @@ Voir [toutes les fonctionnalités](docs/fr/features.md#what-it-does).
 
 | Page | Contenu |
 | --- | --- |
-| [Installer et démarrer](docs/fr/install.md) | Démarrer l’application, la compiler, les programmes d’installation, passer à un autre appareil |
+| [Installer et démarrer](docs/fr/install.md) | L’installer, la démarrer, la configuration et le désinstalleur, passer à un autre appareil |
 | [Fonctionnalités](docs/fr/features.md) | Tout en un coup d’œil, les discussions, les documents, les notes Obsidian, les raccourcis |
 | [Agents et modes](docs/fr/agents.md) | Les modes, les agents assistants, les automatisations, les outils et guides à la demande, les règles de travail honnête |
 | [Modèles et fournisseurs](docs/fr/models.md) | Les fournisseurs, les serveurs de modèles locaux, les prix, l’appel d’outils avec les petits modèles |

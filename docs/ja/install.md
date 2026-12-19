@@ -15,29 +15,47 @@
 
 # インストールと起動
 
-Comedy Harness の起動方法（デスクトップアプリ、ブラウザー版、ターミナル）、自分でのビルド、インストーラーの使い方、チャットを別のデバイスに移す方法です。
+Comedy Harness のインストールと起動方法（デスクトップアプリ、ブラウザー版、ターミナル）、セットアップとアンインストーラーがすること、チャットを別のデバイスに移す方法です。
 
-**このページの内容：** [起動する](#start-it) · [セットアップとアンインストーラー](#the-setup-and-the-uninstaller) · [デスクトップアプリをビルドし直す](#rebuilding-the-desktop-app) · [インストーラーのビルドと使い方](#building-and-using-the-installers) · [別のデバイスへ移る](#moving-to-another-device) · [データの置き場所](#where-things-live)
+**このページの内容：** [インストールする](#install-it) · [起動する](#start-it) · [セットアップとアンインストーラー](#the-setup-and-the-uninstaller) · [インストーラーのビルドと使い方](#building-and-using-the-installers) · [別のデバイスへ移る](#moving-to-another-device) · [データの置き場所](#where-things-live)
+
+<a id="install-it"></a>
+
+## インストールする
+
+**Windows**（PowerShell）：
+
+```powershell
+irm https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.ps1 | iex
+```
+
+**macOS** と **Linux**（ターミナル）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.sh | sh
+```
+
+最新リリースのセットアップをダウンロードし、SHA-256 で確認してから開きます。最新版が欲しいときは、いつでももう一度実行してください。チャットと設定はそのまま残ります。ポータブル版も含め、各リリースのファイルはこちらにもあります： [Releases](https://github.com/1-7x2/comedy-harness/releases/latest)
 
 <a id="start-it"></a>
 
 ## 起動する
 
-**デスクトップアプリ（Windows）：** `dist/Comedy Harness-win32-x64/Comedy Harness.exe` を開きます。`Comedy Harness-win32-x64` フォルダー全体がポータブルです。どこにでも、USB メモリーにでもコピーでき、`.exe` をスタートやタスクバーにピン留めできます。Node.js は必要ありません。
+**デスクトップアプリ：** スタートメニューかデスクトップ（Windows）、「アプリケーション」（macOS）、アプリの一覧（Linux）から **Comedy Harness** を開きます。ポータブル版の zip にセットアップは不要です。好きな場所や USB メモリーに展開し、その中の `Comedy Harness.exe` を開きます。
 
-**ひとつのランチャー：** **`Comedy Harness.cmd`** をダブルクリックします。デスクトップアプリがビルド済みならそれが開き、まだならブラウザー版が開きます（http://127.0.0.1:7777 で動く `node server.js`。必要なのは Node.js 20 以降だけです）。
+**ブラウザー版：** ターミナルで `comedy serve` と入力し、http://127.0.0.1:7777 を開きます。アプリと同じチャットと設定で動きます。
 
-**ターミナル CLI（組み込み）：** サイドバー下部の `>_` ボタンをクリックするか `/cli` と入力すると、専用のウィンドウで開き、アプリと同じチャットと設定で動きます。ターミナルからは、対話型チャットなら `"Comedy Harness.cmd" cli`、あるいは `"Comedy Harness.cmd" run "prompt"`、`projects`、`skills`、`fetch <url>`、`rea <file>`、`serve`、`--help` など任意の CLI コマンドを使えます。
+**ターミナル CLI（組み込み）：** サイドバー下部の `>_` ボタンをクリックするか `/cli` と入力すると、専用のウィンドウで開き、アプリと同じチャットと設定で動きます。ターミナルからは、対話型チャットなら `comedy`、あるいは `comedy run "prompt"`、`projects`、`skills`、`fetch <url>`、`rea <file>`、`serve`、`--help` など任意の CLI コマンドを使えます。
 
 **プロンプト内のリンク：** 質問と一緒にリンクを貼り付けると（`https://site.org What is this?`）、エージェントがまずそのページを開き、ページの内容をもとに答えます。どのモデルでも使えます。入力したリンクは、実在するサイトを指していると確認されると、回答内のリンクと同じように赤くなります。
 
-**更新：** GitHub にお使いのコピーより新しいリリースがあり、そのチェックがすべて成功していると、集中モードの左に **更新** ボタンが表示されます（CLI のバナーには `Update Now (run 'comedy upgrade' to update version)` と表示されます）。まだリリースに入っていない `main` ブランチの変更では、何も表示されません。このボタンはソースフォルダーをそのリリースに合わせ、デスクトップアプリをビルドし直して、もう一度開きます。`update.bat` 単体では pull せずにパッケージの更新とビルドのやり直しだけを行い、`update.bat pull` は先に `main` の最新を取得します。
+**更新：** GitHub にお使いのコピーより新しいリリースがあり、そのチェックがすべて成功していると、集中モードの左に **更新** ボタンが表示されます（CLI のバナーには `Update Now (run 'comedy upgrade' to update version)` と表示されます）。まだリリースに入っていない `main` ブランチの変更では、何も表示されません。
 
-**更新のあと**、Comedy Harness は Windows、macOS、Linux で自動的にもう一度開きます。更新に失敗したときは、それまでのバージョンが開きます。インストール版は新しいリリースをダウンロードして確認し、置き換えてから開き直します。書き込めない場所にある場合（システムパッケージ、AppImage）や、フォルダーにほかのファイルも入っている場合は、ファイルの場所を知らせます。
+**更新のあと**、Comedy Harness は Windows、macOS、Linux で自動的にもう一度開きます。アプリがもう一度開くまで、小さなウィンドウが進み具合を知らせます。更新に失敗したときは、それまでのバージョンが開きます。インストール版は新しいリリースをダウンロードして確認し、置き換えてから開き直します。書き込めない場所にある場合（システムパッケージ、AppImage）や、フォルダーにほかのファイルも入っている場合は、ファイルの場所を知らせます。
 
 **読み込み画面:** アプリを開くとき、設定、チャット、モデル、ツール、インターネット接続がそろって動いているかを確認します。**スキップ**（または Esc）ですぐに閉じます。**設定 → 一般** でオフにできます。
 
-デスクトップアプリとブラウザー版はチャットのフォルダーが別々です（下記参照）。デスクトップアプリは起動時にブラウザー版の `data/` フォルダーからチャットを取り込む（新しいほうが優先されます）ので、どちらで作ったチャットもアプリに表示されます。チャットは返答のストリーミング中にも、ウィンドウを閉じるときにも保存されるので、クラッシュや突然の終了で失われるのはせいぜい数秒分です。返答の途中で閉じられたチャットは、もう一度開いたときにそのことを伝えます（「Comedy Harness が閉じたため、この返答は止まりました。「続けて」と送ると再開します。」）。
+アプリ、ターミナル、ブラウザー版は、チャットと設定のフォルダーをひとつ共有します（下記参照）。そのため、どれかで作ったチャットはほかでも表示されます。チャットは返答のストリーミング中にも、ウィンドウを閉じるときにも保存されるので、クラッシュや突然の終了で失われるのはせいぜい数秒分です。返答の途中で閉じられたチャットは、もう一度開いたときにそのことを伝えます（「Comedy Harness が閉じたため、この返答は止まりました。「続けて」と送ると再開します。」）。
 
 <a id="the-setup-and-the-uninstaller"></a>
 
@@ -48,20 +66,6 @@ Windows のセットアップ、ディスクイメージから開いた macOS �
 続いて、Ollama（起動、モデルのダウンロード、ターミナルでの会話）、Obsidian（保管庫、フォルダー、ノート、Markdown）、GitHub（アカウント、`gh auth login`、`gh auth setup-git`、名前とメール）のガイドがあり、Windows、macOS、Linux それぞれの手順を示します。**設定 → 一般 → セットアップガイド…** では、アプリの中で別のガイドが開きます。Comedy Harness で Ollama、Obsidian、GitHub を使う方法（どこを押すか、そのままメッセージ欄に入る試せる質問）と、まだ PC にないプログラム用の **インストール** ボタンがあります。セットアップを通さなかったコピー（ポータブルの zip、`.deb`）は、初回起動時にこのガイドを表示します。セットアップは `comedy` と `gh` のコマンドをターミナルに追加することもでき、インストールしたアプリはデータフォルダーにコードのコピーを持つので、ソースフォルダーがなくてもターミナルの CLI と IDE との接続が使えます。
 
 **アンインストール**（「インストールされているアプリ」、または **設定 → 一般 → Comedy Harness をアンインストール…**）でアンインストーラーのウィンドウが開きます。Comedy Harness が PC に置いたものをすべて削除します：アプリのフォルダー、インストールに使ったセットアップファイル、ダウンロードしたプログラム、キャッシュ、ショートカットと「インストールされているアプリ」の項目、ログイン時の起動、`comedy://` リンク、IDE とブラウザーでの接続、`comedy` コマンド。削除すると取り戻せないものは、チェックを外さない限り残します：チャット、設定とキー、AI が作ったファイル、`~/.comedy` にある自分のスキルとルール、Git ワークツリーのコピーにある未完成の作業。セットアップがインストールしたプログラム（Ollama とそのモデル、Obsidian、Git）は、チェックしたときだけ削除します。Obsidian の保管庫とプロジェクトには決して触れません。アプリ自身のフォルダーはウィンドウを閉じた少しあとに消えます。ウィンドウなしのアンインストールは、元に戻せないものをすべて残します：`"<dir>\Comedy Harness.exe" --uninstall --silent`（以前のインストールには `"<dir>\uninstall.cmd" /S` もあります）。
-
-<a id="rebuilding-the-desktop-app"></a>
-
-## デスクトップアプリをビルドし直す
-
-```bash
-npm install
-npm run icon
-npm run package
-```
-
-`npm install` は Electron（約 110 MB）と Electron Packager をダウンロードします。ブラウザー版にはどちらも必要ありません。パッケージ化せずにソースからデスクトップアプリを起動するには `npm run app` を実行します。
-
-`npm run package` はアプリの Electron fuses も設定します（`scripts/fuses.mjs`：素の Node としての実行不可、`NODE_OPTIONS` やインスペクターのフラグ不可、Cookie の暗号化、アプリは自身の `app.asar` からのみ）。`npm run package:linux` はどの PC でも Linux 版アプリをビルドできます。`npm run package:mac` には Mac、または開発者モードか管理者権限のある Windows が必要です（macOS 版アプリにはシンボリックリンクが含まれ、Windows ではそれらの条件でしか作れないためです）。
 
 <a id="building-and-using-the-installers"></a>
 
@@ -88,8 +92,9 @@ npm run package
 
 ## データの置き場所
 
-- **デスクトップアプリ：** `%APPDATA%\Comedy Harness\data\`
-- **ブラウザー版：** `server.js` の隣の `data/`
+- **Windows:** `%APPDATA%\Comedy Harness\data\`
+- **macOS:** `~/Library/Application Support/Comedy Harness/data/`
+- **Linux:** `~/.config/Comedy Harness/data/`
 
 それぞれのデータフォルダーには次のものがあります：
 

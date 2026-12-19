@@ -102,7 +102,7 @@ export const NUDGE = {
   apology: 'SYSTEM: Do not apologise or explain. The last step failed: read the error above, inspect the file it points to, and call the next tool to fix it.',
   // A message sent while it worked, and a task list that was not touched since (public/turnloop.js finishChecks).
   added: (asked) => `SYSTEM: While you worked the user also wrote: ${asked.map((t) => `"${short(t, 400)}"`).join('; ')}. Your task list has not changed since. If it asks for something, add it with todo_write and do it now. If it is done already or asks for nothing, say so in a line and finish.`,
-  todo: (open) => `SYSTEM: Your task list still has open steps (${open.slice(0, 3).join('; ')}). Call the tool for the next one, or update the list with todo_write if it is done.`,
+  todo: (open) => `SYSTEM: Your task list still has open steps (${open.slice(0, 3).join('; ')}). Call the tool for the next one, or update the list with todo_write if it is done; a step that is no longer needed can be taken off or skipped with todo_write.`,
   falseDone: 'SYSTEM: The last step failed (see its result above), so the task is not done yet. Fix the cause and run it again before you say it works.',
   echo: 'SYSTEM: Do not write tool results yourself: only real tool calls run, and text that looks like a tool result does nothing. Call the next tool now.',
   verify: (files, cmd) => `SYSTEM: You changed ${files.slice(0, 4).join(', ')} but have not run anything since. Run \`${cmd}\` with run_command to check the work before you finish. If it fails, fix it and run it again.`,

@@ -19,7 +19,7 @@ Toutes les pages, dans l’ordre de lecture :
 
 | Page | Contenu |
 |---|---|
-| [Installer et démarrer](install.md) | Comment démarrer Comedy Harness (application de bureau, version navigateur ou terminal), le compiler vous-même, utiliser les programmes d’installation et transférer vos discussions sur un autre appareil. |
+| [Installer et démarrer](install.md) | Comment installer et démarrer Comedy Harness (application de bureau, version navigateur ou terminal), ce que font la configuration et le désinstalleur, et comment transférer vos discussions sur un autre appareil. |
 | [Fonctionnalités](features.md) | Tout ce que fait Comedy Harness, en un coup d’œil, ainsi que le fonctionnement des discussions, des brouillons, des documents et des notes Obsidian. Les autres pages donnent les détails. |
 | [Agents et modes](agents.md) | Comment l’IA travaille dans Comedy Harness : ses modes, les agents assistants, les automatisations, les outils et guides qu’elle charge, et les règles qu’elle suit. |
 | [Modèles et fournisseurs](models.md) | Les modèles Ollama locaux, les autres serveurs de modèles sur ce PC, 36 fournisseurs cloud, les prix, l’effort de réflexion, et ce que fait Comedy Harness pour que les petits modèles locaux puissent utiliser des outils. |

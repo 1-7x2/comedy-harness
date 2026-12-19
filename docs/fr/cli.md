@@ -23,7 +23,7 @@ La CLI du terminal, toutes les commandes slash de l’application et de la discu
 
 ## CLI du terminal
 
-`comedy` (ou `Comedy Harness.cmd cli`) est le même agent dans un terminal, et désormais beaucoup plus proche de l’application :
+`comedy` est le même agent dans un terminal, et désormais beaucoup plus proche de l’application :
 
 - **Affiche la réponse en continu** pendant qu’elle s’écrit (« Thinking… 1.2k tokens » d’abord), et **Ctrl+C l’interrompt**, ainsi qu’une commande en cours ; si rien ne s’exécute, Ctrl+C deux fois quitte.
 - **Les discussions sont enregistrées avec celles de l’application** (`sessions/`) : elles apparaissent donc dans la barre latérale de l’application, et l’une comme l’autre peut les poursuivre. `comedy -c` reprend la discussion la plus récente du dossier, `comedy --resume [id]` en choisit une, `comedy sessions` les liste, `/resume <id>` bascule de l’une à l’autre.

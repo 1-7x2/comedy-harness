@@ -138,3 +138,27 @@ test('only turns that used tools on the project are logged; a rule said in passi
   assert.equal((await pn.projectNotesLog(vault, { workspace: path.join(code, 'Calculator'), entry: '', rules: [] })).ok, false, 'nothing to write: nothing written');
   assert.doesNotMatch(logEntry({ time: '1:00', asked: 'make a timer app now', chat: 'make a timer app…' }), /chat “/, 'a title that only repeats the request is left out');
 });
+
+test('a project sorted into "important" and "Logs": both belong to it, and the day\'s log goes to Logs', async () => {
+  const v = path.join(root, 'sorted'); await fsp.mkdir(path.join(v, '.obsidian'), { recursive: true }); const ws = path.join(code, 'Comedy Harness');
+  await write('sorted/AI Notes/Comedy Harness/important/Comedy Harness - Project Context.md', `# Comedy Harness: Project Context\n\n## What it is\n\nA local AI agent desktop app for Windows, macOS and Linux.\n\n## Where it lives\n\n- Project folder: \`${ws}\`\n`);
+  await write('sorted/AI Notes/Comedy Harness/important/Working With Me.md', '# Working With Me\n\n## Rules the user set\n\n- Never turn on auto-fix.\n');
+  await write('sorted/AI Notes/Comedy Harness/Logs/Session 2026-12-18 - One Set of Text Rules.md', '# Session\n');
+  const p = await pn.findProject(v, { workspace: ws });
+  assert.equal(p.rel, 'AI Notes/Comedy Harness', 'the folder above, not "important"'); assert.equal(p.by, 'path');
+  assert.equal((await pn.findProject(v, { hint: 'work on the comedy harness sidebar' }))?.rel, 'AI Notes/Comedy Harness');
+  assert.equal(await pn.findProject(v, { hint: 'this is important, please look at the logs' }), null, 'neither is a project of its own');
+  const { brief } = await pn.projectNotesBrief(v, { workspace: ws });
+  assert.match(brief, /the folder "AI Notes\/Comedy Harness" .* what matters most is in its "important" folder\./); assert.match(brief, /- Never turn on auto-fix\./); assert.match(brief, /Session 2026-12-18/);
+  const entry = logEntry({ time: '10:00', asked: 'Fix the sidebar', done: 'Fixed it.', facts: plainFacts(reportFacts([{ name: 'write_file', args: { path: 'a.js' }, content: 'Created a.js', ok: true }])), model: 'm', chat: 'Sidebar' });
+  const r = await pn.projectNotesLog(v, { workspace: ws, entry, rules: ['Always use labels on every pull request.'], model: 'gemma4:e4b' });
+  assert.equal(r.created, false); assert.match(r.log, /^AI Notes\/Comedy Harness\/Logs\/Log \d{4}-\d{2}-\d{2}\.md$/);
+  assert.match(fs.readFileSync(path.join(v, 'AI Notes/Comedy Harness/important/Comedy Harness - Project Context.md'), 'utf8'), /\[\[AI Notes\/Comedy Harness\/Logs\/Log /);
+  assert.match(fs.readFileSync(path.join(v, 'AI Notes/Comedy Harness/important/Working With Me.md'), 'utf8'), /Always use labels on every pull request\./);
+  assert.deepEqual(fs.readdirSync(path.join(v, 'AI Notes/Comedy Harness')).sort(), ['Logs', 'important'], 'nothing new beside them');
+  // Only one of the two folders, and a missing note: made where the others are.
+  const half = path.join(root, 'half'); await fsp.mkdir(path.join(half, '.obsidian'), { recursive: true });
+  await write('half/Calculator/important/Calculator - Project Context.md', '# Calculator: Project Context\n'); await write('half/Calculator/Notes.md', '# Notes\n');
+  const h = await pn.projectNotesLog(half, { workspace: path.join(code, 'Calculator'), entry, model: 'm' });
+  assert.equal(h.project.rel, 'Calculator'); assert.match(h.log, /^Calculator\/Log /); assert.ok(fs.existsSync(path.join(half, 'Calculator/important/Working With Me.md')));
+});

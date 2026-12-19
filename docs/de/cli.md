@@ -23,7 +23,7 @@ Die Terminal-CLI, jeder Slash-Befehl in der App und im Terminal-Chat sowie `!com
 
 ## Terminal-CLI
 
-`comedy` (oder `Comedy Harness.cmd cli`) ist derselbe Agent in einem Terminal und jetzt der App deutlich ähnlicher:
+`comedy` ist derselbe Agent in einem Terminal und jetzt der App deutlich ähnlicher:
 
 - **Streamt** die Antwort, während sie geschrieben wird (zuerst „Thinking… 1.2k tokens“), und **Ctrl+C stoppt** die Antwort und einen laufenden Befehl; läuft nichts, beendet zweimal Ctrl+C das Programm.
 - **Chats werden mit denen der App gespeichert** (`sessions/`), sodass sie in der Seitenleiste der App erscheinen und beide weitermachen können: `comedy -c` setzt den neuesten Chat im Ordner fort, `comedy --resume [id]` wählt einen aus, `comedy sessions` listet sie auf, `/resume <id>` wechselt.

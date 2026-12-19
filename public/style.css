@@ -1139,6 +1139,12 @@ input[type=range]:focus-visible::-webkit-slider-thumb { border-color: var(--acce
 .task-spin { width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: spin .8s linear infinite; background: var(--panel); }
 .task-text { flex: 1; min-width: 0; word-wrap: break-word; }
 .task.completed .task-text { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.task.skipped .task-text, .task.skipped .task-num { color: var(--faint); }
+/* A skipped step's line: drawn, so it is in the middle of its circle (a dash is a letter that sits low). 8 × 2 screen px in
+   the even circle here, 7 × 1 in the odd one under an answer. */
+.task-num .dash { display: block; width: round(6.4px, var(--dp2, 2px)); height: var(--dp2, 2px); background: currentColor; }
+.tt-mark .dash { display: block; width: var(--odd-7); height: var(--dp, 1px); background: currentColor; }
+.task-reason { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 400; line-height: 1.35; color: var(--muted); }
 .task.in_progress { background: var(--accent-soft); }
 .task.in_progress .task-text { font-weight: 600; }
 .skill-list { display: flex; flex-direction: column; gap: 4px; }
@@ -2551,6 +2557,9 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .turn-tasks .st-in_progress .tt-text { font-weight: 600; }
 .turn-tasks .st-completed .tt-mark { border-color: var(--muted); }
 .turn-tasks .st-completed .tt-text { color: var(--faint); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--faint) 70%, transparent); }
+.turn-tasks .st-skipped .tt-mark { border-color: var(--faint); color: var(--muted); }
+.turn-tasks .st-skipped .tt-text { color: var(--faint); }
+.turn-tasks .tt-reason { color: var(--muted); font-size: 11.5px; font-weight: 400; }
 .turn-tasks .tt-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Chapters: a divider in the chat, and a square instead of a dash in the prompt rail (same row height, so the dashes
    never move). */
@@ -2953,6 +2962,11 @@ html.i18n-wait #boot { visibility: visible; } html.i18n-wait #boot :is(.boot-lis
 #boot-say { min-width: 0; font-size: 13px; line-height: normal; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .boot-icon { animation: none; } #boot, .boot-bar > span, .boot-list li { transition: none; } }
 
-/* The setup guide (public/setup.html) over the app, below its top bar so the window can still be moved and closed. */
-#setup-overlay { position: fixed; left: 0; right: 0; top: 49px; bottom: 0; z-index: 290; background: var(--bg); }
+/* A menu's one item that can't be undone (Forget Everything in the memory dialog's More). */
+.menu .m-item.danger b, .menu .m-item.danger .mi-ico { color: var(--bad); }
+
+/* The setup guide (public/setup.html): a card about half as wide as the window, like a note on top of the app. Below the
+   top bar, so the window can still be moved and closed. */
+#setup-overlay { position: fixed; left: 0; right: 0; top: 49px; bottom: 0; z-index: 290; display: grid; place-items: center; padding: 16px; background: rgba(8, 6, 4, .5); backdrop-filter: blur(3px); }
+#setup-overlay .guide-card { width: clamp(min(560px, 100%), 50vw, 800px); height: clamp(min(420px, 100%), 76vh, 100%); border: 1px solid var(--line-2); border-radius: 18px; background: var(--raise); box-shadow: var(--shadow); overflow: hidden; }
 #setup-overlay iframe { display: block; width: 100%; height: 100%; border: 0; }

@@ -1,54 +1,112 @@
 # Text rules
 
-How every text a person sees in Comedy Harness is written, in all ten languages. `node scripts/i18n/style.mjs` checks
-them and says how to write what doesn't fit; `scripts/checks/text-style.test.mjs` runs it with the other checks.
+**Read this before you write or change a text that a person sees in Comedy Harness**: a button, a title, a message, a
+notice, an error, a guide. It says what to write and **why**, so you can also decide about a text that is not in the examples.
 
-## 1. Is it a label, or does it talk?
+`node scripts/i18n/style.mjs` checks every text in all ten languages and says how to write what doesn't fit
+(`scripts/checks/text-style.test.mjs` runs it with the other checks). It knows letters and signs. It can't know whether a text
+is clear or true: that part is yours (see [What the check can't see](#what-the-check-cant-see)).
 
-| | Label | Talk |
+## Why there are rules
+
+The app has about 4,500 texts in ten languages, written by many hands. Before there were rules, the same thing was called
+`Add folder`, `Add Folder` and `add folder`, and a chat was sometimes a "conversation". People notice that. It looks
+unfinished, and they start to wonder whether two words mean two different things. With these rules, every text looks as if
+one person wrote it.
+
+## 1. The first question: is it a name, or does it talk?
+
+Everything else follows from this one question.
+
+- **A label is a name, like the sign on a door.** A button, a tab, a title, a menu item, a mode, a badge. People don't read
+  it, they look for it. A capital on every word makes it easy to find and shows where the name starts and ends. This is
+  **Title Case**: `Add Folder`.
+- **Talk is the app telling you something.** What happened, what is happening, what a thing does, what you can do next.
+  People read it like any sentence, and A Sentence With a Capital on Every Word Is Hard to Read. Only the first word gets
+  one. This is **sentence case**: `No chats yet`.
+
+### How to decide
+
+Go down this list and stop at the first yes.
+
+1. **Can you click it, or is it the name of what stands beside or under it?** It's a label: `Check for Updates` (a button),
+   `Memory` (a page), `Not Installed` (a badge).
+2. **Does it ask, answer, explain or report something?** It talks: `Delete this chat?`, `Thread resolved`,
+   `Couldn’t open the CLI`.
+3. **Does it have more than six words?** Then it explains, so it talks, even on something you can click.
+4. **Still not sure?** Say it out loud. If it answers "What is this called?", it's a label. If it answers "What's going on?",
+   it talks.
+
+### Ones that are easy to get wrong
+
+| Text | Is | Why |
 |---|---|---|
-| **What it is** | It names something, or you click it | It tells you or explains something |
-| **Examples** | features, modes, tabs, titles, buttons, menu items, field names, options, badges, states | taglines, descriptions, questions, messages, errors, hints, tick boxes, command descriptions, "Loading…" |
-| **Capitals** | Every word: **Title Case** | Only the first word: **sentence case** |
-| **Looks like** | `Don’t Ask`, `Extensions & Sidecars`, `Add Folder`, `Not Installed` | `What’s the plan, boss?`, `No chats yet`, `Couldn’t open the chat` |
+| `Updating MCP servers, plugins and code intelligence…` | talk | It reports what is happening right now: it begins with an "-ing" word and ends with "…". `MCP` is a name, so it keeps its capitals. "plugins" and "code intelligence" stay small because the sentence is about those things, not about a page with that name (rule 3). |
+| `Check for Updates` and `Updating in its own window…` | label, talk | The first one is a button you click. The second one tells you what the app does now. |
+| `Not Installed` and `3 tools · not installed` | label, detail | Alone on a badge it's the name of a state. In a line of small gray details it's a piece of a sentence (rule 4). |
+| `Delete this chat?` at the top of a window | talk | A question talks, also in the place where a title usually is. |
+| `This page didn’t open`, in big letters | talk | A message stays a message, however big it is. |
+| `Suggest my next message` beside a tick box | talk | It says what happens when you tick it. |
+| `Download Guard` beside a tick box | label | This one is only the name of a feature. |
+| `Tour this project` | talk | Words you say to the AI. Starters and quick answers talk. |
 
-Not sure? Ask: "would I click this, or is it the name of something?" Yes: label. No: it talks.
+## 2. Title Case, word by word
 
-- **Longer than six words:** it explains, so it talks.
-- **A tick box** says what it does, so it talks ("Suggest my next message"). One that only has a feature's name is a label
-  ("Download Guard").
-- **What you say to the AI** (starters, quick answers) talks: "Tour this project", "Yes, save it".
-- **A message stays a message** when it is shown big: "This page didn’t open".
+- **The first and the last word always get a capital**, also when they are small words.
+- **Small words in the middle stay small**: a, an, the, and, or, but, nor, of, in, on, at, to, for, by, from, with, into, as,
+  vs, via, per. They only hold the name together; with a capital they would be as loud as the words that matter. `Pin to the
+  Top`, `Ask AI to Fix`.
+- **A small word that belongs to the verb gets its capital**, because the two are one word together: `Sign In to GitHub`,
+  `Turn On`, `Set Up Again`.
+- **Both halves of a word with a hyphen**: `Auto-Read`, `Built-In`, `Sign-In`.
+- **What is in brackets explains the name.** It talks, so it stays small: `Project Name (optional)`, `Auto-Read (recommended)`.
+- **"…" at the end of a button** means it asks you something first. `Save As…` opens a window; `Save` saves at once.
 
-## 2. Title Case
+## 3. Names, and when a word is only a word
 
-- The first and the last word always get a capital.
-- Small words in the middle stay small: a, an, the, and, or, but, nor, of, in, on, at, to, for, by, from, with, into, as,
-  vs, via, per. "Pin to the Top", "Ask AI to Fix".
-- The small word of a verb gets its capital: "Sign In to GitHub", "Turn On", "Set Up Again".
-- Both halves of a word with a hyphen: "Auto-Read", "Built-In", "Sign-In".
-- What is in brackets explains, so it stays small: "Project Name (optional)", "Auto-Read (recommended)".
+**A name keeps its own letters everywhere**, also in the middle of a sentence. People know GitHub and CodeGraph by how they
+look, and a wrong letter makes the app look careless.
 
-## 3. Names keep their own letters
+| Write | Not |
+|---|---|
+| CodeGraph, GitHub, ComedyAgent | codegraph, Github, Comedy Agent |
+| REA, MCP, RTK | rea, Mcp, rtk |
+| Ollama, Obsidian, Strata, VS Code, macOS | ollama, obsidian, strata, VSCode, MacOS |
 
-- REA, MCP, GitHub, Obsidian, Ollama, CodeGraph, RTK, VS Code. Never "rea" where a person reads it.
-- What is typed stays as it is typed: `rea_*`, `/note`, `gh`, `npm`, `winget`, `.mcp.json`, `models.dev`, `ntfy`, `ctx`.
-- Another program's button is written the way that program writes it: Obsidian's "Create new vault", the print window's
-  "Save as PDF".
-- A sentence that names a button, page or mode writes it as on the button: "Settings → Models & Keys", "Switch to Plan Mode".
+Wrong ones come in because programs also have a small name for the computer: `codegraph` in `.mcp.json`, `rea` in a list of
+servers. That one is for files and commands. Where a person reads it, show the real name (`mcpLabel` in `server.js` does this
+for MCP servers).
 
-## 4. Small grey details
+**What has to be typed stays as it is typed**: `codegraph index`, `/note`, `gh`, `npm`, `winget`, `.mcp.json`, `models.dev`,
+`ntfy`, `ctx`. With a capital it wouldn't work.
 
-Counts and details in a line of pieces stay small, because they are part of a sentence: `3 models · signed in`, `saved by
-you`. The same word by itself on a badge is a label: `Signed In`. In the code, `Tl('running')` (`tl` in `public/i18n.js`)
-turns such a word into its label in every language.
+**Another program's button is written the way that program writes it**: Obsidian's "Create new vault". The person looks for
+exactly those letters.
+
+**A word of the app is a name only when you mean the place with that name.** Try to put "the page called", "the button called"
+or "the mode called" in front of it.
+
+- It fits: write it as on the button. "Open **Settings → Models & Keys**", "Switch to Plan Mode".
+- It doesn't fit: it's an ordinary word and stays small. "1 plugin", "Saved servers start by themselves", "put new requests on
+  its task list".
+
+## 4. Small gray details
+
+Counts and states in a line of pieces stay small, because together they are one sentence cut into parts: `3 models · signed
+in`, `saved by you`. The same word alone on a badge is a label: `Signed In`. In the code, `Tl('running')` (`tl` in
+`public/i18n.js`) turns such a word into its label in every language.
 
 ## 5. Full stops
 
-- Labels, headings and short notes have none: "No chats yet", "Thread resolved", "Couldn’t sign in".
-- Full sentences do: "It didn’t answer.", "Obsidian is installed now."
+A full stop says "this sentence is over".
+
+- **A label has none.** A name isn't a sentence.
+- **A short note has none.** It is over anyway: `No chats yet`, `Thread resolved`, `Couldn’t sign in`.
+- **A full sentence has one**, above all when another one follows: `It didn’t answer.`, `Saved. Type to replace.`
 
 ## 6. One word for one thing
+
+Two words for one thing make people think there are two things. So there is one:
 
 | Write | Not |
 |---|---|
@@ -59,28 +117,86 @@ turns such a word into its label in every language.
 | … | ... |
 | OK | Okay, Ok |
 
-Each language has one word for "chat" too: `chat` (es), `Chat` (de), `obrolan` (id), `discussion` (fr), `conversa` (pt), `чат` (ru),
-`チャット` (ja), `채팅` (ko), `聊天` (zh-CN).
+Before you pick a word, look how the app already says it: search `en.txt` for it. Each language has one word for "chat" too:
+`chat` (es), `Chat` (de), `obrolan` (id), `discussion` (fr), `conversa` (pt), `чат` (ru), `チャット` (ja), `채팅` (ko), `聊天` (zh-CN).
 
 ## 7. Short times and sizes
 
 - **No space** between a number and a short time, in every language: `1mo`, `1mgg`, `5mnt`, `1.2s`, `840ms`, `3m 5s`, `3日`.
+  The two are read as one, and they stand in narrow places.
 - Sizes keep their space: `10 MB`.
 - In the code: `shortTime` and `spanText` in `public/i18n.js`. Don't build one by hand.
 
-## 8. The other languages
+## 8. Say only what is true
 
-- A label is Title Case where the English is, with that language's own small words: "Tambahkan ke Obrolan", "Ajouter à la
-  Discussion", "In Obsidian Öffnen". Chinese, Japanese and Korean have no capitals.
-- A full stop goes where the English has one.
+One false notice, and people stop believing the right ones.
+
+- **`Saved`, `Exported`, `Copied`, `Installed` only after it really happened.** Opening the save window is not saving.
+- **You changed your mind: say nothing.** Closing the save window is no error and no success.
+- **It didn't work: say so, and why.** `The picture couldn’t be saved: {0}`.
+- **The app can't know: it doesn't claim it.** A browser doesn't tell a page whether a download was kept, so the page is quiet
+  and the browser shows the download itself.
+- **`Not Installed` only after looking everywhere it could be.**
+
+In the code: `saveFile` (`public/savefile.js`) says what became of a file. Show the notice from its answer.
+
+## 9. Easy to read
+
+- **Say what it means for the person, not what the program does.** `Ollama isn’t running yet`, not
+  `ECONNREFUSED 127.0.0.1:11434`. The technical line can go into the details.
+- **An error says two things**: what happened, and what to do next.
+- **A button says what it does**: a verb and a thing, one to three words. `Add Folder`, `View Log`.
+- **Buttons stand on one line.** When they don't fit, use fewer words or fewer buttons: keep the two or three that are used
+  most and put the rest under **More**, as in Memory. French needs about a third more room than English, Spanish a quarter,
+  German a fifth: look at them too.
+- **Short sentences, common words.** Many people read the app in their second language.
+
+## 10. The other nine languages
+
+- **The same kind as the English.** A label is Title Case where the English is, with that language's own small words:
+  "Tambahkan ke Obrolan", "Ajouter à la Discussion", "In Obsidian Öffnen". Chinese, Japanese and Korean have no capitals. A
+  full stop goes where the English has one.
+- **Translate what it means, not word by word.** It should sound as if it had been written in that language.
+- **Use the word that language's file already uses.** Find the English word in `en.txt`, then the same number in the other file.
+- **One for 1, one for more.** `Exported 1 chat` and `Exported {0} chats` are two texts: "{0} chat(s)" is wrong in most languages.
+- **Speak to the person one way, everywhere:**
+
+  | Language | Speaks to you as | Not |
+  |---|---|---|
+  | German, Spanish | du, tú | Sie, usted |
+  | French, Russian | vous, вы | tu, ты |
+  | Portuguese, Indonesian | você, kamu | tu, Anda |
+  | Korean, Japanese | -습니다 / -세요, です・ます | -해요, だ |
+  | Chinese | 你 | 您 |
+
+  Jokes, the chess opponent's chatter and what you say to the AI may be looser: those numbers are on a `free` line of
+  `kinds.tsv`.
 
 ## Adding a text
 
-1. Write it by these rules, then add it to `en.txt` and the nine other languages (see the top of `en.txt`).
-2. Run `node scripts/i18n/build.mjs` and `node scripts/i18n/style.mjs`.
-3. If `style.mjs` takes a short text for a label and it talks, add its number to a `talk` line in `kinds.tsv`.
+1. Decide what it is (rule 1) and write it.
+2. Add it at the end of `en.txt` with the next free number, and the same number in the nine other files (the top of `en.txt`
+   says how).
+3. Run `node scripts/i18n/build.mjs`, then `node scripts/i18n/style.mjs`.
+4. If `style.mjs` takes a short text for a label and it talks, add its number to a `talk` line in `kinds.tsv`. Don't bend the
+   text to please the check.
+5. Look at it on the screen, also in German: does it fit, and is it in the middle of its button? (`public/style.css`, "Exact
+   centring on the screen-pixel grid")
 
-`public/textcase.js` writes Title Case in every language; the app and the check use the same function. Text only the AI
-models read (prompts, tool descriptions, tool results) has no rules here. The guides in `docs/` and the README write a button's name
-as on the button; their own headings use sentence case. `style.mjs` checks the
-button names there too.
+`public/textcase.js` writes Title Case in every language; the app and the check use the same function. Text only the AI models
+read (prompts, tool descriptions, tool results) has no rules here. The guides in `docs/` and the README write a button's name
+as on the button; their own headings use sentence case.
+
+## What the check finds
+
+A label without its capitals, a full stop too many, a straight apostrophe, "could not", "grey", "conversation", a space in a
+short time, a name with wrong letters, a page that is called something else on its button, and a text that speaks to the reader
+another way than the rest.
+
+## What the check can't see
+
+- **Whether it's true.** (rule 8)
+- **Whether it's clear.** Read it as someone who sees the app for the first time.
+- **Whether a short text talks.** It guesses from the shape; `kinds.tsv` is where you tell it.
+- **Names that come from the code**, like the name of a server: the check only reads the texts in this folder.
+- **Whether it fits its button**, in every language.

@@ -1,5 +1,7 @@
 // Frontend logic for the ComedyAgent Model Switcher & Control App.
 // Strictly DOM-safe (textContent everywhere, zero innerHTML with dynamic data).
+import { screenPixels, centerInk } from '/center.js';
+
 (() => {
   'use strict';
 
@@ -19,6 +21,10 @@
   };
 
   const $ = (id) => document.getElementById(id);
+
+  // Text and icons in the middle of their boxes, as in Comedy Harness (public/center.js).
+  screenPixels();
+  centerInk('.btn, .seg, .toggle-btn, .badge, .pill-count, .tag');
 
   // Desktop feel: disable default browser context menu outside text inputs.
   document.addEventListener('contextmenu', (e) => {
@@ -117,7 +123,7 @@
     });
   }
 
-  // Merges live Ollama + live Strata models with any saved offline Strata profiles so you can see, rename, or wake them.
+  // Merges the models that are up now with any saved offline Strata profiles so you can see, rename, or wake them.
   function combinedModels() {
     const live = state.data?.models || [];
     const seen = new Set(live.map((m) => m.name));
@@ -153,8 +159,8 @@
     const dot = $('ollama-dot');
     dot.className = `dot ${d.ollama.ok ? 'ok' : 'bad'}`;
     $('ollama-status').textContent = d.ollama.ok
-      ? `Ollama ${d.ollama.version ? `v${d.ollama.version}` : 'Online'}`
-      : 'Ollama Offline';
+      ? `Model Server ${d.ollama.version ? `v${d.ollama.version}` : 'Online'}`
+      : 'Model Server Offline';
     $('ollama-url-label').textContent = d.config.ollamaUrl.replace(/^https?:\/\//, '');
     const st = d.strata || {};
     $('strata-dot').className = `dot ${st.ok ? 'ok' : ''}`;
@@ -163,7 +169,7 @@
       : st.ok
         ? `Strata · ${st.count} model${st.count === 1 ? '' : 's'}`
         : 'Strata: stopped';
-    $('strata-status').title = d.config.strataUrl ? `Strata at ${d.config.strataUrl}` : 'No Strata address in Settings';
+    $('strata-status').title = d.config.strataUrl ? `Strata at ${d.config.strataUrl}` : 'No Strata Address in Settings';
 
     const canWake = Boolean(d.config.strataUrl && !st.ok && (state.strataInfo?.cliFound || state.strataInfo?.background?.installed || st.start?.task));
     $('btn-sidebar-wake-strata').classList.toggle('hidden', !canWake);
@@ -171,12 +177,12 @@
 
     const roles = ['reviewer', 'verifier', 'fixer'].map(effectiveModelForRole).filter(Boolean);
     const inCloud = roles.filter((m) => m.startsWith('cloud/')).length;
-    $('where-tag').textContent = !inCloud ? 'LOCAL' : inCloud === roles.length ? 'CLOUD' : 'LOCAL + CLOUD';
+    $('where-tag').textContent = !inCloud ? 'PC' : inCloud === roles.length ? 'CLOUD' : 'PC + CLOUD';
 
     const effRev = effectiveModelForRole('reviewer');
     const uname = effRev ? (d.config.usernames?.[effRev] || '') : '';
-    $('sidebar-active-model').textContent = uname ? `@${uname}` : (effRev || 'None installed');
-    $('sidebar-active-model').title = effRev || 'No model selected';
+    $('sidebar-active-model').textContent = uname ? `@${uname}` : (effRev || 'None yet');
+    $('sidebar-active-model').title = effRev || 'No model picked';
   }
 
   function renderRoleBanner() {
@@ -190,16 +196,16 @@
 
     if (role === 'default') {
       banner.textContent = explicit
-        ? `Default model for all roles: ${formatModelLabel(explicit)}`
-        : (effective ? `Auto-picked model: ${formatModelLabel(effective)} (click any model below to pin it)` : 'No models found.');
+        ? `Every role uses ${formatModelLabel(explicit)}.`
+        : (effective ? `Picked by itself: ${formatModelLabel(effective)}. Click a model to keep it.` : 'No models yet');
       clearBtn.classList.add('hidden');
     } else {
-      const label = role === 'reviewer' ? 'Reviewer' : role === 'verifier' ? 'Second-Check Verifier' : 'Auto-Fix / Agent';
+      const label = role === 'reviewer' ? 'Reviewer' : role === 'verifier' ? 'Verifier' : 'Auto-Fix';
       if (explicit) {
-        banner.textContent = `${label} override: ${formatModelLabel(explicit)}`;
+        banner.textContent = `${label} uses ${formatModelLabel(explicit)}.`;
         clearBtn.classList.remove('hidden');
       } else {
-        banner.textContent = `${label} inherits Default (${formatModelLabel(effective) || 'none'}). Click a model below to override just this role.`;
+        banner.textContent = `${label} uses the model of All Roles (${formatModelLabel(effective) || 'none yet'}). Click a model to set one for it alone.`;
         clearBtn.classList.add('hidden');
       }
     }
@@ -226,13 +232,13 @@
       const empty = document.createElement('div');
       empty.className = 'empty-card';
       const h = document.createElement('strong');
-      h.textContent = `Cannot reach Ollama at ${d.config.ollamaUrl}`;
+      h.textContent = `The model server doesn’t answer at ${d.config.ollamaUrl}`;
       const p = document.createElement('div');
       p.className = 'muted';
-      p.textContent = d.ollama.error || 'Start Ollama (or Strata) on your PC, then press Refresh.';
+      p.textContent = d.ollama.error || 'Start it on this PC, or save an API key in Settings, then press Refresh.';
       const retry = document.createElement('button');
       retry.className = 'btn primary';
-      retry.textContent = 'Retry Connection';
+      retry.textContent = 'Try Again';
       retry.onclick = () => refreshAll();
       empty.append(h, p, retry);
       list.appendChild(empty);
@@ -268,12 +274,12 @@
       const empty = document.createElement('div');
       empty.className = 'empty-card';
       const h = document.createElement('strong');
-      h.textContent = all.length ? 'No models match your filter' : 'No models installed on Ollama or Strata yet';
+      h.textContent = all.length ? 'No matching models' : 'No models yet';
       const p = document.createElement('div');
       p.className = 'muted';
       p.textContent = all.length
         ? 'Clear the search box to see all models.'
-        : 'Pull a model in your terminal (e.g. ollama pull gemma4:e4b) or save a Strata profile, then click Refresh.';
+        : 'Download a model with your model server, save a Strata profile, or save an API key in Settings. Then press Refresh.';
       empty.append(h, p);
       list.appendChild(empty);
       return;
@@ -338,14 +344,14 @@
       const parts = m.offline
         ? [`Profile: ${m.profileId}`, m.profileUrl, 'Click Use Model to select & wake Strata']
         : [m.label, m.parameterSize, m.quantization, fmtBytes(m.size), fmtCtx(m.contextLength), m.family, m.server === 'cloud' && hasKey(m) ? 'Billed to your key' : ''];
-      meta.textContent = parts.filter(Boolean).join('  •  ');
+      meta.textContent = parts.filter(Boolean).join(' · ');
 
       const uname = d.config.usernames?.[m.name] || '';
       if (uname) {
         const b = document.createElement('span');
         b.className = 'badge user';
         b.textContent = `@${uname}`;
-        b.title = 'Click to rename — GitHub shows this username instead of the raw model name';
+        b.title = 'GitHub shows this name instead of the model’s full one. Click to change it.';
         b.onclick = (e) => {
           e.stopPropagation();
           editUsername(main, meta, m.name, uname);
@@ -362,7 +368,7 @@
         const wakeBtn = document.createElement('button');
         wakeBtn.className = 'btn sm';
         wakeBtn.textContent = 'Wake';
-        wakeBtn.title = `Start Strata profile ${m.profileId} in the background`;
+        wakeBtn.title = `Start the Strata profile ${m.profileId} in the background`;
         wakeBtn.onclick = (e) => {
           e.stopPropagation();
           wakeStrataNow(m.profileId);
@@ -373,7 +379,7 @@
       const nameBtn = document.createElement('button');
       nameBtn.className = 'btn sm';
       nameBtn.textContent = uname ? '@ Rename' : '@ Username';
-      nameBtn.title = 'Set the username GitHub displays instead of this model name';
+      nameBtn.title = 'The name GitHub shows instead of this model’s full one';
       nameBtn.onclick = (e) => {
         e.stopPropagation();
         editUsername(main, meta, m.name, uname);
@@ -438,7 +444,7 @@
     if (!p) return;
     const saved = (state.data?.cloud || []).find((c) => c.id === p.id);
     $('key-url-field').classList.toggle('hidden', !p.needsUrl);
-    $('key-value-label').textContent = p.keyOptional ? 'API key (empty if the server needs none)' : 'API key';
+    $('key-value-label').textContent = p.keyOptional ? 'API Key (empty if the server needs none)' : 'API Key';
     const note = $('key-note');
     note.textContent = '';
     if (saved) note.append(`${p.name} already has a ${saved.hasKey ? `key${saved.hint ? ` ending in ${saved.hint}` : ''}` : 'saved address'}: saving again replaces it. `);
@@ -465,7 +471,7 @@
       name.textContent = c.name;
       const hint = document.createElement('span');
       hint.className = 'badge';
-      hint.textContent = c.hasKey ? `•••• ${c.hint}` : 'No key';
+      hint.textContent = c.hasKey ? `•••• ${c.hint}` : 'No Key';
       const info = document.createElement('span');
       info.className = 'muted small-note';
       info.textContent = c.error || `${c.count} model${c.count === 1 ? '' : 's'}`;
@@ -500,13 +506,13 @@
       }
       $('key-url').value = chosenProvider()?.baseUrl || '';
       renderKeys();
-    } catch (err) { toast(`Could not load the providers: ${err.message}`, true); }
+    } catch (err) { toast(`The providers couldn’t be loaded: ${err.message}`, true); }
   }
   async function saveProviderKey() {
     const p = chosenProvider();
     if (!p) return;
     const btn = $('btn-save-key');
-    btn.disabled = true; btn.textContent = 'Checking...';
+    btn.disabled = true; btn.textContent = 'Checking…';
     try {
       const res = await api('/api/keys', { method: 'POST', body: { provider: p.id, key: $('key-value').value, baseUrl: $('key-url').value } });
       $('key-value').value = '';
@@ -525,7 +531,7 @@
     const revModel = effectiveModelForRole('reviewer') || 'none';
     const verModel = effectiveModelForRole('verifier') || revModel;
     const meta = $('review-active-meta');
-    meta.textContent = `Mode: ${d.config.reviewMode}  •  Reviewer: ${formatModelLabel(revModel)}  •  Verifier: ${formatModelLabel(verModel)}`;
+    meta.textContent = `Mode: ${d.config.reviewMode} · Reviewer: ${formatModelLabel(revModel)} · Verifier: ${formatModelLabel(verModel)}`;
     const target = $('pr-select').value;
     $('btn-run-post').disabled = target === 'local' || Boolean(d.jobRunning);
   }
@@ -555,7 +561,7 @@
     if (!entries.length) {
       const p = document.createElement('div');
       p.className = 'muted small-note';
-      p.textContent = 'No model usernames set yet. Pick any model above (or click "@ Username" on a model card) to hide raw model names on GitHub.';
+      p.textContent = 'No usernames yet. Pick a model above, or click @ Username on its card.';
       list.appendChild(p);
       return;
     }
@@ -572,7 +578,7 @@
       const badge = document.createElement('span');
       badge.className = 'badge user';
       badge.textContent = `@${uname}`;
-      badge.title = 'Click to rename';
+      badge.title = 'Click to change it';
       badge.onclick = () => {
         $('uname-add-model').value = model;
         $('uname-add-value').value = uname;
@@ -599,7 +605,7 @@
         try {
           await api('/api/username', { method: 'POST', body: { model, username: '' } });
           await refreshState();
-          toast(`Removed username for ${model}`);
+          toast(`${model} shows its full name on GitHub again`);
         } catch (err) {
           toast(err.message, true);
         }
@@ -623,7 +629,7 @@
     sel.textContent = '';
     const autoOpt = document.createElement('option');
     autoOpt.value = '';
-    autoOpt.textContent = 'Auto-detect profile matching port';
+    autoOpt.textContent = 'Automatic (the one on this port)';
     sel.appendChild(autoOpt);
     const profiles = info?.profiles || [];
     const seenIds = new Set();
@@ -631,7 +637,7 @@
       seenIds.add(p.id);
       const opt = document.createElement('option');
       opt.value = p.id;
-      opt.textContent = `${p.id}${p.model ? ` (${p.model})` : ''}${p.url ? ` — ${p.url}` : ''}`;
+      opt.textContent = `${p.id}${p.model ? ` (${p.model})` : ''}${p.url ? ` · ${p.url}` : ''}`;
       sel.appendChild(opt);
     }
     if (savedProfile && !seenIds.has(savedProfile)) {
@@ -648,50 +654,50 @@
     const detail = $('settings-strata-bg-detail');
     if (!d.config.strataUrl) {
       dot.className = 'dot';
-      title.textContent = 'Strata disabled';
-      detail.textContent = 'Enter a Strata server URL above to enable Strata support.';
+      title.textContent = 'Strata Is Off';
+      detail.textContent = 'Type its address above to use it.';
     } else if (!info) {
       dot.className = `dot ${running ? 'ok' : ''}`;
-      title.textContent = running ? 'Strata is running' : 'Checking Strata background status...';
+      title.textContent = running ? 'Strata Running' : 'Checking Strata…';
       detail.textContent = d.config.strataUrl;
     } else {
       dot.className = `dot ${running ? 'ok' : (bg?.installed ? 'ok' : '')}`;
       const bgLabel = bg?.installed
-        ? `${bg.name} (${bg.atLogon ? 'auto-starts after reboot + wake on demand' : bg.state})`
-        : 'Background auto-start not installed yet';
+        ? `${bg.name} (${bg.atLogon ? 'starts when you sign in, and when a review needs it' : bg.state})`
+        : 'Auto-start isn’t set up yet';
       title.textContent = running ? `Strata Running · ${bg?.installed ? 'Auto-Start Ready' : 'Manual'}` : `Strata Stopped · ${bg?.installed ? 'Auto-Start Ready' : 'Not Installed'}`;
-      detail.textContent = `${bgLabel}${bg?.profile ? ` • profile: ${bg.profile}` : ''}${!info.cliFound ? ' • Strata CLI not detected' : ''}`;
+      detail.textContent = `${bgLabel}${bg?.profile ? ` · profile ${bg.profile}` : ''}${!info.cliFound ? ' · Strata isn’t installed here' : ''}`;
     }
 
     $('btn-strata-stop').classList.toggle('hidden', !running);
     $('btn-strata-bg-remove').classList.toggle('hidden', !bg?.installed);
     $('btn-strata-wake').textContent = running ? 'Running' : 'Wake Now';
     $('btn-strata-wake').disabled = running || !d.config.strataUrl;
-    $('btn-strata-bg-install').textContent = bg?.installed ? 'Update Auto-Start' : 'Setup Auto-Start';
+    $('btn-strata-bg-install').textContent = bg?.installed ? 'Update Auto-Start' : 'Set Up Auto-Start';
 
     // Explanatory note
     const start = d.strata?.start;
     $('strata-start-note').textContent = !d.config.strataUrl
-      ? 'Strata is turned off (URL is blank).'
+      ? 'Strata is off: it has no address.'
       : d.config.strataStartOnBoot
-        ? `After a PC reboot, Strata starts silently in the background (like Ollama) using profile ${d.config.strataProfile || bg?.profile || '(auto-detected by port)'}. If it stops later, ComedyAgent wakes it automatically.`
+        ? `Strata starts in the background when you sign in, with the profile ${d.config.strataProfile || bg?.profile || 'on this port'}. If it stops later, ComedyAgent wakes it.`
         : start && !start.autoStart
-          ? 'Automatic wake-up is turned off: start Strata manually before running a review.'
-          : 'Boot auto-start is off; ComedyAgent will wake Strata on demand when a review needs it.';
+          ? 'ComedyAgent doesn’t start Strata: start it yourself before a review.'
+          : 'ComedyAgent starts Strata only when a review needs it.';
 
     // Also update GitHub Setup view Strata row if present
     const sDot = $('setup-strata-dot');
     if (sDot) {
       sDot.className = `dot ${running ? 'ok' : (bg?.installed ? 'ok' : '')}`;
-      $('setup-strata-title').textContent = bg?.name ? `Strata: ${bg.name}` : 'Strata background auto-start';
+      $('setup-strata-title').textContent = bg?.name ? `Strata: ${bg.name}` : 'Strata in the Background';
       $('setup-strata-detail').textContent = !d.config.strataUrl
-        ? 'Strata disabled in Settings'
+        ? 'Off in Settings'
         : !info
-          ? (running ? 'Running' : 'Checking...')
-          : `${running ? 'Running' : 'Stopped'} • ${bg?.installed ? (bg.atLogon ? 'Starts at sign-in + wake' : bg.state) : 'Not installed'}${bg?.profile ? ` • ${bg.profile}` : ''}`;
+          ? (running ? 'Running' : 'Checking…')
+          : `${running ? 'Running' : 'Stopped'} · ${bg?.installed ? (bg.atLogon ? 'starts when you sign in' : bg.state) : 'not set up'}${bg?.profile ? ` · ${bg.profile}` : ''}`;
       $('btn-setup-strata-wake').disabled = running || !d.config.strataUrl;
       $('btn-setup-strata-wake').textContent = running ? 'Running' : 'Wake Now';
-      $('btn-setup-strata-install').textContent = bg?.installed ? 'Sync Auto-Start' : 'Setup Auto-Start';
+      $('btn-setup-strata-install').textContent = bg?.installed ? 'Update Auto-Start' : 'Set Up Auto-Start';
     }
   }
 
@@ -730,7 +736,7 @@
           try {
             await api('/api/select-model', { method: 'POST', body: { role, model: '' } });
             await refreshState();
-            toast(`${label} reset to default`);
+            toast(`${label} uses the model of All Roles again`);
           } catch (err) {
             toast(err.message, true);
           }
@@ -789,7 +795,7 @@
     if (s.appSecrets?.configured) {
       badge.className = 'badge loaded';
       badge.textContent = s.appSecrets.botLogin ? `Active (${s.appSecrets.botLogin})` : 'Configured';
-      appDetail.textContent = 'COMEDY_AGENT_APP_ID and COMEDY_AGENT_PRIVATE_KEY are saved on this repository. Workflows mint installation tokens automatically.';
+      appDetail.textContent = 'Its ID and private key are saved as secrets of this repository (COMEDY_AGENT_APP_ID, COMEDY_AGENT_PRIVATE_KEY).';
     } else if (s.appSecrets && !s.appSecrets.ok && s.appSecrets.error) {
       badge.className = 'badge';
       badge.textContent = 'Unavailable';
@@ -797,19 +803,27 @@
     } else {
       badge.className = 'badge';
       badge.textContent = 'Using GITHUB_TOKEN';
-      appDetail.textContent = 'Click "Create GitHub App" to register ComedyAgent[bot] in 2 browser clicks. Secrets are saved to this repo automatically (private key never touches disk).';
+      appDetail.textContent = 'Create GitHub App makes ComedyAgent[bot] in two clicks in your browser. Its secrets are saved in this repository, and the private key is never written on this PC.';
     }
 
-    // Local runner service status
+    // The runner service on this PC, and who it takes jobs from (job-gate.js)
     const svc = s.service || {};
     const svcDot = $('service-dot');
     svcDot.className = `dot ${svc.running ? 'ok' : (svc.runnerFound ? 'bad' : '')}`;
-    $('service-status-title').textContent = svc.serviceName ? `Service: ${svc.serviceName}` : 'Local runner service';
+    $('service-status-title').textContent = svc.serviceName ? `Service: ${svc.serviceName}` : 'Runner Service';
     $('service-status-detail').textContent = svc.runnerFound
-      ? `${svc.status || 'Not installed'} • ${svc.runnerDir}`
-      : 'No local actions-runner folder detected';
+      ? `${svc.status || 'Not installed'} · ${svc.runnerDir}`
+      : 'No runner on this PC yet';
     $('btn-install-service').disabled = !svc.runnerFound;
-    $('btn-install-service').textContent = svc.installed && svc.running ? 'Sync & Verify Service' : 'Install / Start Service';
+    $('btn-install-service').textContent = svc.installed && svc.running && svc.gate?.set ? 'Check Service' : svc.installed && svc.running ? 'Lock and Check Service' : 'Install / Start Service';
+    const gate = svc.gate || {};
+    $('gate-row').classList.toggle('hidden', !svc.runnerFound);
+    $('gate-dot').className = `dot ${gate.set ? 'ok' : 'bad'}`;
+    $('gate-detail').textContent = gate.set
+      ? 'Only jobs from your own repository. Jobs from other people’s forks are refused.'
+      : gate.other
+        ? `The runner starts a script of yours before each job (${gate.other}), so the lock against other people’s forks isn’t set.`
+        : 'Jobs from other people’s forks aren’t refused here yet: press Lock and Check Service.';
 
     renderStrataControls();
 
@@ -819,12 +833,12 @@
     if (!s.runners.ok) {
       const p = document.createElement('div');
       p.className = 'muted';
-      p.textContent = s.runners.error || 'Unable to query GitHub runners via gh CLI.';
+      p.textContent = s.runners.error || 'GitHub CLI (gh) couldn’t list the runners.';
       list.appendChild(p);
     } else if (!s.runners.runners.length) {
       const p = document.createElement('div');
       p.className = 'muted';
-      p.textContent = 'No self-hosted runners registered on this repository yet. Follow the OS guide below to connect this PC.';
+      p.textContent = 'This repository has no runner yet. The guide below connects this PC.';
       list.appendChild(p);
     } else {
       for (const r of s.runners.runners) {
@@ -839,7 +853,7 @@
         left.append(dot, name);
         const right = document.createElement('span');
         right.className = 'muted';
-        right.textContent = `${r.status}${r.busy ? ' • busy' : ''} • ${(r.labels || []).join(', ')}`;
+        right.textContent = `${r.status}${r.busy ? ' · busy' : ''} · ${(r.labels || []).join(', ')}`;
         row.append(left, right);
         list.appendChild(row);
       }
@@ -911,7 +925,7 @@
       sel.textContent = '';
       const localOpt = document.createElement('option');
       localOpt.value = 'local';
-      localOpt.textContent = 'Local Git Diff (current branch / uncommitted vs main)';
+      localOpt.textContent = 'Changes in This Folder (this branch and what isn’t committed, against main)';
       sel.appendChild(localOpt);
       for (const pr of state.prs) {
         const opt = document.createElement('option');
@@ -922,7 +936,7 @@
       if ([...sel.options].some((o) => o.value === current)) sel.value = current;
       renderReviewMeta();
     } catch (err) {
-      toast(`Could not load PRs: ${err.message}`, true);
+      toast(`The pull requests couldn’t be loaded: ${err.message}`, true);
     }
   }
 
@@ -932,16 +946,16 @@
       renderSetup();
       refreshStrataInfo(false);
     } catch (err) {
-      toast(`Could not load setup status: ${err.message}`, true);
+      toast(`The setup status couldn’t be loaded: ${err.message}`, true);
     }
   }
 
   async function wakeStrataNow(profile = '') {
     try {
       const res = await api('/api/strata/wake', { method: 'POST', body: profile ? { profile } : {} });
-      if (res.alreadyReady) toast('Strata is already running and ready.');
-      else if (res.loading) toast('Strata is already starting and loading its model...');
-      else toast(`Waking Strata (${res.profile || 'default profile'}) in the background. Click Refresh in a moment once loaded.`);
+      if (res.alreadyReady) toast('Strata is running already.');
+      else if (res.loading) toast('Strata is starting and loading its model…');
+      else toast(`Starting Strata (${res.profile || 'its usual profile'}) in the background. Press Refresh in a moment.`);
       await refreshAll(false);
     } catch (err) {
       toast(err.message, true);
@@ -949,12 +963,12 @@
   }
 
   async function stopStrataNow() {
-    const ok = await showConfirm('Stop Strata?', 'This drains and stops the background Strata server. You can wake it again anytime.');
+    const ok = await showConfirm('Stop Strata?', 'It finishes what it is answering, then stops. You can wake it again any time.');
     if (!ok) return;
     try {
       const profile = $('cfg-strata-profile').value;
       const res = await api('/api/strata/stop', { method: 'POST', body: profile ? { profile } : {} });
-      toast(`Stopped Strata profile ${res.profile || ''}`);
+      toast(`Strata stopped${res.profile ? ` (${res.profile})` : ''}`);
       await refreshAll(false);
     } catch (err) {
       toast(err.message, true);
@@ -970,7 +984,7 @@
         method: 'POST',
         body: { action: 'install', profile, startOnBoot, autoStart, startNow },
       });
-      toast(res.message || 'Strata background auto-start configured');
+      toast(res.message || 'Strata starts by itself now');
       await refreshAll(true);
     } catch (err) {
       toast(err.message, true);
@@ -978,11 +992,11 @@
   }
 
   async function removeStrataBackground() {
-    const ok = await showConfirm('Remove Strata Auto-Start?', 'Removes the OS background startup task for Strata. You can re-enable it anytime.');
+    const ok = await showConfirm('Remove auto-start?', 'Strata no longer starts when you sign in. You can set it up again any time.');
     if (!ok) return;
     try {
       const res = await api('/api/strata/background', { method: 'POST', body: { action: 'remove' } });
-      toast(res.message || 'Removed Strata background auto-start');
+      toast(res.message || 'Strata no longer starts by itself');
       await refreshAll(true);
     } catch (err) {
       toast(err.message, true);
@@ -998,7 +1012,7 @@
     const input = document.createElement('input');
     input.type = 'text';
     input.value = current;
-    input.placeholder = 'Username on GitHub, e.g. comedy-4b';
+    input.placeholder = 'comedy-4b';
     input.maxLength = 39;
     input.spellcheck = false;
     input.setAttribute('aria-label', `Username for ${model}`);
@@ -1054,14 +1068,14 @@
       const res = await api('/api/select-model', { method: 'POST', body: { role: state.role, model: modelName, wake } });
       await refreshAll(false);
       const label = state.role === 'default' ? 'All roles' : state.role;
-      toast(modelName ? `${label} set to ${formatModelLabel(modelName)}` : `${label} reset to default`);
+      toast(modelName ? `${label} uses ${formatModelLabel(modelName)} now` : `${label} picks its model by itself again`);
       if (res.strataStart) {
         const s = res.strataStart;
-        if (s.ok) toast(`Strata profile ${s.profile} configured for background auto-start${s.task ? ` (${s.task})` : ''}.`);
+        if (s.ok) toast(`Strata starts by itself with the profile ${s.profile}${s.task ? ` (${s.task})` : ''}.`);
         else toast(s.error, true);
       }
       if (res.strataWoke?.started) {
-        toast(`Waking Strata (${res.strataWoke.profile || 'profile'}) in the background...`);
+        toast(`Starting Strata (${res.strataWoke.profile || 'its profile'}) in the background…`);
       }
     } catch (err) {
       toast(err.message, true);
@@ -1074,7 +1088,7 @@
       await refreshAll(Boolean(patch.syncStrataBackground));
       if (okMsg) toast(okMsg);
       if (res.strataBackground && !res.strataBackground.ok && !res.strataBackground.skipped && res.strataBackground.error) {
-        toast(`Strata background: ${res.strataBackground.error}`, true);
+        toast(`Strata in the background: ${res.strataBackground.error}`, true);
       }
     } catch (err) {
       toast(err.message, true);
@@ -1119,7 +1133,7 @@
     $('btn-run-dry').disabled = running;
     $('btn-run-post').disabled = running || $('pr-select').value === 'local';
     $('btn-stop-review').classList.toggle('hidden', !running);
-    $('review-job-state').textContent = running ? 'Running...' : 'Idle';
+    $('review-job-state').textContent = running ? 'Running…' : 'Idle';
   }
 
   async function startReview(postToGithub) {
@@ -1128,14 +1142,14 @@
     const pr = localOnly ? 0 : Number(val);
     if (postToGithub) {
       const ok = await showConfirm(
-        `Post review to PR #${pr}?`,
-        `This will post inline review notes and update the ComedyAgent summary comment on PR #${pr}.`,
+        `Post the review on pull request #${pr}?`,
+        'Its notes go on the changed lines, and ComedyAgent’s summary comment is updated.',
       );
       if (!ok) return;
     }
     try {
       $('review-log').textContent = '';
-      $('review-markdown').textContent = 'Running...';
+      $('review-markdown').textContent = 'Running…';
       state.lastSummary = '';
       setJobRunning(true);
       await api('/api/review/run', { method: 'POST', body: { pr, localOnly, postToGithub } });
@@ -1154,12 +1168,12 @@
           $('review-job-state').textContent = 'Done';
           setJobRunning(false);
           es.close();
-          toast(postToGithub ? `Review posted to PR #${pr}` : 'Dry-run review complete');
+          toast(postToGithub ? `Review posted on pull request #${pr}` : 'The preview is ready');
         } else if (msg.phase === 'error') {
           $('review-job-state').textContent = 'Failed';
           setJobRunning(false);
           es.close();
-          toast(msg.message || 'Review failed', true);
+          toast(msg.message || 'The review failed', true);
         }
       };
       es.onerror = () => {
@@ -1176,7 +1190,7 @@
     const model = $('uname-add-model').value.trim();
     const username = $('uname-add-value').value.trim();
     if (!model) {
-      toast('Pick or type a model name first.', true);
+      toast('Pick a model or type its name first.', true);
       $('uname-add-model').focus();
       return;
     }
@@ -1185,7 +1199,7 @@
       $('uname-add-model').value = '';
       $('uname-add-value').value = '';
       await refreshState();
-      toast(res.username ? `${model} now displays as @${res.username} on GitHub` : `Removed username for ${model}`);
+      toast(res.username ? `${model} shows as @${res.username} on GitHub` : `${model} shows its full name on GitHub again`);
     } catch (err) {
       toast(err.message, true);
     }
@@ -1267,15 +1281,15 @@
   $('btn-stop-review').onclick = async () => {
     await api('/api/review/stop', { method: 'POST', body: {} }).catch(() => {});
     setJobRunning(false);
-    toast('Stopping review...');
+    toast('Stopping the review…');
   };
   $('btn-copy-summary').onclick = async () => {
     if (!state.lastSummary) return;
     try {
       await navigator.clipboard.writeText(state.lastSummary);
-      toast('Copied review Markdown');
+      toast('Copied');
     } catch {
-      toast('Clipboard unavailable', true);
+      toast('Couldn’t copy', true);
     }
   };
 
@@ -1283,8 +1297,8 @@
     try {
       const u = $('cfg-ollama-url').value.trim();
       const res = await api(`/api/models?ollamaUrl=${encodeURIComponent(u)}`);
-      if (res.ollama.ok) toast(`Connected to Ollama v${res.ollama.version} (${res.models.filter((m) => m.server !== 'strata' && m.server !== 'cloud').length} Ollama models)`);
-      else toast(`Ollama offline: ${res.ollama.error}`, true);
+      if (res.ollama.ok) toast(`The model server answers (version ${res.ollama.version}, ${res.models.filter((m) => m.server !== 'strata' && m.server !== 'cloud').length} models)`);
+      else toast(`The model server doesn’t answer: ${res.ollama.error}`, true);
     } catch (err) {
       toast(err.message, true);
     }
@@ -1294,8 +1308,8 @@
     try {
       const u = $('cfg-strata-url').value.trim();
       const res = await api('/api/strata/test', { method: 'POST', body: { strataUrl: u } });
-      if (res.running) toast(`Connected to Strata (${res.count} model${res.count === 1 ? '' : 's'} loaded)`);
-      else toast(`Strata is not answering at ${res.url}`, true);
+      if (res.running) toast(`Strata answers (${res.count} model${res.count === 1 ? '' : 's'} loaded)`);
+      else toast(`Strata doesn’t answer at ${res.url}`, true);
     } catch (err) {
       toast(err.message, true);
     }
@@ -1307,14 +1321,14 @@
 
   $('btn-reset-settings').onclick = async () => {
     const ok = await showConfirm(
-      'Reset settings to defaults?',
-      'Resets server URLs, review mode, inference settings, and port to defaults. Your GitHub App bot identity, saved model usernames and API keys will be kept.',
+      'Reset the settings?',
+      'The server addresses, the review mode, the model settings and the port go back to their defaults. The bot’s name, the usernames and the API keys stay.',
     );
     if (!ok) return;
     try {
       await api('/api/config/reset', { method: 'POST', body: { keepIdentity: true, keepUsernames: true } });
       await refreshAll(true);
-      toast('Settings reset to defaults (bot identity & usernames kept)');
+      toast('Settings are back to their defaults. The bot’s name and the usernames stayed.');
     } catch (err) {
       toast(err.message, true);
     }
@@ -1323,7 +1337,7 @@
   $('btn-sync-gh-vars').onclick = async () => {
     try {
       const res = await api('/api/sync-github-vars', { method: 'POST', body: {} });
-      toast(`Synced to GitHub: ${(res.updated || []).join(', ')}`);
+      toast(`Saved on GitHub: ${(res.updated || []).join(', ')}`);
     } catch (err) {
       toast(err.message, true);
     }
@@ -1331,13 +1345,13 @@
 
   $('btn-clear-gh-vars').onclick = async () => {
     const ok = await showConfirm(
-      'Clear GitHub repository variable overrides?',
-      'Removes COMEDY_AGENT_MODEL and COMEDY_AGENT_REVIEW_MODE from GitHub repo variables so workflows always read your local ComedyAgent app config directly.',
+      'Clear the GitHub variables?',
+      'COMEDY_AGENT_MODEL and COMEDY_AGENT_REVIEW_MODE are deleted from the repository, so every review uses the settings of this app.',
     );
     if (!ok) return;
     try {
       const res = await api('/api/sync-github-vars', { method: 'POST', body: { clear: true } });
-      toast(res.removed?.length ? `Cleared: ${res.removed.join(', ')}` : 'No GitHub variable overrides were set.');
+      toast(res.removed?.length ? `Cleared: ${res.removed.join(', ')}` : 'No GitHub variables to clear');
     } catch (err) {
       toast(err.message, true);
     }
@@ -1348,15 +1362,15 @@
     const name = ($('setup-app-name').value || 'ComedyAgent').trim();
     const target = `/github-app/start?name=${encodeURIComponent(name)}`;
     window.open(target, '_blank', 'noopener');
-    toast('Opened GitHub App registration in your browser. Click Refresh once done.');
+    toast('GitHub opens in your browser. Press Refresh here when you are done.');
   };
   $('btn-install-service').onclick = async () => {
     const btn = $('btn-install-service');
     btn.disabled = true;
-    btn.textContent = 'Working...';
+    btn.textContent = 'Working…';
     try {
       const res = await api('/api/service/install', { method: 'POST', body: {} });
-      toast(res.message || 'Runner service & Strata auto-start updated');
+      toast(res.message || 'The runner service is up to date');
       await refreshSetup();
       await refreshStrataInfo(true);
     } catch (err) {

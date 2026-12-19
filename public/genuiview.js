@@ -101,7 +101,7 @@ function answer(b, id, text) {
 }
 const labelOf = (control, v) => control?.options?.find((o) => String(o.value) === String(v))?.label ?? String(v);
 
-function click(e) {
+async function click(e) {
   const root = rootOf(e.target); const b = blockOf(root); if (!b) return;
   const at = (sel) => e.target.closest(sel);
   let el;
@@ -115,7 +115,7 @@ function click(e) {
   if ((el = at('[data-gu-fold] > summary'))) { const d = el.parentElement; b.view[d.dataset.guFold] = !d.open; keep(b); return; } // (the click opens or closes it right after)
   if ((el = at('[data-gu-nav]'))) { const track = el.parentElement.querySelector('.gu-track'); track.scrollBy({ left: +el.dataset.guNav * Math.max(160, track.clientWidth * 0.8), behavior: 'smooth' }); return; }
   if ((el = at('[data-gu-view]'))) { const box = el.closest('[data-gu-chart]'); const id = box.dataset.guChart; b.view[id] = b.view[id] !== true; keep(b); redraw(root, b); return; }
-  if ((el = at('[data-gu-copy]'))) { navigator.clipboard.writeText(fill(el.dataset.guCopy, b.values, api.lang())); api.toast(api.T('Copied')); return; }
+  if ((el = at('[data-gu-copy]'))) { try { await navigator.clipboard.writeText(fill(el.dataset.guCopy, b.values, api.lang())); api.toast(api.T('Copied')); } catch { api.toast(api.T('Couldn’t copy'), true); } return; }
   if ((el = at('[data-gu-set]'))) { let set = {}; try { set = JSON.parse(el.dataset.guSet); } catch { /* nothing to set */ } for (const [id, v] of Object.entries(set)) { const known = b.r.controls.find((c) => c.id === id); const f = typeof v === 'string' && known && typeof known.value === 'number' ? evaluate(v, b.values) : v; b.values[id] = f ?? v; mirror(root, b, id, null); } refresh(root, b); keep(b); return; }
   if ((el = at('[data-gu-send]'))) { answer(b, '', fill(el.dataset.guSend, b.values, api.lang())); return; }
   if ((el = at('[data-gu-guess]'))) { const q = el.closest('[data-gu-quiz]').dataset.guQuiz; const [i, j] = el.dataset.guGuess.split(':').map(Number); b.view[q] = { ...(b.view[q] || {}), [i]: j }; keep(b); redraw(root, b); return; }

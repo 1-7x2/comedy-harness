@@ -15,29 +15,47 @@
 
 # Instalar e iniciar
 
-Como iniciar o Comedy Harness (app desktop, versão para navegador ou terminal), compilá-lo você mesmo, usar os instaladores e levar suas conversas para outro dispositivo.
+Como instalar e iniciar o Comedy Harness (app desktop, versão para navegador ou terminal), o que a instalação e o desinstalador fazem e como levar suas conversas para outro dispositivo.
 
-**Nesta página:** [Iniciar](#start-it) · [A instalação e o desinstalador](#the-setup-and-the-uninstaller) · [Recompilar o app desktop](#rebuilding-the-desktop-app) · [Gerar e usar os instaladores](#building-and-using-the-installers) · [Mudar para outro dispositivo](#moving-to-another-device) · [Onde as coisas ficam](#where-things-live)
+**Nesta página:** [Instalar](#install-it) · [Iniciar](#start-it) · [A instalação e o desinstalador](#the-setup-and-the-uninstaller) · [Gerar e usar os instaladores](#building-and-using-the-installers) · [Mudar para outro dispositivo](#moving-to-another-device) · [Onde as coisas ficam](#where-things-live)
+
+<a id="install-it"></a>
+
+## Instalar
+
+**Windows**, no PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.ps1 | iex
+```
+
+**macOS** e **Linux**, em um terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.sh | sh
+```
+
+O comando baixa o instalador da versão mais nova, confere com o SHA-256 dele e abre. Rode de novo quando quiser para ter a versão mais nova: suas conversas e configurações continuam. Os arquivos de cada versão, inclusive os portáteis, também estão em [Releases](https://github.com/1-7x2/comedy-harness/releases/latest).
 
 <a id="start-it"></a>
 
 ## Iniciar
 
-**App desktop (Windows):** abra `dist/Comedy Harness-win32-x64/Comedy Harness.exe`. A pasta `Comedy Harness-win32-x64` inteira é portátil: copie-a para qualquer lugar, ou para um pen drive, e fixe o `.exe` no menu Iniciar ou na barra de tarefas. Ela não precisa do Node.js.
+**App desktop:** abra o **Comedy Harness** no menu Iniciar ou na área de trabalho (Windows), em Aplicativos (macOS) ou na lista de apps (Linux). O zip portátil não precisa de instalação: descompacte onde quiser, ou em um pen drive, e abra o `Comedy Harness.exe` dentro dele.
 
-**Um único inicializador:** clique duas vezes em **`Comedy Harness.cmd`**. Ele abre o app desktop quando ele já está compilado; caso contrário, abre a versão para navegador (`node server.js` em http://127.0.0.1:7777, que só precisa do Node.js 20+).
+**Versão para navegador:** digite `comedy serve` em um terminal e abra http://127.0.0.1:7777. Ela trabalha com as mesmas conversas e configurações do app.
 
-**CLI de terminal (integrada):** clique no botão `>_` na parte de baixo da barra lateral ou digite `/cli` para abri-la em uma janela própria, trabalhando com as mesmas conversas e configurações do app. A partir de um terminal: `"Comedy Harness.cmd" cli` para o chat interativo, ou qualquer comando da CLI, como `"Comedy Harness.cmd" run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help`.
+**CLI de terminal (integrada):** clique no botão `>_` na parte de baixo da barra lateral ou digite `/cli` para abri-la em uma janela própria, trabalhando com as mesmas conversas e configurações do app. A partir de um terminal: `comedy` para o chat interativo, ou qualquer comando da CLI, como `comedy run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help`.
 
 **Links nos prompts:** cole um link junto com a sua pergunta (`https://site.org What is this?`) e o agente abre o link primeiro e responde com base na página, com qualquer modelo. Os links que você digita ficam vermelhos, como os links nas respostas, assim que se confirma que eles apontam para um site real.
 
-**Atualização:** quando o GitHub tem uma versão publicada mais nova que a sua cópia e todas as verificações dela estão verdes, aparece um botão **Atualizar** à esquerda do modo foco (e o banner da CLI mostra `Update Now (run 'comedy upgrade' to update version)`). Mudanças no branch `main` que ainda não estão em uma versão publicada não mostram nada. O botão leva a pasta de código-fonte a essa versão, recompila o app desktop e o abre de novo. O `update.bat` sozinho atualiza os pacotes e recompila sem fazer pull; `update.bat pull` baixa primeiro o estado mais recente do `main`.
+**Atualização:** quando o GitHub tem uma versão publicada mais nova que a sua cópia e todas as verificações dela estão verdes, aparece um botão **Atualizar** à esquerda do modo foco (e o banner da CLI mostra `Update Now (run 'comedy upgrade' to update version)`). Mudanças no branch `main` que ainda não estão em uma versão publicada não mostram nada.
 
-**Depois de atualizar**, o Comedy Harness abre de novo sozinho, no Windows, macOS e Linux. Se a atualização falhar, abre a versão que você tinha. Uma cópia instalada baixa a nova versão, verifica, coloca no lugar e abre de novo; uma cópia em que ele não pode gravar (um pacote do sistema, um AppImage), ou cuja pasta também contém outros arquivos, diz onde está o arquivo.
+**Depois de atualizar**, o Comedy Harness abre de novo sozinho, no Windows, macOS e Linux. Uma janela pequena mostra o que está acontecendo até o app abrir de novo. Se a atualização falhar, abre a versão que você tinha. Uma cópia instalada baixa a nova versão, verifica, coloca no lugar e abre de novo; uma cópia em que ele não pode gravar (um pacote do sistema, um AppImage), ou cuja pasta também contém outros arquivos, diz onde está o arquivo.
 
 **Tela de carregamento:** enquanto o app abre, ele verifica se suas configurações, chats, modelos, ferramentas e conexão com a internet estão lá e funcionam. **Pular** (ou Esc) fecha na hora; desligue em **Configurações → Geral**.
 
-O app desktop e o app para navegador mantêm pastas de conversas separadas (veja abaixo). Quando o app desktop inicia, ele incorpora as conversas da pasta `data/` da versão para navegador (as cópias mais novas prevalecem), então as conversas criadas em qualquer um dos dois aparecem no app. As conversas são salvas enquanto uma resposta ainda está chegando e de novo quando a janela fecha, então uma falha ou um fechamento repentino perde no máximo alguns segundos. Uma conversa que foi fechada no meio de uma resposta avisa isso quando você a abre de novo (“Esta resposta parou quando o Comedy Harness fechou. Envie “continue” para ela seguir.”).
+O app, o terminal e a versão para navegador compartilham uma pasta de conversas e configurações (veja abaixo), então uma conversa criada em um aparece nos outros. As conversas são salvas enquanto uma resposta ainda está chegando e de novo quando a janela fecha, então uma falha ou um fechamento repentino perde no máximo alguns segundos. Uma conversa que foi fechada no meio de uma resposta avisa isso quando você a abre de novo (“Esta resposta parou quando o Comedy Harness fechou. Envie “continue” para ela seguir.”).
 
 <a id="the-setup-and-the-uninstaller"></a>
 
@@ -48,20 +66,6 @@ A instalação do Windows, o app do macOS aberto da imagem de disco e, no Linux,
 Depois vêm os guias do Ollama (iniciar, baixar um modelo, conversar com ele num terminal), do Obsidian (um cofre, pastas, notas, Markdown) e do GitHub (uma conta, `gh auth login`, `gh auth setup-git`, seu nome e e-mail), com os passos para Windows, macOS e Linux. **Configurações → Geral → Guia de Configuração…** abre outro guia, dentro do app: como usar o Ollama, o Obsidian e o GitHub no Comedy Harness (onde clicar, e perguntas para testar que vão direto para a caixa de mensagem), com um botão **Instalar** para um programa que ainda não está no PC. Uma cópia sem instalação (um zip portátil, o `.deb`) mostra esse guia na primeira vez que abre. A instalação também pode colocar os comandos `comedy` e `gh` no seu terminal, e um app instalado guarda uma cópia simples do código na pasta de dados, para que o CLI do terminal e as conexões com IDEs funcionem sem a pasta do código-fonte.
 
 **Desinstalar** (Aplicativos instalados, ou **Configurações → Geral → Desinstalar o Comedy Harness…**) abre a janela do desinstalador. Ela remove tudo o que o Comedy Harness colocou no PC: a pasta do app, o arquivo de instalação usado, os programas baixados, os caches, os atalhos e a entrada em Aplicativos instalados, o início com o login, os links `comedy://`, as conexões nos IDEs e navegadores e o comando `comedy`. O que não pode ser recuperado depois de apagado fica, a menos que você desmarque: suas conversas, suas configurações e chaves, os arquivos que a IA fez para você, suas próprias skills e regras em `~/.comedy` e o trabalho inacabado nas cópias de worktree do Git. Os programas que a instalação instalou (Ollama com seus modelos, Obsidian, Git) só saem se você marcar; seus cofres do Obsidian e seus projetos nunca são tocados. A pasta do próprio app some um instante depois que a janela fecha. A desinstalação silenciosa mantém tudo o que não pode ser recuperado: `"<dir>\Comedy Harness.exe" --uninstall --silent` (uma instalação mais antiga também tem `"<dir>\uninstall.cmd" /S`).
-
-<a id="rebuilding-the-desktop-app"></a>
-
-## Recompilar o app desktop
-
-```bash
-npm install
-npm run icon
-npm run package
-```
-
-O `npm install` baixa o Electron (cerca de 110 MB) e o Electron Packager. A versão para navegador não precisa de nenhum dos dois. Rode `npm run app` para iniciar o app desktop a partir do código-fonte sem empacotá-lo.
-
-O `npm run package` também define os fuses do Electron do app (`scripts/fuses.mjs`: nada de rodar como Node puro, nada de `NODE_OPTIONS` nem flags de inspector, cookies criptografados, o app só a partir do seu `app.asar`). O `npm run package:linux` gera o app para Linux em qualquer PC. O `npm run package:mac` precisa de um Mac, ou de um Windows com o Modo de Desenvolvedor ou direitos de administrador (o app para macOS contém links simbólicos, que o Windows só deixa esses criarem).
 
 <a id="building-and-using-the-installers"></a>
 
@@ -88,8 +92,9 @@ Importar nunca apaga nada. Se uma conversa existe nos dois dispositivos, a cópi
 
 ## Onde as coisas ficam
 
-- **App desktop:** `%APPDATA%\Comedy Harness\data\`
-- **Versão para navegador:** `data/` ao lado do `server.js`
+- **Windows:** `%APPDATA%\Comedy Harness\data\`
+- **macOS:** `~/Library/Application Support/Comedy Harness/data/`
+- **Linux:** `~/.config/Comedy Harness/data/`
 
 Cada pasta de dados contém:
 

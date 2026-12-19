@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { titleCase } from '../../public/textcase.js';
-import { kindOf, isNote, guideProblems, problems, readKinds } from '../i18n/style.mjs';
+import { kindOf, isNote, guideProblems, problems, readKinds, readLine, wrongName, otherAddress } from '../i18n/style.mjs';
 import { languages } from '../i18n/build.mjs';
 import { addPack, usePack, tl, tr, shortTime, spanText } from '../../public/i18n.js';
 import { NEW_CHAT, isUnnamed } from '../../public/chattitle.js';
@@ -60,4 +60,16 @@ test('a sentence after a dot is translated whole, not by a pattern that fits a p
 test('a chat saved without a name, also by an older version, is still one', () => {
   for (const t of [NEW_CHAT, 'New Conversation', 'New chat']) assert.equal(isUnnamed(t), true, t);
   assert.equal(isUnnamed('My trees'), false);
+});
+
+test('a name is written as its owner writes it, except where it is typed', () => {
+  for (const [s, want] of [['codegraph isn’t installed', 'CodeGraph'], ['Open Github', 'GitHub'], ['Saved by Comedy Agent', 'ComedyAgent'], ['rea is missing', 'REA'], ['On MacOS', 'macOS'], ['Der Server mcp läuft', 'MCP']]) assert.equal(wrongName(s), want, s);
+  for (const s of ['CodeGraph and GitHub', 'npm install -g @colbymchenry/codegraph', 'The .codegraph folder', 'Open github.com/signup', 'Run `codegraph index`', 'obsidian.md/download in your browser', 'rtk-ai.rtk']) assert.equal(wrongName(s), '', s);
+  assert.ok(readLine('typed').size > 0, 'texts that show what to type are on a typed line');
+});
+
+test('every language speaks to the reader one way', () => {
+  for (const [lang, s] of [['fr', 'Tu peux fermer cet onglet'], ['fr', '{0} discussions t’attendent'], ['ru', 'твой браузер ещё не настроен'], ['zh-CN', '登录您的 GitHub 账号'], ['id', '{0} disimpan ke unduhan Anda'], ['ko', '이 브라우저에는 알림이 없어요.'], ['es', 'Usted puede cerrarla'], ['pt', 'Abre a tua conta'], ['de', 'Hier können Sie suchen']]) assert.notEqual(otherAddress(s, lang, 'talk'), '', `${lang} ${s}`);
+  for (const [lang, s] of [['fr', 'Vous pouvez fermer cet onglet'], ['fr', 'Traduire un texte en gardant le ton'], ['fr', 'En-têtes nécessaires'], ['ru', 'ваш браузер ещё не настроен'], ['zh-CN', '登录你的 GitHub 账号'], ['ko', '이 브라우저에는 알림이 없습니다.'], ['ko', '업데이트를 다운로드할까요?'], ['ko', '먼저 폴더를 고르세요.'], ['ko', '승인 필요'], ['de', 'Sie wird gelöscht.']]) assert.equal(otherAddress(s, lang, 'talk'), '', `${lang} ${s}`);
+  assert.equal(otherAddress('Lass Sie die Checks Beobachten', 'de', 'label'), '', 'a capital in a label says nothing');
 });

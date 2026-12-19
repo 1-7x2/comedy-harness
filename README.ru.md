@@ -26,7 +26,19 @@
 
 ### Установка
 
-Скачайте самый новый установщик из [Releases](https://github.com/1-7x2/comedy-harness/releases/latest):
+**Windows**, в PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.ps1 | iex
+```
+
+**macOS** и **Linux**, в терминале:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.sh | sh
+```
+
+Команда скачивает установщик самого нового релиза, проверяет его и открывает. Запускайте её снова в любое время, чтобы получить новую версию. Или скачайте файл сами из [Releases](https://github.com/1-7x2/comedy-harness/releases/latest):
 
 | Платформа | Что скачать |
 | --- | --- |
@@ -37,18 +49,9 @@
 
 Установщики пока не подписаны, поэтому при первом запуске Windows или macOS может показать предупреждение. Файл `SHA256SUMS` в каждом релизе содержит контрольные суммы всех файлов.
 
-Мастер установки также предлагает Ollama, Obsidian, Git и GitHub CLI, ставит REA, CodeGraph и RTK и показывает, как ими пользоваться. Подробнее: [Установка и удаление](docs/ru/install.md#the-setup-and-the-uninstaller).
+Мастер установки также предлагает Ollama, Obsidian, Git и GitHub CLI, ставит CodeGraph и RTK и показывает, как ими пользоваться. Подробнее: [Установка и удаление](docs/ru/install.md#the-setup-and-the-uninstaller).
 
-Или запустите из исходников с [Node.js](https://nodejs.org) версии 20 или новее:
-
-```bash
-git clone https://github.com/1-7x2/comedy-harness.git
-cd comedy-harness
-node server.js                 # the browser version, on http://127.0.0.1:7777
-npm install && npm run app     # the desktop app, from source
-```
-
-В Windows дважды щёлкните `Comedy Harness.cmd`: он откроет настольное приложение, если оно собрано, а иначе — браузерную версию. Терминальный CLI идёт в комплекте (`"Comedy Harness.cmd" cli`). Подробнее — в разделе [Установка и запуск](docs/ru/install.md).
+Терминальный CLI идёт в комплекте: введите `comedy` в терминале. Подробнее — в разделе [Установка и запуск](docs/ru/install.md).
 
 ### Модели
 
@@ -81,7 +84,7 @@ npm install && npm run app     # the desktop app, from source
 
 | Страница | Что на ней |
 | --- | --- |
-| [Установка и запуск](docs/ru/install.md) | Запуск приложения, сборка, установщики, переезд на другое устройство |
+| [Установка и запуск](docs/ru/install.md) | Установка, запуск, мастер установки и удаление, переезд на другое устройство |
 | [Возможности](docs/ru/features.md) | Всё с первого взгляда, чаты, документы, заметки Obsidian, сочетания клавиш |
 | [Агенты и режимы](docs/ru/agents.md) | Режимы, агенты-помощники, автоматизации, инструменты и руководства по требованию, правила честной работы |
 | [Модели и провайдеры](docs/ru/models.md) | Провайдеры, локальные серверы моделей, цены, вызов инструментов маленькими моделями |
