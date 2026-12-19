@@ -56,6 +56,20 @@ test('streams: kept as they arrive, read again from any byte, live until they en
   st.stopAll(); again.stopAll();
 });
 
+test('streams: what a window has seen is on the disk already, and the same reply started again has a file of its own', () => {
+  const dir = path.join(tmp, 'streams-disk'); const st = createStreamStore({ dir }); const file = path.join(dir, 'd1_m.0.bin'); const onDisk = () => fs.readFileSync(file, 'utf8');
+  const rec = st.open({ id: 'd1:m.0', sessionId: 'd1', messageId: 'm' }); const seen = [];
+  st.attach('d1:m.0', { chunk: (c) => seen.push([String(c), onDisk()]), end: () => {} });
+  st.write(rec, 'one '); st.write(rec, Buffer.from('zwei – 二'));
+  assert.deepEqual(seen, [['one ', 'one '], ['zwei – 二', 'one zwei – 二']], 'the file has it when the window gets it');
+  const again = st.open({ id: 'd1:m.0', sessionId: 'd1', messageId: 'm' }); // the old one is stopped
+  st.write(again, 'new'); assert.equal(onDisk(), 'new', 'nothing of the old one comes after it');
+  st.finish(again); assert.equal(onDisk(), 'new'); st.write(again, 'late'); assert.equal(onDisk(), 'new', 'a finished reply gets no more');
+  // No room or no rights on the disk: the reply goes on from memory.
+  const blind = createStreamStore({ dir: path.join(file, 'not-a-folder') }); const b = blind.open({ id: 'd2:m.0' }); blind.write(b, 'still here'); assert.equal(blind.text('d2:m.0'), 'still here');
+  st.stopAll(); blind.stopAll();
+});
+
 test('streams: nobody reading a detached reply for long enough stops it', async () => {
   const st = createStreamStore({ orphanMs: 40 });
   const ac = new AbortController();
