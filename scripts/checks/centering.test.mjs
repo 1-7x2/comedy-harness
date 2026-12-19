@@ -58,6 +58,17 @@ test('a box is an odd number of pixels high for letters that are one, an even nu
   for (const [css, sels] of [[SETUP, ['.btn', '.tabs button', '.os button', '.copy', '.tag', '.status']], [AGENT, ['.btn', '.seg', '.toggle-btn', '.badge', '.nav-btn']]]) { const rule = /([^{}\/]+)\{ --lh: normal; \}/.exec(css)?.[1].split(',').map((x) => x.trim()); for (const s of sels) assert.ok(rule?.includes(s), `${s} is one line`); }
 });
 
+test('a key cap centers its letters on the face, above the darker lip at its bottom', () => {
+  const css = read('public/style.css'); const rule = /\n#keys-modal \.key-cap kbd \{([^}]+)\}/.exec(css)?.[1]; assert.ok(rule, 'the caps of Keyboard Shortcuts');
+  assert.match(rule, /--lip: var\(--dp2, 2px\);/); assert.match(rule, /box-shadow: inset 0 calc\(-1 \* var\(--lip\)\) 0 /, 'the lip');
+  assert.match(rule, /padding: 0 [\d.]+px var\(--lip\);/, 'no letters on the lip'); assert.match(rule, /margin-top: var\(--lip\);/, 'the face, not the whole cap, is level with the row');
+  const odd = (h) => pixels('', h.replace(/var\(--dp, 1px\)/g, 'var(--dp)').replace(/var\(--dp2, 2px\)/g, 'var(--dp2)'));
+  const face = odd(/height: (calc\(.+?\)) \+ var\(--lip\)\);/.exec(rule)[1] + ')'); const row = odd(/\n#keys-modal \.key-cap \{[^}]*?height: ([^;]+);/.exec(css)[1]);
+  assert.deepEqual([face, row], [25, 35]); assert.equal(face % 2, ROWS[12] % 2); assert.equal(row % 2, face % 2);
+  // The measuring looks at the face too: it left shadows out and called a cap with low letters exact.
+  assert.match(read('scripts/pixel-audit/eaudit.cjs'), /if \(r\.lip\) for \(const m of \[r\.text, r\.icon, r\.orig\]\)/);
+});
+
 test('the update windows place their text by its letters, not by its line', () => {
   assert.match(WINDOW_CS, /static int\[\] Edges\(string text, Font f, int w, int h, TextFormatFlags how\)/); assert.equal(WINDOW_CS.match(/TextRenderer\.DrawText\(g, (?:head|line), (?:big|small), Middle\(/g)?.length, 3, 'every line of text');
   const ps = renderUpdateWindowPs1({ info: updateWindowInfo({ version: '1.0.0' }), statusFile: 'C:\\x.status', iconDir: 'C:\\x' }); assert.match(ps, /DrawText\(g, Text, Font, Splash\.Middle\(Text, Font, ClientRectangle, How\)/); assert.match(ps, /b\.Size = Splash\.Even\(/);

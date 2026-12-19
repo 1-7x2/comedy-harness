@@ -80,7 +80,12 @@ app.whenReady().then(async () => {
       // of the row, so the row below them is what gets measured (whole screen pixels: borders snap down)
       const bare = cs.backgroundColor === 'rgba(0, 0, 0, 0)' && cs.backgroundImage === 'none' && !parseFloat(cs.borderLeftWidth) && !parseFloat(cs.borderRightWidth);
       const divT = bare && parseFloat(cs.borderTopWidth) > 0 ? Math.floor(parseFloat(cs.borderTopWidth) * devicePixelRatio) + Math.round(parseFloat(cs.paddingTop) * devicePixelRatio) : 0;
-      out.push({ i, x: rr.left, y: rr.top, w: rr.width, h: rr.height, divT, hasText: texts.length > 0, hasIcon: icons.length > 0, center: (/flex/.test(cs.display) && cs.justifyContent === 'center') || (/grid/.test(cs.display) && (cs.justifyItems === 'center' || cs.justifyContent === 'center')) || (!/flex|grid/.test(cs.display) && cs.textAlign === 'center') || (/inline-flex/.test(cs.display) && el.matches('.ctx-btn, .starter, .msg .meta button')),
+      // a key cap: the darker lip along its bottom (an inner shadow, or a thicker border) is the key's side, so only the
+      // face above it counts. One pixel is a divider line, not a lip.
+      const px = (v) => Math.round((parseFloat(v) || 0) * devicePixelRatio);
+      const inner = px(/ 0px -([\\d.]+)px 0px 0px inset/.exec(cs.boxShadow)?.[1]); const edge = px(cs.borderTopWidth) && px(cs.borderBottomWidth) - px(cs.borderTopWidth);
+      const lip = inner > 1 ? inner : Math.max(0, edge);
+      out.push({ i, x: rr.left, y: rr.top, w: rr.width, h: rr.height, divT, lip, hasText: texts.length > 0, hasIcon: icons.length > 0, center: (/flex/.test(cs.display) && cs.justifyContent === 'center') || (/grid/.test(cs.display) && (cs.justifyItems === 'center' || cs.justifyContent === 'center')) || (!/flex|grid/.test(cs.display) && cs.textAlign === 'center') || (/inline-flex/.test(cs.display) && el.matches('.ctx-btn, .starter, .msg .meta button')),
         label: (el.id ? '#' + el.id : el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.') : '')) + ' "' + texts.map((t) => t.data.trim()).join(' ').slice(0, 18) + '"' + (icons[0] ? ' [' + (icons[0].querySelector('use')?.getAttribute('href') || 'svg').replace('#i-', '') + ']' : '') });
     }
     return out;
@@ -116,6 +121,7 @@ app.whenReady().then(async () => {
     await exec(`document.querySelectorAll('[data-au]').forEach((e) => e.removeAttribute('data-au'))`);
     for (const r of list) {
       if (r.divT) for (const m of [r.text, r.icon, r.orig]) if (m && m.t != null) { m.t -= r.divT; m.boxH -= r.divT; }
+      if (r.lip) for (const m of [r.text, r.icon, r.orig]) if (m && m.t != null) { m.b -= r.lip; m.boxH -= r.lip; }
       const o = (m) => (m && m.t != null ? (m.t - m.b) / 2 : null);
       const oh = (m) => (m && m.t != null ? (m.l - m.r) / 2 : null);
       r.tOff = o(r.text); r.iOff = o(r.icon); r.iOffX = r.hasText ? null : oh(r.icon); r.tOffX = r.orig ? oh(r.orig) : null;

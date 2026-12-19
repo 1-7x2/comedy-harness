@@ -1922,7 +1922,9 @@ html.desktop .tip { -webkit-app-region: no-drag; }
 
 /* ================================================================ Keyboard shortcuts editor
    A row per action, its keys drawn as key caps. Heights follow the screen-pixel grid above (125%): the key area
-   28px = 35 px (odd, 12px text has odd capital rows), each cap 21.6px = 27 px (odd), the reset icon 15.2px = 19 px. */
+   28px = 35 px (odd, 12px text has odd capital rows), the reset icon 15.2px = 19 px. A cap is 27 px: its face, 25 px
+   (odd), and the darker lip under it, 2 px. The letters sit in the middle of the face, so the lip is kept free below them
+   (padding), and the face in the middle of the row, level with the "+" and the label, so the lip hangs under it (margin). */
 #keys-modal .keys-list { display: flex; flex-direction: column; gap: var(--g2, 2px); margin: 0 0 6px; }
 #keys-modal .key-row { display: flex; align-items: center; gap: var(--gap-6); padding: 3.2px 4px 3.2px 10px; border-radius: 9px; }
 #keys-modal .key-row:hover { background: var(--hover); }
@@ -1930,14 +1932,14 @@ html.desktop .tip { -webkit-app-region: no-drag; }
 #keys-modal .key-reset { width: 28px; height: 28px; padding: 0; justify-content: center; flex: none; visibility: hidden; }
 #keys-modal .key-reset > .ic { width: 15.2px; height: 15.2px; display: block; } /* the undo symbol's viewBox now centres its drawing (index.html) */
 #keys-modal .key-row.changed .key-reset { visibility: visible; }
-#keys-modal .key-cap { flex: none; min-width: 156px; height: 28px; display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px;
+#keys-modal .key-cap { flex: none; min-width: 156px; height: calc(round(28px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px;
   padding: 0 4.8px; background: none; border: 1px solid transparent; border-radius: 7px; color: var(--text); cursor: pointer; line-height: normal; }
 #keys-modal .key-cap:hover { border-color: var(--line-2); }
 #keys-modal .key-cap:focus-visible { outline: none; border-color: var(--line-2); }
 #keys-modal .key-cap.rec { border-color: var(--accent); background: var(--accent-soft); }
-#keys-modal .key-cap kbd { height: 21.6px; min-width: 21.6px; padding: 0 6.4px; display: inline-flex; align-items: center; justify-content: center;
+#keys-modal .key-cap kbd { --lip: var(--dp2, 2px); height: calc(round(20px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px) + var(--lip)); min-width: 21.6px; margin-top: var(--lip); padding: 0 6.4px var(--lip); display: inline-flex; align-items: center; justify-content: center;
   font: 600 12px var(--font); line-height: normal; color: var(--text); background: var(--btn); border: 0; border-radius: 5px;
-  box-shadow: inset 0 -1.6px 0 rgba(0, 0, 0, .35); }
+  box-shadow: inset 0 calc(-1 * var(--lip)) 0 rgba(0, 0, 0, .35); }
 #keys-modal .key-plus { color: var(--faint); font-size: 12px; line-height: normal; }
 #keys-modal .key-off { color: var(--faint); font-size: 12px; line-height: normal; padding: 0 4px; }
 #keys-modal .key-wait { color: var(--accent-2); font-size: 12px; line-height: normal; padding: 0 4px; }

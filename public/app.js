@@ -11,7 +11,7 @@ import { fileTitle } from '/filename.js';
 import { osWords, hasWsl, joinIn } from '/os.js';
 import { forVision } from '/topng.js';
 import { MAC, mainKey, heldKeys, keyName, keyCaps, macKeys } from '/keys.js';
-import { initByKeys, sayAloud } from '/bykeys.js';
+import { initByKeys, sayAloud, cursorLater } from '/bykeys.js';
 import { ageOf, SHORT_UNIT } from '/age.js';
 import { ctxText } from '/ctxtext.js';
 import { findJokeTags } from '/tonetag.js';
@@ -11014,9 +11014,10 @@ function openModal(html, onMount, { onClose = null } = {}) {
   // drawn again (a list that changed, a tab) keeps its place.
   if (($('#modal').querySelector('h2')?.textContent || '') !== was) $('#modal').scrollTop = 0;
   reserveBold($('#modal'));
+  if ($('#modal-backdrop').classList.contains('hidden')) $('#find-q')?.blur(); // a dialog that opens takes the cursor from Find; after that Find keeps it (cursorLater)
   $('#modal-backdrop').classList.remove('hidden');
   onMount?.($('#modal'));
-  setTimeout(() => $('#modal').querySelector('input:not([type=checkbox]):not([type=radio]),textarea,button.primary')?.focus({ preventScroll: true }), 30);
+  cursorLater(() => $('#modal').querySelector('input:not([type=checkbox]):not([type=radio]),textarea,button.primary')?.focus({ preventScroll: true }), 30);
 }
 function closeModal() { $('#modal-backdrop').classList.add('hidden'); $('#modal-backdrop').onclick = null; typedIn.clear(); $('#modal').classList.remove('wide', 'lang-modal'); $('#modal').innerHTML = ''; }
 // Which list a dialog shows (set by the page that drew it), so Undo can draw it again while it is still open.
@@ -11039,7 +11040,7 @@ function promptDialog(title, value = '', okText = 'Save') {
   return new Promise((resolve) => {
     openModal(`<h2>${esc(title)}</h2><div class="field" style="margin-top:12px"><input type="text" id="prompt-val" value="${esc(value)}"></div><div class="modal-actions"><button class="btn" data-x="no">Cancel</button><button class="btn primary" data-x="yes">${esc(T(okText))}</button></div>`, (el) => {
       const inp = $('#prompt-val', el);
-      setTimeout(() => { inp.focus(); inp.select(); }, 40);
+      cursorLater(() => { inp.focus(); inp.select(); }, 40);
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { closeModal(); resolve(inp.value); } });
       for (const b of $$('[data-x]', el)) b.onclick = () => { const v = inp.value; closeModal(); resolve(b.dataset.x === 'yes' ? v : null); };
     });
@@ -11059,7 +11060,7 @@ function formDialog(title, fields, okText = 'Save') {
     openModal(`<h2>${esc(title)}</h2>${fields.map((f, i) => `<div class="field" style="margin-top:12px"><label for="fd-${i}">${esc(f.label)}</label>${input(f, i)}</div>`).join('')}
       <div class="modal-actions"><button class="btn" data-x="no">Cancel</button><button class="btn primary" data-x="yes">${esc(okText)}</button></div>`, (el) => {
       const get = () => Object.fromEntries(fields.map((f, i) => [f.key, $(`#fd-${i}`, el).value]));
-      setTimeout(() => $('#fd-0', el)?.focus(), 40);
+      cursorLater(() => $('#fd-0', el)?.focus(), 40);
       el.querySelector('[data-x=no]').onclick = () => { closeModal(); resolve(null); };
       el.querySelector('[data-x=yes]').onclick = () => {
         const v = get();
@@ -11689,7 +11690,7 @@ function mountSettingsSearch(el, tab, body, find) {
   if (!find) return;
   const target = find.id ? $(`#${CSS.escape(find.id)}`, el) : $$(`input[name="${CSS.escape(find.name || '')}"]`, el).find((x) => x.value === find.value); if (!target) return;
   const row = target.closest('label.check, .field') || target;
-  requestAnimationFrame(() => { row.scrollIntoView({ block: 'center' }); row.classList.add('set-here'); setTimeout(() => target.isConnected && target.focus({ preventScroll: true }), 120); setTimeout(() => row.classList.remove('set-here'), 2600); }); // (after the window's own first focus)
+  requestAnimationFrame(() => { row.scrollIntoView({ block: 'center' }); row.classList.add('set-here'); cursorLater(() => target.isConnected && target.focus({ preventScroll: true }), 120); setTimeout(() => row.classList.remove('set-here'), 2600); }); // (after the window's own first focus)
 }
 // The terminal CLI opens in its own console window and works on the same chats and settings as this app.
 async function openCli() {
@@ -12854,7 +12855,7 @@ async function openCustomizationsModal(tab = 'skills') {
       const draw = () => { list.innerHTML = toolsHtml(tools.sources, { esc, T, Tl, many, moreList, open: toolsOpen, query: q.value.trim() }); };
       q.oninput = () => { toolsQuery = q.value; draw(); };
       list.onclick = (e) => { const b = e.target.closest('[data-tv-open]'); if (!b || q.value.trim()) return; const id = b.dataset.tvOpen; if (toolsOpen.has(id)) toolsOpen.delete(id); else toolsOpen.add(id); draw(); };
-      draw(); setTimeout(() => q.focus(), 40);
+      draw(); cursorLater(() => q.focus(), 40);
     }
     if (tab === 'extensions') mountExtensionsTab(el, custMoreCtx(ws, tab));
     if (tab === 'plugins') {

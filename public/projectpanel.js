@@ -7,6 +7,7 @@
 // Right-click it for "Choose What to Show". The server half is lib/projectpanel.js; app.js gives the context (ctx).
 
 import { many, tl as Tl } from './i18n.js';
+import { cursorLater } from './bykeys.js';
 const enc = encodeURIComponent;
 const TTL = 12000; // the panel's facts are asked again after this long (the Tasks tab redraws often while a job runs)
 const cache = new Map(); // workspace -> { at, data, prs, loading }
@@ -374,7 +375,7 @@ function scriptDialog(ctx, data, sc) {
     <label class="check" style="margin-top:12px"><input type="checkbox" id="ps-wt" ${sc?.onWorktree ? 'checked' : ''}> <span>${esc(T('Run it in every new worktree (to set it up)'))}</span></label>
     <div class="modal-actions">${editing ? `<button class="btn danger" data-x="del">${esc(T('Delete'))}</button><span style="flex:1"></span>` : ''}<button class="btn" data-x="no">${esc(T('Cancel'))}</button><button class="btn primary" data-x="yes">${esc(editing ? T('Save') : T('Add'))}</button></div>`, (el) => {
     const q = (x) => el.querySelector(x);
-    setTimeout(() => q('#ps-name')?.focus(), 40);
+    cursorLater(() => q('#ps-name')?.focus(), 40);
     el.querySelectorAll('[data-icon]').forEach((b) => { b.onclick = () => { icon = b.dataset.icon; el.querySelectorAll('[data-icon]').forEach((x) => x.classList.toggle('on', x === b)); }; });
     q('[data-x=no]').onclick = () => ctx.closeModal();
     if (q('[data-x=del]')) q('[data-x=del]').onclick = async () => {
@@ -436,7 +437,7 @@ async function commitDialog(ctx, data, kind, { post, push, done }) {
     const chosen = () => [...el.querySelectorAll('[data-f]')].filter((x) => x.checked).map((x) => files[+x.dataset.f].path);
     q('#pc-all').onchange = () => el.querySelectorAll('[data-f]').forEach((x) => { x.checked = q('#pc-all').checked; });
     el.querySelectorAll('[data-f]').forEach((x) => { x.onchange = () => { const n = chosen().length; q('#pc-all').checked = n === files.length; q('#pc-all').indeterminate = n > 0 && n < files.length; }; });
-    setTimeout(() => q('#pc-msg')?.focus(), 40);
+    cursorLater(() => q('#pc-msg')?.focus(), 40);
     q('[data-x=no]').onclick = () => ctx.closeModal();
     q('[data-x=ai]').onclick = async () => {
       const list = chosen();

@@ -16,6 +16,7 @@ Not part of the app: `npm run package` skips `scripts/`.
 Output per box: `text t12 b12` = pixel rows above / below the capitals (letters are swapped for "H" for this pass),
 `l14 r14` = columns left / right of the real label, `icon t7 b7 l7 r7` = the icon alone,
 `iconVsText 0` = icon and capitals share the middle row. A screen with nothing listed is exact.
+A key cap is measured by its face: the darker lip along its bottom (an inner shadow or a thicker border) is left out.
 "text t10 b0 (box 13)" style lines are boxes cut off by a scroll area, not real problems.
 `AU_SHOT=1` also saves a picture of each screen as `state-<name>.png` next to the scripts (git ignores them).
 
