@@ -7,6 +7,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Última versión" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Estado de la compilación" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
+  <a href="docs/es/tools.md"><img alt="Herramientas integradas: 118" src="https://img.shields.io/badge/built--in_tools-118-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">

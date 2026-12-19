@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LANGS } from '../../public/i18n.js';
+import { builtInTools, READMES, BADGE } from '../docs/tools.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 // The order of the language links at the top of every page, as in the app's own list.
@@ -62,6 +63,16 @@ test('translated pages keep the English page\'s anchors, inline code and code bl
   for (const c of TRANSLATED) {
     assert.deepEqual(fences(read(readme(c))), fences(enReadme), `${readme(c)}: code blocks are copied exactly`);
     assert.deepEqual(spans(read(readme(c))), spans(enReadme), `${readme(c)}: inline code is copied exactly`);
+  }
+});
+
+test('the badge at the top of every README has the real number of built-in tools', async () => {
+  const tools = await builtInTools(); assert.ok(tools.length > 90 && tools.includes('read_file') && tools.includes('create_image') && !tools.includes('use_skill')); assert.equal(new Set(tools).size, tools.length);
+  assert.deepEqual([...READMES].sort(), ORDER.map(readme).sort());
+  for (const c of ORDER) {
+    const found = [...read(readme(c)).matchAll(BADGE)]; assert.equal(found.length, 1, `${readme(c)} has the badge once`);
+    assert.deepEqual([found[0][2], found[0][4]], Array(2).fill(String(tools.length)), `${readme(c)}: run node scripts/docs/tools.mjs`);
+    assert.ok(read(readme(c)).includes(`<a href="docs/${c}/tools.md"><img alt="`), `${readme(c)}: the badge opens its own language's page`);
   }
 });
 
