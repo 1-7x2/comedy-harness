@@ -516,6 +516,48 @@ test('server.js confirmReleaseUpdate keeps explicit confirm, SHA-256, tag match,
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
+// 2026-12-20: Update Now was pressed twice. The second press downloaded the same 160 MB again, the app closed during the
+// first one, and the new version opened with "Comedy Harness 1.0.36 · Didn't finish last time", as if it had failed.
+test('Update Now pressed twice downloads once, and an update that is in place is not reported as unfinished', { timeout: 30000 }, async () => {
+  const srvData = path.join(tmp, 'srv-twice'); fs.mkdirSync(path.join(srvData, 'logs'), { recursive: true });
+  const zip = makeZip({ 'app/v.txt': '99.0.0' }); const gone = spawnSync(process.execPath, ['-e', ''], { windowsHide: true }).pid;
+  const left = (id, name, kind) => JSON.stringify({ t: new Date().toISOString(), pid: gone, id, ev: 'start', name, kind, step: 'download' });
+  fs.writeFileSync(path.join(srvData, 'logs', 'downloads.log'), [left('a', 'Comedy Harness 1.0.1', 'update'), left('b', 'Comedy Harness 99.0.0', 'update'), left('c', 'Go 1.0.1', 'code-tools')].join('\n') + '\n');
+  const plan = { tag: 'v99.0.0', commit: 'c'.repeat(40), version: '99.0.0', platform: 'win32', arch: 'x64', asset: { name: 'app.zip', size: zip.length, url: 'https://mock.local/app.zip' }, sumsAsset: { name: 'SHA256SUMS', size: 9, url: 'https://mock.local/SHA256SUMS' }, requiresConfirm: true };
+  const probe = path.join(tmp, 'check-twice.mjs');
+  fs.writeFileSync(probe, `
+    import assert from 'node:assert/strict';
+    import fs from 'node:fs';
+    import path from 'node:path';
+    import { localVersion } from ${JSON.stringify(pathToFileURL(path.join(ROOT, 'lib', 'selfupdate.js')).href)};
+    import { downloadsState } from ${JSON.stringify(pathToFileURL(path.join(ROOT, 'lib', 'downloads.js')).href)};
+    const srv = await import(${JSON.stringify(pathToFileURL(path.join(ROOT, 'server.js')).href)});
+    await srv.ready;
+    assert.deepEqual(downloadsState().recent.map((e) => e.name).sort(), ['Comedy Harness 99.0.0', 'Go 1.0.1'], 'only what this copy does not have');
+    assert.equal(fs.readFileSync(path.join(srv.DATA, 'logs', 'downloads.log'), 'utf8').split('"interrupted"').length - 1, 3, 'the log keeps all three');
+    const local = await localVersion({ root: srv.ROOT, packaged: false });
+    fs.writeFileSync(path.join(srv.DATA, 'self-update.json'), JSON.stringify({ state: 'available', mode: 'release', follows: 'releases', checkedAt: Date.now(), local, remote: { tag: 'v99.0.0', version: '99.0.0', commit: ${JSON.stringify('c'.repeat(40))} }, plan: ${JSON.stringify(plan)} }));
+    let files = 0; let hash = ${JSON.stringify(sha256Buffer(zip))};
+    const fetchImpl = async (u) => { if (u.endsWith('.zip')) { files++; await new Promise((r) => setTimeout(r, 300)); } return { ok: true, status: 200, text: async () => hash + '  app.zip\\n', arrayBuffer: async () => Buffer.from(${JSON.stringify(zip.toString('base64'))}, 'base64') }; };
+    const press = () => srv.confirmReleaseUpdate({ confirm: true, tag: 'v99.0.0', fetchImpl });
+    const first = press(); await new Promise((r) => setTimeout(r, 100));
+    const [a, b] = await Promise.all([first, press()]);
+    assert.equal(files, 1, 'one download'); assert.equal(a, b); assert.ok(fs.existsSync(a.file));
+    await press(); assert.equal(files, 2, 'asked again later, it downloads again');
+    // One that failed can be tried again.
+    const good = hash; hash = '0'.repeat(64);
+    const bad = await Promise.allSettled([press(), press()]); assert.deepEqual(bad.map((r) => r.status), ['rejected', 'rejected']); assert.equal(files, 3);
+    hash = good; assert.equal((await press()).staged, true); assert.equal(files, 4);
+    process.exit(0);
+  `, 'utf8');
+  const r = spawnSync(process.execPath, [probe], { cwd: ROOT, encoding: 'utf8', windowsHide: true, env: { ...process.env, COMEDY_DATA: srvData, COMEDY_NO_LISTEN: '1', COMEDY_NO_OLLAMA_START: '1', COMEDY_ENGINE_AUTO: '0', COMEDY_LSP_AUTO: '0', COMEDY_CODETOOLS_AUTO: '0', COMEDY_IDE_AUTO: '0', COMEDY_NO_REVEAL: '1', COMEDY_OBSIDIAN_DATA_BASE: path.join(srvData, 'obsidian') } });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  // The page: gray while it downloads, and a second press does nothing.
+  const page = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
+  assert.match(page, /async function startSelfUpdate\(\) \{\r?\n  if \(!updateInfo \|\| updating\) return;/);
+  assert.match(page, /btn\.disabled = true;[\s\S]{0,420}\/api\/self-update\/confirm[\s\S]{0,200}if \(!r\?\.closing\) \{ btn\.disabled = false;/);
+});
+
 // The macOS and Linux scripts for real, in the sh of this PC (Git Bash on Windows), with stand-ins for git, npm and
 // the app: an update that worked opens the new app, one that failed opens the old one, and every variant is valid sh.
 const shExe = process.platform !== 'win32' ? '/bin/sh' : [process.env.ProgramFiles, process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs')].filter(Boolean).map((d) => path.join(d, 'Git', 'bin', 'sh.exe')).find((f) => fs.existsSync(f)) || '';

@@ -2097,7 +2097,8 @@ body.br-live #toasts { right: calc(100vw - var(--br-left, 100vw) + 20px); }
    passed. The accent fill, 31 px like the PR pill. */
 .up-pill { display: inline-flex; align-items: center; gap: 5.6px; flex: none; height: var(--odd-31); padding: 0 11.2px 0 9.6px; border-radius: 999px;
   border: 0; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 600; line-height: normal; white-space: nowrap; cursor: pointer; transition: background .12s; }
-.up-pill:hover { background: color-mix(in srgb, var(--accent) 86%, #fff); }
+.up-pill:disabled { opacity: .45; cursor: default; }
+.up-pill:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, #fff); }
 .up-pill:focus-visible { outline: var(--dp2, 2px) solid var(--accent-2); outline-offset: var(--dp2, 2px); }
 .up-pill > .ic { width: var(--odd-17); height: var(--odd-17); color: currentColor; display: block; }
 .up-pill > span { line-height: normal; }
