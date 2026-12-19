@@ -19,7 +19,7 @@ Every page, in reading order:
 
 | Page | What is in it |
 |---|---|
-| [Install and start](install.md) | How to start Comedy Harness (desktop app, browser version or terminal), build it yourself, use the installers, and move your chats to another device. |
+| [Install and start](install.md) | How to install and start Comedy Harness (desktop app, browser version or terminal), what the setup and the uninstaller do, and how to move your chats to another device. |
 | [Features](features.md) | Everything Comedy Harness does, at a glance, plus how chats, drafts, documents and Obsidian notes work. The other pages have the details. |
 | [Agents and modes](agents.md) | How the AI works in Comedy Harness: its modes, helper agents, automations, the tools and guides it loads, and the rules it works under. |
 | [Models and providers](models.md) | Local Ollama models, other model servers on this PC, 36 cloud providers, prices, thinking effort, and what Comedy Harness does so small local models can use tools. |

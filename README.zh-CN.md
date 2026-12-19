@@ -26,7 +26,19 @@
 
 ### 安装
 
-从 [Releases](https://github.com/1-7x2/comedy-harness/releases/latest) 下载最新的安装包：
+**Windows**，在 PowerShell 中：
+
+```powershell
+irm https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.ps1 | iex
+```
+
+**macOS** 和 **Linux**，在终端中：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.sh | sh
+```
+
+它会下载最新版本的安装程序，检查后打开。想要最新版本时，随时再运行一次即可。也可以从 [Releases](https://github.com/1-7x2/comedy-harness/releases/latest) 自己下载文件：
 
 | 平台 | 下载 |
 | --- | --- |
@@ -37,18 +49,9 @@
 
 这些安装包还没有代码签名，所以第一次打开时，Windows 或 macOS 可能会给出警告。每个版本中的 `SHA256SUMS` 列出了所有文件的校验和。
 
-安装程序还提供 Ollama、Obsidian、Git 和 GitHub CLI，装好 REA、CodeGraph 和 RTK，并说明如何使用它们。详见[安装程序和卸载程序](docs/zh-CN/install.md#the-setup-and-the-uninstaller).
+安装程序还提供 Ollama、Obsidian、Git 和 GitHub CLI，装好 CodeGraph 和 RTK，并说明如何使用它们。详见[安装程序和卸载程序](docs/zh-CN/install.md#the-setup-and-the-uninstaller).
 
-也可以用 [Node.js](https://nodejs.org) 20 或更高版本从源码运行：
-
-```bash
-git clone https://github.com/1-7x2/comedy-harness.git
-cd comedy-harness
-node server.js                 # the browser version, on http://127.0.0.1:7777
-npm install && npm run app     # the desktop app, from source
-```
-
-在 Windows 上，双击 `Comedy Harness.cmd`：如果桌面应用已经构建好，它会打开桌面应用，否则打开浏览器版。终端 CLI 也包含在内（`"Comedy Harness.cmd" cli`）。更多内容见 [安装与启动](docs/zh-CN/install.md)。
+终端 CLI 也包含在内：在终端中输入 `comedy`。更多内容见 [安装与启动](docs/zh-CN/install.md)。
 
 ### 模型
 
@@ -81,7 +84,7 @@ Comedy Harness 有五种模式，可以在消息框旁边切换：
 
 | 页面 | 内容 |
 | --- | --- |
-| [安装与启动](docs/zh-CN/install.md) | 启动应用、自己构建、安装程序、迁移到另一台设备 |
+| [安装与启动](docs/zh-CN/install.md) | 安装、启动、安装程序和卸载程序、迁移到另一台设备 |
 | [功能](docs/zh-CN/features.md) | 一览所有功能、聊天、文档、Obsidian 笔记、快捷键 |
 | [代理与模式](docs/zh-CN/agents.md) | 模式、助手代理、自动化、按需加载的工具和指南、诚实工作规则 |
 | [模型与提供商](docs/zh-CN/models.md) | 提供商、本地模型服务器、价格、小型模型的工具调用 |

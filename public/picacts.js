@@ -1,5 +1,6 @@
 // Copy picture and Save picture (the picture viewer and the right-click menu). Every picture on the page is the app's own
 // (inside the page, or from its server), so it can be read as it is.
+import { saveFile } from './savefile.js';
 const TYPE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg', 'image/bmp': 'bmp', 'image/avif': 'avif' };
 export async function pictureBlob(src) {
   const d = /^data:([^;,]*)((?:;[^;,]*)*),([\s\S]*)$/.exec(src);
@@ -28,7 +29,8 @@ export function pictureName(name, type) {
   const base = String(name || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.(?:png|jpe?g|webp|gif|svg|bmp|avif|heic|tiff?)$/i, '').slice(0, 100).replace(/[. ]+$/, '');
   return `${base || 'picture'}.${ext}`;
 }
-export async function savePicture(src, name, download) { const b = await pictureBlob(src); const n = pictureName(name, b.type); download(b, n); return n; }
+// save: how it is saved (public/app.js download). Gives back what that says, or the name when it says nothing.
+export async function savePicture(src, name, save = saveFile) { const b = await pictureBlob(src); const n = pictureName(name, b.type); return (await save(b, n)) ?? n; }
 // A picture made smaller and lighter for a chat: JPEG, at most `side` pixels on its longest side.
 export async function lightPicture(b64, mime = 'image/png', side = 1600, quality = 0.82) {
   const img = new Image(); await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = `data:${mime};base64,${b64}`; });

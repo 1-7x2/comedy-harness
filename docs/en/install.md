@@ -15,29 +15,47 @@
 
 # Install and start
 
-How to start Comedy Harness (desktop app, browser version or terminal), build it yourself, use the installers, and move your chats to another device.
+How to install and start Comedy Harness (desktop app, browser version or terminal), what the setup and the uninstaller do, and how to move your chats to another device.
 
-**On this page:** [Start it](#start-it) · [The setup and the uninstaller](#the-setup-and-the-uninstaller) · [Rebuilding the desktop app](#rebuilding-the-desktop-app) · [Building and using the installers](#building-and-using-the-installers) · [Moving to another device](#moving-to-another-device) · [Where things live](#where-things-live)
+**On this page:** [Install it](#install-it) · [Start it](#start-it) · [The setup and the uninstaller](#the-setup-and-the-uninstaller) · [Building and using the installers](#building-and-using-the-installers) · [Moving to another device](#moving-to-another-device) · [Where things live](#where-things-live)
+
+<a id="install-it"></a>
+
+## Install it
+
+**Windows**, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.ps1 | iex
+```
+
+**macOS** and **Linux**, in a terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.sh | sh
+```
+
+It downloads the setup of the newest release, checks it against its SHA-256 and opens it. Run it again any time to get the newest version: your chats and settings stay. The files of each release, portable ones too, are also on [Releases](https://github.com/1-7x2/comedy-harness/releases/latest).
 
 <a id="start-it"></a>
 
 ## Start it
 
-**Desktop app (Windows):** open `dist/Comedy Harness-win32-x64/Comedy Harness.exe`. The whole `Comedy Harness-win32-x64` folder is portable: copy it anywhere, or onto a USB stick, and pin the `.exe` to Start or the taskbar. It doesn't need Node.js.
+**Desktop app:** open **Comedy Harness** from the Start menu or the desktop (Windows), from Applications (macOS) or from your apps (Linux). The portable zip needs no setup: unpack it anywhere, or onto a USB stick, and open `Comedy Harness.exe` in it.
 
-**One launcher:** double-click **`Comedy Harness.cmd`**. It opens the desktop app when it's built, otherwise the browser version (`node server.js` on http://127.0.0.1:7777, needs only Node.js 20+).
+**Browser version:** type `comedy serve` in a terminal and open http://127.0.0.1:7777. It works on the same chats and settings as the app.
 
-**Terminal CLI (built in):** click the `>_` button at the bottom of the sidebar or type `/cli` to open it in its own window, working on the same chats and settings as the app. From a terminal: `"Comedy Harness.cmd" cli` for the interactive chat, or any CLI command such as `"Comedy Harness.cmd" run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help`.
+**Terminal CLI (built in):** click the `>_` button at the bottom of the sidebar or type `/cli` to open it in its own window, working on the same chats and settings as the app. From a terminal: `comedy` for the interactive chat, or any CLI command such as `comedy run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help`.
 
 **Links in prompts:** paste a link with your question (`https://site.org What is this?`) and the agent opens it first and answers from the page, with any model. Links you type turn red, like links in answers, once they're confirmed to point at a real site.
 
-**Updating:** when GitHub has a newer release than your copy and every check on it is green, an **Update** button shows left of Focus mode (and the CLI's banner says `Update Now (run 'comedy upgrade' to update version)`). Changes on the `main` branch that aren't in a release yet show nothing. The button brings the source folder to that release, rebuilds the desktop app and opens it again. `update.bat` alone refreshes packages and rebuilds without pulling; `update.bat pull` gets the end of `main` first.
+**Updating:** when GitHub has a newer release than your copy and every check on it is green, an **Update** button shows left of Focus mode (and the CLI's banner says `Update Now (run 'comedy upgrade' to update version)`). Changes on the `main` branch that aren't in a release yet show nothing.
 
-**After an update** Comedy Harness opens again by itself, on Windows, macOS and Linux. If the update fails, the version you had opens instead. An installed copy downloads the new release, checks it, puts it in place and opens again; a copy it can't write to (a system package, an AppImage), or one in a folder that also holds other files, tells you where the file is.
+**After an update** Comedy Harness opens again by itself, on Windows, macOS and Linux. A small window shows what it is doing until the app is open again. If the update fails, the version you had opens instead. An installed copy downloads the new release, checks it, puts it in place and opens again; a copy it can't write to (a system package, an AppImage), or one in a folder that also holds other files, tells you where the file is.
 
 **Loading screen:** while the app opens, it checks that your settings, chats, models, tools and internet connection are there and work. **Skip** (or Esc) closes it at once; turn it off in **Settings → General**.
 
-The desktop and browser apps keep separate chat folders (see below). When the desktop app starts, it merges in chats from the browser version's `data/` folder (newer copies win), so chats made in either one show up in the app. Chats are saved while a reply is still streaming and again when the window closes, so a crash or sudden close loses at most a couple of seconds. A chat that was closed in the middle of a reply says so when you open it again ("This reply stopped when Comedy Harness closed. Send “continue” to let it go on.").
+The app, the terminal and the browser version share one folder for chats and settings (see below), so a chat made in one shows up in the others. Chats are saved while a reply is still streaming and again when the window closes, so a crash or sudden close loses at most a couple of seconds. A chat that was closed in the middle of a reply says so when you open it again ("This reply stopped when Comedy Harness closed. Send “continue” to let it go on.").
 
 <a id="the-setup-and-the-uninstaller"></a>
 
@@ -48,20 +66,6 @@ The Windows setup, the macOS app opened from its disk image and on Linux the arc
 Then come guides for Ollama (starting it, downloading a model, talking to it in a terminal), Obsidian (a vault, folders, notes, Markdown) and GitHub (an account, `gh auth login`, `gh auth setup-git`, your name and email), with the steps for Windows, macOS and Linux. **Settings → General → Setup Guide…** opens a different guide, inside the app: how to use Ollama, Obsidian and GitHub in Comedy Harness (where to click, and questions to try that go straight into the message box), with an **Install** button for a program that isn’t on the PC yet. A copy that had no setup (a portable zip, the `.deb`) shows that guide on its first start. The setup can also put the `comedy` and `gh` commands in your terminal, and an installed app keeps a plain copy of its code in its data folder, so the terminal CLI and the IDE connections work without the source folder.
 
 **Uninstalling** (Installed apps, or **Settings → General → Uninstall Comedy Harness…**) opens the uninstaller window. It removes everything Comedy Harness put on the PC: the app's folder, the setup file it was installed from, the programs it downloaded, its caches, shortcuts and Installed apps entry, start at login, `comedy://` links, its IDE and browser connections and the `comedy` command. What can't be got back once it is deleted is kept unless you untick it: your chats, your settings and keys, the files the AI made for you, your own skills and rules in `~/.comedy`, and unfinished work in its Git worktree copies. Programs the setup installed (Ollama with its models, Obsidian, Git) go only when you tick them; your Obsidian vaults and your projects are never touched. The app's own folder goes a moment after the window closes. A quiet uninstall keeps everything that can't be got back: `"<dir>\Comedy Harness.exe" --uninstall --silent` (an older install also has `"<dir>\uninstall.cmd" /S`).
-
-<a id="rebuilding-the-desktop-app"></a>
-
-## Rebuilding the desktop app
-
-```bash
-npm install
-npm run icon
-npm run package
-```
-
-`npm install` downloads Electron (about 110 MB) and Electron Packager. The browser version needs neither. Run `npm run app` to start the desktop app from source without packaging it.
-
-`npm run package` also sets the app's Electron fuses (`scripts/fuses.mjs`: no running as plain Node, no `NODE_OPTIONS` or inspector flags, cookies encrypted, the app only from its `app.asar`). `npm run package:linux` builds the Linux app on any PC. `npm run package:mac` needs a Mac, or Windows with Developer Mode or administrator rights (the macOS app contains symbolic links, which Windows only lets those make).
 
 <a id="building-and-using-the-installers"></a>
 
@@ -88,8 +92,9 @@ Importing never deletes anything. If a chat exists on both devices, the newer co
 
 ## Where things live
 
-- **Desktop app:** `%APPDATA%\Comedy Harness\data\`
-- **Browser version:** `data/` next to `server.js`
+- **Windows:** `%APPDATA%\Comedy Harness\data\`
+- **macOS:** `~/Library/Application Support/Comedy Harness/data/`
+- **Linux:** `~/.config/Comedy Harness/data/`
 
 Each data folder holds:
 

@@ -36,7 +36,7 @@ Comedy Harness 能做的一切一览，以及聊天、草稿、文档和 Obsidia
 | 模式 | **代理**、**目标模式**（`/goal` 自主验证循环）、**Boost 模式**（`/boost` 深度的架构严谨性）、**计划模式**（只读 + `submit_plan`）和 **聊天模式**（只有对话 + 网页工具） |
 | 提及 | **`@` 提及**：`@file`、`@folder/`、`@image`、`@artifact:<name>`、`@note:<name>`、`@skill:<name>`、`@rule:<name>`、`@terminal` 和 `@chat:<name>`。每一组都显示总数，**显示更多**会列出其余的 |
 | 格式 | 回答可以使用**粗体**、*斜体*、~~删除线~~、下划线、高亮、<small>小字</small>或彩色文字，还有 H<sub>2</sub>O 和 x<sup>2</sup>、表格、任务列表、提示框、公式、图表、脚注、剧透和定义列表。应用和导出的对话中效果相同，终端也尽量做到一样 |
-| 终端 CLI | 内置于应用（`>_` 按钮或 `/cli`）和启动器（`Comedy Harness.cmd cli`）：交互式 REPL + 非交互式的 `run`、`projects`、`skills`、`fetch`、`rea <file or app folder>`（用 REA 先看一眼）、`mcp`（MCP 服务器；`mcp connect <name>`）、`codegraph [index|rebuild]`（文件夹的代码索引）、`doctor`（检查设置）、`env [list|discover|test <name>]`（环境）、`pr [list|status|<number>]`（拉取请求）和 `serve`——共用同一套下载守卫确认规则 |
+| 终端 CLI | 内置于应用（`>_` 按钮或 `/cli`），或在终端中输入 `comedy`：交互式 REPL + 非交互式的 `run`、`projects`、`skills`、`fetch`、`rea <file or app folder>`（用 REA 先看一眼）、`mcp`（MCP 服务器；`mcp connect <name>`）、`codegraph [index|rebuild]`（文件夹的代码索引）、`doctor`（检查设置）、`env [list|discover|test <name>]`（环境）、`pr [list|status|<number>]`（拉取请求）和 `serve`——共用同一套下载守卫确认规则 |
 | 网络语气 | 能理解 `/s`（讽刺）、`/j`（开玩笑）、`/hj`、`/srs`、`/lh`、`/gen`、`/nm` 这类语气标签，以及常见俚语（ngl, fr, lowkey, no cap, 💀）。标签会在你的消息中显示为提示；像 `del /s /q` 这样的命令行开关则不受影响。`/j` 和 `/hj` 还会开启笑话和双关助手（见 [隐藏插件](plugins.md#hidden-plugins-wordplay-and-jokes)） |
 | 来自 Ollama 和云端 | 本地模型、上下文长度滑块（`num_ctx`）、思考强度、图片附件、对每个模型都会进行测量的声音附件、PDF / Word / PowerPoint / Excel / 文本提取、拖放和粘贴、本地模型管理，外加 36 个云端提供商 |
 | 团队协作与自动化 | 在代理、目标和 Boost 模式中，团队协作始终开启：助手子代理（`delegate_task`；一起分派出去的助手会同时工作）、**你自己的助手代理**（带有自己的工具、模型和说明的 Markdown 文件）、助手可以在某个分支上的 **自己的 Git 副本** 中工作，审查助手会在代理完成之前阅读并运行已更改的文件。无需开启任何东西。**自动化**（`Automations` + `schedule_task`）：每隔几分钟、每天、在某个日期和时间运行一次，或者按 cron 计划运行，由 Comedy Harness 的服务器执行，所以页面关闭后也会继续（见下文）。**会话循环**（`/loop` 或 `cron_create`）：在应用打开期间，每隔几分钟在当前聊天中再次发送同一个提示。还有长期记忆和可信度徽章 |
@@ -89,6 +89,7 @@ Comedy Harness 能做的一切一览，以及聊天、草稿、文档和 Obsidia
 - **开始之前**，Comedy Harness 会在仓库中寻找这个项目的文件夹。它依据工作文件夹（或者项目笔记中写明的项目所在文件夹），以及你给出的名字（*“我那个叫 Calcy 的应用”*）。如果没有文件夹，或者工作文件夹就是你的主文件夹，它还会查找消息中点名的项目（*“修一下 comedy harness 的侧边栏”*）或描述的项目（*“那个 FastAPI 工具应用”*）。模型会收到一份简短的介绍：项目是什么、项目的 **Working With Me** 笔记中的规则，以及最近的工作。
 - **每次工作结束后**，只要这次工作在项目上用到了工具，Comedy Harness 就会在当天的 **Log YYYY-MM-DD** 笔记中写一条记录：你要求了什么、做了什么、更改或添加了哪些文件、运行了哪些命令、检查了哪些页面，全部取自工具日志。你在工作时说出的规则（*“界面始终保持深色”*、*“jangan pakai emoji”*、*“永远不要动测试”*）会连同日期写入 **Working With Me**，每条只写一次，并附上参与这个项目的模型。
 - **还没有文件夹？** 它会在第一次工作结束时创建，位置挨着仓库中已有的其他项目文件夹（如果没有，就放在最上层）。文件夹会以你给出的名字、项目在 Comedy Harness 中的名称或其文件夹命名，或者用最直白地描述所做之事的名字（计算器应用叫 *Calculator Project*，计时器应用叫 *Timer Project*）。里面会有 **`<Name> - Project Context`**（项目是什么，取自 README 和你的第一个请求；它在哪里；指向日志的链接）和 **Working With Me**。
+- **想整理也可以。** 项目文件夹可以有一个子文件夹 `important`（要先读的内容：这两份笔记、完成清单、你的规则）和一个子文件夹 `Logs`（历史记录）。Comedy Harness 会在两处找到它的笔记，告诉 AI 重要的笔记在哪里，并把当天的日志写到 `Logs`。
 - 已有的笔记（无论是你写的还是其他 AI 写的）只会被追加内容，从不会被重写。在应用中对每个模型和模式都有效，在终端 CLI 中也一样。
 - 代码：`lib/projectnotes.js`（仓库这一侧）、`public/projectnotes.js`（规则、名称、日志条目）、`public/app.js` 中的 `loadProjectBrief` / `autoProjectLog`。
 

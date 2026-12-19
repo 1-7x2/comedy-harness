@@ -237,7 +237,7 @@ function wire(box, ctx, data, prs) {
   $('#pp-env') && ($('#pp-env').oncontextmenu = (e) => {
     if (!ws) return;
     e.preventDefault(); e.stopPropagation();
-    popAtPoint(ctx, e.clientX, e.clientY, [{ key: 'copy', icon: ic('copy'), label: T('Copy Full Path') }], () => { navigator.clipboard.writeText(ws); toast(T('Copied path')); });
+    popAtPoint(ctx, e.clientX, e.clientY, [{ key: 'copy', icon: ic('copy'), label: T('Copy Full Path') }], async () => { try { await navigator.clipboard.writeText(ws); toast(T('Copied path')); } catch { toast(T('Couldn’t copy'), true); } });
   });
   // Open in
   if ($('#pp-open')) {

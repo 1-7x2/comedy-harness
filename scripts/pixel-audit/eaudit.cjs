@@ -1,4 +1,4 @@
-// Pixel audit in Electron at 125% scaling (the user's display). Usage: electron eaudit.cjs <job.cjs>
+// Pixel audit in Electron at 125% scaling (the user's display; AU_SCALE=1.5 for another). Usage: electron eaudit.cjs <job.cjs>
 // auditAll(): finds every visible one-line "box" (button, pill, tab, badge, chip, icon button...) and, one at a time,
 // paints it a flat test colour with white content and captures it in screen pixels. Text is measured with every
 // letter replaced by "H" (capital height) and icons hidden; icons are measured with the text made invisible.
@@ -6,7 +6,8 @@
 const { app, BrowserWindow } = require('electron');
 const path = require('path');
 const fs = require('fs');
-app.commandLine.appendSwitch('force-device-scale-factor', '1.25');
+app.commandLine.appendSwitch('force-device-scale-factor', process.env.AU_SCALE || '1.25');
+app.setPath('userData', fs.mkdtempSync(path.join(require('os').tmpdir(), 'ch-audit-'))); // a profile of its own, so several can run side by side
 const jobFile = path.resolve(process.argv[process.argv.length - 1]);
 const BG = [0, 90, 140];
 
@@ -14,7 +15,7 @@ app.whenReady().then(async () => {
   const win = new BrowserWindow({ width: 1280, height: Number(process.env.AU_H || 820), x: 40, y: 40, show: false, paintWhenInitiallyHidden: true, webPreferences: { backgroundThrottling: false } });
   const exec = (js) => win.webContents.executeJavaScript(js, true);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const load = async (url) => { await win.loadURL(url); await win.webContents.insertCSS('*, *::before, *::after { animation: none !important; transition: none !important; }'); await sleep(1500); };
+  const load = async (url) => { await win.loadURL(url); await win.webContents.insertCSS(STYLE); /* (a page with a strict policy refuses the style element below) */ await win.webContents.insertCSS('*, *::before, *::after { animation: none !important; transition: none !important; }'); await sleep(1500); };
 
   async function capture(rc) {
     const img = await win.webContents.capturePage(rc);
@@ -57,7 +58,7 @@ app.whenReady().then(async () => {
 [data-au].au-icons, [data-au].au-icons *{-webkit-text-fill-color:transparent !important}`;
   const PICK = `(() => {
     const visible = (el) => { const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) return false; for (let p = el; p && p !== document.documentElement; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity < 0.05) return false; if (p !== el && cs.overflowY !== 'visible') { const pr = p.getBoundingClientRect(); if (r.top < pr.top - 0.5 || r.bottom > pr.bottom + 0.5) return false; } } return true; };
-    const BOXSEL = 'button, [role=button], summary, a.btn, .pill-btn, .badge, .chip, .count, .tag, .cust-badge, .skill-tag, .pp-rec, .conf, .rv-chip, .task-num, .die, .coin-face, kbd, .md code, .proj-closed-pill, .diff-badge, .file-pill, .m-item, .studio-head, .made-ic, .task-ring > span, .tip.show, .starter, .proj-head, .session-item, .proj-chat, .pp-ico, .skill-ico, .aux-section, .mm-row, select, .t-status, .ev-open, .attach-chip, [data-au-box]';
+    const BOXSEL = 'button, [role=button], summary, a.btn, .pill-btn, .badge, .chip, .count, .tag, .cust-badge, .skill-tag, .pp-rec, .conf, .rv-chip, .task-num, .die, .coin-face, kbd, .md code, .proj-closed-pill, .diff-badge, .file-pill, .m-item, .studio-head, .made-ic, .task-ring > span, .tip.show, .starter, .proj-head, .session-item, .proj-chat, .pp-ico, .skill-ico, .aux-section, .mm-row, select, .t-status, .ev-open, .attach-chip, [data-au-box], .brand-tag, .dot, .step-n, .v-b, .subtools span, .close-x, .done-mark, .icons span, .tt-mark, .rail-step, .seg, .pill-count, .status-row, .copy, .try, .tb, .mark';
     const isBox = (el) => el.matches(BOXSEL) && !el.matches('[data-au-skip]'); // a job can add or leave out boxes
     const scope = document.querySelector(ROOT) || document.body;
     const boxes = [scope, ...scope.querySelectorAll('*')].filter((el) => !el.closest('svg') && isBox(el) && visible(el));

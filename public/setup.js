@@ -4,9 +4,13 @@
 //                   from Comedy Harness (public/useguides.js), each installed from there when it is missing
 //   ?in=uninstall   the uninstaller: what goes, what you keep, removing, done
 // Text is English here and translated on screen by public/i18n.js like the rest of the app.
+import { screenPixels, centerInk } from '/center.js';
 import { setLanguage, t, tr, LANGS } from '/i18n.js';
 import { GUIDES } from '/setupguides.js';
 import { USE_GUIDES } from '/useguides.js';
+
+screenPixels();
+centerInk('.btn, .tabs button, .os button, .copy, .tag, .brand-tag, .v-b, .try, .dot > b, .step-n > b');
 
 const where = new URLSearchParams(location.search).get('in') || 'setup';
 const token = location.hash.slice(1);
@@ -51,11 +55,11 @@ const page = () => pages()[at];
 
 // ---------------------------------------------------------------- the frame
 function rail() {
-  // The in-app guide: its topics, to jump between.
+  // The guide inside the app: its topics as tabs, to jump between.
   if (flow() === 'app') {
-    $('#rail-steps').innerHTML = USE_GUIDES.map((g, i) => `<button class="rail-step topic ${g.id === useTab ? 'on' : ''}" data-topic="${g.id}"><span class="dot"><b>${i + 1}</b></span><span class="notranslate">${esc(g.name)}</span></button>`).join('');
-    $('#rail-steps').querySelectorAll('[data-topic]').forEach((b) => { b.onclick = () => { useTab = b.dataset.topic; render(); $('#page').scrollTop = 0; }; });
-    $('#version').textContent = S?.version ? `Comedy Harness ${S.version}` : '';
+    const tabs = $('#note-head .tabs');
+    tabs.innerHTML = USE_GUIDES.map((g) => `<button class="notranslate ${g.id === useTab ? 'on' : ''}" data-topic="${g.id}" aria-current="${g.id === useTab}">${esc(g.name)}</button>`).join('');
+    tabs.querySelectorAll('[data-topic]').forEach((b) => { b.onclick = () => { useTab = b.dataset.topic; render(); $('#page').scrollTop = 0; $(`#note-head [data-topic="${useTab}"]`)?.focus(); }; });
     return;
   }
   $('#rail-steps').innerHTML = pages().map((p, i) => `<div class="rail-step ${i === at ? 'on' : i < at ? 'past' : ''}"><span class="dot">${i < at ? ic('check') : `<b>${i + 1}</b>`}</span><span>${esc(RAIL[p])}</span></div>`).join('');
@@ -364,7 +368,7 @@ const GROUP = {
 const APPGONE = { ollama: ['Ollama and Its Models', 'The models you downloaded are deleted too.'], obsidian: ['Obsidian', 'Your vaults and notes stay.'], git: ['Git', 'Your projects and their history stay.'] };
 function groupRow(g, { box = '', checked = false } = {}) {
   const [n, d] = GROUP[g.id] || [g.id, ''];
-  return `<label class="item">${box ? `<input type="checkbox" data-${box}="${g.id}" ${checked ? 'checked' : ''}>` : `<span style="width:17px;flex:none">${ic('x')}</span>`}
+  return `<label class="item">${box ? `<input type="checkbox" data-${box}="${g.id}" ${checked ? 'checked' : ''}>` : `<span class="mark">${ic('x')}</span>`}
     <span class="what"><b>${esc(n)}</b><p>${esc(d)}</p><div class="paths notranslate">${g.paths.slice(0, 4).map(esc).join('<br>')}${g.paths.length > 4 ? '<br>…' : ''}</div></span><span class="side">${esc(size(g.size))}</span></label>`;
 }
 function renderWhat(el) {
@@ -374,7 +378,7 @@ function renderWhat(el) {
     <p class="lead">Everything Comedy Harness put on this PC is removed. What you can’t get back once it is deleted is kept, unless you untick it.</p>
     ${plan.others ? `<div class="note-box">${esc(t('Comedy Harness is still open ({0} windows or helpers). Close it first, or let the uninstaller do it.', plan.others))} <button class="btn small" id="close-others">Close It</button></div>` : ''}
     <h2>Goes</h2><div class="list">${plan.remove.map((g) => groupRow(g)).join('')}
-      <div class="item"><span style="width:17px;flex:none">${ic('x')}</span><span class="what"><b>Shortcuts, Links and Connections</b><p>Its shortcuts and entry in Installed apps, start at login, comedy:// links, its connections in your IDEs and browsers, and the comedy command.</p></span></div>
+      <div class="item"><span class="mark">${ic('x')}</span><span class="what"><b>Shortcuts, Links and Connections</b><p>Its shortcuts and entry in Installed apps, start at login, comedy:// links, its connections in your IDEs and browsers, and the comedy command.</p></span></div>
       ${plan.source ? '<div class="note-box">This copy runs from a source folder with Git, so that folder stays.</div>' : ''}
       ${plan.sandbox ? `<label class="item"><input type="checkbox" id="sandbox" ${choice.sandbox ? 'checked' : ''}><span class="what"><b>The Windows Sandbox Accounts</b><p>The two Windows users and the firewall rule the Sandbox made. Windows asks for administrator rights.</p></span></label>` : ''}</div>
     ${plan.keep.length ? `<h2>Keep</h2><div class="list">${plan.keep.map((g) => groupRow(g, { box: 'keep', checked: choice.keep.has(g.id) })).join('')}</div>
@@ -413,7 +417,7 @@ function renderGone(el) {
   const kept = plan.keep.filter((g) => choice.keep.has(g.id));
   el.innerHTML = `<div class="done-mark">${ic('check')}</div><h1>Comedy Harness is uninstalled</h1>
     <p class="lead">${kept.length ? 'What you kept is still here, ready if you install it again:' : 'Nothing of it is left. Its own folder goes as soon as this window closes.'}</p>
-    ${kept.length ? `<div class="list">${kept.map((g) => `<div class="item"><span style="width:17px;flex:none">${ic('check')}</span><span class="what"><b>${esc(GROUP[g.id][0])}</b><div class="paths notranslate">${g.paths.slice(0, 4).map(esc).join('<br>')}</div></span></div>`).join('')}</div>` : ''}
+    ${kept.length ? `<div class="list">${kept.map((g) => `<div class="item"><span class="mark">${ic('check')}</span><span class="what"><b>${esc(GROUP[g.id][0])}</b><div class="paths notranslate">${g.paths.slice(0, 4).map(esc).join('<br>')}</div></span></div>`).join('')}</div>` : ''}
     ${S.job?.log?.length ? `<details><summary class="help">What Was Done</summary><div class="log notranslate">${S.job.log.map((l) => esc(said(l))).join('\n')}</div></details>` : ''}`;
   bar([{ id: 'close', label: 'Close', kind: 'primary', on: () => window.close() }]);
 }
@@ -429,7 +433,11 @@ function renderGone(el) {
     for (const a of S.apps) if (!a.found && a.how !== 'page') choice.apps.add(a.id);
     await setLanguage(S.language || 'en');
     setTitle();
-    if (where === 'app') { const x = document.createElement('button'); x.className = 'close-x'; x.title = 'Close'; x.innerHTML = ic('x'); x.onclick = closeInApp; document.body.append(x); }
+    if (where === 'app') {
+      document.body.classList.add('in-app');
+      const head = document.createElement('div'); head.id = 'note-head'; head.innerHTML = `<div class="tabs"></div><button class="close-x" title="Close">${ic('x')}</button>`;
+      $('.close-x', head).onclick = closeInApp; $('#main').prepend(head);
+    }
     if (S.job && !S.job.done && pages().includes('install')) at = pages().indexOf('install');
     render();
     if (where === 'uninstall') { plan = await api('/api/setup/uninstall'); for (const g of plan.keep) choice.keep.add(g.id); render(); }

@@ -15,29 +15,47 @@
 
 # Memasang dan memulai
 
-Cara memulai Comedy Harness (aplikasi desktop, versi browser, atau terminal), membangunnya sendiri, memakai installer, dan memindahkan obrolanmu ke perangkat lain.
+Cara memasang dan memulai Comedy Harness (aplikasi desktop, versi browser, atau terminal), apa yang dilakukan penyiapan dan pencopot pemasangan, dan cara memindahkan obrolanmu ke perangkat lain.
 
-**Di halaman ini:** [Memulai](#start-it) · [Penyiapan dan pencopot pemasangan](#the-setup-and-the-uninstaller) · [Membangun ulang aplikasi desktop](#rebuilding-the-desktop-app) · [Membangun dan memakai installer](#building-and-using-the-installers) · [Pindah ke perangkat lain](#moving-to-another-device) · [Letak semua data](#where-things-live)
+**Di halaman ini:** [Memasangnya](#install-it) · [Memulai](#start-it) · [Penyiapan dan pencopot pemasangan](#the-setup-and-the-uninstaller) · [Membangun dan memakai installer](#building-and-using-the-installers) · [Pindah ke perangkat lain](#moving-to-another-device) · [Letak semua data](#where-things-live)
+
+<a id="install-it"></a>
+
+## Memasangnya
+
+**Windows**, di PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.ps1 | iex
+```
+
+**macOS** dan **Linux**, di terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.sh | sh
+```
+
+Perintah ini mengunduh setup dari rilis terbaru, memeriksanya dengan SHA-256-nya, lalu membukanya. Jalankan lagi kapan saja untuk mendapatkan versi terbaru: obrolan dan pengaturanmu tetap ada. File dari setiap rilis, termasuk yang portabel, juga ada di [Releases](https://github.com/1-7x2/comedy-harness/releases/latest).
 
 <a id="start-it"></a>
 
 ## Memulai
 
-**Aplikasi desktop (Windows):** buka `dist/Comedy Harness-win32-x64/Comedy Harness.exe`. Seluruh folder `Comedy Harness-win32-x64` bersifat portabel: salin ke mana saja, atau ke USB stick, lalu sematkan `.exe` ke Start atau taskbar. Aplikasi ini tidak butuh Node.js.
+**Aplikasi desktop:** buka **Comedy Harness** dari menu Start atau desktop (Windows), dari Applications (macOS), atau dari daftar aplikasimu (Linux). Zip portabel tidak perlu penyiapan: ekstrak di mana saja, atau ke USB stick, lalu buka `Comedy Harness.exe` di dalamnya.
 
-**Satu peluncur:** klik dua kali **`Comedy Harness.cmd`**. Peluncur ini membuka aplikasi desktop jika sudah dibangun, dan jika belum, membuka versi browser (`node server.js` di http://127.0.0.1:7777, hanya butuh Node.js 20+).
+**Versi browser:** ketik `comedy serve` di terminal lalu buka http://127.0.0.1:7777. Versi ini bekerja dengan obrolan dan pengaturan yang sama seperti aplikasi.
 
-**CLI terminal (bawaan):** klik tombol `>_` di bagian bawah bilah samping atau ketik `/cli` untuk membukanya di jendelanya sendiri, dengan obrolan dan pengaturan yang sama seperti aplikasi. Dari terminal: `"Comedy Harness.cmd" cli` untuk obrolan interaktif, atau perintah CLI apa pun seperti `"Comedy Harness.cmd" run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help`.
+**CLI terminal (bawaan):** klik tombol `>_` di bagian bawah bilah samping atau ketik `/cli` untuk membukanya di jendelanya sendiri, dengan obrolan dan pengaturan yang sama seperti aplikasi. Dari terminal: `comedy` untuk obrolan interaktif, atau perintah CLI apa pun seperti `comedy run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help`.
 
 **Tautan di prompt:** tempel tautan bersama pertanyaanmu (`https://site.org What is this?`) dan agen membukanya dulu lalu menjawab berdasarkan halaman itu, dengan model apa pun. Tautan yang kamu ketik berubah merah, seperti tautan di jawaban, begitu dipastikan mengarah ke situs sungguhan.
 
-**Memperbarui:** saat GitHub punya rilis yang lebih baru dari salinanmu dan semua pemeriksaannya hijau, tombol **Perbarui** muncul di sebelah kiri mode fokus (dan banner CLI menampilkan `Update Now (run 'comedy upgrade' to update version)`). Perubahan di cabang `main` yang belum masuk rilis tidak menampilkan apa-apa. Tombol itu membawa folder sumber ke rilis tersebut, membangun ulang aplikasi desktop, lalu membukanya lagi. `update.bat` saja menyegarkan paket dan membangun ulang tanpa menarik; `update.bat pull` mengambil dulu ujung `main`.
+**Memperbarui:** saat GitHub punya rilis yang lebih baru dari salinanmu dan semua pemeriksaannya hijau, tombol **Perbarui** muncul di sebelah kiri mode fokus (dan banner CLI menampilkan `Update Now (run 'comedy upgrade' to update version)`). Perubahan di cabang `main` yang belum masuk rilis tidak menampilkan apa-apa.
 
-**Setelah pembaruan**, Comedy Harness terbuka lagi sendiri, di Windows, macOS, dan Linux. Jika pembaruan gagal, versi yang kamu punya yang dibuka. Salinan yang terpasang mengunduh rilis baru, memeriksanya, memasangnya, lalu terbuka lagi; salinan yang tidak bisa ditulisi (paket sistem, AppImage), atau yang foldernya juga berisi berkas lain, memberi tahu di mana berkasnya.
+**Setelah pembaruan**, Comedy Harness terbuka lagi sendiri, di Windows, macOS, dan Linux. Sebuah jendela kecil menunjukkan apa yang sedang dikerjakan sampai aplikasi terbuka lagi. Jika pembaruan gagal, versi yang kamu punya yang dibuka. Salinan yang terpasang mengunduh rilis baru, memeriksanya, memasangnya, lalu terbuka lagi; salinan yang tidak bisa ditulisi (paket sistem, AppImage), atau yang foldernya juga berisi berkas lain, memberi tahu di mana berkasnya.
 
 **Layar pemuatan:** saat aplikasi dibuka, aplikasi memeriksa apakah pengaturan, chat, model, alat, dan koneksi internetmu ada dan berfungsi. **Lewati** (atau Esc) langsung menutupnya; matikan di **Pengaturan → Umum**.
 
-Aplikasi desktop dan versi browser menyimpan obrolan di folder yang terpisah (lihat di bawah). Saat aplikasi desktop dimulai, aplikasi itu menggabungkan obrolan dari folder `data/` milik versi browser (salinan yang lebih baru menang), sehingga obrolan yang dibuat di salah satunya muncul di aplikasi. Obrolan disimpan selagi balasan masih mengalir dan sekali lagi saat jendela ditutup, jadi crash atau penutupan mendadak paling banyak menghilangkan beberapa detik. Obrolan yang ditutup di tengah balasan akan memberi tahu saat kamu membukanya lagi ("Balasan ini berhenti saat Comedy Harness ditutup. Kirim “continue” agar dilanjutkan.").
+Aplikasi, terminal, dan versi browser berbagi satu folder untuk obrolan dan pengaturan (lihat di bawah), jadi obrolan yang dibuat di salah satunya muncul di yang lain. Obrolan disimpan selagi balasan masih mengalir dan sekali lagi saat jendela ditutup, jadi crash atau penutupan mendadak paling banyak menghilangkan beberapa detik. Obrolan yang ditutup di tengah balasan akan memberi tahu saat kamu membukanya lagi ("Balasan ini berhenti saat Comedy Harness ditutup. Kirim “continue” agar dilanjutkan.").
 
 <a id="the-setup-and-the-uninstaller"></a>
 
@@ -48,20 +66,6 @@ Penyiapan Windows, aplikasi macOS yang dibuka dari image disk-nya, dan, di Linux
 Setelah itu ada panduan untuk Ollama (menjalankannya, mengunduh model, mengobrol di terminal), Obsidian (vault, folder, catatan, Markdown), dan GitHub (akun, `gh auth login`, `gh auth setup-git`, nama dan email-mu), dengan langkah untuk Windows, macOS, dan Linux. **Pengaturan → Umum → Panduan Penyiapan…** membuka panduan lain, di dalam aplikasi: cara memakai Ollama, Obsidian, dan GitHub di Comedy Harness (apa yang diklik, dan pertanyaan untuk dicoba yang langsung masuk ke kotak pesan), dengan tombol **Pasang** untuk program yang belum ada di PC. Salinan yang tidak lewat penyiapan (zip portabel, `.deb`) menampilkan panduan itu saat pertama kali dibuka. Penyiapan juga bisa memasukkan perintah `comedy` dan `gh` ke terminalmu, dan aplikasi yang terpasang menyimpan salinan biasa kodenya di folder data, sehingga CLI terminal dan koneksi IDE tetap jalan tanpa folder sumber.
 
 **Mencopot pemasangan** (Aplikasi terpasang, atau **Pengaturan → Umum → Copot Pemasangan Comedy Harness…**) membuka jendela pencopot pemasangan. Ia menghapus semua yang dipasang Comedy Harness di PC: folder aplikasi, file penyiapan yang dipakai untuk memasangnya, program yang diunduhnya, cache, pintasan dan entri Aplikasi terpasang, mulai saat masuk, tautan `comedy://`, koneksi di IDE dan browser, serta perintah `comedy`. Yang tidak bisa dikembalikan setelah dihapus tetap disimpan, kecuali kamu menghapus centangnya: obrolanmu, pengaturan dan kuncimu, file yang dibuat AI untukmu, skill dan aturanmu sendiri di `~/.comedy`, dan pekerjaan yang belum selesai di salinan worktree Git. Program yang dipasang penyiapan (Ollama dengan modelnya, Obsidian, Git) hanya dihapus bila kamu mencentangnya; vault Obsidian dan proyekmu tidak pernah disentuh. Folder aplikasi itu sendiri hilang sesaat setelah jendelanya ditutup. Pencopotan tanpa jendela menyimpan semua yang tidak bisa dikembalikan: `"<dir>\Comedy Harness.exe" --uninstall --silent` (pemasangan yang lebih lama juga punya `"<dir>\uninstall.cmd" /S`).
-
-<a id="rebuilding-the-desktop-app"></a>
-
-## Membangun ulang aplikasi desktop
-
-```bash
-npm install
-npm run icon
-npm run package
-```
-
-`npm install` mengunduh Electron (sekitar 110 MB) dan Electron Packager. Versi browser tidak butuh keduanya. Jalankan `npm run app` untuk memulai aplikasi desktop dari kode sumber tanpa mengemasnya.
-
-`npm run package` juga mengatur Electron fuses aplikasi (`scripts/fuses.mjs`: tidak bisa dijalankan sebagai Node biasa, tanpa `NODE_OPTIONS` atau flag inspector, cookie terenkripsi, aplikasi hanya dari `app.asar` miliknya). `npm run package:linux` membangun aplikasi Linux di PC mana pun. `npm run package:mac` butuh Mac, atau Windows dengan Developer Mode atau hak administrator (aplikasi macOS berisi symbolic link, dan Windows hanya mengizinkan keduanya membuatnya).
 
 <a id="building-and-using-the-installers"></a>
 
@@ -88,8 +92,9 @@ Mengimpor tidak pernah menghapus apa pun. Jika sebuah obrolan ada di kedua peran
 
 ## Letak semua data
 
-- **Aplikasi desktop:** `%APPDATA%\Comedy Harness\data\`
-- **Versi browser:** `data/` di sebelah `server.js`
+- **Windows:** `%APPDATA%\Comedy Harness\data\`
+- **macOS:** `~/Library/Application Support/Comedy Harness/data/`
+- **Linux:** `~/.config/Comedy Harness/data/`
 
 Setiap folder data berisi:
 

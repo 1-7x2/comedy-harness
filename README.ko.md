@@ -26,7 +26,19 @@
 
 ### 설치
 
-[Releases](https://github.com/1-7x2/comedy-harness/releases/latest)에서 최신 설치 파일을 받으세요:
+**Windows**(PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.ps1 | iex
+```
+
+**macOS**와 **Linux**(터미널):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.sh | sh
+```
+
+최신 릴리스의 설치 파일을 받아 확인한 뒤 엽니다. 최신 버전이 필요할 때 언제든 다시 실행하세요. [Releases](https://github.com/1-7x2/comedy-harness/releases/latest)에서 파일을 직접 받을 수도 있습니다:
 
 | 플랫폼 | 다운로드 |
 | --- | --- |
@@ -37,18 +49,9 @@
 
 설치 파일에는 아직 코드 서명이 없어서, 처음 열 때 Windows나 macOS가 경고를 표시할 수 있습니다. 각 릴리스의 `SHA256SUMS`에 모든 파일의 체크섬이 나와 있습니다.
 
-설치 프로그램은 Ollama, Obsidian, Git, GitHub CLI도 제공하고, REA, CodeGraph, RTK를 갖추며, 사용 방법도 보여 줍니다. 자세한 내용은 [설치 프로그램과 제거 프로그램](docs/ko/install.md#the-setup-and-the-uninstaller).
+설치 프로그램은 Ollama, Obsidian, Git, GitHub CLI도 제공하고, CodeGraph와 RTK를 갖추며, 사용 방법도 보여 줍니다. 자세한 내용은 [설치 프로그램과 제거 프로그램](docs/ko/install.md#the-setup-and-the-uninstaller).
 
-또는 [Node.js](https://nodejs.org) 20 이상으로 소스에서 바로 실행할 수 있습니다:
-
-```bash
-git clone https://github.com/1-7x2/comedy-harness.git
-cd comedy-harness
-node server.js                 # the browser version, on http://127.0.0.1:7777
-npm install && npm run app     # the desktop app, from source
-```
-
-Windows에서는 `Comedy Harness.cmd`를 더블클릭하세요. 데스크톱 앱이 빌드되어 있으면 데스크톱 앱이, 아니면 브라우저 버전이 열립니다. 터미널 CLI도 함께 들어 있습니다(`"Comedy Harness.cmd" cli`). 자세한 내용은 [설치와 시작](docs/ko/install.md)을 보세요.
+터미널 CLI도 함께 들어 있습니다. 터미널에서 `comedy`를 입력하세요. 자세한 내용은 [설치와 시작](docs/ko/install.md)을 보세요.
 
 ### 모델
 
@@ -81,7 +84,7 @@ Comedy Harness에는 메시지 입력란 옆에서 전환하는 다섯 가지 �
 
 | 페이지 | 내용 |
 | --- | --- |
-| [설치와 시작](docs/ko/install.md) | 앱 시작, 빌드, 설치 프로그램, 다른 기기로 옮기기 |
+| [설치와 시작](docs/ko/install.md) | 설치, 시작, 설치 프로그램과 제거 프로그램, 다른 기기로 옮기기 |
 | [기능](docs/ko/features.md) | 한눈에 보는 전체 기능, 채팅, 문서, Obsidian 노트, 단축키 |
 | [에이전트와 모드](docs/ko/agents.md) | 모드, 도우미 에이전트, 자동화, 필요할 때 불러오는 도구와 가이드, 정직한 작업 규칙 |
 | [모델과 제공업체](docs/ko/models.md) | 제공업체, 로컬 모델 서버, 가격, 작은 모델의 도구 호출 |

@@ -8,6 +8,7 @@
 //   say(text) (to a screen reader), readyModel(s, messages, { signal, game }) (loads the model first),
 // modelName(s, game), model(s), langLine(s), toast(text, bad), confirm(title, body, ok), busy(s), newBoard(s, game) }.
 import { t as T, dec } from '/i18n.js';
+import { saveFile } from '/savefile.js';
 import { pieceSvg } from '/chess/pieces.js';
 import { replay, legalMoves, colorOf, other, inCheck, kingSquare, parseMove, PIECE_VALUES } from '/chess/rules.js';
 import { bestMove } from '/chess/engine.js';
@@ -419,12 +420,10 @@ async function act(mid, what) {
   if (what === 'flip') { u.flipped = !(u.flipped ?? (g.user || 'w') === 'b'); refresh(mid); return; }
   if (what === 'sound') { setSoundOn(!soundOn()); refresh(mid); if (soundOn()) playSound('move'); return; }
   if (what === 'review') { openReview(mid); return; }
-  if (what === 'copy') { navigator.clipboard.writeText(G.pgn(g, name)); host.toast(T('Copied the game (PGN)')); return; }
+  if (what === 'copy') { try { await navigator.clipboard.writeText(G.pgn(g, name)); host.toast(T('Copied the game (PGN)')); } catch { host.toast(T('Couldn’t copy'), true); } return; }
   if (what === 'save') {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([G.pgn(g, name)], { type: 'application/x-chess-pgn' }));
-    a.download = `chess-${new Date(g.started || Date.now()).toISOString().slice(0, 10)}.pgn`;
-    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    const r = await saveFile(new Blob([G.pgn(g, name)], { type: 'application/x-chess-pgn' }), `chess-${new Date(g.started || Date.now()).toISOString().slice(0, 10)}.pgn`);
+    if (r.failed) host.toast(T('It couldn’t be saved'), true);
     return;
   }
   if (what === 'rematch' || what === 'new') {

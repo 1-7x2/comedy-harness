@@ -95,6 +95,7 @@ import { createTrash } from './lib/trash.js';
 import { pickFolderUnix } from './lib/folderpick.js';
 import { createStartupChecks } from './lib/startup.js';
 import { sourceRoot } from './lib/selfupdate.js';
+import { openUpdateWindow } from './lib/updatewindow.js';
 import { agentSpec as ideAgentBase, detectIdes, registerIde, unregisterIde, connectAll as ideConnectAll, extensionInstallCommand, installObsidianPlugin } from './lib/ideconnect.js';
 import { createUserBrowser, setupBridge, removeBridge, bridgeInfo, writeBridgePort, findBrowsers, openExtensionsPage } from './lib/userbrowser.js';
 import { revealLocal, revealExisting } from './lib/reveal.js';
@@ -941,9 +942,11 @@ async function runSelfUpdate({ relaunch = !!process.versions.electron } = {}) {
   const startCmd = isElectron && process.defaultApp ? process.execPath : '';
   const startArgs = isElectron && process.defaultApp ? [path.resolve(process.argv[1] || '.')] : [];
   // update.bat / the macOS/Linux helper closes this app when relaunch is on: the download log keeps a line that the update was handed to it.
+  const shown = isElectron && relaunch ? updateWindow(st.remote?.version) : null;
   const started = await withDownload(
     { name: `Comedy Harness ${st.remote?.version || ''}`.trim(), kind: 'update', from: 'git fetch', step: 'update' },
     async () => startUpdate(st.local.source, {
+      ...(shown || {}),
       relaunch,
       tag: st.remote?.tag,
       commit: st.remote?.commit,
@@ -960,6 +963,10 @@ async function runSelfUpdate({ relaunch = !!process.versions.electron } = {}) {
   return { ...started, closing: Boolean(isElectron && relaunch), state: st };
 }
 
+// The window that shows the update from the moment the app closes until it is open again (lib/updatewindow.js), or null.
+function updateWindow(version = '') {
+  try { return openUpdateWindow({ dataDir: DATA, version, t: serverT, iconDir: path.join(ROOT, 'build'), app: { exe: process.env.APPIMAGE || process.execPath, args: process.defaultApp ? [path.resolve(process.argv[1] || '.')] : [] } }); } catch (e) { console.error(`  No update window: ${e.message}`); return null; }
+}
 // Explicit confirmation step for GitHub Releases updates (Step 39): never downloads without confirm === true,
 // always verifies SHA-256 against SHA256SUMS before staging/swapping, and rejects on any mismatch.
 async function confirmReleaseUpdate({
@@ -1018,7 +1025,9 @@ async function confirmReleaseUpdate({
       plan: st.plan,
     };
   }
+  const shown = isElectron && relaunch && !spawnImpl ? updateWindow(st.plan.version) : null;
   const helper = launchReleaseApplyHelper({
+    ...(shown || {}),
     platform,
     dataDir: DATA,
     tag: safeTag,
@@ -1552,7 +1561,7 @@ async function osSandboxed(cmd, args, cwd, ws, sandboxed, extraEnv = null, { noN
   const ci = args.findIndex((x) => /^-c(ommand)?$/i.test(x));
   if (process.platform === 'win32' && /^(powershell|pwsh)(\.exe)?$/i.test(path.basename(cmd)) && ci >= 0 && ci + 1 < args.length) {
     args = [...args];
-    args[ci + 1] = `New-PSDrive -Name ComedyWork -PSProvider FileSystem -Root '${String(cwd).replace(/'/g, "''")}' | Out-Null; Set-Location ComedyWork:\\; ${args[ci + 1]}`;
+    args[ci + 1] = `New-PSDrive -Name ComedyWork -PSProvider FileSystem -Root '${String(cwd).replace(/['\u2018-\u201b]/g, '$&$&')}' | Out-Null; Set-Location ComedyWork:\\; ${args[ci + 1]}`;
   }
   const wrapped = wrapCommand({ data: DATA, root: resolveIn(ws, '.'), cwd, cmd, args, user: principal, password, helper, noNetwork: effectiveMode === 'off', patterns: protectedPatterns(), env: extraEnv });
   if (wrapped?.error) throw new Error(wrapped.error);
@@ -1572,7 +1581,7 @@ async function sandboxSelfTest() {
   fs.writeFileSync(path.join(root, 'README.txt'), 'Comedy Harness sandbox self-test (deleted when the test ends).\n');
   try {
     const isWin = process.platform === 'win32';
-    const qPs = (s) => String(s).replace(/'/g, "''");
+    const qPs = (s) => String(s).replace(/['\u2018-\u201b]/g, '$&$&');
     const command = isWin
       ? [
           'whoami',
@@ -3225,7 +3234,7 @@ configureMcp({
     if (!bin) return [];
     const script = /\.(mjs|cjs|js)$/i.test(bin); // a test stand-in runs with this Node; a real launcher through spawnPlan
     return [{
-      name: 'codegraph',
+      name: 'codegraph', label: 'CodeGraph',
       cfg: script ? { command: process.execPath, args: [bin, 'serve', '--mcp'] } : { command: bin, args: ['serve', '--mcp'] },
       builtIn: 'codegraph', alwaysLoad: !!codegraphIndexRoot(ws), instructions: CODEGRAPH_INSTRUCTIONS, stripPrefix: true, readOnly: true,
     }];
@@ -3472,8 +3481,24 @@ function updatePlan(ws) {
     lookups: [...(rea?.how === 'npm-global' ? ['REA'] : []), ...mcp.filter((x) => x.looksUp).map((x) => x.label)],
   };
 }
-// The name a server is listed with in Customizations → MCP (the built-in one is CodeGraph, not its config name).
-const mcpLabel = (x) => (x.builtIn === 'codegraph' ? 'CodeGraph' : x.name);
+// The name a person reads for a server: CodeGraph, not "codegraph", which is how its tools are named (lib/mcpservers.js).
+const mcpLabel = (x) => x.label || x.name;
+// The Setup Check (/doctor) of a folder: the app's and the terminal's are this one, so they say the same.
+export async function setupCheck(ws = '') {
+  const [ghAuth, cg, rtk, nd] = await Promise.all([
+    Promise.resolve().then(() => github.authStatus(true)).catch(() => null),
+    Promise.resolve().then(() => codegraphStatus(ws)).catch(() => null),
+    Promise.resolve().then(() => rtkStatus()).catch(() => null),
+    process.platform === 'win32' ? Promise.resolve(null) : noDumpStatus().catch(() => null),
+  ]);
+  return runDoctor({
+    workspace: ws, ollamaUrl: settings.ollamaUrl, githubAuth: ghAuth, githubUseCli: settings.githubUseCli !== false,
+    codegraphStatus: cg, rtkStatus: rtk && { ...rtk, enabled: settings.customizations?.rtk?.enabled !== false }, reaStatus: reaStatus(settings),
+    sandboxStatus: sandboxStatus(DATA), coreDumpStatus: nd && { ...nd, reason: noDumpApply.reason || '' },
+    mcpCount: listMcpServers(settings, ws).length, hooksCount: listHooks(ws, { trusted: settings.customizations?.hooksTrusted || [] }).length,
+    skillsCount: (discoverCustomizations(ws)?.skills || []).length, environmentsCount: (settings.environments || []).filter((e) => !e.archived).length,
+  });
+}
 // GitHub CLI's own copy for Comedy Harness (the setup's checklist has it too), for the app and the terminal. One code
 // tools job runs at a time: another one is waited for first.
 export async function installGhCli() {
@@ -6521,27 +6546,8 @@ async function handleApi(req, res, url) {
 
   // ---- Setup & Environment Diagnostics (/doctor)
   if (p === '/api/doctor' && m === 'GET') {
-    const ws = url.searchParams.get('workspace') || '';
-    try {
-      const [ghAuth, cg, rtk, nd] = await Promise.all([
-        Promise.resolve().then(() => github.authStatus(true)).catch(() => null),
-        Promise.resolve().then(() => codegraphStatus(ws)).catch(() => null),
-        Promise.resolve().then(() => rtkStatus(settings.customizations?.rtk?.enabled !== false)).catch(() => null),
-        process.platform === 'win32' ? Promise.resolve(null) : noDumpStatus().catch(() => null),
-      ]);
-      const sb = sandboxStatus(DATA);
-      const rea = reaStatus(settings);
-      const mcpCount = listMcpServers(settings, ws).length;
-      const hooksCount = listHooks(ws, { trusted: settings.customizations?.hooksTrusted || [] }).length;
-      const skillsCount = (discoverCustomizations(ws)?.skills || []).length;
-      const doc = await runDoctor({
-        workspace: ws, ollamaUrl: settings.ollamaUrl, githubAuth: ghAuth, githubUseCli: settings.githubUseCli !== false,
-        codegraphStatus: cg, rtkStatus: rtk, reaStatus: { installed: rea.found, version: rea.version, toolCount: rea.tools },
-        sandboxStatus: sb, coreDumpStatus: nd && { ...nd, reason: noDumpApply.reason || '' },
-        mcpCount, hooksCount, skillsCount, environmentsCount: (settings.environments || []).filter((e) => !e.archived).length,
-      });
-      return send(res, 200, doc);
-    } catch (e) { return send(res, 500, { error: e.message }); }
+    try { return send(res, 200, await setupCheck(url.searchParams.get('workspace') || '')); }
+    catch (e) { return send(res, 500, { error: e.message }); }
   }
   if (p === '/api/git-status' && m === 'GET') {
     const ws = resolveIn(url.searchParams.get('workspace') || settings.defaultWorkspace, '.');
@@ -7502,7 +7508,7 @@ async function handleApi(req, res, url) {
     const legacy = process.env.COMEDY_LEGACY_DATA;
     const cliFile = [path.join(ROOT, 'cli.js'), legacy && path.join(path.dirname(legacy), 'cli.js'), plainCli(DATA)]
       .find((f) => f && !/\.asar([\\/]|$)/i.test(f) && fs.existsSync(f));
-    if (!cliFile) return send(res, 400, { error: 'cli.js was not found next to the app. Run "Comedy Harness.cmd cli" from the project folder instead.' });
+    if (!cliFile) return send(res, 400, { error: 'The terminal version is missing from this copy. Install Comedy Harness again to get it back.' });
     if (process.platform !== 'win32') return send(res, 400, { error: `Open a terminal and run: node "${cliFile}"` });
     const cwd = workspace && fs.existsSync(workspace) ? path.resolve(workspace) : os.homedir();
     const env = { ...process.env, COMEDY_DATA: DATA };
@@ -8411,7 +8417,7 @@ async function syncWakeTask() {
   const want = !!settings.automationWake && !!due;
   const launcher = process.versions.electron ? { exe: process.execPath, args: '--hidden-start' } : { exe: process.execPath, args: `"${path.join(ROOT, 'server.js')}"` };
   const ps = want
-    ? `$a = New-ScheduledTaskAction -Execute '${launcher.exe.replace(/'/g, "''")}' -Argument '${launcher.args.replace(/'/g, "''")}'; $t = New-ScheduledTaskTrigger -Once -At ([DateTime]::Parse('${new Date(due - 60000).toISOString()}')); $s = New-ScheduledTaskSettingsSet -WakeToRun -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable; Register-ScheduledTask -TaskName '${WAKE_TASK}' -TaskPath '\\Comedy Harness\\' -Action $a -Trigger $t -Settings $s -Description 'Starts Comedy Harness for its next automation (Settings: Wake the PC for automations).' -Force | Out-Null; 'set'`
+    ? `$a = New-ScheduledTaskAction -Execute '${launcher.exe.replace(/['\u2018-\u201b]/g, '$&$&')}' -Argument '${launcher.args.replace(/['\u2018-\u201b]/g, '$&$&')}'; $t = New-ScheduledTaskTrigger -Once -At ([DateTime]::Parse('${new Date(due - 60000).toISOString()}')); $s = New-ScheduledTaskSettingsSet -WakeToRun -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable; Register-ScheduledTask -TaskName '${WAKE_TASK}' -TaskPath '\\Comedy Harness\\' -Action $a -Trigger $t -Settings $s -Description 'Starts Comedy Harness for its next automation (Settings: Wake the PC for automations).' -Force | Out-Null; 'set'`
     : `if (Get-ScheduledTask -TaskName '${WAKE_TASK}' -TaskPath '\\Comedy Harness\\' -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName '${WAKE_TASK}' -TaskPath '\\Comedy Harness\\' -Confirm:$false; 'removed' } else { 'none' }`;
   return new Promise((resolve) => {
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true, timeout: 30000 }, (err, out, errText) => resolve(err ? { ok: false, error: String(errText || err.message).trim().split('\n').pop() } : { ok: true, state: String(out).trim(), at: want ? due : null }));

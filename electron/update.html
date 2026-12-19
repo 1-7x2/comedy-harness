@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- The update window on macOS and Linux (electron/updatewindow.js). Its twin on Windows is drawn by lib/smallwindow.js:
+     keep the sizes here and there the same. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="content-security-policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'">
+  <title>Comedy Harness Update</title>
+  <style>
+    /* One and two pixels of the screen (electron/updatewindow.js sets them for its scaling). A button is an odd number of them high. */
+    :root { --dp: 1px; --dp2: 2px; }
+    html, body { margin: 0; height: 100%; background: #1f1f1f; color: #e2e2e2; overflow: hidden; user-select: none; cursor: default; }
+    body { position: relative; font: 13px/21px "Segoe UI", system-ui, -apple-system, sans-serif; }
+    img { position: absolute; left: 22px; top: 18px; width: 46px; height: 46px; }
+    /* The two lines together in the middle of the picture: each line's box is its capitals only, the padding is for what hangs below. */
+    .text { position: absolute; left: 84px; right: 22px; top: 18px; height: 46px; display: flex; flex-direction: column; justify-content: center; gap: round(11.2px, var(--dp)); }
+    .head, .line { margin: -8px 0; padding: 8px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1; text-box: trim-both cap alphabetic; }
+    .head { font-weight: 600; font-size: 14.5px; }
+    .line { color: #a3a3a3; }
+    .bar { position: absolute; left: 22px; right: 22px; top: 84px; height: 6px; border-radius: 6px; background: #3a3a3a; overflow: hidden; }
+    .bar span { display: block; width: 6px; height: 100%; border-radius: inherit; background: #ed2553; transition: width .25s linear; }
+    .acts { position: absolute; right: 22px; top: 72px; display: none; gap: 8px; }
+    button { display: flex; align-items: center; justify-content: center; height: calc(round(28px - var(--dp), var(--dp2)) + var(--dp)); padding: 0 12px; border: 0; border-radius: 8px; background: #4d4d4d; color: #e2e2e2; font-family: inherit; font-weight: 600; font-size: 12.5px; }
+    /* The label's box is its capitals only (from their top to the line they stand on), so it is in the middle with any font. */
+    button b { display: block; font: inherit; line-height: 1; text-box: trim-both cap alphabetic; }
+    button:hover { background: #5c5c5c; }
+    button:active { background: #404040; }
+    button.main { background: #ed2553; color: #fff; }
+    button.main:hover { background: #d81f4a; }
+    button.main:active { background: #c01d43; }
+    button:focus-visible { outline: 2px solid #f4678a; outline-offset: 2px; }
+    .failed .bar { display: none; }
+    .failed .acts { display: flex; }
+  </style>
+</head>
+<body>
+  <img src="../build/icon.png" alt="">
+  <div class="text"><div class="head" id="head"></div><div class="line" id="line" role="status"></div></div>
+  <div class="bar"><span id="fill"></span></div>
+  <div class="acts"><button id="log"><b></b></button><button id="close" class="main"><b></b></button></div>
+</body>
+</html>

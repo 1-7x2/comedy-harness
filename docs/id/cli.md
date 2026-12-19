@@ -23,7 +23,7 @@ CLI terminal, setiap perintah slash di aplikasi dan obrolan terminal, serta `!co
 
 ## CLI terminal
 
-`comedy` (atau `Comedy Harness.cmd cli`) adalah agen yang sama di terminal, dan kini jauh lebih dekat dengan aplikasi:
+`comedy` adalah agen yang sama di terminal, dan kini jauh lebih dekat dengan aplikasi:
 
 - **Mengalirkan** balasan saat ditulis ("Thinking… 1.2k tokens" lebih dulu), dan **Ctrl+C menghentikan** jawaban serta perintah yang sedang berjalan; jika tidak ada yang berjalan, Ctrl+C dua kali untuk keluar.
 - **Obrolan disimpan bersama obrolan aplikasi** (`sessions/`), jadi muncul di bilah samping aplikasi dan keduanya bisa melanjutkan: `comedy -c` melanjutkan obrolan terbaru di folder itu, `comedy --resume [id]` memilih salah satu, `comedy sessions` mendaftarkannya, `/resume <id>` berpindah.

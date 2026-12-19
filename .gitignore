@@ -19,3 +19,6 @@ __pycache__/
 scripts/pixel-audit/state-*.png
 # The description Claude writes for a pull request in GitHub Actions (claude.yml)
 /pr-body.md
+
+# PowerShell's cache: a check starts the app with an empty LOCALAPPDATA, and it lands here then
+/Microsoft/

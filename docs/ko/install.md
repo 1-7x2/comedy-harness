@@ -15,29 +15,47 @@
 
 # 설치와 시작
 
-Comedy Harness를 시작하는 방법(데스크톱 앱, 브라우저 버전, 터미널), 직접 빌드하기, 설치 프로그램 사용하기, 다른 기기로 채팅 옮기기를 설명합니다.
+Comedy Harness를 설치하고 시작하는 방법(데스크톱 앱, 브라우저 버전, 터미널), 설치 프로그램과 제거 프로그램이 하는 일, 다른 기기로 채팅을 옮기는 방법을 설명합니다.
 
-**이 페이지의 내용:** [시작하기](#start-it) · [설치 프로그램과 제거 프로그램](#the-setup-and-the-uninstaller) · [데스크톱 앱 다시 빌드하기](#rebuilding-the-desktop-app) · [설치 프로그램 빌드와 사용](#building-and-using-the-installers) · [다른 기기로 옮기기](#moving-to-another-device) · [파일이 저장되는 곳](#where-things-live)
+**이 페이지의 내용:** [설치하기](#install-it) · [시작하기](#start-it) · [설치 프로그램과 제거 프로그램](#the-setup-and-the-uninstaller) · [설치 프로그램 빌드와 사용](#building-and-using-the-installers) · [다른 기기로 옮기기](#moving-to-another-device) · [파일이 저장되는 곳](#where-things-live)
+
+<a id="install-it"></a>
+
+## 설치하기
+
+**Windows**(PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.ps1 | iex
+```
+
+**macOS**와 **Linux**(터미널):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.sh | sh
+```
+
+최신 릴리스의 설치 파일을 받아 SHA-256으로 확인한 뒤 엽니다. 최신 버전이 필요할 때 언제든 다시 실행하세요. 채팅과 설정은 그대로 남습니다. 포터블 버전을 포함한 각 릴리스의 파일은 여기에도 있습니다: [Releases](https://github.com/1-7x2/comedy-harness/releases/latest)
 
 <a id="start-it"></a>
 
 ## 시작하기
 
-**데스크톱 앱(Windows):** `dist/Comedy Harness-win32-x64/Comedy Harness.exe`를 여세요. `Comedy Harness-win32-x64` 폴더 전체가 포터블입니다. 어디에든, USB 메모리에도 복사할 수 있고, `.exe`를 시작 메뉴나 작업 표시줄에 고정할 수 있습니다. Node.js는 필요 없습니다.
+**데스크톱 앱:** 시작 메뉴나 바탕 화면(Windows), 응용 프로그램(macOS), 앱 목록(Linux)에서 **Comedy Harness**를 여세요. 포터블 zip은 설치가 필요 없습니다. 원하는 곳이나 USB 메모리에 압축을 풀고 그 안의 `Comedy Harness.exe`를 여세요.
 
-**런처 하나로:** **`Comedy Harness.cmd`**를 더블클릭하세요. 데스크톱 앱이 빌드되어 있으면 데스크톱 앱을, 아니면 브라우저 버전(http://127.0.0.1:7777 에서 실행되는 `node server.js`, Node.js 20 이상만 있으면 됨)을 엽니다.
+**브라우저 버전:** 터미널에서 `comedy serve`를 입력하고 http://127.0.0.1:7777 을 여세요. 앱과 같은 채팅과 설정으로 작업합니다.
 
-**터미널 CLI(내장):** 사이드바 아래쪽의 `>_` 버튼을 누르거나 `/cli`를 입력하면 별도 창에서 열리며, 앱과 같은 채팅과 설정으로 작업합니다. 터미널에서는 대화형 채팅에 `"Comedy Harness.cmd" cli`를 쓰거나, `"Comedy Harness.cmd" run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help` 같은 CLI 명령을 쓰면 됩니다.
+**터미널 CLI(내장):** 사이드바 아래쪽의 `>_` 버튼을 누르거나 `/cli`를 입력하면 별도 창에서 열리며, 앱과 같은 채팅과 설정으로 작업합니다. 터미널에서는 대화형 채팅에 `comedy`를 쓰거나, `comedy run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help` 같은 CLI 명령을 쓰면 됩니다.
 
 **프롬프트 속 링크:** 질문과 함께 링크를 붙여 넣으면(`https://site.org What is this?`) 어떤 모델이든 에이전트가 먼저 그 링크를 열고 페이지 내용을 바탕으로 답합니다. 입력한 링크가 실제 사이트를 가리키는 것으로 확인되면, 답변 속 링크처럼 빨간색으로 바뀝니다.
 
-**업데이트:** GitHub에 지금 쓰는 사본보다 새로운 릴리스가 있고 그 릴리스의 검사가 모두 통과하면, 집중 모드 왼쪽에 **업데이트** 버튼이 나타납니다(CLI의 배너에는 `Update Now (run 'comedy upgrade' to update version)`가 표시됩니다). 아직 릴리스에 들어가지 않은 `main` 브랜치의 변경은 아무것도 표시하지 않습니다. 이 버튼은 소스 폴더를 그 릴리스로 맞추고, 데스크톱 앱을 다시 빌드한 뒤 다시 엽니다. `update.bat`만 실행하면 가져오기 없이 패키지를 새로 고치고 다시 빌드하며, `update.bat pull`은 먼저 `main`의 최신 상태를 가져옵니다.
+**업데이트:** GitHub에 지금 쓰는 사본보다 새로운 릴리스가 있고 그 릴리스의 검사가 모두 통과하면, 집중 모드 왼쪽에 **업데이트** 버튼이 나타납니다(CLI의 배너에는 `Update Now (run 'comedy upgrade' to update version)`가 표시됩니다). 아직 릴리스에 들어가지 않은 `main` 브랜치의 변경은 아무것도 표시하지 않습니다.
 
-**업데이트 후** Comedy Harness는 Windows, macOS, Linux에서 스스로 다시 열립니다. 업데이트가 실패하면 쓰던 버전이 대신 열립니다. 설치된 사본은 새 릴리스를 내려받아 확인하고 교체한 뒤 다시 열립니다. 쓸 수 없는 위치에 있는 사본(시스템 패키지, AppImage)이나 폴더에 다른 파일도 들어 있는 사본은 파일이 어디 있는지 알려 줍니다.
+**업데이트 후** Comedy Harness는 Windows, macOS, Linux에서 스스로 다시 열립니다. 앱이 다시 열릴 때까지 작은 창이 무엇을 하고 있는지 보여 줍니다. 업데이트가 실패하면 쓰던 버전이 대신 열립니다. 설치된 사본은 새 릴리스를 내려받아 확인하고 교체한 뒤 다시 열립니다. 쓸 수 없는 위치에 있는 사본(시스템 패키지, AppImage)이나 폴더에 다른 파일도 들어 있는 사본은 파일이 어디 있는지 알려 줍니다.
 
 **로딩 화면:** 앱이 열리는 동안 설정, 채팅, 모델, 도구, 인터넷 연결이 모두 있고 작동하는지 확인합니다. **건너뛰기**(또는 Esc)를 누르면 바로 닫힙니다. **설정 → 일반**에서 끌 수 있습니다.
 
-데스크톱 앱과 브라우저 앱은 채팅 폴더를 따로 씁니다(아래 참고). 데스크톱 앱이 시작될 때 브라우저 버전의 `data/` 폴더에 있는 채팅을 합쳐 오므로(더 새로운 사본이 우선), 어느 쪽에서 만든 채팅이든 앱에 나타납니다. 채팅은 답변이 아직 스트리밍되는 동안에도 저장되고 창이 닫힐 때 한 번 더 저장되므로, 충돌이나 갑작스러운 종료로 잃는 내용은 길어야 몇 초 분량입니다. 답변 도중에 닫힌 채팅은 다시 열 때 그 사실을 알려 줍니다("Comedy Harness가 닫히면서 이 답변이 중단되었습니다. “계속”이라고 보내면 이어서 진행합니다.").
+앱, 터미널, 브라우저 버전은 채팅과 설정 폴더 하나를 함께 씁니다(아래 참고). 그래서 한곳에서 만든 채팅이 다른 곳에도 나타납니다. 채팅은 답변이 아직 스트리밍되는 동안에도 저장되고 창이 닫힐 때 한 번 더 저장되므로, 충돌이나 갑작스러운 종료로 잃는 내용은 길어야 몇 초 분량입니다. 답변 도중에 닫힌 채팅은 다시 열 때 그 사실을 알려 줍니다("Comedy Harness가 닫히면서 이 답변이 중단되었습니다. “계속”이라고 보내면 이어서 진행합니다.").
 
 <a id="the-setup-and-the-uninstaller"></a>
 
@@ -48,20 +66,6 @@ Windows 설치 프로그램, 디스크 이미지에서 연 macOS 앱, Linux 압�
 이어서 Ollama(시작, 모델 다운로드, 터미널에서 대화), Obsidian(보관함, 폴더, 노트, Markdown), GitHub(계정, `gh auth login`, `gh auth setup-git`, 이름과 이메일) 가이드가 Windows, macOS, Linux별 단계와 함께 나옵니다. **설정 → 일반 → 설정 가이드…**는 앱 안에서 다른 가이드를 엽니다. Comedy Harness에서 Ollama, Obsidian, GitHub를 쓰는 방법(어디를 누르는지, 메시지 입력란에 바로 들어가는 해 볼 질문)과, 아직 PC에 없는 프로그램을 위한 **설치** 버튼이 있습니다. 설치 프로그램을 거치지 않은 사본(포터블 zip, `.deb`)은 처음 시작할 때 이 가이드를 보여 줍니다. 설치 프로그램은 `comedy`와 `gh` 명령을 터미널에 추가할 수도 있으며, 설치된 앱은 데이터 폴더에 코드 사본을 두어 소스 폴더 없이도 터미널 CLI와 IDE 연결이 작동합니다.
 
 **제거**(설치된 앱, 또는 **설정 → 일반 → Comedy Harness 제거…**)하면 제거 창이 열립니다. Comedy Harness가 PC에 둔 모든 것을 지웁니다: 앱 폴더, 설치에 쓴 설치 파일, 다운로드한 프로그램, 캐시, 바로 가기와 설치된 앱 항목, 로그인 시 시작, `comedy://` 링크, IDE와 브라우저의 연결, `comedy` 명령. 삭제하면 되돌릴 수 없는 것은 선택을 해제하지 않는 한 남깁니다: 채팅, 설정과 키, AI가 만들어 준 파일, `~/.comedy`에 있는 내 스킬과 규칙, Git 워크트리 사본에 있는 끝나지 않은 작업. 설치 프로그램이 설치한 프로그램(Ollama와 모델, Obsidian, Git)은 선택했을 때만 지웁니다. Obsidian 보관함과 프로젝트는 절대 건드리지 않습니다. 앱 자체 폴더는 창을 닫고 잠시 뒤에 사라집니다. 창 없는 제거는 되돌릴 수 없는 것을 모두 남깁니다: `"<dir>\Comedy Harness.exe" --uninstall --silent`(이전 설치에는 `"<dir>\uninstall.cmd" /S`도 있습니다).
-
-<a id="rebuilding-the-desktop-app"></a>
-
-## 데스크톱 앱 다시 빌드하기
-
-```bash
-npm install
-npm run icon
-npm run package
-```
-
-`npm install`은 Electron(약 110 MB)과 Electron Packager를 내려받습니다. 브라우저 버전에는 둘 다 필요 없습니다. 패키징하지 않고 소스에서 데스크톱 앱을 시작하려면 `npm run app`을 실행하세요.
-
-`npm run package`는 앱의 Electron 퓨즈도 설정합니다(`scripts/fuses.mjs`: 일반 Node로 실행 불가, `NODE_OPTIONS`나 인스펙터 플래그 사용 불가, 쿠키 암호화, 앱은 자신의 `app.asar`에서만 실행). `npm run package:linux`는 어느 PC에서든 Linux 앱을 빌드합니다. `npm run package:mac`에는 Mac이 필요하거나, 개발자 모드 또는 관리자 권한이 있는 Windows가 필요합니다(macOS 앱에는 심볼릭 링크가 들어 있는데, Windows에서는 그런 경우에만 심볼릭 링크를 만들 수 있습니다).
 
 <a id="building-and-using-the-installers"></a>
 
@@ -88,8 +92,9 @@ npm run package
 
 ## 파일이 저장되는 곳
 
-- **데스크톱 앱:** `%APPDATA%\Comedy Harness\data\`
-- **브라우저 버전:** `server.js` 옆의 `data/`
+- **Windows:** `%APPDATA%\Comedy Harness\data\`
+- **macOS:** `~/Library/Application Support/Comedy Harness/data/`
+- **Linux:** `~/.config/Comedy Harness/data/`
 
 각 데이터 폴더에는 다음이 들어 있습니다:
 

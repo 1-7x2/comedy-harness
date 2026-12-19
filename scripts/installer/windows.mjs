@@ -18,6 +18,7 @@ import {
   toCRLF, cleanVersion, resolveVersion, parseInstallerArgs, formatBytes,
 } from './common.mjs';
 import { APP_FILES, unknownFiles } from '../../lib/setup/appfiles.js';
+import { WINDOW_CS, WINDOW_USINGS } from '../../lib/smallwindow.js';
 
 export const EXE_NAME = 'Comedy Harness.exe';
 export const DEFAULT_WIN_APP_DIR = path.join(REPO_ROOT, 'dist', 'Comedy Harness-win32-x64');
@@ -290,7 +291,7 @@ export function renderInstallPs1({
   const safePub = sanitizeDisplayName(publisher);
   const safeExe = sanitizeDisplayName(exeName).replace(/ \.exe$/i, '.exe');
   const safeVer = cleanVersion(version);
-  const psSingle = (s) => `'${String(s).replace(/'/g, "''")}'`;
+  const psSingle = (s) => `'${String(s).replace(/['\u2018-\u201b]/g, '$&$&')}'`;
   const uninstallBodyB64 = Buffer.from(toCRLF(renderUninstallPsBody()), 'ascii').toString('base64');
 
   return toCRLF([
@@ -707,20 +708,7 @@ export function renderSetupSource({ version, texts = setupTexts() } = {}) {
 // folder behind a small window with the app's icon, then starts the setup window from there (Comedy Harness.exe --setup,
 // electron/setupmode.js), which asks for the language and the folder and puts the app in place. /S (or /Q) installs
 // without a window: /D=<folder>, /DESKTOP, /NODESKTOP.
-using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Globalization;
-using System.IO;
-using System.IO.Compression;
-using System.Reflection;
-using System.Runtime.InteropServices;
-using System.Text;
-using System.Text.RegularExpressions;
-using System.Threading;
-using System.Windows.Forms;
+${[...WINDOW_USINGS, 'System.Globalization', 'System.IO.Compression', 'System.Text', 'System.Text.RegularExpressions'].map((u) => `using ${u};`).join('\n')}
 
 [assembly: AssemblyTitle("Comedy Harness Setup")]
 [assembly: AssemblyDescription("Comedy Harness Setup")]
@@ -868,68 +856,7 @@ sealed class Slice : Stream {
   public override void Write(byte[] b, int o, int c) { throw new NotSupportedException(); }
 }
 
-// The small window while the app is unpacked: its icon, its name, one line and a bar, in the app's colours.
-sealed class Splash : Form {
-  public static volatile int Progress;
-  public static volatile bool Finished;
-  readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
-  readonly string line;
-  readonly Image picture;
-  readonly float k;
-  [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
-
-  public Splash(string title, string line) {
-    this.line = line;
-    Text = title;
-    FormBorderStyle = FormBorderStyle.None;
-    StartPosition = FormStartPosition.Manual; // placed in OnLoad, once its size is known
-    ShowInTaskbar = true;
-    BackColor = Color.FromArgb(31, 31, 31);
-    DoubleBuffered = true;
-    Cursor = Cursors.AppStarting;
-    // The screen's scale, read without making the window yet: made this early, Windows centred it at its first size
-    // (300 by 300), and it then grew to the right and up from there.
-    using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) k = g.DpiX / 96f;
-    ClientSize = new Size(S(420), S(128));
-    Assembly me = Assembly.GetExecutingAssembly();
-    try { using (Stream s = me.GetManifestResourceStream("app.ico")) Icon = new Icon(s); } catch (Exception ex) { Debug.WriteLine("No window icon for the splash: " + ex.Message); } // (the picture in it still shows)
-    using (Stream s = me.GetManifestResourceStream("app.png")) picture = new Bitmap(s);
-    timer.Interval = 40;
-    timer.Tick += (o, e) => { if (Finished) { timer.Stop(); Close(); } else Invalidate(); };
-    timer.Start();
-  }
-
-  int S(float v) { return (int)Math.Round(v * k); }
-
-  // In the middle of the screen the pointer is on (where the setup was opened).
-  protected override void OnLoad(EventArgs e) {
-    base.OnLoad(e);
-    Rectangle a = Screen.FromPoint(Cursor.Position).WorkingArea;
-    Location = new Point(a.Left + (a.Width - Width) / 2, a.Top + (a.Height - Height) / 2);
-  }
-
-  protected override void OnHandleCreated(EventArgs e) {
-    base.OnHandleCreated(e);
-    try { int round = 2; DwmSetWindowAttribute(Handle, 33, ref round, 4); } catch { } // rounded corners on Windows 11
-  }
-
-  protected override void OnPaint(PaintEventArgs e) {
-    Graphics g = e.Graphics;
-    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-    using (Pen edge = new Pen(Color.FromArgb(58, 58, 58))) g.DrawRectangle(edge, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
-    g.DrawImage(picture, new Rectangle(S(24), S(24), S(56), S(56)));
-    using (Font name = new Font("Segoe UI Semibold", 18f * k, FontStyle.Regular, GraphicsUnit.Pixel))
-      TextRenderer.DrawText(g, "Comedy Harness", name, new Point(S(94), S(26)), Color.FromArgb(226, 226, 226), TextFormatFlags.NoPrefix);
-    using (Font small = new Font("Segoe UI", 13f * k, FontStyle.Regular, GraphicsUnit.Pixel))
-      TextRenderer.DrawText(g, line, small, new Rectangle(S(95), S(56), S(300), S(22)), Color.FromArgb(163, 163, 163), TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
-    Rectangle track = new Rectangle(S(24), S(102), S(372), Math.Max(2, S(4)));
-    using (Brush b = new SolidBrush(Color.FromArgb(51, 51, 51))) g.FillRectangle(b, track);
-    float p = Math.Min(1f, Progress / 1000f);
-    using (Brush b = new SolidBrush(Color.FromArgb(237, 37, 83))) g.FillRectangle(b, track.X, track.Y, (int)(track.Width * p), track.Height);
-  }
-}
-`);
+${WINDOW_CS}`);
 }
 
 // No administrator prompt, Windows 10 and 11, sharp on screens with more than 100% scaling.

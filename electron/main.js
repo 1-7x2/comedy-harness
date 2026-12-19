@@ -31,7 +31,11 @@ const archiveSh = process.platform === 'linux' && app.isPackaged && path.basenam
 const fromArchive = !!archiveSh && !process.argv.includes('--uninstall') && fs.existsSync(archiveSh);
 if (fromArchive) process.env.CH_SETUP_SH ||= archiveSh;
 const setupMode = process.argv.includes('--uninstall') ? 'uninstall' : process.argv.includes('--setup') || firstFromDisk || fromArchive ? 'setup' : '';
-if (setupMode) {
+// The window of an update on macOS and Linux (electron/updatewindow.js): shown while the app is replaced.
+const updateStatus = process.argv.find((a) => a.startsWith('--update-window='))?.slice(16) || '';
+if (updateStatus) {
+  import('./updatewindow.js').then((m) => m.runUpdateWindow(updateStatus)).catch((e) => { console.error(e); app.exit(1); });
+} else if (setupMode) {
   import('./setupmode.js').then((m) => m.runSetupMode(setupMode)).catch(async (e) => {
     // In the language the setup was set to; code 1 tells the setup that started it (install.sh, the setup program) it failed.
     let lead = 'The setup couldn’t start';
@@ -114,6 +118,8 @@ if (setupMode) {
       // The main window opens maximized (unless it starts hidden in the tray); others open next to it.
       // (Before the settings are read, --hidden-start alone decides; it is shown below when there is no tray to start in.)
       w.once('ready-to-show', () => { if (main && (desk ? desk.hiddenStart : process.argv.includes('--hidden-start'))) return; if (main) w.maximize(); w.show(); });
+      // Opened by an update: its window closes now that this one is on screen.
+      if (main) w.once('show', () => { import('../lib/updatewindow.js').then((m) => m.updateIsOver(process.env.COMEDY_DATA)).catch(() => {}); });
       // The window buttons show restore or maximize depending on the window state.
       const sendWinState = () => { if (!w.isDestroyed()) w.webContents.send('ch:win-state', w.isMaximized()); };
       for (const ev of ['maximize', 'unmaximize', 'restore', 'enter-full-screen', 'leave-full-screen']) w.on(ev, sendWinState);
@@ -196,6 +202,16 @@ if (setupMode) {
     const APP_PERMS = new Set(['notifications', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen']);
     win.webContents.session.setPermissionRequestHandler((wc, perm, cb) => cb(APP_PERMS.has(perm) && appWindows.has(BrowserWindow.fromWebContents(wc))));
     win.webContents.session.setPermissionCheckHandler((wc, perm) => APP_PERMS.has(perm) && !!wc && appWindows.has(BrowserWindow.fromWebContents(wc)));
+    // A file the app's own page saves (public/savefile.js): once the system's save window is closed, that page hears how it
+    // ended, and under which name.
+    win.webContents.session.on('will-download', (_e, item, wc) => {
+      const url = item.getURL(); const w = wc && BrowserWindow.fromWebContents(wc);
+      if (!url.startsWith('blob:') || !w || !appWindows.has(w)) return;
+      item.once('done', (_ev, state) => {
+        const file = state === 'completed' ? item.getSavePath() : '';
+        if (!w.isDestroyed()) w.webContents.send('ch:saved', { url, state, path: file, name: path.basename(file) });
+      });
+    });
 
     desk = setupDesktop({ here, base, server, makeWindow, mainWindow: () => win, appWindows, quitting });
     if (process.argv.includes('--hidden-start') && !desk.hiddenStart) { win.maximize(); win.show(); } // (the tray is off: nowhere to hide)

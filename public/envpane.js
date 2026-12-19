@@ -386,7 +386,7 @@ export async function openDoctorModal(ctx) {
     return `<div class="aux-card doctor-row doctor-${esc(c.status || 'info')}" style="flex-direction:row;align-items:flex-start;gap:var(--gap-10);padding:9px 12px">
       <span class="doctor-icon" style="display:inline-flex;margin-top:2px;${color}">${ic(icon, 16)}</span>
       <div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:var(--gap-7);flex-wrap:wrap"><b class="${translatable ? '' : 'notranslate'}" style="font-size:13px">${esc(name)}</b><span class="cust-badge doctor-badge"${c.status === 'warn' ? ' style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 45%, var(--line-2))"' : ''}>${esc(label)}</span></div>
-      ${c.detail ? `<div class="notranslate" style="font-size:12.5px;color:var(--muted);overflow-wrap:anywhere">${esc(c.detail)}</div>` : ''}
+      ${c.detail ? `<div class="notranslate" style="font-size:12.5px;color:var(--muted);overflow-wrap:anywhere">${esc(T(c.detail))}</div>` : ''}
       ${c.fix ? `<div class="doctor-fix" style="font-size:12.5px;margin-top:3px;display:flex;gap:var(--gap-5);align-items:flex-start">${ic('arrow-right', 13)}<span>${fixHtml(c.fix)}</span></div>` : ''}
       ${c.id === 'github' && c.status !== 'ok' && ctx.openGhSetup ? `<div style="margin-top:6px"><button type="button" class="aux-mini primary" data-dr="ghsetup">${esc(T('GitHub CLI Setup Guide…'))}</button></div>` : ''}</div></div>`;
   };

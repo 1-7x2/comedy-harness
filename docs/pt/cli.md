@@ -23,7 +23,7 @@ A CLI de terminal, todos os comandos de barra do app e do chat no terminal, e `!
 
 ## CLI de terminal
 
-O `comedy` (ou `Comedy Harness.cmd cli`) é o mesmo agente em um terminal, e agora bem mais parecido com o app:
+O `comedy` é o mesmo agente em um terminal, e agora bem mais parecido com o app:
 
 - **Transmite** a resposta enquanto ela é escrita (primeiro “Thinking… 1.2k tokens”), e **Ctrl+C interrompe** a resposta e um comando em execução; sem nada em execução, Ctrl+C duas vezes sai.
 - **As conversas são salvas junto com as do app** (`sessions/`), então aparecem na barra lateral do app e qualquer um dos dois pode continuá-las: `comedy -c` continua a conversa mais recente da pasta, `comedy --resume [id]` escolhe uma, `comedy sessions` lista todas, `/resume <id>` troca de conversa.

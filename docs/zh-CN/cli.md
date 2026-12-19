@@ -23,7 +23,7 @@
 
 ## 终端 CLI
 
-`comedy`（或 `Comedy Harness.cmd cli`）就是终端里的同一个代理，现在和应用接近得多了：
+`comedy`就是终端里的同一个代理，现在和应用接近得多了：
 
 - 回复在写出来的同时就 **流式显示**（先是“Thinking… 1.2k tokens”），**Ctrl+C 会停止** 回答和正在运行的命令；没有任何东西在运行时，连按两次 Ctrl+C 退出。
 - **聊天与应用的一起保存**（`sessions/`），所以它们会显示在应用的侧边栏中，两边都可以继续：`comedy -c` 继续该文件夹中最新的聊天，`comedy --resume [id]` 选择一个，`comedy sessions` 列出它们，`/resume <id>` 切换。

@@ -51,6 +51,7 @@ import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lan
 import { detectLang, isStopword } from '/plugins/lang.js';
 import { openImageViewer, SENT_HINT, viewerActs } from '/annotate.js';
 import { copyPicture, savePicture, lightPicture } from '/picacts.js';
+import { saveFile } from '/savefile.js';
 import { createNotices, recentHtml } from '/notices.js';
 import { MAX_TEXT, cutText, cutNote } from '/cuttext.js';
 import { UI_RULE, UI_RULE_LEAN, UI_NOTE, asksForUi, withoutUi } from '/genui.js'; // interactive replies: ```ui blocks
@@ -113,9 +114,11 @@ import { MAX_QUOTES, cleanQuote, quoteLabel, quotesNote, queueRowsHtml } from '/
 import { railSpot } from '/railspot.js';
 import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText, viewedNote } from '/lookback.js';
 import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
+import { screenPixels, centerInk } from '/center.js'; // text and icons in the middle of their boxes
 import { setupChess, chessCardHtml, wakeChess, chessRefresh } from '/chessview.js'; // a chess board in a chat, against the chat's model
 import * as CG from '/chess/game.js';
 import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
+import { changeSteps, isOpen, openSteps, stepCounts, stepsAnswer, TODO_TOOL } from '/tasklist.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
 // turn:end. Plugins can listen through window.comedyHooks.
 const hooks = createHooks();
@@ -760,21 +763,7 @@ function applyTheme() {
 }
 
 
-// Whole-screen-pixel gaps. At 125% display scaling a 2px gap is 2.5 screen pixels, which gets rounded to 3 on
-// one side of a box and 2 on the other. --g2 is the nearest whole number of screen pixels at or below 2px
-// (100%: 2px, 125%: 1.6px = 2 screen px, 150%: 2px = 3 screen px), so gaps using it are identical on every side.
-// It updates if the display scaling changes.
-// --dp is one screen pixel and --dp2 two, in CSS px (125%: 0.8px and 1.6px): icon buttons round their sizes to
-// --dp2 so the button and its icon are both an even number of screen pixels and the icon has equal margins.
-function syncDevicePixels() {
-  const dpr = window.devicePixelRatio || 1;
-  const root = document.documentElement.style;
-  root.setProperty('--g2', `${Math.max(1, Math.floor(2 * dpr + 0.001)) / dpr}px`);
-  root.setProperty('--dp', `${1 / dpr}px`);
-  root.setProperty('--dp2', `${2 / dpr}px`);
-  matchMedia(`(resolution: ${dpr}dppx)`).addEventListener('change', syncDevicePixels, { once: true });
-}
-syncDevicePixels();
+screenPixels(); // --g2, --dp and --dp2 for the styles (public/center.js)
 
 // ---- Tooltips drawn by the app. The Windows tooltip (title attribute) can't be styled and its text sits
 // off-centre, so a title moves to data-tip as soon as the pointer reaches it and shows in our own box.
@@ -835,94 +824,7 @@ addEventListener('blur', hideTip);
 // tab and pill the ink is measured (canvas text metrics, icon drawing bounds) and the padding is shifted so the ink
 // itself is in the middle. The box keeps its size. Runs for new and changed elements.
 const OPTICAL = '.btn, .new-btn, .ctx-btn, .seg button, .tabs button, .cust-tabs button, .aux-tabs button, .aux-mini, .chip, .badge, .count, .cust-badge, .skill-tag, .pp-rec, .conf, .proj-closed-pill, .msg .meta button, .ev-open, .brand-name .tag, .task-num, .task-ring span, .die, .coin-face, .starter, .code-wrap .code-head .icon-btn, .tip, .quick-opts button, .note-tags span, .note-links span, .made-ic i, .ctx-stops span, #keys-modal .key-cap kbd, .pr-pill, .up-pill, .gh-badge, .gh-label, .env-default-badge, .doctor-badge, .g-conflict-badge, .g-note-count, .br-dev-btn, .pf-reveal';
-const inkCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-const iconInk = new Map(); // href -> share of the viewBox width the drawing covers (stroke included)
-function iconSideGap(svg) {
-  const href = svg.querySelector('use')?.getAttribute('href'); if (!href) return 0;
-  if (!iconInk.has(href)) {
-    const sym = document.querySelector(href); const vb = sym?.viewBox?.baseVal; let share = 1;
-    if (sym && vb?.width) {
-      const host = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); host.style.cssText = 'position:absolute;left:-999px;width:0;height:0';
-      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); for (const c of sym.children) g.append(c.cloneNode(true));
-      host.append(g); document.body.append(host);
-      const stroked = [...sym.children].some((c) => c.getAttribute('stroke') !== 'none');
-      share = Math.min(1, (g.getBBox().width + (stroked ? parseFloat(getComputedStyle(svg).strokeWidth) || 1.8 : 0)) / vb.width);
-      host.remove();
-    }
-    iconInk.set(href, share);
-  }
-  const w = parseFloat(getComputedStyle(svg).width) || 0;
-  return (w * (1 - iconInk.get(href))) / 2;
-}
-// Where the letters' ink starts and ends inside the text's advance width. measureText's ink bounds are rounded
-// outwards by about a pixel, so the text is drawn 8× larger and the pixels are scanned instead (cached per label).
-const textInkCache = new Map();
-function textInk(node) {
-  const cs = getComputedStyle(node.parentElement);
-  let t = node.data.replace(/\s+/g, ' ').trim();
-  if (cs.textTransform === 'uppercase') t = t.toUpperCase();
-  const S = 8, size = parseFloat(cs.fontSize) || 13, ls = cs.letterSpacing === 'normal' ? 0 : parseFloat(cs.letterSpacing) || 0;
-  const key = `${cs.fontStyle} ${cs.fontWeight} ${size}px ${cs.fontFamily}|${ls}|${t}`;
-  if (!textInkCache.has(key)) {
-    inkCtx.font = `${cs.fontStyle} ${cs.fontWeight} ${size * S}px ${cs.fontFamily}`;
-    inkCtx.letterSpacing = `${ls * S}px`;
-    const m = inkCtx.measureText(t), pad = 4 * S;
-    const W = Math.ceil(m.width + 2 * pad), H = Math.ceil(size * S * 2);
-    const cv = inkCtx.canvas; if (cv.width < W) cv.width = W; if (cv.height < H) cv.height = H;
-    inkCtx.font = `${cs.fontStyle} ${cs.fontWeight} ${size * S}px ${cs.fontFamily}`; inkCtx.letterSpacing = `${ls * S}px`; // reset by resizing
-    inkCtx.clearRect(0, 0, cv.width, cv.height); inkCtx.fillStyle = '#000'; inkCtx.textBaseline = 'middle';
-    inkCtx.fillText(t, pad, H / 2);
-    const px = inkCtx.getImageData(0, 0, W, H).data;
-    let lo = -1, hi = -1;
-    for (let x = 0; x < W && lo < 0; x++) for (let y = 0; y < H; y++) if (px[(y * W + x) * 4 + 3] > 40) { lo = x; break; }
-    for (let x = W - 1; x >= 0 && hi < 0; x--) for (let y = 0; y < H; y++) if (px[(y * W + x) * 4 + 3] > 40) { hi = x + 1; break; }
-    textInkCache.set(key, lo < 0 ? { start: 0, end: 0 } : { start: (lo - pad) / S, end: (m.width - (hi - pad)) / S });
-  }
-  return { ...textInkCache.get(key), key };
-}
-function opticalCentre(el) {
-  // the first and last visible things inside, in order: text runs and icons
-  const items = [];
-  const walk = (n) => {
-    for (const c of n.childNodes) {
-      if (c.nodeType === 3) { if (c.data.trim()) items.push(c); }
-      else if (c.nodeType === 1) {
-        if (c.matches('svg')) { if (getComputedStyle(c).display !== 'none') items.push(c); }
-        else if (getComputedStyle(c).display !== 'none') walk(c);
-      }
-    }
-  };
-  walk(el);
-  if (!items.length) return;
-  const first = items[0], last = items[items.length - 1];
-  let left, right, key = '';
-  if (first.nodeType === 3) { const k = textInk(first); left = k.start; key += k.key; } else { left = iconSideGap(first); key += first.querySelector('use')?.getAttribute('href'); }
-  if (last.nodeType === 3) { const k = textInk(last); right = k.end; key += k.key; } else { right = iconSideGap(last); key += last.querySelector('use')?.getAttribute('href'); }
-  if (el.dataset.ok === key) return;
-  el.dataset.ok = key;
-  const s = (right - left) / 2; // positive: the ink sits left of centre, move it right
-  if (el.dataset.opl == null) { const cs = getComputedStyle(el); el.dataset.opl = parseFloat(cs.paddingLeft) || 0; el.dataset.opr = parseFloat(cs.paddingRight) || 0; }
-  const pl = +el.dataset.opl, pr = +el.dataset.opr;
-  if (Math.abs(s) < 0.05) { el.style.paddingLeft = ''; el.style.paddingRight = ''; return; }
-  if (pl >= Math.abs(s) && pr >= Math.abs(s)) { el.style.paddingLeft = `${pl + s}px`; el.style.paddingRight = `${pr - s}px`; }
-  else if (s > 0) { el.style.paddingLeft = `${pl + 2 * s}px`; el.style.paddingRight = ''; } // fixed-size box without padding
-  else { el.style.paddingRight = `${pr - 2 * s}px`; el.style.paddingLeft = ''; }
-}
-let opticalQueue = new Set(), opticalFrame = 0;
-function queueOptical(root) {
-  if (root.nodeType !== 1) root = root.parentElement; if (!root) return;
-  opticalQueue.add(root);
-  if (!opticalFrame) opticalFrame = requestAnimationFrame(() => {
-    opticalFrame = 0; const roots = opticalQueue; opticalQueue = new Set();
-    const els = new Set();
-    for (const r of roots) { if (!r.isConnected) continue; const own = r.closest(OPTICAL); if (own) els.add(own); for (const e of r.querySelectorAll(OPTICAL)) els.add(e); }
-    for (const e of els) { try { opticalCentre(e); } catch { /* never break the page over a pixel */ } }
-  });
-}
-new MutationObserver((list) => { for (const m of list) { if (m.type === 'attributes' && m.attributeName === 'style') continue; queueOptical(m.target); } })
-  .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
-document.fonts?.ready.then(() => queueOptical(document.body));
-queueOptical(document.body);
+centerInk(OPTICAL);
 
 // Range sliders: color the part of the track left of the thumb. --p is how far along the thumb is (0 to 1); the CSS
 // turns it into the thumb's centre, so the color ends exactly under the thumb.
@@ -2891,7 +2793,7 @@ const strHash = (t) => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 
 function auxKey(s) {
   if (!s) return '';
   const todos = s.todos || [];
-  const plan = todos.length ? `${strHash(todos.map((t) => t.content).join('\u0001'))}${todos.every((t) => t.status === 'completed') ? '!' : ''}` : '';
+  const plan = todos.length ? `${strHash(todos.map((t) => t.content).join('\u0001'))}${todos.every((t) => !isOpen(t)) ? '!' : ''}` : '';
   return [plan, (s.artifacts || []).length, (s.fileChanges || []).length, (s.subagentLogs || []).map((x) => (x.status === 'running' ? 'r' : 'e')).join(''), chatTasks(s).map((t) => `${t.id}:${t.status === 'running' ? 'r' : 'e'}`).join(',')].join('|');
 }
 function auxSaw(s, key) {
@@ -2922,21 +2824,24 @@ async function loadSkillsFor(s, force = false) {
 }
 function tasksPaneHtml(s, icon) {
   const todos = s?.todos || [];
-  const done = todos.filter((t) => t.status === 'completed').length;
+  const counts = stepCounts(todos);
   const now = todos.find((t) => t.status === 'in_progress');
-  const pct = todos.length ? Math.round((done / todos.length) * 100) : 0;
+  const allDone = counts.open === 0;
+  const pct = allDone ? 100 : Math.round((counts.done / counts.total) * 100);
+  const skipped = counts.skipped ? esc(T('{0} skipped', counts.skipped)) : '';
+  const doneLine = [counts.total ? `${counts.total} step${counts.total === 1 ? '' : 's'} completed` : '', skipped].filter(Boolean).join(' · ');
   const running = state.running.has(s?.id);
   let h = `${projectPanelBox(s)}<div class="aux-section"><span class="aux-section-title">Plan</span>`;
-  h += todos.length ? `<span class="aux-section-meta">${done}/${todos.length} done</span></div>` : '</div>';
+  h += todos.length ? `<span class="aux-section-meta">${counts.done}/${counts.total} done${skipped ? ` · ${skipped}` : ''}</span></div>` : '</div>';
   if (todos.length) {
-    h += `<div class="task-sum${done === todos.length ? ' all-done' : ''}">
+    h += `<div class="task-sum${allDone ? ' all-done' : ''}">
       <div class="task-ring" style="--p:${pct}"><span>${pct}%</span></div>
-      <div class="task-sum-text"><b>${done === todos.length ? 'All steps done' : now && running ? 'Working On' : now ? 'Stopped At' : running ? 'In Progress' : 'Up Next'}</b>
-        <small>${done === todos.length ? esc(`${todos.length} step${todos.length === 1 ? '' : 's'} completed`) : mdi((now || todos.find((t) => t.status === 'pending') || {}).content || '')}</small></div>
+      <div class="task-sum-text"><b>${allDone ? 'All steps done' : now && running ? 'Working On' : now ? 'Stopped At' : running ? 'In Progress' : 'Up Next'}</b>
+        <small>${allDone ? doneLine : mdi((now || todos.find((t) => t.status === 'pending') || {}).content || '')}</small></div>
     </div>
     <ol class="task-list">${todos.map((t, i) => `<li class="task ${esc(t.status)}">
-      <span class="task-ico">${t.status === 'in_progress' && running ? '<span class="task-spin"></span>' : t.status === 'completed' ? ic('circle-check') : `<span class="task-num">${i + 1}</span>`}</span>
-      <span class="task-text">${mdi(t.content)}</span></li>`).join('')}</ol>`;
+      <span class="task-ico">${t.status === 'in_progress' && running ? '<span class="task-spin"></span>' : t.status === 'completed' ? ic('circle-check') : t.status === 'skipped' ? '<span class="task-num"><i class="dash"></i></span>' : `<span class="task-num">${i + 1}</span>`}</span>
+      <span class="task-text">${mdi(t.content)}${t.status === 'skipped' && t.reason ? `<small class="task-reason">${esc(t.reason)}</small>` : ''}</span></li>`).join('')}</ol>`;
   } else {
     h += `<div class="aux-empty">${ic('check', 'big')}<b>No plan yet</b><span>When a job takes several steps, the agent lists them here and checks them off as it goes.</span></div>`;
   }
@@ -3066,7 +2971,7 @@ async function renderAuxPaneInner() {
     // Copy, Save file and Save as PDF take the version on screen, not always the newest.
     body.querySelectorAll('[data-art-pdf]').forEach((b) => b.onclick = () => { const a = arts[+b.dataset.artPdf]; const text = String(shownContent(a) || ''); saveAsPdf(a.title, ['html', 'chart', 'table', 'slides'].includes(a.type) ? artViewBody(a) : { kind: 'document', title: a.title, content: md(a.type === 'mermaid' ? `\`\`\`mermaid\n${text}\n\`\`\`` : text) }); });
     body.querySelectorAll('[data-art-comment]').forEach((b) => b.onclick = () => addToBox(`${T('About the artifact “{0}”:', arts[+b.dataset.artComment].title)} `));
-    body.querySelectorAll('[data-art-copy]').forEach((b) => b.onclick = () => { navigator.clipboard.writeText(String(shownContent(arts[+b.dataset.artCopy]) || '')); toast('Copied artifact'); });
+    body.querySelectorAll('[data-art-copy]').forEach((b) => b.onclick = async () => { if (await copyPlain(String(shownContent(arts[+b.dataset.artCopy]) || ''))) toast(T('Copied artifact')); else toast(T('Couldn’t copy'), true); });
     body.querySelectorAll('[data-art-dl]').forEach((b) => b.onclick = () => { const a = arts[+b.dataset.artDl]; const text = String(shownContent(a) || ''); const v = artVer.get(artKey(a)); const old = v && v.i < v.list.length - 1 ? `_v${v.list[v.i].version}` : ''; const ext = { html: 'html', mermaid: 'mmd', chart: 'json', table: /^\s*[[{]/.test(text) ? 'json' : 'csv', slides: 'md' }[a.type] || 'md'; download(new Blob([text], { type: 'text/plain' }), `${fileTitle(a.title, 'artifact')}${old}.${ext}`); });
     return;
   }
@@ -3775,7 +3680,7 @@ async function handOffTool(s, tc, run, asst) {
   const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
   const steerAt = s.messages.findIndex((m, i) => i > lastUser && m.role === 'event' && m.kind === 'steer');
   const upTo = steerAt > 0 ? steerAt : s.messages.lastIndexOf(asst);
-  const open = (s.todos || []).filter((t) => t.status !== 'completed');
+  const open = openSteps(s.todos || []);
   const child = makeSession({ ...forkSetup(s), todos: JSON.parse(JSON.stringify(open)), mode: ['agent', 'goal', 'boost'].includes(s.mode) ? s.mode : 'agent', title, forkedFrom: s.id, startedBy: { id: s.id, title: shownTitle(s.title) }, handedOver: true });
   child.messages = JSON.parse(JSON.stringify(s.messages.slice(0, upTo < 0 ? s.messages.length : upTo))).map((m) => { delete m.branch; delete m.streaming; delete m.checking; delete m.nextStep; return m; });
   state.loaded.set(child.id, child);
@@ -3883,13 +3788,14 @@ function turnTasksHtml(s, m) {
   const lastUser = s.messages.map((x) => x.role).lastIndexOf('user');
   const wrote = s.messages.slice(lastUser + 1).some((x) => (x.toolCalls || []).some((t) => t.name === 'todo_write'));
   if (!state.running.has(s.id) && !wrote) return '';
-  const done = todos.filter((t) => t.status === 'completed').length;
-  const cur = todos.find((t) => t.status === 'in_progress') || todos.find((t) => t.status !== 'completed');
+  const counts = stepCounts(todos);
+  const cur = todos.find((t) => t.status === 'in_progress') || todos.find((t) => isOpen(t));
   const auto = todos.length <= 6 && String(m.content || '').length < 1500 && state.running.has(s.id);
   const open = tasksOpen.has(s.id) ? tasksOpen.get(s.id) : auto;
-  const row = (t) => `<div class="tt-row st-${esc(t.status || 'pending')}"><span class="tt-mark">${t.status === 'completed' ? ic('tick') : ''}</span><span class="tt-text notranslate">${esc(t.content)}</span></div>`;
+  const row = (t) => `<div class="tt-row st-${esc(t.status || 'pending')}"><span class="tt-mark">${t.status === 'completed' ? ic('tick') : t.status === 'skipped' ? '<i class="dash"></i>' : ''}</span><span class="tt-text notranslate">${esc(t.content)}${t.status === 'skipped' && t.reason ? ` <small class="tt-reason">· ${esc(t.reason)}</small>` : ''}</span></div>`;
   const rows = open ? todos.map(row).join('') : cur ? row(cur) : '';
-  return `<div class="turn-tasks${open ? ' open' : ''}"><button type="button" class="tt-head" data-tasks-toggle><b>${esc(T('Tasks'))}</b><span class="tt-count">${esc(T('{0} of {1} done', done, todos.length))}</span>${ic('chev', 'tt-chev')}</button>${rows ? `<div class="tt-list">${rows}</div>` : ''}</div>`;
+  const skippedNote = counts.skipped ? ` · ${T('{0} skipped', counts.skipped)}` : '';
+  return `<div class="turn-tasks${open ? ' open' : ''}"><button type="button" class="tt-head" data-tasks-toggle><b>${esc(T('Tasks'))}</b><span class="tt-count">${esc(T('{0} of {1} done', counts.done, counts.total) + skippedNote)}</span>${ic('chev', 'tt-chev')}</button>${rows ? `<div class="tt-list">${rows}</div>` : ''}</div>`;
 }
 document.addEventListener('click', (e) => {
   const head = e.target.closest?.('[data-tasks-toggle]'); if (!head || !state.current) return;
@@ -4126,7 +4032,7 @@ function toolCard(s, tc) {
       read_file: 'read a file', list_dir: 'list a folder', search_files: 'search files', find_files: 'find files',
       create_presentation: 'save a PowerPoint file', create_document: 'save a Word file', create_spreadsheet: 'save an Excel file', read_image_text: 'read an image file', detect_palette: 'read an image file', look_at_image: 'look at an image file', pick_color: 'pick colors from an image file',
     }[tc.name] || (tc.name.startsWith('rea_') ? `run REA’s ${tc.name.slice(4)}`
-      : MCP_INFO.has(tc.name) ? `use ${MCP_INFO.get(tc.name).tool} from the MCP server “${MCP_INFO.get(tc.name).server}”`
+      : MCP_INFO.has(tc.name) ? `use ${MCP_INFO.get(tc.name).tool} from the MCP server “${MCP_INFO.get(tc.name).label}”`
       : tc.name === 'manage_mcp' ? `${{ add: 'add and start', connect: 'start', remove: 'remove' }[a.action] || a.action} the MCP server “${a.name || ''}”` : `use ${tc.name}`);
     // An OK given because of the External files policy covers that reaching outside the folder (see grantKey).
     const grant = grantKey(s, tc);
@@ -4831,7 +4737,7 @@ const TOOL_DEFS = {
   create_skill: { description: 'Save a reusable guide (SKILL.md): in the project (.agents/skills, the default) or for every project of this user (scope user, ~/.agents/skills).', parameters: { type: 'object', properties: { name: { type: 'string' }, description: { type: 'string' }, content: { type: 'string' }, scope: { type: 'string', enum: ['workspace', 'user'] } }, required: ['name', 'content'] } },
   web_fetch: { description: 'Fetch a web page and return readable markdown/text plus top indexed links.', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
   web_interact: { description: 'Built-in web browser the user also sees and can use (Browser tab). Workflow: snapshot reads the page as an accessibility tree with element refs ([ref=e1]); act with click/type/select/check/press using a ref; the result includes a fresh snapshot, so use its new refs next time. tabs/open/focus/close manage tabs (tab targets one, default the active tab); navigate opens a URL. A legacy target ("[3]" index, CSS selector, or visible text) still works. wait waits for text/selector/ms; screenshot returns a JPEG (a model that sees images gets it); zoom photographs region [x0, y0, x1, y1] of the screenshot up close (small text, icons, colours); drag holds the mouse from ref or x/y to to_ref or to_x/to_y (sliders, drag-and-drop); resize sets the page size (preset mobile, tablet or desktop, or width/height) to see a responsive design; extract reads the main text; evaluate runs JS; console/network show logs; dialog answers alert/confirm/prompt. Never bypass CAPTCHAs or anti-bot checks, and never type passwords the user did not give.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'focus', 'close', 'navigate', 'back', 'forward', 'reload', 'snapshot', 'find', 'click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'drag', 'wait', 'screenshot', 'zoom', 'resize', 'extract', 'links', 'console', 'network', 'evaluate', 'dialog'] }, region: { type: 'array', items: { type: 'number' } }, to_ref: { type: 'string' }, to_x: { type: 'number' }, to_y: { type: 'number' }, preset: { type: 'string', enum: ['mobile', 'tablet', 'desktop'] }, width: { type: 'number' }, height: { type: 'number' }, url: { type: 'string' }, tab: { type: 'string' }, ref: { type: 'string' }, target: { type: 'string' }, text: { type: 'string' }, value: { type: 'string' }, submit: { type: 'boolean' }, key: { type: 'string' }, direction: { type: 'string', enum: ['down', 'up', 'left', 'right'] }, amount: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, query: { type: 'string' }, selector: { type: 'string' }, ms: { type: 'number' }, timeout_ms: { type: 'number' }, full: { type: 'boolean' }, js: { type: 'string' }, accept: { type: 'boolean' }, checked: { type: 'boolean' }, label: { type: 'string' }, button: { type: 'string', enum: ['left', 'right', 'middle'] }, double: { type: 'boolean' }, maxChars: { type: 'number' } }, required: ['action'] } },
-  todo_write: { description: 'Create or update the task list shown to the user. Send the full list each time.', parameters: { type: 'object', properties: { todos: { type: 'array', items: { type: 'object', properties: { content: { type: 'string' }, status: { type: 'string', enum: ['pending', 'in_progress', 'completed'] } }, required: ['content', 'status'] } } }, required: ['todos'] } },
+  todo_write: { ...TODO_TOOL },
   ask_user: { description: ASK_USER_DESCRIPTION, parameters: ASK_USER_PARAMS }, // public/turnend.js: details, previews, a recommendation, several picks, several questions
   [VIEW_IMAGE_TOOL]: { description: VIEW_IMAGE_DESCRIPTION, parameters: VIEW_IMAGE_PARAMS }, // public/lookback.js: a picture from earlier in the chat again
   [FIND_IMAGES_TOOL]: { description: FIND_IMAGES_DESCRIPTION, parameters: FIND_IMAGES_PARAMS },
@@ -4886,13 +4792,15 @@ async function loadReaTools(refresh = false) {
     return r;
   } catch { return null; }
 }
-// The setup guide (public/setup.html in a frame over the app, below its top bar): how to use Ollama, Obsidian and
-// GitHub in Comedy Harness (public/useguides.js), each installed from there when it is missing.
+// The setup guide (public/setup.html in a frame): how to use Ollama, Obsidian and GitHub in Comedy Harness
+// (public/useguides.js), each installed from there when it is missing. A card about half as big as the window, like a note
+// on top of the app, which stays in sight around it.
 function openSetupGuide(page = '') {
   if (document.getElementById('setup-overlay')) return;
   const box = document.createElement('div');
   box.id = 'setup-overlay';
-  box.innerHTML = `<iframe title="${esc(T('Setup Guide'))}" src="/setup.html?in=app${page ? `&page=${page}` : ''}"></iframe>`;
+  box.innerHTML = `<div class="guide-card"><iframe title="${esc(T('Setup Guide'))}" src="/setup.html?in=app${page ? `&page=${page}` : ''}"></iframe></div>`;
+  box.onclick = (e) => { if (e.target === box) box.querySelector('iframe').contentWindow?.postMessage({ type: 'ch-setup-esc' }, location.origin); }; // beside the card: closed, as a dialog is
   document.body.append(box);
   const onMsg = async (e) => {
     if (e.origin !== location.origin) return;
@@ -4924,14 +4832,14 @@ function waitForRea(tries = 90) {
 // Other MCP servers (lib/mcpservers.js): the ones added in Customizations → MCP or by an AI with manage_mcp, and a
 // project's .mcp.json once the user allowed it. Their tools join the catalog as mcp_<server>_<tool>, per working
 // folder (a project's .mcp.json only counts in that project). Every one of them asks before it runs (not in Turbo).
-const MCP_INFO = new Map(); // tool name -> { server, tool, readOnly }
+const MCP_INFO = new Map(); // tool name -> { server, label, tool, readOnly } (label: the server's name as a person reads it)
 const mcpByWs = new Map(); // folder -> { at, names, servers }
 const wsKey = (ws) => String(ws || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
 async function loadMcpTools(ws, { refresh = false, wait = 25000 } = {}) {
   try {
     const r = await api(`/api/mcp/tools?workspace=${encodeURIComponent(ws || '')}&wait=${wait}${refresh ? '&refresh=1' : ''}`);
     const defs = mcpDefs(r.servers || []);
-    for (const d of defs) { TOOL_DEFS[d.name] = { description: d.description, parameters: d.parameters }; MCP_INFO.set(d.name, { server: d.server, tool: d.tool, readOnly: d.readOnly, prefix: `mcp_${(r.servers || []).find((x) => x.name === d.server)?.slug || ''}` }); }
+    for (const d of defs) { TOOL_DEFS[d.name] = { description: d.description, parameters: d.parameters }; MCP_INFO.set(d.name, { server: d.server, label: d.label, tool: d.tool, readOnly: d.readOnly, prefix: `mcp_${(r.servers || []).find((x) => x.name === d.server)?.slug || ''}` }); }
     // A server set up with "alwaysLoad": true has its tools loaded from the start (not found with find_tool first).
     const always = new Set(defs.filter((d) => (r.servers || []).find((x) => x.name === d.server)?.alwaysLoad).map((d) => d.name));
     mcpByWs.set(wsKey(ws), { at: Date.now(), names: defs.map((d) => d.name), servers: r.servers || [], always });
@@ -4969,7 +4877,7 @@ async function ensureMcp(s) {
 const mcpNames = (s) => mcpByWs.get(wsKey(s.workspace))?.names || [];
 const mcpServersOf = (s) => mcpByWs.get(wsKey(s.workspace))?.servers || [];
 // The servers with tools, for the notes: { name, tools, prefix }.
-const mcpSummary = (s) => mcpServersOf(s).filter((x) => (x.toolDefs || []).length).map((x) => ({ name: x.name, tools: x.toolDefs.length, prefix: `mcp_${x.slug}_*` }));
+const mcpSummary = (s) => mcpServersOf(s).filter((x) => (x.toolDefs || []).length).map((x) => ({ name: x.label || x.name, tools: x.toolDefs.length, prefix: `mcp_${x.slug}_*` }));
 const webOn = () => state.settings.webSearch !== false && effectivePerm(state.current).internetAccess !== 'off';
 const WEB_TOOLS = ['web_search', 'web_fetch', 'web_interact', FIND_IMAGES_TOOL];
 // Plain conversation on a local model ("tell me a joke", "what does lowkey mean") does not need 30 tool descriptions
@@ -5567,7 +5475,7 @@ function leanAgentPrompt(s, model, tools, win, proj, more) {
   if (has('write_file', 'create_image', 'run_command')) lines.push(SWITCH_RULE_LEAN, ...(scratchOf(s) ? [scratchRule(scratchOf(s), true)] : []), ...(notesHere(s, tools) ? [NOTES_RULE_LEAN] : [])); // a different way when one keeps failing; drafts in the scratchpad; the chat's notes
   if (has('run_command')) lines.push(`- run_command runs programs, builds and tests (${win ? 'PowerShell' : 'bash'}) and waits for them to finish. A server keeps running in the background and you get its address${has('web_fetch') ? ': open it with web_fetch' : ''}.`);
   lines.push(...loadedGuidance(tools));
-  if (has('todo_write')) lines.push('- For a job with several steps, keep a short task list with todo_write.');
+  if (has('todo_write')) lines.push('- For a job with several steps, keep a short task list with todo_write. A step that is no longer needed can be taken off or skipped with todo_write.');
   if (has('find_tool') && more.later.length) lines.push(`- More tools load when you need them (call one by name, or search with find_tool; find_tool with no query lists every tool you have): ${catalogLine(more.later)}.`);
   if (has('find_guide') && more.guides.length) lines.push(guideLine(more));
   if (has('web_search')) lines.push('- web_search and web_fetch look things up online.', LOOKUP_RULE_LEAN);
@@ -5632,7 +5540,7 @@ function modeNotes(s) {
   const helpers = !s.subagent && ['agent', 'goal', 'boost'].includes(s.mode) && state.custWs === s.workspace ? state.customizations?.agents || [] : [];
   if (helpers.length) p.push(`Helper agents set up for this project (delegate_task with agent: their name): ${helpers.slice(0, 12).map((a) => `${a.name}${a.description ? ` (${a.description.slice(0, 120)})` : ''}`).join('; ')}.`);
   if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent) p.push('Teamwork is on: for a large job with independent parts, give each part to its own helper with delegate_task, several in one reply so they work at the same time. Helpers start with no context, so write complete instructions. Do small jobs yourself. When you finish a job that changed files, a reviewer helper checks them; fix anything it reports.');
-  if (s.mode === 'goal') p.push('GOAL MODE ACTIVE: Work autonomously end-to-end. Create a todo_write checklist, execute step by step, verify your work with commands/tests, and do not stop until every checklist item and user goal is verified complete (or genuinely blocked).');
+  if (s.mode === 'goal') p.push('GOAL MODE ACTIVE: Work autonomously end-to-end. Create a todo_write checklist, execute step by step, verify your work with commands/tests, and do not stop until every checklist item and user goal is verified complete (or genuinely blocked). A step that is no longer needed can be taken off or skipped with todo_write.');
   if (s.mode === 'boost') p.push('BOOST MODE ACTIVE: Apply deep architectural reasoning, inspect all edge cases first, run comprehensive verification checks, and audit your own diff/output rigorously before concluding.');
   const cmode = customMode(s);
   if (cmode) p.push(`CUSTOM MODE "${cmode.name}" ACTIVE${cmode.description ? `: ${cmode.description}` : ''}.${cmode.editPaths ? ` You may only change files matching: ${cmode.editPaths.join(', ')}.` : ''}${cmode.body ? `\n${cmode.body}` : ''}`);
@@ -5741,7 +5649,7 @@ Environment: ${envLine(win)}. ${folderLine(s, proj)}${outputNote(s)} Checkout mo
 
 How to work:
 - Look before you leap: list_dir / read_file / find_files (by name) / search_files (inside files) before changing files.${has('edit_file') ? `\n${EDIT_RULE}\n${TEST_RULE}` : ''}${has('edit_file') && branchOf(s.workspace) ? `\n${GIT_RULE}` : ''}
-- For multi-step jobs, keep a task list with todo_write and update it as you go.${loadedGuidance(tools).map((g) => `\n${g}`).join('')}${has('find_tool') && later.length ? `\n- Only the everyday tools are loaded. Call any of these by name, or search with find_tool, and it loads for the rest of the chat (find_tool with no query lists every tool you have, for when the user asks): ${catalogLine(later)}.` : ''}${guides.length ? `\n${guideLine(more)}` : ''}
+- For multi-step jobs, keep a task list with todo_write and update it as you go. A step that is no longer needed can be taken off or skipped with todo_write (give a skip a short reason).${loadedGuidance(tools).map((g) => `\n${g}`).join('')}${has('find_tool') && later.length ? `\n- Only the everyday tools are loaded. Call any of these by name, or search with find_tool, and it loads for the rest of the chat (find_tool with no query lists every tool you have, for when the user asks): ${catalogLine(later)}.` : ''}${guides.length ? `\n${guideLine(more)}` : ''}
 ${downloadRule(s, false)}
 - After changing code, check your work: run the build, tests or the script when the project has them, and fix what breaks. Never say it works without running it.
 ${LIVE_CHECK_RULE}${previewOf(s) ? `\n${previewRule(previewOf(s))}` : ''}
@@ -6298,7 +6206,7 @@ function turnAnchor(s, msgs) {
   // A helper's brief can be a long checklist (the reviewer's): quoted whole after a 10-byte file, gemma4 took it for
   // the file's content. Its first line keeps it on task; the whole brief is its first message anyway.
   const goal = s.subagent ? (String(words[0] || '').split('\n').map((l) => l.trim()).find(Boolean) || '').slice(0, 200) : taskGoal(words);
-  const open = (s.todos || []).filter((t) => t.status !== 'completed').map((t) => t.content);
+  const open = openSteps(s.todos || []).map((t) => t.content);
   return anchorNote({ goal, done: doneSoFar(calls), open, plan: s.mode === 'plan', also: s.subagent ? [] : sentMeanwhile(s) });
 }
 
@@ -6897,7 +6805,7 @@ async function runTurn(s, opts = {}) {
       shipInfo: shipInfoFor(s, run),
       workCheck: workCheckFor(s, run),
       pageAddress: (f) => (s.noFolder ? '' : pageAddress(s, f)),
-      openTodos: () => (s.todos || []).filter((x) => x.status !== 'completed').map((x) => x.content),
+      openTodos: () => openSteps(s.todos || []).map((x) => x.content),
       readFile: async (path) => (await api('/api/fs/read', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, path }), signal: run.ac.signal })).text,
       review: (task) => teamReview(s, run, task),
       askPr: ({ log }) => askAboutPr(s, run, log),
@@ -7272,7 +7180,7 @@ function ghAskCard(tc) {
   if (g.step === 'install') return `<div class="ask-card" data-tc="${esc(tc.id)}">${q(T('This step needs GitHub CLI, and it isn’t installed on this PC. Install it now?'))}<p class="help">${esc(T('It is downloaded from its own GitHub page, checked, and kept in Comedy Harness’s folder. Then you sign in to GitHub and the job goes on.'))}</p><div class="opts">${btn('yes', T('Install GitHub CLI'), true)}${btn('no', T('Not Now'))}</div></div>`;
   return `<div class="ask-card" data-tc="${esc(tc.id)}">${q(T('Sign in to GitHub with this code, and the job goes on by itself:'))}<div class="gh-code"><code class="notranslate">${esc(g.code)}</code><button type="button" class="btn small" data-gh-copy="${esc(g.code)}">${esc(T('Copy'))}</button></div><div class="opts"><a class="btn small primary" href="${esc(g.url)}" target="_blank" rel="noopener">${esc(T('Open GitHub'))}</a>${btn('no', T('Not Now'))}</div></div>`;
 }
-document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-gh-copy]'); if (b) { navigator.clipboard.writeText(b.dataset.ghCopy); toast(T('Copied')); } });
+document.addEventListener('click', async (e) => { const b = e.target.closest?.('[data-gh-copy]'); if (b) { if (await copyPlain(b.dataset.ghCopy)) toast(T('Copied')); else toast(T('Couldn’t copy'), true); } });
 // A tool call to the server. With onChunk, the server streams what the tool prints while it runs (NDJSON: chunk
 // lines, then the result), so a long command shows its output live. Aborting the request stops the command.
 // onNested: the tool calls a run_code script makes, as each starts and ends.
@@ -7395,14 +7303,15 @@ async function executeToolInner(s, tc, run, asst) {
   if (a._raw !== undefined) return { ok: false, output: `Invalid call: the arguments were not valid JSON. Expected: ${signature({ name: tc.name, ...TOOL_DEFS[tc.name] })}` };
   if (tc.name === 'todo_write') {
     const before = new Map((s.todos || []).map((t) => [t.content, t.status]));
-    s.todos = (Array.isArray(a.todos) ? a.todos : []).map((t) => ({ content: String(t.content || ''), status: ['pending', 'in_progress', 'completed'].includes(t.status) ? t.status : 'pending' }));
+    const change = changeSteps(s.todos || [], a);
+    s.todos = change.steps;
     // Your TaskCreated / TaskCompleted hooks (not waited for).
     for (const t of s.todos) {
       if (!before.has(t.content)) runHooksFor(s, 'TaskCreated', { task: t.content, status: t.status });
       if (t.status === 'completed' && before.get(t.content) !== 'completed') runHooksFor(s, 'TaskCompleted', { task: t.content });
     }
     if (state.current?.id === s.id) { state.auxTab = 'todo'; renderAuxPane(); if (s.todos.length) $('#side-panel').classList.remove('hidden'); }
-    return { ok: true, output: `Task list updated (${s.todos.filter((t) => t.status === 'completed').length}/${s.todos.length} done).` };
+    return { ok: true, output: stepsAnswer(change) };
   }
   if (tc.name === 'submit_plan') {
     return { ok: true, output: 'Plan shown to the user. Wait for their approval or feedback.', stop: true };
@@ -8591,7 +8500,7 @@ async function studioClick(e) {
   const quick = e.target.closest('[data-quick-send]');
   if (quick && state.current && !isRunning(state.current.id)) { $('#input').value = quick.dataset.quickSend; send(); return true; }
   const copy = e.target.closest('.studio [data-copy]');
-  if (copy && !getSelection().toString()) { navigator.clipboard.writeText(copy.dataset.copy); toast(copy.dataset.copy.length > 40 ? T('Copied the text') : T('Copied {0}', copy.dataset.copy)); return true; }
+  if (copy && !getSelection().toString()) { if (await copyPlain(copy.dataset.copy)) toast(copy.dataset.copy.length > 40 ? T('Copied the text') : T('Copied {0}', copy.dataset.copy)); else toast(T('Couldn’t copy'), true); return true; }
   return false;
 }
 
@@ -8973,7 +8882,12 @@ const artViewBody = (a) => ({ content: String(shownContent(a) || ''), kind: a.ty
 async function saveAsPdf(title, viewBody) {
   const r = await api('/api/artifact-view', { method: 'POST', body: JSON.stringify(viewBody) }).catch((e) => ({ error: e.message }));
   if (!r.url) { toast(r.error || T('Couldn’t make the page'), true); return; }
-  if (window.comedyDesktop?.printPdf) { const out = await window.comedyDesktop.printPdf(r.url, String(title || 'document').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'document'); if (out) toast(T('Saved {0}', out)); }
+  if (window.comedyDesktop?.printPdf) {
+    try {
+      const out = await window.comedyDesktop.printPdf(r.url, String(title || 'document').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'document');
+      if (out) toast(T('Saved {0}', out));
+    } catch { toast(T('It couldn’t be saved'), true); }
+  }
   else { window.open(r.url, '_blank', 'noopener'); toast(T('Print it from the new tab (Ctrl+P) and choose “Save as PDF”.')); }
 }
 // window.comedy in HTML artifacts (lib/artifactkit.js): their data, asking the AI (you agree once per artifact),
@@ -9339,7 +9253,7 @@ async function openBtw(s, question) {
   if (!box) return;
   box.innerHTML = md(String(answer || '').trim() || '…');
   const copy = $('#modal [data-x=copy]');
-  if (copy) { copy.disabled = false; copy.onclick = () => { navigator.clipboard.writeText(answer); toast('Copied'); }; }
+  if (copy) { copy.disabled = false; copy.onclick = async () => { if (await copyPlain(answer)) toast(T('Copied')); else toast(T('Couldn’t copy'), true); }; }
 }
 
 // ------------------------------------------------------------------ sending
@@ -11010,14 +10924,14 @@ async function exportSessions(ids, withSettings, { format = 'json', sanitize = f
   if (!res.ok) { toast('Export failed', true); return; }
   const name = (res.headers.get('content-disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'comedy-harness-export.json';
   const blob = await res.blob();
-  download(blob, name);
-  toast(`Exported ${ids?.length || 'all'} chat${ids?.length === 1 ? '' : 's'} → ${name}`);
+  const r = await download(blob, name);
+  if (r.saved) toast(ids?.length ? many(ids.length, 'Exported 1 chat → {1}', 'Exported {0} chats → {1}', r.name) : T('Exported every chat → {0}', r.name));
 }
-function download(blob, name) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+// Saves a file of the page. A notice that it was saved comes after this, and only when `saved` is true.
+async function download(blob, name) {
+  const r = await saveFile(blob, name);
+  if (r.failed) toast(T('It couldn’t be saved'), true);
+  return r;
 }
 function exportMarkdown(s) {
   const lines = [`# ${s.title}`, '', `_${T('Exported from Comedy Harness on {0}', new Date().toLocaleString(dateLocale()))}_`, ''];
@@ -11467,10 +11381,10 @@ function nextMode() {
   const order = Object.keys(MODES); const next = order[(order.indexOf(s.mode) + 1) % order.length];
   setMode(next); toast(T(MODES[next].label));
 }
-function copyLastReply() {
+async function copyLastReply() {
   const m = [...(state.current?.messages || [])].reverse().find((x) => x.role === 'assistant' && String(x.content || '').trim());
   if (!m) { toast(T('No reply to copy yet')); return; }
-  navigator.clipboard.writeText(m.content); toast(T('Copied'));
+  if (await copyPlain(m.content)) toast(T('Copied')); else toast(T('Couldn’t copy'), true);
 }
 // A tab of the side panel: shows it, and closes the panel when it is the one that shows already.
 const sideTab = (tab) => () => { const panel = $('#side-panel'); if (state.auxTab === tab && panel && !panel.classList.contains('hidden')) $('#toggle-panel')?.click(); else { panel?.classList.remove('hidden'); $(`[data-aux="${tab}"]`)?.click(); } };
@@ -11667,7 +11581,7 @@ function openSettings(tab = 'general', find = null) {
     about: `
       <p><b>Comedy Harness ${esc(state.info.version)}</b> — local &amp; cloud AI workspace harness with Projects, Customizations, Near-Chat Permissions, Interactive Browser, Reverse Engineer Anything (REA) &amp; CLI runner.</p>
       <p class="muted">No accounts. Your chats &amp; settings live in plain JSON files on this computer:<br><code>${esc(state.info.dataDir)}</code></p>
-      <p class="muted">The terminal CLI is built in: click ${ic('terminal')} at the bottom of the sidebar, type <code>/cli</code>, or run <code>Comedy Harness.cmd cli</code>. It shares these chats and settings.</p>
+      <p class="muted">The terminal CLI is built in: click ${ic('terminal')} at the bottom of the sidebar, type <code>/cli</code>, or run <code>comedy</code>. It shares these chats and settings.</p>
       <p><button class="btn small" id="about-cli">${ic('terminal')} Open Terminal CLI</button></p>`,
   };
   openModal(`<h2>Settings</h2><div class="set-find">${ic('search')}<input type="text" id="s-find" placeholder="${esc(T('Search Settings'))}" aria-label="${esc(T('Search Settings'))}" spellcheck="false" autocomplete="off"></div>
@@ -12221,7 +12135,7 @@ function popMenu(anchor, items, onPick, { cls = '' } = {}) {
   el.className = `menu pop${cls ? ` ${cls}` : ''}`; el.id = 'pop'; el.dataset.for = anchor.id;
   el.innerHTML = items.map((it, i) => (it.sep ? '<div class="m-sep"></div>'
     : it.head ? `<div class="m-head">${esc(it.head)}</div>` // a group's name (the project panel's Run on, Workspace…)
-    : `<div class="m-item${it.disabled ? ' dis' : ''}" data-i="${i}">${it.icon ? `<span class="mi-ico">${it.icon}</span>` : ''}<div class="mi-text">${it.badge ? `<span class="mi-title"><b>${esc(it.label)}</b><span class="pp-rec">${esc(it.badge)}</span></span>` : `<b${it.nt ? ' class="notranslate"' : ''}>${esc(it.label)}</b>`}${it.desc ? `<small${it.nt ? ' class="notranslate"' : ''}>${esc(it.desc)}</small>` : ''}</div>${it.side ? `<button type="button" class="mi-side" data-side title="${esc(it.side.title || '')}" aria-label="${esc(it.side.title || '')}">${it.side.icon}</button>` : ''}${it.sel ? '<span class="mi-check">✓</span>' : ''}</div>`)).join(''); // nt: a name or a command, never translated
+    : `<div class="m-item${it.disabled ? ' dis' : ''}${it.danger ? ' danger' : ''}" data-i="${i}">${it.icon ? `<span class="mi-ico">${it.icon}</span>` : ''}<div class="mi-text">${it.badge ? `<span class="mi-title"><b>${esc(it.label)}</b><span class="pp-rec">${esc(it.badge)}</span></span>` : `<b${it.nt ? ' class="notranslate"' : ''}>${esc(it.label)}</b>`}${it.desc ? `<small${it.nt ? ' class="notranslate"' : ''}>${esc(it.desc)}</small>` : ''}</div>${it.side ? `<button type="button" class="mi-side" data-side title="${esc(it.side.title || '')}" aria-label="${esc(it.side.title || '')}">${it.side.icon}</button>` : ''}${it.sel ? '<span class="mi-check">✓</span>' : ''}</div>`)).join(''); // nt: a name or a command, never translated
   document.body.append(el);
   placePop(el, anchor, 'down', 'left');
   // (side: the small button on the right of an item, like a script's Edit)
@@ -12586,7 +12500,7 @@ function topbarItems() {
     { label: 'Open in VS Code', run: () => launchIde(ws, 'vscode') },
     { label: state.info.platform === 'win32' ? T('Open Folder in Explorer') : T('Open Folder in {0}', T(osWords(state.info.platform).files)), run: () => launchIde(ws, 'explorer') },
     { sep: true },
-    { label: 'Copy Working Folder Path', run: () => { if (!ws) { toast('No Project: this chat has no working folder.'); return; } navigator.clipboard.writeText(ws); toast('Copied path'); } },
+    { label: 'Copy Working Folder Path', run: async () => { if (!ws) { toast('No Project: this chat has no working folder.'); return; } if (await copyPlain(ws)) toast(T('Copied path')); else toast(T('Couldn’t copy'), true); } },
     { label: 'Open Customizations…', run: () => openCustomizationsModal() },
     { label: 'Add Project…', run: () => openProjectModal() },
     { label: 'Environments…', run: () => openEnvironments(s) },
@@ -12919,7 +12833,7 @@ async function openCustomizationsModal(tab = 'skills') {
     <p class="sub" style="margin:0 0 10px">MCP (Model Context Protocol) servers give every AI more tools. Add one with the command line from its README (like <code>npx -y @modelcontextprotocol/server-memory</code>) or its URL; any AI can also add one itself with your OK. Their tools are named mcp_&lt;server&gt;_&lt;tool&gt; and ask before they run, except in Turbo.</p>
     <label class="check" style="margin:0 0 10px"><input type="checkbox" id="cu-mcp-sampling" ${state.settings.mcpSampling !== false ? 'checked' : ''}> <span>Let MCP servers ask the AI for an answer (sampling), with the model you used last.</span></label>
     <div class="cust-grid">${cgCard}${listed.map((m) => `<div class="cust-card">
-      <div class="cust-card-head"><span class="notranslate">${esc(m.title || m.name)}</span><span class="cust-badge">${esc(Tl(badge(m)))}</span></div>
+      <div class="cust-card-head"><span class="notranslate">${esc(m.title || m.label || m.name)}</span><span class="cust-badge">${esc(Tl(badge(m)))}</span></div>
       <p class="${m.source === 'built-in' ? '' : 'mono'}">${esc((m.source === 'built-in' ? trUi(m.command) : m.command) || m.url || '(configured)')}${(m.envKeys || []).length ? esc(`  ·  ${m.envKeys.map((k) => `${k}=…`).join(' ')}`) : ''}${(m.headerKeys || []).length ? esc(`  ·  headers: ${m.headerKeys.join(', ')}`) : ''}</p>
       <p>${esc(stateText(m))}${m.signedIn ? ` · ${esc(T('signed in'))}` : ''}</p>
       ${n(m) ? `<p class="mono">${moreList(m.tools.map((t, i) => `${i ? ', ' : ''}${esc(t.tool)}`), 12, `mcp:${m.name}`)}</p>` : ''}
@@ -13978,7 +13892,7 @@ function liveStatus(s, m) {
   if (t) {
     const a = t.args || {};
     if (t.name.startsWith('rea_')) return ['Analyzing', `REA ${t.name.slice(4).replace(/_/g, ' ')}`];
-    if (MCP_INFO.has(t.name)) return ['Working', `${MCP_INFO.get(t.name).server}: ${MCP_INFO.get(t.name).tool}`];
+    if (MCP_INFO.has(t.name)) return ['Working', `${MCP_INFO.get(t.name).label}: ${MCP_INFO.get(t.name).tool}`];
     if (t.name === 'manage_mcp') return ['Working', `MCP servers${a.name ? `: ${a.name}` : ''}`];
     switch (t.name) {
       case 'read_file': return ['Analyzing', `reading ${baseName(a.path)}`];
@@ -14040,7 +13954,7 @@ function renderLiveHint(s) {
 
 // Copy picture, Save picture and Copy link address: the same in the picture viewer and the right-click menu.
 const copyPic = async (src, size) => { try { await copyPicture(src, size); toast(T('Picture copied')); } catch (e) { toast(T('The picture couldn’t be copied: {0}', trUi(e.message)), true); } };
-const savePic = async (src, name) => { try { toast(T('Saved {0} to your downloads', await savePicture(src, name, download))); } catch (e) { toast(T('The picture couldn’t be saved: {0}', trUi(e.message)), true); } };
+const savePic = async (src, name) => { try { const r = await savePicture(src, name, download); if (r.saved) toast(T('Saved {0}', r.name)); } catch (e) { toast(T('The picture couldn’t be saved: {0}', trUi(e.message)), true); } };
 const copyLink = async (url) => toast(...((await copyPlain(url)) ? [T('Link copied')] : [T('Couldn’t copy'), true]));
 Object.assign(viewerActs, { copy: copyPic, save: savePic, link: copyLink });
 // The picture under the mouse: in the chat, in the message box, in an answer, or open in the viewer.
@@ -14072,8 +13986,8 @@ document.addEventListener('contextmenu', (e) => {
   const msgEl = t.closest('.msg');
   const items = [];
   if (field) {
-    items.push({ label: 'Cut', key: 'Ctrl+X', dis: !selected, run: () => { navigator.clipboard.writeText(selected); field.setRangeText('', field.selectionStart, field.selectionEnd, 'start'); field.dispatchEvent(new Event('input', { bubbles: true })); } });
-    items.push({ label: 'Copy', key: 'Ctrl+C', dis: !selected, run: () => navigator.clipboard.writeText(selected) });
+    items.push({ label: 'Cut', key: 'Ctrl+X', dis: !selected, run: async () => { if (!(await copyPlain(selected))) { toast(T('Couldn’t copy'), true); return; } field.setRangeText('', field.selectionStart, field.selectionEnd, 'start'); field.dispatchEvent(new Event('input', { bubbles: true })); } });
+    items.push({ label: 'Copy', key: 'Ctrl+C', dis: !selected, run: async () => { if (!(await copyPlain(selected))) toast(T('Couldn’t copy'), true); } });
     items.push({ label: 'Paste', key: 'Ctrl+V', run: async () => { try { const text = await navigator.clipboard.readText(); field.focus(); field.setRangeText(text, field.selectionStart, field.selectionEnd, 'end'); field.dispatchEvent(new Event('input', { bubbles: true })); } catch { toast('Paste was blocked. Use Ctrl+V instead.', true); } } });
     items.push({ sep: true }, { label: 'Select All', key: 'Ctrl+A', run: () => { field.focus(); field.select(); } });
   } else if (sessionEl && state.sessions.some((x) => x.id === (sessionEl.dataset.id || sessionEl.dataset.openId))) {
@@ -14107,10 +14021,10 @@ document.addEventListener('contextmenu', (e) => {
     if (pic) items.push({ label: 'Copy Picture', run: () => copyPic(pic.src, pic.size) }, { label: 'Save Picture', run: () => savePic(pic.src, pic.name) });
     if (/^(?:https?|mailto):/i.test(to)) items.push(...(link ? [{ label: 'Open Link', run: () => link.click() }] : []), { label: 'Copy Link Address', run: () => copyLink(to.replace(/^mailto:/i, '')) });
     if (items.length && (selected || msgEl)) items.push({ sep: true });
-    if (selected) items.push({ label: 'Copy', key: 'Ctrl+C', run: () => navigator.clipboard.writeText(selected) });
+    if (selected) items.push({ label: 'Copy', key: 'Ctrl+C', run: async () => { if (!(await copyPlain(selected))) toast(T('Couldn’t copy'), true); } });
     if (msgEl && state.current) {
       const m = state.current.messages.find((x) => `m-${x.id}` === msgEl.id);
-      if (m?.content) items.push({ label: 'Copy Whole Message', run: () => { navigator.clipboard.writeText(m.content); toast('Copied'); } });
+      if (m?.content) items.push({ label: 'Copy Whole Message', run: async () => { if (await copyPlain(m.content)) toast(T('Copied')); else toast(T('Couldn’t copy'), true); } });
       // The AI's file changes since one of your messages can be undone from it (lib/checkpoints.js).
       if (m?.role === 'user' && state.current.fileChanges?.length && !isRunning(state.current.id)) items.push({ label: 'Undo File Changes from Here…', run: () => rewindChat(state.current, m.id) });
       if (m && m.role !== 'event') items.push({ label: 'Fork Chat from Here', run: () => forkChat(state.current, m.id) });
@@ -14236,11 +14150,11 @@ async function autoMemory(s, model) {
 // Memory files: a small JSON file with just the memories, so they can move between devices or be backed up
 // without exporting chats or settings.
 const MEMORY_FORMAT = 'comedy-harness-memory';
-function exportMemories() {
+async function exportMemories() {
   const memories = (state.settings.memories || []).map(({ text, category, source, created, updated, muted, project, topic, core }) => ({ text, category, source, created, ...(updated ? { updated } : {}), ...(muted ? { muted: true } : {}), ...(project ? { project } : {}), ...(topic ? { topic } : {}), ...(core !== undefined ? { core } : {}) }));
   const name = `comedy-harness-memory-${new Date().toISOString().slice(0, 10)}.json`;
-  download(new Blob([JSON.stringify({ format: MEMORY_FORMAT, version: 1, exported: new Date().toISOString(), memories }, null, 2)], { type: 'application/json' }), name);
-  toast(many(memories.length, 'Exported 1 memory → {1}', 'Exported {0} memories → {1}', name));
+  const r = await download(new Blob([JSON.stringify({ format: MEMORY_FORMAT, version: 1, exported: new Date().toISOString(), memories }, null, 2)], { type: 'application/json' }), name);
+  if (r.saved) toast(many(memories.length, 'Exported 1 memory → {1}', 'Exported {0} memories → {1}', r.name));
 }
 // Accepts a memory file, a full Comedy Harness export that includes settings, a JSON list, or plain text (one memory per line).
 // Merges: nothing is removed, and a memory that says the same as an existing one is skipped.
@@ -14313,12 +14227,17 @@ function openMemory(edit) {
     <label class="mm-row" style="border:0;padding:0 0 12px"><span>Auto-Memory<small>Saves lasting things you tell it about yourself: facts, preferences and standing rules (“always…”, “from now on…”). Questions, searches and one-off tasks are never saved and don’t cost an extra model call.</small></span><input type="checkbox" class="switch" id="mem-auto" ${state.settings.autoMemory ? 'checked' : ''}></label>
     ${rows || '<p class="empty-note">Nothing remembered yet. Add something, turn on auto-memory, or just tell the agent “remember that…”.</p>'}
     <input type="file" id="mem-file" accept=".json,.txt,.md,application/json,text/plain" hidden>
-    <div class="modal-actions">${list.length ? '<button class="btn danger" data-x="clear">Forget Everything</button>' : ''}${list.length >= 3 ? '<button class="btn" data-x="tidy">Tidy Up…</button>' : ''}${list.length >= 2 ? `<button class="btn" data-x="dream">${esc(T('Consolidate Now'))}</button>` : ''}<button class="btn" data-x="import" title="Add memories from a memory file. Nothing you have is removed.">${ic('upload')} Import</button>${list.length ? `<button class="btn" data-x="export" title="Save Your Memories to a File">${ic('download')} Export</button>` : ''}<span class="spacer"></span><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="new">Add Memory</button></div>`, (el) => {
+    <div class="modal-actions"><button class="btn" id="mem-more" data-x="more" data-pop aria-haspopup="menu">${esc(T('More'))} ${ic('chev')}</button><span class="spacer"></span><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="new">Add Memory</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = closeModal;
-    const exp = el.querySelector('[data-x=export]');
-    if (exp) exp.onclick = () => exportMemories();
     const file = $('#mem-file', el);
-    el.querySelector('[data-x=import]').onclick = () => file.click();
+    const more = el.querySelector('[data-x=more]');
+    more.onclick = () => popMenu(more, [
+      ...(list.length >= 3 ? [{ key: 'tidy', icon: ic('sparkles'), label: T('Tidy Up…'), desc: T('A model merges what says the same thing. You see it first.') }] : []),
+      ...(list.length >= 2 ? [{ key: 'dream', icon: ic('layers'), label: T('Consolidate Now'), desc: T('The same without a model: repeats, disagreements, expired ones.') }] : []),
+      ...(list.length >= 2 ? [{ sep: true }] : []),
+      { key: 'import', icon: ic('upload'), label: T('Import…'), desc: T('Add memories from a memory file. Nothing you have is removed.') },
+      ...(list.length ? [{ key: 'export', icon: ic('download'), label: T('Export…'), desc: T('Save your memories to a file.') }, { sep: true }, { key: 'clear', icon: ic('trash'), label: T('Forget Everything'), danger: true }] : []),
+    ], (it) => ({ import: () => file.click(), export: () => exportMemories(), dream, tidy, clear }[it.key]()), { cls: 'mem-menu' });
     file.onchange = async () => {
       if (!file.files.length) return;
       try {
@@ -14331,9 +14250,8 @@ function openMemory(edit) {
     $('#mem-auto', el).onchange = (e) => putSettings({ autoMemory: e.target.checked });
     $('#mem-tidy', el).onchange = (e) => putSettings({ memoryTidy: e.target.checked });
     $('#mem-dream', el).onchange = (e) => putSettings({ memoryConsolidation: e.target.checked });
-    const dream = el.querySelector('[data-x=dream]');
-    if (dream) dream.onclick = async () => {
-      dream.disabled = true;
+    const dream = async () => {
+      more.disabled = true;
       // First what it would change (nothing is written), then the same pass for real.
       const r = await api('/api/memories/consolidate', { method: 'POST', body: JSON.stringify({ dryRun: true }) }).catch((e) => ({ ok: false, error: e.message }));
       if (!r.ok) { toast(r.skipped === 'already_running' ? T('Consolidation is already running.') : r.error || T('It didn’t work.'), true); openMemory(); return; }
@@ -14348,9 +14266,8 @@ function openMemory(edit) {
       }
       openMemory();
     };
-    const tidy = el.querySelector('[data-x=tidy]');
-    if (tidy) tidy.onclick = async () => {
-      tidy.disabled = true; tidy.textContent = T('Tidying…');
+    const tidy = async () => {
+      more.disabled = true; more.textContent = T('Tidying…');
       const r = await api('/api/memories/tidy', { method: 'POST', body: JSON.stringify({ model: activeModel() ? `${activeModel().provider}:${activeModel().name}` : '' }) }).catch((e) => ({ ok: false, error: e.message }));
       if (!r.ok) { toast(r.error, true); openMemory(); return; }
       if (!r.merges.length && !r.drops.length) { toast(T('Nothing to tidy: no repeats or outdated memories found.')); openMemory(); return; }
@@ -14358,8 +14275,7 @@ function openMemory(edit) {
       if (await confirmDialog(T('Tidy memories?'), body, T('Apply'))) { await api('/api/memories/tidy', { method: 'POST', body: JSON.stringify({ apply: true, merges: r.merges, drops: r.drops }) }); state.settings = await api('/api/settings'); }
       openMemory();
     };
-    const clear = el.querySelector('[data-x=clear]');
-    if (clear) clear.onclick = async () => { if (await confirmDialog('Forget everything?', `All ${list.length} memories will be deleted. This can’t be undone.`, 'Forget Everything')) await putSettings({ memories: [] }); openMemory(); };
+    const clear = async () => { if (await confirmDialog('Forget everything?', `All ${list.length} memories will be deleted. This can’t be undone.`, 'Forget Everything')) await putSettings({ memories: [] }); openMemory(); };
     const box = $('#mem-rows', el);
     const drawRows = () => {
       if (!box) return;
@@ -14558,7 +14474,7 @@ function bindEvents() {
         const v = read();
         if (v.updateFeed && !/^https:\/\//i.test(v.updateFeed)) { toast(T('The update feed must be an https address.'), true); return; }
         await putSettings({ desktop: v });
-        const warn = await window.comedyDesktop.applyDesktop().catch(() => '');
+        const warn = await window.comedyDesktop.applyDesktop().catch((e) => e?.message || T('It didn’t work.'));
         closeModal(); toast(warn || T('Saved'), !!warn);
       };
       el.querySelector('[data-x=check]').onclick = async () => {
@@ -15025,7 +14941,11 @@ function bindEvents() {
     const starter = e.target.closest('.starter');
     if (starter) { input.value = starter.dataset.prompt; autosize(); input.focus(); return; }
     const copyCode = e.target.closest('.copy-code');
-    if (copyCode) { navigator.clipboard.writeText(copyCode.closest('.code-wrap').querySelector('code').textContent); copyCode.textContent = 'Copied!'; setTimeout(() => { copyCode.textContent = 'Copy'; }, 1200); return; }
+    if (copyCode) {
+      if (await copyPlain(copyCode.closest('.code-wrap').querySelector('code').textContent)) { copyCode.textContent = T('Copied!'); setTimeout(() => { copyCode.textContent = T('Copy'); }, 1200); }
+      else toast(T('Couldn’t copy'), true);
+      return;
+    }
     const run = s && state.running.get(s.id);
     const fk = e.target.closest('[data-fork]');
     if (fk && fk.dataset.fork && (state.loaded.has(fk.dataset.fork) || state.sessions.some((x) => x.id === fk.dataset.fork))) { openSession(fk.dataset.fork); return; }
@@ -15057,7 +14977,7 @@ function bindEvents() {
     if (traceDo) {
       const tm = s.messages.find((x) => `m-${x.id}` === e.target.closest('.msg')?.id); if (!tm) return;
       const { task, events } = turnTrace(s, tm);
-      if (traceDo === 'copy') { navigator.clipboard.writeText(renderTrace(events, {})); toast('Copied'); }
+      if (traceDo === 'copy') { if (await copyPlain(renderTrace(events, {}))) toast(T('Copied')); else toast(T('Couldn’t copy'), true); }
       else download(new Blob([traceJsonl(task, events, { chat: s.id, model: tm.model || null, ...traceSummary(events) })], { type: 'application/x-ndjson' }), `trace-${new Date(tm.ts || Date.now()).toISOString().slice(0, 16).replace(/[T:]/g, '-')}.jsonl`);
       return;
     }
@@ -15065,7 +14985,7 @@ function bindEvents() {
     if (!act) return;
     const id = e.target.closest('.msg').id.slice(2);
     const m = s.messages.find((x) => x.id === id);
-    if (act === 'copy') { navigator.clipboard.writeText(m.role === 'assistant' ? plainReply(m) : m.content || ''); toast('Copied'); }
+    if (act === 'copy') { if (await copyPlain(m.role === 'assistant' ? plainReply(m) : m.content || '')) toast(T('Copied')); else toast(T('Couldn’t copy'), true); }
     if (act === 'quote' && m) { const t = messageQuoteText(m); if (t) addQuote({ text: cleanQuote(t, 4000), msg: m.id, role: m.role === 'user' ? 'user' : 'assistant', whole: true }); return; }
     if (act === 'regen-with' && m) { retryWithMenu(e.target.closest('[data-act]'), s, m); return; }
     if (act === 'fork' && m) { forkChat(s, m.id); return; }
@@ -15119,4 +15039,4 @@ function bindEvents() {
   window.addEventListener('beforeunload', (e) => { if (state.running.size) { e.preventDefault(); e.returnValue = ''; } });
 }
 
-init().catch((e) => { document.body.innerHTML = `<pre style="padding:20px">Comedy Harness failed to start:\n${esc(e.stack || e.message)}\n\nIs the server running? Start it with “Comedy Harness.cmd”.</pre>`; });
+init().catch((e) => { document.body.innerHTML = `<pre style="padding:20px">Comedy Harness failed to start:\n${esc(e.stack || e.message)}\n\nClose it and open it again. In a browser, start it with “comedy serve” first.</pre>`; });

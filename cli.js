@@ -15,8 +15,7 @@ import { systemNode } from './lib/lsp.js';
 import { rtkStatus } from './lib/rtk.js';
 import { codegraphStatus, codegraphIndex } from './lib/codegraph.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS } from './public/extra-tools.js';
-import { runDoctor, writeClipboard } from './lib/desktoptools.js';
-import { noDumpStatus } from './lib/nodump.js';
+import { writeClipboard } from './lib/desktoptools.js';
 import { studioSlashParse, runStudioSlash, studioPendingAnswer, OFFICE_KINDS } from './lib/clistudio.js';
 import { probeGhCli, ghSetupRequiredError } from './lib/github.js';
 import { releaseEnv, releasePullCommand } from './lib/selfupdate.js';
@@ -41,6 +40,7 @@ import { commandsFor, findCommand, didYouMean, commandOf, isToneTag } from './pu
 import { toolListing, listAsked, moreLike } from './public/toollist.js';
 import { writeCiWorkflow } from './lib/forge.js';
 import { NEW_CHAT, isUnnamed } from './public/chattitle.js';
+import { changeSteps, openSteps, stepsAnswer, TODO_TOOL } from './public/tasklist.js';
 import * as gitx from './lib/git.js';
 import { fileURLToPath as toPath } from 'node:url';
 import fs from 'node:fs';
@@ -464,7 +464,7 @@ const CLI_TOOL_DEFS = [
   { name: 'notebook_edit', description: 'Change one cell of a Jupyter notebook (.ipynb): replace its source, insert a new cell after it, or delete it. read_file shows a notebook as numbered cells.', parameters: { type: 'object', properties: { path: { type: 'string' }, cell: { type: 'integer', description: 'Cell number from read_file (1 = first); 0 with insert puts the new cell first' }, action: { type: 'string', enum: ['replace', 'insert', 'delete'] }, source: { type: 'string', description: 'The cell text (replace and insert)' }, cell_type: { type: 'string', enum: ['code', 'markdown', 'raw'] } }, required: ['path', 'cell'] } },
   { name: 'create_artifact', description: 'Save an artifact in .comedy/artifacts (the app shows it in its Artifacts pane). type: markdown (a report), html (an interactive page), mermaid (a diagram), chart (content is a Chart.js config in JSON: { "type": "bar", "data": { "labels": [...], "datasets": [{ "label": "...", "data": [...] }] } }), table (CSV with a header line, or JSON rows), slides (Markdown, one slide per part between lines with only ---). The same title again saves a new version.', parameters: { type: 'object', properties: { title: { type: 'string' }, type: { type: 'string', enum: ['markdown', 'html', 'mermaid', 'chart', 'table', 'slides'] }, content: { type: 'string' }, summary: { type: 'string' }, placement: { type: 'string', enum: ['pane', 'inline'], description: 'inline: a small widget shown in the app\'s chat (html, chart, table, mermaid; at most 450 px tall)' } }, required: ['title', 'content'] } },
   { name: 'create_skill', description: 'Save a reusable guide (SKILL.md): in the project (.agents/skills, the default) or for every project of this user (scope user).', parameters: { type: 'object', properties: { name: { type: 'string' }, description: { type: 'string' }, content: { type: 'string' }, scope: { type: 'string', enum: ['workspace', 'user'] } }, required: ['name', 'content'] } },
-  { name: 'todo_write', description: 'Create or update the task list shown to the user. Send the full list each time.', parameters: { type: 'object', properties: { todos: { type: 'array', items: { type: 'object', properties: { content: { type: 'string' }, status: { type: 'string', enum: ['pending', 'in_progress', 'completed'] } }, required: ['content', 'status'] } } }, required: ['todos'] } },
+  { name: 'todo_write', ...TODO_TOOL },
   { name: 'ask_user', description: ASK_USER_DESCRIPTION, parameters: ASK_USER_PARAMS },
   { name: 'wrap_up', description: WRAP_UP_DESCRIPTION, parameters: WRAP_UP_PARAMS },
   { name: 'mark_chapter', description: MARK_CHAPTER_DESCRIPTION, parameters: MARK_CHAPTER_PARAMS },
@@ -542,7 +542,7 @@ async function loadCliMcp(workspace, wait = 15000) {
     CLI_MCP.clear();
     for (const d of mcpDefs(r.servers)) {
       CLI_TOOL_DEFS.push({ name: d.name, description: d.description, parameters: d.parameters });
-      CLI_MCP.set(d.name, { server: d.server, tool: d.tool, readOnly: d.readOnly, prefix: `mcp_${r.servers.find((x) => x.name === d.server)?.slug || ''}` });
+      CLI_MCP.set(d.name, { server: d.server, label: d.label, tool: d.tool, readOnly: d.readOnly, prefix: `mcp_${r.servers.find((x) => x.name === d.server)?.slug || ''}` });
     }
     cliMcpServers = r.servers;
     // A server set up with alwaysLoad (CodeGraph in an indexed project) has its tools loaded from the start.
@@ -550,7 +550,7 @@ async function loadCliMcp(workspace, wait = 15000) {
     return r.servers;
   } catch { return []; }
 }
-const cliMcpSummary = () => cliMcpServers.filter((x) => (x.toolDefs || []).length).map((x) => ({ name: x.name, tools: x.toolDefs.length, prefix: `mcp_${x.slug}_*` }));
+const cliMcpSummary = () => cliMcpServers.filter((x) => (x.toolDefs || []).length).map((x) => ({ name: x.label || x.name, tools: x.toolDefs.length, prefix: `mcp_${x.slug}_*` }));
 // A built-in server's own short note (CodeGraph in an indexed project: explore first), when its tools are loaded.
 const cliBuiltInNotes = (mode) => (mode === 'chat' ? '' : cliMcpServers.filter((x) => x.builtIn && x.alwaysLoad && x.instructions && (x.toolDefs || []).length).map((x) => `\n${x.instructions}`).join(''));
 // REA (Reverse Engineer Anything), built in: the installed REA's tools join the catalog as rea_<name> (loadCliRea).
@@ -1380,7 +1380,7 @@ function cliNeedsConfirm(perm, toolName, args, workspace) {
   }
   if (perm === 'all') return false;
   if (toolName === 'mcp_codegraph_explore') return perm === 'ask' ? 'READ' : false; // the built-in CodeGraph only reads its index (public/approval.js)
-  if (CLI_MCP.has(toolName)) return `MCP TOOL from "${CLI_MCP.get(toolName).server}"`; // Comedy Harness cannot tell what it does
+  if (CLI_MCP.has(toolName)) return `MCP TOOL from "${CLI_MCP.get(toolName).label}"`; // Comedy Harness cannot tell what it does
   if (CLI_READ_ONLY.has(toolName)) return perm === 'ask' ? 'READ' : false;
   // REA: looking at files and apps is like reading; running or attaching to programs, devices, writing files asks.
   if (toolName.startsWith('rea_')) return perm === 'ask' ? 'READ' : CLI_REA_RISKY.has(toolName) ? 'RUNS OR CHANGES THINGS' : false;
@@ -1535,15 +1535,17 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
   if (tc.name === 'listen_to_sound') return cliListen(a, rec);
   if (tc.name === VIEW_IMAGE_TOOL) return cliViewImage(a, rec);
   if (tc.name === 'todo_write') {
-    const todos = (Array.isArray(a.todos) ? a.todos : []).filter((t) => t?.content).map((t) => ({ content: String(t.content), status: ['pending', 'in_progress', 'completed'].includes(t.status) ? t.status : 'pending' }));
-    const before = new Map((rec?.session?.todos || []).map((t) => [t.content, t.status]));
+    const now = rec?.session?.todos || [];
+    const before = new Map(now.map((t) => [t.content, t.status]));
+    const change = changeSteps(now, a);
+    const todos = change.steps;
     for (const t of todos) { // your TaskCreated / TaskCompleted hooks (not waited for)
       if (!before.has(t.content)) cliHooks('TaskCreated', { session_id: rec?.id || 'cli', task: t.content, status: t.status }, workspace).catch(() => {});
       if (t.status === 'completed' && before.get(t.content) !== 'completed') cliHooks('TaskCompleted', { session_id: rec?.id || 'cli', task: t.content }, workspace).catch(() => {});
     }
     rec?.todos(todos);
     console.log(formatTodoList(todos));
-    return { ok: true, output: `Task list updated (${todos.filter((t) => t.status === 'completed').length}/${todos.length} done).` };
+    return { ok: true, output: stepsAnswer(change) };
   }
   if (tc.name === 'ask_user') { // with what each option means, its preview, the recommended one, several picks, several questions (public/turnend.js)
     const specs = askSpecs(a);
@@ -2380,7 +2382,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     shipInfo: (folder) => cliShipInfo(workspace, folder),
     workCheck: async (files, renames) => srv.workCheck(workspace, files, renames),
     pageAddress: async (f) => pageAt(await srv.previewUrlFor(workspace).catch(() => ''), workspace, f),
-    openTodos: () => (rec?.session?.todos || []).filter((x) => x.status !== 'completed').map((x) => x.content),
+    openTodos: () => openSteps(rec?.session?.todos || []).map((x) => x.content),
     readFile: async (p) => fs.readFileSync(path.resolve(workspace, p), 'utf8'),
     // The teamwork reviewer: a helper that reads and runs, never edits (cliHarnessTool delegate_task, review: true).
     review: async (task) => {
@@ -2886,17 +2888,7 @@ async function main() {
     process.exit(0);
   }
   if (cmd === 'doctor') {
-    const [ghAuth, cg] = await Promise.all([
-      srv.github.authStatus(true).catch(() => null),
-      codegraphStatus(workspace).catch(() => null),
-    ]);
-    const doc = await runDoctor({
-      workspace, ollamaUrl: srv.settings.ollamaUrl, githubAuth: ghAuth, githubUseCli: srv.settings.githubUseCli !== false,
-      codegraphStatus: cg ? { installed: cg.found, version: cg.version, indexed: cg.project?.indexed, files: cg.project?.files } : null,
-      rtkStatus: { ...rtkStatus(), enabled: srv.settings.customizations?.rtk?.enabled !== false },
-      sandboxStatus: sandboxStatus(srv.DATA),
-      environmentsCount: (srv.settings.environments || []).filter((e) => !e.archived).length,
-    });
+    const doc = await srv.setupCheck(workspace); // the app's own (server.js), so both say the same
     console.log(`${C.bold}${C.accent}Comedy Harness Doctor${C.reset} (${doc.summary})`);
     for (const c of doc.checks) {
       const tag = c.status === 'ok' ? `${C.ok}✓${C.reset}` : c.status === 'warn' ? `${C.warn}!${C.reset}` : `${C.dim}·${C.reset}`;
@@ -3334,7 +3326,7 @@ ${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${
     // What the app's agents get too: the mode's own line, teamwork, the memories, the project's rules files and the
     // user's custom instructions (before, the terminal knew none of them).
     const cm = modeFor(workspace, mode); // a custom mode (lib/modes.js): its own line and extra system prompt
-    const modeLine = mode === 'goal' ? 'GOAL MODE ACTIVE: Work autonomously end-to-end. Create a todo_write checklist, execute step by step, verify your work with commands/tests, and do not stop until every checklist item and user goal is verified complete (or genuinely blocked).'
+    const modeLine = mode === 'goal' ? 'GOAL MODE ACTIVE: Work autonomously end-to-end. Create a todo_write checklist, execute step by step, verify your work with commands/tests, and do not stop until every checklist item and user goal is verified complete (or genuinely blocked). A step that is no longer needed can be taken off or skipped with todo_write.'
       : mode === 'boost' ? 'BOOST MODE ACTIVE: Apply deep architectural reasoning, inspect all edge cases first, run comprehensive verification checks, and audit your own diff/output rigorously before concluding.'
         : cm ? `CUSTOM MODE "${cm.name}" ACTIVE${cm.description ? `: ${cm.description}` : ''}.` : '';
     const team = agent && !local && (!cm || modeAllowsTool(cm, 'delegate_task')) ? 'Teamwork: for a large job with independent parts, give a part to a helper with delegate_task (complete instructions in the task text).' : '';
@@ -4388,9 +4380,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           try { return say(await cliReaLook(arg, workspace)); } catch (e) { return sayErr(e.message); }
         }
         case '/doctor': {
-          const ghAuth = await srv.github.authStatus(true).catch(() => null);
-          const nd = process.platform === 'win32' ? null : { ...(await noDumpStatus()), reason: srv.noDumpApply?.reason || '' };
-          const doc = await runDoctor({ workspace, ollamaUrl: srv.settings.ollamaUrl, githubAuth: ghAuth, githubUseCli: srv.settings.githubUseCli !== false, rtkStatus: { ...rtkStatus(), enabled: srv.settings.customizations?.rtk?.enabled !== false }, sandboxStatus: sandboxStatus(srv.DATA), coreDumpStatus: nd, environmentsCount: (srv.settings.environments || []).filter((e) => !e.archived).length });
+          const doc = await srv.setupCheck(workspace);
           const plain = [`Doctor (${doc.summary})`];
           const styled = [`${C.bold}${C.accent}Doctor${C.reset} (${doc.summary})`];
           for (const ch of doc.checks) {

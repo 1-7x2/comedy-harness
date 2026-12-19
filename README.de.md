@@ -26,7 +26,19 @@
 
 ### Installation
 
-Lade das neueste Setup unter [Releases](https://github.com/1-7x2/comedy-harness/releases/latest) herunter:
+**Windows**, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.ps1 | iex
+```
+
+**macOS** und **Linux**, in einem Terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.sh | sh
+```
+
+Das lädt das Setup der neuesten Version herunter, prüft es und öffnet es. Führe es jederzeit wieder aus, um die neueste Version zu bekommen. Oder lade eine Datei selbst unter [Releases](https://github.com/1-7x2/comedy-harness/releases/latest) herunter:
 
 | Plattform | Download |
 | --- | --- |
@@ -37,18 +49,9 @@ Lade das neueste Setup unter [Releases](https://github.com/1-7x2/comedy-harness/
 
 Die Setups sind noch nicht codesigniert, deshalb warnen Windows oder macOS dich beim ersten Öffnen eventuell. `SHA256SUMS` in jedem Release listet die Prüfsumme jeder Datei.
 
-Das Setup bietet auch Ollama, Obsidian, Git und GitHub CLI an, richtet REA, CodeGraph und RTK ein und zeigt, wie man sie benutzt. Mehr unter [Setup und Deinstallation](docs/de/install.md#the-setup-and-the-uninstaller).
+Das Setup bietet auch Ollama, Obsidian, Git und GitHub CLI an, richtet CodeGraph und RTK ein und zeigt, wie man sie benutzt. Mehr unter [Setup und Deinstallation](docs/de/install.md#the-setup-and-the-uninstaller).
 
-Oder starte es aus dem Quellcode mit [Node.js](https://nodejs.org) 20 oder neuer:
-
-```bash
-git clone https://github.com/1-7x2/comedy-harness.git
-cd comedy-harness
-node server.js                 # the browser version, on http://127.0.0.1:7777
-npm install && npm run app     # the desktop app, from source
-```
-
-Unter Windows doppelklickst du `Comedy Harness.cmd`: Es öffnet die Desktop-App, wenn sie gebaut ist, sonst die Browserversion. Die Terminal-CLI ist mit dabei (`"Comedy Harness.cmd" cli`). Mehr dazu unter [Installieren und starten](docs/de/install.md).
+Die Terminal-CLI ist mit dabei: Tippe `comedy` in ein Terminal. Mehr dazu unter [Installieren und starten](docs/de/install.md).
 
 ### Modelle
 
@@ -81,7 +84,7 @@ Siehe [alle Funktionen](docs/de/features.md#what-it-does).
 
 | Seite | Was drinsteht |
 | --- | --- |
-| [Installieren und starten](docs/de/install.md) | Die App starten, sie bauen, die Installationsprogramme, Umzug auf ein anderes Gerät |
+| [Installieren und starten](docs/de/install.md) | Installieren, starten, Setup und Deinstallation, Umzug auf ein anderes Gerät |
 | [Funktionen](docs/de/features.md) | Alles auf einen Blick, Chats, Dokumente, Obsidian-Notizen, Tastenkürzel |
 | [Agenten und Modi](docs/de/agents.md) | Modi, Helfer-Agenten, Automatisierungen, Werkzeuge und Leitfäden nach Bedarf, Regeln für ehrliche Arbeit |
 | [Modelle und Anbieter](docs/de/models.md) | Anbieter, lokale Modellserver, Preise, Werkzeugaufrufe mit kleinen Modellen |

@@ -15,29 +15,47 @@
 
 # Installer et démarrer
 
-Comment démarrer Comedy Harness (application de bureau, version navigateur ou terminal), le compiler vous-même, utiliser les programmes d’installation et transférer vos discussions sur un autre appareil.
+Comment installer et démarrer Comedy Harness (application de bureau, version navigateur ou terminal), ce que font la configuration et le désinstalleur, et comment transférer vos discussions sur un autre appareil.
 
-**Sur cette page :** [Le démarrer](#start-it) · [La configuration et le désinstalleur](#the-setup-and-the-uninstaller) · [Recompiler l’application de bureau](#rebuilding-the-desktop-app) · [Compiler et utiliser les programmes d’installation](#building-and-using-the-installers) · [Passer à un autre appareil](#moving-to-another-device) · [Où se trouvent les choses](#where-things-live)
+**Sur cette page :** [L’installer](#install-it) · [Le démarrer](#start-it) · [La configuration et le désinstalleur](#the-setup-and-the-uninstaller) · [Compiler et utiliser les programmes d’installation](#building-and-using-the-installers) · [Passer à un autre appareil](#moving-to-another-device) · [Où se trouvent les choses](#where-things-live)
+
+<a id="install-it"></a>
+
+## L’installer
+
+**Windows**, dans PowerShell :
+
+```powershell
+irm https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.ps1 | iex
+```
+
+**macOS** et **Linux**, dans un terminal :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.sh | sh
+```
+
+La commande télécharge le programme d’installation de la dernière version, le vérifie avec son SHA-256 et l’ouvre. Relancez-la quand vous voulez pour avoir la dernière version : vos discussions et vos paramètres restent. Les fichiers de chaque version, portables compris, sont aussi dans les [Releases](https://github.com/1-7x2/comedy-harness/releases/latest).
 
 <a id="start-it"></a>
 
 ## Le démarrer
 
-**Application de bureau (Windows) :** ouvrez `dist/Comedy Harness-win32-x64/Comedy Harness.exe`. Tout le dossier `Comedy Harness-win32-x64` est portable : copiez-le n’importe où, ou sur une clé USB, et épinglez le `.exe` au menu Démarrer ou à la barre des tâches. Il n’a pas besoin de Node.js.
+**Application de bureau :** ouvrez **Comedy Harness** depuis le menu Démarrer ou le bureau (Windows), depuis Applications (macOS) ou depuis vos applications (Linux). Le zip portable n’a pas besoin d’installation : décompressez-le n’importe où, ou sur une clé USB, et ouvrez `Comedy Harness.exe`.
 
-**Un seul lanceur :** double-cliquez sur **`Comedy Harness.cmd`**. Il ouvre l’application de bureau si elle est compilée, sinon la version navigateur (`node server.js` sur http://127.0.0.1:7777, qui ne demande que Node.js 20+).
+**Version navigateur :** tapez `comedy serve` dans un terminal et ouvrez http://127.0.0.1:7777. Elle travaille sur les mêmes discussions et les mêmes paramètres que l’application.
 
-**CLI du terminal (intégrée) :** cliquez sur le bouton `>_` en bas de la barre latérale ou tapez `/cli` pour l’ouvrir dans sa propre fenêtre ; elle travaille sur les mêmes discussions et les mêmes paramètres que l’application. Depuis un terminal : `"Comedy Harness.cmd" cli` pour la discussion interactive, ou n’importe quelle commande de la CLI comme `"Comedy Harness.cmd" run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help`.
+**CLI du terminal (intégrée) :** cliquez sur le bouton `>_` en bas de la barre latérale ou tapez `/cli` pour l’ouvrir dans sa propre fenêtre ; elle travaille sur les mêmes discussions et les mêmes paramètres que l’application. Depuis un terminal : `comedy` pour la discussion interactive, ou n’importe quelle commande de la CLI comme `comedy run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help`.
 
 **Liens dans les prompts :** collez un lien avec votre question (`https://site.org What is this?`) et l’agent l’ouvre d’abord, puis répond à partir de la page, avec n’importe quel modèle. Les liens que vous tapez deviennent rouges, comme les liens dans les réponses, une fois confirmé qu’ils pointent vers un vrai site.
 
-**Mises à jour :** quand GitHub propose une version publiée plus récente que votre copie et que toutes ses vérifications sont au vert, un bouton **Mettre à Jour** apparaît à gauche du mode concentration (et la bannière de la CLI affiche `Update Now (run 'comedy upgrade' to update version)`). Les changements de la branche `main` qui ne sont pas encore dans une version publiée n’affichent rien. Le bouton amène le dossier de sources à cette version, recompile l’application de bureau et la rouvre. `update.bat` seul actualise les paquets et recompile sans récupérer ; `update.bat pull` récupère d’abord le dernier état de `main`.
+**Mises à jour :** quand GitHub propose une version publiée plus récente que votre copie et que toutes ses vérifications sont au vert, un bouton **Mettre à Jour** apparaît à gauche du mode concentration (et la bannière de la CLI affiche `Update Now (run 'comedy upgrade' to update version)`). Les changements de la branche `main` qui ne sont pas encore dans une version publiée n’affichent rien.
 
-**Après une mise à jour**, Comedy Harness se rouvre tout seul, sous Windows, macOS et Linux. Si la mise à jour échoue, la version que vous aviez s’ouvre à la place. Une copie installée télécharge la nouvelle version, la vérifie, la met en place et se rouvre ; une copie où elle ne peut pas écrire (un paquet système, une AppImage), ou dont le dossier contient aussi d’autres fichiers, vous dit où est le fichier.
+**Après une mise à jour**, Comedy Harness se rouvre tout seul, sous Windows, macOS et Linux. Une petite fenêtre montre ce qui se passe jusqu’à ce que l’application soit de nouveau ouverte. Si la mise à jour échoue, la version que vous aviez s’ouvre à la place. Une copie installée télécharge la nouvelle version, la vérifie, la met en place et se rouvre ; une copie où elle ne peut pas écrire (un paquet système, une AppImage), ou dont le dossier contient aussi d’autres fichiers, vous dit où est le fichier.
 
 **Écran de chargement :** pendant l’ouverture, l’app vérifie que vos paramètres, discussions, modèles, outils et connexion internet sont là et fonctionnent. **Passer** (ou Échap) le ferme aussitôt ; désactivez-le dans **Paramètres → Général**.
 
-L’application de bureau et la version navigateur gardent des dossiers de discussions séparés (voir plus bas). Au démarrage, l’application de bureau intègre les discussions du dossier `data/` de la version navigateur (les copies les plus récentes l’emportent), si bien que les discussions créées dans l’une ou l’autre apparaissent dans l’application. Les discussions sont enregistrées pendant qu’une réponse s’affiche encore, puis à nouveau à la fermeture de la fenêtre : un plantage ou une fermeture brutale fait perdre au plus quelques secondes. Une discussion fermée au milieu d’une réponse le signale quand vous la rouvrez (« Cette réponse s’est arrêtée quand Comedy Harness s’est fermé. Envoyez « continue » pour la laisser reprendre. »).
+L’application, le terminal et la version navigateur partagent un même dossier pour les discussions et les paramètres (voir plus bas) : une discussion créée dans l’une apparaît dans les autres. Les discussions sont enregistrées pendant qu’une réponse s’affiche encore, puis à nouveau à la fermeture de la fenêtre : un plantage ou une fermeture brutale fait perdre au plus quelques secondes. Une discussion fermée au milieu d’une réponse le signale quand vous la rouvrez (« Cette réponse s’est arrêtée quand Comedy Harness s’est fermé. Envoyez « continue » pour la laisser reprendre. »).
 
 <a id="the-setup-and-the-uninstaller"></a>
 
@@ -48,20 +66,6 @@ La configuration Windows, l’app macOS ouverte depuis son image disque et, sous
 Viennent ensuite les guides d’Ollama (le lancer, télécharger un modèle, lui parler dans un terminal), d’Obsidian (un coffre, des dossiers, des notes, le Markdown) et de GitHub (un compte, `gh auth login`, `gh auth setup-git`, votre nom et votre e-mail), avec les étapes pour Windows, macOS et Linux. **Paramètres → Général → Guide de Configuration…** ouvre un autre guide, dans l’app : comment utiliser Ollama, Obsidian et GitHub dans Comedy Harness (où cliquer, et des questions à essayer qui vont directement dans la zone de message), avec un bouton **Installer** pour un programme qui n’est pas encore sur le PC. Une copie installée sans la configuration (un zip portable, le `.deb`) affiche ce guide à son premier démarrage. La configuration peut aussi mettre les commandes `comedy` et `gh` dans votre terminal, et une app installée garde une simple copie de son code dans son dossier de données, pour que le CLI du terminal et les connexions aux IDE marchent sans le dossier source.
 
 **Désinstaller** (Applications installées, ou **Paramètres → Général → Désinstaller Comedy Harness…**) ouvre la fenêtre du désinstalleur. Elle supprime tout ce que Comedy Harness a mis sur le PC : le dossier de l’app, le fichier d’installation utilisé, les programmes téléchargés, ses caches, ses raccourcis et son entrée dans Applications installées, le démarrage à l’ouverture de session, les liens `comedy://`, ses connexions aux IDE et navigateurs, et la commande `comedy`. Ce qui ne peut pas être récupéré une fois supprimé est gardé, sauf si vous le décochez : vos conversations, vos paramètres et clés, les fichiers que l’IA a créés pour vous, vos propres compétences et règles dans `~/.comedy`, et le travail inachevé dans ses copies worktree de Git. Les programmes installés par la configuration (Ollama et ses modèles, Obsidian, Git) ne partent que si vous les cochez ; vos coffres Obsidian et vos projets ne sont jamais touchés. Le dossier de l’app disparaît un instant après la fermeture de la fenêtre. Une désinstallation silencieuse garde tout ce qui ne peut pas être récupéré : `"<dir>\Comedy Harness.exe" --uninstall --silent` (une installation plus ancienne a aussi `"<dir>\uninstall.cmd" /S`).
-
-<a id="rebuilding-the-desktop-app"></a>
-
-## Recompiler l’application de bureau
-
-```bash
-npm install
-npm run icon
-npm run package
-```
-
-`npm install` télécharge Electron (environ 110 MB) et Electron Packager. La version navigateur n’a besoin ni de l’un ni de l’autre. Lancez `npm run app` pour démarrer l’application de bureau depuis les sources sans l’empaqueter.
-
-`npm run package` règle aussi les fusibles Electron de l’application (`scripts/fuses.mjs` : pas d’exécution comme simple Node, pas de `NODE_OPTIONS` ni d’options d’inspecteur, cookies chiffrés, l’application uniquement depuis son `app.asar`). `npm run package:linux` compile l’application Linux sur n’importe quel PC. `npm run package:mac` demande un Mac, ou Windows avec le mode développeur ou des droits d’administrateur (l’application macOS contient des liens symboliques, que Windows ne laisse créer qu’à ceux-là).
 
 <a id="building-and-using-the-installers"></a>
 
@@ -88,8 +92,9 @@ L’importation ne supprime jamais rien. Si une discussion existe sur les deux a
 
 ## Où se trouvent les choses
 
-- **Application de bureau :** `%APPDATA%\Comedy Harness\data\`
-- **Version navigateur :** `data/` à côté de `server.js`
+- **Windows:** `%APPDATA%\Comedy Harness\data\`
+- **macOS:** `~/Library/Application Support/Comedy Harness/data/`
+- **Linux:** `~/.config/Comedy Harness/data/`
 
 Chaque dossier de données contient :
 

@@ -15,29 +15,47 @@
 
 # Instalar e iniciar
 
-Cómo iniciar Comedy Harness (app de escritorio, versión para navegador o terminal), compilarlo tú mismo, usar los instaladores y llevar tus chats a otro dispositivo.
+Cómo instalar e iniciar Comedy Harness (app de escritorio, versión para navegador o terminal), qué hacen la instalación y el desinstalador, y cómo llevar tus chats a otro dispositivo.
 
-**En esta página:** [Iniciarlo](#start-it) · [La instalación y el desinstalador](#the-setup-and-the-uninstaller) · [Recompilar la app de escritorio](#rebuilding-the-desktop-app) · [Compilar y usar los instaladores](#building-and-using-the-installers) · [Pasar a otro dispositivo](#moving-to-another-device) · [Dónde se guarda cada cosa](#where-things-live)
+**En esta página:** [Instalarlo](#install-it) · [Iniciarlo](#start-it) · [La instalación y el desinstalador](#the-setup-and-the-uninstaller) · [Compilar y usar los instaladores](#building-and-using-the-installers) · [Pasar a otro dispositivo](#moving-to-another-device) · [Dónde se guarda cada cosa](#where-things-live)
+
+<a id="install-it"></a>
+
+## Instalarlo
+
+**Windows**, en PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.ps1 | iex
+```
+
+**macOS** y **Linux**, en una terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.sh | sh
+```
+
+Descarga el instalador de la versión más reciente, lo comprueba con su SHA-256 y lo abre. Ejecútalo de nuevo cuando quieras para tener la última versión: tus chats y tu configuración se conservan. Los archivos de cada versión, también los portátiles, están además en [Releases](https://github.com/1-7x2/comedy-harness/releases/latest).
 
 <a id="start-it"></a>
 
 ## Iniciarlo
 
-**App de escritorio (Windows):** abre `dist/Comedy Harness-win32-x64/Comedy Harness.exe`. Toda la carpeta `Comedy Harness-win32-x64` es portátil: cópiala donde quieras, o a una memoria USB, y ancla el `.exe` a Inicio o a la barra de tareas. No necesita Node.js.
+**App de escritorio:** abre **Comedy Harness** desde el menú Inicio o el escritorio (Windows), desde Aplicaciones (macOS) o desde tus aplicaciones (Linux). El zip portátil no necesita instalación: descomprímelo donde quieras, o en una memoria USB, y abre `Comedy Harness.exe`.
 
-**Un solo lanzador:** haz doble clic en **`Comedy Harness.cmd`**. Abre la app de escritorio si ya está compilada y, si no, la versión para navegador (`node server.js` en http://127.0.0.1:7777; solo necesita Node.js 20+).
+**Versión para navegador:** escribe `comedy serve` en una terminal y abre http://127.0.0.1:7777. Trabaja con los mismos chats y la misma configuración que la app.
 
-**CLI de terminal (integrada):** haz clic en el botón `>_` en la parte inferior de la barra lateral o escribe `/cli` para abrirla en su propia ventana, trabajando con los mismos chats y la misma configuración que la app. Desde una terminal: `"Comedy Harness.cmd" cli` para el chat interactivo, o cualquier comando de la CLI como `"Comedy Harness.cmd" run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help`.
+**CLI de terminal (integrada):** haz clic en el botón `>_` en la parte inferior de la barra lateral o escribe `/cli` para abrirla en su propia ventana, trabajando con los mismos chats y la misma configuración que la app. Desde una terminal: `comedy` para el chat interactivo, o cualquier comando de la CLI como `comedy run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help`.
 
 **Enlaces en los prompts:** pega un enlace junto con tu pregunta (`https://site.org What is this?`) y el agente lo abre primero y responde a partir de la página, con cualquier modelo. Los enlaces que escribes se ponen rojos, como los enlaces de las respuestas, una vez que se confirma que apuntan a un sitio real.
 
-**Actualizar:** cuando GitHub tiene una versión publicada más nueva que tu copia y todas sus comprobaciones están en verde, aparece un botón **Actualizar** a la izquierda del modo concentración (y el banner de la CLI dice `Update Now (run 'comedy upgrade' to update version)`). Los cambios de la rama `main` que aún no están en una versión publicada no muestran nada. El botón lleva la carpeta de código fuente a esa versión, recompila la app de escritorio y la vuelve a abrir. `update.bat` por sí solo actualiza los paquetes y recompila sin descargar cambios; `update.bat pull` descarga primero lo último de `main`.
+**Actualizar:** cuando GitHub tiene una versión publicada más nueva que tu copia y todas sus comprobaciones están en verde, aparece un botón **Actualizar** a la izquierda del modo concentración (y el banner de la CLI dice `Update Now (run 'comedy upgrade' to update version)`). Los cambios de la rama `main` que aún no están en una versión publicada no muestran nada.
 
-**Después de actualizar**, Comedy Harness se vuelve a abrir solo, en Windows, macOS y Linux. Si la actualización falla, se abre la versión que tenías. Una copia instalada descarga la nueva versión, la comprueba, la pone en su sitio y se vuelve a abrir; una copia en la que no puede escribir (un paquete del sistema, un AppImage), o cuya carpeta también contiene otros archivos, te dice dónde está el archivo.
+**Después de actualizar**, Comedy Harness se vuelve a abrir solo, en Windows, macOS y Linux. Una ventana pequeña muestra qué está haciendo hasta que la app se abre de nuevo. Si la actualización falla, se abre la versión que tenías. Una copia instalada descarga la nueva versión, la comprueba, la pone en su sitio y se vuelve a abrir; una copia en la que no puede escribir (un paquete del sistema, un AppImage), o cuya carpeta también contiene otros archivos, te dice dónde está el archivo.
 
 **Pantalla de carga:** mientras la app se abre, comprueba que tu configuración, chats, modelos, herramientas y conexión a internet estén y funcionen. **Omitir** (o Esc) la cierra al momento; desactívala en **Configuración → General**.
 
-La app de escritorio y la versión para navegador guardan los chats en carpetas separadas (ver más abajo). Cuando la app de escritorio se inicia, incorpora los chats de la carpeta `data/` de la versión para navegador (gana la copia más reciente), así que los chats creados en cualquiera de las dos aparecen en la app. Los chats se guardan mientras una respuesta todavía se está transmitiendo y otra vez al cerrar la ventana, así que un fallo o un cierre repentino pierde como mucho un par de segundos. Un chat que se cerró en medio de una respuesta lo indica cuando lo vuelves a abrir («Esta respuesta se detuvo al cerrarse Comedy Harness. Envía “continúa” para que siga.»).
+La app, la terminal y la versión para navegador comparten una carpeta para los chats y la configuración (ver más abajo), así que un chat creado en una aparece en las demás. Los chats se guardan mientras una respuesta todavía se está transmitiendo y otra vez al cerrar la ventana, así que un fallo o un cierre repentino pierde como mucho un par de segundos. Un chat que se cerró en medio de una respuesta lo indica cuando lo vuelves a abrir («Esta respuesta se detuvo al cerrarse Comedy Harness. Envía “continúa” para que siga.»).
 
 <a id="the-setup-and-the-uninstaller"></a>
 
@@ -48,20 +66,6 @@ La instalación de Windows, la app de macOS abierta desde su imagen de disco y, 
 Después vienen las guías de Ollama (iniciarlo, descargar un modelo, hablar con él en una terminal), Obsidian (una bóveda, carpetas, notas, Markdown) y GitHub (una cuenta, `gh auth login`, `gh auth setup-git`, tu nombre y tu correo), con los pasos para Windows, macOS y Linux. **Configuración → General → Guía de Configuración…** abre otra guía, dentro de la app: cómo usar Ollama, Obsidian y GitHub en Comedy Harness (dónde hacer clic, y preguntas para probar que van directas al cuadro de mensaje), con un botón **Instalar** para un programa que aún no está en el PC. Una copia que no pasó por la instalación (un zip portátil, el `.deb`) muestra esa guía al abrirse por primera vez. La instalación también puede poner los comandos `comedy` y `gh` en tu terminal, y una app instalada guarda una copia sencilla de su código en su carpeta de datos, para que el CLI de la terminal y las conexiones con los IDE funcionen sin la carpeta del código fuente.
 
 **Desinstalar** (Aplicaciones instaladas, o **Configuración → General → Desinstalar Comedy Harness…**) abre la ventana del desinstalador. Quita todo lo que Comedy Harness puso en el PC: la carpeta de la app, el archivo de instalación con el que se instaló, los programas que descargó, sus cachés, los accesos directos y la entrada en Aplicaciones instaladas, el inicio con la sesión, los enlaces `comedy://`, sus conexiones en los IDE y navegadores, y el comando `comedy`. Lo que no se puede recuperar una vez borrado se conserva, salvo que lo desmarques: tus chats, tu configuración y tus claves, los archivos que la IA hizo para ti, tus propias habilidades y reglas en `~/.comedy`, y el trabajo sin terminar en sus copias worktree de Git. Los programas que instaló la instalación (Ollama con sus modelos, Obsidian, Git) solo se van si los marcas; tus bóvedas de Obsidian y tus proyectos nunca se tocan. La carpeta de la propia app desaparece un momento después de cerrar la ventana. La desinstalación silenciosa conserva todo lo que no se puede recuperar: `"<dir>\Comedy Harness.exe" --uninstall --silent` (una instalación más antigua también tiene `"<dir>\uninstall.cmd" /S`).
-
-<a id="rebuilding-the-desktop-app"></a>
-
-## Recompilar la app de escritorio
-
-```bash
-npm install
-npm run icon
-npm run package
-```
-
-`npm install` descarga Electron (unos 110 MB) y Electron Packager. La versión para navegador no necesita ninguno de los dos. Ejecuta `npm run app` para iniciar la app de escritorio desde el código fuente sin empaquetarla.
-
-`npm run package` también configura los fusibles de Electron de la app (`scripts/fuses.mjs`: no se puede ejecutar como Node simple, no admite `NODE_OPTIONS` ni opciones del inspector, las cookies van cifradas y la app solo se carga desde su `app.asar`). `npm run package:linux` compila la app de Linux en cualquier PC. `npm run package:mac` necesita una Mac, o Windows con el modo de desarrollador o permisos de administrador (la app de macOS contiene enlaces simbólicos, y Windows solo permite crearlos en esos casos).
 
 <a id="building-and-using-the-installers"></a>
 
@@ -88,8 +92,9 @@ Importar nunca borra nada. Si un chat existe en los dos dispositivos, gana la co
 
 ## Dónde se guarda cada cosa
 
-- **App de escritorio:** `%APPDATA%\Comedy Harness\data\`
-- **Versión para navegador:** `data/` junto a `server.js`
+- **Windows:** `%APPDATA%\Comedy Harness\data\`
+- **macOS:** `~/Library/Application Support/Comedy Harness/data/`
+- **Linux:** `~/.config/Comedy Harness/data/`
 
 Cada carpeta de datos contiene:
 
