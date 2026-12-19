@@ -1,6 +1,6 @@
 // Zero-dependency 1-click GitHub App Manifest creator for ComedyAgent[bot].
 // Uses GitHub's official App Manifest flow:
-//   1. Opens a local loopback page that POSTs the manifest JSON to github.com/settings/apps/new
+//   1. Opens a page on this PC (127.0.0.1) that POSTs the manifest JSON to github.com/settings/apps/new
 //   2. User clicks "Create GitHub App" once in their browser
 //   3. GitHub redirects back to 127.0.0.1 with a one-time ?code=...&state=...
 //   4. Exchanges the code via POST /app-manifests/{code}/conversions
@@ -44,7 +44,7 @@ export function buildManifest({
   name = DEFAULT_APP_NAME,
   repo = '',
   redirectUrl,
-  description = 'Local Ollama PR code reviewer, auto-fixer, and issue-to-PR bot for Comedy Harness.',
+  description = 'Reviews pull requests, fixes what it finds and turns issues into pull requests for Comedy Harness.',
 } = {}) {
   if (!redirectUrl || !/^https?:\/\//i.test(redirectUrl)) {
     throw new Error('buildManifest requires an http(s) redirectUrl.');
@@ -92,13 +92,14 @@ export function renderManifestFormHtml({ manifest, targetUrl, repo = '', nonce =
   <style>
     :root { color-scheme: dark; }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1f1f1f; color: #e2e2e2; font: 14px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; }
-    .card { width: min(520px, 92vw); background: #262626; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 24px; }
+    .card { width: min(520px, 92vw); background: #262626; border: 1px solid rgba(255,255,255,.1); padding: 24px; }
     h1 { margin: 0 0 8px; font-size: 19px; letter-spacing: -.01em; }
     p { margin: 0 0 14px; color: #a3a3a3; }
-    code { font: 12.5px Consolas, ui-monospace, monospace; background: #171717; padding: 2px 6px; border-radius: 5px; border: 1px solid rgba(255,255,255,.08); color: #e2e2e2; }
-    .btn { display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 0 18px; border: 0; border-radius: 8px; background: #ed2553; color: #fff; font-weight: 600; font-size: 14px; cursor: pointer; text-decoration: none; }
-    .btn:hover { background: #f4678a; }
-    .meta { margin: 14px 0 18px; padding: 12px; background: #171717; border: 1px solid rgba(255,255,255,.08); border-radius: 8px; font-size: 12.5px; color: #a3a3a3; }
+    code { font: 12.5px Consolas, ui-monospace, monospace; background: #171717; padding: 2px 6px; border: 1px solid rgba(255,255,255,.08); color: #e2e2e2; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 0 18px; border: 0; background: #c3c3c3; color: #1a1a1a; font-weight: 600; font-size: 14px; cursor: pointer; text-decoration: none; }
+    .btn:hover { background: #dcdcdc; }
+    .btn:focus-visible { outline: 2px solid #c3c3c3; outline-offset: 2px; }
+    .meta { margin: 14px 0 18px; padding: 12px; background: #171717; border: 1px solid rgba(255,255,255,.08); font-size: 12.5px; color: #a3a3a3; }
   </style>
 </head>
 <body>
@@ -126,7 +127,7 @@ export function renderResultHtml({ ok, title, message, result = null } = {}) {
       <div><strong>Commit email:</strong> <code>${escHtml(result.botEmail)}</code></div>
       <div><strong>Repository secrets:</strong> ${result.secretsSaved ? '<code>COMEDY_AGENT_APP_ID</code> &amp; <code>COMEDY_AGENT_PRIVATE_KEY</code> saved' : 'Not saved automatically (see warnings below)'}</div>
       ${result.botLoginVarSaved ? '<div><strong>Repository variable:</strong> <code>COMEDY_AGENT_BOT_LOGIN</code> saved</div>' : ''}
-      ${result.configSaved ? `<div><strong>Local config updated:</strong> <code>${escHtml(result.configPath || '~/.comedy-agent/config.json')}</code></div>` : ''}
+      ${result.configSaved ? `<div><strong>Settings updated:</strong> <code>${escHtml(result.configPath || '~/.comedy-agent/config.json')}</code></div>` : ''}
     </div>` : '';
   const warnings = result?.warnings?.length ? `
     <div class="warn">
@@ -148,17 +149,18 @@ export function renderResultHtml({ ok, title, message, result = null } = {}) {
   <style>
     :root { color-scheme: dark; }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1f1f1f; color: #e2e2e2; font: 14px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; }
-    .card { width: min(560px, 92vw); background: #262626; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 24px; }
-    .pill { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; margin-bottom: 10px; background: ${ok ? 'rgba(60,207,130,.15)' : 'rgba(255,90,106,.15)'}; color: ${ok ? '#3ccf82' : '#ff5a6a'}; border: 1px solid ${ok ? 'rgba(60,207,130,.35)' : 'rgba(255,90,106,.35)'}; }
+    .card { width: min(560px, 92vw); background: #262626; border: 1px solid rgba(255,255,255,.1); padding: 24px; }
+    .pill { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; margin-bottom: 10px; background: ${ok ? 'rgba(60,207,130,.15)' : 'none'}; color: ${ok ? '#3ccf82' : '#c3c3c3'}; border: 1px ${ok ? 'solid rgba(60,207,130,.35)' : 'dashed #c3c3c3'}; }
     h1 { margin: 0 0 8px; font-size: 19px; }
     p { margin: 0 0 12px; color: #a3a3a3; }
-    code { font: 12.5px Consolas, ui-monospace, monospace; background: #171717; padding: 2px 6px; border-radius: 5px; border: 1px solid rgba(255,255,255,.08); color: #e2e2e2; }
-    .meta { margin: 14px 0; padding: 12px 14px; background: #171717; border: 1px solid rgba(255,255,255,.08); border-radius: 8px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
-    .warn { margin: 12px 0; padding: 10px 14px; background: rgba(255,90,106,.08); border: 1px solid rgba(255,90,106,.3); border-radius: 8px; font-size: 12.5px; color: #e2e2e2; }
+    code { font: 12.5px Consolas, ui-monospace, monospace; background: #171717; padding: 2px 6px; border: 1px solid rgba(255,255,255,.08); color: #e2e2e2; }
+    .meta { margin: 14px 0; padding: 12px 14px; background: #171717; border: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+    .warn { margin: 12px 0; padding: 10px 14px; background: rgba(195,195,195,.08); border: 1px dashed #c3c3c3; font-size: 12.5px; color: #e2e2e2; }
     .warn ul { margin: 6px 0 0; padding-left: 18px; }
     .actions { margin: 18px 0 12px; }
-    .btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; border: 0; border-radius: 8px; background: #ed2553; color: #fff; font-weight: 600; font-size: 14px; cursor: pointer; text-decoration: none; }
-    .btn:hover { background: #f4678a; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; border: 0; background: #c3c3c3; color: #1a1a1a; font-weight: 600; font-size: 14px; cursor: pointer; text-decoration: none; }
+    .btn:hover { background: #dcdcdc; }
+    .btn:focus-visible { outline: 2px solid #c3c3c3; outline-offset: 2px; }
     .hint { font-size: 12.5px; }
   </style>
 </head>
@@ -289,7 +291,7 @@ export async function configureAppSecretsAndConfig({
       configSaved = true;
       savedConfigPath = saved.path;
     } catch (err) {
-      warnings.push(`Could not update local config (${err?.message || err}).`);
+      warnings.push(`The settings file on this PC couldn’t be updated (${err?.message || err}).`);
     }
   }
 

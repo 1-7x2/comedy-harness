@@ -1,20 +1,27 @@
 name: ComedyAgent Review
 
-# Local-first replacement for Claude Code Review, powered by deterministic static checks + local models.
-# Switch which installed local model (Ollama or Strata) reviews PRs at any time via the ComedyAgent app
-# (npm run agent:app) or ~/.comedy-agent/config.json — no workflow edits required.
+# Reviews pull requests with deterministic static checks and the models picked in the ComedyAgent app (npm run
+# agent:app, saved in ~/.comedy-agent/config.json): models on the runner's own PC, or a provider's with your API key.
+# Another model needs no workflow edit.
 #
 #   input                (ubuntu-latest) starts immediately without waiting for Build setups / tests (windows-latest),
 #                        runs fast i18n + JS syntax checks, prepares one patch per changed file (incremental since last
 #                        complete ComedyAgent review), and loads CLAUDE.md, REVIEW.md and scripts/comedy-agent/ from main.
 #   review               (self-hosted, comedy-agent) runs the deterministic static analyzers (rules, CI, i18n/docs,
-#                        test integrity, security, syntax, determinism) + local model batch review & second-check.
+#                        test integrity, security, syntax, determinism) + the model's batch review & second-check.
 #   comedy-agent-review  (ubuntu-latest) posts confirmed inline notes via POST /pulls/{pr}/reviews and maintains one
 #                        updated summary comment marked <!-- comedy-agent-review sha=... -->.
 #   auto-fix             (self-hosted, comedy-agent) when fast checks failed or review confirmed problems, fixes them on
-#                        the PR branch using a local model + repo checks, commits with Co-authored-by trailers, and pushes
+#                        the PR branch using a model + repo checks, commits with Co-authored-by trailers, and pushes
 #                        (up to 3 bot pushes in a row; skipped on forks, with the label "no auto-fix", and when Auto-fix is
 #                        switched off in the ComedyAgent app). Turned off while it works, it stops and pushes nothing.
+#
+# The label "no review" (maintainers only) turns all of it off for a pull request: everything after `input` is skipped, and
+# skipped counts as passed. Set or taken off later, triage.yml starts the newest run again, so it counts at once.
+#
+# The self-hosted runner is a maintainer's own PC. A pull request from a fork never gets there by itself: a maintainer
+# starts its review (Actions, ComedyAgent Review, Run workflow), which then runs main's copy of this file. A fork can
+# change this file in its pull request, so the PC has a lock of its own as well: scripts/comedy-agent/job-gate.js.
 
 on:
   pull_request:
@@ -26,7 +33,7 @@ on:
         required: true
         type: string
       model:
-        description: 'Optional local model override (leave blank to use your ComedyAgent app selection)'
+        description: 'Optional model override (leave blank to use your ComedyAgent app selection)'
         required: false
         default: ''
         type: string
@@ -63,6 +70,7 @@ jobs:
       base: ${{ steps.meta.outputs.base }}
       branch: ${{ steps.meta.outputs.branch }}
       is_fork: ${{ steps.meta.outputs.is_fork }}
+      review: ${{ steps.meta.outputs.review }}
       failed: ${{ steps.quick.outputs.failed }}
       broken: ${{ steps.quick.outputs.broken }}
       run_id: ${{ steps.quick.outputs.run_id }}
@@ -88,27 +96,40 @@ jobs:
           head_repo=$(jq -r '.head.repo.full_name // ""' <<< "$json")
           is_fork="true"
           if [ "$head_repo" = "$REPO" ]; then is_fork="false"; fi
+          # Read from the pull request as it is now, not from the event: a run that is started again sees today's labels.
+          label=$(jq -r '[.labels[].name | select(test("^no[\\s_-]*review$"; "i"))] | first // ""' <<< "$json")
+          review="on"
+          if [ -n "$label" ]; then
+            review="off"
+            echo "::notice::ComedyAgent doesn't review this pull request: it has the label $label."
+          elif [ "$is_fork" = true ] && [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            echo "::notice::This pull request comes from a fork, so its review waits for a maintainer: Actions, ComedyAgent Review, Run workflow."
+          fi
           {
             echo "pr=$PR"
             echo "sha=$sha"
             echo "base=$base"
             echo "branch=$branch"
             echo "is_fork=$is_fork"
+            echo "review=$review"
           } >> "$GITHUB_OUTPUT"
 
       - name: Checkout the pull request
+        if: steps.meta.outputs.review != 'off'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.meta.outputs.sha }}
           fetch-depth: 0
 
       - name: Set up Node.js
+        if: steps.meta.outputs.review != 'off'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
       - name: Fast translation check
         id: quick
+        if: steps.meta.outputs.review != 'off'
         run: |
           if [ -f scripts/i18n/build.mjs ] && ! node scripts/i18n/build.mjs --check; then
             {
@@ -120,7 +141,7 @@ jobs:
 
       - name: Save trusted scripts and review input
         id: prepare
-        if: steps.quick.outputs.failed == ''
+        if: steps.meta.outputs.review != 'off' && steps.quick.outputs.failed == ''
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -145,7 +166,7 @@ jobs:
           node "$WORK/scripts/review-engine.mjs" prepare "$WORK/pr"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.quick.outputs.failed == ''
+        if: steps.meta.outputs.review != 'off' && steps.quick.outputs.failed == ''
         with:
           name: comedy-agent-input
           path: ${{ runner.temp }}/comedy-agent-input
@@ -154,7 +175,9 @@ jobs:
 
   review:
     needs: input
-    if: ${{ needs.input.outputs.failed == '' && needs.input.outputs.count != '0' }}
+    if: >-
+      ${{ needs.input.outputs.failed == '' && needs.input.outputs.count != '0' && needs.input.outputs.review == 'on'
+      && (needs.input.outputs.is_fork == 'false' || github.event_name == 'workflow_dispatch') }}
     concurrency:
       group: comedy-agent-review-${{ needs.input.outputs.pr }}
       cancel-in-progress: true
@@ -203,7 +226,10 @@ jobs:
 
   comedy-agent-review:
     needs: [input, review]
-    if: ${{ !cancelled() && needs.input.result != 'skipped' && needs.input.result != 'cancelled' }}
+    # Skipped (which counts as passed) with the label "no review", and on a fork until a maintainer starts the review.
+    if: >-
+      ${{ !cancelled() && needs.input.result != 'skipped' && needs.input.result != 'cancelled' && needs.input.outputs.review != 'off'
+      && (needs.input.outputs.is_fork != 'true' || github.event_name == 'workflow_dispatch') }}
     concurrency:
       group: comedy-agent-post-${{ needs.input.outputs.pr }}
       cancel-in-progress: true

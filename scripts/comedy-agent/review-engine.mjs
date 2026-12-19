@@ -1,5 +1,5 @@
-// ComedyAgent Review: scripts/review/review.mjs and Claude Code Review, done on this PC with Ollama and automated
-// checks. The steps are the same, and so is the rule behind them: a prompt can ask for a step, only code can insist on it.
+// ComedyAgent Review: scripts/review/review.mjs and Claude Code Review, done on this PC with the model picked in its
+// app and automated checks. The steps are the same, and so is the rule behind them: a prompt can ask for a step, only code can insist on it.
 //
 //   prepare   what to review: one patch per changed file, without generated files and translations, and on a later push
 //             only the files whose own change is different since the last review (or, localOnly, this checkout's own
@@ -19,7 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadConfig, sanitizeConfig, displayModel, modelServer, hideModelNames } from './config.mjs';
+import { loadConfig, sanitizeConfig, displayModel, viaName, hideModelNames } from './config.mjs';
 import { chat, extractJson, detectModelTier } from './ollama.mjs';
 import { runDeterministicAnalyzers, extractContext } from './analyzers.mjs';
 import { createToolbox, runToolLoop, resolveRoleModel, ctxLimit, numCtxFor, promptBudget, flattenToolMessages, supportsTools, FORBIDDEN_PATHS } from './fix-agent.mjs';
@@ -306,9 +306,10 @@ export function renderNote(f) {
 }
 
 const WHY_LEFT = { wrong: 'not a problem', minor: 'too small to fix', 'already-reported': 'already noted on this pull request', disputed: 'a second look at its line didn\'t confirm it' };
-// models: what GitHub shows for each role's model (its username, if it has one); via: the server(s) that ran them.
+// models: what GitHub shows for each role's model (its username, if it has one); via: who ran them, when that is not
+// the main model server (config.mjs, viaName).
 // heldBack: confirmed problems auto-fix leaves to people; earlier: what the summary said before (earlierReviews).
-export function renderSummary({ sha = '', files = [], reviewers = [], confirmed = [], leftOut = [], problems = [], since = '', skipped = '', unchecked = [], mode = '', models = {}, counts = null, local = false, via = 'Ollama', heldBack = [], earlier = '' } = {}) {
+export function renderSummary({ sha = '', files = [], reviewers = [], confirmed = [], leftOut = [], problems = [], since = '', skipped = '', unchecked = [], mode = '', models = {}, counts = null, local = false, via = '', heldBack = [], earlier = '' } = {}) {
   const n = (c, one, many) => `${c} ${c === 1 ? one : many}`;
   const lines = [`${MARK} sha=${sha} -->`, '### ComedyAgent Review', ''];
   if (skipped) lines.push(skipped);
@@ -343,8 +344,8 @@ export function renderSummary({ sha = '', files = [], reviewers = [], confirmed 
   }
   if (earlier) lines.push('', earlier);
   lines.push('', local
-    ? `<sub>A local preview of commit ${sha.slice(0, 7)} (with this checkout's uncommitted changes, when there are any). Nothing was posted.</sub>`
-    : `<sub>Commit ${sha.slice(0, 7)}. Each push reviews only what changed since the last review. Reviewed by ComedyAgent via Ollama and automated checks.</sub>`.replace('via Ollama', `via ${quiet(via) || 'Ollama'}`));
+    ? `<sub>A preview on this PC of commit ${sha.slice(0, 7)} (with this checkout's uncommitted changes, when there are any). Nothing was posted.</sub>`
+    : `<sub>Commit ${sha.slice(0, 7)}. Each push reviews only what changed since the last review. Reviewed by ComedyAgent${via ? ` via ${quiet(via)}` : ''} and automated checks.</sub>`);
   return lines.join('\n');
 }
 
@@ -478,7 +479,7 @@ const reporter = (env, onProgress) => (stage, message, extra = {}) => {
 };
 const prDiff = (cwd, sha, base) => splitDiff(gitIn(cwd, ['-c', 'core.quotePath=false', 'diff', '--no-color', '--find-renames', gitIn(cwd, ['merge-base', base, sha]).trim(), sha]));
 
-// The review's input folder, the same for a pull request and for a local preview.
+// The review's input folder, the same for a pull request and for a preview on this PC.
 function writeInput(dir, { files, all, from, cwd, commits, notes, about, rulesFrom, meta }) {
   fs.mkdirSync(path.join(dir, 'patches'), { recursive: true });
   const index = files.map((f, i) => {
@@ -513,7 +514,7 @@ export function prepare(dir, { env = process.env, cwd = process.cwd(), localOnly
   const say = reporter(env, onProgress);
   const { REPO, PR, SHA } = env;
   const MAIN = env.MAIN || main || 'main';
-  if (!REPO || !PR || !SHA) throw new Error('prepare needs REPO, PR and SHA (or localOnly for a local preview).');
+  if (!REPO || !PR || !SHA) throw new Error('prepare needs REPO, PR and SHA (or localOnly for a preview on this PC).');
   const bots = botLogins || botLoginsFor(env, loadConfig({ env }));
   const gh = makeGh({ env, cwd });
   const git = (...a) => gitIn(cwd, a);
@@ -588,7 +589,7 @@ function prepareLocal(dir, { env = process.env, cwd = process.cwd(), main, base,
   const commits = from !== head ? git('log', '--no-color', '--format=%h %an: %s', `${from}..${head}`) : '';
   const index = writeInput(dir, {
     files, all, from, cwd, commits, notes: [],
-    about: `# Local review of ${branch}\n\n${useTree ? 'Includes the uncommitted changes in the working tree.\n\n' : ''}${commits ? `Commits:\n${commits}` : ''}\n`,
+    about: `# Review of ${branch} on this PC\n\n${useTree ? 'Includes the uncommitted changes in the working tree.\n\n' : ''}${commits ? `Commits:\n${commits}` : ''}\n`,
     rulesFrom: baseRef,
     meta: { sha: head, since: '', local: true, mode: useTree ? 'worktree' : 'branch', base: baseRef, branch },
   });
@@ -1080,7 +1081,7 @@ export async function review(dir, { config, cwd = process.cwd(), env = process.e
       run.rawBaseUrl = r.rawBaseUrl;
       // What GitHub sees: each model's username when it has one, and the server(s) that ran them.
       meta.models = { reviewer: displayModel(conf, r.model), verifier: displayModel(conf, v.model) };
-      meta.via = [...new Set([modelServer(r.model, conf), modelServer(v.model, conf)])].join(' and ');
+      meta.via = [...new Set([viaName(r.model, conf), viaName(v.model, conf)])].filter(Boolean).join(' and ');
       meta.tiers = { reviewer: run.tier.tier, verifier: run.verifyTier.tier };
       meta.warnings.push(...uniq([...r.warnings, ...v.warnings]).map((w) => hideModelNames(conf, w)));
       run.room = Math.min(28000, promptBudget(ctxLimit(r.modelInfo, conf)));
@@ -1090,7 +1091,7 @@ export async function review(dir, { config, cwd = process.cwd(), env = process.e
         : ['1', 'true', 'yes', 'on'].includes(toolsWanted) ? 'on'
         : toolsWanted === 'auto' ? 'auto'
         : (conf.reviewTools || 'auto');
-      // Hybrid mode uses pre-extracted hunk context + callers + grammar-enforced JSON (fast on local GPUs);
+      // Hybrid mode uses pre-extracted hunk context + callers + grammar-enforced JSON (fast on a PC's own graphics card);
       // deep mode (or explicit COMEDY_AGENT_REVIEW_TOOLS=1 / config reviewTools="on") enables interactive read-only tool calls.
       run.useTools = toolsMode === 'off' ? false : supportsTools(r.modelInfo) && (toolsMode === 'on' || mode === 'deep');
       run.maxToolTurns = mode === 'deep' ? 6 : 4;
@@ -1235,7 +1236,7 @@ export function post(dir, { env = process.env, cwd = process.cwd(), dryRun = fal
   const comments = dry ? [] : ghList(gh, `repos/${REPO}/issues/${PR}/comments?per_page=100`);
   const summaryBody = renderSummary({
     sha: SHA, files, reviewers: reviews.filter(({ r }) => r?.answered), confirmed, leftOut: judged?.leftOut || [], problems: problems.map((p) => hideModelNames(conf, p)), since: meta.since, unchecked: uncheckedFiles(changed),
-    mode: reviewMeta?.mode || '', models: reviewMeta?.models || {}, via: reviewMeta?.via || 'Ollama', counts: reviewMeta ? { ...reviewMeta.counts, llmCalls: reviewMeta.llmCalls } : null, local,
+    mode: reviewMeta?.mode || '', models: reviewMeta?.models || {}, via: reviewMeta?.via || '', counts: reviewMeta ? { ...reviewMeta.counts, llmCalls: reviewMeta.llmCalls } : null, local,
     skipped: files.length ? '' : `Nothing new to review${meta.since ? ` since ${meta.since.slice(0, 7)}: the pull request's own changes are the same` : ': only generated files and translations changed'}.`,
     heldBack, earlier: earlierReviews(comments, { sha: SHA, botLogins: bots }),
   });

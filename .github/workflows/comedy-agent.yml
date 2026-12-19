@@ -1,7 +1,12 @@
 name: ComedyAgent
 
-# Local model interactive bot in GitHub Actions (replacement for claude.yml).
+# The interactive bot in GitHub Actions, with the models picked in the ComedyAgent app.
 # Only people with write access (admin/maintain/write) can start it; bot actors are ignored to prevent loops.
+#
+#   who     (ubuntu-latest) checks who asked. The self-hosted runner is a maintainer's own PC, so a comment by anyone else
+#           ends here and never gets there
+#   agent   (self-hosted, comedy-agent) does the work
+# Both use main's copy of the scripts: for a comment on a pull request's lines GitHub would check out the pull request.
 #
 #   @ComedyAgent (or @comedy-agent)  in an issue, comment, PR review or review comment: answers or pushes a fix to
 #                                    the PR's branch with Co-authored-by attribution.
@@ -22,7 +27,7 @@ permissions:
   contents: read
 
 jobs:
-  agent:
+  who:
     if: >-
       ${{ github.actor != 'github-actions[bot]'
       && !endsWith(github.actor, '[bot]')
@@ -34,6 +39,32 @@ jobs:
         (github.event_name == 'issues' && github.event.action != 'labeled' && !contains(github.event.issue.labels.*.name, 'comedy-agent/implement') &&
           (contains(github.event.issue.body, '@ComedyAgent') || contains(github.event.issue.title, '@ComedyAgent') || contains(github.event.issue.body, '@comedy-agent') || contains(github.event.issue.title, '@comedy-agent')))
       ) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      ok: ${{ steps.who.outputs.ok }}
+      outside: ${{ steps.who.outputs.outside }}
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Check who asked
+        id: who
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ACTOR: ${{ github.actor }}
+          AUTHOR: ${{ github.event.issue.user.login || github.event.pull_request.user.login }}
+        run: node scripts/comedy-agent/fix-agent.mjs check-mention
+
+  agent:
+    needs: who
+    if: needs.who.outputs.ok == 'true'
     concurrency:
       group: comedy-agent-${{ github.event.issue.number || github.event.pull_request.number }}
       cancel-in-progress: false
@@ -55,6 +86,7 @@ jobs:
       - name: Checkout default branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -71,20 +103,7 @@ jobs:
           const { execFileSync } = require('node:child_process');
           execFileSync(process.execPath, ['scripts/comedy-agent/github-app-token.mjs'], { stdio: 'inherit' });
 
-      - name: Check who asked
-        id: who
-        shell: node {0}
-        env:
-          GH_TOKEN: ${{ steps.auth.outputs.token }}
-          REPO: ${{ github.repository }}
-          ACTOR: ${{ github.actor }}
-          AUTHOR: ${{ github.event.issue.user.login || github.event.pull_request.user.login }}
-        run: |
-          const { execFileSync } = require('node:child_process');
-          execFileSync(process.execPath, ['scripts/comedy-agent/fix-agent.mjs', 'check-mention'], { stdio: 'inherit' });
-
       - name: Run ComedyAgent
-        if: steps.who.outputs.ok == 'true'
         shell: node {0}
         env:
           GH_TOKEN: ${{ steps.auth.outputs.token }}
@@ -93,7 +112,7 @@ jobs:
           EVENT_ACTION: ${{ github.event.action }}
           EVENT_PATH: ${{ github.event_path }}
           ACTOR: ${{ github.actor }}
-          OUTSIDE_AUTHOR: ${{ steps.who.outputs.outside }}
+          OUTSIDE_AUTHOR: ${{ needs.who.outputs.outside }}
           MAIN: ${{ github.event.repository.default_branch }}
           BOT_NAME: ${{ steps.auth.outputs.bot_name }}
           BOT_EMAIL: ${{ steps.auth.outputs.bot_email }}

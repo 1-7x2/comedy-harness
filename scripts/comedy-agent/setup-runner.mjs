@@ -67,7 +67,7 @@ export function runnerGuide({ repo = 'OWNER/REPO', platform = process.platform, 
         '3. Configure with the `comedy-agent` label so only ComedyAgent jobs run on your PC:',
         `   .\\config.cmd --url ${url} --token ${token} --labels comedy-agent --name comedy-agent-win`,
         '4. Run `npm run agent:service` (or run `update.bat`) to install and start the Windows Service automatically and sync `COMEDY_AGENT_CONFIG` into `.env`, OR test interactively with `.\\run.cmd`.',
-        '5. Make sure Ollama is running (`http://127.0.0.1:11434`), Node.js 20+ and GitHub CLI (`gh`) are on PATH.',
+        '5. Make sure your model server is running (or a role uses a cloud model), and Node.js 20+ and GitHub CLI (`gh`) are on PATH.',
       ],
     };
   }
@@ -83,7 +83,7 @@ export function runnerGuide({ repo = 'OWNER/REPO', platform = process.platform, 
         `   ./config.sh --url ${url} --token ${token} --labels comedy-agent --name comedy-agent-mac`,
         '4. Test with `./run.sh`, or install as a launchd user service:',
         '   ./svc.sh install && ./svc.sh start',
-        '5. Make sure Ollama (`http://127.0.0.1:11434`), Node.js 20+ and `gh` are installed and on PATH.',
+        '5. Make sure your model server is running (or a role uses a cloud model), and Node.js 20+ and `gh` are installed and on PATH.',
       ],
     };
   }
@@ -98,7 +98,7 @@ export function runnerGuide({ repo = 'OWNER/REPO', platform = process.platform, 
       `   ./config.sh --url ${url} --token ${token} --labels comedy-agent --name comedy-agent-linux`,
       '4. Test with `./run.sh`, or install as a systemd service:',
       '   sudo ./svc.sh install "$USER" && sudo ./svc.sh start',
-      '5. Make sure Ollama (`http://127.0.0.1:11434`), Node.js 20+ and `gh` are installed and on PATH.',
+      '5. Make sure your model server is running (or a role uses a cloud model), and Node.js 20+ and `gh` are installed and on PATH.',
     ],
   };
 }
