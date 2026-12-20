@@ -37,6 +37,8 @@ import { vaultInfo, knownVaults } from './lib/obsidian.js';
 import { moveCheckpoints, dropCheckpoints } from './lib/checkpoints.js';
 import { plainJoke } from './public/plugins/jokes.js';
 import { commandsFor, findCommand, didYouMean, commandOf, isToneTag } from './public/commands.js';
+import { extractMentions, mentionAt, mentionKind, mentionText, matching, chatText } from './public/mentions.js';
+import { scanTree } from './lib/scan.js';
 import { toolListing, listAsked, moreLike } from './public/toollist.js';
 import { writeCiWorkflow } from './lib/forge.js';
 import { NEW_CHAT, isUnnamed } from './public/chattitle.js';
@@ -164,7 +166,7 @@ const { HEARING_RULE, LISTEN_TOOL_DEF, findSound, listenWindow, listenHeading, c
 const { readSoundFile, hearPcm, pictureDataUrl } = await import('./lib/hearing.js');
 const { isVirtualModel, routeTurn, createTurnRouter, formatRoutedLabel } = await import('./lib/router.js');
 const { readDocument } = await import('./lib/pdfpages.js');
-const { cutText, cutNote } = await import('./public/cuttext.js');
+const { cutText, cutNote, MAX_TEXT } = await import('./public/cuttext.js');
 const { matchRule } = await import('./public/permrules.js');
 const { vetMemory, REMEMBER_TOOL_DESCRIPTION, selectMemoriesForPrompt, formatMemoriesPrompt, topicForMemory } = await import('./public/memory.js');
 const { ensureIds, pathTo, appendMessage, branchFrom, listBranches, switchTo, summarizeBranch, formatBranchSummaryNote, formatTreePicker } = await import('./public/sessiontree.js');
@@ -1426,7 +1428,7 @@ function cliRecorder({ workspace, model, mode, perm, noSave, from, title, automa
     session: s,
     user(text, attachments = []) {
       const id = cliId();
-      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, size, duration, width, height, frames, text: atext, data, no, path: apath, hearing, soundPic, hearingError }) => ({ id: aid, name, mime, kind, ...(no ? { no } : {}), ...(apath && (hearing || hearingError) ? { path: apath } : {}), ...(hearing ? { hearing } : {}), ...(soundPic ? { soundPic } : {}), ...(hearingError ? { hearingError } : {}), ...(format ? { format } : {}), ...(size != null ? { size } : {}), ...(duration != null ? { duration } : {}), ...(width != null ? { width } : {}), ...(height != null ? { height } : {}), ...(Array.isArray(frames) && frames.length ? { frames } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}) })) } : {};
+      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, size, duration, width, height, frames, text: atext, data, no, path: apath, hearing, soundPic, hearingError, pages, scan, cut, files, skipped }) => ({ id: aid, name, mime, kind, ...(no ? { no } : {}), ...(apath && (kind === 'folder' || hearing || hearingError) ? { path: apath } : {}), ...(hearing ? { hearing } : {}), ...(soundPic ? { soundPic } : {}), ...(hearingError ? { hearingError } : {}), ...(format ? { format } : {}), ...(size != null ? { size } : {}), ...(duration != null ? { duration } : {}), ...(width != null ? { width } : {}), ...(height != null ? { height } : {}), ...(Array.isArray(frames) && frames.length ? { frames } : {}), ...(Array.isArray(pages) && pages.length ? { pages } : {}), ...(scan ? { scan } : {}), ...(cut ? { cut } : {}), ...(files != null ? { files } : {}), ...(Array.isArray(skipped) && skipped.length ? { skipped } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}) })) } : {};
       appendMessage(s, { id, role: 'user', content: text, ...recAtt, ts: Date.now() }, { idGen: cliId });
       if (isUnnamed(s.title)) s.title = text.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Terminal chat';
       soon();
@@ -1870,7 +1872,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   const lazy = mode !== 'chat' && allowed.some((t) => t.name === 'find_tool');
   const turn = { ...turnFlags(typed), created: [], chat: ckChat === undefined ? rec?.id : ckChat, id: turnId }; // what the user's own words allow (public/integrity.js); the server remembers what this run created; chat + id: file checkpoints
   const scratchHere = srv.scratchDirFor(rec?.id || 'cli'); // this chat's scratchpad (public/scratchpad.js)
-  const extraDirs = [scratchHere, ...(rec?.session?.addedFolders || [])].filter(Boolean);
+  const folderAttDirs = (rec?.session?.messages || []).filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.kind === 'folder' && a.path).map((a) => a.path));
+  const extraDirs = [...new Set([scratchHere, ...(rec?.session?.addedFolders || []), ...folderAttDirs].filter(Boolean))];
   const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: extraDirs, ...extra });
   const log = []; // this turn's tool calls, the turn log of public/turnloop.js: { id, name, args, content, ok, denied? }
   if (!helper) cliTurnLogs.push(log);
@@ -3405,9 +3408,13 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     fs.writeFileSync(full, traceJsonl(task, cliTraceEvents(task), cliTraceMeta()));
     return full;
   };
-  // Multimodal attachments for CLI (--attach <file> and REPL /attach <file>): images, PDFs (their text, through
-  // lib/extract.js), videos, sound files (measured into a Sound Sheet and a picture: the hearing plugin; WAV here,
-  // other formats with ffmpeg or macOS's afconvert), Office docs and text files.
+  // Expand a leading ~ to the user's home folder across Windows, macOS and Linux.
+  const expandHome = (p) => (/^~(?:[\\/]|$)/.test(p) ? path.join(os.homedir(), p.slice(1)) : p);
+  // Local paths are read from the working folder, or from where the terminal was started when that folder is remote.
+  const localBase = () => (workspace && !/^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace) ? workspace : process.cwd());
+  // Multimodal attachments for CLI (--attach <file>, REPL /attach <file>, and @mentions): images, folders, PDFs (their
+  // text and scanned pages, through lib/extract.js), videos, sound files (measured into a Sound Sheet and a picture),
+  // Office docs and text files.
   const hearAttachment = async (full, video) => {
     try {
       const pcm = await readSoundFile(full);
@@ -3416,11 +3423,16 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     } catch (e) { return { hearingError: e.message, path: full }; }
   };
   const CLI_IMG_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
-  const loadCliAttachment = async (rawPath) => {
+  const loadCliAttachment = async (rawPath, { displayName = '' } = {}) => {
     const clean = String(rawPath || '').trim().replace(/^["']|["']$/g, '');
     if (!clean) throw new Error('file path is required');
-    const full = path.isAbsolute(clean) ? clean : path.resolve(workspace, clean);
+    const expanded = expandHome(clean);
+    const full = path.isAbsolute(expanded) ? expanded : path.resolve(localBase(), expanded);
     const st = fs.statSync(full);
+    if (st.isDirectory()) {
+      const tree = await scanTree(full, { depth: 3, maxEntries: 300 });
+      return { id: cliId(), kind: 'folder', name: path.basename(full) || full, path: full, text: tree.text, files: tree.files, skipped: tree.skipped };
+    }
     if (!st.isFile()) throw new Error('not a file');
     const name = path.basename(full);
     const ext = (name.split('.').pop() || '').toLowerCase();
@@ -3454,7 +3466,127 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (st.size > 2e6) throw new Error('file over 2 MB');
     const text = buf.toString('utf8');
     if (/\u0000/.test(text.slice(0, 5000))) throw new Error('looks like a binary file');
-    return { id: cliId(), kind: 'text', name, mime: 'text/plain', ...cutText(text) };
+    return { id: cliId(), kind: 'text', name: displayName || name, mime: 'text/plain', ...cutText(text) };
+  };
+  // Resolve "@" mentions in a terminal message (@file, @folder/, @"path with spaces", @skill:<name>, @rule:<name>,
+  // @chat:<id or title>, @note:<title>) the same way public/app.js does (reusing public/mentions.js, lib/scan.js,
+  // lib/obsidian.js). Anything that does not resolve stays in the message text and prints one short notice line.
+  const resolveCliMentions = async (text, attachments, activeModel) => {
+    const mentions = extractMentions(text);
+    if (!mentions.length) return;
+    const normPath = (p) => path.resolve(String(p || '')).replace(/[\\/]+$/, '').toLowerCase();
+    const hasName = (n) => attachments.some((a) => a.name === n);
+    const hasFolder = (p) => attachments.some((a) => a.kind === 'folder' && a.path && normPath(a.path) === normPath(p));
+    const sayUnresolved = (raw, why) => console.log(`${C.dim}Couldn’t attach ${raw}: ${why} (kept as text)${C.reset}`);
+    const seen = new Set();
+    for (const m of mentions) {
+      const dedupKey = `${m.kind}:${m.value.toLowerCase()}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+      const val = m.value;
+      const needle = val.toLowerCase();
+      if (m.kind === 'skill') {
+        const list = cust.skills || [];
+        const exact = list.find((k) => k.name.toLowerCase() === needle);
+        const hits = exact ? [exact] : matching(list, needle, (k) => k.name);
+        if (hits.length !== 1) { sayUnresolved(m.raw, hits.length > 1 ? `matches ${hits.length} skills` : 'skill not found'); continue; }
+        const k = hits[0];
+        const name = `skill:${k.name}`;
+        if (!hasName(name)) attachments.push({ id: cliId(), name, mime: 'text/markdown', kind: 'text', ...cutText(k.content || '') });
+        continue;
+      }
+      if (m.kind === 'rule') {
+        const list = cust.rules || [];
+        const exact = list.find((r) => {
+          const rn = String(r.name || '').toLowerCase();
+          const base = path.basename(rn);
+          return rn === needle || base === needle || base.replace(/\.md$/i, '') === needle;
+        });
+        const hits = exact ? [exact] : matching(list, needle, (r) => r.name);
+        if (hits.length !== 1) { sayUnresolved(m.raw, hits.length > 1 ? `matches ${hits.length} rules` : 'rule not found'); continue; }
+        const r = hits[0];
+        const name = `rule:${r.name}`;
+        if (!hasName(name)) attachments.push({ id: cliId(), name, mime: 'text/markdown', kind: 'text', ...cutText(r.content || '') });
+        continue;
+      }
+      if (m.kind === 'chat') {
+        let chat = val !== rec?.id ? await srv.readSession(val).catch(() => null) : null;
+        if (!chat) {
+          const all = (await srv.allSessions()).filter((x) => !x.subagent && x.id !== rec?.id).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+          const byId = all.find((x) => x.id === val) || (val.length >= 4 ? (() => { const pref = all.filter((x) => x.id.startsWith(val)); return pref.length === 1 ? pref[0] : null; })() : null);
+          if (byId) chat = byId;
+          else {
+            const exactTitle = all.find((x) => String(x.title || '').trim().toLowerCase() === needle);
+            if (exactTitle) chat = exactTitle;
+            else {
+              const hits = matching(all, needle, (c) => c.title || '');
+              if (hits.length === 1) chat = hits[0];
+              else { sayUnresolved(m.raw, hits.length > 1 ? `matches ${hits.length} chats` : 'chat not found'); continue; }
+            }
+          }
+          if (chat) chat = (await srv.readSession(chat.id).catch(() => null)) || chat;
+        }
+        const activeChat = { ...chat, messages: pathTo(chat) };
+        const room = Math.min(MAX_TEXT, Math.max(6000, cliLimit(activeModel)));
+        const got = chatText(activeChat, room);
+        const name = `chat:${chat.title || chat.id}`;
+        if (!hasName(name)) attachments.push({ id: cliId(), name, mime: 'text/plain', kind: 'text', ...cutText(got.text) });
+        continue;
+      }
+      if (m.kind === 'note') {
+        if (!srv.vaultFor(workspace)) { sayUnresolved(m.raw, 'no Obsidian vault connected'); continue; }
+        try {
+          const r = await srv.tools.note_read({ note: val }, workspace);
+          const label = r?.meta?.note?.rel ? path.basename(r.meta.note.rel, '.md') : val;
+          const body = String(r?.text || '').replace(/^[^\n]*\n\n/, '');
+          const name = `note:${label}`;
+          if (!hasName(name)) attachments.push({ id: cliId(), name, mime: 'text/markdown', kind: 'text', ...cutText(`[The user's Obsidian note "${label}"]\n${body}`) });
+        } catch (e) {
+          sayUnresolved(m.raw, String(e?.message || 'note not found').split('.')[0]);
+        }
+        continue;
+      }
+      if (m.kind === 'terminal') { sayUnresolved(m.raw, 'terminal mentions need the app’s window'); continue; }
+      if (m.kind === 'artifact') {
+        const list = [...(rec?.session?.artifacts || [])].reverse();
+        const exact = list.find((a) => String(a.title || '').toLowerCase() === needle);
+        const hits = exact ? [exact] : matching(list, needle, (a) => a.title || '');
+        if (hits.length !== 1) { sayUnresolved(m.raw, 'artifact not found'); continue; }
+        const a = hits[0];
+        const name = `artifact:${a.title}`;
+        if (!hasName(name)) {
+          const body = a.type === 'file'
+            ? `[A ${a.fileType || 'file'} the AI made earlier in this chat: "${a.title}", saved at ${a.path}]\n${a.summary || ''}`
+            : `[The artifact "${a.title}" (${a.type}${a.version > 1 ? `, version ${a.version}` : ''}) from this chat]\n${a.content || ''}`;
+          attachments.push({ id: cliId(), name, mime: 'text/plain', kind: 'text', ...cutText(body) });
+        }
+        continue;
+      }
+      if (m.kind === 'image') continue; // @image refers to numbered pictures already in the chat
+      // Default: file or folder path (relative to working folder, ~/…, or absolute).
+      const candidates = [val, ...(m.altValue ? [m.altValue] : [])];
+      let resolvedPath = ''; let displayRel = '';
+      for (const cand of candidates) {
+        const expanded = expandHome(cand);
+        const full = path.isAbsolute(expanded) ? expanded : path.resolve(localBase(), expanded);
+        try { fs.statSync(full); resolvedPath = full; displayRel = path.isAbsolute(expanded) ? path.basename(full) : cand.replace(/\\/g, '/').replace(/\/+$/, ''); break; } catch { /* try next */ }
+      }
+      if (!resolvedPath) { sayUnresolved(m.raw, 'file or folder not found'); continue; }
+      try {
+        const st = fs.statSync(resolvedPath);
+        if (st.isDirectory()) {
+          if (!hasFolder(resolvedPath)) attachments.push(await loadCliAttachment(resolvedPath));
+        } else {
+          if (!attachments.some((a) => a.from === resolvedPath || a.name === displayRel)) {
+            const att = await loadCliAttachment(resolvedPath, { displayName: displayRel });
+            att.from = resolvedPath;
+            attachments.push(att);
+          }
+        }
+      } catch (e) {
+        sayUnresolved(m.raw, e.message);
+      }
+    }
   };
   const cliPendingAttachments = [];
   for (const fp of opts.attach || []) {
@@ -3467,7 +3599,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     const list = Array.isArray(attachments) ? attachments : [];
     let text = String(baseText || '');
     for (const a of list) {
-      if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${a.text}\n</attachment>`;
+      if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${cutText(a.text || '').text}\n</attachment>`;
+      if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${cutText(a.text || '').text}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir, find_files and search_files, using full paths.]`;
     }
     const providerInfo = srv.PROVIDER_MAP[activeModel?.provider];
     const modelMeta = providerInfo?.models?.find((x) => x.id === activeModel?.name);
@@ -3537,6 +3670,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     }
     // Channels: what MCP servers set up with "channel": true pushed for this folder since the last message.
     hookNotes.push(...srv.takeChannelNotes(workspace));
+    // "@" mentions in the message (@file, @folder/, @skill:, @rule:, @chat:, @note:) attach the same way as in the app.
+    await resolveCliMentions(typed, attachments, model);
     // Virtual model auto-router (lib/router.js): pick a physical (provider, model, effort) once per user turn and keep
     // it sticky across tool follow-ups and retries within this turn.
     let turnModel = model;
@@ -3605,8 +3740,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       cliActivate('listen_to_sound');
     }
     // A local model named on the command line comes without its capabilities: ask Ollama whether it sees pictures,
-    // so a vision model gets the sound picture with the Sound Sheet.
-    const seeModel = turnModel?.provider === 'ollama' && turnModel.vision === undefined && !turnModel.caps && attachments.some((a) => a.soundPic) ? { ...turnModel, caps: await cliOllamaCaps(turnModel) } : turnModel;
+    // so a vision model gets attached pictures, scanned PDF pages and the sound picture with the Sound Sheet.
+    const needsVisualCaps = attachments.some((a) => a.kind === 'image' || a.soundPic || a.pages?.length || a.frames?.length);
+    const seeModel = turnModel?.provider === 'ollama' && turnModel.vision === undefined && !turnModel.caps && needsVisualCaps ? { ...turnModel, caps: await cliOllamaCaps(turnModel) } : turnModel;
     messages.push(buildCliUserMessage(turn.content, attachments, seeModel, picNos));
     const turnId = rec.user(typed, attachments);
     cliHookCtx = { sessionId: rec.id, workspace };
@@ -3696,8 +3832,6 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     srv.stopRea(); srv.stopMcp();
     process.exit(0);
   }
-  // Expand a leading ~ to the user's home folder across Windows, macOS and Linux.
-  const expandHome = (p) => (/^~(?:[\\/]|$)/.test(p) ? path.join(os.homedir(), p.slice(1)) : p);
   // Current git branch of the working folder (recomputed on demand for /status and banner after /branch or /folder).
   const currentGitBranch = () => {
     if (!workspace || /^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace)) return '';
@@ -3762,8 +3896,6 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     Object.assign(rec.session, { messages: [], activeLeaf: null, summary: '', fileChanges: [], todos: [], artifacts: [], subagentLogs: [], title, updated: Date.now(), ...more });
     if (!opts.noSave && await srv.readSession(rec.id).catch(() => null)) await srv.writeSession(rec.session).catch(() => {});
   };
-  // Local paths are read from the working folder, or from where the terminal was started when that folder is remote.
-  const localBase = () => (workspace && !/^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace) ? workspace : process.cwd());
   // What --restricted and a managed policy leave of the permission presets.
   const permAllowed = (p) => (CLI_PROFILE !== 'restricted' || ['ask', 'reads', 'sandbox'].includes(p)) && !(p === 'all' && srv.managedPolicy().disableTurbo);
   const handleSlashLine = async (line, env) => {
@@ -4954,13 +5086,30 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       const hits = all.filter((c) => c.toLowerCase().startsWith(q));
       return [hits.length ? hits : all, lineNow];
     }
-    const at = /@([^\s@]*)$/.exec(lineNow);
+    const at = mentionAt(lineNow);
     if (at) {
-      const typed = at[1].replace(/\\/g, '/');
+      const { kind, needle } = mentionKind(at.q);
+      const sub = lineNow.slice(at.start);
+      if (kind === 'skill') {
+        const hits = matching(cust.skills || [], needle, (k) => k.name).map((k) => mentionText('skill', k.name));
+        return [hits.slice(0, 60), sub];
+      }
+      if (kind === 'rule') {
+        const hits = matching(cust.rules || [], needle, (r) => r.name).map((r) => mentionText('rule', r.name));
+        return [hits.slice(0, 60), sub];
+      }
+      if (kind === 'note' || kind === 'chat') return [[], sub];
+      const typed = at.q.replace(/\\/g, '/');
       const dir = typed.includes('/') ? typed.slice(0, typed.lastIndexOf('/') + 1) : '';
       let names = [];
-      try { names = fs.readdirSync(path.join(workspace, dir), { withFileTypes: true }).filter((d) => !['node_modules', '.git'].includes(d.name)).map((d) => `@${dir}${d.name}${d.isDirectory() ? '/' : ''}`); } catch { /* no such folder */ }
-      return [names.filter((n) => n.toLowerCase().startsWith(`@${typed}`.toLowerCase())).slice(0, 60), `@${typed}`];
+      try {
+        names = fs.readdirSync(path.join(localBase(), dir), { withFileTypes: true })
+          .filter((d) => !['node_modules', '.git'].includes(d.name))
+          .map((d) => mentionText('file', `${dir}${d.name}${d.isDirectory() ? '/' : ''}`));
+      } catch { /* no such folder */ }
+      const prefixes = !dir ? ['@skill:', '@rule:', '@chat:', '@note:'].filter((p) => p.toLowerCase().startsWith(`@${typed}`.toLowerCase())) : [];
+      const hits = [...names.filter((n) => n.toLowerCase().startsWith(sub.toLowerCase()) || n.replace(/"/g, '').toLowerCase().startsWith(`@${typed}`.toLowerCase())), ...prefixes];
+      return [hits.slice(0, 60), sub];
     }
     return [[], lineNow];
   };
