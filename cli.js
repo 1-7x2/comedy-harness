@@ -1283,18 +1283,26 @@ async function cliCompactAll(model, messages, focus = '', { signal = null, rec =
   return { ok: true, message };
 }
 
-// A yes/no question on this readline. When there is no input left to read (stdin was piped and has ended, or the
-// window was closed), the answer is no: a download or a change is never allowed without someone saying yes.
+// A yes/no question on this readline (or y/a/N when info.allowAlways is set, returning 'always' for a/always).
+// When there is no input left to read (stdin was piped and has ended, or the window was closed), the answer is no:
+// a download or a change is never allowed without someone saying yes.
 function askOn(rl) {
   let closed = false;
   const waiting = new Set(); // questions still open when the input ends get no as well
   rl.on('close', () => { closed = true; for (const r of waiting) r(false); waiting.clear(); });
-  return (q, signal) => new Promise((resolve) => {
+  return (q, signal, info = {}) => new Promise((resolve) => {
     if (closed) { console.log(`${q}${C.dim}(no input to read: no)${C.reset}`); resolve(false); return; }
     if (signal?.aborted) { resolve(false); return; }
     waiting.add(resolve);
     const done = (v) => { waiting.delete(resolve); resolve(v); };
-    try { rl.question(q, signal ? { signal } : {}, (ans) => done(/^y(es)?$/i.test(String(ans).trim()))); signal?.addEventListener('abort', () => done(false), { once: true }); } catch { done(false); }
+    try {
+      rl.question(q, signal ? { signal } : {}, (ans) => {
+        const t = String(ans).trim();
+        if (info?.allowAlways && /^a(lways)?$/i.test(t)) return done('always');
+        done(/^y(es)?$/i.test(t));
+      });
+      signal?.addEventListener('abort', () => done(false), { once: true });
+    } catch { done(false); }
   });
 }
 // A question with a free answer (ask_user, picking a chat), or '' when nobody can answer.
@@ -2030,8 +2038,13 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       : CLI_EXT_TOOLS.has(tc.name) ? (a, ws, c) => srv.extensions.runTool(tc.name, a, ws, c) : null);
   // Whether a call waits for an OK: the same rules as the app and the server (public/approval.js); studio and note
   // tools keep the CLI's own rules. 'run' | 'ask' | 'deny' | 'check'.
-  const decide = (c, hook = '') => (srv.pageDecides(c.name) ? (cliNeedsConfirm(perm, c.name, c.args, workspace) && hook !== 'allow' ? 'ask' : 'run')
-    : srv.serverApproval(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: extraDirs, wantsUndo: turn.wantsUndo }));
+  const chatGrants = () => (Array.isArray(rec?.session?.allowedTools) ? rec.session.allowedTools : []);
+  const approvalMeta = (c, hook = '') => (srv.pageDecides(c.name)
+    ? { key: c.name, download: false }
+    : srv.serverApprovalInfo(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: extraDirs, grants: chatGrants(), sessionId: rec?.id || 'cli', wantsUndo: turn.wantsUndo }));
+  const decide = (c, hook = '') => (srv.pageDecides(c.name)
+    ? (chatGrants().includes(c.name) ? 'run' : (cliNeedsConfirm(perm, c.name, c.args, workspace) && hook !== 'allow' ? 'ask' : 'run'))
+    : srv.serverApproval(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: extraDirs, grants: chatGrants(), sessionId: rec?.id || 'cli', wantsUndo: turn.wantsUndo }));
   const limited = (c) => srv.toolLimits(c.name, c.args || {}, workspace, { preset: perm, addedFolders: extraDirs });
   const announce = (tc) => { console.log(formatToolCall(tc.name, tc.args || {})); emit({ type: 'tool_use', id: tc.id, name: tc.name, input: tc.args || {} }); };
   const runOne = async (tc, grouped) => {
@@ -2075,8 +2088,11 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       if (risk.level === 'never') return { ok: false, output: NEVER_TEXT(risk) };
       if (risk.level === 'ask') tc.mustAsk = ASK_NOTE(risk);
     }
-    let decision = decide(tc, ['allow', 'ask'].includes(pre.decision) ? pre.decision : '');
-    if (lim?.ask && decision === 'run') decision = 'ask';
+    const hookHint = ['allow', 'ask'].includes(pre.decision) ? pre.decision : '';
+    const appInfo = approvalMeta(tc, hookHint);
+    const hasGrant = chatGrants().includes(appInfo.key);
+    let decision = decide(tc, hookHint);
+    if (lim?.ask && decision === 'run' && !(hasGrant && /^The permission rule /.test(lim.ask))) decision = 'ask';
     if (tc.mustAsk) decision = perm === 'dontask' ? 'deny' : 'ask'; // the user's yes, never the safety check's
     if (decision === 'deny') return { ok: false, output: `Error: ${DONTASK_DENIED}` };
     if (decision === 'check') { // the Auto preset: the safety check first (public/classify.js)
@@ -2092,15 +2108,34 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     const permHook = reason ? await cliHooks('PermissionRequest', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace).catch(() => null) : null;
     if (permHook?.decision === 'allow') srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: 'hook', by: 'hook' });
     if (reason && permHook?.decision !== 'allow') {
-      const box = formatApprovalBox({ reason, tool: tc.name, args: tc.args || {}, note: lim?.ask || tc.mustAsk || '' });
+      const grantSite = /^web_interact(:js)?@/.test(appInfo.key) ? appInfo.key.replace(/^[^@]*@/, '') : '';
+      const isDl = appInfo.download || /DOWNLOAD/i.test(reason);
+      const isForceUndo = tc.name === 'undo_changes' && (tc.args?.force === true || tc.args?.force === 'true');
+      const isAllowlistAsk = !!lim?.ask && !/^The permission rule /.test(lim.ask);
+      const eachTime = asksEachTime(tc.name, perm) || isDl || grantSite === '?' || !!tc.mustAsk || pre.decision === 'ask' || isForceUndo || isAllowlistAsk;
+      const canAlways = !!rec?.session && !eachTime;
+      const alwaysLabel = !canAlways ? '' : grantSite
+        ? `a = allow on ${grantSite} in this chat`
+        : appInfo.key === 'rea:external'
+          ? 'a = always allow REA outside the folder in this chat'
+          : appInfo.key.endsWith(':external')
+            ? `a = always allow ${tc.name} outside the folder in this chat`
+            : `a = always allow ${tc.name} in this chat`;
+      const box = formatApprovalBox({ reason, tool: tc.name, args: tc.args || {}, note: lim?.ask || tc.mustAsk || '', allowAlways: canAlways, alwaysLabel });
       if (box.banner && !PERM_TOOL) console.log(box.banner);
       if (!helper && permHook?.decision !== 'block') cliHookBg('Notification', { kind: 'ok', message: `Waiting for your OK: ${tc.name}` });
-      const ok = permHook?.decision === 'block' ? false : await askFn(box.ask, signal, { tool: tc.name, input: tc.args || {}, reason, eachTime: asksEachTime(tc.name, perm) });
+      const ok = permHook?.decision === 'block' ? false : await askFn(box.ask, signal, { tool: tc.name, input: tc.args || {}, reason, eachTime, allowAlways: canAlways });
       if (!ok) {
         cliHooks('PermissionDenied', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace).catch(() => {});
         return { ok: false, denied: true, output: 'Denied by user. Do not ask for this again; tell the user what is missing or try another way that needs no download.' };
       }
-      srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: 'once', by: 'cli' }); // the log of approvals (lib/approvals.js)
+      const always = ok === 'always' && canAlways;
+      if (always) {
+        rec.session.allowedTools ||= [];
+        if (!rec.session.allowedTools.includes(appInfo.key)) rec.session.allowedTools.push(appInfo.key);
+        await rec.save();
+      }
+      srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: always ? 'always' : 'once', by: 'cli' }); // the log of approvals (lib/approvals.js)
     }
     let out; let resMeta = null;
     // A command prints as it runs (dim), so a long build or test run is not a silent wait.
@@ -3893,7 +3928,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   const emptyChat = async (title, more = {}) => {
     if (opts.noSave) await dropCheckpoints(rec.id);
     for (const k of ['asked', 'keptRules', 'compactNotes', 'notesHash', 'notesFiles', 'handoffFrom', 'treeRest', 'usage', 'usageByModel']) delete rec.session[k];
-    Object.assign(rec.session, { messages: [], activeLeaf: null, summary: '', fileChanges: [], todos: [], artifacts: [], subagentLogs: [], title, updated: Date.now(), ...more });
+    Object.assign(rec.session, { messages: [], activeLeaf: null, summary: '', fileChanges: [], todos: [], artifacts: [], subagentLogs: [], allowedTools: [], title, updated: Date.now(), ...more });
     if (!opts.noSave && await srv.readSession(rec.id).catch(() => null)) await srv.writeSession(rec.session).catch(() => {});
   };
   // What --restricted and a managed policy leave of the permission presets.
@@ -4887,7 +4922,15 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     const lines = readline.createInterface({ input: process.stdin });
     lines.on('line', (line) => {
       let j; try { j = JSON.parse(line); } catch { emit({ type: 'system', subtype: 'error', error: 'not a JSON line' }); return; }
-      if (j.type === 'permission_response') { const r = pendingPerms.get(j.id); if (r) { pendingPerms.delete(j.id); r(String(j.behavior || j.decision || '').toLowerCase() === 'allow' || j.allow === true); } return; }
+      if (j.type === 'permission_response') {
+        const r = pendingPerms.get(j.id);
+        if (r) {
+          pendingPerms.delete(j.id);
+          const beh = String(j.behavior || j.decision || '').toLowerCase();
+          r(beh === 'always' || beh === 'allow_always' ? 'always' : (beh === 'allow' || j.allow === true));
+        }
+        return;
+      }
       if (j.type === 'acp_response') {
         const p = acpPending.get(j.id);
         if (p) { acpPending.delete(j.id); if (j.ok) p.resolve(j.result || {}); else p.reject(new Error(j.error || 'ACP client request failed')); }

@@ -1855,6 +1855,11 @@ function serverApproval(toolName, args, ws, opts = {}) {
   if (PAGE_DECIDES.has(toolName)) return 'run';
   return approvalDecision({ name: toolName, args: args || {} }, approvalCtx(toolName, args, ws, opts));
 }
+// What "Always allow in this chat" remembers for one call (public/approval.js approvalKey), and whether it downloads.
+function serverApprovalInfo(toolName, args, ws, opts = {}) {
+  const ctx = approvalCtx(toolName, args, ws, opts);
+  return { key: approvalKey({ name: toolName, args: args || {} }, ctx), download: !!ctx.download };
+}
 
 // Addresses the AI's web tools never open, whatever the policy: Comedy Harness's own server (its API runs commands
 // and holds the chats) and link-local or cloud-metadata addresses. Local servers the agent started itself
@@ -8262,6 +8267,7 @@ export {
   scratchDirFor,
   running,
   serverApproval,
+  serverApprovalInfo,
   discoverModes,
   modeToolProblem,
   spendToday,
