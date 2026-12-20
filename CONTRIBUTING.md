@@ -19,7 +19,7 @@ Security problems go through the private form instead: see [SECURITY.md](SECURIT
 1. Make a branch with a short kebab-case name that says what it's about (`sidebar-scroll-fix`, not `patch-1`).
 2. Keep the change to what the issue asks for. No unrelated reformatting or renaming.
 3. Run the checks below before you push.
-4. Open the pull request and fill in the template. **Build setups** builds the setups for Windows, macOS and Linux (and runs the full test suite across all three systems on merges to `main`), while **ComedyAgent Review** starts immediately with fast deterministic checks, a review by a model and a second check of everything found. Its summary comment says what was confirmed and what was left out, and why. Both need to be green. A pull request from a fork waits for the maintainer first: they let its builds run, and start its review. On a branch of this repository, **auto-fix** then fixes what they found (see below).
+4. Open the pull request and fill in the template. **Build setups** builds the setups for Windows, macOS and Linux (and runs the full test suite across all three systems on merges to `main` and on big pull requests), while **ComedyAgent Review** starts immediately with fast deterministic checks, a review by a model and a second check of everything found. Its summary comment says what was confirmed and what was left out, and why. Both need to be green. A pull request from a fork waits for the maintainer first: they let its builds run, and start its review. On a branch of this repository, **auto-fix** then fixes what they found (see below).
 
 ### Checks
 
@@ -67,7 +67,7 @@ Every merge to `main` makes a release with all setups attached, under the next v
 
 The GitHub Actions in `.github/workflows/` are pinned to exact commits. Dependabot opens one pull request a month with newer ones. An issue labelled `needs info` is closed after 14 quiet days, and a maintainer's `spam` label closes and locks an issue or pull request.
 
-The full test suite runs across Windows, Linux and macOS on merges to `main`, tags, and manual runs (blocking any release if a new failure appears). A manual run (`gh workflow run build.yml --ref <branch>`) shows its result on the branch's newest commit, and so on its pull request, as **Full checks**. Pull requests run fast translation/syntax checks and **ComedyAgent Review** immediately without waiting on the full Windows test matrix.
+The full test suite runs across Windows, Linux and macOS on merges to `main`, tags, manual runs, and big pull requests (blocking any release if a new failure appears). A pull request counts as big when it changes a lot of app code, rewires the core files, or spans many app-code files (`scripts/release/big-change.mjs` decides; docs-only, translation-only, ComedyAgent-only and small-fix pull requests stay small). A manual run (`gh workflow run build.yml --ref <branch>`) shows its result on the branch's newest commit, and so on its pull request, as **Full checks**. Small pull requests run fast translation/syntax checks and **ComedyAgent Review** immediately without waiting on the full Windows test matrix.
 
 ## License
 
