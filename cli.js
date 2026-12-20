@@ -3498,6 +3498,18 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     }
     return msg;
   };
+  // Reload everything a running chat reads: the server's extensions, skills and rules (cust), REA and MCP servers.
+  // /reload (one-shot and the turn loop) and /reload-skills both use this, so neither can miss what the other refreshes.
+  const reloadEverything = async ({ ide = false } = {}) => {
+    const r = await srv.reloadAll(workspace);
+    cust = srv.discoverCustomizations(workspace);
+    if (!CLI_PROFILE) await loadCliExtensions(workspace);
+    if (!ide) {
+      await loadCliRea();
+      if (!CLI_PROFILE) await loadCliMcp(workspace, 2000);
+    }
+    return r;
+  };
   // One turn: the user's words, the turn, the save. Ctrl+C aborts ac.
   let turnAc = null;
   const doTurn = async (text, askFn, { interactive = false, skipExt = false } = {}) => {
@@ -3506,8 +3518,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       const cm = /^\/([a-zA-Z0-9_:-]+)(?:\s+([\s\S]*))?$/.exec(String(rawText || '').trim());
       if (cm) {
         if (cm[1] === 'reload') {
-          const r = await srv.reloadAll(workspace);
-          await loadCliExtensions(workspace);
+          const r = await reloadEverything();
           const msg = `Reloaded (gen ${r.generation}): ${r.extensions.extensions.filter((x) => x.loaded).length} extension(s), ${r.extensions.tools.length} tool(s), ${r.extensions.commands.length} command(s).`;
           console.log(msg);
           emit({ type: 'assistant', text: msg });
@@ -4633,13 +4644,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         }
         case '/reload-skills': {
           try {
-            const r = await srv.reloadAll(workspace);
-            cust = srv.discoverCustomizations(workspace);
-            if (!CLI_PROFILE) await loadCliExtensions(workspace);
-            if (!isIde) {
-              await loadCliRea();
-              if (!CLI_PROFILE) await loadCliMcp(workspace, 2000);
-            }
+            const r = await reloadEverything({ ide: isIde });
             emit({ type: 'system', subtype: 'reloaded', generation: r.generation });
             const summary = `(gen ${r.generation}): ${r.extensions.extensions.filter((x) => x.loaded).length} extension(s), ${r.extensions.tools.length} ext tool(s), ${r.extensions.commands.length} ext command(s), ${r.customizations.skills.length} skill(s), ${r.customizations.rules.length} rule(s).`;
             return say(`Reloaded ${summary}`, `${C.ok}Reloaded${C.reset} ${summary}`);

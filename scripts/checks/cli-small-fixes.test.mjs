@@ -2,9 +2,11 @@
 // Bug 10: comedy mcp serve names the real flag (--perm) and applies --allow rules before serving.
 // Bug 11: createMarkdownStream with color off reads ```ui blocks the way renderMarkdown does.
 // Bug 12: renderHelp lists every registered command and says upgrade gets the newest verified release.
+// Bug 13: /reload and /reload-skills call one shared reload and refresh customizations on the next turn.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -19,18 +21,44 @@ const dir = (...p) => { const d = path.join(tmp, ...p); fs.mkdirSync(d, { recurs
 const quiet = { COMEDY_ENGINE_AUTO: '0', COMEDY_NO_OLLAMA_START: '1', COMEDY_ENGINE_APPS: '0', COMEDY_CODETOOLS_AUTO: '0', COMEDY_LSP_AUTO: '0', COMEDY_IDE_AUTO: '0', COMEDY_WAKE_TASK: '0', COMEDY_PLAIN_KEYS: '1', COMEDY_NO_REVEAL: '1' };
 const stripAnsi = (s) => String(s).replace(/\x1b\[[\d;?]*[ -/]*[@-~]/g, '');
 
+const minPath = [path.dirname(process.execPath), ...(process.platform === 'win32' ? [path.join(process.env.SystemRoot || 'C:\\Windows', 'System32')] : ['/usr/bin', '/bin'])].join(path.delimiter);
+
 // A scratch home/data/folder for a spawned cli.js: never the real user data or registry.
 function scratch(name) {
   const base = dir(name);
   const env = {
     ...process.env, ...quiet,
+    PATH: minPath,
     USERPROFILE: dir(name, 'home'), HOME: dir(name, 'home'),
+    LOCALAPPDATA: dir(name, 'localappdata'), APPDATA: dir(name, 'appdata'),
+    XDG_CONFIG_HOME: dir(name, 'xdg-config'), XDG_DATA_HOME: dir(name, 'xdg-data'),
     COMEDY_DATA: dir(name, 'data'), COMEDY_OUTPUT_DIR: dir(name, 'out'),
     COMEDY_OBSIDIAN_DATA_BASE: dir(name, 'obs'),
     COMEDY_POLICY_FILE: path.join(base, 'nopolicy.json'), COMEDY_MANAGED_DIR: path.join(base, 'nomanaged'),
+    COMEDY_CODEGRAPH_BIN: '',
   };
+  delete env.Path;
   delete env.NO_COLOR;
   return { base, env, ws: dir(name, 'ws') };
+}
+
+// Stand-in Ollama for a chat check: answers every turn and records the /api/chat payloads (the system prompt).
+async function standInOllama() {
+  const seen = [];
+  const srv = http.createServer((req, res) => {
+    if (req.url === '/api/tags') { res.end(JSON.stringify({ models: [{ name: 'fake:1b', capabilities: ['completion', 'tools'] }] })); return; }
+    let body = ''; req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      if (req.url === '/api/show') { res.end(JSON.stringify({ capabilities: ['completion', 'tools'], model_info: { 'x.context_length': 32768 } })); return; }
+      if (req.url !== '/api/chat') { res.statusCode = 404; res.end('{}'); return; }
+      seen.push(JSON.parse(body));
+      res.setHeader('content-type', 'application/x-ndjson');
+      res.end(`${JSON.stringify({ message: { role: 'assistant', content: 'ok' }, done: false })}\n${JSON.stringify({ done: true, prompt_eval_count: 10, eval_count: 2 })}\n`);
+    });
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  closers.push(() => srv.close());
+  return { seen, url: `http://127.0.0.1:${srv.address().port}` };
 }
 
 // Feed lines to `cli.js mcp serve` on stdin and read the one JSON-RPC answer per id from stdout.
@@ -124,4 +152,65 @@ test('Bug 12: renderHelp lists every registered command and says upgrade gets th
     assert.ok(line.length <= 80, `help line for ${name} is ${line.length} cols (over 80): ${line}`);
   }
   assert.doesNotMatch(help, /main branch/, 'upgrade no longer says it follows the main branch');
+});
+
+test('Bug 13: /reload and /reload-skills use one reload and refresh skills for the next turn', { timeout: 240000 }, async () => {
+  const { seen, url } = await standInOllama();
+  const sc = scratch('reload');
+  fs.writeFileSync(path.join(sc.env.COMEDY_DATA, 'settings.json'), JSON.stringify({ ollamaUrl: url, aiBranches: false, projectsSeeded: true }));
+  const addSkill = (name) => {
+    const d = path.join(sc.ws, '.comedy', 'skills', name);
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 'SKILL.md'), `---\nname: ${name}\ndescription: Guide added while the chat is open\n---\nDo the ${name} thing.\n`);
+  };
+  const child = spawn(process.execPath, [path.join(ROOT, 'cli.js'), 'chat', '-C', sc.ws, '--model', 'ollama:fake:1b', '--mode', 'agent', '--trust', '--no-save'], {
+    env: sc.env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  closers.push(() => child.kill());
+  let out = ''; let err = '';
+  child.stdout.on('data', (d) => { out += d; });
+  child.stderr.on('data', (d) => { err += d; });
+  const plain = () => stripAnsi(out);
+  let exitCode = null;
+  child.on('close', (code) => { exitCode = code; });
+  async function waitFor(check, what, ms = 90000) {
+    const t0 = Date.now();
+    for (;;) {
+      const r = check();
+      if (r) return r;
+      if (Date.now() - t0 > ms) throw new Error(`timed out waiting for ${what}\nOUT tail:\n${plain().slice(-2000)}\nERR tail:\n${err.slice(-800)}`);
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+  const waitReloaded = (from) => waitFor(() => { const m = plain().slice(from).match(/Reloaded \(gen \d+\)/); return m ? from + m.index + m[0].length : 0; }, 'Reloaded');
+  const systemOf = (i) => {
+    const m = seen[i]?.messages?.find((x) => x.role === 'system');
+    return typeof m?.content === 'string' ? m.content : JSON.stringify(m?.content ?? '');
+  };
+  try {
+    // Wait for startup (banner), then add a guide the startup did not see.
+    await waitFor(() => /Comedy Harness/.test(plain()), 'the welcome banner');
+    addSkill('fresh-skill');
+    child.stdin.write('/reload\n');
+    let at = await waitReloaded(0);
+    child.stdin.write('first hello\n');
+    await waitFor(() => seen.length >= 1, 'first model call');
+    assert.match(systemOf(0), /fresh-skill/, '/reload refreshed customizations for the next turn');
+
+    // /reload-skills goes through the same reload: a second guide shows up too.
+    addSkill('second-skill');
+    const before = plain().length;
+    child.stdin.write('/reload-skills\n');
+    await waitReloaded(before);
+    child.stdin.write('second hello\n');
+    await waitFor(() => seen.length >= 2, 'second model call');
+    assert.match(systemOf(1), /second-skill/, '/reload-skills refreshed customizations for the next turn');
+    assert.match(systemOf(1), /fresh-skill/, 'the first added guide stays listed');
+
+    child.stdin.write('/exit\n');
+    await waitFor(() => exitCode !== null, 'chat exit', 30000);
+    assert.equal(exitCode, 0, `${plain().slice(-1200)}\n${err.slice(-600)}`);
+  } finally {
+    child.kill();
+  }
 });
