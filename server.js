@@ -151,6 +151,8 @@ import { createChannelRegistry } from './lib/channels.js';
 import { createForgeManager, clearGlabCache } from './lib/forge.js';
 import { createExtRoutes } from './lib/extroutes.js';
 import { createMemoryStore, migrateMemoryStore, createMemoryConsolidator } from './lib/memorystore.js';
+import { MEM_CATS, vetMemory, memSimilar, sameProjectScope, topicForMemory } from './public/memory.js';
+import { filterMemories } from './public/memorylist.js';
 import { createTelemetryStore, traceFetch, flushTraceRecorders } from './lib/telemetry.js';
 import { createRetentionManager, DEFAULT_RETENTION_DAYS } from './lib/retention.js';
 import { createObsRoutes } from './lib/obsroutes.js';
@@ -605,6 +607,92 @@ function portableSettings() {
   const { apiKeys, searchKeys, providerUrls, otlpEndpoint, defaultWorkspace, projects, environments, defaultEnvironmentId, obsidianVault, customizations, providerOAuth, oauthTokens, localEngines: _engines, ...rest } = settings;
   const { mcpTrusted, ...cust } = maskMcp(customizations); // which project servers are allowed is about this PC's folders
   return { ...rest, customizations: { ...cust, mcpServers: cust.mcpServers.map(({ envKeys, headerKeys, ...x }) => x) } };
+}
+
+// Shared long-term memory management for the CLI and server: always saves through saveSettings() so memoryStore stays synced.
+const MEMORY_EXPORT_FORMAT = 'comedy-harness-memory';
+function listMemories({ q = '', kind = '', where = '' } = {}) {
+  const list = settings.memories || [];
+  return filterMemories(list, { q, kind, where }).map((i) => list[i]);
+}
+async function addMemoryItem({ text, category = 'note', source = 'you', project = '' } = {}) {
+  const v = vetMemory({ text, category }, { source, gate: { explicit: true } });
+  if (!v.ok) return { ok: false, error: v.reason };
+  const list = [...(settings.memories || [])];
+  const proj = project ? path.resolve(String(project)) : '';
+  const at = list.findIndex((x) => memSimilar(x.text, v.text) >= 0.75 && sameProjectScope(x.project, proj));
+  let entry;
+  if (at >= 0) {
+    entry = { ...list[at], text: v.text, category: v.category, updated: Date.now(), ...(proj ? { project: proj } : {}) };
+    entry.topic = topicForMemory(entry);
+    list[at] = entry;
+  } else {
+    entry = { id: newId(), text: v.text, category: v.category, source: ['you', 'agent', 'auto'].includes(source) ? source : 'you', created: Date.now(), ...(proj ? { project: proj } : {}) };
+    entry.topic = topicForMemory(entry);
+    list.push(entry);
+  }
+  settings.memories = list.slice(-200);
+  await saveSettings();
+  return { ok: true, action: at >= 0 ? 'updated' : 'added', entry };
+}
+async function deleteMemoryItem(id) {
+  const list = settings.memories || [];
+  const idx = list.findIndex((x) => x.id === id);
+  if (idx < 0) return null;
+  const [removed] = list.splice(idx, 1);
+  settings.memories = list;
+  await saveSettings();
+  return removed;
+}
+function exportMemoriesPayload() {
+  const memories = (settings.memories || []).map(({ text, category, source, created, updated, muted, project, topic, core }) => ({
+    text, category, source, created,
+    ...(updated ? { updated } : {}),
+    ...(muted ? { muted: true } : {}),
+    ...(project ? { project } : {}),
+    ...(topic ? { topic } : {}),
+    ...(core !== undefined ? { core } : {}),
+  }));
+  return { format: MEMORY_EXPORT_FORMAT, version: 1, exported: new Date().toISOString(), memories };
+}
+async function importMemoriesText(raw) {
+  let items;
+  try {
+    const j = JSON.parse(raw);
+    items = Array.isArray(j) ? j : Array.isArray(j?.memories) ? j.memories : Array.isArray(j?.settings?.memories) ? j.settings.memories : null;
+    if (!items) throw new Error('this file has no memories in it');
+  } catch (e) {
+    if (/^\s*[[{]/.test(String(raw || ''))) throw e.message.includes('no memories') ? e : new Error('the file isn’t valid JSON');
+    items = String(raw || '').split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter((l) => l && !l.startsWith('#'));
+  }
+  const list = [...(settings.memories || [])];
+  const totals = { added: 0, updated: 0, skipped: 0 };
+  for (const it of items.slice(0, 500)) {
+    const text = String(typeof it === 'string' ? it : it?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 400);
+    if (text.length < 4 || !vetMemory({ text }, { source: 'you', gate: { explicit: true } }).ok) { totals.skipped++; continue; }
+    const project = typeof it === 'object' && it?.project ? String(it.project) : '';
+    const at = list.findIndex((x) => memSimilar(x.text, text) >= 0.75 && sameProjectScope(x.project, project));
+    const category = MEM_CATS.includes(it?.category) ? it.category : 'note';
+    const topic = typeof it === 'object' && it?.topic ? it.topic : undefined;
+    const core = typeof it === 'object' && typeof it?.core === 'boolean' ? it.core : undefined;
+    if (at < 0) {
+      const entry = { id: newId(), text, category, source: ['you', 'agent', 'auto'].includes(it?.source) ? it.source : 'you', created: Number(it?.created) || Date.now(), muted: !!it?.muted, ...(project ? { project } : {}), ...(topic ? { topic } : {}), ...(core !== undefined ? { core } : {}) };
+      entry.topic = topicForMemory(entry);
+      list.push(entry);
+      totals.added++;
+    } else if (list[at].text !== text && Number(it?.updated || it?.created) > Number(list[at].updated || list[at].created)) {
+      list[at] = { ...list[at], text, category, ...(topic ? { topic } : {}), ...(core !== undefined ? { core } : {}), updated: Number(it.updated || it.created) };
+      list[at].topic = topicForMemory(list[at]);
+      totals.updated++;
+    } else {
+      totals.skipped++;
+    }
+  }
+  if (totals.added || totals.updated) {
+    settings.memories = list.slice(-200);
+    await saveSettings();
+  }
+  return totals;
 }
 
 // ---------------------------------------------------------------- sessions
@@ -3468,6 +3556,11 @@ const handleObsRoutes = createObsRoutes({
   getSettings: () => settings,
   memoryStore,
   memoryDream,
+  listMemories,
+  addMemoryItem,
+  deleteMemoryItem,
+  exportMemoriesPayload,
+  importMemoriesText,
   telemetry,
   retention,
   ID_RE,
@@ -8479,6 +8572,11 @@ export {
   planEdit,
   memoryStore,
   memoryDream,
+  listMemories,
+  addMemoryItem,
+  deleteMemoryItem,
+  exportMemoriesPayload,
+  importMemoriesText,
   telemetry,
   retention,
   traceFetch,

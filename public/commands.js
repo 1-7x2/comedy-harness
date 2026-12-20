@@ -105,6 +105,7 @@ export const COMMANDS = [
   // Notes and memory
   { c: '/note', also: ['/notes', '/obsidian'], g: 'notes', in: 'ati', d: 'Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word', next: 'the topic', find: 'write save vault', skill: true },
   { c: '/vault', g: 'notes', in: 'at', d: 'Choose your Obsidian vault (Settings → Obsidian)', t: 'Show the connected Obsidian vault', find: 'notes folder', skill: true },
+  { c: '/memory', g: 'notes', in: 't', d: 'Manage long-term memories: /memory [search|add|delete|export|import]', find: 'remember forget export import' },
   { c: '/learn', g: 'notes', in: 'ati', d: 'Save reusable lessons or SKILL.md from this session', next: 'what to look at', find: 'remember memory' },
 
   // Works by itself

@@ -82,7 +82,7 @@ import {
 } from './lib/cli-ui.js';
 
 const rawArgs = process.argv.slice(2);
-const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys']);
+const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys', 'memory']);
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
@@ -256,6 +256,8 @@ function parseFlags(argv) {
     else if (a === '--max-budget-usd' && next) opts.budget = Math.max(0, Number(argv[++i]) || 0);
     else if (a === '--archived') opts.archived = true; // comedy sessions --archived: the archived chats
     else if (a === '--all') opts.all = true; // comedy sessions --all: every chat, not only the newest 25
+    else if (a === '--category' && next) opts.category = String(argv[++i]).toLowerCase(); // comedy memory add/list
+    else if (a === '--project') opts.project = true; // comedy memory / comedy vault: scope to current project
     else if (a === '--json-schema' && next) opts.jsonSchema = String(argv[++i]);
     else if (a === '--advisor' && next) opts.advisor = String(argv[++i]);
     else if (a === '--fast') opts.fast = true;
@@ -3034,6 +3036,10 @@ async function main() {
   let workspace = opts.dir || srv.settings.defaultWorkspace || process.env.COMEDY_ENGINE_CWD || process.cwd(); // (an engine session's thread cannot chdir: lib/runtime/engine.js)
   if (opts.unknown.length) { console.error(`Unknown option${opts.unknown.length > 1 ? 's' : ''}: ${opts.unknown.join(' ')} (comedy --help lists them).`); process.exit(2); }
 
+  if (cmd === 'memory') {
+    const r = await cliManageMemory(opts.rest, { workspace, category: opts.category || '', project: !!opts.project, yes: !!opts.yes, useStdin: !!opts.stdin });
+    process.exit(r.ok ? 0 : 1);
+  }
   if (cmd === 'sessions') {
     const r = await cliManageSessions(opts.rest, { workspace, all: !!opts.all, archived: !!opts.archived });
     process.exit(r.ok ? 0 : 1);
@@ -4854,6 +4860,11 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           }
           return say(`Pick one of: default, ${RATIOS.map((r) => r.id).join(', ')}`);
         }
+        case '/memory': {
+          const parts = arg ? [...arg.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]) : ['list'];
+          const r = await cliManageMemory(parts, { workspace: localBase(), yes: false, askConfirm: env.askConfirm, say, sayErr });
+          return r.out || { handled: true, reply: '' };
+        }
         case '/note': {
           const v = srv.vaultFor(workspace);
           if (!v) return say('No Obsidian vault is connected yet. Set one in the app (Settings → Obsidian; open with: comedy serve), or run /vault to see vaults on this PC.');
@@ -5598,6 +5609,111 @@ async function cliManageSessions(args, { workspace, current = null, all = false,
   }
 
   return { ok: false, out: sayErr('Usage: comedy sessions [list | search <query> | delete <id> | trash | restore <id> | pin <id> | unpin <id> | archive <id> | unarchive <id>]') };
+}
+// Shared long-term memory management for `comedy memory` and `/memory` in chat.
+async function cliManageMemory(args, { workspace, category = '', project = false, yes = false, useStdin = false, askConfirm = null, say = (p, s) => console.log(s ?? p), sayErr = (m) => console.error(`${C.bad}Error:${C.reset} ${m}`) } = {}) {
+  const [rawSub = 'list', ...rest] = args;
+  const sub = String(rawSub || 'list').toLowerCase();
+  const baseDir = workspace && !/^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace) ? workspace : process.cwd();
+  const expandTilde = (p) => (/^~(?:[\\/]|$)/.test(p) ? path.join(os.homedir(), p.slice(1)) : p);
+  const askOnce = async (q) => {
+    if (askConfirm) return askConfirm(q);
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    const ok = await askOn(rl)(q);
+    rl.close();
+    return ok;
+  };
+
+  if (sub === 'list' || sub === 'ls' || sub === 'search' || sub === 'find') {
+    const q = rest.join(' ').trim();
+    if ((sub === 'search' || sub === 'find') && !q) return { ok: false, out: sayErr('Usage: comedy memory search <query>') };
+    const items = srv.listMemories({ q, kind: category, where: project && workspace ? workspace : '' });
+    if (!items.length) {
+      return { ok: true, out: say(q ? `No memories matched “${q}”` : 'No memories yet. Add one with: comedy memory add "<fact or preference>"') };
+    }
+    const plain = [q ? `Matching Memories (${items.length}):` : `Memories (${items.length}):`];
+    const styled = [`${C.bold}${C.accent}${q ? `Matching Memories (${items.length}):` : `Memories (${items.length}):`}${C.reset}`];
+    for (const m of items) {
+      const src = m.source === 'auto' ? 'saved by auto-memory' : m.source === 'agent' ? 'saved by the agent' : 'saved by you';
+      const meta = [m.category, src, m.muted && 'paused', m.project && `only ${path.basename(m.project)}`].filter(Boolean).join(' · ');
+      plain.push(`  ${m.id}  ${m.text} · ${meta}`);
+      styled.push(`  ${C.accentSoft}${m.id}${C.reset}  ${m.text} ${C.dim}· ${meta}${C.reset}`);
+    }
+    return { ok: true, out: say(plain.join('\n'), styled.join('\n')) };
+  }
+
+  if (sub === 'add') {
+    let cat = category;
+    let scoped = project;
+    const words = [];
+    for (let i = 0; i < rest.length; i++) {
+      if (rest[i] === '--category' && rest[i + 1]) { cat = String(rest[++i]).toLowerCase(); continue; }
+      if (rest[i] === '--project') { scoped = true; continue; }
+      words.push(rest[i]);
+    }
+    const text = words.join(' ').trim();
+    if (!text) return { ok: false, out: sayErr('Usage: comedy memory add "<text>" [--category preference|fact|project|rule|note] [--project]') };
+    const r = await srv.addMemoryItem({ text, category: cat || 'note', source: 'you', project: scoped ? baseDir : '' });
+    if (!r.ok) return { ok: false, out: sayErr(`Couldn’t save memory: ${r.error}`) };
+    return { ok: true, out: say(`${r.action === 'updated' ? 'Updated' : 'Saved'} memory (${r.entry.id}): ${r.entry.text}`, `${C.ok}${r.action === 'updated' ? 'Updated' : 'Saved'} memory (${r.entry.id}):${C.reset} ${r.entry.text}`) };
+  }
+
+  if (sub === 'delete' || sub === 'rm' || sub === 'remove' || sub === 'forget') {
+    const ref = rest[0] || '';
+    if (!ref) return { ok: false, out: sayErr('Usage: comedy memory delete <id>') };
+    const list = srv.settings.memories || [];
+    const hits = list.filter((m) => m.id === ref || String(m.id || '').startsWith(ref));
+    const hit = hits.find((m) => m.id === ref) || (hits.length === 1 ? hits[0] : null);
+    if (!hit) return { ok: false, out: sayErr(hits.length > 1 ? `More than one memory starts with “${ref}”: give a longer id.` : `No memory with id “${ref}”`) };
+    const preview = hit.text.length > 80 ? `${hit.text.slice(0, 79)}…` : hit.text;
+    const ok = yes || await askOnce(`Delete memory “${preview}”? (y/N): `);
+    if (!ok) return { ok: true, out: say('Cancelled') };
+    await srv.deleteMemoryItem(hit.id);
+    return { ok: true, out: say(`Deleted memory ${hit.id}`, `${C.ok}Deleted memory ${hit.id}${C.reset}`) };
+  }
+
+  if (sub === 'export') {
+    const payload = srv.exportMemoriesPayload();
+    const target = rest.join(' ').trim() || (useStdin ? '-' : '');
+    if (target === '-') {
+      realStdout(`${JSON.stringify(payload, null, 2)}\n`);
+      return { ok: true };
+    }
+    const stamp = new Date().toISOString().slice(0, 10);
+    const file = path.resolve(baseDir, target ? expandTilde(target) : `comedy-harness-memory-${stamp}.json`);
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify(payload, null, 2), 'utf8');
+      const n = payload.memories.length;
+      return { ok: true, out: say(`Exported ${n} ${n === 1 ? 'memory' : 'memories'} → ${file}`, `${C.ok}Exported ${n} ${n === 1 ? 'memory' : 'memories'} → ${file}${C.reset}`) };
+    } catch (e) { return { ok: false, out: sayErr(`Couldn’t export memories: ${e.message}`) }; }
+  }
+
+  if (sub === 'import') {
+    const target = rest.join(' ').trim() || (useStdin ? '-' : '');
+    if (!target) return { ok: false, out: sayErr('Usage: comedy memory import <file>') };
+    let raw = '';
+    try {
+      if (target === '-') {
+        raw = await new Promise((resolve) => {
+          let buf = '';
+          process.stdin.setEncoding('utf8');
+          process.stdin.on('data', (c) => { buf += c; });
+          process.stdin.on('end', () => resolve(buf));
+          process.stdin.resume();
+        });
+      } else {
+        raw = fs.readFileSync(path.resolve(baseDir, expandTilde(target)), 'utf8');
+      }
+      const r = await srv.importMemoriesText(raw);
+      const msg = r.added || r.updated
+        ? `Imported memories: ${r.added} new, ${r.updated} updated, ${r.skipped} skipped`
+        : 'No new memories in that file';
+      return { ok: true, out: say(msg, `${C.ok}${msg}${C.reset}`) };
+    } catch (e) { return { ok: false, out: sayErr(`Couldn’t import memories: ${e.message}`) }; }
+  }
+
+  return { ok: false, out: sayErr('Usage: comedy memory [list | search <query> | add "<text>" | delete <id> | export [file] | import <file>]') };
 }
 // /rewind and comedy rewind: the file changes the AI made in a chat, by message; going back to before one puts every
 // file changed since as it was (lib/checkpoints.js). The state before the rewind is kept, so it can be undone too.
