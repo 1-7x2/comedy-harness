@@ -12,9 +12,10 @@
 # newest commit is always a merge with its own result.
 # On manual runs: the full checks, nothing is published, and the commit shows the result as "Full checks"
 # (scripts/release/mark.mjs), because GitHub shows no mark for a run that was started by hand.
-# On pull requests: skips the slow full-suite tests job (main checks all three systems on merge; ComedyAgent Review runs
-# fast targeted checks immediately), builds every setup, and verifies the release set without publishing. Only a list of
-# the files travels between its jobs, because keeping every run's setups once used up the Actions storage.
+# On pull requests: builds every setup and verifies the release set without publishing. The slow full-suite tests job
+# runs only when the pull request is big (the "big" job decides, scripts/release/big-change.mjs); small ones skip it
+# because main checks all three systems on merge and ComedyAgent Review runs fast targeted checks immediately. Only a
+# list of the files travels between its jobs, because keeping every run's setups once used up the Actions storage.
 name: Build setups
 
 on:
@@ -92,11 +93,33 @@ jobs:
           export RELEASE_LABELS
           node scripts/release/plan.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # Full test suite across Windows, Linux and macOS on merges to main, version tags, and manual runs.
-  # Pull requests skip this slow job because main checks all three systems before publishing any release (and ComedyAgent
-  # Review runs fast targeted checks immediately). scripts/checks/ci-known-failures.txt quarantines runner-only failures.
+  # Decides whether a pull request is big enough to need the full suite before it merges (scripts/release/big-change.mjs).
+  # Runs on every event so the tests job can read its output; on a merge, tag or manual run it simply says "big".
+  big:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      big: ${{ steps.decide.outputs.big }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the whole history, so git can find the merge base of the pull request's base and head
+      - name: Decide whether the pull request is big
+        id: decide
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/release/big-change.mjs
+
+  # Full test suite across Windows, Linux and macOS on merges to main, version tags, manual runs, and big pull requests
+  # (the "big" job decides which pull requests are big). Small pull requests skip this slow job because main checks all
+  # three systems before publishing any release (and ComedyAgent Review runs fast targeted checks immediately).
+  # scripts/checks/ci-known-failures.txt quarantines runner-only failures.
   tests:
-    if: github.event_name != 'pull_request'
+    needs: big
+    if: github.event_name != 'pull_request' || needs.big.outputs.big == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -265,7 +288,8 @@ jobs:
           retention-days: 3
 
   # Runs on every pull request and merge. On main/tags/manual runs, tests on all three systems MUST pass before
-  # publishing; on pull requests, tests are skipped and this verifies every built setup without publishing.
+  # publishing; on pull requests this verifies every built setup without publishing (the full tests run too when the
+  # pull request is big, and a small one skips them).
   release:
     needs: [plan, tests, windows, linux, macos]
     if: >-
