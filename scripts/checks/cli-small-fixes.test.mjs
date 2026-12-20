@@ -1,5 +1,6 @@
 // Small fixes in the terminal app (cli.js + lib/cli-ui.js): one check per fix.
 // Bug 10: comedy mcp serve names the real flag (--perm) and applies --allow rules before serving.
+// Bug 11: createMarkdownStream with color off reads ```ui blocks the way renderMarkdown does.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { renderMarkdown, createMarkdownStream, setColorEnabled } from '../../lib/cli-ui.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-cli-small-fixes-'));
@@ -66,4 +68,33 @@ test('Bug 10: comedy mcp serve applies --allow rules and names --perm (not --per
   assert.match(said, /--perm turbo/);
   assert.doesNotMatch(said, /--permission-mode/);
   assert.match(said, /--allow/);
+});
+
+test('Bug 11: createMarkdownStream with color off turns ```ui blocks into plain Markdown, never raw JSON', () => {
+  const REPLY = 'Here:\n\n```ui\n[{"type":"list","numbered":true,"items":[{"title":"A","badge":"Best","text":"good","url":"https://a.example"}]},{"type":"slider","id":"n","label":"N","min":0,"max":9,"value":3},{"type":"value","label":"Sum","formula":"n+1"}]\n```\n\nBye.\n\n```js\nconst a = 1;\n```';
+  setColorEnabled(false);
+  try {
+    let out = '';
+    const st = createMarkdownStream((s) => { out += s; }, { color: false, cols: 80 });
+    for (const c of REPLY) st.push(c); // one character at a time, as a model streams
+    st.flush();
+    assert.doesNotMatch(out, /```ui|"type"/, 'no raw ui block or JSON in the plain stream');
+    assert.match(out, /1\. \*\*\[A\]\(https:\/\/a\.example\)\*\* \(Best\): good/);
+    assert.match(out, /Sum: \*\*4\*\*/);
+    assert.match(out, /Bye\./);
+    assert.match(out, /```js\nconst a = 1;\n```/, 'other code blocks stay as written');
+    assert.doesNotMatch(out, /\x1b/, 'no color, no ANSI');
+    // Same text renderMarkdown gives with color off (the stream breaks lines as they come).
+    const whole = renderMarkdown(REPLY, { cols: 80 });
+    assert.equal(out.replace(/\n{3,}/g, '\n\n'), whole.replace(/\n{3,}/g, '\n\n'));
+
+    // Plain text without ui blocks passes through as written (no styling).
+    let plain = '';
+    const ps = createMarkdownStream((s) => { plain += s; }, { color: false, cols: 80 });
+    ps.push('plain **bold** line\nnext');
+    ps.flush();
+    assert.equal(plain, 'plain **bold** line\nnext');
+  } finally {
+    setColorEnabled(true, 'truecolor');
+  }
 });
