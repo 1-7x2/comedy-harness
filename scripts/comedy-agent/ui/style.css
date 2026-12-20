@@ -303,11 +303,11 @@ select option { background: #1f1f1f; color: var(--text); }
   border: 1px solid var(--line-2);
   padding: 0 var(--gap-10);
   height: var(--odd-36);
-  min-width: 220px;
+  min-width: 320px; /* the placeholder in French and German is a third longer than in English */
 }
 .search-box:focus-within { border-color: var(--accent); }
 .search-box .ic { color: var(--muted); }
-.search-box input { border: 0; background: transparent; height: 100%; padding: 0; font-size: 13px; }
+.search-box input { border: 0; background: transparent; height: 100%; padding: 0; font-size: 13px; flex: 1; min-width: 0; }
 
 .role-banner {
   display: flex;

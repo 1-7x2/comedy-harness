@@ -4558,7 +4558,7 @@
 4649	App do GitHub à Mão
 4650	Confirmar
 4651	Continuar
-4652	Servidor de Modelos v{0}
+4652	Servidor de Modelos {0}
 4653	Servidor de Modelos Online
 4654	Strata: desligado
 4655	Strata · {0} modelo

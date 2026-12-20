@@ -4556,7 +4556,7 @@
 4649	Aplikasi GitHub Secara Manual
 4650	Konfirmasi
 4651	Lanjutkan
-4652	Server Model v{0}
+4652	Server Model {0}
 4653	Server Model Daring
 4654	Strata: mati
 4655	Strata · {0} model

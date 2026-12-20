@@ -4573,7 +4573,7 @@
 4649	GitHub App by Hand
 4650	Confirm
 4651	Continue
-4652	Model Server v{0}
+4652	Model Server {0}
 4653	Model Server Online
 4654	Strata: off
 4655	Strata · {0} model

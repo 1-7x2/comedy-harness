@@ -4559,7 +4559,7 @@
 4649	GitHub-App von Hand
 4650	Bestätigen
 4651	Weiter
-4652	Modellserver v{0}
+4652	Modellserver {0}
 4653	Modellserver Online
 4654	Strata: aus
 4655	Strata · {0} Modell

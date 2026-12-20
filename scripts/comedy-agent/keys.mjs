@@ -24,7 +24,7 @@ export function keysPath({ env = process.env, configPath = '' } = {}) {
 // How keys are protected here, in words for the app and the terminal.
 export const keyProtection = (platform = process.platform) => (platform === 'win32'
   ? 'Encrypted with Windows (DPAPI) so it only opens on this PC, in a file only you, SYSTEM (the runner service) and administrators can read.'
-  : 'Kept in a file only your account can read (like the GitHub CLI without a keychain). It is not encrypted.');
+  : 'Kept in a file only your account can read (like the GitHub CLI without a keychain). It isn’t encrypted.');
 
 const PS = `
 $ErrorActionPreference = 'Stop'

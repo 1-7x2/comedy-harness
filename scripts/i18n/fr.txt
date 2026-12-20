@@ -4559,7 +4559,7 @@
 4649	App GitHub à la Main
 4650	Confirmer
 4651	Continuer
-4652	Serveur de Modèles v{0}
+4652	Serveur de Modèles {0}
 4653	Serveur de Modèles en Ligne
 4654	Strata : désactivé
 4655	Strata · {0} modèle
