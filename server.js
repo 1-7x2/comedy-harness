@@ -154,6 +154,8 @@ import { createChannelRegistry } from './lib/channels.js';
 import { createForgeManager, clearGlabCache } from './lib/forge.js';
 import { createExtRoutes } from './lib/extroutes.js';
 import { createMemoryStore, migrateMemoryStore, createMemoryConsolidator } from './lib/memorystore.js';
+import { MEM_CATS, vetMemory, memSimilar, sameProjectScope, topicForMemory } from './public/memory.js';
+import { filterMemories } from './public/memorylist.js';
 import { createTelemetryStore, traceFetch, flushTraceRecorders } from './lib/telemetry.js';
 import { createRetentionManager, DEFAULT_RETENTION_DAYS } from './lib/retention.js';
 import { createObsRoutes } from './lib/obsroutes.js';
@@ -576,12 +578,124 @@ function publicSettings() {
   return { ...rest, customizations: maskMcp(customizations), keys: keyHints(apiKeys), searchKeyHints: keyHints(searchKeys), keyring: keyringStatus(),
     providerOAuth: maskProviderOAuth(providerOAuth), oauthStatus: oauthStatusAll() };
 }
+// Shared API key helpers for PUT /api/settings and the CLI: never expose a key, and always save via saveSettings()
+// so OS key sealing (DPAPI / Keychain / Secret Service) applies identically across surfaces.
+function applyApiKey(id, key) {
+  const pid = Object.keys(PROVIDER_MAP).find((k) => k.toLowerCase() === String(id || '').trim().toLowerCase()) || '';
+  if (!pid) return null;
+  if (typeof key === 'string' && key.trim()) settings.apiKeys[pid] = key.trim();
+  else delete settings.apiKeys[pid];
+  unreadableKeys.delete(`apiKeys/${pid}`); // entered again or removed: an old unreadable copy is gone
+  return pid;
+}
+async function setApiKey(id, key) {
+  const pid = applyApiKey(id, key);
+  if (!pid) throw new Error(`Unknown provider “${id}”.`);
+  await saveSettings();
+  return { id: pid, name: PROVIDER_MAP[pid].name, saved: Boolean(settings.apiKeys[pid]) };
+}
+function apiKeySummary() {
+  return Object.values(PROVIDER_MAP).map((p) => ({
+    id: p.id,
+    name: p.name,
+    saved: Boolean(settings.apiKeys?.[p.id]),
+    signedIn: Boolean(settings.oauthTokens?.[p.id]?.access_token),
+    hasUrl: Boolean(settings.providerUrls?.[p.id]),
+    keyOptional: Boolean(p.keyOptional),
+  }));
+}
 const maskProviderOAuth = (all = {}) => Object.fromEntries(Object.entries(all || {}).map(([id, { clientSecret, ...c } = {}]) => [id, { ...c, hasClientSecret: !!clientSecret }]));
 // Settings that are safe to carry to another device (never API keys, never local paths or endpoints).
 function portableSettings() {
   const { apiKeys, searchKeys, providerUrls, otlpEndpoint, defaultWorkspace, projects, environments, defaultEnvironmentId, obsidianVault, customizations, providerOAuth, oauthTokens, localEngines: _engines, ...rest } = settings;
   const { mcpTrusted, ...cust } = maskMcp(customizations); // which project servers are allowed is about this PC's folders
   return { ...rest, customizations: { ...cust, mcpServers: cust.mcpServers.map(({ envKeys, headerKeys, ...x }) => x) } };
+}
+
+// Shared long-term memory management for the CLI and server: always saves through saveSettings() so memoryStore stays synced.
+const MEMORY_EXPORT_FORMAT = 'comedy-harness-memory';
+function listMemories({ q = '', kind = '', where = '' } = {}) {
+  const list = settings.memories || [];
+  return filterMemories(list, { q, kind, where }).map((i) => list[i]);
+}
+async function addMemoryItem({ text, category = 'note', source = 'you', project = '' } = {}) {
+  const v = vetMemory({ text, category }, { source, gate: { explicit: true } });
+  if (!v.ok) return { ok: false, error: v.reason };
+  const list = [...(settings.memories || [])];
+  const proj = project ? path.resolve(String(project)) : '';
+  const at = list.findIndex((x) => memSimilar(x.text, v.text) >= 0.75 && sameProjectScope(x.project, proj));
+  let entry;
+  if (at >= 0) {
+    entry = { ...list[at], text: v.text, category: v.category, updated: Date.now(), ...(proj ? { project: proj } : {}) };
+    entry.topic = topicForMemory(entry);
+    list[at] = entry;
+  } else {
+    entry = { id: newId(), text: v.text, category: v.category, source: ['you', 'agent', 'auto'].includes(source) ? source : 'you', created: Date.now(), ...(proj ? { project: proj } : {}) };
+    entry.topic = topicForMemory(entry);
+    list.push(entry);
+  }
+  settings.memories = list.slice(-200);
+  await saveSettings();
+  return { ok: true, action: at >= 0 ? 'updated' : 'added', entry };
+}
+async function deleteMemoryItem(id) {
+  const list = settings.memories || [];
+  const idx = list.findIndex((x) => x.id === id);
+  if (idx < 0) return null;
+  const [removed] = list.splice(idx, 1);
+  settings.memories = list;
+  await saveSettings();
+  return removed;
+}
+function exportMemoriesPayload() {
+  const memories = (settings.memories || []).map(({ text, category, source, created, updated, muted, project, topic, core }) => ({
+    text, category, source, created,
+    ...(updated ? { updated } : {}),
+    ...(muted ? { muted: true } : {}),
+    ...(project ? { project } : {}),
+    ...(topic ? { topic } : {}),
+    ...(core !== undefined ? { core } : {}),
+  }));
+  return { format: MEMORY_EXPORT_FORMAT, version: 1, exported: new Date().toISOString(), memories };
+}
+async function importMemoriesText(raw) {
+  let items;
+  try {
+    const j = JSON.parse(raw);
+    items = Array.isArray(j) ? j : Array.isArray(j?.memories) ? j.memories : Array.isArray(j?.settings?.memories) ? j.settings.memories : null;
+    if (!items) throw new Error('this file has no memories in it');
+  } catch (e) {
+    if (/^\s*[[{]/.test(String(raw || ''))) throw e.message.includes('no memories') ? e : new Error('the file isn’t valid JSON');
+    items = String(raw || '').split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter((l) => l && !l.startsWith('#'));
+  }
+  const list = [...(settings.memories || [])];
+  const totals = { added: 0, updated: 0, skipped: 0 };
+  for (const it of items.slice(0, 500)) {
+    const text = String(typeof it === 'string' ? it : it?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 400);
+    if (text.length < 4 || !vetMemory({ text }, { source: 'you', gate: { explicit: true } }).ok) { totals.skipped++; continue; }
+    const project = typeof it === 'object' && it?.project ? String(it.project) : '';
+    const at = list.findIndex((x) => memSimilar(x.text, text) >= 0.75 && sameProjectScope(x.project, project));
+    const category = MEM_CATS.includes(it?.category) ? it.category : 'note';
+    const topic = typeof it === 'object' && it?.topic ? it.topic : undefined;
+    const core = typeof it === 'object' && typeof it?.core === 'boolean' ? it.core : undefined;
+    if (at < 0) {
+      const entry = { id: newId(), text, category, source: ['you', 'agent', 'auto'].includes(it?.source) ? it.source : 'you', created: Number(it?.created) || Date.now(), muted: !!it?.muted, ...(project ? { project } : {}), ...(topic ? { topic } : {}), ...(core !== undefined ? { core } : {}) };
+      entry.topic = topicForMemory(entry);
+      list.push(entry);
+      totals.added++;
+    } else if (list[at].text !== text && Number(it?.updated || it?.created) > Number(list[at].updated || list[at].created)) {
+      list[at] = { ...list[at], text, category, ...(topic ? { topic } : {}), ...(core !== undefined ? { core } : {}), updated: Number(it.updated || it.created) };
+      list[at].topic = topicForMemory(list[at]);
+      totals.updated++;
+    } else {
+      totals.skipped++;
+    }
+  }
+  if (totals.added || totals.updated) {
+    settings.memories = list.slice(-200);
+    await saveSettings();
+  }
+  return totals;
 }
 
 // ---------------------------------------------------------------- sessions
@@ -728,9 +842,32 @@ async function trashSession(id) {
   await trash.put(s); await closeSession(id); return true;
 }
 async function restoreSession(id) {
-  const t = await trash.take(id); if (!t) throw new Error('That chat is not in Recently deleted any more.');
+  const t = await trash.take(id); if (!t) throw new Error('That chat isn’t in Recently Deleted any more.');
   if (await readSession(id)) throw new Error('That chat is in the list already.'); // (it was imported again meanwhile)
   await writeSession(t.chat); await t.done(); return t.chat;
+}
+const listTrash = () => trash.list();
+async function searchSessions(q, { limit = 50 } = {}) {
+  const r = searchChats(await allSessions(), String(q || ''), { limit: Math.min(1000, Math.max(1, Number(limit) || 50)), textOf: textOfMessage });
+  return { total: r.total, words: r.words, results: r.results.map((x) => ({ ...summarize(x.chat), snippet: x.snippet, at: x.at })) };
+}
+async function setSessionPinned(id, pinned) {
+  if (!ID_RE.test(String(id || ''))) throw new Error('bad id');
+  const s = await readSession(id);
+  if (!s) return null;
+  s.pinned = !!pinned;
+  if (s.pinned) s.archived = false;
+  await writeSession(s);
+  return summarize(s);
+}
+async function setSessionArchived(id, archived) {
+  if (!ID_RE.test(String(id || ''))) throw new Error('bad id');
+  const s = await readSession(id);
+  if (!s) return null;
+  s.archived = !!archived;
+  if (s.archived) { s.pinned = false; s.archivedAt = Date.now(); }
+  await writeSession(s);
+  return summarize(s);
 }
 // Tags for the list and Ctrl+K: short lowercase labels, deduped, at most 20.
 function cleanTags(v) {
@@ -3359,6 +3496,12 @@ const sdkApi = createSdkApi({
   allSessions,
   readSession,
   writeSession,
+  searchSessions,
+  trashSession,
+  restoreSession,
+  listTrash,
+  setSessionPinned,
+  setSessionArchived,
   deleteSession,
   summarize,
   newId,
@@ -3456,6 +3599,11 @@ const handleObsRoutes = createObsRoutes({
   getSettings: () => settings,
   memoryStore,
   memoryDream,
+  listMemories,
+  addMemoryItem,
+  deleteMemoryItem,
+  exportMemoriesPayload,
+  importMemoriesText,
   telemetry,
   retention,
   ID_RE,
@@ -5559,6 +5707,126 @@ async function discoverModels({ p, key, base, fetch: via }) {
   return out;
 }
 
+// Local Ollama model management (shared by modelCatalog, /api/llm/ollama and the terminal CLI).
+function ollamaBaseUrl() {
+  return String(settings.ollamaUrl || 'http://127.0.0.1:11434').replace(/\/$/, '');
+}
+async function ollamaModels({ timeout = 4000 } = {}) {
+  const url = ollamaBaseUrl();
+  try {
+    const [tagsRes, psRes] = await Promise.all([
+      fetch(`${url}/api/tags`, { signal: AbortSignal.timeout(timeout) }),
+      fetch(`${url}/api/ps`, { signal: AbortSignal.timeout(Math.min(timeout, 2500)) }).catch(() => null),
+    ]);
+    if (!tagsRes.ok) throw new Error(`HTTP ${tagsRes.status}`);
+    const tags = await tagsRes.json();
+    const ps = psRes?.ok ? await psRes.json().catch(() => ({ models: [] })) : { models: [] };
+    const loadedMap = new Map();
+    for (const p of ps.models || []) {
+      if (p?.name) loadedMap.set(p.name, p);
+      if (p?.model) loadedMap.set(p.model, p);
+    }
+    const models = (tags.models || []).filter((x) => x?.name).map((x) => {
+      const run = loadedMap.get(x.name) || loadedMap.get(x.model) || null;
+      return {
+        name: x.name,
+        size: Number(x.size) || 0,
+        params: x.details?.parameter_size || '',
+        quant: x.details?.quantization_level || '',
+        family: x.details?.family || '',
+        loaded: Boolean(run),
+        sizeVram: Number(run?.size_vram) || 0,
+      };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    return { ok: true, url, models };
+  } catch (e) {
+    return { ok: false, url, error: String(e.cause?.code || e.message), models: [] };
+  }
+}
+async function ollamaPull(name, { onProgress, signal } = {}) {
+  const model = String(name || '').trim();
+  if (!model) throw new Error('Model name is required.');
+  const url = ollamaBaseUrl();
+  const watch = watchOllamaPull(model);
+  let status = 0;
+  try {
+    const res = await fetch(`${url}/api/pull`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model, stream: true }),
+      signal,
+    });
+    status = res.status;
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      let msg = txt.trim();
+      try { msg = JSON.parse(txt)?.error || msg; } catch { /* plain text */ }
+      throw new Error(msg || `HTTP ${res.status}`);
+    }
+    const dec = new TextDecoder();
+    let buf = '';
+    const handleLine = (line) => {
+      const s = line.trim();
+      if (!s) return;
+      let j;
+      try { j = JSON.parse(s); } catch { return; }
+      if (j?.error) throw new Error(String(j.error));
+      onProgress?.(j);
+    };
+    if (res.body) {
+      for await (const chunk of res.body) {
+        watch.chunk(chunk);
+        buf += dec.decode(chunk, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl);
+          buf = buf.slice(nl + 1);
+          handleLine(line);
+        }
+      }
+      buf += dec.decode();
+      if (buf.trim()) handleLine(buf);
+    }
+    watch.end(null, status);
+    return { ok: true, model };
+  } catch (e) {
+    watch.end(signal?.aborted || e?.name === 'AbortError' ? 'stopped' : e, status);
+    throw e;
+  }
+}
+async function ollamaDelete(name) {
+  const model = String(name || '').trim();
+  if (!model) throw new Error('Model name is required.');
+  const res = await fetch(`${ollamaBaseUrl()}/api/delete`, {
+    method: 'DELETE',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model }),
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    let msg = txt.trim();
+    try { msg = JSON.parse(txt)?.error || msg; } catch { /* plain text */ }
+    throw new Error(msg || `HTTP ${res.status}`);
+  }
+  return { ok: true, model };
+}
+async function ollamaUnload(name) {
+  const model = String(name || '').trim();
+  if (!model) throw new Error('Model name is required.');
+  const res = await fetch(`${ollamaBaseUrl()}/api/generate`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model, keep_alive: 0 }),
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    let msg = txt.trim();
+    try { msg = JSON.parse(txt)?.error || msg; } catch { /* plain text */ }
+    throw new Error(msg || `HTTP ${res.status}`);
+  }
+  return { ok: true, model };
+}
+
 // Every model Comedy Harness can use right now, as one list: the Ollama models on this PC, then each cloud provider
 // that has a key (its own list, or the built-in one when it can't list; plus models typed in by hand), the same as
 // the app's model menu (public/app.js providerModels). For `comedy models` and the ACP agent's model picker, so an
@@ -5567,11 +5835,17 @@ async function modelCatalog({ timeout = 8000 } = {}) {
   const errors = {};
   const within = (p, ms) => { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('timed out')), ms); })]).finally(() => clearTimeout(t)); };
   const local = (async () => {
-    try {
-      const r = await fetch(`${String(settings.ollamaUrl || '').replace(/\/$/, '')}/api/tags`, { signal: AbortSignal.timeout(Math.min(timeout, 4000)) });
-      const j = await r.json();
-      return (j.models || []).filter((x) => x?.name).map((x) => ({ provider: 'ollama', providerName: 'Ollama', name: x.name, label: x.name, info: [x.details?.parameter_size, x.details?.quantization_level].filter(Boolean).join(' · ') })).sort((a, b) => a.name.localeCompare(b.name));
-    } catch (e) { errors.ollama = String(e.cause?.code || e.message); return []; }
+    const r = await ollamaModels({ timeout: Math.min(timeout, 4000) });
+    if (!r.ok) { errors.ollama = r.error; return []; }
+    return r.models.map((x) => ({
+      provider: 'ollama',
+      providerName: 'Ollama',
+      name: x.name,
+      label: x.name,
+      info: [x.params, x.quant].filter(Boolean).join(' · '),
+      size: x.size,
+      loaded: x.loaded,
+    }));
   })();
   // Model servers on this PC besides Ollama (lib/localengines.js).
   const engines = within(localEngines(), Math.min(timeout, 3000)).then((r) => (r.models || []).map((x) => ({ provider: x.provider, providerName: x.providerName, name: x.name, label: x.label, info: x.info, local: true })), () => []);
@@ -5853,11 +6127,7 @@ async function handleApi(req, res, url) {
       if (!(k in DEFAULT_SETTINGS) || k === 'seenSkills') continue;
       if (k === 'apiKeys') {
         if (!v || typeof v !== 'object') continue;
-        for (const [id, key] of Object.entries(v)) {
-          if (!PROVIDER_MAP[id]) continue;
-          if (typeof key === 'string' && key.trim()) settings.apiKeys[id] = key.trim(); else delete settings.apiKeys[id];
-          unreadableKeys.delete(`apiKeys/${id}`); // entered again or removed: an old unreadable copy is gone
-        }
+        for (const [id, key] of Object.entries(v)) applyApiKey(id, key);
         continue;
       }
       if (k === 'searchKeys') {
@@ -6745,11 +7015,9 @@ async function handleApi(req, res, url) {
   if (p === '/api/sessions/archive' && m === 'POST') {
     const { id, archived } = await readBody(req);
     if (!ID_RE.test(String(id || ''))) return send(res, 400, { error: 'bad id' });
-    const s = await readSession(id);
-    if (!s) return send(res, 404, { error: 'not found' });
-    s.archived = !!archived;
-    await writeSession(s);
-    return send(res, 200, { ok: true, archived: s.archived });
+    const out = await setSessionArchived(id, archived);
+    if (!out) return send(res, 404, { error: 'not found' });
+    return send(res, 200, { ok: true, archived: out.archived });
   }
   if (p === '/api/sessions/bulk' && m === 'POST') {
     const { ids, action, tag } = await readBody(req);
@@ -6878,9 +7146,8 @@ async function handleApi(req, res, url) {
 
   if (p === '/api/search' && m === 'GET') {
     // public/chatsearch.js. count=1: how many there are in all, and the words to light up; without it only the list, as ever.
-    const r = searchChats(await allSessions(), url.searchParams.get('q') || '', { limit: Math.min(1000, Math.max(1, Number(url.searchParams.get('limit')) || 50)), textOf: textOfMessage });
-    const results = r.results.map((x) => ({ ...summarize(x.chat), snippet: x.snippet, at: x.at }));
-    return send(res, 200, url.searchParams.get('count') === '1' ? { total: r.total, words: r.words, results } : results);
+    const r = await searchSessions(url.searchParams.get('q') || '', { limit: url.searchParams.get('limit') });
+    return send(res, 200, url.searchParams.get('count') === '1' ? r : r.results);
   }
 
   if (p === '/api/export' && (m === 'GET' || m === 'POST')) {
@@ -8255,9 +8522,17 @@ export {
   settings,
   saveSettings,
   publicSettings,
+  setApiKey,
+  apiKeySummary,
   allSessions,
   readSession,
   writeSession,
+  searchSessions,
+  trashSession,
+  restoreSession,
+  listTrash,
+  setSessionPinned,
+  setSessionArchived,
   tools,
   github,
   forge,
@@ -8298,6 +8573,10 @@ export {
   listGuides,
   webSearch,
   ollamaLimits,
+  ollamaModels,
+  ollamaPull,
+  ollamaDelete,
+  ollamaUnload,
   instructionsFor,
   agentsFor,
   createHelperWorktree,
@@ -8342,6 +8621,11 @@ export {
   planEdit,
   memoryStore,
   memoryDream,
+  listMemories,
+  addMemoryItem,
+  deleteMemoryItem,
+  exportMemoriesPayload,
+  importMemoriesText,
   telemetry,
   retention,
   traceFetch,
@@ -8361,6 +8645,10 @@ export {
   sqlIndex,
   recallFromIndex,
   readChatMessages,
+  automationsView,
+  runAutomationNow,
+  setAutomationEnabled,
+  deleteAutomation,
 };
 
 // The other tools that photograph a page: their pictures are kept too (computer and screen_capture do it themselves).
@@ -8415,7 +8703,7 @@ function automationArgs(a, ws) {
   return [path.join(ROOT, 'cli.js'), 'run', String(a.prompt || ''), '--output-format', 'json', '--perm', perm === 'all' ? 'turbo' : perm, ...where, '--max-turns', turns, '-C', ws, ...(model ? ['--model', model] : []), ...think];
 }
 const automationFolderGone = (a) => !!String(a?.workspace || '').trim() && !fs.existsSync(a.workspace);
-async function runAutomationNow(id) {
+async function runAutomationNow(id, { wait = false } = {}) {
   const a = (settings.automations || []).find((x) => x.id === id);
   if (!a) return { ok: false, error: 'There is no such automation.' };
   if (autoRuns.has(id)) return { ok: false, error: 'It is running already.' };
@@ -8449,27 +8737,52 @@ async function runAutomationNow(id) {
   child.stderr.on('data', (d) => { err = (err + d).slice(-8000); });
   let overTime = false;
   const limit = setTimeout(() => { overTime = true; killProcessTree(child); }, autoLimitMs(a));
-  child.on('close', async (code) => {
-    clearTimeout(limit);
-    autoRuns.delete(id);
-    publishEvent('automation.finished', { id, code });
-    awake?.();
-    let res = null;
-    try { res = JSON.parse(out.trim().split(/\r?\n/).filter((l) => l.startsWith('{')).pop() || 'null'); } catch { /* no result line */ }
-    // What the run itself saved (a memory it was told to keep) is read back before the result is saved over it.
-    try { const disk = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); if (Array.isArray(disk.memories)) settings.memories = disk.memories; } catch { /* keep ours */ }
-    const cur = (settings.automations || []).find((x) => x.id === id);
-    if (cur) {
-      cur.lastResult = res ? { at: Date.now(), status: res.is_error ? 'failed' : 'done', sessionId: res.session_id || '', summary: String(res.result || res.error || '').slice(0, 300), error: res.error || '' }
-        : overTime ? { at: Date.now(), status: 'failed', code: 'time-limit', minutes: limitMinutes(cur), error: `Stopped after ${limitMinutes(cur)} minutes, its time limit.` }
-          : { at: Date.now(), status: 'failed', error: (err.trim().split('\n').pop() || `exit code ${code}`).slice(0, 300) };
-      if (cur.every === 'once' && cur.lastResult.status !== 'running') cur.enabled = false; // a one-time run is done
-      cur.history = [cur.lastResult, ...(cur.history || [])].slice(0, 20); // the last 20 runs
-      await saveSettings().catch(() => {});
-      syncWakeTask().catch(() => {});
-    }
+  const finished = new Promise((resolve) => {
+    child.on('close', async (code) => {
+      clearTimeout(limit);
+      autoRuns.delete(id);
+      publishEvent('automation.finished', { id, code });
+      awake?.();
+      let res = null;
+      try { res = JSON.parse(out.trim().split(/\r?\n/).filter((l) => l.startsWith('{')).pop() || 'null'); } catch { /* no result line */ }
+      // What the run itself saved (a memory it was told to keep) is read back before the result is saved over it.
+      try { const disk = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); if (Array.isArray(disk.memories)) settings.memories = disk.memories; } catch { /* keep ours */ }
+      const cur = (settings.automations || []).find((x) => x.id === id);
+      if (cur) {
+        cur.lastResult = res ? { at: Date.now(), status: res.is_error ? 'failed' : 'done', sessionId: res.session_id || '', summary: String(res.result || res.error || '').slice(0, 300), error: res.error || '' }
+          : overTime ? { at: Date.now(), status: 'failed', code: 'time-limit', minutes: limitMinutes(cur), error: `Stopped after ${limitMinutes(cur)} minutes, its time limit.` }
+            : { at: Date.now(), status: 'failed', error: (err.trim().split('\n').pop() || `exit code ${code}`).slice(0, 300) };
+        if (cur.every === 'once' && cur.lastResult.status !== 'running') cur.enabled = false; // a one-time run is done
+        cur.history = [cur.lastResult, ...(cur.history || [])].slice(0, 20); // the last 20 runs
+        await saveSettings().catch(() => {});
+        syncWakeTask().catch(() => {});
+        resolve({ ok: cur.lastResult.status === 'done', result: cur.lastResult, error: cur.lastResult.error || '' });
+      } else {
+        resolve({ ok: code === 0, result: null, error: code === 0 ? '' : `exit code ${code}` });
+      }
+    });
   });
-  return { ok: true };
+  return wait ? finished : { ok: true };
+}
+async function setAutomationEnabled(id, enabled) {
+  const list = settings.automations || [];
+  const idx = list.findIndex((x) => x.id === id);
+  if (idx < 0) return null;
+  list[idx] = { ...list[idx], enabled: !!enabled, lastRun: Date.now() };
+  settings.automations = list;
+  await saveSettings();
+  syncWakeTask().catch(() => {});
+  return automationsView().find((x) => x.id === id) || list[idx];
+}
+async function deleteAutomation(id) {
+  const list = settings.automations || [];
+  const idx = list.findIndex((x) => x.id === id);
+  if (idx < 0) return null;
+  const [removed] = list.splice(idx, 1);
+  settings.automations = list;
+  await saveSettings();
+  syncWakeTask().catch(() => {});
+  return removed;
 }
 // While an automation runs in the desktop app, Windows is asked not to sleep (powerSaveBlocker).
 async function keepAwake() {
