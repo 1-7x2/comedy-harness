@@ -135,9 +135,20 @@ const readable = (m) => !!m.content && (m.role === 'user' || m.role === 'assista
 // that only called tools counts too), numbered 1..N. search_chats reports a hit's message number in this same list.
 const chatReadable = (m) => !!m && (m.role === 'user' || m.role === 'assistant') && (!!m.content || (m.role === 'assistant' && !!(m.toolCalls || []).length)) && (!m.hidden || !!m.compacted);
 export function chatReadList(s) { return pathTo(s).filter(chatReadable); }
-export function recallChats(sessions, query, { exclude, max = 5, workspace } = {}) {
+export function recallChats(sessions, query, { exclude, max = 5, workspace, from, to, project, tag, archived } = {}) {
   const terms = keyTerms(query, RECALL_FILLER);
-  const list = sessions.filter((s) => s && s.id !== exclude && !s.subagent && !s.automation && Array.isArray(s.messages));
+  // A period (public/recalldates.js, or from/to given): the chat's own time or one of its messages' times is in it.
+  const inRange = (s) => {
+    if (from == null && to == null) return true;
+    const hit = (t) => !!t && (from == null || t >= from) && (to == null || t <= to);
+    return hit(Number(s.updated || s.created || 0)) || (s.messages || []).some((m) => hit(Number(m?.ts || 0)));
+  };
+  const norm = (p) => String(p || '').toLowerCase().replace(/\\/g, '/').replace(/\/+$/, '');
+  const projKey = norm(project);
+  const inProject = (s) => !projKey || sameFolder(s.workspace, project) || norm(s.workspace).split('/').pop() === projKey || (!!s.projectId && String(s.projectId) === String(project));
+  const hasTag = (s) => !tag || (s.tags || []).some((t) => String(t).toLowerCase() === String(tag).toLowerCase());
+  const archivedOk = (s) => archived === true ? !!s.archived : archived === false ? !s.archived : true;
+  const list = sessions.filter((s) => s && s.id !== exclude && !s.subagent && !s.automation && Array.isArray(s.messages) && inRange(s) && inProject(s) && hasTag(s) && archivedOk(s));
   const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   if (!terms.size) { // "what did we talk about last time?", "what's my previous conversation?": the latest chats, newest first
     return list.filter((s) => s.messages.some((m) => m.role === 'user')).sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, max)
@@ -220,7 +231,7 @@ export function formatChatWindow(s, opts = {}) {
 export const NAMES_RULE = 'Names: spell every name (games, shows, people, products, places, usernames) exactly as the user or your sources spell it. Never split, merge, translate or re-capitalize a name: "Deltarune", not "Delta Rune"; "YouTube", not "You Tube". If you are unsure of a spelling, copy it from the user\'s message.';
 export const SEARCH_RULE = 'Staying on the question: search only for what the user asked, and put their key words (names exactly as they wrote them) in the query. Use only the results that answer the question. If a result is about something else that merely shares a word with it (a TV show, product or person nobody asked about), ignore it completely: do not mention it and do not ask about it. Do not add side topics the user did not ask for.';
 export const RECALL_RULE = 'Earlier conversations: you can look through the user\'s earlier chats with search_chats and read around a hit with read_chat. Use it only when the user refers to something from before ("last time", "the script we made", "what did I tell you about…") and it is not already in this conversation. Earlier chats can be out of date: what the user says now wins. If the user asks you to remember something you found there, save it with remember.';
-export const SEARCH_CHATS_DESCRIPTION = 'Search the user\'s earlier conversations in Comedy Harness and get the matching parts back, each with its chat id and message number (read around a hit with read_chat). Use it only when the user refers to something from a previous chat that is not in this one. Do not use it for ordinary questions or for web lookups.';
+export const SEARCH_CHATS_DESCRIPTION = 'Search the user\'s earlier conversations in Comedy Harness and get the matching parts back, each with its chat id and message number (read around a hit with read_chat). Use it only when the user refers to something from a previous chat that is not in this one. Words like "yesterday" or "last Tuesday" become a date filter; project, tag, archived, from and to narrow it further. Do not use it for ordinary questions or for web lookups.';
 export const READ_CHAT_DESCRIPTION = 'Read the messages of an earlier chat, like reading a file: what was said around a search_chats hit. chat: the chat id from search_chats. at: the hit\'s message number, with before/after messages around it (default 3 before, 6 after). Without at: offset (first message number, default 1) and limit (default 20) page through it. Long messages are cut with a note; the result says how many more there are.';
 
 // ------------------------------------------------------------------ questions that need looking up

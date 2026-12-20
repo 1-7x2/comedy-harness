@@ -75,6 +75,7 @@ import { nameEngines } from './lib/serverapps.js';
 import { createCatalogStore } from './lib/modelcatalog.js';
 import { createProviderOAuth, normalizeOAuthConfig } from './lib/provideroauth.js';
 import { keepRelevant, recallChats, recallTerms, relevance, formatChatWindow } from './public/textrules.js';
+import { parseRecallDates, dateBound } from './public/recalldates.js';
 import { searchSearXNG, searchExa, searchKagi, searchPerplexity, searxngSearchUrl } from './lib/searchproviders.js';
 import { createChatIndex, createFileIndex } from './lib/indexes.js';
 import { lspTool, lspStatus, ensureServers, stopLsp, systemNode, postEditDiagnostics, warmLsp } from './lib/lsp.js';
@@ -603,16 +604,27 @@ function indexLater(s) {
 // when the compaction folded its first messages away.
 const normFolder = (p) => String(p || '').toLowerCase().replace(/\\/g, '/').replace(/\/+$/, '');
 const sameFolder = (a, b) => !!normFolder(a) && normFolder(a) === normFolder(b);
-async function recallFromIndex(query, exclude, workspace = '') {
-  const terms = recallTerms(query);
+async function recallFromIndex(query, exclude, workspace = '', opts = {}) {
+  // Period words ("last Tuesday", "kemarin") become a date range and leave the search words (public/recalldates.js).
+  const parsed = parseRecallDates(query);
+  const words = parsed.rest;
+  const terms = recallTerms(words);
+  const from = opts.from != null && opts.from !== '' ? dateBound(opts.from) : parsed.from;
+  const to = opts.to != null && opts.to !== '' ? dateBound(opts.to, true) : parsed.to;
+  // A project by name (Settings → Projects) is its folder; a folder or a part of one works as given.
+  const asked = String(opts.project || '').trim();
+  const proj = asked && (settings.projects || []).find((p) => String(p.name || '').toLowerCase() === asked.toLowerCase());
+  const project = proj?.path || asked;
+  const ranged = from != null || to != null;
   let ids = null;
-  if (await sqlIndex.refresh().catch(() => false)) ids = terms.size ? sqlIndex.candidates(terms, { anyOf: true, exclude: exclude || '' }) : sqlIndex.latest(8, exclude || '');
-  if (!ids) { await chatIndex.refresh(); ids = terms.size ? chatIndex.candidates(terms, { anyOf: true }) : chatIndex.latest(8, exclude); }
+  // With only a period and no words, the chats of that period are listed: more than the usual newest few are read.
+  if (await sqlIndex.refresh().catch(() => false)) ids = terms.size ? sqlIndex.candidates(terms, { anyOf: true, exclude: exclude || '' }) : sqlIndex.latest(ranged ? 400 : 8, exclude || '');
+  if (!ids) { await chatIndex.refresh(); ids = terms.size ? chatIndex.candidates(terms, { anyOf: true }) : chatIndex.latest(ranged ? 400 : 8, exclude); }
   const sessions = (await Promise.all(ids.filter((id) => id !== exclude).slice(0, 400).map((id) => readSession(id)))).filter(Boolean);
   // (chats saved before answers were cleaned still hold made-up tags, and a model repeats what it reads: public/leaks.js)
   const names = Object.keys(tools);
   const clean = sessions.map((s) => ({ ...s, messages: (s.messages || []).map((m) => (m?.role === 'assistant' && /<\w/.test(m.content || '') ? { ...m, content: cleanLeaks(m.content, names) } : m)) }));
-  const results = recallChats(clean, query, { exclude, workspace });
+  const results = recallChats(clean, words, { exclude, workspace, from, to, project, tag: opts.tag, archived: opts.archived });
   return Promise.all(results.map(async (r) => {
     const { text } = await readChatNotes(scratchDirFor(r.id), { max: 4000 });
     return hasNotes(text) ? { ...r, notes: notesExcerpt(text, 400) } : r;
