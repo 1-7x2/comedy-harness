@@ -74,7 +74,7 @@ import { startSavedServers, startServer, startStatus, clearStartStatus, cleanSta
 import { nameEngines } from './lib/serverapps.js';
 import { createCatalogStore } from './lib/modelcatalog.js';
 import { createProviderOAuth, normalizeOAuthConfig } from './lib/provideroauth.js';
-import { keepRelevant, recallChats, recallTerms, relevance } from './public/textrules.js';
+import { keepRelevant, recallChats, recallTerms, relevance, formatChatWindow } from './public/textrules.js';
 import { searchSearXNG, searchExa, searchKagi, searchPerplexity, searxngSearchUrl } from './lib/searchproviders.js';
 import { createChatIndex, createFileIndex } from './lib/indexes.js';
 import { lspTool, lspStatus, ensureServers, stopLsp, systemNode, postEditDiagnostics, warmLsp } from './lib/lsp.js';
@@ -617,6 +617,15 @@ async function recallFromIndex(query, exclude, workspace = '') {
     const { text } = await readChatNotes(scratchDirFor(r.id), { max: 4000 });
     return hasNotes(text) ? { ...r, notes: notesExcerpt(text, 400) } : r;
   }));
+}
+// Reading an earlier chat around a search_chats hit (read_chat): the user's own chats from DATA/sessions only,
+// never a helper's or an automation's, and never another data folder. The page calls /api/chat-read, the CLI this.
+async function readChatMessages(id, opts = {}) {
+  const chat = String(id || '');
+  if (!ID_RE.test(chat)) return { ok: false, output: 'Give the chat id from search_chats.' };
+  const s = await readSession(chat);
+  if (!s || s.subagent || s.automation) return { ok: false, output: `No chat "${chat}" among the user's own chats. Use an id from search_chats.` };
+  return { ok: true, output: formatChatWindow(s, opts) };
 }
 // The notes of the other chats (Scratchpad\<chat id>\context.md): for "last time…", when the chat they mean may not be
 // in the index. Same project first, then the words of the request in the notes and the title. With no words, the
@@ -7481,6 +7490,16 @@ async function handleApi(req, res, url) {
     } catch (e) { return send(res, 400, { error: e.message }); }
   }
 
+  // An earlier chat's messages around a search_chats hit (read_chat): the page's tool calls this.
+  if (p === '/api/chat-read' && m === 'GET') {
+    const id = String(url.searchParams.get('id') || '');
+    if (!ID_RE.test(id)) return send(res, 400, { error: 'bad id' });
+    const num = (k) => { const v = url.searchParams.get(k); return v == null || v === '' ? undefined : Number(v); };
+    const r = await readChatMessages(id, { at: num('at'), before: num('before'), after: num('after'), offset: num('offset'), limit: num('limit') });
+    if (!r.ok) return send(res, 404, { error: r.output });
+    return send(res, 200, { ok: true, output: r.output });
+  }
+
   // Chat notes: context.md in the chat's scratchpad (lib/workfolders.js), what the chat is about, kept across
   // compaction. The page reads and writes them; the AI reads the other chats' notes when the user refers to earlier work.
   if (p === '/api/chat-notes' && m === 'GET') {
@@ -8311,6 +8330,7 @@ export {
   foldCommandChanges,
   sqlIndex,
   recallFromIndex,
+  readChatMessages,
 };
 
 // The other tools that photograph a page: their pictures are kept too (computer and screen_capture do it themselves).

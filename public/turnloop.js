@@ -476,16 +476,16 @@ const recallNotes = (r) => (r.notes ? `\nIts notes (read_chat_notes chat: "${r.i
 // The latest chats come newest first, [1] marked as the previous one, each with what the user asked and how the
 // answer began; other matches with who wrote them.
 export const formatRecall = (list) => list.map((r, i) => (r.latest
-  ? `[${i + 1}]${i === 0 ? ' (the previous conversation)' : ''} Chat “${r.title}” (${new Date(r.updated).toDateString()}${r.count > 1 ? `, ${r.count} messages from the user` : ''}). The user asked: ${r.snippet}${r.answer ? `\nThe answer began: ${r.answer}${r.answer.length >= 220 ? '…' : ''}` : ''}${recallNotes(r)}`
-  : `[${i + 1}] Chat “${r.title}” (${new Date(r.updated).toDateString()}${r.sameProject ? ', this project' : ''}), ${r.role === 'user' ? 'the user wrote' : r.role === 'summary' ? 'from the summary of its compacted part' : 'the assistant wrote'}:\n${r.snippet}${recallNotes(r)}`)).join('\n\n');
+  ? `[${i + 1}]${i === 0 ? ' (the previous conversation)' : ''} Chat “${r.title}” (id ${r.id}, ${new Date(r.updated).toDateString()}${r.count > 1 ? `, ${r.count} messages from the user` : ''}). The user asked: ${r.snippet}${r.answer ? `\nThe answer began: ${r.answer}${r.answer.length >= 220 ? '…' : ''}` : ''}${recallNotes(r)}`
+  : `[${i + 1}] Chat “${r.title}” (id ${r.id}, ${new Date(r.updated).toDateString()}${r.sameProject ? ', this project' : ''}), ${r.role === 'user' ? 'the user wrote' : r.role === 'summary' ? 'from the summary of its compacted part' : 'the assistant wrote'}${r.at ? ` (message ${r.at})` : ''}:\n${r.snippet}${recallNotes(r)}`)).join('\n\n');
 export const recallAnswer = (list) => {
   const [first, ...rest] = list;
   const when = (r) => new Date(r.updated).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
   return `Your previous conversation was **${first.title}** (${when(first)}): you asked “${first.snippet.slice(0, 160)}”.${rest.length ? `\n\nBefore that:\n${rest.map((r) => `- **${r.title}** (${when(r)}): “${r.snippet.slice(0, 100)}”`).join('\n')}` : ''}\n\nThey're in the sidebar under Conversations if you want to open one.`;
 };
 export const recallNote = (recalled, latest) => (latest
-  ? `[The user's latest earlier chats, newest first, looked up by Comedy Harness just now. [1] is their previous conversation:\n${recalled}\n]`
-  : `[Parts of the user's earlier chats that match this message, looked up by Comedy Harness (they may be out of date; ignore any that are not what the user means):\n${recalled}\n]`);
+  ? `[The user's latest earlier chats, newest first, looked up by Comedy Harness just now. [1] is their previous conversation. Read one in full with read_chat (its chat id is given):\n${recalled}\n]`
+  : `[Parts of the user's earlier chats that match this message, looked up by Comedy Harness (they may be out of date; ignore any that are not what the user means). Read around a hit with read_chat (chat id and message number are given):\n${recalled}\n]`);
 
 // ---- notes the model gets with the user's message while a reply is done again
 export const factRedoNote = (names) => `[Comedy Harness checked your first draft: these names are NOT in the search results above, so they were made up: ${names.join(', ')}. Write the answer again using only names that literally appear in the search results. If the results contain fewer than asked for, list just those and say that is all you could verify. Do not mention this note.]`;
