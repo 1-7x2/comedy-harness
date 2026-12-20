@@ -3406,6 +3406,9 @@ const retention = createRetentionManager({
     for (const c of await allSessions().catch(() => [])) if (c?.workspace) ws.add(c.workspace);
     return [...ws];
   },
+  // Documents/Comedy Harness/Screenshots (keepShot) is shared and outside the data folder: only the app's own data
+  // folder may scan or clean it. A throwaway COMEDY_DATA hands nothing in, so the category reports zero.
+  getSavedScreenshotsDir: () => (sharedFoldersMine() ? path.join(outputRoot(), SHOTS_FOLDER) : ''),
 });
 const handleObsRoutes = createObsRoutes({
   send,
