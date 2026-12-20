@@ -381,21 +381,253 @@ function matchingTests(root, files, max = 6) {
   }
   return [...ranked.entries()].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0])).slice(0, max).map(([t]) => `scripts/checks/${t}`);
 }
+// ------------------------------------------------------------------------------------------------ file parse checks
+// Lightweight YAML sanity check (Node built-ins only) for workflow and YAML files edited by auto-fix: catches tab
+// indentation, unclosed quotes or flow brackets/braces, malformed mappings, duplicate top-level keys, and (for
+// GitHub Actions workflows) missing top-level `on:` / `jobs:`. Block scalars (`|` / `>`) skip their own indented body.
+const YAML_BLOCK_SCALAR = /^(?:\s*(?:-\s*)?(?:[^:#'"]+|'(?:''|[^'])*'|"(?:\\.|[^"])*")\s*:\s*|\s*-\s+)[|>][+-]?[1-9]?\s*(?:#.*)?$/;
+const YAML_KEY_LINE = /^(?:-\s+)?(?:(['"])(?:\\.|''|(?!\1)[^\\])*\1|[^:#\s][^:#]*?)\s*:(?:\s|$)/;
+const YAML_SEQ_LINE = /^-(?:\s|$)/;
+
+export function checkYamlSyntax(text, { workflow = false } = {}) {
+  const src = String(text ?? '').replace(/^\uFEFF/, '');
+  const lines = src.split(/\r?\n/);
+  const topKeys = new Set();
+  const flowStack = [];
+  let blockBase = -1;
+  let quote = '';
+  let quoteLine = 0;
+  let hasContent = false;
+  let inJobs = false;
+  let hasJob = false;
+  let prevPlainIndent = -1;
+
+  // Scan a YAML fragment that begins at the start of a YAML value or flow token (where `'`, `"`, `[`, `{` have YAML meaning).
+  const scanYamlValue = (s, lineNum) => {
+    let i = 0;
+    while (i < s.length) {
+      const c = s[i];
+      if (quote === '\'') {
+        if (c === '\'' && s[i + 1] === '\'') { i += 2; continue; }
+        if (c === '\'') { quote = ''; i++; continue; }
+        i++; continue;
+      }
+      if (quote === '"') {
+        if (c === '\\') { i += 2; continue; }
+        if (c === '"') { quote = ''; i++; continue; }
+        i++; continue;
+      }
+      if (c === '#' && (i === 0 || /\s/.test(s[i - 1]))) break;
+      if (flowStack.length === 0) {
+        if (/\s/.test(c)) { i++; continue; }
+        if (c === '\'' || c === '"') { quote = c; quoteLine = lineNum; i++; continue; }
+        if (c === '[' || c === '{') { flowStack.push({ ch: c, line: lineNum }); i++; continue; }
+        if (c === ']' || c === '}') return `Line ${lineNum}: unexpected closing '${c}' in YAML.`;
+        // Unquoted plain scalar: only check GitHub Actions `${{ ... }}` balance inside it; apostrophes & shell brackets are plain text.
+        const rest = s.slice(i);
+        let exprDepth = 0;
+        for (let k = 0; k < rest.length; k++) {
+          if (rest[k] === '#' && (k === 0 || /\s/.test(rest[k - 1])) && exprDepth === 0) break;
+          if (rest.startsWith('${{', k)) { exprDepth++; k += 2; continue; }
+          if (rest.startsWith('}}', k) && exprDepth > 0) { exprDepth--; k += 1; continue; }
+        }
+        if (exprDepth > 0) flowStack.push({ ch: '${{', line: lineNum });
+        break;
+      }
+      // Inside an active flow collection (`[` / `{`) or multi-line `${{`:
+      if (flowStack.at(-1)?.ch === '${{') {
+        if (s.startsWith('}}', i)) { flowStack.pop(); i += 2; continue; }
+        i++; continue;
+      }
+      if (c === '\'' || c === '"') { quote = c; quoteLine = lineNum; i++; continue; }
+      if (c === '[' || c === '{') { flowStack.push({ ch: c, line: lineNum }); i++; continue; }
+      if (c === ']' || c === '}') {
+        const want = c === ']' ? '[' : '{';
+        const top = flowStack.pop();
+        if (!top || top.ch !== want) return `Line ${lineNum}: unexpected closing '${c}' in YAML.`;
+        i++; continue;
+      }
+      i++;
+    }
+    return '';
+  };
+
+  for (let idx = 0; idx < lines.length; idx++) {
+    const raw = lines[idx];
+    const lineNum = idx + 1;
+    const trimmed = raw.trim();
+
+    if (blockBase >= 0) {
+      if (!trimmed) continue;
+      const sp = /^ */.exec(raw)[0].length;
+      if (sp > blockBase) continue;
+      blockBase = -1;
+    }
+
+    if (!trimmed) { prevPlainIndent = -1; continue; }
+    // Tab indentation is a fatal YAML syntax error outside block scalars.
+    if (/^ *\t/.test(raw)) return { ok: false, error: `Line ${lineNum}: tabs are not allowed for YAML indentation.` };
+    if (!quote && !flowStack.length && trimmed.startsWith('#')) continue;
+    if (!quote && !flowStack.length && (trimmed === '---' || trimmed === '...' || /^%(?:YAML|TAG)\b/.test(trimmed))) {
+      if (trimmed === '---') { topKeys.clear(); inJobs = false; }
+      prevPlainIndent = -1;
+      continue;
+    }
+
+    hasContent = true;
+    const indent = /^ */.exec(raw)[0].length;
+
+    // Continue an active multi-line quoted scalar or flow collection.
+    if (quote || flowStack.length) {
+      const err = scanYamlValue(raw, lineNum);
+      if (err) return { ok: false, error: err };
+      continue;
+    }
+
+    // Strip trailing comment only when the line starts cleanly (not inside quotes).
+    const stripComment = (s) => {
+      let q = '';
+      for (let i = 0; i < s.length; i++) {
+        const c = s[i];
+        if (q === '\'') { if (c === '\'' && s[i + 1] === '\'') i++; else if (c === '\'') q = ''; continue; }
+        if (q === '"') { if (c === '\\') i++; else if (c === '"') q = ''; continue; }
+        if ((c === '\'' || c === '"') && (i === 0 || /[\s:\-[{,]/.test(s[i - 1]))) { q = c; continue; }
+        if (c === '#' && (i === 0 || /\s/.test(s[i - 1]))) return s.slice(0, i).trim();
+      }
+      return s.trim();
+    };
+    const code = stripComment(raw);
+    if (!code) continue;
+
+    // Block scalar header (`run: |`, `if: >-`, `GUARDED: |`): indented lines below are literal scalar text.
+    if (YAML_BLOCK_SCALAR.test(raw)) {
+      blockBase = indent;
+      prevPlainIndent = -1;
+      if (indent === 0) {
+        const km = /^(['"]?)([^:#\s'"]+)\1\s*:/.exec(code);
+        if (km) {
+          if (topKeys.has(km[2])) return { ok: false, error: `Line ${lineNum}: duplicate top-level YAML key '${km[2]}'.` };
+          topKeys.add(km[2]);
+          inJobs = km[2] === 'jobs';
+        }
+      } else if (inJobs && indent > 0) hasJob = true;
+      continue;
+    }
+
+    const isKey = YAML_KEY_LINE.test(code);
+    const isSeq = YAML_SEQ_LINE.test(code);
+    const isPlainCont = prevPlainIndent >= 0 && indent > prevPlainIndent;
+    if (indent === 0) {
+      inJobs = false;
+      if (!isKey && !isSeq) {
+        return { ok: false, error: `Line ${lineNum}: invalid top-level YAML line (expected 'key: value' or '- item').` };
+      }
+      if (isKey) {
+        const km = /^(['"]?)([^:#'"]+?)\1\s*:/.exec(code);
+        const key = km ? km[2].trim() : '';
+        if (key) {
+          if (topKeys.has(key)) return { ok: false, error: `Line ${lineNum}: duplicate top-level YAML key '${key}'.` };
+          topKeys.add(key);
+          if (key === 'jobs') inJobs = true;
+        }
+      }
+    } else {
+      if (inJobs && isKey) hasJob = true;
+      if (!isKey && !isSeq && !isPlainCont) {
+        return { ok: false, error: `Line ${lineNum}: invalid YAML mapping or sequence item (missing ':' or space after ':').` };
+      }
+    }
+
+    // Validate the value part (after `:` or `- `) for YAML quotes/flow brackets/braces.
+    let valPart = '';
+    if (isKey) {
+      const m = YAML_KEY_LINE.exec(code);
+      valPart = code.slice(m[0].length);
+      prevPlainIndent = valPart.trim() ? indent : -1;
+    } else if (isSeq) {
+      valPart = code.slice(1);
+      prevPlainIndent = valPart.trim() ? indent : -1;
+    }
+    if (valPart.trim()) {
+      const err = scanYamlValue(valPart, lineNum);
+      if (err) return { ok: false, error: err };
+    }
+  }
+
+  if (quote) return { ok: false, error: `Unclosed ${quote === '\'' ? 'single' : 'double'} quote in YAML (opened on line ${quoteLine}).` };
+  if (flowStack.length) {
+    const open = flowStack[flowStack.length - 1];
+    return { ok: false, error: `Unclosed '${open.ch}' in YAML (opened on line ${open.line}).` };
+  }
+  if (!hasContent) return { ok: false, error: 'YAML file is empty.' };
+  if (workflow) {
+    if (!topKeys.has('on')) return { ok: false, error: 'Workflow YAML is missing required top-level \'on:\' key.' };
+    if (!topKeys.has('jobs')) return { ok: false, error: 'Workflow YAML is missing required top-level \'jobs:\' key.' };
+    if (!hasJob) return { ok: false, error: 'Workflow YAML has no jobs defined under \'jobs:\'.' };
+  }
+  return { ok: true, error: '' };
+}
+
+// Verify an edited file still parses: `node --check` for JS/MJS/CJS, `JSON.parse` for JSON, YAML sanity check for YAML/workflows.
+export function validateFileSyntax(absPath, relPath = '', { cwd } = {}) {
+  const name = toPosix(relPath || absPath);
+  if (!fs.existsSync(absPath)) return { ok: true, kind: 'missing', error: '' };
+  if (/\.[cm]?js$/i.test(name)) {
+    const r = spawnSync(process.execPath, ['--check', absPath], {
+      cwd: cwd || path.dirname(absPath),
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 30000,
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    if (r.status === 0 && !r.error) return { ok: true, kind: 'js', error: '' };
+    const detail = String(r.stderr || r.stdout || r.error?.message || 'syntax error').trim();
+    const msg = (/SyntaxError:\s*(.+)/.exec(detail)?.[1] || detail.split(/\r?\n/).find((l) => l.trim()) || 'file does not parse').trim().slice(0, 240);
+    return { ok: false, kind: 'js', error: msg, output: detail.slice(0, 2000) };
+  }
+  if (/\.json$/i.test(name)) {
+    try {
+      JSON.parse(fs.readFileSync(absPath, 'utf8').replace(/^\uFEFF/, ''));
+      return { ok: true, kind: 'json', error: '' };
+    } catch (e) {
+      return { ok: false, kind: 'json', error: String(e?.message || e).slice(0, 240), output: String(e?.message || e) };
+    }
+  }
+  if (/\.ya?ml$/i.test(name)) {
+    const text = fs.readFileSync(absPath, 'utf8');
+    const isWf = /(?:^|\/)\.github\/workflows\/[^/]+\.ya?ml$/i.test(name);
+    const res = checkYamlSyntax(text, { workflow: isWf });
+    return { ok: res.ok, kind: 'yaml', error: res.error || '', output: res.error || '' };
+  }
+  return { ok: true, kind: 'other', error: '' };
+}
+
 export async function runVerificationChecks({ repoDir, changedFiles = [], env = process.env, signal, onProgress, maxTests = 6, testTimeoutMs = 600000 } = {}) {
   const root = path.resolve(repoDir);
   const files = uniq((changedFiles || []).map(toPosix)).filter((f) => resolveInside(root, f));
   const cmds = [];
-  for (const f of files) if (/\.[cm]?js$/i.test(f) && fs.existsSync(path.join(root, f))) cmds.push({ cmd: `node --check ${f}`, args: ['--check', f], timeoutMs: 60000 });
+  const results = [];
+  for (const f of files) {
+    const abs = path.join(root, f);
+    if (!fs.existsSync(abs)) continue;
+    if (/\.[cm]?js$/i.test(f)) cmds.push({ cmd: `node --check ${f}`, args: ['--check', f], timeoutMs: 60000, syntax: true });
+    else if (/\.json$/i.test(f)) {
+      const v = validateFileSyntax(abs, f, { cwd: root });
+      results.push({ cmd: `json-parse ${f}`, ok: v.ok, output: v.ok ? 'ok' : v.error, args: [], timedOut: false, syntax: true });
+    } else if (/\.ya?ml$/i.test(f)) {
+      const v = validateFileSyntax(abs, f, { cwd: root });
+      results.push({ cmd: `yaml-check ${f}`, ok: v.ok, output: v.ok ? 'ok' : v.error, args: [], timedOut: false, syntax: true });
+    }
+  }
   if (files.some((f) => /^(?:scripts\/i18n\/|public\/|electron\/|cli\.js$)/.test(f)) && fs.existsSync(path.join(root, 'scripts', 'i18n', 'build.mjs'))) {
     cmds.push({ cmd: 'node scripts/i18n/build.mjs --check', args: ['scripts/i18n/build.mjs', '--check'], timeoutMs: 180000 });
   }
   for (const t of matchingTests(root, files, maxTests)) cmds.push({ cmd: `node --test ${t}`, args: ['--test', t], timeoutMs: testTimeoutMs });
-  const results = [];
   for (const c of cmds) {
     if (signal?.aborted) break;
     try { onProgress?.({ stage: 'check', phase: 'check', message: c.cmd }); } catch { /* progress is only shown, never decides anything */ }
     const r = await runCommand(process.execPath, c.args, { cwd: root, timeoutMs: c.timeoutMs, env: sanitizedEnv(env), signal });
-    results.push({ cmd: c.cmd, ok: r.ok, output: r.output.slice(-8000), args: c.args, timedOut: r.timedOut });
+    results.push({ cmd: c.cmd, ok: r.ok, output: r.output.slice(-8000), args: c.args, timedOut: r.timedOut, syntax: Boolean(c.syntax) });
   }
   return { ok: results.every((r) => r.ok) && !signal?.aborted, results };
 }
@@ -562,13 +794,34 @@ export function repairToolArgs(name, rawArgs) {
 
 // The model's tools in one checkout. Read-only unless allowWrite; read_before only with beforeDir (the review's
 // before/ folder). protectedFiles: files a person has uncommitted changes in, which the model must not touch.
-export function createToolbox({ repoDir, beforeDir = '', allowWrite = false, protectedFiles = [], maxReadLines = 400, env = process.env, signal } = {}) {
+export function createToolbox({ repoDir, beforeDir = '', allowWrite = false, protectedFiles = [], maxReadLines = 400, env = process.env, signal, validateSyntax = true } = {}) {
   const root = path.resolve(repoDir);
   const ignored = loadGitignore(root);
-  const changedFiles = new Set(); const createdFiles = new Set();
+  const changedFiles = new Set(); const createdFiles = new Set(); const droppedEdits = [];
   const guarded = new Set((protectedFiles || []).map(toPosix));
   const ok = (output) => ({ ok: true, output });
   const fail = (output) => ({ ok: false, output: `Error: ${output}` });
+  // Throw away an edit immediately when it breaks a previously parseable JS/JSON/YAML file so broken syntax never
+  // stays on disk and the fixer never reports "fixed" on damage it caused itself.
+  const verifyWritten = (r, prevText, existed) => {
+    if (!validateSyntax) return null;
+    const after = validateFileSyntax(r.abs, r.rel, { cwd: root });
+    if (after.ok) return null;
+    if (existed) {
+      fs.writeFileSync(r.abs, prevText);
+      const before = validateFileSyntax(r.abs, r.rel, { cwd: root });
+      if (!before.ok) {
+        // File was already broken before this edit (e.g., multi-step syntax repair); keep the edit for now and let
+        // runVerificationChecks enforce that the final file parses before anything is committed.
+        return { keepBroken: true };
+      }
+    } else {
+      fs.rmSync(r.abs, { force: true });
+    }
+    const reason = `No change: discarded edit to ${r.rel} because it no longer parses (${after.error}).`;
+    droppedEdits.push({ path: r.rel, kind: after.kind, error: after.error, reason });
+    return { rejected: reason };
+  };
   const secret = (r) => SECRET_PATHS.some((re) => re.test(r.rel) || re.test(r.real));
   const readable = (r) => r && !secret(r) && !ignored(r.rel) && !ignored(r.real);
   let fileList = null;
@@ -696,6 +949,9 @@ export function createToolbox({ repoDir, beforeDir = '', allowWrite = false, pro
         if (text.slice(at, at + len) === rep) return fail('old_string and new_string are the same.');
         const next = text.slice(0, at) + rep + text.slice(at + len);
         fs.writeFileSync(r.abs, next);
+        const check = verifyWritten(r, text, true);
+        if (check?.rejected) return fail(check.rejected);
+        if (check?.keepBroken) fs.writeFileSync(r.abs, next);
         changedFiles.add(r.rel);
         const line = text.slice(0, at).split('\n').length;
         const shown = next.split(/\r?\n/).slice(Math.max(0, line - 3), line + rep.split('\n').length + 2).map((l, i) => `${Math.max(1, line - 2) + i}\t${l}`).join('\n');
@@ -776,14 +1032,18 @@ export function createToolbox({ repoDir, beforeDir = '', allowWrite = false, pro
       let text = String(content ?? '');
       if (text.length > 2 * 1024 * 1024) return fail('content is over 2 MB.');
       const exists = fs.existsSync(r.abs);
+      let prevText = '';
       if (exists) {
         if (!fs.statSync(r.abs).isFile()) return fail(`${r.rel} is a folder.`);
-        const old = fs.readFileSync(r.abs, 'utf8');
-        if (old.split('\n').length > 200) return fail(`${r.rel} is long: change it with edit_file instead of writing it again.`);
-        if (eol(old) === '\r\n' && !text.includes('\r\n')) text = text.replace(/\n/g, '\r\n');
+        prevText = fs.readFileSync(r.abs, 'utf8');
+        if (prevText.split('\n').length > 200) return fail(`${r.rel} is long: change it with edit_file instead of writing it again.`);
+        if (eol(prevText) === '\r\n' && !text.includes('\r\n')) text = text.replace(/\n/g, '\r\n');
       }
       fs.mkdirSync(path.dirname(r.abs), { recursive: true });
       fs.writeFileSync(r.abs, text);
+      const check = verifyWritten(r, prevText, exists);
+      if (check?.rejected) return fail(check.rejected);
+      if (check?.keepBroken) fs.writeFileSync(r.abs, text);
       fileList = null;
       if (!exists) createdFiles.add(r.rel);
       changedFiles.add(r.rel);
@@ -793,7 +1053,13 @@ export function createToolbox({ repoDir, beforeDir = '', allowWrite = false, pro
       const t = String(target ?? '').trim();
       const inside = (need) => { if (!t) return need ? null : ''; const r = resolveInside(root, t); return r && !secret(r) ? r.rel : null; };
       switch (kind) {
-        case 'syntax': { const f = inside(true); if (!f || !/\.[cm]?js$/i.test(f) || !fs.existsSync(path.join(root, f))) return fail('target must be an existing .js, .mjs or .cjs file.'); return cmd(process.execPath, ['--check', f], 60000); }
+        case 'syntax': {
+          const f = inside(true);
+          if (!f || !/\.(?:[cm]?js|json|ya?ml)$/i.test(f) || !fs.existsSync(path.join(root, f))) return fail('target must be an existing .js, .mjs, .cjs, .json or .yml/.yaml file.');
+          if (/\.[cm]?js$/i.test(f)) return cmd(process.execPath, ['--check', f], 60000);
+          const v = validateFileSyntax(path.join(root, f), f, { cwd: root });
+          return { ok: v.ok, output: v.ok ? 'passed' : `failed\n${v.error}` };
+        }
         case 'test': { const f = inside(true); if (!f || !/\.(?:test|spec)\.[cm]?[jt]s$/i.test(f) || !fs.existsSync(path.join(root, f))) return fail('target must be an existing test file, like scripts/checks/<name>.test.mjs.'); return cmd(process.execPath, ['--test', f], 300000); }
         case 'i18n': if (!fs.existsSync(path.join(root, 'scripts', 'i18n', 'build.mjs'))) return fail('this repository has no translations check.'); return cmd(process.execPath, ['scripts/i18n/build.mjs', '--check'], 180000);
         case 'git_status': return cmd('git', ['status', '--short'], 30000);
@@ -810,7 +1076,7 @@ export function createToolbox({ repoDir, beforeDir = '', allowWrite = false, pro
     try { return await impl[name](repairToolArgs(name, args)); }
     catch (e) { return fail(String(e?.message || e).slice(0, 500)); }
   }
-  return { schemas, execute, changedFiles, createdFiles, names: enabled, root };
+  return { schemas, execute, changedFiles, createdFiles, droppedEdits, names: enabled, root };
 }
 
 // ------------------------------------------------------------------------------------------------ the model loop
@@ -984,7 +1250,7 @@ export async function runAgentLoop({ repoDir, systemPrompt, userPrompt, config, 
     messages: [{ role: 'system', content: String(systemPrompt || '') }, { role: 'user', content: String(userPrompt || '') }],
     finalPrompt: 'Stop calling tools now. Reply with your final answer: a short summary of what you found and what you changed, or why you changed nothing. Write it in plain words, not as a tool call.',
   });
-  return { reply: withoutToolCalls(loop.reply, toolbox.names), changedFiles: [...toolbox.changedFiles].sort(), createdFiles: [...toolbox.createdFiles].sort(), toolLog: loop.toolLog, model, turns: loop.turns, tokens: loop.tokens, calls: loop.calls, stopped: loop.stopped, nudges: loop.nudges, warnings };
+  return { reply: withoutToolCalls(loop.reply, toolbox.names), changedFiles: [...toolbox.changedFiles].sort(), createdFiles: [...toolbox.createdFiles].sort(), droppedEdits: [...toolbox.droppedEdits], toolLog: loop.toolLog, model, turns: loop.turns, tokens: loop.tokens, calls: loop.calls, stopped: loop.stopped, nudges: loop.nudges, warnings };
 }
 
 // ------------------------------------------------------------------------------------------------ shared by fix and respond
@@ -1030,6 +1296,7 @@ function revertChanges(root, changed, created) {
 // not this change's fault and doesn't stop it.
 async function verifyAndRetry({ root, first, conf, system, task, env, fetchImpl, signal, onProgress, protectedFiles }) {
   const changed = new Set(first.changedFiles); const created = new Set(first.createdFiles);
+  const droppedEdits = [...(first.droppedEdits || [])];
   const toolLog = [...first.toolLog]; const tokens = { ...first.tokens }; let retried = false; let retryReply = '';
   const check = async () => {
     const tamper = checkTestTampering(root, [...changed]);
@@ -1054,13 +1321,14 @@ async function verifyAndRetry({ root, first, conf, system, task, env, fetchImpl,
     const again = await runAgentLoop({ repoDir: root, systemPrompt: system, userPrompt: prompt, config: conf, role: 'fixer', allowWrite: true, maxTurns: 8, fetchImpl, signal, onProgress, protectedFiles, env });
     for (const f of again.changedFiles) changed.add(f);
     for (const f of again.createdFiles) if (!first.changedFiles.includes(f)) created.add(f);
+    droppedEdits.push(...(again.droppedEdits || []));
     toolLog.push(...again.toolLog); tokens.prompt += again.tokens.prompt; tokens.completion += again.tokens.completion;
     retryReply = again.reply;
     state = await check();
   }
   // A file the model changed and changed back is no change.
   const real = [...changed].filter((f) => (created.has(f) ? fs.existsSync(path.join(root, f)) : !gitOk(root, ['diff', '--quiet', 'HEAD', '--', f]))).sort();
-  return { ...state, changed: real, created: [...created].filter((f) => real.includes(f)).sort(), retried, retryReply, toolLog, tokens };
+  return { ...state, changed: real, created: [...created].filter((f) => real.includes(f)).sort(), droppedEdits, retried, retryReply, toolLog, tokens };
 }
 function renderChecks(v) {
   const lines = [];
@@ -1253,6 +1521,12 @@ function whyNothingChanged(loop, maxTurns, left) {
 // An answer to no question: the model no longer knew what it was asked ("This appears to be the start of a new
 // conversation", on #105). Nobody should read it as a reason.
 export const lostTheTask = (reply) => /\b(?:start of (?:a|our|the) (?:new )?conversation|(?:don't|do not) (?:have|see) any (?:previous|prior|earlier) (?:work|context|messages?|conversation|task)|no (?:previous|prior|earlier) (?:work|context|messages?|conversation) to)\b/i.test(String(reply || '').replace(/’/g, "'"));
+// A first thought or reading plan ("Let me read the rest of github.js…", seen on #88) posted without an edit or reason.
+export const unfinishedThought = (reply) => {
+  const s = String(reply || '').replace(/’/g, "'").trim();
+  if (!s || NO_CHANGE.test(s)) return false;
+  return /^(?:let me|let's|i(?:'ll| will| am going to|'m going to)|first,?\s+i(?:'ll| will)|next,?\s+i(?:'ll| will)|now\s+i(?:'ll| will))\s+(?:read|check|look|inspect|examine|search|open|view|review|investigate|see|find)\b/i.test(s);
+};
 // Fixes what the review confirmed (findings.jsonl) or what failed in the builds (builds.log) on the pull request's own
 // branch, checks it, commits it by the bot, pushes it, and says what it did in a comment.
 // Turned off while it works (the label is added, or switchedOff() says so): it stops at its next step, at most
@@ -1277,7 +1551,7 @@ export async function runAutoFix({ repoDir = process.cwd(), workDir, repo, pr, s
   const say = onProgress;
   onProgress = (e) => { try { say?.(e); } finally { if (!stopper.signal.aborted && Date.now() - looked >= lookEveryMs && turnedOff()) stopper.abort(); } };
   const progress = progressOf(onProgress);
-  const result = { ok: false, pushed: false, sha: '', changedFiles: [], checks: [], violations: [], comment: '', posted: false, reason: '', model: '', reply: '', dryRun };
+  const result = { ok: false, pushed: false, sha: '', changedFiles: [], droppedFixes: [], checks: [], violations: [], comment: '', posted: false, reason: '', model: '', reply: '', dryRun };
   if (!workDir) { result.reason = 'No folder with what to fix (about.md, builds.log or findings.jsonl).'; return result; }
   const about = readText(path.join(workDir, 'about.md'));
   const buildsLog = readText(path.join(workDir, 'builds.log'));
@@ -1321,16 +1595,48 @@ export async function runAutoFix({ repoDir = process.cwd(), workDir, repo, pr, s
   if (off || turnedOff()) return leave(first.changedFiles, first.createdFiles);
   const v = await verifyAndRetry({ root, first, conf, system, task, env, fetchImpl, signal, onProgress, protectedFiles: preDirty });
   result.changedFiles = v.changed; result.checks = v.checks.results.map(({ cmd, ok, output }) => ({ cmd, ok, output })); result.violations = v.tamper.violations;
+  result.droppedFixes = [...(v.droppedEdits || [])];
   result.reply = [first.reply, v.retryReply].filter(Boolean).join('\n\n');
   if (!v.changed.length && lostTheTask(result.reply)) result.reply = '';
+  if (!v.changed.length && !result.droppedFixes.length && unfinishedThought(result.reply)) {
+    const why = 'No change: the model stopped without editing any files or explaining why (it only wrote a plan to read more).';
+    progress('fix', why);
+    result.reply = why;
+    result.reason = why;
+  }
   if (off || (v.ok && v.changed.length && turnedOff(true))) return leave(v.changed, v.created);
   if (signal.aborted) { result.reason = 'Stopped.'; return result; }
 
   let outcome;
-  if (!v.changed.length) outcome = 'Nothing was pushed.';
-  else if (!v.ok) {
-    if (!dryRun) { try { revertChanges(root, v.changed, v.created); } catch (e) { result.reason = `The failed fix couldn't be undone: ${firstLine(e)}`; } }
-    outcome = `The fix didn't pass its checks${v.retried ? ', also after a second try' : ''}, so ${dryRun ? 'it was left in the working tree for you to look at' : 'it was undone and nothing was pushed'}.`;
+  if (!v.changed.length) {
+    if (result.droppedFixes.length) {
+      const why = uniq(result.droppedFixes.map((d) => d.reason)).join(' ');
+      progress('fix', why);
+      result.reply = why;
+      result.reason = result.reason || why;
+    }
+    outcome = 'Nothing was pushed.';
+  } else if (!v.ok) {
+    const failed = v.checks.results.filter((r) => !r.ok && !v.preexisting.includes(r.cmd));
+    const syntaxFails = failed.filter((r) => r.syntax);
+    if (syntaxFails.length || !dryRun) {
+      try { revertChanges(root, v.changed, v.created); } catch (e) { result.reason = `The failed fix couldn't be undone: ${firstLine(e)}`; }
+    }
+    if (syntaxFails.length) {
+      const detail = syntaxFails.map((r) => `${r.cmd} (${firstLine(r.output)})`).join('; ');
+      const why = `No change: discarded auto-fix because the edited file no longer parses (${detail}).`;
+      result.droppedFixes.push({ path: v.changed.join(', '), reason: why });
+      result.changedFiles = [];
+      result.reply = why;
+      result.reason = result.reason || why;
+      progress('fix', why);
+      outcome = `${why} Nothing was pushed.`;
+    } else {
+      const whyFailed = [...v.tamper.violations, ...failed.map((r) => r.cmd)].join('; ');
+      const why = `No change: the fix didn't pass its checks${whyFailed ? ` (${whyFailed})` : ''}${v.retried ? ', also after a second try' : ''}, so ${dryRun ? 'it was left in the working tree for you to look at' : 'it was undone and nothing was pushed'}.`;
+      progress('fix', why);
+      outcome = why;
+    }
   } else if (dryRun) outcome = 'Dry run: the change is in the working tree, nothing was committed or pushed.';
   else {
     const message = formatCommitMessage({

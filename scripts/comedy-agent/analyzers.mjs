@@ -105,6 +105,172 @@ function hunkRanges(patch) {
   return out;
 }
 
+// Base lines of a patch (context + removed) when the base file isn't on disk or in before/.
+function baseLinesFromPatch(patch) {
+  const out = [];
+  let inHunk = false;
+  for (const raw of String(patch || '').split('\n')) {
+    if (/^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/.test(raw)) { inHunk = true; continue; }
+    if (!inHunk) continue;
+    if (raw.startsWith('diff --git ') || raw.startsWith('index ')) { inHunk = false; continue; }
+    if (raw.startsWith('\\') || raw.startsWith('+')) continue;
+    out.push(raw.startsWith('-') || raw.startsWith(' ') ? raw.slice(1) : raw);
+  }
+  return out;
+}
+
+export function isNewFilePatch(patch) {
+  const s = String(patch || '');
+  return /^--- \/dev\/null(?:\s|$)/m.test(s) || /^new file mode /m.test(s) || /^@@ -0,0 \+/m.test(s);
+}
+
+// Replace comments, regex literals and string/template text with spaces while keeping line breaks and exact offsets,
+// so JS scanners never match inside strings or comments and every line number stays 1:1. String values are kept in
+// `strings` keyed by opening-quote offset.
+const RE_BEFORE_REGEX = /^(?:return|typeof|case|in|of|delete|void|throw|new|else|do|await|yield)$/;
+export function maskJs(text) {
+  const src = String(text || '');
+  const out = new Array(src.length);
+  const strings = new Map();
+  let i = 0;
+  let prevKind = 'op'; // 'op' | 'id' | 'val' | 'close'
+  let prevWord = '';
+  const tplStack = []; // each entry: brace depth inside a template ${...}
+
+  const blank = (from, to) => {
+    for (let k = from; k < to; k++) out[k] = src[k] === '\n' ? '\n' : src[k] === '\r' ? '\r' : ' ';
+  };
+  const unescapeStr = (raw) => raw.replace(/\\(['"`\\nrt])/g, (_, ch) => ({ n: '\n', r: '\r', t: '\t' }[ch] ?? ch));
+
+  const scanTemplate = (startQuote) => {
+    const start = i;
+    out[i++] = '`';
+    let hasExpr = false;
+    let raw = '';
+    while (i < src.length) {
+      const c = src[i];
+      if (c === '\\') {
+        if (i + 1 < src.length) { raw += src.slice(i, i + 2); blank(i, i + 2); i += 2; continue; }
+        blank(i, i + 1); i++; break;
+      }
+      if (c === '`') {
+        out[i++] = '`';
+        if (!hasExpr) strings.set(startQuote, unescapeStr(raw));
+        prevKind = 'val'; prevWord = '';
+        return;
+      }
+      if (c === '$' && src[i + 1] === '{') {
+        hasExpr = true;
+        out[startQuote] = ' ';
+        blank(i, i + 2);
+        i += 2;
+        tplStack.push({ braceDepth: 0 });
+        prevKind = 'op'; prevWord = '';
+        return;
+      }
+      raw += c;
+      out[i] = c === '\n' ? '\n' : c === '\r' ? '\r' : ' ';
+      i++;
+    }
+    if (!hasExpr && start < src.length) strings.set(startQuote, unescapeStr(raw));
+  };
+
+  while (i < src.length) {
+    const c = src[i];
+    if (c === ' ' || c === '\t' || c === '\r' || c === '\n') { out[i++] = c; continue; }
+    if (c === '/' && src[i + 1] === '/') {
+      const end = src.indexOf('\n', i + 2);
+      const to = end < 0 ? src.length : end;
+      blank(i, to); i = to; continue;
+    }
+    if (c === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2);
+      const to = end < 0 ? src.length : end + 2;
+      blank(i, to); i = to; continue;
+    }
+    if (c === '\'' || c === '"') {
+      const start = i;
+      out[i++] = c;
+      const bodyStart = i;
+      while (i < src.length && src[i] !== c && src[i] !== '\n') {
+        if (src[i] === '\\' && i + 1 < src.length) { blank(i, i + 2); i += 2; continue; }
+        out[i] = src[i] === '\r' ? '\r' : ' '; i++;
+      }
+      const bodyEnd = i;
+      if (i < src.length && src[i] === c) out[i++] = c;
+      strings.set(start, unescapeStr(src.slice(bodyStart, bodyEnd)));
+      prevKind = 'val'; prevWord = '';
+      continue;
+    }
+    if (c === '`') { scanTemplate(i); continue; }
+    if (c === '{') {
+      if (tplStack.length) tplStack[tplStack.length - 1].braceDepth++;
+      out[i++] = c; prevKind = 'op'; prevWord = ''; continue;
+    }
+    if (c === '}') {
+      if (tplStack.length) {
+        const top = tplStack[tplStack.length - 1];
+        if (top.braceDepth === 0) {
+          tplStack.pop();
+          out[i++] = ' ';
+          // Continue scanning the rest of the enclosing template literal.
+          while (i < src.length) {
+            const tc = src[i];
+            if (tc === '\\') { blank(i, Math.min(src.length, i + 2)); i += 2; continue; }
+            if (tc === '`') { out[i++] = ' '; prevKind = 'val'; prevWord = ''; break; }
+            if (tc === '$' && src[i + 1] === '{') { blank(i, i + 2); i += 2; tplStack.push({ braceDepth: 0 }); prevKind = 'op'; prevWord = ''; break; }
+            out[i] = tc === '\n' ? '\n' : tc === '\r' ? '\r' : ' '; i++;
+          }
+          continue;
+        }
+        top.braceDepth--;
+      }
+      out[i++] = c; prevKind = 'close'; prevWord = ''; continue;
+    }
+    if (c === '/' && (prevKind === 'op' || (prevKind === 'id' && RE_BEFORE_REGEX.test(prevWord)))) {
+      let j = i + 1; let inClass = false; let ok = false;
+      while (j < src.length && src[j] !== '\n') {
+        if (src[j] === '\\') { j += 2; continue; }
+        if (src[j] === '[') inClass = true;
+        else if (src[j] === ']') inClass = false;
+        else if (src[j] === '/' && !inClass) { ok = true; j++; while (j < src.length && /[a-z]/i.test(src[j])) j++; break; }
+        j++;
+      }
+      if (ok) { blank(i, j); i = j; prevKind = 'val'; prevWord = ''; continue; }
+    }
+    if (/[A-Za-z_$]/.test(c)) {
+      const start = i;
+      while (i < src.length && /[\w$]/.test(src[i])) { out[i] = src[i]; i++; }
+      prevKind = 'id'; prevWord = src.slice(start, i);
+      continue;
+    }
+    if (/\d/.test(c)) {
+      while (i < src.length && /[\w.]/.test(src[i])) { out[i] = src[i]; i++; }
+      prevKind = 'val'; prevWord = '';
+      continue;
+    }
+    out[i++] = c;
+    prevKind = (c === ')' || c === ']') ? 'close' : 'op';
+    prevWord = '';
+  }
+  return { code: out.join(''), strings };
+}
+
+function lineAtOffset(text, offset) {
+  let line = 1;
+  for (let i = 0; i < offset && i < text.length; i++) if (text[i] === '\n') line++;
+  return line;
+}
+
+function findMatchingDelim(code, openPos, openChar, closeChar) {
+  let depth = 0;
+  for (let i = openPos; i < code.length; i++) {
+    if (code[i] === openChar) depth++;
+    else if (code[i] === closeChar) { depth--; if (depth === 0) return i; }
+  }
+  return -1;
+}
+
 // -------------------------------------------------------------------------------------------- shared context
 // Built once per run so every analyzer reads the same diff sides and the same on-disk text.
 function makeContext({ files, allFiles, guides, repoDir, inputDir }) {
@@ -129,6 +295,16 @@ function makeContext({ files, allFiles, guides, repoDir, inputDir }) {
   const removedCache = new Map();
   const textCache = new Map();
   const newSideCache = new Map();
+  const beforeCache = new Map();
+  const dropped = [];
+  const drop = (o) => dropped.push({
+    path: o.path,
+    line: Number(o.line) || 0,
+    title: o.title,
+    ruleId: o.ruleId,
+    verdict: 'filtered',
+    reason: /^No change:/i.test(String(o.reason || '')) ? String(o.reason) : `No change: ${o.reason}`,
+  });
 
   const addedOf = (f) => {
     if (!addedCache.has(f.path)) addedCache.set(f.path, parseAddedLines(f.patch));
@@ -159,11 +335,42 @@ function makeContext({ files, allFiles, guides, repoDir, inputDir }) {
     for (const l of hunkLines(f.patch)) if (l.sign !== '-') arr[l.newLine - 1] = l.text;
     return arr;
   };
+  // The base version of a changed file before this PR, or null when the file is brand-new in the PR.
+  // Used by test-integrity so skips/removals only count against tests that already existed before.
+  const beforeOf = (f) => {
+    if (beforeCache.has(f.path)) return beforeCache.get(f.path);
+    let val = null;
+    if (typeof f.before === 'string') {
+      val = f.before === '' && isNewFilePatch(f.patch) ? null : f.before;
+    } else if (f.before === null || isNewFilePatch(f.patch)) {
+      val = null;
+    } else {
+      const fromInput = inputDir ? readText(path.join(inputDir, 'before', f.path)) : null;
+      if (fromInput !== null) {
+        val = fromInput;
+      } else {
+        const disk = textOf(f.path);
+        const blocks = changeBlocks(f.patch);
+        const now = disk !== null ? disk.split(/\r?\n/) : null;
+        const diskMatches = now && blocks.every((b) => b.added.every((x) => (now[x.line - 1] ?? '').trimEnd() === x.text.trimEnd()));
+        if (diskMatches) {
+          const before = [...now];
+          for (const b of [...blocks].reverse()) before.splice(b.at - 1, b.added.length, ...b.removed.map((x) => x.text));
+          val = before.join('\n');
+        } else {
+          const patchBase = baseLinesFromPatch(f.patch);
+          val = patchBase.length || /^--- a\//m.test(String(f.patch || '')) ? patchBase.join('\n') : null;
+        }
+      }
+    }
+    beforeCache.set(f.path, val);
+    return val;
+  };
 
   // A changed file's own change. An English guide an earlier review read isn't in files any more; its change is in guides.
   const patchOf = (p) => (normFiles.find((f) => f.path === p) || (Array.isArray(guides) ? guides : []).find((f) => norm(f) === p))?.patch || '';
 
-  return { files: normFiles, allPaths, allSet, repoDir, inputDir, addedOf, removedOf, textOf, newSideOf, newLinesOf, patchOf };
+  return { files: normFiles, allPaths, allSet, repoDir, inputDir, addedOf, removedOf, textOf, newSideOf, newLinesOf, beforeOf, patchOf, dropped, drop };
 }
 
 // -------------------------------------------------------------------------------------------- a. syntax-check
@@ -529,17 +736,111 @@ const isRuntimeSource = (p) => {
   return false;
 };
 
+// Extract named test/it/describe blocks from JS source: name, line span, skip/only modifier, and assertion count.
+// Uses maskJs so strings and comments never masquerade as tests or assertions.
+export function extractTestBlocks(text) {
+  if (!text) return [];
+  const { code, strings } = maskJs(text);
+  const totalLines = code.split('\n').length;
+  const blocks = [];
+  const re = /(?:^|[^\w$.])(test|it|describe|xit|xtest|xdescribe|fit|fdescribe)(?:\s*\.\s*(skip|only|todo))?\s*\(/g;
+  let m;
+  while ((m = re.exec(code))) {
+    const fn = m[1];
+    const mod = m[2] || (/^x/.test(fn) ? 'skip' : /^f/.test(fn) ? 'only' : '');
+    const openPos = m.index + m[0].length - 1;
+    let p = openPos + 1;
+    while (p < code.length && /\s/.test(code[p])) p++;
+    if (!strings.has(p)) continue;
+    const name = strings.get(p).trim();
+    if (!name) continue;
+    const closePos = findMatchingDelim(code, openPos, '(', ')');
+    const startLine = lineAtOffset(code, openPos);
+    const endLine = closePos >= 0 ? lineAtOffset(code, closePos) : totalLines;
+    const body = code.slice(openPos, closePos >= 0 ? closePos + 1 : code.length);
+    const asserts = (body.match(/\bassert(?:\.\w+)?\s*\(|\bexpect\s*\(/g) || []).length;
+    blocks.push({ name, startLine, endLine, modifier: mod, asserts });
+  }
+  return blocks;
+}
+
 function testIntegrity(ctx) {
   const out = [];
-  for (const f of ctx.files) {
-    if (!isTest(f.path)) continue;
+  const testFiles = ctx.files.filter((f) => isTest(f.path));
+
+  // Scan base and new test blocks across all changed test files first so moved tests (and tests moved-then-skipped)
+  // are recognized across file boundaries.
+  const perFile = new Map();
+  const allBaseTests = new Map(); // name -> Set<path>
+  const addedAcrossPr = new Map(); // name -> [{ path, asserts }]
+  for (const f of testFiles) {
+    const beforeText = ctx.beforeOf(f);
+    const newText = ctx.newSideOf(f);
+    const baseBlocks = beforeText !== null ? extractTestBlocks(beforeText) : [];
+    const newBlocks = extractTestBlocks(newText);
+    const baseNames = new Set(baseBlocks.map((b) => b.name));
+    const newNames = new Set(newBlocks.map((b) => b.name));
+    perFile.set(f.path, { f, beforeText, newText, baseBlocks, newBlocks, baseNames, newNames });
+    for (const b of baseBlocks) {
+      if (!allBaseTests.has(b.name)) allBaseTests.set(b.name, new Set());
+      allBaseTests.get(b.name).add(f.path);
+    }
+    for (const b of newBlocks) {
+      if (!baseNames.has(b.name)) {
+        if (!addedAcrossPr.has(b.name)) addedAcrossPr.set(b.name, []);
+        addedAcrossPr.get(b.name).push({ path: f.path, asserts: b.asserts });
+      }
+    }
+  }
+
+  for (const f of testFiles) {
+    const info = perFile.get(f.path);
     const added = ctx.addedOf(f);
     const removed = ctx.removedOf(f);
+    const blocks = changeBlocks(f.patch);
+    const isNewFile = info.beforeText === null;
+    const enclosingOf = (line) => {
+      const hits = info.newBlocks.filter((b) => b.startLine <= line && line <= b.endLine);
+      if (!hits.length) return null;
+      return hits.sort((a, b) => (a.endLine - a.startLine) - (b.endLine - b.startLine))[0];
+    };
+
     for (const l of added) {
       if (isComment(l.text)) continue;
       const code = stripStrings(l.text);
       for (const [re, label] of SKIP_PATTERNS) {
         if (!re.test(code)) continue;
+        const enc = enclosingOf(l.line);
+        // .only() in a file with existing tests isolates one test and skips every existing test in the file.
+        if (label === '.only(') {
+          if (info.baseBlocks.length === 0 && !isNewFile && info.beforeText && !/\b(?:test|it|describe)\s*\(/.test(info.beforeText)) {
+            ctx.drop({ path: f.path, line: l.line, title: `Test skipped or focused (${label})`, ruleId: 'test-integrity', reason: `No change: \`${f.path}\` had no existing tests in the base version, so \`${label}\` on line ${l.line} does not skip any existing test.` });
+            break;
+          }
+          if (isNewFile) {
+            ctx.drop({ path: f.path, line: l.line, title: `Test skipped or focused (${label})`, ruleId: 'test-integrity', reason: `No change: \`${f.path}\` is a new test file (not in the base version), so \`${label}\` on line ${l.line} does not skip an existing test.` });
+            break;
+          }
+        } else if (isNewFile) {
+          // A brand-new test file can only skip an existing test if that test was moved in from another base test file.
+          const movedFrom = enc && allBaseTests.has(enc.name);
+          if (!movedFrom) {
+            ctx.drop({ path: f.path, line: l.line, title: `Test skipped or focused (${label})`, ruleId: 'test-integrity', reason: `No change: \`${f.path}\` is a new test file (not in the base version), so \`${label}\` on line ${l.line} does not skip an existing test.` });
+            break;
+          }
+        } else if (enc) {
+          const existedBefore = info.baseNames.has(enc.name) || allBaseTests.has(enc.name);
+          // Catch renaming an existing test AND skipping it in the same change block.
+          const blk = blocks.find((b) => b.added.some((x) => x.line === l.line));
+          const replacedBaseTest = blk && blk.removed.some((r) => {
+            const remBlocks = extractTestBlocks(r.text);
+            return remBlocks.some((rb) => info.baseNames.has(rb.name) && !info.newNames.has(rb.name));
+          });
+          if (!existedBefore && !replacedBaseTest) {
+            ctx.drop({ path: f.path, line: l.line, title: `Test skipped or focused (${label})`, ruleId: 'test-integrity', reason: `No change: test \`${enc.name}\` in \`${f.path}\` is new (not in the base version), so \`${label}\` on line ${l.line} does not skip an existing test.` });
+            break;
+          }
+        }
         out.push(finding({
           path: f.path, line: l.line, severity: 'high', subject: 'rules', confidence: 'certain', ruleId: 'test-integrity',
           title: `Test skipped or focused (${label})`,
@@ -548,15 +849,37 @@ function testIntegrity(ctx) {
         break; // one finding per line is enough
       }
     }
-    const count = (ls) => ls.filter((l) => /\btest\s*\(|\bassert\./.test(l.text)).length;
-    const gone = count(removed);
-    const back = count(added);
-    if (gone > 0 && back < gone) {
+
+    const isTestOrAssert = (l) => /\btest\s*\(|\bassert\./.test(l.text);
+    const removedTestLines = removed.filter(isTestOrAssert);
+    const gone = removedTestLines.length;
+    const back = added.filter(isTestOrAssert).length;
+    // Check whether removed named tests actually moved intact to another test file in this PR.
+    const removedBaseBlocks = info.baseBlocks.filter((b) => !info.newNames.has(b.name));
+    const movedBlocks = [];
+    const deletedBlocks = [];
+    for (const b of removedBaseBlocks) {
+      const dests = (addedAcrossPr.get(b.name) || []).filter((d) => d.path !== f.path && d.asserts >= b.asserts);
+      if (dests.length) movedBlocks.push({ ...b, movedTo: dests[0].path });
+      else deletedBlocks.push(b);
+    }
+    const movedLineCount = movedBlocks.length
+      ? removedTestLines.filter((l) => movedBlocks.some((b) => l.line >= b.startLine && l.line <= b.endLine)).length
+      : 0;
+    const unreplaced = gone - movedLineCount;
+    if (deletedBlocks.length > 0 || (unreplaced > 0 && back < unreplaced)) {
+      const named = deletedBlocks.length ? ` Removed base test(s): ${deletedBlocks.slice(0, 4).map((b) => `\`${b.name}\``).join(', ')}.` : '';
       out.push(finding({
         path: f.path, line: 0, severity: 'medium', subject: 'rules', confidence: 'heuristic', ruleId: 'test-integrity',
         title: 'Tests/assertions removed without replacement',
-        why: `REVIEW.md Rule 4: ${gone} test(/assert. line(s) removed but only ${back} added. Existing tests only grow; confirm nothing was loosened or deleted to make the change pass.`,
+        why: `REVIEW.md Rule 4: ${unreplaced > 0 ? unreplaced : gone} test(/assert. line(s) removed but only ${back} added.${named} Existing tests only grow; confirm nothing was loosened or deleted to make the change pass.`,
       }));
+    } else if (movedBlocks.length > 0 && gone > 0 && back < gone) {
+      const dests = [...new Set(movedBlocks.map((b) => `\`${b.movedTo}\``))].join(', ');
+      ctx.drop({
+        path: f.path, line: 0, title: 'Tests/assertions removed without replacement', ruleId: 'test-integrity',
+        reason: `No change: test(s) ${movedBlocks.map((b) => `\`${b.name}\``).join(', ')} in \`${f.path}\` were moved to ${dests} with their assertions intact, not removed.`,
+      });
     }
   }
 
@@ -724,10 +1047,380 @@ function errorsAndCleanup(ctx) {
 }
 
 // -------------------------------------------------------------------------------------------- h. determinism
+// Does the order of a list, Set, lookup map, allowlist or readdir result actually matter?
+// Shared by the deterministic `determinism` analyzer (readdir/readdirSync) and review-engine.mjs (model "sort this
+// list" / "keep alphabetical order" findings). Returns { irrelevant: boolean, reason: string }.
+function countArrayElements(inner) {
+  const s = inner.trim();
+  if (!s) return 0;
+  let depth = 0; let items = 1;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') depth--;
+    else if (c === ',' && depth === 0) {
+      if (s.slice(i + 1).trim()) items++;
+    } else if (depth === 0 && s.startsWith('...', i)) {
+      return 2; // spread can hold many items
+    }
+  }
+  return items;
+}
+
+// Extract the body of a `for (...)` or `.forEach(...)` loop starting at `{` (or single statement up to `;` / newline).
+function loopBodyAt(code, pos) {
+  let p = pos;
+  while (p < code.length && /\s/.test(code[p])) p++;
+  if (code[p] === '{') {
+    const close = findMatchingDelim(code, p, '{', '}');
+    return close >= 0 ? { body: code.slice(p + 1, close), end: close + 1 } : { body: code.slice(p + 1), end: code.length };
+  }
+  const semi = code.indexOf(';', p);
+  const nl = code.indexOf('\n', p);
+  const end = semi >= 0 && (nl < 0 || semi < nl) ? semi + 1 : nl >= 0 ? nl : code.length;
+  return { body: code.slice(p, end), end };
+}
+
+function isOrderIndependentLoopBody(body, restOfScope, isForEach = false) {
+  // Returning a value from a for..of picks the first matching entry (order-dependent); bare `return;` in forEach is continue.
+  if (!isForEach && /\breturn\b(?=\s*[^;\s}])/.test(body)) return false;
+  // Writing output, logging, or concatenating strings depends on traversal order.
+  if (/\b(?:writeFile|appendFile|write|console\.log|stdout\.write)\s*\(/.test(body)) return false;
+  if (/\+=\s*['"`]/.test(body) || /\.concat\s*\(/.test(body)) return false;
+
+  // Pushing into an array is only order-independent if that target array is sorted afterwards in the same scope.
+  const pushes = [...body.matchAll(/([A-Za-z_$][\w$]*)\s*\.\s*push\s*\(/g)].map((m) => m[1]);
+  if (pushes.length) {
+    const allSorted = pushes.every((arr) => new RegExp(`\\b${escapeRe(arr)}\\s*\\.\\s*sort\\s*\\(`).test(restOfScope));
+    if (!allSorted) return false;
+    return true;
+  }
+
+  // Numeric accumulation (e.g. summing file sizes), Set/Map/object lookup population, or independent per-item checks/cleanups.
+  const numericAccum = /\b[A-Za-z_$][\w$]*\s*(?:\+=\s*(?!['"`])|\+\+)|\+\+\s*[A-Za-z_$][\w$]*/.test(body);
+  const mapOrSetFill = /\b[A-Za-z_$][\w$]*\s*\.\s*(?:add|set|delete)\s*\(|\b[A-Za-z_$][\w$]*\s*\[[^\]]+\]\s*=(?!=)/.test(body);
+  const perItemCheckOrClean = /\b(?:assert(?:\.\w+)?|expect|unlink(?:Sync)?|rm(?:Sync)?|rmdir(?:Sync)?)\s*\(/.test(body);
+  return numericAccum || mapOrSetFill || perItemCheckOrClean;
+}
+
+// Find the enclosing `{ ... }` function/block slice around `offset`, or the full file when at top level.
+function scopeRangeAt(code, offset) {
+  const opens = [];
+  for (let i = 0; i < offset && i < code.length; i++) {
+    if (code[i] === '{') opens.push(i);
+    else if (code[i] === '}' && opens.length) opens.pop();
+  }
+  if (!opens.length) return { start: 0, end: code.length, topLevel: true };
+  // Walk up to the enclosing block that owns this declaration.
+  const open = opens[opens.length - 1];
+  const close = findMatchingDelim(code, open, '{', '}');
+  return { start: open, end: close >= 0 ? close + 1 : code.length, topLevel: false };
+}
+
+function lineOffsets(text) {
+  const starts = [0];
+  for (let i = 0; i < text.length; i++) if (text[i] === '\n') starts.push(i + 1);
+  return starts;
+}
+
+// Find every standalone identifier reference to `name` in `scopeCode`, skipping property accesses (`.name`)
+// and non-shorthand object keys (`{ name: ... }`).
+function identifierRefs(scopeCode, name) {
+  const re = new RegExp(`\\b${escapeRe(name)}\\b`, 'g');
+  const refs = [];
+  let m;
+  while ((m = re.exec(scopeCode))) {
+    const idx = m.index;
+    const end = idx + name.length;
+    const before = scopeCode.slice(Math.max(0, idx - 20), idx);
+    if (/(?:\?\.|\.)\s*$/.test(before)) continue;
+    const after = scopeCode.slice(end, Math.min(scopeCode.length, end + 60));
+    // Skip non-shorthand object literal key `{ name: value }` (not a ternary `cond ? name : other`).
+    if (/^\s*:(?!:)/.test(after) && /(?:[{,]\s*)$/.test(before)) continue;
+    refs.push({ idx, end, before, after });
+  }
+  return refs;
+}
+
+function isSingleElementAssert(scopeCode, refIdx, refEnd) {
+  const head = scopeCode.slice(Math.max(0, refIdx - 60), refIdx);
+  if (!/\bassert\s*\.\s*deep(?:Strict)?Equal\s*\(\s*(?:await\s+)?(?:[\w$]+\s*(?:\?\.|\.)\s*)*$/.test(head)) return false;
+  const tail = scopeCode.slice(refEnd);
+  const m = /^\s*,\s*\[/.exec(tail);
+  if (!m) return false;
+  const open = refEnd + m[0].length - 1;
+  const close = findMatchingDelim(scopeCode, open, '[', ']');
+  if (close < 0) return false;
+  return countArrayElements(scopeCode.slice(open + 1, close)) <= 1;
+}
+
+function isNumericReduce(scopeCode, refEnd) {
+  const m = /^\s*(?:\?\.|\.)\s*reduce\s*\(/.exec(scopeCode.slice(refEnd));
+  if (!m) return false;
+  const open = refEnd + m[0].length - 1;
+  const close = findMatchingDelim(scopeCode, open, '(', ')');
+  if (close < 0) return false;
+  const inner = scopeCode.slice(open + 1, close);
+  if (/\b(?:push|concat)\s*\(|\[\s*\.\.\./.test(inner)) return false;
+  return /,\s*0\s*$/.test(inner) && /\+/.test(inner) && !/\+\s*['"`]/.test(inner);
+}
+
+// Check whether a single usage of an array/readdir variable `name` is order-independent.
+function isSafeArrayRef(scopeCode, ref, name) {
+  const { idx, end, before, after } = ref;
+  if (/^\s*(?:\?\.|\.)\s*sort\s*\(/.test(after)) return true;
+  if (/^\s*(?:\?\.|\.)\s*(?:length\b|includes\s*\(|some\s*\(|every\s*\()/.test(after)) {
+    // `for (let i = 0; i < name.length; i++)` uses length to index the array in order; check the loop separately.
+    if (/^\s*(?:\?\.|\.)\s*length\b/.test(after) && /\bfor\s*\([^;]*;[^;]*$/.test(scopeCode.slice(Math.max(0, idx - 60), idx))) return false;
+    return true;
+  }
+  if (/^\s*(?:\?\.|\.)\s*filter\s*\(/.test(after)) {
+    const fOpen = end + after.indexOf('(');
+    const fClose = findMatchingDelim(scopeCode, fOpen, '(', ')');
+    if (fClose >= 0) {
+      const chained = scopeCode.slice(fClose + 1, fClose + 40);
+      if (/^\s*(?:\?\.|\.)\s*(?:length\b|includes\s*\(|some\s*\(|every\s*\(|sort\s*\()/.test(chained)) return true;
+    }
+  }
+  if (/^\s*(?:\?\.|\.)\s*slice\s*\(\s*\)\s*(?:\?\.|\.)\s*sort\s*\(/.test(after)) return true;
+  if (/\[\s*\.\.\.\s*$/.test(before) && /^\s*\]\s*(?:\?\.|\.)\s*sort\s*\(/.test(after)) return true;
+  if (/\bnew\s+Set\s*\(\s*$/.test(before) && /^\s*\)/.test(after)) return true;
+  if (isSingleElementAssert(scopeCode, idx, end)) return true;
+  if (isNumericReduce(scopeCode, end)) return true;
+  // Truthiness / type checks: `if (!name)`, `Array.isArray(name)`, `Boolean(name)`.
+  if (/(?:\bif\s*\(\s*!?|Array\.isArray\s*\(\s*|Boolean\s*\(\s*)$/.test(before) && /^\s*(?:\)|&&|\|\|)/.test(after)) return true;
+  // `for (const x of name) { ... }`
+  if (/\bof\s+$/.test(before) && /^\s*\)/.test(after)) {
+    const closeParen = end + after.indexOf(')');
+    const { body, end: bodyEnd } = loopBodyAt(scopeCode, closeParen + 1);
+    return isOrderIndependentLoopBody(body, scopeCode.slice(bodyEnd), false);
+  }
+  // `name.forEach((x) => { ... })`
+  if (/^\s*(?:\?\.|\.)\s*forEach\s*\(/.test(after)) {
+    const openParen = end + after.indexOf('(');
+    const closeParen = findMatchingDelim(scopeCode, openParen, '(', ')');
+    if (closeParen >= 0) {
+      const cb = scopeCode.slice(openParen + 1, closeParen);
+      const arrow = cb.indexOf('=>');
+      const bodyStart = arrow >= 0 ? openParen + 1 + arrow + 2 : openParen + 1 + Math.max(0, cb.indexOf('{'));
+      const { body } = loopBodyAt(scopeCode, bodyStart);
+      return isOrderIndependentLoopBody(body, scopeCode.slice(closeParen + 1), true);
+    }
+  }
+  return false;
+}
+
+export function listOrderIrrelevant(text, line, { varName = '' } = {}) {
+  const no = { irrelevant: false, reason: '' };
+  if (!text) return no;
+  const { code } = maskJs(text);
+  const starts = lineOffsets(code);
+  const codeLines = code.split('\n');
+  const ln = Number(line) || 0;
+
+  // 1. Check inline readdir/readdirSync or inline Set/membership expressions right on `line`.
+  if (ln >= 1 && ln <= codeLines.length) {
+    const lineStart = starts[ln - 1];
+    const lineCode = codeLines[ln - 1] || '';
+    const rdm = /\breaddir(?:Sync)?\s*\(/.exec(lineCode);
+    if (rdm) {
+      const openPos = lineStart + rdm.index + rdm[0].length - 1;
+      const closePos = findMatchingDelim(code, openPos, '(', ')');
+      if (closePos >= 0) {
+        const tail = code.slice(closePos + 1, Math.min(code.length, closePos + 200));
+        const beforeCall = code.slice(Math.max(0, lineStart + rdm.index - 50), lineStart + rdm.index);
+        if (/^\s*(?:\?\.|\.)\s*sort\s*\(/.test(tail)) return { irrelevant: true, reason: 'the directory listing is already sorted with `.sort()`.' };
+        if (/^\s*(?:\?\.|\.)\s*(?:length\b|includes\s*\(|some\s*\(|every\s*\()/.test(tail)) {
+          return { irrelevant: true, reason: 'the directory listing is only checked with `.length`, `.includes()`, `.some()`, or `.every()`, so its order does not matter.' };
+        }
+        if (/^\s*(?:\?\.|\.)\s*filter\s*\(/.test(tail)) {
+          const fOpen = closePos + 1 + tail.indexOf('(');
+          const fClose = findMatchingDelim(code, fOpen, '(', ')');
+          if (fClose >= 0 && /^\s*(?:\?\.|\.)\s*(?:length\b|includes\s*\(|some\s*\(|every\s*\(|sort\s*\()/.test(code.slice(fClose + 1, fClose + 40))) {
+            return { irrelevant: true, reason: 'the filtered directory listing is only checked for length, membership, or already sorted, so its order does not matter.' };
+          }
+        }
+        if (isNumericReduce(code, closePos + 1)) return { irrelevant: true, reason: 'the directory listing is only summed numerically, so its order does not matter.' };
+        if (isSingleElementAssert(code, lineStart + rdm.index, closePos + 1)) {
+          return { irrelevant: true, reason: 'the directory listing is compared against zero or one expected entry, so its order cannot be wrong.' };
+        }
+        if (/\bnew\s+Set\s*\(\s*(?:await\s+)?[\w$.]*$/.test(beforeCall) && /^\s*\)\s*(?:\?\.|\.)\s*(?:has|size)\b/.test(tail)) {
+          return { irrelevant: true, reason: 'the directory listing is only used in a `Set` membership check, so its order does not matter.' };
+        }
+        // Inline `for (const f of fs.readdirSync(dir)) { ... }`
+        if (/\bof\s+(?:await\s+)?[\w$.]*$/.test(beforeCall) && /^\s*\)/.test(tail)) {
+          const closeParen = closePos + 1 + tail.indexOf(')');
+          const { body, end: bodyEnd } = loopBodyAt(code, closeParen + 1);
+          const scope = scopeRangeAt(code, lineStart);
+          if (isOrderIndependentLoopBody(body, code.slice(bodyEnd, scope.end), false)) {
+            return { irrelevant: true, reason: 'the loop over the directory listing does not depend on entry order.' };
+          }
+        }
+      }
+    }
+    if (/\bnew\s+Set\s*\([\s\S]*\)\s*\.\s*(?:has|size)\b/.test(lineCode) || /\]\s*\.\s*(?:includes|some|every)\s*\(/.test(lineCode)) {
+      return { irrelevant: true, reason: 'an inline `Set` or membership lookup does not depend on list order.' };
+    }
+  }
+
+  // 2. Locate the declared/assigned variable at or enclosing `line` (or named by `varName`).
+  let declName = '';
+  let declEqPos = -1;
+  let declStartPos = -1;
+  let isExported = false;
+
+  const findDeclOnLine = (idx0) => {
+    const s = codeLines[idx0] || '';
+    const m = /^\s*(export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=(?!=)/.exec(s);
+    if (m) return { name: m[2], eq: starts[idx0] + m[0].length - 1, start: starts[idx0], exported: Boolean(m[1]) };
+    const a = /^\s*([A-Za-z_$][\w$]*)\s*=(?!=)\s*(?:await\s+)?[\w$.]*\breaddir(?:Sync)?\s*\(/.exec(s);
+    if (a) return { name: a[1], eq: starts[idx0] + a[0].indexOf('='), start: starts[idx0], exported: false };
+    return null;
+  };
+
+  if (ln >= 1 && ln <= codeLines.length) {
+    const direct = findDeclOnLine(ln - 1);
+    if (direct) {
+      declName = direct.name; declEqPos = direct.eq; declStartPos = direct.start; isExported = direct.exported;
+    } else {
+      // Line may be inside a multi-line `[ ... ]`, `{ ... }`, `new Set([ ... ])`, or `new Map([ ... ])`.
+      for (let back = ln - 2; back >= Math.max(0, ln - 60); back--) {
+        const hit = findDeclOnLine(back);
+        if (!hit) continue;
+        // Confirm the container opened after `=` actually encloses `ln`.
+        const afterEq = code.slice(hit.eq + 1);
+        const openM = /^\s*(?:new\s+(?:Set|Map)\s*)?([([{])/.exec(afterEq);
+        if (!openM) break;
+        const openPos = hit.eq + 1 + openM[0].length - 1;
+        const closeMap = { '(': ')', '[': ']', '{': '}' };
+        const closePos = findMatchingDelim(code, openPos, openM[1], closeMap[openM[1]]);
+        if (closePos >= starts[ln - 1]) {
+          declName = hit.name; declEqPos = hit.eq; declStartPos = hit.start; isExported = hit.exported;
+        }
+        break;
+      }
+    }
+  }
+  if (!declName && varName) {
+    const m = new RegExp(`(^|\\n)\\s*(export\\s+)?(?:const|let|var)\\s+${escapeRe(varName)}\\s*=(?!=)`).exec(code);
+    if (m) {
+      declName = varName;
+      declStartPos = m.index + m[1].length;
+      declEqPos = m.index + m[0].length - 1;
+      isExported = Boolean(m[2]);
+    }
+  }
+  if (!declName || declEqPos < 0) return no;
+
+  // 3. Determine container kind from the initializer expression.
+  const rhs = code.slice(declEqPos + 1);
+  let initEnd = declEqPos + 1;
+  let kind = 'other';
+  const openContainer = (openCh, closeCh) => {
+    const p = declEqPos + 1 + rhs.indexOf(openCh);
+    const c = findMatchingDelim(code, p, openCh, closeCh);
+    return c >= 0 ? c + 1 : code.length;
+  };
+  if (/^\s*new\s+Set\s*\(/.test(rhs)) { kind = 'set'; initEnd = openContainer('(', ')'); }
+  else if (/^\s*new\s+Map\s*\(/.test(rhs)) { kind = 'map'; initEnd = openContainer('(', ')'); }
+  else if (/^\s*\{/.test(rhs)) { kind = 'object'; initEnd = openContainer('{', '}'); }
+  else if (/^\s*\[/.test(rhs)) { kind = 'array'; initEnd = openContainer('[', ']'); }
+  else {
+    const semi = rhs.indexOf(';');
+    const nl = rhs.indexOf('\n');
+    initEnd = declEqPos + 1 + (semi >= 0 ? semi + 1 : nl >= 0 ? nl : rhs.length);
+    const initSlice = code.slice(declEqPos + 1, initEnd);
+    if (/\breaddir(?:Sync)?\s*\(/.test(initSlice)) {
+      if (/\.sort\s*\(/.test(initSlice)) return { irrelevant: true, reason: `\`${declName}\` is already sorted with \`.sort()\`.` };
+      kind = 'readdir';
+    }
+  }
+  if (kind === 'other') return no;
+
+  // Check if exported via `export { declName }` or `module.exports`.
+  if (!isExported && (new RegExp(`\\bexport\\s*\\{[^}]*\\b${escapeRe(declName)}\\b`).test(code) || new RegExp(`\\bexport\\s+default\\s+${escapeRe(declName)}\\b`).test(code))) {
+    isExported = true;
+  }
+
+  // 4. Analyze all usages of `declName` within its scope.
+  const scope = scopeRangeAt(code, declStartPos);
+  const scopeCode = scope.topLevel
+    ? `${code.slice(0, declStartPos)}${' '.repeat(Math.max(0, initEnd - declStartPos))}${code.slice(initEnd)}`
+    : code.slice(initEnd, scope.end);
+  const refs = identifierRefs(scopeCode, declName);
+
+  if (kind === 'set') {
+    const orderedRead = refs.some(({ before, after, idx, end }) => {
+      if (/\[\s*\.\.\.\s*$/.test(before) && !/^\s*\]\s*(?:\?\.|\.)\s*sort\s*\(/.test(after)) return true;
+      if (/\bArray\.from\s*\(\s*$/.test(before) && !/^\s*\)\s*(?:\?\.|\.)\s*sort\s*\(/.test(after)) return true;
+      if (/^\s*(?:\?\.|\.)\s*(?:values|keys|entries)\s*\(/.test(after) && !/\.sort\s*\(/.test(scopeCode.slice(end, end + 60))) return true;
+      if (/\bof\s+$/.test(before) && /^\s*\)/.test(after)) {
+        const closeParen = end + after.indexOf(')');
+        const { body, end: bodyEnd } = loopBodyAt(scopeCode, closeParen + 1);
+        return !isOrderIndependentLoopBody(body, scopeCode.slice(bodyEnd), false);
+      }
+      if (/^\s*(?:\?\.|\.)\s*forEach\s*\(/.test(after)) return !isSafeArrayRef(scopeCode, { idx, end, before, after }, declName);
+      return false;
+    });
+    if (!orderedRead) return { irrelevant: true, reason: `\`${declName}\` is a \`Set\` whose order is not read, so sorting it does not matter.` };
+    return no;
+  }
+
+  if (kind === 'map') {
+    const orderedRead = refs.some(({ before, after, idx, end }) => {
+      if (/\[\s*\.\.\.\s*$/.test(before) && !/^\s*\]\s*(?:\?\.|\.)\s*sort\s*\(/.test(after)) return true;
+      if (/\bArray\.from\s*\(\s*$/.test(before) && !/^\s*\)\s*(?:\?\.|\.)\s*sort\s*\(/.test(after)) return true;
+      if (/^\s*(?:\?\.|\.)\s*(?:values|keys|entries)\s*\(/.test(after) && !/\.sort\s*\(/.test(scopeCode.slice(end, end + 60))) return true;
+      if (/\bof\s+$/.test(before) && /^\s*\)/.test(after)) {
+        const closeParen = end + after.indexOf(')');
+        const { body, end: bodyEnd } = loopBodyAt(scopeCode, closeParen + 1);
+        return !isOrderIndependentLoopBody(body, scopeCode.slice(bodyEnd), false);
+      }
+      if (/^\s*(?:\?\.|\.)\s*forEach\s*\(/.test(after)) return !isSafeArrayRef(scopeCode, { idx, end, before, after }, declName);
+      return false;
+    });
+    if (!orderedRead) return { irrelevant: true, reason: `\`${declName}\` is a lookup \`Map\` whose order is not read, so sorting it does not matter.` };
+    return no;
+  }
+
+  if (kind === 'object') {
+    const orderedRead = refs.some(({ before, after, end }) => {
+      if (/\bObject\s*\.\s*(?:keys|values|entries)\s*\(\s*$/.test(before) && !/^\s*\)\s*(?:\?\.|\.)\s*sort\s*\(/.test(after)) return true;
+      if (/\bin\s+$/.test(before) && /^\s*\)/.test(after)) return true;
+      if (/\bJSON\s*\.\s*stringify\s*\(\s*$/.test(before)) return true;
+      if (/\breturn\s+$/.test(before) && /^\s*[;\n}]/.test(after) && isExported) return true;
+      return false;
+    });
+    if (!orderedRead) return { irrelevant: true, reason: `\`${declName}\` is a lookup map whose key order is not read, so sorting it does not matter.` };
+    return no;
+  }
+
+  // kind === 'array' or 'readdir'
+  if (kind === 'array' && /^\s*(?:\?\.|\.)\s*sort\s*\(/.test(code.slice(initEnd, initEnd + 30))) {
+    return { irrelevant: true, reason: `\`${declName}\` is already sorted with \`.sort()\`.` };
+  }
+  const firstSort = refs.findIndex(({ after }) => /^\s*(?:\?\.|\.)\s*sort\s*\(/.test(after));
+  if (firstSort >= 0 && refs.slice(0, firstSort).every((r) => isSafeArrayRef(scopeCode, r, declName))) {
+    return { irrelevant: true, reason: `\`${declName}\` is already sorted with \`.sort()\`.` };
+  }
+  if (kind === 'array' && isExported) return no; // exported arrays may be read in order by other files
+  if (!refs.length) return kind === 'array' ? { irrelevant: true, reason: `\`${declName}\` is not read in order anywhere in the file.` } : no;
+  if (refs.every((r) => isSafeArrayRef(scopeCode, r, declName))) {
+    return {
+      irrelevant: true,
+      reason: kind === 'readdir'
+        ? `\`${declName}\` from \`readdir\` is only used in order-independent checks or operations, so its order does not matter.`
+        : `\`${declName}\` is only used as a lookup/allowlist (not read in order), so its order does not matter.`,
+    };
+  }
+  return no;
+}
+
 function determinism(ctx) {
   const out = [];
   for (const f of ctx.files) {
     const added = ctx.addedOf(f);
+    const fullText = ctx.newSideOf(f);
     for (let i = 0; i < added.length; i++) {
       const l = added[i];
       if (isComment(l.text)) continue;
@@ -735,11 +1428,19 @@ function determinism(ctx) {
       if (/\breaddir(?:Sync)?\s*\(/.test(code)) {
         const window = added.slice(i, i + 3).map((x) => stripStrings(x.text)).join('\n');
         if (!/\.sort\s*\(/.test(window)) {
-          out.push(finding({
-            path: f.path, line: l.line, severity: 'low', subject: 'bugs', confidence: 'heuristic', ruleId: 'determinism',
-            title: 'Directory listing not sorted',
-            why: 'REVIEW.md Rule 7: readdir/readdirSync returns entries in filesystem order, which differs across machines and runs. Sort the list before it decides what gets written or shown.',
-          }));
+          const check = listOrderIrrelevant(fullText, l.line);
+          if (check.irrelevant) {
+            ctx.drop({
+              path: f.path, line: l.line, title: 'Directory listing not sorted', ruleId: 'determinism',
+              reason: `No change: ${check.reason}`,
+            });
+          } else {
+            out.push(finding({
+              path: f.path, line: l.line, severity: 'low', subject: 'bugs', confidence: 'heuristic', ruleId: 'determinism',
+              title: 'Directory listing not sorted',
+              why: 'REVIEW.md Rule 7: readdir/readdirSync returns entries in filesystem order, which differs across machines and runs. Sort the list before it decides what gets written or shown.',
+            }));
+          }
         }
       }
       if (/^scripts\/checks\//.test(f.path) && /\.test\./.test(f.path) && /\bMath\.random\s*\(/.test(code)) {
@@ -766,13 +1467,16 @@ export function runDeterministicAnalyzers({ files = [], allFiles = [], guides = 
   const sorted = dedupe(all).sort(cmpFinding);
   const certain = sorted.filter((f) => f.confidence === 'certain');
   const heuristic = sorted.filter((f) => f.confidence === 'heuristic');
+  const dropped = dedupe(ctx.dropped).sort(cmpFinding);
   return {
     certain,
     heuristic,
+    dropped,
     stats: {
       checkedFiles: new Set(ctx.files.map((f) => f.path)).size,
       certainCount: certain.length,
       heuristicCount: heuristic.length,
+      droppedCount: dropped.length,
       analyzersRun: ANALYZERS.length,
     },
   };
