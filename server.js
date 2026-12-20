@@ -8595,6 +8595,10 @@ export {
   foldCommandChanges,
   sqlIndex,
   recallFromIndex,
+  automationsView,
+  runAutomationNow,
+  setAutomationEnabled,
+  deleteAutomation,
 };
 
 // The other tools that photograph a page: their pictures are kept too (computer and screen_capture do it themselves).
@@ -8649,7 +8653,7 @@ function automationArgs(a, ws) {
   return [path.join(ROOT, 'cli.js'), 'run', String(a.prompt || ''), '--output-format', 'json', '--perm', perm === 'all' ? 'turbo' : perm, ...where, '--max-turns', turns, '-C', ws, ...(model ? ['--model', model] : []), ...think];
 }
 const automationFolderGone = (a) => !!String(a?.workspace || '').trim() && !fs.existsSync(a.workspace);
-async function runAutomationNow(id) {
+async function runAutomationNow(id, { wait = false } = {}) {
   const a = (settings.automations || []).find((x) => x.id === id);
   if (!a) return { ok: false, error: 'There is no such automation.' };
   if (autoRuns.has(id)) return { ok: false, error: 'It is running already.' };
@@ -8683,27 +8687,52 @@ async function runAutomationNow(id) {
   child.stderr.on('data', (d) => { err = (err + d).slice(-8000); });
   let overTime = false;
   const limit = setTimeout(() => { overTime = true; killProcessTree(child); }, autoLimitMs(a));
-  child.on('close', async (code) => {
-    clearTimeout(limit);
-    autoRuns.delete(id);
-    publishEvent('automation.finished', { id, code });
-    awake?.();
-    let res = null;
-    try { res = JSON.parse(out.trim().split(/\r?\n/).filter((l) => l.startsWith('{')).pop() || 'null'); } catch { /* no result line */ }
-    // What the run itself saved (a memory it was told to keep) is read back before the result is saved over it.
-    try { const disk = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); if (Array.isArray(disk.memories)) settings.memories = disk.memories; } catch { /* keep ours */ }
-    const cur = (settings.automations || []).find((x) => x.id === id);
-    if (cur) {
-      cur.lastResult = res ? { at: Date.now(), status: res.is_error ? 'failed' : 'done', sessionId: res.session_id || '', summary: String(res.result || res.error || '').slice(0, 300), error: res.error || '' }
-        : overTime ? { at: Date.now(), status: 'failed', code: 'time-limit', minutes: limitMinutes(cur), error: `Stopped after ${limitMinutes(cur)} minutes, its time limit.` }
-          : { at: Date.now(), status: 'failed', error: (err.trim().split('\n').pop() || `exit code ${code}`).slice(0, 300) };
-      if (cur.every === 'once' && cur.lastResult.status !== 'running') cur.enabled = false; // a one-time run is done
-      cur.history = [cur.lastResult, ...(cur.history || [])].slice(0, 20); // the last 20 runs
-      await saveSettings().catch(() => {});
-      syncWakeTask().catch(() => {});
-    }
+  const finished = new Promise((resolve) => {
+    child.on('close', async (code) => {
+      clearTimeout(limit);
+      autoRuns.delete(id);
+      publishEvent('automation.finished', { id, code });
+      awake?.();
+      let res = null;
+      try { res = JSON.parse(out.trim().split(/\r?\n/).filter((l) => l.startsWith('{')).pop() || 'null'); } catch { /* no result line */ }
+      // What the run itself saved (a memory it was told to keep) is read back before the result is saved over it.
+      try { const disk = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); if (Array.isArray(disk.memories)) settings.memories = disk.memories; } catch { /* keep ours */ }
+      const cur = (settings.automations || []).find((x) => x.id === id);
+      if (cur) {
+        cur.lastResult = res ? { at: Date.now(), status: res.is_error ? 'failed' : 'done', sessionId: res.session_id || '', summary: String(res.result || res.error || '').slice(0, 300), error: res.error || '' }
+          : overTime ? { at: Date.now(), status: 'failed', code: 'time-limit', minutes: limitMinutes(cur), error: `Stopped after ${limitMinutes(cur)} minutes, its time limit.` }
+            : { at: Date.now(), status: 'failed', error: (err.trim().split('\n').pop() || `exit code ${code}`).slice(0, 300) };
+        if (cur.every === 'once' && cur.lastResult.status !== 'running') cur.enabled = false; // a one-time run is done
+        cur.history = [cur.lastResult, ...(cur.history || [])].slice(0, 20); // the last 20 runs
+        await saveSettings().catch(() => {});
+        syncWakeTask().catch(() => {});
+        resolve({ ok: cur.lastResult.status === 'done', result: cur.lastResult, error: cur.lastResult.error || '' });
+      } else {
+        resolve({ ok: code === 0, result: null, error: code === 0 ? '' : `exit code ${code}` });
+      }
+    });
   });
-  return { ok: true };
+  return wait ? finished : { ok: true };
+}
+async function setAutomationEnabled(id, enabled) {
+  const list = settings.automations || [];
+  const idx = list.findIndex((x) => x.id === id);
+  if (idx < 0) return null;
+  list[idx] = { ...list[idx], enabled: !!enabled, lastRun: Date.now() };
+  settings.automations = list;
+  await saveSettings();
+  syncWakeTask().catch(() => {});
+  return automationsView().find((x) => x.id === id) || list[idx];
+}
+async function deleteAutomation(id) {
+  const list = settings.automations || [];
+  const idx = list.findIndex((x) => x.id === id);
+  if (idx < 0) return null;
+  const [removed] = list.splice(idx, 1);
+  settings.automations = list;
+  await saveSettings();
+  syncWakeTask().catch(() => {});
+  return removed;
 }
 // While an automation runs in the desktop app, Windows is asked not to sleep (powerSaveBlocker).
 async function keepAwake() {

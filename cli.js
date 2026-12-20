@@ -82,7 +82,7 @@ import {
 } from './lib/cli-ui.js';
 
 const rawArgs = process.argv.slice(2);
-const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys', 'memory']);
+const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys', 'memory', 'schedule', 'automations']);
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
@@ -3036,6 +3036,10 @@ async function main() {
   let workspace = opts.dir || srv.settings.defaultWorkspace || process.env.COMEDY_ENGINE_CWD || process.cwd(); // (an engine session's thread cannot chdir: lib/runtime/engine.js)
   if (opts.unknown.length) { console.error(`Unknown option${opts.unknown.length > 1 ? 's' : ''}: ${opts.unknown.join(' ')} (comedy --help lists them).`); process.exit(2); }
 
+  if (cmd === 'schedule' || cmd === 'automations') {
+    const r = await cliManageAutomations(opts.rest, { yes: !!opts.yes });
+    process.exit(r.ok ? 0 : 1);
+  }
   if (cmd === 'memory') {
     const r = await cliManageMemory(opts.rest, { workspace, category: opts.category || '', project: !!opts.project, yes: !!opts.yes, useStdin: !!opts.stdin });
     process.exit(r.ok ? 0 : 1);
@@ -4900,25 +4904,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           } catch (e) { return sayErr(e.message); }
         }
         case '/schedule': {
-          const list = srv.settings.automations || [];
-          if (!list.length) return say('No scheduled automations yet. Create one in the app (open with: comedy serve).');
-          const lines = ['Scheduled automations:'];
-          for (const a of list) {
-            const on = a.enabled !== false;
-            const sched = a.every === 'cron' ? `cron "${a.cron || ''}"` : a.every === 'daily' ? `daily at ${a.time || '09:00'}` : a.every === 'once' ? `once at ${a.at || '?'}` : `every ${Number(a.every) || 60}m`;
-            let nextText = 'paused';
-            if (on) {
-              const err = a.every === 'cron' ? cronProblem(a.cron) : '';
-              if (err) nextText = `invalid cron (${err})`;
-              else {
-                const t = nextRun(a);
-                nextText = t ? new Date(t).toLocaleString() : 'finished';
-              }
-            }
-            lines.push(`  - ${a.name || String(a.prompt || '').replace(/\s+/g, ' ').slice(0, 50) || a.id} [${on ? 'on' : 'paused'}] · ${sched} · next: ${nextText}`);
-          }
-          lines.push('Create or edit automations in the app (open with: comedy serve).');
-          return say(lines.join('\n'));
+          const parts = arg ? [...arg.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]) : ['list'];
+          const r = await cliManageAutomations(parts, { yes: false, askConfirm: env.askConfirm, say, sayErr });
+          return r.out || { handled: true, reply: '' };
         }
         case '/workflow': {
           const wl = listWorkflows(workspace ? srv.resolveIn(workspace, '.') : '');
@@ -5714,6 +5702,83 @@ async function cliManageMemory(args, { workspace, category = '', project = false
   }
 
   return { ok: false, out: sayErr('Usage: comedy memory [list | search <query> | add "<text>" | delete <id> | export [file] | import <file>]') };
+}
+// Shared automation management for `comedy schedule` / `comedy automations` and `/schedule` in chat.
+async function cliManageAutomations(args, { yes = false, askConfirm = null, say = (p, s) => console.log(s ?? p), sayErr = (m) => console.error(`${C.bad}Error:${C.reset} ${m}`) } = {}) {
+  const [rawSub = 'list', ...rest] = args;
+  const sub = String(rawSub || 'list').toLowerCase();
+  const list = srv.automationsView();
+  const askOnce = async (q) => {
+    if (askConfirm) return askConfirm(q);
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    const ok = await askOn(rl)(q);
+    rl.close();
+    return ok;
+  };
+  const findAuto = (ref) => {
+    const q = String(ref || '').trim();
+    if (!q) return { hit: null, error: 'An automation id or name is required.' };
+    const exactId = list.find((a) => a.id === q);
+    if (exactId) return { hit: exactId };
+    const exactName = list.filter((a) => String(a.name || '').toLowerCase() === q.toLowerCase());
+    if (exactName.length === 1) return { hit: exactName[0] };
+    const pref = list.filter((a) => String(a.id || '').startsWith(q));
+    if (pref.length === 1) return { hit: pref[0] };
+    if (pref.length > 1 || exactName.length > 1) return { hit: null, error: `More than one automation matches “${q}”: give its full id.` };
+    return { hit: null, error: `No automation matching “${q}”` };
+  };
+
+  if (sub === 'list' || sub === 'ls') {
+    if (!list.length) return { ok: true, out: say('No scheduled automations yet. Create one in the app (open with: comedy serve).') };
+    const lines = ['Scheduled automations:'];
+    for (const a of list) {
+      const on = a.enabled !== false;
+      const sched = a.every === 'cron' ? `cron "${a.cron || ''}"` : a.every === 'daily' ? `daily at ${a.time || '09:00'}` : a.every === 'once' ? `once at ${a.at || '?'}` : `every ${Number(a.every) || 60}m`;
+      let nextText = 'paused';
+      if (on) {
+        if (a.cronError) nextText = `invalid cron (${a.cronError})`;
+        else nextText = a.nextRun ? new Date(a.nextRun).toLocaleString() : 'finished';
+      }
+      const last = a.running ? ' · running' : a.lastResult?.status ? ` · last: ${a.lastResult.status}` : '';
+      const label = a.name || String(a.prompt || '').replace(/\s+/g, ' ').slice(0, 50) || a.id;
+      lines.push(`  - ${label} [${on ? 'on' : 'paused'}] · ${sched} · next: ${nextText}${last} (id: ${a.id})`);
+    }
+    lines.push('Manage: on|off|run|delete <id> (or create/edit in the app with: comedy serve).');
+    return { ok: true, out: say(lines.join('\n')) };
+  }
+
+  if (sub === 'on' || sub === 'enable' || sub === 'resume' || sub === 'off' || sub === 'disable' || sub === 'pause') {
+    const ref = rest.join(' ').trim();
+    const { hit, error } = findAuto(ref);
+    if (!hit) return { ok: false, out: sayErr(error) };
+    const enabled = sub === 'on' || sub === 'enable' || sub === 'resume';
+    await srv.setAutomationEnabled(hit.id, enabled);
+    return { ok: true, out: say(`Automation “${hit.name || hit.id}” is ${enabled ? 'on' : 'off'}.`, `${C.ok}Automation “${hit.name || hit.id}” is ${enabled ? 'on' : 'off'}.${C.reset}`) };
+  }
+
+  if (sub === 'run') {
+    const ref = rest.join(' ').trim();
+    const { hit, error } = findAuto(ref);
+    if (!hit) return { ok: false, out: sayErr(error) };
+    console.log(`${C.dim}Running automation “${hit.name || hit.id}”…${C.reset}`);
+    const r = await srv.runAutomationNow(hit.id, { wait: true });
+    if (!r.ok) return { ok: false, out: sayErr(`Automation “${hit.name || hit.id}” failed: ${r.error || 'unknown error'}`) };
+    const chatPart = r.result?.sessionId ? ` (chat ${r.result.sessionId})` : '';
+    const sumPart = r.result?.summary ? `\n  ${r.result.summary}` : '';
+    return { ok: true, out: say(`Automation “${hit.name || hit.id}” finished${chatPart}.${sumPart}`, `${C.ok}Automation “${hit.name || hit.id}” finished${chatPart}.${C.reset}${sumPart}`) };
+  }
+
+  if (sub === 'delete' || sub === 'rm' || sub === 'remove') {
+    const ref = rest.join(' ').trim();
+    const { hit, error } = findAuto(ref);
+    if (!hit) return { ok: false, out: sayErr(error) };
+    const ok = yes || await askOnce(`Delete automation “${hit.name || hit.id}”? It won’t run anymore. The chats from its earlier runs stay. (y/N): `);
+    if (!ok) return { ok: true, out: say('Cancelled') };
+    await srv.deleteAutomation(hit.id);
+    return { ok: true, out: say(`Deleted automation “${hit.name || hit.id}”`, `${C.ok}Deleted automation “${hit.name || hit.id}”${C.reset}`) };
+  }
+
+  return { ok: false, out: sayErr('Usage: comedy schedule [list | on <id> | off <id> | run <id> | delete <id>]') };
 }
 // /rewind and comedy rewind: the file changes the AI made in a chat, by message; going back to before one puts every
 // file changed since as it was (lib/checkpoints.js). The state before the rewind is kept, so it can be undone too.

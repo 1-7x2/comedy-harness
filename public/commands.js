@@ -111,7 +111,7 @@ export const COMMANDS = [
   // Works by itself
   { c: '/bg', g: 'auto', in: 'at', d: 'Hand a task to a background agent: it works on its own (see the Agents tab)', t: 'Hand a task to a background agent: it works on its own (comedy agents lists them)', next: 'the task', need: true, find: 'background helper parallel' },
   { c: '/loop', g: 'auto', in: 'a', d: 'Repeat a prompt: /loop 5m prompt, /loop list, /loop stop [id|all]', next: '5m and what to do', find: 'every again timer' },
-  { c: '/schedule', g: 'auto', in: 'at', d: 'Schedule a recurring automation', t: 'List the automations and when each runs next', find: 'cron daily every timer' },
+  { c: '/schedule', g: 'auto', in: 'at', d: 'Schedule a recurring automation', t: 'Manage automations: /schedule [on|off|run|delete <id>]', find: 'cron daily every timer' },
   { c: '/workflow', g: 'auto', in: 'ati', d: 'Run a saved workflow: /workflow name (no name: list them)', next: 'a workflow’s name', find: 'script steps' },
 
   // App and terminal
