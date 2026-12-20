@@ -4737,7 +4737,6 @@
 4828	ComedyAgent no puede detener Strata: {0}.
 4829	La línea de comandos de Strata (strata) no está en este PC.
 4830	No hay perfil de Strata guardado que detener
-4831	La línea de comandos de Strata (strata) no está en este PC, así que las revisiones no pueden iniciar Strata. Inícialo tú antes de una revisión.
 4832	Ningún perfil de Strata guardado sirve {0}. Guarda uno en Strata y luego elige el modelo de nuevo.
 4833	No hay perfil de Strata guardado para {0}
 4834	La tarea programada “{0}” está quitada.

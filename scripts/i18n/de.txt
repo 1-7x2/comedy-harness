@@ -4738,7 +4738,6 @@
 4828	ComedyAgent kann Strata nicht stoppen: {0}.
 4829	Die Kommandozeile von Strata (strata) ist nicht auf diesem PC.
 4830	Kein gespeichertes Strata-Profil zum Stoppen
-4831	Die Kommandozeile von Strata (strata) ist nicht auf diesem PC, daher können Prüfungen Strata nicht starten. Starte es vor einer Prüfung selbst.
 4832	Kein gespeichertes Strata-Profil bedient {0}. Speichere eines in Strata und wähle dann das Modell erneut.
 4833	Kein gespeichertes Strata-Profil für {0}
 4834	Die geplante Aufgabe „{0}“ ist entfernt.

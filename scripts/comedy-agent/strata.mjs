@@ -456,7 +456,7 @@ export async function ensureStrata(conf, {
   const where = conf.strataUrl;
   if (conf.strataAutoStart === false) return { needed: true, ready: false, started: false, error: `Strata isn’t running at ${where}, and starting it is turned off in the ComedyAgent app’s Settings.` };
   let ss;
-  try { ss = await serverstart(); } catch (e) { return { needed: true, ready: false, started: false, error: `Strata isn’t running at ${where}, and ComedyAgent can’t start it: ${e.message}.` }; }
+  try { ss = await serverstart(); } catch (e) { return { needed: true, ready: false, started: false, error: `Strata isn't running at ${where}, and ComedyAgent can't start it: ${e.message}.` }; }
   // As you: Strata's own command line. As the Windows service: the task that runs it as you.
   const cli = ss.strataCli({ env, platform });
   const profile = await profileFor(conf, cli, platform);
@@ -546,7 +546,7 @@ export async function prepareStrataStart(conf, {
   let ss;
   try { ss = await serverstart(); } catch (e) { return { ok: false, error: `ComedyAgent can’t start Strata: ${e.message}.` }; }
   const cli = ss.strataCli({ env, platform });
-  if (!cli) return { ok: false, error: 'Strata’s command line (strata) isn’t on this PC, so reviews can’t start Strata. Start it yourself before a review.' };
+  if (!cli) return { ok: false, error: 'Strata’s command line (strata) was not found on this PC, so reviews can’t start Strata. Start it yourself before a review.' };
   const profile = conf?.strataProfile || await profileFor({ ...conf, strataProfile: '' }, cli, platform) || '';
   if (!profile) return { ok: false, error: `No saved Strata profile serves ${conf.strataUrl}. Save one in Strata, then pick the model again.` };
   if (platform !== 'win32') return { ok: true, profile }; // the runner runs as you there: it starts Strata itself

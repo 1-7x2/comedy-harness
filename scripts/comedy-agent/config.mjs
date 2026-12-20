@@ -3,7 +3,7 @@
 // Control App immediately applies to runs of the CLI and to self-hosted GitHub Actions runs on the same PC without editing
 // repository files. Node built-ins only.
 import fs from 'node:fs';
-import { knownLanguage } from './language.mjs';
+import { knownLanguage } from './language.mjs'; // (self-contained: the GitHub jobs run this folder alone)
 import os from 'node:os';
 import path from 'node:path';
 

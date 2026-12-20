@@ -8,17 +8,22 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LANGS, normLang } from '../../public/i18n.js';
-import { pageModules } from '../../lib/setup/page.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PUBLIC_DIR = path.resolve(HERE, '..', '..', 'public');
+// The app's languages, as public/i18n.js has them (LANGS): this folder also runs alone on GitHub, without public/.
+export const LANGS = [
+  { code: 'zh-CN', native: '中文（简体）' }, { code: 'en', native: 'English' }, { code: 'fr', native: 'Français' },
+  { code: 'de', native: 'Deutsch' }, { code: 'id', native: 'Bahasa Indonesia' }, { code: 'ja', native: '日本語' },
+  { code: 'ko', native: '한국어' }, { code: 'pt', native: 'Português' }, { code: 'ru', native: 'Русский' },
+  { code: 'es', native: 'Español' },
+];
 const CODES = new Set(LANGS.map((l) => l.code));
 const PACK = /^i18n\/[a-zA-Z-]+\.json$/;
 
 // A language code the app has, or ''. "id-ID", "pt_BR", "zh-Hans-CN" and "zh-TW" become id, pt and zh-CN.
 export function knownLanguage(raw) {
-  const s = normLang(String(raw || '').trim());
+  const s = String(raw || '').trim();
   if (!s) return '';
   if (CODES.has(s)) return s;
   const base = s.toLowerCase().split(/[-_.@]/)[0];
@@ -65,10 +70,28 @@ export function uiLanguage(config = {}, opts = {}) {
 
 export const languageChoices = () => LANGS.map(({ code, native }) => ({ code, native }));
 
-// The translator's files the page may load: public/i18n.js with every module it imports, and the dictionaries.
+// The translator's files the page may load: public/i18n.js with every module it imports (followed through their own
+// imports, like lib/setup/page.js does for the setup window), and the dictionaries.
+const IMPORTS = /(?:^|[;\s])(?:import|export)\s[^'";]*?from\s*['"]([^'"]+)['"]|(?:^|[;\s])import\s*['"]([^'"]+)['"]/g;
+function modulesOf(entry) {
+  const found = new Set();
+  const visit = (rel) => {
+    if (found.has(rel)) return;
+    let text; try { text = fs.readFileSync(path.join(PUBLIC_DIR, rel), 'utf8'); } catch { return; }
+    found.add(rel);
+    for (const m of text.matchAll(IMPORTS)) {
+      const spec = m[1] || m[2];
+      if (!/^\.{1,2}\//.test(spec)) continue;
+      const next = path.posix.normalize(path.posix.join(path.posix.dirname(rel), spec));
+      if (!next.startsWith('../') && /\.m?js$/.test(next)) visit(next);
+    }
+  };
+  visit(entry);
+  return found;
+}
 let files = null;
 export function translatorFile(rel) {
-  files ||= new Set(pageModules(PUBLIC_DIR, 'i18n.js'));
+  files ||= modulesOf('i18n.js');
   const clean = String(rel || '').replace(/^\/+/, '');
   return files.has(clean) || PACK.test(clean) ? path.join(PUBLIC_DIR, clean) : '';
 }

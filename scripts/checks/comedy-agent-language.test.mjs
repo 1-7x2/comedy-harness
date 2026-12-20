@@ -72,3 +72,14 @@ test('which language: Settings, else Comedy Harness’s, else this PC’s, else 
     assert.equal(sanitizeConfig({}).language, '');
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
+
+test('ComedyAgent knows the same 10 languages as the app, and loads without the rest of the repository', async () => {
+  const { LANGS } = await import('../../public/i18n.js');
+  const mine = (await import('../comedy-agent/language.mjs')).LANGS;
+  assert.deepEqual(mine.map(({ code, native }) => `${code} ${native}`).sort(), LANGS.map(({ code, native }) => `${code} ${native}`).sort());
+  // The GitHub jobs run scripts/comedy-agent from one folder: config.mjs and language.mjs import nothing outside it.
+  for (const f of ['config.mjs', 'language.mjs']) {
+    const src = fs.readFileSync(path.join(ROOT, 'scripts/comedy-agent', f), 'utf8');
+    assert.doesNotMatch(src, /^import[^;]*from '\.\.\//m, `${f} imports from outside its folder`);
+  }
+});

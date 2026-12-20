@@ -4752,7 +4752,6 @@
 4828	ComedyAgent can’t stop Strata: {0}.
 4829	Strata’s command line (strata) isn’t on this PC.
 4830	No saved Strata profile to stop
-4831	Strata’s command line (strata) isn’t on this PC, so reviews can’t start Strata. Start it yourself before a review.
 4832	No saved Strata profile serves {0}. Save one in Strata, then pick the model again.
 4833	No saved Strata profile for {0}
 4834	The Scheduled Task “{0}” is removed.

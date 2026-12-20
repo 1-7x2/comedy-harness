@@ -4735,7 +4735,6 @@
 4828	ComedyAgent tidak bisa menghentikan Strata: {0}.
 4829	Baris perintah Strata (strata) tidak ada di PC ini.
 4830	Tidak ada profil Strata tersimpan untuk dihentikan
-4831	Baris perintah Strata (strata) tidak ada di PC ini, jadi tinjauan tidak bisa menjalankan Strata. Jalankan sendiri sebelum tinjauan.
 4832	Tidak ada profil Strata tersimpan yang melayani {0}. Simpan satu di Strata, lalu pilih modelnya lagi.
 4833	Tidak ada profil Strata tersimpan untuk {0}
 4834	Scheduled Task “{0}” sudah dihapus.

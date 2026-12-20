@@ -4738,7 +4738,6 @@
 4828	ComedyAgent ne peut pas arrêter Strata : {0}.
 4829	La ligne de commande de Strata (strata) n’est pas sur ce PC.
 4830	Aucun profil Strata enregistré à arrêter
-4831	La ligne de commande de Strata (strata) n’est pas sur ce PC, donc les relectures ne peuvent pas lancer Strata. Lancez-le vous-même avant une relecture.
 4832	Aucun profil Strata enregistré ne sert {0}. Enregistrez-en un dans Strata, puis choisissez de nouveau le modèle.
 4833	Aucun profil Strata enregistré pour {0}
 4834	La tâche planifiée « {0} » est supprimée.
