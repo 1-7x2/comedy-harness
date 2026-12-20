@@ -38,6 +38,8 @@ import { vaultInfo, knownVaults } from './lib/obsidian.js';
 import { moveCheckpoints, dropCheckpoints } from './lib/checkpoints.js';
 import { plainJoke } from './public/plugins/jokes.js';
 import { commandsFor, findCommand, didYouMean, commandOf, isToneTag } from './public/commands.js';
+import { extractMentions, mentionAt, mentionKind, mentionText, matching, chatText } from './public/mentions.js';
+import { scanTree } from './lib/scan.js';
 import { toolListing, listAsked, moreLike } from './public/toollist.js';
 import { writeCiWorkflow } from './lib/forge.js';
 import { NEW_CHAT, isUnnamed } from './public/chattitle.js';
@@ -165,7 +167,7 @@ const { HEARING_RULE, LISTEN_TOOL_DEF, findSound, listenWindow, listenHeading, c
 const { readSoundFile, hearPcm, pictureDataUrl } = await import('./lib/hearing.js');
 const { isVirtualModel, routeTurn, createTurnRouter, formatRoutedLabel } = await import('./lib/router.js');
 const { readDocument } = await import('./lib/pdfpages.js');
-const { cutText, cutNote } = await import('./public/cuttext.js');
+const { cutText, cutNote, MAX_TEXT } = await import('./public/cuttext.js');
 const { matchRule } = await import('./public/permrules.js');
 const { vetMemory, REMEMBER_TOOL_DESCRIPTION, selectMemoriesForPrompt, formatMemoriesPrompt, topicForMemory } = await import('./public/memory.js');
 const { ensureIds, pathTo, appendMessage, branchFrom, listBranches, switchTo, summarizeBranch, formatBranchSummaryNote, formatTreePicker } = await import('./public/sessiontree.js');
@@ -278,6 +280,7 @@ function parseFlags(argv) {
     else if (a === '--help' || a === '-h') opts.help = true;
     else if (a === '--version' || a === '-v') opts.version = true;
     else if (a === '-') opts.stdin = true; // read the prompt from what is piped in
+    else if (cmd === 'rewind' && ['--both', '--code', '--chat', '--code-only', '--chat-only', '--code-and-chat'].includes(a.toLowerCase())) opts.rewindMode = a.toLowerCase();
     else if (a.startsWith('-') && a.length > 1) opts.unknown.push(a);
     else opts.rest.push(a);
   }
@@ -1295,18 +1298,26 @@ async function cliCompactAll(model, messages, focus = '', { signal = null, rec =
   return { ok: true, message };
 }
 
-// A yes/no question on this readline. When there is no input left to read (stdin was piped and has ended, or the
-// window was closed), the answer is no: a download or a change is never allowed without someone saying yes.
+// A yes/no question on this readline (or y/a/N when info.allowAlways is set, returning 'always' for a/always).
+// When there is no input left to read (stdin was piped and has ended, or the window was closed), the answer is no:
+// a download or a change is never allowed without someone saying yes.
 function askOn(rl) {
   let closed = false;
   const waiting = new Set(); // questions still open when the input ends get no as well
   rl.on('close', () => { closed = true; for (const r of waiting) r(false); waiting.clear(); });
-  return (q, signal) => new Promise((resolve) => {
+  return (q, signal, info = {}) => new Promise((resolve) => {
     if (closed) { console.log(`${q}${C.dim}(no input to read: no)${C.reset}`); resolve(false); return; }
     if (signal?.aborted) { resolve(false); return; }
     waiting.add(resolve);
     const done = (v) => { waiting.delete(resolve); resolve(v); };
-    try { rl.question(q, signal ? { signal } : {}, (ans) => done(/^y(es)?$/i.test(String(ans).trim()))); signal?.addEventListener('abort', () => done(false), { once: true }); } catch { done(false); }
+    try {
+      rl.question(q, signal ? { signal } : {}, (ans) => {
+        const t = String(ans).trim();
+        if (info?.allowAlways && /^a(lways)?$/i.test(t)) return done('always');
+        done(/^y(es)?$/i.test(t));
+      });
+      signal?.addEventListener('abort', () => done(false), { once: true });
+    } catch { done(false); }
   });
 }
 // A question with a free answer (ask_user, picking a chat), or '' when nobody can answer.
@@ -1440,7 +1451,7 @@ function cliRecorder({ workspace, model, mode, perm, noSave, from, title, automa
     session: s,
     user(text, attachments = []) {
       const id = cliId();
-      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, size, duration, width, height, frames, text: atext, data, no, path: apath, hearing, soundPic, hearingError }) => ({ id: aid, name, mime, kind, ...(no ? { no } : {}), ...(apath && (hearing || hearingError) ? { path: apath } : {}), ...(hearing ? { hearing } : {}), ...(soundPic ? { soundPic } : {}), ...(hearingError ? { hearingError } : {}), ...(format ? { format } : {}), ...(size != null ? { size } : {}), ...(duration != null ? { duration } : {}), ...(width != null ? { width } : {}), ...(height != null ? { height } : {}), ...(Array.isArray(frames) && frames.length ? { frames } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}) })) } : {};
+      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, size, duration, width, height, frames, text: atext, data, no, path: apath, hearing, soundPic, hearingError, pages, scan, cut, files, skipped }) => ({ id: aid, name, mime, kind, ...(no ? { no } : {}), ...(apath && (kind === 'folder' || hearing || hearingError) ? { path: apath } : {}), ...(hearing ? { hearing } : {}), ...(soundPic ? { soundPic } : {}), ...(hearingError ? { hearingError } : {}), ...(format ? { format } : {}), ...(size != null ? { size } : {}), ...(duration != null ? { duration } : {}), ...(width != null ? { width } : {}), ...(height != null ? { height } : {}), ...(Array.isArray(frames) && frames.length ? { frames } : {}), ...(Array.isArray(pages) && pages.length ? { pages } : {}), ...(scan ? { scan } : {}), ...(cut ? { cut } : {}), ...(files != null ? { files } : {}), ...(Array.isArray(skipped) && skipped.length ? { skipped } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}) })) } : {};
       appendMessage(s, { id, role: 'user', content: text, ...recAtt, ts: Date.now() }, { idGen: cliId });
       if (isUnnamed(s.title)) s.title = text.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Terminal chat';
       soon();
@@ -1889,7 +1900,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   const lazy = mode !== 'chat' && allowed.some((t) => t.name === 'find_tool');
   const turn = { ...turnFlags(typed), created: [], chat: ckChat === undefined ? rec?.id : ckChat, id: turnId }; // what the user's own words allow (public/integrity.js); the server remembers what this run created; chat + id: file checkpoints
   const scratchHere = srv.scratchDirFor(rec?.id || 'cli'); // this chat's scratchpad (public/scratchpad.js)
-  const extraDirs = [scratchHere, ...(rec?.session?.addedFolders || [])].filter(Boolean);
+  const folderAttDirs = (rec?.session?.messages || []).filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.kind === 'folder' && a.path).map((a) => a.path));
+  const extraDirs = [...new Set([scratchHere, ...(rec?.session?.addedFolders || []), ...folderAttDirs].filter(Boolean))];
   const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: extraDirs, ...extra });
   const log = []; // this turn's tool calls, the turn log of public/turnloop.js: { id, name, args, content, ok, denied? }
   if (!helper) cliTurnLogs.push(log);
@@ -2046,8 +2058,13 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       : CLI_EXT_TOOLS.has(tc.name) ? (a, ws, c) => srv.extensions.runTool(tc.name, a, ws, c) : null);
   // Whether a call waits for an OK: the same rules as the app and the server (public/approval.js); studio and note
   // tools keep the CLI's own rules. 'run' | 'ask' | 'deny' | 'check'.
-  const decide = (c, hook = '') => (srv.pageDecides(c.name) ? (cliNeedsConfirm(perm, c.name, c.args, workspace) && hook !== 'allow' ? 'ask' : 'run')
-    : srv.serverApproval(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: extraDirs, wantsUndo: turn.wantsUndo }));
+  const chatGrants = () => (Array.isArray(rec?.session?.allowedTools) ? rec.session.allowedTools : []);
+  const approvalMeta = (c, hook = '') => (srv.pageDecides(c.name)
+    ? { key: c.name, download: false }
+    : srv.serverApprovalInfo(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: extraDirs, grants: chatGrants(), sessionId: rec?.id || 'cli', wantsUndo: turn.wantsUndo }));
+  const decide = (c, hook = '') => (srv.pageDecides(c.name)
+    ? (chatGrants().includes(c.name) ? 'run' : (cliNeedsConfirm(perm, c.name, c.args, workspace) && hook !== 'allow' ? 'ask' : 'run'))
+    : srv.serverApproval(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: extraDirs, grants: chatGrants(), sessionId: rec?.id || 'cli', wantsUndo: turn.wantsUndo }));
   const limited = (c) => srv.toolLimits(c.name, c.args || {}, workspace, { preset: perm, addedFolders: extraDirs });
   const announce = (tc) => { console.log(formatToolCall(tc.name, tc.args || {})); emit({ type: 'tool_use', id: tc.id, name: tc.name, input: tc.args || {} }); };
   const runOne = async (tc, grouped) => {
@@ -2091,8 +2108,11 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       if (risk.level === 'never') return { ok: false, output: NEVER_TEXT(risk) };
       if (risk.level === 'ask') tc.mustAsk = ASK_NOTE(risk);
     }
-    let decision = decide(tc, ['allow', 'ask'].includes(pre.decision) ? pre.decision : '');
-    if (lim?.ask && decision === 'run') decision = 'ask';
+    const hookHint = ['allow', 'ask'].includes(pre.decision) ? pre.decision : '';
+    const appInfo = approvalMeta(tc, hookHint);
+    const hasGrant = chatGrants().includes(appInfo.key);
+    let decision = decide(tc, hookHint);
+    if (lim?.ask && decision === 'run' && !(hasGrant && /^The permission rule /.test(lim.ask))) decision = 'ask';
     if (tc.mustAsk) decision = perm === 'dontask' ? 'deny' : 'ask'; // the user's yes, never the safety check's
     if (decision === 'deny') return { ok: false, output: `Error: ${DONTASK_DENIED}` };
     if (decision === 'check') { // the Auto preset: the safety check first (public/classify.js)
@@ -2108,15 +2128,34 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     const permHook = reason ? await cliHooks('PermissionRequest', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace).catch(() => null) : null;
     if (permHook?.decision === 'allow') srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: 'hook', by: 'hook' });
     if (reason && permHook?.decision !== 'allow') {
-      const box = formatApprovalBox({ reason, tool: tc.name, args: tc.args || {}, note: lim?.ask || tc.mustAsk || '' });
+      const grantSite = /^web_interact(:js)?@/.test(appInfo.key) ? appInfo.key.replace(/^[^@]*@/, '') : '';
+      const isDl = appInfo.download || /DOWNLOAD/i.test(reason);
+      const isForceUndo = tc.name === 'undo_changes' && (tc.args?.force === true || tc.args?.force === 'true');
+      const isAllowlistAsk = !!lim?.ask && !/^The permission rule /.test(lim.ask);
+      const eachTime = asksEachTime(tc.name, perm) || isDl || grantSite === '?' || !!tc.mustAsk || pre.decision === 'ask' || isForceUndo || isAllowlistAsk;
+      const canAlways = !!rec?.session && !eachTime;
+      const alwaysLabel = !canAlways ? '' : grantSite
+        ? `a = allow on ${grantSite} in this chat`
+        : appInfo.key === 'rea:external'
+          ? 'a = always allow REA outside the folder in this chat'
+          : appInfo.key.endsWith(':external')
+            ? `a = always allow ${tc.name} outside the folder in this chat`
+            : `a = always allow ${tc.name} in this chat`;
+      const box = formatApprovalBox({ reason, tool: tc.name, args: tc.args || {}, note: lim?.ask || tc.mustAsk || '', allowAlways: canAlways, alwaysLabel });
       if (box.banner && !PERM_TOOL) console.log(box.banner);
       if (!helper && permHook?.decision !== 'block') cliHookBg('Notification', { kind: 'ok', message: `Waiting for your OK: ${tc.name}` });
-      const ok = permHook?.decision === 'block' ? false : await askFn(box.ask, signal, { tool: tc.name, input: tc.args || {}, reason, eachTime: asksEachTime(tc.name, perm) });
+      const ok = permHook?.decision === 'block' ? false : await askFn(box.ask, signal, { tool: tc.name, input: tc.args || {}, reason, eachTime, allowAlways: canAlways });
       if (!ok) {
         cliHooks('PermissionDenied', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace).catch(() => {});
         return { ok: false, denied: true, output: 'Denied by user. Do not ask for this again; tell the user what is missing or try another way that needs no download.' };
       }
-      srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: 'once', by: 'cli' }); // the log of approvals (lib/approvals.js)
+      const always = ok === 'always' && canAlways;
+      if (always) {
+        rec.session.allowedTools ||= [];
+        if (!rec.session.allowedTools.includes(appInfo.key)) rec.session.allowedTools.push(appInfo.key);
+        await rec.save();
+      }
+      srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: always ? 'always' : 'once', by: 'cli' }); // the log of approvals (lib/approvals.js)
     }
     let out; let resMeta = null;
     // A command prints as it runs (dim), so a long build or test run is not a silent wait.
@@ -2840,7 +2879,8 @@ async function main() {
     const id = opts.rest[0] ? ((await srv.readSession(opts.rest[0])) || list.find((x) => x.id.startsWith(opts.rest[0])))?.id : list[0]?.id;
     if (!id) { console.log('No chat to rewind in this folder (comedy sessions lists them).'); return; }
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    await cliRewind(id, askTextOn(rl, { pipe: true }), askOn(rl));
+    const rwArg = [opts.rest[1] || '', opts.rewindMode || '', opts.force ? '--force' : ''].filter(Boolean).join(' ');
+    await cliRewind(id, askTextOn(rl, { pipe: true }), askOn(rl), { arg: rwArg });
     rl.close();
     return;
   }
@@ -3427,9 +3467,13 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     fs.writeFileSync(full, traceJsonl(task, cliTraceEvents(task), cliTraceMeta()));
     return full;
   };
-  // Multimodal attachments for CLI (--attach <file> and REPL /attach <file>): images, PDFs (their text, through
-  // lib/extract.js), videos, sound files (measured into a Sound Sheet and a picture: the hearing plugin; WAV here,
-  // other formats with ffmpeg or macOS's afconvert), Office docs and text files.
+  // Expand a leading ~ to the user's home folder across Windows, macOS and Linux.
+  const expandHome = (p) => (/^~(?:[\\/]|$)/.test(p) ? path.join(os.homedir(), p.slice(1)) : p);
+  // Local paths are read from the working folder, or from where the terminal was started when that folder is remote.
+  const localBase = () => (workspace && !/^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace) ? workspace : process.cwd());
+  // Multimodal attachments for CLI (--attach <file>, REPL /attach <file>, and @mentions): images, folders, PDFs (their
+  // text and scanned pages, through lib/extract.js), videos, sound files (measured into a Sound Sheet and a picture),
+  // Office docs and text files.
   const hearAttachment = async (full, video) => {
     try {
       const pcm = await readSoundFile(full);
@@ -3438,11 +3482,16 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     } catch (e) { return { hearingError: e.message, path: full }; }
   };
   const CLI_IMG_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
-  const loadCliAttachment = async (rawPath) => {
+  const loadCliAttachment = async (rawPath, { displayName = '' } = {}) => {
     const clean = String(rawPath || '').trim().replace(/^["']|["']$/g, '');
     if (!clean) throw new Error('file path is required');
-    const full = path.isAbsolute(clean) ? clean : path.resolve(workspace, clean);
+    const expanded = expandHome(clean);
+    const full = path.isAbsolute(expanded) ? expanded : path.resolve(localBase(), expanded);
     const st = fs.statSync(full);
+    if (st.isDirectory()) {
+      const tree = await scanTree(full, { depth: 3, maxEntries: 300 });
+      return { id: cliId(), kind: 'folder', name: path.basename(full) || full, path: full, text: tree.text, files: tree.files, skipped: tree.skipped };
+    }
     if (!st.isFile()) throw new Error('not a file');
     const name = path.basename(full);
     const ext = (name.split('.').pop() || '').toLowerCase();
@@ -3476,7 +3525,127 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (st.size > 2e6) throw new Error('file over 2 MB');
     const text = buf.toString('utf8');
     if (/\u0000/.test(text.slice(0, 5000))) throw new Error('looks like a binary file');
-    return { id: cliId(), kind: 'text', name, mime: 'text/plain', ...cutText(text) };
+    return { id: cliId(), kind: 'text', name: displayName || name, mime: 'text/plain', ...cutText(text) };
+  };
+  // Resolve "@" mentions in a terminal message (@file, @folder/, @"path with spaces", @skill:<name>, @rule:<name>,
+  // @chat:<id or title>, @note:<title>) the same way public/app.js does (reusing public/mentions.js, lib/scan.js,
+  // lib/obsidian.js). Anything that does not resolve stays in the message text and prints one short notice line.
+  const resolveCliMentions = async (text, attachments, activeModel) => {
+    const mentions = extractMentions(text);
+    if (!mentions.length) return;
+    const normPath = (p) => path.resolve(String(p || '')).replace(/[\\/]+$/, '').toLowerCase();
+    const hasName = (n) => attachments.some((a) => a.name === n);
+    const hasFolder = (p) => attachments.some((a) => a.kind === 'folder' && a.path && normPath(a.path) === normPath(p));
+    const sayUnresolved = (raw, why) => console.log(`${C.dim}Couldn’t attach ${raw}: ${why} (kept as text)${C.reset}`);
+    const seen = new Set();
+    for (const m of mentions) {
+      const dedupKey = `${m.kind}:${m.value.toLowerCase()}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+      const val = m.value;
+      const needle = val.toLowerCase();
+      if (m.kind === 'skill') {
+        const list = cust.skills || [];
+        const exact = list.find((k) => k.name.toLowerCase() === needle);
+        const hits = exact ? [exact] : matching(list, needle, (k) => k.name);
+        if (hits.length !== 1) { sayUnresolved(m.raw, hits.length > 1 ? `matches ${hits.length} skills` : 'skill not found'); continue; }
+        const k = hits[0];
+        const name = `skill:${k.name}`;
+        if (!hasName(name)) attachments.push({ id: cliId(), name, mime: 'text/markdown', kind: 'text', ...cutText(k.content || '') });
+        continue;
+      }
+      if (m.kind === 'rule') {
+        const list = cust.rules || [];
+        const exact = list.find((r) => {
+          const rn = String(r.name || '').toLowerCase();
+          const base = path.basename(rn);
+          return rn === needle || base === needle || base.replace(/\.md$/i, '') === needle;
+        });
+        const hits = exact ? [exact] : matching(list, needle, (r) => r.name);
+        if (hits.length !== 1) { sayUnresolved(m.raw, hits.length > 1 ? `matches ${hits.length} rules` : 'rule not found'); continue; }
+        const r = hits[0];
+        const name = `rule:${r.name}`;
+        if (!hasName(name)) attachments.push({ id: cliId(), name, mime: 'text/markdown', kind: 'text', ...cutText(r.content || '') });
+        continue;
+      }
+      if (m.kind === 'chat') {
+        let chat = val !== rec?.id ? await srv.readSession(val).catch(() => null) : null;
+        if (!chat) {
+          const all = (await srv.allSessions()).filter((x) => !x.subagent && x.id !== rec?.id).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+          const byId = all.find((x) => x.id === val) || (val.length >= 4 ? (() => { const pref = all.filter((x) => x.id.startsWith(val)); return pref.length === 1 ? pref[0] : null; })() : null);
+          if (byId) chat = byId;
+          else {
+            const exactTitle = all.find((x) => String(x.title || '').trim().toLowerCase() === needle);
+            if (exactTitle) chat = exactTitle;
+            else {
+              const hits = matching(all, needle, (c) => c.title || '');
+              if (hits.length === 1) chat = hits[0];
+              else { sayUnresolved(m.raw, hits.length > 1 ? `matches ${hits.length} chats` : 'chat not found'); continue; }
+            }
+          }
+          if (chat) chat = (await srv.readSession(chat.id).catch(() => null)) || chat;
+        }
+        const activeChat = { ...chat, messages: pathTo(chat) };
+        const room = Math.min(MAX_TEXT, Math.max(6000, cliLimit(activeModel)));
+        const got = chatText(activeChat, room);
+        const name = `chat:${chat.title || chat.id}`;
+        if (!hasName(name)) attachments.push({ id: cliId(), name, mime: 'text/plain', kind: 'text', ...cutText(got.text) });
+        continue;
+      }
+      if (m.kind === 'note') {
+        if (!srv.vaultFor(workspace)) { sayUnresolved(m.raw, 'no Obsidian vault connected'); continue; }
+        try {
+          const r = await srv.tools.note_read({ note: val }, workspace);
+          const label = r?.meta?.note?.rel ? path.basename(r.meta.note.rel, '.md') : val;
+          const body = String(r?.text || '').replace(/^[^\n]*\n\n/, '');
+          const name = `note:${label}`;
+          if (!hasName(name)) attachments.push({ id: cliId(), name, mime: 'text/markdown', kind: 'text', ...cutText(`[The user's Obsidian note "${label}"]\n${body}`) });
+        } catch (e) {
+          sayUnresolved(m.raw, String(e?.message || 'note not found').split('.')[0]);
+        }
+        continue;
+      }
+      if (m.kind === 'terminal') { sayUnresolved(m.raw, 'terminal mentions need the app’s window'); continue; }
+      if (m.kind === 'artifact') {
+        const list = [...(rec?.session?.artifacts || [])].reverse();
+        const exact = list.find((a) => String(a.title || '').toLowerCase() === needle);
+        const hits = exact ? [exact] : matching(list, needle, (a) => a.title || '');
+        if (hits.length !== 1) { sayUnresolved(m.raw, 'artifact not found'); continue; }
+        const a = hits[0];
+        const name = `artifact:${a.title}`;
+        if (!hasName(name)) {
+          const body = a.type === 'file'
+            ? `[A ${a.fileType || 'file'} the AI made earlier in this chat: "${a.title}", saved at ${a.path}]\n${a.summary || ''}`
+            : `[The artifact "${a.title}" (${a.type}${a.version > 1 ? `, version ${a.version}` : ''}) from this chat]\n${a.content || ''}`;
+          attachments.push({ id: cliId(), name, mime: 'text/plain', kind: 'text', ...cutText(body) });
+        }
+        continue;
+      }
+      if (m.kind === 'image') continue; // @image refers to numbered pictures already in the chat
+      // Default: file or folder path (relative to working folder, ~/…, or absolute).
+      const candidates = [val, ...(m.altValue ? [m.altValue] : [])];
+      let resolvedPath = ''; let displayRel = '';
+      for (const cand of candidates) {
+        const expanded = expandHome(cand);
+        const full = path.isAbsolute(expanded) ? expanded : path.resolve(localBase(), expanded);
+        try { fs.statSync(full); resolvedPath = full; displayRel = path.isAbsolute(expanded) ? path.basename(full) : cand.replace(/\\/g, '/').replace(/\/+$/, ''); break; } catch { /* try next */ }
+      }
+      if (!resolvedPath) { sayUnresolved(m.raw, 'file or folder not found'); continue; }
+      try {
+        const st = fs.statSync(resolvedPath);
+        if (st.isDirectory()) {
+          if (!hasFolder(resolvedPath)) attachments.push(await loadCliAttachment(resolvedPath));
+        } else {
+          if (!attachments.some((a) => a.from === resolvedPath || a.name === displayRel)) {
+            const att = await loadCliAttachment(resolvedPath, { displayName: displayRel });
+            att.from = resolvedPath;
+            attachments.push(att);
+          }
+        }
+      } catch (e) {
+        sayUnresolved(m.raw, e.message);
+      }
+    }
   };
   const cliPendingAttachments = [];
   for (const fp of opts.attach || []) {
@@ -3489,7 +3658,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     const list = Array.isArray(attachments) ? attachments : [];
     let text = String(baseText || '');
     for (const a of list) {
-      if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${a.text}\n</attachment>`;
+      if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${cutText(a.text || '').text}\n</attachment>`;
+      if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${cutText(a.text || '').text}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir, find_files and search_files, using full paths.]`;
     }
     const providerInfo = srv.PROVIDER_MAP[activeModel?.provider];
     const modelMeta = providerInfo?.models?.find((x) => x.id === activeModel?.name);
@@ -3570,6 +3740,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     }
     // Channels: what MCP servers set up with "channel": true pushed for this folder since the last message.
     hookNotes.push(...srv.takeChannelNotes(workspace));
+    // "@" mentions in the message (@file, @folder/, @skill:, @rule:, @chat:, @note:) attach the same way as in the app.
+    await resolveCliMentions(typed, attachments, model);
     // Virtual model auto-router (lib/router.js): pick a physical (provider, model, effort) once per user turn and keep
     // it sticky across tool follow-ups and retries within this turn.
     let turnModel = model;
@@ -3638,8 +3810,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       cliActivate('listen_to_sound');
     }
     // A local model named on the command line comes without its capabilities: ask Ollama whether it sees pictures,
-    // so a vision model gets the sound picture with the Sound Sheet.
-    const seeModel = turnModel?.provider === 'ollama' && turnModel.vision === undefined && !turnModel.caps && attachments.some((a) => a.soundPic) ? { ...turnModel, caps: await cliOllamaCaps(turnModel) } : turnModel;
+    // so a vision model gets attached pictures, scanned PDF pages and the sound picture with the Sound Sheet.
+    const needsVisualCaps = attachments.some((a) => a.kind === 'image' || a.soundPic || a.pages?.length || a.frames?.length);
+    const seeModel = turnModel?.provider === 'ollama' && turnModel.vision === undefined && !turnModel.caps && needsVisualCaps ? { ...turnModel, caps: await cliOllamaCaps(turnModel) } : turnModel;
     messages.push(buildCliUserMessage(turn.content, attachments, seeModel, picNos));
     const turnId = rec.user(typed, attachments);
     cliHookCtx = { sessionId: rec.id, workspace };
@@ -3729,8 +3902,6 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     srv.stopRea(); srv.stopMcp();
     process.exit(0);
   }
-  // Expand a leading ~ to the user's home folder across Windows, macOS and Linux.
-  const expandHome = (p) => (/^~(?:[\\/]|$)/.test(p) ? path.join(os.homedir(), p.slice(1)) : p);
   // Current git branch of the working folder (recomputed on demand for /status and banner after /branch or /folder).
   const currentGitBranch = () => {
     if (!workspace || /^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace)) return '';
@@ -3792,11 +3963,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   const emptyChat = async (title, more = {}) => {
     if (opts.noSave) await dropCheckpoints(rec.id);
     for (const k of ['asked', 'keptRules', 'compactNotes', 'notesHash', 'notesFiles', 'handoffFrom', 'treeRest', 'usage', 'usageByModel']) delete rec.session[k];
-    Object.assign(rec.session, { messages: [], activeLeaf: null, summary: '', fileChanges: [], todos: [], artifacts: [], subagentLogs: [], title, updated: Date.now(), ...more });
+    Object.assign(rec.session, { messages: [], activeLeaf: null, summary: '', fileChanges: [], todos: [], artifacts: [], subagentLogs: [], allowedTools: [], title, updated: Date.now(), ...more });
     if (!opts.noSave && await srv.readSession(rec.id).catch(() => null)) await srv.writeSession(rec.session).catch(() => {});
   };
-  // Local paths are read from the working folder, or from where the terminal was started when that folder is remote.
-  const localBase = () => (workspace && !/^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace) ? workspace : process.cwd());
   // What --restricted and a managed policy leave of the permission presets.
   const permAllowed = (p) => (CLI_PROFILE !== 'restricted' || ['ask', 'reads', 'sandbox'].includes(p)) && !(p === 'all' && srv.managedPolicy().disableTurbo);
   const handleSlashLine = async (line, env) => {
@@ -4066,7 +4235,21 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return { handled: true, ranTurn: true };
         }
         case '/rewind': {
-          const out = await cliRewind(rec.id, env.askText, env.askConfirm, { arg, surface: env.surface, canAskConfirm: env.canAskConfirm });
+          const out = await cliRewind(rec.id, env.askText, env.askConfirm, {
+            arg,
+            surface: env.surface,
+            canAskConfirm: env.canAskConfirm,
+            session: rec.session,
+            onSessionChanged: () => rec.save(),
+            onChatRewound: async () => {
+              messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
+              said.length = 0;
+              for (const m of pathTo(rec.session)) {
+                if ((m.role === 'user' || m.role === 'assistant') && m.content && !m.hidden) said.push({ role: m.role, content: String(m.content), id: m.id });
+              }
+              await rec.save();
+            },
+          });
           return { handled: true, reply: isIde ? stripAnsi(String(out || '')) : '' };
         }
         case '/tree': {
@@ -4782,7 +4965,15 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     const lines = readline.createInterface({ input: process.stdin });
     lines.on('line', (line) => {
       let j; try { j = JSON.parse(line); } catch { emit({ type: 'system', subtype: 'error', error: 'not a JSON line' }); return; }
-      if (j.type === 'permission_response') { const r = pendingPerms.get(j.id); if (r) { pendingPerms.delete(j.id); r(String(j.behavior || j.decision || '').toLowerCase() === 'allow' || j.allow === true); } return; }
+      if (j.type === 'permission_response') {
+        const r = pendingPerms.get(j.id);
+        if (r) {
+          pendingPerms.delete(j.id);
+          const beh = String(j.behavior || j.decision || '').toLowerCase();
+          r(beh === 'always' || beh === 'allow_always' ? 'always' : (beh === 'allow' || j.allow === true));
+        }
+        return;
+      }
       if (j.type === 'acp_response') {
         const p = acpPending.get(j.id);
         if (p) { acpPending.delete(j.id); if (j.ok) p.resolve(j.result || {}); else p.reject(new Error(j.error || 'ACP client request failed')); }
@@ -4981,13 +5172,30 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       const hits = all.filter((c) => c.toLowerCase().startsWith(q));
       return [hits.length ? hits : all, lineNow];
     }
-    const at = /@([^\s@]*)$/.exec(lineNow);
+    const at = mentionAt(lineNow);
     if (at) {
-      const typed = at[1].replace(/\\/g, '/');
+      const { kind, needle } = mentionKind(at.q);
+      const sub = lineNow.slice(at.start);
+      if (kind === 'skill') {
+        const hits = matching(cust.skills || [], needle, (k) => k.name).map((k) => mentionText('skill', k.name));
+        return [hits.slice(0, 60), sub];
+      }
+      if (kind === 'rule') {
+        const hits = matching(cust.rules || [], needle, (r) => r.name).map((r) => mentionText('rule', r.name));
+        return [hits.slice(0, 60), sub];
+      }
+      if (kind === 'note' || kind === 'chat') return [[], sub];
+      const typed = at.q.replace(/\\/g, '/');
       const dir = typed.includes('/') ? typed.slice(0, typed.lastIndexOf('/') + 1) : '';
       let names = [];
-      try { names = fs.readdirSync(path.join(workspace, dir), { withFileTypes: true }).filter((d) => !['node_modules', '.git'].includes(d.name)).map((d) => `@${dir}${d.name}${d.isDirectory() ? '/' : ''}`); } catch { /* no such folder */ }
-      return [names.filter((n) => n.toLowerCase().startsWith(`@${typed}`.toLowerCase())).slice(0, 60), `@${typed}`];
+      try {
+        names = fs.readdirSync(path.join(localBase(), dir), { withFileTypes: true })
+          .filter((d) => !['node_modules', '.git'].includes(d.name))
+          .map((d) => mentionText('file', `${dir}${d.name}${d.isDirectory() ? '/' : ''}`));
+      } catch { /* no such folder */ }
+      const prefixes = !dir ? ['@skill:', '@rule:', '@chat:', '@note:'].filter((p) => p.toLowerCase().startsWith(`@${typed}`.toLowerCase())) : [];
+      const hits = [...names.filter((n) => n.toLowerCase().startsWith(sub.toLowerCase()) || n.replace(/"/g, '').toLowerCase().startsWith(`@${typed}`.toLowerCase())), ...prefixes];
+      return [hits.slice(0, 60), sub];
     }
     return [[], lineNow];
   };
@@ -5195,49 +5403,142 @@ async function cliListChats(workspace, current, { archived = false, all = false 
   if (!all && list.length > 25) console.log(`${C.dim}The newest 25 of ${list.length}. All of them: ${current ? '/sessions all' : 'comedy sessions --all'}${C.reset}`);
   console.log(`${C.dim}Continue one with: comedy --resume <id>  (or /resume <id>)${C.reset}`);
 }
-// /rewind and comedy rewind: the file changes the AI made in a chat, by message; going back to before one puts every
-// file changed since as it was (lib/checkpoints.js). The state before the rewind is kept, so it can be undone too.
-async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'terminal', canAskConfirm = true } = {}) {
+// /rewind and comedy rewind: three modes matching the app (public/app.js openRewind):
+//   --both (Code and Chat, default when files changed), --code (Code Only), --chat (Chat Only, default when no files
+//   changed). File restores use lib/checkpoints.js (keeping the pre-rewind state as "Before an earlier rewind");
+//   chat rewinds branch via public/sessiontree.js branchFrom so earlier messages stay reachable in /tree.
+async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'terminal', canAskConfirm = true, session = null, onChatRewound = null, onSessionChanged = null } = {}) {
   const isIde = surface === 'ide';
   const out = [];
   const log = (plain, styled = null) => {
     out.push(plain);
     if (!isIde) console.log(styled ?? plain);
   };
-  const list = (await srv.listCheckpoints(sessionId)).slice().reverse();
-  if (!list.length) { log('No file changes to undo in this chat.'); return out.join('\n'); }
-  const s = await srv.readSession(sessionId);
-  const label = (cp) => {
-    if (cp.kind === 'rewind') return 'Before an earlier rewind';
+  const list = await srv.listCheckpoints(sessionId);
+  const s = session || await srv.readSession(sessionId);
+  const active = s ? pathTo(s) : [];
+  const order = new Map(active.map((m, i) => [m.id, i]));
+  const turnCps = list.filter((c) => c.kind !== 'rewind');
+  const undos = list.filter((c) => c.kind === 'rewind').slice().reverse();
+  const shortWords = (text) => String(text || '').replace(/\s+/g, ' ').trim().slice(0, 60) || '(attachments only)';
+
+  // Build entries the same way openRewind does: user messages newest first, any orphan turn checkpoints, then earlier undos.
+  const entries = [];
+  const userRows = active.map((m, i) => ({ m, i })).filter(({ m }) => m.role === 'user' && !m.hidden).reverse();
+  for (const { m, i } of userRows) {
+    const ownFiles = turnCps.filter((c) => c.turn === m.id).flatMap((c) => c.files || []);
+    const startCp = turnCps.find((c) => (order.get(c.turn) ?? -1) >= i) || null;
+    const text = shortWords(m.content);
+    entries.push({ kind: 'message', msg: m, at: m.ts || startCp?.at || s?.updated || Date.now(), label: `“${text}”`, shortLabel: text, ownFiles, cp: startCp, hasCode: !!startCp });
+  }
+  for (const cp of turnCps.slice().reverse()) {
+    if (order.has(cp.turn)) continue;
     const m = s?.messages?.find((x) => x.id === cp.turn);
-    return m ? `"${String(m.content || '').replace(/\s+/g, ' ').slice(0, 60)}"` : 'A message';
-  };
-  const forceFlag = /(?:^|\s)--force(?=\s|$)/i.test(arg);
-  const numArg = arg.replace(/(?:^|\s)--force(?=\s|$)/gi, ' ').trim();
+    const text = m ? shortWords(m.content) : 'A message';
+    entries.push({ kind: 'checkpoint', msg: null, at: cp.at, label: m ? `“${text}”` : 'A message', shortLabel: text, ownFiles: cp.files || [], cp, hasCode: true });
+  }
+  for (const cp of undos) {
+    entries.push({ kind: 'undo', msg: null, at: cp.at, label: 'Before an earlier rewind', shortLabel: 'Before an earlier rewind', ownFiles: cp.files || [], cp, hasCode: true });
+  }
+  if (!entries.length) { log('No file changes to undo in this chat.'); return out.join('\n'); }
+
+  // Parse flags: --force, --both / --code-and-chat, --code / --code-only, --chat / --chat-only.
+  const tokens = String(arg || '').trim().split(/\s+/).filter(Boolean);
+  let forceFlag = false;
+  const modeFlags = new Set();
+  const rest = [];
+  for (const tok of tokens) {
+    const low = tok.toLowerCase();
+    if (low === '--force') { forceFlag = true; continue; }
+    if (low === '--both' || low === '--code-and-chat') { modeFlags.add('both'); continue; }
+    if (low === '--code' || low === '--code-only') { modeFlags.add('code'); continue; }
+    if (low === '--chat' || low === '--chat-only') { modeFlags.add('chat'); continue; }
+    rest.push(tok);
+  }
+  if (modeFlags.size > 1) {
+    log('Choose one mode: --both, --code or --chat.');
+    return out.join('\n');
+  }
+  const modeFlag = [...modeFlags][0] || '';
+  const numArg = rest.join(' ').trim();
   let n = /^\d+$/.test(numArg) ? Number(numArg) : NaN;
   if (numArg && !Number.isInteger(n)) {
     log(`No checkpoint “${numArg}” (/rewind lists them)`);
     return out.join('\n');
   }
-  if (!Number.isInteger(n)) {
-    list.forEach((cp, i) => {
-      const files = `${cp.files.length} file${cp.files.length === 1 ? '' : 's'}: ${cp.files.slice(0, 3).map((f) => path.basename(f.path)).join(', ')}${cp.files.length > 3 ? ', …' : ''}`;
+  const pickedInteractively = !Number.isInteger(n);
+  if (pickedInteractively) {
+    entries.forEach((e, i) => {
+      const files = e.ownFiles.length
+        ? `${e.ownFiles.length} file${e.ownFiles.length === 1 ? '' : 's'}: ${e.ownFiles.slice(0, 3).map((f) => path.basename(f.path)).join(', ')}${e.ownFiles.length > 3 ? ', …' : ''}`
+        : e.hasCode ? 'file changes in later turns' : 'no file changes';
       log(
-        `  ${i + 1}. ${label(cp)} · ${cliAgo(cp.at)} · ${files}`,
-        `  ${i + 1}. ${label(cp)} ${C.dim}· ${cliAgo(cp.at)} · ${files}${C.reset}`,
+        `  ${i + 1}. ${e.label} · ${cliAgo(e.at)} · ${files}`,
+        `  ${i + 1}. ${e.label} ${C.dim}· ${cliAgo(e.at)} · ${files}${C.reset}`,
       );
     });
     if (isIde || !askText) {
-      log('Type /rewind <number> (for example /rewind 1) to restore files from that checkpoint.');
+      log('Type /rewind <number> [--both|--code|--chat] (for example /rewind 1) to rewind.');
       return out.join('\n');
     }
-    n = parseInt(await askText('Undo the changes from which one on? (number, Enter to cancel) '), 10);
+    n = parseInt(await askText('Rewind to which point? (number, Enter to cancel) '), 10);
   }
-  const cp = list[n - 1];
-  if (!cp) {
+  const entry = entries[n - 1];
+  if (!entry) {
     if (numArg) log(`No checkpoint #${numArg} (/rewind lists them)`);
     return out.join('\n');
   }
+
+  // Decide mode: explicit flag, interactive choice (when a message has file changes), or the app's default (Code and Chat if files changed, else Chat Only).
+  let mode = modeFlag;
+  if (!mode) {
+    if (entry.kind !== 'message') mode = 'code';
+    else if (!entry.hasCode) mode = 'chat';
+    else if (pickedInteractively && !isIde && askText) {
+      const pick = String(await askText('How to rewind? [1] Code and Chat (default) / [2] Code Only / [3] Chat Only: ') || '').trim().toLowerCase();
+      if (!pick || /^(1|both|code\s*(and|&)\s*chat)$/.test(pick)) mode = 'both';
+      else if (/^(2|code(\s*only)?)$/.test(pick)) mode = 'code';
+      else if (/^(3|chat(\s*only)?)$/.test(pick)) mode = 'chat';
+      else { log('Rewind cancelled'); return out.join('\n'); }
+    } else {
+      mode = 'both';
+    }
+  }
+  if ((mode === 'code' || mode === 'both') && !entry.hasCode) {
+    log(`No file changes to undo from that message on (use /rewind ${n} --chat for Chat Only).`);
+    return out.join('\n');
+  }
+  if ((mode === 'chat' || mode === 'both') && entry.kind !== 'message') {
+    log(`That entry only has file changes (use /rewind ${n} --code).`);
+    return out.join('\n');
+  }
+
+  const rewindChatHistory = async () => {
+    if (!s || !entry.msg) return;
+    branchFrom(s, entry.msg.id, null, { idGen: cliId });
+    if (onChatRewound) await onChatRewound();
+    else await srv.writeSession(s);
+    log(`Rewound chat to before “${entry.shortLabel}” (earlier branch kept in /tree).`);
+  };
+
+  if (mode === 'chat') {
+    const askMsg = `Rewind chat to before “${entry.shortLabel}”? Earlier messages stay in /tree; files aren’t changed. (y/N): `;
+    if (!isIde) {
+      if (!(await askYes(askMsg))) return out.join('\n');
+    } else if (canAskConfirm && askYes) {
+      const ok = await askYes(askMsg, null, {
+        tool: 'rewind',
+        input: { turn: entry.msg.id, checkpoint: n, mode: 'chat' },
+        reason: `Rewind chat to before “${entry.shortLabel}”? Earlier messages stay in /tree; files aren’t changed.`,
+        eachTime: true,
+      });
+      if (!ok) { log('Rewind cancelled'); return out.join('\n'); }
+    }
+    await rewindChatHistory();
+    return out.join('\n');
+  }
+
+  const cp = entry.cp;
   const plan = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, dryRun: true });
   const planLines = [];
   for (const x of plan.items) {
@@ -5246,14 +5547,17 @@ async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'term
     planLines.push(plain);
     log(plain, `  ${act} ${x.path}${x.changedSince ? ` ${C.warn}(changed since)${C.reset}` : ''}`);
   }
-  const askMsg = `Put ${plan.items.length === 1 ? 'this file' : `these ${plan.items.length} files`} back? (y/N): `;
+  const filesWord = plan.items.length === 1 ? 'this file' : `these ${plan.items.length} files`;
+  const askMsg = mode === 'both'
+    ? `Put ${filesWord} back and rewind chat to before “${entry.shortLabel}”? (y/N): `
+    : `Put ${filesWord} back? (y/N): `;
   if (!isIde) {
     if (!(await askYes(askMsg))) return out.join('\n');
   } else if (canAskConfirm && askYes) {
     const ok = await askYes(askMsg, null, {
       tool: 'rewind',
-      input: { turn: cp.turn, checkpoint: n, files: plan.items.map((x) => x.path) },
-      reason: `Put ${plan.items.length === 1 ? 'this file' : `these ${plan.items.length} files`} back?\n${planLines.join('\n')}`,
+      input: { turn: cp.turn, checkpoint: n, mode, files: plan.items.map((x) => x.path) },
+      reason: `${mode === 'both' ? `Put ${filesWord} back and rewind chat to before “${entry.shortLabel}”?` : `Put ${filesWord} back?`}\n${planLines.join('\n')}`,
       eachTime: true,
     });
     if (!ok) { log('Rewind cancelled'); return out.join('\n'); }
@@ -5267,18 +5571,26 @@ async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'term
     } else if (canAskConfirm && askYes) {
       const ok = await askYes(conflictMsg, null, {
         tool: 'rewind',
-        input: { turn: cp.turn, checkpoint: n, force: true, conflicts: r.conflicts },
+        input: { turn: cp.turn, checkpoint: n, mode, force: true, conflicts: r.conflicts },
         reason: `${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI's last change (${r.conflicts.map((f) => path.basename(f)).join(', ')}). Overwrite anyway?`,
         eachTime: true,
       });
       if (!ok) { log('Rewind cancelled: files were changed since.'); return out.join('\n'); }
       r = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, force: true });
     } else {
-      log(`${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI’s last change (${r.conflicts.map((f) => path.basename(f)).join(', ')}). Run /rewind ${n} --force to overwrite them.`);
+      log(`${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI’s last change (${r.conflicts.map((f) => path.basename(f)).join(', ')}). Run /rewind ${n} ${mode === 'code' ? '--code ' : ''}--force to overwrite them.`);
       return out.join('\n');
     }
   }
+  if (s && Array.isArray(s.fileChanges) && r.restored?.length && entry.kind !== 'undo') {
+    const normF = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
+    const gone = new Set(r.restored.map(normF));
+    s.fileChanges = s.fileChanges.filter((c) => !gone.has(normF(c.path)));
+    if (onSessionChanged) await onSessionChanged();
+    else await srv.writeSession(s);
+  }
   log(`Put back ${r.restored.length} file${r.restored.length === 1 ? '' : 's'}${r.failed.length ? `; ${r.failed.length} couldn’t be: ${r.failed.map((f) => `${path.basename(f.path)} (${f.why})`).join(', ')}` : ''}. (/rewind again shows “Before an earlier rewind”, to undo this.)`);
+  if (mode === 'both') await rewindChatHistory();
   return out.join('\n');
 }
 
