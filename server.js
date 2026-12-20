@@ -69,7 +69,8 @@ import { LAYOUT_GUIDE } from './lib/office/pptx.js';
 import { DOC_GUIDE } from './lib/office/docx.js';
 import { SHEET_GUIDE } from './lib/office/xlsx.js';
 import { PROVIDER_MAP, PROVIDERS } from './public/providers.js';
-import { detectLocalEngines, probeEngine, configuredLocalTargets, normalizeEngineUrl, isLocalEngineId, isLoopbackUrl, loadLocalModel, unloadLocalModel } from './lib/localengines.js';
+import { detectLocalEngines, probeEngine, configuredLocalTargets, normalizeEngineUrl, isLocalEngineId, isLocalProvider, isLoopbackUrl, loadLocalModel, unloadLocalModel } from './lib/localengines.js';
+import { serverTimingsFromTail } from './lib/servertimings.js';
 import { startSavedServers, startServer, startStatus, clearStartStatus, cleanStart, findStart, watchStarts, launch as launchServer, listening, startLine, strataCli, strataProfiles } from './lib/serverstart.js';
 import { nameEngines } from './lib/serverapps.js';
 import { createCatalogStore } from './lib/modelcatalog.js';
@@ -5687,7 +5688,7 @@ async function proxy(req, res, target, init, telMeta = null, durable = null) {
     if (r.body) {
       for await (const chunk of r.body) {
         if (!firstTokenMs) firstTokenMs = Date.now();
-        if (telMeta?.sessionId && telMeta.provider === 'ollama') {
+        if (telMeta?.sessionId && isLocalProvider(telMeta.provider)) {
           tailText = (tailText + Buffer.from(chunk).toString('utf8')).slice(-4096);
         }
         watch?.chunk(chunk);
@@ -5703,22 +5704,17 @@ async function proxy(req, res, target, init, telMeta = null, durable = null) {
   if (cut) res.destroy(new Error(netError(cut, target)));
   else if (!res.destroyed) res.end();
   if (telMeta?.sessionId) {
-    let ollamaDone = null;
-    if (telMeta.provider === 'ollama' && tailText) {
-      for (const line of tailText.trim().split(/\r?\n/).reverse()) {
-        try { const j = JSON.parse(line); if (j && j.done) { ollamaDone = j; break; } } catch { /* ignore */ }
-      }
-    }
+    // The server's own numbers when it sends them (Ollama's last line, llama.cpp's timings, LM Studio's stats):
+    // a field it leaves out stays 0, so the span keeps the time measured around the stream instead.
+    const reported = isLocalProvider(telMeta.provider) && tailText
+      ? serverTimingsFromTail(tailText)
+      : { loadDurationNs: 0, promptEvalDurationNs: 0, evalDurationNs: 0, promptTokens: 0, completionTokens: 0 };
     telemetry.recordModelTiming(telMeta.sessionId, {
       ...telMeta,
       startMs,
       firstTokenMs,
       endMs: Date.now(),
-      loadDurationNs: Number(ollamaDone?.load_duration) || 0,
-      promptEvalDurationNs: Number(ollamaDone?.prompt_eval_duration) || 0,
-      evalDurationNs: Number(ollamaDone?.eval_duration) || 0,
-      promptTokens: Number(ollamaDone?.prompt_eval_count) || 0,
-      completionTokens: Number(ollamaDone?.eval_count) || 0,
+      ...reported,
       status: r.ok && !cut ? 'ok' : 'error',
       ...(cut ? { error: netError(cut, target) } : {}),
     });
